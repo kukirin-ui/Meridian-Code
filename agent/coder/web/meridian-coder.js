@@ -13,6 +13,11 @@
                 then the run goes on without it; the model may say NONE when no program can check the task. Once
                 written it is the judge: the model may not edit it (one that was changed is put back), finish runs it
                 before the check, and it is removed when the run ends (its text stays in the log and the card).
+     1c Learned fixes  when something fails now, the family's fix engine (fixer/template-repair through the page: Core's
+                tested templates and the Rust rules mined from proven cards, Getafix's order; the page's own copy without
+                Core) offers rewrites of the suspect files. With one Allow for the batch, each is written, the
+                reproduction and the check run, and it is put back unless both pass. One that passes ends the run without
+                asking a model to edit (the judge still reviews it). None passing: the model is told what was tried.
      2 Plan     the model writes 2 to 6 steps; they are the task list, ticked off as it goes.
      3 Work     one tool call per turn, in a plain text form this page parses (TOOL: name, then fields; an edit is an
                 Aider-style SEARCH/REPLACE block). llama.cpp's own tool templates break with some models, so the form is
@@ -61,7 +66,7 @@
   var TOOLS = ["map", "list", "read", "search", "find", "locate", "edit", "write", "run", "check", "tick", "ask", "finish"];
   var SCRIPT = String.raw`#!/usr/bin/env python3
 # coder.py: the Coder's hands in Termux (agent/coder). One call, one JSON answer on stdout.
-#   python3 coder.py OP B64JSON     OP: notes map list read search find edit write undo run syntax locate
+#   python3 coder.py OP B64JSON     OP: notes map list read raw search find edit write undo run syntax locate
 # Every path is inside the project folder (no "..", no link out of it). An edit must match one place; a change that
 # breaks the file's syntax is put back at once. Every changed file is first copied to the undo folder of its turn.
 import base64, difflib, hashlib, json, os, re, shutil, subprocess, sys, tempfile
@@ -100,13 +105,27 @@ def text_of(full):
     if b"\0" in b[:4096]: fail("not a text file: " + os.path.basename(full))
     return b.decode("utf-8", errors="replace")
 
-def undo_dir(root, turn):
-    h = hashlib.sha1(root.encode()).hexdigest()[:12]
-    return os.path.join(HOME, ".meridian", "state", "agent-coder", "undo", h, str(int(turn or 0)))
+def undo_dir(root, turn, sid=None):
+    """one folder per run (sid) and turn: a turn number of an earlier run never hides this run's copy (a stale copy
+    would make Undo put back a file older than this run's start)"""
+    h = hashlib.sha1(root.encode()).hexdigest()[:12]; base = os.path.join(HOME, ".meridian", "state", "agent-coder", "undo", h)
+    s = re.sub(r"[^a-z0-9]", "", str(sid or "").lower())[:16]
+    return os.path.join(base, s, str(int(turn or 0))) if s else os.path.join(base, str(int(turn or 0)))
 
-def keep(root, full, turn):
+def tidy_undo(root, days=3):
+    """the undo folders of runs older than a few days go (a run's Undo lives only as long as its page)"""
+    import time
+    base = os.path.dirname(undo_dir(root, 0)); now = time.time()
+    if not os.path.isdir(base): return
+    for n in os.listdir(base):
+        p = os.path.join(base, n)
+        try:
+            if os.path.isdir(p) and now - os.path.getmtime(p) > days * 86400: shutil.rmtree(p, ignore_errors=True)
+        except OSError: pass
+
+def keep(root, full, turn, sid=None):
     """the file as it was before this turn changed it (once per turn); a new file is marked so undo removes it"""
-    d = undo_dir(root, turn); r = rel(root, full)
+    d = undo_dir(root, turn, sid); r = rel(root, full)
     dst = os.path.join(d, "files", r); mark = os.path.join(d, "new", r)
     if os.path.exists(dst) or os.path.exists(mark): return
     if os.path.exists(full):
@@ -183,7 +202,7 @@ def walk(root, start, depth):
         yield d, dirs, sorted(files)
 
 def op_notes(a):
-    root = root_of(a)
+    root = root_of(a); tidy_undo(root)
     for n in ("MERIDIAN.md", "AGENTS.md", "CLAUDE.md"):
         p = os.path.join(root, n)
         if os.path.isfile(p):
@@ -239,6 +258,13 @@ def op_read(a):
     body = "\n".join("%5d  %s" % (i, ls[i - 1]) for i in range(fr, to + 1))
     if len(body) > 14000: body = body[:14000] + "\n... (cut: read a smaller range)"
     out({"ok": True, "path": rel(root, full), "from": fr, "to": to, "total": len(ls), "text": body})
+
+def op_raw(a):
+    """a whole text file, as it is (the learned fixes rewrite whole files); at most 300 KB"""
+    root = root_of(a); full = inside(root, a.get("path"))
+    if not os.path.isfile(full): fail("no such file: " + str(a.get("path")))
+    if os.path.getsize(full) > 300000: fail("too big for a learned fix: " + rel(root, full))
+    out({"ok": True, "path": rel(root, full), "text": text_of(full)})
 
 def op_search(a):
     """literal text, case ignored; each hit file:line: text. Few lines, as SWE-agent found small models need"""
@@ -310,7 +336,7 @@ def op_edit(a):
     if new == t: fail("SEARCH and REPLACE are the same: nothing would change")
     d = diff(t, new, rel(root, full))
     if a.get("dry"): out({"ok": True, "dry": True, "path": rel(root, full), "diff": d})
-    keep(root, full, a.get("turn"))
+    keep(root, full, a.get("turn"), a.get("sid"))
     with open(full, "w", encoding="utf-8") as f: f.write(new)
     bad = syntax(full)
     if bad:
@@ -324,7 +350,7 @@ def op_write(a):
     old = text_of(full) if os.path.isfile(full) else ""
     d = diff(old, text, rel(root, full))
     if a.get("dry"): out({"ok": True, "dry": True, "path": rel(root, full), "diff": d, "new": not os.path.exists(full)})
-    keep(root, full, a.get("turn")); was = os.path.exists(full)
+    keep(root, full, a.get("turn"), a.get("sid")); was = os.path.exists(full)
     os.makedirs(os.path.dirname(full), exist_ok=True)
     with open(full, "w", encoding="utf-8") as f: f.write(text)
     bad = syntax(full)
@@ -337,7 +363,7 @@ def op_write(a):
 
 def op_undo(a):
     """put back every file a turn changed, and remove the files it made"""
-    root = root_of(a); d = undo_dir(root, a.get("turn")); back = []
+    root = root_of(a); d = undo_dir(root, a.get("turn"), a.get("sid")); back = []
     if not os.path.isdir(d): out({"ok": True, "files": [], "note": "nothing to undo for this turn"})
     for base, kind in ((os.path.join(d, "files"), "back"), (os.path.join(d, "new"), "new")):
         for b, dirs, files in os.walk(base):
@@ -1053,7 +1079,7 @@ def op_locate(a):
          "failing": [{"test": r["test"], "err": r["err"][-300:]} for r in failed][:8], "seconds": round(time.time() - t0, 1)})
 
 OPS = {"notes": op_notes, "map": op_map, "list": op_list, "read": op_read, "search": op_search, "find": op_find,
-       "edit": op_edit, "write": op_write, "undo": op_undo, "run": op_run, "syntax": op_syntax, "locate": op_locate}
+       "raw": op_raw, "edit": op_edit, "write": op_write, "undo": op_undo, "run": op_run, "syntax": op_syntax, "locate": op_locate}
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "version": out({"ok": True, "version": VERSION})
@@ -1227,7 +1253,7 @@ if __name__ == "__main__":
      what each holds: the notes, the check, the files and the cards; the reproduction; the ranked lines (hotter, more
      suspect); the plan's steps; the changed files and what waits for Allow; the check's verdict; the review and the card,
      whose link back to the cards is the learning. Only what the run really has; nothing is drawn that did not happen. */
-  var FLOW_PHASES = [["gather", "Gather", "system"], ["reproduce", "Reproduce", "model"], ["locate", "Locate", "system"], ["plan", "Plan", "model"],
+  var FLOW_PHASES = [["gather", "Gather", "system"], ["reproduce", "Reproduce", "model"], ["locate", "Locate", "system"], ["rules", "Learned fixes", "system"], ["plan", "Plan", "model"],
     ["work", "Work", "model"], ["check", "Check", "system"], ["review", "Review", "model"]];
   function flowSpec(st) {
     if (!st) return { phases: [], items: [], links: [] };
@@ -1250,6 +1276,7 @@ if __name__ == "__main__":
       (rp.cmd || "") + (rp.before ? "\nBefore the change:\n" + rp.before : "") + (rp.after ? "\nAfter:\n" + rp.after : ""));
     else if (rp && rp.none) add("reproduce", "repro", "none", "plain", rp.none);
     (st.ranked || []).forEach(function (r) { add("locate", "l:" + r.at, r.at, r.score >= 0.8 ? "hot" : r.score >= 0.4 ? "warm" : "plain", "Ochiai " + Number(r.score).toFixed(2) + ": " + r.code); });
+    (st.tries || []).forEach(function (t, i) { add("rules", "t:" + i, t.desc, t.ok ? "ok" : t.ok === false ? "bad" : "wait", t.pattern + " · " + t.file + ":" + t.line + (t.why ? "\n" + t.why : "")); });
     (st.plan || []).forEach(function (p, i) { add("plan", "s:" + i, (i + 1) + ". " + p.text, p.done ? "ok" : "plain", p.text); });
     Object.keys(st.changed || {}).forEach(function (f) { add("work", "c:" + f, f, "warm", st.changed[f]); });
     if (st.pending) add(st.pending.kind === "run" && /check|reproduction/i.test(st.pending.title) ? "check" : "work", "wait", "waits for you", "wait", st.pending.title);
@@ -1267,7 +1294,7 @@ if __name__ == "__main__":
       status: "idle", root: String(opts.root || "").trim(), task: String(opts.task || "").trim(), mode: opts.mode || "ask",
       plan: [], log: [], pending: null, question: "", turn: 0, turns: [], changed: {}, check: "", notes: null, map: "",
       lastCheck: null, dirty: false, review: "", note: "", grammar: opts.grammar !== false, steps: 0,
-      phase: "", visited: {}, endedIn: "", files: [], ranked: [], cards: false, repro: null   /* phase: gather reproduce locate plan work check review done (the live view reads it) */
+      sid: Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36), phase: "", visited: {}, endedIn: "", files: [], ranked: [], cards: false, repro: null, tries: []   /* phase: gather reproduce locate plan work check review done (the live view reads it) */
     };
     var ctxTok = env.ctx ? env.ctx() : 8192;
     var maxTurns = Number(opts.maxTurns) || 40, budget = Number(opts.budget) || Math.floor(ctxTok * 0.6 * 3), stopped = false, waiter = null, installed = false, msgs = [];
@@ -1295,7 +1322,7 @@ if __name__ == "__main__":
     }
     /** one coder.py call; a long argument (a whole file) goes to a file first, in parts the runner accepts */
     function op(name, args, maxMs) {
-      args.root = S.root;
+      args.root = S.root; args.sid = S.sid;   /* this run's own undo folders */
       var a = b64(JSON.stringify(args)), first = Promise.resolve(), ref = a;
       if (a.length > 60000) {
         var f = DIR + "/arg-" + Date.now().toString(36);
@@ -1485,6 +1512,81 @@ if __name__ == "__main__":
       }
       return attempt();
     }
+    /* ---- 1c Learned fixes: the family's fix engine before any model edits (Getafix: learned rules first, the run judges) */
+    var LANG = { ".py": "python", ".rb": "ruby", ".lua": "lua", ".sh": "bash", ".c": "c", ".cpp": "cpp", ".cc": "cpp", ".js": "javascript", ".mjs": "javascript", ".ts": "typescript", ".go": "go", ".rs": "rust" };
+    function langOf(p) { var m = /\.[a-z0-9]+$/i.exec(String(p || "")); return m ? LANG[m[0].toLowerCase()] || "" : ""; }
+    function suspects() {
+      var seen = {}, out = [];
+      (S.ranked || []).map(function (r) { return String(r.at).replace(/:\d+$/, ""); }).concat(S.files || []).forEach(function (f) {
+        if (!f || seen[f] || !langOf(f) || isRepro(f) || /(^|\/)(test_[^/]*|[^/]*_test\.[a-z]+|[^/]*\.test\.[a-z]+|[^/]*Test\.java)$/.test(f)) return;
+        seen[f] = 1; out.push(f);
+      });
+      return out.slice(0, 3);
+    }
+    function judge(maxMs) {
+      var p = S.repro && S.repro.path && !S.repro.removed ? op("run", { cmd: S.repro.cmd, timeout: 120 }, 150000) : Promise.resolve(null);
+      return p.then(function (r) {
+        if (r && !(r.ok && r.exit === 0)) return { ok: false, why: "the reproduction still fails: " + tail(r.out || r.why, 300) };
+        if (!S.check) return { ok: !!r, why: r ? "" : "nothing to judge it with" };
+        return op("run", { cmd: S.check, timeout: 300 }, 330000).then(function (c) {
+          var pass = c.ok && c.exit === 0; if (pass) S.lastCheck = { ok: true, exit: 0, out: c.out || "" };
+          return { ok: pass, why: pass ? "" : "the check fails: " + tail(c.out || c.why, 300) };
+        });
+      });
+    }
+    function learned(ctx) {
+      var R = W.MeridianPage && MeridianPage.need ? MeridianPage.need("repair") : null;
+      var failing = (S.repro && S.repro.state === "fails") ? (S.repro.before || "") : (S.lastCheck && !S.lastCheck.ok ? S.lastCheck.out || "" : null);
+      if (opts.learned === false || stopped || !R || typeof R.candidates !== "function" || failing == null || (!S.check && !(S.repro && S.repro.path))) return Promise.resolve({ ctx: ctx });
+      var files = suspects(); if (!files.length) return Promise.resolve({ ctx: ctx });
+      var lang = langOf(files[0]), prog = [], t0 = Date.now(), budget = Number(opts.learnedMs) || 180000;
+      return Promise.all(files.map(function (f) { return op("raw", { path: f }); })).then(function (got) {
+        got.forEach(function (g) { if (g.ok && langOf(g.path) === lang) prog.push({ path: g.path, text: g.text }); });
+        if (!prog.length) return [];
+        var L = W.MeridianLibrary, q = S.task + " " + String(failing).slice(0, 200);
+        var find = function (o) { return L && typeof L.search === "function" ? Promise.resolve(L.search(q, o)).catch(function () { return []; }) : Promise.resolve([]); };
+        return Promise.all([find({ lang: lang, limit: 12 }), find({ lang: lang, kind: "lesson", limit: 20 })]).then(function (k) {
+          var cards = (k[0] || []).filter(function (c) { return c && c.kind !== "lesson"; }), lessons = (k[1] || []).filter(function (c) { return c && c.kind === "lesson"; });
+          try { return (R.candidates({ lang: lang, files: prog, cards: cards, lessons: lessons }, { text: String(failing), exit: 1 }) || []).slice(0, Number(opts.learnedMax) || 8); } catch (e) { return []; }
+        });
+      }).then(function (cands) {
+        if (!cands.length || stopped) return { ctx: ctx };
+        phase("rules"); changed();
+        return permit("run", {}, "Try " + cands.length + " learned fixes (rules and templates, no model): each is put back unless " + (S.repro && S.repro.path ? "the reproduction and " : "") + (S.check ? "the check pass" : "it passes")).then(function (yes) {
+          if (!yes) { say("rules", "Learned fixes: the owner said not now", "", true); return { ctx: ctx }; }
+          say("rules", "Trying " + cands.length + " learned fixes", cands.map(function (c) { return c.pattern + ": " + c.desc + " (" + c.file + ":" + c.line + ")"; }).join("\n"));
+          var i = 0, win = null;
+          function next() {
+            if (win || stopped || i >= cands.length || Date.now() - t0 > budget) return Promise.resolve();
+            var c = cands[i++], t = { desc: String(c.desc || c.pattern || "fix").slice(0, 60), pattern: String(c.pattern || ""), file: c.file, line: c.line, ok: null };
+            S.tries.push(t); changed();
+            var before = {}; prog.forEach(function (f) { before[f.path] = f.text; });
+            var change = (c.files || []).filter(function (f) { return before[f.path] != null && f.text !== before[f.path]; });
+            if (!change.length) { t.ok = false; t.why = "changes nothing"; return next(); }
+            var turn = ++S.turn, wrote = [], w = Promise.resolve(true);
+            change.forEach(function (f) { w = w.then(function (go) { if (!go) return false; return op("write", { path: f.path, text: f.text, turn: turn }).then(function (r) { if (r.ok) wrote.push(r); else t.why = r.why; return !!r.ok; }); }); });
+            return w.then(function (allWritten) {
+              if (!allWritten) return { ok: false, why: t.why || "not written" };
+              return judge();
+            }).then(function (v) {
+              t.ok = !!v.ok; if (!v.ok) t.why = v.why; changed();
+              if (v.ok) {
+                win = c; S.turns.push({ turn: turn, path: wrote.map(function (x) { return x.path; }).join(", ") });
+                wrote.forEach(function (x) { S.changed[x.path] = (S.changed[x.path] || "") + x.diff; });
+                S.dirty = false; say("rules", "A learned fix passes: " + t.desc, wrote.map(function (x) { return x.diff; }).join("\n"), true);
+                return;
+              }
+              return op("undo", { turn: turn }).then(function () { S.turn--; say("rules", "Put back: " + t.desc, v.why, false); return next(); });
+            });
+          }
+          return next().then(function () {
+            if (win) return { ctx: ctx, fixed: win };
+            var tried = S.tries.map(function (t) { return "- " + t.desc + " (" + t.file + ":" + t.line + "): " + (t.why || "failed"); }).join("\n");
+            return { ctx: ctx + "\n\nLEARNED FIXES TRIED (none passed, each was put back; do not repeat them):\n" + tried };
+          });
+        });
+      });
+    }
     function planIt(ctx) {
       S.status = "planning"; phase("plan"); changed();
       return ask("agent", { messages: [{ role: "system", content: "You plan coding work. Reply with 2 to 6 numbered steps, one short line each, and nothing else." }, { role: "user", content: ctx }], temperature: 0.2, max_tokens: 300 }, { timeoutMs: opts.timeoutMs }).then(function (r) {
@@ -1632,9 +1734,14 @@ if __name__ == "__main__":
             if (c && !c.none && !c.denied) ctx += "\nCHECK NOW (before your changes): " + (c.ok ? "passes" : "fails, exit " + c.exit + "\n" + String(c.out).slice(-2000));
             return reproduce(ctx, c).then(function (ctx2) { ctx = ctx2; })
             /* a failing check: find where the fault is before the model reads anything (no model needed) */
-            .then(function () { return (c && !c.none && !c.denied && !c.ok ? locate().then(function (l) { ctx += "\n\nWHERE THE FAILING TESTS POINT:\n" + l.text; }) : Promise.resolve()); }).then(function () { return planIt(ctx); }).then(function () {
-              msgs = [{ role: "system", content: RULES }, { role: "user", content: ctx + "\n\nPLAN:\n" + S.plan.map(function (p, i) { return (i + 1) + ". " + p.text; }).join("\n") + "\n\nStart with the first step." }];
-              return loop();
+            .then(function () { return (c && !c.none && !c.denied && !c.ok ? locate().then(function (l) { ctx += "\n\nWHERE THE FAILING TESTS POINT:\n" + l.text; }) : Promise.resolve()); })
+            .then(function () { return learned(ctx); }).then(function (lr) {
+              ctx = lr.ctx;
+              if (lr.fixed) { S.done = true; S.summary = "a learned fix, no model edit: " + (lr.fixed.desc || lr.fixed.pattern); S.repro && S.repro.path && (S.repro.state = "passes"); return review().then(function () { return end("done", "Done: " + S.summary); }); }
+              return planIt(ctx).then(function () {
+                msgs = [{ role: "system", content: RULES }, { role: "user", content: ctx + "\n\nPLAN:\n" + S.plan.map(function (p, i) { return (i + 1) + ". " + p.text; }).join("\n") + "\n\nStart with the first step." }];
+                return loop();
+              });
             });
           });
         }).catch(function (e) { return end("failed", String(e && e.message || e)); });
