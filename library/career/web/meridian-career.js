@@ -53,7 +53,7 @@
   }
   function recordOf(pkg, c) {
     var sourceRows = (c.source_ids || []).map(function (sid) { var s = pkg.sources.filter(function (x) { return x.id === sid; })[0]; return s ? "- " + s.title + (s.url ? " — " + s.url : "") : ""; }).filter(Boolean);
-    var body = ["Profession: " + pkg.title, "Competency: " + c.title, "", c.description,
+    var body = ["Source: Meridian Career Library", "Profession: " + pkg.title, "Competency: " + c.title, "", c.description,
       "", "Level: " + (c.level || "unspecified"), "Claim status: " + (c.status || "provisional"),
       "Prerequisites: " + ((c.prerequisites || []).join(", ") || "none"),
       "Evidence requirements: " + ((c.evidence || []).join("; ") || "not specified"),
@@ -66,7 +66,7 @@
   function context(query, limit) {
     if (!W.MeridianMind || typeof W.MeridianMind.query !== "function") return { ok: false, standalone: true, text: "", hits: [] };
     var r;
-    try { r = W.MeridianMind.query(String(query || "").slice(0, 2000), { limit: Math.max(1, Math.min(8, Number(limit) || 4)), kinds: ["skill"] }); }
+    try { r = W.MeridianMind.query(("Meridian Career Library " + String(query || "")).slice(0, 2000), { limit: Math.max(1, Math.min(8, Number(limit) || 4)), kinds: ["skill"] }); }
     catch (e) { return { ok: false, text: "", hits: [] }; }
     if (!r || r.ok !== true || !Array.isArray(r.hits)) return { ok: false, text: "", hits: [] };
     var hits = r.hits.filter(function (h) {
