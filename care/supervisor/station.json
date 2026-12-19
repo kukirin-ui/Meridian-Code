@@ -6,9 +6,15 @@
  "kind": "service",
  "state": "built",
  "purpose": "Restarts a station that dies, by its rule; past its limit it leaves it stopped and records why. No state of its own beyond the restart history.",
- "after": [],
+ "after": [
+  "core/work",
+  "care/survival",
+  "core/ledger",
+  "care/pulse"
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Restarts a station that dies, by its rule; past its limit it leaves it stopped and records why. No state of its own beyond the restart history."
+ "manual": "Restarts a station that dies, by its rule; past its limit it leaves it stopped and records why. No state of its own beyond the restart history.",
+ "probe": "com.meridian.core.supervisor.SupervisorProbe"
 }
