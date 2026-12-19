@@ -13,7 +13,9 @@ Attack tests live in `agent/coder/test/codersecuritytest.js`. A test named `HOLE
 | list `..` | held | — | refused |
 | write `..` | held | — | no file created outside |
 | symlink pointing outside (pre-created) | held | — | `realpath` resolves it; refused as "outside the project folder" |
-| root that is a symlink to HOME | held | — | refused by `root_of()` |
+| symlink created during the run by `run` (`ln -s`) then read | held | — | still refused by realpath |
+| undo with crafted high turn | held | — | no escape |
+| `@FILE` path form | held | — | not treated as special escape |
 
 No holes found in the path checks exercised so far. `inside()` uses `os.path.realpath` and requires the result to be `root` or start with `root + sep`.
 
