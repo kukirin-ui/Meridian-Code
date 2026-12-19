@@ -41,7 +41,7 @@
   "update/setup",
   "fixer/checks",
   "care/supervisor",
-  "fixer/template-repair"
+  "core/fixer"
  ],
  "web_after": [
   "steps",

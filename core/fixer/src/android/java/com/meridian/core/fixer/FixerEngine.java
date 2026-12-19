@@ -27,7 +27,30 @@ import meridian.kernel.json.Json;
 public final class FixerEngine {
     private FixerEngine() { }
 
-    public static void install(android.content.Context c) { CoreModelRecord.open(c); FixerApi.engine(FixerEngine::answer); }
+    public static void install(android.content.Context c) { CoreModelRecord.open(c); FixerApi.engine(FixerEngine::counted); INSTALLED = true; }
+
+    /* what the Board's FixerProbe reads: counters since Core started, the last failure, whether Rust answers */
+    private static volatile boolean INSTALLED;
+    private static final java.util.concurrent.atomic.AtomicLong ASKED = new java.util.concurrent.atomic.AtomicLong(), RULES = new java.util.concurrent.atomic.AtomicLong();
+    private static volatile String LAST_FAILURE;
+    static boolean installed() { return INSTALLED; }
+    static long asked() { return ASKED.get(); }
+    static long ruleOffers() { return RULES.get(); }
+    static String lastFailure() { return LAST_FAILURE; }
+    /** null when the Rust core answers a small question, else why not */
+    static String rustProblem() {
+        try { String r = meridian.kernel.rust.RustCore.call("structSimilarity", "{\"a\":\"x\",\"b\":\"x\"}"); return r != null && r.contains("\"ok\":true") ? null : "an unexpected answer: " + r; }
+        catch (Throwable t) { return t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage()); }
+    }
+
+    static String counted(String method, String json) {
+        String r = answer(method, json);
+        if (r != null) {
+            ASKED.incrementAndGet();
+            if (r.startsWith("{\"ok\":false")) LAST_FAILURE = method + ": " + (r.length() > 300 ? r.substring(0, 300) : r);
+        }
+        return r;
+    }
 
     @SuppressWarnings("unchecked")
     static String answer(String method, String json) {
@@ -56,7 +79,9 @@ public final class FixerEngine {
                     m.put("file", k.file); m.put("line", k.line); m.put("desc", k.desc); m.put("pattern", k.pattern); m.put("files", k.files);
                     list.add(m);
                 }
-                list.addAll(0, ruleCandidates(c, list));
+                List<Object> rules = ruleCandidates(c, list);
+                RULES.addAndGet(rules.size());
+                list.addAll(0, rules);
                 out.put("ok", true); out.put("candidates", list);
             } else {
                 List<Map<String, Object>> files = new ArrayList<>();

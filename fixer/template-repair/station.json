@@ -10,14 +10,7 @@
   "templates",
   "error-facts",
   "program",
-  "kernel/jscompat",
-  "localize",
-  "sbfl",
-  "fixer/checks",
-  "kernel/json",
-  "bus/ports",
-  "kernel/rust",
-  "fixer/model-record"
+  "kernel/jscompat"
  ],
  "web_after": [
   "sandbox",
