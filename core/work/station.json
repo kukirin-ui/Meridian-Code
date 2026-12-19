@@ -19,7 +19,9 @@
   "hardware/platform",
   "engine/port-health",
   "kernel/tasks",
-  "care/pulse"
+  "care/pulse",
+  "library/mind",
+  "fixer/isisnot"
  ],
  "runs": "on-demand",
  "every_min": 0,

@@ -424,7 +424,9 @@
     "hardware/platform",
     "engine/port-health",
     "kernel/tasks",
-    "care/pulse"
+    "care/pulse",
+    "library/mind",
+    "fixer/isisnot"
    ],
    "category": "board",
    "probe": "com.meridian.core.work.PortsProbe"
@@ -3237,6 +3239,14 @@
   [
    "core/work",
    "care/pulse"
+  ],
+  [
+   "core/work",
+   "library/mind"
+  ],
+  [
+   "core/work",
+   "fixer/isisnot"
   ],
   [
    "engine/adapter-manager",

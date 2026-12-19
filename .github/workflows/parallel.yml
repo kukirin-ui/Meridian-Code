@@ -43,6 +43,7 @@ on:
       - 'fixer/fingerprint/**'
       - 'fixer/flow/**'
       - 'fixer/hitting-sets/**'
+      - 'fixer/isisnot/**'
       - 'fixer/ladder/**'
       - 'fixer/localize/**'
       - 'fixer/mbd/**'
