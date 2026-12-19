@@ -317,6 +317,13 @@
     if (/\b[A-Z][A-Za-z]*(Error|Exception)\b/.test(t) && (/\b[A-Z][A-Za-z]*(Error|Exception)\b\s*[:(]/.test(t) || /\b(throws?|threw|raises?|raised|got|getting|gives?|baca|dobivam|dobijem|javlja)\s+(an?\s+)?[A-Z][A-Za-z]*(Error|Exception)\b/i.test(t) || /\n/.test(t) || CODEISH.test(t))) return true;
     return /\b(segmentation fault|segfault|core dumped|undefined reference|bus error|stack smashing)\b/i.test(t) && (CODEISH.test(t) || /\n/.test(t) || /\b(when i run|while running|kad pokrenem|kada pokrenem)\b/i.test(t));
   }
+  var EDGE = function (words) { return new RegExp("(?<![\\p{L}\\p{N}_])(?:" + words + ")(?![\\p{L}\\p{N}_])", "iu"); };
+  var APP = EDGE("apks?|android apps?|android app\\w*|android aplikacij\\p{L}*|aplikacij\\p{L}* za (?:android|mobitel)|apps? (?:for|za) android|phone apps?|mobile apps?|android widget\\w*|widget (?:for|za) android|the app i made|my apks?");
+  var MINE = EDGE("my (?:android )?apps?|my apks?|the app i made|test\\w*|install\\w*|fix\\w*|debug\\w*|crash\\w*|freez\\w*|sign\\w*|moj\\p{L}* (?:apk|aplikacij\\p{L}*)|moju aplikacij\\p{L}*|testiraj\\p{L}*|instaliraj\\p{L}*|popravi\\p{L}*|ruši\\p{L}*|rusi\\p{L}*");
+  var MAKE = EDGE("make|build|create|write|code|generate|i want|i need|napravi|izradi|kreiraj|složi|slozi|napiši|napisi|treba mi|trebam|hoću|hocu|želim|zelim");
+  var PARTS = EDGE("hals?|hidl|aidl hal|vintf|vts|kernel\\w*|kernela|kernelu|driver\\w*|drajver\\p{L}*|device ?trees?|device tree-\\p{L}*|dts\\w*|dtbo?|selinux|sepolicy|audit2allow|avc denied|init(?:\\.rc| ?rc| service| servis\\p{L}*| script)|from init|boot\\.img|boot image\\w*|vendor_boot|init_boot|ramdisk");
+  var ART = EDGE("draw\\w*|paint\\w*|icons?|logos?|picture\\w*|images?|illustrat\\w*|nacrtaj\\p{L}*|ikon\\p{L}*|slik\\p{L}*");
+  var ONPHONE = EDGE("this (?:phone|device)|my (?:phone|device)|on the (?:phone|device)|na (?:ovom |mom )?mobitel\\p{L}*|na uređaju|ovaj mobitel|ovog mobitela");
   function rules(text) {
     var t = String(text || "");
     /* a folder of the owner's: ~/, /sdcard/, /storage/, or ./name/… ; "./app" alone only beside a work verb ("explain ./configure" is a question; ROUTER-REVIEW 4) */
@@ -326,7 +333,16 @@
     LINK.lastIndex = 0;
     if (LINK.test(t)) { LINK.lastIndex = 0; var rest = noLinks(t); if (WEBASK.test(rest) || (rest.match(/[\p{L}\p{N}]{2,}/gu) || []).length < 3) return { route: "web", why: "it asks to read a page" }; }
     /* an APK is the Lab's when it is to be made, built, tested or installed ("draw an icon for my apk" is Media's) */
-    if (/\b(apk|android app\w*|android aplikacij\w*)\b/i.test(t) && /\b(make|build|create|test|install|compile|napravi|izradi|kreiraj|testiraj|instaliraj|složi|slozi|kompajliraj)\b/i.test(t)) return { route: "lab", why: "it is about an Android app" };
+    /* an Android app is an app's own code, not Labs' (Labs works on Android's own parts, 48a379cf): an existing one to
+       test, install or fix is the Coder's; one to make is the code generator's. Word edges by letters (the u flag), so
+       Croatian words that start or end with č, ć, š, ž or đ count (ROUTER-REVIEW 13). */
+    if (APP.test(t) && !ART.test(t)) {
+      if (MINE.test(t)) return { route: "coder", why: "it is your Android app: testing, installing or fixing it is work on its code" };
+      if (MAKE.test(t)) return { route: "codegen", why: "a new Android app is an app to write" };
+    }
+    /* Android's own parts (a HAL, the kernel, a driver, a device tree, SELinux, init, a boot image) are Labs' by rule;
+       a plain question about one ("what is a HAL") stays a question unless it is about this phone */
+    if (PARTS.test(t) && (!plainQuestion(t) || ONPHONE.test(t))) return { route: "lab", why: "it is about Android's own parts" };
     return null;
   }
 

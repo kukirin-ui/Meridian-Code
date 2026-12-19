@@ -33,7 +33,16 @@ function core(available) {
   core(true);
   ok((await D.pick("add a --json flag to ~/projects/cli")).route === "coder" && (await D.pick("open ./app and fix the build")).by === "rule", "a project path is the Coder's");
   ok((await D.pick("why?\nTraceback (most recent call last):\n  File \"a.py\", line 3\nNameError: name 'x' is not defined")).route === "fixer", "code with its error is the Fixer's");
-  ok((await D.pick("summarise https://example.com/news")).route === "web" && (await D.pick("make an apk with one button")).route === "lab", "a link is NullCloud's; an APK is the Lab's");
+  ok((await D.pick("summarise https://example.com/news")).route === "web" && (await D.pick("make an apk with one button")).route === "codegen", "a link is NullCloud's; a new APK is the code generator's");
+  /* an Android app is an app's own code; Android's own parts are Labs' (by rule) */
+  const rr = (t) => (D._rules(t) || {}).route;
+  ok(rr("test my android app on the phone, it crashes") === "coder" && rr("install the app i made and run its ui tests") === "coder" && rr("apk mi se ruši odmah po otvaranju") === "coder",
+    "testing, installing or fixing an existing Android app is the Coder's");
+  ok(rr("napravi aplikaciju za android koja broji korake") === "codegen" && rr("build an apk for a flashlight") === "codegen", "making one is the code generator's");
+  ok(rr("fix the device tree for the panel") === "lab" && rr("selinux denies my daemon") === "lab" && rr("my camera HAL crashes at boot") === "lab" && rr("kernel modul ne prolazi insmod") === "lab"
+    && rr("start my daemon from init after boot") === "lab" && rr("unpack this boot image") === "lab" && rr("does the vibrator hal work on this phone") === "lab",
+    "a HAL, the kernel, a driver, a device tree, SELinux, init or a boot image is Labs' by rule (Croatian too)");
+  ok(!D._rules("what is a hal") && !D._rules("git init a new repo") && !D._rules("draw an icon for my apk") && !D._rules("what is an apk file"), "a plain question about one, git init, and a picture for an app are not");
   ok(embedCalls === 0 && modelCalls.length === 0, "rules wake nothing");
   /* a question asks for nothing to be made: Chat's, and the embedding model sleeps on */
   const q = await D.pick("what is a binary tree");
@@ -42,7 +51,7 @@ function core(available) {
   const R = (t) => D._rules(t), rt = (t) => (R(t) || {}).route;
   ok(rt("this throws NullPointerException at line 4: String s = null; s.length();") === "fixer" && rt("segmentation fault when i run this C: int *p; *p = 5;") === "fixer"
     && rt("IndexError: list index out of range") === "fixer" && rt("main.c:12:5: error: expected ';' before '}' token") === "fixer" && !R("what is a TypeError"), "a pasted error is the Fixer's on one line too; naming an error is not pasting one");
-  ok(rt("make an android app like the one on https://example.com/app") === "lab" && !R("fix my project, the docs are at https://example.com/docs") && rt("tldr of example.com/report-2026") === "web", "a link is NullCloud's only when it is to be read");
+  ok(rt("make an android app like the one on https://example.com/app") === "codegen" && !R("fix my project, the docs are at https://example.com/docs") && rt("tldr of example.com/report-2026") === "web", "a link is NullCloud's only when it is to be read");
   ok(!R("draw an icon for my apk") && !R("what is an apk file") && !R("explain what ./configure does") && rt("run ./build.sh and fix what fails") === "coder", "apk and ./ are words unless the request makes or works on them");
   ok(D._smalltalk("hvala!") && D._smalltalk("good morning aurora") && !D._smalltalk("python thing that sorts my camera pics into folders per month"), "small talk is Chat's by rule");
   const before0 = embedCalls;
@@ -56,7 +65,7 @@ function core(available) {
     forge: ["build a whole system with a server, a database and a web client", "a big project of several programs working together", "full platform with api, workers and admin panel"],
     coder: ["fix the failing tests in my project folder", "add a feature to my existing repo", "refactor the parser in my project"],
     fixer: ["this code crashes with an error, here it is", "why does my snippet throw", "my function returns the wrong value, code below"],
-    lab: ["make an android app with one button", "test my apk on the phone", "build an android widget"],
+    lab: ["build the power hal for this phone", "fix the device tree for the display", "selinux denies my service"],
     media: ["draw a picture of a dog", "animate a bouncing ball", "make an image of a sunset"],
     web: ["summarise this article", "read this page and tell me the main points", "what does this link say"],
     chat: ["what is recursion", "tell me a joke", "how are you today"]
