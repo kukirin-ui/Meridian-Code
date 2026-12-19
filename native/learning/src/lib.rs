@@ -6,4 +6,5 @@
 
 pub mod bandit;
 pub mod state;
+pub mod unify;
 pub mod voice;

@@ -11,3 +11,11 @@ Taken from Core's Kernel.java (Unify (lines 446-511)), bodies unchanged; only th
 ## The math
 
 - LCS alignment of two token lists; each differing run is one hole; accept: specificity >= min, matches every source, no counter-example
+
+## In the Rust core (2026-12-19)
+
+The same algorithm runs in Meridian's Rust core (`native/learning/src/unify.rs`, this station's test case kept there),
+where Core uses it on the phone: rules mined from proven fixes with a hole map (each fixed-side hole filled by one
+wrong-side hole, as Getafix does), held by a regression guard over every proven line of the language, then applied to
+a failing program's lines (Rust ops `unifyRules`, `unifyFix`; Core: `fixer.rules`, and first among `fixer.candidates`).
+This Java copy is used by nothing; whether it goes is the owner's call.

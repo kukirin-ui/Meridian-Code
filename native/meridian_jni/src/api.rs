@@ -16,6 +16,25 @@ use std::sync::{LazyLock, Mutex};
 static LEARNERS: LazyLock<Mutex<HashMap<i64, Learner>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static NEXT: AtomicI64 = AtomicI64::new(1);
 
+/// rules mined from one set of cards, kept until the cards change (mining is the costly part; applying is cheap)
+type Mined = Option<(u64, usize, Vec<learning::unify::Rule>)>;
+static MINED: LazyLock<Mutex<Mined>> = LazyLock::new(|| Mutex::new(None));
+fn mined(cards: &[Value], max: usize) -> Vec<learning::unify::Rule> {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    serde_json::to_string(cards).unwrap_or_default().hash(&mut h);
+    let key = h.finish();
+    let mut g = MINED.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((k, m, r)) = g.as_ref() {
+        if *k == key && *m == max {
+            return r.clone();
+        }
+    }
+    let r = learning::unify::mine_rules(cards, max);
+    *g = Some((key, max, r.clone()));
+    r
+}
+
 fn bad(m: impl Into<String>) -> Error {
     Error::Input(m.into())
 }
@@ -180,7 +199,7 @@ pub fn call(op: &str, args: &str) -> Result<String, Error> {
     let a = obj(args)?;
     let out = match op {
         /* structural retrieval over proven fixes (retrieval::structural, the Fixer's struct): cards travel once, the
-           answer names each by its place in the list */
+        answer names each by its place in the list */
         "structRank" | "structTop" => {
             let q = st(&a, "query").unwrap_or("");
             let cards: Vec<Value> = a.get("cards").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -189,14 +208,53 @@ pub fn call(op: &str, args: &str) -> Result<String, Error> {
             } else {
                 retrieval::structural::rank_cards(q, &cards)
             };
-            let list: Vec<Value> = r.iter().map(|x| json!({"i": x.index, "score": x.m.score, "shape": x.m.shape, "tfidf": x.m.tfidf, "bm25": x.m.bm25})).collect();
+            let list: Vec<Value> =
+                r.iter().map(|x| json!({"i": x.index, "score": x.m.score, "shape": x.m.shape, "tfidf": x.m.tfidf, "bm25": x.m.bm25})).collect();
             json!({"ok": true, "ranked": list})
         }
         "structMine" => {
             let cards: Vec<Value> = a.get("cards").and_then(Value::as_array).cloned().unwrap_or_default();
-            let list: Vec<Value> = retrieval::structural::mine_templates(&cards).into_iter()
-                .map(|t| json!({"id": t.id, "template": t.template, "covered": t.covered, "confidence": t.confidence})).collect();
+            let list: Vec<Value> = retrieval::structural::mine_templates(&cards)
+                .into_iter()
+                .map(|t| json!({"id": t.id, "template": t.template, "covered": t.covered, "confidence": t.confidence}))
+                .collect();
             json!({"ok": true, "templates": list})
+        }
+        /* anti-unification over proven fixes (learning::unify, kernel/unify): rules with holes, held by the regression
+        guard over every proven line; mined once per set of cards (cached), then applied to the program's lines */
+        "unifyRules" => {
+            let cards: Vec<Value> = a.get("cards").and_then(Value::as_array).cloned().unwrap_or_default();
+            let max = a.get("max").and_then(Value::as_u64).unwrap_or(50) as usize;
+            let rules = mined(&cards, max);
+            json!({"ok": true, "rules": rules.iter().map(learning::unify::rule_json).collect::<Vec<_>>()})
+        }
+        "unifyFix" => {
+            let cards: Vec<Value> = a.get("cards").and_then(Value::as_array).cloned().unwrap_or_default();
+            let rules = mined(&cards, 50);
+            let lang = st(&a, "lang").unwrap_or("");
+            let files: Vec<(String, Vec<String>)> = a
+                .get("files")
+                .and_then(Value::as_array)
+                .map(|fs| {
+                    fs.iter()
+                        .filter_map(|f| {
+                            let p = f.get("path")?.as_str()?.to_string();
+                            let t = f.get("text").or_else(|| f.get("broken")).and_then(Value::as_str).unwrap_or("");
+                            Some((p, t.split('\n').map(str::to_string).collect()))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let max = a.get("max").and_then(Value::as_u64).unwrap_or(8) as usize;
+            let edits: Vec<Value> = learning::unify::apply_rules(&rules, lang, &files, max)
+                .into_iter()
+                .map(|mut e| {
+                    let ri = e.get("rule").and_then(Value::as_u64).unwrap_or(0) as usize;
+                    e.insert("rule".into(), learning::unify::rule_json(&rules[ri]));
+                    Value::Object(e)
+                })
+                .collect();
+            json!({"ok": true, "edits": edits, "rules": rules.len()})
         }
         "structSimilarity" => json!({"ok": true, "score": retrieval::structural::similarity(st(&a, "a").unwrap_or(""), st(&a, "b").unwrap_or(""))}),
         "summarise" => {
@@ -351,6 +409,20 @@ mod tests {
         learner_close(h2).unwrap();
         assert!(matches!(learner_close(h), Err(Error::Input(_))));
         assert!(matches!(learner_open("", "{\"x\":1}"), Err(Error::Input(_))));
+    }
+    #[test]
+    fn unify_ops() {
+        let cards = r#"[{"id":"a","lang":"python","proven":true,"wrong":"print total","fixed":"print(total)"},{"id":"b","lang":"python","proven":true,"wrong":"print name","fixed":"print(name)"}]"#;
+        let r: Value = serde_json::from_str(&call("unifyRules", &format!(r#"{{"cards":{cards}}}"#)).unwrap()).unwrap();
+        assert_eq!(r["rules"].as_array().unwrap().len(), 1);
+        assert_eq!(r["rules"][0]["fixed"], "print(\u{2047})");
+        let f: Value = serde_json::from_str(
+            &call("unifyFix", &format!(r#"{{"cards":{cards},"lang":"python","files":[{{"path":"m.py","text":"x = 2\n    print x"}}]}}"#)).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(f["edits"][0]["line"], 2);
+        assert_eq!(f["edits"][0]["text"], "    print(x)");
+        assert_eq!(f["edits"][0]["rule"]["support"], json!(["a", "b"]));
     }
     #[test]
     fn stateless_calls() {
