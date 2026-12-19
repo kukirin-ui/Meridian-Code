@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.Test;
-import meridian.fixer.modelrepair.Role;
 import meridian.kernel.json.Json;
 
 /**
@@ -66,24 +65,6 @@ public class RecordSameAsOldTest {
             assertEquals("task " + i, ((Number) w.get("score")).intValue(), c.score); assertEquals("task " + i, w.get("level"), c.level);
             assertEquals("task " + i, ((Number) w.get("files")).intValue(), c.files); assertEquals("task " + i, ((Number) w.get("lines")).intValue(), c.lines);
             assertEquals("task " + i, ((Number) w.get("errorChars")).intValue(), c.errorChars);
-        }
-        List<Object> engines = list(g.get("engines")), advice = list(g.get("recommend")); int k = 0;
-        for (Object eo : engines) for (Object to : tasks) {
-            List<ModelRecord.Line> lines = new ArrayList<>();
-            if (eo instanceof Map) {
-                Map<String, Object> e = map(eo);
-                lines.add(new ModelRecord.Line(Role.FIXER, e.get("name") == null ? "custom" : str(e.get("name")), e.get("ctx") == null ? 0 : ((Number) e.get("ctx")).doubleValue()));
-                for (Role r : new Role[] { Role.HELPER, Role.JUDGE }) if (e.get(r.id) instanceof Map) { Map<String, Object> x = map(e.get(r.id)); lines.add(new ModelRecord.Line(r, str(x.get("name")), x.get("ctx") == null ? 0 : ((Number) x.get("ctx")).doubleValue())); }
-            }
-            List<ModelRecord.Advice> got = rec.recommend(complexity(map(to)), lines); List<Object> want = list(map(advice.get(k)).get("models"));
-            assertEquals("advice " + k, want.size(), got.size());
-            for (int j = 0; j < want.size(); j++) {
-                Map<String, Object> w = map(want.get(j)); ModelRecord.Advice a = got.get(j); String at = "advice " + k + " line " + j;
-                assertEquals(at, w.get("role"), a.role); assertEquals(at, w.get("model"), a.model); assertEquals(at, w.get("preset"), a.preset);
-                assertEquals(at, w.get("context"), a.context); assertEquals(at, w.get("measuredReliability"), a.measuredReliability);
-                assertEquals(at, w.get("calibration"), a.calibration); assertEquals(at, w.get("recommended"), a.recommended);
-            }
-            k++;
         }
     }
 }

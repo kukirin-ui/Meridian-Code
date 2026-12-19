@@ -7,7 +7,6 @@
  "state": "built",
  "purpose": "How each model did on fixes: outcomes per model and task size, so the right line is asked first.",
  "after": [
-  "model-repair",
   "kernel/jscompat",
   "kernel/json"
  ],

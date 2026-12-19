@@ -7,8 +7,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
-import meridian.fixer.modelrepair.Prompt;
-import meridian.fixer.modelrepair.Role;
 import meridian.kernel.jscompat.Js;
 
 /**
@@ -19,7 +17,7 @@ import meridian.kernel.jscompat.Js;
  *   record(outcome)        one more outcome; returns the model's row
  *   rows()                 every row, most reliable first
  *   complexity(task)       how big a task is (files, lines, a long error, a build): low, medium, high
- *   recommend(task, lines) which lines to ask for this task, with what each model has shown so far
+ *   (which lines to ask for a task, with what each model has shown, is the page's recommendModels, from Core's calibration)
  *
  * The rows are plain values (toJson / fromJson), kept wherever the station keeps its data; the clock is given.
  */
@@ -92,33 +90,6 @@ public final class ModelRecord {
         int n = fileTexts.size(), e = error == null ? 0 : error.length();
         int score = (n > 1 ? 2 : 0) + (lines > 300 ? 2 : lines > 100 ? 1 : 0) + (e > 1200 ? 1 : 0) + (build ? 1 : 0);
         return new Complexity(score, score >= 4 ? "high" : score >= 2 ? "medium" : "low", n, lines, e);
-    }
-
-    /** a line that has a model now: its role, the model's name, its declared context (0 = not declared) */
-    public static final class Line {
-        public final Role role; public final String model; public final double context;
-        public Line(Role role, String model, double context) { this.role = role; this.model = model; this.context = context; }
-    }
-    /** a line's advice for a task */
-    public static final class Advice {
-        public final String role, model, preset, calibration; public final Double context, measuredReliability; public final boolean recommended;
-        Advice(String role, String model, String preset, Double context, Double measured, String calibration, boolean recommended) { this.role = role; this.model = model; this.preset = preset; this.context = context; this.measuredReliability = measured; this.calibration = calibration; this.recommended = recommended; }
-    }
-
-    /**
-     * Which lines to ask: the fixer always; the helper for a task that is not small; the judge for a big one. What each
-     * model has shown so far goes with it (measured from 5 attempts). The ladder's order itself never changes.
-     */
-    public List<Advice> recommend(Complexity c, List<Line> lines) {
-        List<Advice> out = new ArrayList<>(); List<Row> all = rows();
-        for (Line l : lines) {
-            Row row = null; String k = key(l.role.id, l.model);
-            for (Row r : all) if (r.role.equals(l.role.id) && key(l.role.id, r.model).equals(k)) { row = r; break; }
-            boolean rec = l.role == Role.FIXER || (!c.level.equals("low") && l.role == Role.HELPER) || (c.level.equals("high") && l.role == Role.JUDGE);
-            out.add(new Advice(l.role.id, l.model, Prompt.Profile.of(l.model).preset, l.context > 0 ? l.context : null,
-                row != null && row.evidence().equals("measured") ? row.reliability() : null, row != null ? row.evidence() : "unmeasured", rec));
-        }
-        return out;
     }
 
     /* ---------------------------------------------------------------- kept as plain values */

@@ -1,4 +1,0 @@
-#!/bin/sh
-# model-repair check
-echo "READY model-repair: tested in CI (gradle :fixer:model-repair:test)"
-exit 0
