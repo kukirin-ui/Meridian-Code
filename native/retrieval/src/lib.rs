@@ -10,6 +10,7 @@
 
 pub mod card_search;
 pub mod mind;
+pub mod structural;
 pub mod text;
 pub mod trust;
 #[rustfmt::skip]

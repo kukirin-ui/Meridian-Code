@@ -1176,12 +1176,9 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Which proven fix looks most like this failure, model-free: code shape, TF-IDF cosine and BM25 over the cards; proven fixes of the same shape mined into templates.",
+   "purpose": "Structural retrieval over proven fixes, model-free: which earlier fix looks most like this failure (shape, TF-IDF, BM25), and templates mined from proven fixes of the same shape. Runs in Meridian's Rust core (native/retrieval structural), which Core asks for every app (fixer.rankCards, fixer.topSimilar, fixer.mineTemplates); held bit for bit to the page's meridian-struct.js by this station's golden file.",
    "depends": [
-    "kernel/text",
-    "kernel/jscompat",
-    "fixer/sbfl",
-    "kernel/json"
+    "kernel/rust"
    ],
    "category": "processor",
    "probe": ""
@@ -1223,7 +1220,8 @@
     "fixer/sbfl",
     "fixer/checks",
     "kernel/json",
-    "bus/ports"
+    "bus/ports",
+    "kernel/rust"
    ],
    "category": "processor",
    "probe": ""
@@ -3483,19 +3481,7 @@
   ],
   [
    "fixer/struct",
-   "kernel/text"
-  ],
-  [
-   "fixer/struct",
-   "kernel/jscompat"
-  ],
-  [
-   "fixer/struct",
-   "fixer/sbfl"
-  ],
-  [
-   "fixer/struct",
-   "kernel/json"
+   "kernel/rust"
   ],
   [
    "fixer/system-model",
@@ -3544,6 +3530,10 @@
   [
    "fixer/template-repair",
    "bus/ports"
+  ],
+  [
+   "fixer/template-repair",
+   "kernel/rust"
   ],
   [
    "fixer/templates",

@@ -5,12 +5,9 @@
  "name": "Structural retrieval",
  "kind": "service",
  "state": "built",
- "purpose": "Which proven fix looks most like this failure, model-free: code shape, TF-IDF cosine and BM25 over the cards; proven fixes of the same shape mined into templates.",
+ "purpose": "Structural retrieval over proven fixes, model-free: which earlier fix looks most like this failure (shape, TF-IDF, BM25), and templates mined from proven fixes of the same shape. Runs in Meridian's Rust core (native/retrieval structural), which Core asks for every app (fixer.rankCards, fixer.topSimilar, fixer.mineTemplates); held bit for bit to the page's meridian-struct.js by this station's golden file.",
  "after": [
-  "kernel/text",
-  "kernel/jscompat",
-  "sbfl",
-  "kernel/json"
+  "kernel/rust"
  ],
  "from": {
   "repo": "clean-meridian",
@@ -21,5 +18,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Parallel learns code templates from proven fixes."
+ "manual": "Parallel learns code templates from proven fixes; Core ranks earlier fixes by shape, words and BM25 in its Rust core."
 }

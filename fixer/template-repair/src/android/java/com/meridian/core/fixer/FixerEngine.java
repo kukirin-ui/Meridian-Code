@@ -15,6 +15,8 @@ import meridian.kernel.json.Json;
  * The Fixer's tested engine, run by Core for every app (Parallel, Chat, the Lab) instead of each page's own copy:
  *   fixer.candidates {case, error, priors}            -> {ok, candidates: [{file, line, desc, pattern, files}]}
  *   fixer.localize   {lang, expect, error, files, coverage} -> {ok, ranked: [{file, line, w}]}
+ *   fixer.rankCards / fixer.topSimilar {query, cards, n} -> {ok, ranked: [{i, score, shape, tfidf, bm25}]}   (Rust)
+ *   fixer.mineTemplates {cards} -> {ok, templates: [{id, template, covered, confidence}]}               (Rust)
  * The Java is the same engine as the page's (fixer/template-repair's same-as-old tests hold them equal); a page that
  * cannot reach Core (an app on its own) keeps running its own copy, so every app still works without Core.
  */
@@ -25,6 +27,11 @@ public final class FixerEngine {
 
     @SuppressWarnings("unchecked")
     static String answer(String method, String json) {
+        /* structural retrieval over proven fixes runs in Meridian's Rust core (native/retrieval structural, held to the
+           golden answers of the page's meridian-struct.js): the cards go once, each answer names a card by its place */
+        if ("fixer.rankCards".equals(method)) return meridian.kernel.rust.RustCore.call("structRank", json == null ? "{}" : json);
+        if ("fixer.topSimilar".equals(method)) return meridian.kernel.rust.RustCore.call("structTop", json == null ? "{}" : json);
+        if ("fixer.mineTemplates".equals(method)) return meridian.kernel.rust.RustCore.call("structMine", json == null ? "{}" : json);
         if (!"fixer.candidates".equals(method) && !"fixer.localize".equals(method)) return null;
         try {
             Object in = Json.parse(json == null || json.isEmpty() ? "{}" : json);

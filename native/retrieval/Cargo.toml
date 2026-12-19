@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 javacompat = { path = "../javacompat" }
+serde_json = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }

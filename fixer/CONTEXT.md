@@ -1,7 +1,7 @@
 # Fixer
 
 <!-- INVENTORY-BEGIN (tools/gen/genstations.py writes this block) -->
-30 stations: 30 built. The full list with evidence is in docs/INVENTORY.md.
+30 stations: 30 built. Built with no test yet: struct. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
 Finds why something failed and offers fixes, smallest first, the way a technician works: evidence, failure family, read-only checks, ranked causes, a ladder of fixes, and proof before a fix becomes a recipe. A candidate is not a successful fix until the Sandbox verifies it. Nothing runs by itself.
