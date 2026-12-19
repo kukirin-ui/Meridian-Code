@@ -22,6 +22,7 @@ In this repository (vendored source)
   Rose Pine, Everforest, Kanagawa, Solarized, One Dark, Gruvbox (MIT); Tokyo Night (Apache-2.0); Lucide (ISC);
   Tabler Icons, Phosphor (MIT)
 - Secret shapes in core/secrets/conf/secret-rules.json are adapted from gitleaks (MIT)
+- kryzz-ai (Kristofers Kemers) - MIT - Meridian Chat's agent loop is adapted from its commit 867773f
 
 Built into the apps from upstream source or packages (not stored here)
 - AndroidX, Jetpack Compose, Conscrypt - Apache-2.0

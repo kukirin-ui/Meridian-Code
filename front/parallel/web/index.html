@@ -2926,7 +2926,7 @@ function aboutPage() {
 }
 function aboutOwnPage() {
   const T = window.MeridianTW;
-  if (!T) return '<div class="about-screen"><div class="aboutlogo"><img class="aboutart" src="img/meridian-logo.webp" alt="Meridian" draggable="false"><span class="logoword">Parallel</span></div><p class="verpill" id="appversion">' + esc(appVersion()) + '</p><article class="studio-card"><h2><span class="studio-ico" aria-hidden="true">i</span> About Parallel</h2><h3>Deep Termux integration</h3><p>' + esc(t("aboutBlurb")) + '</p><h3><span class="studio-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span> Offline on this phone <span class="localpill">Local only</span></h3><p>' + esc(t("aboutReadings")) + '</p><h3><span class="studio-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="14" r="3"/><path d="M11 14h10M17 14v3M20 14v2"/></svg></span> Local key security</h3><p>A key you save is encrypted with the Android Keystore on this phone. It is sent only when you press Plan.</p><div class="aboutrow"><button class="aboutbtn" type="button" data-open="mailto:kalyx.solutions@proton.me"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>' + esc(t("contactSupport")) + '</button></div></article><hr class="copyrule"><p class="copyfoot">© 2026 Alen Požun (kukirin-ui). All rights reserved.</p></div>';
+  if (!T) return '<div class="about-screen"><div class="aboutlogo"><img class="aboutart" src="img/meridian-logo.webp" alt="Meridian" draggable="false"><span class="logoword">Parallel</span></div><p class="verpill" id="appversion">' + esc(appVersion()) + '</p><article class="studio-card"><h2><span class="studio-ico" aria-hidden="true">i</span> About Parallel</h2><h3>Deep Termux integration</h3><p>' + esc(t("aboutBlurb")) + '</p><h3><span class="studio-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span> Offline on this phone <span class="localpill">Local only</span></h3><p>' + esc(t("aboutReadings")) + '</p><h3><span class="studio-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="14" r="3"/><path d="M11 14h10M17 14v3M20 14v2"/></svg></span> Local key security</h3><p>A key you save is encrypted with the Android Keystore on this phone. It is sent only when you press Plan.</p><div class="aboutrow"><button class="aboutbtn" type="button" data-open="mailto:kalyx.solutions@proton.me"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>' + esc(t("contactSupport")) + '</button></div></article><hr class="copyrule"><p class="copyfoot">© 2026 Alen Požun (kukirin-ui). Free software under the GNU GPL v3.</p></div>';
   return '<img class="aboutart" src="img/meridian-logo.webp" alt="Meridian" draggable="false">'
     + T.stat("Parallel")
     + T.row("Version", "", '<b id="appversion">' + esc(appVersion()) + '</b>')
@@ -2934,7 +2934,7 @@ function aboutOwnPage() {
     + T.row("Offline on this phone", t("aboutReadings"), "")
     + T.row("Local key security", "A key you save is encrypted with the Android Keystore on this phone. It is sent only when you press Plan.", "")
     + T.acts('<button type="button" class="tw-b" data-open="mailto:kalyx.solutions@proton.me">' + esc(t("contactSupport")) + '</button>')
-    + '<p class="tw-note">© 2026 Alen Požun (kukirin-ui). All rights reserved.</p>';
+    + '<p class="tw-note">© 2026 Alen Požun (kukirin-ui). Free software under the GNU GPL v3.</p>';
 }
 function seg(key, opts) {
   let html = '<div class="seg">';
@@ -5811,7 +5811,7 @@ function openSheet(kind) {
   if (kind === "help") {
     body += '<h2>Help</h2><p><b>Where do commands run?</b></p><p>Commands run in Termux on this phone. There is no account and no server.</p><p><b>Permission denied</b></p><p>Android is asking for the Termux command permission. Allow it. That is not a ban.</p><button class="btn" type="button" id="sheetsetup">Open Setup</button><button class="ghost" type="button" id="sheetdoctor">Troubleshooting</button><button class="ghost" type="button" id="sheetmail">Contact Support</button>';
   } else if (kind === "terms") {
-    body += '<h2>Terms</h2><p>Parallel is proprietary software. Copyright (c) 2026 Alen Požun (kukirin-ui). All rights reserved.</p><p>Everything in the app is free.</p><p>Commands run in Termux on this phone. You read a command before it runs.</p>';
+    body += '<h2>Terms</h2><p>Parallel is free software under the GNU General Public License version 3. Copyright (c) 2026 Alen Požun (kukirin-ui). You may use, change and share it; a version passed on stays under the same licence, with its source.</p><p>Everything in the app is free.</p><p>Commands run in Termux on this phone. You read a command before it runs.</p>';
   } else if (kind === "doctor") {
     body += '<h2>Troubleshooting</h2><p>Permission denied is the Termux command permission. Allow it. That is not a ban.</p><p>A stuck package installer can be released from the console.</p><p>On Android 14 and newer, Fix recipes can write settings_enable_monitor_phantom_procs false through Shizuku or adb. No root. Battery stays Unrestricted by hand. Samsung cached-app suspension stays off by hand. APK assets stay as installed.</p>';
   } else {
