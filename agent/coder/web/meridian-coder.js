@@ -269,7 +269,8 @@ def op_list(a):
 def op_read(a):
     root = root_of(a); full = inside(root, a.get("path"))
     if not os.path.isfile(full): fail("no such file: " + str(a.get("path")))
-    ls = text_of(full).splitlines(); fr = max(1, int(a.get("from") or 1)); to = min(len(ls), int(a.get("to") or fr + 199), fr + 199)
+    win = max(20, min(int(a.get("max") or 200), 200))
+    ls = text_of(full).splitlines(); fr = max(1, int(a.get("from") or 1)); to = min(len(ls), int(a.get("to") or fr + win - 1), fr + win - 1)
     body = "\n".join("%5d  %s" % (i, ls[i - 1]) for i in range(fr, to + 1))
     if len(body) > 14000: body = body[:14000] + "\n... (cut: read a smaller range)"
     out({"ok": True, "path": rel(root, full), "from": fr, "to": to, "total": len(ls), "text": body})
@@ -1343,7 +1344,7 @@ if __name__ == "__main__":
       lastCheck: null, dirty: false, review: "", note: "", grammar: opts.grammar !== false, steps: 0,
       sid: Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36), phase: "", visited: {}, endedIn: "", files: [], ranked: [], cards: false, repro: null, tries: []   /* phase: gather reproduce locate plan work check review done (the live view reads it) */
     };
-    var ctxTok = env.ctx ? env.ctx() : 8192;
+    var ctxTok = env.ctx ? env.ctx() : 8192, VIEW = ctxTok <= 16384 ? 100 : 200;
     var maxTurns = Number(opts.maxTurns) || 40, budget = Number(opts.budget) || Math.floor(ctxTok * 0.6 * 3), stopped = false, waiter = null, installed = false, msgs = [];
     var onChange = opts.onChange || function () { };
     function changed() { try { onChange(S); } catch (e) { } }
@@ -1658,7 +1659,19 @@ if __name__ == "__main__":
       var t = call.tool, a = call.args;
       if (t === "map") return op("map", {}).then(function (r) { return r.ok ? r.map : r.why; });
       if (t === "list") return op("list", { path: a.path || ".", depth: Number(a.depth) || 2 }).then(function (r) { return r.ok ? r.list : r.why; });
-      if (t === "read") return op("read", { path: a.path, from: Number(a.from) || 1, to: Number(a.to) || 0 }).then(function (r) { return r.ok ? r.path + " lines " + r.from + "-" + r.to + " of " + r.total + ":\n" + r.text : r.why; });
+      if (t === "read") {
+        /* SWE-agent's viewer: a window (100 lines for a small model's context, 200 for a large one), what lies above and
+           below said in numbers; with no FROM, a file with a ranked line opens around its most suspect line */
+        var from = Number(a.from) || 0, hot = null;
+        if (!from) (S.ranked || []).some(function (x) { var m = /^(.*):(\d+)$/.exec(String(x.at)); if (m && norm(m[1]) === norm(a.path)) { hot = Number(m[2]); return true; } return false; });
+        if (!from && hot) from = Math.max(1, hot - Math.floor(VIEW / 3));
+        return op("read", { path: a.path, from: from || 1, to: Number(a.to) || 0, max: VIEW }).then(function (r) {
+          if (!r.ok) return r.why;
+          var above = r.from - 1, below = r.total - r.to;
+          return r.path + " lines " + r.from + "-" + r.to + " of " + r.total + (hot && !Number(a.from) ? " (opened at the most suspect line, " + hot + ")" : "") + ":\n"
+            + (above ? "(" + above + " lines above)\n" : "") + r.text + (below ? "\n(" + below + " lines below: read FROM: " + (r.to + 1) + ")" : "");
+        });
+      }
       if (t === "search") return op("search", { text: a.text, path: a.path || "." }).then(function (r) { return r.ok ? r.hits : r.why; });
       if (t === "locate") return locate().then(function (l) { return l.text; });
       if (t === "find") return op("find", { words: String(a.words || a.text || "").split(/[\s,]+/) }).then(function (r) { return r.ok ? (r.files.join("\n") || "nothing") : r.why; });
@@ -1789,7 +1802,7 @@ if __name__ == "__main__":
               ctx = lr.ctx;
               if (lr.fixed) { S.done = true; S.summary = "a learned fix, no model edit: " + (lr.fixed.desc || lr.fixed.pattern); S.repro && S.repro.path && (S.repro.state = "passes"); return review().then(function () { return end("done", "Done: " + S.summary); }); }
               return planIt(ctx).then(function () {
-                msgs = [{ role: "system", content: RULES }, { role: "user", content: ctx + "\n\nPLAN:\n" + S.plan.map(function (p, i) { return (i + 1) + ". " + p.text; }).join("\n") + "\n\nStart with the first step." }];
+                msgs = [{ role: "system", content: RULES.replace("(at most 200 at once)", "(a window of at most " + VIEW + " at once)") }, { role: "user", content: ctx + "\n\nPLAN:\n" + S.plan.map(function (p, i) { return (i + 1) + ". " + p.text; }).join("\n") + "\n\nStart with the first step." }];
                 return loop();
               });
             });

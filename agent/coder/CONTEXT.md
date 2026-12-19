@@ -19,6 +19,10 @@ changes a project folder in Termux the way a coding agent does.
    change. It is the judge: the model may not edit it, one changed by a command is put back, finish runs it before the
    check, and the run removes it at the end (coder.py's undo of turn 0, so the owner's Undo never touches it). With no
    check, a reproduction that passes after the change is the proof for a card; the card keeps its text.
+1c. Learned fixes: when something fails now, the family's fix engine (fixer/template-repair through the page as
+   "repair": Core's templates and the Rust rules mined from proven cards; the page's copy without Core) offers rewrites
+   of the suspect files. One Allow for the batch; each is written, judged by the reproduction and the check, and put
+   back unless both pass. One that passes ends the run with no model edit; none passing, the model hears what was tried.
 2. Plan: the router's agent job writes 2 to 6 steps; they are the task list (tick marks one done).
 2b. Where it fails: when the check fails at the start, each test runs alone and the lines the failing tests run are
    ranked with Ochiai (MeridianStruct.ochiai, the family's one formula, library/search). Python: test_* functions and
@@ -28,6 +32,10 @@ changes a project folder in Termux the way a coding agent does.
    shell (bash -x), Go (go test -coverprofile), Ruby (Coverage), Lua (debug.sethook). A missing tool adds no line and is
    not a fault. The model gets the ranked lines before it reads anything, and can ask again with locate. A ranked line is
    where to look, not proof of the cause.
+   The map the model reads is in the order of fixer/code's repoMap (PageRank over who uses whose names; half the whole
+   project, half toward the task's files), cut to a budget; coder.py's own map keeps its form for Diagram and Classes.
+   read is SWE-agent's viewer: a window of 100 lines for a model of 16k context or less, 200 above; the lines above and
+   below are counted, and a file with a ranked line opens around its most suspect line. Each run has its own undo folders.
 3. Work: one tool call per turn in a plain text form (TOOL: name, fields; an edit is a SEARCH/REPLACE block). Tools: map,
    list, read, search, find, edit, write, run, check, tick, ask, finish.
 4. Check: finish is accepted only when the check passes after the last change; else the result goes back to the model.
