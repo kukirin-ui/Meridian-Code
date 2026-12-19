@@ -108,8 +108,22 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
 
   /* ---------- events ---------- */
   function on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); return function () { listeners[ev] = (listeners[ev] || []).filter(function (f) { return f !== fn; }); }; }
+  /* each case is one run in the family's steps sheet (front/steps, reached as steps.sheet): its templates tried, the
+     model's fix, errors and the verdict are its steps, so the sheet draws it as a molecule like every other engine */
+  var stepRuns = {};
+  function stepsOn(ev, d) {
+    var Sh = W.MeridianPage && W.MeridianPage.need ? W.MeridianPage.need("steps.sheet") : null, id = d && d.id ? String(d.id) : "";
+    if (!Sh || !id || /^own-/.test(id)) return;
+    if (ev === "case") { if (stepRuns[id]) try { stepRuns[id].end(false, "a new case took its place"); } catch (e) { } stepRuns[id] = Sh.begin("Auto feed", "Case " + id + (d.lang ? " (" + d.lang + ")" : "")); return; }
+    var r = stepRuns[id]; if (!r) return;
+    if (ev === "try") r.note(d.pattern ? "Template: " + String(d.desc || d.pattern).slice(0, 80) : String(d.stage || "try") + (d.note ? ": " + String(d.note).slice(0, 80) : ""), d.diff || d.note || "", d.pattern ? !!d.pass : true, d.pattern ? "tool" : "note");
+    else if (ev === "fix") r.note("Fix by " + (d.by || "the model"), d.note || "", d.changed !== false, d.by === "template" ? "tool" : "model");
+    else if (ev === "error") r.note("Error at " + (d.stage || "a step"), d.message || "", false, "note");
+    else if (ev === "verdict") { r.end(!!d.pass, d.pass ? "Fixed: the Sandbox passed it" : "Not fixed"); delete stepRuns[id]; }
+  }
   function emit(ev, data) {
     data = Object.assign({ event: ev, at: Date.now() }, data || {});
+    try { stepsOn(ev, data); } catch (e) { }
     /* 2.6.30: the steps of your own code go to its own listener, not to the generator's counters and live view */
     if (/^own-/.test(String(data.id || ""))) { if (ownFn) try { ownFn(data); } catch (e) { } return; }
     (listeners[ev] || []).slice().forEach(function (fn) { try { fn(data); } catch (e) { } });
