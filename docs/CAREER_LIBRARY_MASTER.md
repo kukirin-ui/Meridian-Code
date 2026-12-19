@@ -265,7 +265,7 @@ Implemented on `feat/career-library-master`:
 - Parallel asset/page wiring;
 - supplementary context hooks in Coder, Media, and Fixer;
 - station ownership and documentation updates;
-- a station test covering package validation, graph checks, trust mapping, Mind context, and engine wiring.
+- four starter profession packages (Android Developer, Web Designer, Software Developer, Media Programmer; 12 provisional competencies);\n- a station test covering package validation, graph checks, trust mapping, Mind context, catalog integrity, and engine wiring.
 
 Not yet proven:
 

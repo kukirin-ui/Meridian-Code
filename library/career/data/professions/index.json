@@ -1,0 +1,346 @@
+{
+  "format": "mcl-profession-packages",
+  "version": "1.0.0",
+  "packages": [
+    {
+      "id": "SOFTWARE.ANDROID_DEVELOPER",
+      "title": "Android Developer",
+      "version": "0.1.0",
+      "summary": "Build, test, secure, optimize and maintain Android applications. Starter scope; not a qualification standard.",
+      "domains": [
+        "Kotlin and Java",
+        "Android lifecycle",
+        "Application architecture",
+        "Persistence and networking",
+        "Security",
+        "Testing and performance",
+        "Build and release"
+      ],
+      "sources": [
+        {
+          "id": "SRC-KOTLIN",
+          "title": "Kotlin documentation",
+          "url": "https://kotlinlang.org/docs/home.html"
+        },
+        {
+          "id": "SRC-ANDROID",
+          "title": "Android Developers documentation",
+          "url": "https://developer.android.com/docs"
+        },
+        {
+          "id": "SRC-ANDROID-TEST",
+          "title": "Android testing documentation",
+          "url": "https://developer.android.com/training/testing"
+        }
+      ],
+      "competencies": [
+        {
+          "id": "SOFTWARE.ANDROID_DEVELOPER.KOTLIN",
+          "title": "Kotlin foundations",
+          "description": "Use Kotlin fundamentals, null safety, collections and types to write maintainable application code.",
+          "level": "L1",
+          "status": "provisional",
+          "source_ids": [
+            "SRC-KOTLIN"
+          ],
+          "prerequisites": [],
+          "evidence": [
+            "Reviewed code",
+            "Unit tests"
+          ]
+        },
+        {
+          "id": "SOFTWARE.ANDROID_DEVELOPER.LIFECYCLE",
+          "title": "Android lifecycle",
+          "description": "Handle Activity, process, configuration and component lifecycle transitions correctly.",
+          "level": "L2",
+          "status": "provisional",
+          "source_ids": [
+            "SRC-ANDROID"
+          ],
+          "prerequisites": [
+            "SOFTWARE.ANDROID_DEVELOPER.KOTLIN"
+          ],
+          "evidence": [
+            "Lifecycle-aware sample app",
+            "Rotation and process recreation tests"
+          ]
+        },
+        {
+          "id": "SOFTWARE.ANDROID_DEVELOPER.TESTING",
+          "title": "Android testing",
+          "description": "Choose and implement unit, integration and instrumented tests for application behaviour.",
+          "level": "L2",
+          "status": "provisional",
+          "source_ids": [
+            "SRC-ANDROID-TEST"
+          ],
+          "prerequisites": [
+            "SOFTWARE.ANDROID_DEVELOPER.LIFECYCLE"
+          ],
+          "evidence": [
+            "Automated test suite",
+            "Test report"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "DIGITAL.WEB_DESIGNER",
+      "title": "Web Designer",
+      "version": "0.1.0",
+      "summary": "Design usable, accessible and responsive web experiences. Starter scope; not a universal qualification.",
+      "domains": [
+        "Visual design",
+        "Typography and layout",
+        "User research",
+        "Information architecture",
+        "Interaction design",
+        "Responsive design",
+        "Accessibility",
+        "Design systems"
+      ],
+      "sources": [
+        {
+          "id": "SRC-WCAG",
+          "title": "WCAG 2.2",
+          "url": "https://www.w3.org/TR/WCAG22/"
+        },
+        {
+          "id": "SRC-WAI",
+          "title": "W3C Web Accessibility Initiative",
+          "url": "https://www.w3.org/WAI/"
+        },
+        {
+          "id": "SRC-MDN-CSS",
+          "title": "MDN CSS documentation",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS"
+        }
+      ],
+      "competencies": [
+        {
+          "id": "DIGITAL.WEB_DESIGNER.VISUAL",
+          "title": "Visual design foundations",
+          "description": "Apply hierarchy, spacing, alignment, typography and colour relationships to communicate content clearly.",
+          "level": "L1",
+          "status": "provisional",
+          "source_ids": [
+            "SRC-MDN-CSS"
+          ],
+          "prerequisites": [],
+          "evidence": [
+            "Design rationale",
+            "Responsive page composition"
+          ]
+        },
+        {
+          "id": "DIGITAL.WEB_DESIGNER.UX",
+          "title": "User flows and information architecture",
+          "description": "Translate user needs and product goals into navigable information structures and task flows.",
+          "level": "L2",
+          "status": "provisional",
+          "source_ids": [
+            "SRC-WAI"
+          ],
+          "prerequisites": [
+            "DIGITAL.WEB_DESIGNER.VISUAL"
+          ],
+          "evidence": [
+            "User flow",
+            "Reviewed prototype"
+          ]
+        },
+        {
+          "id": "DIGITAL.WEB_DESIGNER.ACCESSIBILITY",
+          "title": "Accessible interface design",
+          "description": "Evaluate contrast, keyboard access, focus visibility, semantic structure and alternative text.",
+          "level": "L2",
+          "status": "provisional",
+          "source_ids": [
+            "SRC-WCAG",
+            "SRC-WAI"
+          ],
+          "prerequisites": [
+            "DIGITAL.WEB_DESIGNER.VISUAL"
+          ],
+          "evidence": [
+            "Accessibility audit",
+            "Keyboard-only walkthrough"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "SOFTWARE.DEVELOPER",
+      "title": "Software Developer",
+      "version": "0.1.0",
+      "summary": "Build, test, maintain and improve software systems under functional, operational and security constraints.",
+      "domains": [
+        "Programming",
+        "Software design",
+        "Architecture",
+        "Databases and APIs",
+        "Testing",
+        "Debugging",
+        "Security",
+        "Version control",
+        "Build and release"
+      ],
+      "sources": [
+        {
+          "id": "SRC-GIT",
+          "title": "Git documentation",
+          "url": "https://git-scm.com/doc"
+        },
+        {
+          "id": "SRC-OWASP",
+          "title": "OWASP Application Security Verification Standard",
+          "url": "https://owasp.org/www-project-application-security-verification-standard/"
+        },
+        {
+          "id": "SRC-NIST",
+          "title": "NIST Secure Software Development Framework",
+          "url": "https://csrc.nist.gov/Projects/ssdf"
+        }
+      ],
+      "competencies": [
+        {
+          "id": "SOFTWARE.DEVELOPER.PROGRAMMING",
+          "title": "Programming fundamentals",
+          "description": "Use types, control flow, functions, data structures and error handling to implement correct programs.",
+          "level": "L1",
+          "status": "provisional",
+          "source_ids": [
+            "SRC-GIT"
+          ],
+          "prerequisites": [],
+          "evidence": [
+            "Working program",
+            "Automated tests"
+          ]
+        },
+        {
+          "id": "SOFTWARE.DEVELOPER.DESIGN",
+          "title": "Software design",
+          "description": "Separate responsibilities, define stable interfaces and select data structures appropriate to requirements.",
+          "level": "L2",
+          "status": "provisional",
+          "source_ids": [
+            "SRC-NIST"
+          ],
+          "prerequisites": [
+            "SOFTWARE.DEVELOPER.PROGRAMMING"
+          ],
+          "evidence": [
+            "Design note",
+            "Reviewed change set"
+          ]
+        },
+        {
+          "id": "SOFTWARE.DEVELOPER.SECURITY",
+          "title": "Secure development",
+          "description": "Identify application risks and apply secure design, implementation and verification practices.",
+          "level": "L2",
+          "status": "provisional",
+          "source_ids": [
+            "SRC-OWASP",
+            "SRC-NIST"
+          ],
+          "prerequisites": [
+            "SOFTWARE.DEVELOPER.DESIGN"
+          ],
+          "evidence": [
+            "Threat model",
+            "Security test results"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "MEDIA.MEDIA_PROGRAMMER",
+      "title": "Media Programmer",
+      "version": "0.1.0",
+      "summary": "Build and maintain software workflows for audio, video, images and other digital media.",
+      "domains": [
+        "Media containers",
+        "Audio/video codecs",
+        "Transcoding",
+        "Metadata",
+        "Streaming",
+        "Synchronization",
+        "Quality inspection",
+        "Automation"
+      ],
+      "sources": [
+        {
+          "id": "SRC-FFMPEG",
+          "title": "FFmpeg documentation",
+          "url": "https://ffmpeg.org/documentation.html"
+        },
+        {
+          "id": "SRC-WEBCODECS",
+          "title": "W3C WebCodecs specification",
+          "url": "https://www.w3.org/TR/webcodecs/"
+        },
+        {
+          "id": "SRC-MDN-MEDIA",
+          "title": "MDN Media technologies",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Media"
+        }
+      ],
+      "competencies": [
+        {
+          "id": "MEDIA.MEDIA_PROGRAMMER.FORMATS",
+          "title": "Media formats and containers",
+          "description": "Distinguish common containers, streams, metadata and codec responsibilities when inspecting media assets.",
+          "level": "L1",
+          "status": "provisional",
+          "source_ids": [
+            "SRC-FFMPEG",
+            "SRC-MDN-MEDIA"
+          ],
+          "prerequisites": [],
+          "evidence": [
+            "Format inspection report",
+            "Compatibility matrix"
+          ]
+        },
+        {
+          "id": "MEDIA.MEDIA_PROGRAMMER.TRANSCODING",
+          "title": "Reproducible transcoding workflows",
+          "description": "Build repeatable conversion workflows with explicit inputs, outputs, parameters and error handling.",
+          "level": "L2",
+          "status": "provisional",
+          "source_ids": [
+            "SRC-FFMPEG"
+          ],
+          "prerequisites": [
+            "MEDIA.MEDIA_PROGRAMMER.FORMATS"
+          ],
+          "evidence": [
+            "Reproducible pipeline",
+            "Input/output validation"
+          ]
+        },
+        {
+          "id": "MEDIA.MEDIA_PROGRAMMER.WEB",
+          "title": "Browser media processing",
+          "description": "Understand browser media APIs, codec capability constraints and processing boundaries.",
+          "level": "L2",
+          "status": "provisional",
+          "source_ids": [
+            "SRC-WEBCODECS",
+            "SRC-MDN-MEDIA"
+          ],
+          "prerequisites": [
+            "MEDIA.MEDIA_PROGRAMMER.FORMATS"
+          ],
+          "evidence": [
+            "Working browser demo",
+            "Capability and fallback tests"
+          ]
+        }
+      ]
+    }
+  ]
+}

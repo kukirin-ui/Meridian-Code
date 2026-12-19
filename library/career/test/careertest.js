@@ -8,6 +8,10 @@ const ctx = { URL, console };
 ctx.window = ctx;
 vm.runInNewContext(src, ctx);
 const C = ctx.MeridianCareer;
+const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/professions/index.json"), "utf8"));
+assert.strictEqual(catalog.format, "mcl-profession-packages");
+assert.strictEqual(catalog.packages.length, 4);
+for (const pkg of catalog.packages) assert.strictEqual(C.validate(pkg).ok, true, pkg.id);
 const good = {
   id: "SOFTWARE.ANDROID_DEVELOPER", title: "Android Developer", version: "1.0.0",
   sources: [{ id: "SRC-KOTLIN", title: "Kotlin documentation", url: "https://kotlinlang.org/docs/" }],
