@@ -19,6 +19,9 @@ Method: I read the source. Each finding marked "proved" was run against the real
 scripted model, the same way as `agent/coder/test/codertest.js`. Line numbers are at `6b87b208`, except finding 0, whose line is at `536adc3c` (1568), where it is unchanged.
 The security findings already in `CODER-SECURITY.md` are not repeated here.
 
+Rechecked at `82023f55` (SWE-agent's viewer) and `441dea28` (the rewrite-attack tests). Those two were not reviewed
+line by line. Findings 0 to 4 still reproduce there, with the same inputs, and benchtest.js passes.
+
 ## Findings
 
 ### 0. important (the most serious), proved: a learned fix rewrote the project's test so the check passes, and the run says Done
