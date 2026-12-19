@@ -184,6 +184,8 @@ struct Unit {
 const MAX_UNITS: usize = 300; // per language, the newest
 const MAX_TOKENS: usize = 80;
 const MAX_LINES: usize = 6;
+/// token pairs aligned per language at most (about 0.3 s on the phone's big cores)
+pub const WORK_BUDGET: u64 = 60_000_000;
 pub const MIN_WRONG: f64 = 0.5;
 pub const MIN_FIXED: f64 = 0.4;
 
@@ -239,11 +241,20 @@ pub fn mine_rules(cards: &[Value], max_rules: usize) -> Vec<Rule> {
             us = us.split_off(us.len() - MAX_UNITS);
         }
         let mut seen: HashMap<String, ()> = HashMap::new();
-        for i in 0..us.len() {
+        /* a pair whose two patterns were already tried gives the same rule again: skip it before the costly matching */
+        let mut tried: HashMap<(Vec<String>, Vec<String>), ()> = HashMap::new();
+        /* the alignment work of one language is bounded (token pairs compared), so a library of long lines cannot hold
+        Core's answer for seconds; pairs are taken in a fixed order, so the same cards always give the same rules */
+        let mut work: u64 = 0;
+        'pairs: for i in 0..us.len() {
             for j in i + 1..us.len() {
                 let (a, b) = (us[i], us[j]);
                 if a.card == b.card {
                     continue;
+                }
+                work += (a.wrong.len() * b.wrong.len() + a.fixed.len() * b.fixed.len()) as u64;
+                if work > WORK_BUDGET {
+                    break 'pairs;
                 }
                 let w = generalize(&a.wrong, &b.wrong);
                 if !w.iter().any(|t| t == HOLE) || specificity(&w) < MIN_WRONG {
@@ -251,6 +262,9 @@ pub fn mine_rules(cards: &[Value], max_rules: usize) -> Vec<Rule> {
                 }
                 let f = generalize(&a.fixed, &b.fixed);
                 if specificity(&f) < MIN_FIXED {
+                    continue;
+                }
+                if tried.insert((w.clone(), f.clone()), ()).is_some() {
                     continue;
                 }
                 let (Some(wa), Some(wb), Some(fa), Some(fb)) = (matches(&w, &a.wrong), matches(&w, &b.wrong), matches(&f, &a.fixed), matches(&f, &b.fixed))
