@@ -11,6 +11,8 @@
    the agent loop they were written for.
    4 run.js as a command against a stand-in llama-server: it reads the context from /props, talks /v1/chat/completions,
      prints the summary line and writes the JSON where --out says
+   5 the reverse-engineering cases (re01-re06) build their compiled files from hidden/ before anything else, keep nothing
+     compiled in the repository, and a tool they need that is missing makes them "skipped: needs <tool>"
    Whole test at most 30 s (the owner's rule); a case whose tool is missing (javac, cc) is skipped and said. */
 "use strict";
 const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process"), http = require("http");
@@ -28,13 +30,15 @@ const NEEDS = { python: ["python3"], javascript: ["node"], shell: ["sh"], java: 
 
 async function proveCase(id) {
   const d = path.join(CASES, id), meta = JSON.parse(fs.readFileSync(path.join(d, "case.json"), "utf8"));
-  const missing = NEEDS[meta.lang].filter((t) => !have(t));
+  const missing = NEEDS[meta.lang].concat(meta.needs || []).filter((t) => !have(t));
   if (missing.length) return { id: id, meta: meta, skipped: missing.join(" ") };
   const t = fs.mkdtempSync(path.join(os.tmpdir(), "benchtest-"));
   fs.cpSync(path.join(d, "project"), t, { recursive: true });
+  /* a reverse-engineering case builds its compiled evidence first, from hidden/ (never in project/) */
+  const built = meta.setup ? await sh("sh " + JSON.stringify(path.join(d, meta.setup)) + " " + JSON.stringify(path.join(d, "hidden")), t) : { code: 0, out: "" };
   const notes = path.join(t, "MERIDIAN.md"), m = fs.existsSync(notes) && /^Check: (.+)$/m.exec(fs.readFileSync(notes, "utf8"));
   const verify = path.join(d, "verify.sh");
-  const r = { id: id, meta: meta };
+  const r = { id: id, meta: meta, built: built };
   r.checkBefore = m ? ((await sh(m[1], t)).code === 0 ? "passes" : "fails") : "none";
   r.verifyBefore = (await sh("sh " + JSON.stringify(verify), t)).code;
   r.patch = await sh("patch -s -p1 < " + JSON.stringify(path.join(d, "fix.patch")), t);
@@ -68,16 +72,21 @@ const MEAN_FIX = ["TOOL: read\nPATH: stats.py", "TOOL: edit\nPATH: stats.py\n<<<
   const skipped = proofs.filter((p) => p.skipped);
   skipped.forEach((p) => console.log("skip " + p.id + ": no " + p.skipped));
   proofs.filter((p) => !p.skipped).forEach(function (p) {
-    const good = p.checkBefore === p.meta.check && p.verifyBefore !== 0 && p.patch.code === 0 && p.verifyAfter.code === 0 && p.checkAfter === 0 && p.lines < 200 && p.meta.files > 0 && p.task.length > 10;
+    const good = p.built.code === 0 && p.checkBefore === p.meta.check && p.verifyBefore !== 0 && p.patch.code === 0 && p.verifyAfter.code === 0 && p.checkAfter === 0 && p.lines < 200 && p.meta.files > 0 && p.task.length > 10;
     ok(good, p.id + ": check " + p.checkBefore + ", the judge fails before and passes after fix.patch, " + p.lines + " lines",
-      { check: p.checkBefore + "/" + p.meta.check, verifyBefore: p.verifyBefore, patch: p.patch.out, verifyAfter: p.verifyAfter.out.slice(-300), checkAfter: p.checkAfter });
+      { built: p.built.out.slice(-300), check: p.checkBefore + "/" + p.meta.check, verifyBefore: p.verifyBefore, patch: p.patch.out, verifyAfter: p.verifyAfter.out.slice(-300), checkAfter: p.checkAfter });
   });
-  const count = (f) => proofs.filter(f).length, lang = (l) => count((p) => p.meta.lang === l);
-  ok(ids.length === 30 && lang("python") === 10 && lang("javascript") === 8 && lang("shell") === 4 && lang("java") === 4 && lang("c") === 4, "30 cases: Python 10, JavaScript 8, shell 4, Java 4, C 4");
+  const re = proofs.filter((p) => /^re\d\d-/.test(p.id)), base = proofs.filter((p) => !/^re\d\d-/.test(p.id));
+  ok(ids.length === 36 && re.length === 6 && re.every((p) => p.meta.kind === "reverse" && p.meta.setup === "build.sh" && Array.isArray(p.meta.needs) && fs.existsSync(path.join(CASES, p.id, "hidden"))),
+    "36 cases: the 30 below and 6 reverse-engineering ones (re01-re06) with a setup, needs and a hidden/ folder kept out of the project");
+  const binary = ids.filter((id) => cp.execSync("find . -type f", { cwd: path.join(CASES, id), encoding: "utf8" }).split("\n").filter(Boolean).some((f) => /\.(so|jar|class|pyc|o|a|dex|apk)$/.test(f) || /\/bin\//.test(f)));
+  ok(binary.length === 0, "nothing compiled is kept in the repository: every binary is built by its case's setup", binary);
+  const count = (f) => base.filter(f).length, lang = (l) => count((p) => p.meta.lang === l);
+  ok(base.length === 30 && lang("python") === 10 && lang("javascript") === 8 && lang("shell") === 4 && lang("java") === 4 && lang("c") === 4, "30 cases: Python 10, JavaScript 8, shell 4, Java 4, C 4");
   ok(count((p) => p.meta.check === "passes") >= 8 && count((p) => p.meta.check === "none") >= 6 && count((p) => p.meta.check === "fails") === 30 - count((p) => p.meta.check !== "fails"),
     "checks: " + count((p) => p.meta.check === "passes") + " pass but miss the bug, " + count((p) => p.meta.check === "none") + " none, " + count((p) => p.meta.check === "fails") + " fail");
   const kinds = new Set(proofs.map((p) => p.meta.kind));
-  ok(["wrong-operator", "off-by-one", "edge-case", "wrong-default", "exception", "formatting", "multi-file", "feature"].every((k) => kinds.has(k)), "every kind is there", [...kinds]);
+  ok(["wrong-operator", "off-by-one", "edge-case", "wrong-default", "exception", "formatting", "multi-file", "feature", "reverse"].every((k) => kinds.has(k)), "every kind is there", [...kinds]);
   ok(proofs.every((p) => !fs.existsSync(path.join(CASES, p.id, "project", "verify.sh")) && !fs.existsSync(path.join(CASES, p.id, "project", "fix.patch"))), "the judge and the fix are never inside the project the Coder sees");
 
   /* 3 the runner, scripted model, 2 cases */
@@ -92,6 +101,11 @@ const MEAN_FIX = ["TOOL: read\nPATH: stats.py", "TOOL: edit\nPATH: stats.py\n<<<
   ok(!res[1].resolved && !res[1].reproduced && /^none: /.test(res[1].repro) && res[1].changed.length === 0 && /^Done/.test(res[1].note),
     "sh04-greet: a run that says Done without changing anything is not resolved: the hidden judge decides, not the Coder", res[1]);
   ok(res.every((r) => r.calls >= r.turns + 2 && r.seconds >= 0), "calls count the plan, the reproduction and the review too");
+
+  /* a tool the case needs is missing: skipped and said, never failed */
+  const sk = await B.run({ cases: ["re03-jar-api", "re04-pyc"], ask: scripted([], []), minutes: 0.4, have: (t) => t !== "javac" });
+  ok(sk[0].skipped && sk[0].missing === "javac" && !("resolved" in sk[0]) && / · skipped 1 \(re03-jar-api: needs javac\)$/.test(B.summary(sk)) && /^resolved 0\/1 \(python 0\/1\)/.test(B.summary(sk)),
+    "a missing tool (javac here) makes its case 'skipped: needs javac', not a failure: " + B.summary(sk), sk);
 
   /* 4 the command, against a stand-in llama-server */
   const answers = MEAN_FIX.slice(), seen = [];

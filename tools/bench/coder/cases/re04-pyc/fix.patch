@@ -1,0 +1,16 @@
+diff -ruN a/tax.py b/tax.py
+--- a/tax.py	1970-01-01 01:00:00.000000000 +0100
++++ b/tax.py	2026-12-20 00:03:20.448894896 +0100
+@@ -0,0 +1,12 @@
++RATE = 0.25
++
++
++def gross(net):
++    """net plus VAT, rounded to cents"""
++    return round(net * (1 + RATE), 2)
++
++
++def label(net):
++    if net <= 0:
++        return "free"
++    return "%.2f incl. %d%% VAT" % (gross(net), round(RATE * 100))

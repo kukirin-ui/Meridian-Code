@@ -1,0 +1,8 @@
+diff -ruN a/start.sh b/start.sh
+--- a/start.sh	2026-12-20 00:03:20.451747626 +0100
++++ b/start.sh	2026-12-20 00:03:20.451811693 +0100
+@@ -1,3 +1,3 @@
+ #!/bin/sh
+ # start.sh PORT: starts the server on PORT
+-PORT="$1" ./bin/server
++SRV_LISTEN_PORT="$1" ./bin/server

@@ -1,0 +1,1 @@
+The source of my total program was lost, only bin/total is left. Write src/total.c again so it builds into a program that does exactly what bin/total does.

@@ -1,0 +1,1 @@
+App.java stopped compiling against lib/pricing.jar after the jar was updated. Read what the jar offers now and fix App.java; it should still print the price for code SUMMER.

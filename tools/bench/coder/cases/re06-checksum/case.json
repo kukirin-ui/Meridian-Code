@@ -1,0 +1,1 @@
+{"lang": "python", "kind": "reverse", "files": 3, "check": "fails", "setup": "build.sh", "needs": ["javac", "java"]}

@@ -9,7 +9,10 @@
    --url         the model that plans and edits (the router's agent job); default http://127.0.0.1:8080
    --judge-url   the model that reviews the diff (judge job); default the same as --url (the phone's 8082 when it runs)
    --out         default ~/.meridian/state/bench-coder/<yyyymmdd-hhmm>.json; results never go into the repository
-   A case whose language tool is missing (python3, node, sh, javac and java, cc) is skipped and said, not failed.
+   A case whose language tool is missing (python3, node, sh, javac and java, cc), or a tool it names in case.json's
+   needs (radare2, jadx, java…), is skipped and said ("skipped: needs radare2"), never failed. A case with a setup
+   (the reverse-engineering cases re01-re06) builds its compiled files into the project copy first, from its hidden/
+   folder that the Coder never sees.
 
    Used by tools/bench/coder/test/benchtest.js through run(opts) with a scripted ask, the way codertest.js drives a
    session. Node and python3 only, plus javac or cc when a case needs them: runs in Termux. */
@@ -102,6 +105,8 @@ function median(xs) {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
+function why(r) { return r.setupFailed ? "its setup did not build" : "needs " + r.missing; }
+
 function summary(results) {
   const ran = results.filter((r) => !r.skipped), by = {};
   ran.forEach((r) => { const b = by[r.lang] || (by[r.lang] = { n: 0, ok: 0 }); b.n++; if (r.resolved) b.ok++; });
@@ -111,20 +116,28 @@ function summary(results) {
     " · reproduced " + ran.filter((r) => r.reproduced).length +
     " · median turns " + median(ran.map((r) => r.turns)) +
     " · median " + Math.round(median(ran.map((r) => r.seconds))) + " s" +
-    (skipped.length ? " · skipped " + skipped.length + " (" + skipped.map((r) => r.id + ": no " + r.missing).join(", ") + ")" : "");
+    (skipped.length ? " · skipped " + skipped.length + " (" + skipped.map((r) => r.id + ": " + why(r)).join(", ") + ")" : "");
 }
 
 /* one case: a fresh home, the session, then the hidden judge */
 async function runCase(id, o) {
   const C = load(), dir = path.join(CASES, id), meta = JSON.parse(fs.readFileSync(path.join(dir, "case.json"), "utf8"));
   const task = fs.readFileSync(path.join(dir, "task.txt"), "utf8").trim();
-  const missing = (NEEDS[meta.lang] || []).filter((t) => !have(t));
+  /* the language's own tools, then what the case names (needs: ["radare2"], ["javac", "java"], …): one missing is a skip */
+  const hasT = o.have || have;
+  const missing = (NEEDS[meta.lang] || []).concat(meta.needs || []).filter((t, i, a) => a.indexOf(t) === i && !hasT(t));
   const rec = { id: id, lang: meta.lang, kind: meta.kind, check: meta.check };
   if (missing.length) return Object.assign(rec, { skipped: true, missing: missing.join(" ") });
 
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "bench-coder-")), proj = path.join(home, "projects", id);
   fs.mkdirSync(proj, { recursive: true });
   fs.cpSync(path.join(dir, "project"), proj, { recursive: true });
+  /* setup (the reverse-engineering cases): the compiled evidence is built here from the case's hidden/ folder, which the
+     Coder never sees; nothing compiled is kept in the repository */
+  if (meta.setup) {
+    const b = await sh("sh " + JSON.stringify(path.join(dir, meta.setup)) + " " + JSON.stringify(path.join(dir, "hidden")), home, proj, 300000);
+    if (b.code !== 0) { fs.rmSync(home, { recursive: true, force: true }); return Object.assign(rec, { skipped: true, missing: "", setupFailed: b.out.slice(-600) }); }
+  }
   let calls = 0;
   const ask = o.ask, judge = o.judgeAsk || o.ask;
   const env = {
@@ -166,13 +179,13 @@ async function runCase(id, o) {
   return rec;
 }
 
-/* run(opts): { cases, ask, judgeAsk, ctx, minutes, keep, log } -> results */
+/* run(opts): { cases, ask, judgeAsk, ctx, minutes, keep, log, have } -> results (have(tool): the bench test's stand-in) */
 async function run(o) {
   const results = [];
   for (const id of listCases(o.cases)) {
     const r = await runCase(id, o);
     results.push(r);
-    if (o.log) o.log(r.skipped ? id + "  skipped: no " + r.missing : id + "  " + (r.resolved ? "RESOLVED" : "not resolved") + "  " + r.status + "  turns " + r.turns + "  calls " + r.calls + "  " + r.seconds + " s  repro " + r.repro + (r.learned ? "  learned fix: " + r.learned : ""));
+    if (o.log) o.log(r.skipped ? id + "  skipped: " + why(r) : id + "  " + (r.resolved ? "RESOLVED" : "not resolved") + "  " + r.status + "  turns " + r.turns + "  calls " + r.calls + "  " + r.seconds + " s  repro " + r.repro + (r.learned ? "  learned fix: " + r.learned : ""));
   }
   return results;
 }

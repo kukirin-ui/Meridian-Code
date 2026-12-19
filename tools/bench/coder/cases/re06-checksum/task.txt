@@ -1,0 +1,1 @@
+The server says every upload is corrupt: client.py's checksum does not match what the server computes. The server's code is only in lib/server.jar (class Checksum). Make client.py compute the same value.

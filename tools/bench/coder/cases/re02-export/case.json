@@ -1,0 +1,1 @@
+{"lang": "c", "kind": "reverse", "files": 2, "check": "fails", "setup": "build.sh", "needs": ["cc"]}

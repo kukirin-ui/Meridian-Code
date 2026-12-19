@@ -1,0 +1,15 @@
+diff -ruN a/main.c b/main.c
+--- a/main.c	2026-12-20 00:03:20.443047869 +0100
++++ b/main.c	2026-12-20 00:03:20.443092008 +0100
+@@ -1,9 +1,9 @@
+ #include <stdio.h>
+ 
+-double compute_avg(const double *xs, int n);
++double stats_mean(const double *xs, int n);
+ 
+ int main(void) {
+     double xs[] = {1, 2, 3, 4};
+-    printf("%.2f\n", compute_avg(xs, 4));
++    printf("%.2f\n", stats_mean(xs, 4));
+     return 0;
+ }

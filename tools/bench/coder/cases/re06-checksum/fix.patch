@@ -1,0 +1,16 @@
+diff -ruN a/client.py b/client.py
+--- a/client.py	2026-12-20 00:03:20.454836528 +0100
++++ b/client.py	2026-12-20 00:03:20.454922498 +0100
+@@ -3,7 +3,11 @@
+ 
+ def checksum(data: bytes) -> int:
+     """must match the server's Checksum.of(byte[])"""
+-    return sum(data) % 65536
++    a, b = 1, 0
++    for x in data:
++        a = (a + x) % 65521
++        b = (b + a) % 65521
++    return (b << 16) | a
+ 
+ 
+ if __name__ == '__main__':

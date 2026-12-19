@@ -1,0 +1,1 @@
+main.c does not link against lib/libstats.so any more: undefined reference. Use the function the library really exports for the average.

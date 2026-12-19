@@ -1,0 +1,1 @@
+I deleted tax.py by mistake and only tax.pyc is left (the app still runs from it). Bring tax.py back so it works exactly the same, except the VAT rate must be 25% instead of 22%.

@@ -1,0 +1,1 @@
+start.sh starts bin/server on the port I give it, but the server ignores it and always uses 8000. Find out how bin/server takes its port and fix start.sh.
