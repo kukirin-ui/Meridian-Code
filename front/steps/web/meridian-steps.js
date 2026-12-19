@@ -217,8 +217,8 @@
       body.scrollTop = atEnd && cur && !cur.end ? body.scrollHeight : keep;
     }
     var working = runs.some(live);
-    if (working && !tick) tick = setInterval(changed, 1000);
-    else if (!working && tick && !sheetEl) { clearInterval(tick); tick = 0; }
+    if (working && !tick) tick = W.MeridianClock.every(1, changed, { name: "steps.live" });
+    else if (!working && tick && !sheetEl) { tick.stop(); tick = 0; }
     if (!working && pillEl && !tick) setTimeout(changed, LINGER + 50);
   }
   function changed() { if (!paintT && D) paintT = (W.requestAnimationFrame || function (f) { return setTimeout(f, 16); })(paint); }
@@ -262,7 +262,7 @@
         var row = e.target.closest && e.target.closest("[data-mst]"); if (row && !(e.target.closest("pre"))) { var k = row.getAttribute("data-mst"); expanded[k] = !expanded[k]; row.classList.toggle("open", !!expanded[k]); }
       });
       D.body.appendChild(veil); D.body.appendChild(sheetEl);
-      if (!tick) tick = setInterval(changed, 1000);
+      if (!tick) tick = W.MeridianClock.every(1, changed, { name: "steps.live" });
     }
     paint();
   }

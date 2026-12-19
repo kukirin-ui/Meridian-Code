@@ -13,7 +13,8 @@ const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "
 "use strict";
 let fails = 0, n = 0;
 const ok = (c, name, x) => { n++; console.log((c ? "ok   " : "FAIL ") + name + (!c && x !== undefined ? "  | " + String(x).slice(0, 500) : "")); if (!c) fails++; };
-global.window = { addEventListener() { }, dispatchEvent() { } };
+global.window = { addEventListener() { }, dispatchEvent() { }, setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id) };
+require(__K.web("meridian-clock.js"));
 const W = global.window;
 const episodes = [], outcomes = [];
 let helper = true, coreRows = [];

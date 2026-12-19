@@ -800,8 +800,8 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var R = seats(), trace = { from: String(c.from || o.from || ""), input: inputHash(c), mirror: mirror, helper: helperOn(), seats: { fixer: !!R.fixer, helper: !!R.helper, judge: !!R.judge }, steps: [] };
     var off = on("try", function (e) { if (e && e.id === c.id) trace.steps.push({ stage: e.stage || (e.pattern ? "template" : "step"), note: String(e.note || e.desc || "").slice(0, 200), pass: e.pass, pattern: e.pattern }); });
     var off2 = on("fix", function (e) { if (e && e.id === c.id) trace.steps.push({ stage: "fix", by: e.by, pattern: e.pattern, note: String(e.note || "").slice(0, 200) }); });
-    if (typeof o.stop === "function") { var tick = setInterval(function () { if (o.stop()) { r.on = false; r.wake.splice(0).forEach(function (f) { f(); }); } }, 500); }
-    function done(x) { off(); off2(); if (tick) clearInterval(tick); return x; }
+    if (typeof o.stop === "function") { var tick = W.MeridianClock.every(1, function () { if (o.stop()) { r.on = false; r.wake.splice(0).forEach(function (f) { f(); }); tick.stop(); } }, { name: "fixer.stop", hidden: true }); }
+    function done(x) { off(); off2(); if (tick && tick.stop) tick.stop(); return x; }
     var helper = helperOn();
     var start = helper ? templates(r, 1, c) : (trace.steps.push({ stage: "helper", note: "Parallel's helper is off in Core: templates, debugger and Reasoner skipped" }), knowledge(c).then(function (k) { return { fix: null, tries: 0, lessons: k.lessons, off: true }; }));
     return start.then(function (t) {

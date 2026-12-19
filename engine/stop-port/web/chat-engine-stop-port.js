@@ -12,12 +12,12 @@ function slotCall(lm, action, chatId) {
   if (r !== "ok") return Promise.resolve(false);
   return new Promise(function (res) {
     let n = 0;
-    const t = setInterval(function () {
+    const t = window.MeridianClock.every(1, function () {
       n++; const rec = coreRecord(id);
-      if (rec && rec.state === "running" && n < 120) return;
-      if (!rec && n < 120) return;
-      clearInterval(t); res(!!(rec && rec.state === "done"));
-    }, 250);
+      if (rec && rec.state === "running" && n < 30) return;
+      if (!rec && n < 30) return;
+      t.stop(); res(!!(rec && rec.state === "done"));
+    }, { name: "engine.slot" });
   });
 }
 /* engine/stop-port is the one stop: the Termux line that runs its stop.sh (a port, or "all" before a llama-bench run).

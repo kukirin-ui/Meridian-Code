@@ -103,14 +103,14 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
       var t0 = Date.now(), handle = null, timer = 0, started = 0;
       (function open() {
         var r; try { r = h.open(cmd, null, {}); } catch (e) { r = String(e && e.message || e); }
-        if (r && typeof r === "object") { handle = r; handle.kind = "sandbox"; started = Date.now(); timer = setInterval(poll, 400); return; }
+        if (r && typeof r === "object") { handle = r; handle.kind = "sandbox"; started = Date.now(); timer = W.MeridianClock.every(1, poll, { name: "fixer.sandbox", hidden: true }); return; }
         if (r === "busy" && Date.now() - t0 < BUSY_WAIT_MS) { setTimeout(open, 900); return; }
         reject(new Error(REASONS[r] || String(r || "Termux did not take the job.")));
       })();
       function poll() {
         var st = null; try { st = JSON.parse(h.poll(handle)); } catch (e) { st = null; }
-        if (st && st.done) { clearInterval(timer); resolve({ out: String(st.out || "").replace(/\r/g, ""), code: Number(st.code) }); return; }
-        if (Date.now() - started > maxMs) { clearInterval(timer); try { h.cancel(handle); } catch (e) { } reject(new Error("The Sandbox job ran past its time limit and was stopped.")); }
+        if (st && st.done) { if (timer && timer.stop) timer.stop(); resolve({ out: String(st.out || "").replace(/\r/g, ""), code: Number(st.code) }); return; }
+        if (Date.now() - started > maxMs) { if (timer && timer.stop) timer.stop(); try { h.cancel(handle); } catch (e) { } reject(new Error("The Sandbox job ran past its time limit and was stopped.")); }
       }
     });
   }

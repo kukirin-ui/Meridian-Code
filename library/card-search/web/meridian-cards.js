@@ -287,7 +287,7 @@
        old pack are dropped and the owner's edits are applied to the new one */
     try { W.addEventListener("meridian-pack", function () { ORIG = {}; HIDDEN = {}; lastSig = ""; apply(true); }); } catch (e) { }
     /* another app (or Core's sync) changed the learned library: the cards follow within a few seconds */
-    setInterval(function () { if (!W.document || !W.document.hidden) apply(false); }, 4000);
+    W.MeridianClock.every(4, function () { apply(false); }, { name: "library.cards" });
     try { if (W.MeridianMind && MeridianMind.onChange) MeridianMind.onChange(function () { apply(false); }); } catch (e) { }
   }
   if (W.document && W.document.readyState === "loading") W.document.addEventListener("DOMContentLoaded", start); else start();

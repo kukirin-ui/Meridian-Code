@@ -494,7 +494,7 @@
   }
   function show(root, r) {
     var stage = root.querySelector("[data-media-stage]"), code = root.querySelector("[data-media-code]"), note = root.querySelector("[data-media-note]");
-    if (timer) { clearInterval(timer); timer = 0; }
+    if (timer) { (W.cancelAnimationFrame || clearTimeout)(timer); timer = 0; }
     if (clip) { try { clip.pause(); } catch (e0) { } clip = null; }
     showWork(root, r && r.work);
     if (!r || !r.ok) { if (note) note.textContent = r && r.why ? r.why : "nothing shown"; return; }
@@ -525,11 +525,18 @@
       });
     }
     if (r.frames && r.frames.length > 1) {
-      var f = 0, gap = 180;
+      var f = 0, gap = 180, last = 0;
       if (root.__join && r.wav && typeof W.Audio === "function") {
         try { clip = new W.Audio("data:audio/wav;base64," + r.wav); clip.play(); if (clip.duration && isFinite(clip.duration)) gap = Math.max(40, (clip.duration * 1000) / r.frames.length); } catch (e2) { }
       }
-      timer = setInterval(function () { f = (f + 1) % r.frames.length; img.src = "data:image/png;base64," + r.frames[f]; }, gap);
+      var raf = W.requestAnimationFrame || function (fn) { return setTimeout(function () { fn(Date.now()); }, 16); };
+      function frame(now) {
+        timer = 0;
+        if (!last) last = now;
+        else if (now - last >= gap) { last = now; f = (f + 1) % r.frames.length; img.src = "data:image/png;base64," + r.frames[f]; }
+        timer = raf(frame);
+      }
+      timer = raf(frame);
     }
   }
   function b64bytes(bytes) {

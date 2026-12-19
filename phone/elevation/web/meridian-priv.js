@@ -73,7 +73,7 @@
 
   function start() { css(); evaluate(); }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", start); else start();
-  setInterval(function () { if (!D.hidden) evaluate(); }, 3000);
+  W.MeridianClock.every(3, evaluate, { name: "phone.priv" });
   D.addEventListener("visibilitychange", function () { if (!D.hidden) evaluate(); });
 
   W.MeridianCap = {

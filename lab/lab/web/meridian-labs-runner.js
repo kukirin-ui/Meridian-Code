@@ -56,7 +56,7 @@
       save();
     });
   }
-  setInterval(function () { if (!D.hidden && S.runs.some(function (r) { return r.state !== "done" && r.state !== "failed"; })) poll(); }, 60000);
+  W.MeridianClock.every(60, function () { if (S.runs.some(function (r) { return r.state !== "done" && r.state !== "failed"; })) poll(); }, { name: "lab.runs" });
   /* what the Test tab's runner test asks: the newest run of a job, as one result */
   function verdict(job, testId) {
     var rs = S.runs.filter(function (r) { return r.job === job; }), last = rs[rs.length - 1], done = rs.filter(function (r) { return r.state === "done"; }).slice(-1)[0];

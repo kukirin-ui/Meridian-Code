@@ -6,6 +6,7 @@ const win = {
   fetch: async (url, opts) => { calls++; if (url.endsWith('/health')) return { ok:true, json:async()=>({ready:true,index:true,embedding:true,dim:1024,count:3553,pack:'packhash'}) }; assert.strictEqual(url, 'http://127.0.0.1:8086/search'); return { ok:true, json:async()=>({results:[]}) }; },
   addEventListener: () => {},
   setInterval: () => 1,
+  MeridianClock: { every: () => ({ stop() {} }), roster: () => [] },
   /* the search port comes from the bus's port table now (8086 in ports.json), not a fixed address */
   MeridianBus: { model: (job) => job === "search" ? 8086 : 0 }
 };

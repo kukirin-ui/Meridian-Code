@@ -45,5 +45,5 @@ MeridianPage.provide("search.embedding", function () { return window.MeridianEmb
   W.MeridianEmbeddingSearch.refresh = refresh;
   function boot() { apply(); if (seen()) refresh(); }
   boot();
-  W.setInterval(function () { if (enabled && seen()) refresh(); }, 30000);
+  W.MeridianClock.every(30, function () { if (enabled && seen()) refresh(); }, { name: "engine.search" });
 })(window);

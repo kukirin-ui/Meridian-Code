@@ -81,7 +81,7 @@
     var done = false, tick = 0, unsub = null, limit = o.timeoutMs || 900000;
     live[id] = true;
     function finish(r) {
-      if (done) return; done = true; delete live[id]; clearInterval(tick); if (unsub) { try { unsub(); } catch (e) { } }
+      if (done) return; done = true; delete live[id]; if (tick && tick.stop) tick.stop(); if (unsub) { try { unsub(); } catch (e) { } }
       if (o.onEnd) { try { o.onEnd(id); } catch (e) { } }
       end(r);
     }
@@ -97,7 +97,7 @@
       if (Date.now() - t0 > limit) { try { work().cancel(id); } catch (e) { } finish({ ok: false, text: "", code: 0, err: "No answer in " + Math.round(limit / 1000) + " s.", ms: Date.now() - t0, route: null }); }
     }
     try { unsub = MeridianBus.subscribe("tlm.work." + a, check); } catch (e) { }
-    tick = setInterval(check, 1000);   /* change notices can be missed while the WebView sleeps */
+    tick = W.MeridianClock.every(1, check, { name: "phone.job", hidden: true });   /* change notices can be missed while the WebView sleeps */
     check();
   }
   function wait(id, o) {

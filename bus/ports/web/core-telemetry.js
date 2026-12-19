@@ -61,9 +61,9 @@
     want: function (on, who) {
       who = String(who || "page"); if (on) owners[who] = 1; else delete owners[who];
       on = Object.keys(owners).length > 0; hook();
-      if (on === wanted) return; wanted = on; clearInterval(timer);
+      if (on === wanted) return; wanted = on; if (timer && timer.stop) timer.stop(); timer = 0;
       ask(on);
-      if (on) timer = setInterval(function () { if (!document.hidden) ask(true); }, 10000);
+      if (on) timer = W.MeridianClock.every(10, function () { ask(true); }, { name: "bus.phone" });
     },
     latest: latest,
     fresh: function () { var d = latest(); return d && d.at && Date.now() - d.at < 10000 ? d : null; },
@@ -74,9 +74,9 @@
       return d && d.at && Date.now() - d.at < 60000 ? d : null;
     },
     next: function (fn) {
-      var t0 = Date.now(), done = false; nudge();
-      var end = function (d) { if (done) return; done = true; clearInterval(iv); fn(d); };
-      var iv = setInterval(function () { var d = latest(); if (d && d.at > t0) end(d); else if (Date.now() - t0 > 8000) end(null); }, 400);
+      var t0 = Date.now(), done = false, iv = 0; nudge();
+      var end = function (d) { if (done) return; done = true; if (iv && iv.stop) iv.stop(); fn(d); };
+      iv = W.MeridianClock.every(1, function () { var d = latest(); if (d && d.at > t0) end(d); else if (Date.now() - t0 > 8000) end(null); }, { name: "bus.phone-next" });
     },
     clocks: function () { var d = latest(); return d && d.clk && MeridianPage.need("system.clock") ? MeridianPage.need("system.clock").parse(d.clk) : { gpu: null, cpu: [] }; }
   };

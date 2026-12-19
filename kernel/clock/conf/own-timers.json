@@ -1,25 +1,7 @@
 {
  "_doc": "Page files that still keep their own setInterval instead of riding the page's one clock (kernel/clock). Only ever shrinks: move a file's timers to MeridianClock.every and run python3 tools/check/clockuse.py --list.",
  "files": {
-  "bus/ports/web/core-telemetry.js": 2,
-  "engine/search-index/web/embedding-search.js": 1,
-  "engine/stop-port/web/chat-engine-stop-port.js": 1,
-  "fixer/autofeed/web/meridian-autofeed.js": 1,
-  "fixer/repro/web/meridian-lab.js": 1,
-  "fixer/sandbox/web/meridian-sandbox.js": 1,
   "front/shell/web/meridian-origin-move.js": 1,
-  "front/steps/web/meridian-steps.js": 2,
-  "front/theme/web/meridian-fx.js": 2,
-  "front/theme/web/mfx-gl.js": 1,
-  "front/theme/web/mfx-sound.js": 1,
-  "lab/lab/web/meridian-labs-engine.js": 1,
-  "lab/lab/web/meridian-labs-runner.js": 1,
-  "library/card-search/web/meridian-cards.js": 1,
-  "media/stage/web/meridian-media.js": 1,
-  "phone/elevation/web/meridian-priv.js": 1,
-  "phone/termux-jobs/web/chat-phone-termux-jobs.js": 2,
-  "phone/termux-jobs/web/meridian-jobs.js": 1,
-  "voice/aurora/web/meridian-aurora.js": 2,
-  "voice/speak/web/meridian-voice-studio.js": 2
+  "front/theme/web/mfx-sound.js": 1
  }
 }

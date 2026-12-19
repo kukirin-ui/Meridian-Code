@@ -86,7 +86,7 @@
     if (core()) { S.ear = ears("state"); if (S.tab === "ears" && !S.earsInfo) { var p = ears("profile"), q = ears("proposals"), l = ears("ledger", { last: 20 }); S.earsInfo = { p: p.profile, revs: p.revisions || [], props: q.proposals || [], led: l.ledger || [] }; } }
     else { S.ear = ears("state"); if (!S.ear || S.ear.ok === false) { try { S.ear = json(W.MeridianData && W.MeridianData.get("auralis", "state")); } catch (e) { S.ear = null; } } }
   }
-  function earsTick() { clearInterval(S.et); if (S.tab !== "ears" || !S.el) return; S.et = setInterval(function () { if (S.tab !== "ears" || !S.el) return clearInterval(S.et); earsRead(); paint(); }, 600); }
+  function earsTick() { if (S.et && S.et.stop) S.et.stop(); S.et = 0; if (S.tab !== "ears" || !S.el) return; S.et = W.MeridianClock.every(1, function () { if (S.tab !== "ears" || !S.el) { S.et.stop(); return; } earsRead(); paint(); }, { name: "voice.ears" }); }
   function earsBody() {
     var e = S.ear || {}, h = "", I = S.earsInfo;
     h += '<p class="vs-note">' + (e.on ? (e.hearing ? "Hearing you now." : "Listening.") + " Android shows the microphone dot all this time." : "Not listening. The microphone is free.") + '</p>';
@@ -306,7 +306,7 @@
       try { W.MeridianData.put("auralis", "name", nm); } catch (x) { return toast("Only with Meridian Core installed."); }
       S.test = null; toast(nm ? "She calls you " + nm + " now, in every app." : "She says “there” again."); return paint();
     }
-    if (a("data-vs-rec-stop")) { clearInterval(S.lt); ears("learnstop"); S.busy = ""; S.learn = S.learn && { word: S.learn.word }; return paint(); }   /* the word stays written */
+    if (a("data-vs-rec-stop")) { if (S.lt && S.lt.stop) S.lt.stop(); S.lt = 0; ears("learnstop"); S.busy = ""; S.learn = S.learn && { word: S.learn.word }; return paint(); }   /* the word stays written */
     if (a("data-vs-rec")) {
       var w = (S.el.querySelector(".vs-word").value || "").trim();
       if (!w) return toast("Write the word first.");
@@ -317,16 +317,16 @@
         return toast(st0.why || "The microphone did not start."); } }
       var r0 = ears("learn", { word: w }); if (!r0 || !r0.ok) return toast("Not now: " + ((r0 && r0.why) || "Core did not answer"));
       S.busy = "rec"; S.learn = { word: w.toLowerCase() }; paint();
-      var t0 = Date.now(); clearInterval(S.lt);
-      S.lt = setInterval(function () {
+      var t0 = Date.now(); if (S.lt && S.lt.stop) S.lt.stop();
+      S.lt = W.MeridianClock.every(1, function () {
         var L0 = get("learned"), fresh = L0 && L0.word === S.learn.word && L0.at >= t0 - 1000;
         /* 3.0.10: nothing heard in 12 s (before, a "listening" answer waited for ever, with no way out) */
-        if ((!fresh || L0.state === "listening") && Date.now() - t0 > 12000) { clearInterval(S.lt); ears("learnstop"); S.busy = ""; S.learn = { word: S.learn.word }; toast("I did not hear the word. Open Ears and speak: the loudest level should go above -50 dB."); return paint(); }
+        if ((!fresh || L0.state === "listening") && Date.now() - t0 > 12000) { S.lt.stop(); ears("learnstop"); S.busy = ""; S.learn = { word: S.learn.word }; toast("I did not hear the word. Open Ears and speak: the loudest level should go above -50 dB."); return paint(); }
         if (!fresh) return;
         if (L0.state === "working" && S.busy !== "learn") { S.busy = "learn"; paint(); }
-        if (L0.state === "refused" || L0.state === "failed") { clearInterval(S.lt); S.busy = ""; toast("Not learned: " + L0.why); return paint(); }
-        if (L0.state === "done") { clearInterval(S.lt); S.busy = ""; S.learn = { word: L0.word, options: L0.options, pick: 0, ipa: L0.options[0].ipa }; paint(); }
-      }, 400);
+        if (L0.state === "refused" || L0.state === "failed") { S.lt.stop(); S.busy = ""; toast("Not learned: " + L0.why); return paint(); }
+        if (L0.state === "done") { S.lt.stop(); S.busy = ""; S.learn = { word: L0.word, options: L0.options, pick: 0, ipa: L0.options[0].ipa }; paint(); }
+      }, { name: "voice.learn" });
       return;
     }
     if (a("data-vs-o-play") != null) return ears("learnplay", { id: S.learn.options[+a("data-vs-o-play")].id });

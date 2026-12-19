@@ -407,7 +407,7 @@ MeridianPage.provide("theme.gl", function () { return window.MfxGL; });
     D.addEventListener('pointerdown', function () { introDone = true; if (prefsNow().show) api.boost = Math.max(api.boost, NAME === 'gaming' ? 1 : .6); }, { passive: true });   /* a tap skips the entrance */
     cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); run = false; api.active = false; D.documentElement.classList.remove('mfx-gl', 'mfx-photo'); var f = D.getElementById('mfx-field'); if (f) f.style.display = ''; });
     D.documentElement.classList.add('mfx-gl');
-    if (NAME === 'gaming') { readLoad(); setInterval(function () { if (!D.hidden) readLoad(); }, 2000); }
+    if (NAME === 'gaming') { readLoad(); W.MeridianClock.every(2, readLoad, { name: "theme.gl-load" }); }
   }
   function readLoad() {   /* how hard the CPU works now: Core's clock reading (MeridianTelemetry), now / max over every core */
     try {

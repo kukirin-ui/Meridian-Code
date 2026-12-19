@@ -448,7 +448,7 @@
         if (NAME === 'chat') for (var i = 0; i < 26; i++) { var a = Math.random() * 6.283, v = rnd(.6, 2.2); FALL.push({ x: e.clientX, y: e.clientY, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, life: 3, c: i % 3 ? col.a : '#ffffff' }); }
         else boost = Math.max(boost, .35);
       }, { passive: true });
-      if (NAME === 'gaming') { readLoad(); setInterval(function () { if (!D.hidden) readLoad(); }, 2000); }
+      if (NAME === 'gaming') { readLoad(); W.MeridianClock.every(2, readLoad, { name: "theme.load" }); }
     }
     return {
       mount: mount, schedule: schedule,
@@ -489,7 +489,7 @@
     if (best !== shown) { shown = best; R.setAttribute('data-mfx', best); field.mood(MOOD[best][0], MOOD[best][1], MOOD[best][2]); }
   }
   W.mfxState = function (s) { forced = RANK[s] != null && s !== 'idle' ? s : null; beat(); };
-  setInterval(function () { beat(); }, 1500);
+  W.MeridianClock.every(2, beat, { name: "theme.beat" });
 
   /* ================= 5. blur zoom: screens zoom in when you open them, out when you leave ================= */
   function sig() {

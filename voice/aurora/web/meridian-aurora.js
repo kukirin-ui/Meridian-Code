@@ -1007,14 +1007,15 @@
     var h = health(); if (h && h.needYou && (h.items || [])[0] && tell("health:" + h.items[0].id, "Is everything okay? Health has something that needs you: " + h.items[0].title, [C("Show me", function () { showHealth(); }, true), C("Later", close)])) return;
     if (benching() && tell("bench:" + Math.floor(now / 3600000), "You're running a benchmark. Want me to watch the temperature and tell you when the phone starts to get hot?", [C("Yes, watch it", function () { watchHeat(); }, true), C("No thanks", close)])) return;
   }
+  function stopHeat() { if (watchHeat.t && watchHeat.t.stop) watchHeat.t.stop(); watchHeat.t = 0; }
   function watchHeat() {
-    say("I'm watching. I'll tell you if it gets hot.", [C("Stop watching", function () { clearInterval(watchHeat.t); close(); })]);
-    clearInterval(watchHeat.t); var told = false;
-    watchHeat.t = setInterval(function () {
+    say("I'm watching. I'll tell you if it gets hot.", [C("Stop watching", function () { stopHeat(); close(); })]);
+    stopHeat(); var told = false;
+    watchHeat.t = W.MeridianClock.every(10, function () {
       var ph = null; try { ph = W.MeridianPulse ? MeridianPulse.phone() : null; } catch (e) { }
       if (ph && ph.temp >= 45 && !told) { told = true; say("The phone is at " + Math.round(ph.temp) + " degrees now: from here it slows itself down. Heat Guard in Gaming can cap the load.", [C("Okay", close, true)]); }
-      if (!benching()) { clearInterval(watchHeat.t); if (!told) say("The benchmark finished and the phone stayed cool.", [C("Good", close, true)]); }
-    }, 10000);
+      if (!benching()) { stopHeat(); if (!told) say("The benchmark finished and the phone stayed cool.", [C("Good", close, true)]); }
+    }, { name: "voice.heat", hidden: true });
   }
 
   /* ---------------------------------------------------------------- the first meeting */
@@ -1048,12 +1049,12 @@
     if (!enabled()) { off(); return; }
     if (started) return; started = true;
     button(); setTimeout(function () { if (enabled()) { layout(); meet(); } }, core() ? 2500 : 1800);
-    timer = setInterval(function () { if (enabled()) idle(notice); else off(); }, core() ? 60000 : 90000);
+    timer = W.MeridianClock.every(core() ? 60 : 90, function () { if (enabled()) idle(notice); else off(); }, { name: "voice.aurora" });
   }
   function off() {
     if (!started) return; started = false;
     try { close(); } catch (e) { }
-    if (timer) { clearInterval(timer); timer = 0; }
+    if (timer && timer.stop) timer.stop(); timer = 0;
     ["mau", "mau-btn", "mau-ring"].forEach(function (id) { var e = D.getElementById(id); if (e && e.parentNode) e.parentNode.removeChild(e); });
     box = btn = ring = null;
   }
