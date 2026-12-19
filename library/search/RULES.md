@@ -17,3 +17,13 @@ What this station must always and never do, and what checks each rule.
 
 1. Finds the same cards, in the same order, with the same scores (to 1e-9) as the old knowledge engine.  
    Checked by: gradle :library:model-context:test (SameAsOldEngineTest everyAnswerIsTheSame)
+2. A card named in the question comes first; a short id names only a fix card.  
+   Checked by: gradle :library:search:test (SearchRulesTest aCardNamedInTheQuestionComesFirst)
+3. Trust scales a score (proven 1.25, verified 1.15, inbox 1, method 0.8).  
+   Checked by: gradle :library:search:test (trustScalesTheScore)
+4. Fails closed: nothing weak gets in, and the app or helper boost only reorders the cards that pass.  
+   Checked by: gradle :library:search:test (failsClosed, theAppBoostOnlyReordersWhatPasses)
+5. With three or more word groups, the question's rarest group must be hit.  
+   Checked by: gradle :library:search:test (theRarestGroupMustBeHit)
+6. route names a helper only from a strong fix card, else "".  
+   Checked by: gradle :library:search:test (routeNamesAHelperOnlyFromAStrongFixCard)
