@@ -8,6 +8,7 @@
  "purpose": "One sheet for the whole family: what an engine (Fixer, Lab, Code on request, Coder, Media) is doing, step by step, as it does it; opened from a pill while the work runs. Its Diagram button draws that same run.",
  "after": [],
  "web_after": [
+  "kernel/clock",
   "kernel/page",
   "media/diagram"
  ],

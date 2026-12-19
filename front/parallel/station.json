@@ -26,6 +26,7 @@
   "fixer/sandbox",
   "fixer/trace-debug",
   "theme",
+  "kernel/clock",
   "kernel/page",
   "lab/android",
   "lab/lab",

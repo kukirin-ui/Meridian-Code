@@ -10,6 +10,7 @@
  "web_after": [
   "bus/ports",
   "front/chat-kit",
+  "kernel/clock",
   "kernel/page",
   "phone/termux-jobs"
  ],

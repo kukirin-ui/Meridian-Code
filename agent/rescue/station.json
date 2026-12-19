@@ -12,6 +12,7 @@
   "cloud/platforms",
   "engine/adapter-manager",
   "front/chat-kit",
+  "kernel/clock",
   "kernel/page",
   "library/learn-export",
   "library/pack",

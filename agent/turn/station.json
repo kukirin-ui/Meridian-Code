@@ -19,6 +19,7 @@
   "fetch/fetch-page",
   "fixer/flow",
   "front/chat-kit",
+  "kernel/clock",
   "kernel/page",
   "library/card",
   "library/learn-export",

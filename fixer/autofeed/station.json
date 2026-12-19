@@ -13,6 +13,7 @@
   "sandbox",
   "template-repair",
   "trace-debug",
+  "kernel/clock",
   "kernel/page",
   "library/mind",
   "library/search",
