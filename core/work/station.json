@@ -18,10 +18,12 @@
   "phone/termux-jobs",
   "hardware/platform",
   "engine/port-health",
-  "kernel/tasks"
+  "kernel/tasks",
+  "care/pulse"
  ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Apps start it with action com.meridian.core.WORK (permission com.meridian.permission.CORE); a job's progress and answer are on the app's tlm.work port."
+ "manual": "Apps start it with action com.meridian.core.WORK (permission com.meridian.permission.CORE); a job's progress and answer are on the app's tlm.work port.",
+ "probe": "com.meridian.core.work.PortsProbe"
 }

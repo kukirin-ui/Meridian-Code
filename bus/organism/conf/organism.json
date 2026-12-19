@@ -423,10 +423,11 @@
     "phone/termux-jobs",
     "hardware/platform",
     "engine/port-health",
-    "kernel/tasks"
+    "kernel/tasks",
+    "care/pulse"
    ],
    "category": "board",
-   "probe": ""
+   "probe": "com.meridian.core.work.PortsProbe"
   },
   {
    "id": "engine/adapter-manager",
@@ -3232,6 +3233,10 @@
   [
    "core/work",
    "kernel/tasks"
+  ],
+  [
+   "core/work",
+   "care/pulse"
   ],
   [
    "engine/adapter-manager",

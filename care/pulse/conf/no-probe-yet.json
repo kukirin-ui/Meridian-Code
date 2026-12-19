@@ -17,7 +17,6 @@
   "core/hub",
   "core/reasoner",
   "core/secrets",
-  "core/work",
   "engine/adapter-manager",
   "engine/build-manager",
   "engine/model-catalog",
