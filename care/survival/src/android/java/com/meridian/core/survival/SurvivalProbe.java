@@ -27,8 +27,8 @@ public final class SurvivalProbe implements Probe {
         switch (st) {
             case "ONLINE": out.add(Fact.ok("state", "Core is ONLINE: knowledge, fixes and the ledger take writes.")); break;
             case "DEGRADED": out.add(Fact.draft("state", Fact.State.DEGRADED, "Core is DEGRADED: it works, but something it checks is not right.").evidence(why)); break;
-            case "STORAGE_CRITICAL": out.add(Fact.failed("state", "The phone is almost full: Core takes only small writes and makes room in its own stores.").evidence(why).repair("Free some storage on the phone.").needsYou()); break;
-            default: out.add(Fact.failed("state", "Core is in RECOVERY: writes wait until its checks pass again.").evidence(why).repair("Core's page › Check now runs the deep checks."));
+            case "STORAGE_CRITICAL": out.add(Fact.failed("state", "The phone is almost full: Core takes only small writes and makes room in its own stores.").evidence(why).repair("storage").needsYou()); break;
+            default: out.add(Fact.failed("state", "Core is in RECOVERY: writes wait until its checks pass again.").evidence(why).repair("deepcheck"));
         }
         double free = num(o.get("free")), total = num(o.get("total"));
         if (total > 0) out.add(Fact.ok("storage", Math.round(free / 1e9) + " GB free of " + Math.round(total / 1e9) + " GB.").have(String.valueOf((long) free)));

@@ -10,7 +10,8 @@ import org.json.JSONObject;
 
 /**
  * The model ports for the Board, as Core routes them (CorePorts.state: each port's own /health and /slots, asked with
- * short timeouts): a port kept always that does not answer is a problem; one started on demand that sleeps is not.
+ * short timeouts): a port kept always that does not answer is being brought back (the Supervisor's verdict); one
+ * started on demand that sleeps is not a problem.
  * It asks the ports only; it starts and stops nothing.
  */
 public final class PortsProbe implements Probe {
@@ -71,7 +72,8 @@ public final class PortsProbe implements Probe {
                 case "BUSY": up++; out.add(Fact.ok(part, what + " answers and is busy with a job.").evidence(ev)); break;
                 case "LOADING": out.add(Fact.draft(part, Fact.State.WORKING, what + " is loading its model.").evidence(ev)); break;
                 default:
-                    if ("always".equals(keep)) out.add(Fact.failed(part, what + " should always run and does not answer. The Supervisor restarts it; the Flight recorder says why it stopped.").evidence(ev));
+                    /* the verdict on a port kept always is the Supervisor's (care/supervisor: FAILED once it gives up), not said twice here */
+                    if ("always".equals(keep)) out.add(Fact.draft(part, Fact.State.WORKING, what + " should always run and does not answer now; the Supervisor brings it back and says so on the Board if it gives up.").evidence(ev));
                     else if ("manual".equals(keep)) out.add(Fact.draft(part, Fact.State.OFF, what + " is off; you start it on Core's page.").evidence(ev));
                     else out.add(Fact.draft(part, Fact.State.OFF, what + " sleeps; it starts when a job needs it.").evidence(ev));
             }
