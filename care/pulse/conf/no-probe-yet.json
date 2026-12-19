@@ -44,7 +44,6 @@
   "fixer/repro",
   "fixer/sandbox",
   "fixer/struct",
-  "fixer/system-model",
   "fixer/template-repair",
   "fixer/templates",
   "fixer/trace-debug",

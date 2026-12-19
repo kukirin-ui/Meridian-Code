@@ -1,4 +1,4 @@
 #!/bin/sh
 # mbd check
-echo "READY mbd: tested in CI (gradle :fixer:mbd:test)"
+echo "READY mbd: tested by node fixer/mbd/test/mbdgoldentest.js and fixer/flow mbdtreetest"
 exit 0
