@@ -1,0 +1,10 @@
+diff -ruN a/lib.c b/lib.c
+--- a/lib.c	2026-12-19 20:22:10.432416366 +0100
++++ b/lib.c	2026-12-19 20:22:10.432647112 +0100
+@@ -1,5 +1,5 @@
+ #include "lib.h"
+ 
+ int is_digit(char c) {
+-    return c > '0' && c <= '9';
++    return c >= '0' && c <= '9';
+ }

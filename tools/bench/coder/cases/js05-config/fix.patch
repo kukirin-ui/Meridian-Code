@@ -1,0 +1,14 @@
+diff -ruN a/config.js b/config.js
+--- a/config.js	2026-12-19 20:22:10.397965308 +0100
++++ b/config.js	2026-12-19 20:22:10.398056927 +0100
+@@ -1,5 +1,9 @@
+ function parseConfig(text) {
+-  return JSON.parse(text);
++  try {
++    return JSON.parse(text);
++  } catch (e) {
++    return {};
++  }
+ }
+ 
+ module.exports = { parseConfig };

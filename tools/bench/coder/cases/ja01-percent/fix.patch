@@ -1,0 +1,11 @@
+diff -ruN a/Money.java b/Money.java
+--- a/Money.java	2026-12-19 20:22:10.418729792 +0100
++++ b/Money.java	2026-12-19 20:22:10.418816345 +0100
+@@ -1,6 +1,6 @@
+ public class Money {
+     /** pct percent of total, rounded down */
+     public static int percentOf(int total, int pct) {
+-        return total * pct / 10;
++        return total * pct / 100;
+     }
+ }

@@ -1,0 +1,1 @@
+percentOf(200, 15) gives 300, it should be 30.

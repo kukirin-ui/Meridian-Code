@@ -1,0 +1,1 @@
+max([]) crashes with a TypeError. It should return null for an empty list.

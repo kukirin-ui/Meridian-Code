@@ -1,0 +1,12 @@
+diff -ruN a/range.js b/range.js
+--- a/range.js	2026-12-19 20:22:10.388886584 +0100
++++ b/range.js	2026-12-19 20:22:10.388967668 +0100
+@@ -1,7 +1,7 @@
+ // range(a, b): the whole numbers from a to b, both included
+ function range(a, b) {
+   const out = [];
+-  for (let i = a; i < b; i++) out.push(i);
++  for (let i = a; i <= b; i++) out.push(i);
+   return out;
+ }
+ 

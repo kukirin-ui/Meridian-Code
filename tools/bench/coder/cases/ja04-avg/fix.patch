@@ -1,0 +1,11 @@
+diff -ruN a/Stats.java b/Stats.java
+--- a/Stats.java	2026-12-19 20:22:10.429127744 +0100
++++ b/Stats.java	2026-12-19 20:22:10.429185195 +0100
+@@ -1,6 +1,7 @@
+ public class Stats {
+     /** the whole-number average of xs */
+     public static int avg(int[] xs) {
++        if (xs.length == 0) return 0;
+         int s = 0;
+         for (int x : xs) s += x;
+         return s / xs.length;

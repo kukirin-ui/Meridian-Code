@@ -1,0 +1,8 @@
+diff -ruN a/greet.sh b/greet.sh
+--- a/greet.sh	2026-12-19 20:22:10.415422050 +0100
++++ b/greet.sh	2026-12-19 20:22:10.415458925 +0100
+@@ -1,3 +1,3 @@
+ #!/bin/sh
+-name=${1:-}
++name=${1:-world}
+ echo "Hello, $name!"

@@ -1,0 +1,1 @@
+greet.sh with no name prints 'Hello, !'. Without a name it should greet the world: 'Hello, world!'.

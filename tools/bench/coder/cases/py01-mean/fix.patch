@@ -1,0 +1,10 @@
+diff -ruN a/stats.py b/stats.py
+--- a/stats.py	2026-12-19 20:22:10.354247277 +0100
++++ b/stats.py	2026-12-19 20:22:10.354419917 +0100
+@@ -1,5 +1,5 @@
+ def mean(xs):
+-    return sum(xs) // len(xs)
++    return sum(xs) / len(xs)
+ 
+ 
+ def total(xs):

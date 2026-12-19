@@ -1,0 +1,1 @@
+chunks([1, 2, 3], 2) loses the 3. It should give [[1, 2], [3]].

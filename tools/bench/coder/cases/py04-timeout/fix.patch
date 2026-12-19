@@ -1,0 +1,12 @@
+diff -ruN a/settings.py b/settings.py
+--- a/settings.py	2026-12-19 20:22:10.365918783 +0100
++++ b/settings.py	2026-12-19 20:22:10.366008881 +0100
+@@ -6,7 +6,7 @@
+ 
+ 
+ def timeout(conf):
+-    return get(conf, "timeout", 0)
++    return get(conf, "timeout", DEFAULTS["timeout"])
+ 
+ 
+ def retries(conf):

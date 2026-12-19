@@ -1,0 +1,1 @@
+count_words("") says 1 and count_words("a  b") says 3. Empty text has no words, and extra spaces shouldn't add any.

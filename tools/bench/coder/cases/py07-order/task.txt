@@ -1,0 +1,1 @@
+The order total ignores quantities: 2 apples at 3 shows 3, not 6.

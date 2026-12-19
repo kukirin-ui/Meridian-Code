@@ -1,0 +1,1 @@
+With 10 items and 5 per page it says 3 pages. It should be 2.

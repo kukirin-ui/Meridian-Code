@@ -1,0 +1,17 @@
+diff -ruN a/lib.c b/lib.c
+--- a/lib.c	2026-12-19 20:22:10.439295220 +0100
++++ b/lib.c	2026-12-19 20:22:10.439420177 +0100
+@@ -2,8 +2,10 @@
+ 
+ /* the number of words in s, split by spaces */
+ int count_words(const char *s) {
+-    int n = 1;
+-    for (; *s; s++)
+-        if (*s == ' ') n++;
++    int n = 0, in = 0;
++    for (; *s; s++) {
++        if (*s == ' ') in = 0;
++        else if (!in) { in = 1; n++; }
++    }
+     return n;
+ }

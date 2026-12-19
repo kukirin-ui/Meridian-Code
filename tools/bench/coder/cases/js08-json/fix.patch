@@ -1,0 +1,19 @@
+diff -ruN a/stats.js b/stats.js
+--- a/stats.js	2026-12-19 20:22:10.404848436 +0100
++++ b/stats.js	2026-12-19 20:22:10.404884392 +0100
+@@ -6,7 +6,12 @@
+   return { lines, words };
+ }
+ 
+-const file = process.argv.slice(2).find((a) => !a.startsWith('--'));
++const args = process.argv.slice(2);
++const file = args.find((a) => !a.startsWith('--'));
+ const s = stats(fs.readFileSync(file, 'utf8'));
+-console.log('lines: ' + s.lines);
+-console.log('words: ' + s.words);
++if (args.includes('--json')) {
++  console.log(JSON.stringify(s));
++} else {
++  console.log('lines: ' + s.lines);
++  console.log('words: ' + s.words);
++}

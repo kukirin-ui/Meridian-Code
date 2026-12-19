@@ -1,0 +1,9 @@
+diff -ruN a/lastn.sh b/lastn.sh
+--- a/lastn.sh	2026-12-19 20:22:10.412137957 +0100
++++ b/lastn.sh	2026-12-19 20:22:10.412240150 +0100
+@@ -1,4 +1,4 @@
+ #!/bin/sh
+ # lastn.sh N FILE: the last N lines of FILE
+ n=$1
+-tail -n $((n - 1)) "$2"
++tail -n "$n" "$2"

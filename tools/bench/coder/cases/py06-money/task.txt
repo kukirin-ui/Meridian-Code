@@ -1,0 +1,1 @@
+fmt(1050) shows $10.5 and fmt(1000) shows $10.0. Money should always have two decimals, like $10.50.
