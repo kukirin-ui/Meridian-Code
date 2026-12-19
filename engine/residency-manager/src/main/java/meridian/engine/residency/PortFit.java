@@ -26,9 +26,12 @@ public final class PortFit {
             + "echo PRESET; cat \"$P\"; echo; echo END\n"
             + "M=$(sed -n \"s/^MODEL='\\(.*\\)'$/\\1/p\" \"$P\" | head -n 1)\n"
             + "[ -f \"$M\" ] || { echo NOMODEL; exit 0; }\n"
-            + "echo \"SIZE $(stat -c %s \"$M\")\"; printf 'B64 '; head -c " + Gguf.HEAD_BYTES + " \"$M\" | base64 | tr -d '\\n'; echo";
+            + "echo \"SIZE $(stat -c %s \"$M\")\"; printf 'B64 '; head -c " + Gguf.HEAD_BYTES + " \"$M\" | base64 | tr -d '\\n'; echo\n"
+            /* the adapters the port loads (LORA, comma separated) are read whole into memory beside the model */
+            + "L=$(sed -n \"s/^LORA='\\(.*\\)'$/\\1/p\" \"$P\" | head -n 1); T=0; for A in $(echo \"$L\" | tr ',' ' '); do [ -f \"$A\" ] && T=$((T + $(stat -c %s \"$A\"))); done; echo \"LORA_BYTES $T\"";
     }
 
+    private static final Pattern LORA_BYTES = Pattern.compile("^LORA_BYTES (\\d+)$", Pattern.MULTILINE);
     private static final Pattern SIZE = Pattern.compile("^SIZE (\\d+)$", Pattern.MULTILINE), B64 = Pattern.compile("^B64 ([A-Za-z0-9+/=]*)$", Pattern.MULTILINE);
 
     /** The preset in factsScript's output, or null when the port has none. */
@@ -52,6 +55,7 @@ public final class PortFit {
         Gguf.Meta meta = h.find() ? Gguf.readBase64(h.group(1)) : null;
         String file = p.get("MODEL");
         q.model.bytes = bytes; q.model.meta = meta;
+        Matcher lb = LORA_BYTES.matcher(out); q.loraBytes = lb.find() ? Double.parseDouble(lb.group(1)) : 0;
         q.model.params = Gguf.paramsOf(null, meta, bytes, "", file);
         q.model.mtp = meta == null ? Double.NaN : meta.nextn;
         String args = " " + p.get("ARGS") + " ";

@@ -39,6 +39,23 @@ public class PortFitTest {
             + "'\nARGS='" + args + "'\nWAIT='300'\nLORA=''\nSPEC='" + spec + "'\n\nEND\nSIZE 18600000000\nB64 " + MOE + "\n";
     }
 
+    /** the adapters the port loads (Qwen3.5-4B and its 14) are read whole into memory: the Fit counts them */
+    @Test public void adaptersCountInTheNeed() throws Exception {
+        Fit.Result none = Fit.evaluate(PortFit.request(facts("-np 1", "99", ""), 60000, null));
+        Fit.Result with = Fit.evaluate(PortFit.request(facts("-np 1", "99", "") + "LORA_BYTES 734003200\n", 60000, null));
+        assertEquals(700, with.needMb - none.needMb, 1);
+        assertEquals("no LORA_BYTES line: nothing added", 0, PortFit.request(facts("", "99", ""), 6000, null).loraBytes, 0);
+        /* the probe really sums the files LORA names (a missing one adds nothing), in a real shell */
+        java.nio.file.Path d = java.nio.file.Files.createTempDirectory("fitlora"), m = d.resolve("m.gguf"), a = d.resolve("a.gguf"), b = d.resolve("b.gguf");
+        java.nio.file.Files.write(m, new byte[64]); java.nio.file.Files.write(a, new byte[1000]); java.nio.file.Files.write(b, new byte[234]);
+        java.nio.file.Path home = d.resolve("home"), pd = home.resolve(".meridian/ports/8081"); java.nio.file.Files.createDirectories(pd);
+        java.nio.file.Files.writeString(pd.resolve("preset.env"), "MODEL='" + m + "'\nLORA='" + a + "," + b + "," + d.resolve("gone.gguf") + "'\n");
+        ProcessBuilder pr = new ProcessBuilder("sh", "-c", PortFit.factsScript(8081)).redirectErrorStream(true);
+        pr.environment().put("HOME", home.toString());
+        String out = new String(pr.start().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertTrue(out, out.contains("LORA_BYTES 1234"));
+    }
+
     @Test public void readsThePresetAndTheHeader() {
         Fit.Request q = PortFit.request(facts("-np 1 -ctk q8_0", "99", "auto"), 6000, null);
         assertEquals(8192, q.run.ctx, 0);
