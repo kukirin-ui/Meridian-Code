@@ -337,7 +337,7 @@ public final class MeridianSetup {
             String wait = netOk(c) ? null : "Core's internet is off (Settings › Internet)";
             if (wait != null) return out.put("ok", false).put("why", wait);
             if (!has(c, "com.termux") || !permitted(c)) return out.put("ok", false).put("why", "Termux first: run setup");
-            synchronized (state) { state.put("toolsRun", new JSONObject().put("detail", "installing " + TOOLS)); }
+            synchronized (state) { if (state.has("toolsRun")) return out.put("ok", false).put("why", "already installing"); state.put("toolsRun", new JSONObject().put("detail", "installing " + TOOLS)); }
             publish(c);
             new Thread(() -> {
                 try {
