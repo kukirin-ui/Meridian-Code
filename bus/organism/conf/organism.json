@@ -778,9 +778,7 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "Every fix attempt kept with its evidence, so a replay shows what was tried and why.",
-   "depends": [
-    "fixer/ladder"
-   ],
+   "depends": [],
    "category": "processor",
    "probe": ""
   },
@@ -799,22 +797,6 @@
    "probe": ""
   },
   {
-   "id": "fixer/causes",
-   "name": "Causes",
-   "kind": "converter",
-   "state": "built",
-   "home": "parallel",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "From the causes the families proposed to the ones shown: the evidence guard, strongest first, at most three.",
-   "depends": [
-    "fixer/checks"
-   ],
-   "category": "processor",
-   "probe": ""
-  },
-  {
    "id": "fixer/checks",
    "name": "Checks",
    "kind": "rule",
@@ -827,24 +809,6 @@
    "depends": [
     "fixer/families",
     "bus/ports"
-   ],
-   "category": "processor",
-   "probe": ""
-  },
-  {
-   "id": "fixer/code-slice",
-   "name": "Code slice",
-   "kind": "converter",
-   "state": "built",
-   "home": "parallel",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "A long program to the part the error is about: the named lines, their whole functions and what those call.",
-   "depends": [
-    "fixer/evidence",
-    "kernel/jscompat",
-    "kernel/json"
    ],
    "category": "processor",
    "probe": ""
@@ -986,24 +950,6 @@
    "probe": ""
   },
   {
-   "id": "fixer/ladder",
-   "name": "Ladder",
-   "kind": "service",
-   "state": "built",
-   "home": "parallel",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "The fix rungs smallest first, walked one at a time; a failed verification goes back to diagnosis.",
-   "depends": [
-    "fixer/causes",
-    "fixer/checks",
-    "kernel/proof"
-   ],
-   "category": "processor",
-   "probe": ""
-  },
-  {
    "id": "fixer/localize",
    "name": "Localize",
    "kind": "service",
@@ -1052,27 +998,6 @@
    "repair": "",
    "purpose": "How each model did on fixes: outcomes per model and task size, so the right line is asked first.",
    "depends": [
-    "fixer/model-repair",
-    "kernel/jscompat",
-    "kernel/json"
-   ],
-   "category": "processor",
-   "probe": ""
-  },
-  {
-   "id": "fixer/model-repair",
-   "name": "Model repair",
-   "kind": "service",
-   "state": "built",
-   "home": "parallel",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "Asks a model for a fix in a fixed block form (a GBNF grammar), samples several and lets the Sandbox decide (Agentless: sample, then test).",
-   "depends": [
-    "fixer/code-slice",
-    "fixer/ladder",
-    "fixer/templates",
     "kernel/jscompat",
     "kernel/json"
    ],
@@ -3305,32 +3230,12 @@
    "phone/net-switch"
   ],
   [
-   "fixer/audit",
-   "fixer/ladder"
-  ],
-  [
-   "fixer/causes",
-   "fixer/checks"
-  ],
-  [
    "fixer/checks",
    "fixer/families"
   ],
   [
    "fixer/checks",
    "bus/ports"
-  ],
-  [
-   "fixer/code-slice",
-   "fixer/evidence"
-  ],
-  [
-   "fixer/code-slice",
-   "kernel/jscompat"
-  ],
-  [
-   "fixer/code-slice",
-   "kernel/json"
   ],
   [
    "fixer/error-facts",
@@ -3355,18 +3260,6 @@
   [
    "fixer/isisnot",
    "fixer/evidence"
-  ],
-  [
-   "fixer/ladder",
-   "fixer/causes"
-  ],
-  [
-   "fixer/ladder",
-   "fixer/checks"
-  ],
-  [
-   "fixer/ladder",
-   "kernel/proof"
   ],
   [
    "fixer/localize",
@@ -3402,34 +3295,10 @@
   ],
   [
    "fixer/model-record",
-   "fixer/model-repair"
-  ],
-  [
-   "fixer/model-record",
    "kernel/jscompat"
   ],
   [
    "fixer/model-record",
-   "kernel/json"
-  ],
-  [
-   "fixer/model-repair",
-   "fixer/code-slice"
-  ],
-  [
-   "fixer/model-repair",
-   "fixer/ladder"
-  ],
-  [
-   "fixer/model-repair",
-   "fixer/templates"
-  ],
-  [
-   "fixer/model-repair",
-   "kernel/jscompat"
-  ],
-  [
-   "fixer/model-repair",
    "kernel/json"
   ],
   [

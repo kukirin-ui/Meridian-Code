@@ -1,4 +1,0 @@
-#!/bin/sh
-# code-slice check
-echo "READY code-slice: tested in CI (gradle :fixer:code-slice:test)"
-exit 0

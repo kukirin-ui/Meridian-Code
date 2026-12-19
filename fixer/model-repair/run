@@ -1,4 +1,0 @@
-#!/bin/sh
-# model-repair run
-echo "LIBRARY model-repair: used inside the fixer, nothing to run alone"
-exit 0
