@@ -5,6 +5,7 @@
    MeridianBenchCard.put(r) -> Promise<{ ok, id } | { ok:false, why }>
      r: { method: "server" | "llama-bench", port, role, model (file name), modelBytes, build, ctx, threads, cores, ngl,
           args, ok, why?, pp, tg, rssMb (the server's real RAM; 0 for llama-bench: not measured), fitNeedMb?, tempC? }
+   MeridianBenchCard.best(port, n) a port's best measured settings, as Core ranks them (proven.best), at most n (3)
    MeridianBenchCard.device()  the phone's model as Android names it (Build.MODEL, from the WebView's user agent)
    MeridianBenchCard.fromPreset(text) the configuration fields of a port's preset.env text
    MeridianBenchCard.read(port, {model, method, ok}) the cards Core keeps for a port, newest first (what Model Lab shows)
@@ -84,5 +85,14 @@
     });
     return out;
   }
-  W.MeridianBenchCard = { put: put, read: read, device: device, fromPreset: fromPreset };
+  /* a port's best measured settings, as Core ranks them (engine/proven-settings through proven.best: only server runs,
+     observed or better, fastest writing first); [] when Core cannot be asked */
+  function best(port, n) {
+    try {
+      var d = W.MeridianData; if (!d || typeof d.call !== "function") return [];
+      var r = JSON.parse(d.call("proven.best", JSON.stringify({ port: String(port), n: n || 3 })) || "null");
+      return r && r.ok === true && Array.isArray(r.best) ? r.best : [];
+    } catch (e) { return []; }
+  }
+  W.MeridianBenchCard = { put: put, read: read, best: best, device: device, fromPreset: fromPreset };
 })(typeof window === "undefined" ? globalThis : window);

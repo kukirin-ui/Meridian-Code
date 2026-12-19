@@ -41,7 +41,8 @@
   "update/setup",
   "fixer/checks",
   "care/supervisor",
-  "core/fixer"
+  "core/fixer",
+  "engine/proven-settings"
  ],
  "web_after": [
   "steps",
