@@ -121,9 +121,10 @@ public final class Journal {
 
     /* ---------------------------------------------------------------- inside */
 
-    /** what makes two lines the same thing: numbers, hex and times in the words do not count */
+    /** what makes two lines the same thing: the failure's fingerprint (fixer/fingerprint: quotes, places, versions, hashes
+     *  and paths aside), with counts and times aside too */
     static String key(String kind, String subject, String to, String words) {
-        String w = words.toLowerCase(Locale.ROOT).replaceAll("0x[0-9a-f]+", "#").replaceAll("[0-9]+", "#").replaceAll("\\s+", " ").trim();
+        String w = meridian.fixer.fingerprint.Fingerprint.normalize(words).replaceAll("[0-9]+", "#");
         return kind + "|" + subject + "|" + (to == null ? "" : to) + "|" + w;
     }
 
