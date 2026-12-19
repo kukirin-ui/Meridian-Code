@@ -317,6 +317,8 @@
   function pastedError(t) {
     if (/Traceback \(most recent call last\)|^\s*at \S+\(.*:\d+(:\d+)?\)|^\s*File "[^"]+", line \d+|\S+\.\w+:\d+(:\d+)?:\s*(fatal )?error\b|\berror(\[E\d+\]| TS\d+):/m.test(t)) return true;
     if (/\b[A-Z][A-Za-z]*(Error|Exception)\b/.test(t) && (/\b[A-Z][A-Za-z]*(Error|Exception)\b\s*[:(]/.test(t) || /\b(throws?|threw|raises?|raised|got|getting|gives?|baca|dobivam|dobijem|javlja)\s+(an?\s+)?[A-Z][A-Za-z]*(Error|Exception)\b/i.test(t) || /\n/.test(t) || CODEISH.test(t))) return true;
+    /* the shell's own line, pasted alone: "Segmentation fault (core dumped)" */
+    if (/^\s*(segmentation fault|bus error|aborted|illegal instruction)( \(core dumped\))?\s*$/im.test(t) || /\(core dumped\)/i.test(t)) return true;
     return /\b(segmentation fault|segfault|core dumped|undefined reference|bus error|stack smashing)\b/i.test(t) && (CODEISH.test(t) || /\n/.test(t) || /\b(when i run|while running|kad pokrenem|kada pokrenem)\b/i.test(t));
   }
   var EDGE = function (words) { return new RegExp("(?<![\\p{L}\\p{N}_])(?:" + words + ")(?![\\p{L}\\p{N}_])", "iu"); };
