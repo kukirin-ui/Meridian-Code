@@ -51,7 +51,12 @@
   }
   function similarity(a, b) { var stats = corpusStats([String(a || ""), String(b || "")]); return scorePair(a, b, stats).score; }
   function mineTemplates(cards) {
-    var g = Object.create(null);
+    var core = viaCore("fixer.mineTemplates", { cards: cards || [] }), g = Object.create(null);
+    if (core && Array.isArray(core.templates)) {
+      var mined = core.templates.map(function (t) { return { id: t.id, template: t.template, covered: t.covered, confidence: t.confidence, kind: "mined" }; });
+      try { if (window.MeridianBus && MeridianBus.beat) MeridianBus.beat("parallel.mining", true, 0, mined.length + " templates from " + (cards || []).length + " cards (Core)"); } catch (e) { }
+      return mined;
+    }
     (cards || []).forEach(function (c) { if (!c || c.wrong == null || c.fixed == null || c.proven !== true) return; var k = abstract(c.wrong) + "=>" + abstract(c.fixed); (g[k] = g[k] || []).push(c); });
     var out = []; Object.keys(g).forEach(function (k) { if (g[k].length >= 2) out.push({ id: "tmpl-" + k.slice(0, 32).replace(/[^a-zA-Z0-9]/g, ""), template: k, covered: g[k].map(function (c) { return c.id; }), confidence: Math.min(0.95, 0.55 + 0.08 * g[k].length), kind: "mined" }); });
     /* 3.0.32 the pulse (organism node parallel.mining): how many templates the proven fixes gave */
@@ -59,13 +64,34 @@
     return out;
   }
   function ochiai(lineFailed, linePassed, totalFailed) { if (!totalFailed || !lineFailed) return 0; return +(lineFailed / Math.sqrt(totalFailed * (lineFailed + (linePassed || 0)))).toFixed(4); }
+  /* Core ranks and mines in Meridian's Rust core (fixer.rankCards, fixer.topSimilar, fixer.mineTemplates: native/retrieval
+     structural, held to this file's own answers by fixer/struct's golden file). This copy runs only when Core cannot be
+     reached (an app on its own) or the cards are too many for one call. */
+  function viaCore(method, args) {
+    try {
+      var d = (typeof window !== "undefined" && window.MeridianData) || null;
+      if (!d || typeof d.call !== "function") return null;
+      var req = JSON.stringify(args);
+      if (req.length > 900000) return null;
+      var o = JSON.parse(d.call(method, req) || "null");
+      return o && o.ok === true ? o : null;
+    } catch (e) { return null; }
+  }
+  function fromCore(o, cards) {
+    return o && Array.isArray(o.ranked) ? o.ranked.map(function (r) { return { card: cards[r.i], score: r.score, evidence: { shape: r.shape, tfidf: r.tfidf, bm25: r.bm25 } }; }) : null;
+  }
   function rankCards(query, cards) {
+    var core = fromCore(viaCore("fixer.rankCards", { query: String(query || ""), cards: cards || [] }), cards || []);
+    if (core) return core;
     var eligible = (cards || []).filter(function (c) { return c && (c.wrong || c.fixed || c.error); });
     var docs = eligible.map(normText), stats = corpusStats([String(query || "")].concat(docs));
     return eligible.map(function (c, i) { var m = scorePair(query, docs[i], stats); return { card: c, score: m.score, evidence: { shape: m.shape, tfidf: m.tfidf, bm25: m.bm25 } }; })
       .filter(function (x) { return x.score > 0.05; }).sort(function (a, b) { return b.score - a.score; });
   }
-  function topSimilar(query, cards, n) { return rankCards(query, cards).slice(0, Math.max(1, Number(n) || 3)); }
+  function topSimilar(query, cards, n) {
+    var core = fromCore(viaCore("fixer.topSimilar", { query: String(query || ""), cards: cards || [], n: Math.max(1, Number(n) || 3) }), cards || []);
+    return core || rankCards(query, cards).slice(0, Math.max(1, Number(n) || 3));
+  }
   var API = { abstract: abstract, similarity: similarity, mineTemplates: mineTemplates, ochiai: ochiai, rankCards: rankCards, topSimilar: topSimilar, corpusStats: corpusStats };
   W.MeridianStruct = API; if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof window !== "undefined" ? window : globalThis);

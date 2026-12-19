@@ -179,6 +179,26 @@ fn stored(v: Option<&Value>) -> Option<StoredArm> {
 pub fn call(op: &str, args: &str) -> Result<String, Error> {
     let a = obj(args)?;
     let out = match op {
+        /* structural retrieval over proven fixes (retrieval::structural, the Fixer's struct): cards travel once, the
+           answer names each by its place in the list */
+        "structRank" | "structTop" => {
+            let q = st(&a, "query").unwrap_or("");
+            let cards: Vec<Value> = a.get("cards").and_then(Value::as_array).cloned().unwrap_or_default();
+            let r = if op == "structTop" {
+                retrieval::structural::top_similar(q, &cards, a.get("n").and_then(Value::as_u64).unwrap_or(3) as usize)
+            } else {
+                retrieval::structural::rank_cards(q, &cards)
+            };
+            let list: Vec<Value> = r.iter().map(|x| json!({"i": x.index, "score": x.m.score, "shape": x.m.shape, "tfidf": x.m.tfidf, "bm25": x.m.bm25})).collect();
+            json!({"ok": true, "ranked": list})
+        }
+        "structMine" => {
+            let cards: Vec<Value> = a.get("cards").and_then(Value::as_array).cloned().unwrap_or_default();
+            let list: Vec<Value> = retrieval::structural::mine_templates(&cards).into_iter()
+                .map(|t| json!({"id": t.id, "template": t.template, "covered": t.covered, "confidence": t.confidence})).collect();
+            json!({"ok": true, "templates": list})
+        }
+        "structSimilarity" => json!({"ok": true, "score": retrieval::structural::similarity(st(&a, "a").unwrap_or(""), st(&a, "b").unwrap_or(""))}),
         "summarise" => {
             let frames: Vec<Frame> = a
                 .get("frames")

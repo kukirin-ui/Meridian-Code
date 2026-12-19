@@ -15,7 +15,8 @@
   "sbfl",
   "fixer/checks",
   "kernel/json",
-  "bus/ports"
+  "bus/ports",
+  "kernel/rust"
  ],
  "web_after": [
   "sandbox",
