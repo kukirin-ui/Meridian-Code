@@ -126,7 +126,9 @@
           fm = fm || { text: "", used: [], noCard: true };
           var learned = "", lids = [];
           try { if (ML && typeof ML.forModel === "function") { var lc = ML.forModel(ask, 2400); if (lc && lc.used && lc.used.length) { learned = lc.text; lids = lc.used; } } } catch (e) { }
-          var text = [fm.noCard ? "" : fm.text, learned].filter(Boolean).join("\n\n");
+          var career = "";
+          try { var CL = W.MeridianCareer, cr = CL && CL.context ? CL.context(ask, 3) : null; career = cr && cr.text ? cr.text : ""; } catch (e) { }
+          var text = [fm.noCard ? "" : fm.text, learned, career ? "Career Library — profession-specific competency guidance (source status retained):\\n" + career : ""].filter(Boolean).join("\n\n");
           if (!text) { resolve({ cards: [] }); return; }
           var cards = (fm.used || []).map(function (id) { var c = typeof KN.card === "function" ? KN.card(id) : null; return { id: String(id), title: cardLine(c || { id: id }) || String(id) }; });
           lids.forEach(function (id) { cards.push({ id: String(id), title: String(id) }); });

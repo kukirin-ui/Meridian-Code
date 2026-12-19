@@ -63,15 +63,6 @@
     var first = (c.source_ids || []).map(function (sid) { return pkg.sources.filter(function (x) { return x.id === sid; })[0]; }).filter(Boolean)[0];
     return { kind: "skill", title: pkg.title + " — " + c.title, body: body, url: first && first.url || "", trust: supported ? "SOURCE" : "UNVERIFIED" };
   }
-  function context(query, limit) {
-    if (!W.MeridianMind || typeof W.MeridianMind.query !== "function") return { ok: false, standalone: true, text: "", hits: [] };
-    var r;
-    try { r = W.MeridianMind.query(String(query || "").slice(0, 2000), { limit: Math.max(1, Math.min(8, Number(limit) || 4)), kinds: ["skill"] }); }
-    catch (e) { return { ok: false, text: "", hits: [] }; }
-    if (!r || r.ok !== true || !Array.isArray(r.hits)) return { ok: false, text: "", hits: [] };
-    var hits = r.hits.filter(function (h) { var b = String(h.text || h.body || ""); return b.indexOf("Competency ID:") >= 0 && b.indexOf("Package:") >= 0; });
-    return { ok: true, hits: hits, text: hits.map(function (h) { return "## " + String(h.title || "Career competency") + " [" + String(h.trust || "UNVERIFIED") + "]\\n" + String(h.text || h.body || "").slice(0, 3200); }).join("\\n\\n") };
-  }
   function publish(pkg) {
     var check = validate(pkg);
     if (!check.ok) return { ok: false, why: "package validation failed", errors: check.errors, published: 0 };
@@ -87,5 +78,5 @@
     }
     return { ok: true, published: results.length, results: results, validation: check };
   }
-  W.MeridianCareer = { validate: validate, recordOf: recordOf, context: context, publish: publish, claimStatuses: CLAIMS.slice(), levels: LEVELS.slice() };
+  W.MeridianCareer = { validate: validate, recordOf: recordOf, publish: publish, claimStatuses: CLAIMS.slice(), levels: LEVELS.slice() };
 })(typeof window !== "undefined" ? window : globalThis);
