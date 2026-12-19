@@ -114,7 +114,8 @@
   "meridian-diag-tools.js": "fixer/flow/web/meridian-diag-tools.js",
   "meridian-gen-data.js": "fixer/autofeed/web/meridian-gen-data.js",
   "meridian-origin-move.js": "front/shell/web/meridian-origin-move.js",
-  "meridian-origin-move.html": "front/shell/web/meridian-origin-move.html"
+  "meridian-origin-move.html": "front/shell/web/meridian-origin-move.html",
+  "meridian-career.js": "library/career/web/meridian-career.js"
  },
  "lazy": {
   "meridian-origin-move.js": "meridian-origin-move.html"

@@ -492,11 +492,6 @@
       ". Each line starts with its line number and \"| \", which are not part of the code:\n" + code);
     /* the ICM router's cards go before the reply rules, so the last thing the model reads is still the reply form */
     if (knowledge) parts.push("Knowledge for this error (picked by the ICM router; it is guidance, not part of the program):\n" + knowledge);
-    /* Career competencies supplement the existing Mind retrieval; they do not replace diagnostic evidence. */
-    try {
-      var career = W.MeridianCareer && W.MeridianCareer.context ? W.MeridianCareer.context(lang + " " + String(reading || "") + " " + errorPart(c), 3) : null;
-      if (career && career.text) parts.push("Career Library — relevant professional competencies (source status retained; guidance only):\n" + career.text);
-    } catch (e) { }
     triedPart(files, x.history || [], x.lessons).forEach(function (t) { parts.push(t); });
     if (x.debug) parts.push("What the debugger saw when it ran the program (real values, not guesses):\n" + String(x.debug).slice(0, 3000));
     var may = files.map(function (f) { return f.path; }).filter(ok), regs = x.regions || [];
