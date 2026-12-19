@@ -46,28 +46,186 @@
     { id: "read", label: "Read", route: "web", hr: "Pročitaj" }, { id: "compare", label: "Compare", route: "chat", hr: "Usporedi" },
     { id: "ask", label: "Ask", route: "chat", hr: "Pitaj" }
   ];
-  /* the examples: English first, some Croatian; the second Claude's set (CLAUDE2-TASKS-2) extends them to 40 a route */
+  /* the examples (CLAUDE2-TASKS-2 step 1): every route 25 English and 15 Croatian sentences as people type them on a phone,
+     then 8 near-misses that belong to it but read like another route, so the nearest neighbour learns meaning, not
+     words; none is in or near tools/bench/router/cases.json, the held-out set that measures them */
   var EXAMPLES = {
-    codegen: ["write a python script that renames my photos by date", "make a landing page for my bakery", "build a small web app to track expenses",
+    codegen: [
+      /* English */
+      "write a python script that renames my photos by date", "make a landing page for my bakery", "build a small web app to track expenses",
       "create a command line tool that converts csv to json", "write a bash script to back up my notes every night", "make me a website with a contact form",
-      "generate a todo app in javascript", "write a program that sorts a list of names", "i need a landing page for an app launch", "code a calculator in c",
-      "napravi mi web stranicu za frizerski salon", "napiši skriptu koja broji riječi u datoteci", "trebam landing page za aplikaciju"],
-    forge: ["build a whole project with a server, a client and a database", "make a suite of tools that work together", "create a game engine with several modules",
-      "build an inventory system with a web front end and an api", "a project of three programs that talk to each other",
-      "napravi cijeli projekt s poslužiteljem i klijentom"],
-    coder: ["fix the failing test in my project", "add a --json flag to my tool in ~/projects/cli", "refactor the parser in my repo", "test this project and fix what breaks",
-      "the build in my project folder fails, fix it", "change the login code in my app folder", "make my existing script faster", "run the tests of my project",
-      "popravi test koji pada u mom projektu", "dodaj opciju u moj postojeći program", "testiraj moj projekt"],
-    fixer: ["this code crashes with a traceback, why", "fix this function, it returns the wrong value", "here is my code and the error it gives",
-      "why does this throw a null pointer exception", "my snippet prints the wrong output, fix it", "ovaj kod baca grešku, popravi ga"],
-    lab: ["make an android app that shows the battery level", "test my apk on the phone", "build an android app with one button", "why does my android app crash on start",
-      "create a simple android notes app", "napravi android aplikaciju za bilješke", "testiraj moju aplikaciju na mobitelu"],
-    media: ["draw a sunset over the sea", "make a picture of a robot", "create an animation of a bouncing ball", "make a logo for my company", "render a 3d scene of a city",
-      "nacrtaj mačku", "napravi sliku planine", "napravi animaciju"],
-    web: ["summarise this article", "read this web page and give me the key points", "what does this link say", "get the recipe from this page",
-      "fetch the news about phones", "sažmi ovaj članak", "pročitaj ovu stranicu"],
-    chat: ["what is a binary tree", "explain how recursion works", "how are you", "what is the difference between tcp and udp", "tell me a joke",
-      "which is better python or javascript", "compare rust and go", "what time zone is croatia in", "kako radi rekurzija", "što je binarno stablo"]
+      "generate a todo app in javascript", "write a program that sorts a list of names", "i need a landing page for an app launch",
+      "code a calculator in c", "can u make a little web page that shows a random quote", "python script to download every image from a list of urls",
+      "write a node script that resizes pictures in a folder", "i want a html page with a bmi calculator", "make a simple timer page with start and stop",
+      "write me a shell script that cleans my downloads folder", "a script that sends me a reminder at 8 every morning", "create a json to csv converter in python",
+      "make a tic tac toe game in one html file", "build a qr code generator page", "write a function that checks if a word is a palindrome",
+      "small python tool that renames files to lowercase", "write a little password generator page", "make a portfolio page for a photographer",
+      "need a script that merges two csv files",
+      /* Croatian */
+      "napravi mi web stranicu za frizerski salon", "napiši skriptu koja broji riječi u datoteci", "trebam landing page za aplikaciju",
+      "napiši python skriptu koja preimenuje datoteke", "napravi stranicu s kalkulatorom kamata", "treba mi skripta za backup mape svaku noć",
+      "napravi igru pogađanja broja u pythonu", "izradi jednostavnu web stranicu za restoran", "napiši program koji pretvara kune u eure",
+      "napravi html stranicu s odbrojavanjem do ljeta", "skripta koja šalje obavijest kad se baterija napuni", "napravi mali alat koji spaja pdf datoteke",
+      "isprogramiraj kalkulator za plaću", "napravi landing stranicu za kafić", "napiši skriptu koja sortira slike po datumu",
+      /* near-misses */
+      "write a new python script that fixes the encoding of text files", "make a web page that reads an rss feed and lists the titles", "draw a chart of my expenses with a small python script",
+      "create a new android-style looking html page, just a web page", "write a script that tests if my server answers", "napiši novi program koji popravlja razmake u tekstu",
+      "napravi web stranicu koja prikazuje sliku dana", "nova skripta koja čita članke s weba i sprema ih"
+    ],
+    forge: [
+      /* English */
+      "build a whole project with a server, a client and a database", "make a suite of tools that work together", "create a game engine with several modules",
+      "build an inventory system with a web front end and an api", "a project of three programs that talk to each other", "build a full social app: api, database, web client and admin",
+      "i need a complete shop system with several services", "make a multiplayer game with a server and a client", "create a platform with users, payments and a dashboard",
+      "set up a whole project: backend, frontend and tests", "build a home automation system with a hub and several devices scripts", "make an app made of a scraper, an api and a web ui",
+      "a big project: crm with api, database and reports", "build a learning platform with courses, quizzes and accounts", "create a chat system with a server, bots and a web client",
+      "make a full booking platform for a hotel", "plan a project with several programs that share one database", "build a monitoring stack: collector, storage and graphs",
+      "make a delivery tracking system with driver app and dispatcher panel", "a complete blog engine with editor, api and themes", "build me a little operating system of tools that work together",
+      "create a backend and frontend for a recipe sharing site", "make a project with microservices and a gateway", "a whole system for a library: catalogue, loans, api and web",
+      "build a full stack app for tracking workouts",
+      /* Croatian */
+      "napravi cijeli projekt s poslužiteljem i klijentom", "napravi cijelu platformu za webshop s više servisa", "treba mi sustav od više programa za praćenje skladišta",
+      "napravi igru s poslužiteljem i klijentima", "složi projekt: backend, frontend i testovi", "napravi kompletan sustav za rezervacije stolova",
+      "veći projekt s api, bazom i nadzornom pločom", "napravi aplikaciju koja ima server, bazu i web sučelje", "izradi sustav za školu: ocjene, raspored i roditelji",
+      "napravi platformu za oglase s korisnicima i plaćanjem", "cijeli sustav za dostavu hrane, aplikacija i panel", "projekt od nekoliko servisa koji dijele bazu",
+      "napravi chat sustav sa serverom i klijentom", "izradi kompletnu aplikaciju za teretanu s administracijom", "složi mi više alata koji rade zajedno",
+      /* near-misses */
+      "build a whole new project, not a single script: api plus web plus worker", "fix nothing, start fresh: a full system with server and clients", "make a website, but a big one with backend, database and admin",
+      "an android app plus its own server and database, all of it", "write several programs that together draw live charts from sensor data", "napravi novi veliki projekt, ne samo jednu skriptu",
+      "web stranica s backendom, bazom i administracijom, cijeli sustav", "aplikacija i server i baza, sve skupa od nule"
+    ],
+    coder: [
+      /* English */
+      "fix the failing test in my project", "add a --json flag to my tool in ~/projects/cli", "refactor the parser in my repo",
+      "test this project and fix what breaks", "the build in my project folder fails, fix it", "change the login code in my app folder",
+      "make my existing script faster", "run the tests of my project", "in ~/projects/shop the cart total is wrong, fix it",
+      "add dark mode to my existing app in ~/projects/notes", "my project wont build since the last change", "go through my repo and fix the lint errors",
+      "the tests in my folder fail after i updated python", "make the search in my project faster", "rename the config option in my tool and update its uses",
+      "my script in ~/projects/backup stopped working", "add logging to my existing server code", "clean up the code in my project, its messy",
+      "write unit tests for my existing module", "upgrade my project to the new api version", "the app in my folder crashes when i click save",
+      "add input checks to the form handling in my repo", "port my existing script from python 2 to 3", "find the bug in my project that makes the totals off by one",
+      "my code base has duplicate functions, merge them",
+      /* Croatian */
+      "popravi test koji pada u mom projektu", "dodaj opciju u moj postojeći program", "testiraj moj projekt",
+      "popravi grešku u mom projektu ~/projects/racuni", "dodaj tamni način u moju postojeću aplikaciju", "testovi mi padaju nakon promjene, popravi",
+      "ubrzaj pretragu u mom projektu", "očisti kod u mojoj mapi projekta", "u mom programu gumb spremi ne radi",
+      "napiši testove za moj postojeći kod", "prebaci moj projekt na novu verziju biblioteke", "moj skript za backup više ne radi",
+      "dodaj provjeru unosa u moju formu", "pronađi zašto mi projekt ne prolazi build", "promijeni naziv opcije u mom alatu",
+      /* near-misses */
+      "make my existing website faster, its in ~/projects/site", "draw nothing, just fix the chart code in my project", "add an android build step to my existing project folder",
+      "the code i already have in ~/projects/x gives an error, look at it", "add checks for the page code that's already in my folder", "u mom postojećem projektu stranica sporo radi",
+      "popravi kod koji već imam u mapi projekta", "dodaj novu funkciju u program koji već imam"
+    ],
+    fixer: [
+      /* English */
+      "this code crashes with a traceback, why", "fix this function, it returns the wrong value", "here is my code and the error it gives",
+      "why does this throw a null pointer exception", "my snippet prints the wrong output, fix it", "IndexError: list index out of range in my loop, here is the code",
+      "this snippet gives undefined instead of the sum", "got TypeError: unsupported operand type(s) for +: 'int' and 'str'", "my function returns None, why? def f(x): x * 2",
+      "KeyError when i read a dict key, code below", "this java gives ArrayIndexOutOfBoundsException", "ZeroDivisionError in my average function",
+      "why is this loop infinite: while i < 10: print(i)", "Uncaught ReferenceError: foo is not defined, what did i do wrong", "my regex does not match the email, here it is",
+      "ValueError: invalid literal for int() with base 10", "the code below prints the list backwards, it should not", "error: expected ';' before 'return' in my c code",
+      "this sql query gives a syntax error near FROM", "AttributeError: 'NoneType' object has no attribute 'split'", "my recursion never stops, code attached",
+      "this async function returns a promise not the value", "segfault in this c snippet", "IndentationError: unexpected indent, here's my code",
+      "cannot find symbol error in this java class",
+      /* Croatian */
+      "ovaj kod baca grešku, popravi ga", "ovaj kod javlja IndexError, evo ga", "funkcija mi vraća None, zašto",
+      "dobijem TypeError kad zbrajam", "petlja mi se nikad ne zaustavi, evo koda", "javlja mi KeyError u rječniku",
+      "ovaj java kod baca iznimku", "dijeljenje s nulom u mojoj funkciji", "regex mi ne prepoznaje email",
+      "greška sintakse u ovom sql upitu", "kod ispisuje krivi rezultat, pogledaj", "zašto mi ovo vraća undefined",
+      "evo greške i koda, što ne valja", "segfault u ovom c kodu", "IndentationError u mom kodu",
+      /* near-misses */
+      "fix this code i pasted, not my project, just this snippet", "here is a short script with an error, make it work", "this test i pasted fails with AssertionError, why",
+      "the web page code below throws an error in the console", "my android java snippet crashes with NullPointerException", "ovaj isječak koda baca grešku, popravi samo njega",
+      "zalijepio sam kod s greškom, što je krivo", "ova stranica u html-u javlja grešku u konzoli, evo koda"
+    ],
+    lab: [
+      /* English */
+      "make an android app that shows the battery level", "test my apk on the phone", "build an android app with one button",
+      "why does my android app crash on start", "create a simple android notes app", "make an android app that counts steps",
+      "package a notes app as an apk", "test my android app, it freezes on the second screen", "create an android app that shows the weather",
+      "i need an android app with a dark theme and two tabs", "on android 14 my app dies right away, try it in the lab", "make an android widget for my calendar",
+      "build an apk that scans qr codes", "click through every screen of my android app automatically", "make a flashlight app for android",
+      "android app that reminds me to drink water", "install my apk and check the logs when it opens", "build an android app that records audio",
+      "create an android game with one level", "does my app work in landscape, test it on the device", "make an android app for a shopping list",
+      "build an android app with a login screen", "test the battery use of my android app", "make an android app that shows the cpu temperature",
+      "sign my apk with my key and put it on the device",
+      /* Croatian */
+      "napravi android aplikaciju za bilješke", "testiraj moju aplikaciju na mobitelu", "napravi android aplikaciju za brojanje koraka",
+      "izradi apk za bilješke", "testiraj moju aplikaciju, smrzne se na drugom ekranu", "napravi android aplikaciju za vremensku prognozu",
+      "napravi widget za android", "izradi apk koji skenira qr kodove", "pokreni testove moje android aplikacije na mobitelu",
+      "napravi aplikaciju svjetiljku za android", "aplikacija za android koja podsjeća na vodu", "instaliraj moj apk i pogledaj logove",
+      "napravi android igru s jednom razinom", "testiraj radi li moja aplikacija na androidu 15", "android aplikacija sa zaslonom za prijavu",
+      /* near-misses */
+      "make an app for my phone, android, not a web page", "fix my android app, it crashes on start, the apk is in downloads", "draw the icon and build the android app around it",
+      "test the android app i made, not a project folder", "write a script that builds and installs my apk", "napravi aplikaciju za mobitel, android, ne web stranicu",
+      "popravi moju android aplikaciju, ruši se", "testiraj apk na uređaju, ne kod"
+    ],
+    media: [
+      /* English */
+      "draw a sunset over the sea", "make a picture of a robot", "create an animation of a bouncing ball",
+      "make a logo for my company", "render a 3d scene of a city", "draw a dragon flying over a castle",
+      "make an image of a cozy reading corner", "animate a spinning planet", "create a pixel art sword",
+      "make a cartoon of a dog surfing", "render a car in a neon city at night", "i want a picture of a forest in autumn",
+      "draw a simple icon of a cloud", "make a gif of a cat waving", "design a poster for a music festival",
+      "create a watercolor style painting of a harbor", "make a banner image for my youtube channel", "render a low poly island",
+      "draw a portrait of a made up astronaut", "animate falling snow over a village", "make a sticker of a happy cactus",
+      "create a background image with soft gradients", "draw a map of a fantasy kingdom", "make a short loop animation of waves",
+      "render a product shot of a coffee cup",
+      /* Croatian */
+      "nacrtaj mačku", "napravi sliku planine", "napravi animaciju",
+      "nacrtaj zmaja iznad dvorca", "napravi sliku jesenske šume", "animiraj planet koji se vrti",
+      "nacrtaj ikonu oblaka", "napravi gif mačke koja maše", "dizajniraj plakat za koncert",
+      "napravi pozadinu s mekim bojama", "nacrtaj kartu izmišljenog kraljevstva", "animacija valova u petlji",
+      "napravi naljepnicu sretnog kaktusa", "nacrtaj portret astronauta", "animiraj lopticu koja skače",
+      /* near-misses */
+      "draw a picture for my web page header, just the image", "make an animation, not an app, of a rocket launch", "create the art for my android app icon",
+      "picture of a server room for my blog post", "draw how a neural network looks, an image", "nacrtaj sliku za moju web stranicu",
+      "napravi animaciju, ne aplikaciju", "slika robota za naslovnicu"
+    ],
+    web: [
+      /* English */
+      "summarise this article", "read this web page and give me the key points", "what does this link say",
+      "get the recipe from this page", "fetch the news about phones", "sum up this page for me",
+      "whats the main point of this article", "read the docs at this link and tell me how to install", "give me the headlines from this news site",
+      "pull the ingredients from this recipe page", "what does this forum thread conclude", "check this product page and tell me the price",
+      "translate and summarise this german article", "tldr this blog post", "get the table from this wikipedia-like page",
+      "read this pdf link and list the key numbers", "what are people saying in this review page", "find the release date on this page",
+      "summarise the terms of service at this url", "open the page and tell me if its still in stock", "read the changelog page and list whats new",
+      "extract the contact email from this site", "give me 3 bullet points from this link", "what does this github readme say it does",
+      "skim this long article and tell me if its worth reading",
+      /* Croatian */
+      "sažmi ovaj članak", "pročitaj ovu stranicu", "sažmi ovu stranicu",
+      "što je glavna poruka ovog članka", "pročitaj upute na ovom linku", "izvuci sastojke s ove stranice recepta",
+      "koliko košta ovaj proizvod na stranici", "prevedi i sažmi ovaj članak", "ukratko o čemu piše ovaj blog",
+      "izvuci tablicu s ove stranice", "pročitaj recenzije na ovoj stranici", "nađi datum izlaska na ovoj stranici",
+      "što kaže ovaj link", "daj mi tri glavne točke s ove stranice", "je li ovo još dostupno, pogledaj stranicu",
+      /* near-misses */
+      "read this web page, dont build one", "summarise this article about android apps", "what does this page say about the error i get",
+      "get the code example from this docs page and explain it", "read this link about drawing tips and sum it up", "pročitaj ovu stranicu, nemoj je raditi",
+      "sažmi članak o programiranju s ovog linka", "što piše na stranici o ovoj grešci"
+    ],
+    chat: [
+      /* English */
+      "what is a binary tree", "explain how recursion works", "how are you",
+      "what is the difference between tcp and udp", "tell me a joke", "which is better python or javascript",
+      "compare rust and go", "what time zone is croatia in", "how does a hash map work",
+      "whats a good book about history", "how many cups in a litre", "what is an api in simple words",
+      "should i learn python or javascript first", "what does ram do", "give me a fun fact",
+      "how do i stay focused when studying", "what is the capital of australia", "explain what a docker container is",
+      "thanks a lot", "good morning", "what is machine learning",
+      "how do vaccines work", "what's the weather like on mars", "can you recommend a movie for tonight",
+      "what is the difference between git and github",
+      /* Croatian */
+      "kako radi rekurzija", "što je binarno stablo", "kako radi hash mapa",
+      "preporuči mi dobru knjigu", "što radi ram", "reci mi zanimljivost",
+      "kako se bolje koncentrirati", "glavni grad australije", "što je docker",
+      "dobro jutro", "što je strojno učenje", "kakvo je vrijeme na marsu",
+      "preporuči film za večeras", "razlika između gita i githuba", "zahvaljujem na pomoći",
+      /* near-misses */
+      "what is the best way to fix a flat bike tyre", "any tips for sketching animals by hand", "what makes a good web page design",
+      "how do android apps get installed, just curious", "explain how tests work in programming", "kako se crta mačka, savjeti",
+      "što je bolje za web stranicu, wordpress ili nešto drugo", "objasni mi kako rade testovi"
+    ]
   };
   var CFG = { threshold: 0.55, margin: 0.03 }, LEARN_KEY = "meridian-route-learned-v1", VEC_KEY = "meridian-route-vectors-v1";
 
