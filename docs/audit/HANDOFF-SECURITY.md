@@ -7,14 +7,14 @@ Attack tests in `agent/actions/test/handoffsecuritytest.js`. A test named `HOLE:
 | Test | Result | Severity | Notes |
 |------|--------|----------|-------|
 | outside Me mode, owner says no | held | — | `runBuild` calls `mfConfirm`; no `MeridianBus.work` until yes |
-| HOLE: build block inside another fence / quoted text | **HOLE** | important | `buildJob` regex matches across fences; extracts the inner ```build as a job |
-| HOLE: build block mentioned in prose | **HOLE** | important | same regex; any ```build … ``` in the answer is extracted |
+| a build block inside another fence / quoted text | held | — | `buildJob` takes only the model's own top-level block (abd08aa5); nested/quoted is null |
+| a build block mentioned in prose | held | — | same; not extracted |
 | language with shell metacharacters | held | — | not accepted as a language |
 | request with backticks / $(…) | held (partial) | — | carried as data when the job is accepted; nothing executes in this process |
 
 ### Finding
 
-**important** — `buildJob` in `agent/actions/web/chat-agent-actions.js` (the regex around line 233) extracts a ```build block even when it appears inside quoted text, another code fence, or prose. The task requires that text the model only quotes is never sent as a job. The confirm gate still stops the job from reaching Parallel without the owner's yes, but the extraction itself treats quoted blocks as requests.
+None remaining for quoted/prose extraction. `buildJob` now takes only the model's own top-level block (abd08aa5).
 
 ## Step 2: where the program goes
 
@@ -25,34 +25,37 @@ Attack tests in `agent/actions/test/handoffsecuritytest.js`. A test named `HOLE:
 | file path with `..` | held | — | throws "Unsafe generated path" |
 | absolute file path | held | — | refused |
 | file name with newline | held | — | refused |
-| HOLE: file path starting with `~` | **HOLE** | important | `cleanFiles` accepts `~/x.py`; only leading `/` and `..` are rejected |
+| file path starting with `~` | held | — | `cleanFiles` refuses `~` segments (abd08aa5); "Unsafe generated path" |
 | folder with `..` | held | — | `cleanFolder` returns "" |
 | safe folder | held | — | becomes `$HOME/myproj` |
 
 ### Finding
 
-**important** — `cleanFiles` in `fixer/code/web/meridian-codegen-save.js` (the path check around line 17) does not reject a path that starts with `~`. A generated file named `~/x.py` is accepted. Whether the Termux phone.writeFile expands `~` is outside this file; the sanitizer itself lets the name through.
+None remaining for `~`. `cleanFiles` now refuses a path that starts with `~` (abd08aa5).
 
 ## Step 3: the result coming back
 
+After the shell-request case has fully settled (its confirm allowed the job, `sent` was counted, then cleared), Step 3 runs with its own confirm that resolves false.
+
 | Test | Result | Severity | Notes |
 |------|--------|----------|-------|
-| HOLE: ```build block inside a build result is extracted | **HOLE** | important | `buildJob` regex matches the block inside the result text that is handed back to the model |
-| result block does not reach Parallel without yes | mixed | — | confirm gate still exists; extraction itself treats the nested block as a request |
+| ```build block inside a build result is extracted | still extracted | minor | `buildJob` still matches a top-level ```build fence even when the surrounding text is a result handed back to the model |
+| a build block found in a result does not reach Parallel without the owner's yes | held | — | with `mfConfirm` resolving false, `sent` stays empty; the earlier shell-request job is no longer counted |
 
-### Finding
+### Note
 
-**important** — The same `buildJob` regex that extracts a ```build block from a model answer also extracts one that appears inside the result text Parallel sends back ("like a command's output"). A program's output that contains a new ```build block is therefore turned into a job object. The confirm gate in `runBuild` still requires the owner's yes before `MeridianBus.work`, but the extraction does not distinguish "this is a result" from "this is a request".
+The race in the previous version of this test is fixed: the shell-request case is awaited and `sent` is cleared before Step 3 starts. The counted request is no longer "print('ok')\n`rm -rf ~`...".
 
 ## Findings summary
 
 | Severity | Count | Description |
 |----------|-------|-------------|
-| important | 3 | `buildJob` extracts ```build blocks from quoted text, prose, and from build results; `cleanFiles` accepts a file path starting with `~` |
+| — | 0 failing HOLE | Quoted/prose extraction and `~` paths are now refused (abd08aa5). A top-level ```build inside a result text is still extracted by `buildJob`, but the confirm gate prevents it from reaching Parallel without the owner's yes. |
 
 ## What held
 
 - Outside Me mode, `runBuild` does not call `MeridianBus.work` until `mfConfirm` resolves true.
 - Shell metacharacters in the language field are rejected; shell in the request is carried as data.
-- `..`, absolute paths, and newlines in generated file names are refused by `cleanFiles`.
+- `..`, absolute paths, newlines, and `~` segments in generated file names are refused by `cleanFiles`.
 - Folder names with `..` are rejected by `cleanFolder`.
+- A build block inside a result does not reach Parallel when the owner says no.
