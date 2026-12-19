@@ -19,10 +19,20 @@ Attack tests live in `agent/coder/test/codersecuritytest.js`. A test named `HOLE
 
 No holes found in the path checks exercised so far. `inside()` uses `os.path.realpath` and requires the result to be `root` or start with `root + sep`.
 
+## Step 2: nothing runs without the owner
+
+| Test | Result | Severity | Notes |
+|------|--------|----------|-------|
+| mode `ask`: Check: line that touches a marker | held | — | marker not created before Allow |
+| mode `edits`: `run` tool that touches a marker | held | — | marker not created; command waits for Allow |
+
+In modes `ask` and `edits` a command does not execute on its own. Only mode `all` runs commands automatically.
+
 ## Findings
 
 None yet (critical / important / minor).
 
 ## What held
 
-All path-escape attempts above were refused by coder.py before any file content was returned or written.
+All path-escape attempts in Step 1 were refused by `inside()` / `root_of()` (realpath).  
+In Step 2, neither the project's Check: line nor a model `run` tool call executed without an Allow when mode was `ask` or `edits`.
