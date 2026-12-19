@@ -17,6 +17,9 @@ import meridian.kernel.json.Json;
  *   fixer.localize   {lang, expect, error, files, coverage} -> {ok, ranked: [{file, line, w}]}
  *   fixer.rankCards / fixer.topSimilar {query, cards, n} -> {ok, ranked: [{i, score, shape, tfidf, bm25}]}   (Rust)
  *   fixer.mineTemplates {cards} -> {ok, templates: [{id, template, covered, confidence}]}               (Rust)
+ *   fixer.candidates also asks the Rust core for rules mined from the case's proven cards (anti-unification, kernel/unify:
+ *   unifyFix); each rewrite a rule makes goes first, the Sandbox judges it like any other candidate (Getafix's order)
+ *   fixer.rules {cards, max} -> {ok, rules: [{lang, wrong, fixed, support, confidence ...}]}               (Rust)
  *   fixer.recordOutcome / fixer.calibration / fixer.importCalibration: the one model record (CoreModelRecord)
  * The Java is the same engine as the page's (fixer/template-repair's same-as-old tests hold them equal); a page that
  * cannot reach Core (an app on its own) keeps running its own copy, so every app still works without Core.
@@ -33,6 +36,7 @@ public final class FixerEngine {
         if ("fixer.rankCards".equals(method)) return meridian.kernel.rust.RustCore.call("structRank", json == null ? "{}" : json);
         if ("fixer.topSimilar".equals(method)) return meridian.kernel.rust.RustCore.call("structTop", json == null ? "{}" : json);
         if ("fixer.mineTemplates".equals(method)) return meridian.kernel.rust.RustCore.call("structMine", json == null ? "{}" : json);
+        if ("fixer.rules".equals(method)) return meridian.kernel.rust.RustCore.call("unifyRules", json == null ? "{}" : json);
         if (CoreModelRecord.handles(method)) {
             try { Object in = Json.parse(json == null || json.isEmpty() ? "{}" : json); return CoreModelRecord.answer(method, in instanceof Map ? (Map<String, Object>) in : new LinkedHashMap<>()); }
             catch (Throwable t) { Map<String, Object> e = new LinkedHashMap<>(); e.put("ok", false); e.put("why", "the model record failed: " + t.getClass().getSimpleName()); return Json.json(e); }
@@ -52,6 +56,7 @@ public final class FixerEngine {
                     m.put("file", k.file); m.put("line", k.line); m.put("desc", k.desc); m.put("pattern", k.pattern); m.put("files", k.files);
                     list.add(m);
                 }
+                list.addAll(0, ruleCandidates(c, list));
                 out.put("ok", true); out.put("candidates", list);
             } else {
                 List<Map<String, Object>> files = new ArrayList<>();
@@ -69,5 +74,60 @@ public final class FixerEngine {
             Map<String, Object> e = new LinkedHashMap<>(); e.put("ok", false); e.put("why", "the Fixer's engine failed: " + t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage()));
             return Json.json(e);
         }
+    }
+
+    /**
+     * The rewrites of rules mined from the case's proven cards (Rust: learning::unify through unifyFix), as candidates
+     * in the page's shape: {file, line, desc, pattern: "rule", files}. A rewrite another candidate already makes is left
+     * out; at most 8; nothing when the case has no cards or the Rust core is not on this phone.
+     */
+    @SuppressWarnings("unchecked")
+    static List<Object> ruleCandidates(Map<String, Object> c, List<Object> already) {
+        List<Object> out = new ArrayList<>();
+        if (!(c.get("cards") instanceof List) || ((List<Object>) c.get("cards")).isEmpty() || !(c.get("files") instanceof List)) return out;
+        List<Map<String, Object>> prog = new ArrayList<>();
+        for (Object o : (List<Object>) c.get("files")) if (o instanceof Map) {
+            Map<String, Object> f = (Map<String, Object>) o; Map<String, Object> g = new LinkedHashMap<>();
+            Object t = f.get("text") != null ? f.get("text") : f.get("broken");
+            g.put("path", String.valueOf(f.get("path"))); g.put("text", t == null ? "" : String.valueOf(t)); prog.add(g);
+        }
+        Map<String, Object> req = new LinkedHashMap<>();
+        req.put("cards", c.get("cards")); req.put("lang", String.valueOf(c.getOrDefault("lang", ""))); req.put("files", prog); req.put("max", 8);
+        Object ans;
+        try { ans = Json.parse(meridian.kernel.rust.RustCore.call("unifyFix", Json.json(req))); } catch (Throwable t) { return out; }
+        if (!(ans instanceof Map) || !Boolean.TRUE.equals(((Map<String, Object>) ans).get("ok")) || !(((Map<String, Object>) ans).get("edits") instanceof List)) return out;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.Set<String> failed = Templates.lessonKeys(c.get("lessons") instanceof List ? (List<Object>) c.get("lessons") : null, String.valueOf(c.getOrDefault("lang", "")));
+        for (Object o : already) if (o instanceof Map) seen.add(textsKey(((Map<String, Object>) o).get("files")));
+        for (Object o : (List<Object>) ((Map<String, Object>) ans).get("edits")) {
+            if (!(o instanceof Map)) continue;
+            Map<String, Object> e = (Map<String, Object>) o, rule = e.get("rule") instanceof Map ? (Map<String, Object>) e.get("rule") : new LinkedHashMap<>();
+            String file = String.valueOf(e.get("file")); int line = ((Number) e.get("line")).intValue();
+            String before = null;
+            for (Map<String, Object> f : prog) if (file.equals(f.get("path"))) { String[] L = ((String) f.get("text")).split("\n", -1); if (line >= 1 && line <= L.length) before = L[line - 1]; }
+            if (before == null || failed.contains(Templates.changeKey(before, String.valueOf(e.get("text"))))) continue;   /* Core: it failed before */
+            List<Object> files = new ArrayList<>();
+            for (Map<String, Object> f : prog) {
+                Map<String, Object> g = new LinkedHashMap<>(); g.put("path", f.get("path"));
+                String t = (String) f.get("text");
+                if (file.equals(f.get("path"))) { String[] L = t.split("\n", -1); if (line >= 1 && line <= L.length) { L[line - 1] = String.valueOf(e.get("text")); t = String.join("\n", L); } }
+                g.put("text", t); files.add(g);
+            }
+            if (!seen.add(textsKey(files))) continue;
+            Object sup = rule.get("support");
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("file", file); m.put("line", line);
+            m.put("desc", "a rule learned from " + (sup instanceof List ? ((List<Object>) sup).size() : 0) + " proven fixes (" + rule.get("wrong") + " -> " + rule.get("fixed") + ")");
+            m.put("pattern", "rule"); m.put("files", files);
+            out.add(m);
+        }
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String textsKey(Object files) {
+        StringBuilder b = new StringBuilder();
+        if (files instanceof List) for (Object f : (List<Object>) files) if (f instanceof Map) b.append(((Map<String, Object>) f).get("text")).append('\u0000');
+        return b.toString();
     }
 }
