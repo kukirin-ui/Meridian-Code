@@ -19,6 +19,7 @@ ok(sv && /Now: fine \(2 of 2 facts\)\./.test(sv.text), "a station whose facts ar
 ok(a.run("MeridianRoom.now('core/work', false)") === "", "a station that is only off or sleeping adds nothing");
 ok(a.run("MeridianRoom.now('kernel/json', false)") === "", "a station with nothing on the Board adds nothing");
 ok(/Sada: u redu \(2\/2\)/.test(a.run("MeridianRoom.now('care/survival', true)")), "in Croatian too");
+ok(/Core's Fixer \(core\/fixer\): .* Now: Meridian's Rust core does not answer\./.test(a.run("MeridianRoom.forModel('how is Core\\'s Fixer doing')")), "her model gets the Board's words for the station asked about");
 const b = K.app("parallel", { window: { MeridianCore: { call: (m) => m === "board.peek" ? board : "{}" } } });
 ok(/Now: Meridian's Rust core/.test(b.run("MeridianRoom.now('core/fixer', false)")), "on Core's page the Board comes through Core's bridge (board.peek)");
 const c = K.app("parallel");
