@@ -1,4 +1,4 @@
-/* Pages when Core answers badly — start with journal.find (MeridianDeck.journal).
+/* Pages when Core answers badly — journal.find + proven.best.
    node tools/check/test/core_answers_badly_test.js
 */
 "use strict";
@@ -10,15 +10,18 @@ function fakeCore(behavior) {
   return {
     available: () => "1",
     call: (m, j) => {
-      if (m !== "journal.find") return "null";
-      if (behavior === "throw") throw new Error("Core down");
-      if (behavior === "empty") return "";
-      if (behavior === "null") return "null";
-      if (behavior === "invalid") return "{not json";
-      if (behavior === "false") return JSON.stringify({ ok: false });
-      if (behavior === "wrongtype") return JSON.stringify({ ok: true, lines: "not-a-list" });
-      if (behavior === "big") return JSON.stringify({ ok: true, lines: Array(100000).fill({ id: 1, words: "x".repeat(50) }) });
-      return JSON.stringify({ ok: true, lines: [] });
+      const bad = () => {
+        if (behavior === "throw") throw new Error("Core down");
+        if (behavior === "empty") return "";
+        if (behavior === "null") return "null";
+        if (behavior === "invalid") return "{not json";
+        if (behavior === "false") return JSON.stringify({ ok: false });
+        if (behavior === "wrongtype") return JSON.stringify({ ok: true, lines: "not-a-list", best: "not-a-list" });
+        if (behavior === "big") return JSON.stringify({ ok: true, lines: Array(100000).fill({ id: 1, words: "x".repeat(50) }), best: Array(100000).fill({}) });
+        return JSON.stringify({ ok: true, lines: [], best: [] });
+      };
+      if (m === "journal.find" || m === "proven.best") return bad();
+      return "null";
     }
   };
 }
@@ -32,6 +35,18 @@ for (const b of behaviors) {
        "journal.find " + b + " does not throw and falls back", typeof result);
   } catch (e) {
     ok(false, "journal.find " + b + " threw", e.message);
+  }
+}
+
+console.log("--- proven.best ---");
+for (const b of behaviors) {
+  try {
+    const a = K.app("gaming", { window: { MeridianData: fakeCore(b) } });
+    const result = a.run("MeridianBenchCard.best('8080', 3)");
+    ok(result == null || (typeof result === "object" && (Array.isArray(result) || result.ok === false || result.length === 0)),
+       "proven.best " + b + " does not throw and falls back", typeof result);
+  } catch (e) {
+    ok(false, "proven.best " + b + " threw", e.message);
   }
 }
 
