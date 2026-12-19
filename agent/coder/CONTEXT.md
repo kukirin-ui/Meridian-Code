@@ -11,6 +11,14 @@ changes a project folder in Termux the way a coding agent does.
 1. Gather, no model: the project's notes file (MERIDIAN.md, else AGENTS.md or CLAUDE.md) and its "Check: <command>"
    line, a map of the source files with their definitions, the files the task's words point at, Core's knowledge cards
    for the task (MeridianKnowledge.forModelAsync), and the check's result before anything changes.
+1b. Reproduce: before anything changes, a program that shows the problem. A check that fails at the start is that
+   program already. Else the model writes meridian_repro.<ext> in the project folder (Python, JavaScript, shell, Ruby,
+   Lua by its extension; any other language with a RUN line); it runs and must fail now, and fail for the problem, not
+   because it cannot load the code (an import or syntax error is the wrong reason). Two tries with the reason, then the
+   run goes on without it; NONE when no program can check the task. Writing and running it wait for Allow like any
+   change. It is the judge: the model may not edit it, one changed by a command is put back, finish runs it before the
+   check, and the run removes it at the end (coder.py's undo of turn 0, so the owner's Undo never touches it). With no
+   check, a reproduction that passes after the change is the proof for a card; the card keeps its text.
 2. Plan: the router's agent job writes 2 to 6 steps; they are the task list (tick marks one done).
 2b. Where it fails: when the check fails at the start, each test runs alone and the lines the failing tests run are
    ranked with Ochiai (MeridianStruct.ochiai, the family's one formula, library/search). Python: test_* functions and
@@ -30,6 +38,9 @@ changes a project folder in Termux the way a coding agent does.
 - The system does what it can decide itself, the model only what it cannot. Agentless (Xia et al., 2024) resolves more
   with a fixed localize, repair, validate path than the agents of its time, without letting the model choose actions;
   weak local models gain the most from this. So gathering, localizing and checking need no model here.
+- Reproduce first (Agentless 1.5): a generated reproduction test that fails before and passes after decides between
+  patches far better than the repository's own tests alone, which often do not cover the reported problem. The rule
+  that it must fail now, for the right reason, comes from the same work (a test that passes already shows nothing).
 - Our own text form, not llama.cpp's tool templates: those break with some local models (Qwen 3.5's template and
   llama-server, issue 19872). On a llama.cpp port a GBNF grammar holds the reply to the form; a server that refuses it
   is asked again without it, once, and the run goes on.

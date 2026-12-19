@@ -150,7 +150,7 @@ a model's turn with tools (Chat's agent): plan, call tools, build the answer
 | station | runs in | state | what it does | waits for |
 |---|---|---|---|---|
 | `agent/actions` Actions | Parallel | built | What Chat does on the owner's word: Termux commands, file jobs, builds and NullCloud commands, each held for a yes and logged. | nothing |
-| `agent/coder` Coder | Parallel | built | Parallel's Coder page: Write new (Code on request) and Work on a project, an agent that edits a project folder in Termux the way a coding agent does: the system gathers and checks by itself (no model), the model plans and edits through a small tool set, every change is checked, asked for and can be undone. | nothing |
+| `agent/coder` Coder | Parallel | built | Parallel's Coder page: Write new (Code on request) and Work on a project, an agent that edits a project folder in Termux the way a coding agent does: the system gathers and checks by itself (no model), a program that shows the problem is made to fail first and is the judge of the run, the model plans and edits through a small tool set, every change is checked, asked for and can be undone. | nothing |
 | `agent/rescue` Rescue | Parallel | built | When the answering model fails a job, a stronger teacher model is asked to rescue it; the rescue is logged as a lesson. | nothing |
 | `agent/turn` Turn | Parallel | built | a model's turn with tools (Chat's agent): turn. | `front/shell`, `phone/net-switch` |
 

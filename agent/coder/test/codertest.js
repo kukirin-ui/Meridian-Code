@@ -45,6 +45,10 @@ function env(replies, extra) {
       asked.push({ job: job, body: body });
       if (extra && extra.ask) { const r = extra.ask(job, body); if (r) return Promise.resolve(r); }
       if (job === "judge") return Promise.resolve({ ok: true, text: "OK" });
+      if (/You write ONE small program that reproduces/.test(body.messages[0].content)) {
+        const rr = extra && extra.repro && extra.repro.shift();
+        return Promise.resolve({ ok: true, text: rr === undefined ? "NONE: the script gives no reproduction" : rr });
+      }
       if (/You plan coding work/.test(body.messages[0].content)) return Promise.resolve({ ok: true, text: "1. Read calc.py\n2. Fix add\n3. Run the check" });
       const r = replies.shift();
       return Promise.resolve(r === undefined ? { ok: true, text: "TOOL: finish\nSUMMARY: out of script" } : { ok: true, text: r });
@@ -240,6 +244,77 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
     const g = coderOp("~/projects/gobug", "locate", { seconds: 20 });
     ok(g.ok === true && !(g.lines && JSON.stringify(g.lines).includes("bug.go")), "no go: a Go test is not an invented fault", g);
   } else ok(true, "go is installed: the cover profile path is not asserted on this machine");
+
+  /* 8 reproduce first (Agentless): the check passes, but it does not cover the bug the task names */
+  const REPRO = "PATH: meridian_repro.py\n<<<<<<< CONTENT\nimport calc\nprint('add(-1, 1) == 0')\nassert calc.add(-1, 1) == 0, calc.add(-1, 1)\n>>>>>>> END";
+  const PASSES = "PATH: meridian_repro.py\n<<<<<<< CONTENT\nimport calc\nassert calc.mul(2, 3) == 6\n>>>>>>> END";
+  const NOLOAD = "PATH: meridian_repro.py\n<<<<<<< CONTENT\nimport calculator\nassert calculator.add(-1, 1) == 0\n>>>>>>> END";
+  const NEG = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a - b\n=======\n    return a + b\n>>>>>>> REPLACE";
+  function quiet() {   /* a check that passes now: it only tests mul */
+    fresh(); fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "# calc\nCheck: python3 -c \"import calc; assert calc.mul(2, 3) == 6\" && echo PASS\n");
+  }
+  const rp = C._parseRepro;
+  ok(rp(REPRO).path === "meridian_repro.py" && rp(REPRO).cmd === "python3 meridian_repro.py" && /assert calc.add/.test(rp(REPRO).text), "a reproduction reply: its file, how it runs (from the extension), its text");
+  ok(rp("NONE: it is about wording").none === "it is about wording" && /meridian_repro/.test(rp("PATH: tests/x.py\n<<<<<<< CONTENT\nx\n>>>>>>> END").error) && /RUN:/.test(rp("PATH: meridian_repro.go\n<<<<<<< CONTENT\nx\n>>>>>>> END").error)
+    && rp("PATH: meridian_repro.go\nRUN: go run meridian_repro.go\n<<<<<<< CONTENT\nx\n>>>>>>> END").cmd === "go run meridian_repro.go", "NONE is said; another name or folder is refused; another language says how it runs");
+
+  quiet();
+  e = env(["TOOL: edit\nPATH: meridian_repro.py\n<<<<<<< SEARCH\nassert calc.add(-1, 1) == 0, calc.add(-1, 1)\n=======\nassert True\n>>>>>>> REPLACE",
+    "TOOL: finish\nSUMMARY: too early", READ, NEG, "TOOL: finish\nSUMMARY: add adds"], { repro: [REPRO] });
+  s = C.session({ root: ROOT, task: "add(-1, 1) must be 0 in calc.py", mode: "all" }, e); st = await s.start();
+  const m8 = s._msgs(), all8 = JSON.stringify(m8);
+  ok(/CHECK NOW \(before your changes\): passes/.test(m8[1].content) && /REPRODUCTION \(meridian_repro\.py\): `python3 meridian_repro\.py` fails now \(exit 1\)/.test(m8[1].content) && /AssertionError: -2/.test(m8[1].content),
+    "the check passes, so the model writes a reproduction; it fails now, for the bug (AssertionError), and the model gets its output", m8[1].content.slice(-700));
+  ok(/edit refused: meridian_repro\.py is the reproduction, the judge of this task/.test(all8), "the model may not edit the reproduction");
+  ok(/finish refused: the reproduction python3 meridian_repro\.py still fails/.test(all8), "finish is refused while the reproduction fails, even though the check passes");
+  ok(st.status === "done" && st.repro.state === "passes" && !fs.existsSync(path.join(proj, "meridian_repro.py")) && st.log.some((l) => /Removed the reproduction meridian_repro\.py/.test(l.title)), "after the fix it passes; the run ends done and the reproduction is removed", st.repro);
+  ok(e.learned.length === 1 && /reproduction passed: python3 meridian_repro\.py; check passed/.test(e.learned[0].evidence) && /Reproduction \(python3 meridian_repro\.py\), failed before, passes after:\nimport calc/.test(e.learned[0].method)
+    && /reproduction passed/.test(e.records[0].data.evidence), "the card and Core's outcome carry both proofs, the card the reproduction's text", e.learned[0] && e.learned[0].evidence);
+  ok(st.turns.length === 1 && st.turns[0].path === "calc.py", "the reproduction is not one of the owner's changes: Undo all touches only calc.py", st.turns);
+
+  /* 8b a reproduction that passes already, or fails for the wrong reason, is tried again; then NONE goes on without it */
+  quiet();
+  e = env([READ, NEG, "TOOL: finish\nSUMMARY: ok"], { repro: [PASSES, NOLOAD] });
+  s = C.session({ root: ROOT, task: "add(-1, 1) must be 0", mode: "all" }, e); st = await s.start();
+  const tries = e.asked.filter((a) => /You write ONE small program/.test(a.body.messages[0].content)).map((a) => a.body.messages[1].content);
+  ok(tries.length === 2 && /it passed already \(exit 0\)/.test(tries[1]) && st.log.some((l) => /Not reproduced after two tries/.test(l.title) && /could not load or run the code/.test(l.body)) && st.repro.none,
+    "one that passes already is tried again with the reason; one that cannot load the code is the wrong reason; after two the run goes on", tries.length);
+  ok(st.status === "done" && !fs.existsSync(path.join(proj, "meridian_repro.py")) && !/REPRODUCTION \(/.test(s._msgs()[1].content), "no reproduction is left behind, and the model is not told of one");
+
+  /* 8c changed by other means (a command): put back before it judges */
+  quiet();
+  e = env(["TOOL: run\nCMD: printf 'print(1)\\n' > meridian_repro.py", READ, NEG, "TOOL: finish\nSUMMARY: ok"], { repro: [REPRO] });
+  st = await C.session({ root: ROOT, task: "add(-1, 1) must be 0", mode: "all" }, e).start();
+  ok(st.status === "done" && st.log.some((l) => /The reproduction had been changed; it is put back/.test(l.title)) && st.repro.state === "passes", "a reproduction changed by a command is put back before finish runs it");
+
+  /* 8d a failing check is the reproduction; no check and NONE: as before; off: not asked */
+  fresh();
+  e = env([READ, FIX, "TOOL: finish\nSUMMARY: ok"]);
+  st = await C.session({ root: ROOT, task: "fix add", mode: "all" }, e).start();
+  ok(st.repro && st.repro.by === "check" && !e.asked.some((a) => /You write ONE small program/.test(a.body.messages[0].content)), "a failing check is already the reproduction: no program is written");
+  quiet();
+  e = env([READ, NEG, "TOOL: finish\nSUMMARY: ok"], { repro: [REPRO] });
+  st = await C.session({ root: ROOT, task: "x", mode: "all", repro: false }, e).start();
+  ok(!e.asked.some((a) => /You write ONE small program/.test(a.body.messages[0].content)) && st.repro === null, "repro: false asks for none");
+
+  /* 8e no check, a reproduction that passes after the change: it proves the change, so there is a card */
+  fresh(); fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "# calc\n");
+  e = env([READ, NEG, "TOOL: finish\nSUMMARY: ok"], { repro: [REPRO] });
+  st = await C.session({ root: ROOT, task: "add(-1, 1) must be 0", mode: "all" }, e).start();
+  ok(st.status === "done" && e.learned.length === 1 && e.learned[0].evidence === "reproduction passed: python3 meridian_repro.py", "with no check, a passing reproduction is the proof: a card", e.learned[0]);
+
+  /* 8f the owner decides: writing and running it wait for Allow; No goes on without it */
+  quiet();
+  const seen8 = [];
+  e = env([READ, NEG, "TOOL: finish\nSUMMARY: ok"], { repro: [REPRO] });
+  s = C.session({ root: ROOT, task: "add(-1, 1) must be 0", mode: "ask", onChange: function (x) {
+    if (!x.pending || seen8.indexOf(x.pending) >= 0) return;
+    seen8.push(x.pending); const pd = x.pending;
+    setTimeout(function () { s.allow(!/Write a reproduction/.test(pd.title)); }, 0);
+  } }, e);
+  st = await s.start();
+  ok(seen8.some((x) => /Write a reproduction: meridian_repro\.py \(removed when the run ends\)/.test(x.title) && /\+assert calc\.add/.test(x.preview)) && st.repro.none === "the owner said no" && !fs.existsSync(path.join(proj, "meridian_repro.py")) && st.status === "done",
+    "writing the reproduction waits for Allow with its text; No goes on without it", seen8.map((x) => x.title));
 
   fs.rmSync(home, { recursive: true, force: true });
   console.log(fails ? fails + " failed" : "all passed");

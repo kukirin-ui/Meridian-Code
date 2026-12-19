@@ -7,6 +7,12 @@
                 "Check: <command>" line is the project's check), a map of the files and their definitions, the files the
                 task's words point at (as Agentless localizes first), Core's knowledge cards for the task, and the check's
                 result before anything changes.
+     1b Reproduce  before anything changes, a program that shows the problem (Agentless's reproduction test): when the
+                project's check already fails, that check is the reproduction; else the model writes meridian_repro.<ext>
+                in the project folder, it runs, and it must fail now, for the right reason (it loads the code). Two tries,
+                then the run goes on without it; the model may say NONE when no program can check the task. Once
+                written it is the judge: the model may not edit it (one that was changed is put back), finish runs it
+                before the check, and it is removed when the run ends (its text stays in the log and the card).
      2 Plan     the model writes 2 to 6 steps; they are the task list, ticked off as it goes.
      3 Work     one tool call per turn, in a plain text form this page parses (TOOL: name, then fields; an edit is an
                 Aider-style SEARCH/REPLACE block). llama.cpp's own tool templates break with some models, so the form is
@@ -1130,8 +1136,40 @@ if __name__ == "__main__":
     "finish  SUMMARY             you are done; accepted only when the check passes after your last change",
     "",
     "Rules: read a file before you edit it, and copy the SEARCH lines exactly as read (without the line numbers).",
-    "Keep each edit small. After changing code, use check. Never invent a file's content: read it."
+    "Keep each edit small. After changing code, use check. Never invent a file's content: read it.",
+    "A REPRODUCTION, when given, is the judge: finish runs it and then the check. Change the code it checks, never the reproduction."
   ].join("\n");
+
+  /* the reproduction (step 1b): one program that fails now and passes when the task is done */
+  var REPRO_RULES = [
+    "You write ONE small program that reproduces a coding task before anyone changes the code.",
+    "It must FAIL (exit with a non-zero code, e.g. a failed assert) while the task is not done, and PASS (exit 0) once it is done.",
+    "It runs from the project folder itself, so it can import or require the project's files directly.",
+    "Use only the project's code and the language's own library. Print one line saying what it checks. Keep it short.",
+    "",
+    "Reply exactly in this form and nothing else:",
+    "PATH: meridian_repro.<ext>     (in the project's language: .py .js .mjs .sh .rb .lua; any other needs RUN)",
+    "RUN: <command>                 (only when the extension alone does not say how to run it)",
+    "<<<<<<< CONTENT",
+    "<the program>",
+    ">>>>>>> END",
+    "",
+    "If no program can check this task (wording, looks, documents), reply: NONE: <why>"
+  ].join("\n");
+  var REPRO_RUN = { ".py": "python3", ".js": "node", ".mjs": "node", ".cjs": "node", ".sh": "sh", ".rb": "ruby", ".lua": "lua" };
+  /* a failure that says the program could not load or run the code: the wrong reason, so it shows nothing yet */
+  var REPRO_BROKEN = /ModuleNotFoundError|ImportError|SyntaxError|IndentationError|NameError: name '\w+' is not defined|Cannot find module|ERR_MODULE_NOT_FOUND|ReferenceError|command not found|cannot load such file|module '[^']+' not found/;
+  function parseRepro(text) {
+    var t = String(text || "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^```.*$/gm, "");
+    var none = /^\s*NONE:\s*(.+)$/m.exec(t), path = /^\s*PATH:\s*(\S+)/m.exec(t), run = /^\s*RUN:\s*(.+)$/m.exec(t), body = /<<<<<<< CONTENT\n([\s\S]*?)\n?>>>>>>> END/.exec(t);
+    if (!body) return none ? { none: none[1].trim() } : { error: "there is no <<<<<<< CONTENT ... >>>>>>> END block" };
+    var p = path ? path[1].replace(/^\.\//, "") : "meridian_repro.py", ext = ((/\.[a-z0-9]+$/i.exec(p) || [""])[0]).toLowerCase();
+    if (!/^meridian_repro\.[a-z0-9]+$/i.test(p)) return { error: "the file must be named meridian_repro.<ext>, in the project folder itself (not " + p + ")" };
+    var cmd = run ? run[1].trim() : (REPRO_RUN[ext] ? REPRO_RUN[ext] + " " + p : "");
+    if (!cmd) return { error: "say how to run " + p + ": RUN: <command>" };
+    return { path: p, cmd: cmd, text: body[1].replace(/\n?$/, "\n") };
+  }
+  function tail(s, n) { s = String(s == null ? "" : s); n = n || 1200; return s.length > n ? "..." + s.slice(-n) : s; }
 
   /* ---------------------------------------------------------------- the page's own hands */
 
@@ -1187,7 +1225,8 @@ if __name__ == "__main__":
     var S = {
       status: "idle", root: String(opts.root || "").trim(), task: String(opts.task || "").trim(), mode: opts.mode || "ask",
       plan: [], log: [], pending: null, question: "", turn: 0, turns: [], changed: {}, check: "", notes: null, map: "",
-      lastCheck: null, dirty: false, review: "", note: "", grammar: opts.grammar !== false, steps: 0
+      lastCheck: null, dirty: false, review: "", note: "", grammar: opts.grammar !== false, steps: 0,
+      phase: "", files: [], repro: null   /* phase: gather reproduce locate plan work check review done (the live view reads it) */
     };
     var ctxTok = env.ctx ? env.ctx() : 8192;
     var maxTurns = Number(opts.maxTurns) || 40, budget = Number(opts.budget) || Math.floor(ctxTok * 0.6 * 3), stopped = false, waiter = null, installed = false, msgs = [];
@@ -1195,7 +1234,7 @@ if __name__ == "__main__":
     function changed() { try { onChange(S); } catch (e) { } }
     /* the run in the family's steps sheet (MeridianSteps): every line of the log is one of its steps */
     var steps = null, STEP_KIND = { read: "file", edit: "file", write: "file", undo: "file", list: "file", map: "search", search: "search", find: "search", locate: "search",
-      run: "tool", check: "check", review: "check", tick: "note", plan: "note", ask: "note", finish: "check", end: "check", note: "note" };
+      run: "tool", check: "check", repro: "check", review: "check", tick: "note", plan: "note", ask: "note", finish: "check", end: "check", note: "note" };
     function say(kind, title, body, ok) {
       S.log.push({ kind: kind, title: title, body: body == null ? "" : String(body), ok: ok !== false, at: Date.now() }); if (S.log.length > 200) S.log.shift(); changed();
       if (steps && kind !== "end") { try { steps.note(title, body == null ? "" : String(body), ok !== false, STEP_KIND[kind] || "tool"); } catch (e) { } }
@@ -1253,7 +1292,7 @@ if __name__ == "__main__":
     }
 
     function gather() {
-      S.status = "gathering"; say("step", "Gathering: notes, map, files, cards");
+      S.status = "gathering"; S.phase = "gather"; say("step", "Gathering: notes, map, files, cards");
       var words = (S.task.toLowerCase().match(/[a-z_][a-z0-9_]{2,}/g) || []).filter(function (w) { return ["the", "and", "for", "that", "with", "this", "from", "make", "fix", "when", "into", "should", "so", "it", "returns"].indexOf(w) < 0; });
       return op("notes", {}).then(function (n) {
         if (!n.ok) throw new Error(n.why);
@@ -1261,7 +1300,7 @@ if __name__ == "__main__":
         return Promise.all([op("map", {}), op("find", { words: words }), env.cards(S.task).catch(function () { return ""; })]);
       }).then(function (got) {
         var map = got[0].ok ? got[0].map : "", files = got[1].ok ? got[1].files : [], cards = String(got[2] || "").slice(0, 3000);
-        S.map = map;
+        S.map = map; S.files = files.slice(0, 8);
         say("gather", "Gathered", (S.notes.file ? "notes: " + S.notes.file + (S.check ? " · check: " + S.check : "") + "\n" : "no notes file (MERIDIAN.md)\n") + "files the task points at: " + (files.join(", ") || "none") + (cards ? "\ncards: found" : "\ncards: none"));
         var ctx = "TASK: " + S.task + "\n\nPROJECT FOLDER: " + S.root;
         if (S.notes.text) ctx += "\n\nPROJECT NOTES (" + S.notes.file + "):\n" + S.notes.text;
@@ -1289,7 +1328,7 @@ if __name__ == "__main__":
     function locate() {
       return permit("run", {}, "Run each test alone to find where the fault is").then(function (yes) {
         if (!yes) return { text: "the owner did not allow running the tests now" };
-        S.status = "checking"; changed();
+        S.status = "checking"; S.phase = "locate"; changed();
         return op("locate", { seconds: 120 }, 200000).then(function (r) {
           if (!r.ok) { say("locate", "Fault localization did not run", r.why, false); return { text: "locate failed: " + r.why }; }
           if (!r.tests) { say("locate", "No tests to localize with", "Python test_* functions; JavaScript *.test.js; TypeScript *.test.ts; C and C++ test_*.c / test_*.cpp; Java *Test.java with a main; shell test_*.sh; Go Test* in *_test.go; Ruby test_*.rb; Lua test_*.lua. A tool that is not installed is skipped.", false); return { text: "no tests found, so nothing can be ranked" }; }
@@ -1304,8 +1343,101 @@ if __name__ == "__main__":
         });
       });
     }
+    /* ---- 1b Reproduce: a program that fails now and passes when the task is done (Agentless). Its own turn, 0: Undo of
+       the owner's changes never touches it, and the run removes it at the end with coder.py's undo of turn 0. */
+    function runRepro(why) {
+      var cmd = S.repro.cmd;
+      return permit("run", { cmd: cmd }, "Run the reproduction" + (why ? " (" + why + ")" : "") + ": " + cmd).then(function (yes) {
+        if (!yes) return { denied: true };
+        S.status = "checking"; changed();
+        return op("run", { cmd: cmd, timeout: 120 }, 150000).then(function (r) {
+          return { ok: !!r.ok && r.exit === 0, exit: r.exit, out: r.out || r.why || "", timedOut: !!r.timedOut };
+        });
+      });
+    }
+    function dropRepro() {
+      if (!S.repro || !S.repro.path || S.repro.removed) return Promise.resolve();
+      var x = S.repro;
+      return op("undo", { turn: 0 }).then(function (r) { x.removed = !!(r && r.ok); }, function () { });
+    }
+    /* the reproduction as it was written: one the model changed some other way (run, sed) is put back before it judges */
+    function guardRepro() {
+      var x = S.repro;
+      return op("write", { path: x.path, text: x.text, dry: true }).then(function (d) {
+        if (!d.ok || !d.diff) return;
+        return op("write", { path: x.path, text: x.text, turn: 0 }).then(function () { say("repro", "The reproduction had been changed; it is put back", d.diff, false); });
+      });
+    }
+    function isRepro(p) { return !!(S.repro && S.repro.path && !S.repro.removed && String(p || "").trim().replace(/^\.\//, "") === S.repro.path); }
+    function readFiles() {
+      var out = [], left = 6000, p = Promise.resolve();
+      S.files.slice(0, 2).forEach(function (f) {
+        p = p.then(function () {
+          if (left <= 0) return;
+          return op("read", { path: f, from: 1, to: 120 }).then(function (r) {
+            if (!r.ok) return;
+            var t = r.path + " lines " + r.from + "-" + r.to + " of " + r.total + ":\n" + r.text; out.push(t.slice(0, left)); left -= t.length;
+          });
+        });
+      });
+      return p.then(function () { return out.join("\n\n"); }, function () { return out.join("\n\n"); });
+    }
+    function reproduce(ctx, c) {
+      if (opts.repro === false || stopped) return Promise.resolve(ctx);
+      if (c && !c.none && !c.denied && !c.ok) {
+        S.repro = { by: "check", cmd: S.check, state: "fails" };
+        say("repro", "Reproduced: the project's check fails now", "The change is done when it passes.", true);
+        return Promise.resolve(ctx);
+      }
+      S.phase = "reproduce"; S.status = "reproducing"; changed();
+      var tries = 0, feedback = "";
+      function give(why) { S.repro = { none: why }; return ctx; }
+      function again(why) {
+        return dropRepro().then(function () {
+          S.repro = null;
+          if (tries >= 2) { say("repro", "Not reproduced after two tries; going on without it", why, false); return give("two tries did not reproduce it"); }
+          feedback = why; say("note", "Reproduction try " + tries + " is not usable", why, false); return attempt();
+        });
+      }
+      function attempt() {
+        tries++;
+        return readFiles().then(function (code) {
+          var body = { messages: [{ role: "system", content: REPRO_RULES }, { role: "user", content: ctx + (code ? "\n\nCODE:\n" + code : "") + (feedback ? "\n\nYOUR LAST TRY DID NOT WORK: " + feedback : "") }],
+            temperature: 0.2, max_tokens: Math.min(2048, answer()) };
+          return ask("agent", body, { timeoutMs: opts.timeoutMs });
+        }).then(function (r) {
+          if (stopped) return ctx;
+          if (!r.ok) { say("repro", "No reproduction: the model did not answer", r.why, false); return give("the model did not answer"); }
+          var x = parseRepro(r.text);
+          if (x.none) { say("repro", "No reproduction: a program cannot check this task", x.none, true); return give(x.none); }
+          if (x.error) return again(x.error);
+          var args = { path: x.path, text: x.text, dry: true };
+          return op("write", args).then(function (d) {
+            if (!d.ok) return again("the file was refused: " + d.why);
+            return permit("edit", args, "Write a reproduction: " + d.path + " (removed when the run ends)", d.diff).then(function (yes) {
+              if (!yes) { say("repro", "No reproduction: the owner said no", "", true); return give("the owner said no"); }
+              return op("write", { path: x.path, text: x.text, turn: 0 }).then(function (w) {
+                if (!w.ok) return again("the file was refused: " + w.why);
+                S.repro = { path: w.path, cmd: x.cmd, text: x.text, state: "written" };
+                say("repro", "Wrote the reproduction " + w.path, x.text);
+                return runRepro("it must fail now").then(function (rr) {
+                  if (rr.denied) return dropRepro().then(function () { say("repro", "No reproduction: the owner did not allow it to run", "", true); return give("not allowed to run"); });
+                  if (rr.ok) return again("it passed already (exit 0), so it does not show the problem:\n" + tail(rr.out, 800));
+                  if (rr.timedOut || REPRO_BROKEN.test(rr.out)) return again("it failed for the wrong reason (" + (rr.timedOut ? "it timed out" : "it could not load or run the code") + "):\n" + tail(rr.out, 800));
+                  S.repro.state = "fails"; S.repro.before = tail(rr.out, 1500); S.phase = "reproduce"; changed();
+                  say("repro", "Reproduced: " + x.cmd + " fails now (exit " + rr.exit + ")", tail(rr.out), true);
+                  return ctx + "\n\nREPRODUCTION (" + w.path + "): `" + x.cmd + "` fails now (exit " + rr.exit + "):\n" + tail(rr.out, 1500)
+                    + "\nThe task is done when it passes. Do not edit " + w.path + ": change the code it checks. finish runs it, then the check.";
+                });
+              });
+            });
+          });
+        });
+      }
+      return attempt();
+    }
     function planIt(ctx) {
-      S.status = "planning"; changed();
+      S.status = "planning"; S.phase = "plan"; changed();
       return ask("agent", { messages: [{ role: "system", content: "You plan coding work. Reply with 2 to 6 numbered steps, one short line each, and nothing else." }, { role: "user", content: ctx }], temperature: 0.2, max_tokens: 300 }, { timeoutMs: opts.timeoutMs }).then(function (r) {
         if (!r.ok) throw new Error("the model did not answer: " + r.why);
         var steps = String(r.text).split("\n").map(function (l) { var m = /^\s*(\d+)[.)]\s+(.+)$/.exec(l); return m ? m[2].trim() : ""; }).filter(Boolean).slice(0, 6);
@@ -1329,6 +1461,7 @@ if __name__ == "__main__":
       if (t === "search") return op("search", { text: a.text, path: a.path || "." }).then(function (r) { return r.ok ? r.hits : r.why; });
       if (t === "locate") return locate().then(function (l) { return l.text; });
       if (t === "find") return op("find", { words: String(a.words || a.text || "").split(/[\s,]+/) }).then(function (r) { return r.ok ? (r.files.join("\n") || "nothing") : r.why; });
+      if ((t === "edit" || t === "write") && isRepro(a.path)) return Promise.resolve((t === "edit" ? "edit refused: " : "write refused: ") + S.repro.path + " is the reproduction, the judge of this task: change the code it checks, not the reproduction");
       if (t === "edit" || t === "write") {
         var args = t === "edit" ? { path: a.path, search: a.search, replace: a.replace } : { path: a.path, text: a.text };
         args.dry = true;
@@ -1354,20 +1487,31 @@ if __name__ == "__main__":
       if (t === "tick") { var n = Number(a.step) - 1; if (S.plan[n]) { S.plan[n].done = true; changed(); return "step " + (n + 1) + " ticked"; } return "there is no step " + a.step; }
       if (t === "ask") { S.question = a.question; S.status = "asking"; changed(); return wait("answer").then(function (x) { S.question = ""; S.status = "working"; changed(); return "the owner answered: " + (x && x.text || "(nothing)"); }); }
       if (t === "finish") {
-        var gate = S.dirty && S.check ? runCheck("before finishing") : Promise.resolve(S.lastCheck && !S.dirty ? S.lastCheck : { none: !S.check, ok: !S.check });
-        return gate.then(function (c) {
-          if (c.denied) return "finish waits: the owner did not allow the check";
-          if (S.check && !c.ok) return "finish refused: the check fails (exit " + c.exit + "):\n" + String(c.out).slice(-2500);
-          S.done = true; S.summary = a.summary || ""; return "finished";
+        S.phase = "check"; changed();
+        var rg = S.repro && S.repro.path && !S.repro.removed ? guardRepro().then(function () { return runRepro("before finishing"); }) : Promise.resolve(null);
+        return rg.then(function (rr) {
+          if (rr && rr.denied) return "finish waits: the owner did not allow the reproduction to run";
+          if (rr && !rr.ok) { S.repro.state = "fails"; say("repro", "The reproduction still fails (exit " + rr.exit + ")", tail(rr.out), false); return "finish refused: the reproduction " + S.repro.cmd + " still fails (exit " + rr.exit + "):\n" + tail(rr.out, 2500); }
+          if (rr) { S.repro.state = "passes"; S.repro.after = tail(rr.out, 800); say("repro", "The reproduction passes", tail(rr.out), true); }
+          return gateCheck();
         });
       }
       return Promise.resolve("unknown tool");
+    }
+    /* finish's second gate: the project's check after the last change */
+    function gateCheck() {
+      var gate = S.dirty && S.check ? runCheck("before finishing") : Promise.resolve(S.lastCheck && !S.dirty ? S.lastCheck : { none: !S.check, ok: !S.check });
+      return gate.then(function (c) {
+        if (c.denied) return "finish waits: the owner did not allow the check";
+        if (S.check && !c.ok) return "finish refused: the check fails (exit " + c.exit + "):\n" + String(c.out).slice(-2500);
+        S.done = true; S.summary = S.finishSummary || ""; return "finished";
+      });
     }
 
     function loop() {
       if (stopped) return end("stopped", "Stopped");
       if (S.steps >= maxTurns) return end("failed", "Stopped after " + maxTurns + " turns without finishing");
-      S.status = "working"; S.steps++; changed();
+      S.status = "working"; S.phase = "work"; S.steps++; changed();
       return model().then(function (r) {
         if (stopped) return end("stopped", "Stopped");
         if (!r.ok) return end("failed", "The model did not answer: " + r.why);
@@ -1379,7 +1523,7 @@ if __name__ == "__main__":
           msgs.push({ role: "user", content: "RESULT: that was not a tool call (" + call.error + "). Reply with exactly one tool call in the form, nothing else." });
           return loop();
         }
-        S.bad = 0; key = call.tool + JSON.stringify(call.args);
+        S.bad = 0; key = call.tool + JSON.stringify(call.args); if (call.tool === "finish") S.finishSummary = call.args.summary || "";
         S.same = key === S.lastKey ? (S.same || 0) + 1 : 0; S.lastKey = key;
         if (S.same >= 4) return end("failed", "The model asked for the same thing five times");
         if (S.same >= 2) { msgs.push({ role: "user", content: "RESULT: you asked for exactly this three times. Do something else, or finish." }); return loop(); }
@@ -1394,28 +1538,36 @@ if __name__ == "__main__":
     function review() {
       var diffs = Object.keys(S.changed).map(function (p) { return S.changed[p]; }).join("\n").slice(0, 7000);
       if (!diffs) return Promise.resolve();
-      S.status = "reviewing"; changed();
+      S.status = "reviewing"; S.phase = "review"; changed();
       return ask("judge", { messages: [{ role: "system", content: "You review a code change for a task. Reply in one line: OK, or CONCERN: what is wrong." }, { role: "user", content: "TASK: " + S.task + "\n\nCHANGE:\n" + diffs }], temperature: 0, max_tokens: 120 }, { timeoutMs: 120000 }).then(function (r) {
         S.review = r.ok ? String(r.text).split("\n")[0].slice(0, 300) : "no review: " + r.why;
         say("review", "Second model's review", S.review, !/^CONCERN/i.test(S.review));
       });
     }
     function end(status, note) {
-      S.status = status; S.note = note; S.pending = null; S.question = "";
+      if (S.repro && S.repro.path && !S.repro.removed) return dropRepro().then(function () {
+        say("repro", S.repro.removed ? "Removed the reproduction " + S.repro.path : "The reproduction " + S.repro.path + " could not be removed", S.repro.removed ? "Its text is in this log" + (S.repro.state === "passes" ? " and in the card." : ".") : "", !!S.repro.removed);
+        S.repro.removed = true; return end(status, note);
+      });
+      S.status = status; S.phase = "done"; S.note = note; S.pending = null; S.question = "";
       if (steps) { try { steps.end(status === "done", note); } catch (e) { } steps = null; }
-      var proven = status === "done" && !!S.check && !!(S.lastCheck && S.lastCheck.ok) && S.turns.length > 0;
+      /* proof: the project's check passed after the change; without a check, the reproduction passed */
+      var checkOk = !!S.check && !!(S.lastCheck && S.lastCheck.ok), reproOk = !!(S.repro && S.repro.state === "passes" && S.repro.path);
+      var proof = (reproOk ? "reproduction passed: " + S.repro.cmd + (checkOk ? "; " : "") : "") + (checkOk ? "check passed: " + S.check : "");
+      var proven = status === "done" && S.turns.length > 0 && (checkOk || (reproOk && !S.check));
       if (status === "done" || status === "failed") {
         env.outcome({ learner: "parallel", action: "coder:run", ctx: "agent", reward: status === "done" ? 1 : 0,
-          evidence: (S.check ? (S.lastCheck && S.lastCheck.ok ? "check passed: " : "check not passed: ") + S.check : "no check: syntax checked only").slice(0, 200) });
+          evidence: (proof || (S.check ? "check not passed: " + S.check : "no check and no reproduction: syntax checked only")).slice(0, 200) });
       }
       /* a proven card only when the project's own check passed after the change: what was asked, the change, the proof */
       if (proven && env.learn) {
         var diffs = Object.keys(S.changed).map(function (p) { return S.changed[p]; }).join("\n");
-        var lr = env.learn({ title: S.task.replace(/\s+/g, " ").slice(0, 120), intent: S.task.slice(0, 600), method: ((S.summary ? S.summary + "\n\n" : "") + diffs).slice(0, 6000),
-          context: "coder", category: "code", from: "model", confirm: true, evidence: ("check passed: " + S.check).slice(0, 200), review: S.review || "" });
+        var method = (S.summary ? S.summary + "\n\n" : "") + diffs + (reproOk ? "\n\nReproduction (" + S.repro.cmd + "), failed before, passes after:\n" + S.repro.text : "");
+        var lr = env.learn({ title: S.task.replace(/\s+/g, " ").slice(0, 120), intent: S.task.slice(0, 600), method: method.slice(0, 6000),
+          context: "coder", category: "code", from: "model", confirm: true, evidence: proof.slice(0, 200), review: S.review || "" });
         S.card = lr && lr.card && lr.card.id ? lr.card.id : "";
-        say("card", S.card ? "Saved as a proven card " + S.card : "No card was saved (the card store did not answer)", S.card ? "The check " + S.check + " passed after the change." : "", !!S.card);
-      } else if (status === "done") say("card", "No card: " + (!S.check ? "the project has no check, so nothing proves the change" : !S.turns.length ? "nothing was changed" : "the check did not pass"), "", true);
+        say("card", S.card ? "Saved as a proven card " + S.card : "No card was saved (the card store did not answer)", S.card ? "After the change: " + proof + "." : "", !!S.card);
+      } else if (status === "done") say("card", "No card: " + (!S.check && !reproOk ? "the project has no check and no reproduction passed, so nothing proves the change" : !S.turns.length ? "nothing was changed" : "the check did not pass"), "", true);
       say("end", note, "", status === "done"); return S;
     }
 
@@ -1429,8 +1581,9 @@ if __name__ == "__main__":
         return gather().then(function (ctx) {
           return runCheck("before any change").then(function (c) {
             if (c && !c.none && !c.denied) ctx += "\nCHECK NOW (before your changes): " + (c.ok ? "passes" : "fails, exit " + c.exit + "\n" + String(c.out).slice(-2000));
+            return reproduce(ctx, c).then(function (ctx2) { ctx = ctx2; })
             /* a failing check: find where the fault is before the model reads anything (no model needed) */
-            return (c && !c.none && !c.denied && !c.ok ? locate().then(function (l) { ctx += "\n\nWHERE THE FAILING TESTS POINT:\n" + l.text; }) : Promise.resolve()).then(function () { return planIt(ctx); }).then(function () {
+            .then(function () { return (c && !c.none && !c.denied && !c.ok ? locate().then(function (l) { ctx += "\n\nWHERE THE FAILING TESTS POINT:\n" + l.text; }) : Promise.resolve()); }).then(function () { return planIt(ctx); }).then(function () {
               msgs = [{ role: "system", content: RULES }, { role: "user", content: ctx + "\n\nPLAN:\n" + S.plan.map(function (p, i) { return (i + 1) + ". " + p.text; }).join("\n") + "\n\nStart with the first step." }];
               return loop();
             });
@@ -1457,9 +1610,9 @@ if __name__ == "__main__":
   try { var kept = JSON.parse(localStorage.getItem("m-coder") || "{}"); if (kept.root) P.root = kept.root; if (kept.mode) P.mode = kept.mode; if (kept.tab) P.tab = kept.tab; } catch (e) { }
   function keep() { try { localStorage.setItem("m-coder", JSON.stringify({ root: P.root, mode: P.mode, tab: P.tab })); } catch (e) { } }
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  var WORD = { idle: "Ready", gathering: "Gathering", planning: "Planning", working: "Working", waiting: "Waiting for you", asking: "A question for you", checking: "Checking", reviewing: "Second model reviewing", done: "Done", failed: "Stopped", stopped: "Stopped" };
+  var WORD = { idle: "Ready", gathering: "Gathering", reproducing: "Reproducing the problem", planning: "Planning", working: "Working", waiting: "Waiting for you", asking: "A question for you", checking: "Checking", reviewing: "Second model reviewing", done: "Done", failed: "Stopped", stopped: "Stopped" };
   var PRE = ' style="white-space:pre-wrap;max-height:260px;overflow:auto;font-size:12px;margin:6px 0 0"';
-  function busy(s) { return s && ["gathering", "planning", "working", "waiting", "asking", "checking", "reviewing"].indexOf(s.state.status) >= 0; }
+  function busy(s) { return s && ["gathering", "reproducing", "planning", "working", "waiting", "asking", "checking", "reviewing"].indexOf(s.state.status) >= 0; }
 
   function body() {
     var s = P.s, st = s && s.state, run = busy(s), h = "";
@@ -1473,6 +1626,10 @@ if __name__ == "__main__":
       + (st && st.turns.length && !run ? '<button type="button" class="ghost" data-cd-undo="1">Undo last change</button><button type="button" class="ghost" data-cd-undoall="1">Undo all (' + st.turns.length + ")</button>" : "") + "</div>";
     if (!st) return h;
     h += '<p><b>' + E(WORD[st.status] || st.status) + "</b>" + (st.note ? " · " + E(st.note) : "") + "</p>";
+    var rp = st.repro;   /* the judge of the run, in one line */
+    if (rp && (rp.path || rp.by)) h += '<p class="muted" data-cd-repro="' + E(rp.state || "") + '">Reproduction: ' + (rp.by === "check" ? "the project's check (it failed before the change)"
+      : E(rp.cmd) + " · " + ({ written: "written", fails: "fails now (the problem is shown)", passes: "passes (the problem is gone)" }[rp.state] || E(rp.state)) + (rp.removed ? " · removed" : "")) + "</p>";
+    else if (rp && rp.none) h += '<p class="muted">Reproduction: none (' + E(rp.none) + ")</p>";
     if (st.plan.length) h += '<ol class="cdplan">' + st.plan.map(function (p) { return "<li>" + (p.done ? "✓ " : "") + E(p.text) + "</li>"; }).join("") + "</ol>";
     if (st.pending) h += '<div class="plate stack"><b>' + E(st.pending.title) + "</b>" + (st.pending.preview ? "<pre" + PRE + ">" + E(st.pending.preview) + "</pre>" : "")
       + '<div class="tools"><button type="button" class="btn" data-cd-allow="1">Allow</button><button type="button" class="ghost" data-cd-allow="always">Allow all ' + (st.pending.kind === "run" ? "from now on" : "edits") + '</button><button type="button" class="ghost" data-cd-allow="0">No</button></div></div>';
@@ -1540,5 +1697,5 @@ if __name__ == "__main__":
   }
 
   var VERSION = hash(SCRIPT);
-  W.MeridianCoder = { session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
+  W.MeridianCoder = { _parseRepro: parseRepro, session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
 })(typeof window === "undefined" ? globalThis : window);
