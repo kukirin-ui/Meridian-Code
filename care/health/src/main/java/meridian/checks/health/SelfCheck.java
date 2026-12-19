@@ -246,7 +246,7 @@ public final class SelfCheck {
 
     /** stations whose state Health already reads from the same source itself (setup's inventory and Termux's apps); the
      *  Board's facts of these are not said a second time. Each moves off this list when Health reads only the Board. */
-    public static final Set<String> READ_HERE = Set.of("update/setup");
+    public static final Set<String> READ_HERE = Set.of("update/setup", "care/survival");   /* survival: Health's storage, recovery and degraded findings */
 
     /** the Board's facts that need a look: a problem, or something only the owner can do. One finding each; a repair
      *  already listed (or a station Health reads itself) is not said twice. Only the owner's turn is level 2. */

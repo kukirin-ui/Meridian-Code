@@ -24,7 +24,7 @@ public final class FixerProbe implements Probe {
             .evidence(FixerEngine.asked() + " questions since Core started, " + FixerEngine.ruleOffers() + " rewrites from learned rules offered"));
         String rust = FixerEngine.rustProblem();
         if (rust == null) out.add(Fact.ok("rust", "Structural search and rules learned from proven fixes run in Meridian's Rust core."));
-        else out.add(Fact.draft("rust", Fact.State.DEGRADED, "Meridian's Rust core does not answer, so Core's Fixer works without learned rules and structural search; the apps use their own copies.").evidence(rust).repair("Update Meridian Core: its build carries the Rust core."));
+        else out.add(Fact.draft("rust", Fact.State.DEGRADED, "Meridian's Rust core does not answer, so Core's Fixer works without learned rules and structural search; the apps use their own copies. A Core build carries the Rust core: update Core.").evidence(rust));
         String rec = CoreModelRecord.problem();
         if (rec == null) out.add(Fact.ok("model-record", "The record of how each model did on fixes is kept once, for every app.").evidence(CoreModelRecord.size() + " model lines"));
         else out.add(Fact.draft("model-record", Fact.State.DEGRADED, "The model record is not kept: " + rec + ". Fixes still run; models are tried in the usual order.").evidence(rec));
