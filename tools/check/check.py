@@ -67,6 +67,9 @@ def main():
     # every part that can break has a probe for the Board (care/pulse), and the waiting list only shrinks
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "probes.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # CHANGELOG.md is made from docs/highlights (tools/gen/changelog.py), never written by hand
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "changelog.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # every command the owner runs is in COMMANDS.md, made from tools/commands/commands.json, and each script it names exists
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "commands.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())

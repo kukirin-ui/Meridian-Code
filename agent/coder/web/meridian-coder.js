@@ -2117,5 +2117,10 @@ if __name__ == "__main__":
   }
 
   var VERSION = hash(SCRIPT);
-  W.MeridianCoder = { _parseRepro: parseRepro, _wrongReason: wrongReason, _parsePatch: parsePatch, _rankedMap: rankedMap, flowSpec: flowSpec, session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
+  /* a request routed here (Aurora's front door, through Parallel's page): the tab, and the task filled in; the owner starts it */
+  function prefill(tab, text) {
+    P.tab = tab === "new" ? "new" : "project"; if (text) P.task = String(text).slice(0, 8000); keep();
+    if (typeof document !== "undefined") { var r = document.getElementById("coderroot"); if (r) { var pj = r.querySelector("#cdproject"), nw = r.querySelector("#cdnew"); if (pj) pj.hidden = P.tab !== "project"; if (nw) nw.hidden = P.tab !== "new"; } paint(); }
+  }
+  W.MeridianCoder = { prefill: prefill, _parseRepro: parseRepro, _wrongReason: wrongReason, _parsePatch: parsePatch, _rankedMap: rankedMap, flowSpec: flowSpec, session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
 })(typeof window === "undefined" ? globalThis : window);

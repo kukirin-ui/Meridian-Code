@@ -1025,6 +1025,7 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 <script src="meridian-deck.js"></script>
 <script src="meridian-mem.js"></script>
 <script src="meridian-room.js"></script>
+<script src="meridian-door.js"></script>
 <script src="meridian-aurora.js"></script>
 <script>
 /*#include mshell.js#*/
@@ -10024,9 +10025,19 @@ familyRunCheck();
   function famTake() {
     if (!W.MeridianBus) return;
     var pb = "";
-    try { MeridianBus.inbox("cmd.parallel").forEach(function (e) { if (e.data && e.data.kind === "codegen") { FQ.push(e.data); MeridianBus.take("cmd.parallel", e.key); } else if (e.data && (e.data.kind === "playbook-check" || e.data.kind === "playbook-lab")) { pb = pb === "playbook-check" ? pb : e.data.kind; MeridianBus.take("cmd.parallel", e.key); } }); } catch (x) { }
+    var rt = null;
+    try { MeridianBus.inbox("cmd.parallel").forEach(function (e) { if (e.data && e.data.kind === "route-task" && e.data.text) { rt = e.data; MeridianBus.take("cmd.parallel", e.key); return; } if (e.data && e.data.kind === "codegen") { FQ.push(e.data); MeridianBus.take("cmd.parallel", e.key); } else if (e.data && (e.data.kind === "playbook-check" || e.data.kind === "playbook-lab")) { pb = pb === "playbook-check" ? pb : e.data.kind; MeridianBus.take("cmd.parallel", e.key); } }); } catch (x) { }
     if (pb) playbookCheck(pb === "playbook-check");
+    if (rt) routeTask(rt);
     famNext();
+  }
+  /* Aurora's front door (voice/aurora meridian-door.js): the request, filled in where it belongs; the owner starts it */
+  function routeTask(m) {
+    var text = String(m.text || "").slice(0, 8000), who = m.from ? m.from.charAt(0).toUpperCase() + m.from.slice(1) : "Aurora";
+    if (m.route === "codegen" || m.route === "forge") { C.prompt = text; if (m.route === "forge") C.mode = "project"; save(); if (W.MeridianCoder && MeridianCoder.prefill) MeridianCoder.prefill("new", ""); }
+    else if (W.MeridianCoder && MeridianCoder.prefill && m.route === "coder") MeridianCoder.prefill("project", text);
+    try { goNav({ view: m.route === "fixer" ? "diagnose" : m.route === "lab" ? "labs" : m.route === "media" ? "media" : "coder", more: "menu", openCmd: "" }); } catch (x) { }
+    say(who + " sent this here: it is filled in, check it and start it.");
   }
   /* 3.0.15 Core's first card "Check the engineering playbooks": the drills run in the Sandbox here (meridian-playbooks.js).
      3.0.16: in the Playbook Lab, a window you can watch (each playbook, its run, stdout, stderr, exit, what Core kept,
