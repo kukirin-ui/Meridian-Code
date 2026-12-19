@@ -25,6 +25,6 @@ Decided 2026-12-08, from how large systems are put together:
    hands each job to the one that does it. The apps are readings, commands as buttons, and a dashboard on top of Core.
 5. Each port is its own: its own build and preset (model, flags, environment), checked once against that build; no port
    uses another's build or settings. Which port a job goes to, and which one takes it when that port is down or busy
-   (a backup), is the router's job (engine/router, engine/backup-chain), not the port's.
+   (a backup), is the router's job (engine/router), not the port's.
 6. No fixes. A wrong answer changes the station's spec, its rules and its test, then its code. Nothing is patched around.
 7. The old code (Clean-Meridian) is a source of facts (measured numbers, llama.cpp's flag names), never of behaviour to copy.

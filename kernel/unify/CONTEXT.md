@@ -18,4 +18,4 @@ The same algorithm runs in Meridian's Rust core (`native/learning/src/unify.rs`,
 where Core uses it on the phone: rules mined from proven fixes with a hole map (each fixed-side hole filled by one
 wrong-side hole, as Getafix does), held by a regression guard over every proven line of the language, then applied to
 a failing program's lines (Rust ops `unifyRules`, `unifyFix`; Core: `fixer.rules`, and first among `fixer.candidates`).
-This Java copy is used by nothing; whether it goes is the owner's call.
+The Java copy was removed on 2026-12-19 (the owner: one implementation); the Rust core is the one.

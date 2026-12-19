@@ -1,4 +1,4 @@
 #!/bin/sh
-# unify check
-echo "READY unify: tested in CI (gradle :kernel:unify:test)"
+# Unify check
+echo "READY kernel/unify: checked by cargo test -p learning unify"
 exit 0

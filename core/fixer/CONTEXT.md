@@ -18,6 +18,6 @@ layer 2), and fixer/template-repair stays a layer-1 library that the pages' fixe
   Getafix learns fix patterns; learned rewrites are tried first and the Sandbox judges them (Google's agentic repair
   work, Passerine and its bug-reproduction tests, validates every candidate by running it).
 
-## Open
+## Open (closed)
 
-- The owner decides whether kernel/unify's Java copy goes now that the Rust core runs it.
+- kernel/unify's Java copy was removed on 2026-12-19 with the owner's yes.

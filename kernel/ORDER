@@ -15,4 +15,4 @@ rust                               built     -
 tasks                              built     -
 text                               built     -
 trust                              built     -
-unify                              built     text
+unify                              built     kernel/rust

@@ -312,20 +312,6 @@
    "probe": "com.meridian.core.fixer.FixerProbe"
   },
   {
-   "id": "core/hub",
-   "name": "Hub",
-   "kind": "service",
-   "state": "merged",
-   "home": "core",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "Historical Core composition-root station; merged into front/core and retained only as migration evidence.",
-   "depends": [],
-   "category": "board",
-   "probe": ""
-  },
-  {
    "id": "core/ledger",
    "name": "Trust Ledger",
    "kind": "store",
@@ -444,20 +430,6 @@
    "depends": [
     "engine/gguf-reader"
    ],
-   "category": "processor",
-   "probe": ""
-  },
-  {
-   "id": "engine/backup-chain",
-   "name": "Backup chain",
-   "kind": "rule",
-   "state": "merged",
-   "home": "core",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "The order a job falls back in when a world is down or busy.",
-   "depends": [],
    "category": "processor",
    "probe": ""
   },
@@ -892,20 +864,6 @@
    "probe": ""
   },
   {
-   "id": "fixer/ddmin",
-   "name": "Delta debugging",
-   "kind": "service",
-   "state": "built",
-   "home": "parallel",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "Shrinks a failing input to a 1-minimal one that still fails (Zeller's ddmin), within a test budget.",
-   "depends": [],
-   "category": "processor",
-   "probe": ""
-  },
-  {
    "id": "fixer/diag-tools",
    "name": "Diagnosis tools",
    "kind": "script",
@@ -1327,34 +1285,6 @@
     "update/setup",
     "voice/ears"
    ],
-   "category": "case",
-   "probe": ""
-  },
-  {
-   "id": "front/core-hub",
-   "name": "Core hub",
-   "kind": "service",
-   "state": "merged",
-   "home": "core",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "the apps: core hub.",
-   "depends": [],
-   "category": "case",
-   "probe": ""
-  },
-  {
-   "id": "front/core-page",
-   "name": "Core page",
-   "kind": "service",
-   "state": "merged",
-   "home": "core",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "the apps: core page.",
-   "depends": [],
    "category": "case",
    "probe": ""
   },
@@ -1954,7 +1884,7 @@
    "repair": "",
    "purpose": "Anti-unification: two concrete fixes that worked become one rule with holes, kept only when the regression guard accepts it.",
    "depends": [
-    "kernel/text"
+    "kernel/rust"
    ],
    "category": "board",
    "probe": ""
@@ -2034,20 +1964,6 @@
     "bus/ports"
    ],
    "category": "sensors",
-   "probe": ""
-  },
-  {
-   "id": "library/card-outcomes",
-   "name": "Card outcomes",
-   "kind": "service",
-   "state": "merged",
-   "home": "core",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "Core's knowledge: card outcomes.",
-   "depends": [],
-   "category": "storage",
    "probe": ""
   },
   {
@@ -2151,22 +2067,6 @@
    "depends": [
     "library/words",
     "kernel/jscompat"
-   ],
-   "category": "storage",
-   "probe": ""
-  },
-  {
-   "id": "library/learn-dups",
-   "name": "Card look-alikes",
-   "kind": "converter",
-   "state": "built",
-   "home": "core",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "Counts pairs of live cards that say the same thing in other words (75% of one's words in the other), skipping cards with the same fingerprint and pairs the owner marked as different; at most 200.",
-   "depends": [
-    "kernel/json"
    ],
    "category": "storage",
    "probe": ""
@@ -2402,22 +2302,6 @@
    "purpose": "A stored library card in the Knowledge Tree: which cards become knowledge, the trust label they show, and how a card's Grade..Hash block is found, kept and merged.",
    "depends": [
     "library/card"
-   ],
-   "category": "storage",
-   "probe": ""
-  },
-  {
-   "id": "library/vectors",
-   "name": "Vectors",
-   "kind": "store",
-   "state": "built",
-   "home": "core",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "The vector store of the fix cards (int8 with a scale per card) and the cards closest to a question's vector.",
-   "depends": [
-    "kernel/json"
    ],
    "category": "storage",
    "probe": ""
@@ -4016,7 +3900,7 @@
   ],
   [
    "kernel/unify",
-   "kernel/text"
+   "kernel/rust"
   ],
   [
    "lab/vm",
@@ -4101,10 +3985,6 @@
   [
    "library/index",
    "kernel/jscompat"
-  ],
-  [
-   "library/learn-dups",
-   "kernel/json"
   ],
   [
    "library/learn-export",
@@ -4269,10 +4149,6 @@
   [
    "library/tree-link",
    "library/card"
-  ],
-  [
-   "library/vectors",
-   "kernel/json"
   ],
   [
    "library/words",
