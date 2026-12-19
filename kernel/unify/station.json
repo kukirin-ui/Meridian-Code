@@ -7,7 +7,7 @@
  "state": "built",
  "purpose": "Anti-unification: two concrete fixes that worked become one rule with holes, kept only when the regression guard accepts it.",
  "after": [
-  "text"
+  "kernel/rust"
  ],
  "from": {
   "repo": "clean-meridian",

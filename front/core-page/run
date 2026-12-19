@@ -1,4 +1,0 @@
-#!/bin/sh
-# core-page run
-echo "NOTBUILT core-page"
-exit 3

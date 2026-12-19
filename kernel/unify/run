@@ -1,4 +1,4 @@
 #!/bin/sh
-# unify run
-echo "LIBRARY unify: used by other stations, nothing to run alone"
+# Unify run
+echo "LIBRARY kernel/unify: runs in Core's Rust core (native/learning unify.rs), nothing to run alone"
 exit 0

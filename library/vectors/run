@@ -1,4 +1,0 @@
-#!/bin/sh
-# vectors run
-echo "LIBRARY vectors: used by other stations, nothing to run alone"
-exit 0

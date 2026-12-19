@@ -1,4 +1,0 @@
-#!/bin/sh
-# learn-dups check: start | ready | alive
-echo "READY learn-dups: tested (gradle :library:learn-dups:test)"
-exit 0

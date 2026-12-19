@@ -910,14 +910,8 @@
   {
    "id": "meridian-man-station-core-fixer",
    "title": "Core's Fixer (core/fixer)",
-   "body": "# Core's Fixer Core answers every app's Fixer questions (`fixer.*` through the FamilyDataProvider extension `FixerApi`), so Parallel, Chat and the Lab ask one engine instead of each running its own; a page that cannot reach Core keeps its own copy. - Kind: service · state: built · runs in Core (`CoreApp` step \"FixerEngine\") - `FixerEngine`: fixer.candidates (fixer/templates, plus up to 8 rewrites from learned rules first), fixer.localize, fixer.rankCards / topSimilar / mineTemplates (Rust: retrieval structural), fixer.rules (Rust: learning unify). - `CoreModelRecord`: fixer.recordOutcome / calibration / importCalibration, `model-record.json` in Core's files. - `FixerProbe`: the Board's facts (engine, rust, model-record, last-failure). Moved here on 2026-12-19 from fixer/template-repair's Android source set: the Core glue needs the Board (care/pulse, layer 2), and fixer/template-repair stays a layer-1 library that the pages' fixer stations use. ## Where the ideas come from - Rules from fixes: anti-unification with a hole map and a regression guard over every proven line, the way Meta's Getafix learns fix patterns; learned rewrites are tried first and the Sandbox judges them (Google's agentic repair work, Passerine and its bug-reproduction tests, validates every candidate by running it). ## Open - The owner decides whether kernel/unify's Java copy goes now that the Rust core runs it.",
+   "body": "# Core's Fixer Core answers every app's Fixer questions (`fixer.*` through the FamilyDataProvider extension `FixerApi`), so Parallel, Chat and the Lab ask one engine instead of each running its own; a page that cannot reach Core keeps its own copy. - Kind: service · state: built · runs in Core (`CoreApp` step \"FixerEngine\") - `FixerEngine`: fixer.candidates (fixer/templates, plus up to 8 rewrites from learned rules first), fixer.localize, fixer.rankCards / topSimilar / mineTemplates (Rust: retrieval structural), fixer.rules (Rust: learning unify). - `CoreModelRecord`: fixer.recordOutcome / calibration / importCalibration, `model-record.json` in Core's files. - `FixerProbe`: the Board's facts (engine, rust, model-record, last-failure). Moved here on 2026-12-19 from fixer/template-repair's Android source set: the Core glue needs the Board (care/pulse, layer 2), and fixer/template-repair stays a layer-1 library that the pages' fixer stations use. ## Where the ideas come from - Rules from fixes: anti-unification with a hole map and a regression guard over every proven line, the way Meta's Getafix learns fix patterns; learned rewrites are tried first and the Sandbox judges them (Google's agentic repair work, Passerine and its bug-reproduction tests, validates every candidate by running it). ## Open (closed) - kernel/unify's Java copy was removed on 2026-12-19 with the owner's yes.",
    "url": "meridian:station/core/fixer"
-  },
-  {
-   "id": "meridian-man-station-core-hub",
-   "title": "Hub (core/hub)",
-   "body": "# Hub (merged) This station is retained as migration evidence. Its former composition-root responsibility was merged into `front/core`. - Kind: service · state: merged · into: `front/core` - It is not a separate runtime service and must not be added back as a second composition root. - Current composition ownership: `front/core/src/android/java/com/meridian/core/CoreApp.java`. The station's `TASK.md` records the historical merge. Do not treat its old `planned` wording as current implementation status.",
-   "url": "meridian:station/core/hub"
   },
   {
    "id": "meridian-man-station-core-ledger",
@@ -954,12 +948,6 @@
    "title": "Adapter manager (engine/adapter-manager)",
    "body": "# Adapter manager LoRA adapters per base model: which files belong to a model, which adapter a request uses, their ids on the server. - Kind: service · state: found · after: gguf-reader ## Where it is today - apps/chat/web/chat.js (adapterBaseKey, adapterOwner, meshAdapters, adapterRecency, meshAdapterSet, adapterSwapLater, loraFor, turnRole) - shared/web/meridian-adapters.js ## What the code really does - Chat loads a base with every adapter of that base (<base>.<slot>.lora.gguf) at scale 0 (--lora-init-without-apply); a request names its adapter. - meridian-adapters.js is the same idea for the other apps: it reads GET /lora-adapters through Core once a minute and maps a slot to an id. - Training outcome code (trainAll, trainLog, trainOutcome…) lives next to it in chat.js but is learning, not running: left for core/. ## Inputs base model, the adapter files on the phone, a request's job ## Outputs the --lora flags at start; {id, scale} per request",
    "url": "meridian:station/engine/adapter-manager"
-  },
-  {
-   "id": "meridian-man-station-engine-backup-chain",
-   "title": "Backup chain (engine/backup-chain)",
-   "body": "# Backup chain The order a job falls back in when a world is down or busy. - Kind: rule · state: found · after: none ## Where it is today - docs/ports.json (models.jobs) - apps/chat/web/chat.js (SEAT1_DOWN, coreAnswerNow) ## What the code really does - The table's jobs: a seat (one port) or a chain (ports in order). - Chat has its own fallback too: coreAnswerNow() sends a refused 8080 turn once to 8081. Two places decide fallback today. ## Inputs a job ## Outputs the ports in order ## Merged into `engine/router` The chains are the jobs' port orders in bus/ports' ports.json; engine/router's Router walks them and its Breaker skips a failed port. Chat's own retry is gone (DUPLICATES.md C1), so one place decides fallback.",
-   "url": "meridian:station/engine/backup-chain"
   },
   {
    "id": "meridian-man-station-engine-bench-runner",
@@ -1118,12 +1106,6 @@
    "url": "meridian:station/fixer/code"
   },
   {
-   "id": "meridian-man-station-fixer-ddmin",
-   "title": "Delta debugging (fixer/ddmin)",
-   "body": "# Delta debugging Shrinks a failing input to a 1-minimal one that still fails (Zeller's ddmin), within a test budget. - Kind: service · state: built · after: none ## The code src/main/java/meridian/fixer/ddmin, tested in src/test/java (CI: gradle test). - Generic over any list (lines, flags, settings); the test is the owner's runner (a Sandbox run); stops at maxTests and says so. ## Where it was before - nowhere ## Notes - Nothing in the old code did this.",
-   "url": "meridian:station/fixer/ddmin"
-  },
-  {
    "id": "meridian-man-station-fixer-diag-tools",
    "title": "Diagnosis tools (fixer/diag-tools)",
    "body": "# Diagnosis tools The two read-only tools Parallel's Diagnose puts into Termux. Python 3, standard library only; they never use the network and never change the system. - Kind: script · state: built · after: - - script/analyze.py: runs every code analyser that is installed (clang, gcc, py-compile and the others it knows) on a project folder, with timeouts, and turns their output into observations; a minimal LSP client too. `python3 analyze.py <folder> --json` - script/monitor.py: reads the phone's state once or on a watch: memory, storage, temperature, battery, Termux processes and logs, and keeps its own history in ~/.meridian/monitor. `python3 monitor.py once --json` - test/: their own tests (Python unittest, 74 cases: real broken code through the analysers that are installed, a stand-in LSP server, the monitor's readings), run by diagtoolstest.js. How Parallel gets them: tools/gen/gendiag.py writes fixer/flow/web/meridian-diag-tools.js (both files, gzip and base64, and a version from their SHA-256), and tools/check/check.py checks that copy is up to date. Diagnose's SETUP command writes them into ~/.meridian/diag only when you tap it; COLLECT runs them read-only. Before Meridian-Code these were tools/diag/ in Clean-Meridian, and the old build (tools/assemble.py) made the page copy.",
@@ -1272,18 +1254,6 @@
    "title": "Chat (front/chat)",
    "body": "# Chat (the page) Chat's page, on the map: every web file it loads lives once, in the station it belongs to, and is put together into the app's www/ from front/chat/web/assets.json. - Kind: ui · after: the stations its files live in - web/index.html: the old page; its one `<script src=\"chat.js\">` is replaced by the moved pieces, in chat.load.json's order. - web/chat-main.js: the page's state, data and start-up from the old chat.js (207 statements, their old order), loaded last. - web/chat-front-chat.js: the old chat.js's page functions (rendering, rooms, sheets, settings, storage). - web/chat.css, live-gadget.js, port-windows.js, phone-page.js: moved unchanged. How the old chat.js (5,016 lines, 379 functions) was moved: tools/split_chatjs.js puts each top-level function, byte for byte, into the station tools/chatjs_map.json names (<station>/web/chat-<area>-<station>.js, 37 stations); everything else into chat-main.js. The other 50 scripts the page loads (apps/chat/web and shared/web) were placed whole, unchanged, by tools/place_web.py (removed with the other move tools on 2026-12-14): each lives in one station, for every app that loads it. Proofs of the move (true at commit 763ffad, when the page was moved and nothing changed yet): - node tools/split_chatjs.js <clean-meridian> --check: the pieces hold every statement of chat.js exactly once, unchanged. - node tools/check_chatjs_load.js <clean-meridian>: the old file and the pieces, loaded the same way, leave the same 447 global functions and the start-up runs through in both. - python3 tools/build/assemble_chat.py <dir> --compare <clean-meridian>: every one of the 51 files the old page loads is the same, byte for byte. Not moved yet: Chat's Android shell (smali) and its build workflow. The old build's assembler is tools/build/assemble_chat.py (below). Since the move the page is changed one duplicate at a time (the duplicate list kept during the move, removed on 2026-12-14). After each change: node tools/check_chatjs_load.js <clean-meridian> <functions meant to be gone>: the old page and the page now load the same way, and only the named functions are gone. - 2026-12-08, starting a server: every start goes through engine/start-port (engine-start.js: the port's preset, made by preset-from-page.js from the page's settings, written to ~/.meridian/ports/PORT/preset.env, started by start.sh). Gone: roleScript, semScript; the wake's files are presets now. update/setup's engine-install.js puts the engine's scripts into Termux (they ship in the app as engine/...). meshScript stays only for the benches, until their merge. - 2026-12-08, Core manages the starts: with Core, the page hands it the preset and asks for \"wake\" (Core's WorkService: the Fit, then start.sh); without Core it runs the same start in Termux. meridian-jobs.js gained run(kind, req) for Core's work kinds (termux, wake). The speculative and context-fit tests go through engine/bench-runner (engine-bench.js, bench.sh now also reports prompt t…",
    "url": "meridian:station/front/chat"
-  },
-  {
-   "id": "meridian-man-station-front-core-hub",
-   "title": "Core hub (front/core-hub)",
-   "body": "# Core hub the apps: core hub. - Kind: service · state: planned · after: - ## Merged into `front/core` Core's page (the family's hub) is front/core's page: web/core-page.js and its index.html.",
-   "url": "meridian:station/front/core-hub"
-  },
-  {
-   "id": "meridian-man-station-front-core-page",
-   "title": "Core page (front/core-page)",
-   "body": "# Core page the apps: core page. - Kind: service · state: planned · after: - ## Merged into `front/core` Core's page is front/core/web/core-page.js; a station of its own would be a second copy.",
-   "url": "meridian:station/front/core-page"
   },
   {
    "id": "meridian-man-station-front-core",
@@ -1498,7 +1468,7 @@
   {
    "id": "meridian-man-station-kernel-unify",
    "title": "Unify (kernel/unify)",
-   "body": "# Unify Anti-unification: two concrete fixes that worked become one rule with holes, kept only when the regression guard accepts it. - Kind: service · state: built · after: text ## The code Taken from Core's Kernel.java (Unify (lines 446-511)), bodies unchanged; only the nesting is gone. Core's KernelTest cases are its test. ## The math - LCS alignment of two token lists; each differing run is one hole; accept: specificity >= min, matches every source, no counter-example ## In the Rust core (2026-12-19) The same algorithm runs in Meridian's Rust core (`native/learning/src/unify.rs`, this station's test case kept there), where Core uses it on the phone: rules mined from proven fixes with a hole map (each fixed-side hole filled by one wrong-side hole, as Getafix does), held by a regression guard over every proven line of the language, then applied to a failing program's lines (Rust ops `unifyRules`, `unifyFix`; Core: `fixer.rules`, and first among `fixer.candidates`). This Java copy is used by nothing; whether it goes is the owner's call.",
+   "body": "# Unify Anti-unification: two concrete fixes that worked become one rule with holes, kept only when the regression guard accepts it. - Kind: service · state: built · after: text ## The code Taken from Core's Kernel.java (Unify (lines 446-511)), bodies unchanged; only the nesting is gone. Core's KernelTest cases are its test. ## The math - LCS alignment of two token lists; each differing run is one hole; accept: specificity >= min, matches every source, no counter-example ## In the Rust core (2026-12-19) The same algorithm runs in Meridian's Rust core (`native/learning/src/unify.rs`, this station's test case kept there), where Core uses it on the phone: rules mined from proven fixes with a hole map (each fixed-side hole filled by one wrong-side hole, as Getafix does), held by a regression guard over every proven line of the language, then applied to a failing program's lines (Rust ops `unifyRules`, `unifyFix`; Core: `fixer.rules`, and first among `fixer.candidates`). The Java copy was removed on 2026-12-19 (the owner: one implementation); the Rust core is the one.",
    "url": "meridian:station/kernel/unify"
   },
   {
@@ -1530,12 +1500,6 @@
    "title": "Translate (lang/translate)",
    "body": "# Translate the optional translator (Bergamot), on the phone: translate. - Kind: service · state: planned · after: -",
    "url": "meridian:station/lang/translate"
-  },
-  {
-   "id": "meridian-man-station-library-card-outcomes",
-   "title": "Card outcomes (library/card-outcomes)",
-   "body": "# Card outcomes Core's knowledge: card outcomes. - Kind: service · state: planned · after: - ## Merged into `library/mind` A card's outcomes are the Mind's outcome table (Mind.outcome: a learner's reward moves its Beta belief and the card's); no second store of outcomes.",
-   "url": "meridian:station/library/card-outcomes"
   },
   {
    "id": "meridian-man-station-library-card-search",
@@ -1572,12 +1536,6 @@
    "title": "Index (library/index)",
    "body": "# Index The index over the cards: counts of tokens and lengths per field, document frequency, average lengths, cards by id and short id, a card id named in a question. - Kind: store · state: built · after: words ## The code From meridian-knowledge.js (F, ensure, idRef, card (lines 132-158, 198-204, 491)), rewritten in Java. model-context's SameAsOldEngineTest holds every station of the search to the old engine's answers on the real pack: 1347 questions, the same cards, scores to 1e-9 and the same model text. ## The math - fields and weights: title 3, problem 2.2, symptoms 1.5, asked 0.6, body 0.35",
    "url": "meridian:station/library/index"
-  },
-  {
-   "id": "meridian-man-station-library-learn-dups",
-   "title": "Card look-alikes (library/learn-dups)",
-   "body": "# Card look-alikes Counts pairs of live cards that say the same thing in other words (75% of one's words in the other), skipping cards with the same fingerprint and pairs the owner marked as different; at most 200. - Kind: converter · state: built · after: kernel/json src/main/java/meridian/library/learndups/LearnDups.java. count(cards), words, cover, textFp, fpOf. The old LearnDups, unchanged; golden/run.sh records its answers on random card sets.",
-   "url": "meridian:station/library/learn-dups"
   },
   {
    "id": "meridian-man-station-library-learn-export",
@@ -1656,12 +1614,6 @@
    "title": "Tree link (library/tree-link)",
    "body": "# Tree link A stored library card in the Knowledge Tree: which cards become knowledge, the trust label they show, and how a card's Grade..Hash block is found, kept and merged. - Kind: rule · state: built · after: card ## The code The rules are CardKnowledge, one body. TreeLink keeps this station's name and calls it. The tests still call TreeLink. ## The rules in numbers - a sandbox pass is OBSERVED, never phone VERIFIED; only diagnose or user with tier verified is VERIFIED - a shown label never goes down: the stronger of the card's and the library's (kernel/trust order)",
    "url": "meridian:station/library/tree-link"
-  },
-  {
-   "id": "meridian-man-station-library-vectors",
-   "title": "Vectors (library/vectors)",
-   "body": "# Vectors The vector store of the fix cards (int8 with a scale per card) and the cards closest to a question's vector. - Kind: store · state: built · after: kernel/json ## The code From meridian-knowledge.js (decodeVectors, vectorSearch (lines 357-375, 393-411)), rewritten in Java. model-context's SameAsOldEngineTest holds every station of the search to the old engine's answers on the real pack: 1347 questions, the same cards, scores to 1e-9 and the same model text. ## The math - cosine = sum(q * v * scale) / |q|; kept at 0.55 or more, best first, 10 at most",
-   "url": "meridian:station/library/vectors"
   },
   {
    "id": "meridian-man-station-library-words",

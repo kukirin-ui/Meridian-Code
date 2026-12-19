@@ -16,4 +16,4 @@ What this station must always and never do, and what checks each rule.
 ## Its own
 
 1. Two fixes that worked become one rule with holes, kept only when the regression guard accepts it.  
-   Checked by: gradle :kernel:unify:test (UnifyTest twoFixesBecomeOneGuardedRule)
+   Checked by: cargo test -p learning unify (two_fixes_become_one_guarded_rule, a_contradicted_rule_is_refused, a_rule_moves_the_lines_own_names)

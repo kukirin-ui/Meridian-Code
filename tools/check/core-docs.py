@@ -26,7 +26,6 @@ area = read("core/CONTEXT.md")
 roadmap = read("core/ROADMAP.md")
 order = read("core/ORDER")
 secrets = read("core/secrets/CONTEXT.md")
-hub = read("core/hub/CONTEXT.md")
 page = read("front/core/web/core-page.js")
 manifest = read("front/core/src/android/AndroidManifest.xml")
 manual = read("docs/manual/core.md")
@@ -34,14 +33,12 @@ manual = read("docs/manual/core.md")
 rows = [line for line in order.splitlines()
         if line.strip() and not line.lstrip().startswith("#")]
 require(len(rows) == 7, f"core/ORDER should list 7 stations, found {len(rows)}")
-require("7 stations: 6 built, 1 merged." in area,
+require("7 stations: 7 built." in area,
         "core/CONTEXT.md inventory summary is stale")
 require("seven station records" in roadmap,
         "core/ROADMAP.md does not describe the seven current station records")
 require("state: built" in secrets,
         "core/secrets/CONTEXT.md must describe the built station")
-require("state: merged" in hub and "front/core" in hub,
-        "core/hub/CONTEXT.md must identify the merged target")
 require("methods are wired" not in page,
         "Core page still contains the obsolete 'methods are wired' message")
 require("OpenPairing is an activity-alias below" in manifest,
@@ -52,7 +49,7 @@ require("3D hub" not in manual,
         "Core manual still describes the old 3D portal home")
 
 built_count = merged_count = 0
-for station in ("constitution", "ledger", "reasoner", "secrets", "settings", "work", "hub"):
+for station in ("constitution", "fixer", "ledger", "reasoner", "secrets", "settings", "work"):
     meta_text = read(f"core/{station}/station.json")
     try:
         meta = json.loads(meta_text)
@@ -75,8 +72,8 @@ for station in ("constitution", "ledger", "reasoner", "secrets", "settings", "wo
                 f"core/{station} is merged but does not point to front/core")
     else:
         errors.append(f"core/{station} has unexpected state: {state}")
-require(built_count == 6 and merged_count == 1,
-        f"expected 6 built and 1 merged Core stations, got {built_count} built and {merged_count} merged")
+require(built_count == 7 and merged_count == 0,
+        f"expected 7 built and 0 merged Core stations, got {built_count} built and {merged_count} merged")
 
 if errors:
     print("\n".join(f"FAIL: {e}" for e in errors))
