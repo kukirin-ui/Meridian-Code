@@ -28,7 +28,9 @@
   "clinfo": "Checks what the graphics chip offers over OpenCL"
  },
  "when_needed": {
-  "openjdk-21": "Java programs (Parallel asks first)",
+  "openjdk-21": "Java programs, and jadx, which turns an APK back into Java sources (Parallel asks first)",
+  "binutils": "Reverse engineering: reads compiled programs and libraries, their parts, libraries and functions (the Coder asks first)",
+  "radare2": "Reverse engineering: finds the functions in a compiled program and shows one as pseudo-C (the Coder asks first)",
   "kotlin": "Kotlin programs (Parallel asks first)",
   "rust": "Rust programs (Parallel asks first)",
   "golang": "Go programs (Parallel asks first)",
