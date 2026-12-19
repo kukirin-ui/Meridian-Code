@@ -78,3 +78,31 @@ No private personal data (phone numbers, home addresses, non-public emails, or d
 - Native workspace itself declares `LicenseRef-Proprietary` (project-owned code, not third-party).
 
 **Conclusion PART 3:** All identified third-party code is under permissive or dual (GPL-3.0 / Apache-2.0) licences fully compatible with both GPL-3.0 and Apache-2.0. No blockers.
+
+## PART 4 — files the owner may not want public
+
+Just listed (no deletions). One-line summary of what each reveals:
+
+- `docs/agents/` (entire directory: `MASTER.md`, `00-COORDINATION-AND-BOUNDARIES.md`, `01-AGENT-CORE.md` … `06-INTEGRATION-AGENT.md`, `WORK_QUEUE.md`, `ROUND-2-WORK-DISTRIBUTION.md`, `README.md`): internal single-operator + AI-agent coordination model, audit missions per app, work queue, and historical round-2 distribution. Reveals development process and agent task boundaries.
+- `docs/audit/PROGRESS.md`: historical audit work log with past commit hashes, completed units, and environment notes. Reveals prior audit progress.
+- `docs/audit/OPEN-SOURCE-CHECK.md` (this file): the current readiness report itself.
+- `HANDOFF.md`: historical handoff from the `work` branch, referencing old commits and Clean-Meridian baseline. Reveals earlier development continuity.
+- `INTEGRATION_AUDIT.md`: historical multi-app integration audit (superseded). Reveals past static audit findings and branch context.
+- `AGENTS.md`: repository engineering instructions naming the owner (Alen) and the agents (Claude, Grok, OpenAI) that work here, plus task-file conventions. Reveals agent workflow.
+- `hardware/platform/RULES.md` and related: explicit policy that serial numbers, IMEI, MAC, Android ID are never kept. Reveals privacy design (positive).
+- No files naming private infrastructure, private repos, device serials, or IMEIs were found. Platform code actively filters such identifiers.
+
+**Conclusion PART 4:** Internal agent/process docs exist and describe workflow; they do not contain private infrastructure details, secrets, or device identifiers. Owner may choose to keep or redact them before full public release, but they are not blocking for open-source readiness.
+
+---
+
+## Overall verdict
+
+**Ready after fixes (minor, optional):**
+
+- No real secrets in full history.
+- No private personal data beyond the intentional public support email.
+- All third-party code is properly licensed and compatible with both GPL-3.0 and Apache-2.0.
+- Internal agent/process documentation exists; owner may wish to review/trim `docs/agents/` and historical handoff files for a cleaner public face, but nothing sensitive is exposed.
+
+The repository is in good shape for open-source publication. The main optional polish is deciding the visibility of the agent coordination docs.
