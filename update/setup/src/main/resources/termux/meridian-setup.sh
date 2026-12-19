@@ -261,10 +261,20 @@ inventory_line() {
     done < <(printf '%s\n' "$list" | sed '/^$/d' | sort -u)
   fi
   old_json="$old_json]"
-  local joined
+  # the Coder's own tools (reverse engineering, other languages): optional, never part of "ready"; the Coder asks before
+  # installing them, and Core's Setup screen offers them in one tap. jadx is not a Termux package: the Coder fetches it.
+  local tools=() tn tv
+  for tn in binutils radare2 openjdk-21 clang make; do
+    tv=$(pkg_ver "$tn" || true)
+    if [ -n "$tv" ]; then state=ok; else state=absent; fi
+    tools+=("{\"id\":\"tool:$tn\",\"state\":\"$state\",\"have\":\"$(jesc "$tv")\"}")
+  done
+  if [ -x "$HOME/.meridian/tools/jadx/bin/jadx" ]; then state=ok; else state=absent; fi
+  tools+=("{\"id\":\"tool:jadx\",\"state\":\"$state\"}")
+  local joined tjoined
   local IFS=,
-  joined="${items[*]}"
-  printf '{"schema":1,"bundle":%s,"items":[%s],"old":%s,"download":%s}\n' "$bundle" "$joined" "$old_json" "$dl"
+  joined="${items[*]}"; tjoined="${tools[*]}"
+  printf '{"schema":1,"bundle":%s,"items":[%s],"old":%s,"download":%s,"tools":[%s]}\n' "$bundle" "$joined" "$old_json" "$dl" "$tjoined"
 }
 
 if [ "${1:-}" = "--check" ]; then

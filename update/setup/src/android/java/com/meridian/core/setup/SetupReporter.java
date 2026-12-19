@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
+import meridian.update.setup.Inventory;
 import meridian.update.setup.SetupRecord;
 
 /**
@@ -103,9 +104,31 @@ final class SetupReporter {
         MeridianSetup.prefs(c).edit().putString("recordSettled", s.toString()).apply();
         String text = rec(c).report();
         if (text.isEmpty()) return;
+        text = text + ready(c);
         try (FileOutputStream o = new FileOutputStream(new File(new File(c.getFilesDir(), "setup"), "report.txt"))) { o.write(text.getBytes(StandardCharsets.UTF_8)); } catch (Throwable ignored) { }
         try { FamilyDataProvider.write(c, MeridianSetup.NS, "report", text); } catch (Throwable ignored) { }
         exportToDownloads(c, text);
+    }
+
+    /** what is on the phone when the run ends: Termux's newest inventory (every part setup installs, the Coder's optional
+     *  tools) and which model ports answer now. Read, never guessed: a part Termux did not report is not listed. */
+    static String ready(Context c) {
+        StringBuilder b = new StringBuilder("\n\nWHAT IS ON THE PHONE NOW\n");
+        Inventory inv = MeridianSetup.last;
+        if (inv == null) b.append("Termux gave no inventory in this run.\n");
+        else {
+            long age = (System.currentTimeMillis() - MeridianSetup.lastAt) / 1000;
+            b.append("Termux's inventory, ").append(age < 120 ? age + " s" : (age / 60) + " min").append(" before this report:\n");
+            try { b.append(inv.summary(Inventory.plain(MeridianSetup.resource(c, "packages.json")))); } catch (Throwable t) { b.append("(could not be read: ").append(t.getClass().getSimpleName()).append(")\n"); }
+        }
+        b.append("Model ports answering now:");
+        for (int p = 8080; p <= 8085; p++) {
+            boolean up = false;
+            try (java.net.Socket s = new java.net.Socket()) { s.connect(new java.net.InetSocketAddress("127.0.0.1", p), 300); up = true; } catch (Throwable ignored) { }
+            b.append(' ').append(p).append(up ? " up" : " down").append(p < 8085 ? "," : "\n");
+        }
+        b.append("(A port is down until Core starts it for a job: that is normal right after setup.)\n");
+        return b.toString();
     }
 
     /** Download/Meridian/setup-report-<run start>.txt (Android 10+, no permission needed for Core's own file) */

@@ -260,6 +260,9 @@ public final class MeridianSetup {
                 state.put("download", inv.download == null ? JSONObject.NULL : inv.download);
                 for (Inventory.Old o : inv.old) old.put(new JSONObject().put("path", o.path).put("what", o.what).put("bytes", o.bytes));
                 state.put("lines", lines).put("old", old).put("bundle", inv.bundle == null ? JSONObject.NULL : inv.bundle).put("ready", inv.ready(String.valueOf(VERSION)));
+                JSONArray tools = new JSONArray();
+                for (Inventory.Step s : inv.toolSteps(Inventory.plain(resource(c, "packages.json")))) tools.put(new JSONObject().put("id", s.id).put("state", s.state).put("words", s.words));
+                state.put("tools", tools);
                 state.remove("why");
             } catch (Exception ignored) { }
         }
@@ -323,6 +326,34 @@ public final class MeridianSetup {
         } catch (Exception e) {
             try { return r.put("ok", false).put("why", String.valueOf(e.getMessage())); } catch (Exception ignored) { return r; }
         }
+    }
+
+    /** the Coder's optional tools (Setup screen › The Coder's tools › Install): binutils, radare2, openjdk-21, clang, make
+     *  in one Termux job, recorded like every setup job; then Termux is looked at again. jadx stays the Coder's own fetch. */
+    static final String TOOLS = "binutils radare2 openjdk-21 clang make";
+    public static JSONObject installTools(final Context c) {
+        JSONObject out = new JSONObject();
+        try {
+            String wait = netOk(c) ? null : "Core's internet is off (Settings › Internet)";
+            if (wait != null) return out.put("ok", false).put("why", wait);
+            if (!has(c, "com.termux") || !permitted(c)) return out.put("ok", false).put("why", "Termux first: run setup");
+            synchronized (state) { state.put("toolsRun", new JSONObject().put("detail", "installing " + TOOLS)); }
+            publish(c);
+            new Thread(() -> {
+                try {
+                    SetupReporter.note(c, "the Coder's tools: pkg install " + TOOLS);
+                    JSONObject d = jobDoc(c, "setup-tools-", "yes | pkg install -y " + TOOLS + " 2>&1 | tail -n 5; for t in " + TOOLS + "; do dpkg -s $t >/dev/null 2>&1 && echo \"HAVE $t\" || echo \"MISSING $t\"; done", 1_200_000);
+                    String text = d == null ? "" : d.optString("text");
+                    SetupReporter.note(c, "the Coder's tools: " + (text.contains("MISSING") ? "not all installed" : "installed"));
+                    try { lookTermux(c); } catch (Exception ignored) { }
+                    synchronized (state) { state.remove("toolsRun"); if (text.contains("MISSING")) state.put("toolsError", text.substring(Math.max(0, text.length() - 400))); else state.remove("toolsError"); }
+                } catch (Exception e) {
+                    synchronized (state) { state.remove("toolsRun"); try { state.put("toolsError", String.valueOf(e.getMessage())); } catch (Exception ignored) { } }
+                }
+                publish(c);
+            }, "meridian-setup-tools").start();
+            return out.put("ok", true);
+        } catch (Exception e) { try { return out.put("ok", false).put("why", String.valueOf(e.getMessage())); } catch (Exception x) { return out; } }
     }
 
     /** Settings › Meridian setup › Add the Croatian translator (optional) */
