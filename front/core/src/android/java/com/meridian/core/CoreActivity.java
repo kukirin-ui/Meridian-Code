@@ -279,9 +279,9 @@ public class CoreActivity extends Activity {
             JSONObject a = argsJson == null || argsJson.isEmpty() ? new JSONObject() : new JSONObject(argsJson);
             switch (method == null ? "" : method) {
                 case "health.state": return Maintenance.state(c).toString();
-                case "gov.state": return meridian.kernel.json.Json.json(com.meridian.core.governor.CoreGovernor.state(c));
-                case "board.state": return meridian.kernel.json.Json.json(com.meridian.core.board.CoreBoard.state(c, a.optString("owner", "").isEmpty() ? null : a.optString("owner"), a.optBoolean("force", false)));
-                case "journal.find": return meridian.kernel.json.Json.json(com.meridian.core.journal.CoreJournal.find(c, a.optString("kind", ""), a.optBoolean("thisBuild", false), a.optString("text", ""), a.optInt("limit", 200)));
+                case "gov.state": return meridian.kernel.json.Json.json(com.meridian.core.mem.CoreGovernor.state(c));
+                case "board.state": return meridian.kernel.json.Json.json(com.meridian.core.pulse.CoreBoard.state(c, a.optString("owner", "").isEmpty() ? null : a.optString("owner"), a.optBoolean("force", false)));
+                case "journal.find": return meridian.kernel.json.Json.json(com.meridian.core.ledger.CoreJournal.find(c, a.optString("kind", ""), a.optBoolean("thisBuild", false), a.optString("text", ""), a.optInt("limit", 200)));
                 case "health.repair": return Maintenance.repair(c, a.optString("id"), "owner").toString();
                 case "health.leave": Maintenance.leave(c, a.optString("id")); return "{\"ok\":true}";
                 case "health.mode": Maintenance.setMode(c, a.optString("mode")); return "{\"ok\":true}";

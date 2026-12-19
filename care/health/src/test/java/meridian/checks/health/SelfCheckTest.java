@@ -216,14 +216,14 @@ public class SelfCheckTest {
     }
 
     @Test public void theBoardsProblemsAreFindingsAndItsGoodFactsAreNot() {
-        meridian.core.board.Board b = new meridian.core.board.Board();
+        meridian.checks.pulse.Board b = new meridian.checks.pulse.Board();
         b.report("library/refresh", java.util.List.of(
-            meridian.core.board.Fact.failed("manual", "Aurora's manual is not inside this Core.").evidence("resource not found"),
-            meridian.core.board.Fact.ok("releases", "The release history is in the Mind.")), 1, 0);
+            meridian.checks.pulse.Fact.failed("manual", "Aurora's manual is not inside this Core.").evidence("resource not found"),
+            meridian.checks.pulse.Fact.ok("releases", "The release history is in the Mind.")), 1, 0);
         b.report("voice/aurora", java.util.List.of(
-            meridian.core.board.Fact.missing("mic", "Aurora cannot hear you.").needsYou(),
-            meridian.core.board.Fact.missing("ears", "Aurora's ears are not on the phone yet.").repair("setup")), 1, 0);
-        b.report("update/setup", java.util.List.of(meridian.core.board.Fact.missing("termux", "Termux is not installed.").needsYou()), 1, 0);
+            meridian.checks.pulse.Fact.missing("mic", "Aurora cannot hear you.").needsYou(),
+            meridian.checks.pulse.Fact.missing("ears", "Aurora's ears are not on the phone yet.").repair("setup")), 1, 0);
+        b.report("update/setup", java.util.List.of(meridian.checks.pulse.Fact.missing("termux", "Termux is not installed.").needsYou()), 1, 0);
         java.util.List<SelfCheck.Finding> got = SelfCheck.boardFindings(b.all(), new java.util.HashSet<>(java.util.List.of("setup")));
         java.util.List<String> ids = new java.util.ArrayList<>(); for (SelfCheck.Finding f : got) ids.add(f.id);
         assertTrue(ids.toString(), ids.contains("board:library/refresh:manual"));

@@ -1,4 +1,0 @@
-#!/bin/sh
-# journal run
-echo "LIBRARY journal: used inside the system, nothing to run alone"
-exit 0

@@ -13,7 +13,7 @@
   "bus/ports",
   "care/survival",
   "care/maintenance",
-  "core/board"
+  "care/pulse"
  ],
  "runs": "on-demand",
  "every_min": 0,

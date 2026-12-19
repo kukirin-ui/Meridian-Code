@@ -140,8 +140,7 @@
     "care/pulse",
     "kernel/health",
     "kernel/json",
-    "bus/ports",
-    "core/board"
+    "bus/ports"
    ],
    "category": "power",
    "probe": ""
@@ -169,8 +168,7 @@
     "care/survival",
     "library/learn-export",
     "care/health",
-    "update/setup",
-    "core/board"
+    "update/setup"
    ],
    "category": "power",
    "probe": ""
@@ -184,9 +182,11 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Every station's last beat (when it ran, whether it ended well, how long, a note, its last error) and what that beat means for how often the station should run: OK, LATE, FAILING, OFF, NEVER, IDLE or DORMANT.",
+   "purpose": "Every part's pulse and state: when it last ran and how it ended, and the Board, the one truth about the phone (each station's facts from its probe, which looks at reality, never at a remembered flag). Health, Setup, the Deck, the Voice page and Aurora read it.",
    "depends": [
-    "kernel/json"
+    "kernel/json",
+    "bus/organism",
+    "bus/ports"
    ],
    "category": "power",
    "probe": ""
@@ -264,24 +264,6 @@
    "probe": ""
   },
   {
-   "id": "core/board",
-   "name": "Board",
-   "kind": "store",
-   "state": "built",
-   "home": "core",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "The one truth about what is on the phone and whether it works: every part's facts, each from a probe that looks at reality (files, apps, permissions, versions), never at a remembered flag. Health, Setup, Pulse, the Deck, the Voice page and Aurora read it; none keeps its own copy.",
-   "depends": [
-    "kernel/json",
-    "bus/organism",
-    "bus/ports"
-   ],
-   "category": "board",
-   "probe": ""
-  },
-  {
    "id": "core/constitution",
    "name": "Constitution",
    "kind": "rule",
@@ -301,24 +283,6 @@
    "probe": ""
   },
   {
-   "id": "core/governor",
-   "name": "Governor",
-   "kind": "service",
-   "state": "built",
-   "home": "core",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "Who gets the phone: every heavy job (a model, a build, a download, indexing, upkeep, Aurora's microphone) asks first and gets yes, wait (why) or no (why). It knows RAM, the big cores, the GPU, heat, battery, the network and the microphone; a higher job may pause a lower one that can pause, and nothing is killed half-way.",
-   "depends": [
-    "kernel/json",
-    "core/board",
-    "bus/ports"
-   ],
-   "category": "board",
-   "probe": "com.meridian.core.governor.GovernorProbe"
-  },
-  {
    "id": "core/hub",
    "name": "Hub",
    "kind": "service",
@@ -333,26 +297,6 @@
    "probe": ""
   },
   {
-   "id": "core/journal",
-   "name": "Journal",
-   "kind": "store",
-   "state": "built",
-   "home": "core",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "Everything that happened, in one place: each change of a fact on the Board and each job's outcome, with the build it happened in; a repeat of the same thing within minutes is one line with a count. The Flight recorder and Pulse are its views.",
-   "depends": [
-    "kernel/db",
-    "kernel/json",
-    "core/secrets",
-    "bus/ports",
-    "core/board"
-   ],
-   "category": "board",
-   "probe": "com.meridian.core.journal.JournalProbe"
-  },
-  {
    "id": "core/ledger",
    "name": "Trust Ledger",
    "kind": "store",
@@ -361,13 +305,17 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "deepcheck",
-   "purpose": "Every trust decision as one sealed record chained to the one before it: never edited, never deleted, a correction is a new record; the whole chain, or only what is new, can be checked.",
+   "purpose": "Meridian's history: the Trust Ledger (every trust decision, sealed and chained) and the Journal (each change on the Board and each job's outcome, with its build; a repeat within minutes is one line with a count). The Flight recorder and Pulse's history are its views.",
    "depends": [
     "library/mind",
-    "kernel/db"
+    "kernel/db",
+    "kernel/json",
+    "core/secrets",
+    "bus/ports",
+    "care/pulse"
    ],
    "category": "board",
-   "probe": ""
+   "probe": "com.meridian.core.ledger.JournalProbe"
   },
   {
    "id": "core/reasoner",
@@ -1422,10 +1370,7 @@
     "hardware/battery",
     "library/learn-export",
     "update/setup",
-    "fixer/checks",
-    "core/board",
-    "core/journal",
-    "core/governor"
+    "fixer/checks"
    ],
    "category": "case",
    "probe": ""
@@ -1623,22 +1568,23 @@
   },
   {
    "id": "hardware/memory-guard",
-   "name": "Memory guard",
+   "name": "Memory guard and Governor",
    "kind": "service",
    "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Core's Memory Governor: the phone's and Core's own memory, NORMAL, LOW or CRITICAL with hysteresis and Android's trim signals, published on tlm.mem; who held the memory when it was short.",
+   "purpose": "Who gets the phone: the memory level (NORMAL, LOW, CRITICAL on tlm.mem) and the Governor, where every heavy job asks for RAM, cores, the GPU, the microphone and the network and gets yes, wait (why) or no (why); a higher job may pause a lower one that can pause, nothing is killed half-way.",
    "depends": [
     "kernel/json",
     "bus/ports",
     "core/work",
-    "care/survival"
+    "care/survival",
+    "care/pulse"
    ],
    "category": "sensors",
-   "probe": ""
+   "probe": "com.meridian.core.mem.GovernorProbe"
   },
   {
    "id": "hardware/net-speed",
@@ -2368,7 +2314,7 @@
     "bus/ports",
     "care/survival",
     "care/maintenance",
-    "core/board"
+    "care/pulse"
    ],
    "category": "storage",
    "probe": "com.meridian.core.refresh.RefreshProbe"
@@ -2830,7 +2776,7 @@
     "core/settings",
     "core/work",
     "bus/ports",
-    "core/board"
+    "care/pulse"
    ],
    "category": "power",
    "probe": "com.meridian.core.setup.SetupProbe"
@@ -2852,7 +2798,7 @@
     "voice/wake",
     "third/sherpa-onnx",
     "kernel/rust",
-    "core/board"
+    "care/pulse"
    ],
    "category": "sensors",
    "probe": "com.meridian.core.auralis.AuroraProbe"
@@ -2960,10 +2906,6 @@
    "bus/ports"
   ],
   [
-   "care/health",
-   "core/board"
-  ],
-  [
    "care/maintenance",
    "kernel/care"
   ],
@@ -3016,12 +2958,16 @@
    "update/setup"
   ],
   [
-   "care/maintenance",
-   "core/board"
+   "care/pulse",
+   "kernel/json"
   ],
   [
    "care/pulse",
-   "kernel/json"
+   "bus/organism"
+  ],
+  [
+   "care/pulse",
+   "bus/ports"
   ],
   [
    "care/survival",
@@ -3076,18 +3022,6 @@
    "kernel/json"
   ],
   [
-   "core/board",
-   "kernel/json"
-  ],
-  [
-   "core/board",
-   "bus/organism"
-  ],
-  [
-   "core/board",
-   "bus/ports"
-  ],
-  [
    "core/constitution",
    "kernel/json"
   ],
@@ -3104,44 +3038,28 @@
    "kernel/db"
   ],
   [
-   "core/governor",
-   "kernel/json"
-  ],
-  [
-   "core/governor",
-   "core/board"
-  ],
-  [
-   "core/governor",
-   "bus/ports"
-  ],
-  [
-   "core/journal",
-   "kernel/db"
-  ],
-  [
-   "core/journal",
-   "kernel/json"
-  ],
-  [
-   "core/journal",
-   "core/secrets"
-  ],
-  [
-   "core/journal",
-   "bus/ports"
-  ],
-  [
-   "core/journal",
-   "core/board"
-  ],
-  [
    "core/ledger",
    "library/mind"
   ],
   [
    "core/ledger",
    "kernel/db"
+  ],
+  [
+   "core/ledger",
+   "kernel/json"
+  ],
+  [
+   "core/ledger",
+   "core/secrets"
+  ],
+  [
+   "core/ledger",
+   "bus/ports"
+  ],
+  [
+   "core/ledger",
+   "care/pulse"
   ],
   [
    "core/reasoner",
@@ -3800,18 +3718,6 @@
    "fixer/checks"
   ],
   [
-   "front/core",
-   "core/board"
-  ],
-  [
-   "front/core",
-   "core/journal"
-  ],
-  [
-   "front/core",
-   "core/governor"
-  ],
-  [
    "front/gaming",
    "front/shell"
   ],
@@ -3954,6 +3860,10 @@
   [
    "hardware/memory-guard",
    "care/survival"
+  ],
+  [
+   "hardware/memory-guard",
+   "care/pulse"
   ],
   [
    "hardware/platform",
@@ -4217,7 +4127,7 @@
   ],
   [
    "library/refresh",
-   "core/board"
+   "care/pulse"
   ],
   [
    "library/search",
@@ -4361,7 +4271,7 @@
   ],
   [
    "update/setup",
-   "core/board"
+   "care/pulse"
   ],
   [
    "voice/aurora",
@@ -4389,7 +4299,7 @@
   ],
   [
    "voice/aurora",
-   "core/board"
+   "care/pulse"
   ],
   [
    "voice/wake",

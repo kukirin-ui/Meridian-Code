@@ -48,7 +48,7 @@ public final class Refresh {
     public static synchronized Map<String, Object> run(Context c, String why, boolean force) {
         running = true;
         try { return runNow(c, why, force); }
-        finally { running = false; com.meridian.core.board.CoreBoard.poke(c, "library/refresh"); }
+        finally { running = false; com.meridian.core.pulse.CoreBoard.poke(c, "library/refresh"); }
     }
 
     /** a refresh is running now (the Board's look says so) */

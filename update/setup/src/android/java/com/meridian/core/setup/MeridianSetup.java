@@ -261,7 +261,7 @@ public final class MeridianSetup {
             } catch (Exception ignored) { }
         }
         publish(c);
-        com.meridian.core.board.CoreBoard.poke(c, "update/setup");
+        com.meridian.core.pulse.CoreBoard.poke(c, "update/setup");
     }
 
     /** A real, bounded RUN_COMMAND handshake. Installation or permission alone never counts as connected. */
@@ -489,21 +489,21 @@ public final class MeridianSetup {
                 boolean all = true;
                 for (int i = 1; i < sf.length; i++) {
                     String owner = sf[i].substring(0, sf[i].indexOf(':'));
-                    meridian.core.board.Fact f = null;
-                    for (meridian.core.board.Fact x : com.meridian.core.board.CoreBoard.of(c, owner)) if (x.id.equals(sf[i])) f = x;
-                    if (f == null || f.state == meridian.core.board.Fact.State.UNKNOWN) return null;
-                    all &= f.state == meridian.core.board.Fact.State.OK;
+                    meridian.checks.pulse.Fact f = null;
+                    for (meridian.checks.pulse.Fact x : com.meridian.core.pulse.CoreBoard.of(c, owner)) if (x.id.equals(sf[i])) f = x;
+                    if (f == null || f.state == meridian.checks.pulse.Fact.State.UNKNOWN) return null;
+                    all &= f.state == meridian.checks.pulse.Fact.State.OK;
                 }
                 return all ? "done" : "waiting";
             }
             if ("termuxsetup".equals(step)) {
-                List<meridian.core.board.Fact> fs = com.meridian.core.board.CoreBoard.of(c, "update/setup");
+                List<meridian.checks.pulse.Fact> fs = com.meridian.core.pulse.CoreBoard.of(c, "update/setup");
                 boolean seen = false, all = true;
-                for (meridian.core.board.Fact f : fs) {
-                    if (f.id.equals("update/setup:inventory")) { if (f.state != meridian.core.board.Fact.State.OK) return null; seen = true; continue; }
+                for (meridian.checks.pulse.Fact f : fs) {
+                    if (f.id.equals("update/setup:inventory")) { if (f.state != meridian.checks.pulse.Fact.State.OK) return null; seen = true; continue; }
                     String part = f.part();
                     if (part.equals("termux") || part.equals("termux-api") || part.equals("permission") || part.equals("external") || part.equals("check")) continue;
-                    all &= f.state == meridian.core.board.Fact.State.OK;
+                    all &= f.state == meridian.checks.pulse.Fact.State.OK;
                 }
                 return seen ? (all ? "done" : "waiting") : null;
             }

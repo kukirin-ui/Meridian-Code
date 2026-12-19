@@ -13,7 +13,6 @@ on:
       - 'care/survival/**'
       - 'cloud/complete/**'
       - 'cloud/platforms/**'
-      - 'core/board/**'
       - 'core/constitution/**'
       - 'core/ledger/**'
       - 'core/secrets/**'

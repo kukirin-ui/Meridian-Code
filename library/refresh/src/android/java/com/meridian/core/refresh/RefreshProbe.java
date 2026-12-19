@@ -5,8 +5,8 @@ import android.content.SharedPreferences;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import meridian.core.board.Fact;
-import meridian.core.board.Probe;
+import meridian.checks.pulse.Fact;
+import meridian.checks.pulse.Probe;
 import meridian.library.refresh.RefreshCards;
 import meridian.library.refresh.RefreshLook;
 

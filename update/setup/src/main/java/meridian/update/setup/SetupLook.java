@@ -3,7 +3,7 @@ package meridian.update.setup;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import meridian.core.board.Fact;
+import meridian.checks.pulse.Fact;
 
 /**
  * What the Board is told about Termux and everything setup puts into it, decided from what was seen: the two apps and

@@ -3,8 +3,8 @@ package com.meridian.core.setup;
 import android.content.Context;
 import java.util.ArrayList;
 import java.util.List;
-import meridian.core.board.Fact;
-import meridian.core.board.Probe;
+import meridian.checks.pulse.Fact;
+import meridian.checks.pulse.Probe;
 import meridian.update.setup.Inventory;
 import meridian.update.setup.SetupLook;
 

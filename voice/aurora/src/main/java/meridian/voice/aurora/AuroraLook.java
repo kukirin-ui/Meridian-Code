@@ -1,7 +1,7 @@
 package meridian.voice.aurora;
 
 import java.util.Locale;
-import meridian.core.board.Fact;
+import meridian.checks.pulse.Fact;
 
 /**
  * What the Board is told about Aurora, decided from what was seen: each model pack's files and their sizes on disk, a

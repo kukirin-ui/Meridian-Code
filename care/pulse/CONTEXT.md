@@ -31,3 +31,18 @@ golden/run.sh compiles the old Beat.java unchanged against small stubs and JVM o
 random cases (4,000 judged beats and sentences, 500 spans, 3,000 marks); PulseSameAsOldTest checks the new code gives
 every one of them. Old BeatTest's first two tests are ported unchanged but for the names (PulseTest). Its third and
 fourth test Maintenance (Health's findings and the repairs' score), which belong to the health station.
+
+## The Board (one truth about the phone)
+
+Merged here on 19 Dec 2026 (it was briefly core/board): Pulse already said how each part last ran; the Board says what
+is true about each part now.
+
+- `Fact` (`owner:part`, state `ok · working · missing · old · degraded · failed · off · unknown`, one sentence, have/want,
+  evidence, repair, needsYou, checked, since), `Probe` (a station's cheap look at reality), `Board` (a report replaces
+  the station's facts; changes are returned; a failed check is a fact and turns the others unknown), `Looks` (a probe
+  looks again only when stale or poked; no loop).
+- `CoreBoard` (Android) makes the probes named in station.json (`"probe"`, carried by the registry), publishes the Board
+  (namespace `board`), and hands every change to whoever listens (Core's start-up hands the Journal in: core/ledger).
+- Every service, store or endpoint has a probe or waits on `conf/no-probe-yet.json`, which only shrinks
+  (tools/check/probes.py). Writing one: a pure look in the station's src/main/java (tested), a thin Android reader that
+  implements `Probe`, `"probe"` in station.json and `care/pulse` in `after`.

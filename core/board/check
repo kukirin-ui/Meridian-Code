@@ -1,4 +1,0 @@
-#!/bin/sh
-# board check: start | ready | alive
-echo "READY board: tested (gradle :core:board:test)"
-exit 0

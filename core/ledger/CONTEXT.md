@@ -21,3 +21,16 @@ Older releases shortened some fields after computing their seal. The `ledger.sea
 ## Verification
 
 Run `gradle :core:ledger:test`. The tests cover chain integrity, incremental verification, Android-compatible serialization and the pre/post-marker compatibility rule. The Android database adapter is exercised through the shared database test setup.
+
+## The Journal (everything that happened)
+
+Merged here on 19 Dec 2026 (it was briefly core/journal): the Ledger is Meridian's history, sealed trust records and,
+beside them, the Journal.
+
+- `Journal` over kernel/db's `Db`, table `journal`: first and last time, count, kind (`change`, `job`, `failure`,
+  `note`), subject, from and to, one sentence, a detail, the build. Like Kubernetes' events, the same thing within 10
+  minutes in the same build (numbers aside) adds to one line's count. Text that looks like a secret is never written.
+  The newest 20 000 lines and 30 days are kept. `find(kind, thisBuild, text, limit)`, `counts()`.
+- `CoreJournal` (Android): its own `meridian-journal.db` (bus/ports FrameworkDb), written on one thread; the page asks
+  `journal.find`. `JournalProbe` puts its state on the Board. Every Board change is a line (wired in CoreApp).
+- The Flight recorder reads it and shows it on the phone only; it never exports how the system is built.

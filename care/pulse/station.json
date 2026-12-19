@@ -5,12 +5,13 @@
  "name": "Pulse",
  "kind": "store",
  "state": "built",
- "purpose": "Every station's last beat (when it ran, whether it ended well, how long, a note, its last error) and what that beat means for how often the station should run: OK, LATE, FAILING, OFF, NEVER, IDLE or DORMANT.",
+ "purpose": "Every part's pulse and state: when it last ran and how it ended, and the Board, the one truth about the phone (each station's facts from its probe, which looks at reality, never at a remembered flag). Health, Setup, the Deck, the Voice page and Aurora read it.",
  "after": [
-  "kernel/json"
+  "kernel/json",
+  "bus/organism",
+  "bus/ports"
  ],
  "web_after": [
-  "bus/ports",
   "library/card-search",
   "library/learn-gate",
   "library/mind",
@@ -19,5 +20,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Every part's pulse: when it last ran and how it ended. A part that should run daily and has not is shown as late."
+ "manual": "Every part's pulse and state: when it last ran and how it ended, and the Board, the one truth about the phone (each station's facts from its probe, which looks at reality, never at a remembered flag). Health, Setup, the Deck, the Voice page and Aurora read it."
 }
