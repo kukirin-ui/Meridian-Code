@@ -1217,7 +1217,12 @@
     "fixer/templates",
     "fixer/error-facts",
     "fixer/program",
-    "kernel/jscompat"
+    "kernel/jscompat",
+    "fixer/localize",
+    "fixer/sbfl",
+    "fixer/checks",
+    "kernel/json",
+    "bus/ports"
    ],
    "category": "processor",
    "probe": ""
@@ -1376,7 +1381,8 @@
     "library/learn-export",
     "update/setup",
     "fixer/checks",
-    "care/supervisor"
+    "care/supervisor",
+    "fixer/template-repair"
    ],
    "category": "case",
    "probe": ""
@@ -3512,6 +3518,26 @@
    "kernel/jscompat"
   ],
   [
+   "fixer/template-repair",
+   "fixer/localize"
+  ],
+  [
+   "fixer/template-repair",
+   "fixer/sbfl"
+  ],
+  [
+   "fixer/template-repair",
+   "fixer/checks"
+  ],
+  [
+   "fixer/template-repair",
+   "kernel/json"
+  ],
+  [
+   "fixer/template-repair",
+   "bus/ports"
+  ],
+  [
    "fixer/templates",
    "fixer/localize"
   ],
@@ -3742,6 +3768,10 @@
   [
    "front/core",
    "care/supervisor"
+  ],
+  [
+   "front/core",
+   "fixer/template-repair"
   ],
   [
    "front/gaming",

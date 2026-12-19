@@ -941,7 +941,22 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     var ids = Object.keys(done); if (ids.length > 2000) ids.slice(0, ids.length - 2000).forEach(function (k) { delete done[k]; });
     return n;
   }
+  /* Core runs the Fixer's tested engine for every app (fixer.candidates: fixer/template-repair FixerEngine, the same engine,
+     held equal by the same-as-old tests). This page's own copy runs only when Core cannot be reached (an app on its own)
+     or the case is too big for one call to Core. */
+  function coreCandidates(caseLike, error) {
+    try {
+      var d = W.MeridianData;
+      if (!d || typeof d.call !== "function") return null;
+      var req = JSON.stringify({ "case": caseLike, error: error || {}, priors: priors() });
+      if (req.length > 900000) return null;
+      var o = JSON.parse(d.call("fixer.candidates", req) || "null");
+      return o && o.ok === true && Array.isArray(o.candidates) ? o.candidates : null;
+    } catch (e) { return null; }
+  }
   function candidates(caseLike, error) {
+    var viaCore = coreCandidates(caseLike, error);
+    if (viaCore) return viaCore;
     var prog = progOf(caseLike), lang = caseLike.lang, text = String((error && error.text) || ""), failed = lessonKeys(caseLike.lessons, lang);
     if (!FAM[lang] || !prog.length) return [];
     var ranked = localize(caseLike, error, prog), byFile = {};
