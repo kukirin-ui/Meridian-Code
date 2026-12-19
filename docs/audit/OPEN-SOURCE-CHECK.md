@@ -29,3 +29,31 @@ and broader keyword greps for `api_key`, `secret`, `password`, `token` assignmen
 No real tokens, private keys, API keys, or credentials were found in history. The repository already contains a dedicated secrets detection/redaction subsystem (`core/secrets`, redactors in fixer/evidence and front pages) that strips such patterns from logs and outputs.
 
 **Conclusion PART 1:** No real secrets in full history. Ready on this dimension.
+
+## PART 2 — personal data in history
+
+### Author / committer emails
+```
+3147 kalyx.solutions@proton.me
+ 610 noreply@anthropic.com
+  89 noreply@github.com
+  66 grok-bot@meridian.local
+  22 noreply@x.ai
+   8 grok-bot@localhost
+   6 meridian-test-reporter@users.noreply.github.com
+```
+Dominant identity is the owner's public Proton address. Remaining are AI/agent and GitHub noreply addresses. No other personal emails.
+
+### Private emails, phones, home paths
+- **Proton address**: `kalyx.solutions@proton.me` appears intentionally in:
+  - UI support buttons / mailto links (front/chat, front/shell, front/*/web/index.html)
+  - Manuals and inventory docs (`docs/manual/manual.json`, `docs/SUITE-INVENTORY.txt`)
+  - Report page (`care/health/web/meridian-report.js`)
+  This is the public support contact, not a private personal email.
+- **Gmail**: no hits for `@gmail.com` in current tree or history scans.
+- **Phone numbers**: no `+385` or similar international phone patterns found.
+- **Termux home paths**: `/data/data/com.termux/files/home/...` appears in golden files, tests, and fingerprint examples (e.g. `care/health/golden/Golden.java`, `engine/bench-runner/test/...`, `fixer/...`). These are standard Termux sandbox paths used as test fixtures, not private user home directories.
+
+No private personal data (phone numbers, home addresses, non-public emails, or device-specific private paths) found in history.
+
+**Conclusion PART 2:** Only intentional public support email and standard Termux path fixtures. No private personal data. Ready on this dimension.
