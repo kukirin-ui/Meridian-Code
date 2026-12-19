@@ -12,7 +12,8 @@
   "kernel/json",
   "core/secrets",
   "bus/ports",
-  "care/pulse"
+  "care/pulse",
+  "fixer/fingerprint"
  ],
  "runs": "on-demand",
  "every_min": 0,

@@ -35,6 +35,7 @@ on:
       - 'fixer/checks/**'
       - 'fixer/evidence/**'
       - 'fixer/families/**'
+      - 'fixer/fingerprint/**'
       - 'fixer/ladder/**'
       - 'fixer/sandbox/**'
       - 'front/chat-kit/**'

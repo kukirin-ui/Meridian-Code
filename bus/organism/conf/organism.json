@@ -317,7 +317,8 @@
     "kernel/json",
     "core/secrets",
     "bus/ports",
-    "care/pulse"
+    "care/pulse",
+    "fixer/fingerprint"
    ],
    "category": "board",
    "probe": "com.meridian.core.ledger.JournalProbe"
@@ -3088,6 +3089,10 @@
   [
    "core/ledger",
    "care/pulse"
+  ],
+  [
+   "core/ledger",
+   "fixer/fingerprint"
   ],
   [
    "core/reasoner",

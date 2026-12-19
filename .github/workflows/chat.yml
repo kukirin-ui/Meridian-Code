@@ -47,6 +47,7 @@ on:
       - 'fixer/error-facts/**'
       - 'fixer/evidence/**'
       - 'fixer/families/**'
+      - 'fixer/fingerprint/**'
       - 'fixer/flow/**'
       - 'fixer/ladder/**'
       - 'fixer/localize/**'
