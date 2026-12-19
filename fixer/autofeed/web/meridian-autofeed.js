@@ -305,7 +305,8 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var SB = W.MeridianSandbox, rn = c.run || {};
     if (!C || typeof C.session !== "function" || !SB || typeof SB.job !== "function" || !rn.cmd) return Promise.resolve(null);
     var id = ("c" + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6)).slice(0, 10), rel = "meridian-sandbox/coder/" + id, dir = HOME + "/" + rel;
-    var files = (c.files || []).map(function (f) { return { path: String(f.path), text: String(f.broken != null ? f.broken : f.text || "") }; });
+    var files = (c.files || []).map(function (f) { return { path: String(f.path), text: String(f.broken != null ? f.broken : f.text || "") }; })
+      .filter(function (f) { return f.path && !/["'`$\n\r]|\.\./.test(f.path) && !f.path.startsWith("/"); });
     var check = (rn.build ? "(" + rn.build + ") > .meridian-build 2>&1 || { tail -n 30 .meridian-build; echo 'the build failed'; exit 1; }\n" : "")
       + "(" + rn.cmd + ") > .meridian-out 2> .meridian-err; code=$?\n"
       + "if [ $code -ne 0 ]; then tail -n 30 .meridian-err; echo \"exit $code\"; exit 1; fi\n"
