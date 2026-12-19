@@ -13,6 +13,8 @@ A package contains a profession identity, version, competencies, and source reco
 
 ## Meridian integration
 
+The shared Parallel page loads this station after `MeridianMind`. Coder, Media, and Fixer consume its `context(query, limit)` result as supplementary professional guidance; their existing task-specific knowledge and diagnostic evidence remain primary.
+
 The adapter writes one `skill` record at a time through `MeridianMind.put`. It never writes directly to SQLite and never promotes trust beyond the existing Mind policy. Verified source-backed content is submitted as SOURCE; provisional, disputed, inferred, outdated, or unknown material remains UNVERIFIED. Without Meridian, validation and export remain fully usable.
 
 ## Consumers

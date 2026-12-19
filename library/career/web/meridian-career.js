@@ -35,8 +35,8 @@
     }
     Object.keys(comps).forEach(function (key) {
       c = comps[key];
-      (Array.isArray(c.prerequisites) ? c.prerequisites : []).forEach(function (dep) { if (!comps[dep]) errors.push(key + ": missing prerequisite " + dep); });
-      (Array.isArray(c.source_ids) ? c.source_ids : []).forEach(function (sid) { if (!sources[sid]) errors.push(key + ": missing source " + sid); });
+      (c.prerequisites || []).forEach(function (dep) { if (!comps[dep]) errors.push(key + ": missing prerequisite " + dep); });
+      (c.source_ids || []).forEach(function (sid) { if (!sources[sid]) errors.push(key + ": missing source " + sid); });
     });
     if (!errors.length) {
       var mark = Object.create(null);

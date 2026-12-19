@@ -16,8 +16,7 @@
   "kernel/page",
   "kernel/text",
   "library/learn-gate",
-  "phone/termux-jobs",
-  "library/career"
+  "phone/termux-jobs"
  ],
  "runs": "on-demand",
  "every_min": 0,
