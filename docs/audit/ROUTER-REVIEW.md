@@ -116,6 +116,57 @@ from the owner's run.
 - **Suggested direction:** once the embedding model scores the 120 requests, sweep both (`tune`), and pick the point
   where wrong `embed` answers turn into `model` answers at the lowest model cost.
 
+## Aurora's side and the pages that receive a request (rechecked the same day)
+
+No commit has touched `voice/aurora` or the router since `2e0e5ac5`. Rerun at `09b5dc44`, the results were unchanged:
+
+- doortest: 6 files, 0 failed;
+- all five apps' pages load;
+- `tools/check/test_pages.js`: 11 passed;
+- scoretest: passed;
+- score: 73/120;
+- findings 1 to 5: unchanged.
+
+Then the half of `d61d25f3` the review above had not covered: `meridian-aurora.js` (how Aurora asks the door) and
+`front/parallel/web/index.html` (how a request arrives).
+
+### 9. important, source review: a request sent to NullCloud is lost, yet Aurora says it was sent and filled in
+
+- **Where:** `meridian-door.js:342`, where `go("web", ...)` puts a `route-task` message on `cmd.nullcloud`. Nothing reads it:
+  `route-task` is handled only in `front/parallel/web/index.html` (searched every `front/` and `voice/` file).
+- **What happens:** `go` returns `{ ok: true }` as soon as the bus takes the message. Aurora then says "Sent to
+  NullCloud: it is filled in there, check it and start it". NullCloud opens empty, and the request stays in its inbox.
+  The `web` route is a fifth of what the door decides by rule.
+- **Suggested direction:** NullCloud's page handles `route-task` the way Parallel's does (fill in the address or
+  question and show it). Until then, `go` should say plainly that the owner has to paste it there.
+
+### 10. important, source review: Fixer, Lab and Media are opened but not filled in, and Aurora says they are
+
+- **Where:** `front/parallel/web/index.html`, `routeTask`. Only `codegen` and `forge` (`C.prompt`) and `coder`
+  (`MeridianCoder.prefill`) put the text anywhere. `fixer`, `lab` and `media` only navigate (`goNav`). The line after
+  that says "… sent this here: it is filled in, check it and start it" for all of them.
+- **What happens:** a pasted error routed to the Fixer arrives at an empty Fixer page. The owner has to go back to
+  Aurora and copy it again.
+- **Suggested direction:** each of the three pages takes the text the way the Coder does (a prefill), and the message
+  is said only when the text was actually put in.
+
+### 11. important, source review: when the door says Chat, the owner cannot correct it
+
+- **Where:** `meridian-aurora.js:835`, `if (!r || r.route === "chat") { answer(text); return; }`.
+- **What happens:** for every other route Aurora offers "Send it / Somewhere else / Just answer", and "Somewhere else"
+  is how `learn` gets the owner's corrections. A request the door sent to Chat is answered at once, with no chip.
+  The commonest mistake in the bench (finding 1: 42 work requests sent to Chat) is the one the owner can never teach
+  the door to stop making.
+- **Suggested direction:** when the door's answer for Chat came from `default`, `words` or a low-margin `embed`, add a
+  small "That was for…" chip under Aurora's answer that opens the same route list, and learn the pick.
+
+### 12. minor, source review: Aurora applies the wants-work gate a second time
+
+- **Where:** `meridian-aurora.js:820`. Aurora calls the door only when `MeridianDoor.wantsWork(text)` is true.
+  Even if the door stopped gating (finding 1), Aurora would still answer those 42 requests itself.
+- **Suggested direction:** fixing finding 1 needs this line too. Let the door decide, and let Aurora ask it for every
+  text that is not a greeting or a reply to her own question.
+
 ## What held
 
 - `doortest.js` passes with the 384 examples (6 station test files, 0 failed).
