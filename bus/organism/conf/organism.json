@@ -1221,7 +1221,8 @@
     "fixer/checks",
     "kernel/json",
     "bus/ports",
-    "kernel/rust"
+    "kernel/rust",
+    "fixer/model-record"
    ],
    "category": "processor",
    "probe": ""
@@ -3534,6 +3535,10 @@
   [
    "fixer/template-repair",
    "kernel/rust"
+  ],
+  [
+   "fixer/template-repair",
+   "fixer/model-record"
   ],
   [
    "fixer/templates",
