@@ -12,7 +12,7 @@ import org.json.JSONObject;
 /**
  * fixer.* on Core's provider: the family asks the one read-only guard (ReadOnlyGuard) instead of keeping its own copy.
  *   fixer.readonly {script}  ->  {ok: true, readOnly: true|false}
- *   fixer.candidates, fixer.localize: the Fixer's engine (fixer/template-repair FixerEngine), when Core carries it
+ *   fixer.candidates, fixer.localize, fixer.rules, the model record ...: Core's Fixer (core/fixer FixerEngine), when Core carries it
  * A page that cannot reach Core treats a command as not read-only (it is then shown for review before it runs).
  */
 public final class FixerApi {
@@ -28,7 +28,7 @@ public final class FixerApi {
         return out;
     }
 
-    /** the Fixer's engine methods (fixer/template-repair hands them in: candidates, localize); null when Core has none */
+    /** the Fixer's engine methods (core/fixer hands them in); null when Core has none */
     public interface Engine { String answer(String method, String json); }
     private static volatile Engine engine;
     public static void engine(Engine e) { engine = e; }

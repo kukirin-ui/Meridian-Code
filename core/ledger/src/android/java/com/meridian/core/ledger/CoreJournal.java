@@ -55,6 +55,28 @@ public final class CoreJournal {
         });
     }
 
+    /**
+     * Every app's pages read the Journal through Core's provider (journal.find, the same answer as Core's own page), so
+     * the Deck's Flight recorder shows what happened on the phone: the Board's changes, restarts, refusals, trends. Read
+     * only, and only on this phone: nothing here sends a line anywhere.
+     */
+    public static void install(Context app) {
+        final Context a = app.getApplicationContext();
+        com.meridian.core.data.FamilyDataProvider.extend("journal.", (ctx, method, x, caller) -> {
+            android.os.Bundle out = new android.os.Bundle();
+            String v;
+            try {
+                if (!"journal.find".equals(method)) v = "{\"ok\":false,\"why\":\"unknown method " + method + "\"}";
+                else {
+                    org.json.JSONObject q = new org.json.JSONObject(x == null || x.getString("v") == null ? "{}" : x.getString("v"));
+                    v = meridian.kernel.json.Json.json(find(a, q.optString("kind", ""), q.optBoolean("thisBuild", false), q.optString("text", ""), Math.min(500, q.optInt("limit", 200))));
+                }
+            } catch (Throwable t) { v = "{\"ok\":false,\"why\":\"the Journal could not be read\"}"; }
+            out.putString("v", v);
+            return out;
+        });
+    }
+
     /** the page's journal.find: { kind, thisBuild, text, limit } -> { ok, build, lines, counts }. Not on the main thread. */
     public static Map<String, Object> find(Context c, String kind, boolean thisBuild, String text, int limit) {
         Journal j = journal(c);
