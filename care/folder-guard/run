@@ -1,4 +1,0 @@
-#!/bin/sh
-# folder-guard run
-echo "LIBRARY folder-guard: used inside the supervisor process, nothing to run alone"
-exit 0

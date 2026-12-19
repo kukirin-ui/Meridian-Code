@@ -8,7 +8,6 @@
   "bus/link",
   "bus/organism",
   "bus/ports",
-  "care/folder-guard",
   "care/health",
   "care/maintenance",
   "cloud/complete",
