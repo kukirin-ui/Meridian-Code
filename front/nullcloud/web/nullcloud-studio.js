@@ -688,7 +688,7 @@
     t.status = "running";
     if (t.kind === "learn") learn(t.topic, t); else scrape(t.topic, t.depth, t);
   }
-  setInterval(resume, 30000);
+  W.MeridianClock.every(30, resume, { name: "nullcloud.resume" });
 
   /* ---------------------------------------------------------------- what to suggest today */
   function suggestions() {
