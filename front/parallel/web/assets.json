@@ -104,6 +104,7 @@
   "meridian-deck.js": "front/shell/web/meridian-deck.js",
   "meridian-mem.js": "hardware/memory-guard/web/meridian-mem.js",
   "meridian-room.js": "voice/aurora/web/meridian-room.js",
+  "meridian-door.js": "voice/aurora/web/meridian-door.js",
   "meridian-aurora.js": "voice/aurora/web/meridian-aurora.js",
   "skill-trees.js": "library/tree-link/web/skill-trees.js",
   "one-tree.js": "library/pack/web/one-tree.js",

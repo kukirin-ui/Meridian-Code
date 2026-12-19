@@ -54,6 +54,7 @@
   "meridian-deck.js": "front/shell/web/meridian-deck.js",
   "meridian-mem.js": "hardware/memory-guard/web/meridian-mem.js",
   "meridian-room.js": "voice/aurora/web/meridian-room.js",
+  "meridian-door.js": "voice/aurora/web/meridian-door.js",
   "meridian-aurora.js": "voice/aurora/web/meridian-aurora.js",
   "meridian-licenses.js": "front/shell/web/meridian-licenses.js",
   "img/meridian-logo.webp": "front/theme/web/img/meridian-logo.webp",

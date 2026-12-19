@@ -73,6 +73,7 @@
   "live-gadget.js": "front/chat/web/live-gadget.js",
   "meridian-adapters.js": "engine/adapter-manager/web/meridian-adapters.js",
   "meridian-room.js": "voice/aurora/web/meridian-room.js",
+  "meridian-door.js": "voice/aurora/web/meridian-door.js",
   "meridian-aurora.js": "voice/aurora/web/meridian-aurora.js",
   "meridian-cards.js": "library/card-search/web/meridian-cards.js",
   "meridian-deck.js": "front/shell/web/meridian-deck.js",

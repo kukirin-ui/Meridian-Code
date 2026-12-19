@@ -728,7 +728,9 @@
     var s = load();
     var R = W.MeridianRoom || null;
     /* her name only: she listens */
-    if (!low) { say("Yes" + you() + "?", [C("Show me around", function () { step(true); }, true), C("What should I do?", function () { suggest(); })]); return true; }
+    if (!low) { say("Yes" + you() + "?", [C("Show me around", function () { step(true); }, true), C("What should I do?", function () { suggest(); })].concat(verbChips())); return true; }
+    /* a verb chip was tapped: this text goes where the verb says, nothing guessed */
+    if (pendingVerb && W.MeridianDoor) { var pv = pendingVerb; pendingVerb = null; route(text, pv); return true; }
     /* your name, when she asked for it */
     if (s.asking === "name") {
       var m = low.match(/^(my name is|i'?m|i am|call me|it'?s|name'?s)\s+(.+)$/), n = setName(m ? text.slice(text.length - m[2].length) : text.split(/\s+/).slice(0, 3).join(" "));
@@ -814,8 +816,32 @@
     if (partFor(text)) { answer(text); return true; }
     /* the Deck's commands (open an app or a page, find a card, the phone, small talk) */
     try { if (MeridianPage.need("shell.deck") && MeridianPage.need("shell.deck").command) { var r = MeridianPage.need("shell.deck").command(text, { quiet: true }); if (r && r.what !== "ask") { if (r.text) say(r.text); else if (r.done) close(); return true; } } } catch (e) { }
+    /* the front door (meridian-door.js): something to make, change, test, draw or read goes to its engine; a question stays hers */
+    if (W.MeridianDoor && MeridianDoor.wantsWork(text)) { route(text); return true; }
     answer(text);
     return true;
+  }
+  /* where a request goes: she says which engine and why, and it goes there only on the owner's yes; "Somewhere else"
+     lists the others, and the owner's pick is learned (MeridianDoor.learn) so the next one like it goes right */
+  var pendingVerb = null;
+  /* the verb chips (Make, Fix, Test, Draw, Read, Ask): the owner says which engine, then what */
+  function verbChips() {
+    var Rt = W.MeridianDoor; if (!Rt) return [];
+    return Rt.VERBS.map(function (v) { return C(v.label + "…", function () { pendingVerb = v.route; say(v.label + " what?", [], { aside: true }); }); });
+  }
+  function route(text, verb) {
+    var Rt = W.MeridianDoor;
+    Promise.resolve(Rt.pick(text, verb ? { route: verb } : null)).then(function (r) {
+      if (!r || r.route === "chat") { answer(text); return; }
+      var R = Rt.ROUTES[r.route];
+      var send = function (to) { var g = Rt.go(to, text); say(g.ok ? "Sent to " + Rt.ROUTES[to].name + ": it is filled in there, check it and start it." : g.why, [], { aside: true }); };
+      say("That is for " + R.name + ", which " + R.what + (r.why ? " (" + r.why + ")" : "") + ". Send it there?",
+        [C("Send it", function () { send(r.route); }, true), C("Somewhere else", function () {
+          say("Where should it go?", Object.keys(Rt.ROUTES).filter(function (k) { return k !== r.route; }).map(function (k) {
+            return C(Rt.ROUTES[k].name, function () { Rt.learn(text, k); if (k === "chat") answer(text); else send(k); });
+          }));
+        }), C("Just answer", function () { answer(text); })]);
+    }, function () { answer(text); });
   }
   /* a question: a card that answers it, and Chat's model when it runs here (with the screen and the cards); otherwise said plainly */
   /* 3.0.32 a part of Meridian (docs/ports.json "organism"): what it does, from the table, and how it is now, from its pulse in
