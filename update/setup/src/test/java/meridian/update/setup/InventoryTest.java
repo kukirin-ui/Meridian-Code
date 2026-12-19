@@ -60,6 +60,20 @@ public class InventoryTest {
         assertEquals("Qwen3-Embedding-0.6B-Q8_0.gguf", again.item("model:embedding").file);
     }
 
+    /** the Coder's optional tools are listed apart: absent ones never make a phone "not set up", and the report names them */
+    @Test public void theCodersToolsAreOptional() throws Exception {
+        Inventory inv = Inventory.parse(sample());
+        assertEquals(6, inv.tools.size());
+        assertEquals("tool:radare2", inv.tools.get(1).id);
+        assertEquals("absent", inv.tools.get(1).state);
+        for (String n : inv.needs()) assertFalse(n, n.startsWith("tool:"));
+        assertTrue("absent tools do not stop ready", inv.ready("4"));
+        String sum = inv.summary(Inventory.plain("{\"when_needed\":{\"radare2\":\"Reverse engineering\"}}"));
+        assertTrue(sum, sum.contains("of " + inv.items.size() + " parts ok") && sum.contains("absent   tool:radare2 · Reverse engineering") && sum.contains("jadx: turns an APK"));
+        Inventory old = Inventory.parse(sample().replaceAll(",\"tools\":\\[.*\\]", ""));
+        assertEquals("an inventory from an older setup script has no tools", 0, old.tools.size());
+    }
+
     @Test public void checkTwiceOnAFinishedPhoneIsTheSameAndAllOk() throws Exception {
         Path tmp = Files.createTempDirectory("setup-ok");
         try {

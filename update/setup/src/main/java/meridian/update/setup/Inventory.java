@@ -25,6 +25,9 @@ public final class Inventory {
     public final String bundle;
     public final List<Item> items;
     public final List<Old> old;
+    /** the Coder's optional tools (tool:binutils, tool:radare2, tool:openjdk-21, tool:clang, tool:make, tool:jadx): ok or
+     *  absent; never in needs() or ready(), so a phone without them is still set up */
+    public final List<Item> tools = new ArrayList<>();
     /** what the packages still to install would download, in bytes, as apt measured it; null when apt could not say */
     public Long download;
 
@@ -71,6 +74,11 @@ public final class Inventory {
             }
             Inventory inv = new Inventory(o.getInt("schema"), o.isNull("bundle") ? null : o.getString("bundle"), items, old);
             inv.download = o.has("download") && !o.isNull("download") ? Long.valueOf(o.getLong("download")) : null;
+            JSONArray t = o.optJSONArray("tools");
+            if (t != null) for (int i = 0; i < t.length(); i++) {
+                JSONObject x = t.getJSONObject(i);
+                inv.tools.add(new Item(x.getString("id"), x.getString("state"), str(x, "have"), null, null, null, null, null));
+            }
             return inv;
         } catch (JSONException e) { throw new IllegalArgumentException(e.getMessage()); }
     }
@@ -103,6 +111,28 @@ public final class Inventory {
         }
         return out;
     }
+
+    /** the Coder's optional tools with their plain words (packages.json), as the page and the report list them */
+    public List<Step> toolSteps(Map<String, String> plain) {
+        List<Step> out = new ArrayList<>();
+        for (Item i : tools) {
+            String id = i.id.startsWith("tool:") ? i.id.substring(5) : i.id, p = "jadx".equals(id) ? "jadx: turns an APK, JAR or DEX back into Java sources (the Coder fetches it from github.com/skylot/jadx on its first decompile)" : plain.get(id);
+            out.add(new Step(i.id, i.state, (p == null ? id : p) + ("ok".equals(i.state) ? have(i) : "")));
+        }
+        return out;
+    }
+
+    /** what is on the phone now, one line a part, for the setup report: the parts setup installs, then the optional tools */
+    public String summary(Map<String, String> plain) {
+        StringBuilder b = new StringBuilder();
+        int ok = 0, all = 0;
+        for (Step st : steps(plain)) { all++; if ("ok".equals(st.state)) ok++; b.append("  ").append(pad(st.state)).append(st.id).append(" · ").append(st.words).append('\n'); }
+        StringBuilder t = new StringBuilder();
+        for (Step st : toolSteps(plain)) t.append("  ").append(pad(st.state)).append(st.id).append(" · ").append(st.words).append('\n');
+        return ok + " of " + all + " parts ok" + (download != null && download > 0 ? " · still to download: " + (download / 1_000_000) + " MB" : "") + "\n" + b
+            + (t.length() > 0 ? "The Coder's optional tools (asked for first; Core's Setup screen installs them in one tap):\n" + t : "");
+    }
+    static String pad(String s) { String x = s == null ? "" : s; StringBuilder b = new StringBuilder(x); while (b.length() < 9) b.append(' '); return b.toString(); }
 
     /** packages.json: every package's plain words (the setup list and the ones added only when needed) */
     public static Map<String, String> plain(String packagesJson) {

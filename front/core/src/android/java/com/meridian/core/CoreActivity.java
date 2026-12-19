@@ -294,6 +294,7 @@ public class CoreActivity extends Activity {
                 case "setup.permit": runOnUiThread(() -> requestPermissions(new String[] { "com.termux.permission.RUN_COMMAND" }, 41)); return "{\"ok\":true}";
                 case "setup.run": MeridianSetup.tick(c, false); return MeridianSetup.stateJson(c).toString();
                 case "setup.answer": MeridianSetup.answer(c, a.optString("id"), a.optBoolean("yes", true)); return "{\"ok\":true}";
+                case "setup.tools": return MeridianSetup.installTools(c).toString();
                 /* one tap: Termux and Termux:API from their GitHub releases, checked, through Android's installer (update/setup TermuxInstall) */
                 case "termux.install": return com.meridian.port.TermuxInstall.start(c);
                 case "termux.install.state": return com.meridian.port.TermuxInstall.state(c);

@@ -21,3 +21,20 @@ The packages Termux's part installs are PKG_ORDER in src/main/resources/termux/m
 says what each is for, in plain words, with the packages added only when needed (Parallel's languages, a build's
 graphics drivers). Setup's inventory measures the download with apt-get install --print-uris.
 
+## The Coder's tools (optional)
+
+Termux's inventory (meridian-setup.sh --check) also lists the Coder's own tools apart from what setup installs:
+binutils, radare2, openjdk-21, clang, make (ordinary Termux packages) and jadx (not a Termux package: the Coder fetches it
+from github.com/skylot/jadx on its first decompile, checked against GitHub's SHA-256). They are ok or absent and never
+part of needs() or ready(): a phone without them is set up. Core's Setup screen shows them under "The Coder's tools
+(optional)" with one Install (bridge setup.tools, MeridianSetup.installTools: one Termux job, recorded like every setup
+job, then Termux is looked at again).
+
+## The setup recorder's report
+
+setup/record.log keeps every step's change and every Termux job's answer while a run lasts; when every step has ended,
+the report goes to files/setup/report.txt, Core data setup/report and Download/Meridian/setup-report-<time>.txt. It
+ends with WHAT IS ON THE PHONE NOW: Termux's newest inventory, one line a part (packages, models, ports' engines, the
+search index, each port's own model), the Coder's optional tools, and which model ports (8080-8085) answer at that
+moment (a port is down until Core starts it for a job). Read from the phone, never guessed.
+

@@ -912,6 +912,17 @@
         h += TW().row(it.words || it.id, it.state || "", go ? goBtn("setup.run", "Run setup") : "");
       });
     }
+    /* the Coder's own tools: optional, never needed for "set up"; one tap installs them in Termux (MeridianSetup.installTools) */
+    var tools = s.tools || [];
+    if (tools.length) {
+      var absent = tools.filter(function (it) { return it.state !== "ok" && it.id !== "tool:jadx"; }).length;
+      h += TW().title("The Coder's tools (optional)", absent ? "" : "all here");
+      h += '<div class="u-note">Reverse engineering and more languages for the Coder: it asks before using them. jadx is fetched by the Coder itself on its first decompile, checked against GitHub\u2019s checksum.</div>';
+      if (s.toolsRun) h += '<div class="u-note">' + esc(s.toolsRun.detail || "Installing in Termux…") + "</div>";
+      if (s.toolsError) h += TW().stat("Not all were installed: " + s.toolsError, "bad");
+      tools.forEach(function (it) { h += TW().row(it.words || it.id, it.state === "ok" ? "ok" : "not installed", ""); });
+      if (absent && !s.toolsRun) h += goBtn("setup.tools", "Install the Coder's tools");
+    }
     var offers = (s.presets || []).filter(function (p) { return p && p.available && !p.installed && !p.asked; });
     if (offers.length) {
       h += TW().title("A model, offered once");
@@ -1367,8 +1378,8 @@
     watch = every(1, function () {
       if (panel !== "setup") { stopWatch(); return; }
       var s = call("setup.state", {}) || {};
-      var job = setupJob(s), running = stepRunning(s);
-      var sig = (job ? String(job.detail || "") + "|" + (job.progress == null ? "" : job.progress) : "") + "|" + gateId(s) + "|" + (running ? "1" : "0");
+      var job = setupJob(s), running = stepRunning(s) || !!s.toolsRun;   /* the Coder's tools install is followed too */
+      var sig = (job ? String(job.detail || "") + "|" + (job.progress == null ? "" : job.progress) : "") + "|" + gateId(s) + "|" + (running ? "1" : "0") + "|" + (s.tools || []).map(function (t) { return t.state; }).join(",");
       if (sig !== prev) { prev = sig; idle = 0; draw(); return; }
       /* nothing running: stop after a few quiet reads. A running job is followed until it changes, with no 54-second cut-off. */
       if (!running && ++idle > 3) stopWatch();
@@ -1638,14 +1649,14 @@
       var method = at("data-start");
       var setupAlreadyRunning = method === "setup.run" && stepRunning(call("setup.state", {}) || {});
       jobBusy = method;
-      note = method === "diagnostics.run" ? "Running the check in Termux…" : method === "care.run" ? "Running upkeep…" : method === "learn.run" ? "Exporting what the apps learned…" : "working…";
+      note = method === "setup.tools" ? "Installing the Coder's tools in Termux…" : method === "diagnostics.run" ? "Running the check in Termux…" : method === "care.run" ? "Running upkeep…" : method === "learn.run" ? "Exporting what the apps learned…" : "working…";
       draw();
       start(method, {}, function (r) {
         jobBusy = "";
         if (method === "diagnostics.run") note = r && r.ok ? "The check finished." : "The check did not finish: " + ((r && (r.why || r.err)) || "no answer");
         else note = said(r, method, setupAlreadyRunning);
         draw();
-        if (method === "setup.run") watchSetup();
+        if (method === "setup.run" || method === "setup.tools") watchSetup();
       });
     }
   }

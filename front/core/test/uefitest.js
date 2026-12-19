@@ -739,6 +739,12 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   su.c.MeridianCore.start = function (method, args, cb) { if (method === "setup.run") bulkRuns++; return setupStart.call(this, method, args, cb); };
   su.c.click("data-install-missing", "1"); await wait();
   ok(bulkRuns === 1, "Install everything missing invokes the existing setup.run job");
+  /* the Coder's optional tools: listed apart, one tap installs them (setup.tools), and never part of "set up" */
+  ok(/The Coder's tools \(optional\)/.test(su.html()) && /jadx is fetched by the Coder itself/.test(su.html()) && /data-start="setup.tools"[^>]*>Install the Coder's tools/.test(su.html()), "Setup lists the Coder's optional tools with one Install");
+  let toolRuns = 0;
+  su.c.MeridianCore.start = function (method, args, cb) { if (method === "setup.tools") toolRuns++; return setupStart.call(this, method, args, cb); };
+  su.c.click("data-start", "setup.tools"); await wait(); su.c.coreView("setup"); await wait(); su.c.coreView("setup"); await wait();
+  ok(toolRuns === 1 && !/data-start="setup.tools"/.test(su.html()) && /all here/.test(su.html()), "the tap installs them, and the Install button goes once they are all here", [toolRuns, (su.html().match(/The Coder's tools[\s\S]{0,400}/) || [""])[0]]);
   ok(/Files from older Meridian versions/.test(su.html()) && /Folders and scripts that older versions of Meridian left in Termux\. Remove frees the space; nothing here is used any more\./.test(su.html()),
     "Setup explains old-version leftovers in plain words");
   {

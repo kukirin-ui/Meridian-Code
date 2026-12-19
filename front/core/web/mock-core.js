@@ -36,6 +36,7 @@
     };
   }
   function tree(name) { return { ok: true, name: name, at: Date.now(), note: "sample, from the mock" }; }
+  var mockTools = false;
   var mockOld = [{ path: "/data/data/com.termux/files/home/.meridian/reranker-old.sh", what: "left by an older Meridian", bytes: 4 }];
   var TERMUX_LINE = "mkdir -p ~/.termux && echo \"allow-external-apps=true\" >> ~/.termux/termux.properties && termux-reload-settings";
   function qv(name) {
@@ -84,6 +85,7 @@
         { id: "termux:api", state: qv("api") === "0" ? "missing" : "ok", words: qv("api") === "0" ? "Termux:API is not installed." : "Termux:API is installed." }
       ],
       old: mockOld.slice(), download: 9122816,
+      tools: ["binutils", "radare2", "openjdk-21", "clang", "make", "jadx"].map(function (t) { return { id: "tool:" + t, state: mockTools || t === "binutils" ? "ok" : "absent", words: t }; }),
       ready: qv("ready") === "1",
       steps: qv("job") === "1" ? [{ id: "termuxsetup", state: "running", title: "Termux's part", detail: "5/8 Search by meaning: reading every card once — 412 / 3553", progress: 412 / 3553 }] : []
     };
@@ -155,6 +157,7 @@
       r.ok = true;
     }
     else if (method === "setup.answer") r = { ok: true, step: a.step || "", answer: a.answer || "" };
+    else if (method === "setup.tools") { mockTools = true; r = { ok: true }; }
     else if (method === "care.last") r = tree("upkeep");
     else if (method === "learn.state") r = { cards: 0, last: null };
     else if (method === "survival") r = { state: "ok", reasons: [], checked: Date.now(), databases: "four databases (learning, fixes, knowledge, ledger), each 1 writer + 3 readers", knowledgeWaits: "none over 50 ms in 1204 calls", tasks: { "core.work": { threads: 2, busy: 1, peakBusy: 3, waiting: 0, longestLine: 0, refused: 0, maxThreads: 16, maxWaiting: 32 } } };
@@ -256,6 +259,7 @@
       } else if (method === "care.run") r = { ok: true, outcome: "PASS", note: "sample upkeep" };
       else if (method === "learn.run") r = { ok: true, outcome: "UNRESOLVED", why: "no cards in the mock" };
       else if (method === "setup.run") r = { ok: true, outcome: "PASS", note: "sample setup" };
+      else if (method === "setup.tools") { mockTools = true; r = { ok: true }; }
       else if (method === "setup.removeOld") r = JSON.parse(call(method, argsJson));
       else if (method === "setup.check") r = mockSetup();
       else if (method === "platform.rebuild" || method === "platform.ensure") { mockPlat.at = Date.now(); r = mockPlat; }
