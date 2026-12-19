@@ -1324,7 +1324,7 @@
   /* the header's clock and the live readings: one job on the page's clock, every second. It reads Core only while
      something on screen shows readings (EZ, Monitor); the header's clock and MEM/BAT need no read of their own. */
   function second() {
-    var D = W.document; if (!D) return;
+    var D = W.document; if (!D || moving()) return;   /* a finger or a scroll owns the page; the clock waits with the redraw */
     var ck = D.querySelector('[data-live="clock"]'); if (ck) ck.innerHTML = clockHtml();
     live();
   }
