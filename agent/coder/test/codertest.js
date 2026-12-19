@@ -354,6 +354,22 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   ok(st.status === "done" && (!st.tries.length || (st.tries.every((t) => t.ok === false) && /LEARNED FIXES TRIED \(none passed/.test(m9))) && fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a + b") && st.turns.length === 1,
     "when none passes, every one is put back, the model hears what was tried and does the work", [st.status, st.note, st.turns, /LEARNED FIXES TRIED/.test(m9), fs.readFileSync(path.join(proj, "calc.py"), "utf8")]);
 
+  /* 10 the map the model reads: in the order of the family's one PageRank (fixer/code's repoMap), toward the task's files */
+  require(path.join(__dirname, "..", "..", "..", "fixer", "code", "web", "meridian-code-engine.js"));
+  const RM = "app.py (3 lines)\n  2: def main():\n  import 1: util\nutil.py (5 lines)\n  1: def clean(x):\n  4: def parse(s):\nlonely.py (2 lines)\n  1: def nobody():\nrun.sh (1 lines)";
+  const SRC9 = [{ path: "app.py", text: "import util\ndef main():\n    return util.parse(util.clean(1))\n" }, { path: "util.py", text: "def clean(x):\n    return x\n\ndef parse(s):\n    return clean(s)\n" }, { path: "lonely.py", text: "def nobody():\n    pass\n" }];
+  let rmx = C._rankedMap(RM, SRC9, [], 5000);
+  ok(rmx.ranked && rmx.lang === "python" && /^util\.py \(5 lines\) \(rank 0\.\d+\)\n  1: def clean/.test(rmx.text) && /run\.sh \(1 lines\)$/.test(rmx.text), "the file every other file uses comes first; a file of another language keeps its place after", rmx.text);
+  rmx = C._rankedMap(RM, SRC9, ["lonely.py"], 5000);
+  ok(/^lonely\.py/.test(rmx.text) && /util\.py \(5 lines\) \(rank 0\.[1-9]/.test(rmx.text), "toward the task's file first, without zeroing the rest", rmx.text);
+  rmx = C._rankedMap(RM, SRC9, [], 60);
+  ok(rmx.text.length <= 60 && /util\.py \(5 lines\)/.test(rmx.text) && !/def clean/.test(rmx.text), "over the budget a file keeps its name, its definitions go", rmx.text);
+  ok(C._rankedMap(RM, null, [], 5000).text.split("\n")[0] === "app.py (3 lines)" && !C._rankedMap(RM, null, [], 5000).ranked, "without the engine the map stays in its own order");
+  fresh();
+  e = env([READ, FIX, "TOOL: finish\nSUMMARY: ok"]);
+  s = C.session({ root: ROOT, task: "fix add in calc.py", mode: "all", learned: false }, e); st = await s.start();
+  ok(st.mapRanked && /MAP \(most used first: PageRank/.test(s._msgs()[1].content) && /calc\.py \(\d+ lines\) \(rank/.test(s._msgs()[1].content) && /^calc\.py \(\d+ lines\)\n/m.test(st.map), "a real run: the model's map is ranked; the stored map (Diagram, Classes) keeps its own form");
+
   fs.rmSync(home, { recursive: true, force: true });
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
