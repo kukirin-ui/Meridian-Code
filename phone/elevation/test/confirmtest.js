@@ -11,7 +11,7 @@ function page(answer, opts) {
   const sent = [];
   /* the page parts meridian-priv.js touches outside MeridianExec (its capability badge) answer as an empty page */
   const any = new Proxy(function () { }, { get: (t, k) => (k === Symbol.toPrimitive ? () => "" : k === "then" ? undefined : any), apply: () => any, set: () => true });
-  const ctx = { setTimeout, clearTimeout, setInterval: () => 0, Promise, JSON, console, document: any, localStorage: any, navigator: any, location: any };
+  const ctx = { setTimeout, clearTimeout, setInterval: () => 0, MeridianClock: { every: () => ({ stop() {} }) }, Promise, JSON, console, document: any, localStorage: any, navigator: any, location: any };
   ctx.window = ctx;
   ctx.MeridianAsync = { state: () => (opts.down ? -1 : 1), op() { sent.push(["op"]); } };
   if (!opts.noDialog) ctx.MeridianAsync.confirmRun = function (id, title, command) { sent.push(["confirmRun", id, title, command]); setTimeout(() => ctx.__coreAsync(id, answer), 0); };

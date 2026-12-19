@@ -48,7 +48,8 @@ const w = {
   meshModels: () => [{ id: "m1", name: "Qwen3.5-0.8B-Q4_K_M", file: "/data/data/com.termux/files/home/models/Qwen3.5-0.8B-Q4_K_M.gguf", bytes: 6e8 }],
   meshLoad: () => Promise.resolve({ ok: true }),
   gpuName: () => "Samsung Xclipse 960",
-  saveX() {}, setTimeout, clearTimeout, setInterval, clearInterval, Promise, JSON, Math, Date, Object, Array, String, Number, RegExp, console, btoa, unescape, encodeURIComponent
+  saveX() {}, setTimeout, clearTimeout, setInterval, clearInterval, Promise, JSON, Math, Date, Object, Array, String, Number, RegExp, console, btoa, unescape, encodeURIComponent,
+  MeridianClock: { every(s, fn) { const id = setInterval(fn, Math.max(1, s) * 1000); return { stop() { clearInterval(id); }, setEvery() { return this; } }; }, roster() { return []; } }
 };
 w.window = w;
 const ctx = vm.createContext(w);

@@ -364,10 +364,10 @@
   function recheck() {
     var P = L.rp, X = Rp(), list = (P.recheck && P.recheck.list) || [];
     P.rc = { ctl: { paused: false, cancelled: false }, done: 0, of: list.length, ms: 0, t0: Date.now(), est: list.reduce(function (s, b) { return s + (runMs(b) || 0); }, 0) };
-    var tick = setInterval(function () { var el = $("rprc"); if (el && P.rc) el.textContent = recheckText(); }, 1000);
+    var tick = W.MeridianClock.every(1, function () { var el = $("rprc"); if (el && P.rc) el.textContent = recheckText(); }, { name: "fixer.recheck" });
     rsay("Rechecking after the update…"); repaint();
     X.recheckAll(function (x) { P.rc.done = x.done; P.rc.of = x.of; P.rc.ms = x.ms; if (x.item) rsay(x.item.title + ": " + VW(x.item.verdict) + " (" + sec(x.item.ms) + ")"); progress(); }, P.rc.ctl).then(function (res) {
-      clearInterval(tick);
+      if (tick && tick.stop) tick.stop();
       var el = Date.now() - P.rc.t0; P.rc = null; P.recheck = null;
       rsay(res.length + " rechecked in " + dur(el) + (res.cancelled ? "; the rest was left as it was (cancelled)." : ".")); repaint();
     });

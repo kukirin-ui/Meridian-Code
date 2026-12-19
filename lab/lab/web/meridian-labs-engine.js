@@ -618,7 +618,8 @@
   function paintSum() { var el = $("ltesum"); if (el) { var t = D.createElement("div"); t.innerHTML = sumHtml(); el.replaceWith(t.firstChild); } }
   function paintMeters() { var el = $("ltemeters"); if (el) { var t = D.createElement("div"); t.innerHTML = metersHtml(); el.replaceWith(t.firstChild); } var s = $("ltestore"); if (s) { var u = D.createElement("div"); u.innerHTML = storageHtml(); s.replaceWith(u.firstChild); } }
   function after() { try { if (W.MeridianTelemetry) W.MeridianTelemetry.want(true, "labs"); } catch (e) { } if (!S.size || now() - S.size.at > 60000) sizeRead(); }
-  setInterval(function () { var on = !!$("lbxtest") && !D.hidden; try { if (W.MeridianTelemetry && !on) W.MeridianTelemetry.want(false, "labs"); } catch (e) { } if (on) paintMeters(); }, 2000);
+  /* Releases Core's reader when the Test tab is hidden, so this keeps running while the page is hidden. */
+  W.MeridianClock.every(2, function () { var on = !!$("lbxtest") && !D.hidden; try { if (W.MeridianTelemetry && !on) W.MeridianTelemetry.want(false, "labs"); } catch (e) { } if (on) paintMeters(); }, { name: "lab.meters", hidden: true });
 
   D.addEventListener("click", function (ev) {
     var b = ev.target.closest && ev.target.closest("[data-lte]"); if (!b || !b.closest("#lbxtest")) return;

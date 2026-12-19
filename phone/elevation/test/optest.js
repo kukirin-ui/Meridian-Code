@@ -9,7 +9,7 @@ function page(withOp) {
   const sent = [];
   /* the page parts meridian-priv.js touches outside MeridianExec (its capability badge) answer as an empty page */
   const any = new Proxy(function () { }, { get: (t, k) => (k === Symbol.toPrimitive ? () => "" : k === "then" ? undefined : any), apply: () => any, set: () => true });
-  const ctx = { setTimeout, clearTimeout, setInterval: () => 0, Promise, JSON, console, document: any, localStorage: any, navigator: any, location: any };
+  const ctx = { setTimeout, clearTimeout, setInterval: () => 0, MeridianClock: { every: () => ({ stop() {} }) }, Promise, JSON, console, document: any, localStorage: any, navigator: any, location: any };
   ctx.window = ctx;
   ctx.MeridianAsync = { state: () => 1, run() { sent.push(["run"].concat([].slice.call(arguments))); }, live() { sent.push(["live"].concat([].slice.call(arguments))); } };
   if (withOp) ctx.MeridianAsync.op = function (id, op, args, live) { sent.push(["op", id, op, args, live]); setTimeout(() => ctx.__coreAsync(id, { ok: 1, exit: 0, code: 0, out: "NOW=1", err: "" }), 0); };

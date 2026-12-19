@@ -184,7 +184,7 @@ function jobLabel(sc) {
 function jobShow() {
   let el = document.getElementById("mjobpill");
   const id = JOBS.cur, running = id && !JOBS.done[id], label = running && !JOBS.quiet[id] ? JOBS.label[id] : "";
-  if (!label) { if (el) el.style.display = "none"; clearInterval(jobPillT); jobPillT = 0; return; }
+  if (!label) { if (el) el.style.display = "none"; if (jobPillT && jobPillT.stop) jobPillT.stop(); jobPillT = 0; return; }
   if (!el) {
     el = document.createElement("div"); el.id = "mjobpill"; el.setAttribute("role", "status");
     el.style.cssText = "position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 64px);transform:translateX(-50%);z-index:9998;"
@@ -198,7 +198,7 @@ function jobShow() {
     el.textContent = "Termux: " + JOBS.label[i] + " · " + Math.round((Date.now() - JOBS.t0[i]) / 1000) + " s";
     el.style.display = "";
   };
-  paintPill(); if (!jobPillT) jobPillT = setInterval(paintPill, 1000);
+  paintPill(); if (!jobPillT) jobPillT = window.MeridianClock.every(1, paintPill, { name: "phone.job-pill" });
 }
 /* run a Termux job and wait for its output (one job at a time, like loading a model). A job that meets a short read in
    the slot waits for it (up to 30 s) instead of failing; a job that runs past maxPolls is stopped, only if it is ours. */
@@ -208,13 +208,14 @@ function termuxRun(script, maxPolls, tries, quiet) {
     if (j.r === "busy" && (tries || 0) < 60 && jobReading()) { setTimeout(function () { termuxRun(script, maxPolls, (tries || 0) + 1, quiet).then(resolve); }, 500); return; }
     if (!j.id) { resolve({ ok: false, out: termuxWhy(j.r) }); return; }
     let n = 0;
-    const t = setInterval(function () {
+    const cap = Math.max(1, Math.ceil((maxPolls || 400) / 2));
+    const t = window.MeridianClock.every(1, function () {
       n++; const st = jobStatusOf(j.id);
-      if ((!st || !st.done) && n < (maxPolls || 400)) return;
-      clearInterval(t);
+      if ((!st || !st.done) && n < cap) return;
+      t.stop();
       if (!st || !st.done) jobCancel(j.id);
       resolve({ ok: !!(st && st.done && !st.lost), out: st && st.done ? String(st.out || "") : "" });
-    }, 500);
+    }, { name: "phone.termux", hidden: true });
   });
 }
 function termuxFree() {

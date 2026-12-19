@@ -3,6 +3,7 @@
 "use strict";
 const path = require("path");
 globalThis.window = globalThis;
+require(path.join(__dirname, "..", "..", "..", "kernel", "clock", "web", "meridian-clock.js"));
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x) : "")); if (!c) fails++; };
 const started = [], recs = {};
