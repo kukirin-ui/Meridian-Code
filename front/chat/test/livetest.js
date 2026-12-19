@@ -18,6 +18,14 @@ a.ctx.setTimeout = (fn) => { const id = seq++; Q.push({ id, fn }); return id; };
 a.ctx.setInterval = (fn) => { const id = seq++; Q.push({ id, fn, every: true }); return id; };
 a.ctx.clearTimeout = clearTimer;
 a.ctx.clearInterval = clearTimer;
+/* The page clock armed its beat on the stand-in browser, which drops timers. A poll now rides MeridianClock, so each
+   turn fires one clock job the way it used to fire one setInterval. */
+a.ctx.MeridianClock.every = (seconds, fn) => {
+  const id = seq++;
+  const item = { id, every: true, fn: () => { if (!item.dead) fn(); } };
+  Q.push(item);
+  return { stop() { item.dead = true; }, setEvery() { return this; } };
+};
 
 async function turn() {
   await new Promise((r) => setTimeout(r, 0));

@@ -13,6 +13,7 @@ function sayHere(text, reply) {
   paint();
 }
 let turnSteps = [], turnStart = 0, turnTimer = 0;
+function stopTurnTimer() { if (turnTimer && turnTimer.stop) turnTimer.stop(); turnTimer = 0; }
 /* Optional small-role protocols: the shared helper seat classifies routing hints; the shared judge seat formats only when explicitly requested.
    Deterministic routing remains authoritative and both roles are fail-open. */
 const ROLE_CLASSIFY_TIMEOUT_MS = 2500, ROLE_FORMAT_TIMEOUT_MS = 12000, ROLE_CALL_MAX_CHARS = 1800;
@@ -505,7 +506,7 @@ function routePick(i) {
   }; });
 }
 function startTurn(history, seat) {
-  turnSteps = []; turnStart = Date.now(); clearInterval(turnTimer); turnTimer = setInterval(function () { if (!document.hidden) tickTimer(); }, 1000);   /* the answer's clock: only while on screen */
+  turnSteps = []; turnStart = Date.now(); stopTurnTimer(); turnTimer = window.MeridianClock.every(1, tickTimer, { name: "agent.turn" });   /* the answer's clock: only while on screen */
   let who = seat || activeSeat();
   if (who && (who.id === "localqwen" || who.mode === "local")) who = Object.assign({}, who, { mode: "online", provider: "custom", model: who.model || "local" });   /* local = the Termux mesh */
   const mode = (who && who.mode) || cfg.mode || "online";
@@ -852,7 +853,7 @@ function finishStoppedTurn(room, attachments, userSaved) {
     const phone = MeridianPage.need("chat.phonepage");
     if (phone && typeof phone.guardStop === "function") phone.guardStop();
   } catch (e) {}
-  try { clearInterval(turnTimer); } catch (e) {}
+  try { stopTurnTimer(); } catch (e) {}
   turnTimer = 0;
   turnStart = 0;
   turnPayload = null;
@@ -900,7 +901,7 @@ function recoverTurnFailure(error, room, attachments, userSaved) {
     const phone = MeridianPage.need("chat.phonepage");
     if (phone && typeof phone.guardStop === "function") phone.guardStop();
   } catch (e) {}
-  try { clearInterval(turnTimer); } catch (e) {}
+  try { stopTurnTimer(); } catch (e) {}
   turnTimer = 0;
   turnStart = 0;
   turnPayload = null;
@@ -1034,7 +1035,7 @@ async function sendMessage() {
       const os0 = X.online ? rescueSeat() : null, why0 = (startFail.length ? startFail.join(" and ") + " did not start. " : "") + String(lr.msg).split("\n")[0];
       if (!lr.ok) rescueLog(meshPick.m.name, why0, os0 ? "online " + os0.name : "card");
       if (!lr.ok && os0) { meshPick = null; queue = [os0]; rescueNote = why0; }
-      else if (!lr.ok) { live = null; c.messages.push({ role: "assistant", content: rescueCard(text, (startFail.length ? startFail.join(" and ") + " did not start. " : "") + lr.msg), ts: Date.now(), seat: meshPick.m.name, mesh: "Mesh · " + meshPick.why }); c.updated = Date.now(); saveChats(chats); busy = false; turnPayload = null; clearInterval(turnTimer); turnStart = 0; paint(); return; }
+      else if (!lr.ok) { live = null; c.messages.push({ role: "assistant", content: rescueCard(text, (startFail.length ? startFail.join(" and ") + " did not start. " : "") + lr.msg), ts: Date.now(), seat: meshPick.m.name, mesh: "Mesh · " + meshPick.why }); c.updated = Date.now(); saveChats(chats); busy = false; turnPayload = null; stopTurnTimer(); turnStart = 0; paint(); return; }
     }
   }
   /* 3.0.00 Core · Translator: a local model speaks English. With the Translator on and its pack on the phone, a Croatian
@@ -1321,7 +1322,7 @@ async function sendMessage() {
     if (i === 0 && !failed && !outBlock && !heat && !userStop && !meAuto && !/^Output of `/.test(askText) && (meshPick || seat.mode === "local" || seat.id === "localqwen")) teacherBackground(curRole, String(askText).slice(0, 4000), trainReply);
   }
   if (MeridianPage.need("chat.phonepage")) MeridianPage.need("chat.phonepage").guardStop();
-  turnPayload = null; clearInterval(turnTimer); turnStart = 0;
+  turnPayload = null; stopTurnTimer(); turnStart = 0;
   busy = false; haptic(); paint();
   if (meAuto) { const m = meAuto; meAuto = null; if (++meChain <= 6) (m.build ? runBuild(m, true) : runTermux(m, true)); else { meLog(m.label || m, "stopped after 6 in a row"); toast("Me mode: 6 commands in a row, tap Run to go on"); } }
   else if (buildAsk) { const bq = buildAsk; buildAsk = null; runBuild(bq, false); }
