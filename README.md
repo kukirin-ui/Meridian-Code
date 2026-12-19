@@ -15,7 +15,7 @@ The repository is structured around capability-owned stations. Each station desc
 | Area | Responsibility |
 |---|---|
 | `kernel/` | Shared primitives and low-level contracts |
-| `library/` | Knowledge, cards, retrieval and persistence |
+| `library/` | Knowledge, profession/competency catalog, cards, retrieval and persistence |
 | `fixer/` | Diagnostics, evidence, localization and repair workflows |
 | `bus/`, `ports/` | Inter-app messaging and model-port topology |
 | `core/`, `engine/` | Core services, model routing and runtime |

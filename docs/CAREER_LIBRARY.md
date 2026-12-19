@@ -6,7 +6,7 @@ The Career Library is a standalone-first, source-traceable catalog of profession
 
 ## Current implementation
 
-The initial Meridian station is `library/career`. It validates package identity, source references, competency IDs, prerequisite references, and cycles. It maps competencies to existing Mind `skill` records through `MeridianMind.put`; it does not create another database or retrieval engine.
+The initial Meridian station is `library/career`. It validates package identity, source references, competency IDs, prerequisite references, and cycles; exports portable JSON; maps competencies to existing Mind `skill` records through `MeridianMind.put`; and retrieves profession-specific context through `MeridianMind.query`. It does not create another database or retrieval engine.
 
 ## Trust boundary
 
