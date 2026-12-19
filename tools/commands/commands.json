@@ -1,26 +1,87 @@
 {
   "_doc": "Every command the owner runs on the phone, in one place. COMMANDS.md is made from this file (python3 tools/gen/commands.py) and tools/check/check.py fails when COMMANDS.md is stale or a command names a script that is not in the repository. Change a command here, never in COMMANDS.md.",
   "groups": [
-    { "name": "Build the apps", "commands": [
-      { "what": "Once on a fresh Termux: the build kit (Debian in proot, Java, the Android SDK and NDK, Rust).", "cmd": "cd ~/Meridian-Code && sh tools/build/phone-kit.sh" },
-      { "what": "Build all five apps (unsigned APKs in ~/mapk). Needs the kit.", "cmd": "cd ~/Meridian-Code && git pull && sh tools/build/phone-build.sh" },
-      { "what": "Build Core only.", "cmd": "cd ~/Meridian-Code && git pull && sh tools/build/phone-build-core.sh" }
-    ] },
-    { "name": "Release", "commands": [
-      { "what": "Build the five on the phone, sign them, publish the release and the website's What's New, then install them one by one (Core first). Asks one yes and the key password.", "cmd": "cd ~/Meridian-Code && git pull && sh tools/release-all.sh phone" },
-      { "what": "Release five APKs already built in ~/mapk.", "cmd": "cd ~/Meridian-Code && sh tools/release-all.sh ~/mapk" }
-    ] },
-    { "name": "Model servers", "commands": [
-      { "what": "Which ports answer now (UP, or NOTSTARTED: Core starts a port when it is needed, after its RAM check).", "cmd": "cd ~/Meridian-Code && for p in 8080 8081 8082 8083 8084 8085; do sh ports/$p/run; done" }
-    ] },
-    { "name": "Measure the coding agent", "commands": [
-      { "what": "The Coder on all 30 broken projects, with the model on 8080 and its judge on 8082. The last line is the score.", "cmd": "cd ~/Meridian-Code && git pull && node tools/bench/coder/run.js --judge-url http://127.0.0.1:8082" },
-      { "what": "The same with whatever model answers on 8081.", "cmd": "cd ~/Meridian-Code && node tools/bench/coder/run.js --url http://127.0.0.1:8081 --judge-url http://127.0.0.1:8081" },
-      { "what": "Why the last bench run's first case ended as it did.", "cmd": "node -e \"const d=process.env.HOME+'/.meridian/state/bench-coder/',f=require('fs').readdirSync(d).sort().pop();console.log(JSON.parse(require('fs').readFileSync(d+f)).results[0].note)\"" }
-    ] },
-    { "name": "Check the code", "commands": [
-      { "what": "Every station, the generated files and the licences (what the agents run before each push).", "cmd": "cd ~/Meridian-Code && python3 tools/check/check.py --check" },
-      { "what": "One station's tests (here the Coder).", "cmd": "cd ~/Meridian-Code && node tools/check/test_stations.js agent/coder" }
-    ] }
+    {
+      "name": "Build the apps",
+      "commands": [
+        {
+          "what": "Once on a fresh Termux: the build kit (Debian in proot, Java, the Android SDK and NDK, Rust).",
+          "cmd": "cd ~/Meridian-Code && sh tools/build/phone-kit.sh"
+        },
+        {
+          "what": "Build all five apps (unsigned APKs in ~/mapk). Needs the kit.",
+          "cmd": "cd ~/Meridian-Code && git pull && sh tools/build/phone-build.sh"
+        },
+        {
+          "what": "Build Core only.",
+          "cmd": "cd ~/Meridian-Code && git pull && sh tools/build/phone-build-core.sh"
+        }
+      ]
+    },
+    {
+      "name": "Release",
+      "commands": [
+        {
+          "what": "Build the five on the phone, sign them, publish the release and the website's What's New, then install them one by one (Core first). Asks one yes and the key password.",
+          "cmd": "cd ~/Meridian-Code && git pull && sh tools/release-all.sh phone"
+        },
+        {
+          "what": "Release five APKs already built in ~/mapk.",
+          "cmd": "cd ~/Meridian-Code && sh tools/release-all.sh ~/mapk"
+        }
+      ]
+    },
+    {
+      "name": "Model servers",
+      "commands": [
+        {
+          "what": "Which ports answer now (UP, or NOTSTARTED: Core starts a port when it is needed, after its RAM check).",
+          "cmd": "cd ~/Meridian-Code && for p in 8080 8081 8082 8083 8084 8085; do sh ports/$p/run; done"
+        }
+      ]
+    },
+    {
+      "name": "Models: keep them when Termux is wiped",
+      "commands": [
+        {
+          "what": "Move every model and adapter (.gguf) out of Termux into Download/Meridian-models, keeping their folders. Android asks once to allow Termux to use storage.",
+          "cmd": "termux-setup-storage; sleep 4; cd ~ && find . -path ./storage -prune -o -name '*.gguf' -print | while read -r f; do mkdir -p \"$HOME/storage/downloads/Meridian-models/$(dirname \"$f\")\" && mv -n \"$f\" \"$HOME/storage/downloads/Meridian-models/$f\" && echo \"moved $f\"; done"
+        },
+        {
+          "what": "After the new Termux is set up: move them back to the same places.",
+          "cmd": "termux-setup-storage; sleep 4; cd ~/storage/downloads/Meridian-models && find . -name '*.gguf' | while read -r f; do mkdir -p \"$HOME/$(dirname \"$f\")\" && mv -n \"$f\" \"$HOME/$f\" && echo \"back $f\"; done"
+        }
+      ]
+    },
+    {
+      "name": "Measure the coding agent",
+      "commands": [
+        {
+          "what": "The Coder on all 30 broken projects, with the model on 8080 and its judge on 8082. The last line is the score.",
+          "cmd": "cd ~/Meridian-Code && git pull && node tools/bench/coder/run.js --judge-url http://127.0.0.1:8082"
+        },
+        {
+          "what": "The same with whatever model answers on 8081.",
+          "cmd": "cd ~/Meridian-Code && node tools/bench/coder/run.js --url http://127.0.0.1:8081 --judge-url http://127.0.0.1:8081"
+        },
+        {
+          "what": "Why the last bench run's first case ended as it did.",
+          "cmd": "node -e \"const d=process.env.HOME+'/.meridian/state/bench-coder/',f=require('fs').readdirSync(d).sort().pop();console.log(JSON.parse(require('fs').readFileSync(d+f)).results[0].note)\""
+        }
+      ]
+    },
+    {
+      "name": "Check the code",
+      "commands": [
+        {
+          "what": "Every station, the generated files and the licences (what the agents run before each push).",
+          "cmd": "cd ~/Meridian-Code && python3 tools/check/check.py --check"
+        },
+        {
+          "what": "One station's tests (here the Coder).",
+          "cmd": "cd ~/Meridian-Code && node tools/check/test_stations.js agent/coder"
+        }
+      ]
+    }
   ]
 }
