@@ -34,7 +34,7 @@
     forge: { name: "Forge", app: "parallel", page: "Coder", what: "builds a bigger project of several programs" },
     coder: { name: "Coder", app: "parallel", page: "Coder", what: "changes, fixes or tests a project folder you already have" },
     fixer: { name: "Fixer", app: "parallel", page: "Fixer", what: "finds and fixes the error in code you pasted" },
-    lab: { name: "Android Lab", app: "parallel", page: "Labs", what: "makes and tests Android apps" },
+    lab: { name: "Android Lab", app: "parallel", page: "Labs", what: "makes and tests Android apps", fills: false },
     media: { name: "Media", app: "parallel", page: "Media", what: "makes pictures, scenes and animations" },
     web: { name: "NullCloud", app: "nullcloud", page: "", what: "reads and sums up web pages" },
     chat: { name: "Chat", app: "chat", page: "", what: "answers" }
@@ -227,7 +227,7 @@
       "što je bolje za web stranicu, wordpress ili nešto drugo", "objasni mi kako rade testovi"
     ]
   };
-  var CFG = { threshold: 0.55, margin: 0.03 }, LEARN_KEY = "meridian-route-learned-v1", VEC_KEY = "meridian-route-vectors-v1";
+  var CFG = { threshold: 0.55, margin: 0.03, instruct: "Given a request typed to a phone assistant, find requests that need the same kind of work" }, LEARN_KEY = "meridian-route-learned-v1", VEC_KEY = "meridian-route-vectors-v1";
 
   function learned() { try { var x = JSON.parse(W.localStorage.getItem(LEARN_KEY) || "[]"); return Array.isArray(x) ? x : []; } catch (e) { return []; } }
   function learn(text, route) {
@@ -242,15 +242,35 @@
     return out.concat(learned());
   }
 
-  /* ---- 1 and 2: what needs no guessing */
-  var WORK = /\b(make|create|build|write|code|generate|fix|repair|refactor|test|debug|change|add|draw|render|paint|design|animate|summari[sz]e|read|fetch|scrape|convert|port|napravi|napiši|napisi|izradi|kreiraj|popravi|testiraj|nacrtaj|dodaj|promijeni|sažmi|sazmi|pročitaj|procitaj|prevedi)\b/i;
+  /* ---- 1 and 2: what needs no guessing. Only small talk and plain questions stay Chat's without meaning being asked:
+     people on a phone name the thing ("python thing that…", "one page site…") as often as they use a verb, so a verb list
+     is a hint (wantsWork), never a gate (docs/audit/ROUTER-REVIEW.md 1). */
+  var WORK = /\b(make|create|build|write|code|program|generate|fix|repair|refactor|test|debug|change|add|draw|render|paint|design|animate|summari[sz]e|sum up|tl;?dr|read|fetch|scrape|extract|convert|port|need|want|set up|setup|sort|zip|install|run|compile|automate|napravi|napiši|napisi|izradi|kreiraj|isprogramiraj|programiraj|popravi|testiraj|nacrtaj|animiraj|dodaj|promijeni|složi|slozi|instaliraj|pokreni|sažmi|sazmi|pročitaj|procitaj|izvuci|prevedi|treba mi|trebam|hoću|hocu|želim|zelim)\b/i;
+  var SMALL = /^(hi|hello|hey|yo|thanks|thank you|thx|ok|okay|cool|nice|great|bye|good (morning|night|evening|afternoon)|how are you|bok|hej|hvala|hvala ti|pozdrav|dobro jutro|dobar dan|dobra večer|laku noć|može|moze|super|kako si)( aurora)?[\s!.?,]*$/i;
+  var ASK = /^((and|but|so|also|ok|okay|i|a|ali|pa|onda)[\s,]+)?(what|what's|whats|why|how|who|when|where|which|is|are|was|does|do|did|should|explain|define|tell me about|što|sto|šta|sta|zašto|zasto|kako|tko|gdje|kada|kad|koji|koja|koje|je li|jel|objasni|reci mi)\b/i;
+  var LINK = /https?:\/\/\S+|\b(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|app|hr|eu|de|uk|co|gov|edu|info|me|ai)(?:\/\S*)?/gi;
+  var WEBASK = /\b(read|summari[sz]e|summary|sum (it )?up|tl;?dr|gist|key (points|takeaways)|takeaways|extract|compare what|what does .{0,40} say|what'?s (on|in)|check|open|fetch|scrape|download|translate|pročitaj|procitaj|sažmi|sazmi|sažetak|sazetak|izvuci|što piše|sto pise|usporedi|prevedi|otvori|preuzmi)\b/i;
+  var CODEISH = /[;{}]|\w\([^)]*\)|\w\s*=\s*\S/;
   function wantsWork(text) { var t = String(text || ""); return WORK.test(t) || /https?:\/\/|(^|\s)(~\/|\/sdcard\/|\/storage\/)|Traceback|\bapk\b/i.test(t); }
+  function smalltalk(t) { return t.length <= 40 && SMALL.test(t); }
+  function plainQuestion(t) { return ASK.test(t) && !WORK.test(t); }
+  function noLinks(t) { return String(t).replace(LINK, " ").replace(/\s+/g, " ").trim(); }
+  /* a pasted error, one line or many: the Fixer's whole purpose (ROUTER-REVIEW 2) */
+  function pastedError(t) {
+    if (/Traceback \(most recent call last\)|^\s*at \S+\(.*:\d+(:\d+)?\)|^\s*File "[^"]+", line \d+|\S+\.\w+:\d+(:\d+)?:\s*(fatal )?error\b|\berror(\[E\d+\]| TS\d+):/m.test(t)) return true;
+    if (/\b[A-Z][A-Za-z]*(Error|Exception)\b/.test(t) && (/\b[A-Z][A-Za-z]*(Error|Exception)\b\s*[:(]/.test(t) || /\b(throws?|threw|raises?|raised|got|getting|gives?|baca|dobivam|dobijem|javlja)\s+(an?\s+)?[A-Z][A-Za-z]*(Error|Exception)\b/i.test(t) || /\n/.test(t) || CODEISH.test(t))) return true;
+    return /\b(segmentation fault|segfault|core dumped|undefined reference|bus error|stack smashing)\b/i.test(t) && (CODEISH.test(t) || /\n/.test(t) || /\b(when i run|while running|kad pokrenem|kada pokrenem)\b/i.test(t));
+  }
   function rules(text) {
     var t = String(text || "");
-    if (/(^|\s)(~\/|\/sdcard\/|\/storage\/emulated\/|\.\/)\S+/.test(t)) return { route: "coder", why: "it names a project folder" };
-    if (/Traceback \(most recent call last\)|^\s*at \S+\(.*:\d+(:\d+)?\)|\b(SyntaxError|TypeError|NameError|NullPointerException|Segmentation fault|undefined reference)\b/m.test(t) && /\n/.test(t)) return { route: "fixer", why: "it holds code with its error" };
-    if (/https?:\/\/\S+/.test(t)) return { route: "web", why: "it has a link" };
-    if (/\b(apk|android app|android aplikacij\w*)\b/i.test(t)) return { route: "lab", why: "it is about an Android app" };
+    /* a folder of the owner's: ~/, /sdcard/, /storage/, or ./name/… ; "./app" alone only beside a work verb ("explain ./configure" is a question; ROUTER-REVIEW 4) */
+    if (/(^|\s)(~\/|\/sdcard\/|\/storage\/emulated\/)\S+|(^|\s)\.\/[\w.-]+\/\S*/.test(t) || (/(^|\s)\.\/[\w.-]+/.test(t) && WORK.test(t))) return { route: "coder", why: "it names a project folder" };
+    if (pastedError(t)) return { route: "fixer", why: "it holds code with its error" };
+    /* a link is NullCloud's only when the rest asks to read it; a link given as a reference goes with the request (ROUTER-REVIEW 3) */
+    LINK.lastIndex = 0;
+    if (LINK.test(t)) { LINK.lastIndex = 0; var rest = noLinks(t); if (WEBASK.test(rest) || (rest.match(/[\p{L}\p{N}]{2,}/gu) || []).length < 3) return { route: "web", why: "it asks to read a page" }; }
+    /* an APK is the Lab's when it is to be made, built, tested or installed ("draw an icon for my apk" is Media's) */
+    if (/\b(apk|android app\w*|android aplikacij\w*)\b/i.test(t) && /\b(make|build|create|test|install|compile|napravi|izradi|kreiraj|testiraj|instaliraj|složi|slozi|kompajliraj)\b/i.test(t)) return { route: "lab", why: "it is about an Android app" };
     return null;
   }
 
@@ -267,20 +287,46 @@
       try { var d = JSON.parse(r.text).data; return Array.isArray(d) && d.length === texts.length ? d.map(function (x) { return norm(x.embedding); }) : null; } catch (e) { return null; }
     });
   }
-  var cache = null;
-  function vectors() {
-    var ex = examples(), key = hash(ex.map(function (x) { return x.r + ":" + x.t; }).join("\n"));
+  /* the built-in examples' vectors, keyed by those examples only; a learned example is embedded once, when first needed, and
+     kept beside them, so one correction costs one embedding, not all 384 again (ROUTER-REVIEW 5) */
+  var cache = null, lvec = null, LVEC_KEY = "meridian-route-learned-vectors-v1";
+  function base() {
+    var ex = [];
+    Object.keys(EXAMPLES).forEach(function (r) { EXAMPLES[r].forEach(function (t) { ex.push({ t: t, r: r }); }); });
+    var key = hash(ex.map(function (x) { return x.r + ":" + x.t; }).join("\n"));
     if (cache && cache.key === key) return Promise.resolve(cache);
     try { var s = JSON.parse(W.localStorage.getItem(VEC_KEY) || "null"); if (s && s.key === key && s.v.length === ex.length) { cache = { key: key, ex: ex, v: s.v.map(unpack) }; return Promise.resolve(cache); } } catch (e) { }
-    var out = [], p = Promise.resolve(true);
-    for (var i = 0; i < ex.length; i += 32) (function (part) {
-      p = p.then(function (go) { if (!go) return false; return embed(part.map(function (x) { return x.t; })).then(function (v) { if (!v) return false; out = out.concat(v); return true; }); });
-    })(ex.slice(i, i + 32));
-    return p.then(function (ok) {
-      if (!ok) return null;
+    return batches(ex.map(function (x) { return x.t; })).then(function (out) {
+      if (!out) return null;
       cache = { key: key, ex: ex, v: out };
       try { W.localStorage.setItem(VEC_KEY, JSON.stringify({ key: key, v: out.map(pack) })); } catch (e) { }
       return cache;
+    });
+  }
+  function batches(texts) {
+    var out = [], p = Promise.resolve(true);
+    for (var i = 0; i < texts.length; i += 32) (function (part) {
+      p = p.then(function (go) { if (!go) return false; return embed(part).then(function (v) { if (!v) return false; out = out.concat(v); return true; }); });
+    })(texts.slice(i, i + 32));
+    return p.then(function (ok) { return ok ? out : null; });
+  }
+  function vectors() {
+    return base().then(function (set) {
+      if (!set) return null;
+      if (!lvec) { lvec = {}; try { var s = JSON.parse(W.localStorage.getItem(LVEC_KEY) || "{}"); Object.keys(s).forEach(function (k) { lvec[k] = unpack(s[k]); }); } catch (e) { } }
+      var l = learned(), miss = l.filter(function (x) { return !lvec[x.t]; }).map(function (x) { return x.t; });
+      var fill = miss.length ? batches(miss).then(function (v) {
+        if (!v) return false;
+        miss.forEach(function (t, i) { lvec[t] = v[i]; });
+        var keep = {}; l.forEach(function (x) { if (lvec[x.t]) keep[x.t] = pack(lvec[x.t]); });
+        try { W.localStorage.setItem(LVEC_KEY, JSON.stringify(keep)); } catch (e) { }
+        return true;
+      }) : Promise.resolve(true);
+      return fill.then(function () {
+        var ex = set.ex.slice(), v = set.v.slice();
+        l.forEach(function (x) { if (lvec[x.t]) { ex.push(x); v.push(lvec[x.t]); } });
+        return { key: set.key, ex: ex, v: v };
+      });
     });
   }
   /* each route's score: the mean of its two nearest examples; the winner, and how far ahead of the next */
@@ -316,17 +362,21 @@
     o.why = o.why || (by === "embed" ? "it means much the same as what " + ROUTES[route].name + " does" : by === "model" ? "the model chose it" : by === "words" ? "a guess from its words (Core is not reachable)" : "");
     return o;
   }
+  function query(t) { return CFG.instruct ? "Instruct: " + CFG.instruct + "\nQuery: " + t : t; }
   function pick(text, opts) {
     opts = opts || {};
     var t = String(text || "").trim();
     if (opts.route && ROUTES[opts.route]) return Promise.resolve(answer(opts.route, "verb", { why: "you chose it" }));
     if (!t) return Promise.resolve(answer("chat", "default"));
+    if (smalltalk(t)) return Promise.resolve(answer("chat", "rule", { why: "small talk" }));
     var rl = rules(t); if (rl) return Promise.resolve(answer(rl.route, "rule", { why: rl.why }));
-    if (!wantsWork(t)) return Promise.resolve(answer("chat", "default", { why: "it asks for nothing to be made" }));
-    return Promise.resolve(embed([t])).then(function (q) {
-      if (!q) { var g = words(t); return g ? answer(g.route, "words", g) : answer("chat", "default", { why: "nothing to go on" }); }
+    /* a link given as a reference: the rest of the request decides, the link goes along in the text */
+    var q0 = noLinks(t) || t;
+    if (plainQuestion(q0)) return Promise.resolve(answer("chat", "default", { why: "a plain question" }));
+    return Promise.resolve(embed([query(q0)])).then(function (q) {
+      if (!q) { var g = words(q0); return g ? answer(g.route, "words", g) : answer("chat", "default", { why: "nothing to go on" }); }
       return vectors().then(function (set) {
-        if (!set) { var g2 = words(t); return g2 ? answer(g2.route, "words", g2) : answer("chat", "default"); }
+        if (!set) { var g2 = words(q0); return g2 ? answer(g2.route, "words", g2) : answer("chat", "default"); }
         var s = score(q[0], set);
         if (s.score >= CFG.threshold && s.margin >= CFG.margin) return answer(s.route, "embed", s);
         return askModel(t).then(function (m) { return m ? answer(m, "model", { score: s.score, margin: s.margin, second: s.route }) : answer(s.route, "embed", Object.assign({}, s, { why: "the closest, but not by much" })); });
@@ -343,11 +393,12 @@
     try { if (W.MeridianBus && MeridianBus.send) sent = (MeridianBus.send("cmd." + R.app, msg) || {}).ok !== false; } catch (e) { }
     if (!sent) try { if (W.MeridianData && MeridianData.send) sent = JSON.parse(MeridianData.send("cmd." + R.app, JSON.stringify(msg)) || "{}").ok !== false; } catch (e) { }
     try { if (Dk && Dk.go) Dk.go(R.app, R.page); } catch (e) { }
-    return sent ? { ok: true } : { ok: false, why: "Core did not take it: open " + R.name + " and paste it" };
+    /* fills: the page puts the text in its own box; the Lab has no box for a typed request yet, so it is only opened */
+    return sent ? { ok: true, fills: R.fills !== false } : { ok: false, why: "Core did not take it: open " + R.name + " and paste it" };
   }
 
   W.MeridianDoor = { pick: pick, wantsWork: wantsWork, go: go, learn: learn, ROUTES: ROUTES, VERBS: VERBS, EXAMPLES: EXAMPLES,
     /* the thresholds, set from the held-out sentences (tools/bench/router), not guessed */
-    tune: function (threshold, margin) { if (threshold > 0 && threshold < 1) CFG.threshold = threshold; if (margin >= 0 && margin < 1) CFG.margin = margin; return Object.assign({}, CFG); },
-    get THRESHOLD() { return CFG.threshold; }, get MARGIN() { return CFG.margin; }, _reset: function () { cache = null; }, _vectors: vectors, _rules: rules, _words: words, _score: score };
+    tune: function (threshold, margin, instruct) { if (threshold > 0 && threshold < 1) CFG.threshold = threshold; if (margin >= 0 && margin < 1) CFG.margin = margin; if (typeof instruct === "string") CFG.instruct = instruct; return Object.assign({}, CFG); },
+    get THRESHOLD() { return CFG.threshold; }, get MARGIN() { return CFG.margin; }, _reset: function () { cache = null; lvec = null; }, _vectors: vectors, _rules: rules, _words: words, _score: score, _smalltalk: smalltalk, _plainQuestion: plainQuestion };
 })(typeof window !== "undefined" ? window : globalThis);

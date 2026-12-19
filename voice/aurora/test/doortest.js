@@ -26,7 +26,9 @@ function core(available) {
 
 (async function () {
   /* the stand-in model's sentences are less alike than a real one's: its operating point is lower (tune) */
-  ok(D.tune(0.25, 0.03).threshold === 0.25 && D.THRESHOLD === 0.25, "the thresholds are set, not hard-wired");
+  const INSTRUCT = D.tune().instruct;
+  /* the stand-in hashes words, so the query's instruction (meant for Qwen3-Embedding) is off here; it is checked on its own below */
+  ok(D.tune(0.25, 0.03, "").threshold === 0.25 && D.THRESHOLD === 0.25 && /phone assistant/.test(INSTRUCT), "the thresholds are set, not hard-wired");
   /* rules: no model at all */
   core(true);
   ok((await D.pick("add a --json flag to ~/projects/cli")).route === "coder" && (await D.pick("open ./app and fix the build")).by === "rule", "a project path is the Coder's");
@@ -36,6 +38,15 @@ function core(available) {
   /* a question asks for nothing to be made: Chat's, and the embedding model sleeps on */
   const q = await D.pick("what is a binary tree");
   ok(q.route === "chat" && embedCalls === 0 && !D.wantsWork("how are you") && D.wantsWork("napravi mi web stranicu"), "a plain question never wakes the embedding model; Croatian work words count", q);
+  /* ROUTER-REVIEW 1-4: the rules and the gate, before meaning */
+  const R = (t) => D._rules(t), rt = (t) => (R(t) || {}).route;
+  ok(rt("this throws NullPointerException at line 4: String s = null; s.length();") === "fixer" && rt("segmentation fault when i run this C: int *p; *p = 5;") === "fixer"
+    && rt("IndexError: list index out of range") === "fixer" && rt("main.c:12:5: error: expected ';' before '}' token") === "fixer" && !R("what is a TypeError"), "a pasted error is the Fixer's on one line too; naming an error is not pasting one");
+  ok(rt("make an android app like the one on https://example.com/app") === "lab" && !R("fix my project, the docs are at https://example.com/docs") && rt("tldr of example.com/report-2026") === "web", "a link is NullCloud's only when it is to be read");
+  ok(!R("draw an icon for my apk") && !R("what is an apk file") && !R("explain what ./configure does") && rt("run ./build.sh and fix what fails") === "coder", "apk and ./ are words unless the request makes or works on them");
+  ok(D._smalltalk("hvala!") && D._smalltalk("good morning aurora") && !D._smalltalk("python thing that sorts my camera pics into folders per month"), "small talk is Chat's by rule");
+  const before0 = embedCalls;
+  ok((await D.pick("what is an apk file")).route === "chat" && (await D.pick("thanks")).by === "rule" && embedCalls === before0, "small talk and plain questions wake nothing");
   /* meaning */
   const a = await D.pick("make a landing page for my gym");
   ok(a.route === "codegen" && a.by === "embed" && a.score >= D.THRESHOLD, "a request is sent where its meaning is nearest", a);
@@ -50,14 +61,28 @@ function core(available) {
   ok(m.route === "lab" && m.by === "model" && modelCalls.length >= 1 && /root ::= "codegen" \| "forge"/.test(modelCalls[0].body.grammar) && modelCalls[0].body.max_tokens === 8, "when meaning is unsure the model picks, held by a grammar to the route names", m);
   modelSays = "nonsense"; const m2 = await D.pick("build me the thing");
   ok(m2.by === "embed" && /not by much/.test(m2.why), "a model answer that is not a route is not taken: the closest meaning, said to be close", m2);
-  flat = false;
+  flat = false; delete store["meridian-route-vectors-v1"]; D._reset && D._reset();
+  /* ROUTER-REVIEW 1: a request that names the thing, with no verb of the old gate, is embedded instead of sent to Chat */
+  const n0 = embedCalls; await D.pick("python thing that sorts my camera pics into folders per month");
+  ok(embedCalls > n0, "a request with no work verb is still weighed by meaning");
+  /* ROUTER-REVIEW 7: the request carries Qwen3-Embedding's instruction; the examples do not */
+  let lastInput = null; const real = globalThis.MeridianJobs.model;
+  globalThis.MeridianJobs.model = (job, p, body) => { if (job === "embed") lastInput = body.input; return real(job, p, body); };
+  D.tune(0.25, 0.03, INSTRUCT); await D.pick("one page site for a pizza place");
+  ok(lastInput && lastInput.length === 1 && lastInput[0].indexOf("Instruct: " + INSTRUCT + "\nQuery: one page site") === 0, "the request is embedded with its instruction", lastInput);
+  D.tune(0.25, 0.03, ""); globalThis.MeridianJobs.model = real;
   /* without Core: the examples' shared words, marked as a guess */
   core(false);
   const w = await D.pick("write a bash script to rename files");
   ok(w.route === "codegen" && w.by === "words" && /guess/.test(w.why), "without Core: a guess from shared words, and it says so", w);
   /* the owner's correction is learned */
   ok(D.learn("make the robot wave", "lab") && !D.learn("x", "nowhere"), "a correction is kept; an unknown route is not");
-  ok((await D.pick("make the robot wave")).route === "lab", "the next request like it goes where the owner said");
+  core(true);
+  await D.pick("build me the thing");   /* the earlier correction is embedded here, once */
+  ok(D.learn("make the robot dance", "lab"), "a correction is kept");
+  const c2 = embedCalls; const rw = await D.pick("make the robot dance");
+  ok(rw.route === "lab" && embedCalls - c2 === 2, "the next request like it goes where the owner said, and the correction costs one embedding, not all the examples again (ROUTER-REVIEW 5)", [rw, embedCalls - c2]);
+  core(false);
   /* a verb chip: no guessing */
   ok((await D.pick("anything at all", { route: "media" })).by === "verb", "a verb chip decides");
   /* to its page, filled in */
@@ -65,6 +90,7 @@ function core(available) {
   globalThis.MeridianBus = { send: (port, msg) => { sent.push({ port, msg }); return { ok: true }; }, me: () => "chat" };
   globalThis.MeridianPage = { need: (c) => (c === "shell.deck" ? { go: (app, page) => went.push([app, page]), ask: () => {} } : null) };
   const g = D.go("coder", "fix the parser in ~/projects/x");
+  ok(g.fills && D.go("lab", "make an apk").fills === false, "the Lab is said to be opened, not filled in: it has no box for a typed request");
   ok(g.ok && sent[0].port === "cmd.parallel" && sent[0].msg.kind === "route-task" && sent[0].msg.route === "coder" && sent[0].msg.from === "chat" && went[0][0] === "parallel" && went[0][1] === "Coder", "the request goes to its app's page, filled in, for the owner to start", { sent, went });
   ok(!D.go("nowhere", "x").ok, "an unknown place is said, not guessed");
 
@@ -74,6 +100,10 @@ function core(available) {
   ok(app.run("typeof MeridianDoor.pick === 'function' && typeof MeridianCoder.prefill === 'function' && MeridianDoor.ROUTES.coder.app === 'parallel'"), "Parallel's page has the door and the Coder takes a routed task");
   app.run("MeridianCoder.prefill('project', 'add tests to ~/projects/x')");
   ok(app.run("MeridianCoder._page.tab === 'project' && MeridianCoder._page.task === 'add tests to ~/projects/x'"), "the routed task is filled in on the Coder's page");
+  /* ROUTER-REVIEW 10: the Fixer and Media take the text in their own boxes */
+  ok(app.run("typeof pmDiagPrefill === 'function' && typeof MeridianMedia.prefill === 'function'"), "the Fixer and Media take a routed request");
+  app.run("MeridianMedia.prefill('a red <circle> spinning')");
+  ok(app.run("MeridianMedia.html().indexOf('a red &lt;circle> spinning</textarea>') > 0"), "a routed task waits in Media's task box, escaped");
 
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("FAIL threw " + (e && e.stack || e)); process.exit(1); });

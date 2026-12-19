@@ -469,11 +469,14 @@
     return "Open photograph: " + photo.w + "x" + photo.h + (photo.avg ? ", average colour " + photo.avg.join(",") : "") + ". ";
   }
   var timer = 0, clip = null;
+  /* a task Aurora's front door sent here: it waits in the task box until the owner taps Solve */
+  var sent = "";
+  function prefill(text) { sent = String(text || "").slice(0, 4000); }
   function html() {
     var h = '<article class="plate stack" id="mediastage"><b>Media</b><p class="muted">Tap a ready picture, or write the task. Ask is a question about what is open.</p>';
     h += '<div class="tools" data-media-demos>' + DEMOS.map(function (d) { return '<button type="button" class="ghost" data-media-demo="' + d.name + '">' + d.name + "</button>"; }).join("") + "</div>";
     h += '<div class="tools">' + KINDS.map(function (k) { return '<button type="button" class="ghost" data-media-kind="' + k + '">' + NAMES[k] + "</button>"; }).join("") + "</div>";
-    h += '<textarea data-media-ask rows="3" placeholder="red circle, a spinning box, 220 Hz, or the task they gave you" aria-label="The task"></textarea>';
+    h += '<textarea data-media-ask rows="3" placeholder="red circle, a spinning box, 220 Hz, or the task they gave you" aria-label="The task">' + String(sent).replace(/&/g, "&amp;").replace(/</g, "&lt;") + '</textarea>';
     h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Solve</button><button type="button" class="ghost" data-media-stop="1" hidden>Stop</button><button type="button" class="ghost" data-media-play="1">Play the tone</button><button type="button" class="ghost" data-media-join="1" aria-pressed="false">With sound</button><button type="button" class="ghost" data-media-diagram="1">Diagram</button><label class="ghost">Open<input data-media-file type="file" accept="image/*,video/*,audio/wav,.obj" style="position:absolute;width:1px;height:1px;opacity:0"></label></div>';
     h += '<textarea data-media-q rows="2" placeholder="Ask about the picture, the light, the edit" aria-label="A question"></textarea>';
     h += '<div class="tools"><button type="button" class="ghost" data-media-question="1">Ask</button></div><p data-media-answer></p>';
@@ -693,6 +696,7 @@
       var run = beginRun();
       if (!run) return;
       var n = ++seq, ask = (box.querySelector("[data-media-ask]") || {}).value || "", note = box.querySelector("[data-media-note]");
+      sent = "";
       if (note) note.textContent = "Working.";
       showWork(box, [{ pct: 15, line: "Task. Kind " + (NAMES[kind] || kind) + "." }]);
       solve(kind, ask, {
@@ -752,5 +756,5 @@
     };
   }
 
-  W.MeridianMedia = { make: make, solve: solve, ask: ask, cancel: cancelJob, skillFor: skillFor, ready: function () { return DEMOS; }, colourOf: colourOf, photoLine: photoLine, openFile: openFile, html: html, wire: wire, KINDS: KINDS };
+  W.MeridianMedia = { prefill: prefill, make: make, solve: solve, ask: ask, cancel: cancelJob, skillFor: skillFor, ready: function () { return DEMOS; }, colourOf: colourOf, photoLine: photoLine, openFile: openFile, html: html, wire: wire, KINDS: KINDS };
 })(typeof window === "undefined" ? globalThis : window);

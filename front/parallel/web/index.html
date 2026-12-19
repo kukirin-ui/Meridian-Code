@@ -8117,6 +8117,8 @@ familyRunCheck();
     quietRetry(script, function (o) { finish(o); }, function () { finish(null); });
     setTimeout(function () { finish(null); }, 120000);
   }
+  /* Aurora's front door: a pasted error lands in the Fixer's box, filled in; nothing is diagnosed until the owner taps Diagnose */
+  window.pmDiagPrefill = function (text) { dg.text = String(text || "").slice(0, 8000); dg.rec = null; dg.ask = ""; dg.note = ""; dg.pick = false; dg.replay = false; dg.phase = ""; };
   window.pmCodeCheck = function (text) { var det = MD && MD.code ? MD.code.detect(text) : null; if (!det) return; dg.text = String(text); goNav({ view: "diagnose", more: "menu", openCmd: "" }); dgCodeStart(dg.text, det, null); };
   function dgCodeHtml(rec) {
     var s = rec.snapshot, adv = dg.mode === "advanced", rep = rec.report;
@@ -10036,8 +10038,12 @@ familyRunCheck();
     var text = String(m.text || "").slice(0, 8000), who = m.from ? m.from.charAt(0).toUpperCase() + m.from.slice(1) : "Aurora";
     if (m.route === "codegen" || m.route === "forge") { C.prompt = text; if (m.route === "forge") C.mode = "project"; save(); if (W.MeridianCoder && MeridianCoder.prefill) MeridianCoder.prefill("new", ""); }
     else if (W.MeridianCoder && MeridianCoder.prefill && m.route === "coder") MeridianCoder.prefill("project", text);
+    var filled = m.route === "codegen" || m.route === "forge" || (m.route === "coder" && !!(W.MeridianCoder && MeridianCoder.prefill));
+    if (m.route === "fixer" && typeof W.pmDiagPrefill === "function") { W.pmDiagPrefill(text); filled = true; }
+    if (m.route === "media" && W.MeridianMedia && MeridianMedia.prefill) { MeridianMedia.prefill(text); filled = true; }
     try { goNav({ view: m.route === "fixer" ? "diagnose" : m.route === "lab" ? "labs" : m.route === "media" ? "media" : "coder", more: "menu", openCmd: "" }); } catch (x) { }
-    say(who + " sent this here: it is filled in, check it and start it.");
+    /* said only when the text was put in (ROUTER-REVIEW 10); Labs has no box for a typed request yet */
+    say(filled ? who + " sent this here: it is filled in, check it and start it." : who + " sent this here. This page has no box for a typed request yet: pick what to do. The request was: " + text.slice(0, 160));
   }
   /* 3.0.15 Core's first card "Check the engineering playbooks": the drills run in the Sandbox here (meridian-playbooks.js).
      3.0.16: in the Playbook Lab, a window you can watch (each playbook, its run, stdout, stderr, exit, what Core kept,
