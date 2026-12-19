@@ -15,7 +15,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -91,7 +90,7 @@ public final class TermuxInstall {
             final int j = step(what + ": download", "running", "0 %");
             File f = new File(dir, pkg + ".apk");
             Update.fetch(c, a.url, f, a.size, new Update.Progress() { public void at(long d, long t) { done(j, "running", (t > 0 ? d * 100 / t : 0) + " %, " + mb(d)); } });
-            if (!sha.equals(Update.hex(Update.digest(new FileInputStream(f))))) { f.delete(); return fail(j, "The file does not match the SHA-256 the release publishes, so it was deleted and not installed."); }
+            if (!meridian.update.release.ReleasePolicy.sha256FileMatches(f, sha)) { f.delete(); return fail(j, "The file does not match the SHA-256 the release publishes, so it was deleted and not installed."); }
             PackageInfo pi = pm.getPackageArchiveInfo(f.getAbsolutePath(), Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES);
             if (pi == null || !pkg.equals(pi.packageName)) { f.delete(); return fail(j, "The file is not " + pkg + ", so it was deleted and not installed."); }
             done(j, "done", "Checked: its SHA-256 is the one the release publishes.");
