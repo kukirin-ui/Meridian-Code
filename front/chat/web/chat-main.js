@@ -163,7 +163,7 @@ window.teacherItemSlots = Object.keys(TEACHER_BRANCHES);
 window.teacherReady = function () { return !!teacherSeat(); };
 
 try { if (window.MeridianBus) MeridianBus.subscribe("cmd.chat", buildInbox); } catch (e) { }
-setInterval(function () { if (!document.hidden) speakAnswers(); }, 900);
+window.MeridianClock.every(1, function () { speakAnswers(); }, { name: "chat.speak" });
 try { if (window.MeridianBus) MeridianBus.subscribe("cmd.chat", askInbox); } catch (e) { }
 document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(askInbox, 600); });
 setTimeout(askInbox, 1500);

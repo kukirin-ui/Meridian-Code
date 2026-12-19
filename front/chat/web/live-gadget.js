@@ -269,14 +269,15 @@ MeridianPage.provide("chat.live", function () { return window.MeridianLive; });
   }
 
   /* ---------------------------------------------------------------- the API */
+  function stopTick() { if (tick && tick.stop) tick.stop(); tick = 0; }
   function open(o) {
     o = o || {}; var keepPos = S.min && S.open;
     S = blank(); S.open = true; S.min = !!keepPos; S.title = o.title || "Benchmark"; S.model = o.model || ""; S.mode = o.mode || "bench"; S.t0 = Date.now();
-    clearInterval(tick); tick = setInterval(function () { if (!S.open || S.end) { clearInterval(tick); return; } if (!S.min) paint(); }, 1000);
+    stopTick(); tick = W.MeridianClock.every(1, function () { if (!S.open || S.end) { stopTick(); return; } if (!S.min) paint(); }, { name: "chat.live" });
     sensors(true); feed(W.MeridianTelemetry && W.MeridianTelemetry.fresh());
     paint();
   }
-  function close() { sensors(false); S.open = false; clearInterval(tick); paint(); }
+  function close() { sensors(false); S.open = false; stopTick(); paint(); }
   W.MeridianLive = {
     open: open, close: close, stop: stop, stopped: function () { return lastStopped; },
     test: function (t) { S.now = Object.assign({}, t); S.cur = null; S.cool = null; paint(); },

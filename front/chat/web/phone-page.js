@@ -34,7 +34,8 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
   function modelUp() { try { return !!(X.mesh && X.mesh.loaded) || (typeof anyRoleUp === "function" && anyRoleUp()); } catch (e) { return false; } }
   function liveWanted() { var m = liveMode(); return xsheet === "phone" || m === "always" || (m === "model" && modelUp()); }
   function liveTick() { if (window.MeridianTelemetry) MeridianTelemetry.want(liveWanted() && !document.hidden); }
-  setInterval(liveTick, 10000);
+  /* Releases Core's reader when this page hides, so it keeps running while hidden. */
+  window.MeridianClock.every(10, liveTick, { name: "chat.phone-live", hidden: true });
   /* the highest reading of one kind: Android's own type when the thermal service gave one, else the zone's name */
   function maxOf(rx, not, kind) {
     var zs = zonesNow(), typed = zs.filter(function (z) { return z[2] != null && HAL_TYPE[z[2]] === kind; }), best = null;
@@ -377,11 +378,11 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
   }
 
   function wire() {
-    clearInterval(pg.timer); pg.timer = 0;
+    if (pg.timer && pg.timer.stop) pg.timer.stop(); pg.timer = 0;
     liveTick();   /* Core reads the phone while this page is open, and as Tweaks > live readings says when it is closed */
     if (xsheet === "fit") { var bk = document.getElementById("pgback"); if (bk) bk.onclick = function () { xsheet = "phone"; paint(); }; return; }
     if (xsheet !== "phone") return;
-    pg.timer = setInterval(tick, 2000);
+    pg.timer = window.MeridianClock.every(2, tick, { name: "chat.phone" });
     Array.prototype.forEach.call(document.querySelectorAll("[data-pglive]"), function (el) { el.onchange = function () { X.liveRead = el.value; saveX(); liveTick(); }; });
     var q = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
     q("[data-pgsec]").forEach(function (b) { b.onclick = function () { X.tweaksSec = b.getAttribute("data-pgsec"); pg.fp = ""; saveX(); paint(); var sh = document.querySelector(".x-sheet.pg"); if (sh) sh.scrollTop = 0; var on = document.querySelector('[data-pgsec].on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "center" }); }; });
@@ -408,11 +409,11 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
       bt.disabled = true; if (st) st.textContent = action === "build" ? "Indexing… this can take several minutes" : action === "start" ? "Starting services…" : "Stopping…";
       var job = jobStart(wakeWrite() + cmd + " 2>&1"), result = job.r;
       if (!job.id) { bt.disabled = false; if (st) st.textContent = "Termux could not start the job: " + result; toast("Termux job could not start"); return; }
-      var polls = 0, timer = setInterval(function () { polls++; var js = jobStatusOf(job.id);
+      var polls = 0, timer = window.MeridianClock.every(1, function () { polls++; var js = jobStatusOf(job.id);
         var out = String(js && js.out || ""), progress = out.match(/INDEXED\s+(\d+)\s*\/\s*(\d+)/);
         if (st && progress) st.textContent = "Indexing cards for search: " + progress[1] + " / " + progress[2];
-        if ((!js || !js.done) && polls < 2400) return;
-        clearInterval(timer); bt.disabled = false;
+        if ((!js || !js.done) && polls < 1200) return;
+        timer.stop(); bt.disabled = false;
         if (!js || !js.done) { jobCancel(job.id); if (st) st.textContent = "Job timed out; partial index is resumable. Tap Build / resume again."; return; }
         if (st) st.textContent = out.slice(-500) || (js.done ? "Task finished." : "Task stopped.");
         if (window.MeridianEmbeddingSearch) MeridianEmbeddingSearch.refresh().then(function (v) { if (st) st.textContent = v.ready ? "Ready · " + v.count + " vectors · " + v.dim + " dimensions" : v.reason; paint(); });
