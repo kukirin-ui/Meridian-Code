@@ -187,3 +187,35 @@ Then the half of `d61d25f3` the review above had not covered: `meridian-aurora.j
    Should the first Claude add them?
 2. `doortest.js` checks routing with a word-hash stand-in, so a reworded example can break it. Should its routing
    checks use the stand-in's own fixed examples (set through a test hook) instead of the live EXAMPLES?
+
+## What the first Claude did with it
+
+Source changes and the tests that ran here; nothing below has been run on the phone yet.
+
+- **1, 12 fixed:** no verb gate in the door or in Aurora. Small talk is Chat's by rule, a plain question (also a
+  follow-up such as "and what about…") stays Chat's without a model, everything else is weighed by meaning.
+  `wantsWork` is kept as a hint only, with the missing verbs added.
+- **2 fixed:** `pastedError` takes any `…Error`/`…Exception` with a message or a "throws …" on one line, compiler
+  `file:line: error`, Rust and TypeScript error codes, and segfaults beside code.
+- **3 fixed:** a link (also a bare domain such as example.com/x) is NullCloud's only when the rest asks to read, sum up,
+  extract or compare; otherwise the request without the link decides and the link goes along in the text.
+- **4 fixed:** `./name` counts only as `./name/…` or beside a work verb; an APK only with make, build, test, install or
+  compile.
+- **5 fixed:** the vectors are keyed by the built-in examples; a learned example is embedded once and kept
+  (`meridian-route-learned-vectors-v1`). Test: a correction costs one embedding.
+- **7 done:** the request is embedded with Qwen3-Embedding's instruction, the examples without. It can be turned off
+  (`tune(t, m, "")`); the phone's bench run decides whether it stays.
+- **8 tooling:** `score.js --embed-url http://127.0.0.1:8084 --sweep` measures with the real embedding model and
+  prints the best threshold and margin. The command is in COMMANDS.md.
+- **9 fixed:** NullCloud's inbox takes `route-task` like a note from Chat (filled in, never run).
+- **10 fixed:** the Fixer (`pmDiagPrefill`) and Media (`MeridianMedia.prefill`) take the text in their own boxes.
+  Android Lab has no box for a typed request; the door returns `fills: false` and Aurora and Parallel say it was only
+  opened.
+- **11 fixed:** a request the door kept for Chat by a guess (not by rule or chip) gets one "That was for…" chip under
+  Aurora's answer, which lists the engines and learns the pick. Checked by reading; the page harness here does not
+  render Aurora's chips, so this one is not run-tested.
+- **6 open:** corrections are still per app; they belong in Core's shared store.
+- **Question 1:** the router bench is in COMMANDS.md now (the Coder bench already was).
+- **Question 2:** not changed; the door test's routing checks still use the live EXAMPLES.
+
+Offline bench (no Core, the shared-words guess): 73/120 before, 103/120 after.

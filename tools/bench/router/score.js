@@ -10,7 +10,12 @@
    Until MeridianDoor.pick is on the page, a stand-in that answers chat for everything is scored instead, and the
    output says so.
 
-     node tools/bench/router/score.js [--stand-in] [--out results.json] [--timeout-s 30]
+     node tools/bench/router/score.js [--stand-in] [--out results.json] [--timeout-s 30] [--embed-url URL [--sweep]]
+
+   --embed-url http://127.0.0.1:8084 points the door's "embed" job at a running embedding server (the phone's 8084,
+   Qwen3-Embedding) instead of Core, so meaning is measured for real; the model job is not reachable that way, so an
+   unsure request keeps its closest meaning. --sweep then scores every threshold and margin pair (each request is
+   embedded once) and prints the best, for MeridianDoor.tune (docs/audit/ROUTER-REVIEW.md 8).
 
    On the phone the router reaches Core's embedding model (8084, reranker 8085) and a chat model; here the page's
    stand-in browser has whatever the router falls back to without them. */
@@ -24,11 +29,28 @@ function cases() { return JSON.parse(fs.readFileSync(CASES, "utf8")); }
 const STAND_IN = (text) => Promise.resolve({ route: "chat", score: 0, by: "stand-in", margin: 0 });
 
 /* Parallel's page, as testkit's K.app starts it; its MeridianRoute.pick, or null */
-function load() {
+function load(embedUrl) {
   const K = require(path.join(__dirname, "..", "..", "check", "testkit.js"));
   const app = K.app("parallel");
+  if (embedUrl) app.ctx.MeridianJobs = embedJobs(embedUrl);
   const R = app.ctx.MeridianDoor || app.ctx.MeridianRoute;   /* voice/aurora/web/meridian-door.js */
   return { pick: R && typeof R.pick === "function" ? R.pick.bind(R) : null, examples: R && R.EXAMPLES || null, ctx: app.ctx };
+}
+
+/* the door's jobs, with "embed" sent to a running OpenAI-style embedding server; every text is embedded once */
+function embedJobs(url) {
+  const memo = new Map(), base = String(url).replace(/\/+$/, "");
+  const one = (texts) => fetch(base + "/v1/embeddings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ input: texts }) })
+    .then((r) => r.json()).then((j) => j.data.map((x) => x.embedding));
+  return {
+    available: () => true, words: (t) => t,
+    model: (job, p, body) => {
+      if (job !== "embed") return Promise.resolve({ ok: false, text: "" });
+      const miss = body.input.filter((t) => !memo.has(t));
+      return (miss.length ? one(miss).then((v) => { miss.forEach((t, i) => memo.set(t, v[i])); }) : Promise.resolve())
+        .then(() => ({ ok: true, text: JSON.stringify({ data: body.input.map((t) => ({ embedding: memo.get(t) })) }) }), (e) => ({ ok: false, text: String(e && e.message || e) }));
+    }
+  };
 }
 
 function median(xs) {
@@ -48,7 +70,7 @@ async function score(pick, data, timeoutS) {
     } catch (e) { error = String(e && e.message || e); r = null; }
     const ms = Number(process.hrtime.bigint() - t0) / 1e6;
     const got = r && typeof r.route === "string" ? r.route : "error";
-    out.push({ text: c.text, lang: c.lang, route: c.route, also: c.also || "", got: got, by: r && r.by || "", score: r && r.score, margin: r && r.margin,
+    out.push({ text: c.text, lang: c.lang, route: c.route, also: c.also || "", got: got, by: r && r.by || "", why: r && r.why || "", score: r && r.score, margin: r && r.margin,
       ok: got === c.route || (!!c.also && got === c.also), ms: Math.round(ms * 10) / 10, error: error });
   }
   return out;
@@ -75,7 +97,9 @@ async function main() {
   const a = process.argv.slice(2), opt = (n) => { const i = a.indexOf(n); return i >= 0 ? a[i + 1] : ""; };
   const data = cases();
   let pick = null, note = "";
-  if (a.indexOf("--stand-in") < 0) pick = load().pick;
+  const embedUrl = opt("--embed-url");
+  let door = null;
+  if (a.indexOf("--stand-in") < 0) { door = load(embedUrl); pick = door.pick; }
   if (!pick) { pick = STAND_IN; note = a.indexOf("--stand-in") >= 0 ? "stand-in (asked for): every request goes to chat" : "stand-in: MeridianDoor.pick is not on Parallel's page yet, so every request goes to chat"; }
   if (note) console.log(note);
   const res = await score(pick, data, Number(opt("--timeout-s")) || 30);
@@ -83,6 +107,21 @@ async function main() {
   console.log(line);
   const conf = confusions(res);
   if (conf.length) { console.log("confusions (right → said):"); conf.forEach((c) => console.log("  " + c)); }
+  if (embedUrl && a.indexOf("--sweep") >= 0 && door && door.ctx.MeridianDoor) {
+    /* without a model here the route of an unsure request is its closest meaning at any threshold; what the operating point
+       decides is which answers are trusted and which are asked of the model. A wrong trusted answer costs more than a model
+       call, so the cost is wrong + unsure / 4 */
+    const D = door.ctx.MeridianDoor, keep = D.tune(), rows = [];
+    for (const th of [0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7]) for (const mg of [0, 0.01, 0.02, 0.03, 0.05, 0.08]) {
+      D.tune(th, mg); const r = await score(pick, data, 30), sure = r.filter((x) => x.by === "embed" && !/not by much/.test(x.why));
+      rows.push({ th, mg, sure: sure.length, wrong: sure.filter((x) => !x.ok).length, unsure: r.filter((x) => x.by === "embed" && /not by much/.test(x.why)).length });
+    }
+    D.tune(keep.threshold, keep.margin);
+    rows.sort((x, y) => (x.wrong + x.unsure / 4) - (y.wrong + y.unsure / 4));
+    console.log("sweep (threshold margin → trusted, of them wrong, unsure ones that would ask the model):");
+    rows.slice(0, 8).forEach((r) => console.log("  " + r.th.toFixed(2) + " " + r.mg.toFixed(2) + " → trusted " + r.sure + ", wrong " + r.wrong + ", ask the model " + r.unsure));
+    console.log("set the best with MeridianDoor.tune(threshold, margin) in voice/aurora/web/meridian-door.js (CFG)");
+  }
   const out = opt("--out");
   if (out) fs.writeFileSync(out, JSON.stringify({ when: new Date().toISOString(), standIn: !!note, summary: line, results: res }, null, 1) + "\n");
 }

@@ -60,6 +60,20 @@ After the new Termux is set up: move them back to the same places.
 termux-setup-storage; sleep 4; cd ~/storage/downloads/Meridian-models && find . -name '*.gguf' | while read -r f; do mkdir -p "$HOME/$(dirname "$f")" && mv -n "$f" "$HOME/$f" && echo "back $f"; done
 ```
 
+## Measure Aurora's front door
+
+Where the door sends 120 requests it has never seen, using Core's embedding model on 8084, and the best threshold and margin for it. 8084 must be up: if it says NOTSTARTED, ask Aurora for something to make once, so Core starts it.
+
+```
+cd ~/Meridian-Code && git pull && sh ports/8084/run && node tools/bench/router/score.js --embed-url http://127.0.0.1:8084 --sweep
+```
+
+The same without any model (the door's offline guess from shared words).
+
+```
+cd ~/Meridian-Code && node tools/bench/router/score.js
+```
+
 ## Measure the coding agent
 
 The Coder on all 30 broken projects, with the model on 8080 and its judge on 8082. The last line is the score.

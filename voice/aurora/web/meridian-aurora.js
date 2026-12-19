@@ -321,6 +321,7 @@
   function say(text, cs, opt) {
     opt = opt || {}; panel(); show(true);
     chips = cs || [];
+    if (reroute && !opt.think && !opt.aside) { var rr = reroute; reroute = null; if (Date.now() - rr.at < 120000) chips = chips.concat([C("That was for…", function () { elsewhere(rr.text, "chat", false); })]); }
     box.querySelector(".mau-t").innerHTML = esc(text) + (opt.note ? "<small>" + esc(opt.note) + "</small>" : "");
     box.querySelector(".mau-c").innerHTML = chips.map(function (c, i) { return '<button type="button" data-i="' + i + '"' + (c.go ? ' class="go"' : "") + ">" + (CHIPICON[c.t] || "") + esc(c.t) + "</button>"; }).join("");
     /* "Let me think…" is a wait, not a turn of the conversation: it is not kept for her model */
@@ -817,7 +818,8 @@
     /* the Deck's commands (open an app or a page, find a card, the phone, small talk) */
     try { if (MeridianPage.need("shell.deck") && MeridianPage.need("shell.deck").command) { var r = MeridianPage.need("shell.deck").command(text, { quiet: true }); if (r && r.what !== "ask") { if (r.text) say(r.text); else if (r.done) close(); return true; } } } catch (e) { }
     /* the front door (meridian-door.js): something to make, change, test, draw or read goes to its engine; a question stays hers */
-    if (W.MeridianDoor && MeridianDoor.wantsWork(text)) { route(text); return true; }
+    /* the door decides every text (it keeps small talk and plain questions here without waking a model); no second gate (ROUTER-REVIEW 12) */
+    if (W.MeridianDoor) { route(text); return true; }
     answer(text);
     return true;
   }
@@ -829,18 +831,29 @@
     var Rt = W.MeridianDoor; if (!Rt) return [];
     return Rt.VERBS.map(function (v) { return C(v.label + "…", function () { pendingVerb = v.route; say(v.label + " what?", [], { aside: true }); }); });
   }
+  /* "That was for…": a request the door kept for Chat by a guess gets one chip under her answer, so the owner can correct the
+     commonest mistake too (ROUTER-REVIEW 11); it goes on the next answer she says and nowhere later */
+  var reroute = null;
+  function sendTo(text, to) {
+    var Rt = W.MeridianDoor, g = Rt.go(to, text), N = Rt.ROUTES[to].name;
+    say(!g.ok ? g.why : g.fills ? "Sent to " + N + ": it is filled in there, check it and start it." : "Opened " + N + ". It has no box for a typed request yet: pick what to do there.", [], { aside: true });
+  }
+  function elsewhere(text, not, chatToo) {
+    var Rt = W.MeridianDoor;
+    say("Where should it go?", Object.keys(Rt.ROUTES).filter(function (k) { return k !== not && (chatToo || k !== "chat"); }).map(function (k) {
+      return C(Rt.ROUTES[k].name, function () { Rt.learn(text, k); if (k === "chat") answer(text); else sendTo(text, k); });
+    }));
+  }
   function route(text, verb) {
     var Rt = W.MeridianDoor;
     Promise.resolve(Rt.pick(text, verb ? { route: verb } : null)).then(function (r) {
-      if (!r || r.route === "chat") { answer(text); return; }
+      if (!r || r.route === "chat") {
+        if (r && r.by !== "rule" && r.by !== "verb") reroute = { text: text, at: Date.now() };
+        answer(text); return;
+      }
       var R = Rt.ROUTES[r.route];
-      var send = function (to) { var g = Rt.go(to, text); say(g.ok ? "Sent to " + Rt.ROUTES[to].name + ": it is filled in there, check it and start it." : g.why, [], { aside: true }); };
       say("That is for " + R.name + ", which " + R.what + (r.why ? " (" + r.why + ")" : "") + ". Send it there?",
-        [C("Send it", function () { send(r.route); }, true), C("Somewhere else", function () {
-          say("Where should it go?", Object.keys(Rt.ROUTES).filter(function (k) { return k !== r.route; }).map(function (k) {
-            return C(Rt.ROUTES[k].name, function () { Rt.learn(text, k); if (k === "chat") answer(text); else send(k); });
-          }));
-        }), C("Just answer", function () { answer(text); })]);
+        [C("Send it", function () { sendTo(text, r.route); }, true), C("Somewhere else", function () { elsewhere(text, r.route, true); }), C("Just answer", function () { answer(text); })]);
     }, function () { answer(text); });
   }
   /* a question: a card that answers it, and Chat's model when it runs here (with the screen and the cards); otherwise said plainly */

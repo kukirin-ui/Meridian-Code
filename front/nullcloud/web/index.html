@@ -1850,12 +1850,13 @@ function ncInbox() {
   if (!window.MeridianBus || document.hidden) return;
   ncDoctorResults();
   /* NullCloud's cmd port: take the newest note, leave other kinds for whoever reads them */
-  const e = MeridianBus.inbox("cmd.nullcloud").filter(function (x) { return x.data && x.data.kind === "note" && (x.data.url || x.data.text); }).pop();
+  /* a note from Chat, or a request Aurora's front door sent here (route-task, voice/aurora meridian-door.js): filled in, never run */
+  const e = MeridianBus.inbox("cmd.nullcloud").filter(function (x) { return x.data && (x.data.kind === "note" || x.data.kind === "route-task") && (x.data.url || x.data.text); }).pop();
   if (!e) return;
   const m = e.data;
   MeridianBus.take("cmd.nullcloud", e.key);
   window.ncShared(m.url || m.text, m.subject || "");
-  toast("From " + (m.from === "chat" ? "Chat" : m.from || "another app") + ": " + String(m.url || m.text).slice(0, 60));
+  toast((m.kind === "route-task" ? "From Aurora: " : "From " + (m.from === "chat" ? "Chat" : m.from || "another app") + ": ") + String(m.url || m.text).slice(0, 60));
 }
 /* Core tells the page when shared data changed: Core work answers, or the inbox */
 document.addEventListener("visibilitychange", ncInbox);
