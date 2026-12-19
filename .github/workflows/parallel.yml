@@ -111,6 +111,7 @@ on:
       - 'phone/net-switch/**'
       - 'phone/termux-jobs/**'
       - 'third/sherpa-onnx/**'
+      - 'update/release/**'
       - 'update/setup/**'
       - 'voice/aurora/**'
       - 'voice/ears/**'

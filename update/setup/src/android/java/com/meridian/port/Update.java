@@ -27,7 +27,6 @@ import java.io.OutputStream;
 import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -178,7 +177,7 @@ public final class Update {
     String verify(File f, String pkg, String sha) {
         try {
             if (sha.length() != 64) return "the release has no checksum for it";
-            if (!sha.equals(hex(digest(new FileInputStream(f))))) return "the file does not match the release's checksum";
+            if (!meridian.update.release.ReleasePolicy.sha256FileMatches(f, sha)) return "the file does not match the release's checksum";   /* update/release: the one checksum rule */
             PackageManager pm = ctx.getPackageManager();
             PackageInfo pi = pm.getPackageArchiveInfo(f.getAbsolutePath(), Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES);
             if (pi == null) return "Android cannot read the file";
@@ -196,8 +195,7 @@ public final class Update {
         if (Build.VERSION.SDK_INT >= 28 && pi.signingInfo != null) s = pi.signingInfo.hasMultipleSigners() ? pi.signingInfo.getApkContentsSigners() : pi.signingInfo.getSigningCertificateHistory();
         else s = pi.signatures;
         if (s == null || s.length == 0) return null;
-        MessageDigest md = MessageDigest.getInstance("SHA-256");
-        return hex(md.digest(s[s.length - 1].toByteArray()));
+        return meridian.update.release.ReleasePolicy.sha256Hex(s[s.length - 1].toByteArray());
     }
 
     /* ---------------------------------------------------------------- install, one after another */
@@ -284,12 +282,6 @@ public final class Update {
             in.close(); return bo.toString("UTF-8");
         } finally { c.disconnect(); }
     }
-    static byte[] digest(InputStream in) throws Exception {
-        MessageDigest md = MessageDigest.getInstance("SHA-256"); byte[] b = new byte[1 << 16]; int n;
-        try { while ((n = in.read(b)) > 0) md.update(b, 0, n); } finally { in.close(); }
-        return md.digest();
-    }
-    static String hex(byte[] d) { StringBuilder s = new StringBuilder(); for (byte x : d) s.append(String.format("%02x", x & 255)); return s.toString(); }
 
     void emit(final String kind, final String json) {
         final WebView w = web.get(); if (w == null) return;

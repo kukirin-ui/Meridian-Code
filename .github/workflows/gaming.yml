@@ -91,6 +91,7 @@ on:
       - 'phone/termux-jobs/**'
       - 'third/qrcodegen/**'
       - 'third/sherpa-onnx/**'
+      - 'update/release/**'
       - 'update/setup/**'
       - 'voice/aurora/**'
       - 'voice/speak/**'

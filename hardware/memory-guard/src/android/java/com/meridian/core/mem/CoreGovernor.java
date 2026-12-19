@@ -55,6 +55,26 @@ public final class CoreGovernor {
         } catch (Throwable e) { android.util.Log.w("core.governor", "the network was not read", e); }
         p.bigCores = Math.max(2, Math.round(Runtime.getRuntime().availableProcessors() * 0.4f));
         G.phone(p);
+        trend(c, p);
+    }
+
+    /* a lasting shift, not a spike (kernel/detector: EWMA baseline and two-sided CUSUM, one signal per shift): the phone's
+       heat and what other apps take, written to the Journal so a slow change is seen before it becomes a problem */
+    private static final meridian.kernel.detector.Detector HEAT = new meridian.kernel.detector.Detector(), OTHERS = new meridian.kernel.detector.Detector();
+    private static volatile String trend = "";
+    private static long lastTrendAt;
+    public static String trend() { return trend; }
+    private static synchronized void trend(Context c, Governor.Phone p) {
+        long now = System.currentTimeMillis();
+        if (now - lastTrendAt < 15_000L) return;   /* one sample per 15 s at most, however often the Governor is asked */
+        lastTrendAt = now;
+        int h = p.tempC > 0 ? HEAT.add(p.tempC) : 0, o = p.ramTotalMb > 0 ? OTHERS.add(p.ramUsedByOthersMb) : 0;
+        if (h != 0) note(c, "heat", (h > 0 ? "The phone has been getting warmer and stays warmer: " : "The phone has cooled down and stays cooler: ") + String.format(java.util.Locale.ROOT, "%.0f °C (it was about %.0f °C)", p.tempC, HEAT.mean()));
+        if (o != 0) note(c, "other-apps", (o > 0 ? "Other apps take more memory and keep it: " : "Other apps take less memory now: ") + (p.ramUsedByOthersMb / 1024) + " GB (it was about " + Math.round(OTHERS.mean() / 1024) + " GB)");
+    }
+    private static void note(Context c, String what, String words) {
+        trend = words;
+        com.meridian.core.ledger.CoreJournal.write(c, meridian.core.ledger.Journal.NOTE, "governor " + what, null, "shift", words, null);
     }
 
     /** a heavy job asks for its share; the phone is read first */

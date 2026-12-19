@@ -1594,7 +1594,9 @@
     "bus/ports",
     "core/work",
     "care/survival",
-    "care/pulse"
+    "care/pulse",
+    "kernel/detector",
+    "core/ledger"
    ],
    "category": "sensors",
    "probe": "com.meridian.core.mem.GovernorProbe"
@@ -2789,7 +2791,8 @@
     "core/settings",
     "core/work",
     "bus/ports",
-    "care/pulse"
+    "care/pulse",
+    "update/release"
    ],
    "category": "power",
    "probe": "com.meridian.core.setup.SetupProbe"
@@ -3927,6 +3930,14 @@
    "care/pulse"
   ],
   [
+   "hardware/memory-guard",
+   "kernel/detector"
+  ],
+  [
+   "hardware/memory-guard",
+   "core/ledger"
+  ],
+  [
    "hardware/platform",
    "kernel/json"
   ],
@@ -4333,6 +4344,10 @@
   [
    "update/setup",
    "care/pulse"
+  ],
+  [
+   "update/setup",
+   "update/release"
   ],
   [
    "voice/aurora",

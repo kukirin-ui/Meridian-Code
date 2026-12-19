@@ -16,6 +16,8 @@ public final class GovernorProbe implements Probe {
     @Override public List<Fact.Draft> look() {
         CoreGovernor.readPhone(c);
         CoreGovernor.governor().tick(System.currentTimeMillis());
-        return CoreGovernor.governor().facts();
+        List<Fact.Draft> out = new java.util.ArrayList<>(CoreGovernor.governor().facts());
+        if (!CoreGovernor.trend().isEmpty()) out.add(Fact.ok("trend", CoreGovernor.trend()).evidence("kernel/detector: a lasting shift, not a spike"));
+        return out;
     }
 }

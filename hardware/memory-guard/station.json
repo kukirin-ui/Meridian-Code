@@ -11,7 +11,9 @@
   "bus/ports",
   "core/work",
   "care/survival",
-  "care/pulse"
+  "care/pulse",
+  "kernel/detector",
+  "core/ledger"
  ],
  "web_after": [
   "front/chat-kit",
