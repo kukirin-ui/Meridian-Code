@@ -1,5 +1,7 @@
 # Career Library: rules
 
+## Its own
+
 1. A package is rejected unless its profession, competencies, and source references validate.
    Checked by: `node tools/check/test_stations.js library/career`.
 2. Competency IDs are stable and unique within a package; every prerequisite resolves.
