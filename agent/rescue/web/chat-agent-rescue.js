@@ -65,10 +65,11 @@ function jobRun(cmd, polls) {
     const j = jobStart(cmd);
     if (!j.id) { resolve({ done: false, out: termuxWhy(j.r), code: "?" }); return; }
     let n = 0;
-    const t = setInterval(function () {
+    const cap = Math.max(1, Math.ceil((polls || 240) / 2));
+    const t = window.MeridianClock.every(1, function () {
       n++; const st = jobStatusOf(j.id);
-      if ((!st || !st.done) && n < (polls || 240)) return;
-      clearInterval(t);
+      if ((!st || !st.done) && n < cap) return;
+      t.stop();
       if (!st || !st.done) jobCancel(j.id);
       const out = st && st.done ? String(st.out || "").slice(-6000) : "(no answer from Termux after 2 minutes)";
       const code = st && st.code != null ? st.code : "?";
@@ -78,7 +79,7 @@ function jobRun(cmd, polls) {
         return;
       }
       resolve({ done: !!(st && st.done), out: out, code: code });
-    }, 500);
+    }, { name: "agent.rescue", hidden: true });
   });
 }
 /* 1: the failed turn goes to the teacher; true when the teacher's fix ran and passed (it then continues the chain) */

@@ -1153,9 +1153,9 @@ if __name__ == "__main__":
         if (!J || typeof J.model !== "function") return Promise.resolve({ ok: false, why: "meridian-jobs.js is not in this page" });
         if (!J.available()) return Promise.resolve({ ok: false, why: "Meridian Core is needed (install or open Core)" });
         var id = "", o = opts || {};
-        var t = o.cancel ? setInterval(function () { if (o.cancel.now() && id) { J.cancel(id); clearInterval(t); } }, 500) : 0;
+        var t = o.cancel ? W.MeridianClock.every(1, function () { if (o.cancel.now() && id) { J.cancel(id); t.stop(); } }, { name: "coder.cancel" }) : 0;
         return J.model(job, "/v1/chat/completions", body, { prefix: "cd", timeoutMs: o.timeoutMs, onStart: function (x) { id = x; } }).then(function (r) {
-          if (t) clearInterval(t);
+          if (t && t.stop) t.stop();
           if (!r.ok) return { ok: false, why: r.err || "the model did not answer", code: r.code, route: r.route };
           var w = J.words(r.text);
           return w ? { ok: true, text: w, route: r.route, ms: r.ms } : { ok: false, why: "the model sent an empty answer", route: r.route };

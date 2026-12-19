@@ -11,18 +11,17 @@ ok(/finally\s*\{\s*if\s*\(turnStarted\)\s*\{\s*if\s*\(turnUserSaved\s*&&\s*stamp
 ok(/turnStarted\s*=\s*false/.test(source) && /busy\s*=\s*true;\s*turnStarted\s*=\s*true;/.test(source), "an early duplicate-send return cannot clear media owned by the active turn");
 ok(/catch\s*\(error\)\s*\{\s*recoverTurnFailure\(error, mediaRoom, turnAttachments, turnUserSaved\);\s*\}\s*finally/.test(source),
   "sendMessage catches rejected async stages before its media-finally block");
-a.run("window.__guardStops = 0; window.__cleared = []; window.__painted = 0;"
+a.run("window.__guardStops = 0; window.__stopped = 0; window.__painted = 0;"
   + "MeridianPage.stub('chat.phonepage', { guardStop: function () { window.__guardStops++; } });"
-  + "clearInterval = function (id) { window.__cleared.push(id); };"
   + "paint = function () { window.__painted++; };"
   + "window.__room = { id: 'failure-room', updated: 0, messages: [{ role: 'user', content: 'test' }] }; pendingAtt = []; draft = 'kept draft'; window.__toasts = []; toast = function (m) { window.__toasts.push(m); };"
   + "busy = true; live = { id: 'job-1', text: 'partial', status: 'answering' };"
   + "turnPayload = { text: 'private context', images: [] }; webBusy = true;"
-  + "turnTimer = 71; turnStart = 100; meAuto = 'pending'; buildAsk = 'pending'; turnLine1 = {}; turnLine2 = {}; turnRoute = {}; turnSteps = [1]; meshTurnLevel = 3; pendingFacts = 'pending'; userStop = true;");
+  + "turnTimer = { stop: function () { window.__stopped++; } }; turnStart = 100; meAuto = 'pending'; buildAsk = 'pending'; turnLine1 = {}; turnLine2 = {}; turnRoute = {}; turnSteps = [1]; meshTurnLevel = 3; pendingFacts = 'pending'; userStop = true;");
 a.run("recoverTurnFailure(new Error('provider secret / raw bridge detail'), window.__room, [], true);");
 ok(a.run("busy === false && live === null && turnPayload === null && webBusy === false"),
   "a rejected turn releases busy/live/payload/web state");
-ok(a.run("turnTimer === 0 && turnStart === 0 && window.__cleared.indexOf(71) >= 0 && turnLine1 === null && turnLine2 === null && turnRoute === null && turnSteps.length === 0 && meshTurnLevel === 0 && pendingFacts === '' && userStop === false"),
+ok(a.run("turnTimer === 0 && turnStart === 0 && window.__stopped === 1 && turnLine1 === null && turnLine2 === null && turnRoute === null && turnSteps.length === 0 && meshTurnLevel === 0 && pendingFacts === '' && userStop === false"),
   "the turn timer is stopped and reset");
 ok(a.run("window.__guardStops === 1"), "the phone heat guard is stopped");
 ok(a.run("window.__room.messages.length === 2 && window.__room.messages[1].role === 'assistant'"),

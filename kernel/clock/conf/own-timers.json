@@ -1,10 +1,6 @@
 {
  "_doc": "Page files that still keep their own setInterval instead of riding the page's one clock (kernel/clock). Only ever shrinks: move a file's timers to MeridianClock.every and run python3 tools/check/clockuse.py --list.",
  "files": {
-  "agent/actions/web/chat-agent-actions.js": 2,
-  "agent/coder/web/meridian-coder.js": 1,
-  "agent/rescue/web/chat-agent-rescue.js": 1,
-  "agent/turn/web/chat-agent-turn.js": 1,
   "bus/ports/web/core-telemetry.js": 2,
   "engine/search-index/web/embedding-search.js": 1,
   "engine/stop-port/web/chat-engine-stop-port.js": 1,

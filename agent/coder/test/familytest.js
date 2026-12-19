@@ -7,6 +7,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process");
 globalThis.window = globalThis;
+require(path.join(__dirname, "..", "..", "..", "kernel", "clock", "web", "meridian-clock.js"));
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 700) : "")); if (!c) fails++; };
 const R = (p) => path.join(__dirname, "..", "..", "..", p);

@@ -158,14 +158,14 @@ function toolExec(cmd, stop) {
   if (!j || !j.id) return Promise.resolve({ started: false, stopped: false, code: null, out: "", why: typeof termuxWhy === "function" ? (termuxWhy(j && j.r) || "Termux did not take the job") : "Termux did not take the job" });
   return new Promise(function (resolve) {
     let n = 0;
-    const t = setInterval(function () {
+    const t = window.MeridianClock.every(1, function () {
       n++;
       const halt = userStop || (typeof stop === "function" && stop());
-      if (halt) { clearInterval(t); jobCancel(j.id); resolve({ started: true, stopped: true, code: 143, out: "", why: "Stopped by you." }); return; }
+      if (halt) { t.stop(); jobCancel(j.id); resolve({ started: true, stopped: true, code: 143, out: "", why: "Stopped by you." }); return; }
       const st = jobStatusOf(j.id);
-      if (st && st.lost) { clearInterval(t); resolve({ started: false, stopped: false, code: null, out: "", why: "That job is no longer running in this chat." }); return; }
-      if ((!st || !st.done) && n < 240) return;
-      clearInterval(t);
+      if (st && st.lost) { t.stop(); resolve({ started: false, stopped: false, code: null, out: "", why: "That job is no longer running in this chat." }); return; }
+      if ((!st || !st.done) && n < 120) return;
+      t.stop();
       if (!st || !st.done) { jobCancel(j.id); resolve({ started: false, stopped: false, code: null, out: "", why: "Termux did not answer within 2 minutes" }); return; }
       if (st.stopped) { resolve({ started: true, stopped: true, code: st.code, out: String(st.out || "").slice(-6000), why: "Stopped by you." }); return; }
       const raw = String(st.out || "");
@@ -174,7 +174,7 @@ function toolExec(cmd, stop) {
         return;
       }
       resolve({ started: true, stopped: false, code: st.code, out: raw.slice(-6000), why: "" });
-    }, 500);
+    }, { name: "agent.tool", hidden: true });
   });
 }
 function safeTermux(reply) {
@@ -203,10 +203,10 @@ function runTermux(job, auto) {
     const j = jobStart(cmd);
     if (!j.id) { toast(termuxWhy(j.r)); return; }
     toast("Running in Termux…"); let n = 0;
-    const t = setInterval(function () {
+    const t = window.MeridianClock.every(1, function () {
       n++; const st = jobStatusOf(j.id);
-      if ((!st || !st.done) && n < 240) return;
-      clearInterval(t);
+      if ((!st || !st.done) && n < 120) return;
+      t.stop();
       if (!st || !st.done) jobCancel(j.id);
       const out = st && st.done ? String(st.out || "").slice(-6000) : "(no answer from Termux after 2 minutes)";
       const code = st && st.code != null ? st.code : "?";
@@ -226,7 +226,7 @@ function runTermux(job, auto) {
       /* Teacher on failure: only in Me mode (its fix runs without a tap, under the same holds) and for an answer that is a row */
       if (!passed && row && X.me && X.teacher && teacherSeat()) chatCall("rescue", row, label, out, code).then(function (r) { if (!r || !r.ok) normal(r && r.why); });
       else normal("");
-    }, 500);
+    }, { name: "agent.run", hidden: true });
   });
 }
 function buildJob(reply) {
