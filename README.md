@@ -77,3 +77,12 @@ A successful static audit or JVM test is not a full product sign-off. See [docs/
 ## Project status
 
 This repository is actively developed. Treat feature presence, station state, test evidence, successful APK builds and physical-device verification as distinct claims. The inventory and audit documents state the evidence available for each area.
+
+## License
+
+Meridian is free software under the GNU General Public License version 3 ([LICENSE](LICENSE)). Anyone may use,
+study, change and share it; a version that is passed on must stay under the same licence, with its source.
+
+Designed and directed by Alen Požun, and written with AI coding agents, as each commit's `Co-Authored-By` line
+records. Other people's code in the apps keeps its own licence: see [NOTICE](NOTICE), and Settings › Licences in
+every app. Contact: kalyx.solutions@proton.me.

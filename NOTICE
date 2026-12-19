@@ -1,0 +1,44 @@
+Meridian
+Copyright (C) 2026 Alen Požun
+
+Meridian is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License version 3 as published by the Free Software Foundation (see LICENSE). It is distributed WITHOUT ANY
+WARRANTY; see the GNU General Public License for details.
+
+Meridian was designed and directed by Alen Požun and written with AI coding agents (Claude by Anthropic, Grok by
+xAI and others), as each commit's Co-Authored-By line records.
+
+The parts below are other people's work. They keep their own licences, which allow their use in a GPL-3.0
+project. A file that carries its own SPDX-License-Identifier header is under that licence.
+
+In this repository (vendored source)
+- QR Code generator (Project Nayuki) - MIT - third/qrcodegen/ (licence: third/qrcodegen/conf/LICENSE)
+- sherpa-onnx Kotlin/Java API (k2-fsa) - Apache-2.0 - third/sherpa-onnx/src/android/java/com/k2fsa/
+  (licence: its LICENSE file there)
+- libadb-android (Muntashir Al-Islam and contributors) - GPL-3.0-or-later OR Apache-2.0, some files also
+  BSD-3-Clause - phone/elevation/src/android/java/io/github/muntashirakon/adb/ (notices:
+  phone/elevation/conf/third_party/). One change: pairing uses Meridian's BoringSSL SPAKE2 JNI.
+- Theme palettes and icon sets, generated into third/themes/ with their credits: Catppuccin, Dracula, Nord,
+  Rose Pine, Everforest, Kanagawa, Solarized, One Dark, Gruvbox (MIT); Tokyo Night (Apache-2.0); Lucide (ISC);
+  Tabler Icons, Phosphor (MIT)
+- Secret shapes in core/secrets/conf/secret-rules.json are adapted from gitleaks (MIT)
+
+Built into the apps from upstream source or packages (not stored here)
+- AndroidX, Jetpack Compose, Conscrypt - Apache-2.0
+- Bouncy Castle - Bouncy Castle Licence (MIT style)
+- BoringSSL - its own open-source licences
+- Apache Commons Compress - Apache-2.0
+- Bergamot translator (Mozilla) - MPL-2.0; inside it Marian NMT, SentencePiece, ruy, ssplit-cpp, PCRE2, simd_utils -
+  MIT, Apache-2.0, BSD-3-Clause
+- sherpa-onnx native library - Apache-2.0; ONNX Runtime - MIT
+- Rust crates listed in native/Cargo.lock - MIT or Apache-2.0
+- Source Serif font - SIL Open Font License 1.1
+
+Downloaded on the phone only when the owner says yes (not stored here)
+- llama.cpp (model servers) - MIT
+- Firefox Translations models, Croatian and English - MPL-2.0
+- Kokoro-82M, Streaming Zipformer, keyword spotter (k2-fsa) - Apache-2.0; Silero VAD - MIT
+- Qwen3-Embedding-0.6B, Qwen3.5-4B (Alibaba Qwen) - Apache-2.0
+- Open English WordNet - CC BY 4.0
+
+The full list with each licence text is in every app: front/shell/web/meridian-licenses.js (Settings > Licences).
