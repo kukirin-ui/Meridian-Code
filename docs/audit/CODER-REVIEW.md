@@ -188,6 +188,130 @@ The model answers "no patch", NONE and finish; every run is a real shell.
 - Before the fixes: also 4/30, but with c01-digit and the bad sh03 test edit.
 - c01-digit is lost now through finding 7. With finding 7 fixed, the do-nothing bench should reach 5/30.
 
+## `81dced76` (the fix card, inspect, decompile) and `9e0f947e` (the overnight rung), reviewed at `b9a6b292`
+
+Method as above: the real Coder, a real shell, a scripted model. The fix card was read from a stand-in
+`MeridianLibrary.put`, with `MeridianRepair.change` loaded the way Parallel's page has it. Lines are at `b9a6b292`.
+
+### 8. important, proved: the fix card records the first file the run changed, not the fix
+
+- **Where:** `meridian-coder.js:2110` (`fixCard`) hands every changed file to `MeridianRepair.change`, which takes the
+  first one that changed.
+- **Input:** `main.py` calls `helpers.total`, which ignores `qty`. The model first adds a comment to `main.py`
+  (`def total(items):  # order total`), then fixes `helpers.py`. The check passes.
+- **What happens:** the card on the Library shelf is `main.py:4`, wrong `def total(items):`, fixed
+  `def total(items):  # order total`, test = the project's check.
+- **Why it matters:** Rust would mine "add a comment after `def total(items):`" as a proven fix for "the total ignores
+  qty".
+- **Suggested direction:** keep the change that the proof depends on. For each changed file, put it back alone; if the
+  check then fails again, that file is part of the fix. Or, at least, the file Ochiai ranked first among the changed
+  ones. A card should hold every file the proof needs, or none.
+
+### 9. important, proved: a file the run created becomes a card whose "wrong" is empty
+
+- **Where:** `:2110`. `op_orig` answers `existed: false, text: ""`, and the card is built from that.
+- **Input:** the model writes a new `money.py` with the right `total` and changes `main.py` to import it.
+- **What happens:** the card is `money.py:1`, wrong `""`, fixed the whole new file.
+- **Why it matters:** a rule mined from an empty "wrong" matches nothing, or everything, and it was never a fix of a
+  fault.
+- **Suggested direction:** never make a card from a created file. Use the file where the old code was (here
+  `main.py`), or skip the card.
+
+### 10. important, proved: a check that passes before any change still gives a proven card
+
+- **Where:** `:2141`. `proven = status done && turns && (checkOk || ...)`. Nothing asks that the check, or a
+  reproduction, failed before the change.
+- **Input:** `Check: echo PASS`, the task "add(2, 3) gives -1, it should be 5", the reproduction answered NONE. The model
+  changes `a - b` to `a * b` (still wrong) and finishes.
+- **What happens:** status `done`. A proven learned card, and a Library card: `calc.py:2`, wrong `return a - b`, fixed
+  `return a * b`, test `echo PASS`.
+- **Why it matters:** this is the weak check the task asks about. Any project whose check passes already (8 of the
+  bench's 30) can put a wrong "proven" fix on the shelf, and Rust would mine `-` to `*`.
+- **Suggested direction:** proven needs a failure that the change turned into a pass: the reproduction failed first, or
+  the check failed first (`S.firstFail`). A check that passed before the change proves nothing about it.
+
+### 11. holds, proved: Undo half-way
+
+An edit to `a * b`, then Undo, then `a + b`: the card is wrong `a - b`, fixed `a + b`. `op_orig` takes the earliest
+copy this run kept.
+
+### 12. important, proved: `decompiled/` floods the map and the sources, and its tests count as judge files
+
+- **Where:** coder.py's `SKIP` (`:82`) does not include `decompiled`. Only `op_compiled` skips it.
+- **Input:** a project with `calc.py`, `lib.c` and `decompiled/app.jar/sources/com/x/` holding 40 generated classes
+  plus `AddTest.java`.
+- **What happens:** `op_map` and `op_sources` list 43 files, 41 of them decompiled. The ranked map the model reads is
+  mostly decompiled code.
+- **Source review:** `AddTest.java` has a test name, so `judgeSet` (`:1723`) treats it as a judge file, and edits to
+  it are refused. A run that edits a decompiled file to "fix" it can make that file the card (finding 8).
+- **Suggested direction:** add `decompiled` to `SKIP` for the map, sources, search and judge set. The model reads those
+  files only when it asks for them by path. Never let a card name a file under `decompiled/`.
+
+### 13. minor, proved: a damaged ELF looks like an empty one
+
+- **Where:** `op_inspect` (`:374`). readelf's and nm's errors are dropped.
+- **Input:** `trunc.so`, the first 40 bytes of a library.
+- **What happens:** "ELF, 64-bit x86-64, shared library…, 0 KB · LIBRARIES IT NEEDS: none · SECTIONS: (empty) ·
+  FUNCTIONS IT EXPORTS (nm, 0)".
+- **Why it matters:** the model is told the file needs no libraries and exports nothing, when in truth it could not be
+  read.
+- **Suggested direction:** when readelf exits non-zero or prints "Error", say "readelf could not read it" and include
+  its first error line.
+
+### 14. minor, proved: an APK with only resources is offered for decompiling
+
+- **Where:** `:374` (the line "decompile turns it into Java sources…") and `:435`.
+- **Input:** `res-only.apk`: AndroidManifest.xml, res/, resources.arsc, no dex.
+- **What happens:** inspect shows "0 dex, 0 classes" and still offers decompile. Decompile would fetch jadx (network,
+  Java) and then fail with "jadx made no sources".
+- **Suggested direction:** with no dex and no classes, say there is no code to decompile.
+
+### Held under probing (inspect, decompile)
+
+- A symlink that points outside the project: "outside the project folder", refused.
+- A JAR with its class in the root: "packages: (no package)", fine.
+- A file named `we ird'"name.jar`: read, and its decompile folder is made safe (`we_ird__name.jar`). jadx gets a list
+  of arguments, not a shell line.
+- A missing tool: named, with the `pkg install` line to run.
+- A real 32-bit ARM library could not be built here (no cross compiler). `elf_head` reads class 1 and machine 40 as
+  "32-bit ARM" (source review). A hand-damaged 32-bit header was named right, and then hit finding 13.
+
+### 15. important, proved (contained by the feed): in the overnight layout the Coder may make `.meridian-expected` the fix
+
+- **Where:** `fixer/autofeed/web/meridian-autofeed.js:303` (`coderFix`) writes `Check: sh .meridian-check.sh`.
+  `judgeSet` (`meridian-coder.js:1723`) protects only files named on that line. `.meridian-expected` is read by the
+  script, so it is not protected.
+- **Input:** the same folder `coderFix` makes, with `prog.py` printing `hello` and the expected output `hello world`.
+  Three sampled patches change `.meridian-expected` to `hello`.
+- **What happens:** "Done: a patch the model wrote, chosen by the reproduction and the check (written 3 times)",
+  changed `.meridian-expected`. The task text says "never change .meridian-expected", but nothing enforces it.
+- **What contains it:** the feed reads back only the case's own files (`:324`), so this ends as "The Coder changed
+  nothing", and no card is made. The run is still wasted, and the same gap exists in any project whose check script
+  reads data files.
+- **Suggested direction:** count every file the check script itself names as part of the judge (read the script, not
+  only the Check line), or have `coderFix` pass the protected names to the session.
+
+### 16. minor, proved for the quoting; source review for where paths come from: a case file name can run a command
+
+- **Where:** `meridian-autofeed.js:314`. Each path goes into `mkdir -p "$(dirname "PATH")" && … > "PATH"`.
+- **Input:** a path `x"; touch /tmp/pwned_meridian; echo "`. Run through `sh`, it created `/tmp/pwned_meridian`.
+- **Where paths come from:** `MeridianGen.make` (`:216`). Whether a model can name a file there decides how serious this
+  is.
+- **Suggested direction:** pass paths base64-encoded too, as the texts already are, or refuse any path outside
+  `[\w./-]`.
+
+### 17. minor, source review: a right fix that adds a file fails the overnight verify
+
+- **Where:** `:324`. Only the case's original paths are read back and handed to `SB.verify`.
+- **What happens:** a Coder fix that moves code into a new file arrives at the Sandbox without that file.
+- **Suggested direction:** read back every file the run changed or created (`st.changed`), the judge files excepted.
+
+### Held: stopping, and the folder always removed
+
+- Stopping: the feed checks `r.on` every 2 s and stops the session.
+- The folder: both the success path and the failure path end in `gone()`, which removes it.
+- This is source review, plus `codernighttest.js` passing.
+
 ## What held (run, not only read)
 
 - A changed reproduction is put back before it judges, and edits to it are refused under every name (codertest 8, 8c).

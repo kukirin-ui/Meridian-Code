@@ -167,6 +167,95 @@ Then the half of `d61d25f3` the review above had not covered: `meridian-aurora.j
 - **Suggested direction:** fixing finding 1 needs this line too. Let the door decide, and let Aurora ask it for every
   text that is not a greeting or a reply to her own question.
 
+## Recheck at `85c1b311` (the fixes), reviewed at `b9a6b292`
+
+`node tools/bench/router/score.js`, offline (no Core, the door's word guess):
+`routed 103/120 (codegen 10/15, forge 15/15, coder 15/15, fixer 14/15, lab 14/15, media 11/15, web 13/15, chat 11/15) ·
+by rule 38, embed 0, model 0, words 70, default 12 · median 1 ms` (73/120 before). doortest: 6 files, 0 failed;
+scoretest passed.
+
+### Findings 1 to 12, rerun with the same inputs
+
+- **1 fixed.** No verb gate. A plain question still stays Chat's without any model (`plainQuestion`).
+- **2 fixed.** 14 of 15 pasted errors are now Fixer's by rule. The 15th is finding 14 below.
+- **3 fixed.** "make an android app like the one on https://example.com/app" goes to Lab by rule. "fix my project,
+  the docs are at https://example.com/docs" is no longer NullCloud's.
+- **4 fixed:** "draw an icon for my apk" and "what is an apk file" no longer go to Lab, and "explain what ./configure
+  does" is a plain question. One new case of the same kind is finding 16 below.
+- **5 fixed.** After one correction the next pick makes 2 embedding calls (the learned example and the query), not 14.
+- **6 open.** Corrections are still kept per app.
+- **7 fixed.** The query carries Qwen3-Embedding's instruction (source review).
+- **8 open, but measurable now:** `score.js --embed-url URL --sweep` exists. The owner's phone run decides the
+  threshold.
+- **9 fixed.** NullCloud reads `route-task` (`front/nullcloud/web/index.html:1853`).
+- **10 fixed for Fixer and Media.** The Lab is opened but not filled, and says so (`fills: false`).
+- **11 fixed.** The "That was for…" chip.
+- **12 fixed.** Aurora no longer gates.
+
+### A plain question and small talk
+
+Proved with a stand-in Core that counts calls:
+
+- "what is a binary tree", "why is the sky blue", "što je api", "šta je rekurzija", "zašto nebo plavo" and
+  "kako radi ram" were all Chat by `default`, with no embedding and no model.
+- "hi", "thanks", "hvala" and "good morning aurora!" were Chat by rule.
+- Finding 15 below covers the small talk that still reaches the embedding.
+
+### The 17 held-out requests that still go wrong offline, and why
+
+15 of the 17 are the word guess, which only runs without Core. Its overlap counts favour long, common words:
+
+- **codegen → lab (3):** "create a script that checks if a website is up and pings me", "one page site for a pizza
+  place…", "isprogramiraj mi štopericu za mobitel kao web stranicu". The words "phone" and "app" pull to Lab.
+- **media → codegen, lab, forge (4):** "draw a fox sitting on the moon", "create a logo for my coffee stand…",
+  "ilustracija lisice…", "treba mi pozadina za mobitel…".
+- **chat → web or coder (4):** "say something funny", "how do i write a for loop in python", "koliko je sati u
+  tokiju sad", "daj mi ideju za večeru".
+- **The rest:** codegen → chat "write a tiny game…", codegen → media "napravi kviz u htmlu…", lab → coder "install
+  the app i made and run its ui tests", web → coder "find the opening hours on https://example.com/museum" ("find" is
+  not a reading word).
+
+These will look different with the embedding model; only the phone run can say. Two are not the word guess, and
+both are rules: findings 13 and 14.
+
+### 13. important, proved: Croatian words that start or end with č, ć, š, ž or đ never match the door's word lists
+
+- **Where:** `meridian-door.js:248-252` (`WORK`, `ASK`, `WEBASK` …). They use `\b` without the `u` flag. In
+  JavaScript, `\b` only knows ASCII letters, so there is no word boundary next to `š` or `ž`.
+- **Input:**
+  - `wantsWork("želim skriptu")` is false.
+  - "što piše na example.com/upute": `WEBASK` misses "što piše", so the link is not taken as a request to read. Then
+    `plainQuestion` sends it to Chat by `default`.
+  - "hoću", "želim", "šta", "što piše", "pročitaj"… a word list with them in it does not see them where they start or
+    end the word.
+- **Why it matters:** the owner speaks Croatian. Both held-out web requests that start with "što" fail this way.
+- **Suggested direction:** use the `u` flag and letter lookarounds instead of `\b`:
+  `(?<![\p{L}\p{N}])(...)(?![\p{L}\p{N}])`, on every list in the file.
+
+### 14. important, proved: code with its error, asked as a question, goes to Chat
+
+- **Where:** `:375`. `plainQuestion` runs before meaning, and `pastedError` only knows `Name(Error|Exception)` and
+  tracebacks.
+- **Input:** "zašto mi javlja undefined is not a function kod arr.mapp(x => x)".
+- **What happens:** Chat by `default`, "a plain question". The Fixer never sees it.
+- **Suggested direction:** a question that holds code (`CODEISH`) is not plain. Let it go to meaning, and add JS
+  runtime messages ("is not a function", "is not defined", "Cannot read properties") to `pastedError`.
+
+### 15. minor, proved: short small talk outside the list reaches the embedding, and then the model
+
+- **Where:** `:249` and `:255`. `SMALL` is an exact list, matched only for the whole text.
+- **Input:** "thanks a lot", "hvala ti puno", "ok thanks", "lol", "👍". Each one made an embedding call, and with an
+  unsure score a model call.
+- **Suggested direction:** treat any text of up to three words with no work word as small talk, or allow `SMALL`
+  followed by up to two more words.
+
+### 16. minor, proved: "android apps" in a web request is the Lab's by rule
+
+- **Where:** `:273`. `android app\w*` together with "make" matches.
+- **Input:** "make a website that lists the best android apps" goes to Lab by rule.
+- **Suggested direction:** count it for the Lab only when the Android app is the thing being made, for example with no
+  other made thing ("website", "page", "script") before it.
+
 ## What held
 
 - `doortest.js` passes with the 384 examples (6 station test files, 0 failed).
