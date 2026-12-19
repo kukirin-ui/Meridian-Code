@@ -97,7 +97,7 @@ what Android and Termux give: jobs in Termux, the elevated helper, apps, files, 
 |---|---|---|---|---|
 | `phone/apps` Apps | Core | built | what Android and Termux give: apps. | `front/shell` |
 | `phone/device-actions` Device actions | Core | built | what Android and Termux give: device actions. | nothing |
-| `phone/elevation` Elevation | Core | built | Shell rights for the family without root: Core pairs with the phone's own wireless debugging once, starts a helper process as the shell user and gives family apps a guarded Binder API (run, force-stop, dumpsys, settings, game mode, app priority). | `kernel/tasks` |
+| `phone/elevation` Elevation | Core | built | Shell rights for the family without root: Core pairs with the phone's own wireless debugging once, starts a helper process as the shell user and gives family apps a guarded Binder API (run, force-stop, dumpsys, settings, game mode, app priority). | `kernel/tasks`, `care/pulse` |
 | `phone/files` Files | Core | built | Android/Termux file operations and bounded attachment picker/reader for Chat; attachments are delivered to the page only while the owning bridge remains alive. | `phone/termux-jobs` |
 | `phone/net-switch` Net switch | Core | built | Android internet switch and shared DNS-pinned public HTTPS transport; rejects non-public address ranges and preserves end-to-end TLS. | `bus/ports` |
 | `phone/termux-jobs` Termux jobs | Core | built | Every Termux job by number: queued by priority, started when a slot is free, its answer routed back to that job only, stopped only by its owner or its own time limit. No caller ever waits on, reads or stops another caller's job. | nothing |
