@@ -170,7 +170,7 @@ function watchSay(what, level) { try { if (MeridianPage.need("shell.watch")) Mer
    X (mchat-v17: projects, instructions, memory, files, prompts, skills, the local mesh).
    paint() draws everything from state; bind() wires the drawn page. Native calls in: window.__meridianEvent,
    __meridianData, __coreAsync, meridianLinked, meridianMesh, mFamilyPrefsPull.
-   All rights reserved. */
+   Meridian is free software under the GNU GPL v3 (LICENSE). */
 const BUILD = { private: false, appName: "Meridian Chat", pkg: "com.meridian.chat" };
 const PREFS_KEY = "m-prefs";
 const FAMILY_SYNC_KEYS = ["theme", "lang", "motion", "haptics", "notices", "refresh"];   /* family settings sync (Core first, else peers) */
