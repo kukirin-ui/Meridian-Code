@@ -75,6 +75,7 @@ public final class MeridianSetup {
     static void set(Context c, String id, String st, String detail, Double progress) {
         synchronized (state) { try { step(id).put("state", st).put("detail", detail == null ? JSONObject.NULL : detail).put("progress", progress == null ? JSONObject.NULL : progress); } catch (Exception ignored) { } }
         publish(c);
+        SetupReporter.step(c, id, st, detail);   /* the recorder: setup/record.log, and the report when the run ends */
     }
     static void set(Context c, String id, String st) { set(c, id, st, null, null); }
 
@@ -108,7 +109,7 @@ public final class MeridianSetup {
         synchronized (MeridianSetup.class) { if (running) return; running = true; }
         new Thread(() -> {
             try { run(c); }
-            catch (Throwable t) { synchronized (state) { try { state.put("error", t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()); } catch (Exception ignored) { } } publish(c); }
+            catch (Throwable t) { synchronized (state) { try { state.put("error", t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()); } catch (Exception ignored) { } } publish(c); SetupReporter.note(c, "setup stopped: " + t); }
             finally { running = false; }
         }, "meridian-setup").start();
     }
@@ -194,8 +195,10 @@ public final class MeridianSetup {
             JSONObject d = work(c, id);
             if (d == null || "running".equals(d.optString("state"))) continue;
             noteExternal(c, d);
+            SetupReporter.job(c, id, d, waitMs);
             return d;
         }
+        SetupReporter.job(c, id, null, waitMs);
         return new JSONObject();
     }
     /** externalApps from the job's answer: off only when Termux said allow-external-apps, on when the job actually ran */
