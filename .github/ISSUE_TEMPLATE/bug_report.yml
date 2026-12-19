@@ -1,0 +1,45 @@
+name: Bug report
+description: Something does not work
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: input
+    id: app
+    attributes:
+      label: App and version
+      placeholder: "Meridian Core 4.0.3"
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: "Samsung Galaxy, Android 14"
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What was expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: How to make it happen again
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Setup report
+      description: From Download/Meridian if this is about setup
+    validations:
+      required: false
