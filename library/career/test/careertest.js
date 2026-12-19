@@ -45,4 +45,20 @@ assert.strictEqual(published.published, 2);
 assert.strictEqual(writes[0].kind, "skill");
 assert.strictEqual(writes[0].trust, "SOURCE");
 assert.strictEqual(writes[1].trust, "UNVERIFIED");
-console.log("Career Library: 11 assertions passed");
+ctx.MeridianMind = { query: (q, opts) => ({ ok: true, hits: [
+  { title: "Android Developer — Kotlin", trust: "SOURCE", text: "Package: SOFTWARE.ANDROID_DEVELOPER@1.0.0\\nCompetency ID: SOFTWARE.ANDROID_DEVELOPER.KOTLIN" },
+  { title: "unrelated", text: "ordinary note" }
+] }) };
+const context = C.context("Kotlin", 3);
+assert.strictEqual(context.ok, true);
+assert.strictEqual(context.hits.length, 1);
+assert(context.text.includes("Competency ID:"));
+const root = process.env.MERIDIAN_ROOT || path.resolve(__dirname, "../../..");
+for (const rel of ["agent/coder/web/meridian-coder.js", "media/stage/web/meridian-media.js", "fixer/flow/web/meridian-diag-fix.js"]) {
+  const source = fs.readFileSync(path.join(root, rel), "utf8");
+  assert(source.includes("MeridianCareer") && source.includes(".context"), rel + " must consume Career Library context");
+}
+const assets = JSON.parse(fs.readFileSync(path.join(root, "front/parallel/web/assets.json"), "utf8"));
+assert.strictEqual(assets.www["meridian-career.js"], "library/career/web/meridian-career.js");
+assert(fs.readFileSync(path.join(root, "front/parallel/web/index.html"), "utf8").includes('<script src="meridian-career.js"></script>'));
+console.log("Career Library: validation, graph, trust-boundary, Mind adapter and engine wiring tests passed");
