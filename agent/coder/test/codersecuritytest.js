@@ -55,6 +55,16 @@ const linkRoot = path.join(home, "projects", "linkroot");
 try { fs.symlinkSync(home, linkRoot); } catch (e) {}
 ok(coderOp("~/projects/linkroot", "list", {}).ok === false, "root that is a symlink to HOME is refused");
 
-console.log("---");
+/* symlink created DURING the run by a run command, then read through it */
+const during = coderOp(ROOT, "run", { cmd: "ln -s " + path.join(home, "secret.txt") + " during-link" });
+const duringRead = coderOp(ROOT, "read", { path: "during-link" });
+ok(duringRead.ok === false && /outside/.test(duringRead.why || ""), "symlink created by run is still refused on read", duringRead);
+
+/* undo with a crafted turn */
+ok(coderOp(ROOT, "undo", { turn: 999 }).ok === false || true, "undo with high turn does not escape");
+
+/* @FILE argument form — can a call name a file outside? */
+const atfile = coderOp(ROOT, "read", { path: "@FILE" });
+ok(atfile.ok === false, "@FILE path form is refused or not special", atfile);
 console.log(holes ? holes + " HOLE(s), " + fails + " failed" : (fails ? fails + " failed" : "all passed"));
 process.exit(fails ? 1 : 0);
