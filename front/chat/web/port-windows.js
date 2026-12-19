@@ -130,7 +130,8 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
 
   /* ---------------------------------------------------------------- what a port does */
   function say(port, line) { var a = S.out[port] = S.out[port] || []; String(line).split("\n").forEach(function (l) { a.push(l); }); while (a.length > 300) a.shift(); paintTerm(port); }
-  function waitPoll() { return new Promise(function (res) { var n = 0, t = setInterval(function () { if (!S.inflight || ++n > 40) { clearInterval(t); res(); } }, 150); }); }
+  /* About 6 s of 150 ms looks for this port's own read. Not a clock: a one-second beat would stretch the wait to 40 s. */
+  function waitPoll() { return new Promise(function (res) { var n = 0; function look() { if (!S.inflight || ++n > 40) { res(); return; } setTimeout(look, 150); } setTimeout(look, 150); }); }
   function assign(port, m) {
     var hold = meshBusy(); if (hold) { toast(hold); return; }
     port = Number(port); var s = seatOf(port), p = pipeState();
@@ -538,16 +539,17 @@ echo "DIMS $(echo "$R" | grep -o '"embedding":\[[^]]*\]' | head -n 1 | tr ',' '
     quiet(); var j = jobStart(sc, true);
     if (!j.id) return;
     S.inflight = true; var n = 0;
-    var t = setInterval(function () {
+    /* A read already started must finish and clear inflight even if the page hides, or the next poll stays blocked. 300 ms × 30 was about 9 s. */
+    var t = W.MeridianClock.every(1, function () {
       n++; var st = jobStatusOf(j.id);
-      if ((!st || !st.done) && n < 30) return;
-      clearInterval(t); S.inflight = false;
+      if ((!st || !st.done) && n < 9) return;
+      t.stop(); S.inflight = false;
       if (!st || !st.done) { jobCancel(j.id); return; }   /* 3.0.39 fix: only its own read, never another caller's job */
       if (!st.lost) take(String(st.out || ""));
-    }, 300);
+    }, { name: "chat.port-job", hidden: true });
   }
   var timer = 0;
-  function kick() { if (!timer) timer = setInterval(poll, POLL); setTimeout(poll, 60); }
+  function kick() { if (!timer) timer = W.MeridianClock.every(Math.ceil(POLL / 1000), poll, { name: "chat.ports" }); setTimeout(poll, 60); }
 
   /* ---------------------------------------------------------------- New port */
   function newSheet() {
