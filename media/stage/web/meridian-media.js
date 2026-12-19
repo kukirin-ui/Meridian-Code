@@ -442,7 +442,10 @@
               drawn.png = painted.png; drawn.frames = painted.frames; drawn.wav = painted.wav || ""; drawn.rendered = true; drawn.svg = "";
               if (painted.hz) drawn.hz = painted.hz;
               if (!shown) drawn.code = painted.code;
-              drawn.note = painted.note + " The rest of the task was not invented. " + (shown ? "The code is the model's. " : "");
+              /* check the result against the task's words, no model */
+              var chk = W.MeridianRender.checkAgainst && W.MeridianRender.checkAgainst(ask, sceneWrap.scene, painted);
+              if (chk && !chk.ok) { drawn.rendered = false; drawn.note = "Check failed: " + chk.why + ". " + painted.note; steps.push({ name: "Check", note: chk.why }); }
+              else drawn.note = painted.note + " The rest of the task was not invented. " + (shown ? "The code is the model's. " : "");
             } else drawn.note = painted.why + " " + drawn.note;
           } else if (sceneWrap && sceneWrap.bad) drawn.note = sceneWrap.why + " " + drawn.note;
           else if (sceneWrap && sceneWrap.missing) drawn.note = "A scene was given, and the renderer is not on this page. " + drawn.note;

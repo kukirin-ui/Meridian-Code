@@ -493,5 +493,27 @@
     if (/\.(png|jpe?g|webp|gif)$/.test(nm)) return { ok: true, kind: "photo", why: "The page reads the photograph." };
     return { ok: false, kind: "", why: "This file is not a photograph, a movie, a WAV or an OBJ mesh." };
   }
-  W.MeridianRender = { sceneOf: sceneOf, render: render, openFile: openFile, maxOps: MAX_OPS, budget: BUDGET, maxEdge: 2048 };
+  /* check the painted result against the task's own words, no model */
+  function checkAgainst(task, scene, result) {
+    var t = String(task || "").toLowerCase(), why = [];
+    var COLOURS = { red: [220, 60, 50], green: [60, 180, 80], blue: [50, 100, 220], white: [244, 239, 232], copper: [224, 138, 60] };
+    Object.keys(COLOURS).forEach(function (name) {
+      if (t.indexOf(name) < 0) return;
+      var want = COLOURS[name], found = false;
+      (scene.ops || []).forEach(function (o) {
+        var f = o && o.fill;
+        if (Array.isArray(f) && Math.abs(f[0] - want[0]) < 40 && Math.abs(f[1] - want[1]) < 40 && Math.abs(f[2] - want[2]) < 40) found = true;
+      });
+      if (!found) why.push("colour " + name + " is named but not in the ops");
+    });
+    var shapes = (t.match(/\b(circle|disk|ball|square|rect|box|cube)\b/g) || []).length;
+    var ops = (scene.ops || []).filter(function (o) { return o && /^(disc|rect|box3d|poly)$/.test(o.op); }).length;
+    if (shapes && ops < shapes) why.push("task names " + shapes + " shapes, scene has " + ops);
+    var hzM = t.match(/(\d+)\s*hz/);
+    if (hzM && result && result.hz && Math.abs(result.hz - Number(hzM[1])) > 5) why.push("tone " + hzM[1] + " Hz, WAV is " + result.hz);
+    var frM = t.match(/(\d+)\s*frames?/);
+    if (frM && result && result.frames && result.frames.length < Number(frM[1])) why.push("asked " + frM[1] + " frames, got " + result.frames.length);
+    return why.length ? { ok: false, why: why.join("; ") } : { ok: true };
+  }
+  W.MeridianRender = { sceneOf: sceneOf, render: render, checkAgainst: checkAgainst, openFile: openFile, maxOps: MAX_OPS, budget: BUDGET, maxEdge: 2048 };
 })(typeof window === "undefined" ? globalThis : window);
