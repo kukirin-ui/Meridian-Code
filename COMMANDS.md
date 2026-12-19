@@ -46,6 +46,20 @@ Which ports answer now (UP, or NOTSTARTED: Core starts a port when it is needed,
 cd ~/Meridian-Code && for p in 8080 8081 8082 8083 8084 8085; do sh ports/$p/run; done
 ```
 
+## Models: keep them when Termux is wiped
+
+Move every model and adapter (.gguf) out of Termux into Download/Meridian-models, keeping their folders. Android asks once to allow Termux to use storage.
+
+```
+termux-setup-storage; sleep 4; cd ~ && find . -path ./storage -prune -o -name '*.gguf' -print | while read -r f; do mkdir -p "$HOME/storage/downloads/Meridian-models/$(dirname "$f")" && mv -n "$f" "$HOME/storage/downloads/Meridian-models/$f" && echo "moved $f"; done
+```
+
+After the new Termux is set up: move them back to the same places.
+
+```
+termux-setup-storage; sleep 4; cd ~/storage/downloads/Meridian-models && find . -name '*.gguf' | while read -r f; do mkdir -p "$HOME/$(dirname "$f")" && mv -n "$f" "$HOME/$f" && echo "back $f"; done
+```
+
 ## Measure the coding agent
 
 The Coder on all 30 broken projects, with the model on 8080 and its judge on 8082. The last line is the score.
