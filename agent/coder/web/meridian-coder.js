@@ -69,7 +69,7 @@
   var DIR = "~/.meridian/cache/agent-coder", PY = DIR + "/coder.py";   /* the station's own folders: cache (this script), state (undo) */
   /* the installed copy is named by a hash of this text: any change to it is installed again on the next run */
   function hash(t) { var h = 5381, i; for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(16); }
-  var TOOLS = ["map", "list", "read", "search", "find", "locate", "edit", "write", "run", "check", "tick", "ask", "finish"];
+  var TOOLS = ["map", "list", "read", "search", "find", "locate", "inspect", "decompile", "edit", "write", "run", "check", "tick", "ask", "finish"];
   var SCRIPT = String.raw`#!/usr/bin/env python3
 # coder.py: the Coder's hands in Termux (agent/coder). One call, one JSON answer on stdout.
 #   python3 coder.py OP B64JSON     OP: notes map sources list read raw search find edit write undo run syntax locate
@@ -287,6 +287,170 @@ def op_raw(a):
     if not os.path.isfile(full): fail("no such file: " + str(a.get("path")))
     if os.path.getsize(full) > 300000: fail("too big for a learned fix: " + rel(root, full))
     out({"ok": True, "path": rel(root, full), "text": text_of(full)})
+
+def op_orig(a):
+    """a file as it was before this run first changed it: the earliest copy this run (sid) kept; "" and existed false when
+    the run made it. The proven fix card is the change from this to the file now (wrong -> fixed)."""
+    root = root_of(a); full = inside(root, a.get("path")); r = rel(root, full)
+    base = os.path.dirname(undo_dir(root, 0, a.get("sid")))
+    turns = sorted(int(n) for n in os.listdir(base) if n.isdigit()) if os.path.isdir(base) else []
+    for t in turns:
+        d = os.path.join(base, str(t))
+        if os.path.isfile(os.path.join(d, "files", r)): out({"ok": True, "path": r, "existed": True, "text": text_of(os.path.join(d, "files", r))}); return
+        if os.path.exists(os.path.join(d, "new", r)): out({"ok": True, "path": r, "existed": False, "text": ""}); return
+    fail("no copy of " + r + " from this run")
+
+# ---------------------------------------------------------------- reverse engineering: what a compiled file is, and its source back
+# Only files inside the project folder (the owner's own apps, or ones he may take apart). The header and the strings are
+# read here without any tool; readelf, nm, objdump (binutils) and radare2 add sections, libraries, symbols and functions
+# when installed (pkg install binutils radare2); jadx (github.com/skylot/jadx, checked against GitHub's own SHA-256 of the
+# release) turns an APK, JAR or DEX back into Java sources in decompiled/<name>/, where the rest of the Coder reads them.
+RE_TOOLS = ("readelf", "nm", "objdump", "strings", "r2", "java", "jadx")
+JADX_DIR = os.path.join(HOME, ".meridian", "tools", "jadx")
+
+def re_kind(full):
+    try:
+        with open(full, "rb") as f: head = f.read(8)
+    except OSError: return ""
+    if head[:4] == b"\x7fELF": return "elf"
+    if head[:4] == b"dex\n": return "dex"
+    if head[:4] == b"\xca\xfe\xba\xbe": return "class"
+    if head[:2] == b"PK":
+        import zipfile
+        try:
+            n = zipfile.ZipFile(full).namelist()
+            if "AndroidManifest.xml" in n or any(x.endswith(".dex") for x in n): return "apk" if full.lower().endswith((".apk", ".aab", ".xapk", ".apkm")) or "AndroidManifest.xml" in n else "jar"
+            if any(x.endswith(".class") for x in n): return "jar"
+        except Exception: return ""
+    return ""
+
+def re_which():
+    found = {t: shutil.which(t) or "" for t in RE_TOOLS}
+    j = os.path.join(JADX_DIR, "bin", "jadx")
+    if not found["jadx"] and os.path.isfile(j): found["jadx"] = j
+    return found
+
+def re_strings(full, least=6, most=150):
+    out, seen = [], set()
+    with open(full, "rb") as f: data = f.read(8_000_000)
+    for m in re.finditer(rb"[\x20-\x7e]{%d,}" % least, data):
+        w = m.group().decode("ascii", "replace")
+        if w in seen: continue
+        seen.add(w); out.append(w)
+        if len(out) >= most: break
+    return out
+
+def re_tool(cmd, cwd, tmo=60):
+    try:
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=tmo, stdin=subprocess.DEVNULL)
+        o = (p.stdout or "") + (p.stderr or "")
+    except (OSError, subprocess.TimeoutExpired) as e: o = "did not finish: " + str(e)
+    return o if len(o) <= 6000 else o[:5800] + "\n... (cut)"
+
+def elf_head(full):
+    import struct
+    with open(full, "rb") as f: h = f.read(64)
+    bits = 64 if h[4] == 2 else 32; end = "<" if h[5] == 1 else ">"
+    typ, mach = struct.unpack(end + "HH", h[16:20])
+    MACH = {3: "x86", 40: "ARM", 62: "x86-64", 183: "ARM64 (aarch64)", 243: "RISC-V"}
+    TYP = {1: "relocatable object", 2: "program", 3: "shared library or position-independent program", 4: "core dump"}
+    return "%s-bit %s, %s" % (bits, MACH.get(mach, "machine %d" % mach), TYP.get(typ, "type %d" % typ))
+
+def op_compiled(a):
+    """the compiled files in the project (no source to read): gather names them, inspect opens them"""
+    root = root_of(a); hits = []
+    for d, dirs, fs in walk(root, root, 6):
+        if os.path.basename(d) == "decompiled": dirs[:] = []; continue
+        for f in fs:
+            full = os.path.join(d, f)
+            try:
+                if os.path.getsize(full) < 64 or os.path.getsize(full) > 500_000_000: continue
+            except OSError: continue
+            k = re_kind(full)
+            if k: hits.append("%s (%s, %d KB)" % (rel(root, full), k.upper(), os.path.getsize(full) // 1024))
+            if len(hits) >= 30: break
+    out({"ok": True, "files": hits})
+
+def op_inspect(a):
+    root = root_of(a); full = inside(root, a.get("path")); r = rel(root, full)
+    if not os.path.isfile(full): fail("no such file: " + str(a.get("path")))
+    k = re_kind(full); tools = re_which(); lines = []
+    if not k: fail(r + " is not a compiled program, library, APK, JAR, DEX or class file: read it instead")
+    miss = []
+    if k == "elf":
+        lines.append(r + ": ELF, " + elf_head(full) + ", %d KB" % (os.path.getsize(full) // 1024))
+        if tools["readelf"]:
+            ro = re_tool(["readelf", "-d", "-S", "-W", full], root).splitlines()
+            libs = [re.sub(r".*\[(.*)\].*", r"\1", l) for l in ro if "(NEEDED)" in l]; son = [re.sub(r".*\[(.*)\].*", r"\1", l) for l in ro if "(SONAME)" in l]
+            secs = [m.group(1) for m in (re.search(r"^\s*\[\s*\d+\]\s+(\S+)", l) for l in ro) if m and m.group(1) != "NULL"]
+            lines.append("\nLIBRARIES IT NEEDS (readelf): " + (", ".join(libs) or "none") + ((" · its own name: " + son[0]) if son else "") + "\nSECTIONS: " + ", ".join(secs[:60]))
+        else: miss.append("readelf")
+        if tools["nm"]:
+            syms = [l for l in re_tool(["nm", "-D", "--defined-only", full], root).splitlines() if re.search(r" [TtWw] ", l)]
+            if not syms: syms = [l for l in re_tool(["nm", "--defined-only", full], root).splitlines() if re.search(r" T ", l)]   # a program: its own symbols, when not stripped
+            lines.append("\nFUNCTIONS IT EXPORTS (nm, %d):\n" % len(syms) + "\n".join(x.split()[-1] for x in syms[:150]))
+        else: miss.append("nm")
+        if tools["r2"]:
+            fl = re_tool(["r2", "-q", "-e", "bin.cache=true", "-e", "scr.color=0", "-c", "aa;afl", full], root, 120).splitlines()
+            lines.append("\nFUNCTIONS radare2 FOUND (%d; decompile one by name):\n" % len(fl) + "\n".join(fl[:150]))
+        else: miss.append("radare2")
+    else:
+        import zipfile
+        lines.append(r + ": " + k.upper() + ", %d KB" % (os.path.getsize(full) // 1024))
+        if k in ("apk", "jar"):
+            z = zipfile.ZipFile(full); n = z.namelist()
+            dex = [x for x in n if x.endswith(".dex")]; so = [x for x in n if x.startswith("lib/") and x.endswith(".so")]
+            lines.append("parts: %d files, %d dex, %d classes, %d native libraries%s, %d assets" % (len(n), len(dex), sum(1 for x in n if x.endswith(".class")), len(so),
+                (" (" + ", ".join(sorted(set(x.split("/")[1] for x in so))) + ")") if so else "", sum(1 for x in n if x.startswith("assets/"))))
+            if so: lines.append("native libraries: " + ", ".join(so[:30]))
+            pk = sorted(set("/".join(x.split("/")[:-1]) for x in n if x.endswith(".class")))[:40]
+            if pk: lines.append("packages: " + ", ".join(x or "(no package)" for x in pk))
+        if not tools["jadx"]: miss.append("jadx")
+        lines.append("decompile turns it into Java sources in decompiled/" + re.sub(r"[^\w.-]", "_", os.path.basename(full)) + "/")
+    lines.append("\nTEXT INSIDE (the first readable strings):\n" + "\n".join(re_strings(full)))
+    if miss: lines.append("\nNot installed: " + ", ".join(miss) + (" (TOOL: run, CMD: pkg install -y binutils radare2)" if any(m != "jadx" for m in miss) else "") + (" (decompile fetches jadx the first time)" if "jadx" in miss else ""))
+    out({"ok": True, "path": r, "kind": k, "text": "\n".join(lines)[:12000], "missing": miss})
+
+def get_jadx():
+    """jadx's newest release from github.com/skylot/jadx, kept only when it matches GitHub's own SHA-256 of the file"""
+    import urllib.request, zipfile
+    if os.path.isfile(os.path.join(JADX_DIR, "bin", "jadx")): return ""
+    if not shutil.which("java"): return "jadx needs Java: TOOL: run, CMD: pkg install -y openjdk-21"
+    try:
+        rel_ = json.loads(urllib.request.urlopen("https://api.github.com/repos/skylot/jadx/releases/latest", timeout=30).read())
+        asset = [x for x in rel_.get("assets", []) if re.match(r"^jadx-[\d.]+\.zip$", x.get("name", ""))][0]
+        want = str(asset.get("digest") or "").replace("sha256:", "")
+        if not re.match(r"^[0-9a-f]{64}$", want): return "GitHub gave no checksum for " + asset["name"] + ": not downloaded"
+        tmp = os.path.join(HOME, ".meridian", "tools", "jadx.zip"); os.makedirs(os.path.dirname(tmp), exist_ok=True)
+        urllib.request.urlretrieve(asset["browser_download_url"], tmp)
+        got = hashlib.sha256(open(tmp, "rb").read()).hexdigest()
+        if got != want: os.remove(tmp); return "the download does not match GitHub's checksum: removed"
+        zipfile.ZipFile(tmp).extractall(JADX_DIR); os.remove(tmp)
+        for b in ("jadx", "jadx-gui"):
+            pth = os.path.join(JADX_DIR, "bin", b)
+            if os.path.isfile(pth): os.chmod(pth, 0o755)
+        return ""
+    except Exception as e: return "jadx could not be fetched: " + str(e)
+
+def op_decompile(a):
+    root = root_of(a); full = inside(root, a.get("path")); r = rel(root, full); fn = str(a.get("function") or "").strip()
+    if not os.path.isfile(full): fail("no such file: " + str(a.get("path")))
+    k = re_kind(full)
+    if k == "elf":
+        if not shutil.which("r2"): fail("radare2 is not installed: TOOL: run, CMD: pkg install -y radare2")
+        if not re.match(r"^[\w.@$:<>~-]{1,200}$", fn): fail("name one function (FUNCTION:), as inspect listed it")
+        o = re_tool(["r2", "-q", "-e", "bin.cache=true", "-e", "scr.color=0", "-c", "aa;s " + fn + ";pdc", full], root, 180)
+        out({"ok": True, "path": r, "text": "PSEUDO-C OF " + fn + " (radare2's pdc: a reading aid, not compilable source):\n" + o}); return
+    if k not in ("apk", "jar", "dex", "class"): fail(r + " is not something to decompile")
+    why = get_jadx()
+    if why: fail(why)
+    jadx = re_which()["jadx"]; name = re.sub(r"[^\w.-]", "_", os.path.basename(full)); dest = os.path.join(root, "decompiled", name)
+    os.makedirs(dest, exist_ok=True)
+    o = re_tool([jadx, "-d", dest, "-j", "2", full], root, 900)
+    srcs = [rel(root, os.path.join(d, f)) for d, _, fs in os.walk(dest) for f in fs if f.endswith((".java", ".kt"))]
+    if not srcs: fail("jadx made no sources:\n" + o[-1500:])
+    tops = sorted(set("/".join(x.split("/")[:5]) for x in srcs))[:25]
+    out({"ok": True, "path": r, "dest": rel(root, dest), "text": "%d Java sources in %s (jadx). Read them like any file; the main folders:\n%s%s" % (len(srcs), rel(root, dest), "\n".join(tops), ("\njadx said: " + o[-600:]) if "ERROR" in o else "")})
 
 def op_search(a):
     """literal text, case ignored; each hit file:line: text. Few lines, as SWE-agent found small models need"""
@@ -1101,7 +1265,7 @@ def op_locate(a):
          "failing": [{"test": r["test"], "err": r["err"][-300:]} for r in failed][:8], "seconds": round(time.time() - t0, 1)})
 
 OPS = {"notes": op_notes, "map": op_map, "list": op_list, "read": op_read, "search": op_search, "find": op_find,
-       "raw": op_raw, "sources": op_sources, "edit": op_edit, "write": op_write, "undo": op_undo, "run": op_run, "syntax": op_syntax, "locate": op_locate}
+       "raw": op_raw, "orig": op_orig, "sources": op_sources, "compiled": op_compiled, "inspect": op_inspect, "decompile": op_decompile, "edit": op_edit, "write": op_write, "undo": op_undo, "run": op_run, "syntax": op_syntax, "locate": op_locate}
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "version": out({"ok": True, "version": VERSION})
@@ -1121,7 +1285,7 @@ if __name__ == "__main__":
 
   /* ---------------------------------------------------------------- the reply form */
 
-  var FIELD = /^\s*(PATH|FROM|TO|TEXT|CMD|STEP|QUESTION|SUMMARY|DEPTH|WORDS)\s*:\s?(.*)$/i;
+  var FIELD = /^\s*(PATH|FROM|TO|TEXT|CMD|STEP|QUESTION|SUMMARY|DEPTH|WORDS|FUNCTION)\s*:\s?(.*)$/i;
   /** the model's reply -> one tool call. Thinking and code fences around the reply are dropped; only the first call counts */
   function parse(raw) {
     var t = String(raw == null ? "" : raw).replace(/\r/g, "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^[\s\S]*<\/think>/, "");
@@ -1174,6 +1338,9 @@ if __name__ == "__main__":
     "search  TEXT, PATH          where a text is (case ignored)",
     "find    WORDS               the files these words point at",
     "locate                      run each test alone: the lines the failing tests run most, ranked (Ochiai)",
+    "inspect PATH                what a compiled file is (program, library, APK, JAR, DEX): libraries, functions, text inside",
+    "decompile PATH, FUNCTION    an APK, JAR or DEX back to Java sources in decompiled/<name>/ (jadx); or one function",
+    "                            of a program as pseudo-C (radare2). Only the owner's own apps, or ones he may take apart",
     "edit    PATH + block        change one place in a file:",
     "                            <<<<<<< SEARCH",
     "                            the exact lines now in the file",
@@ -1326,7 +1493,11 @@ if __name__ == "__main__":
       },
       /* the same two paths Media and the Fixer use: an outcome for Core's learning, and a learned card */
       outcome: function (o) { try { if (W.MeridianMind && typeof W.MeridianMind.outcome === "function") W.MeridianMind.outcome(o); } catch (e) { } },
-      learn: function (card) { try { return W.MeridianLearn && typeof W.MeridianLearn.save === "function" ? W.MeridianLearn.save(card) : null; } catch (e) { return null; } }
+      learn: function (card) { try { return W.MeridianLearn && typeof W.MeridianLearn.save === "function" ? W.MeridianLearn.save(card) : null; } catch (e) { return null; } },
+      /* the proven fix (wrong -> fixed, its test) on the shelf the Fixer, Code on request and the feed use: Core's Library,
+         where Rust mines rules from proven fixes and the Fixer finds them (the learned card above is text for a model) */
+      fix: function (card) { var L = W.MeridianLibrary; if (!L || typeof L.put !== "function") return Promise.resolve(null); return Promise.resolve(L.put(card)).then(function (r) { return r && r.id ? r.id : null; }, function () { return null; }); },
+      change: function (before, after) { var R = W.MeridianPage && MeridianPage.need ? MeridianPage.need("repair") : null; return R && typeof R.change === "function" ? R.change(before, after) : null; }
     };
   }
 
@@ -1450,7 +1621,8 @@ if __name__ == "__main__":
         if (!n.ok) throw new Error(n.why);
         S.notes = n; S.check = n.check || "";
         return Promise.all([op("map", {}), op("find", { words: words }), env.cards(S.task).catch(function () { return ""; }),
-          W.MeridianCodeEngine ? op("sources", {}, 90000).catch(function () { return { ok: false }; }) : Promise.resolve({ ok: false })]);
+          W.MeridianCodeEngine ? op("sources", {}, 90000).catch(function () { return { ok: false }; }) : Promise.resolve({ ok: false }),
+          op("compiled", {}, 60000).catch(function () { return { ok: false }; })]);
       }).then(function (got) {
         var map = got[0].ok ? got[0].map : "", files = got[1].ok ? got[1].files : [], cards = String(got[2] || "").slice(0, 3000);
         S.map = map; S.files = files.slice(0, 8); S.cards = !!cards;
@@ -1461,6 +1633,8 @@ if __name__ == "__main__":
         S.mapRanked = rm.ranked;
         ctx += "\n\nMAP" + (rm.ranked ? " (most used first: PageRank over who uses whose names, toward the files the task points at)" : "") + ":\n" + rm.text;
         if (files.length) ctx += "\n\nFILES THE TASK POINTS AT: " + files.join(", ");
+        S.compiled = got[4] && got[4].ok ? got[4].files : [];
+        if (S.compiled.length) ctx += "\n\nCOMPILED FILES (no source to read; inspect opens them, decompile gives source back): " + S.compiled.join(", ");
         if (cards) ctx += "\n\nKNOWLEDGE CARDS (proven on this phone):\n" + cards;
         ctx += "\n\nCHECK: " + (S.check || "none (the notes file has no Check: line; syntax is still checked on every change)");
         return ctx;
@@ -1473,7 +1647,7 @@ if __name__ == "__main__":
         S.status = "checking"; changed();
         return op("run", { cmd: S.check, timeout: 300 }, 330000).then(function (r) {
           var pass = r.ok && r.exit === 0;
-          S.lastCheck = { ok: pass, exit: r.exit, out: r.out || r.why || "" }; if (pass) S.dirty = false;
+          S.lastCheck = { ok: pass, exit: r.exit, out: r.out || r.why || "" }; if (pass) S.dirty = false; if (!pass && !S.firstFail) S.firstFail = String(r.out || r.why || "").slice(-2000);
           say("check", pass ? "Check passes" : "Check fails (exit " + r.exit + ")", r.out || r.why, pass);
           return S.lastCheck;
         });
@@ -1860,6 +2034,11 @@ if __name__ == "__main__":
           });
         });
       }
+      if (t === "inspect") return op("inspect", { path: a.path }, 200000).then(function (r) { if (r.ok) say("inspect", "Inspected " + r.path + " (" + r.kind + ")", r.text.slice(0, 1500), true); return r.ok ? r.text : r.why; });
+      if (t === "decompile") return permit("run", a, "Decompile " + a.path + (a.function ? ", function " + a.function : " into decompiled/ (the first time it fetches jadx from github.com/skylot/jadx, checked against GitHub's checksum)")).then(function (yes) {
+        if (!yes) return "the owner said no to decompiling";
+        return op("decompile", { path: a.path, "function": a.function || "" }, 960000).then(function (r) { say("decompile", r.ok ? "Decompiled " + r.path : "Could not decompile " + a.path, r.ok ? r.text.slice(0, 1500) : r.why, !!r.ok); return r.ok ? r.text : r.why; });
+      });
       if (t === "run") return permit("run", a, "Run: " + a.cmd).then(function (yes) {
         if (!yes) return "the owner said no to this command";
         return op("run", { cmd: a.cmd, timeout: 180 }, 200000).then(function (r) { say("run", "Ran: " + a.cmd + " (exit " + r.exit + ")", r.out || r.why, r.exit === 0); return r.ok ? "exit " + r.exit + (r.timedOut ? " (timed out)" : "") + "\n" + r.out : r.why; });
@@ -1925,6 +2104,30 @@ if __name__ == "__main__":
         say("review", "Second model's review", S.review, !/^CONCERN/i.test(S.review));
       });
     }
+    /* the proven fix for Core's Library, in the shape the Fixer, Code on request and the feed write (kind fix, tier proven):
+       the smallest changed span of the first changed file (MeridianRepair.change), the failure it fixed and the test that
+       proves it. The reproduction and the check's own files are not the fix. */
+    function fixCard(proof, reproOk) {
+      if (!env.fix || !env.change) return Promise.resolve(null);
+      var paths = Object.keys(S.changed).filter(function (p) { return !isJudge(p) && !(S.repro && S.repro.path && norm(p) === norm(S.repro.path)); });
+      if (!paths.length) return Promise.resolve(null);
+      return Promise.all(paths.map(function (p) { return Promise.all([op("orig", { path: p, sid: S.sid }), op("raw", { path: p })]); })).then(function (got) {
+        var before = [], after = [];
+        got.forEach(function (g) { if (g[0] && g[0].ok && g[1] && g[1].ok) { before.push({ path: g[1].path, text: g[0].text }); after.push({ path: g[1].path, text: g[1].text }); } });
+        var r = before.length ? env.change(before, after) : null;
+        if (!r || !String(r.wrong || r.fixed || "").trim()) return null;
+        var fail = String((reproOk && S.repro && S.repro.before) || S.firstFail || ""), sig = (fail.split("\n").filter(function (l) { return /error|exception|fail|assert/i.test(l); }).pop() || fail.split("\n").filter(Boolean).pop() || S.task).trim().slice(0, 200);
+        var test = reproOk ? S.repro.cmd : S.check, lang = langOf(r.file);
+        return env.fix({ kind: "fix", tier: "proven", lang: lang, error: { signature: sig, text: fail.slice(-1200) }, wrong: r.wrong.slice(0, 4000), fixed: r.fixed.slice(0, 4000),
+          file: r.file, line: r.line, lines: r.lines, test: { cmd: test, hash: hash(test + "\n" + S.task) }, source: "coder", app: "parallel", at: new Date().toISOString(),
+          icm: { intent: S.task.slice(0, 300), skills: lang, context: lang + "; the fault at " + r.file + ":" + r.line + "; " + proof.slice(0, 200),
+                 method: "rewrite " + r.file + " lines " + r.lines[0] + "-" + r.lines[1] + "; proven when " + test + " passes" } }).then(function (id) {
+          S.fixId = id || "";
+          say("card", id ? "Saved the fix to Core's Library " + id : "The fix was not saved to Core's Library (it did not answer)", id ? r.file + ":" + r.line + ", the change the Fixer's rules can learn from" : "", !!id);
+          return id;
+        });
+      }, function () { return null; });
+    }
     function end(status, note) {
       if (S.repro && S.repro.path && !S.repro.removed) return dropRepro().then(function () {
         say("repro", S.repro.removed ? "Removed the reproduction " + S.repro.path : "The reproduction " + S.repro.path + " could not be removed", S.repro.removed ? "Its text is in this log" + (S.repro.state === "passes" ? " and in the card." : ".") : "", !!S.repro.removed);
@@ -1948,6 +2151,7 @@ if __name__ == "__main__":
           context: "coder", category: "code", from: "model", confirm: true, evidence: proof.slice(0, 200), review: S.review || "" });
         S.card = lr && lr.card && lr.card.id ? lr.card.id : "";
         say("card", S.card ? "Saved as a proven card " + S.card : "No card was saved (the card store did not answer)", S.card ? "After the change: " + proof + "." : "", !!S.card);
+        S.fixing = fixCard(proof, reproOk);
       } else if (status === "done") say("card", "No card: " + (S.judgeTouched && S.judgeTouched.length ? "the check's own file changed (" + S.judgeTouched.join(", ") + "), so nothing independent proves the change" : !S.check && !reproOk ? "the project has no check and no reproduction passed, so nothing proves the change" : !S.turns.length ? "nothing was changed" : "the check did not pass"), "", true);
       say("end", note, "", status === "done"); return S;
     }

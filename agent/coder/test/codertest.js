@@ -33,9 +33,9 @@ function fresh() {
 fs.writeFileSync(path.join(home, "secret.txt"), "not for the model\n");
 const ran = [];
 function env(replies, extra) {
-  const asked = [], records = [], learned = [];
+  const asked = [], records = [], learned = [], fixes = [];
   return {
-    asked: asked, records: records, learned: learned,
+    asked: asked, records: records, learned: learned, fixes: fixes,
     job: function (cmd) {
       ran.push(cmd);
       try { return Promise.resolve({ out: cp.execSync(cmd, { shell: "/bin/sh", env: Object.assign({}, process.env, { HOME: home }), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), code: 0 }); }
@@ -62,7 +62,14 @@ function env(replies, extra) {
     answer: function (n) { return Math.min(Math.max(1, n), 65536); },
     rank: function (f, p, t) { return globalThis.MeridianStruct.ochiai(f, p, t); },
     outcome: function (o) { records.push({ port: "evr.outcome", data: o }); },
-    learn: function (card) { learned.push(card); return { card: { id: "L-" + learned.length } }; }
+    learn: function (card) { learned.push(card); return { card: { id: "L-" + learned.length } }; },
+    fix: function (card) { fixes.push(card); return Promise.resolve("F-" + fixes.length); },
+    /* the page hands in MeridianRepair.change; this stand-in finds the same smallest changed span */
+    change: function (b, a) {
+      const f = b[0], x = f.text.split("\n"), y = a[0].text.split("\n"); let i = 0; while (i < x.length && x[i] === y[i]) i++;
+      let ea = x.length - 1, eb = y.length - 1; while (ea >= i && eb >= i && x[ea] === y[eb]) { ea--; eb--; }
+      return { file: f.path, line: i + 1, lines: [i + 1, Math.max(i + 1, ea + 1)], wrong: x.slice(i, ea + 1).join("\n"), fixed: y.slice(i, eb + 1).join("\n") };
+    }
   };
 }
 const ROOT = "~/projects/calc";
@@ -96,6 +103,11 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   ok(e.learned.length === 1 && e.learned[0].category === "code" && /-    return a - b/.test(e.learned[0].method) && /check passed/.test(e.learned[0].evidence) && st.card === "L-1", "the check passed after the change, so it is a proven card", e.learned);
   const turnAsk = e.asked.filter((a) => a.job === "agent" && a.body.messages.length > 2)[0].body;
   ok(turnAsk.max_tokens > 20000 && turnAsk.max_tokens <= 65536 && e.asked.filter((a) => a.job === "judge")[0].body.max_tokens === 120, "a turn may answer what the model's 32k context leaves (under the 64k ceiling); the review stays short", turnAsk.max_tokens);
+  /* the proven fix on the shelf the Fixer and Rust's rule mining read (Core's Library): wrong -> fixed, its failure, its test */
+  const fid = await st.fixing, fx = e.fixes[0] || {};
+  ok(fid === "F-1" && fx.kind === "fix" && fx.tier === "proven" && fx.source === "coder" && fx.lang === "python" && fx.file === "calc.py" && fx.line === 2
+    && /return a - b/.test(fx.wrong) && /return a \+ b/.test(fx.fixed) && !/test_calc/.test(fx.file) && /assert|Error|fail/i.test(fx.error.signature) && fx.test.cmd && st.fixId === "F-1",
+    "the fix is also kept as a proven fix in Core's Library, the Fixer's shape: wrong, fixed, the failure, the test", fx);
   await s.undoAll();
   ok(fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a - b"), "Undo all puts the file back");
 
@@ -469,6 +481,25 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   ok(gotErr && /AssertionError/.test(gotErr.text), "the fix engine is told what the failing check printed", gotErr);
   /* 5 a reproduction with no PATH line takes the project's main language */
   ok(rp("<<<<<<< CONTENT\nconst m = require('./max.js');\n>>>>>>> END", ".js").cmd === "node meridian_repro.js", "no PATH: the project's main language, not Python");
+
+  /* 14 reverse engineering: a compiled file is named in gather, inspect reads it without changing anything, decompile asks
+     first and puts Java sources in decompiled/<name>/ (jadx: here a stand-in at ~/.meridian/tools/jadx, where the Coder
+     keeps the one it fetches) */
+  fresh(); fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "# app\n");
+  let cc = true; try { cp.execSync("cc --version", { stdio: "ignore" }); } catch (x) { cc = false; }
+  if (cc) cp.execSync("printf 'int add(int a,int b){return a+b;}\\nint main(void){return add(1,2)!=3;}\\n' > m.c && cc -o prog m.c && rm m.c", { cwd: proj, shell: "/bin/sh" });
+  fs.writeFileSync(path.join(proj, "app.apk"), Buffer.from("UEsDBBQAAAAAABa2k11bX6qlbAAAAGwAAAALAAAAY2xhc3Nlcy5kZXhkZXgKMDM1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQSwECFAMUAAAAAAAWtpNdW1+qpWwAAABsAAAACwAAAAAAAAAAAAAAgAEAAAAAY2xhc3Nlcy5kZXhQSwUGAAAAAAEAAQA5AAAAlQAAAAAA", "base64"));
+  const jx = path.join(home, ".meridian", "tools", "jadx", "bin"); fs.mkdirSync(jx, { recursive: true });
+  fs.writeFileSync(path.join(jx, "jadx"), "#!/bin/sh\nmkdir -p \"$2/sources/com/acme\" && printf 'package com.acme;\\nclass Main { int add(int a, int b) { return a - b; } }\\n' > \"$2/sources/com/acme/Main.java\"\n"); fs.chmodSync(path.join(jx, "jadx"), 0o755);
+  e = env([cc ? "TOOL: inspect\nPATH: prog" : READ, "TOOL: inspect\nPATH: app.apk", "TOOL: decompile\nPATH: app.apk", "TOOL: read\nPATH: decompiled/app.apk/sources/com/acme/Main.java", "TOOL: finish\nSUMMARY: read it"]);
+  s = C.session({ root: ROOT, task: "find where the add in app.apk goes wrong", mode: "all" }, e);
+  st = await Promise.race([s.start(), new Promise((r) => setTimeout(r, 20000))]);
+  const re = s._msgs().map((m) => m.content).join("\n");
+  ok(/COMPILED FILES \(no source to read[^\n]*app\.apk \(APK/.test(s._msgs()[1].content) && (!cc || /prog \(ELF/.test(s._msgs()[1].content)), "gather names the compiled files, with no source to read", s._msgs()[1].content.slice(-400));
+  if (cc) ok(/prog: ELF, 64-bit/.test(re) && /LIBRARIES IT NEEDS/.test(re) && /FUNCTIONS IT EXPORTS \(nm, \d+\):[\s\S]*\badd\b/.test(re), "inspect reads a program: its header, the libraries it needs, its functions");
+  ok(/app\.apk: APK/.test(re) && /1 dex/.test(re), "inspect reads an APK's parts without any tool");
+  ok(/1 Java sources in decompiled\/app\.apk/.test(re) && /return a - b/.test(re), "decompile puts Java sources in decompiled/<name>/, and the Coder reads them like any file", re.slice(-900));
+  ok(!e.asked.some((a) => /no tool inspect|no tool decompile/.test(JSON.stringify(a.body))), "inspect and decompile are tools the model may call");
 
   fs.rmSync(home, { recursive: true, force: true });
   console.log(fails ? fails + " failed" : "all passed");

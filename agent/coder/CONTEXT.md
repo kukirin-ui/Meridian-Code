@@ -90,11 +90,31 @@ automatic: commands still wait. All automatic: nothing waits. Reading never wait
 
 Every run's outcome goes to Core (MeridianMind.outcome, learner parallel, action coder:run). A run that changed something
 and then passed the project's own check is saved as a proven card (MeridianLearn.save: the task, the summary and the
-diff, the check as evidence, the second model's review). A run with no check, or with nothing changed, saves no card and
-says why. These are the same two paths Media and the Fixer use.
+diff, the check as evidence, the second model's review). The same run also puts the fix itself on the shelf the Fixer,
+Code on request and the overnight feed use (MeridianLibrary.put, kind fix, tier proven): the smallest changed span of the
+file as it was before this run and as it is now (coder.py orig and raw, MeridianRepair.change), the failure it fixed and
+the test that proves it. That is the shelf Rust mines rules from (fixer.mineTemplates needs wrong, fixed and proven), so
+what the Coder fixes can become a rule the Fixer and the Coder's learned-fixes step both use. The learned card is text
+for a model; the fix card is what rules are made from. A run with no check, or with nothing changed, saves neither and
+says why.
+
+## Reverse engineering
+
+For a project whose code is compiled (an APK, a JAR, a DEX, a class file, an ELF program or library), gather names the
+compiled files, and the model has two more tools. inspect reads one without changing anything: an ELF's header (read in
+Python, no tool), the libraries it needs and its sections (readelf), its functions (nm, and radare2's analysis when
+installed) and the text inside; an APK's or JAR's parts (dex files, classes, native libraries per ABI, packages).
+decompile asks first like a command: an APK, JAR or DEX becomes Java sources in decompiled/<name>/ (jadx), which the
+rest of the Coder then maps, searches and reads like any file; one function of an ELF becomes radare2's pseudo-C (a
+reading aid, not compilable source). jadx is not a Termux package: the first decompile fetches its newest release from
+github.com/skylot/jadx into ~/.meridian/tools/jadx and keeps it only when it matches GitHub's own SHA-256 of the file
+(it needs Java: openjdk-21). binutils and radare2 are ordinary Termux packages (Setup's packages.json, the Coder asks
+first). Only files inside the project folder: the owner's own apps, or ones he may take apart.
 
 ## Not done
 
 - No coverage ranking for Rust (its profile needs llvm-cov, which is not assumed), Kotlin, PHP, or a test that is not
   named the way locate looks. For those the check's output still goes to the model. A missing tool is not a fault.
 - Not run on the phone: tested with a real shell and a scripted model (codertest.js).
+- jadx's download and radare2 are not run here (no network to GitHub's API in the test box, no radare2): decompile is
+  tested with a stand-in jadx, inspect with the real readelf and nm.
