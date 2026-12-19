@@ -12,6 +12,7 @@
   "fixer/flow",
   "fixer/repro",
   "hardware/platform",
+  "kernel/clock",
   "kernel/page",
   "android",
   "vm",

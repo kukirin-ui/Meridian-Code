@@ -10,6 +10,7 @@
   "kernel/rust"
  ],
  "web_after": [
+  "kernel/clock",
   "kernel/page",
   "learn-gate",
   "mind",

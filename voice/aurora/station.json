@@ -16,6 +16,7 @@
   "care/pulse"
  ],
  "web_after": [
+  "kernel/clock",
   "kernel/page",
   "library/learn-gate",
   "library/pack",

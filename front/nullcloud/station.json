@@ -18,6 +18,7 @@
  "web_after": [
   "fixer/flow",
   "theme",
+  "kernel/clock",
   "kernel/page"
  ],
  "runs": "on-demand",

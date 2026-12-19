@@ -11,6 +11,7 @@
   "kernel/db"
  ],
  "web_after": [
+  "kernel/clock",
   "kernel/page"
  ],
  "runs": "on-demand",

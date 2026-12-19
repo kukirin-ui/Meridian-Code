@@ -10,6 +10,7 @@
  "web_after": [
   "bus/ports",
   "fixer/sandbox",
+  "kernel/clock",
   "kernel/page",
   "library/learn-gate",
   "library/mind",

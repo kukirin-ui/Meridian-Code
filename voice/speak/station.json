@@ -8,7 +8,8 @@
  "purpose": "Aurora: speak.",
  "after": [],
  "web_after": [
-  "front/chat-kit"
+  "front/chat-kit",
+  "kernel/clock"
  ],
  "runs": "on-demand",
  "every_min": 0,

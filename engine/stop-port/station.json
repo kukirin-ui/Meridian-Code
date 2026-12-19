@@ -10,6 +10,7 @@
  "web_after": [
   "port-preset",
   "front/chat-kit",
+  "kernel/clock",
   "phone/termux-jobs"
  ],
  "runs": "on-demand",

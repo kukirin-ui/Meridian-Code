@@ -10,7 +10,8 @@
   "kernel/tasks"
  ],
  "web_after": [
-  "bus/ports"
+  "bus/ports",
+  "kernel/clock"
  ],
  "runs": "on-demand",
  "every_min": 0,

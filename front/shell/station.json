@@ -13,6 +13,7 @@
  ],
  "web_after": [
   "theme",
+  "kernel/clock",
   "kernel/page",
   "library/card-search",
   "peer/mesh",
