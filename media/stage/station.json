@@ -17,7 +17,8 @@
   "library/pack",
   "diagram",
   "render",
-  "phone/termux-jobs"
+  "phone/termux-jobs",
+  "library/career"
  ],
  "runs": "on-demand",
  "every_min": 0,
