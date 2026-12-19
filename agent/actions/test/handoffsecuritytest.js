@@ -17,7 +17,7 @@ const window = {
   localStorage: { getItem: () => "{}", setItem: () => {} },
   document: { getElementById: () => null }
 };
-const ctx = vm.createContext({ window, localStorage: window.localStorage, console, setTimeout, clearTimeout, MeridianBus: window.MeridianBus });
+const ctx = vm.createContext({ window, localStorage: window.localStorage, console, setTimeout, clearTimeout, MeridianBus: window.MeridianBus, curChat: function () { return null; }, toast: function () {}, paint: function () {}, saveChats: function () {}, meLog: function () {} });
 const src = fs.readFileSync(path.join(__dirname, "..", "web", "chat-agent-actions.js"), "utf8");
 vm.runInContext(src, ctx);
 
@@ -54,6 +54,24 @@ setTimeout(function () {
   ctx.mfConfirm = function () { return Promise.resolve(true); };
   const evil = buildJob("```build python; rm -rf ~\necho hi\n```");
   ok(!evil || !evil.lang, "language with shell metacharacters is not accepted as a language", evil);
+
+  /* ---------- Step 2: where the program goes ---------- */
+  const saveSrc = fs.readFileSync(path.join(__dirname, "..", "..", "..", "fixer", "code", "web", "meridian-codegen-save.js"), "utf8");
+  const w2 = {};
+  const c2 = vm.createContext({ window: w2, console });
+  vm.runInContext(saveSrc, c2);
+  const Save = w2.MeridianCodegenSave;
+  function tryV(files, folder) {
+    try { return Save.validate(files, folder); } catch (e) { return { error: e.message }; }
+  }
+  ok(tryV([{ path: "../x.py", text: "1" }], "proj").error, "file path with .. is refused");
+  ok(tryV([{ path: "/tmp/x.py", text: "1" }], "proj").error, "absolute file path is refused");
+  ok(tryV([{ path: "x\n.py", text: "1" }], "proj").error, "file name with newline is refused");
+  const tilde = tryV([{ path: "~/x.py", text: "1" }], "proj");
+  ok(tilde.error || !tilde.files, "HOLE: file path starting with ~ is refused", tilde);
+  ok(!tryV([{ path: "a.py", text: "1" }], "../escape").folder, "folder with .. is refused");
+  ok(tryV([{ path: "a.py", text: "1" }], "myproj").folder === "$HOME/myproj", "safe folder is accepted");
+
   const req = buildJob("```build python\nprint('ok')\n`rm -rf ~`\n$(whoami)\n```");
   if (req) {
     runBuild(req, false);
@@ -61,6 +79,24 @@ setTimeout(function () {
       const carried = sent[0] && sent[0].job;
       ok(carried && carried.request.includes("`rm") && carried.request.includes("$(whoami)"),
          "request with shell stays data; nothing is executed here", carried && carried.request.slice(0, 80));
+
+      /* ---------- Step 2: where the program goes ---------- */
+      const saveSrc = fs.readFileSync(path.join(__dirname, "..", "..", "..", "fixer", "code", "web", "meridian-codegen-save.js"), "utf8");
+      const w2 = {};
+      const c2 = vm.createContext({ window: w2, console });
+      vm.runInContext(saveSrc, c2);
+      const Save = w2.MeridianCodegenSave;
+      function tryV(files, folder) {
+        try { return Save.validate(files, folder); } catch (e) { return { error: e.message }; }
+      }
+      ok(tryV([{ path: "../x.py", text: "1" }], "proj").error, "file path with .. is refused");
+      ok(tryV([{ path: "/tmp/x.py", text: "1" }], "proj").error, "absolute file path is refused");
+      ok(tryV([{ path: "x\n.py", text: "1" }], "proj").error, "file name with newline is refused");
+      const tilde = tryV([{ path: "~/x.py", text: "1" }], "proj");
+      ok(tilde.error || !tilde.files, "HOLE: file path starting with ~ is refused", tilde);
+      ok(!tryV([{ path: "a.py", text: "1" }], "../escape").folder, "folder with .. is refused");
+      ok(tryV([{ path: "a.py", text: "1" }], "myproj").folder === "$HOME/myproj", "safe folder is accepted");
+
       console.log("---");
       console.log(holes ? holes + " HOLE(s), " + fails + " failed" : (fails ? fails + " failed" : "all passed"));
       process.exit(fails ? 1 : 0);
