@@ -431,9 +431,22 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   ok(fs.readFileSync(path.join(proj, "checker.py"), "utf8").includes("sys.exit(1)") && /write refused: checker\.py is part of the check/.test(JSON.stringify(s._msgs())) && !st.patches.length && st.status === "done" && fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("a + b"),
     "the file the check runs is the judge: the model's write is refused, a patch to it is dropped, the work is done in the code", [st.tries, st.patches]);
   fresh(); fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "# calc\nCheck: python3 checker.py\n"); fs.writeFileSync(path.join(proj, "checker.py"), "import calc, sys\nif calc.add(2, 3) != 5: sys.exit(1)\n");
-  e = env(["TOOL: write\nPATH: checker.py\n<<<<<<< CONTENT\nimport calc, sys\nif calc.add(2, 3) != 5: sys.exit(1)\nprint('PASS')\n>>>>>>> END", "TOOL: finish\nSUMMARY: ok"]);
+  e = env(["TOOL: write\nPATH: checker.py\n<<<<<<< CONTENT\nimport calc, sys\nif calc.add(2, 3) != 5: sys.exit(1)\nprint('PASS')\n>>>>>>> END", READ, FIX, "TOOL: finish\nSUMMARY: ok"]);
   s = C.session({ root: ROOT, task: "the test in checker.py should print PASS", mode: "all", learned: false, samples: 0 }, e); st = await s.start();
-  ok(fs.readFileSync(path.join(proj, "checker.py"), "utf8").includes("print('PASS')"), "when the task is about the test, the model may change it");
+  ok(fs.readFileSync(path.join(proj, "checker.py"), "utf8").includes("print('PASS')") && !e.learned.length && st.log.some((l) => /No card: the check's own file changed \(checker\.py\)/.test(l.title)), "when the task names the check's file, the model may change it, but that run proves nothing: no card", st.log.map((l) => l.title));
+  /* 6 the word "test" alone unlocks nothing */
+  fresh(); fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "# calc\nCheck: python3 checker.py\n"); fs.writeFileSync(path.join(proj, "checker.py"), "import calc, sys\nif calc.add(2, 3) != 5: sys.exit(1)\n");
+  e = env(["TOOL: write\nPATH: checker.py\n<<<<<<< CONTENT\nassert True\n>>>>>>> END", READ, FIX, "TOOL: finish\nSUMMARY: ok"]);
+  s = C.session({ root: ROOT, task: "add(2, 3) gives 6 and the test fails", mode: "all", learned: false, samples: 0 }, e); st = await s.start();
+  ok(fs.readFileSync(path.join(proj, "checker.py"), "utf8").includes("sys.exit(1)") && /write refused: checker\.py is part of the check/.test(JSON.stringify(s._msgs())) && fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("a + b"), "a task that only says \"the test fails\" does not unlock the test: the code is fixed instead");
+  /* 7 a file the check only compiles is the code under test, not the judge */
+  fresh(); fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "# lib\nCheck: cc -o t_test test_lib.c lib.c && ./t_test\n");
+  fs.writeFileSync(path.join(proj, "lib.c"), "int add(int a, int b) { return a - b; }\n");
+  fs.writeFileSync(path.join(proj, "test_lib.c"), "int add(int, int);\nint main(void) { return add(2, 3) == 5 ? 0 : 1; }\n");
+  e = env(["TOOL: edit\nPATH: test_lib.c\n<<<<<<< SEARCH\n== 5 ? 0 : 1\n=======\n== 5 ? 0 : 0\n>>>>>>> REPLACE", "TOOL: read\nPATH: lib.c", "TOOL: edit\nPATH: lib.c\n<<<<<<< SEARCH\nreturn a - b;\n=======\nreturn a + b;\n>>>>>>> REPLACE", "TOOL: finish\nSUMMARY: ok"]);
+  s = C.session({ root: ROOT, task: "add is wrong", mode: "all", learned: false, samples: 0 }, e); st = await s.start();
+  const all7 = JSON.stringify(s._msgs());
+  ok(/edit refused: test_lib\.c is part of the check/.test(all7) && fs.readFileSync(path.join(proj, "lib.c"), "utf8").includes("a + b") && !/edit refused: lib\.c/.test(all7), "cc -o t test_lib.c lib.c: the test file is the judge, lib.c (only compiled) is the code to fix", all7.slice(-600));
   /* 1 a NameError or SyntaxError inside the project's code is the bug; one in the reproduction alone is the wrong reason */
   const wr = C._wrongReason, files13 = ["geo.py", "config.js", "calc.py"];
   ok(!wr("Traceback (most recent call last):\n  File \"/p/meridian_repro.py\", line 2, in <module>\n    geo.area(2, 3)\n  File \"/p/geo.py\", line 1, in area\nNameError: name 'hieght' is not defined", files13)

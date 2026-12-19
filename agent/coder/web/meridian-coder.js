@@ -1542,17 +1542,30 @@ if __name__ == "__main__":
        file. A learned fix or a sampled patch never touches them; the model may only when the task itself is about tests
        or names the file (finding 0 of the second Claude's review: a learned fix that turned || into && in test.sh) */
     var TESTNAME = /(^|\/)(tests?|specs?|__tests__)\/|(^|\/)(test_[^/]*|tests?\.[a-z0-9]+|check\.[a-z0-9]+|[^/]*_test\.[a-z0-9]+|[^/]*[._]test\.[a-z0-9]+|[^/]*\.spec\.[a-z0-9]+|[^/]*tests?\.(java|kt))$/;
+    /* the check's own files: a script it runs directly (sh test.sh, python3 checker.py, ./run_tests) and any test-named
+       file on its line. A file it only compiles (cc -o t test_lib.c lib.c: lib.c) is the code under test, not the judge
+       (finding 7 of the review: every C project was locked) */
+    var RUNS = /^(sh|bash|zsh|dash|python3?|node|ruby|lua\d*|php|perl|deno|bun|tsx|ts-node)$/;
     function judgeSet() {
-      var set = {}, files = mapFiles();
-      String(S.check || S.checkBroken || "").split(/[\s;&|()<>"'`=]+/).forEach(function (t) {
-        if (!/[./]/.test(t)) return; var n = norm(t);
+      var set = {}, files = mapFiles(), named = [];
+      String(S.check || S.checkBroken || "").split(/;|&&|\|\||\||\(|\)/).forEach(function (seg) {
+        var w = seg.trim().split(/\s+/).filter(Boolean).map(function (x) { return x.replace(/^["'`]|["'`]$/g, ""); });
+        if (!w.length) return;
+        if (/^\.\//.test(w[0])) named.push(w[0]);
+        else if (RUNS.test(w[0].split("/").pop())) { var x = w.slice(1).filter(function (t) { return !/^-/.test(t); })[0]; if (x && /[./]/.test(x)) named.push(x); }
+        w.forEach(function (t) { if (/[./]/.test(t) && TESTNAME.test(norm(t))) named.push(t); });
+      });
+      named.forEach(function (t) {
+        var n = norm(t);
         files.forEach(function (f) { var g = norm(f); if (g === n || g.split("/").pop() === n.split("/").pop()) set[g] = 1; });
       });
       (S.testFiles || []).forEach(function (f) { set[norm(f)] = 1; });
       return set;
     }
     function isJudge(p) { var n = norm(p); return isRepro(p) || !!judgeSet()[n] || TESTNAME.test(n); }
-    function taskAllows(p) { var b = norm(p).split("/").pop(); return /\btests?\b/i.test(S.task) || !!(b && S.task.toLowerCase().indexOf(b) >= 0); }
+    /* a judge file may change only when the task names that very file (finding 6: the word "test" alone let the model
+       turn an assert into assertTrue(True)); and a run that changed one proves nothing, so it gets no card */
+    function taskAllows(p) { var b = norm(p).split("/").pop(); return !!(b && b.indexOf(".") > 0 && S.task.toLowerCase().indexOf(b) >= 0); }
     function isRepro(p) { return !!(S.repro && S.repro.path && !S.repro.removed && norm(p) === norm(S.repro.path)); }
     function readFiles() {
       var out = [], left = 6000, p = Promise.resolve();
@@ -1840,6 +1853,7 @@ if __name__ == "__main__":
             return op(t, args).then(function (r) {
               if (!r.ok) { S.turn--; say("edit", "Not changed: " + a.path, r.why, false); return (t === "edit" ? "edit refused: " : "write refused: ") + r.why; }
               S.turns.push({ turn: turn, path: r.path }); S.changed[r.path] = (S.changed[r.path] || "") + r.diff; S.dirty = true;
+              if (isJudge(r.path)) { S.judgeTouched = (S.judgeTouched || []).concat([r.path]); say("note", "The check's own file changed: " + r.path, "The task names it, so the change is allowed; a run that changes its own judge proves nothing, so it will not be a proven card.", false); }
               say("edit", (t === "edit" ? "Changed " : "Wrote ") + r.path, r.diff);
               return "done: " + r.path + " changed\n" + r.diff;
             });
@@ -1921,7 +1935,7 @@ if __name__ == "__main__":
       /* proof: the project's check passed after the change; without a check, the reproduction passed */
       var checkOk = !!S.check && !!(S.lastCheck && S.lastCheck.ok), reproOk = !!(S.repro && S.repro.state === "passes" && S.repro.path);
       var proof = (reproOk ? "reproduction passed: " + S.repro.cmd + (checkOk ? "; " : "") : "") + (checkOk ? "check passed: " + S.check : "");
-      var proven = status === "done" && S.turns.length > 0 && (checkOk || (reproOk && !S.check));
+      var proven = status === "done" && S.turns.length > 0 && (checkOk || (reproOk && !S.check)) && !(S.judgeTouched && S.judgeTouched.length);
       if (status === "done" || status === "failed") {
         env.outcome({ learner: "parallel", action: "coder:run", ctx: "agent", reward: status === "done" ? 1 : 0,
           evidence: (proof || (S.check ? "check not passed: " + S.check : "no check and no reproduction: syntax checked only")).slice(0, 200) });
@@ -1934,7 +1948,7 @@ if __name__ == "__main__":
           context: "coder", category: "code", from: "model", confirm: true, evidence: proof.slice(0, 200), review: S.review || "" });
         S.card = lr && lr.card && lr.card.id ? lr.card.id : "";
         say("card", S.card ? "Saved as a proven card " + S.card : "No card was saved (the card store did not answer)", S.card ? "After the change: " + proof + "." : "", !!S.card);
-      } else if (status === "done") say("card", "No card: " + (!S.check && !reproOk ? "the project has no check and no reproduction passed, so nothing proves the change" : !S.turns.length ? "nothing was changed" : "the check did not pass"), "", true);
+      } else if (status === "done") say("card", "No card: " + (S.judgeTouched && S.judgeTouched.length ? "the check's own file changed (" + S.judgeTouched.join(", ") + "), so nothing independent proves the change" : !S.check && !reproOk ? "the project has no check and no reproduction passed, so nothing proves the change" : !S.turns.length ? "nothing was changed" : "the check did not pass"), "", true);
       say("end", note, "", status === "done"); return S;
     }
 
