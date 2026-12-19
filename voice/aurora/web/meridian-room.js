@@ -123,8 +123,10 @@
   function forModel(raw) {
     var n = norm(raw), ms = matches(raw), system = broad(n) || /\b(meridian|system|sustav|suite|station|stanic)\b/.test(n);
     if (!ms.length && !system) return "";
-    var list = ms.length && !broad(n) ? ms : PARTS;
-    return "What the system has, from each station's own manual. Do not invent past it: " + list.map(line).join(" | ") + " ";
+    var list = ms.length && !broad(n) ? ms : PARTS, b = ms.length && !broad(n) ? board() : null;
+    /* the stations asked about also carry what the Board says about them now */
+    return "What the system has, from each station's own manual" + (b ? " and the Board now" : "") + ". Do not invent past it: "
+      + list.map(function (p) { return line(p) + (b ? now(p.id, false, b) : ""); }).join(" | ") + " ";
   }
 
   W.MeridianRoom = { cap: CAP, cue: cue, resumePhrase: resumePhrase, tourWord: tourWord, hr: hr, meet: meet, welcome: welcome, about: about, forModel: forModel, now: now, suite: suiteLine, parts: function () { return PARTS; } };
