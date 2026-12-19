@@ -335,14 +335,14 @@
       lab.addEventListener("click", function (e) {
         var b = e.target.closest ? e.target.closest("[data-pbl]") : null; if (!b) return;
         var a = b.getAttribute("data-pbl");
-        if (a === "close") { lab.remove(); lab = null; clearInterval(tick); tick = 0; return; }
+        if (a === "close") { lab.remove(); lab = null; if (tick && tick.stop) tick.stop(); tick = 0; return; }
         if (a === "all") return start();
         if (a === "one") { e.stopPropagation(); return start(b.getAttribute("data-id")); }
         if (a === "stop") { if (stop()) log("Stop asked: the drill that runs now finishes, the rest does not start."); return; }
         if (a === "toggle") { var r = b.parentNode; r.classList.toggle("open"); }
       });
       D.body.appendChild(lab);
-      tick = setInterval(function () { if (running && lab && !D.hidden) Array.prototype.forEach.call(lab.querySelectorAll(".s-run"), function (e) { var id = e.closest(".pbl-r").getAttribute("data-id"), r = rows[id]; if (r && r.t0) e.textContent = "running " + Math.round((Date.now() - r.t0) / 1000) + " s"; }); }, 1000);
+      tick = W.MeridianClock.every(1, function () { if (running && lab) Array.prototype.forEach.call(lab.querySelectorAll(".s-run"), function (e) { var id = e.closest(".pbl-r").getAttribute("data-id"), r = rows[id]; if (r && r.t0) e.textContent = "running " + Math.round((Date.now() - r.t0) / 1000) + " s"; }); }, { name: "parallel.playbook" });
       env(); paintRows(); log("Playbook Lab open.");
     }
     if (runNow) start();
