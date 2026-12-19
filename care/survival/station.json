@@ -20,5 +20,6 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Core's state from what it can check (ONLINE, DEGRADED, STORAGE_CRITICAL, RECOVERY), published on tlm.health; it decides which writes the Mind and the fix library take now."
+ "manual": "Core's state from what it can check (ONLINE, DEGRADED, STORAGE_CRITICAL, RECOVERY), published on tlm.health; it decides which writes the Mind and the fix library take now.",
+ "probe": "com.meridian.core.survival.SurvivalProbe"
 }
