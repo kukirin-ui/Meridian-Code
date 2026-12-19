@@ -1,6 +1,6 @@
 # Parallel
 
-Meridian Parallel is the Android workbench app. Its page composes the Console, Files, Planner, Fixer, Debugger, Labs, Coder and Media workspaces while delegating shared capabilities to their owning stations.
+Meridian Parallel is the Android workbench app. Its page composes the Console, Files, Planner, Fixer, Debugger, Labs, Coder and Media workspaces while delegating shared capabilities to their owning stations, including the source-aware Career Library adapter for profession-specific guidance.
 
 - Kind: app · state: built · after: front/shell, phone/apps, phone/device-actions, phone/files, fetch/fetch-page, voice/ears, hardware/system, hardware/battery, lab/vm
 - Page dependencies are declared in `station.json` under `web_after`; do not duplicate another station's implementation in Parallel.

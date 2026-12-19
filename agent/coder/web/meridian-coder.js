@@ -1489,7 +1489,11 @@ if __name__ == "__main__":
       cards: function (task) {
         var K = W.MeridianKnowledge;
         if (!K || typeof K.forModelAsync !== "function") return Promise.resolve("");
-        return Promise.resolve(K.forModelAsync(task, 8, { limit: 3 })).then(function (r) { return r && r.text ? String(r.text) : ""; }, function () { return ""; });
+        return Promise.resolve(K.forModelAsync(task, 8, { limit: 3 })).then(function (r) {
+          var base = r && r.text ? String(r.text) : "", career = "";
+          try { var C = W.MeridianCareer, got = C && C.context ? C.context(task, 3) : null; career = got && got.text ? got.text : ""; } catch (e) { }
+          return [base, career ? "Career Library — profession-specific competency guidance (source status retained):\\n" + career : ""].filter(Boolean).join("\\n\\n");
+        }, function () { return ""; });
       },
       /* the same two paths Media and the Fixer use: an outcome for Core's learning, and a learned card */
       outcome: function (o) { try { if (W.MeridianMind && typeof W.MeridianMind.outcome === "function") W.MeridianMind.outcome(o); } catch (e) { } },
