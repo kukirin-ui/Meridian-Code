@@ -1,0 +1,138 @@
+# Front door review (CLAUDE2-TASKS-2, step 3)
+
+The second Claude's review of Aurora's front door (`voice/aurora/web/meridian-door.js`, `MeridianDoor`). I did not
+write the door's logic; my change to that file is its EXAMPLES only (`2e0e5ac5`). The door is not fixed here; the first
+Claude fixes from this report.
+
+Reviewed: `d61d25f3`, "Aurora's front door: a request goes to the engine that does it (MeridianDoor)", and
+`ea50a3f0` (the manual). Lines are at `2e0e5ac5`. Nothing else touched `voice/aurora` in between.
+
+Method: findings marked "proved" were run against the door itself. Two harnesses were used:
+
+- `tools/bench/router/score.js` with the 120 held-out requests, on Parallel's page;
+- a Node harness loading `meridian-door.js` with a stand-in Core. The stand-in's `MeridianJobs.available()` is true,
+  every embedding is the same vector, and the model answers "chat". This shows what the rules and the gate decide before
+  meaning is consulted.
+
+Measured here (no Core, so the door's offline word guess):
+`routed 73/120 (codegen 5/15, forge 6/15, coder 14/15, fixer 5/15, lab 10/15, media 7/15, web 12/15, chat 14/15) · by
+rule 32, embed 0, model 0, words 32, default 56 · median 0 ms`. The phone's number, with Core's embedding model, comes
+from the owner's run.
+
+## Findings
+
+### 1. important, proved: the "wants work" gate sends 42 of 105 work requests to Chat before meaning is ever asked
+
+- **Where:** `meridian-door.js:246` (`WORK`), `:247` (`wantsWork`) and `:325`. A request with no rule match and none
+  of the gate's verbs goes straight to Chat (`by: "default"`), with Core up or not. The embedding model and the
+  examples never see it.
+- **Input:** the held-out set with the stand-in Core up. 42 of the 105 non-chat requests failed `wantsWork`, for
+  example:
+  - "python thing that sorts my camera pics into folders per month"
+  - "need a cron job script to zip my documents dir each evening"
+  - "one page site for a pizza place, menu + map + phone number"
+  - "treba mi python skripta koja skida slike s liste linkova"
+  - "i want a full app with a server, a database and a phone frontend for my gym"
+  - "i need an illustration of a robot watering plants"
+  - "tldr of example.com/report-2026"
+- **Why:** the gate is a verb list. People on a phone name the thing instead ("python thing", "one page site", "apk"),
+  or use verbs that are not on the list: need, want, set up, sort, zip, tldr, animiraj, složi, instaliraj, pokreni,
+  isprogramiraj, treba mi.
+- **Suggested direction:** let meaning decide. Embed every request that no rule settles (one embedding, about the cost
+  of the gate's mistake), and keep `wantsWork` only as a hint. Or invert the gate: short greetings and thanks are
+  Chat's by rule, and everything else is embedded. The bench can measure either: the `default` count should fall to the
+  real chat requests.
+
+### 2. important, proved: the Fixer's rule almost never fires; 14 of 15 pasted errors are decided some other way
+
+- **Where:** `:251`. The rule needs a newline, and one of `Traceback`, a JS stack line, or six error names
+  (SyntaxError, TypeError, NameError, NullPointerException, Segmentation fault, undefined reference).
+- **Input:** the 15 held-out Fixer requests. Only one was routed by the rule. Some of the rest:
+  - "this throws NullPointerException at line 4: String s = null; s.length();" went to Chat through the gate (no
+    newline).
+  - "segmentation fault when i run this C: int *p; *p = 5;" went to Chat.
+  - IndexError, ValueError, KeyError, ZeroDivisionError, ReferenceError, AttributeError, IndentationError and
+    ModuleNotFoundError are not in the list at all.
+- **Why it matters:** a pasted error is the one case the words settle beyond doubt, and it is the Fixer's whole
+  purpose. On a phone it is often one line.
+- **Suggested direction:** match any `\w+(Error|Exception)\b` with a message, or the error shapes of compilers
+  (`error:` at a file:line), with or without a newline. Fixer then still loses to a project path, which is right.
+
+### 3. important, proved: any link wins over what the request asks for
+
+- **Where:** `:252`, placed before the Lab rule and before meaning.
+- **Input:**
+  - "make an android app like the one on https://example.com/app" goes to `web`, by rule "it has a link".
+  - "fix my project, the docs are at https://example.com/docs" goes to `web`. A path, if there were one, would win,
+    but "my project" alone does not.
+- **Why it matters:** owners paste links as references ("like this", "docs here") all the time. NullCloud then reads
+  the page instead of the right engine starting.
+- **Suggested direction:** a link is NullCloud's when the rest of the request asks to read, sum up or extract (the web
+  examples). Otherwise strip the link and route the rest by meaning, passing the link along as context.
+
+### 4. minor, proved: "apk" and "./" are rules where they are only words
+
+- **Where:** `:250` (path) and `:253` (Lab).
+- **Input:**
+  - "draw an icon for my apk" goes to `lab` by rule. It should be Media.
+  - "what is an apk file" goes to `lab` by rule. It should be Chat: the rules run before the plain-question gate.
+  - "explain what ./configure does" goes to `coder` by rule, "it names a project folder". It should be Chat.
+- **Suggested direction:** a path counts when it looks like a folder of the owner's (`~/`, `/sdcard/`, or `./` followed
+  by a name with a slash), not `./configure`. "apk" counts only together with a make, test or install verb.
+
+### 5. minor, proved: one correction makes the next request re-embed every example
+
+- **Where:** `:270-285`. The cache key hashes every example, the learned ones included.
+- **Input:** after one `learn(...)`, the next `pick` made 14 embedding calls: 13 batches of 32 for 385 examples, plus
+  the query. Before the correction it made 1.
+- **Why it matters:** with 384 examples, each correction costs a full re-embedding on the phone, through Core's
+  embedding port, before the request is answered.
+- **Suggested direction:** key the cache by the built-in examples. Embed a learned example once, when it is learned,
+  and append its vector.
+
+### 6. minor, source review: corrections are kept per app, not by the family
+
+- **Where:** `:232-238`. `learn` writes `localStorage` (`meridian-route-learned-v1`). Each of the five apps is its own
+  APK with its own WebView storage.
+- **What happens:** "no, that is for the Lab" said to Aurora in Chat is not known to Aurora in Parallel. Each app also
+  embeds and keeps all 384 example vectors itself.
+- **Suggested direction:** keep the corrections where the family keeps shared state (the same store as other learned
+  things through Core), so one correction counts everywhere.
+
+### 7. minor, source review and the model card: queries are embedded without the instruction Qwen3-Embedding expects
+
+- **Where:** `:262-268`. The request and the examples are embedded the same way.
+- **What the model card says:** Qwen3-Embedding is instruction-aware. Its guidance is that each query gets a
+  one-sentence task instruction (`Instruct: <task>\nQuery: <text>`), documents get none, and this typically adds 1–5 %
+  (huggingface.co/Qwen/Qwen3-Embedding-0.6B).
+- **Suggested direction:** prefix only the request, for example "Instruct: Given a request typed to a phone assistant,
+  find requests that need the same kind of work\nQuery: ...". The examples' vectors do not change. Measure it with the
+  bench before and after.
+
+### 8. minor, source review: THRESHOLD 0.55 and MARGIN 0.03 are not measured yet
+
+- **Where:** `:230`. The header says the operating point is "measured on held-out sentences (tools/bench/router)".
+  Until the owner's phone run, it is a guess.
+- **Suggested direction:** once the embedding model scores the 120 requests, sweep both (`tune`), and pick the point
+  where wrong `embed` answers turn into `model` answers at the lowest model cost.
+
+## What held
+
+- `doortest.js` passes with the 384 examples (6 station test files, 0 failed).
+- A route chip (`opts.route`) skips everything.
+- A plain question never wakes the embedding model.
+- The model's answer is held to the route names by its grammar.
+- One fragility: `doortest.js`'s stand-in embedding hashes words. "draw a picture of a cat" went to Chat while a chat
+  near-miss read "how do i draw a cat, any tips". I reworded that example ("any tips for sketching animals by hand") to
+  keep the test passing. The test depends on the examples' exact words, not on their meaning.
+
+## Questions outside my files
+
+1. AGENTS.md says a command the owner runs on the phone goes into `tools/commands/commands.json`. Two such commands are
+   not there, and both files are outside this task:
+   - the router bench: `node tools/bench/router/score.js`
+   - the Coder bench: `node tools/bench/coder/run.js --judge-url http://127.0.0.1:8082`
+
+   Should the first Claude add them?
+2. `doortest.js` checks routing with a word-hash stand-in, so a reworded example can break it. Should its routing
+   checks use the stand-in's own fixed examples (set through a test hook) instead of the live EXAMPLES?
