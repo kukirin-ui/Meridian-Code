@@ -1,0 +1,81 @@
+# Commands
+
+Every command to run on the phone, in Termux, in one place. Made from `tools/commands/commands.json`
+(`python3 tools/gen/commands.py`); `tools/check/check.py` fails when this file is stale or a command names a script
+that is gone, so what is here always runs. Each is one line: copy it whole.
+
+## Build the apps
+
+Once on a fresh Termux: the build kit (Debian in proot, Java, the Android SDK and NDK, Rust).
+
+```
+cd ~/Meridian-Code && sh tools/build/phone-kit.sh
+```
+
+Build all five apps (unsigned APKs in ~/mapk). Needs the kit.
+
+```
+cd ~/Meridian-Code && git pull && sh tools/build/phone-build.sh
+```
+
+Build Core only.
+
+```
+cd ~/Meridian-Code && git pull && sh tools/build/phone-build-core.sh
+```
+
+## Release
+
+Build the five on the phone, sign them, publish the release and the website's What's New, then install them one by one (Core first). Asks one yes and the key password.
+
+```
+cd ~/Meridian-Code && git pull && sh tools/release-all.sh phone
+```
+
+Release five APKs already built in ~/mapk.
+
+```
+cd ~/Meridian-Code && sh tools/release-all.sh ~/mapk
+```
+
+## Model servers
+
+Which ports answer now (UP, or NOTSTARTED: Core starts a port when it is needed, after its RAM check).
+
+```
+cd ~/Meridian-Code && for p in 8080 8081 8082 8083 8084 8085; do sh ports/$p/run; done
+```
+
+## Measure the coding agent
+
+The Coder on all 30 broken projects, with the model on 8080 and its judge on 8082. The last line is the score.
+
+```
+cd ~/Meridian-Code && git pull && node tools/bench/coder/run.js --judge-url http://127.0.0.1:8082
+```
+
+The same with whatever model answers on 8081.
+
+```
+cd ~/Meridian-Code && node tools/bench/coder/run.js --url http://127.0.0.1:8081 --judge-url http://127.0.0.1:8081
+```
+
+Why the last bench run's first case ended as it did.
+
+```
+node -e "const d=process.env.HOME+'/.meridian/state/bench-coder/',f=require('fs').readdirSync(d).sort().pop();console.log(JSON.parse(require('fs').readFileSync(d+f)).results[0].note)"
+```
+
+## Check the code
+
+Every station, the generated files and the licences (what the agents run before each push).
+
+```
+cd ~/Meridian-Code && python3 tools/check/check.py --check
+```
+
+One station's tests (here the Coder).
+
+```
+cd ~/Meridian-Code && node tools/check/test_stations.js agent/coder
+```

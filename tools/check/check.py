@@ -67,6 +67,9 @@ def main():
     # every part that can break has a probe for the Board (care/pulse), and the waiting list only shrinks
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "probes.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # every command the owner runs is in COMMANDS.md, made from tools/commands/commands.json, and each script it names exists
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "commands.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # other people's code is credited in NOTICE (the repository is GPL-3.0; their licences stay theirs)
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "notice.py")], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())

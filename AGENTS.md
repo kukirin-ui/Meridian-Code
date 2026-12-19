@@ -20,4 +20,7 @@ system's design and reviews every other agent's commits before the owner builds 
 
 ## Change discipline
 
+A command the owner runs on the phone goes into `tools/commands/commands.json` (then `python3 tools/gen/commands.py`), never
+only into a chat or a task file: COMMANDS.md is the one place he finds them, and check.py keeps it current.
+
 For every defect, record its symptom, root cause, owning files, affected callers and consumers, correction, regression coverage, exact test result, commit, and downstream effects. Distinguish source review from executed tests and device validation.
