@@ -38,6 +38,10 @@ final class CoreModelRecord {
     @SuppressWarnings("unchecked")
     private static Map<String, Object> cast(Object o) { return (Map<String, Object>) o; }
 
+    private static volatile String PROBLEM;
+    static String problem() { return rec == null ? "it was not opened" : PROBLEM; }
+    static synchronized int size() { return rec == null ? 0 : rec.rows().size(); }
+
     static boolean handles(String method) {
         return "fixer.recordOutcome".equals(method) || "fixer.calibration".equals(method) || "fixer.importCalibration".equals(method);
     }
@@ -76,7 +80,8 @@ final class CoreModelRecord {
     private static void save() {
         File tmp = new File(file.getPath() + ".tmp");
         try (FileOutputStream f = new FileOutputStream(tmp)) { f.write(Json.json(rec.toJson()).getBytes(StandardCharsets.UTF_8)); f.getFD().sync(); }
-        catch (Throwable e) { android.util.Log.w("core.modelrecord", "the model record was not saved", e); return; }
-        if (!tmp.renameTo(file)) android.util.Log.w("core.modelrecord", "the model record file was not replaced");
+        catch (Throwable e) { PROBLEM = "it could not be saved (" + e.getClass().getSimpleName() + ")"; android.util.Log.w("core.modelrecord", "the model record was not saved", e); return; }
+        if (!tmp.renameTo(file)) { PROBLEM = "its file could not be replaced"; android.util.Log.w("core.modelrecord", "the model record file was not replaced"); return; }
+        PROBLEM = null;
     }
 }

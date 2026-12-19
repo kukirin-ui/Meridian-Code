@@ -288,6 +288,30 @@
    "probe": ""
   },
   {
+   "id": "core/fixer",
+   "name": "Core's Fixer",
+   "kind": "service",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Core answers every app's Fixer questions (fixer.*): the tested template engine, structural search and rules learned from proven fixes in the Rust core, and the one model record; it reports on the Board.",
+   "depends": [
+    "fixer/templates",
+    "fixer/localize",
+    "fixer/sbfl",
+    "fixer/program",
+    "fixer/model-record",
+    "fixer/checks",
+    "kernel/json",
+    "kernel/rust",
+    "care/pulse"
+   ],
+   "category": "board",
+   "probe": "com.meridian.core.fixer.FixerProbe"
+  },
+  {
    "id": "core/hub",
    "name": "Hub",
    "kind": "service",
@@ -1215,14 +1239,7 @@
     "fixer/templates",
     "fixer/error-facts",
     "fixer/program",
-    "kernel/jscompat",
-    "fixer/localize",
-    "fixer/sbfl",
-    "fixer/checks",
-    "kernel/json",
-    "bus/ports",
-    "kernel/rust",
-    "fixer/model-record"
+    "kernel/jscompat"
    ],
    "category": "processor",
    "probe": ""
@@ -1382,7 +1399,7 @@
     "update/setup",
     "fixer/checks",
     "care/supervisor",
-    "fixer/template-repair"
+    "core/fixer"
    ],
    "category": "case",
    "probe": ""
@@ -3069,6 +3086,42 @@
    "kernel/db"
   ],
   [
+   "core/fixer",
+   "fixer/templates"
+  ],
+  [
+   "core/fixer",
+   "fixer/localize"
+  ],
+  [
+   "core/fixer",
+   "fixer/sbfl"
+  ],
+  [
+   "core/fixer",
+   "fixer/program"
+  ],
+  [
+   "core/fixer",
+   "fixer/model-record"
+  ],
+  [
+   "core/fixer",
+   "fixer/checks"
+  ],
+  [
+   "core/fixer",
+   "kernel/json"
+  ],
+  [
+   "core/fixer",
+   "kernel/rust"
+  ],
+  [
+   "core/fixer",
+   "care/pulse"
+  ],
+  [
    "core/ledger",
    "library/mind"
   ],
@@ -3513,34 +3566,6 @@
    "kernel/jscompat"
   ],
   [
-   "fixer/template-repair",
-   "fixer/localize"
-  ],
-  [
-   "fixer/template-repair",
-   "fixer/sbfl"
-  ],
-  [
-   "fixer/template-repair",
-   "fixer/checks"
-  ],
-  [
-   "fixer/template-repair",
-   "kernel/json"
-  ],
-  [
-   "fixer/template-repair",
-   "bus/ports"
-  ],
-  [
-   "fixer/template-repair",
-   "kernel/rust"
-  ],
-  [
-   "fixer/template-repair",
-   "fixer/model-record"
-  ],
-  [
    "fixer/templates",
    "fixer/localize"
   ],
@@ -3774,7 +3799,7 @@
   ],
   [
    "front/core",
-   "fixer/template-repair"
+   "core/fixer"
   ],
   [
    "front/gaming",

@@ -1,0 +1,25 @@
+{
+ "station": 1,
+ "area": "core",
+ "id": "fixer",
+ "name": "Core's Fixer",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Core answers every app's Fixer questions (fixer.*): the tested template engine, structural search and rules learned from proven fixes in the Rust core, and the one model record; it reports on the Board.",
+ "after": [
+  "fixer/templates",
+  "fixer/localize",
+  "fixer/sbfl",
+  "fixer/program",
+  "fixer/model-record",
+  "fixer/checks",
+  "kernel/json",
+  "kernel/rust",
+  "care/pulse"
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Core answers every app's Fixer questions (fixer.*): the tested template engine, structural search and rules learned from proven fixes in the Rust core, and the one model record; it reports on the Board.",
+ "probe": "com.meridian.core.fixer.FixerProbe"
+}

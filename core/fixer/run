@@ -1,0 +1,4 @@
+#!/bin/sh
+# Core's Fixer run
+echo "LIBRARY core/fixer: runs inside Meridian Core, nothing to run alone"
+exit 0

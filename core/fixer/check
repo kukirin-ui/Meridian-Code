@@ -1,0 +1,4 @@
+#!/bin/sh
+# Core's Fixer check
+echo "READY core/fixer: checked by its tests (see RULES.md) and its Board probe"
+exit 0
