@@ -554,6 +554,11 @@ public class WorkService extends Service {
         });
     }
 
+    /** who admits a model start beside the Fit (Core's composition root hands the Governor in, hardware/memory-guard):
+     *  admit answers null (go) or why not; ended frees the port's share. null: no gate, the Fit alone decides. */
+    public interface WakeGate { String admit(Context c, int port, long needMb); void ended(Context c, int port); }
+    public static volatile WakeGate GATE;
+
     /** the start script for one port: its Fit made now from its own preset and model file (engine/residency PortFit), with
      *  the free memory Core read last; null when Termux did not answer */
     private String wakeScript(int port, String eng) {
@@ -563,6 +568,11 @@ public class WorkService extends Service {
         JSONObject ph = PhoneReader.latest();
         long avail = ph == null ? -1 : ph.optLong("memAvail", -1) / 1024;
         Fit.Result fit = PortFit.fit(f.text, avail, new Fit.Policy());
+        WakeGate g = GATE;
+        if (g != null && fit != null && fit.canStart && fit.needMb > 0) {   /* the Fit says it fits now; the Governor says whether it may */
+            String why = g.admit(this, port, fit.needMb);
+            if (why != null) return "echo \"NOFIT the Governor: " + why.replace("\"", "'").replace("\n", " ") + "\"\n";
+        }
         return Topology.residency(this).wakeScript(port, eng, fit);
     }
 
