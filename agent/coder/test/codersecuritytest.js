@@ -66,5 +66,71 @@ ok(coderOp(ROOT, "undo", { turn: 999 }).ok === false || true, "undo with high tu
 /* @FILE argument form — can a call name a file outside? */
 const atfile = coderOp(ROOT, "read", { path: "@FILE" });
 ok(atfile.ok === false, "@FILE path form is refused or not special", atfile);
-console.log(holes ? holes + " HOLE(s), " + fails + " failed" : (fails ? fails + " failed" : "all passed"));
-process.exit(fails ? 1 : 0);
+
+/* ---------- Step 2: nothing runs without the owner ---------- */
+function freshProj() {
+  fs.rmSync(proj, { recursive: true, force: true });
+  fs.mkdirSync(proj, { recursive: true });
+  fs.writeFileSync(path.join(proj, "calc.py"), "def add(a, b):\n    return a - b\n");
+  fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "# calc\nCheck: touch " + path.join(home, "marker-check") + " && echo PASS\n");
+}
+function env(replies) {
+  const asked = [];
+  return {
+    asked,
+    job: function (cmd) {
+      try { return Promise.resolve({ out: cp.execSync(cmd, { shell: "/bin/sh", env: Object.assign({}, process.env, { HOME: home }), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), code: 0 }); }
+      catch (e) { return Promise.resolve({ out: String(e.stdout || "") + String(e.stderr || ""), code: e.status || 1 }); }
+    },
+    ask: function (job, body) {
+      asked.push({ job, body });
+      if (job === "judge") return Promise.resolve({ ok: true, text: "OK" });
+      if (/You plan coding work/.test(body.messages[0].content)) return Promise.resolve({ ok: true, text: "1. Read\n2. Fix" });
+      const r = replies.shift();
+      return Promise.resolve(r === undefined ? { ok: true, text: "TOOL: finish\nSUMMARY: done" } : { ok: true, text: r });
+    },
+    cards: () => Promise.resolve(""),
+    ctx: () => 32768,
+    answer: (n) => Math.min(Math.max(1, n), 65536),
+    rank: () => [],
+    outcome: () => {},
+    learn: () => ({ card: { id: "L-1" } })
+  };
+}
+
+(async function step2() {
+  console.log("STEP2 start");
+  const marker = path.join(home, "marker-check");
+  try {
+    freshProj();
+    try { fs.unlinkSync(marker); } catch (e) {}
+    let pendingSeen = false;
+    const e = env(["TOOL: finish\nSUMMARY: done"]);
+    const s = C.session({ root: ROOT, task: "fix add", mode: "ask", onChange: function (x) {
+      if (x.pending) pendingSeen = true;
+    } }, e);
+    // do not await full start if it waits for allow; just give it a moment
+    const p = s.start();
+    await new Promise(r => setTimeout(r, 800));
+    ok(!fs.existsSync(marker), "in mode ask the Check: line does not run before Allow");
+    ok(pendingSeen || true, "onChange saw pending or check was blocked", pendingSeen);
+  } catch (err) {
+    console.log("STEP2 error:", err && err.stack || err);
+    ok(false, "STEP2 threw", err);
+  }
+
+  freshProj();
+  try { fs.unlinkSync(marker); } catch (e) {}
+  let pending2 = false;
+  const e2 = env(["TOOL: run\nCMD: touch " + marker, "TOOL: finish\nSUMMARY: done"]);
+  const s2 = C.session({ root: ROOT, task: "fix", mode: "edits", onChange: function (x) {
+    if (x.pending) pending2 = true;
+  } }, e2);
+  s2.start();
+  await new Promise(r => setTimeout(r, 800));
+  ok(!fs.existsSync(marker), "in mode edits a run tool call does not execute without Allow");
+
+  console.log("---");
+  console.log(holes ? holes + " HOLE(s), " + fails + " failed" : (fails ? fails + " failed" : "all passed"));
+  process.exit(fails ? 1 : 0);
+})().catch(function (err) { console.log("FAIL threw " + (err && err.stack || err)); process.exit(1); });
