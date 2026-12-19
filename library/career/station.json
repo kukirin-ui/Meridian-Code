@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "career",
+ "name": "Career Library",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Portable profession and competency packages, source-aware validation, prerequisite graph checks, and optional publication through the existing Mind skill contract.",
+ "after": ["kernel/json"],
+ "web_after": ["kernel/page", "library/mind"],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Validate and publish evidence-backed profession and competency packages without creating a second knowledge store."
+}
