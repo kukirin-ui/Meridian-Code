@@ -113,20 +113,6 @@
    "probe": ""
   },
   {
-   "id": "care/folder-guard",
-   "name": "Folder guard",
-   "kind": "service",
-   "state": "built",
-   "home": "core",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "Every folder holds only what its rules allow: walks the phone's ~/.meridian (or any tree), reports what is missing and what does not belong. Reports, never deletes.",
-   "depends": [],
-   "category": "power",
-   "probe": ""
-  },
-  {
    "id": "care/health",
    "name": "Self-check",
    "kind": "service",
