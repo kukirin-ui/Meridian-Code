@@ -370,6 +370,15 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   s = C.session({ root: ROOT, task: "fix add in calc.py", mode: "all", learned: false }, e); st = await s.start();
   ok(st.mapRanked && /MAP \(most used first: PageRank/.test(s._msgs()[1].content) && /calc\.py \(\d+ lines\) \(rank/.test(s._msgs()[1].content) && /^calc\.py \(\d+ lines\)\n/m.test(st.map), "a real run: the model's map is ranked; the stored map (Diagram, Classes) keeps its own form");
 
+  /* 11 the viewer (SWE-agent): a window sized to the model, what lies above and below in numbers, opened at the suspect line */
+  fresh();
+  fs.writeFileSync(path.join(proj, "calc.py"), Array.from({ length: 150 }, (_, i) => "# line " + (i + 1)).join("\n") + "\ndef add(a, b):\n    return a - b\n\n\ndef mul(a, b):\n    return a * b\n");
+  e = env(["TOOL: read\nPATH: calc.py", "TOOL: read\nPATH: calc.py\nFROM: 1", "TOOL: finish\nSUMMARY: stop"], { ctx: 8192 });
+  s = C.session({ root: ROOT, task: "fix add", mode: "all", learned: false, repro: false }, e); st = await s.start();
+  const res11 = s._msgs().filter((m) => /^RESULT of read/.test(m.content)).map((m) => m.content);
+  ok(/lines 119-\d+ of 156 \(opened at the most suspect line, 152\)/.test(res11[0]) && /\(118 lines above\)/.test(res11[0]) && /152  +    return a - b/.test(res11[0]), "no FROM: the file opens around its most suspect line, with the lines above counted", res11[0] && res11[0].slice(0, 200));
+  ok(/lines 1-100 of 156:/.test(res11[1]) && /\(56 lines below: read FROM: 101\)$/.test(res11[1]) && /a window of at most 100 at once/.test(s._msgs()[0].content), "an 8k model reads 100 lines at once and is told what is below and how to get it", res11[1] && res11[1].slice(-80));
+
   fs.rmSync(home, { recursive: true, force: true });
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
