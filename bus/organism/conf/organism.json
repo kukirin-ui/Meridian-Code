@@ -607,7 +607,8 @@
     "library/mind",
     "kernel/trust",
     "engine/gguf-reader",
-    "kernel/json"
+    "kernel/json",
+    "bus/ports"
    ],
    "category": "processor",
    "probe": ""
@@ -1402,7 +1403,8 @@
     "update/setup",
     "fixer/checks",
     "care/supervisor",
-    "core/fixer"
+    "core/fixer",
+    "engine/proven-settings"
    ],
    "category": "case",
    "probe": ""
@@ -3325,6 +3327,10 @@
    "kernel/json"
   ],
   [
+   "engine/proven-settings",
+   "bus/ports"
+  ],
+  [
    "engine/residency-manager",
    "engine/router"
   ],
@@ -3815,6 +3821,10 @@
   [
    "front/core",
    "core/fixer"
+  ],
+  [
+   "front/core",
+   "engine/proven-settings"
   ],
   [
    "front/gaming",

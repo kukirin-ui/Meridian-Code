@@ -29,6 +29,7 @@ on:
       - 'engine/model-store/**'
       - 'engine/port-health/**'
       - 'engine/port-preset/**'
+      - 'engine/proven-settings/**'
       - 'engine/residency-manager/**'
       - 'engine/router/**'
       - 'engine/search-index/**'

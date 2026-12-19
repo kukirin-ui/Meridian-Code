@@ -143,6 +143,14 @@ test("Bench card: the cards Core keeps read back as the run that made them, filt
   const best = C.read("8080", { model: "a.gguf", method: "server", ok: true });
   assert.strictEqual(best.length, 1); assert.strictEqual(best[0].tg, 10); assert.strictEqual(best[0].rssMb, 900);
   assert.strictEqual(C.read("8080", { model: "b.gguf" }).length, 0);
+  /* best: Core ranks (proven.best); without Core, nothing */
+  assert.strictEqual(C.best("8080").length, 0);
+  const asked = []; g.MeridianData = { call: (m, j) => { asked.push([m, JSON.parse(j)]); return JSON.stringify({ ok: true, port: "8080", best: [{ model: "a.gguf", tg: 12.5, trust: "observed" }] }); } };
+  const top = C.best(8080, 2);
+  assert.strictEqual(top.length, 1); assert.strictEqual(top[0].tg, 12.5);
+  assert.deepStrictEqual(asked, [["proven.best", { port: "8080", n: 2 }]]);
+  g.MeridianData = { call: () => { throw new Error("no Core"); } }; assert.strictEqual(C.best("8080").length, 0);
+  delete g.MeridianData;
 });
 /* 4. C6: without Core nothing starts a model; the answer says Core does it */
 test("Start: without Meridian Core Chat starts its own 8080 itself; other ports say they need Core", async function () {

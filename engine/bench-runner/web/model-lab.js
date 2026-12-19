@@ -174,6 +174,15 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
       + '</b><small>tok/s</small></div></div><p class="x-muted">From Core\'s build cards (the port\'s own timings' + (x.rssMb ? ", real RAM " + x.rssMb + " MB" : "") + ")"
       + (x.at ? ", measured " + esc(new Date(x.at).toISOString().slice(0, 10)) : "") + ".</p></div>";
   }
+  /* the port's best measured settings on this phone (Core: proven.best), the one this page runs marked */
+  function provenCard() {
+    var C = W.MeridianBenchCard; if (!C || typeof C.best !== "function") return "";
+    var b = C.best(PORT, 3); if (!b.length) return "";
+    return '<div class="x-card"><p><b>Best measured on this phone</b></p>' + b.map(function (x, i) {
+      return '<div class="mlab-row"><span>' + (i + 1) + ". " + esc(x.model) + " · CTX " + esc(x.ctx) + " · threads " + esc(x.threads) + (x.ngl ? " · NGL " + esc(x.ngl) : "") + "</span><b>"
+        + Number(x.tg || 0).toFixed(1) + " tok/s</b></div>";
+    }).join("") + '<p class="x-muted">Server runs Core keeps for port ' + esc(PORT) + ", fastest writing first (" + esc(b[0].trust) + ").</p></div>";
+  }
   function spark(h) {
     if (!h || h.length < 2) return "";
     var mx = Math.max.apply(null, h) || 1, pts = h.map(function (v, i) { return (i * 100 / (h.length - 1)).toFixed(1) + "," + (28 - v / mx * 26).toFixed(1); }).join(" ");
@@ -753,7 +762,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
       var r = m && L.results[m.name];
       h += '<div class="x-btns">' + (run.on ? '<button type="button" class="x-btn ghost" data-mlab-stop>Stop</button>' : '<button type="button" class="x-btn" data-mlab-run="speed"' + (m ? "" : " disabled") + ">Run the live speed test</button>") + "</div>"
         + '<p class="x-muted">192 tokens from a long prompt, streamed live. The model in focus loads first if it is not running. Your Heat Guard limits colour the temperatures.</p>'
-        + (r && r.speed ? speedCard(r.speed) : (function () { var x = coreSpeed(m); return x ? coreCard(x) : ""; })());
+        + (r && r.speed ? speedCard(r.speed) : (function () { var x = coreSpeed(m); return x ? coreCard(x) : ""; })()) + provenCard();
     } else if (tab === "tests") {
       h += '<div class="x-btns">' + (run.on ? '<button type="button" class="x-btn ghost" data-mlab-stop>Stop</button>' : '<button type="button" class="x-btn" data-mlab-run="tools,code,json,follow,context"' + (m ? "" : " disabled") + ">Run every test</button>"
         + CATS.filter(function (c) { return c[0] !== "speed"; }).map(function (c) { return '<button type="button" class="x-btn ghost" data-mlab-run="' + c[0] + '"' + (m ? "" : " disabled") + ">" + c[1] + "</button>"; }).join("")) + "</div>"

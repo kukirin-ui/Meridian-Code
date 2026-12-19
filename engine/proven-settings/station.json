@@ -12,7 +12,8 @@
   "library/mind",
   "kernel/trust",
   "gguf-reader",
-  "kernel/json"
+  "kernel/json",
+  "bus/ports"
  ],
  "runs": "on-demand",
  "every_min": 0,
