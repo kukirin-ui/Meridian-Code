@@ -1209,13 +1209,24 @@ if __name__ == "__main__":
     "If no program can check this task (wording, looks, documents), reply: NONE: <why>"
   ].join("\n");
   var REPRO_RUN = { ".py": "python3", ".js": "node", ".mjs": "node", ".cjs": "node", ".sh": "sh", ".rb": "ruby", ".lua": "lua" };
-  /* a failure that says the program could not load or run the code: the wrong reason, so it shows nothing yet */
-  var REPRO_BROKEN = /ModuleNotFoundError|ImportError|SyntaxError|IndentationError|NameError: name '\w+' is not defined|Cannot find module|ERR_MODULE_NOT_FOUND|ReferenceError|command not found|cannot load such file|module '[^']+' not found/;
-  function parseRepro(text) {
+  /* the wrong reason: the program could not load or run the code. A load or code error that no file of the project
+     takes part in (only the reproduction is named: a wrong import, its own typo) shows nothing yet; the same error
+     raised inside the project's code (its traceback or stack names a project file) is the bug itself (a NameError, a
+     JSON.parse SyntaxError), and reproduces it. */
+  var REPRO_LOAD = /ModuleNotFoundError|ImportError|SyntaxError|IndentationError|NameError|ReferenceError|TypeError: \S+ is not a function|Cannot find module|ERR_MODULE_NOT_FOUND|command not found|cannot load such file|module '[^']+' not found/;
+  function wrongReason(out, projectFiles) {
+    var t = String(out || "");
+    if (!REPRO_LOAD.test(t)) return false;
+    return !(projectFiles || []).some(function (f) {
+      var b = String(f).split("/").pop(); if (!b || /^meridian_repro\./i.test(b)) return false;
+      return new RegExp("(^|[\\s\"'(/])" + b.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([\"':),\\s]|$)", "m").test(t);
+    });
+  }
+  function parseRepro(text, defExt) {
     var t = String(text || "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^```.*$/gm, "");
     var none = /^\s*NONE:\s*(.+)$/m.exec(t), path = /^\s*PATH:\s*(\S+)/m.exec(t), run = /^\s*RUN:\s*(.+)$/m.exec(t), body = /<<<<<<< CONTENT\n([\s\S]*?)\n?>>>>>>> END/.exec(t);
     if (!body) return none ? { none: none[1].trim() } : { error: "there is no <<<<<<< CONTENT ... >>>>>>> END block" };
-    var p = path ? path[1].replace(/^\.\//, "") : "meridian_repro.py", ext = ((/\.[a-z0-9]+$/i.exec(p) || [""])[0]).toLowerCase();
+    var p = path ? path[1].replace(/^\.\//, "") : "meridian_repro" + (defExt || ".py"), ext = ((/\.[a-z0-9]+$/i.exec(p) || [""])[0]).toLowerCase();
     if (!/^meridian_repro\.[a-z0-9]+$/i.test(p)) return { error: "the file must be named meridian_repro.<ext>, in the project folder itself (not " + p + ")" };
     var cmd = run ? run[1].trim() : (REPRO_RUN[ext] ? REPRO_RUN[ext] + " " + p : "");
     if (!cmd) return { error: "say how to run " + p + ": RUN: <command>" };
@@ -1476,6 +1487,7 @@ if __name__ == "__main__":
         return op("locate", { seconds: 120 }, 200000).then(function (r) {
           if (!r.ok) { say("locate", "Fault localization did not run", r.why, false); return { text: "locate failed: " + r.why }; }
           if (!r.tests) { say("locate", "No tests to localize with", "Python test_* functions; JavaScript *.test.js; TypeScript *.test.ts; C and C++ test_*.c / test_*.cpp; Java *Test.java with a main; shell test_*.sh; Go Test* in *_test.go; Ruby test_*.rb; Lua test_*.lua. A tool that is not installed is skipped.", false); return { text: "no tests found, so nothing can be ranked" }; }
+          S.testFiles = (r.failing || []).concat(r.passing || []).map(function (f) { return String(f.test || f).split("::")[0]; }).filter(Boolean);
           if (!r.failed) { say("locate", "All " + r.tests + " tests pass: nothing to rank", ""); return { text: "all " + r.tests + " tests pass; nothing to rank" }; }
           var rows = Object.keys(r.lines).map(function (k) { var x = r.lines[k]; return { at: k, score: env.rank ? env.rank(x.failed, x.passed, r.failed) : null, code: x.code, f: x.failed, p: x.passed }; });
           if (rows.length && rows[0].score == null) { say("locate", "Lines found, but no ranking", "meridian-struct.js (the family's Ochiai) is not on this page.", false); return { text: "the failing tests ran these lines (not ranked): " + rows.slice(0, 12).map(function (x) { return x.at; }).join(", ") }; }
@@ -1519,6 +1531,28 @@ if __name__ == "__main__":
       String(p || "").trim().replace(/\\/g, "/").split("/").forEach(function (x) { if (x === "..") out.pop(); else if (x && x !== ".") out.push(x); });
       return out.join("/").toLowerCase();
     }
+    function mapFiles() { return String(S.map || "").split("\n").filter(function (l) { return l && !/^\s/.test(l) && !/^\.\.\. /.test(l); }).map(function (l) { return l.replace(/ \(\d+ lines\)$/, ""); }); }
+    function mainExt() {
+      var n = {}, best = ".py";
+      mapFiles().forEach(function (f) { var m = /\.[a-z0-9]+$/i.exec(f), x = m && m[0].toLowerCase(); if (x && REPRO_RUN[x]) n[x] = (n[x] || 0) + 1; });
+      Object.keys(n).forEach(function (x) { if (!n[best] || n[x] > n[best]) best = x; });
+      return best;
+    }
+    /* the judge of a run is more than the reproduction: the files the check names, the tests locate ran, and any test
+       file. A learned fix or a sampled patch never touches them; the model may only when the task itself is about tests
+       or names the file (finding 0 of the second Claude's review: a learned fix that turned || into && in test.sh) */
+    var TESTNAME = /(^|\/)(tests?|specs?|__tests__)\/|(^|\/)(test_[^/]*|tests?\.[a-z0-9]+|check\.[a-z0-9]+|[^/]*_test\.[a-z0-9]+|[^/]*[._]test\.[a-z0-9]+|[^/]*\.spec\.[a-z0-9]+|[^/]*tests?\.(java|kt))$/;
+    function judgeSet() {
+      var set = {}, files = mapFiles();
+      String(S.check || S.checkBroken || "").split(/[\s;&|()<>"'`=]+/).forEach(function (t) {
+        if (!/[./]/.test(t)) return; var n = norm(t);
+        files.forEach(function (f) { var g = norm(f); if (g === n || g.split("/").pop() === n.split("/").pop()) set[g] = 1; });
+      });
+      (S.testFiles || []).forEach(function (f) { set[norm(f)] = 1; });
+      return set;
+    }
+    function isJudge(p) { var n = norm(p); return isRepro(p) || !!judgeSet()[n] || TESTNAME.test(n); }
+    function taskAllows(p) { var b = norm(p).split("/").pop(); return /\btests?\b/i.test(S.task) || !!(b && S.task.toLowerCase().indexOf(b) >= 0); }
     function isRepro(p) { return !!(S.repro && S.repro.path && !S.repro.removed && norm(p) === norm(S.repro.path)); }
     function readFiles() {
       var out = [], left = 6000, p = Promise.resolve();
@@ -1559,7 +1593,7 @@ if __name__ == "__main__":
         }).then(function (r) {
           if (stopped) return ctx;
           if (!r.ok) { say("repro", "No reproduction: the model did not answer", r.why, false); return give("the model did not answer"); }
-          var x = parseRepro(r.text);
+          var x = parseRepro(r.text, mainExt());
           if (x.none) { say("repro", "No reproduction: a program cannot check this task", x.none, true); return give(x.none); }
           if (x.error) return again(x.error);
           var args = { path: x.path, text: x.text, dry: true };
@@ -1574,7 +1608,7 @@ if __name__ == "__main__":
                 return runRepro("it must fail now").then(function (rr) {
                   if (rr.denied) return dropRepro().then(function () { say("repro", "No reproduction: the owner did not allow it to run", "", true); return give("not allowed to run"); });
                   if (rr.ok) return again("it passed already (exit 0), so it does not show the problem:\n" + tail(rr.out, 800));
-                  if (rr.timedOut || REPRO_BROKEN.test(rr.out)) return again("it failed for the wrong reason (" + (rr.timedOut ? "it timed out" : "it could not load or run the code") + "):\n" + tail(rr.out, 800));
+                  if (rr.timedOut || wrongReason(rr.out, mapFiles())) return again("it failed for the wrong reason (" + (rr.timedOut ? "it timed out" : "it could not load or run the code") + "):\n" + tail(rr.out, 800));
                   S.repro.state = "fails"; S.repro.before = tail(rr.out, 1500); phase("reproduce"); changed();
                   say("repro", "Reproduced: " + x.cmd + " fails now (exit " + rr.exit + ")", tail(rr.out), true);
                   return ctx + "\n\nREPRODUCTION (" + w.path + "): `" + x.cmd + "` fails now (exit " + rr.exit + "):\n" + tail(rr.out, 1500)
@@ -1593,10 +1627,35 @@ if __name__ == "__main__":
     function suspects() {
       var seen = {}, out = [];
       (S.ranked || []).map(function (r) { return String(r.at).replace(/:\d+$/, ""); }).concat(S.files || []).forEach(function (f) {
-        if (!f || seen[f] || !langOf(f) || isRepro(f) || /(^|\/)(test_[^/]*|[^/]*_test\.[a-z]+|[^/]*\.test\.[a-z]+|[^/]*Test\.java)$/.test(f)) return;
+        if (!f || seen[f] || !langOf(f) || isJudge(f)) return;
         seen[f] = 1; out.push(f);
       });
       return out.slice(0, 3);
+    }
+    /* what fails now, in words: the reproduction's output, or the check's when the check is the reproduction (finding 4) */
+    function cantRun(c) {
+      var o = String(c.out || ""), m = /No module named '?([\w.]+)/.exec(o);
+      if (c.exit === 126 || c.exit === 127) return true;
+      if (/command not found|: not found\s*$|cannot execute|Permission denied|can't open file|Could not find or load main class/m.test(o)) return true;
+      return !!(m && String(S.check).indexOf(m[1]) >= 0);   /* the module the check itself names (python3 -m pytest without pytest) */
+    }
+    function failingNow() {
+      if (S.repro && S.repro.state === "fails" && S.repro.path) return S.repro.before || "";
+      if (S.lastCheck && !S.lastCheck.ok) return S.lastCheck.out || "";
+      return null;
+    }
+    /* one Allow for a batch that changes files: in "ask" and "edits" alike it shows what each would change (finding 2) */
+    function permitBatch(title, preview) {
+      if (S.mode === "all") return Promise.resolve(true);
+      S.pending = { kind: "edit", title: title, preview: String(preview || "").slice(0, 6000) }; S.status = "waiting"; changed();
+      return wait("allow").then(function (a) { S.pending = null; S.status = "working"; changed(); return !!(a && a.yes); });
+    }
+    function judgeWords() { return S.repro && S.repro.path && S.check ? "the reproduction and the check pass" : S.repro && S.repro.path ? "the reproduction passes" : "the check passes"; }
+    function lineDiff(a, b, path) {
+      var A = String(a).split("\n"), B = String(b).split("\n"), i = 0, j = 0;
+      while (i < A.length && i < B.length && A[i] === B[i]) i++;
+      while (j < A.length - i && j < B.length - i && A[A.length - 1 - j] === B[B.length - 1 - j]) j++;
+      return path + ":" + (i + 1) + "\n" + A.slice(i, A.length - j).slice(0, 4).map(function (l) { return "-" + l; }).concat(B.slice(i, B.length - j).slice(0, 4).map(function (l) { return "+" + l; })).join("\n");
     }
     function judge(maxMs) {
       var p = S.repro && S.repro.path && !S.repro.removed ? op("run", { cmd: S.repro.cmd, timeout: 120 }, 150000) : Promise.resolve(null);
@@ -1611,7 +1670,7 @@ if __name__ == "__main__":
     }
     function learned(ctx) {
       var R = W.MeridianPage && MeridianPage.need ? MeridianPage.need("repair") : null;
-      var failing = (S.repro && S.repro.state === "fails") ? (S.repro.before || "") : (S.lastCheck && !S.lastCheck.ok ? S.lastCheck.out || "" : null);
+      var failing = failingNow();
       if (opts.learned === false || stopped || !R || typeof R.candidates !== "function" || failing == null || (!S.check && !(S.repro && S.repro.path))) return Promise.resolve({ ctx: ctx });
       var files = suspects(); if (!files.length) return Promise.resolve({ ctx: ctx });
       var lang = langOf(files[0]), prog = [], t0 = Date.now(), budget = Number(opts.learnedMs) || 180000;
@@ -1627,7 +1686,11 @@ if __name__ == "__main__":
       }).then(function (cands) {
         if (!cands.length || stopped) return { ctx: ctx };
         phase("rules"); changed();
-        return permit("run", {}, "Try " + cands.length + " learned fixes (rules and templates, no model): each is put back unless " + (S.repro && S.repro.path ? "the reproduction and " : "") + (S.check ? "the check pass" : "it passes")).then(function (yes) {
+        var before0 = {}; prog.forEach(function (f) { before0[f.path] = f.text; });
+        var shown = cands.map(function (c, n) {
+          return (n + 1) + ". " + c.pattern + ": " + c.desc + "\n" + (c.files || []).filter(function (f) { return before0[f.path] != null && f.text !== before0[f.path]; }).map(function (f) { return lineDiff(before0[f.path], f.text, f.path); }).join("\n");
+        }).join("\n\n");
+        return permitBatch("Try " + cands.length + " learned fixes (rules and templates, no model). They change files; each is put back unless " + judgeWords(), shown).then(function (yes) {
           if (!yes) { say("rules", "Learned fixes: the owner said not now", "", true); return { ctx: ctx }; }
           say("rules", "Trying " + cands.length + " learned fixes", cands.map(function (c) { return c.pattern + ": " + c.desc + " (" + c.file + ":" + c.line + ")"; }).join("\n"));
           var i = 0, win = null;
@@ -1638,6 +1701,7 @@ if __name__ == "__main__":
             var before = {}; prog.forEach(function (f) { before[f.path] = f.text; });
             var change = (c.files || []).filter(function (f) { return before[f.path] != null && f.text !== before[f.path]; });
             if (!change.length) { t.ok = false; t.why = "changes nothing"; return next(); }
+            if (change.some(function (f) { return isJudge(f.path); })) { t.ok = false; t.why = "it would change the check's own files"; return next(); }
             var turn = ++S.turn, wrote = [], w = Promise.resolve(true);
             change.forEach(function (f) { w = w.then(function (go) { if (!go) return false; return op("write", { path: f.path, text: f.text, turn: turn }).then(function (r) { if (r.ok) wrote.push(r); else t.why = r.why; return !!r.ok; }); }); });
             return w.then(function (allWritten) {
@@ -1664,7 +1728,7 @@ if __name__ == "__main__":
     }
     /* ---- 1d Patches: several samples at once, the run judges them (Agentless's repair and validation) */
     function patches(ctx) {
-      var failing = (S.repro && S.repro.state === "fails") ? (S.repro.before || "") : (S.lastCheck && !S.lastCheck.ok ? S.lastCheck.out || "" : null);
+      var failing = failingNow();
       var k = opts.samples == null ? 3 : Number(opts.samples);
       if (!(k > 0) || stopped || failing == null || (!S.check && !(S.repro && S.repro.path))) return Promise.resolve({ ctx: ctx });
       var files = suspects().slice(0, 2); if (!files.length) return Promise.resolve({ ctx: ctx });
@@ -1685,7 +1749,7 @@ if __name__ == "__main__":
           asks = asks.then(function () {
             if (stopped) return;
             return ask("agent", { messages: [{ role: "system", content: PATCH_RULES }, { role: "user", content: user }], temperature: tp, max_tokens: Math.min(4096, answer()) }, { timeoutMs: opts.timeoutMs }).then(function (r) {
-              var bl = r.ok ? parsePatch(r.text).filter(function (b) { return !isRepro(b.path) && !/(^|\/)(test_[^/]*|[^/]*_test\.[a-z]+|[^/]*\.test\.[a-z]+|[^/]*Test\.java)$/.test(b.path); }) : [];
+              var bl = r.ok ? parsePatch(r.text).filter(function (b) { return !isJudge(b.path); }) : [];
               if (!bl.length) return;
               var key = patchKey(bl);
               if (seen[key]) { seen[key].votes++; return; }
@@ -1696,7 +1760,8 @@ if __name__ == "__main__":
         return asks.then(function () {
           if (!list.length || stopped) { if (!stopped) say("patches", "The model wrote no usable patch", "", false); return { ctx: ctx }; }
           list.sort(function (x, y) { return y.votes - x.votes || x.size - y.size; });
-          return permit("run", {}, "Try " + list.length + " patches the model wrote: each is put back unless " + (S.repro && S.repro.path ? "the reproduction and " : "") + (S.check ? "the check pass" : "it passes")).then(function (yes) {
+          var shownP = list.map(function (c, n) { return (n + 1) + "." + (c.votes > 1 ? " (written " + c.votes + " times)" : "") + "\n" + c.blocks.map(function (b) { return b.path + "\n-" + b.search.split("\n").join("\n-") + "\n+" + b.replace.split("\n").join("\n+"); }).join("\n"); }).join("\n\n");
+          return permitBatch("Try " + list.length + " patches the model wrote. They change files; each is put back unless " + judgeWords(), shownP).then(function (yes) {
             if (!yes) { say("patches", "Patches: the owner said not now", "", true); return { ctx: ctx }; }
             S.patches = list.map(function (c) { return { votes: c.votes, ok: null, why: "", diff: c.blocks.map(function (b) { return b.path + "\n-" + b.search.split("\n").join("\n-") + "\n+" + b.replace.split("\n").join("\n+"); }).join("\n").slice(0, 1500) }; });
             changed();
@@ -1763,6 +1828,7 @@ if __name__ == "__main__":
       if (t === "locate") return locate().then(function (l) { return l.text; });
       if (t === "find") return op("find", { words: String(a.words || a.text || "").split(/[\s,]+/) }).then(function (r) { return r.ok ? (r.files.join("\n") || "nothing") : r.why; });
       if ((t === "edit" || t === "write") && isRepro(a.path)) return Promise.resolve((t === "edit" ? "edit refused: " : "write refused: ") + S.repro.path + " is the reproduction, the judge of this task: change the code it checks, not the reproduction");
+      if ((t === "edit" || t === "write") && isJudge(a.path) && !taskAllows(a.path)) return Promise.resolve((t === "edit" ? "edit refused: " : "write refused: ") + a.path + " is part of the check (a test, or a file the check runs): change the code it checks; a test may change only when the task is about it");
       if (t === "edit" || t === "write") {
         var args = t === "edit" ? { path: a.path, search: a.search, replace: a.replace } : { path: a.path, text: a.text };
         args.dry = true;
@@ -1881,6 +1947,14 @@ if __name__ == "__main__":
         if (steps && steps.onStop) steps.onStop(function () { api.stop(); });   /* Stop in the notification (front/steps) is the Coder's own */
         return gather().then(function (ctx) {
           return runCheck("before any change").then(function (c) {
+            /* a check that cannot run here (a runner that is not installed, a missing file) is no reproduction: it can
+               never pass (finding 3). The run goes on without it, and writes its own reproduction. */
+            if (c && !c.none && !c.denied && !c.ok && cantRun(c)) {
+              S.checkBroken = S.check; S.check = ""; S.lastCheck = null;
+              say("check", "The check cannot run here; the run goes on without it", S.checkBroken + "\n" + tail(c.out, 600), false);
+              ctx += "\nTHE NOTES' CHECK CANNOT RUN HERE (" + S.checkBroken + "): " + tail(c.out, 400) + "\nThere is no check for this run.";
+              c = { none: true };
+            }
             if (c && !c.none && !c.denied) ctx += "\nCHECK NOW (before your changes): " + (c.ok ? "passes" : "fails, exit " + c.exit + "\n" + String(c.out).slice(-2000));
             return reproduce(ctx, c).then(function (ctx2) { ctx = ctx2; })
             /* a failing check: find where the fault is before the model reads anything (no model needed) */
@@ -2028,5 +2102,5 @@ if __name__ == "__main__":
   }
 
   var VERSION = hash(SCRIPT);
-  W.MeridianCoder = { _parseRepro: parseRepro, _parsePatch: parsePatch, _rankedMap: rankedMap, flowSpec: flowSpec, session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
+  W.MeridianCoder = { _parseRepro: parseRepro, _wrongReason: wrongReason, _parsePatch: parsePatch, _rankedMap: rankedMap, flowSpec: flowSpec, session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
 })(typeof window === "undefined" ? globalThis : window);
