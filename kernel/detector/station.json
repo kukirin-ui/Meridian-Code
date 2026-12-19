@@ -13,8 +13,8 @@
   "where": "Detector (lines 140-173)",
   "how": "ported whole into src, bodies unchanged"
  },
- "runs": "dormant",
+ "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Kernel.Detector: notices a lasting change. Not running yet; it will watch only control measurements (step 4)."
+ "manual": "Notices a lasting change (EWMA baseline and CUSUM). Running: Core's Governor watches heat and other apps' memory with it; a lasting shift becomes a Journal note and a Board fact."
 }

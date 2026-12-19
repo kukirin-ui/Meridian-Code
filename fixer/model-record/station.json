@@ -14,5 +14,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "How each model did on fixes: outcomes per model and task size, so the right line is asked first."
+ "manual": "How each model did on fixes, judged only by the Sandbox: kept once in Core for every app (fixer.recordOutcome, fixer.calibration), so the right model is asked first."
 }

@@ -18,7 +18,7 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "the model ports: proven settings.",
+ "manual": "A port's best measured settings (only server runs, observed or better, fastest writing first): every app asks Core (proven.best); Model Lab shows the best three.",
  "test_with": [
   "library/test-db"
  ]

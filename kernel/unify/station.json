@@ -15,8 +15,8 @@
   "where": "Unify (lines 446-511)",
   "how": "ported whole into src, bodies unchanged"
  },
- "runs": "dormant",
+ "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Kernel.Unify: finds the rule behind several fixes. Written and tested, not running yet (the night's learning, step 4)."
+ "manual": "Finds the rule behind several fixes (anti-unification with a hole map and a regression guard). Runs in Core's Rust core: rules learned from proven fixes are offered first among Core's Fixer candidates."
 }
