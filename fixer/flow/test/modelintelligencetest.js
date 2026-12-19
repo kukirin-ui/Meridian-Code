@@ -5,7 +5,7 @@ const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const store = { data: {}, getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
-  setItem(k, v) { this.data[k] = String(v); } };
+  setItem(k, v) { this.data[k] = String(v); }, removeItem(k) { delete this.data[k]; } };
 const bus = { read(k) { return k === 'prm.engine' ? { data: {
   name: 'llama-coder-3b', url: 'http://127.0.0.1:8080', ctx: 8192,
   helper: { name: 'deepseek-r1-1.5b', url: 'http://127.0.0.1:8081', ctx: 1024 },
@@ -52,6 +52,27 @@ const smallCtx = MI.contextBudget({ system: 's', user: 'code' }, 'helper');
 ok(smallCtx.ok && smallCtx.context === 1024, 'helper context uses its own declared small context size without inflating it');
 const autoFeed = fs.readFileSync(__K.web("meridian-autofeed.js"), 'utf8');
 ok(/fx\.changed && fx\.model && !fx\.pattern && v && !v\.error && !v\.skipped/.test(autoFeed), 'calibration excludes skipped, template-only and Sandbox infrastructure outcomes');
+
+// Core keeps the one record for every app: the page's rows go there once, outcomes and calibration then come from Core.
+{
+  const core = { rows: {}, imports: 0, recorded: 0 };
+  W.MeridianData.call = (m, j) => {
+    const a = JSON.parse(j);
+    if (m === 'fixer.importCalibration') { core.imports++; Object.keys(a.rows).forEach(k => { if (!core.rows[k]) core.rows[k] = a.rows[k]; }); return JSON.stringify({ ok: true, added: Object.keys(a.rows).length }); }
+    if (m === 'fixer.recordOutcome') { core.recorded++; return JSON.stringify({ ok: true, row: { role: a.role, model: 'core-' + a.model, attempts: 1, passed: a.passed ? 1 : 0, failed: a.passed ? 0 : 1, changed: 1, reliability: 0.5, evidence: 'provisional', lastAt: 1 } }); }
+    if (m === 'fixer.calibration') return JSON.stringify({ ok: true, rows: [{ role: 'fixer', model: 'from-core', attempts: 9, passed: 8, reliability: 0.8, evidence: 'measured' }] });
+    return 'null';
+  };
+  const before = JSON.stringify(store.data['md-model-calibration-v1'] || '');
+  const row = MI.recordOutcome({ role: 'fixer', model: 'x', passed: true, changed: true });
+  ok(core.imports === 1 && store.data['md-model-calibration-v1-sent'] === '1', 'the page sends its own rows to Core once');
+  ok(row.model === 'core-x' && core.recorded === 1, 'an outcome is recorded in Core');
+  ok(JSON.stringify(store.data['md-model-calibration-v1'] || '') === before, 'the page record is left as it was (kept for when Core is away)');
+  ok(MI.calibration()[0].model === 'from-core' && core.imports === 1, 'calibration comes from Core; nothing is sent twice');
+  W.MeridianData.call = () => { throw new Error('Core away'); };
+  ok(MI.recordOutcome({ role: 'fixer', model: 'y', passed: false }).model === 'y', 'with Core away the page records on its own');
+  delete W.MeridianData.call;
+}
 
 console.log(fails ? fails + ' FAILED' : 'all ok');
 process.exit(fails ? 1 : 0);

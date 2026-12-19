@@ -17,13 +17,14 @@ import meridian.kernel.json.Json;
  *   fixer.localize   {lang, expect, error, files, coverage} -> {ok, ranked: [{file, line, w}]}
  *   fixer.rankCards / fixer.topSimilar {query, cards, n} -> {ok, ranked: [{i, score, shape, tfidf, bm25}]}   (Rust)
  *   fixer.mineTemplates {cards} -> {ok, templates: [{id, template, covered, confidence}]}               (Rust)
+ *   fixer.recordOutcome / fixer.calibration / fixer.importCalibration: the one model record (CoreModelRecord)
  * The Java is the same engine as the page's (fixer/template-repair's same-as-old tests hold them equal); a page that
  * cannot reach Core (an app on its own) keeps running its own copy, so every app still works without Core.
  */
 public final class FixerEngine {
     private FixerEngine() { }
 
-    public static void install() { FixerApi.engine(FixerEngine::answer); }
+    public static void install(android.content.Context c) { CoreModelRecord.open(c); FixerApi.engine(FixerEngine::answer); }
 
     @SuppressWarnings("unchecked")
     static String answer(String method, String json) {
@@ -32,6 +33,10 @@ public final class FixerEngine {
         if ("fixer.rankCards".equals(method)) return meridian.kernel.rust.RustCore.call("structRank", json == null ? "{}" : json);
         if ("fixer.topSimilar".equals(method)) return meridian.kernel.rust.RustCore.call("structTop", json == null ? "{}" : json);
         if ("fixer.mineTemplates".equals(method)) return meridian.kernel.rust.RustCore.call("structMine", json == null ? "{}" : json);
+        if (CoreModelRecord.handles(method)) {
+            try { Object in = Json.parse(json == null || json.isEmpty() ? "{}" : json); return CoreModelRecord.answer(method, in instanceof Map ? (Map<String, Object>) in : new LinkedHashMap<>()); }
+            catch (Throwable t) { Map<String, Object> e = new LinkedHashMap<>(); e.put("ok", false); e.put("why", "the model record failed: " + t.getClass().getSimpleName()); return Json.json(e); }
+        }
         if (!"fixer.candidates".equals(method) && !"fixer.localize".equals(method)) return null;
         try {
             Object in = Json.parse(json == null || json.isEmpty() ? "{}" : json);

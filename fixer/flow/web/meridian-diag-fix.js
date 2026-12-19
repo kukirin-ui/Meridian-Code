@@ -386,7 +386,31 @@
     return n.toLowerCase().replace(/[^a-z0-9._:+-]/g, "_").slice(0, 100) || "unknown";
   }
   function modelKey(role, name) { return String(role || "fixer") + "|" + modelName(role, name); }
+  /* Core keeps the one model record for every app (fixer.recordOutcome / fixer.calibration, CoreModelRecord); this page's
+     own record is the fallback when Core cannot be reached. The page's earlier rows go to Core once (known keys stay). */
+  function recordCore(method, args) {
+    try {
+      if (!W.MeridianData || typeof W.MeridianData.call !== "function") return null;
+      var o = JSON.parse(W.MeridianData.call(method, JSON.stringify(args || {})) || "null");
+      return o && o.ok === true ? o : null;
+    } catch (e) { return null; }
+  }
+  function recordToCoreOnce() {
+    try {
+      if (localStorage.getItem(MODEL_METRICS_KEY + "-sent") === "1") return;
+      var all = metricRead();
+      if (!Object.keys(all).length) return;   /* nothing yet; rows kept while Core was away still go later */
+      if (recordCore("fixer.importCalibration", { rows: all })) localStorage.setItem(MODEL_METRICS_KEY + "-sent", "1");
+    } catch (e) { }
+  }
   function recordModelOutcome(info) {
+    recordToCoreOnce();
+    var core = recordCore("fixer.recordOutcome", { role: info && info.role, model: info && info.model, passed: !!(info && info.passed === true), changed: !!(info && info.changed === true), tries: info && Number(info.tries) || 1 });
+    if (core && core.row) return core.row;
+    try { localStorage.removeItem(MODEL_METRICS_KEY + "-sent"); } catch (e) { }   /* a row Core has not seen: offer it again */
+    return recordLocal(info);
+  }
+  function recordLocal(info) {
     info = info || {}; var role = /^(fixer|helper|judge)$/.test(String(info.role || "")) ? String(info.role) : "fixer";
     var name = String(info.model || "unknown").slice(0, 120), key = modelKey(role, name), all = metricRead();
     var m = all[key] || { role: role, model: modelName(role, name), attempts: 0, passed: 0, failed: 0, changed: 0, lastAt: 0 };
@@ -407,7 +431,11 @@
     return { role: m.role, model: m.model, attempts: n, passed: p, failed: Number(m.failed) || 0,
       changed: Number(m.changed) || 0, reliability: (p + 1) / (n + 2), evidence: n >= 5 ? "measured" : "provisional", lastAt: m.lastAt || 0 };
   }
-  function calibration() { var all = metricRead(); return Object.keys(all).map(function (k) { return calibrationRow(all[k]); }).sort(function (a, b) { return b.reliability - a.reliability || b.attempts - a.attempts; }); }
+  function calibration() {
+    recordToCoreOnce();
+    var core = recordCore("fixer.calibration", {});
+    if (core && Array.isArray(core.rows)) return core.rows;
+    var all = metricRead(); return Object.keys(all).map(function (k) { return calibrationRow(all[k]); }).sort(function (a, b) { return b.reliability - a.reliability || b.attempts - a.attempts; }); }
   function taskComplexity(task) {
     task = task || {}; var files = Array.isArray(task.files) ? task.files : [], lines = 0;
     files.forEach(function (f) { lines += String(f.broken == null ? f.text || "" : f.broken).split("\n").length; });

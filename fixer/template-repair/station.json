@@ -16,7 +16,8 @@
   "fixer/checks",
   "kernel/json",
   "bus/ports",
-  "kernel/rust"
+  "kernel/rust",
+  "fixer/model-record"
  ],
  "web_after": [
   "sandbox",
