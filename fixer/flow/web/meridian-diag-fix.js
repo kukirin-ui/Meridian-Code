@@ -400,7 +400,8 @@
       if (localStorage.getItem(MODEL_METRICS_KEY + "-sent") === "1") return;
       var all = metricRead();
       if (!Object.keys(all).length) return;   /* nothing yet; rows kept while Core was away still go later */
-      if (recordCore("fixer.importCalibration", { rows: all })) localStorage.setItem(MODEL_METRICS_KEY + "-sent", "1");
+      var took = recordCore("fixer.importCalibration", { rows: all });
+      if (took && typeof took.added === "number") localStorage.setItem(MODEL_METRICS_KEY + "-sent", "1");   /* Core's real answer says how many it added */
     } catch (e) { }
   }
   function recordModelOutcome(info) {
