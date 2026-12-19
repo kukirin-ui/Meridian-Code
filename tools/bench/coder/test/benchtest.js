@@ -7,6 +7,8 @@
    3 run.js with a scripted model (canned replies, as in agent/coder/test/codertest.js) on 2 cases gives the expected
      summary line: one resolved by a learned fix that a reproduction proved, one that finishes without a change and is
      not resolved (4 has a model edit)
+   Both stand-ins answer step 1d's patch prompt ("You fix code. ...") with "no patch", so the canned replies stay for
+   the agent loop they were written for.
    4 run.js as a command against a stand-in llama-server: it reads the context from /props, talks /v1/chat/completions,
      prints the summary line and writes the JSON where --out says
    Whole test at most 30 s (the owner's rule); a case whose tool is missing (javac, cc) is skipped and said. */
@@ -49,6 +51,7 @@ function scripted(replies, repro) {
   return function (job, body) {
     if (job === "judge") return Promise.resolve({ ok: true, text: "OK" });
     const sys = body.messages[0].content;
+    if (/^You fix code\. Reply with the change as one or more edit blocks/.test(sys)) return Promise.resolve({ ok: true, text: "no patch" });   /* step 1d's sampled patches: none */
     if (/You plan coding work/.test(sys)) return Promise.resolve({ ok: true, text: "1. Read the code\n2. Fix it\n3. Finish" });
     if (/You write ONE small program that reproduces/.test(sys)) return Promise.resolve({ ok: true, text: repro.shift() || "NONE: nothing to run" });
     return Promise.resolve({ ok: true, text: replies.shift() || "TOOL: finish\nSUMMARY: out of script" });
@@ -97,7 +100,7 @@ const MEAN_FIX = ["TOOL: read\nPATH: stats.py", "TOOL: edit\nPATH: stats.py\n<<<
       if (q.url === "/props") { s.end(JSON.stringify({ default_generation_settings: { n_ctx: 4096 } })); return; }
       const body = JSON.parse(b); seen.push(body);
       const sys = body.messages[0].content;
-      const text = /You plan coding work/.test(sys) ? "1. Fix mean" : body.max_tokens === 120 ? "OK" : (answers.shift() || "TOOL: finish\nSUMMARY: out");
+      const text = /^You fix code\. Reply with the change as one or more edit blocks/.test(sys) ? "no patch" : /You plan coding work/.test(sys) ? "1. Fix mean" : body.max_tokens === 120 ? "OK" : (answers.shift() || "TOOL: finish\nSUMMARY: out");
       s.setHeader("content-type", "application/json");
       s.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: text } }] }));
     });
@@ -107,7 +110,7 @@ const MEAN_FIX = ["TOOL: read\nPATH: stats.py", "TOOL: edit\nPATH: stats.py\n<<<
   const cli = await new Promise((r) => cp.execFile(process.execPath, [RUN, "--case", "py01-mean", "--url", "http://127.0.0.1:" + port, "--model", "test-model", "--out", out, "--case-minutes", "0.4"], { encoding: "utf8", timeout: 20000 }, (e, o, er) => r({ code: e ? e.code : 0, out: o + er })));
   srv.close();
   const j = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")) : {};
-  ok(cli.code === 0 && /context 4096/.test(cli.out) && /resolved 1\/1 \(python 1\/1\) · reproduced 1 · median turns 3 · median \d+ s/.test(cli.out), "the command: context from /props, the summary line printed", cli.out);
+  ok(cli.code === 0 && /context 4096/.test(cli.out) && /resolved 1\/1 \(python 1\/1\) · reproduced 1 · median turns \d+(\.\d+)? · median \d+ s/.test(cli.out), "the command: context from /props, the summary line printed (its shape: how many turns depends on what the Coder solves before its agent loop)", cli.out);
   ok(j.results && j.results.length === 1 && j.results[0].resolved && j.context === 4096 && /^resolved 1\/1/.test(j.summary), "the full results are written where --out says, outside the repository", j);
   ok(seen.length >= 4 && seen.every((x) => x.model === "test-model" && Array.isArray(x.messages)), "every request is /v1/chat/completions with the --model name", seen.length);
 
