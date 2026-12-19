@@ -201,6 +201,11 @@ function env(replies, extra) {
   const slip = execSync("python3 -c \"\nimport zipfile, os, sys\nzf=zipfile.ZipFile('" + zpath + "')\nbad=False\nfor e in zf.infolist():\n  n=e.filename\n  if n.startswith('/') or '..' in n.split('/'):\n    bad=True; break\n  dest=os.path.realpath(os.path.join('/tmp/jadx-test', n))\n  if dest != '/tmp/jadx-test' and not dest.startswith('/tmp/jadx-test'+os.sep):\n    bad=True; break\nprint('SLIP' if bad else 'OK')\n\"", { encoding: "utf8", env: Object.assign({}, process.env, { HOME: home }) });
   ok(slip.trim() === "SLIP", "zip with ../ entry is detected as slip (the fixed get_jadx refuses it)");
 
+  /* proven card: judgeTouched blocks a card when the check's own file changed */
+  const coderSrc = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-coder.js"), "utf8");
+  ok(/judgeTouched && S\.judgeTouched\.length/.test(coderSrc), "proven card requires no judgeTouched");
+  ok(/!isJudge\(p\)/.test(coderSrc), "fixCard skips judge and reproduction paths");
+
   console.log("---");
   console.log(holes ? holes + " HOLE(s), " + fails + " failed" : (fails ? fails + " failed" : "all passed"));
   process.exit(fails ? 1 : 0);
