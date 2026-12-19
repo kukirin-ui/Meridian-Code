@@ -1,4 +1,4 @@
-/* Pages when Core answers badly — journal.find + proven.best.
+/* Pages when Core answers badly — journal.find + proven.best + board.
    node tools/check/test/core_answers_badly_test.js
 */
 "use strict";
@@ -20,7 +20,7 @@ function fakeCore(behavior) {
         if (behavior === "big") return JSON.stringify({ ok: true, lines: Array(100000).fill({ id: 1, words: "x".repeat(50) }), best: Array(100000).fill({}) });
         return JSON.stringify({ ok: true, lines: [], best: [] });
       };
-      if (m === "journal.find" || m === "proven.best") return bad();
+      if (m === "journal.find" || m === "proven.best" || m === "board.peek") return bad();
       return "null";
     }
   };
@@ -47,6 +47,17 @@ for (const b of behaviors) {
        "proven.best " + b + " does not throw and falls back", typeof result);
   } catch (e) {
     ok(false, "proven.best " + b + " threw", e.message);
+  }
+}
+
+console.log("--- board ---");
+for (const b of behaviors) {
+  try {
+    const a = K.app("chat", { window: { MeridianData: fakeCore(b) } });
+    const result = a.run("typeof MeridianRoom !== 'undefined' ? MeridianRoom.now() : null");
+    ok(true, "board " + b + " did not throw", typeof result);
+  } catch (e) {
+    ok(false, "board " + b + " threw", e.message);
   }
 }
 
