@@ -86,6 +86,7 @@ function env(replies, extra) {
       asked.push({ job, body });
       if (job === "judge") return Promise.resolve({ ok: true, text: "OK" });
       if (/You plan coding work/.test(body.messages[0].content)) return Promise.resolve({ ok: true, text: "1. Read\n2. Fix" });
+      if (/^You fix code\./.test(body.messages[0].content)) return Promise.resolve({ ok: true, text: "no patch in the script" });   /* 1d's samples (added by Claude with the patches step) */
       if (/You write ONE small program that reproduces/.test(body.messages[0].content)) {
         const rr = extra && extra.repro && extra.repro.shift();
         return Promise.resolve({ ok: true, text: rr === undefined ? "NONE: the script gives no reproduction" : rr });
