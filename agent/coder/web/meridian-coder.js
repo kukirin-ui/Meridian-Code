@@ -18,6 +18,12 @@
                 Core) offers rewrites of the suspect files. With one Allow for the batch, each is written, the
                 reproduction and the check run, and it is put back unless both pass. One that passes ends the run without
                 asking a model to edit (the judge still reviews it). None passing: the model is told what was tried.
+     1d Patches  still failing: the model writes 3 patches at once (no tools, temperatures 0.2, 0.7, 1.0), each as
+                SEARCH/REPLACE blocks, from the task, the failing output, the ranked lines and the suspect code (Agentless's
+                repair: several samples, then validation). Identical ones are one candidate that counts more (Agentless's
+                majority vote), the most voted and then the smallest go first; with one Allow each is applied, judged by the
+                reproduction and the check, and put back unless both pass. One that passes ends the run; none, and the
+                agent loop starts, told what was tried.
      2 Plan     the model writes 2 to 6 steps; they are the task list, ticked off as it goes.
      3 Work     one tool call per turn, in a plain text form this page parses (TOOL: name, then fields; an edit is an
                 Aider-style SEARCH/REPLACE block). llama.cpp's own tool templates break with some models, so the form is
@@ -1247,6 +1253,23 @@ if __name__ == "__main__":
     });
     return { text: text.trim() || "(empty)", ranked: ranked, lang: lang };
   }
+  /* 1d: the model's patch, one or more edit blocks, each after its PATH: line */
+  var PATCH_RULES = [
+    "You fix code. Reply with the change as one or more edit blocks and nothing else. Each block:",
+    "PATH: <file>",
+    "<<<<<<< SEARCH",
+    "<the exact lines now in the file>",
+    "=======",
+    "<the new lines>",
+    ">>>>>>> REPLACE",
+    "Copy the SEARCH lines exactly as shown (without the line numbers). Change as little as you can. Never change a test or meridian_repro."
+  ].join("\n");
+  function parsePatch(text) {
+    var t = String(text || "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^```.*$/gm, ""), out = [], rx = /PATH:\s*(\S+)\s*\n<<<<<<< SEARCH\n([\s\S]*?)\n=======\n([\s\S]*?)\n?>>>>>>> REPLACE/g, m;
+    while ((m = rx.exec(t)) && out.length < 6) out.push({ path: m[1].replace(/^\.\//, ""), search: m[2], replace: m[3] });
+    return out;
+  }
+  function patchKey(blocks) { return blocks.map(function (b) { return b.path + "\u0000" + b.search.replace(/\s+/g, " ").trim() + "\u0000" + b.replace.replace(/\s+/g, " ").trim(); }).join("\u0001"); }
   function tail(s, n) { s = String(s == null ? "" : s); n = n || 1200; return s.length > n ? "..." + s.slice(-n) : s; }
 
   /* ---------------------------------------------------------------- the page's own hands */
@@ -1301,7 +1324,7 @@ if __name__ == "__main__":
      what each holds: the notes, the check, the files and the cards; the reproduction; the ranked lines (hotter, more
      suspect); the plan's steps; the changed files and what waits for Allow; the check's verdict; the review and the card,
      whose link back to the cards is the learning. Only what the run really has; nothing is drawn that did not happen. */
-  var FLOW_PHASES = [["gather", "Gather", "system"], ["reproduce", "Reproduce", "model"], ["locate", "Locate", "system"], ["rules", "Learned fixes", "system"], ["plan", "Plan", "model"],
+  var FLOW_PHASES = [["gather", "Gather", "system"], ["reproduce", "Reproduce", "model"], ["locate", "Locate", "system"], ["rules", "Learned fixes", "system"], ["patches", "Patches", "model"], ["plan", "Plan", "model"],
     ["work", "Work", "model"], ["check", "Check", "system"], ["review", "Review", "model"]];
   function flowSpec(st) {
     if (!st) return { phases: [], items: [], links: [] };
@@ -1325,6 +1348,7 @@ if __name__ == "__main__":
     else if (rp && rp.none) add("reproduce", "repro", "none", "plain", rp.none);
     (st.ranked || []).forEach(function (r) { add("locate", "l:" + r.at, r.at, r.score >= 0.8 ? "hot" : r.score >= 0.4 ? "warm" : "plain", "Ochiai " + Number(r.score).toFixed(2) + ": " + r.code); });
     (st.tries || []).forEach(function (t, i) { add("rules", "t:" + i, t.desc, t.ok ? "ok" : t.ok === false ? "bad" : "wait", t.pattern + " · " + t.file + ":" + t.line + (t.why ? "\n" + t.why : "")); });
+    (st.patches || []).forEach(function (t, i) { add("patches", "p:" + i, "patch " + (i + 1) + (t.votes > 1 ? " ×" + t.votes : ""), t.ok ? "ok" : t.ok === false ? "bad" : "wait", (t.why ? t.why + "\n" : "") + t.diff); });
     (st.plan || []).forEach(function (p, i) { add("plan", "s:" + i, (i + 1) + ". " + p.text, p.done ? "ok" : "plain", p.text); });
     Object.keys(st.changed || {}).forEach(function (f) { add("work", "c:" + f, f, "warm", st.changed[f]); });
     if (st.pending) add(st.pending.kind === "run" && /check|reproduction/i.test(st.pending.title) ? "check" : "work", "wait", "waits for you", "wait", st.pending.title);
@@ -1342,7 +1366,7 @@ if __name__ == "__main__":
       status: "idle", root: String(opts.root || "").trim(), task: String(opts.task || "").trim(), mode: opts.mode || "ask",
       plan: [], log: [], pending: null, question: "", turn: 0, turns: [], changed: {}, check: "", notes: null, map: "",
       lastCheck: null, dirty: false, review: "", note: "", grammar: opts.grammar !== false, steps: 0,
-      sid: Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36), phase: "", visited: {}, endedIn: "", files: [], ranked: [], cards: false, repro: null, tries: []   /* phase: gather reproduce locate plan work check review done (the live view reads it) */
+      sid: Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36), phase: "", visited: {}, endedIn: "", files: [], ranked: [], cards: false, repro: null, tries: [], patches: []   /* phase: gather reproduce locate plan work check review done (the live view reads it) */
     };
     var ctxTok = env.ctx ? env.ctx() : 8192, VIEW = ctxTok <= 16384 ? 100 : 200;
     var maxTurns = Number(opts.maxTurns) || 40, budget = Number(opts.budget) || Math.floor(ctxTok * 0.6 * 3), stopped = false, waiter = null, installed = false, msgs = [];
@@ -1638,6 +1662,69 @@ if __name__ == "__main__":
         });
       });
     }
+    /* ---- 1d Patches: several samples at once, the run judges them (Agentless's repair and validation) */
+    function patches(ctx) {
+      var failing = (S.repro && S.repro.state === "fails") ? (S.repro.before || "") : (S.lastCheck && !S.lastCheck.ok ? S.lastCheck.out || "" : null);
+      var k = opts.samples == null ? 3 : Number(opts.samples);
+      if (!(k > 0) || stopped || failing == null || (!S.check && !(S.repro && S.repro.path))) return Promise.resolve({ ctx: ctx });
+      var files = suspects().slice(0, 2); if (!files.length) return Promise.resolve({ ctx: ctx });
+      return Promise.all(files.map(function (f) { return op("raw", { path: f }); })).then(function (got) {
+        var code = got.filter(function (g) { return g.ok; }).map(function (g) {
+          var L = g.text.split("\n"), hot = (S.ranked || []).filter(function (r) { return norm(String(r.at).replace(/:\d+$/, "")) === norm(g.path); }).map(function (r) { return Number(/:(\d+)$/.exec(r.at)[1]); });
+          var a = 1, b = L.length;
+          if (L.length > 300) { var c = hot.length ? hot[0] : 1; a = Math.max(1, c - 80); b = Math.min(L.length, c + 80); }
+          return g.path + " lines " + a + "-" + b + " of " + L.length + ":\n" + L.slice(a - 1, b).map(function (l, i) { return (a + i) + "  " + l; }).join("\n");
+        }).join("\n\n").slice(0, Math.max(2000, ctxTok * 3 - 6000));
+        var tried = (S.tries || []).filter(function (t) { return t.ok === false; }).map(function (t) { return "- " + t.desc; }).join("\n");
+        var user = "TASK: " + S.task + "\n\nWHAT FAILS NOW:\n" + tail(failing, 1500) + ((S.ranked || []).length ? "\n\nMOST SUSPECT LINES (Ochiai):\n" + S.ranked.map(function (r) { return r.at + "  " + r.code; }).join("\n") : "")
+          + "\n\nCODE:\n" + code + (tried ? "\n\nALREADY TRIED, DID NOT WORK:\n" + tried : "");
+        var temps = [0.2, 0.7, 1.0, 0.4, 0.85].slice(0, k), seen = {}, list = [];
+        phase("patches"); changed();
+        var asks = Promise.resolve();
+        temps.forEach(function (tp) {
+          asks = asks.then(function () {
+            if (stopped) return;
+            return ask("agent", { messages: [{ role: "system", content: PATCH_RULES }, { role: "user", content: user }], temperature: tp, max_tokens: Math.min(4096, answer()) }, { timeoutMs: opts.timeoutMs }).then(function (r) {
+              var bl = r.ok ? parsePatch(r.text).filter(function (b) { return !isRepro(b.path) && !/(^|\/)(test_[^/]*|[^/]*_test\.[a-z]+|[^/]*\.test\.[a-z]+|[^/]*Test\.java)$/.test(b.path); }) : [];
+              if (!bl.length) return;
+              var key = patchKey(bl);
+              if (seen[key]) { seen[key].votes++; return; }
+              seen[key] = { blocks: bl, votes: 1, size: bl.reduce(function (n, b) { return n + b.search.length + b.replace.length; }, 0) }; list.push(seen[key]);
+            });
+          });
+        });
+        return asks.then(function () {
+          if (!list.length || stopped) { if (!stopped) say("patches", "The model wrote no usable patch", "", false); return { ctx: ctx }; }
+          list.sort(function (x, y) { return y.votes - x.votes || x.size - y.size; });
+          return permit("run", {}, "Try " + list.length + " patches the model wrote: each is put back unless " + (S.repro && S.repro.path ? "the reproduction and " : "") + (S.check ? "the check pass" : "it passes")).then(function (yes) {
+            if (!yes) { say("patches", "Patches: the owner said not now", "", true); return { ctx: ctx }; }
+            S.patches = list.map(function (c) { return { votes: c.votes, ok: null, why: "", diff: c.blocks.map(function (b) { return b.path + "\n-" + b.search.split("\n").join("\n-") + "\n+" + b.replace.split("\n").join("\n+"); }).join("\n").slice(0, 1500) }; });
+            changed();
+            var i = 0, win = null;
+            function next() {
+              if (win || stopped || i >= list.length) return Promise.resolve();
+              var c = list[i], t = S.patches[i]; i++;
+              var turn = ++S.turn, wrote = [], w = Promise.resolve(true);
+              c.blocks.forEach(function (b) { w = w.then(function (go) { if (!go) return false; return op("edit", { path: b.path, search: b.search, replace: b.replace, turn: turn }).then(function (r) { if (r.ok) wrote.push(r); else t.why = "not applied: " + r.why; return !!r.ok; }); }); });
+              return w.then(function (all) { return all ? judge() : { ok: false, why: t.why }; }).then(function (v) {
+                t.ok = !!v.ok; if (!v.ok) t.why = v.why || t.why; changed();
+                if (v.ok) {
+                  win = c; S.turns.push({ turn: turn, path: wrote.map(function (x) { return x.path; }).join(", ") });
+                  wrote.forEach(function (x) { S.changed[x.path] = (S.changed[x.path] || "") + x.diff; });
+                  S.dirty = false; say("patches", "Patch " + i + " passes" + (c.votes > 1 ? " (written " + c.votes + " times)" : ""), wrote.map(function (x) { return x.diff; }).join("\n"), true);
+                  return;
+                }
+                return op("undo", { turn: turn }).then(function () { S.turn--; say("patches", "Put back patch " + i, t.why, false); return next(); });
+              });
+            }
+            return next().then(function () {
+              if (win) return { ctx: ctx, fixed: win };
+              return { ctx: ctx + "\n\nPATCHES TRIED (none passed, each was put back):\n" + S.patches.map(function (t, j) { return "patch " + (j + 1) + ": " + t.why.slice(0, 200) + "\n" + t.diff.slice(0, 400); }).join("\n") };
+            });
+          });
+        });
+      });
+    }
     function planIt(ctx) {
       S.status = "planning"; phase("plan"); changed();
       return ask("agent", { messages: [{ role: "system", content: "You plan coding work. Reply with 2 to 6 numbered steps, one short line each, and nothing else." }, { role: "user", content: ctx }], temperature: 0.2, max_tokens: 300 }, { timeoutMs: opts.timeoutMs }).then(function (r) {
@@ -1801,6 +1888,11 @@ if __name__ == "__main__":
             .then(function () { return learned(ctx); }).then(function (lr) {
               ctx = lr.ctx;
               if (lr.fixed) { S.done = true; S.summary = "a learned fix, no model edit: " + (lr.fixed.desc || lr.fixed.pattern); S.repro && S.repro.path && (S.repro.state = "passes"); return review().then(function () { return end("done", "Done: " + S.summary); }); }
+              return patches(ctx);
+            }).then(function (pr) {
+              if (!pr || !pr.ctx) return pr;   /* the run already ended (a learned fix) */
+              ctx = pr.ctx;
+              if (pr.fixed) { S.done = true; S.summary = "a patch the model wrote, chosen by the reproduction and the check" + (pr.fixed.votes > 1 ? " (written " + pr.fixed.votes + " times)" : ""); S.repro && S.repro.path && (S.repro.state = "passes"); return review().then(function () { return end("done", "Done: " + S.summary); }); }
               return planIt(ctx).then(function () {
                 msgs = [{ role: "system", content: RULES.replace("(at most 200 at once)", "(a window of at most " + VIEW + " at once)") }, { role: "user", content: ctx + "\n\nPLAN:\n" + S.plan.map(function (p, i) { return (i + 1) + ". " + p.text; }).join("\n") + "\n\nStart with the first step." }];
                 return loop();
@@ -1936,5 +2028,5 @@ if __name__ == "__main__":
   }
 
   var VERSION = hash(SCRIPT);
-  W.MeridianCoder = { _parseRepro: parseRepro, _rankedMap: rankedMap, flowSpec: flowSpec, session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
+  W.MeridianCoder = { _parseRepro: parseRepro, _parsePatch: parsePatch, _rankedMap: rankedMap, flowSpec: flowSpec, session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
 })(typeof window === "undefined" ? globalThis : window);

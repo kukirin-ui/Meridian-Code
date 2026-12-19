@@ -23,6 +23,12 @@ changes a project folder in Termux the way a coding agent does.
    "repair": Core's templates and the Rust rules mined from proven cards; the page's copy without Core) offers rewrites
    of the suspect files. One Allow for the batch; each is written, judged by the reproduction and the check, and put
    back unless both pass. One that passes ends the run with no model edit; none passing, the model hears what was tried.
+1d. Patches: still failing, the model writes 3 patches at once (no tools; temperatures 0.2, 0.7, 1.0) from the task,
+   the failing output, the ranked lines and the suspect code. A patch to a test or the reproduction is dropped; the
+   same patch written twice (spacing aside) is one candidate that counts more; most votes, then the smallest, go first.
+   One Allow; each is applied, judged by the reproduction and the check, put back unless both pass. One that passes
+   ends the run (the judge still reviews); none, and the agent loop starts, told what was tried (Agentless: sample,
+   then validate; its majority vote).
 2. Plan: the router's agent job writes 2 to 6 steps; they are the task list (tick marks one done).
 2b. Where it fails: when the check fails at the start, each test runs alone and the lines the failing tests run are
    ranked with Ochiai (MeridianStruct.ochiai, the family's one formula, library/search). Python: test_* functions and

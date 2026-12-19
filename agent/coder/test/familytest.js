@@ -29,6 +29,7 @@ globalThis.MeridianWork = {
     const body = JSON.parse(req.body), port = { agent: 8080, judge: 8082, media: 8080 }[req.job] || 0;
     let text = "";
     if (req.job === "agent" && /You plan coding work/.test(body.messages[0].content)) text = "1. Look where the tests point\n2. Fix it\n3. Check";
+    else if (req.job === "agent" && /^You fix code\./.test(body.messages[0].content)) text = "no patch in the script";   /* 1d's samples: the loop does the work here */
     else text = (replies[req.job] || []).shift() || (req.job === "judge" ? "OK" : "TOOL: finish\nSUMMARY: out of script");
     setTimeout(() => put("tlm.work.parallel", id, { state: "done", code: 200, route: { job: req.job, port: port }, text: JSON.stringify({ choices: [{ message: { content: "<think>working</think>" + text } }] }) }), 10);
     return "ok";

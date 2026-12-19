@@ -45,6 +45,10 @@ function env(replies, extra) {
       asked.push({ job: job, body: body });
       if (extra && extra.ask) { const r = extra.ask(job, body); if (r) return Promise.resolve(r); }
       if (job === "judge") return Promise.resolve({ ok: true, text: "OK" });
+      if (/^You fix code\. Reply with the change as one or more edit blocks/.test(body.messages[0].content)) {
+        const pp = extra && extra.patches && extra.patches.shift();
+        return Promise.resolve({ ok: true, text: pp === undefined ? "no patch in the script" : pp });
+      }
       if (/You write ONE small program that reproduces/.test(body.messages[0].content)) {
         const rr = extra && extra.repro && extra.repro.shift();
         return Promise.resolve({ ok: true, text: rr === undefined ? "NONE: the script gives no reproduction" : rr });
@@ -378,6 +382,41 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   const res11 = s._msgs().filter((m) => /^RESULT of read/.test(m.content)).map((m) => m.content);
   ok(/lines 119-\d+ of 156 \(opened at the most suspect line, 152\)/.test(res11[0]) && /\(118 lines above\)/.test(res11[0]) && /152  +    return a - b/.test(res11[0]), "no FROM: the file opens around its most suspect line, with the lines above counted", res11[0] && res11[0].slice(0, 200));
   ok(/lines 1-100 of 156:/.test(res11[1]) && /\(56 lines below: read FROM: 101\)$/.test(res11[1]) && /a window of at most 100 at once/.test(s._msgs()[0].content), "an 8k model reads 100 lines at once and is told what is below and how to get it", res11[1] && res11[1].slice(-80));
+
+  /* 12 several patches at once, the run judges them (Agentless): the same patch written twice goes first */
+  const GOODP = "PATH: calc.py\n<<<<<<< SEARCH\n    return a - b\n=======\n    return a + b\n>>>>>>> REPLACE";
+  const BADP = "PATH: calc.py\n<<<<<<< SEARCH\n    return a - b\n=======\n    return b - a\n>>>>>>> REPLACE";
+  const TESTP = "PATH: test_calc.py\n<<<<<<< SEARCH\n    assert calc.add(2, 3) == 5\n=======\n    assert True\n>>>>>>> REPLACE";
+  const pp = C._parsePatch("```\n" + GOODP + "\n" + BADP.replace("calc.py", "./other.py") + "\n```");
+  ok(pp.length === 2 && pp[0].path === "calc.py" && pp[0].replace === "    return a + b" && pp[1].path === "other.py", "a reply with two blocks, in a code fence: both, each with its file", pp);
+  fresh();
+  e = env([], { patches: [BADP, GOODP, "  " + GOODP.replace("a + b", "a  +  b")] });
+  s = C.session({ root: ROOT, task: "fix add", mode: "all", learned: false }, e); st = await s.start();
+  ok(st.status === "done" && /a patch the model wrote, chosen by the reproduction and the check \(written 2 times\)/.test(st.note) && fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a + b"), "the patch written twice (spacing aside) goes first and passes: the run ends", st.note);
+  ok(st.patches.length === 2 && st.patches[0].votes === 2 && st.patches[0].ok === true && st.patches[1].ok === null && !e.asked.some((a) => /^You plan coding work/.test(a.body.messages[0].content)), "the one that lost the vote is never run; no plan, no agent loop", st.patches);
+  ok(e.asked.filter((a) => /^You fix code/.test(a.body.messages[0].content)).map((a) => a.body.temperature).join() === "0.2,0.7,1" && /MOST SUSPECT LINES \(Ochiai\):\ncalc\.py:2/.test(e.asked.filter((a) => /^You fix code/.test(a.body.messages[0].content))[0].body.messages[1].content), "three samples at three temperatures, each told the ranked lines and the code");
+  ok(e.learned.length === 1 && st.turns.length === 1, "it is a proven card and one undoable change");
+
+  fresh();
+  e = env([READ, FIX, "TOOL: finish\nSUMMARY: ok"], { patches: [BADP, TESTP, "I cannot"] });
+  s = C.session({ root: ROOT, task: "fix add", mode: "all", learned: false }, e); st = await s.start();
+  ok(st.patches.length === 1 && st.patches[0].ok === false && /the check fails/.test(st.patches[0].why) && /PATCHES TRIED \(none passed/.test(s._msgs()[1].content) && st.status === "done" && st.turns.length === 1 && fs.readFileSync(path.join(proj, "test_calc.py"), "utf8").includes("== 5"),
+    "a patch to a test is dropped, a wrong one is put back, the model's loop hears it and does the work", st.patches);
+
+  fresh();
+  const seen12 = [];
+  e = env([READ, FIX, "TOOL: finish\nSUMMARY: ok"], { patches: [GOODP] });
+  s = C.session({ root: ROOT, task: "fix add", mode: "ask", learned: false, onChange: function (x) {
+    if (!x.pending || seen12.indexOf(x.pending) >= 0) return;
+    seen12.push(x.pending); const pd = x.pending;
+    setTimeout(function () { s.allow(!/patches the model wrote/.test(pd.title)); }, 0);
+  } }, e);
+  st = await s.start();
+  ok(seen12.some((x) => /^Try 1 patches the model wrote: each is put back unless the check pass/.test(x.title)) && !st.patches.length && st.status === "done", "the patches wait for one Allow; No leaves it to the loop", seen12.map((x) => x.title));
+  fresh();
+  e = env([READ, FIX, "TOOL: finish\nSUMMARY: ok"], { patches: [GOODP] });
+  st = await C.session({ root: ROOT, task: "fix add", mode: "all", learned: false, samples: 0 }, e).start();
+  ok(!e.asked.some((a) => /^You fix code/.test(a.body.messages[0].content)) && st.status === "done", "samples: 0 asks for none");
 
   fs.rmSync(home, { recursive: true, force: true });
   console.log(fails ? fails + " failed" : "all passed");
