@@ -232,7 +232,7 @@
     "kernel/tasks"
    ],
    "category": "power",
-   "probe": ""
+   "probe": "com.meridian.core.survival.SurvivalProbe"
   },
   {
    "id": "cloud/complete",
