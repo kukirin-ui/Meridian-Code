@@ -829,7 +829,20 @@
   /* the verb chips (Make, Fix, Test, Draw, Read, Ask): the owner says which engine, then what */
   function verbChips() {
     var Rt = W.MeridianDoor; if (!Rt) return [];
-    return Rt.VERBS.map(function (v) { return C(v.label + "…", function () { pendingVerb = v.route; say(v.label + " what?", [], { aside: true }); }); });
+    /* one scrolling row of their own under her chips, so on a phone they never push her own chips off the screen: once she
+       has drawn them, the verb buttons move into a row that scrolls sideways (the taps still reach .mau-c's handler) */
+    setTimeout(function () {
+      try {
+        var cbox = box && box.querySelector(".mau-c"); if (!cbox || !cbox.querySelectorAll) return;
+        var vb = [].slice.call(cbox.querySelectorAll("button[data-i]")).filter(function (b) { var c = chips[+b.getAttribute("data-i")]; return c && c.verb; });
+        if (!vb.length) return;
+        var row = D.createElement("div"); row.className = "mau-verbs";
+        row.style.cssText = "display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;width:100%;flex:1 0 100%;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch";
+        vb.forEach(function (b) { b.style.flex = "none"; row.appendChild(b); });
+        cbox.appendChild(row);
+      } catch (e) { }
+    }, 0);
+    return Rt.VERBS.map(function (v) { var c = C(v.label + "…", function () { pendingVerb = v.route; say(v.label + " what?", [], { aside: true }); }); c.verb = true; return c; });
   }
   /* "That was for…": a request the door kept for Chat by a guess gets one chip under her answer, so the owner can correct the
      commonest mistake too (ROUTER-REVIEW 11); it goes on the next answer she says and nowhere later */
@@ -1102,7 +1115,7 @@
   function afterPaint(f) { if (W.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(function () { idle(f); }, 0); }); else idle(f); }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", function () { afterPaint(start); }); else afterPaint(start);
 
-  W.MeridianAurora = { enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })]); },
+  W.MeridianAurora = { enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })].concat(verbChips())); },
     close: close, hear: function (t) { return enabled() ? hear(t, true) : false; },   /* a spoken question (the wake word) is a turn too */ say: function (t, c) { if (enabled()) say(t, c); },
     /* Share → Ask Aurora: the shared text in her field, ready to ask about or send; a file goes to Chat instead */
     share: function (t, files) {
@@ -1113,5 +1126,9 @@
     },
     turbo: function () { if (enabled()) turbo(); }, turboSet: function (on) { if (enabled()) turboSet(!!on); },
     tour: function () { if (enabled()) step(true); }, state: load, screen: screen, check: function () { if (enabled()) notice(); }, facts: facts, talk: talkNow, hold: function () { cutSpeech(); } };
+  /* test hook only (voice/aurora/test/chiptest.js): the page harness draws no chips, so a test reads her chips (their
+     labels, in order) and taps one by its label as the owner would; nothing else reads or changes them */
+  W.MeridianAurora._chips = function () { return chips.map(function (c) { return c.t; }); };
+  W.MeridianAurora._tap = function (label) { var c = chips.filter(function (x) { return x.t === label; })[0]; if (!c) return false; if (c.say !== false) { history.push({ r: "user", t: c.t }); publishTalk(); } c.run(); return true; };
   arm();
 })(window);
