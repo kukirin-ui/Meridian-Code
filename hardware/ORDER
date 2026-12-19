@@ -3,7 +3,7 @@ battery                            built     -
 bench                              built     -
 cpu-clusters                       built     kernel/json
 game-bubble                        built     -
-memory-guard                       built     kernel/json, bus/ports, core/work, care/survival, care/pulse
+memory-guard                       built     kernel/json, bus/ports, core/work, care/survival, care/pulse, kernel/detector, core/ledger
 net-speed                          built     -
 network                            built     -
 platform                           built     kernel/json

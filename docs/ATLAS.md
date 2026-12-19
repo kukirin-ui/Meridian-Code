@@ -31,7 +31,7 @@ the family's own updater: installs only on a tap
 | station | runs in | state | what it does | waits for |
 |---|---|---|---|---|
 | `update/release` Release | Core | built | Version and hash rules every family install checks: only a newer version, only the bytes that were announced. | nothing |
-| `update/setup` Setup | Core | built | the family's own updater: setup. | `voice/aurora`, `lang/translate`, `core/settings`, `core/work`, `bus/ports`, `care/pulse` |
+| `update/setup` Setup | Core | built | the family's own updater: setup. | `voice/aurora`, `lang/translate`, `core/settings`, `core/work`, `bus/ports`, `care/pulse`, `update/release` |
 
 ## Motherboard
 
@@ -263,7 +263,7 @@ every reading of the phone, read once in Core and given to the apps (Gaming show
 | `hardware/bench` Bench | Core | built | Gaming's bench: the CPU, GPU and memory runs with the heat stop (GamingBench), and the bench card's signature in the Android key store (BenchKey). Moved from front/gaming unchanged. | nothing |
 | `hardware/cpu-clusters` Cpu clusters | Core | built | every reading of the phone, read once in Core and given to the apps (Gaming shows them): cpu clusters. | `kernel/json` |
 | `hardware/game-bubble` Game bubble | Core | built | Gaming's overlay bubble over a game (GameBubbleService: FPS, the kill list, the refresh guide) and the shell runner it and the profile watch use (ShellRun: Core's elevation first, then rish, Termux, su). Moved from front/gaming; the bubble now opens the app's own launcher instead of naming Gaming's MainActivity. | nothing |
-| `hardware/memory-guard` Memory guard and Governor | Core | built | Who gets the phone: the memory level (NORMAL, LOW, CRITICAL on tlm.mem) and the Governor, where every heavy job asks for RAM, cores, the GPU, the microphone and the network and gets yes, wait (why) or no (why); a higher job may pause a lower one that can pause, nothing is killed half-way. | `kernel/json`, `bus/ports`, `core/work`, `care/survival`, `care/pulse` |
+| `hardware/memory-guard` Memory guard and Governor | Core | built | Who gets the phone: the memory level (NORMAL, LOW, CRITICAL on tlm.mem) and the Governor, where every heavy job asks for RAM, cores, the GPU, the microphone and the network and gets yes, wait (why) or no (why); a higher job may pause a lower one that can pause, nothing is killed half-way. | `kernel/json`, `bus/ports`, `core/work`, `care/survival`, `care/pulse`, `kernel/detector`, `core/ledger` |
 | `hardware/net-speed` Net speed | Core | built | Gaming's speed test: ping, download and upload phases with one shared cancellation owner that disconnects the active HTTP connection. | nothing |
 | `hardware/network` Network | Core | built | The phone's network as Gaming shows it: transport and signal bars, the network's name, its posture (VPN, links, DNS, addresses, listening ports) (NetRead). Taken out of Gaming's GamingRead unchanged; GamingRead asks it. | nothing |
 | `hardware/platform` Platform | Core | built | Core's Hardware Capability Profile: what the phone is and can do (identity, firmware, SoC, CPU, GPU, drivers, NPU, memory, storage, display, APIs), built once from Android's own answers and, with wireless debugging, the shell's; rebuilt only when the firmware, the patch or the read level changes. Published on prm.platform; Core's PLATFORM screen and every app read it and never probe the hardware again. Live readings stay on tlm.phone (hardware/system). | `kernel/json` |
