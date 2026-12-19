@@ -36,6 +36,7 @@ on:
       - 'fixer/evidence/**'
       - 'fixer/families/**'
       - 'fixer/fingerprint/**'
+      - 'fixer/isisnot/**'
       - 'fixer/ladder/**'
       - 'fixer/sandbox/**'
       - 'front/chat-kit/**'

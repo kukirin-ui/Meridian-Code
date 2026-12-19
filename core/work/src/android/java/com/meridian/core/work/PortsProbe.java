@@ -20,6 +20,40 @@ public final class PortsProbe implements Probe {
     @Override public String owner() { return "core/work"; }
     @Override public long maxAgeMs() { return 15_000L; }
 
+    /* IS / IS NOT (fixer/isisnot, Kepner-Tregoe) over each port's measured runs (the Mind's build cards): the settings
+       every failed run shared and no working run had. Read at most every 5 minutes; nothing when there is nothing to compare. */
+    private final java.util.Map<Integer, String> why = new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile long whyAt;
+
+    String whyFailed(int port) {
+        long now = System.currentTimeMillis();
+        if (now - whyAt > 300_000L) {
+            whyAt = now; why.clear();
+            try {
+                java.util.Map<String, meridian.fixer.isisnot.ProblemAnalysis> byPort = new java.util.HashMap<>();
+                java.util.Map<String, int[]> counts = new java.util.HashMap<>();
+                for (java.util.Map<String, Object> r : com.meridian.core.mind.MindApi.mind(c).cards("build-")) {
+                    meridian.library.mind.BuildCard b = meridian.library.mind.BuildCard.of(String.valueOf(r.get("body")));
+                    if (b == null || b.port == null) continue;
+                    java.util.Map<String, String> v = new java.util.LinkedHashMap<>();
+                    v.put("model", b.model); v.put("build", b.build); v.put("CTX", b.ctx); v.put("THREADS", b.threads); v.put("CORES", b.cores); v.put("NGL", b.ngl); v.put("ARGS", b.args); v.put("method", b.method);
+                    v.values().removeIf(x -> x == null || x.isEmpty());
+                    meridian.fixer.isisnot.ProblemAnalysis a = byPort.computeIfAbsent(b.port, k -> new meridian.fixer.isisnot.ProblemAnalysis());
+                    int[] n = counts.computeIfAbsent(b.port, k -> new int[2]);
+                    if (b.ok) { a.passed(new meridian.fixer.isisnot.ProblemAnalysis.Case(v)); n[0]++; } else { a.failed(new meridian.fixer.isisnot.ProblemAnalysis.Case(v)); n[1]++; }
+                }
+                for (java.util.Map.Entry<String, meridian.fixer.isisnot.ProblemAnalysis> e : byPort.entrySet()) {
+                    int[] n = counts.get(e.getKey());
+                    if (n[0] == 0 || n[1] == 0) continue;
+                    java.util.List<String> d = new java.util.ArrayList<>();
+                    for (meridian.fixer.isisnot.ProblemAnalysis.Distinction x : e.getValue().distinctions()) d.add(x.toString());
+                    if (!d.isEmpty()) why.put(Integer.parseInt(e.getKey()), "the " + n[1] + " measured runs that failed all had " + String.join(", ", d) + "; none of the " + n[0] + " that worked did");
+                }
+            } catch (Throwable t) { android.util.Log.w("core.ports", "the measured runs were not compared", t); }
+        }
+        return why.get(port);
+    }
+
     @Override public List<Fact.Draft> look() throws Exception {
         List<Fact.Draft> out = new ArrayList<>();
         JSONArray ports = new JSONObject(CorePorts.state(c)).optJSONArray("ports");
@@ -30,7 +64,8 @@ public final class PortsProbe implements Probe {
             int port = p.optInt("port");
             String name = p.optString("name", ""), model = p.optString("model", ""), keep = p.optString("keep", ""), health = p.optString("health", "DOWN");
             String what = "Port " + port + (name.isEmpty() ? "" : " (" + name + ")") + (model.isEmpty() ? "" : ", " + model);
-            String part = "port-" + port, ev = "health " + health + ", keep " + keep + (p.optBoolean("paused") ? ", paused" : "");
+            String why = whyFailed(port);
+            String part = "port-" + port, ev = "health " + health + ", keep " + keep + (p.optBoolean("paused") ? ", paused" : "") + (why == null ? "" : "; " + why);
             switch (health) {
                 case "UP": up++; out.add(Fact.ok(part, what + " answers.").evidence(ev)); break;
                 case "BUSY": up++; out.add(Fact.ok(part, what + " answers and is busy with a job.").evidence(ev)); break;

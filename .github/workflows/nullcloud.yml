@@ -42,6 +42,7 @@ on:
       - 'fixer/families/**'
       - 'fixer/fingerprint/**'
       - 'fixer/flow/**'
+      - 'fixer/isisnot/**'
       - 'fixer/ladder/**'
       - 'fixer/localize/**'
       - 'fixer/program/**'
