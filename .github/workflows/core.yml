@@ -11,6 +11,7 @@ on:
       - 'care/health/**'
       - 'care/maintenance/**'
       - 'care/pulse/**'
+      - 'care/supervisor/**'
       - 'care/survival/**'
       - 'cloud/complete/**'
       - 'cloud/platforms/**'

@@ -136,6 +136,8 @@ public final class CoreApp extends Application {
         });
 
         Refresh.after(c -> { Maintenance.roster(c); Maintenance.auto(c); });
+        /* what must always run is brought back when it dies (care/supervisor, OTP rules) */
+        com.meridian.core.supervisor.CoreSupervisor.start(app);
         /* every change on the Board is a line in the Journal: what it was, what it is, in which build */
         com.meridian.core.pulse.CoreBoard.onChanges((c, changes) -> {
             for (meridian.checks.pulse.Board.Change x : changes)

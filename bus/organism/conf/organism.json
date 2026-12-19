@@ -201,9 +201,14 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "Restarts a station that dies, by its rule; past its limit it leaves it stopped and records why. No state of its own beyond the restart history.",
-   "depends": [],
+   "depends": [
+    "core/work",
+    "care/survival",
+    "core/ledger",
+    "care/pulse"
+   ],
    "category": "power",
-   "probe": ""
+   "probe": "com.meridian.core.supervisor.SupervisorProbe"
   },
   {
    "id": "care/survival",
@@ -1370,7 +1375,8 @@
     "hardware/battery",
     "library/learn-export",
     "update/setup",
-    "fixer/checks"
+    "fixer/checks",
+    "care/supervisor"
    ],
    "category": "case",
    "probe": ""
@@ -2970,6 +2976,22 @@
    "bus/ports"
   ],
   [
+   "care/supervisor",
+   "core/work"
+  ],
+  [
+   "care/supervisor",
+   "care/survival"
+  ],
+  [
+   "care/supervisor",
+   "core/ledger"
+  ],
+  [
+   "care/supervisor",
+   "care/pulse"
+  ],
+  [
    "care/survival",
    "kernel/health"
   ],
@@ -3716,6 +3738,10 @@
   [
    "front/core",
    "fixer/checks"
+  ],
+  [
+   "front/core",
+   "care/supervisor"
   ],
   [
    "front/gaming",
