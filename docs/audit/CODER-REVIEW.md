@@ -158,6 +158,36 @@ Every proof above was run again, with its stand-in answering step 1d's patch pro
   - Even then, require that the code the test covers passes the check unchanged before a weaker assert is accepted.
   - Or never accept a change that only touches judge files as "done".
 
+### 7. important, proved (new, from af79bcf4's fix for finding 0): the code the check compiles is treated as a test, so it can never be fixed
+
+- **Where:** `meridian-coder.js:1545-1553`, `judgeSet()`. Every word of the `Check:` line that has a dot or a slash and
+  names a project file becomes a judge file. In `cc -o t_test test_lib.c lib.c && ./t_test` that includes `lib.c`,
+  the code under test.
+  - From then on, learned fixes skip it (`suspects()` filters `isJudge`).
+  - Sampled patches to it are dropped.
+  - The model's edits to it are refused.
+- **Input:** the bench case c01-digit. The model's correct edit (`c > '0'` to `c >= '0'` in `lib.c`) got "edit
+  refused: lib.c is part of the check (a test, or a file the check runs)". The same fix as a sampled patch was dropped
+  too.
+  - The run ended `failed`, "The model asked for the same thing five times".
+  - Before af79bcf4 a learned fix resolved this case by itself.
+- **Reach:** any check that names the program it builds or runs. In the bench that is all four C cases (`... lib.c`).
+  Outside it: `javac Foo.java FooTest.java`, `python3 app.py --selftest`, `gcc main.c util.c`, `node server.js --check`.
+  The bench's Java checks use `*.java` and are not hit.
+- **Suggested direction:** count a file as the judge only when it is a test by name (TESTNAME), or holds the tests the
+  locate step ran (`S.testFiles`), or is a script that the check runs as the whole command (`sh test.sh`). Not a file
+  that is merely an argument the check compiles or imports.
+
+## Whole bench, do-nothing model, at af79bcf4 + 8c559e1d (task step 3)
+
+The model answers "no patch", NONE and finish; every run is a real shell.
+`resolved 4/30 (python 1/10, js 1/8, shell 2/4, java 0/4, c 0/4) · reproduced 4 · median turns 1 · median 1 s`.
+
+- Resolved by learned fixes alone: js01-adult, py09-chunks, sh01-max, and sh03-lastn (now with the right fix, `- 1`
+  removed in `lastn.sh`).
+- Before the fixes: also 4/30, but with c01-digit and the bad sh03 test edit.
+- c01-digit is lost now through finding 7. With finding 7 fixed, the do-nothing bench should reach 5/30.
+
 ## What held (run, not only read)
 
 - A changed reproduction is put back before it judges, and edits to it are refused under every name (codertest 8, 8c).
