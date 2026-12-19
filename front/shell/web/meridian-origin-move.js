@@ -158,8 +158,8 @@
     });
   }
 
-  var beat = W.setInterval(function () { try { B.alive(); } catch (x) { } }, 5000);
-  function over() { W.clearInterval(beat); }
+  var beat = W.MeridianClock.every(5, function () { try { B.alive(); } catch (x) { } }, { name: "shell.origin-move", hidden: true });
+  function over() { beat.stop(); }
   function say(e) { over(); try { B.fail(String(e && e.message || e)); } catch (x) { } }
   try {
     var mode = B.mode();

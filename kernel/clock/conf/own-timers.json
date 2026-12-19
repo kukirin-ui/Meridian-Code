@@ -1,7 +1,6 @@
 {
  "_doc": "Page files that still keep their own setInterval instead of riding the page's one clock (kernel/clock). Only ever shrinks: move a file's timers to MeridianClock.every and run python3 tools/check/clockuse.py --list.",
  "files": {
-  "front/shell/web/meridian-origin-move.js": 1,
   "front/theme/web/mfx-sound.js": 1
  }
 }
