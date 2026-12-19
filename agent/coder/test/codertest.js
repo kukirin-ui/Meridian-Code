@@ -316,6 +316,44 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   ok(seen8.some((x) => /Write a reproduction: meridian_repro\.py \(removed when the run ends\)/.test(x.title) && /\+assert calc\.add/.test(x.preview)) && st.repro.none === "the owner said no" && !fs.existsSync(path.join(proj, "meridian_repro.py")) && st.status === "done",
     "writing the reproduction waits for Allow with its text; No goes on without it", seen8.map((x) => x.title));
 
+  /* 9 learned fixes before the model (the family's fix engine, the real one: fixer/template-repair, the page's copy
+     here because there is no Core): with one Allow, each candidate is written and judged, put back unless it passes */
+  require(path.join(__dirname, "..", "..", "..", "kernel", "page", "web", "meridian-page.js"));
+  require(path.join(__dirname, "..", "..", "..", "fixer", "template-repair", "web", "meridian-repair.js"));
+  ok(globalThis.MeridianPage.need("repair") === globalThis.MeridianRepair && typeof globalThis.MeridianRepair.candidates === "function", "the Coder reaches the family's fix engine through the page (repair)");
+  fresh();
+  e = env(["TOOL: finish\nSUMMARY: the model was not needed"]);
+  s = C.session({ root: ROOT, task: "fix add in calc.py so it returns the sum", mode: "all" }, e); st = await s.start();
+  ok(st.status === "done" && /a learned fix, no model edit/.test(st.note) && fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a + b"), "a learned fix (an operator swap) passes the check: the run ends without a model edit", st.note + " | " + JSON.stringify(st.tries));
+  ok(!e.asked.some((a) => a.job === "agent" && /^You plan coding work/.test(a.body.messages[0].content)) && e.asked.some((a) => a.job === "judge"), "no plan, no model turn; the judge still reviews the diff");
+  const putBack = st.tries.filter((t) => t.ok === false), won = st.tries.filter((t) => t.ok === true);
+  ok(won.length === 1 && st.tries[st.tries.length - 1] === won[0] && putBack.every((t) => t.why), "the candidates that failed were put back with a reason; the one that passed is the last tried", st.tries);
+  ok(fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a * b") && st.turns.length === 1 && e.learned.length === 1 && /check passed/.test(e.learned[0].evidence), "nothing else in the file changed; it is one undoable change and a proven card", st.turns);
+  await s.undoAll();
+  ok(fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a - b"), "Undo all puts the learned fix back too");
+  const fs9 = C.flowSpec(st);
+  ok(fs9.phases.filter((p) => p.id === "rules")[0].state === "done" && fs9.items.some((i) => i.phase === "rules" && i.state === "ok"), "the live view shows the learned fixes, the one that passed in green");
+
+  /* 9b the owner says not now: the model gets the work, untouched */
+  fresh();
+  const seen9 = [];
+  e = env([READ, FIX, "TOOL: finish\nSUMMARY: ok"]);
+  s = C.session({ root: ROOT, task: "fix add", mode: "ask", onChange: function (x) {
+    if (!x.pending || seen9.indexOf(x.pending) >= 0) return;
+    seen9.push(x.pending); const pd = x.pending;
+    setTimeout(function () { s.allow(!/learned fixes/.test(pd.title)); }, 0);
+  } }, e);
+  st = await s.start();
+  ok(seen9.some((x) => /^Try \d+ learned fixes \(rules and templates, no model\): each is put back unless the check pass/.test(x.title)) && st.status === "done" && !st.tries.length && st.turns.length === 1, "the batch waits for one Allow; No leaves it to the model", seen9.map((x) => x.title));
+
+  /* 9c none passes: each is put back and the model is told what was tried */
+  fresh(); fs.writeFileSync(path.join(proj, "calc.py"), "def add(a, b):\n    return 7\n\n\ndef mul(a, b):\n    return a * b\n");
+  e = env(["TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return 7\n=======\n    return a + b\n>>>>>>> REPLACE", "TOOL: finish\nSUMMARY: ok"]);
+  s = C.session({ root: ROOT, task: "fix add", mode: "all", learnedMax: 3 }, e); st = await s.start();
+  const m9 = s._msgs()[1].content;
+  ok(st.status === "done" && (!st.tries.length || (st.tries.every((t) => t.ok === false) && /LEARNED FIXES TRIED \(none passed/.test(m9))) && fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a + b") && st.turns.length === 1,
+    "when none passes, every one is put back, the model hears what was tried and does the work", [st.status, st.note, st.turns, /LEARNED FIXES TRIED/.test(m9), fs.readFileSync(path.join(proj, "calc.py"), "utf8")]);
+
   fs.rmSync(home, { recursive: true, force: true });
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
