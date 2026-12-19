@@ -259,13 +259,13 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
     && rp("PATH: meridian_repro.go\nRUN: go run meridian_repro.go\n<<<<<<< CONTENT\nx\n>>>>>>> END").cmd === "go run meridian_repro.go", "NONE is said; another name or folder is refused; another language says how it runs");
 
   quiet();
-  e = env(["TOOL: edit\nPATH: meridian_repro.py\n<<<<<<< SEARCH\nassert calc.add(-1, 1) == 0, calc.add(-1, 1)\n=======\nassert True\n>>>>>>> REPLACE",
+  e = env(["TOOL: write\nPATH: sub/../MERIDIAN_REPRO.py\n<<<<<<< CONTENT\nprint(1)\n>>>>>>> END", "TOOL: edit\nPATH: ./meridian_repro.py\n<<<<<<< SEARCH\nassert calc.add(-1, 1) == 0, calc.add(-1, 1)\n=======\nassert True\n>>>>>>> REPLACE",
     "TOOL: finish\nSUMMARY: too early", READ, NEG, "TOOL: finish\nSUMMARY: add adds"], { repro: [REPRO] });
   s = C.session({ root: ROOT, task: "add(-1, 1) must be 0 in calc.py", mode: "all" }, e); st = await s.start();
   const m8 = s._msgs(), all8 = JSON.stringify(m8);
   ok(/CHECK NOW \(before your changes\): passes/.test(m8[1].content) && /REPRODUCTION \(meridian_repro\.py\): `python3 meridian_repro\.py` fails now \(exit 1\)/.test(m8[1].content) && /AssertionError: -2/.test(m8[1].content),
     "the check passes, so the model writes a reproduction; it fails now, for the bug (AssertionError), and the model gets its output", m8[1].content.slice(-700));
-  ok(/edit refused: meridian_repro\.py is the reproduction, the judge of this task/.test(all8), "the model may not edit the reproduction");
+  ok((all8.match(/(edit|write) refused: meridian_repro\.py is the reproduction, the judge of this task/g) || []).length === 2, "the model may not edit the reproduction, by any name (./, a/../, another case)");
   ok(/finish refused: the reproduction python3 meridian_repro\.py still fails/.test(all8), "finish is refused while the reproduction fails, even though the check passes");
   ok(st.status === "done" && st.repro.state === "passes" && !fs.existsSync(path.join(proj, "meridian_repro.py")) && st.log.some((l) => /Removed the reproduction meridian_repro\.py/.test(l.title)), "after the fix it passes; the run ends done and the reproduction is removed", st.repro);
   ok(e.learned.length === 1 && /reproduction passed: python3 meridian_repro\.py; check passed/.test(e.learned[0].evidence) && /Reproduction \(python3 meridian_repro\.py\), failed before, passes after:\nimport calc/.test(e.learned[0].method)

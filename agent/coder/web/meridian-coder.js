@@ -1368,7 +1368,13 @@ if __name__ == "__main__":
         return op("write", { path: x.path, text: x.text, turn: 0 }).then(function () { say("repro", "The reproduction had been changed; it is put back", d.diff, false); });
       });
     }
-    function isRepro(p) { return !!(S.repro && S.repro.path && !S.repro.removed && String(p || "").trim().replace(/^\.\//, "") === S.repro.path); }
+    /* the same file however it is named: ./x, a/../x, and any case (shared storage ignores case) */
+    function norm(p) {
+      var out = [];
+      String(p || "").trim().replace(/\\/g, "/").split("/").forEach(function (x) { if (x === "..") out.pop(); else if (x && x !== ".") out.push(x); });
+      return out.join("/").toLowerCase();
+    }
+    function isRepro(p) { return !!(S.repro && S.repro.path && !S.repro.removed && norm(p) === norm(S.repro.path)); }
     function readFiles() {
       var out = [], left = 6000, p = Promise.resolve();
       S.files.slice(0, 2).forEach(function (f) {
