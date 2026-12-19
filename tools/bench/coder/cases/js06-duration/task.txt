@@ -1,0 +1,1 @@
+duration(65) shows 1:5, it should be 1:05.

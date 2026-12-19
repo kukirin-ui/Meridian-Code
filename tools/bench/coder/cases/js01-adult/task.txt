@@ -1,0 +1,1 @@
+isAdult(18) returns false. 18 counts as adult.

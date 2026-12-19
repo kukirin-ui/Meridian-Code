@@ -1,0 +1,14 @@
+diff -ruN a/lib.c b/lib.c
+--- a/lib.c	2026-12-19 20:22:10.436001617 +0100
++++ b/lib.c	2026-12-19 20:22:10.436152519 +0100
+@@ -3,7 +3,9 @@
+ 
+ /* reverses s in place */
+ void reverse(char *s) {
+-    size_t i = 0, j = strlen(s);
++    size_t n = strlen(s);
++    if (n < 2) return;
++    size_t i = 0, j = n - 1;
+     while (i < j) {
+         char t = s[i];
+         s[i] = s[j];

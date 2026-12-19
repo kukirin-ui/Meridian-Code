@@ -1,0 +1,16 @@
+diff -ruN a/Parse.java b/Parse.java
+--- a/Parse.java	2026-12-19 20:22:10.422245916 +0100
++++ b/Parse.java	2026-12-19 20:22:10.422395904 +0100
+@@ -1,6 +1,11 @@
+ public class Parse {
+     /** the number in s, or dflt when there is none */
+     public static int toInt(String s, int dflt) {
+-        return Integer.parseInt(s.trim());
++        if (s == null) return dflt;
++        try {
++            return Integer.parseInt(s.trim());
++        } catch (NumberFormatException e) {
++            return dflt;
++        }
+     }
+ }

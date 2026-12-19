@@ -1,0 +1,9 @@
+diff -ruN a/lib.sh b/lib.sh
+--- a/lib.sh	2026-12-19 20:22:10.407339447 +0100
++++ b/lib.sh	2026-12-19 20:22:10.407424422 +0100
+@@ -1,4 +1,4 @@
+ # max A B: prints the bigger of two whole numbers
+ max() {
+-  if [ "$1" -lt "$2" ]; then echo "$1"; else echo "$2"; fi
++  if [ "$1" -gt "$2" ]; then echo "$1"; else echo "$2"; fi
+ }

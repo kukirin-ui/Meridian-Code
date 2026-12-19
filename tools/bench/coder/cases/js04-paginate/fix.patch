@@ -1,0 +1,10 @@
+diff -ruN a/paginate.js b/paginate.js
+--- a/paginate.js	2026-12-19 20:22:10.394715312 +0100
++++ b/paginate.js	2026-12-19 20:22:10.394776966 +0100
+@@ -1,5 +1,5 @@
+ function paginate(items, opts = {}) {
+-  const size = opts.size ?? 0;
++  const size = opts.size ?? 10;
+   const page = opts.page ?? 1;
+   return items.slice((page - 1) * size, page * size);
+ }

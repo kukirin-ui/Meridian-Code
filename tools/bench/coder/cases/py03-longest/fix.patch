@@ -1,0 +1,19 @@
+diff -ruN a/words.py b/words.py
+--- a/words.py	2026-12-19 20:22:10.363791698 +0100
++++ b/words.py	2026-12-19 20:22:10.363830907 +0100
+@@ -2,12 +2,13 @@
+ 
+ 
+ def longest(words):
+-    return max(words, key=len)
++    return max(words, key=len) if words else ''
+ 
+ 
+ def main():
+     words = sys.stdin.read().split()
+-    print(longest(words))
++    if words:
++        print(longest(words))
+ 
+ 
+ if __name__ == '__main__':

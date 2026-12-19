@@ -1,0 +1,1 @@
+range(1, 3) gives [1, 2]. It should include the end: [1, 2, 3].

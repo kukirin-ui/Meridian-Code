@@ -1,0 +1,1 @@
+parseConfig crashes the app on a broken config file. It should return an empty object when the text is not valid JSON.

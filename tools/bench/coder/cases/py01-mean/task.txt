@@ -1,0 +1,1 @@
+mean([1, 2]) gives 1 instead of 1.5. It should return the real average.

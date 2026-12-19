@@ -1,0 +1,2 @@
+# config
+Check: node --test

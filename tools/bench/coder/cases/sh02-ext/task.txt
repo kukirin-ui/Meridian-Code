@@ -1,0 +1,1 @@
+ext.sh README prints README. A file with no extension should print an empty line.

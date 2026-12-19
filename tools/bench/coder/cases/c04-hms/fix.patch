@@ -1,0 +1,10 @@
+diff -ruN a/lib.c b/lib.c
+--- a/lib.c	2026-12-19 20:22:10.442293230 +0100
++++ b/lib.c	2026-12-19 20:22:10.442405877 +0100
+@@ -3,5 +3,5 @@
+ 
+ /* sec as hh:mm:ss into out (at least 9 bytes) */
+ void fmt_hms(int sec, char *out) {
+-    sprintf(out, "%d:%d:%d", sec / 3600, sec / 60 % 60, sec % 60);
++    sprintf(out, "%02d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60);
+ }

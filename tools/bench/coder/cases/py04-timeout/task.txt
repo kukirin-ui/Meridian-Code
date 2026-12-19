@@ -1,0 +1,1 @@
+When the config has no timeout, timeout() returns 0. It should fall back to the default of 30 seconds.

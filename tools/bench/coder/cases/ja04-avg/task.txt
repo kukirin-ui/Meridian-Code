@@ -1,0 +1,1 @@
+Stats.avg(new int[0]) crashes with / by zero. An empty array should average to 0.

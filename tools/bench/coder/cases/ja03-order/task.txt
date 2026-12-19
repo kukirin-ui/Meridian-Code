@@ -1,0 +1,1 @@
+Order.total of 5, 10 and 20 says 30, it should be 35.

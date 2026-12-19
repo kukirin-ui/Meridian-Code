@@ -1,0 +1,1 @@
+Parse.toInt("abc", 0) throws NumberFormatException. It should give back the default when the text is not a number.

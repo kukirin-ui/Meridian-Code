@@ -1,0 +1,1 @@
+reverse("abc") gives an empty string.

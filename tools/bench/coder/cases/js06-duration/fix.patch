@@ -1,0 +1,12 @@
+diff -ruN a/duration.js b/duration.js
+--- a/duration.js	2026-12-19 20:22:10.400301339 +0100
++++ b/duration.js	2026-12-19 20:22:10.400393343 +0100
+@@ -2,7 +2,7 @@
+ function duration(sec) {
+   const m = Math.floor(sec / 60);
+   const s = sec % 60;
+-  return m + ':' + s;
++  return m + ':' + String(s).padStart(2, '0');
+ }
+ 
+ module.exports = { duration };

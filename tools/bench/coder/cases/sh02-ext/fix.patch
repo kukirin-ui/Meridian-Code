@@ -1,0 +1,12 @@
+diff -ruN a/ext.sh b/ext.sh
+--- a/ext.sh	2026-12-19 20:22:10.409898868 +0100
++++ b/ext.sh	2026-12-19 20:22:10.409985379 +0100
+@@ -1,4 +1,7 @@
+ #!/bin/sh
+ # ext.sh NAME: prints the file name's extension
+ name=$(basename "$1")
+-echo "${name##*.}"
++case "$name" in
++  *.*) echo "${name##*.}" ;;
++  *) echo "" ;;
++esac

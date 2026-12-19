@@ -1,0 +1,10 @@
+diff -ruN a/age.js b/age.js
+--- a/age.js	2026-12-19 20:22:10.386742788 +0100
++++ b/age.js	2026-12-19 20:22:10.386830281 +0100
+@@ -1,5 +1,5 @@
+ function isAdult(age) {
+-  return age > 18;
++  return age >= 18;
+ }
+ 
+ module.exports = { isAdult };

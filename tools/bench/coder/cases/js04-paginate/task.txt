@@ -1,0 +1,1 @@
+paginate(list) with no options returns nothing. The default page size should be 10.

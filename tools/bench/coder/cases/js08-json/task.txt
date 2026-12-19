@@ -1,0 +1,1 @@
+Add a --json option to stats.js so it prints {"lines": .., "words": ..} instead of the two text lines.
