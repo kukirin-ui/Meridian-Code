@@ -40,7 +40,8 @@
   "library/learn-export",
   "update/setup",
   "fixer/checks",
-  "care/supervisor"
+  "care/supervisor",
+  "fixer/template-repair"
  ],
  "web_after": [
   "steps",
