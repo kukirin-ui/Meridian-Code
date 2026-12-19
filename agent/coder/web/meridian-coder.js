@@ -1605,7 +1605,7 @@ if __name__ == "__main__":
           return ask("agent", body, { timeoutMs: opts.timeoutMs });
         }).then(function (r) {
           if (stopped) return ctx;
-          if (!r.ok) { say("repro", "No reproduction: the model did not answer", r.why, false); return give("the model did not answer"); }
+          if (!r.ok) { say("repro", "No reproduction: the model did not answer", r.why, false); return give("the model did not answer: " + String(r.why || "no reason given").slice(0, 200)); }
           var x = parseRepro(r.text, mainExt());
           if (x.none) { say("repro", "No reproduction: a program cannot check this task", x.none, true); return give(x.none); }
           if (x.error) return again(x.error);
