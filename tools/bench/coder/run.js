@@ -25,8 +25,10 @@ const NEEDS = { python: ["python3"], javascript: ["node"], shell: ["sh"], java: 
 function load() {
   if (globalThis.MeridianCoder) return globalThis.MeridianCoder;
   globalThis.window = globalThis;
-  require(path.join(REPO, "library", "search", "web", "meridian-struct.js"));   /* the family's Ochiai, before the Coder */
-  require(path.join(REPO, "agent", "coder", "web", "meridian-coder.js"));
+  /* what Parallel's page has when the Coder runs there: the page registry, the family's Ochiai, fixer/code's repo map
+     (the ranked MAP) and fixer/template-repair (the learned fixes tried before a model edits); then the Coder */
+  ["kernel/page/web/meridian-page.js", "library/search/web/meridian-struct.js", "fixer/code/web/meridian-code-engine.js",
+    "fixer/template-repair/web/meridian-repair.js", "agent/coder/web/meridian-coder.js"].forEach((f) => require(path.join(REPO, f)));
   return globalThis.MeridianCoder;
 }
 
@@ -157,6 +159,7 @@ async function runCase(id, o) {
   Object.assign(rec, {
     resolved: v.code === 0, status: st.status, turns: Number(st.steps) || 0, calls: calls, seconds: Math.round(seconds * 10) / 10,
     reproduced: reproduced, repro: repro ? (repro.by === "check" ? "check" : repro.none ? "none: " + repro.none : repro.state) : "off",
+    learned: (st.tries || []).filter((t) => t.ok).map((t) => t.desc)[0] || "", mapRanked: !!st.mapRanked,
     note: String(st.note || "").slice(0, 600), changed: Object.keys(st.changed || {}), verify: v.out.slice(-600)
   });
   if (!o.keep) fs.rmSync(home, { recursive: true, force: true }); else rec.home = home;
@@ -169,7 +172,7 @@ async function run(o) {
   for (const id of listCases(o.cases)) {
     const r = await runCase(id, o);
     results.push(r);
-    if (o.log) o.log(r.skipped ? id + "  skipped: no " + r.missing : id + "  " + (r.resolved ? "RESOLVED" : "not resolved") + "  " + r.status + "  turns " + r.turns + "  calls " + r.calls + "  " + r.seconds + " s  repro " + r.repro);
+    if (o.log) o.log(r.skipped ? id + "  skipped: no " + r.missing : id + "  " + (r.resolved ? "RESOLVED" : "not resolved") + "  " + r.status + "  turns " + r.turns + "  calls " + r.calls + "  " + r.seconds + " s  repro " + r.repro + (r.learned ? "  learned fix: " + r.learned : ""));
   }
   return results;
 }

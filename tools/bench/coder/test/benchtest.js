@@ -5,7 +5,8 @@
    2 the mix the task asks for: Python 10, JavaScript 8, shell 4, Java 4, C 4; 8 checks that pass but miss the bug,
      6 with no check, the rest failing; every kind present
    3 run.js with a scripted model (canned replies, as in agent/coder/test/codertest.js) on 2 cases gives the expected
-     summary line: one resolved through a reproduction it wrote, one that finishes without a change and is not resolved
+     summary line: one resolved by a learned fix that a reproduction proved, one that finishes without a change and is
+     not resolved (4 has a model edit)
    4 run.js as a command against a stand-in llama-server: it reads the context from /props, talks /v1/chat/completions,
      prints the summary line and writes the JSON where --out says
    Whole test at most 30 s (the owner's rule); a case whose tool is missing (javac, cc) is skipped and said. */
@@ -82,9 +83,9 @@ const MEAN_FIX = ["TOOL: read\nPATH: stats.py", "TOOL: edit\nPATH: stats.py\n<<<
   const res = [];
   for (const id of ["js02-range", "sh04-greet"]) res.push.apply(res, await B.run({ cases: [id], ask: scripted(replies[id], repro[id]), minutes: 0.4 }));
   const line = B.summary(res);
-  ok(/^resolved 1\/2 \(js 1\/1, shell 0\/1\) · reproduced 1 · median turns 2 · median \d+ s$/.test(line), "the summary line: " + line, res);
-  ok(res[0].resolved && res[0].reproduced && res[0].repro === "passes" && res[0].status === "done" && res[0].turns === 3 && res[0].changed.join() === "range.js",
-    "js02-range: the check passed already, so the Coder wrote a reproduction; it failed first, passes after, and the judge agrees", res[0]);
+  ok(/^resolved 1\/2 \(js 1\/1, shell 0\/1\) · reproduced 1 · median turns 0\.5 · median \d+ s$/.test(line), "the summary line: " + line, res);
+  ok(res[0].resolved && res[0].reproduced && res[0].repro === "passes" && res[0].status === "done" && res[0].turns === 0 && res[0].learned === "`<` changed to `<=`" && res[0].mapRanked && res[0].changed.join() === "range.js",
+    "js02-range: the check passed already, so the Coder wrote a reproduction (failed first, passes after); a learned fix from fixer/template-repair resolved it before any model edit, as on the phone; the judge agrees", res[0]);
   ok(!res[1].resolved && !res[1].reproduced && /^none: /.test(res[1].repro) && res[1].changed.length === 0 && /^Done/.test(res[1].note),
     "sh04-greet: a run that says Done without changing anything is not resolved: the hidden judge decides, not the Coder", res[1]);
   ok(res.every((r) => r.calls >= r.turns + 2 && r.seconds >= 0), "calls count the plan, the reproduction and the review too");
