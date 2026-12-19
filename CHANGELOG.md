@@ -1,0 +1,357 @@
+# Changelog
+
+## 4.0.4 (2026-12-19)
+
+- **A coding agent that proves its work.** Before it changes anything, Parallel's Coder writes a small program that shows the problem and must fail; the change is done only when that program and the project's own check pass.
+- **Fixes without asking a model.** Fixes learned from earlier proven fixes are tried first, each checked and put back unless it works; then the model writes three fixes at once and the checks pick the one that holds.
+- **It reads code like an engineer.** The project map puts the most used files first, files open at the most suspect line, and tests and the files that check the work are never weakened to make a run pass.
+- **See the work happen.** Every engine's work is drawn live as a molecule: each stage a ball, what it holds around it, green for what passed and red for what failed.
+
+## 4.0.3 (2026-12-19)
+
+- **Fixes learned from fixes.** When two fixes that worked have the same shape, Core learns the rule behind them and tries it first on the next failure of that kind; every try is still checked by running it.
+- **One memory of the models.** How each model did on fixes is kept once, in Core, so every app asks the right model first.
+- **Health knows more.** The model servers, Survival Mode, Core's own start, the elevated shell and the translator's language pack now report their state, and each problem is said once.
+- **The Flight recorder remembers.** Every app's Flight recorder shows what changed on the phone, how many times and when it last happened.
+- **Best settings on this phone.** Model Lab shows the three fastest settings measured on your phone for each model server.
+- **Aurora says how things are now.** Asked about any part of Meridian, she also says how it is doing at this moment.
+
+## 4.0.2 (2026-12-15)
+
+- **Knowledge opens again.** Core's database library needed Kotlin's small runtime, which was missing; the Knowledge page answered with an error.
+- **The whole screen.** With the bars hidden, the page reaches the top edge instead of stopping under the camera.
+- **Pages keep their place.** Core redraws a page every few seconds; it no longer jumps back to the top, so Boot and the others scroll.
+- **The light no longer blinks.** A redrawn box's light joins the others before it is shown.
+- **One menu in Core.** The bottom menu repeated the top tabs and is gone; Health's items lost their yellow edge; Setup's rows keep clear of their line.
+- **Pairing reports instead of closing.** A failure inside pairing is shown in the notification instead of ending Core.
+
+- **Android NDK r31.** Native Android build environment upgraded to NDK 31.0.16996043.
+- **Rust 1.100.1.** Pinned Rust toolchain, Android targets and cargo-ndk integrated into the phone build environment.
+- **Native Translator.** Marian translation engine compiled as ARM64 libmeridian_lang.so and packaged in Core.
+- **Aurora downloads.** Live download progress, installation status, error reporting and retry support.
+
+## 4.0.1 (2026-12-14)
+
+- **Core starts every time.** A lock taken in the wrong order could freeze Core while it started, and Android then closed it as not responding; it no longer can.
+- **Pairing works from the notification again.** Pair opens Wireless debugging; you type the six digits into Meridian Core's notification while Settings stays open.
+- **Full screen again.** The status and navigation bars hide in every app and come back for a moment with a swipe from the edge.
+- **Core's header fits a phone.** The name, the readings, the clock and the mode no longer draw over each other.
+- **One light, in step.** A single kind of light travels along the lines and round the boxes in all five apps, on one shared clock, and fades out fully before it starts again. The breathing edges, pulsing tiles, sweeps and drifting mist are gone; Theme Studio's Light is on or off.
+
+## 4.0.0 (2026-12-14)
+
+- **Share to Meridian from any app.** Share a link, a text, a photo or a file to Meridian Chat, or a question to Ask Aurora; nothing is sent until you tap Send.
+- **Every answer shows its speed,** and Chat tells you when it works without internet.
+- **Shortcuts, a tile and a widget.** Long-press an app's icon for its shortcuts, open Aurora from Quick Settings, and keep Ask Aurora, the phone's temperature and the model's state on your home screen.
+- **Termux in one tap.** Core downloads and installs Termux and Termux:API for you, checks each file, and says in plain words what every package is for.
+- **Follow long work from anywhere.** When you leave the app, the Coder, the Fixer, a Lab or Media keep showing their progress in a notification, with Stop.
+- **Share what you made.** Send a run's steps, a diagram, a chat as Markdown or a Meridian Index score card through Android's share sheet.
+- **Core checks everything at start.** It says what is missing, from Termux to a model file or notifications, and fixes it with one tap where it can.
+- **Aurora knows the whole system.** Ask her about any part and she explains it; Turbo gives her model every core, every GPU layer and the largest context that fits, up to 65,536.
+- **Android VM lab.** Parallel › Labs › Android VM checks whether your phone can run a virtual machine through Android's own Virtualization Framework, gets its two permissions through Core, downloads a small checked Linux and boots it with its console in the app. No root.
+- **The Fixer in three tabs.** Fix, Reproduce and Recipes on one page: keep a failure as a package that runs again, prove the fix, and turn what worked into a recipe that is safe to run again.
+
+## 3.0.39 (2026-12-12)
+
+- **Tweaks, rebuilt around your models.** Every model gets its own window: its model, its state and its live log. Windows move, resize, shrink to a chip, and several stay open at once.
+- **Settings in five clear places.** Ports, llama.cpp, Auto-tweak, Pipeline and Guard, each on one screen, every option with one sentence.
+- **Each model runs its own build.** A model starts with the llama.cpp build and settings made for it, so changing one never touches another.
+- **Mixture-of-experts models.** Chat runs MoE models: it checks what fits in real RAM, and Auto-tweak places the experts.
+- **Search by meaning as one system,** with its own embedding and reranker models, its own settings and an On/Off switch.
+- **Smoothness in Core's Settings.** Measures the page for 20 seconds: frames, late frames, GPU and drawing size.
+- **The Knowledge tree inside Core,** with Core's learning systems shown live.
+- **A calmer Chat start:** a still background and shortcuts instead of the welcome screen.
+
+## 3.0.32 (2026-12-12)
+
+- **Core, in depth.** One page with the living system: a black hole with Aurora inside, the parts of Meridian in rings, each with its pulse.
+- **An intro film** on every cold start, with music, a sound button and Skip.
+- **Meridian Index.** A model benchmark with maths, cost per answer, a leaderboard and export as JSON, Markdown or a picture.
+- **Live benchmark window** for Auto-tweak, Speed test, Model Lab and the Index: CPU clusters, GPU, heat and memory as each test finishes.
+- **Watch the code being written.** Code on request shows the code live while the model writes it, and builds projects of several programs: plan, confirm, write one by one, run together.
+- **Health knows every part.** Each part of Meridian has a pulse, Health judges it against its rhythm, and every repair shows its real score.
+- **Me mode, safer.** Only commands that read run by themselves; everything else waits for your tap.
+- **A Vulkan driver choice for Xclipse GPUs** in Chat's llama.cpp settings.
+
+## 3.0.31 (2026-12-12)
+
+- **Aurora knows the whole suite.** She has Meridian's own manual: every part, page and control of the five apps, and an answer for every problem Health can show, with where to tap, even with no model running.
+- **The manual updates itself** with every update, so a new page always comes with its place in the manual.
+- **No problem without an answer.** Every check in Health comes with what to do about it.
+- **Meridian stays in memory.** When memory gets tight, Android is never offered Meridian first, and Core keeps a list of which apps hold the most.
+- **The Flight recorder names the real cause** of a stop: what the memory guard saw and who held the memory.
+
+## 3.0.30 (2026-12-12)
+
+- **Core routes every model job.** Apps ask Core for a job, never for a server; Core picks the model server, wakes it and records why.
+- **Any size of model** can sit in any role now.
+- **NullCloud works without a model.** It reads a page by its key sentences and sends Core a card of questions and answers with its source; Core keeps it only when every answer is in that source.
+- **NullCloud's Studio understands a sentence.** Type "learn about solar panels" or "write a blog about Termux" and tap Go.
+- **No part of an app can be silently off.** If any part of a page did not start, the app says which, and Core shows it.
+
+## 3.0.20 (2026-12-12)
+
+- **Code on request has an engine.** It has its own card again, first on the Fixer page, and no longer hides behind "What to generate". Every request goes through seven stages in the Sandbox, and the card shows each one live, with its verdict and output.
+- **Specification and tests first.** The engine writes the specification (interface, errors, edge cases, worked examples), or uses yours, then writes the tests before any program exists. The tests count only when they run and fail on an empty stub, which proves they check something. Then they are locked.
+- **Three drafts against locked tests.** Up to 3 drafts are written against the locked tests. The first that passes is kept; otherwise the Fixer repairs the best one. The tests never change to fit the code.
+- **Strict checks.** C and C++ build with -Wall -Wextra -Werror and UndefinedBehaviorSanitizer (AddressSanitizer too where it runs). Python gets ruff or pyflakes and warnings as errors, TypeScript tsc --strict with no unused locals or implicit returns, Go go vet, Rust clippy or warnings as errors, Ruby -w, and shell bash -n plus shellcheck. Findings go to the Fixer.
+- **Edge cases, coverage and fuzzing.** Edge-case tests are written from the specification, and the locked tests stay as anchors. Line coverage must reach 80%; below that, tests for the lines that never run are added. C and C++ get 60 s of libFuzzer with the sanitizers. A tool the phone lacks makes its stage BLOCKED with the reason, never a pass.
+- **Bigger programs work again.** A program too big for one go was refused at its first part, because the entry file only comes with the last part. Each part is now proven in order, and the engine's checks then run on the whole program.
+- **One Fixer for everything.** Code on request repairs through the Fixer's own ladder: Core's proven cards and lessons, the templates, the debugger, Core's Reasoner, then the models in Core's order. The Forge goes through it too. The same problem with the same Core knowledge takes the same route whoever asks, and every route and verdict goes to Core. Locked tests are never changed, and with Parallel's helper off in Core the route says what was skipped.
+- **Code on request works without a model.** Write the specification and its complete examples (call -> result) become the tests, each keeping its line. Core's proven programs are tried, and one only counts when it passes this specification's tests. The Fixer's templates repair, and every check runs.
+- **Core owns Labs' results.** Every Labs run and every knowledge-tree finding goes to Core as an episode and as learner outcomes. Labs keeps only a cache for drawing the screen.
+- **One port map.** 8080 is Chat's (Qwen3.5-4B with its 14 adapters), 8081 does classify and helper jobs, 8082 does format and judge jobs, and 8083 is the reserve. Core picks the job per task, and no app keeps its own map.
+- **An architecture map that is checked.** docs/ARCHITECTURE.md lists who owns what, every Core read and write, the ports and the repair route. CI fails when it no longer matches the code.
+- **Mutation testing.** The tests have to catch at least 80% of real changes to the program (every file at least 60%). A change counts as equivalent only when proven by identical machine code, and code no test can reach is never mutated.
+- **Smarter drafts and a repository map.** Passing drafts are ranked by the tests, then the strict checks, then the specification's examples, and agreement only breaks a tie. Big programs are shown to the model as a ranked map of what each file defines and uses.
+- **Java, Kotlin, Perl, PHP and every language accounted for.** Java, Kotlin, Perl and PHP join with strict checks. A capability contract says what each language really supports here, and what is planned (Scala, C#, Swift, Zig, Dart, Haskell and more). Code on request takes any size.
+
+## 3.0.18 (2026-12-12)
+
+- **Labs tests the phone.** A new Test tab finds every test that fits this phone, your material or a fetched source, runs them all and keeps the evidence with each result.
+- **The phone, read through Core:** Treble, verified boot, SELinux, kernel modules, HALs, stuck services, crashes and ANRs.
+- **Your material, checked.** Kernel trees, Android files, vendor libraries and modules are checked against this phone and the Android Common Kernel.
+- **Labs builds Android too.** Practice cases from 12 HAL stacks and kernel drivers, written as on a real phone and repaired the Fixer's way.
+- **Make a component.** Describe a HAL or a driver and Labs writes the whole stack and builds the driver against the common kernel.
+- **The whole phone, mapped:** 64 parts in 12 layers, each with what Labs can test, make and build for it.
+- **Sources from GitHub** with their license, part, Android version, phone and chip.
+- **Your kernel against the official release list,** and whether the phone can run virtual machines itself.
+- **SELinux tools:** denials into checked allow rules, and which rules let a domain reach a type.
+- **Local first, no Google.** A new Chat starts on your own models; Google's provider and search are gone.
+
+## 3.0.17 (2026-12-12)
+
+- **Aurora and the Deck in one drawer** on the right edge, in the same place on every page of every app.
+- **A lighter Deck orb** with a band of light that runs while work runs.
+- **The Fixer gets its own page,** and **Labs** arrives in Parallel: Reproduce, Engineer, Generate, Material and Library in one place.
+- **Your own material in a sandbox:** kernel sources, vendor files, images and patches, checked and kept by checksum.
+- **A Library with provenance:** official sources first, each with its maintainer, branch, license and the exact commit.
+
+## 3.0.16 (2026-12-12)
+
+- **Playbook Lab.** Watch the engineering playbooks run in Parallel, each with its state.
+- **Motion levels:** High, Mid and Low, from every effect at 60 frames a second to a light 30.
+
+## 3.0.15 (2026-12-12)
+
+- **Core guards what it knows.** No secret enters the shared knowledge: every learned card is masked before it is saved.
+- **Core knows every app:** whether each app is missing, behind, active or idle, judged from what Core reads itself.
+- **Knowledge refreshes on every update,** so Aurora can tell you what is new.
+- **Engineering playbooks in Core:** thirteen playbooks for debugging, repair, builds and reviews.
+
+## 3.0.13 (2026-12-12)
+
+- **Android Lab** in Parallel: an engineering workspace for Android problems, with device profiles, sessions, evidence, scenarios and a case library.
+
+## 3.0.12 (2026-12-12)
+
+- **Aurora, your assistant in every app.** She introduces herself, learns your name, shows you around from what is really done on this phone and explains what is on the screen.
+- **Chat's model hears Aurora:** questions about the phone go with her current facts, and the answer shows what she gave it.
+- **A fuller voice** for Aurora.
+- **NullCloud learns from agreement:** a fact becomes a card only when two independent sites say it.
+
+## 3.0.11 (2026-12-12)
+
+- **Aurora, your assistant in every app.** She introduces herself, learns your name, shows you around from what is really done on this phone and explains what is on the screen.
+- **Chat's model hears Aurora:** questions about the phone go with her current facts, and the answer shows what she gave it.
+- **A fuller voice** for Aurora.
+- **NullCloud learns from agreement:** a fact becomes a card only when two independent sites say it.
+
+## 3.0.10 (2026-12-12)
+
+- **Aurora hears you on quiet microphones,** and the phone buzzes and shows "Aurora is listening…" when she hears her name.
+- **Teach her a word** with Say it, and see on the Ears page what she heard.
+- **Health in Core:** everything that went wrong anywhere in Meridian in one place, with Repair or Leave it.
+- **Setup keeps what you already have** in Termux before it downloads anything.
+
+## 3.0.1.4 (2026-12-12)
+
+- **Repro Lab keeps evidence you can trust:** secrets are masked before anything is logged, shown or exported, and every run is pass, fail or unresolved.
+- **One card per problem** in Core, updated in place.
+- **Android Lab runs Repro:** replay, recheck and minimize a problem from Android Lab.
+
+## 3.0.00 (2026-12-12)
+
+- **Meridian Deck, in all five apps.** One orb: tap it to search every action on the screen and pin shortcuts, hold it for every job running anywhere in the family.
+- **Live 3D views:** the Family map, the Knowledge graph and the evidence behind each card.
+- **Depth everywhere:** a light layer that follows the phone's tilt, layered shadows and a spring on every press.
+- **Your words stay on this phone.** Nothing goes online unless you switch it on.
+- **Web apps with a real screen,** written, tested and checked to fit a phone.
+- **Answers in seconds,** with thinking only when a question needs it.
+- **Auto-tweak** finds this phone's chip, applies a measured preset and keeps only what is faster.
+- **Speed:** speculative decoding, big MoE models that stream their experts, and the speed predicted before you load.
+- **Exact maths** and answers in the language of your message.
+- **Two phones, one family (opt-in),** paired over Wi-Fi with both fingerprints approved by you.
+- **The Caretaker:** Core looks after itself while the phone charges and rests.
+- **Constitution, Proof Engine and Survival Mode:** consequential actions need a proof first and are verified after.
+- **The internet switch:** one per app and a master switch in Core.
+- **Me mode in Chat:** your message is your permission, and anything destructive waits for your tap.
+- **Model Lab and the Store:** live speed tests, tests checked by code, and GGUF models found and downloaded in the app.
+- **14 LoRA adapters for Qwen3.5-4B,** trained by me for code, Termux, Android, networking and conversation.
+- **Programs for any app and any model** from Parallel, with tests, repairs and a working result in Termux.
+- **Recipe Compiler and Repro Lab** in Parallel.
+- **NullCloud Studio:** learn a topic from ranked sources, scrape with robots.txt respected, and write from sources only.
+- **Smart gaming:** the least power that still holds the game, with a throttle forecast and an exact restore when you leave.
+- **Theme Studio:** one theme for all five apps, part by part, with 27 presets and every licence credited.
+- **3,553 knowledge cards,** with more than 1,300 new source-verified answers.
+
+## 2.6.58 (2026-12-12)
+
+- **Core is the one reader of the phone:** Chat and Gaming show Core's readings instead of reading sensors themselves.
+- **Chat's models, shared through Core:** NullCloud uses Chat's models through Core first.
+- **ICM heal is back** in Parallel, under Tools › Doctor.
+
+## 2.6.57 (2026-12-12)
+
+- **NullCloud's own model server,** started and stopped on its own, kept apart from Chat's models.
+
+## 2.6.55 (2026-12-12)
+
+- **Model intelligence in the Fixer:** structural retrieval of proven fixes, fault ranking from coverage, and the three best fixes in the model's context.
+- **A safer fix step:** empty or placeholder model replies are refused before anything is applied, and an audit log keeps every change.
+
+## 2.6.54 (2026-12-12)
+
+- **Model intelligence in the Fixer:** structural retrieval of proven fixes, fault ranking from coverage, and the three best fixes in the model's context.
+- **A safer fix step:** empty or placeholder model replies are refused before anything is applied, and an audit log keeps every change.
+
+## 2.6.31 (2026-12-12)
+
+- **The fix ladder:** three models that build on each other, with Core's lessons.
+
+## 2.6.30 (2026-12-12)
+
+- **Your code in the Sandbox.** Give Diagnose your own Python, C, C++ or JavaScript program and the output it should print; it is fixed until a real run prints exactly that.
+
+## 2.6.29 (2026-12-12)
+
+- **More fix templates:** close-name fixes for built-in methods in JavaScript, Python and Go.
+
+## 2.6.28 (2026-12-12)
+
+- **Type templates:** number and text mix-ups are fixed on the first try.
+
+## 2.6.27 (2026-12-12)
+
+- **Fixes wired to the skill tree:** every proven card carries its skills, and Diagnose counts proven fixes per skill.
+- **Fix templates learn from Core's cards,** and a partly fixed case counts as progress.
+
+## 2.6.24 (2026-12-12)
+
+- **Fix templates that learn** from every Sandbox run, and Diagnose shows what was learned.
+
+## 2.6.23 (2026-12-12)
+
+- **The first model searches wide:** up to 12 small patches, each checked in the Sandbox as it arrives.
+
+## 2.6.22 (2026-12-12)
+
+- **Templates and models work together:** a partial fix is handed to the models, and every failed step says why.
+
+## 2.6.21 (2026-12-12)
+
+- **Steadier model runs** in the Fixer: one case at a time per model.
+
+## 2.6.20 (2026-12-12)
+
+- **The Generator never repeats a case,** and its status line says what runs now.
+
+## 2.6.19 (2026-12-12)
+
+- **Model board in Chat's Tweaks:** every model on a row, the pipeline as 1 → 2 → 3.
+
+## 2.6.18 (2026-12-12)
+
+- **Gauge rings made of ticks** in Gaming.
+
+## 2.6.17 (2026-12-12)
+
+- **A new Gaming dashboard:** gradient rings, icon tiles and gradient graphs.
+
+## 2.6.15 (2026-12-12)
+
+- **Focus in Chat's Tweaks:** stop every app except Termux, Meridian and what Android needs before loading models.
+
+## 2.6.14 (2026-12-12)
+
+- **Proven fixes for every line of the fix ladder,** most-found first, and models run where you chose.
+
+## 2.6.13 (2026-12-12)
+
+- **The fix ladder:** fixer, helper and judge, each with its own model and settings, and a real debugger run on each failed attempt.
+
+## 2.6.12 (2026-12-12)
+
+- **Self-debug with a runtime trace** of the failed attempt.
+
+## 2.6.11 (2026-12-12)
+
+- **Parallel wakes Chat's models** when they are down.
+
+## 2.6.10 (2026-12-12)
+
+- **Generator counters and last failures,** and Core's Knowledge shows the fix library.
+
+## 2.6.9 (2026-12-12)
+
+- **Restart with new settings** for a model server that runs with older ones.
+
+## 2.6.8 (2026-12-12)
+
+- **Model pickers find the models on the phone.**
+
+## 2.6.7 (2026-12-12)
+
+- **A two-model pipeline** with visible speed tests.
+
+## 2.6.6 (2026-12-12)
+
+- **The auto feed tries up to three candidates,** each verified.
+
+## 2.6.5 (2026-12-12)
+
+- **One focused knowledge card per task** for Diagnose, Code on request, Plan and Chat.
+- **An error generator** for ten languages, with a Sandbox to practise on.
+
+## 2.6.4 (2026-12-12)
+
+- **Chat's models on the Tweaks page,** with the phone's thermal readings.
+- **Choose where a model runs** on the CPU clusters.
+- **One Phone page in Chat,** reply bubbles and Gaming sliders.
+
+## 2.6.3 (2026-12-12)
+
+- **Choose where a model runs** on the CPU clusters.
+- **One Phone page in Chat,** reply bubbles and Gaming sliders.
+
+## 2.6.1 (2026-12-12)
+
+- **Core reconnects by itself** when Wireless debugging changes its port.
+
+## 2.6.0 (2026-12-12)
+
+- **Core on one screen.**
+- **One port bus between the apps,** with its rules kept by Core.
+
+## 2.5.9 (2026-12-12)
+
+- **One port bus between the apps,** with its rules kept by Core.
+
+## 2.5.8 (2026-12-12)
+
+- **Wi-Fi and USB debugging as two buttons** in Core.
+
+## 2.5.7 (2026-12-12)
+
+- **Phone tweaks per model** in Chat's Settings.
+
+## 2.5.6 (2026-12-12)
+
+- **Connect without Wi-Fi** over USB.
+
+## 2.5.5 (2026-12-12)
+
+- **Diagnose reads the real dependency tree** on the phone, read-only and shown before it runs.
+- **A repair is offered only when it is likely right,** with a confirming check.
+- **Verified repairs become learned cards,** shared through Core; each app still works alone.
+- **Merge review in Core** for look-alike cards.
