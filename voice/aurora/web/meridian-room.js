@@ -97,7 +97,28 @@
     if (!ms.length) return null;
     var q = /\b(what|how|who|tell|explain|describe|about|sto|sta|koji|koja|kakav|kakva|objasni|reci|means|znaci)\b/.test(n) || n.split(" ").length <= 8;
     if (!q) return null;
-    return { text: ms.map(function (p) { return p.name + ": " + p.manual; }).join(" "), note: NOTE };
+    return { text: ms.map(function (p) { return p.name + ": " + p.manual + now(p.id, cro); }).join(" "), note: NOTE };
+  }
+  /* what the Board says about a station right now (care/pulse, as Core last published it; no new look is started):
+     its problems first, else how many of its facts are fine. "" when there is no Board or nothing on it for it. */
+  function board() {
+    try {
+      var d = W.MeridianData, c = W.MeridianCore, t = "";
+      if (d && typeof d.get === "function") t = d.get("board", "state");
+      else if (c && typeof c.call === "function") t = c.call("board.peek", "{}");
+      var b = JSON.parse(String(t || "null"));
+      return b && Array.isArray(b.facts) ? b : null;
+    } catch (e) { return null; }
+  }
+  var BAD = { failed: 1, degraded: 1, missing: 1, old: 1 };   /* Fact.State.problem() */
+  function now(id, cro, b) {
+    b = b || board(); if (!b) return "";
+    var mine = b.facts.filter(function (f) { return f && f.owner === id; });
+    if (!mine.length) return "";
+    var bad = mine.filter(function (f) { return BAD[String(f.state)]; });
+    if (bad.length) return (cro ? " Sada: " : " Now: ") + bad.slice(0, 3).map(function (f) { return String(f.words || f.id); }).join(" ");
+    var ok = mine.filter(function (f) { return f.state === "ok"; }).length;
+    return ok ? (cro ? " Sada: u redu (" + ok + "/" + mine.length + ")." : " Now: fine (" + ok + " of " + mine.length + " facts).") : "";
   }
   function forModel(raw) {
     var n = norm(raw), ms = matches(raw), system = broad(n) || /\b(meridian|system|sustav|suite|station|stanic)\b/.test(n);
@@ -106,5 +127,5 @@
     return "What the system has, from each station's own manual. Do not invent past it: " + list.map(line).join(" | ") + " ";
   }
 
-  W.MeridianRoom = { cap: CAP, cue: cue, resumePhrase: resumePhrase, tourWord: tourWord, hr: hr, meet: meet, welcome: welcome, about: about, forModel: forModel, suite: suiteLine, parts: function () { return PARTS; } };
+  W.MeridianRoom = { cap: CAP, cue: cue, resumePhrase: resumePhrase, tourWord: tourWord, hr: hr, meet: meet, welcome: welcome, about: about, forModel: forModel, now: now, suite: suiteLine, parts: function () { return PARTS; } };
 })(window);

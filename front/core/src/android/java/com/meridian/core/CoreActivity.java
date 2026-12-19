@@ -280,6 +280,7 @@ public class CoreActivity extends Activity {
             switch (method == null ? "" : method) {
                 case "health.state": return Maintenance.state(c).toString();
                 case "gov.state": return meridian.kernel.json.Json.json(com.meridian.core.mem.CoreGovernor.state(c));
+                case "board.peek": { String v = com.meridian.core.data.FamilyDataProvider.read(c, com.meridian.core.pulse.CoreBoard.NS, "state"); return v == null ? "{}" : v; }   /* the Board as last published (no new look): Aurora on Core's page */
                 case "board.state": return meridian.kernel.json.Json.json(com.meridian.core.pulse.CoreBoard.state(c, a.optString("owner", "").isEmpty() ? null : a.optString("owner"), a.optBoolean("force", false)));
                 case "journal.find": return meridian.kernel.json.Json.json(com.meridian.core.ledger.CoreJournal.find(c, a.optString("kind", ""), a.optBoolean("thisBuild", false), a.optString("text", ""), a.optInt("limit", 200)));
                 case "health.repair": return Maintenance.repair(c, a.optString("id"), "owner").toString();
