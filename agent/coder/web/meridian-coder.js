@@ -66,7 +66,7 @@
   var TOOLS = ["map", "list", "read", "search", "find", "locate", "edit", "write", "run", "check", "tick", "ask", "finish"];
   var SCRIPT = String.raw`#!/usr/bin/env python3
 # coder.py: the Coder's hands in Termux (agent/coder). One call, one JSON answer on stdout.
-#   python3 coder.py OP B64JSON     OP: notes map list read raw search find edit write undo run syntax locate
+#   python3 coder.py OP B64JSON     OP: notes map sources list read raw search find edit write undo run syntax locate
 # Every path is inside the project folder (no "..", no link out of it). An edit must match one place; a change that
 # breaks the file's syntax is put back at once. Every changed file is first copied to the undo folder of its turn.
 import base64, difflib, hashlib, json, os, re, shutil, subprocess, sys, tempfile
@@ -241,6 +241,21 @@ def op_map(a):
                 if spec and len(imps) < 15: imps.append("  import %d: %s" % (ln, spec[:80]))
             lines.append(rel(root, full) + " (%d lines)" % (t.count("\n") + 1)); lines.extend(defs); lines.extend(imps)
     out({"ok": True, "map": "\n".join(lines) or "(no source files yet)"})
+
+def op_sources(a):
+    """the source files' text, for the family's ranked repo map (fixer/code's repoMap: PageRank over who uses whose names)"""
+    root = root_of(a); rows = []; size = 0
+    for d, dirs, files in walk(root, root, 6):
+        for f in files:
+            if not f.endswith(SRC) or f.endswith((".json", ".md", ".txt", ".xml", ".yaml", ".yml", ".toml", ".html", ".css")): continue
+            full = os.path.join(d, f)
+            try:
+                if os.path.getsize(full) > 100000: continue
+                t = text_of(full)
+            except (SystemExit, OSError): continue
+            if len(rows) >= 80 or size + len(t) > 600000: out({"ok": True, "files": rows, "cut": True})
+            rows.append({"path": rel(root, full), "text": t}); size += len(t)
+    out({"ok": True, "files": rows})
 
 def op_list(a):
     root = root_of(a); start = inside(root, a.get("path")); rows = []
@@ -1079,7 +1094,7 @@ def op_locate(a):
          "failing": [{"test": r["test"], "err": r["err"][-300:]} for r in failed][:8], "seconds": round(time.time() - t0, 1)})
 
 OPS = {"notes": op_notes, "map": op_map, "list": op_list, "read": op_read, "search": op_search, "find": op_find,
-       "raw": op_raw, "edit": op_edit, "write": op_write, "undo": op_undo, "run": op_run, "syntax": op_syntax, "locate": op_locate}
+       "raw": op_raw, "sources": op_sources, "edit": op_edit, "write": op_write, "undo": op_undo, "run": op_run, "syntax": op_syntax, "locate": op_locate}
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "version": out({"ok": True, "version": VERSION})
@@ -1198,6 +1213,38 @@ if __name__ == "__main__":
     var cmd = run ? run[1].trim() : (REPRO_RUN[ext] ? REPRO_RUN[ext] + " " + p : "");
     if (!cmd) return { error: "say how to run " + p + ": RUN: <command>" };
     return { path: p, cmd: cmd, text: body[1].replace(/\n?$/, "\n") };
+  }
+  /* the map the model reads: coder.py's map (files, definitions, imports: the Diagram and Classes read it whole) in the order
+     of the family's repo map (MeridianCodeEngine.repoMap, fixer/code: PageRank over who uses whose names, personalised
+     toward the files the task points at; one PageRank in the family), cut to a budget. Files of another language than
+     the project's main one keep their place after the ranked ones. */
+  var MAP_EXT = { ".py": "python", ".js": "javascript", ".mjs": "javascript", ".ts": "typescript", ".c": "c", ".h": "c", ".cpp": "cpp", ".hpp": "cpp", ".cc": "cpp", ".go": "go", ".rs": "rust",
+    ".rb": "ruby", ".lua": "lua", ".sh": "bash", ".php": "php", ".java": "java", ".kt": "kotlin" };
+  function rankedMap(map, sources, focus, budget) {
+    var E = W.MeridianCodeEngine, blocks = [], cur = null;
+    String(map || "").split("\n").forEach(function (l) { if (!/^\s/.test(l) || !cur) { cur = { head: l, path: l.replace(/ \(\d+ lines\)$/, ""), lines: [l] }; blocks.push(cur); } else cur.lines.push(l); });
+    var rank = {}, lang = "";
+    if (E && typeof E.repoMap === "function" && sources && sources.length) {
+      var count = {}; sources.forEach(function (f) { var m = /\.[a-z0-9]+$/i.exec(f.path), g = m && MAP_EXT[m[0].toLowerCase()]; if (g) count[g] = (count[g] || 0) + 1; });
+      Object.keys(count).forEach(function (g) { if (!lang || count[g] > count[lang]) lang = g; });
+      /* half the whole project's PageRank, half the one toward the task's files: a task file that uses nothing does not
+         zero every other file (a fully personalised PageRank on an isolated file would) */
+      var mine = sources.filter(function (f) { var m = /\.[a-z0-9]+$/i.exec(f.path); return m && MAP_EXT[m[0].toLowerCase()] === lang; });
+      var fo = (focus || []).filter(function (p) { return mine.some(function (f) { return f.path === p; }); });
+      try {
+        var all = E.repoMap(lang, mine, { budget: 1 }).rank || {}, toward = fo.length ? E.repoMap(lang, mine, { focus: fo, budget: 1 }).rank || {} : all;
+        Object.keys(all).forEach(function (p) { rank[p] = 0.5 * all[p] + 0.5 * (toward[p] || 0); });
+      } catch (e) { rank = {}; }
+    }
+    var order = blocks.map(function (b, i) { return { b: b, i: i, r: rank[b.path] }; });
+    order.sort(function (a, b) { var x = a.r == null ? -1 : a.r, y = b.r == null ? -1 : b.r; return y - x || a.i - b.i; });
+    var text = "", ranked = Object.keys(rank).length > 0;
+    order.forEach(function (o) {
+      var block = (o.r != null ? o.b.lines[0] + " (rank " + o.r.toFixed(3) + ")" : o.b.lines[0]) + (o.b.lines.length > 1 ? "\n" + o.b.lines.slice(1).join("\n") : "") + "\n";
+      if (text.length + block.length <= budget) text += block;
+      else if (text.length + o.b.lines[0].length + 1 <= budget) text += o.b.lines[0] + "\n";   /* no room for its definitions: its name still */
+    });
+    return { text: text.trim() || "(empty)", ranked: ranked, lang: lang };
   }
   function tail(s, n) { s = String(s == null ? "" : s); n = n || 1200; return s.length > n ? "..." + s.slice(-n) : s; }
 
@@ -1366,14 +1413,17 @@ if __name__ == "__main__":
       return op("notes", {}).then(function (n) {
         if (!n.ok) throw new Error(n.why);
         S.notes = n; S.check = n.check || "";
-        return Promise.all([op("map", {}), op("find", { words: words }), env.cards(S.task).catch(function () { return ""; })]);
+        return Promise.all([op("map", {}), op("find", { words: words }), env.cards(S.task).catch(function () { return ""; }),
+          W.MeridianCodeEngine ? op("sources", {}, 90000).catch(function () { return { ok: false }; }) : Promise.resolve({ ok: false })]);
       }).then(function (got) {
         var map = got[0].ok ? got[0].map : "", files = got[1].ok ? got[1].files : [], cards = String(got[2] || "").slice(0, 3000);
         S.map = map; S.files = files.slice(0, 8); S.cards = !!cards;
         say("gather", "Gathered", (S.notes.file ? "notes: " + S.notes.file + (S.check ? " · check: " + S.check : "") + "\n" : "no notes file (MERIDIAN.md)\n") + "files the task points at: " + (files.join(", ") || "none") + (cards ? "\ncards: found" : "\ncards: none"));
         var ctx = "TASK: " + S.task + "\n\nPROJECT FOLDER: " + S.root;
         if (S.notes.text) ctx += "\n\nPROJECT NOTES (" + S.notes.file + "):\n" + S.notes.text;
-        ctx += "\n\nMAP:\n" + (map || "(empty)").slice(0, 5000);
+        var rm = rankedMap(map, got[3] && got[3].ok ? got[3].files : null, files, 5000);
+        S.mapRanked = rm.ranked;
+        ctx += "\n\nMAP" + (rm.ranked ? " (most used first: PageRank over who uses whose names, toward the files the task points at)" : "") + ":\n" + rm.text;
         if (files.length) ctx += "\n\nFILES THE TASK POINTS AT: " + files.join(", ");
         if (cards) ctx += "\n\nKNOWLEDGE CARDS (proven on this phone):\n" + cards;
         ctx += "\n\nCHECK: " + (S.check || "none (the notes file has no Check: line; syntax is still checked on every change)");
@@ -1873,5 +1923,5 @@ if __name__ == "__main__":
   }
 
   var VERSION = hash(SCRIPT);
-  W.MeridianCoder = { _parseRepro: parseRepro, flowSpec: flowSpec, session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
+  W.MeridianCoder = { _parseRepro: parseRepro, _rankedMap: rankedMap, flowSpec: flowSpec, session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
 })(typeof window === "undefined" ? globalThis : window);
