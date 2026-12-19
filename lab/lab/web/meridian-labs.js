@@ -92,6 +92,35 @@
   ];
   /* "more" is the page's own top-level let: Parallel hands it in (app.more, parallel.setMore) */
   function cur() { try { var m = typeof MeridianPage.need("app.more") !== "undefined" ? MeridianPage.need("app.more") : ""; for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === m) return m; } catch (e) { } return S.tab && TABS.some(function (t) { return t[0] === S.tab; }) ? S.tab : "compile"; }
+  /* a typed request (Aurora's front door through Parallel's routeTask, the Coder's way: MeridianCoder.prefill): kept, shown
+     at the top in its own box, and the tab that fits it by its words opened; nothing runs until the owner taps. Material
+     first (a kernel source, vendor files, an image are brought in), then Build (a kernel, driver, HAL, device tree, SELinux
+     or init request), then Test ("test", "check", "does it work"); anything else keeps the tab the owner had. */
+  var REQ_MATERIAL = /\b(kernel source|kernel tree|vendor (files|partition|tree|blobs?)|(system|boot|vendor|recovery|super|dtbo|init_boot) ?image|\.img\b|firmware (file|image|dump)|izvor(ni kod)? kernela|vendor datotek\w*)/i;
+  var REQ_BUILD = /\b(kernel|driver\w*|drajver\w*|hal|hals|hidl|aidl hal|device ?tree|dts\w*|dtb\w*|selinux|sepolicy|avc|init(\.rc| rc| service| servis\w*)?|vintf|android\.bp|kconfig|defconfig|modul\w* kernela)\b/i;
+  var REQ_TEST = /\b(test\w*|check\w*|does (it|this|my \w+) work|is it working|verify|provjer\w*|testiraj\w*|radi li)\b/i;
+  function tabFor(text) {
+    var t = String(text || "");
+    if (REQ_MATERIAL.test(t)) return "material";
+    if (REQ_BUILD.test(t)) return "build";
+    if (REQ_TEST.test(t)) return "test";
+    return "";
+  }
+  function prefill(text) {
+    var t = String(text == null ? "" : text).replace(/\r/g, "").trim().slice(0, 4000);
+    if (!t) return { ok: false, why: "no request" };
+    var tab = tabFor(t);
+    S.req = { text: t, at: Date.now() };
+    if (tab) S.tab = tab;
+    save();
+    try { var setMore = MeridianPage.need("parallel.setMore"); if (tab && typeof setMore === "function") setMore(tab); } catch (e) { }
+    return { ok: true, tab: tab || cur() };
+  }
+  function reqHtml() {
+    if (!S.req || !S.req.text) return "";
+    return '<section class="lbx-req" id="lbxreq" aria-label="The request sent here"><div class="lbx-bh"><b>Your request</b><span class="lbx-pill">sent by Aurora · nothing runs until you tap</span>'
+      + '<button type="button" class="lbx-mini" data-lbx="reqclear">Clear</button></div><p class="lbx-reqt">' + E(S.req.text) + '</p></section>';
+  }
   function stages(t) { return '<ol class="lbx-stages">' + t[3].map(function (s, i) { return '<li><span>' + (i + 1) + '</span>' + E(s) + '</li>'; }).join("") + '</ol>'; }
   function html() {
     var c = cur(), t = TABS.filter(function (x) { return x[0] === c; })[0];
@@ -100,6 +129,7 @@
     setTimeout(after, 0);
     return '<div class="stack lbx">'
       + '<section class="lbx-head"><p class="pmkick">Parallel · Labs</p><h2>Labs</h2><p class="lbx-lede">Test on this phone, inside a sandbox. Pick what you want to do; the target bar always says what is being tested.</p></section>'
+      + reqHtml()
       + barHtml()
       + '<div class="lbx-tabs" role="tablist">' + TABS.map(function (x) { return '<button type="button" role="tab" data-lbxtab="' + x[0] + '" aria-selected="' + (x[0] === c) + '"' + (x[0] === c ? ' class="on"' : '') + '>' + E(x[1]) + '</button>'; }).join("") + '</div>'
       + '<section class="lbx-about"><p>' + E(t[2]) + '</p>' + stages(t) + '</section>'
@@ -436,6 +466,7 @@
     if (b) {
       var a = b.getAttribute("data-lbx");
       if (a === "env") { readEnv(true); repaintBar(); }
+      else if (a === "reqclear") { S.req = null; save(); var rq = $("lbxreq"); if (rq && rq.parentNode) rq.parentNode.removeChild(rq); }
       else if (a === "newsess") { S.sid = null; S.active = null; sid(); save(); repaintBar(); paintMat(); say("New sandbox session: ~/.meridian/labs/" + S.sid); }
       else if (a === "check") check();
       else if (a === "copy") copy(null);
@@ -490,9 +521,10 @@
     + ".lbx-sl{display:flex;flex-direction:column;gap:6px}.lbx-sl span{display:flex;justify-content:space-between;gap:8px;font-size:13px}.lbx-sl output{font-variant-numeric:tabular-nums;color:var(--accent)}.lbx-sl input{width:100%;accent-color:var(--accent);min-height:32px}.lbx-sl small{font-size:11px;color:var(--muted);line-height:1.4}"
     + ".lbl-src{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--pm-edge)}.lbl-h{display:flex;align-items:center;justify-content:space-between;gap:8px}"
     + ".lbl-tag{font-size:10.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--pm-ok);color:var(--pm-ok)}.lbl-src.check .lbl-tag{border-color:var(--pm-warn);color:var(--pm-warn)}.lbl-apart{border-color:color-mix(in srgb,var(--pm-warn) 40%,var(--pm-edge))}"
+    + ".lbx-req{padding:12px 14px;border-radius:16px;border:1px solid var(--accent);background:var(--pm-tile)}.lbx-reqt{margin:8px 0 0;font-size:13.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg)}"
     + ".lbx .rphero .rpart,.lbx .rphero .rpcopy>small,.lbx .rphero h2,.lbx .rphero .rpcopy>p{display:none}.lbx .rphero{padding:10px 14px;min-height:0}";
   (function () { var st = D.createElement("style"); st.id = "lbx-css"; st.textContent = CSS; (D.head || D.documentElement).appendChild(st); })();
-  W.MeridianLabs = { sh: run, box: box, html: html, tab: cur, fixer: fixer, target: function () { return { env: S.env, sandbox: "~/.meridian/labs/" + sid(), component: active() }; }, readEnv: readEnv,
+  W.MeridianLabs = { sh: run, box: box, html: html, tab: cur, fixer: fixer, prefill: prefill, request: function () { return S.req ? S.req.text : ""; }, _tabFor: tabFor, target: function () { return { env: S.env, sandbox: "~/.meridian/labs/" + sid(), component: active() }; }, readEnv: readEnv,
     /* for the test engine: the material in this session (kind folder and name as copied) and the settings */
     items: function () { return S.items.filter(function (x) { return x.at && x.name && x.kind && (!x.sid || x.sid === sid()); }).map(function (x) { return { id: x.id, kind: x.kind, kindName: KIND[x.kind] || x.kind, name: x.name, sha: x.sha || "" }; }); },
     settings: function () { return { cap: set("cap"), secs: set("secs"), lines: set("lines") }; },

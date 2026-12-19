@@ -10043,8 +10043,11 @@ familyRunCheck();
     var filled = m.route === "codegen" || m.route === "forge" || (m.route === "coder" && !!(W.MeridianCoder && MeridianCoder.prefill));
     if (m.route === "fixer" && typeof W.pmDiagPrefill === "function") { W.pmDiagPrefill(text); filled = true; }
     if (m.route === "media" && W.MeridianMedia && MeridianMedia.prefill) { MeridianMedia.prefill(text); filled = true; }
-    try { goNav({ view: m.route === "fixer" ? "diagnose" : m.route === "lab" ? "labs" : m.route === "media" ? "media" : "coder", more: "menu", openCmd: "" }); } catch (x) { }
-    /* said only when the text was put in (ROUTER-REVIEW 10); Labs has no box for a typed request yet */
+    /* Android Lab: the request waits in Labs' own box, on the tab its words fit (MeridianLabs.prefill); nothing runs */
+    var labTab = "";
+    if (m.route === "lab" && W.MeridianLabs && MeridianLabs.prefill) { var lp = MeridianLabs.prefill(text); if (lp && lp.ok) { filled = true; labTab = lp.tab || ""; } }
+    try { goNav({ view: m.route === "fixer" ? "diagnose" : m.route === "lab" ? "labs" : m.route === "media" ? "media" : "coder", more: labTab || "menu", openCmd: "" }); } catch (x) { }
+    /* said only when the text was put in (ROUTER-REVIEW 10) */
     say(filled ? who + " sent this here: it is filled in, check it and start it." : who + " sent this here. This page has no box for a typed request yet: pick what to do. The request was: " + text.slice(0, 160));
   }
   /* 3.0.15 Core's first card "Check the engineering playbooks": the drills run in the Sandbox here (meridian-playbooks.js).

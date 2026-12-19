@@ -105,7 +105,7 @@ function core(available) {
   globalThis.MeridianBus = { send: (port, msg) => { sent.push({ port, msg }); return { ok: true }; }, me: () => "chat" };
   globalThis.MeridianPage = { need: (c) => (c === "shell.deck" ? { go: (app, page) => went.push([app, page]), ask: () => {} } : null) };
   const g = D.go("coder", "fix the parser in ~/projects/x");
-  ok(g.fills && D.go("lab", "make an apk").fills === false, "the Lab is said to be opened, not filled in: it has no box for a typed request");
+  ok(g.fills && D.go("lab", "fix the device tree for the panel").fills === true && /HALs, drivers, the kernel, device trees and SELinux/.test(D.ROUTES.lab.what), "the Lab is filled in too (MeridianLabs.prefill), and says what it really does: Android's own parts");
   ok(g.ok && sent[0].port === "cmd.parallel" && sent[0].msg.kind === "route-task" && sent[0].msg.route === "coder" && sent[0].msg.from === "chat" && went[0][0] === "parallel" && went[0][1] === "Coder", "the request goes to its app's page, filled in, for the owner to start", { sent, went });
   ok(!D.go("nowhere", "x").ok, "an unknown place is said, not guessed");
 

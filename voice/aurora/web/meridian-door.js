@@ -34,7 +34,7 @@
     forge: { name: "Forge", app: "parallel", page: "Coder", what: "builds a bigger project of several programs" },
     coder: { name: "Coder", app: "parallel", page: "Coder", what: "changes, fixes or tests a project folder you already have" },
     fixer: { name: "Fixer", app: "parallel", page: "Fixer", what: "finds and fixes the error in code you pasted" },
-    lab: { name: "Android Lab", app: "parallel", page: "Labs", what: "makes and tests Android apps", fills: false },
+    lab: { name: "Android Lab", app: "parallel", page: "Labs", what: "works on Android's own parts on this phone: HALs, drivers, the kernel, device trees and SELinux, and tests them here" },
     media: { name: "Media", app: "parallel", page: "Media", what: "makes pictures, scenes and animations" },
     web: { name: "NullCloud", app: "nullcloud", page: "", what: "reads and sums up web pages" },
     chat: { name: "Chat", app: "chat", page: "", what: "answers" }
@@ -70,7 +70,18 @@
       /* near-misses */
       "write a new python script that fixes the encoding of text files", "make a web page that reads an rss feed and lists the titles", "draw a chart of my expenses with a small python script",
       "create a new android-style looking html page, just a web page", "write a script that tests if my server answers", "napiši novi program koji popravlja razmake u tekstu",
-      "napravi web stranicu koja prikazuje sliku dana", "nova skripta koja čita članke s weba i sprema ih"
+      "napravi web stranicu koja prikazuje sliku dana", "nova skripta koja čita članke s weba i sprema ih",
+      /* Android apps, moved from lab (a new Android app is an app to write; Labs works on Android's own parts) */
+      "make an android app that shows the battery level", "build an android app with one button", "create a simple android notes app",
+      "make an android app that counts steps", "package a notes app as an apk", "create an android app that shows the weather",
+      "i need an android app with a dark theme and two tabs", "make an android widget for my calendar", "build an apk that scans qr codes",
+      "make a flashlight app for android", "android app that reminds me to drink water", "build an android app that records audio",
+      "create an android game with one level", "make an android app for a shopping list", "build an android app with a login screen",
+      "make an android app that shows the cpu temperature", "napravi android aplikaciju za bilješke", "napravi android aplikaciju za brojanje koraka",
+      "izradi apk za bilješke", "napravi android aplikaciju za vremensku prognozu", "napravi widget za android",
+      "izradi apk koji skenira qr kodove", "napravi aplikaciju svjetiljku za android", "aplikacija za android koja podsjeća na vodu",
+      "napravi android igru s jednom razinom", "android aplikacija sa zaslonom za prijavu", "make an app for my phone, android, not a web page",
+      "draw the icon and build the android app around it", "napravi aplikaciju za mobitel, android, ne web stranicu"
     ],
     forge: [
       /* English */
@@ -114,7 +125,15 @@
       /* near-misses */
       "make my existing website faster, its in ~/projects/site", "draw nothing, just fix the chart code in my project", "add an android build step to my existing project folder",
       "the code i already have in ~/projects/x gives an error, look at it", "add checks for the page code that's already in my folder", "u mom postojećem projektu stranica sporo radi",
-      "popravi kod koji već imam u mapi projekta", "dodaj novu funkciju u program koji već imam"
+      "popravi kod koji već imam u mapi projekta", "dodaj novu funkciju u program koji već imam",
+      /* Android apps, moved from lab (fixing, testing or signing my Android app is work on my app; Labs works on Android's own parts) */
+      "test my apk on the phone", "why does my android app crash on start", "test my android app, it freezes on the second screen",
+      "on android 14 my app dies right away, try it in the lab", "click through every screen of my android app automatically", "install my apk and check the logs when it opens",
+      "does my app work in landscape, test it on the device", "test the battery use of my android app", "sign my apk with my key and put it on the device",
+      "testiraj moju aplikaciju na mobitelu", "testiraj moju aplikaciju, smrzne se na drugom ekranu", "pokreni testove moje android aplikacije na mobitelu",
+      "instaliraj moj apk i pogledaj logove", "testiraj radi li moja aplikacija na androidu 15", "fix my android app, it crashes on start, the apk is in downloads",
+      "test the android app i made, not a project folder", "write a script that builds and installs my apk", "popravi moju android aplikaciju, ruši se",
+      "testiraj apk na uređaju, ne kod"
     ],
     fixer: [
       /* English */
@@ -139,26 +158,28 @@
       "zalijepio sam kod s greškom, što je krivo", "ova stranica u html-u javlja grešku u konzoli, evo koda"
     ],
     lab: [
+      /* Android's own parts on this phone (HALs, drivers, kernel, device trees, SELinux, init) and tests of them here;
+         a request about an app's own code is codegen's (a new app) or coder's (my app) */
       /* English */
-      "make an android app that shows the battery level", "test my apk on the phone", "build an android app with one button",
-      "why does my android app crash on start", "create a simple android notes app", "make an android app that counts steps",
-      "package a notes app as an apk", "test my android app, it freezes on the second screen", "create an android app that shows the weather",
-      "i need an android app with a dark theme and two tabs", "on android 14 my app dies right away, try it in the lab", "make an android widget for my calendar",
-      "build an apk that scans qr codes", "click through every screen of my android app automatically", "make a flashlight app for android",
-      "android app that reminds me to drink water", "install my apk and check the logs when it opens", "build an android app that records audio",
-      "create an android game with one level", "does my app work in landscape, test it on the device", "make an android app for a shopping list",
-      "build an android app with a login screen", "test the battery use of my android app", "make an android app that shows the cpu temperature",
-      "sign my apk with my key and put it on the device",
+      "build the power HAL for this phone from my source", "my camera HAL crashes at boot, find out why", "write a kernel driver for a gpio button",
+      "compile the kernel module for my sensor", "fix the device tree so the display panel is found", "add an sepolicy rule so my service can read the sensor",
+      "selinux denies my daemon, look at the avc lines", "write an init rc service that starts my daemon at boot", "check the vintf manifest against the hals on this phone",
+      "test which hals this phone really has", "does the vibrator hal work on this phone", "run the kernel selftests that fit this phone",
+      "my aidl hal fails to register, help", "make a dts overlay for an extra i2c device", "port the audio hal from the older vendor tree",
+      "check if my kernel config has the right options for binder", "bring my vendor partition files in and inspect them", "unpack this boot image and show the ramdisk",
+      "build a kernel from the source i copied into the sandbox", "test the thermal hal readings on the device", "write an android.bp for my native service",
+      "fix the kconfig so the driver gets built", "check the selinux contexts of my files", "does this kernel have the usb gadget driver",
+      "practice on a broken hal stack with two faults",
       /* Croatian */
-      "napravi android aplikaciju za bilješke", "testiraj moju aplikaciju na mobitelu", "napravi android aplikaciju za brojanje koraka",
-      "izradi apk za bilješke", "testiraj moju aplikaciju, smrzne se na drugom ekranu", "napravi android aplikaciju za vremensku prognozu",
-      "napravi widget za android", "izradi apk koji skenira qr kodove", "pokreni testove moje android aplikacije na mobitelu",
-      "napravi aplikaciju svjetiljku za android", "aplikacija za android koja podsjeća na vodu", "instaliraj moj apk i pogledaj logove",
-      "napravi android igru s jednom razinom", "testiraj radi li moja aplikacija na androidu 15", "android aplikacija sa zaslonom za prijavu",
+      "napravi HAL za senzor na ovom mobitelu", "kernel driver mi ne učitava modul, pogledaj", "popravi device tree za ekran",
+      "selinux blokira moj servis", "dodaj sepolicy pravilo za moj daemon", "napiši init servis koji se pali pri bootu",
+      "provjeri vintf manifest na mobitelu", "testiraj koje HAL-ove ovaj mobitel ima", "radi li vibrator hal na mobitelu",
+      "kompajliraj kernel iz izvora u sandboxu", "raspakiraj boot image i pokaži ramdisk", "uvezi vendor datoteke i pregledaj ih",
+      "pokreni testove kernela na ovom mobitelu", "napiši android.bp za moj nativni servis", "provjeri kernel config za binder",
       /* near-misses */
-      "make an app for my phone, android, not a web page", "fix my android app, it crashes on start, the apk is in downloads", "draw the icon and build the android app around it",
-      "test the android app i made, not a project folder", "write a script that builds and installs my apk", "napravi aplikaciju za mobitel, android, ne web stranicu",
-      "popravi moju android aplikaciju, ruši se", "testiraj apk na uređaju, ne kod"
+      "the log says android.hardware.power is not found, fix my hal", "write a small c program, but as a kernel module for this phone", "read the kernel docs about binder and then check this phone",
+      "show which hal on this phone talks to which driver", "a whole vendor tree: hals, drivers, sepolicy and init, all together", "what does selinux on this phone say about my service, check it",
+      "popravi kod mog HAL-a u sandboxu", "napiši kernel modul, ne aplikaciju"
     ],
     media: [
       /* English */
