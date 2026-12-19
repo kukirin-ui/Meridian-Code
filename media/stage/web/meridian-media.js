@@ -210,10 +210,11 @@
     if (!s) return "";
     return "\n\nGraphics card " + s.id + " " + s.title + "." + (s.body ? "\n" + s.body.slice(0, 1800) : "\nThe card text is not on this page.");
   }
-  function promptFor(kind, ask, cards) {
+  function promptFor(kind, ask, cards, examples) {
     var s = "Kind: " + kind + "\nTask: " + String(ask || "").slice(0, 1600);
     if (cards && cards.text) s += "\n\n" + String(cards.text).slice(0, 8000);
     else if (cards && cards.length) s += "\nKnowledge tree:\n" + cards.map(function (c) { return "- " + c.title; }).join("\n");
+    if (examples) s += "\n\nWorked examples from earlier passes:\n" + examples;
     return s + skillBlock(ask);
   }
   /* an answer's words (MeridianJobs.words: the message's content without a model's thinking), the family's one reader */
@@ -377,6 +378,15 @@
       : "Kind " + NAMES[kind] + ". The stage can draw the words it was given." }];
     wk.tell(15, "Task. Kind " + (NAMES[kind] || kind) + ".");
     wk.tell(20, "Looking up cards. " + treeTool(hooks));
+    /* proven scenes from earlier passes: the nearest two, as worked examples */
+    var examples = "";
+    try {
+      var Lib = W.MeridianLibrary;
+      if (Lib && typeof Lib.search === "function") {
+        var found = Lib.search(String(ask || ""), { kinds: ["scene"], limit: 2 });
+        if (found && found.hits && found.hits.length) examples = found.hits.slice(0, 2).map(function (h) { return "Worked example (" + (h.kind || "scene") + "): " + String(h.text || h.body || "").slice(0, 400); }).join("\n");
+      }
+    } catch (e) { }
     return packOf(ask, hooks).then(function (got) {
       if (stopped()) return { stopped: true, result: stoppedResult(got.cards) };
       steps.push({ name: "Knowledge tree", note: treeNote(got) });
@@ -386,7 +396,7 @@
       wk.tell(45, skill && skill.body ? "Graphics card " + skill.id + " " + skill.title + ". Its text goes with the task." : skill ? "Graphics card " + skill.id + " matched, but its text is not on this page." : "No graphics card matched this task.");
       wk.tell(50, hooks.model ? "The caller is answering. Core's job was not used." : "Waiting on Core. Tool: MeridianJobs.model, job media.");
       var asked;
-      try { asked = hooks.model ? hooks.model(ask, got.cards) : coreAsk(promptFor(kind, ask, got.cards), "", function () { wk.tell(50, "Core's media job is running. No text yet."); }, function (id) { if (hooks.onJobStart) hooks.onJobStart(id); }, function (id) { if (hooks.onJobEnd) hooks.onJobEnd(id); }); }
+      try { asked = hooks.model ? hooks.model(ask, got.cards) : coreAsk(promptFor(kind, ask, got.cards, examples), "", function () { wk.tell(50, "Core's media job is running. No text yet."); }, function (id) { if (hooks.onJobStart) hooks.onJobStart(id); }, function (id) { if (hooks.onJobEnd) hooks.onJobEnd(id); }); }
       catch (e) { asked = { ok: false, why: "No model answered" }; }
       return Promise.resolve(asked).then(function (ans) { return stopped() ? { stopped: true, result: stoppedResult(got.cards) } : { cards: got.cards, ans: ans || { ok: false, why: "No model answered" } }; }, function () { return stopped() ? { stopped: true, result: stoppedResult(got.cards) } : { cards: got.cards, ans: { ok: false, why: "No model answered" } }; });
     }).then(function (got) {
@@ -443,6 +453,13 @@
           else wk.tell(100, "Drawn from the words this stage knows, as the stage's own scene. Tool: MeridianRender.");
           drawn.work = wk.log;
           desk(drawn);
+          /* a pass (painted, nothing skipped, check passed) becomes one scene card */
+          if (drawn.rendered && drawn.ok !== false) {
+            try {
+              var L = W.MeridianLibrary;
+              if (L && typeof L.put === "function") L.put({ kind: "scene", text: String(ask || "").slice(0, 500), scene: drawn.note || "", kindName: kind, proof: "painted clean, JavaScript check passed" });
+            } catch (e) { }
+          }
           return drawn;
         });
       });
