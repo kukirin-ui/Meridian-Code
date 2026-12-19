@@ -1961,10 +1961,11 @@
    "depends": [
     "kernel/json",
     "core/settings",
-    "bus/ports"
+    "bus/ports",
+    "care/pulse"
    ],
    "category": "sensors",
-   "probe": ""
+   "probe": "com.meridian.core.lang.LangProbe"
   },
   {
    "id": "library/card-search",
@@ -3922,6 +3923,10 @@
   [
    "lang/translate",
    "bus/ports"
+  ],
+  [
+   "lang/translate",
+   "care/pulse"
   ],
   [
    "library/card-search",
