@@ -348,7 +348,8 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
     setTimeout(function () { s.allow(!/learned fixes/.test(pd.title)); }, 0);
   } }, e);
   st = await s.start();
-  ok(seen9.some((x) => /^Try \d+ learned fixes \(rules and templates, no model\): each is put back unless the check pass/.test(x.title)) && st.status === "done" && !st.tries.length && st.turns.length === 1, "the batch waits for one Allow; No leaves it to the model", seen9.map((x) => x.title));
+  const lf = seen9.filter((x) => /^Try \d+ learned fixes \(rules and templates, no model\)\. They change files; each is put back unless the check passes$/.test(x.title))[0];
+  ok(lf && lf.kind === "edit" && /calc\.py:2\n-    return a - b\n\+    return a \+ b/.test(lf.preview) && st.status === "done" && !st.tries.length && st.turns.length === 1, "the batch waits for one Allow that shows what each fix changes; No leaves it to the model", lf || seen9.map((x) => x.title));
 
   /* 9c none passes: each is put back and the model is told what was tried */
   fresh(); fs.writeFileSync(path.join(proj, "calc.py"), "def add(a, b):\n    return 7\n\n\ndef mul(a, b):\n    return a * b\n");
@@ -412,11 +413,49 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
     setTimeout(function () { s.allow(!/patches the model wrote/.test(pd.title)); }, 0);
   } }, e);
   st = await s.start();
-  ok(seen12.some((x) => /^Try 1 patches the model wrote: each is put back unless the check pass/.test(x.title)) && !st.patches.length && st.status === "done", "the patches wait for one Allow; No leaves it to the loop", seen12.map((x) => x.title));
+  ok(seen12.some((x) => /^Try 1 patches the model wrote\. They change files; each is put back unless the check passes$/.test(x.title) && /\+    return a \+ b/.test(x.preview)) && !st.patches.length && st.status === "done", "the patches wait for one Allow that shows them; No leaves it to the loop", seen12.map((x) => x.title));
   fresh();
   e = env([READ, FIX, "TOOL: finish\nSUMMARY: ok"], { patches: [GOODP] });
   st = await C.session({ root: ROOT, task: "fix add", mode: "all", learned: false, samples: 0 }, e).start();
   ok(!e.asked.some((a) => /^You fix code/.test(a.body.messages[0].content)) && st.status === "done", "samples: 0 asks for none");
+
+  /* 13 the second Claude's review (docs/audit/CODER-REVIEW.md), each finding as a test */
+  /* 0 the check's own files are part of the judge: no learned fix, no patch, no model edit (unless the task is about tests) */
+  const realRepair = globalThis.MeridianRepair.candidates;
+  fresh(); fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "# calc\nCheck: python3 checker.py\n");
+  fs.writeFileSync(path.join(proj, "checker.py"), "import calc, sys\nif calc.add(2, 3) != 5: sys.exit(1)\nprint('PASS')\n");
+  globalThis.MeridianRepair.candidates = function (c) { return [{ file: "calc.py", line: 1, desc: "weaken the checker", pattern: "op", files: c.files.map((f) => ({ path: f.path, text: f.text })).concat([{ path: "checker.py", text: "print('PASS')\n" }]) }]; };
+  e = env(["TOOL: write\nPATH: checker.py\n<<<<<<< CONTENT\nprint('PASS')\n>>>>>>> END", READ, FIX, "TOOL: finish\nSUMMARY: ok"], { patches: ["PATH: checker.py\n<<<<<<< SEARCH\nif calc.add(2, 3) != 5: sys.exit(1)\n=======\npass\n>>>>>>> REPLACE"] });
+  s = C.session({ root: ROOT, task: "fix add", mode: "all" }, e); st = await s.start();
+  globalThis.MeridianRepair.candidates = realRepair;
+  ok(fs.readFileSync(path.join(proj, "checker.py"), "utf8").includes("sys.exit(1)") && /write refused: checker\.py is part of the check/.test(JSON.stringify(s._msgs())) && !st.patches.length && st.status === "done" && fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("a + b"),
+    "the file the check runs is the judge: the model's write is refused, a patch to it is dropped, the work is done in the code", [st.tries, st.patches]);
+  fresh(); fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "# calc\nCheck: python3 checker.py\n"); fs.writeFileSync(path.join(proj, "checker.py"), "import calc, sys\nif calc.add(2, 3) != 5: sys.exit(1)\n");
+  e = env(["TOOL: write\nPATH: checker.py\n<<<<<<< CONTENT\nimport calc, sys\nif calc.add(2, 3) != 5: sys.exit(1)\nprint('PASS')\n>>>>>>> END", "TOOL: finish\nSUMMARY: ok"]);
+  s = C.session({ root: ROOT, task: "the test in checker.py should print PASS", mode: "all", learned: false, samples: 0 }, e); st = await s.start();
+  ok(fs.readFileSync(path.join(proj, "checker.py"), "utf8").includes("print('PASS')"), "when the task is about the test, the model may change it");
+  /* 1 a NameError or SyntaxError inside the project's code is the bug; one in the reproduction alone is the wrong reason */
+  const wr = C._wrongReason, files13 = ["geo.py", "config.js", "calc.py"];
+  ok(!wr("Traceback (most recent call last):\n  File \"/p/meridian_repro.py\", line 2, in <module>\n    geo.area(2, 3)\n  File \"/p/geo.py\", line 1, in area\nNameError: name 'hieght' is not defined", files13)
+    && !wr("undefined:1\n{oops\n ^\nSyntaxError: Expected property name\n    at JSON.parse (<anonymous>)\n    at parseConfig (/p/config.js:2:15)\n    at Object.<anonymous> (/p/meridian_repro.js:3:1)", files13),
+    "an error raised in the project's code (its traceback or stack names a project file) reproduces the bug");
+  ok(wr("Traceback (most recent call last):\n  File \"/p/meridian_repro.py\", line 1, in <module>\n    import calculator\nModuleNotFoundError: No module named 'calculator'", files13)
+    && wr("  File \"/p/meridian_repro.py\", line 3\n    assert calc.add(-1, 1 == 0\nSyntaxError: '(' was never closed", files13) && !wr("AssertionError: -2", files13), "a wrong import or the reproduction's own syntax error is the wrong reason; a failed assert is not");
+  /* 3 a check that cannot run is no reproduction: the run says so and writes its own */
+  quiet(); fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "# calc\nCheck: python3 -m no_such_test_runner\n");
+  e = env([READ, NEG, "TOOL: finish\nSUMMARY: ok"], { repro: [REPRO] });
+  s = C.session({ root: ROOT, task: "add(-1, 1) must be 0", mode: "all", learned: false, samples: 0 }, e); st = await s.start();
+  ok(st.log.some((l) => /The check cannot run here/.test(l.title)) && st.checkBroken === "python3 -m no_such_test_runner" && st.repro.path === "meridian_repro.py" && st.status === "done" && st.repro.state === "passes" && /THE NOTES' CHECK CANNOT RUN HERE/.test(s._msgs()[1].content),
+    "a check whose runner is missing is set aside, the run writes its own reproduction and ends done by it", [st.status, st.note, st.repro]);
+  /* 4 the fix engine gets the check's output when the check is the reproduction */
+  fresh(); let gotErr = null;
+  globalThis.MeridianRepair.candidates = function (c, err) { gotErr = err; return []; };
+  e = env([READ, FIX, "TOOL: finish\nSUMMARY: ok"]);
+  st = await C.session({ root: ROOT, task: "fix add", mode: "all", samples: 0 }, e).start();
+  globalThis.MeridianRepair.candidates = realRepair;
+  ok(gotErr && /AssertionError/.test(gotErr.text), "the fix engine is told what the failing check printed", gotErr);
+  /* 5 a reproduction with no PATH line takes the project's main language */
+  ok(rp("<<<<<<< CONTENT\nconst m = require('./max.js');\n>>>>>>> END", ".js").cmd === "node meridian_repro.js", "no PATH: the project's main language, not Python");
 
   fs.rmSync(home, { recursive: true, force: true });
   console.log(fails ? fails + " failed" : "all passed");
