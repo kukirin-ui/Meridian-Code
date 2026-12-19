@@ -13,6 +13,14 @@
      open(runId?) / close()               the sheet (the newest run when no id)
      html(run)                            the sheet's rows for a run (a string; tests and other pages use it)
      KINDS                                the step kinds
+     run.flow(fn)                         the engine's own live picture: fn() -> a flow spec (front/shell MeridianDeck.flow);
+                                          without it the sheet draws one from the steps themselves
+     flowSpec(runId?)                     the spec the sheet draws for a run (tests and other pages use it)
+
+   The molecule: above the rows, the run on the knowledge tree's graph (MeridianDeck.flow, reached as shell.deck): a
+   chain of big balls, each a stretch of the run's steps of one kind (violet: a model; teal: the system: tools, checks,
+   files, search, Core), the steps hanging on it (green passed, red failed, gold running), so every engine that says
+   its steps here (the Fixer, the Lab, Code on request, the Coder, Media) is drawn the same way, live.
 
    Nothing is kept on the phone and nothing is sent anywhere: the steps live in this page while it is open. */
 (function (W) {
@@ -21,7 +29,7 @@
   var D = W.document || null;
   var KINDS = ["model", "tool", "check", "file", "search", "core", "note"];
   var MAX_RUNS = 12, MAX_STEPS = 400, LINGER = 30000, STALE = 10 * 60000;
-  var runs = [], seq = 0, openId = "", pillEl = null, sheetEl = null, styled = false, tick = 0, paintT = 0, expanded = {};
+  var runs = [], seq = 0, openId = "", pillEl = null, sheetEl = null, styled = false, tick = 0, paintT = 0, expanded = {}, flows = {}, flowView = null, flowRun = "", flowSig = "";
 
   function now() { return Date.now(); }
   function str(x, n) { return x == null ? "" : String(x).slice(0, n || 4000); }
@@ -97,12 +105,55 @@
       },
       total: function (n) { n = Number(n) | 0; r.total = n > 0 ? n : 0; notice(); return h; },
       onStop: function (fn) { if (typeof fn === "function" && !r.end) stops[r.id] = fn; notice(); return h; },
-      running: function () { return !r.end; }
+      running: function () { return !r.end; },
+      flow: function (fn) { if (typeof fn === "function") { flows[r.id] = fn; changed(); } return h; }
     };
     return h;
   }
   function current() { var a = runs.filter(live); return a.length === 1 ? handle(a[0]) : null; }
   function copy(r) { return JSON.parse(JSON.stringify(r)); }
+
+  /* ---------------------------------------------------------------- the molecule */
+  var KWORD = { model: "Model", tool: "Tool", check: "Check", file: "Files", search: "Search", core: "Core", note: "Notes" };
+  /* a run's steps as a flow spec: each stretch of steps of one kind is a phase (the last 12 stretches), its steps the
+     items (the last 8 of each); only what the run really did */
+  function fromSteps(r) {
+    var groups = [], t = now();
+    r.steps.forEach(function (s) { var g = groups[groups.length - 1]; if (!g || g.kind !== s.kind) groups.push(g = { kind: s.kind, steps: [] }); g.steps.push(s); });
+    var cut = Math.max(0, groups.length - 12), phases = [], items = [];
+    groups.slice(cut).forEach(function (g, i) {
+      var k = cut + i, id = "g" + k, run = g.steps.some(function (s) { return !s.end; }), last = g.steps[g.steps.length - 1];
+      var state = run ? "active" : (r.end && r.ok === false && k === groups.length - 1 && last.ok === false) ? "failed" : "done";
+      var first = g.steps[0].title || KWORD[g.kind] || g.kind;
+      phases.push({ id: id, label: (g.steps.length > 1 ? KWORD[g.kind] + " ×" + g.steps.length : first).slice(0, 32), kind: g.kind === "model" ? "model" : "system", state: state, info: KWORD[g.kind] + ": " + g.steps.map(function (s) { return s.title; }).join(" · ").slice(0, 600) });
+      g.steps.slice(-8).forEach(function (s) {
+        items.push({ id: s.id, phase: id, label: s.title || s.kind, state: !s.end ? "wait" : s.cut ? "plain" : s.ok ? "ok" : "bad",
+          info: (s.end ? secs(s.end - s.t0) : secs(t - s.t0) + "…") + (s.detail ? "\n" + s.detail.slice(-1200) : "") });
+      });
+    });
+    return { phases: phases, items: items, links: [] };
+  }
+  function flowSpec(r) {
+    if (!r) return { phases: [], items: [], links: [] };
+    if (flows[r.id]) { try { var sp = flows[r.id](); if (sp && sp.phases && sp.phases.length) return sp; } catch (e) { } }
+    return fromSteps(r);
+  }
+  /* the sheet's host: made once per sheet, then only updated; hidden in an app without the shell's graph */
+  function paintFlow(cur) {
+    var host = sheetEl && sheetEl.querySelector(".mst-flow"); if (!host) return;
+    var Dk = W.MeridianPage && W.MeridianPage.need ? W.MeridianPage.need("shell.deck") : null;
+    if (!cur || !Dk || typeof Dk.flow !== "function") { host.hidden = true; return; }
+    host.hidden = false;
+    var spec = flowSpec(cur), sig = JSON.stringify(spec);
+    if (!flowView || flowRun !== cur.id || !host.firstChild) {
+      host.innerHTML = ""; flowView = Dk.flow(host, spec, { onPick: function (n) {
+        var note = sheetEl && sheetEl.querySelector(".mst-dnote"); if (!note) return;
+        note.textContent = n ? n.label + (n.info ? ": " + String(n.info).split("\n")[0] : "") : "";
+      } });
+      flowRun = cur.id; flowSig = sig; return;
+    }
+    if (sig !== flowSig) { flowSig = sig; flowView.update(spec); }
+  }
 
   /* ---------------------------------------------------------------- the sheet's words */
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -171,6 +222,7 @@
     + ".mst-runs button.on{color:var(--st-fg);border-color:var(--st-a)}"
     + ".mst-title{color:var(--st-mut);font-size:12.5px;margin:6px 0 2px;overflow-wrap:anywhere}"
     + ".mst-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px}"
+    + ".mst-flow{height:220px;border-radius:12px;background:#0b0f1a;overflow:hidden;position:relative;margin:6px 0;flex:none}"
     + ".mst-sum{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--st-mut);margin:8px 0}.mst-end{margin:0 0 8px;font-size:13px}"
     + ".mst-list{list-style:none;margin:0;padding:0}.mst-row{position:relative;display:flex;gap:12px;padding:10px 0 10px 0}"
     + ".mst-row::before{content:'';position:absolute;left:15px;top:0;bottom:0;width:1px;background:var(--st-line)}.mst-row:first-child::before{top:18px}.mst-row:last-child::before{bottom:calc(100% - 18px)}"
@@ -215,6 +267,7 @@
       sheetEl.querySelector(".mst-runs").innerHTML = runs.length > 1 ? runs.map(function (x) { return '<button type="button" data-mrun="' + esc(x.id) + '"' + (cur && x.id === cur.id ? ' class="on"' : "") + ">" + esc(x.engine) + " · " + esc(state(x)) + "</button>"; }).join("") : "";
       body.innerHTML = html(cur);
       body.scrollTop = atEnd && cur && !cur.end ? body.scrollHeight : keep;
+      try { paintFlow(cur); } catch (e) { }
     }
     var working = runs.some(live);
     if (working && !tick) tick = W.MeridianClock.every(1, changed, { name: "steps.live" });
@@ -231,7 +284,7 @@
       var veil = D.createElement("div"); veil.className = "mst-veil";
       sheetEl = D.createElement("div"); sheetEl.className = "mst mst-sheet"; sheetEl.setAttribute("role", "dialog"); sheetEl.setAttribute("aria-label", "Work steps");
       sheetEl.innerHTML = '<div class="mst-grip"></div><div class="mst-top"><button type="button" class="mst-x" aria-label="Close">×</button><h3></h3><button type="button" class="mst-diagram" data-mst-share="1">Share</button><button type="button" class="mst-diagram" data-mst-diagram="1">Diagram</button></div>'
-        + '<div class="mst-runs"></div><div class="mst-title"></div><p class="mst-dnote"></p><div class="mst-body"></div>';
+        + '<div class="mst-runs"></div><div class="mst-title"></div><div class="mst-flow" hidden aria-label="The run, live: its steps as a molecule"></div><p class="mst-dnote"></p><div class="mst-body"></div>';
       sheetEl._veil = veil;
       veil.addEventListener("click", close);
       sheetEl.querySelector(".mst-x").addEventListener("click", close);
@@ -268,11 +321,12 @@
   }
   function close() {
     if (sheetEl) { if (sheetEl._veil) sheetEl._veil.remove(); sheetEl.remove(); sheetEl = null; }
+    if (flowView) { try { flowView.stop(); } catch (e) { } flowView = null; flowRun = ""; }
     openId = ""; changed();
   }
 
   /* handed down to the engines and MeridianJobs under "steps.sheet" (kernel/page CAPS): they sit below the front */
-  W.MeridianSteps = { begin: begin, current: current, runs: function () { return runs.map(copy); }, open: open, close: close, html: function (r) { return html(r); }, text: function (r, t) { return text(r, t); }, stop: stopNewest, notice: function (r) { return noticeOf(r || runs[0] || null); }, KINDS: KINDS.slice() };
+  W.MeridianSteps = { flowSpec: function (id) { return flowSpec(id ? byId(id) : newest()); }, begin: begin, current: current, runs: function () { return runs.map(copy); }, open: open, close: close, html: function (r) { return html(r); }, text: function (r, t) { return text(r, t); }, stop: stopNewest, notice: function (r) { return noticeOf(r || runs[0] || null); }, KINDS: KINDS.slice() };
   if (W.MeridianPage) W.MeridianPage.provide("steps.sheet", function () { return W.MeridianSteps; });
   if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianSteps;
 })(typeof window !== "undefined" ? window : globalThis);

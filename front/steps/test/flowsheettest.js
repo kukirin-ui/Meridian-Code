@@ -1,0 +1,47 @@
+/* The steps sheet's molecule: every engine that says its steps here is drawn the same way. A run's steps become a chain
+   of phases (each stretch of one kind: violet a model, teal the system), its steps hang on them (gold running, green
+   passed, red failed); an engine may hand in its own picture (run.flow); in Parallel's whole page the sheet reaches the
+   shell's graph and Code on request draws its stages.   node tools/check/test_stations.js front/steps */
+"use strict";
+const path = require("path");
+globalThis.window = globalThis;
+require(path.join(__dirname, "..", "..", "..", "kernel", "clock", "web", "meridian-clock.js"));
+require(path.join(__dirname, "..", "..", "..", "kernel", "page", "web", "meridian-page.js"));
+require(path.join(__dirname, "..", "web", "meridian-steps.js"));
+const S = globalThis.MeridianSteps;
+let fails = 0;
+const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x).slice(0, 600) : "")); if (!c) fails++; };
+
+const r = S.begin("Fixer", "repair case 7");
+const a = r.step("search", "Localize"), b = r.step("search", "Rank cards"); r.done(a, true); r.done(b, true, "3 cards");
+const m1 = r.step("model", "Ask the fix model"); r.done(m1, true, "a patch");
+const t1 = r.step("tool", "Sandbox run"); r.done(t1, false, "exit 1\nAssertionError");
+const m2 = r.step("model", "Ask again");
+let sp = S.flowSpec(r.id);
+const ph = sp.phases.map((p) => p.kind + ":" + p.label + ":" + p.state).join(" | ");
+ok(ph === "system:Search ×2:done | model:Ask the fix model:done | system:Sandbox run:done | model:Ask again:active", "each stretch of one kind is a phase: violet for the model, teal for the system; the working one is active", ph);
+const it = {}; sp.items.forEach((i) => { it[i.label] = i; });
+ok(it["Rank cards"].state === "ok" && /3 cards/.test(it["Rank cards"].info) && it["Sandbox run"].state === "bad" && /AssertionError/.test(it["Sandbox run"].info) && it["Ask again"].state === "wait", "the steps hang on their phase: passed, failed with its words, running", sp.items);
+r.done(m2, false); r.end(false, "not fixed");
+sp = S.flowSpec(r.id);
+ok(sp.phases[sp.phases.length - 1].state === "failed", "a run that failed: its last phase is red");
+
+const big = S.begin("Lab", "many");
+for (let i = 0; i < 40; i++) { const k = i % 2 ? "model" : "tool"; big.note("step " + i, "", true, k); }
+sp = S.flowSpec(big.id);
+ok(sp.phases.length === 12 && sp.phases[11].label === "step 39" && sp.items.length === 12, "a long run keeps its last 12 stretches", sp.phases.length);
+
+const own = S.begin("Coder", "fix add");
+own.step("search", "Gather");
+own.flow(function () { return { phases: [{ id: "gather", label: "Gather", kind: "system", state: "active" }], items: [], links: [] }; });
+ok(S.flowSpec(own.id).phases[0].id === "gather" && S.flowSpec(own.id).phases.length === 1, "an engine's own picture (run.flow) is drawn instead of the steps");
+const broken = S.begin("Media", "x"); broken.step("tool", "Render");
+broken.flow(function () { throw new Error("no"); });
+ok(S.flowSpec(broken.id).phases[0].label === "Render", "an engine whose picture fails falls back to its steps");
+
+/* in Parallel's whole page: the shell's graph is reachable, and Code on request's stages become the chain */
+const K = require("../../../tools/check/testkit.js");
+const app = K.app("parallel");
+ok(app.run("typeof MeridianPage.need('shell.deck').flow === 'function' && typeof MeridianSteps.flowSpec === 'function'"), "in the app the sheet reaches the shell's graph (shell.deck)");
+
+console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);

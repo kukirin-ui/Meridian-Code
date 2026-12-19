@@ -938,6 +938,28 @@
   }
 
   /* ---------- write ---------- */
+  /* the molecule of one run (front/steps draws it): the stages as the chain (the model writes the specification, the
+     tests and the program; the Sandbox runs every other stage), each write, Sandbox run and fix hanging on its stage.
+     -> { on(progress), spec() } */
+  function stagesFlow() {
+    var MODEL_STAGE = { spec: 1, tests: 1, write: 1 }, mol = { phases: [], items: [], cur: "", n: 0, last: null };
+    function on(x) {
+      if (x.step === "stage") {
+        mol.phases.forEach(function (p) { if (p.state === "active") p.state = "done"; });
+        mol.phases.push({ id: x.stage, label: x.name || x.stage, kind: MODEL_STAGE[x.stage] ? "model" : "system", state: "active" }); mol.cur = x.stage;
+      } else if (x.step === "stage-done") {
+        mol.phases.forEach(function (p) { if (p.id === x.stage) p.state = x.status === "PASS" ? "done" : x.status === "NOT RUN" ? "idle" : "failed"; });
+      } else if (x.step === "write" || x.step === "sandbox" || x.step === "fix" || x.step === "fix-tests" || x.step === "plan") {
+        if (!mol.cur) { mol.phases.push({ id: "work", label: "Write", kind: "model", state: "active" }); mol.cur = "work"; }
+        mol.last = { id: "s" + (++mol.n), phase: mol.cur, label: ({ write: "Write", sandbox: "Sandbox", fix: "Fix", "fix-tests": "Fix the tests", plan: "Plan" }[x.step] + (x.part ? ": " + x.part : "") + (x.round ? " " + x.round : "")).slice(0, 40), state: "wait", info: "" };
+        mol.items.push(mol.last);
+      } else if (x.step === "result" && mol.last) {
+        var at = x.attempt || {}; mol.last.state = at.ok ? "ok" : "bad"; mol.last.info = (at.ok ? "Passed" : at.timedOut ? "Timed out" : "Exit " + at.exit) + (at.err || at.out ? "\n" + String(at.err || at.out).slice(-800) : "");
+      }
+    }
+    return { on: on, spec: function () { return { phases: mol.phases.map(function (p) { return Object.assign({}, p); }), items: mol.items.slice(-120).map(function (i) { return Object.assign({}, i); }), links: [] }; } };
+  }
+
   /* write(prompt, { lang, maxLines, via: "local"|"online", onProgress, engine, spec }) -> Promise<{ ok, files, rounds, report }>
      engine (3.0.18): the full engine above; Code on request turns it on, the Forge does not (yet) */
   function writeRun(prompt, o) {
@@ -1105,7 +1127,10 @@
     var st = null; try { st = MeridianPage.need("steps.sheet") ? MeridianPage.need("steps.sheet").begin("Code on request", String(prompt || "").slice(0, 160)) : null; } catch (e) { st = null; }
     if (st) {
       var user = o && o.onProgress, stage = {}, run = "";
+      /* the molecule in the steps sheet: the engine's stages as the chain (stagesFlow) */
+      var mol = stagesFlow(); if (st.flow) st.flow(mol.spec);
       o = Object.assign({}, o || {}, { onProgress: function (x) {
+        try { if (x) mol.on(x); } catch (e) { }
         try {
           if (x && x.step === "stage") stage[x.stage] = st.step("check", x.name || x.stage, "");
           else if (x && x.step === "stage-done") st.done(stage[x.stage], x.status === "PASS", x.status);
@@ -1162,7 +1187,7 @@
       return putCards(cards).then(function (more) { return done(ids.concat(more || []).join(", ")); }, function () { return done(ids.join(", ")); });
     });
   }
-  W.MeridianCodegen = { write: write, runCode: runCode, sseJoin: sseJoin, estimate: estimate, sources: sources, cancel: cancel, langs: function () { return Object.keys(L); },
+  W.MeridianCodegen = { _stagesFlow: stagesFlow, write: write, runCode: runCode, sseJoin: sseJoin, estimate: estimate, sources: sources, cancel: cancel, langs: function () { return Object.keys(L); },
     validateFiles: validateFiles, parseFiles: filesOf, parsePlan: planOf, ask: ask, askJob: askJob, engine: engine, layout: function (lang) { return L[lang] || null; }, extraFiles: function (lang) { return (EXTRA_FILES[lang] || []).slice(); },
     limits: { oneGo: ONE_GO, max: MAX_LINES, rounds: MAX_ROUNDS, tokPerLine: TOK_PER_LINE, answer: ANSWER } };
 })();
