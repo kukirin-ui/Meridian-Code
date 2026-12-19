@@ -47,10 +47,25 @@ function core(available) {
   ok(D._smalltalk("hvala!") && D._smalltalk("good morning aurora") && !D._smalltalk("python thing that sorts my camera pics into folders per month"), "small talk is Chat's by rule");
   const before0 = embedCalls;
   ok((await D.pick("what is an apk file")).route === "chat" && (await D.pick("thanks")).by === "rule" && embedCalls === before0, "small talk and plain questions wake nothing");
+  /* the live examples load: 8 routes, at least 40 sentences each (their wording is measured by tools/bench/router, not here) */
+  const LIVE = D.EXAMPLES, routes = Object.keys(D.ROUTES);
+  ok(routes.length === 8 && routes.every((r) => Array.isArray(LIVE[r]) && LIVE[r].length >= 40 && LIVE[r].every((t) => typeof t === "string" && t.trim())), "the live examples load: every route has at least 40", routes.map((r) => r + " " + (LIVE[r] || []).length));
+  /* the routing checks below use a small fixed set of their own (the test hook), so rewording an example never breaks them */
+  const FIXED = {
+    codegen: ["make a landing page for my bakery", "write a bash script to back up files", "build a small web app to track expenses"],
+    forge: ["build a whole system with a server, a database and a web client", "a big project of several programs working together", "full platform with api, workers and admin panel"],
+    coder: ["fix the failing tests in my project folder", "add a feature to my existing repo", "refactor the parser in my project"],
+    fixer: ["this code crashes with an error, here it is", "why does my snippet throw", "my function returns the wrong value, code below"],
+    lab: ["make an android app with one button", "test my apk on the phone", "build an android widget"],
+    media: ["draw a picture of a dog", "animate a bouncing ball", "make an image of a sunset"],
+    web: ["summarise this article", "read this page and tell me the main points", "what does this link say"],
+    chat: ["what is recursion", "tell me a joke", "how are you today"]
+  };
+  ok(D._examples(FIXED) === FIXED, "the test hook routes by the fixed set");
   /* meaning */
   const a = await D.pick("make a landing page for my gym");
   ok(a.route === "codegen" && a.by === "embed" && a.score >= D.THRESHOLD, "a request is sent where its meaning is nearest", a);
-  const ex = Object.keys(D.EXAMPLES).reduce((n, r) => n + D.EXAMPLES[r].length, 0);
+  const ex = Object.keys(FIXED).reduce((n, r) => n + FIXED[r].length, 0);
   ok(embedded === ex + 1 && embedCalls === Math.ceil(ex / 32) + 1, "the examples' vectors are made once, in batches of 32", { embedded, embedCalls, ex });
   const before = embedCalls;
   const dr = await D.pick("draw a picture of a cat"); ok(dr.route === "media" && embedCalls === before + 1, "the next request costs one embedding: the vectors are kept", [dr, embedCalls - before, modelCalls.length]);
@@ -93,6 +108,9 @@ function core(available) {
   ok(g.fills && D.go("lab", "make an apk").fills === false, "the Lab is said to be opened, not filled in: it has no box for a typed request");
   ok(g.ok && sent[0].port === "cmd.parallel" && sent[0].msg.kind === "route-task" && sent[0].msg.route === "coder" && sent[0].msg.from === "chat" && went[0][0] === "parallel" && went[0][1] === "Coder", "the request goes to its app's page, filled in, for the owner to start", { sent, went });
   ok(!D.go("nowhere", "x").ok, "an unknown place is said, not guessed");
+
+  /* the live examples back */
+  ok(D._examples(null) === LIVE && D.EXAMPLES === LIVE, "_examples(null) puts the live examples back");
 
   /* in Parallel's whole page: the door, and the Coder that takes a routed task */
   const K = require("../../../tools/check/testkit.js");

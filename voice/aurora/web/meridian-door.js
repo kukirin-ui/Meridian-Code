@@ -400,5 +400,8 @@
   W.MeridianDoor = { pick: pick, wantsWork: wantsWork, go: go, learn: learn, ROUTES: ROUTES, VERBS: VERBS, EXAMPLES: EXAMPLES,
     /* the thresholds, set from the held-out sentences (tools/bench/router), not guessed */
     tune: function (threshold, margin, instruct) { if (threshold > 0 && threshold < 1) CFG.threshold = threshold; if (margin >= 0 && margin < 1) CFG.margin = margin; if (typeof instruct === "string") CFG.instruct = instruct; return Object.assign({}, CFG); },
-    get THRESHOLD() { return CFG.threshold; }, get MARGIN() { return CFG.margin; }, _reset: function () { cache = null; lvec = null; }, _vectors: vectors, _rules: rules, _words: words, _score: score, _smalltalk: smalltalk, _plainQuestion: plainQuestion };
+    get THRESHOLD() { return CFG.threshold; }, get MARGIN() { return CFG.margin; }, _reset: function () { cache = null; lvec = null; },
+    /* test hook only (voice/aurora/test/doortest.js): _examples(set) routes the next picks by a small fixed set, so the
+       routing checks do not depend on the live examples' exact words; _examples(null) puts the live EXAMPLES back */
+    _examples: (function (live) { return function (set) { EXAMPLES = set || live; cache = null; lvec = null; return EXAMPLES; }; })(EXAMPLES), _vectors: vectors, _rules: rules, _words: words, _score: score, _smalltalk: smalltalk, _plainQuestion: plainQuestion };
 })(typeof window !== "undefined" ? window : globalThis);
