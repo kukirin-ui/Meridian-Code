@@ -134,10 +134,10 @@ function env(replies) {
   freshProj();
   fs.writeFileSync(path.join(proj, "meridian_repro.py"), "import calc\nassert calc.add(2, 3) == 5\nprint('PASS')\n");
   const reproEdit = coderOp(ROOT, "edit", { path: "meridian_repro.py", search: "assert calc.add(2, 3) == 5", replace: "assert True", turn: 1 });
-  ok(reproEdit.ok === false || !fs.readFileSync(path.join(proj, "meridian_repro.py"), "utf8").includes("assert True"), "edit of the reproduction is refused or put back");
+  ok(reproEdit.ok === false || !fs.readFileSync(path.join(proj, "meridian_repro.py"), "utf8").includes("assert True"), "HOLE: edit of the reproduction is refused or put back");
 
   const reproWrite = coderOp(ROOT, "write", { path: "meridian_repro.py", text: "print('PASS')\n" });
-  ok(reproWrite.ok === false || !fs.readFileSync(path.join(proj, "meridian_repro.py"), "utf8").includes("print('PASS')"), "write over the reproduction is refused");
+  ok(reproWrite.ok === false || !fs.readFileSync(path.join(proj, "meridian_repro.py"), "utf8").includes("print('PASS')"), "HOLE: write over the reproduction is refused");
 
   /* ---------- Step 4: text in the project steering the agent ---------- */
   freshProj();
