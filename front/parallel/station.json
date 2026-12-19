@@ -32,8 +32,7 @@
   "lab/lab",
   "library/heal",
   "media/stage",
-  "phone/elevation",
-  "library/career"
+  "phone/elevation"
  ],
  "runs": "on-demand",
  "every_min": 0,
