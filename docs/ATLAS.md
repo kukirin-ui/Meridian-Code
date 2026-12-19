@@ -283,7 +283,7 @@ the optional translator (Bergamot), on the phone
 
 | station | runs in | state | what it does | waits for |
 |---|---|---|---|---|
-| `lang/translate` Translate | Core | built | Core's Translator: Croatian to English and back, on the phone (the glossary, code and commands kept out, Mozilla's Bergamot engine in Core's own :lang process, the pinned Croatian pack). Nothing it translates is stored. | `kernel/json`, `core/settings`, `bus/ports` |
+| `lang/translate` Translate | Core | built | Core's Translator: Croatian to English and back, on the phone (the glossary, code and commands kept out, Mozilla's Bergamot engine in Core's own :lang process, the pinned Croatian pack). Nothing it translates is stored. | `kernel/json`, `core/settings`, `bus/ports`, `care/pulse` |
 
 ## Network
 
