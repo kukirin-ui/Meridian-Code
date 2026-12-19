@@ -77,6 +77,11 @@
       return "## " + String(h.title || "Career competency") + " [" + String(h.trust || "UNVERIFIED") + "]\n" + String(h.text || h.body || "").slice(0, 3200);
     }).join("\n\n") };
   }
+  function exportPackage(pkg) {
+    var check = validate(pkg);
+    if (!check.ok) return { ok: false, errors: check.errors };
+    return { ok: true, format: "mcl-profession-package", content: JSON.stringify(pkg, null, 2), validation: check };
+  }
   function publish(pkg) {
     var check = validate(pkg);
     if (!check.ok) return { ok: false, why: "package validation failed", errors: check.errors, published: 0 };
@@ -92,5 +97,5 @@
     }
     return { ok: true, published: results.length, results: results, validation: check };
   }
-  W.MeridianCareer = { validate: validate, recordOf: recordOf, context: context, publish: publish, claimStatuses: CLAIMS.slice(), levels: LEVELS.slice() };
+  W.MeridianCareer = { validate: validate, recordOf: recordOf, context: context, exportPackage: exportPackage, publish: publish, claimStatuses: CLAIMS.slice(), levels: LEVELS.slice() };
 })(typeof window !== "undefined" ? window : globalThis);
