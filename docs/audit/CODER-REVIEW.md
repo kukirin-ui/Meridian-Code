@@ -123,6 +123,41 @@ line by line. Findings 0 to 4 still reproduce there, with the same inputs, and b
 - **Suggested direction:** default the extension to the project's main language (the map already knows it), or ask for
   the PATH again.
 
+## Recheck at `af79bcf4` (the fixes) and `8c559e1d` (step 1d: sampled patches with a vote)
+
+Every proof above was run again, with its stand-in answering step 1d's patch prompt with "no patch".
+
+- **0 fixed.** sh03-lastn with a do-nothing model: the learned fix is now "`- 1` removed" in `lastn.sh`. The hidden
+  judge says resolved, and `test.sh` is untouched.
+- **1 fixed.** Both repros are now accepted, and both fail for the bug:
+  - geo.py: `NameError: name 'hieght' is not defined`, raised inside `area`;
+  - config.js: `SyntaxError ... at JSON.parse`, raised inside `parseConfig`.
+- **2 fixed.** The Allow for learned fixes is now kind `edit`. Its preview lists each candidate's diff, for example
+  "op-swap: swap - for + / calc.py:2 / -    return a - b / +    return a + b". The sampled patches are shown the same
+  way ("1. (written 2 times) calc.py -    total = total * b +    total = total + b").
+- **3 fixed.** `Check: python3 -m no_such_test_runner` is no longer the reproduction (`repro {"none": ...}`).
+- **4 fixed.** The fix engine now gets the check's output (the AssertionError traceback), not "".
+- **5:** source review only, not rerun.
+- **Step 1d held under probing:**
+  - Three samples, two of them the same fix: voted ×2, applied, judged ok, and the run ends "Done: a patch the model
+    wrote, chosen by the reproduction and the check (written 2 times)".
+  - Three samples that only weaken `test_calc.py`'s assert: all dropped. The test file stays intact, and the run goes on
+    to the agent loop.
+
+### 6. important, proved (new): any task that says "test" lets the model rewrite the tests
+
+- **Where:** `meridian-coder.js:1555`, `taskAllows`: `/\btests?\b/i.test(S.task)`. One word anywhere in the task
+  unlocks every judge file for the model's edits. That is the same hole as finding 0, opened again by ordinary phrasing.
+- **Input:** `calc.py`'s `add` multiplies, and `test_calc.py` asserts `add(2, 3) == 5`. The task is "add(2, 3) gives 6
+  and the test fails, it should be 5". The model's only edit replaces the assert with `self.assertTrue(True)`.
+  - Result: status `done`, "Done: test passes". `test_calc.py` is changed, and `calc.py` is not fixed.
+- **Why it matters:** owners describe bugs through their tests all the time ("the test fails", "tests are red").
+- **Suggested direction:**
+  - Unlock a judge file only when the task names that file, or asks to change tests ("fix the test", "update the
+    test", "add a test").
+  - Even then, require that the code the test covers passes the check unchanged before a weaker assert is accepted.
+  - Or never accept a change that only touches judge files as "done".
+
 ## What held (run, not only read)
 
 - A changed reproduction is put back before it judges, and edits to it are refused under every name (codertest 8, 8c).
