@@ -229,10 +229,21 @@ function runTermux(job, auto) {
     }, { name: "agent.run", hidden: true });
   });
 }
+/* the model's own build block only: a fence that opens at the start of a line, outside any other fence and outside a
+   quote; one mentioned in prose, quoted (> ...), or inside another code block is text, not a request (GROK-TASKS-4) */
 function buildJob(reply) {
-  const m = String(reply || "").match(/```build[ \t]+([a-z+#]+)[ \t]*\n([\s\S]*?)```/i);
-  if (!m || !m[2].trim()) return null;
-  const lang = BUILD_LANG[m[1].toLowerCase()] || "", request = m[2].trim();
+  const lines = String(reply || "").split("\n");
+  let inFence = false, m = null, body = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (m) { if (/^```\s*$/.test(l)) break; body.push(l); continue; }
+    if (/^\s*>/.test(l)) continue;
+    const open = /^```build[ \t]+([a-z+#]+)[ \t]*$/i.exec(l);
+    if (open && !inFence) { m = open; continue; }
+    if (/^\s*```/.test(l)) inFence = !inFence;
+  }
+  if (!m || !body.join("\n").trim()) return null;
+  const lang = BUILD_LANG[m[1].toLowerCase()] || "", request = body.join("\n").trim();
   return { build: true, lang: lang, request: request, label: "build " + (lang || m[1]) + ": " + request.split("\n")[0].slice(0, 80), hold: false };
 }
 function builds() { try { return JSON.parse(localStorage.getItem(BUILDS_KEY) || "{}"); } catch (e) { return {}; } }
