@@ -14,7 +14,7 @@
     var out = [];
     files.forEach(function (f) {
       var p = String(f && f.path || ""), t = String(!f || f.text == null ? "" : f.text);
-      if (!p || p.charAt(0) === "/" || p.indexOf("\\") >= 0 || p.split("/").some(function (x) { return !x || x === "." || x === ".."; }) || /[\0\n\r"'`$;&|<>*?]/.test(p)) throw new Error("Unsafe generated path: " + p);
+      if (!p || p.charAt(0) === "/" || p.indexOf("\\") >= 0 || p.split("/").some(function (x) { return !x || x === "." || x === ".." || x.charAt(0) === "~"; }) || /[\0\n\r"'`$;&|<>*?]/.test(p)) throw new Error("Unsafe generated path: " + p);
       if (seen[p]) throw new Error("Duplicate generated path: " + p);
       seen[p] = true;
       if (t.length > MAX_FILE) throw new Error(p + " exceeds the 60 KB Termux write limit.");
