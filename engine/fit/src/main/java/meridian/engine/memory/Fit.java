@@ -37,6 +37,7 @@ public final class Fit {
         public Memory.Model model; public Memory.Run run;
         /** the part of the layers on the GPU (0 to 1); on a phone the GPU's buffers are real RAM */ public double gpuShare;
         /** --cpu-moe: a MoE's experts stay on the CPU, mapped */ public boolean cpuMoe;
+        /** the LoRA adapters the port loads, bytes: read whole into memory beside the model (Qwen3.5-4B and its 14) */ public double loraBytes;
         /** MemAvailable now, MiB; -1 not read */ public long availMb = -1;
         public Policy policy = new Policy();
     }
@@ -95,6 +96,7 @@ public final class Fit {
         double inRam = Memory.resident(m, r, q.gpuShare, q.cpuMoe) - e.kv - e.rec - e.work - e.spec;
         boolean whole = r.mmapOff || r.mlockOn;
         if (whole) inRam = e.need - e.kv - e.rec - e.work - e.spec;   // the file read or locked into RAM, and a draft model's file with it
+        if (q.loraBytes > 0) inRam += q.loraBytes;   // adapters are never mapped: llama.cpp reads them into its buffers
         double mapped = whole ? 0 : Math.max(0, w - (Double.isNaN(inRam) ? 0 : inRam));
         if (Double.isNaN(inRam))
             return new Result(Status.UNKNOWN, "MOE_SHARED_UNKNOWN", "a MoE on the GPU whose shared weights the header cannot tell", nan, mapped, e.kv, e.rec, e.work, e.spec, q.availMb, budget, p);
