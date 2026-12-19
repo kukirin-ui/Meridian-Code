@@ -250,11 +250,46 @@
   };
   var CFG = { threshold: 0.55, margin: 0.03, instruct: "Given a request typed to a phone assistant, find requests that need the same kind of work" }, LEARN_KEY = "meridian-route-learned-v1", VEC_KEY = "meridian-route-vectors-v1";
 
-  function learned() { try { var x = JSON.parse(W.localStorage.getItem(LEARN_KEY) || "[]"); return Array.isArray(x) ? x : []; } catch (e) { return []; } }
+  /* the owner's corrections, kept where the family keeps shared state (ROUTER-REVIEW 6): Core's data, namespace
+     "aurora.door", one row a correction (key from its text, so the same text is one row), the newest 500. A correction in
+     Chat counts in Parallel. This page's localStorage only when Core does not answer; those move into Core once it does.
+     Each app still keeps its own vectors. */
+  var DOOR_NS = "aurora.door", LEARN_CAP = 500;
+  function coreData() {
+    var M = W.MeridianData;
+    try { return M && typeof M.list === "function" && typeof M.put === "function" && String(M.available()) === "1" ? M : null; } catch (e) { return null; }
+  }
+  function local() { try { var x = JSON.parse(W.localStorage.getItem(LEARN_KEY) || "[]"); return Array.isArray(x) ? x : []; } catch (e) { return []; } }
+  function rowKey(t) { return "l" + hash(String(t)); }
+  function fromCore(M) {
+    var o = {}; try { o = JSON.parse(M.list(DOOR_NS) || "{}") || {}; } catch (e) { o = {}; }
+    var out = [];
+    Object.keys(o).forEach(function (k) { try { var x = JSON.parse(o[k]); if (x && typeof x.t === "string" && ROUTES[x.r]) out.push({ k: k, t: x.t, r: x.r, at: Number(x.at) || 0 }); } catch (e) { } });
+    return out.sort(function (a, b) { return a.at - b.at; });
+  }
+  function keepCap(M, rows) {
+    if (rows.length <= LEARN_CAP || typeof M.del !== "function") return rows;
+    rows.slice(0, rows.length - LEARN_CAP).forEach(function (x) { try { M.del(DOOR_NS, x.k); } catch (e) { } });
+    return rows.slice(-LEARN_CAP);
+  }
+  /* corrections made while Core was away: into Core, then out of this page */
+  function moveLocal(M) {
+    var l = local(); if (!l.length) return;
+    var all = true;
+    l.forEach(function (x, i) { if (!x || !x.t || !ROUTES[x.r]) return; try { if (M.put(DOOR_NS, rowKey(x.t), JSON.stringify({ t: x.t, r: x.r, at: Number(x.at) || (Date.now() - l.length + i) })) === "") all = false; } catch (e) { all = false; } });
+    if (all) try { W.localStorage.removeItem(LEARN_KEY); } catch (e) { }
+  }
+  function learned() {
+    var M = coreData();
+    if (!M) return local().map(function (x) { return { t: x.t, r: x.r }; });
+    try { moveLocal(M); return keepCap(M, fromCore(M)).map(function (x) { return { t: x.t, r: x.r }; }); } catch (e) { return local(); }
+  }
   function learn(text, route) {
     if (!ROUTES[route] || !String(text || "").trim()) return false;
-    var l = learned().filter(function (x) { return x.t !== text; }); l.push({ t: String(text).slice(0, 300), r: route });
-    try { W.localStorage.setItem(LEARN_KEY, JSON.stringify(l.slice(-500))); } catch (e) { }
+    var x = { t: String(text).slice(0, 300), r: route, at: Date.now() }, M = coreData();
+    if (M) { try { if (M.put(DOOR_NS, rowKey(x.t), JSON.stringify(x)) !== "") { keepCap(M, fromCore(M)); return true; } } catch (e) { } }
+    var l = local().filter(function (y) { return y.t !== x.t; }); l.push(x);
+    try { W.localStorage.setItem(LEARN_KEY, JSON.stringify(l.slice(-LEARN_CAP))); } catch (e) { }
     return true;
   }
   function examples() {

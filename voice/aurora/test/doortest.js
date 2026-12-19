@@ -109,6 +109,40 @@ function core(available) {
   ok(g.ok && sent[0].port === "cmd.parallel" && sent[0].msg.kind === "route-task" && sent[0].msg.route === "coder" && sent[0].msg.from === "chat" && went[0][0] === "parallel" && went[0][1] === "Coder", "the request goes to its app's page, filled in, for the owner to start", { sent, went });
   ok(!D.go("nowhere", "x").ok, "an unknown place is said, not guessed");
 
+  /* ROUTER-REVIEW 6: one correction counts in every app. Two pages (their own window, localStorage and vectors) share
+     one stand-in Core data store; a correction made on one is routed on the other */
+  {
+    const vm = require("vm"), fs = require("fs");
+    const SRC = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-door.js"), "utf8");
+    const rows = {}; let up = true;
+    const coreApi = { available: () => (up ? "1" : "0"), put: (ns, k, v) => { if (!up) return ""; rows[ns + "|" + k] = v; return "ok"; },
+      del: (ns, k) => { delete rows[ns + "|" + k]; return "ok"; },
+      list: (ns) => { const o = {}; Object.keys(rows).filter((k) => k.indexOf(ns + "|") === 0).forEach((k) => { o[k.slice(ns.length + 1)] = rows[k]; }); return JSON.stringify(o); } };
+    const page = () => {
+      const st = {}, ctx = { localStorage: { getItem: (k) => (k in st ? st[k] : null), setItem: (k, v) => { st[k] = String(v); }, removeItem: (k) => { delete st[k]; } },
+        btoa: globalThis.btoa, atob: globalThis.atob, MeridianData: coreApi, Float32Array, JSON, Math, Date, Promise, console };
+      ctx.window = ctx; vm.createContext(ctx); vm.runInContext(SRC, ctx);
+      ctx.MeridianJobs = { available: () => true, words: (t) => JSON.parse(t).choices[0].message.content,
+        model: (job, p2, body) => job === "embed" ? Promise.resolve({ ok: true, text: JSON.stringify({ data: body.input.map((t) => ({ embedding: vec(t) })) }) }) : Promise.resolve({ ok: true, text: JSON.stringify({ choices: [{ message: { content: "chat" } }] }) }) };
+      ctx.MeridianDoor._examples(FIXED); ctx.MeridianDoor.tune(0.25, 0.03, "");
+      return { D: ctx.MeridianDoor, st };
+    };
+    const A = page(), B = page();
+    ok(A.D.learn("make the robot wave its arm", "lab") && Object.keys(rows).length === 1 && Object.keys(rows)[0].indexOf("aurora.door|") === 0 && !Object.keys(A.st).some((k) => /learned-v1$/.test(k)),
+      "a correction goes to Core's shared data (namespace aurora.door), not to this page's storage", rows);
+    const rb = await B.D.pick("make the robot wave its arm");
+    ok(rb.route === "lab" && rb.by === "embed", "a second app sharing that Core routes the same request where the owner said", rb);
+    up = false;
+    ok(A.D.learn("tidy up the notes folder of mine", "coder") && JSON.parse(A.st["meridian-route-learned-v1"] || "[]").length === 1 && Object.keys(rows).length === 1, "Core away: the correction waits in this page's storage");
+    up = true;
+    await A.D.pick("anything");   /* the next look at the corrections moves it */
+    ok(!("meridian-route-learned-v1" in A.st) && Object.keys(rows).length === 2, "Core back: it moves into Core and leaves this page", Object.keys(rows));
+    const rb2 = await B.D.pick("tidy up the notes folder of mine");
+    ok(rb2.route === "coder", "and the other app has it too", rb2);
+    for (let i = 0; i < 505; i++) A.D.learn("correction number " + i, "chat");
+    ok(Object.keys(rows).length === 500 && !rows["aurora.door|l" + "x"], "Core keeps the newest 500 corrections", Object.keys(rows).length);
+  }
+
   /* the live examples back */
   ok(D._examples(null) === LIVE && D.EXAMPLES === LIVE, "_examples(null) puts the live examples back");
 
