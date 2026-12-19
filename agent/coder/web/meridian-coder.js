@@ -1545,7 +1545,7 @@ if __name__ == "__main__":
   function session(opts, env) {
     opts = opts || {}; env = env || pageEnv();
     var S = {
-      status: "idle", root: String(opts.root || "").trim(), task: String(opts.task || "").trim(), mode: opts.mode || "ask",
+      status: "idle", root: String(opts.root || "").trim(), task: String(opts.task || "").trim(), mode: opts.mode || "ask", cardsOff: opts.cards === false,
       plan: [], log: [], pending: null, question: "", turn: 0, turns: [], changed: {}, check: "", notes: null, map: "",
       lastCheck: null, dirty: false, review: "", note: "", grammar: opts.grammar !== false, steps: 0,
       sid: Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36), phase: "", visited: {}, endedIn: "", files: [], ranked: [], cards: false, repro: null, tries: [], patches: []   /* phase: gather reproduce locate plan work check review done (the live view reads it) */
@@ -2144,7 +2144,8 @@ if __name__ == "__main__":
           evidence: (proof || (S.check ? "check not passed: " + S.check : "no check and no reproduction: syntax checked only")).slice(0, 200) });
       }
       /* a proven card only when the project's own check passed after the change: what was asked, the change, the proof */
-      if (proven && env.learn) {
+      /* cards: false: the caller keeps the card itself (the overnight feed, after its Sandbox's own verdict) */
+      if (proven && env.learn && !S.cardsOff) {
         var diffs = Object.keys(S.changed).map(function (p) { return S.changed[p]; }).join("\n");
         var method = (S.summary ? S.summary + "\n\n" : "") + diffs + (reproOk ? "\n\nReproduction (" + S.repro.cmd + "), failed before, passes after:\n" + S.repro.text : "");
         var lr = env.learn({ title: S.task.replace(/\s+/g, " ").slice(0, 120), intent: S.task.slice(0, 600), method: method.slice(0, 6000),
@@ -2152,7 +2153,8 @@ if __name__ == "__main__":
         S.card = lr && lr.card && lr.card.id ? lr.card.id : "";
         say("card", S.card ? "Saved as a proven card " + S.card : "No card was saved (the card store did not answer)", S.card ? "After the change: " + proof + "." : "", !!S.card);
         S.fixing = fixCard(proof, reproOk);
-      } else if (status === "done") say("card", "No card: " + (S.judgeTouched && S.judgeTouched.length ? "the check's own file changed (" + S.judgeTouched.join(", ") + "), so nothing independent proves the change" : !S.check && !reproOk ? "the project has no check and no reproduction passed, so nothing proves the change" : !S.turns.length ? "nothing was changed" : "the check did not pass"), "", true);
+      } else if (status === "done" && proven && S.cardsOff) say("card", "Proven; the caller keeps the card (the overnight feed, after its own Sandbox check)", "", true);
+      else if (status === "done") say("card", "No card: " + (S.judgeTouched && S.judgeTouched.length ? "the check's own file changed (" + S.judgeTouched.join(", ") + "), so nothing independent proves the change" : !S.check && !reproOk ? "the project has no check and no reproduction passed, so nothing proves the change" : !S.turns.length ? "nothing was changed" : "the check did not pass"), "", true);
       say("end", note, "", status === "done"); return S;
     }
 
@@ -2326,5 +2328,7 @@ if __name__ == "__main__":
     P.tab = tab === "new" ? "new" : "project"; if (text) P.task = String(text).slice(0, 8000); keep();
     if (typeof document !== "undefined") { var r = document.getElementById("coderroot"); if (r) { var pj = r.querySelector("#cdproject"), nw = r.querySelector("#cdnew"); if (pj) pj.hidden = P.tab !== "project"; if (nw) nw.hidden = P.tab !== "new"; } paint(); }
   }
+  /* the overnight feed hands generated broken projects to a session (fixer/autofeed, coder: true) */
+  if (W.MeridianPage && MeridianPage.provide) MeridianPage.provide("coder", function () { return W.MeridianCoder; });
   W.MeridianCoder = { prefill: prefill, _parseRepro: parseRepro, _wrongReason: wrongReason, _parsePatch: parsePatch, _rankedMap: rankedMap, flowSpec: flowSpec, session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
 })(typeof window === "undefined" ? globalThis : window);

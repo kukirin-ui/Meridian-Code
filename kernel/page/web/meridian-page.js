@@ -41,6 +41,7 @@
     "app.toast": ["app", "show a short message: toast(text) (was the global toast)"],
     "app.view": ["app", "the app's current screen (was the global view)"],
     "autofeed": ["fixer/autofeed", "Auto feed (was the global MeridianAutoFeed)"],
+    "coder": ["agent/coder", "the Coder: a session on a project folder (MeridianCoder.session), for the overnight feed"],
     "bench.autotune": ["engine/bench-runner", "Auto-tweak (was the global MeridianAutoTune)"],
     "bench.modellab": ["engine/bench-runner", "Model Lab (was the global ModelLab)"],
     "bench.specVerdict": ["engine/bench-runner", "a speculative-decoding test's verdict as text (was the global specVerdict)"],

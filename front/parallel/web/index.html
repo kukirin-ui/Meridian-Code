@@ -9519,7 +9519,7 @@ familyRunCheck();
   var PAUSE = [0, 5, 10, 30, 60, 120, 300];
   var CYCLES = [0, 1, 5, 10, 25, 50, 100, 250];
   var KEY = "pm-gen-v1";
-  var G = { langs: ["python"], size: SIZES.indexOf(250), files: 1, faults: 1, pause: 2, cycles: 0 };
+  var G = { langs: ["python"], size: SIZES.indexOf(250), files: 1, faults: 1, pause: 2, cycles: 0, coder: false };
   var C = { prompt: "", lang: "python", size: SIZES.indexOf(250), via: "", spec: "" };
   try {
     var sv = JSON.parse(localStorage.getItem(KEY) || "null");
@@ -9622,7 +9622,7 @@ familyRunCheck();
     if (feedOn()) { try { A.stop(); } catch (e) { } R.phase = ""; ctlPaint(); livePaint(); return; }
     var L = chosen(); if (!L.length) { say("Pick at least one installed language."); return; }
     var cyc = CYCLES[G.cycles] || 0; if (!P.limits().campaigns && cyc !== 1) cyc = 1;   /* premium off: single runs, no campaigns */
-    var opts = { langs: L, size: sizeNow(), files: filesNow(), faults: G.faults, intervalS: PAUSE[G.pause] || 0, cycles: cyc };
+    var opts = { langs: L, size: sizeNow(), files: filesNow(), faults: G.faults, intervalS: PAUSE[G.pause] || 0, cycles: cyc, coder: !!G.coder };
     try { Promise.resolve(A.start(opts)).catch(function (e) { R.err = String(e && e.message || e); livePaint(); }); } catch (e) { R.err = String(e && e.message || e); }
     R.err = ""; R.phase = "Making a case"; ctlPaint(); livePaint();
   }
@@ -9671,6 +9671,8 @@ familyRunCheck();
     h += slider("gnfaults", "Faults per case", G.faults - 1, 2, String(G.faults), ["1", "2", "3"], on);
     h += slider("gnpause", "Pause between cycles", G.pause, PAUSE.length - 1, pauseText(), null, on);
     h += slider("gncycles", "Cycles", G.cycles, CYCLES.length - 1, cycText(), null, on || !lim.campaigns);
+    /* the Coder as the last step: what the Fixer's ladder did not fix goes to the whole agent; it learns overnight too */
+    h += '<button type="button" class="gnsw" role="switch" data-gencoder="1" aria-checked="' + !!G.coder + '"' + (on ? ' aria-disabled="true"' : "") + '><i></i><span>' + E("The Coder takes what the Fixer did not fix") + '</span></button>';
     if (!P.on()) h += '<p class="gnnote">' + E("Premium is off in Core: one language at a time, programs up to 100 lines, one Sandbox session, one cycle per run, no export.") + '</p>';
     return h;
   }
@@ -10101,11 +10103,12 @@ familyRunCheck();
     if (!onDiag()) return;
     var go = ev.target && ev.target.closest ? ev.target.closest("[data-gocoder]") : null;
     if (go) { ev.preventDefault(); try { goNav({ view: "coder", more: "menu", openCmd: "", editing: false }); } catch (e) { } return; }
-    var b = ev.target && ev.target.closest ? ev.target.closest("[data-genfeed],[data-genlvl],[data-genkind],[data-genlang],[data-geninst],[data-gencard],[data-genexport],[data-genreset],[data-genfails],[data-gclang],[data-gcvia],[data-gcmode],[data-gcgo],[data-gcstart],[data-gccancel],[data-gcusespec],[data-gcstop],[data-gccopy],[data-gcsave],[data-ownlang],[data-owngo],[data-ownstop],[data-owncopy]") : null;
+    var b = ev.target && ev.target.closest ? ev.target.closest("[data-genfeed],[data-gencoder],[data-genlvl],[data-genkind],[data-genlang],[data-geninst],[data-gencard],[data-genexport],[data-genreset],[data-genfails],[data-gclang],[data-gcvia],[data-gcmode],[data-gcgo],[data-gcstart],[data-gccancel],[data-gcusespec],[data-gcstop],[data-gccopy],[data-gcsave],[data-ownlang],[data-owngo],[data-ownstop],[data-owncopy]") : null;
     if (!b || b.disabled || b.getAttribute("aria-disabled") === "true") return;
     ev.preventDefault();
     try { tap(); } catch (e) { }
     if (b.hasAttribute("data-genfeed")) feedToggle();
+    else if (b.hasAttribute("data-gencoder")) { G.coder = !G.coder; save(); b.setAttribute("aria-checked", String(G.coder)); }
     else if (b.hasAttribute("data-genlvl")) setLevel(b.getAttribute("data-genlvl"));
     else if (b.hasAttribute("data-genkind")) { try { localStorage.setItem("pm-gen-kind", b.getAttribute("data-genkind")); } catch (e) { } var pg = doc.querySelector(".pmgenpage"); if (pg) pg.setAttribute("data-gnkind", b.getAttribute("data-genkind")); doc.querySelectorAll("[data-genkind]").forEach(function (x) { x.setAttribute("aria-checked", String(x === b)); }); var kd = KINDS.filter(function (x) { return x[0] === b.getAttribute("data-genkind"); })[0], pf = doc.querySelector(".gnkinds .pmfine"); if (pf && kd) pf.textContent = kd[2] + " Output stays in the Sandbox folders; nothing outside them is changed."; if (b.getAttribute("data-genkind") === "own") { var dd = doc.getElementById("gnown"); if (dd) dd.open = true; } }
     else if (b.hasAttribute("data-genlang")) {
