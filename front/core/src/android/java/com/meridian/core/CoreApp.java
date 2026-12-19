@@ -257,7 +257,10 @@ public final class CoreApp extends Application {
     }
 
     /** one part joined; a failure is kept and logged, and the others are still joined */
+    /** how many parts step() joined or tried (CoreStartProbe) */
+    public static final java.util.concurrent.atomic.AtomicInteger STEPS = new java.util.concurrent.atomic.AtomicInteger();
     static void step(String what, Runnable r) {
+        STEPS.incrementAndGet();
         try { r.run(); }
         catch (Throwable t) { WIRE_ERRORS.add(what + ": " + t); android.util.Log.e("MeridianCore", "joining " + what, t); }
     }

@@ -53,5 +53,6 @@
  "every_min": 0,
  "repair": "",
  "manual": "Meridian Core: the family's IDE page, the manifest and the stations Core is made of.",
- "home": "core"
+ "home": "core",
+ "probe": "com.meridian.core.CoreStartProbe"
 }

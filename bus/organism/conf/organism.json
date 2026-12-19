@@ -1407,7 +1407,7 @@
     "engine/proven-settings"
    ],
    "category": "case",
-   "probe": ""
+   "probe": "com.meridian.core.CoreStartProbe"
   },
   {
    "id": "front/gaming",
