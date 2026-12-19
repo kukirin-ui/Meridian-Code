@@ -82,6 +82,7 @@ on:
       - 'lang/translate/**'
       - 'library/card-search/**'
       - 'library/card/**'
+      - 'library/career/**'
       - 'library/heal/**'
       - 'library/index/**'
       - 'library/learn-gate/**'

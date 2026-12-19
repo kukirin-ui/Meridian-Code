@@ -12,6 +12,7 @@
   "fixer/code",
   "fixer/sandbox",
   "kernel/page",
+  "library/career",
   "library/learn-gate",
   "library/mind",
   "library/pack",

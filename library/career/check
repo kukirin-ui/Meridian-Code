@@ -1,0 +1,5 @@
+#!/bin/sh
+# Career Library station check
+set -eu
+cd "$(dirname "$0")"
+node test/careertest.js

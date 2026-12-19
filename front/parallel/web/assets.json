@@ -85,6 +85,7 @@
   "meridian-links.js": "front/shell/web/meridian-links.js",
   "meridian-adapters.js": "engine/adapter-manager/web/meridian-adapters.js",
   "meridian-mind.js": "library/mind/web/meridian-mind.js",
+  "meridian-career.js": "library/career/web/meridian-career.js",
   "meridian-doctor.js": "fixer/flow/web/meridian-doctor.js",
   "meridian-sandbox-run.js": "fixer/sandbox/web/meridian-sandbox-run.js",
   "meridian-schema-runtime.js": "kernel/json/web/meridian-schema-runtime.js",

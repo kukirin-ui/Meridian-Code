@@ -1888,6 +1888,20 @@
    "probe": ""
   },
   {
+   "id": "library/career",
+   "name": "Career Library",
+   "kind": "script",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Portable profession and competency packages, source-aware validation, prerequisite graph checks, and optional publication through the existing Mind skill contract.",
+   "depends": [],
+   "category": "storage",
+   "probe": ""
+  },
+  {
    "id": "library/episodes",
    "name": "Episodes",
    "kind": "rule",

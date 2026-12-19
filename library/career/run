@@ -1,0 +1,4 @@
+#!/bin/sh
+# Career Library is a shared knowledge station; it has no standalone daemon.
+echo "LIBRARY career: used by Parallel and the shared Mind, nothing to run alone"
+exit 0
