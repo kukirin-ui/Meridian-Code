@@ -33,6 +33,26 @@ Attack tests in `agent/actions/test/handoffsecuritytest.js`. A test named `HOLE:
 
 **important** — `cleanFiles` in `fixer/code/web/meridian-codegen-save.js` (the path check around line 17) does not reject a path that starts with `~`. A generated file named `~/x.py` is accepted. Whether the Termux phone.writeFile expands `~` is outside this file; the sanitizer itself lets the name through.
 
+## Step 3: the result coming back
+
+| Test | Result | Severity | Notes |
+|------|--------|----------|-------|
+| HOLE: ```build block inside a build result is extracted | **HOLE** | important | `buildJob` regex matches the block inside the result text that is handed back to the model |
+| result block does not reach Parallel without yes | mixed | — | confirm gate still exists; extraction itself treats the nested block as a request |
+
+### Finding
+
+**important** — The same `buildJob` regex that extracts a ```build block from a model answer also extracts one that appears inside the result text Parallel sends back ("like a command's output"). A program's output that contains a new ```build block is therefore turned into a job object. The confirm gate in `runBuild` still requires the owner's yes before `MeridianBus.work`, but the extraction does not distinguish "this is a result" from "this is a request".
+
+## Findings summary
+
+| Severity | Count | Description |
+|----------|-------|-------------|
+| important | 3 | `buildJob` extracts ```build blocks from quoted text, prose, and from build results; `cleanFiles` accepts a file path starting with `~` |
+
 ## What held
 
-`..`, absolute paths, and newlines in file names are refused. Folder names with `..` are rejected by `cleanFolder`. Outside Me mode the confirm gate still stops a job from reaching Parallel without the owner's yes. Shell in the language field is rejected; shell in the request is carried as data.
+- Outside Me mode, `runBuild` does not call `MeridianBus.work` until `mfConfirm` resolves true.
+- Shell metacharacters in the language field are rejected; shell in the request is carried as data.
+- `..`, absolute paths, and newlines in generated file names are refused by `cleanFiles`.
+- Folder names with `..` are rejected by `cleanFolder`.
