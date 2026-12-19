@@ -39,6 +39,11 @@ The generated station inventory is in [docs/INVENTORY.md](docs/INVENTORY.md). Th
 
 Dated handoffs, baseline snapshots and audit progress logs are historical evidence. Their contents should not be interpreted as the live state unless they explicitly identify the current commit and branch.
 
+## Commands
+
+Every command to run on the phone (build, release, model servers, the coding agent's bench, checks) is in
+[COMMANDS.md](COMMANDS.md), one line each, kept current by `tools/check/check.py`.
+
 ## Validation
 
 Run from the repository root:
