@@ -93,6 +93,7 @@ public final class CoreApp extends Application {
         step("Lang.install", () -> Lang.install(app));                         /* lang.* */
         step("Auralis.install", () -> Auralis.install(app));                      /* auralis.* */
         step("FixerApi", () -> com.meridian.core.fixer.FixerApi.install(app));   /* fixer.* : the one read-only guard */
+        step("CoreJournal.install", () -> com.meridian.core.ledger.CoreJournal.install(app));   /* journal.* : every app's Flight recorder reads the Journal */
         step("FixerEngine", () -> com.meridian.core.fixer.FixerEngine.install(app));   /* Core's Fixer (core/fixer): the tested engine, learned rules, the model record, for every app */
         step("EngineApi.dispatcher", () -> {
             FamilyDataProvider.extend("engine.", (ctx, method, x, caller) -> EngineApi.handle(method, x));

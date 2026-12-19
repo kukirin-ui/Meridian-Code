@@ -1319,12 +1319,30 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     waitCache = null; pulse();
     return sheet(a.name + " stopped", body);
   }
+  function journalEvents(lines) {
+    return (lines || []).map(function (l) {
+      var moved = l.from || l.to ? " (" + (l.from || "?") + " → " + (l.to || "?") + ")" : "";
+      return { at: Number(l.last || l.at) || 0, app: "core", kind: "journal", failed: l.kind === "failure", family: String(l.subject || ""),
+        what: String(l.words || l.subject || "") + moved + (Number(l.count) > 1 ? " · " + l.count + " times" : ""),
+        text: String(l.words || "") + "\n" + String(l.subject || "") + moved + "\n" + String(l.detail || "").slice(0, 900) };
+    });
+  }
+  function journalLines() {
+    try {
+      var d = W.MeridianData; if (!d || typeof d.call !== "function") return [];
+      var r = JSON.parse(d.call("journal.find", JSON.stringify({ limit: 200 })) || "null");
+      return r && r.ok === true && Array.isArray(r.lines) ? r.lines : [];
+    } catch (e) { return []; }
+  }
   function recorder() {
     var ev = [];
     crashes().forEach(function (c) { ev.push({ at: c.at, app: c.app, what: crashText(c), kind: "crash", failed: true, family: "crash", text: crashText(c) + "\n" + (c.android || "") + "\n" + String(c.stack || "").slice(0, 900), crash: c }); });
     try { (W.MeridianBus ? MeridianBus.inbox("evr.log") : []).forEach(function (e) { ev.push({ at: e.at, app: e.from, what: (e.data && e.data.what) || "", kind: "event" }); }); } catch (e) { }
     jobs().forEach(function (j) { ev.push({ at: j.at, app: j.app.id, what: (j.kind || "work") + " " + j.state + (j.text ? ": " + j.text : ""), kind: "job", failed: j.state === "failed" || j.state === "error", family: j.kind || "work", text: j.text || "" }); });
     try { var r = W.MeridianMind && MeridianMind.episodes({ since: 0, limit: 200 }); ((r && r.rows) || []).forEach(function (e) { ev.push({ at: e.at, app: e.app, failed: e.reward >= 0 && e.reward <= 0.001, family: e.slot || "work", text: String(e.prompt || "").slice(0, 600) + (e.evidence ? "\n" + e.evidence : ""), what: e.slot + " · " + (e.reward >= 0.999 ? "passed" : e.reward >= 0 && e.reward <= 0.001 ? "failed" : "no result yet") + " · " + String(e.prompt || "").replace(/\s+/g, " ").slice(0, 90), kind: "episode" }); }); } catch (e) { }
+    /* Core's Journal (core/ledger, read through Core: journal.find): the Board's changes, restarts, refusals, trends, each
+       with how many times it happened; a failure line counts as failed. Read only, on this phone. */
+    journalEvents(journalLines()).forEach(function (e) { ev.push(e); });
     ev = ev.filter(function (e) { return e.at; }).sort(function (a, b) { return b.at - a.at; }).slice(0, 200);
     ev.forEach(function (e) {
       if (!e.failed) return;
@@ -1334,7 +1352,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     });
     var nFail = ev.filter(function (e) { return e.failed; }).length, appsIn = [];
     ev.forEach(function (e) { if (appsIn.indexOf(e.app) < 0) appsIn.push(e.app); });
-    var KIND = { job: "work", event: "event", episode: "result", crash: "stopped" }, filt = "all";
+    var KIND = { job: "work", event: "event", episode: "result", crash: "stopped", journal: "journal" }, filt = "all";
     function dayOf(t) { var d = new Date(t), n = new Date(), y = new Date(n.getTime() - 86400000); return d.toDateString() === n.toDateString() ? "Today" : d.toDateString() === y.toDateString() ? "Yesterday" : d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }); }
     function when(t) { var s2 = (Date.now() - t) / 1000; return s2 < 60 ? "just now" : s2 < 3600 ? Math.round(s2 / 60) + " min ago" : new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }); }
     function paint() {
@@ -1835,5 +1853,5 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
   }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", start); else start();
 
-  W.MeridianDeck = { open: open, tray: tray, close: close, back: back, card: cardSheet, branch: branchSheet, tree: knowledgeMap, pulse: pulseView, ask: askChat, go: goPage, why: whyFailed, crash: crashSheet, command: command, cardFromText: cardFromText, correctFromText: correctFromText, find: findCard, pages: pagesSheet, evidence: evidence, recorder: recorder, daily: daily, waiting: waiting, review: review, merged: mergedSheet, graph: graph, view: view, jobs: jobs, discover: discover, lift: lift, adopt: adopt, dock: function () { return dock; } };
+  W.MeridianDeck = { open: open, tray: tray, close: close, back: back, card: cardSheet, branch: branchSheet, tree: knowledgeMap, pulse: pulseView, ask: askChat, go: goPage, why: whyFailed, crash: crashSheet, command: command, cardFromText: cardFromText, correctFromText: correctFromText, find: findCard, pages: pagesSheet, evidence: evidence, recorder: recorder, journal: function () { return journalEvents(journalLines()); }, daily: daily, waiting: waiting, review: review, merged: mergedSheet, graph: graph, view: view, jobs: jobs, discover: discover, lift: lift, adopt: adopt, dock: function () { return dock; } };
 })(window);
