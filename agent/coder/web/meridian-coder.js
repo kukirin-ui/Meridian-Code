@@ -26,6 +26,10 @@
      5 Review   a second model (the router's judge job) reads the diff and says OK or its concern; the outcome goes to
                 Core (evr.outcome) so the family learns which work held.
 
+   Live view: above the log, the run as a molecule on the knowledge tree's graph (front/shell's MeridianDeck.flow, reached
+   through the page as shell.deck): the phases a chain of big balls (teal: the system, violet: a model), the active one
+   with a halo, gold while it waits for you, red where a run stopped; around each, what it holds (flowSpec). A tap shows
+   a ball's detail (a diff, a test's output, a ranked line). An app without the shell shows the page without it.
    Where it fails: when the check fails, each test runs alone and the lines the failing tests run are ranked with the
    family's Ochiai (MeridianStruct.ochiai). Python is traced, JavaScript and TypeScript use V8's own coverage (TypeScript
    only when this node can run it), C and C++ use gcov, Java uses the JDK debugger, shell uses bash -x, Go uses go test's
@@ -1218,6 +1222,43 @@ if __name__ == "__main__":
     };
   }
 
+  /* ---------------------------------------------------------------- the live view (front/shell's flow, the knowledge tree's graph)
+     A run's state as the view's spec: the phases in order (teal: the system decided, no model; violet: a model did), and
+     what each holds: the notes, the check, the files and the cards; the reproduction; the ranked lines (hotter, more
+     suspect); the plan's steps; the changed files and what waits for Allow; the check's verdict; the review and the card,
+     whose link back to the cards is the learning. Only what the run really has; nothing is drawn that did not happen. */
+  var FLOW_PHASES = [["gather", "Gather", "system"], ["reproduce", "Reproduce", "model"], ["locate", "Locate", "system"], ["plan", "Plan", "model"],
+    ["work", "Work", "model"], ["check", "Check", "system"], ["review", "Review", "model"]];
+  function flowSpec(st) {
+    if (!st) return { phases: [], items: [], links: [] };
+    var cur = st.phase === "done" ? st.endedIn : st.phase, at = -1, items = [], links = [];
+    FLOW_PHASES.forEach(function (p, i) { if (p[0] === cur) at = i; });
+    var ended = st.phase === "done", bad = ended && st.status !== "done";
+    var phases = FLOW_PHASES.map(function (p, i) {
+      var seen = !!(st.visited && st.visited[p[0]]), state = "idle";
+      if (p[0] === cur && !ended) state = st.status === "waiting" || st.status === "asking" ? "waiting" : "active";
+      else if (p[0] === cur && bad) state = "failed";
+      else if (seen && (i < at || ended)) state = "done";
+      return { id: p[0], label: p[1], kind: p[2], state: state };
+    });
+    function add(phase, id, label, state, info) { items.push({ id: id, phase: phase, label: String(label).slice(0, 40), state: state || "plain", info: String(info || "").slice(0, 1500) }); }
+    if (st.notes && st.notes.file) add("gather", "notes", st.notes.file, "plain", "The project's notes" + (st.check ? "; its check: " + st.check : ""));
+    (st.files || []).slice(0, 5).forEach(function (f) { add("gather", "f:" + f, f, "plain", "A file the task's words point at"); });
+    if (st.cards) add("gather", "cards", "cards", "ok", "Knowledge cards proven on this phone, for this task");
+    var rp = st.repro;
+    if (rp && (rp.path || rp.by)) add("reproduce", "repro", rp.by === "check" ? "the check" : rp.path, rp.state === "passes" ? "ok" : rp.state === "fails" ? "bad" : "wait",
+      (rp.cmd || "") + (rp.before ? "\nBefore the change:\n" + rp.before : "") + (rp.after ? "\nAfter:\n" + rp.after : ""));
+    else if (rp && rp.none) add("reproduce", "repro", "none", "plain", rp.none);
+    (st.ranked || []).forEach(function (r) { add("locate", "l:" + r.at, r.at, r.score >= 0.8 ? "hot" : r.score >= 0.4 ? "warm" : "plain", "Ochiai " + Number(r.score).toFixed(2) + ": " + r.code); });
+    (st.plan || []).forEach(function (p, i) { add("plan", "s:" + i, (i + 1) + ". " + p.text, p.done ? "ok" : "plain", p.text); });
+    Object.keys(st.changed || {}).forEach(function (f) { add("work", "c:" + f, f, "warm", st.changed[f]); });
+    if (st.pending) add(st.pending.kind === "run" && /check|reproduction/i.test(st.pending.title) ? "check" : "work", "wait", "waits for you", "wait", st.pending.title);
+    if (st.lastCheck && st.visited && (st.visited.work || st.visited.check)) add("check", "verdict", st.lastCheck.ok ? "check passes" : "check fails", st.lastCheck.ok ? "ok" : "bad", tail(st.lastCheck.out, 1200));
+    if (st.review) add("review", "review", /^CONCERN/i.test(st.review) ? "concern" : "OK", /^CONCERN/i.test(st.review) ? "bad" : "ok", st.review);
+    if (st.card) { add("review", "card", "card " + st.card, "ok", "Saved as a proven card: the next run finds it in Gather"); if (st.cards) links.push({ from: "card", to: "cards" }); else links.push({ from: "card", to: "gather" }); }
+    return { phases: phases, items: items, links: links };
+  }
+
   /* ---------------------------------------------------------------- a session */
 
   function session(opts, env) {
@@ -1226,12 +1267,13 @@ if __name__ == "__main__":
       status: "idle", root: String(opts.root || "").trim(), task: String(opts.task || "").trim(), mode: opts.mode || "ask",
       plan: [], log: [], pending: null, question: "", turn: 0, turns: [], changed: {}, check: "", notes: null, map: "",
       lastCheck: null, dirty: false, review: "", note: "", grammar: opts.grammar !== false, steps: 0,
-      phase: "", files: [], repro: null   /* phase: gather reproduce locate plan work check review done (the live view reads it) */
+      phase: "", visited: {}, endedIn: "", files: [], ranked: [], cards: false, repro: null   /* phase: gather reproduce locate plan work check review done (the live view reads it) */
     };
     var ctxTok = env.ctx ? env.ctx() : 8192;
     var maxTurns = Number(opts.maxTurns) || 40, budget = Number(opts.budget) || Math.floor(ctxTok * 0.6 * 3), stopped = false, waiter = null, installed = false, msgs = [];
     var onChange = opts.onChange || function () { };
     function changed() { try { onChange(S); } catch (e) { } }
+    function phase(x) { S.phase = x; S.visited[x] = true; }
     /* the run in the family's steps sheet (MeridianSteps): every line of the log is one of its steps */
     var steps = null, STEP_KIND = { read: "file", edit: "file", write: "file", undo: "file", list: "file", map: "search", search: "search", find: "search", locate: "search",
       run: "tool", check: "check", repro: "check", review: "check", tick: "note", plan: "note", ask: "note", finish: "check", end: "check", note: "note" };
@@ -1292,7 +1334,7 @@ if __name__ == "__main__":
     }
 
     function gather() {
-      S.status = "gathering"; S.phase = "gather"; say("step", "Gathering: notes, map, files, cards");
+      S.status = "gathering"; phase("gather"); say("step", "Gathering: notes, map, files, cards");
       var words = (S.task.toLowerCase().match(/[a-z_][a-z0-9_]{2,}/g) || []).filter(function (w) { return ["the", "and", "for", "that", "with", "this", "from", "make", "fix", "when", "into", "should", "so", "it", "returns"].indexOf(w) < 0; });
       return op("notes", {}).then(function (n) {
         if (!n.ok) throw new Error(n.why);
@@ -1300,7 +1342,7 @@ if __name__ == "__main__":
         return Promise.all([op("map", {}), op("find", { words: words }), env.cards(S.task).catch(function () { return ""; })]);
       }).then(function (got) {
         var map = got[0].ok ? got[0].map : "", files = got[1].ok ? got[1].files : [], cards = String(got[2] || "").slice(0, 3000);
-        S.map = map; S.files = files.slice(0, 8);
+        S.map = map; S.files = files.slice(0, 8); S.cards = !!cards;
         say("gather", "Gathered", (S.notes.file ? "notes: " + S.notes.file + (S.check ? " · check: " + S.check : "") + "\n" : "no notes file (MERIDIAN.md)\n") + "files the task points at: " + (files.join(", ") || "none") + (cards ? "\ncards: found" : "\ncards: none"));
         var ctx = "TASK: " + S.task + "\n\nPROJECT FOLDER: " + S.root;
         if (S.notes.text) ctx += "\n\nPROJECT NOTES (" + S.notes.file + "):\n" + S.notes.text;
@@ -1328,7 +1370,7 @@ if __name__ == "__main__":
     function locate() {
       return permit("run", {}, "Run each test alone to find where the fault is").then(function (yes) {
         if (!yes) return { text: "the owner did not allow running the tests now" };
-        S.status = "checking"; S.phase = "locate"; changed();
+        S.status = "checking"; phase("locate"); changed();
         return op("locate", { seconds: 120 }, 200000).then(function (r) {
           if (!r.ok) { say("locate", "Fault localization did not run", r.why, false); return { text: "locate failed: " + r.why }; }
           if (!r.tests) { say("locate", "No tests to localize with", "Python test_* functions; JavaScript *.test.js; TypeScript *.test.ts; C and C++ test_*.c / test_*.cpp; Java *Test.java with a main; shell test_*.sh; Go Test* in *_test.go; Ruby test_*.rb; Lua test_*.lua. A tool that is not installed is skipped.", false); return { text: "no tests found, so nothing can be ranked" }; }
@@ -1336,6 +1378,7 @@ if __name__ == "__main__":
           var rows = Object.keys(r.lines).map(function (k) { var x = r.lines[k]; return { at: k, score: env.rank ? env.rank(x.failed, x.passed, r.failed) : null, code: x.code, f: x.failed, p: x.passed }; });
           if (rows.length && rows[0].score == null) { say("locate", "Lines found, but no ranking", "meridian-struct.js (the family's Ochiai) is not on this page.", false); return { text: "the failing tests ran these lines (not ranked): " + rows.slice(0, 12).map(function (x) { return x.at; }).join(", ") }; }
           rows.sort(function (a, b) { return b.score - a.score || b.f - a.f; });
+          S.ranked = rows.slice(0, 6).map(function (x) { return { at: x.at, score: x.score, code: String(x.code || "").slice(0, 160) }; });
           var text = "Ochiai, from " + r.failed + " failing and " + r.passed + " passing tests (" + r.seconds + " s). Where to look, not proof of the cause:\n"
             + rows.slice(0, 10).map(function (x) { return x.at + "  " + x.score.toFixed(2) + "  " + x.code; }).join("\n")
             + "\nFailing: " + r.failing.map(function (f) { return f.test; }).join(", ");
@@ -1395,7 +1438,7 @@ if __name__ == "__main__":
         say("repro", "Reproduced: the project's check fails now", "The change is done when it passes.", true);
         return Promise.resolve(ctx);
       }
-      S.phase = "reproduce"; S.status = "reproducing"; changed();
+      phase("reproduce"); S.status = "reproducing"; changed();
       var tries = 0, feedback = "";
       function give(why) { S.repro = { none: why }; return ctx; }
       function again(why) {
@@ -1430,7 +1473,7 @@ if __name__ == "__main__":
                   if (rr.denied) return dropRepro().then(function () { say("repro", "No reproduction: the owner did not allow it to run", "", true); return give("not allowed to run"); });
                   if (rr.ok) return again("it passed already (exit 0), so it does not show the problem:\n" + tail(rr.out, 800));
                   if (rr.timedOut || REPRO_BROKEN.test(rr.out)) return again("it failed for the wrong reason (" + (rr.timedOut ? "it timed out" : "it could not load or run the code") + "):\n" + tail(rr.out, 800));
-                  S.repro.state = "fails"; S.repro.before = tail(rr.out, 1500); S.phase = "reproduce"; changed();
+                  S.repro.state = "fails"; S.repro.before = tail(rr.out, 1500); phase("reproduce"); changed();
                   say("repro", "Reproduced: " + x.cmd + " fails now (exit " + rr.exit + ")", tail(rr.out), true);
                   return ctx + "\n\nREPRODUCTION (" + w.path + "): `" + x.cmd + "` fails now (exit " + rr.exit + "):\n" + tail(rr.out, 1500)
                     + "\nThe task is done when it passes. Do not edit " + w.path + ": change the code it checks. finish runs it, then the check.";
@@ -1443,7 +1486,7 @@ if __name__ == "__main__":
       return attempt();
     }
     function planIt(ctx) {
-      S.status = "planning"; S.phase = "plan"; changed();
+      S.status = "planning"; phase("plan"); changed();
       return ask("agent", { messages: [{ role: "system", content: "You plan coding work. Reply with 2 to 6 numbered steps, one short line each, and nothing else." }, { role: "user", content: ctx }], temperature: 0.2, max_tokens: 300 }, { timeoutMs: opts.timeoutMs }).then(function (r) {
         if (!r.ok) throw new Error("the model did not answer: " + r.why);
         var steps = String(r.text).split("\n").map(function (l) { var m = /^\s*(\d+)[.)]\s+(.+)$/.exec(l); return m ? m[2].trim() : ""; }).filter(Boolean).slice(0, 6);
@@ -1493,7 +1536,7 @@ if __name__ == "__main__":
       if (t === "tick") { var n = Number(a.step) - 1; if (S.plan[n]) { S.plan[n].done = true; changed(); return "step " + (n + 1) + " ticked"; } return "there is no step " + a.step; }
       if (t === "ask") { S.question = a.question; S.status = "asking"; changed(); return wait("answer").then(function (x) { S.question = ""; S.status = "working"; changed(); return "the owner answered: " + (x && x.text || "(nothing)"); }); }
       if (t === "finish") {
-        S.phase = "check"; changed();
+        phase("check"); changed();
         var rg = S.repro && S.repro.path && !S.repro.removed ? guardRepro().then(function () { return runRepro("before finishing"); }) : Promise.resolve(null);
         return rg.then(function (rr) {
           if (rr && rr.denied) return "finish waits: the owner did not allow the reproduction to run";
@@ -1517,7 +1560,7 @@ if __name__ == "__main__":
     function loop() {
       if (stopped) return end("stopped", "Stopped");
       if (S.steps >= maxTurns) return end("failed", "Stopped after " + maxTurns + " turns without finishing");
-      S.status = "working"; S.phase = "work"; S.steps++; changed();
+      S.status = "working"; phase("work"); S.steps++; changed();
       return model().then(function (r) {
         if (stopped) return end("stopped", "Stopped");
         if (!r.ok) return end("failed", "The model did not answer: " + r.why);
@@ -1544,7 +1587,7 @@ if __name__ == "__main__":
     function review() {
       var diffs = Object.keys(S.changed).map(function (p) { return S.changed[p]; }).join("\n").slice(0, 7000);
       if (!diffs) return Promise.resolve();
-      S.status = "reviewing"; S.phase = "review"; changed();
+      S.status = "reviewing"; phase("review"); changed();
       return ask("judge", { messages: [{ role: "system", content: "You review a code change for a task. Reply in one line: OK, or CONCERN: what is wrong." }, { role: "user", content: "TASK: " + S.task + "\n\nCHANGE:\n" + diffs }], temperature: 0, max_tokens: 120 }, { timeoutMs: 120000 }).then(function (r) {
         S.review = r.ok ? String(r.text).split("\n")[0].slice(0, 300) : "no review: " + r.why;
         say("review", "Second model's review", S.review, !/^CONCERN/i.test(S.review));
@@ -1555,7 +1598,7 @@ if __name__ == "__main__":
         say("repro", S.repro.removed ? "Removed the reproduction " + S.repro.path : "The reproduction " + S.repro.path + " could not be removed", S.repro.removed ? "Its text is in this log" + (S.repro.state === "passes" ? " and in the card." : ".") : "", !!S.repro.removed);
         S.repro.removed = true; return end(status, note);
       });
-      S.status = status; S.phase = "done"; S.note = note; S.pending = null; S.question = "";
+      S.status = status; S.endedIn = S.phase; phase("done"); S.note = note; S.pending = null; S.question = "";
       if (steps) { try { steps.end(status === "done", note); } catch (e) { } steps = null; }
       /* proof: the project's check passed after the change; without a check, the reproduction passed */
       var checkOk = !!S.check && !!(S.lastCheck && S.lastCheck.ok), reproOk = !!(S.repro && S.repro.state === "passes" && S.repro.path);
@@ -1650,7 +1693,8 @@ if __name__ == "__main__":
     slots = slots || {};
     var h = '<article class="plate stack" id="coderroot"><b>Coder</b>';
     h += '<div class="tools" role="tablist"><button type="button" role="tab" class="' + (P.tab === "project" ? "btn" : "ghost") + '" data-cd-tab="project">Work on a project</button><button type="button" role="tab" class="' + (P.tab === "new" ? "btn" : "ghost") + '" data-cd-tab="new">Write new</button></div>';
-    h += '<section id="cdproject"' + (P.tab === "project" ? "" : " hidden") + '><div id="cdbody" class="stack">' + body() + "</div></section>";
+    h += '<section id="cdproject"' + (P.tab === "project" ? "" : " hidden") + '><div id="cdflow" hidden style="height:300px;border-radius:12px;background:#0b0f1a;overflow:hidden;position:relative" aria-label="The run, live: its phases and what each holds"></div>'
+      + '<div id="cdflowinfo" class="muted" hidden></div><div id="cdbody" class="stack">' + body() + "</div></section>";
     h += '<section id="cdnew"' + (P.tab === "new" ? "" : " hidden") + ">" + (slots.writeNew || '<p class="muted">Code on request is not in this build.</p>') + "</section>";
     return h + "</article>";
   }
@@ -1661,6 +1705,25 @@ if __name__ == "__main__":
     var t = document.createElement("div"); t.innerHTML = body();
     if (b.innerHTML !== t.innerHTML) b.innerHTML = t.innerHTML;
     if (id) { var back = b.querySelector('[data-cd-in="' + id + '"]'); if (back) { back.focus(); try { back.selectionStart = back.selectionEnd = back.value.length; } catch (e) { } } }
+    paintFlow();
+  }
+  /* the molecule: made once per run on the shell's flow (when this app has the shell), then only updated */
+  function paintFlow() {
+    var host = document.getElementById("cdflow"), info = document.getElementById("cdflowinfo"); if (!host) return;
+    var Dk = W.MeridianPage && MeridianPage.need ? MeridianPage.need("shell.deck") : null, st = P.s && P.s.state;
+    if (!st || !Dk || typeof Dk.flow !== "function") { host.hidden = true; return; }
+    host.hidden = false;
+    var spec = flowSpec(st), sig = JSON.stringify(spec);
+    if (P.flowFor !== P.s || !P.flow || !host.firstChild) {
+      host.innerHTML = ""; if (info) info.hidden = true;
+      P.flow = Dk.flow(host, spec, { onPick: function (n) {
+        if (!info) return;
+        if (!n) { info.hidden = true; return; }
+        info.hidden = false; info.innerHTML = "<b>" + E(n.label) + "</b>" + (n.info ? "<pre" + PRE + ">" + E(n.info) + "</pre>" : "");
+      } });
+      P.flowFor = P.s; P.flowSig = sig; return;
+    }
+    if (sig !== P.flowSig) { P.flowSig = sig; P.flow.update(spec); }
   }
   function startRun() {
     if (busy(P.s)) return;
@@ -1703,5 +1766,5 @@ if __name__ == "__main__":
   }
 
   var VERSION = hash(SCRIPT);
-  W.MeridianCoder = { _parseRepro: parseRepro, session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
+  W.MeridianCoder = { _parseRepro: parseRepro, flowSpec: flowSpec, session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
 })(typeof window === "undefined" ? globalThis : window);

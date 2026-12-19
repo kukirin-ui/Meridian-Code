@@ -19,7 +19,7 @@
    Every change to a card goes through MeridianCards and counts at once in every app with the knowledge. The daily merge
    (once a day, nothing new means nothing) runs where the learned library is. Motion off keeps everything still.
 
-   MeridianDeck: open, tray, close, back, card, branch, tree, find, pages, evidence, daily, waiting, review, merged, graph, view */
+   MeridianDeck: open, tray, close, back, card, branch, tree, find, pages, evidence, daily, waiting, review, merged, graph, flow (a run, live), view */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
 MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
 (function (W) {
@@ -615,12 +615,15 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
   }
 
   /* ---------------------------------------------------------------- the live 3D graph */
-  /* data: {nodes: [{id, label, group, color, size, info}], links: [{source, target}]}; opts: {onPick(node), rotate} */
+  /* data: {nodes: [{id, label, group, color, size, info}], links: [{source, target}]}; opts: {onPick(node), rotate}
+     A node may also say active (a slow halo: work is happening there) or dim (not reached yet). opts.flowOnly: the
+     travelling light only on links that say flow (a run's view), not on every link (the tree). flash(a, b): one light
+     from ball a to ball b, once (something just moved from a to b). */
   function graph(host, data, opts) {
     opts = opts || {};
     var cv = el("canvas"); host.appendChild(cv);
     var ctx = cv.getContext("2d"), dpr = Math.min(2, W.devicePixelRatio || 1), Wd = 0, Ht = 0;
-    var N = [], L = [], byId = {}, yaw = 0.4, pitch = -0.25, zoom = 1, spin = opts.rotate !== false && !still(), pick = null, heat = 1, raf = 0, parts = [];
+    var N = [], L = [], byId = {}, yaw = 0.4, pitch = -0.25, zoom = 1, spin = opts.rotate !== false && !still(), pick = null, heat = 1, raf = 0, parts = [], flashes = [];
     function size() { var r = host.getBoundingClientRect(); Wd = r.width; Ht = r.height; cv.width = Wd * dpr; cv.height = Ht * dpr; }
     function set(d) {
       /* a node that was there keeps its place (opening a branch does not reshuffle the tree); a new one starts at its seed
@@ -635,9 +638,9 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
           x: x, y: y, z: z, vx: 0, vy: 0, vz: 0, deg: 0, old: !!o });
       });
       byId = {}; N.forEach(function (n) { byId[n.id] = n; });
-      L = (d.links || []).map(function (l) { return { s: byId[l.source], t: byId[l.target], k: l.kind || "" }; }).filter(function (l) { return l.s && l.t && l.s !== l.t; });
+      L = (d.links || []).map(function (l) { return { s: byId[l.source], t: byId[l.target], k: l.kind || "", f: !!l.flow }; }).filter(function (l) { return l.s && l.t && l.s !== l.t; });
       L.forEach(function (l) { l.s.deg++; l.t.deg++; });
-      parts = still() ? [] : L.slice(0, 160).map(function (l) { return { l: l, p: Math.random(), v: 0.004 + Math.random() * 0.006 }; });
+      parts = still() ? [] : L.filter(function (l) { return !opts.flowOnly || l.f; }).slice(0, 160).map(function (l) { return { l: l, p: Math.random(), v: 0.004 + Math.random() * 0.006 }; });
       var kept = N.length && N.every(function (n) { return n.old || n.raw.seed; }) && Object.keys(was).length > 0;
       heat = kept ? 0.35 : 1; for (var i = 0; i < (kept ? 60 : 220); i++) step();
       if (!kept && N.length) {   /* the tree in the middle of the screen: its centre of mass at the origin */
@@ -731,6 +734,15 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
         o.p += o.v; if (o.p > 1) o.p -= 1; var a = o.l.s._p, b = o.l.t._p, x = a.x + (b.x - a.x) * o.p, y = a.y + (b.y - a.y) * o.p;
         ctx.fillStyle = o.l.s.raw.family || o.l.s.color; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.arc(x, y, 1.6 * (a.f + b.f) / 2, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1;
       });
+      /* flash: one light along a link that just carried something; spent ones are dropped */
+      if (flashes.length) {
+        flashes = flashes.filter(function (o) { return now - o.at < 1100 && byId[o.a.id] === o.a && byId[o.b.id] === o.b; });
+        flashes.forEach(function (o) {
+          var t = (now - o.at) / 900; if (t < 0 || t > 1 || !o.a._p || !o.b._p) return;
+          ctx.globalAlpha = 0.95 * (1 - t * 0.5); ctx.drawImage(sprite(o.a.color, false, true), o.a._p.x + (o.b._p.x - o.a._p.x) * t - 6, o.a._p.y + (o.b._p.y - o.a._p.y) * t - 6, 12, 12);
+        });
+        ctx.globalAlpha = 1;
+      }
       /* a tap sends light from the picked ball along its links, to what it is connected with */
       var pulseOn = pick && pickAt && now - pickAt < 1600 && !still();
       if (pulseOn) {
@@ -753,9 +765,11 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
         if (n.raw.breathe && !still()) r *= 1 + 0.05 * Math.sin(now / 650 + (n.id.length * 1.7));
         p.r = r;
         var far = q && p.f < 0.78 && n !== pick, glow = !dim && (n === pick || nbr[n.id] || (q && r > 6));
-        ctx.globalAlpha = dim ? 0.18 : Math.max(0.35, Math.min(1, p.f));
+        ctx.globalAlpha = dim ? 0.18 : Math.max(0.35, Math.min(1, p.f)) * (n.raw.dim ? 0.45 : 1);
         /* the sprite is the ball (radius S/4) with room for its glow (S/2): drawn at 4r */
         ctx.drawImage(sprite(n.color, far, glow), p.x - 2 * r, p.y - 2 * r, 4 * r, 4 * r);
+        /* active: work is happening here, a slow halo (Motion off: a still one) */
+        if (n.raw.active && !dim) { ctx.globalAlpha = still() ? 0.4 : 0.3 + 0.25 * Math.sin(now / 260); ctx.drawImage(sprite(n.color, false, true), p.x - 3.2 * r, p.y - 3.2 * r, 6.4 * r, 6.4 * r); }
         if (n === pick) { ctx.globalAlpha = 0.35 + 0.25 * Math.sin(now / 220); ctx.drawImage(sprite(n.color, false, true), p.x - 3 * r, p.y - 3 * r, 6 * r, 6 * r); }
         /* a branch's centre: its cards by status, as a small pie over the ball */
         var pie = n.raw.pie;
@@ -780,9 +794,9 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
         if (!dim && (n === pick || (nbr[n.id] && (!n.raw.quiet || nbrN <= 12)) || (!n.raw.quiet && (r > 7.5 || N.length < 40)))) want.push(p);
         ctx.globalAlpha = 1;
       });
-      /* labels last, the most important first (the picked one, its neighbours, then the nearest): one that would cover
+      /* labels last, the most important first (the picked one, its neighbours, the big balls, then the nearest): one that would cover
          another is left out, so nothing is ever written over something else */
-      want.sort(function (a, b) { return (b.n === pick) - (a.n === pick) || (nbr[b.n.id] ? 1 : 0) - (nbr[a.n.id] ? 1 : 0) || b.f - a.f; });
+      want.sort(function (a, b) { return (b.n === pick) - (a.n === pick) || (nbr[b.n.id] ? 1 : 0) - (nbr[a.n.id] ? 1 : 0) || (b.n.raw.top ? 1 : 0) - (a.n.raw.top ? 1 : 0) || b.f - a.f; });
       var boxes = [];
       want.forEach(function (p) {
         var n = p.n, big = n === pick, t = String(n.label).slice(0, 34);
@@ -795,7 +809,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
         ctx.globalAlpha = big ? 1 : 0.88; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(6,8,16,.85)"; ctx.lineJoin = "round";
         ctx.strokeText(t, x, y); ctx.fillStyle = n.raw.top ? (n.raw.family || n.color) : "#eef2f7"; ctx.fillText(t, x, y); ctx.lineWidth = 1; ctx.globalAlpha = 1;
       });
-      if (spin || heat > 0.03 || parts.length || pulseOn || pick || (!still() && N.some(function (n) { return n.raw.breathe || n.raw.orbit > 0; }))) raf = requestAnimationFrame(draw);
+      if (spin || heat > 0.03 || parts.length || flashes.length || pulseOn || pick || (!still() && N.some(function (n) { return n.raw.breathe || n.raw.orbit > 0 || n.raw.active; }))) raf = requestAnimationFrame(draw);
     }
     function kick() { if (!raf) raf = requestAnimationFrame(draw); }
     function select(n) {
@@ -830,7 +844,61 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     function resized() { if (!D.body.contains(cv)) { W.removeEventListener("resize", resized); return; } size(); kick(); }
     W.addEventListener("resize", resized);
     size(); set(data || {}); kick();
-    return { setData: function (d) { set(d); kick(); }, select: function (id) { select(byId[id] || null); }, stop: function () { spin = false; parts = []; heat = 0; }, nodes: function () { return N.length; } };
+    return { setData: function (d) { set(d); kick(); }, select: function (id) { select(byId[id] || null); }, stop: function () { spin = false; parts = []; heat = 0; }, nodes: function () { return N.length; },
+      flash: function (a, b) { if (still() || !byId[a] || !byId[b]) return; flashes.push({ a: byId[a], b: byId[b], at: performance.now() + flashes.length * 90 }); kick(); } };
+  }
+
+  /* ---- a run, drawn as it goes: the knowledge tree's graph with the run's phases as the big balls in a chain and what
+     each phase holds (files, ranked lines, candidates, tests, the card) around it. One view for every engine that runs
+     in phases: the Coder first; the Fixer, Lab and Media hand in the same spec. Lower stations reach it through the
+     page (MeridianPage.need("shell.deck").flow), not by depending on the shell.
+       spec: { phases: [{id, label, kind: "system" | "model", state: "idle" | "active" | "waiting" | "done" | "failed", info}],
+               items:  [{id, phase, label, state: "plain" | "ok" | "bad" | "warm" | "hot" | "wait", info}],
+               links:  [{from, to}] (an item or phase id each: something that went back, such as a new card into the knowledge) }
+       flow(host, spec, {onPick(node)}) -> { update(spec), select(id), stop() }
+     update keeps every ball where it is. A phase that turns active pulls light from its items and from the phase before;
+     a new link sends one light along itself. Teal: the system decided (no model); violet: a model did. Motion off: still. */
+  var FLOWC = { system: "#1D9E75", model: "#7F77DD", plain: "#9aa4b8", ok: "#639922", bad: "#E24B4A", warm: "#EF9F27", hot: "#D85A30", wait: "#f2c94c" };
+  function flowData(spec) {
+    var nodes = [], links = [], ph = (spec && spec.phases) || [], items = ((spec && spec.items) || []).slice(0, 150), has = {};
+    ph.forEach(function (p, i) {
+      var st = p.state || "idle", c = FLOWC[p.kind] || FLOWC.system;
+      has[p.id] = "p:" + p.id;
+      nodes.push({ id: "p:" + p.id, label: p.label || p.id, color: st === "failed" ? FLOWC.bad : st === "waiting" ? FLOWC.wait : c, family: c, top: true,
+        size: st === "active" || st === "waiting" ? 12 : 9, active: st === "active" || st === "waiting", dim: st === "idle", info: p.info || "", seed: i ? "p:" + ph[i - 1].id : null, state: st, kind: p.kind });
+      if (i) links.push({ source: "p:" + ph[i - 1].id, target: "p:" + p.id, flow: st !== "idle" });
+    });
+    var live = {}; ph.forEach(function (p) { live[p.id] = p.state === "active" || p.state === "waiting"; });
+    items.forEach(function (it) {
+      if (!has[it.phase]) return;
+      has[it.id] = has[it.id] || "i:" + it.id;
+      nodes.push({ id: "i:" + it.id, label: it.label || it.id, color: FLOWC[it.state] || FLOWC.plain, size: 4, info: it.info || "", seed: "p:" + it.phase, quiet: items.length > 30, state: it.state || "plain", phase: it.phase });
+      links.push({ source: "i:" + it.id, target: "p:" + it.phase, flow: !!live[it.phase] });
+    });
+    ((spec && spec.links) || []).forEach(function (l) { if (has[l.from] && has[l.to]) links.push({ source: has[l.from], target: has[l.to], flow: true, kind: "back" }); });
+    return { nodes: nodes, links: links };
+  }
+  function flow(host, spec, opts) {
+    opts = opts || {};
+    host.style.position = host.style.position || "relative";
+    var cur = spec || {}, g = graph(host, flowData(cur), { fit: true, sky: false, flowOnly: true, rotate: opts.rotate, onPick: opts.onPick });
+    var cv = host.querySelector("canvas"); if (cv) cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;touch-action:none";
+    function key(l) { return l.from + ">" + l.to; }
+    return {
+      update: function (s) {
+        var was = {}, back = {}; (cur.phases || []).forEach(function (p) { was[p.id] = p.state; }); (cur.links || []).forEach(function (l) { back[key(l)] = 1; });
+        cur = s || {}; var d = flowData(cur); g.setData(d);
+        var ph = cur.phases || [];
+        ph.forEach(function (p, i) {
+          var on = p.state === "active" || p.state === "waiting";
+          if (!on || was[p.id] === "active" || was[p.id] === "waiting") return;
+          if (i) g.flash("p:" + ph[i - 1].id, "p:" + p.id);
+          (cur.items || []).forEach(function (it) { if (it.phase === p.id) g.flash("i:" + it.id, "p:" + p.id); });
+        });
+        d.links.forEach(function (l) { if (l.kind !== "back") return; var f = l.source.slice(2), t = l.target.slice(2); if (!back[f + ">" + t]) g.flash(l.source, l.target); });
+      },
+      select: function (id) { g.select(id); }, stop: function () { g.stop(); }, data: function () { return flowData(cur); }
+    };
   }
 
   function view(title, data, opts) {
@@ -1853,5 +1921,5 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
   }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", start); else start();
 
-  W.MeridianDeck = { open: open, tray: tray, close: close, back: back, card: cardSheet, branch: branchSheet, tree: knowledgeMap, pulse: pulseView, ask: askChat, go: goPage, why: whyFailed, crash: crashSheet, command: command, cardFromText: cardFromText, correctFromText: correctFromText, find: findCard, pages: pagesSheet, evidence: evidence, recorder: recorder, journal: function () { return journalEvents(journalLines()); }, daily: daily, waiting: waiting, review: review, merged: mergedSheet, graph: graph, view: view, jobs: jobs, discover: discover, lift: lift, adopt: adopt, dock: function () { return dock; } };
+  W.MeridianDeck = { open: open, tray: tray, close: close, back: back, card: cardSheet, branch: branchSheet, tree: knowledgeMap, pulse: pulseView, ask: askChat, go: goPage, why: whyFailed, crash: crashSheet, command: command, cardFromText: cardFromText, correctFromText: correctFromText, find: findCard, pages: pagesSheet, evidence: evidence, recorder: recorder, journal: function () { return journalEvents(journalLines()); }, daily: daily, waiting: waiting, review: review, merged: mergedSheet, graph: graph, flow: flow, flowData: flowData, view: view, jobs: jobs, discover: discover, lift: lift, adopt: adopt, dock: function () { return dock; } };
 })(window);
