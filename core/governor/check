@@ -1,4 +1,0 @@
-#!/bin/sh
-# governor check: start | ready | alive
-echo "READY governor: tested (gradle :core:governor:test)"
-exit 0

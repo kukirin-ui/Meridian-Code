@@ -3,7 +3,7 @@
 The `core/` area contains the shared services owned by Meridian Core. It is one part of the Core Android app, not the complete app: the application entry point and screen live in `front/core/`, while the app manifest composes this area with the stations listed in `front/core/station.json`.
 
 <!-- INVENTORY-BEGIN (tools/gen/genstations.py writes this block) -->
-10 stations: 9 built, 1 merged. The full list with evidence is in docs/INVENTORY.md.
+7 stations: 6 built, 1 merged. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
 ## Current composition

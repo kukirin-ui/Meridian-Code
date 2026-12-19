@@ -39,10 +39,7 @@
   "hardware/battery",
   "library/learn-export",
   "update/setup",
-  "fixer/checks",
-  "core/board",
-  "core/journal",
-  "core/governor"
+  "fixer/checks"
  ],
  "web_after": [
   "steps",

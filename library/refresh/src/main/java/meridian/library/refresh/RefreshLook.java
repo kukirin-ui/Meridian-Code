@@ -2,7 +2,7 @@ package meridian.library.refresh;
 
 import java.util.ArrayList;
 import java.util.List;
-import meridian.core.board.Fact;
+import meridian.checks.pulse.Fact;
 
 /**
  * What the Board is told about what Aurora can know: how many manual and release cards this Core carries, and how many

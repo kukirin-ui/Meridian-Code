@@ -12,7 +12,7 @@
   "core/settings",
   "core/work",
   "bus/ports",
-  "core/board"
+  "care/pulse"
  ],
  "runs": "on-demand",
  "every_min": 0,

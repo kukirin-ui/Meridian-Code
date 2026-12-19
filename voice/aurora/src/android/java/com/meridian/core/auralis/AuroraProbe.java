@@ -5,8 +5,8 @@ import android.content.pm.PackageManager;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
-import meridian.core.board.Fact;
-import meridian.core.board.Probe;
+import meridian.checks.pulse.Fact;
+import meridian.checks.pulse.Probe;
 import meridian.voice.aurora.AuroraLook;
 
 /**

@@ -4,8 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
-import meridian.core.board.Board;
-import meridian.core.board.Fact;
+import meridian.checks.pulse.Board;
+import meridian.checks.pulse.Fact;
 import org.junit.Test;
 
 public class RefreshLookTest {

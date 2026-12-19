@@ -145,7 +145,7 @@ public final class Maintenance {
             } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         f.pulse = nodes;
-        try { com.meridian.core.board.CoreBoard.state(c, null, false); f.board = com.meridian.core.board.CoreBoard.facts(c); }
+        try { com.meridian.core.pulse.CoreBoard.state(c, null, false); f.board = com.meridian.core.pulse.CoreBoard.facts(c); }
         catch (Throwable e) { android.util.Log.w("care.maintenance", "the Board was not read", e); }
         return f;
     }

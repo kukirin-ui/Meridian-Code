@@ -11,7 +11,7 @@ import java.util.concurrent.Callable;
 
 import meridian.kernel.db.Db;
 
-/** kernel/db's Db on the framework's SQLite (Core's port database, family-data.db; the Journal, core/journal). */
+/** kernel/db's Db on the framework's SQLite (Core's port database, family-data.db; the Journal, core/ledger). */
 public final class FrameworkDb implements Db {
     private final SQLiteDatabase d;
     public FrameworkDb(SQLiteDatabase d) { this.d = d; }

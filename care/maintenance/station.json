@@ -19,8 +19,7 @@
   "care/survival",
   "library/learn-export",
   "care/health",
-  "update/setup",
-  "core/board"
+  "update/setup"
  ],
  "runs": "on-demand",
  "every_min": 0,

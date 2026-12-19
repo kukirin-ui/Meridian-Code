@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Every part that can break has a probe for the Board (core/board): a class that looks at reality and reports its facts.
+"""Every part that can break has a probe for the Board (care/pulse): a class that looks at reality and reports its facts.
 
     python3 tools/check/probes.py --check   a probe is a real class of its station; no breakable station is without one
                                             unless it is on the waiting list, and the list only shrinks
     python3 tools/check/probes.py --list    write the waiting list again (only to take stations off it)
 
 A station names its probe in station.json ("probe": the class). The class lives in the station's own code, implements
-meridian.core.board.Probe, says the station's id as its owner, and the station waits for core/board ("after").
-Breakable = kind service, store or endpoint. The waiting list is core/board/conf/no-probe-yet.json.
+meridian.checks.pulse.Probe, says the station's id as its owner, and the station waits for care/pulse ("after").
+Breakable = kind service, store or endpoint. The waiting list is care/pulse/conf/no-probe-yet.json.
 """
 import glob, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-WAITING = os.path.join(ROOT, "core", "board", "conf", "no-probe-yet.json")
+WAITING = os.path.join(ROOT, "care", "pulse", "conf", "no-probe-yet.json")
 BREAKABLE = ("service", "store", "endpoint")
-NOT_ITSELF = ("core/board",)
+NOT_ITSELF = ("care/pulse",)
 
 
 def stations():
@@ -38,11 +38,11 @@ def problems(st):
                 continue
             text = open(found[0], encoding="utf-8").read()
             if not re.search(r"\bimplements\s+(meridian\.core\.board\.)?Probe\b", text):
-                errs.append(sid + ": " + p + " does not implement meridian.core.board.Probe")
+                errs.append(sid + ": " + p + " does not implement meridian.checks.pulse.Probe")
             if not re.search(r'owner\(\)\s*\{\s*return\s*"' + re.escape(sid) + '"', text):
                 errs.append(sid + ": " + p + " must say owner() is \"" + sid + "\"")
-            if "core/board" not in (d.get("after") or []):
-                errs.append(sid + ": it has a probe, so it waits for core/board (\"after\")")
+            if "care/pulse" not in (d.get("after") or []):
+                errs.append(sid + ": it has a probe, so it waits for care/pulse (\"after\")")
         elif d.get("kind") in BREAKABLE and sid not in NOT_ITSELF:
             needs.append(sid)
     return errs, sorted(needs)
@@ -66,7 +66,7 @@ def main():
         return
     listed = json.load(open(WAITING, encoding="utf-8"))["stations"] if os.path.exists(WAITING) else []
     for s in needs:
-        if s not in listed: errs.append(s + ": it can break and has no probe for the Board (station.json \"probe\"); see core/board/CONTEXT.md")
+        if s not in listed: errs.append(s + ": it can break and has no probe for the Board (station.json \"probe\"); see care/pulse/CONTEXT.md")
     for s in listed:
         if s not in st: errs.append(s + " is on the probe waiting list and is no station: python3 tools/check/probes.py --list")
         elif s not in needs: errs.append(s + " has its probe (or cannot break): take it off the waiting list with python3 tools/check/probes.py --list")

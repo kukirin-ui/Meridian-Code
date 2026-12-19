@@ -13,7 +13,7 @@
   "voice/wake",
   "third/sherpa-onnx",
   "kernel/rust",
-  "core/board"
+  "care/pulse"
  ],
  "web_after": [
   "kernel/page",
