@@ -78,6 +78,10 @@ def check(path, data=None, also=()):
         if n not in ANDROID_LIBS and n not in also:
             errs.append("%s: needs %s, which is not one of Android's own libraries (a Termux library?)" % (path, n))
     for p in paths:
+        # $ORIGIN is the library's own folder, the APK's lib/arm64-v8a: prebuilt libraries (sherpa-onnx's onnxruntime)
+        # carry it, and it looks nowhere else. Any other directory (Termux's above all) is refused.
+        if all(d in ("$ORIGIN", "${ORIGIN}") for d in p.split(":")):
+            continue
         errs.append("%s: carries a run path (%s); an app's library must not look outside the APK" % (path, p))
     return errs
 
