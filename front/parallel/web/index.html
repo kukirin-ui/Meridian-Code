@@ -2105,7 +2105,7 @@ function firstConnectHtml() {
   let h = '<button class="ghost" type="button" id="sheetback">' + esc(t("back")) + '</button>';
   h += '<article class="plate stack fcplate"><h2>' + esc(t("fcTitle")) + '</h2>';
   if (st === "missing") {
-    h += '<p class="muted">' + esc(t("fcMissing")) + '</p><button class="btn" type="button" data-open="https://f-droid.org/packages/com.termux/">' + esc(t("getTermux")) + '</button>';
+    h += '<p class="muted">' + esc(t("fcMissing")) + '</p><button class="btn" type="button" data-get-termux="1">' + esc(t("getTermux")) + '</button>';
     return h + '</article>';
   }
   h += '<p class="muted">' + esc(t("fcBody")) + '</p>';
@@ -2149,6 +2149,11 @@ function paintFirstConnect() {
   const again = document.getElementById("fcagain");
   if (again) again.onclick = function () { if (termuxLinkedNow()) firstConnectLinked(); else { firstConn.step = "waiting"; paintFirstConnect(); firstConnectPoll(); } };
   el.querySelectorAll("[data-open]").forEach(function (b) { b.onclick = function () { try { MeridianPhone.open(b.getAttribute("data-open")); } catch (e) {} }; });
+  el.querySelectorAll("[data-get-termux]").forEach(function (b) {
+    b.onclick = function () {
+      openGetTermux();
+    };
+  });
 }
 function openFirstConnect() {
   let installed = true;
@@ -2221,7 +2226,7 @@ function termuxLinkCard() {
   html += '<div><span class="healthpill' + (linkBad(st) ? " bad" : "") + '" id="termuxpill" role="status">' + esc(label) + '</span></div>';
   if (whyKey) html += '<p class="muted" id="termuxwhy">' + esc(t(whyKey)) + '</p>';
   html += '<div class="tools">';
-  if (st === "missing") html += '<button class="btn" type="button" data-open="https://f-droid.org/packages/com.termux/">' + esc(t("getTermux")) + '</button>';
+  if (st === "missing") html += '<button class="btn" type="button" data-get-termux="1">' + esc(t("getTermux")) + '</button>';
   else if (st === "permission") html += '<button class="btn" type="button" data-termuxfix="permission">' + esc(t("allowTermuxPerm")) + '</button>';
   else if (st === "asleep") html += '<button class="btn" type="button" id="linkopen">' + "Open Termux" + '</button>';
   else if (!ok) html += '<button class="btn" type="button" data-termuxfix="external">' + esc(t("fixTermux")) + '</button>';
@@ -2272,10 +2277,29 @@ function bindTermuxFix(root) {
   const open = document.getElementById("linkopen");
   if (open) open.onclick = function () { try { MeridianPhone.openTermux(); } catch (e) {} };
   (root || document).querySelectorAll("#termuxlink [data-open]").forEach(function (b) { b.onclick = function () { try { MeridianPhone.open(b.getAttribute("data-open")); } catch (e) {} }; });
+  (root || document).querySelectorAll("[data-get-termux]").forEach(function (b) {
+    b.onclick = function () {
+      openGetTermux();
+    };
+  });
+
 }
 // Pinch to zoom, like Termux. Over a terminal or command output, two fingers change the font size.
 // Elsewhere inside the window, two fingers zoom the page content. The bottom bar never zooms.
 // Sizes are remembered per screen. One finger still scrolls; nothing happens until a second finger lands.
+
+function openGetTermux() {
+  var corePkg = "com.meridian.core";
+  var hasCore = false;
+  try { hasCore = !!(window.MeridianPhone && MeridianPhone.appInstalled && MeridianPhone.appInstalled(corePkg)); } catch (e) {}
+  if (hasCore && window.MeridianDeck && MeridianDeck.go) {
+    MeridianDeck.go("core", "setup");
+    return "core-setup";
+  } else {
+    try { MeridianPhone.open("https://f-droid.org/packages/com.termux/"); } catch (e) {}
+    return "fdroid";
+  }
+}
 const ZOOM_TERM_MIN = 8, ZOOM_TERM_MAX = 32, ZOOM_PAGE_MIN = 0.65, ZOOM_PAGE_MAX = 2, ZOOM_PAGE_START = 0.8;
 function zoomIsSettings() { return view === "settings" || view === "support" || (view === "tools" && (more === "about" || more === "privacy" || more === "docs")); }
 function zoomIsMain() { return view === "home" || view === "labs" || view === "media" || view === "coder" || view === "diagnose" || view === "debug" || view === "build" || view === "plan" || view === "files" || (view === "tools" && (more === "menu" || !more)); }

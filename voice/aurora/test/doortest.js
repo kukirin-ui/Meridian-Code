@@ -55,6 +55,11 @@ function core(available) {
   ok(!R("draw an icon for my apk") && !R("what is an apk file") && !R("explain what ./configure does") && rt("run ./build.sh and fix what fails") === "coder", "apk and ./ are words unless the request makes or works on them");
   ok(D._smalltalk("hvala!") && D._smalltalk("good morning aurora") && !D._smalltalk("python thing that sorts my camera pics into folders per month"), "small talk is Chat's by rule");
   ok(rt("Segmentation fault (core dumped)") === "fixer" && rt("Aborted (core dumped)") === "fixer" && rt("segmentation fault") === "fixer" && !R("what is a segmentation fault"), "the shell's crash line, pasted alone, is the Fixer's");
+  /* ROUTER-REVIEW 14: code with its error, asked as a question, goes to the Fixer; a plain question without code stays Chat */
+  ok(rt("zašto mi javlja undefined is not a function kod arr.mapp(x => x)") === "fixer" && rt("why does this say is not a function for arr.map(x => x)") === "fixer" && rt("Cannot read properties of undefined (reading 'length') in my code: console.log(obj.length)") === "fixer",
+    "a question that carries code and its JS error goes to the Fixer (ROUTER-REVIEW 14)");
+  ok(rt("what does undefined mean in JavaScript") === undefined && rt("zašto je undefined u javascriptu") === undefined && rt("explain what is not a function means") === undefined,
+    "a plain question without code stays Chat, even if it mentions the words (ROUTER-REVIEW 14)");
   ok(D._smalltalk("thanks a lot") && D._smalltalk("lol") && D._smalltalk("👍") && D._smalltalk("ok cool") && !D._smalltalk("👍 now make it blue"), "thanks, a laugh and emoji alone are small talk too (ROUTER-REVIEW 15)");
   ok(rt("što piše na example.com/upute") === "web" && D.wantsWork("želim aplikaciju koja broji korake"), "a word that starts or ends with a Croatian letter counts (ROUTER-REVIEW 13)");
   const before0 = embedCalls;

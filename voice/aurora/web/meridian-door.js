@@ -311,7 +311,7 @@
   function wantsWork(text) { var t = String(text || ""); return WORK.test(t) || /https?:\/\/|(^|\s)(~\/|\/sdcard\/|\/storage\/)|Traceback|\bapk\b/i.test(t); }
   /* thanks, a laugh, or only emoji ("👍") wake nothing either (ROUTER-REVIEW 15) */
   function smalltalk(t) { return t.length <= 40 && (SMALL.test(t) || /^[\p{Extended_Pictographic}\u200d\ufe0f\s!.]+$/u.test(t)); }
-  function plainQuestion(t) { return ASK.test(t) && !WORK.test(t); }
+  function plainQuestion(t) { return ASK.test(t) && !WORK.test(t) && !CODEISH.test(t); } /* a question that holds code is not plain (ROUTER-REVIEW 14) */
   function noLinks(t) { return String(t).replace(LINK, " ").replace(/\s+/g, " ").trim(); }
   /* a pasted error, one line or many: the Fixer's whole purpose (ROUTER-REVIEW 2) */
   function pastedError(t) {
@@ -319,6 +319,7 @@
     if (/\b[A-Z][A-Za-z]*(Error|Exception)\b/.test(t) && (/\b[A-Z][A-Za-z]*(Error|Exception)\b\s*[:(]/.test(t) || /\b(throws?|threw|raises?|raised|got|getting|gives?|baca|dobivam|dobijem|javlja)\s+(an?\s+)?[A-Z][A-Za-z]*(Error|Exception)\b/i.test(t) || /\n/.test(t) || CODEISH.test(t))) return true;
     /* the shell's own line, pasted alone: "Segmentation fault (core dumped)" */
     if (/^\s*(segmentation fault|bus error|aborted|illegal instruction)( \(core dumped\))?\s*$/im.test(t) || /\(core dumped\)/i.test(t)) return true;
+    if (/\b(is not a function|is not defined|Cannot read propert(?:y|ies)|undefined is not|null is not|is not a constructor|has no method|is not an object)\b/i.test(t) && CODEISH.test(t)) return true; /* JS runtime messages with code (ROUTER-REVIEW 14) */
     return /\b(segmentation fault|segfault|core dumped|undefined reference|bus error|stack smashing)\b/i.test(t) && (CODEISH.test(t) || /\n/.test(t) || /\b(when i run|while running|kad pokrenem|kada pokrenem)\b/i.test(t));
   }
   var EDGE = function (words) { return new RegExp("(?<![\\p{L}\\p{N}_])(?:" + words + ")(?![\\p{L}\\p{N}_])", "iu"); };
