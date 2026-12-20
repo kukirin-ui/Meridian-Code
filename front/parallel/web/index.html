@@ -1030,6 +1030,7 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 <script src="meridian-pulse.js"></script>
 <script src="meridian-deck.js"></script>
 <script src="meridian-qa.js"></script>
+<script src="parallel-qa.js"></script>
 <script src="meridian-mem.js"></script>
 <script src="meridian-room.js"></script>
 <script src="meridian-door.js"></script>
@@ -8208,7 +8209,7 @@ familyRunCheck();
      turn back into checks by themselves */
   var dgRecheckAt = 0;
   function dgRecheck() {
-    var rec = dg.rec; if (!rec || dg.phase || !MD.recheck || Date.now() - dgRecheckAt < 5000) return;
+    var rec = dg.rec; if (!rec || !Array.isArray(rec.fixes) || dg.phase || !MD.recheck || Date.now() - dgRecheckAt < 5000) return;   /* a diagnosis (kind mbd) has no fix ladder */
     if (!rec.fixes.some(function (f) { return f.guard === "unknown"; })) return;
     dgRecheckAt = Date.now(); rec.fixes.forEach(function (f) { if (f.guard === "unknown") MD.recheck(f); });
   }

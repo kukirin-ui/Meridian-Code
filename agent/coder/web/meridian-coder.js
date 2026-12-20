@@ -59,6 +59,7 @@
        env = { job(cmd, maxMs) -> Promise<{out, code}>, ask(job, body, opts) -> Promise<{ok, text, why}>, cards(task),
                ctx(), answer(n), rank(failed, passed, totalFailed), outcome(o), learn(card) }
              (the page's own by default; tests hand in stand-ins)
+     MeridianCoder.pageEnv()   the page's own env, for a caller that changes one part (Self-Test: no learning, no outcome)
      MeridianCoder.parse(text) -> { tool, args } or { error }
      MeridianCoder.html(slots), MeridianCoder.wire(root)   the page
      MeridianCoder.SCRIPT   coder.py, installed to ~/.meridian/cache/agent-coder/ when missing or changed */
@@ -2351,5 +2352,5 @@ if __name__ == "__main__":
   }
   /* the overnight feed hands generated broken projects to a session (fixer/autofeed, coder: true) */
   if (W.MeridianPage && MeridianPage.provide) MeridianPage.provide("coder", function () { return W.MeridianCoder; });
-  W.MeridianCoder = { prefill: prefill, _parseRepro: parseRepro, _wrongReason: wrongReason, _parsePatch: parsePatch, _rankedMap: rankedMap, flowSpec: flowSpec, session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
+  W.MeridianCoder = { prefill: prefill, pageEnv: pageEnv, _parseRepro: parseRepro, _wrongReason: wrongReason, _parsePatch: parsePatch, _rankedMap: rankedMap, flowSpec: flowSpec, session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
 })(typeof window === "undefined" ? globalThis : window);

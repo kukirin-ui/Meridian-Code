@@ -65,6 +65,8 @@ public final class SelfTest {
          * - ns.put NS KEY VALUE, ns.get NS KEY (VALUE, empty when missing), ns.del NS KEY: Core's data namespaces
          * - inventory: one line per part setup installs, "id TAB state TAB words" (state ok when it is in place)
          * - installed PKG: INSTALLED 1 or 0
+         * - project.make, project.check, project.remove: the test project PROJECT in Termux (its files PROJECT_FILES),
+         *   made, its check run (EXIT, OUT), removed with its folder; GONE 1 once it is gone
          */
         default Answer core(String what, String... args) { return new Answer(127, "", "Core does not answer " + what + " here"); }
         /**
@@ -198,6 +200,17 @@ public final class SelfTest {
     /** the test namespace: everything the run writes to Core's data goes here and is deleted again */
     public static final String TEST_NS = "selftest.lib";
     public static final int EMBED_PORT = 8084;
+    /** Self-Test's own project for the Coder and Aurora: made by the run in Termux, removed after (made and removed) */
+    public static final String PROJECT = "~/selftest/calc", PROJECT_CHECK = "python3 test_calc.py";
+    /** its files: a parser with one wrong name, the check that fails because of it, the notes that name the check */
+    public static final String[][] PROJECT_FILES = {
+        { "calc.py", "def parse(text):\n    \"\"\"The sum of the numbers in a text like '1 + 2 + 3'.\"\"\"\n    parts = [p.strip() for p in text.split(\"+\")]\n    return sum(int(p) for p in partz)\n" },
+        { "test_calc.py", "from calc import parse\n\n\ndef test_parse():\n    assert parse(\"1 + 2 + 3\") == 6\n\n\nif __name__ == \"__main__\":\n    test_parse()\n    print(\"ok\")\n" },
+        { "MERIDIAN.md", "# calc\nSelf-Test's fixed project: parse adds the numbers in a text. Made and removed by Self-Test.\nCheck: " + "python3 test_calc.py" + "\n" } };
+    /** the Fixer's fixed broken snippet: one wrong name; a template repairs it, the Sandbox proves it */
+    public static final String SNIPPET = "def total(xs):\n    s = 0\n    for x in xs:\n        s += x\n    return s\n\nprint(totl([1, 2, 3]))\n";
+    static final long CODER_MS = 180_000, FIXER_MS = 120_000;
+
     /** the run pauses below this battery level, or when Core reads the phone as hot */
     public static final int LOW_BATTERY = 20, HOT_THERMAL = 3;   /* PowerManager.THERMAL_STATUS_SEVERE */
     public static final double HOT_C = 45.0;
@@ -225,7 +238,25 @@ public final class SelfTest {
                 new Step("embed.near", "embedNear", "two near sentences are nearer than a far one", 0, String.valueOf(EMBED_PORT))),
             new Part("Knowledge", "com.meridian.core",
                 new Step("know.card", "nsCard", "a test card is written to " + TEST_NS + ", read back and deleted", 0).quick())));
-        for (Part p : first()) if (!p.name.equals("Core")) { for (Step s : p.steps) s.quick(); all.add(p); }
+        for (Part p : first()) if (p.name.equals("Chat")) { for (Step s : p.steps) s.quick(); all.add(p); }
+        all.add(new Part("Fixer", PARALLEL,
+            new Step("fixer.open", "launch", "Parallel opens", 0, PARALLEL).quick(),
+            new Step("fixer.diagnose", "hook", "Diagnose writes its report for a fixed error", 90_000, "parallel", "fixer.diagnose", BROKEN).quick(),
+            new Step("fixer.template", "hook", "a fixed broken snippet is repaired by a template and the Sandbox proves it (no model)", FIXER_MS, "parallel", "fixer.template", SNIPPET)));
+        all.add(new Part("Coder", PARALLEL,
+            new Step("coder.project", "projectMake", "a small project with a failing check is made in " + PROJECT, 0).quick(),
+            new Step("coder.open", "launch", "Parallel opens", 0, PARALLEL).quick(),
+            new Step("coder.fix", "hook", "the Coder fixes it (learned fixes or the model) and the check passes; Undo puts it back", CODER_MS, "parallel", "coder.fix", PROJECT).quick(),
+            new Step("coder.undone", "projectCheck", "after Undo the project's check fails again, as it did before", 0).quick(),
+            new Step("coder.clean", "projectRemove", "the project is removed", 0).quick()));
+        all.add(new Part("Labs", PARALLEL,
+            new Step("labs.open", "launch", "Parallel opens", 0, PARALLEL).quick(),
+            new Step("labs.phone", "hook", "the Test tab's read-only phone checks run", 90_000, "parallel", "labs.phone", "").quick(),
+            new Step("labs.avf", "hook", "the Android VM tab reads this phone's AVF support", 0, "parallel", "labs.avf", "")));
+        all.add(new Part("Media", PARALLEL,
+            new Step("media.open", "launch", "Parallel opens", 0, PARALLEL).quick(),
+            new Step("media.disc", "hook", "the ready picture Disc renders and the model-free picture check passes for it", 0, "parallel", "media.disc", "").quick(),
+            new Step("media.colour", "hook", "a scene with a named colour passes the check and one missing that colour fails it (both expected)", 0, "parallel", "media.colour", "")));
         all.add(new Part("Setup", "com.meridian.core",
             new Step("setup.inventory", "inventory", "every part setup installs is in place in Termux", 0).quick()));
         if (size == Size.FULL) return all;
@@ -257,7 +288,7 @@ public final class SelfTest {
                 new Step("fixer.box", "tap", "Diagnose's input box is on screen and takes a tap", 20000, "id:dgin", "has:the error text it printed"),
                 new Step("fixer.type", "type", "the broken line is typed", 0, BROKEN),
                 new Step("fixer.go", "tap", "Diagnose is tapped", 10000, "id:dggo", "text:Diagnose"),
-                new Step("fixer.report", "wait", "Diagnose shows its report", 90000, "PARALLEL (DIAGNOSTIC|CODE CHECK) #")));
+                new Step("fixer.report", "wait", "Diagnose shows its report", 90000, "PARALLEL (DIAGNOSIS|DIAGNOSTIC|CODE CHECK) #")));
     }
 
     /* ------------------------------------------------------------------ one run */
@@ -301,8 +332,8 @@ public final class SelfTest {
                 if (stop != null) { for (Step s : p.steps) keep(p, s, Verdict.SKIPPED, stop, 0); continue; }
                 String skipRest = null;
                 for (Step s : p.steps) {
-                    if (stop == null && skipRest == null && !"helper".equals(s.kind)) { String why = guard(); if (why != null) stop = "not run: the run stopped while paused (" + why + ")"; }
-                    if (stop != null || skipRest != null) { keep(p, s, Verdict.SKIPPED, stop != null ? stop : skipRest, 0); continue; }
+                    if (stop == null && skipRest == null && !"helper".equals(s.kind) && !ALWAYS.contains(s.kind)) { String why = guard(); if (why != null) stop = "not run: the run stopped while paused (" + why + ")"; }
+                    if ((stop != null || skipRest != null) && !ALWAYS.contains(s.kind)) { keep(p, s, Verdict.SKIPPED, stop != null ? stop : skipRest, 0); continue; }
                     long t0 = d.now();
                     String[] o;
                     try { o = act(s); } catch (RuntimeException e) { o = new String[] { "FAIL", "the step threw " + e.getClass().getSimpleName() + ": " + e.getMessage() }; }
@@ -439,6 +470,9 @@ public final class SelfTest {
             case "embedSize": return embedSize(Integer.parseInt(s.values[0]));
             case "embedNear": return embedNear(Integer.parseInt(s.values[0]));
             case "nsCard": return nsCard();
+            case "projectMake": return projectMake();
+            case "projectCheck": return projectCheck();
+            case "projectRemove": return projectRemove();
             case "inventory": return inventory();
             default: return fail("unknown step kind " + s.kind);
         }
@@ -625,6 +659,29 @@ public final class SelfTest {
     }
     private String whatIsOn = "";
 
+    /** the test project, made in Termux by Core; its check fails before the Coder runs */
+    private String[] projectMake() {
+        Answer a = d.core("project.make");
+        if (!a.ok()) return blocked("Termux did not make the test project: " + tail(a.err, 200) + ". To unblock: open Termux once and allow Core to run commands in it (Core › Setup).");
+        made("the test project " + PROJECT);
+        Answer c = d.core("project.check");
+        String exit = field(c.out, "EXIT");
+        if ("0".equals(exit)) return fail("the project's check already passes before any change, so it proves nothing: " + tail(field(c.out, "OUT"), 200));
+        if (exit.isEmpty() || "127".equals(exit)) return blocked("its check could not run (" + tail(field(c.out, "OUT"), 160) + "). To unblock: install Python in Termux (pkg install python), then run again.");
+        return ok("made; its check fails as it should (exit " + exit + ")");
+    }
+    private String[] projectCheck() {
+        Answer c = d.core("project.check");
+        String exit = field(c.out, "EXIT");
+        return !exit.isEmpty() && !"0".equals(exit) ? ok("the check fails again (exit " + exit + "): Undo put the code back") : fail("the check " + (exit.isEmpty() ? "did not run" : "passes") + " after Undo: " + tail(field(c.out, "OUT"), 200));
+    }
+    private String[] projectRemove() {
+        if (!made.contains("the test project " + PROJECT)) return skipped("there is no test project to remove");
+        Answer a = d.core("project.remove");
+        if (a.ok() && "1".equals(field(a.out, "GONE"))) { removed("the test project " + PROJECT + " (removed with its folder)"); return ok("removed, checked gone"); }
+        return fail("the test project could not be removed: " + tail(a.err.isEmpty() ? a.out : a.err, 200));
+    }
+
     private void made(String what) { made.add(what); }
     private void removed(String what) { removed.add(what); }
 
@@ -642,8 +699,10 @@ public final class SelfTest {
 
     private String dump() { Answer a = d.op("qa.dump"); return a.ok() ? a.out : ""; }
 
+    /** clean-up steps: they run even when their part failed, was blocked or the run stopped, so nothing is left behind */
+    static final Set<String> ALWAYS = new LinkedHashSet<>(Arrays.asList("projectRemove"));
     /** checks that stand alone: one blocked or failed does not skip the others of its part (each port, each embedding check) */
-    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "inventory"));
+    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "inventory", "projectRemove"));
     static final Set<String> PAGE_STEPS = new LinkedHashSet<>(Arrays.asList("tap", "tapIf", "send", "answer", "wait"));
 
     /** a step's evidence, before anything else changes the screen: the dump, a screenshot, the app's log, then (after a

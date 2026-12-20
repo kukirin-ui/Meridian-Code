@@ -40,12 +40,17 @@
     var c = Object.prototype.hasOwnProperty.call(checks, name) ? checks[name] : null;
     if (!c) return Promise.resolve(say(id, name, { ok: false, said: "refused: " + APP + " has no check named " + name.slice(0, 40) }, t0));
     busy[id] = true;
+    return exec(c, arg).then(function (r) { delete busy[id]; return say(id, name, r, t0); });
+  }
+
+  /* one check, within its time limit: always settles, with {ok, said} or {blocked, said} */
+  function exec(c, arg) {
     return new Promise(function (done) {
-      var over = false, timer = setTimeout(function () { over = true; done(say(id, name, { ok: false, said: "no result within " + Math.round(c.ms / 1000) + " s" }, t0)); }, c.ms);
-      function end(r) { if (over) return; clearTimeout(timer); done(say(id, name, r && typeof r === "object" ? r : { ok: false, said: "the check gave no result" }, t0)); }
+      var over = false, timer = setTimeout(function () { over = true; done({ ok: false, said: "no result within " + Math.round(c.ms / 1000) + " s" }); }, c.ms);
+      function end(r) { if (over) return; clearTimeout(timer); done(r && typeof r === "object" ? r : { ok: false, said: "the check gave no result" }); }
       try { Promise.resolve(c.fn(arg)).then(end, function (e) { end({ ok: false, said: "the check threw: " + String(e && e.message || e).slice(0, 300) }); }); }
       catch (e) { end({ ok: false, said: "the check threw: " + String(e && e.message || e).slice(0, 300) }); }
-    }).then(function (a) { delete busy[id]; return a; });
+    });
   }
 
   /* every qa message in this app's inbox, oldest first, while the page is in front */
@@ -63,6 +68,8 @@
     scan();
   }
 
-  W.MeridianQA = { add: add, scan: scan, handle: handle, names: function () { return Object.keys(checks).sort(); } };
+  /* run a registered check here, without the bus (the app's own tests, a person trying it from the console) */
+  function run(name, arg) { var c = Object.prototype.hasOwnProperty.call(checks, name) ? checks[name] : null; return c ? exec(c, typeof arg === "string" ? arg : "") : Promise.resolve({ ok: false, said: "refused: no check named " + name }); }
+  W.MeridianQA = { add: add, scan: scan, handle: handle, run: run, names: function () { return Object.keys(checks).sort(); } };
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", start); else start();
 })();

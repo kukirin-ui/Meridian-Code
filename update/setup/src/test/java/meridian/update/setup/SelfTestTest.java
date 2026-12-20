@@ -188,7 +188,7 @@ public class SelfTestTest {
         final java.util.Map<Integer, String> models = new java.util.HashMap<>(), health = new java.util.HashMap<>();
         final java.util.Set<Integer> refuse = new java.util.HashSet<>(), missing = new java.util.HashSet<>(), evictFor = new java.util.HashSet<>();
         final java.util.Map<String, String> ns = new java.util.HashMap<>();
-        boolean delWorks = true, farIsNear = false; int indexDim = 4;
+        boolean delWorks = true, farIsNear = false, projectThere = false, fixed = false, removeWorks = true; int indexDim = 4;
         String inventory = "bin:llama-server\tok\tllama.cpp's server\npkg:nodejs\tok\tNode.js\nmodel:embedding\tok\tthe embedding model\n";
         final List<String> core = new ArrayList<>(), hooks = new ArrayList<>();
         final java.util.Set<String> absent = new java.util.HashSet<>(), silent = new java.util.HashSet<>();
@@ -236,6 +236,9 @@ public class SelfTestTest {
                 case "ns.get": return ok("VALUE=" + ns.getOrDefault(a[0] + "/" + a[1], "") + "\n");
                 case "ns.del": if (delWorks) ns.remove(a[0] + "/" + a[1]); return ok("");
                 case "inventory": return ok(inventory);
+                case "project.make": projectThere = true; fixed = false; return ok("");
+                case "project.check": return ok("EXIT=" + (fixed ? "0" : "1") + "\nOUT=" + (fixed ? "ok" : "NameError: name 'partz' is not defined") + "\n");
+                case "project.remove": projectThere = false; return ok("GONE=" + (removeWorks ? "1" : "0") + "\n");
                 case "installed": return ok("INSTALLED=" + (absent.contains(a[0]) ? "0" : "1") + "\n");
                 default: return new SelfTest.Answer(127, "", "no " + what);
             }
@@ -247,8 +250,8 @@ public class SelfTestTest {
         List<String> quick = new ArrayList<>(), full = new ArrayList<>();
         for (SelfTest.Part p : SelfTest.scenario(SelfTest.Size.QUICK)) for (SelfTest.Step s : p.steps) quick.add(s.name);
         for (SelfTest.Part p : SelfTest.scenario(SelfTest.Size.FULL)) for (SelfTest.Step s : p.steps) full.add(s.name);
-        assertTrue(quick.toString(), quick.containsAll(Arrays.asList("core.services", "port.8080", "embed.size", "know.card", "chat.answer", "fixer.report", "setup.inventory")));
-        assertFalse(quick.toString(), quick.contains("port.8081") || quick.contains("embed.near") || quick.contains("core.governor"));
+        assertTrue(quick.toString(), quick.containsAll(Arrays.asList("core.services", "core.bus", "port.8080", "embed.size", "know.card", "chat.answer", "fixer.diagnose", "coder.fix", "coder.clean", "labs.phone", "media.disc", "setup.inventory")));
+        assertFalse(quick.toString(), quick.contains("port.8081") || quick.contains("embed.near") || quick.contains("core.governor") || quick.contains("fixer.template") || quick.contains("labs.avf") || quick.contains("media.colour"));
         assertTrue(full.containsAll(quick));
         for (int p : SelfTest.PORTS) assertTrue(full.contains("port." + p));
         assertEquals(SelfTest.Size.FULL, SelfTest.Size.of("full"));
@@ -269,7 +272,11 @@ public class SelfTestTest {
         assertTrue(verdictOf(st, "embed.near"), verdictOf(st, "embed.near").startsWith("PASS: near"));
         assertTrue(verdictOf(st, "know.card"), verdictOf(st, "know.card").startsWith("PASS: written, read back the same, deleted and checked gone"));
         assertTrue(verdictOf(st, "setup.inventory"), verdictOf(st, "setup.inventory").startsWith("PASS: 3 parts in place"));
-        assertTrue(verdictOf(st, "fixer.report"), verdictOf(st, "fixer.report").startsWith("PASS"));
+        assertTrue(verdictOf(st, "fixer.diagnose"), verdictOf(st, "fixer.diagnose").startsWith("PASS: by the page's hook, not by touch"));
+        for (String step : new String[] { "fixer.template", "coder.project", "coder.fix", "coder.undone", "coder.clean", "labs.phone", "labs.avf", "media.disc", "media.colour" })
+            assertTrue(verdictOf(st, step), verdictOf(st, step).startsWith("PASS"));
+        assertTrue(f.hooks.contains("parallel coder.fix " + SelfTest.PROJECT));
+        assertFalse(f.projectThere);
         /* the phone is left as it was: only 8080 was up before, and only 8080 is up after; the test card is gone */
         for (int p : SelfTest.PORTS) assertEquals("port " + p, p == 8080 ? "UP" : "DOWN", f.health.get(p));
         assertTrue(f.ns.isEmpty());
@@ -365,7 +372,8 @@ public class SelfTestTest {
         SelfTest st = new SelfTest(f, new Kept(), null);
         st.run(SelfTest.Size.QUICK, "");
         assertEquals("PASS: answered: chat 0.4 s, parallel 0.4 s, gaming 0.4 s; not installed: nullcloud", verdictOf(st, "core.bus"));
-        assertEquals(Arrays.asList("chat ping", "parallel ping", "gaming ping"), f.hooks);
+        assertEquals(Arrays.asList("chat ping", "parallel ping", "gaming ping"), f.hooks.subList(0, 3));
+        assertFalse(f.hooks.contains("nullcloud ping"));
         assertTrue(f.ops.contains("app.launch " + SelfTest.GAMING) && !f.ops.contains("app.launch " + SelfTest.NULLCLOUD));
     }
 
@@ -376,5 +384,42 @@ public class SelfTestTest {
         assertTrue(verdictOf(st, "core.bus"), verdictOf(st, "core.bus").startsWith("FAIL: gaming did not answer (no answer on evr.qa); answered: chat 0.4 s, parallel 0.4 s, nullcloud 0.4 s. An app older than this Core has no hook yet"));
         assertTrue(verdictOf(st, "port.8080"), verdictOf(st, "port.8080").startsWith("PASS"));   /* one area's FAIL does not stop the others */
         assertTrue(report, report.contains("core.bus: screen dump"));
+    }
+
+    @Test public void theCodersProjectIsRemovedEvenWhenTheFixFails() {
+        Family f = new Family(); f.page.put("parallel/coder.fix", new String[] { "0", "0", "the check still fails after 3 patches" });
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        String report = st.run(SelfTest.Size.QUICK, "");
+        assertTrue(verdictOf(st, "coder.fix"), verdictOf(st, "coder.fix").startsWith("FAIL: by the page's hook (0.4 s): the check still fails after 3 patches"));
+        assertTrue(verdictOf(st, "coder.undone"), verdictOf(st, "coder.undone").startsWith("SKIPPED"));
+        assertEquals("PASS: removed, checked gone", verdictOf(st, "coder.clean"));
+        assertFalse(f.projectThere);
+        assertTrue(report, report.contains("removed: the test project ~/selftest/calc (removed with its folder)") && !report.contains("LEFT BEHIND"));
+        assertTrue(verdictOf(st, "labs.phone"), verdictOf(st, "labs.phone").startsWith("PASS"));   /* the next area still runs */
+    }
+
+    @Test public void aMissingModelIsBlockedWithItsActionAndAProjectThatCannotGoIsLeftBehind() {
+        Family f = new Family(); f.removeWorks = false;
+        f.page.put("parallel/coder.fix", new String[] { "0", "1", "no model for the Coder and no learned fix passed. To unblock: add a chat model for 8080 in Core › Models." });
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        String report = st.run(SelfTest.Size.QUICK, "");
+        assertTrue(verdictOf(st, "coder.fix"), verdictOf(st, "coder.fix").startsWith("BLOCKED: no model for the Coder"));
+        assertTrue(verdictOf(st, "coder.clean"), verdictOf(st, "coder.clean").startsWith("FAIL: the test project could not be removed"));
+        assertTrue(report, report.contains("LEFT BEHIND: the test project ~/selftest/calc"));
+    }
+
+    @Test public void aProjectWhoseCheckAlreadyPassesProvesNothing() {
+        Family f = new Family() { @Override public SelfTest.Answer core(String what, String... a) { SelfTest.Answer r = super.core(what, a); if ("project.make".equals(what)) fixed = true; return r; } };
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        st.run(SelfTest.Size.QUICK, "");
+        assertTrue(verdictOf(st, "coder.project"), verdictOf(st, "coder.project").startsWith("FAIL: the project's check already passes"));
+        assertTrue(verdictOf(st, "coder.fix"), verdictOf(st, "coder.fix").startsWith("SKIPPED"));
+        assertEquals("PASS: removed, checked gone", verdictOf(st, "coder.clean"));
+    }
+
+    @Test public void theTestProjectIsTheOneTheCoderAndAuroraUse() {
+        assertEquals("~/selftest/calc", SelfTest.PROJECT);
+        assertTrue(SelfTest.PROJECT_FILES[0][1].contains("for p in partz"));   /* the one wrong name a learned fix can repair without a model */
+        assertTrue(SelfTest.PROJECT_FILES[2][1].contains("Check: " + SelfTest.PROJECT_CHECK));
     }
 }

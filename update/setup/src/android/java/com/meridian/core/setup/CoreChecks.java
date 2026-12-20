@@ -63,6 +63,15 @@ final class CoreChecks {
             case "ns.get": return ns(c, "get", a[0], a[1], null);
             case "ns.del": return ns(c, "del", a[0], a[1], null);
             case "inventory": return inventory(c);
+            case "project.make": return project(c, makeScript());
+            case "project.check": {
+                SelfTest.Answer r = project(c, "cd \"$HOME/selftest/calc\" 2>/dev/null || { echo 'EXIT=2'; exit 0; }\n" + "out=$(" + SelfTest.PROJECT_CHECK + " 2>&1); e=$?; printf '%s\\n' \"$out\" | tail -n 5; echo \"EXIT=$e\"\n");
+                if (!r.ok()) return r;
+                String exit = "", out = "";
+                for (String l : r.out.split("\n")) { if (l.startsWith("EXIT=")) exit = l.substring(5).trim(); else if (!l.trim().isEmpty()) out = (out + " " + l.trim()).trim(); }
+                return ok("EXIT=" + exit + "\nOUT=" + one(out.length() > 300 ? out.substring(out.length() - 300) : out) + "\n");
+            }
+            case "project.remove": return project(c, "rm -rf \"$HOME/selftest/calc\"; rmdir \"$HOME/selftest\" 2>/dev/null; [ -e \"$HOME/selftest/calc\" ] && echo GONE=0 || echo GONE=1\n");
             case "installed": {
                 boolean in;
                 try { c.getPackageManager().getPackageInfo(a[0], 0); in = true; } catch (android.content.pm.PackageManager.NameNotFoundException e) { in = false; }
@@ -248,6 +257,22 @@ final class CoreChecks {
             }
         }
         return new SelfTest.Answer(1, "", "no answer on evr.qa");
+    }
+
+    /** the test project's files written in Termux (base64: no quoting of their text); nothing outside ~/selftest */
+    static String makeScript() {
+        StringBuilder b = new StringBuilder("d=\"$HOME/selftest/calc\"; rm -rf \"$d\"; mkdir -p \"$d\" || exit 1\n");
+        for (String[] f : SelfTest.PROJECT_FILES)
+            b.append("printf '%s' '").append(android.util.Base64.encodeToString(f[1].getBytes(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP))
+             .append("' | base64 -d > \"$d/").append(f[0]).append("\" || exit 1\n");
+        return b.append("echo MADE\n").toString();
+    }
+    /** one short job in Termux through Core's own path; exit 1 when Termux did not answer in time */
+    static SelfTest.Answer project(Context c, String script) throws Exception {
+        JSONObject d = MeridianSetup.jobDoc(c, "selftest-", script, 60_000, false);
+        if (d.length() == 0) return new SelfTest.Answer(1, "", "Termux did not answer within 60 s");
+        if ("error".equals(d.optString("state")) && d.optString("text").isEmpty()) return new SelfTest.Answer(1, "", d.optString("err"));
+        return ok(d.optString("text"));
     }
 
     static String one(String s) { return s == null ? "" : s.replace('\n', ' ').replace('\r', ' ').trim(); }

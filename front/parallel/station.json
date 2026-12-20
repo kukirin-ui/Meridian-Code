@@ -24,6 +24,7 @@
   "fixer/mbd",
   "fixer/repro",
   "fixer/sandbox",
+  "fixer/template-repair",
   "fixer/trace-debug",
   "theme",
   "kernel/clock",
@@ -31,6 +32,7 @@
   "lab/android",
   "lab/lab",
   "library/heal",
+  "media/render",
   "media/stage"
  ],
  "runs": "on-demand",
