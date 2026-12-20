@@ -474,7 +474,8 @@ public final class Maintenance {
         script = withPorts(script, ep, sp);
         progress("search", "asking Termux to start it");
         c.startForegroundService(new Intent(com.meridian.core.work.WorkService.ACTION).setClass(c, com.meridian.core.work.WorkService.class)
-            .putExtra("kind", "termux").putExtra("app", "core").putExtra("id", id).putExtra("script", script).putExtra("stream", true));
+            .putExtra("kind", "termux").putExtra("app", "core").putExtra("id", id).putExtra("script", script).putExtra("stream", true)
+            .putExtra(meridian.core.work.TermuxJobClass.EXTRA, meridian.core.work.TermuxJobClass.Kind.INDEX.govKind));
         long t0 = System.currentTimeMillis();
         while (System.currentTimeMillis() - t0 < SEARCH_WAIT_MS) {
             Thread.sleep(1500);

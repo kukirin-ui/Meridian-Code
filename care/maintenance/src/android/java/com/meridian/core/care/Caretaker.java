@@ -283,8 +283,10 @@ public class Caretaker extends JobService {
      */
     static String termuxSessions(Context c) throws Exception {
         String id = "care-sessions-" + System.currentTimeMillis();
+        /* Caretaker.run already holds the UPKEEP Governor lease; this cleanup step passes LIGHT explicitly to avoid double-acquiring. */
         Intent i = new Intent(com.meridian.core.work.WorkService.ACTION).setClass(c, com.meridian.core.work.WorkService.class)
-            .putExtra("kind", "termux").putExtra("app", "core").putExtra("id", id).putExtra("script", CareRun.SESSIONS_SCRIPT);
+            .putExtra("kind", "termux").putExtra("app", "core").putExtra("id", id).putExtra("script", CareRun.SESSIONS_SCRIPT)
+            .putExtra(meridian.core.work.TermuxJobClass.EXTRA, meridian.core.work.TermuxJobClass.Kind.LIGHT.govKind);
         c.startForegroundService(i);
         long t0 = System.currentTimeMillis();
         while (System.currentTimeMillis() - t0 < 45_000) {

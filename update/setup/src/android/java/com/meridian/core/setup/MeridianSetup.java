@@ -207,10 +207,11 @@ public final class MeridianSetup {
 
     /** a job in Termux through Core's own path (WorkService); its record when it ended.
      *  stream is false when the answer we need is Termux's own error (allow-external-apps), which only the result intent carries. */
-    static JSONObject jobDoc(Context c, String prefix, String script, long waitMs) throws Exception { return jobDoc(c, prefix, script, waitMs, true); }
-    static JSONObject jobDoc(Context c, String prefix, String script, long waitMs, boolean stream) throws Exception {
+    static JSONObject jobDoc(Context c, String prefix, String script, long waitMs) throws Exception { return jobDoc(c, prefix, script, waitMs, true, meridian.core.work.TermuxJobClass.Kind.LIGHT); }
+    static JSONObject jobDoc(Context c, String prefix, String script, long waitMs, boolean stream) throws Exception { return jobDoc(c, prefix, script, waitMs, stream, meridian.core.work.TermuxJobClass.Kind.LIGHT); }
+    static JSONObject jobDoc(Context c, String prefix, String script, long waitMs, boolean stream, meridian.core.work.TermuxJobClass.Kind jobKind) throws Exception {
         String id = prefix + System.currentTimeMillis();
-        start(c, id, script, stream);
+        start(c, id, script, stream, jobKind);
         long t0 = System.currentTimeMillis();
         while (System.currentTimeMillis() - t0 < waitMs) {
             Thread.sleep(1000);
@@ -232,10 +233,13 @@ public final class MeridianSetup {
     }
     /** its text when it ended, "" when it did not in time */
     static String job(Context c, String prefix, String script, long waitMs) throws Exception { return jobDoc(c, prefix, script, waitMs).optString("text"); }
-    static void start(Context c, String id, String script) { start(c, id, script, true); }
-    static void start(Context c, String id, String script, boolean stream) {
+    static void start(Context c, String id, String script) { start(c, id, script, true, meridian.core.work.TermuxJobClass.Kind.LIGHT); }
+    static void start(Context c, String id, String script, boolean stream) { start(c, id, script, stream, meridian.core.work.TermuxJobClass.Kind.LIGHT); }
+    static void start(Context c, String id, String script, boolean stream, meridian.core.work.TermuxJobClass.Kind jobKind) {
+        meridian.core.work.TermuxJobClass.Kind k = jobKind == null ? meridian.core.work.TermuxJobClass.Kind.LIGHT : jobKind;
         c.startForegroundService(new Intent(com.meridian.core.work.WorkService.ACTION).setClass(c, com.meridian.core.work.WorkService.class)
-            .putExtra("kind", "termux").putExtra("app", "core").putExtra("id", id).putExtra("script", script).putExtra("stream", stream));
+            .putExtra("kind", "termux").putExtra("app", "core").putExtra("id", id).putExtra("script", script).putExtra("stream", stream)
+            .putExtra(meridian.core.work.TermuxJobClass.EXTRA, k.govKind));
     }
     static JSONObject work(Context c, String id) { try { String d = FamilyDataProvider.portData(c, "tlm.work.core", id); return d == null ? null : new JSONObject(d); } catch (Exception e) { return null; } }
 
@@ -371,7 +375,7 @@ public final class MeridianSetup {
                 job = packages.submit("tools", "Installing the Coder's tools", () -> {
                     try {
                         SetupReporter.note(c, "the Coder's tools: pkg install " + TOOLS);
-                        JSONObject d = jobDoc(c, "setup-tools-", "pkg install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold " + TOOLS + " 2>&1 | tail -n 5; for t in " + TOOLS + "; do dpkg -s $t >/dev/null 2>&1 && echo \"HAVE $t\" || echo \"MISSING $t\"; done", 1_200_000);
+                        JSONObject d = jobDoc(c, "setup-tools-", "pkg install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold " + TOOLS + " 2>&1 | tail -n 5; for t in " + TOOLS + "; do dpkg -s $t >/dev/null 2>&1 && echo \"HAVE $t\" || echo \"MISSING $t\"; done", 1_200_000, true, meridian.core.work.TermuxJobClass.Kind.DOWNLOAD);
                         String text = d == null ? "" : d.optString("text");
                         SetupReporter.note(c, "the Coder's tools: " + (text.contains("MISSING") ? "not all installed" : "installed"));
                         try { lookTermux(c); } catch (Exception ignored) { }
@@ -496,7 +500,7 @@ public final class MeridianSetup {
             + "\n# what is on the phone (Core reads presets as installed from this)\nfor f in \"$HOME\"/models/*.gguf; do [ -f \"$f\" ] && echo \"HAVE $(basename \"$f\")\"; done\n";
         String id = "setup-" + System.currentTimeMillis();
         if (preset == null) set(c, "termuxsetup", "running", "starting in Termux", null);
-        start(c, id, full);
+        start(c, id, full, true, meridian.core.work.TermuxJobClass.Kind.DOWNLOAD);
         /* follow it: the script's STEP / PROGRESS lines become the page's progress */
         long t0 = System.currentTimeMillis();
         while (System.currentTimeMillis() - t0 < 6 * 3600_000L) {

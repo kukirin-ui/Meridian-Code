@@ -122,12 +122,14 @@ function jobPeek() {
    it); the phone bridge's one slot is the way only when Core is not installed. */
 function jobByCore() { return !!(window.MeridianJobs && MeridianJobs.available()); }
 /* start a job; {r, id}: id 0 when Termux did not take it */
-function jobStart(script, quiet) {
+function jobStart(script, quiet, jobKind) {
   if (jobByCore()) {
     const id = ++JOBS.seq; JOBS.cur = id; JOBS.t0[id] = Date.now(); JOBS.label[id] = jobLabel(script); JOBS.live = JOBS.live || {}; JOBS.core = JOBS.core || {};
     if (quiet) JOBS.quiet[id] = true;
     JOBS.live[id] = { done: false, out: "", code: -1 };
-    MeridianJobs.run("termux", { script: String(script) }, {
+    const req = { script: String(script) };
+    if (jobKind) req.jobKind = String(jobKind);
+    MeridianJobs.run("termux", req, {
       prefix: "chat-termux", timeoutMs: 6 * 3600 * 1000,
       onStart: function (cid) { JOBS.core[id] = cid; },
       onProgress: function (r) { if (r && r.text != null) JOBS.live[id].out = String(r.text); }
@@ -202,10 +204,10 @@ function jobShow() {
 }
 /* run a Termux job and wait for its output (one job at a time, like loading a model). A job that meets a short read in
    the slot waits for it (up to 30 s) instead of failing; a job that runs past maxPolls is stopped, only if it is ours. */
-function termuxRun(script, maxPolls, tries, quiet) {
+function termuxRun(script, maxPolls, tries, quiet, jobKind) {
   return new Promise(function (resolve) {
-    const j = jobStart(script, quiet);
-    if (j.r === "busy" && (tries || 0) < 60 && jobReading()) { setTimeout(function () { termuxRun(script, maxPolls, (tries || 0) + 1, quiet).then(resolve); }, 500); return; }
+    const j = jobStart(script, quiet, jobKind);
+    if (j.r === "busy" && (tries || 0) < 60 && jobReading()) { setTimeout(function () { termuxRun(script, maxPolls, (tries || 0) + 1, quiet, jobKind).then(resolve); }, 500); return; }
     if (!j.id) { resolve({ ok: false, out: termuxWhy(j.r) }); return; }
     let n = 0;
     const cap = Math.max(1, Math.ceil((maxPolls || 400) / 2));

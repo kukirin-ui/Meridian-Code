@@ -55,7 +55,7 @@ import meridian.engine.router.Router;
  *           app's job while Chat's server is busy (Allow / Deny on the phone), starts a server that is down (the wake:
  *           engine/residency, its Fit from the port's own preset, PortFit) and moves a chain job on when a server fails.
  *   shell   "cmd" through Core's helper (phone/elevation)
- *   termux  "script" in Termux; with "stream" the output comes to Core while it runs (TermuxStream) and cancel stops it
+ *   termux  "script" in Termux; optional "jobKind" (build | download | index | upkeep | light); with "stream" the output comes to Core while it runs (TermuxStream) and cancel stops it
  *   wake    start one server ("job": a port or a job name)
  *   phone   the phone readings lease (PhoneReader)       lease   an app's task lease (Leases)
  *   watch   Gaming's game profiles (GameWatch)           cancel  stops job "id"
@@ -118,7 +118,7 @@ public class WorkService extends Service {
             String key = WorkJob.key(j[0], j[1]);
             RUNNING.remove(key);
             TermuxCancellation.finish(key);
-        releaseTermuxLease(c, key);
+            releaseTermuxLease(this, key);
             put(this, j[0], j[1], "error", "termux", "", 0, "Core stopped before this job ended. Start it again.", 0);
         }
         super.onDestroy();
@@ -142,7 +142,7 @@ public class WorkService extends Service {
         if (app.length() == 0 || id.length() == 0) { done(); return continuation(); }
         if ("http".equals(kind)) http(app, verified, id, str(in, "url"), str(in, "job"), str(in, "path"), str(in, "body"), str(in, "headers"), in.getBooleanExtra("stream", false));
         else if ("shell".equals(kind)) shell(app, id, str(in, "cmd"));
-        else if ("termux".equals(kind)) { if (in.getBooleanExtra("stream", false)) termuxStream(app, id, str(in, "script")); else termux(app, id, str(in, "script")); }
+        else if ("termux".equals(kind)) { TermuxJobClass.Kind jobKind = TermuxJobClass.fromExtra(str(in, TermuxJobClass.EXTRA)); if (in.getBooleanExtra("stream", false)) termuxStream(app, id, str(in, "script"), jobKind); else termux(app, id, str(in, "script"), jobKind); }
         else if ("wake".equals(kind)) wake(app, id, str(in, "job"));
         else if ("route".equals(kind)) route(app, verified, id, str(in, "job"));
         else if ("turbo".equals(kind)) turbo(app, id, str(in, "job"), in.getBooleanExtra("on", false));
@@ -682,20 +682,19 @@ public class WorkService extends Service {
     }
 
     /* ---------------------------------------------------------------- Termux jobs */
-    private long acquireTermuxLease(String app, String id, String script, String[] whyOut) {
-        TermuxJobClass.Kind cls = TermuxJobClass.classify(script);
+    private long acquireTermuxLease(String app, String id, TermuxJobClass.Kind cls, String[] whyOut) {
         JobGate g = JOB_GATE;
-        if (cls == TermuxJobClass.Kind.LIGHT || g == null) return -1L;
+        if (cls == null || !cls.needsGovernor() || g == null) return -1L;
         return g.acquire(this, "termux-" + cls.govKind + ":" + app + ":" + id, cls.govKind,
             cls.ramMb, cls.bigCores, cls.net, cls.mobileDataOk, cls.pausable, 0L, whyOut);
     }
 
-    private void termux(final String app, final String id, final String script) {
+    private void termux(final String app, final String id, final String script, final TermuxJobClass.Kind jobKind) {
         begin(app, id, label(app) + " job in Termux");
         put(this, app, id, "running", "termux", "", 0, "", 0);
         go(app, id, () -> {
             String[] why = new String[1];
-            long lease = acquireTermuxLease(app, id, script, why);
+            long lease = acquireTermuxLease(app, id, jobKind, why);
             if (lease == 0L) { fail(app, id, "Governor held back Termux job: " + why[0]); return; }
             String key = app + ":" + id;
             if (lease > 0L) TERMUX_LEASES.put(key, lease);
@@ -705,12 +704,12 @@ public class WorkService extends Service {
         });
     }
 
-    private void termuxStream(final String app, final String id, final String script) {
+    private void termuxStream(final String app, final String id, final String script, final TermuxJobClass.Kind jobKind) {
         begin(app, id, label(app) + " job in Termux");
         put(this, app, id, "running", "termux", "", 0, "", 0);
         go(app, id, () -> {
             String[] why = new String[1];
-            long lease = acquireTermuxLease(app, id, script, why);
+            long lease = acquireTermuxLease(app, id, jobKind, why);
             if (lease == 0L) { fail(app, id, "Governor held back Termux job: " + why[0]); return; }
             try { streamJob(app, id, script); }
             finally {
@@ -744,6 +743,7 @@ public class WorkService extends Service {
         String key = app + ":" + id;
         RUNNING.remove(key);
         TermuxCancellation.finish(key);
+        releaseTermuxLease(c, key);
         Hooks hk = hooks;
         if (hk != null) try { hk.termuxDone(c, app, id, ok, out); } catch (Throwable ignored) { }
         if (self != null) self.done();

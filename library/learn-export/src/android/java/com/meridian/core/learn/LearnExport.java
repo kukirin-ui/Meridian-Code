@@ -98,7 +98,8 @@ public final class LearnExport {
     static void merge(Context c) {
         try {
             Intent i = new Intent(com.meridian.core.work.WorkService.ACTION).setClass(c, com.meridian.core.work.WorkService.class)
-                .putExtra("kind", "termux").putExtra("app", "core").putExtra("id", JOB + System.currentTimeMillis()).putExtra("script", LearnRows.MERGE_SCRIPT);
+                .putExtra("kind", "termux").putExtra("app", "core").putExtra("id", JOB + System.currentTimeMillis()).putExtra("script", LearnRows.MERGE_SCRIPT)
+                .putExtra(meridian.core.work.TermuxJobClass.EXTRA, meridian.core.work.TermuxJobClass.Kind.UPKEEP.govKind);
             c.startForegroundService(i);
         } catch (Throwable ignored) { }
     }

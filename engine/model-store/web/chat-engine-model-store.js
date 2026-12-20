@@ -93,7 +93,7 @@ function wireHf() {
   document.querySelectorAll("[data-hfget]").forEach(function (b) { b.onclick = function () {
     const f = hfUi.files[Number(b.getAttribute("data-hfget"))]; if (!f || X.mesh.hfdl) return;
     const off = window.MeridianOffline ? MeridianOffline("https://huggingface.co/") : ""; if (off) { toast(off); return; }
-    termuxRun(hfScript(f), 60).then(function (r) {
+    termuxRun(hfScript(f), 60, 0, false, "download").then(function (r) {
       if (!/STARTED/.test(String(r.out || ""))) { toast(String(r.out || "Termux did not start the download").split("\n")[0]); return; }
       X.mesh.hfdl = { name: f.name, file: String(f.path).replace(/^.*\//, ""), bytes: f.bytes || 0, msg: "" }; saveX();
       paint(); toast("Downloading " + f.name + " in Termux");

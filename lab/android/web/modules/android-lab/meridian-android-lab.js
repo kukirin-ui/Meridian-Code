@@ -662,7 +662,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
   function dispatchTermux(jobId, script, done) {
     if (!workUp() || !W.MeridianJobs) return "";
     var took = "";
-    MeridianJobs.run("termux", { script: script, stream: true }, { id: jobId, timeoutMs: 30 * 60 * 1000, onStart: function () { took = "ok"; } })
+    MeridianJobs.run("termux", { script: script, stream: true, jobKind: "build" }, { id: jobId, timeoutMs: 30 * 60 * 1000, onStart: function () { took = "ok"; } })
       .then(function () { if (took && done) { try { done(); } catch (e) { } } });
     return took;
   }

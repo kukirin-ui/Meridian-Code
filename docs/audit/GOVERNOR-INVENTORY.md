@@ -15,7 +15,7 @@ No second scheduler, lock manager, or idle rule was introduced. Every Core job a
 | 2. Aurora | 3 Core jobs (`AuralisService` mic/STT/wake, `AuralisVoice` Kokoro TTS, `AuralisModels.download`) | No (0 / 3) | Yes (3 / 3) |
 | 3. Downloads | 6 Core download jobs (`AuralisModels.download`, `CorePorts.fetch`, `CorePorts.get`, `Update.download`, `TermuxInstall.go`, `MeridianSetup.tick/run`) + Termux `DOWNLOAD` scripts | No (0 / 6) | Yes (6 / 6 + Termux `DOWNLOAD` funnel) |
 | 4. Indexing | 3 Core triggers (`CorePorts.reindex`, `CorePorts.searchFix`, `Refresh.run`) + Termux `INDEX` scripts | No (0 / 3) | Yes (3 / 3 + Termux `INDEX` funnel) |
-| 5. Builds | 2 Core funnels (`WorkService.termux` / `termuxStream` classified as `BUILD`, `SelfTestRun.start/run`) | No (0 / 2) | Yes (2 / 2) |
+| 5. Builds | 2 Core funnels (`WorkService.termux` / `termuxStream` with explicit `jobKind="build"`, `SelfTestRun.start/run`) | No (0 / 2) | Yes (2 / 2) |
 | 6. Upkeep | 2 Core upkeep jobs (`Caretaker.run`, `Maintenance.repairOnce`) | No (0 / 2) | Yes (2 / 2) |
 
 ---
@@ -54,7 +54,7 @@ No second scheduler, lock manager, or idle rule was introduced. Every Core job a
 | `update/setup` | `Update.download(json)` (downloads Meridian APK releases from GitHub) | **No** | `DOWNLOAD` | `64 MB RAM`, `net(true)` | `true` | Wired directly to `CoreGovernor.acquire("apk-update", ...)` in the download thread. Emits `downloaded` error if held back; released in `finally`. |
 | `update/setup` | `TermuxInstall.go(c)` (downloads Termux & Termux:API APKs from GitHub) | **No** | `DOWNLOAD` | `64 MB RAM`, `net(true)` | `true` | Wired directly to `CoreGovernor.acquire("termux-install", ...)`. Released in `finally`. |
 | `update/setup` | `MeridianSetup.tick(c, mobile)` / `run(c)` (initial setup: Aurora models, Termux packages, engines) | **No** | `DOWNLOAD` | `64 MB RAM`, `net(mobileOk)` | `true` | Wired directly to `CoreGovernor.acquire("meridian-setup", ...)` respecting the `mobileOk` preference. Released in `finally`. |
-| `core/work` | `WorkService.termux` / `termuxStream` (Termux scripts classified `DOWNLOAD` by `TermuxJobClass`: `hf-dl`, `fetch-model`, `curl`, `wget`, `pkg/apt/pip install`) | **No** | `DOWNLOAD` | `128 MB RAM`, `net(true)` | `true` | Wired via `WorkService.JOB_GATE` -> `CoreGovernor.acquire`. Released in `streamJob` `finally`, `termuxEnded`, `cancel`, or start failure. |
+| `core/work` | `WorkService.termux` / `termuxStream` (explicit caller `jobKind="download"`: `MeridianSetup` tools/bundle install, `chat-engine-model-store` HF download, `tweaks-pro` driver package install) | **No** | `DOWNLOAD` | `128 MB RAM`, `net(true)` | `true` | Caller passes `TermuxJobClass.EXTRA` (`"jobKind"`); script text is never guessed. Wired via `WorkService.JOB_GATE` -> `CoreGovernor.acquire`. Released in `streamJob` `finally`, `termuxEnded`, `cancel`, `onDestroy`, or start failure. |
 | `care/health` | `Download.text(c, name, body)` | N/A (local file export) | — | — | — | Not a network or heavy download; writes a small diagnostic text report to Android's Downloads folder via MediaStore. |
 
 ---
@@ -66,7 +66,7 @@ No second scheduler, lock manager, or idle rule was introduced. Every Core job a
 | `core/work` | `CorePorts.reindex(c, port)` (spawns `build_vectors.py` in Termux when embedding model changes) | **No** | `INDEX` | `256 MB RAM`, `1 bigCore` | `true` | Wired via `WorkService.JOB_GATE` (`"search-reindex:" + port`, `maxMs = 300_000L` because `TermuxRunner.fire` is fire-and-forget; `Governor.expire` auto-releases). Defers rebuild if Governor holds back. |
 | `core/work` | `CorePorts.searchFix(c, "resume" \| "fresh")` (`POST /rebuild` on Termux search server) | **No** | `INDEX` | `256 MB RAM`, `1 bigCore` | `true` | Wired via `WorkService.JOB_GATE` (`"search-fix:" + fix`, `maxMs = 300_000L`). Refuses rebuild with reason if Governor holds back. |
 | `library/refresh` | `Refresh.run(c, why, force)` (re-indexes Meridian manual & release cards into `library/mind` SQLite/FTS) | **No** | `INDEX` | `64 MB RAM`, `1 bigCore` | `true` | Wired directly to `CoreGovernor.acquire("library-refresh", ...)`. Returns `{ok: false, deferred: true, why}` if held back; released in `finally`. |
-| `core/work` | `WorkService.termux` / `termuxStream` (Termux scripts classified `INDEX` by `TermuxJobClass`: `build_vectors`, `vector-search-server`, `search-up.sh`, `/rebuild`) | **No** | `INDEX` | `256 MB RAM`, `1 bigCore` | `true` | Wired via `WorkService.JOB_GATE`. Released on completion/cancel/failure. |
+| `core/work` | `WorkService.termux` / `termuxStream` (explicit caller `jobKind="index"`: `Maintenance.startSearch`) | **No** | `INDEX` | `256 MB RAM`, `1 bigCore` | `true` | Caller passes `TermuxJobClass.EXTRA` (`"jobKind"`); wired via `WorkService.JOB_GATE`. Released on completion/cancel/failure. |
 | `library/index` | `Index.java` | N/A (pure helper) | — | — | — | Pure BM25/FTS helper library with no background job of its own; invoked inside `library/mind` queries and `Refresh.run`. |
 
 ---
@@ -75,7 +75,7 @@ No second scheduler, lock manager, or idle rule was introduced. Every Core job a
 
 | Station | Class & Method | Asked Governor Before | Rank | Need | Pausable | Wiring & Release Path |
 |---|---|---|---|---|---|---|
-| `core/work` | `WorkService.termux` / `termuxStream` (Termux scripts classified `BUILD` by `TermuxJobClass`: `cmake`, `ninja`, `cargo`, `gradle/gradlew`, `build-llama`, `build-engine`, `llama-bench`, `bench.sh`, `clang++/g++/gcc`, `ndk-build`, `apksign`, `make -j`) | **No** | `BUILD` | `512 MB RAM`, `2 bigCores` | `false` (never stopped half-way) | Wired via `WorkService.JOB_GATE` -> `CoreGovernor.acquire`. Covers `engine/build-manager` (`tweaks-pro.js`, `ports-page.js`), `engine/bench-runner` (`engine-bench.js`), `lab/android` (`meridian-android-lab.js`), and `agent/coder` Termux build jobs. Lightweight control/stop/probe scripts (`stop-port`, preset reads) remain `LIGHT` so stopping a port is never blocked. |
+| `core/work` | `WorkService.termux` / `termuxStream` (explicit caller `jobKind="build"`: `engine-bench.js`, `chat-engine-bench-runner.js`, `tweaks-pro.js` llama.cpp build, `meridian-android-lab.js` host runs) | **No** | `BUILD` | `512 MB RAM`, `2 bigCores` | `false` (never stopped half-way) | Caller passes `TermuxJobClass.EXTRA` (`"jobKind"` via `bus/link` `Work.start` or Core Intent); script text is never guessed. Wired via `WorkService.JOB_GATE` -> `CoreGovernor.acquire`. Control/stop/probe scripts omit `jobKind` or pass `"light"` so stopping a port is never blocked. |
 | `update/setup` | `SelfTestRun.start(c, size)` / `run(c, size)` (full/quick whole-family self-test suite) | **No** | `BUILD` | `128 MB RAM`, `1 bigCore` | `false` | Wired directly to `CoreGovernor.acquire("selftest:" + size, ...)`. Released in worker thread `finally`. |
 
 ---
@@ -86,6 +86,7 @@ No second scheduler, lock manager, or idle rule was introduced. Every Core job a
 |---|---|---|---|---|---|---|
 | `care/maintenance` | `Caretaker.run(c, rest, manual)` (`JobService`: DB `rollup`, `optimize`, `merge`, `retire`, `vacuum`, `episodes`, `purge`, `cache`, `sessions`, `learn`) | **No** | `UPKEEP` | `64 MB RAM`, `1 bigCore` | `true` | Wired directly to `CoreGovernor.acquire("caretaker:" + window, ...)`. Records clean deferral in `Beats` and returns `{ok: true, deferred: true, why}` if held back; released in `finally`. |
 | `care/maintenance` | `Maintenance.repairOnce(c, id, by)` (reached by `Maintenance.auto` and owner repair taps) | **No** | `UPKEEP` | `64 MB RAM`, `0 bigCores` | `true` | Wired directly to `CoreGovernor.acquire("maint-repair:" + id, ...)` after `beat:`/`err:` delegation so nested repairs never double-acquire. Uses `0 bigCores` so a repair delegating to `searchFix` (`INDEX`) or `MeridianSetup` (`DOWNLOAD`) cannot self-starve. Released in `finally`. |
+| `library/learn-export` | `LearnExport.merge(c)` (background training-row merge via `WorkService.termux` with explicit `jobKind="upkeep"`) | **No** | `UPKEEP` | `64 MB RAM`, `1 bigCore` | `true` | Passes `TermuxJobClass.EXTRA` = `"upkeep"` to `WorkService.termux` -> `WorkService.JOB_GATE`. |
 | `care/supervisor` | `CoreSupervisor` | N/A (watchdog) | — | — | — | Lightweight OTP restart watchdog for Core's own services; not a heavy resource job. |
 
 ---
@@ -110,5 +111,5 @@ Meridian runs five separate Android APKs plus Termux child processes. `CoreGover
 ## Verification
 
 - Pure-JVM Governor tests (`:hardware:memory-guard:test`, `GovernorTest`): verifies `tryAcquire` non-leaking behavior, single-holder `AURORA` mic, `DOWNLOAD` Wi-Fi/mobile-data and low-battery holdback, `INDEX` / `UPKEEP` low-memory and thermal holdback, and non-pausable `BUILD` protection under preemption.
-- Pure-JVM Termux job classifier tests (`:core:work:test`, `TermuxJobClassTest`): verifies `BUILD`, `DOWNLOAD`, `INDEX`, and `LIGHT` classification so heavy Termux scripts ask the Governor while `stop-port` and lightweight probes are never blocked.
+- Pure-JVM Termux job kind tests (`:core:work:test`, `TermuxJobClassTest`): verifies explicit `TermuxJobClass.fromExtra` mapping (`BUILD`, `DOWNLOAD`, `INDEX`, `UPKEEP`, `LIGHT`), confirms arbitrary script text/comments/filenames never hijack classification, and checks each kind's Governor resource shares.
 - Station dependency & integration checks: `python3 tools/integration_audit.py` and `python3 tools/check/check.py --check` (`stations ok`).

@@ -5,34 +5,54 @@ import static org.junit.Assert.*;
 
 public class TermuxJobClassTest {
 
-    @Test public void classifiesBuildsAndBenchmarksAsNonPausableBuild() {
-        assertEquals(TermuxJobClass.Kind.BUILD, TermuxJobClass.classify("cmake -B build && ninja -C build"));
-        assertEquals(TermuxJobClass.Kind.BUILD, TermuxJobClass.classify("sh ~/.meridian/engine/bench-runner/script/bench.sh 8080"));
-        assertEquals(TermuxJobClass.Kind.BUILD, TermuxJobClass.classify("./gradlew assembleRelease"));
-        assertEquals(TermuxJobClass.Kind.BUILD, TermuxJobClass.classify("cargo build --release"));
+    @Test public void mapsExplicitCallerKinds() {
+        assertEquals(TermuxJobClass.Kind.BUILD, TermuxJobClass.fromExtra("build"));
+        assertEquals(TermuxJobClass.Kind.BUILD, TermuxJobClass.fromExtra(" BUILD "));
+        assertEquals(TermuxJobClass.Kind.DOWNLOAD, TermuxJobClass.fromExtra("download"));
+        assertEquals(TermuxJobClass.Kind.DOWNLOAD, TermuxJobClass.fromExtra("Download"));
+        assertEquals(TermuxJobClass.Kind.INDEX, TermuxJobClass.fromExtra("index"));
+        assertEquals(TermuxJobClass.Kind.UPKEEP, TermuxJobClass.fromExtra("upkeep"));
+        assertEquals(TermuxJobClass.Kind.LIGHT, TermuxJobClass.fromExtra("light"));
+    }
+
+    @Test public void defaultsMissingBlankOrUnknownExtraToLight() {
+        assertEquals(TermuxJobClass.Kind.LIGHT, TermuxJobClass.fromExtra(null));
+        assertEquals(TermuxJobClass.Kind.LIGHT, TermuxJobClass.fromExtra(""));
+        assertEquals(TermuxJobClass.Kind.LIGHT, TermuxJobClass.fromExtra("   "));
+        assertEquals(TermuxJobClass.Kind.LIGHT, TermuxJobClass.fromExtra("unknown"));
+    }
+
+    @Test public void neverGuessesKindFromScriptTextOrFilenames() {
+        /* Passing script text, comments, or filenames instead of an explicit kind token must never hijack classification. */
+        assertEquals(TermuxJobClass.Kind.LIGHT, TermuxJobClass.fromExtra("cat gcc_notes.txt # gcc -O2"));
+        assertEquals(TermuxJobClass.Kind.LIGHT, TermuxJobClass.fromExtra("echo 'make -j8' > notes.txt"));
+        assertEquals(TermuxJobClass.Kind.LIGHT, TermuxJobClass.fromExtra("cmake -B build && ninja -C build # stop.sh"));
+        assertEquals(TermuxJobClass.Kind.LIGHT, TermuxJobClass.fromExtra("curl -L https://example.com/model.gguf"));
+        assertEquals(TermuxJobClass.Kind.LIGHT, TermuxJobClass.fromExtra("python3 ~/.meridian/build_vectors.py"));
+    }
+
+    @Test public void resourceSharesMatchGovernorContract() {
+        assertTrue(TermuxJobClass.Kind.BUILD.needsGovernor());
         assertFalse("builds must never be pausable half-way", TermuxJobClass.Kind.BUILD.pausable);
         assertEquals(512, TermuxJobClass.Kind.BUILD.ramMb);
         assertEquals(2, TermuxJobClass.Kind.BUILD.bigCores);
-    }
 
-    @Test public void classifiesDownloadsAndInstallsAsPausableDownload() {
-        assertEquals(TermuxJobClass.Kind.DOWNLOAD, TermuxJobClass.classify("curl -L -o model.gguf https://huggingface.co/x/y"));
-        assertEquals(TermuxJobClass.Kind.DOWNLOAD, TermuxJobClass.classify("sh ~/.meridian/engine/start-port/script/fetch-model.sh 8080"));
-        assertEquals(TermuxJobClass.Kind.DOWNLOAD, TermuxJobClass.classify("pkg install -y python clang"));
+        assertTrue(TermuxJobClass.Kind.DOWNLOAD.needsGovernor());
         assertTrue(TermuxJobClass.Kind.DOWNLOAD.pausable);
         assertTrue(TermuxJobClass.Kind.DOWNLOAD.net);
-    }
+        assertEquals(128, TermuxJobClass.Kind.DOWNLOAD.ramMb);
 
-    @Test public void classifiesIndexingAsPausableIndex() {
-        assertEquals(TermuxJobClass.Kind.INDEX, TermuxJobClass.classify("python3 ~/.meridian/build_vectors.py --fresh"));
-        assertEquals(TermuxJobClass.Kind.INDEX, TermuxJobClass.classify("sh ~/.meridian/search-up.sh"));
+        assertTrue(TermuxJobClass.Kind.INDEX.needsGovernor());
         assertTrue(TermuxJobClass.Kind.INDEX.pausable);
-    }
+        assertEquals(256, TermuxJobClass.Kind.INDEX.ramMb);
+        assertEquals(1, TermuxJobClass.Kind.INDEX.bigCores);
 
-    @Test public void keepsStopPortAndQuickProbesLight() {
-        assertEquals(TermuxJobClass.Kind.LIGHT, TermuxJobClass.classify("sh ~/.meridian/engine/stop-port/script/stop.sh 8081"));
-        assertEquals(TermuxJobClass.Kind.LIGHT, TermuxJobClass.classify("cat ~/.meridian/ports/8080/preset.env"));
-        assertEquals(TermuxJobClass.Kind.LIGHT, TermuxJobClass.classify(""));
-        assertEquals(TermuxJobClass.Kind.LIGHT, TermuxJobClass.classify(null));
+        assertTrue(TermuxJobClass.Kind.UPKEEP.needsGovernor());
+        assertTrue(TermuxJobClass.Kind.UPKEEP.pausable);
+        assertEquals(64, TermuxJobClass.Kind.UPKEEP.ramMb);
+
+        assertFalse(TermuxJobClass.Kind.LIGHT.needsGovernor());
+        assertEquals(0, TermuxJobClass.Kind.LIGHT.ramMb);
+        assertEquals(0, TermuxJobClass.Kind.LIGHT.bigCores);
     }
 }

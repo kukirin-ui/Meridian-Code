@@ -384,7 +384,7 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
         mfConfirm("Build llama.cpp now?\n\nIt runs in Termux for many minutes (the first time up to half an hour) and keeps the phone awake. You can close Chat; the log is here when you come back.", { ok: "Build" }).then(function (ok) {
           if (!ok) return;
           ui.busy = true; ui.msg = "Starting in Termux…"; repaint();
-          termuxRun(launch(script(b, cmpModel())), 30).then(function (r) {
+          termuxRun(launch(script(b, cmpModel())), 30, 0, false, "build").then(function (r) {
             ui.busy = false; ui.msg = /STARTED/.test(r.out) ? "Building in Termux. This page reads the log every 15 seconds." : /BUSY/.test(r.out) ? "A build is already running." : "Termux did not start it: " + String(r.out || "no answer").slice(0, 200);
             refresh(repaint);
           });
@@ -405,7 +405,7 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
       if (ap) ap.onclick = function () {
         ui.busy = true; repaint();
         var pk = packages({ driver: b.driver, vulkan: true }).filter(function (p) { return /mesa|vulkan-tools|vulkan-loader-generic|^unzip$/.test(p) || (b.driver === "system" && p === "vulkan-loader-android"); });   /* System after RADV: Android's loader back */
-        termuxRun((pk.length ? "for p in " + pk.join(" ") + '; do dpkg -s "$p" >/dev/null 2>&1 || { pkg install -y x11-repo >/dev/null 2>&1; pkg install -y "$p" >/dev/null 2>&1 || echo "NOTE $p is not in your repositories"; }; done\n' : "") + envScript(b), 240).then(function (r) {
+        termuxRun((pk.length ? "for p in " + pk.join(" ") + '; do dpkg -s "$p" >/dev/null 2>&1 || { pkg install -y x11-repo >/dev/null 2>&1; pkg install -y "$p" >/dev/null 2>&1 || echo "NOTE $p is not in your repositories"; }; done\n' : "") + envScript(b), 240, 0, false, pk.length ? "download" : "light").then(function (r) {
           ui.busy = false;
           var out = String(r && r.out || "").trim(), applied = envApplied(r);
           b.envDirty = !applied; saveX();

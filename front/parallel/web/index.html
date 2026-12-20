@@ -4963,7 +4963,8 @@ function jobOpen(cmd, meta, opt) {
   }
   if (meta && JOBS.filter(function (j) { return j.kind === "console"; }).length >= PAR_MAX && !opt.force) return "full";
   const id = "j" + Date.now().toString(36) + (++jobSeq).toString(36);
-  if (MeridianWork.start("termux", id, JSON.stringify({ script: cmd, stream: true })) !== "ok") return "Meridian Core did not take the command.";
+  const req = { script: cmd, stream: true }; if (opt.jobKind) req.jobKind = String(opt.jobKind);
+  if (MeridianWork.start("termux", id, JSON.stringify(req)) !== "ok") return "Meridian Core did not take the command.";
   const h = { id: id, phone: false, cmd: cmd, kind: kind };
   JOBS.push(h);
   if (meta) pjPend(pjPend().concat([{ id: id, title: meta.title, cmd: meta.cmd, ses: meta.ses || "", ts: Date.now() }]).slice(-10));
