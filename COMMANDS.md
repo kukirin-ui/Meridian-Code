@@ -115,3 +115,11 @@ One station's tests (here the Coder).
 ```
 cd ~/Meridian-Code && node tools/check/test_stations.js agent/coder
 ```
+
+## Measure Chat
+
+Measure Chat on the phone with the model it has: time to first token, tokens per second, peak RAM, and a 20-turn conversation. Writes JSON under reports/ and prints one summary line. (Requires a running model on 8080; otherwise reports that it could not run.)
+
+```
+cd ~/Meridian-Code && node tools/bench/chat/measure.js
+```

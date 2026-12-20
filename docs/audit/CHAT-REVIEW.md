@@ -71,3 +71,17 @@ Critical: none found that allow unauthenticated remote code execution.
 Important: findings 1, 2, 3, 5, 8.  
 Minor: 4, 6, 7, 9, 10.  
 All important items have a small, single-station fix path except 5 and 8, which need a product decision.
+
+## Improvements (Step 3)
+
+The command `node tools/bench/chat/measure.js` (added to tools/commands/commands.json) records time-to-first-token, tokens/s, peak RAM and a 20-turn run. It could not be executed here (no phone, no model on 8080); it wrote `reports/chat-measure.json` stating that.
+
+Five changes that would help the owner most:
+
+1. **Always-confirm code-block Run** (finding 1) — expected effect: no accidental Termux execution from model output. Measure: measure.js would show zero unexpected job starts during the 20-turn run.
+2. **Hard-hold tools whose arguments came from a fetch/file** (finding 5) — expected effect: prompt injection cannot auto-execute. Measure: 20-turn run with a hostile page in context produces zero auto tool calls.
+3. **Context-budget banner** (finding 8) — expected effect: clear message instead of silent truncation or OOM. Measure: peak RAM and a note when the banner appeared.
+4. **Scheme allow-list on every MeridianPhone.open** (finding 2, already fixed for chips) — expected effect: no javascript: or file: opens. Measure: already covered by urlopentest.js.
+5. **Explicit “model not loaded / port down” state in the composer** — expected effect: owner always sees why a turn cannot start. Measure: TTFT stays null and the summary line says “port down” instead of hanging.
+
+Only the scheme allow-list (finding 2) was small and safe enough to implement in this step; the others need the owner’s decision or touch more than one station.
