@@ -178,6 +178,9 @@ public final class TermuxBridge {
 
     @JavascriptInterface public void markLinked() { setLinked(true); }
 
+    /** the family's one link line (PageJob.linkLine), bringing the owner back to this app */
+    @JavascriptInterface public String linkLine() { return PageJob.linkLine(act.getPackageName() + "/" + act.getClass().getName()); }
+
     /** the battery page of Termux, so the owner can let it run unrestricted */
     @JavascriptInterface public void termuxBattery() {
         act.runOnUiThread(() -> {

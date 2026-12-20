@@ -923,13 +923,23 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(col.scrollTop === 200, "after the owner scrolls up by hand, a redraw leaves him there and does not pull him back down", col.scrollTop);
   col.max = 400; s.c.coreView("look"); col.max = 2000; s.inputs.wheel({}); col.scrollTop = 100; s.c.coreView("look");
   ok(col.scrollTop === 100, "a wheel scroll is the owner's choice too", col.scrollTop); }
-  /* a fresh Termux refuses commands from apps: the card shows the one line to paste and a Copy button, from Core's answer */
-  { const tr = page("?mock=1&ready=1&termux=refuses"); tr.c.coreMode("adv"); tr.c.coreView("termux");
-    const seen = await waitFor(() => /Copy the line/.test(tr.html()), 3000);
-    ok(seen && /allow-external-apps=true/.test(tr.html()) && /data-copy="mkdir -p ~\/\.termux/.test(tr.html()), "a Termux that refuses Core shows the line to paste and a Copy button", (tr.html().match(/TERMUX CONNECTION[\s\S]{0,600}/i) || [""])[0]);
+  /* a fresh Termux refuses commands from apps: one Connect Termux button hands Core's line to Termux (termux.link); when
+     Termux brings the owner back (coreTermuxLinked), the page checks the link again by itself */
+  { const tr = page("?mock=1&ready=1&termux=refuses"), calls = [];
+    const real = tr.c.MeridianCore.call; tr.c.MeridianCore.call = function (m, x) { calls.push(m); return real.call(this, m, x); };
+    const realStart = tr.c.MeridianCore.start, starts = []; tr.c.MeridianCore.start = function (m, x, cb) { starts.push(m); return realStart.call(this, m, x, cb); };
+    tr.c.coreMode("adv"); tr.c.coreView("termux");
+    const seen = await waitFor(() => /data-termux-link="1"/.test(tr.html()), 3000);
+    ok(seen && /data-termux-link="1">Connect Termux</.test(tr.html()), "a Termux that refuses Core offers one Connect Termux button", (tr.html().match(/TERMUX CONNECTION[\s\S]{0,600}/i) || [""])[0]);
+    tr.c.click("data-termux-link", "1");
+    ok(calls.indexOf("termux.link") >= 0 && /Paste, Enter/.test(tr.html()), "Connect Termux asks Core to hand the line to Termux and says what to do there");
+    const before = starts.filter((m) => m === "termux.connect").length;
+    tr.c.coreTermuxLinked();
+    await waitFor(() => starts.filter((m) => m === "termux.connect").length > before, 3000);
+    ok(starts.filter((m) => m === "termux.connect").length > before && calls.indexOf("setup.state") >= 0, "back from Termux, the page checks the link again by itself");
     const fine = page("?mock=1&ready=1"); fine.c.coreMode("adv"); fine.c.coreView("termux");
     await waitFor(() => /DISCONNECTED|CONNECTED/.test(fine.html()), 3000);
-    ok(!/Copy the line/.test(fine.html()), "no line to paste when Termux did not refuse"); }
+    ok(!/data-termux-link/.test(fine.html()), "no Connect Termux hand-off when Termux did not refuse"); }
   /* Android's installer: a refusal over an add-on from another source offers to remove that add-on; a screen that waited
      15 s offers to open it again (TermuxInstall.state's remove and offerOpen) */
   { const sh = page("?mock=1&ready=1&termux=shared"), calls = [];

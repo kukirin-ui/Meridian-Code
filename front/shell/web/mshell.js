@@ -306,9 +306,6 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
      Connect (the header button): if Termux already takes commands from Meridian, a short job proves it and nothing opens.
      Otherwise the setup line is copied and Termux opens; paste, Enter, and the line brings you back to this app. */
   var TX_KEY = "mshell-termux", txBusy = false, txOverride = "";
-  var TX_ACT = { chat: "com.meridian.chat/com.meridian.shell.MainActivity", gaming: "com.meridian.shell.gaming/com.meridian.shell.MainActivity",
-    parallel: "com.meridian.parallel/com.meridian.shell.MainActivity", nullcloud: "com.meridian.nullcloud/com.meridian.nullcloud.MainActivity" };
-  var BOND = "mkdir -p ~/.termux && grep -q '^allow-external-apps' ~/.termux/termux.properties 2>/dev/null && sed -i 's/^allow-external-apps.*/allow-external-apps=true/' ~/.termux/termux.properties || echo 'allow-external-apps=true' >> ~/.termux/termux.properties; termux-reload-settings";
   var REFUSED = /allow-external-apps|command permission is off|Termux is not installed/i, ASLEEP = /Termux was asleep/i;
   function txState() { return txBusy ? "busy" : txStored(); }
   function txStored() { if (txOverride) return txOverride; try { return localStorage.getItem(TX_KEY) === "on" ? "on" : "off"; } catch (e) { return "off"; } }
@@ -318,12 +315,12 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
     paintHead();
     if (was !== now) try { D.dispatchEvent(new CustomEvent("mshell-termux", { detail: { state: now } })); } catch (e) { }
   }
-  function txLine() {
-    var id = ""; try { id = String(window.MeridianPhone && MeridianPhone.appId ? MeridianPhone.appId() : ""); } catch (e) { }
-    var act = TX_ACT[SELF] || "";
-    if (/^[A-Za-z0-9_.]+$/.test(id) && act) act = id + act.slice(act.indexOf("/"));
-    return BOND + (act ? "; am start -n " + act + " --ez meridian_linked true >/dev/null 2>&1" : "");
-  }
+  /* the family's one link line, from the app's own bridge (phone/termux-jobs PageJob.linkLine: allow-external-apps, then
+     Termux opens this app again); the page keeps no copy of it */
+  function txLine() { try { return String((window.MeridianPhone && MeridianPhone.linkLine && MeridianPhone.linkLine()) || ""); } catch (e) { return ""; } }
+  /* with Core on the phone, Core links Termux for the whole family (Core › System › Termux): an app does not hand its own
+     line to Termux then, it opens Core */
+  function coreLinks() { return SELF !== "" && status("core") !== "missing"; }
   function toast(msg) {
     css();
     var el = D.getElementById("mshell-toast");
@@ -405,6 +402,8 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
   /* copy the setup line and open Termux */
   function txHandOff(line, msg) {
     var P = window.MeridianPhone, nc = window.NC;
+    if (coreLinks()) { toast("Core links Termux for every app: in Core, open System \u203a Termux and tap Connect Termux."); openPkg("com.meridian.core"); return "core"; }
+    if (!line) { toast("This app could not give the Termux line. Update it, or connect Termux from Core."); return "error"; }
     if (orig.first) {
       var r = ""; try { r = String(orig.first(line, msg)); } catch (e) { r = ""; }
       if (r === "missing") { toast("Termux is not installed. Get it from GitHub (Core › Setup installs it for you) or F-Droid, not the Play Store."); txSet(false); return "missing"; }
@@ -493,6 +492,6 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
   setTimeout(function () { armTermux(); armNc(); }, 0);
 
   window.MeridianFamilyUi = { shell: true, apps: APPS, self: SELF, open: open, close: close, status: status, head: head, refresh: refresh,
-    linkWords: linkWords, linkHtml: linkHtml, termux: txState, connectTermux: function () { return txConnect(); }, checkTermux: function (say) { return txVerify(say !== false); }, termuxLine: txLine, toast: toast,
+    linkWords: linkWords, linkHtml: linkHtml, termux: txState, connectTermux: function () { return txConnect(); }, checkTermux: function (say) { return txVerify(say !== false); }, termuxLine: txLine, coreLinksTermux: coreLinks, toast: toast,
     plate: function () { return ""; }, rowHtml: function () { return ""; } };
 })();

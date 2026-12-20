@@ -167,9 +167,9 @@ public final class TermuxInstall {
             String termuxSigner = signerOf(pm, TermuxRelease.APP);
             if (TermuxRelease.decide(null, termuxSigner, Update.signer(pi), app) == TermuxRelease.Step.OTHER_SOURCE) {
                 f.delete();
-                String why = TermuxRelease.otherSource(what);
-                step(what, "failed", why);
-                return "other-source: " + why;
+                String source = TermuxRelease.otherSource(what);
+                step(what, "failed", source);
+                return "other-source: " + source;
             }
             int m = step(what + ": install", "running", "Android asks you to confirm: tap Install.");
             String r = install(c, f, pkg, what);

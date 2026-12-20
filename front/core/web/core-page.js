@@ -898,12 +898,13 @@
     if (g.link) ctl += '<a class="tw-b" href="' + esc(g.link) + '">' + esc(g.linkName || "Open") + "</a>";
     if (g.link2) ctl += '<a class="tw-b" href="' + esc(g.link2) + '">' + esc(g.link2Name || "Open") + "</a>";
     if (g.id === "permission") ctl += '<button type="button" class="tw-b pri" data-permit="1">Allow</button>';
+    if (g.id === "external") ctl += '<button type="button" class="tw-b pri" data-termux-link="1">Connect Termux</button>';
     var one = g.id === "termux" || g.id === "termuxapi";
     if (one) ctl = '<button type="button" class="tw-b pri" data-termux-install="1">' + (tx.busy ? "Setting up\u2026" : "Set up Termux") + "</button>" + ctl;
     if (g.copy) ctl += '<button type="button" class="tw-b" data-copy="' + esc(g.copy) + '">Copy</button>';
     var h = TW().title("Termux") + TW().row(g.title || "Termux", g.words || "", ctl) + (one ? txActs() : "");
     if (one) h += '<div class="u-note">Core downloads Termux and Termux:API from their GitHub releases and checks each file. Android asks you to confirm each install, and the first time to allow Core to install apps.</div>';
-    if (g.copy) h += TW().pre(g.copy);
+    if (g.copy && g.id !== "external") h += TW().pre(g.copy);
     return h;
   }
   var jobBusy = "";
@@ -1029,7 +1030,7 @@
   }
   /* Termux command access is verified through the existing RUN_COMMAND job probe.
      This is a request/handshake channel, not a persistent socket; ADB remains separate. */
-  var termuxConnectBusy = false, termuxConnected = null, termuxCheckedAt = 0, termuxConnectWhy = "", termuxConnectCopy = "";
+  var termuxConnectBusy = false, termuxConnected = null, termuxCheckedAt = 0, termuxConnectWhy = "", termuxConnectCopy = "", termuxNeedsLink = false;
   /* Core's answer to a connection check (MeridianSetup.connectionCheck): connected or why not, and the line to paste in
      Termux when it refuses commands from apps (care/health SelfCheck.TERMUX_LINE) */
   function termuxConnectAnswer(r) {
@@ -1037,7 +1038,21 @@
     termuxConnected = !!(r && r.ok && r.connected);
     termuxConnectWhy = termuxConnected ? "" : ((r && r.why) || "Termux did not confirm the connection.");
     termuxConnectCopy = !termuxConnected && r && r.copy ? String(r.copy) : "";
+    termuxNeedsLink = !termuxConnected && !!(r && r.external);
   }
+  /* Connect Termux, one tap (CoreActivity.linkTermux): Core copies the family's one line and opens Termux; the line brings
+     the owner back here (coreTermuxLinked), and Core checks the link again and goes on with Setup by itself */
+  function termuxLink() {
+    var r = call("termux.link", {});
+    if (!r || !r.ok) { note = (r && r.why) || "Core did not answer."; draw(); return; }
+    note = "In Termux: tap the screen, Paste, Enter. Termux brings you back here.";
+    draw();
+  }
+  W.coreTermuxLinked = function () {
+    termuxConnected = null; termuxConnectWhy = ""; termuxConnectCopy = ""; termuxNeedsLink = false;
+    note = "Back from Termux: checking the link\u2026";
+    watchSetup(); draw();
+  };
   function drawTermux() {
     if (!bridge()) return disconnected();
     var s = call("setup.state", {});
@@ -1051,7 +1066,7 @@
     var h = box("Termux connection",
       TW().stat(status + (termuxCheckedAt ? " · checked " + new Date(termuxCheckedAt).toLocaleTimeString() : ""), tone)
       + (termuxConnectWhy ? TW().stat(termuxConnectWhy, "bad") : "")
-      + (termuxConnectCopy ? TW().pre(termuxConnectCopy) + TW().acts('<button type="button" class="tw-b pri" data-copy="' + esc(termuxConnectCopy) + '">Copy the line</button>') : "")
+      + (termuxNeedsLink ? TW().acts('<button type="button" class="tw-b pri" data-termux-link="1">Connect Termux</button>' + (termuxConnectCopy ? '<button type="button" class="tw-b" data-copy="' + esc(termuxConnectCopy) + '">Copy the line</button>' : "")) : "")
       + TW().acts('<button type="button" class="tw-b pri" data-termux-connect="1"' + (termuxConnectBusy ? " disabled" : "") + '>' + (termuxConnectBusy ? "Connecting…" : termuxConnected ? "Reconnect Termux" : "Connect Termux") + '</button><button type="button" class="tw-b" data-termux-install="1"' + (tx.busy ? " disabled" : "") + '>Set up / check Termux</button><button type="button" class="tw-b" data-go="setup">Open full Setup</button>')
       + txActs()
       + '<div class="u-note">Connection is verified by a real Termux command through Core’s existing RUN_COMMAND worker. It is not a permanent socket. ADB wireless debugging is separate under Security.</div>');
@@ -1795,6 +1810,7 @@
     }
     if (b.hasAttribute("data-selftest-refresh")) { selfTestNote = ""; draw(); return; }
     if (b.hasAttribute("data-termux-install")) { if (!tx.busy) termuxInstall(); return; }
+    if (b.hasAttribute("data-termux-link")) { termuxLink(); return; }
     if (b.hasAttribute("data-termux-reopen")) { var ro = call("termux.install.reopen", {}); if (ro && !ro.ok && ro.why) { note = ro.why; draw(); } return; }
     if (b.hasAttribute("data-termux-remove")) { var rm = call("termux.install.remove", { pkg: at("data-termux-remove") }); if (rm && !rm.ok && rm.why) { note = rm.why; draw(); } return; }
     if (b.hasAttribute("data-permit")) { call("setup.permit", {}); watchSetup(); return; }

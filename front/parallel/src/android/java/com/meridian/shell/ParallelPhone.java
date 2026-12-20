@@ -156,6 +156,7 @@ public final class ParallelPhone {
     @JavascriptInterface public void endRun() { confirm.endRun(); }
     @JavascriptInterface public void markLinked() { termux.markLinked(); }
     @JavascriptInterface public String firstConnect(String setup, String note) { return termux.firstConnect(setup, note); }
+    @JavascriptInterface public String linkLine() { return termux.linkLine(); }
     @JavascriptInterface public void termuxBattery() { termux.termuxBattery(); }
     @JavascriptInterface public String bond() { return termux.bond(); }
 

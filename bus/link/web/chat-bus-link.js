@@ -1,16 +1,9 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
-/* ---------- Termux connect, same flow as Gaming and Parallel ---------- */
-const BOND = "mkdir -p ~/.termux && grep -q '^allow-external-apps' ~/.termux/termux.properties 2>/dev/null && sed -i 's/^allow-external-apps.*/allow-external-apps=true/' ~/.termux/termux.properties || echo 'allow-external-apps=true' >> ~/.termux/termux.properties; termux-reload-settings";
 let brainLast = "";
 
 /* Core's helper, from window.MeridianAsync's last known state (it never waits) */
 function coreUpNow() { try { return !!window.MeridianAsync && Number(MeridianAsync.state()) === 1; } catch (e) { return false; } }
-function linkLine() {
-  let id = ""; try { id = String(MeridianPhone.appId() || ""); } catch (e) {}
-  if (!/^[A-Za-z0-9_.]+$/.test(id)) id = "com.meridian.chat";
-  return BOND + "; am start -n " + id + "/com.meridian.shell.MainActivity --ez meridian_linked true >/dev/null 2>&1";
-}
 
 /* ---------- v22: Chat is the family's brain ----------
    Chat runs ONE local model (llama-server on 127.0.0.1:8080) and shares it with the family

@@ -64,6 +64,7 @@ public final class Deck implements AutoCloseable {
     }
     @JavascriptInterface public void markLinked() { termux.markLinked(); }
     @JavascriptInterface public String firstConnect(String setup, String note) { return termux.firstConnect(setup, note); }
+    @JavascriptInterface public String linkLine() { return termux.linkLine(); }
     @JavascriptInterface public void termuxBattery() { termux.termuxBattery(); }
 
     /* phone/files */

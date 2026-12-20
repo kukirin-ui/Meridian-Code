@@ -23,25 +23,26 @@ public class SelfCheckTest {
     static List<String> ids(List<SelfCheck.Finding> l) { List<String> o = new ArrayList<>(); for (SelfCheck.Finding x : l) o.add(x.id); return o; }
 
     @Test public void eachTermuxGapIsItsOwnStep() {
-        SelfCheck.TermuxStep missing = SelfCheck.termuxStep(false, false, false, false);
+        SelfCheck.TermuxStep missing = SelfCheck.termuxStep(false, false, false, false, "L");
         assertEquals("termux", missing.id);
         assertEquals("Termux and its add-ons must come from the same place.", missing.words);
         assertTrue(missing.link.contains("f-droid.org/packages/com.termux/"));
         assertTrue(missing.link2.contains("github.com/termux/termux-app/releases"));
-        SelfCheck.TermuxStep api = SelfCheck.termuxStep(true, false, false, false);
+        SelfCheck.TermuxStep api = SelfCheck.termuxStep(true, false, false, false, "L");
         assertEquals("termuxapi", api.id);
         assertTrue(api.words.contains("same place"));
         assertTrue(api.link.contains("f-droid.org/packages/com.termux.api/"));
         assertTrue(api.link2.contains("github.com/termux/termux-api/releases"));
-        SelfCheck.TermuxStep perm = SelfCheck.termuxStep(true, true, false, false);
+        SelfCheck.TermuxStep perm = SelfCheck.termuxStep(true, true, false, false, "L");
         assertEquals("permission", perm.id);
         assertTrue(perm.words.contains("Run commands in Termux"));
         assertNull(perm.copy);
-        SelfCheck.TermuxStep ext = SelfCheck.termuxStep(true, true, true, false);
+        SelfCheck.TermuxStep ext = SelfCheck.termuxStep(true, true, true, false, "allow-external-apps=true; am start");
         assertEquals("external", ext.id);
-        assertEquals(SelfCheck.TERMUX_LINE, ext.copy);
+        assertEquals("the caller's one link line, not a copy of its own", "allow-external-apps=true; am start", ext.copy);
+        assertTrue(ext.words.contains("Connect Termux"));
         assertTrue(ext.copy.contains("allow-external-apps=true"));
-        assertNull("nothing missing, so setup may run", SelfCheck.termuxStep(true, true, true, true));
+        assertNull("nothing missing, so setup may run", SelfCheck.termuxStep(true, true, true, true, "L"));
         SelfCheck.Facts none = healthy();
         none.termuxInstalled = false;
         List<SelfCheck.Finding> noTermux = SelfCheck.look(none);

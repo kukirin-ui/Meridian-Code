@@ -108,4 +108,7 @@ public final class NullPhone {
         if (clip == null || clip.getItemCount() == 0) return null;
         return clip.getItemAt(0).getUri();
     }
+
+    /** the family's one link line (phone/termux-jobs PageJob.linkLine), bringing the owner back to NullCloud */
+    @JavascriptInterface public String linkLine() { return meridian.phone.termuxjobs.PageJob.linkLine(act.getPackageName() + "/" + act.getClass().getName()); }
 }

@@ -566,6 +566,16 @@
           ]
         },
         {
+          "name": "Connect Termux in one tap",
+          "what": "Core copies the family's one line and opens Termux; you tap, Paste, Enter, and Termux brings you back to Core, which checks the link and goes on with Setup by itself. With Core on the phone the other apps leave this to Core; without it each app does the same by itself.",
+          "stations": [
+            "update/setup",
+            "phone/termux-jobs",
+            "front/core",
+            "front/shell"
+          ]
+        },
+        {
           "name": "Packages and models",
           "what": "Installs the packages and models the family needs, each named with what it is for.",
           "stations": [

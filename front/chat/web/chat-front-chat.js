@@ -394,11 +394,10 @@ function shortModel(id) { return String(id).split("/").pop().replace(/:free$/, "
 function tcHtml() {
   const on = tcLinked();
   const note = on ? "Connected. Termux answered a test command." : tc.step === "waiting" ? "Paste in Termux and press Enter. Termux brings you back here." : tc.step === "missing" ? "Termux is not installed. Get it from GitHub (Core › Setup installs it for you) or F-Droid, not the Play Store." : "";
-  return '<p class="x-muted">One tap copies the setup line and opens Termux. Paste it there and press Enter; it brings you back here connected. You do this once.</p>'
+  return '<p class="x-muted">' + (window.MeridianFamilyUi && MeridianFamilyUi.coreLinksTermux && MeridianFamilyUi.coreLinksTermux() ? "Meridian Core links Termux for every app: Connect opens Core, where one tap does it." : "One tap copies the setup line and opens Termux. Paste it there and press Enter; it brings you back here connected. You do this once.") + '</p>'
     + '<div class="x-btns"><button type="button" class="x-btn" id="xtrun">' + (on ? "Check the link" : tc.step === "waiting" ? "Copy and open Termux again" : "Connect Termux") + '</button></div>'
     + (note ? '<p class="x-muted" role="status">' + esc(note) + '</p>' : "")
-    + '<details class="x-mset"><summary>The setup line</summary><p class="x-muted">It turns on allow-external-apps in ~/.termux/termux.properties, reloads Termux settings and reopens Meridian Chat. You can edit it before you connect.</p>'
-    + '<textarea id="xtline" rows="5" spellcheck="false" class="x-mono">' + esc(tc.line || linkLine()) + '</textarea></details>';
+    ;
 }
 
 /* ---------- sheets ---------- */
@@ -762,12 +761,10 @@ function bind() {
   }; });
   on("xtrun", function () {
     if (tcLinked()) { try { MeridianFamilyUi.checkTermux(true); } catch (e) {} return; }
-    const box = $("xtline"); const line = String((box && box.value) || tc.line || linkLine()).trim(); if (!line) return;
-    tc.line = line; let r = "";
-    try { r = String(MeridianPhone.firstConnect(line, "Copied. Paste it in Termux and press Enter; Termux brings you back.")); } catch (e) { r = ""; }
+    /* the family's one connect (front/shell mshell.js): Core's when Core is here, else the one line from Chat's bridge */
+    let r = ""; try { r = String(MeridianFamilyUi.connectTermux()); } catch (e) { r = ""; }
     if (r === "missing") { tc.step = "missing"; paint(); return; }
-    if (r === "busy") return;
-    if (!r) { try { MeridianPhone.clip(line); } catch (e) {} try { MeridianPhone.openTermux(); } catch (e) {} }
+    if (r === "busy" || r === "core") return;
     tc.step = "waiting"; paint();
   });
   on("xask", function () {

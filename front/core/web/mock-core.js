@@ -39,7 +39,8 @@
   var mockTools = false;
   var mockSelfTest = { running: qv("selftest") === "running", size: qv("selftest") === "running" ? "quick" : "", startedAt: qv("selftest") === "running" ? Date.now() - 12000 : 0, reportPath: "/data/user/0/com.meridian.core/files/selftest/report.txt", downloadPath: "Download/Meridian/selftest-20261220-1500.txt", hasReport: qv("selftest") !== "running", interrupted: false, result: qv("selftest") === "running" ? "" : "PASS", reportAt: qv("selftest") === "running" ? 0 : Date.now() - 600000, summary: qv("selftest") === "running" ? "" : "Self-Test (quick)\nResult: PASS" };
   var mockOld = [{ path: "/data/data/com.termux/files/home/.meridian/reranker-old.sh", what: "left by an older Meridian", bytes: 4 }];
-  var TERMUX_LINE = "mkdir -p ~/.termux && echo \"allow-external-apps=true\" >> ~/.termux/termux.properties && termux-reload-settings";
+  /* a stand-in only: the real line is Java's (phone/termux-jobs PageJob.linkLine), handed over by Core */
+  var TERMUX_LINE = "sample: allow-external-apps=true, then Termux opens Core again";
   function qv(name) {
     var m = new RegExp("[?&]" + name + "=([^&]*)").exec(location.search);
     return m ? decodeURIComponent(m[1].replace(/\+/g, " ")) : "";
@@ -141,6 +142,7 @@
       }
     };
     else if (method === "termux.install") { mockTx.n = 0; r = { ok: true }; }
+    else if (method === "termux.link") { mockTx.linked = (mockTx.linked || 0) + 1; r = { ok: true }; }
     else if (method === "termux.install.reopen") { mockTx.reopened = (mockTx.reopened || 0) + 1; r = { ok: true }; }
     else if (method === "termux.install.remove") { mockTx.removed = a.pkg; r = { ok: true }; }
     else if (method === "termux.install.state") {
@@ -264,7 +266,7 @@
       if (method === "elev.state" || method === "gov.state" || method === "board.state" || /^mode\./.test(method)) r = JSON.parse(call(method, argsJson));
       else if (method === "health.state") r = health();
       /* ?termux=refuses: Termux as it comes, refusing commands from apps (MeridianSetup.connectionCheck's answer then) */
-      else if (method === "termux.connect" && qv("termux") === "refuses") r = { ok: false, connected: false, why: "Termux refuses commands from other apps until you allow it: open Termux, paste this line, press Enter, then tap Connect Termux.", copy: TERMUX_LINE };
+      else if (method === "termux.connect" && qv("termux") === "refuses") r = { ok: false, connected: false, external: true, why: "Termux refuses commands from other apps until it is linked once. Tap Connect Termux: Core copies the line and opens Termux; tap, Paste, Enter, and Termux brings you back.", copy: TERMUX_LINE };
       else if (method === "health.repair" && String(a.id).indexOf("index:") === 0) r = { ok: true, outcome: "UNRESOLVED", note: "building the index for embeddinggemma-300M-Q8_0.gguf" };
       else if (method === "health.repair") {
         last[a.id] = { at: Date.now(), by: "mock", ok: true, outcome: "PASS", req: method, note: "sample repair" };

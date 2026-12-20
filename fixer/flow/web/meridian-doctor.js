@@ -133,11 +133,10 @@
       intent: "Android 12+ kills child processes over 32 (the phantom process killer); long builds and servers die with signal 9.", op: ["doctor.phantomOff", []] },
     { id: "termux-keep-on", area: "termux", kind: "fix", via: "core", risk: "low", title: "Keep Termux alive",
       intent: "No battery optimization, background run allowed, active standby bucket (the same as Keep Termux alive in Parallel).", op: ["doctor.termuxKeep", []] },
-    { id: "termux-external-apps", area: "permissions", kind: "fix", via: "termux", risk: "low", title: "Let Meridian apps run commands in Termux",
-      intent: "Termux refuses other apps unless allow-external-apps = true in ~/.termux/termux.properties.",
-      script: 'mkdir -p "$HOME/.termux"; f="$HOME/.termux/termux.properties"; touch "$f"\n'
-        + 'if grep -qE "^[[:space:]]*#?[[:space:]]*allow-external-apps" "$f"; then sed -i -E "s/^[[:space:]]*#?[[:space:]]*allow-external-apps.*/allow-external-apps = true/" "$f"; else echo "allow-external-apps = true" >> "$f"; fi\n'
-        + 'termux-reload-settings 2>/dev/null\ngrep allow-external-apps "$f"' },
+    /* Termux refuses every command until it is linked once, so no fix can run there: Core's Connect Termux hands the
+       family's one line (phone/termux-jobs PageJob.linkLine) to Termux, the owner pastes it, Termux brings him back */
+    { id: "termux-external-apps", area: "permissions", kind: "open", pkg: "com.meridian.core", risk: "read", title: "Link Termux from Meridian Core",
+      intent: "Termux refuses other apps until it is linked once. In Core open System \u203a Termux and tap Connect Termux: one paste in Termux, and every Meridian app can use it." },
     { id: "termux-storage", area: "termux", kind: "fix", via: "termux", risk: "low", title: "Link shared storage into Termux",
       intent: "Creates ~/storage. Android asks once for Files permission.",
       script: 'termux-setup-storage\nsleep 6\n[ -d "$HOME/storage/shared" ] && echo "STORAGE_LINK=yes" || echo "STORAGE_LINK=no"' },

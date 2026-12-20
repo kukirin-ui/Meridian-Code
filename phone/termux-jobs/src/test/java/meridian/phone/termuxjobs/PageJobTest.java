@@ -206,4 +206,35 @@ public final class PageJobTest {
         assertFalse(j.busy);
     }
 
+
+    /* the one link line: allow-external-apps set once (never a second line), Termux's settings reloaded, the app brought back */
+    @org.junit.Test public void theLinkLineSetsTheSwitchOnceAndBringsTheAppBack() throws Exception {
+        String line = PageJob.linkLine("com.meridian.core/com.meridian.core.CoreActivity");
+        org.junit.Assert.assertTrue(line, line.endsWith("; am start -n com.meridian.core/com.meridian.core.CoreActivity --ez meridian_linked true >/dev/null 2>&1"));
+        org.junit.Assert.assertTrue(line.startsWith(PageJob.BOND));
+        org.junit.Assert.assertEquals("not a component: the line only links Termux", PageJob.BOND, PageJob.linkLine("x; rm -rf ~"));
+        org.junit.Assert.assertEquals(PageJob.BOND, PageJob.linkLine(null));
+        java.io.File sh = new java.io.File("/bin/sh");
+        org.junit.Assume.assumeTrue("needs a shell", sh.canExecute());
+        java.io.File home = java.nio.file.Files.createTempDirectory("bond").toFile();
+        java.io.File props = new java.io.File(home, ".termux/termux.properties");
+        props.getParentFile().mkdirs();
+        java.nio.file.Files.write(props.toPath(), "extra-keys = []\nallow-external-apps = false\n".getBytes("UTF-8"));
+        /* run it twice, with the temp dir as HOME, and read the file */
+        for (int run = 0; run < 2; run++) {
+            ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", PageJob.BOND.replace("termux-reload-settings", "true")).redirectErrorStream(true);
+            b.environment().put("HOME", home.getAbsolutePath());
+            org.junit.Assert.assertEquals(0, b.start().waitFor());
+        }
+        String after = new String(java.nio.file.Files.readAllBytes(props.toPath()), "UTF-8");
+        org.junit.Assert.assertTrue(after, after.contains("allow-external-apps=true") && !after.contains("allow-external-apps = false"));
+        org.junit.Assert.assertEquals("one line, however often it runs", 1, after.split("allow-external-apps", -1).length - 1);
+        org.junit.Assert.assertTrue("the owner's other settings stay", after.contains("extra-keys = []"));
+        java.io.File fresh = java.nio.file.Files.createTempDirectory("bond2").toFile();
+        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", PageJob.BOND.replace("termux-reload-settings", "true"));
+        b.environment().put("HOME", fresh.getAbsolutePath());
+        org.junit.Assert.assertEquals(0, b.start().waitFor());
+        org.junit.Assert.assertEquals("a fresh Termux gets the file", "allow-external-apps=true\n",
+            new String(java.nio.file.Files.readAllBytes(new java.io.File(fresh, ".termux/termux.properties").toPath()), "UTF-8"));
+    }
 }

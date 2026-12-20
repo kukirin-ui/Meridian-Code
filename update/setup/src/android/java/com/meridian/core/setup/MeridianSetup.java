@@ -297,6 +297,9 @@ public final class MeridianSetup {
     }
 
     /** A real, bounded RUN_COMMAND handshake. Installation or permission alone never counts as connected. */
+    /** the line that links Termux and brings the owner back to Core (phone/termux-jobs PageJob: the family's one line) */
+    public static String linkLine(Context c) { return PageJob.linkLine(c.getPackageName() + "/com.meridian.core.CoreActivity"); }
+
     public static JSONObject connectionCheck(Context c) {
         JSONObject out = new JSONObject();
         try {
@@ -307,8 +310,9 @@ public final class MeridianSetup {
             boolean connected = probe.optString("text").contains("MERIDIAN_OK");
             if ("external".equals(PageJob.refusalKind(heard))) {
                 prefs(c).edit().putBoolean("externalApps", false).apply();
-                return out.put("ok", false).put("connected", false).put("why", "Termux refuses commands from other apps until you allow it: open Termux, paste this line, press Enter, then tap Connect Termux.")
-                    .put("copy", SelfCheck.TERMUX_LINE);
+                return out.put("ok", false).put("connected", false).put("external", true)
+                    .put("why", "Termux refuses commands from other apps until it is linked once. Tap Connect Termux: Core copies the line and opens Termux; tap, Paste, Enter, and Termux brings you back.")
+                    .put("copy", linkLine(c));
             }
             if (connected) prefs(c).edit().putBoolean("externalApps", true).apply();
             return out.put("ok", connected).put("connected", connected)
@@ -602,7 +606,7 @@ public final class MeridianSetup {
                 state.put("presets", presetsJson(c));
                 JSONObject o = new JSONObject(state.toString());
                 if (!o.has("ready")) o.put("ready", prefs(c).getInt("termuxSetupVersion", -1) == VERSION);
-                SelfCheck.TermuxStep g = SelfCheck.termuxStep(has(c, "com.termux"), has(c, "com.termux.api"), permitted(c), externalApps(c));
+                SelfCheck.TermuxStep g = SelfCheck.termuxStep(has(c, "com.termux"), has(c, "com.termux.api"), permitted(c), externalApps(c), linkLine(c));
                 if (g == null) o.remove("gate");
                 else {
                     o.put("ready", false);

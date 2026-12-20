@@ -96,6 +96,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 ## Setup
 
 - **Termux in one tap**: Installs Termux and Termux:API, each checked against the SHA-256 its release publishes; Android's install screen opens again when you come back to Core (or with Open Android's installer), and an add-on from another source that blocks it is named, with a button to remove it. (`update/setup`)
+- **Connect Termux in one tap**: Core copies the family's one line and opens Termux; you tap, Paste, Enter, and Termux brings you back to Core, which checks the link and goes on with Setup by itself. With Core on the phone the other apps leave this to Core; without it each app does the same by itself. (`update/setup`, `phone/termux-jobs`, `front/core`, `front/shell`)
 - **Packages and models**: Installs the packages and models the family needs, each named with what it is for. (`update/setup`)
 - **What is really there**: The report ends with what is on the phone now, read from the phone, and goes to Download/Meridian. (`update/setup`)
 - **Optional tools**: The Coder's optional tools are listed apart and never make a phone "not set up". (`update/setup`)

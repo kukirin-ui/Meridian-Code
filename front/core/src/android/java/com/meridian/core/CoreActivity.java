@@ -131,6 +131,7 @@ public class CoreActivity extends Activity {
         queueMaintenance();
         opener.from(getIntent());
         selfTestAsk(getIntent());
+        linkedBack(getIntent());
     }
 
     /* Self-Test (update/setup SelfTestRun): the Termux line in COMMANDS.md opens Core with this action. The activity is
@@ -169,7 +170,45 @@ public class CoreActivity extends Activity {
     }
 
     /** an icon shortcut or the Aurora tile while Core is open (singleTask) */
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (opener != null) opener.from(i); selfTestAsk(i); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (opener != null) opener.from(i); selfTestAsk(i); linkedBack(i); }
+
+    /* ---- Connect Termux, one tap (the family's one flow; the apps' shell does the same with their own bridge): Core may
+       run commands in Termux (Android asks once), the family's one line goes to the clipboard and Termux opens. The owner
+       taps, Paste, Enter: the line turns on allow-external-apps and opens Core again with meridian_linked, and Core checks
+       the link and goes on with Setup by itself. Android lets no app set allow-external-apps for Termux, so this one
+       paste is the least it can be. */
+    static final String RUN_COMMAND = "com.termux.permission.RUN_COMMAND";
+    private boolean linkAfterPermission;
+    String linkTermux() {
+        try { getPackageManager().getPackageInfo("com.termux", 0); }
+        catch (Exception missing) { return "{\"ok\":false,\"why\":\"Termux is not installed: tap Set up Termux first.\"}"; }
+        runOnUiThread(() -> {
+            if (checkSelfPermission(RUN_COMMAND) != android.content.pm.PackageManager.PERMISSION_GRANTED) { linkAfterPermission = true; requestPermissions(new String[] { RUN_COMMAND }, 42); return; }
+            handToTermux();
+        });
+        return "{\"ok\":true}";
+    }
+    private void handToTermux() {
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Meridian", com.meridian.core.setup.MeridianSetup.linkLine(this)));
+            android.widget.Toast.makeText(this, "Copied. In Termux: tap the screen, Paste, Enter. Termux brings you back to Core.", android.widget.Toast.LENGTH_LONG).show();
+            Intent t = getPackageManager().getLaunchIntentForPackage("com.termux");
+            if (t != null) startActivity(t.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception e) { Log.w("core.termux", "could not hand the line to Termux", e); }
+    }
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code == 42 && linkAfterPermission) { linkAfterPermission = false; handToTermux(); }
+    }
+    /* Termux ran the line and opened Core again: check the link and go on with Setup, and tell the page */
+    private void linkedBack(Intent i) {
+        if (i == null || !i.getBooleanExtra("meridian_linked", false)) return;
+        i.removeExtra("meridian_linked");
+        com.meridian.core.setup.MeridianSetup.tick(getApplicationContext(), false);
+        WebView current = web;
+        if (current != null) runOnUiThread(() -> { if (web == current) current.evaluateJavascript("window.coreTermuxLinked&&coreTermuxLinked()", null); });
+    }
 
     /* a page not on screen draws nothing: its lights, graphs and timers stop (a game in front, the screen off) */
     @Override protected void onPause() {
@@ -333,6 +372,7 @@ public class CoreActivity extends Activity {
                 /* one tap: Termux and Termux:API from their GitHub releases, checked, through Android's installer (update/setup TermuxInstall) */
                 case "termux.install": return com.meridian.port.TermuxInstall.start(c);
                 case "termux.install.state": return com.meridian.port.TermuxInstall.state(c);
+                case "termux.link": return linkTermux();
                 case "termux.install.reopen": return com.meridian.port.TermuxInstall.reopen(CoreActivity.this);
                 case "termux.install.remove": return com.meridian.port.TermuxInstall.remove(c, a.optString("pkg"));
                 case "diagnostics.run": return MeridianSetup.diagnostics(c).toString();

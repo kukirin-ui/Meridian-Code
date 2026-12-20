@@ -272,9 +272,8 @@ public final class SelfCheck {
         }
     }
 
-    public static final String TERMUX_LINE = "mkdir -p ~/.termux && echo \"allow-external-apps=true\" >> ~/.termux/termux.properties && termux-reload-settings";
-
-    public static TermuxStep termuxStep(boolean installed, boolean api, boolean permitted, boolean external) {
+    /** the first Termux gap Core shows; line: the family's one link line for this app (phone/termux-jobs PageJob.linkLine) */
+    public static TermuxStep termuxStep(boolean installed, boolean api, boolean permitted, boolean external, String line) {
         if (!installed) return new TermuxStep("termux", "Termux is not installed.",
             "Termux and its add-ons must come from the same place.", null,
             "https://f-droid.org/packages/com.termux/", "Termux on F-Droid",
@@ -286,8 +285,8 @@ public final class SelfCheck {
         if (!permitted) return new TermuxStep("permission", "Core is not allowed to run commands in Termux.",
             "Android asks once: Run commands in Termux.", null, null, null, null, null);
         if (!external) return new TermuxStep("external", "Termux is not accepting commands from other apps.",
-            "Copy this line into Termux and press Enter. Core sees it from the next job; you do not have to say it worked.",
-            TERMUX_LINE, null, null, null, null);
+            "Tap Connect Termux: Core copies one line and opens Termux. Tap the screen, Paste, Enter: Termux brings you back to Core, and Core goes on by itself.",
+            line, null, null, null, null);
         return null;
     }
 

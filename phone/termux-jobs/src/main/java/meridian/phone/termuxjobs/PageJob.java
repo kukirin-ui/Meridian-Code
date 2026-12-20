@@ -251,4 +251,25 @@ public final class PageJob {
         }
         return b.append('"').toString();
     }
+
+    /* ------------------------------------------------------------------ the one line that links Termux */
+
+    /**
+     * The family's one setup line (every app asks for it here, none keeps a copy): turns on allow-external-apps in
+     * ~/.termux/termux.properties (replacing an old value, never adding a second line) and reloads Termux's settings.
+     * A fresh Termux refuses commands from other apps until this has run once; Android lets no app set it for Termux.
+     */
+    public static final String BOND = "mkdir -p ~/.termux && grep -q '^allow-external-apps' ~/.termux/termux.properties 2>/dev/null"
+        + " && sed -i 's/^allow-external-apps.*/allow-external-apps=true/' ~/.termux/termux.properties"
+        + " || echo 'allow-external-apps=true' >> ~/.termux/termux.properties; termux-reload-settings";
+
+    /**
+     * The line the owner pastes into Termux: BOND, then Termux opens the app that asked again (back: its
+     * "package/activity"), with meridian_linked, so that app checks the link by itself. A back that is not a plain
+     * component name is left out (the line still links Termux, it only does not bring the app back).
+     */
+    public static String linkLine(String back) {
+        if (back == null || !back.matches("[A-Za-z0-9_.]{1,120}/[A-Za-z0-9_.$]{1,160}")) return BOND;
+        return BOND + "; am start -n " + back + " --ez meridian_linked true >/dev/null 2>&1";
+    }
 }

@@ -297,6 +297,8 @@ public final class NativeConfirm {
         /* Termux install: these only open Android's own screens, which ask the owner themselves (like setup.permit): the waiting
            install screen again, and Android's uninstall screen for a Termux add-on from another source */
         m("termux.install.reopen");
+        /* Connect Termux: copies the family's one line and opens Termux; the owner pastes it there himself */
+        m("termux.link");
         m("termux.install.remove", need(oneOf("pkg", "com.termux", "com.termux.api", "com.termux.boot", "com.termux.widget", "com.termux.styling",
             "com.termux.tasker", "com.termux.window", "com.termux.x11")));
         c("setup.run", "core.setup"); c("setup.tools", "core.setup"); c("termux.install", "core.setup"); c("platform.rebuild", "core.setup");
