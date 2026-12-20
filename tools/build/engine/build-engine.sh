@@ -64,6 +64,8 @@ HAVE=$(git -C "$SRC" rev-parse HEAD)
 [ "$HAVE" = "$LLAMA_REF" ] || { echo "FAILED llama.cpp is $HAVE, not $LLAMA_REF"; exit 1; }
 cp -f "$SRC/LICENSE" "$STAGE/LICENSE-llama.cpp"
 EXTRA=""
+# Android 15+ 16 KB pages: every .so and executable this script links (the OpenCL loader and llama-server)
+PAGE16="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
 case " $FLAGS " in
   *" -DGGML_VULKAN=ON "*)
     [ -n "$VULKAN" ] || { echo "FAILED the NDK has no libvulkan.so to link"; exit 1; }
@@ -85,7 +87,7 @@ case " $FLAGS " in
       -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
       -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-$API -DANDROID_STL=c++_static \
       -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
-      -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384" -DCMAKE_EXE_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
+      -DCMAKE_SHARED_LINKER_FLAGS="$PAGE16" -DCMAKE_EXE_LINKER_FLAGS="$PAGE16"
     cmake --build "$OUT/build-icd" --parallel "${MERIDIAN_BUILD_JOBS:-2}"
     found=$(find "$OUT/build-icd" -name 'libOpenCL.so' | head -n 1)
     [ -n "$found" ] || { echo "FAILED the OpenCL ICD loader did not build"; exit 1; }
@@ -97,7 +99,7 @@ cmake -S "$SRC" -B "$BUILD" -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-$API -DANDROID_STL=c++_static \
   -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
-  -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384" -DCMAKE_EXE_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384" \
+  -DCMAKE_SHARED_LINKER_FLAGS="$PAGE16" -DCMAKE_EXE_LINKER_FLAGS="$PAGE16" \
   -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
   $EXTRA $FLAGS
 cmake --build "$BUILD" --target llama-server --parallel "${MERIDIAN_BUILD_JOBS:-2}"
