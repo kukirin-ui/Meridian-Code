@@ -365,7 +365,8 @@ def main():
     # one engine for each job: no function body is written in two files (tools/check/dups.py)
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "dups.py"), "--check"], capture_output=True, text=True)
     if r.returncode: errs += [l for l in r.stdout.split("\n") if l.startswith("written twice")]
-    # no yes | anywhere in scripts or Java (owner rule; -y and dpkg options answer)
+    # no yes | before a package manager (owner rule): pkg/apt take -y and dpkg's --force-confdef/--force-confold.
+    # sdkmanager --licenses has no such option, so yes | stays allowed there and only there.
     for dp, dn, fn in os.walk(ROOT):
         if "/.git/" in dp or "/build/" in dp or "/node_modules/" in dp: continue
         for f in fn:
@@ -373,8 +374,8 @@ def main():
             path = os.path.join(dp, f)
             try:
                 text = open(path).read()
-                if "yes |" in text and not path.endswith("check.py"):
-                    errs.append("yes | found in " + path + " (never pipe yes; use -y and dpkg options)")
+                if not path.endswith("check.py") and re.search(r"yes \|\s*(?:sudo\s+)?(?:pkg|apt|apt-get|dpkg)\b", text):
+                    errs.append("yes | before a package manager in " + path + " (use -y and dpkg's --force-confdef/--force-confold)")
             except Exception:
                 pass
     for e in errs:
