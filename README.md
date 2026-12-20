@@ -12,6 +12,8 @@ The models and the knowledge work with the internet switched off.
 [![Platform: Android](https://img.shields.io/badge/platform-Android-3DDC84)](https://kukirin-ui.github.io/meridian-site/)
 [![Offline-first](https://img.shields.io/badge/offline-first-555)](phone/net-switch/)
 
+<a href="https://www.producthunt.com/posts/meridian-family?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-meridian-family" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1373199&theme=dark" alt="Meridian Family on Product Hunt" width="250" height="54" /></a>
+
 ## What makes it different
 
 - **One core decides who gets the phone.** Every heavy job asks Core's Governor for RAM, cores, the GPU, the
