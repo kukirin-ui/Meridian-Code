@@ -1,11 +1,19 @@
 # Changelog
 
+## 4.0.5 (unknown)
+
+- **Meridian tests itself.** Core's Self-Test opens Chat and Parallel, taps and types like a person, asks a question, diagnoses a fixed error, and writes a report with PASS, FAIL or BLOCKED for every step, with the screen and the log of anything that failed, to Download/Meridian.
+
 ## 4.0.4 (2026-12-19)
 
 - **A coding agent that proves its work.** Before it changes anything, Parallel's Coder writes a small program that shows the problem and must fail; the change is done only when that program and the project's own check pass.
 - **Fixes without asking a model.** Fixes learned from earlier proven fixes are tried first, each checked and put back unless it works; then the model writes three fixes at once and the checks pick the one that holds.
 - **It reads code like an engineer.** The project map puts the most used files first, files open at the most suspect line, and tests and the files that check the work are never weakened to make a run pass.
 - **See the work happen.** Every engine's work is drawn live as a molecule: each stage a ball, what it holds around it, green for what passed and red for what failed.
+- **Reverse engineering in the Coder.** It opens an APK, a JAR or a compiled program in your project, shows its parts, libraries and functions, and turns an APK back into Java sources it can read and fix.
+- **The Coder learns overnight.** Turn on "The Coder takes what the Fixer did not fix": cases the Fixer cannot repair go to the whole Coder, and only what the sandbox proves becomes a card.
+- **Aurora fills in the work.** Ask her for something and it arrives typed in where it belongs: the Coder, the Fixer, Media, Labs or NullCloud. A correction you give her counts in every app.
+- **Setup says what is on your phone.** The setup report ends with every part's state and which model ports answer, and the Coder's optional tools install in one tap.
 
 ## 4.0.3 (2026-12-19)
 
