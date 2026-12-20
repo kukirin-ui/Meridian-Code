@@ -193,7 +193,7 @@ The model answers "no patch", NONE and finish; every run is a real shell.
 Method as above: the real Coder, a real shell, a scripted model. The fix card was read from a stand-in
 `MeridianLibrary.put`, with `MeridianRepair.change` loaded the way Parallel's page has it. Lines are at `b9a6b292`.
 
-### 8. important, proved: the fix card records the first file the run changed, not the fix
+### 8. important, proved, FIXED 95464198: the fix card records the first file the run changed, not the fix
 
 - **Where:** `meridian-coder.js:2110` (`fixCard`) hands every changed file to `MeridianRepair.change`, which takes the
   first one that changed.
@@ -207,7 +207,7 @@ Method as above: the real Coder, a real shell, a scripted model. The fix card wa
   check then fails again, that file is part of the fix. Or, at least, the file Ochiai ranked first among the changed
   ones. A card should hold every file the proof needs, or none.
 
-### 9. important, proved: a file the run created becomes a card whose "wrong" is empty
+### 9. important, proved, FIXED 95464198: a file the run created becomes a card whose "wrong" is empty
 
 - **Where:** `:2110`. `op_orig` answers `existed: false, text: ""`, and the card is built from that.
 - **Input:** the model writes a new `money.py` with the right `total` and changes `main.py` to import it.
@@ -217,7 +217,7 @@ Method as above: the real Coder, a real shell, a scripted model. The fix card wa
 - **Suggested direction:** never make a card from a created file. Use the file where the old code was (here
   `main.py`), or skip the card.
 
-### 10. important, proved: a check that passes before any change still gives a proven card
+### 10. important, proved, FIXED 95464198: a check that passes before any change still gives a proven card
 
 - **Where:** `:2141`. `proven = status done && turns && (checkOk || ...)`. Nothing asks that the check, or a
   reproduction, failed before the change.
@@ -276,7 +276,7 @@ copy this run kept.
 - A real 32-bit ARM library could not be built here (no cross compiler). `elf_head` reads class 1 and machine 40 as
   "32-bit ARM" (source review). A hand-damaged 32-bit header was named right, and then hit finding 13.
 
-### 15. important, proved (contained by the feed): in the overnight layout the Coder may make `.meridian-expected` the fix
+### 15. important, proved (contained by the feed), FIXED 95464198: in the overnight layout the Coder may make `.meridian-expected` the fix
 
 - **Where:** `fixer/autofeed/web/meridian-autofeed.js:303` (`coderFix`) writes `Check: sh .meridian-check.sh`.
   `judgeSet` (`meridian-coder.js:1723`) protects only files named on that line. `.meridian-expected` is read by the

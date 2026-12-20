@@ -78,14 +78,14 @@ but they should be fixed before the next release: the picture check and two Code
 
     Suggested direction: store the scene JSON that passed, show it as the worked example, and test it through MeridianMedia with a stand-in renderer and library.
 
-11. important, proved, still open: CODER-REVIEW 8, 9 and 10 (fix cards).
+11. important, proved, FIXED 95464198: CODER-REVIEW 8, 9 and 10 (fix cards).
     - The card records the first changed file, not the fix.
     - A created file becomes a card with an empty "wrong".
     - A check that passes before any change still gives a proven card.
 
     All three reproduce today. 884ac29c added only source-text tests for these guards.
 
-12. important, proved (contained by the feed), still open: CODER-REVIEW 15. In the overnight layout, the Coder may make `.meridian-expected` the fix.
+12. important, proved (contained by the feed), FIXED 95464198: CODER-REVIEW 15. In the overnight layout, the Coder may make `.meridian-expected` the fix.
 
 13. important, source review, FIXED 55b5c724: SETUP-REVIEW 1. The tools install no longer runs yes | ; it uses pkg install -y with dpkg force-conf options. A check in tools/check/check.py fails if yes | returns anywhere in scripts or Java. SETUP-REVIEW 2, 3 and 5 (minor) also stand. 3c4dab66 refuses a second tools install, but not one started during a setup run.
 
