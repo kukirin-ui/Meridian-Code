@@ -121,7 +121,7 @@
     return '<section class="lbx-req" id="lbxreq" aria-label="The request sent here"><div class="lbx-bh"><b>Your request</b><span class="lbx-pill">sent by Aurora · nothing runs until you tap</span>'
       + '<button type="button" class="lbx-mini" data-lbx="reqclear">Clear</button></div><p class="lbx-reqt">' + E(S.req.text) + '</p></section>';
   }
-  function stages(t) { return '<ol class="lbx-stages">' + t[3].map(function (s, i) { return '<li><span>' + (i + 1) + '</span>' + E(s) + '</li>'; }).join("") + '</ol>'; }
+  function stages(t) { return '<ol class="lbx-stages mf-steps">' + t[3].map(function (s, i) { return '<li><span>' + (i + 1) + '</span>' + E(s) + '</li>'; }).join("") + '</ol>'; }
   function html() {
     var c = cur(), t = TABS.filter(function (x) { return x[0] === c; })[0];
     S.tab = c; save();
@@ -131,7 +131,7 @@
       + '<section class="lbx-head"><p class="pmkick">Parallel · Labs</p><h2>Labs</h2><p class="lbx-lede">Test on this phone, inside a sandbox. Pick what you want to do; the target bar always says what is being tested.</p></section>'
       + reqHtml()
       + barHtml()
-      + '<div class="lbx-tabs" role="tablist">' + TABS.map(function (x) { return '<button type="button" role="tab" data-lbxtab="' + x[0] + '" aria-selected="' + (x[0] === c) + '"' + (x[0] === c ? ' class="on"' : '') + '>' + E(x[1]) + '</button>'; }).join("") + '</div>'
+      + '<div class="lbx-tabs mf-tabs" role="tablist">' + TABS.map(function (x) { return '<button type="button" role="tab" data-lbxtab="' + x[0] + '" aria-selected="' + (x[0] === c) + '"' + (x[0] === c ? ' class="on"' : '') + '>' + E(x[1]) + '</button>'; }).join("") + '</div>'
       + '<section class="lbx-about"><p>' + E(t[2]) + '</p>' + stages(t) + '</section>'
       + '<div id="lbxbody">' + body(c) + '</div></div>';
   }
@@ -506,11 +506,8 @@
     + ".lbx-mini{margin-left:auto;min-height:32px;padding:4px 10px;border-radius:999px;border:1px solid var(--pm-edge);background:transparent;color:var(--fg);font-size:12px}.lbx-facts .lbx-mini{margin-left:6px;min-height:28px}"
     + ".lbx-facts{display:grid;grid-template-columns:minmax(78px,28%) minmax(0,1fr);gap:6px 10px;margin:0;font-size:12.5px}.lbx-facts dt{color:var(--muted)}.lbx-facts dd{margin:0;overflow-wrap:anywhere;color:var(--fg)}"
     + ".lbx-mono{font-family:ui-monospace,monospace;font-size:11.5px}.lbx-un{color:var(--muted);font-style:normal;opacity:.8}.lbx-fine{margin:8px 0 0;font-size:11px;color:var(--muted)}"
-    + ".lbx-agree{display:flex;gap:10px;align-items:flex-start;margin:8px 0;font-size:12.5px;line-height:1.4;color:var(--fg)}.lbx-agree input{margin-top:3px;width:20px;height:20px;flex:none}.lbx-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0}.lbx-tabs button{flex:none;min-height:42px;padding:6px 14px;border-radius:999px;border:1px solid var(--pm-edge);background:var(--pm-tile);color:var(--fg);font-size:13px;font-weight:600}"
-    + ".lbx-tabs button.on{background:var(--accent);border-color:var(--accent);color:#04121c}"
+    + ".lbx-agree{display:flex;gap:10px;align-items:flex-start;margin:8px 0;font-size:12.5px;line-height:1.4;color:var(--fg)}.lbx-agree input{margin-top:3px;width:20px;height:20px;flex:none}"
     + ".lbx-about{padding:12px 14px;border-radius:16px;background:var(--pm-tile);border:1px solid var(--pm-edge)}.lbx-about p{margin:0 0 10px;font-size:13px;line-height:1.5;color:var(--fg)}"
-    + ".lbx-stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}"
-    + ".lbx-stages li{display:flex;flex-direction:column;gap:4px;font-size:11px;line-height:1.3;color:var(--muted)}.lbx-stages span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--pm-edge);font-weight:700;color:var(--fg)}"
     + ".lbx-l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}.lbx-l input,.lbx-l select{min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--pm-edge);background:var(--field,rgba(0,0,0,.25));color:var(--fg);font-size:14px}"
     + ".lbx-row{display:flex;flex-wrap:wrap;gap:8px}.lbx-row>button{flex:1 1 auto;min-height:42px}"
     + ".lbx-check{padding:10px 12px;border-radius:12px;border:1px solid var(--pm-edge);font-size:12.5px}.lbx-check p{margin:6px 0 0;color:var(--muted)}.lbx-check code{font-size:11.5px;overflow-wrap:anywhere}"

@@ -49,4 +49,16 @@ ok(!/navHtml|data-nav-ui|mf-nav/.test(core) && /return h;/.test(core), "Core has
 const chat = read("front/chat/web/chat-front-chat.js");
 ok(/x-pillbox[\s\S]{0,600}id="xplus"[\s\S]{0,300}<div class="x-field"><textarea id="draft"[\s\S]{0,600}id="xwave"[\s\S]{0,400}id="xmic"[\s\S]{0,300}id="stop"[\s\S]{0,300}id="send"/.test(chat), "Chat's pill box: + | field (with the voice wave) | microphone | Stop or Send");
 ok(/id="xtools"/.test(chat), "the project button is still there");
+/* CLAUDE2-TASKS-7: a page's tabs and its stage rows take the bottom menu's look, from one place */
+ok(/html:root \.mf-tabs > button \{[^}]*border-radius: var\(--th-r, 8px\)/.test(css) && /\.mf-tabs > button:is\(\.on, \[aria-selected="true"\], \[aria-checked="true"\]\) \{[^}]*rgba\(0, 0, 0, \.45\)/.test(css),
+  "a page's tabs are rounded a little like the bottom menu, and the chosen one has its dark ground");
+ok(/\.mf-tabs > button:is\([^)]*\)::before,\s*html:root \.mf-steps > li\.now::before \{[^}]*width: 3px; height: 70%/.test(css), "the chosen tab and the running stage have the glowing line at their start");
+ok(/html:root \.mf-steps \{[^}]*grid-auto-flow: column[^}]*overflow-x: auto/.test(css), "stages stay on one row and scroll sideways when they do not fit: no stage alone on a second line");
+const owners = { "lab/lab/web/meridian-labs.js": ["lbx-tabs mf-tabs", "lbx-stages mf-steps"], "front/parallel/web/index.html": ["lbx-tabs mf-tabs fxtabs", "gnstages mf-steps", "gnkrow mf-tabs"],
+  "lab/lab/web/meridian-android-gen.js": ["gnstages mf-steps", "gnkrow mf-tabs"], "lab/lab/web/meridian-labs-library.js": ["gnkrow mf-tabs"] };
+for (const f in owners) {
+  const t = read(f);
+  ok(owners[f].every((c) => t.includes('class="' + c)), f + " draws its tabs and stages with the shared classes");
+  ok(!/\.(lbx-tabs|gnkrow) button[\[{.]|\.(lbx-stages|gnstages) (li|span)[\[{.]|gnstages" style=/.test(t), f + " keeps no style of its own for them (one place: meridian-nav.css)");
+}
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);

@@ -103,3 +103,62 @@ html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body :is(
 html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body :is(.u-run, .mf-run, .mf-chase) { animation: none !important; opacity: 0 !important; }
 @media (prefers-reduced-motion: reduce) {
   html:root:not([data-motion="full"]) body :is(nav.mf-nav, .u-box)::before, html:root:not([data-motion="full"]) body :is(.win, .wintop)::after, html:root:not([data-motion="full"]) body :is(.u-run, .mf-run, .mf-chase) { animation: none !important; opacity: 0 !important; } }
+
+/* Tabs and steps inside a page (CLAUDE2-TASKS-7): one style for every row of choices (.mf-tabs: a page's tabs, a "what to
+   do" pick, chips) and one for every row of numbered stages (.mf-steps), in every app. They take the bottom menu's own
+   look: the theme's radius (never a pill), its edge and ground, and the chosen one is the bottom menu's current tab (the
+   dark ground, the accent and the short glowing line at its start). Colours only from the theme, as above.
+   .mf-tabs: buttons that wrap into even rows on a narrow phone, never cut. The chosen one is .on, aria-selected=true or
+   aria-checked=true; aria-disabled=true is dimmed.
+   .mf-steps: an <ol> of <li><span>N</span>name<small>detail</small></li>, one row of equal columns. When they do not
+   fit, the row scrolls sideways and no stage is ever left alone on a second line. li.done is a passed stage, li.now
+   the stage running, li.now.no a stage that ended without keeping anything. */
+html:root .mf-tabs { display: flex; flex-wrap: wrap; gap: var(--fs-gap, 6px); margin: 0; padding: 0; }
+html:root .mf-tabs > button {
+  position: relative; flex: 1 1 auto; min-width: 0; min-height: 40px; margin: 0; padding: 6px 14px;
+  border-radius: var(--th-r, 8px); border: var(--frame-w, 1px) solid var(--frame-c, var(--mf-line, rgba(255, 255, 255, .12)));
+  background: var(--header, var(--mf-panel, var(--th-panel, #0e121c))); box-shadow: none;
+  color: var(--fg, var(--mf-fg, var(--th-text, #eef1f8))); font-size: 12.5px; font-weight: 600; line-height: 1.2; text-align: center;
+  white-space: normal; overflow-wrap: anywhere;
+}
+html:root .mf-tabs > button:is(.on, [aria-selected="true"], [aria-checked="true"]) {
+  color: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff)));
+  border-color: color-mix(in srgb, var(--accent, var(--mf-a, #4fd1ff)) 45%, var(--frame-c, rgba(255, 255, 255, .12)));
+  background: linear-gradient(rgba(0, 0, 0, .45), rgba(0, 0, 0, .45)), var(--header, var(--mf-panel, var(--th-panel, #0e121c)));
+}
+html:root .mf-tabs > button:is(.on, [aria-selected="true"], [aria-checked="true"])::before,
+html:root .mf-steps > li.now::before {
+  content: ""; position: absolute; left: 0; top: 0; width: 3px; height: 70%; border-radius: 0 2px 2px 0;
+  background: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff))); box-shadow: 0 0 10px var(--accent, var(--mf-a, var(--th-accent, #4fd1ff)));
+}
+html:root .mf-tabs > button[aria-disabled="true"] { opacity: .45; }
+html:root .mf-tabs > button:focus-visible { outline: none; border-color: var(--fg, var(--mf-fg, #eef1f8)); }
+
+html:root .mf-steps {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(78px, 1fr); gap: var(--fs-gap, 6px);
+  margin: 8px 0 10px; padding: 0 0 2px; list-style: none; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity;
+}
+html:root .mf-steps::-webkit-scrollbar { display: none; }
+html:root .mf-steps > li {
+  position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; padding: 8px 8px 8px 10px;
+  border-radius: var(--th-r, 8px); border: var(--frame-w, 1px) solid var(--frame-c, var(--mf-line, rgba(255, 255, 255, .12)));
+  background: var(--header, var(--mf-panel, var(--th-panel, #0e121c)));
+  color: var(--muted, var(--mf-mut, var(--th-muted, #7b88a1))); font-size: 11.5px; line-height: 1.3; overflow-wrap: anywhere; scroll-snap-align: start;
+}
+html:root .mf-steps > li > span:first-child {
+  display: block; width: auto; height: auto; border: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--muted, var(--mf-mut, #7b88a1)); font-size: 11px; font-weight: 700; line-height: 1;
+}
+html:root .mf-steps > li > small { display: block; font-size: 10.5px; line-height: 1.3; color: var(--muted, var(--mf-mut, #7b88a1)); }
+html:root .mf-steps > li.done { color: var(--fg, var(--mf-fg, #eef1f8)); }
+html:root .mf-steps > li.done > span:first-child { color: var(--pm-ok, var(--ok, #3ddc84)); }
+html:root .mf-steps > li.done > span:first-child::after { content: " \2713"; }
+html:root .mf-steps > li.now {
+  color: var(--fg, var(--mf-fg, #eef1f8));
+  border-color: color-mix(in srgb, var(--accent, var(--mf-a, #4fd1ff)) 45%, var(--frame-c, rgba(255, 255, 255, .12)));
+  background: linear-gradient(rgba(0, 0, 0, .45), rgba(0, 0, 0, .45)), var(--header, var(--mf-panel, var(--th-panel, #0e121c)));
+}
+html:root .mf-steps > li.now > span:first-child { color: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff))); }
+html:root .mf-steps > li.now > small { color: var(--fg, var(--mf-fg, #eef1f8)); }
+html:root .mf-steps > li.now.no::before { background: var(--pm-er, var(--er, #ff6b6b)); box-shadow: 0 0 10px var(--pm-er, var(--er, #ff6b6b)); }
+html:root .mf-steps > li.now.no > span:first-child { color: var(--pm-er, var(--er, #ff6b6b)); }
