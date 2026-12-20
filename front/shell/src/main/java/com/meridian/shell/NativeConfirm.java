@@ -57,7 +57,7 @@ public final class NativeConfirm {
     public interface Asker { Answer ask(String title, String message, boolean offerWindow); }
     public interface Clock { long now(); }
 
-    public static final long WINDOW_MS = 10 * 60_000L, ACTION_WINDOW_MS = 60_000L, RUN_MAX_MS = 10 * 3_600_000L;
+    public static final long WINDOW_MS = 10 * 60_000L, RUN_MAX_MS = 10 * 3_600_000L;
 
     private final Asker asker; private final Clock clock;
     private final Map<String, Long> windows = new HashMap<>();
@@ -75,22 +75,6 @@ public final class NativeConfirm {
      * opened instead of asking again.
      */
     public boolean pass(Verdict v, String title, String message) {
-        return passScoped(v, title, message, 0L);
-    }
-    /**
-     * Core's bridge gate: validates method and arguments through {@link #coreBridge} before any window check (DENY
-     * never uses or opens a window), then asks once per user action in that scope. Tapping Allow (Answer.YES) opens
-     * {@link #ACTION_WINDOW_MS} for that scope only so multi-step Core actions (e.g. installing missing packages/tools)
-     * do not re-prompt per call; ticking the 10-minute box (Answer.YES_WINDOW) opens {@link #WINDOW_MS}. Unrelated
-     * scopes always ask; {@link #revoke} and {@link #clear} close both.
-     */
-    public boolean passCore(String method, String argsJson) {
-        Verdict v = coreBridge(method, argsJson);
-        if (v.decision == Decision.DENY) return false;
-        if (v.decision == Decision.ALLOW) return true;
-        return passScoped(v, coreTitle(v.scope), coreMessage(v.scope, method), ACTION_WINDOW_MS);
-    }
-    private boolean passScoped(Verdict v, String title, String message, long yesWindowMs) {
         if (v == null || v.decision == Decision.DENY) return false;
         if (v.decision == Decision.ALLOW) return true;
         if (windowOpen(v.scope)) return true;
@@ -98,10 +82,20 @@ public final class NativeConfirm {
         try {
             if (windowOpen(v.scope)) return true;
             Answer a = asker.ask(title, message, true);
-            long duration = a == Answer.YES_WINDOW ? WINDOW_MS : (a == Answer.YES ? yesWindowMs : 0L);
-            if (duration > 0L) synchronized (this) { windows.put(v.scope, clock.now() + duration); }
+            if (a == Answer.YES_WINDOW) synchronized (this) { windows.put(v.scope, clock.now() + WINDOW_MS); }
             return a == Answer.YES || a == Answer.YES_WINDOW;
         } finally { dialog.unlock(); }
+    }
+    /**
+     * Core's bridge gate: validates method and arguments through {@link #coreBridge} before any window check (DENY
+     * never uses or opens a window), then asks with a title and message that name the user's action. Every tap on
+     * Core's page is one bridge call (Install everything missing is one setup.run), so one Allow covers exactly that
+     * call; only the owner's ticked 10-minute box ({@link #WINDOW_MS}) lets later calls in the same scope pass without
+     * asking. A plain Allow opens no window: page script cannot ride on a tap to make other calls in the scope.
+     */
+    public boolean passCore(String method, String argsJson) {
+        Verdict v = coreBridge(method, argsJson);
+        return pass(v, coreTitle(v.scope), coreMessage(v.scope, method));
     }
     public static String coreTitle(String scope) {
         if ("core.setup".equals(scope)) return "Allow Core setup?";

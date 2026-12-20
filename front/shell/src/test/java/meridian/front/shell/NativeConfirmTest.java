@@ -276,18 +276,23 @@ public class NativeConfirmTest {
 
     /* ------------------------------------------------------------------ Core one-confirm-per-user-action (TASK2 step 3) */
 
-    @Test public void coreMultiStepUserActionAsksOnceInItsScope() throws Exception {
+    @Test public void coreOneAllowCoversOnlyTheCallItWasAskedFor() throws Exception {
         Owner o = new Owner(); Clock t = new Clock(); NativeConfirm nc = new NativeConfirm(o, t);
         o.answer = Answer.YES;   /* plain Allow, without ticking the 10-minute box */
         assertTrue(nc.passCore("setup.run", "{}"));
-        assertTrue(nc.passCore("setup.tools", "{}"));
-        assertTrue(nc.passCore("setup.answer", "{\"yes\":true,\"id\":\"m1\"}"));
-        assertTrue(nc.passCore("setup.removeOld", "{\"path\":\"/data/data/com.termux/files/home/.meridian/old\"}"));
-        assertEquals("one Core setup user action must ask once", 1, o.asked.size());
+        assertEquals(1, o.asked.size());
         assertTrue(o.asked.get(0).startsWith("Allow Core setup?|"));
+        assertFalse("a plain Allow opens no window", nc.windowOpen("core.setup"));
 
-        /* concurrent calls in one Core user action also ask once on plain Allow */
-        Owner o2 = new Owner(); o2.answer = Answer.YES; o2.holdMs = 100;
+        /* page script cannot ride on that tap: the next call in the same scope (deleting a folder) asks again */
+        o.answer = Answer.NO;
+        assertFalse(nc.passCore("setup.removeOld", "{\"path\":\"/data/data/com.termux/files/home/.meridian/old\"}"));
+        assertFalse(nc.passCore("setup.tools", "{}"));
+        assertFalse(nc.passCore("ports.files", "{\"op\":\"empty\"}"));
+        assertEquals(4, o.asked.size());
+
+        /* calls made at once ask one at a time, each its own dialog */
+        Owner o2 = new Owner(); o2.answer = Answer.YES; o2.holdMs = 20;
         NativeConfirm nc2 = new NativeConfirm(o2, new Clock());
         ExecutorService pool = Executors.newFixedThreadPool(5);
         CountDownLatch go = new CountDownLatch(1); List<Future<Boolean>> got = new ArrayList<>();
@@ -295,17 +300,17 @@ public class NativeConfirmTest {
         go.countDown();
         for (Future<Boolean> f : got) assertTrue(f.get(5, TimeUnit.SECONDS));
         pool.shutdownNow();
-        assertEquals("concurrent calls in one Core action must ask once", 1, o2.asked.size());
+        assertEquals("five calls after plain Allows: five dialogs", 5, o2.asked.size());
     }
 
-    @Test public void coreActionWindowDoesNotWidenToUnrelatedScopes() {
+    @Test public void coreTenMinuteBoxCoversItsScopeOnly() {
         Owner o = new Owner(); Clock t = new Clock(); NativeConfirm nc = new NativeConfirm(o, t);
-        o.answer = Answer.YES;
+        o.answer = Answer.YES_WINDOW;
         assertTrue(nc.passCore("setup.run", "{}"));
         assertEquals(1, o.asked.size());
 
         o.answer = Answer.NO;
-        assertTrue(nc.passCore("setup.tools", "{}"));                                               /* same scope: covered */
+        assertTrue(nc.passCore("setup.tools", "{}"));                                               /* same scope: the owner ticked the box */
         assertFalse(nc.passCore("ports.start", "{\"port\":8080}"));                                /* unrelated: core.ports */
         assertFalse(nc.passCore("elev.usb", "{}"));                                                 /* unrelated: core.elevation */
         assertFalse(nc.passCore("care.run", "{}"));                                                 /* unrelated: core.care */
@@ -316,27 +321,25 @@ public class NativeConfirmTest {
         assertEquals(8, o.asked.size());
     }
 
-    @Test public void coreActionWindowExpiryRevokeClearAndNoAnswerAreEnforced() {
+    @Test public void coreWindowExpiryRevokeClearAndNoAnswerAreEnforced() {
         Owner o = new Owner(); Clock t = new Clock(); NativeConfirm nc = new NativeConfirm(o, t);
         o.answer = Answer.NO;
         assertFalse(nc.passCore("setup.run", "{}"));
         assertFalse(nc.windowOpen("core.setup"));                                                   /* NO opens nothing */
 
-        o.answer = Answer.YES;
+        o.answer = Answer.YES_WINDOW;
         assertTrue(nc.passCore("setup.run", "{}"));
         assertTrue(nc.windowOpen("core.setup"));
-        t.t += NativeConfirm.ACTION_WINDOW_MS - 1;
+        t.t += NativeConfirm.WINDOW_MS - 1;
         assertTrue(nc.windowOpen("core.setup"));
         t.t += 1;
-        assertFalse(nc.windowOpen("core.setup"));                                                   /* action window expired */
+        assertFalse(nc.windowOpen("core.setup"));                                                   /* the 10 minutes are over */
         o.answer = Answer.NO;
         assertFalse(nc.passCore("setup.tools", "{}"));
 
-        /* YES_WINDOW still opens the full 10-minute window; revoke and clear close it */
         o.answer = Answer.YES_WINDOW;
         assertTrue(nc.passCore("ports.start", "{\"port\":8080}"));
         assertTrue(nc.passCore("aurora", "{\"op\":\"download\",\"args\":{}}"));
-        t.t += NativeConfirm.ACTION_WINDOW_MS + 1;
         assertTrue(nc.windowOpen("core.ports"));
         nc.revoke("core.ports");
         assertFalse(nc.windowOpen("core.ports"));
