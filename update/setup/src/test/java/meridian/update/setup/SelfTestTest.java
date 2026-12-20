@@ -250,8 +250,8 @@ public class SelfTestTest {
         List<String> quick = new ArrayList<>(), full = new ArrayList<>();
         for (SelfTest.Part p : SelfTest.scenario(SelfTest.Size.QUICK)) for (SelfTest.Step s : p.steps) quick.add(s.name);
         for (SelfTest.Part p : SelfTest.scenario(SelfTest.Size.FULL)) for (SelfTest.Step s : p.steps) full.add(s.name);
-        assertTrue(quick.toString(), quick.containsAll(Arrays.asList("core.services", "core.bus", "port.8080", "embed.size", "know.card", "chat.answer", "fixer.diagnose", "coder.fix", "coder.clean", "labs.phone", "media.disc", "setup.inventory")));
-        assertFalse(quick.toString(), quick.contains("port.8081") || quick.contains("embed.near") || quick.contains("core.governor") || quick.contains("fixer.template") || quick.contains("labs.avf") || quick.contains("media.colour"));
+        assertTrue(quick.toString(), quick.containsAll(Arrays.asList("core.services", "core.bus", "port.8080", "embed.size", "know.find", "chat.ask", "fixer.diagnose", "coder.fix", "coder.clean", "labs.phone", "media.disc", "aurora.route", "nullcloud.read", "gaming.telemetry", "recovery.gaming", "setup.inventory")));
+        assertFalse(quick.toString(), quick.contains("port.8081") || quick.contains("embed.near") || quick.contains("core.governor") || quick.contains("fixer.template") || quick.contains("labs.avf") || quick.contains("media.colour") || quick.contains("chat.second") || quick.contains("know.card") || quick.stream().anyMatch(n -> n.startsWith("touch.")));
         assertTrue(full.containsAll(quick));
         for (int p : SelfTest.PORTS) assertTrue(full.contains("port." + p));
         assertEquals(SelfTest.Size.FULL, SelfTest.Size.of("full"));
@@ -273,7 +273,8 @@ public class SelfTestTest {
         assertTrue(verdictOf(st, "know.card"), verdictOf(st, "know.card").startsWith("PASS: written, read back the same, deleted and checked gone"));
         assertTrue(verdictOf(st, "setup.inventory"), verdictOf(st, "setup.inventory").startsWith("PASS: 3 parts in place"));
         assertTrue(verdictOf(st, "fixer.diagnose"), verdictOf(st, "fixer.diagnose").startsWith("PASS: by the page's hook, not by touch"));
-        for (String step : new String[] { "fixer.template", "coder.project", "coder.fix", "coder.undone", "coder.clean", "labs.phone", "labs.avf", "media.disc", "media.colour" })
+        for (String step : new String[] { "fixer.template", "coder.project", "coder.fix", "coder.undone", "coder.clean", "labs.phone", "labs.avf", "media.disc", "media.colour",
+                "know.find", "chat.ask", "chat.second", "aurora.route", "nullcloud.read", "gaming.telemetry", "recovery.gaming", "touch.chat.answer", "touch.fixer.report" })
             assertTrue(verdictOf(st, step), verdictOf(st, step).startsWith("PASS"));
         assertTrue(f.hooks.contains("parallel coder.fix " + SelfTest.PROJECT));
         assertFalse(f.projectThere);
@@ -285,7 +286,8 @@ public class SelfTestTest {
         assertTrue(report, report.startsWith("Meridian self-test report (Full)"));
         assertTrue(report, report.indexOf("Summary") < report.indexOf("\nSteps\n"));
         assertTrue(report, report.contains("  Ports      BLOCKED  pass 4, fail 0, blocked 1, not run 1"));
-        assertTrue(report, report.contains("  Knowledge  PASS     pass 1, fail 0, blocked 0"));
+        assertTrue(report, report.contains("  Knowledge  PASS     pass 3, fail 0, blocked 0"));
+        assertTrue(report, report.contains("  Touch      PASS     pass 11, fail 0, blocked 0"));
         assertTrue(report, report.contains("Slowest steps\n"));
         assertTrue(report, report.contains("Everything the run made was removed again."));
         assertTrue(report, report.contains("made: the model on 8081 (started by the run)") && report.contains("removed: the model on 8081 (stopped again)"));
@@ -337,7 +339,7 @@ public class SelfTestTest {
     @Test public void aTestCardThatCannotBeDeletedIsAFailAndTheReportSaysItIsLeft() {
         Family f = new Family(); f.delWorks = false;
         SelfTest st = new SelfTest(f, new Kept(), null);
-        String report = st.run(SelfTest.Size.QUICK, "");
+        String report = st.run(SelfTest.Size.FULL, "");
         assertTrue(verdictOf(st, "know.card"), verdictOf(st, "know.card").startsWith("FAIL: the test card was read back but could not be deleted"));
         assertTrue(report, report.contains("LEFT BEHIND: a test card selftest.lib/card-"));
     }
@@ -375,6 +377,8 @@ public class SelfTestTest {
         assertEquals(Arrays.asList("chat ping", "parallel ping", "gaming ping"), f.hooks.subList(0, 3));
         assertFalse(f.hooks.contains("nullcloud ping"));
         assertTrue(f.ops.contains("app.launch " + SelfTest.GAMING) && !f.ops.contains("app.launch " + SelfTest.NULLCLOUD));
+        assertTrue(verdictOf(st, "nullcloud.open"), verdictOf(st, "nullcloud.open").startsWith("BLOCKED: com.meridian.nullcloud is not installed on this phone. To unblock: install it"));
+        assertTrue(verdictOf(st, "nullcloud.read"), verdictOf(st, "nullcloud.read").startsWith("SKIPPED"));
     }
 
     @Test public void anAppThatDoesNotAnswerFailsTheRoundTripAndTheRunGoesOn() {
@@ -421,5 +425,28 @@ public class SelfTestTest {
         assertEquals("~/selftest/calc", SelfTest.PROJECT);
         assertTrue(SelfTest.PROJECT_FILES[0][1].contains("for p in partz"));   /* the one wrong name a learned fix can repair without a model */
         assertTrue(SelfTest.PROJECT_FILES[2][1].contains("Check: " + SelfTest.PROJECT_CHECK));
+    }
+
+    @Test public void recoveryStopsOnlyThatAppAndChecksItsStateAndTheBus() {
+        Family f = new Family();
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        st.run(SelfTest.Size.QUICK, "");
+        assertTrue(verdictOf(st, "recovery.gaming"), verdictOf(st, "recovery.gaming").startsWith("PASS: stopped, opened again, the bus answered (0.4 s), its saved state came back (gaming state ok)"));
+        int stop = f.ops.indexOf("qa.stop " + SelfTest.GAMING);
+        assertTrue(f.ops.toString(), stop > 0 && f.ops.subList(stop, f.ops.size()).contains("app.launch " + SelfTest.GAMING));
+        assertEquals(1, f.ops.stream().filter(o -> o.startsWith("qa.stop")).count());
+    }
+
+    @Test public void aStateThatDoesNotComeBackIsAFail() {
+        Family f = new Family() {
+            int looks = 0;
+            @Override public SelfTest.Answer hook(String app, String check, String arg, long waitMs) {
+                if ("state".equals(check) && ++looks == 2) page.put("gaming/state", new String[] { "1", "0", "0 saved entries, fingerprint 1505" });
+                return super.hook(app, check, arg, waitMs);
+            }
+        };
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        st.run(SelfTest.Size.QUICK, "");
+        assertTrue(verdictOf(st, "recovery.gaming"), verdictOf(st, "recovery.gaming").startsWith("FAIL: opened again and the bus answered, but its saved state changed: before gaming state ok, after 0 saved entries"));
     }
 }

@@ -558,10 +558,12 @@
         },
         {
           "name": "Self-Test",
-          "what": "Meridian checks the whole family by itself, Quick (about 5 minutes) or Full (about 30): Core's services, every model port (started and stopped again the normal way, with load time, speed and free RAM), the embedding port, a test card, Chat, the Fixer and setup. The report starts with one screen per area (PASS, FAIL, BLOCKED and the slowest steps), keeps the evidence of each failure with secrets masked, says what the run made and removed, and pauses while the battery is low or the phone hot; a model may only suggest why a step failed.",
+          "what": "Meridian checks the whole family by itself, Quick (about 5 minutes) or Full (about 30): Core's services and the bus, every model port (started and stopped again the normal way, with load time, speed and free RAM), the embedding port, the Library, Chat, the Fixer, the Coder, Labs, Media, Aurora's front door, NullCloud offline, Gaming's live readings, an app's recovery after a force-stop, and setup. The report starts with one screen per area (PASS, FAIL, BLOCKED and the slowest steps), keeps the evidence of each failure with secrets masked, says what the run made and removed, and pauses while the battery is low or the phone hot; a model may only suggest why a step failed.",
           "stations": [
             "update/setup",
-            "phone/elevation"
+            "phone/elevation",
+            "bus/ports",
+            "front/shell"
           ]
         }
       ]

@@ -96,7 +96,7 @@ node -e "const d=process.env.HOME+'/.meridian/state/bench-coder/',f=require('fs'
 
 ## Self-Test
 
-Quick Self-Test (about 5 minutes): every area's most important check. Opens Core's question (tap Run Quick); then Core checks its services, the chat port, the embedding port, a test card, Chat, the Fixer and setup by itself. Pair Core's helper once first, keep the phone unlocked. The report goes to Download/Meridian/selftest-<time>.txt.
+Quick Self-Test (about 5 minutes): every area's most important check. Opens Core's question (tap Run Quick); then Core checks itself, its ports, Chat, Parallel (Fixer, Coder, Labs, Media, Aurora), NullCloud, Gaming, a force-stop and setup by itself. Pair Core's helper once first, keep the phone unlocked. The report goes to Download/Meridian/selftest-<time>.txt.
 
 ```
 am start -n com.meridian.core/com.meridian.core.CoreActivity -a com.meridian.core.SELFTEST --es size quick

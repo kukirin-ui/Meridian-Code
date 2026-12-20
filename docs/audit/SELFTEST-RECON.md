@@ -240,6 +240,31 @@ as evidence, and the report's Result stays BLOCKED, never PASS.
 
 Either way, the next step waits for the owner's first report from `Download/Meridian/selftest-<time>.txt`.
 
+## The whole family (built after the plan above)
+
+Self-Test now covers every area in two sizes: Quick (each area's most important check, about 5 minutes) and Full (every
+check, about 30 minutes). Core's dialog offers both; the Termux lines in COMMANDS.md pass quick or full. One runner
+(SelfTest, SelfTestRun), one report, the same journal lines.
+
+How each area is checked, most reliable first:
+- Core's own Java, no screen (SelfTest.Device.core, phone side CoreChecks): Core's services, the Governor, the model ports
+  8080-8085 (started only through Core's wake job, stopped through engine/stop-port; Fit's no is BLOCKED; load time,
+  tokens per second, free RAM before and after; what residency stopped to make room is started again), the embedding port,
+  a test card in namespace selftest.lib, setup's inventory, the test project ~/selftest/calc.
+- The page hook (outcome B's plan, built now because it works in both outcomes): Core sends kind qa on cmd.<app>; the bus
+  refuses it from anyone but Core; the page runs one of its own registered checks (front/shell meridian-qa.js) and answers
+  on evr.qa. A PASS by the hook says "by the page's hook, not by touch". The checks: Chat (2+2, one more question, the
+  Library's search), Parallel (Diagnose, template repair, the Coder, Labs' read-only checks, AVF, Media, Aurora's front
+  door), NullCloud (a pasted text summarised without the internet), Gaming (live readings), and ping and state in every app.
+- Touch (uiautomator), Full only: the first scenario's taps, as the area Touch. Its result still decides outcome A or B.
+
+The run's rules: a FAIL keeps its evidence (masked) and ends only its area; a BLOCKED says what is missing and the one
+action that unblocks it; a guard pauses the run while the battery is under 20 % or the phone is hot; everything the run
+makes is listed with its removal, and anything left is LEFT BEHIND in the summary; clean-up steps run even after a FAIL.
+
+What the owner does once: pair Core's helper (Core › Elevation › Pair); allow Core to run commands in Termux (setup's
+connection check); keep the phone unlocked and charged above 20 % for the run.
+
 ## Questions
 
 1. The task asks for a node test against a stand-in device. The runner has to be Java (Core's page pauses its timers

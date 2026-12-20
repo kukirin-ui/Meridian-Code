@@ -80,5 +80,15 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
   r = await run("labs.avf");
   ok(r.blocked && /no VM bridge/.test(r.said), "no VM bridge is BLOCKED", JSON.stringify(r));
 
+  /* Aurora's front door: the real router picks; the Coder's box is filled by the page's own routeTask (stand-in bus delivery) */
+  a.run(`window.__sent = null; MeridianCoder._page.task = "the owner's own task"; localStorage.setItem("m-coder", "OWNER");
+    MeridianDoor.go = function (route, text) { window.__sent = route; MeridianCoder.prefill("project", text); return { ok: true, fills: true }; };`);
+  r = await run("door.route", "fix the parser in ~/selftest/calc");
+  ok(r.ok && /went to the Coder \(by \w+\) and arrived filled in; "how are you" stays Chat's/.test(r.said), "door.route: the request reaches the Coder filled in; small talk stays Chat's", JSON.stringify(r));
+  ok(a.run(`MeridianCoder._page.task`) === "the owner's own task" && a.run(`localStorage.getItem("m-coder")`) === "OWNER", "the Coder's box is put back as the owner left it");
+  a.run(`MeridianDoor.go = function () { return { ok: false, why: "Core did not take it: open Coder and paste it" }; }`);
+  r = await run("door.route", "fix the parser in ~/selftest/calc");
+  ok(!r.ok && /the Coder did not take it: Core did not take it/.test(r.said), "a request Core did not take is a FAIL", JSON.stringify(r));
+
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })();

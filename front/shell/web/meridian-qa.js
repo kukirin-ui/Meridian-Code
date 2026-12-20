@@ -7,7 +7,8 @@
    - It acts only while its page is in front (Self-Test has just opened it); a hidden page leaves the message for later.
    - Each check has a time limit (default 25 s, at most 180 s); the answer goes to evr.qa: {id, check, ok, blocked, said, ms}.
    A check returns {ok, said} or {blocked: true, said: "what is missing; the one action that unblocks it"}, or a Promise
-   of that. "ping" is built in: the bus round trip Self-Test's Core area asks every app for. */
+   of that. Built in: "ping" (the bus round trip Self-Test's Core area asks every app for) and "state" (a fingerprint of
+   what the page keeps between starts: the saved entries' names and sizes, for Self-Test's Recovery). */
 (function () {
   "use strict";
   var W = window, D = document, APP = String(W.MERIDIAN_APP || "core");
@@ -19,6 +20,14 @@
     var ms = opts && opts.maxMs > 0 ? Math.min(MAX, opts.maxMs) : LIMIT;
     checks[name] = { fn: fn, ms: ms };
   }
+  /* what the page keeps between starts, as a fingerprint: Self-Test's Recovery compares it before a force-stop and after */
+  add("state", function () {
+    var keys = [], h = 5381, i, k, v;
+    try { for (i = 0; i < W.localStorage.length; i++) keys.push(W.localStorage.key(i)); } catch (e) { }
+    keys.sort();
+    keys.forEach(function (key) { if (/^(meridian-qa|m-qa)/.test(key)) return; v = ""; try { v = String(W.localStorage.getItem(key)).length; } catch (e) { } k = key + ":" + v; for (var j = 0; j < k.length; j++) h = ((h * 33) ^ k.charCodeAt(j)) >>> 0; });
+    return { ok: true, said: keys.length + " saved entries, fingerprint " + h.toString(16) };
+  });
   add("ping", function () { return { ok: true, said: APP + " page answers" + (W.MERIDIAN_VERSION ? " (" + W.MERIDIAN_VERSION + ")" : "") }; });
 
   function bus() { return W.MeridianBus || null; }

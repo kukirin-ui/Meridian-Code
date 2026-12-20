@@ -10,6 +10,7 @@
    - labs.avf        the Android VM tab's "this phone" step: AVF's facts from the VM bridge.
    - media.disc      the ready picture Disc painted (MeridianRender) and the model-free picture check passes for it.
    - media.colour    a scene with a named colour passes the check; the same check fails for a colour it lacks.
+   - door.route      Aurora's front door sends a fixed request to the Coder, filled in; small talk stays Chat's.
    A check answers {ok, said} or {blocked: true, said: what is missing and the one action that unblocks it}. */
 (function (W) {
   "use strict";
@@ -97,6 +98,29 @@
     var facts = Object.keys(p || {}).slice(0, 8).map(function (k) { return k + " " + (typeof p[k] === "object" ? JSON.stringify(p[k]).slice(0, 40) : String(p[k]).slice(0, 40)); });
     return { ok: !!p, said: "AVF read: " + facts.join(", ") };
   });
+
+  /* Aurora's front door (voice/aurora meridian-door.js): the fixed request goes to the Coder and arrives filled in; small
+     talk stays Chat's. The Coder's box is put back as it was. */
+  Q.add("door.route", function (text) {
+    var Dr = W.MeridianDoor, C = W.MeridianCoder, P = C && C._page;
+    if (!Dr || typeof Dr.pick !== "function") return { ok: false, said: "Aurora's front door is not in this page" };
+    var putBack = keep("m-coder"), was = P ? { tab: P.tab, task: P.task } : null;
+    function restore() { putBack(); if (P && was) { P.tab = was.tab; P.task = was.task; } }
+    return Promise.resolve(Dr.pick(text)).then(function (p) {
+      if (!p || p.route !== "coder") { restore(); return { ok: false, said: "\"" + text + "\" went to " + (p ? p.route + " (by " + p.by + (p.why ? ": " + p.why : "") + ")" : "nowhere") + ", not to the Coder" }; }
+      var g = Dr.go("coder", text);
+      if (!g || !g.ok) { restore(); return { ok: false, said: "the Coder did not take it: " + String(g && g.why || "") }; }
+      return wait(function () { return P && P.task === String(text) ? true : null; }, 10000).then(function (filled) {
+        restore();
+        if (!filled) return { ok: false, said: "routed to the Coder (by " + p.by + ") but its box was not filled in within 10 s" };
+        return Promise.resolve(Dr.pick("how are you")).then(function (s) {
+          var chat = s && s.route === "chat" && !Dr.wantsWork("how are you");
+          return chat ? { ok: true, said: "\"" + text + "\" went to the Coder (by " + p.by + ") and arrived filled in; \"how are you\" stays Chat's" }
+            : { ok: false, said: "the request reached the Coder, but small talk went to " + (s ? s.route : "nowhere") };
+        });
+      });
+    }, function (e) { restore(); return { ok: false, said: "the front door threw: " + String(e && e.message || e).slice(0, 300) }; });
+  }, { maxMs: 40000 });
 
   var DISC = { w: 96, h: 96, bg: [12, 12, 14], ops: [{ op: "disc", x: 48, y: 48, r: 28, fill: [220, 60, 50] }] };
   Q.add("media.disc", function () {

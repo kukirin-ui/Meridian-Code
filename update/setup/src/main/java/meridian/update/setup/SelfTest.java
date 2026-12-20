@@ -210,6 +210,13 @@ public final class SelfTest {
     /** the Fixer's fixed broken snippet: one wrong name; a template repairs it, the Sandbox proves it */
     public static final String SNIPPET = "def total(xs):\n    s = 0\n    for x in xs:\n        s += x\n    return s\n\nprint(totl([1, 2, 3]))\n";
     static final long CODER_MS = 180_000, FIXER_MS = 120_000;
+    /** the Library check: words of a known built-in card | its id | the same words with Croatian letters around them */
+    public static final String LIBRARY_FIND = "Exact reading of code and files|L-01|točno čitanje, exact reading of code and files";
+    /** Aurora's front door: a fixed request for the Coder */
+    public static final String DOOR_ASK = "fix the parser in " + PROJECT;
+    /** NullCloud's fixed pasted text; a summary must say what it is about */
+    public static final String READ_TEXT = "Meridian Self-Test text. The lighthouse on Palagruza island in the Adriatic was built in 1875. "
+        + "It stands about 90 metres above the sea and is the most remote lighthouse in Croatia. Ships use its light to find the island at night.";
 
     /** the run pauses below this battery level, or when Core reads the phone as hot */
     public static final int LOW_BATTERY = 20, HOT_THERMAL = 3;   /* PowerManager.THERMAL_STATUS_SEVERE */
@@ -236,9 +243,15 @@ public final class SelfTest {
             new Part("Embedding", "com.meridian.core",
                 new Step("embed.size", "embedSize", "one known sentence gives a vector of the size Core's index holds", 0, String.valueOf(EMBED_PORT)).quick(),
                 new Step("embed.near", "embedNear", "two near sentences are nearer than a far one", 0, String.valueOf(EMBED_PORT))),
-            new Part("Knowledge", "com.meridian.core",
-                new Step("know.card", "nsCard", "a test card is written to " + TEST_NS + ", read back and deleted", 0).quick())));
-        for (Part p : first()) if (p.name.equals("Chat")) { for (Step s : p.steps) s.quick(); all.add(p); }
+            new Part("Knowledge", CHAT,
+                new Step("know.open", "launch", "Chat opens", 0, CHAT).quick(),
+                new Step("know.find", "hook", "the Library's search finds a known built-in card by its words and with Croatian letters", 0, "chat", "library.find", LIBRARY_FIND).quick(),
+                new Step("know.card", "nsCard", "a test card is written to " + TEST_NS + ", read back and deleted", 0)),
+            new Part("Chat", CHAT,
+                new Step("chat.model", "model", "a chat model is installed for 8080", 0).quick(),
+                new Step("chat.open", "launch", "Chat opens", 0, CHAT).quick(),
+                new Step("chat.ask", "hook", "\"2+2\" is answered with 4 (Chat's local path, 8080)", 180_000, "chat", "chat.ask", "2+2|(^|[^0-9])4([^0-9]|$)").quick(),
+                new Step("chat.second", "hook", "one more fixed question gets its known short answer", 180_000, "chat", "chat.ask", "What is the capital of France? One word.|paris"))));
         all.add(new Part("Fixer", PARALLEL,
             new Step("fixer.open", "launch", "Parallel opens", 0, PARALLEL).quick(),
             new Step("fixer.diagnose", "hook", "Diagnose writes its report for a fixed error", 90_000, "parallel", "fixer.diagnose", BROKEN).quick(),
@@ -257,6 +270,23 @@ public final class SelfTest {
             new Step("media.open", "launch", "Parallel opens", 0, PARALLEL).quick(),
             new Step("media.disc", "hook", "the ready picture Disc renders and the model-free picture check passes for it", 0, "parallel", "media.disc", "").quick(),
             new Step("media.colour", "hook", "a scene with a named colour passes the check and one missing that colour fails it (both expected)", 0, "parallel", "media.colour", "")));
+        all.add(new Part("Aurora", PARALLEL,
+            new Step("aurora.open", "launch", "Parallel opens (Aurora's front door is on its page)", 0, PARALLEL).quick(),
+            new Step("aurora.route", "hook", "\"" + DOOR_ASK + "\" goes to the Coder and arrives filled in; small talk stays Chat's", 0, "parallel", "door.route", DOOR_ASK).quick()));
+        all.add(new Part("NullCloud", NULLCLOUD,
+            new Step("nullcloud.open", "launch", "NullCloud opens", 0, NULLCLOUD).quick(),
+            new Step("nullcloud.read", "hook", "a fixed pasted text is summarised without the internet", 180_000, "nullcloud", "nullcloud.read", READ_TEXT).quick()));
+        all.add(new Part("Gaming", GAMING,
+            new Step("gaming.open", "launch", "Gaming opens", 0, GAMING).quick(),
+            new Step("gaming.telemetry", "hook", "its telemetry shows live readings that change between two looks", 0, "gaming", "gaming.telemetry", "").quick()));
+        all.add(new Part("Recovery", GAMING,
+            new Step("recovery.gaming", "recover", "Gaming is force-stopped (qa.stop) and reopened; its saved state comes back and the bus answers again", 0, "gaming", GAMING).quick()));
+        /* a finger reaches the controls (SELFTEST-RECON outcome A or B): the first scenario's taps, Full only */
+        for (Part p : first()) if (!p.name.equals("Core")) {
+            List<Step> touch = new ArrayList<>();
+            for (Step s : p.steps) if (!"model".equals(s.kind)) touch.add(new Step("touch." + s.name, s.kind, s.expect, s.waitMs, s.values));
+            all.add(new Part("Touch", p.pkg, touch.toArray(new Step[0])));
+        }
         all.add(new Part("Setup", "com.meridian.core",
             new Step("setup.inventory", "inventory", "every part setup installs is in place in Termux", 0).quick()));
         if (size == Size.FULL) return all;
@@ -417,6 +447,7 @@ public final class SelfTest {
                 return m == null || m.isEmpty() ? blocked("no chat model is installed for 8080. Add one in Core (Models), then run again.") : ok(m);
             }
             case "launch": {
+                if ("0".equals(field(d.core("installed", s.values[0]).out, "INSTALLED"))) return blocked(s.values[0] + " is not installed on this phone. To unblock: install it from the family's release, then run again.");
                 Answer a = d.op("app.launch", s.values[0]);
                 if (!a.ok()) return fail("it did not open: " + tail(a.err + " " + a.out, 200));
                 d.sleep(2000);
@@ -471,6 +502,7 @@ public final class SelfTest {
             case "embedNear": return embedNear(Integer.parseInt(s.values[0]));
             case "nsCard": return nsCard();
             case "projectMake": return projectMake();
+            case "recover": return recover(s.values[0], s.values[1]);
             case "projectCheck": return projectCheck();
             case "projectRemove": return projectRemove();
             case "inventory": return inventory();
@@ -488,6 +520,25 @@ public final class SelfTest {
         String said = field(a.out, "SAID"), took = secs(num(field(a.out, "MS"), 0L));
         if ("1".equals(field(a.out, "BLOCKED"))) return blocked(said);
         return "1".equals(field(a.out, "OK")) ? ok("by the page's hook, not by touch (" + took + "): " + said) : fail("by the page's hook (" + took + "): " + said);
+    }
+
+    /** Recovery: the app's saved state before, a force-stop (qa.stop), the app opened again, the bus answers, the state is back */
+    private String[] recover(String app, String pkg) {
+        if ("0".equals(field(d.core("installed", pkg).out, "INSTALLED"))) return skipped(app + " is not installed");
+        Answer before = d.hook(app, "state", "", HOOK_MS);
+        if (!before.ok()) return fail(app + " did not say its state before the stop: " + tail(before.err, 120));
+        Answer stop = d.op("qa.stop", pkg);
+        if (!stop.ok()) return fail("the force-stop did not go through: " + tail(stop.err + " " + stop.out, 200));
+        d.sleep(1500);
+        Answer open = d.op("app.launch", pkg);
+        if (!open.ok()) return fail(app + " did not open again after the stop: " + tail(open.err, 200));
+        d.sleep(3000);
+        Answer ping = d.hook(app, "ping", "", HOOK_MS);
+        if (!ping.ok() || !"1".equals(field(ping.out, "OK"))) return fail(app + " opened again, but the bus did not reconnect: no answer to a ping");
+        Answer after = d.hook(app, "state", "", HOOK_MS);
+        String a = field(before.out, "SAID"), b = field(after.out, "SAID");
+        return a.equals(b) ? ok("stopped, opened again, the bus answered (" + secs(num(field(ping.out, "MS"), 0L)) + "), its saved state came back (" + a + ")")
+            : fail("opened again and the bus answered, but its saved state changed: before " + a + ", after " + b);
     }
 
     /** Core's round trip over the bus: each installed app is opened and answers a ping on evr.qa */
@@ -702,7 +753,7 @@ public final class SelfTest {
     /** clean-up steps: they run even when their part failed, was blocked or the run stopped, so nothing is left behind */
     static final Set<String> ALWAYS = new LinkedHashSet<>(Arrays.asList("projectRemove"));
     /** checks that stand alone: one blocked or failed does not skip the others of its part (each port, each embedding check) */
-    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "inventory", "projectRemove"));
+    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "inventory", "projectRemove", "recover"));
     static final Set<String> PAGE_STEPS = new LinkedHashSet<>(Arrays.asList("tap", "tapIf", "send", "answer", "wait"));
 
     /** a step's evidence, before anything else changes the screen: the dump, a screenshot, the app's log, then (after a

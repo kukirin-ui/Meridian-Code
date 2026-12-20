@@ -26,6 +26,7 @@ import com.meridian.core.vpn.CoreVpn;
 import com.meridian.port.Crash;
 
 import meridian.hardware.battery.BatteryTemp;
+import com.meridian.shell.NativeConfirm;
 import meridian.front.shell.SystemBars;
 import meridian.front.shell.AssetOrigin;
 import meridian.front.shell.LinkGuard;

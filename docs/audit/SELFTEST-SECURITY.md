@@ -29,7 +29,7 @@ exported, but no intent-filter registers the action, and the code comment confir
 No automated test possible in the JVM folders without instrumentation; verified by code review of
 `front/core/.../CoreActivity.java` lines 135–149.
 
-### 3. Screen dumps, screenshots and logcat in the report — FINDING (unredacted)
+### 3. Screen dumps, screenshots and logcat in the report — FIXED (masked)
 
 `SelfTest.collect` writes the raw (tailed) uiautomator dump, the screenshot path, and the app's logcat lines into the
 evidence list and therefore into the report text. The family's redactor (`core/secrets/web/meridian-secrets.js`,
@@ -47,7 +47,7 @@ kept private (app-private dir) or explicitly noted as user-initiated shares only
 Test demonstrating current behaviour: `update/setup/src/test/java/meridian/update/setup/SelfTestTest.java` —
 `reportKeepsRawDumpText` (asserts the secret string is present; fails the desired property).
 
-### 4. Pointing at other apps' private data or system settings — PASS for data paths, FINDING for qa.stop
+### 4. Pointing at other apps' private data or system settings — PASS for data paths, FIXED for qa.stop
 
 `qa.dump` always writes to a fixed path under the helper's `$HOME/.meridian/qa-dump.xml` and removes it. `qa.shot`
 only accepts a tightly patterned name and writes under `Download/Meridian`. `qa.log` is scoped to a package's pid or
@@ -75,6 +75,12 @@ A malicious app that somehow obtained a binding to the elevation service still c
 The elevation service itself is protected by the `com.meridian.permission.ELEVATION` signature permission.
 
 Test: same as finding 1.
+
+Fixed since (the whole-family Self-Test):
+- Finding 3: every evidence text (dump, log, suggestion) goes through core/secrets SecretScan.mask, the family's one rule
+  list, before it reaches the report (SelfTestTest.evidenceIsMaskedBeforeItReachesTheReport, SecretScanTest). Screenshots
+  are still written to Download/Meridian: they are what a person needs to see a FAIL, and the report names each one.
+- Finding 4: qa.stop accepts only com.meridian.* packages (ScriptsTest.selfTestStopRefusesEveryAppButTheFamilys).
 
 ## Summary
 

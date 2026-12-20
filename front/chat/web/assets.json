@@ -78,6 +78,7 @@
   "meridian-cards.js": "library/card-search/web/meridian-cards.js",
   "meridian-deck.js": "front/shell/web/meridian-deck.js",
   "meridian-qa.js": "front/shell/web/meridian-qa.js",
+  "chat-qa.js": "front/chat/web/chat-qa.js",
   "meridian-doctor.js": "fixer/flow/web/meridian-doctor.js",
   "meridian-family.js": "front/shell/web/meridian-family.js",
   "meridian-icons.js": "front/theme/web/meridian-icons.js",

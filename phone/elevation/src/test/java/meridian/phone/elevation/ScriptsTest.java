@@ -188,14 +188,13 @@ public class ScriptsTest {
             assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("qa.tap", new String[] { bad, "10" }));
     }
 
-    @Test public void selfTestStopCurrentlyAcceptsSystemPackages() {
-        /* Finding: qa.stop accepts any PKG, including system packages. Suggested fix is in SELFTEST-SECURITY.md. */
-        String[] system = { "com.android.settings", "com.android.systemui", "android" };
-        for (String pkg : system) {
-            /* currently allowed — this assertion documents the gap; change to assertThrows once fixed */
+    @Test public void selfTestStopRefusesEveryAppButTheFamilys() {
+        /* SELFTEST-SECURITY.md finding 4, fixed: qa.stop (Self-Test's Recovery) stops only com.meridian.* */
+        for (String pkg : new String[] { "com.android.settings", "com.android.systemui", "android", "com.termux", "com.meridianx.evil", "com.meridian" })
+            assertThrows(pkg, Ops.Rejected.class, () -> Scripts.command("qa.stop", new String[] { pkg }, Ops.CORE));
+        for (String pkg : new String[] { "com.meridian.shell.gaming", "com.meridian.chat", "com.meridian.parallel", "com.meridian.nullcloud" }) {
             String cmd = Scripts.command("qa.stop", new String[] { pkg }, Ops.CORE);
-            assertTrue(cmd.contains("am force-stop"));
-            assertTrue(cmd.contains(pkg));
+            assertTrue(cmd, cmd.contains("am force-stop \"$1\"") || cmd.contains(pkg));
         }
     }
 }
