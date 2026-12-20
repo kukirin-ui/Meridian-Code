@@ -2,7 +2,7 @@
 
 Every port's preset (role, build, model, flags) in one format: kept, checked and changed here, the same way for every port.
 
-- Kind: store · state: built · built the new way (RULES.md at the top of the repo)
+- Kind: store · state: built · after: - · web after: bus/ports, front/chat-kit, hardware/cpu-clusters, hardware/system, kernel/page, kernel/text, phone/termux-jobs
 
 What is here:
 - The presets themselves live with their ports: ports/PORT/conf/preset.env (everything for a port in its folder).

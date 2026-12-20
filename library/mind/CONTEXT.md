@@ -3,7 +3,7 @@
 Core's knowledge, the one store of the suite: records (doc, card, skill, ctx) searched by their words with their trust,
 and every learner's outcomes. No app keeps a second database of record.
 
-- Kind: service · state: built · after: kernel/trust, kernel/text, kernel/bandit, kernel/json
+- Kind: service · state: built · after: kernel/trust, kernel/text, kernel/bandit, kernel/json, kernel/db, kernel/rust · web after: bus/ports, kernel/page
 - Offers: mind.put, mind.query, mind.outcome, mind.stats (Mind.java); the build-result contract (BuildCard.java).
 
 src/main/java/meridian/library/mind/:

@@ -2,7 +2,7 @@
 
 NullCloud's work: cache.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: built · after: -
 
 ## Files
 

@@ -2,7 +2,7 @@
 
 Gaming's task killer: which apps may be stopped, and stopping them on the owner's tap.
 
-- Kind: converter · state: built (from smali) · after: kernel/json
+- Kind: converter · state: built · after: kernel/json · web after: bus/ports, kernel/page, phone/elevation
 - Written in Java from the old Gaming app's smali, behaviour kept (Y.smali; MainActivity$Deck.smali killApps,
   killTargets, killerList; X.smali's sort). The smali is in found/.
 - src/main: Killer.java, the rules (tested on the JVM): targets, killAnswer, list, isProtected, systemCore.

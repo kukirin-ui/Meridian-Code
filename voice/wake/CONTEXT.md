@@ -2,7 +2,7 @@
 
 Aurora: wake.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: built · after: third/sherpa-onnx
 
 ## Files
 

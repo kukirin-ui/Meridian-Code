@@ -1,5 +1,7 @@
 # Media render
 
+- Kind: service · state: built · after: -
+
 The painter the media page was missing. It does not ask a model and it does not guess a picture from a sentence.
 
 A scene is JSON. `render` paints it.

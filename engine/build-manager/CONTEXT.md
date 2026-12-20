@@ -2,7 +2,7 @@
 
 One build per preset, built once, copied into each world that uses it; never two builds at a time.
 
-- Kind: service · state: found · after: builder
+- Kind: service · state: built · after: - · web after: port-preset, front/chat-kit, front/workspace-selector, hardware/cpu-clusters, kernel/page, phone/termux-jobs
 
 ## Where it is today
 

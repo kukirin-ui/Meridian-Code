@@ -2,7 +2,7 @@
 
 Meridian's Rust core (native/, libmeridian_jni.so) seen from Java: the Learning Kernel (learning how you speak, the bandit of mind.rank and mind.outcome) and the Retrieval Engine (the fix library's query words and ranking, the Mind's hit ranking), the same answers as the Java they replaced, bit for bit.
 
-- Kind: rule · state: built · after: none
+- Kind: rule · state: built · after: -
 
 ## The code
 

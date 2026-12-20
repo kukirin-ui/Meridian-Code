@@ -2,7 +2,7 @@
 
 Every minimal set of components that has a member in every conflict (Reiter's HS-tree with closing and reuse), and the entropy of a distribution.
 
-- Kind: service · state: built · after: none
+- Kind: service · state: built · after: -
 
 ## From
 

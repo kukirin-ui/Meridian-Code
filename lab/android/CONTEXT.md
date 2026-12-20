@@ -2,7 +2,7 @@
 
 Android Lab: android.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: built · after: - · web after: bus/ports, core/secrets, engine/router, fixer/flow, kernel/page, library/learn-gate, library/mind, library/pack, library/search, phone/termux-jobs, voice/aurora
 
 ## Host jobs
 

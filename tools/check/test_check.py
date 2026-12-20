@@ -118,6 +118,8 @@ def cases(root):
         ("id is not the folder", lambda: edit_json(os.path.join(root, a, "station.json"), lambda d: d.update(id=a_id + "-x")), "id is not the folder name"),
         ("class in two places", dup_class, "is in two places"),
         ("stale ORDER", lambda: open(os.path.join(root, "kernel", "ORDER"), "a").write("x\n"), "ORDER is out of date"),
+        ("a stale CONTEXT header", lambda: swap(os.path.join(root, b, "CONTEXT.md"), "- Kind:", "- Kind: (old)"), "CONTEXT.md header is out of date"),
+        ("an area's station list edited by hand", lambda: open(os.path.join(root, "kernel", "CONTEXT.md"), "a").write("- [`gone`](gone/CONTEXT.md) (service, built): x\n"), "CONTEXT.md station list is out of date"),
         ("stale inventory", lambda: edit_json(os.path.join(root, b, "station.json"), lambda d: d.update(state="planned")), "inventory: out of date"),
         ("missing run script", lambda: os.remove(os.path.join(root, b, "run")), "run missing"),
         ("built with open work left", lambda: open(os.path.join(root, b, "TASK.md"), "w").write("# open work\n"), "built, but TASK.md"),

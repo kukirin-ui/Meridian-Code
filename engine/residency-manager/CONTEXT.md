@@ -2,7 +2,7 @@
 
 Which world is kept always, started on demand or left to the owner, and when an idle one sleeps.
 
-- Kind: service · state: built · after: router, kernel/json, fit, start-port, port-preset, gguf-reader (the wake asks engine/fit and starts with
+- Kind: service · state: built · after: router, kernel/json, fit, start-port, port-preset, gguf-reader · web after: stop-port, front/chat-kit, kernel/page, phone/termux-jobs
   engine/start-port's script from the port's own preset)
 
 src/main/java/meridian/engine/residency/:

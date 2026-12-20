@@ -3,7 +3,7 @@
 The Fixer's Reproduce and Recipes pages: a failure kept as a package that runs again, made smaller and its fix proven, and
 what worked once turned into a recipe safe to run again.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: built · after: - · web after: bus/ports, core/secrets, engine/adapter-manager, code, recipes, sandbox, trace-debug, kernel/clock, kernel/page, library/mind, library/search
 
 ## Files
 

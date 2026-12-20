@@ -2,7 +2,7 @@
 
 Survival Mode: ONLINE, DEGRADED, STORAGE_CRITICAL or RECOVERY from what Core can check, and which writes each allows.
 
-- Kind: rule · state: built · after: none
+- Kind: rule · state: built · after: -
 
 ## The code
 

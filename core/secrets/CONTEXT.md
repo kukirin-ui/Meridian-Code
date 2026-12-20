@@ -2,7 +2,7 @@
 
 Core's secret boundary: encrypted API/provider key storage, secret detection for text and structured values, and the shared backup allow-list.
 
-- Kind: service · state: built
+- Kind: service · state: built · after: cloud/platforms · web after: kernel/page
 - Dependencies: `cloud/platforms`; the page-side rules also depend on `kernel/page` (see `station.json`).
 
 ## Key storage

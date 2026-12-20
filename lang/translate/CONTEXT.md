@@ -2,4 +2,4 @@
 
 the optional translator (Bergamot), on the phone: translate.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: built · after: kernel/json, core/settings, bus/ports, care/pulse · web after: front/chat-kit, phone/termux-jobs

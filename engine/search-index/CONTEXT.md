@@ -2,7 +2,7 @@
 
 The vectors of every card, and the cosine search over them.
 
-- Kind: store · state: found · after: none
+- Kind: store · state: built · after: - · web after: bus/ports, front/chat-kit, kernel/clock, kernel/page, phone/termux-jobs
 
 ## Where it is today
 

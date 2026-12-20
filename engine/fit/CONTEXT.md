@@ -2,7 +2,7 @@
 
 The one Fit: does a model, with these settings, fit this phone now? One answer for the screen and for the wake alike.
 
-- Kind: converter · state: built · after: gguf-reader, kernel/jscompat
+- Kind: converter · state: built · after: gguf-reader, kernel/jscompat · web after: port-preset, start-port, front/chat-kit, kernel/page, kernel/text, phone/termux-jobs
 - Offers: Fit.evaluate(request) -> Result (status FIT, TIGHT, NO_FIT, UNKNOWN; canStart; reason; why; the parts;
   version fit-v1); Result.json() is what the screen reads. script/decide.sh: the same decision in sh, for the wake.
 

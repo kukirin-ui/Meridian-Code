@@ -2,7 +2,7 @@
 
 Which proven fix looks most like this failure, model-free: code shape, TF-IDF cosine and BM25 over the cards; proven fixes of the same shape mined into templates.
 
-- Kind: service · state: built · after: kernel/text, kernel/jscompat
+- Kind: service · state: built · after: kernel/rust
 
 ## From
 

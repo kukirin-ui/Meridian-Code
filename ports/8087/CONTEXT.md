@@ -2,7 +2,7 @@
 
 A small chat model in Google's LiteRT-LM format (.litertlm) on the NPU, the GPU or the CPU: the first that loads it.
 
-- Kind: endpoint · role: chat · owner: core · keep: demand, idle 3 min · after: engine/port-preset, engine/start-port
+- Kind: endpoint · state: built · after: engine/port-preset, engine/start-port
 - conf/port.json: what the port is for. conf/preset.env: how it runs (BUILD='litert'). conf/build.env: `litert 0.20.1`,
   the LiteRT-LM runtime update/setup installs for this port. conf/model.json: the model the preset names, pinned.
 

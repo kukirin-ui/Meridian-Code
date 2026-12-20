@@ -2,7 +2,7 @@
 
 A portable, evidence-backed profession and competency catalog with an optional Meridian Mind adapter.
 
-- Kind: service · state: built · after: -
+- Kind: script · state: built · after: - · web after: mind
 - Public content is portable Markdown/JSON; Meridian is an optional host.
 - This station validates profession packages and competency graphs, exports portable JSON packages, renders compact knowledge records, and publishes sourced skills through the existing `MeridianMind.put` contract. The initial catalog contains four starter dossiers (Android Developer, Web Designer, Software Developer, Media Programmer) with 12 provisional competencies.
 - It does not own a database, search index, model router, source fetcher, trust ledger, or assessment authority.

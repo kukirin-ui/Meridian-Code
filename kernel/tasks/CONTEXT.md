@@ -2,7 +2,7 @@
 
 The bounded thread pools of a process, one owner for all of them: named threads, a fixed number at once, a bounded line, a clear answer when full, measured use, and a stop when their owner ends.
 
-- Kind: rule · state: planned · after: -
+- Kind: rule · state: built · after: -
 
 ## How it works
 

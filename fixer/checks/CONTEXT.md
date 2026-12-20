@@ -2,7 +2,7 @@
 
 Read-only checks of an investigation and the guard that decides what is read-only.
 
-- Kind: rule · state: built · after: families
+- Kind: rule · state: built · after: families, bus/ports
 
 ## The code
 

@@ -2,7 +2,7 @@
 
 The index over the cards: counts of tokens and lengths per field, document frequency, average lengths, cards by id and short id, a card id named in a question.
 
-- Kind: store · state: built · after: words
+- Kind: store · state: built · after: words, kernel/jscompat
 
 ## The code
 

@@ -2,7 +2,7 @@
 
 Shell rights for the family without root, the way Shizuku does it, inside Core.
 
-- Kind: service · state: built · after: -
+- Kind: service · state: built · after: kernel/tasks, care/pulse · web after: kernel/clock
 - Core pairs with the phone's own wireless debugging once (Android 11+: the pairing code, SPAKE2 through BoringSSL in
   `libmeridian_spake2.so`, built by `tools/build/build-spake2.sh` from the pin in `tools/build/natives.json`), keeps its ADB key (AdbKeyStore), connects and starts a helper process as the shell user
   (HelperStarter); the helper answers on a local socket with a token (ElevationServer, TokenCheck). Wi-Fi may be off once

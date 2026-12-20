@@ -2,7 +2,7 @@
 
 Text to numbers: tokens, PATH abstraction (strings, paths, hex, numbers become slots), BM25, TF-IDF cosine, SimHash near-duplicates.
 
-- Kind: converter · state: built · after: none
+- Kind: converter · state: built · after: -
 
 ## The code
 

@@ -18,7 +18,7 @@ The phone clock's bar (`phbar`) is on this page. Its width is the share of the s
 
 A scene may name up to 240 frames and 10 minutes of sound, cut only when it would not fit in memory. With sound plays them together. Open reads a photograph, a WAV, an mp4 and an OBJ mesh. The picker offers only those supported formats; Blender files are not advertised or read. Code that asks the network is not run.
 
-- Kind: service · state: built · after: -
+- Kind: service · state: built · after: - · web after: fixer/audit, fixer/code, fixer/sandbox, kernel/page, library/career, library/learn-gate, library/mind, library/pack, library/search, diagram, render, phone/termux-jobs
 ## Model job cancellation
 
 - Solve and Ask expose one Stop control while their Core media job is active (or while the task is waiting to start it).

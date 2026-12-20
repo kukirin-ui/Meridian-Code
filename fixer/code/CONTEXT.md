@@ -2,7 +2,7 @@
 
 Parallel's fixer workflow: code.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: built · after: - · web after: bus/ports, autofeed, flow, sandbox, template-repair, kernel/page, library/mind, library/search, phone/termux-jobs
 
 ## Files
 

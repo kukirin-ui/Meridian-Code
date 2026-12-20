@@ -3,7 +3,7 @@
 Core's reading of the phone for the tlm.phone port: temperatures, memory, network. The one reader of these; Gaming, Chat
 and the bench read it from Core (the owner's rule: telemetry comes from Core, no app keeps its own reader).
 
-- Kind: converter · state: built (moved) · after: -
+- Kind: service · state: built · after: hardware/bench, hardware/network, hardware/battery · web after: kernel/page
 - PhoneTlm.java: moved unchanged from Clean-Meridian (apps/core/.../work/PhoneTlm.java, 2.6.58) with its JVM test.
   json(helper output, at): the tlm.phone value from one helper run: Android's thermal service (dumpsys thermalservice,
   "Current temperatures from HAL": cpu, gpu, battery; cached values lose to live ones), /proc/meminfo, /proc/net/dev.

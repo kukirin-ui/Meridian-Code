@@ -2,7 +2,7 @@
 
 the apps: theme.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: built · after: - · web after: bus/ports, care/health, chat-kit, kernel/clock, kernel/page, phone/net-switch
 
 ## The family frame
 

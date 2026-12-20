@@ -2,7 +2,7 @@
 
 The embedded model (text to vectors) that works in Core: search by meaning for Core's knowledge, the Fixer and Android Lab.
 
-- Kind: endpoint · role: embedding · owner: core · keep: always, idle 0 min · after: engine/port-preset, engine/start-port
+- Kind: endpoint · state: built · after: engine/port-preset, engine/start-port
 - conf/port.json: what the port is for (role, owner, keep, idle). The router reads it from here; there is no other list.
 - conf/preset.env: how it runs (build, model, context, threads, cores, GPU layers, arguments). The owner picks the model;
   any model of the port's role works.

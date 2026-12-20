@@ -2,7 +2,7 @@
 
 JSON for every station: a strict reader (RFC 8259) and a writer it reads back the same.
 
-- Kind: converter · state: built · after: none
+- Kind: converter · state: built · after: -
 
 ## The code
 

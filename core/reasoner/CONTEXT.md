@@ -2,7 +2,7 @@
 
 Model-free reasoning for a failure case: produce up to three likely explanations with probabilities and select a check that best distinguishes them. The caller supplies the case, available checks, prior attempts, analogous records and strategy arms; this station does not own the Mind database or persist learning state.
 
-- Kind: service · state: built
+- Kind: service · state: built · after: core/settings, fixer/hitting-sets, kernel/bandit, kernel/json, library/mind
 - Dependencies: `core/settings`, `fixer/hitting-sets`, `kernel/bandit`, `kernel/json`, `library/mind` (see `station.json`).
 
 ## Implementation

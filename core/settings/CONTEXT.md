@@ -2,7 +2,7 @@
 
 The shared family settings model. Core stores the canonical record and publishes it on `prm.suite`; the apps consume that shared state.
 
-- Kind: rule · state: built
+- Kind: rule · state: built · after: kernel/json, library/mind, bus/ports
 - Dependencies: `kernel/json`, `library/mind`, `bus/ports` (see `station.json`).
 
 ## Settings contract

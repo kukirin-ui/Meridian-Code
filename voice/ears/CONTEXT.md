@@ -2,7 +2,7 @@
 
 Aurora: ears.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: built · after: - · web after: front/chat-kit, speak
 
     Heard        (src/main) the heard words as the old page call, escaped (MainActivity.z, n)
     Ears         (src/android) start/stop listening, Android's recognizer, listening again 700 ms after each phrase

@@ -2,7 +2,7 @@
 
 What a library card is (fix or lesson, size limits per field, ICM lines), which cards are the same, how two merge.
 
-- Kind: rule · state: built · after: kernel/json
+- Kind: rule · state: built · after: kernel/json · web after: front/chat-kit, kernel/text, learn-gate, pack, search, phone/termux-jobs
 
 ## The code
 

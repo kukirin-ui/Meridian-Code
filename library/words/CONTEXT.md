@@ -2,7 +2,7 @@
 
 The library's words, English and Croatian: fold, stem, words, tokens without stop words.
 
-- Kind: converter · state: built · after: none
+- Kind: converter · state: built · after: kernel/jscompat
 
 ## The code
 

@@ -2,7 +2,7 @@
 
 A question as word groups: phrases, Croatian roots to English card words, English synonyms; a Croatian case ending on a known word is that word.
 
-- Kind: converter · state: built · after: words
+- Kind: converter · state: built · after: words, kernel/jscompat
 
 ## The code
 

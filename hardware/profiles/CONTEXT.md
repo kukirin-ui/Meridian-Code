@@ -2,7 +2,7 @@
 
 What Gaming's helper changes for one game, on top of the profile Core applied, and how it is put back.
 
-- Kind: converter · state: built (moved) · after: engine/router (its old test checks that a game's pause makes other jobs wait: the old ModelGate, now engine/router's Router)
+- Kind: service · state: built · after: engine/router, bus/ports
 - GamePosture.java: moved unchanged from Clean-Meridian (apps/core/.../work/GamePosture.java, 3.0.00) with its JVM test:
   dnd, gameMode, fps, downscale, refresh, models (keep / efficient / pause / full; 8083 and 8087 never touched), effMask,
   guard (battery °C past which the screen is capped at 60 Hz); restoreCmd, zenArg, the Termux watcher and termuxLeave.

@@ -2,7 +2,7 @@
 
 LoRA adapters per base model: which files belong to a model, which adapter a request uses, their ids on the server.
 
-- Kind: service · state: found · after: gguf-reader
+- Kind: service · state: built · after: gguf-reader · web after: bus/ports, port-preset, start-port, front/chat-kit, kernel/page, kernel/text, phone/termux-jobs
 
 ## Where it is today
 

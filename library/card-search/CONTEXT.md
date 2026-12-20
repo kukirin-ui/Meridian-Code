@@ -2,7 +2,7 @@
 
 The fix library's search rules: query words (letters and digits, at most 12), the FTS MATCH text and the score that ranks hits, now in the Retrieval Engine (kernel/rust); and the pages' card edits (meridian-cards.js).
 
-- Kind: rule · state: built · after: kernel/rust
+- Kind: rule · state: built · after: kernel/rust · web after: kernel/clock, kernel/page, learn-gate, mind, pack, phone/termux-jobs
 
 ## The code
 

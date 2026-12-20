@@ -2,7 +2,7 @@
 
 how the apps talk through Core: link.
 
-- Kind: service · state: built · after: see station.json
+- Kind: service · state: built · after: kernel/json, bus/ports, core/settings, cloud/complete, phone/net-switch, update/setup · web after: engine/model-catalog, front/chat-kit
 
     FamilyPrefsRules  (src/main) the family's shared settings from the old shell's smali: seven keys, newest copy wins,
                       unchanged writes skipped; tested

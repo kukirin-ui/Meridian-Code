@@ -2,7 +2,7 @@
 
 Core reads memory once and gives the readings to the apps. With Samsung RAM Plus enabled, valid active swap is included in the combined capacity used for pressure decisions; physical and combined free shares are both published.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: built · after: kernel/json, bus/ports, core/work, care/survival, care/pulse, kernel/detector, core/ledger · web after: front/chat-kit, task-killer, kernel/page, phone/elevation
 
 ## The Governor (who gets the phone)
 

@@ -2,7 +2,7 @@
 
 The model files on the phone: found, added, moved, sized; embedding and reranker files kept apart.
 
-- Kind: store · state: proposed · after: gguf-reader
+- Kind: store · state: built · after: gguf-reader · web after: bus/ports, bench-runner, fit, model-store, port-preset, router, start-port, front/chat-kit, kernel/page, kernel/text, lang/translate, phone/files, phone/termux-jobs
 
 ## Where it is today
 

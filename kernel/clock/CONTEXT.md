@@ -2,7 +2,7 @@
 
 The one clock of every Meridian page: one beat each second on the wall clock's second, which every repeating job in the page rides (the header's clock, live readings, state watches, polls). Nothing ticks while the page is hidden unless it asks to; it knows every job, how often it runs and how long it takes.
 
-- Kind: rule · state: built · after: nothing · loaded in every app right after kernel/page
+- Kind: rule · state: built · after: -
 
 ## Why
 

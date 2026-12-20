@@ -1,5 +1,7 @@
 # Work steps
 
+- Kind: ui · state: built · after: - · web after: kernel/clock, kernel/page, media/diagram
+
 One sheet for the whole family that shows what an engine is doing, step by step, while it does it.
 
 - **Who says steps:** the Fixer (each fix and each candidate), the Lab (loading the model, each test), Code on request (each stage, write and sandbox run), the Coder (every line of its log) and Media (every line of its work). Each engine calls `MeridianSteps.begin(engine, title)` once and then says its steps.

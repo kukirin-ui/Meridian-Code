@@ -2,7 +2,7 @@
 
 Where JavaScript and Java differ (\b, \s, trim, toFixed, object key order, UTF-16 units), written once, so a station rewritten from the old JavaScript gives the old answers.
 
-- Kind: rule · state: built · after: none
+- Kind: rule · state: built · after: -
 
 ## Why it exists
 

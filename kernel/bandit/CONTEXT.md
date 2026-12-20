@@ -2,7 +2,7 @@
 
 Which action to try: one Beta-Bernoulli arm per action and context, with forgetting; Thompson sampling chooses, the mean ranks.
 
-- Kind: service · state: built · after: none
+- Kind: service · state: built · after: -
 
 ## The code
 

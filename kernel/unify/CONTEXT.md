@@ -2,7 +2,7 @@
 
 Anti-unification: two concrete fixes that worked become one rule with holes, kept only when the regression guard accepts it.
 
-- Kind: service · state: built · after: text
+- Kind: service · state: built · after: kernel/rust
 
 ## The code
 

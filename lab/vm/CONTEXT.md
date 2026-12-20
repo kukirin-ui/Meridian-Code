@@ -4,7 +4,7 @@ Parallel's Android VM lab, phase 0: whether this phone runs a virtual machine th
 Framework (AVF), the two permissions it needs, and a small Linux guest booted with its console on the Labs tab. It is
 the go/no-go step before a full Android guest.
 
-- Kind: service · state: built · after: kernel/json, kernel/tasks
+- Kind: service · state: built · after: kernel/json, kernel/tasks · web after: phone/elevation
 
 ## How it works
 

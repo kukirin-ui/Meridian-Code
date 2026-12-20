@@ -1,4 +1,6 @@
+# Self-check
 
+- Kind: service · state: built · after: care/pulse, kernel/health, kernel/json, bus/ports
 
 src/android: Crash (why the app stopped, the WebView renderer recovery), moved unchanged from the old shared Java.
 

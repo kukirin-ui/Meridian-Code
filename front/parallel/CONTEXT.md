@@ -2,7 +2,7 @@
 
 Meridian Parallel is the Android workbench app. Its page composes the Console, Files, Planner, Fixer, Debugger, Labs, Coder and Media workspaces while delegating shared capabilities to their owning stations.
 
-- Kind: app · state: built · after: front/shell, phone/apps, phone/device-actions, phone/files, fetch/fetch-page, voice/ears, hardware/system, hardware/battery, lab/vm
+- Kind: app · state: built · after: front/shell, phone/apps, phone/device-actions, phone/files, fetch/fetch-page, voice/ears, hardware/system, hardware/battery, lab/vm · web after: agent/coder, fixer/code, fixer/flow, fixer/mbd, fixer/repro, fixer/sandbox, fixer/template-repair, fixer/trace-debug, theme, kernel/clock, kernel/page, lab/android, lab/lab, library/heal, media/render, media/stage
 - Page dependencies are declared in `station.json` under `web_after`; do not duplicate another station's implementation in Parallel.
 - `web/index.html` is the composition root for the Parallel UI and binds the app's navigation, Console, file manager, diagnostic/Fixer workflow, phone controls and workspace pages.
 - `web/assets.json` maps shipped assets to their owning stations. Edit the owner file, not a copied/generated asset.

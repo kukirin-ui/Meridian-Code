@@ -2,7 +2,7 @@
 
 The knowledge pack (data/knowledge-pack.json, 3559 cards) and the agent layer's text for each app and model size.
 
-- Kind: store · state: built · after: kernel/json
+- Kind: store · state: built · after: kernel/json · web after: front/chat-kit, kernel/page, learn-gate
 
 ## The code
 

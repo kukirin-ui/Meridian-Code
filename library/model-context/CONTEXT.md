@@ -2,7 +2,7 @@
 
 What a model gets with a question: the agent layer and 1 to 3 whole cards sized to the model, or NO CARD; multi-part questions; keyword and vector hits fused by reciprocal rank; whether a message is a task.
 
-- Kind: service · state: built · after: search, pack
+- Kind: service · state: built · after: search, pack, kernel/jscompat
 
 ## The code
 

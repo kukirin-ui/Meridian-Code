@@ -2,7 +2,7 @@
 
 How the apps talk through Core: typed data ports, declared once.
 
-- Kind: service · state: built · after: kernel/json
+- Kind: service · state: built · after: kernel/json, kernel/db · web after: kernel/clock, kernel/page
 - conf/ports.json: every data port (tlm live reading, prm setting, cmd request to one app, evr event log) and the apps.
   The only place a port is declared.
 - tools/gen/genports.py writes src/main/java/meridian/bus/ports/Ports.java (Core's copy) and the TOPOLOGY block in

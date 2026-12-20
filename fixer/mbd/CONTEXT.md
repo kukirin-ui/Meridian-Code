@@ -2,7 +2,7 @@
 
 Consistency-based diagnosis from evidence: diagnoses with probabilities, the check that tells most (GDE), a repair only when confirmed, and all of it in words; Android's network measurements as evidence.
 
-- Kind: service · state: built · after: system-model, hitting-sets, kernel/json, kernel/jscompat
+- Kind: service · state: built · after: -
 
 ## From
 

@@ -2,7 +2,7 @@
 
 Restarts a station that dies, by its rule; past its limit it leaves it stopped and records why.
 
-- Kind: service · state: built · after: -
+- Kind: service · state: built · after: core/work, care/survival, core/ledger, care/pulse
 
 ## The code
 

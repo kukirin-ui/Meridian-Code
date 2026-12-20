@@ -3,7 +3,7 @@
 Auto-tweak for one port, the simple way: recognize the model, start from what is known, measure a small ring around it,
 keep the results in Core's Mind, show the best three, apply one only when the owner says so.
 
-- Kind: service · state: built · after: bench-runner, port-preset, library/mind, kernel/trust, gguf-reader, kernel/json
+- Kind: service · state: built · after: bench-runner, port-preset, library/mind, kernel/trust, gguf-reader, kernel/json, bus/ports
 - Tune.java: recognize(file, header, bytes) -> family-size-quant(-moe); start(mind, port preset, model, device, table):
   Mind's best card for this model on this phone, else conf/baselines.json's first matching row, else the port's preset;
   ring(start, cores): the start plus at most 6 small changes (threads -1/+1, GPU layers -8/+8 or none, KV q4_0, half

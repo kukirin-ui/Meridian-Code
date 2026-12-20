@@ -2,7 +2,7 @@
 
 Every trust decision is appended as a sealed record chained to the previous record. Records are not edited or deleted; a correction is a new record. The whole chain can be checked, or only records added since the previous successful full check.
 
-- Kind: store · state: built
+- Kind: store · state: built · after: library/mind, kernel/db, kernel/json, core/secrets, bus/ports, care/pulse, fixer/fingerprint
 - Dependencies: `library/mind`, `kernel/db` (see `station.json`).
 
 ## Implementation

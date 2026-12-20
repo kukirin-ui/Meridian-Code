@@ -2,7 +2,7 @@
 
 How fast a model will write on this phone before it is loaded, from speeds this phone really showed.
 
-- Kind: converter · state: built · after: gguf-reader, bench-runner, settings-to-flags, config-composer, kernel/jscompat,
+- Kind: converter · state: built · after: gguf-reader, bench-runner, kernel/jscompat, kernel/json · web after: front/chat-kit, kernel/page
   kernel/json (tests)
 
 src/main/java/meridian/engine/speed/Speed.java (the old Chat speed-predict.js, after Magnitude's estimate, Apache 2.0):

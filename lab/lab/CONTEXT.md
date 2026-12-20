@@ -2,7 +2,7 @@
 
 Labs: Parallel's place for testing Android on this phone.
 
-- Kind: service · state: built · after: -
+- Kind: service · state: built · after: - · web after: bus/ports, fixer/flow, fixer/repro, hardware/platform, kernel/clock, kernel/page, android, vm, library/card-search, library/mind, library/search, phone/elevation, phone/termux-jobs
 
 ## Files
 

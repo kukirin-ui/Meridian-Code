@@ -2,7 +2,7 @@
 
 Reads a model file's header: architecture, layers, experts, context length, vocabulary, size.
 
-- Kind: converter · state: built · after: kernel/json (only to read its golden in the tests)
+- Kind: converter · state: built · after: kernel/json, kernel/jscompat · web after: front/chat-kit, kernel/text, phone/termux-jobs
 
 src/main/java/meridian/engine/gguf/:
 - Gguf.java: read(first bytes) or readBase64(the Termux answer) -> Meta (arch, layers, heads, KV heads, key/value

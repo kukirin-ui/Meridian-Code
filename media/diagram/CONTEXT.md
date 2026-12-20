@@ -1,5 +1,7 @@
 # Diagram
 
+- Kind: service · state: built · after: render
+
 What Meridian already knows, drawn. Not a sixth app and not a second painter.
 
 Reused, unchanged:

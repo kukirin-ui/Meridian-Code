@@ -2,7 +2,7 @@
 
 Meridian Core: the family's IDE page, the manifest, and the stations the manifest names.
 
-- Kind: app · state: built · home: core
+- Kind: app · state: built · after: core/work, phone/net-switch, care/maintenance, library/mirror, library/refresh, lang/translate, voice/aurora, phone/elevation, bus/ports, core/settings, front/theme, front/shell, core/secrets, core/ledger, care/survival, core/constitution, core/reasoner, library/episodes, library/fixes, library/learned, library/mind, library/pack, engine/router, library/learn-gate, engine/speed-predictor, engine/fit, care/pulse, peer/mesh, hardware/memory-guard, hardware/battery, library/learn-export, update/setup, fixer/checks, care/supervisor, core/fixer, engine/proven-settings · web after: steps, kernel/clock, third/themes
 - Package `com.meridian.core`, minSdk 26, targetSdk 35. versionCode is in conf/version.properties and must stay above 163.
 - Build: `sh tools/build/build-core.sh` (that is `tools/build/build-app.sh core`). CI: `.github/workflows/core.yml`.
 

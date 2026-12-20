@@ -2,7 +2,7 @@
 
 The CPU build's port: a small model on the CPU (format, judge).
 
-- Kind: endpoint · role: chat · owner: chat · keep: demand, idle 3 min · after: engine/port-preset, engine/start-port
+- Kind: endpoint · state: built · after: engine/port-preset, engine/start-port
 - conf/port.json: what the port is for (role, owner, keep, idle). The router reads it from here; there is no other list.
 - conf/preset.env: how it runs (build, model, context, threads, cores, GPU layers, arguments). The owner picks the model;
   any model of the port's role works.

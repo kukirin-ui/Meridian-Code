@@ -2,7 +2,7 @@
 
 Parallel's fixer workflow: trace debug.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: built · after: - · web after: sandbox, kernel/page
 
 ## Files
 

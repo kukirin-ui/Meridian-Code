@@ -2,7 +2,7 @@
 
 How each model did on fixes, per line, so the right lines are asked for a task.
 
-- Kind: store · state: built · after: model-repair, kernel/jscompat, kernel/json
+- Kind: store · state: built · after: kernel/jscompat, kernel/json
 
 ## The code
 

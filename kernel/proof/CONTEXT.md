@@ -2,7 +2,7 @@
 
 When an action may run (eight parts of a transaction) and when a fix that worked may become a recipe (necessity, negative, goal).
 
-- Kind: rule · state: built · after: none
+- Kind: rule · state: built · after: -
 
 ## The code
 

@@ -3,7 +3,7 @@
 Core answers every app's Fixer questions (`fixer.*` through the FamilyDataProvider extension `FixerApi`), so Parallel,
 Chat and the Lab ask one engine instead of each running its own; a page that cannot reach Core keeps its own copy.
 
-- Kind: service · state: built · runs in Core (`CoreApp` step "FixerEngine")
+- Kind: service · state: built · after: fixer/templates, fixer/localize, fixer/sbfl, fixer/program, fixer/model-record, fixer/checks, kernel/json, kernel/rust, care/pulse
 - `FixerEngine`: fixer.candidates (fixer/templates, plus up to 8 rewrites from learned rules first), fixer.localize,
   fixer.rankCards / topSimilar / mineTemplates (Rust: retrieval structural), fixer.rules (Rust: learning unify).
 - `CoreModelRecord`: fixer.recordOutcome / calibration / importCalibration, `model-record.json` in Core's files.

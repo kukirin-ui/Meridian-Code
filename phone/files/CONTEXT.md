@@ -2,7 +2,7 @@
 
 Android and Termux file access for Chat.
 
-- Kind: service · state: built · after: phone/termux-jobs
+- Kind: service · state: built · after: phone/termux-jobs · web after: front/chat-kit, kernel/text, voice/aurora
 
 ## Responsibilities
 

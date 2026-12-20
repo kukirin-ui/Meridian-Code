@@ -2,7 +2,7 @@
 
 The same failure seen twice gets the same id, so a fix that worked once is found again.
 
-- Kind: converter · state: built · after: evidence
+- Kind: converter · state: built · after: evidence, kernel/text
 
 ## The code
 

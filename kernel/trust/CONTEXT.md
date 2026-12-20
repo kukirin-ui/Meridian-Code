@@ -2,7 +2,7 @@
 
 Five evidence labels (UNVERIFIED, INFERRED, SOURCE, OBSERVED, VERIFIED), how a record moves between them, and the scope a label holds in (Android version and phone).
 
-- Kind: rule · state: built · after: none
+- Kind: rule · state: built · after: -
 
 ## The code
 

@@ -3,7 +3,7 @@
 Chat's page, on the map: every web file it loads lives once, in the station it belongs to, and is put together into the
 app's www/ from front/chat/web/assets.json.
 
-- Kind: ui · after: the stations its files live in
+- Kind: app · state: built · after: agent/turn, bus/link, care/health, cloud/complete, cloud/platforms, core/secrets, engine/model-store, fetch/fetch-page, front/shell, front/theme, hardware/system, phone/apps, phone/device-actions, phone/files, phone/net-switch, phone/termux-jobs, update/setup, voice/ears · web after: agent/actions, agent/rescue, engine/adapter-manager, engine/build-manager, engine/model-catalog, engine/search-index, engine/stop-port, fixer/flow, chat-kit, workspace-selector, hardware/task-killer, kernel/clock, kernel/page, library/card, library/learn-export, peer/mesh, voice/speak
 - web/index.html: the old page; its one `<script src="chat.js">` is replaced by the moved pieces, in chat.load.json's order.
 - web/chat-main.js: the page's state, data and start-up from the old chat.js (207 statements, their old order), loaded last.
 - web/chat-front-chat.js: the old chat.js's page functions (rendering, rooms, sheets, settings, storage).

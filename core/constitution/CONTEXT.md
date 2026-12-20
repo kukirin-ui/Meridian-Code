@@ -2,7 +2,7 @@
 
 The Meridian Constitution is shipped read-only inside Core. It defines the rules used by the action gate and the proof record store.
 
-- Kind: rule · state: built
+- Kind: rule · state: built · after: kernel/json, kernel/proof, library/mind, kernel/db
 - Dependencies: `kernel/json`, `kernel/proof`, `library/mind`, `kernel/db` (see `station.json`).
 
 ## Implementation

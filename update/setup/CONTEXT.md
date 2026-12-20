@@ -1,4 +1,6 @@
+# Setup
 
+- Kind: service · state: built · after: voice/aurora, lang/translate, core/settings, core/work, bus/ports, care/pulse, update/release, phone/elevation, core/ledger, core/secrets, hardware/memory-guard
 
 src/android: Update (window.MeridianUpdate), moved unchanged from the old shared Java.
 

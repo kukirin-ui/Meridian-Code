@@ -3,7 +3,7 @@
 Every Termux job by number: queued by priority, started when a slot is free, its answer routed back to that job only,
 stopped only by its owner or its own time limit.
 
-- Kind: service · state: built · after: -
+- Kind: service · state: built · after: - · web after: bus/ports, front/chat-kit, kernel/clock, kernel/page, kernel/text
 
 The phone layer also owns the port-console shell protocol used by Chat's port windows (`web/port-console.js`): per-port command-session scripts, log/build polling scripts and marker parsing. Chat owns the window UI and applies parsed results; it does not construct device shell commands.
 

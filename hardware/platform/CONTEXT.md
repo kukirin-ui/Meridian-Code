@@ -2,7 +2,7 @@
 
 Core's Hardware Capability Profile: what the phone is and can do (identity, firmware, SoC, CPU, GPU, drivers, NPU, memory, storage, display, APIs), built once from Android's own answers and, with wireless debugging, the shell's; rebuilt only when the firmware, the patch or the read level changes. Published on prm.platform; Core's PLATFORM screen and every app read it and never probe the hardware again. Live readings stay on tlm.phone (hardware/system).
 
-- Kind: store · state: built · after: kernel/json
+- Kind: store · state: built · after: kernel/json · web after: bus/ports
 - `Platform` (plain Java): the shell's read (`cmd()`), the parser and the profile (`build`), the key (`key`).
 - `PlatformApp` (Android): the app-level read, in the same tagged sections.
 - Core builds and publishes it: core/work `PlatformKeeper` (at Core's start; again when the key changes or on Build again). Core's page shows it (front/core, Platform tab).

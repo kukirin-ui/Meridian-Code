@@ -2,7 +2,7 @@
 
 Every fix attempt kept with its evidence, so a replay shows what was tried and why.
 
-- Kind: store · state: proposed · after: ladder
+- Kind: store · state: built · after: -
 
 ## What the old code does
 

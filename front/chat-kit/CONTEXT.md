@@ -2,7 +2,7 @@
 
 Chat's page ground: the saved state every part of the Chat page shares (prefs, cfg, chats, X, the files store), the redraw request the app fills, and the small page tools (toast, haptic, icons, status line).
 
-- Kind: store · state: planned · after: -
+- Kind: store · state: built · after: - · web after: bus/ports, kernel/page
 
 ## What it holds
 

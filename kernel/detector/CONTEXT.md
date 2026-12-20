@@ -2,7 +2,7 @@
 
 Has a metric moved: EWMA baseline plus two-sided CUSUM; ignores spikes, signals a sustained shift once.
 
-- Kind: service · state: built · after: none
+- Kind: service · state: built · after: -
 
 ## The code
 
