@@ -388,7 +388,7 @@
       var Lib = W.MeridianLibrary;
       if (Lib && typeof Lib.search === "function") {
         var found = Lib.search(String(ask || ""), { kinds: ["scene"], limit: 2 });
-        if (found && found.hits && found.hits.length) examples = found.hits.slice(0, 2).map(function (h) { return "Worked example (" + (h.kind || "scene") + "): " + String(h.text || h.body || "").slice(0, 400); }).join("\n");
+        if (found && found.hits && found.hits.length) examples = found.hits.slice(0, 2).map(function (h) { var json = h.scene && typeof h.scene === "string" && h.scene.trim().startsWith("{") ? h.scene : (h.text || h.body || ""); return "Worked example (" + (h.kind || "scene") + "): " + String(json).slice(0, 800); }).join("\n");
       }
     } catch (e) { }
     return packOf(ask, hooks).then(function (got) {
@@ -464,7 +464,8 @@
           if (drawn.rendered && drawn.ok !== false) {
             try {
               var L = W.MeridianLibrary;
-              if (L && typeof L.put === "function") L.put({ kind: "scene", text: String(ask || "").slice(0, 500), scene: drawn.note || "", kindName: kind, proof: "painted clean, JavaScript check passed" });
+              if (L && typeof L.put === "function") var sceneJson = (sceneWrap && sceneWrap.scene) ? JSON.stringify(sceneWrap.scene) : "";
+              L.put({ kind: "scene", text: String(ask || "").slice(0, 500), scene: sceneJson, kindName: kind, proof: "painted clean, JavaScript check passed" });
             } catch (e) { }
           }
           return drawn;
