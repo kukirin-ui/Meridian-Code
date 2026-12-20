@@ -714,6 +714,15 @@
             "front/theme",
             "third/themes"
           ]
+        },
+        {
+          "name": "Link badge",
+          "what": "Every app's header says what it is linked to, never one Connected word: Termux and Core, each with its state (on, off, checking, not set up, no permission, not installed) and a dot; Gaming shows its one link, Core's helper. A tap connects or checks Termux.",
+          "stations": [
+            "front/shell",
+            "front/parallel",
+            "front/gaming"
+          ]
         }
       ]
     },

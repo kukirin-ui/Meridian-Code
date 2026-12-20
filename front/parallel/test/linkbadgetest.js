@@ -1,5 +1,5 @@
 /* The header's link badge names what is linked (CLAUDE2-TASKS-7 step 2): Termux (Parallel's own link to Termux, bond) and
-   Core (MeridianWork.available()), each with its state, from one function (linkWords). It never says "Connected" for
+   Core (MeridianWork.available()), each with its state, from the family's one function (MeridianFamilyUi.linkWords, mshell). It never says "Connected" for
    everything, and the console's notice names the third link, Termux's history, not "Termux is not linked to Parallel".
    node tools/check/test_stations.js front/parallel */
 "use strict";
@@ -19,8 +19,12 @@ w = words("termux", "");
 ok(w.sentence === "Termux on, Core off", "Termux linked without Core: the badge does not read as everything connected", w.sentence);
 ok(words("setup", "1").sentence === "Termux not set up, Core on" && words("ask", "").termux === "no permission" && words("missing", "").termux === "not installed",
   "Termux's other states are named, not folded into Connect");
-ok(/link\.innerHTML = '<span><i class="mshell-dot[\s\S]{0,200}t\("linkTermux"\)[\s\S]{0,300}t\("linkCore"\)/.test(page) && !/esc\(bond === "termux" \? t\("connected"\)/.test(page),
-  "the badge draws both named links, not one Connected/Connect word");
+const html = (bond, core) => a.run("bond = " + JSON.stringify(bond) + "; window.MeridianWork = { available: function () { return " + JSON.stringify(core) + "; } }; MeridianFamilyUi.linkHtml(linkWords())");
+let h = html("termux", "");
+ok(/<i class="mshell-dot on"><\/i>Termux <b>on<\/b>/.test(h) && /<i class="mshell-dot"><\/i>Core <b>off<\/b>/.test(h) && !/Connected/.test(h),
+  "the badge draws both named links with their dots (the family's linkHtml), not one Connected word", h);
+ok(/mshell-dot warn"><\/i>Termux <b>not set up<\/b>/.test(html("setup", "1")) && /mshell-dot on"><\/i>Core <b>on<\/b>/.test(html("setup", "1")), "a step to take shows the amber dot");
+ok(/link\.innerHTML = MeridianFamilyUi\.linkHtml\(tw\);/.test(page) && !/function linkWords\(\) \{\s*let coreOn/.test(page), "Parallel's header uses the family's badge and keeps no words of its own");
 ok(/line\.textContent = linkWords\(\)\.sentence;/.test(page), "the screen reader's status line says the same sentence");
 ok(!/Termux is not linked to Parallel yet/.test(page) && /What you type in Termux itself is not shown here yet/.test(page) && />Link history</.test(page),
   "the console's notice names Termux's history link, not the link the badge shows");

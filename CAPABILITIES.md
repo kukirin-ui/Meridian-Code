@@ -120,6 +120,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 - **Online models, opt-in**: Online models are used only when you set them up and the internet switch allows it. (`cloud/platforms`, `cloud/complete`, `phone/net-switch`)
 - **NPU model**: Runs a LiteRT-LM chat model on the NPU, GPU or CPU, as the phone allows. (`ports/8087`)
 - **Shared look**: Every app shares one shell and one theme, with credited palettes. (`front/shell`, `front/theme`, `third/themes`)
+- **Link badge**: Every app's header says what it is linked to, never one Connected word: Termux and Core, each with its state (on, off, checking, not set up, no permission, not installed) and a dot; Gaming shows its one link, Core's helper. A tap connects or checks Termux. (`front/shell`, `front/parallel`, `front/gaming`)
 
 ## Gaming
 

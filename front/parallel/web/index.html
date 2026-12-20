@@ -110,11 +110,6 @@
   header .iconbtn { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
   header .iconbtn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; }
   header .ghost.on { color: var(--accent); border-color: var(--accent); }
-  header #link.lnk2 { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 2px 10px; line-height: 1.15; font-size: 0.7rem; }
-  header #link.lnk2 > span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
-  header #link.lnk2 b { font-weight: 600; color: var(--muted); }
-  header #link.lnk2 .mshell-dot { display: inline-block; width: 7px; height: 7px; }
-  header #link.lnk2 .mshell-dot.warn { background: var(--pm-warn, #ffb347); box-shadow: 0 0 6px var(--pm-warn, #ffb347); }
   .ghost { background: transparent; border: 1px solid var(--accent-border); color: var(--accent); }
   .ghost.danger, .btn.danger { color: var(--bad); border-color: var(--bad); }
   .win .ghost { background: var(--field); color: var(--fg); border: 1px solid var(--accent-strong); font-weight: 650; border-radius: 16px; box-shadow: inset 0 1px 0 rgba(243,234,215,.14); }
@@ -4502,9 +4497,8 @@ function bind() {
        The console's "history" link (what you type in Termux itself shows up in Parallel) is a third thing and stays in the
        console. */
     const tw = linkWords();
-    link.classList.add("lnk2");
-    link.innerHTML = '<span><i class="mshell-dot' + (bond === "termux" ? ' on' : bond === "ask" || bond === "setup" ? ' warn' : '') + '"></i>' + esc(t("linkTermux")) + ' <b>' + esc(tw.termux) + '</b></span>'
-      + '<span><i class="mshell-dot' + (tw.coreOn ? ' on' : '') + '"></i>' + esc(t("linkCore")) + ' <b>' + esc(tw.core) + '</b></span>';
+    link.classList.add("mshell-lnk2");
+    link.innerHTML = MeridianFamilyUi.linkHtml(tw);
     link.setAttribute("aria-label", tw.sentence + (bond === "termux" ? ". " + t("disconnect") + " Termux" : ". " + t("connect") + " Termux"));
     link.title = tw.sentence;
     link.onclick = function () {
@@ -4909,12 +4903,10 @@ const PAR_MAX = 4;
 const JOBS = [];
 let jobSeq = 0;
 /* the two links the header shows, each from its own source: Termux = bond (Parallel's link to Termux), Core =
-   MeridianWork.available() (the family's Core) */
+   MeridianWork.available() (the family's Core). The family's linkWords (mshell) names them, in Parallel's words. */
 function linkWords() {
-  let coreOn = false; try { coreOn = !!window.MeridianWork && MeridianWork.available() === "1"; } catch (e) { coreOn = false; }
-  const termux = bond === "termux" ? t("linkOn") : bond === "ask" ? t("linkAllow") : bond === "setup" ? t("linkSetup") : bond === "missing" ? t("linkMissing") : t("linkOff");
-  const core = coreOn ? t("linkOn") : t("linkOff");
-  return { termux: termux, core: core, coreOn: coreOn, sentence: t("linkTermux") + " " + termux + ", " + t("linkCore") + " " + core };
+  const st = bond === "termux" ? "on" : bond === "ask" || bond === "setup" || bond === "missing" ? bond : "off";
+  return MeridianFamilyUi.linkWords(st, { words: { termux: t("linkTermux"), core: t("linkCore"), on: t("linkOn"), off: t("linkOff"), allow: t("linkAllow"), setup: t("linkSetup"), missing: t("linkMissing") } });
 }
 function pjCore() { return !PJ.noCore && bond === "termux" && !!(window.MeridianWork && window.MeridianData) && MeridianWork.available() === "1"; }
 function pjRec(id) { try { const e = MeridianBus.read("tlm.work.parallel", id); return e ? e.data : null; } catch (e) { return null; } }   /* the tlm.work.parallel port */

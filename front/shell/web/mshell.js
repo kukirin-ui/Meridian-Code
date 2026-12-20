@@ -3,7 +3,8 @@
    - The Meridian logo, top-left, opens the apps drawer: every Meridian app with Installed / Connected and an Open button.
      Installed = Android has the package. Connected = the app has checked in with Meridian Core's shared data (each app
      does that by itself when it starts and Core is there); for Core itself, Connected = its helper is running.
-   - Top-right, every app: the settings button and the Termux button (Connect / Connected). One tap connects; Core's state is in the drawer.
+   - Top-right, every app: the settings button and the link badge: 'Termux on|off|...' and 'Core on|off', each with its dot
+     (linkWords, the one place that names them). One tap connects or checks Termux; the drawer has each app's state.
    - The apps are standalone: no family list on any page and no "built in" text; the drawer is the only place.
    window.MeridianFamilyUi: open(), close(), status(pkg), head(), plate() / rowHtml() (empty: the old lists are gone). */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
@@ -73,6 +74,10 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
       ".mshell-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}",
       ".mshell-dot{width:8px;height:8px;border-radius:50%;background:#8a8f99;flex:none}",
       ".mshell-dot.on{background:#3ad07a;box-shadow:0 0 8px #3ad07a}",
+      /* html:root header: the shell v14 page rules style header buttons as html:root header .ghost; this sheet comes later */
+      "html:root .mshell-lnk2,html:root header .mshell-lnk2{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:2px 10px;line-height:1.15;font-size:.7rem}",
+      ".mshell-lnk2>span{display:flex;align-items:center;gap:5px;white-space:nowrap}.mshell-lnk2 b{font-weight:600;color:var(--muted,#9aa3b5)}",
+      ".mshell-lnk2 .mshell-dot{display:inline-block;width:7px;height:7px}.mshell-dot.warn{background:#ffb347;box-shadow:0 0 6px #ffb347}",
       "#mshell-veil{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.55);opacity:0;transition:opacity .18s}",
       "#mshell-veil.open{opacity:1}",
       "#mshell-drawer{position:fixed;z-index:10051;top:0;bottom:0;left:0;width:min(340px,88vw);box-sizing:border-box;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px);display:flex;flex-direction:column;gap:8px;overflow-y:auto;background:rgba(14,14,18,.92);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);border-right:1px solid rgba(255,255,255,.1);border-radius:0 var(--fs-r,14px) var(--fs-r,14px) 0;color:#E9E7E2;transform:translateX(-102%);transition:transform .2s ease}",
@@ -224,18 +229,39 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
   setTimeout(function () { var last = 0; try { last = (JSON.parse(localStorage.getItem(UPD_KEY) || "{}") || {}).at || 0; } catch (e) { } if (Date.now() - last > 21600000) updCheck(true); }, 5000);
   function openPkg(pkg) { try { if (window.MeridianPhone && MeridianPhone.openApp) MeridianPhone.openApp(pkg); } catch (e) { } }
 
-  /* ---- header pieces: settings + the Termux button (Connect / Connected). Core's state is in the logo's drawer. ---- */
+  /* ---- header pieces: settings + the link badge (Termux and Core, each with its state; a tap connects or checks Termux) ---- */
   var GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>';
-  function connWord(st) { return st === "on" ? "Connected" : st === "busy" ? "Checking…" : "Connect"; }
+  /* The links a header shows, never one "Connected" for everything, each read from its one source (CLAUDE2-TASKS-7):
+     Termux: the app's own measured link (txState: on, busy, off; Parallel passes its bond: ask, setup, missing);
+     Core: MeridianWork.available(), the family's Core (a page whose Core link is something else passes core: true/false).
+     words: a page with its own language passes its words; the family's are English. */
+  var LINK_WORDS = { termux: "Termux", core: "Core", on: "on", off: "off", checking: "checking", allow: "no permission", setup: "not set up", missing: "not installed" };
+  function linkWords(termux, opt) {
+    opt = opt || {}; var w = {}, k;
+    for (k in LINK_WORDS) w[k] = (opt.words && opt.words[k]) || LINK_WORDS[k];
+    var coreOn = opt.core;
+    if (typeof coreOn !== "boolean") { coreOn = false; try { coreOn = !!window.MeridianWork && MeridianWork.available() === "1"; } catch (e) { coreOn = false; } }
+    var tw = termux === "on" ? w.on : termux === "busy" ? w.checking : termux === "ask" ? w.allow : termux === "setup" ? w.setup : termux === "missing" ? w.missing : w.off;
+    var core = coreOn ? w.on : w.off, showTermux = opt.termux !== false;
+    return { termux: tw, core: core, termuxOn: termux === "on", termuxWarn: termux === "ask" || termux === "setup" || termux === "busy", coreOn: coreOn, showTermux: showTermux, words: w,
+      sentence: (showTermux ? w.termux + " " + tw + ", " : "") + w.core + " " + core };
+  }
+  /* the badge's lines (inside a .mshell-lnk2 button): a dot and a word for each link */
+  function linkHtml(lw) {
+    css();
+    function line(name, word, on, warn) { return '<span><i class="mshell-dot' + (on ? " on" : warn ? " warn" : "") + '"></i>' + esc(name) + ' <b>' + esc(word) + '</b></span>'; }
+    return (lw.showTermux ? line(lw.words.termux, lw.termux, lw.termuxOn, lw.termuxWarn) : "") + line(lw.words.core, lw.core, lw.coreOn, false);
+  }
+  function connLabel(lw, st) { return lw.sentence + ". " + (st === "on" ? "Tap to check Termux" : st === "busy" ? "Checking Termux" : "Tap to connect Termux"); }
   function head(opt) {
     css(); opt = opt || {};
-    var st = txState();
+    var st = txState(), lw = linkWords(st);
     return '<span class="mshell-head">' + (opt.settings === false ? "" : '<button type="button" class="mshell-btn icon" data-mshell-set aria-label="Settings">' + GEAR + '</button>')
-      + '<button type="button" class="mshell-btn" data-mshell-conn aria-label="Termux: ' + connWord(st) + '"><i class="mshell-dot' + (st === "on" ? " on" : "") + '"></i><span>' + connWord(st) + '</span></button></span>';
+      + '<button type="button" class="mshell-btn mshell-lnk2" data-mshell-conn title="' + esc(lw.sentence) + '" aria-label="' + esc(connLabel(lw, st)) + '">' + linkHtml(lw) + '</button></span>';
   }
   function paintHead() {
-    var st = txState();
-    D.querySelectorAll("[data-mshell-conn]").forEach(function (b) { var dot = b.querySelector(".mshell-dot"), s = b.querySelector("span"); if (dot) dot.classList.toggle("on", st === "on"); if (s) s.textContent = connWord(st); b.setAttribute("aria-label", "Termux: " + connWord(st)); });
+    var st = txState(), lw = linkWords(st), html = linkHtml(lw);
+    D.querySelectorAll("[data-mshell-conn]").forEach(function (b) { if (b.innerHTML !== html) b.innerHTML = html; b.title = lw.sentence; b.setAttribute("aria-label", connLabel(lw, st)); });
   }
   /* the logo in the header becomes the drawer button (pages that build their header in code call MeridianFamilyUi.logoAttrs()) */
   function armLogo() {
@@ -467,6 +493,6 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
   setTimeout(function () { armTermux(); armNc(); }, 0);
 
   window.MeridianFamilyUi = { shell: true, apps: APPS, self: SELF, open: open, close: close, status: status, head: head, refresh: refresh,
-    termux: txState, connectTermux: function () { return txConnect(); }, checkTermux: function (say) { return txVerify(say !== false); }, termuxLine: txLine, toast: toast,
+    linkWords: linkWords, linkHtml: linkHtml, termux: txState, connectTermux: function () { return txConnect(); }, checkTermux: function (say) { return txVerify(say !== false); }, termuxLine: txLine, toast: toast,
     plate: function () { return ""; }, rowHtml: function () { return ""; } };
 })();

@@ -11,6 +11,14 @@ in-app dialogs (mfConfirm, mfPrompt), taps that survive the keyboard closing, th
 bottom-bar labels and the keyboard's room. Each page includes it (assets.json "include") after a small script that sets
 window.__FAM_APP to its own name. It used to be pasted into each index.html.
 
+## The link badge
+
+mshell.js's MeridianFamilyUi.linkWords(termux, opt) is the one place that names an app's links for its header: Termux
+(the app's measured state, or Parallel's bond: on, off, checking, no permission, not set up, not installed) and Core
+(MeridianWork.available(), or the Core link a page passes, e.g. Gaming's helper), never one "Connected" word.
+linkHtml draws the two lines with their dots in a .mshell-lnk2 button. Chat and NullCloud get it through mshell's
+header, Parallel passes its own words, Gaming shows its one Core line.
+
 ## Core's job records (Watch and the Deck)
 
 Neither starts a Core job of its own. The Watch (web/meridian-watch.js) wraps MeridianPhone.startJob and

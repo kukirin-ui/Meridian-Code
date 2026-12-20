@@ -805,7 +805,7 @@ const ACCENTS = {   /* the family colours (MfxFamily), in the order the settings
 const LANGS = [["en","English"]];   /* English only for now */
 const I18N = {
 en: {
-navHome:"Home",navHardware:"Hardware",navSystem:"System",navBattery:"Battery",navSecurity:"Security",connect:"Connect",disconnect:"Disconnect",connected:"Connected",allowTermux:"Allow Termux",noTermux:"No Termux",notConnected:"Not connected",
+navHome:"Home",navHardware:"Hardware",navSystem:"System",navBattery:"Battery",navSecurity:"Security",disconnect:"Disconnect",allowTermux:"Allow Termux",noTermux:"No Termux",
 settingsAria:"Settings",run:"Run",
 machine:"Machine",library:"Library",links:"Links",setup:"Setup",titleSetup:"Setup",titleHardware:"Hardware",titleSystem:"System",titleBattery:"Battery",titleSecurity:"Security",titleSettings:"Settings",titleLinks:"Links",titleAbout:"About",titleSupport:"Support",titleHome:"Dashboard",contactSupport:"Contact Support",systemStrained:"System strained",systemOptimal:"System optimal",cpu:"CPU",gpu:"GPU",ram:"RAM",battery:"Battery",heat:"Bat. Temp.",voltage:"Voltage",ramFree:"RAM free",memory:"Memory",virtual:"Virtual",deviceCare:"Device care",settings:"Settings",about:"About",liveClocks:"Live clocks",hold:"Hold",live:"Live",storage:"Storage",network:"Network",testSpeed:"Test network speed",testing:"Testing…",noRamPlus:"No RAM Plus",usedOf:" used · ",reading:"Reading…",
 look:"Look",theme:"Theme",themeSystem:"System",themeDark:"Dark",themeLight:"Light",themeOled:"OLED",accent:"Accent",feel:"Feel",refresh:"Refresh",refreshSaver:"Battery-saver 2s",refreshNormal:"Normal 1s",refreshLive:"Live 250ms",haptics:"Haptics",on:"On",off:"Off",motion:"Motion",motionSystem:"System",motionOff:"Off",motionOn:"On",motionTestOn:"Motion is on — this bar just faded in.",motionTestOff:"Motion is off: the background stands still.",language:"Language",shortcuts:"Keyboard shortcuts",
@@ -3697,7 +3697,7 @@ function render() {
     b.setAttribute("aria-current", name === tab ? "page" : "false");
   });
   const line = document.getElementById("bondline");
-  line.textContent = MeridianCap.has("shell") ? t("connected") : t("notConnected");   /* Gaming's access is Meridian Core's helper, not Termux */
+  line.textContent = gamingLink().sentence;   /* Gaming's access is Meridian Core's helper, not Termux */
   applyZoom();
   bind();
   paintChrome();
@@ -4014,6 +4014,8 @@ function armKeyboard() {
   }
   window.addEventListener("resize", function () { revealField(document.activeElement); });
 }
+/* Gaming's link, in the family's words: Core = Meridian Core's helper (MeridianCap "shell"); Gaming has no Termux link */
+function gamingLink() { return MeridianFamilyUi.linkWords("off", { termux: false, core: MeridianCap.has("shell") }); }
 function bind() {
   if (view === "tools" && more === "profiles") bindProfiles();
   if (view === "tools" && more === "bench") bindBench();
@@ -4081,10 +4083,13 @@ function bind() {
   document.documentElement.onclick = null;
   const link = document.getElementById("link");
   if (link) {
-    /* the family Connect / Connected status: for Gaming that is Meridian Core's helper (Phase C: no Termux in Gaming); a tap opens Core */
-    const up = MeridianCap.has("shell");
-    link.innerHTML = '<i class="mshell-dot' + (up ? ' on' : '') + '" style="display:inline-block;margin-right:6px;vertical-align:middle"></i>' + esc(up ? t("connected") : t("connect"));
-    link.setAttribute("aria-label", up ? t("connected") + " (Meridian Core)" : t("connect") + " (Meridian Core)");
+    /* the family's link badge (mshell linkWords): Gaming's one link is Meridian Core's helper (Phase C: no Termux in Gaming),
+       so it shows "Core on|off" and no Termux line; a tap opens Core */
+    const lw = gamingLink();
+    link.classList.add("mshell-lnk2");
+    link.innerHTML = MeridianFamilyUi.linkHtml(lw);
+    link.title = lw.sentence;
+    link.setAttribute("aria-label", lw.sentence + ". Open Meridian Core");
     link.onclick = function () { try { MeridianPhone.openApp("com.meridian.core"); } catch (e) { } };
   }
   armKeyboard();
