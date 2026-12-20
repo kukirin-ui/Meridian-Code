@@ -73,6 +73,24 @@ cd ~/Meridian-Code && sh tools/build/phone-build.sh     # all five apps, unsigne
 
 Every other command (model servers, release, benches, checks) is in [COMMANDS.md](COMMANDS.md), one line each.
 
+## Start here
+
+If you are reading the code for the first time, these five stations show how Meridian works. Each one has a
+CONTEXT.md that explains it, and its tests run with Node alone (`node tools/check/test_stations.js <station>`).
+
+- [`voice/aurora`](voice/aurora): the front door. One sentence in, and it decides where the work goes (Chat, the
+  Fixer, the Coder, Media, Labs), with fast rules first, then embeddings, then a small model with a grammar.
+- [`fixer/autofeed`](fixer/autofeed): the overnight loop. Meridian breaks code on purpose, tries to repair it, and
+  keeps only what the Sandbox proves, so it learns without a person watching.
+- [`agent/coder`](agent/coder): the Coder. It plans, edits, runs the project's own check, and turns a proven fix into
+  a card the rest of the system can reuse. It also reads compiled programs (radare2, jadx).
+- [`library/career`](library/career): knowledge with sources. A claim is marked SOURCE only with a link, the date it
+  was read and the passage that supports it; everything else is UNVERIFIED.
+- [`tools/check`](tools/check): the rules that keep 158 stations in order. `python3 tools/check/check.py --check`
+  must say `stations ok` before anything is pushed.
+
+What is known to be weak is listed openly in [docs/audit/PUBLIC-READY.md](docs/audit/PUBLIC-READY.md).
+
 ## Repository map
 
 Meridian is made of 158 stations. A station is one folder with `station.json` (its purpose and what it needs first),

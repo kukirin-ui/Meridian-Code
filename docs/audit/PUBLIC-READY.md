@@ -1,12 +1,14 @@
-# PUBLIC-READY: the full check before going public (CLAUDE2-TASKS-5)
+# Pre-publication audit (2026-12-20)
 
-Second Claude, 2026-12-20, branch integration-audited at 079d79bd plus this report.
+The full review made before this repository went public: secrets in the whole history, licences, every check and
+test, and the code itself. It was written by an AI reviewer (Claude) working under the owner's direction, on branch
+integration-audited at 079d79bd. A commit hash after a finding is the commit that fixed it; "open" means not fixed yet.
 
 ## Verdict
 
 Safe to make public as far as secrets go (none anywhere in history), and every check runs green after seven small
 fixes made today. The one owner decision, the licence of 29 files that said Apache-2.0, is made and applied
-(finding 8, cbbb2b40). Five important code findings stay open for the first Claude. They do not block publishing the source,
+(finding 8, cbbb2b40). Five important code findings were left open. They do not block publishing the source,
 but they should be fixed before the next release: the picture check, Media's scene cards, two Coder proof holes and
 the setup `yes |`.
 
@@ -28,7 +30,7 @@ the setup `yes |`.
 
 ## Findings, most important first
 
-1. important, proved, fixed 80defea4 (media/render/test/rendertest.js). Grok's 484e76d7 replaced the renderer's test with 4 new checks and deleted its 51 old ones, so the renderer had almost no test left. The old checks are back, with the 4 new ones added. 55 pass.
+1. important, proved, fixed 80defea4 (media/render/test/rendertest.js). Commit 484e76d7 had replaced the renderer's test with 4 new checks and deleted its 51 old ones, so the renderer had almost no test left. The old checks are back, with the 4 new ones added. 55 pass.
 
 2. important, proved, fixed 0890e95e (update/setup SetupToolsSecurityTest). 3c4dab66 read its files by a path from the repository root. Gradle runs a station's tests from the station's folder, so `gradle test` failed with NoSuchFileException and stopped the build. The test now finds its files from either place.
 
@@ -96,7 +98,7 @@ the setup `yes |`.
     - they are fix cards in the pack;
     - the Coder, Media and the Fixer put Career text after them, labelled guidance (proved below).
 
-    Noted for the first Claude if Mind records should also never be outranked.
+    Open question: should Mind records also never be outranked?
 
 17. minor, process (e8dbb381): "Career: bring library/career onto integration-audited" also changed Media, the Fixer, Aurora's room and three workflows. Findings 3 and 4 came from that wider scope.
 
@@ -104,7 +106,7 @@ the setup `yes |`.
 
 19. minor, proved: CHANGELOG.md line 104 names docs/ARCHITECTURE.md, which does not exist. It is a history line, so I left it.
 
-20. minor, proved, open (not fixed, for the first Claude): `python3 tools/integration_audit.py` reports 1 failure, "core: native methods not referenced by page: ['board.peek', 'board.state', 'gov.state', 'journal.find']". It fails the same way without today's changes.
+20. minor, proved, open: `python3 tools/integration_audit.py` reports 1 failure, "core: native methods not referenced by page: ['board.peek', 'board.state', 'gov.state', 'journal.find']". It fails the same way without today's changes.
 
    The audit looks for each case of Core's JavaScript bridge (front/core/src/android/java/com/meridian/core/CoreActivity.java:282-285) in Core's own page files (front/core/web/*.js). Each method stands as follows.
 
