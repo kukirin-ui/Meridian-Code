@@ -182,5 +182,77 @@ ok(!badCount.ok && /shapes/.test(badCount.why), "two shapes named, one painted")
 const badHz = R.checkAgainst("a 440 Hz tone", { ops: [] }, { hz: 220, frames: ["x"] });
 ok(!badHz.ok && /Hz/.test(badHz.why), "tone frequency differs");
 
+
+/* PUBLIC-READY finding 9: checkAgainst inspects painted pixels, Croatian colour/shape words, and counts */
+{
+  const redDiscScene = { w: 96, h: 96, bg: [12, 12, 14], ops: [{ op: "disc", x: 48, y: 48, r: 20, fill: [220, 60, 50] }] };
+  const redDiscPic = R.render(redDiscScene);
+  const hrMismatch = R.checkAgainst("nacrtaj zeleni krug", redDiscScene, redDiscPic);
+  ok(!hrMismatch.ok && /green/.test(hrMismatch.why), "Croatian green circle fails on red disc", hrMismatch.why);
+
+  const greenDiscScene = { w: 96, h: 96, bg: [12, 12, 14], ops: [{ op: "disc", x: 48, y: 48, r: 20, fill: [60, 180, 80] }] };
+  const greenDiscPic = R.render(greenDiscScene);
+  const hrMatch = R.checkAgainst("nacrtaj zeleni krug", greenDiscScene, greenDiscPic);
+  ok(hrMatch.ok, "Croatian green circle passes on visible green disc", hrMatch.why);
+
+  const hrInflected = R.checkAgainst("nacrtaj žutu zvijezdu i plavi kvadrat", {
+    w: 96, h: 96, bg: [12, 12, 14],
+    ops: [
+      { op: "poly", pts: [[20, 10], [26, 28], [10, 18], [30, 18], [14, 28]], fill: [240, 220, 40] },
+      { op: "rect", x: 52, y: 52, w: 28, h: 28, fill: [50, 100, 220] }
+    ]
+  }, null);
+  ok(hrInflected.ok, "Croatian inflected colours and shapes pass when painted", hrInflected.why);
+
+  const hrInflectedFail = R.checkAgainst("nacrtaj ljubičasti trokut", greenDiscScene, greenDiscPic);
+  ok(!hrInflectedFail.ok && /purple/.test(hrInflectedFail.why), "Croatian purple triangle fails on green disc", hrInflectedFail.why);
+
+  const offCanvasScene = { w: 96, h: 96, bg: [12, 12, 14], ops: [{ op: "disc", x: 500, y: 48, r: 20, fill: [60, 180, 80] }] };
+  const offCanvasPic = R.render(offCanvasScene);
+  const offCanvasChk = R.checkAgainst("a green circle", offCanvasScene, offCanvasPic);
+  ok(!offCanvasChk.ok, "off-canvas green disc fails pixel check", offCanvasChk.why);
+
+  const coveredScene = {
+    w: 96, h: 96, bg: [12, 12, 14],
+    ops: [
+      { op: "disc", x: 48, y: 48, r: 20, fill: [60, 180, 80] },
+      { op: "rect", x: 0, y: 0, w: 96, h: 96, fill: [220, 60, 50] }
+    ]
+  };
+  const coveredPic = R.render(coveredScene);
+  const coveredChk = R.checkAgainst("a green circle", coveredScene, coveredPic);
+  ok(!coveredChk.ok && /green/.test(coveredChk.why), "green disc painted over by red rect fails pixel check", coveredChk.why);
+
+  const mixedThree = {
+    w: 96, h: 96, bg: [12, 12, 14],
+    ops: [
+      { op: "disc", x: 24, y: 48, r: 10, fill: [220, 60, 50] },
+      { op: "rect", x: 40, y: 38, w: 20, h: 20, fill: [60, 180, 80] },
+      { op: "poly", pts: [[70, 38], [88, 38], [79, 58]], fill: [50, 100, 220] }
+    ]
+  };
+  const mixedThreePic = R.render(mixedThree);
+  const threeBallsFail = R.checkAgainst("three balls", mixedThree, mixedThreePic);
+  ok(!threeBallsFail.ok && /3/.test(threeBallsFail.why), "three balls fails when scene has 1 disc, 1 rect, 1 poly", threeBallsFail.why);
+
+  const threeDiscsScene = {
+    w: 96, h: 96, bg: [12, 12, 14],
+    ops: [
+      { op: "disc", x: 20, y: 48, r: 10, fill: [220, 60, 50] },
+      { op: "disc", x: 48, y: 48, r: 10, fill: [60, 180, 80] },
+      { op: "disc", x: 76, y: 48, r: 10, fill: [50, 100, 220] }
+    ]
+  };
+  const threeDiscsPic = R.render(threeDiscsScene);
+  const threeBallsPass = R.checkAgainst("three balls", threeDiscsScene, threeDiscsPic);
+  ok(threeBallsPass.ok, "three balls passes with 3 on-canvas discs", threeBallsPass.why);
+
+  const hrCountPass = R.checkAgainst("nacrtaj tri kugle", threeDiscsScene, threeDiscsPic);
+  ok(hrCountPass.ok, "Croatian tri kugle passes with 3 on-canvas discs", hrCountPass.why);
+
+  const hrCountFail = R.checkAgainst("nacrtaj cetiri kruga", threeDiscsScene, threeDiscsPic);
+  ok(!hrCountFail.ok && /4/.test(hrCountFail.why), "Croatian cetiri kruga fails with only 3 discs", hrCountFail.why);
+}
+
 if (fails) process.exit(1);
 console.log("all passed");

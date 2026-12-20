@@ -493,22 +493,222 @@
     if (/\.(png|jpe?g|webp|gif)$/.test(nm)) return { ok: true, kind: "photo", why: "The page reads the photograph." };
     return { ok: false, kind: "", why: "This file is not a photograph, a movie, a WAV or an OBJ mesh." };
   }
+  /* decode an uncompressed RGBA PNG produced by png() into { px, w, h } */
+  function decodePng(b64Str) {
+    try {
+      var b = bytesOf(b64Str);
+      if (b.length < 33 || b[0] !== 137 || b[1] !== 80 || b[2] !== 78 || b[3] !== 71 || b[4] !== 13 || b[5] !== 10 || b[6] !== 26 || b[7] !== 10) return null;
+      var w = 0, h = 0, idats = [], idatLen = 0, at = 8;
+      while (at + 12 <= b.length) {
+        var n = u32(b, at), typ = four(b, at + 4), d0 = at + 8, d1 = d0 + n;
+        if (d1 + 4 > b.length) return null;
+        if (typ === "IHDR") {
+          if (n < 13 || b[d0 + 8] !== 8 || b[d0 + 9] !== 6) return null;
+          w = u32(b, d0); h = u32(b, d0 + 4);
+        } else if (typ === "IDAT") {
+          idats.push(b.subarray(d0, d1)); idatLen += n;
+        } else if (typ === "IEND") break;
+        at = d1 + 4;
+      }
+      if (!w || !h || idatLen < 7) return null;
+      var z = u8(idatLen), zAt = 0, k;
+      for (k = 0; k < idats.length; k++) { z.set(idats[k], zAt); zAt += idats[k].length; }
+      if ((z[0] & 15) !== 8) return null;
+      var needRaw = (w * 4 + 1) * h, raw = u8(needRaw), rAt = 0, p = 2;
+      while (p + 5 <= z.length) {
+        var hdr = z[p], bfinal = hdr & 1, btype = (hdr >> 1) & 3;
+        if (btype !== 0) return null;
+        var len = z[p + 1] | (z[p + 2] << 8), nlen = z[p + 3] | (z[p + 4] << 8);
+        if (((len ^ nlen) & 0xffff) !== 0xffff || p + 5 + len > z.length || rAt + len > needRaw) return null;
+        raw.set(z.subarray(p + 5, p + 5 + len), rAt);
+        rAt += len; p += 5 + len;
+        if (bfinal) break;
+      }
+      if (rAt !== needRaw) return null;
+      var px = u8(w * h * 4), row, rowBytes = w * 4;
+      for (row = 0; row < h; row++) {
+        var src = row * (rowBytes + 1);
+        if (raw[src] !== 0) return null;
+        px.set(raw.subarray(src + 1, src + 1 + rowBytes), row * rowBytes);
+      }
+      return { px: px, w: w, h: h };
+    } catch (e) { return null; }
+  }
+  function pixelsForCheck(scene, result) {
+    var img = null;
+    if (result && typeof result.png === "string") img = decodePng(result.png);
+    if (!img && result && Array.isArray(result.frames) && typeof result.frames[0] === "string") img = decodePng(result.frames[0]);
+    if (!img && result && result.pixels && result.w > 0 && result.h > 0) img = { px: result.pixels, w: result.w, h: result.h };
+    if (!img && scene && typeof scene === "object") {
+      var w = clamp(scene.w, 8, 2048, 96), h = clamp(scene.h, 8, 2048, 96);
+      var bg = rgb(scene.bg) || [12, 12, 14], ops = Array.isArray(scene.ops) ? scene.ops.slice(0, MAX_OPS) : [];
+      img = { px: paint(scene, w, h, bg, ops, 0, [], { how: "" }), w: w, h: h };
+    }
+    return img;
+  }
+  function normText(s) {
+    return String(s || "").toLowerCase()
+      .replace(/[čć]/g, "c").replace(/ž/g, "z").replace(/š/g, "s").replace(/đ/g, "d");
+  }
+  function rgbToHsv(r, g, b) {
+    var rn = r / 255, gn = g / 255, bn = b / 255;
+    var max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn), d = max - min;
+    var h = 0, s = max === 0 ? 0 : d / max, v = max;
+    if (d !== 0) {
+      if (max === rn) h = 60 * (((gn - bn) / d) % 6);
+      else if (max === gn) h = 60 * ((bn - rn) / d + 2);
+      else h = 60 * ((rn - gn) / d + 4);
+      if (h < 0) h += 360;
+    }
+    return [h, s, v];
+  }
+  function matchColour(name, r, g, b) {
+    var hsv = rgbToHsv(r, g, b), h = hsv[0], s = hsv[1], v = hsv[2];
+    if (name === "black") return v < 0.16;
+    if (name === "white") return s < 0.14 && v >= 0.85;
+    if (name === "gray") return s < 0.16 && v >= 0.16 && v < 0.85;
+    if (name === "red") return (h < 16 || h >= 342) && s >= 0.30 && v >= 0.18;
+    if (name === "brown") return h >= 12 && h < 46 && s >= 0.20 && v >= 0.12 && v < 0.62;
+    if (name === "orange") return h >= 15 && h < 46 && s >= 0.30 && v >= 0.55;
+    if (name === "copper") return h >= 14 && h < 46 && s >= 0.30 && v >= 0.35;
+    if (name === "yellow") return h >= 46 && h < 72 && s >= 0.25 && v >= 0.40;
+    if (name === "green") return h >= 72 && h < 168 && s >= 0.20 && v >= 0.16;
+    if (name === "blue") return h >= 168 && h < 258 && s >= 0.20 && v >= 0.16;
+    if (name === "purple") return h >= 258 && h < 312 && s >= 0.20 && v >= 0.16;
+    if (name === "pink") return ((h >= 300 && h < 345) || ((h >= 345 || h < 16) && s < 0.58 && v >= 0.72)) && s >= 0.16 && v >= 0.45;
+    return false;
+  }
+  function hasPaintedColour(img, bg, includeBg, name) {
+    if (!img || !img.px) return false;
+    var px = img.px, i;
+    for (i = 0; i + 3 < px.length; i += 4) {
+      if (!px[i + 3]) continue;
+      var r = px[i], g = px[i + 1], b = px[i + 2];
+      if (!includeBg && bg && r === bg[0] && g === bg[1] && b === bg[2]) continue;
+      if (matchColour(name, r, g, b)) return true;
+    }
+    return false;
+  }
+  var COLOUR_WORDS = [
+    ["red", /\b(red|crven[a-z]*)\b/],
+    ["green", /\b(green|zelen[a-z]*)\b/],
+    ["blue", /\b(blue|plav[a-z]*|modr[a-z]*)\b/],
+    ["yellow", /\b(yellow|zut[a-z]*)\b/],
+    ["white", /\b(white|bijel[a-z]*)\b/],
+    ["black", /\b(black|crn[a-z]*)\b/],
+    ["orange", /\b(orange|narancast[a-z]*)\b/],
+    ["copper", /\b(copper|bakren[a-z]*)\b/],
+    ["purple", /\b(purple|violet|ljubicast[a-z]*)\b/],
+    ["pink", /\b(pink|ruzicast[a-z]*|roz[aeiou][a-z]*)\b/],
+    ["brown", /\b(brown|smed[a-z]*)\b/],
+    ["gray", /\b(gr[ae]y|siv(?:i|a|o|e|u|og|om|im|ih)?)\b/]
+  ];
+  var COUNT_WORDS = {
+    one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+    jedan: 1, jedna: 1, jedno: 1, jednog: 1, jednu: 1,
+    dva: 2, dvije: 2, dvoje: 2, tri: 3, troje: 3, cetiri: 4, cetvero: 4,
+    pet: 5, sest: 6, sedam: 7, osam: 8, devet: 9, deset: 10
+  };
+  var SHAPE_WORDS = [
+    ["round", /^(circles?|dis[ck]s?|balls?|spheres?|dots?|ovals?|krug(?:a|u|om|ovi|ova|ove|ovima)?|kruzic[a-z]*|lopt[a-z]*|kugl[a-z]*)$/],
+    ["rect", /^(squares?|rect(?:angle)?s?|box(?:es)?|kvadrat[a-z]*|pravokutnik[a-z]*|kutij[a-z]*)$/],
+    ["cube", /^(cubes?|kock[a-z]*)$/],
+    ["triangle", /^(triangles?|trokut[a-z]*)$/],
+    ["star", /^(stars?|zvijezd[a-z]*)$/],
+    ["line", /^(lines?|linij[a-z]*|crt(?:a|e|u|i|om|ama))$/]
+  ];
+  function shapeFamilyOfToken(tok) {
+    var i;
+    for (i = 0; i < SHAPE_WORDS.length; i++) if (SHAPE_WORDS[i][1].test(tok)) return SHAPE_WORDS[i][0];
+    return "";
+  }
+  function askedShapes(tn) {
+    var toks = tn.match(/[a-z0-9]+/g) || [], need = {}, used = {}, i, k;
+    for (i = 0; i < toks.length; i++) {
+      var fam = shapeFamilyOfToken(toks[i]);
+      if (!fam) continue;
+      var n = 1;
+      for (k = i - 1; k >= Math.max(0, i - 3); k--) {
+        var w = toks[k];
+        if (used[k] || shapeFamilyOfToken(w) || /^(and|i|or|ili|with|sa|s)$/.test(w)) break;
+        if (COUNT_WORDS[w] != null) { n = COUNT_WORDS[w]; used[k] = 1; break; }
+        if (/^\d+$/.test(w)) {
+          var nxt = toks[k + 1] || "", v = Number(w);
+          if (!/^(px|hz|frames?|s|sec|ms|deg|x)$/.test(nxt) && v >= 1 && v <= 100) { n = v; used[k] = 1; break; }
+        }
+      }
+      need[fam] = (need[fam] || 0) + n;
+    }
+    return need;
+  }
+  function opVisible(o, w, h) {
+    if (!o || !OPS[o.op]) return false;
+    var col = rgb(o.fill || o.colour || o.stroke);
+    if (!col) return false;
+    if (o.op === "disc") {
+      var cx = num(o.x, 0), cy = num(o.y, 0), r = num(o.r, 0);
+      if (cx == null || cy == null || r == null) return false;
+      r = Math.abs(r);
+      return r > 0 && cx + r >= 0 && cx - r < w && cy + r >= 0 && cy - r < h;
+    }
+    if (o.op === "rect") {
+      var x = num(o.x, 0), y = num(o.y, 0), rw = num(o.w, 0), rh = num(o.h, 0);
+      if (x == null || y == null || rw == null || rh == null) return false;
+      rw = Math.abs(rw); rh = Math.abs(rh);
+      return rw > 0 && rh > 0 && x + rw > 0 && x < w && y + rh > 0 && y < h;
+    }
+    if (o.op === "line") {
+      var x0 = num(o.x, 0), y0 = num(o.y, 0), x1 = num(o.x2, 0), y1 = num(o.y2, 0);
+      if (x0 == null || y0 == null || x1 == null || y1 == null) return false;
+      return Math.max(x0, x1) >= 0 && Math.min(x0, x1) < w && Math.max(y0, y1) >= 0 && Math.min(y0, y1) < h;
+    }
+    if (o.op === "poly") {
+      var pts = o.pts || [], minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, j, cnt = 0;
+      for (j = 0; j < pts.length && j < 12; j++) {
+        var px0 = num(pts[j][0], 0), py0 = num(pts[j][1], 0);
+        if (px0 == null || py0 == null) return false;
+        if (px0 < minX) minX = px0; if (px0 > maxX) maxX = px0;
+        if (py0 < minY) minY = py0; if (py0 > maxY) maxY = py0;
+        cnt++;
+      }
+      return cnt >= 3 && maxX >= 0 && minX < w && maxY >= 0 && minY < h;
+    }
+    if (o.op === "box3d") return true;
+    if (o.op === "mesh") return Array.isArray(o.verts) && o.verts.length >= 3 && Array.isArray(o.faces) && o.faces.length >= 1;
+    return false;
+  }
+  function countVisibleFamily(ops, w, h, fam) {
+    var n = 0, i;
+    for (i = 0; i < ops.length; i++) {
+      var o = ops[i];
+      if (!opVisible(o, w, h)) continue;
+      if (fam === "round" && o.op === "disc") n++;
+      else if (fam === "rect" && (o.op === "rect" || o.op === "box3d")) n++;
+      else if (fam === "cube" && (o.op === "box3d" || o.op === "mesh")) n++;
+      else if ((fam === "triangle" || fam === "star") && o.op === "poly") n++;
+      else if (fam === "line" && o.op === "line") n++;
+    }
+    return n;
+  }
   /* check the painted result against the task's own words, no model */
   function checkAgainst(task, scene, result) {
-    var t = String(task || "").toLowerCase(), why = [];
-    var COLOURS = { red: [220, 60, 50], green: [60, 180, 80], blue: [50, 100, 220], white: [244, 239, 232], copper: [224, 138, 60] };
-    Object.keys(COLOURS).forEach(function (name) {
-      if (t.indexOf(name) < 0) return;
-      var want = COLOURS[name], found = false;
-      (scene.ops || []).forEach(function (o) {
-        var f = o && o.fill;
-        if (Array.isArray(f) && Math.abs(f[0] - want[0]) < 40 && Math.abs(f[1] - want[1]) < 40 && Math.abs(f[2] - want[2]) < 40) found = true;
-      });
-      if (!found) why.push("colour " + name + " is named but not in the ops");
+    var t = String(task || "").toLowerCase(), tn = normText(task), why = [];
+    var img = pixelsForCheck(scene, result);
+    var w = img ? img.w : clamp(scene && scene.w, 8, 2048, 96);
+    var h = img ? img.h : clamp(scene && scene.h, 8, 2048, 96);
+    var bg = rgb(scene && scene.bg) || [12, 12, 14];
+    var includeBg = /\b(background|pozadin[a-z]*)\b/.test(tn);
+    var ci;
+    for (ci = 0; ci < COLOUR_WORDS.length; ci++) {
+      var cname = COLOUR_WORDS[ci][0];
+      if (!COLOUR_WORDS[ci][1].test(tn)) continue;
+      if (!hasPaintedColour(img, bg, includeBg, cname)) why.push("colour " + cname + " is named but not painted");
+    }
+    var need = askedShapes(tn), ops = (scene && Array.isArray(scene.ops)) ? scene.ops.slice(0, MAX_OPS) : [];
+    Object.keys(need).forEach(function (fam) {
+      var have = countVisibleFamily(ops, w, h, fam);
+      if (have < need[fam]) why.push("task names " + need[fam] + " " + fam + " shapes, scene has " + have);
     });
-    var shapes = (t.match(/\b(circle|disk|ball|square|rect|box|cube)\b/g) || []).length;
-    var ops = (scene.ops || []).filter(function (o) { return o && /^(disc|rect|box3d|poly)$/.test(o.op); }).length;
-    if (shapes && ops < shapes) why.push("task names " + shapes + " shapes, scene has " + ops);
     var hzM = t.match(/(\d+)\s*hz/);
     if (hzM && result && result.hz && Math.abs(result.hz - Number(hzM[1])) > 5) why.push("tone " + hzM[1] + " Hz, WAV is " + result.hz);
     var frM = t.match(/(\d+)\s*frames?/);
