@@ -232,7 +232,7 @@ both are rules: findings 13 and 14.
 - **Suggested direction:** use the `u` flag and letter lookarounds instead of `\b`:
   `(?<![\p{L}\p{N}])(...)(?![\p{L}\p{N}])`, on every list in the file.
 
-### 14. important, proved: code with its error, asked as a question, goes to Chat
+### 14. important, proved: code with its error, asked as a question, goes to Chat — FIXED 35975d0
 
 - **Where:** `:375`. `plainQuestion` runs before meaning, and `pastedError` only knows `Name(Error|Exception)` and
   tracebacks.
