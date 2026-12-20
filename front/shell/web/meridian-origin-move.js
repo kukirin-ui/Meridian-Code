@@ -8,7 +8,7 @@
                hashes before the WebView's file access goes off.
    While it works the page calls alive() every few seconds, so Java's stall watch only fires when the page is stuck.
    Values move as text that turns back into the same value: strings, JSON data, Blob/File, ArrayBuffer and typed arrays.
-   Any other value stops the move; the app then stays on the old origin with nothing lost.  Meridian is free software under the GNU GPL v3 (LICENSE). */
+   Any other value stops the move; the app then stays on the old origin with nothing lost.  Meridian is free software under the GNU GPL-3.0-or-later (LICENSE). */
 (function (W) {
   "use strict";
   var B = W.MeridianOriginMove, IDB = W.indexedDB;

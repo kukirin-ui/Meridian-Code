@@ -2730,7 +2730,7 @@ function aboutOwnPage() {
     + T.row("Gaming and monitoring", t("aboutBlurbG"), "")
     + T.row("Offline on this phone", t("aboutReadingsG"), "")
     + T.acts('<button type="button" class="tw-b" data-open="mailto:kalyx.solutions@proton.me">' + esc(t("contactSupport")) + '</button>')
-    + '<p class="tw-note">© 2026 Alen Požun (kukirin-ui). Free software under the GNU GPL v3.</p>';
+    + '<p class="tw-note">© 2026 Alen Požun (kukirin-ui). Free software under the GNU GPL-3.0-or-later.</p>';
 }
 function seg(key, opts) {
   let html = '<div class="seg">';
@@ -4140,7 +4140,7 @@ function openSheet(kind) {
   if (kind === "help") {
     body += '<h2>Help</h2><p><b>Where do commands run?</b></p><p>Advanced tuning and the strong task killer run commands through Meridian Core on this phone (its helper has the same access as adb). Everything else only reads. There is no account and no server.</p><p><b>Network looks stuck</b></p><p>If the phone closes its counters, the gauge shows the link speed instead of a dash.</p><button class="ghost" type="button" id="sheetmail">Contact Support</button>';
   } else if (kind === "terms") {
-    body += '<h2>Terms</h2><p>Meridian Gaming is free software under the GNU General Public License version 3. Copyright (c) 2026 Alen Požun (kukirin-ui). You may use, change and share it; a version passed on stays under the same licence, with its source.</p><p>Everything in the app is free.</p><p>Commands run in Termux on this phone. You read a command before it runs.</p>';
+    body += '<h2>Terms</h2><p>Meridian Gaming is free software under the GNU General Public License version 3 or later (GPL-3.0-or-later). Copyright (c) 2026 Alen Požun (kukirin-ui). You may use, change and share it; a version passed on stays under the same licence, with its source.</p><p>Everything in the app is free.</p><p>Commands run in Termux on this phone. You read a command before it runs.</p>';
   } else {
     body += '<h2>Privacy</h2><p>There is no account and no server.</p><p>Readings stay on this handset.</p>';
   }
