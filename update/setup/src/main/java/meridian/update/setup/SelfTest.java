@@ -64,8 +64,15 @@ public final class SelfTest {
          * - embed.expect: EXPECT, the vector size Core's search index holds (0: not known)
          * - ns.put NS KEY VALUE, ns.get NS KEY (VALUE, empty when missing), ns.del NS KEY: Core's data namespaces
          * - inventory: one line per part setup installs, "id TAB state TAB words" (state ok when it is in place)
+         * - installed PKG: INSTALLED 1 or 0
          */
         default Answer core(String what, String... args) { return new Answer(127, "", "Core does not answer " + what + " here"); }
+        /**
+         * Self-Test's page hook (front/shell meridian-qa.js): Core sends {kind qa, id, check, arg} to cmd.APP and waits up to
+         * waitMs for the page's answer on evr.qa written by that app. out: OK (1 or 0), BLOCKED (1 or 0), SAID, MS; exit 1
+         * when no answer came.
+         */
+        default Answer hook(String app, String check, String arg, long waitMs) { return new Answer(127, "", "this phone has no page hook"); }
     }
 
     /** Where each step goes as it ends. */
@@ -169,7 +176,10 @@ public final class SelfTest {
         Part(String name, String pkg, Step... steps) { this.name = name; this.pkg = pkg; this.steps = Arrays.asList(steps); }
     }
 
-    public static final String CHAT = "com.meridian.chat", PARALLEL = "com.meridian.parallel";
+    public static final String CHAT = "com.meridian.chat", PARALLEL = "com.meridian.parallel", GAMING = "com.meridian.shell.gaming", NULLCLOUD = "com.meridian.nullcloud";
+    /** the apps Self-Test opens, by their bus name, with their package */
+    public static final String[][] APPS = { { "chat", CHAT }, { "parallel", PARALLEL }, { "gaming", GAMING }, { "nullcloud", NULLCLOUD } };
+    static final long HOOK_MS = 30_000;
     /** the Fixer's fixed broken input: one line, the error a Python file printed */
     public static final String BROKEN = "NameError: name undefined_total is not defined";
     public static final int[] PORTS = { 8080, 8081, 8082, 8083, 8084, 8085 };
@@ -201,6 +211,7 @@ public final class SelfTest {
                 new Step("core.screen", "screen", "the screen is on and unlocked", 0).quick(),
                 new Step("core.services", "services", "Core's services are up", 0).quick(),
                 new Step("core.governor", "governor", "the Governor's state reads", 0),
+                new Step("core.bus", "bus", "the bus answers a round trip to each installed app (a ping on cmd.<app>, its answer on evr.qa)", 0).quick(),
                 new Step("core.ports", "ports", "Core knows the state of each model port", 0)),
             new Part("Ports", "com.meridian.core",
                 new Step("port.8080", "port", "8080's model answers a tiny prompt (started and stopped again the normal way)", 0, "8080").quick(),
@@ -423,12 +434,45 @@ public final class SelfTest {
                 return a.ok() && !st.isEmpty() ? ok(tail(st, 300)) : fail("the Governor's state did not read: " + tail(a.err.isEmpty() ? a.out : a.err, 200));
             }
             case "port": return port(Integer.parseInt(s.values[0]));
+            case "bus": return bus();
+            case "hook": return hook(s.values[0], s.values[1], s.values.length > 2 ? s.values[2] : "", s.waitMs > 0 ? s.waitMs : HOOK_MS);
             case "embedSize": return embedSize(Integer.parseInt(s.values[0]));
             case "embedNear": return embedNear(Integer.parseInt(s.values[0]));
             case "nsCard": return nsCard();
             case "inventory": return inventory();
             default: return fail("unknown step kind " + s.kind);
         }
+    }
+
+    /* ------------------------------------------------------------------ the page hook */
+
+    /** one of a page's own checks, asked through the bus; a hook proves the page's logic, not that a finger reaches it */
+    private String[] hook(String app, String check, String arg, long waitMs) {
+        Answer a = d.hook(app, check, arg, waitMs);
+        if (!a.ok()) return fail(app + " did not answer its " + check + " check within " + waitMs / 1000 + " s" + (a.err.isEmpty() ? "" : ": " + tail(a.err, 200))
+            + ". If " + app + " is older than this Core, update the family and run again.");
+        String said = field(a.out, "SAID"), took = secs(num(field(a.out, "MS"), 0L));
+        if ("1".equals(field(a.out, "BLOCKED"))) return blocked(said);
+        return "1".equals(field(a.out, "OK")) ? ok("by the page's hook, not by touch (" + took + "): " + said) : fail("by the page's hook (" + took + "): " + said);
+    }
+
+    /** Core's round trip over the bus: each installed app is opened and answers a ping on evr.qa */
+    private String[] bus() {
+        List<String> ok = new ArrayList<>(), bad = new ArrayList<>(), absent = new ArrayList<>();
+        for (String[] app : APPS) {
+            if ("0".equals(field(d.core("installed", app[1]).out, "INSTALLED"))) { absent.add(app[0]); continue; }
+            Answer open = d.op("app.launch", app[1]);
+            if (!open.ok()) { bad.add(app[0] + " did not open"); continue; }
+            d.sleep(2000);
+            Answer a = d.hook(app[0], "ping", "", HOOK_MS);
+            if (a.ok() && "1".equals(field(a.out, "OK"))) ok.add(app[0] + " " + secs(num(field(a.out, "MS"), 0L)));
+            else bad.add(app[0] + " did not answer" + (a.err.isEmpty() ? "" : " (" + tail(a.err, 80) + ")"));
+        }
+        home();
+        String more = (absent.isEmpty() ? "" : "; not installed: " + String.join(", ", absent));
+        if (ok.isEmpty() && bad.isEmpty()) return skipped("no family app is installed besides Core" + more);
+        return bad.isEmpty() ? ok("answered: " + String.join(", ", ok) + more) : fail(String.join("; ", bad) + (ok.isEmpty() ? "" : "; answered: " + String.join(", ", ok)) + more
+            + ". An app older than this Core has no hook yet: update the family and run again.");
     }
 
     /* ------------------------------------------------------------------ Core's own checks (no screen) */
@@ -599,7 +643,7 @@ public final class SelfTest {
     private String dump() { Answer a = d.op("qa.dump"); return a.ok() ? a.out : ""; }
 
     /** checks that stand alone: one blocked or failed does not skip the others of its part (each port, each embedding check) */
-    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "governor", "ports", "port", "embedSize", "embedNear", "nsCard", "inventory"));
+    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "inventory"));
     static final Set<String> PAGE_STEPS = new LinkedHashSet<>(Arrays.asList("tap", "tapIf", "send", "answer", "wait"));
 
     /** a step's evidence, before anything else changes the screen: the dump, a screenshot, the app's log, then (after a

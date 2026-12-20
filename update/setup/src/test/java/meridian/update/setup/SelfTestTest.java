@@ -190,7 +190,17 @@ public class SelfTestTest {
         final java.util.Map<String, String> ns = new java.util.HashMap<>();
         boolean delWorks = true, farIsNear = false; int indexDim = 4;
         String inventory = "bin:llama-server\tok\tllama.cpp's server\npkg:nodejs\tok\tNode.js\nmodel:embedding\tok\tthe embedding model\n";
-        final List<String> core = new ArrayList<>();
+        final List<String> core = new ArrayList<>(), hooks = new ArrayList<>();
+        final java.util.Set<String> absent = new java.util.HashSet<>(), silent = new java.util.HashSet<>();
+        /** what each page's check answers: app/check -> {ok, blocked, said}; a missing entry answers ok */
+        final java.util.Map<String, String[]> page = new java.util.HashMap<>();
+        @Override public SelfTest.Answer hook(String app, String check, String arg, long waitMs) {
+            hooks.add(app + " " + check + (arg.isEmpty() ? "" : " " + arg));
+            if (silent.contains(app)) { t += waitMs; return new SelfTest.Answer(1, "", "no answer on evr.qa"); }
+            String[] r = page.getOrDefault(app + "/" + check, new String[] { "1", "0", app + " " + check + " ok" });
+            t += 400;
+            return ok("OK=" + r[0] + "\nBLOCKED=" + r[1] + "\nSAID=" + r[2] + "\nMS=400\n");
+        }
         Family() {
             models.put(8080, "Qwen3.5-2B-Q4_K_M.gguf"); models.put(8081, "Qwen3.5-0.8B-Q8_0.gguf"); models.put(8082, "big-9B-Q4.gguf");
             models.put(8083, "Qwen3.5-2B-coder.gguf"); models.put(8084, "embed-0.6B.gguf");
@@ -226,6 +236,7 @@ public class SelfTestTest {
                 case "ns.get": return ok("VALUE=" + ns.getOrDefault(a[0] + "/" + a[1], "") + "\n");
                 case "ns.del": if (delWorks) ns.remove(a[0] + "/" + a[1]); return ok("");
                 case "inventory": return ok(inventory);
+                case "installed": return ok("INSTALLED=" + (absent.contains(a[0]) ? "0" : "1") + "\n");
                 default: return new SelfTest.Answer(127, "", "no " + what);
             }
         }
@@ -347,5 +358,23 @@ public class SelfTestTest {
         assertTrue(verdictOf(st, "core.screen"), verdictOf(st, "core.screen").startsWith("SKIPPED: not run: the run stopped while paused"));
         assertFalse(f.ops.stream().anyMatch(o -> o.startsWith("qa.tap")));
         assertEquals("qa.key KEYCODE_HOME", f.ops.get(f.ops.size() - 1));
+    }
+
+    @Test public void theBusAnswersARoundTripToEachInstalledApp() {
+        Family f = new Family(); f.absent.add(SelfTest.NULLCLOUD);
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        st.run(SelfTest.Size.QUICK, "");
+        assertEquals("PASS: answered: chat 0.4 s, parallel 0.4 s, gaming 0.4 s; not installed: nullcloud", verdictOf(st, "core.bus"));
+        assertEquals(Arrays.asList("chat ping", "parallel ping", "gaming ping"), f.hooks);
+        assertTrue(f.ops.contains("app.launch " + SelfTest.GAMING) && !f.ops.contains("app.launch " + SelfTest.NULLCLOUD));
+    }
+
+    @Test public void anAppThatDoesNotAnswerFailsTheRoundTripAndTheRunGoesOn() {
+        Family f = new Family(); f.silent.add("gaming");
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        String report = st.run(SelfTest.Size.QUICK, "");
+        assertTrue(verdictOf(st, "core.bus"), verdictOf(st, "core.bus").startsWith("FAIL: gaming did not answer (no answer on evr.qa); answered: chat 0.4 s, parallel 0.4 s, nullcloud 0.4 s. An app older than this Core has no hook yet"));
+        assertTrue(verdictOf(st, "port.8080"), verdictOf(st, "port.8080").startsWith("PASS"));   /* one area's FAIL does not stop the others */
+        assertTrue(report, report.contains("core.bus: screen dump"));
     }
 }

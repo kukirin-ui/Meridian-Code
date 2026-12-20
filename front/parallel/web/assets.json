@@ -103,6 +103,7 @@
   "meridian-voice-studio.js": "voice/speak/web/meridian-voice-studio.js",
   "meridian-pulse.js": "care/pulse/web/meridian-pulse.js",
   "meridian-deck.js": "front/shell/web/meridian-deck.js",
+  "meridian-qa.js": "front/shell/web/meridian-qa.js",
   "meridian-mem.js": "hardware/memory-guard/web/meridian-mem.js",
   "meridian-room.js": "voice/aurora/web/meridian-room.js",
   "meridian-door.js": "voice/aurora/web/meridian-door.js",

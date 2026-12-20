@@ -380,7 +380,7 @@
   "cmd.{app}": {
    "type": "cmd",
    "owner": "{app}",
-   "desc": "Requests and results for this app (was inbox.<app>): any family app sends, only this app reads and clears. 3.0.00 Wake: wake true = Core opens this app for the message (it is closed to keep memory free; Core is the one process that always runs); release true = the sender's work is done, Core may close the sender again (only an app Core opened for it).",
+   "desc": "Requests and results for this app (was inbox.<app>): any family app sends, only this app reads and clears. 3.0.00 Wake: wake true = Core opens this app for the message (it is closed to keep memory free; Core is the one process that always runs); release true = the sender's work is done, Core may close the sender again (only an app Core opened for it). Self-Test (CLAUDE2-TASKS-8): kind \"qa\" with id, check and arg asks the page to run one of its own fixed checks; Core refuses kind \"qa\" from anyone but Core, and the page answers on evr.qa.",
    "schema": {
     "type": "object",
     "required": [
@@ -403,6 +403,18 @@
      },
      "release": {
       "type": "boolean"
+     },
+     "id": {
+      "type": "string",
+      "maxLength": 40
+     },
+     "check": {
+      "type": "string",
+      "maxLength": 40
+     },
+     "arg": {
+      "type": "string",
+      "maxLength": 2000
      }
     }
    }
@@ -1361,6 +1373,44 @@
      },
      "off": {
       "type": "boolean"
+     }
+    }
+   }
+  },
+  "evr.qa": {
+   "type": "evr",
+   "owner": "*",
+   "maxBytes": 4096,
+   "desc": "Self-Test's answers (CLAUDE2-TASKS-8): a page appends the result of one of its fixed checks that Core asked for on cmd.<app> (kind qa). Core matches an answer by its id and by the app Core saw writing it; an answer from another app is ignored. Core keeps the newest 100.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "id",
+     "check",
+     "ok"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "maxLength": 40
+     },
+     "check": {
+      "type": "string",
+      "maxLength": 40
+     },
+     "ok": {
+      "type": "boolean"
+     },
+     "blocked": {
+      "type": "boolean"
+     },
+     "said": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "ms": {
+      "type": "number",
+      "minimum": 0
      }
     }
    }

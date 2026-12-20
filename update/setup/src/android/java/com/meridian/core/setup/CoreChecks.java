@@ -63,6 +63,11 @@ final class CoreChecks {
             case "ns.get": return ns(c, "get", a[0], a[1], null);
             case "ns.del": return ns(c, "del", a[0], a[1], null);
             case "inventory": return inventory(c);
+            case "installed": {
+                boolean in;
+                try { c.getPackageManager().getPackageInfo(a[0], 0); in = true; } catch (android.content.pm.PackageManager.NameNotFoundException e) { in = false; }
+                return ok("INSTALLED=" + (in ? 1 : 0) + "\n");
+            }
             default: return new SelfTest.Answer(127, "", "Core has no check named " + what);
         }
     }
@@ -221,6 +226,28 @@ final class CoreChecks {
         for (Inventory.Step s : inv.steps(Inventory.plain(MeridianSetup.resource(c, "packages.json"))))
             b.append(s.id).append('\t').append(s.state).append('\t').append(one(s.words)).append('\n');
         return ok(b.toString());
+    }
+
+    /* ------------------------------------------------------------------ the page hook */
+
+    /** Self-Test's page hook: {kind qa, id, check, arg} to cmd.APP as Core, then the answer on evr.qa that APP wrote */
+    static SelfTest.Answer hook(Context c, String app, String check, String arg, long waitMs) throws Exception {
+        String id = "st-" + System.currentTimeMillis() + "-" + Integer.toHexString((int) (Math.random() * 0xffff));
+        Bundle x = new Bundle();
+        x.putString("v", new JSONObject().put("kind", "qa").put("id", id).put("check", check).put("arg", arg == null ? "" : arg).toString());
+        Bundle sent = FamilyDataProvider.handle(c, "send", "port.cmd." + app, x);
+        if (sent.getString("err") != null) return new SelfTest.Answer(1, "", "Core could not send it: " + sent.getString("err"));
+        long t0 = System.currentTimeMillis();
+        while (System.currentTimeMillis() - t0 < waitMs) {
+            Thread.sleep(500);
+            for (String env : FamilyDataProvider.values(c, "port.evr.qa")) {
+                JSONObject e; try { e = new JSONObject(env); } catch (Exception bad) { continue; }
+                JSONObject dd = e.optJSONObject("data");
+                if (dd == null || !id.equals(dd.optString("id")) || !app.equals(e.optString("from"))) continue;   /* only that app's own answer counts */
+                return ok("OK=" + (dd.optBoolean("ok") ? 1 : 0) + "\nBLOCKED=" + (dd.optBoolean("blocked") ? 1 : 0) + "\nSAID=" + one(dd.optString("said")) + "\nMS=" + dd.optLong("ms") + "\n");
+            }
+        }
+        return new SelfTest.Answer(1, "", "no answer on evr.qa");
     }
 
     static String one(String s) { return s == null ? "" : s.replace('\n', ' ').replace('\r', ' ').trim(); }

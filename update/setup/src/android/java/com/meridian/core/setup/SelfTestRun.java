@@ -91,6 +91,10 @@ public final class SelfTestRun {
             }
             public long now() { return System.currentTimeMillis(); }
             public void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
+            public SelfTest.Answer hook(String app, String check, String arg, long waitMs) {
+                try { return CoreChecks.hook(c, app, check, arg, waitMs); }
+                catch (Throwable e) { return new SelfTest.Answer(1, "", e.getClass().getSimpleName() + ": " + e.getMessage()); }
+            }
             public SelfTest.Answer core(String what, String... a) {
                 try { return CoreChecks.answer(c, what, a); }
                 catch (Throwable e) { return new SelfTest.Answer(1, "", e.getClass().getSimpleName() + ": " + e.getMessage()); }

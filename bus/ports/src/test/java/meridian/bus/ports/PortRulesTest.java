@@ -172,4 +172,18 @@ public class PortRulesTest {
         assertTrue(PortRules.check("pub", "tlm.phone", "chat", v).contains("does not own"));
         assertTrue(PortRules.check("pub", "tlm.phone", "core", v.replace("\"swapFree\":7000000", "\"swapFree\":\"lots\"")).contains("swapFree"));
     }
+
+    /* Self-Test's page hook (CLAUDE2-TASKS-8): kind qa reaches a page only from Core; anyone may answer on evr.qa */
+    @Test public void onlyCoreAsksAPageToRunASelfTestCheck() {
+        String qa = "{\"kind\":\"qa\",\"id\":\"st-1\",\"check\":\"ping\",\"arg\":\"\"}";
+        for (String app : new String[] { "core" }) for (String to : new String[] { "cmd.chat", "cmd.parallel", "cmd.gaming", "cmd.nullcloud" })
+            assertNull(to, PortRules.check("send", to, app, qa));
+        for (String app : new String[] { "chat", "parallel", "gaming", "nullcloud" })
+            assertEquals(app, "only Core sends qa to an app", PortRules.check("send", "cmd.chat", app, qa));
+        assertEquals("not a family app", PortRules.check("send", "cmd.chat", null, qa));
+        assertNull(PortRules.check("send", "cmd.chat", "parallel", "{\"kind\":\"ask\",\"text\":\"hi\"}"));   /* other kinds: unchanged */
+        assertTrue(PortRules.check("send", "cmd.chat", "core", "{\"kind\":\"qa\",\"id\":\"" + new String(new char[41]).replace('\0', 'x') + "\"}").contains("longer than 40"));
+        assertNull(PortRules.check("log", "evr.qa", "chat", "{\"id\":\"st-1\",\"check\":\"ping\",\"ok\":true,\"said\":\"chat 4.1\"}"));
+        assertTrue(PortRules.check("log", "evr.qa", "chat", "{\"id\":\"st-1\",\"ok\":true}").contains("check is missing"));
+    }
 }

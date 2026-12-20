@@ -13,7 +13,7 @@ import java.util.Map;
  * Every write to a port (namespace "port.<name>" in FamilyDataProvider) is checked here first:
  *   - the port is declared in bus/ports/conf/ports.json (compiled into Ports.java by tools/gen/genports.py)
  *   - the calling app may write it: the owner for tlm/prm ports, any family app for cmd (send) and evr (log),
- *     only the owner may clear its own cmd port (take)
+ *     only the owner may clear its own cmd port (take); kind "qa" (Self-Test's page hook) only from Core
  *   - the value is JSON and matches the port's schema (type, required, properties, enum, minimum, maximum, maxLength, items)
  *   - it is at most the port's maxBytes long (MAX_BYTES unless the topology says otherwise)
  *   - a keyed port is written one entry per key (a job id): Core checks the key with checkKey
@@ -21,6 +21,8 @@ import java.util.Map;
  */
 public final class PortRules {
     public static final int MAX_BYTES = 65536;
+    /** the cmd kind of Self-Test's page hook; Core alone may send it */
+    public static final String QA = "qa";
     private PortRules() { }
 
     static final Map<String, String[]> PORTS = new HashMap<String, String[]>();      // name -> {type, owner, schema, keyed, maxBytes}
@@ -77,6 +79,8 @@ public final class PortRules {
         if (json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > max) return "value over " + max + " bytes";
         Object v;
         try { v = parse(json); } catch (IllegalArgumentException e) { return "not JSON: " + e.getMessage(); }
+        /* Self-Test's page hook (CLAUDE2-TASKS-8): only Core may ask a page to run one of its checks; Android names the writer */
+        if ("cmd".equals(type) && v instanceof Map && QA.equals(((Map<?, ?>) v).get("kind")) && !"core".equals(app)) return "only Core sends " + QA + " to an app";
         return validate(SCHEMA.get(port), v, "$");
     }
 
