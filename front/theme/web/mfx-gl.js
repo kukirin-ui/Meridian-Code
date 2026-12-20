@@ -391,10 +391,21 @@ MeridianPage.provide("theme.gl", function () { return window.MfxGL; });
   }
   function schedule() {
     if (!mounted) return;
-    var want = !D.hidden && api.shown && prefsNow().v !== 'off' && !api.hold;   /* 3.0.16 hold: CRITICAL memory (meridian-mem.js) keeps the last still frame */
+    var want = !D.hidden && api.shown && prefsNow().v !== 'off' && !api.hold && !scrolling();   /* 3.0.16 hold: CRITICAL memory (meridian-mem.js) keeps the last still frame */
     if (want && !run) { run = true; last = 0; if (!raf) raf = requestAnimationFrame(loop); }
     else if (!want && run) { run = false; if (raf) cancelAnimationFrame(raf); raf = 0; }
-    if (!want && !D.hidden && api.shown) { tx = ty = tz = 0; frame(0); }
+    if (!want && !D.hidden && api.shown && !scrolling()) { tx = ty = tz = 0; frame(0); }   /* a scroll keeps the frame on screen as it is */
+  }
+  /* CLAUDE2-TASKS-7: while you scroll, the background holds its last frame and the phone's GPU and main thread are the
+     page's alone; it moves again 600 ms after the last scroll. A full-screen shader every frame next to a long page
+     being scrolled is what made Parallel stutter (each frame's WebGL copy ran on the page's own thread). The picture
+     stays on screen: only its motion waits. */
+  var quietUntil = 0, quietT = 0;
+  function scrolling() { return Date.now() < quietUntil; }
+  function quiet() {
+    quietUntil = Date.now() + 600;
+    if (run) schedule();
+    clearTimeout(quietT); quietT = setTimeout(schedule, 650);
   }
   function mount(host) {   /* the web apps: behind the page; Core's page: inside the page it is given */
     if (mounted || !D.body) return; mounted = true;
@@ -403,6 +414,7 @@ MeridianPage.provide("theme.gl", function () { return window.MfxGL; });
     loadPhoto(); size(); schedule();
     W.addEventListener('resize', function () { size(); if (!run && api.shown) frame(0); });
     D.addEventListener('visibilitychange', schedule);
+    ['scroll', 'wheel', 'touchmove'].forEach(function (ev) { D.addEventListener(ev, quiet, { passive: true, capture: true }); });
     W.addEventListener('storage', function (e) { if (e.key === 'm-prefs') { MM.at = 0; accDirty = true; schedule(); } });
     D.addEventListener('pointerdown', function () { introDone = true; if (prefsNow().show) api.boost = Math.max(api.boost, NAME === 'gaming' ? 1 : .6); }, { passive: true });   /* a tap skips the entrance */
     cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); run = false; api.active = false; D.documentElement.classList.remove('mfx-gl', 'mfx-photo'); var f = D.getElementById('mfx-field'); if (f) f.style.display = ''; });
