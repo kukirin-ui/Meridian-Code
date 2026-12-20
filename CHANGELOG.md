@@ -1,10 +1,10 @@
 # Changelog
 
-## 4.0.5 (unknown)
+## 4.0.5 (2026-12-20)
 
 - **Meridian tests itself.** Core's Self-Test opens Chat and Parallel, taps and types like a person, asks a question, diagnoses a fixed error, and writes a report with PASS, FAIL or BLOCKED for every step, with the screen and the log of anything that failed, to Download/Meridian.
 
-## 4.0.4 (2026-12-19)
+## 4.0.4 (2026-12-20)
 
 - **A coding agent that proves its work.** Before it changes anything, Parallel's Coder writes a small program that shows the problem and must fail; the change is done only when that program and the project's own check pass.
 - **Fixes without asking a model.** Fixes learned from earlier proven fixes are tried first, each checked and put back unless it works; then the model writes three fixes at once and the checks pick the one that holds.
