@@ -89,6 +89,7 @@ public class SelfTestTest {
         String report = st.run(SelfTest.first(), "Galaxy S26, Android 16, Core 4.1.0");
         for (SelfTest.Result r : st.results()) assertEquals(r.step + ": " + r.detail, SelfTest.Verdict.PASS, r.verdict);
         assertTrue(report, report.contains("Result: PASS"));
+        assertEquals("the verdict Core's page and the end event read", "PASS", SelfTest.verdictOf(report));
         assertTrue(report, report.contains("8081 DOWN (asleep; Core starts it for a job)"));   /* a sleeping port is not a failure */
         assertTrue(p.ops.contains("qa.text 2+2") && p.ops.contains("qa.tap 980 2160"));
         assertTrue(p.ops.contains("qa.text " + SelfTest.BROKEN) && p.ops.contains("qa.tap 190 790"));
@@ -105,6 +106,7 @@ public class SelfTestTest {
         for (SelfTest.Result r : st.results().subList(1, st.results().size())) assertEquals(r.step, SelfTest.Verdict.SKIPPED, r.verdict);
         assertTrue(p.ops.isEmpty());
         assertTrue(report, report.contains("Result: BLOCKED at core.helper") && report.contains("Pair it once in Core"));
+        assertEquals("BLOCKED", SelfTest.verdictOf(report));
     }
 
     @Test public void aLockedPhoneStopsTheRunBeforeAnyTap() {
@@ -138,6 +140,9 @@ public class SelfTestTest {
         assertTrue(k.evidence.toString(), k.evidence.containsAll(Arrays.asList("chat.answer: screen dump", "chat.answer: screenshot", "chat.answer: log of com.meridian.chat",
             "chat.answer: suggestion from Core's model (not a verdict)")));
         assertTrue(report, report.contains("Result: FAIL at chat.answer: not on screen after 180 s"));
+        assertEquals("FAIL", SelfTest.verdictOf(report));
+        assertEquals("a text without a Result line has no verdict", "", SelfTest.verdictOf("Meridian self-test report\nResult pending"));
+        assertEquals("", SelfTest.verdictOf(null));
         assertTrue(report, report.contains("/sdcard/Download/Meridian/selftest-20251220-040000-chat-answer.png"));
         assertTrue(report, report.contains("the model port did not answer"));
         assertEquals("qa.key KEYCODE_HOME", p.ops.get(p.ops.size() - 1));

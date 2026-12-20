@@ -334,9 +334,7 @@ public class CoreActivity extends Activity {
                 case "diagnostics.run": return MeridianSetup.diagnostics(c).toString();
                 case "selftest.state": return com.meridian.core.setup.SelfTestRun.state(c).toString();
                 case "selftest.start": {
-                    meridian.update.setup.SelfTest.Size sz = "full".equalsIgnoreCase(a.optString("size", "quick"))
-                        ? meridian.update.setup.SelfTest.Size.FULL : meridian.update.setup.SelfTest.Size.QUICK;
-                    boolean started = selfTestStart(sz);
+                    boolean started = selfTestStart(meridian.update.setup.SelfTest.Size.of(a.optString("size", "quick")));
                     return com.meridian.core.setup.SelfTestRun.state(c).put("started", started).put("alreadyRunning", !started).toString();
                 }
                 case "care.last": return Caretaker.last(c);

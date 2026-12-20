@@ -127,7 +127,7 @@ public final class SelfTestRun {
         SelfTest st = new SelfTest(phone, sink, (step, expect, dump, log) -> suggest(phone, step, expect, dump, log));
         String report = st.run(size, header);
         for (String line : st.summary().split("\n")) try { CoreJournal.write(c, "selftest", "summary", "", "", line, ""); } catch (Throwable ignored) { }
-        String overall = report.contains("\nResult: PASS") ? "PASS" : report.contains("\nResult: FAIL") ? "FAIL" : "BLOCKED";
+        String v = SelfTest.verdictOf(report), overall = v.isEmpty() ? "BLOCKED" : v;
         rec.event(System.currentTimeMillis(), SelfTest.END, overall, "");
         try (OutputStream o = new FileOutputStream(new File(dir, "report.txt"))) { o.write(report.getBytes(StandardCharsets.UTF_8)); }
         String exportName = "selftest-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(new java.util.Date()) + ".txt";
@@ -159,11 +159,7 @@ public final class SelfTestRun {
             if (!isRunning) {
                 String text = last(c);
                 if (!text.isEmpty()) {
-                    if (result.isEmpty()) {
-                        if (text.contains("\nResult: PASS")) result = "PASS";
-                        else if (text.contains("\nResult: FAIL")) result = "FAIL";
-                        else if (text.contains("\nResult: BLOCKED")) result = "BLOCKED";
-                    }
+                    if (result.isEmpty()) result = SelfTest.verdictOf(text);
                     summary = text.length() > 2400 ? text.substring(0, 2400) + "\n…" : text;
                 }
             }

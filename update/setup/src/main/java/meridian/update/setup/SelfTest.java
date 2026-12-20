@@ -779,6 +779,13 @@ public final class SelfTest {
 
     /* ------------------------------------------------------------------ the report */
 
+    /** the overall verdict a report's "Result:" line gives (PASS, FAIL or BLOCKED), or "" when the text has none; the
+     *  one place that reads it, for the run's end event and for Core's page */
+    public static String verdictOf(String report) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^Result: (PASS|FAIL|BLOCKED)\\b").matcher(report == null ? "" : report);
+        return m.find() ? m.group(1) : "";
+    }
+
     public String report(String header) {
         Result stopAt = null;   /* the first FAIL, else the first BLOCKED */
         for (Result r : results) if (r.verdict == Verdict.FAIL) { stopAt = r; break; }
