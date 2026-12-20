@@ -10,7 +10,7 @@ vm.runInNewContext(src, ctx);
 const C = ctx.MeridianCareer;
 const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/professions/index.json"), "utf8"));
 assert.strictEqual(catalog.format, "mcl-profession-packages");
-assert.strictEqual(catalog.packages.length, 4);
+assert.strictEqual(catalog.packages.length, 5);
 for (const pkg of catalog.packages) assert.strictEqual(C.validate(pkg).ok, true, pkg.id);
 for (const pkg of catalog.packages) {
   const sources = new Map(pkg.sources.map((source) => [source.id, source]));
@@ -37,6 +37,17 @@ assert.strictEqual(snapshot.profession_count, catalog.packages.length);
 assert.strictEqual(snapshot.competency_count, catalog.packages.reduce((n, pkg) => n + pkg.competencies.length, 0));
 assert(snapshot.content.includes("Android Developer"));
 assert(snapshot.content.includes("UNVERIFIED"), "provisional competencies must remain visibly unverified in a snapshot");
+const onDevice = catalog.packages.find((pkg) => pkg.id === "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER");
+assert(onDevice, "the Android Platform / On-device AI Engineer dossier must be present");
+assert.strictEqual(onDevice.competencies.length, 9);
+const dossierIds = new Set(onDevice.competencies.map((x) => x.id));
+for (const competency of onDevice.competencies) {
+  assert(competency.level && C.levels.includes(competency.level), competency.id + ": level is required");
+  assert(Array.isArray(competency.prerequisites), competency.id + ": prerequisites must be explicit");
+  assert(Array.isArray(competency.evidence) && competency.evidence.length > 0, competency.id + ": evidence requirements are required");
+  for (const prerequisite of competency.prerequisites) assert(dossierIds.has(prerequisite), competency.id + ": prerequisite must resolve inside the dossier");
+  assert(["verified", "corroborated"].includes(competency.status), competency.id + ": dossier competency must have reviewed source evidence");
+}
 const invalidSnapshot = C.snapshot([Object.assign({}, catalog.packages[0], { competencies: [] })]);
 assert.strictEqual(invalidSnapshot.ok, false, "invalid packages must not produce a Career snapshot");
 const good = {

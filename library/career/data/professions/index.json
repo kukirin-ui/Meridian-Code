@@ -372,6 +372,288 @@
           ]
         }
       ]
+    },
+    {
+      "id": "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER",
+      "title": "Android Platform / On-device AI Engineer",
+      "version": "0.1.0",
+      "summary": "A sourced competency dossier for building, integrating, optimizing, testing and securing on-device AI workloads on Android. It is a learning and interview-preparation framework, not a professional certification.",
+      "domains": [
+        "Android platform lifecycle",
+        "Kotlin and Java",
+        "NDK and JNI",
+        "On-device model runtimes",
+        "CPU, GPU and NPU acceleration",
+        "Quantization and model optimization",
+        "Performance profiling",
+        "Device testing",
+        "Application security"
+      ],
+      "sources": [
+        {
+          "id": "SRC-AODAI-LIFECYCLE",
+          "title": "Android Developers: Activity lifecycle",
+          "url": "https://developer.android.com/guide/components/activities/activity-lifecycle",
+          "read_date": "2026-12-20",
+          "supporting_section": "Activity lifecycle callbacks cover state transitions, recreation, and process destruction."
+        },
+        {
+          "id": "SRC-AODAI-NDK",
+          "title": "Android NDK: Get started",
+          "url": "https://developer.android.com/ndk/guides",
+          "read_date": "2026-12-20",
+          "supporting_section": "NDK enables C and C++ libraries and platform APIs within Android apps."
+        },
+        {
+          "id": "SRC-AODAI-JNI",
+          "title": "Android NDK: JNI tips",
+          "url": "https://developer.android.com/ndk/guides/jni-tips",
+          "read_date": "2026-12-20",
+          "supporting_section": "JNI connects Kotlin or Java bytecode with native C and C++ code."
+        },
+        {
+          "id": "SRC-AODAI-LITERT-ANDROID",
+          "title": "Google AI Edge: LiteRT for Android",
+          "url": "https://developers.google.com/edge/litert/android",
+          "read_date": "2026-12-20",
+          "supporting_section": "CompiledModel provides Android inference across CPU, GPU, and NPU backends."
+        },
+        {
+          "id": "SRC-AODAI-LITERT-INFERENCE",
+          "title": "Google AI Edge: On-device inference with LiteRT",
+          "url": "https://developers.google.com/edge/litert/inference",
+          "read_date": "2026-12-20",
+          "supporting_section": "CompiledModel unifies accelerator selection and asynchronous inference execution."
+        },
+        {
+          "id": "SRC-AODAI-DELEGATES",
+          "title": "Google AI Edge: LiteRT delegates",
+          "url": "https://developers.google.com/edge/litert/performance/delegates",
+          "read_date": "2026-12-20",
+          "supporting_section": "Delegates use device accelerators such as GPUs and DSPs for inference."
+        },
+        {
+          "id": "SRC-AODAI-NPU",
+          "title": "Google AI Edge: LiteRT NPU delegates",
+          "url": "https://developers.google.com/edge/litert/android/npu/overview",
+          "read_date": "2026-12-20",
+          "supporting_section": "Vendor delegates expose device-specific NPUs to LiteRT inference."
+        },
+        {
+          "id": "SRC-AODAI-QUANT",
+          "title": "Google AI Edge: LiteRT model optimization",
+          "url": "https://developers.google.com/edge/litert/quantization/model_optimization",
+          "read_date": "2026-12-20",
+          "supporting_section": "Quantization reduces model precision to improve size and execution efficiency."
+        },
+        {
+          "id": "SRC-AODAI-PROFILING",
+          "title": "Android Studio: Profile app performance",
+          "url": "https://developer.android.com/studio/profile",
+          "read_date": "2026-12-20",
+          "supporting_section": "Profilers identify CPU, memory, graphics, and battery resource inefficiencies."
+        },
+        {
+          "id": "SRC-AODAI-TRACING",
+          "title": "Android Developers: System tracing",
+          "url": "https://developer.android.com/topic/performance/tracing",
+          "read_date": "2026-12-20",
+          "supporting_section": "System traces expose processes, threads, timing, and execution events."
+        },
+        {
+          "id": "SRC-AODAI-TESTING",
+          "title": "Android Developers: Testing fundamentals",
+          "url": "https://developer.android.com/training/testing/fundamentals",
+          "read_date": "2026-12-20",
+          "supporting_section": "Local tests run on hosts; instrumented tests run on Android devices."
+        },
+        {
+          "id": "SRC-AODAI-TESTING-DEVICE",
+          "title": "Android Developers: Instrumented tests",
+          "url": "https://developer.android.com/training/testing/instrumented-tests",
+          "read_date": "2026-12-20",
+          "supporting_section": "Instrumented tests run on physical or emulated Android devices."
+        },
+        {
+          "id": "SRC-AODAI-SECURITY",
+          "title": "Android Developers: Security best practices",
+          "url": "https://developer.android.com/privacy-and-security/security-best-practices",
+          "read_date": "2026-12-20",
+          "supporting_section": "Security guidance covers secure communication and protected app components."
+        }
+      ],
+      "competencies": [
+        {
+          "id": "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.LIFECYCLE",
+          "title": "Android platform lifecycle and component behavior",
+          "description": "Design Android components that handle lifecycle transitions, configuration changes, process recreation and resource release without losing user state.",
+          "level": "L1",
+          "status": "verified",
+          "source_ids": [
+            "SRC-AODAI-LIFECYCLE"
+          ],
+          "prerequisites": [],
+          "evidence": [
+            "Lifecycle state-transition diagram",
+            "Automated rotation and process-recreation tests",
+            "Resource-release review"
+          ]
+        },
+        {
+          "id": "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.KOTLIN_NATIVE_INTEROP",
+          "title": "Kotlin, Java and native interop",
+          "description": "Integrate managed Android code with native C and C++ libraries through JNI while respecting ownership, threading and boundary costs.",
+          "level": "L2",
+          "status": "corroborated",
+          "source_ids": [
+            "SRC-AODAI-NDK",
+            "SRC-AODAI-JNI"
+          ],
+          "prerequisites": [
+            "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.LIFECYCLE"
+          ],
+          "evidence": [
+            "Small Kotlin-to-JNI sample",
+            "Native boundary and ownership notes",
+            "Unit tests for input and error handling"
+          ]
+        },
+        {
+          "id": "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.NATIVE_RUNTIME",
+          "title": "Native runtime, ABI and packaging integration",
+          "description": "Build and package native Android components for supported ABIs, link platform libraries and verify runtime compatibility on target devices.",
+          "level": "L2",
+          "status": "verified",
+          "source_ids": [
+            "SRC-AODAI-NDK",
+            "SRC-AODAI-JNI"
+          ],
+          "prerequisites": [
+            "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.KOTLIN_NATIVE_INTEROP"
+          ],
+          "evidence": [
+            "Reproducible NDK build",
+            "ABI and dependency inventory",
+            "Install and load test on a device"
+          ]
+        },
+        {
+          "id": "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.MODEL_RUNTIME",
+          "title": "On-device model runtime integration",
+          "description": "Load, configure and execute supported machine-learning models on Android with explicit tensor inputs, outputs, buffers and runtime lifecycle management.",
+          "level": "L2",
+          "status": "corroborated",
+          "source_ids": [
+            "SRC-AODAI-LITERT-ANDROID",
+            "SRC-AODAI-LITERT-INFERENCE"
+          ],
+          "prerequisites": [
+            "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.LIFECYCLE",
+            "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.NATIVE_RUNTIME"
+          ],
+          "evidence": [
+            "Working Android inference sample",
+            "Model and runtime compatibility record",
+            "Repeatable input/output correctness tests"
+          ]
+        },
+        {
+          "id": "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.ACCELERATION",
+          "title": "Hardware acceleration, delegation and fallback",
+          "description": "Select and validate CPU, GPU and supported NPU execution paths; detect unsupported operations and verify safe fallback behavior across device capabilities.",
+          "level": "L3",
+          "status": "corroborated",
+          "source_ids": [
+            "SRC-AODAI-DELEGATES",
+            "SRC-AODAI-NPU",
+            "SRC-AODAI-LITERT-INFERENCE"
+          ],
+          "prerequisites": [
+            "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.MODEL_RUNTIME"
+          ],
+          "evidence": [
+            "Backend capability matrix",
+            "CPU versus accelerator benchmark",
+            "Fallback test on a device without the preferred accelerator"
+          ]
+        },
+        {
+          "id": "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.QUANTIZATION",
+          "title": "Model optimization and quantization trade-offs",
+          "description": "Evaluate model size, memory use, latency and output quality when applying supported quantization and other deployment optimizations.",
+          "level": "L3",
+          "status": "verified",
+          "source_ids": [
+            "SRC-AODAI-QUANT"
+          ],
+          "prerequisites": [
+            "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.MODEL_RUNTIME"
+          ],
+          "evidence": [
+            "Baseline and optimized model comparison",
+            "Model-size and peak-memory measurements",
+            "Accuracy or task-quality regression report"
+          ]
+        },
+        {
+          "id": "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.PROFILING",
+          "title": "On-device performance profiling and resource budgets",
+          "description": "Use device profiling and system traces to diagnose CPU, memory, graphics, latency, battery and scheduling bottlenecks in inference workloads.",
+          "level": "L3",
+          "status": "corroborated",
+          "source_ids": [
+            "SRC-AODAI-PROFILING",
+            "SRC-AODAI-TRACING"
+          ],
+          "prerequisites": [
+            "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.MODEL_RUNTIME",
+            "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.ACCELERATION"
+          ],
+          "evidence": [
+            "Annotated CPU and memory profile",
+            "System trace with identified bottleneck",
+            "Before/after latency and resource report"
+          ]
+        },
+        {
+          "id": "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.TESTING",
+          "title": "Device compatibility and inference validation",
+          "description": "Build a repeatable test strategy spanning host-side unit tests and device-side integration tests for model loading, inference correctness, backend selection and lifecycle changes.",
+          "level": "L2",
+          "status": "corroborated",
+          "source_ids": [
+            "SRC-AODAI-TESTING",
+            "SRC-AODAI-TESTING-DEVICE"
+          ],
+          "prerequisites": [
+            "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.MODEL_RUNTIME"
+          ],
+          "evidence": [
+            "Host-side test suite",
+            "Instrumented device test report",
+            "Device and Android-version compatibility matrix"
+          ]
+        },
+        {
+          "id": "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.SECURITY",
+          "title": "Android application security and data boundaries",
+          "description": "Apply Android security practices to model assets, local data, inter-process communication, permissions and exported application components.",
+          "level": "L3",
+          "status": "verified",
+          "source_ids": [
+            "SRC-AODAI-SECURITY"
+          ],
+          "prerequisites": [
+            "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.NATIVE_RUNTIME",
+            "SOFTWARE.ANDROID_ON_DEVICE_AI_ENGINEER.MODEL_RUNTIME"
+          ],
+          "evidence": [
+            "Data-flow and threat-boundary diagram",
+            "Permission and exported-component audit",
+            "Security test results"
+          ]
+        }
+      ]
     }
   ]
 }
