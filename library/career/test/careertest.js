@@ -12,6 +12,14 @@ const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/profess
 assert.strictEqual(catalog.format, "mcl-profession-packages");
 assert.strictEqual(catalog.packages.length, 4);
 for (const pkg of catalog.packages) assert.strictEqual(C.validate(pkg).ok, true, pkg.id);
+const snapshot = C.snapshot(catalog.packages);
+assert.strictEqual(snapshot.ok, true, JSON.stringify(snapshot.errors));
+assert.strictEqual(snapshot.profession_count, catalog.packages.length);
+assert.strictEqual(snapshot.competency_count, catalog.packages.reduce((n, pkg) => n + pkg.competencies.length, 0));
+assert(snapshot.content.includes("Android Developer"));
+assert(snapshot.content.includes("UNVERIFIED"), "provisional competencies must remain visibly unverified in a snapshot");
+const invalidSnapshot = C.snapshot([Object.assign({}, catalog.packages[0], { competencies: [] })]);
+assert.strictEqual(invalidSnapshot.ok, false, "invalid packages must not produce a Career snapshot");
 const good = {
   id: "SOFTWARE.ANDROID_DEVELOPER", title: "Android Developer", version: "1.0.0",
   sources: [{ id: "SRC-KOTLIN", title: "Kotlin documentation", url: "https://kotlinlang.org/docs/",

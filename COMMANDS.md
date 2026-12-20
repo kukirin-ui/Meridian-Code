@@ -74,6 +74,14 @@ The same without any model (the door's offline guess from shared words).
 cd ~/Meridian-Code && node tools/bench/router/score.js
 ```
 
+## Measure Career Library impact
+
+Career A/B: snapshot the current Career Library, run the same Coder cases/model with Career context OFF and ON, then print the comparison. Results and snapshot stay under ~/.meridian/state/. Optional environment overrides: M_CODER_URL, M_CODER_JUDGE_URL, M_CODER_MODEL, M_CODER_CASE_MINUTES.
+
+```
+cd ~/Meridian-Code && STATE="$HOME/.meridian/state/career-ab-$(date +%Y%m%d-%H%M%S)" && mkdir -p "$STATE" && node -e 'const fs=require("fs"),c=require("./library/career/data/professions/index.json");require("./library/career/web/meridian-career.js");const r=globalThis.MeridianCareer.snapshot(c.packages);if(!r.ok)throw Error(r.errors.join("; "));fs.writeFileSync(process.argv[1],r.content+"\n","utf8");' "$STATE/career-context.md" && node tools/bench/coder/run.js --url "${M_CODER_URL:-http://127.0.0.1:8080}" --judge-url "${M_CODER_JUDGE_URL:-http://127.0.0.1:8082}" --model "${M_CODER_MODEL:-}" --case-minutes "${M_CODER_CASE_MINUTES:-20}" --career-context off --out "$STATE/off.json" && node tools/bench/coder/run.js --url "${M_CODER_URL:-http://127.0.0.1:8080}" --judge-url "${M_CODER_JUDGE_URL:-http://127.0.0.1:8082}" --model "${M_CODER_MODEL:-}" --case-minutes "${M_CODER_CASE_MINUTES:-20}" --career-context on --career-context-file "$STATE/career-context.md" --out "$STATE/on.json" && node tools/bench/coder/run.js --compare "$STATE/off.json" "$STATE/on.json"
+```
+
 ## Measure the coding agent
 
 The Coder on all 30 broken projects, with the model on 8080 and its judge on 8082. The last line is the score.

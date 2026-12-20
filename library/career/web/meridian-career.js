@@ -99,6 +99,22 @@
     if (!check.ok) return { ok: false, errors: check.errors };
     return { ok: true, format: "mcl-profession-package", content: JSON.stringify(pkg, null, 2), validation: check };
   }
+  function snapshot(packages) {
+    if (!Array.isArray(packages) || !packages.length) return { ok: false, errors: ["at least one profession package is required"] };
+    var errors = [], rows = [], competencyCount = 0;
+    packages.forEach(function (pkg) {
+      var check = validate(pkg);
+      if (!check.ok) { errors = errors.concat(check.errors.map(function (e) { return String(pkg && pkg.id || "package") + ": " + e; })); return; }
+      rows.push("# " + pkg.title + "\nProfession: " + pkg.id + "@" + pkg.version);
+      pkg.competencies.forEach(function (c) {
+        var record = recordOf(pkg, c);
+        rows.push("\n## " + record.title + " [" + record.trust + "]\n" + record.body);
+        competencyCount++;
+      });
+    });
+    if (errors.length) return { ok: false, errors: errors };
+    return { ok: true, content: rows.join("\n\n"), profession_count: packages.length, competency_count: competencyCount };
+  }
   function publish(pkg) {
     var check = validate(pkg);
     if (!check.ok) return { ok: false, why: "package validation failed", errors: check.errors, published: 0 };
@@ -114,5 +130,5 @@
     }
     return { ok: true, published: results.length, results: results, validation: check };
   }
-  W.MeridianCareer = { validate: validate, recordOf: recordOf, context: context, exportPackage: exportPackage, publish: publish, claimStatuses: CLAIMS.slice(), levels: LEVELS.slice() };
+  W.MeridianCareer = { validate: validate, recordOf: recordOf, context: context, exportPackage: exportPackage, snapshot: snapshot, publish: publish, claimStatuses: CLAIMS.slice(), levels: LEVELS.slice() };
 })(typeof window !== "undefined" ? window : globalThis);
