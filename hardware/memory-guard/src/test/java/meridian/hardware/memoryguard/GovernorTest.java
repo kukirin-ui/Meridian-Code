@@ -1,6 +1,8 @@
 package meridian.hardware.memoryguard;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
@@ -235,5 +237,191 @@ public class GovernorTest {
         assertEquals(List.of(l8085, l8082, l8081), shed);
         assertTrue("8080 main (idle 0) stays holding", l8080.holding());
         assertTrue("8084 always (idle 0) stays holding", l8084.holding());
+    }
+
+    /* ---------------------------------------------------------------- P0: post-pressure port wake & HEAT reset */
+
+    private static Governor.Phone readings(MemRules.State memState, double tempC, boolean heatShift) {
+        Governor.Phone p = new Governor.Phone();
+        p.ramTotalMb = 24 * 1024;
+        p.ramUsedByOthersMb = 4 * 1024;
+        p.bigCores = 4;
+        p.tempC = tempC;
+        p.batteryPct = 80;
+        p.memState = memState;
+        p.heatShift = heatShift;
+        return p;
+    }
+
+    @Test public void stoppedPortWakesCleanlyAfterMemoryPressureClears() throws Exception {
+        meridian.engine.router.Table t = meridian.engine.router.Table.fromDir(
+            java.nio.file.Paths.get("../../ports"),
+            java.nio.file.Paths.get("../../engine/router/conf/jobs.json"),
+            java.util.Set.of("core", "chat", "gaming", "parallel", "nullcloud"));
+        meridian.engine.residency.Residency res = new meridian.engine.residency.Residency(t);
+        meridian.engine.router.Router router = new meridian.engine.router.Router(t);
+        meridian.engine.router.Breaker breaker = new meridian.engine.router.Breaker();
+        meridian.engine.residency.Wake wake = new meridian.engine.residency.Wake();
+
+        Governor g = phone();
+        java.util.Map<Integer, Long> held = new java.util.HashMap<>();
+        java.util.Map<Integer, meridian.engine.router.Router.Health> health = new java.util.HashMap<>();
+        meridian.engine.router.Router.Probe probe = port -> health.getOrDefault(port, meridian.engine.router.Router.Health.DOWN);
+
+        // 1. Secondary demand port 8081 (seat for "classify", idle > 0 -> pausable) starts and holds a lease.
+        boolean pausable8081 = res.idle(8081, null) > 0;
+        assertTrue("8081 must be pausable under Residency", pausable8081);
+        Governor.Answer initial = g.ask("port 8081", Rank.MODEL, Need.of(2048, 0), pausable8081, 0, 1_000);
+        assertEquals(Governor.Kind.GRANTED, initial.kind);
+        held.put(8081, initial.lease.id);
+        health.put(8081, meridian.engine.router.Router.Health.UP);
+
+        // 2. Memory pressure (CRITICAL) hits -> Governor sheds 8081 -> stop-port stops it and releases its lease.
+        g.phone(readings(MemRules.State.CRITICAL, 36.0, false));
+        List<Governor.Lease> shed = g.shed(10_000);
+        assertEquals(1, shed.size());
+        assertEquals("port 8081", shed.get(0).job);
+        // Mirror CorePorts.stopIfIdle -> CorePorts.stop -> WorkService.GATE.ended -> CoreGovernor.release
+        Long stoppedId = held.remove(8081);
+        assertNotNull(stoppedId);
+        g.release(stoppedId, 10_000);
+        health.put(8081, meridian.engine.router.Router.Health.DOWN);
+        assertTrue("stopped port lease must be cleared from Governor", g.leases().isEmpty());
+
+        // 3. While CRITICAL persists, a new "classify" request cannot wake 8081 and leaks no queued lease.
+        assertTrue(router.resolve("classify", "chat", true, probe, breaker, 15_000).none());
+        assertEquals(8081, res.target("classify", probe, null));
+        Governor.Answer blocked = g.ask("port 8081", Rank.MODEL, Need.of(2048, 0), pausable8081, 0, 15_000);
+        assertEquals(Governor.Kind.QUEUED, blocked.kind);
+        assertTrue(blocked.why.contains("memory is critical"));
+        // Mirror CoreApp WorkService.GATE: a start does not wait in line; release the queued lease immediately.
+        g.release(blocked.lease.id, 15_000);
+        assertTrue(g.leases().isEmpty());
+
+        // 4. Memory pressure clears (including via invalid-reading fallback MemRules.effective(false, ...)).
+        MemRules.State recovered = MemRules.effective(false, MemRules.State.CRITICAL, MemRules.State.CRITICAL, MemRules.State.NORMAL);
+        assertEquals(MemRules.State.NORMAL, recovered);
+        g.phone(readings(recovered, 36.0, false));
+
+        // 5. Subsequent "classify" request wakes 8081 through the existing wake path (Residency + Wake + Governor + Router).
+        assertTrue(router.resolve("classify", "chat", true, probe, breaker, 20_000).none());
+        int target = res.target("classify", probe, null);
+        assertEquals(8081, target);
+        assertTrue(wake.claim(target, 20_000));
+        Governor.Answer woken = g.ask("port " + target, Rank.MODEL, Need.of(2048, 0), res.idle(target, null) > 0, 0, 20_000);
+        assertEquals(Governor.Kind.GRANTED, woken.kind);
+        held.put(target, woken.lease.id);
+        meridian.engine.memory.Fit.Request fitReq = new meridian.engine.memory.Fit.Request();
+        meridian.engine.memory.Memory.Model m = new meridian.engine.memory.Memory.Model();
+        m.meta = new meridian.engine.gguf.Gguf.Meta();
+        m.meta.layers = 1; m.params = 1; m.bytes = 1024.0 * 1024 * 1024;
+        meridian.engine.memory.Memory.Run run = new meridian.engine.memory.Memory.Run();
+        run.ctx = 0; run.spec = "off";
+        fitReq.model = m; fitReq.run = run; fitReq.gpuShare = 1; fitReq.availMb = 12_000;
+        meridian.engine.memory.Fit.Result fit = meridian.engine.memory.Fit.evaluate(fitReq);
+        assertTrue(fit.canStart);
+        String script = res.wakeScript(target, null, fit);
+        assertTrue("wakeScript must invoke start-port", script.endsWith("sh \"$E/start-port/script/start.sh\" \"$P\""));
+        health.put(target, meridian.engine.router.Router.Health.UP);
+        assertEquals(meridian.engine.residency.Wake.State.STARTED, meridian.engine.residency.Wake.step(probe.look(target), true, false, 3_000));
+        wake.done(target);
+        breaker.release(target);
+
+        meridian.engine.router.Router.Route route = router.resolve("classify", "chat", true, probe, breaker, 23_000);
+        assertFalse("woken port must route requests", route.none());
+        assertEquals(8081, route.port);
+        assertTrue("no further shedding after recovery", g.shed(25_000).isEmpty());
+        assertTrue("woken lease stays holding", woken.lease.holding());
+    }
+
+    @Test public void stoppedPortWakesCleanlyAfterHeatResets() throws Exception {
+        meridian.engine.router.Table t = meridian.engine.router.Table.fromDir(
+            java.nio.file.Paths.get("../../ports"),
+            java.nio.file.Paths.get("../../engine/router/conf/jobs.json"),
+            java.util.Set.of("core", "chat", "gaming", "parallel", "nullcloud"));
+        meridian.engine.residency.Residency res = new meridian.engine.residency.Residency(t);
+
+        Governor g = phone();
+        Governor.HeatTracker heat = new Governor.HeatTracker();
+        long now = 1_000_000L;
+        java.util.Random rng = new java.util.Random(11);
+        for (int i = 0; i < 30; i++) {
+            now += Governor.HeatTracker.SAMPLE_INTERVAL_MS;
+            heat.sample(35.0 + rng.nextGaussian() * 0.3, now);
+        }
+        assertFalse(heat.active());
+
+        // Start secondary demand port 8081
+        Governor.Answer l1 = g.ask("port 8081", Rank.MODEL, Need.of(2048, 0), res.idle(8081, null) > 0, 0, now);
+        assertEquals(Governor.Kind.GRANTED, l1.kind);
+
+        // Sustained heating to 46 °C triggers HEAT shift -> Governor sheds 8081 -> stopped & released.
+        for (int i = 0; i < 30 && !heat.active(); i++) {
+            now += Governor.HeatTracker.SAMPLE_INTERVAL_MS;
+            heat.sample(46.0 + rng.nextGaussian() * 0.3, now);
+        }
+        assertTrue("sustained heating must latch HEAT", heat.active());
+        g.phone(readings(MemRules.State.NORMAL, 46.0, heat.active()));
+        List<Governor.Lease> shed = g.shed(now);
+        assertEquals(List.of(l1.lease), shed);
+        g.release(l1.lease.id, now);
+        assertTrue(g.leases().isEmpty());
+
+        // Phone cools to 38 °C -> HEAT resets -> subsequent wake is granted and stays holding.
+        now += 5_000L; // even within the 15 s detector interval, cooling below COOL_C clears HEAT immediately
+        heat.sample(38.0, now);
+        assertFalse("HEAT must reset after cooling below COOL_C", heat.active());
+        g.phone(readings(MemRules.State.NORMAL, 38.0, heat.active()));
+
+        Governor.Answer l2 = g.ask("port 8081", Rank.MODEL, Need.of(2048, 0), res.idle(8081, null) > 0, 0, now);
+        assertEquals(Governor.Kind.GRANTED, l2.kind);
+        assertTrue("woken port must not be shed after cooling", g.shed(now + 15_000L).isEmpty());
+        assertTrue(l2.lease.holding());
+    }
+
+    @Test public void heatTrackerResetsOnCoolingMissingSamplesStalenessAndNeverFalseLatches() {
+        // 1. Does not false-latch when warming happens entirely below COOL_C (e.g. 28 °C -> 40 °C).
+        Governor.HeatTracker cool = new Governor.HeatTracker();
+        long t = 100_000L;
+        java.util.Random rng = new java.util.Random(19);
+        for (int i = 0; i < 30; i++) { t += Governor.HeatTracker.SAMPLE_INTERVAL_MS; cool.sample(28.0 + rng.nextGaussian() * 0.3, t); }
+        for (int i = 0; i < 30; i++) { t += Governor.HeatTracker.SAMPLE_INTERVAL_MS; cool.sample(40.0 + rng.nextGaussian() * 0.3, t); }
+        assertFalse("warming below COOL_C must never latch HEAT", cool.active());
+
+        // 2. Resets after missing/invalid temperature samples (tempC <= 0).
+        Governor.HeatTracker missing = new Governor.HeatTracker();
+        t = 100_000L;
+        for (int i = 0; i < 30; i++) { t += Governor.HeatTracker.SAMPLE_INTERVAL_MS; missing.sample(35.0 + rng.nextGaussian() * 0.3, t); }
+        for (int i = 0; i < 30 && !missing.active(); i++) { t += Governor.HeatTracker.SAMPLE_INTERVAL_MS; missing.sample(46.0 + rng.nextGaussian() * 0.3, t); }
+        assertTrue(missing.active());
+        for (int i = 0; i < Governor.HeatTracker.MAX_MISSING_SAMPLES; i++) {
+            t += Governor.HeatTracker.SAMPLE_INTERVAL_MS;
+            missing.sample(0.0, t);
+        }
+        assertFalse("missing temp samples must clear HEAT instead of sticking", missing.active());
+
+        // 3. Resets when a hot episode goes stale (e.g. sitting at 43 °C with no >= HOT_C readings for STALE_MS).
+        Governor.HeatTracker stale = new Governor.HeatTracker();
+        t = 100_000L;
+        for (int i = 0; i < 30; i++) { t += Governor.HeatTracker.SAMPLE_INTERVAL_MS; stale.sample(35.0 + rng.nextGaussian() * 0.3, t); }
+        for (int i = 0; i < 30 && !stale.active(); i++) { t += Governor.HeatTracker.SAMPLE_INTERVAL_MS; stale.sample(46.0 + rng.nextGaussian() * 0.3, t); }
+        assertTrue(stale.active());
+        t += Governor.HeatTracker.STALE_MS;
+        stale.sample(43.0, t);
+        assertFalse("stale hot episode without >= HOT_C readings must clear HEAT", stale.active());
+
+        // 4. Can re-trigger and reset across multiple heat/cool cycles.
+        Governor.HeatTracker cycle = new Governor.HeatTracker();
+        t = 100_000L;
+        for (int i = 0; i < 30; i++) { t += Governor.HeatTracker.SAMPLE_INTERVAL_MS; cycle.sample(34.0 + rng.nextGaussian() * 0.3, t); }
+        for (int i = 0; i < 30 && !cycle.active(); i++) { t += Governor.HeatTracker.SAMPLE_INTERVAL_MS; cycle.sample(46.0 + rng.nextGaussian() * 0.3, t); }
+        assertTrue("first heat cycle must latch", cycle.active());
+        for (int i = 0; i < 40; i++) { t += Governor.HeatTracker.SAMPLE_INTERVAL_MS; cycle.sample(34.0 + rng.nextGaussian() * 0.3, t); }
+        assertFalse("first cool cycle must reset", cycle.active());
+        for (int i = 0; i < 40 && !cycle.active(); i++) { t += Governor.HeatTracker.SAMPLE_INTERVAL_MS; cycle.sample(47.0 + rng.nextGaussian() * 0.3, t); }
+        assertTrue("second heat cycle must latch again", cycle.active());
+        t += Governor.HeatTracker.SAMPLE_INTERVAL_MS;
+        cycle.sample(41.0, t);
+        assertFalse("second cool cycle must reset again", cycle.active());
     }
 }

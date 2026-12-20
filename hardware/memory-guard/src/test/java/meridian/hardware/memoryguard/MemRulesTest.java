@@ -66,4 +66,11 @@ public class MemRulesTest {
         assertEquals(0L, MemRules.recreateDelayMs(State.NORMAL));
         assertEquals(3000L, MemRules.recreateDelayMs(State.CRITICAL));
     }
+
+    @Test public void invalidReadingsDoNotWedgeEffectiveState() {
+        assertEquals(State.CRITICAL, MemRules.effective(true, State.CRITICAL, State.NORMAL, State.NORMAL));
+        assertEquals(State.NORMAL, MemRules.effective(false, State.CRITICAL, State.LOW, State.NORMAL));
+        assertEquals(State.LOW, MemRules.effective(false, State.CRITICAL, State.CRITICAL, State.LOW));
+        assertEquals(State.NORMAL, MemRules.effective(false, null, null, null));
+    }
 }

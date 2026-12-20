@@ -56,16 +56,16 @@ public final class CoreGovernor {
         p.bigCores = Math.max(2, Math.round(Runtime.getRuntime().availableProcessors() * 0.4f));
         p.memState = MemoryGovernor.state();
         trend(c, p);
-        p.heatShift = heatShiftActive;
+        p.heatShift = HEAT.active();
         G.phone(p);
     }
 
     /* a lasting shift, not a spike (kernel/detector: EWMA baseline and two-sided CUSUM, one signal per shift): the phone's
        heat and what other apps take, written to the Journal so a slow change is seen before it becomes a problem */
-    private static final meridian.kernel.detector.Detector HEAT = new meridian.kernel.detector.Detector(), OTHERS = new meridian.kernel.detector.Detector();
+    private static final Governor.HeatTracker HEAT = new Governor.HeatTracker();
+    private static final meridian.kernel.detector.Detector OTHERS = new meridian.kernel.detector.Detector();
     private static volatile String trend = "";
-    private static volatile boolean heatShiftActive;
-    private static long lastTrendAt;
+    private static long lastOthersAt;
     /** acts on leases the Governor decided to pause (e.g. CoreApp stops an idle model port via stop-port); return false if busy so nothing is killed half-way */
     public interface PauseHandler { boolean pause(Context c, Governor.Lease lease); }
     private static volatile PauseHandler pauseHandler;
@@ -73,12 +73,11 @@ public final class CoreGovernor {
     public static String trend() { return trend; }
     private static synchronized void trend(Context c, Governor.Phone p) {
         long now = System.currentTimeMillis();
-        if (now - lastTrendAt < 15_000L) return;   /* one sample per 15 s at most, however often the Governor is asked */
-        lastTrendAt = now;
-        int h = p.tempC > 0 ? HEAT.add(p.tempC) : 0, o = p.ramTotalMb > 0 ? OTHERS.add(p.ramUsedByOthersMb) : 0;
-        if (h > 0) heatShiftActive = true;
-        else if (h < 0 || (p.tempC > 0 && p.tempC <= Governor.HOT_C - 3.0)) heatShiftActive = false;
+        int h = HEAT.sample(p.tempC, now);
         if (h != 0) note(c, "heat", (h > 0 ? "The phone has been getting warmer and stays warmer: " : "The phone has cooled down and stays cooler: ") + String.format(java.util.Locale.ROOT, "%.0f °C (it was about %.0f °C)", p.tempC, HEAT.mean()));
+        if (now - lastOthersAt < Governor.HeatTracker.SAMPLE_INTERVAL_MS) return;   /* one sample per 15 s at most, however often the Governor is asked */
+        lastOthersAt = now;
+        int o = p.ramTotalMb > 0 ? OTHERS.add(p.ramUsedByOthersMb) : 0;
         if (o != 0) note(c, "other-apps", (o > 0 ? "Other apps take more memory and keep it: " : "Other apps take less memory now: ") + (p.ramUsedByOthersMb / 1024) + " GB (it was about " + Math.round(OTHERS.mean() / 1024) + " GB)");
     }
     private static void note(Context c, String what, String words) {
@@ -119,6 +118,8 @@ public final class CoreGovernor {
         List<Governor.Lease> shed = G.shed(now);
         if (!shed.isEmpty()) {
             applyPauses(c, shed, now);
+            com.meridian.core.pulse.CoreBoard.poke(c, "hardware/memory-guard");
+        } else if (!G.tick(now).isEmpty()) {
             com.meridian.core.pulse.CoreBoard.poke(c, "hardware/memory-guard");
         }
         return shed;

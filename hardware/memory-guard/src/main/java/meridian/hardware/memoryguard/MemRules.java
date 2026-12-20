@@ -48,6 +48,13 @@ public final class MemRules {
         return w.ordinal() >= c.ordinal() ? w : c;
     }
 
+    /** Effective memory state: when memory readings are not valid, stale system/process states do not wedge recovery; only an active Android trim signal still applies until its TTL expires. */
+    public static State effective(boolean valid, State system, State process, State trim) {
+        State t = trim == null ? State.NORMAL : trim;
+        if (!valid) return t;
+        return worst(system == null ? State.NORMAL : system, process == null ? State.NORMAL : process, t);
+    }
+
     /** the kB number of a /proc/meminfo line ("MemAvailable:   123456 kB"); -1 when the line is malformed or negative */
     public static long parseKb(String line) {
         int i = line == null ? -1 : line.indexOf(':');

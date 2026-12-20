@@ -16,4 +16,14 @@ public class DetectorTest {
         for (int i = 0; i < 40; i++) if (d.add(46 + n.nextGaussian() * 0.5) == 1) up++;
         assertTrue("shift seen", up >= 1);
     }
+
+    /** after heating to 46 °C, a sustained cooling step back to 38 °C emits a downward shift (-1) */
+    @Test public void aSustainedCoolingShiftSignalsDown() {
+        Detector d = new Detector();
+        Random n = new Random(7);
+        for (int i = 0; i < 60; i++) d.add(46 + n.nextGaussian() * 0.4);
+        int down = 0;
+        for (int i = 0; i < 40; i++) if (d.add(38 + n.nextGaussian() * 0.4) == -1) down++;
+        assertTrue("cooling shift seen", down >= 1);
+    }
 }

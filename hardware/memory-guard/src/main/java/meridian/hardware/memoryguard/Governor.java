@@ -26,7 +26,7 @@ import meridian.checks.pulse.Fact;
 public final class Governor {
 
     public static final double RAM_SHARE = 0.85;
-    public static final double HOT_C = 45.0, CRITICAL_C = 52.0;
+    public static final double HOT_C = 45.0, COOL_C = HOT_C - 3.0, CRITICAL_C = 52.0;
     public static final int LOW_BATTERY = 15;
     /** cooldown before retrying to shed a pausable lease that could not stop yet (e.g. actively streaming) */
     public static final long SHED_COOLDOWN_MS = 60_000L;
@@ -68,6 +68,63 @@ public final class Governor {
         public MemRules.State memState = MemRules.State.NORMAL;
         /** true while kernel/detector HEAT sees a lasting upward thermal shift */
         public boolean heatShift;
+    }
+
+    /**
+     * Tracks sustained thermal shifts (kernel/detector HEAT) for the Governor without Android dependencies.
+     * Enforces one detector sample per {@link #SAMPLE_INTERVAL_MS}, latches only above {@link #COOL_C},
+     * and resets when temperature cools to or below {@link #COOL_C}, when the detector signals a downward
+     * cooling shift, when temperature readings are missing for {@link #MAX_MISSING_SAMPLES} intervals, or
+     * when no hot reading (>= {@link #HOT_C}) has been seen for {@link #STALE_MS}.
+     */
+    public static final class HeatTracker {
+        public static final long SAMPLE_INTERVAL_MS = 15_000L;
+        public static final int MAX_MISSING_SAMPLES = 3;
+        public static final long STALE_MS = 5 * 60_000L;
+
+        private final meridian.kernel.detector.Detector detector;
+        private boolean active;
+        private long lastSampleAt = Long.MIN_VALUE;
+        private long lastHotAt = Long.MIN_VALUE;
+        private int missing;
+
+        public HeatTracker() { this(new meridian.kernel.detector.Detector()); }
+        public HeatTracker(meridian.kernel.detector.Detector detector) {
+            this.detector = detector == null ? new meridian.kernel.detector.Detector() : detector;
+        }
+
+        /** Feeds a temperature reading at {@code now} (ms). Returns the detector's shift signal (+1 up, -1 down, 0 none). */
+        public synchronized int sample(double tempC, long now) {
+            if (tempC > 0 && tempC <= COOL_C) {
+                active = false;
+                missing = 0;
+            } else if (active && lastHotAt != Long.MIN_VALUE && now - lastHotAt >= STALE_MS) {
+                active = false;
+            }
+            if (tempC >= HOT_C) {
+                lastHotAt = now;
+                missing = 0;
+            }
+            if (lastSampleAt != Long.MIN_VALUE && now - lastSampleAt < SAMPLE_INTERVAL_MS) return 0;
+            lastSampleAt = now;
+            if (tempC <= 0) {
+                missing++;
+                if (missing >= MAX_MISSING_SAMPLES) active = false;
+                return 0;
+            }
+            missing = 0;
+            int h = detector.add(tempC);
+            if (h > 0 && tempC > COOL_C) {
+                active = true;
+                lastHotAt = now;
+            } else if (h < 0 || tempC <= COOL_C) {
+                active = false;
+            }
+            return h;
+        }
+
+        public synchronized boolean active() { return active; }
+        public synchronized double mean() { return detector.mean(); }
     }
 
     /** one job holding (or waiting for) its share */

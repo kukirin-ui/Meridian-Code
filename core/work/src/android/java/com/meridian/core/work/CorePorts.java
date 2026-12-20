@@ -109,9 +109,11 @@ public final class CorePorts {
 
     /** stops what runs on one port (engine/stop-port: that port's server and nothing else) */
     public static String stop(Context c, int port) throws Exception {
-        WorkService.WakeGate g = WorkService.GATE;
-        if (g != null) g.ended(c, port);
         String e = TermuxRunner.fire(c, "sh \"${MERIDIAN_ENGINE:-$HOME/.meridian/engine}/stop-port/script/stop.sh\" " + port, null);
+        if (e == null) {
+            WorkService.WakeGate g = WorkService.GATE;
+            if (g != null) g.ended(c, port);
+        }
         return e == null ? new JSONObject().put("ok", true).put("note", "stop sent to " + port).toString() : new JSONObject().put("ok", false).put("why", e).toString();
     }
 

@@ -228,7 +228,10 @@ public final class MemoryGovernor {
     }
 
     private static void sampleFailed() {
-        synchronized (MemoryGovernor.class) { failed++; healthy = 0; if (failed >= MAX_FAILED_SAMPLES) valid = false; }
+        synchronized (MemoryGovernor.class) {
+            failed++; healthy = 0;
+            if (failed >= MAX_FAILED_SAMPLES) { valid = false; systemState = State.NORMAL; processState = State.NORMAL; }
+        }
         evaluate("readings unavailable (" + failed + ")");
         if (!valid) beat(false, "no readings", "Core cannot read the phone's memory (" + failed + " readings in a row failed)");
     }
@@ -237,7 +240,7 @@ public final class MemoryGovernor {
         boolean changed = false; State prev = State.NORMAL, now;
         synchronized (MemoryGovernor.class) {
             if (trimState != State.NORMAL && (trimExpired() || healthy >= HEALTHY_SAMPLES_FOR_TRIM_RESET)) { trimState = State.NORMAL; trimUntil = 0; healthy = 0; }
-            now = MemRules.worst(systemState, processState, trimState);
+            now = MemRules.effective(valid, systemState, processState, trimState);
             reason = now == State.NORMAL ? why : trimState == now ? "Android asked to trim (" + why + ")"
                 : systemState == now ? "phone memory low (" + String.format(Locale.US, "%.1f", availPct) + "% free)" : "Core uses " + pssMb + " MB";
             if (now != effective) { prev = effective; effective = now; changed = true; }
@@ -249,10 +252,8 @@ public final class MemoryGovernor {
         notifyPage();
         final Listener l = listener; final State to = now, from = prev; final String r = reason;
         if (l != null) MAIN.post(() -> { if (listener == l) try { l.onMemoryState(to, from, r); } catch (Throwable t) { Log.w(TAG, "listener failed", t); } });
-        if (to != State.NORMAL) {
-            final Context c = ctx; ScheduledExecutorService e = exec;
-            if (c != null) { Runnable r2 = () -> { try { CoreGovernor.reconcile(c); } catch (Throwable t) { Log.w(TAG, "governor reconcile failed", t); } }; if (e != null && Looper.myLooper() == Looper.getMainLooper()) e.execute(r2); else r2.run(); }
-        }
+        final Context c = ctx; ScheduledExecutorService e = exec;
+        if (c != null) { Runnable r2 = () -> { try { CoreGovernor.reconcile(c); } catch (Throwable t) { Log.w(TAG, "governor reconcile failed", t); } }; if (e != null && Looper.myLooper() == Looper.getMainLooper()) e.execute(r2); else r2.run(); }
         long every = to == State.NORMAL ? NORMAL_INTERVAL_SEC : ELEVATED_INTERVAL_SEC;
         if (every != intervalSec) schedule(every, every);
     }
