@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 package com.meridian.core.elevation.crypto;
 
 /** SPAKE2 roles. ADB pairing clients are always {@link #Alice}. */

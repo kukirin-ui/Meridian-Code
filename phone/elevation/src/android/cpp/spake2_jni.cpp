@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Thin JNI binding over BoringSSL's SPAKE2 (the same implementation adbd uses
 // for "Pair device with pairing code"). Keeps the pairing path free of LGPL code.
 #include <jni.h>
