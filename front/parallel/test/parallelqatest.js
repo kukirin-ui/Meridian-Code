@@ -16,7 +16,7 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
   let r = await run("media.disc");
   ok(r.ok && /Disc painted \(96x96, .* KB PNG\) and the picture check passed; no model/.test(r.said), "media.disc: the ready picture paints and passes the picture check", JSON.stringify(r));
   r = await run("media.colour");
-  ok(r.ok && /fails "a green disc" as expected \(colour green is named but not in the ops\)/.test(r.said), "media.colour: a named colour passes, a missing one fails (both expected)", JSON.stringify(r));
+  ok(r.ok && /fails "a green disc" as expected \(colour green is named but not painted\)/.test(r.said), "media.colour: a named colour passes, a missing one fails (both expected)", JSON.stringify(r));
 
   /* Diagnose of a pasted error on the assembled page: dgRecheck read the fix ladder of a diagnosis (kind mbd), which has
      none, and threw before anything was painted. Self-Test found it in a browser; the report itself is checked there (this

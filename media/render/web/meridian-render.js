@@ -568,10 +568,10 @@
     if (name === "white") return s < 0.14 && v >= 0.85;
     if (name === "gray") return s < 0.16 && v >= 0.16 && v < 0.85;
     if (name === "red") return (h < 16 || h >= 342) && s >= 0.30 && v >= 0.18;
-    if (name === "brown") return h >= 12 && h < 46 && s >= 0.20 && v >= 0.12 && v < 0.62;
-    if (name === "orange") return h >= 15 && h < 46 && s >= 0.30 && v >= 0.55;
-    if (name === "copper") return h >= 14 && h < 46 && s >= 0.30 && v >= 0.35;
-    if (name === "yellow") return h >= 46 && h < 72 && s >= 0.25 && v >= 0.40;
+    if (name === "brown") return h >= 12 && h < 42 && s >= 0.20 && v >= 0.12 && v < 0.62;
+    if (name === "orange") return h >= 15 && h < 42 && s >= 0.30 && v >= 0.55;
+    if (name === "copper") return h >= 14 && h < 42 && s >= 0.30 && v >= 0.35;
+    if (name === "yellow") return h >= 42 && h < 72 && s >= 0.25 && v >= 0.40;
     if (name === "green") return h >= 72 && h < 168 && s >= 0.20 && v >= 0.16;
     if (name === "blue") return h >= 168 && h < 258 && s >= 0.20 && v >= 0.16;
     if (name === "purple") return h >= 258 && h < 312 && s >= 0.20 && v >= 0.16;

@@ -252,6 +252,16 @@ ok(!badHz.ok && /Hz/.test(badHz.why), "tone frequency differs");
 
   const hrCountFail = R.checkAgainst("nacrtaj cetiri kruga", threeDiscsScene, threeDiscsPic);
   ok(!hrCountFail.ok && /4/.test(hrCountFail.why), "Croatian cetiri kruga fails with only 3 discs", hrCountFail.why);
+  /* A golden-yellow sun [250, 200, 40] has hue 45.7 degrees: it is yellow, not orange (agent/coder familytest paints it). */
+  const goldScene = { w: 32, h: 32, bg: [12, 12, 14], ops: [{ op: "disc", x: 16, y: 16, r: 10, fill: [250, 200, 40] }] };
+  const goldPic = R.render(goldScene);
+  const goldYellow = R.checkAgainst("a yellow sun", goldScene, goldPic);
+  ok(goldYellow.ok, "golden-yellow [250, 200, 40] passes as yellow", goldYellow.why);
+  const goldOrange = R.checkAgainst("an orange disc", goldScene, goldPic);
+  ok(!goldOrange.ok && /orange/.test(goldOrange.why), "golden-yellow [250, 200, 40] is not orange", goldOrange.why);
+  const realOrange = { w: 32, h: 32, bg: [12, 12, 14], ops: [{ op: "disc", x: 16, y: 16, r: 10, fill: [240, 140, 30] }] };
+  const realOrangeYellow = R.checkAgainst("a yellow disc", realOrange, R.render(realOrange));
+  ok(!realOrangeYellow.ok, "orange [240, 140, 30] is not yellow", realOrangeYellow.why);
 }
 
 if (fails) process.exit(1);

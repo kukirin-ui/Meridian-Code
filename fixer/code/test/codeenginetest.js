@@ -154,7 +154,7 @@ if (need("go", "the Go cases") && goBuilds()) {
   const P = E.plan("go"), g = [{ path: "go.mod", text: "module app\n\ngo 1.21\n" }, { path: "main.go", text: "package main\n\nimport \"fmt\"\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Abs(x int) int {\n\tif x < 0 {\n\t\treturn -x\n\t}\n\treturn x\n}\n\nfunc main() {\n\tfmt.Println(Add(1, 2))\n}\n" },
     { path: "main_test.go", text: "package main\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 || Abs(4) != 4 {\n\t\tt.Fatal(\"x\")\n\t}\n}\n" }];
   let r = sh(g, P.cov); const cv = E.coverage("go", r, g);
-  ok(cv.pct === 75 && cv.files[0].missed[0] === 10, "Go coverage from the cover profile: the untested branch is missed, func main does not count", JSON.stringify(cv) + r.err);
+  ok(cv.pct === 75 && cv.files[0].missed.length > 0 && cv.files[0].missed.every((n) => n >= 10 && n <= 12) && cv.files[0].missed.some((n) => n === 11), "Go coverage from the cover profile: the untested branch (if x < 0, lines 10-12) is missed, func main does not count", JSON.stringify(cv) + r.err);
   r = sh([g[0], { path: "main.go", text: g[1].text.replace("fmt.Println(Add(1, 2))", "fmt.Printf(\"%d\\n\", \"x\")") }, g[2]], P.strict);
   ok(!r.ok && /main\.go:\d+:\d+: fmt\.Printf format %d/.test(r.out + r.err), "Go strict: go vet finds the wrong format verb", r.err);
 }
