@@ -13,8 +13,9 @@
       when it started cooler), and marks a test throttled when the big cores' cap dropped below the cap at the start.
    4. Score: seconds for a typical turn, 800 tokens read + 256 written (800/pp + 256/tg, docs/claude_handoff_v1.md), the mean
       of an empty chat and one with 2048 tokens in it (3.0.32: llama-bench -d 0,2048).
-   5. The winner is written to that model's settings (Tweaks › llama.cpp) with Undo. KV cache type is never lowered;
-      context only grows, to the largest that fits free RAM.
+   5. The winner is written to that model's settings (Tweaks › llama.cpp) with Undo. The KV cache type is lowered to q8_0
+      only when the Fit says the model is tight in free RAM at f16 (kvFor), with flash attention allowed and the owner's
+      own type unset; context only grows, to the largest that fits free RAM.
    Method from llama.cpp's llama-bench (MIT; -o jsonl, -C masks), thread rules seen in Ollama (performance cores, PR
    #6264) and PocketPal (src/utils/deviceCapabilities.ts). */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
@@ -107,11 +108,26 @@ MeridianPage.provide("bench.autotune", function () { return window.MeridianAutoT
     var env = {}; Object.keys(p.env || {}).forEach(function (k) { env[k] = val(p.env[k]); });
     return { set: c, env: env, why: why };
   }
+  /* the Fit's need for a context and KV cache type against 85% of the RAM free now (d.memAvail, KiB); null when either is not known */
+  function fitsFree(m, d, c, ctk) {
+    if (typeof fitEstimate !== "function" || !d || !d.memAvail) return null;
+    var need = fitEstimate(m, c, ctk || "f16").need;
+    return isFinite(need) ? need <= d.memAvail * 1024 * 0.85 : null;
+  }
   function fitCtx(m, d, tu) {
     if (typeof fitEstimate !== "function" || !d.memAvail) return 0;
-    var avail = d.memAvail * 1024, cap = (m.meta && m.meta.trainCtx) || 32768, best = 0;
-    CTX_STEPS.forEach(function (c) { if (c <= cap && fitEstimate(m, c, tu.ctk || "f16").need <= avail * 0.85) best = c; });
+    var cap = (m.meta && m.meta.trainCtx) || 32768, best = 0;
+    CTX_STEPS.forEach(function (c) { if (c <= cap && fitsFree(m, d, c, tu.ctk) === true) best = c; });
     return best > (tu.ctx || 0) ? best : 0;
+  }
+  /* RAM tight: the model at its context does not fit free RAM with an f16 KV cache (the fitCtx check), so the cache is
+     halved to q8_0. Only when the owner left the KV cache type unset, and never with flash attention off: llama.cpp
+     quantizes the V cache only with flash attention (-ctv needs -fa; meshOpts turns -fa on for it). Not tight, not
+     known, or flash attention off: null, the cache stays as it is (f16). */
+  function kvFor(m, d, tu) {
+    if (m && m.tune && m.tune.ctk) return null;
+    if (!tu || tu.fa === "off") return null;
+    return fitsFree(m, d, tu.ctx || 8192, "f16") === false ? "q8_0" : null;
   }
 
   /* ---------------------------------------------------------------- llama-bench */
@@ -445,12 +461,13 @@ MeridianPage.provide("bench.autotune", function () { return window.MeridianAutoT
     ["b", "poll", "prio", "cpustrict", "ncmoe", "mmap"].forEach(function (k) { if (set[k] === "" || set[k] == null) delete set[k]; });
     if (s.backend === "hybrid") set.ngl = nglOf(m, s); else if (s.backend === "gpu" || s.backend === "gpu-ffn" || s.backend === "gpu-attn") set.ngl = 99;
     if (s.sme) set.sme = s.sme;
-    var cx = d ? fitCtx(m, d, meshTuneFor(m)) : 0; if (cx) set.ctx = cx;
+    var tn = meshTuneFor(m), kv = d ? kvFor(m, d, { ctx: tn.ctx, fa: set.fa }) : null; if (kv) set.ctk = kv;
+    var cx = d ? fitCtx(m, d, { ctx: tn.ctx, ctk: kv || tn.ctk }) : 0; if (cx) set.ctx = cx;
     keepUndo(m); write(m, set, c.env);
     var gain = nb ? Math.round((score(nb) / score(c.r) - 1) * 100) : 0;
     store().last[m.id] = { at: Date.now(), label: label(s), side: s.backend === "cpu" ? "CPU" : s.backend === "hybrid" ? "CPU+GPU" : "GPU", bin: s.bin || "", pp: c.r.pp, tg: c.r.tg, base: nb ? { pp: nb.pp, tg: nb.tg } : null, hot: !!c.r.hot, ctx: cx || 0, tests: ST.tests.length, full: ST.full };
     saveX(); ST.run = false;
-    say("Applied to " + m.name + ": " + label(s) + (cx ? " · context " + cx : "") + ". " + c.r.tg.toFixed(1) + " t/s writing, " + Math.round(c.r.pp) + " t/s reading"
+    say("Applied to " + m.name + ": " + label(s) + (kv ? " · KV cache " + kv + " (RAM is tight)" : "") + (cx ? " · context " + cx : "") + ". " + c.r.tg.toFixed(1) + " t/s writing, " + Math.round(c.r.pp) + " t/s reading"
       + (nb ? " (was " + nb.tg.toFixed(1) + " / " + Math.round(nb.pp) + ", a typical turn " + gain + "% " + (gain >= 0 ? "faster" : "slower") + ")" : "") + ". Undo puts the earlier settings back. Load the model again to use it.", repaint);
   }
 
@@ -533,6 +550,6 @@ MeridianPage.provide("bench.autotune", function () { return window.MeridianAutoT
       + ".at-c>div{display:grid;gap:2px;min-width:0}.at-c small{opacity:.7;font-size:11px;overflow-wrap:anywhere}.at-c span{font-size:12px;font-variant-numeric:tabular-nums}.at-c .btn{flex:none}";
     (document.head || document.documentElement).appendChild(st);
   }
-  W.MeridianAutoTune = { DETECT: DETECT, parseDetect: parseDetect, clusters: clusters, groups: groups, mask: mask, match: match, resolve: resolve, fitCtx: fitCtx, args: args, script: script,
+  W.MeridianAutoTune = { DETECT: DETECT, parseDetect: parseDetect, clusters: clusters, groups: groups, mask: mask, match: match, resolve: resolve, fitCtx: fitCtx, kvFor: kvFor, args: args, script: script,
     parseOne: parseOne, measureState: measureState, rank: rank, score: score, placements: placements, grid: grid, more: more, start: start, stop: stop, undo: undo, card: card, wire: wire, use: use, label: label, binLine: binLine, state: function () { return ST; } };
 })(window);

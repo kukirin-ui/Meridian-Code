@@ -24,3 +24,5 @@ What this station must always and never do, and what checks each rule.
 4. Model Lab's Index and Speed results each have Share score card: the run's own record becomes a picture (media/score-card)
    shared through Android's share sheet.  
    Checked by: node tools/check/test_stations.js media/score-card (scorecardtest.js)
+5. Auto-tweak lowers a model's KV cache to q8_0 only when the Fit says it is tight in free RAM at f16 (the fitCtx check, 85% of MemAvailable), never with flash attention off and never over the owner's own KV cache type  
+   Checked by: node tools/check/test_stations.js engine/bench-runner (kvtighttest.js)
