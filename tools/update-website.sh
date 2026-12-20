@@ -90,11 +90,11 @@ PYREQUEST
 if gh api -X PUT "repos/$SITE_REPO/contents/$PAGE" --input "$RESPONSE" > "$TMP/api-response.json"; then
   COMMIT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"]["sha"])' "$TMP/api-response.json")
   [ -n "$COMMIT" ] || { echo "GitHub did not confirm the website commit." >&2; exit 1; }
-  echo "Website source updated: $SITE_REPO/$PAGE ($COMMIT)"
+  echo "Website source updated: $SITE_REPO/$PAGE ($COMMIT), saved through the API"
 else
   echo "GitHub's API refused $PAGE; sending it as a git commit instead." >&2
   git_put "$PAGE" "$TMP/whatsnew.html" "Meridian $VERSION release notes" || { echo "What's New could not be written to $SITE_REPO." >&2; exit 1; }
-  echo "Website source updated: $SITE_REPO/$PAGE (git)"
+  echo "Website source updated: $SITE_REPO/$PAGE, saved through git"
 fi
 
 # The home page: its "New in" button names this release and opens What's New at the top (tools/whatsnew.py --home).
@@ -123,8 +123,23 @@ json.dump({"message": "Meridian " + version + ": the home page names the newest 
            "content": base64.b64encode(open(page, "rb").read()).decode("ascii"),
            "sha": json.load(open(meta, encoding="utf-8"))["sha"], "branch": branch}, open(out, "w", encoding="utf-8"), separators=(",", ":"))
 PYHOMEPUT
-    if gh api -X PUT "repos/$SITE_REPO/contents/index.html" --input "$TMP/home-put.json" >/dev/null || git_put index.html "$TMP/index.html" "Meridian $VERSION: the home page names the newest release"; then
-      echo "Home page updated: New in $VERSION"
+    # The home page is over 6 MB, so its PUT body is over 8 MB of base64 JSON in one request (What's New: under 100 KB).
+    # GitHub's contents API supports files fully only up to 1 MB (docs.github.com/en/rest/repos/contents), and those
+    # oversized PUTs failed with varying errors (HTTP 400 on 4.0.4, HTTP 401 on 4.0.5) while every small call with the
+    # same token passed. A body over 1 MB therefore goes straight up as a git commit; a smaller one tries the API first.
+    HOME_PUT_BYTES=$(wc -c < "$TMP/home-put.json")
+    HOME_SAVED=
+    if [ "$HOME_PUT_BYTES" -le 1048576 ]; then
+      if gh api -X PUT "repos/$SITE_REPO/contents/index.html" --input "$TMP/home-put.json" >/dev/null; then HOME_SAVED="the API"
+      else echo "GitHub's API refused index.html; sending it as a git commit instead." >&2; fi
+    else
+      echo "index.html request is $HOME_PUT_BYTES bytes, over the contents API's 1 MB; sending it as a git commit." >&2
+    fi
+    if [ -z "$HOME_SAVED" ] && git_put index.html "$TMP/index.html" "Meridian $VERSION: the home page names the newest release"; then
+      HOME_SAVED=git
+    fi
+    if [ -n "$HOME_SAVED" ]; then
+      echo "Home page updated: New in $VERSION, saved through $HOME_SAVED"
     else echo "WARNING: the home page was not updated (What's New was)." >&2; fi
   fi
 else
