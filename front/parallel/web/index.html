@@ -110,6 +110,11 @@
   header .iconbtn { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
   header .iconbtn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; }
   header .ghost.on { color: var(--accent); border-color: var(--accent); }
+  header #link.lnk2 { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 2px 10px; line-height: 1.15; font-size: 0.7rem; }
+  header #link.lnk2 > span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  header #link.lnk2 b { font-weight: 600; color: var(--muted); }
+  header #link.lnk2 .mshell-dot { display: inline-block; width: 7px; height: 7px; }
+  header #link.lnk2 .mshell-dot.warn { background: var(--pm-warn, #ffb347); box-shadow: 0 0 6px var(--pm-warn, #ffb347); }
   .ghost { background: transparent; border: 1px solid var(--accent-border); color: var(--accent); }
   .ghost.danger, .btn.danger { color: var(--bad); border-color: var(--bad); }
   .win .ghost { background: var(--field); color: var(--fg); border: 1px solid var(--accent-strong); font-weight: 650; border-radius: 16px; box-shadow: inset 0 1px 0 rgba(243,234,215,.14); }
@@ -1385,7 +1390,7 @@ const LANGS = [["en","English"]];   /* English only for now */
 const I18N = {
 en: {
 navHome:"Dashboard",navBuild:"Build",navDiag:"Fixer",navLabs:"Labs",navMedia:"Media",navCoder:"Coder",titleDiag:"Fixer",navPlan:"Plan",navTermux:"Termux",
-connect:"Connect",disconnect:"Disconnect",connected:"Connected",allowTermux:"Allow Termux",noTermux:"No Termux",notConnected:"Not connected",
+connect:"Connect",disconnect:"Disconnect",connected:"Connected",linkTermux:"Termux",linkCore:"Core",linkOn:"on",linkOff:"off",linkAllow:"no permission",linkSetup:"not set up",linkMissing:"not installed",allowTermux:"Allow Termux",noTermux:"No Termux",notConnected:"Not connected",
 settingsAria:"Settings",commandPh:"Query the terminal or enter a command...",run:"Run",
 work:"Work",library:"Library",files:"Files",console:"Console",doctor:"Doctor",commands:"Commands",links:"Links",setup:"Setup",linuxPc:"Linux distro",
 titleFinder:"Finder",titleConsole:"Console",titleSetup:"Setup",titleBuild:"Build",titlePlan:"Plan",titleSettings:"Settings",titleDoctor:"Doctor",titleCommands:"Commands",titleLinks:"Links",titleAbout:"About",titleSupport:"Support",titleEnvironment:"Environment",titleHome:"Dashboard",titleLinux:"Linux distro",contactSupport:"Contact Support",cpu:"CPU",gpu:"GPU",battery:"Battery",memory:"Memory",settings:"Settings",storage:"Storage",network:"Network",connectTermux:"Connect Termux",connectTermuxBody:"Install F-Droid, then Termux from F-Droid, not Play. Open Setup and follow it. When this line says Connected, Setup moves to the end of Termux.",look:"Look",theme:"Theme",themeSystem:"System",themeDark:"Dark",themeLight:"Light",themeOled:"OLED",accent:"Accent",feel:"Feel",consoleFont:"Console font",keepAwake:"Keep awake while a job runs",haptics:"Haptics",on:"On",off:"Off",motion:"Motion",motionSystem:"System",motionOff:"Off",motionOn:"On",motionTestOn:"Motion is on — this bar just faded in.",motionTestOff:"Motion is off: the background stands still.",language:"Language",shortcuts:"Keyboard shortcuts",
@@ -3965,7 +3970,7 @@ function render() {
     b.setAttribute("aria-current", inMore ? "page" : "false");
   });
   const line = document.getElementById("bondline");
-  line.textContent = bond === "termux" ? t("connected") : bond === "ask" ? t("allowTermux") : bond === "setup" ? t("notConnected") : bond === "missing" ? t("noTermux") : t("notConnected");
+  line.textContent = linkWords().sentence;
   applyZoom();
   bind();
   paintChrome();
@@ -4465,9 +4470,16 @@ function bind() {
   };
   const link = document.getElementById("link");
   if (link) {
-    /* 2.5.0 family shell: the same Connect / Connected status as every app (a dot and the state); a tap still links or unlinks */
-    link.innerHTML = '<i class="mshell-dot' + (bond === "termux" ? ' on' : '') + '" style="display:inline-block;margin-right:6px;vertical-align:middle"></i>' + esc(bond === "termux" ? t("connected") : t("connect"));
-    link.setAttribute("aria-label", bond === "termux" ? t("connected") + ", " + t("disconnect") : t("connect"));
+    /* CLAUDE2-TASKS-7: the badge names what is connected, never one word for everything. Termux's link is Parallel's own
+       (bond: Parallel can run commands in Termux), Core's is MeridianWork.available(). A tap still links or unlinks Termux.
+       The console's "history" link (what you type in Termux itself shows up in Parallel) is a third thing and stays in the
+       console. */
+    const tw = linkWords();
+    link.classList.add("lnk2");
+    link.innerHTML = '<span><i class="mshell-dot' + (bond === "termux" ? ' on' : bond === "ask" || bond === "setup" ? ' warn' : '') + '"></i>' + esc(t("linkTermux")) + ' <b>' + esc(tw.termux) + '</b></span>'
+      + '<span><i class="mshell-dot' + (tw.coreOn ? ' on' : '') + '"></i>' + esc(t("linkCore")) + ' <b>' + esc(tw.core) + '</b></span>';
+    link.setAttribute("aria-label", tw.sentence + (bond === "termux" ? ". " + t("disconnect") + " Termux" : ". " + t("connect") + " Termux"));
+    link.title = tw.sentence;
     link.onclick = function () {
       if (bond === "termux") {
         jobCancelAll(); userOff = true; bond = "off"; render();   /* Disconnect ends Parallel's own jobs only */
@@ -4869,6 +4881,14 @@ const PJ_PENDING = "p-core-pending";
 const PAR_MAX = 4;
 const JOBS = [];
 let jobSeq = 0;
+/* the two links the header shows, each from its own source: Termux = bond (Parallel's link to Termux), Core =
+   MeridianWork.available() (the family's Core) */
+function linkWords() {
+  let coreOn = false; try { coreOn = !!window.MeridianWork && MeridianWork.available() === "1"; } catch (e) { coreOn = false; }
+  const termux = bond === "termux" ? t("linkOn") : bond === "ask" ? t("linkAllow") : bond === "setup" ? t("linkSetup") : bond === "missing" ? t("linkMissing") : t("linkOff");
+  const core = coreOn ? t("linkOn") : t("linkOff");
+  return { termux: termux, core: core, coreOn: coreOn, sentence: t("linkTermux") + " " + termux + ", " + t("linkCore") + " " + core };
+}
 function pjCore() { return !PJ.noCore && bond === "termux" && !!(window.MeridianWork && window.MeridianData) && MeridianWork.available() === "1"; }
 function pjRec(id) { try { const e = MeridianBus.read("tlm.work.parallel", id); return e ? e.data : null; } catch (e) { return null; } }   /* the tlm.work.parallel port */
 let pjWorkSub = false;
@@ -6316,11 +6336,11 @@ familyRunCheck();
     if (state.hook !== false || state.hide || typeof view === "undefined" || view !== "console" || bond !== "termux") return;
     var term = document.getElementById("term"); if (!term || !term.parentNode) return;
     var d = document.createElement("div"); d.id = "plink"; d.className = "plink";
-    d.innerHTML = '<div class="plwhy">Termux is not linked to Parallel yet. Once linked, commands you type in Termux show up here, and Parallel knows what is installed.</div>'
-      + '<div class="plbtns"><button class="btn" type="button" id="plinkgo">Link Termux</button><button class="ghost" type="button" id="plinkno">Not now</button></div>';
+    d.innerHTML = '<div class="plwhy">Parallel runs its commands in Termux. What you type in Termux itself is not shown here yet: link Termux\'s history and those commands show up here, and Parallel knows what is installed.</div>'
+      + '<div class="plbtns"><button class="btn" type="button" id="plinkgo">Link history</button><button class="ghost" type="button" id="plinkno">Not now</button></div>';
     term.parentNode.insertBefore(d, term);
     d.querySelector("#plinkgo").onclick = function () {
-      askRun("Link Termux", LINK_CMD, function (code) { if (Number(code) === 0) { state.hook = true; sync(true); } }, "Adds a small file in ~/.parallel and one line in ~/.bashrc. It only records the commands you type, in a file on this phone.");
+      askRun("Link Termux history", LINK_CMD, function (code) { if (Number(code) === 0) { state.hook = true; sync(true); } }, "Adds a small file in ~/.parallel and one line in ~/.bashrc. It only records the commands you type, in a file on this phone.");
     };
     d.querySelector("#plinkno").onclick = function () { state.hide = true; d.remove(); };
   }
