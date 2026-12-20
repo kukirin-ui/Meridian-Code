@@ -244,3 +244,7 @@ revoke and clear; six requests at once asked once; a restart forgets the grant.
   that group). If that is too many questions in daily use, the groups can be widened, never removed.
 - NullCloud's own Termux checks (its engine and model scans) now ask too (termux.job window).
 - Gaming's bridge has no job or write method and was not changed.
+
+
+## Shared open policy (GROK-E)
+AppsBridge.open (phone/apps) is the single native open boundary. It now enforces HTTP/HTTPS only via Links.allowsHttpOrHttps. No other app-specific scheme checks.

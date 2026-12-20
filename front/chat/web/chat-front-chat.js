@@ -18,6 +18,20 @@ function applyChrome(){
    place; nothing is sent by itself. */
 /* M4 "works without internet": the phone has no internet (or Meridian is kept offline) and the model on this phone is up,
    so Chat still answers */
+
+/* Port readiness for the composer and send path. Reuses MeridianPortWin.state / modelOf already observed by the page.
+   No second poller. Returns a user-facing reason string when a local turn cannot start, or null when ready (or online). */
+function portBlockReason() {
+  if (typeof X === "undefined" || X.choice !== "local") return null;
+  const PW = window.MeridianPage && MeridianPage.need ? MeridianPage.need("chat.portwin") : (window.MeridianPortWin || null);
+  if (!PW || typeof PW.state !== "function") return null;
+  const st = PW.state(MAIN_PORT) || {};
+  const m = typeof PW.modelOf === "function" ? PW.modelOf(MAIN_PORT) : null;
+  if (st.k === "busy") return "The model is still loading. Wait for it to finish, then send.";
+  if (st.k === "none" || !m) return "No model is loaded. Open Core's Models area (or Local models) and load one.";
+  if (st.k === "off" || st.k === "bad") return "The model service is not running. Start the port from Core / Setup, then try again.";
+  return null; // up or other ready states
+}
 function offlineReady() {
   let net = true;
   try { net = typeof navigator === "undefined" || navigator.onLine !== false; } catch (e) { net = true; }
@@ -280,6 +294,8 @@ function renderRoom() {
   const attRow = (pics.length ? '<div class="x-pics">' + pics.join("") + '</div>' : "") + (chips.length ? '<div class="x-atts">' + chips.join("") + '</div>' : "");
   /* N (2026-12-13): the pill message box. + on the left, the field, then the microphone and Send or Stop on the right.
      The project button sits on the line above; the voice wave shows inside the field while it listens. */
+  const block = portBlockReason();
+  if (block) h += '<div class="x-portblock" role="status" aria-live="polite">' + esc(block) + '</div>';
   h += '<div class="x-composer x-pillbox">' + attRow
     + (proj() ? '<div class="x-projrow"><button type="button" class="x-pill" id="xtools">' + esc(proj().name) + '</button></div>' : '')
     + '<div class="x-row"><button type="button" class="x-round" id="xplus" aria-label="Add">' + svg("plus") + '</button>'

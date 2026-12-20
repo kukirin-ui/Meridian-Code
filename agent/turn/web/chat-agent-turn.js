@@ -1344,6 +1344,11 @@ async function runProposed(cmd) {
 }
 async function doSend() {
   const text = (draft || "").trim();
+  /* Port readiness: reuse the page's observed state. Block and explain; do not dispatch a hanging turn. */
+  if (typeof portBlockReason === "function") {
+    const reason = portBlockReason();
+    if (reason) { toast(reason); return; }
+  }
   /* 2026-11-13: family: apps / family: commands / core: status, and plain "not installed" / "not commandable yet" answers */
   const fam = (!busy && !pendingAtt.length && text && MeridianPage.need("shell.roster")) ? (function () { try { return MeridianPage.need("shell.roster").answer(text); } catch (e) { return null; } })() : null;
   if (fam) { sayHere(text, fam); return; }
