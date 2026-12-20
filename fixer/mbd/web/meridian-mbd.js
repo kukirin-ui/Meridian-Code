@@ -81,6 +81,7 @@
     aliases: { "pkg.node": "pkg.nodejs", "pkg.llama": "pkg.llama-cpp" },
     aliasTemplates: [
       { match: "code.{lang}.{cat}", map: { lang: "langalias" } },
+      { match: "code.{lang}",       map: { lang: "langalias" } },
       { match: "pkg.{name}", map: { name: "cmdpkg" } }          /* pkg.<command> -> pkg.<package> */
     ],
     /* Components created on demand. {name} captures one or more segments (shortest match in the middle, the rest at
@@ -97,6 +98,7 @@
       { match: "code.{lang}.memory",   p: 0.15, deps: [], label: "{lang} memory safety" },
       { match: "code.{lang}.lint",     p: 0.30, deps: [], label: "{lang} lint" },
       { match: "code.{lang}.security", p: 0.10, deps: [], label: "{lang} security" },
+      { match: "code.{lang}",          p: 0.15, deps: [], label: "{lang} user code" },
       { match: "app.{pkg}.crash",      p: 0.15, deps: [{ id: "resource.memory", exercised: false }], label: "app {pkg}" },
       /* a process: the command itself, the package that provides it, the libraries it links, Termux, memory */
       { match: "proc.run.sh",          p: 0.05, deps: ["project.runsh", { id: "resource.memory", exercised: false }], label: "the project's run.sh process" },
@@ -212,6 +214,11 @@
     userCodeKinds: ["crash", "resource"],
     locationWeight: 8,
     runtimePaths: ["/usr/lib/", "/files/usr/", "site-packages/", "dist-packages/", "node_modules/", "node:", "<"],
+    /* A runtime exception confirmed by structured diagnostic data (code or evidence.exception/errorType, never message
+       text) in a project file at a valid traceback line implicates code.<lang> with the same locationWeight used for
+       confirmed crash locations. */
+    userCodeExceptions: { codes: ["nameerror", "exception:nameerror", "py:nameerror", "error:nameerror"] },
+    systemPaths: ["/system/", "/apex/", "/proc/", "/vendor/", "/etc/"],
     /* observations from these sources are read-only checks (first-class probe evidence) whatever their kind says:
        Android's own network measurement, and the dependency-tree reader (dpkg -V, a linked library not on disk) */
     probeSources: ["android:net", "tree:dpkg-verify", "tree:ldpath"],
@@ -692,6 +699,9 @@
     function isWeak(source) { return weakPrefixes.some(function (pre) { return pre && source.indexOf(pre) === 0; }); }
     var kill = sd.externalKill || {}, killKinds = toSet(kill.kinds || []), killCodes = toSet((kill.codes || []).map(function (x) { return String(x).toLowerCase(); }));
     var userCodeKinds = toSet(sd.userCodeKinds || []);
+    var userCodeEx = sd.userCodeExceptions || {};
+    var userCodeExCodes = toSet((userCodeEx.codes || []).map(function (x) { return String(x).toLowerCase(); }));
+    var systemPaths = (sd.systemPaths || []).map(String);
     var sigill = sd.illegalInstruction || {}, sigillCodes = toSet((sigill.codes || []).map(function (x) { return String(x).toLowerCase(); }));
     var launcher = sd.launcher || {}, launcherFiles = toSet((launcher.files || []).map(String));
     var androidSources = toSet(sd.androidSources || []);
@@ -705,6 +715,35 @@
     function projectFile(f) {
       if (typeof f !== "string" || !f) return false;
       return !(sd.runtimePaths || []).some(function (part) { return f.indexOf(part) >= 0; });
+    }
+    function validLine(line) {
+      return typeof line === "number" && isFinite(line) && line >= 1 && Math.floor(line) === line;
+    }
+    function inProjectScope(f, ev) {
+      if (!projectFile(f)) return false;
+      if (/(^|\/)\.\.(\/|$)/.test(f)) return false;
+      if (systemPaths.some(function (part) { return f.indexOf(part) === 0 || f.indexOf(part) >= 0; })) return false;
+      if (ev && typeof ev === "object") {
+        if (ev.inProject === false) return false;
+        var root = typeof ev.projectRoot === "string" ? ev.projectRoot : (typeof cfg.projectRoot === "string" ? cfg.projectRoot : "");
+        if (root && /^\//.test(f)) {
+          var normRoot = root.replace(/\/+$/, "");
+          if (f !== normRoot && f.indexOf(normRoot + "/") !== 0) return false;
+        }
+      }
+      return true;
+    }
+    function isStructuredUserCodeException(o, code) {
+      if (!o || typeof o !== "object") return false;
+      var ev = o.evidence && typeof o.evidence === "object" ? o.evidence : null;
+      if (ev && ev.traceback === false) return false;
+      var hasEx = !!userCodeExCodes[code];
+      if (!hasEx && ev) {
+        var exName = String(ev.exception || ev.errorType || "").toLowerCase();
+        hasEx = !!userCodeExCodes[exName];
+      }
+      if (!hasEx || !validLine(o.line)) return false;
+      return inProjectScope(o.file || "", ev);
     }
     /* the language of the user code a process runs: the named project file, else a script process (proc.x.py), else an
        interpreter process (proc.python3); null for any other process */
@@ -751,7 +790,14 @@
           if (!sc.length) sc = model.conflictScope(comp);
         } else {
           sc = model.conflictScope(comp, androidSources[source] ? "termux" : null);
-          if (userCodeKinds[kind]) {
+          if (isStructuredUserCodeException(o, code)) {
+            var exLang = userCodeLang(comp, rec.file);
+            if (exLang) {
+              var uc = model.ensure("code." + exLang).id;
+              sc = sc.concat(model.conflictScope(uc));
+              rec.located = uc;
+            }
+          } else if (userCodeKinds[kind]) {
             var lang = userCodeLang(comp, rec.file);
             if (lang) {
               var cm = model.ensure("code." + lang + ".memory").id;
