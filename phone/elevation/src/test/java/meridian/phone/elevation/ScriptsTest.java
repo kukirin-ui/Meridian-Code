@@ -179,4 +179,23 @@ public class ScriptsTest {
             assertEquals(n + ": " + err, 0, p.exitValue());
         }
     }
+
+    /* GROK-TASKS-8: extra injection and system-package cases for qa.* */
+    @Test public void selfTestRejectsUnicodeLookalikesAndLongValues() {
+        for (String bad : new String[] { "１", "\u2212", "\u2018hi\u2019", "a\u0000b", new String(new char[300]).replace('\0', 'x') })
+            assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("qa.text", new String[] { bad }));
+        for (String bad : new String[] { "540; reboot", "540\n", "$(id)", "`id`", "540' ; id" })
+            assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("qa.tap", new String[] { bad, "10" }));
+    }
+
+    @Test public void selfTestStopCurrentlyAcceptsSystemPackages() {
+        /* Finding: qa.stop accepts any PKG, including system packages. Suggested fix is in SELFTEST-SECURITY.md. */
+        String[] system = { "com.android.settings", "com.android.systemui", "android" };
+        for (String pkg : system) {
+            /* currently allowed — this assertion documents the gap; change to assertThrows once fixed */
+            String cmd = Scripts.command("qa.stop", new String[] { pkg }, Ops.CORE);
+            assertTrue(cmd.contains("am force-stop"));
+            assertTrue(cmd.contains(pkg));
+        }
+    }
 }
