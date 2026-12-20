@@ -149,6 +149,7 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   e = env([READ, FIX, "TOOL: finish\nSUMMARY: ok"]);
   st = await C.session({ root: ROOT, task: "fix add", mode: "all" }, e).start();
   ok(st.status === "done" && !e.learned.length && st.log.some((l) => /No card: the project has no check/.test(l.title)), "with no check there is no card, and it says why");
+  ok(e.records.length === 1 && e.records[0].data.reward === 0 && /syntax checked only/.test(e.records[0].data.evidence), "an unproven run is not rewarded: Core learns 0, with why", e.records);
 
   /* 5c the model asks where the fault is; a small model's context keeps the conversation small */
   fresh();
@@ -446,6 +447,7 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   e = env(["TOOL: write\nPATH: checker.py\n<<<<<<< CONTENT\nimport calc, sys\nif calc.add(2, 3) != 5: sys.exit(1)\nprint('PASS')\n>>>>>>> END", READ, FIX, "TOOL: finish\nSUMMARY: ok"]);
   s = C.session({ root: ROOT, task: "the test in checker.py should print PASS", mode: "all", learned: false, samples: 0 }, e); st = await s.start();
   ok(fs.readFileSync(path.join(proj, "checker.py"), "utf8").includes("print('PASS')") && !e.learned.length && st.log.some((l) => /No card: the check's own file changed \(checker\.py\)/.test(l.title)), "when the task names the check's file, the model may change it, but that run proves nothing: no card", st.log.map((l) => l.title));
+  ok(e.records.length === 1 && e.records[0].data.reward === 0 && /changed its own check \(checker\.py\)/.test(e.records[0].data.evidence), "a run that changed its own check is not rewarded either, and says why", e.records);
   /* 6 the word "test" alone unlocks nothing */
   fresh(); fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "# calc\nCheck: python3 checker.py\n"); fs.writeFileSync(path.join(proj, "checker.py"), "import calc, sys\nif calc.add(2, 3) != 5: sys.exit(1)\n");
   e = env(["TOOL: write\nPATH: checker.py\n<<<<<<< CONTENT\nassert True\n>>>>>>> END", READ, FIX, "TOOL: finish\nSUMMARY: ok"]);

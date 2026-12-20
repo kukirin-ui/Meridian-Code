@@ -2154,8 +2154,11 @@ if __name__ == "__main__":
       var proof = (reproOk ? "reproduction passed: " + S.repro.cmd + (checkOk ? "; " : "") : "") + (checkOk ? "check passed: " + S.check : "");
       var proven = status === "done" && S.turns.length > 0 && (checkOk || (reproOk && !S.check)) && !(S.judgeTouched && S.judgeTouched.length);
       if (status === "done" || status === "failed") {
-        env.outcome({ learner: "parallel", action: "coder:run", ctx: "agent", reward: status === "done" ? 1 : 0,
-          evidence: (proof || (S.check ? "check not passed: " + S.check : "no check and no reproduction: syntax checked only")).slice(0, 200) });
+        /* Core's bandit learns a success only from a proven run: "done" alone (no check, no reproduction, or a run that
+           touched its own judge) is 0, with the evidence saying why (engineering/intelligence-system-architecture) */
+        env.outcome({ learner: "parallel", action: "coder:run", ctx: "agent", reward: proven ? 1 : 0,
+          evidence: ((S.judgeTouched && S.judgeTouched.length ? "not proven, the run changed its own check (" + S.judgeTouched.join(", ") + "); " : "")
+            + (proof || (S.check ? "check not passed: " + S.check : "no check and no reproduction: syntax checked only"))).slice(0, 200) });
       }
       /* a proven card only when the project's own check passed after the change: what was asked, the change, the proof */
       /* cards: false: the caller keeps the card itself (the overnight feed, after its Sandbox's own verdict) */
