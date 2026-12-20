@@ -87,9 +87,14 @@ public final class CoreGovernor {
 
     /** a heavy job asks for its share; the phone is read first */
     public static Governor.Answer ask(Context c, String job, Governor.Rank rank, Governor.Need need, boolean pausable, long maxMs) {
+        return answered(c, job, rank, need, pausable, maxMs, false);
+    }
+
+    /** reads the phone, asks (or tries, with Governor.tryAcquire, which never leaves a queued lease), applies pauses */
+    private static Governor.Answer answered(Context c, String job, Governor.Rank rank, Governor.Need need, boolean pausable, long maxMs, boolean tryOnly) {
         readPhone(c);
         long now = System.currentTimeMillis();
-        Governor.Answer a = G.ask(job, rank, need, pausable, maxMs, now);
+        Governor.Answer a = tryOnly ? G.tryAcquire(job, rank, need, pausable, maxMs, now) : G.ask(job, rank, need, pausable, maxMs, now);
         applyPauses(c, a.pause, now);
         com.meridian.core.pulse.CoreBoard.poke(c, "hardware/memory-guard");
         return a;
@@ -101,9 +106,8 @@ public final class CoreGovernor {
      * holdback/refusal reason in whyOut[0] and returns 0.
      */
     public static long acquire(Context c, String job, Governor.Rank rank, Governor.Need need, boolean pausable, long maxMs, String[] whyOut) {
-        Governor.Answer a = ask(c, job, rank, need, pausable, maxMs);
+        Governor.Answer a = answered(c, job, rank, need, pausable, maxMs, true);
         if (a.kind == Governor.Kind.GRANTED) return a.lease.id;
-        if (a.kind == Governor.Kind.QUEUED) release(c, a.lease.id);
         if (whyOut != null && whyOut.length > 0) whyOut[0] = a.why;
         return 0L;
     }
