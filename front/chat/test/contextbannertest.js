@@ -1,11 +1,15 @@
-/* Context-budget banner appears when the rough token estimate is high.
-   node tools/check/test_stations.js front/chat */
+/* Context-budget banner: ribbon() shows the chip when the estimate is high.
+   Calls the real ribbon with a stub chat. */
 "use strict";
-const fs = require("fs");
-const path = require("path");
+const K = require("../../../tools/check/testkit.js");
 let fails = 0;
-const ok = (c, n) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) fails++; };
-const src = fs.readFileSync(path.join(__dirname, "../web/chat-front-chat.js"), "utf8");
-ok(/Context ~/.test(src) && /consider a new chat/.test(src), "banner text is present");
-ok(/est > 6000/.test(src), "threshold check is present");
+const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (x !== undefined ? "  | " + x : "")); if (!c) fails++; };
+const a = K.app("chat");
+a.run("window.curChat = function () { return window.__chat; }; window.proj = function () { return null; };");
+a.run("window.__chat = { messages: [{ role: 'user', content: 'x'.repeat(100) }] };");
+const low = a.run("ribbon()");
+ok(!/Context ~/.test(low), "short chat has no banner", low.slice(0, 80));
+a.run("window.__chat = { messages: [{ role: 'user', content: 'x'.repeat(30000) }] };");
+const high = a.run("ribbon()");
+ok(/Context ~/.test(high) && /consider a new chat/.test(high), "long chat shows the banner", high.slice(0, 120));
 process.exit(fails ? 1 : 0);

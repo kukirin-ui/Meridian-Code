@@ -726,7 +726,7 @@ function bind() {
     const m = t.match(/BRAVE_API_KEY\s*=\s*["']?([A-Za-z0-9_\-]{10,})/);
     if (m) { X.braveKey = m[1]; saveX(); toast("Brave key imported"); paint(); } else toast("No BRAVE_API_KEY in ~/.meridian/keys.env");
   });
-  document.querySelectorAll("[data-xrun]").forEach(function (b) { b.onclick = function () { runTermux(b.getAttribute("data-xrun")); }; });
+  document.querySelectorAll("[data-xrun]").forEach(function (b) { b.onclick = function () { runTermux({ cmd: b.getAttribute("data-xrun"), nativeOnly: true }); }; });
   document.querySelectorAll("[data-xurl]").forEach(function (b) { b.onclick = function () {
     var u = b.getAttribute("data-xurl") || "";
     if (!/^https?:\/\//i.test(u)) { toast("Only http and https links can be opened"); return; }

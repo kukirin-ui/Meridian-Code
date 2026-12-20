@@ -87,3 +87,13 @@ Five changes that would help the owner most:
 5. **Explicit “model not loaded / port down” state in the composer** — expected effect: owner always sees why a turn cannot start. Measure: TTFT stays null and the summary line says “port down” instead of hanging.
 
 Only the scheme allow-list (finding 2) was small and safe enough to implement in this step; the others need the owner’s decision or touch more than one station.
+
+
+## Follow-up (GROK-TASKS-10 Step 1): native confirm reworked
+
+Chose **keep the wait, dismiss the dialog on timeout**. Returning "pending" and wiring an event would have touched every caller of startJob / openInTermux / writeFile (lessons loop, learn gate, mesh config, VPN, Termux jobs). The 30 s wait remains, but the dialog is dismissed when the latch times out, so a later tap is not left hanging. Documented here so the choice is visible.
+
+- writeFile: no dialog for paths under meridian-library, .meridian, meridian-sandbox, or meridian-vpn.conf (same .. rejection as HomeFiles.path).
+- startJob / openInTermux: dialog shows the command, Allow / Cancel, and a "Allow Meridian's jobs for 10 minutes" checkbox (memory only; cleared in ChatShell.pause when the app backgrounds).
+- Run button (data-xrun) now passes nativeOnly so the page does not also ask.
+- Hard-hold scans every message in the chat context, not only the last.
