@@ -12,6 +12,14 @@ its small Termux window; it only adds the window and passes the call on unchange
 how a job ended. The Deck (web/meridian-deck.js) reads tlm.work.<app> for every app to show the family's running work.
 Starting a job and waiting for its answer is MeridianJobs' (phone/termux-jobs).
 
+## The native confirm
+
+`NativeConfirm` (src/main, plain Java) is the family's one place that answers ALLOW, DENY or CONFIRM for what a page asks
+the native layer: Core's dispatcher (every method's argument schema), Termux jobs (Chat, Parallel, NullCloud; Parallel's
+run grant for the Auto feed without Core) and NullCloud's writes (decided on the canonical path). It keeps the 10-minute
+windows, one per scope. `ConfirmDialog` (src/android) shows its question and returns the owner's answer, nothing more.
+The decisions, the trust boundary and the known limits are in docs/audit/APPS-REVIEW.md.
+
 ## App shortcuts
 
 Long-press an app's icon: Chat has New chat and Ask Aurora, Parallel has Coder, Fixer and Media, Core has Health and

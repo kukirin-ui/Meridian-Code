@@ -748,19 +748,32 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     if (Array.isArray(size) && !size.length) size = 100;
     var o = { langs: langs, size: size, files: Math.max(1, Math.min(3, Number(opts.files) || 1)), faults: Math.max(1, Math.min(3, Number(opts.faults) || 1)),
               intervalS: Math.max(0, Number(opts.intervalS) >= 0 ? Number(opts.intervalS) : 30), cycles: Math.max(0, Math.floor(Number(opts.cycles) || 0)), coder: !!opts.coder };
+    nativeRun(true);
     var r = run = { on: true, opts: o, started: 0, done: 0, wake: [], since: Date.now() };
     var lim = (W.MeridianSandbox.sessions && W.MeridianSandbox.sessions().limit) || 1, k = Math.max(1, Math.min(WORKERS, lim, o.cycles || WORKERS)), ws = [];
     for (var i = 0; i < k; i++) ws.push(worker(r));
-    Promise.all(ws).then(function () { if (run === r) r.on = false; emit("idle", { reason: r.stopped ? "stopped" : "finished", cycles: r.done }); }, function (e) {
-      if (run === r) r.on = false;
+    Promise.all(ws).then(function () { if (run === r) { r.on = false; nativeRun(false); } emit("idle", { reason: r.stopped ? "stopped" : "finished", cycles: r.done }); }, function (e) {
+      if (run === r) { r.on = false; nativeRun(false); }
       emit("error", { stage: "worker", message: String(e && e.message || e || "AutoFeed worker failed") });
       emit("idle", { reason: r.stopped ? "stopped" : "error", cycles: r.done });
     });
     return status();
   }
+  /* Parallel without Core runs the Sandbox through its own Termux bridge, which asks before every job. When the owner
+     starts the feed, Parallel's native layer asks once whether its fixed Sandbox job shapes may run without a tap (at most
+     10 hours); stopping ends that grant. With Core, Core's own job path runs them and nothing is asked here.
+     (front/shell NativeConfirm.beginRun; docs/audit/APPS-REVIEW.md) */
+  function nativeRun(on) {
+    try {
+      var P = W.MeridianPhone, core = W.MeridianWork && typeof MeridianWork.available === "function" && String(MeridianWork.available()) === "1";
+      if (!P || core) return;
+      if (on && typeof P.beginRun === "function") P.beginRun();
+      else if (!on && typeof P.endRun === "function") P.endRun();
+    } catch (e) { }
+  }
   function stop() {
     if (!run || !run.on) return status();
-    run.on = false; run.stopped = true;
+    run.on = false; run.stopped = true; nativeRun(false);
     run.wake.splice(0).forEach(function (f) { f(); });   /* a waiting worker ends now; a running cycle ends after its current step */
     return status();
   }

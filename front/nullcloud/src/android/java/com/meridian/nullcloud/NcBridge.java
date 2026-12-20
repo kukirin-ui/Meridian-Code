@@ -61,7 +61,7 @@ public final class NcBridge {
 
     public NcBridge(Activity a, Page page, Tasks.Pool pool) {
         this.a = a;
-        this.confirm = new NativeConfirm(a);
+        this.confirm = com.meridian.shell.ConfirmDialog.on(a);
         this.page = page;
         this.pool = pool;
         try {
@@ -441,6 +441,7 @@ public final class NcBridge {
                     || source.getUserInfo() != null || (source.getPort() != -1 && source.getPort() != 443))
                 return "err:bad url";
             if (name == null || !name.matches("[A-Za-z0-9._-]{3,160}")) return "err:bad name";
+            if (!writeOk(new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "MeridianModels/" + name), "Download a model?", name)) return "err:cancelled";
             NcNet.check(a, url);
             DownloadManager dm = (DownloadManager) a.getSystemService("download");
             if (dm == null) return "err:download service unavailable";
@@ -494,6 +495,8 @@ public final class NcBridge {
     public String termux(String script, boolean bg) {
         try { a.getPackageManager().getPackageInfo("com.termux", 0); } catch (Throwable t) { return "no-termux"; }
         if (script == null || script.length() == 0) return "err:empty command";
+        /* a script runs with Termux's rights and can write anywhere Termux can: never a way around the confirm */
+        if (confirm == null || !confirm.pass(confirm.job(script), "Run in Termux?", script)) return "err:cancelled";
         if (a.checkSelfPermission(RUN_COMMAND) != 0) return askPermission(script, bg, null);
         return send(script, bg);
     }
@@ -503,6 +506,7 @@ public final class NcBridge {
     public String termuxJob(String id, String script) {
         try { a.getPackageManager().getPackageInfo("com.termux", 0); } catch (Throwable t) { return "no-termux"; }
         if (id == null || id.length() == 0 || id.length() > 128 || script == null || script.length() == 0) return "err:bad job";
+        if (confirm == null || !confirm.pass(confirm.job(script), "Run in Termux?", script)) return "err:cancelled";
         if (a.checkSelfPermission(RUN_COMMAND) != 0) return askPermission(script, true, id);
         return sendJob(id, script);
     }
@@ -595,15 +599,24 @@ public final class NcBridge {
         return true;
     }
 
+    /** a write NullCloud makes for its page: ALLOW inside its own folders (files, cache, its external files), CONFIRM
+     *  outside them, DENY for a path that escapes; the decision is NativeConfirm's, on the canonical path */
+    boolean writeOk(java.io.File target, String title, String what) {
+        java.util.List<java.io.File> own = new java.util.ArrayList<>();
+        own.add(a.getFilesDir()); own.add(a.getCacheDir());
+        java.io.File ext = a.getExternalFilesDir(null); if (ext != null) own.add(ext);
+        return confirm != null && confirm.pass(com.meridian.shell.NativeConfirm.write(own, target), title, what);
+    }
+
     // ---------------------------------------------------------------- save a result as a file (Download/NullCloud)
 
     @JavascriptInterface
     public String saveText(String name, String text) {
         try {
             if (Build.VERSION.SDK_INT < 29) return "err:export requires Android 10 or later";
-            /* Download/NullCloud is outside the app's private folders: native confirm */
-            if (confirm == null || !confirm.ask("Save to Downloads?", name)) return "err:cancelled";
             if (name == null || !name.matches("[\\w .()-]{1,120}\\.(md|txt)")) return "err:bad name";
+            /* NativeConfirm decides on the real target: Download/NullCloud is outside the app's own folders, so it asks */
+            if (!writeOk(new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "NullCloud/" + name), "Save to Downloads?", name)) return "err:cancelled";
             ContentValues v = new ContentValues();
             v.put("_display_name", name);
             v.put("mime_type", name.endsWith(".md") ? "text/markdown" : "text/plain");

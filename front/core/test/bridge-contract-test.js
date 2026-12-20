@@ -16,18 +16,19 @@ function section(start, end) {
 assert(source.includes("MAX_BRIDGE_METHOD_CHARS = 128"), "bridge method length must be bounded");
 assert(source.includes("MAX_BRIDGE_ARGS_CHARS = 131_072"), "bridge argument length must be bounded");
 assert(source.includes("MAX_BRIDGE_CALLBACK_CHARS = 64"), "bridge callback length must be bounded");
-assert(source.includes('method.matches("[A-Za-z][A-Za-z0-9_.-]*")'), "method names must use the bridge identifier grammar");
+/* a method name is valid only as an exact entry of NativeConfirm's schema table (stricter than the old name grammar) */
+assert(source.includes("NativeConfirm.coreBridge(method, argsJson)"), "method names must be checked against NativeConfirm's schema table");
 assert(source.includes('cb.matches("[A-Za-z0-9_]+")'), "callback names must use the safe identifier grammar");
 
 const answer = section("    String answer(String method, String argsJson)", "    static boolean isLong(String m)");
-assert(answer.indexOf("validBridgeMethod(method)") >= 0, "answer must validate the method");
-assert(answer.indexOf("validBridgeArgs(argsJson)") >= 0, "answer must validate argument size");
+assert(answer.indexOf("bridgeVerdict(method, argsJson)") >= 0, "answer must take NativeConfirm's verdict (method and argument schema)");
+assert(answer.indexOf("bridgeVerdict(method, argsJson)") < answer.indexOf("new JSONObject(argsJson)"), "the schema must be checked before answer() reads an argument");
 assert(answer.indexOf("validBridgeArgs(argsJson)") < answer.indexOf("new JSONObject(argsJson)"), "argument bounds must be checked before JSON parsing");
 
 const bridge = section("    private final class Bridge", "\n}");
 assert(bridge.includes("if (!validBridgeCallback(cb)) return;"), "start must reject invalid callback identifiers");
-assert(bridge.includes('deliver(cb, no("invalid bridge method"))'), "start must return validation errors through its callback");
-assert(bridge.includes('deliver(cb, no("bridge arguments are too large"))'), "start must return size errors through its callback");
+assert(bridge.includes("deliver(cb, no(v.why))"), "start must return NativeConfirm's refusal through its callback");
+assert(bridge.includes('confirm.pass(v, "Allow " + method + "?", method)'), "a CONFIRM verdict must go through the one native confirm");
 assert(bridge.includes("JSONObject.quote(out)"), "callback payload must remain JSON-string escaped");
 assert(source.includes("private boolean closing() { return isFinishing() || isDestroyed(); }"), "the bridge must detect Activity teardown");
 assert(source.includes("new ArrayBlockingQueue<Runnable>(16)"), "Activity-owned bridge lanes must have a finite queue");
@@ -154,6 +155,9 @@ for (const file of corePageFiles) {
 }
 const nativeRoutes = new Set([...source.matchAll(/case\s+"([^"]+)"\s*:/g)].map((match) => match[1]));
 for (const method of [...directCalls, ...directStarts]) assert(nativeRoutes.has(method), "Core page method has no native route: " + method);
+/* every literal page method has its schema in NativeConfirm (front/shell), where the bridge's verdicts are made */
+const confirmSrc = fs.readFileSync(path.resolve(__dirname, "../../shell/src/main/java/com/meridian/shell/NativeConfirm.java"), "utf8");
+for (const method of [...directCalls, ...directStarts]) assert(confirmSrc.includes('"' + method + '"'), "Core page method has no schema in NativeConfirm: " + method);
 const longRoutes = section("    static boolean isLong(String m)", "    private final class Bridge");
 assert(longRoutes.includes('"net.probe".equals(m)'), "network probe must use the asynchronous worker bridge");
 

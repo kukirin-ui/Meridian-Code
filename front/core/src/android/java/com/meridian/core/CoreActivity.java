@@ -93,7 +93,7 @@ public class CoreActivity extends Activity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         web = new WebView(this);
-        confirm = new NativeConfirm(this);
+        confirm = com.meridian.shell.ConfirmDialog.on(this);
         setContentView(web);
         SystemBars.attach(this, web);
         getWindow().getDecorView().post(() -> CoreApp.shown = true);   /* runs after the first layout and draw */
@@ -283,33 +283,9 @@ public class CoreActivity extends Activity {
     }
     static String no(String why) { try { return new JSONObject().put("ok", false).put("why", why).toString(); } catch (Exception e) { return "{\"ok\":false}"; } }
 
-    /** Explicit allow-list. Unknown methods are rejected before the switch. */
-    static final java.util.Set<String> ALLOWED = java.util.Set.of(
-        "health.state", "gov.state", "board.peek", "board.state", "journal.find",
-        "health.repair", "health.leave", "health.mode", "roster",
-        "setup.state", "setup.check", "termux.connect", "setup.removeOld", "setup.permit",
-        "setup.run", "setup.answer", "setup.tools", "termux.install", "termux.install.state",
-        "diagnostics.run", "care.last", "care.run", "learn.state", "learn.run", "survival",
-        "net.probe", "net.hard.state", "net.hard.enable", "net.hard.disable",
-        "platform.profile", "platform.ensure", "platform.rebuild",
-        "playbooks.state", "playbooks.check", "knowledge.state", "knowledge.pack",
-        "ports.state", "ports.start", "ports.stop", "ports.result", "turbo",
-        "ports.fetch", "ports.models", "ports.catalog", "ports.progress", "search.state",
-        "ports.change", "ports.undo", "ports.shipped", "ports.get", "ports.files", "ports.fit", "ports.browse", "ports.deep",
-        "mode.list", "mode.state", "mode.apply", "mode.restore",
-        "tlm.phone", "elev.state", "elev.pairStart", "elev.reconnect", "elev.usb",
-        "aurora.state", "aurora", "core.info", "data.pub", "mirror.index", "theme.current", "wallpaper.colour"
-    );
-    /** Methods that write a file or start a job: native confirm required. qa.* is not here (Scripts, Core only). */
-    static final java.util.Set<String> NEEDS_CONFIRM = java.util.Set.of(
-        "health.repair", "setup.removeOld", "setup.tools", "termux.install",
-        "care.run", "learn.run", "setup.run", "net.hard.enable", "net.hard.disable",
-        "elev.pairStart", "mode.apply", "mode.restore"
-    );
-    static boolean validBridgeMethod(String method) {
-        return method != null && ALLOWED.contains(method);
-    }
-    static boolean needsConfirm(String method) { return NEEDS_CONFIRM.contains(method); }
+    /** The bridge's rules (every method, its arguments and whether it asks) are NativeConfirm.coreBridge's, in front/shell:
+     *  one authoritative place, tested on the JVM. This layer only enforces its verdict, before answer() reads anything. */
+    static NativeConfirm.Verdict bridgeVerdict(String method, String argsJson) { return NativeConfirm.coreBridge(method, argsJson); }
 
     static boolean validBridgeArgs(String argsJson) {
         return argsJson == null || argsJson.isEmpty() || argsJson.length() <= MAX_BRIDGE_ARGS_CHARS;
@@ -321,7 +297,8 @@ public class CoreActivity extends Activity {
     }
 
     String answer(String method, String argsJson) {
-        if (!validBridgeMethod(method)) return no("invalid bridge method");
+        NativeConfirm.Verdict verdict = bridgeVerdict(method, argsJson);   /* the schema again: answer() never reads an unchecked argument */
+        if (verdict.decision == NativeConfirm.Decision.DENY) return no(verdict.why);
         if (!validBridgeArgs(argsJson)) return no("bridge arguments are too large");
         final android.content.Context c = getApplicationContext();
         try {
@@ -530,19 +507,19 @@ public class CoreActivity extends Activity {
 
         @JavascriptInterface public String call(String method, String argsJson) {
             if (closing()) return no("Core is closing");
-            if (!validBridgeMethod(method)) return no("invalid bridge method");
-            if (!validBridgeArgs(argsJson)) return no("bridge arguments are too large");
+            NativeConfirm.Verdict v = bridgeVerdict(method, argsJson);
+            if (v.decision == NativeConfirm.Decision.DENY) return no(v.why);
             if (isLong(method)) return no(method + " runs with start");
-            if (needsConfirm(method) && (confirm == null || !confirm.ask("Allow " + method + "?", method))) return no("cancelled");
+            if (confirm == null || !confirm.pass(v, "Allow " + method + "?", method)) return no("cancelled");
             return answer(method, argsJson);
         }
 
         @JavascriptInterface public void start(final String method, final String argsJson, final String cb) {
             if (closing()) return;
             if (!validBridgeCallback(cb)) return;
-            if (!validBridgeMethod(method)) { deliver(cb, no("invalid bridge method")); return; }
-            if (!validBridgeArgs(argsJson)) { deliver(cb, no("bridge arguments are too large")); return; }
-            if (needsConfirm(method) && (confirm == null || !confirm.ask("Allow " + method + "?", method))) { deliver(cb, no("cancelled")); return; }
+            NativeConfirm.Verdict v = bridgeVerdict(method, argsJson);
+            if (v.decision == NativeConfirm.Decision.DENY) { deliver(cb, no(v.why)); return; }
+            if (confirm == null || !confirm.pass(v, "Allow " + method + "?", method)) { deliver(cb, no("cancelled")); return; }
             Runnable job = () -> {
                 final String out = answer(method, argsJson);
                 deliver(cb, out);

@@ -42,14 +42,14 @@ public final class Deck implements AutoCloseable {
 
     public Deck(Activity act, WebView web, TermuxBridge termux, FilesBridge files, AppsBridge apps, DeviceBridge device, Secrets keys, HfBridge hf, Ears ears, AgentBridge agent) {
         this.act = act; this.webViewForCallback = web; this.termux = termux; this.files = files; this.apps = apps; this.device = device; this.keys = keys; this.hf = hf; this.ears = ears; this.agent = agent;
-        this.confirm = new NativeConfirm(act);
+        this.confirm = ConfirmDialog.on(act);
     }
 
 
     /* 10-minute allow for Meridian's own jobs; memory only, cleared when the app backgrounds. */
     /* phone/termux-jobs */
     @JavascriptInterface public String startJob(String cmd) {
-        if (!confirm.ask("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        if (!confirm.pass(confirm.job(cmd), "Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return termux.startJob(cmd);
     }
     @JavascriptInterface public String jobStatus() { return termux.jobStatus(); }
@@ -59,7 +59,7 @@ public final class Deck implements AutoCloseable {
     @JavascriptInterface public String askTermuxPermission() { return termux.askTermuxPermission(); }
     @JavascriptInterface public void openTermux() { termux.openTermux(); }
     @JavascriptInterface public String openInTermux(String cmd) {
-        if (!confirm.ask("Open in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        if (!confirm.ask("termux.open", "Open in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return termux.openInTermux(cmd);
     }
     @JavascriptInterface public void markLinked() { termux.markLinked(); }
@@ -71,7 +71,7 @@ public final class Deck implements AutoCloseable {
     @JavascriptInterface public String makeDir(String p) { return files.makeDir(p); }
     @JavascriptInterface public String readFile(String p) { return files.readFile(p); }
     @JavascriptInterface public String writeFile(String p, String text) {
-        if (!NativeConfirm.ownPath(p) && !confirm.ask("Write file?", p)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        if (!NativeConfirm.ownPath(p) && !confirm.ask("file.write", "Write file?", p)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return files.writeFile(p, text);
     }
     @JavascriptInterface public void pickAttach(String kind) { files.pickAttach(kind); }

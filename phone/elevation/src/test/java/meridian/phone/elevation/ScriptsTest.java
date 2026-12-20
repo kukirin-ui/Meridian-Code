@@ -197,4 +197,15 @@ public class ScriptsTest {
             assertTrue(cmd, cmd.contains("am force-stop \"$1\"") || cmd.contains(pkg));
         }
     }
+
+    /* TASK1 case 4, expected ALLOW: Self-Test's qa.* runs on Core's own native path (Elevation.runOp -> this catalog) with
+       Core as the caller Android names; no page and no confirm is in that path. Any other caller is refused, and Core's
+       page bridge has no route to qa.* at all (front/shell NativeConfirmTest.case2: qa.tap through the bridge is DENY). */
+    @Test public void task1SelfTestsQaRunsNativelyForCoreAndForNobodyElse() {
+        String cmd = Scripts.command("qa.tap", new String[] { "540", "1200" }, Ops.CORE);
+        assertTrue(cmd, cmd.contains("input tap"));
+        assertTrue(cmd, cmd.contains("540") && cmd.contains("1200"));
+        for (String caller : new String[] { "com.meridian.chat", "com.meridian.parallel", "com.meridian.nullcloud", "com.evil.app" })
+            assertThrows(caller, Ops.Rejected.class, () -> Scripts.command("qa.tap", new String[] { "540", "1200" }, caller));
+    }
 }

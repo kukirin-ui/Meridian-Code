@@ -70,7 +70,7 @@ public final class ParallelPhone {
     private String pendingSpeech = "";
 
     public ParallelPhone(Activity act, WebView web, TermuxBridge termux, FilesBridge files, Ears ears) {
-        this.confirm = new NativeConfirm(act);
+        this.confirm = ConfirmDialog.on(act);
         this.act = act; this.web = web; this.termux = termux; this.files = files; this.ears = ears;
         this.apps = new AppsBridge(act);
         this.device = new DeviceBridge(act, web);
@@ -126,13 +126,13 @@ public final class ParallelPhone {
 
 
     @JavascriptInterface public String startJob(String cmd) {
-        if (!confirm.ask("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        if (!confirm.pass(confirm.job(cmd), "Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return termux.startJob(cmd);
     }
     @JavascriptInterface public String jobStatus() { return termux.jobStatus(); }
     @JavascriptInterface public String cancelJob() { return termux.cancelJob(); }
     @JavascriptInterface public String startOwnedJob(String owner, String cmd) {
-        if (!confirm.ask("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        if (!confirm.pass(confirm.job(cmd), "Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return termux.startOwnedJob(owner, cmd);
     }
     @JavascriptInterface public String jobStatusOwned(String owner, String id) { return termux.jobStatusOwned(owner, id); }
@@ -142,9 +142,18 @@ public final class ParallelPhone {
     @JavascriptInterface public String askTermuxPermission() { return termux.askTermuxPermission(); }
     @JavascriptInterface public void openTermux() { termux.openTermux(); }
     @JavascriptInterface public String openInTermux(String cmd) {
-        if (!confirm.ask("Open in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        if (!confirm.ask("termux.open", "Open in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return termux.openInTermux(cmd);
     }
+    /* The Auto feed without Core (docs/audit/APPS-REVIEW.md, "Parallel without Core"): the owner just tapped Start, and
+       this asks natively whether its fixed Sandbox job shapes may run without a tap, for at most 10 hours or until it
+       stops. A page can call it, but only the owner's Allow makes a grant; nothing the page passes can make one. */
+    @JavascriptInterface public String beginRun() {
+        String id = confirm.beginRun("Let the Auto feed run overnight?",
+            "Its Sandbox jobs run without asking, for at most 10 hours or until you stop it. Anything else still asks.");
+        return id.isEmpty() ? "{\"ok\":false,\"error\":\"cancelled\"}" : "{\"ok\":true}";
+    }
+    @JavascriptInterface public void endRun() { confirm.endRun(); }
     @JavascriptInterface public void markLinked() { termux.markLinked(); }
     @JavascriptInterface public String firstConnect(String setup, String note) { return termux.firstConnect(setup, note); }
     @JavascriptInterface public void termuxBattery() { termux.termuxBattery(); }

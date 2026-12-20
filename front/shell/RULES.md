@@ -44,3 +44,10 @@ What this station must always and never do, and what checks each rule.
 
 8. Page callbacks never evaluate JavaScript after the owning Activity begins teardown. Calls check liveness before enqueue and again on the UI thread; MainActivity closes Page before dependent bridges are destroyed.  
    Checked by: `node tools/check/test_stations.js front/shell` (`page-lifecycle-test.js`); WebView process destruction still requires device validation.
+
+9. One native confirm decides for every app (NativeConfirm, src/main, plain Java): ALLOW, DENY or CONFIRM for Core's
+   dispatcher (each method's argument schema; unknown methods, unknown arguments, wrong types and out-of-bounds values are
+   DENY), Termux jobs (Parallel's run grant: the Auto feed's fixed Sandbox shapes only, at most 10 hours, ended by Stop,
+   forgotten by a restart) and NullCloud's writes (decided on the canonical path). A 10-minute window is per scope.
+   ConfirmDialog (src/android) only shows the question; it has no rules. No page argument can claim an identity.  
+   Checked by: NativeConfirmTest (gradle :front:shell:test); docs/audit/APPS-REVIEW.md "Decisions (TASK1, step 1)"

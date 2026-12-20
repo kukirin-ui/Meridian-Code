@@ -68,4 +68,14 @@ public class CareRunTest {
         assertEquals(false, ((Map<?, ?>) plan.get("rest")).get("sure"));
         assertEquals(0.25, plan.get("load"));
     }
+
+    /* TASK1 case 5, expected ALLOW: Core's own scheduled upkeep (the Caretaker's timer, not the owner and not a page)
+       decides here and runs through WorkService natively; nothing in this path asks the owner or reads a page's word for
+       who is calling. What it holds back is its own rule: a task that removes files waits for the owner. */
+    @Test public void task1CoresScheduledUpkeepRunsWithoutATap() {
+        CareRun.Moment night = new CareRun.Moment(); night.charging = true; night.screenOn = false;
+        String[] why = new String[1];
+        assertEquals(CareRun.Step.RUN, CareRun.step(MERGE, CareRun.load(night), t -> 0.5, night, false, false, false, 0, why));
+        assertEquals(CareRun.Step.WAIT_FOR_OWNER, CareRun.step(CACHE, CareRun.load(night), t -> 0.5, night, false, false, false, 0, why));
+    }
 }
