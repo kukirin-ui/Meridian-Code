@@ -17,6 +17,10 @@
    Usage: node tools/check/jsgraph.js                 the graph as JSON on stdout (tools/check/jsdeps.py reads it)
           node tools/check/jsgraph.js --app chat      one app */
 "use strict";
+/* The host page's own runtime, kept as one file instead of a copy in each index.html: every app's page includes it inside
+   its own inline block, so what it defines is part of the host contract (like a name index.html defines), not a use of
+   the station the file lives in. */
+const HOST_FILES = new Set(["front/shell/web/meridian-shell-runtime.js"]);
 const fs = require("fs"), path = require("path");
 const ROOT = path.resolve(__dirname, "..", "..");
 const NM = path.join(process.env.MERIDIAN_NODE_MODULES || path.join(__dirname, "..", "node_modules"));
@@ -210,8 +214,8 @@ function graph(only) {
         unresolved.push({ station: u.station, file: u.file, line: o.line, name: n, hard: o.hard, caught: o.caught });
       }
     }
-    const host = new Set(); parsed.filter(u => !u.error && u.name.startsWith("index.html#")).forEach(u => u.defines.forEach(n => host.add(n)));
-    apps[app] = { host: [...host].sort(), scripts: parsed.map(u => ({ name: u.name, file: u.file, station: u.station, error: u.error || null, defines: u.error ? [] : [...u.defines].sort(), sets: u.error ? [] : [...u.weak].filter(n => !u.defines.has(n)).sort(), implicit: u.error ? [] : [...u.implicit].filter(n => !u.defines.has(n)).sort() })),
+    const host = new Set(); parsed.filter(u => !u.error && (u.name.startsWith("index.html#") || HOST_FILES.has(u.file))).forEach(u => u.defines.forEach(n => host.add(n)));
+    apps[app] = { host: [...host].sort(), hostFiles: [...HOST_FILES], scripts: parsed.map(u => ({ name: u.name, file: u.file, station: u.station, error: u.error || null, defines: u.error ? [] : [...u.defines].sort(), sets: u.error ? [] : [...u.weak].filter(n => !u.defines.has(n)).sort(), implicit: u.error ? [] : [...u.implicit].filter(n => !u.defines.has(n)).sort() })),
                   missing, twice, edges, unresolved };
   }
   return apps;

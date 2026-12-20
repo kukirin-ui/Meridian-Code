@@ -4,6 +4,13 @@
 
 src/android: Web (window.MeridianWeb, Custom Tab; its NavGuard.allowOpen is now Links.allowOpen) and PickActivity (the import picker), moved from the old shared Java.
 
+## The family shell's runtime part
+
+web/meridian-shell-runtime.js is the one copy of the shell's page runtime for Chat, Parallel, NullCloud and Gaming:
+in-app dialogs (mfConfirm, mfPrompt), taps that survive the keyboard closing, the card's pinch zoom (mfZoom), short
+bottom-bar labels and the keyboard's room. Each page includes it (assets.json "include") after a small script that sets
+window.__FAM_APP to its own name. It used to be pasted into each index.html.
+
 ## Core's job records (Watch and the Deck)
 
 Neither starts a Core job of its own. The Watch (web/meridian-watch.js) wraps MeridianPhone.startJob and

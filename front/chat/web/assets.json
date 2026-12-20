@@ -547,6 +547,7 @@
   "meridian-watch.js": "front/shell/web/meridian-watch.js",
   "meridian-priv.js": "phone/elevation/web/meridian-priv.js",
   "mshell.js": "front/shell/web/mshell.js",
+  "meridian-shell-runtime.js": "front/shell/web/meridian-shell-runtime.js",
   "mclock.js": "hardware/system/web/mclock.js",
   "motion.js": "front/theme/web/motion.js",
   "meridian-report.js": "care/health/web/meridian-report.js",
