@@ -1,0 +1,755 @@
+{
+  "_doc": "What Meridian can do, in one place. CAPABILITIES.md is made from this file (python3 tools/gen/capabilities.py) and tools/check/check.py fails when CAPABILITIES.md is stale or a station named here does not exist or is not built. A function a user can see gets its line here in the same commit. One sentence a person understands: what it does, not how.",
+  "groups": [
+    {
+      "name": "Core and the Governor",
+      "items": [
+        {
+          "name": "Long work survives the apps",
+          "what": "Termux jobs, the helper's shell and model requests run in Core, so closing an app does not kill the work.",
+          "stations": [
+            "core/work",
+            "phone/termux-jobs"
+          ]
+        },
+        {
+          "name": "The Governor",
+          "what": "Every heavy job asks for RAM, cores, the GPU, the microphone and the network, and gets yes, wait or no, each with a reason; heat and a low battery hold heavy work back.",
+          "stations": [
+            "hardware/memory-guard"
+          ]
+        },
+        {
+          "name": "Does the model fit",
+          "what": "Says whether a model, with its settings, fits this phone now: FIT, TIGHT, NO_FIT or UNKNOWN.",
+          "stations": [
+            "engine/fit"
+          ]
+        },
+        {
+          "name": "Model routing",
+          "what": "Picks the model port for each job by its table, health and load; apps never pick a port.",
+          "stations": [
+            "engine/router",
+            "engine/port-health"
+          ]
+        },
+        {
+          "name": "Model ports",
+          "what": "Starts and stops each model server from its own preset; some stay on, others start when a job needs them, and an idle one sleeps.",
+          "stations": [
+            "engine/start-port",
+            "engine/stop-port",
+            "engine/port-preset",
+            "engine/residency-manager"
+          ]
+        },
+        {
+          "name": "Measured settings",
+          "what": "Measures a port's preset on this phone and hands the best three settings to Core's knowledge; predicts a model's speed before it loads.",
+          "stations": [
+            "engine/bench-runner",
+            "engine/proven-settings",
+            "engine/speed-predictor"
+          ]
+        },
+        {
+          "name": "Health and the Board",
+          "what": "One list of everything that is wrong, each with why it matters and its repair, from probes that look at the phone itself.",
+          "stations": [
+            "care/health",
+            "care/pulse"
+          ]
+        },
+        {
+          "name": "Self-care",
+          "what": "Restarts a part that dies, by its rule, and runs upkeep when the phone can spare it (heat, battery, charging, a game in front).",
+          "stations": [
+            "care/supervisor",
+            "care/maintenance",
+            "care/survival"
+          ]
+        },
+        {
+          "name": "History",
+          "what": "Every trust decision and every change on the Board is kept in a sealed, chained ledger and a journal on the phone.",
+          "stations": [
+            "core/ledger"
+          ]
+        },
+        {
+          "name": "Shell rights without root",
+          "what": "Core pairs once with the phone's own wireless debugging and starts a helper with shell rights for the family's fixed scripts.",
+          "stations": [
+            "phone/elevation"
+          ]
+        },
+        {
+          "name": "Secrets",
+          "what": "Online provider keys are stored encrypted, and one set of secret rules keeps keys out of what is learned and backed up.",
+          "stations": [
+            "core/secrets"
+          ]
+        },
+        {
+          "name": "Translator",
+          "what": "Croatian to English and back on the phone, with code and commands kept out; nothing it translates is stored.",
+          "stations": [
+            "lang/translate"
+          ]
+        },
+        {
+          "name": "Phone to phone",
+          "what": "Two Cores can pair over the local network, and a model job this phone cannot answer can run on the other one (both opt-in).",
+          "stations": [
+            "peer/mesh"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Mind and knowledge",
+      "items": [
+        {
+          "name": "The Mind",
+          "what": "One store for the family's knowledge on the phone, searched by its words, each record with its evidence label.",
+          "stations": [
+            "library/mind"
+          ]
+        },
+        {
+          "name": "Evidence labels",
+          "what": "Every record is UNVERIFIED, INFERRED, SOURCE, OBSERVED or VERIFIED, and only Core's own evidence raises it.",
+          "stations": [
+            "kernel/trust"
+          ]
+        },
+        {
+          "name": "The fix library",
+          "what": "Proven fixes and failed lessons are kept once and found again by their error.",
+          "stations": [
+            "library/fixes",
+            "fixer/fingerprint"
+          ]
+        },
+        {
+          "name": "Knowledge pack",
+          "what": "About 3,500 built-in cards, and the right one to three of them go with each question, sized to the model.",
+          "stations": [
+            "library/pack",
+            "library/model-context"
+          ]
+        },
+        {
+          "name": "Search by words",
+          "what": "Field-weighted search that understands Croatian word forms and letters as well as English.",
+          "stations": [
+            "library/search",
+            "library/query",
+            "library/words"
+          ]
+        },
+        {
+          "name": "Search by meaning",
+          "what": "An embedding model and a reranker on the phone find cards by what a question means.",
+          "stations": [
+            "engine/search-index",
+            "ports/8084",
+            "ports/8085",
+            "ports/8086"
+          ]
+        },
+        {
+          "name": "Learned cards",
+          "what": "Cards the apps learn in use are checked before they are kept: complete, no secrets, every answer word for word in its source.",
+          "stations": [
+            "library/learned",
+            "library/learn-gate"
+          ]
+        },
+        {
+          "name": "Training data",
+          "what": "Every day, verified work (never your own words) becomes training data for the owner's models, merged in Termux.",
+          "stations": [
+            "library/learn-export",
+            "library/learn-merge"
+          ]
+        },
+        {
+          "name": "Always current",
+          "what": "On every update the release history and Aurora's manual become cards in the Mind.",
+          "stations": [
+            "library/refresh"
+          ]
+        },
+        {
+          "name": "Shared to every app",
+          "what": "The most used knowledge is mapped read-only into every family app.",
+          "stations": [
+            "library/mirror"
+          ]
+        },
+        {
+          "name": "Career Library",
+          "what": "Profession and competency packages, checked for sources and prerequisites, given to the engines as guidance.",
+          "stations": [
+            "library/career"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Aurora and the front door",
+      "items": [
+        {
+          "name": "Voice on the phone",
+          "what": "Aurora speaks, listens and wakes on her name with models that run on the phone, for every family app.",
+          "stations": [
+            "voice/aurora",
+            "voice/speak",
+            "voice/ears",
+            "voice/wake"
+          ]
+        },
+        {
+          "name": "Learns how you speak",
+          "what": "Aurora learns how you speak, on the phone.",
+          "stations": [
+            "voice/aurora",
+            "kernel/rust"
+          ]
+        },
+        {
+          "name": "The front door",
+          "what": "A request goes to the engine that does it: Coder, code generator, Fixer, Labs, Media, NullCloud, Forge or Chat.",
+          "stations": [
+            "voice/aurora"
+          ]
+        },
+        {
+          "name": "Cheapest first",
+          "what": "Fixed rules first and meaning only when they cannot tell; small talk and plain questions wake no model.",
+          "stations": [
+            "voice/aurora"
+          ]
+        },
+        {
+          "name": "Errors and links",
+          "what": "A pasted error goes to the Fixer; a link goes to NullCloud only when you ask for it to be read.",
+          "stations": [
+            "voice/aurora"
+          ]
+        },
+        {
+          "name": "Corrections",
+          "what": "When you send a request somewhere else, the next one like it goes there too, in every app.",
+          "stations": [
+            "voice/aurora"
+          ]
+        },
+        {
+          "name": "Filled in, never run",
+          "what": "The receiving page is opened with your request filled in; nothing runs until you start it.",
+          "stations": [
+            "voice/aurora",
+            "lab/lab"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Fixer",
+      "items": [
+        {
+          "name": "Diagnose",
+          "what": "Reads a failure, its error and its code, and says what failed and where, with evidence.",
+          "stations": [
+            "fixer/flow",
+            "fixer/evidence",
+            "fixer/families"
+          ]
+        },
+        {
+          "name": "Errors in 12 languages",
+          "what": "Understands error text and code in twelve programming languages.",
+          "stations": [
+            "fixer/error-facts",
+            "fixer/program"
+          ]
+        },
+        {
+          "name": "Where the fault is",
+          "what": "Ranks the lines most likely at fault from the error and from passing and failing runs.",
+          "stations": [
+            "fixer/localize",
+            "fixer/sbfl"
+          ]
+        },
+        {
+          "name": "Reasoning without a model",
+          "what": "Gives the likeliest explanations of a failure with probabilities, and the one check that tells them apart.",
+          "stations": [
+            "core/reasoner",
+            "fixer/mbd",
+            "fixer/hitting-sets",
+            "fixer/isisnot"
+          ]
+        },
+        {
+          "name": "Proven repair",
+          "what": "Tries candidate fixes in a real sandbox run and keeps only the one the run proves.",
+          "stations": [
+            "fixer/template-repair",
+            "fixer/templates",
+            "fixer/sandbox"
+          ]
+        },
+        {
+          "name": "Fixes found again",
+          "what": "A failure seen before finds the fix that worked, without a model.",
+          "stations": [
+            "fixer/struct",
+            "fixer/fingerprint",
+            "core/fixer"
+          ]
+        },
+        {
+          "name": "Rules from fixes",
+          "what": "Two proven fixes become one general rule, kept only when the regression guard accepts it.",
+          "stations": [
+            "kernel/unify",
+            "core/fixer"
+          ]
+        },
+        {
+          "name": "Code analysers",
+          "what": "Runs the analysers installed in Termux (compilers, linters, ESLint 8 and 9) without changing the project.",
+          "stations": [
+            "fixer/diag-tools"
+          ]
+        },
+        {
+          "name": "Reproduce and Recipes",
+          "what": "Keeps a failure as a package that runs again, and turns what worked into a recipe safe to run again.",
+          "stations": [
+            "fixer/repro",
+            "fixer/recipes"
+          ]
+        },
+        {
+          "name": "Overnight feed",
+          "what": "Generates errors and feeds them to Diagnose, and every proven fix becomes a card.",
+          "stations": [
+            "fixer/autofeed"
+          ]
+        },
+        {
+          "name": "Audit trail",
+          "what": "Every fix attempt is kept with its evidence, so a replay shows what was tried and why.",
+          "stations": [
+            "fixer/audit"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Coder",
+      "items": [
+        {
+          "name": "Work on a project",
+          "what": "Edits a project folder in Termux like a coding agent: it gathers, plans, edits and checks.",
+          "stations": [
+            "agent/coder"
+          ]
+        },
+        {
+          "name": "Fails first",
+          "what": "Makes a small program that shows the problem before changing anything, and that program judges the change.",
+          "stations": [
+            "agent/coder"
+          ]
+        },
+        {
+          "name": "Asks before it acts",
+          "what": "Every edit and command waits for your yes unless you allow more, and Stop really stops the work in Termux.",
+          "stations": [
+            "agent/coder",
+            "fixer/sandbox"
+          ]
+        },
+        {
+          "name": "Undo",
+          "what": "Every change can be put back, one at a time or all at once.",
+          "stations": [
+            "agent/coder"
+          ]
+        },
+        {
+          "name": "Proven cards",
+          "what": "A change the project's own check proves becomes a card and a fix in the library; an unproven run teaches nothing.",
+          "stations": [
+            "agent/coder",
+            "library/fixes"
+          ]
+        },
+        {
+          "name": "Reverse engineering",
+          "what": "Reads a compiled program's header, libraries and functions, and turns an APK, JAR or DEX back into Java source after asking.",
+          "stations": [
+            "agent/coder"
+          ]
+        },
+        {
+          "name": "Write new",
+          "what": "Makes a new program from one sentence, checks it and saves it to Termux.",
+          "stations": [
+            "fixer/code"
+          ]
+        },
+        {
+          "name": "Forge",
+          "what": "From one sentence to a tested, reviewed, packaged product, every stage with its evidence.",
+          "stations": [
+            "fixer/code"
+          ]
+        },
+        {
+          "name": "Rescue",
+          "what": "When the answering model fails a job, a stronger model is asked, and the rescue is kept as a lesson.",
+          "stations": [
+            "agent/rescue"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Media",
+      "items": [
+        {
+          "name": "Make a picture",
+          "what": "Turns a request into a scene and paints it: a picture, frames, a lit solid, an SVG or a sound.",
+          "stations": [
+            "media/stage",
+            "media/render"
+          ]
+        },
+        {
+          "name": "Same scene, same picture",
+          "what": "The painter draws only what the scene names, and the same scene always gives the same picture.",
+          "stations": [
+            "media/render"
+          ]
+        },
+        {
+          "name": "Checked against your words",
+          "what": "A first check of the result against the colours, shapes, tone and frames named in the request (English words).",
+          "stations": [
+            "media/render"
+          ]
+        },
+        {
+          "name": "Safe model code",
+          "what": "Model code that asks for the network or the system is refused before it runs.",
+          "stations": [
+            "media/stage"
+          ]
+        },
+        {
+          "name": "Diagrams of facts",
+          "what": "Draws a diagram of facts a station already has, in ten layouts; a missing fact stays missing.",
+          "stations": [
+            "media/diagram"
+          ]
+        },
+        {
+          "name": "Score card",
+          "what": "A finished run's own numbers as a picture in the Meridian theme, to share.",
+          "stations": [
+            "media/score-card"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Labs",
+      "items": [
+        {
+          "name": "Test Android on this phone",
+          "what": "One place to test Android itself: HALs, drivers, the kernel, device trees, SELinux and init.",
+          "stations": [
+            "lab/lab",
+            "lab/android"
+          ]
+        },
+        {
+          "name": "Lab sessions",
+          "what": "Each session keeps its own jobs, runs, evidence and timeline, and cancels only its own work.",
+          "stations": [
+            "lab/android"
+          ]
+        },
+        {
+          "name": "Android parts generator",
+          "what": "Writes, repairs and builds Android parts the way real phones are built (a HAL stack and more), with practice cases that carry faults.",
+          "stations": [
+            "lab/lab"
+          ]
+        },
+        {
+          "name": "Virtual Android on GitHub",
+          "what": "Boots and tests a virtual Android phone, and builds the Android kernel for this phone's branch, on a GitHub runner.",
+          "stations": [
+            "lab/labs-runner"
+          ]
+        },
+        {
+          "name": "A VM on the phone",
+          "what": "Checks whether this phone runs a virtual machine through Android's own framework, and boots a small Linux in it.",
+          "stations": [
+            "lab/vm"
+          ]
+        },
+        {
+          "name": "Sources and knowledge",
+          "what": "A knowledge tree and a library of sources for Android work.",
+          "stations": [
+            "lab/lab"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Setup",
+      "items": [
+        {
+          "name": "Termux in one tap",
+          "what": "Installs Termux and Termux:API, each checked against the SHA-256 its release publishes.",
+          "stations": [
+            "update/setup"
+          ]
+        },
+        {
+          "name": "Packages and models",
+          "what": "Installs the packages and models the family needs, each named with what it is for.",
+          "stations": [
+            "update/setup"
+          ]
+        },
+        {
+          "name": "What is really there",
+          "what": "The report ends with what is on the phone now, read from the phone, and goes to Download/Meridian.",
+          "stations": [
+            "update/setup"
+          ]
+        },
+        {
+          "name": "Optional tools",
+          "what": "The Coder's optional tools are listed apart and never make a phone \"not set up\".",
+          "stations": [
+            "update/setup"
+          ]
+        },
+        {
+          "name": "Safe updates",
+          "what": "An update installs only a newer version and only the bytes that were announced.",
+          "stations": [
+            "update/release"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "NullCloud",
+      "items": [
+        {
+          "name": "Read a page",
+          "what": "Fetches a public HTTPS page or PDF with every address checked, and only when the internet switch allows it.",
+          "stations": [
+            "fetch/download",
+            "phone/net-switch"
+          ]
+        },
+        {
+          "name": "Pages kept in parts",
+          "what": "Keeps fetched pages on the phone in parts to read, drop or clear.",
+          "stations": [
+            "fetch/cache"
+          ]
+        },
+        {
+          "name": "PDF text",
+          "what": "Reads a PDF's text with Android's own reader.",
+          "stations": [
+            "fetch/pdf"
+          ]
+        },
+        {
+          "name": "Research Studio",
+          "what": "A web pane with the fetched parts in one place; the same page reader serves Chat and Parallel.",
+          "stations": [
+            "fetch/studio",
+            "fetch/fetch-page"
+          ]
+        },
+        {
+          "name": "Morning Radar",
+          "what": "Once a day reads public feeds about what Meridian is built on and shares each new item with every app.",
+          "stations": [
+            "fetch/studio"
+          ]
+        },
+        {
+          "name": "Learning from pages",
+          "what": "A card learned from the web is kept only with its answer word for word in its source and two independent sites.",
+          "stations": [
+            "library/learn-gate"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Chat",
+      "items": [
+        {
+          "name": "Chat with a local model",
+          "what": "Answers with a model running on the phone, with the right knowledge cards beside each question.",
+          "stations": [
+            "front/chat",
+            "ports/8080",
+            "library/pack"
+          ]
+        },
+        {
+          "name": "Agent with tools",
+          "what": "A model's turn can use tools: Termux commands, files, builds and NullCloud, each held for your yes and logged.",
+          "stations": [
+            "agent/turn",
+            "agent/actions"
+          ]
+        },
+        {
+          "name": "Attachments",
+          "what": "Reads files you attach, within a size limit.",
+          "stations": [
+            "phone/files"
+          ]
+        },
+        {
+          "name": "Online models, opt-in",
+          "what": "Online models are used only when you set them up and the internet switch allows it.",
+          "stations": [
+            "cloud/platforms",
+            "cloud/complete",
+            "phone/net-switch"
+          ]
+        },
+        {
+          "name": "NPU model",
+          "what": "Runs a LiteRT-LM chat model on the NPU, GPU or CPU, as the phone allows.",
+          "stations": [
+            "ports/8087"
+          ]
+        },
+        {
+          "name": "Shared look",
+          "what": "Every app shares one shell and one theme, with credited palettes.",
+          "stations": [
+            "front/shell",
+            "front/theme",
+            "third/themes"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Gaming",
+      "items": [
+        {
+          "name": "Phone readings",
+          "what": "Temperatures, memory, battery, CPU clusters and network, read once in Core and shown live.",
+          "stations": [
+            "hardware/system",
+            "hardware/battery",
+            "hardware/cpu-clusters",
+            "hardware/network"
+          ]
+        },
+        {
+          "name": "Bench",
+          "what": "CPU, GPU and memory runs with a heat stop, and a signed bench card.",
+          "stations": [
+            "hardware/bench"
+          ]
+        },
+        {
+          "name": "Game bubble",
+          "what": "An overlay over a game with FPS, the kill list and a refresh guide.",
+          "stations": [
+            "hardware/game-bubble"
+          ]
+        },
+        {
+          "name": "Game profiles",
+          "what": "Per game: do not disturb, game mode, FPS cap, downscale, refresh rate and what happens to the models, restored when you leave.",
+          "stations": [
+            "hardware/profiles"
+          ]
+        },
+        {
+          "name": "Task killer",
+          "what": "Stops apps on your tap, never Termux, Core, the home screen, keyboards or the system UI.",
+          "stations": [
+            "hardware/task-killer"
+          ]
+        },
+        {
+          "name": "Speed test",
+          "what": "Ping, download and upload, with one Stop that ends the test.",
+          "stations": [
+            "hardware/net-speed"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Parallel",
+      "items": [
+        {
+          "name": "One workbench",
+          "what": "The Fixer, the Coder, Labs, Media and the Forge in one app.",
+          "stations": [
+            "front/parallel"
+          ]
+        },
+        {
+          "name": "See the work happen",
+          "what": "Every engine's run is drawn live, step by step: green for what passed, red for what failed.",
+          "stations": [
+            "front/steps"
+          ]
+        },
+        {
+          "name": "Debugger and traces",
+          "what": "A debugger engine, and training traces for the owner's models (off by default).",
+          "stations": [
+            "fixer/trace-debug"
+          ]
+        },
+        {
+          "name": "Workspaces",
+          "what": "The world you work in changes what you edit, never where requests go.",
+          "stations": [
+            "front/workspace-selector"
+          ]
+        },
+        {
+          "name": "Sandbox",
+          "what": "Generated programs run in Termux, queued by memory, with every run recorded.",
+          "stations": [
+            "fixer/sandbox"
+          ]
+        }
+      ]
+    }
+  ]
+}

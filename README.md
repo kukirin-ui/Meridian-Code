@@ -36,6 +36,8 @@ The models and the knowledge work with the internet switched off.
   word all run on the phone. Online models are used only when you set them up and the internet switch allows it.
   Stations: `ports/`, `lang/translate`, `voice/`, `phone/net-switch`, `cloud/`.
 
+Every function, by app and engine, with the station that does it: [CAPABILITIES.md](CAPABILITIES.md).
+
 ## How the family fits together
 
 ```mermaid

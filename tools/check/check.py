@@ -73,6 +73,9 @@ def main():
     # every command the owner runs is in COMMANDS.md, made from tools/commands/commands.json, and each script it names exists
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "commands.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # what Meridian can do is in CAPABILITIES.md, made from tools/capabilities/capabilities.json; each station it names is built
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "capabilities.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # other people's code is credited in NOTICE (the repository is GPL-3.0; their licences stay theirs)
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "notice.py")], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
