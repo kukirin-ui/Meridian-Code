@@ -13,7 +13,7 @@ There is no Android or Termux here, so what happens on the phone is source revie
 
 ## Findings
 
-### 1. important, source review: the tools install pipes `yes` into pkg
+### 1. important, source review, FIXED 55b5c724: the tools install pipes `yes` into pkg
 
 - **Where:** `update/setup/src/android/java/com/meridian/core/setup/MeridianSetup.java:345`:
   `yes | pkg install -y binutils radare2 openjdk-21 clang make`.

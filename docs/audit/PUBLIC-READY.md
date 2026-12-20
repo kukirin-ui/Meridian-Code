@@ -9,8 +9,7 @@ integration-audited at 079d79bd. A commit hash after a finding is the commit tha
 Safe to make public as far as secrets go (none anywhere in history), and every check runs green after seven small
 fixes made today. The one owner decision, the licence of 29 files that said Apache-2.0, is made and applied
 (finding 8, cbbb2b40). Five important code findings were left open. They do not block publishing the source,
-but they should be fixed before the next release: the picture check, Media's scene cards, two Coder proof holes and
-the setup `yes |`.
+but they should be fixed before the next release: the picture check and two Coder proof holes. Media's scene cards and the setup yes | are fixed (6c804ee1, 55b5c724).
 
 ## Run results
 
@@ -88,7 +87,7 @@ the setup `yes |`.
 
 12. important, proved (contained by the feed), still open: CODER-REVIEW 15. In the overnight layout, the Coder may make `.meridian-expected` the fix.
 
-13. important, source review, still open: SETUP-REVIEW 1. The tools install runs `yes | pkg install -y ...` (MeridianSetup.java:345), and meridian-setup.sh:617-618 does the same. The owner's rule is never `yes |`; `-y` already answers. SETUP-REVIEW 2, 3 and 5 (minor) also stand. 3c4dab66 refuses a second tools install, but not one started during a setup run.
+13. important, source review, FIXED 55b5c724: SETUP-REVIEW 1. The tools install no longer runs yes | ; it uses pkg install -y with dpkg force-conf options. A check in tools/check/check.py fails if yes | returns anywhere in scripts or Java. SETUP-REVIEW 2, 3 and 5 (minor) also stand. 3c4dab66 refuses a second tools install, but not one started during a setup run.
 
 14. medium, proved, still open: ROUTER-REVIEW 14. Code with its error, asked as a question, goes to Chat by default. Example: "zašto mi javlja undefined is not a function kod arr.mapp(x => x)".
 
