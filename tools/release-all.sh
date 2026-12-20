@@ -73,6 +73,8 @@ gh auth status >/dev/null 2>&1 || fail "gh is not logged in: gh auth login"
 [ -z "$(git status --porcelain)" ] || fail "There are changes not committed: commit what you want released first."
 
 VNAME=$(sed -n 's/^versionName=//p' front/core/conf/version.properties)
+APPS="core chat gaming parallel nullcloud"   # Core first: the order the installer opens them
+SIGNED="${MF_DEST:-$HOME/storage/downloads}"   # where tools/sign-app.sh writes the signed APKs
 [ -n "$VNAME" ] || fail "front/core/conf/version.properties has no versionName."
 . "$ROOT/tools/release-meta.sh"
 CHANNEL=$(mf_channel) || fail "MF_CHANNEL is stable or beta."
@@ -85,7 +87,7 @@ SITE_REPO=${MF_SITE_REPO:-kukirin-ui/meridian-site}
 [ "$(gh api "repos/$SITE_REPO" --jq '.permissions.push // false' 2>/dev/null || echo false)" = true ] || fail "Your GitHub account cannot push to $SITE_REPO."
 gh release view "$TAG" --repo "$RELEASE_REPO" >/dev/null 2>&1 || [ -f "docs/highlights/$VNAME.md" ] || fail "docs/highlights/$VNAME.md is missing: write what is new in $VNAME first."
 if [ -n "$LOCAL" ]; then
-  for app in core chat gaming parallel nullcloud; do
+  for app in $APPS; do
     [ -s "$LOCAL/meridian-$app-$VNAME-unsigned.apk" ] || fail "$LOCAL/meridian-$app-$VNAME-unsigned.apk is missing."
   done
   for S in SHA256SUMS.txt SHA256SUMS; do
@@ -118,7 +120,7 @@ MF_KEY=$KEY
 export MF_KEY MF_KEY_PASS MF_RELEASE_APPROVED=yes MF_RELEASE_REPO="$RELEASE_REPO" MF_SITE_REPO="$SITE_REPO"
 
 printf '\n[1/3] %s -> signed on the phone\n' "$( [ -n "$LOCAL" ] && echo "the APKs in $LOCAL" || echo "CI builds of $SHA" )"
-for app in core chat gaming parallel nullcloud; do
+for app in $APPS; do
   if [ -n "$LOCAL" ]; then sh "$ROOT/tools/sign-app.sh" "$app" "$LOCAL/meridian-$app-$VNAME-unsigned.apk"; continue; fi
   RUN=""; n=0
   while [ -z "$RUN" ]; do
@@ -134,23 +136,21 @@ for app in core chat gaming parallel nullcloud; do
 done
 # Android 15/16 16 KB pages: every 64-bit .so in the five signed APKs must have 16 KB PT_LOAD alignment and sit
 # uncompressed at a 16 KB offset inside the APK; nothing is published when one does not
-SIGNED="${MF_DEST:-$HOME/storage/downloads}"
 set --
-for app in core chat gaming parallel nullcloud; do set -- "$@" "$SIGNED/meridian-$app-$VNAME.apk"; done
+for app in $APPS; do set -- "$@" "$SIGNED/meridian-$app-$VNAME.apk"; done
 python3 "$ROOT/tools/check/elf16k.py" "$@" || fail "A signed APK is not 16 KB page aligned (tools/check/elf16k.py above): nothing was published."
 
 printf '\n[2/3] Publish -> website\n'
 sh "$ROOT/tools/release.sh"
 printf '\n[3/3] Install: Android asks once for each app (Core first); tap Install\n'
-DL="${MF_DEST:-$HOME/storage/downloads}"
 if command -v termux-open >/dev/null 2>&1; then
   # one installer at a time: the next opens only after Enter here, once Play Protect and Install are done for this one;
   # an app already at this build's versionCode is skipped
-  for app in core chat gaming parallel nullcloud; do
+  for app in $APPS; do
     want=$(sed -n 's/^versionCode=//p' "$ROOT/front/$app/conf/version.properties")
     have=$(cmd package list packages --show-versioncode "com.meridian.$app" 2>/dev/null | sed -n "s/^package:com\.meridian\.$app versionCode://p")
     if [ -n "$want" ] && [ "$have" = "$want" ]; then echo "$app: already installed ($want)"; continue; fi
-    termux-open "$DL/meridian-$app-$VNAME.apk" || { echo "Open $DL/meridian-$app-$VNAME.apk yourself to install it." >&2; continue; }
+    termux-open "$SIGNED/meridian-$app-$VNAME.apk" || { echo "Open $SIGNED/meridian-$app-$VNAME.apk yourself to install it." >&2; continue; }
     printf '%s: tap Install, wait until it is installed, then press Enter here ' "$app"; IFS= read -r _
   done
 else
