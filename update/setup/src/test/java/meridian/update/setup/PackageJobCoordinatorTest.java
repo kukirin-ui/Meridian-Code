@@ -89,7 +89,9 @@ public class PackageJobCoordinatorTest {
         PackageJobCoordinator c = new PackageJobCoordinator();
         CountDownLatch secondStarted = new CountDownLatch(1);
         Runnable fail = () -> { c.finished(c.active(), false, "boom"); };
-        Runnable next = () -> { secondStarted.countDown(); c.finished(c.active(), true, "ok"); };
+        /* the latch opens after the job has finished, not before: the test reads active() only once nothing runs
+           (counting down first raced the finish, and failed on a slow run, 2026-12-20) */
+        Runnable next = () -> { c.finished(c.active(), true, "ok"); secondStarted.countDown(); };
         c.submit("fail", "fail", fail);
         c.submit("next", "next", next);
         assertTrue(secondStarted.await(2, TimeUnit.SECONDS));

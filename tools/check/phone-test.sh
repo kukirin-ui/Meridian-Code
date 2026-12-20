@@ -5,7 +5,8 @@
 # 1. checks  python3 tools/check/check.py --check: every station's rules, generated files, 16 KB configs ("stations ok"),
 #            then the checker's own tests (tools/check/test_check.py) and the page/bridge tests (tools/check/test_pages.js)
 # 2. pages   node tools/check/test_stations.js: every page test, each running the real page code
-# 3. gradle  gradle test --no-daemon: every station's JVM tests (JUnit), the same command as the check workflow; the
+# 3. gradle  gradle test --no-daemon --continue: every station's JVM tests (JUnit), each station's even after another
+#            fails; the
 #            Rust core's host library is built first by build.gradle's rustHost (Termux's cargo). The first run
 #            downloads JUnit from Maven Central, later runs need no internet.
 # 4. kit     sh tools/build/test/phone-kit-licence.sh: the build kit's Google licence gate
@@ -51,7 +52,7 @@ if [ ! -d "$ROOT/tools/node_modules/acorn" ] || [ "$ROOT/tools/package-lock.json
 fi
 part checks checks
 part pages node tools/check/test_stations.js
-part gradle gradle test --no-daemon --console=plain
+part gradle gradle test --no-daemon --console=plain --continue
 part kit sh tools/build/test/phone-kit-licence.sh
 
 echo
