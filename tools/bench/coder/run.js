@@ -5,10 +5,15 @@
 
      node tools/bench/coder/run.js [--case <id>[,<id>...]] [--url http://127.0.0.1:8080] [--judge-url <url>]
                                    [--model <name>] [--out <file.json>] [--case-minutes 20] [--keep]
+                                   [--career-context off|on] [--career-context-file <file>]
+     node tools/bench/coder/run.js --compare <off.json> <on.json>
 
    --url         the model that plans and edits (the router's agent job); default http://127.0.0.1:8080
    --judge-url   the model that reviews the diff (judge job); default the same as --url (the phone's 8082 when it runs)
    --out         default ~/.meridian/state/bench-coder/<yyyymmdd-hhmm>.json; results never go into the repository
+   --career-context       default off; on adds the exact Career text from --career-context-file to the Coder's cards
+   --career-context-file  a UTF-8 snapshot of the Career Library context; required with --career-context on
+   --compare              compare two result files (OFF first, ON second); refuses them unless the run conditions and cases match
    A case whose language tool is missing (python3, node, sh, javac and java, cc), or a tool it names in case.json's
    needs (radare2, jadx, java…), is skipped and said ("skipped: needs radare2"), never failed. A case with a setup
    (the reverse-engineering cases re01-re06) builds its compiled files into the project copy first, from its hidden/
@@ -36,7 +41,7 @@ function load() {
 }
 
 function args(argv) {
-  const o = { url: "http://127.0.0.1:8080", judgeUrl: "", model: "", cases: null, out: "", minutes: 20, keep: false };
+  const o = { url: "http://127.0.0.1:8080", judgeUrl: "", model: "", cases: null, out: "", minutes: 20, keep: false, careerContext: "off", careerContextFile: "", compare: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], v = () => { if (i + 1 >= argv.length) throw new Error(a + " needs a value"); return argv[++i]; };
     if (a === "--case") o.cases = v().split(",").map((s) => s.trim()).filter(Boolean);
@@ -46,6 +51,9 @@ function args(argv) {
     else if (a === "--out") o.out = v();
     else if (a === "--case-minutes") o.minutes = Number(v()) || 20;
     else if (a === "--keep") o.keep = true;
+    else if (a === "--career-context") { o.careerContext = v(); if (["off", "on"].indexOf(o.careerContext) < 0) throw new Error("--career-context must be off or on"); }
+    else if (a === "--career-context-file") o.careerContextFile = v();
+    else if (a === "--compare") o.compare = [v(), v()];
     else if (a === "-h" || a === "--help") o.help = true;
     else throw new Error("unknown option " + a);
   }
@@ -146,7 +154,8 @@ async function runCase(id, o) {
       calls++;
       return (job === "judge" ? judge : ask)(job, body, x);
     },
-    cards: () => Promise.resolve(""),
+    cards: () => Promise.resolve(o.careerContext === "on" && o.careerText
+      ? "Career Library — profession-specific competency guidance (source status retained):\n" + String(o.careerText) : ""),
     ctx: () => o.ctx || 8192,
     answer: (n) => Math.min(Math.max(1, n), 65536),
     rank: (f, p, t) => globalThis.MeridianStruct.ochiai(f, p, t),
@@ -179,7 +188,7 @@ async function runCase(id, o) {
   return rec;
 }
 
-/* run(opts): { cases, ask, judgeAsk, ctx, minutes, keep, log, have } -> results (have(tool): the bench test's stand-in) */
+/* run(opts): { cases, ask, judgeAsk, ctx, minutes, keep, log, have, careerContext, careerText } -> results (have(tool): the bench test's stand-in) */
 async function run(o) {
   const results = [];
   for (const id of listCases(o.cases)) {
@@ -192,20 +201,48 @@ async function run(o) {
 
 function stamp(d) { const p = (n) => String(n).padStart(2, "0"); return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()); }
 
+/* compare(off, on): the Career A/B. Same model, judge, context, minutes and cases, or it refuses. */
+function compare(off, on) {
+  if (!off || !on || off.careerContext !== "off" || on.careerContext !== "on") throw new Error("comparison requires OFF JSON first and ON JSON second");
+  ["url", "judge", "model", "context", "caseMinutes", "caseIds"].forEach(function (k) {
+    if (JSON.stringify(off[k]) !== JSON.stringify(on[k])) throw new Error("A/B conditions differ: " + k);
+  });
+  const a = off.results || [], b = on.results || [];
+  if (JSON.stringify(a.map((x) => x.id)) !== JSON.stringify(b.map((x) => x.id))) throw new Error("A/B case result order differs");
+  const ran = (xs) => xs.filter((x) => !x.skipped);
+  const sum = (xs, key) => ran(xs).reduce((n, x) => n + (Number(x[key]) || 0), 0);
+  const resolved = (xs) => ran(xs).filter((x) => x.resolved).length;
+  const side = (xs) => ({ resolved: resolved(xs), modelCalls: sum(xs, "calls"), seconds: Math.round(sum(xs, "seconds") * 10) / 10 });
+  const A = side(a), B = side(b);
+  return { cases: a.length, off: A, on: B, delta: { resolved: B.resolved - A.resolved, modelCalls: B.modelCalls - A.modelCalls, seconds: Math.round((B.seconds - A.seconds) * 10) / 10 } };
+}
+
 async function main() {
   let o;
   try { o = args(process.argv.slice(2)); listCases(o.cases); } catch (e) { console.error(e.message); process.exit(2); }
   if (o.help) { console.log(fs.readFileSync(__filename, "utf8").split("*/")[0]); return; }
+  if (o.compare) {
+    let r; try { r = compare(JSON.parse(fs.readFileSync(o.compare[0], "utf8")), JSON.parse(fs.readFileSync(o.compare[1], "utf8"))); } catch (e) { console.error(e.message); process.exit(2); }
+    const sg = (n) => (n >= 0 ? "+" : "") + n;
+    console.log("Career A/B: resolved " + r.off.resolved + " -> " + r.on.resolved + " (" + sg(r.delta.resolved) + "), model calls " + r.off.modelCalls + " -> " + r.on.modelCalls +
+      " (" + sg(r.delta.modelCalls) + "), time " + r.off.seconds + " -> " + r.on.seconds + " s (" + sg(r.delta.seconds) + " s)");
+    return;
+  }
+  if (o.careerContext === "on" && !o.careerContextFile) { console.error("--career-context on needs --career-context-file with a captured Career Library context"); process.exit(2); }
+  if (o.careerContext === "off" && o.careerContextFile) { console.error("--career-context-file is only used with --career-context on"); process.exit(2); }
+  const careerText = o.careerContext === "on" ? fs.readFileSync(o.careerContextFile, "utf8").trim() : "";
+  if (o.careerContext === "on" && !careerText) { console.error("the Career context file is empty"); process.exit(2); }
   const ctx = await contextOf(o.url);
   const out = o.out || path.join(os.homedir(), ".meridian", "state", "bench-coder", stamp(new Date()) + ".json");
   console.log("Coder bench: model " + o.url + " (context " + ctx + "), judge " + (o.judgeUrl || o.url) + ", " + listCases(o.cases).length + " cases");
-  const results = await run({ cases: o.cases, ask: httpAsk(o.url, o.model, o.minutes), judgeAsk: httpAsk(o.judgeUrl || o.url, o.model, o.minutes), ctx: ctx, minutes: o.minutes, keep: o.keep, log: console.log });
+  const results = await run({ cases: o.cases, ask: httpAsk(o.url, o.model, o.minutes), judgeAsk: httpAsk(o.judgeUrl || o.url, o.model, o.minutes), ctx: ctx, minutes: o.minutes, keep: o.keep, careerContext: o.careerContext, careerText: careerText, log: console.log });
   const line = summary(results);
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, JSON.stringify({ when: new Date().toISOString(), url: o.url, judge: o.judgeUrl || o.url, model: o.model, context: ctx, summary: line, results: results }, null, 1) + "\n");
+  fs.writeFileSync(out, JSON.stringify({ when: new Date().toISOString(), url: o.url, judge: o.judgeUrl || o.url, model: o.model, context: ctx,
+    caseMinutes: o.minutes, caseIds: listCases(o.cases), careerContext: o.careerContext, careerContextBytes: Buffer.byteLength(careerText, "utf8"), summary: line, results: results }, null, 1) + "\n");
   console.log(line);
   console.log("results: " + out);
 }
 
-module.exports = { run: run, summary: summary, listCases: listCases, args: args };
+module.exports = { run: run, summary: summary, listCases: listCases, args: args, compare: compare };
 if (require.main === module) main().catch((e) => { console.error(e && e.stack || e); process.exit(1); });

@@ -102,6 +102,16 @@ const MEAN_FIX = ["TOOL: read\nPATH: stats.py", "TOOL: edit\nPATH: stats.py\n<<<
     "sh04-greet: a run that says Done without changing anything is not resolved: the hidden judge decides, not the Coder", res[1]);
   ok(res.every((r) => r.calls >= r.turns + 2 && r.seconds >= 0), "calls count the plan, the reproduction and the review too");
 
+  /* the Career A/B: deltas, and a refusal when the runs differ in anything but Career */
+  const abOff = { careerContext: "off", url: "local", judge: "local", model: "test", context: 4096, caseMinutes: 1, caseIds: ["x"], results: [{ id: "x", resolved: false, calls: 5, seconds: 3 }] };
+  const abOn = { careerContext: "on", url: "local", judge: "local", model: "test", context: 4096, caseMinutes: 1, caseIds: ["x"], results: [{ id: "x", resolved: true, calls: 4, seconds: 2 }] };
+  const ab = B.compare(abOff, abOn);
+  ok(ab.delta.resolved === 1 && ab.delta.modelCalls === -1 && ab.delta.seconds === -1, "Career A/B comparison reports resolved, model-call and elapsed-time deltas", JSON.stringify(ab));
+  let mismatch = false; try { B.compare(abOff, Object.assign({}, abOn, { model: "other" })); } catch (e) { mismatch = /conditions differ: model/.test(e.message); }
+  ok(mismatch, "Career A/B refuses results produced with different models");
+  const parsed = B.args(["--career-context", "on", "--career-context-file", "career.txt", "--out", "on.json"]);
+  ok(parsed.careerContext === "on" && parsed.careerContextFile === "career.txt" && parsed.out === "on.json", "the CLI accepts the explicit Career mode and snapshot file");
+
   /* a tool the case needs is missing: skipped and said, never failed */
   const sk = await B.run({ cases: ["re03-jar-api", "re04-pyc"], ask: scripted([], []), minutes: 0.4, have: (t) => t !== "javac" });
   ok(sk[0].skipped && sk[0].missing === "javac" && !("resolved" in sk[0]) && / · skipped 1 \(re03-jar-api: needs javac\)$/.test(B.summary(sk)) && /^resolved 0\/1 \(python 0\/1\)/.test(B.summary(sk)),
@@ -121,11 +131,11 @@ const MEAN_FIX = ["TOOL: read\nPATH: stats.py", "TOOL: edit\nPATH: stats.py\n<<<
   });
   await new Promise((r) => srv.listen(0, "127.0.0.1", r));
   const port = srv.address().port, out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "benchout-")), "r.json");
-  const cli = await new Promise((r) => cp.execFile(process.execPath, [RUN, "--case", "py01-mean", "--url", "http://127.0.0.1:" + port, "--model", "test-model", "--out", out, "--case-minutes", "0.4"], { encoding: "utf8", timeout: 20000 }, (e, o, er) => r({ code: e ? e.code : 0, out: o + er })));
+  const cli = await new Promise((r) => cp.execFile(process.execPath, [RUN, "--case", "py01-mean", "--url", "http://127.0.0.1:" + port, "--model", "test-model", "--career-context", "off", "--out", out, "--case-minutes", "0.4"], { encoding: "utf8", timeout: 20000 }, (e, o, er) => r({ code: e ? e.code : 0, out: o + er })));
   srv.close();
   const j = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")) : {};
   ok(cli.code === 0 && /context 4096/.test(cli.out) && /resolved 1\/1 \(python 1\/1\) · reproduced 1 · median turns \d+(\.\d+)? · median \d+ s/.test(cli.out), "the command: context from /props, the summary line printed (its shape: how many turns depends on what the Coder solves before its agent loop)", cli.out);
-  ok(j.results && j.results.length === 1 && j.results[0].resolved && j.context === 4096 && /^resolved 1\/1/.test(j.summary), "the full results are written where --out says, outside the repository", j);
+  ok(j.results && j.results.length === 1 && j.results[0].resolved && j.context === 4096 && j.careerContext === "off" && j.careerContextBytes === 0 && /^resolved 1\/1/.test(j.summary), "the full results and the Career mode are written where --out says, outside the repository", j);
   ok(seen.length >= 4 && seen.every((x) => x.model === "test-model" && Array.isArray(x.messages)), "every request is /v1/chat/completions with the --model name", seen.length);
 
   clearTimeout(deadline);

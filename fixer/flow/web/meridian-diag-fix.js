@@ -493,10 +493,10 @@
     /* the ICM router's cards go before the reply rules, so the last thing the model reads is still the reply form */
     if (knowledge) parts.push("Knowledge for this error (picked by the ICM router; it is guidance, not part of the program):\n" + knowledge);
     /* Career competencies supplement the existing Mind retrieval; they do not replace diagnostic evidence. */
-    try {
+    try { if (c.careerContext !== "off") {
       var career = W.MeridianCareer && W.MeridianCareer.context ? W.MeridianCareer.context(lang + " " + String(reading || "") + " " + errorPart(c), 3) : null;
       if (career && career.text) parts.push("Career Library — relevant professional competencies (source status retained; guidance only):\n" + career.text);
-    } catch (e) { }
+    } } catch (e) { }
     triedPart(files, x.history || [], x.lessons).forEach(function (t) { parts.push(t); });
     if (x.debug) parts.push("What the debugger saw when it ran the program (real values, not guesses):\n" + String(x.debug).slice(0, 3000));
     var may = files.map(function (f) { return f.path; }).filter(ok), regs = x.regions || [];
@@ -884,7 +884,7 @@
     /* tokens for the reply: the lines it rewrites (about 12 tokens a line, nothing escaped) plus the cause */
     var lines = mode === "whole" ? mayLines : regs.reduce(function (n, r) { return n + r.b - r.a + 1; }, 0);
     return knowledgeFor(c, files, sl, null, role).then(function (kn) {
-      var ctx = { files: files, sl: sl, slice: sliceInfo(sl), ok: ok, regs: regs, mode: mode, lang: c.lang, cards: kn.used, role: role, tried: tried, base: base };
+      var ctx = { files: files, sl: sl, slice: sliceInfo(sl), ok: ok, regs: regs, mode: mode, lang: c.lang, cards: kn.used, role: role, tried: tried, base: base, benchmark: !!c.benchmark };
             var top3txt = "";
       if (W.MeridianRepair && W.MeridianRepair.seatContext && kn.used) {
         var top3 = W.MeridianRepair.seatContext(String((c.error && c.error.text) || ""), kn.used);
@@ -914,7 +914,7 @@
     function tag(res) {
       res.cards = ctx.cards; res.temperature = temp; res.role = ctx.role;
       /* 3.0.00: the owner's opt-in training trace (meridian-trace.js): the exact prompt and the raw reply, verdict added later */
-      try { if (W.MeridianTrace && W.MeridianTrace.on()) res.trace = W.MeridianTrace.capture(ctx.p, rawText, { temperature: temp, form: ctx.mode, lang: ctx.lang, cards: ctx.cards }); } catch (e) { }
+      try { if (!ctx.benchmark && W.MeridianTrace && W.MeridianTrace.on()) res.trace = W.MeridianTrace.capture(ctx.p, rawText, { temperature: temp, form: ctx.mode, lang: ctx.lang, cards: ctx.cards }); } catch (e) { }
       if (finalized) return Promise.resolve(res);
       finalized = true;
       return audit({ kind: "attempt-finish", attemptId: attemptId, role: ctx.role, model: res.model || "", changed: !!res.changed, repeat: !!res.repeat, outcome: res.changed ? "candidate-produced" : "no-candidate" })
@@ -1009,6 +1009,7 @@
   }
   function fixCase(c, o) {
     o = o || {};
+    if (o.careerContext === "off" || o.careerContext === "on") c = Object.assign({}, c, { careerContext: o.careerContext });
     if (clampN(o.candidates) > 1) return fixCandidates(c, o.candidates, o).then(function (list) {
       var first = Object.assign({}, list.filter(function (x) { return x.changed; })[0] || list[0]);
       first.candidates = list; return first;

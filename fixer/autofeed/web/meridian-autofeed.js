@@ -489,7 +489,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var late = function () { return Date.now() > deadline - SEAT_MIN_MS; };
     var outOfTime = "the models' " + Math.round(CASE_MS / 60000) + " minutes for this case ran out";
     /* 3.0.00: the owner's opt-in training trace gets the Sandbox's verdict for each model attempt (meridian-trace.js) */
-    var trace = function (fx, v, by) { try { if (W.MeridianTrace && fx && fx.trace) W.MeridianTrace.record(c, fx, v, by, why(fx, v)); } catch (e) { } };
+    var trace = function (fx, v, by) { try { if (!c.benchmark && W.MeridianTrace && fx && fx.trace) W.MeridianTrace.record(c, fx, v, by, why(fx, v)); } catch (e) { } };
     var tryOne = function (fx, by, view) {
       fx = fx || {};
       fx.by = by; if (fx.cards && fx.cards.length) c.cards = fx.cards;   /* cards go into proven/<id>/case.json for MeridianRouter.recheck */
@@ -532,7 +532,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
       /* Calibration learns only from the Sandbox verdict, never from the model's confidence or its own claims. */
       try {
         var D = W.MeridianDiag, MI = D && D.fix && D.fix.modelIntelligence;
-        if (MI && typeof MI.recordOutcome === "function" && fx && fx.changed && fx.model && !fx.pattern && v && !v.error && !v.skipped) {
+        if (!c.benchmark && MI && typeof MI.recordOutcome === "function" && fx && fx.changed && fx.model && !fx.pattern && v && !v.error && !v.skipped) {
           /* Only a real Sandbox execution of a model-produced candidate counts. Missing answers, template-only
              repairs, repeated patches and Sandbox infrastructure errors must not train model calibration. */
           var role = word === "1" ? "fixer" : word === "2" ? "helper" : word === "3" ? "judge" : String(word || "fixer");
@@ -568,7 +568,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
         if (!w.ok) return skipped(prev, word, w.why);
         return look(last ? last.files : null, last ? last.error : "", role).then(function (view) {
           emit("try", { id: c.id, stage: role, note: "Model seat " + LINE[role] + " tries, knowing the " + hist.length + " failed attempt" + (hist.length === 1 ? "" : "s") + " before it" });
-          return D.fixCase(c, { role: role, history: hist, lessons: lessons, debug: view, deadline: deadline, editable: c.editable }).then(function (fx) {
+          return D.fixCase(c, { role: role, history: hist, lessons: lessons, debug: view, deadline: deadline, editable: c.editable, careerContext: c.careerContext, benchmark: !!c.benchmark }).then(function (fx) {
             if (view) fx.note = (fx.note || "") + " Seat " + word + " had the debugger's view.";
             return tryOne(fx, role, view).then(function (v) { return done(fx, v, word); });
           });
@@ -595,7 +595,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
             return refine(fx, v).then(function (x) { if (x) { win = x; return true; } return !r.on; });
           });
         };
-        return D.fixCandidates(c, WIDE, { wide: true, minimal: true, maxLines: 3, history: hist, lessons: lessons, debug: view0, deadline: deadline, onEach: each }).then(function () {
+        return D.fixCandidates(c, WIDE, { wide: true, minimal: true, maxLines: 3, history: hist, lessons: lessons, debug: view0, deadline: deadline, onEach: each, careerContext: c.careerContext, benchmark: !!c.benchmark }).then(function () {
           if (win) return done(win.fx, win.v, "1", tried);
           if (lastFx) return done(lastFx, lastV, "1", tried);
           var none = { changed: false, note: "Model seat 1 gave no small fix." };
@@ -629,7 +629,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
         var why = helperOff ? "" : ladderSkip(fam, role);
         if (why) return skipped(res, String(LINE[role]), why);
         return (role === "fixer" ? seatOne() : seat(role, res)).then(function (x) {
-          if (!helperOff && x && x.fix && x.fix.changed && x.v && !x.v.error) ladderLearn(fam, role, x.v.pass ? 1 : 0);
+          if (!c.benchmark && !helperOff && x && x.fix && x.fix.changed && x.v && !x.v.error) ladderLearn(fam, role, x.v.pass ? 1 : 0);
           return x;
         });
       });
@@ -640,7 +640,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
      gives none (it is not stored anywhere). */
   function lesson(c, ch, v, fx, view) {
     var L = W.MeridianLibrary;
-    if (c.own || !ch || !L || typeof L.put !== "function") return;
+    if (c.own || c.benchmark || !ch || !L || typeof L.put !== "function") return;
     Promise.resolve(L.put({ kind: "lesson", tier: "failed", lang: c.lang, error: { signature: signature(c), text: String((c.error && c.error.text) || "").slice(0, 2000) },
       wrong: ch.wrong, tried: ch.fixed, file: ch.file, line: ch.line, lines: ch.lines, outcome: outcomeOf(v), by: String(fx.model || fx.by || "model").slice(0, 64),
       view: String(view || "").slice(0, 2000), source: "generator", app: "parallel", case: c.id, at: new Date().toISOString() })).catch(function () { });
@@ -695,7 +695,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
          with the debugger's view; a case nobody fixes ends with it instead of a bare "Not fixed" */
       var rs = t.off ? null : reasonFor(mc, t, errText), rt = reasonText(rs);
       if (rs) { pre += rs.off ? " · Reasoner off" : " · Reasoner " + rs.status; emit("try", { id: c.id, stage: "reasoner", note: rt || "The Reasoner had nothing to add" }); }
-      var learnRs = function (v) { if (rs && !rs.off && rs.top && rs.top.length && v && !v.error && !v.skipped) W.MeridianMind.reasonLearn({ family: familyOf(mc), strategy: rs.top[0].strategy, ok: !!v.pass, evidence: "sandbox" }); };
+      var learnRs = function (v) { if (!c.benchmark && rs && !rs.off && rs.top && rs.top.length && v && !v.error && !v.skipped) W.MeridianMind.reasonLearn({ family: familyOf(mc), strategy: rs.top[0].strategy, ok: !!v.pass, evidence: "sandbox" }); };
       var R = seats();
       if (!R.fixer && !R.helper && !R.judge) {
         var finding = view || (noBuild(mc) ? errText.split("\n").filter(function (l) { return l.trim(); }).slice(-3).join("\n") : "");
@@ -862,6 +862,8 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     o = o || {};
     var S = W.MeridianSandbox; if (!S || typeof S.verify !== "function") return Promise.reject(new Error("Not loaded: MeridianSandbox (meridian-sandbox.js)."));
     var c = Object.assign({ id: "fx-" + Date.now().toString(36) + "-" + (++fixing), expect: "", faults: [] }, caseObj || {}), r = { on: true, wake: [], opts: { intervalS: 0, cycles: 1 }, own: true };
+    if (o.careerContext === "off" || o.careerContext === "on") c.careerContext = o.careerContext;
+    c.benchmark = o.benchmark === true;
     var mirror = ""; try { var mm = W.MeridianMind && MeridianMind.mirror && MeridianMind.mirror(); mirror = mm && mm.version != null ? String(mm.version) : ""; } catch (e) { }
     var R = seats(), trace = { from: String(c.from || o.from || ""), input: inputHash(c), mirror: mirror, helper: helperOn(), seats: { fixer: !!R.fixer, helper: !!R.helper, judge: !!R.judge }, steps: [] };
     var off = on("try", function (e) { if (e && e.id === c.id) trace.steps.push({ stage: e.stage || (e.pattern ? "template" : "step"), note: String(e.note || e.desc || "").slice(0, 200), pass: e.pass, pattern: e.pattern }); });
@@ -877,10 +879,10 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
           fix: pass ? { files: (fx.files || []).map(function (f) { return { path: f.path, text: String(f.text) }; }), by: fx.by || "model", pattern: fx.pattern || "", model: fx.model || "", note: fx.note || "", steps: fx.steps || "" } : null };
         trace.steps.push({ stage: "verdict", pass: pass, by: pass ? res.fix.by : "", note: pass ? (res.fix.pattern || res.fix.model || "") : String(res.diff).split("\n")[0].slice(0, 200) });
         /* 3.0.32 the pulse (organism node parallel.fixer): the Fixer worked; a case it could not fix is not a fault of the Fixer */
-        try { if (W.MeridianBus && MeridianBus.beat) MeridianBus.beat("parallel.fixer", true, 0, pass ? "fixed (" + (res.fix.by || "model") + ")" : "no fix found"); } catch (e) { }
+        try { if (!c.benchmark && W.MeridianBus && MeridianBus.beat) MeridianBus.beat("parallel.fixer", true, 0, pass ? "fixed (" + (res.fix.by || "model") + ")" : "no fix found"); } catch (e) { }
         /* every decision goes to Core: the route and its verdict are one episode of the Fixer's work */
         try {
-          if (W.MeridianMind && typeof MeridianMind.episode === "function") {
+          if (!c.benchmark && W.MeridianMind && typeof MeridianMind.episode === "function") {
             var slot = (MeridianPage.need("adapters") && MeridianPage.need("adapters").codeSlot && MeridianPage.need("adapters").codeSlot(c.lang)) || "fixer-shell";
             MeridianMind.episode({ slot: slot, prompt: "Repair (" + (trace.from || "fixer") + ", " + c.lang + "): " + String((c.error && c.error.text) || "").slice(0, 1500),
               reply: JSON.stringify({ route: trace, fix: res.fix ? { by: res.fix.by, pattern: res.fix.pattern, model: res.fix.model } : null }).slice(0, 6000),

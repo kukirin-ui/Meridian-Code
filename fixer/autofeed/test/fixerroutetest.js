@@ -17,10 +17,14 @@ global.window = { addEventListener() { }, dispatchEvent() { }, setTimeout: (fn, 
 require(__K.web("meridian-clock.js"));
 const W = global.window;
 const episodes = [], outcomes = [];
+const beats = [], reasonLearns = [];
 let helper = true, coreRows = [];
+let careerCalls = 0;
 W.MeridianMind = { helperOn: () => helper, mirror: () => ({ version: 7 }), episode: e => { episodes.push(e); return { ok: true, id: "e" + episodes.length }; }, outcome: o => { outcomes.push(o); return { ok: true }; },
-  episodes: () => ({ ok: true, rows: coreRows }), reason: () => ({ off: true }) };
+  episodes: () => ({ ok: true, rows: coreRows }), reason: () => ({ off: true }), reasonLearn: x => { reasonLearns.push(x); return { ok: true }; } };
 global.MeridianMind = W.MeridianMind;
+W.MeridianBus = global.MeridianBus = { beat: (...x) => { beats.push(x); return { ok: true }; }, read: () => null };
+W.MeridianCareer = global.MeridianCareer = { context: () => { careerCalls++; return { ok: true, text: "CAREER_TEST_CONTEXT" }; } };
 W.MeridianSandbox = require("./_localsandbox.js");
 require(__K.web("meridian-repair.js"));
 require(__K.web("meridian-autofeed.js"));
@@ -36,6 +40,30 @@ const mk = (from) => ({ lang: "python", from: from, pass: "exit", files: [{ path
 const route = r => r.trace.steps.filter(s => s.stage !== "verdict").map(s => s.stage + ":" + (s.pattern || "") + ":" + (s.pass === true ? "pass" : s.pass === false ? "fail" : "")).join(" > ");
 
 (async () => {
+  /* Career A/B: OFF leaves Career out of the diagnostic prompt, ON puts it in */
+  /* the diagnostic prompt is built in its own context, so the repair route below stays the same as before */
+  const PD = {}, PW = { MeridianDiag: PD, MeridianCareer: W.MeridianCareer, MeridianBus: W.MeridianBus, MeridianData: {}, setTimeout, clearTimeout, Date, Math, Promise, console,
+    localStorage: { getItem: () => null, setItem() { }, removeItem() { } } };
+  PW.window = PW;
+  require("vm").runInNewContext(require("fs").readFileSync(__K.web("meridian-diag-fix.js"), "utf8"), PW, { filename: "meridian-diag-fix.js" });
+  const promptCase = mk("bench");
+  const promptFiles = promptCase.files.map(f => ({ path: f.path, L: f.broken.split("\n") }));
+  const promptSlice = { segs: [], whole: true, total: 0 };
+  promptCase.careerContext = "off";
+  const beforeOff = careerCalls;
+  const promptDisabled = PD.fix.prompt(promptCase, promptFiles, promptSlice, "", "", { mode: "whole" });
+  ok(!promptDisabled.user.includes("CAREER_TEST_CONTEXT") && careerCalls === beforeOff, "Autofeed OFF omits Career retrieval from the diagnostic prompt");
+  promptCase.careerContext = "on";
+  const beforeOn = careerCalls;
+  const promptEnabled = PD.fix.prompt(promptCase, promptFiles, promptSlice, "", "", { mode: "whole" });
+  ok(promptEnabled.user.includes("CAREER_TEST_CONTEXT") && careerCalls === beforeOn + 1, "Autofeed ON includes Career guidance in the diagnostic prompt");
+
+  /* a benchmark run keeps the real Sandbox verdict but teaches nothing and sends no pulses */
+  const beforeEpisodes = episodes.length, beforeBeats = beats.length;
+  const measured = await AF.fixCase(mk("benchmark"), { benchmark: true, careerContext: "off" });
+  ok(measured.pass && episodes.length === beforeEpisodes && beats.length === beforeBeats, "benchmark mode keeps the real Sandbox verdict but does not write Mind episodes or Core pulses", measured.diff);
+  ok(reasonLearns.length === 0, "benchmark mode does not train the Core Reasoner");
+
   /* the same case from every caller: the same route */
   const a = await AF.fixCase(mk("code")), b = await AF.fixCase(mk("labs")), c = await AF.fixCase(mk("forge"));
   ok(a.pass && b.pass && c.pass, "the Fixer's template fixes the NameError with no model, for every caller", a.diff);
