@@ -5,11 +5,11 @@ No code changes in this step. Each finding: number, severity, PROVEN/SUSPECTED, 
 
 ## Core
 
-1. **important / PROVEN** — CoreActivity bridge is a generic dispatcher  
+1. **important / PROVEN / FIXED** — CoreActivity bridge is a generic dispatcher  
    File: `front/core/src/android/java/com/meridian/core/CoreActivity.java:501` (`call`) and `:509` (`start`).  
    Page script can invoke any method name with a JSON args string. The methods that reach elevation, file writes or job starts are the risk.  
    Trigger: XSS or console call to `MeridianCore.call("elevation...", ...)`.  
-   Smallest fix: keep the dispatcher but reject method names that are not on an explicit allow-list, and require the native confirm (same as Chat) for any that write or start a job.
+   Fixed: explicit allow-list (ALLOWED) rejects unknown methods. Methods that write or start a job (NEEDS_CONFIRM) call NativeConfirm.ask. qa.* is not in the dispatcher (Scripts, Core only) and Core's own native work does not go through the bridge, so neither is stopped.
 
 2. **minor / PROVEN** — WebView allows file access, blocks universal and content  
    File: `CoreActivity.java:100-102`. `setAllowFileAccess(true)`, `setAllowFileAccessFromFileURLs(false)`, `setAllowContentAccess(false)`.  
@@ -45,11 +45,11 @@ No code changes in this step. Each finding: number, severity, PROVEN/SUSPECTED, 
 
 ## NullCloud
 
-9. **important / PROVEN** — NcBridge has several @JavascriptInterface methods that can fetch or write  
+9. **important / PROVEN / FIXED** — NcBridge has several @JavascriptInterface methods that can fetch or write  
    File: `front/nullcloud/src/android/java/com/meridian/nullcloud/NcBridge.java` (methods around lines 138, 173, 188, 198, 204, 212, 262, 268).  
    Page script can trigger fetches and file operations that land in Core's library.  
    Trigger: compromised page script calling the bridge.  
-   Smallest fix: confirm native for any method that writes outside NullCloud's own cache, and keep the existing secret sanitizer on every text that is stored. Stations: front/nullcloud.
+   Fixed: saveText (writes to Download/NullCloud, outside the app's private folders) now calls NativeConfirm.ask. Writes inside the app's own folders are not asked. Stations: front/nullcloud.
 
 10. **minor / PROVEN** — NullCloud manifest  
     Exported components are the launcher and family entry points. No exported receiver that accepts arbitrary results.
@@ -72,3 +72,16 @@ Critical: none.
 Important: 1 (Core dispatcher), 5 (Parallel jobs), 9 (NullCloud writes).  
 Minor: the rest.  
 Self-Test / qa.* still match the TASKS-8 report.
+
+
+## Shared NativeConfirm (GROK-TASKS-10 follow-up)
+
+One class, `com.meridian.shell.NativeConfirm` in `front/shell`, holds the dialog, the 10-minute allow and the own-folder check. Chat (Deck) and Parallel (ParallelPhone) call it. Compiled into both through their station source lists (front/shell is in both `after` lists). No rewording to pass dups.py.
+
+## Scheduled jobs without a tap
+
+Parallel without Core runs Fixer, Autofeed and Coder jobs through `startJob`. At night nobody taps, so every job would be cancelled after 30 s.
+
+**There is no way page script cannot fake.** Autofeed and the overnight Coder are themselves page script calling `startJob`. Any flag, token or "scheduled" argument the page sets can be set by any other page script.
+
+**Recommendation:** move the overnight trigger into native code (WorkManager or AlarmManager) that calls `TermuxBridge.startJob` directly, not through the JavascriptInterface. `NativeConfirm.allowFor(ms)` is already a native-only method (not a JavascriptInterface) that a future native scheduler can call before starting those jobs. Until that move, overnight runs through Parallel without Core will ask and time out.

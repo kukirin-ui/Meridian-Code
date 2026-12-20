@@ -59,6 +59,7 @@ public final class ParallelPhone {
     final AppsBridge apps;
     final DeviceBridge device;
     final Ears ears;
+    final NativeConfirm confirm;
     volatile String pendingPdf;
     TextToSpeech tts;
     String voices = "[]";
@@ -67,6 +68,7 @@ public final class ParallelPhone {
     private String pendingSpeech = "";
 
     public ParallelPhone(Activity act, WebView web, TermuxBridge termux, FilesBridge files, Ears ears) {
+        this.confirm = new NativeConfirm(act);
         this.act = act; this.web = web; this.termux = termux; this.files = files; this.ears = ears;
         this.apps = new AppsBridge(act);
         this.device = new DeviceBridge(act, web);
@@ -121,43 +123,14 @@ public final class ParallelPhone {
     }
 
 
-    private long jobsAllowedUntil = 0;
-    private AlertDialog openDialog;
-    private boolean confirmParallelJob(String title, String message) {
-        if (System.currentTimeMillis() < jobsAllowedUntil) return true;
-        final boolean[] ok = { false };
-        final boolean[] allow10 = { false };
-        final CountDownLatch latch = new CountDownLatch(1);
-        act.runOnUiThread(() -> {
-            CheckBox box = new CheckBox(act);
-            box.setText("Allow Parallel's jobs for 10 minutes");
-            openDialog = new AlertDialog.Builder(act)
-                .setTitle(title).setMessage(message).setView(box)
-                .setNegativeButton("Cancel", (d, w) -> { ok[0] = false; latch.countDown(); })
-                .setPositiveButton("Allow", (d, w) -> { ok[0] = true; allow10[0] = box.isChecked(); latch.countDown(); })
-                .setOnCancelListener(d -> { ok[0] = false; latch.countDown(); })
-                .create();
-            openDialog.show();
-        });
-        try {
-            if (!latch.await(30, TimeUnit.SECONDS)) {
-                act.runOnUiThread(() -> { if (openDialog != null) openDialog.dismiss(); });
-                return false;
-            }
-        } catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
-        if (ok[0] && allow10[0]) jobsAllowedUntil = System.currentTimeMillis() + 10 * 60 * 1000L;
-        return ok[0];
-    }
-    public void clearJobAllow() { jobsAllowedUntil = 0; }
-
     @JavascriptInterface public String startJob(String cmd) {
-        if (!confirmParallelJob("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        if (!confirm.ask("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return termux.startJob(cmd);
     }
     @JavascriptInterface public String jobStatus() { return termux.jobStatus(); }
     @JavascriptInterface public String cancelJob() { return termux.cancelJob(); }
     @JavascriptInterface public String startOwnedJob(String owner, String cmd) {
-        if (!confirmParallelJob("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        if (!confirm.ask("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return termux.startOwnedJob(owner, cmd);
     }
     @JavascriptInterface public String jobStatusOwned(String owner, String id) { return termux.jobStatusOwned(owner, id); }
@@ -167,7 +140,7 @@ public final class ParallelPhone {
     @JavascriptInterface public String askTermuxPermission() { return termux.askTermuxPermission(); }
     @JavascriptInterface public void openTermux() { termux.openTermux(); }
     @JavascriptInterface public String openInTermux(String cmd) {
-        if (!confirmParallelJob("Open in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        if (!confirm.ask("Open in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return termux.openInTermux(cmd);
     }
     @JavascriptInterface public void markLinked() { termux.markLinked(); }

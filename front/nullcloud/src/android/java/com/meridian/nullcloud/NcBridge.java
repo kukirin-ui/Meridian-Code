@@ -3,6 +3,7 @@ package com.meridian.nullcloud;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.DownloadManager;
+import com.meridian.shell.NativeConfirm;
 import android.content.ClipData;
 import android.content.BroadcastReceiver;
 import android.content.ClipboardManager;
@@ -41,6 +42,7 @@ public final class NcBridge {
     static final String RUN_COMMAND = "com.termux.permission.RUN_COMMAND";
 
     final Activity a;
+    final NativeConfirm confirm;
     final Page page;
     final Tasks.Pool pool;
     final Map<String, HttpURLConnection> live = new HashMap<String, HttpURLConnection>();
@@ -59,6 +61,7 @@ public final class NcBridge {
 
     public NcBridge(Activity a, Page page, Tasks.Pool pool) {
         this.a = a;
+        this.confirm = new NativeConfirm(a);
         this.page = page;
         this.pool = pool;
         try {
@@ -598,6 +601,8 @@ public final class NcBridge {
     public String saveText(String name, String text) {
         try {
             if (Build.VERSION.SDK_INT < 29) return "err:export requires Android 10 or later";
+            /* Download/NullCloud is outside the app's private folders: native confirm */
+            if (confirm == null || !confirm.ask("Save to Downloads?", name)) return "err:cancelled";
             if (name == null || !name.matches("[\\w .()-]{1,120}\\.(md|txt)")) return "err:bad name";
             ContentValues v = new ContentValues();
             v.put("_display_name", name);

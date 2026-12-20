@@ -1,7 +1,6 @@
 package com.meridian.shell;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import com.meridian.port.Net;
@@ -19,7 +18,6 @@ import meridian.phone.files.FilesBridge;
 import meridian.phone.netswitch.Vpn;
 import meridian.phone.termuxjobs.TermuxBridge;
 import meridian.voice.ears.Ears;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -38,67 +36,18 @@ public final class Deck implements AutoCloseable {
     private WebView webViewForCallback;
     final Activity act; final TermuxBridge termux; final FilesBridge files; final AppsBridge apps; final DeviceBridge device;
     final Secrets keys; final HfBridge hf; final Ears ears; final AgentBridge agent;
+    final NativeConfirm confirm;
 
     public Deck(Activity act, WebView web, TermuxBridge termux, FilesBridge files, AppsBridge apps, DeviceBridge device, Secrets keys, HfBridge hf, Ears ears, AgentBridge agent) {
         this.act = act; this.webViewForCallback = web; this.termux = termux; this.files = files; this.apps = apps; this.device = device; this.keys = keys; this.hf = hf; this.ears = ears; this.agent = agent;
+        this.confirm = new NativeConfirm(act);
     }
 
 
     /* 10-minute allow for Meridian's own jobs; memory only, cleared when the app backgrounds. */
-    private long jobsAllowedUntil = 0;
-    private AlertDialog openDialog;
-
-    /** True when the path is under Meridian's own folders and cannot escape via .. or links. */
-    static boolean ownPath(String p) {
-        if (p == null) return false;
-        p = p.trim();
-        if (p.isEmpty() || p.indexOf('\n') >= 0 || p.indexOf(0) >= 0) return false;
-        for (String part : p.split("/")) if (part.equals("..")) return false;
-        String abs = p.startsWith("/") ? p : p.replace("$HOME", "/data/data/com.termux/files/home");
-        return abs.equals("/data/data/com.termux/files/home/meridian-library")
-            || abs.startsWith("/data/data/com.termux/files/home/meridian-library/")
-            || abs.equals("/data/data/com.termux/files/home/.meridian")
-            || abs.startsWith("/data/data/com.termux/files/home/.meridian/")
-            || abs.equals("/data/data/com.termux/files/home/meridian-sandbox")
-            || abs.startsWith("/data/data/com.termux/files/home/meridian-sandbox/")
-            || abs.equals("/data/data/com.termux/files/home/meridian-vpn.conf");
-    }
-
-    /** Native dialog. On timeout the dialog is dismissed and the call returns false. Does not leave a dialog open. */
-    private boolean confirmJob(String title, String message) {
-        if (System.currentTimeMillis() < jobsAllowedUntil) return true;
-        final boolean[] ok = { false };
-        final boolean[] allow10 = { false };
-        final CountDownLatch latch = new CountDownLatch(1);
-        act.runOnUiThread(() -> {
-            CheckBox box = new CheckBox(act);
-            box.setText("Allow Meridian's jobs for 10 minutes");
-            openDialog = new AlertDialog.Builder(act)
-                .setTitle(title)
-                .setMessage(message)
-                .setView(box)
-                .setNegativeButton("Cancel", (d, w) -> { ok[0] = false; latch.countDown(); })
-                .setPositiveButton("Allow", (d, w) -> { ok[0] = true; allow10[0] = box.isChecked(); latch.countDown(); })
-                .setOnCancelListener(d -> { ok[0] = false; latch.countDown(); })
-                .create();
-            openDialog.show();
-        });
-        try {
-            if (!latch.await(30, TimeUnit.SECONDS)) {
-                act.runOnUiThread(() -> { if (openDialog != null) openDialog.dismiss(); });
-                return false;
-            }
-        } catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
-        if (ok[0] && allow10[0]) jobsAllowedUntil = System.currentTimeMillis() + 10 * 60 * 1000L;
-        return ok[0];
-    }
-
-    /** Call from the activity's onPause / onStop so the 10-minute allow dies when the app backgrounds. */
-    public void clearJobAllow() { jobsAllowedUntil = 0; }
-
     /* phone/termux-jobs */
     @JavascriptInterface public String startJob(String cmd) {
-        if (!confirmJob("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        if (!confirm.ask("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return termux.startJob(cmd);
     }
     @JavascriptInterface public String jobStatus() { return termux.jobStatus(); }
@@ -108,7 +57,7 @@ public final class Deck implements AutoCloseable {
     @JavascriptInterface public String askTermuxPermission() { return termux.askTermuxPermission(); }
     @JavascriptInterface public void openTermux() { termux.openTermux(); }
     @JavascriptInterface public String openInTermux(String cmd) {
-        if (!confirmJob("Open in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        if (!confirm.ask("Open in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return termux.openInTermux(cmd);
     }
     @JavascriptInterface public void markLinked() { termux.markLinked(); }
@@ -120,7 +69,7 @@ public final class Deck implements AutoCloseable {
     @JavascriptInterface public String makeDir(String p) { return files.makeDir(p); }
     @JavascriptInterface public String readFile(String p) { return files.readFile(p); }
     @JavascriptInterface public String writeFile(String p, String text) {
-        if (!ownPath(p) && !confirmJob("Write file?", p)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        if (!NativeConfirm.ownPath(p) && !confirm.ask("Write file?", p)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return files.writeFile(p, text);
     }
     @JavascriptInterface public void pickAttach(String kind) { files.pickAttach(kind); }

@@ -50,6 +50,7 @@ import java.util.concurrent.TimeUnit;
  */
 public class CoreActivity extends Activity {
     private WebView web;
+    private NativeConfirm confirm;
     private Opener opener;
     private RunNotice notice;
     private PairNotify.Listener pairingListener;
@@ -91,6 +92,7 @@ public class CoreActivity extends Activity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         web = new WebView(this);
+        confirm = new NativeConfirm(this);
         setContentView(web);
         SystemBars.attach(this, web);
         getWindow().getDecorView().post(() -> CoreApp.shown = true);   /* runs after the first layout and draw */
@@ -275,11 +277,33 @@ public class CoreActivity extends Activity {
     }
     static String no(String why) { try { return new JSONObject().put("ok", false).put("why", why).toString(); } catch (Exception e) { return "{\"ok\":false}"; } }
 
-    /** the page's methods; long ones are only reached through start, on the worker */
+    /** Explicit allow-list. Unknown methods are rejected before the switch. */
+    static final java.util.Set<String> ALLOWED = java.util.Set.of(
+        "health.state", "gov.state", "board.peek", "board.state", "journal.find",
+        "health.repair", "health.leave", "health.mode", "roster",
+        "setup.state", "setup.check", "termux.connect", "setup.removeOld", "setup.permit",
+        "setup.run", "setup.answer", "setup.tools", "termux.install", "termux.install.state",
+        "diagnostics.run", "care.last", "care.run", "learn.state", "learn.run", "survival",
+        "net.probe", "net.hard.state", "net.hard.enable", "net.hard.disable",
+        "platform.profile", "platform.ensure", "platform.rebuild",
+        "playbooks.state", "playbooks.check", "knowledge.state", "knowledge.pack",
+        "ports.state", "ports.start", "ports.stop", "ports.result", "turbo",
+        "ports.fetch", "ports.models", "ports.catalog", "ports.progress", "search.state",
+        "ports.change", "ports.undo", "ports.shipped", "ports.get", "ports.files", "ports.fit", "ports.browse", "ports.deep",
+        "mode.list", "mode.state", "mode.apply", "mode.restore",
+        "tlm.phone", "elev.state", "elev.pairStart", "elev.reconnect", "elev.usb",
+        "aurora.state", "aurora", "core.info", "data.pub", "mirror.index", "theme.current", "wallpaper.colour"
+    );
+    /** Methods that write a file or start a job: native confirm required. qa.* is not here (Scripts, Core only). */
+    static final java.util.Set<String> NEEDS_CONFIRM = java.util.Set.of(
+        "health.repair", "setup.removeOld", "setup.tools", "termux.install",
+        "care.run", "learn.run", "setup.run", "net.hard.enable", "net.hard.disable",
+        "elev.pairStart", "mode.apply", "mode.restore"
+    );
     static boolean validBridgeMethod(String method) {
-        return method != null && method.length() > 0 && method.length() <= MAX_BRIDGE_METHOD_CHARS
-            && method.matches("[A-Za-z][A-Za-z0-9_.-]*");
+        return method != null && ALLOWED.contains(method);
     }
+    static boolean needsConfirm(String method) { return NEEDS_CONFIRM.contains(method); }
 
     static boolean validBridgeArgs(String argsJson) {
         return argsJson == null || argsJson.isEmpty() || argsJson.length() <= MAX_BRIDGE_ARGS_CHARS;
@@ -503,6 +527,7 @@ public class CoreActivity extends Activity {
             if (!validBridgeMethod(method)) return no("invalid bridge method");
             if (!validBridgeArgs(argsJson)) return no("bridge arguments are too large");
             if (isLong(method)) return no(method + " runs with start");
+            if (needsConfirm(method) && (confirm == null || !confirm.ask("Allow " + method + "?", method))) return no("cancelled");
             return answer(method, argsJson);
         }
 
@@ -511,6 +536,7 @@ public class CoreActivity extends Activity {
             if (!validBridgeCallback(cb)) return;
             if (!validBridgeMethod(method)) { deliver(cb, no("invalid bridge method")); return; }
             if (!validBridgeArgs(argsJson)) { deliver(cb, no("bridge arguments are too large")); return; }
+            if (needsConfirm(method) && (confirm == null || !confirm.ask("Allow " + method + "?", method))) { deliver(cb, no("cancelled")); return; }
             Runnable job = () -> {
                 final String out = answer(method, argsJson);
                 deliver(cb, out);
