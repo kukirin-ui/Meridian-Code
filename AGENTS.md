@@ -28,3 +28,6 @@ in the same commit that adds or changes it: CAPABILITIES.md is the one list of w
 current and fails when a line names a station that is missing or not built.
 
 For every defect, record its symptom, root cause, owning files, affected callers and consumers, correction, regression coverage, exact test result, commit, and downstream effects. Distinguish source review from executed tests and device validation.
+## Commit authorship
+
+Every commit is authored by the owner: `Alen Požun <kalyx.solutions@proton.me>`. An agent that writes the change adds its own `Co-Authored-By:` line at the end of the commit message (for example `Co-Authored-By: Claude <noreply@anthropic.com>`). Never commit with an agent name as the author.
