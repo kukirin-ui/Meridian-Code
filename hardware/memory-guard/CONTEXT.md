@@ -14,5 +14,8 @@ Governor decides which heavy job gets the phone.
   the microphone have one holder; a job that does not fit pauses lower-ranked jobs that can pause, never a build
   half-way; from 45 °C heavy work waits, from 52 °C models too; a low battery holds back heavy work and downloads; a
   network job waits for Wi-Fi unless mobile data is allowed. Answers: granted, queued (why), refused (why).
-- `CoreGovernor` (Android) reads memory, battery and network when it decides; `GovernorProbe` puts it on the Board; the
-  page asks `gov.state`. Next: MemoryGovernor's level becomes one of its inputs, and the heavy jobs ask it.
+- `CoreGovernor` (Android) reads memory, battery, network, `MemoryGovernor`'s level (`NORMAL`/`LOW`/`CRITICAL`) and the
+  `HEAT` shift detector when it decides; `Governor.shed()` pauses idle pausable leases (such as secondary model ports
+  where `Residency.idle > 0`, stopped through `CorePorts.stopIfIdle` -> `engine/stop-port`) while sparing busy or
+  non-pausable ports with cooldown. `GovernorProbe` puts it on the Board; the page asks `gov.state`. Next: remaining
+  heavy jobs (downloads, indexing, builds, upkeep) ask it too.

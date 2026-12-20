@@ -54,21 +54,30 @@ public final class CoreGovernor {
             p.mobileData = nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
         } catch (Throwable e) { android.util.Log.w("core.governor", "the network was not read", e); }
         p.bigCores = Math.max(2, Math.round(Runtime.getRuntime().availableProcessors() * 0.4f));
-        G.phone(p);
+        p.memState = MemoryGovernor.state();
         trend(c, p);
+        p.heatShift = heatShiftActive;
+        G.phone(p);
     }
 
     /* a lasting shift, not a spike (kernel/detector: EWMA baseline and two-sided CUSUM, one signal per shift): the phone's
        heat and what other apps take, written to the Journal so a slow change is seen before it becomes a problem */
     private static final meridian.kernel.detector.Detector HEAT = new meridian.kernel.detector.Detector(), OTHERS = new meridian.kernel.detector.Detector();
     private static volatile String trend = "";
+    private static volatile boolean heatShiftActive;
     private static long lastTrendAt;
+    /** acts on leases the Governor decided to pause (e.g. CoreApp stops an idle model port via stop-port); return false if busy so nothing is killed half-way */
+    public interface PauseHandler { boolean pause(Context c, Governor.Lease lease); }
+    private static volatile PauseHandler pauseHandler;
+    public static void setPauseHandler(PauseHandler h) { pauseHandler = h; }
     public static String trend() { return trend; }
     private static synchronized void trend(Context c, Governor.Phone p) {
         long now = System.currentTimeMillis();
         if (now - lastTrendAt < 15_000L) return;   /* one sample per 15 s at most, however often the Governor is asked */
         lastTrendAt = now;
         int h = p.tempC > 0 ? HEAT.add(p.tempC) : 0, o = p.ramTotalMb > 0 ? OTHERS.add(p.ramUsedByOthersMb) : 0;
+        if (h > 0) heatShiftActive = true;
+        else if (h < 0 || (p.tempC > 0 && p.tempC <= Governor.HOT_C - 3.0)) heatShiftActive = false;
         if (h != 0) note(c, "heat", (h > 0 ? "The phone has been getting warmer and stays warmer: " : "The phone has cooled down and stays cooler: ") + String.format(java.util.Locale.ROOT, "%.0f °C (it was about %.0f °C)", p.tempC, HEAT.mean()));
         if (o != 0) note(c, "other-apps", (o > 0 ? "Other apps take more memory and keep it: " : "Other apps take less memory now: ") + (p.ramUsedByOthersMb / 1024) + " GB (it was about " + Math.round(OTHERS.mean() / 1024) + " GB)");
     }
@@ -80,7 +89,9 @@ public final class CoreGovernor {
     /** a heavy job asks for its share; the phone is read first */
     public static Governor.Answer ask(Context c, String job, Governor.Rank rank, Governor.Need need, boolean pausable, long maxMs) {
         readPhone(c);
-        Governor.Answer a = G.ask(job, rank, need, pausable, maxMs, System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        Governor.Answer a = G.ask(job, rank, need, pausable, maxMs, now);
+        applyPauses(c, a.pause, now);
         com.meridian.core.pulse.CoreBoard.poke(c, "hardware/memory-guard");
         return a;
     }
@@ -98,5 +109,29 @@ public final class CoreGovernor {
         readPhone(c);
         G.tick(System.currentTimeMillis());
         return G.toMap();
+    }
+
+    /** called by MemoryGovernor when memory state changes or on periodic checks: feeds MemoryGovernor + HEAT into Governor and sheds pausable leases if needed */
+    public static List<Governor.Lease> reconcile(Context c) {
+        if (c == null) return java.util.Collections.emptyList();
+        readPhone(c);
+        long now = System.currentTimeMillis();
+        List<Governor.Lease> shed = G.shed(now);
+        if (!shed.isEmpty()) {
+            applyPauses(c, shed, now);
+            com.meridian.core.pulse.CoreBoard.poke(c, "hardware/memory-guard");
+        }
+        return shed;
+    }
+
+    private static void applyPauses(Context c, List<Governor.Lease> paused, long now) {
+        PauseHandler h = pauseHandler;
+        if (h == null || paused == null || paused.isEmpty()) return;
+        for (Governor.Lease l : paused) {
+            boolean stopped = false;
+            try { stopped = h.pause(c, l); }
+            catch (Throwable t) { android.util.Log.w("core.governor", "pause handler failed for " + l.job, t); }
+            if (!stopped) G.keepRunning(l.id, now);
+        }
     }
 }

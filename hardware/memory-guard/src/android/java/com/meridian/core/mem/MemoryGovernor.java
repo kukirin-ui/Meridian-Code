@@ -172,6 +172,7 @@ public final class MemoryGovernor {
             healthy = systemState == State.NORMAL && processState == State.NORMAL ? healthy + 1 : 0;
         }
         evaluate("memory sample");
+        try { CoreGovernor.reconcile(c); } catch (Throwable t) { Log.w(TAG, "governor reconcile failed", t); }
         if (!published) publish("first reading");
         beat(true, "free " + String.format(Locale.US, "%.0f", availPct) + "%, Core " + pss + " MB", null);
     }
@@ -248,6 +249,10 @@ public final class MemoryGovernor {
         notifyPage();
         final Listener l = listener; final State to = now, from = prev; final String r = reason;
         if (l != null) MAIN.post(() -> { if (listener == l) try { l.onMemoryState(to, from, r); } catch (Throwable t) { Log.w(TAG, "listener failed", t); } });
+        if (to != State.NORMAL) {
+            final Context c = ctx; ScheduledExecutorService e = exec;
+            if (c != null) { Runnable r2 = () -> { try { CoreGovernor.reconcile(c); } catch (Throwable t) { Log.w(TAG, "governor reconcile failed", t); } }; if (e != null && Looper.myLooper() == Looper.getMainLooper()) e.execute(r2); else r2.run(); }
+        }
         long every = to == State.NORMAL ? NORMAL_INTERVAL_SEC : ELEVATED_INTERVAL_SEC;
         if (every != intervalSec) schedule(every, every);
     }

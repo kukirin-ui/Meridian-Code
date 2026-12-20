@@ -87,6 +87,26 @@ public final class CorePorts {
         return new JSONObject().put("ok", true).put("id", id).toString();
     }
 
+    /** whether Residency's idle rule allows this port to sleep (demand port with idle > 0; never always, manual, or main with idle 0) */
+    public static boolean sleepable(Context c, int port) {
+        return Topology.residency(c).idle(port, engine(c)) > 0;
+    }
+
+    /** stops a port through engine/stop-port only if it is up and genuinely idle (never kills an actively streaming port); returns true if stopped or already down */
+    public static boolean stopIfIdle(Context c, int port) {
+        if (WorkService.IN_USE.containsValue(port)) return false;
+        Router.Health h = WorkService.PROBE.look(port);
+        if (h == Router.Health.DOWN) { WorkService.WakeGate g = WorkService.GATE; if (g != null) g.ended(c, port); return true; }
+        if (h != Router.Health.UP) return false;
+        try {
+            JSONObject r = new JSONObject(stop(c, port));
+            return r.optBoolean("ok", false);
+        } catch (Throwable t) {
+            android.util.Log.w("core.ports", "stopIfIdle failed for port " + port, t);
+            return false;
+        }
+    }
+
     /** stops what runs on one port (engine/stop-port: that port's server and nothing else) */
     public static String stop(Context c, int port) throws Exception {
         WorkService.WakeGate g = WorkService.GATE;

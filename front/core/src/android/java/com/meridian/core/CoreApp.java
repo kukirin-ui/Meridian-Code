@@ -152,14 +152,23 @@ public final class CoreApp extends Application {
                         if ("DOWN".equals(p.optString("health"))) { Long id = held.remove(p.optInt("port")); if (id != null) com.meridian.core.mem.CoreGovernor.release(c, id); }
                     }
                 } catch (Throwable e) { android.util.Log.w("front.core", "the ports were not read for the Governor", e); }
+                boolean pausable = com.meridian.core.work.CorePorts.sleepable(c, port);
                 meridian.hardware.memoryguard.Governor.Answer a = com.meridian.core.mem.CoreGovernor.ask(c, "port " + port,
-                    meridian.hardware.memoryguard.Governor.Rank.MODEL, meridian.hardware.memoryguard.Governor.Need.of(needMb, 0), false, 0);
+                    meridian.hardware.memoryguard.Governor.Rank.MODEL, meridian.hardware.memoryguard.Governor.Need.of(needMb, 0), pausable, 0);
                 if (a.kind == meridian.hardware.memoryguard.Governor.Kind.GRANTED) { held.put(port, a.lease.id); return null; }
                 if (a.kind == meridian.hardware.memoryguard.Governor.Kind.QUEUED) com.meridian.core.mem.CoreGovernor.release(c, a.lease.id);   /* a start does not wait in line: it says why now */
                 return a.why;
             }
             @Override public void ended(Context c, int port) { Long id = held.remove(port); if (id != null) com.meridian.core.mem.CoreGovernor.release(c, id); }
         };
+        /* when the Governor decides to pause a pausable model lease (memory pressure, sustained HEAT, or preemption), act through CorePorts.stopIfIdle -> stop-port */
+        com.meridian.core.mem.CoreGovernor.setPauseHandler((c, lease) -> {
+            if (lease == null || lease.job == null || !lease.job.startsWith("port ")) return false;
+            try {
+                int port = Integer.parseInt(lease.job.substring(5).trim());
+                return com.meridian.core.work.CorePorts.stopIfIdle(c, port);
+            } catch (NumberFormatException e) { return false; }
+        });
         /* what must always run is brought back when it dies (care/supervisor, OTP rules) */
         com.meridian.core.supervisor.CoreSupervisor.start(app);
         /* every change on the Board is a line in the Journal: what it was, what it is, in which build */

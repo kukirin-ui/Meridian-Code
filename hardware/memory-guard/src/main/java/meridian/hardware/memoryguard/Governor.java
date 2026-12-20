@@ -28,6 +28,8 @@ public final class Governor {
     public static final double RAM_SHARE = 0.85;
     public static final double HOT_C = 45.0, CRITICAL_C = 52.0;
     public static final int LOW_BATTERY = 15;
+    /** cooldown before retrying to shed a pausable lease that could not stop yet (e.g. actively streaming) */
+    public static final long SHED_COOLDOWN_MS = 60_000L;
 
     /** a job's rank: lower is more important. The owner's own action first, upkeep last */
     public enum Rank {
@@ -60,12 +62,16 @@ public final class Governor {
     public static final class Phone {
         public long ramTotalMb, ramUsedByOthersMb; public int bigCores = 4; public double tempC; public int batteryPct = 100;
         public boolean charging, wifi = true, mobileData;
+        /** MemoryGovernor's current pressure state (NORMAL, LOW, CRITICAL) */
+        public MemRules.State memState = MemRules.State.NORMAL;
+        /** true while kernel/detector HEAT sees a lasting upward thermal shift */
+        public boolean heatShift;
     }
 
     /** one job holding (or waiting for) its share */
     public static final class Lease {
         public final long id; public final String job; public final Rank rank; public final Need need; public final boolean pausable;
-        public final long asked, maxMs; long granted; boolean paused; String waitWhy = "";
+        public final long asked, maxMs; long granted; boolean paused; String waitWhy = ""; long shedRetryAfter;
         Lease(long id, String job, Rank rank, Need need, boolean pausable, long asked, long maxMs) {
             this.id = id; this.job = job; this.rank = rank; this.need = need; this.pausable = pausable; this.asked = asked; this.maxMs = maxMs;
         }
@@ -109,6 +115,59 @@ public final class Governor {
 
     /** shares that ran past their time end; waiting jobs that now fit are granted */
     public synchronized List<Lease> tick(long now) { expire(now); return retry(now); }
+
+    /**
+     * Sheds holding pausable leases when MemoryGovernor's level or thermal HEAT demands it, lowest rank first then
+     * newest first (the same preemption order as {@link #place}). Already-paused leases are not returned again
+     * (idempotent). Returns the leases paused now so the caller can stop them through the existing port/job chain.
+     */
+    public synchronized List<Lease> shed(long now) {
+        expire(now);
+        Phone p = phone;
+        MemRules.State ms = p.memState == null ? MemRules.State.NORMAL : p.memState;
+        boolean memCritical = ms == MemRules.State.CRITICAL;
+        boolean memLow = ms == MemRules.State.LOW;
+        boolean tempCritical = p.tempC >= CRITICAL_C;
+        boolean sustainedHeat = p.tempC >= HOT_C && p.heatShift;
+        boolean hot = p.tempC >= HOT_C;
+        if (!memCritical && !memLow && !tempCritical && !hot) return List.of();
+
+        boolean shedModels = memCritical || memLow || tempCritical || sustainedHeat;
+        String why = memCritical ? "paused: memory is critical"
+            : tempCritical ? String.format(Locale.ROOT, "paused: phone is too hot (%.0f °C)", p.tempC)
+            : sustainedHeat ? String.format(Locale.ROOT, "paused: sustained heat (%.0f °C)", p.tempC)
+            : memLow ? "paused: memory is low"
+            : String.format(Locale.ROOT, "paused: phone is hot (%.0f °C)", p.tempC);
+
+        List<Lease> candidates = new ArrayList<>();
+        for (Lease x : leases) {
+            if (!x.holding() || !x.pausable) continue;
+            if (x.shedRetryAfter > now) continue;
+            boolean eligible = (shedModels && x.rank.ordinal() >= Rank.MODEL.ordinal())
+                || (!shedModels && x.rank.heavyDeferrable());
+            if (eligible) candidates.add(x);
+        }
+        if (candidates.isEmpty()) return List.of();
+        candidates.sort(Comparator.comparingInt((Lease x) -> -x.rank.ordinal()).thenComparingLong(x -> -x.granted));
+        for (Lease v : candidates) { v.paused = true; v.waitWhy = why; }
+        return candidates;
+    }
+
+    /**
+     * Called when a paused lease cannot be stopped right now (for example a model port actively streaming a reply):
+     * nothing is killed half-way, the lease keeps holding, and {@link #shed} waits {@link #SHED_COOLDOWN_MS} before
+     * asking again.
+     */
+    public synchronized void keepRunning(long id, long now) {
+        for (Lease x : leases) {
+            if (x.id == id) {
+                x.paused = false;
+                x.waitWhy = "";
+                x.shedRetryAfter = now + SHED_COOLDOWN_MS;
+                return;
+            }
+        }
+    }
 
     /** RAM the holding jobs use now (Core takes it off what the phone says is in use, to know what other apps use) */
     public synchronized long holdingRamMb() { long r = 0; for (Lease x : leases) if (x.holding()) r += x.need.ramMb; return r; }
@@ -164,6 +223,11 @@ public final class Governor {
     /** what holds a job back whatever is free: heat, a low battery, no Wi-Fi */
     private String holdBack(Lease l) {
         Phone p = phone;
+        MemRules.State ms = p.memState == null ? MemRules.State.NORMAL : p.memState;
+        if (ms == MemRules.State.CRITICAL && l.rank.ordinal() >= Rank.MODEL.ordinal())
+            return "memory is critical; it waits until memory frees up";
+        if (ms == MemRules.State.LOW && l.rank.heavyDeferrable())
+            return "memory is low; heavy work waits until memory frees up";
         if (p.tempC >= CRITICAL_C && l.rank.ordinal() >= Rank.MODEL.ordinal())
             return String.format(Locale.ROOT, "the phone is too hot (%.0f °C); it waits until it cools below %.0f °C", p.tempC, CRITICAL_C);
         if (p.tempC >= HOT_C && l.rank.heavyDeferrable())
@@ -244,6 +308,7 @@ public final class Governor {
         }
         m.put("leases", ls);
         m.put("ramBudgetMb", budget() >= Long.MAX_VALUE / 8 ? null : budget());
+        m.put("memState", (phone.memState == null ? MemRules.State.NORMAL : phone.memState).name()); m.put("heatShift", phone.heatShift);
         m.put("tempC", phone.tempC); m.put("batteryPct", phone.batteryPct); m.put("charging", phone.charging); m.put("wifi", phone.wifi);
         return m;
     }
