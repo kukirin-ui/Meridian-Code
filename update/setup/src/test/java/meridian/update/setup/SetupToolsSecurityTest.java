@@ -21,6 +21,14 @@ public class SetupToolsSecurityTest {
         assertTrue("cannot start twice", src.contains("state.has(\"toolsRun\")") && src.contains("already installing"));
     }
 
+
+    @Test
+    public void installToolsRefusesActiveSetupRun() throws Exception {
+        String src = read("update/setup/src/android/java/com/meridian/core/setup/MeridianSetup.java");
+        assertTrue("refuses tools install while setup is running",
+            src.contains("running || packages.hasJob(\"setup\")") && src.contains("setup is running"));
+    }
+
     @Test
     public void inventoryEscapesVersion() throws Exception {
         String sh = read("update/setup/src/main/resources/termux/meridian-setup.sh");

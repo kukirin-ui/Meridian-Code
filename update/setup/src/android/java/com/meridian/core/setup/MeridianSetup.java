@@ -349,23 +349,34 @@ public final class MeridianSetup {
             String wait = netOk(c) ? null : "Core's internet is off (Settings › Internet)";
             if (wait != null) return out.put("ok", false).put("why", wait);
             if (!has(c, "com.termux") || !permitted(c)) return out.put("ok", false).put("why", "Termux first: run setup");
-            meridian.update.setup.PackageJobCoordinator.Job job = packages.submit("tools", "Installing the Coder's tools", () -> {
-                try {
-                    synchronized (state) { state.put("toolsRun", new JSONObject().put("detail", "installing " + TOOLS)); }
+            synchronized (state) {
+                if (running || packages.hasJob("setup")) return out.put("ok", false).put("why", "setup is running");
+                if (state.has("toolsRun") || packages.hasJob("tools")) return out.put("ok", false).put("why", "already installing");
+                state.put("toolsRun", new JSONObject().put("detail", "installing " + TOOLS));
+            }
+            publish(c);
+            meridian.update.setup.PackageJobCoordinator.Job job;
+            try {
+                job = packages.submit("tools", "Installing the Coder's tools", () -> {
+                    try {
+                        SetupReporter.note(c, "the Coder's tools: pkg install " + TOOLS);
+                        JSONObject d = jobDoc(c, "setup-tools-", "pkg install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold " + TOOLS + " 2>&1 | tail -n 5; for t in " + TOOLS + "; do dpkg -s $t >/dev/null 2>&1 && echo \"HAVE $t\" || echo \"MISSING $t\"; done", 1_200_000);
+                        String text = d == null ? "" : d.optString("text");
+                        SetupReporter.note(c, "the Coder's tools: " + (text.contains("MISSING") ? "not all installed" : "installed"));
+                        try { lookTermux(c); } catch (Exception ignored) { }
+                        synchronized (state) { state.remove("toolsRun"); if (text.contains("MISSING")) state.put("toolsError", text.substring(Math.max(0, text.length() - 400))); else state.remove("toolsError"); }
+                        packages.finished(packages.active(), !text.contains("MISSING"), text.contains("MISSING") ? "not all installed" : "installed");
+                    } catch (Exception e) {
+                        synchronized (state) { state.remove("toolsRun"); try { state.put("toolsError", String.valueOf(e.getMessage())); } catch (Exception ignored) { } }
+                        packages.finished(packages.active(), false, e.getMessage());
+                    }
                     publish(c);
-                    SetupReporter.note(c, "the Coder's tools: pkg install " + TOOLS);
-                    JSONObject d = jobDoc(c, "setup-tools-", "pkg install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold " + TOOLS + " 2>&1 | tail -n 5; for t in " + TOOLS + "; do dpkg -s $t >/dev/null 2>&1 && echo \"HAVE $t\" || echo \"MISSING $t\"; done", 1_200_000);
-                    String text = d == null ? "" : d.optString("text");
-                    SetupReporter.note(c, "the Coder's tools: " + (text.contains("MISSING") ? "not all installed" : "installed"));
-                    try { lookTermux(c); } catch (Exception ignored) { }
-                    synchronized (state) { state.remove("toolsRun"); if (text.contains("MISSING")) state.put("toolsError", text.substring(Math.max(0, text.length() - 400))); else state.remove("toolsError"); }
-                    packages.finished(job, !text.contains("MISSING"), text.contains("MISSING") ? "not all installed" : "installed");
-                } catch (Exception e) {
-                    synchronized (state) { state.remove("toolsRun"); try { state.put("toolsError", String.valueOf(e.getMessage())); } catch (Exception ignored) { } }
-                    packages.finished(job, false, e.getMessage());
-                }
+                });
+            } catch (Exception e) {
+                synchronized (state) { state.remove("toolsRun"); }
                 publish(c);
-            });
+                throw e;
+            }
             return out.put("ok", true).put("queued", job.state.equals("queued"));
         } catch (Exception e) { try { return out.put("ok", false).put("why", String.valueOf(e.getMessage())); } catch (Exception x) { return out; } }
     }

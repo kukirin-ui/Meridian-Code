@@ -99,4 +99,13 @@ public final class PackageJobCoordinator {
 
     /** True if any package job is running or queued. */
     public boolean busy() { return active.get() != null || !queue.isEmpty(); }
+
+    /** True if a job with this id is currently running or queued. */
+    public synchronized boolean hasJob(String id) {
+        if (id == null) return false;
+        Job cur = active.get();
+        if (cur != null && id.equals(cur.id)) return true;
+        for (Job j : queue) if (id.equals(j.id)) return true;
+        return false;
+    }
 }

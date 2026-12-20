@@ -137,4 +137,31 @@ public class PackageJobCoordinatorTest {
         assertNull(c.active());
         assertTrue(c.queued().isEmpty());
     }
+
+    @Test public void hasJobTracksActiveQueuedFinishedAndCancelled() throws Exception {
+        PackageJobCoordinator c = new PackageJobCoordinator();
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch setupStarted = new CountDownLatch(1);
+        assertFalse(c.hasJob("setup"));
+        assertFalse(c.hasJob("tools"));
+        assertFalse(c.hasJob(null));
+
+        c.submit("setup", "Termux setup", () -> {
+            setupStarted.countDown();
+            try { release.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            c.finished(c.active(), true, "done");
+        });
+        assertTrue(setupStarted.await(2, TimeUnit.SECONDS));
+        assertTrue("active setup job is reported", c.hasJob("setup"));
+        assertFalse("unrelated id is not reported", c.hasJob("tools"));
+
+        PackageJobCoordinator.Job queued = c.submit("tools", "Tools", () -> c.finished(c.active(), true, "ok"));
+        assertTrue("queued tools job is reported", c.hasJob("tools"));
+        assertTrue(c.cancel(queued));
+        assertFalse("cancelled queued job is no longer reported", c.hasJob("tools"));
+
+        release.countDown();
+        Thread.sleep(100);
+        assertFalse("finished setup job is no longer reported", c.hasJob("setup"));
+    }
 }
