@@ -28,6 +28,8 @@ public final class Inventory {
     /** the Coder's optional tools (tool:binutils, tool:radare2, tool:openjdk-21, tool:clang, tool:make, tool:jadx): ok or
      *  absent; never in needs() or ready(), so a phone without them is still set up */
     public final List<Item> tools = new ArrayList<>();
+    /** true when the inventory JSON contained a "tools" key (even if empty). False for legacy inventories. */
+    public boolean toolsChecked = false;
     /** what the packages still to install would download, in bytes, as apt measured it; null when apt could not say */
     public Long download;
 
@@ -75,6 +77,7 @@ public final class Inventory {
             Inventory inv = new Inventory(o.getInt("schema"), o.isNull("bundle") ? null : o.getString("bundle"), items, old);
             inv.download = o.has("download") && !o.isNull("download") ? Long.valueOf(o.getLong("download")) : null;
             JSONArray t = o.optJSONArray("tools");
+            inv.toolsChecked = o.has("tools");
             if (t != null) for (int i = 0; i < t.length(); i++) {
                 JSONObject x = t.getJSONObject(i);
                 inv.tools.add(new Item(x.getString("id"), x.getString("state"), str(x, "have"), null, null, null, null, null));

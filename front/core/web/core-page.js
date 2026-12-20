@@ -913,8 +913,12 @@
       });
     }
     /* the Coder's own tools: optional, never needed for "set up"; one tap installs them in Termux (MeridianSetup.installTools) */
-    var tools = s.tools || [];
-    if (tools.length) {
+    var tools = s.tools;
+    if (tools == null) {
+      h += TW().title("The Coder's tools (optional)", "not checked yet");
+      h += '<div class="u-note">This inventory is from before the tools list existed. Run setup once (or tap below) to check which of the Coder\'s tools are installed. They are optional and never required for setup.</div>';
+      if (!s.toolsRun) h += goBtn("setup.tools", "Check / Install the Coder's tools");
+    } else if (tools.length) {
       var absent = tools.filter(function (it) { return it.state !== "ok" && it.id !== "tool:jadx"; }).length;
       h += TW().title("The Coder's tools (optional)", absent ? "" : "all here");
       h += '<div class="u-note">Reverse engineering and more languages for the Coder: it asks before using them. jadx is fetched by the Coder itself on its first decompile, checked against GitHub\u2019s checksum.</div>';
@@ -922,6 +926,10 @@
       if (s.toolsError) h += TW().stat("Not all were installed: " + s.toolsError, "bad");
       tools.forEach(function (it) { h += TW().row(it.words || it.id, it.state === "ok" ? "ok" : "not installed", ""); });
       if (absent && !s.toolsRun) h += goBtn("setup.tools", "Install the Coder's tools");
+    } else {
+      h += TW().title("The Coder's tools (optional)", "none found");
+      h += '<div class="u-note">Checked: no Coder tools are installed. They are optional.</div>';
+      if (!s.toolsRun) h += goBtn("setup.tools", "Install the Coder's tools");
     }
     var offers = (s.presets || []).filter(function (p) { return p && p.available && !p.installed && !p.asked; });
     if (offers.length) {

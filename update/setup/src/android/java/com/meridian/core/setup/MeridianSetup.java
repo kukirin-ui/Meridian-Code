@@ -56,6 +56,9 @@ public final class MeridianSetup {
     /** when Termux's --check gave the last inventory (0: not since Core started) */
     static volatile long lastAt;
     static final JSONObject state = new JSONObject();
+    /** one coordinator for every package-management job (full setup, tools install, single package). */
+    static final meridian.update.setup.PackageJobCoordinator packages =
+        new meridian.update.setup.PackageJobCoordinator(j -> publishPackageState());
     static final String[][] STEPS = {
         { "aurora", "Aurora: voice, ears and wake word", "She speaks, hears you and wakes on her name, on the phone, with the internet off." },
         { "translator", "The Croatian translator (optional)", "The models think in English. Add this only if you want to write to them in Croatian." },
@@ -64,6 +67,11 @@ public final class MeridianSetup {
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("setup", Context.MODE_PRIVATE); }
     static void publish(Context c) { synchronized (state) { try { state.put("at", System.currentTimeMillis()); } catch (Exception ignored) { } FamilyDataProvider.write(c, NS, "state", state.toString()); } }
+
+    /** reflect the package coordinator into the published state so the UI sees at most one running job. */
+    static void publishPackageState() {
+        // state is updated by the entry points; this is a hook if the coordinator needs to force a refresh
+    }
 
     static JSONObject step(String id) throws Exception {
         JSONArray a = state.optJSONArray("steps");
@@ -176,7 +184,10 @@ public final class MeridianSetup {
         if (!heavy) for (Inventory.Item i : inv.items) if (i.id != null && i.id.startsWith("bin:") && !"ok".equals(i.state)) heavy = true;
         if (heavy) { String wait = canDownload(c); if (wait != null) { set(c, "termuxsetup", "needs", wait, null); return; } }
         else if (!netOk(c)) { set(c, "termuxsetup", "needs", "Core's internet is off (Settings › Internet)", null); return; }
-        termuxSetup(c, null);
+        packages.submit("setup", "Termux setup", () -> {
+            try { termuxSetup(c, null); packages.finished(packages.active(), true, "done"); }
+            catch (Exception e) { packages.finished(packages.active(), false, e.getMessage()); }
+        });
     }
 
     static boolean has(Context c, String pkg) { try { c.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; } }
@@ -262,7 +273,7 @@ public final class MeridianSetup {
                 state.put("lines", lines).put("old", old).put("bundle", inv.bundle == null ? JSONObject.NULL : inv.bundle).put("ready", inv.ready(String.valueOf(VERSION)));
                 JSONArray tools = new JSONArray();
                 for (Inventory.Step s : inv.toolSteps(Inventory.plain(resource(c, "packages.json")))) tools.put(new JSONObject().put("id", s.id).put("state", s.state).put("words", s.words));
-                state.put("tools", tools);
+                if (inv.toolsChecked) state.put("tools", tools); else state.remove("tools");
                 state.remove("why");
             } catch (Exception ignored) { }
         }
@@ -329,7 +340,8 @@ public final class MeridianSetup {
     }
 
     /** the Coder's optional tools (Setup screen › The Coder's tools › Install): binutils, radare2, openjdk-21, clang, make
-     *  in one Termux job, recorded like every setup job; then Termux is looked at again. jadx stays the Coder's own fetch. */
+     *  in one Termux job, recorded like every setup job; then Termux is looked at again. jadx stays the Coder's own fetch.
+     *  Routed through the single package coordinator so it never overlaps another package job. */
     static final String TOOLS = "binutils radare2 openjdk-21 clang make";
     public static JSONObject installTools(final Context c) {
         JSONObject out = new JSONObject();
@@ -337,22 +349,24 @@ public final class MeridianSetup {
             String wait = netOk(c) ? null : "Core's internet is off (Settings › Internet)";
             if (wait != null) return out.put("ok", false).put("why", wait);
             if (!has(c, "com.termux") || !permitted(c)) return out.put("ok", false).put("why", "Termux first: run setup");
-            synchronized (state) { if (state.has("toolsRun")) return out.put("ok", false).put("why", "already installing"); state.put("toolsRun", new JSONObject().put("detail", "installing " + TOOLS)); }
-            publish(c);
-            new Thread(() -> {
+            meridian.update.setup.PackageJobCoordinator.Job job = packages.submit("tools", "Installing the Coder's tools", () -> {
                 try {
+                    synchronized (state) { state.put("toolsRun", new JSONObject().put("detail", "installing " + TOOLS)); }
+                    publish(c);
                     SetupReporter.note(c, "the Coder's tools: pkg install " + TOOLS);
                     JSONObject d = jobDoc(c, "setup-tools-", "pkg install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold " + TOOLS + " 2>&1 | tail -n 5; for t in " + TOOLS + "; do dpkg -s $t >/dev/null 2>&1 && echo \"HAVE $t\" || echo \"MISSING $t\"; done", 1_200_000);
                     String text = d == null ? "" : d.optString("text");
                     SetupReporter.note(c, "the Coder's tools: " + (text.contains("MISSING") ? "not all installed" : "installed"));
                     try { lookTermux(c); } catch (Exception ignored) { }
                     synchronized (state) { state.remove("toolsRun"); if (text.contains("MISSING")) state.put("toolsError", text.substring(Math.max(0, text.length() - 400))); else state.remove("toolsError"); }
+                    packages.finished(job, !text.contains("MISSING"), text.contains("MISSING") ? "not all installed" : "installed");
                 } catch (Exception e) {
                     synchronized (state) { state.remove("toolsRun"); try { state.put("toolsError", String.valueOf(e.getMessage())); } catch (Exception ignored) { } }
+                    packages.finished(job, false, e.getMessage());
                 }
                 publish(c);
-            }, "meridian-setup-tools").start();
-            return out.put("ok", true);
+            });
+            return out.put("ok", true).put("queued", job.state.equals("queued"));
         } catch (Exception e) { try { return out.put("ok", false).put("why", String.valueOf(e.getMessage())); } catch (Exception x) { return out; } }
     }
 
@@ -402,7 +416,10 @@ public final class MeridianSetup {
     /** the one question, answered: yes downloads now; no is never asked again (Settings › Presets keeps the Download) */
     public static void answer(final Context c, final String preset, boolean yes) {
         prefs(c).edit().putBoolean("asked:" + preset, true).apply();
-        if (yes) { prefs(c).edit().putString("busyPreset", preset).apply(); new Thread(() -> { try { termuxSetup(c, preset); } catch (Exception e) { android.util.Log.w("MeridianSetup", "preset", e); } }, "meridian-setup").start(); }
+        if (yes) { prefs(c).edit().putString("busyPreset", preset).apply(); packages.submit("preset-" + preset, "Installing preset", () -> {
+            try { termuxSetup(c, preset); packages.finished(packages.active(), true, "done"); }
+            catch (Exception e) { android.util.Log.w("MeridianSetup", "preset", e); packages.finished(packages.active(), false, e.getMessage()); }
+        }); }
         else { synchronized (state) { try { state.put("presets", presetsJson(c)); } catch (Exception ignored) { } } publish(c); }
     }
 

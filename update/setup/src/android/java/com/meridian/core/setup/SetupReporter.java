@@ -111,14 +111,21 @@ final class SetupReporter {
     }
 
     /** what is on the phone when the run ends: Termux's newest inventory (every part setup installs, the Coder's optional
-     *  tools) and which model ports answer now. Read, never guessed: a part Termux did not report is not listed. */
+     *  tools) and which model ports answer now. Read, never guessed: a part Termux did not report is not listed.
+     *  Freshness is explicit: if lastAt is from this run, it is current; otherwise the age or "unknown" is stated. */
     static String ready(Context c) {
         StringBuilder b = new StringBuilder("\n\nWHAT IS ON THE PHONE NOW\n");
         Inventory inv = MeridianSetup.last;
-        if (inv == null) b.append("Termux gave no inventory in this run.\n");
-        else {
-            long age = (System.currentTimeMillis() - MeridianSetup.lastAt) / 1000;
-            b.append("Termux's inventory, ").append(age < 120 ? age + " s" : (age / 60) + " min").append(" before this report:\n");
+        long now = System.currentTimeMillis();
+        if (inv == null) {
+            b.append("Termux gave no inventory in this run. Current state could not be verified.\n");
+        } else if (MeridianSetup.lastAt >= runStart) {
+            b.append("Termux's inventory from this run:\n");
+            try { b.append(inv.summary(Inventory.plain(MeridianSetup.resource(c, "packages.json")))); } catch (Throwable t) { b.append("(could not be read: ").append(t.getClass().getSimpleName()).append(")\n"); }
+        } else {
+            long age = (now - MeridianSetup.lastAt) / 1000;
+            String ageText = MeridianSetup.lastAt == 0 ? "freshness unknown" : (age < 120 ? age + " s" : (age / 60) + " min") + " old";
+            b.append("Termux did not answer in this run; the last known inventory (").append(ageText).append(") said:\n");
             try { b.append(inv.summary(Inventory.plain(MeridianSetup.resource(c, "packages.json")))); } catch (Throwable t) { b.append("(could not be read: ").append(t.getClass().getSimpleName()).append(")\n"); }
         }
         b.append("Model ports answering now:");
