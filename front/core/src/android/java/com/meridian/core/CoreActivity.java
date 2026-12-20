@@ -139,8 +139,7 @@ public class CoreActivity extends Activity {
         if (com.meridian.core.setup.SelfTestRun.running()) { android.widget.Toast.makeText(this, "Self-Test is already running.", android.widget.Toast.LENGTH_LONG).show(); return; }
         new android.app.AlertDialog.Builder(this)
             .setTitle("Run Self-Test?")
-            .setMessage("Meridian opens Chat and Parallel and taps through them by itself for a few minutes: Chat is asked 2+2, the Fixer diagnoses one fixed error. "
-                + "Keep the phone unlocked and do not touch it. The report goes to Download/Meridian.")
+            .setMessage("Core will open Chat (ask 2+2) and Parallel (Diagnose one fixed error) and tap them by itself for a few minutes; keep the phone unlocked and do not touch it.")
             .setNegativeButton("Not now", null)
             .setPositiveButton("Run", (d, w) -> {
                 boolean started = com.meridian.core.setup.SelfTestRun.start(this);
