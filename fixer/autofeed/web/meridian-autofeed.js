@@ -300,13 +300,25 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
      automatic: gather, reproduce, locate, learned fixes, patches, the model's own turns, the check, the review. The Coder
      keeps no card itself (cards: false): its fixed files go to the Sandbox's verify, the same judge as every rung, and
      only a pass is kept and becomes a card here (tools.repair "model:coder"). The folder is removed when it ends. */
+  function safeCasePath(p) {
+    if (typeof p !== "string" || !p) return false;
+    if (p.charAt(0) === "/" || p.charAt(0) === "~") return false;
+    if (/["'`$\n\r\0\\]/.test(p) || /\.\./.test(p)) return false;
+    var parts = p.split("/");
+    for (var i = 0; i < parts.length; i++) if (!parts[i] || parts[i] === "." || parts[i] === "..") return false;
+    return true;
+  }
   function coderFix(r, n, c) {
     var C = null; try { C = MeridianPage.need("coder"); } catch (e) { C = null; }
     var SB = W.MeridianSandbox, rn = c.run || {};
     if (!C || typeof C.session !== "function" || !SB || typeof SB.job !== "function" || !rn.cmd) return Promise.resolve(null);
+    var files = (c.files || []).map(function (f) { return { path: String(f && f.path != null ? f.path : ""), text: String(f && f.broken != null ? f.broken : (f && f.text) || "") }; });
+    var bad = files.filter(function (f) { return !safeCasePath(f.path); })[0];
+    if (bad) {
+      emit("try", { id: c.id, stage: "coder", note: "Refused overnight case with unsafe file path: " + bad.path });
+      return Promise.resolve({ fix: { changed: false, by: "coder", model: "coder", refused: true, note: "unsafe file path: " + bad.path, steps: "Coder: refused" }, v: { pass: false, refused: true, diff: "Refused overnight case with unsafe file path: " + bad.path } });
+    }
     var id = ("c" + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6)).slice(0, 10), rel = "meridian-sandbox/coder/" + id, dir = HOME + "/" + rel;
-    var files = (c.files || []).map(function (f) { return { path: String(f.path), text: String(f.broken != null ? f.broken : f.text || "") }; })
-      .filter(function (f) { return f.path && !/["'`$\n\r]|\.\./.test(f.path) && !f.path.startsWith("/"); });
     var check = (rn.build ? "(" + rn.build + ") > .meridian-build 2>&1 || { tail -n 30 .meridian-build; echo 'the build failed'; exit 1; }\n" : "")
       + "(" + rn.cmd + ") > .meridian-out 2> .meridian-err; code=$?\n"
       + "if [ $code -ne 0 ]; then tail -n 30 .meridian-err; echo \"exit $code\"; exit 1; fi\n"
@@ -380,7 +392,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   var MDTOOL = { pdb: "pdb", node: "node inspect", lldb: "lldb", gdb: "gdb" };
   function debugView(c, files, errText) {
     var MD = W.MeridianDebug, SB = W.MeridianSandbox, all = textsFor(c, files);
-    if (!SB || typeof SB.job !== "function") return Promise.resolve("");
+    if (!SB || typeof SB.job !== "function" || all.some(function (f) { return !safeCasePath(f.path); })) return Promise.resolve("");
     var id = ("v" + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6)).slice(0, 10), dir = HOME + "/meridian-sandbox/dbg/" + id;
     var put = all.map(function (f) { return 'mkdir -p "$(dirname "' + f.path + '")" && printf %s \'' + b64(f.text) + '\' | base64 -d > "' + f.path + '"'; }).join("\n");
     var head = 'DBGD="' + dir + '"; trap \'rm -rf "$DBGD"\' EXIT; mkdir -p "$DBGD" && cd "$DBGD" || exit 3\n' + put + "\n";

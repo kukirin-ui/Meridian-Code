@@ -8,10 +8,9 @@ const ok = (c, n, x) => { console.log((c ? "ok  " : "FAIL ") + n + (!c && x !== 
 
 const src = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-autofeed.js"), "utf8");
 
-/* path quoting: a path with ", $(, or newline is filtered before the shell job */
-ok(/\.filter\(function \(f\) \{ return f\.path && !\/\["'`\$\\n\\r\]\|\\\.\\\.\//.test(src) ||
-   /!\["'`$\n\r]|\.\./.test(src),
-   "coderFix filters paths with quotes, $(, newline, or ..");
+/* path quoting: a case with ", $(, newline, .., or leading / is refused before any shell job */
+ok(/function safeCasePath\(/.test(src) && /!safeCasePath\(f\.path\)/.test(src) && /Refused overnight case with unsafe file path/.test(src),
+   "coderFix refuses cases with unsafe file paths (quotes, $(, newline, .., or leading /) before any shell job");
 
 /* rm -rf is only on the generated dir under meridian-sandbox/coder/ */
 ok(/rm -rf "' \+ dir \+ '"/.test(src) && /meridian-sandbox\/coder\//.test(src),

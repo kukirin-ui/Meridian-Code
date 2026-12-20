@@ -60,6 +60,23 @@ const AF = globalThis.MeridianAutoFeed;
   const r15 = await AF._coderFix({ on: true }, 3, c);
   ok(r15 && (r15.v.pass === false || /nothing/.test(r15.v.diff || "")), "an edit to .meridian-expected is refused or not proven; the case is not fixed by it", r15 && r15.v);
 
+
+  /* finding 18: an overnight case with an unsafe file path is refused as a whole (never silently drops the file) */
+  const badCases = [
+    { id: "bad-dotdot", lang: "python", size: 5, files: [{ path: "main.py", broken: "print(5)\n" }, { path: "../outside.txt", broken: "nope\n" }], expect: "5\n", run: { build: "", cmd: "python3 main.py", timeoutS: 10 }, error: { text: "bad" } },
+    { id: "bad-abs", lang: "python", size: 5, files: [{ path: "main.py", broken: "print(5)\n" }, { path: "/etc/passwd", broken: "nope\n" }], expect: "5\n", run: { build: "", cmd: "python3 main.py", timeoutS: 10 }, error: { text: "bad" } },
+    { id: "bad-shell", lang: "python", size: 5, files: [{ path: "main.py", broken: "print(5)\n" }, { path: "sub/$(id).py", broken: "nope\n" }], expect: "5\n", run: { build: "", cmd: "python3 main.py", timeoutS: 10 }, error: { text: "bad" } }
+  ];
+  for (const bc of badCases) {
+    const jobsBefore = jobs.length;
+    replies = ["TOOL: finish\nSUMMARY: should never run"];
+    const rb = await AF._coderFix({ on: true }, 4, bc);
+    ok(rb && rb.v && rb.v.pass === false && rb.v.refused === true && /unsafe/i.test(rb.v.diff || ""),
+      "unsafe file path (" + bc.id + ") refuses the entire overnight case", rb);
+    ok(jobs.length === jobsBefore,
+      "unsafe file path (" + bc.id + ") runs zero sandbox shell jobs", jobs.length - jobsBefore);
+  }
+
   fs.rmSync(home, { recursive: true, force: true });
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("FAIL threw " + (e && e.stack || e)); process.exit(1); });
