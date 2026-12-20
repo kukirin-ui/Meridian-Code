@@ -94,6 +94,14 @@ Why the last bench run's first case ended as it did.
 node -e "const d=process.env.HOME+'/.meridian/state/bench-coder/',f=require('fs').readdirSync(d).sort().pop();console.log(JSON.parse(require('fs').readFileSync(d+f)).results[0].note)"
 ```
 
+## Self-Test
+
+Meridian tests itself on the phone: opens Core's Self-Test question (tap Run); then Core opens Chat and Parallel and taps through them by itself. Pair Core's helper once first, keep the phone unlocked. The report goes to Download/Meridian/selftest-<time>.txt.
+
+```
+am start -n com.meridian.core/com.meridian.core.CoreActivity -a com.meridian.core.SELFTEST
+```
+
 ## Check the code
 
 Every station, the generated files and the licences (what the agents run before each push).

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">
+<node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.meridian.parallel" content-desc="" bounds="[0,0][1080,2340]">
+<node index="0" text="" resource-id="" class="android.webkit.WebView" package="com.meridian.parallel" content-desc="Meridian Parallel" bounds="[0,0][1080,2340]">
+<node index="0" text="Fixer" resource-id="" class="android.widget.Button" package="com.meridian.parallel" content-desc="" bounds="[40,60][260,140]" />
+<node index="1" text="Coder" resource-id="" class="android.widget.Button" package="com.meridian.parallel" content-desc="" bounds="[280,60][500,140]" />
+<node index="2" text="" resource-id="dgin" class="android.widget.EditText" package="com.meridian.parallel" content-desc="" bounds="[40,300][1040,700]"><node index="0" text="$ the command (optional)&#10;the error text it printed" resource-id="" class="android.view.View" package="com.meridian.parallel" content-desc="" bounds="[60,320][1000,420]" /></node>
+<node index="3" text="Diagnose" resource-id="dggo" class="android.widget.Button" package="com.meridian.parallel" content-desc="" bounds="[40,740][340,840]" />
+<node index="4" text="The report appears here: the evidence, the most likely fault, the next check." resource-id="dgres" class="android.view.View" package="com.meridian.parallel" content-desc="" bounds="[40,880][1040,1100]" />
+</node></node></hierarchy>

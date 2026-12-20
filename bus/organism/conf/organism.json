@@ -2601,7 +2601,9 @@
     "core/work",
     "bus/ports",
     "care/pulse",
-    "update/release"
+    "update/release",
+    "phone/elevation",
+    "core/ledger"
    ],
    "category": "power",
    "probe": "com.meridian.core.setup.SetupProbe"
@@ -4097,6 +4099,14 @@
   [
    "update/setup",
    "update/release"
+  ],
+  [
+   "update/setup",
+   "phone/elevation"
+  ],
+  [
+   "update/setup",
+   "core/ledger"
   ],
   [
    "voice/aurora",

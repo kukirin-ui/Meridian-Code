@@ -17,7 +17,6 @@
   "kernel/page",
   "library/card-search",
   "peer/mesh",
-  "phone/elevation",
   "voice/speak"
  ],
  "runs": "on-demand",

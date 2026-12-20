@@ -84,6 +84,15 @@
       ]
     },
     {
+      "name": "Self-Test",
+      "commands": [
+        {
+          "what": "Meridian tests itself on the phone: opens Core's Self-Test question (tap Run); then Core opens Chat and Parallel and taps through them by itself. Pair Core's helper once first, keep the phone unlocked. The report goes to Download/Meridian/selftest-<time>.txt.",
+          "cmd": "am start -n com.meridian.core/com.meridian.core.CoreActivity -a com.meridian.core.SELFTEST"
+        }
+      ]
+    },
+    {
       "name": "Check the code",
       "commands": [
         {

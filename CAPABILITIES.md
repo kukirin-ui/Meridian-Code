@@ -95,6 +95,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 - **What is really there**: The report ends with what is on the phone now, read from the phone, and goes to Download/Meridian. (`update/setup`)
 - **Optional tools**: The Coder's optional tools are listed apart and never make a phone "not set up". (`update/setup`)
 - **Safe updates**: An update installs only a newer version and only the bytes that were announced. (`update/release`)
+- **Self-Test**: Meridian opens Chat and Parallel and taps through them by itself, and reports each step as PASS, FAIL or BLOCKED with its evidence; a model may only suggest why a step failed. (`update/setup`, `phone/elevation`)
 
 ## NullCloud
 

@@ -555,6 +555,14 @@
           "stations": [
             "update/release"
           ]
+        },
+        {
+          "name": "Self-Test",
+          "what": "Meridian opens Chat and Parallel and taps through them by itself, and reports each step as PASS, FAIL or BLOCKED with its evidence; a model may only suggest why a step failed.",
+          "stations": [
+            "update/setup",
+            "phone/elevation"
+          ]
         }
       ]
     },

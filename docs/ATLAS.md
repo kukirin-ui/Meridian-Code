@@ -30,7 +30,7 @@ the family's own updater: installs only on a tap
 | station | runs in | state | what it does | waits for |
 |---|---|---|---|---|
 | `update/release` Release | Core | built | Version and hash rules every family install checks: only a newer version, only the bytes that were announced. | nothing |
-| `update/setup` Setup | Core | built | the family's own updater: setup. | `voice/aurora`, `lang/translate`, `core/settings`, `core/work`, `bus/ports`, `care/pulse`, `update/release` |
+| `update/setup` Setup | Core | built | the family's own updater: setup. | `voice/aurora`, `lang/translate`, `core/settings`, `core/work`, `bus/ports`, `care/pulse`, `update/release`, `phone/elevation`, `core/ledger` |
 
 ## Motherboard
 

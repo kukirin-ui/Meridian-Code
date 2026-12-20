@@ -127,6 +127,26 @@ public class CoreActivity extends Activity {
         AssetOrigin.load(this, web);
         queueMaintenance();
         opener.from(getIntent());
+        selfTestAsk(getIntent());
+    }
+
+    /* Self-Test (update/setup SelfTestRun): the Termux line in COMMANDS.md opens Core with this action. The activity is
+       exported, so any app could send it: the intent only asks, and the owner starts the run with Run. */
+    static final String SELFTEST = "com.meridian.core.SELFTEST";
+    private void selfTestAsk(Intent i) {
+        if (i == null || !SELFTEST.equals(i.getAction())) return;
+        setIntent(new Intent(this, CoreActivity.class));   /* asked once: turning the phone does not ask again */
+        if (com.meridian.core.setup.SelfTestRun.running()) { android.widget.Toast.makeText(this, "Self-Test is already running.", android.widget.Toast.LENGTH_LONG).show(); return; }
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Run Self-Test?")
+            .setMessage("Meridian opens Chat and Parallel and taps through them by itself for a few minutes: Chat is asked 2+2, the Fixer diagnoses one fixed error. "
+                + "Keep the phone unlocked and do not touch it. The report goes to Download/Meridian.")
+            .setNegativeButton("Not now", null)
+            .setPositiveButton("Run", (d, w) -> {
+                boolean started = com.meridian.core.setup.SelfTestRun.start(this);
+                android.widget.Toast.makeText(this, started ? "Self-Test started." : "Self-Test is already running.", android.widget.Toast.LENGTH_LONG).show();
+            })
+            .show();
     }
 
     /* Lifecycle callbacks must not crash if the bounded maintenance lane is already full. */
@@ -139,7 +159,7 @@ public class CoreActivity extends Activity {
     }
 
     /** an icon shortcut or the Aurora tile while Core is open (singleTask) */
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (opener != null) opener.from(i); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (opener != null) opener.from(i); selfTestAsk(i); }
 
     /* a page not on screen draws nothing: its lights, graphs and timers stop (a game in front, the screen off) */
     @Override protected void onPause() {

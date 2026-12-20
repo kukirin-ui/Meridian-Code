@@ -44,7 +44,6 @@
   "library/card",
   "library/learn-export",
   "peer/mesh",
-  "phone/elevation",
   "voice/speak"
  ],
  "runs": "on-demand",

@@ -133,8 +133,12 @@ final class SetupReporter {
 
     /** Download/Meridian/setup-report-<run start>.txt (Android 10+, no permission needed for Core's own file) */
     static void exportToDownloads(Context c, String text) {
+        exportToDownloads(c, "setup-report-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.ROOT).format(new Date(runStart)) + ".txt", text);
+    }
+
+    /** a report into Download/Meridian/<name> (Android 10+): the setup's report and Self-Test's (SelfTestRun) use this one copier */
+    static void exportToDownloads(Context c, String name, String text) {
         if (Build.VERSION.SDK_INT < 29) return;
-        String name = "setup-report-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.ROOT).format(new Date(runStart)) + ".txt";
         try {
             String was = MeridianSetup.prefs(c).getString("reportUri:" + name, null);
             Uri u = was == null ? null : Uri.parse(was);

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">
+<node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.meridian.chat" content-desc="" bounds="[0,0][1080,2340]">
+<node index="0" text="" resource-id="" class="android.webkit.WebView" package="com.meridian.chat" content-desc="Meridian Chat" bounds="[0,0][1080,2340]">
+<node index="0" text="Meridian Chat" resource-id="" class="android.widget.TextView" package="com.meridian.chat" content-desc="" bounds="[40,60][600,140]" />
+<node index="1" text="2+2" resource-id="" class="android.widget.TextView" package="com.meridian.chat" content-desc="" bounds="[600,300][1040,380]" />
+<node index="2" text="2 + 2 = 4" resource-id="" class="android.widget.TextView" package="com.meridian.chat" content-desc="" bounds="[40,420][700,500]" />
+<node index="3" text="" resource-id="draft" class="android.widget.EditText" package="com.meridian.chat" content-desc="Message" bounds="[40,2100][900,2220]" />
+<node index="4" text="" resource-id="send" class="android.widget.Button" package="com.meridian.chat" content-desc="Send" bounds="[920,2100][1040,2220]" />
+</node></node></hierarchy>

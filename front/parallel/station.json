@@ -31,8 +31,7 @@
   "lab/android",
   "lab/lab",
   "library/heal",
-  "media/stage",
-  "phone/elevation"
+  "media/stage"
  ],
  "runs": "on-demand",
  "every_min": 0,

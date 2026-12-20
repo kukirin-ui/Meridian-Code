@@ -13,7 +13,9 @@
   "core/work",
   "bus/ports",
   "care/pulse",
-  "update/release"
+  "update/release",
+  "phone/elevation",
+  "core/ledger"
  ],
  "runs": "on-demand",
  "every_min": 0,
