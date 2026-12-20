@@ -36,6 +36,14 @@ if [ ! -f "$SRC/inference/CMakeLists.txt" ] || [ "$(git -C "$SRC" rev-parse HEAD
   done
 fi
 
+# clang 20 and newer (Termux's is 21) refuse sentencepiece's "no script" marker, -1 cast to an enum whose values are 0 to
+# 255; older clang only warned. 255 is outside the 137 scripts the enum names, so it marks "no script" the same way.
+# Changed in the fetched copy only, and only once.
+SP_TRAINER="$SRC/inference/marian-fork/src/3rd_party/sentencepiece/src/trainer_interface.cc"
+if [ -f "$SP_TRAINER" ] && grep -q 'static_cast<unicode_script::ScriptType>(-1)' "$SP_TRAINER"; then
+  sed -i 's/static_cast<unicode_script::ScriptType>(-1)/static_cast<unicode_script::ScriptType>(255)/' "$SP_TRAINER"
+fi
+
 BUILD=$OUT/build-$MODE
 # CMake 4 refuses projects that ask for less than 3.5, and the engine's third-party parts (ruy's cpuinfo and its clog) still
 # do: this lets them configure with today's CMake, Termux's included. The environment form reaches the sub-builds too
