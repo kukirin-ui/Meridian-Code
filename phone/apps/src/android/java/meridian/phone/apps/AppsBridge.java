@@ -19,9 +19,13 @@ public final class AppsBridge {
         try { act.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; }
     }
 
-    /** a link from Chat's list (Links.chatOpens) in the browser or mail app; anything else is dropped */
+    /**
+     * Shared open used by every app (MeridianPhone.open). Authoritative scheme policy: only http and https.
+     * Rejected URLs (other schemes, missing, malformed, relative) produce a controlled no-op: no Intent is launched.
+     * Host allowlisting is not performed here.
+     */
     public void open(String url) {
-        if (!Links.chatOpens(url)) return;
+        if (!Links.allowsHttpOrHttps(url)) return;
         final String u = url.trim();
         act.runOnUiThread(() -> {
             try { act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { }

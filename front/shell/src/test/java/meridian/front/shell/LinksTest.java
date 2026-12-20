@@ -23,6 +23,28 @@ public final class LinksTest {
         assertEquals(Links.ALLOW_IN_WEBVIEW, Links.decide(page));
     }
 
+
+    @Test public void allowsOnlyHttpAndHttpsSchemes() {
+        // accepted
+        assertTrue(Links.allowsHttpOrHttps("http://example.com/path"));
+        assertTrue(Links.allowsHttpOrHttps("https://example.com/path"));
+        assertTrue(Links.allowsHttpOrHttps("HTTP://Example.COM"));
+        assertTrue(Links.allowsHttpOrHttps("Https://example.com"));
+        assertTrue(Links.allowsHttpOrHttps("  https://example.com  "));
+        // rejected schemes
+        assertFalse(Links.allowsHttpOrHttps("javascript:alert(1)"));
+        assertFalse(Links.allowsHttpOrHttps("file:///etc/passwd"));
+        assertFalse(Links.allowsHttpOrHttps("intent://scan/#Intent;scheme=http;end"));
+        assertFalse(Links.allowsHttpOrHttps("content://contacts/people"));
+        assertFalse(Links.allowsHttpOrHttps("data:text/html,<script>"));
+        assertFalse(Links.allowsHttpOrHttps("mailto:user@example.com"));
+        // missing / relative / malformed
+        assertFalse(Links.allowsHttpOrHttps(null));
+        assertFalse(Links.allowsHttpOrHttps(""));
+        assertFalse(Links.allowsHttpOrHttps("example.com"));
+        assertFalse(Links.allowsHttpOrHttps("/relative/path"));
+        assertFalse(Links.allowsHttpOrHttps("ht!tp://bad"));
+    }
     @Test public void chatOpensOnlyItsSitesAndTheSupportMail() {
         assertTrue(Links.chatOpens("https://github.com/x"));
         assertTrue(Links.chatOpens(" https://en.wikipedia.org/wiki/X "));

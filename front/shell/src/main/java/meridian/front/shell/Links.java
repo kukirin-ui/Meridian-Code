@@ -90,6 +90,28 @@ public final class Links {
         return d == OPEN_EXTERNAL ? OPEN_EXTERNAL : BLOCK;
     }
 
+
+    /**
+     * Scheme-only gate for the shared MeridianPhone.open / AppsBridge.open used by every app.
+     * Accepts only http and https (case-insensitive). Uses java.net.URI. Rejects missing, relative,
+     * malformed, and any other scheme (javascript:, file:, intent:, content:, data:, mailto:, ...).
+     * Does not perform host allowlisting.
+     */
+    public static boolean allowsHttpOrHttps(String url) {
+        if (url == null) return false;
+        String s = clean(url);
+        if (s == null) return false;
+        try {
+            java.net.URI uri = java.net.URI.create(s);
+            String scheme = uri.getScheme();
+            if (scheme == null) return false;
+            scheme = scheme.toLowerCase(java.util.Locale.ROOT);
+            return "http".equals(scheme) || "https".equals(scheme);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     public static boolean allowOpen(String url) {
         return decideOpen(url) == OPEN_EXTERNAL;
     }
