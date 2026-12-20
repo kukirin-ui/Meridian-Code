@@ -1,6 +1,8 @@
 package com.meridian.shell;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.widget.CheckBox;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -27,6 +29,8 @@ import java.io.FileReader;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.Arrays;
 import java.util.List;
 import meridian.fetch.page.PageReader;
@@ -116,17 +120,56 @@ public final class ParallelPhone {
         });
     }
 
-    @JavascriptInterface public String startJob(String cmd) { return termux.startJob(cmd); }
+
+    private long jobsAllowedUntil = 0;
+    private AlertDialog openDialog;
+    private boolean confirmJob(String title, String message) {
+        if (System.currentTimeMillis() < jobsAllowedUntil) return true;
+        final boolean[] ok = { false };
+        final boolean[] allow10 = { false };
+        final CountDownLatch latch = new CountDownLatch(1);
+        act.runOnUiThread(() -> {
+            CheckBox box = new CheckBox(act);
+            box.setText("Allow Meridian's jobs for 10 minutes");
+            openDialog = new AlertDialog.Builder(act)
+                .setTitle(title).setMessage(message).setView(box)
+                .setNegativeButton("Cancel", (d, w) -> { ok[0] = false; latch.countDown(); })
+                .setPositiveButton("Allow", (d, w) -> { ok[0] = true; allow10[0] = box.isChecked(); latch.countDown(); })
+                .setOnCancelListener(d -> { ok[0] = false; latch.countDown(); })
+                .create();
+            openDialog.show();
+        });
+        try {
+            if (!latch.await(30, TimeUnit.SECONDS)) {
+                act.runOnUiThread(() -> { if (openDialog != null) openDialog.dismiss(); });
+                return false;
+            }
+        } catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+        if (ok[0] && allow10[0]) jobsAllowedUntil = System.currentTimeMillis() + 10 * 60 * 1000L;
+        return ok[0];
+    }
+    public void clearJobAllow() { jobsAllowedUntil = 0; }
+
+    @JavascriptInterface public String startJob(String cmd) {
+        if (!confirmJob("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        return termux.startJob(cmd);
+    }
     @JavascriptInterface public String jobStatus() { return termux.jobStatus(); }
     @JavascriptInterface public String cancelJob() { return termux.cancelJob(); }
-    @JavascriptInterface public String startOwnedJob(String owner, String cmd) { return termux.startOwnedJob(owner, cmd); }
+    @JavascriptInterface public String startOwnedJob(String owner, String cmd) {
+        if (!confirmJob("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        return termux.startOwnedJob(owner, cmd);
+    }
     @JavascriptInterface public String jobStatusOwned(String owner, String id) { return termux.jobStatusOwned(owner, id); }
     @JavascriptInterface public String cancelOwnedJob(String owner, String id) { return termux.cancelOwnedJob(owner, id); }
     @JavascriptInterface public String termuxCheck() { return termux.termuxCheck(); }
     @JavascriptInterface public String termuxLinked() { return termux.termuxLinked(); }
     @JavascriptInterface public String askTermuxPermission() { return termux.askTermuxPermission(); }
     @JavascriptInterface public void openTermux() { termux.openTermux(); }
-    @JavascriptInterface public String openInTermux(String cmd) { return termux.openInTermux(cmd); }
+    @JavascriptInterface public String openInTermux(String cmd) {
+        if (!confirmJob("Open in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        return termux.openInTermux(cmd);
+    }
     @JavascriptInterface public void markLinked() { termux.markLinked(); }
     @JavascriptInterface public String firstConnect(String setup, String note) { return termux.firstConnect(setup, note); }
     @JavascriptInterface public void termuxBattery() { termux.termuxBattery(); }

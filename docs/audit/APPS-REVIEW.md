@@ -24,11 +24,11 @@ No code changes in this step. Each finding: number, severity, PROVEN/SUSPECTED, 
 
 ## Parallel
 
-5. **important / PROVEN** — ParallelPhone exposes startJob / startOwnedJob without the Chat-style native confirm  
+5. **important / PROVEN / FIXED** — ParallelPhone exposes startJob / startOwnedJob without the Chat-style native confirm  
    File: `front/parallel/src/android/java/com/meridian/shell/ParallelPhone.java:119-126`.  
    Page script can start Termux jobs.  
    Trigger: same as Chat before the confirm was added.  
-   Smallest fix: reuse the confirmJob pattern (Allow/Cancel + 10-minute checkbox) for startJob and startOwnedJob. Stations: front/parallel.
+   Fixed in this commit: startJob, startOwnedJob and openInTermux now use confirmJob (Allow/Cancel + 10-minute checkbox, dismiss on timeout). Stations: front/parallel.
 
 6. **minor / PROVEN** — Parallel manifest  
    Exported components are the launcher and expected family entry points. Termux-related receivers are not exported. No unused dangerous permission spotted in the paths reviewed.
