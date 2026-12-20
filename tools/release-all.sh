@@ -105,7 +105,7 @@ Source: $(git remote get-url origin) @ $BRANCH $SHA
 After your one yes:
   1. $( [ -n "$LOCAL" ] && echo "takes the five unsigned APKs in $LOCAL" || echo "waits for the five CI builds of this commit and downloads them" )
   2. signs all five on this phone with the family key (the password is asked once)
-  3. checks the five signatures against the pinned family certificate
+  3. checks the five for 16 KB page alignment (tools/check/elf16k.py) and their signatures against the pinned family certificate
   4. publishes the five APKs and their checksums in $RELEASE_REPO
   5. updates the website ($SITE_REPO): What's new and the release history, then checks it is live
   6. opens Android's installer for each of the five, Core first: tap Install on each
@@ -132,6 +132,12 @@ for app in core chat gaming parallel nullcloud; do
   done
   sh "$ROOT/tools/sign-app.sh" "$app" "$RUN"
 done
+# Android 15/16 16 KB pages: every 64-bit .so in the five signed APKs must have 16 KB PT_LOAD alignment and sit
+# uncompressed at a 16 KB offset inside the APK; nothing is published when one does not
+SIGNED="${MF_DEST:-$HOME/storage/downloads}"
+set --
+for app in core chat gaming parallel nullcloud; do set -- "$@" "$SIGNED/meridian-$app-$VNAME.apk"; done
+python3 "$ROOT/tools/check/elf16k.py" "$@" || fail "A signed APK is not 16 KB page aligned (tools/check/elf16k.py above): nothing was published."
 
 printf '\n[2/3] Publish -> website\n'
 sh "$ROOT/tools/release.sh"

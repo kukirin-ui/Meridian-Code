@@ -2,7 +2,8 @@
 """Android 15/16 16 KB ELF page-alignment verifier and build-config check.
 
     python3 tools/check/elf16k.py --check           verify Android native build configs (and any committed .so files)
-    python3 tools/check/elf16k.py <file.so|app.apk> verify ELF64 PT_LOAD p_align >= 16384 on real binaries or APKs
+    python3 tools/check/elf16k.py <file.so|app.apk> verify ELF64 PT_LOAD p_align >= 16384 on real binaries or APKs;
+                                                    in APKs every 64-bit .so must also be stored uncompressed at a 16 KB data offset
 
 Android 15+ devices with 16 KB memory pages require every 64-bit native library (arm64-v8a, x86_64) to have every
 PT_LOAD program header aligned to at least 16384 bytes (0x4000), with p_offset % 16384 == p_vaddr % 16384, and
@@ -87,17 +88,51 @@ def check_elf_file(path):
     return check_elf_bytes(data, path)
 
 
+LFH_SIG = b"PK\x03\x04"
+LFH_SIZE = 30
+
+
+def local_data_offset(fh, zinfo):
+    """Byte offset of an entry's data, read from its real Local File Header (not the Central Directory extra)."""
+    fh.seek(zinfo.header_offset)
+    hdr = fh.read(LFH_SIZE)
+    if len(hdr) != LFH_SIZE or hdr[:4] != LFH_SIG:
+        raise ValueError("bad local file header at 0x%x" % zinfo.header_offset)
+    name_len, extra_len = struct.unpack_from("<HH", hdr, 26)
+    return zinfo.header_offset + LFH_SIZE + name_len + extra_len
+
+
 def check_apk(path):
-    """Inspect all 64-bit native .so libraries inside an APK/ZIP archive."""
+    """Inspect all 64-bit native .so libraries inside an APK/ZIP archive.
+
+    Every ELF64 .so must have 16 KB PT_LOAD alignment, be stored uncompressed (method 0), and its data must start at
+    a 16 KB file offset so Android can mmap it straight from the APK on 16 KB page devices.
+    """
     errs = []
     try:
-        with zipfile.ZipFile(path, "r") as zf:
-            for name in zf.namelist():
+        with zipfile.ZipFile(path, "r") as zf, open(path, "rb") as fh:
+            for zinfo in zf.infolist():
+                name = zinfo.filename
                 if not name.startswith("lib/") or not name.endswith(".so"):
                     continue
                 parts = name.split("/")
-                if len(parts) >= 3 and parts[1] in ABI_64:
-                    errs.extend(check_elf_bytes(zf.read(name), "%s!%s" % (path, name)))
+                if len(parts) < 3 or parts[1] not in ABI_64:
+                    continue
+                label = "%s!%s" % (path, name)
+                data = zf.read(name)
+                errs.extend(check_elf_bytes(data, label))
+                if len(data) < 5 or data[:4] != ELF_MAGIC or data[4] != 2:
+                    continue
+                if zinfo.compress_type != zipfile.ZIP_STORED:
+                    errs.append("%s: 64-bit .so is compressed (method %d), must be stored uncompressed" % (label, zinfo.compress_type))
+                    continue
+                try:
+                    off = local_data_offset(fh, zinfo)
+                except ValueError as e:
+                    errs.append("%s: %s" % (label, e))
+                    continue
+                if off % PAGE_16K:
+                    errs.append("%s: data offset 0x%x in the APK is not 16 KB aligned (%d)" % (label, off, off % PAGE_16K))
     except (OSError, zipfile.BadZipFile) as e:
         return ["%s: cannot open archive (%s)" % (path, e)]
     return errs
