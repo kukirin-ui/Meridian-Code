@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.6 (unknown)
+
+- **Connect Termux in one tap.** In Core, Connect Termux copies one line and opens Termux: tap, Paste, Enter, and Termux brings you back to Core, which checks the link and goes on with Setup by itself. With Core on the phone the other apps leave this to Core.
+- **Set up Termux cannot hang.** Android's install screen opens again when you come back to Core, Open Android's installer brings it back by hand, and an add-on from another source that blocks the install is named, with a button to remove it.
+- **One sheet for what is happening.** The edge tab opens the work steps with the family's log below them; finished runs can be removed, a failed setup is written to the log, and the tab is grey when idle, blue while work runs, amber or red on a warning or error.
+- **A calmer work light.** The pill no longer blinks: a thin light runs from its middle out to both ends, and a download says how much of how much has come.
+- **Theme Studio stays where you scroll.** Scrolling up no longer throws you back to the bottom.
+
 ## 4.0.5 (2026-12-20)
 
 - **Meridian tests itself.** Core's Self-Test opens Chat and Parallel, taps and types like a person, asks a question, diagnoses a fixed error, and writes a report with PASS, FAIL or BLOCKED for every step, with the screen and the log of anything that failed, to Download/Meridian.
