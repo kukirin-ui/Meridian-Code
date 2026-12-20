@@ -134,8 +134,8 @@ public final class Update {
                     try {
                         fetch(as.getString("url"), f, as.optLong("size", 0), id);
                         String want256 = rel.getJSONObject("sums").optString(name, "");
-                        String why = verify(f, pkg, want256);
-                        if (why != null) { f.delete(); errs.put(id, why); } else files.put(id, f.getAbsolutePath());
+                        String bad = verify(f, pkg, want256);
+                        if (bad != null) { f.delete(); errs.put(id, bad); } else files.put(id, f.getAbsolutePath());
                     } catch (Throwable t) { errs.put(id, "download stopped: " + t.getMessage()); }
                 }
                 out.put("ok", errs.length() == 0); out.put("files", files); out.put("errs", errs);
