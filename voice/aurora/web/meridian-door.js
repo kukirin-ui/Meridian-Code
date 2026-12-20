@@ -308,6 +308,9 @@
   var LINK = /https?:\/\/\S+|\b(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|app|hr|eu|de|uk|co|gov|edu|info|me|ai)(?:\/\S*)?/gi;
   var WEBASK = /(?<![\p{L}\p{N}_])(read|summari[sz]e|summary|sum (it )?up|tl;?dr|gist|key (points|takeaways)|takeaways|extract|compare what|what does .{0,40} say|what'?s (on|in)|check|open|fetch|scrape|download|translate|pročitaj|procitaj|sažmi|sazmi|sažetak|sazetak|izvuci|što piše|sto pise|usporedi|prevedi|otvori|preuzmi)(?![\p{L}\p{N}_])/iu;
   var CODEISH = /[;{}]|\w\([^)]*\)|\w\s*=\s*\S/;
+  /* a JS runtime message and a member chain (a.b.c, a?.b, a[0]) of code; edges by letters so Croatian text around them counts */
+  var JSMSG = /(?<![\p{L}\p{N}_])(is not a function|is not defined|cannot read propert(?:y|ies)|cannot set propert(?:y|ies)|undefined is not|null is not|is not a constructor|is not iterable|has no method|is not an object)(?![\p{L}\p{N}_])/iu;
+  var MEMBER = /(?<![\p{L}\p{N}_$.\/])[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*){2,}|(?<![\p{L}\p{N}_$.\/])[A-Za-z_$][\w$]*(?:\?\.[A-Za-z_$]|\[[\w$'"])/u;
   function wantsWork(text) { var t = String(text || ""); return WORK.test(t) || /https?:\/\/|(^|\s)(~\/|\/sdcard\/|\/storage\/)|Traceback|\bapk\b/i.test(t); }
   /* thanks, a laugh, or only emoji ("👍") wake nothing either (ROUTER-REVIEW 15) */
   function smalltalk(t) { return t.length <= 40 && (SMALL.test(t) || /^[\p{Extended_Pictographic}\u200d\ufe0f\s!.]+$/u.test(t)); }
@@ -319,7 +322,9 @@
     if (/\b[A-Z][A-Za-z]*(Error|Exception)\b/.test(t) && (/\b[A-Z][A-Za-z]*(Error|Exception)\b\s*[:(]/.test(t) || /\b(throws?|threw|raises?|raised|got|getting|gives?|baca|dobivam|dobijem|javlja)\s+(an?\s+)?[A-Z][A-Za-z]*(Error|Exception)\b/i.test(t) || /\n/.test(t) || CODEISH.test(t))) return true;
     /* the shell's own line, pasted alone: "Segmentation fault (core dumped)" */
     if (/^\s*(segmentation fault|bus error|aborted|illegal instruction)( \(core dumped\))?\s*$/im.test(t) || /\(core dumped\)/i.test(t)) return true;
-    if (/\b(is not a function|is not defined|Cannot read propert(?:y|ies)|undefined is not|null is not|is not a constructor|has no method|is not an object)\b/i.test(t) && CODEISH.test(t)) return true; /* JS runtime messages with code (ROUTER-REVIEW 14) */
+    /* JS runtime messages with the code they came from: a call, an assignment, or a member chain such as user.profile.name
+       (ROUTER-REVIEW 14); the message alone ("what is undefined is not a function") stays a question */
+    if (JSMSG.test(t) && (CODEISH.test(t) || MEMBER.test(noLinks(t)))) return true;
     return /\b(segmentation fault|segfault|core dumped|undefined reference|bus error|stack smashing)\b/i.test(t) && (CODEISH.test(t) || /\n/.test(t) || /\b(when i run|while running|kad pokrenem|kada pokrenem)\b/i.test(t));
   }
   var EDGE = function (words) { return new RegExp("(?<![\\p{L}\\p{N}_])(?:" + words + ")(?![\\p{L}\\p{N}_])", "iu"); };

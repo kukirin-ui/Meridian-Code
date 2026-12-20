@@ -60,6 +60,12 @@ function core(available) {
     "a question that carries code and its JS error goes to the Fixer (ROUTER-REVIEW 14)");
   ok(rt("what does undefined mean in JavaScript") === undefined && rt("zašto je undefined u javascriptu") === undefined && rt("explain what is not a function means") === undefined,
     "a plain question without code stays Chat, even if it mentions the words (ROUTER-REVIEW 14)");
+  ok(rt("why does arr.mapp(x => x) throw undefined is not a function?") === "fixer" && rt("why am I getting cannot read properties of undefined on user.profile.name?") === "fixer"
+    && rt("zašto dobivam NullPointerException na obj.getName()?") === "fixer" && rt("zašto mi baca cannot read properties of null kod items[0].name") === "fixer",
+    "code and its runtime error asked as a question, English or Croatian, goes to the Fixer (ROUTER-REVIEW 14)");
+  ok(rt("what is a segmentation fault") === undefined && rt("what is undefined is not a function") === undefined && rt("što je NullPointerException") === undefined
+    && rt("why do I get cannot read properties of undefined") === undefined && rt("what does is not a function mean on example.com.hr") === undefined,
+    "naming an error without the code it came from stays Chat (ROUTER-REVIEW 14)");
   ok(D._smalltalk("thanks a lot") && D._smalltalk("lol") && D._smalltalk("👍") && D._smalltalk("ok cool") && !D._smalltalk("👍 now make it blue"), "thanks, a laugh and emoji alone are small talk too (ROUTER-REVIEW 15)");
   ok(rt("što piše na example.com/upute") === "web" && D.wantsWork("želim aplikaciju koja broji korake"), "a word that starts or ends with a Croatian letter counts (ROUTER-REVIEW 13)");
   const before0 = embedCalls;
