@@ -618,11 +618,6 @@
       "lang": "hr"
     },
     {
-      "text": "zašto mi javlja undefined is not a function kod arr.mapp(x => x)",
-      "route": "fixer",
-      "lang": "hr"
-    },
-    {
       "text": "why does this say is not a function for arr.map(x => x)",
       "route": "fixer",
       "lang": "en"
@@ -638,7 +633,7 @@
       "lang": "en"
     },
     {
-      "text": "zašto je undefined u javascriptu",
+      "text": "što zapravo znači vrijednost undefined kad pišem javascript",
       "route": "chat",
       "lang": "hr"
     },
@@ -648,7 +643,7 @@
       "lang": "en"
     },
     {
-      "text": "how does TypeError work in python",
+      "text": "in plain words, what kind of mistake is a TypeError in python",
       "route": "chat",
       "lang": "en"
     }
