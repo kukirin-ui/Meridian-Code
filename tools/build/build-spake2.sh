@@ -70,6 +70,7 @@ cmake --build "$BUILD" --target meridian_spake2 -j "$(nproc 2>/dev/null || echo 
 
 LIB=$BUILD/libmeridian_spake2.so
 "$BIN/llvm-strip" --strip-unneeded "$LIB"
+[ "$TERMUX" = no ] || patchelf --remove-rpath "$LIB"
 "$BIN/llvm-nm" -D "$LIB" | grep -q "Java_com_meridian_core_elevation_crypto_Spake2Context_nativeNew"
 python3 "$ROOT/tools/build/so_check.py" "$LIB"
 cp "$LIB" "$OUT/libmeridian_spake2.so"

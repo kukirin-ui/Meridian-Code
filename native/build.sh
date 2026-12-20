@@ -16,6 +16,7 @@ if [ "${MERIDIAN_TOOLCHAIN:-}" = termux ]; then
   mkdir -p "$out/arm64-v8a"
   cp target/aarch64-linux-android/release/libmeridian_jni.so "$out/arm64-v8a/"
   llvm-strip --strip-unneeded "$out/arm64-v8a/libmeridian_jni.so"
+  patchelf --remove-rpath "$out/arm64-v8a/libmeridian_jni.so"
   python3 "$here/../tools/build/so_check.py" "$out/arm64-v8a/libmeridian_jni.so"
   exit 0
 fi

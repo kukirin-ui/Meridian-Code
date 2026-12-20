@@ -24,7 +24,7 @@ KIT="$HOME/meridian-kit"
 . "$KIT/env.sh"
 [ "${MERIDIAN_TOOLCHAIN:-}" = termux ] || fail "$KIT/env.sh is from the old Debian kit: run sh tools/build/phone-kit.sh again."
 [ -s "$ANDROID_JAR" ] || fail "android.jar is missing: run sh tools/build/phone-kit.sh again."
-for tool in java javac python3 cmake ninja make clang clang++ llvm-strip cargo git unzip sha256sum "$D8" "$AAPT2" "$AIDL"; do
+for tool in java javac python3 cmake ninja make clang clang++ llvm-strip patchelf cargo git unzip sha256sum "$D8" "$AAPT2" "$AIDL"; do
   command -v "$tool" >/dev/null 2>&1 || fail "Missing build tool: $tool (run sh tools/build/phone-kit.sh again)."
 done
 export MERIDIAN_TOOLCHAIN ANDROID_JAR D8 AAPT2 AIDL

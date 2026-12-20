@@ -27,7 +27,7 @@ SDK_LICENCE_URL=https://dl.google.com/android/repository/repository2-3.xml
 SDK_LIC_ID=android-sdk-license
 SDK_LIC_HASH=24333f8a63b6825ea9c5514f83c2829b004d1fee
 MARKER="$KIT/.sdk-licence-accepted"
-PACKAGES="openjdk-21 gradle aapt2 aidl d8 apksigner clang lld llvm ndk-sysroot cmake ninja make rust python python-cryptography nodejs git gh unzip curl"
+PACKAGES="openjdk-21 gradle aapt2 aidl d8 apksigner clang lld llvm ndk-sysroot patchelf cmake ninja make rust python python-cryptography nodejs git gh unzip curl"
 
 marker_ok() { [ -f "$MARKER" ] && grep -qx "$SDK_LIC_ID $SDK_LIC_HASH" "$MARKER"; }
 record_marker() { mkdir -p "$KIT"; printf '%s\n' "$SDK_LIC_ID $SDK_LIC_HASH" > "$MARKER"; }
@@ -89,7 +89,9 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 printf '#include <jni.h>\n#include <string>\nextern "C" JNIEXPORT jint JNI_OnLoad(JavaVM*, void*) { std::string s("ok"); return s.size() ? JNI_VERSION_1_6 : 0; }\n' > "$T/probe.cpp"
 clang++ -shared -fPIC -o "$T/libprobe.so" "$T/probe.cpp" -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 \
   || fail "clang++ cannot build an Android library here."
-python3 "$ROOT/tools/build/so_check.py" "$T/libprobe.so" >/dev/null || fail "The probe library breaks Android's rules (python3 tools/build/so_check.py says why)."
+# Termux's clang may write a run path into Termux (its own programs need one); an app's library must not carry it
+patchelf --remove-rpath "$T/libprobe.so" || fail "patchelf could not remove the run path."
+python3 "$ROOT/tools/build/so_check.py" "$T/libprobe.so" || fail "The probe library breaks Android's rules (the FAIL lines above say why)."
 ok "clang $(clang --version | head -n 1 | sed 's/.*version \([0-9.]*\).*/\1/')"
 
 echo "[3/4] android.jar (Google, after the licence)"

@@ -54,6 +54,7 @@ cmake --build "$BUILD" --target meridian_lang -j "$(nproc 2>/dev/null || echo 4)
 LIB=$BUILD/libmeridian_lang.so
 if [ "$MODE" != host ] && [ "${MERIDIAN_TOOLCHAIN:-}" = termux ]; then
   llvm-strip --strip-unneeded "$LIB"
+  patchelf --remove-rpath "$LIB"
   python3 "$ROOT/tools/build/so_check.py" "$LIB"
 elif [ "$MODE" != host ]; then
   "$ANDROID_NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-unneeded "$LIB"
