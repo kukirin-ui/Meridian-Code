@@ -83,8 +83,8 @@ Five changes that would help the owner most:
 1. **Always-confirm code-block Run** (finding 1) — expected effect: no accidental Termux execution from model output. Measure: measure.js would show zero unexpected job starts during the 20-turn run.
 2. **Hard-hold tools whose arguments came from a fetch/file** (finding 5) — expected effect: prompt injection cannot auto-execute. Measure: 20-turn run with a hostile page in context produces zero auto tool calls.
 3. **Context-budget banner** (finding 8) — expected effect: clear message instead of silent truncation or OOM. Measure: peak RAM and a note when the banner appeared.
-4. **Scheme allow-list on every MeridianPhone.open** (finding 2) — FIXED. Authoritative HTTP/HTTPS-only policy now lives in the shared AppsBridge.open (phone/apps), used by every app. Page-side chip check retained only for the toast. Tests: Links.allowsHttpOrHttps + front/chat/test/urlopentest.js.
-5. **Explicit “model not loaded / port down” state in the composer** — FIXED. Composer and doSend reuse MeridianPortWin.state. Blocked states show actionable explanation and do not dispatch. Test: front/chat/test/portreadinesstest.js.
+4. **Scheme allow-list on every MeridianPhone.open** (finding 2) — FIXED. Authoritative HTTP/HTTPS-only policy now lives in the shared AppsBridge.open (phone/apps), used by every app. Page-side chip check retained only for the toast. Tests: Links.allowsHttpOrHttps + front/chat/test/urlopentest.js. Commit: 81d5bc7
+5. **Explicit “model not loaded / port down” state in the composer** — FIXED. Composer and doSend reuse MeridianPortWin.state. Blocked states show actionable explanation and do not dispatch. Test: front/chat/test/portreadinesstest.js. Commit: 7e388c4
 
 Only the scheme allow-list (finding 2) was small and safe enough to implement in this step; the others need the owner’s decision or touch more than one station.
 
