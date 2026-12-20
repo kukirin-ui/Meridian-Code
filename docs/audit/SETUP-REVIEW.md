@@ -23,7 +23,7 @@ There is no Android or Termux here, so what happens on the phone is source revie
 - **Suggested direction:** `pkg install -y` with
   `-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold` (keep the owner's config files), and no `yes`.
 
-### 2. minor, source review, FIXED <commit>: two pkg jobs can run at once
+### 2. minor, source review, FIXED 71734023: two pkg jobs can run at once
 
 - **Where:** `:334`, `installTools`. It checks the internet and Termux, but not whether setup's own job is running.
   The page disables the button while its own `jobBusy` is set, but a setup run started elsewhere (from Health, or
@@ -35,7 +35,7 @@ There is no Android or Termux here, so what happens on the phone is source revie
   (success or failure). Cancellation of a queued job removes it. UI state (toolsRun, step running) is set only while
   the job is the active one, so two jobs are never shown as executing. Regression: `PackageJobCoordinatorTest`.
 
-### 3. minor, source review, FIXED <commit>: on an old inventory the tools section is simply not there
+### 3. minor, source review, FIXED 71734023: on an old inventory the tools section is simply not there
 
 - **Where:** `front/core/web/core-page.js:916`: `var tools = s.tools || []; if (tools.length) {...}`.
   `InventoryTest` proves that an inventory from an older setup script parses to no tools.
@@ -46,7 +46,7 @@ There is no Android or Termux here, so what happens on the phone is source revie
   note and a button to check/install. An explicit empty list is shown as "none found". Existing current-format
   inventories are unchanged.
 
-### 5. minor, source review, FIXED <commit>: the report's last section can show an older inventory under "NOW"
+### 5. minor, source review, FIXED 71734023: the report's last section can show an older inventory under "NOW"
 
 - **Where:** `SetupReporter.java:115` (`ready`) reads `MeridianSetup.last` (`MeridianSetup.java:55`). It is set whenever
   any run gets an inventory, and never cleared when a new run starts.
