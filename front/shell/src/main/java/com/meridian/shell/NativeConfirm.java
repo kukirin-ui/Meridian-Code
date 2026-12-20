@@ -294,6 +294,11 @@ public final class NativeConfirm {
         c("health.mode", "core.care", need(str("mode", 1, 40, "[a-z-]{1,40}")));
         c("care.run", "core.care"); c("learn.run", "core.care"); c("playbooks.check", "core.care");
         c("net.hard.enable", "core.care"); c("net.hard.disable", "core.care");
+        /* Termux install: these only open Android's own screens, which ask the owner themselves (like setup.permit): the waiting
+           install screen again, and Android's uninstall screen for a Termux add-on from another source */
+        m("termux.install.reopen");
+        m("termux.install.remove", need(oneOf("pkg", "com.termux", "com.termux.api", "com.termux.boot", "com.termux.widget", "com.termux.styling",
+            "com.termux.tasker", "com.termux.window", "com.termux.x11")));
         c("setup.run", "core.setup"); c("setup.tools", "core.setup"); c("termux.install", "core.setup"); c("platform.rebuild", "core.setup");
         c("setup.removeOld", "core.setup", need(str("path", 1, 500, "[^\\n\\x00]*")));
         c("setup.answer", "core.setup", need(bool("yes")), str("id", 0, 80, "[A-Za-z0-9_.:-]*"));

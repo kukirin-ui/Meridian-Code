@@ -91,4 +91,72 @@ public final class TermuxRelease {
         return "Termux on this phone comes from another source (F-Droid), so " + what + " must come from there too: Android does not mix the two. "
             + "Install it from F-Droid (f-droid.org/packages/" + (what.equals("Termux:API") ? API : APP) + "), then tap Set up Termux again.";
     }
+
+    /* ---------------------------------------------------------------- Android's installer, in plain words */
+
+    /** Termux and the add-ons Android ties to it by one shared user (com.termux): all of them must carry one signature */
+    public static final String[][] FAMILY = { { APP, "Termux" }, { API, "Termux:API" }, { "com.termux.boot", "Termux:Boot" },
+        { "com.termux.widget", "Termux:Widget" }, { "com.termux.styling", "Termux:Styling" }, { "com.termux.tasker", "Termux:Tasker" },
+        { "com.termux.window", "Termux:Float" }, { "com.termux.x11", "Termux:X11" } };
+
+    /** the name the owner knows a Termux package by, or null when it is not one of Termux's */
+    public static String nameOf(String pkg) {
+        for (String[] f : FAMILY) if (f[0].equals(pkg)) return f[1];
+        return null;
+    }
+
+    /**
+     * Android's answer when it refused a file because something from another source holds the Termux shared user
+     * (INSTALL_FAILED_SHARED_USER_INCOMPATIBLE, or the same app already there with another signature), in plain words;
+     * null for any other refusal. leftovers: the Termux packages installed now, apart from the one being installed.
+     */
+    public static String sharedUserWords(String what, String androidSays, java.util.List<String> leftovers) {
+        String m = androidSays == null ? "" : androidSays.toUpperCase(Locale.ROOT);
+        if (!m.contains("SHARED_USER_INCOMPATIBLE") && !m.contains("SHARED USER") && !m.contains("UPDATE_INCOMPATIBLE")) return null;
+        StringBuilder names = new StringBuilder();
+        int n = leftovers == null ? 0 : leftovers.size();
+        for (int i = 0; i < n; i++) {
+            String name = nameOf(leftovers.get(i));
+            names.append(i == 0 ? "" : i == n - 1 ? " and " : ", ").append(name == null ? leftovers.get(i) : name);
+        }
+        if (n == 0) return "Android did not install " + what + ": an older Termux part from another source (F-Droid or the Play Store) is "
+            + "still on this phone, perhaps in Secure Folder or another user. Remove it there, then tap Set up Termux again.";
+        return "Android did not install " + what + ": " + names + (n == 1 ? " is" : " are") + " still installed from another source "
+            + "(F-Droid or the Play Store), and Termux and its add-ons must all come from one place. Remove " + (n == 1 ? "it" : "them")
+            + " with the button below, then tap Set up Termux again.";
+    }
+
+    /** a download's progress: "7.1 / 112.0 MB · 6 %", or "7.1 MB" when the release gives no size */
+    public static String progressWords(long done, long total) {
+        double d = done / 1048576.0;
+        if (total <= 0) return String.format(Locale.ROOT, "%.1f MB", d);
+        long pct = Math.max(0, Math.min(100, done * 100 / total));
+        return String.format(Locale.ROOT, "%.1f / %.1f MB \u00b7 %d %%", d, total / 1048576.0, pct);
+    }
+
+    /** a stopped run's reason in plain words: an empty or unreadable answer, GitHub's limit, no internet; else as it came */
+    public static String plain(String why) {
+        if (why == null || why.trim().isEmpty() || "null".equals(why)) return "Core stopped without a reason. Tap Set up Termux to try again.";
+        String w = why.toLowerCase(Locale.ROOT);
+        if (w.contains("end of input") || w.contains("could not be read") || w.contains("jsonexception"))
+            return "GitHub sent Core an empty answer (the internet dropped, or GitHub was busy). Wait a minute, then tap Set up Termux again.";
+        if (w.contains("http 403") || w.contains("http 429")) return "GitHub's limit for this hour was reached. Try again in an hour.";
+        if (w.contains("unknownhost") || w.contains("unable to resolve") || w.contains("timed out") || w.contains("timeout"))
+            return "Core could not reach GitHub: check the internet, then tap Set up Termux again.";
+        return why;
+    }
+
+    /**
+     * Whether Core opens Android's waiting installer screen again when it comes back to the front: it never opened (Android
+     * keeps apps in the background from opening screens), or Android's switch "Allow from this source" was turned on while it
+     * was open (Android then closes its screen and the install waits with nothing shown). Not within 2 s of opening it.
+     */
+    public static boolean reopenOnReturn(boolean waiting, boolean shown, boolean allowedNow, boolean allowedWhenShown, long sinceShownMs) {
+        if (!waiting) return false;
+        if (!shown) return true;
+        return allowedNow && !allowedWhenShown && sinceShownMs > 2000;
+    }
+
+    /** the page offers "Open Android's installer" when its screen has waited this long without an answer */
+    public static final long OFFER_OPEN_MS = 15000;
 }

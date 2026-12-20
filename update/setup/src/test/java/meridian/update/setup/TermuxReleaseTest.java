@@ -70,4 +70,43 @@ public class TermuxReleaseTest {
         assertEquals(TermuxRelease.Step.OTHER_SOURCE, TermuxRelease.decide(null, "fdroid", "g", false));
         assertTrue(TermuxRelease.otherSource("Termux:API").contains("f-droid.org/packages/com.termux.api"));
     }
+
+    /* Android's installer, in plain words (2026-12-20: an add-on from another source, a screen that never came back) */
+    @Test public void aSharedUserRefusalNamesTheLeftoverAddOns() {
+        String says = "INSTALL_FAILED_SHARED_USER_INCOMPATIBLE: Package com.termux has no signatures that match those in shared user com.termux; ignoring!";
+        String one = TermuxRelease.sharedUserWords("Termux", says, java.util.Arrays.asList("com.termux.boot"));
+        assertTrue(one, one.contains("Termux:Boot is still installed") && one.contains("Remove it"));
+        String two = TermuxRelease.sharedUserWords("Termux", says, java.util.Arrays.asList("com.termux.api", "com.termux.widget", "com.termux.x11"));
+        assertTrue(two, two.contains("Termux:API, Termux:Widget and Termux:X11 are still installed") && two.contains("Remove them"));
+        String none = TermuxRelease.sharedUserWords("Termux:API", "INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match", java.util.Collections.<String>emptyList());
+        assertTrue(none, none.contains("Secure Folder"));
+        assertEquals("any other refusal keeps Android's own words", null, TermuxRelease.sharedUserWords("Termux", "INSTALL_FAILED_INSUFFICIENT_STORAGE", java.util.Arrays.asList("com.termux.boot")));
+        assertEquals(null, TermuxRelease.sharedUserWords("Termux", null, null));
+        assertEquals("Termux:Float", TermuxRelease.nameOf("com.termux.window"));
+        assertEquals("only Termux's own packages can be removed from here", null, TermuxRelease.nameOf("com.android.settings"));
+    }
+
+    @Test public void theDownloadSaysHowMuchOfHowMuch() {
+        assertEquals("7.1 / 112.0 MB \u00b7 6 %", TermuxRelease.progressWords(7_444_889L, 117_440_512L));
+        assertEquals("0.0 / 112.0 MB \u00b7 0 %", TermuxRelease.progressWords(0, 117_440_512L));
+        assertEquals("112.0 / 112.0 MB \u00b7 100 %", TermuxRelease.progressWords(117_440_512L, 117_440_512L));
+        assertEquals("no size from the release: only what came", "7.1 MB", TermuxRelease.progressWords(7_444_889L, 0));
+    }
+
+    @Test public void anEmptyAnswerIsSaidInPlainWords() {
+        assertTrue(TermuxRelease.plain("End of input at character 0 of ").startsWith("GitHub sent Core an empty answer"));
+        assertTrue(TermuxRelease.plain("GitHub's answer could not be read").startsWith("GitHub sent Core an empty answer"));
+        assertTrue(TermuxRelease.plain("HTTP 403").contains("limit"));
+        assertTrue(TermuxRelease.plain("Unable to resolve host \"api.github.com\"").contains("could not reach GitHub"));
+        assertTrue(TermuxRelease.plain(null).contains("without a reason"));
+        assertEquals("anything else as it came", "The release publishes no SHA-256", TermuxRelease.plain("The release publishes no SHA-256"));
+    }
+
+    @Test public void theWaitingInstallScreenOpensAgainOnlyWhenItMust() {
+        assertTrue("Android dropped it in the background: open it on return", TermuxRelease.reopenOnReturn(true, false, true, true, 60_000));
+        assertTrue("the owner turned on Allow from this source from it: Android closed it", TermuxRelease.reopenOnReturn(true, true, true, false, 5_000));
+        assertTrue("not right after opening it", !TermuxRelease.reopenOnReturn(true, true, true, false, 1_000));
+        assertTrue("it is on screen and nothing changed: Core coming back after Install must not open it twice", !TermuxRelease.reopenOnReturn(true, true, true, true, 60_000));
+        assertTrue("nothing waits", !TermuxRelease.reopenOnReturn(false, false, true, false, 60_000));
+    }
 }

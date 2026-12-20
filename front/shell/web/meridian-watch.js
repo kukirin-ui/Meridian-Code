@@ -13,14 +13,19 @@
       Family setting m-prefs.termwin: "off" turns the windows off in every app (Core › Settings).
    2. The status. What started, stopped or failed anywhere in the family, as it happens: MeridianWatch.say(what, level)
       writes the family's event log (evr.log); every app shows a new warning or error from any app for a few seconds at the
-      top, and a tab on the left edge opens the list (newest first, which app, when) with the memory state from Core. */
+      top. A run that ends on the work-steps sheet (front/steps) is written there too, failed runs as errors.
+      "What is happening" is one sheet in every app: the tab on the left edge (Core: in its header) and the banner open the
+      work-steps sheet, which shows the runs and, at its foot, this log (newest first, which app, when), the memory state
+      from Core and the Termux windows switch (MeridianSteps.extra). The tab is grey when nothing works, the accent while a
+      run works, amber on a warning and red on an error in the last 10 minutes. */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
 MeridianPage.provide("shell.watch", function () { return window.MeridianWatch; });
 (function () {
   "use strict";
   var W = window, D = document;
   if (W.MeridianWatch) return;
-  var APP = String(W.MERIDIAN_APP || "") || "app";
+  /* the app's own name: MERIDIAN_APP, else the page's data-family (Core sets only that); "app" only when neither is there */
+  var APP = String(W.MERIDIAN_APP || (D.documentElement && D.documentElement.getAttribute && D.documentElement.getAttribute("data-family")) || "") || "app";
   var NAMES = { chat: "Chat", core: "Core", gaming: "Gaming", parallel: "Parallel", nullcloud: "NullCloud" };
   function prefs() { try { var o = JSON.parse(localStorage.getItem("m-prefs") || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
   function winOn() { return prefs().termwin !== "off"; }
@@ -146,7 +151,7 @@ MeridianPage.provide("shell.watch", function () { return window.MeridianWatch; }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", wrapAll); else setTimeout(wrapAll, 0);
 
   /* ---------------------------------------------------------------- the status */
-  var events = [], tab = null, panel = null, banner = null, lastSeq = 0, mem = null, docked = null;
+  var events = [], tab = null, banner = null, lastSeq = 0, mem = null, docked = null;
   function say(what, level) {
     var e = { what: String(what || "").slice(0, 200), level: level || "info", from: APP, at: Date.now() };
     try { if (W.MeridianBus && typeof MeridianBus.log === "function") MeridianBus.log(e.what, e.level); } catch (x) { }
@@ -156,7 +161,7 @@ MeridianPage.provide("shell.watch", function () { return window.MeridianWatch; }
     if (events.some(function (x) { return x.what === e.what && Math.abs(x.at - e.at) < 3000; })) return;
     events.push(e); events.sort(function (a, b) { return a.at - b.at; }); if (events.length > 60) events.shift();
     if (e.level !== "info" && Date.now() - e.at < 60000) show(e);
-    paintTab(); if (panel && panel.parentNode) paintPanel();
+    paintTab();
   }
   function pull() {
     try {
@@ -178,33 +183,45 @@ MeridianPage.provide("shell.watch", function () { return window.MeridianWatch; }
     banner.innerHTML = '<b>' + esc(NAMES[e.from] || e.from) + '</b> ' + esc(e.what);
     clearTimeout(show.t); show.t = setTimeout(function () { banner.classList.remove("on"); }, 5000);
   }
+  function working() { try { return !!(W.MeridianSteps && W.MeridianSteps.runs().some(function (r) { return !r.end; })); } catch (e) { return false; } }
   function paintTab() {
     if (!D.body) return; css();
-    if (!tab) { tab = D.createElement("button"); tab.type = "button"; tab.id = "mwatch-tab"; tab.setAttribute("aria-label", "What is happening in Meridian"); tab.onclick = function () { panel && panel.parentNode ? close() : open(); }; D.body.appendChild(tab); }
+    if (!tab) { tab = D.createElement("button"); tab.type = "button"; tab.id = "mwatch-tab"; tab.setAttribute("aria-label", "What is happening in Meridian"); tab.onclick = open; D.body.appendChild(tab); }
     var recent = events.filter(function (e) { return Date.now() - e.at < 10 * 60000; }), m = memState();
-    var lvl = recent.some(function (e) { return e.level === "error"; }) || (m && m.state === "CRITICAL") ? "error" : recent.some(function (e) { return e.level === "warn"; }) || (m && m.state === "LOW") ? "warn" : "ok";
+    var lvl = recent.some(function (e) { return e.level === "error"; }) || (m && m.state === "CRITICAL") ? "error" : recent.some(function (e) { return e.level === "warn"; }) || (m && m.state === "LOW") ? "warn" : working() ? "work" : "idle";
     tab.className = lvl + (docked ? " dock" : "");
     if (docked && tab.parentNode !== docked) docked.appendChild(tab);
   }
-  function paintPanel() {
+  /* the log at the foot of the work-steps sheet */
+  function logHtml() {
     var m = memState();
-    panel.innerHTML = '<div class="mw-ph"><b>Meridian now</b><button type="button" data-mwclose="1" aria-label="Close">×</button></div>'
+    return '<h4 class="mw-lh">Log</h4>'
       + (m ? '<p class="mw-mem ' + esc(String(m.state || "").toLowerCase()) + '">Memory: ' + esc(m.state || "?") + (m.availPct != null ? " · " + Math.round(m.availPct) + "% free" : "") + '</p>' : "")
-      + (events.length ? '<ol>' + events.slice().reverse().slice(0, 40).map(function (e) {
+      + (events.length ? '<ol class="mw-log">' + events.slice().reverse().slice(0, 40).map(function (e) {
         var t = new Date(e.at); return '<li class="' + esc(e.level) + '"><span>' + ("0" + t.getHours()).slice(-2) + ":" + ("0" + t.getMinutes()).slice(-2) + '</span><b>' + esc(NAMES[e.from] || e.from) + '</b>' + esc(e.what) + '</li>';
       }).join("") + '</ol>' : '<p class="mw-none">Nothing has happened yet since this app opened.</p>')
       + '<p class="mw-foot">Termux windows: <button type="button" data-mwwin="1">' + (winOn() ? "On" : "Off") + '</button> in every app (also in Core › Settings)</p>';
-    panel.querySelector("[data-mwclose]").onclick = close;
-    panel.querySelector("[data-mwwin]").onclick = function () { setWin(!winOn()); paintPanel(); };
   }
+  function logClick(t) { if (t.closest && t.closest("[data-mwwin]")) { setWin(!winOn()); return true; } return false; }
   /* 3.0.33 a page with its own header (Core) puts the status dot there instead of on the left edge, over its cards */
   function dock(host) { if (!host) return; docked = host; paintTab(); }
-  function open() { css(); pull(); if (!panel) { panel = D.createElement("div"); panel.id = "mwatch-panel"; panel.setAttribute("role", "dialog"); } D.body.appendChild(panel); paintPanel(); }
-  function close() { if (panel && panel.parentNode) panel.parentNode.removeChild(panel); }
+  function open() { css(); pull(); if (W.MeridianSteps) W.MeridianSteps.open(); }
+  function close() { if (W.MeridianSteps) W.MeridianSteps.close(); }
+  /* the sheet takes the log at its foot; a run that ends is written to the log, a failed one as an error */
+  var joined = false;
+  function joinSteps() {
+    var S = W.MeridianSteps; if (joined || !S || typeof S.listen !== "function") return;
+    joined = true;
+    S.extra({ html: logHtml, click: logClick });
+    S.listen(function (what, r) {
+      if (what === "end" && r) say(r.engine + (r.title ? " · " + r.title : "") + (r.ok ? ": done" : ": failed" + (r.summary ? " · " + r.summary : "")), r.ok ? "info" : "error");
+      paintTab();
+    });
+  }
   function startStatus() {
-    pull(); paintTab();
+    joinSteps(); pull(); paintTab();
     try { if (W.MeridianBus) { MeridianBus.subscribe("evr.log", function () { pull(); }); MeridianBus.subscribe("tlm.mem", function (d) { var was = mem && mem.state; mem = d; paintTab(); if (d && d.state && was && d.state !== was && d.state !== "NORMAL") show({ what: "Memory " + d.state + (d.availPct != null ? ", " + Math.round(d.availPct) + "% free" : ""), level: d.state === "CRITICAL" ? "error" : "warn", from: "core", at: Date.now() }); }); } } catch (e) { }
-    W.MeridianClock.every(15, function () { pull(); paintTab(); }, { name: "shell.watch" });
+    W.MeridianClock.every(15, function () { joinSteps(); pull(); paintTab(); }, { name: "shell.watch" });
   }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", startStatus); else setTimeout(startStatus, 0);
 
@@ -220,13 +237,13 @@ MeridianPage.provide("shell.watch", function () { return window.MeridianWatch; }
       + "#mwatch-tab{position:fixed;left:0;top:50%;width:42px;height:56px;margin-top:-28px;border:0;background:transparent;z-index:2147482990;padding:0}"
       + "#mwatch-tab:before{content:'';position:absolute;left:0;top:6px;width:14px;height:44px;box-sizing:border-box;border:1px solid rgba(255,255,255,.18);border-left:0;border-radius:0 10px 10px 0;background:rgba(20,20,24,.85)}"
       + "#mwatch-tab.dock{position:relative;left:auto;top:auto;margin:0;width:42px;height:42px;border-radius:21px;border:1px solid rgba(255,255,255,.18);background:rgba(10,8,20,.55)}#mwatch-tab.dock:before{display:none}"
-      + "#mwatch-tab:after{content:'';position:absolute;left:3px;top:24px;width:7px;height:7px;border-radius:50%;background:#3ddc84}#mwatch-tab.dock:after{left:16px;top:16px;width:9px;height:9px}#mwatch-tab.warn:after{background:#ffb020}#mwatch-tab.error:after{background:#ff5a5a}"
+      + "#mwatch-tab:after{content:'';position:absolute;left:3px;top:24px;width:7px;height:7px;border-radius:50%;background:#6b7385}#mwatch-tab.dock:after{left:16px;top:16px;width:9px;height:9px}"
+      + "#mwatch-tab.work:after{background:var(--mf-a,var(--th-accent,var(--u-a,#4fd1ff)));box-shadow:0 0 6px var(--mf-a,var(--th-accent,var(--u-a,#4fd1ff)))}#mwatch-tab.warn:after{background:#ffb020}#mwatch-tab.error:after{background:#ff5a5a}"
       + "#mwatch-banner{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 8px);z-index:2147482995;display:none;text-align:left;border:1px solid #444;border-radius:12px;background:#141418;color:#eee;padding:9px 12px;font:13px/1.35 system-ui,sans-serif;max-width:560px;margin:0 auto}"
       + "#mwatch-banner.on{display:block}#mwatch-banner.warn{border-color:#ffb020}#mwatch-banner.error{border-color:#ff5a5a}#mwatch-banner b{margin-right:6px}"
-      + "#mwatch-panel{position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 50px);bottom:calc(env(safe-area-inset-bottom) + 50px);width:min(420px,calc(100vw - 16px));overflow:auto;z-index:2147482996;background:#0f0f12;color:#eee;border:1px solid #2c2c30;border-radius:16px;padding:10px 12px;font:13px/1.4 system-ui,sans-serif}"
-      + ".mw-ph{display:flex;align-items:center;justify-content:space-between}.mw-ph button{width:44px;height:44px;border-radius:10px;border:1px solid #333;background:#18181c;color:#ddd;font-size:18px}"
-      + "#mwatch-panel ol{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}#mwatch-panel li{display:grid;grid-template-columns:42px auto;gap:2px 8px;padding:6px 8px;border-radius:10px;background:#16161a;border-left:3px solid #3ddc84}"
-      + "#mwatch-panel li.warn{border-left-color:#ffb020}#mwatch-panel li.error{border-left-color:#ff5a5a}#mwatch-panel li span{opacity:.6;font-size:11.5px;grid-row:span 2}#mwatch-panel li b{font-size:11.5px;opacity:.8}"
+      + ".mw-lh{margin:0 0 4px;font-size:13px;font-weight:600}"
+      + ".mw-log{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}.mw-log li{display:grid;grid-template-columns:42px auto;gap:2px 8px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.04);border-left:3px solid #6b7385;font-size:12.5px;overflow-wrap:anywhere}"
+      + ".mw-log li.warn{border-left-color:#ffb020}.mw-log li.error{border-left-color:#ff5a5a}.mw-log li span{opacity:.6;font-size:11.5px;grid-row:span 2}.mw-log li b{font-size:11.5px;opacity:.8}"
       + ".mw-mem{margin:6px 0;font-size:12.5px}.mw-mem.low{color:#ffb020}.mw-mem.critical{color:#ff5a5a}.mw-none,.mw-foot{opacity:.75;font-size:12px}.mw-foot button{min-width:56px;min-height:44px;margin:0 4px;border-radius:9px;border:1px solid #333;background:#18181c;color:#eee}";
     (D.head || D.documentElement).appendChild(s);
   }

@@ -39,6 +39,7 @@ on:
       - 'front/chat-kit/**'
       - 'front/gaming/**'
       - 'front/shell/**'
+      - 'front/steps/**'
       - 'front/theme/**'
       - 'hardware/battery/**'
       - 'hardware/bench/**'

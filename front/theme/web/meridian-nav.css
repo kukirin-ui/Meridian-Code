@@ -82,6 +82,10 @@ html:root .mf-more button.on::before { content: ""; position: absolute; left: 0;
 html:root { --ml-p: 6s; --mg-a: var(--th-accent, var(--mf-a, var(--x-a, var(--accent, #48d8ff)))); }
 @keyframes ml-run { 0% { --ml-x: 5%; opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { --ml-x: 95%; opacity: 0; } }
 @keyframes ml-lap { 0% { --ml-ang: 0deg; opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { --ml-ang: 360deg; opacity: 0; } }
+/* the work light (front/steps: the pill while a run works): from the middle out to both ends, growing stronger, gone before
+   the ends; half the period, on the same clock. Moved by transform and opacity only, so it costs no repaint. */
+@keyframes ml-out-l { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: .5; } 70% { opacity: 1; } 100% { transform: translateX(-80%); opacity: 0; } }
+@keyframes ml-out-r { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: .5; } 70% { opacity: 1; } 100% { transform: translateX(80%); opacity: 0; } }
 
 /* the menu's top edge */
 html:root body nav.mf-nav::before {
@@ -101,8 +105,10 @@ html[data-family="parallel"]:root body .win::before { display: none !important; 
 html[data-mglow="off"]:root body :is(nav.mf-nav, .u-box, .win > .mf-chase)::before, html[data-mglow="off"]:root body :is(.win, .wintop)::after, html[data-mglow="off"]:root body :is(.u-run, .mf-run, .mf-chase),
 html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body :is(nav.mf-nav, .u-box)::before, html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body :is(.win, .wintop)::after,
 html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body :is(.u-run, .mf-run, .mf-chase) { animation: none !important; opacity: 0 !important; }
+html[data-mglow="off"]:root body .mst-pill::before, html[data-mglow="off"]:root body .mst-pill::after,
+html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body .mst-pill::before, html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body .mst-pill::after { animation: none !important; opacity: 0 !important; }
 @media (prefers-reduced-motion: reduce) {
-  html:root:not([data-motion="full"]) body :is(nav.mf-nav, .u-box)::before, html:root:not([data-motion="full"]) body :is(.win, .wintop)::after, html:root:not([data-motion="full"]) body :is(.u-run, .mf-run, .mf-chase) { animation: none !important; opacity: 0 !important; } }
+  html:root:not([data-motion="full"]) body :is(nav.mf-nav, .u-box)::before, html:root:not([data-motion="full"]) body :is(.win, .wintop)::after, html:root:not([data-motion="full"]) body :is(.u-run, .mf-run, .mf-chase), html:root:not([data-motion="full"]) body .mst-pill::before, html:root:not([data-motion="full"]) body .mst-pill::after { animation: none !important; opacity: 0 !important; } }
 
 /* Tabs and steps inside a page (CLAUDE2-TASKS-7): one style for every row of choices (.mf-tabs: a page's tabs, a "what to
    do" pick, chips) and one for every row of numbered stages (.mf-steps), in every app. They take the bottom menu's own

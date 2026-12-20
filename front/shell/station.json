@@ -12,6 +12,7 @@
   "phone/termux-jobs"
  ],
  "web_after": [
+  "steps",
   "theme",
   "kernel/clock",
   "kernel/page",

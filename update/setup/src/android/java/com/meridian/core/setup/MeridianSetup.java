@@ -307,7 +307,8 @@ public final class MeridianSetup {
             boolean connected = probe.optString("text").contains("MERIDIAN_OK");
             if ("external".equals(PageJob.refusalKind(heard))) {
                 prefs(c).edit().putBoolean("externalApps", false).apply();
-                return out.put("ok", false).put("connected", false).put("why", "Enable allow-external-apps in Termux, then reconnect");
+                return out.put("ok", false).put("connected", false).put("why", "Termux refuses commands from other apps until you allow it: open Termux, paste this line, press Enter, then tap Connect Termux.")
+                    .put("copy", SelfCheck.TERMUX_LINE);
             }
             if (connected) prefs(c).edit().putBoolean("externalApps", true).apply();
             return out.put("ok", connected).put("connected", connected)

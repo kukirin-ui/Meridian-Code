@@ -174,6 +174,7 @@ public class CoreActivity extends Activity {
     /* a page not on screen draws nothing: its lights, graphs and timers stop (a game in front, the screen off) */
     @Override protected void onPause() {
         if (notice != null) notice.shown(false);
+        com.meridian.port.TermuxInstall.resumed(this, false);
         if (web != null) { web.onPause(); web.pauseTimers(); }
         super.onPause();
     }
@@ -189,6 +190,7 @@ public class CoreActivity extends Activity {
         if (notice != null) notice.shown(true);
         if (web != null) SystemBars.attach(this, web);
         queueMaintenance();   /* at most every 5 minutes, by its own rule */
+        com.meridian.port.TermuxInstall.resumed(this, true);   /* Android's waiting install screen opens again when it must */
     }
 
     private void reconcileHardOfflineOff() {
@@ -331,6 +333,8 @@ public class CoreActivity extends Activity {
                 /* one tap: Termux and Termux:API from their GitHub releases, checked, through Android's installer (update/setup TermuxInstall) */
                 case "termux.install": return com.meridian.port.TermuxInstall.start(c);
                 case "termux.install.state": return com.meridian.port.TermuxInstall.state(c);
+                case "termux.install.reopen": return com.meridian.port.TermuxInstall.reopen(CoreActivity.this);
+                case "termux.install.remove": return com.meridian.port.TermuxInstall.remove(c, a.optString("pkg"));
                 case "diagnostics.run": return MeridianSetup.diagnostics(c).toString();
                 case "selftest.state": return com.meridian.core.setup.SelfTestRun.state(c).toString();
                 case "selftest.start": {

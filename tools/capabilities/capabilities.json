@@ -560,7 +560,7 @@
       "items": [
         {
           "name": "Termux in one tap",
-          "what": "Installs Termux and Termux:API, each checked against the SHA-256 its release publishes.",
+          "what": "Installs Termux and Termux:API, each checked against the SHA-256 its release publishes; Android's install screen opens again when you come back to Core (or with Open Android's installer), and an add-on from another source that blocks it is named, with a button to remove it.",
           "stations": [
             "update/setup"
           ]
@@ -788,9 +788,10 @@
         },
         {
           "name": "See the work happen",
-          "what": "Every engine's run is drawn live, step by step: green for what passed, red for what failed.",
+          "what": "Every engine's run is drawn live, step by step: green for what passed, red for what failed. One sheet in every app holds the runs and the family's log below them; a finished run can be removed, a failed one is written to the log, and the edge tab is grey when idle, the accent while work runs, amber or red on a warning or error.",
           "stations": [
-            "front/steps"
+            "front/steps",
+            "front/shell"
           ]
         },
         {

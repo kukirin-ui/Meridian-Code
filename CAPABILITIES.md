@@ -95,7 +95,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 
 ## Setup
 
-- **Termux in one tap**: Installs Termux and Termux:API, each checked against the SHA-256 its release publishes. (`update/setup`)
+- **Termux in one tap**: Installs Termux and Termux:API, each checked against the SHA-256 its release publishes; Android's install screen opens again when you come back to Core (or with Open Android's installer), and an add-on from another source that blocks it is named, with a button to remove it. (`update/setup`)
 - **Packages and models**: Installs the packages and models the family needs, each named with what it is for. (`update/setup`)
 - **What is really there**: The report ends with what is on the phone now, read from the phone, and goes to Download/Meridian. (`update/setup`)
 - **Optional tools**: The Coder's optional tools are listed apart and never make a phone "not set up". (`update/setup`)
@@ -134,7 +134,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 ## Parallel
 
 - **One workbench**: The Fixer, the Coder, Labs, Media and the Forge in one app. (`front/parallel`)
-- **See the work happen**: Every engine's run is drawn live, step by step: green for what passed, red for what failed. (`front/steps`)
+- **See the work happen**: Every engine's run is drawn live, step by step: green for what passed, red for what failed. One sheet in every app holds the runs and the family's log below them; a finished run can be removed, a failed one is written to the log, and the edge tab is grey when idle, the accent while work runs, amber or red on a warning or error. (`front/steps`, `front/shell`)
 - **Debugger and traces**: A debugger engine, and training traces for the owner's models (off by default). (`fixer/trace-debug`)
 - **Workspaces**: The world you work in changes what you edit, never where requests go. (`front/workspace-selector`)
 - **Sandbox**: Generated programs run in Termux, queued by memory, with every run recorded. (`fixer/sandbox`)

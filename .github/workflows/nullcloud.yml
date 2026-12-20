@@ -50,6 +50,7 @@ on:
       - 'front/chat-kit/**'
       - 'front/nullcloud/**'
       - 'front/shell/**'
+      - 'front/steps/**'
       - 'front/theme/**'
       - 'hardware/battery/**'
       - 'hardware/bench/**'

@@ -141,6 +141,8 @@
       }
     };
     else if (method === "termux.install") { mockTx.n = 0; r = { ok: true }; }
+    else if (method === "termux.install.reopen") { mockTx.reopened = (mockTx.reopened || 0) + 1; r = { ok: true }; }
+    else if (method === "termux.install.remove") { mockTx.removed = a.pkg; r = { ok: true }; }
     else if (method === "termux.install.state") {
       var all = [{ title: "Termux: the newest release", state: "done", words: "termux-app_v0.118.3+github-debug_arm64-v8a.apk (v0.118.3), 35.1 MB." },
         { title: "Termux: download", state: "done", words: "Checked: its SHA-256 is the one the release publishes." },
@@ -150,7 +152,12 @@
         { title: "Termux:API: install", state: "done", words: "Termux:API is installed." },
         { title: "Termux is ready", state: "done", words: "Termux and Termux:API are installed." }];
       mockTx.n = Math.min(all.length, mockTx.n + 3);
-      r = { ok: true, running: mockTx.n < all.length, result: mockTx.n < all.length ? "" : "ready", steps: all.slice(0, mockTx.n), termux: false, api: false, canInstall: true };
+      r = { ok: true, running: mockTx.n < all.length, result: mockTx.n < all.length ? "" : "ready", steps: all.slice(0, mockTx.n), termux: false, api: false, canInstall: true, waiting: false, offerOpen: false, remove: [] };
+      /* ?termux=shared: Android refused Termux because Termux:Boot from F-Droid is still installed */
+      if (qv("termux") === "shared") r = { ok: true, running: false, result: "failed: Android did not install Termux: Termux:Boot is still installed from another source (F-Droid or the Play Store), and Termux and its add-ons must all come from one place. Remove it with the button below, then tap Set up Termux again.",
+        steps: [{ title: "Termux: install", state: "failed", words: "Android did not install Termux: Termux:Boot is still installed from another source." }], termux: false, api: false, canInstall: true, waiting: false, offerOpen: false, remove: [{ pkg: "com.termux.boot", name: "Termux:Boot" }] };
+      /* ?termux=waiting: Android's install screen has waited 15 s with no answer */
+      if (qv("termux") === "waiting") r = { ok: true, running: true, result: "", steps: [{ title: "Termux: install", state: "running", words: "Android asks you to confirm: tap Install." }], termux: false, api: false, canInstall: true, waiting: true, offerOpen: true, remove: [] };
     }
     else if (method === "setup.state" || method === "setup.check") r = mockSetup();
     else if (method === "setup.permit") r = { ok: true };
@@ -256,6 +263,8 @@
       var r;
       if (method === "elev.state" || method === "gov.state" || method === "board.state" || /^mode\./.test(method)) r = JSON.parse(call(method, argsJson));
       else if (method === "health.state") r = health();
+      /* ?termux=refuses: Termux as it comes, refusing commands from apps (MeridianSetup.connectionCheck's answer then) */
+      else if (method === "termux.connect" && qv("termux") === "refuses") r = { ok: false, connected: false, why: "Termux refuses commands from other apps until you allow it: open Termux, paste this line, press Enter, then tap Connect Termux.", copy: TERMUX_LINE };
       else if (method === "health.repair" && String(a.id).indexOf("index:") === 0) r = { ok: true, outcome: "UNRESOLVED", note: "building the index for embeddinggemma-300M-Q8_0.gguf" };
       else if (method === "health.repair") {
         last[a.id] = { at: Date.now(), by: "mock", ok: true, outcome: "PASS", req: method, note: "sample repair" };

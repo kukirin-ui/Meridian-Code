@@ -858,22 +858,32 @@
   }
   /* Core's one-tap Termux (update/setup TermuxInstall): each of its steps goes onto the work-steps sheet; when Termux is
      ready, Core's setup goes on by itself */
-  var tx = { run: null, ids: [], ended: {}, busy: false };
+  var tx = { run: null, ids: [], ended: {}, busy: false, offerOpen: false, remove: [] };
+  /* what the owner can do about Android's installer (TermuxInstall.state): open its waiting screen again, and remove a
+     Termux add-on from another source that made Android refuse */
+  function txActs() {
+    var h = "";
+    if (tx.busy && tx.offerOpen) h += '<button type="button" class="tw-b pri" data-termux-reopen="1">Open Android\u2019s installer</button>';
+    (tx.remove || []).forEach(function (x) { h += '<button type="button" class="tw-b" data-termux-remove="' + esc(x.pkg) + '">Remove ' + esc(x.name || x.pkg) + "</button>"; });
+    return h ? TW().acts(h) : "";
+  }
   function termuxInstall() {
     var r = call("termux.install", {});
     if (!r || !r.ok) { note = (r && r.why) || "Core did not answer."; draw(); return; }
     if (r.note) { note = r.note; draw(); return; }
     var S = W.MeridianSteps;
-    tx = { run: S ? S.begin("Setup", "Set up Termux") : null, ids: [], ended: {}, busy: true };
+    tx = { run: S ? S.begin("Setup", "Set up Termux") : null, ids: [], ended: {}, busy: true, offerOpen: false, remove: [] };
     note = "Setting up Termux\u2026"; draw();
     (function look() {
       var s = call("termux.install.state", {}) || {}, steps = s.steps || [];
       steps.forEach(function (st, i) {
         if (!tx.run) return;
         if (tx.ids[i] == null) tx.ids[i] = tx.run.step("core", st.title, st.words);
+        if (st.state === "running") tx.run.progress(tx.ids[i], st.words);
         if (st.state !== "running" && !tx.ended[i]) { tx.run.done(tx.ids[i], st.state === "done", st.words); tx.ended[i] = 1; }
       });
       if (steps.length) note = steps[steps.length - 1].title + ": " + steps[steps.length - 1].words;
+      tx.offerOpen = !!s.offerOpen; tx.remove = s.remove || [];
       if (s.running) { draw(); W.setTimeout(look, 1000); return; }
       tx.busy = false;
       var ok = s.result === "ready", why = String(s.result || "").replace(/^(failed|other-source): /, "");
@@ -891,7 +901,7 @@
     var one = g.id === "termux" || g.id === "termuxapi";
     if (one) ctl = '<button type="button" class="tw-b pri" data-termux-install="1">' + (tx.busy ? "Setting up\u2026" : "Set up Termux") + "</button>" + ctl;
     if (g.copy) ctl += '<button type="button" class="tw-b" data-copy="' + esc(g.copy) + '">Copy</button>';
-    var h = TW().title("Termux") + TW().row(g.title || "Termux", g.words || "", ctl);
+    var h = TW().title("Termux") + TW().row(g.title || "Termux", g.words || "", ctl) + (one ? txActs() : "");
     if (one) h += '<div class="u-note">Core downloads Termux and Termux:API from their GitHub releases and checks each file. Android asks you to confirm each install, and the first time to allow Core to install apps.</div>';
     if (g.copy) h += TW().pre(g.copy);
     return h;
@@ -1019,7 +1029,15 @@
   }
   /* Termux command access is verified through the existing RUN_COMMAND job probe.
      This is a request/handshake channel, not a persistent socket; ADB remains separate. */
-  var termuxConnectBusy = false, termuxConnected = null, termuxCheckedAt = 0, termuxConnectWhy = "";
+  var termuxConnectBusy = false, termuxConnected = null, termuxCheckedAt = 0, termuxConnectWhy = "", termuxConnectCopy = "";
+  /* Core's answer to a connection check (MeridianSetup.connectionCheck): connected or why not, and the line to paste in
+     Termux when it refuses commands from apps (care/health SelfCheck.TERMUX_LINE) */
+  function termuxConnectAnswer(r) {
+    termuxConnectBusy = false; termuxCheckedAt = Date.now();
+    termuxConnected = !!(r && r.ok && r.connected);
+    termuxConnectWhy = termuxConnected ? "" : ((r && r.why) || "Termux did not confirm the connection.");
+    termuxConnectCopy = !termuxConnected && r && r.copy ? String(r.copy) : "";
+  }
   function drawTermux() {
     if (!bridge()) return disconnected();
     var s = call("setup.state", {});
@@ -1033,7 +1051,9 @@
     var h = box("Termux connection",
       TW().stat(status + (termuxCheckedAt ? " · checked " + new Date(termuxCheckedAt).toLocaleTimeString() : ""), tone)
       + (termuxConnectWhy ? TW().stat(termuxConnectWhy, "bad") : "")
+      + (termuxConnectCopy ? TW().pre(termuxConnectCopy) + TW().acts('<button type="button" class="tw-b pri" data-copy="' + esc(termuxConnectCopy) + '">Copy the line</button>') : "")
       + TW().acts('<button type="button" class="tw-b pri" data-termux-connect="1"' + (termuxConnectBusy ? " disabled" : "") + '>' + (termuxConnectBusy ? "Connecting…" : termuxConnected ? "Reconnect Termux" : "Connect Termux") + '</button><button type="button" class="tw-b" data-termux-install="1"' + (tx.busy ? " disabled" : "") + '>Set up / check Termux</button><button type="button" class="tw-b" data-go="setup">Open full Setup</button>')
+      + txActs()
       + '<div class="u-note">Connection is verified by a real Termux command through Core’s existing RUN_COMMAND worker. It is not a permanent socket. ADB wireless debugging is separate under Security.</div>');
     if (s.gate && s.gate.id && (s.gate.id.indexOf("termux") === 0 || s.gate.id === "permission")) {
       h += gateRow(s.gate);
@@ -1054,9 +1074,7 @@
     if ( (termuxConnected === null) && !termuxConnectBusy) {
       termuxConnectBusy = true;
       start("termux.connect", {}, function (r) {
-        termuxConnectBusy = false; termuxCheckedAt = Date.now();
-        termuxConnected = !!(r && r.ok && r.connected);
-        termuxConnectWhy = termuxConnected ? "" : ((r && r.why) || "Termux did not confirm the connection.");
+        termuxConnectAnswer(r);
         draw();
       });
     }
@@ -1751,9 +1769,7 @@
       if (termuxConnectBusy) return;
       termuxConnectBusy = true; termuxConnectWhy = ""; termuxConnected = null; draw();
       start("termux.connect", {}, function (r) {
-        termuxConnectBusy = false; termuxCheckedAt = Date.now();
-        termuxConnected = !!(r && r.ok && r.connected);
-        termuxConnectWhy = termuxConnected ? "" : ((r && r.why) || "Termux did not confirm the connection.");
+        termuxConnectAnswer(r);
         note = termuxConnected ? "Termux connection verified." : termuxConnectWhy;
         draw();
       });
@@ -1779,6 +1795,8 @@
     }
     if (b.hasAttribute("data-selftest-refresh")) { selfTestNote = ""; draw(); return; }
     if (b.hasAttribute("data-termux-install")) { if (!tx.busy) termuxInstall(); return; }
+    if (b.hasAttribute("data-termux-reopen")) { var ro = call("termux.install.reopen", {}); if (ro && !ro.ok && ro.why) { note = ro.why; draw(); } return; }
+    if (b.hasAttribute("data-termux-remove")) { var rm = call("termux.install.remove", { pkg: at("data-termux-remove") }); if (rm && !rm.ok && rm.why) { note = rm.why; draw(); } return; }
     if (b.hasAttribute("data-permit")) { call("setup.permit", {}); watchSetup(); return; }
     if (b.hasAttribute("data-copy")) {
       var line = at("data-copy");
@@ -1891,8 +1909,12 @@
     if (first === "setup") { mode = "adv"; panel = "setup"; } else { mode = "ez"; panel = "main"; }
     applyLook();
     if (W.document.addEventListener) { W.document.addEventListener("click", onClick); W.document.addEventListener("keydown", onKey); W.document.addEventListener("input", onInput); W.document.addEventListener("change", onInput);
-      var down = function () { touching = true; touchAt = Date.now(); }, up = function () { touching = false; };
-      W.document.addEventListener("touchstart", down, { passive: true }); W.document.addEventListener("touchmove", down, { passive: true });
+      /* a finger that moves the page, or a wheel, is the owner choosing a new place: the place a short panel could not hold
+         (scrollWanted) is forgotten, or the next redraw pulled the page back down to it (Theme Studio, 2026-12-20) */
+      var down = function () { touching = true; touchAt = Date.now(); }, up = function () { touching = false; },
+        move = function () { down(); scrollWanted = 0; };
+      W.document.addEventListener("touchstart", down, { passive: true }); W.document.addEventListener("touchmove", move, { passive: true });
+      W.document.addEventListener("wheel", function () { scrollWanted = 0; }, { passive: true });
       W.document.addEventListener("touchend", up, { passive: true }); W.document.addEventListener("touchcancel", up, { passive: true });
       W.document.addEventListener("scroll", function () { scrollAt = Date.now(); }, true);
       W.document.addEventListener("visibilitychange", syncLive);

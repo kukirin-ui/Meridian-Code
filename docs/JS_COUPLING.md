@@ -90,7 +90,7 @@ Where a lower part needs a higher one (Chat's windows for the engine's pages, an
 | `shell.roster` | `front/shell` | chat |
 | `shell.watch` | `front/shell` | chat, core, gaming, nullcloud, parallel |
 | `speed.predictor` | `engine/speed-predictor` | chat |
-| `steps.sheet` | `front/steps` | chat, core, parallel |
+| `steps.sheet` | `front/steps` | chat, core, gaming, nullcloud, parallel |
 | `store.hfBody` | `engine/model-store` | chat |
 | `store.wireHf` | `engine/model-store` | chat |
 | `system.clock` | `hardware/system` | chat, gaming, parallel |

@@ -260,7 +260,7 @@
     if (any && FX.gyro && !FX.raf) FX.raf = requestAnimationFrame(fxTick);
     if (!any) { if (FX.raf) cancelAnimationFrame(FX.raf); FX.raf = 0; R.style.removeProperty("--mth-mx"); R.style.removeProperty("--mth-my"); }
   }
-  /* the one light's clock (meridian-nav.css): every ml-run and ml-lap animation starts at the same wall-clock moment, so all
+  /* the one light's clock (meridian-nav.css): every ml-run, ml-lap and ml-out (the work pill's, half the period) animation starts at the same wall-clock moment, so all
      lights in all five apps travel together however late an element came. New elements are put in step before the next paint, other
      changes within a quarter second; an animation already in step is left alone. */
   var ML_P = 6000, mlDue = 0;
@@ -269,7 +269,7 @@
     if (!D.getAnimations || !D.timeline || D.timeline.currentTime == null) return;
     var want = D.timeline.currentTime - (Date.now() % ML_P);
     D.getAnimations().forEach(function (a) {
-      if (a.animationName !== "ml-run" && a.animationName !== "ml-lap") return;
+      if (a.animationName !== "ml-run" && a.animationName !== "ml-lap" && a.animationName !== "ml-out-l" && a.animationName !== "ml-out-r") return;
       var d = a.startTime == null ? ML_P / 2 : (((a.startTime - want) % ML_P) + ML_P) % ML_P;
       if (d > 20 && d < ML_P - 20) try { a.startTime = want; } catch (e) { }
     });

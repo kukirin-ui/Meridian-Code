@@ -25,10 +25,10 @@ function engine() {
   return o;
 }
 
-function page(search, beforePage) {
+function page(search, beforePage, main) {
   const store = {}, attrs = {}, classes = new Set(), props = {};
   const pageEl = { innerHTML: "", focused: "", querySelector(sel) {
-    if (sel === ".u-main") return { scrollTop: 0 };
+    if (sel === ".u-main") return main || { scrollTop: 0 };
     if (sel === ".u-tabs") return { scrollLeft: 0 };
     const m = /^\[data-tab-ui="([^"]+)"\]$/.exec(sel);
     if (m && this.innerHTML.indexOf('data-tab-ui="' + m[1] + '"') >= 0) return { focus: () => { this.focused = m[1]; } };
@@ -909,7 +909,43 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   await waitFor(() => seenCalls.some((x) => x.m === "board.state" && JSON.parse(x.a || "{}").force === true));
   ok(seenCalls.some((x) => x.m === "board.state" && JSON.parse(x.a || "{}").force === true),
     "Board Look again calls board.state with force:true");
-  console.log(fails ? fails + " failed" : "all passed");
+  /* the scrolling column keeps the owner's place across redraws, and a place a short panel could not hold is kept only until
+   the owner moves the page himself (Theme Studio threw him back to the bottom on every redraw, 2026-12-20) */
+{ const col = { max: 2000, y: 0, get scrollTop() { return this.y; }, set scrollTop(v) { this.y = Math.max(0, Math.min(v, this.max)); } };
+  const s = page("?mock=1&ready=1", null, col); s.c.coreMode("adv"); s.c.coreView("look");
+  col.scrollTop = 1500; s.c.coreView("look");
+  ok(col.scrollTop === 1500, "a redraw keeps the place the owner scrolled to", col.scrollTop);
+  col.max = 400; s.c.coreView("look"); col.max = 2000; s.c.coreView("look");
+  ok(col.scrollTop === 1500, "a panel that was short for one draw goes back to the place on the next draw", col.scrollTop);
+  col.max = 400; s.c.coreView("look"); col.max = 2000;
+  s.inputs.touchstart({}); s.inputs.touchmove({}); col.scrollTop = 200; s.inputs.touchend({});
+  s.c.coreView("look");
+  ok(col.scrollTop === 200, "after the owner scrolls up by hand, a redraw leaves him there and does not pull him back down", col.scrollTop);
+  col.max = 400; s.c.coreView("look"); col.max = 2000; s.inputs.wheel({}); col.scrollTop = 100; s.c.coreView("look");
+  ok(col.scrollTop === 100, "a wheel scroll is the owner's choice too", col.scrollTop); }
+  /* a fresh Termux refuses commands from apps: the card shows the one line to paste and a Copy button, from Core's answer */
+  { const tr = page("?mock=1&ready=1&termux=refuses"); tr.c.coreMode("adv"); tr.c.coreView("termux");
+    const seen = await waitFor(() => /Copy the line/.test(tr.html()), 3000);
+    ok(seen && /allow-external-apps=true/.test(tr.html()) && /data-copy="mkdir -p ~\/\.termux/.test(tr.html()), "a Termux that refuses Core shows the line to paste and a Copy button", (tr.html().match(/TERMUX CONNECTION[\s\S]{0,600}/i) || [""])[0]);
+    const fine = page("?mock=1&ready=1"); fine.c.coreMode("adv"); fine.c.coreView("termux");
+    await waitFor(() => /DISCONNECTED|CONNECTED/.test(fine.html()), 3000);
+    ok(!/Copy the line/.test(fine.html()), "no line to paste when Termux did not refuse"); }
+  /* Android's installer: a refusal over an add-on from another source offers to remove that add-on; a screen that waited
+     15 s offers to open it again (TermuxInstall.state's remove and offerOpen) */
+  { const sh = page("?mock=1&ready=1&termux=shared"), calls = [];
+    const real = sh.c.MeridianCore.call; sh.c.MeridianCore.call = function (m, x) { calls.push([m, x]); return real.call(this, m, x); };
+    sh.c.coreMode("adv"); sh.c.coreView("termux"); sh.c.click("data-termux-install", "1");
+    ok(/data-termux-remove="com\.termux\.boot"[^>]*>Remove Termux:Boot</.test(sh.html()) && /Termux:Boot is still installed/.test(sh.html()), "a shared-user refusal names the add-on and offers to remove it");
+    sh.c.click("data-termux-remove", "com.termux.boot");
+    ok(calls.some(([m, x]) => m === "termux.install.remove" && JSON.parse(x).pkg === "com.termux.boot"), "Remove asks Core to remove exactly that add-on");
+    ok(!/data-termux-reopen/.test(sh.html()), "nothing waits, so no Open Android's installer"); }
+  { const wt = page("?mock=1&ready=1&termux=waiting"), calls = [];
+    const real = wt.c.MeridianCore.call; wt.c.MeridianCore.call = function (m, x) { calls.push(m); return real.call(this, m, x); };
+    wt.c.coreMode("adv"); wt.c.coreView("termux"); wt.c.click("data-termux-install", "1");
+    ok(/data-termux-reopen="1"[^>]*>Open Android\u2019s installer</.test(wt.html()), "after 15 s without an answer the page offers Open Android's installer");
+    wt.c.click("data-termux-reopen", "1");
+    ok(calls.indexOf("termux.install.reopen") >= 0, "the button asks Core to open the waiting screen again"); }
+console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();
 
