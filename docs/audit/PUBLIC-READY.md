@@ -71,7 +71,7 @@ the setup `yes |`.
    - add Croatian colour and shape words;
    - read a number before a shape word.
 
-10. important, source review plus a test that cannot fail (media/stage/web/meridian-media.js:463 and 387, from 8d1bb6b0):
+10. important, source review plus a test that cannot fail, FIXED 6c804ee1 (media/stage/web/meridian-media.js:463 and 387, from 8d1bb6b0):
     - A pass stores `text: ask` and `scene: drawn.note`. The note is the renderer's note, not the scene JSON.
     - The worked example given to the model is `h.text`, which is the old task's words.
     - So a scene card teaches nothing about how to draw it.
