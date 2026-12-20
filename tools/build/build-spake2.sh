@@ -58,7 +58,7 @@ PY
 
 BUILD=$OUT/build
 if [ "$TERMUX" = yes ]; then
-  set -- -DCMAKE_TOOLCHAIN_FILE="$ROOT/tools/build/termux-android.cmake"
+  set -- -DCMAKE_TOOLCHAIN_FILE="$ROOT/tools/build/termux-android.cmake" -DANDROID_PLATFORM=26
   BIN=$(dirname "$(command -v llvm-strip)")
 else
   set -- -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" \

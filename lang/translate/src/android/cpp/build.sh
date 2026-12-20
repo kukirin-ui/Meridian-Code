@@ -37,18 +37,22 @@ if [ ! -f "$SRC/inference/CMakeLists.txt" ] || [ "$(git -C "$SRC" rev-parse HEAD
 fi
 
 BUILD=$OUT/build-$MODE
+# CMake 4 refuses projects that ask for less than 3.5, and the engine's third-party parts (ruy's cpuinfo and its clog) still
+# do: this lets them configure with today's CMake, Termux's included. The environment form reaches the sub-builds too
+# (PCRE2's ExternalProject). https://cmake.org/cmake/help/latest/variable/CMAKE_POLICY_VERSION_MINIMUM.html
+CMAKE_POLICY_VERSION_MINIMUM=3.5; export CMAKE_POLICY_VERSION_MINIMUM
 mkdir -p "$BUILD"
 ROOT=$(cd "$HERE/../../../../.." && pwd)
 if [ "$MODE" = host ]; then
   set -- -DBUILD_ARCH=native
 elif [ "${MERIDIAN_TOOLCHAIN:-}" = termux ]; then
-  set -- -DCMAKE_TOOLCHAIN_FILE="$ROOT/tools/build/termux-android.cmake" -DBUILD_ARCH=armv8-a
+  set -- -DCMAKE_TOOLCHAIN_FILE="$ROOT/tools/build/termux-android.cmake" -DANDROID_PLATFORM=30 -DBUILD_ARCH=armv8-a
 else
   : "${ANDROID_NDK:?set ANDROID_NDK to the Android NDK}"
   set -- -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a \
          -DANDROID_PLATFORM=30 -DANDROID_STL=c++_static -DBUILD_ARCH=armv8-a
 fi
-cmake -S "$HERE" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DINFERENCE_DIR="$SRC/inference" -DSSPLIT_USE_INTERNAL_PCRE2=ON "$@"
+cmake -S "$HERE" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DINFERENCE_DIR="$SRC/inference" -DSSPLIT_USE_INTERNAL_PCRE2=ON "$@"
 cmake --build "$BUILD" --target meridian_lang -j "$(nproc 2>/dev/null || echo 4)"
 
 LIB=$BUILD/libmeridian_lang.so
