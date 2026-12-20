@@ -36,6 +36,7 @@ on:
       - 'engine/speed-predictor/**'
       - 'engine/start-port/**'
       - 'engine/stop-port/**'
+      - 'fetch/download/**'
       - 'fixer/audit/**'
       - 'fixer/checks/**'
       - 'fixer/error-facts/**'

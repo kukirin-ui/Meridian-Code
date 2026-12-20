@@ -31,6 +31,7 @@ on:
       - 'engine/speed-predictor/**'
       - 'engine/start-port/**'
       - 'engine/stop-port/**'
+      - 'fetch/download/**'
       - 'fetch/fetch-page/**'
       - 'fixer/audit/**'
       - 'fixer/autofeed/**'

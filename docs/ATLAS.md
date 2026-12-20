@@ -267,7 +267,7 @@ Aurora: listening, waking by name, speaking, one voice for the suite
 
 | station | runs in | state | what it does | waits for |
 |---|---|---|---|---|
-| `voice/aurora` Aurora | Core | built | Aurora in Core: Auralis, the phone's own voice, ears, wake word and learning how you speak (offline models), for every family app. | `bus/ports`, `core/settings`, `care/survival`, `voice/wake`, `third/sherpa-onnx`, `kernel/rust`, `care/pulse` |
+| `voice/aurora` Aurora | Core | built | Aurora in Core: Auralis, the phone's own voice, ears, wake word and learning how you speak (offline models), for every family app. | `bus/ports`, `core/settings`, `care/survival`, `voice/wake`, `third/sherpa-onnx`, `kernel/rust`, `care/pulse`, `fetch/download` |
 | `voice/ears` Ears | Core | built | Aurora: ears. | nothing |
 | `voice/speak` Speak | Core | built | Aurora: speak. | nothing |
 | `voice/wake` Wake | Core | built | Aurora's wake word: sherpa-onnx's keyword spotter listening for "Aurora" in her capture frames, a tone and a buzz when heard (AuralisWake). Moved from voice/aurora; what it needs from her (the model pack, whether she speaks, where a wake is recorded) she hands in as a Host. | `third/sherpa-onnx` |

@@ -12,7 +12,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /** Small HTTP helpers. Pages are fetched directly by the phone through a loopback-only, DNS-pinned proxy; no cloud. */
-final class NcNet {
+public final class NcNet {
     static final int MAX_HTML = 2500000;
     static final long MAX_PDF_BYTES = 100L * 1024 * 1024;
     /** PDF downloads stop at 100 MB or earlier when the 512 MB free-storage reserve would be crossed. */
@@ -48,20 +48,20 @@ final class NcNet {
     }
 
     public static HttpURLConnection open(String u, int connectMs, int readMs) throws Exception {
-        URL url = java.net.URI.create(u).toURL();
-        if (!"http".equalsIgnoreCase(url.getProtocol()) && !"https".equalsIgnoreCase(url.getProtocol()))
-            throw new java.io.IOException("Only http and https links.");
-        boolean local = isLocal(url);
-        if (!local && !"https".equalsIgnoreCase(url.getProtocol()))
-            throw new java.io.IOException("Public links must use HTTPS; cleartext HTTP is allowed only for loopback.");
-        if (local) {
-            HttpURLConnection c = (HttpURLConnection) url.openConnection(java.net.Proxy.NO_PROXY);
-            c.setConnectTimeout(connectMs);
-            c.setReadTimeout(readMs);
-            c.setInstanceFollowRedirects(false);
-            return c;
-        }
-        return PinnedHttps.open(url, connectMs, readMs);
+        return NcRangeDownload.open(u, connectMs, readMs);
+    }
+
+    /** Shared resumable HTTP Range download with Content-Range validation and full-file SHA-256 verification. */
+    public static void downloadResumable(
+        String url,
+        File dir,
+        String name,
+        long expectedSize,
+        String expectedSha,
+        NcRangeDownload.NetGate netGate,
+        java.util.function.LongConsumer onProgress
+    ) throws Exception {
+        NcRangeDownload.download(url, dir, name, expectedSize, expectedSha, netGate, onProgress);
     }
 
     static String quickGet(String u, int ms) {

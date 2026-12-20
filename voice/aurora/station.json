@@ -13,7 +13,8 @@
   "voice/wake",
   "third/sherpa-onnx",
   "kernel/rust",
-  "care/pulse"
+  "care/pulse",
+  "fetch/download"
  ],
  "web_after": [
   "kernel/clock",

@@ -2627,7 +2627,8 @@
     "voice/wake",
     "third/sherpa-onnx",
     "kernel/rust",
-    "care/pulse"
+    "care/pulse",
+    "fetch/download"
    ],
    "category": "sensors",
    "probe": "com.meridian.core.auralis.AuroraProbe"
@@ -4145,6 +4146,10 @@
   [
    "voice/aurora",
    "care/pulse"
+  ],
+  [
+   "voice/aurora",
+   "fetch/download"
   ],
   [
    "voice/wake",

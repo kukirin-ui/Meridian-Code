@@ -4,6 +4,8 @@ import android.content.Context;
 
 import com.meridian.core.settings.SettingsApi;
 
+import com.meridian.nullcloud.NcNet;
+
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream;
@@ -141,7 +143,7 @@ public final class AuralisModels {
         List<F> left = new ArrayList<>();
         for (F f : need) {
             String url = p.direct.containsKey(f.name) ? p.direct.get(f.name) : p.hf + f.name;
-            try { get(c, url, in -> save(in, f, d, n -> { progress = (done[0] + n) / total; tick(c); })); done[0] += f.size; }
+            try { NcNet.downloadResumable(url, d, f.name, f.size, f.sha, u -> SettingsApi.netAllowed(c, u), n -> { progress = (done[0] + n) / total; tick(c); }); done[0] += f.size; }
             catch (Throwable e) { if (p.direct.containsKey(f.name)) throw e; left.add(f); }
         }
         if (left.isEmpty()) return;
