@@ -30,6 +30,8 @@ public final class Governor {
     public static final int LOW_BATTERY = 15;
     /** cooldown before retrying to shed a pausable lease that could not stop yet (e.g. actively streaming) */
     public static final long SHED_COOLDOWN_MS = 60_000L;
+    /** who pauses first when room is needed: the lowest rank, then the newest grant; one order for preemption in place() and for shed() */
+    private static final Comparator<Lease> PAUSE_ORDER = Comparator.comparingInt((Lease x) -> -x.rank.ordinal()).thenComparingLong(x -> -x.granted);
 
     /** a job's rank: lower is more important. The owner's own action first, upkeep last */
     public enum Rank {
@@ -148,7 +150,7 @@ public final class Governor {
             if (eligible) candidates.add(x);
         }
         if (candidates.isEmpty()) return List.of();
-        candidates.sort(Comparator.comparingInt((Lease x) -> -x.rank.ordinal()).thenComparingLong(x -> -x.granted));
+        candidates.sort(PAUSE_ORDER);
         for (Lease v : candidates) { v.paused = true; v.waitWhy = why; }
         return candidates;
     }
@@ -186,7 +188,7 @@ public final class Governor {
         List<Lease> victims = new ArrayList<>();
         List<Lease> candidates = new ArrayList<>();
         for (Lease x : leases) if (x != l && x.holding() && x.pausable && x.rank.ordinal() > l.rank.ordinal()) candidates.add(x);
-        candidates.sort(Comparator.comparingInt((Lease x) -> -x.rank.ordinal()).thenComparingLong(x -> -x.granted));
+        candidates.sort(PAUSE_ORDER);
         for (Lease x : candidates) {
             victims.add(x);
             if (gap(l, victims) == null) {
