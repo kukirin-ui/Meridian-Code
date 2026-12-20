@@ -12,6 +12,25 @@ const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/profess
 assert.strictEqual(catalog.format, "mcl-profession-packages");
 assert.strictEqual(catalog.packages.length, 4);
 for (const pkg of catalog.packages) assert.strictEqual(C.validate(pkg).ok, true, pkg.id);
+for (const pkg of catalog.packages) {
+  const sources = new Map(pkg.sources.map((source) => [source.id, source]));
+  for (const source of pkg.sources) {
+    assert(/^https?:\/\//.test(source.url), pkg.id + ": source URL must be HTTP(S)");
+    assert(/^\d{4}-\d{2}-\d{2}$/.test(source.read_date), pkg.id + ": source read_date is required");
+    assert(source.supporting_section && source.supporting_section.length <= 500, pkg.id + ": source supporting_section is required and bounded");
+    assert(source.supporting_section.trim().split(/\s+/).length < 15, pkg.id + ": source support must stay under 15 words");
+  }
+  for (const competency of pkg.competencies) {
+    const linked = (competency.source_ids || []).map((id) => sources.get(id)).filter(Boolean);
+    if (["verified", "corroborated"].includes(competency.status)) {
+      assert(linked.length > 0, competency.id + ": sourced claim must link at least one source");
+      assert(linked.every((source) => source.read_date && source.supporting_section), competency.id + ": every linked source needs reading evidence");
+      assert.strictEqual(C.recordOf(pkg, competency).trust, "SOURCE", competency.id);
+    } else if (competency.status === "provisional") {
+      assert.strictEqual(C.recordOf(pkg, competency).trust, "UNVERIFIED", competency.id);
+    }
+  }
+}
 const snapshot = C.snapshot(catalog.packages);
 assert.strictEqual(snapshot.ok, true, JSON.stringify(snapshot.errors));
 assert.strictEqual(snapshot.profession_count, catalog.packages.length);

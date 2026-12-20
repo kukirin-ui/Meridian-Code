@@ -20,17 +20,23 @@
         {
           "id": "SRC-KOTLIN",
           "title": "Kotlin documentation",
-          "url": "https://kotlinlang.org/docs/home.html"
+          "url": "https://kotlinlang.org/docs/basic-syntax.html",
+          "supporting_section": "Basic syntax covers functions, collections, types, and nullable-value checks.",
+          "read_date": "2026-12-20"
         },
         {
           "id": "SRC-ANDROID",
           "title": "Android Developers documentation",
-          "url": "https://developer.android.com/docs"
+          "url": "https://developer.android.com/guide/components/activities/activity-lifecycle",
+          "supporting_section": "Activity callbacks describe state transitions, recreation, stopping, and process destruction.",
+          "read_date": "2026-12-20"
         },
         {
           "id": "SRC-ANDROID-TEST",
           "title": "Android testing documentation",
-          "url": "https://developer.android.com/training/testing"
+          "url": "https://developer.android.com/training/testing/fundamentals",
+          "supporting_section": "Local tests run on hosts; instrumented tests run on Android devices.",
+          "read_date": "2026-12-20"
         }
       ],
       "competencies": [
@@ -39,7 +45,7 @@
           "title": "Kotlin foundations",
           "description": "Use Kotlin fundamentals, null safety, collections and types to write maintainable application code.",
           "level": "L1",
-          "status": "provisional",
+          "status": "verified",
           "source_ids": [
             "SRC-KOTLIN"
           ],
@@ -54,7 +60,7 @@
           "title": "Android lifecycle",
           "description": "Handle Activity, process, configuration and component lifecycle transitions correctly.",
           "level": "L2",
-          "status": "provisional",
+          "status": "verified",
           "source_ids": [
             "SRC-ANDROID"
           ],
@@ -71,7 +77,7 @@
           "title": "Android testing",
           "description": "Choose and implement unit, integration and instrumented tests for application behaviour.",
           "level": "L2",
-          "status": "provisional",
+          "status": "verified",
           "source_ids": [
             "SRC-ANDROID-TEST"
           ],
@@ -104,17 +110,30 @@
         {
           "id": "SRC-WCAG",
           "title": "WCAG 2.2",
-          "url": "https://www.w3.org/TR/WCAG22/"
+          "url": "https://www.w3.org/TR/WCAG22/",
+          "supporting_section": "WCAG specifies contrast, keyboard operability, focus visibility, and perceivable content.",
+          "read_date": "2026-12-20"
         },
         {
           "id": "SRC-WAI",
           "title": "W3C Web Accessibility Initiative",
-          "url": "https://www.w3.org/WAI/"
+          "url": "https://www.w3.org/WAI/planning/arrm/user-experience/",
+          "supporting_section": "UX responsibilities include user journeys, information architecture, wireframes, and prototypes.",
+          "read_date": "2026-12-20"
         },
         {
           "id": "SRC-MDN-CSS",
           "title": "MDN CSS documentation",
-          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS"
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Flexible_box_layout",
+          "supporting_section": "Flexbox provides one-dimensional layout with flexible sizing and alignment.",
+          "read_date": "2026-12-20"
+        },
+        {
+          "id": "SRC-WAI-ACCESSIBILITY",
+          "title": "W3C WAI: Designing for Web Accessibility",
+          "url": "https://www.w3.org/WAI/tips/designing/",
+          "read_date": "2026-12-20",
+          "supporting_section": "Design tips include sufficient text contrast and accessible interface presentation."
         }
       ],
       "competencies": [
@@ -138,7 +157,7 @@
           "title": "User flows and information architecture",
           "description": "Translate user needs and product goals into navigable information structures and task flows.",
           "level": "L2",
-          "status": "provisional",
+          "status": "verified",
           "source_ids": [
             "SRC-WAI"
           ],
@@ -155,7 +174,7 @@
           "title": "Accessible interface design",
           "description": "Evaluate contrast, keyboard access, focus visibility, semantic structure and alternative text.",
           "level": "L2",
-          "status": "provisional",
+          "status": "corroborated",
           "source_ids": [
             "SRC-WCAG",
             "SRC-WAI"
@@ -190,17 +209,23 @@
         {
           "id": "SRC-GIT",
           "title": "Git documentation",
-          "url": "https://git-scm.com/doc"
+          "url": "https://git-scm.com/docs/user-manual.html",
+          "supporting_section": "Git records project history as commits and branches for revision control.",
+          "read_date": "2026-12-20"
         },
         {
           "id": "SRC-OWASP",
           "title": "OWASP Application Security Verification Standard",
-          "url": "https://owasp.org/www-project-application-security-verification-standard/"
+          "url": "https://owasp.org/projects/asvs",
+          "supporting_section": "ASVS provides developers with requirements for secure development verification.",
+          "read_date": "2026-12-20"
         },
         {
           "id": "SRC-NIST",
           "title": "NIST Secure Software Development Framework",
-          "url": "https://csrc.nist.gov/Projects/ssdf"
+          "url": "https://csrc.nist.gov/pubs/sp/800/218/final",
+          "supporting_section": "SSDF recommends practices to reduce software vulnerability risk across development.",
+          "read_date": "2026-12-20"
         }
       ],
       "competencies": [
@@ -241,7 +266,7 @@
           "title": "Secure development",
           "description": "Identify application risks and apply secure design, implementation and verification practices.",
           "level": "L2",
-          "status": "provisional",
+          "status": "corroborated",
           "source_ids": [
             "SRC-OWASP",
             "SRC-NIST"
@@ -275,17 +300,23 @@
         {
           "id": "SRC-FFMPEG",
           "title": "FFmpeg documentation",
-          "url": "https://ffmpeg.org/documentation.html"
+          "url": "https://ffmpeg.org/ffmpeg.html",
+          "supporting_section": "FFmpeg handles input streams, output containers, stream mapping, and transcoding.",
+          "read_date": "2026-12-20"
         },
         {
           "id": "SRC-WEBCODECS",
           "title": "W3C WebCodecs specification",
-          "url": "https://www.w3.org/TR/webcodecs/"
+          "url": "https://www.w3.org/TR/webcodecs/",
+          "supporting_section": "WebCodecs defines browser APIs for encoding and decoding audio and video.",
+          "read_date": "2026-12-20"
         },
         {
           "id": "SRC-MDN-MEDIA",
           "title": "MDN Media technologies",
-          "url": "https://developer.mozilla.org/en-US/docs/Web/Media"
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Containers",
+          "supporting_section": "Containers package media streams with metadata and may support different codecs.",
+          "read_date": "2026-12-20"
         }
       ],
       "competencies": [
@@ -294,7 +325,7 @@
           "title": "Media formats and containers",
           "description": "Distinguish common containers, streams, metadata and codec responsibilities when inspecting media assets.",
           "level": "L1",
-          "status": "provisional",
+          "status": "corroborated",
           "source_ids": [
             "SRC-FFMPEG",
             "SRC-MDN-MEDIA"
@@ -310,7 +341,7 @@
           "title": "Reproducible transcoding workflows",
           "description": "Build repeatable conversion workflows with explicit inputs, outputs, parameters and error handling.",
           "level": "L2",
-          "status": "provisional",
+          "status": "verified",
           "source_ids": [
             "SRC-FFMPEG"
           ],
@@ -327,7 +358,7 @@
           "title": "Browser media processing",
           "description": "Understand browser media APIs, codec capability constraints and processing boundaries.",
           "level": "L2",
-          "status": "provisional",
+          "status": "corroborated",
           "source_ids": [
             "SRC-WEBCODECS",
             "SRC-MDN-MEDIA"
