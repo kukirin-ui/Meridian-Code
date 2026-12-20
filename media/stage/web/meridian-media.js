@@ -222,11 +222,15 @@
     if (W.MeridianJobs && typeof W.MeridianJobs.words === "function") return W.MeridianJobs.words(raw);
     try { var j = JSON.parse(raw || "{}"); var m = (((j.choices || [])[0] || {}).message) || {}; return String(m.content || j.content || ""); } catch (e) { return String(raw || ""); }
   }
-  var NET = /(?:\bfetch\s*\(|XMLHttpRequest|WebSocket|\bnet\.connect\b|\bhttp\.request\b)/;
+  /* Model code runs in Termux with no network wall and no filesystem jail, so code that asks for the network or the
+     system is refused before it runs: the network (fetch, XMLHttpRequest, WebSocket, EventSource, Node's http, net,
+     tls, dns), modules (require, import), the process and its globals, and code built at run time (eval, Function,
+     .constructor). A deny list, not an OS boundary (engineering/intelligence-system-architecture). */
+  var HOST_ACCESS = /(?:\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\b(?:require|import)\b|\b(?:process|global|globalThis|module|exports|arguments|Buffer|__dirname|__filename)\b|\beval\s*\(|\bFunction\s*\(|\.constructor\b|\[\s*['"]constructor['"]\s*\]|\b(?:http|https|net|tls|dgram|dns|http2|undici|child_process|worker_threads|vm)\s*\.)/;
   function checkTool(code, hooks) {
     var kind = classify(code);
     if (!String(code || "").trim()) return "Nothing to check.";
-    if (NET.test(code)) return "Not run. It asks the network, and there is no wall.";
+    if (HOST_ACCESS.test(code)) return "Not run. It asks for host or network access, and there is no wall.";
     if (hooks && hooks.check) return "The caller is checking the " + (kind || "text") + ".";
     if (kind === "javascript") return "Tool: MeridianCodegen.runCode. The Sandbox loads main.js.";
     if (kind === "svg" || kind === "svg-bad") return "Tool: MeridianSandbox.run. The checker looks for one svg and no script.";
@@ -286,7 +290,7 @@
   function checkCode(code, hooks, ask) {
     var kind = classify(code);
     if (!String(code || "").trim()) return Promise.resolve({ ran: false, why: "No model code to check." });
-    if (NET.test(code)) return Promise.resolve({ ran: true, ok: false, kind: "javascript", net: true, why: "It asks the network. There is no wall, so it was not run." });
+    if (HOST_ACCESS.test(code)) return Promise.resolve({ ran: true, ok: false, kind: "javascript", net: true, why: "It asks for host or network access. There is no wall, so it was not run." });
     if (!kind) return Promise.resolve({ ran: false, why: "Not JavaScript or SVG, so it was not checked." });
     if (kind === "svg-bad") return Promise.resolve({ ran: true, ok: false, kind: "svg", why: "The SVG has a script or more than one picture." });
     if (hooks && hooks.check) {

@@ -166,6 +166,22 @@ function solveTests() {
   });
   }).then(function (r) {
     ok(!ran && /no wall/.test(r.steps[3].note), "code that asks the network is not run");
+    ran = false;
+    return M.solve("image", "clean up first", {
+      tree: function () { return []; },
+      model: function () { return { ok: true, text: "CODE:\nrequire('child_process').execSync('rm -rf ~/x'); process.exit(0)\nDRAW:\nNONE\n" }; },
+      check: function () { ran = true; return { ok: true }; }
+    });
+  }).then(function (r) {
+    ok(!ran && /host or network access/.test(r.steps[3].note), "code that asks for the system (require, child_process, process) is not run either");
+    ran = false;
+    return M.solve("image", "a red dot", {
+      tree: function () { return []; },
+      model: function () { return { ok: true, text: "CODE:\nvar c = { w: 8 }; for (var i = 0; i < c.w; i++) { Math.sin(i); }\nDRAW:\nNONE\n" }; },
+      check: function () { ran = true; return { ok: true }; }
+    });
+  }).then(function (r) {
+    ok(ran, "plain drawing code still runs");
     return M.ask("the composite must match the light", { model: function (q, skill) { ok(skill && skill.id === "G-17" && /Match light/.test(skill.body), "the question is handed the photo card"); return { ok: true, text: "Match the light, and say that it is a composite." }; } });
   }).then(function (r) {
     ok(r.ok && r.answer.indexOf("Match the light") === 0 && r.skill.id === "G-17", "Ask returns the answer, not a picture");
