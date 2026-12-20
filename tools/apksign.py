@@ -2,7 +2,7 @@
 """Meridian Family APK rebuild without apktool:
    1. copy the base APK, replace files under assets/ from a folder,
    2. set versionCode / versionName in the binary AndroidManifest.xml (in place),
-   3. drop the old signature, align (4 bytes, .so 4096), sign with APK Signature Scheme v2,
+   3. drop the old signature, align (4 bytes, .so 16384), sign with APK Signature Scheme v2,
    4. verify the v2 signature.
 Usage: apkbuild.py <base.apk> <assets-root-or-> <out.apk> <versionCode> <versionName> <key.pem|keystore.p12> [password]
 The assets root is a folder whose files mirror the APK paths (assets/www/index.html ...). Use - for no replacement."""
@@ -81,7 +81,7 @@ def write_aligned(entries, out):
         off = buf.tell()
         extra = b''
         if method == 0:
-            align = 4096 if name.endswith('.so') else 4
+            align = 16384 if name.endswith('.so') else 4
             pos = off + 30 + len(nb)
             pad = (-pos) % align
             extra = b'\x00' * pad

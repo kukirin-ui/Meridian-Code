@@ -46,5 +46,7 @@ endif()
 if(ANDROID)
   target_link_libraries(meridian_lang PRIVATE log)
   # keep only the three JNI calls visible; everything else stays inside the library
-  target_link_options(meridian_lang PRIVATE "-Wl,--gc-sections" "-Wl,--exclude-libs,ALL")
+  # Android 15/16 16 KB ELF alignment (developer.android.com/guide/practices/page-sizes)
+  target_link_options(meridian_lang PRIVATE "-Wl,--gc-sections" "-Wl,--exclude-libs,ALL"
+    "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")
 endif()

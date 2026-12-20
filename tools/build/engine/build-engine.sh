@@ -84,7 +84,8 @@ case " $FLAGS " in
     cmake -S "$ICD" -B "$OUT/build-icd" -G Ninja \
       -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
       -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-$API -DANDROID_STL=c++_static \
-      -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON
+      -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+      -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384" -DCMAKE_EXE_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
     cmake --build "$OUT/build-icd" --parallel "${MERIDIAN_BUILD_JOBS:-2}"
     found=$(find "$OUT/build-icd" -name 'libOpenCL.so' | head -n 1)
     [ -n "$found" ] || { echo "FAILED the OpenCL ICD loader did not build"; exit 1; }
@@ -96,6 +97,7 @@ cmake -S "$SRC" -B "$BUILD" -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-$API -DANDROID_STL=c++_static \
   -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+  -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384" -DCMAKE_EXE_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384" \
   -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
   $EXTRA $FLAGS
 cmake --build "$BUILD" --target llama-server --parallel "${MERIDIAN_BUILD_JOBS:-2}"
