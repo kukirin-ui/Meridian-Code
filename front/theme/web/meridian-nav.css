@@ -109,12 +109,13 @@ html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body :is(
    look: the theme's radius (never a pill), its edge and ground, and the chosen one is the bottom menu's current tab (the
    dark ground, the accent and the short glowing line at its start). Colours only from the theme, as above.
    .mf-tabs: buttons that wrap into even rows on a narrow phone, never cut. The chosen one is .on, aria-selected=true or
-   aria-checked=true; aria-disabled=true is dimmed.
+   aria-checked=true; aria-disabled=true is dimmed. A choice that cannot be picked yet is a span.mf-tab with the same
+   look; span.mf-tab.mf-miss is one that is not installed: a dashed edge and its own small Install button (.mf-inst).
    .mf-steps: an <ol> of <li><span>N</span>name<small>detail</small></li>, one row of equal columns. When they do not
    fit, the row scrolls sideways and no stage is ever left alone on a second line. li.done is a passed stage, li.now
    the stage running, li.now.no a stage that ended without keeping anything. */
 html:root .mf-tabs { display: flex; flex-wrap: wrap; gap: var(--fs-gap, 6px); margin: 0; padding: 0; }
-html:root .mf-tabs > button {
+html:root .mf-tabs > :is(button, .mf-tab) {
   position: relative; flex: 1 1 auto; min-width: 0; min-height: 40px; margin: 0; padding: 6px 14px;
   border-radius: var(--th-r, 8px); border: var(--frame-w, 1px) solid var(--frame-c, var(--mf-line, rgba(255, 255, 255, .12)));
   background: var(--header, var(--mf-panel, var(--th-panel, #0e121c))); box-shadow: none;
@@ -131,8 +132,15 @@ html:root .mf-steps > li.now::before {
   content: ""; position: absolute; left: 0; top: 0; width: 3px; height: 70%; border-radius: 0 2px 2px 0;
   background: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff))); box-shadow: 0 0 10px var(--accent, var(--mf-a, var(--th-accent, #4fd1ff)));
 }
-html:root .mf-tabs > button[aria-disabled="true"] { opacity: .45; }
+html:root .mf-tabs > :is(button, .mf-tab):is([aria-disabled="true"], :disabled) { opacity: .45; }
 html:root .mf-tabs > button:focus-visible { outline: none; border-color: var(--fg, var(--mf-fg, #eef1f8)); }
+html:root .mf-tabs > .mf-tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+html:root .mf-tabs > .mf-miss { border-style: dashed; color: var(--muted, var(--mf-mut, var(--th-muted, #7b88a1))); }
+html:root .mf-tabs > .mf-miss > .mf-inst {
+  all: unset; cursor: pointer; padding: 4px 0 4px 8px; border-left: var(--frame-w, 1px) solid var(--frame-c, var(--mf-line, rgba(255, 255, 255, .12)));
+  color: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff))); font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+}
+html:root .mf-tabs > .mf-miss > .mf-inst:focus-visible { outline: 2px solid var(--accent, var(--mf-a, #4fd1ff)); outline-offset: 2px; }
 
 html:root .mf-steps {
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(78px, 1fr); gap: var(--fs-gap, 6px);

@@ -703,13 +703,6 @@ html:root body .cmdlock .cmdedit { position: absolute; right: 6px; top: 6px; wid
 .pmgen .gnsw[aria-checked="true"] i::after { transform: translateX(18px); background: #05060c; }
 .pmgen .gnsw:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 12px; }
 .pmgen .gnsw[aria-disabled="true"] { opacity: .45; cursor: default; }
-.pmgen .gnchips { display: flex; flex-wrap: wrap; gap: 6px; }
-.pmgen .gnchip { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--q-frame, var(--line)); font: 600 12px/1 ui-monospace, monospace; color: var(--muted, #9aa3b5); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.pmgen .gnchip.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.pmgen .gnchip.miss { border-style: dashed; cursor: default; }
-.pmgen .gnchip.wait { opacity: .5; cursor: default; }
-.pmgen .gnchip .gninst { all: unset; cursor: pointer; font: 700 10px/1 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); padding: 4px 0 4px 6px; border-left: 1px solid var(--q-frame, var(--line)); }
-.pmgen .gnchip:focus-visible, .pmgen .gnchip .gninst:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pmgen .gnrow { display: flex; flex-direction: column; gap: 2px; }
 .pmgen .gnrow label { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; color: var(--fg); }
 .pmgen .gnrow label em { font: 600 12px/1.2 ui-monospace, monospace; font-style: normal; color: var(--accent); text-align: right; }
@@ -9530,14 +9523,18 @@ familyRunCheck();
   }
   function short(n) { return n >= 1000 ? (n / 1000) + "k" : String(n); }
   function sizeText() { var n = sizeNow(), f = filesNow(); return (n === 1 ? "1 line" : n + " lines") + (f > 1 ? " in " + f + " files" : ""); }
+  /* one language chip, in the family's tab look (.mf-tabs, front/theme meridian-nav.css): dimmed while the installed list
+     is read, dashed with an Install button when the language is not installed in Termux, otherwise a choice */
+  function langChip(l, on, attr, disabled) {
+    if (!R.inst) return '<span class="mf-tab" aria-disabled="true">' + E(NAME[l]) + '</span>';
+    if (!has(l)) return '<span class="mf-tab mf-miss">' + E(NAME[l]) + '<button type="button" class="mf-inst" data-geninst="' + l + '" aria-label="' + E("Install " + NAME[l]) + '">' + E("Install") + '</button></span>';
+    return '<button type="button"' + (on ? ' class="on"' : '') + ' ' + attr + '="' + l + '" aria-pressed="' + on + '"' + (disabled ? " disabled" : "") + '>' + E(NAME[l]) + '</button>';
+  }
   function langChips(sel, attr, single, apps) {
     var S = mod("MeridianSandbox");
     if (!S) return '<p class="pmfine">' + E("The Sandbox module (meridian-sandbox.js) is not in this build, so no language can run.") + '</p>';
-    return '<div class="gnchips" role="group">' + LANGS.concat(apps ? ["web", "java", "kotlin", "perl", "php"] : []).map(function (l) {   /* Code on request also builds web apps, Java and Kotlin (the generator's practice cases do not) */
-      if (!R.inst) return '<span class="gnchip wait">' + E(NAME[l]) + '</span>';
-      if (!has(l)) return '<span class="gnchip miss">' + E(NAME[l]) + '<button type="button" class="gninst" data-geninst="' + l + '" aria-label="' + E("Install " + NAME[l]) + '">' + E("Install") + '</button></span>';
-      var on = single ? sel === l : sel.indexOf(l) >= 0;
-      return '<button type="button" class="gnchip' + (on ? " on" : "") + '" ' + attr + '="' + l + '" aria-pressed="' + on + '">' + E(NAME[l]) + '</button>';
+    return '<div class="mf-tabs" role="group">' + LANGS.concat(apps ? ["web", "java", "kotlin", "perl", "php"] : []).map(function (l) {   /* Code on request also builds web apps, Java and Kotlin (the generator's practice cases do not) */
+      return langChip(l, single ? sel === l : sel.indexOf(l) >= 0, attr, false);
     }).join("") + '</div>' + (R.inst ? "" : '<p class="pmfine">' + E("Checking which languages are installed in Termux…") + '</p>');
   }
   /* 3.0.17: levels. One choice sets size, files and faults together, each named for what it gives you; the sliders below
@@ -9718,10 +9715,8 @@ familyRunCheck();
   /* ---------- html: your own code in the Sandbox (2.6.30) ---------- */
   function ownLangs() {
     var A = mod("MeridianAutoFeed"), L = A && A.ownLangs ? A.ownLangs() : [];
-    return '<div class="gnchips" role="group" id="ownlangs">' + L.map(function (l) {
-      if (!R.inst) return '<span class="gnchip wait">' + E(NAME[l]) + '</span>';
-      if (!has(l)) return '<span class="gnchip miss">' + E(NAME[l]) + '<button type="button" class="gninst" data-geninst="' + l + '" aria-label="' + E("Install " + NAME[l]) + '">' + E("Install") + '</button></span>';
-      return '<button type="button" class="gnchip' + (OC.lang === l ? " on" : "") + '" data-ownlang="' + l + '" aria-pressed="' + (OC.lang === l) + '"' + (OC.busy ? " disabled" : "") + '>' + E(NAME[l]) + '</button>';
+    return '<div class="mf-tabs" role="group" id="ownlangs">' + L.map(function (l) {
+      return langChip(l, OC.lang === l, "data-ownlang", OC.busy);
     }).join("") + '</div>';
   }
   function ownHtml() {
