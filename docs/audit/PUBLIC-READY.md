@@ -5,8 +5,8 @@ Second Claude, 2026-12-20, branch integration-audited at 079d79bd plus this repo
 ## Verdict
 
 Safe to make public as far as secrets go (none anywhere in history), and every check runs green after seven small
-fixes made today. One owner decision comes first: 30 of Meridian's own files say they are Apache-2.0, not GPL-3.0
-(finding 8). Five important code findings stay open for the first Claude. They do not block publishing the source,
+fixes made today. The one owner decision, the licence of 29 files that said Apache-2.0, is made and applied
+(finding 8, cbbb2b40). Five important code findings stay open for the first Claude. They do not block publishing the source,
 but they should be fixed before the next release: the picture check, Media's scene cards, two Coder proof holes and
 the setup `yes |`.
 
@@ -42,13 +42,16 @@ the setup `yes |`.
 
 7. medium, proved, fixed 079d79bd (meridian-door.js pastedError). "Segmentation fault (core dumped)" pasted alone did not reach the Fixer; with Core away it went to Chat. The shell's crash line alone is now the Fixer's, while "what is a segmentation fault" stays a question.
 
-8. important, owner decision: the licence is not GPL-3.0 everywhere. 30 of Meridian's own files start with `SPDX-License-Identifier: Apache-2.0`:
+8. important, owner decision, fixed cbbb2b40. 30 files carried `SPDX-License-Identifier: Apache-2.0`, and NOTICE says a file's own header is its licence. The owner decided (2026-12-20) that Meridian's own 29 are GPL-3.0-or-later, like Meridian's 13 other headed files. They are:
    - core/settings FamilyPrefs and FamilyPrefsProvider;
-   - front/shell/web/meridian-licenses.js;
    - peer/mesh (4 files);
-   - phone/elevation's own code (23 files: aidl, cpp, java).
+   - phone/elevation's own code (23 files: aidl, cpp, CMakeLists and java).
 
-   NOTICE says "A file that carries its own SPDX-License-Identifier header is under that licence", and lists none of them as third-party. So as published, those files are Apache-2.0, not GPL-3.0. Some elevation files may be adapted from Apache-licensed code (libadb, Shizuku); those must keep their header and be named in NOTICE. The owner's own files should say GPL-3.0-or-later. I changed nothing: a licence is the owner's call. To list them: `git ls-files -z | xargs -0 grep -lI "SPDX-License-Identifier: Apache-2.0" | grep -v third`.
+   Only the header line changed. libadb-android (phone/elevation/src/android/java/io/github/muntashirakon/) and phone/elevation/conf/third_party/ are untouched.
+
+   The 30th file, front/shell/web/meridian-licenses.js, lists only other people's work: Apache-2.0 appears there only inside their licence texts. It is built by tools/assemble.py, so it needed no change.
+
+   NOTICE stays correct: Meridian is GPL-3.0, libadb-android keeps "GPL-3.0-or-later OR Apache-2.0" at its path, and a file's own header still names its licence. Note: NOTICE and README say "version 3", while every Meridian header says "-or-later". That is consistent, since -or-later includes version 3. If the owner wants the "or later" option stated for the whole project, NOTICE and README would say so in one line each.
 
 9. important, proved (media/render/web/meridian-render.js:497, checkAgainst, from 484e76d7). The picture check reads the scene's ops and English words, never the painted picture. Proof:
    - "nacrtaj zeleni krug" with a red disc: ok:true (Croatian colours and shapes are not known);
