@@ -14,7 +14,8 @@ assert.strictEqual(catalog.packages.length, 4);
 for (const pkg of catalog.packages) assert.strictEqual(C.validate(pkg).ok, true, pkg.id);
 const good = {
   id: "SOFTWARE.ANDROID_DEVELOPER", title: "Android Developer", version: "1.0.0",
-  sources: [{ id: "SRC-KOTLIN", title: "Kotlin documentation", url: "https://kotlinlang.org/docs/" }],
+  sources: [{ id: "SRC-KOTLIN", title: "Kotlin documentation", url: "https://kotlinlang.org/docs/",
+    read_date: "2026-12-20", supporting_section: "Basic syntax overview; Null safety" }],
   competencies: [
     { id: "SOFTWARE.ANDROID_DEVELOPER.KOTLIN", title: "Kotlin foundations", description: "Use core Kotlin language features.", level: "L1", status: "verified", source_ids: ["SRC-KOTLIN"], prerequisites: [] },
     { id: "SOFTWARE.ANDROID_DEVELOPER.COROUTINES", title: "Coroutines", description: "Apply structured concurrency.", level: "L2", status: "provisional", source_ids: ["SRC-KOTLIN"], prerequisites: ["SOFTWARE.ANDROID_DEVELOPER.KOTLIN"], evidence: ["Reviewed code", "Automated tests"] }
@@ -38,6 +39,25 @@ badSource.competencies[0].source_ids = ["SRC-UNKNOWN"];
 assert(C.validate(badSource).errors.some(x => x.includes("missing source")));
 assert.strictEqual(C.recordOf(good, good.competencies[0]).trust, "SOURCE");
 assert.strictEqual(C.recordOf(good, good.competencies[1]).trust, "UNVERIFIED");
+const noSourceUrl = JSON.parse(JSON.stringify(good));
+delete noSourceUrl.sources[0].url;
+assert(C.validate(noSourceUrl).errors.some(x => x.includes("SOURCE source requires")));
+assert.strictEqual(C.recordOf(noSourceUrl, noSourceUrl.competencies[0]).trust, "UNVERIFIED");
+const noReadDate = JSON.parse(JSON.stringify(good));
+delete noReadDate.sources[0].read_date;
+assert(C.validate(noReadDate).errors.some(x => x.includes("SOURCE source requires")));
+assert.strictEqual(C.recordOf(noReadDate, noReadDate.competencies[0]).trust, "UNVERIFIED");
+const badReadDate = JSON.parse(JSON.stringify(good));
+badReadDate.sources[0].read_date = "2026-02-31";
+assert(C.validate(badReadDate).errors.some(x => x.includes("SOURCE source requires")));
+const noSection = JSON.parse(JSON.stringify(good));
+delete noSection.sources[0].supporting_section;
+assert(C.validate(noSection).errors.some(x => x.includes("SOURCE source requires")));
+assert.strictEqual(C.recordOf(noSection, noSection.competencies[0]).trust, "UNVERIFIED");
+const unsupportedClaim = JSON.parse(JSON.stringify(good));
+unsupportedClaim.competencies[0].source_ids = [];
+assert(C.validate(unsupportedClaim).errors.some(x => x.includes("SOURCE claim requires")));
+assert.strictEqual(C.recordOf(unsupportedClaim, unsupportedClaim.competencies[0]).trust, "UNVERIFIED");
 const exported = C.exportPackage(good);
 assert.strictEqual(exported.ok, true);
 assert.strictEqual(JSON.parse(exported.content).id, good.id);

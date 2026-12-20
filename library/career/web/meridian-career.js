@@ -8,6 +8,15 @@
   function obj(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
   function str(x, max) { return typeof x === "string" && x.trim().length > 0 && x.length <= max; }
   function id(x) { return typeof x === "string" && /^[A-Z][A-Z0-9_]*(?:\.[A-Z0-9_]+)*$/.test(x) && x.length <= 120; }
+  function readDate(x) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(x || ""))) return false;
+    var d = new Date(x + "T00:00:00Z");
+    return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === x;
+  }
+  function sourceComplete(s) {
+    return !!s && str(s.title, 240) && str(s.url, 2048) && url(s.url) &&
+      readDate(s.read_date) && str(s.supporting_section, 500);
+  }
   function url(x) { if (x == null || x === "") return true; try { var u = new URL(x); return u.protocol === "https:" || u.protocol === "http:"; } catch (_) { return false; } }
   function validate(pkg) {
     var errors = [], seen = Object.create(null), sources = Object.create(null), comps = Object.create(null), i, s, c;
@@ -37,6 +46,13 @@
       c = comps[key];
       (Array.isArray(c.prerequisites) ? c.prerequisites : []).forEach(function (dep) { if (!comps[dep]) errors.push(key + ": missing prerequisite " + dep); });
       (Array.isArray(c.source_ids) ? c.source_ids : []).forEach(function (sid) { if (!sources[sid]) errors.push(key + ": missing source " + sid); });
+      if (c.status === "verified" || c.status === "corroborated") {
+        var linked = (c.source_ids || []).map(function (sid) { return sources[sid]; }).filter(Boolean);
+        if (!linked.length) errors.push(key + ": SOURCE claim requires at least one source");
+        linked.forEach(function (s) {
+          if (!sourceComplete(s)) errors.push(key + ": SOURCE source requires a valid URL, read_date (YYYY-MM-DD), and supporting_section");
+        });
+      }
     });
     if (!errors.length) {
       var mark = Object.create(null);
@@ -52,14 +68,15 @@
     return { ok: errors.length === 0, errors: errors, profession: pkg.id || null, competency_count: Object.keys(comps).length, source_count: Object.keys(sources).length };
   }
   function recordOf(pkg, c) {
-    var sourceRows = (c.source_ids || []).map(function (sid) { var s = pkg.sources.filter(function (x) { return x.id === sid; })[0]; return s ? "- " + s.title + (s.url ? " — " + s.url : "") : ""; }).filter(Boolean);
+    var linkedSources = (c.source_ids || []).map(function (sid) { return pkg.sources.filter(function (x) { return x.id === sid; })[0]; }).filter(Boolean);
+    var sourceRows = linkedSources.map(function (s) { return "- " + s.title + (s.url ? " — " + s.url : "") + (s.supporting_section ? " [" + s.supporting_section + "]" : "") + (s.read_date ? " (read " + s.read_date + ")" : ""); });
     var body = ["Source: Meridian Career Library", "Profession: " + pkg.title, "Competency: " + c.title, "", c.description,
       "", "Level: " + (c.level || "unspecified"), "Claim status: " + (c.status || "provisional"),
       "Prerequisites: " + ((c.prerequisites || []).join(", ") || "none"),
       "Evidence requirements: " + ((c.evidence || []).join("; ") || "not specified"),
       "", "Sources:", sourceRows.join("\n") || "- No sources supplied",
       "", "Package: " + pkg.id + "@" + pkg.version, "Competency ID: " + c.id].join("\n");
-    var supported = (c.status === "verified" || c.status === "corroborated") && sourceRows.length > 0;
+    var supported = (c.status === "verified" || c.status === "corroborated") && linkedSources.length > 0 && linkedSources.every(sourceComplete);
     var first = (c.source_ids || []).map(function (sid) { return pkg.sources.filter(function (x) { return x.id === sid; })[0]; }).filter(Boolean)[0];
     return { kind: "skill", title: pkg.title + " — " + c.title, body: body, url: first && first.url || "", trust: supported ? "SOURCE" : "UNVERIFIED" };
   }
