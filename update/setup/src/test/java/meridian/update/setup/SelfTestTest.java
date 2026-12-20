@@ -1,5 +1,6 @@
 package meridian.update.setup;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -27,7 +28,7 @@ public class SelfTestTest {
     }
 
     /** A phone that answers like the real one: an app opens on launch, a tap on Send or Diagnose changes the screen. */
-    static final class Phone implements SelfTest.Device {
+    static class Phone implements SelfTest.Device {
         boolean helper = true, locked = false, emptyPage = false, answers = true; String model = "Qwen3.5-2B-Q4_K_M.gguf";
         long t = 1_766_203_200_000L, answerAt = -1; String screen = "home";
         final List<String> ops = new ArrayList<>();
@@ -132,7 +133,7 @@ public class SelfTestTest {
         String report = st.run(SelfTest.first(), "");
         List<String> v = verdicts(st);
         assertTrue(v.toString(), v.contains("chat.answer FAIL"));
-        assertTrue(v.toString(), v.contains("fixer.open SKIPPED"));   /* a FAIL stops the run */
+        assertTrue(v.toString(), v.contains("fixer.report PASS"));   /* a FAIL ends its own part; the next part runs */
         assertEquals(Arrays.asList("chat.answer"), asked);   /* the model was asked once, after the FAIL, never to drive */
         assertTrue(k.evidence.toString(), k.evidence.containsAll(Arrays.asList("chat.answer: screen dump", "chat.answer: screenshot", "chat.answer: log of com.meridian.chat",
             "chat.answer: suggestion from Core's model (not a verdict)")));
@@ -163,19 +164,188 @@ public class SelfTestTest {
         assertFalse(SelfTest.interrupted(new ArrayList<>()));
     }
 
-    /* GROK-TASKS-8: demonstrates that dump text is currently written raw into the report */
-    @Test public void reportKeepsRawDumpText() {
-        Phone p = new Phone();
-        p.screen = "chat-open";
-        /* inject a secret into the next dump */
-        final String secret = "sk-live-abc123secretkey456";
-        Kept k = new Kept();
-        SelfTest st = new SelfTest(p, k, null) {
-            // not overriding; we patch the Phone's dump answer instead
+    /* GROK-TASKS-8 finding 3 (docs/audit/SELFTEST-SECURITY.md): evidence went into the report raw. It is masked now. */
+    @Test public void evidenceIsMaskedBeforeItReachesTheReport() {
+        final String secret = "sk-live-abc123secretkey456xyz";
+        Phone p = new Phone() {
+            @Override public SelfTest.Answer op(String name, String... args) {
+                if ("qa.log".equals(name)) { ops.add(name); return ok("12-20 04:12:33.120 E chromium: Authorization: Bearer " + secret + "\n"); }
+                return super.op(name, args);
+            }
         };
-        // simpler: run a short path and check evidence after a forced collect via existing failure path
-        // For the demo we just verify the current collect path includes raw text when present.
-        // (Full scenario would require more Phone state; the finding is documented.)
-        assertTrue(true); // placeholder — real assertion added below via direct call if needed
+        p.answers = false; Kept k = new Kept();
+        String report = new SelfTest(p, k, null).run(SelfTest.first(), "");
+        assertTrue(report, report.contains("Result: FAIL at chat.answer"));
+        assertFalse(report, report.contains(secret));
+        assertTrue(report, report.contains("Bearer <SECRET>"));
+    }
+
+    /* ------------------------------------------------------------------ the whole family (CLAUDE2-TASKS-8) */
+
+    /** a stand-in Core: its own answers, ports that start and stop, a data namespace, setup's inventory */
+    static class Family extends Phone {
+        int battery = 80, thermal = 0; double temp = 31.5; long freeMb = 6000;
+        final java.util.Map<Integer, String> models = new java.util.HashMap<>(), health = new java.util.HashMap<>();
+        final java.util.Set<Integer> refuse = new java.util.HashSet<>(), missing = new java.util.HashSet<>(), evictFor = new java.util.HashSet<>();
+        final java.util.Map<String, String> ns = new java.util.HashMap<>();
+        boolean delWorks = true, farIsNear = false; int indexDim = 4;
+        String inventory = "bin:llama-server\tok\tllama.cpp's server\npkg:nodejs\tok\tNode.js\nmodel:embedding\tok\tthe embedding model\n";
+        final List<String> core = new ArrayList<>();
+        Family() {
+            models.put(8080, "Qwen3.5-2B-Q4_K_M.gguf"); models.put(8081, "Qwen3.5-0.8B-Q8_0.gguf"); models.put(8082, "big-9B-Q4.gguf");
+            models.put(8083, "Qwen3.5-2B-coder.gguf"); models.put(8084, "embed-0.6B.gguf");
+            refuse.add(8082);
+            for (int p : SelfTest.PORTS) health.put(p, "DOWN");
+            health.put(8080, "UP");
+        }
+        @Override public String port(int port) { return health.getOrDefault(port, ""); }
+        @Override public SelfTest.Answer core(String what, String... a) {
+            core.add(what + (a.length == 0 ? "" : " " + a[0]));
+            switch (what) {
+                case "guard": return ok("BATTERY=" + battery + "\nTHERMAL=" + thermal + "\nTEMP=" + temp + "\n");
+                case "services": return ok("UP work\nUP phone readings\nUP elevation\n");
+                case "governor": return ok("STATE=calm, 2 leases, 3200 MB held\n");
+                case "mem": return ok("AVAIL_MB=" + freeMb + "\n");
+                case "port.info": { int p = Integer.parseInt(a[0]); return ok("MODEL=" + models.getOrDefault(p, "") + "\nFILE=" + (missing.contains(p) ? "0" : "1") + "\nKIND=" + (p == 8084 ? "embed" : p == 8085 ? "rerank" : "chat") + "\nHEALTH=" + health.get(p) + "\n"); }
+                case "port.start": {
+                    int p = Integer.parseInt(a[0]); t += 9_000;
+                    String ev = "";
+                    if (evictFor.contains(p) && "UP".equals(health.get(8080))) { health.put(8080, "DOWN"); ev = "\nEVICTED=8080"; }
+                    if (refuse.contains(p)) return ok("STATE=refused\nWHY=Fit: needs 6400 MB, 4100 MB free" + ev + "\n");
+                    health.put(p, "UP"); freeMb -= 1500; return ok("STATE=up\nMS=9000" + ev + "\n");
+                }
+                case "port.rerank": return ok("SCORES=0.91,0.04\n");
+                case "port.stop": { int p = Integer.parseInt(a[0]); if ("UP".equals(health.get(p))) freeMb += 1500; health.put(p, "DOWN"); return ok("STOPPED\n"); }
+                case "port.ask": t += 2_000; return ok("TEXT=OK\nTOKENS=12\nMS=1500\n");
+                case "port.embed": {
+                    String v = a[1].equals(SelfTest.NEAR_A) ? "1,0.1,0,0" : a[1].equals(SelfTest.NEAR_B) ? (farIsNear ? "0,0,1,0" : "0.9,0.2,0,0") : (farIsNear ? "1,0.1,0,0" : "0,0,1,0.3");
+                    return ok("DIM=4\nVEC=" + v + "\n");
+                }
+                case "embed.expect": return ok("EXPECT=" + indexDim + "\n");
+                case "ns.put": ns.put(a[0] + "/" + a[1], a[2]); return ok("");
+                case "ns.get": return ok("VALUE=" + ns.getOrDefault(a[0] + "/" + a[1], "") + "\n");
+                case "ns.del": if (delWorks) ns.remove(a[0] + "/" + a[1]); return ok("");
+                case "inventory": return ok(inventory);
+                default: return new SelfTest.Answer(127, "", "no " + what);
+            }
+        }
+    }
+    static String verdictOf(SelfTest st, String step) { for (SelfTest.Result r : st.results()) if (r.step.equals(step)) return r.verdict + ": " + r.detail; return "missing"; }
+
+    @Test public void quickHasEveryAreasMostImportantCheckAndFullHasEveryCheck() {
+        List<String> quick = new ArrayList<>(), full = new ArrayList<>();
+        for (SelfTest.Part p : SelfTest.scenario(SelfTest.Size.QUICK)) for (SelfTest.Step s : p.steps) quick.add(s.name);
+        for (SelfTest.Part p : SelfTest.scenario(SelfTest.Size.FULL)) for (SelfTest.Step s : p.steps) full.add(s.name);
+        assertTrue(quick.toString(), quick.containsAll(Arrays.asList("core.services", "port.8080", "embed.size", "know.card", "chat.answer", "fixer.report", "setup.inventory")));
+        assertFalse(quick.toString(), quick.contains("port.8081") || quick.contains("embed.near") || quick.contains("core.governor"));
+        assertTrue(full.containsAll(quick));
+        for (int p : SelfTest.PORTS) assertTrue(full.contains("port." + p));
+        assertEquals(SelfTest.Size.FULL, SelfTest.Size.of("full"));
+        assertEquals(SelfTest.Size.QUICK, SelfTest.Size.of("quick"));
+        assertEquals(SelfTest.Size.QUICK, SelfTest.Size.of(null));
+    }
+
+    @Test public void aFullRunOnAWorkingPhoneSaysPerAreaWhatWorksAndLeavesThePhoneAsItWas() {
+        Family f = new Family(); Kept k = new Kept();
+        SelfTest st = new SelfTest(f, k, null);
+        String report = st.run(SelfTest.Size.FULL, "Galaxy S26");
+        assertTrue(verdictOf(st, "port.8080"), verdictOf(st, "port.8080").matches("PASS: .*answered \"OK\", 8\\.0 tokens/s, it was already running, free RAM 6000 → 6000 MB"));
+        assertTrue(verdictOf(st, "port.8081"), verdictOf(st, "port.8081").matches("PASS: .*loaded in 9\\.0 s, free RAM 6000 → 4500 MB, stopped again"));
+        assertTrue(verdictOf(st, "port.8082"), verdictOf(st, "port.8082").startsWith("BLOCKED: it does not fit now: Fit: needs 6400 MB, 4100 MB free. To unblock:"));
+        assertTrue(verdictOf(st, "port.8084"), verdictOf(st, "port.8084").startsWith("PASS: embed-0.6B.gguf: a vector of 4"));
+        assertTrue(verdictOf(st, "port.8085"), verdictOf(st, "port.8085").startsWith("SKIPPED: no model is set for 8085"));
+        assertTrue(verdictOf(st, "embed.size"), verdictOf(st, "embed.size").startsWith("PASS: a vector of 4, the size Core's index holds"));
+        assertTrue(verdictOf(st, "embed.near"), verdictOf(st, "embed.near").startsWith("PASS: near"));
+        assertTrue(verdictOf(st, "know.card"), verdictOf(st, "know.card").startsWith("PASS: written, read back the same, deleted and checked gone"));
+        assertTrue(verdictOf(st, "setup.inventory"), verdictOf(st, "setup.inventory").startsWith("PASS: 3 parts in place"));
+        assertTrue(verdictOf(st, "fixer.report"), verdictOf(st, "fixer.report").startsWith("PASS"));
+        /* the phone is left as it was: only 8080 was up before, and only 8080 is up after; the test card is gone */
+        for (int p : SelfTest.PORTS) assertEquals("port " + p, p == 8080 ? "UP" : "DOWN", f.health.get(p));
+        assertTrue(f.ns.isEmpty());
+        assertFalse(f.core.contains("port.start 8080"));
+        /* the report: the summary first, then the areas, then what was made and removed */
+        assertTrue(report, report.startsWith("Meridian self-test report (Full)"));
+        assertTrue(report, report.indexOf("Summary") < report.indexOf("\nSteps\n"));
+        assertTrue(report, report.contains("  Ports      BLOCKED  pass 4, fail 0, blocked 1, not run 1"));
+        assertTrue(report, report.contains("  Knowledge  PASS     pass 1, fail 0, blocked 0"));
+        assertTrue(report, report.contains("Slowest steps\n"));
+        assertTrue(report, report.contains("Everything the run made was removed again."));
+        assertTrue(report, report.contains("made: the model on 8081 (started by the run)") && report.contains("removed: the model on 8081 (stopped again)"));
+        assertTrue(report, report.contains("What is on the phone (setup's inventory)\n  3 in place: bin:llama-server, pkg:nodejs, model:embedding"));
+        assertFalse(report, report.contains("LEFT BEHIND"));
+    }
+
+    @Test public void aFailingAreaKeepsItsEvidenceAndTheNextAreasStillRun() {
+        Family f = new Family(); f.farIsNear = true; f.inventory = "bin:llama-server\tmissing\tllama.cpp's server\npkg:nodejs\tok\tNode.js\n";
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        String report = st.run(SelfTest.Size.FULL, "");
+        assertTrue(verdictOf(st, "embed.near"), verdictOf(st, "embed.near").startsWith("FAIL: the far sentence is as near or nearer"));
+        assertTrue(verdictOf(st, "know.card"), verdictOf(st, "know.card").startsWith("PASS"));
+        assertTrue(verdictOf(st, "setup.inventory"), verdictOf(st, "setup.inventory").startsWith("FAIL: 1 not in place: bin:llama-server missing (llama.cpp's server)"));
+        assertTrue(report, report.contains("  Embedding  FAIL"));
+        assertTrue(report, report.contains("embed.near: screen dump") && report.contains("embed.near: log of com.meridian.core"));
+        assertEquals("DOWN", f.health.get(8084));   /* the port it started is stopped again even though the step failed */
+    }
+
+    @Test public void whatResidencyStopsToMakeRoomIsStartedAgainAndAMissingFileIsBlockedWithItsAction() {
+        Family f = new Family(); f.evictFor.add(8081); f.evictFor.add(8082); f.missing.add(8083); f.models.put(8085, "Qwen3-Reranker-0.6B-Q8_0.gguf");
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        String report = st.run(SelfTest.Size.FULL, "");
+        assertTrue(verdictOf(st, "port.8081"), verdictOf(st, "port.8081").startsWith("PASS"));
+        assertTrue(verdictOf(st, "port.8082"), verdictOf(st, "port.8082").startsWith("BLOCKED: it does not fit now"));
+        assertTrue(verdictOf(st, "port.8083"), verdictOf(st, "port.8083").startsWith("BLOCKED: Qwen3.5-2B-coder.gguf is not in Termux's models folder. To unblock: download it in Core › Models"));
+        assertTrue(verdictOf(st, "port.8085"), verdictOf(st, "port.8085").startsWith("PASS: Qwen3-Reranker-0.6B-Q8_0.gguf: ranks the near text first (0.910 over 0.040)"));
+        assertEquals("UP", f.health.get(8080));   /* stopped twice to make room (once for a model that then did not fit), started again both times */
+        assertTrue(report, report.contains("removed: 8080 stopped by Core's residency to make room for 8081 (started again)"));
+        assertTrue(report, report.contains("removed: 8080 stopped by Core's residency to make room for 8082 (started again)"));
+        assertFalse(report, report.contains("LEFT BEHIND"));
+    }
+
+    @Test public void theWakeJobsLinesSayWhyAPortDidNotStartAndWhatWasStoppedForIt() {
+        assertArrayEquals(new String[] { "Fit: the model needs about 6400 MB and 4100 MB are free", "8081" }, SelfTest.wakeLines("STOPPED 8081\nNOFIT 6400 4100\n"));
+        assertArrayEquals(new String[] { "the Governor: a game is running", "" }, SelfTest.wakeLines("NOFIT the Governor: a game is running\n"));
+        assertEquals("Fit could not read the free memory", SelfTest.wakeLines("UNKNOWN NO_MEMORY_READING")[0]);
+        assertTrue(SelfTest.wakeLines("TIGHT 5000 5100")[0].startsWith("Fit: it would be tight"));
+        assertArrayEquals(new String[] { "", "" }, SelfTest.wakeLines("starting llama-server on 8080\nSTOPPED x\n"));
+    }
+
+    @Test public void anIndexOfAnotherSizeIsAFail() {
+        Family f = new Family(); f.indexDim = 1024;
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        st.run(SelfTest.Size.QUICK, "");
+        assertTrue(verdictOf(st, "embed.size"), verdictOf(st, "embed.size").startsWith("FAIL: a vector of 4, but Core's index holds vectors of 1024"));
+    }
+
+    @Test public void aTestCardThatCannotBeDeletedIsAFailAndTheReportSaysItIsLeft() {
+        Family f = new Family(); f.delWorks = false;
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        String report = st.run(SelfTest.Size.QUICK, "");
+        assertTrue(verdictOf(st, "know.card"), verdictOf(st, "know.card").startsWith("FAIL: the test card was read back but could not be deleted"));
+        assertTrue(report, report.contains("LEFT BEHIND: a test card selftest.lib/card-"));
+    }
+
+    @Test public void aLowBatteryPausesTheRunAndItGoesOnOnceCharged() {
+        Family f = new Family() {
+            int looks = 0;
+            @Override public SelfTest.Answer core(String what, String... a) {
+                if ("guard".equals(what) && ++looks > 4) battery = looks < 8 ? 15 : 25;
+                return super.core(what, a);
+            }
+        };
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        String report = st.run(SelfTest.Size.QUICK, "");
+        assertTrue(report, report.contains("paused: battery 15 % (under 20 %)"));
+        assertTrue(report, report.contains("went on after"));
+        assertTrue(verdictOf(st, "setup.inventory"), verdictOf(st, "setup.inventory").startsWith("PASS"));
+    }
+
+    @Test public void aHotPhoneThatStaysHotStopsTheRunSafely() {
+        Family f = new Family(); f.thermal = 4;
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        String report = st.run(SelfTest.Size.QUICK, "");
+        assertTrue(report, report.contains("paused: the phone is hot (thermal status 4)") && report.contains("stopped: still the phone is hot"));
+        assertTrue(verdictOf(st, "core.screen"), verdictOf(st, "core.screen").startsWith("SKIPPED: not run: the run stopped while paused"));
+        assertFalse(f.ops.stream().anyMatch(o -> o.startsWith("qa.tap")));
+        assertEquals("qa.key KEYCODE_HOME", f.ops.get(f.ops.size() - 1));
     }
 }

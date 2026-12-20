@@ -95,7 +95,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 - **What is really there**: The report ends with what is on the phone now, read from the phone, and goes to Download/Meridian. (`update/setup`)
 - **Optional tools**: The Coder's optional tools are listed apart and never make a phone "not set up". (`update/setup`)
 - **Safe updates**: An update installs only a newer version and only the bytes that were announced. (`update/release`)
-- **Self-Test**: Meridian opens Chat and Parallel and taps through them by itself, and reports each step as PASS, FAIL or BLOCKED with its evidence; a model may only suggest why a step failed. (`update/setup`, `phone/elevation`)
+- **Self-Test**: Meridian checks the whole family by itself, Quick (about 5 minutes) or Full (about 30): Core's services, every model port (started and stopped again the normal way, with load time, speed and free RAM), the embedding port, a test card, Chat, the Fixer and setup. The report starts with one screen per area (PASS, FAIL, BLOCKED and the slowest steps), keeps the evidence of each failure with secrets masked, says what the run made and removed, and pauses while the battery is low or the phone hot; a model may only suggest why a step failed. (`update/setup`, `phone/elevation`)
 
 ## NullCloud
 

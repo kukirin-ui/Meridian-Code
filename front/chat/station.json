@@ -37,7 +37,6 @@
   "fixer/flow",
   "chat-kit",
   "workspace-selector",
-  "hardware/memory-guard",
   "hardware/task-killer",
   "kernel/clock",
   "kernel/page",

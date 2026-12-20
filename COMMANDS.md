@@ -96,10 +96,16 @@ node -e "const d=process.env.HOME+'/.meridian/state/bench-coder/',f=require('fs'
 
 ## Self-Test
 
-Meridian tests itself on the phone: opens Core's Self-Test question (tap Run); then Core opens Chat and Parallel and taps through them by itself. Pair Core's helper once first, keep the phone unlocked. The report goes to Download/Meridian/selftest-<time>.txt.
+Quick Self-Test (about 5 minutes): every area's most important check. Opens Core's question (tap Run Quick); then Core checks its services, the chat port, the embedding port, a test card, Chat, the Fixer and setup by itself. Pair Core's helper once first, keep the phone unlocked. The report goes to Download/Meridian/selftest-<time>.txt.
 
 ```
-am start -n com.meridian.core/com.meridian.core.CoreActivity -a com.meridian.core.SELFTEST
+am start -n com.meridian.core/com.meridian.core.CoreActivity -a com.meridian.core.SELFTEST --es size quick
+```
+
+Full Self-Test (about 30 minutes): every check, every model port 8080-8085 one at a time (each started and stopped again the normal way). Tap Run Full; keep the phone unlocked and charged above 20 %.
+
+```
+am start -n com.meridian.core/com.meridian.core.CoreActivity -a com.meridian.core.SELFTEST --es size full
 ```
 
 ## Check the code

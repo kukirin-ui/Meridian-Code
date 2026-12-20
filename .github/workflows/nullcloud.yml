@@ -63,6 +63,7 @@ on:
       - 'kernel/bandit/**'
       - 'kernel/clock/**'
       - 'kernel/db/**'
+      - 'kernel/detector/**'
       - 'kernel/health/**'
       - 'kernel/jscompat/**'
       - 'kernel/json/**'

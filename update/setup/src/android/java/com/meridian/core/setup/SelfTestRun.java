@@ -25,7 +25,11 @@ import meridian.update.setup.SelfTest;
 import meridian.update.setup.SetupRecord;
 
 /**
- * Self-Test on the phone (docs/audit/SELFTEST-RECON.md): SelfTest's first scenario, with the phone as its Device.
+ * Self-Test on the phone (docs/audit/SELFTEST-RECON.md): SelfTest's whole-family scenario, Quick or Full, with the phone as
+ * its Device.
+ * - Core's own checks (CLAUDE2-TASKS-8) answer from Core's Java: its services, the Governor, the model ports (started and
+ *   stopped only through Core's wake job and engine/stop-port), the embedding port, a test card in Core's data, setup's
+ *   inventory in Termux.
  * - It taps and reads through Core's helper, Core-only qa.* entries and app.launch (phone/elevation), as Core.
  * - Port state and the chat model come from Core's own records (core/work CorePorts).
  * - It runs on its own thread in Core's process. Core's page pauses its timers while another app is in front, so the
@@ -45,17 +49,18 @@ public final class SelfTestRun {
     public static boolean running() { return RUNNING.get(); }
 
     /** start one run on its own thread; false when one is already running */
-    public static boolean start(Context context) {
+    public static boolean start(Context context) { return start(context, SelfTest.Size.QUICK); }
+    public static boolean start(Context context, final SelfTest.Size size) {
         final Context c = context.getApplicationContext();
         if (!RUNNING.compareAndSet(false, true)) return false;
-        Thread t = new Thread(() -> { try { run(c); } catch (Throwable e) { android.util.Log.w("selftest", "the run threw", e); } finally { RUNNING.set(false); } }, "meridian-selftest");
+        Thread t = new Thread(() -> { try { run(c, size); } catch (Throwable e) { android.util.Log.w("selftest", "the run threw", e); } finally { RUNNING.set(false); } }, "meridian-selftest");
         t.start();
         return true;
     }
 
     static File dir(Context c) { File d = new File(c.getFilesDir(), "selftest"); d.mkdirs(); return d; }
 
-    static void run(final Context c) throws Exception {
+    static void run(final Context c, final SelfTest.Size size) throws Exception {
         final File dir = dir(c);
         final SetupRecord rec = new SetupRecord(dir.toPath());
         final String header = SetupReporter.header(c);
@@ -86,6 +91,10 @@ public final class SelfTestRun {
             }
             public long now() { return System.currentTimeMillis(); }
             public void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
+            public SelfTest.Answer core(String what, String... a) {
+                try { return CoreChecks.answer(c, what, a); }
+                catch (Throwable e) { return new SelfTest.Answer(1, "", e.getClass().getSimpleName() + ": " + e.getMessage()); }
+            }
         };
         SelfTest.Sink sink = new SelfTest.Sink() {
             public void step(long t, String step, SelfTest.Verdict v, String detail) {
@@ -97,7 +106,8 @@ public final class SelfTestRun {
             }
         };
         SelfTest st = new SelfTest(phone, sink, (step, expect, dump, log) -> suggest(phone, step, expect, dump, log));
-        String report = st.run(SelfTest.first(), header);
+        String report = st.run(size, header);
+        for (String line : st.summary().split("\n")) try { CoreJournal.write(c, "selftest", "summary", "", "", line, ""); } catch (Throwable ignored) { }
         String overall = report.contains("\nResult: PASS") ? "PASS" : report.contains("\nResult: FAIL") ? "FAIL" : "BLOCKED";
         rec.event(System.currentTimeMillis(), SelfTest.END, overall, "");
         try (OutputStream o = new FileOutputStream(new File(dir, "report.txt"))) { o.write(report.getBytes(StandardCharsets.UTF_8)); }

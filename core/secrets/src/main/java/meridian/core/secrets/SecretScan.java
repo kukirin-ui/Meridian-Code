@@ -21,6 +21,17 @@ public final class SecretScan {
             COMPILED[i] = Pattern.compile(SecretRules.RULES[i][1], "i".equals(SecretRules.RULES[i][2]) ? Pattern.CASE_INSENSITIVE : 0);
     }
 
+    private static final Pattern KEY_BLOCK = Pattern.compile(SecretRules.KEY_BEGIN + "[\\s\\S]*?(" + SecretRules.KEY_END + "|$)");
+
+    /** s with every secret the family's rules know replaced by <SECRET> (the same rules the page masks with); for text that
+     *  leaves Core in a file a person can share, such as Self-Test's report (screen dumps, app logs) */
+    public static String mask(String s) {
+        if (s == null || s.isEmpty()) return s == null ? "" : s;
+        String out = KEY_BLOCK.matcher(s).replaceAll(java.util.regex.Matcher.quoteReplacement(SecretRules.MARK));
+        for (int i = 0; i < COMPILED.length; i++) out = COMPILED[i].matcher(out).replaceAll(SecretRules.RULES[i][3]);
+        return out;
+    }
+
     /** the kinds of secret in s as "rule xN", never the values; empty when there is none (a masked <SECRET> is none) */
     public static List<String> scan(String s) {
         List<String> out = new ArrayList<>();

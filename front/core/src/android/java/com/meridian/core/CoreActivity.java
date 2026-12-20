@@ -137,17 +137,22 @@ public class CoreActivity extends Activity {
     static final String SELFTEST = "com.meridian.core.SELFTEST";
     private void selfTestAsk(Intent i) {
         if (i == null || !SELFTEST.equals(i.getAction())) return;
+        String asked = i.getStringExtra("size");   /* the Termux line's quick or full; none: the owner picks here */
         setIntent(new Intent(this, CoreActivity.class));   /* asked once: turning the phone does not ask again */
         if (com.meridian.core.setup.SelfTestRun.running()) { android.widget.Toast.makeText(this, "Self-Test is already running.", android.widget.Toast.LENGTH_LONG).show(); return; }
-        new android.app.AlertDialog.Builder(this)
+        android.app.AlertDialog.Builder q = new android.app.AlertDialog.Builder(this)
             .setTitle("Run Self-Test?")
-            .setMessage("Core will open Chat (ask 2+2) and Parallel (Diagnose one fixed error) and tap them by itself for a few minutes; keep the phone unlocked and do not touch it.")
-            .setNegativeButton("Not now", null)
-            .setPositiveButton("Run", (d, w) -> {
-                boolean started = com.meridian.core.setup.SelfTestRun.start(this);
-                android.widget.Toast.makeText(this, started ? "Self-Test started." : "Self-Test is already running.", android.widget.Toast.LENGTH_LONG).show();
-            })
-            .show();
+            .setMessage("Core checks every app by itself (Quick about 5 min, Full about 30 min); keep the phone unlocked and do not touch it.")
+            .setNegativeButton("Not now", null);
+        if ("full".equalsIgnoreCase(asked)) q.setPositiveButton("Run Full", (d, w) -> selfTestStart(meridian.update.setup.SelfTest.Size.FULL));
+        else if ("quick".equalsIgnoreCase(asked)) q.setPositiveButton("Run Quick", (d, w) -> selfTestStart(meridian.update.setup.SelfTest.Size.QUICK));
+        else q.setNeutralButton("Full", (d, w) -> selfTestStart(meridian.update.setup.SelfTest.Size.FULL))
+              .setPositiveButton("Quick", (d, w) -> selfTestStart(meridian.update.setup.SelfTest.Size.QUICK));
+        q.show();
+    }
+    private void selfTestStart(meridian.update.setup.SelfTest.Size size) {
+        boolean started = com.meridian.core.setup.SelfTestRun.start(this, size);
+        android.widget.Toast.makeText(this, started ? "Self-Test (" + size.name().toLowerCase(java.util.Locale.ROOT) + ") started." : "Self-Test is already running.", android.widget.Toast.LENGTH_LONG).show();
     }
 
     /* Lifecycle callbacks must not crash if the bounded maintenance lane is already full. */

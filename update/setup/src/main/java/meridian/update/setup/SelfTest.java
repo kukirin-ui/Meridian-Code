@@ -48,6 +48,24 @@ public final class SelfTest {
         String chatModel();
         long now();
         void sleep(long ms);
+        /**
+         * One of Core's own answers, no screen (CLAUDE2-TASKS-8): key=value lines in out, exit 0 when Core could answer.
+         * - guard: BATTERY (percent, -1 unknown), THERMAL (PowerManager's status, -1 unknown), TEMP (battery degrees C)
+         * - services: one line per Core service, "UP name" or "DOWN name"; governor: Governor's state in one line (STATE)
+         * - mem: AVAIL_MB, Core's own reading of the phone's free memory
+         * - port.info PORT: MODEL (empty: no model set), FILE (1 when the model file is in Termux), KIND (chat, embed or
+         *   rerank), HEALTH (UP, LOADING, BUSY, DOWN)
+         * - port.start PORT: started the normal way (Core's wake job: residency, Fit, the Governor), waited for:
+         *   STATE up, refused (WHY: Fit's or the Governor's verdict) or failed (WHY); MS the load time; EVICTED the ports
+         *   residency stopped to make room (comma-separated; wakeLines reads them from the job's output)
+         * - port.rerank PORT QUERY DOC1 DOC2: SCORES, the two documents' scores
+         * - port.ask PORT TEXT: TEXT the answer, TOKENS, MS; port.embed PORT TEXT: DIM and VEC (comma-separated)
+         * - port.stop PORT: stopped the normal way (engine/stop-port)
+         * - embed.expect: EXPECT, the vector size Core's search index holds (0: not known)
+         * - ns.put NS KEY VALUE, ns.get NS KEY (VALUE, empty when missing), ns.del NS KEY: Core's data namespaces
+         * - inventory: one line per part setup installs, "id TAB state TAB words" (state ok when it is in place)
+         */
+        default Answer core(String what, String... args) { return new Answer(127, "", "Core does not answer " + what + " here"); }
     }
 
     /** Where each step goes as it ends. */
@@ -140,7 +158,10 @@ public final class SelfTest {
     /** One step: what it does (kind and its values), what must be true after it, how long it may wait. */
     public static final class Step {
         public final String name, kind, expect; public final String[] values; public final long waitMs;
+        /** true: part of the Quick run too (the area's most important check and the steps it needs) */
+        public boolean quick;
         Step(String name, String kind, String expect, long waitMs, String... values) { this.name = name; this.kind = kind; this.expect = expect; this.waitMs = waitMs; this.values = values; }
+        Step quick() { quick = true; return this; }
     }
     /** A part of a scenario: its app (for its log lines) and its steps; a BLOCKED part is skipped, the run goes on. */
     public static final class Part {
@@ -152,6 +173,58 @@ public final class SelfTest {
     /** the Fixer's fixed broken input: one line, the error a Python file printed */
     public static final String BROKEN = "NameError: name undefined_total is not defined";
     public static final int[] PORTS = { 8080, 8081, 8082, 8083, 8084, 8085 };
+
+    /* ------------------------------------------------------------------ the whole family (CLAUDE2-TASKS-8) */
+
+    /** Quick: every area's one most important check (about 5 minutes). Full: every check (about 30 minutes). */
+    public enum Size { QUICK, FULL;
+        public static Size of(String s) { return "full".equalsIgnoreCase(s == null ? "" : s.trim()) ? FULL : QUICK; }
+    }
+    /** the tiny fixed prompt every chat port answers, and what its answer must contain */
+    public static final String PROMPT = "Reply with the single word OK.", PROMPT_OK = "(?i)\\bok\\b";
+    /** the embedding checks: one known sentence; two near ones and a far one */
+    public static final String NEAR_A = "How do I restart the Wi-Fi on my phone?", NEAR_B = "How can I turn my phone's Wi-Fi off and on again?",
+        FAR = "Tomatoes need full sun and regular watering.";
+    /** the test namespace: everything the run writes to Core's data goes here and is deleted again */
+    public static final String TEST_NS = "selftest.lib";
+    public static final int EMBED_PORT = 8084;
+    /** the run pauses below this battery level, or when Core reads the phone as hot */
+    public static final int LOW_BATTERY = 20, HOT_THERMAL = 3;   /* PowerManager.THERMAL_STATUS_SEVERE */
+    public static final double HOT_C = 45.0;
+    static final long PAUSE_POLL_MS = 30_000, PAUSE_MAX_MS = 10 * 60_000;
+
+    /** The run for one size. A step marked quick runs in both; the rest only in Full. */
+    public static List<Part> scenario(Size size) {
+        List<Part> all = new ArrayList<>(Arrays.asList(
+            new Part("Core", "com.meridian.core",
+                new Step("core.helper", "helper", "Core's helper is running", 0).quick(),
+                new Step("core.screen", "screen", "the screen is on and unlocked", 0).quick(),
+                new Step("core.services", "services", "Core's services are up", 0).quick(),
+                new Step("core.governor", "governor", "the Governor's state reads", 0),
+                new Step("core.ports", "ports", "Core knows the state of each model port", 0)),
+            new Part("Ports", "com.meridian.core",
+                new Step("port.8080", "port", "8080's model answers a tiny prompt (started and stopped again the normal way)", 0, "8080").quick(),
+                new Step("port.8081", "port", "8081's model answers (or Fit says it does not fit)", 0, "8081"),
+                new Step("port.8082", "port", "8082's model answers (or Fit says it does not fit)", 0, "8082"),
+                new Step("port.8083", "port", "8083's model answers (or Fit says it does not fit)", 0, "8083"),
+                new Step("port.8084", "port", "8084's model gives a vector (or Fit says it does not fit)", 0, "8084"),
+                new Step("port.8085", "port", "8085's model answers (or Fit says it does not fit)", 0, "8085")),
+            new Part("Embedding", "com.meridian.core",
+                new Step("embed.size", "embedSize", "one known sentence gives a vector of the size Core's index holds", 0, String.valueOf(EMBED_PORT)).quick(),
+                new Step("embed.near", "embedNear", "two near sentences are nearer than a far one", 0, String.valueOf(EMBED_PORT))),
+            new Part("Knowledge", "com.meridian.core",
+                new Step("know.card", "nsCard", "a test card is written to " + TEST_NS + ", read back and deleted", 0).quick())));
+        for (Part p : first()) if (!p.name.equals("Core")) { for (Step s : p.steps) s.quick(); all.add(p); }
+        all.add(new Part("Setup", "com.meridian.core",
+            new Step("setup.inventory", "inventory", "every part setup installs is in place in Termux", 0).quick()));
+        if (size == Size.FULL) return all;
+        List<Part> out = new ArrayList<>();
+        for (Part p : all) {
+            List<Step> q = new ArrayList<>(); for (Step s : p.steps) if (s.quick) q.add(s);
+            if (!q.isEmpty()) out.add(new Part(p.name, p.pkg, q.toArray(new Step[0])));
+        }
+        return out;
+    }
 
     /** The first scenario: Core and its ports; Chat answers 2+2; Parallel's Fixer diagnoses a fixed error. */
     public static List<Part> first() {
@@ -180,13 +253,16 @@ public final class SelfTest {
 
     /** What one step ended with. */
     public static final class Result {
-        public final String step, expect; public final Verdict verdict; public final String detail; public final long tookMs;
-        Result(String step, String expect, Verdict verdict, String detail, long tookMs) { this.step = step; this.expect = expect; this.verdict = verdict; this.detail = detail; this.tookMs = tookMs; }
+        public final String area, step, expect; public final Verdict verdict; public final String detail; public final long tookMs;
+        Result(String area, String step, String expect, Verdict verdict, String detail, long tookMs) { this.area = area; this.step = step; this.expect = expect; this.verdict = verdict; this.detail = detail; this.tookMs = tookMs; }
     }
 
     private final Device d; private final Sink sink; private final Advisor advisor;
     private final List<Result> results = new ArrayList<>();
     private final List<String> evidence = new ArrayList<>();
+    /** what the run made (a started model, a test card) and what it removed again; the report says both */
+    private final List<String> made = new ArrayList<>(), removed = new ArrayList<>(), pauses = new ArrayList<>();
+    private String size = "";
     private Set<String> before = Collections.emptySet();
     private long started;
     static final long POLL_MS = 1500;
@@ -196,38 +272,77 @@ public final class SelfTest {
 
     public List<Result> results() { return Collections.unmodifiableList(results); }
 
-    /** Runs the parts in order and returns the report. */
+    /** Runs one size of the whole-family scenario and returns the report. */
+    public String run(Size sz, String header) { size = sz == Size.FULL ? "Full" : "Quick"; return run(scenario(sz), header); }
+
+    /**
+     * Runs the parts in order and returns the report.
+     * - A FAIL keeps its evidence and ends its own part; the phone goes HOME and the next part runs.
+     * - A BLOCKED part is skipped; Core's part blocked or failed (no helper, the screen locked) ends the run.
+     * - Before each step the guard reads the battery and the heat: the run pauses while either is out of bounds, and stops
+     *   when that lasts longer than PAUSE_MAX_MS.
+     */
     public String run(List<Part> parts, String header) {
         started = d.now();
-        boolean stop = false;
+        String stop = null;
         try {
             for (Part p : parts) {
-                if (stop) { for (Step s : p.steps) keep(s, Verdict.SKIPPED, "not run: the run stopped earlier", 0); continue; }
-                boolean skipRest = false;
+                if (stop != null) { for (Step s : p.steps) keep(p, s, Verdict.SKIPPED, stop, 0); continue; }
+                String skipRest = null;
                 for (Step s : p.steps) {
-                    if (stop || skipRest) { keep(s, Verdict.SKIPPED, stop ? "not run: the run stopped earlier" : "not run: this part is blocked", 0); continue; }
+                    if (stop == null && skipRest == null && !"helper".equals(s.kind)) { String why = guard(); if (why != null) stop = "not run: the run stopped while paused (" + why + ")"; }
+                    if (stop != null || skipRest != null) { keep(p, s, Verdict.SKIPPED, stop != null ? stop : skipRest, 0); continue; }
                     long t0 = d.now();
                     String[] o;
                     try { o = act(s); } catch (RuntimeException e) { o = new String[] { "FAIL", "the step threw " + e.getClass().getSimpleName() + ": " + e.getMessage() }; }
                     Verdict v = Verdict.valueOf(o[0]);
-                    keep(s, v, o[1], d.now() - t0);
-                    if (v == Verdict.FAIL) { collect(s, p, true); stop = true; }
-                    else if (v == Verdict.BLOCKED) {
+                    keep(p, s, v, o[1], d.now() - t0);
+                    if (v == Verdict.FAIL && ALONE.contains(s.kind)) collect(s, p, true);   /* a check that stands alone: the next one still runs */
+                    else if (v == Verdict.FAIL) {
+                        collect(s, p, true);
+                        if (p.name.equals("Core")) stop = "not run: the run stopped earlier"; else { skipRest = "not run: an earlier step of " + p.name + " failed"; home(); }
+                    } else if (v == Verdict.BLOCKED && !ALONE.contains(s.kind)) {
                         /* a page step blocked because the dump shows nothing inside the page: its dump, screenshot and log
                            are kept too, so the report proves what uiautomator saw (no model is asked: nothing failed) */
                         if (PAGE_STEPS.contains(s.kind)) collect(s, p, false);
-                        if (p.name.equals("Core")) stop = true; else skipRest = true;
+                        if (p.name.equals("Core")) stop = "not run: the run stopped earlier"; else skipRest = "not run: this part is blocked";
                     }
                 }
             }
         } finally {
-            if (d.helper()) d.op("qa.key", "KEYCODE_HOME");   /* the safe end: the phone is left on its home screen */
+            home();   /* the safe end: the phone is left on its home screen */
         }
         return report(header);
     }
 
-    private void keep(Step s, Verdict v, String detail, long took) {
-        results.add(new Result(s.name, s.expect, v, detail, took));
+    private void home() { if (d.helper()) d.op("qa.key", "KEYCODE_HOME"); }
+
+    /** null when the phone may go on; else waits (pausing, said in the record) and gives the reason once the wait ran out */
+    private String guard() {
+        String why = tooLowOrHot(), first = why;
+        if (why == null) return null;
+        long t0 = d.now();
+        pauses.add(stampTime(t0) + " paused: " + why);
+        sink.evidence(t0, "selftest.pause", "paused", why);
+        while (why != null && d.now() - t0 < PAUSE_MAX_MS) { d.sleep(PAUSE_POLL_MS); why = tooLowOrHot(); }
+        if (why != null) { pauses.add(stampTime(d.now()) + " stopped: still " + why + " after " + secs(d.now() - t0)); return why; }
+        pauses.add(stampTime(d.now()) + " went on after " + secs(d.now() - t0) + " (was: " + first + ")");
+        return null;
+    }
+    /** the battery under LOW_BATTERY %, or the phone hot by Core's own reading (thermal status, battery temperature) */
+    String tooLowOrHot() {
+        Answer g = d.core("guard");
+        if (!g.ok()) return null;   /* Core gave no reading: the run goes on, the report has no pause */
+        int bat = num(field(g.out, "BATTERY"), -1), th = num(field(g.out, "THERMAL"), -1);
+        double t = dec(field(g.out, "TEMP"), 0);
+        if (bat >= 0 && bat < LOW_BATTERY) return "battery " + bat + " % (under " + LOW_BATTERY + " %)";
+        if (th >= HOT_THERMAL) return "the phone is hot (thermal status " + th + ")";
+        if (t >= HOT_C) return "the phone is hot (battery " + t + " °C)";
+        return null;
+    }
+
+    private void keep(Part p, Step s, Verdict v, String detail, long took) {
+        results.add(new Result(p.name, s.name, s.expect, v, detail, took));
         sink.step(d.now(), s.name, v, detail);
     }
 
@@ -294,9 +409,180 @@ public final class SelfTest {
                     d.sleep(POLL_MS);
                 }
             }
+            case "services": {
+                Answer a = d.core("services");
+                if (!a.ok()) return fail("Core could not list its services: " + tail(a.err, 200));
+                List<String> up = new ArrayList<>(), down = new ArrayList<>();
+                for (String l : a.out.split("\n")) { l = l.trim(); if (l.startsWith("UP ")) up.add(l.substring(3)); else if (l.startsWith("DOWN ")) down.add(l.substring(5)); }
+                if (up.isEmpty() && down.isEmpty()) return fail("Core listed no services");
+                return down.isEmpty() ? ok("up: " + String.join(", ", up)) : fail("down: " + String.join(", ", down) + (up.isEmpty() ? "" : "; up: " + String.join(", ", up)));
+            }
+            case "governor": {
+                Answer a = d.core("governor");
+                String st = field(a.out, "STATE");
+                return a.ok() && !st.isEmpty() ? ok(tail(st, 300)) : fail("the Governor's state did not read: " + tail(a.err.isEmpty() ? a.out : a.err, 200));
+            }
+            case "port": return port(Integer.parseInt(s.values[0]));
+            case "embedSize": return embedSize(Integer.parseInt(s.values[0]));
+            case "embedNear": return embedNear(Integer.parseInt(s.values[0]));
+            case "nsCard": return nsCard();
+            case "inventory": return inventory();
             default: return fail("unknown step kind " + s.kind);
         }
     }
+
+    /* ------------------------------------------------------------------ Core's own checks (no screen) */
+
+    /** one model port: health, or started the normal way; a tiny fixed prompt (a vector on an embedding port); load time,
+        tokens per second, free RAM before and after; stopped again when the run started it */
+    private String[] port(int port) {
+        Answer info = d.core("port.info", String.valueOf(port));
+        if (!info.ok()) return fail("Core could not read port " + port + ": " + tail(info.err, 200));
+        String model = field(info.out, "MODEL"), kind = field(info.out, "KIND"); boolean embed = "embed".equals(kind);
+        if (model.isEmpty()) return skipped("no model is set for " + port + ", so there is nothing to test");
+        if ("0".equals(field(info.out, "FILE"))) return blocked(model + " is not in Termux's models folder. To unblock: download it in Core › Models, then run again.");
+        long before = num(field(d.core("mem").out, "AVAIL_MB"), -1);
+        Up up = up(port, field(info.out, "HEALTH"));
+        if (up.verdict != null) { down(port, up); return up.verdict; }
+        String[] v;
+        try {
+            if ("rerank".equals(kind)) {
+                double[] sc = vec("VEC=" + field(d.core("port.rerank", String.valueOf(port), NEAR_A, NEAR_B, FAR).out, "SCORES"));
+                v = sc.length == 2 && sc[0] > sc[1] ? ok(model + String.format(Locale.ROOT, ": ranks the near text first (%.3f over %.3f)", sc[0], sc[1]))
+                    : fail(model + " did not rank the near text first: " + Arrays.toString(sc));
+            } else if (embed) {
+                Answer e = d.core("port.embed", String.valueOf(port), NEAR_A);
+                int dim = vec(e.out).length;
+                v = e.ok() && dim > 0 ? ok(model + ": a vector of " + dim) : fail(model + " gave no vector: " + tail(e.err.isEmpty() ? e.out : e.err, 200));
+            } else {
+                Answer a = d.core("port.ask", String.valueOf(port), PROMPT);
+                String text = field(a.out, "TEXT"); long toks = num(field(a.out, "TOKENS"), 0), ms = num(field(a.out, "MS"), 0);
+                String speed = toks > 0 && ms > 0 ? String.format(Locale.ROOT, ", %.1f tokens/s", toks * 1000.0 / ms) : "";
+                v = !a.ok() ? fail(model + " did not answer: " + tail(a.err, 200))
+                    : Pattern.compile(PROMPT_OK).matcher(text).find() ? ok(model + " answered \"" + tail(text, 60) + "\"" + speed)
+                    : fail(model + " answered without OK: \"" + tail(text, 120) + "\"");
+            }
+            long after = num(field(d.core("mem").out, "AVAIL_MB"), -1);
+            String extra = (up.loadMs > 0 ? ", loaded in " + secs(up.loadMs) : ", it was already running") + (before >= 0 && after >= 0 ? ", free RAM " + before + " → " + after + " MB" : "");
+            v = new String[] { v[0], v[1] + extra };
+        } finally { down(port, up); }
+        return up.started && v[0].equals("PASS") ? new String[] { v[0], v[1] + ", stopped again" } : v;
+    }
+
+    /** a port the step needs: up already, or started now (and then stopped again by down) */
+    private static final class Up { String[] verdict; boolean started; long loadMs; final List<String> evicted = new ArrayList<>(); }
+    private Up up(int port, String health) {
+        Up u = new Up();
+        if ("UP".equals(health) || "BUSY".equals(health)) return u;
+        long t0 = d.now();
+        Answer st = d.core("port.start", String.valueOf(port));
+        String state = field(st.out, "STATE"), why = field(st.out, "WHY");
+        for (String e : field(st.out, "EVICTED").split(",")) if (!e.trim().isEmpty()) {
+            u.evicted.add(e.trim()); made(e.trim() + " stopped by Core's residency to make room for " + port);
+        }
+        if ("refused".equals(state)) {
+            u.verdict = blocked("it does not fit now: " + (why.isEmpty() ? "Fit said no" : why) + ". To unblock: close other apps, or choose a smaller model for " + port + " in Core › Models.");
+            return u;
+        }
+        if (!"up".equals(state)) {
+            d.core("port.stop", String.valueOf(port));   /* whatever it left half-started is stopped the normal way */
+            u.verdict = fail("it did not start: " + tail(why.isEmpty() ? st.err + " " + st.out : why, 200));
+            return u;
+        }
+        u.started = true; u.loadMs = num(field(st.out, "MS"), d.now() - t0);
+        made("the model on " + port + " (started by the run)");
+        return u;
+    }
+    private void down(int port, Up u) {
+        if (u.started) { Answer a = d.core("port.stop", String.valueOf(port)); if (a.ok()) removed("the model on " + port + " (stopped again)"); }
+        for (String e : u.evicted) {   /* what residency stopped for this port is started again: the phone is left as it was */
+            Answer a = d.core("port.start", e);
+            if ("up".equals(field(a.out, "STATE"))) removed(e + " stopped by Core's residency to make room for " + port + " (started again)");
+        }
+    }
+
+    /**
+     * The wake job's output (engine/residency-manager wakeScript, WorkService.wakeScript): {why it did not start, or "";
+     * the ports residency stopped to make room, comma-separated}.
+     */
+    public static String[] wakeLines(String text) {
+        String why = ""; List<String> stopped = new ArrayList<>();
+        for (String l : (text == null ? "" : text).split("\n")) {
+            String[] f = l.trim().split("\\s+");
+            if (f.length == 0) continue;
+            if (l.trim().startsWith("NOFIT the Governor:")) why = "the Governor: " + l.trim().substring("NOFIT the Governor:".length()).trim();
+            else if ("NOFIT".equals(f[0]) && f.length >= 3) why = "Fit: the model needs about " + f[1] + " MB and " + f[2] + " MB are free";
+            else if ("TIGHT".equals(f[0]) && f.length >= 3) why = "Fit: it would be tight (needs about " + f[1] + " MB, " + f[2] + " MB free) and tight starts are off";
+            else if ("UNKNOWN".equals(f[0])) why = "Fit could not read the free memory";
+            else if ("STOPPED".equals(f[0]) && f.length >= 2 && f[1].matches("\\d{4,5}")) stopped.add(f[1]);
+        }
+        return new String[] { why, String.join(",", stopped) };
+    }
+
+    private String[] embedSize(int port) {
+        Answer info = d.core("port.info", String.valueOf(port));
+        if (field(info.out, "MODEL").isEmpty()) return blocked("no embedding model is set for " + port + ". Add one in Core › Models, then run again.");
+        Up up = up(port, field(info.out, "HEALTH"));
+        if (up.verdict != null) { down(port, up); return up.verdict; }
+        try {
+            int a = vec(d.core("port.embed", String.valueOf(port), NEAR_A).out).length, b = vec(d.core("port.embed", String.valueOf(port), FAR).out).length;
+            int want = num(field(d.core("embed.expect").out, "EXPECT"), 0);
+            if (a == 0) return fail("the known sentence gave no vector");
+            if (a != b) return fail("two sentences gave vectors of different sizes: " + a + " and " + b);
+            if (want > 0 && a != want) return fail("a vector of " + a + ", but Core's index holds vectors of " + want + ": the index and the model do not match");
+            return ok("a vector of " + a + (want > 0 ? ", the size Core's index holds" : "; Core's index gave no size, so only checked that every sentence gives the same size"));
+        } finally { down(port, up); }
+    }
+
+    private String[] embedNear(int port) {
+        Answer info = d.core("port.info", String.valueOf(port));
+        if (field(info.out, "MODEL").isEmpty()) return blocked("no embedding model is set for " + port + ". Add one in Core › Models, then run again.");
+        Up up = up(port, field(info.out, "HEALTH"));
+        if (up.verdict != null) { down(port, up); return up.verdict; }
+        try {
+            double[] a = vec(d.core("port.embed", String.valueOf(port), NEAR_A).out), b = vec(d.core("port.embed", String.valueOf(port), NEAR_B).out), c = vec(d.core("port.embed", String.valueOf(port), FAR).out);
+            if (a.length == 0 || a.length != b.length || a.length != c.length) return fail("the three sentences did not all give vectors of one size");
+            double near = cosine(a, b), far = cosine(a, c);
+            String nums = String.format(Locale.ROOT, "near %.3f, far %.3f", near, far);
+            return near > far ? ok(nums) : fail("the far sentence is as near or nearer: " + nums);
+        } finally { down(port, up); }
+    }
+
+    /** a test card through Core's data API: written, read back, deleted, and checked gone */
+    private String[] nsCard() {
+        String key = "card-" + stamp(started), value = "{\"title\":\"Self-Test card\",\"body\":\"Written by Self-Test at " + stamp(started) + "; deleted at once.\"}";
+        Answer w = d.core("ns.put", TEST_NS, key, value);
+        if (!w.ok()) return fail("the test card was not written: " + tail(w.err, 200));
+        made("a test card " + TEST_NS + "/" + key);
+        try {
+            String back = field(d.core("ns.get", TEST_NS, key).out, "VALUE");
+            if (!value.equals(back)) return fail("the card read back differs: " + tail(back, 200));
+        } finally {
+            Answer del = d.core("ns.del", TEST_NS, key);
+            if (del.ok() && field(d.core("ns.get", TEST_NS, key).out, "VALUE").isEmpty()) removed("the test card " + TEST_NS + "/" + key + " (deleted, checked gone)");
+        }
+        return removed.contains("the test card " + TEST_NS + "/" + key + " (deleted, checked gone)") ? ok("written, read back the same, deleted and checked gone")
+            : fail("the test card was read back but could not be deleted: " + TEST_NS + "/" + key + " is left");
+    }
+
+    /** setup's inventory, read by Core in Termux (the check changes nothing) */
+    private String[] inventory() {
+        Answer a = d.core("inventory");
+        if (!a.ok()) return blocked("Termux did not answer setup's check: " + tail(a.err, 200) + ". To unblock: open Termux once and allow Core to run commands in it (Core › Setup).");
+        List<String> ok = new ArrayList<>(), bad = new ArrayList<>();
+        for (String l : a.out.split("\n")) {
+            String[] f = l.split("\t", -1);
+            if (f.length < 2 || f[0].trim().isEmpty()) continue;
+            if ("ok".equals(f[1].trim())) ok.add(f[0].trim()); else bad.add(f[0].trim() + " " + f[1].trim() + (f.length > 2 && !f[2].trim().isEmpty() ? " (" + f[2].trim() + ")" : ""));
+        }
+        whatIsOn = ok.size() + " in place: " + String.join(", ", ok) + (bad.isEmpty() ? "" : "\n  not in place: " + String.join("; ", bad));
+        if (ok.isEmpty() && bad.isEmpty()) return fail("setup's check listed nothing");
+        return bad.isEmpty() ? ok(ok.size() + " parts in place") : fail(bad.size() + " not in place: " + String.join("; ", bad));
+    }
+    private String whatIsOn = "";
+
+    private void made(String what) { made.add(what); }
+    private void removed(String what) { removed.add(what); }
 
     private static final class Look { List<Node> nodes = Collections.emptyList(); Node node; String blocked; }
     private Look look(long waitMs, String... wanted) {
@@ -312,6 +598,8 @@ public final class SelfTest {
 
     private String dump() { Answer a = d.op("qa.dump"); return a.ok() ? a.out : ""; }
 
+    /** checks that stand alone: one blocked or failed does not skip the others of its part (each port, each embedding check) */
+    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "governor", "ports", "port", "embedSize", "embedNear", "nsCard", "inventory"));
     static final Set<String> PAGE_STEPS = new LinkedHashSet<>(Arrays.asList("tap", "tapIf", "send", "answer", "wait"));
 
     /** a step's evidence, before anything else changes the screen: the dump, a screenshot, the app's log, then (after a
@@ -328,7 +616,12 @@ public final class SelfTest {
             if (why != null && !why.trim().isEmpty()) note(s.name, "suggestion from Core's model (not a verdict)", why.trim());
         }
     }
-    private void note(String step, String what, String text) { evidence.add(step + ": " + what + "\n" + indent(text)); sink.evidence(d.now(), step, what, text); }
+    /** evidence leaves Core in a file a person can share: every secret the family's rules know is masked first
+        (docs/audit/SELFTEST-SECURITY.md finding 3) */
+    private void note(String step, String what, String text) {
+        String t = meridian.core.secrets.SecretScan.mask(text);
+        evidence.add(step + ": " + what + "\n" + indent(t)); sink.evidence(d.now(), step, what, t);
+    }
 
     /* ------------------------------------------------------------------ the report */
 
@@ -336,15 +629,61 @@ public final class SelfTest {
         Result stopAt = null;   /* the first FAIL, else the first BLOCKED */
         for (Result r : results) if (r.verdict == Verdict.FAIL) { stopAt = r; break; }
         if (stopAt == null) for (Result r : results) if (r.verdict == Verdict.BLOCKED) { stopAt = r; break; }
-        StringBuilder b = new StringBuilder("Meridian self-test report\n");
+        StringBuilder b = new StringBuilder("Meridian self-test report" + (size.isEmpty() ? "" : " (" + size + ")") + "\n");
         if (header != null && !header.isEmpty()) b.append(header).append('\n');
         b.append("Started ").append(Instant.ofEpochMilli(started)).append(", took ").append(secs(d.now() - started)).append('\n');
-        b.append("Result: ").append(stopAt == null ? "PASS" : stopAt.verdict + " at " + stopAt.step + ": " + stopAt.detail).append("\n\nSteps\n");
-        for (Result r : results)
-            b.append(String.format(Locale.ROOT, "  %-8s %-13s %7s  %s: %s%n", r.verdict, r.step, secs(r.tookMs), r.expect, r.detail));
+        b.append("Result: ").append(stopAt == null ? "PASS" : stopAt.verdict + " at " + stopAt.step + ": " + stopAt.detail).append("\n\n");
+        b.append(summary());
+        if (!pauses.isEmpty()) { b.append("\nPauses\n"); for (String p : pauses) b.append("  ").append(p).append('\n'); }
+        b.append("\nSteps\n");
+        String area = null;
+        for (Result r : results) {
+            if (!r.area.equals(area)) { area = r.area; b.append("  ").append(area).append('\n'); }
+            b.append(String.format(Locale.ROOT, "    %-8s %-16s %7s  %s: %s%n", r.verdict, r.step, secs(r.tookMs), r.expect, r.detail));
+        }
+        if (!whatIsOn.isEmpty()) b.append("\nWhat is on the phone (setup's inventory)\n  ").append(whatIsOn).append('\n');
+        b.append("\nMade and removed by the run\n");
+        if (made.isEmpty()) b.append("  nothing was made\n");
+        for (String m : made) b.append("  made: ").append(m).append('\n');
+        for (String r : removed) b.append("  removed: ").append(r).append('\n');
+        for (String l : left()) b.append("  LEFT BEHIND: ").append(l).append('\n');
         b.append("\nEvidence\n");
         if (evidence.isEmpty()) b.append("  none (nothing failed)\n"); else for (String e : evidence) b.append("  ").append(e).append('\n');
         return b.toString();
+    }
+
+    /** the one-screen summary: per area its counts, then the slowest steps; the same lines go to Core's journal */
+    public String summary() {
+        StringBuilder b = new StringBuilder("Summary\n");
+        java.util.Map<String, int[]> per = new java.util.LinkedHashMap<>();
+        for (Result r : results) per.computeIfAbsent(r.area, k -> new int[4])[r.verdict.ordinal()]++;
+        for (java.util.Map.Entry<String, int[]> e : per.entrySet()) {
+            int[] n = e.getValue();
+            b.append(String.format(Locale.ROOT, "  %-10s %s  pass %d, fail %d, blocked %d%s%n", e.getKey(), n[1] > 0 ? "FAIL   " : n[2] > 0 ? "BLOCKED" : n[0] > 0 ? "PASS   " : "SKIPPED",
+                n[0], n[1], n[2], n[3] > 0 ? ", not run " + n[3] : ""));
+        }
+        List<Result> slow = new ArrayList<>(results);
+        slow.removeIf(r -> r.tookMs <= 0);
+        slow.sort((x, y) -> Long.compare(y.tookMs, x.tookMs));
+        if (!slow.isEmpty()) {
+            b.append("Slowest steps\n");
+            for (Result r : slow.subList(0, Math.min(5, slow.size()))) b.append(String.format(Locale.ROOT, "  %-16s %7s  %s%n", r.step, secs(r.tookMs), r.verdict));
+        }
+        List<String> left = left();
+        b.append(left.isEmpty() ? (made.isEmpty() ? "Nothing was made, nothing is left behind.\n" : "Everything the run made was removed again.\n") : "LEFT BEHIND: " + String.join("; ", left) + "\n");
+        return b.toString();
+    }
+
+    /** made and not removed: each removed line names what it removed the same way it was made, up to the bracket */
+    List<String> left() {
+        List<String> out = new ArrayList<>();
+        for (String m : made) {
+            String what = m.replaceAll(" \\(.*\\)$", "").replace("a test card ", "the test card ");
+            boolean gone = false;
+            for (String r : removed) if (r.replaceAll(" \\(.*\\)$", "").equals(what)) { gone = true; break; }
+            if (!gone) out.add(m);
+        }
+        return out;
     }
 
     /** true when the record's last run has a start and no end: Core died in the middle of it */
@@ -366,6 +705,26 @@ public final class SelfTest {
     private static String[] ok(String d) { return new String[] { "PASS", d }; }
     private static String[] fail(String d) { return new String[] { "FAIL", d }; }
     private static String[] blocked(String d) { return new String[] { "BLOCKED", d }; }
+    private static String[] skipped(String d) { return new String[] { "SKIPPED", d }; }
+    static int num(String s, int dflt) { try { return Integer.parseInt(s.trim()); } catch (RuntimeException e) { return dflt; } }
+    static long num(String s, long dflt) { try { return Long.parseLong(s.trim()); } catch (RuntimeException e) { return dflt; } }
+    static double dec(String s, double dflt) { try { return Double.parseDouble(s.trim()); } catch (RuntimeException e) { return dflt; } }
+    /** VEC=0.1,0.2,... from an answer; empty when there is none */
+    static double[] vec(String out) {
+        String v = field(out, "VEC");
+        if (v.isEmpty()) return new double[0];
+        String[] p = v.split(",");
+        double[] r = new double[p.length];
+        try { for (int i = 0; i < p.length; i++) r[i] = Double.parseDouble(p[i].trim()); } catch (RuntimeException e) { return new double[0]; }
+        return r;
+    }
+    static double cosine(double[] a, double[] b) {
+        double ab = 0, aa = 0, bb = 0;
+        for (int i = 0; i < a.length; i++) { ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; }
+        return aa == 0 || bb == 0 ? 0 : ab / Math.sqrt(aa * bb);
+    }
+    /** HH:mm:ss UTC, for the pause lines */
+    static String stampTime(long t) { return Instant.ofEpochMilli(t).toString().substring(11, 19); }
     static String field(String out, String key) {
         for (String l : out.split("\n")) if (l.startsWith(key + "=")) return l.substring(key.length() + 1).trim();
         return "";

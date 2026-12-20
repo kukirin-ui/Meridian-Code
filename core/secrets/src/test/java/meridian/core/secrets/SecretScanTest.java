@@ -53,4 +53,15 @@ public class SecretScanTest {
         Map<String, Object> top = new LinkedHashMap<>(); top.put("deep", deep);
         assertFalse(SecretScan.scanValues(top).isEmpty());
     }
+
+    /* mask: the same rules replace the values, so a text that leaves Core (Self-Test's report) carries none */
+    @Test public void maskReplacesEveryKnownSecretAndKeepsTheRest() {
+        String in = "E chromium: Authorization: Bearer abcdef123456 at https://user:pw123@host/x; api_key=QWERTY987654 " + SK
+            + "\n-----BEGIN RSA PRIVATE KEY-----\nMIIEow\n-----END RSA PRIVATE KEY-----\nplain words stay";
+        String out = SecretScan.mask(in);
+        assertTrue(out, SecretScan.scan(out).isEmpty());
+        assertTrue(out, out.contains("Bearer <SECRET>") && out.contains("https://<SECRET>@host/x") && out.contains("api_key=<SECRET>") && out.endsWith("plain words stay"));
+        assertFalse(out, out.contains("MIIEow"));
+        assertEquals("", SecretScan.mask(null));
+    }
 }

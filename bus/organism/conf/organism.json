@@ -2603,7 +2603,9 @@
     "care/pulse",
     "update/release",
     "phone/elevation",
-    "core/ledger"
+    "core/ledger",
+    "core/secrets",
+    "hardware/memory-guard"
    ],
    "category": "power",
    "probe": "com.meridian.core.setup.SetupProbe"
@@ -4107,6 +4109,14 @@
   [
    "update/setup",
    "core/ledger"
+  ],
+  [
+   "update/setup",
+   "core/secrets"
+  ],
+  [
+   "update/setup",
+   "hardware/memory-guard"
   ],
   [
    "voice/aurora",

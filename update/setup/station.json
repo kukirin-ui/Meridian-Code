@@ -15,7 +15,9 @@
   "care/pulse",
   "update/release",
   "phone/elevation",
-  "core/ledger"
+  "core/ledger",
+  "core/secrets",
+  "hardware/memory-guard"
  ],
  "runs": "on-demand",
  "every_min": 0,
