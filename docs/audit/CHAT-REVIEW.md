@@ -1,4 +1,4 @@
-# Chat review (GROK-TASKS-9 Step 1)
+# Chat review
 
 Reviewed front/chat (page + Android shell), the bridges it exposes, the agent tool path, and how model / web / file text reaches the page or a command.
 No code changes in this step. Each finding is numbered, severity-rated, and marked PROVEN (traced in the current code) or SUSPECTED.
@@ -89,7 +89,7 @@ Five changes that would help the owner most:
 Only the scheme allow-list (finding 2) was small and safe enough to implement in this step; the others need the owner’s decision or touch more than one station.
 
 
-## Follow-up (GROK-TASKS-10 Step 1): native confirm reworked
+## Follow-up: native confirm reworked
 
 Chose **keep the wait, dismiss the dialog on timeout**. Returning "pending" and wiring an event would have touched every caller of startJob / openInTermux / writeFile (lessons loop, learn gate, mesh config, VPN, Termux jobs). The 30 s wait remains, but the dialog is dismissed when the latch times out, so a later tap is not left hanging. Documented here so the choice is visible.
 

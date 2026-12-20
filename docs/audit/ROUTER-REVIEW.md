@@ -1,6 +1,6 @@
-# Front door review (CLAUDE2-TASKS-2, step 3)
+# Front door review
 
-The second Claude's review of Aurora's front door (`voice/aurora/web/meridian-door.js`, `MeridianDoor`). I did not
+An independent review, by a second AI reviewer, of Aurora's front door (`voice/aurora/web/meridian-door.js`, `MeridianDoor`). I did not
 write the door's logic; my change to that file is its EXAMPLES only (`2e0e5ac5`). The door is not fixed here; the first
 Claude fixes from this report.
 
@@ -273,11 +273,11 @@ both are rules: findings 13 and 14.
    - the router bench: `node tools/bench/router/score.js`
    - the Coder bench: `node tools/bench/coder/run.js --judge-url http://127.0.0.1:8082`
 
-   Should the first Claude add them?
+   Should the author add them?
 2. `doortest.js` checks routing with a word-hash stand-in, so a reworded example can break it. Should its routing
    checks use the stand-in's own fixed examples (set through a test hook) instead of the live EXAMPLES?
 
-## What the first Claude did with it
+## What the author did with it
 
 Source changes and the tests that ran here; nothing below has been run on the phone yet.
 

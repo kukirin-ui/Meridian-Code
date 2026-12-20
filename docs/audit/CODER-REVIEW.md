@@ -1,13 +1,13 @@
-# Coder review (CLAUDE2-TASKS-1, step 4)
+# Coder review
 
-The second Claude's independent review of the Coder (`agent/coder/web/meridian-coder.js`). I did not write this code.
-The Coder is not changed here; the first Claude fixes from this report.
+An independent review of the Coder (`agent/coder/web/meridian-coder.js`), by a second AI reviewer that did not write it. 
+The Coder is not changed here; its author fixes from this report.
 
 Reviewed: every commit touching `agent/coder` from `9006468b` through `6b87b208`:
 
 - `9006468b`: Coder reproduces the problem first, and that program judges the run
 - `decf56c8`: the reproduction is guarded by any name
-- `b9a148eb`, `ba96af9c`, `fb85ff93`, `44130a23`, `2cae2a59`: the security tests and report (GROK-TASKS-3, `docs/audit/CODER-SECURITY.md`)
+- `b9a148eb`, `ba96af9c`, `fb85ff93`, `44130a23`, `2cae2a59`: the security tests and report
 - `be89a101`: the Coder's run, live, on the knowledge tree's graph
 - `6b87b208`: the Coder tries the family's learned fixes before a model edits; each run has its own undo folders
 - `536adc3c`: the Coder's map is ranked by the family's one PageRank (fixer/code's repoMap). I read it. It is
@@ -66,7 +66,7 @@ line by line. Findings 0 to 4 still reproduce there, with the same inputs, and b
   `JSON.parse`. Result: `{"none":"two tries did not reproduce it"}`.
 - **In the bench:** js05-config is this bug class (its check fails, so it is reproduced by the check; without a check
   it would not be).
-- **Suggested direction (for the first Claude to decide):** tell "could not load" apart from "loaded, then failed".
+- **Suggested direction (for the author to decide):** tell "could not load" apart from "loaded, then failed".
   - Only an error raised while importing or requiring the project counts as the wrong reason: `ModuleNotFoundError`,
     `ImportError`, `Cannot find module`, or a SyntaxError whose file is the repro itself.
   - An error raised inside the project's code after loading is the bug. Python's traceback names the file, and V8's stack

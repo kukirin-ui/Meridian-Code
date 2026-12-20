@@ -19,5 +19,5 @@ said to be a guess. She says where a request goes and why, and sends it only on 
 teaches the door (learn), and a request she kept for Chat by a guess gets one "That was for…" chip under her answer.
 The request arrives filled in on Parallel's Coder, Code on request, Fixer (pmDiagPrefill) and Media (prefill), and on
 NullCloud (route-task in its inbox); Android Lab has no box for a typed request yet, so it is only opened, and she
-says so. The owner starts it there. The thresholds are set from held-out sentences (tools/bench/router, CLAUDE2-TASKS-2), not guessed (tune). Not engine/router (which
+says so. The owner starts it there. The thresholds are set from held-out sentences (tools/bench/router), not guessed (tune). Not engine/router (which
 picks a model server for a job) and not meridian-router.js (which picks knowledge cards).

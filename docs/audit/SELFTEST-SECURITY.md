@@ -1,11 +1,11 @@
-# Self-Test security review (GROK-TASKS-8 Step 1)
+# Self-Test security review
 
 Reviewed the Self-Test path: `qa.*` catalog entries in `phone/elevation/src/main/java/meridian/phone/elevation/Scripts.java`,
 the SELFTEST intent handling in `front/core/src/android/java/com/meridian/core/CoreActivity.java` (selfTestAsk),
 the run logic in `update/setup/src/main/java/meridian/update/setup/SelfTest.java` and
 `update/setup/src/android/java/com/meridian/core/setup/SelfTestRun.java`.
 
-Implementation files belonging to Core's Self-Test were not edited (second Claude is working there); tests were added
+Implementation files belonging to Core's Self-Test were not edited (another reviewer was working there); tests were added
 in the allowed folders and findings are recorded here with the exact change suggested.
 
 ## Findings

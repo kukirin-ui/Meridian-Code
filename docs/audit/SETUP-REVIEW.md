@@ -1,6 +1,6 @@
-# Setup review (CLAUDE2-TASKS-3)
+# Setup review
 
-The second Claude's review of `b9a6b292`, "Setup: the Coder's optional tools, and the report says what is on the
+An independent review, by a second AI reviewer, of `b9a6b292`, "Setup: the Coder's optional tools, and the report says what is on the
 phone". I did not write it; nothing here is fixed by me. Lines are at `b9a6b292`.
 
 Run here:

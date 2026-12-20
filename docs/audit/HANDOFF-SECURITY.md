@@ -1,4 +1,4 @@
-# Hand-off security audit (GROK-TASKS-4)
+# Hand-off security audit
 
 Attack tests in `agent/actions/test/handoffsecuritytest.js`. A test named `HOLE:` that fails is a real finding.
 

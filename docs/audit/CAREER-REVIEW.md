@@ -1,4 +1,4 @@
-# Career Library review (GROK-TASKS-7 Step 1)
+# Career Library review
 
 Branch `feat/career-library-master` (head `d9a249ef`, draft PR #102, 29 files). Reviewed against `integration-audited` at `fbfc35c2`.
 

@@ -1,4 +1,4 @@
-# Apps review (GROK-TASKS-10 Step 2)
+# Apps review
 
 Reviewed Core, Parallel, Gaming and NullCloud the same way as Chat: bridges, WebView settings, manifests, Self-Test/qa.*, secrets in logs.
 No code changes in this step. Each finding: number, severity, PROVEN/SUSPECTED, file and line, trigger, smallest fix.
@@ -19,7 +19,7 @@ No code changes in this step. Each finding: number, severity, PROVEN/SUSPECTED, 
    File: `front/core/src/android/AndroidManifest.xml`. Launcher and pairing aliases are exported; TermuxDone receiver is not.  
    Expected for a launcher. No new hole.
 
-4. **minor / PROVEN** — Self-Test / qa.* still match TASKS-8  
+4. **minor / PROVEN** — Self-Test / qa.* still match SELFTEST-SECURITY.md  
    `Scripts.allowed` still refuses non-Core for `qa.*`. SELFTEST intent still shows the dialog. No regression found.
 
 ## Parallel
@@ -71,10 +71,10 @@ No code changes in this step. Each finding: number, severity, PROVEN/SUSPECTED, 
 Critical: none.  
 Important: 1 (Core dispatcher), 5 (Parallel jobs), 9 (NullCloud writes).  
 Minor: the rest.  
-Self-Test / qa.* still match the TASKS-8 report.
+Self-Test / qa.* still match SELFTEST-SECURITY.md.
 
 
-## Shared NativeConfirm (GROK-TASKS-10 follow-up)
+## Shared NativeConfirm
 
 One class, `com.meridian.shell.NativeConfirm` in `front/shell`, holds the dialog, the 10-minute allow and the own-folder check. Chat (Deck) and Parallel (ParallelPhone) call it. Compiled into both through their station source lists (front/shell is in both `after` lists). No rewording to pass dups.py.
 

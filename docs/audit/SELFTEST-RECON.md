@@ -1,6 +1,6 @@
-# Self-Test recon: what exists, before anything is built (CLAUDE2-TASKS-6 step 2)
+# Self-Test recon: what exists, before anything is built
 
-Second Claude, 2026-12-20, `integration-audited`. Read from the source. "Ran here" marks what this box could run.
+An AI reviewer, 2026-12-20, `integration-audited`. Read from the source. "Ran here" marks what this box could run.
 Everything that needs the phone is marked as such: nothing here was run on a phone.
 
 ## Answer in short

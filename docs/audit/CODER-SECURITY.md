@@ -1,4 +1,4 @@
-# Coder security audit (GROK-TASKS-3)
+# Coder security audit
 
 Attack tests live in `agent/coder/test/codersecuritytest.js`. A test named `HOLE:` that fails is a real finding.
 
