@@ -32,7 +32,7 @@ cd ~/Meridian-Code && git pull && sh tools/build/phone-build-core.sh
 
 ## Release
 
-Build the five on the phone, sign them, publish the release and the website's What's New, then install them one by one (Core first). Asks one yes and the key password.
+Build the five on the phone, sign them, publish the release (on meridian-releases and the same on Meridian-Code, the 3 newest kept in each) and the website's What's New, then install them one by one (Core first). Asks one yes and the key password.
 
 ```
 cd ~/Meridian-Code && git pull && sh tools/release-all.sh phone

@@ -12,6 +12,10 @@
 #      time, it shows the fingerprint, asks you to confirm it, and writes the file (commit it afterwards)
 #   4. copies them under fixed names (meridian-core.apk, ...) and writes SHA256SUMS.txt and the release notes
 #   5. shows everything and asks "Publish?" before anything leaves the phone
+#   6. publishes on meridian-releases (the apps' updater, the website and "Get the whole family" read it), then the same
+#      release (tag, notes, the same verified files) on the code's own repository, Meridian-Code, so it shows beside the
+#      code; a problem there is reported and never undoes the published release (MF_MIRROR_REPO= empty: no copy)
+#   7. keeps only the 3 newest releases in each of the two repositories (the owner's rule); the one just published stays
 # The key and its password are not read, not needed and never touched. Only the five APKs and the checksum file are uploaded.
 # Needs: gh (logged in), python3 with python-cryptography (the same as sign-all.sh).
 set -e
@@ -22,6 +26,7 @@ if [ "${MF_RELEASE_APPROVED:-}" != "yes" ]; then
 fi
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 REPO="${MF_RELEASE_REPO:-kukirin-ui/meridian-releases}"
+MIRROR_REPO="${MF_MIRROR_REPO-kukirin-ui/Meridian-Code}"
 VNAME=""
 for app in core chat gaming parallel nullcloud; do
   v=$(sed -n 's/^versionName=//p' "$ROOT/front/$app/conf/version.properties" 2>/dev/null)
@@ -152,7 +157,7 @@ asset_present() {
   name=$(basename "$1")
   want_sha=$(sha256sum "$1" | cut -d' ' -f1)
   want_size=$(wc -c < "$1" | tr -d ' ')
-  got=$(gh api "repos/$REPO/releases/tags/$TAG" --jq ".assets[] | select(.name == \"$name\") | \"\(.digest // \"\") \(.size)\"" 2>/dev/null | head -n 1)
+  got=$(gh api "repos/${R:-$REPO}/releases/tags/$TAG" --jq ".assets[] | select(.name == \"$name\") | \"\(.digest // \"\") \(.size)\"" 2>/dev/null | head -n 1)
   [ -n "$got" ] || return 1
   got_digest=${got% *}; got_size=${got##* }
   if [ -n "$got_digest" ]; then [ "$got_digest" = "sha256:$want_sha" ]; else [ "$got_size" = "$want_size" ]; fi
@@ -168,7 +173,7 @@ upload_asset() {
       return 0
     fi
     echo "Uploading $name (attempt $attempt/5)..."
-    if gh release upload "$TAG" "$file" --repo "$REPO" --clobber; then
+    if gh release upload "$TAG" "$file" --repo "${R:-$REPO}" --clobber; then
       if asset_present "$file"; then
         echo "Verified on GitHub: $name"
         return 0
@@ -200,6 +205,32 @@ ASSETS=$(gh api "repos/$REPO/releases/tags/$TAG" --jq '[.assets[].name] | sort |
 for app in core chat gaming parallel nullcloud; do
   case " $ASSETS " in *" meridian-$app.apk "*) : ;; *) echo "Release verification failed: meridian-$app.apk is missing from $TAG." >&2; exit 1 ;; esac
 done
+# 6. The same release on the code's own repository (Meridian-Code): the same tag, notes and verified files, the tag on the
+# commit these apps were built from. In a subshell: whatever fails here is reported and leaves the published release be.
+SRC_SHA=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)
+if [ -n "$MIRROR_REPO" ] && [ "$MIRROR_REPO" != "$REPO" ]; then
+  if ( R="$MIRROR_REPO"
+       if gh release view "$TAG" --repo "$R" >/dev/null 2>&1; then gh release edit "$TAG" --repo "$R" --title "$TITLE" --notes-file "$NOTES" $FLAGS
+       else gh release create "$TAG" --repo "$R" --title "$TITLE" --notes-file "$NOTES" ${SRC_SHA:+--target "$SRC_SHA"} $FLAGS; fi
+       for app in core chat gaming parallel nullcloud; do upload_asset "$STAGE/meridian-$app.apk"; done
+       upload_asset "$STAGE/SHA256SUMS.txt" ); then
+    echo "Also on the code's repository: https://github.com/$MIRROR_REPO/releases/tag/$TAG"
+  else
+    echo "The copy on $MIRROR_REPO did not finish (the lines above say why); the release on $REPO is published. Run tools/release.sh again to finish it." >&2
+  fi
+fi
+# 7. Only the 3 newest releases stay in each repository (by when they were made); the one just published is never removed.
+prune_releases() {
+  r=$1
+  old=$(gh release list --repo "$r" --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[3:] | .[].tagName' 2>/dev/null) || { echo "Could not list the releases of $r; nothing removed." >&2; return 0; }
+  for t in $old; do
+    [ "$t" = "$TAG" ] && continue
+    if gh release delete "$t" --repo "$r" --yes --cleanup-tag >/dev/null 2>&1; then echo "Removed the old release $t from $r (only the 3 newest stay)."
+    else echo "Could not remove $t from $r; remove it by hand if you want." >&2; fi
+  done
+}
+prune_releases "$REPO"
+[ -z "$MIRROR_REPO" ] || [ "$MIRROR_REPO" = "$REPO" ] || prune_releases "$MIRROR_REPO"
 # Update the separate website repository's What's New page from the exact release notes.
 sh "$ROOT/tools/update-website.sh" "$NOTES" "$VNAME" "$TAG"
 # 3.0.17: the releases repository's README follows the release (current version, the apps table, What's new); it said
