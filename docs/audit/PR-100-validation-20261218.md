@@ -1,3 +1,16 @@
+> **Note (added 2026-12-20, moved here from `reports/`).** This record says "do not merge", and PR #100 was merged anyway:
+> the record was committed as `cdcc946f` at 11:33 on 2026-12-18 and the merge is `26c15e4f` at 11:36 the same day. The
+> checks it asks for could not run before the merge: GitHub Actions was unavailable (both runs ended in
+> `startup_failure` with no jobs), so nothing below was ever a passing result. At the merge commit itself `check.py
+> --check` fails (5 errors, among them out-of-date generated files and CI path filters).
+>
+> The first commit on `integration-audited` after the merge where the full checks pass is **`6b857ca9`** (2026-12-18
+> 21:38, 49 commits later), found by bisecting `check.py --check` and then running CI's whole check job there:
+> `check.py --check` (stations ok), `test_check.py` (every case caught), `test_pages.js` (11 passed),
+> `test_stations.js` (138 files, 0 failed) and `gradle test` (passed). Run on 2026-12-20 in a clean worktree; the Rust
+> job and the Android builds were not run at that commit. One station test (`engine/start-port/test/killtest.js`) failed
+> once while APK builds loaded the machine and passed when run again: it depends on timing.
+
 # PR #100 — validation record
 
 Date: 2026-12-18

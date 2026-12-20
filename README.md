@@ -116,6 +116,7 @@ Meridian is made of 158 stations. A station is one folder with `station.json` (i
 - `third/`: vendored third-party code.
 - `tools/`: checks, generators and build.
 - `docs/`: inventory, ownership and audits.
+- `reports/`: what a measuring tool last wrote (Chat's measure, `tools/bench/chat/measure.js`).
 
 The generated station list is [docs/INVENTORY.md](docs/INVENTORY.md). The ownership rules are in
 [docs/OWNERSHIP.md](docs/OWNERSHIP.md) and [RULES.md](RULES.md).

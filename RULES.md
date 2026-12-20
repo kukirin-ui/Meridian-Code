@@ -19,6 +19,8 @@ Decided 2026-12-08, from how large systems are put together:
    conf/          its parameters and presets
    src/           its code and only its own helpers; src/test: its tests, run for real where it runs scripts
    data/ log/     what it keeps and what it writes
+   Every area (kernel/, library/, front/ ...) has a CONTEXT.md too: a hand-written opening, then a "## Stations" list
+   that check.py generates from the stations' station.json (751b6816).
 2. Stations talk only through what they declare (uses, offers). A station never reaches into another's folder or code.
 3. The kernel is the framework: JSON, files, running a command, text the way JavaScript read it. Basics only, no app logic.
 4. Stations make modules (engine, storage, fetch, fixer, hardware ...); Core is the top station: it holds the modules and
