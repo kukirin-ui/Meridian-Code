@@ -178,6 +178,11 @@ public class CoreActivity extends Activity {
         super.onPause();
     }
 
+    @Override protected void onStop() {
+        if (confirm != null) confirm.clear();
+        super.onStop();
+    }
+
     @Override protected void onResume() {
         super.onResume();
         if (web != null) { web.onResume(); web.resumeTimers(); }
@@ -248,6 +253,7 @@ public class CoreActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (confirm != null) confirm.clear();
         if (PairNotify.listener == pairingListener) PairNotify.listener = null;
         pairingListener = null;
         work.shutdownNow();
@@ -520,7 +526,7 @@ public class CoreActivity extends Activity {
             NativeConfirm.Verdict v = bridgeVerdict(method, argsJson);
             if (v.decision == NativeConfirm.Decision.DENY) return no(v.why);
             if (isLong(method)) return no(method + " runs with start");
-            if (confirm == null || !confirm.pass(v, "Allow " + method + "?", method)) return no("cancelled");
+            if (confirm == null || !confirm.passCore(method, argsJson)) return no("cancelled");
             return answer(method, argsJson);
         }
 
@@ -529,7 +535,7 @@ public class CoreActivity extends Activity {
             if (!validBridgeCallback(cb)) return;
             NativeConfirm.Verdict v = bridgeVerdict(method, argsJson);
             if (v.decision == NativeConfirm.Decision.DENY) { deliver(cb, no(v.why)); return; }
-            if (confirm == null || !confirm.pass(v, "Allow " + method + "?", method)) { deliver(cb, no("cancelled")); return; }
+            if (confirm == null || !confirm.passCore(method, argsJson)) { deliver(cb, no("cancelled")); return; }
             Runnable job = () -> {
                 final String out = answer(method, argsJson);
                 deliver(cb, out);

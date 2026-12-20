@@ -28,7 +28,8 @@ assert(answer.indexOf("validBridgeArgs(argsJson)") < answer.indexOf("new JSONObj
 const bridge = section("    private final class Bridge", "\n}");
 assert(bridge.includes("if (!validBridgeCallback(cb)) return;"), "start must reject invalid callback identifiers");
 assert(bridge.includes("deliver(cb, no(v.why))"), "start must return NativeConfirm's refusal through its callback");
-assert(bridge.includes('confirm.pass(v, "Allow " + method + "?", method)'), "a CONFIRM verdict must go through the one native confirm");
+assert(bridge.includes("confirm.passCore(method, argsJson)"), "a CONFIRM verdict must go through the one native confirm's scoped Core action gate");
+assert(source.includes("protected void onStop()") && source.includes("confirm.clear()"), "Core must clear NativeConfirm windows when backgrounded");
 assert(bridge.includes("JSONObject.quote(out)"), "callback payload must remain JSON-string escaped");
 assert(source.includes("private boolean closing() { return isFinishing() || isDestroyed(); }"), "the bridge must detect Activity teardown");
 assert(source.includes("new ArrayBlockingQueue<Runnable>(16)"), "Activity-owned bridge lanes must have a finite queue");

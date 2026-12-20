@@ -264,8 +264,102 @@ public class NativeConfirmTest {
         NativeConfirm.Verdict f = NativeConfirm.coreBridge("selftest.start", "{\"size\":\"full\"}");
         assertEquals(Decision.CONFIRM, f.decision);
         assertEquals("core.selftest", f.scope);
+        assertEquals("Allow Core self-test?", NativeConfirm.coreTitle("core.selftest"));
+        assertTrue(NativeConfirm.coreMessage("core.selftest", "selftest.start").contains("self-test"));
         assertEquals(Decision.DENY, core("selftest.start", "{}"));
         assertEquals(Decision.DENY, core("selftest.start", "{\"size\":\"turbo\"}"));
         assertEquals(Decision.DENY, core("selftest.start", "{\"size\":\"quick\",\"caller\":\"core\"}"));
+    }
+
+    /* ------------------------------------------------------------------ Core one-confirm-per-user-action (TASK2 step 3) */
+
+    @Test public void coreMultiStepUserActionAsksOnceInItsScope() throws Exception {
+        Owner o = new Owner(); Clock t = new Clock(); NativeConfirm nc = new NativeConfirm(o, t);
+        o.answer = Answer.YES;   /* plain Allow, without ticking the 10-minute box */
+        assertTrue(nc.passCore("setup.run", "{}"));
+        assertTrue(nc.passCore("setup.tools", "{}"));
+        assertTrue(nc.passCore("setup.answer", "{\"yes\":true,\"id\":\"m1\"}"));
+        assertTrue(nc.passCore("setup.removeOld", "{\"path\":\"/data/data/com.termux/files/home/.meridian/old\"}"));
+        assertEquals("one Core setup user action must ask once", 1, o.asked.size());
+        assertTrue(o.asked.get(0).startsWith("Allow Core setup?|"));
+
+        /* concurrent calls in one Core user action also ask once on plain Allow */
+        Owner o2 = new Owner(); o2.answer = Answer.YES; o2.holdMs = 100;
+        NativeConfirm nc2 = new NativeConfirm(o2, new Clock());
+        ExecutorService pool = Executors.newFixedThreadPool(5);
+        CountDownLatch go = new CountDownLatch(1); List<Future<Boolean>> got = new ArrayList<>();
+        for (int i = 0; i < 5; i++) got.add(pool.submit(() -> { go.await(); return nc2.passCore("ports.start", "{\"port\":8080}"); }));
+        go.countDown();
+        for (Future<Boolean> f : got) assertTrue(f.get(5, TimeUnit.SECONDS));
+        pool.shutdownNow();
+        assertEquals("concurrent calls in one Core action must ask once", 1, o2.asked.size());
+    }
+
+    @Test public void coreActionWindowDoesNotWidenToUnrelatedScopes() {
+        Owner o = new Owner(); Clock t = new Clock(); NativeConfirm nc = new NativeConfirm(o, t);
+        o.answer = Answer.YES;
+        assertTrue(nc.passCore("setup.run", "{}"));
+        assertEquals(1, o.asked.size());
+
+        o.answer = Answer.NO;
+        assertTrue(nc.passCore("setup.tools", "{}"));                                               /* same scope: covered */
+        assertFalse(nc.passCore("ports.start", "{\"port\":8080}"));                                /* unrelated: core.ports */
+        assertFalse(nc.passCore("elev.usb", "{}"));                                                 /* unrelated: core.elevation */
+        assertFalse(nc.passCore("care.run", "{}"));                                                 /* unrelated: core.care */
+        assertFalse(nc.passCore("data.pub", "{\"port\":\"prm.theme\",\"v\":\"{}\"}"));       /* unrelated: core.data */
+        assertFalse(nc.passCore("aurora", "{\"op\":\"download\",\"args\":{}}"));               /* unrelated: core.voice */
+        assertFalse(nc.ask("termux.job", "Run?", "ls"));                                            /* unrelated: termux.job */
+        assertFalse(nc.ask("file.write", "Write?", "x"));                                           /* unrelated: file.write */
+        assertEquals(8, o.asked.size());
+    }
+
+    @Test public void coreActionWindowExpiryRevokeClearAndNoAnswerAreEnforced() {
+        Owner o = new Owner(); Clock t = new Clock(); NativeConfirm nc = new NativeConfirm(o, t);
+        o.answer = Answer.NO;
+        assertFalse(nc.passCore("setup.run", "{}"));
+        assertFalse(nc.windowOpen("core.setup"));                                                   /* NO opens nothing */
+
+        o.answer = Answer.YES;
+        assertTrue(nc.passCore("setup.run", "{}"));
+        assertTrue(nc.windowOpen("core.setup"));
+        t.t += NativeConfirm.ACTION_WINDOW_MS - 1;
+        assertTrue(nc.windowOpen("core.setup"));
+        t.t += 1;
+        assertFalse(nc.windowOpen("core.setup"));                                                   /* action window expired */
+        o.answer = Answer.NO;
+        assertFalse(nc.passCore("setup.tools", "{}"));
+
+        /* YES_WINDOW still opens the full 10-minute window; revoke and clear close it */
+        o.answer = Answer.YES_WINDOW;
+        assertTrue(nc.passCore("ports.start", "{\"port\":8080}"));
+        assertTrue(nc.passCore("aurora", "{\"op\":\"download\",\"args\":{}}"));
+        t.t += NativeConfirm.ACTION_WINDOW_MS + 1;
+        assertTrue(nc.windowOpen("core.ports"));
+        nc.revoke("core.ports");
+        assertFalse(nc.windowOpen("core.ports"));
+        assertTrue(nc.windowOpen("core.voice"));
+        nc.clear();
+        assertFalse(nc.windowOpen("core.voice"));
+    }
+
+    @Test public void coreOpenWindowNeverBypassesSchemaOrForgedArguments() {
+        Owner o = new Owner(); Clock t = new Clock(); NativeConfirm nc = new NativeConfirm(o, t);
+        o.answer = Answer.YES_WINDOW;
+        assertTrue(nc.passCore("setup.run", "{}"));
+        assertTrue(nc.passCore("ports.start", "{\"port\":8080}"));
+        assertTrue(nc.passCore("data.pub", "{\"port\":\"prm.theme\",\"v\":\"{}\"}"));
+        int askedBefore = o.asked.size();
+
+        /* even with windows open, disallowed methods and forged/invalid args are DENY (no prompt, returns false) */
+        assertFalse(nc.passCore("qa.tap", "{\"x\":1,\"y\":2}"));
+        assertFalse(nc.passCore("elevation.run", "{}"));
+        assertFalse(nc.passCore("setup.run", "{\"trusted\":true}"));
+        assertFalse(nc.passCore("setup.run", "{\"batch\":true}"));
+        assertFalse(nc.passCore("setup.run", "{\"scope\":\"core.elevation\"}"));
+        assertFalse(nc.passCore("ports.start", "{\"port\":80}"));
+        assertFalse(nc.passCore("ports.start", "{\"port\":8080,\"caller\":\"selftest\"}"));
+        assertFalse(nc.passCore("ports.files", "{\"op\":\"trash\",\"name\":\"../../x\"}"));
+        assertFalse(nc.passCore("data.pub", "{\"port\":\"cap.now\",\"v\":\"{}\"}"));
+        assertEquals("DENY must never prompt", askedBefore, o.asked.size());
     }
 }

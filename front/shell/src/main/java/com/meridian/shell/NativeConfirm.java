@@ -57,7 +57,7 @@ public final class NativeConfirm {
     public interface Asker { Answer ask(String title, String message, boolean offerWindow); }
     public interface Clock { long now(); }
 
-    public static final long WINDOW_MS = 10 * 60_000L, RUN_MAX_MS = 10 * 3_600_000L;
+    public static final long WINDOW_MS = 10 * 60_000L, ACTION_WINDOW_MS = 60_000L, RUN_MAX_MS = 10 * 3_600_000L;
 
     private final Asker asker; private final Clock clock;
     private final Map<String, Long> windows = new HashMap<>();
@@ -75,6 +75,22 @@ public final class NativeConfirm {
      * opened instead of asking again.
      */
     public boolean pass(Verdict v, String title, String message) {
+        return passScoped(v, title, message, 0L);
+    }
+    /**
+     * Core's bridge gate: validates method and arguments through {@link #coreBridge} before any window check (DENY
+     * never uses or opens a window), then asks once per user action in that scope. Tapping Allow (Answer.YES) opens
+     * {@link #ACTION_WINDOW_MS} for that scope only so multi-step Core actions (e.g. installing missing packages/tools)
+     * do not re-prompt per call; ticking the 10-minute box (Answer.YES_WINDOW) opens {@link #WINDOW_MS}. Unrelated
+     * scopes always ask; {@link #revoke} and {@link #clear} close both.
+     */
+    public boolean passCore(String method, String argsJson) {
+        Verdict v = coreBridge(method, argsJson);
+        if (v.decision == Decision.DENY) return false;
+        if (v.decision == Decision.ALLOW) return true;
+        return passScoped(v, coreTitle(v.scope), coreMessage(v.scope, method), ACTION_WINDOW_MS);
+    }
+    private boolean passScoped(Verdict v, String title, String message, long yesWindowMs) {
         if (v == null || v.decision == Decision.DENY) return false;
         if (v.decision == Decision.ALLOW) return true;
         if (windowOpen(v.scope)) return true;
@@ -82,9 +98,31 @@ public final class NativeConfirm {
         try {
             if (windowOpen(v.scope)) return true;
             Answer a = asker.ask(title, message, true);
-            if (a == Answer.YES_WINDOW) synchronized (this) { windows.put(v.scope, clock.now() + WINDOW_MS); }
+            long duration = a == Answer.YES_WINDOW ? WINDOW_MS : (a == Answer.YES ? yesWindowMs : 0L);
+            if (duration > 0L) synchronized (this) { windows.put(v.scope, clock.now() + duration); }
             return a == Answer.YES || a == Answer.YES_WINDOW;
         } finally { dialog.unlock(); }
+    }
+    public static String coreTitle(String scope) {
+        if ("core.setup".equals(scope)) return "Allow Core setup?";
+        if ("core.ports".equals(scope)) return "Allow model port changes?";
+        if ("core.elevation".equals(scope)) return "Allow Core elevation?";
+        if ("core.care".equals(scope)) return "Allow Core care changes?";
+        if ("core.data".equals(scope)) return "Allow theme publish?";
+        if ("core.voice".equals(scope)) return "Allow Aurora voice changes?";
+        if ("core.selftest".equals(scope)) return "Allow Core self-test?";
+        return "Allow Core action?";
+    }
+    public static String coreMessage(String scope, String method) {
+        String m = method == null ? "" : method;
+        if ("core.setup".equals(scope)) return "Run setup and install or manage packages/tools (" + m + ").";
+        if ("core.ports".equals(scope)) return "Start, stop, download or configure model ports (" + m + ").";
+        if ("core.elevation".equals(scope)) return "Connect the helper or change Workstation mode (" + m + ").";
+        if ("core.care".equals(scope)) return "Run maintenance, repairs or care/network settings (" + m + ").";
+        if ("core.data".equals(scope)) return "Publish the suite theme to Meridian apps (" + m + ").";
+        if ("core.voice".equals(scope)) return "Download, remove, approve or reset Aurora voice models (" + m + ").";
+        if ("core.selftest".equals(scope)) return "Run Core self-test diagnostics (" + m + ").";
+        return m;
     }
     /** a confirm in one scope (the older call: Deck's and the apps' own) */
     public boolean ask(String scope, String title, String message) { return pass(confirm(scope, ""), title, message); }

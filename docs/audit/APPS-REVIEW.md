@@ -240,8 +240,11 @@ revoke and clear; six requests at once asked once; a restart forgets the grant.
 ### What remains
 
 - The run grant's XSS limit above.
-- Core's page asks before ports, elevation, setup, care, theme and voice-model changes (one tap opens 10 minutes for
-  that group). If that is too many questions in daily use, the groups can be widened, never removed.
+- Core's page asks once per user action in each group (ports, elevation, setup, care, theme and voice-model changes)
+  via `NativeConfirm.passCore`: tapping Allow opens a 60-second scoped action window (`ACTION_WINDOW_MS`) for that
+  scope only so multi-step actions (e.g. installing missing packages/tools) do not re-prompt per call, while ticking the
+  10-minute box opens `WINDOW_MS`. Schema validation still runs before any window check, unrelated scopes always ask,
+  and `CoreActivity.onStop()`/`onDestroy()` clears all open windows when Core leaves the foreground.
 - NullCloud's own Termux checks (its engine and model scans) now ask too (termux.job window).
 - Gaming's bridge has no job or write method and was not changed.
 
