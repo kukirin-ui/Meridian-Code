@@ -239,4 +239,197 @@ public final class PortUseTest {
             pool.shutdownNow();
         }
     }
+    @Test
+    public void stoppingOnePortDoesNotBlockOtherPorts() throws Exception {
+        final PortUse ports = new PortUse();
+        final CountDownLatch stopEntered = new CountDownLatch(1);
+        final CountDownLatch otherPortDone = new CountDownLatch(1);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> stopper = pool.submit(() -> ports.stopIfIdle(8081, p -> Router.Health.UP, null, () -> {
+                stopEntered.countDown();
+                try {
+                    return otherPortDone.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
+            }));
+
+            assertTrue("stopper must enter stop-port", stopEntered.await(5, TimeUnit.SECONDS));
+
+            Future<?> otherPortWork = pool.submit(() -> {
+                assertFalse(ports.isInUse(8080));
+                ports.acquire("chat:main", 8080);
+                assertTrue(ports.isInUse(8080));
+                assertTrue(ports.isInUseByOther(8080, "parallel:other"));
+                ports.release("chat:main");
+                assertFalse(ports.isInUse(8080));
+            });
+
+            otherPortWork.get(2, TimeUnit.SECONDS);
+            otherPortDone.countDown();
+            assertTrue("stopper must finish cleanly", stopper.get(5, TimeUnit.SECONDS));
+            assertFalse(ports.isInUse(8081));
+        } finally {
+            otherPortDone.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    public void acquireOnStoppingPortWaitsUntilStopFinishes() throws Exception {
+        final PortUse ports = new PortUse();
+        final CountDownLatch stopEntered = new CountDownLatch(1);
+        final CountDownLatch allowStopFinish = new CountDownLatch(1);
+        final CountDownLatch acquireStarted = new CountDownLatch(1);
+        final CountDownLatch acquired = new CountDownLatch(1);
+        final AtomicBoolean stopFinished = new AtomicBoolean(false);
+        final AtomicBoolean acquiredAfterStop = new AtomicBoolean(false);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> stopper = pool.submit(() -> ports.stopIfIdle(8081, p -> Router.Health.UP, null, () -> {
+                stopEntered.countDown();
+                try {
+                    assertTrue(allowStopFinish.await(5, TimeUnit.SECONDS));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
+                stopFinished.set(true);
+                return true;
+            }));
+
+            assertTrue(stopEntered.await(5, TimeUnit.SECONDS));
+
+            Future<?> requester = pool.submit(() -> {
+                acquireStarted.countDown();
+                ports.acquire("chat:req-2", 8081);
+                acquiredAfterStop.set(stopFinished.get());
+                acquired.countDown();
+            });
+
+            assertTrue(acquireStarted.await(5, TimeUnit.SECONDS));
+            assertFalse("acquire must wait while stop-port is in progress",
+                acquired.await(150, TimeUnit.MILLISECONDS));
+            assertFalse("isInUse must not block or report true while stopping", ports.isInUse(8081));
+
+            allowStopFinish.countDown();
+            assertTrue(stopper.get(5, TimeUnit.SECONDS));
+            requester.get(5, TimeUnit.SECONDS);
+            assertTrue(acquired.await(5, TimeUnit.SECONDS));
+            assertTrue("acquire must complete only after stop-port finished", acquiredAfterStop.get());
+            assertTrue(ports.isInUse(8081));
+        } finally {
+            allowStopFinish.countDown();
+            ports.release("chat:req-2");
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    public void concurrentStopOnSamePortSkipsDuplicateAndExceptionClearsStopping() throws Exception {
+        final PortUse ports = new PortUse();
+        final CountDownLatch stopEntered = new CountDownLatch(1);
+        final CountDownLatch allowThrow = new CountDownLatch(1);
+        final AtomicInteger duplicateProbes = new AtomicInteger();
+        final AtomicInteger duplicateStops = new AtomicInteger();
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> stopper = pool.submit(() -> ports.stopIfIdle(8081, p -> Router.Health.UP, null, () -> {
+                stopEntered.countDown();
+                try {
+                    assertTrue(allowThrow.await(5, TimeUnit.SECONDS));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                throw new RuntimeException("boom");
+            }));
+
+            assertTrue(stopEntered.await(5, TimeUnit.SECONDS));
+
+            Future<Boolean> secondStop = pool.submit(() -> ports.stopIfIdle(8081, p -> {
+                duplicateProbes.incrementAndGet();
+                return Router.Health.UP;
+            }, null, () -> {
+                duplicateStops.incrementAndGet();
+                return true;
+            }));
+            assertFalse("second stopIfIdle on already-stopping port must return false",
+                secondStop.get(2, TimeUnit.SECONDS));
+            assertEquals(0, duplicateProbes.get());
+            assertEquals(0, duplicateStops.get());
+
+            allowThrow.countDown();
+            try {
+                stopper.get(5, TimeUnit.SECONDS);
+            } catch (java.util.concurrent.ExecutionException expected) {
+                assertEquals("boom", expected.getCause().getMessage());
+            }
+
+            // Stopping state must be cleared in finally so acquire does not deadlock.
+            ports.acquire("chat:after-boom", 8081);
+            assertTrue(ports.isInUse(8081));
+        } finally {
+            allowThrow.countDown();
+            ports.release("chat:after-boom");
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    public void interruptedAcquireWhileStoppingDoesNotClaimPort() throws Exception {
+        final PortUse ports = new PortUse();
+        final CountDownLatch stopEntered = new CountDownLatch(1);
+        final CountDownLatch allowStopFinish = new CountDownLatch(1);
+        final CountDownLatch waiterEntered = new CountDownLatch(1);
+        final AtomicBoolean acquireResult = new AtomicBoolean(true);
+        final AtomicBoolean interruptPreserved = new AtomicBoolean(false);
+
+        ExecutorService pool = Executors.newFixedThreadPool(1);
+        try {
+            Future<Boolean> stopper = pool.submit(() -> ports.stopIfIdle(8081, p -> Router.Health.UP, null, () -> {
+                stopEntered.countDown();
+                try {
+                    return allowStopFinish.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
+            }));
+
+            assertTrue(stopEntered.await(5, TimeUnit.SECONDS));
+            assertTrue(ports.isStopping(8081));
+
+            Thread waiter = new Thread(() -> {
+                waiterEntered.countDown();
+                boolean ok = ports.acquire("chat:interrupted", 8081);
+                acquireResult.set(ok);
+                interruptPreserved.set(Thread.currentThread().isInterrupted());
+            });
+            waiter.start();
+            assertTrue(waiterEntered.await(5, TimeUnit.SECONDS));
+            // Give waiter a moment to enter wait() on the monitor.
+            Thread.sleep(50);
+            waiter.interrupt();
+            waiter.join(2000);
+            assertFalse("interrupted waiter must exit promptly", waiter.isAlive());
+            assertFalse("interrupted acquire must return false", acquireResult.get());
+            assertTrue("interrupt flag must be preserved", interruptPreserved.get());
+            assertFalse("interrupted acquire must not claim port", ports.isInUse(8081));
+
+            allowStopFinish.countDown();
+            assertTrue(stopper.get(5, TimeUnit.SECONDS));
+            assertFalse(ports.isStopping(8081));
+            assertFalse(ports.isInUse(8081));
+        } finally {
+            allowStopFinish.countDown();
+            ports.release("chat:interrupted");
+            pool.shutdownNow();
+        }
+    }
+
 }
