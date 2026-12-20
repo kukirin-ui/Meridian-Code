@@ -304,6 +304,53 @@ class CleanProjectTest(unittest.TestCase):
         self.assertIn("py-compile", res["tools_ran"])
 
 
+FAKE_ESLINT = """#!/bin/sh
+# a stand-in ESLint of one major version: --version says it; the other version's no-config flag is refused the way
+# the real CLI refuses it (a message on stderr, exit 2, no report); otherwise one report for the file it is given
+case "$1" in --version) echo "v$ESLINT_MAJOR.0.0"; exit 0;; esac
+for a in "$@"; do
+  if [ "$ESLINT_MAJOR" -ge 9 ] && [ "$a" = "--no-eslintrc" ]; then echo "Invalid option '--no-eslintrc'" >&2; exit 2; fi
+  if [ "$ESLINT_MAJOR" -lt 9 ] && [ "$a" = "--no-config-lookup" ]; then echo "Invalid option '--no-config-lookup'" >&2; exit 2; fi
+done
+for a in "$@"; do f="$a"; done
+printf '[{"filePath":"%s","messages":[{"ruleId":"no-unused-vars","severity":1,"message":"x is never used","line":1,"column":5}]}]' "$PWD/$f"
+exit 1
+"""
+
+
+class EslintVersionTest(unittest.TestCase):
+    """A project with no ESLint config: ESLint 9 takes --no-config-lookup, ESLint 8 --no-eslintrc. The wrong flag
+    gives no report at all, which must never read as a clean file (ported from engineering/core-audit-completion)."""
+
+    def run_with(self, major):
+        tmp = tempfile.mkdtemp(prefix="eslint-")
+        try:
+            write(tmp, "a.js", "var x = 1;\n")
+            bindir = os.path.join(tmp, "_bin")
+            write(tmp, "_bin/eslint", FAKE_ESLINT, 0o755)
+            os.symlink(sys.executable, os.path.join(bindir, "python3"))
+            old_path, old_major = os.environ["PATH"], os.environ.get("ESLINT_MAJOR")
+            os.environ["PATH"] = bindir + os.pathsep + "/usr/bin" + os.pathsep + "/bin"
+            os.environ["ESLINT_MAJOR"] = str(major)
+            try:
+                return analyze.analyze(tmp, timeout=30)
+            finally:
+                os.environ["PATH"] = old_path
+                if old_major is None:
+                    os.environ.pop("ESLINT_MAJOR", None)
+                else:
+                    os.environ["ESLINT_MAJOR"] = old_major
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_eslint_8_and_9(self):
+        for major in (8, 9):
+            res = self.run_with(major)
+            self.assertIn("eslint", res["tools_ran"], "ESLint %d ran" % major)
+            self.assertTrue(by(res, source="lint:eslint", code="no-unused-vars"),
+                            "ESLint %d reported the unused variable" % major)
+
+
 class ToolchainDetectionTest(unittest.TestCase):
     def test_patterns(self):
         d = analyze.detect_missing_toolchain

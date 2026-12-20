@@ -1170,8 +1170,14 @@ def run_js(ctx):
         started = time.time()
         cmd = [eslint, "--format", "json", "--no-error-on-unmatched-pattern"]
         if not has_cfg:
-            # No project config: run a small set of core rules only.
-            cmd += ["--no-config-lookup",
+            # No project config: run a small set of core rules only. ESLint 9
+            # turns config lookup off with --no-config-lookup, ESLint 8 with
+            # --no-eslintrc; the wrong one gives no report, which would read as
+            # a clean file, so ask the installed CLI its version first.
+            ver = run_cmd([eslint, "--version"], proj.folder, 10, ctx.env)
+            vm = re.search(r"\bv?(\d+)\.", (ver["out"] or "") + (ver["err"] or ""))
+            no_config = "--no-config-lookup" if not vm or int(vm.group(1)) >= 9 else "--no-eslintrc"
+            cmd += [no_config,
                     "--rule", "no-unused-vars:warn",
                     "--rule", "no-unreachable:warn",
                     "--rule", "no-dupe-keys:error",
