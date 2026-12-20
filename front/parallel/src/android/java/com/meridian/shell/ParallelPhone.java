@@ -123,14 +123,14 @@ public final class ParallelPhone {
 
     private long jobsAllowedUntil = 0;
     private AlertDialog openDialog;
-    private boolean confirmJob(String title, String message) {
+    private boolean confirmParallelJob(String title, String message) {
         if (System.currentTimeMillis() < jobsAllowedUntil) return true;
         final boolean[] ok = { false };
         final boolean[] allow10 = { false };
         final CountDownLatch latch = new CountDownLatch(1);
         act.runOnUiThread(() -> {
             CheckBox box = new CheckBox(act);
-            box.setText("Allow Meridian's jobs for 10 minutes");
+            box.setText("Allow Parallel's jobs for 10 minutes");
             openDialog = new AlertDialog.Builder(act)
                 .setTitle(title).setMessage(message).setView(box)
                 .setNegativeButton("Cancel", (d, w) -> { ok[0] = false; latch.countDown(); })
@@ -151,13 +151,13 @@ public final class ParallelPhone {
     public void clearJobAllow() { jobsAllowedUntil = 0; }
 
     @JavascriptInterface public String startJob(String cmd) {
-        if (!confirmJob("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        if (!confirmParallelJob("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return termux.startJob(cmd);
     }
     @JavascriptInterface public String jobStatus() { return termux.jobStatus(); }
     @JavascriptInterface public String cancelJob() { return termux.cancelJob(); }
     @JavascriptInterface public String startOwnedJob(String owner, String cmd) {
-        if (!confirmJob("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        if (!confirmParallelJob("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return termux.startOwnedJob(owner, cmd);
     }
     @JavascriptInterface public String jobStatusOwned(String owner, String id) { return termux.jobStatusOwned(owner, id); }
@@ -167,7 +167,7 @@ public final class ParallelPhone {
     @JavascriptInterface public String askTermuxPermission() { return termux.askTermuxPermission(); }
     @JavascriptInterface public void openTermux() { termux.openTermux(); }
     @JavascriptInterface public String openInTermux(String cmd) {
-        if (!confirmJob("Open in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        if (!confirmParallelJob("Open in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return termux.openInTermux(cmd);
     }
     @JavascriptInterface public void markLinked() { termux.markLinked(); }
