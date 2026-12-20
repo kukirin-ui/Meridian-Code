@@ -11,11 +11,11 @@ No code changes in this step. Each finding is numbered, severity-rated, and mark
    Trigger: ask the model for a shell snippet (or feed it a page that contains one). The owner sees a “Run” button; one tap starts the command (subject to the existing confirm dialog in most cases).  
    Smallest fix: keep the button but force the same confirm path used for other tools, and never auto-run; optionally strip the runnable flag unless the owner has explicitly enabled “run code blocks”.
 
-2. **important / PROVEN** — Web-result chips open arbitrary URLs via the bridge  
+2. **important / PROVEN / FIXED** — Web-result chips open arbitrary URLs via the bridge  
    File: `front/chat/web/chat-front-chat.js:255` and `:723`.  
    Fetched pages become chips with `data-xurl`; the click handler does `MeridianPhone.open(url)`.  
    Trigger: a search result or fetched page whose URL is attacker-controlled (open redirect, `javascript:`, or a file URL).  
-   Smallest fix: allow only `http:`/`https:` schemes before calling `open`, and reject everything else.
+   Fixed in this commit: only `http:`/`https:` are passed to `MeridianPhone.open`; everything else is toasted and dropped. Test: `front/chat/test/urlopentest.js`.
 
 3. **important / PROVEN** — Bridge methods that write files or start jobs are reachable from page script  
    File: `front/chat/src/android/java/com/meridian/shell/Deck.java` (many `@JavascriptInterface` methods: `startJob`, `writeFile`, `openInTermux`, `saveApiKey`, …).  

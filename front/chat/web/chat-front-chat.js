@@ -720,7 +720,11 @@ function bind() {
     if (m) { X.braveKey = m[1]; saveX(); toast("Brave key imported"); paint(); } else toast("No BRAVE_API_KEY in ~/.meridian/keys.env");
   });
   document.querySelectorAll("[data-xrun]").forEach(function (b) { b.onclick = function () { runTermux(b.getAttribute("data-xrun")); }; });
-  document.querySelectorAll("[data-xurl]").forEach(function (b) { b.onclick = function () { try { MeridianPhone.open(b.getAttribute("data-xurl")); } catch (e) {} }; });
+  document.querySelectorAll("[data-xurl]").forEach(function (b) { b.onclick = function () {
+    var u = b.getAttribute("data-xurl") || "";
+    if (!/^https?:\/\//i.test(u)) { toast("Only http and https links can be opened"); return; }
+    try { MeridianPhone.open(u); } catch (e) {}
+  }; });
   /* 3.0.00: tap the route chip to tell Chat what the message really was; the router learns it and Core gets the outcome */
   document.querySelectorAll("[data-xroute]").forEach(function (b) { b.onclick = function () { routePick(Number(b.getAttribute("data-xroute"))); }; });
   /* 3.0.00: the model's own English under a translated answer */
