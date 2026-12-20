@@ -528,6 +528,34 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   const un = await s.undo();
   ok(un && un.ok && fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a - b"), "Undo after a Stop still puts the file back (putting back is never cut off)", un);
 
+  /* finding 8: the card records the real fix, not the first file touched */
+  fresh();
+  fs.writeFileSync(path.join(proj, "helpers.py"), "def total(items):\n    return 0\n");
+  fs.writeFileSync(path.join(proj, "main.py"), "import helpers\ndef total(items):\n    return helpers.total(items)\n");
+  fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "Check: python3 -c 'import main; assert main.total([1,2]) == 3'\n");
+  let e8 = env(["TOOL: edit\nPATH: main.py\n<<<<<<< SEARCH\ndef total(items):\n=======\ndef total(items):  # order total\n>>>>>>> REPLACE", "TOOL: edit\nPATH: helpers.py\n<<<<<<< SEARCH\n    return 0\n=======\n    return sum(items)\n>>>>>>> REPLACE", "TOOL: finish\nSUMMARY: fixed total"]);
+  let s8 = C.session({ root: ROOT, task: "the total ignores qty, it should sum the items", mode: "all", learned: false, samples: 0 }, e8);
+  let st8 = await s8.start();
+  ok(st8.status === "done" && e8.fixes.length === 1 && e8.fixes[0].file === "helpers.py" && /return 0/.test(e8.fixes[0].wrong) && /return sum/.test(e8.fixes[0].fixed), "the fix card records the real file the proof depends on, not the first comment", e8.fixes[0]);
+
+  /* finding 9: a created file is recorded as created, never empty wrong */
+  fresh();
+  fs.writeFileSync(path.join(proj, "main.py"), "print(1)\n");
+  fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "Check: python3 -c \"import money; print(money.total())\"\n");
+  let e9 = env(["TOOL: write\nPATH: money.py\n<<<<<<< CONTENT\ndef total():\n    return 5\n>>>>>>> END", "TOOL: edit\nPATH: main.py\n<<<<<<< SEARCH\nprint(1)\n=======\nimport money\nprint(money.total())\n>>>>>>> REPLACE", "TOOL: finish\nSUMMARY: added money"]);
+  let s9 = C.session({ root: ROOT, task: "add a money.total that returns 5", mode: "all", learned: false, samples: 0 }, e9);
+  let st9 = await s9.start();
+  ok(st9.status === "done" && (e9.fixes.length === 0 || (e9.fixes[0].file !== "money.py" && e9.fixes[0].wrong && e9.fixes[0].wrong.trim() !== "")), "a created file is never a card with empty wrong", e9.fixes);
+
+  /* finding 10: a check that passes before any change never gives a proven card */
+  fresh();
+  fs.writeFileSync(path.join(proj, "calc.py"), "def add(a, b):\n    return a - b\n");
+  fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "Check: echo PASS\n");
+  let e10 = env(["TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a - b\n=======\n    return a * b\n>>>>>>> REPLACE", "TOOL: finish\nSUMMARY: changed"]);
+  let s10 = C.session({ root: ROOT, task: "add(2, 3) gives -1, it should be 5", mode: "all", learned: false, samples: 0 }, e10);
+  let st10 = await s10.start();
+  ok(st10.status === "done" && e10.learned.length === 0 && e10.fixes.length === 0, "a check that already passes before any change produces no proven card", [st10.note, e10.learned.length]);
+
   fs.rmSync(home, { recursive: true, force: true });
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);

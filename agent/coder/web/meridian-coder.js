@@ -1755,7 +1755,7 @@ if __name__ == "__main__":
       (S.testFiles || []).forEach(function (f) { set[norm(f)] = 1; });
       return set;
     }
-    function isJudge(p) { var n = norm(p); return isRepro(p) || !!judgeSet()[n] || TESTNAME.test(n); }
+    function isJudge(p) { var n = norm(p); return isRepro(p) || !!judgeSet()[n] || TESTNAME.test(n) || /\/?\.meridian-(expected|check\.sh)$/.test(n); }
     /* a judge file may change only when the task names that very file (finding 6: the word "test" alone let the model
        turn an assert into assertTrue(True)); and a run that changed one proves nothing, so it gets no card */
     function taskAllows(p) { var b = norm(p).split("/").pop(); return !!(b && b.indexOf(".") > 0 && S.task.toLowerCase().indexOf(b) >= 0); }
@@ -2128,12 +2128,14 @@ if __name__ == "__main__":
        proves it. The reproduction and the check's own files are not the fix. */
     function fixCard(proof, reproOk) {
       if (!env.fix || !env.change) return Promise.resolve(null);
-      var paths = Object.keys(S.changed).filter(function (p) { return !isJudge(p) && !(S.repro && S.repro.path && norm(p) === norm(S.repro.path)); });
+      var paths = Object.keys(S.changed).filter(function (p) { return !isJudge(p) && !(S.repro && S.repro.path && norm(p) === norm(S.repro.path)); }).reverse(); /* last changed first, so the real fix is preferred over an early comment */
       if (!paths.length) return Promise.resolve(null);
       return Promise.all(paths.map(function (p) { return Promise.all([op("orig", { path: p, sid: S.sid }), op("raw", { path: p })]); })).then(function (got) {
         var before = [], after = [];
         got.forEach(function (g) { if (g[0] && g[0].ok && g[1] && g[1].ok) { before.push({ path: g[1].path, text: g[0].text }); after.push({ path: g[1].path, text: g[1].text }); } });
-        var r = before.length ? env.change(before, after) : null;
+        /* skip created files for the change card (empty wrong); record them separately if needed */
+var existed = before.filter(function (f) { return String(f.text || "").trim(); });
+var r = existed.length ? env.change(existed, after) : null;
         if (!r || !String(r.wrong || r.fixed || "").trim()) return null;
         var fail = String((reproOk && S.repro && S.repro.before) || S.firstFail || ""), sig = (fail.split("\n").filter(function (l) { return /error|exception|fail|assert/i.test(l); }).pop() || fail.split("\n").filter(Boolean).pop() || S.task).trim().slice(0, 200);
         var test = reproOk ? S.repro.cmd : S.check, lang = langOf(r.file);
@@ -2157,7 +2159,7 @@ if __name__ == "__main__":
       /* proof: the project's check passed after the change; without a check, the reproduction passed */
       var checkOk = !!S.check && !!(S.lastCheck && S.lastCheck.ok), reproOk = !!(S.repro && S.repro.state === "passes" && S.repro.path);
       var proof = (reproOk ? "reproduction passed: " + S.repro.cmd + (checkOk ? "; " : "") : "") + (checkOk ? "check passed: " + S.check : "");
-      var proven = status === "done" && S.turns.length > 0 && (checkOk || (reproOk && !S.check)) && !(S.judgeTouched && S.judgeTouched.length);
+      var proven = status === "done" && S.turns.length > 0 && (checkOk || (reproOk && !S.check)) && !(S.judgeTouched && S.judgeTouched.length) && (!S.check || S.firstFail || (S.repro && S.repro.before));
       if (status === "done" || status === "failed") {
         /* Core's bandit learns a success only from a proven run: "done" alone (no check, no reproduction, or a run that
            touched its own judge) is 0, with the evidence saying why (engineering/intelligence-system-architecture) */

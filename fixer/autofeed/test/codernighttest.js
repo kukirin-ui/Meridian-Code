@@ -54,6 +54,12 @@ const AF = globalThis.MeridianAutoFeed;
   const r2 = await AF._coderFix({ on: true }, 2, c);
   ok(r2 && r2.v.pass === false && /changed nothing/.test(r2.v.diff), "a Coder run that changes nothing is not a fix", r2 && r2.v);
 
+
+  /* finding 15: an edit to .meridian-expected never counts as a fix */
+  replies = ["TOOL: edit\nPATH: .meridian-expected\n<<<<<<< SEARCH\n5\n=======\nhello\n>>>>>>> REPLACE", "TOOL: finish\nSUMMARY: changed expected"];
+  const r15 = await AF._coderFix({ on: true }, 3, c);
+  ok(r15 && (r15.v.pass === false || /nothing/.test(r15.v.diff || "")), "an edit to .meridian-expected is refused or not proven; the case is not fixed by it", r15 && r15.v);
+
   fs.rmSync(home, { recursive: true, force: true });
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("FAIL threw " + (e && e.stack || e)); process.exit(1); });
