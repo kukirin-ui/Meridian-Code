@@ -27,7 +27,7 @@ SDK_LICENCE_URL=https://dl.google.com/android/repository/repository2-3.xml
 SDK_LIC_ID=android-sdk-license
 SDK_LIC_HASH=24333f8a63b6825ea9c5514f83c2829b004d1fee
 MARKER="$KIT/.sdk-licence-accepted"
-PACKAGES="openjdk-21 gradle aapt2 aidl d8 apksigner clang lld llvm ndk-sysroot patchelf cmake ninja make rust python python-cryptography nodejs git gh unzip curl"
+PACKAGES="openjdk-21 gradle aapt2 aidl d8 apksigner clang lld llvm ndk-sysroot patchelf cmake ninja make rust python python-cryptography python-pillow python-numpy nodejs git gh unzip curl"
 
 marker_ok() { [ -f "$MARKER" ] && grep -qx "$SDK_LIC_ID $SDK_LIC_HASH" "$MARKER"; }
 record_marker() { mkdir -p "$KIT"; printf '%s\n' "$SDK_LIC_ID $SDK_LIC_HASH" > "$MARKER"; }
@@ -83,6 +83,10 @@ command -v aidl >/dev/null 2>&1 || fail "aidl is not installed."
 [ -s "$PREFIX/lib/libc++_shared.so" ] || fail "libc++_shared.so is missing (pkg install libc++)."
 [ -f "$PREFIX/include/jni.h" ] || fail "jni.h is missing (pkg install ndk-sysroot)."
 ok "aapt2 · d8 · aidl · apksigner · libc++_shared.so · jni.h"
+
+# the page checks' own tools (acorn, eslint-scope, globals), pinned by tools/package-lock.json, as the check workflow does
+npm ci --prefix "$ROOT/tools" --no-audit --no-fund >/dev/null || fail "npm could not install the page checks' tools (tools/package-lock.json)."
+ok "the page checks' tools (npm ci --prefix tools)"
 
 echo "[2/4] Termux's clang builds for Android (16 KB pages)"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

@@ -40,6 +40,11 @@ for tool in python3 node gradle java cargo; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing $tool: run sh tools/build/phone-kit.sh first." >&2; exit 1; }
 done
 checks() { python3 tools/check/check.py --check && python3 tools/check/test_check.py && node tools/check/test_pages.js && echo "checks ok"; }
+# the page checks' tools (tools/package-lock.json); the kit installs them, a new clone or a changed lock needs them again
+if [ ! -d "$ROOT/tools/node_modules/acorn" ] || [ "$ROOT/tools/package-lock.json" -nt "$ROOT/tools/node_modules/.package-lock.json" ]; then
+  echo "installing the page checks' tools (npm ci --prefix tools)"
+  npm ci --prefix "$ROOT/tools" --no-audit --no-fund >/dev/null 2>&1 || { echo "npm could not install them: check the internet, then run this again." >&2; exit 1; }
+fi
 part checks checks
 part pages node tools/check/test_stations.js
 part gradle gradle test --no-daemon --console=plain
