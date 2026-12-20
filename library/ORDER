@@ -12,7 +12,7 @@ learned                            built     bus/ports, core/secrets, kernel/db,
 mind                               built     kernel/trust, kernel/text, kernel/bandit, kernel/json, kernel/db, kernel/rust
 mirror                             built     bus/ports, kernel/json, library/mind
 pack                               built     kernel/json
-refresh                            built     kernel/json, core/secrets, library/mind, bus/ports, care/survival, care/maintenance, care/pulse
+refresh                            built     kernel/json, core/secrets, library/mind, bus/ports, care/survival, care/maintenance, care/pulse, hardware/memory-guard
 test-db                            built     kernel/json, kernel/db
 tree-link                          built     card
 words                              built     kernel/jscompat

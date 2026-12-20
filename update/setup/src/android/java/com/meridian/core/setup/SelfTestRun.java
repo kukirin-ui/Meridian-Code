@@ -60,9 +60,18 @@ public final class SelfTestRun {
         currentSize = actual;
         startedAt = System.currentTimeMillis();
         Thread t = new Thread(() -> {
+            String[] why = new String[1];
+            long lease = com.meridian.core.mem.CoreGovernor.acquire(c, "selftest:" + actual.name().toLowerCase(java.util.Locale.ROOT),
+                meridian.hardware.memoryguard.Governor.Rank.BUILD,
+                meridian.hardware.memoryguard.Governor.Need.of(128, 1), false, 0L, why);
+            if (lease == 0L) {
+                android.util.Log.w("selftest", "Governor held back self-test: " + why[0]);
+                currentSize = null; startedAt = 0L; RUNNING.set(false);
+                return;
+            }
             try { run(c, actual); }
             catch (Throwable e) { android.util.Log.w("selftest", "the run threw", e); }
-            finally { currentSize = null; startedAt = 0L; RUNNING.set(false); }
+            finally { com.meridian.core.mem.CoreGovernor.release(c, lease); currentSize = null; startedAt = 0L; RUNNING.set(false); }
         }, "meridian-selftest");
         try {
             t.start();

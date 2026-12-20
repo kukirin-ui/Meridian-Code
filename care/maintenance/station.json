@@ -19,7 +19,8 @@
   "care/survival",
   "library/learn-export",
   "care/health",
-  "update/setup"
+  "update/setup",
+  "hardware/memory-guard"
  ],
  "runs": "on-demand",
  "every_min": 0,

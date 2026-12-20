@@ -46,9 +46,18 @@ public final class Refresh {
 
     /** the refresh; force: even when this versionCode was refreshed already (MY_PACKAGE_REPLACED, a reinstall) */
     public static synchronized Map<String, Object> run(Context c, String why, boolean force) {
+        String[] govWhy = new String[1];
+        long lease = com.meridian.core.mem.CoreGovernor.acquire(c, "library-refresh",
+            meridian.hardware.memoryguard.Governor.Rank.INDEX,
+            meridian.hardware.memoryguard.Governor.Need.of(64, 1), true, 0L, govWhy);
+        if (lease == 0L) return obj("ok", false, "deferred", true, "why", "Governor held back refresh: " + govWhy[0]);
         running = true;
         try { return runNow(c, why, force); }
-        finally { running = false; com.meridian.core.pulse.CoreBoard.poke(c, "library/refresh"); }
+        finally {
+            com.meridian.core.mem.CoreGovernor.release(c, lease);
+            running = false;
+            com.meridian.core.pulse.CoreBoard.poke(c, "library/refresh");
+        }
     }
 
     /** a refresh is running now (the Board's look says so) */

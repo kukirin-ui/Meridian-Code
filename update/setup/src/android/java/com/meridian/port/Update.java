@@ -115,6 +115,15 @@ public final class Update {
         if (rel == null) return "{\"ok\":false,\"err\":\"Check for the release first.\"}";
         new Thread(new Runnable() { public void run() {
             JSONObject out = new JSONObject(), files = new JSONObject(), errs = new JSONObject();
+            String[] why = new String[1];
+            long lease = com.meridian.core.mem.CoreGovernor.acquire(ctx, "apk-update",
+                meridian.hardware.memoryguard.Governor.Rank.DOWNLOAD,
+                meridian.hardware.memoryguard.Governor.Need.of(64, 0).net(true), true, 0L, why);
+            if (lease == 0L) {
+                try { out.put("ok", false); out.put("err", "Governor held back download: " + why[0]); } catch (Throwable ignored) { }
+                emit("downloaded", out.toString());
+                return;
+            }
             try {
                 JSONArray want = new JSONObject(json).getJSONArray("apps");
                 for (int i = 0; i < want.length(); i++) {
@@ -131,6 +140,7 @@ public final class Update {
                 }
                 out.put("ok", errs.length() == 0); out.put("files", files); out.put("errs", errs);
             } catch (Throwable t) { try { out.put("ok", false); out.put("err", t.getMessage()); } catch (Throwable ignored) { } }
+            finally { com.meridian.core.mem.CoreGovernor.release(ctx, lease); }
             emit("downloaded", out.toString());
         } }, "meridian-update-download").start();
         return "ok";

@@ -161,6 +161,22 @@ public final class CoreApp extends Application {
             }
             @Override public void ended(Context c, int port) { Long id = held.remove(port); if (id != null) com.meridian.core.mem.CoreGovernor.release(c, id); }
         };
+        /* heavy Termux, model-download and search-index jobs in core/work ask the same Governor */
+        com.meridian.core.work.WorkService.JOB_GATE = new com.meridian.core.work.WorkService.JobGate() {
+            @Override public long acquire(Context c, String job, String kind, long ramMb, int bigCores, boolean net, boolean mobileDataOk, boolean pausable, long maxMs, String[] whyOut) {
+                meridian.hardware.memoryguard.Governor.Rank rank =
+                    "build".equals(kind) ? meridian.hardware.memoryguard.Governor.Rank.BUILD
+                    : "download".equals(kind) ? meridian.hardware.memoryguard.Governor.Rank.DOWNLOAD
+                    : "index".equals(kind) ? meridian.hardware.memoryguard.Governor.Rank.INDEX
+                    : meridian.hardware.memoryguard.Governor.Rank.UPKEEP;
+                meridian.hardware.memoryguard.Governor.Need need = meridian.hardware.memoryguard.Governor.Need.of(ramMb, bigCores);
+                if (net) need.net(mobileDataOk);
+                return com.meridian.core.mem.CoreGovernor.acquire(c, job, rank, need, pausable, maxMs, whyOut);
+            }
+            @Override public void release(Context c, long leaseId) {
+                com.meridian.core.mem.CoreGovernor.release(c, leaseId);
+            }
+        };
         /* when the Governor decides to pause a pausable model lease (memory pressure, sustained HEAT, or preemption), act through CorePorts.stopIfIdle -> stop-port */
         com.meridian.core.mem.CoreGovernor.setPauseHandler((c, lease) -> {
             if (lease == null || lease.job == null || !lease.job.startsWith("port ")) return false;

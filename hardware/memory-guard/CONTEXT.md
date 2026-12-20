@@ -17,5 +17,5 @@ Governor decides which heavy job gets the phone.
 - `CoreGovernor` (Android) reads memory, battery, network, `MemoryGovernor`'s level (`NORMAL`/`LOW`/`CRITICAL`) and the
   `HEAT` shift detector when it decides; `Governor.shed()` pauses idle pausable leases (such as secondary model ports
   where `Residency.idle > 0`, stopped through `CorePorts.stopIfIdle` -> `engine/stop-port`) while sparing busy or
-  non-pausable ports with cooldown. `GovernorProbe` puts it on the Board; the page asks `gov.state`. Next: remaining
-  heavy jobs (downloads, indexing, builds, upkeep) ask it too.
+  non-pausable ports with cooldown. `GovernorProbe` puts it on the Board; the page asks `gov.state`. All heavy jobs in Core (model wake, Aurora mic/voice/model downloads, model/APK/setup downloads,
+  indexing/refresh, Termux builds/self-tests, and Caretaker/Maintenance upkeep) ask it (see `docs/audit/GOVERNOR-INVENTORY.md`).

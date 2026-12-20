@@ -13,7 +13,8 @@
   "bus/ports",
   "care/survival",
   "care/maintenance",
-  "care/pulse"
+  "care/pulse",
+  "hardware/memory-guard"
  ],
  "runs": "on-demand",
  "every_min": 0,

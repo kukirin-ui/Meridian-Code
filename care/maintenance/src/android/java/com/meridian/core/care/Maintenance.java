@@ -264,6 +264,12 @@ public final class Maintenance {
                 if (byCore && id.startsWith("err:")) prefs(c).edit().putInt(triesKey(id), tries(c, id) + 1).apply();
                 return inner;
             }
+            String[] govWhy = new String[1];
+            long govLease = com.meridian.core.mem.CoreGovernor.acquire(c, "maint-repair:" + id,
+                meridian.hardware.memoryguard.Governor.Rank.UPKEEP,
+                meridian.hardware.memoryguard.Governor.Need.of(64, 0), true, 0L, govWhy);
+            if (govLease == 0L) return r.put("ok", false).put("deferred", true).put("why", "Governor held back repair: " + govWhy[0]);
+            try {
             String note; boolean searchLoading = false;
             if ("termuxagain".equals(id)) { MeridianSetup.redoTermux(c); note = "Termux's part runs again"; }
             /* one tap; Android asks the owner to confirm each install (update/setup TermuxInstall) */
@@ -307,6 +313,7 @@ public final class Maintenance {
             if (byCore) prefs(c).edit().putInt(triesKey(id), attempt).apply();
             prefs(c).edit().putString("last:" + id, new JSONObject().put("at", System.currentTimeMillis()).put("by", by).put("ok", ok).put("outcome", o.name()).put("req", req).put("note", note).toString()).apply();
             r.put("ok", ok).put("outcome", o.name()).put("note", o == Recovery.Outcome.UNRESOLVED ? note + "; not checked yet" : note);
+            } finally { com.meridian.core.mem.CoreGovernor.release(c, govLease); }
         } catch (Exception t) {
             Recovery.Outcome o = Recovery.Outcome.INFRASTRUCTURE_ERROR;
             ledger("maint.repair", by, id, o.name(), Recovery.record(req, id, id, approval, o, tries(c, id), SelfCheck.MAX_AUTO_PER_DAY, String.valueOf(t.getMessage())));

@@ -154,7 +154,8 @@
     "care/survival",
     "library/learn-export",
     "care/health",
-    "update/setup"
+    "update/setup",
+    "hardware/memory-guard"
    ],
    "category": "power",
    "probe": ""
@@ -2153,7 +2154,8 @@
     "bus/ports",
     "care/survival",
     "care/maintenance",
-    "care/pulse"
+    "care/pulse",
+    "hardware/memory-guard"
    ],
    "category": "storage",
    "probe": "com.meridian.core.refresh.RefreshProbe"
@@ -2628,7 +2630,8 @@
     "third/sherpa-onnx",
     "kernel/rust",
     "care/pulse",
-    "fetch/download"
+    "fetch/download",
+    "hardware/memory-guard"
    ],
    "category": "sensors",
    "probe": "com.meridian.core.auralis.AuroraProbe"
@@ -2786,6 +2789,10 @@
   [
    "care/maintenance",
    "update/setup"
+  ],
+  [
+   "care/maintenance",
+   "hardware/memory-guard"
   ],
   [
    "care/pulse",
@@ -3956,6 +3963,10 @@
    "care/pulse"
   ],
   [
+   "library/refresh",
+   "hardware/memory-guard"
+  ],
+  [
    "library/search",
    "library/index"
   ],
@@ -4150,6 +4161,10 @@
   [
    "voice/aurora",
    "fetch/download"
+  ],
+  [
+   "voice/aurora",
+   "hardware/memory-guard"
   ],
   [
    "voice/wake",

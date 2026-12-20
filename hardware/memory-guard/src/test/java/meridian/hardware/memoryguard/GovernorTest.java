@@ -424,4 +424,83 @@ public class GovernorTest {
         cycle.sample(41.0, t);
         assertFalse("second cool cycle must reset again", cycle.active());
     }
+
+    @Test public void tryAcquireReleasesQueuedLeaseWithoutLeaking() {
+        Governor g = phone();
+        Governor.Phone p = new Governor.Phone();
+        p.ramTotalMb = 24 * 1024; p.ramUsedByOthersMb = 4 * 1024; p.tempC = 47; p.batteryPct = 80; p.wifi = true;
+        g.phone(p);
+
+        // Hot phone holds back UPKEEP, INDEX, BUILD; tryAcquire must not leave a queued lease behind
+        Governor.Answer upkeep = g.tryAcquire("caretaker:day", Rank.UPKEEP, Need.of(64, 1), true, 0, 100);
+        assertEquals(Kind.QUEUED, upkeep.kind);
+        assertTrue("queued upkeep lease released immediately", g.leases().isEmpty());
+
+        Governor.Answer idx = g.tryAcquire("library-refresh", Rank.INDEX, Need.of(64, 1), true, 0, 200);
+        assertEquals(Kind.QUEUED, idx.kind);
+        assertTrue("queued index lease released immediately", g.leases().isEmpty());
+
+        Governor.Answer build = g.tryAcquire("termux-build", Rank.BUILD, Need.of(512, 2), false, 0, 300);
+        assertEquals(Kind.QUEUED, build.kind);
+        assertTrue("queued build lease released immediately", g.leases().isEmpty());
+
+        // Cool down: tryAcquire grants and holds until release()
+        p.tempC = 35; g.phone(p);
+        Governor.Answer ok = g.tryAcquire("caretaker:day", Rank.UPKEEP, Need.of(64, 1), true, 0, 400);
+        assertEquals(Kind.GRANTED, ok.kind);
+        assertEquals(1, g.leases().size());
+        g.release(ok.lease.id, 500);
+        assertTrue(g.leases().isEmpty());
+    }
+
+    @Test public void heavyJobCategoriesRespectRankPreemptionAndHoldBack() {
+        Governor g = phone();
+
+        // Aurora mic holds the single microphone; a second mic request is queued and not leaked via tryAcquire
+        Governor.Answer mic = g.tryAcquire("aurora-mic", Rank.AURORA, Need.of(128, 1).mic(), false, 0, 1);
+        assertEquals(Kind.GRANTED, mic.kind);
+        Governor.Answer mic2 = g.tryAcquire("aurora-mic-2", Rank.AURORA, Need.of(128, 1).mic(), false, 0, 2);
+        assertEquals(Kind.QUEUED, mic2.kind);
+        assertTrue(mic2.why.contains("microphone"));
+        assertEquals(1, g.leases().size());
+        g.release(mic.lease.id, 3);
+
+        // Downloads require network (mobileDataOk=false waits for Wi-Fi; mobileDataOk=true allowed on cellular)
+        Governor.Phone cell = new Governor.Phone();
+        cell.ramTotalMb = 24 * 1024; cell.ramUsedByOthersMb = 4 * 1024; cell.tempC = 35; cell.batteryPct = 80;
+        cell.wifi = false; cell.mobileData = true;
+        g.phone(cell);
+        Governor.Answer wifiOnly = g.tryAcquire("meridian-setup", Rank.DOWNLOAD, Need.of(64, 0).net(false), true, 0, 10);
+        assertEquals(Kind.QUEUED, wifiOnly.kind);
+        assertTrue(wifiOnly.why.contains("Wi-Fi"));
+        Governor.Answer mobileOk = g.tryAcquire("aurora-model:ears", Rank.DOWNLOAD, Need.of(64, 0).net(true), true, 0, 11);
+        assertEquals(Kind.GRANTED, mobileOk.kind);
+        g.release(mobileOk.lease.id, 12);
+
+        // Low battery holds back downloads, indexing, builds, upkeep, while Aurora voice/mic still runs
+        Governor.Phone lowBat = new Governor.Phone();
+        lowBat.ramTotalMb = 24 * 1024; lowBat.ramUsedByOthersMb = 4 * 1024; lowBat.tempC = 35; lowBat.batteryPct = 10; lowBat.charging = false; lowBat.wifi = true;
+        g.phone(lowBat);
+        assertEquals(Kind.QUEUED, g.tryAcquire("apk-update", Rank.DOWNLOAD, Need.of(64, 0).net(true), true, 0, 20).kind);
+        assertEquals(Kind.QUEUED, g.tryAcquire("search-reindex:8086", Rank.INDEX, Need.of(256, 1), true, 0, 21).kind);
+        assertEquals(Kind.QUEUED, g.tryAcquire("selftest:quick", Rank.BUILD, Need.of(128, 1), false, 0, 22).kind);
+        assertEquals(Kind.QUEUED, g.tryAcquire("maint-repair:search", Rank.UPKEEP, Need.of(64, 0), true, 0, 23).kind);
+        Governor.Answer voice = g.tryAcquire("aurora-voice", Rank.AURORA, Need.of(350, 1), true, 0, 24);
+        assertEquals(Kind.GRANTED, voice.kind);
+        g.release(voice.lease.id, 25);
+
+        // Non-pausable BUILD is never paused by higher-ranked MODEL preemption or shed()
+        Governor.Phone tight = new Governor.Phone();
+        tight.ramTotalMb = 4096; tight.ramUsedByOthersMb = 2500; tight.tempC = 35; tight.batteryPct = 80; tight.wifi = true;
+        g.phone(tight); // budget = 3481 - 2500 = 981 MB
+        Governor.Answer build = g.tryAcquire("termux-build", Rank.BUILD, Need.of(512, 2), false, 0, 30);
+        assertEquals(Kind.GRANTED, build.kind);
+        Governor.Answer upkeep = g.tryAcquire("caretaker:rest", Rank.UPKEEP, Need.of(256, 1), true, 0, 31);
+        assertEquals(Kind.GRANTED, upkeep.kind);
+        // MODEL asking for 400 MB can preempt UPKEEP (256 MB) to fit (512+400 = 912 <= 981), never BUILD
+        Governor.Answer model = g.tryAcquire("port 8080", Rank.MODEL, Need.of(400, 0), false, 0, 32);
+        assertEquals(Kind.GRANTED, model.kind);
+        assertEquals(List.of(upkeep.lease), model.pause);
+        assertTrue(build.lease.holding());
+    }
 }

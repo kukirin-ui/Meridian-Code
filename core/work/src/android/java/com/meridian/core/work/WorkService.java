@@ -34,6 +34,7 @@ import meridian.core.settings.Suite;
 import meridian.core.work.PortUse;
 import meridian.core.work.TermuxCancellation;
 import meridian.core.work.TermuxStream;
+import meridian.core.work.TermuxJobClass;
 import meridian.core.work.WorkJob;
 import meridian.core.work.WorkRecord;
 import meridian.engine.memory.Fit;
@@ -117,6 +118,7 @@ public class WorkService extends Service {
             String key = WorkJob.key(j[0], j[1]);
             RUNNING.remove(key);
             TermuxCancellation.finish(key);
+        releaseTermuxLease(c, key);
             put(this, j[0], j[1], "error", "termux", "", 0, "Core stopped before this job ended. Start it again.", 0);
         }
         super.onDestroy();
@@ -414,6 +416,7 @@ public class WorkService extends Service {
         HttpURLConnection c = LIVE.remove(key);
         if (c != null) try { c.disconnect(); } catch (Throwable ignored) { }
         TermuxRunner.cancel(this, key);
+        releaseTermuxLease(this, key);
     }
 
     /* ---------------------------------------------------------------- Chat's model servers, shared */
@@ -562,6 +565,19 @@ public class WorkService extends Service {
     public interface WakeGate { String admit(Context c, int port, long needMb); void ended(Context c, int port); }
     public static volatile WakeGate GATE;
 
+    /** Heavy-job gate for builds, downloads, indexing and upkeep (wired by CoreApp to CoreGovernor). */
+    public interface JobGate {
+        long acquire(Context c, String job, String kind, long ramMb, int bigCores, boolean net, boolean mobileDataOk, boolean pausable, long maxMs, String[] whyOut);
+        void release(Context c, long leaseId);
+    }
+    public static volatile JobGate JOB_GATE;
+    private static final Map<String, Long> TERMUX_LEASES = new ConcurrentHashMap<>();
+    static void releaseTermuxLease(Context c, String key) {
+        Long id = TERMUX_LEASES.remove(key);
+        JobGate g = JOB_GATE;
+        if (id != null && id > 0 && g != null) g.release(c, id);
+    }
+
     /** the start script for one port: its Fit made now from its own preset and model file (engine/residency PortFit), with
      *  the free memory Core read last; null when Termux did not answer */
     private String wakeScript(int port, String eng) {
@@ -666,20 +682,42 @@ public class WorkService extends Service {
     }
 
     /* ---------------------------------------------------------------- Termux jobs */
+    private long acquireTermuxLease(String app, String id, String script, String[] whyOut) {
+        TermuxJobClass.Kind cls = TermuxJobClass.classify(script);
+        JobGate g = JOB_GATE;
+        if (cls == TermuxJobClass.Kind.LIGHT || g == null) return -1L;
+        return g.acquire(this, "termux-" + cls.govKind + ":" + app + ":" + id, cls.govKind,
+            cls.ramMb, cls.bigCores, cls.net, cls.mobileDataOk, cls.pausable, 0L, whyOut);
+    }
+
     private void termux(final String app, final String id, final String script) {
         begin(app, id, label(app) + " job in Termux");
         put(this, app, id, "running", "termux", "", 0, "", 0);
         go(app, id, () -> {
+            String[] why = new String[1];
+            long lease = acquireTermuxLease(app, id, script, why);
+            if (lease == 0L) { fail(app, id, "Governor held back Termux job: " + why[0]); return; }
+            String key = app + ":" + id;
+            if (lease > 0L) TERMUX_LEASES.put(key, lease);
             TermuxRunner.allowed(WorkService.this);
             String e = TermuxRunner.start(WorkService.this, app, id, script);
-            if (e != null) fail(app, id, e);
+            if (e != null) { releaseTermuxLease(WorkService.this, key); fail(app, id, e); }
         });
     }
 
     private void termuxStream(final String app, final String id, final String script) {
         begin(app, id, label(app) + " job in Termux");
         put(this, app, id, "running", "termux", "", 0, "", 0);
-        go(app, id, () -> streamJob(app, id, script));
+        go(app, id, () -> {
+            String[] why = new String[1];
+            long lease = acquireTermuxLease(app, id, script, why);
+            if (lease == 0L) { fail(app, id, "Governor held back Termux job: " + why[0]); return; }
+            try { streamJob(app, id, script); }
+            finally {
+                JobGate g = JOB_GATE;
+                if (lease > 0L && g != null) g.release(WorkService.this, lease);
+            }
+        });
     }
 
     /** a streaming Termux job to its end, on the calling worker thread */

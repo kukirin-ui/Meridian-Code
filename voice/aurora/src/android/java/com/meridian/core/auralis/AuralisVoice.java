@@ -79,6 +79,7 @@ public final class AuralisVoice {
     private static final ScheduledExecutorService idle = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "auralis-voice-idle"));
     private static ScheduledFuture<?> idleTask;
     private static volatile OfflineTts tts;
+    private static volatile long voiceLeaseId = 0L;
     private static AuralisLexicon lex;
     private static Set<String> own = new HashSet<>(), vocab = Collections.emptySet();
     private static String loadedKey = "";
@@ -137,7 +138,7 @@ public final class AuralisVoice {
     /** the voice or her words changed: the next sentence loads them again */
     public static void changed() { if (app != null) lane.execute(() -> loadedKey = ""); }
     public static void release() { hush(); if (app != null) lane.execute(AuralisVoice::free); }
-    private static void free() { try { if (tts != null) tts.release(); } catch (Throwable ignored) { } tts = null; lex = null; own = new HashSet<>(); loadedKey = ""; }
+    private static void free() { try { if (tts != null) tts.release(); } catch (Throwable ignored) { } tts = null; lex = null; own = new HashSet<>(); loadedKey = ""; long vl = voiceLeaseId; voiceLeaseId = 0L; if (vl > 0L && app != null) com.meridian.core.mem.CoreGovernor.release(app, vl); }
 
     static Map<String, Float> blend() {
         Map<String, Float> m = new LinkedHashMap<>();
@@ -205,7 +206,19 @@ public final class AuralisVoice {
         k.lexicon = vf("lexicon-us-en.txt").getPath() + "," + ownFile.getPath(); k.lang = "en-us";
         OfflineTtsModelConfig m = new OfflineTtsModelConfig(); m.kokoro = k; m.numThreads = 4;   /* 4 of the phone's 8 cores keep her quick */
         OfflineTtsConfig c = new OfflineTtsConfig(); c.model = m;
-        tts = new OfflineTts(null, c);
+        String[] govWhy = new String[1];
+        long vl = com.meridian.core.mem.CoreGovernor.acquire(app, "aurora-voice",
+            meridian.hardware.memoryguard.Governor.Rank.AURORA,
+            meridian.hardware.memoryguard.Governor.Need.of(350, 1), true, 0L, govWhy);
+        if (vl == 0L) throw new IllegalStateException("Governor held back Aurora's voice: " + govWhy[0]);
+        voiceLeaseId = vl;
+        try {
+            tts = new OfflineTts(null, c);
+        } catch (Throwable t) {
+            voiceLeaseId = 0L;
+            com.meridian.core.mem.CoreGovernor.release(app, vl);
+            throw t;
+        }
         loadedKey = key; why = null;
     }
 

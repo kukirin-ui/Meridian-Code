@@ -96,6 +96,15 @@ public class Caretaker extends JobService {
      * shown but does not stop the run, except a game in front or a hot phone).
      */
     public static synchronized Map<String, Object> run(final Context c, boolean rest, boolean manual) throws Exception {
+        String[] govWhy = new String[1];
+        long lease = com.meridian.core.mem.CoreGovernor.acquire(c, "caretaker:" + (rest ? "rest" : "day"),
+            meridian.hardware.memoryguard.Governor.Rank.UPKEEP,
+            meridian.hardware.memoryguard.Governor.Need.of(64, 1), true, 0L, govWhy);
+        if (lease == 0L) {
+            Beats.mark(c, "core.caretaker", true, 0, "held back by Governor: " + govWhy[0], null);
+            return obj("ok", true, "deferred", true, "why", govWhy[0]);
+        }
+        try {
         SharedPreferences sp = c.getSharedPreferences(STORE, Context.MODE_PRIVATE);
         Rhythm rh = rhythm(sp);
         observe(c, sp, rh);
@@ -182,6 +191,7 @@ public class Caretaker extends JobService {
             ran.size() + " ran, " + skipped.size() + " skipped" + (rest ? " (rest window)" : ""), bad.isEmpty() ? null : String.join("; ", bad));
         MindApi.changed();   /* the mirror's "care" section follows */
         return plan;
+        } finally { com.meridian.core.mem.CoreGovernor.release(c, lease); }
     }
 
     private static void add(List<CareRun.Task> tasks, Map<String, Callable<String>> work, CareRun.Task t, Callable<String> w) { tasks.add(t); work.put(t.name, w); }

@@ -14,15 +14,13 @@
   "third/sherpa-onnx",
   "kernel/rust",
   "care/pulse",
-  "fetch/download"
+  "fetch/download",
+  "hardware/memory-guard"
  ],
  "web_after": [
   "kernel/clock",
   "kernel/page",
-  "library/learn-gate",
-  "library/pack",
   "media/diagram",
-  "phone/termux-jobs",
   "speak"
  ],
  "runs": "on-demand",

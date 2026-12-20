@@ -166,6 +166,16 @@ public final class Governor {
         return place(l, now);
     }
 
+    /**
+     * Immediate admission for a heavy job that does not wait in line: calls {@link #ask} and immediately releases an
+     * ungranted {@link Kind#QUEUED} lease so nothing leaks in the waiting queue.
+     */
+    public synchronized Answer tryAcquire(String job, Rank rank, Need need, boolean pausable, long maxMs, long now) {
+        Answer a = ask(job, rank, need, pausable, maxMs, now);
+        if (a.kind == Kind.QUEUED) release(a.lease.id, now);
+        return a;
+    }
+
     /** the job is done: its share is free, and waiting jobs that now fit are granted (returned, in the order granted) */
     public synchronized List<Lease> release(long id, long now) {
         leases.removeIf(x -> x.id == id);

@@ -116,9 +116,20 @@ public final class MeridianSetup {
         if (mobile) prefs(c).edit().putBoolean("mobileOk", true).apply();
         synchronized (MeridianSetup.class) { if (running) return; running = true; }
         new Thread(() -> {
+            String[] why = new String[1];
+            boolean mob = prefs(c).getBoolean("mobileOk", false);
+            long lease = com.meridian.core.mem.CoreGovernor.acquire(c, "meridian-setup",
+                meridian.hardware.memoryguard.Governor.Rank.DOWNLOAD,
+                meridian.hardware.memoryguard.Governor.Need.of(64, 0).net(mob), true, 0L, why);
+            if (lease == 0L) {
+                synchronized (state) { try { state.put("error", "Governor held back setup: " + why[0]); } catch (Exception ignored) { } }
+                publish(c);
+                running = false;
+                return;
+            }
             try { run(c); }
             catch (Throwable t) { synchronized (state) { try { state.put("error", t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()); } catch (Exception ignored) { } } publish(c); SetupReporter.note(c, "setup stopped: " + t); }
-            finally { running = false; }
+            finally { com.meridian.core.mem.CoreGovernor.release(c, lease); running = false; }
         }, "meridian-setup").start();
     }
 

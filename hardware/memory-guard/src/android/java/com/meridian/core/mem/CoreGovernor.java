@@ -95,6 +95,19 @@ public final class CoreGovernor {
         return a;
     }
 
+    /**
+     * Immediate admission for a heavy job that does not wait in line: asks the Governor, releases an ungranted
+     * QUEUED lease immediately so nothing leaks in the queue, and returns the granted lease id (> 0) or records the
+     * holdback/refusal reason in whyOut[0] and returns 0.
+     */
+    public static long acquire(Context c, String job, Governor.Rank rank, Governor.Need need, boolean pausable, long maxMs, String[] whyOut) {
+        Governor.Answer a = ask(c, job, rank, need, pausable, maxMs);
+        if (a.kind == Governor.Kind.GRANTED) return a.lease.id;
+        if (a.kind == Governor.Kind.QUEUED) release(c, a.lease.id);
+        if (whyOut != null && whyOut.length > 0) whyOut[0] = a.why;
+        return 0L;
+    }
+
     /** the job is done; returns the waiting jobs that now run */
     public static List<Governor.Lease> release(Context c, long id) {
         readPhone(c);

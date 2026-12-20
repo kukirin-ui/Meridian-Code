@@ -75,6 +75,12 @@ public final class TermuxInstall {
 
     /** "ready", "other-source: …" or "failed: …" */
     static String go(Context c) throws Exception {
+        String[] why = new String[1];
+        long lease = com.meridian.core.mem.CoreGovernor.acquire(c, "termux-install",
+            meridian.hardware.memoryguard.Governor.Rank.DOWNLOAD,
+            meridian.hardware.memoryguard.Governor.Need.of(64, 0).net(true), true, 0L, why);
+        if (lease == 0L) return fail(step("Termux install", "failed", ""), "Governor held back download: " + why[0]);
+        try {
         PackageManager pm = c.getPackageManager();
         String abi = Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "";
         File dir = new File(c.getCacheDir(), "termux"); dir.mkdirs();
@@ -109,6 +115,7 @@ public final class TermuxInstall {
         }
         step("Termux is ready", "done", "Termux and Termux:API are installed.");
         return "ready";
+        } finally { com.meridian.core.mem.CoreGovernor.release(c, lease); }
     }
 
     /** Android's installer for one file; waits for its answer (the confirm screen opens on the way); null when installed */

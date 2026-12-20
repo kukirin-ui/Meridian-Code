@@ -134,6 +134,11 @@ public final class CorePorts {
         } catch (IllegalArgumentException e) {
             return new JSONObject().put("ok", false).put("why", e.getMessage()).toString();
         }
+        WorkService.JobGate gate = WorkService.JOB_GATE;
+        String[] why = new String[1];
+        long lease = gate == null ? -1L : gate.acquire(c, "model-fetch:" + port, "download", 128, 0, true, true, true, 0L, why);
+        if (lease == 0L) return new JSONObject().put("ok", false).put("why", "Governor held back download: " + why[0]).toString();
+        try {
         PROGRESS.put(port, "0 " + m.optLong("size") + " " + m.optString("name"));
         final String file = m.optString("name");
         TermuxRunner.Streamed s = TermuxRunner.stream(c, null, script, new TermuxStream.Listener() {
@@ -149,6 +154,7 @@ public final class CorePorts {
         for (String l : s.text.split("\n")) { String t = l.trim(); if (!t.isEmpty()) last = t; }
         if (last.startsWith("OK ")) return new JSONObject().put("ok", true).put("note", last).toString();
         return new JSONObject().put("ok", false).put("why", last.isEmpty() ? "the download did not finish" : last).toString();
+        } finally { if (lease > 0L && gate != null) gate.release(c, lease); }
     }
 
     /* ---------------------------------------------------------------- models: any model on any port, every change undoable */
@@ -217,6 +223,10 @@ public final class CorePorts {
     /** the embedding port's model changed: wait until that port answers, then rebuild the search index for the new model.
      *  Not waited on. The index file keeps its name, so the old one is served until this finishes. */
     private static String reindex(Context c, int port) {
+        WorkService.JobGate gate = WorkService.JOB_GATE;
+        String[] why = new String[1];
+        long lease = gate == null ? -1L : gate.acquire(c, "search-reindex:" + port, "index", 256, 1, false, false, true, 300_000L, why);
+        if (lease == 0L) return " · search index rebuild deferred by Governor (" + why[0] + ")";
         String script = "P=\"$HOME/.meridian/ports/" + port + "/preset.env\"\n"
             + "i=0\n"
             + "while [ \"$i\" -lt 30 ]; do curl -sf -m 2 \"http://127.0.0.1:" + port + "/health\" >/dev/null && break; i=$((i+1)); sleep 2; done\n"
@@ -268,6 +278,11 @@ public final class CorePorts {
     /** download a model for a port and use it: a catalog entry (id) or any Hugging Face file (link), pinned by size and
      *  SHA-256; when it is checked it becomes the port's MODEL (undoable) and the port starts with it. Blocks. */
     public static String get(Context c, int port, String id, String link) throws Exception {
+        WorkService.JobGate gate = WorkService.JOB_GATE;
+        String[] why = new String[1];
+        long lease = gate == null ? -1L : gate.acquire(c, "model-get:" + port, "download", 128, 0, true, true, true, 0L, why);
+        if (lease == 0L) return no("Governor held back download: " + why[0]).toString();
+        try {
         String name, url, sha; long size;
         if (id != null && !id.isEmpty()) {
             JSONObject m = null; JSONArray all = new JSONObject(catalog(c)).optJSONArray("models");
@@ -313,6 +328,7 @@ public final class CorePorts {
         boolean index = un.contains("search index");
         if (!un.contains("started again") && !index && WorkService.PROBE.look(port) != Router.Health.UP) start(c, port);
         return new JSONObject().put("ok", true).put("note", last + " · now " + port + "'s model; Core starts it" + (index ? " · the search index is being built again" : "")).toString();
+        } finally { if (lease > 0L && gate != null) gate.release(c, lease); }
     }
 
     /* ---------------------------------------------------------------- the search index: progress, what went wrong, the fix */
@@ -360,6 +376,10 @@ public final class CorePorts {
             return ep == 0 ? no("no embedding port in this build").toString() : start(c, ep);
         }
         if (!"resume".equals(fix) && !"fresh".equals(fix)) return no("unknown fix").toString();
+        WorkService.JobGate gate = WorkService.JOB_GATE;
+        String[] why = new String[1];
+        long lease = gate == null ? -1L : gate.acquire(c, "search-fix:" + fix, "index", 256, 1, false, false, true, 300_000L, why);
+        if (lease == 0L) return no("Governor held back index rebuild: " + why[0]).toString();
         int sp = portOf(c, "search");
         try {
             JSONObject r = local(sp, "/rebuild", "fresh".equals(fix) ? "{\"fresh\":true}" : "{}");

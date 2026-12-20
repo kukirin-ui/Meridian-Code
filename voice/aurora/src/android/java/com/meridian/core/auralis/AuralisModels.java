@@ -106,17 +106,29 @@ public final class AuralisModels {
         if (p == null) return "no such model";
         if (busy != null) return "a download is already running";
         if (!SettingsApi.netAllowed(c, p.hf)) return "the internet is off for Core (Core › Settings › Internet)";
+        String[] why = new String[1];
+        final long lease = com.meridian.core.mem.CoreGovernor.acquire(c, "aurora-model:" + p.id,
+            meridian.hardware.memoryguard.Governor.Rank.DOWNLOAD,
+            meridian.hardware.memoryguard.Governor.Need.of(64, 0).net(true), true, 0L, why);
+        if (lease == 0L) return "Governor held back download: " + why[0];
         busy = p.id; progress = 0f; last = null; publish(c);
-        new Thread(() -> {
-            try { fetch(c, p); last = p.title + ": ready"; }
-            catch (Throwable t) { last = p.title + ": not downloaded (" + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()) + ")"; }
-            finally {
-                busy = null; publish(c);
+        try {
+            new Thread(() -> {
+                try { fetch(c, p); last = p.title + ": ready"; }
+                catch (Throwable t) { last = p.title + ": not downloaded (" + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()) + ")"; }
+                finally {
+                    com.meridian.core.mem.CoreGovernor.release(c, lease);
+                    busy = null; publish(c);
                 AuralisService s = AuralisService.self;
                 if (s != null) { if (s.ears != null) s.ears.load(); if (s.wake != null) s.wake.load(); }
                 AuralisVoice.changed();
-            }
-        }, "auralis-models").start();
+                }
+            }, "auralis-models").start();
+        } catch (Throwable t) {
+            busy = null;
+            com.meridian.core.mem.CoreGovernor.release(c, lease);
+            throw t;
+        }
         return null;
     }
 

@@ -60,6 +60,7 @@ public class AuralisService extends Service {
     private FrameListener wakeFrames;
 
     private volatile boolean on;
+    private volatile long micLeaseId = 0L;
     private Thread thread;
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     /** what Aurora learned of your voice (kernel/rust), from state.json; opened in onCreate, closed on the analysis lane when the service ends */
@@ -100,6 +101,19 @@ public class AuralisService extends Service {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { Log.w("Auralis", "no microphone permission"); stopSelf(); return START_NOT_STICKY; }
         try { startForeground(NOTE, note("Aurora is listening"), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE); }
         catch (Throwable t) { Log.w("Auralis", "foreground refused: " + t); stopSelf(); return START_NOT_STICKY; }
+        if (micLeaseId == 0L) {
+            String[] why = new String[1];
+            long lease = com.meridian.core.mem.CoreGovernor.acquire(this, "aurora-mic",
+                meridian.hardware.memoryguard.Governor.Rank.AURORA,
+                meridian.hardware.memoryguard.Governor.Need.of(128, 1).mic(), false, 0L, why);
+            if (lease == 0L) {
+                Log.w("Auralis", "Governor held back Aurora microphone: " + why[0]);
+                try { stopForeground(STOP_FOREGROUND_REMOVE); } catch (Throwable ignored) { }
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+            micLeaseId = lease;
+        }
         if (!on) begin();
         /* listening is what you want until you tap Stop (AuralisKeep brings it back after an update or a restart) */
         AuralisKeep.setWanted(this, true);
@@ -114,6 +128,8 @@ public class AuralisService extends Service {
         finishSession();
         final RustCore.Learner l = learner;
         work.execute(() -> { synchronized (l) { learner = null; l.close(); } });
+        long ml = micLeaseId; micLeaseId = 0L;
+        if (ml > 0L) com.meridian.core.mem.CoreGovernor.release(this, ml);
         work.shutdown(); self = null; publish(true); super.onDestroy();
     }
 
@@ -240,7 +256,7 @@ public class AuralisService extends Service {
     }
 
     /** your Stop (Core, the Voice studio, the notification): the ears stay off until you start them again */
-    public void stopAll() { AuralisKeep.setWanted(this, false); on = false; finishSession(); try { stopForeground(STOP_FOREGROUND_REMOVE); } catch (Throwable ignored) { } stopSelf(); }
+    public void stopAll() { AuralisKeep.setWanted(this, false); on = false; long ml = micLeaseId; micLeaseId = 0L; if (ml > 0L) com.meridian.core.mem.CoreGovernor.release(this, ml); finishSession(); try { stopForeground(STOP_FOREGROUND_REMOVE); } catch (Throwable ignored) { } stopSelf(); }
 
     public void turnLearning(boolean v) { learning = v; prefs().edit().putBoolean("learning", v).apply(); publish(true); }
 
