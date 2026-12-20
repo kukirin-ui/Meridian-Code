@@ -98,6 +98,8 @@ the setup `yes |`.
 
 19. minor, proved: CHANGELOG.md line 104 names docs/ARCHITECTURE.md, which does not exist. It is a history line, so I left it.
 
+20. minor, proved, open: `python3 tools/integration_audit.py` reports 1 failure, "core: native methods not referenced by page: ['board.peek', 'board.state', 'gov.state', 'journal.find']". It fails the same way without today's changes. The old README listed it as a validation step; the new README does not. Suggested direction: the first Claude decides whether those Core methods are meant to be unused by the page (then the audit's list changes) or should be wired in.
+
 ## Phone commands
 
 Both are already in COMMANDS.md (tools/commands/commands.json). Run them in Termux on the Galaxy S26, with Core's
