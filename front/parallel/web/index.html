@@ -978,6 +978,7 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 <script src="meridian-diag-fix.js"></script>
 <script src="meridian-diag-methods.js"></script>
 <script src="meridian-diag-code.js"></script>
+<script src="meridian-error-facts.js"></script>
 <script src="meridian-mbd.js"></script>
 <script src="meridian-mbd-tree.js"></script>
 <script src="meridian-diag-bridge.js"></script>
@@ -8389,17 +8390,30 @@ familyRunCheck();
     }
     return base.replace(/[^A-Za-z0-9._+-]/g, "").slice(0, 60);
   }
-  function mbFromPaste(cmd, out) {
+  function mbFromPaste(cmd, out, projectRoot) {
     var o = String(out || "").replace(/\r/g, ""), m = ("\n" + o).match(/\nexit (-?\d+)\s*$/), exit = m ? Number(m[1]) : null;
     if (exit === 0) return [];
+    var EF = window.MeridianErrorFacts;
+    var root = mbProject(projectRoot);
+    var tb = EF && typeof EF.parseTraceback === "function" ? EF.parseTraceback(o, { projectRoot: root || null }) : null;
     var name = mbProcName(cmd);
     if (!name) { var nf = o.match(/(?:^|\n)(?:[\w./-]+: )?(?:line \d+: )?([A-Za-z0-9_.+-]+): (?:command )?not found/); if (nf) { name = nf[1]; if (exit == null) exit = 127; } }
     /* no command given: a first line in the form "program: message" (curl: (6) ..., git: ..., clang: error: ...) names it */
     if (!name) { var pm = o.trim().match(/^([a-z][a-z0-9_.+-]{1,40}): \S/); if (pm && !/^(error|warning|fatal|note|info|hint|exception|traceback|caused|usage|e|w|npm|err|exit)$/i.test(pm[1])) name = pm[1]; }
+    if (!name && tb && tb.traceback) {
+      var base = String(tb.file || "").replace(/^.*[/\\]/, "");
+      if (/\.(py|js|mjs|cjs|ts)$/i.test(base) && base.indexOf("<") < 0) name = base.replace(/[^A-Za-z0-9._+-]/g, "").slice(0, 60);
+      else name = tb.lang === "python" ? "python3" : tb.lang === "js" ? "node" : "";
+    }
     if (!name) return [];
     var red = MD && MD.redact ? MD.redact : function (x) { return x; };
-    return [{ source: "user:paste", component: "proc." + name, kind: "process", ok: false, severity: "error", file: null, line: null, col: null,
-      code: exit == null ? null : "exit:" + exit, message: red(mbKeyLine(o)).slice(0, 200), evidence: red(bodyOf(o).split("\n").slice(-6).join("\n")).slice(0, 300), ts: Math.floor(Date.now() / 1000) }];
+    var tail = red(bodyOf(o).split("\n").slice(-6).join("\n")).slice(0, 300);
+    var ev = tb && tb.traceback
+      ? { exception: tb.exception || "", traceback: true, inProject: tb.inProject !== false, projectRoot: tb.projectRoot || null, text: tail }
+      : tail;
+    return [{ source: "user:paste", component: "proc." + name, kind: "process", ok: false, severity: "error",
+      file: tb ? tb.file : null, line: tb ? tb.line : null, col: tb && tb.col != null ? tb.col : null,
+      code: exit == null ? null : "exit:" + exit, message: red(mbKeyLine(o)).slice(0, 200), evidence: ev, ts: Math.floor(Date.now() / 1000) }];
   }
   /* the same shape as MeridianMBD.observationsFromAndroidNet, for an engine without it */
   function mbNetObs(j) {
@@ -8466,7 +8480,7 @@ familyRunCheck();
       sess: MBD.session({}), paste: [], net: { state: "" }, monitor: { state: "" }, analyze: { state: "" }, tree: null, treeRun: { state: "" }, checks: [], rechecks: [], repairs: {}, busy: "", needSetup: false, setup: { state: "" }, scripts: {} };
     rec.exitKnown = p.exitKnown !== false;
     rec.keyLine = mbKeyLine(rec.out);
-    rec.paste = mbFromPaste(String(p.cmd || ""), String(p.out || ""));
+    rec.paste = mbFromPaste(String(p.cmd || ""), String(p.out || ""), rec.proj);
     if (rec.paste.length) mbObserve(rec, rec.paste);
     try { var eyes = mbEyes(rec); if (eyes.length) mbObserve(rec, eyes); } catch (e) { }
     try { var lo = mbLearnedObs(rec); if (lo.length) mbObserve(rec, lo); } catch (e) { }

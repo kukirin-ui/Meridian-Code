@@ -20,6 +20,7 @@
  "web_after": [
   "agent/coder",
   "fixer/code",
+  "fixer/error-facts",
   "fixer/flow",
   "fixer/mbd",
   "fixer/repro",

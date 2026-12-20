@@ -48,6 +48,7 @@
   "meridian-vm-lab.js": "lab/vm/web/meridian-vm-lab.js",
   "meridian-repro-train.js": "fixer/repro/web/meridian-repro-train.js",
   "meridian-diag-methods.js": "fixer/flow/web/meridian-diag-methods.js",
+  "meridian-error-facts.js": "fixer/error-facts/web/meridian-error-facts.js",
   "meridian-mbd.js": "fixer/mbd/web/meridian-mbd.js",
   "meridian-labs-library.js": "lab/lab/web/meridian-labs-library.js",
   "meridian-lab.js": "fixer/repro/web/meridian-lab.js",
