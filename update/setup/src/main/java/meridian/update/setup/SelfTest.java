@@ -211,8 +211,13 @@ public final class SelfTest {
                     try { o = act(s); } catch (RuntimeException e) { o = new String[] { "FAIL", "the step threw " + e.getClass().getSimpleName() + ": " + e.getMessage() }; }
                     Verdict v = Verdict.valueOf(o[0]);
                     keep(s, v, o[1], d.now() - t0);
-                    if (v == Verdict.FAIL) { collect(s, p); stop = true; }
-                    else if (v == Verdict.BLOCKED) { if (p.name.equals("Core")) stop = true; else skipRest = true; }
+                    if (v == Verdict.FAIL) { collect(s, p, true); stop = true; }
+                    else if (v == Verdict.BLOCKED) {
+                        /* a page step blocked because the dump shows nothing inside the page: its dump, screenshot and log
+                           are kept too, so the report proves what uiautomator saw (no model is asked: nothing failed) */
+                        if (PAGE_STEPS.contains(s.kind)) collect(s, p, false);
+                        if (p.name.equals("Core")) stop = true; else skipRest = true;
+                    }
                 }
             }
         } finally {
@@ -307,14 +312,17 @@ public final class SelfTest {
 
     private String dump() { Answer a = d.op("qa.dump"); return a.ok() ? a.out : ""; }
 
-    /** a FAIL's evidence, before anything else changes the screen: the dump, a screenshot, the app's log, then a suggestion */
-    private void collect(Step s, Part p) {
+    static final Set<String> PAGE_STEPS = new LinkedHashSet<>(Arrays.asList("tap", "tapIf", "send", "answer", "wait"));
+
+    /** a step's evidence, before anything else changes the screen: the dump, a screenshot, the app's log, then (after a
+        FAIL only) a suggestion */
+    private void collect(Step s, Part p, boolean failed) {
         String dump = dump(), log = d.op("qa.log", p.pkg).out;
         Answer shot = d.op("qa.shot", "selftest-" + stamp(started) + "-" + s.name.replace('.', '-'));
         note(s.name, "screen dump", tail(dump, DUMP_KEEP));
         note(s.name, "screenshot", shot.ok() ? shot.out.trim() : "not taken: " + tail(shot.err, 200));
         note(s.name, "log of " + p.pkg, tail(log, LOG_KEEP));
-        if (advisor != null) {
+        if (failed && advisor != null) {
             String why;
             try { why = advisor.why(s.name, s.expect, tail(dump, DUMP_KEEP), tail(log, LOG_KEEP)); } catch (RuntimeException e) { why = ""; }
             if (why != null && !why.trim().isEmpty()) note(s.name, "suggestion from Core's model (not a verdict)", why.trim());

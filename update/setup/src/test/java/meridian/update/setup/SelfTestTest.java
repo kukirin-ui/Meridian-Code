@@ -143,11 +143,16 @@ public class SelfTestTest {
     }
 
     @Test public void aPageWhoseNodesTheDumpCannotSeeIsBlockedNotTappedBlind() {
-        Phone p = new Phone(); p.emptyPage = true;
-        SelfTest st = new SelfTest(p, new Kept(), null);
-        st.run(SelfTest.first(), "");
+        Phone p = new Phone(); p.emptyPage = true; Kept k = new Kept();
+        List<String> asked = new ArrayList<>();
+        SelfTest st = new SelfTest(p, k, (step, expect, dump, log) -> { asked.add(step); return "x"; });
+        String report = st.run(SelfTest.first(), "");
         assertTrue(verdicts(st).toString(), verdicts(st).contains("chat.box BLOCKED"));
         assertFalse(p.ops.stream().anyMatch(o -> o.startsWith("qa.tap") || o.startsWith("qa.text")));
+        /* the report proves what uiautomator saw: the dump, a screenshot and the log are kept; no model is asked */
+        assertTrue(k.evidence.toString(), k.evidence.containsAll(Arrays.asList("chat.box: screen dump", "chat.box: screenshot", "chat.box: log of com.meridian.chat")));
+        assertTrue(report, report.contains("android.webkit.WebView"));
+        assertTrue(asked.isEmpty());
     }
 
     @Test public void aRunCoreDidNotFinishIsKnown() {
