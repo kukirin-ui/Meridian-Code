@@ -2,13 +2,14 @@ Meridian
 Copyright (C) 2026 Alen Požun
 
 Meridian is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
-License version 3 as published by the Free Software Foundation (see LICENSE). It is distributed WITHOUT ANY
-WARRANTY; see the GNU General Public License for details.
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+version (GPL-3.0-or-later; see LICENSE). It is distributed WITHOUT ANY WARRANTY; see the GNU General Public License
+for details.
 
 Meridian was designed and directed by Alen Požun and written with AI coding agents (Claude by Anthropic, Grok by
 xAI and others), as each commit's Co-Authored-By line records.
 
-The parts below are other people's work. They keep their own licences, which allow their use in a GPL-3.0
+The parts below are other people's work. They keep their own licences, which allow their use in a GPL-3.0-or-later
 project. A file that carries its own SPDX-License-Identifier header is under that licence.
 
 In this repository (vendored source)

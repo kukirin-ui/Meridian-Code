@@ -5,9 +5,9 @@ himself. Each part is backed by the README and the stations it names.
 
 ## About
 
-Five Android apps around an on-device core: local models, knowledge with evidence labels, and a Fixer and Coder that prove each fix by running it. Built and run on the phone with Termux. No root, no PC, works offline. GPL-3.0.
+Five Android apps around an on-device core: local models, knowledge with evidence labels, and a Fixer and Coder that prove each fix by running it. Built and run on the phone with Termux. No root, no PC, works offline. GPL-3.0-or-later.
 
-(226 characters; the limit is 350.)
+(235 characters; the limit is 350.)
 
 ## Website
 

@@ -51,7 +51,13 @@ the setup `yes |`.
 
    The 30th file, front/shell/web/meridian-licenses.js, lists only other people's work: Apache-2.0 appears there only inside their licence texts. It is built by tools/assemble.py, so it needed no change.
 
-   NOTICE stays correct: Meridian is GPL-3.0, libadb-android keeps "GPL-3.0-or-later OR Apache-2.0" at its path, and a file's own header still names its licence. Note: NOTICE and README say "version 3", while every Meridian header says "-or-later". That is consistent, since -or-later includes version 3. If the owner wants the "or later" option stated for the whole project, NOTICE and README would say so in one line each.
+   NOTICE stays correct: libadb-android keeps "GPL-3.0-or-later OR Apache-2.0" at its path, and a file's own header still names its licence. Then the owner chose (2026-12-20) to state "or later" for the whole project, and NOTICE, README and docs/PUBLIC-PROFILE.md now say GPL-3.0-or-later, as the headers do.
+
+   Still saying "version 3" or "GPL v3", and to be changed with the next UI work, are the apps' own About and Terms texts:
+   - front/chat/web/chat-front-chat.js:154;
+   - front/gaming/web/index.html:2731 and 4141;
+   - front/parallel/web/index.html:2939 and 5816;
+   - two source comments, in front/chat-kit/web/chat-kit.js:173 and front/shell/web/meridian-origin-move.js:11.
 
 9. important, proved (media/render/web/meridian-render.js:497, checkAgainst, from 484e76d7). The picture check reads the scene's ops and English words, never the painted picture. Proof:
    - "nacrtaj zeleni krug" with a red disc: ok:true (Croatian colours and shapes are not known);
@@ -98,7 +104,26 @@ the setup `yes |`.
 
 19. minor, proved: CHANGELOG.md line 104 names docs/ARCHITECTURE.md, which does not exist. It is a history line, so I left it.
 
-20. minor, proved, open: `python3 tools/integration_audit.py` reports 1 failure, "core: native methods not referenced by page: ['board.peek', 'board.state', 'gov.state', 'journal.find']". It fails the same way without today's changes. The old README listed it as a validation step; the new README does not. Suggested direction: the first Claude decides whether those Core methods are meant to be unused by the page (then the audit's list changes) or should be wired in.
+20. minor, proved, open (not fixed, for the first Claude): `python3 tools/integration_audit.py` reports 1 failure, "core: native methods not referenced by page: ['board.peek', 'board.state', 'gov.state', 'journal.find']". It fails the same way without today's changes.
+
+   The audit looks for each case of Core's JavaScript bridge (front/core/src/android/java/com/meridian/core/CoreActivity.java:282-285) in Core's own page files (front/core/web/*.js). Each method stands as follows.
+
+   - `board.peek` (CoreActivity.java:283) returns the Board as Core last published it, with no new look.
+     - Its comment says it is for "Aurora on Core's page". Its one caller is Aurora's room (voice/aurora/web/meridian-room.js:108), as a fallback through `MeridianCore.call` when `MeridianData` is missing.
+     - But Core's page does not load meridian-room.js (front/core/web/assets.json). Chat, NullCloud and Parallel load it, and they have no `MeridianCore` bridge.
+     - So the fallback cannot run anywhere today. Should use it: Aurora on Core's page, if she is meant to be there. Otherwise the case and the fallback go.
+   - `board.state` (CoreActivity.java:284) makes the probes look again (owner, force) and returns the fresh Board. No page calls it; Java callers use CoreBoard.state directly (care/maintenance).
+     - Should use it: Core's page, wherever it shows the Board and offers a fresh look. care/pulse says Health, Setup, the Deck, the Voice page and Aurora read the Board.
+     - Today those read the published copy through `MeridianData.get("board", "state")`.
+   - `gov.state` (CoreActivity.java:282) returns the Governor's state: memory, battery, network, holders and queue.
+     - hardware/memory-guard/CONTEXT.md:18 and CoreGovernor.java:96 both say "the page asks gov.state", but no page does.
+     - Should use it: Core's page, in a Governor view showing who holds the phone and who waits.
+   - `journal.find` (CoreActivity.java:285) returns the Journal's lines.
+     - The Deck's Flight recorder (front/shell/web/meridian-deck.js:1401) already reads them, through `MeridianData.call("journal.find")`, which CoreJournal answers through the family data provider (core/ledger CoreJournal.java:69). It does not go through this bridge case.
+     - core/ledger/CONTEXT.md:35 says "the page asks journal.find".
+     - Should use it: Core's page, if Core gets its own Journal view. Otherwise the bridge case duplicates the provider path and can go.
+
+   Suggested direction: decide per method whether Core's page gets the view (then wire it in) or the bridge case is removed. Then the audit passes either way. The old README listed the audit as a validation step; the new README does not, until it passes.
 
 ## Phone commands
 

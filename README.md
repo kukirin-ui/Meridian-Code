@@ -7,7 +7,7 @@ the family's knowledge and decides which job gets the phone's memory. The other 
 and NullCloud) ask Core for what they need. Fixes are proven by running them, and what was proven becomes knowledge.
 The models and the knowledge work with the internet switched off.
 
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 [![CI](https://github.com/kukirin-ui/Meridian-Code/actions/workflows/ci.yml/badge.svg?branch=integration-audited)](https://github.com/kukirin-ui/Meridian-Code/actions/workflows/ci.yml)
 [![Platform: Android](https://img.shields.io/badge/platform-Android-3DDC84)](https://kukirin-ui.github.io/meridian-site/)
 [![Offline-first](https://img.shields.io/badge/offline-first-555)](phone/net-switch/)
@@ -119,8 +119,9 @@ device validation, and this repository does not claim it.
 
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 - Security: report a vulnerability privately as described in [SECURITY.md](SECURITY.md).
-- Licence: Meridian is free software under the GNU General Public License version 3 ([LICENSE](LICENSE)). Anyone may
-  use, study, change and share it. A version that is passed on must stay under the same licence, with its source.
+- Licence: Meridian is free software under the GNU General Public License, version 3 or any later version
+  (GPL-3.0-or-later, [LICENSE](LICENSE)). Anyone may use, study, change and share it. A version that is passed on
+  must stay under the same licence, with its source.
   Other people's code keeps its own licence: see [NOTICE](NOTICE), and Settings › Licences in every app.
 
 Designed and directed by Alen Požun, and written with AI coding agents, as each commit's `Co-Authored-By` line
