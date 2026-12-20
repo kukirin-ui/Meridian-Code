@@ -375,7 +375,7 @@ function pillText(s) {
 function shortModel(id) { return String(id).split("/").pop().replace(/:free$/, ""); }
 function tcHtml() {
   const on = tcLinked();
-  const note = on ? "Connected. Termux answered a test command." : tc.step === "waiting" ? "Paste in Termux and press Enter. Termux brings you back here." : tc.step === "missing" ? "Termux is not installed. Get it from F-Droid." : "";
+  const note = on ? "Connected. Termux answered a test command." : tc.step === "waiting" ? "Paste in Termux and press Enter. Termux brings you back here." : tc.step === "missing" ? "Termux is not installed. Get it from GitHub (Core › Setup installs it for you) or F-Droid, not the Play Store." : "";
   return '<p class="x-muted">One tap copies the setup line and opens Termux. Paste it there and press Enter; it brings you back here connected. You do this once.</p>'
     + '<div class="x-btns"><button type="button" class="x-btn" id="xtrun">' + (on ? "Check the link" : tc.step === "waiting" ? "Copy and open Termux again" : "Connect Termux") + '</button></div>'
     + (note ? '<p class="x-muted" role="status">' + esc(note) + '</p>' : "")

@@ -103,7 +103,7 @@ function termuxText(path) {
 /* Why Termux did not take a job, in words that say what to do. Only a link problem opens Connect. */
 function termuxWhy(r) {
   r = String(r || "");
-  if (r === "missing") return "Termux is not installed. Get it from F-Droid.";
+  if (r === "missing") return "Termux is not installed. Get it from GitHub (Core › Setup installs it for you) or F-Droid, not the Play Store.";
   if (r === "busy") return "Termux is still running another job. Try again when it finishes.";
   if (r === "setup" || r === "refused" || r === "permission" || r === "asked") { needTermux(); return "Termux is not connected. Tap Connect at the top right."; }
   if (r === "asleep") return "Termux was asleep. Open Termux once, then try again.";

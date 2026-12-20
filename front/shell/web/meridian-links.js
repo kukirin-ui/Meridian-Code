@@ -23,6 +23,7 @@ MeridianPage.provide("shell.links", function () { return window.MeridianLinks; }
       ["llama.cpp", "https://github.com/ggml-org/llama.cpp"],
       ["llama.cpp releases", "https://github.com/ggml-org/llama.cpp/releases"],
       ["Termux packages", "https://github.com/termux/termux-packages"],
+      ["Termux on GitHub", "https://github.com/termux/termux-app/releases"],
       ["Termux on F-Droid", "https://f-droid.org/packages/com.termux/"]
     ],
     help: [

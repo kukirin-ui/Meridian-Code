@@ -381,7 +381,7 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
     var P = window.MeridianPhone, nc = window.NC;
     if (orig.first) {
       var r = ""; try { r = String(orig.first(line, msg)); } catch (e) { r = ""; }
-      if (r === "missing") { toast("Termux is not installed. Get it from F-Droid."); txSet(false); return "missing"; }
+      if (r === "missing") { toast("Termux is not installed. Get it from GitHub (Core › Setup installs it for you) or F-Droid, not the Play Store."); txSet(false); return "missing"; }
       if (r) return r;
     }
     var copied = false;
@@ -403,7 +403,7 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
       var id = "mshell" + Date.now(), r0 = "";
       window.__mshellNcCheck = id;
       try { r0 = String(nc.termuxJob(id, "echo MERIDIAN_TERMUX_OK")); } catch (e) { r0 = ""; }
-      if (r0 === "no-termux") { window.__mshellNcCheck = ""; toast("Termux is not installed. Get it from F-Droid."); return "missing"; }
+      if (r0 === "no-termux") { window.__mshellNcCheck = ""; toast("Termux is not installed. Get it from GitHub (Core › Setup installs it for you) or F-Droid, not the Play Store."); return "missing"; }
       if (r0 !== "sent") { window.__mshellNcCheck = ""; return txHandOff(line, msg); }
       txBusy = true; paintHead();
       setTimeout(function () { txBusy = false; paintHead(); if (window.__mshellNcCheck === id) { window.__mshellNcCheck = ""; txHandOff(line, msg); } }, 5000);
