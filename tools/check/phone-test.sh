@@ -9,7 +9,8 @@
 #            Rust core's host library is built first by build.gradle's rustHost (Termux's cargo). The first run
 #            downloads JUnit from Maven Central, later runs need no internet.
 # 4. kit     sh tools/build/test/phone-kit-licence.sh: the build kit's Google licence gate
-# Each part says ok or FAIL with its log in ~/.meridian/tests/<part>.log; the end lists what failed. Nothing is
+# Each part shows its lines as they come, then ok or FAIL; its log is ~/.meridian/tests/<part>.log; the end lists what
+# failed. The page tests take the longest (on a phone 10 to 20 minutes). Nothing is
 # installed, built into an APK, committed or sent anywhere. (It replaces the old Debian audit scripts,
 # run-audit-master.sh and its report branches: one branch, one test command.)
 set -u
@@ -25,11 +26,14 @@ part() {
   # $1 name  $2... the command; its last line is shown, the whole output goes to the log
   name=$1; shift
   [ -z "$ONLY" ] || [ "$ONLY" = "$name" ] || return 0
-  printf '%-7s ' "$name"
+  echo "== $name (live below; the whole log: $LOGS/$name.log)"
   t0=$(date +%s)
-  if (cd "$ROOT" && "$@") > "$LOGS/$name.log" 2>&1; then
+  # every line shows as it comes and goes to the log; the part's own exit status decides ok or FAIL
+  if { (cd "$ROOT" && "$@") 2>&1; echo $? > "$LOGS/$name.rc"; } | tee "$LOGS/$name.log" && [ "$(cat "$LOGS/$name.rc")" = 0 ]; then
+    printf '%-7s ' "$name"
     echo "ok    ($(( $(date +%s) - t0 )) s) $(tail -n 1 "$LOGS/$name.log")"
   else
+    printf '%-7s ' "$name"
     echo "FAIL  ($(( $(date +%s) - t0 )) s) see $LOGS/$name.log"
     tail -n 8 "$LOGS/$name.log" | sed 's/^/        /'
     FAILED="$FAILED $name"
