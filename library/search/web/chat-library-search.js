@@ -10,12 +10,15 @@ function cardBranch(id) {
   return CARDBR[id] || "13";
 }
 
-const STOP = new Set("the and for with that this from what how why who are you your can could would should will about into have has had was were not but all any its our out use using just like make made get got does did done want need please give tell show also than then them they there their here when where which while more most some such very only over under after before again been being one two".split(" "));
+const STOP = new Set("the and for with that this from what how why who are you your can could would should will about into have has had was were not but all any its our out use using just like make made get got does did done want need please give tell show also than then them they there their here when where which while more most some such very only over under after before again been being one two bila bile bili bilo bio dok gdje jesam jesi jos kada kakav kako kakva kakvo koja koje koji kojima koju malo mnogo nego nisu opet sam samo smo sta ste sto tko vec vrlo zato".split(" "));
 let SKIDX = null;
 /* ---------- shared library: recipes made by the online builder ---------- */
 let LIB = { manifest: null, items: [] }, LIBIDX = null, libBusy = "";
 
-function toks(t) { return String(t || "").toLowerCase().replace(/[^a-z0-9+#\- ]+/g, " ").split(/\s+/).filter(function (w) { return w.length > 2 && !STOP.has(w); }).map(function (w) { return w.length > 5 ? w.replace(/(ing|ies|es|s)$/, "") : w; }); }
+/* Croatian letters fold to their plain form first (č ć → c, š → s, ž → z, đ → d), so "računalo" and "racunalo" are one
+   word; before, the letter itself was dropped and split the word in two (engineering/core-audit-completion) */
+function fold(t) { var s = String(t || "").toLowerCase(); try { s = s.normalize("NFKD").replace(/[\u0300-\u036f]/g, ""); } catch (e) { } return s.replace(/đ/g, "d"); }
+function toks(t) { return fold(t).replace(/[^a-z0-9+#\- ]+/g, " ").split(/\s+/).filter(function (w) { return w.length > 2 && !STOP.has(w); }).map(function (w) { return w.length > 5 ? w.replace(/(ing|ies|es|s)$/, "") : w; }); }
 function skillIndex() {
   if (SKIDX) return SKIDX;
   const cards = window.SKILL_CARDS || {}; const docs = []; const df = {};
