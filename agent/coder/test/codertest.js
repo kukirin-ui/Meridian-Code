@@ -503,6 +503,31 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   ok(/1 Java sources in decompiled\/app\.apk/.test(re) && /return a - b/.test(re), "decompile puts Java sources in decompiled/<name>/, and the Coder reads them like any file", re.slice(-900));
   ok(!e.asked.some((a) => /no tool inspect|no tool decompile/.test(JSON.stringify(a.body))), "inspect and decompile are tools the model may call");
 
+  /* 15 Stop reaches Termux: a job of the run gets the owner's Stop and is cancelled there; Stop during the second
+     model's review ends the run as stopped, not done; Undo after a Stop still puts the files back */
+  fresh();
+  let hang = false; const given = [];
+  e = env([READ, "TOOL: finish\nSUMMARY: never"]);
+  const jobReal = e.job, askReal = e.ask;
+  e.job = function (cmd, ms, cancelled) {
+    given.push(/ undo /.test(cmd) ? "undo:" + typeof cancelled : typeof cancelled);
+    if (!hang || / undo /.test(cmd)) return jobReal(cmd, ms, cancelled);
+    return new Promise((res, rej) => { const t = setInterval(() => { if (cancelled && cancelled()) { clearInterval(t); rej(new Error("Stopped by the owner.")); } }, 20); });
+  };
+  e.ask = function (job, body) { if (job === "agent") hang = true; return askReal(job, body); };
+  s = C.session({ root: ROOT, task: "fix add", mode: "all", learned: false, samples: 0 }, e);
+  setTimeout(() => s.stop(), 400);
+  st = await Promise.race([s.start(), new Promise((r) => setTimeout(() => r({ status: "still running" }), 8000))]);
+  ok(st.status === "stopped" && given.indexOf("function") >= 0 && !e.records.length, "Stop cancels the run's Termux job (it is handed the owner's Stop) and the run ends stopped, not rewarded", [st.status, st.note, given.slice(-3)]);
+  fresh();
+  e = env([READ, FIX, "TOOL: finish\nSUMMARY: fixed"]);
+  const askReal2 = e.ask; e.ask = function (job, body) { if (job === "judge") s.stop(); return askReal2(job, body); };
+  s = C.session({ root: ROOT, task: "fix add", mode: "all", learned: false, samples: 0 }, e);
+  st = await Promise.race([s.start(), new Promise((r) => setTimeout(() => r({ status: "still running" }), 20000))]);
+  ok(st.status === "stopped" && /Stopped during review/.test(st.note) && !e.learned.length && !e.records.length, "Stop during the review ends the run stopped: no card, no reward", [st.status, st.note]);
+  const un = await s.undo();
+  ok(un && un.ok && fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a - b"), "Undo after a Stop still puts the file back (putting back is never cut off)", un);
+
   fs.rmSync(home, { recursive: true, force: true });
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);

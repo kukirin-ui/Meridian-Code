@@ -1467,10 +1467,10 @@ if __name__ == "__main__":
   function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
   function pageEnv() {
     return {
-      job: function (cmd, maxMs) {
+      job: function (cmd, maxMs, cancelled) {
         var S = W.MeridianSandbox;
         if (!S || typeof S.job !== "function") return Promise.reject(new Error("the Sandbox (Termux jobs) is not in this page"));
-        return S.job(cmd, maxMs);
+        return S.job(cmd, maxMs, cancelled);
       },
       /* a model job through Core (meridian-jobs.js, the family's one way); the answer's words without any thinking */
       ask: function (job, body, opts) {
@@ -1577,12 +1577,15 @@ if __name__ == "__main__":
       if (steps && kind !== "end") { try { steps.note(title, body == null ? "" : String(body), ok !== false, STEP_KIND[kind] || "tool"); } catch (e) { } }
     }
 
-    function install() {
+    /* every Termux job of this run carries the owner's Stop: a stopped run cancels the job in Termux, not only its wait.
+       Putting files back (undo: the owner's Undo, the reproduction's removal at the end) is never cut off by Stop. */
+    function termux(cmd, maxMs, always) { return env.job(cmd, maxMs, always ? null : function () { return stopped; }); }
+    function install(always) {
       if (installed) return Promise.resolve();
-      return env.job("cat " + DIR + "/version 2>/dev/null; test -f " + PY + " && echo HAVE", 30000).then(function (r) {
+      return termux("cat " + DIR + "/version 2>/dev/null; test -f " + PY + " && echo HAVE", 30000, always).then(function (r) {
         var o = String(r && r.out || "");
         if (o.indexOf(VERSION) >= 0 && o.indexOf("HAVE") >= 0) { installed = true; return; }
-        return env.job("mkdir -p " + DIR + " && printf %s " + q(b64(SCRIPT)) + " | base64 -d > " + PY + ".part && mv " + PY + ".part " + PY + " && python3 " + PY + " version && echo " + VERSION + " > " + DIR + "/version", 60000).then(function (w) {
+        return termux("mkdir -p " + DIR + " && printf %s " + q(b64(SCRIPT)) + " | base64 -d > " + PY + ".part && mv " + PY + ".part " + PY + " && python3 " + PY + " version && echo " + VERSION + " > " + DIR + "/version", 60000, always).then(function (w) {
           if (String(w && w.out || "").indexOf('"ok": true') < 0) throw new Error("coder.py could not be installed in Termux (is python3 there? Setup installs it): " + String(w && w.out || "no answer").slice(-300));
           installed = true;
         });
@@ -1591,13 +1594,14 @@ if __name__ == "__main__":
     /** one coder.py call; a long argument (a whole file) goes to a file first, in parts the runner accepts */
     function op(name, args, maxMs) {
       args.root = S.root; args.sid = S.sid;   /* this run's own undo folders */
+      var always = name === "undo";
       var a = b64(JSON.stringify(args)), first = Promise.resolve(), ref = a;
       if (a.length > 60000) {
         var f = DIR + "/arg-" + Date.now().toString(36);
-        ref = "@" + f; first = env.job("mkdir -p " + DIR + " && : > " + f, 20000);
-        for (var i = 0; i < a.length; i += 60000) (function (part) { first = first.then(function () { return env.job("printf %s " + q(part) + " >> " + f, 30000); }); })(a.slice(i, i + 60000));
+        ref = "@" + f; first = termux("mkdir -p " + DIR + " && : > " + f, 20000, always);
+        for (var i = 0; i < a.length; i += 60000) (function (part) { first = first.then(function () { return termux("printf %s " + q(part) + " >> " + f, 30000, always); }); })(a.slice(i, i + 60000));
       }
-      return install().then(function () { return first; }).then(function () { return env.job("python3 " + PY + " " + name + " " + q(ref) + " 2>&1", maxMs || 60000); }).then(function (r) {
+      return install(always).then(function () { return first; }).then(function () { return termux("python3 " + PY + " " + name + " " + q(ref) + " 2>&1", maxMs || 60000, always); }).then(function (r) {
         var o = String(r && r.out || ""), j = o.lastIndexOf("{\"ok\"");
         try { return JSON.parse(o.slice(j)); } catch (e) { return { ok: false, why: "coder.py gave no answer: " + o.slice(-300) }; }
       });
@@ -2104,7 +2108,7 @@ if __name__ == "__main__":
         if (["map", "list", "read", "search", "find"].indexOf(call.tool) >= 0) say("look", call.tool + " " + (call.args.path || call.args.text || call.args.words || ""), "");
         return Promise.resolve(act(call)).then(function (res) {
           msgs.push({ role: "user", content: "RESULT of " + call.tool + (call.args.path ? " " + call.args.path : "") + ":\n" + String(res).slice(0, 12000) });
-          if (S.done) return review().then(function () { return end("done", "Done" + (S.summary ? ": " + S.summary : "")); });
+          if (S.done) return review().then(function () { return stopped ? end("stopped", "Stopped during review") : end("done", "Done" + (S.summary ? ": " + S.summary : "")); });
           return loop();
         });
       });
@@ -2211,7 +2215,7 @@ if __name__ == "__main__":
               });
             });
           });
-        }).catch(function (e) { return end("failed", String(e && e.message || e)); });
+        }).catch(function (e) { return end(stopped ? "stopped" : "failed", stopped ? "Stopped" : String(e && e.message || e)); });
       },
       stop: function () { stopped = true; if (waiter) { var w = waiter; waiter = null; w.resolve({ yes: false }); } changed(); },
       allow: function (yes, always) { if (waiter && waiter.kind === "allow") { var w = waiter; waiter = null; w.resolve({ yes: !!yes, always: !!always }); } },

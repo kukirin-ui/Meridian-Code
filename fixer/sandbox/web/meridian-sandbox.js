@@ -96,12 +96,17 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
   var REASONS = { busy: "Termux is busy with another command.", full: "Too many commands are running.", missing: "Termux is not installed.",
                   setup: "Termux is not connected to Parallel yet (Setup).", permission: "Android has not allowed Parallel to run Termux commands." };
 
-  /* One job: resolves { out, code } when it ends; rejects when it cannot start or runs past maxMs (then it is cancelled). */
-  function runJob(cmd, maxMs) {
+  /* One job: resolves { out, code } when it ends; rejects when it cannot start or runs past maxMs (then it is cancelled).
+     cancelled (optional): the owner's Stop, asked each second; when it says yes the job is cancelled in Termux and the
+     promise rejects with "Stopped by the owner." (engineering/intelligence-system-architecture) */
+  var STOPPED = "Stopped by the owner.";
+  function runJob(cmd, maxMs, cancelled) {
     return new Promise(function (resolve, reject) {
       var h = host(); if (!h) { reject(new Error("Parallel's Termux runner is not on this page.")); return; }
       var t0 = Date.now(), handle = null, timer = 0, started = 0;
+      function isCancelled() { try { return typeof cancelled === "function" && !!cancelled(); } catch (e) { return false; } }
       (function open() {
+        if (isCancelled()) { reject(new Error(STOPPED)); return; }
         var r; try { r = h.open(cmd, null, {}); } catch (e) { r = String(e && e.message || e); }
         if (r && typeof r === "object") { handle = r; handle.kind = "sandbox"; started = Date.now(); timer = W.MeridianClock.every(1, poll, { name: "fixer.sandbox", hidden: true }); return; }
         if (r === "busy" && Date.now() - t0 < BUSY_WAIT_MS) { setTimeout(open, 900); return; }
@@ -110,6 +115,7 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
       function poll() {
         var st = null; try { st = JSON.parse(h.poll(handle)); } catch (e) { st = null; }
         if (st && st.done) { if (timer && timer.stop) timer.stop(); resolve({ out: String(st.out || "").replace(/\r/g, ""), code: Number(st.code) }); return; }
+        if (isCancelled()) { if (timer && timer.stop) timer.stop(); try { h.cancel(handle); } catch (e) { } reject(new Error(STOPPED)); return; }
         if (Date.now() - started > maxMs) { if (timer && timer.stop) timer.stop(); try { h.cancel(handle); } catch (e) { } reject(new Error("The Sandbox job ran past its time limit and was stopped.")); }
       }
     });
