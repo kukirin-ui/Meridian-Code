@@ -1344,11 +1344,14 @@ async function runProposed(cmd) {
 }
 async function doSend() {
   const text = (draft || "").trim();
-  /* Port readiness: reuse the page's observed state. Block and explain; do not dispatch a hanging turn. */
-  if (typeof portBlockReason === "function") {
-    const reason = portBlockReason();
-    if (reason) { toast(reason); return; }
-  }
+  /* Port readiness: reuse the page's observed state (handed in by front/chat). Block and explain; do not dispatch a hanging turn. */
+  try {
+    const reasonFn = MeridianPage.need("chat.portblock");
+    if (typeof reasonFn === "function") {
+      const reason = reasonFn();
+      if (reason) { toast(reason); return; }
+    }
+  } catch (e) { }
   /* 2026-11-13: family: apps / family: commands / core: status, and plain "not installed" / "not commandable yet" answers */
   const fam = (!busy && !pendingAtt.length && text && MeridianPage.need("shell.roster")) ? (function () { try { return MeridianPage.need("shell.roster").answer(text); } catch (e) { return null; } })() : null;
   if (fam) { sayHere(text, fam); return; }

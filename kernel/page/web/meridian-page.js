@@ -51,6 +51,7 @@
     "chat.phonefocus": ["front/chat", "quiet the phone before a model loads (was the global PhoneFocus)"],
     "chat.phonepage": ["front/chat", "Chat's Phone page (temperatures, heat guard) (was the global PhonePage)"],
     "chat.portwin": ["front/chat", "Chat's port windows (was the global MeridianPortWin)"],
+    "chat.portblock": ["front/chat", "Chat's port-readiness reason (why a local turn cannot start)"],
     "chat.teacherItemSlots": ["front/chat", "the teacher's item slots (was the global teacherItemSlots)"],
     "chat.teacherReady": ["front/chat", "whether the teacher is ready (was the global teacherReady)"],
     "debug": ["fixer/trace-debug", "debugger (was the global MeridianDebug)"],

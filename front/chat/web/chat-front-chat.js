@@ -32,6 +32,8 @@ function portBlockReason() {
   if (st.k === "off" || st.k === "bad") return "The model service is not running. Start the port from Core / Setup, then try again.";
   return null; // up or other ready states
 }
+MeridianPage.provide("chat.portblock", function () { return portBlockReason; });
+
 function offlineReady() {
   let net = true;
   try { net = typeof navigator === "undefined" || navigator.onLine !== false; } catch (e) { net = true; }
