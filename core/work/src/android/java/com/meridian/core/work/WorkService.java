@@ -31,6 +31,7 @@ import meridian.kernel.tasks.Tasks;
 
 import meridian.bus.ports.PortRules;
 import meridian.core.settings.Suite;
+import meridian.core.work.PortUse;
 import meridian.core.work.TermuxCancellation;
 import meridian.core.work.TermuxStream;
 import meridian.core.work.WorkJob;
@@ -173,7 +174,7 @@ public class WorkService extends Service {
     }
 
     private void begin(String app, String id, String what) { RUNNING.put(app + ":" + id, what); TermuxCancellation.begin(app + ":" + id); foreground(what); }
-    private void end(String app, String id) { String key = app + ":" + id; RUNNING.remove(key); TermuxCancellation.finish(key); done(); }
+    private void end(String app, String id) { String key = app + ":" + id; RUNNING.remove(key); PORT_USE.release(key); TermuxCancellation.finish(key); done(); }
     static boolean cancellationRequested(String key) { return TermuxCancellation.requested(key); }
     private void doneLater() { done(); }
 
@@ -207,7 +208,7 @@ public class WorkService extends Service {
     }
 
     /* ---------------------------------------------------------------- the model servers' state for the router */
-    static final Map<String, Integer> IN_USE = new ConcurrentHashMap<>();   // app:id -> loopback port it streams from now
+    static final PortUse PORT_USE = new PortUse();   // app:id -> loopback port it streams from now (synchronized with CorePorts.stopIfIdle)
     /** Chat's model ports stopped while a game is in front (GameWatch): every job to them waits */
     static final Set<Integer> PAUSED = Collections.newSetFromMap(new ConcurrentHashMap<Integer, Boolean>());
 
@@ -221,7 +222,7 @@ public class WorkService extends Service {
             if (hc == 0) return Router.Health.DOWN;
             String[] sl = quickGet(base + "/slots");
             Router.Health r = Router.health(hc, h[1], Integer.parseInt(sl[0]), sl[1]);
-            if (r == Router.Health.UP && IN_USE.containsValue(port)) return Router.Health.BUSY;
+            if (r == Router.Health.UP && PORT_USE.isInUse(port)) return Router.Health.BUSY;
             return r;
         }
     };
@@ -288,6 +289,7 @@ public class WorkService extends Service {
                     return;
                 }
                 port = r.port; url = "http://127.0.0.1:" + port + path; hold = r.hold;
+                if (!hold && port > 0 && !PAUSED.contains(port)) PORT_USE.acquire(app + ":" + id, port);
                 route = WorkRecord.route(job, port, r.why, tried);
                 put(WorkService.this, app, id, "running", "http", "", 0, "", 0, null, route);
             } else {
@@ -296,6 +298,7 @@ public class WorkService extends Service {
             }
             if (port > 0 && PAUSED.contains(port)) hold = true;
             if (hold) {
+                PORT_USE.release(app + ":" + id);
                 GATES.put(app + ":" + id, new Gate(port));
                 String why = hold(app, id, port);
                 if (why != null) {
@@ -307,6 +310,7 @@ public class WorkService extends Service {
             }
             /* the owner's internet switches (core/settings, published on prm.suite): loopback always, the internet only when on */
             if (!Suite.netAllowed(Suite.read(FamilyDataProvider.portData(WorkService.this, "prm.suite", null)), url)) {
+                PORT_USE.release(app + ":" + id);
                 put(WorkService.this, app, id, "error", "http", "", 0, "Offline: the internet is switched off in Meridian Core", 0);
                 end(app, id);
                 return;
@@ -318,10 +322,10 @@ public class WorkService extends Service {
                 HttpURLConnection c = null;
                 sb.setLength(0); code = 0; err = "";
                 try {
+                    int lp = Router.loopbackPort(url);
+                    if (lp > 0) PORT_USE.acquire(jobKey, lp);
                     c = (HttpURLConnection) new URL(url).openConnection();
                     LIVE.put(jobKey, c);
-                    int lp = Router.loopbackPort(url);
-                    if (lp > 0) IN_USE.put(jobKey, lp);
                     c.setConnectTimeout(8000); c.setReadTimeout(900000);
                     final boolean get = body == null || body.isEmpty();   /* no body = GET (e.g. llama-server /lora-adapters) */
                     if (get) c.setRequestMethod("GET");
@@ -346,7 +350,7 @@ public class WorkService extends Service {
                         rd.close();
                     }
                 } catch (Throwable t) { err = t.getClass().getSimpleName() + ": " + t.getMessage(); }
-                finally { if (c != null) try { c.disconnect(); } catch (Throwable ignored) { } IN_USE.remove(jobKey); }
+                finally { if (c != null) try { c.disconnect(); } catch (Throwable ignored) { } PORT_USE.release(jobKey); }
                 if (!routed && direct > 0 && owner != null && code == 0 && !woke && LIVE.containsKey(jobKey) && Router.failover(code, err, "") && url.contains("/completion")) {
                     /* an app's own server slept (its idle minutes): Core starts it and asks once more */
                     woke = true;
@@ -456,8 +460,7 @@ public class WorkService extends Service {
     static void answer(String app, String id, boolean allow) { WorkService s = self; if (s != null) s.gateAnswer(app, id, allow); }
 
     private boolean portInUse(int port, String me) {
-        for (Map.Entry<String, Integer> e : IN_USE.entrySet()) if (e.getValue() == port && !e.getKey().equals(me)) return true;
-        return false;
+        return PORT_USE.isInUseByOther(port, me);
     }
 
     /** llama-server's own view: /slots (is_processing), else /health 503 */

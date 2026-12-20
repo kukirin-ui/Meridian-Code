@@ -94,17 +94,17 @@ public final class CorePorts {
 
     /** stops a port through engine/stop-port only if it is up and genuinely idle (never kills an actively streaming port); returns true if stopped or already down */
     public static boolean stopIfIdle(Context c, int port) {
-        if (WorkService.IN_USE.containsValue(port)) return false;
-        Router.Health h = WorkService.PROBE.look(port);
-        if (h == Router.Health.DOWN) { WorkService.WakeGate g = WorkService.GATE; if (g != null) g.ended(c, port); return true; }
-        if (h != Router.Health.UP) return false;
-        try {
-            JSONObject r = new JSONObject(stop(c, port));
-            return r.optBoolean("ok", false);
-        } catch (Throwable t) {
-            android.util.Log.w("core.ports", "stopIfIdle failed for port " + port, t);
-            return false;
-        }
+        return WorkService.PORT_USE.stopIfIdle(port, WorkService.PROBE,
+            () -> { WorkService.WakeGate g = WorkService.GATE; if (g != null) g.ended(c, port); },
+            () -> {
+                try {
+                    JSONObject r = new JSONObject(stop(c, port));
+                    return r.optBoolean("ok", false);
+                } catch (Throwable t) {
+                    android.util.Log.w("core.ports", "stopIfIdle failed for port " + port, t);
+                    return false;
+                }
+            });
     }
 
     /** stops what runs on one port (engine/stop-port: that port's server and nothing else) */

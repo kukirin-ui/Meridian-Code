@@ -15,6 +15,8 @@
    Checked by: TermuxStreamTest.
 2a. A streamed Termux job remembers cancellation even when the request races ahead of the PID event; a request received before launch prevents the script from starting, and a late PID is terminated. Terminal cleanup removes cancellation state so reused IDs do not inherit it.  
    Checked by: TermuxCancellationTest and WorkService station checks.
+2b. Stopping an idle model port re-checks IN_USE atomically with stop-port under the same monitor as request acquisition so a request arriving between the IN_USE check and stop-port never loses its port.  
+   Checked by: PortUseTest.
 3. Core opens only family apps, with safe values, and closes only an app it opened that is not on screen.  
    Checked by: WakeCmdTest.
 4. The sender of a job is the app Android names on its "who" PendingIntent, not what the job says.  
