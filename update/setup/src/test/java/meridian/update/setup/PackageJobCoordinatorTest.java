@@ -14,32 +14,41 @@ public class PackageJobCoordinatorTest {
         PackageJobCoordinator c = new PackageJobCoordinator();
         AtomicInteger running = new AtomicInteger();
         AtomicInteger max = new AtomicInteger();
-        CountDownLatch start = new CountDownLatch(1);
-        CountDownLatch bothStarted = new CountDownLatch(2);
-        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch firstCanFinish = new CountDownLatch(1);
+        CountDownLatch secondStarted = new CountDownLatch(1);
+        CountDownLatch bothDone = new CountDownLatch(2);
 
-        Runnable work = () -> {
+        Runnable first = () -> {
             int n = running.incrementAndGet();
             max.updateAndGet(m -> Math.max(m, n));
-            bothStarted.countDown();
-            try { start.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            try { firstCanFinish.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             running.decrementAndGet();
-            release.countDown(); // not used this way
+            c.finished(c.active(), true, "ok");
+            bothDone.countDown();
+        };
+        Runnable second = () -> {
+            int n = running.incrementAndGet();
+            max.updateAndGet(m -> Math.max(m, n));
+            secondStarted.countDown();
+            running.decrementAndGet();
+            c.finished(c.active(), true, "ok");
+            bothDone.countDown();
         };
 
-        PackageJobCoordinator.Job a = c.submit("a", "A", work);
-        PackageJobCoordinator.Job b = c.submit("b", "B", work);
-        assertTrue(bothStarted.await(2, TimeUnit.SECONDS));
-        assertEquals(1, max.get()); // only one ever running
+        PackageJobCoordinator.Job a = c.submit("a", "A", first);
+        PackageJobCoordinator.Job b = c.submit("b", "B", second);
+        // only first is running
+        Thread.sleep(50); // let the first thread start
+        assertEquals(1, running.get());
         assertEquals("running", a.state);
         assertEquals("queued", b.state);
-        start.countDown();
-        Thread.sleep(100); // allow the second to start after first finishes? wait, the work doesn't call finished
-        // The coordinator's thread calls work.run(), but finished is not auto-called unless exception.
-        // For the test, the work must call finished.
+        firstCanFinish.countDown();
+        assertTrue(secondStarted.await(2, TimeUnit.SECONDS));
+        assertEquals(1, max.get());
+        assertTrue(bothDone.await(2, TimeUnit.SECONDS));
+        assertNull(c.active());
     }
 
-    // Better version with explicit finished calls and latches.
     @Test public void serializationWithExplicitCompletion() throws Exception {
         PackageJobCoordinator c = new PackageJobCoordinator();
         AtomicInteger concurrent = new AtomicInteger();
@@ -67,7 +76,7 @@ public class PackageJobCoordinatorTest {
 
         c.submit("1", "one", first);
         c.submit("2", "two", second);
-        // first is running, second queued
+        Thread.sleep(50);
         assertEquals(1, concurrent.get());
         firstCanFinish.countDown();
         assertTrue(secondStarted.await(2, TimeUnit.SECONDS));
@@ -90,10 +99,39 @@ public class PackageJobCoordinatorTest {
     @Test public void cancelQueuedDoesNotLock() throws Exception {
         PackageJobCoordinator c = new PackageJobCoordinator();
         CountDownLatch release = new CountDownLatch(1);
-        Runnable hold = () -> { try { release.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } c.finished(c.active(), true, "ok"); };
-        PackageJobCoordinator.Job queued = c.submit("q", "queued", () -> { });
+        CountDownLatch holdStarted = new CountDownLatch(1);
+        Runnable hold = () -> {
+            holdStarted.countDown();
+            try { release.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            c.finished(c.active(), true, "ok");
+        };
         c.submit("hold", "hold", hold);
-        assertTrue(c.cancel(queued));
+        assertTrue(holdStarted.await(2, TimeUnit.SECONDS));
+        PackageJobCoordinator.Job toCancel = c.submit("to-cancel", "to-cancel", () -> { c.finished(c.active(), true, "should-not-run"); });
+        assertEquals("queued", toCancel.state);
+        assertTrue(c.cancel(toCancel));
+        assertEquals("cancelled", toCancel.state);
+        release.countDown();
+        Thread.sleep(100);
+        assertNull(c.active());
+        assertTrue(c.queued().isEmpty());
+    }
+
+    @Test public void thirdRequestIsQueued() throws Exception {
+        PackageJobCoordinator c = new PackageJobCoordinator();
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger started = new AtomicInteger();
+        Runnable hold = () -> {
+            started.incrementAndGet();
+            try { release.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            c.finished(c.active(), true, "ok");
+        };
+        c.submit("1", "one", hold);
+        c.submit("2", "two", hold);
+        c.submit("3", "three", hold);
+        Thread.sleep(50);
+        assertEquals(1, started.get());
+        assertEquals(2, c.queued().size());
         release.countDown();
         Thread.sleep(200);
         assertNull(c.active());

@@ -72,6 +72,10 @@ public class InventoryTest {
         assertTrue(sum, sum.contains("of " + inv.items.size() + " parts ok") && sum.contains("absent   tool:radare2 · Reverse engineering") && sum.contains("jadx: turns an APK"));
         Inventory old = Inventory.parse(sample().replaceAll(",\"tools\":\\[.*\\]", ""));
         assertEquals("an inventory from an older setup script has no tools", 0, old.tools.size());
+        assertFalse("legacy inventory has toolsChecked=false", old.toolsChecked);
+        Inventory emptyTools = Inventory.parse("{\"schema\":1,\"bundle\":\"4\",\"items\":[],\"tools\":[]}");
+        assertTrue("explicit empty tools list is checked", emptyTools.toolsChecked);
+        assertEquals(0, emptyTools.tools.size());
     }
 
     @Test public void checkTwiceOnAFinishedPhoneIsTheSameAndAllOk() throws Exception {
