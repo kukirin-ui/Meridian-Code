@@ -59,7 +59,9 @@ public final class ParallelPhone {
     final AppsBridge apps;
     final DeviceBridge device;
     final Ears ears;
-    final NativeConfirm confirm;
+    private final NativeConfirm confirm;
+    /** the app's one native confirm; its shell clears the 10-minute allow when the app goes to the background */
+    public NativeConfirm confirm() { return confirm; }
     volatile String pendingPdf;
     TextToSpeech tts;
     String voices = "[]";

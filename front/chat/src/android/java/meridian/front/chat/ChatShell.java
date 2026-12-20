@@ -46,7 +46,7 @@ public final class ChatShell implements ShellApp {
     }
 
     public void resume(Activity act, WebView web) { AgentPhone.host = act; if (ears != null) ears.resumed(); }
-    public void pause(Activity act, WebView web) { AgentPhone.host = null; if (ears != null) ears.paused(); if (deck != null) deck.confirm.clear(); }
+    public void pause(Activity act, WebView web) { AgentPhone.host = null; if (ears != null) ears.paused(); if (deck != null) deck.confirm().clear(); }
     public void destroy(Activity act, WebView web) { AgentPhone.host = null; if (ears != null) ears.destroyed(); if (deck != null) deck.close(); if (files != null) files.close(); }
     public void activityResult(Activity act, int request, int result, Intent data) { if (files != null) files.result(request, result, data); }
     public void permissions(Activity act, int request, String[] perms, int[] grants) { if (ears != null && request == Ears.PERMISSION_REQUEST) ears.permissionResult(); }

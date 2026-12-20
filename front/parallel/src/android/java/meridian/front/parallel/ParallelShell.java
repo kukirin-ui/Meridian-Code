@@ -25,7 +25,7 @@ public final class ParallelShell implements ShellApp {
     }
 
     public void resume(Activity act, WebView web) { if (ears != null) ears.resumed(); }
-    public void pause(Activity act, WebView web) { if (ears != null) ears.paused(); if (phone != null) phone.confirm.clear(); }
+    public void pause(Activity act, WebView web) { if (ears != null) ears.paused(); if (phone != null) phone.confirm().clear(); }
     public void destroy(Activity act, WebView web) { if (phone != null) phone.destroyed(); if (ears != null) ears.destroyed(); }
     public void activityResult(Activity act, int request, int result, Intent data) { if (phone != null) phone.result(request, result, data); }
     public void permissions(Activity act, int request, String[] perms, int[] grants) { if (ears != null && request == Ears.PERMISSION_REQUEST) ears.permissionResult(); }

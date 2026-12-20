@@ -36,7 +36,9 @@ public final class Deck implements AutoCloseable {
     private WebView webViewForCallback;
     final Activity act; final TermuxBridge termux; final FilesBridge files; final AppsBridge apps; final DeviceBridge device;
     final Secrets keys; final HfBridge hf; final Ears ears; final AgentBridge agent;
-    final NativeConfirm confirm;
+    private final NativeConfirm confirm;
+    /** the app's one native confirm; its shell clears the 10-minute allow when the app goes to the background */
+    public NativeConfirm confirm() { return confirm; }
 
     public Deck(Activity act, WebView web, TermuxBridge termux, FilesBridge files, AppsBridge apps, DeviceBridge device, Secrets keys, HfBridge hf, Ears ears, AgentBridge agent) {
         this.act = act; this.webViewForCallback = web; this.termux = termux; this.files = files; this.apps = apps; this.device = device; this.keys = keys; this.hf = hf; this.ears = ears; this.agent = agent;
