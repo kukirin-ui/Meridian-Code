@@ -221,6 +221,13 @@ function ribbon() {
   const chips = [];
   const p = proj();
   if (p) chips.push('<button type="button" class="x-chip p" data-xopen="projects"><i></i>' + esc(p.name) + '</button>');
+  /* context-budget banner: rough estimate from the last answer's token count or char length */
+  try {
+    const c = curChat(); const msgs = c && c.messages || [];
+    let chars = 0; msgs.forEach(function (m) { chars += String(m.content || m.shown || "").length; });
+    const est = Math.round(chars / 4);
+    if (est > 6000) chips.push('<span class="x-chip bad" title="Older turns may be dropped">Context ~' + est + ' tokens — consider a new chat</span>');
+  } catch (e) {}
   /* above the chat: the active project and the web when it is on for the next message (memory, instructions and skills live in the menu) */
   if (webBusy) chips.push('<span class="x-chip f"><i class="spin"></i>Searching the web…</span>');
   else if (webOnce || X.web === "on") chips.push('<button type="button" class="x-chip w on" data-xopen="web"><i></i>Web · ' + (webOnce ? "next message" : "on") + '</button>');

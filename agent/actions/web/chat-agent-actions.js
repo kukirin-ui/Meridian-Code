@@ -196,7 +196,12 @@ function runTermux(job, auto) {
   const J = typeof job === "object" && job ? job : { cmd: String(job || "") };
   const cmd = String(J.cmd || "").trim(), label = J.label || cmd; if (!cmd) return;
   if (busy) { toast("Wait for the answer to finish"); return; }
-  const free = !!(X.me && !(J.hold != null ? J.hold : meHold(cmd)));
+  /* hard-hold: arguments that came from fetched or file text never auto-run */
+  const untrusted = !!(J.fromUntrusted || (typeof curChat === "function" && (function () {
+    const c = curChat(); const m = c && c.messages && c.messages[c.messages.length - 1];
+    return m && (m.web || m.att || m.fromFile);
+  })()));
+  const free = !untrusted && !!(X.me && !(J.hold != null ? J.hold : meHold(cmd)));
   (free ? Promise.resolve(true) : mfConfirm((X.me ? "Me mode holds this one" + (J.why ? " (" + J.why + ")" : ", it cannot be undone") + ":" : "Run this in Termux?") + "\n\n" + label, { ok: "Run", danger: !!X.me })).then(function (ok) {
     meLog(label, !ok ? "declined" : free ? (auto ? "auto" : "tap, me mode") : "confirmed");
     if (!ok) return;

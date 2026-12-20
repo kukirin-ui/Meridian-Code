@@ -1,6 +1,7 @@
 package com.meridian.shell;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import com.meridian.port.Net;
@@ -18,6 +19,7 @@ import meridian.phone.files.FilesBridge;
 import meridian.phone.netswitch.Vpn;
 import meridian.phone.termuxjobs.TermuxBridge;
 import meridian.voice.ears.Ears;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -41,15 +43,39 @@ public final class Deck implements AutoCloseable {
         this.act = act; this.webViewForCallback = web; this.termux = termux; this.files = files; this.apps = apps; this.device = device; this.keys = keys; this.hf = hf; this.ears = ears; this.agent = agent;
     }
 
+
+    /** Native confirmation that page script cannot auto-accept. Blocks the bridge thread until the owner taps. */
+    private boolean confirmNative(String title, String message) {
+        final boolean[] ok = { false };
+        final CountDownLatch latch = new CountDownLatch(1);
+        act.runOnUiThread(() -> {
+            new AlertDialog.Builder(act)
+                .setTitle(title)
+                .setMessage(message)
+                .setNegativeButton("Cancel", (d, w) -> { ok[0] = false; latch.countDown(); })
+                .setPositiveButton("Allow", (d, w) -> { ok[0] = true; latch.countDown(); })
+                .setOnCancelListener(d -> { ok[0] = false; latch.countDown(); })
+                .show();
+        });
+        try { latch.await(30, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        return ok[0];
+    }
+
     /* phone/termux-jobs */
-    @JavascriptInterface public String startJob(String cmd) { return termux.startJob(cmd); }
+    @JavascriptInterface public String startJob(String cmd) {
+        if (!confirmNative("Run in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        return termux.startJob(cmd);
+    }
     @JavascriptInterface public String jobStatus() { return termux.jobStatus(); }
     @JavascriptInterface public String cancelJob() { return termux.cancelJob(); }
     @JavascriptInterface public String termuxCheck() { return termux.termuxCheck(); }
     @JavascriptInterface public String termuxLinked() { return termux.termuxLinked(); }
     @JavascriptInterface public String askTermuxPermission() { return termux.askTermuxPermission(); }
     @JavascriptInterface public void openTermux() { termux.openTermux(); }
-    @JavascriptInterface public String openInTermux(String cmd) { return termux.openInTermux(cmd); }
+    @JavascriptInterface public String openInTermux(String cmd) {
+        if (!confirmNative("Open in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        return termux.openInTermux(cmd);
+    }
     @JavascriptInterface public void markLinked() { termux.markLinked(); }
     @JavascriptInterface public String firstConnect(String setup, String note) { return termux.firstConnect(setup, note); }
     @JavascriptInterface public void termuxBattery() { termux.termuxBattery(); }
@@ -58,7 +84,10 @@ public final class Deck implements AutoCloseable {
     @JavascriptInterface public String entries(String p) { return files.entries(p); }
     @JavascriptInterface public String makeDir(String p) { return files.makeDir(p); }
     @JavascriptInterface public String readFile(String p) { return files.readFile(p); }
-    @JavascriptInterface public String writeFile(String p, String text) { return files.writeFile(p, text); }
+    @JavascriptInterface public String writeFile(String p, String text) {
+        if (!confirmNative("Write file?", p)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        return files.writeFile(p, text);
+    }
     @JavascriptInterface public void pickAttach(String kind) { files.pickAttach(kind); }
 
     /* phone/apps */
