@@ -48,7 +48,8 @@ public class NativeConfirmTest {
 
     @Test public void case1AnAllowedMethodWithRightArgumentsIsAllowOrConfirmByItsRule() {
         assertEquals(Decision.ALLOW, core("health.state", "{}"));                         /* ALLOW: reading */
-        assertEquals(Decision.ALLOW, core("journal.find", "{\"limit\":200}"));
+        assertEquals(Decision.ALLOW, core("gov.state", "{}"));
+        assertEquals(Decision.ALLOW, core("board.state", "{\"force\":true}"));
         assertEquals(Decision.ALLOW, core("ports.fit", "{\"op\":\"read\"}"));
         assertEquals(Decision.CONFIRM, core("ports.start", "{\"port\":8080}"));            /* CONFIRM: starts a model */
         assertEquals(Decision.CONFIRM, core("ports.fit", "{\"op\":\"off\"}"));              /* a value that changes Core */
@@ -63,6 +64,8 @@ public class NativeConfirmTest {
     @Test public void case2AnUnknownMethodIsDeny() {
         assertEquals(Decision.DENY, core("elevation.run", "{}"));
         assertEquals(Decision.DENY, core("qa.tap", "{\"x\":1,\"y\":2}"));   /* Self-Test's qa.* has no bridge route at all */
+        assertEquals(Decision.DENY, core("board.peek", "{}"));              /* removed unused Core bridge method */
+        assertEquals(Decision.DENY, core("journal.find", "{\"limit\":200}"));  /* removed duplicate Core bridge method; Deck uses FamilyDataProvider */
         assertEquals(Decision.DENY, core(null, "{}"));
         assertEquals(Decision.DENY, core("", null));
     }
@@ -98,11 +101,11 @@ public class NativeConfirmTest {
         assertEquals(Decision.DENY, core("ports.files", "{\"op\":\"trash\",\"name\":\"../../x\"}"));
         assertEquals(Decision.DENY, core("ports.browse", "{\"url\":\"https://evil.example/x\"}"));
         assertEquals(Decision.DENY, core("data.pub", "{\"port\":\"cap.now\",\"v\":\"{}\"}"));
-        assertEquals(Decision.DENY, core("journal.find", "{\"limit\":true}"));
+        assertEquals(Decision.DENY, core("board.state", "{\"force\":\"yes\"}"));
         assertEquals(Decision.DENY, core("health.state", "[1,2]"));
         assertEquals(Decision.DENY, core("health.state", "{not json"));
-        StringBuilder big = new StringBuilder("{\"text\":\""); for (int i = 0; i < 140_000; i++) big.append('a'); big.append("\"}");
-        assertEquals(Decision.DENY, core("journal.find", big.toString()));
+        StringBuilder big = new StringBuilder("{\"owner\":\""); for (int i = 0; i < 140_000; i++) big.append('a'); big.append("\"}");
+        assertEquals(Decision.DENY, core("board.state", big.toString()));
     }
 
     /* ------------------------------------------------------------------ windows: per scope, expiry, revoke, together */
@@ -249,8 +252,8 @@ public class NativeConfirmTest {
 
     @Test public void everyBridgeMethodTheCorePageCallsHasASchema() {
         AtomicInteger n = new AtomicInteger();
-        for (String m : new String[] { "health.state", "board.peek", "journal.find", "elev.state", "ports.state", "aurora.state", "core.info", "wallpaper.colour", "mirror.index" }) {
-            assertTrue(m, NativeConfirm.coreBridge(m, "{}").decision != Decision.DENY || m.equals("journal.find"));
+        for (String m : new String[] { "health.state", "gov.state", "board.state", "elev.state", "ports.state", "aurora.state", "core.info", "wallpaper.colour", "mirror.index" }) {
+            assertTrue(m, NativeConfirm.coreBridge(m, "{}").decision != Decision.DENY);
             n.incrementAndGet();
         }
         assertEquals(9, n.get());

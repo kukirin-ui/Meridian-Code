@@ -123,6 +123,8 @@
     var a = {}; try { a = JSON.parse(argsJson || "{}") || {}; } catch (e) { a = {}; }
     var r;
     if (method === "health.state") r = health();
+    else if (method === "gov.state") r = { ramBudgetMb: 6144, tempC: 33.5, batteryPct: 84, charging: false, wifi: true, leases: [{ id: "1", job: "model:8080", rank: "interactive", needs: "4.2 GB RAM, GPU", state: "running" }, { id: "2", job: "caretaker", rank: "background", needs: "512 MB RAM", state: "waiting", why: "interactive model holds the GPU" }] };
+    else if (method === "board.state") r = { facts: [{ owner: "hardware/memory-guard", part: "share", state: "ok", words: "1 heavy job runs, 1 wait.", have: "4.2 GB of 6.0 GB RAM" }, { owner: "core/ports", part: "8080", state: "ok", words: "Port 8080 is up.", have: "MiniCPM5-15B" }], forced: !!a.force };
     else if (method === "health.leave") {
       items = items.filter(function (it) { if (it.id === a.id) { left.push(it); return false; } return true; });
       r = { ok: true };
@@ -252,7 +254,7 @@
     setTimeout(function () {
       delete busy[id];
       var r;
-      if (method === "elev.state" || /^mode\./.test(method)) r = JSON.parse(call(method, argsJson));
+      if (method === "elev.state" || method === "gov.state" || method === "board.state" || /^mode\./.test(method)) r = JSON.parse(call(method, argsJson));
       else if (method === "health.state") r = health();
       else if (method === "health.repair" && String(a.id).indexOf("index:") === 0) r = { ok: true, outcome: "UNRESOLVED", note: "building the index for embeddinggemma-300M-Q8_0.gguf" };
       else if (method === "health.repair") {

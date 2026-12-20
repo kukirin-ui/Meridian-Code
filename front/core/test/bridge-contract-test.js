@@ -201,6 +201,8 @@ assert(vpnPage.includes('data-hard-enable="1"') && vpnPage.includes('data-hard-d
   && vpnPage.includes("This replaces any other active Android VPN"),
   "Core's Network panel exposes explicit enable/disable controls and warns that Android allows one VPN");
 
+assert(!answer.includes('case "board.peek":'), "removed unused bridge method board.peek must stay removed");
+assert(!answer.includes('case "journal.find":'), "removed duplicate bridge method journal.find must stay removed");
 for (const method of directStarts) assert(longRoutes.includes('"' + method + '"'), "Core page start target is not classified long-running: " + method);
 /* Guard the actual checked-in page inventory; every literal method above is also verified against a native route. */
 assert(directCalls.size >= 24 && directStarts.size >= 26, "Core bridge inventory must include the complete literal page call/start surface");

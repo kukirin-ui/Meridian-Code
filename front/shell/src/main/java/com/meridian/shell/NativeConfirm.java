@@ -285,14 +285,13 @@ public final class NativeConfirm {
     static {
         Arg port = need(num("port", 1024, 65535));
         /* reading: state Core already has, or a fixed read-only check whose command is Core's, never the page's */
-        for (String r : new String[] { "health.state", "gov.state", "board.peek", "roster", "setup.state", "setup.check", "termux.connect", "selftest.state",
+        for (String r : new String[] { "health.state", "gov.state", "roster", "setup.state", "setup.check", "termux.connect", "selftest.state",
                 "setup.permit", "termux.install.state", "diagnostics.run", "care.last", "learn.state", "survival", "net.probe",
                 "net.hard.state", "platform.profile", "platform.ensure", "playbooks.state", "knowledge.state", "knowledge.pack",
                 "ports.state", "ports.models", "ports.catalog", "ports.progress", "search.state", "ports.deep", "mode.list",
                 "mode.state", "tlm.phone", "elev.state", "aurora.state", "core.info", "mirror.index", "theme.current", "wallpaper.colour" })
             m(r);
         m("board.state", bool("force"), str("owner", 0, 80, "[A-Za-z0-9_./-]*"));
-        m("journal.find", bool("thisBuild"), num("limit", 1, 1000), str("kind", 0, 40, "[A-Za-z0-9_.-]*"), str("text", 0, 400, null));
         m("ports.result", need(str("id", 1, 80, IDS)));
         m("ports.browse", need(str("url", 1, 2000, "https://huggingface\\.co/\\S*")));
         /* changing Core: a confirm, each group its own window */

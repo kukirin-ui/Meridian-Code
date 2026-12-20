@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", rosterState = null, rosterStateAt = 0, rosterStatePending = false, rosterStateError = "", netProbeState = null, netProbePending = false, netProbeError = "", hardVpnState = null, hardVpnNote = "", hardVpnPolls = 0, meridianModeState = "", meridianModeApps = [], meridianModeBusy = false, meridianModeChecked = false, meridianModeNote = "", selfTestStarting = false, selfTestWatch = 0, selfTestNote = "";
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", rosterState = null, rosterStateAt = 0, rosterStatePending = false, rosterStateError = "", netProbeState = null, netProbePending = false, netProbeError = "", hardVpnState = null, hardVpnNote = "", hardVpnPolls = 0, meridianModeState = "", meridianModeApps = [], meridianModeBusy = false, meridianModeChecked = false, meridianModeNote = "", govState = null, govStateAt = 0, govStatePending = false, govStateError = "", boardState = null, boardStateAt = 0, boardStatePending = false, boardStateError = "", selfTestStarting = false, selfTestWatch = 0, selfTestNote = "";
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [], level: [] };
   var histAt = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [], level: [] }, HMAX = 60, lastR = null;
@@ -27,9 +27,9 @@
   /* the Advanced tabs: id, label, its sub-tabs ([id, label]); the first sub-tab is where the tab opens */
   var TABS = [
     ["main", "Main", [["main", "Overview"], ["look", "Look"], ["about", "About"]]],
-    ["device", "Device", [["platform", "Platform"], ["monitor", "Monitor"]]],
+    ["device", "Device", [["platform", "Platform"], ["monitor", "Monitor"], ["governor", "Governor"]]],
     ["models", "Models", [["boot", "Model ports"]]],
-    ["health", "Health", [["health", "Health"], ["survival", "Survival"]]],
+    ["health", "Health", [["health", "Health"], ["board", "Board"], ["survival", "Survival"]]],
     ["knowledge", "Knowledge", [["knowledge", "Knowledge"]]],
     ["apps", "Apps", [["apps", "Apps"]]],
     ["theme", "Theme", [["theme", "Suite theme"]]],
@@ -42,8 +42,10 @@
     about: "Core's version, uptime and memory, as Core reports them.",
     platform: "The Hardware Capability Profile: what this phone is and can do, built once by Core. Each row says where its value came from.",
     monitor: "Live readings from Core (every second while Monitor is visible). They are not stored here.",
+    governor: "Who holds the phone's RAM, GPU and microphone, and why any heavy job waits.",
     boot: "The model servers Core routes to, in port order: how each starts, whether it answers, and what runs there. Start checks RAM first, unless Fit is off.",
     health: "What Core found, and what it can repair. Read mode only reports; Write mode lets Core repair.",
+    board: "Live facts from Core's station probes. Look again runs the probes now.",
     survival: "Core's state from what it can check, and which writes the Mind takes now.",
     knowledge: "What Core knows: the Mind's records by kind and trust, what upkeep would find, and the fixes the apps proved.",
     theme: "One theme for the whole suite: start from a look, then change colours, effects, shape, type, icons, background or one app's parts. Core's own screen keeps this UEFI look. It changes on Save & Exit.",
@@ -732,6 +734,70 @@
     if (it.last && it.last.outcome) h += TW().stat(it.last.outcome + (it.last.note ? " · " + it.last.note : ""), outcomeKind(it.last.outcome));
     return h;
   }
+  function requestGovState() {
+    if (govStatePending) return;
+    govStatePending = true;
+    start("gov.state", {}, function (r) {
+      govStatePending = false;
+      govStateAt = Date.now();
+      if (r && Array.isArray(r.leases)) { govState = r; govStateError = ""; }
+      else { govStateError = (r && r.why) || "Core did not return governor state"; }
+      if (panel === "governor") draw();
+    });
+  }
+  function drawGovernor() {
+    if (!bridge()) return disconnected();
+    if (!govState && !govStatePending) requestGovState();
+    var s = govState;
+    if (!s) return TW().empty(govStatePending ? "Reading governor" : "Governor unavailable", govStateError || "Core is checking active leases and resource budget.");
+    var leases = Array.isArray(s.leases) ? s.leases : [];
+    var running = leases.filter(function (l) { return l && l.state === "running"; }).length;
+    var waiting = leases.filter(function (l) { return l && l.state !== "running"; }).length;
+    var summary = running === 0 && waiting === 0 ? "No heavy job holds the phone." : running + " running" + (waiting ? ", " + waiting + " waiting or paused" : "");
+    var h = TW().stat(summary);
+    h += TW().acts('<button type="button" class="tw-b" data-gov-refresh="1">Refresh</button>');
+    h += TW().row("RAM budget", s.ramBudgetMb != null ? Math.round(Number(s.ramBudgetMb)) + " MB" : "—", "");
+    if (s.tempC != null) h += TW().row("Temperature", Number(s.tempC).toFixed(1) + " °C", "");
+    if (s.batteryPct != null) h += TW().row("Battery", String(s.batteryPct) + " %" + (s.charging ? " · charging" : ""), "");
+    if (s.wifi != null) h += TW().row("Wi-Fi", s.wifi ? "connected" : "off", "");
+    h += TW().title("Leases");
+    if (!leases.length) h += TW().empty("No active or waiting jobs", "Heavy jobs (models, builds, downloads, indexing, upkeep, voice) appear here while they run or wait.");
+    else leases.forEach(function (l) {
+      var detail = [l.rank || "", l.needs || "", l.why || ""].filter(Boolean).join(" · ");
+      h += TW().row((l.job || l.id || "job") + " (" + (l.state || "unknown") + ")", detail, "");
+    });
+    h += details(s);
+    return h;
+  }
+  function requestBoardState(force) {
+    if (boardStatePending) return;
+    boardStatePending = true;
+    start("board.state", force ? { force: true } : {}, function (r) {
+      boardStatePending = false;
+      boardStateAt = Date.now();
+      if (r && Array.isArray(r.facts)) { boardState = r; boardStateError = ""; }
+      else { boardStateError = (r && r.why) || "Core did not return the Board"; }
+      if (panel === "board") draw();
+    });
+  }
+  function drawBoard() {
+    if (!bridge()) return disconnected();
+    if (!boardState && !boardStatePending) requestBoardState(false);
+    var s = boardState;
+    if (!s) return TW().empty(boardStatePending ? "Reading station board" : "Board unavailable", boardStateError || "Core is collecting facts from its station probes.");
+    var facts = Array.isArray(s.facts) ? s.facts : [];
+    var bad = facts.filter(function (f) { return f && (f.state === "failed" || f.state === "degraded" || f.state === "stale"); }).length;
+    var h = TW().stat(facts.length + " facts" + (bad ? " · " + bad + " need attention" : " · all clear"));
+    h += TW().acts('<button type="button" class="tw-b pri" data-board-refresh="1">Look again</button>');
+    if (!facts.length) h += TW().empty("Nothing on the Board yet", "Tap Look again to run Core's station probes.");
+    else facts.forEach(function (f) {
+      var label = [f.owner || "", f.part || ""].filter(Boolean).join(" · ") || "fact";
+      var val = [f.state || "", f.words || "", f.have ? "have: " + f.have : "", f.want ? "want: " + f.want : ""].filter(Boolean).join(" · ");
+      h += TW().row(label, val, "");
+    });
+    h += details(s);
+    return h;
+  }
   function drawHealth() {
     var s = currentHealthState();
     if (!s) return TW().empty(healthStatePending ? "Checking health" : "Health unavailable", healthStateError || "Core is collecting the health, database, and Termux search state.");
@@ -1172,8 +1238,10 @@
     if (panel === "about") return drawValues("core.info");
     if (panel === "platform") return drawPlatform();
     if (panel === "monitor") return drawMonitor();
+    if (panel === "governor") return drawGovernor();
     if (panel === "boot") return drawBoot();
     if (panel === "health") return drawHealth();
+    if (panel === "board") return drawBoard();
     if (panel === "survival") return drawValues("survival");
     if (panel === "apps") return drawApps();
     if (panel === "knowledge") return drawKnowledge();
@@ -1612,6 +1680,8 @@
       return;
     }
     if (b.hasAttribute("data-health-refresh")) { healthState = null; healthStateAt = 0; requestHealthState(); draw(); return; }
+    if (b.hasAttribute("data-gov-refresh")) { govState = null; govStateAt = 0; govStateError = ""; requestGovState(); draw(); return; }
+    if (b.hasAttribute("data-board-refresh")) { boardState = null; boardStateAt = 0; boardStateError = ""; requestBoardState(true); draw(); return; }
     if (b.hasAttribute("data-net-refresh")) { netProbeState = null; netProbeError = ""; requestNetProbe(); draw(); return; }
     if (b.hasAttribute("data-hard-enable")) {
       hardVpnNote = "Requesting Android VPN permission…";

@@ -105,7 +105,7 @@ but they should be fixed before the next release: the picture check and two Code
 
 19. minor, proved: CHANGELOG.md line 104 names docs/ARCHITECTURE.md, which does not exist. It is a history line, so I left it.
 
-20. minor, proved, open: `python3 tools/integration_audit.py` reports 1 failure, "core: native methods not referenced by page: ['board.peek', 'board.state', 'gov.state', 'journal.find']". It fails the same way without today's changes.
+20. minor, proved, FIXED: `python3 tools/integration_audit.py` reports 0 failures. Removed unused `board.peek` (Core does not load `meridian-room.js`) and duplicate `journal.find` (Deck reads `CoreJournal.find` via `FamilyDataProvider`) from `CoreActivity` and `NativeConfirm`; wired `gov.state` (Device › Governor) and `board.state` (Health › Board with forced Look again) into Core's page.
 
    The audit looks for each case of Core's JavaScript bridge (front/core/src/android/java/com/meridian/core/CoreActivity.java:282-285) in Core's own page files (front/core/web/*.js). Each method stands as follows.
 

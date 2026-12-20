@@ -20,7 +20,7 @@ function fakeCore(behavior) {
         if (behavior === "big") return JSON.stringify({ ok: true, lines: Array(100000).fill({ id: 1, words: "x".repeat(50) }), best: Array(100000).fill({}) });
         return JSON.stringify({ ok: true, lines: [], best: [] });
       };
-      if (m === "journal.find" || m === "proven.best" || m === "board.peek" || m.startsWith("fixer.")) return bad();
+      if (m === "journal.find" || m === "proven.best" || m.startsWith("fixer.")) return bad();
       return "null";
     }
   };
@@ -51,26 +51,21 @@ for (const b of behaviors) {
 }
 
 console.log("--- board (Aurora) ---");
-/* Claude: the first version called MeridianRoom.now() with no station and never gave the page a Board; now the Board
-   comes the way apps read it (MeridianData.get("board","state")) and the way Core's page reads it (board.peek), bad in
-   every way, and a fact's detail must never reach an answer. */
+/* The Board comes the way apps read it (MeridianData.get("board","state")), bad in every way, and a fact's detail
+   must never reach an answer. */
 const BAD_BOARD = { throw: null, empty: "", null: "null", invalid: "{not json", false: JSON.stringify({ ok: false }),
   wrongtype: JSON.stringify({ facts: "not-a-list" }), big: JSON.stringify({ facts: Array(20000).fill({ owner: "core/fixer", state: "failed", words: "w".repeat(40), detail: "SECRET-DETAIL" }) }) };
 for (const b of behaviors) {
-  for (const via of ["get", "peek"]) {
-    try {
-      const v = BAD_BOARD[b];
-      const win = via === "get"
-        ? { MeridianData: { available: () => "1", get: () => { if (b === "throw") throw new Error("Core down"); return v; } } }
-        : { MeridianCore: { call: (m) => { if (b === "throw") throw new Error("Core down"); return m === "board.peek" ? v : "{}"; } } };
-      const a = K.app("chat", { window: win });
-      const now = a.run("MeridianRoom.now('core/fixer', false)");
-      const about = a.run("JSON.stringify(MeridianRoom.about('what is Core\\'s Fixer?'))") || "";
-      const model = a.run("MeridianRoom.forModel('how is Core\\'s Fixer doing')") || "";
-      ok(typeof now === "string", "board " + b + " via " + via + " gives a string", typeof now);
-      ok(!/SECRET-DETAIL/.test(now + about + model), "board " + b + " via " + via + " never says a fact's detail");
-    } catch (e) { ok(false, "board " + b + " via " + via + " threw", e.message); }
-  }
+  try {
+    const v = BAD_BOARD[b];
+    const win = { MeridianData: { available: () => "1", get: () => { if (b === "throw") throw new Error("Core down"); return v; } } };
+    const a = K.app("chat", { window: win });
+    const now = a.run("MeridianRoom.now('core/fixer', false)");
+    const about = a.run("JSON.stringify(MeridianRoom.about('what is Core\\'s Fixer?'))") || "";
+    const model = a.run("MeridianRoom.forModel('how is Core\\'s Fixer doing')") || "";
+    ok(typeof now === "string", "board " + b + " via get gives a string", typeof now);
+    ok(!/SECRET-DETAIL/.test(now + about + model), "board " + b + " via get never says a fact's detail");
+  } catch (e) { ok(false, "board " + b + " via get threw", e.message); }
 }
 
 console.log("--- fixer (model record) ---");

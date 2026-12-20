@@ -103,9 +103,8 @@
      its problems first, else how many of its facts are fine. "" when there is no Board or nothing on it for it. */
   function board() {
     try {
-      var d = W.MeridianData, c = W.MeridianCore, t = "";
+      var d = W.MeridianData, t = "";
       if (d && typeof d.get === "function") t = d.get("board", "state");
-      else if (c && typeof c.call === "function") t = c.call("board.peek", "{}");
       var b = JSON.parse(String(t || "null"));
       return b && Array.isArray(b.facts) ? b : null;
     } catch (e) { return null; }

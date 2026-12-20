@@ -889,6 +889,26 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     ok(/already running|RUNNING/i.test(busyHtml) && /data-selftest="quick"[^>]*disabled/.test(busyHtml) && /data-selftest="full"[^>]*disabled/.test(busyHtml), "opening Self-Test while a run is already going shows it immediately and disables start buttons");
     ok(/Download\/Meridian\/selftest-/.test(busyHtml), "running Self-Test view still shows where the report will be saved");
   }
+  /* PUBLIC-READY finding 20: Device > Governor (gov.state) and Health > Board (board.state) */
+  const gb = page("?mock=1");
+  const seenCalls = [];
+  const origStart = gb.c.MeridianCore.start;
+  gb.c.MeridianCore.start = function (m, a, cb) { seenCalls.push({ m, a }); return origStart(m, a, cb); };
+  gb.c.coreView("governor");
+  await waitFor(() => gb.html().includes("6144 MB"));
+  ok(gb.html().includes("6144 MB") && gb.html().includes("model:8080") && gb.html().includes("interactive model holds the GPU"),
+    "Device > Governor renders RAM budget and active/waiting leases from gov.state");
+  gb.c.click("data-gov-refresh", "1");
+  await waitFor(() => seenCalls.filter((x) => x.m === "gov.state").length >= 2);
+  ok(seenCalls.filter((x) => x.m === "gov.state").length >= 2, "Governor Refresh calls gov.state again");
+  gb.c.coreView("board");
+  await waitFor(() => gb.html().includes("hardware/memory-guard"));
+  ok(gb.html().includes("hardware/memory-guard") && gb.html().includes("Port 8080 is up."),
+    "Health > Board renders station probe facts from board.state");
+  gb.c.click("data-board-refresh", "1");
+  await waitFor(() => seenCalls.some((x) => x.m === "board.state" && JSON.parse(x.a || "{}").force === true));
+  ok(seenCalls.some((x) => x.m === "board.state" && JSON.parse(x.a || "{}").force === true),
+    "Board Look again calls board.state with force:true");
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();
