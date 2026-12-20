@@ -194,7 +194,7 @@ public final class NcStudio {
                 c.disconnect();
                 live.remove(id);
             }
-            if (NcNet.bodyShort(code, range, expect, cin.n)) cut = true;
+            if (NcRangeDownload.bodyShort(code, range, expect, cin.n)) cut = true;
             o.put("parts", parts).put("chars", chars);
             if (cut) o.put("truncated", true);
             if (err != null) o.put("error", err);

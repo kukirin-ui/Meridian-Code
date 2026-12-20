@@ -285,4 +285,17 @@ public final class NcRangeDownload {
             return false;
         }
     }
+
+    /** True when a response body is not the whole resource. A 206 is partial unless its Content-Range is the entire
+     *  representation (RFC 9110 §15.3.7: Content-Length on a 206 is the part, not the whole). A Content-Length that is
+     *  still present and larger than the bytes read is a short body. Android's HttpURLConnection clears Content-Length
+     *  when it decompresses gzip, so a missing length is not treated as a short body. Reads Content-Range with
+     *  {@link ContentRange#parse}, the one parser (NcNet's pages and NcStudio's reads use it). */
+    public static boolean bodyShort(int code, String range, long expect, long got) {
+        if (code == 206) {
+            ContentRange r = ContentRange.parse(range);
+            return r == null || !(r.start == 0 && r.total > 0 && r.end + 1 == r.total && got >= r.total);
+        }
+        return expect > 0 && got < expect;
+    }
 }

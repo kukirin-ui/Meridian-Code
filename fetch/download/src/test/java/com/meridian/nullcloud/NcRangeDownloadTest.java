@@ -355,4 +355,18 @@ public final class NcRangeDownloadTest {
         assertNull(NcRangeDownload.ContentRange.parse("bytes 0-200/200"));
         assertNull(NcRangeDownload.ContentRange.parse("items 0-10/20"));
     }
+
+    @Test
+    public void aBodyIsShortUnlessItIsTheWholeResource() {
+        assertFalse("200 with all the bytes", NcRangeDownload.bodyShort(200, null, 100, 100));
+        assertTrue("200 with fewer bytes than Content-Length", NcRangeDownload.bodyShort(200, null, 100, 60));
+        assertFalse("200 without a length (gzip) is not short", NcRangeDownload.bodyShort(200, null, -1, 60));
+        assertFalse("206 that is the whole resource", NcRangeDownload.bodyShort(206, "bytes 0-99/100", 100, 100));
+        assertTrue("206 that is a part", NcRangeDownload.bodyShort(206, "bytes 0-49/100", 50, 50));
+        assertTrue("206 from the middle", NcRangeDownload.bodyShort(206, "bytes 50-99/100", 50, 50));
+        assertTrue("206 whole range but fewer bytes read", NcRangeDownload.bodyShort(206, "bytes 0-99/100", 100, 99));
+        assertTrue("206 without Content-Range", NcRangeDownload.bodyShort(206, null, 100, 100));
+        assertTrue("206 with an unknown total", NcRangeDownload.bodyShort(206, "bytes 0-99/*", 100, 100));
+        assertTrue("206 with a broken range", NcRangeDownload.bodyShort(206, "bytes 9-3/100", 100, 100));
+    }
 }

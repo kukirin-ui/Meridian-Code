@@ -79,23 +79,6 @@ public final class NcNet {
         }
     }
 
-    /** True when the body is not the whole resource. A 206 is partial unless Content-Range is the entire
-        representation (RFC 9110 §15.3.7: Content-Length on a 206 is the part, not the whole). A Content-Length
-        that is still present and larger than the bytes read is a short body. Android's HttpURLConnection clears
-        Content-Length when it decompresses gzip, so a missing length is not treated as a short body. */
-    static boolean bodyShort(int code, String range, long expect, long got) {
-        if (code == 206) {
-            if (range == null) return true;
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)bytes\\s+(\\d+)-(\\d+)/(\\d+)").matcher(range);
-            if (!m.find()) return true;
-            long start = Long.parseLong(m.group(1));
-            long end = Long.parseLong(m.group(2));
-            long total = Long.parseLong(m.group(3));
-            return !(start == 0 && end + 1 == total && got >= total);
-        }
-        return expect > 0 && got < expect;
-    }
-
     static byte[] readAll(InputStream in, int max) throws Exception {
         return readCap(in, max).data;
     }
@@ -198,7 +181,7 @@ public final class NcNet {
                         throw io;
                     }
                     p.pdfFile = f;
-                    p.truncated = cut || bodyShort(code, range, expect, got);
+                    p.truncated = cut || NcRangeDownload.bodyShort(code, range, expect, got);
                     return p;
                 }
                 Cap raw;
@@ -210,7 +193,7 @@ public final class NcNet {
                     raw.truncated = true;
                 }
                 p.body = decode(raw.data, p.type);
-                p.truncated = raw.truncated || bodyShort(code, range, expect, raw.data.length);
+                p.truncated = raw.truncated || NcRangeDownload.bodyShort(code, range, expect, raw.data.length);
                 return p;
             } finally {
                 if (observer != null) observer.closed(c);
