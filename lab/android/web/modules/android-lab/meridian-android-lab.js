@@ -701,11 +701,21 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     commit();
     return { ok: true, job: jobId, verdict: "UNKNOWN", limitations: "Submitted. No verdict until the work port has a result." };
   }
+  /* a session cancels only a job it started, only while it runs, and once: the cancel goes to Core's work service by
+     id, so an id from another session (or an ended job) is refused here (engineering/intelligence-system-architecture) */
+  var LIVE_JOB = ["submitted", "pending", "running", "cancelling"];
   function cancelHost(sessionId, jobId) {
     var s = load().sessions[sessionId];
     if (!s) return { ok: false, why: "No such session." };
+    jobId = String(jobId || "");
+    var job = null;
+    (s.jobs || []).forEach(function (j) { if (j && String(j.id) === jobId) job = j; });
+    if (!job) return { ok: false, why: "This job does not belong to the selected Lab session." };
+    if (LIVE_JOB.indexOf(String(job.state || "")) < 0) return { ok: false, why: "This Lab job has already ended (" + String(job.state || "unknown") + ")." };
+    if (job.cancelAck === true) return { ok: false, why: "The cancel was already accepted; wait for Core to confirm the end.", code: "CANCEL_PENDING" };
     var out = "";
     try { if (W.MeridianWork && typeof MeridianWork.cancel === "function") out = String(MeridianWork.cancel(jobId) || ""); } catch (e) { out = ""; }
+    if (out === "ok") { job.state = "cancelling"; job.cancelAck = true; }
     s.timeline.push({ at: now(), kind: "cancel", text: out === "ok" ? "Cancel sent for " + jobId + "." : "Cancel did not get an answer for " + jobId + "." });
     commit();
     return { ok: out === "ok", why: out === "ok" ? "" : "MeridianWork.cancel returned empty." };
@@ -1378,9 +1388,11 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     commit();
     return { ok: true, run: clone(run), pending: run.state === "RUNNING" || run.state === "WAITING" || run.state === "CANCELLING", code: run.failure || "" };
   }
-  function cancelRun(runId) {
-    var run = load().runs[runId];
-    if (!run) return { ok: false, why: "No such run." };
+  function cancelRun(sessionId, runId) {
+    var doc = load(), run = doc.runs[runId];
+    if (!doc.sessions[sessionId]) return { ok: false, why: "No such Lab session." };
+    if (!run || String(run.lab_session_id || "") !== String(sessionId)) return { ok: false, why: "This run does not belong to the selected Lab session." };
+    if (run.state === "CANCELLING" && run.cancel && run.cancel.ack) return { ok: false, why: "The cancel was already accepted; wait for Core to confirm the end.", code: "CANCEL_PENDING", run: clone(run) };
     if (run.state !== "RUNNING" && run.state !== "WAITING" && run.state !== "CANCELLING") {
       return { ok: false, why: "This run is already " + run.state + ".", code: "STATE_UNKNOWN", run: clone(run) };
     }
@@ -3910,7 +3922,8 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     var savedMem = mem;
     var savedWork = W.MeridianWork;
     mem = blank();
-    W.MeridianWork = { available: function () { return "1"; }, app: function () { return "parallel"; }, start: function () { return "ok"; }, cancel: function () { return "ok"; } };
+    var cancelledJobs = [];
+    W.MeridianWork = { available: function () { return "1"; }, app: function () { return "parallel"; }, start: function () { return "ok"; }, cancel: function (id) { cancelledJobs.push(String(id)); return "ok"; } };
     try {
       mem.controls.jobs = "OFF";
       mem.controls.ai = "MANUAL";
@@ -3931,6 +3944,18 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       try {
         var hr = runHost("s1", "echo lab", "");
         eq("host via jobs", hr.ok === true && seen.length === 1 && seen[0][0] === "termux" && seen[0][1] === hr.job && seen[0][2] === true);
+        /* a Lab session cancels only its own jobs, once, and never one that has ended */
+        eq("host cancel refuses a job of another session", cancelHost("s1", "another-session-job").ok === false && cancelledJobs.length === 0);
+        eq("host cancel takes its own running job", cancelHost("s1", hr.job).ok === true && cancelledJobs.length === 1 && cancelledJobs[0] === hr.job);
+        eq("host cancel is sent once", cancelHost("s1", hr.job).ok === false && cancelledJobs.length === 1);
+        var ended = load().sessions.s1; ended.jobs[0].state = "done"; ended.jobs[0].cancelAck = false; commit();
+        eq("host cancel refuses a job that has ended", cancelHost("s1", hr.job).ok === false && cancelledJobs.length === 1);
+        mem.runs.own = { run_id: "own", lab_session_id: "s1", state: "RUNNING" };
+        mem.runs.other = { run_id: "other", lab_session_id: "s2", state: "RUNNING" };
+        eq("run cancel refuses a run of another session", cancelRun("s1", "other").ok === false && cancelledJobs.length === 1);
+        eq("run cancel takes its own running run", cancelRun("s1", "own").ok === true && cancelledJobs.length === 2 && cancelledJobs[1] === "own");
+        eq("run cancel is sent once", cancelRun("s1", "own").ok === false && cancelledJobs.length === 2);
+        delete mem.runs.own; delete mem.runs.other;
       } finally { W.MeridianJobs = savedJobs; quiet = q0; }
       eq("command confined", preflight("s1", { type: "command", command: "uname -a", source: "user" }).ok === false);
       eq("command ack", preflight("s1", { type: "command", command: "uname -a", source: "user", acknowledge: "NOT_ISOLATED" }).ok === true);
@@ -5044,7 +5069,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       render(); return;
     }
     if (act === "run-refresh") { notice(refreshRun(arg)); ui.sub = "output"; render(); return; }
-    if (act === "run-cancel") { notice(cancelRun(arg)); render(); return; }
+    if (act === "run-cancel") { notice(cancelRun(ui.sessionId, arg)); render(); return; }
     if (act === "run-rerun") { notice(rerun(arg)); render(); return; }
     if (act === "run-interpret") {
       var interpreted = interpretRun(arg, true);
