@@ -850,6 +850,45 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/case "wallpaper\.colour": \{\s*if \(android\.os\.Build\.VERSION\.SDK_INT < 31\)/.test(rd("java/com/meridian/core/CoreActivity.java")) && /system_accent1_500/.test(rd("java/com/meridian/core/CoreActivity.java")), "Core reads Android 12+'s wallpaper accent, and says so on older Android");
   const uefiCss = fs.readFileSync(K.web("core-uefi.css"), "utf8");
   ok(uefiCss.includes("html[data-uefi] a:focus-visible") && uefiCss.includes("outline: 2px solid var(--u-a)"), "UEFI links keep a visible keyboard focus ring");
+
+  /* System > Self-Test: Quick and Full start the same Self-Test through Core's page bridge, show running state & report location */
+  {
+    const stIdle = page("?mock=1&ready=1");
+    stIdle.c.coreMode("adv");
+    stIdle.c.coreView("selftest");
+    const idleHtml = stIdle.html();
+    ok(/data-tab-ui="system"[^>]*class="on"/.test(idleHtml), "Self-Test is inside the System category, which is lit");
+    ok(/data-selftest="quick"/.test(idleHtml) && /data-selftest="full"/.test(idleHtml), "System > Self-Test renders Quick and Full buttons");
+    ok(/Download\/Meridian\/selftest-/.test(idleHtml) && /files\/selftest\/report\.txt/.test(idleHtml), "System > Self-Test shows where the report is saved");
+    const origCall = stIdle.c.MeridianCore.call, origStart = stIdle.c.MeridianCore.start;
+    let startedSizes = [];
+    stIdle.c.MeridianCore.call = function (m, a) {
+      if (m === "selftest.start") throw new Error("selftest.start must use asynchronous start, not synchronous call");
+      return origCall.call(this, m, a);
+    };
+    stIdle.c.MeridianCore.start = function (m, a, cb) {
+      if (m === "selftest.start") {
+        const parsed = JSON.parse(a || "{}");
+        startedSizes.push(parsed.size);
+      }
+      return origStart.call(this, m, a, cb);
+    };
+    stIdle.c.click("data-selftest", "quick");
+    ok(startedSizes.length === 1 && startedSizes[0] === "quick", "Quick button starts selftest.start with size quick through the bridge");
+    await waitFor(() => /already running|RUNNING/i.test(stIdle.html()));
+    const runHtml = stIdle.html();
+    ok(/data-selftest="quick"[^>]*disabled/.test(runHtml) && /data-selftest="full"[^>]*disabled/.test(runHtml), "Quick and Full buttons are disabled while Self-Test is running");
+    stIdle.c.click("data-selftest", "full");
+    ok(startedSizes.length === 1, "duplicate click while running does not start a second Self-Test");
+  }
+  {
+    const stBusy = page("?mock=1&ready=1&selftest=running");
+    stBusy.c.coreMode("adv");
+    stBusy.c.coreView("selftest");
+    const busyHtml = stBusy.html();
+    ok(/already running|RUNNING/i.test(busyHtml) && /data-selftest="quick"[^>]*disabled/.test(busyHtml) && /data-selftest="full"[^>]*disabled/.test(busyHtml), "opening Self-Test while a run is already going shows it immediately and disables start buttons");
+    ok(/Download\/Meridian\/selftest-/.test(busyHtml), "running Self-Test view still shows where the report will be saved");
+  }
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();

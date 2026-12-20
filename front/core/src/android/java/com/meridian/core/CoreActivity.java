@@ -151,9 +151,12 @@ public class CoreActivity extends Activity {
               .setPositiveButton("Quick", (d, w) -> selfTestStart(meridian.update.setup.SelfTest.Size.QUICK));
         q.show();
     }
-    private void selfTestStart(meridian.update.setup.SelfTest.Size size) {
-        boolean started = com.meridian.core.setup.SelfTestRun.start(this, size);
-        android.widget.Toast.makeText(this, started ? "Self-Test (" + size.name().toLowerCase(java.util.Locale.ROOT) + ") started." : "Self-Test is already running.", android.widget.Toast.LENGTH_LONG).show();
+    private boolean selfTestStart(meridian.update.setup.SelfTest.Size size) {
+        meridian.update.setup.SelfTest.Size actual = size == null ? meridian.update.setup.SelfTest.Size.QUICK : size;
+        boolean started = com.meridian.core.setup.SelfTestRun.start(this, actual);
+        final String msg = started ? "Self-Test (" + actual.name().toLowerCase(java.util.Locale.ROOT) + ") started." : "Self-Test is already running.";
+        runOnUiThread(() -> android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show());
+        return started;
     }
 
     /* Lifecycle callbacks must not crash if the bounded maintenance lane is already full. */
@@ -325,6 +328,13 @@ public class CoreActivity extends Activity {
                 case "termux.install": return com.meridian.port.TermuxInstall.start(c);
                 case "termux.install.state": return com.meridian.port.TermuxInstall.state(c);
                 case "diagnostics.run": return MeridianSetup.diagnostics(c).toString();
+                case "selftest.state": return com.meridian.core.setup.SelfTestRun.state(c).toString();
+                case "selftest.start": {
+                    meridian.update.setup.SelfTest.Size sz = "full".equalsIgnoreCase(a.optString("size", "quick"))
+                        ? meridian.update.setup.SelfTest.Size.FULL : meridian.update.setup.SelfTest.Size.QUICK;
+                    boolean started = selfTestStart(sz);
+                    return com.meridian.core.setup.SelfTestRun.state(c).put("started", started).put("alreadyRunning", !started).toString();
+                }
                 case "care.last": return Caretaker.last(c);
                 case "care.run": return json(Caretaker.run(c, false, true));
                 case "learn.state": return new JSONObject().put("lastAt", LearnExport.lastAt(c)).put("waiting", LearnExport.waiting(c)).toString();
@@ -492,7 +502,7 @@ public class CoreActivity extends Activity {
 
     private boolean closing() { return isFinishing() || isDestroyed(); }
 
-    static boolean isLong(String m) { return "gov.state".equals(m) || "board.state".equals(m) || "journal.find".equals(m) || "mode.state".equals(m) || "mode.list".equals(m) || "mode.apply".equals(m) || "mode.restore".equals(m) || "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m)
+    static boolean isLong(String m) { return "gov.state".equals(m) || "board.state".equals(m) || "journal.find".equals(m) || "mode.state".equals(m) || "mode.list".equals(m) || "mode.apply".equals(m) || "mode.restore".equals(m) || "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m) || "selftest.start".equals(m)
         || "termux.connect".equals(m) || "net.probe".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m) || "knowledge.state".equals(m) || "playbooks.state".equals(m) || "aurora.state".equals(m) || "roster".equals(m) || "knowledge.pack".equals(m); }
 
     private final class Bridge {

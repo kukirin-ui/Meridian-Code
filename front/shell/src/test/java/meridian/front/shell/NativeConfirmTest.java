@@ -255,4 +255,17 @@ public class NativeConfirmTest {
         }
         assertEquals(9, n.get());
     }
+
+    @Test public void selfTestStateIsAllowAndSelfTestStartConfirmsOnlyQuickOrFull() {
+        assertEquals(Decision.ALLOW, core("selftest.state", "{}"));
+        NativeConfirm.Verdict q = NativeConfirm.coreBridge("selftest.start", "{\"size\":\"quick\"}");
+        assertEquals(Decision.CONFIRM, q.decision);
+        assertEquals("core.selftest", q.scope);
+        NativeConfirm.Verdict f = NativeConfirm.coreBridge("selftest.start", "{\"size\":\"full\"}");
+        assertEquals(Decision.CONFIRM, f.decision);
+        assertEquals("core.selftest", f.scope);
+        assertEquals(Decision.DENY, core("selftest.start", "{}"));
+        assertEquals(Decision.DENY, core("selftest.start", "{\"size\":\"turbo\"}"));
+        assertEquals(Decision.DENY, core("selftest.start", "{\"size\":\"quick\",\"caller\":\"core\"}"));
+    }
 }

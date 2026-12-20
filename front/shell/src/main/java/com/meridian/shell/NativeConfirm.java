@@ -247,7 +247,7 @@ public final class NativeConfirm {
     static {
         Arg port = need(num("port", 1024, 65535));
         /* reading: state Core already has, or a fixed read-only check whose command is Core's, never the page's */
-        for (String r : new String[] { "health.state", "gov.state", "board.peek", "roster", "setup.state", "setup.check", "termux.connect",
+        for (String r : new String[] { "health.state", "gov.state", "board.peek", "roster", "setup.state", "setup.check", "termux.connect", "selftest.state",
                 "setup.permit", "termux.install.state", "diagnostics.run", "care.last", "learn.state", "survival", "net.probe",
                 "net.hard.state", "platform.profile", "platform.ensure", "playbooks.state", "knowledge.state", "knowledge.pack",
                 "ports.state", "ports.models", "ports.catalog", "ports.progress", "search.state", "ports.deep", "mode.list",
@@ -266,6 +266,7 @@ public final class NativeConfirm {
         c("setup.run", "core.setup"); c("setup.tools", "core.setup"); c("termux.install", "core.setup"); c("platform.rebuild", "core.setup");
         c("setup.removeOld", "core.setup", need(str("path", 1, 500, "[^\\n\\x00]*")));
         c("setup.answer", "core.setup", need(bool("yes")), str("id", 0, 80, "[A-Za-z0-9_.:-]*"));
+        c("selftest.start", "core.selftest", need(oneOf("size", "quick", "full")));
         c("ports.start", "core.ports", port); c("ports.stop", "core.ports", port); c("ports.fetch", "core.ports", port);
         c("ports.undo", "core.ports", port); c("ports.shipped", "core.ports", port);
         c("ports.change", "core.ports", port, need(str("key", 1, 40, "[A-Za-z0-9_.-]{1,40}")), str("value", 0, 2000, "[^\\n\\x00]*"));

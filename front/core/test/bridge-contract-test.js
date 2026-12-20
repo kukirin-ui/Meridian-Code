@@ -204,4 +204,20 @@ for (const method of directStarts) assert(longRoutes.includes('"' + method + '"'
 /* Guard the actual checked-in page inventory; every literal method above is also verified against a native route. */
 assert(directCalls.size >= 24 && directStarts.size >= 26, "Core bridge inventory must include the complete literal page call/start surface");
 
+
+/* Self-Test in Core's System tab starts the exact same run as the SELFTEST intent (CoreActivity.selfTestStart). */
+const selfTestRunSrc = fs.readFileSync(path.resolve(__dirname, "../../../update/setup/src/android/java/com/meridian/core/setup/SelfTestRun.java"), "utf8");
+assert(source.includes('case "selftest.state":') && source.includes('case "selftest.start":'),
+  "CoreActivity exposes selftest.state and selftest.start bridge routes");
+const selfTestStartRoute = source.slice(source.indexOf('case "selftest.start":'), source.indexOf('case "selftest.start":') + 400);
+assert(selfTestStartRoute.includes("selfTestStart("),
+  "selftest.start bridge route reuses CoreActivity.selfTestStart");
+assert(longRoutes.includes('"selftest.start".equals(m)'),
+  "selftest.start must use the asynchronous worker bridge");
+const selfTestStartMethod = section("    private boolean selfTestStart(", "    /* Lifecycle callbacks");
+assert(selfTestStartMethod.includes("runOnUiThread(") && selfTestStartMethod.includes("SelfTestRun.start("),
+  "CoreActivity.selfTestStart posts its Toast on the UI thread so bridge callers never crash off-looper");
+assert(selfTestRunSrc.includes("public static JSONObject state(Context c)"),
+  "SelfTestRun exposes structured state (running, size, reportPath, downloadPath, result) for Core's page");
+
 console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API compatibility, pairing permission/receiver/lifecycle and notification-delivery checks, generated widget port, widget PendingIntent lifecycle, Aurora routing, Core composition, Termux RUN_COMMAND, Elevation Binder, SPAKE2 and full page-route inventory)");

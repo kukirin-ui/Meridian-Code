@@ -45,6 +45,9 @@ public final class SelfTestRun {
 
     static final String CORE = "com.meridian.core";
     private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
+    private static volatile SelfTest.Size currentSize = null;
+    private static volatile long startedAt = 0L;
+    static final String DOWNLOAD_PATTERN = "Download/Meridian/selftest-<time>.txt";
 
     public static boolean running() { return RUNNING.get(); }
 
@@ -52,9 +55,21 @@ public final class SelfTestRun {
     public static boolean start(Context context) { return start(context, SelfTest.Size.QUICK); }
     public static boolean start(Context context, final SelfTest.Size size) {
         final Context c = context.getApplicationContext();
+        final SelfTest.Size actual = size == null ? SelfTest.Size.QUICK : size;
         if (!RUNNING.compareAndSet(false, true)) return false;
-        Thread t = new Thread(() -> { try { run(c, size); } catch (Throwable e) { android.util.Log.w("selftest", "the run threw", e); } finally { RUNNING.set(false); } }, "meridian-selftest");
-        t.start();
+        currentSize = actual;
+        startedAt = System.currentTimeMillis();
+        Thread t = new Thread(() -> {
+            try { run(c, actual); }
+            catch (Throwable e) { android.util.Log.w("selftest", "the run threw", e); }
+            finally { currentSize = null; startedAt = 0L; RUNNING.set(false); }
+        }, "meridian-selftest");
+        try {
+            t.start();
+        } catch (Throwable e) {
+            currentSize = null; startedAt = 0L; RUNNING.set(false);
+            throw e;
+        }
         return true;
     }
 
@@ -115,7 +130,58 @@ public final class SelfTestRun {
         String overall = report.contains("\nResult: PASS") ? "PASS" : report.contains("\nResult: FAIL") ? "FAIL" : "BLOCKED";
         rec.event(System.currentTimeMillis(), SelfTest.END, overall, "");
         try (OutputStream o = new FileOutputStream(new File(dir, "report.txt"))) { o.write(report.getBytes(StandardCharsets.UTF_8)); }
-        SetupReporter.exportToDownloads(c, "selftest-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(new java.util.Date()) + ".txt", report);
+        String exportName = "selftest-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(new java.util.Date()) + ".txt";
+        SetupReporter.exportToDownloads(c, exportName, report);
+        try (OutputStream o = new FileOutputStream(new File(dir, "export-path.txt"))) { o.write(("Download/Meridian/" + exportName).getBytes(StandardCharsets.UTF_8)); }
+        catch (Exception ignored) { }
+    }
+
+    /** structured state for Core's page bridge: whether a run is going, where the report is saved, and the last result */
+    public static JSONObject state(Context c) {
+        JSONObject out = new JSONObject();
+        File dir = dir(c), report = new File(dir, "report.txt"), record = new File(dir, "record.log"), exportRef = new File(dir, "export-path.txt");
+        boolean isRunning = running();
+        SelfTest.Size sz = currentSize;
+        String downloadPath = DOWNLOAD_PATTERN;
+        try {
+            if (exportRef.exists()) {
+                String saved = new String(Files.readAllBytes(exportRef.toPath()), StandardCharsets.UTF_8).trim();
+                if (!saved.isEmpty()) downloadPath = saved;
+            }
+        } catch (Exception ignored) { }
+        boolean interrupted = false;
+        String result = "", summary = "";
+        try {
+            if (!isRunning && record.exists() && SelfTest.interrupted(Files.readAllLines(record.toPath(), StandardCharsets.UTF_8))) {
+                interrupted = true;
+                result = "INTERRUPTED";
+            }
+            if (!isRunning) {
+                String text = last(c);
+                if (!text.isEmpty()) {
+                    if (result.isEmpty()) {
+                        if (text.contains("\nResult: PASS")) result = "PASS";
+                        else if (text.contains("\nResult: FAIL")) result = "FAIL";
+                        else if (text.contains("\nResult: BLOCKED")) result = "BLOCKED";
+                    }
+                    summary = text.length() > 2400 ? text.substring(0, 2400) + "\n…" : text;
+                }
+            }
+        } catch (Exception ignored) { }
+        try {
+            out.put("ok", true)
+               .put("running", isRunning)
+               .put("size", isRunning && sz != null ? sz.name().toLowerCase(java.util.Locale.ROOT) : "")
+               .put("startedAt", isRunning ? startedAt : 0L)
+               .put("reportPath", report.getAbsolutePath())
+               .put("downloadPath", downloadPath)
+               .put("hasReport", report.exists())
+               .put("interrupted", interrupted)
+               .put("result", result)
+               .put("reportAt", report.exists() ? report.lastModified() : 0L)
+               .put("summary", summary);
+        } catch (Exception ignored) { }
+        return out;
     }
 
     /** the last run's report; a run Core did not finish is said to be interrupted, with what it recorded */

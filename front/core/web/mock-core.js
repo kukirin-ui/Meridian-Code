@@ -37,6 +37,7 @@
   }
   function tree(name) { return { ok: true, name: name, at: Date.now(), note: "sample, from the mock" }; }
   var mockTools = false;
+  var mockSelfTest = { running: qv("selftest") === "running", size: qv("selftest") === "running" ? "quick" : "", startedAt: qv("selftest") === "running" ? Date.now() - 12000 : 0, reportPath: "/data/user/0/com.meridian.core/files/selftest/report.txt", downloadPath: "Download/Meridian/selftest-20261220-1500.txt", hasReport: qv("selftest") !== "running", interrupted: false, result: qv("selftest") === "running" ? "" : "PASS", reportAt: qv("selftest") === "running" ? 0 : Date.now() - 600000, summary: qv("selftest") === "running" ? "" : "Self-Test (quick)\nResult: PASS" };
   var mockOld = [{ path: "/data/data/com.termux/files/home/.meridian/reranker-old.sh", what: "left by an older Meridian", bytes: 4 }];
   var TERMUX_LINE = "mkdir -p ~/.termux && echo \"allow-external-apps=true\" >> ~/.termux/termux.properties && termux-reload-settings";
   function qv(name) {
@@ -211,6 +212,7 @@
     else if (method === "elev.usb") r = { ok: true, note: "connecting over adb tcpip 5555: if the phone asks \"Allow USB debugging?\", tick Always allow and confirm" };
     else if (method === "playbooks.state") r = { ok: true, playbooks: mockPb.map(function (p) { return { id: p[0], title: p[1], trust: p[2] }; }) };
     else if (method === "playbooks.check") r = { ok: true, note: "sent to Parallel" };
+    else if (method === "selftest.state") r = Object.assign({ ok: true }, mockSelfTest);
     else r = { ok: false, why: "not connected" };
     return JSON.stringify(r);
   }
@@ -289,6 +291,15 @@
       else if (method === "search.state") r = { ok: true, port: 8086, ready: false, rows: 3553, model: "Qwen3-Embedding-0.6B-Q8_0.gguf", embedding_model: "embeddinggemma-300M-Q8_0.gguf", rebuilding: false,
         build: { running: false, done: 412, total: 3553, model: "embeddinggemma-300M-Q8_0.gguf", problem: "The build stopped at 412 of 3553 cards.", fix: "resume" }, log: ["INDEXED 400 / 3553", "INDEXED 412 / 3553", "Incomplete: 412 / 3553"] };
       else if (method === "elev.pairStart") r = { ok: true };
+      else if (method === "selftest.start") {
+        if (mockSelfTest.running) r = Object.assign({ ok: true, started: false, alreadyRunning: true }, mockSelfTest);
+        else {
+          mockSelfTest.running = true;
+          mockSelfTest.size = a.size === "full" ? "full" : "quick";
+          mockSelfTest.startedAt = Date.now();
+          r = Object.assign({ ok: true, started: true, alreadyRunning: false }, mockSelfTest);
+        }
+      }
       else r = { ok: false, why: "not connected" };
       if (typeof W[cb] === "function") W[cb](JSON.stringify(r));
     }, 350);

@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", rosterState = null, rosterStateAt = 0, rosterStatePending = false, rosterStateError = "", netProbeState = null, netProbePending = false, netProbeError = "", hardVpnState = null, hardVpnNote = "", hardVpnPolls = 0, meridianModeState = "", meridianModeApps = [], meridianModeBusy = false, meridianModeChecked = false, meridianModeNote = "";
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", rosterState = null, rosterStateAt = 0, rosterStatePending = false, rosterStateError = "", netProbeState = null, netProbePending = false, netProbeError = "", hardVpnState = null, hardVpnNote = "", hardVpnPolls = 0, meridianModeState = "", meridianModeApps = [], meridianModeBusy = false, meridianModeChecked = false, meridianModeNote = "", selfTestStarting = false, selfTestWatch = 0, selfTestNote = "";
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [], level: [] };
   var histAt = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [], level: [] }, HMAX = 60, lastR = null;
@@ -34,7 +34,7 @@
     ["apps", "Apps", [["apps", "Apps"]]],
     ["theme", "Theme", [["theme", "Suite theme"]]],
     ["voice", "Voice", [["aurora", "Aurora"]]],
-    ["system", "System", [["termux", "Termux"], ["setup", "Setup"], ["care", "Upkeep"], ["learn", "Learning"], ["net", "Network"], ["security", "Security"]]]
+    ["system", "System", [["termux", "Termux"], ["setup", "Setup"], ["selftest", "Self-Test"], ["care", "Upkeep"], ["learn", "Learning"], ["net", "Network"], ["security", "Security"]]]
   ];
   var HELP = {
     main: "The phone and Core at a glance, and the engineering playbooks Parallel keeps.",
@@ -51,6 +51,7 @@
     apps: "The family apps Core has seen, and whether they are in step with this Core.",
     termux: "Termux integration and its installation checks, handled through Core's existing Termux setup bridge.",
     setup: "What this phone needs for Meridian, and what Core installs.",
+    selftest: "Whole-family Self-Test (Quick ~5 min or Full ~30 min), started directly from Core without Termux.",
     care: "The Caretaker's last upkeep run.",
     learn: "Training rows exported from verified work.",
     net: "Core's network probe.",
@@ -1180,6 +1181,7 @@
     if (panel === "aurora") return drawAurora();
     if (panel === "termux") return drawTermux();
     if (panel === "setup") return drawSetup();
+    if (panel === "selftest") return drawSelfTest();
     if (panel === "care") return drawValues("care.last", "care.run");
     if (panel === "learn") return drawValues("learn.state", "learn.run");
     if (panel === "net") return drawNetwork();
@@ -1372,6 +1374,56 @@
   function startLive() { syncLive(); }
 
   /* ---------------------------------------------------------------- setup's watch (as before) */
+  function stopSelfTestWatch() { selfTestWatch = stopJob(selfTestWatch); }
+  function selfTestSig(st) {
+    if (!st) return "";
+    return [st.running ? "1" : "0", st.size || "", st.result || "", st.reportAt || 0, st.downloadPath || "", st.interrupted ? "1" : "0"].join("|");
+  }
+  function watchSelfTest() {
+    stopSelfTestWatch();
+    var prev = selfTestSig(call("selftest.state", {}) || {}), idle = 0;
+    selfTestWatch = every(2, function () {
+      if (panel !== "selftest") { stopSelfTestWatch(); return; }
+      var st = call("selftest.state", {}) || {};
+      var sig = selfTestSig(st);
+      if (sig !== prev) { prev = sig; idle = 0; draw(); return; }
+      if (!st.running && ++idle > 2) stopSelfTestWatch();
+    }, "selftest");
+  }
+  function drawSelfTest() {
+    if (!bridge()) return disconnected();
+    var st = call("selftest.state", {}) || {};
+    var running = !!st.running, busy = running || selfTestStarting;
+    var szLabel = st.size === "full" ? "Full" : "Quick";
+    var statusText = running
+      ? "RUNNING (" + szLabel + ") — Self-Test is already running. Keep the phone unlocked and do not touch it."
+      : selfTestStarting ? "STARTING — Confirm in Core's dialog to begin Self-Test."
+      : st.interrupted ? "INTERRUPTED — The last self-test stopped before finishing."
+      : st.result === "PASS" ? "LAST RUN: PASS"
+      : st.result === "FAIL" ? "LAST RUN: FAIL"
+      : st.result === "BLOCKED" ? "LAST RUN: BLOCKED"
+      : "IDLE — Ready to run";
+    var tone = running || selfTestStarting ? "busy" : st.result === "PASS" ? "ok" : (st.interrupted || st.result === "FAIL" || st.result === "BLOCKED") ? "bad" : "";
+    var h = box("Self-Test",
+      TW().stat(statusText, tone)
+      + (selfTestNote ? TW().stat(selfTestNote, running ? "busy" : "") : "")
+      + TW().acts(
+        '<button type="button" class="tw-b pri" data-selftest="quick"' + (busy ? " disabled" : "") + '>' + (running && st.size === "quick" ? "Quick running…" : "Run Quick (~5 min)") + '</button>'
+        + '<button type="button" class="tw-b" data-selftest="full"' + (busy ? " disabled" : "") + '>' + (running && st.size === "full" ? "Full running…" : "Run Full (~30 min)") + '</button>'
+        + '<button type="button" class="tw-b" data-selftest-refresh="1">Refresh</button>'
+      )
+      + '<div class="u-note">Starts the same whole-family Self-Test as the SELFTEST intent, directly from Core without Termux. Pair Core\'s helper under Security first, keep the phone unlocked, and do not touch the screen while it runs.</div>');
+    var lastWhen = running ? "In progress" : st.reportAt ? new Date(st.reportAt).toLocaleString() : "None yet";
+    h += box("Report location", kv([
+      ["Downloads copy", st.downloadPath || "Download/Meridian/selftest-<time>.txt"],
+      ["Core internal copy", st.reportPath || "files/selftest/report.txt"],
+      ["Last report", lastWhen],
+      ["Journal", "Core journal (kind: selftest) · Deck Flight recorder"]
+    ]));
+    if (st.summary) h += box("Last report", TW().pre(st.summary));
+    if (running && !selfTestWatch) watchSelfTest();
+    return h;
+  }
   function stopWatch() { watch = stopJob(watch); }
   function stopFetchWatch() { fetchWatch = stopJob(fetchWatch); fetchingPort = 0; }
   function gateId(s) { return s && s.gate && s.gate.id ? s.gate.id : ""; }
@@ -1397,7 +1449,7 @@
   function firstPanel(state) {
     return state && state.ready === true ? "main" : "setup";
   }
-  function show(id) { mode = "adv"; panel = id; note = ""; auNote = ""; platSec = ""; stopArm = 0; stopWatch(); stopFetchWatch(); stopPortStateWatch(); stopHealthStateWatch(); stopElevationStateWatch(); draw(); }
+  function show(id) { mode = "adv"; panel = id; note = ""; auNote = ""; selfTestNote = ""; platSec = ""; stopArm = 0; stopWatch(); stopSelfTestWatch(); stopFetchWatch(); stopPortStateWatch(); stopHealthStateWatch(); stopElevationStateWatch(); draw(); }
   function stage(k, v) {
     var cur = k.indexOf("look.") === 0 ? look[k.slice(5)] : null;
     if (k.indexOf("look.") === 0 && String(cur) === String(v)) delete pend[k]; else pend[k] = v;
@@ -1637,6 +1689,25 @@
       });
       return;
     }
+    if (b.hasAttribute("data-selftest")) {
+      if (selfTestStarting) return;
+      var curSt = call("selftest.state", {}) || {};
+      if (curSt.running) { selfTestNote = "Self-Test is already running."; draw(); return; }
+      var stSize = at("data-selftest") === "full" ? "full" : "quick";
+      selfTestStarting = true;
+      selfTestNote = "Starting Self-Test (" + stSize + ")…";
+      draw();
+      start("selftest.start", { size: stSize }, function (r) {
+        selfTestStarting = false;
+        if (r && r.alreadyRunning) selfTestNote = "Self-Test is already running.";
+        else if (r && r.ok && r.started) selfTestNote = "Self-Test (" + stSize + ") started. Report will be saved to " + (r.downloadPath || "Download/Meridian/selftest-<time>.txt") + ".";
+        else selfTestNote = "Self-Test did not start: " + ((r && (r.why || r.err)) || "cancelled");
+        if (r && (r.running || r.started)) watchSelfTest();
+        draw();
+      });
+      return;
+    }
+    if (b.hasAttribute("data-selftest-refresh")) { selfTestNote = ""; draw(); return; }
     if (b.hasAttribute("data-termux-install")) { if (!tx.busy) termuxInstall(); return; }
     if (b.hasAttribute("data-permit")) { call("setup.permit", {}); watchSetup(); return; }
     if (b.hasAttribute("data-copy")) {
