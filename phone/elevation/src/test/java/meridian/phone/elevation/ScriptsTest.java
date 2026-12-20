@@ -62,6 +62,51 @@ public class ScriptsTest {
         SAMPLE.put("app.launch", new String[] { "com.mobile.legends" });
         SAMPLE.put("app.background", new String[] { "com.mobile.legends", "ignore" });
         SAMPLE.put("iso.watch", new String[] { "0", "1", "com.mobile.legends", "com.discord" });
+        SAMPLE.put("qa.tap", new String[] { "540", "1200" });
+        SAMPLE.put("qa.swipe", new String[] { "540", "1800", "540", "600", "300" });
+        SAMPLE.put("qa.text", new String[] { "2+2" });
+        SAMPLE.put("qa.key", new String[] { "KEYCODE_WAKEUP" });
+        SAMPLE.put("qa.dump", new String[0]);
+        SAMPLE.put("qa.shot", new String[] { "selftest-20261220-0412-chat-answer" });
+        SAMPLE.put("qa.stop", new String[] { "com.meridian.chat" });
+        SAMPLE.put("qa.log", new String[] { "com.meridian.chat" });
+        SAMPLE.put("qa.screen", new String[0]);
+    }
+
+    /* Self-Test: every qa.* entry is Core's alone, and each argument is a whole value of its own kind */
+    @Test public void selfTestEntriesAreCoreOnly() {
+        int n = 0;
+        for (String op : Scripts.names()) {
+            if (!op.startsWith("qa.")) continue;
+            n++;
+            assertTrue(op, Scripts.allowed(op, Ops.CORE));
+            for (String other : new String[] { Ops.PARALLEL, Ops.GAMING, "com.meridian.chat", "com.meridian.nullcloud", "com.termux", "" }) {
+                assertFalse(op + " for " + other, Scripts.allowed(op, other));
+                assertThrows(op + " for " + other, Ops.Rejected.class, () -> Scripts.command(op, SAMPLE.get(op), other));
+            }
+            assertThrows(op + " with no caller", Ops.Rejected.class, () -> Scripts.command(op, SAMPLE.get(op), null));
+        }
+        assertEquals(9, n);
+        assertEquals(Scripts.command("qa.tap", new String[] { "1", "2" }), Scripts.command("qa.tap", new String[] { "1", "2" }, Ops.CORE));
+    }
+
+    @Test public void selfTestArgumentsAreRefusedWhenBad() {
+        for (String bad : new String[] { "-1", "1.5", "01", "100000", "1 2", "x", "", "1;id" })
+            assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("qa.tap", new String[] { bad, "10" }));
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("qa.swipe", new String[] { "1", "2", "3", "4", "0" }));
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("qa.swipe", new String[] { "1", "2", "3", "4", "10000" }));
+        for (String bad : new String[] { "it's", "say \"hi\"", "a\nb", "$(id)", "`id`", "a\\b", "", "\u00e9", new String(new char[201]).replace('\0', 'a') })
+            assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("qa.text", new String[] { bad }));
+        for (String bad : new String[] { "KEYCODE_HOME; reboot", "keycode_home", "1234", "HOME", "" })
+            assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("qa.key", new String[] { bad }));
+        for (String bad : new String[] { "../x", "shot", "selftest-2026-0412-x", "selftest-20261220-0412-A", "selftest-20261220-0412-x/y" })
+            assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("qa.shot", new String[] { bad }));
+        for (String bad : new String[] { "chat", "com.x y", "com.x;id", "../com.x" }) {
+            assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("qa.stop", new String[] { bad }));
+            assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("qa.log", new String[] { bad }));
+        }
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("qa.dump", new String[] { "/sdcard/x.xml" }));   /* no path of the caller's */
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("qa.tap", new String[] { "1" }));
     }
 
     @Test public void everyEntryHasASampleAndBuildsFromFixedText() {

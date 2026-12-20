@@ -47,6 +47,10 @@ final class Scripts {
     static final Pattern PKG = Ops.PACKAGE;
     /** A file under /sys/ with no . or .. part (the helper's own reads then decide what may be opened). */
     static final Pattern SYS = Pattern.compile("(?!.*/\\.\\.?(/|$))/sys/[A-Za-z0-9_.,:@+/-]{1,200}");
+    /** Self-Test: a screen coordinate. */
+    static final Pattern QA_N = Pattern.compile("0|[1-9][0-9]{0,4}");
+    /** Self-Test: text to type, printable ASCII without a quote, backslash, backtick or dollar sign, 1 to 200 characters. */
+    static final Pattern QA_TEXT = Pattern.compile("[A-Za-z0-9 _+\\-*/=().,:;<>!?#%@&\\[\\]{}^~|]{1,200}");
     /** A GPU node: a name inside the GPU folder, or a file under /sys/. */
     static final Pattern NODE = Pattern.compile("(?!\\.\\.?$)[A-Za-z0-9_.-]{1,64}|" + SYS.pattern());
 
@@ -346,6 +350,24 @@ final class Scripts {
         add("mode.restore", null, 0, WS_SNAP + "[ -s \"$SNAP\" ] || { echo OFF; exit 0; }; FAIL=0\n"
             + "while IFS='|' read -r p op bucket; do case \"$p\" in ''|\\#*) continue;; esac; cmd appops set \"$p\" RUN_ANY_IN_BACKGROUND \"$op\" >/dev/null 2>&1 || FAIL=1; am set-standby-bucket \"$p\" \"$bucket\" >/dev/null 2>&1 || FAIL=1; done < \"$SNAP\"\n"
             + "if [ \"$FAIL\" -ne 0 ]; then echo RESTORE_PARTIAL; exit 1; fi; rm -f \"$SNAP\"; echo OFF\n");
+        /* Self-Test (Core only, docs/audit/SELFTEST-RECON.md): what a person does on the screen, one fixed entry each.
+           Taps and swipes are whole numbers; text is printable ASCII with no quote, backslash, backtick or dollar sign
+           (input text reads %s as a space); a key is a number or a KEYCODE_ name. The dump is written under the helper's
+           HOME, printed and removed; a screenshot stays a file in Download/Meridian under a selftest- name. */
+        add("qa.tap", null, 0, "input tap \"$1\" \"$2\"\n", new Arg("X", QA_N), new Arg("Y", QA_N));
+        add("qa.swipe", null, 0, "input swipe \"$1\" \"$2\" \"$3\" \"$4\" \"$5\"\n",
+            new Arg("X1", QA_N), new Arg("Y1", QA_N), new Arg("X2", QA_N), new Arg("Y2", QA_N), new Arg("MS", Pattern.compile("[1-9][0-9]{0,3}")));
+        add("qa.text", null, 0, "t=$(printf '%s' \"$1\" | sed 's/ /%s/g'); input text \"$t\"\n", new Arg("TEXT", QA_TEXT));
+        add("qa.key", null, 0, "input keyevent \"$1\"\n", new Arg("KEY", Pattern.compile("[0-9]{1,3}|KEYCODE_[A-Z0-9_]{1,40}")));
+        add("qa.dump", null, 0, "f=\"$HOME/.meridian/qa-dump.xml\"; rm -f \"$f\"\n"
+            + "uiautomator dump \"$f\" >/dev/null 2>&1 && cat \"$f\"; r=$?; rm -f \"$f\"; exit $r\n");
+        add("qa.shot", null, 0, "d=/sdcard/Download/Meridian; mkdir -p \"$d\" && screencap -p \"$d/$1.png\" && echo \"SAVED $d/$1.png\"\n",
+            new Arg("NAME", Pattern.compile("selftest-[0-9]{8}-[0-9]{4,6}-[a-z0-9-]{1,40}")));
+        add("qa.stop", null, 0, "am force-stop \"$1\" && echo \"STOPPED $1\"\n", new Arg("PKG", PKG));
+        add("qa.log", null, 0, "p=$(pidof \"$1\" 2>/dev/null | awk '{print $1}')\n"
+            + "if [ -n \"$p\" ]; then logcat -d -t 400 --pid=\"$p\" 2>/dev/null; else logcat -d -t 2000 2>/dev/null | grep -F \"$1\" | tail -n 200; fi; true\n", new Arg("PKG", PKG));
+        add("qa.screen", null, 0, "echo \"AWAKE=$(dumpsys power 2>/dev/null | grep -m1 -oE 'mWakefulness=[A-Za-z]+' | cut -d= -f2)\"\n"
+            + "echo \"LOCK=$(dumpsys window 2>/dev/null | grep -m1 -oE '(isKeyguardShowing|mShowingLockscreen|mDreamingLockscreen)=(true|false)')\"\n");
         add("app.launch", null, 0, "monkey -p \"$1\" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; true\n", new Arg("PKG", PKG));
         add("app.background", null, 0, "cmd appops set \"$1\" RUN_ANY_IN_BACKGROUND $2; cmd appops get \"$1\" RUN_ANY_IN_BACKGROUND\n", new Arg("PKG", PKG), new Arg("MODE", Pattern.compile("ignore|allow")));
         add("apps.stop", null, 0, "HOW=$1; G=$3; X=$4; KEEPX=\"\"\n" + ISO_LISTS
@@ -481,6 +503,7 @@ final class Scripts {
     static boolean allowed(String op, String caller) {
         if (Ops.CORE.equals(caller)) return true;
         if (op == null || caller == null) return false;
+        if (op.startsWith("qa.")) return false;   /* Self-Test taps the screen: Core only */
         if ("tune.probe".equals(op) || "gpu.info".equals(op)) return true;
         if (op.startsWith("tune.")) return Ops.GAMING.equals(caller) || Ops.PARALLEL.equals(caller);
         if (op.startsWith("mode.")) return Ops.CORE.equals(caller);
