@@ -1,0 +1,50 @@
+#!/bin/sh
+# Termux: every test Meridian has, on this phone, by itself (the kit: sh tools/build/phone-kit.sh, once).
+#   sh tools/check/phone-test.sh            all four parts below
+#   sh tools/check/phone-test.sh gradle     one part: checks, pages, gradle or kit
+# 1. checks  python3 tools/check/check.py --check: every station's rules, generated files, 16 KB configs ("stations ok"),
+#            then the checker's own tests (tools/check/test_check.py) and the page/bridge tests (tools/check/test_pages.js)
+# 2. pages   node tools/check/test_stations.js: every page test, each running the real page code
+# 3. gradle  gradle test --no-daemon: every station's JVM tests (JUnit), the same command as the check workflow; the
+#            Rust core's host library is built first by build.gradle's rustHost (Termux's cargo). The first run
+#            downloads JUnit from Maven Central, later runs need no internet.
+# 4. kit     sh tools/build/test/phone-kit-licence.sh: the build kit's Google licence gate
+# Each part says ok or FAIL with its log in ~/.meridian/tests/<part>.log; the end lists what failed. Nothing is
+# installed, built into an APK, committed or sent anywhere. (It replaces the old Debian audit scripts,
+# run-audit-master.sh and its report branches: one branch, one test command.)
+set -u
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+LOGS="$HOME/.meridian/tests"
+mkdir -p "$LOGS"
+[ -s "$HOME/meridian-kit/env.sh" ] && . "$HOME/meridian-kit/env.sh"
+ONLY=${1:-}
+case "$ONLY" in ""|checks|pages|gradle|kit) ;; *) echo "phone-test.sh: unknown part $ONLY (checks, pages, gradle or kit)" >&2; exit 2 ;; esac
+FAILED=""
+
+part() {
+  # $1 name  $2... the command; its last line is shown, the whole output goes to the log
+  name=$1; shift
+  [ -z "$ONLY" ] || [ "$ONLY" = "$name" ] || return 0
+  printf '%-7s ' "$name"
+  t0=$(date +%s)
+  if (cd "$ROOT" && "$@") > "$LOGS/$name.log" 2>&1; then
+    echo "ok    ($(( $(date +%s) - t0 )) s) $(tail -n 1 "$LOGS/$name.log")"
+  else
+    echo "FAIL  ($(( $(date +%s) - t0 )) s) see $LOGS/$name.log"
+    tail -n 8 "$LOGS/$name.log" | sed 's/^/        /'
+    FAILED="$FAILED $name"
+  fi
+}
+
+for tool in python3 node gradle java cargo; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "Missing $tool: run sh tools/build/phone-kit.sh first." >&2; exit 1; }
+done
+checks() { python3 tools/check/check.py --check && python3 tools/check/test_check.py && node tools/check/test_pages.js && echo "checks ok"; }
+part checks checks
+part pages node tools/check/test_stations.js
+part gradle gradle test --no-daemon --console=plain
+part kit sh tools/build/test/phone-kit-licence.sh
+
+echo
+if [ -n "$FAILED" ]; then echo "FAILED:$FAILED"; exit 1; fi
+echo "ALL PASSED"

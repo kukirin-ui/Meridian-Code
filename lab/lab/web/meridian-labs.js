@@ -82,7 +82,7 @@
 
   /* ---------------- tabs ---------------- */
   var TABS = [
-    ["compile", "Android", "The compiler for this phone. Google's NDK r31 (Linux ARM64), android.jar and the build tools are downloaded by this phone from Google, after you accept Google's SDK licence. They stay in ~/meridian-kit. They are not put inside an app and they are not given to anyone else. A backup tar in Download is your own copy: put that file on your Google Drive yourself.", ["Look", "Install from Google", "Build", "Backup"]],
+    ["compile", "Android", "The compiler for this phone, all in Termux: Termux's own clang, Rust, Java, Gradle, d8 and aapt2 build the apps here, nothing else is installed beside Termux. Only android.jar comes from Google, after you accept Google's SDK licence. The kit stays in ~/meridian-kit. It is not put inside an app and it is not given to anyone else. A backup tar in Download is your own copy: put that file on your Google Drive yourself.", ["Look", "Install", "Build", "Backup"]],
     ["test", "Test", "Labs' test engine: it discovers every test that fits the target (this phone, your material or a fetched source), runs them, follows failures with more tests and keeps the evidence. The Android Auto feed repeats it and marks regressions.", ["Discover", "Run", "Follow failures", "Report"]],
     ["build", "Build", "Android parts, made and repaired the Fixer's way: practice cases with 1 to 3 faults at four levels (HAL stacks, kernel drivers, device trees, init, SELinux, VINTF, Android.bp, Kconfig), components you describe, your own files, and the whole phone mapped layer by layer.", ["Write", "Check", "Repair", "Verify and build"]],
     ["engine", "Engineer", "The Android Engineering Engine: cases about Android parts (HALs, services, kernel interfaces) worked in its own sessions, checked before anything is approved.", ["Pick a case", "Check environment", "Run", "Score and approve"]],
@@ -262,14 +262,14 @@
     var r = KIT.row || {}, on = function (k) { return r[k] === "yes"; };
     var line = function (name, ok, extra) { return '<div class="lbx-check ' + (ok ? "ok" : "bad") + '"><b>' + E(name) + '</b> <span>' + E(ok ? (extra || "yes") : "not here") + '</span></div>'; };
     var h = '<section class="pmcard" id="lbxkit"><b class="pmlbl">Android on this phone</b>'
-      + '<p class="pmfine">Termux and Debian are installed first. They are not Google\'s SDK. NDK r31 is a beta (ndk;31.0.16996043, channel 1), not an Exynos package. Google\'s command-line tools, android.jar, build-tools and that NDK are fetched only after both licences are accepted, into <code>~/meridian-kit</code>. A backup is a copy for you. Do not put the kit inside an app.</p>'
+      + '<p class="pmfine">Everything is Termux\'s own packages (clang, Rust, Java, Gradle, d8, aapt2, aidl), installed first. They are not Google\'s SDK. Only android.jar (Android 35) is Google\'s: it is fetched after the licence is accepted, into <code>~/meridian-kit</code>. A backup is a copy for you. Do not put the kit inside an app.</p>'
       + line("Meridian-Code", on("repo"), r.repo === "yes" ? "~/Meridian-Code" : "clone it in Termux first")
       + line("Kit", on("env"), r.disk ? r.disk : "")
       + line("android.jar", on("jar"))
       + line("d8", on("d8"))
-      + line("NDK clang", on("ndk"), r.clang || "");
+      + line("clang", on("clang"), r.clangv || "");
     if (on("licence")) h += line("SDK licence", true, "accepted");
-    else h += '<label class="lbx-agree"><input type="checkbox" id="lbxkitagree"' + (KIT.agree ? " checked" : "") + '> I accept <a href="https://dl.google.com/android/repository/repository2-3.xml" target="_blank" rel="noopener">android-sdk-license</a> and android-sdk-preview-license, the two texts in that package list. Android Studio\'s terms page is a different document. NDK r31 is a preview package, so both are required.</label>';
+    else h += '<label class="lbx-agree"><input type="checkbox" id="lbxkitagree"' + (KIT.agree ? " checked" : "") + '> I accept <a href="https://dl.google.com/android/repository/repository2-3.xml" target="_blank" rel="noopener">android-sdk-license</a>, the text in that package list for the Android SDK Platform. Android Studio\'s terms page is a different document.</label>';
     if (KIT.busy) h += '<p class="lbx-busy">' + E(KIT.busy) + '</p>';
     h += '<div class="lbx-row"><button type="button" class="ghost" data-lbx="kit-look"' + (KIT.busy === "Looking…" ? " disabled" : "") + '>Look</button>'
       + '<button type="button" class="btn" data-lbx="kit-install"' + (on("repo") && (on("licence") || KIT.agree) && !KIT.busy ? "" : " disabled") + '>Install the kit</button>'
@@ -283,7 +283,7 @@
   function paintKit() { var el = $("lbxbody"); if (el && cur() === "compile") el.innerHTML = kitHtml(); }
   function kitParse(o) {
     var g = function (k) { var m = String(o || "").match(new RegExp("^" + k + "=(.*)$", "m")); return m ? m[1].trim() : ""; };
-    KIT.row = { repo: g("repo"), env: g("env"), jar: g("jar"), d8: g("d8"), ndk: g("ndk"), licence: g("licence"), clang: g("clang"), disk: g("disk"), job: g("job") };
+    KIT.row = { repo: g("repo"), env: g("env"), jar: g("jar"), d8: g("d8"), clang: g("clang"), licence: g("licence"), clangv: g("clangv"), disk: g("disk"), job: g("job") };
     var i = String(o || "").indexOf("__LOG"), j = String(o || "").indexOf("__OK");
     if (i >= 0 && j > i) KIT.out = o.slice(i + 5, j).trim();
   }
@@ -295,14 +295,13 @@
     var sh = [
       'R=no; [ -f "$HOME/Meridian-Code/tools/build/phone-kit.sh" ] && R=yes; echo "repo=$R"',
       'E=no; [ -s "$HOME/meridian-kit/env.sh" ] && E=yes; echo "env=$E"',
-      'L=no; F="$HOME/meridian-kit/.sdk-licence-accepted"; if grep -qx "android-sdk-license 24333f8a63b6825ea9c5514f83c2829b004d1fee" "$F" 2>/dev/null && grep -qx "android-sdk-preview-license 84831b9409646a918e30573bab4c9c91346d8abd" "$F" 2>/dev/null; then L=yes; fi; echo "licence=$L"',
+      'L=no; F="$HOME/meridian-kit/.sdk-licence-accepted"; if grep -qx "android-sdk-license 24333f8a63b6825ea9c5514f83c2829b004d1fee" "$F" 2>/dev/null; then L=yes; fi; echo "licence=$L"',
       'if [ "$E" = yes ]; then',
       '  . "$HOME/meridian-kit/env.sh"',
       '  J=no; [ -s "$ANDROID_JAR" ] && J=yes; echo "jar=$J"',
       '  X=no; [ -x "$D8" ] && X=yes; echo "d8=$X"',
-      '  C="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-arm64/bin/clang"',
-      '  N=no; [ -x "$C" ] && N=yes; echo "ndk=$N"',
-      '  V=""; [ -x "$C" ] && V=$("$C" --version 2>/dev/null | head -n 1); echo "clang=$V"',
+      '  N=no; command -v clang >/dev/null 2>&1 && [ "${MERIDIAN_TOOLCHAIN:-}" = termux ] && N=yes; echo "clang=$N"',
+      '  V=""; [ "$N" = yes ] && V=$(clang --version 2>/dev/null | head -n 1); echo "clangv=$V"',
       '  echo disk=$(du -sh "$HOME/meridian-kit" 2>/dev/null | cut -f1)',
       'fi',
       'echo "job=$(ps -o args 2>/dev/null | grep -E "[p]hone-kit.sh|[p]hone-build.sh|[m]eridian-kit-backup" | head -n 1)"',
@@ -416,7 +415,7 @@
         return;
       }
       sh = 'cd "$HOME/Meridian-Code" && MF_SDK_LICENCE=accepted sh tools/build/phone-kit.sh';
-      note = "Installing. Termux and Debian come first. Google's SDK and NDK are fetched only after the licence check in the kit.";
+      note = "Installing. Termux's packages come first. Google's android.jar is fetched only after the licence check in the kit.";
     } else if (which === "build") {
       sh = 'cd "$HOME/Meridian-Code" && sh tools/build/phone-build.sh "$HOME/mapk"';
       note = "Building the five apps into ~/mapk. They are unsigned until you sign them.";

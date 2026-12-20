@@ -22,4 +22,4 @@ What this station must always and never do, and what checks each rule.
 3. A learner reads and writes AuralisStore's state.json unchanged, so what a phone learned carries over  
    Checked by: cargo test (learning parity: state.json from Java, and the round trip); gradle :kernel:rust:test (RustCoreTest)
 4. No Kotlin and no reference copies in native/; no Java fallback: an app that names this station carries the library  
-   Checked by: tools/check/check.py; tools/build/android_deps.py (fails without the NDK or cargo-ndk)
+   Checked by: tools/check/check.py; tools/build/android_deps.py (fails without the NDK and cargo-ndk, or Termux's cargo on the phone)

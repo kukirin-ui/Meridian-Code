@@ -86,6 +86,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 
 ## Labs
 
+- **Build the apps on this phone**: Labs › Android installs the build kit from Termux's own packages (no Debian, no NDK; only android.jar from Google, after its licence), builds the five apps, checks every native library for Android's 16 KB pages, and backs the kit up to Download. sh tools/check/phone-test.sh runs every check, page test and Gradle test in Termux. (`lab/lab`, `kernel/rust`, `lang/translate`, `phone/elevation`)
 - **Test Android on this phone**: One place to test Android itself: HALs, drivers, the kernel, device trees, SELinux and init. (`lab/lab`, `lab/android`)
 - **Lab sessions**: Each session keeps its own jobs, runs, evidence and timeline, and cancels only its own work. (`lab/android`)
 - **Android parts generator**: Writes, repairs and builds Android parts the way real phones are built (a HAL stack and more), with practice cases that carry faults. (`lab/lab`)

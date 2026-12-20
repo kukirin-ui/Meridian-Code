@@ -1,6 +1,8 @@
 #!/bin/sh
 # Builds libmeridian_lang.so, Core · Translator's engine (Mozilla's Bergamot, the one inside Firefox Translations).
-#   sh tools/translator/build.sh <out-dir>            Android arm64-v8a, with the NDK in $ANDROID_NDK (CI does this)
+#   sh tools/translator/build.sh <out-dir>            Android arm64-v8a, with the NDK in $ANDROID_NDK (CI does this), or
+#                                                    on the phone with MERIDIAN_TOOLCHAIN=termux: Termux's clang and
+#                                                    tools/build/termux-android.cmake (tools/build/phone-kit.sh)
 #   sh tools/translator/build.sh <out-dir> host       this computer, to check the code compiles and links
 # The engine source is mozilla/translations (inference/) at the commit below, fetched once into $TRANSLATOR_SRC.
 # Change the commit only together with a check that the Croatian models in LangPack.java still load (models v1.0).
@@ -36,8 +38,11 @@ fi
 
 BUILD=$OUT/build-$MODE
 mkdir -p "$BUILD"
+ROOT=$(cd "$HERE/../../../../.." && pwd)
 if [ "$MODE" = host ]; then
   set -- -DBUILD_ARCH=native
+elif [ "${MERIDIAN_TOOLCHAIN:-}" = termux ]; then
+  set -- -DCMAKE_TOOLCHAIN_FILE="$ROOT/tools/build/termux-android.cmake" -DBUILD_ARCH=armv8-a
 else
   : "${ANDROID_NDK:?set ANDROID_NDK to the Android NDK}"
   set -- -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a \
@@ -47,7 +52,10 @@ cmake -S "$HERE" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DINFERENCE_DIR
 cmake --build "$BUILD" --target meridian_lang -j "$(nproc 2>/dev/null || echo 4)"
 
 LIB=$BUILD/libmeridian_lang.so
-if [ "$MODE" != host ]; then
+if [ "$MODE" != host ] && [ "${MERIDIAN_TOOLCHAIN:-}" = termux ]; then
+  llvm-strip --strip-unneeded "$LIB"
+  python3 "$ROOT/tools/build/so_check.py" "$LIB"
+elif [ "$MODE" != host ]; then
   "$ANDROID_NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-unneeded "$LIB"
 fi
 cp "$LIB" "$OUT/libmeridian_lang.so"

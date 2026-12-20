@@ -5,8 +5,9 @@
 # station and everything it needs (tools/build/chat_sources.py), the manifest is front/<app>/src/android.
 # Needs java/javac 17+, python3, and ANDROID_JAR (platforms/android-35/android.jar), D8 and AAPT2 (build-tools).
 # Native libraries (sherpa-onnx, libmeridian_lang.so, libmeridian_spake2.so) and Maven jars are fetched and checked
-# against tools/build/natives.json. Core needs ANDROID_NDK, cmake, ninja and make. On the phone, phone-build.sh passes
-# the already-built Translator library as MERIDIAN_LANG_PREBUILT, so Bergamot/PCRE2 is not rebuilt. CI or a clean build
+# against tools/build/natives.json. Core needs cmake, ninja and make, and ANDROID_NDK (CI) or, on the phone,
+# MERIDIAN_TOOLCHAIN=termux (Termux's clang and cargo, tools/build/phone-kit.sh). On the phone, phone-build.sh passes
+# the Translator library it built once as MERIDIAN_LANG_PREBUILT, so Bergamot/PCRE2 is not rebuilt. CI or a clean build
 # can compile it when no prebuilt is supplied. libmeridian_spake2.so is built here. Only Core carries libmeridian_lang.so:
 # Core runs the Translator; the other apps compile lang/translate's Java and report "no Translator engine" if asked.
 # Signing is separate: the family key on the owner's phone, or a throwaway key in CI.

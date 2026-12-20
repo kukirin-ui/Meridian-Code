@@ -32,19 +32,19 @@ ok(J("MeridianLabsEngine.add({ id: 'zz-test', area: 'x', name: 'x', env: 'host',
 ok(/data-lbxtab="compile"/.test(a.run("MeridianLabs.html()")), "Labs has the Android tab: the phone compiles with its own kit");
 const kitSrc = require("fs").readFileSync(require("path").join(__dirname, "../web/meridian-labs.js"), "utf8");
 ok(/The log has not printed a step yet/.test(kitSrc) && /lines\[lines\.length - 1\]/.test(kitSrc), "a running kit job shows the last line of its log");
-/* Google's SDK licence: both texts, one explicit yes, no download of those packages before it */
+/* Google's SDK licence: one text (android.jar's), one explicit yes, no download before it */
 ok(/id="lbxkitagree"/.test(kitSrc) && /dl\.google\.com\/android\/repository\/repository2-3\.xml/.test(kitSrc) && !/studio\/terms/.test(kitSrc), "the Android tab links the repository that holds both licence texts");
 ok(/on\("repo"\) && \(on\("licence"\) \|\| KIT\.agree\) && !KIT\.busy/.test(kitSrc), "Install stays disabled until the repo is here and the licence is accepted");
 ok(/MF_SDK_LICENCE=accepted/.test(kitSrc) && !/MF_SDK_LICENCE=no/.test(kitSrc) && !/MF_SDK_PREVIEW/.test(kitSrc) && /if \(KIT\.busy \|\| KIT\.job\) return;/.test(kitSrc), "the page passes accepted only when it starts the install, and a busy page does not start another");
-ok(/24333f8a63b6825ea9c5514f83c2829b004d1fee/.test(kitSrc) && /84831b9409646a918e30573bab4c9c91346d8abd/.test(kitSrc), "Look accepts the marker only when both licence hashes are recorded");
+ok(/24333f8a63b6825ea9c5514f83c2829b004d1fee/.test(kitSrc) && !/84831b9409646a918e30573bab4c9c91346d8abd/.test(kitSrc) && !/Debian|NDK r31/.test(kitSrc), "Look accepts the marker with the SDK licence's hash; no Debian and no NDK preview licence any more");
 {
   const fs = require("fs"), path = require("path");
-  const guestSrc = fs.readFileSync(path.join(__dirname, "../../../tools/build/phone-kit-guest.sh"), "utf8");
   const sh = fs.readFileSync(path.join(__dirname, "../../../tools/build/phone-kit.sh"), "utf8");
-  const apt = guestSrc.indexOf("apt-get update"), url = guestSrc.indexOf("repository2-3.xml", apt);
-  ok(apt > 0 && url > apt && guestSrc.slice(apt, url).split("\n").some((l) => l.trim() === "google_gate"), "the guest asks after apt and before Google's package list");
-  ok(!/\[\s*"\$\{MF_SDK_LICENCE:-}"\s*=\s*accepted\s*\]/.test(guestSrc.split("apt-get update")[0]), "the guest does not refuse Debian's packages for lack of the Google word");
-  ok(!/studio\/terms/.test(sh) && /MF_SDK_LICENCE="\$\{MF_SDK_LICENCE-\}"/.test(sh) && !/MF_SDK_LICENCE=accepted/.test(sh), "the outer script does not pretend a missing answer is a yes");
+  const code = sh.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n");
+  const pkg = code.indexOf("pkg install -y $PACKAGES"), gate = code.indexOf("  google_gate\n", pkg), url = code.indexOf('curl -fsSL -o "$T/repo.xml"');
+  ok(!fs.existsSync(path.join(__dirname, "../../../tools/build/phone-kit-guest.sh")) && !/proot|apt-get/.test(code), "the kit Labs starts is Termux only: no Debian half");
+  ok(pkg > 0 && gate > pkg && url > gate, "the kit asks after Termux's packages and before Google's package list");
+  ok(!/studio\/terms/.test(sh) && !/^\s*(export\s+)?MF_SDK_LICENCE=/m.test(code), "the kit does not answer the licence itself");
   const html = () => a.run("MeridianLabs.kit.html()");
   a.run('MeridianLabs.kit.agree(false); MeridianLabs.kit.busy(""); MeridianLabs.kit.out(""); MeridianLabs.kit.parse("repo=no\\nlicence=no\\n");');
   let h = html();
@@ -58,12 +58,12 @@ ok(/24333f8a63b6825ea9c5514f83c2829b004d1fee/.test(kitSrc) && /84831b9409646a918
   a.run('MeridianLabs.kit.agree(false); MeridianLabs.kit.parse("repo=yes\\nlicence=yes\\n")');
   h = html();
   ok(!/lbxkitagree/.test(h) && /SDK licence/.test(h) && />accepted</.test(h) && /data-lbx="kit-install"[^>]*>/.test(h), "an already recorded licence hides the box and enables Install", h.slice(0, 500));
-  a.run('MeridianLabs.kit.busy("Installing. Termux and Debian come first.");');
+  a.run('MeridianLabs.kit.busy("Installing. Termux\'s packages come first.");');
   h = html();
-  ok(/data-lbx="kit-install" disabled/.test(h) && /Termux and Debian come first/.test(h), "a running install disables the button and shows that text");
-  a.run('MeridianLabs.kit.busy(""); MeridianLabs.kit.parse("repo=yes\\nlicence=yes\\n__LOG\\nERROR: sdkmanager could not install the NDK\\n__OK\\n");');
+  ok(/data-lbx="kit-install" disabled/.test(h) && /packages come first/.test(h), "a running install disables the button and shows that text");
+  a.run('MeridianLabs.kit.busy(""); MeridianLabs.kit.parse("repo=yes\\nlicence=yes\\n__LOG\\nERROR: pkg could not install the build packages\\n__OK\\n");');
   h = html();
-  ok(/could not install the NDK/.test(h) && !/licence-gate-ok/.test(h), "a failed install stays in the log and is not called success");
+  ok(/could not install the build packages/.test(h) && !/licence-gate-ok/.test(h), "a failed install stays in the log and is not called success");
   a.run('MeridianLabs.kit.agree(false); MeridianLabs.kit.parse("repo=yes\\nlicence=no\\n"); MeridianLabs.kit.busy(""); MeridianLabs.kit.out(""); MeridianLabs.kit.start("install");');
   ok(a.run("MeridianLabs.kit.out()") === "Google's SDK licence is not accepted. Tick the box. Nothing was started." && a.run("MeridianLabs.kit.busy()") === "", "install without a tick does not start", a.run("MeridianLabs.kit.out()"));
   a.run('MeridianLabs.kit.busy("busy"); MeridianLabs.kit.out("kept"); MeridianLabs.kit.start("install");');

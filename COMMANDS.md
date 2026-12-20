@@ -6,10 +6,16 @@ that is gone, so what is here always runs. Each is one line: copy it whole.
 
 ## Build the apps
 
-Once on a fresh Termux: the build kit (Debian in proot, Java, the Android SDK and NDK, Rust).
+Once on a fresh Termux: the build kit, all Termux packages (Java, Gradle, clang, Rust, d8, aapt2, aidl, Node, Python) and android.jar from Google after its licence. No Debian, no NDK.
 
 ```
 cd ~/Meridian-Code && sh tools/build/phone-kit.sh
+```
+
+Test everything on the phone: the repository checks, every page test and every JVM test (Gradle). Each part says ok or FAIL, with its log in ~/.meridian/tests.
+
+```
+cd ~/Meridian-Code && git pull && sh tools/check/phone-test.sh
 ```
 
 Build all five apps (unsigned APKs in ~/mapk). Needs the kit.

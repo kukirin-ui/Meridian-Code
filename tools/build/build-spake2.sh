@@ -2,11 +2,13 @@
 # Builds libmeridian_spake2.so, the pairing library (BoringSSL SPAKE2, the same one adbd uses).
 #   sh tools/build/build-spake2.sh <out-dir>
 # The BoringSSL archive is the pin in tools/build/natives.json. The .so is not committed.
-# Needs ANDROID_NDK, cmake and ninja (Core's workflow installs them).
+# Needs cmake and ninja, and the NDK in ANDROID_NDK (Core's workflow installs them) or, on the phone,
+# MERIDIAN_TOOLCHAIN=termux: Termux's clang with tools/build/termux-android.cmake (tools/build/phone-kit.sh).
 set -e
 OUT=${1:?out dir}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-: "${ANDROID_NDK:?set ANDROID_NDK to the Android NDK}"
+TERMUX=no; [ "${MERIDIAN_TOOLCHAIN:-}" = termux ] && TERMUX=yes
+[ "$TERMUX" = yes ] || : "${ANDROID_NDK:?set ANDROID_NDK to the Android NDK, or MERIDIAN_TOOLCHAIN=termux on the phone}"
 command -v cmake >/dev/null || { echo "cmake is not installed" >&2; exit 1; }
 command -v ninja >/dev/null || { echo "ninja is not installed" >&2; exit 1; }
 
@@ -55,14 +57,20 @@ print("boringssl %s" % digest[:12])
 PY
 
 BUILD=$OUT/build
-cmake -S "$ROOT/phone/elevation/src/android/cpp" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" \
-  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=26 -DANDROID_STL=c++_static \
-  -DBORINGSSL_ROOT="$PRE"
+if [ "$TERMUX" = yes ]; then
+  set -- -DCMAKE_TOOLCHAIN_FILE="$ROOT/tools/build/termux-android.cmake"
+  BIN=$(dirname "$(command -v llvm-strip)")
+else
+  set -- -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=26 -DANDROID_STL=c++_static
+  BIN="$ANDROID_NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin
+fi
+cmake -S "$ROOT/phone/elevation/src/android/cpp" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release "$@" -DBORINGSSL_ROOT="$PRE"
 cmake --build "$BUILD" --target meridian_spake2 -j "$(nproc 2>/dev/null || echo 4)"
 
 LIB=$BUILD/libmeridian_spake2.so
-"$ANDROID_NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-unneeded "$LIB"
-"$ANDROID_NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm -D "$LIB" | grep -q "Java_com_meridian_core_elevation_crypto_Spake2Context_nativeNew"
+"$BIN/llvm-strip" --strip-unneeded "$LIB"
+"$BIN/llvm-nm" -D "$LIB" | grep -q "Java_com_meridian_core_elevation_crypto_Spake2Context_nativeNew"
+python3 "$ROOT/tools/build/so_check.py" "$LIB"
 cp "$LIB" "$OUT/libmeridian_spake2.so"
 ls -l "$OUT/libmeridian_spake2.so"

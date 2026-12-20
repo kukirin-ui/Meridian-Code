@@ -5,8 +5,12 @@
       "name": "Build the apps",
       "commands": [
         {
-          "what": "Once on a fresh Termux: the build kit (Debian in proot, Java, the Android SDK and NDK, Rust).",
+          "what": "Once on a fresh Termux: the build kit, all Termux packages (Java, Gradle, clang, Rust, d8, aapt2, aidl, Node, Python) and android.jar from Google after its licence. No Debian, no NDK.",
           "cmd": "cd ~/Meridian-Code && sh tools/build/phone-kit.sh"
+        },
+        {
+          "what": "Test everything on the phone: the repository checks, every page test and every JVM test (Gradle). Each part says ok or FAIL, with its log in ~/.meridian/tests.",
+          "cmd": "cd ~/Meridian-Code && git pull && sh tools/check/phone-test.sh"
         },
         {
           "what": "Build all five apps (unsigned APKs in ~/mapk). Needs the kit.",

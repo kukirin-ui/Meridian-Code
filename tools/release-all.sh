@@ -1,8 +1,8 @@
 #!/bin/sh
 # Termux: the whole Meridian release with one yes.
 #   sh tools/release-all.sh            the five CI builds of this exact commit (MF_CHANNEL=beta for a pre-release)
-#   sh tools/release-all.sh phone      builds the five on this phone first (tools/build/phone-build.sh, the kit from
-#                                      tools/build/phone-kit.sh), then releases them
+#   sh tools/release-all.sh phone      builds the five on this phone first, in Termux (tools/build/phone-build.sh, the
+#                                      kit from tools/build/phone-kit.sh), then releases them
 #   sh tools/release-all.sh zip        the newest meridian-apks-*.zip in the phone's Download folder (or give the .zip itself)
 #   sh tools/release-all.sh DIR        the five unsigned APKs already on the phone, in DIR
 #                                      (meridian-<app>-<version>-unsigned.apk, built from this commit), when CI cannot run

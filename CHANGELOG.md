@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.0.6 (unknown)
+## 4.0.6 (2026-12-20)
 
 - **Connect Termux in one tap.** In Core, Connect Termux copies one line and opens Termux: tap, Paste, Enter, and Termux brings you back to Core, which checks the link and goes on with Setup by itself. With Core on the phone the other apps leave this to Core.
 - **Set up Termux cannot hang.** Android's install screen opens again when you come back to Core, Open Android's installer brings it back by hand, and an add-on from another source that blocks the install is named, with a button to remove it.

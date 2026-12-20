@@ -58,9 +58,9 @@ builds it first (task rustHost). The Rust version is native/rust-toolchain.toml 
 
 ## Wiring
 
-- Build: tools/build/natives.json "rust-core" and tools/build/android_deps.py run native/build.sh (cargo-ndk, arm64-v8a,
-  16 KB pages) for every app whose stations include kernel/rust; no Java fallback, the build fails without the NDK or
-  cargo-ndk. The app workflows set up Rust with tools/build/rust-toolchain.sh.
+- Build: tools/build/natives.json "rust-core" and tools/build/android_deps.py run native/build.sh (arm64-v8a, 16 KB pages)
+  for every app whose stations include kernel/rust; no Java fallback. CI uses cargo-ndk and the NDK (the app workflows set
+  up Rust with tools/build/rust-toolchain.sh); on the phone (MERIDIAN_TOOLCHAIN=termux) Termux's own cargo builds it.
 - voice/aurora: AuralisService holds a RustCore.Learner opened from auralis/state.json (AuralisStore is file IO only) and
   closed on its analysis lane when it ends; turns go through "summarise" (TurnJson) and "observe"; Auralis's profile,
   proposals, approve, rollback, reset and ledger are learner ops.

@@ -542,7 +542,7 @@ The Termux phone build entrypoint is `sh tools/build/phone-build.sh` (verify the
 
 ## 11.3 Toolchain and phone environment
 
-The documented phone environment uses Termux, Android SDK/NDK integration, NDK r31 and JDK 17 for Gradle tasks that require it. The exact NDK path recorded in the project is `$ANDROID_HOME/ndk/31.0.16996043`. Verify the installed versions and the build script's checks rather than silently upgrading toolchains.
+The phone environment is Termux only (since 2026-12-20; no proot, no Debian, no NDK): `sh tools/build/phone-kit.sh` installs Termux's openjdk-21, gradle, clang, rust, d8, aapt2, aidl, ndk-sysroot, nodejs and python, plus android.jar of Android 35 from Google after its licence, and writes `~/meridian-kit/env.sh` (MERIDIAN_TOOLCHAIN=termux). Native libraries are built with Termux's clang through `tools/build/termux-android.cmake` and checked by `tools/build/so_check.py` (16 KB pages, Android's own libraries only; C++ libraries use the libc++_shared.so the APK carries). CI keeps the NDK. Verify the build script's checks rather than silently changing toolchains.
 
 Termux may not provide `/tmp`; use `$TMPDIR` or the documented cache path. Keep large models and generated binaries out of git.
 
@@ -711,7 +711,7 @@ New red on the phone run of 2026-12-17 (`engineering/core-audit-completion`): `l
 - GitHub GraphQL is blocked: use REST (`gh api repos/kukirin-ui/Meridian-Code/...`). Merge with `gh api -X PUT repos/kukirin-ui/Meridian-Code/pulls/N/merge -f merge_method=merge`.
 - `node tools/check/test_stations.js` takes more than 10 minutes: run it in the background and read its last lines.
 - Pure-Java stations can be compiled with `javac` and JUnit; each test class needs its own `src/test/resources` and the `src/main/resources` on the classpath. Android-side Java needs `android.jar`/Gradle; otherwise it is NOT RUN.
-- Phone test report: `tools/check/run-and-publish-report.sh` runs the commands and publishes the result to a `test-reports/*` branch; read that report, do not rely on screenshots.
+- Phone tests: `sh tools/check/phone-test.sh` runs the checks, every page test and every Gradle test in Termux; each part's log is in `~/.meridian/tests/`. Ask the owner for those logs, do not rely on screenshots.
 
 ## Lab stations (so repair logic is not rebuilt there)
 `lab/lab` (test engine, knowledge tree, library of sources, runner UI, Android generator and map), `lab/vm` (Android VM phase 0: can this phone run a VM through AVF), `lab/labs-runner` (work a phone cannot do, on GitHub: `emulator.sh`, `kernel.sh`, `result.py`; runs only when started because there are no Actions minutes), `lab/android`. Lab reports failures; Fixer owns repair.

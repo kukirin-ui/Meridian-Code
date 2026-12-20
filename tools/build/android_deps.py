@@ -86,14 +86,37 @@ def so_from_aar(path, libdir):
                 n += 1
     return n
 
+def termux():
+    """the phone's own toolchain (MERIDIAN_TOOLCHAIN=termux, tools/build/phone-kit.sh): Termux's clang and cargo build
+    for Android directly; no NDK"""
+    return os.environ.get("MERIDIAN_TOOLCHAIN") == "termux"
+
+def native_tools():
+    """None when the native libraries can be built here (the NDK, or Termux's toolchain), else what is missing"""
+    return None if (termux() or os.environ.get("ANDROID_NDK")) else "ANDROID_NDK (the NDK), or MERIDIAN_TOOLCHAIN=termux on the phone"
+
+def cxx_runtime(libdir):
+    """Termux has the NDK's libc++ only as libc++_shared.so: the C++ libraries built with it need it in the APK
+    (the NDK's builds link it statically and need none)"""
+    if not termux():
+        return
+    src = os.path.join(os.environ.get("PREFIX", "/data/data/com.termux/files/usr"), "lib", "libc++_shared.so")
+    if not os.path.isfile(src):
+        sys.exit("libc++_shared.so is missing from Termux (pkg install libc++)")
+    shutil.copyfile(src, os.path.join(libdir, "libc++_shared.so"))
+    print("native libc++_shared.so (Termux's, from the NDK)")
+
 def rust_core(app, stations, out, libdir):
     """the Rust core (kernel/rust's RustCore): every app whose stations include kernel/rust carries it, never skipped;
     native/build.sh builds it with cargo-ndk (its contract: <out>/<abi>/libmeridian_jni.so)"""
     rc = PIN["rust-core"]
     if rc["station"] not in stations:
         return
-    missing = [t for t, ok in (("ANDROID_NDK (the NDK)", os.environ.get("ANDROID_NDK")),
-                               ("cargo-ndk (sh tools/build/rust-toolchain.sh)", shutil.which("cargo-ndk"))) if not ok]
+    if termux():
+        missing = [] if shutil.which("cargo") else ["cargo (pkg install rust)"]
+    else:
+        missing = [t for t, ok in (("ANDROID_NDK (the NDK)", os.environ.get("ANDROID_NDK")),
+                                   ("cargo-ndk (sh tools/build/rust-toolchain.sh)", shutil.which("cargo-ndk"))) if not ok]
     if missing:
         sys.exit("%s needs %s from %s: set or install %s" % (app, rc["lib"], rc["station"], " and ".join(missing)))
     import subprocess
@@ -182,8 +205,8 @@ def main():
     # same APK locally and in CI); another app that compiles lang/translate's Java says it has no engine (Bergamot.ready)
     lang = PIN["lang"]
     if lang["station"] in stations and app == "core":
-        if not os.environ.get("ANDROID_NDK"):
-            sys.exit("core needs libmeridian_lang.so: set ANDROID_NDK (the NDK) so %s can build it" % lang["script"])
+        if native_tools():
+            sys.exit("core needs libmeridian_lang.so: set %s so %s can build it" % (native_tools(), lang["script"]))
         import subprocess
         prebuilt = os.environ.get("MERIDIAN_LANG_PREBUILT")
         if prebuilt:
@@ -200,9 +223,9 @@ def main():
         print("note: %s is only in Core's APK (Core runs the Translator)" % lang["lib"])
     sp = PIN.get("spake2")
     if sp and sp["station"] in stations:
-        if app == "core" and not os.environ.get("ANDROID_NDK"):
-            sys.exit("core needs %s: set ANDROID_NDK (the NDK) so %s can build it" % (sp["lib"], sp["script"]))
-        if os.environ.get("ANDROID_NDK"):
+        if app == "core" and native_tools():
+            sys.exit("core needs %s: set %s so %s can build it" % (sp["lib"], native_tools(), sp["script"]))
+        if not native_tools():
             import subprocess
             built = os.path.join(out, "spake2-build")
             subprocess.check_call(["sh", os.path.join(ROOT, sp["script"]), built])
@@ -211,6 +234,8 @@ def main():
         else:
             print("note: %s is in this app but ANDROID_NDK is not set, so %s is not in the APK" % (sp["station"], sp["lib"]))
     rust_core(app, stations, out, libdir)
+    if any(os.path.isfile(os.path.join(libdir, n)) for n in ("libmeridian_lang.so", "libmeridian_spake2.so")):
+        cxx_runtime(libdir)
     if app == "core":
         need = ["libmeridian_lang.so", "libmeridian_spake2.so", "libmeridian_jni.so", "libsherpa-onnx-jni.so", "libonnxruntime.so"]
         missing = [n for n in need if not os.path.isfile(os.path.join(libdir, n))]

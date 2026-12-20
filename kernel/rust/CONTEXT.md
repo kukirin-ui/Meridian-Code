@@ -17,5 +17,5 @@ which owns one learner and closes it. JSON goes in and out; native/meridian_jni/
 | retrieval (mind, trust, text) | library/mind Mind.query's ranking after the SQL |
 
 SQLite still finds the candidates (FTS5 bm25()); Rust builds the MATCH text and ranks the rows. Building: native/build.sh
-(cargo-ndk, arm64-v8a, 16 KB pages) from tools/build/android_deps.py; the Rust version is native/rust-toolchain.toml.
+(cargo-ndk with the NDK in CI, Termux's cargo on the phone; arm64-v8a, 16 KB pages) from tools/build/android_deps.py; the Rust version is native/rust-toolchain.toml.
 The JVM tests load the host build (native/target/release), which Gradle builds before them.

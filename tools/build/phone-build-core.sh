@@ -1,5 +1,5 @@
 #!/bin/sh
-# Reproducible Core-only build using the same proven kit and prebuilt Translator library.
+# Core alone, built on this phone in Termux with the same kit (tools/build/phone-build.sh core).
 #   sh tools/build/phone-build-core.sh [OUT]
 set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
