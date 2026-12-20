@@ -8,8 +8,8 @@ integration-audited at 079d79bd. A commit hash after a finding is the commit tha
 
 Safe to make public as far as secrets go (none anywhere in history), and every check runs green after seven small
 fixes made today. The one owner decision, the licence of 29 files that said Apache-2.0, is made and applied
-(finding 8, cbbb2b40). Five important code findings were left open. They do not block publishing the source,
-but they should be fixed before the next release: the picture check and two Coder proof holes. Media's scene cards and the setup yes | are fixed (6c804ee1, 55b5c724).
+(finding 8, cbbb2b40). All five important code findings and findings 14, 18 and 20 are now fixed on integration-audited
+(including the picture check 2af4f6fb, Media's scene cards 6c804ee1 and the setup yes | 55b5c724, ff334450).
 
 ## Run results
 
@@ -43,7 +43,7 @@ but they should be fixed before the next release: the picture check and two Code
 
 7. medium, proved, fixed 079d79bd (meridian-door.js pastedError). "Segmentation fault (core dumped)" pasted alone did not reach the Fixer; with Core away it went to Chat. The shell's crash line alone is now the Fixer's, while "what is a segmentation fault" stays a question.
 
-8. important, owner decision, fixed cbbb2b40. 30 files carried `SPDX-License-Identifier: Apache-2.0`, and NOTICE says a file's own header is its licence. The owner decided (2026-12-20) that Meridian's own 29 are GPL-3.0-or-later, like Meridian's 13 other headed files. They are:
+8. important, owner decision, fixed cbbb2b40; UI About/Terms and comment licence strings aligned to GPL-3.0-or-later in 0f0fa505. 30 files carried `SPDX-License-Identifier: Apache-2.0`, and NOTICE says a file's own header is its licence. The owner decided (2026-12-20) that Meridian's own 29 are GPL-3.0-or-later, like Meridian's 13 other headed files. They are:
    - core/settings FamilyPrefs and FamilyPrefsProvider;
    - peer/mesh (4 files);
    - phone/elevation's own code (23 files: aidl, cpp, CMakeLists and java).
@@ -60,7 +60,7 @@ but they should be fixed before the next release: the picture check and two Code
    - front/parallel/web/index.html:2939 and 5816;
    - two source comments, in front/chat-kit/web/chat-kit.js:173 and front/shell/web/meridian-origin-move.js:11.
 
-9. important, proved (media/render/web/meridian-render.js:497, checkAgainst, from 484e76d7). The picture check reads the scene's ops and English words, never the painted picture. Proof:
+9. important, proved, FIXED 2af4f6fb (painted pixel HSV inspection, Croatian/English colour and shape words, on-canvas shape counts) (media/render/web/meridian-render.js:497, checkAgainst, from 484e76d7). The picture check reads the scene's ops and English words, never the painted picture. Proof:
    - "nacrtaj zeleni krug" with a red disc: ok:true (Croatian colours and shapes are not known);
    - "a green circle" with a green disc drawn at x=500 on a 96 px canvas: ok:true (nothing visible);
    - "three balls" with a disc, a rect and a poly: ok:true (it counts shape words, not the number asked for).
@@ -87,9 +87,9 @@ but they should be fixed before the next release: the picture check and two Code
 
 12. important, proved (contained by the feed), FIXED 95464198: CODER-REVIEW 15. In the overnight layout, the Coder may make `.meridian-expected` the fix.
 
-13. important, source review, FIXED 55b5c724: SETUP-REVIEW 1. The tools install no longer runs yes | ; it uses pkg install -y with dpkg force-conf options. A check in tools/check/check.py fails if yes | returns anywhere in scripts or Java. SETUP-REVIEW 2, 3 and 5 (minor) also stand. 3c4dab66 refuses a second tools install, but not one started during a setup run.
+13. important, source review, FIXED 55b5c724: SETUP-REVIEW 1. The tools install no longer runs yes | ; it uses pkg install -y with dpkg force-conf options. A check in tools/check/check.py fails if yes | returns anywhere in scripts or Java. SETUP-REVIEW 2, 3 and 5 (minor) also stand. 3c4dab66 refuses a second tools install, but not one started during a setup run. ff334450 also refuses a tools install during an active setup run and restores SetupToolsSecurityTest.installToolsHasGuards (:update:setup:test 73/73 passing).
 
-14. medium, proved, still open: ROUTER-REVIEW 14. Code with its error, asked as a question, goes to Chat by default. Example: "zašto mi javlja undefined is not a function kod arr.mapp(x => x)".
+14. medium, proved, FIXED a09551cd (code plus runtime error questions, including property chains, route to the Fixer; conceptual questions stay in Chat): ROUTER-REVIEW 14. Code with its error, asked as a question, goes to Chat by default. Example: "zašto mi javlja undefined is not a function kod arr.mapp(x => x)".
 
 15. minor, proved: "error: cannot find symbol" with no file prefix, and a link given as a reference ("fix my project, the docs are at https://example.com/docs"), do not wake the model by rule; they go by meaning. With random vectors each cost one embedding and one model call. A link given as a reference never goes to NullCloud by rule, which is correct.
 
@@ -101,7 +101,7 @@ but they should be fixed before the next release: the picture check and two Code
 
 17. minor, process (e8dbb381): "Career: bring library/career onto integration-audited" also changed Media, the Fixer, Aurora's room and three workflows. Findings 3 and 4 came from that wider scope.
 
-18. minor, source review (95f19fb0): an overnight case with an unsafe file path silently loses that file, instead of the case being refused.
+18. minor, source review (95f19fb0), FIXED 1f53ddf2 (unsafe-path cases are now refused as a whole before any sandbox job runs): an overnight case with an unsafe file path silently loses that file, instead of the case being refused.
 
 19. minor, proved: CHANGELOG.md line 104 names docs/ARCHITECTURE.md, which does not exist. It is a history line, so I left it.
 
