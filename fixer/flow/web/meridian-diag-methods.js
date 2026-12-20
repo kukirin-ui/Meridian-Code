@@ -751,7 +751,7 @@
       return R; },
     fixes: function (c, cause) {
       if (cause.id === "cfg-managed") return only([{ level: "repair", title: "Use a virtual environment", changes: "Creates ~/.venv and installs into it; the system's Python stays as it is.", why: "A virtual environment belongs to you, so pip may change it.", risk: "low", perms: "internet", cmd: "python -m venv ~/.venv && . ~/.venv/bin/activate" + (c.cmd ? "\n" + c.cmd : ""), undo: "rm -rf ~/.venv" }]);
-      if (cause.id === "cfg-sdk-license") return only([{ level: "reconfigure", title: "Accept the SDK licences", changes: "Writes the licence files into the SDK folder.", why: "Gradle downloads SDK parts only after the licences are accepted.", risk: "low", perms: "none", cmd: "yes | sdkmanager --licenses", verify: c.cmd || "", undo: "" }]);
+      if (cause.id === "cfg-sdk-license") return only([{ level: "reconfigure", title: "Accept the SDK licences", changes: "Writes the licence files into the SDK folder.", why: "Gradle downloads SDK parts only after the licences are accepted.", risk: "low", perms: "none", cmd: "sdkmanager --licenses", verify: c.cmd || "", undo: "" }]);
       return null; }
   });
   extend("auth", {

@@ -614,8 +614,8 @@ else
   PKGS="${PKG_ORDER[*]} termux-api"
   MISSING=""; for p in $PKGS; do dpkg -s "$p" >/dev/null 2>&1 || MISSING="$MISSING $p"; done
   if [ -n "$MISSING" ]; then
-    yes | pkg update -y >/dev/null 2>&1 || true
-    yes | pkg install -y $MISSING 2>&1 | tail -n 3 || fail "packages did not install:$MISSING (check Termux's internet, then Continue)"
+    pkg update -y >/dev/null 2>&1 || true
+    pkg install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold $MISSING 2>&1 | tail -n 3 || fail "packages did not install:$MISSING (check Termux's internet, then Continue)"
   fi
   for c in llama-server python3 node npm curl git unzip rsync openssl; do need "$c" || fail "$c is still missing after installing"; done
   echo "OK packages"

@@ -365,6 +365,18 @@ def main():
     # one engine for each job: no function body is written in two files (tools/check/dups.py)
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "dups.py"), "--check"], capture_output=True, text=True)
     if r.returncode: errs += [l for l in r.stdout.split("\n") if l.startswith("written twice")]
+    # no yes | anywhere in scripts or Java (owner rule; -y and dpkg options answer)
+    for dp, dn, fn in os.walk(ROOT):
+        if "/.git/" in dp or "/build/" in dp or "/node_modules/" in dp: continue
+        for f in fn:
+            if not f.endswith((".java", ".sh", ".js", ".py")): continue
+            path = os.path.join(dp, f)
+            try:
+                text = open(path).read()
+                if "yes |" in text and not path.endswith("check.py"):
+                    errs.append("yes | found in " + path + " (never pipe yes; use -y and dpkg options)")
+            except Exception:
+                pass
     for e in errs:
         print("error: " + e)
     print("stations ok" if not errs else "%d error(s)" % len(errs))

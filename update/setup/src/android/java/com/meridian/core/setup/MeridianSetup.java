@@ -342,7 +342,7 @@ public final class MeridianSetup {
             new Thread(() -> {
                 try {
                     SetupReporter.note(c, "the Coder's tools: pkg install " + TOOLS);
-                    JSONObject d = jobDoc(c, "setup-tools-", "yes | pkg install -y " + TOOLS + " 2>&1 | tail -n 5; for t in " + TOOLS + "; do dpkg -s $t >/dev/null 2>&1 && echo \"HAVE $t\" || echo \"MISSING $t\"; done", 1_200_000);
+                    JSONObject d = jobDoc(c, "setup-tools-", "pkg install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold " + TOOLS + " 2>&1 | tail -n 5; for t in " + TOOLS + "; do dpkg -s $t >/dev/null 2>&1 && echo \"HAVE $t\" || echo \"MISSING $t\"; done", 1_200_000);
                     String text = d == null ? "" : d.optString("text");
                     SetupReporter.note(c, "the Coder's tools: " + (text.contains("MISSING") ? "not all installed" : "installed"));
                     try { lookTermux(c); } catch (Exception ignored) { }

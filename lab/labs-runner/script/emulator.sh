@@ -13,7 +13,7 @@ sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm && 
 [ -e /dev/kvm ] && [ ! -w /dev/kvm ] && sudo chmod 666 /dev/kvm   # the rule can lag behind the trigger
 ls -l /dev/kvm 2>&1
 if [ ! -w /dev/kvm ]; then R run.emu "Boot an Android image in the emulator" BLOCKED NONE "No usable /dev/kvm on this runner ($(ls -l /dev/kvm 2>&1))."; exit 0; fi
-yes | "$SM" --licenses >/dev/null 2>&1
+ "$SM" --licenses >/dev/null 2>&1
 echo "installing $IMG" >&2
 if ! timeout 900 "$SM" "platform-tools" "emulator" "$IMG" >"$OUT/sdk.log" 2>&1; then R run.emu "Boot an Android image in the emulator" BLOCKED NONE "The SDK could not install $IMG." "$OUT/sdk.log"; exit 0; fi
 echo no | "$AM" create avd -n labs -k "$IMG" -p "$ANDROID_AVD_HOME/labs.avd" --force >>"$OUT/sdk.log" 2>&1 && [ -f "$ANDROID_AVD_HOME/labs.ini" ] || { tail -n 20 "$OUT/sdk.log" >&2; R run.emu "Boot an Android image in the emulator" BLOCKED NONE "The virtual phone (AVD) could not be created." "$OUT/sdk.log"; exit 0; }
