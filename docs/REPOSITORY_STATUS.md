@@ -19,7 +19,11 @@ PRs #66–#73 were merged as ordinary merge commits:
 - #66: fail-closed Binder caller identity and rollback on partial AVF grant.
 - #67: immediate, race-safe NullCloud Studio connection cancellation.
 - #68: bounded FilesBridge attachment reading, main-thread callbacks, teardown, and Chat lifecycle wiring.
-- #69: accurate AVF permission revoke status with both permissions attempted.\n- #70: refreshed shared-platform debt and Gaming handoff documentation.\n- #71: shared Page callback suppression after WebView teardown.\n- #72: final shared-platform audit/status refresh.\n- #73: active FilesBridge provider-stream cancellation and sanitized errors.
+- #69: accurate AVF permission revoke status with both permissions attempted.
+- #70: refreshed shared-platform debt and Gaming handoff documentation.
+- #71: shared Page callback suppression after WebView teardown.
+- #72: final shared-platform audit/status refresh.
+- #73: active FilesBridge provider-stream cancellation and sanitized errors.
 
 The earlier ten-agent integration and Agent 11 documentation closeout are recorded in [the final integration audit](audits/AGENT_11_FINAL_INTEGRATION_AUDIT_2026-12-16.md). Shared-platform source status and remaining verification are recorded in [the updated Integration Debt Register](audits/INTEGRATION_DEBT_REGISTER_2026-12-16.md).
 
