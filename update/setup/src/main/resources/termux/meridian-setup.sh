@@ -639,6 +639,8 @@ else
   tar -xzf "$BUNDLE" -C "$R.new" || fail "Core's bundle did not unpack"
   rm -rf "$R"; mv "$R.new" "$R"; rm -f "$BUNDLE"
   bash "$R/knowledge/pack/scripts/install-embedding-search.sh" >/dev/null || fail "search tools did not install"
+  # a search server that still runs is the old one: step 4 starts the new
+  "$M/bin/stop-vector-search-server.sh" >/dev/null 2>&1 || true
   echo "OK tools"
 fi
 
