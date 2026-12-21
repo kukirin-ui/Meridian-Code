@@ -1,55 +1,160 @@
-# Meridian
+# Meridian Family 4.0.6
 
-**A phone that runs its own models, keeps its own knowledge and proves its fixes before it keeps them. No root, no PC, no cloud required.**
+**On-Device Android Lab, Sandbox-Verified Fixer, Deterministic Media Engine & Rootless Engineering Workbench**
 
-Meridian is a family of five Android apps built around an on-device core. Meridian Core runs the local models, holds
-the family's knowledge and decides which job gets the phone's memory. The other four apps (Chat, Parallel, Gaming
-and NullCloud) ask Core for what they need. Fixes are proven by running them, and what was proven becomes knowledge.
-The models and the knowledge work with the internet switched off.
+*Five modular Android apps. One on-device engineering core. Designed, built, and tested directly on an Android phone using Termux. No root required. No PC required. GPL-3.0-or-later.*
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 [![CI](https://github.com/kukirin-ui/Meridian-Code/actions/workflows/ci.yml/badge.svg?branch=integration-audited)](https://github.com/kukirin-ui/Meridian-Code/actions/workflows/ci.yml)
-[![Platform: Android](https://img.shields.io/badge/platform-Android-3DDC84)](https://kukirin-ui.github.io/meridian-site/)
+[![Platform: Android 11+](https://img.shields.io/badge/platform-Android%2011%2B-3DDC84)](https://kukirin-ui.github.io/meridian-site/)
+[![Release: v4.0.6](https://img.shields.io/badge/release-v4.0.6-1F6FEB)](https://github.com/kukirin-ui/meridian-releases/releases/latest)
 [![Offline-first](https://img.shields.io/badge/offline-first-555)](phone/net-switch/)
 
 <a href="https://www.producthunt.com/posts/meridian-family?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-meridian-family" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1373199&theme=dark" alt="Meridian Family on Product Hunt" width="250" height="54" /></a>
 
-## What makes it different
+![Meridian Fixer and Coder](docs/media/01-fixer-and-coder.jpg)
 
-- **One core decides who gets the phone.** Every heavy job asks Core's Governor for RAM, cores, the GPU, the
-  microphone and the network, and gets yes, wait or no, each with a reason. The Fit says whether a model, with its
-  settings, fits this phone now. Apps never pick a model port: the router does. Stations: `hardware/memory-guard`, `engine/fit`,
-  `engine/router`, `core/work`.
-- **Fixes are proven, not guessed.** The Fixer runs each candidate fix in a real sandbox and keeps only what that run
-  proves. The Coder first makes a program fail on the problem, and that program judges the change. Two proven
-  fixes become one general rule, which is kept only if the regression guard accepts it. Stations:
-  `fixer/template-repair`, `agent/coder`, `kernel/unify`, `core/fixer`.
-- **Knowledge carries its evidence.** Every record is labelled UNVERIFIED, INFERRED, SOURCE, OBSERVED or VERIFIED.
-  Only Core's own evidence raises a label: a writer can claim SOURCE at most. Stations: `kernel/trust`, `library/mind`.
-- **Aurora's front door sends a request to the engine that does it, cheapest first.** Fixed rules come first, and
-  meaning comes only when the rules cannot tell. Small talk and plain questions never wake a model. A pasted error
-  goes to the Fixer, and a link goes to NullCloud only when you ask for it to be read. Station: `voice/aurora`.
-- **You see the work happen.** Every engine's run is drawn live as a molecule: each stage a ball, green for what
-  passed and red for what failed. Station: `front/steps`.
-- **Setup installs everything and says what is really there.** One tap installs Termux, checked against its
-  published SHA-256. Then come the packages and the models. The report ends with what is on the phone now, read
-  from the phone rather than assumed. Station: `update/setup`.
-- **Offline by default.** Models, search by meaning, Croatian ⇄ English translation, and Aurora's voice, ears and wake
-  word all run on the phone. Online models are used only when you set them up and the internet switch allows it.
-  Stations: `ports/`, `lang/translate`, `voice/`, `phone/net-switch`, `cloud/`.
+Every week, another local LLM chat wrapper appears. That is not what Meridian is.
 
-Every function, by app and engine, with the station that does it: [CAPABILITIES.md](CAPABILITIES.md).
+Meridian turns an Android 11+ phone into an engineering workbench. Boot an Alpine Linux virtual machine through Android's Virtualization Framework (AVF). Compile Android applications directly on your phone using Termux, without Debian or the Android NDK. Verify 16 KB native library alignment. Explore Android internals, including HALs, SELinux, drivers, and kernel behavior. Diagnose and repair software defects inside a real Termux test environment. Generate deterministic 2D/3D graphics, SVG, WAV audio, and source-driven architecture diagrams.
 
-## How the family fits together
+Meridian is not built around one AI model. It is built around engineering tools, reproducible workflows, evidence, and controlled execution.
+
+Each of the five apps can work independently. Install **Meridian Core** first to connect the family through a shared resource governor, sealed trust ledger, protected rootless shell helper, and persistent Termux job runner. Long-running jobs continue independently of an app's foreground UI, with Core managing their lifecycle.
+
+### Download & Project Resources
+
+- **[GitHub Releases](https://github.com/kukirin-ui/meridian-releases/releases/latest)**: Latest signed APKs (v4.0.6) and `SHA256SUMS.txt`
+- **[Issue Tracker](https://github.com/kukirin-ui/meridian-releases/issues)**: Bug reports and feature requests
+- **[Project Site](https://kukirin-ui.github.io/meridian-site/)**: Documentation, interactive showcase, and release history
+- **[XDA Developer Thread](https://xdaforums.com/t/app-11-gplv3-meridian-family-4-0-5-on-device-android-lab-avf-vm-on-phone-builds-sandbox-fixer-media-engine-rootless-workbench.4813857/)**: Community discussion and technical Q&A
+
+---
+
+## 1. Android Lab (Inside Parallel)
+
+An on-device Android engineering environment for ROM developers, kernel developers, hardware tinkerers, and anyone who wants to explore Android internals directly from a phone.
+
+- **Android Virtual Machine through AVF**: Probes the device for `android.software.virtualization_framework`, `VirtualMachineManager` capabilities, and required permissions. Requests VM permissions through Meridian Core with explicit user confirmation, downloads a SHA-256-pinned Alpine Linux 3.25.0 aarch64 virtual machine kernel and initramfs, unpacks the arm64 Linux `Image` from EFI zboot, and boots a non-protected Linux guest VM directly on the device with a live 4,000-line console retained while the app is in the background.
+- **On-Phone Android Build Kit (No Debian, No NDK)**: Installs the Android build toolchain directly from Termux packages (using `android.jar` from Google after license acceptance), builds all five Meridian applications directly on the phone, checks native `.so` libraries for Android 16 KB page alignment, backs up the build kit to Android's `Download` directory, and runs repository checks, page tests, and Gradle tests inside Termux.
+- **Android Internals Testing**: Dedicated Lab sessions for investigating Hardware Abstraction Layers (HALs), drivers and hardware behavior, kernel behavior and device trees, SELinux policies and enforcement, and Android init and system services. Every session keeps its own jobs, runs, evidence, and timeline, coordinated through Core so work stays independent of Parallel's foreground lifecycle and cancelling one session does not cancel unrelated sessions.
+- **Android Parts Generator & Fault Drills**: Generates, repairs, and builds Android components using real device-oriented structures (including HAL stacks), provides fault-injected practice scenarios, maintains a dedicated knowledge tree and source library, and connects generated components with reproducible tests and engineering evidence.
+- **On-Demand GitHub KVM Runner**: For workloads a phone physically cannot run, Labs dispatches GitHub Actions KVM jobs directly from the UI to boot and test a virtual Android device (boot time, services, HALs, SELinux, crashes, ANRs, packages, app launch, second boot) or compile the Android Common Kernel (GKI `Image` and modules) with clang, pulling structured `results.json` evidence back into the phone.
+
+---
+
+## 2. Fixer (Evidence-First Debugging & Proven Repair)
+
+Fixer behaves like a bench engineer, not a blind autocomplete box:
+
+- **12-Language Error Parsing & SBFL Fault Localization**: Parses errors and source across 12 programming languages, captures full evidence snapshots (command, stdout/stderr, exit code, device facts, redacted secrets), and ranks suspect lines using stack frames, spectrum-based fault localization (SBFL), and passing/failing runs.
+- **Model-Free Diagnosis First**: Runs model-based diagnosis (MBD), hitting sets, and Kepner-Tregoe IS / IS NOT comparisons to rank likely root causes and select the single discriminating check before touching any model.
+- **Delta Debugging & Repro Packages**: Reduces failing inputs with Zeller's `ddmin` algorithm and packages failures into repeatable reproduction bundles.
+- **Real Termux Sandbox Verification**: Every candidate fix executes inside a real Termux sandbox. Unproven patches are rolled back automatically; only verified fixes are kept and promoted into reusable recipes and regression-guarded rules.
+- **Read-Only Termux Analyzers & Full Audit Trail**: Runs installed Termux compilers and linters (including ESLint 8 and 9) without modifying your project, logs a replayable audit trail for every attempt, and offers an optional Auto Feed that turns proven repairs into library cards.
+
+---
+
+## 3. Media Engine (Deterministic Graphics, 3D, Audio & Diagrams)
+
+No blurry diffusion outputs. Media is a deterministic scene renderer and code-driven diagram engine:
+
+- **Deterministic Scene Painter**: Renders exact scenes to PNG, frame sequences, lit 3D solids (`box3d` and triangle meshes with depth sorting and lighting), script-free SVGs, and synthesized WAV audio (up to 4 tracks of sine/square/saw/noise at 22,050 Hz, up to 10 minutes). Identical scene input always produces bit-consistent shapes and deterministic noise.
+- **Local Asset Inspection**: Reads Wavefront OBJ meshes, WAV audio, PNG/JPEG backdrops, and checks MP4 duration and audio/video tracks directly on the phone.
+- **Sandboxed & Verified Output**: Generated code requesting network or system access is rejected before execution; outputs are checked against requested shapes, colors, tone, and frames before acceptance.
+- **Fact-Only Technical Diagrams (10 Layouts)**: Generates architecture, workflow, sequence, timeline, waterfall, tree, dataflow, lifecycle, ERD, and class diagrams directly from real JS/Python imports and classes or Coder project maps. Missing facts stay missing; import cycles and hub files are flagged from actual source.
+- **Shareable Score Cards**: Exports verified run metrics as themed PNG cards using strictly recorded numbers.
+
+---
+
+## 4. Coder, Forge & Reverse Engineering (Inside Parallel)
+
+- **Fails-First Coding Agent**: Before modifying a project folder in Termux, Coder writes a minimal failing reproducer; edits are only accepted once both the reproducer and the project's own checks pass.
+- **Explicit Approval & Full Undo**: Every file write and shell command waits for your confirmation unless you open a scoped time window. Stop halts Termux execution immediately, and any change can be undone individually or all at once.
+- **Binary & APK Reverse Engineering**: Reads compiled headers, linked libraries, and exported functions, and decompiles APK, JAR, or DEX files back to Java source on confirmation.
+- **Write New, Forge & Live Step Graph**: Generates and sandbox-tests new programs from a prompt, runs end-to-end staged Forge builds with per-stage evidence, and visualizes every engine run live step by step (green pass, red fail) in one shared work sheet across all five apps.
+
+---
+
+## 5. Core, Rootless Elevation, Gaming, NullCloud & Optional Local AI
+
+- **Resource Governor & Sealed Trust Ledger (Core)**: Arbitrates RAM, CPU cores, GPU, mic, and network across heavy jobs (throttling or holding work on high heat or low battery). Every knowledge record carries an evidence tier (`UNVERIFIED`, `INFERRED`, `SOURCE`, `OBSERVED`, `VERIFIED`) in a chained ledger. Includes built-in UI Self-Test writing PASS/FAIL/BLOCKED reports to `Download/Meridian`.
+- **Protected Rootless Wireless Debugging Elevation (Core)**: Pairs once over Android 11+ Wireless Debugging via SPAKE2 (BoringSSL `libmeridian_spake2.so`) and starts a shell-user helper on a local socket protected by a per-session token and signature permission (`com.meridian.permission.ELEVATION`). Debugging ports close once the helper is running, caller UID identity is strictly verified, and every supported elevation call is logged. This is a rootless, permission-controlled mechanism; it does not grant Android root access or bypass the OS security model.
+- **Meridian Gaming (Hardware Telemetry & Game Profiles)**: Live CPU cluster, GPU, battery, memory, thermal, and network telemetry collected through Core; thermal-cutoff CPU/GPU/memory benchmarks; Game Bubble FPS overlay; per-game profiles (DND, game mode, FPS caps, downscaling, refresh rate, model pause/restore); safe task killer protecting Termux, Core, launchers, keyboards, and System UI; and a built-in network speed test.
+- **Meridian NullCloud (Research Studio)**: A local-first research environment for public web sources. Fetches public HTTPS pages and PDFs gated by a master internet switch, caches pages in parts, extracts PDF text using Android's native reader, runs a daily Morning Radar feed, and stores learned knowledge cards only when supported verbatim by two independent sources. Optional; not required for the other Meridian apps.
+- **Meridian Chat & Aurora (Optional Local AI and Voice)**: Supports local GGUF models through `llama.cpp` in Termux, LiteRT-LM models using available NPU/GPU/CPU acceleration, and optional online API providers using user-supplied keys, backed by ~3,500 built-in knowledge cards, offline Croatian/English translation, and an opt-in local LAN phone-to-phone model mesh. **Aurora** is the on-device voice router that prepares and pre-fills requests for Android Lab, Fixer, Media, Coder, or NullCloud without automatically executing them; the user retains control over execution and approval.
+
+---
+
+## What Actually Makes Meridian Different?
+
+Meridian is built around three engineering principles:
+
+1. **Evidence before execution**: A diagnosis, code repair, build, or test should be supported by reproducible evidence. A model's confidence is not a substitute for a passing test.
+2. **Deterministic engineering outputs**: Media assets, diagrams, test results, and execution records are generated from explicit inputs and inspectable source data wherever supported.
+3. **One shared core, five independent applications**: Chat, Gaming, Parallel, NullCloud, and Core remain modular applications. Core coordinates resources, trust, permissions, and persistent jobs without turning the entire system into one monolithic app.
+
+---
+
+## Release Details (v4.0.6)
+
+<details>
+<summary><strong>The Five APKs (v4.0.6)</strong></summary>
+
+| APK | Size | Role |
+|---|---|---|
+| [meridian-core.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.0.6/meridian-core.apk) | 60.77 MB | Hub, Governor, Trust Ledger, Protected ADB Helper, Self-Test |
+| [meridian-parallel.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.0.6/meridian-parallel.apk) | 57.05 MB | Android Lab (AVF/Builds/Runner), Fixer, Coder, Forge, Media |
+| [meridian-chat.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.0.6/meridian-chat.apk) | 54.89 MB | Local/NPU/API Chat, Tool Agent, Model Lab, Score Cards |
+| [meridian-gaming.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.0.6/meridian-gaming.apk) | 53.83 MB | Live Telemetry, Thermal Bench, Game Bubble & Profiles |
+| [meridian-nullcloud.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.0.6/meridian-nullcloud.apk) | 53.37 MB | Research Studio, PDF/Web Cache, Morning Radar |
+
+</details>
+
+<details>
+<summary><strong>Requirements & One-Tap Termux Setup</strong></summary>
+
+- Android 11 or newer (no root required).
+- Install **meridian-core.apk** first, then whichever of the other four apps you want.
+- Core's Setup installs Termux and Termux:API verified against upstream SHA-256 release checksums and connects Termux in one tap.
+- Enable Wireless Debugging once during initial pairing if you want rootless shell helper features (Game profiles, AVF permission grants, dumpsys, task controls).
+
+</details>
+
+<details>
+<summary><strong>Signing Certificate & SHA-256 Checksums (v4.0.6)</strong></summary>
+
+All five APKs are signed with the same release certificate so they update cleanly and only bind to each other:
+
+```text
+Certificate SHA-256:
+18:58:EA:52:80:F2:7D:41:68:1B:73:DC:32:D7:AF:CD:69:39:21:DE:E2:97:B8:A3:8B:23:98:89:10:95:FA:B7
+```
+
+APK SHA-256 checksums (published in `SHA256SUMS.txt` on the [v4.0.6 release page](https://github.com/kukirin-ui/meridian-releases/releases/tag/v4.0.6)):
+
+```text
+29b17719fc1297a66397327af921e913d766dbcf5527fcd5113d48323a40dcd3  meridian-core.apk
+78954d1a7796b36b71b3412476e0bbbbbba5ab4b3e8367f6dd44afc93302fb50  meridian-parallel.apk
+495ab6b19c87947d4200bf55282434d30e976794e95fc94a445b653936d0038e  meridian-chat.apk
+f1af714996ff505b47c8952e869723da32ddc05b2fd6c866ad644549fd1a8e29  meridian-gaming.apk
+4b8da82282349f81704f570452326fc80f71a89907aa70218266a756d6c3bbb3  meridian-nullcloud.apk
+```
+
+</details>
+
+---
+
+## Architecture & Building From Source
 
 ```mermaid
 flowchart LR
   Chat["Meridian Chat<br/>local chat and agent"]
-  Parallel["Meridian Parallel<br/>Fixer, Coder, Labs, Media"]
+  Parallel["Meridian Parallel<br/>Android Lab, Fixer, Coder, Forge, Media"]
   Gaming["Meridian Gaming<br/>performance and telemetry"]
   NullCloud["Meridian NullCloud<br/>reading and research"]
   Core(("Meridian Core<br/>jobs · memory · knowledge · Aurora · setup"))
-  Termux["Termux<br/>the model servers (ports/)"]
+  Termux["Termux<br/>build kit, sandbox and model servers (ports/)"]
   Chat <--> Core
   Parallel <--> Core
   Gaming <--> Core
@@ -57,15 +162,9 @@ flowchart LR
   Core <--> Termux
 ```
 
-The apps talk to each other through Core, over typed ports that are declared once (`bus/ports`). Core starts, routes and stops
-the model servers. The knowledge lives in Core's Mind (`library/mind`).
+The apps talk to each other through Core, over typed ports declared once (`bus/ports`). Core starts, routes, and stops persistent jobs and model servers. Every function, by app and engine, with the station that implements it: [CAPABILITIES.md](CAPABILITIES.md).
 
-## Quick start
-
-Download the apps from the [Meridian site](https://kukirin-ui.github.io/meridian-site/), open Meridian Core and follow
-its Setup.
-
-To build and test from source on the phone, in Termux only (no Debian, no NDK):
+### Build & Test on the Phone (Termux Only, No Debian, No NDK)
 
 ```sh
 git clone https://github.com/kukirin-ui/Meridian-Code.git ~/Meridian-Code
@@ -76,77 +175,50 @@ cd ~/Meridian-Code && sh tools/build/phone-build.sh     # all five apps, unsigne
 
 Every other command (model servers, release, benches, checks) is in [COMMANDS.md](COMMANDS.md), one line each.
 
-## Start here
+<details>
+<summary><strong>Start Here & Repository Map (158 Stations)</strong></summary>
 
-If you are reading the code for the first time, these five stations show how Meridian works. Each one has a
-CONTEXT.md that explains it, and its tests run with Node alone (`node tools/check/test_stations.js <station>`).
+If you are reading the code for the first time, these five stations show how Meridian works. Each has a `CONTEXT.md` and its tests run with Node alone (`node tools/check/test_stations.js <station>`):
 
-- [`voice/aurora`](voice/aurora): the front door. One sentence in, and it decides where the work goes (Chat, the
-  Fixer, the Coder, Media, Labs), with fast rules first, then embeddings, then a small model with a grammar.
-- [`fixer/autofeed`](fixer/autofeed): the overnight loop. Meridian breaks code on purpose, tries to repair it, and
-  keeps only what the Sandbox proves, so it learns without a person watching.
-- [`agent/coder`](agent/coder): the Coder. It plans, edits, runs the project's own check, and turns a proven fix into
-  a card the rest of the system can reuse. It also reads compiled programs (radare2, jadx).
-- [`library/career`](library/career): knowledge with sources. A claim is marked SOURCE only with a link, the date it
-  was read and the passage that supports it; everything else is UNVERIFIED.
-- [`tools/check`](tools/check): the rules that keep 158 stations in order. `python3 tools/check/check.py --check`
-  must say `stations ok` before anything is pushed.
+- [`voice/aurora`](voice/aurora): the front door. One sentence in, and it decides where the work goes (Chat, Fixer, Coder, Media, Labs), with fast rules first, then embeddings, then a small model with a grammar.
+- [`fixer/autofeed`](fixer/autofeed): the overnight loop. Breaks code on purpose, tries to repair it, and keeps only what the Sandbox proves.
+- [`agent/coder`](agent/coder): the Coder. Plans, edits, runs the project's own check, turns a proven fix into a reusable card, and reads compiled programs (radare2, jadx).
+- [`library/career`](library/career): knowledge with sources. A claim is marked SOURCE only with a link, read date, and supporting passage; everything else is UNVERIFIED.
+- [`tools/check`](tools/check): the rules that keep 158 stations in order. `python3 tools/check/check.py --check` must say `stations ok` before anything is pushed.
 
-What is known to be weak is listed openly in [docs/audit/PUBLIC-READY.md](docs/audit/PUBLIC-READY.md).
+Meridian is organized into 158 stations (each a folder with `station.json`, `CONTEXT.md`, `RULES.md`, and tests):
+`kernel/`, `library/`, `fixer/`, `agent/`, `core/`, `engine/`, `ports/`, `bus/`, `phone/`, `hardware/`, `front/`, `fetch/`, `cloud/`, `peer/`, `care/`, `voice/`, `lang/`, `lab/`, `media/`, `update/`, `native/`, `third/`, `tools/`, `docs/`, `reports/`.
 
-## Repository map
+Generated station list: [docs/INVENTORY.md](docs/INVENTORY.md). Ownership rules: [docs/OWNERSHIP.md](docs/OWNERSHIP.md) and [RULES.md](RULES.md). Known weaknesses and open findings: [docs/audit/PUBLIC-READY.md](docs/audit/PUBLIC-READY.md).
 
-Meridian is made of 158 stations. A station is one folder with `station.json` (its purpose and what it needs first),
-`CONTEXT.md`, `RULES.md` and its own tests.
+Tested in this repository without a phone: `python3 tools/check/check.py --check`, `node tools/check/test_stations.js`, `node tools/check/test_pages.js`, `gradle test`, and the router/coding-agent benches in `tools/bench/`. Device-dependent paths (APK installs, Termux jobs, model servers, wireless debugging elevation, Aurora voice) require real phone validation.
 
-- `kernel/`: shared primitives (trust, text, JSON, clock, proof).
-- `library/`: knowledge, cards, search and the Mind.
-- `fixer/`: diagnosis, evidence, fault localisation and repair.
-- `agent/`: the Coder and Chat's agent.
-- `core/`, `engine/`: Core's services; model fit, routing and residency.
-- `ports/`: one folder per model port.
-- `bus/`: how the apps talk through Core.
-- `phone/`, `hardware/`: Android, Termux and device readings.
-- `front/`: the five apps and their shared shell.
-- `fetch/`, `cloud/`, `peer/`: reading the web, optional online models, phone to phone.
-- `care/`: health, upkeep and self-repair of the system.
-- `voice/`: Aurora.
-- `lang/`: translation.
-- `lab/`: Android Labs.
-- `media/`: the media engine and renderer.
-- `update/`: setup and updates.
-- `native/`: the Rust core.
-- `third/`: vendored third-party code.
-- `tools/`: checks, generators and build.
-- `docs/`: inventory, ownership and audits.
-- `reports/`: what a measuring tool last wrote (Chat's measure, `tools/bench/chat/measure.js`).
+</details>
 
-The generated station list is [docs/INVENTORY.md](docs/INVENTORY.md). The ownership rules are in
-[docs/OWNERSHIP.md](docs/OWNERSHIP.md) and [RULES.md](RULES.md).
+---
 
-## Status
+![Five Apps One Core](docs/media/02-five-apps-one-core.jpg)
 
-Tested in this repository, without a phone:
-- `python3 tools/check/check.py --check`: the station graph, the generated files and the commands list;
-- `node tools/check/test_stations.js`: every station's tests;
-- `node tools/check/test_pages.js`: every app's assembled page;
-- `gradle test`: the JVM tests;
-- the router and coding-agent benches in `tools/bench/`.
+![Local Models No Cloud](docs/media/03-local-models-no-cloud.jpg)
 
-The latest full run and its open findings are in [docs/audit/PUBLIC-READY.md](docs/audit/PUBLIC-READY.md).
+---
 
-Still needs the phone: building and installing the APKs, Termux jobs, the model servers and GPU speed, shell rights
-through wireless debugging (`phone/elevation`), Aurora's voice and the setup report. A passing check here is not
-device validation, and this repository does not claim it.
+## Feedback & Bug Reports
 
-## Contributing, security, licence
+Meridian includes **Report a problem** inside each application's Settings. It prepares the app name, version, and relevant device facts for your review before submission.
 
-- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
-- Security: report a vulnerability privately as described in [SECURITY.md](SECURITY.md).
-- Licence: Meridian is free software under the GNU General Public License, version 3 or any later version
-  (GPL-3.0-or-later, [LICENSE](LICENSE)). Anyone may use, study, change and share it. A version that is passed on
-  must stay under the same licence, with its source.
-  Other people's code keeps its own licence: see [NOTICE](NOTICE), and Settings › Licences in every app.
+You can also:
+- Open an issue on the [GitHub Issue Tracker](https://github.com/kukirin-ui/meridian-releases/issues).
+- Post in the [XDA Developer Thread](https://xdaforums.com/t/app-11-gplv3-meridian-family-4-0-5-on-device-android-lab-avf-vm-on-phone-builds-sandbox-fixer-media-engine-rootless-workbench.4813857/) with your Android version and relevant logs.
 
-Designed and directed by Alen Požun, and written with AI coding agents, as each commit's `Co-Authored-By` line
-records. Contact: kalyx.solutions@proton.me.
+Please include reproduction steps and relevant logs whenever possible.
+
+## Contributing, Security & Licence
+
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- Security: report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+- Licence: Free software under the GNU General Public License, version 3 or any later version (GPL-3.0-or-later, [LICENSE](LICENSE)). Third-party notices: [NOTICE](NOTICE) and Settings > Licences in every app.
+
+Designed and directed by Alen Požun, and written with AI coding agents as recorded in commit `Co-Authored-By` lines. Contact: kalyx.solutions@proton.me.
+
+*Meridian Family 4.0.6: Five apps. One on-device engineering core. No root. No PC. No cloud dependency for the core workflows.*
