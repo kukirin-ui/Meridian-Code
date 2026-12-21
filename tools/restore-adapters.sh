@@ -18,7 +18,12 @@ python3 -c 'import json,sys
 for f in json.load(open(sys.argv[1]))["presets"][0]["files"]:
     if f["name"].endswith(".lora.gguf"): print(f["sha"], f["size"], f["name"])' "$MODELS" > "$W/pinned"
 echo "Looking for the 14 adapters in: $*"
-for d in "$@"; do [ -d "$d" ] && find -L "$d" -type f -iname '*lora*.gguf' 2>/dev/null; done | sort -u > "$W/cands"
+# a zip that holds adapters (new-adapters.zip from Drive) is opened into the work folder first
+for d in "$@"; do [ -d "$d" ] && find -L "$d" -maxdepth 3 -type f -iname '*.zip' 2>/dev/null; done | while IFS= read -r z; do
+  unzip -l "$z" 2>/dev/null | grep -qi 'lora.*\.gguf' || continue
+  k=$(ls "$W" | grep -c '^zip'); unzip -q -o "$z" -d "$W/zip$k" && echo "opened $z"
+done
+for d in "$@" "$W"; do [ -d "$d" ] && find -L "$d" -type f -iname '*lora*.gguf' -not -path "$W/up/*" 2>/dev/null; done | sort -u > "$W/cands"
 mkdir -p "$W/up"
 while IFS= read -r f; do
   sz=$(wc -c < "$f" | tr -d ' ')
@@ -27,6 +32,31 @@ while IFS= read -r f; do
   name=$(awk -v s="$sha" '$1 == s { print $3 }' "$W/pinned")
   [ -n "$name" ] && [ ! -e "$W/up/$name" ] && ln -s "$f" "$W/up/$name" && echo "found $name  <- $f"
 done < "$W/cands"
+# what each one really is, read from its GGUF header: tensor types (Q8_0, F16...), LoRA alpha, and any training keys
+python3 - "$W/up" <<'PYGGUF'
+import os, struct, sys
+T = {0: "F32", 1: "F16", 8: "Q8_0", 30: "BF16"}
+def rd(f, fmt): return struct.unpack("<" + fmt, f.read(struct.calcsize(fmt)))[0]
+def rs(f): return f.read(rd(f, "Q")).decode("utf-8", "replace")
+SC = {0: "B", 1: "b", 2: "H", 3: "h", 4: "I", 5: "i", 6: "f", 7: "?", 10: "Q", 11: "q", 12: "d"}
+def val(f, t):
+    if t == 8: return rs(f)
+    if t == 9:
+        it, n = rd(f, "I"), rd(f, "Q"); return [val(f, it) for _ in range(n)]
+    return rd(f, SC[t])
+for n in sorted(os.listdir(sys.argv[1])):
+    with open(os.path.join(sys.argv[1], n), "rb") as f:
+        if f.read(4) != b"GGUF": print("  %s: not a GGUF file" % n); continue
+        rd(f, "I"); nt, nk = rd(f, "Q"), rd(f, "Q"); kv = {}
+        for _ in range(nk):
+            k = rs(f); kv[k] = val(f, rd(f, "I"))
+        types = {}
+        for _ in range(nt):
+            rs(f); nd = rd(f, "I"); [rd(f, "Q") for _ in range(nd)]; t = rd(f, "I"); rd(f, "Q")
+            types[T.get(t, str(t))] = types.get(T.get(t, str(t)), 0) + 1
+    extra = ["%s=%s" % (k, v) for k, v in kv.items() if any(w in k.lower() for w in ("step", "train", "rank", "epoch", "iter"))]
+    print("  %s: %s, alpha %s%s" % (n, " ".join("%s x%d" % kv2 for kv2 in sorted(types.items())), kv.get("adapter.lora.alpha", "?"), (", " + ", ".join(extra)) if extra else ""))
+PYGGUF
 found=$(ls "$W/up" | wc -l | tr -d ' ')
 echo "$found of 14 found with the right SHA-256."
 [ "$found" -gt 0 ] || exit 1
