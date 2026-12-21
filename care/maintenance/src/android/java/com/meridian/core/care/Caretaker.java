@@ -141,6 +141,11 @@ public class Caretaker extends JobService {
         add(tasks, work, new CareRun.Task("sessions", "Clear Parallel Console session scripts older than 7 days (in Termux)", rest ? 0.4 : 0.15, 0.3, 0.2, true),
             () -> termuxSessions(c));
 
+        /* the search's bars are measured again when the cards or the search's models changed: only at rest (charging, idle) or asked for */
+        if ((rest || manual) && com.meridian.core.engine.FindTuner.due(c))
+            add(tasks, work, new CareRun.Task("findtune", "Measure the knowledge search with this phone's models and set its bars (about 170 questions)", 0.9, 0.9, 0.5, false),
+                () -> { meridian.library.modelcontext.FindTune.Result r = com.meridian.core.engine.FindTuner.run(c); return "the right card for " + r.examRight + " of " + r.examAsked + " exam questions (words alone " + r.examWordsRight + ")"; });
+
         /* what the family learned in use goes to the training data every day (LearnExport); Termux merges and pushes */
         long learnNew = com.meridian.core.learn.LearnExport.waiting(c);
         if (learnNew > 0 && now - com.meridian.core.learn.LearnExport.lastAt(c) > 20 * 3600 * 1000L)

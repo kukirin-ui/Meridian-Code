@@ -2,7 +2,7 @@
 
 The library's search: BM25 per field and word group, the rarest-group rule, cover and trust, thresholds that fail closed, the app and helper boost, the helper a question belongs to.
 
-- Kind: service · state: built · after: index, query, kernel/text · web after: bus/ports, front/chat-kit, learn-gate, mind, pack, phone/termux-jobs
+- Kind: service · state: built · after: index, query, kernel/text · web after: bus/ports, front/chat-kit, kernel/page, learn-gate, pack, phone/termux-jobs
 
 ## The code
 

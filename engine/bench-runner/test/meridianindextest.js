@@ -41,7 +41,6 @@ const answer = (body) => {
 const cmds = [];
 const w = {
   document: { getElementById: () => null, createElement: el, head: el(), querySelectorAll: () => [] },
-  MeridianMind: { outcome: (o) => outcomes.push(o) },
   MeridianBus: { read: (port, id) => (recs[id] ? { data: recs[id] } : null) },
   MeridianWork: { start: (kind, id, json) => { const o = JSON.parse(json), body = JSON.parse(o.body); recs[id] = { state: "done", code: 200, ms: 1000, text: JSON.stringify({ choices: [{ message: answer(body) }], usage: { completion_tokens: 20 }, timings: { predicted_per_second: 30, prompt_per_second: 300, prompt_ms: 400 } }) }; return "ok"; }, cancel() {} },
   termuxRun: (cmd) => { cmds.push(cmd); const b = (cmd.match(/printf %s '([^']+)' > "\$d\/0\.data"/) || cmd.match(/printf %s '([^']+)'/) || [])[1] || "", prog = Buffer.from(b, "base64").toString("utf8"); return Promise.resolve({ ok: true, out: /# fixed/.test(prog) ? "LABPASS\n" : !/LABPASS/.test(prog) && /^print\(/m.test(prog) ? prog.match(/^print\((.*)\)/m)[1] + "\n" : "AssertionError\n" }); },
@@ -54,6 +53,7 @@ const w = {
 w.window = w;
 const ctx = vm.createContext(w);
 vm.runInContext(__K.page, ctx);
+w.MeridianEngines.answer("knowledge", "outcome", (o) => { outcomes.push(o); return { verdict: "kept" }; });
 vm.runInContext("var X = { mesh: { loaded: 'm1' } };", ctx);
 vm.runInContext(fs.readFileSync(__K.web("meridian-sandbox-run.js"), "utf8"), ctx, { filename: "meridian-sandbox-run.js" });
 vm.runInContext(fs.readFileSync(__K.web("meridian-jobs.js"), "utf8"), ctx, { filename: "meridian-jobs.js" });

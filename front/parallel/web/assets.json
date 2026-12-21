@@ -78,6 +78,7 @@
   "meridian-steps.js": "front/steps/web/meridian-steps.js",
   "meridian-jobs.js": "phone/termux-jobs/web/meridian-jobs.js",
   "meridian-knowledge.js": "library/pack/web/meridian-knowledge.js",
+  "embedding-search.js": "engine/search-index/web/embedding-search.js",
   "skill-cards.js": "library/pack/web/skill-cards.js",
   "meridian-secrets.js": "core/secrets/web/meridian-secrets.js",
   "meridian-learn.js": "library/learn-gate/web/meridian-learn.js",

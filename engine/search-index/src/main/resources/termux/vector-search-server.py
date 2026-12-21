@@ -6,7 +6,8 @@ The index follows the embedding model. Each index says which model built it; whe
 another model's cards, a rebuild for the new model starts in the background (build_vectors.py, one at a time), and the
 finished index is loaded by itself (its file is replaced in one step, and this server watches its time stamp).
 A question is written the way the index's model wants (build_vectors.prompts)."""
-import argparse, base64, fcntl, json, math, os, re, subprocess, sys, threading, time, urllib.request, urllib.error
+import argparse, base64, fcntl, heapq, json, math, operator, os, re, subprocess, sys, threading, time, urllib.request, urllib.error
+from array import array
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import build_vectors as pack
@@ -29,12 +30,22 @@ RERANK_PORT = pack.port_num("RP", "RERANK_PORT")
 RERANK_URL = ("http://127.0.0.1:%d" % RERANK_PORT) if RERANK_PORT else ""
 RERANK_DIR = Path.home() / ".meridian" / "ports" / (str(RERANK_PORT) if RERANK_PORT else "rerank")
 
+BUDGET = 1.3   # seconds a search may take when the caller names no time ("budget_ms")
+
+def dot(a, b, exact=getattr(math, "sumprod", None)):
+    """the sum of products; math.sumprod (Python 3.12) scores all cards about 4.5 times faster than a loop"""
+    return exact(a, b) if exact else sum(map(operator.mul, a, b))
+
+# Matryoshka models put the coarse meaning in the first numbers of a vector (Qwen3-Embedding's and EmbeddingGemma's cards say
+# so): all cards are scored on the first SHORT numbers, and only the nearest KEEP of them on the whole vector.
+SHORT, KEEP, NESTED = 256, 200, re.compile(r"qwen3-embedding|embeddinggemma", re.I)
+
 class Index:
     def __init__(self):
         self.cards = pack.load_cards()
         self.pack_hash = pack.pack_hash(self.cards)
         self.index_path = Path.home() / ".meridian" / ("cards-" + self.pack_hash + ".vec")
-        self.ids, self.rows, self.scales, self.dim, self.model, self.mtime = [], [], [], 0, "", 0.0
+        self.ids, self.rows, self.scales, self.dim, self.model, self.mtime, self.heads = [], [], [], 0, "", 0.0, []
         self.lock = threading.Lock()
         self.load()
     def load(self):
@@ -51,10 +62,14 @@ class Index:
             if len(fields) != 3 or fields[0] not in known or fields[0] in ids: raise ValueError("invalid vector index row")
             scale = float(fields[1]); row = base64.b64decode(fields[2], validate=True)
             if not math.isfinite(scale) or scale <= 0 or len(row) != h["dim"]: raise ValueError("invalid vector row shape")
-            ids.append(fields[0]); rows.append(row); scales.append(scale)
+            ids.append(fields[0]); rows.append(array("b", row)); scales.append(scale)
         if len(ids) != len(known): raise ValueError("vector index is incomplete")
         self.ids, self.rows, self.scales, self.dim = ids, rows, scales, h["dim"]
         self.model, self.mtime = str(h.get("model") or ""), mtime
+        self.heads = []
+        if NESTED.search(self.model) and self.dim > SHORT:
+            for row in rows:
+                head = row[:SHORT]; self.heads.append((head, math.sqrt(dot(head, head)) or 1.0))
     def refresh(self):
         """a rebuilt index (its time stamp changed) is loaded; a broken one leaves the loaded index serving"""
         try: mtime = self.index_path.stat().st_mtime if self.index_path.is_file() else 0.0
@@ -64,12 +79,12 @@ class Index:
             if mtime == self.mtime: return
             fresh = Index.__new__(Index)
             fresh.cards, fresh.pack_hash, fresh.index_path = self.cards, self.pack_hash, self.index_path
-            fresh.ids, fresh.rows, fresh.scales, fresh.dim, fresh.model, fresh.mtime = [], [], [], 0, "", 0.0
+            fresh.ids, fresh.rows, fresh.scales, fresh.dim, fresh.model, fresh.mtime, fresh.heads = [], [], [], 0, "", 0.0, []
             try: fresh.load()
             except Exception as e:
                 print("INDEX_ERROR", str(e), flush=True); self.mtime = mtime; return
             if not fresh.rows: return
-            self.ids, self.rows, self.scales, self.dim, self.model, self.mtime = fresh.ids, fresh.rows, fresh.scales, fresh.dim, fresh.model, fresh.mtime
+            self.ids, self.rows, self.scales, self.dim, self.model, self.mtime, self.heads = fresh.ids, fresh.rows, fresh.scales, fresh.dim, fresh.model, fresh.mtime, fresh.heads
             print("INDEX_RELOADED", self.model, self.dim, flush=True)
     def stale(self):
         """the embedding port runs another model than the one this index was built with: (index model, port model)"""
@@ -77,40 +92,58 @@ class Index:
         if not now or not self.model: return None
         if os.path.basename(now).lower() != os.path.basename(self.model).lower(): return (self.model, now)
         return None
-    def embed(self, query):
+    def embed(self, query, seconds=BUDGET):
         payload = json.dumps({"model": "embedding", "input": [pack.prompts(self.model)[0] + query]}).encode()
         req = urllib.request.Request(EMBED_URL + "/v1/embeddings", data=payload, headers={"Content-Type":"application/json"})
-        with urllib.request.urlopen(req, timeout=1.35) as res: obj = json.loads(res.read())
+        with urllib.request.urlopen(req, timeout=max(0.2, seconds)) as res: obj = json.loads(res.read())
         vec = obj["data"][0]["embedding"]
         if len(vec) != self.dim: raise Rebuilding(self.model, EMBEDDER.model() or "another model")
         if any(not math.isfinite(float(x)) for x in vec): raise ValueError("query embedding invalid")
-        return vec
+        return [float(x) for x in vec]
     def text(self, card_id):
         c = self.by_id.get(card_id) if hasattr(self, "by_id") else None
         if c is None:
             self.by_id = {x["id"]: x for x in self.cards}; c = self.by_id.get(card_id) or {}
-        return (str(c.get("title", "")) + "\n" + str(c.get("problem", "")) + "\n" + str(c.get("body", "")))[:1500]
-    def search(self, query, limit=10, kind=None):
+        return (str(c.get("title", "")) + "\n" + str(c.get("problem", "")) + "\n" + str(c.get("body", "")))[:900]   # about 256 tokens: a small reranker reads the start of a card as well as all of it, in a third of the time
+    def kind(self, card_id):
+        if not hasattr(self, "by_id"): self.by_id = {x["id"]: x for x in self.cards}
+        return (self.by_id.get(card_id) or {}).get("kind", "fix")
+    @property
+    def at(self):
+        if getattr(self, "_at", (None,))[0] is not self.ids: self._at = (self.ids, {c: i for i, c in enumerate(self.ids)})
+        return self._at[1]
+    def nearest(self, vec, kind=None):
+        """the cards worth the whole vector: all of this kind, or the KEEP nearest by the short one when the model nests"""
+        own = [i for i in range(len(self.ids)) if not kind or self.kind(self.ids[i]) == kind]
+        if not self.heads or len(own) <= KEEP: return own
+        q = vec[:SHORT]; near = []
+        for i in own:
+            head, size = self.heads[i]; near.append((dot(q, head) / size, i))
+        return [i for _, i in heapq.nlargest(KEEP, near)]
+    def search(self, query, limit=10, kind=None, seconds=BUDGET, also=()):
+        """the nearest cards within the time the caller has: the vectors always, the reranker only for what still fits.
+        also: the cards the caller found by words. The reranker reads both lists as one, the cards high in either first
+        (reciprocal rank), so a card only the words found can win too; without it only the vectors' cards are returned"""
         if not self.rows: return []
+        end = time.monotonic() + seconds
         st = self.stale()
         if st: raise Rebuilding(*st)
-        vec = self.embed(query); norm = math.sqrt(sum(float(x)*float(x) for x in vec))
+        vec = self.embed(query, seconds); norm = math.sqrt(dot(vec, vec))
         if not norm: return []
         n = max(1, min(10, int(limit))); scores=[]
-        for card_id, row, scale in zip(self.ids, self.rows, self.scales):
-            dot=sum(float(vec[i])*((row[i] if row[i] < 128 else row[i]-256)*scale) for i in range(self.dim))
-            cosine=dot/norm
+        for i in self.nearest(vec, kind):
+            cosine = dot(vec, self.rows[i]) * self.scales[i] / norm
             if math.isfinite(cosine) and cosine >= 0.45:
-                card = self.by_id.get(card_id) if hasattr(self, "by_id") else None
-                if card is None:
-                    self.by_id = {x["id"]: x for x in self.cards}; card = self.by_id.get(card_id) or {}
-                card_kind = card.get("kind", "fix")
-                if kind and card_kind != kind: continue
-                scores.append({"id": card_id, "kind": card_kind, "cosine": min(1.0, cosine)})
+                scores.append({"id": self.ids[i], "kind": self.kind(self.ids[i]), "cosine": min(1.0, cosine)})
         scores.sort(key=lambda x:x["cosine"], reverse=True)
-        ranked = RERANK.order(query, scores[:30], self.text)
+        both, place = {}, {}
+        for i, x in enumerate(scores[:30]): both[x["id"]] = x; place[x["id"]] = 1 / (61 + i)
+        for i, c in enumerate(c for c in also if c in self.at and (not kind or self.kind(c) == kind)):
+            place[c] = place.get(c, 0) + 1 / (61 + i)
+            if c not in both: at = self.at[c]; both[c] = {"id": c, "kind": self.kind(c), "cosine": max(0.0, min(1.0, dot(vec, self.rows[at]) * self.scales[at] / norm))}
+        ranked = RERANK.order(query, sorted(both.values(), key=lambda x: -place[x["id"]])[:30], self.text, end - time.monotonic())
         if ranked is not None: return ranked[:n]
-        return [x for x in scores if x["cosine"] >= 0.55][:n]
+        return scores[:n]   # from 0.45; which are near enough is the asker's to say (Core measures its bar on the phone)
 
 
 class Rebuilding(Exception):
@@ -198,11 +231,13 @@ def log_tail(n):
 
 
 class Reranker:
-    """The reranker on its own port: woken by the first search, asked with the vectors' best 30, put to sleep when idle."""
+    """The reranker on its own port: woken by the first search, asked with as many of the vectors' best 30 as fit the caller's time, put to sleep when idle."""
     def __init__(self, url=RERANK_URL, folder=RERANK_DIR):
         self.url, self.dir = url, folder
         self.seen, self.up_at, self.woke, self.used = 0.0, False, 0.0, 0.0
         self.lock = threading.Lock()
+        self.flat = False                        # its last scores were all the same: a broken conversion of the model
+        self.per_card, self.slow_at = 0.0, 0.0   # seconds one card takes here, measured; when it was last too slow
     def up(self):
         now = time.time()
         if now - self.seen < 5: return self.up_at
@@ -222,26 +257,44 @@ class Reranker:
             subprocess.Popen(["sh", str(start)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             return True
         except OSError: return False
-    def order(self, query, cands, text):
-        """the candidates in the reranker's order with its score, or None when it is not there (it is woken for next time)"""
+    def fits(self, seconds, n):
+        """how many of n cards it can order in this time: 8 before it was ever measured; 0 when under 4 fit. After it was too
+        slow it is measured again every 10 minutes (the phone may only have been busy)"""
+        if self.per_card and self.slow_at and time.time() - self.slow_at > 600: self.per_card, self.slow_at = 0.0, 0.0
+        m = min(n, 8) if not self.per_card else min(n, int(seconds * 0.8 / self.per_card))
+        return m if m >= min(4, n) and seconds > 0.1 else 0
+    def order(self, query, cands, text, seconds=BUDGET):
+        """the candidates, the first ones in the reranker's order with its score (as many as fit the time), the others after
+        them as the vectors had them; None when it is not there (it is woken for next time) or nothing fits the time"""
         if not cands: return None
         self.used = time.time()
         if not self.up():
             self.wake(); return None
+        m = self.fits(seconds, len(cands))
+        if not m: return None
+        cands, rest = cands[:m], cands[m:]; began = time.monotonic()
         body = json.dumps({"query": query, "documents": [text(c["id"]) for c in cands], "top_n": len(cands)}).encode()
         req = urllib.request.Request(self.url + "/v1/rerank", data=body, headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=3.0) as res: obj = json.loads(res.read())
+            with urllib.request.urlopen(req, timeout=seconds) as res: obj = json.loads(res.read())
             got = obj.get("results") or []
             out = []
             for r in got:
                 i, sc = int(r.get("index", -1)), float(r.get("relevance_score", float("nan")))
                 if 0 <= i < len(cands) and math.isfinite(sc): out.append(dict(cands[i], rerank=sc))
             if len(out) != len(cands): return None
+            # some conversions of Qwen3-Reranker lost its yes/no head: they answer, but every score is about 0 and the order means nothing
+            if m > 1 and max(x["rerank"] for x in out) - min(x["rerank"] for x in out) < 1e-4: self.flat = True; return None
+            self.flat = False
+            took = (time.monotonic() - began) / m
+            self.per_card = took if not self.per_card else 0.5 * self.per_card + 0.5 * took
             out.sort(key=lambda x: x["rerank"], reverse=True)
-            return out
+            return out + rest
         except Exception:
-            self.seen = 0.0; return None
+            self.seen = 0.0
+            if time.monotonic() - began >= seconds * 0.9:   # too slow, not gone: at most a quarter of the cards next time
+                self.per_card, self.slow_at = max(self.per_card, 4 * seconds / m), time.time()
+            return None
     def ports_pids(self):
         out = []
         for p in os.listdir("/proc"):
@@ -282,7 +335,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with urllib.request.urlopen(EMBED_URL+"/health",timeout=0.4): embed_ok=True
         except Exception: pass
-        self.send_json(200,{"ready": bool(INDEX and INDEX.rows and embed_ok and not st), "index": bool(INDEX and INDEX.rows), "embedding":embed_ok, "rerank": RERANK.up(), "dim":INDEX.dim if INDEX else 0, "count":len(INDEX.ids) if INDEX else 0, "pack":INDEX.pack_hash if INDEX else "",
+        self.send_json(200,{"ready": bool(INDEX and INDEX.rows and embed_ok and not st), "index": bool(INDEX and INDEX.rows), "embedding":embed_ok, "rerank": RERANK.up(), "rerank_flat": RERANK.flat, "dim":INDEX.dim if INDEX else 0, "count":len(INDEX.ids) if INDEX else 0, "pack":INDEX.pack_hash if INDEX else "",
             "model": INDEX.model if INDEX else "", "embedding_model": EMBEDDER.name, "rebuilding": bool(st), "build": build_state(INDEX, st, embed_ok)})
     def do_POST(self):
         if self.path == "/rebuild": return self.rebuild()
@@ -294,7 +347,8 @@ class Handler(BaseHTTPRequestHandler):
             if length < 1 or length > 8192: return self.send_json(400,{"error":"bad request size"})
             body=json.loads(self.rfile.read(length)); query=str(body.get("query",""))[:2000]
             if not query.strip(): return self.send_json(400,{"error":"empty query"})
-            self.send_json(200,{"results":INDEX.search(query, body.get("limit",10), body.get("kind") if body.get("kind") in ("fix", "skill") else None)})
+            ms = body.get("budget_ms"); seconds = min(10.0, max(0.2, float(ms) / 1000)) if isinstance(ms, (int, float)) else BUDGET
+            self.send_json(200,{"results":INDEX.search(query, body.get("limit",10), body.get("kind") if body.get("kind") in ("fix", "skill") else None, seconds, [str(x) for x in body["also"][:20]] if isinstance(body.get("also"), list) else ())})
         except Rebuilding as e:
             EMBEDDER.rebuild(e.now)
             self.send_json(503,{"error":str(e), "rebuilding":True, "index_model":e.was, "embedding_model":e.now})

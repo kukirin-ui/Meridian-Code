@@ -119,9 +119,14 @@ assert.strictEqual(context.ok, true);
 assert.strictEqual(context.hits.length, 1);
 assert(context.text.includes("Competency ID:"));
 const root = process.env.MERIDIAN_ROOT || path.resolve(__dirname, "../../..");
-for (const rel of ["agent/coder/web/meridian-coder.js", "media/stage/web/meridian-media.js", "fixer/flow/web/meridian-diag-fix.js"]) {
+for (const rel of ["library/pack/web/meridian-knowledge.js", "fixer/flow/web/meridian-diag-fix.js"]) {
   const source = fs.readFileSync(path.join(root, rel), "utf8");
   assert(source.includes("MeridianCareer") && source.includes(".context"), rel + " must consume Career Library context");
+}
+/* the Coder and Media get the competencies with everything else the library knows (knowledge.find) */
+for (const rel of ["agent/coder/web/meridian-coder.js", "media/stage/web/meridian-media.js"]) {
+  const source = fs.readFileSync(path.join(root, rel), "utf8");
+  assert(/ask\("knowledge", "find", \{[^}]*career: 3/.test(source), rel + " must ask for Career Library competencies");
 }
 const assets = JSON.parse(fs.readFileSync(path.join(root, "front/parallel/web/assets.json"), "utf8"));
 assert.strictEqual(assets.www["meridian-career.js"], "library/career/web/meridian-career.js");

@@ -62,6 +62,9 @@ public final class SelfTest {
          * - port.ask PORT TEXT: TEXT the answer, TOKENS, MS; port.embed PORT TEXT: DIM and VEC (comma-separated)
          * - port.stop PORT: stopped the normal way (engine/stop-port)
          * - embed.expect: EXPECT, the vector size Core's search index holds (0: not known)
+         * - find.exam: the search's question set asked through this phone's search (minutes), its bars set: RIGHT of ASKED exam
+         *   questions (WORDS: by the words alone), FALSE cards where none fits, READ by the reranker, MEANING 0 when the
+         *   search servers did not answer, the bars NEAR and YES, REPORT in one line
          * - ns.put NS KEY VALUE, ns.get NS KEY (VALUE, empty when missing), ns.del NS KEY: Core's data namespaces
          * - inventory: one line per part setup installs, "id TAB state TAB words" (state ok when it is in place)
          * - installed PKG: INSTALLED 1 or 0
@@ -250,6 +253,7 @@ public final class SelfTest {
             new Part("Knowledge", CHAT,
                 new Step("know.open", "launch", "Chat opens", 0, CHAT).quick(),
                 new Step("know.find", "hook", "the Library's search finds a known built-in card by its words and with Croatian letters", 0, "chat", "library.find", LIBRARY_FIND).quick(),
+                new Step("know.exam", "findExam", "the search gives the right card for questions asked in a person's own words, and sets its bars for this phone's models", 0),
                 new Step("know.card", "nsCard", "a test card is written to " + TEST_NS + ", read back and deleted", 0)),
             new Part("Chat", CHAT,
                 new Step("chat.model", "model", "a chat model is installed for 8080", 0).quick(),
@@ -481,6 +485,9 @@ public final class SelfTest {
                 }
             }
         } finally {
+            /* Stop interrupts this thread to end a wait at once. The undo below waits too (a port until it is down, a job until
+               it answered): with the interrupt still set each of those waits would throw and the undo would not be confirmed. */
+            Thread.interrupted();
             undoActive();
             if (!userTookOver) home();   /* the safe end: leave on home unless the user switched to another app */
         }
@@ -659,6 +666,7 @@ public final class SelfTest {
             case "embedSize": return embedSize(Integer.parseInt(s.values[0]));
             case "embedNear": return embedNear(Integer.parseInt(s.values[0]));
             case "nsCard": return nsCard();
+            case "findExam": return findExam();
             case "projectMake": return projectMake();
             case "recover": return recover(s.values[0], s.values[1]);
             case "projectCheck": return projectCheck();
@@ -841,6 +849,17 @@ public final class SelfTest {
         } finally { down(port, up); }
     }
 
+    /** the search's own question set, through the search as this phone runs it; its bars are set by the way */
+    private String[] findExam() {
+        Answer a = d.core("find.exam");
+        if (!a.ok()) return fail("the search could not be measured: " + tail(a.err, 200));
+        long right = num(field(a.out, "RIGHT"), -1), words = num(field(a.out, "WORDS"), -1), asked = num(field(a.out, "ASKED"), 0), none = num(field(a.out, "FALSE"), 0);
+        if ("0".equals(field(a.out, "MEANING"))) return blocked("the words alone gave the right card for " + words + " of " + asked + " questions; the search by meaning did not answer. To unblock: Core › Boot › Search by meaning, start it, then run again.");
+        String said = "the right card for " + right + " of " + asked + " questions (the words alone " + words + "), a card for " + none + " questions no card answers; the reranker read " + field(a.out, "READ")
+            + "; bars near " + field(a.out, "NEAR") + ", yes " + field(a.out, "YES") + ". " + tail(field(a.out, "REPORT"), 900);
+        return right >= words && none <= 2 ? ok(said) : fail(said);
+    }
+
     /** a test card through Core's data API: written, read back, deleted, and checked gone */
     private String[] nsCard() {
         String key = "card-" + stamp(started), value = "{\"title\":\"Self-Test card\",\"body\":\"Written by Self-Test at " + stamp(started) + "; deleted at once.\"}";
@@ -922,7 +941,7 @@ public final class SelfTest {
     /** clean-up steps: they run even when their part failed, was blocked or the run stopped, so nothing is left behind */
     static final Set<String> ALWAYS = new LinkedHashSet<>(Arrays.asList("projectRemove"));
     /** checks that stand alone: one blocked or failed does not skip the others of its part (each port, each embedding check) */
-    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "inventory", "projectRemove", "recover"));
+    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "findExam", "inventory", "projectRemove", "recover"));
     static final Set<String> PAGE_STEPS = new LinkedHashSet<>(Arrays.asList("tap", "tapIf", "send", "answer", "wait"));
 
     /** a step's evidence, before anything else changes the screen: the dump, a screenshot, the app's log, then (after a

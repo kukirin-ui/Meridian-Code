@@ -155,6 +155,29 @@
     try { W.document.addEventListener("visibilitychange", function () { checkIn(true); }); } catch (e) { }
   }
 
+  /* ---------- knowledge.outcome: the one place a finished job tells how it ended (MeridianEngines, meridian-page.js) ----------
+     input { action, ctx?, reward 0..1, evidence?, card?, scope? }. Core takes an app's outcomes only under the app's own name,
+     which Core knows by itself; no name is sent (Labs sent one of its own, and Core refused every outcome). One that Core could not take
+     now (not reachable, Survival Mode) waits on the phone and goes with the next one; one that Core refuses is an error. */
+  var WAITQ = "meridian-outcomes-waiting-v1", WAIT_MAX = 200, LATER = /Survival Mode|did not answer|not installed|DISCONNECTED/i;
+  function waiting(q) {
+    try { if (!q) return JSON.parse(W.localStorage.getItem(WAITQ) || "[]") || []; W.localStorage.setItem(WAITQ, JSON.stringify(q.slice(-WAIT_MAX))); } catch (e) { }
+    return q || [];
+  }
+  function tell(o) {
+    var r = null; try { r = ask("outcome", o); } catch (e) { }
+    return r && r.ok ? { kept: true, r: r } : { kept: false, later: !r || LATER.test(String(r.why || "")), why: String((r && r.why) || "Core did not answer") };
+  }
+  function outcome(input) {
+    var o = {}; ["action", "ctx", "reward", "evidence", "card", "scope"].forEach(function (k) { if (input[k] !== undefined) o[k] = input[k]; });
+    var q = waiting(), t = tell(o);
+    if (!t.kept && !t.later) throw new Error(t.why);
+    if (!t.kept) { q.push(o); waiting(q); return { verdict: "waiting", evidence: t.why, waiting: q.length }; }
+    if (q.length) { while (q.length && !tell(q[0]).later) q.shift(); waiting(q); }
+    return { verdict: "kept", evidence: String(o.evidence || ""), trust: t.r.trust, was: t.r.was, mean: t.r.mean, waiting: q.length };
+  }
+  MeridianEngines.answer("knowledge", "outcome", outcome);
+
   W.MeridianMind = {
     available: function () { return !!D() && ask("stats").ok === true; },
     mirror: mirror,

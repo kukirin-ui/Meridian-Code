@@ -667,7 +667,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
   }
 
   /* ---------------------------------------------------------------- running */
-  function outcome(cat, name, reward) { try { if (W.MeridianMind) MeridianMind.outcome({ learner: "chat", action: "model:" + cat, ctx: String(name).slice(0, 64), reward: Math.max(0, Math.min(1, reward)) }); } catch (e) { } }
+  function outcome(cat, name, reward) { MeridianEngines.ask("knowledge", "outcome", { action: "model:" + cat, ctx: String(name).slice(0, 64), reward: Math.max(0, Math.min(1, reward)) }, { from: "model-lab" }); }
   function start(cats) {
     var m = pick(); if (run.on || !m) return;
     run.on = true; run.m = m; run.note = ""; repaint();

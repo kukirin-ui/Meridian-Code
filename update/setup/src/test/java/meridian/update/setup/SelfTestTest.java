@@ -193,7 +193,7 @@ public class SelfTestTest {
         final java.util.Map<Integer, String> models = new java.util.HashMap<>(), health = new java.util.HashMap<>();
         final java.util.Set<Integer> refuse = new java.util.HashSet<>(), missing = new java.util.HashSet<>(), evictFor = new java.util.HashSet<>();
         final java.util.Map<String, String> ns = new java.util.HashMap<>();
-        boolean delWorks = true, farIsNear = false, projectThere = false, fixed = false, removeWorks = true; int indexDim = 4;
+        boolean delWorks = true, farIsNear = false, projectThere = false, fixed = false, removeWorks = true; String exam = "RIGHT=40\nWORDS=22\nASKED=66\nFALSE=1\nREAD=150\nMEANING=1\nNEAR=0.6\nYES=0.4\nREPORT=Words only / tune en\n"; int indexDim = 4;
         String inventory = "bin:llama-server\tok\tllama.cpp's server\npkg:nodejs\tok\tNode.js\nmodel:embedding\tok\tthe embedding model\n";
         final List<String> core = new ArrayList<>(), hooks = new ArrayList<>();
         final java.util.Set<String> absent = new java.util.HashSet<>(), silent = new java.util.HashSet<>();
@@ -237,6 +237,7 @@ public class SelfTestTest {
                     return ok("DIM=4\nVEC=" + v + "\n");
                 }
                 case "embed.expect": return ok("EXPECT=" + indexDim + "\n");
+                case "find.exam": return ok(exam);
                 case "ns.put": ns.put(a[0] + "/" + a[1], a[2]); return ok("");
                 case "ns.get": return ok("VALUE=" + ns.getOrDefault(a[0] + "/" + a[1], "") + "\n");
                 case "ns.del": if (delWorks) ns.remove(a[0] + "/" + a[1]); return ok("");
@@ -291,7 +292,7 @@ public class SelfTestTest {
         assertTrue(report, report.startsWith("Meridian self-test report (Full)"));
         assertTrue(report, report.indexOf("Summary") < report.indexOf("\nSteps\n"));
         assertTrue(report, report.contains("  Ports      BLOCKED  pass 4, fail 0, blocked 1, not run 1"));
-        assertTrue(report, report.contains("  Knowledge  PASS     pass 3, fail 0, blocked 0"));
+        assertTrue(report, report.contains("  Knowledge  PASS     pass 4, fail 0, blocked 0"));
         assertTrue(report, report.contains("  Touch      PASS     pass 11, fail 0, blocked 0"));
         assertTrue(report, report.contains("Slowest steps\n"));
         assertTrue(report, report.contains("Everything the run made was removed again."));
@@ -543,6 +544,38 @@ public class SelfTestTest {
         assertTrue("in-progress Coder temp project must be cleaned up on takeover", f.core.contains("project.remove"));
         assertFalse("subsequent Coder hook must NOT execute after user takeover", f.hooks.stream().anyMatch(h -> h.startsWith("parallel coder")));
         assertFalse("Self-Test must NOT press HOME when user switched to another app", f.ops.contains("qa.key KEYCODE_HOME"));
+    }
+
+    /** Stop interrupts the run's thread (SelfTestRun.stop). The undo waits for its own work, so it must run un-interrupted. */
+    @Test public void theSearchIsMeasuredAndMayNotBeWorseThanItsWords() {
+        Family f = new Family(); SelfTest st = new SelfTest(f, new Kept(), null); st.run(SelfTest.Size.FULL, "");
+        assertTrue(verdictOf(st, "know.exam"), verdictOf(st, "know.exam").startsWith("PASS: the right card for 40 of 66 questions (the words alone 22)"));
+        f = new Family(); f.exam = f.exam.replace("RIGHT=40", "RIGHT=12"); st = new SelfTest(f, new Kept(), null); st.run(SelfTest.Size.FULL, "");
+        assertTrue(verdictOf(st, "know.exam"), verdictOf(st, "know.exam").startsWith("FAIL"));
+        f = new Family(); f.exam = f.exam.replace("MEANING=1", "MEANING=0"); st = new SelfTest(f, new Kept(), null); st.run(SelfTest.Size.FULL, "");
+        assertTrue(verdictOf(st, "know.exam"), verdictOf(st, "know.exam").startsWith("BLOCKED: the words alone gave the right card for 22 of 66"));
+    }
+
+    @Test public void theUndoAfterStopCanStillWaitForItsWork() {
+        final List<String> undone = new ArrayList<>();
+        Family f = new Family() {
+            boolean stopRequested = false;
+            @Override public boolean stopped() { return stopRequested; }
+            @Override public SelfTest.Answer core(String what, String... a) {
+                if ("project.remove".equals(what)) {
+                    try { Thread.sleep(5); undone.add(what); }   /* as CoreChecks waits for Termux's answer */
+                    catch (InterruptedException e) { return new SelfTest.Answer(1, "", "InterruptedException: " + e.getMessage()); }
+                }
+                SelfTest.Answer r = super.core(what, a);
+                if ("project.make".equals(what)) { stopRequested = true; Thread.currentThread().interrupt(); }
+                return r;
+            }
+        };
+        try {
+            String report = new SelfTest(f, new Kept(), null).run(SelfTest.Size.QUICK, "coder", "");
+            assertEquals("the temp project was really removed", List.of("project.remove"), undone);
+            assertFalse("nothing is left behind: " + report, report.contains("LEFT BEHIND"));
+        } finally { Thread.interrupted(); }
     }
 
     @Test public void midStepStopHaltsImmediatelyAndUndoesInProgressMutations() {

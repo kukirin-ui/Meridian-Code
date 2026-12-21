@@ -409,7 +409,8 @@ window.MeridianLearn = (function () {
       var t = "\n\n" + c.id + " · " + c.title + (c.from === "owner" ? " [from the owner: his own experience, trust it unless a tested card says otherwise]" : " [learned, evidence " + (c.grade || "UNFILLED") + "]") + "\nIntent: " + c.intent + "\nMethod:\n" + c.method + (c.sources && c.sources.length ? "\nSources: " + c.sources.slice(0, 3).join(" , ") : "");
       if (out.length + t.length <= room) out += t;
     });
-    return { text: out, used: hits.map(function (c) { return c.id; }) };
+    var titles = {}; hits.forEach(function (c) { titles[c.id] = c.title; });
+    return { text: out, used: hits.map(function (c) { return c.id; }), titles: titles };
   }
   /* ---------- LEARN_CARD and OPEN_APP in a model's reply ---------- */
   var FAMILY = [

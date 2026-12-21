@@ -172,22 +172,21 @@
    * You said the route was wrong: learn it (three times the weight of a seed example) and tell Core, so the suite knows how
    * well Chat routes. text: the user message the route was for.
    */
+  function outcome(o) { MeridianEngines.ask("knowledge", "outcome", o, { from: "chat" }); }
   function correct(text, from, to) {
     if (INTENTS.indexOf(to) < 0 || from === to) return;
     var m = model();
     learn(m, text, to, 3);
     save();
     try {
-      if (W.MeridianMind) {
-        MeridianMind.outcome({ learner: "chat", action: "route:" + from, ctx: "router", reward: 0, evidence: "user correction" });
-        MeridianMind.outcome({ learner: "chat", action: "route:" + to, ctx: "router", reward: 1, evidence: "user correction" });
-      }
+      outcome({ action: "route:" + from, ctx: "router", reward: 0, evidence: "user correction" });
+      outcome({ action: "route:" + to, ctx: "router", reward: 1, evidence: "user correction" });
     } catch (e) { }
   }
 
   /** A route nobody corrected by the next message counts as half a confirmation (no evidence: it never raises trust). */
   function settled(r) {
-    try { if (W.MeridianMind && r && r.intent && !r.corrected) MeridianMind.outcome({ learner: "chat", action: "route:" + r.intent, ctx: "router", reward: 0.75 }); } catch (e) { }
+    try { if (r && r.intent && !r.corrected) outcome({ action: "route:" + r.intent, ctx: "router", reward: 0.75 }); } catch (e) { }
   }
 
   /* ---------- 3.0.00 the Concierge: when no model is needed ----------
@@ -228,7 +227,7 @@
   /** what the owner did after a knowledge answer: 1 moved on, 0 asked a model or asked again */
   function knowledgeResult(key, reward) {
     if (!key) return;
-    try { if (W.MeridianMind) MeridianMind.outcome({ learner: "chat", action: "kanswer", ctx: key, reward: reward }); } catch (e) { }
+    try { outcome({ action: "kanswer", ctx: key, reward: reward }); } catch (e) { }
   }
   /** the same question again (most of its words): the knowledge answer did not answer it */
   function sameQuestion(a, b) {

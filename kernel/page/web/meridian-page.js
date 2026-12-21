@@ -111,3 +111,64 @@
     unstub: function (cap) { known(cap); if (!Object.prototype.hasOwnProperty.call(before, cap)) return; if (before[cap]) got[cap] = before[cap]; else delete got[cap]; delete before[cap]; }
   });
 })(typeof window !== "undefined" ? window : globalThis);
+
+/* MERIDIAN_ENGINES: how one engine asks another. An engine is a group of stations (tools/check/engines.json); what it does
+   for the others is its asks, and there is no other way in:
+
+     MeridianEngines.answer(engine, ask, fn)      the engine hands in fn(input, ctx) -> its output, or a promise of it
+     MeridianEngines.ask(engine, ask, input, o)   -> Promise of { run, state, verdict, output, evidence, used, why }; it never
+                                                     rejects. o: { from, run, seconds, signal }
+     MeridianEngines.stop(run)                    stops everything asked under that run id, in every engine
+
+   state    done | failed | stopped | refused (this page has no such engine, or the input is not one)
+   verdict  what a check found (never a model's opinion): the engine puts it in its output as "verdict"; else ""
+   evidence what the verdict rests on;  used  the cards, models and tools that took part (ids)
+   ctx      { run, signal, left() seconds, ask(engine, ask, input) } : an engine that needs another asks through ctx.ask, so
+            the run id and the time that is left go along; no one can give more time than it has
+   ASKS: engine.ask -> [the station that answers, what it does, seconds at most]. jsdeps.py checks them like CAPS. */
+(function (W) {
+  "use strict";
+  if (W.MeridianEngines) return;
+  var ASKS = {
+    "knowledge.find": ["library/pack", "what the library knows about a question, sized for the model that gets it: { q, modelB, room, app, career }", 10],
+    "knowledge.outcome": ["library/mind", "how a job ended, told once when it ended: { kind, reward, evidence, ... } (Core's learning)", 10]
+  };
+  var fns = {}, live = {}, seq = 0;
+  function key(engine, ask) { var k = engine + "." + ask; if (!Object.prototype.hasOwnProperty.call(ASKS, k)) throw new Error("MeridianEngines: " + k + " is not in ASKS"); return k; }
+  function reply(run, state, r, why) {
+    r = r && typeof r === "object" ? r : {};
+    return { run: run, state: state, verdict: String(r.verdict || ""), output: state === "done" ? r : null, evidence: r.evidence || null, used: Array.isArray(r.used) ? r.used : [], why: why || "" };
+  }
+  function ask(engine, name, input, o) {
+    var k = key(engine, name), fn = fns[k]; o = o || {};
+    var run = String(o.run || (o.from || "page") + "-" + Date.now().toString(36) + "-" + (++seq));
+    if (!fn) return Promise.resolve(reply(run, "refused", null, "this app has no " + engine + " engine"));
+    if (o.signal && o.signal.aborted) return Promise.resolve(reply(run, "stopped", null, "stopped"));
+    var max = ASKS[k][2], seconds = Math.min(max, Number(o.seconds) > 0 ? Number(o.seconds) : max), end = Date.now() + seconds * 1000;
+    return new Promise(function (resolve) {
+      var ac = typeof AbortController === "function" ? new AbortController() : null, over = false, timer = 0;
+      function finish(state, r, why) {
+        if (over) return; over = true; clearTimeout(timer);
+        live[run] = (live[run] || []).filter(function (x) { return x !== stop; }); if (!live[run].length) delete live[run];
+        if (o.signal && o.signal.removeEventListener) o.signal.removeEventListener("abort", stop);
+        if (state !== "done" && ac) ac.abort();
+        resolve(reply(run, state, r, why));
+      }
+      function stop() { finish("stopped", null, "stopped"); }
+      (live[run] = live[run] || []).push(stop);
+      if (o.signal && o.signal.addEventListener) o.signal.addEventListener("abort", stop);
+      timer = setTimeout(function () { finish("failed", null, "no answer in " + seconds + " s"); }, seconds * 1000);
+      var ctx = { run: run, from: o.from || "", signal: ac ? ac.signal : undefined, left: function () { return Math.max(0, (end - Date.now()) / 1000); },
+        ask: function (e2, a2, in2) { return ask(e2, a2, in2, { from: engine, run: run, seconds: ctx.left() || 0.001, signal: ctx.signal }); } };
+      try { Promise.resolve(fn(input || {}, ctx)).then(function (r) { finish("done", r); }, function (e) { finish("failed", null, String(e && e.message || e)); }); }
+      catch (e) { finish("failed", null, String(e && e.message || e)); }
+    });
+  }
+  W.MeridianEngines = Object.freeze({
+    ASKS: ASKS,
+    answer: function (engine, name, fn) { var k = key(engine, name); if (typeof fn !== "function") throw new Error("MeridianEngines.answer(" + k + "): a function"); fns[k] = fn; },
+    ask: ask,
+    has: function (engine, name) { return !!fns[key(engine, name)]; },
+    stop: function (run) { (live[run] || []).slice().forEach(function (f) { f(); }); }
+  });
+})(typeof window !== "undefined" ? window : globalThis);

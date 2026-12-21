@@ -9,13 +9,6 @@ let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 const J = (code) => JSON.parse(a.run("JSON.stringify(" + code + ")"));
 
-/* the closest card, or exactly what is missing */
-a.run(`window.MeridianKnowledge = { isTask: function () { return true; }, forModel: function () { return { used: ["c1"], text: "INDEX SEARCH x\\n\\n--- CARD c1 [VERIFIED] ---\\nRestart adbd: adb kill-server; adb start-server" }; } };`);
-let t = a.run(`rescueCard("adb is offline", "The local model did not answer.")`);
-ok(/^The local model did not answer\./.test(t) && /closest card/.test(t) && /adb kill-server/.test(t) && !/INDEX SEARCH/.test(t), "the reason first, then the closest card without the search header", t.slice(0, 160));
-a.run(`window.MeridianKnowledge = { isTask: function () { return true; }, forModel: function () { return { used: [], text: "" }; } };`);
-t = a.run(`rescueCard("q", "No model.")`);
-ok(/No card in Meridian's library covers this/.test(t), "no card: it says so and what would help");
 /* the rescue log: the last 200 */
 a.run(`localStorage.removeItem("meridian-chat-rescues"); for (var i = 0; i < 205; i++) rescueLog("m", "why " + i + "\\nmore", "card");`);
 const log = J(`JSON.parse(localStorage.getItem("meridian-chat-rescues"))`);
@@ -32,6 +25,14 @@ a.run(`X.teacherSeat = "s4";`);
 ok(J("teacherSeat().id") === "s1", "a picked seat without a key falls back to the first that has one");
 /* the internet switch: nothing goes out */
 (async () => {
+  /* the closest card, or exactly what is missing */
+  a.run(`MeridianEngines.answer("knowledge", "find", function (q) { ASKED = q; return { text: "INDEX SEARCH x\\n\\n--- CARD c1 [VERIFIED] via vector #1 ---\\nRestart adbd: adb kill-server; adb start-server", used: ["c1"], cards: [] }; });`);
+  let t = await a.run(`rescueCard("adb is offline", "The local model did not answer.")`);
+  ok(/^The local model did not answer\./.test(t) && /closest card/.test(t) && /\(verified, card c1\)\nRestart adbd: adb kill-server/.test(t) && !/INDEX SEARCH|---/.test(t), "the reason first, then the closest card without the search header", t.slice(0, 200));
+  ok(J("ASKED").q === "adb is offline" && J("ASKED").learned === false, "it asks the Knowledge engine, for library cards only", JSON.stringify(J("ASKED")));
+  a.run(`MeridianEngines.answer("knowledge", "find", function () { return { text: "", used: [], cards: [] }; });`);
+  t = await a.run(`rescueCard("q", "No model.")`);
+  ok(/No card in Meridian's library covers this/.test(t), "no card: it says so and what would help");
   /* online models are off in this build (cloud/platforms ONLINE_OFF): the teacher is never asked, and says why */
   await a.run(`teacherAsk({ provider: "groq" }, "sys", "hi").then(function (r) { TA = r; })`);
   ok(J("TA").ok === false && J("TA").msg === J("ONLINE_OFF") && J("ONLINE_OFF") !== "", "online models off: the teacher is not asked, and the answer says why", JSON.stringify(J("TA")));

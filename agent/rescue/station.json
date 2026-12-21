@@ -15,7 +15,6 @@
   "kernel/clock",
   "kernel/page",
   "library/learn-export",
-  "library/pack",
   "phone/net-switch",
   "phone/termux-jobs"
  ],

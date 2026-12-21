@@ -5,7 +5,7 @@
  "name": "Model context",
  "kind": "service",
  "state": "built",
- "purpose": "What a model gets with a question: the agent layer and 1 to 3 whole cards sized to the model, or NO CARD; multi-part questions; keyword and vector hits fused by reciprocal rank; whether a message is a task.",
+ "purpose": "What a model gets with a question: the agent layer and 1 to 3 whole cards sized to the model, or NO CARD; multi-part questions; keyword and vector hits fused by reciprocal rank, or in the reranker's order; the question set that measures the search and sets its bars (FindTune); whether a message is a task.",
  "after": [
   "search",
   "pack",
@@ -20,5 +20,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "What a model gets with a question: the agent layer and 1 to 3 whole cards sized to the model, or NO CARD; multi-part questions; keyword and vector hits fused by reciprocal rank; whether a message is a task."
+ "manual": "What a model gets with a question: the agent layer and 1 to 3 whole cards sized to the model, or NO CARD; multi-part questions; keyword and vector hits fused by reciprocal rank, or in the reranker's order; the question set that measures the search and sets its bars (FindTune); whether a message is a task."
 }

@@ -27,6 +27,8 @@ public final class Search {
     public static final class Hit {
         public final Map<String, Object> card;
         public double score, cover, rank, rrf, cosine;
+        /** the reranker's score, how likely the card answers the question (0 to 1); NaN: it did not read this card */
+        public double rerank = Double.NaN;
         public final boolean ref;
         public int keyword, vector;
         public Hit(Map<String, Object> card, double score, double cover, double rank, boolean ref) { this.card = card; this.score = score; this.cover = cover; this.rank = rank; this.ref = ref; }
@@ -85,6 +87,10 @@ public final class Search {
         return Math.min(b, 1.6);
     }
 
+    /** a card without the question's rarest word counts half: the word may only be the user's way to say it. Dropping such
+     *  cards lost 7 right ones of 84 (tools/bench/find) and kept no wrong one out */
+    private static final double MISSED = 0.5;
+
     private static final Pattern LETTER = Pattern.compile("[a-z]");
 
     public List<Hit> search(String q, Options o) {
@@ -131,9 +137,9 @@ public final class Search {
             double cover = (double) hit / gs.size();
             boolean missed = false;
             for (int[] x : need) if (!hitG.contains(x[0])) missed = true;
-            if (missed && !(gs.size() >= 5 && cover >= 0.85)) continue;
+            if (missed && gs.size() >= 5 && cover >= 0.85) missed = false;
             Double t = TRUST.get(Index.js(c.get("status")));
-            s = s * (0.45 + 0.55 * cover) * (t == null ? 1 : t);
+            s = s * (0.45 + 0.55 * cover) * (t == null ? 1 : t) * (missed ? MISSED : 1);
             res.add(new Hit(c, s, cover, s * boost(c, d, o.app, o.helper), false));
         }
         res.sort((a, b) -> Double.compare(b.score, a.score));

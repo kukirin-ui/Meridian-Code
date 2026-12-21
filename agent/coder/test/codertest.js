@@ -98,7 +98,7 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   ok(st.lastCheck && st.lastCheck.ok && /PASS/.test(st.lastCheck.out), "finish ran the check after the last change: it passes");
   ok(e.asked.some((a) => a.job === "judge") && st.review === "OK", "a second model (judge) reviewed the diff");
   ok(e.asked.filter((a) => a.job === "agent").length >= 2 && e.asked.every((a) => a.job === "agent" || a.job === "judge"), "only jobs are named: agent plans and edits, judge reviews");
-  ok(e.records.length === 1 && e.records[0].port === "evr.outcome" && e.records[0].data.reward === 1 && e.records[0].data.learner === "parallel", "the outcome goes to Core", e.records);
+  ok(e.records.length === 1 && e.records[0].port === "evr.outcome" && e.records[0].data.reward === 1 && e.records[0].data.action === "coder:run" && e.records[0].data.learner === undefined, "the outcome goes to Core, without a name of its own (Core knows the app)", e.records);
   ok(/WHERE THE FAILING TESTS POINT:\nOchiai, from 2 failing and 1 passing tests[\s\S]*\ncalc\.py:2  1\.00  return a - b/.test(msgs[1].content) && /Failing: test_calc\.py::test_add, test_calc\.py::test_add_zero/.test(msgs[1].content), "the check failed, so each test ran alone and the faulty line came first (Ochiai), before the model read anything", (msgs[1].content.match(/WHERE[\s\S]{0,400}/) || [""])[0]);
   ok(e.learned.length === 1 && e.learned[0].category === "code" && /-    return a - b/.test(e.learned[0].method) && /check passed/.test(e.learned[0].evidence) && st.card === "L-1", "the check passed after the change, so it is a proven card", e.learned);
   const turnAsk = e.asked.filter((a) => a.job === "agent" && a.body.messages.length > 2)[0].body;

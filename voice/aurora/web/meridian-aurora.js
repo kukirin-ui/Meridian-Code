@@ -989,14 +989,23 @@
     var scripted = null;
     try { scripted = W.MeridianRoom && MeridianRoom.about ? MeridianRoom.about(q) : null; } catch (e3) { scripted = null; }
     if (scripted && scripted.text) return say(scripted.text, [C("Okay", close, true)], { note: scripted.note || "" });
-    var hit = null;
-    try { var hs = W.MeridianKnowledge ? MeridianKnowledge.search(q) : []; if (hs.length && hs[0].score > 6) hit = hs[0]; } catch (e) { }
+    say("Let me think…", [], { quiet: true, stay: true, think: true });
+    lookUp(q).then(function (known) { answerWith(q, known); });
+  }
+  /* what the library knows about it, sized for the model that will answer (the Knowledge engine's one search) */
+  function lookUp(q) {
+    var Jobs = W.MeridianJobs, up = Jobs && typeof Jobs.model === "function" && (typeof Jobs.available !== "function" || Jobs.available());
+    return (up ? seatFor(Jobs).catch(function () { return 0; }) : Promise.resolve(0)).then(function (b) { return W.MeridianEngines.ask("knowledge", "find", { q: q, modelB: b, app: APP }, { from: "aurora" }); })
+      .then(function (r) { return r.output || { text: "", cards: [] }; });
+  }
+  function answerWith(q, known) {
+    var hit = null, first = known.cards.filter(function (c) { return c.from === "library"; })[0], card = first ? MeridianPage.need("knowledge.card") : null;
+    if (card && card(first.id)) hit = { card: card(first.id) };
     /* about Meridian itself the manual comes before the family's cards; otherwise a card first, the manual when none fits */
     var cardLine = "", about = RX.self.test(String(q).toLowerCase()), doc = meridianDocs(q, false);
     if (doc && (!hit || (about && isManual(doc)))) hit = { card: { id: doc.id, title: doc.title, body: doc.text }, doc: true, manual: isManual(doc) };
     if (hit) { var c = hit.card, am = String(c.body || "").match(/Answer:\s*([^\n]+)/), a = (am ? am[1] : "") || c.problem || ""; cardLine = (c.title || "") + (a ? ": " + String(a).split(/(?<=[.!?])\s/)[0] : ""); }
-    say("Let me think…", [], { quiet: true, stay: true, think: true });
-    model(q, hit, function (txt, why) {
+    model(q, hit, known, function (txt, why) {
       if (txt) return say(txt, hit && !hit.doc ? [C("Open the card", function () { try { MeridianPage.need("shell.deck").card(hit.card.id); } catch (e) { } }, false)] : []);
       if (hit && hit.doc) return say((hit.manual ? "From Meridian's manual: " : "From Meridian's release notes: ") + firstWords(hit.card.body, hit.manual ? 4 : 3), [], { note: why || "" });
       if (hit) return say("From the family's cards: " + cardLine, [C("Open the card", function () { try { MeridianPage.need("shell.deck").card(hit.card.id); } catch (e) { } }, true)], { note: why || "" });
@@ -1048,12 +1057,9 @@
       return port ? sizeOfPort(port, engineNow()) : 0;
     });
   }
-  function cardsFor(q, hit, b) {
-    try {
-      var f = W.MeridianKnowledge && MeridianKnowledge.forModel ? MeridianKnowledge.forModel(q, b || 0, { app: APP }) : null;
-      if (f && f.text && !f.noCard) return "Cards from the family's knowledge, with their status (trust proven and tested ones; an unchecked one is a guess): " + f.text;
-    } catch (e) { }
-    return hit ? "A card from the family's knowledge that may answer it: " + hit.card.title + ". " + String(hit.card.body || "").slice(0, 900) : "";
+  function cardsFor(known, hit) {
+    if (known.text) return "Cards from the family's knowledge, with their status (trust proven and tested ones; an unchecked one is a guess): " + known.text;
+    return hit ? "From Meridian's own documents, it may answer it: " + hit.card.title + ". " + String(hit.card.body || "").slice(0, 900) : "";
   }
   /* manual + station script + talk + cards, at most 65536 characters. This is not the model server's context. */
   var CTX = 65536;
@@ -1068,12 +1074,12 @@
     return out;
   }
   function scriptFor(q) { try { return W.MeridianRoom && MeridianRoom.forModel ? (MeridianRoom.forModel(q) || "") : ""; } catch (e) { return ""; } }
-  function model(q, hit, done) {
+  function model(q, hit, known, done) {
     var Jobs = W.MeridianJobs;
     if (!Jobs || typeof Jobs.model !== "function" || (typeof Jobs.available === "function" && !Jobs.available())) return done(null, "no Core here");
-    seatFor(Jobs).then(function (b) {
+    Promise.resolve().then(function () {
       var sc = screen();
-      var extra = within([manualFor(q), scriptFor(q), chatSide(), cardsFor(q, hit, b)]);
+      var extra = within([manualFor(q), scriptFor(q), chatSide(), cardsFor(known, hit)]);
       var sys = "You are Aurora, the Meridian Intelligence assistant of Meridian Family, five Android apps on this phone (Core, Chat, Gaming, Parallel, NullCloud). "
         + "Follow the conversation: the earlier turns come after this, so answer what is asked now in their light, and do not repeat what you already said. "
         + "Talk warmly and naturally, like a friend who knows this system well, in the language of the question. "

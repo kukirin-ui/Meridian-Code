@@ -26,9 +26,10 @@ const TEACHER_ITEM_RULES = "Write question-and-answer items for an offline knowl
   + "One clear correct answer per question; real questions a person would ask; card under 800 characters; never write about an app called Meridian.";
 
 /* the reason, then the closest library card (any status, said as it is), or exactly what is missing */
-function rescueCard(text, why) {
+async function rescueCard(text, why) {
   let card = "";
-  try { const KN = window.MeridianKnowledge; if (KN && KN.isTask(text)) { const fm = KN.forModel(text, 0, { k: 1, methods: false, brief: false }); if (fm.used.length) card = String(fm.text).replace(/^INDEX SEARCH[^\n]*\n+/, "").replace(/^--- CARD (\S+) \[([^\]]+)\] ---\s*\n/m, function (_, id, st) { return "(" + st.toLowerCase() + ", card " + id + ")\n"; }).trim(); } } catch (e) { }
+  const r = await MeridianEngines.ask("knowledge", "find", { q: text, room: "small", app: "chat", learned: false }, { from: "rescue" });
+  if (r.output && r.output.text) card = r.output.text.replace(/^INDEX SEARCH[^\n]*\n+/, "").replace(/^--- CARD (\S+) \[([^\]]+)\][^\n]*---\s*\n/m, function (_, id, st) { return "(" + st.toLowerCase() + ", card " + id + ")\n"; }).trim();
   return String(why || "").trim() + "\n\n" + (card
     ? "No model could answer, so here is the closest card from Meridian's library:\n\n" + (card.length > 1800 ? card.slice(0, 1800) + "…" : card)
     : "No card in Meridian's library covers this either. The system remains available in model-free mode; add a local model or optional online key only if you want model answers.");

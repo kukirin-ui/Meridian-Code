@@ -337,26 +337,17 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
   /* research goes to the web only when the router is fairly sure (0.5) or the message asks for the web in words */
   if (route && route.plan.web === true && route.conf >= 0.5 && X.web !== "off" && webMayLeave(local, text)) webOnce = true;
   /* 2.4.3: your recipe library first (proven > inbox > APEX method), sized to the model */
-  const KN = window.MeridianKnowledge; let kHit = false, kNo = "", cards = 0;
+  let kHit = false, kNo = "", cards = 0;
   /* tiny (2.4.5): a small context or a model of 2B or less gets one short card, no skill cards or recipes; 3.0.00: a model of
      8B or less is small (one card of at most 1800 characters) */
   const smallM = tiny || (Number(modelB) > 0 && Number(modelB) <= SMALL_B);
-  if (KN && KN.isTask(text)) {
-    try {
-      /* brief: false: the agent layer is already the system message (roomBrief) */
-      /* 3.0.00: the room goes to the engine (chars), which gives a small model the card's short form (intent, context, method
-         with its check) or cuts at a line end; the old slice here cut cards mid-command, before their Steps and Verify */
-      const fopt = smallM ? { k: 1, methods: false, brief: false, chars: tiny ? 700 : 1800 } : { methods: true, brief: false };
-      /* Embeddings are opt-in by readiness: the engine falls back to the exact keyword path when no vector index exists. */
-      const fm = KN.forModelAsync ? await KN.forModelAsync(text, tiny ? 1 : (Number(modelB) || 0), fopt) : KN.forModel(text, tiny ? 1 : (Number(modelB) || 0), fopt);
-      if (fm.used.length) { parts.push(fm.text); fm.used.forEach(function (id) { used.push(id); }); kHit = true; cards += (fm.statuses || []).filter(function (s) { return s === "proven" || s === "inbox"; }).length; }
-      else kNo = tiny ? String(fm.text).slice(0, 300) : fm.text;
-    } catch (e) {}
-  }
-  /* 2.4.5: learned cards (saved by the models from web answers and fixes) come after the pack cards */
-  const ML = window.MeridianLearn;
-  if (ML && !smallTalk(text)) {
-    try { const lc = ML.forModel(text, tiny ? 500 : smallM ? 1200 : 3000); if (lc.used.length) { parts.push(lc.text); lc.used.forEach(function (id) { used.push(id); }); cards += lc.used.length; } } catch (e) {}
+  /* the library, the learned cards with it: the Knowledge engine searches and sizes them (knowledge.find); no text = no card */
+  const known = await MeridianEngines.ask("knowledge", "find", { q: text, modelB: modelB, room: tiny ? "tiny" : smallM ? "small" : "full", app: "chat" }, { from: "chat" });
+  if (known.output) {
+    if (known.output.text) parts.push(known.output.text);
+    known.used.forEach(function (id) { used.push(id); });
+    kHit = known.output.cards.some(function (c) { return c.from === "library"; }); kNo = known.output.note;
+    cards += known.output.cards.filter(function (c) { return c.status === "proven" || c.status === "inbox" || c.from === "learned"; }).length;
   }
   /* 3.0.10: Aurora, what this phone says now about the question (setup, Health, the phone, running tasks, the screen);
      read-only and current, so the model answers from facts, not guesses. Shown under the answer as "Aurora checked". */
@@ -991,7 +982,7 @@ async function sendMessage() {
      and make clear when attached files/images cannot be interpreted without inference. Online BYOK is not activated implicitly. */
   if (!X.choice && !forceModel && !shownLabel) {
     const why = att.length || projFiles.length ? "No model is selected. Meridian can still use its knowledge cards, but attached files/images cannot be interpreted without a model." : "No model is selected; Meridian is continuing in model-free mode.";
-    const cardOnly = rescueCard(text, why);
+    const cardOnly = await rescueCard(text, why);
     live = null; c.messages.push({ role: "assistant", content: cardOnly, ts: Date.now(), seat: "Knowledge · model-free" });
     c.updated = Date.now(); saveChats(chats); busy = false; turnPayload = null; paint(); return;
   }
@@ -1035,7 +1026,7 @@ async function sendMessage() {
       const os0 = X.online ? rescueSeat() : null, why0 = (startFail.length ? startFail.join(" and ") + " did not start. " : "") + String(lr.msg).split("\n")[0];
       if (!lr.ok) rescueLog(meshPick.m.name, why0, os0 ? "online " + os0.name : "card");
       if (!lr.ok && os0) { meshPick = null; queue = [os0]; rescueNote = why0; }
-      else if (!lr.ok) { live = null; c.messages.push({ role: "assistant", content: rescueCard(text, (startFail.length ? startFail.join(" and ") + " did not start. " : "") + lr.msg), ts: Date.now(), seat: meshPick.m.name, mesh: "Mesh · " + meshPick.why }); c.updated = Date.now(); saveChats(chats); busy = false; turnPayload = null; stopTurnTimer(); turnStart = 0; paint(); return; }
+      else if (!lr.ok) { live = null; c.messages.push({ role: "assistant", content: await rescueCard(text, (startFail.length ? startFail.join(" and ") + " did not start. " : "") + lr.msg), ts: Date.now(), seat: meshPick.m.name, mesh: "Mesh · " + meshPick.why }); c.updated = Date.now(); saveChats(chats); busy = false; turnPayload = null; stopTurnTimer(); turnStart = 0; paint(); return; }
     }
   }
   /* 3.0.00 Core · Translator: a local model speaks English. With the Translator on and its pack on the phone, a Croatian
@@ -1160,9 +1151,9 @@ async function sendMessage() {
         live = { id: "", text: "", status: "Local models could not answer · asking " + os.name + " online…", seat: os.name }; paint();
         const why0 = String(reply).split("\n")[0]; meshPick = null; seat = os;
         const t = await ask(os);
-        reply = failed ? why0 + "\n\n" + rescueCard(askText, os.name + " could not answer either: " + String(t).split("\n")[0]) : "_" + why0 + " · answered online by " + os.name + "._\n\n" + t;
+        reply = failed ? why0 + "\n\n" + await rescueCard(askText, os.name + " could not answer either: " + String(t).split("\n")[0]) : "_" + why0 + " · answered online by " + os.name + "._\n\n" + t;
         failed = false;
-      } else reply = rescueCard(askText, String(reply));
+      } else reply = await rescueCard(askText, String(reply));
     }
     if (rescueNote && i === 0) { reply = "_" + rescueNote + " · answered online by " + seat.name + "._\n\n" + reply; rescueNote = ""; }
     /* NEED_WEB: one search and one retry, never more; the other seats do not get the hint.

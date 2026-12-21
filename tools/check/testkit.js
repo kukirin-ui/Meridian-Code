@@ -45,7 +45,7 @@ function web(name) {
 const PAGE = fs.readFileSync(path.join(ROOT, "kernel", "page", "web", "meridian-page.js"), "utf8") + `
 ;(function () {
   var W = typeof window !== "undefined" ? window : globalThis, P = W.MeridianPage;
-  if (typeof globalThis !== "undefined") globalThis.MeridianPage = P;
+  if (typeof globalThis !== "undefined") { globalThis.MeridianPage = P; globalThis.MeridianEngines = W.MeridianEngines; }
   Object.keys(P.CAPS).forEach(function (cap) {
     var m = /was the global ([A-Za-z_$][\\w$]*)\\)/.exec(P.CAPS[cap][1]); if (!m || P.has(cap)) return;
     var x = m[1];
@@ -79,4 +79,12 @@ function app(name, opts) {
   if (r.errors.length) throw new Error("testkit: " + name + " does not start: " + r.errors.join("; "));
   return { ctx: r.ctx, run: (code) => vm.runInContext(code, r.ctx) };
 }
-module.exports = { root: ROOT, web, page: PAGE, readOnly, app };
+/* one Java method's body by its exact signature (comments out, braces matched); a missing method is a failed test, said */
+function body(source, signature) {
+  const src = String(source).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, ""), at = src.indexOf(signature);
+  if (at < 0) throw new Error("no method: " + signature);
+  let i = src.indexOf("{", at), depth = 0; const from = i;
+  for (; i < src.length; i++) { if (src[i] === "{") depth++; else if (src[i] === "}" && --depth === 0) return src.slice(from, i + 1); }
+  throw new Error("unclosed method: " + signature);
+}
+module.exports = { root: ROOT, web, page: PAGE, readOnly, app, body };

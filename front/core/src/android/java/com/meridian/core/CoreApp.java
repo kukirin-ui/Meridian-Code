@@ -101,6 +101,7 @@ public final class CoreApp extends Application {
         step("EngineApi.dispatcher", () -> {
             FamilyDataProvider.extend("engine.", (ctx, method, x, caller) -> EngineApi.handle(method, x));
             EngineApi.warm();
+            com.meridian.core.engine.FindTuner.load(app);   /* the search's bars, as last measured on this phone */
         });                    /* engine.* */
         FamilyDataProvider.extend("mind.", (ctx, method, x, caller) -> MindApi.handle(app, method, x, caller));
 

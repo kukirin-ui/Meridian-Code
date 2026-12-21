@@ -1,0 +1,96 @@
+{
+ "_doc": "Which engine every station belongs to (tools/check/engines.py). The Foundation is what all engines stand on; the apps are screens.",
+ "engines": {
+  "knowledge": {
+   "purpose": "What Meridian knows: keeps it, finds it, learns from what was proven, holds the professions' competencies, translates.",
+   "parts": {
+    "Store": ["library/mind", "library/learned", "library/fixes", "library/episodes", "library/mirror", "library/pack", "library/card", "library/test-db"],
+    "Find": ["library/words", "library/query", "library/index", "library/search", "library/card-search", "library/model-context", "engine/search-index", "ports/8084", "ports/8085", "ports/8086"],
+    "Learn": ["library/learn-gate", "library/learn-merge", "library/learn-export", "library/refresh", "library/heal", "library/tree-link"],
+    "Career": ["library/career"],
+    "Translate": ["lang/translate"]
+   }
+  },
+  "models": {
+   "purpose": "Which model answers, on which port, with which files and settings; what it measured.",
+   "parts": {
+    "Route": ["engine/router", "ports/8080", "ports/8081", "ports/8082", "ports/8083", "ports/8087"],
+    "Run a server": ["engine/start-port", "engine/stop-port", "engine/port-health", "engine/residency-manager", "engine/build-manager", "engine/port-preset"],
+    "Files": ["engine/model-catalog", "engine/model-store", "engine/gguf-reader", "engine/adapter-manager"],
+    "Measure": ["engine/fit", "engine/bench-runner", "engine/proven-settings", "engine/speed-predictor", "fixer/model-record"],
+    "Elsewhere": ["peer/mesh", "cloud/complete", "cloud/platforms"]
+   }
+  },
+  "run": {
+   "purpose": "Runs work: Termux and Core jobs, and code in the Sandbox.",
+   "parts": {
+    "Jobs": ["core/work", "phone/termux-jobs"],
+    "Sandbox": ["fixer/sandbox"]
+   }
+  },
+  "repair": {
+   "purpose": "From a failure to a proven fix: reads it, finds the cause, changes the code, keeps what held.",
+   "parts": {
+    "Read the failure": ["fixer/error-facts", "fixer/evidence", "fixer/fingerprint", "fixer/program", "fixer/checks", "fixer/diag-tools"],
+    "Find the cause": ["fixer/families", "fixer/localize", "fixer/sbfl", "fixer/isisnot", "fixer/mbd", "fixer/hitting-sets", "core/reasoner", "fixer/flow", "fixer/trace-debug"],
+    "Fix": ["fixer/templates", "fixer/template-repair", "fixer/struct", "core/fixer"],
+    "Keep": ["fixer/repro", "fixer/recipes", "fixer/audit", "fixer/autofeed"]
+   }
+  },
+  "build": {
+   "purpose": "Changes a project (the Coder) and writes new programs (Forge).",
+   "parts": {
+    "Work on a project": ["agent/coder"],
+    "Write new, Forge": ["fixer/code"]
+   }
+  },
+  "lab": {
+   "purpose": "Looks into Android, devices and virtual machines, and keeps the parts catalog.",
+   "parts": {
+    "Android Lab": ["lab/android"],
+    "Labs": ["lab/lab"],
+    "Virtual machines": ["lab/vm", "lab/labs-runner"]
+   }
+  },
+  "media": {
+   "purpose": "Pictures, diagrams and cards as code, checked before they are shown.",
+   "parts": {
+    "Render": ["media/render", "third/qrcodegen"],
+    "Stage": ["media/stage"],
+    "Diagrams and cards": ["media/diagram", "media/score-card"]
+   }
+  },
+  "aurora": {
+   "purpose": "The conversation, typed and spoken: what you see of the system, and who sends the work to the engines.",
+   "parts": {
+    "Talk": ["voice/aurora", "agent/turn", "agent/actions", "agent/rescue"],
+    "Voice": ["voice/speak", "voice/ears", "voice/wake", "third/sherpa-onnx"]
+   }
+  },
+  "research": {
+   "purpose": "Pages, files and downloads from the web, read into text.",
+   "parts": {
+    "Fetch": ["fetch/fetch-page", "fetch/download", "fetch/cache", "fetch/pdf"],
+    "Studio": ["fetch/studio"]
+   }
+  },
+  "phone": {
+   "purpose": "The phone itself: readings, and what may be changed on it.",
+   "parts": {
+    "Readings": ["hardware/battery", "hardware/cpu-clusters", "hardware/network", "hardware/system", "hardware/platform"],
+    "Control": ["phone/elevation", "phone/files", "phone/apps", "phone/device-actions", "phone/net-switch", "hardware/task-killer", "hardware/memory-guard"],
+    "Gaming": ["hardware/bench", "hardware/net-speed", "hardware/profiles", "hardware/game-bubble"]
+   }
+  },
+  "assurance": {
+   "purpose": "Whether the system is healthy, set up and up to date, and the record of what it did.",
+   "parts": {
+    "Health": ["care/health", "care/pulse", "care/supervisor", "care/survival", "care/maintenance"],
+    "Setup, updates, Self-Test": ["update/setup", "update/release"],
+    "Record": ["core/ledger", "bus/organism"]
+   }
+  }
+ },
+ "foundation": ["bus/link", "bus/ports", "core/constitution", "core/secrets", "core/settings", "kernel/android-json", "kernel/bandit", "kernel/care", "kernel/clock", "kernel/db", "kernel/detector", "kernel/health", "kernel/jscompat", "kernel/json", "kernel/page", "kernel/proof", "kernel/rhythm", "kernel/rust", "kernel/tasks", "kernel/text", "kernel/trust", "kernel/unify"],
+ "apps": ["front/chat", "front/chat-kit", "front/core", "front/gaming", "front/nullcloud", "front/parallel", "front/shell", "front/steps", "front/theme", "front/workspace-selector", "third/themes"]
+}

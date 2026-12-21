@@ -12,8 +12,8 @@ import org.junit.Test;
 /**
  * The library search's own rules, each on a small library (the whole ranking is held to the old engine by
  * library/model-context's SameAsOldEngineTest, 1347 questions): a card named in the question comes first; trust
- * scales a score; fail closed (nothing weak gets in, a boost only reorders what passes); the rarest word group of a
- * question must be hit; route names a helper only from a strong fix card.
+ * scales a score; fail closed (nothing weak gets in, a boost only reorders what passes); a card without the
+ * question's rarest word counts half; route names a helper only from a strong fix card.
  */
 public class SearchRulesTest {
     static Map<String, Object> card(String id, String kind, String status, String area, String title, String problem, String body) {
@@ -64,11 +64,14 @@ public class SearchRulesTest {
         for (Search.Hit h : gaming) assertTrue(h.rank >= h.score && h.rank <= h.score * 1.6 + 1e-9);
     }
 
-    @Test public void theRarestGroupMustBeHit() {
+    @Test public void aCardWithoutTheRarestWordCountsHalf() {
         /* three groups: "termux", "storage", "venv"; venv is the rarest; the termux cards do not have it */
-        List<Search.Hit> r = search().search("termux storage venv", new Search.Options().k(10).minScore(0));
-        for (Search.Hit h : r) assertFalse("a card without the question's rarest word is out: " + h.id(), h.id().startsWith("t1"));
+        Search s = search(); Search.Options o = new Search.Options().k(10).minScore(0); o.rel = 0.001;
+        double three = score(s.search("termux storage venv", o)), two = score(s.search("termux storage", o));
+        /* cover 2 of 3 is 0.45 + 0.55 * 2/3; the missing rarest word halves the rest */
+        assertEquals(two * (0.45 + 0.55 * 2 / 3) * 0.5, three, 1e-9);
     }
+    static double score(List<Search.Hit> r) { for (Search.Hit h : r) if (h.id().equals("t16-termux-storage")) return h.score; throw new AssertionError("t16 is not in " + r); }
 
     @Test public void routeNamesAHelperOnlyFromAStrongFixCard() {
         Search s = search();

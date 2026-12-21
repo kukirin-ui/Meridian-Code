@@ -57,7 +57,7 @@ ok(!M.make("pdf", "x").ok, "an unknown kind is refused");
 
 const src = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-media.js"), "utf8");
 ok(!/8080|llama-server|\.gguf|eval\(|tlm\.work\.parallel/.test(src), "no port, no model file, the shown code is not run, and the Core wait is not copied");
-ok(/MeridianJobs/.test(src) && /forModelAsync/.test(src) && /65536/.test(src) && /runCode/.test(src) && /MeridianRender/.test(src), "the model job, the card text, the 64k cap, Code's run and the renderer are the ones the family already has");
+ok(/MeridianJobs/.test(src) && /ask\("knowledge", "find"/.test(src) && !/MeridianKnowledge|MeridianCareer/.test(src) && /65536/.test(src) && /runCode/.test(src) && /MeridianRender/.test(src), "the model job, the card text, the 64k cap, Code's run and the renderer are the ones the family already has");
 ok(/8 to 2048/.test(src) && /1024 ops/.test(src) && !/8 to 320/.test(src) && /maxEdge/.test(src), "the stage uses the painter's size and mark budget, not a second 320 wall");
 const page = M.html();
 ok(/data-media-stage/.test(page) && /data-media-join/.test(page) && /data-media-q/.test(page) && /data-media-diagram/.test(page), "the page has a stage, a join button, a box to ask, and a diagram of the work already written");

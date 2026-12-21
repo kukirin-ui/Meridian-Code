@@ -12,10 +12,7 @@
   "fixer/sandbox",
   "kernel/clock",
   "kernel/page",
-  "library/career",
   "library/learn-gate",
-  "library/mind",
-  "library/pack",
   "library/search",
   "media/diagram",
   "phone/termux-jobs"

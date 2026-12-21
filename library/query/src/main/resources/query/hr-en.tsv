@@ -1,0 +1,774 @@
+# Croatian word starts (folded: no diacritics, đ is d) and the English words the cards use for them. The longest start that
+# fits a word wins. For a question in Croatian when it is searched as written: Core's Translator is off, its pack is not
+# there, or it is too slow. Made from the words the cards use most, never from test questions.
+adres	address
+akumulator	battery
+alat	tool
+algorit	algorithm
+analiz	analysis
+aplikacij	app
+arhiv	archive tar
+autenti	authentication auth
+automats	automatic
+azurir	update upgrade
+bakar	copper
+bakr	copper
+baterij	battery
+baz	base database
+bezbol	fine
+bezicn	wireless wifi
+biljk	plant
+bljesk	flash
+blokir	blocked
+boj	colour color
+bolest	disease health
+bolnic	hospital health
+boravi	stay
+brisanj	delete remove
+brisat	delete remove
+brise	delete remove
+brisi	delete remove
+broj	number count
+brojan	count
+brz	fast speed
+brzin	speed
+budn	awake wake
+buduc	future
+buk	noise
+cek	wait
+ceka	wait
+centar	center
+certif	certificate
+certifik	certificate
+cest	common often
+cijel	whole full
+cijen	cost price
+cist	clean clear
+cita	read
+citaj	read
+citanj	read reading
+citav	whole
+cjepiv	vaccine
+clan	member article
+covjek	human person
+crn	black
+cuva	keep store save
+cvor	node
+cvrs	solid
+dan	day
+datotek	file
+datum	date
+debel	thick
+deinstal	uninstall
+desk	board
+digital	digital
+dijel	part split
+dijelj	share
+dio	part
+dobav	fetch get
+dobi	get receive
+dodaj	add
+dodat	add extra
+dodav	add
+dodjel	assign
+dogad	event happen
+dohvat	fetch
+dokaz	prove evidence proof
+dokument	document file
+dolaz	come
+domac	home
+domen	domain
+dopust	permission allow
+dostup	available access
+dovolj	enough
+dozvol	permission
+drajver	driver
+drustv	society social
+drv	tree wood
+drzav	state country
+dubin	depth
+dug	long
+duljin	length long
+duzin	length long
+dvostruk	double
+ekran	screen
+elektr	electricity electrical power
+energi	energy
+eticn	ethics
+etik	ethics
+faktor	factor
+film	film
+filozof	philosophy
+financ	finance money
+fizi	physical physics
+format	format
+formul	formula calculation
+fraz	phrase
+funkcij	function
+geslo	password
+glasno	loud volume
+glava	head
+glavn	main
+glazb	music
+godin	year
+gornj	upper top
+gotov	finished done
+govor	speech speak talk
+grad	city
+gradnj	build
+grafick	gpu graphics
+grafik	gpu graphics
+gran	branch
+grana	branch
+grani	limit branch
+gresk	error fail
+greska	error fail
+grije	overheat heat
+grup	group
+gub	lose lost
+gust	density
+hlad	cold cool
+hran	food
+hrvat	croatian
+identit	identity
+igra	game
+igre	game
+igric	game
+ikon	icon launcher
+ime	name
+imen	name
+indeks	index
+informac	information
+instal	install
+internet	internet network
+isklj	disable off switch
+iskljuc	disable off
+iskor	use
+ispis	print output
+ispod	below under after
+isprav	correct valid
+ispravi	fix
+ispravn	correct valid
+ispunj	fill
+isteg	stretch
+istek	expired timeout
+istin	truth
+istoj	same
+istraz	research
+istros	worn health
+izbjeg	avoid
+izbris	delete remove
+izgrad	build
+izlaz	output exit
+izmjen	change edit
+izmjer	measure
+iznad	above
+iznos	amount
+izracun	calculate compute
+izrad	make create
+izraz	expression
+izves	export report
+izvo	source origin
+izvor	source origin
+izvorn	original
+izvrs	execute run
+jamstv	warranty guarantee
+javn	public
+jedini	unit single
+jednak	same equal
+jednost	simple
+jezgr	kernel core
+jezi	language
+kabel	cable usb
+kaln	calendar
+kamat	interest rate
+kamer	camera
+kap	drop
+karak	characters
+kartic	card
+kasni	late delay
+kasnj	delay latency
+klijent	client
+klik	click tap
+kljuc	key
+knjig	book
+kolicin	amount quantity
+kolik	much many size
+komad	piece
+kompajl	compile build
+kompr	compress
+konfig	config configuration
+konstan	constant
+kontekst	context
+kontrol	control
+kopir	copy
+korak	step
+korijen	root
+korisni	user useful
+korist	use
+krac	short
+kraj	end
+krat	short
+krh	fragile
+kris	crisis
+kriv	wrong
+krivo	wrong incorrect
+krug	circle
+kruz	circle
+kuc	home house
+kuha	cooking boil
+kuhinj	cooking kitchen
+kup	buy
+kut	angle
+kvantiz	quant quantization
+kvar	broken fail
+laz	fake false
+lazn	fake false
+lice	face
+lijek	medicine drug
+lijev	left
+lik	character
+lin	line
+list	list
+logi	logic
+lokal	local
+los	bad
+lozink	password
+mail	email mail
+manj	less smaller
+mapa	folder directory
+mape	folder directory
+mapu	folder directory
+mas	mass
+masa	mass
+matemat	math mathematics
+memorij	memory ram
+memorir	remember
+mijen	change
+mijes	mix
+mijesan	mix
+milj	million
+minut	minute
+mirov	rest
+mjer	measure measurement
+mjese	month moon
+mjesec	month moon
+mjest	place location space
+mnoz	multiplication multiply
+mobitel	phone android
+model	model
+modul	module
+mogucnost	option possible
+mozak	brain
+mrez	network
+muzik	music
+nacin	way method mode
+nadogra	upgrade update
+nakon	after
+nalaz	found find
+naljep	label
+namjer	intent purpose
+nanes	applied
+napad	attack
+napaj	power supply
+napis	write
+naprav	make create build
+napravi	make create build
+naredb	command
+naslov	title header
+nastaj	arise
+nastav	continue
+nasum	random
+natjec	competition
+natrag	back
+nauc	learn learning science
+navod	quote
+nedost	missing
+negativ	negative
+neispr	invalid
+nepoz	unknown
+nesta	disappear missing gone
+nestaj	disappear missing
+novac	money
+novo	new
+obavijest	notification
+objas	explain explanation
+objav	publish release
+oblik	shape form format
+obra	process processing
+obradiv	process processing
+obrazac	pattern form
+obris	delete remove
+ocek	expect expected
+ocist	clean clear
+odabir	choose select
+odabr	choose select
+odb	refuse rejected denied
+odbi	refuse rejected denied
+odbij	denied
+odgov	answer response reply
+odjel	section
+odjelj	section
+odred	determine
+odspoj	disconnect
+odvoj	separate split
+ogranic	limit restricted
+okolin	environment
+okruz	environment
+omjer	ratio
+omogu	enable allow
+onemog	disable
+opas	dangerous risk danger
+operac	operation
+opis	describe description
+oporav	recovery
+opseg	range circumference scope
+opte	load
+opti	optimize
+oslob	free
+osnov	base basic
+osob	person personal
+osta	left remain
+ostav	leave
+ostec	damaged corrupted
+otis	fingerprint
+otklan	debug
+otkri	detect discover
+otpor	resistance
+otvor	open
+ovis	depend dependency
+ovlas	permission privilege
+oziv	resuscitation revive cpr
+oznak	tag label
+pad	fall fail
+paket	package
+pakir	pack
+pamt	remember memory
+par	pair
+parametar	parameter
+patent	patent
+petlj	loop bootloop
+pis	write
+pisan	write writing
+pisat	write writing
+pit	ask question
+pitanj	question
+plac	pay payment
+placan	payment pay
+plan	plan
+pobol	improve
+poces	start
+pocet	start beginning
+podac	data
+podat	data
+podes	configure setup set
+podijel	split share divide
+podjel	split
+podr	support supported
+podrsk	support
+podrz	support supported
+pogad	guess
+pogled	look view
+pogod	hit guess match
+pogon	drive engine
+pogot	match hit
+pogresk	error fail
+pohran	storage
+pojav	appear
+pokaz	show display
+pokrec	run start
+pokren	run start
+pokret	run start
+polj	field
+polozaj	position
+pomak	offset shift
+ponasanj	behavior
+ponav	repeat repeated
+ponov	again repeat
+popis	list
+popravak	fix
+popravi	fix
+poremec	disorder
+poruk	message
+posal	job work
+posao	job work
+poslan	sent send
+poslat	send
+posluz	server serve
+posluzitelj	server
+postav	set setup setting
+postavi	set setup
+postavk	settings
+postoj	exist exists
+postotak	percentage percent
+postup	procedure method
+posud	borrow
+potpis	sign signature
+potres	earthquake
+potros	usage consumption cost
+potvrd	confirm verify
+povec	increase raise
+poved	lead
+povez	connect link
+povij	history
+povijest	history
+povrat	return back restore
+povrs	surface area
+pozadi	background
+pozadin	background
+poziv	call
+pozivanj	call calling
+pozn	known
+prav	right law legal
+pravil	rule
+pravn	legal law
+pregled	review view
+preglednik	browser
+pregrij	overheat heat thermal
+prekid	interrupt switch abort
+prekine	interrupt abort
+premal	small
+premjest	move moved
+prenos	transfer
+prepis	copy
+prepoz	recognize detect
+preskoc	skip
+prestan	stop
+prestar	old outdated
+pretr	search
+pretraz	search browser
+pretvor	convert
+preuzim	download
+preuzm	download
+previs	exceed
+prevod	compile build
+prijav	login sign
+prijenos	transfer
+prijet	threat
+prijevod	translation
+prik	show display
+prikaz	show display
+prikljuc	connect
+prilagod	adapt custom adjust
+primj	example
+primjen	apply
+princip	principle
+pripad	belong match
+pripre	prepare
+pristup	access
+privat	private
+privrem	temporary
+prob	try test
+problem	problem issue
+proces	process
+procesor	cpu
+procij	estimate evaluate
+procjen	estimate evaluate
+prod	sales product
+produz	extend longer
+program	program
+projek	project
+prolaz	pass
+promet	traffic
+promijen	change
+promjen	change
+promjer	diameter
+pronad	find found
+propust	gateway vulnerability
+prosj	average mean
+proslijed	forward
+prost	space
+prosto	space
+prostor	space
+protokol	protocol
+provjer	check verify
+prozor	window
+prvi	first
+prvo	first
+puca	fail crash broken
+pukn	broken fail
+pun	full
+punjac	charge battery
+punjen	charge battery
+put	path way
+putanj	path
+racun	calculate account computer
+racunal	pc computer windows
+radij	radio
+radnj	action
+rasp	distribution
+raspo	schedule distribution
+raspor	schedule
+rastav	break
+razin	level
+razlic	different
+razlik	difference
+razlog	reason why
+razmak	space gap
+razum	understand
+razvo	development
+recept	recipe card
+red	line order row queue
+redak	line row
+redosl	order
+rekur	recursive
+rezanj	cut
+rezerv	backup
+rezult	result
+rijec	word
+rjes	solution solve
+rok	deadline expiry
+roman	novel
+rub	edge
+rucn	manual manually
+ruk	hand
+rusi	crash
+rutanj	root
+rutat	root
+sadrz	content contain
+sakri	hide hidden
+samopouz	confidence
+savjet	advice
+sekund	second
+serv	server
+sifr	password
+sifrir	encrypted encryption
+sifrirn	encrypted
+siguran	secure safe
+sigurn	security safe secure
+sil	force
+simbol	symbol symbolic
+sinkron	sync
+sirin	width
+sirov	raw
+skenir	scan
+skinu	download
+skoc	jump
+skrac	short shortcut
+skript	script
+skup	set expensive
+slab	weak
+slag	agree
+slat	send
+slic	similar
+slij	follow
+slik	image photo picture
+slob	free
+slov	letter
+sluc	case random
+slucaj	case
+slucajn	random
+slus	listen
+sluzb	official
+smanj	reduce lower
+smij	allowed
+smjer	direction
+smrzn	freeze stuck
+snimk	screenshot
+sol	salt
+sparivan	pair
+spava	asleep sleep
+spoj	connect
+spora	slow
+spori	slow
+sporij	slow
+sporo	slow
+sprem	save store
+spremi	save store
+spremn	ready
+sprijec	prevent
+srce	heart
+sred	mean average
+sredin	middle
+srus	crash
+stab	stable
+stabl	tree
+stan	state status
+standard	standard
+stanj	state status
+star	old
+starij	older
+statist	statistics
+stavi	put
+stih	verse
+stit	protect protection
+stol	table
+stra	page side
+stranic	page
+strog	strict
+struj	current electricity power
+stup	column
+stvar	create real
+sud	court
+suh	dry
+sum	sum noise
+sunc	sun solar
+sustav	system
+svijet	world light
+svjet	light world
+svoj	property own
+tab	table
+tabel	table
+tablic	table
+tajn	secret
+tekst	text
+telefon	phone android
+tema	theme
+teme	theme
+temelj	basis foundation
+temperatur	temperature thermal heat
+temu	theme
+teorij	theory
+termin	term terminal
+tesk	heavy weight
+tez	weight heavy
+tezin	weight
+tijek	flow
+tijel	body
+tip	type
+tipk	key keyboard
+tipkovnic	keyboard
+tisin	silence
+tocan	accurate correct exact
+tock	point
+tocn	accurate correct exact
+tocnost	accuracy
+topl	heat warm
+traj	last duration
+trajan	duration time
+traz	search request find
+treb	need
+trez	vault
+tros	cost
+trosak	cost
+trosi	consume cost use
+troskov	cost
+tvrd	hard claim
+ubac	insert
+ubij	killed kill
+ubija	killed kill
+ubrz	accelerate acceleration speed
+ucenj	learning
+uci	learn load
+ucin	effect performance
+ucit	load
+ucitav	load
+udalj	distance remote
+udar	strike
+ugas	off stop shut
+uglj	carbon
+ugovor	contract
+ugrad	built install
+uklj	enable include on
+uklon	remove delete
+ukup	total
+ulaz	input
+ulog	role
+umjet	art artificial
+umnoz	multiply
+unap	improve upgrade
+unos	input entry
+upal	enable
+upar	pair
+upit	query request prompt
+upor	persistent
+upotr	use usage
+upozor	warning
+upravljack	driver
+uputa	instruction guide
+uputst	instruction guide
+ured	edit
+uredaj	device
+uredi	edit
+usmjer	route router
+uspav	asleep sleep
+uspj	success succeed
+uspored	compare
+usput	along
+utjec	affect influence
+uvjet	condition
+uvoz	import
+uzor	sample pattern
+uzork	sample
+uzrok	cause
+vanj	external outside
+varij	variable
+vec	already
+vektor	vector
+velicin	size
+velik	large big
+verzij	version
+vez	connection link
+veza	connection
+veze	connection
+vezu	connection
+vid	see view
+vidlj	visible
+vijes	news
+virus	virus
+visin	height
+viso	high
+vjer	trust
+vjeroj	probability likely
+vjezb	exercise training
+vlasn	owner
+vlasti	own
+vod	water
+voz	drive
+vrac	return
+vrat	return
+vrati	return restore
+vremen	time weather
+vrh	top
+vrij	time
+vrijed	value
+vrijednost	value
+vrijeme	time weather
+vrst	type kind
+vruc	hot heat
+zablokira	stuck hang
+zabran	denied blocked
+zadac	task
+zadan	default given
+zadat	task
+zadnj	last
+zadrz	keep hold
+zagla	header
+zaglav	stuck hang
+zagrij	warmup heat warm
+zagrijav	warmup heat warm
+zahtjev	request requirement
+zajed	shared common together
+zaklj	lock conclusion
+zakljuc	lock conclusion
+zakon	law
+zamij	replace swap
+zamjen	replace
+zamrz	freeze stuck
+zapam	remember
+zapel	stuck hang
+zapis	record log write
+zapocet	start
+zarez	comma decimal
+zaslon	screen
+zast	protection protect
+zastar	outdated stale old
+zastit	protection protect
+zatvor	close
+zaustav	stop
+zbraj	addition sum add
+zbroj	sum addition
+zbun	confusion
+zdrav	health
+zeml	earth ground country
+ziv	live life
+zivot	life
+znac	mean meaning
+znacaj	significant feature
+znak	character sign
+znamen	digit digits
+znanj	knowledge
+znanos	science scientific
+zrac	radiation air
+zrak	air
+zvuk	audio sound

@@ -23,7 +23,9 @@ import meridian.library.words.Words;
  *   a line end with "(card cut here: ask for the rest)"
  *   a method card fills a free slot only for a 4B+ model, and only when it matches strongly (22 with a fix card, 12 without)
  *   a question in 2 or 3 parts searches each part; each part's best card first, the room shared, never grown
- *   keyword and vector hits fuse by reciprocal rank: 1/(60 + keyword rank) + 1/(60 + vector rank)
+ *   a reranker that read the question with each card (both searches' cards) decides alone: its cards at "yes" or more, best
+ *   first; when it finds none, the words decide as if there were no vectors. Without it, keyword and vector hits fuse by
+ *   reciprocal rank: 1/(60 + keyword rank) + 1/(60 + vector rank)
  */
 public final class ModelContext {
     public static final int CARD_CHARS = 3600;
@@ -39,6 +41,8 @@ public final class ModelContext {
     public static final class Options {
         public int k, chars;
         public double minScore, minCover;
+        /** the bars for a card found by meaning (its cosine) and for the reranker's yes; measured on the phone (FindTune) */
+        public double near = FindTune.Bars.DEFAULT.near, yes = FindTune.Bars.DEFAULT.yes;
         public String app, helper;
         public boolean methods = true, split = true, brief = true;
         public List<Search.Hit> hits;
@@ -183,6 +187,9 @@ public final class ModelContext {
     public Context fused(String query, double b, Options o, List<Search.Hit> vector) {
         if (o == null) o = new Options();
         if (vector == null) return forModel(query, b, o);
+        List<Search.Hit> read = new ArrayList<>(); boolean any = false;
+        for (Search.Hit h : vector) if (!Double.isNaN(h.rerank)) { any = true; if (h.rerank >= o.yes) read.add(h); }
+        if (any && read.isEmpty()) return forModel(query, b, o);
         int planK = b != 0 && b < 4 ? 1 : b != 0 && b < 9 ? 2 : 3;
         if (o.k != 0) planK = Math.min(3, o.k);
         List<Search.Hit> kw = search.search(query, new Search.Options().kinds("fix").k(10).minScore(o.minScore != 0 ? o.minScore : 14).minCover(o.minCover != 0 ? o.minCover : 0.55).app(o.app).helper(o.helper));
@@ -193,12 +200,14 @@ public final class ModelContext {
         }
         for (int i = 0; i < vector.size(); i++) {
             Search.Hit h = vector.get(i), x = combined.get(h.id());
+            if (h.cosine < o.near) continue;
             if (x == null) { x = new Search.Hit(h.card, h.cosine, 1, 0, false); x.cosine = h.cosine; combined.put(h.id(), x); }
             x.vector = i + 1; x.cosine = h.cosine;
         }
         List<Search.Hit> list = new ArrayList<>(combined.values());
         for (Search.Hit h : list) h.rrf = (h.keyword != 0 ? 1.0 / (60 + h.keyword) : 0) + (h.vector != 0 ? 1.0 / (60 + h.vector) : 0);
         list.sort((x, y) -> Double.compare(y.rrf, x.rrf));
+        if (any) { read.sort((x, y) -> Double.compare(y.rerank, x.rerank)); for (Search.Hit h : read) h.rrf = h.rerank; list = read; }
         List<Search.Hit> fused = new ArrayList<>(); Set<String> seenFam = new HashSet<>();
         for (int i = 0; i < list.size() && fused.size() < planK; i++) {
             Search.Hit h = list.get(i);
@@ -214,7 +223,7 @@ public final class ModelContext {
 
     private static Options copy(Options o) {
         Options p = new Options();
-        p.k = o.k; p.chars = o.chars; p.minScore = o.minScore; p.minCover = o.minCover; p.app = o.app; p.helper = o.helper; p.methods = o.methods; p.split = o.split; p.brief = o.brief; p.hits = o.hits;
+        p.k = o.k; p.chars = o.chars; p.minScore = o.minScore; p.minCover = o.minCover; p.app = o.app; p.helper = o.helper; p.methods = o.methods; p.split = o.split; p.brief = o.brief; p.hits = o.hits; p.near = o.near; p.yes = o.yes;
         return p;
     }
 

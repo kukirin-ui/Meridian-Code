@@ -1,4 +1,4 @@
-/* Meridian Chat: optional local semantic card search. Keyword search remains the fallback. */
+/* Chat, Parallel and Core: optional local semantic card search. Keyword search remains the fallback. */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
 MeridianPage.provide("search.embedding", function () { return window.MeridianEmbeddingSearch; });
 (function (W) {
@@ -32,7 +32,7 @@ MeridianPage.provide("search.embedding", function () { return window.MeridianEmb
     if (hit) return Promise.resolve(hit);
     var base = searchBase();
     if (!base) return Promise.reject(new Error("the port table has no search index"));
-    return W.fetch(base + "/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q, limit: 10, kind: kind === "all" ? undefined : kind }), signal: signal })
+    return W.fetch(base + "/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q, limit: 10, kind: kind === "all" ? undefined : kind, budget_ms: opt.budgetMs > 0 ? Math.round(opt.budgetMs) : undefined, also: opt.also && opt.also.length ? opt.also : undefined }), signal: signal })
       .then(function (r) { if (!r.ok) throw new Error("semantic search HTTP " + r.status); return r.json(); })
       .then(function (d) { var res = Array.isArray(d.results) ? d.results : []; cacheSet(q, res, kind); return res; });
   }

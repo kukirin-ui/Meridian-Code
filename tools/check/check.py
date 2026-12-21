@@ -118,6 +118,9 @@ def main():
     # the pages' hidden coupling (docs/JS_COUPLING.md): no new undeclared call between stations' page code, and the list only shrinks
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "jsdeps.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # every station is in one engine (tools/check/engines.json), and no new link goes around an engine's asks
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "engines.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # every Java file parses, src/android too (compiled only in an APK build)
     # every repeating job of a page rides the page's one clock (kernel/clock); the list of files with their own timers only shrinks
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "clockuse.py"), "--check"], capture_output=True, text=True)

@@ -13,6 +13,7 @@ import meridian.engine.speed.Speed;
 import meridian.kernel.json.Json;
 import meridian.library.index.Index;
 import meridian.library.learngate.LearnGate;
+import meridian.library.modelcontext.FindTune;
 import meridian.library.modelcontext.ModelContext;
 import meridian.library.pack.Pack;
 import meridian.library.search.Search;
@@ -51,6 +52,15 @@ public final class Ask {
     /** Load the pack once, off the page's first question. */
     public static void warm() { found(); }
     static ModelContext model() { found(); return model; }
+
+    /* the bars of the search by meaning, measured with this phone's models (FindTune); Core sets them at start and after a run */
+    private static volatile FindTune.Bars bars = FindTune.Bars.DEFAULT;
+    public static void bars(FindTune.Bars b) { bars = b == null ? FindTune.Bars.DEFAULT : b; }
+    public static FindTune.Bars bars() { return bars; }
+    /** ask the question set through this phone's search and choose the bars (slow: about 170 questions) */
+    public static FindTune.Result tune(FindTune.Meaning meaning, String of) { return FindTune.run(model(), found(), meaning, of); }
+    /** a card as the search server gives it, for tune's Meaning */
+    public static Search.Hit hit(String id, double cosine, double rerank) { return FindTune.hit(found(), id, cosine, rerank); }
 
     public static String answer(String method, String json) {
         try {
@@ -189,6 +199,7 @@ public final class Ask {
         ModelContext.Options o = options(a);
         ModelContext.Context c;
         if ("fused".equals(op)) c = model().fused(str(a.get("q")), num(a.get("modelB")), o, vectors(a.get("vector")));
+        else if ("also".equals(op)) return Json.json(Map.of("ids", FindTune.also(found(), str(a.get("q")), o.app)));
         else if ("search".equals(op)) return Json.json(Map.of("hits", hits(found().search(str(a.get("q")), searchOptions(a)))));
         else c = model().forModel(str(a.get("q")), num(a.get("modelB")), o);
         return Json.json(context(c));
@@ -213,17 +224,12 @@ public final class Ask {
     @SuppressWarnings("unchecked")
     static List<Search.Hit> vectors(Object raw) {
         if (!(raw instanceof List)) return null;
-        Index ix = found().index();
         List<Search.Hit> out = new ArrayList<>();
         for (Object x : (List<Object>) raw) {
             if (!(x instanceof Map)) continue;
             Map<String, Object> m = (Map<String, Object>) x;
-            Map<String, Object> card = ix.card(str(m.get("id")));
-            if (card == null || !"fix".equals(card.get("kind"))) continue;
-            double cos = num(m.get("cosine"));
-            if (!(cos >= 0.55) || cos > 1) continue;
-            Search.Hit h = new Search.Hit(card, Math.min(1, cos), 1, cos, false);
-            h.cosine = Math.min(1, cos);
+            Search.Hit h = FindTune.hit(found(), str(m.get("id")), num(m.get("cosine")), m.get("rerank") instanceof Number ? num(m.get("rerank")) : Double.NaN);
+            if (h == null) continue;
             out.add(h);
         }
         return out;
@@ -231,6 +237,7 @@ public final class Ask {
 
     static ModelContext.Options options(Map<String, Object> a) {
         ModelContext.Options o = new ModelContext.Options();
+        o.near = bars.near; o.yes = bars.yes;
         if (a.get("k") instanceof Number) o.k = ((Number) a.get("k")).intValue();
         if (a.get("chars") instanceof Number) o.chars = ((Number) a.get("chars")).intValue();
         if (a.get("minScore") instanceof Number) o.minScore = num(a.get("minScore"));

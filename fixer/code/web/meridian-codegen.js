@@ -1176,7 +1176,7 @@
       var last = (r.attempts || []).slice(-1)[0] || {};
       var why = r.ok ? "" : String(r.note || last.err || last.out || "it failed").replace(/\s+/g, " ").trim().slice(0, 400);
       function done(saved) {
-        try { if (W.MeridianMind && typeof W.MeridianMind.outcome === "function") W.MeridianMind.outcome({ learner: "parallel", action: "code:run", ctx: lang, reward: r.ok ? 1 : 0, evidence: (r.ok ? "sandbox passed" + (saved ? " " + saved : "") : why).slice(0, 200) }); } catch (e) { }
+        W.MeridianEngines.ask("knowledge", "outcome", { action: "code:run", ctx: lang, reward: r.ok ? 1 : 0, evidence: (r.ok ? "sandbox passed" + (saved ? " " + saved : "") : why).slice(0, 200) }, { from: "code" });
         return { ok: !!r.ok, files: r.files || [], why: why, attempts: (r.attempts || []).length, saved: saved || "", by: last.fixedBy || "" };
       }
       if (!r.ok) return done("");

@@ -81,7 +81,7 @@ The same job is done in two places today; each station's CONTEXT.md says which:
 - [`proven-settings`](proven-settings/CONTEXT.md) (service, built): Ranks what bench-runner measured for a port and hands the best three to Core's knowledge (library/mind) as cards with their outcomes.
 - [`residency-manager`](residency-manager/CONTEXT.md) (service, built): Which world is kept always, started on demand or left to the owner, and when an idle one sleeps.
 - [`router`](router/CONTEXT.md) (service, built): Picks the world for each job by the table, health and load; apps never pick a port.
-- [`search-index`](search-index/CONTEXT.md) (store, built): The vectors of every card, and the cosine search over them.
+- [`search-index`](search-index/CONTEXT.md) (store, built): The vectors of every card, the cosine search over them, and the reranker reading the best cards of both searches, within the time the asker has.
 - [`speed-predictor`](speed-predictor/CONTEXT.md) (converter, built): How fast a model will write on this phone before it is loaded, from speeds this phone really showed.
 - [`start-port`](start-port/CONTEXT.md) (script, built): Starts one port's llama-server from that port's own preset (its build, model, flags, environment) and says how it went.
 - [`stop-port`](stop-port/CONTEXT.md) (script, built): Stops what runs on one port and nothing else (TERM, 10 s, KILL).

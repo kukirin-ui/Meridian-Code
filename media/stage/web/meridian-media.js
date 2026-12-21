@@ -1,5 +1,5 @@
 /* MEDIA_STAGE  meridian-media.js: the media engine's page, the same kind of page the Fixer and Lab have.
-   One stage. A task asks the knowledge tree for the card text (MeridianKnowledge.forModelAsync, then learned cards),
+   One stage. A task asks the Knowledge engine for the card text (knowledge.find: the library, learned cards, competencies),
    then one model job named media through MeridianJobs. The answer may be 65536 tokens and stops sooner when it is done.
    Core picks the server. JavaScript is loaded and run by Code's Sandbox. A failure is the Fixer's: it writes what is
    wrong, repairs, and a pass is saved. A clean SVG is checked and shown. It never names a port, a model file or a setting.
@@ -119,22 +119,13 @@
     return new Promise(function (resolve) {
       try {
         if (hooks && hooks.tree) { Promise.resolve(hooks.tree(ask)).then(function (list) { resolve(packFrom(list)); }, function () { resolve({ failed: true, cards: [] }); }); return; }
-        var KN = W.MeridianKnowledge, ML = W.MeridianLearn;
-        if (!KN || (typeof KN.forModelAsync !== "function" && typeof KN.forModel !== "function")) { resolve({ missing: true, cards: [] }); return; }
-        var call = typeof KN.forModelAsync === "function" ? KN.forModelAsync(ask, 0, { methods: true, brief: false }) : KN.forModel(ask, 0, { methods: true, brief: false });
-        Promise.resolve(call).then(function (fm) {
-          fm = fm || { text: "", used: [], noCard: true };
-          var learned = "", lids = [];
-          try { if (ML && typeof ML.forModel === "function") { var lc = ML.forModel(ask, 2400); if (lc && lc.used && lc.used.length) { learned = lc.text; lids = lc.used; } } } catch (e) { }
-          var career = "";
-          try { var CL = W.MeridianCareer, cr = CL && CL.context ? CL.context(ask, 3) : null; career = cr && cr.text ? cr.text : ""; } catch (e) { }
-          var text = [fm.noCard ? "" : fm.text, learned, career ? "Career Library — profession-specific competency guidance (source status retained):\n" + career : ""].filter(Boolean).join("\n\n");
-          if (!text) { resolve({ cards: [] }); return; }
-          var cards = (fm.used || []).map(function (id) { var c = typeof KN.card === "function" ? KN.card(id) : null; return { id: String(id), title: cardLine(c || { id: id }) || String(id) }; });
-          lids.forEach(function (id) { cards.push({ id: String(id), title: String(id) }); });
-          cards.text = text;
+        if (!W.MeridianEngines || !W.MeridianEngines.has("knowledge", "find")) { resolve({ missing: true, cards: [] }); return; }
+        W.MeridianEngines.ask("knowledge", "find", { q: ask, career: 3 }, { from: "media" }).then(function (r) {
+          if (!r.output) { resolve({ failed: true, cards: [] }); return; }
+          var cards = r.output.cards.map(function (c) { return { id: c.id, title: cardLine(c) || c.id }; });
+          if (r.output.text) cards.text = r.output.text;
           resolve({ cards: cards });
-        }, function () { resolve({ failed: true, cards: [] }); });
+        });
       } catch (e) { resolve({ failed: true, cards: [] }); }
     });
   }
@@ -315,8 +306,8 @@
   }
   function remember(pass, kind, code, ask, why, hooks) {
     var evidence = (pass ? "sandbox: SVG checked, no script" : "sandbox check failed: " + (why || "")).slice(0, 200);
-    var out = { learner: "parallel", action: "media:check", ctx: kind, reward: pass ? 1 : 0, evidence: evidence };
-    try { if (hooks.outcome) hooks.outcome(out); else if (W.MeridianMind && typeof W.MeridianMind.outcome === "function") W.MeridianMind.outcome(out); } catch (e) { }
+    var out = { action: "media:check", ctx: kind, reward: pass ? 1 : 0, evidence: evidence };
+    try { if (hooks.outcome) hooks.outcome(out); else W.MeridianEngines.ask("knowledge", "outcome", out, { from: "media" }); } catch (e) { }
     if (!pass) return "";
     var card = { title: String(ask || kind).replace(/\s+/g, " ").trim().slice(0, 120) || kind, intent: String(ask || kind).slice(0, 600), method: String(code).slice(0, 6000), context: kind, category: "media", from: "model", confirm: true };
     var saved = "";
@@ -367,9 +358,8 @@
     return { log: log, tell: tell };
   }
   function treeTool(hooks) {
-    if (hooks && hooks.tree) return "The caller is providing the cards. MeridianKnowledge was not asked.";
-    var KN = W.MeridianKnowledge, name = KN && typeof KN.forModelAsync === "function" ? "MeridianKnowledge.forModelAsync" : "MeridianKnowledge.forModel";
-    return "Tool: " + name + ". Learned cards, if any: MeridianLearn.forModel.";
+    if (hooks && hooks.tree) return "The caller is providing the cards. The Knowledge engine was not asked.";
+    return "Tool: the Knowledge engine (knowledge.find): the library, the learned cards and the Career Library.";
   }
   function solve(kind, ask, hooks) {
     if (KINDS.indexOf(kind) < 0) return Promise.resolve({ ok: false, why: "not a media kind" });

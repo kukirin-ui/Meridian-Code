@@ -5,7 +5,7 @@
  "name": "Search index",
  "kind": "store",
  "state": "built",
- "purpose": "The vectors of every card, and the cosine search over them.",
+ "purpose": "The vectors of every card, the cosine search over them, and the reranker reading the best cards of both searches, within the time the asker has.",
  "after": [],
  "web_after": [
   "bus/ports",

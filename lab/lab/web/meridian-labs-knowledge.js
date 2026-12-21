@@ -78,11 +78,11 @@
     IDX = { n: cs.length, by: by, all: all }; AT = Date.now(); return IDX;
   }
   function seen() { try { return JSON.parse(W.localStorage.getItem(SEEN) || "{}") || {}; } catch (e) { return {}; } }
-  /* 3.0.20 what Labs finds goes to Core (the "labs-tree" learner: this card's symptom was seen on this phone); the local copy is
+  /* 3.0.20 what Labs finds goes to Core (knowledge.outcome, action symptom-seen: this card's symptom was seen on this phone); the local copy is
      only the map's cache for drawing, never the store */
   function mark(id, rec) {
     var s = seen(); s[id] = rec; try { W.localStorage.setItem(SEEN, JSON.stringify(s)); } catch (e) { }
-    try { if (W.MeridianMind && typeof W.MeridianMind.outcome === "function") W.MeridianMind.outcome({ learner: "labs-tree", action: "symptom-seen", ctx: String(id), reward: 1, evidence: "seen on this phone: " + String(rec && rec.found || "").slice(0, 160) }); } catch (e) { }
+    try { W.MeridianEngines.ask("knowledge", "outcome", { action: "symptom-seen", ctx: String(id), reward: 1, evidence: "seen on this phone: " + String(rec && rec.found || "").slice(0, 160) }, { from: "labs" }); } catch (e) { }
   }
   function summary(part) { var es = (index().by[part] || []), c = { fixed: 0, open: 0, howto: 0, other: 0, proven: 0 }; es.forEach(function (e) { c[e.bucket]++; if (e.status === "proven") c.proven++; }); c.total = es.length; return c; }
 

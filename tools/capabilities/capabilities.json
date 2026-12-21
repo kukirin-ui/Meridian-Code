@@ -166,12 +166,24 @@
         },
         {
           "name": "Search by meaning",
-          "what": "An embedding model and a reranker on the phone find cards by what a question means.",
+          "what": "Finds what Meridian knows by its words, in English or Croatian, and by its meaning; a reranker reads the best of both. Chat, Aurora, the Coder, Media and NullCloud all ask the same search.",
           "stations": [
             "engine/search-index",
             "ports/8084",
             "ports/8085",
-            "ports/8086"
+            "ports/8086",
+            "library/pack",
+            "library/search",
+            "library/model-context"
+          ]
+        },
+        {
+          "name": "The search tunes itself",
+          "what": "While the phone charges and rests, Core asks its own search 174 known questions and sets how strict it is for the models you use; Self-Test shows how many it got right.",
+          "stations": [
+            "library/model-context",
+            "engine/router",
+            "care/maintenance"
           ]
         },
         {

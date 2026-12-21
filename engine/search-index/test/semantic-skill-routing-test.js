@@ -25,7 +25,7 @@ ok(at >= 0 && all.length > 0, "generated Knowledge Tree manifest is readable");
 ok(all.length > 0 && missing.length === 0, "all indexed Knowledge Tree skill bodies exist");
 ok(builder.includes('"skill:" + skill_id') && builder.includes('"kind": "skill"') && builder.includes("skills-workspace"),
   "vector builder embeds namespaced skill IDs and their source Markdown");
-ok(server.includes('body.get("kind")') && server.includes('"kind": card_kind') && server.includes('os.environ["MERIDIAN_REPO"] = str(REPO)'),
+ok(server.includes('body.get("kind")') && server.includes('"kind": self.kind(') && server.includes('os.environ["MERIDIAN_REPO"] = str(REPO)'),
   "semantic API preserves card type and accepts a type filter");
 ok(client.includes("function search(query, opt)") && client.includes("search: search") && !client.includes("W.MeridianKnowledge"),
   "local browser bridge exposes typed search without depending upward on the knowledge global");

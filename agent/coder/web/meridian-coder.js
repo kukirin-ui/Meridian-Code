@@ -52,7 +52,7 @@
    asked through meridian-jobs.js, the family's one way. A turn may answer up to what the model's context leaves, at most
    the family ceiling (MeridianJobs.ANSWER, 65536 tokens); the conversation is kept to about 60 % of that context.
    A run that passed the project's own check after a change is saved as a proven card (MeridianLearn), and every run's
-   outcome goes to Core (MeridianMind.outcome): the same two paths Media and the Fixer use. Files are touched only by
+   outcome goes to Core (knowledge.outcome): the same two paths Media and the Fixer use. Files are touched only by
    coder.py in Termux, only inside the project folder.
 
      MeridianCoder.session(opts, env) -> a session: { start(), stop(), allow(yes, always), answer(text), undo(), undoAll(), state }
@@ -1495,19 +1495,12 @@ if __name__ == "__main__":
       },
       answer: function (n) { return W.MeridianJobs && W.MeridianJobs.cap ? W.MeridianJobs.cap(n) : Math.min(Number(n) || 65536, 65536); },
       rank: function (fl, pa, total) { return W.MeridianStruct && W.MeridianStruct.ochiai ? W.MeridianStruct.ochiai(fl, pa, total) : null; },
+      /* the library's cards, the learned ones and the Career Library's competencies: the Knowledge engine finds and sizes them */
       cards: function (task) {
-        var K = W.MeridianKnowledge;
-        if (!K || typeof K.forModelAsync !== "function") return Promise.resolve("");
-        /* the Career Library's competencies after the Mind's cards (feat/career-library-master 00986dc5, as Media and the
-           Fixer already have them): guidance with its source status, never above a proven fix or the run's own evidence */
-        return Promise.resolve(K.forModelAsync(task, 8, { limit: 3 })).then(function (r) {
-          var base = r && r.text ? String(r.text) : "", career = "";
-          try { var C = W.MeridianCareer, got = C && C.context ? C.context(task, 3) : null; career = got && got.text ? got.text : ""; } catch (e) { }
-          return [base, career ? "Career Library — profession-specific competency guidance (source status retained):\n" + career : ""].filter(Boolean).join("\n\n");
-        }, function () { return ""; });
+        return W.MeridianEngines.ask("knowledge", "find", { q: task, modelB: 8, app: "parallel", career: 3 }, { from: "coder" }).then(function (r) { return r.output ? r.output.text : ""; });
       },
       /* the same two paths Media and the Fixer use: an outcome for Core's learning, and a learned card */
-      outcome: function (o) { try { if (W.MeridianMind && typeof W.MeridianMind.outcome === "function") W.MeridianMind.outcome(o); } catch (e) { } },
+      outcome: function (o) { W.MeridianEngines.ask("knowledge", "outcome", o, { from: "coder" }); },
       learn: function (card) { try { return W.MeridianLearn && typeof W.MeridianLearn.save === "function" ? W.MeridianLearn.save(card) : null; } catch (e) { return null; } },
       /* the proven fix (wrong -> fixed, its test) on the shelf the Fixer, Code on request and the feed use: Core's Library,
          where Rust mines rules from proven fixes and the Fixer finds them (the learned card above is text for a model) */
@@ -2163,7 +2156,7 @@ var r = existed.length ? env.change(existed, after) : null;
       if (status === "done" || status === "failed") {
         /* Core's bandit learns a success only from a proven run: "done" alone (no check, no reproduction, or a run that
            touched its own judge) is 0, with the evidence saying why (engineering/intelligence-system-architecture) */
-        env.outcome({ learner: "parallel", action: "coder:run", ctx: "agent", reward: proven ? 1 : 0,
+        env.outcome({ action: "coder:run", ctx: "agent", reward: proven ? 1 : 0,
           evidence: ((S.judgeTouched && S.judgeTouched.length ? "not proven, the run changed its own check (" + S.judgeTouched.join(", ") + "); " : "")
             + (proof || (S.check ? "check not passed: " + S.check : "no check and no reproduction: syntax checked only"))).slice(0, 200) });
       }

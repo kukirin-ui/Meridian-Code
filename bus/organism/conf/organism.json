@@ -623,7 +623,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "The vectors of every card, and the cosine search over them.",
+   "purpose": "The vectors of every card, the cosine search over them, and the reranker reading the best cards of both searches, within the time the asker has.",
    "depends": [],
    "category": "processor",
    "probe": ""
@@ -2095,7 +2095,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "What a model gets with a question: the agent layer and 1 to 3 whole cards sized to the model, or NO CARD; multi-part questions; keyword and vector hits fused by reciprocal rank; whether a message is a task.",
+   "purpose": "What a model gets with a question: the agent layer and 1 to 3 whole cards sized to the model, or NO CARD; multi-part questions; keyword and vector hits fused by reciprocal rank, or in the reranker's order; the question set that measures the search and sets its bars (FindTune); whether a message is a task.",
    "depends": [
     "library/search",
     "library/pack",
@@ -2129,7 +2129,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "A question as word groups: phrases, Croatian roots to English card words, English synonyms; a Croatian case ending on a known word is that word.",
+   "purpose": "A question as word groups: phrases, Croatian word starts to English card words (771, resources/query/hr-en.tsv), English synonyms; a Croatian case ending on a known word is that word.",
    "depends": [
     "library/words",
     "kernel/jscompat"
@@ -2169,7 +2169,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "The library's search: BM25 per field and word group, the rarest-group rule, cover and trust, thresholds that fail closed, the app and helper boost, the helper a question belongs to.",
+   "purpose": "The library's search: BM25 per field and word group, a card without the rarest word counts half, cover and trust, thresholds that fail closed, the app and helper boost, the helper a question belongs to.",
    "depends": [
     "library/index",
     "library/query",

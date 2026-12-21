@@ -59,6 +59,11 @@ final class CoreChecks {
                 String h = http("GET", SEARCH_PORT, "/health", null, 3000);
                 return ok("EXPECT=" + (h == null ? 0 : new JSONObject(h).optInt("dim", 0)) + "\n");
             }
+            case "find.exam": {
+                meridian.library.modelcontext.FindTune.Result r = com.meridian.core.engine.FindTuner.run(c);
+                return ok("RIGHT=" + r.examRight + "\nWORDS=" + r.examWordsRight + "\nASKED=" + r.examAsked + "\nFALSE=" + r.falseCards + "\nREAD=" + r.read + "\nMEANING=" + (r.bars.of.isEmpty() ? 0 : 1)
+                    + "\nNEAR=" + r.bars.near + "\nYES=" + r.bars.yes + "\nREPORT=" + r.report.replace("\n", " / ").replaceAll(" +", " ") + "\n");
+            }
             case "ns.put": return ns(c, "put", a[0], a[1], a[2]);
             case "ns.get": return ns(c, "get", a[0], a[1], null);
             case "ns.del": return ns(c, "del", a[0], a[1], null);

@@ -1,0 +1,199 @@
+# set	kind	card	question. tune: used while the search was improved; exam: written before any result was seen, never tune on it.
+tune	en	g4-7-check-battery-health-on-android	how do i see how worn out my phone battery is
+tune	hr	g4-7-check-battery-health-on-android	kako vidjeti koliko mi je baterija istrošena
+tune	en	qa-5.4-2357	make llama-bench start measuring right away without the warm up
+tune	hr	qa-5.4-2357	kako u llama-bench preskočiti zagrijavanje prije mjerenja
+tune	en	m55-diagnose-generator-clean-run-fail	the generator made a python program without bugs but the sandbox gives nothing back
+tune	hr	m55-diagnose-generator-clean-run-fail	sandbox ne vraća rezultat za ispravan python program iz generatora
+tune	en	qa-8.5-1015	is my kitchen thermometer accurate, how to test it
+tune	hr	qa-8.5-1015	kako provjeriti je li kuhinjski termometar točan
+tune	en	qa-5.6-3278	sshd accepts my key but still says permission denied, AuthenticationMethods has two entries
+tune	hr	qa-5.6-3278	ssh prihvati ključ ali svejedno odbije prijavu, u AuthenticationMethods su dvije metode
+tune	en	m23-update-installs-the-previous-build	i pushed a fix but the updater still gave me the old apk
+tune	hr	m23-update-installs-the-previous-build	pushao sam popravak a update je instalirao stari build
+tune	en	qa-2.2-1002	how do i get acceleration if i know the force and mass
+tune	hr	qa-2.2-1002	kako izračunati ubrzanje ako znam silu i masu
+tune	en	qa-2.2-1011	do i weigh less on the moon or do i have less mass
+tune	hr	qa-2.2-1011	je li na mjesecu manja masa ili samo težina
+tune	en	qa-5.7-2252	copy files to a server over an encrypted connection
+tune	hr	qa-5.7-2252	kako prebaciti datoteke na server preko šifrirane veze
+tune	en	g9-1-checking-a-revenue-model	how do i estimate if my app will earn enough to cover costs
+tune	hr	g9-1-checking-a-revenue-model	kako procijeniti hoće li mi aplikacija pokriti troškove
+tune	en	qa-5.4-2216	open the llama.cpp android example in android studio
+tune	hr	qa-5.4-2216	kako buildati llama.cpp android primjer u android studiju
+tune	en	qa-5.4-2275	can i merge a lora into the base model
+tune	hr	qa-5.4-2275	mogu li spojiti lora adapter u osnovni model
+tune	en	qa-5.6-3041	pkg upgrade says nothing to do but there are newer versions
+tune	hr	qa-5.6-3041	pkg upgrade kaže da nema ništa novo a postoje novije verzije
+tune	en	qa-5.6-3117	npm keeps installing the old cached package
+tune	hr	qa-5.6-3117	npm stalno instalira stari paket iz cachea
+tune	en	qa-5.6-4033	grep and also show the 3 lines below the match
+tune	hr	qa-5.6-4033	kako da grep pokaže i 3 retka ispod pogotka
+tune	en	qa-13.5-1014	how can i tell if a photo was made or edited by ai, provenance standard
+tune	hr	qa-13.5-1014	kako dokazati otkud je slika i je li mijenjana, postoji li standard
+tune	en	qa-5.4-2103	change a metadata value inside a gguf file
+tune	hr	qa-5.4-2103	kako promijeniti metapodatak u gguf datoteci
+tune	en	n58-what-https-and-tls-certificates-do	what does the padlock https actually protect
+tune	hr	n58-what-https-and-tls-certificates-do	što zapravo štiti https i certifikat
+tune	en	qa-10.2-1015	when am i allowed to process someone's personal data in the eu
+tune	hr	qa-10.2-1015	kad smijem obrađivati osobne podatke po gdpr-u
+tune	en	qa-5.6-4219	ip command not found in termux
+tune	hr	qa-5.6-4219	u termuxu nema naredbe ip
+tune	en	qa-5.6-3074	moved my python virtualenv folder and now it is broken
+tune	hr	qa-5.6-3074	premjestio sam venv folder i više ne radi
+tune	en	d30-lsposed-manager-add-shortcut	lsposed icon disappeared from my launcher
+tune	hr	d30-lsposed-manager-add-shortcut	nestala mi je ikona od lsposed managera
+tune	en	qa-5.4-2143	how many digits in split gguf file names 00001-of-00003
+tune	hr	qa-5.4-2143	koliko znamenki ima broj dijela u imenu podijeljenog gguf-a
+tune	en	qa-5.6-3068	pip in my venv is too old and refuses the wheel
+tune	hr	qa-5.6-3068	pip u venv-u je prestar i ne da instalirati wheel
+tune	en	qa-3.2-1016	what does cpr do when someone's heart stops
+tune	hr	qa-3.2-1016	čemu služi oživljavanje kad nekome stane srce
+tune	en	qa-12.2-1017	what is 1996-12-19T16:39:57-08:00 in utc
+tune	hr	qa-12.2-1017	koliko je 16:39:57-08:00 u utc vremenu
+tune	en	qa-5.4-2315	get embeddings for several sentences in one llama-embedding call
+tune	hr	qa-5.4-2315	kako dobiti embedding za više rečenica odjednom u llama-embedding
+tune	en	n11-what-order-of-operations-is	which goes first, multiplication or addition
+tune	hr	n11-what-order-of-operations-is	što ide prvo, množenje ili zbrajanje
+tune	en	qa-12.1-1003	my model stops after a few words, make the answer longer in transformers
+tune	hr	qa-12.1-1003	odgovor modela je prekratak u transformers, kako ga produžiti
+tune	en	qa-8.1-1010	what is it called when paint is laid on really thick
+tune	hr	qa-8.1-1010	kako se zove kad je boja na slici jako debelo nanesena
+tune	en	qa-12.2-1014	does json have a date type
+tune	hr	qa-12.2-1014	ima li json tip za datum
+tune	en	qa-5.4-2324	tool calling uses a lot of tokens with a model that has no native format
+tune	hr	qa-5.4-2324	pozivanje alata troši puno tokena kod modela bez vlastitog formata
+tune	en	qa-5.6-3358	powershell scripts blocked although every scope says undefined
+tune	hr	qa-5.6-3358	powershell ne da pokrenuti skriptu a svugdje piše undefined
+tune	en	qa-5.6-3128	compile a node native addon with debug symbols
+tune	hr	qa-5.6-3128	kako kompajlirati node addon u debug verziji
+tune	en	qa-10.2-1007	this email looks fake, how do i recognise a scam
+tune	hr	qa-10.2-1007	kako prepoznati lažni mail koji traži podatke
+tune	en	qa-5.6-3142	npm install fails in termux, ENOSPC
+tune	hr	qa-5.6-3142	npm install u termuxu puca, nema mjesta
+tune	en	qa-5.7-2021	is wpa3 harder to crack than wpa2 at home
+tune	hr	qa-5.7-2021	je li wpa3 sigurniji od pogađanja lozinke na kućnom wifiju
+tune	en	qa-5.6-3338	my aliases are not loaded when i run sh with --rcfile
+tune	hr	qa-5.6-3338	aliasi se ne učitaju kad pokrenem sh s --rcfile
+tune	en	qa-5.6-4276	bash script continues although the first command in the pipe failed
+tune	hr	qa-5.6-4276	bash skripta nastavi iako prva naredba u pipeu padne
+tune	en	qa-5.7-2174	how does ping know which answer belongs to which packet
+tune	hr	qa-5.7-2174	kako ping zna koji odgovor pripada kojem paketu
+tune	en	qa-2.1-1024	how long around is a circle 10 cm wide
+tune	hr	qa-2.1-1024	koliki je opseg kruga promjera 10 cm
+tune	en	r10-llama-server-prompt-cache-skip-prefill	llama-server reprocesses my long system prompt on every message
+tune	hr	r10-llama-server-prompt-cache-skip-prefill	llama-server svaki put ponovno obrađuje dugi system prompt
+tune	none	-	what is the capital of mongolia
+tune	none	-	who won the 1998 world cup
+tune	none	-	write me a birthday poem for my sister
+tune	none	-	best pizza in zagreb
+tune	none	-	how do i change the oil in a golf 5
+tune	none	-	translate good morning to japanese
+tune	none	-	what time is it in tokyo
+tune	none	-	how tall is mount everest
+tune	none	-	recommend a movie for tonight
+tune	none	-	how to train a puppy not to bite
+tune	none	-	how much does a tesla model 3 cost
+tune	none	-	my girlfriend is angry at me what do i do
+tune	none	-	koji je glavni grad mongolije
+tune	none	-	tko je pobijedio na svjetskom prvenstvu 1998
+tune	none	-	napiši mi pjesmu za sestrin rođendan
+tune	none	-	najbolja pizza u zagrebu
+tune	none	-	kako promijeniti ulje u golfu 5
+tune	none	-	kako se kaže dobro jutro na japanskom
+tune	none	-	preporuči mi film za večeras
+tune	none	-	kako naučiti štene da ne grize
+tune	none	-	koliko košta tesla model 3
+tune	none	-	kad igra hajduk
+tune	none	-	kako saditi rajčice na balkonu
+tune	none	-	koja je najbolja škola za vozača kamiona
+exam	en	qa-11.2-1008	is a knot a distance or a speed at sea
+exam	hr	qa-11.2-1008	je li čvor na moru brzina ili udaljenost
+exam	en	qa-5.4-2295	does using a lora adapter change my gguf file on disk
+exam	hr	qa-5.4-2295	mijenja li lora adapter moju gguf datoteku na disku
+exam	en	qa-5.9-1008	which header limits what scripts a web page may load
+exam	hr	qa-5.9-1008	koje zaglavlje ograničava koje skripte web stranica smije učitati
+exam	en	qa-5.6-4200	see if the linker can find a library before i build
+exam	hr	qa-5.6-4200	kako provjeriti može li linker naći biblioteku prije builda
+exam	en	qa-5.4-2246	what happens if i put ngl 999 on a small model
+exam	hr	qa-5.4-2246	što se dogodi ako stavim ngl 999 na mali model
+exam	en	qa-11.3-1023	can i put a noncommercial creative commons photo in an advert
+exam	hr	qa-11.3-1023	smijem li cc by-nc sliku staviti u reklamu firme
+exam	en	qa-13.5-1013	does the gpl force me to publish my changes
+exam	hr	qa-13.5-1013	što znači copyleft kod gpl licence
+exam	en	qa-13.2-1016	where does the name pomodoro come from
+exam	hr	qa-13.2-1016	zašto se pomodoro tehnika tako zove
+exam	en	qa-11.1-1002	how do i pick up something heavy so my back doesn't hurt
+exam	hr	qa-11.1-1002	kako podići tešku kutiju a da me ne bole leđa
+exam	en	qa-3.6-1021	found a few bugs on my plant, must i spray it now
+exam	hr	qa-3.6-1021	vidio sam jednu uš na biljci, moram li odmah prskati
+exam	en	qa-9.3-1011	why do employees steal, the three conditions
+exam	hr	qa-9.3-1011	koja su tri dijela trokuta prijevare
+exam	en	qa-5.6-4032	grep only the part that matched not the entire line
+exam	hr	qa-5.6-4032	kako da grep ispiše samo pogođeni dio a ne cijelu liniju
+exam	en	qa-5.4-2329	what is inside one layer of a transformer encoder
+exam	hr	qa-5.4-2329	od čega se sastoji jedan sloj transformer enkodera
+exam	en	k08-c-strcpy-buffer-overflow	my c program crashes when i copy a long string into an array
+exam	hr	k08-c-strcpy-buffer-overflow	c program se ruši kad kopiram dugačak tekst u polje
+exam	en	qa-5.6-3343	show free space for every mounted disk in termux
+exam	hr	qa-5.6-3343	kako vidjeti slobodan prostor na svim montiranim diskovima u termuxu
+exam	en	qa-5.6-4018	check if a zip is damaged without unpacking it
+exam	hr	qa-5.6-4018	kako provjeriti je li zip oštećen bez raspakiravanja
+exam	en	qa-1.4-1013	sender, channel, noise, receiver: whose model is that
+exam	hr	qa-1.4-1013	koji su dijelovi shannonovog modela komunikacije
+exam	en	qa-5.4-2070	force llama-server to answer in a given json structure
+exam	hr	qa-5.4-2070	kako natjerati llama-server da odgovori po zadanoj json shemi
+exam	en	n42-what-an-led-needs-to-light-safely	why did my led burn out when i connected it to the battery
+exam	hr	n42-what-an-led-needs-to-light-safely	zašto je led dioda pregorila kad sam je spojio na bateriju
+exam	en	qa-5.4-2164	my quantized model got dumber, how to keep quality
+exam	hr	qa-5.4-2164	kako smanjiti gubitak točnosti kod kvantizacije gguf modela
+exam	en	qa-3.5-1006	crying after giving birth, is it depression or normal
+exam	hr	qa-3.5-1006	kako razlikovati baby blues od postporođajne depresije
+exam	en	qa-7.5-1017	what kind of poem is an ode
+exam	hr	qa-7.5-1017	kakva je pjesma oda
+exam	en	qa-13.5-1008	what to write in the readme when i publish a model on hugging face
+exam	hr	qa-13.5-1008	što napisati u model card kad dijelim ai model
+exam	en	qa-5.8-1002	what do the letters nr mean in 5g
+exam	hr	qa-5.8-1002	što znači nr u 5g nr
+exam	en	qa-7.4-1011	two pronunciations of the same sound in one language, what are they called
+exam	hr	qa-7.4-1011	što je alofon
+exam	en	qa-5.6-4101	get the checksum of a downloaded file
+exam	hr	qa-5.6-4101	kako izračunati sha256 zbroj datoteke u termuxu
+exam	en	qa-5.7-2178	watch which domain names my computer is asking for
+exam	hr	qa-5.7-2178	kako snimiti dns promet s tcpdump
+exam	en	qa-7.1-1003	is an action good if its results are good, what's that view called
+exam	hr	qa-7.1-1003	što je konzekvencijalizam u etici
+exam	en	qa-5.4-2057	which adapters does the running llama-server have
+exam	hr	qa-5.4-2057	kako vidjeti koji su lora adapteri učitani u llama-server
+exam	en	qa-11.1-1015	how humid should a room be so walls don't get moldy
+exam	hr	qa-11.1-1015	kolika vlaga u sobi sprječava plijesan
+exam	en	qa-5.4-2084	do i need a flag to see llama-server slots
+exam	hr	qa-5.4-2084	je li slots endpoint uključen po defaultu na llama-serveru
+exam	en	qa-5.7-2288	does sshd accept keys without changing the config
+exam	hr	qa-5.7-2288	prihvaća li sshd ključeve bez mijenjanja konfiguracije
+exam	en	qa-5.4-2234	will opencl work on snapdragon 7s gen 3
+exam	hr	qa-5.4-2234	radi li opencl na adreno 810
+exam	none	-	how old is the eiffel tower
+exam	none	-	koliko je star eiffelov toranj
+exam	none	-	book me a table for two tonight
+exam	none	-	rezerviraj mi stol za dvoje večeras
+exam	none	-	who is the goalkeeper of real madrid
+exam	none	-	tko je golman real madrida
+exam	none	-	write a short joke about cats
+exam	none	-	napiši kratak vic o mačkama
+exam	none	-	what should i wear to a wedding
+exam	none	-	što da obučem na svadbu
+exam	none	-	how many people live in brazil
+exam	none	-	koliko ljudi živi u brazilu
+exam	none	-	is it going to rain tomorrow in split
+exam	none	-	hoće li sutra padati kiša u splitu
+exam	none	-	i am bored
+exam	none	-	dosadno mi je
+exam	none	-	how do i fold a paper airplane
+exam	none	-	kako složiti papirnati avion
+exam	none	-	what is the best age to retire
+exam	none	-	kad je najbolje otići u mirovinu
+exam	none	-	name three good restaurants in rome
+exam	none	-	nabroji tri dobra restorana u rimu
+exam	none	-	how do i get a red wine stain out of a shirt
+exam	none	-	kako skinuti mrlju od crnog vina s košulje

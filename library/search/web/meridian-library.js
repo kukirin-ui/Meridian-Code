@@ -94,11 +94,10 @@
      phone (MeridianCards reads it from the Mind's arms). Only a proven fix counts, never a lesson. */
   function credit(c, id) {
     try {
-      if ((c.kind || "fix") !== "fix" || c.tier !== "proven" || !c.tools || !W.MeridianMind || !MeridianMind.outcome) return;
+      if ((c.kind || "fix") !== "fix" || c.tier !== "proven" || !c.tools) return;
       Object.keys(c.tools).forEach(function (k) {
         var m = /^card:(.+)$/.exec(k); if (!m) return;
-        /* Core takes an app's outcomes only under the app's own name: the action says what it is */
-        MeridianMind.outcome({ learner: ME || "parallel", action: "card-proven:" + m[1], ctx: String(c.lang || "code"), reward: 1, evidence: "Sandbox-proven fix " + (id || "") + " (" + (c.source || "fix") + ")", card: m[1] });
+        MeridianEngines.ask("knowledge", "outcome", { action: "card-proven:" + m[1], ctx: String(c.lang || "code"), reward: 1, evidence: "Sandbox-proven fix " + (id || "") + " (" + (c.source || "fix") + ")", card: m[1] }, { from: "library" });
       });
     } catch (e) { }
   }

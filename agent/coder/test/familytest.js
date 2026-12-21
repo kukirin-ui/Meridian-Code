@@ -35,9 +35,10 @@ globalThis.MeridianWork = {
     return "ok";
   }
 };
-globalThis.MeridianMind = { outcome: (o) => { outcomes.push(o); return { ok: true }; } };
 globalThis.MeridianLearn = { save: (c) => { cards.push(c); return { card: { id: "L-" + cards.length } }; }, forModel: () => ({ used: [], text: "" }) };
-globalThis.MeridianKnowledge = { forModelAsync: () => Promise.resolve({ used: ["K-1"], text: "CARD K-1 [VERIFIED] off-by-one: compare with <, not <=", noCard: false }), card: (id) => ({ id: id, title: "Off by one" }) };
+require(R("kernel/page/web/meridian-page.js"));
+globalThis.MeridianEngines.answer("knowledge", "find", () => ({ verdict: "found", used: ["K-1"], text: "CARD K-1 [VERIFIED] off-by-one: compare with <, not <=", cards: [{ id: "K-1", title: "Off by one", status: "verified", from: "library" }] }));
+globalThis.MeridianEngines.answer("knowledge", "outcome", (o) => { outcomes.push(o); return { verdict: "kept" }; });
 
 /* Termux, stood in by a real shell with its own home folder */
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "family-"));

@@ -1239,7 +1239,7 @@ async function runAction(action) {
   if (runId !== state.runId) return;
   if (!src.ok) { state.running = false; setOut("", ""); toast(src.error); render(); return; }
   const limit = maxChars();
-  let task = taskFor(state.action, q, lang) + nmCards(state.action, q);
+  let task = taskFor(state.action, q, lang) + await nmCards(state.action, q);
   state.meta = { title: src.title, url: src.url, chars: src.text.length, cut: false, incomplete: !!src.incomplete, route: routeLabel(state.route) };
   /* a phone problem in the source or the question: steps and answers may end with a Meridian Doctor plan for Parallel */
   state.doctor = "";
@@ -1397,17 +1397,10 @@ function saveFile(it) {
 /* ---------- views ---------- */
 /* Meridian 2.4 helpers: Home tiles, empty library, recipe cards for Ask and How-to */
 function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-function nmCards(action, q) {
-  var K = window.MeridianKnowledge, ML = window.MeridianLearn;
+async function nmCards(action, q) {
   if (action !== "ask" && action !== "howto") return "";
-  var qq = String(q || ""), out = "";
-  if (K && K.isTask(qq)) {
-    var f = K.forModel(qq, 3, { k: 1, methods: false, brief: false });   /* the agent layer is the system message */
-    if (f.used.length) out += "\n\nRECIPE LIBRARY (use it only where the source does not cover the fix; name the card id):\n" + f.text;
-  }
-  /* 2.4.5: learned cards saved by the models (Chat's web answers, Parallel's fixes) */
-  if (ML) { try { var lc = ML.forModel(qq, 900); if (lc.used.length) out += "\n\n" + lc.text; } catch (e) {} }
-  return out;
+  const r = await MeridianEngines.ask("knowledge", "find", { q: String(q || ""), modelB: 3, room: "small", app: "nullcloud" }, { from: "nullcloud" });
+  return r.output && r.output.text ? "\n\nRECIPE LIBRARY (use it only where the source does not cover the fix; name the card id):\n" + r.output.text : "";
 }
 /* About > Recipe library: the offline library view of meridian-knowledge.js (read and copy) */
 document.addEventListener("click", function (ev) {

@@ -1,6 +1,11 @@
 package meridian.library.query;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -41,23 +46,45 @@ public final class Query {
     private static final Pattern[] PHRASE_RE = new Pattern[PHRASES.length];
     static { for (int i = 0; i < PHRASES.length; i++) PHRASE_RE[i] = Js.re((String) PHRASES[i][0]); }
 
-    /* Croatian roots (folded, unstemmed word starts with the root) -> English card words */
-    private static final String[][] HR = {
-        { "pogresk", "error fail" }, { "gresk", "error fail" }, { "greska", "error fail" }, { "kvar", "broken fail" }, { "srus", "crash" }, { "rusi", "crash" }, { "zapel", "stuck hang" }, { "zaglav", "stuck hang" }, { "zamrz", "freeze stuck" }, { "smrzn", "freeze stuck" }, { "zablokira", "stuck hang" },
-        { "deinstal", "uninstall" }, { "instal", "install" }, { "azurir", "update upgrade" }, { "nadogra", "upgrade update" }, { "preuzm", "download" }, { "preuzim", "download" }, { "skinu", "download" },
-        { "mobitel", "phone android" }, { "telefon", "phone android" }, { "baterij", "battery" }, { "punjen", "charge battery" }, { "punjac", "charge battery" },
-        { "pregrij", "overheat heat thermal" }, { "grije", "overheat heat" }, { "vruc", "hot heat" }, { "temperatur", "temperature thermal heat" }, { "sporo", "slow" }, { "spori", "slow" }, { "spora", "slow" }, { "sporij", "slow" }, { "brzin", "speed" },
-        { "memorij", "memory ram" }, { "pohran", "storage" }, { "dozvol", "permission" }, { "dopust", "permission allow" }, { "odbij", "denied" }, { "zabran", "denied blocked" }, { "blokir", "blocked" },
-        { "datotek", "file" }, { "mapa", "folder directory" }, { "mape", "folder directory" }, { "mapu", "folder directory" }, { "lozink", "password" }, { "kljuc", "key" }, { "potpis", "sign signature" },
-        { "aplikacij", "app" }, { "postavk", "settings" }, { "tema", "theme" }, { "teme", "theme" }, { "temu", "theme" }, { "pozadin", "background" }, { "ikon", "icon launcher" }, { "bakr", "copper" }, { "bakar", "copper" }, { "izvorn", "original" }, { "boj", "colour color" }, { "promijen", "change" }, { "promjen", "change" },
-        { "spava", "asleep sleep" }, { "uspav", "asleep sleep" }, { "budn", "awake wake" }, { "ubij", "killed kill" }, { "ubija", "killed kill" },
-        { "pokren", "run start" }, { "pokrec", "run start" }, { "pokret", "run start" }, { "zaustav", "stop" }, { "upravljack", "driver" }, { "drajver", "driver" }, { "grafick", "gpu graphics" }, { "grafik", "gpu graphics" }, { "procesor", "cpu" },
-        { "igric", "game" }, { "igra", "game" }, { "igre", "game" }, { "mrez", "network" }, { "veza", "connection" }, { "vezu", "connection" }, { "veze", "connection" }, { "spoj", "connect" }, { "prikljuc", "connect" }, { "upar", "pair" }, { "sparivan", "pair" },
-        { "popravi", "fix" }, { "popravak", "fix" }, { "ispravi", "fix" }, { "naredb", "command" }, { "skript", "script" }, { "paket", "package" }, { "verzij", "version" }, { "modul", "module" },
-        { "kompajl", "compile build" }, { "prevod", "compile build" }, { "izgrad", "build" }, { "gradnj", "build" }, { "kvantiz", "quant quantization" }, { "zaslon", "screen" }, { "tipkovnic", "keyboard" }, { "snimk", "screenshot" },
-        { "rutanj", "root" }, { "rutat", "root" }, { "oporav", "recovery" }, { "petlj", "loop bootloop" }, { "kartic", "card" }, { "recept", "recipe card" }, { "kontekst", "context" }, { "model", "model" }, { "sifr", "password" }, { "dijelj", "share" },
-        { "kamer", "camera" }, { "zvuk", "audio sound" }, { "obavijest", "notification" }, { "ekran", "screen" }, { "kabel", "cable usb" }, { "racunal", "pc computer windows" },
-    };
+    /* Croatian word starts (folded) -> English card words, longest first: resources/query/hr-en.tsv */
+    private static final Map<String, List<String>> HR = new HashMap<>();
+    private static final int HR_LONGEST;
+    static {
+        int longest = 0;
+        try (InputStream in = Query.class.getResourceAsStream("/query/hr-en.tsv")) {
+            if (in == null) throw new IllegalStateException("query/hr-en.tsv is not in this build");
+            for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
+                int t = line.indexOf('\t');
+                if (t < 1 || line.charAt(0) == '#') continue;
+                List<String> l = new ArrayList<>();
+                for (String w : line.substring(t + 1).trim().split(" ")) l.add(Words.stem(w));
+                HR.put(line.substring(0, t), l);
+                longest = Math.max(longest, t);
+            }
+        } catch (IOException e) { throw new UncheckedIOException(e); }
+        HR_LONGEST = longest;
+    }
+
+    /** the English card words of a Croatian word (folded), by its longest known start; a start of 3 letters takes only a case ending after it */
+    static List<String> english(String raw) {
+        for (int n = Math.min(raw.length(), HR_LONGEST); n >= 3; n--) {
+            List<String> l = HR.get(raw.substring(0, n));
+            if (l != null && (n > 3 || raw.length() <= 6)) return l;
+        }
+        return null;
+    }
+
+    /* Croatian words that are not English ones: one of them, or a Croatian letter, makes the question Croatian */
+    private static final Set<String> HR_ONLY = new HashSet<>(Arrays.asList(("kako zasto sto gdje kada koliko koji koja koje kojeg cemu cime je su sam se za od iz ili ako kad nije nema imam mogu moze treba "
+        + "trebam moj moja moje mi ne sve svi pri prije nakon bez jer dok kroz preko izmedu").split(" ")));
+    private static final Pattern HR_LETTER = Pattern.compile("[\u010d\u0107\u0161\u0111\u017e]", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    /** true when a question reads as Croatian (then a word that is also English, like "list", is read in Croatian too) */
+    public static boolean croatian(String q) {
+        if (HR_LETTER.matcher(q == null ? "" : q).find()) return true;
+        for (String w : Words.words(q)) if (HR_ONLY.contains(w)) return true;
+        return false;
+    }
 
     /* English synonyms (stemmed word -> more card words, stemmed) */
     private static final String[] EN = {
@@ -91,6 +118,7 @@ public final class Query {
         String f = Words.fold(q);
         List<List<Word>> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
+        boolean hr = croatian(q);
         for (int i = 0; i < PHRASES.length; i++) {
             if (!PHRASE_RE[i].matcher(f).find()) continue;
             List<String> l = new ArrayList<>();
@@ -105,17 +133,14 @@ public final class Query {
                 Matcher m0 = CASE_END.matcher(raw);
                 if (m0.find() && df.applyAsInt(Words.stem(m0.group(1))) != 0) w = Words.stem(m0.group(1));
             }
-            boolean croatian = false;
-            for (String[] h : HR) {
-                if (raw.length() >= h[0].length() && raw.startsWith(h[0])) {
-                    List<String> l = new ArrayList<>(); l.add(w);
-                    for (String x : h[1].split(" ")) l.add(Words.stem(x));
-                    add(out, seen, l, 1, 0.9);
-                    croatian = true;
-                    break;
-                }
+            /* an English word the library knows stays that word, unless the question is Croatian */
+            List<String> en = hr || df.applyAsInt(w) == 0 ? english(raw) : null;
+            if (en != null) {
+                List<String> l = new ArrayList<>(); l.add(w);
+                for (String x : en) if (!x.equals(w)) l.add(x);
+                add(out, seen, l, 1, 0.9);
+                continue;
             }
-            if (croatian) continue;
             List<String> alt = HAS_EN.containsKey(w) ? HAS_EN.get(w) : HAS_EN.containsKey(raw) ? HAS_EN.get(raw) : new ArrayList<String>();
             List<String> l = new ArrayList<>(); l.add(w);
             for (String a : alt) if (!a.equals(w)) l.add(a);

@@ -5,7 +5,7 @@
  "name": "Query",
  "kind": "converter",
  "state": "built",
- "purpose": "A question as word groups: phrases, Croatian roots to English card words, English synonyms; a Croatian case ending on a known word is that word.",
+ "purpose": "A question as word groups: phrases, Croatian word starts to English card words (771, resources/query/hr-en.tsv), English synonyms; a Croatian case ending on a known word is that word.",
  "after": [
   "words",
   "kernel/jscompat"

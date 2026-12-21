@@ -124,58 +124,72 @@
     if (!r || r.ok === false) return { used: [], statuses: [], noCard: true, helper: "", text: "" };
     return { used: r.used || [], statuses: r.statuses || [], noCard: !!r.noCard, helper: r.helper || "", text: r.text || "" };
   }
-  function forModel(query, modelB, opt) {
-    var body = optOf(opt); body.op = "formodel"; body.q = query; body.modelB = Number(modelB) || 0;
-    if (body.app == null) body.app = APP;
-    return answered(packAsk(body));
+  /* ---------- knowledge.find: the one way a question gets the library's knowledge (MeridianEngines, meridian-page.js) ----------
+     Chat, Aurora, the Coder, Media, the Fixer, NullCloud and the rescue ask here; none of them searches on its own.
+     input  { q, modelB (billions, 0 = unknown), room ("tiny" | "small" | "full"; else from modelB), app, brief, methods,
+              learned (false = none), career (how many competencies, 0 = none) }
+     output { text (what the model gets, "" when nothing fits), note (the NO CARD line, for a question about work only),
+              used (ids), cards [{ id, title, status, from: "library" | "learned" | "career" }], verdict "found" | "nothing",
+              evidence { cards: "words" | "words and meaning" | "words, meaning and a second reading" (the reranker), why } }
+     Croatian is searched as it is written (Core's word table); it waits for no translation. A message that asks for no work is
+     searched by its words only: a card near in meaning alone would answer small talk with a repair. */
+  var SMALL_B = 8, MEANING_S = 1.5, SPARE_S = 0.2, lookedAt = 0;
+  var ROOMS = {
+    tiny: { b: 1, k: 1, chars: 700, methods: false, learned: 500 },
+    small: { k: 1, chars: 1800, methods: false, learned: 1200 },
+    full: { k: 0, chars: 0, methods: true, learned: 3000 }
+  };
+  function near(q, app, seconds, signal) {
+    var bridge = embeddingBridge(), end = Date.now() + seconds * 1000;
+    if (!bridge) return Promise.resolve({ hits: null, why: "this app has no search by meaning" });
+    function left() { return end - Date.now(); }
+    function state() { return bridge.state() || {}; }
+    function go() {
+      if (!state().ready) return { hits: null, why: state().reason || "the search by meaning is not running" };
+      /* the reranker reads what the words found too, also below the words' own bar */
+      var w = packAsk({ op: "also", q: q, app: app }), also = w && w.ids ? w.ids : [];
+      return bridge.search(q, { signal: signal, kind: "fix", budgetMs: Math.max(200, left() - 100), also: also }).then(function (raw) {
+        /* which of them are near enough is Core's to say, by the bars measured on this phone (library/model-context FindTune) */
+        return { hits: (raw || []).filter(function (h) { return h && h.id; }).map(function (h) { return { id: h.id, cosine: Number(h.cosine), rerank: h.rerank !== undefined ? Number(h.rerank) : undefined }; }), why: "" };
+      });
+    }
+    /* not known to run: look once a minute, when somebody asks */
+    var first = !state().ready && Date.now() - lookedAt > 60000 ? (lookedAt = Date.now(), bridge.refresh()) : null;
+    var timer, late = new Promise(function (resolve) { timer = setTimeout(function () { resolve({ hits: null, why: "the search by meaning took over " + seconds.toFixed(1) + " s" }); }, seconds * 1000); });
+    return Promise.race([Promise.resolve(first).then(go).catch(function (e) { return { hits: null, why: String(e && e.message || e) }; }), late]).then(function (r) { clearTimeout(timer); return r; });
   }
-  function forModelAsync(query, modelB, opt) {
-    opt = opt || {};
-    var remote = remoteSearch();
-    if (!VECTOR_INDEX && !remote) return Promise.resolve(forModel(query, modelB, opt));
-    var controller = typeof AbortController === "function" ? new AbortController() : null, timer;
-    var timeout = new Promise(function (resolve) { timer = setTimeout(function () { if (controller) controller.abort(); resolve(null); }, 1500); });
-    var vectorPromise = remote ? Promise.resolve().then(function () { return remote(String(query || ""), { signal: controller && controller.signal, kind: "fix" }); }).then(function (raw) {
-      if (!Array.isArray(raw)) return [];
-      return raw.map(function (h) { var c = card(h && h.id); var cos = Number(h && h.cosine); return c && c.kind === "fix" && Number.isFinite(cos) && cos >= 0.55 ? { id: c.id, cosine: Math.min(1, cos) } : null; }).filter(Boolean).slice(0, 10);
-    }).catch(function () { return []; }) : vectorSearch(query, 10, controller && controller.signal).then(function (vv) {
-      return (vv || []).map(function (h) { return { id: h.card && h.card.id, cosine: h.cosine }; }).filter(function (h) { return h.id; });
+  function find(input, ctx) {
+    var q = String(input.q || "").trim(), b = Number(input.modelB) || 0, room = ROOMS[input.room] ? input.room : b > 0 && b <= SMALL_B ? "small" : "full", R = ROOMS[room];
+    if (!q) return { verdict: "nothing", text: "", note: "", used: [], cards: [], evidence: { cards: "words", why: "no question" } };
+    var task = isTask(q), s = Math.min(MEANING_S, ctx.left() - SPARE_S);
+    return (task && s > 0.2 ? near(q, input.app || APP, s, ctx.signal) : Promise.resolve({ hits: null, why: task ? "no time for the search by meaning" : "" })).then(function (v) {
+      var body = optOf({ app: input.app || APP, k: R.k || null, chars: R.chars || null, methods: R.methods && input.methods !== false, brief: input.brief === true });
+      body.op = v.hits ? "fused" : "formodel"; body.q = q; body.modelB = R.b || b; if (v.hits) body.vector = v.hits;
+      var f = answered(packAsk(body)), parts = [], used = [], cards = [], ML = W.MeridianLearn, C = W.MeridianCareer, x;
+      if (f.used.length) {
+        parts.push(f.text); used = f.used.slice();
+        f.used.forEach(function (id, i) { var c = card(id) || {}; cards.push({ id: id, title: c.title || id, status: f.statuses[i] || c.status || "", from: "library" }); });
+      }
+      if (ML && input.learned !== false && q.length > 3) try {
+        x = ML.forModel(q, R.learned);
+        if (x.used.length) { parts.push(x.text); used = used.concat(x.used); x.used.forEach(function (id) { cards.push({ id: id, title: (x.titles || {})[id] || id, status: "learned", from: "learned" }); }); }
+      } catch (e) { }
+      if (C && input.career > 0) try {
+        x = C.context(q, input.career);
+        if (x && x.text) { parts.push("Career Library: relevant professional competencies (source status retained; guidance only, never above a proven fix or the run's own evidence):\n" + x.text); (x.hits || []).forEach(function (h) { used.push(h.id); cards.push({ id: h.id, title: h.title || h.id, status: h.trust || "", from: "career" }); }); }
+      } catch (e) { }
+      return { verdict: used.length ? "found" : "nothing", text: parts.join("\n\n"), note: !used.length && task ? (room === "tiny" ? f.text.slice(0, 300) : f.text) : "", used: used, cards: cards,
+        evidence: { cards: !v.hits ? "words" : v.hits.some(function (h) { return h.rerank !== undefined; }) ? "words, meaning and a second reading" : "words and meaning", why: v.why } };
     });
-    return Promise.race([vectorPromise, timeout]).then(function (vv) {
-      clearTimeout(timer);
-      if (vv === null) return forModel(query, modelB, opt);
-      var body = optOf(opt); body.op = "fused"; body.q = query; body.modelB = Number(modelB) || 0; body.vector = vv;
-      if (body.app == null) body.app = APP;
-      return answered(packAsk(body));
-    }).finally(function () { clearTimeout(timer); });
   }
-  function turn(q, opt) {
-    opt = opt || {};
-    var app = opt.app || APP, b = Number(opt.modelB) || 0, size = opt.size || sizeFor(b, opt.tiny), parts = [], used = [], kNo = "", ML = W.MeridianLearn;
-    if (isTask(q)) {
-      var f = forModel(q, size === "mini" ? 1 : b, { app: app, brief: false, k: size === "mini" ? 1 : opt.k, methods: size === "full" && opt.methods !== false });
-      if (f.used.length) { parts.push(f.text); used = used.concat(f.used); } else kNo = f.text;
-    }
-    if (ML && String(q || "").trim().length > 3) {
-      try { var lc = ML.forModel(q, size === "mini" ? 500 : size === "small" ? 1200 : 2400); if (lc.used.length) { parts.push(lc.text); used = used.concat(lc.used); } } catch (e) {}
-    }
-    if (!used.length && kNo) parts.push(kNo);
-    else if (kNo) parts.unshift("INDEX SEARCH: NO CARD in the recipe library for this question; only the learned (unreviewed) card(s) below.");
-    return { system: agent({ app: app, size: size }), context: parts.join("\n\n"), used: used, noCard: !used.length, size: size };
-  }
-  var VECTOR_INDEX = null, VECTOR_REMOTE = null;
-  /* Optional vector sidecar: absent or invalid means the keyword engine is unchanged. */
-  function setRemoteVectorSearch(fn) { VECTOR_REMOTE = typeof fn === "function" ? fn : null; return !!VECTOR_REMOTE; }
+  MeridianEngines.answer("knowledge", "find", find);
   /* Search-index is a higher engine station: the library receives its implementation through the declared page capability. */
   function embeddingBridge() {
     if (typeof MeridianPage === "undefined" || !MeridianPage.need) return null;
     return MeridianPage.need("search.embedding") || null;
   }
   function remoteSearch() {
-    if (typeof VECTOR_REMOTE === "function") return VECTOR_REMOTE;
-    var bridge = embeddingBridge();
-    if (!bridge || typeof bridge.search !== "function") return null;
-    var state = typeof bridge.state === "function" ? bridge.state() : null;
+    var bridge = embeddingBridge(), state = bridge ? bridge.state() : null;
     return state && state.ready ? bridge.search : null;
   }
   /* Typed semantic sidecar results. Recipe fusion remains fix-only; ICM consumes skill IDs separately. */
@@ -207,74 +221,6 @@
       }).catch(function () { return []; });
     }
     return Promise.resolve([]);
-  }
-  function setVectors(v) {
-    if (!v || !Number.isInteger(v.dim) || v.dim < 1 || v.dim > 4096 || !Array.isArray(v.ids) ||
-        !(v.vec instanceof Int8Array) || !(v.scale instanceof Float32Array) || typeof v.embed !== "function") { VECTOR_INDEX = null; return false; }
-    if (!v.ids.length || v.ids.length !== v.scale.length || v.vec.length !== v.ids.length * v.dim) { VECTOR_INDEX = null; return false; }
-    var seen = Object.create(null);
-    for (var i = 0; i < v.ids.length; i++) {
-      var id = String(v.ids[i] || "");
-      if (!id || seen[id] || !card(id) || !Number.isFinite(v.scale[i]) || v.scale[i] <= 0) { VECTOR_INDEX = null; return false; }
-      seen[id] = true;
-    }
-    VECTOR_INDEX = { dim: v.dim, ids: v.ids.map(String), vec: v.vec, scale: v.scale, embed: v.embed };
-    return true;
-  }
-  function vectorSearch(q, limit, signal) {
-    if (!VECTOR_INDEX) return Promise.resolve([]);
-    var v = VECTOR_INDEX;
-    return Promise.resolve().then(function () { return v.embed(String(q || ""), { signal: signal }); }).then(function (queryVec) {
-      if (!queryVec || queryVec.length !== v.dim) return [];
-      var norm = 0;
-      for (var z = 0; z < v.dim; z++) { var qn = Number(queryVec[z]); if (!Number.isFinite(qn)) return []; norm += qn * qn; }
-      norm = Math.sqrt(norm); if (!norm) return [];
-      var out = [];
-      v.ids.forEach(function (id, i) {
-        var c = card(id); if (!c || c.kind !== "fix") return;
-        var dot = 0, off = i * v.dim, scale = v.scale[i];
-        for (var j = 0; j < v.dim; j++) dot += Number(queryVec[j]) * Number(v.vec[off + j]) * scale;
-        var cosine = dot / norm;
-        if (Number.isFinite(cosine) && cosine >= 0.55) out.push({ card: c, cosine: Math.min(1, cosine), score: Math.min(1, cosine), cover: 1, rank: cosine });
-      });
-      out.sort(function (a, b) { return b.cosine - a.cosine; }); return out.slice(0, limit || 10);
-    }).catch(function () { return []; });
-  }
-  function encodeVectors(model, dim, ids, vec, scale, pack) {
-    if (!model || !pack || !Number.isInteger(dim) || dim < 1 || dim > 4096 || !Array.isArray(ids) ||
-        !(vec instanceof Int8Array) || !(scale instanceof Float32Array) || ids.length !== scale.length || vec.length !== ids.length * dim)
-      throw new Error("invalid vector store");
-    var seen = Object.create(null), lines = [JSON.stringify({ model: model, dim: dim, n: ids.length, pack: pack })];
-    for (var i = 0; i < ids.length; i++) {
-      var id = String(ids[i] || ""), sc = Number(scale[i]);
-      if (!id || seen[id] || !Number.isFinite(sc) || sc <= 0) throw new Error("invalid vector row " + i);
-      seen[id] = true;
-      var bytes = new Uint8Array(dim), off = i * dim;
-      for (var j = 0; j < dim; j++) bytes[j] = vec[off + j] & 255;
-      var bin = "";
-      for (var k = 0; k < bytes.length; k++) bin += String.fromCharCode(bytes[k]);
-      lines.push(id + "\t" + sc + "\t" + btoa(bin));
-    }
-    return lines.join("\n") + "\n";
-  }
-  function decodeVectors(text) {
-    var lines = String(text || "").replace(/\r/g, "").split("\n");
-    if (lines[lines.length - 1] === "") lines.pop();
-    var h = JSON.parse(lines.shift() || "{}");
-    if (!h.model || !h.pack || !Number.isInteger(h.dim) || h.dim < 1 || h.dim > 4096 || !Number.isInteger(h.n) || h.n < 1 || h.n !== lines.length)
-      throw new Error("vector store header mismatch");
-    var ids = [], seen = Object.create(null), scales = new Float32Array(h.n), vec = new Int8Array(h.n * h.dim);
-    lines.forEach(function (line, i) {
-      var p = line.split("\t");
-      if (p.length !== 3 || !p[0] || seen[p[0]] || !/^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(p[1])) throw new Error("invalid vector row " + i);
-      seen[p[0]] = true;
-      var sc = Number(p[1]); if (!Number.isFinite(sc) || sc <= 0) throw new Error("invalid vector scale " + i);
-      var b64 = p[2]; if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(b64)) throw new Error("invalid base64 row " + i);
-      var bin = atob(b64); if (bin.length !== h.dim) throw new Error("vector row dimension mismatch");
-      ids.push(p[0]); scales[i] = sc;
-      for (var j = 0; j < h.dim; j++) { var b = bin.charCodeAt(j); vec[i * h.dim + j] = b > 127 ? b - 256 : b; }
-    });
-    return { model: h.model, dim: h.dim, n: h.n, pack: h.pack, ids: ids, vec: vec, scale: scales };
   }
   function card(id) { ensure(); return byId[fold(id)] || null; }
   function stats() { var s = { total: D.cards.length }; D.cards.forEach(function (c) { s[c.status] = (s[c.status] || 0) + 1; }); return s; }
@@ -425,7 +371,7 @@
     var cb = UI && UI.opt && UI.opt.onClose; UI = null;
     if (cb) try { cb(); } catch (e) {}
   }
-  window.MeridianKnowledge = { reindex: reindex, pack: function () { look(true); return { version: D.version, cards: D.cards.length, fromCore: packV !== null }; }, search: search, forModel: forModel, forModelAsync: forModelAsync, setVectors: setVectors, setRemoteVectorSearch: setRemoteVectorSearch, semanticSearch: semanticSearch, vectorSearch: vectorSearch, encodeVectors: encodeVectors, decodeVectors: decodeVectors, agent: agent, turn: turn, prefixFor: prefixFor, sizeFor: sizeFor, family: FAMILY, familyOf: famOf, compact: compact, card: card, isTask: isTask, stats: stats, label: label, route: route,
+  window.MeridianKnowledge = { reindex: reindex, pack: function () { look(true); return { version: D.version, cards: D.cards.length, fromCore: packV !== null }; }, search: search, semanticSearch: semanticSearch, agent: agent, prefixFor: prefixFor, sizeFor: sizeFor, family: FAMILY, familyOf: famOf, compact: compact, card: card, isTask: isTask, stats: stats, label: label, route: route,
     commands: commands, browse: browse, close: close, isOpen: function () { return !!UI; }, helpers: HELPERS, app: APP,
     setApp: function (a) { APP = a || ""; W.MeridianKnowledge.app = APP; W.MeridianKnowledge.prefixSmall = prefixFor(APP); }, version: D.version, prefixApex: D.prefixApex, prefixSmall: prefixFor(APP) };
   /* the Learn gate asks for one card by id (is a "new" learned card only a copy of one the model was given?) */
