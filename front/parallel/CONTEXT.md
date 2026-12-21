@@ -18,3 +18,7 @@ Meridian Parallel is the Android workbench app. Its page composes the Console, F
 - Core-backed long jobs should use `MeridianJobs`; this bridge is the existing no-Core fallback, not a second scheduler.
 
 `ParallelShell` tracks per-Activity `ParallelPhone` and `Ears` sessions in `Map<Activity, Session>` so an old `onDestroy()` after Activity recreation never tears down a newer Activity's bridges.
+## Native confirmation on file mutations
+
+- `ParallelPhone` gates `makeDir`, `writeFile`, `removePath`, and `renamePath` (checking both `from` and `to`) with `NativeConfirm.ownPath` and `confirm.ask("file.write", ...)`, returning `{"ok":false,"error":"cancelled"}` when declined.
+- Regression coverage: `node tools/check/test_stations.js front/parallel` (`fileconfirmtest.js`).

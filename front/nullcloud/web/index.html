@@ -1867,12 +1867,12 @@ document.addEventListener("DOMContentLoaded", function () { try { if (window.Mer
 window.ncShared = function (text, subject) {
   const s = String(text || "");
   const m = s.match(/https?:\/\/\S+/);
-  /* Meridian Chat sends "nullcloud:action=<id>" when the user already said what they want. */
+  /* Meridian Chat sends "nullcloud:action=<id>" to preselect the action; incoming notes fill in and select without auto-running. */
   const a = String(subject || "").match(/^nullcloud:action=([a-z0-9]+)$/);
   const action = a && ACTIONS.indexOf(a[1]) >= 0 ? a[1] : null;
   if (action) state.action = action;
   if (!s.trim()) { state.view = "read"; render(); return; }
-  useSource(m && s.trim().length < m[0].length + 40 ? m[0] : s, action);
+  useSource(m && s.trim().length < m[0].length + 40 ? m[0] : s, null);
 };
 window.ncPdfText = function (json) {
   let o = {};

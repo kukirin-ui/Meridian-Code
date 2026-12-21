@@ -35,7 +35,8 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
   ];
   var ME = APPS.filter(function (a) { return a.id === APP; })[0] || APPS[0];
   /* actions the deck never offers by itself: what cannot be undone is pressed where it lives, with its own confirmation */
-  var RISKY = /\b(delete|remove|wipe|erase|reset|uninstall|revoke|flash|format|clear all|forget|send|run|push|publish|sign out|log out|kill|stop all)\b|obriši|izbriši/i;
+  var RISKY = /\b(delete|remove|wipe|erase|reset|uninstall|revoke|flash|format|clear|forget|send|run|push|publish|sign out|log out|kill|stop|start|execute|install|download|upload|save|apply|confirm|submit|reboot|overwrite|share)\b|obriši|izbriši|ukloni|resetiraj|pokreni|instaliraj|preuzmi|spremi|primijeni|potvrdi|očisti|ponovno pokreni|zaustavi|prepiši|podijeli/i;
+  var SECRET_FIELD = /\b(password|passwd|pwd|secret|token|api[\s_-]*key|access[\s_-]*key|private[\s_-]*key|key|pin|otp|passphrase|credential|auth)\b|lozinka|tajna|klju[čc]/i;
 
   function st() { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
   function save(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { } }
@@ -466,9 +467,10 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     return out;
   }
   function press(t) {
+    if (!t || RISKY.test(String(t))) return false;
     var hit = null;
     D.querySelectorAll('button,[role=button],[role=tab],a[href],[data-tab],[data-xopen],[data-nav]').forEach(function (e) { if (!hit && !e.closest("#mdk-orb,.mdk-veil,.mdk-gv") && label(e) === t) hit = e; });
-    if (!hit) return false;
+    if (!hit || RISKY.test(label(hit))) return false;
     try { hit.scrollIntoView({ block: "center", behavior: still() ? "auto" : "smooth" }); } catch (e) { }
     hit.click(); return true;
   }
@@ -1048,16 +1050,21 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     else toast("Asking needs Meridian Core running");
   }
   function goPage(app, page) {
+    if (!page || RISKY.test(String(page))) return false;
     if (app === APP) return press(page);
     if (request(app, { kind: "deck-go", page: String(page).slice(0, 60) })) { var a = byApp(app); if (a) openApp(a); }
     else { var b = byApp(app); if (b) openApp(b); }
+    return true;
   }
   /* a page asked for by another app's Deck: the newest one, once this page is ready */
   function takeGo() {
     var B = W.MeridianBus; if (!B || !B.inbox) return;
     var want = null;
     try { B.inbox("cmd." + APP).forEach(function (e) { if (e && e.data && e.data.kind === "deck-go" && e.data.page) { want = e.data.page; B.take("cmd." + APP, e.key); } }); } catch (e) { }
-    if (want) setTimeout(function () { if (!press(want)) toast("That page is not here: " + want); }, 500);
+    if (want) {
+      if (RISKY.test(String(want))) { toast("That one you press yourself."); return; }
+      setTimeout(function () { if (!press(want)) toast("That page is not here: " + want); }, 500);
+    }
   }
   /* the five apps and this app's own pages, in plain words: a tap goes there */
   function pagesSheet() {
@@ -1145,7 +1152,25 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     });
     return out;
   }
+  function riskyField(f) {
+    var e = f && f.el;
+    if (!e) return false;
+    var type = String((e.getAttribute && e.getAttribute("type")) || e.type || "").toLowerCase();
+    if (type === "password") return true;
+    var ac = String((e.getAttribute && e.getAttribute("autocomplete")) || "").toLowerCase();
+    if (/\b(current-password|new-password|one-time-code)\b/.test(ac)) return true;
+    var meta = [
+      f.label || "",
+      (e.getAttribute && e.getAttribute("placeholder")) || e.placeholder || "",
+      (e.getAttribute && e.getAttribute("name")) || e.name || "",
+      e.id || "",
+      (e.getAttribute && e.getAttribute("aria-label")) || ""
+    ].join(" ");
+    var norm = meta.replace(/[_-]+/g, " ");
+    return RISKY.test(norm) || SECRET_FIELD.test(norm);
+  }
   function setField(f, val) {
+    if (riskyField(f)) return null;
     var e = f.el, v = String(val).trim();
     if (e.type === "checkbox" || e.type === "radio") { var on = !/^(off|no|false|disable|disabled)$/i.test(v); if (e.checked !== on) e.click(); return on ? "on" : "off"; }
     if (e.tagName === "SELECT") {
@@ -1189,6 +1214,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     if ((m = low.match(/^(?:set|change|put|make)\s+(.+?)\s+(?:to|at|on)\s+(.+)$/))) {
       var f = best(m[1], fields(), 0.5);
       if (!f) { reply("I don't see " + m[1] + " on this screen."); return { done: false, what: "set" }; }
+      if (riskyField(f)) { reply("That one you change yourself."); return { done: false, what: "risky" }; }
       var got = setField(f, m[2]);
       if (got == null) { reply("I could not set " + f.label + " to " + m[2] + "."); return { done: false, what: "set" }; }
       close(); reply(f.label + ": " + got + "."); return { done: true, what: "set" };
@@ -1206,7 +1232,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
       if (appHit) {
         var rest = q.replace(new RegExp("\\b" + appHit.name.toLowerCase() + "('s)?\\b"), " ").replace(/\b(in|on|of|app)\b/g, " ").trim();
         if (!rest) { if (appHit.id === APP) reply("You are in " + appHit.name + "."); else { close(); openApp(appHit); reply("Opening " + appHit.name + "."); } return { done: true, what: "app" }; }
-        if (appHit.id !== APP) { close(); goPage(appHit.id, rest.replace(/\b\w/g, function (c) { return c.toUpperCase(); })); reply(appHit.name + ", " + rest + "."); return { done: true, what: "page" }; }
+        if (appHit.id !== APP) { if (RISKY.test(rest)) { reply("That one you press yourself."); return { done: false, what: "risky" }; } close(); goPage(appHit.id, rest.replace(/\b\w/g, function (c) { return c.toUpperCase(); })); reply(appHit.name + ", " + rest + "."); return { done: true, what: "page" }; }
         q = rest;
       }
       var here = best(q, discover(), 0.7);
@@ -1890,7 +1916,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     if (h.id === heardId && h.final) { caption(""); return; }
     heardId = h.id; caption("");
     /* only what was said to her (her name, the sentence after it, push to talk): Core decides, the page obeys */
-    if (h.addressed && h.text && Date.now() - h.at < 8000) { try { if (W.MeridianAurora) MeridianAurora.hear(h.text); else command(h.text); } catch (e) { } }
+    if (h.addressed && h.text && Date.now() - h.at < 8000) { try { if (W.MeridianAurora) MeridianAurora.hear(h.text); else command(h.text, { noAsk: true }); } catch (e) { } }
   }
   /* 3.0.12: f once the page has drawn its first frame and is idle (at most 2 s later): what asks Core waits for the screen */
   function afterPaint(f) {

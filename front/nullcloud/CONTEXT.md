@@ -9,3 +9,9 @@
 - Android bridge callbacks, receiver registrations, HTTP connections and background pool holds must be released with the Activity lifecycle.
 
 DownloadManager model downloads call the shared Net.check policy before a request is enqueued. Page fetches, Studio browser requests and radar jobs use their existing network-gated owners; do not add a direct HTTP path here.
+
+## Native confirmation lifecycle and incoming shares
+
+- `NcBridge` exposes `confirm()` and `NullShell.pause()` clears `NativeConfirm` on Activity backgrounding.
+- `window.ncShared` prefills `state.src` and preselects `state.action` from `subject="nullcloud:action=<id>"` without auto-running `runAction`.
+- Regression coverage: `node tools/check/test_stations.js front/nullcloud` (`securityguardtest.js`).

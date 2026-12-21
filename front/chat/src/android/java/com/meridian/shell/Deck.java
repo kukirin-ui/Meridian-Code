@@ -69,7 +69,10 @@ public final class Deck implements AutoCloseable {
 
     /* phone/files */
     @JavascriptInterface public String entries(String p) { return files.entries(p); }
-    @JavascriptInterface public String makeDir(String p) { return files.makeDir(p); }
+    @JavascriptInterface public String makeDir(String p) {
+        if (!NativeConfirm.ownPath(p) && !confirm.ask("file.write", "Create folder?", p)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        return files.makeDir(p);
+    }
     @JavascriptInterface public String readFile(String p) { return files.readFile(p); }
     @JavascriptInterface public String writeFile(String p, String text) {
         if (!NativeConfirm.ownPath(p) && !confirm.ask("file.write", "Write file?", p)) return "{\"ok\":false,\"error\":\"cancelled\"}";

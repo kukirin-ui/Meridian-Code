@@ -63,3 +63,8 @@ only then, so at the first screen Android shows its own back-to-home preview.
 - `Page.call` checks liveness before queueing work to the UI thread and checks again immediately before `evaluateJavascript`, so a callback queued before `onDestroy` is discarded.
 - `MainActivity.onDestroy` closes Page, tears down app-specific bridges, nulls `web`, stops loading, detaches the `WebView` from its parent `ViewGroup`, and calls `destroy()`.
 - Regression source contract: `node tools/check/test_stations.js front/shell` (`page-lifecycle-test.js`).
+
+## Command Deck security blocks
+
+- `meridian-deck.js` guards `setField` (blocks `type="password"`, secret/token/key fields, and `RISKY`-labeled inputs), `press` / `goPage` / `takeGo` (blocks cross-app `deck-go` from clicking `RISKY` controls), expands `RISKY` across English and Croatian mutating verbs while keeping navigation/read labels unblocked, and passes `{ noAsk: true }` in `heardWatch` when `MeridianAurora` is absent.
+- Regression coverage: `node tools/check/test_stations.js front/shell` (`deckriskytest.js`).

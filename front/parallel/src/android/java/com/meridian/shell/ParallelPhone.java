@@ -161,11 +161,23 @@ public final class ParallelPhone {
     @JavascriptInterface public String bond() { return termux.bond(); }
 
     @JavascriptInterface public String entries(String p) { return files.entries(p); }
-    @JavascriptInterface public String makeDir(String p) { return files.makeDir(p); }
+    @JavascriptInterface public String makeDir(String p) {
+        if (!NativeConfirm.ownPath(p) && !confirm.ask("file.write", "Create folder?", p)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        return files.makeDir(p);
+    }
     @JavascriptInterface public String readFile(String p) { return files.readFile(p); }
-    @JavascriptInterface public String writeFile(String p, String text) { return files.writeFile(p, text); }
-    @JavascriptInterface public String removePath(String p) { return files.removePath(p); }
-    @JavascriptInterface public String renamePath(String from, String to) { return files.renamePath(from, to); }
+    @JavascriptInterface public String writeFile(String p, String text) {
+        if (!NativeConfirm.ownPath(p) && !confirm.ask("file.write", "Write file?", p)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        return files.writeFile(p, text);
+    }
+    @JavascriptInterface public String removePath(String p) {
+        if (!NativeConfirm.ownPath(p) && !confirm.ask("file.write", "Remove path?", p)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        return files.removePath(p);
+    }
+    @JavascriptInterface public String renamePath(String from, String to) {
+        if ((!NativeConfirm.ownPath(from) || !NativeConfirm.ownPath(to)) && !confirm.ask("file.write", "Rename path?", from + " -> " + to)) return "{\"ok\":false,\"error\":\"cancelled\"}";
+        return files.renamePath(from, to);
+    }
 
     @JavascriptInterface public boolean appInstalled(String pkg) { return apps.appInstalled(pkg); }
     @JavascriptInterface public void open(String url) { apps.open(url); }

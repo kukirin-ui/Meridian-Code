@@ -55,7 +55,10 @@ public final class NullShell implements ShellApp {
     }
 
     public void resume(Activity act, WebView web) { }
-    public void pause(Activity act, WebView web) { }
+    public void pause(Activity act, WebView web) {
+        Session s = session(act);
+        if (s != null && s.bridge.confirm() != null) s.bridge.confirm().clear();
+    }
 
     public void destroy(Activity act, WebView web) {
         Session s;

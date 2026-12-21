@@ -43,6 +43,8 @@ public final class NcBridge {
 
     final Activity a;
     final NativeConfirm confirm;
+    /** the app's one native confirm; NullShell clears the 10-minute allow when the app goes to the background */
+    public NativeConfirm confirm() { return confirm; }
     final Page page;
     final Tasks.Pool pool;
     final Map<String, HttpURLConnection> live = new HashMap<String, HttpURLConnection>();
