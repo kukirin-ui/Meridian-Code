@@ -16,3 +16,5 @@ Meridian Parallel is the Android workbench app. Its page composes the Console, F
 - `ParallelPhone` exposes `startOwnedJob`, `jobStatusOwned` and `cancelOwnedJob` for embedded stations that need the existing one-slot Termux fallback.
 - These methods delegate to `phone/termux-jobs` and require both a validated owner key and the current generation id. A stale page cannot cancel another station's job.
 - Core-backed long jobs should use `MeridianJobs`; this bridge is the existing no-Core fallback, not a second scheduler.
+
+`ParallelShell` tracks per-Activity `ParallelPhone` and `Ears` sessions in `Map<Activity, Session>` so an old `onDestroy()` after Activity recreation never tears down a newer Activity's bridges.

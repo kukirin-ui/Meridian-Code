@@ -168,6 +168,14 @@ public class MainActivity extends Activity {
         if (notice != null) notice.close();
         try { if (net != null) ((ConnectivityManager) getSystemService("connectivity")).unregisterNetworkCallback(net); } catch (Exception e) { }
         if (app != null) app.destroy(this, web);
+        WebView doomed = web;
+        web = null; /* callbacks posted after this point must not target the old renderer */
+        if (doomed != null) {
+            doomed.stopLoading();
+            android.view.ViewParent parent = doomed.getParent();
+            if (parent instanceof android.view.ViewGroup) ((android.view.ViewGroup) parent).removeView(doomed);
+            doomed.destroy();
+        }
         super.onDestroy();
     }
 

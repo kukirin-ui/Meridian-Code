@@ -9,7 +9,7 @@ Meridian Gaming is the gaming dashboard loaded from `front/gaming/web/index.html
 
 ## Android behavior
 
-- `GamingShell` attaches `GamingPhone` and `GameScan` to the shared WebView.
+- `GamingShell` tracks per-Activity `GamingPhone` sessions in `Map<Activity, Session>` (preventing recreate races) and is the single authoritative owner attaching `GameScan` as `window.MeridianGames`.
 - `GameScan` lists launcher-visible activities and labels Android's game category/flag when package metadata provides it. This is not a complete list of every installed package or proof that an app is currently running.
 - The standalone watcher uses `UsageStatsManager` activity events. It rebuilds active activity state on startup, then consumes incremental events; a resumed activity remains active until its matching pause/stop event rather than expiring after 60 seconds. A null UsageStats result is treated as unknown, not as evidence that no game is active. Usage Access is required. Device-shutdown events clear all reconstructed activities so stale pre-reboot foreground state cannot survive a reboot.
 - A profile package is marked current only after its apply pass succeeds; transient apply failures remain eligible for the next polling retry. The watcher stops rescheduling its poll after the watch preference is disabled.

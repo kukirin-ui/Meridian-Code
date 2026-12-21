@@ -4,6 +4,7 @@ import android.app.Application;
 import android.content.Context;
 
 import com.meridian.core.auralis.Auralis;
+import com.meridian.core.auralis.AuralisKeep;
 import com.meridian.core.care.Caretaker;
 import com.meridian.core.care.Maintenance;
 import com.meridian.core.constitution.ConstitutionApi;
@@ -22,6 +23,7 @@ import com.meridian.core.mirror.MirrorApi;
 import com.meridian.core.peer.PeerApi;
 import com.meridian.core.reasoner.ReasonApi;
 import com.meridian.core.refresh.Refresh;
+import com.meridian.core.refresh.RefreshReceiver;
 import com.meridian.core.settings.SettingsApi;
 import com.meridian.core.setup.MeridianSetup;
 import com.meridian.core.survival.Survival;
@@ -194,6 +196,7 @@ public final class CoreApp extends Application {
                     x.from == null ? null : x.from.word(), x.to == null ? "gone" : x.to.word(), x.words, null);
         });
         Refresh.after(MeridianSetup::check);
+        step("RefreshReceiver.onBoot", () -> RefreshReceiver.onBoot((c, why) -> AuralisKeep.resume(c, false, why)));
 
         /* cap.now (MeridianCap in every app): whether Core's helper runs, and whether as root (HelperMode, chosen once when
            Core starts). Written now and on every helper state change; this is Elevation's one state listener. */

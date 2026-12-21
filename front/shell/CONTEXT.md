@@ -61,5 +61,5 @@ only then, so at the first screen Android shows its own back-to-home preview.
 
 - `Page` is the shared event/script bridge. It rejects callbacks once its Activity is finishing/destroyed or the owner has closed it.
 - `Page.call` checks liveness before queueing work to the UI thread and checks again immediately before `evaluateJavascript`, so a callback queued before `onDestroy` is discarded.
-- `MainActivity.onDestroy` closes Page before tearing down app-specific bridges.
+- `MainActivity.onDestroy` closes Page, tears down app-specific bridges, nulls `web`, stops loading, detaches the `WebView` from its parent `ViewGroup`, and calls `destroy()`.
 - Regression source contract: `node tools/check/test_stations.js front/shell` (`page-lifecycle-test.js`).

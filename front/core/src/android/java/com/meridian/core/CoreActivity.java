@@ -229,7 +229,19 @@ public class CoreActivity extends Activity {
         if (notice != null) notice.shown(true);
         if (web != null) SystemBars.attach(this, web);
         queueMaintenance();   /* at most every 5 minutes, by its own rule */
+        queueAuroraResume();   /* Core is in front: bring Aurora's ears back if she was listening before */
         com.meridian.port.TermuxInstall.resumed(this, true);   /* Android's waiting install screen opens again when it must */
+    }
+
+    private void queueAuroraResume() {
+        try {
+            auroraState.execute(() -> {
+                try { com.meridian.core.auralis.Auralis.handle(getApplicationContext(), "resume", "{}", "core"); }
+                catch (Throwable failure) { Log.w("front.core", "Aurora ear recovery on resume failed", failure); }
+            });
+        } catch (RejectedExecutionException full) {
+            Log.w("front.core", "Aurora ear recovery was deferred because Core's Aurora lane is full", full);
+        }
     }
 
     private void reconcileHardOfflineOff() {

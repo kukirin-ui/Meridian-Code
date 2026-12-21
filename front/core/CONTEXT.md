@@ -55,3 +55,5 @@ The Knowledge tab's Mind statistics, trust counts, upkeep look and fix-library s
 Aurora's state is also asynchronous: the local Rust learner may need to be opened when Aurora's service is not running. Core uses `aurora.state` on its own executor; page redraws must not call the state operation synchronously.
 
 The Apps page reads the family roster asynchronously. Roster construction checks each family package, reads shared check-ins/crash records and may append ledger transitions; Core runs it on its dedicated roster-state executor. Do not call `roster` synchronously from a page redraw.
+
+Aurora ear recovery is wired at both lifecycle points: `CoreApp.wire` registers `RefreshReceiver.onBoot((c, why) -> AuralisKeep.resume(c, false, why))` for `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED` (background-safe, posting the quiet tap-to-resume notice rather than starting a microphone service from the background), and `CoreActivity.onResume` queues `Auralis.handle(getApplicationContext(), "resume", "{}", "core")` on its `auroraState` executor.

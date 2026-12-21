@@ -95,3 +95,5 @@ Fix my code (opens Parallel at the Fixer through `MeridianPhone.openScreen`), Ho
   gradient, which the measure could not read as a background.
 
 Native network paths in Deck (PageReader, WebGet, OpenRouter catalog) call the shared Net.check gate. HfBridge receives the same gate from ChatShell. Direct Agent completions use ChatClient with the same network gate and the shared OnlinePolicy; no alternate network-policy path is permitted.
+
+`ChatShell` tracks per-Activity bridge sessions in `Map<Activity, Session>` so an old `onDestroy()` after Activity recreation never tears down a newer Activity's bridges or clears a newer Activity's `AgentPhone.host`.
