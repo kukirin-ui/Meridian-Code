@@ -26,7 +26,13 @@ git_put() {   # git_put <file in the site> <new content> <message>
   git -C "$G" pull -q --ff-only origin "$SITE_BRANCH" || return 1
   cp "$2" "$G/$1" && git -C "$G" add "$1" || return 1
   git -C "$G" diff --cached --quiet && return 0
-  git -C "$G" commit -q -m "$3" && git -C "$G" push -q origin "HEAD:$SITE_BRANCH"
+  # the commit's author: Meridian-Code's own, else the GitHub account gh is signed in as (a fresh clone in Termux has no
+  # name or e-mail, and git then refused the commit: 4.0.6's home page was not updated); the push signs in through gh
+  GN=$(git -C "$ROOT" config user.name 2>/dev/null || gh api user --jq '.name // .login' 2>/dev/null)
+  GE=$(git -C "$ROOT" config user.email 2>/dev/null || gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"' 2>/dev/null)
+  [ -n "$GN" ] && [ -n "$GE" ] || { echo "git_put: no author name or e-mail (git config user.name / user.email, or gh auth login)" >&2; return 1; }
+  git -C "$G" -c user.name="$GN" -c user.email="$GE" commit -q -m "$3" \
+    && git -C "$G" -c credential.helper= -c credential.helper='!gh auth git-credential' push -q origin "HEAD:$SITE_BRANCH"
 }
 META="$TMP/meta.json"
 CONTENT="$TMP/page.b64"
