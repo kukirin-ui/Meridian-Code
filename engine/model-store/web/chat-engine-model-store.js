@@ -25,18 +25,47 @@ function hfScript(f) {
   return "mkdir -p " + sq(hfDir()) + " ~/.meridian\ncat > ~/.meridian/hf-dl.sh <<'MFEOF'\ncd " + sq(hfDir()) + " || exit 1\n" + lines.join("\n") + "\necho DONE\nMFEOF\n"
     + "nohup sh ~/.meridian/hf-dl.sh > ~/.meridian/hf-dl.log 2>&1 &\necho STARTED";
 }
+/* how much of a download has come: every part's file, finished or still .part, against the size Hugging Face gave */
+function hfSizeCmd(d) {
+  const names = (d.parts && d.parts.length ? d.parts : [d.file]).map(function (n) { return sq(n) + " " + sq(n + ".part"); }).join(" ");
+  return "cd " + sq(hfDir()) + " 2>/dev/null; s=0; for f in " + names + "; do [ -f \"$f\" ] && s=$((s+$(stat -c %s \"$f\" 2>/dev/null || echo 0))); done; echo SIZE $s";
+}
+function hfWords(got, total) {
+  const gb = function (b) { return b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : (b / 1048576).toFixed(1) + " MB"; };
+  if (!total) return gb(got);
+  return gb(got).replace(/ [MG]B$/, "") + " / " + gb(total) + " \u00b7 " + Math.min(100, Math.floor(got * 100 / total)) + " %";
+}
+/* the download on the work steps (front/steps): the pill and the thin bar along the top show how far it is, in every page
+   of Chat, and Chat looks every 4 s by itself until it is done or stopped (owner, 2026-12-21: nothing showed it) */
+let hfRun = null, hfStep = "", hfTimer = null;
+function hfWatch() {
+  const d = X.mesh.hfdl;
+  if (!d) { if (hfTimer) { hfTimer.stop(); hfTimer = null; } return; }
+  const sheet = MeridianPage.need("steps.sheet");   /* front/steps hands its sheet in (kernel/page) */
+  if (!hfRun && sheet) { hfRun = sheet.begin("Models", "Download " + d.name); hfStep = hfRun.step("download", d.name, "into " + hfDir().replace(TERMUX_HOME, "~")); }
+  if (!hfTimer && window.MeridianClock) hfTimer = MeridianClock.every(4, hfCheck, { name: "chat.hf-download" });
+}
+function hfFinish(ok, words) {
+  if (hfRun) { hfRun.done(hfStep, ok, words); hfRun.end(ok, words); }
+  hfRun = null; hfStep = "";
+  if (hfTimer) { hfTimer.stop(); hfTimer = null; }
+}
 function hfCheck() {
-  const d = X.mesh.hfdl; if (!d) return;
-  termuxRun("tail -c 400 ~/.meridian/hf-dl.log 2>/dev/null | tr '\\r' '\\n' | grep -v '^\\s*$' | tail -n 2", 60).then(function (r) {
-    const out = String(r.out || "");
+  const d = X.mesh.hfdl; if (!d) { hfFinish(false, "Forgotten"); return; }
+  termuxRun("tail -c 400 ~/.meridian/hf-dl.log 2>/dev/null | tr '\\r' '\\n' | grep -v '^\\s*$' | tail -n 2; " + hfSizeCmd(d), 60).then(function (r) {
+    const out = String(r.out || ""), size = Number((out.match(/SIZE (\d+)/) || [])[1] || 0), log = out.replace(/SIZE \d+\s*$/, "").trim();
     let done = "";
-    if (/\bDONE\b/.test(out)) { X.mesh.hfdl = null; const path = hfDir() + "/" + d.file; if (!meshModels().some(function (m) { return meshPath(m.file) === path; })) chatFire("model-file", { path: path, mmproj: "", bytes: d.bytes }); done = "Downloaded and added: " + d.name; }
-    else if (/\bFAIL\b/.test(out)) { d.msg = "The download stopped: " + out.split("\n").pop().slice(0, 120); }
-    else d.msg = out.trim() ? "Still downloading: " + out.trim().split("\n").pop().replace(/\s+/g, " ").slice(0, 80) : "Still downloading.";
+    if (/\bDONE\b/.test(log)) { X.mesh.hfdl = null; const path = hfDir() + "/" + d.file; if (!meshModels().some(function (m) { return meshPath(m.file) === path; })) chatFire("model-file", { path: path, mmproj: "", bytes: d.bytes }); done = "Downloaded and added: " + d.name; hfFinish(true, done); }
+    else if (/\bFAIL\b/.test(log)) { d.msg = "The download stopped: " + log.split("\n").pop().slice(0, 120); hfFinish(false, d.msg); }
+    else {
+      d.got = size; d.msg = "Downloading: " + hfWords(size, d.bytes);
+      if (hfRun) hfRun.progress(hfStep, hfWords(size, d.bytes), d.bytes ? Math.min(1, size / d.bytes) : null);
+    }
     saveX(); paint(); if (done) toast(done);
   });
 }
 function hfBody() {
+  hfWatch();   /* a download started before Chat was closed goes on showing when Chat opens again */
   const vpnTxt = cfg.vpnOnly ? " VPN-only is on: the search needs an active VPN." : "";
   let h = (MeridianPage.need("shell.links") ? '<p class="x-sec2">Browse</p>' + MeridianPage.need("shell.links").row("models") : '') + '<p class="x-sec2">Get a model from Hugging Face</p>'
     + '<p class="x-muted">Search here, pick a file, it downloads straight into ' + esc(hfDir().replace(TERMUX_HOME, "~")) + ' and joins your list. A huggingface.co link pasted in the box works too.' + esc(vpnTxt) + '</p>'
@@ -87,7 +116,7 @@ function wireHf() {
   const q = $("hf-q"); if (q) q.onkeydown = function (e) { if (e.key === "Enter") go(); };
   on("hfback", function () { hfUi.files = null; hfUi.repo = ""; paint(); });
   on("hfcheck", hfCheck);
-  on("hfclear", function () { X.mesh.hfdl = null; saveX(); paint(); });
+  on("hfclear", function () { X.mesh.hfdl = null; hfFinish(false, "Forgotten"); saveX(); paint(); });
   document.querySelectorAll("[data-hfrepo]").forEach(function (b) { b.onclick = function () { const r = hfUi.repos[Number(b.getAttribute("data-hfrepo"))]; if (!r) return; hfUi.busy = true; hfUi.msg = "Loading files…"; paint(); try { MeridianPhone.hfFiles(r.id, vpn); } catch (e) { hfUi.busy = false; } }; });
   document.querySelectorAll("[data-hfcopy]").forEach(function (b) { b.onclick = function () { const f = hfUi.files[Number(b.getAttribute("data-hfcopy"))]; if (!f) return; const cmd = hfCmd(f); try { MeridianPhone.clip(cmd); toast("Copied. Paste it in Termux, then tap Find models."); } catch (e) { toast(cmd); } }; });
   document.querySelectorAll("[data-hfget]").forEach(function (b) { b.onclick = function () {
@@ -95,7 +124,8 @@ function wireHf() {
     const off = window.MeridianOffline ? MeridianOffline("https://huggingface.co/") : ""; if (off) { toast(off); return; }
     termuxRun(hfScript(f), 60, 0, false, "download").then(function (r) {
       if (!/STARTED/.test(String(r.out || ""))) { toast(String(r.out || "Termux did not start the download").split("\n")[0]); return; }
-      X.mesh.hfdl = { name: f.name, file: String(f.path).replace(/^.*\//, ""), bytes: f.bytes || 0, msg: "" }; saveX();
+      X.mesh.hfdl = { name: f.name, file: String(f.path).replace(/^.*\//, ""), parts: hfParts(f.path).map(function (p) { return p.replace(/^.*\//, ""); }), bytes: f.bytes || 0, msg: "" }; saveX();
+      hfWatch();
       paint(); toast("Downloading " + f.name + " in Termux");
     });
   }; });
@@ -114,3 +144,6 @@ function xferRow(m, i) {
     + (x.msg ? '<p class="x-muted">' + esc(x.msg) + '</p>' : "")
     + '<div class="x-btns"><button type="button" class="x-btn" id="xmxgo">' + esc(mv ? "Move here" : "Copy here") + '</button><button type="button" class="x-btn ghost" id="xmxno">' + esc("Cancel") + '</button></div></div>';
 }
+
+/* a download started before Chat was closed shows again as soon as Chat opens (the store sheet need not be open) */
+document.addEventListener("DOMContentLoaded", function () { try { hfWatch(); } catch (e) { } });

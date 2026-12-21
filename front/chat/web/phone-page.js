@@ -385,7 +385,7 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
     pg.timer = window.MeridianClock.every(2, tick, { name: "chat.phone" });
     Array.prototype.forEach.call(document.querySelectorAll("[data-pglive]"), function (el) { el.onchange = function () { X.liveRead = el.value; saveX(); liveTick(); }; });
     var q = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
-    q("[data-pgsec]").forEach(function (b) { b.onclick = function () { X.tweaksSec = b.getAttribute("data-pgsec"); pg.fp = ""; saveX(); paint(); var sh = document.querySelector(".x-sheet.pg"); if (sh) sh.scrollTop = 0; var on = document.querySelector('[data-pgsec].on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "center" }); }; });
+    q("[data-pgsec]").forEach(function (b) { b.onclick = function () { X.tweaksSec = b.getAttribute("data-pgsec"); pg.fp = ""; saveX(); paint(); var sh = document.querySelector(".x-sheet.pg"); if (sh) sh.scrollTop = 0; }; });
     if (window.MeridianAutoTune && sec() === "auto") MeridianAutoTune.wire(paint, llamaModel());
     if (window.MeridianLlama && sec() === "llama") MeridianLlama.wire();
     if (window.MeridianMoE && sec() === "pipe") MeridianMoE.wire(paint);

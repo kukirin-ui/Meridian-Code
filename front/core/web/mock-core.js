@@ -155,6 +155,7 @@
         { title: "Termux is ready", state: "done", words: "Termux and Termux:API are installed." }];
       mockTx.n = Math.min(all.length, mockTx.n + 3);
       r = { ok: true, running: mockTx.n < all.length, result: mockTx.n < all.length ? "" : "ready", steps: all.slice(0, mockTx.n), termux: false, api: false, canInstall: true, waiting: false, offerOpen: false, remove: [] };
+      if (qv("termux") === "installed") { r.termux = true; r.api = true; r.running = false; r.result = "ready"; }
       /* ?termux=shared: Android refused Termux because Termux:Boot from F-Droid is still installed */
       if (qv("termux") === "shared") r = { ok: true, running: false, result: "failed: Android did not install Termux: Termux:Boot is still installed from another source (F-Droid or the Play Store), and Termux and its add-ons must all come from one place. Remove it with the button below, then tap Set up Termux again.",
         steps: [{ title: "Termux: install", state: "failed", words: "Android did not install Termux: Termux:Boot is still installed from another source." }], termux: false, api: false, canInstall: true, waiting: false, offerOpen: false, remove: [{ pkg: "com.termux.boot", name: "Termux:Boot" }] };
@@ -266,6 +267,8 @@
       if (method === "elev.state" || method === "gov.state" || method === "board.state" || /^mode\./.test(method)) r = JSON.parse(call(method, argsJson));
       else if (method === "health.state") r = health();
       /* ?termux=refuses: Termux as it comes, refusing commands from apps (MeridianSetup.connectionCheck's answer then) */
+      /* ?termux=installed: Termux and Termux:API installed and linked; the connection check answers connected */
+      else if (method === "termux.connect" && qv("termux") === "installed") r = { ok: true, connected: true };
       else if (method === "termux.connect" && qv("termux") === "refuses") r = { ok: false, connected: false, external: true, why: "Termux refuses commands from other apps until it is linked once. Tap Connect Termux: Core copies the line and opens Termux; tap, Paste, Enter, and Termux brings you back.", copy: TERMUX_LINE };
       else if (method === "health.repair" && String(a.id).indexOf("index:") === 0) r = { ok: true, outcome: "UNRESOLVED", note: "building the index for embeddinggemma-300M-Q8_0.gguf" };
       else if (method === "health.repair") {

@@ -8,8 +8,9 @@
    window.MeridianSteps
      begin(engine, title) -> run         a run starts; run.step(kind, title, detail) -> id, run.done(id, ok, detail),
                                          run.note(title, detail, ok) (an instant step), run.end(ok, summary), run.id,
-                                         run.progress(id, words) (a running step's live words: "7.1 / 112.0 MB · 6 %",
-                                         shown on the pill, never kept in its detail)
+                                         run.progress(id, words[, fraction]) (a running step's live words: "7.1 / 112.0 MB
+                                         · 6 %", shown on the pill, never kept in its detail; the fraction, or the "N %" in
+                                         the words, fills the thin bar along the top of every app while it runs)
      current()                            the run that is working when exactly one is; null otherwise (Jobs uses it)
      runs()                               the last runs, newest first (copies)
      open(runId?) / close()               the sheet (the newest run when no id)
@@ -39,6 +40,7 @@
   var MAX_RUNS = 12, MAX_STEPS = 400, LINGER = 30000, STALE = 10 * 60000;
   var listeners = [], extraPart = null;
   function tell(what, r) { listeners.slice().forEach(function (f) { try { f(what, r ? copy(r) : null); } catch (e) { } }); }
+  var barEl = null, barFill = null;
   var runs = [], seq = 0, openId = "", pillEl = null, sheetEl = null, styled = false, tick = 0, paintT = 0, expanded = {}, flows = {}, flowView = null, flowRun = "", flowSig = "";
 
   function now() { return Date.now(); }
@@ -105,10 +107,13 @@
         changed(); notice();
       },
       note: function (title, detail, ok, kind) { var id = h.step(kind || "note", title, detail); h.done(id, ok); return id; },
-      progress: function (id, words) {
+      progress: function (id, words, fraction) {
         var s = find(r, id); if (!s || s.end) return;
-        var w = str(words, 80); if (w === s.live) return;
-        s.live = w; changed();
+        var w = str(words, 80), m = /(\d+(?:\.\d+)?)\s*%/.exec(w);
+        var f = typeof fraction === "number" && isFinite(fraction) ? fraction : m ? Number(m[1]) / 100 : null;
+        f = f === null ? null : Math.max(0, Math.min(1, f));
+        if (w === s.live && f === s.frac) return;
+        s.live = w; s.frac = f; changed();
       },
       end: function (ok, summary) {
         if (r.end) return;
@@ -246,6 +251,9 @@
     + ".mst-pill.working::before{left:0;background:linear-gradient(90deg,transparent 40%,var(--st-l) 70%,transparent 70.6%,transparent 72%,var(--st-l) 72%,var(--st-l) 82%,transparent 82.6%,transparent 84%,var(--st-l) 84%,transparent 96%)}"
     + ".mst-pill.working::after{left:50%;animation-name:ml-out-r;background:linear-gradient(270deg,transparent 40%,var(--st-l) 70%,transparent 70.6%,transparent 72%,var(--st-l) 72%,var(--st-l) 82%,transparent 82.6%,transparent 84%,var(--st-l) 84%,transparent 96%)}"
     + ".mst-pill span i{font-style:normal;color:var(--st-fg);font-variant-numeric:tabular-nums}"
+    + ".mst-bar{position:fixed;left:0;right:0;top:0;height:3px;z-index:2147482600;background:color-mix(in srgb,var(--st-a) 14%,transparent);cursor:pointer}"
+    + ".mst-bar i{display:block;height:100%;transform-origin:0 50%;transform:scaleX(0);transition:transform .45s ease-out;"
+    + "background:linear-gradient(90deg,color-mix(in srgb,var(--st-a) 55%,transparent),var(--st-a));box-shadow:0 0 6px var(--st-a)}"
     + ".mst-veil{position:fixed;inset:0;z-index:2147482700;background:rgba(0,0,0,.45)}"
     + ".mst-sheet{position:fixed;left:0;right:0;bottom:0;z-index:2147482701;max-height:82vh;display:flex;flex-direction:column;background:var(--st-bg);border:1px solid var(--st-line2);border-bottom:0;border-radius:22px 22px 0 0;"
     + "box-shadow:0 -12px 40px rgba(0,0,0,.5);padding:8px 16px calc(14px + env(safe-area-inset-bottom,0px));animation:mstu .22s ease-out}"
@@ -281,6 +289,24 @@
     var r = runs.filter(live)[0] || newest();
     return r && (live(r) || (r.end && now() - r.end < LINGER) || (!r.end && !live(r) && now() - r.last < STALE + LINGER)) ? r : null;
   }
+  /* the thin bar along the top of the app while a running step says how far it is (a download, an install): what is
+     going on and how much is done, visible on every page, in every app (owner, 2026-12-21). It moves by transform only. */
+  function paintBar() {
+    var live = null;
+    runs.forEach(function (x) { if (x.end) return; x.steps.forEach(function (st) { if (!st.end && typeof st.frac === "number") live = { r: x, s: st }; }); });
+    if (!live) { if (barEl) { barEl.remove(); barEl = null; barFill = null; } return; }
+    if (!barEl) {
+      barEl = D.createElement("div"); barEl.className = "mst mst-bar"; barEl.setAttribute("role", "progressbar");
+      barEl.setAttribute("aria-valuemin", "0"); barEl.setAttribute("aria-valuemax", "100");
+      barFill = D.createElement("i"); barEl.appendChild(barFill); barEl.addEventListener("click", function () { open(barEl.getAttribute("data-run")); });
+      D.body.appendChild(barEl);
+    }
+    var pct = Math.round(live.s.frac * 100);
+    barEl.setAttribute("data-run", live.r.id);
+    barEl.setAttribute("aria-valuenow", String(pct));
+    barEl.setAttribute("aria-label", live.s.title + ": " + (live.s.live || pct + " %"));
+    if (barFill) barFill.style.transform = "scaleX(" + live.s.frac.toFixed(3) + ")";
+  }
   function paint() {
     paintT = 0;
     if (!D || !D.body) return;
@@ -298,6 +324,7 @@
       var says = st === "working" && last ? esc(last.title) + (last.live && !last.end ? " · <i>" + esc(last.live) + "</i>" : "") : esc(st + " · " + r.steps.length + (r.steps.length === 1 ? " step" : " steps"));
       pillEl.innerHTML = '<i class="mst-dot"></i><b>' + esc(r.engine) + "</b><span>" + says + "</span>";
     } else if (pillEl) { pillEl.remove(); pillEl = null; }
+    paintBar();
     if (sheetEl) {
       var cur = byId(openId) || newest(), body = sheetEl.querySelector(".mst-body"), keep = body ? body.scrollTop : 0, atEnd = body && body.scrollTop + body.clientHeight >= body.scrollHeight - 8;
       sheetEl.querySelector("h3").textContent = cur ? cur.engine : "Meridian now";

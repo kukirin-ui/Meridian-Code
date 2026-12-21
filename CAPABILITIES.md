@@ -136,7 +136,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 ## Parallel
 
 - **One workbench**: The Fixer, the Coder, Labs, Media and the Forge in one app. (`front/parallel`)
-- **See the work happen**: Every engine's run is drawn live, step by step: green for what passed, red for what failed. One sheet in every app holds the runs and the family's log below them; a finished run can be removed, a failed one is written to the log, and the edge tab is grey when idle, the accent while work runs, amber or red on a warning or error. (`front/steps`, `front/shell`)
+- **See the work happen**: Every engine's run is drawn live, step by step: green for what passed, red for what failed. One sheet in every app holds the runs and the family's log below them; a finished run can be removed, a failed one is written to the log, and the edge tab is grey when idle, the accent while work runs, amber or red on a warning or error. Work that knows how far it is, such as a model download, also draws a thin bar along the top of the screen with what it is and the percent; a tap opens its run. (`front/steps`, `front/shell`)
 - **Debugger and traces**: A debugger engine, and training traces for the owner's models (off by default). (`fixer/trace-debug`)
 - **Workspaces**: The world you work in changes what you edit, never where requests go. (`front/workspace-selector`)
 - **Sandbox**: Generated programs run in Termux, queued by memory, with every run recorded. (`fixer/sandbox`)

@@ -808,7 +808,7 @@
         },
         {
           "name": "See the work happen",
-          "what": "Every engine's run is drawn live, step by step: green for what passed, red for what failed. One sheet in every app holds the runs and the family's log below them; a finished run can be removed, a failed one is written to the log, and the edge tab is grey when idle, the accent while work runs, amber or red on a warning or error.",
+          "what": "Every engine's run is drawn live, step by step: green for what passed, red for what failed. One sheet in every app holds the runs and the family's log below them; a finished run can be removed, a failed one is written to the log, and the edge tab is grey when idle, the accent while work runs, amber or red on a warning or error. Work that knows how far it is, such as a model download, also draws a thin bar along the top of the screen with what it is and the percent; a tap opens its run.",
           "stations": [
             "front/steps",
             "front/shell"

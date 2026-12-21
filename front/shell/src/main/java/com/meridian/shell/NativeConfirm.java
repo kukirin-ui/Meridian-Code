@@ -49,6 +49,7 @@ public final class NativeConfirm {
         Verdict(Decision d, String scope, String why) { this.decision = d; this.scope = scope; this.why = why; }
         @Override public String toString() { return decision + (scope.isEmpty() ? "" : " " + scope) + (why.isEmpty() ? "" : ": " + why); }
     }
+    public static final String CONNECTION_CHECK = "echo MERIDIAN_TERMUX_OK";
     static Verdict allow(String why) { return new Verdict(Decision.ALLOW, "", why); }
     static Verdict deny(String why) { return new Verdict(Decision.DENY, "", why); }
     static Verdict confirm(String scope, String why) { return new Verdict(Decision.CONFIRM, scope, why); }
@@ -173,6 +174,10 @@ public final class NativeConfirm {
      */
     public Verdict job(String cmd) {
         if (cmd == null || cmd.trim().isEmpty() || cmd.length() > 200_000 || cmd.indexOf('\0') >= 0) return deny("an empty or oversized command");
+        /* the connection check every app sends (mshell.js): one fixed echo that reads and changes nothing. Asking for it put
+           "Run in Termux? echo MERIDIAN_TERMUX_OK" in front of the owner and left the status on "checking" until he
+           answered (2026-12-21). Only this exact line passes; anything around it is judged as below. */
+        if (CONNECTION_CHECK.equals(cmd.trim())) return allow("the connection check");
         if (!runOn()) return confirm("termux.job", "no granted run");
         for (String line : cmd.split("\n")) {
             String l = line.trim();

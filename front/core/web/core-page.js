@@ -1082,10 +1082,18 @@
         var label = it.words || it.id;
         var state = it.state || "unknown";
         var acts = it.id === "termuxperm" ? '<button type="button" class="tw-b pri" data-permit="1">Allow</button>' : "";
-        return TW().row(label, state, acts);
+        /* a part that is in place is a state, not something to tap (owner, 2026-12-21): it says so in words */
+        return TW().row(label, state === "ok" ? "\u2713 In place \u00b7 nothing to do" : state, acts);
       }).join(""));
     }
-    h += box("Connection capabilities", kv([["Termux app", lines.some(function (it) { return it.id === "termux"; }) ? "Installed" : "Not confirmed"], ["Termux:API", lines.some(function (it) { return it.id === "termux:api"; }) ? "Inventory available" : "Not confirmed"], ["Core job worker", "Available"], ["ADB wireless debugging", "Separate · Security"]]));
+    /* what is really there: Android's own answer (termux.install.state) and the connection check above, never Setup's
+       inventory rows, which said "Not confirmed" next to CONNECTED (owner, 2026-12-21) */
+    var inst = call("termux.install.state", {}) || {};
+    h += box("Connection capabilities", kv([
+      ["Termux app", termuxConnected === true ? "Connected" : inst.termux ? "Installed" : inst.ok ? "Not installed" : "Unknown"],
+      ["Termux:API", inst.api ? "Installed" : inst.ok ? "Not installed" : "Unknown"],
+      ["Core job worker", termuxConnected === true ? "Ready" : "Waits for the connection"],
+      ["ADB wireless debugging", "Separate \u00b7 Security"]]));
     if ( (termuxConnected === null) && !termuxConnectBusy) {
       termuxConnectBusy = true;
       start("termux.connect", {}, function (r) {

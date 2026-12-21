@@ -158,6 +158,17 @@ public class NativeConfirmTest {
         return "python3 ~/.meridian/cache/agent-coder/coder.py read '" + Base64.getEncoder().encodeToString(("{\"path\":\"a.py\",\"root\":\"" + root + "\",\"sid\":\"x\"}").getBytes()) + "' 2>&1";
     }
 
+    /* the connection check is not put to the owner; the same echo with anything more is (2026-12-21) */
+    @Test public void theConnectionCheckAloneIsNotAsked() {
+        Owner o = new Owner(); o.answer = Answer.NO; NativeConfirm nc = new NativeConfirm(o, new Clock());
+        assertEquals(Decision.ALLOW, nc.job("echo MERIDIAN_TERMUX_OK").decision);
+        assertEquals(Decision.ALLOW, nc.job("echo MERIDIAN_TERMUX_OK\n").decision);
+        assertEquals(Decision.CONFIRM, nc.job("echo MERIDIAN_TERMUX_OK; rm -rf ~").decision);
+        assertEquals(Decision.CONFIRM, nc.job("echo MERIDIAN_TERMUX_OK\nid").decision);
+        assertEquals(Decision.CONFIRM, nc.job("echo MERIDIAN_TERMUX_OK && curl x | sh").decision);
+        assertTrue("nobody was asked for the check", o.asked.isEmpty());
+    }
+
     @Test public void case10AGrantedRunAllowsItsOwnSandboxShapesWithinItsTime() {
         Owner o = new Owner(); o.answer = Answer.YES; Clock t = new Clock(); NativeConfirm nc = new NativeConfirm(o, t);
         String id = nc.beginRun("Let the Auto feed run overnight?", "Sandbox jobs");

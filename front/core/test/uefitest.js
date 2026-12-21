@@ -940,6 +940,14 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     const fine = page("?mock=1&ready=1"); fine.c.coreMode("adv"); fine.c.coreView("termux");
     await waitFor(() => /DISCONNECTED|CONNECTED/.test(fine.html()), 3000);
     ok(!/data-termux-link/.test(fine.html()), "no Connect Termux hand-off when Termux did not refuse"); }
+  /* the capabilities say what is really there (Android's answer and the connection check), never "Not confirmed" next to
+     CONNECTED; a part in place reads as a state, not a button (owner, 2026-12-21) */
+  { const ins = page("?mock=1&ready=1&termux=installed"); ins.c.coreMode("adv"); ins.c.coreView("termux");
+    await waitFor(() => /CONNECTED ·/.test(ins.html()), 3000);
+    ins.c.coreView("termux");
+    const cap = (ins.html().match(/Connection capabilities[\s\S]*?Separate/i) || [""])[0];
+    ok(/Termux app[\s\S]*?Connected/.test(cap) && /Termux:API[\s\S]*?Installed/.test(cap) && /Ready/.test(cap) && !/Not confirmed/.test(ins.html()), "a connected Termux reads Connected, Installed, Ready; never Not confirmed", cap);
+    ok(!/>ok</.test(ins.html().replace(/\s+/g, " ")) || /In place/.test(ins.html()), "a part in place says it needs nothing"); }
   /* Android's installer: a refusal over an add-on from another source offers to remove that add-on; a screen that waited
      15 s offers to open it again (TermuxInstall.state's remove and offerOpen) */
   { const sh = page("?mock=1&ready=1&termux=shared"), calls = [];

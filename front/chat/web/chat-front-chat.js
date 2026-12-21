@@ -144,8 +144,12 @@ function openNewChat(){
 function portChip() {
   const P = (window.MeridianPorts && MeridianPorts.syncExtra && MeridianPorts.syncExtra()) || (window.MeridianPorts && MeridianPorts.PORTS) || []; if (!P.length) return "";
   const w = workPort(), short = function (x) { return x.t.replace(/^Seat \d+ · /, "").replace(/ and backup$/, ""); };
-  return '<select class="x-port" id="xport" aria-label="The port I work in">' + P.map(function (x) {
-    return '<option value="' + x.port + '"' + (x.port === w ? " selected" : "") + '>' + x.port + ' · ' + esc(short(x)) + '</option>'; }).join("") + '</select>';
+  /* the header shows only the port number, so the Termux and Core status beside it keep their room; the full name
+     ("8080 · Master") is in the picker a tap opens and in the chip's title */
+  const cur = P.find(function (x) { return x.port === w; }) || P[0], full = cur.port + " · " + short(cur);
+  return '<span class="x-port" title="' + esc(full) + '">' + cur.port
+    + '<select class="x-port-pick" id="xport" aria-label="' + esc("The port I work in: " + full) + '">' + P.map(function (x) {
+    return '<option value="' + x.port + '"' + (x.port === cur.port ? " selected" : "") + '>' + x.port + ' · ' + esc(short(x)) + '</option>'; }).join("") + '</select></span>';
 }
 function roomTitle(){
   const c = chats.find(function(x){ return x.id===view.id; });

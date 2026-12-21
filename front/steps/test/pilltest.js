@@ -48,9 +48,16 @@ const css = () => (head.children.find((c) => c.id === "meridian-steps-css") || {
   ok(/prefers-reduced-motion[\s\S]*\.mst-pill::before/.test(nav) && /data-mglow="off"\][^{]*\.mst-pill::before/.test(nav), "reduced motion and Light off stop it");
   const theme = fs.readFileSync(path.join(ROOT, "front/theme/web/meridian-theme.js"), "utf8");
   ok(/animationName !== "ml-out-l" && a\.animationName !== "ml-out-r"/.test(theme), "the theme's clock keeps it in step with every other light in the family");
+  const bar = () => body.children.find((c) => /mst-bar/.test(c.className));
+  ok(bar() && bar().attrs["aria-valuenow"] === "50" && /scaleX\(0\.500\)/.test(bar().children[0].style.transform), "the thin top bar shows how far the running step is (50 %, from its words)", bar() && JSON.stringify(bar().attrs));
+  run.progress(id, "2.1 / 4.2 GB", 0.5);
+  run.progress(id, "3.1 / 4.2 GB", 0.75); await new Promise((r) => setTimeout(r, 20));
+  ok(bar().attrs["aria-valuenow"] === "75", "a fraction given by the caller fills it too", bar().attrs["aria-valuenow"]);
+  ok(/mst-bar\{position:fixed;left:0;right:0;top:0;height:3px/.test(css()) && /\.mst-bar i\{[^}]*transform:scaleX\(0\)/.test(css()), "a 3 px bar along the top, moved by transform");
   run.done(id, true, "Checked."); run.end(true, "Termux is ready");
   await new Promise((r) => setTimeout(r, 20));
   ok(/\bdone\b/.test(pill().className) && !/<i>/.test(pill().innerHTML), "an ended run: no light, no live words");
+  ok(!bar(), "the bar goes when the run ends");
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();

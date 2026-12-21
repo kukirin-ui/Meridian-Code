@@ -11,6 +11,7 @@
  ],
  "web_after": [
   "front/chat-kit",
+  "kernel/clock",
   "kernel/page",
   "kernel/text",
   "phone/net-switch",
