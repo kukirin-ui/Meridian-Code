@@ -466,11 +466,17 @@ public class InventoryTest {
         JSONObject preset = models.getJSONArray("presets").getJSONObject(0);
         assertEquals("qwen3.5-4b-meridian14", preset.getString("id"));
         assertEquals(14, preset.getJSONArray("adapters").length());
-        assertEquals(25, preset.getJSONArray("files").length());
+        /* the 4B whole from Hugging Face (the same bytes as the pin) and the 14 adapters: the models' release lost its 4B
+           parts and 0.6B on 2026-12-21, and those two now come from their originals */
+        assertEquals(15, preset.getJSONArray("files").length());
+        JSONObject whole = preset.getJSONArray("files").getJSONObject(0);
+        assertEquals(preset.getJSONObject("whole").getString("sha"), whole.getString("sha"));
+        assertTrue(whole.getString("url").startsWith("https://huggingface.co/"));
+        assertTrue(models.getJSONArray("embedding").getJSONObject(0).getString("url").startsWith("https://huggingface.co/Qwen/"));
         String pageFile = Files.isRegularFile(Path.of("../../front/core/web/core-page.js"))
             ? "../../front/core/web/core-page.js" : "front/core/web/core-page.js";
         String page = Files.readString(Path.of(pageFile));
-        assertEquals(1, page.split("data-offer=\"", -1).length - 1);
+        assertEquals("Install once, then a lasting Download", 2, page.split("data-offer=\"", -1).length - 1);
         assertTrue(page.contains("!p.asked"));
         assertTrue(page.contains("Build tools: only to compile an engine yourself"));
         String java = Files.readString(Path.of("src/android/java/com/meridian/core/setup/MeridianSetup.java"));

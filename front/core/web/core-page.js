@@ -1009,12 +1009,18 @@
       h += '<div class="u-note">Checked: no Coder tools are installed. They are optional.</div>';
       if (!s.toolsRun) h += goBtn("setup.tools", "Install the Coder's tools");
     }
-    var offers = (s.presets || []).filter(function (p) { return p && p.available && !p.installed && !p.asked; });
-    if (offers.length) {
-      h += TW().title("A model, offered once");
-      offers.forEach(function (p) {
-        var gb = typeof p.gb === "number" ? (p.gb + " GB") : "";
-        h += TW().row(p.title || p.id, gb, '<button type="button" class="tw-b pri" data-offer="' + esc(p.id) + '">Install</button>');
+    /* Chat's own model (Qwen3.5-4B and the 14 adapters): asked once, Install or Not now; after that it stays here with
+       its Download until it is on the phone (MeridianSetup.answer) */
+    var presets = (s.presets || []).filter(function (p) { return p && p.available; });
+    if (presets.length) {
+      h += TW().title("Chat's own model", presets.some(function (p) { return !p.installed && !p.asked; }) ? "asked once" : "");
+      presets.forEach(function (p) {
+        var gb = typeof p.gb === "number" ? (p.gb + " GB") : "", id = esc(p.id), acts;
+        if (p.installed) acts = "";
+        else if (p.busy) acts = '<button type="button" class="tw-b" disabled>Downloading…</button>';
+        else if (!p.asked) acts = '<button type="button" class="tw-b pri" data-offer="' + id + '">Install</button><button type="button" class="tw-b" data-offer-no="' + id + '">Not now</button>';
+        else acts = '<button type="button" class="tw-b pri" data-offer="' + id + '">Download</button>';
+        h += TW().row(p.title || p.id, p.installed ? "on the phone" : gb, acts);
       });
     }
     var old = s.old || [];
@@ -1832,6 +1838,12 @@
       var offer = at("data-offer");
       call("setup.answer", { id: offer, yes: true });
       note = "Installing the model.";
+      draw();
+      return;
+    }
+    if (b.hasAttribute("data-offer-no")) {
+      call("setup.answer", { id: at("data-offer-no"), yes: false });
+      note = "Not now. It stays here with its Download.";
       draw();
       return;
     }

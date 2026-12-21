@@ -222,7 +222,10 @@ fi
 # 7. Only the 3 newest releases stay in each repository (by when they were made); the one just published is never removed.
 prune_releases() {
   r=$1
-  old=$(gh release list --repo "$r" --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[3:] | .[].tagName' 2>/dev/null) || { echo "Could not list the releases of $r; nothing removed." >&2; return 0; }
+  # only the app releases (vX.Y.Z) are counted and removed; every other release stays, above all the models' release
+  # (14Qwen3.5_4B: the 4B, its 14 adapters and the 0.6B embedding model Core's setup downloads). The first version of
+  # this removed every release but the 3 newest, the models' release with them.
+  old=$(gh api "repos/$r/releases?per_page=100" --jq '[.[] | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(.created_at) | reverse | .[3:] | .[].tag_name' 2>/dev/null) || { echo "Could not list the releases of $r; nothing removed." >&2; return 0; }
   for t in $old; do
     [ "$t" = "$TAG" ] && continue
     if gh release delete "$t" --repo "$r" --yes --cleanup-tag >/dev/null 2>&1; then echo "Removed the old release $t from $r (only the 3 newest stay)."

@@ -739,6 +739,19 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   su.c.MeridianCore.start = function (method, args, cb) { if (method === "setup.run") bulkRuns++; return setupStart.call(this, method, args, cb); };
   su.c.click("data-install-missing", "1"); await wait();
   ok(bulkRuns === 1, "Install everything missing invokes the existing setup.run job");
+  /* Chat's own model (4B and 14 adapters): asked once with Install or Not now; after Not now it stays with a Download */
+  {
+    const m = page("?mock=1"); m.c.coreView("setup"); await wait();
+    ok(/Chat's own model/.test(m.html()) && /data-offer="qwen3.5-4b-meridian14"[^>]*>Install/.test(m.html()) && /data-offer-no="qwen3.5-4b-meridian14"[^>]*>Not now/.test(m.html()),
+      "Setup asks once for Chat's own model: Install or Not now");
+    let answers = []; const call0 = m.c.MeridianCore.call;
+    m.c.MeridianCore.call = function (method, args) { if (method === "setup.answer") answers.push(JSON.parse(args).yes); return call0.apply(this, arguments); };
+    m.c.click("data-offer-no", "qwen3.5-4b-meridian14"); await wait(); m.c.coreView("setup"); await wait();
+    ok(answers[0] === false && !/data-offer-no=/.test(m.html()) && /data-offer="qwen3.5-4b-meridian14"[^>]*>Download/.test(m.html()),
+      "after Not now the question is gone and a Download stays", [answers, (m.html().match(/Chat's own model[\s\S]{0,400}/) || [""])[0]]);
+    m.c.click("data-offer", "qwen3.5-4b-meridian14"); await wait();
+    ok(answers[1] === true, "Download starts it (setup.answer yes)", answers);
+  }
   /* the Coder's optional tools: listed apart, one tap installs them (setup.tools), and never part of "set up" */
   ok(/The Coder's tools \(optional\)/.test(su.html()) && /jadx is fetched by the Coder itself/.test(su.html()) && /data-start="setup.tools"[^>]*>Install the Coder's tools/.test(su.html()), "Setup lists the Coder's optional tools with one Install");
   let toolRuns = 0;

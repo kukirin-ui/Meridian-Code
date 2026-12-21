@@ -70,6 +70,7 @@
     };
     return null;
   }
+  var mockAsked = {};   /* setup.answer: asked once (MeridianSetup.answer) */
   function mockSetup() {
     var g = mockGate(qv("gate"));
     if (g) return { gate: g, ready: false };
@@ -87,6 +88,8 @@
         { id: "termux:api", state: qv("api") === "0" ? "missing" : "ok", words: qv("api") === "0" ? "Termux:API is not installed." : "Termux:API is installed." }
       ],
       old: mockOld.slice(), download: 9122816,
+      presets: [{ id: "qwen3.5-4b-meridian14", title: "Qwen3.5-4B with Meridian's 14 fine-tuned LoRA adapters", available: true, gb: 3.2,
+        installed: false, asked: !!mockAsked["qwen3.5-4b-meridian14"], busy: mockAsked["qwen3.5-4b-meridian14"] === "yes" && qv("busy") === "1" }],
       tools: ["binutils", "radare2", "openjdk-21", "clang", "make", "jadx"].map(function (t) { return { id: "tool:" + t, state: mockTools || t === "binutils" ? "ok" : "absent", words: t }; }),
       ready: qv("ready") === "1",
       steps: qv("job") === "1" ? [{ id: "termuxsetup", state: "running", title: "Termux's part", detail: "5/8 Search by meaning: reading every card once — 412 / 3553", progress: 412 / 3553 }] : []
@@ -169,7 +172,7 @@
       r = mockSetup();
       r.ok = true;
     }
-    else if (method === "setup.answer") r = { ok: true, step: a.step || "", answer: a.answer || "" };
+    else if (method === "setup.answer") { if (a.id) mockAsked[a.id] = a.yes === false ? "no" : "yes"; r = { ok: true, step: a.step || "", answer: a.answer || "" }; }
     else if (method === "setup.tools") { mockTools = true; r = { ok: true }; }
     else if (method === "care.last") r = tree("upkeep");
     else if (method === "learn.state") r = { cards: 0, last: null };

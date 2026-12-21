@@ -674,12 +674,14 @@ fi
 
 if [ "$BIG" = big ]; then
   step 6 "Qwen3.5-4B and Meridian's 14 adapters (Chat's own model, trained for Meridian's jobs)"
-  # the model comes in parts (GitHub's 2 GB limit): joined, then checked as a whole. Already here and right: parts skipped.
+  # the model comes whole (Hugging Face's original) or in parts (GitHub's 2 GB limit, joined, then checked as a whole).
+  # Already here and right: neither is fetched again.
   W=$(python3 -c 'import json,sys; w=json.load(open(sys.argv[1])).get("whole"); print(w["name"],w["sha"],w["size"]) if w else None' "$MANIFEST")
   HAVE=""; if [ -n "$W" ]; then set -- $W; [ -f "$MODELS/$1" ] && [ "$(wc -c < "$MODELS/$1" | tr -d ' ')" = "$3" ] && [ "$(sha256sum "$MODELS/$1" | cut -c1-64)" = "$2" ] && HAVE="$1"; fi
-  files big | while read -r n u s z; do case "$n" in "$HAVE".part*) [ -n "$HAVE" ] && continue ;; esac; fetch "$n" "$u" "$s" "$z" "$MODELS/$n" || exit 1; done || fail "the model did not come down completely (it continues next time)"
+  files big | while read -r n u s z; do case "$n" in "$HAVE"|"$HAVE".part*) [ -n "$HAVE" ] && continue ;; esac; fetch "$n" "$u" "$s" "$z" "$MODELS/$n" || exit 1; done || fail "the model did not come down completely (it continues next time)"
   if [ -n "$W" ]; then set -- $W
-    if [ -z "$HAVE" ]; then
+    if [ -z "$HAVE" ] && [ -f "$MODELS/$1" ]; then :   # came whole: fetch-model.sh already checked its size and SHA-256
+    elif [ -z "$HAVE" ]; then
       cat "$MODELS/$1".part[0-9][0-9] > "$MODELS/$1.joining" || fail "the model's parts did not join"
       [ "$(sha256sum "$MODELS/$1.joining" | cut -c1-64)" = "$2" ] || { rm -f "$MODELS/$1.joining"; fail "the joined model did not match its checksum"; }
       mv "$MODELS/$1.joining" "$MODELS/$1"; rm -f "$MODELS/$1".part[0-9][0-9]
