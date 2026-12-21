@@ -88,11 +88,11 @@ No blurry diffusion outputs. Media is a deterministic scene renderer and code-dr
 
 ## What Actually Makes Meridian Different?
 
-Meridian is built around three engineering principles:
+Meridian is built around three engineering principles, each backed by concrete stations in this repository:
 
-1. **Evidence before execution**: A diagnosis, code repair, build, or test should be supported by reproducible evidence. A model's confidence is not a substitute for a passing test.
-2. **Deterministic engineering outputs**: Media assets, diagrams, test results, and execution records are generated from explicit inputs and inspectable source data wherever supported.
-3. **One shared core, five independent applications**: Chat, Gaming, Parallel, NullCloud, and Core remain modular applications. Core coordinates resources, trust, permissions, and persistent jobs without turning the entire system into one monolithic app.
+1. **Evidence before execution**: Every candidate repair runs in a real sandbox and is kept only when the check passes; the Coder writes a failing reproducer first; two proven fixes generalize into a rule only if the regression guard accepts it; every knowledge record carries a trust label (`UNVERIFIED`, `INFERRED`, `SOURCE`, `OBSERVED`, `VERIFIED`) that only Core's evidence can raise. Stations: `fixer/template-repair`, `agent/coder`, `kernel/unify`, `core/fixer`, `kernel/trust`, `library/mind`.
+2. **Deterministic engineering outputs**: Media assets, diagrams, test results, and live molecule step traces are generated from explicit inputs and inspectable source data rather than opaque guesses. Stations: `front/steps`, `media/`, `lab/`.
+3. **One shared core, five independent applications**: Chat, Gaming, Parallel, NullCloud, and Core stay modular while Core arbitrates RAM, CPU/GPU, mic, network, setup reports, and persistent jobs, with Aurora routing cheapest-first (fixed rules before models). Stations: `hardware/memory-guard`, `engine/fit`, `engine/router`, `core/work`, `voice/aurora`, `update/setup`, `phone/elevation`, `phone/net-switch`.
 
 ---
 
@@ -191,9 +191,26 @@ Meridian is organized into 158 stations (each a folder with `station.json`, `CON
 
 Generated station list: [docs/INVENTORY.md](docs/INVENTORY.md). Ownership rules: [docs/OWNERSHIP.md](docs/OWNERSHIP.md) and [RULES.md](RULES.md). Known weaknesses and open findings: [docs/audit/PUBLIC-READY.md](docs/audit/PUBLIC-READY.md).
 
-Tested in this repository without a phone: `python3 tools/check/check.py --check`, `node tools/check/test_stations.js`, `node tools/check/test_pages.js`, `gradle test`, and the router/coding-agent benches in `tools/bench/`. Device-dependent paths (APK installs, Termux jobs, model servers, wireless debugging elevation, Aurora voice) require real phone validation.
-
 </details>
+
+## Status, Verification & Project History
+
+**Verified in this repository (without a phone):**
+- `python3 tools/check/check.py --check`: station graph, generated files, and commands list.
+- `node tools/check/test_stations.js`: station unit and behavioral tests.
+- `node tools/check/test_pages.js`: assembled page tests across all five apps.
+- `gradle test`: JVM tests.
+- Router and coding-agent benches in `tools/bench/`.
+
+**Device & cloud validation:**
+- Hardware-dependent paths (APK installs, Termux jobs, model servers, GPU throughput, wireless debugging elevation in `phone/elevation`, Aurora voice, and on-device Self-Check) are validated on a single primary physical test phone plus Firebase Test Lab matrix runs.
+- A passing repository check does not claim broad multi-OEM device validation.
+
+**Where the project stands (history & state for developers and agents):**
+- Tagged release history: [CHANGELOG.md](CHANGELOG.md)
+- Repository status snapshot: [docs/REPOSITORY_STATUS.md](docs/REPOSITORY_STATUS.md)
+- Latest audit run and open findings: [docs/audit/PUBLIC-READY.md](docs/audit/PUBLIC-READY.md)
+- Full 158-station inventory & capability map: [docs/INVENTORY.md](docs/INVENTORY.md), [CAPABILITIES.md](CAPABILITIES.md), [COMMANDS.md](COMMANDS.md)
 
 ---
 
