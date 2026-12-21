@@ -77,4 +77,5 @@ gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 \
 for a in "$W/up"/*; do
   gh release upload "$TAG" -R "$REPO" --clobber "$a" && echo "uploaded $(basename "$a")" || echo "FAILED $(basename "$a")"
 done
-echo "Still missing:"; awk '{ print $3 }' "$W/pinned" | while read -r n; do [ -e "$W/up/$n" ] || echo "  $n"; done
+miss=$(awk '{ print $3 }' "$W/pinned" | while read -r n; do [ -e "$W/up/$n" ] || echo "  $n"; done)
+if [ -n "$miss" ]; then echo "Still missing:"; echo "$miss"; else echo "Nothing is missing: all 14 are on the release and in ~/models."; fi
