@@ -5,12 +5,14 @@
 # With no folder it looks in ~/pack, ~/models, ~/storage/downloads and ~/storage/shared, every depth.
 # Every .gguf whose name has "lora" in it is read; a file is used only when its SHA-256 is one of the 14 pinned in
 # update/setup/src/main/resources/termux/models.json, so a renamed copy ("... (1).gguf") is found and a wrong or older
-# version is never uploaded. It uploads each found adapter under its pinned name and says which are still missing.
+# version is never used. Each one found goes, under its pinned name, into one zip (Download/Meridian-adapters.zip), into
+# Termux's ~/models, and onto the release; at the end it says which are still missing.
 set -u
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 MODELS="$ROOT/update/setup/src/main/resources/termux/models.json"
 REPO=kukirin-ui/meridian-releases TAG=14Qwen3.5_4B
 command -v gh >/dev/null || { echo "gh is missing: pkg install gh, then gh auth login"; exit 1; }
+command -v zip >/dev/null && command -v unzip >/dev/null || pkg install -y zip unzip >/dev/null || { echo "zip and unzip are missing: pkg install zip unzip"; exit 1; }
 [ "$#" -gt 0 ] || set -- "$HOME/pack" "$HOME/models" "$HOME/storage/downloads" "$HOME/storage/shared"
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 # the 14 pinned adapters: "sha size name" a line
@@ -60,6 +62,14 @@ PYGGUF
 found=$(ls "$W/up" | wc -l | tr -d ' ')
 echo "$found of 14 found with the right SHA-256."
 [ "$found" -gt 0 ] || exit 1
+# one zip of every checked adapter in Download, and a copy of each in Termux's ~/models (where Core and Chat look)
+ZIP="$HOME/storage/downloads/Meridian-adapters.zip"
+if [ -d "$HOME/storage/downloads" ]; then
+  rm -f "$ZIP"; (cd "$W/up" && zip -q -0 "$ZIP" ./*.gguf) && echo "one zip: Download/Meridian-adapters.zip ($found adapters)"
+fi
+mkdir -p "$HOME/models"
+for a in "$W/up"/*; do n=$(basename "$a"); [ -f "$HOME/models/$n" ] && cmp -s "$a" "$HOME/models/$n" || cp -L "$a" "$HOME/models/$n"; done
+echo "copied to ~/models: $found adapters"
 gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 \
   || gh release create "$TAG" -R "$REPO" --latest=false --title "Meridian models" \
        --notes "Meridian's 14 LoRA adapters for Qwen3.5-4B. Core's setup downloads them and checks each by its SHA-256. The 4B itself and the 0.6B embedding model come from Hugging Face." \
