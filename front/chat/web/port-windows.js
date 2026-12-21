@@ -30,7 +30,7 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
   function isExtra(port) { return !!info(port).extra; }
   /* search by meaning: the embedding port (Core starts it with the search index) and the reranker (the search index
      wakes it). A closed port: its own build, its own file and only a reranker's settings; no chat template, no thinking. */
-  function isSem(port) { return info(port).role === "rerank"; }
+  function isSem(port) { var r = info(port).role; return r === "rerank" || r === "reranker"; }
   var SEM_DEF = { rerank: { threads: 2, ctx: 4096, b: 4096, ub: 4096, ngl: 0, cores: "0-5", idle: 10 } };
   function semCfg(port) {
     var all = pmap("semPorts");
@@ -150,11 +150,11 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
   function extraStart(port, m) {
     var I = info(port), tu = portTune(meshTuneFor(m), m, port);
     /* 3.0.39 detached: the window reads the log live while it starts */
-    return MeridianEngine.start(port, MeridianPreset.forModel(port, m, tu, I.role === "reranker" ? "rerank" : I.role === "embed" ? "embedding" : "chat")).then(function (r) { return startOutcome(port, m, r, meshPath(m.file), function (v) { m.missing = v; }); });
+    return MeridianEngine.start(port, MeridianPreset.forModel(port, m, tu, I.role === "reranker" || I.role === "rerank" ? "rerank" : I.role === "embed" || I.role === "embedding" ? "embedding" : "chat")).then(function (r) { return startOutcome(port, m, r, meshPath(m.file), function (v) { m.missing = v; }); });
   }
   function load(port) {
     port = Number(port); var m = modelOf(port), s = seatOf(port);
-    if (isSearch(port)) { X.tweaksSec = "llama"; X.llamaSeg = "run"; X.llamaPort = port; saveX(); xsheet = "phone"; paint(); return; }
+    if (isSearch(port)) { minWin(port); X.tweaksSec = "llama"; X.llamaSeg = "run"; X.llamaPort = port; saveX(); xsheet = "phone"; paint(); return; }
     if (!m) { open(port, "model"); toast("Pick a model for port " + port); return; }
     if (m.missing) { toast(m.name + ": the file is not on the phone"); return; }
     if (S.busy[port]) return;

@@ -31,9 +31,27 @@ permission is missing, allow it in Android's app permissions and retry. If Termu
 under Security is a separate connection.
 
 On a new phone Core sets everything up without the repository: it hands Termux the search tools, the knowledge cards and the
-setup script over a one-off local channel. The steps: get Termux and Termux:API from F-Droid, connect Termux once (Android's
-"Run commands in Termux"), then Core installs the packages and downloads the models (on Wi-Fi by itself; "Download now" uses
-mobile data). If setup stops, Health says where and "Continue setup" goes on from there.
+setup script over a one-off local channel. Tapping "Run setup" (or "Install everything missing") runs the full setup
+end-to-end and shows a live status line and progress bar while each step runs, plus any step error or wait reason. If setup
+waits on mobile data, tap "Download on mobile data" on the Setup screen.
+
+Manual install order on Core › Setup (if installing item by item instead of Run setup):
+- Step 1 (Required): Termux and Termux:API (from GitHub releases via Set up Termux or F-Droid), Android's "Run commands in
+  Termux" permission, and allow-external-apps in Termux.
+- Step 2 (Required): Packages in Termux (llama-cpp, python, nodejs, npm, curl, git, unzip, rsync, openssl, vulkan-loader-android,
+  and termux-api).
+- Step 3 (Required): Embedding model (Qwen3-Embedding-0.6B-Q8_0.gguf in ~/models/).
+- Step 4 (Required): Model ports (per-port binaries under ~/.meridian/ports/PORT/bin/llama-server, including port 8084 for
+  embeddings). If a ready-built prebuilt engine is not published yet, setup falls back automatically to Termux's llama-server
+  package so port 8084 and the other ports still install cleanly.
+- Step 5 (Required): Search index (port 8086 vector-search-server.py paired with port 8084 embedding server, started by
+  search-up.sh and configured in ~/.meridian/search.conf).
+- Step 6 (Optional): The Coder's tools (binutils, radare2, openjdk-21, clang, make, plus jadx fetched on first decompile).
+  Never required for setup to be complete.
+- Step 7 (Optional): Chat's own model (Qwen3.5-4B and Meridian's 14 adapters). Asked once, or downloaded later from Setup.
+
+If setup stops or fails, the Setup screen shows the exact error on the step that stopped, and Health's "Continue setup" resumes
+from where it left off.
 
 ## Mind and the Caretaker
 Core's Mind holds the cards, the index, the mirror, episodes and the Trust Ledger. The Caretaker does the upkeep: it

@@ -58,7 +58,7 @@ jesc() {
 
 load_want() {
   local line k
-  [ -f "$1" ] || return 0
+  [ -n "${1:-}" ] && [ -r "$1" ] || return 0
   while IFS= read -r line || [ -n "$line" ]; do
     case $line in ''|\#*) continue ;; esac
     set -- $line
@@ -356,15 +356,23 @@ LAUNCH
     kind=${1:-}; url=${2:-}; pkgsha=${3:-}; bytes=${4:-}
     case "$url" in *://*) ;; *) url=$kind; pkgsha=$2; bytes=$3; kind="" ;; esac
     if [ -z "$url" ] || [ -z "$pkgsha" ] || [ "$pkgsha" = "-" ] || [ -z "${bytes:-}" ] || [ "$bytes" = 0 ]; then
-      echo "FAILED The ready-built engine is not published yet."; rm -rf "$stage"; return 1
+      if command -v llama-server >/dev/null 2>&1; then
+        echo "NOTE The ready-built engine is not published yet, so setup used Termux's llama-server instead."
+        cp "$(command -v llama-server)" "$dest" || { rm -rf "$stage"; return 1; }
+        mode=package
+      else
+        echo "FAILED The ready-built engine is not published yet."; rm -rf "$stage"; return 1
+      fi
     fi
-    cpu_prebuilt
-    local cpu_rc=$?
-    if [ "$cpu_rc" = 1 ]; then
-      echo "NOTE This phone's CPU cannot run the ready-built engine, so setup used Termux's llama-server instead."
-      command -v llama-server >/dev/null 2>&1 || { echo "FAILED llama-server package is missing"; rm -rf "$stage"; return 1; }
-      cp "$(command -v llama-server)" "$dest" || { rm -rf "$stage"; return 1; }
-      mode=package
+    if [ "$mode" = prebuilt ]; then
+      cpu_prebuilt
+      local cpu_rc=$?
+      if [ "$cpu_rc" = 1 ]; then
+        echo "NOTE This phone's CPU cannot run the ready-built engine, so setup used Termux's llama-server instead."
+        command -v llama-server >/dev/null 2>&1 || { echo "FAILED llama-server package is missing"; rm -rf "$stage"; return 1; }
+        cp "$(command -v llama-server)" "$dest" || { rm -rf "$stage"; return 1; }
+        mode=package
+      fi
     fi
     if [ "$mode" = prebuilt ]; then
       if [ "${MERIDIAN_METERED:-}" = 1 ]; then

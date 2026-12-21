@@ -546,6 +546,41 @@ public class InventoryTest {
         } finally { delete(tmp); }
     }
 
+    @Test public void anUnpublishedEngineFallsBackToTermuxPackageWhenLlamaServerIsPresent() throws Exception {
+        Path tmp = Files.createTempDirectory("setup-unpub-fallback");
+        try {
+            Path home = tmp.resolve("home"), bin = tmp.resolve("bin"), log = tmp.resolve("curl.log");
+            Files.createDirectories(home); Files.createDirectories(bin);
+            Files.writeString(bin.resolve("curl"), "#!/bin/sh\necho called >> \"${MERIDIAN_CURL_LOG:?}\"\nexit 1\n");
+            bin.resolve("curl").toFile().setExecutable(true);
+            Files.writeString(bin.resolve("llama-server"), "package-server\n");
+            bin.resolve("llama-server").toFile().setExecutable(true);
+            Path want = tmp.resolve("want");
+            Files.writeString(want, "bundle 4\ncmake 8084 r prebuilt cpu https://example.test/engine.tar.gz - 0\nbin 8084 r\n");
+            String out = run(home, bin, List.of("bash", SCRIPT, "--build", want.toString()), null, null, Map.of("MERIDIAN_CURL_LOG", log.toString()));
+            assertEquals(out, 0, lastCode);
+            assertTrue(out, out.contains("The ready-built engine is not published yet, so setup used Termux's llama-server instead."));
+            assertEquals("package-server\n", Files.readString(home.resolve(".meridian/ports/8084/bin/llama-server")));
+            assertEquals(0, Files.exists(log) ? Files.readAllLines(log).size() : 0);
+            assertFalse(Files.exists(home.resolve(".meridian/cache/engine")));
+        } finally { delete(tmp); }
+    }
+
+    @Test public void loadWantReadsFromProcessSubstitutionPipe() throws Exception {
+        Path tmp = Files.createTempDirectory("setup-pipe-want");
+        try {
+            Path home = tmp.resolve("home"), bin = tmp.resolve("bin");
+            Files.createDirectories(home); Files.createDirectories(bin);
+            String cmd = "bash " + SCRIPT + " --check <(cat <<'EOF'\nbundle 4\nmodel embedding Qwen3-Embedding-0.6B-Q8_0.gguf abc 123\nbin 8084 r\nsearch 10 8086\nEOF\n)";
+            String out = run(home, bin, List.of("bash", "-c", cmd), null, null, Map.of());
+            assertEquals(out, 0, lastCode);
+            Inventory inv = Inventory.fromOutput(out);
+            assertNotNull(out, inv.item("model:embedding"));
+            assertNotNull(out, inv.item("bin:8084"));
+            assertEquals(10, inv.item("search:index").of);
+        } finally { delete(tmp); }
+    }
+
     @Test public void aWeakCpuUsesTermuxPackageAndACapableCpuUsesThePrebuilt() throws Exception {
         Path tmp = Files.createTempDirectory("setup-cpu");
         try {

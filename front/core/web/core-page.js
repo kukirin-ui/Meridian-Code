@@ -141,6 +141,7 @@
   function box(title, inner, aside, cls) { return '<div class="u-box' + (cls ? " " + cls : "") + '">' + (title ? "<h3>" + esc(title) + (aside ? "<span>" + esc(aside) + "</span>" : "") + "</h3>" : "") + inner + "</div>"; }
   function kv(pairs) { return '<dl class="u-kv">' + pairs.filter(function (p) { return p[1] !== "" && p[1] != null; }).map(function (p) { return "<dt>" + esc(p[0]) + "</dt><dd" + (p[2] ? ' data-live="' + p[2] + '"' : "") + ">" + esc(p[1]) + "</dd>"; }).join("") + "</dl>"; }
   function bar(pct, live) { pct = Math.max(0, Math.min(100, Number(pct) || 0)); return '<div class="u-bar"' + (live ? ' data-bar="' + live + '"' : "") + '><i style="width:' + pct.toFixed(1) + '%"></i></div>'; }
+  function indetBar(label) { return '<div class="u-bar u-bar-indet" role="progressbar" aria-label="' + esc(label || "Working") + '"><i></i></div>'; }
   function graph(id, tall) { return '<canvas class="u-graph' + (tall ? " tall" : "") + '" data-graph="' + id + '"></canvas>'; }
 
   /* ---------------------------------------------------------------- readings */
@@ -929,14 +930,23 @@
     if (g.copy && g.id !== "external") h += TW().pre(g.copy);
     return h;
   }
-  var jobBusy = "";
+  var jobBusy = "", setupStarting = false;
   function goBtn(method, label, pri) {
     return '<button type="button" class="tw-b' + (pri ? " pri" : "") + '" data-start="' + esc(method) + '"' + (jobBusy ? " disabled" : "") + ">" + esc(label) + "</button>";
   }
   function setupJob(s) {
-    var steps = (s && s.steps) || [];
-    for (var i = 0; i < steps.length; i++) if (steps[i] && steps[i].id === "termuxsetup" && steps[i].state === "running") return steps[i];
-    return null;
+    var steps = (s && s.steps) || [], fallback = null;
+    for (var i = 0; i < steps.length; i++) {
+      if (!steps[i] || steps[i].state !== "running") continue;
+      if (steps[i].id === "termuxsetup") return steps[i];
+      if (!fallback) fallback = steps[i];
+    }
+    return fallback;
+  }
+  function setupStepsByState(s, wanted) {
+    var steps = (s && s.steps) || [], out = [];
+    for (var i = 0; i < steps.length; i++) if (steps[i] && steps[i].state === wanted) out.push(steps[i]);
+    return out;
   }
   function pkgMark(st, job) { return st === "ok" ? "installed" : st === "bad" ? "failed" : job ? "installing" : st === "old" ? "to update" : "to install"; }
   function drawSetup() {
@@ -958,18 +968,44 @@
       }
     }
     if (!s) return disconnected();
-    if (s.gate && s.gate.id) return gateRow(s.gate) + (s.why ? TW().stat(s.why, "bad") : "") + (note ? TW().pre(note) : "");
+    if (s.gate && s.gate.id) return gateRow(s.gate) + (s.why ? TW().stat(s.why, "bad") : "") + (s.error ? TW().stat(s.error, "bad") : "") + (note ? TW().pre(note) : "");
     var groups = { termux: [], pkg: [], model: [], bin: [], search: [], other: [] };
     (s.lines || []).forEach(function (it) { (groups[kindOf(it.id)] || groups.other).push(it); });
-    var titles = [["termux", "Termux"], ["pkg", "Packages"], ["model", "Models"], ["bin", "Ports"], ["search", "Search"]];
+    var titles = [
+      ["termux", "1. Termux", "Required"],
+      ["pkg", "2. Packages", "Required"],
+      ["model", "3. Models", "Required"],
+      ["bin", "4. Ports", "Required"],
+      ["search", "5. Search", "Required"]
+    ];
     var h = "";
     if (s.why) h += TW().stat(s.why, "bad");
-    var job = setupJob(s), setupRunning = stepRunning(s);
-    if (job) h += '<div class="u-note">' + esc(job.detail || "Termux is working. This line is the step it last printed.") + "</div>";
-    if (job && typeof job.progress === "number" && isFinite(job.progress)) h += bar(job.progress * 100);
+    if (s.error) h += TW().stat(s.error, "bad");
+    var job = setupJob(s), failedSteps = setupStepsByState(s, "failed"), needsSteps = setupStepsByState(s, "needs");
+    var setupRunning = stepRunning(s);
+    if (setupStarting && (setupRunning || s.error || s.ready || failedSteps.length || needsSteps.length)) setupStarting = false;
+    var activeRunning = setupRunning || setupStarting || jobBusy === "setup.run" || jobBusy === "setup.mobile";
+    if (activeRunning) {
+      var liveLine = job ? (job.detail || ((job.title || job.id) + " is running...")) : "Starting setup...";
+      h += TW().stat(liveLine, "busy");
+      h += (job && typeof job.progress === "number" && isFinite(job.progress)) ? bar(job.progress * 100) : indetBar("Setup in progress");
+    }
+    failedSteps.forEach(function (st) {
+      h += TW().stat((st.title || st.id) + ": " + (st.detail || "Setup failed."), "bad");
+    });
+    var mobileWait = needsSteps.some(function (st) { return st.detail === "mobile"; });
+    if (mobileWait) {
+      h += TW().stat("Setup is waiting for Wi-Fi. Tap below to download on mobile data.", "warn");
+      h += TW().acts(goBtn("setup.mobile", "Download on mobile data", true));
+    }
+    needsSteps.forEach(function (st) {
+      if (st.detail === "mobile") return;
+      h += TW().stat((st.title || st.id) + ": " + (st.detail || "Waiting to continue."), "warn");
+    });
+    h += '<div class="u-note">Tap Run setup to install everything automatically in order. Manual order: steps 1 to 5 are <span class="u-setup-badge req">Required</span> (Termux, packages, embedding model, ports 8084/runtime, search 8086); steps 6 and 7 are <span class="u-setup-badge opt">Optional</span>.</div>';
     titles.forEach(function (pair) {
       var list = groups[pair[0]];
-      h += TW().title(pair[1], list.length ? "" : "none");
+      h += TW().title(pair[1], list.length ? pair[2] : (pair[2] + " · none"));
       if (pair[0] === "pkg" && list.length) {
         var dl = s.download, pkgGroups = {}, otherPackages = [], missingPackages = 0;
         PKG_DRAWERS.forEach(function (drawer) { pkgGroups[drawer.title] = []; });
@@ -980,7 +1016,7 @@
         });
         h += '<div class="u-note">These are ordinary Termux packages from Termux\u2019s official repository.' + (dl > 0 ? " To download: " + sizeOf(dl) + "." : "") + " Install starts Termux's setup and installs every missing package in one job.</div>";
         h += '<div class="u-note">Build tools: only to compile an engine yourself. Not installed by setup: clang, make, cmake, ninja, vulkan-headers, shaderc, opencl-headers, ocl-icd and clinfo.</div>';
-        if (missingPackages && !setupRunning) h += '<button type="button" class="tw-b pri u-setup-install-all" data-start="setup.run" data-install-missing="1">Install everything missing</button>';
+        if (missingPackages && !activeRunning) h += '<button type="button" class="tw-b pri u-setup-install-all" data-start="setup.run" data-install-missing="1">Install everything missing</button>';
         function packageDrawer(title, rows) {
           if (!rows.length) return;
           var installed = rows.filter(function (it) { return it.state === "ok"; }).length;
@@ -990,7 +1026,7 @@
           if (!Object.prototype.hasOwnProperty.call(setupDrawerOpen, title)) setupDrawerOpen[title] = !complete;
           var open = setupDrawerOpen[title], key = "setup-drawer-" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
           var rowsHtml = rows.map(function (it) {
-            var go = !setupRunning && it.state !== "ok" && it.state !== "bad";
+            var go = !activeRunning && it.state !== "ok" && it.state !== "bad";
             return TW().row(it.words || it.id, pkgMark(it.state, job), go ? goBtn("setup.run", "Install") : "");
           }).join("");
           h += '<section class="u-setup-drawer' + (open ? ' is-open' : '') + '"><button type="button" class="u-setup-drawer-head" data-setup-drawer="' + esc(title) + '" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="' + key + '"><span class="u-setup-drawer-name">' + esc(title) + '</span><span class="u-dot ' + stateClass + '"></span><span class="u-setup-drawer-count">' + installed + ' of ' + rows.length + ' installed</span><span class="u-setup-drawer-arrow" aria-hidden="true">›</span></button><div class="u-setup-drawer-body" id="' + key + '" aria-hidden="' + (open ? "false" : "true") + '">' + rowsHtml + '</div></section>';
@@ -1001,7 +1037,7 @@
       }
       list.forEach(function (it) {
         var setupable = pair[0] === "search" || pair[0] === "model" || pair[0] === "bin" || (it.id || "").indexOf("engine:") === 0;
-        var go = !setupRunning && setupable && it.state && it.state !== "ok";
+        var go = !activeRunning && setupable && it.state && it.state !== "ok";
         h += TW().row(it.words || it.id, it.state || "", go ? goBtn("setup.run", "Run setup") : "");
       });
     });
@@ -1015,19 +1051,19 @@
     /* the Coder's own tools: optional, never needed for "set up"; one tap installs them in Termux (MeridianSetup.installTools) */
     var tools = s.tools;
     if (tools == null) {
-      h += TW().title("The Coder's tools (optional)", "not checked yet");
+      h += TW().title("6. The Coder's tools (optional)", "Optional · not checked yet");
       h += '<div class="u-note">This inventory is from before the tools list existed. Run setup once (or tap below) to check which of the Coder\'s tools are installed. They are optional and never required for setup.</div>';
       if (!s.toolsRun) h += goBtn("setup.tools", "Check / Install the Coder's tools");
     } else if (tools.length) {
       var absent = tools.filter(function (it) { return it.state !== "ok" && it.id !== "tool:jadx"; }).length;
-      h += TW().title("The Coder's tools (optional)", absent ? "" : "all here");
+      h += TW().title("6. The Coder's tools (optional)", absent ? "Optional" : "Optional · all here");
       h += '<div class="u-note">Reverse engineering and more languages for the Coder: it asks before using them. jadx is fetched by the Coder itself on its first decompile, checked against GitHub\u2019s checksum.</div>';
       if (s.toolsRun) h += '<div class="u-note">' + esc(s.toolsRun.detail || "Installing in Termux…") + "</div>";
       if (s.toolsError) h += TW().stat("Not all were installed: " + s.toolsError, "bad");
       tools.forEach(function (it) { h += TW().row(it.words || it.id, it.state === "ok" ? "ok" : "not installed", ""); });
       if (absent && !s.toolsRun) h += goBtn("setup.tools", "Install the Coder's tools");
     } else {
-      h += TW().title("The Coder's tools (optional)", "none found");
+      h += TW().title("6. The Coder's tools (optional)", "Optional · none found");
       h += '<div class="u-note">Checked: no Coder tools are installed. They are optional.</div>';
       if (!s.toolsRun) h += goBtn("setup.tools", "Install the Coder's tools");
     }
@@ -1035,7 +1071,7 @@
        its Download until it is on the phone (MeridianSetup.answer) */
     var presets = (s.presets || []).filter(function (p) { return p && p.available; });
     if (presets.length) {
-      h += TW().title("Chat's own model", presets.some(function (p) { return !p.installed && !p.asked; }) ? "asked once" : "");
+      h += TW().title("7. Chat's own model", presets.some(function (p) { return !p.installed && !p.asked; }) ? "Optional · asked once" : "Optional");
       presets.forEach(function (p) {
         var gb = typeof p.gb === "number" ? (p.gb + " GB") : "", id = esc(p.id), acts;
         if (p.installed) acts = "";
@@ -1053,7 +1089,7 @@
     });
     if (note) h += TW().pre(note);
     h += TW().acts(goBtn("setup.run", "Run setup", true) + '<button type="button" class="tw-b" data-check="1">Look again</button>');
-    if (setupRunning && !watch) watchSetup();
+    if (activeRunning && !watch) watchSetup();
     return h;
   }
   /* Termux command access is verified through the existing RUN_COMMAND job probe.
@@ -1213,7 +1249,7 @@
     }
     if (r.why) return String(r.why);
     if (method === "health.repair" && r.outcome) return String(r.outcome) + (r.note ? ": " + String(r.note) : "");
-    if (method === "setup.run") {
+    if (method === "setup.run" || method === "setup.mobile") {
       if (alreadyRunning || r.running) return "Setup is already running.";
       if (r.ready) {
         var lines = Array.isArray(r.lines) ? r.lines : [];
@@ -1577,13 +1613,18 @@
     stopWatch();
     var prev = "", idle = 0;
     watch = every(1, function () {
-      if (panel !== "setup") { stopWatch(); return; }
+      if (panel !== "setup") { setupStarting = false; stopWatch(); return; }
       var s = call("setup.state", {}) || {};
-      var job = setupJob(s), running = stepRunning(s) || !!s.toolsRun;   /* the Coder's tools install is followed too */
-      var sig = (job ? String(job.detail || "") + "|" + (job.progress == null ? "" : job.progress) : "") + "|" + gateId(s) + "|" + (running ? "1" : "0") + "|" + (s.tools || []).map(function (t) { return t.state; }).join(",");
+      var running = stepRunning(s) || !!s.toolsRun;   /* the Coder's tools install is followed too */
+      var stepSig = ((s.steps || []).map(function (st) { return st ? [st.id, st.state, st.detail || "", st.progress == null ? "" : st.progress].join(":") : ""; })).join("|");
+      var sig = stepSig + "|" + String(s.error || "") + "|" + String(s.why || "") + "|" + gateId(s) + "|" + (running ? "1" : "0") + "|" + (s.tools || []).map(function (t) { return t.state; }).join(",");
+      if (running || s.error || s.ready || setupStepsByState(s, "failed").length || setupStepsByState(s, "needs").length) setupStarting = false;
       if (sig !== prev) { prev = sig; idle = 0; draw(); return; }
       /* nothing running: stop after a few quiet reads. A running job is followed until it changes, with no 54-second cut-off. */
-      if (!running && ++idle > 3) stopWatch();
+      if (!running && ++idle > 3) {
+        if (setupStarting) { setupStarting = false; draw(); }
+        stopWatch();
+      }
     }, "setup");
   }
   /** Setup until this Core's inventory is ready; otherwise EZ Mode. No answer yet is Setup. */
@@ -1901,16 +1942,20 @@
     if (b.hasAttribute("data-start")) {
       if (jobBusy) return;
       var method = at("data-start");
-      var setupAlreadyRunning = method === "setup.run" && stepRunning(call("setup.state", {}) || {});
+      var isSetupStart = method === "setup.run" || method === "setup.mobile";
+      var setupAlreadyRunning = isSetupStart && stepRunning(call("setup.state", {}) || {});
       jobBusy = method;
-      note = method === "setup.tools" ? "Installing the Coder's tools in Termux…" : method === "diagnostics.run" ? "Running the check in Termux…" : method === "care.run" ? "Running upkeep…" : method === "learn.run" ? "Exporting what the apps learned…" : "working…";
+      if (isSetupStart) setupStarting = true;
+      note = method === "setup.mobile" ? "Starting setup on mobile data..." : method === "setup.run" ? "Starting setup..." : method === "setup.tools" ? "Installing the Coder's tools in Termux…" : method === "diagnostics.run" ? "Running the check in Termux…" : method === "care.run" ? "Running upkeep…" : method === "learn.run" ? "Exporting what the apps learned…" : "working…";
       draw();
+      if (isSetupStart) watchSetup();
       start(method, {}, function (r) {
         jobBusy = "";
+        if (isSetupStart && (!r || !Array.isArray(r.steps) || r.ready || r.why || r.error || stepRunning(r) || setupStepsByState(r, "failed").length || setupStepsByState(r, "needs").length)) setupStarting = false;
         if (method === "diagnostics.run") note = r && r.ok ? "The check finished." : "The check did not finish: " + ((r && (r.why || r.err)) || "no answer");
         else note = said(r, method, setupAlreadyRunning);
         draw();
-        if (method === "setup.run" || method === "setup.tools") watchSetup();
+        if (isSetupStart || method === "setup.tools") watchSetup();
       });
     }
   }

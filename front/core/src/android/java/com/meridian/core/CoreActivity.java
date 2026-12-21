@@ -393,7 +393,8 @@ public class CoreActivity extends Activity {
                 case "termux.connect": return MeridianSetup.connectionCheck(c).toString();
                 case "setup.removeOld": return MeridianSetup.removeOld(c, a.optString("path")).toString();
                 case "setup.permit": runOnUiThread(() -> requestPermissions(new String[] { "com.termux.permission.RUN_COMMAND" }, 41)); return "{\"ok\":true}";
-                case "setup.run": MeridianSetup.tick(c, false); return MeridianSetup.stateJson(c).toString();
+                case "setup.run": MeridianSetup.tick(c, a.optBoolean("mobile", false)); return MeridianSetup.stateJson(c).toString();
+                case "setup.mobile": MeridianSetup.tick(c, true); return MeridianSetup.stateJson(c).toString();
                 case "setup.answer": MeridianSetup.answer(c, a.optString("id"), a.optBoolean("yes", true)); return "{\"ok\":true}";
                 case "setup.tools": return MeridianSetup.installTools(c).toString();
                 /* one tap: Termux and Termux:API from their GitHub releases, checked, through Android's installer (update/setup TermuxInstall) */

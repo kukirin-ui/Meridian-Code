@@ -296,7 +296,7 @@
         r = { ok: true, outcome: "PASS", note: "sample repair" };
       } else if (method === "care.run") r = { ok: true, outcome: "PASS", note: "sample upkeep" };
       else if (method === "learn.run") r = { ok: true, outcome: "UNRESOLVED", why: "no cards in the mock" };
-      else if (method === "setup.run") r = { ok: true, outcome: "PASS", note: "sample setup" };
+      else if (method === "setup.run" || method === "setup.mobile") r = { ok: true, outcome: "PASS", note: "sample setup" };
       else if (method === "setup.tools") { mockTools = true; r = { ok: true }; }
       else if (method === "setup.removeOld") r = JSON.parse(call(method, argsJson));
       else if (method === "setup.check") r = mockSetup();

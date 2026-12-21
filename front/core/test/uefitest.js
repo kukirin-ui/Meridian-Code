@@ -812,6 +812,38 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/5\/8 Search by meaning: reading every card once — 412 \/ 3553/.test(jb.html()) && /class="u-bar"/.test(jb.html()) && /installing/.test(jb.html()) && /llama-cpp is installed/.test(jb.html()),
     "while the index is building, the page shows the real card count and a bar from that count");
   ok(!/data-install-missing="1"/.test(jb.html()), "bulk install stays hidden while any setup step is running");
+  {
+    const st = page("?mock=1", function (c) {
+      const origCall = c.MeridianCore.call;
+      const origStart = c.MeridianCore.start;
+      c.MeridianCore.call = function (m, a) {
+        if (m === "setup.state") {
+          const base = JSON.parse(origCall.call(this, m, a));
+          base.error = "Governor held back setup: low memory";
+          base.steps = [
+            { id: "aurora", title: "Aurora: voice, ears and wake word", state: "running", detail: "Downloading voice model", progress: null },
+            { id: "termux", title: "Termux", state: "failed", detail: "Termux did not answer" },
+            { id: "termuxsetup", title: "Termux's part", state: "needs", detail: "mobile" }
+          ];
+          return JSON.stringify(base);
+        }
+        return origCall.call(this, m, a);
+      };
+      c.MeridianCore.start = function (m, a, cb) {
+        if (m === "setup.mobile") { c._mobileStarted = (c._mobileStarted || 0) + 1; setTimeout(function () { c[cb](JSON.stringify({ ok: true })); }, 10); return "mob-1"; }
+        return origStart.call(this, m, a, cb);
+      };
+    });
+    st.c.coreView("setup");
+    const sh = st.html();
+    ok(/Governor held back setup: low memory/.test(sh), "Setup renders top-level s.error");
+    ok(/Downloading voice model/.test(sh) && /u-bar-indet/.test(sh), "Setup shows live status and indeterminate progress bar for any running step without numeric progress");
+    ok(/Termux: Termux did not answer/.test(sh), "Setup renders failed step detail");
+    ok(/data-start="setup.mobile"[^>]*>Download on mobile data/.test(sh), "Setup shows Download on mobile data button when a step needs mobile data");
+    ok(/1\. Termux/.test(sh) && /2\. Packages/.test(sh) && /3\. Models/.test(sh) && /4\. Ports/.test(sh) && /5\. Search/.test(sh) && /Required/.test(sh) && /Optional/.test(sh), "Setup numbers steps 1 to 7 and labels Required vs Optional");
+    st.c.click("data-start", "setup.mobile"); await wait();
+    ok(st.c._mobileStarted === 1, "Download on mobile data invokes setup.mobile bridge method");
+  }
   /* one tap: Termux and Termux:API from their GitHub releases, each step on the work-steps sheet */
   const g = page("?mock=1&gate=termux");
   const sheet = { steps: [], ends: [] };

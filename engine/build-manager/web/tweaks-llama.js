@@ -18,7 +18,7 @@
   function PW() { return MeridianPage.need("chat.portwin"); }
   function ports() { return MP() ? MP().syncExtra() : [{ port: MAIN_PORT, t: "Seat 1 · Master" }]; }
   function port() { var p = Number(X.llamaPort); return ports().some(function (x) { return x.port === p; }) ? p : (typeof workPort === "function" ? workPort() : MAIN_PORT); }
-  function isSearch(p) { var x = ports().find(function (y) { return y.port === p; }); return !!(x && x.role === "embed"); }
+  function isSearch(p) { var x = ports().find(function (y) { return y.port === p; }); return !!(x && (x.role === "embed" || x.role === "embedding")); }
   function modelOf(p) { return PW() ? PW().modelOf(p) : null; }
   function seg() { var s = X.llamaSeg; return ["run", "build", "drivers", "presets"].indexOf(s) >= 0 ? s : "run"; }
   function flashed(k) { return L.flash.k === k && Date.now() - L.flash.at < 1800; }

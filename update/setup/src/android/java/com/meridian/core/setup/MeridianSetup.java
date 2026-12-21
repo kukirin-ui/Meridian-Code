@@ -115,6 +115,7 @@ public final class MeridianSetup {
         final Context c = c0.getApplicationContext();
         if (mobile) prefs(c).edit().putBoolean("mobileOk", true).apply();
         synchronized (MeridianSetup.class) { if (running) return; running = true; }
+        synchronized (state) { state.remove("error"); }
         new Thread(() -> {
             String[] why = new String[1];
             boolean mob = prefs(c).getBoolean("mobileOk", false);
@@ -124,16 +125,23 @@ public final class MeridianSetup {
             if (lease == 0L) {
                 synchronized (state) { try { state.put("error", "Governor held back setup: " + why[0]); } catch (Exception ignored) { } }
                 publish(c);
-                running = false;
+                synchronized (MeridianSetup.class) { running = false; }
                 return;
             }
-            try { run(c); }
+            boolean handedOff = false;
+            try { handedOff = run(c, lease); }
             catch (Throwable t) { synchronized (state) { try { state.put("error", t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()); } catch (Exception ignored) { } } publish(c); SetupReporter.note(c, "setup stopped: " + t); }
-            finally { com.meridian.core.mem.CoreGovernor.release(c, lease); running = false; }
+            finally {
+                if (!handedOff) {
+                    com.meridian.core.mem.CoreGovernor.release(c, lease);
+                    synchronized (MeridianSetup.class) { running = false; }
+                }
+            }
         }, "meridian-setup").start();
     }
 
-    static void run(Context c) throws Exception {
+    /** returns true when ownership of the governor lease and running flag has been handed off to packages.submit */
+    static boolean run(Context c, long lease) throws Exception {
         for (String[] s : STEPS) synchronized (state) { step(s[0]); }
         synchronized (state) { state.put("presets", presetsJson(c)); }
         publish(c);
@@ -149,14 +157,14 @@ public final class MeridianSetup {
                     if (AuralisModels.ready(c, p)) continue;
                     set(c, "aurora", "running", p.title, null);
                     String no = AuralisModels.download(c, p.id);
-                    if (no != null) { set(c, "aurora", "failed", no, null); return; }
+                    if (no != null) { set(c, "aurora", "failed", no, null); return false; }
                     while (true) {
                         Thread.sleep(700);
                         JSONObject s = AuralisModels.state(c).optJSONObject(p.id);
                         set(c, "aurora", "running", p.title, s == null ? null : s.optDouble("progress", 0.0));
                         if (s == null || !s.optBoolean("busy")) break;
                     }
-                    if (!AuralisModels.ready(c, p)) { set(c, "aurora", "failed", AuralisModels.state(c).optString("last"), null); return; }
+                    if (!AuralisModels.ready(c, p)) { set(c, "aurora", "failed", AuralisModels.state(c).optString("last"), null); return false; }
                 }
                 set(c, "aurora", "done");
             }
@@ -174,31 +182,41 @@ public final class MeridianSetup {
             }
         }
         /* 3 Termux: only the first thing that is missing, then the inventory */
-        if (!has(c, "com.termux")) { set(c, "termux", "needs", "termux", null); return; }
-        if (!has(c, "com.termux.api")) { set(c, "termux", "needs", "termuxapi", null); return; }
-        if (!permitted(c)) { set(c, "termux", "needs", "permission", null); return; }
+        if (!has(c, "com.termux")) { set(c, "termux", "needs", "termux", null); return false; }
+        if (!has(c, "com.termux.api")) { set(c, "termux", "needs", "termuxapi", null); return false; }
+        if (!permitted(c)) { set(c, "termux", "needs", "permission", null); return false; }
         set(c, "termux", "running", "checking that Termux accepts Core", null);
         JSONObject probe = jobDoc(c, "setup-probe-", "echo MERIDIAN_OK", 45_000, false);
         String heard = probe.optString("text") + "\n" + probe.optString("err");
-        if ("external".equals(PageJob.refusalKind(heard))) { set(c, "termux", "needs", "external", null); return; }
-        if (!probe.optString("text").contains("MERIDIAN_OK")) { set(c, "termux", "needs", "connect", null); return; }
+        if ("external".equals(PageJob.refusalKind(heard))) { set(c, "termux", "needs", "external", null); return false; }
+        if (!probe.optString("text").contains("MERIDIAN_OK")) { set(c, "termux", "needs", "connect", null); return false; }
         set(c, "termux", "done");
         /* 4 Termux's part: look first, and run the script only when something is not already ok */
         set(c, "termuxsetup", "running", "looking at what Termux already has", null);
         Inventory inv;
         try { inv = lookTermux(c); }
-        catch (Exception e) { set(c, "termuxsetup", "failed", e.getMessage() == null ? "Termux did not answer" : e.getMessage(), null); return; }
-        if (inv.ready(String.valueOf(VERSION))) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); look(c); return; }
+        catch (Exception e) { set(c, "termuxsetup", "failed", e.getMessage() == null ? "Termux did not answer" : e.getMessage(), null); return false; }
+        if (inv.ready(String.valueOf(VERSION))) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); look(c); return false; }
         /* a missing embedding model or a missing engine is a large download; what is left after those is small */
         Inventory.Item model = inv.item("model:embedding");
         boolean heavy = model == null || !"ok".equals(model.state);
         if (!heavy) for (Inventory.Item i : inv.items) if (i.id != null && i.id.startsWith("bin:") && !"ok".equals(i.state)) heavy = true;
-        if (heavy) { String wait = canDownload(c); if (wait != null) { set(c, "termuxsetup", "needs", wait, null); return; } }
-        else if (!netOk(c)) { set(c, "termuxsetup", "needs", "Core's internet is off (Settings › Internet)", null); return; }
+        if (heavy) { String wait = canDownload(c); if (wait != null) { set(c, "termuxsetup", "needs", wait, null); return false; } }
+        else if (!netOk(c)) { set(c, "termuxsetup", "needs", "Core's internet is off (Settings › Internet)", null); return false; }
+        set(c, "termuxsetup", "running", "starting in Termux", null);
         packages.submit("setup", "Termux setup", () -> {
-            try { termuxSetup(c, null); packages.finished(packages.active(), true, "done"); }
-            catch (Exception e) { packages.finished(packages.active(), false, e.getMessage()); }
+            try {
+                termuxSetup(c, null);
+                packages.finished(packages.active(), true, "done");
+            } catch (Throwable t) {
+                set(c, "termuxsetup", "failed", t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage(), null);
+                packages.finished(packages.active(), false, t.getMessage());
+            } finally {
+                com.meridian.core.mem.CoreGovernor.release(c, lease);
+                synchronized (MeridianSetup.class) { running = false; }
+            }
         });
+        return true;
     }
 
     static boolean has(Context c, String pkg) { try { c.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; } }
@@ -522,7 +540,7 @@ public final class MeridianSetup {
                 }
             }
             String detail = stepLine;
-            if (counted != null) detail = (stepLine == null ? "Working" : stepLine) + " — " + counted;
+            if (counted != null) detail = (stepLine == null ? "Working" : stepLine) + " - " + counted;
             if (preset == null) set(c, "termuxsetup", "running", detail, prog);
             else { synchronized (state) { state.put("presetRun", new JSONObject().put("id", preset).put("detail", detail == null ? "" : detail).put("progress", prog == null ? JSONObject.NULL : prog)); } publish(c); }
             if ("running".equals(d.optString("state"))) continue;

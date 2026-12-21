@@ -46,9 +46,9 @@ ADB pairing under Core › Settings › Security does not grant Termux command a
 
 ## A download waits for Wi-Fi, or Core's internet is off
 <!-- covers: setup:mobile, setup:offline, offline -->
-Models download by themselves on Wi-Fi. Core › Settings › Meridian setup › Download now uses mobile data instead. If Core's
-internet is off, turn it on in Core › Settings › Internet. "No internet when something needed it" means Wi-Fi or mobile data
-was down: check them and Core's Internet switch.
+Models download by themselves on Wi-Fi. On mobile data, Core › Setup shows a "Download on mobile data" button so setup can
+continue without Wi-Fi. If Core's internet is off, turn it on in Core › Settings › Internet. "No internet when something needed
+it" means Wi-Fi or mobile data was down: check them and Core's Internet switch.
 
 ## The Croatian translator cannot be downloaded
 <!-- covers: setup:translator -->
@@ -62,9 +62,12 @@ failed its checksum.
 
 ## Search by meaning is not running
 <!-- covers: search -->
-Search by meaning runs in Termux on the embedding model and the search index; plain word search always works. Core keeps it running by itself.
-Repair starts it again in Termux and waits for its answer. If Termux gave no answer, Termux may not be running, or Core may not
-be allowed to run commands in it (see "Core is not allowed to run Termux commands").
+Search by meaning runs in Termux on two local ports: the embedding model server on port 8084 (~/.meridian/ports/8084/bin/llama-server
+with Qwen3-Embedding-0.6B-Q8_0.gguf in ~/models/ and settings in ~/.meridian/search.conf) and the vector search index on port 8086
+(~/.meridian/bin/vector-search-server.py, started by search-up.sh). Plain word search always works even when semantic search is off.
+To diagnose or fix: check Core › Setup steps 1 to 5 (Required) and tap Run setup if port 8084's binary, the embedding model, or the
+search index is missing, or use Health › Repair to start search again. Logs are written to ~/.meridian/logs/embedding-server.log
+and ~/.meridian/logs/setup-search-start.log. If Termux gave no answer, check Termux permissions and allow-external-apps.
 
 ## A program Termux needs is missing or broken
 <!-- covers: missingtool, termuxagain -->
