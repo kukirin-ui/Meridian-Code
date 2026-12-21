@@ -311,7 +311,7 @@ public final class NativeConfirm {
         c("setup.run", "core.setup"); c("setup.tools", "core.setup"); c("termux.install", "core.setup"); c("platform.rebuild", "core.setup");
         c("setup.removeOld", "core.setup", need(str("path", 1, 500, "[^\\n\\x00]*")));
         c("setup.answer", "core.setup", need(bool("yes")), str("id", 0, 80, "[A-Za-z0-9_.:-]*"));
-        c("selftest.start", "core.selftest", need(oneOf("size", "quick", "full")));
+        c("selftest.start", "core.selftest", need(oneOf("size", "quick", "full")), str("scope", 0, 120, "[a-zA-Z0-9_, -]*"));
         c("ports.start", "core.ports", port); c("ports.stop", "core.ports", port); c("ports.fetch", "core.ports", port);
         c("ports.undo", "core.ports", port); c("ports.shipped", "core.ports", port);
         c("ports.change", "core.ports", port, need(str("key", 1, 40, "[A-Za-z0-9_.-]{1,40}")), str("value", 0, 2000, "[^\\n\\x00]*"));

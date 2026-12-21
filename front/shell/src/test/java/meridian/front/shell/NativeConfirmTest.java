@@ -283,6 +283,10 @@ public class NativeConfirmTest {
         assertEquals(Decision.DENY, core("selftest.start", "{}"));
         assertEquals(Decision.DENY, core("selftest.start", "{\"size\":\"turbo\"}"));
         assertEquals(Decision.DENY, core("selftest.start", "{\"size\":\"quick\",\"caller\":\"core\"}"));
+        NativeConfirm.Verdict scoped = NativeConfirm.coreBridge("selftest.start", "{\"size\":\"quick\",\"scope\":\"chat,labs\"}");
+        assertEquals(Decision.CONFIRM, scoped.decision);
+        assertEquals("core.selftest", scoped.scope);
+        assertEquals(Decision.DENY, core("selftest.start", "{\"size\":\"quick\",\"scope\":\"chat;rm -rf\"}"));
     }
 
     /* ------------------------------------------------------------------ Core one-confirm-per-user-action (TASK2 step 3) */

@@ -22,3 +22,7 @@ Meridian Parallel is the Android workbench app. Its page composes the Console, F
 
 - `ParallelPhone` gates `makeDir`, `writeFile`, `removePath`, and `renamePath` (checking both `from` and `to`) with `NativeConfirm.ownPath` and `confirm.ask("file.write", ...)`, returning `{"ok":false,"error":"cancelled"}` when declined.
 - Regression coverage: `node tools/check/test_stations.js front/parallel` (`fileconfirmtest.js`).
+
+## Android Lab Self-Check QA hook
+
+- `parallel-qa.js` registers `labs.selfcheck`, invoking `MeridianAndroidLab.selfCheck()` and returning its deterministic structured verdict on `evr.qa` for Core's `SelfTest` `Labs` part.

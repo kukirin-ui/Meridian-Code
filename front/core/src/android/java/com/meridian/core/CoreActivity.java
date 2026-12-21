@@ -165,10 +165,12 @@ public class CoreActivity extends Activity {
               .setPositiveButton("Quick", (d, w) -> selfTestStart(meridian.update.setup.SelfTest.Size.QUICK));
         q.show();
     }
-    private boolean selfTestStart(meridian.update.setup.SelfTest.Size size) {
+    private boolean selfTestStart(meridian.update.setup.SelfTest.Size size) { return selfTestStart(size, null); }
+    private boolean selfTestStart(meridian.update.setup.SelfTest.Size size, String scope) {
         meridian.update.setup.SelfTest.Size actual = size == null ? meridian.update.setup.SelfTest.Size.QUICK : size;
-        boolean started = com.meridian.core.setup.SelfTestRun.start(this, actual);
-        final String msg = started ? "Self-Test (" + actual.name().toLowerCase(java.util.Locale.ROOT) + ") started." : "Self-Test is already running.";
+        boolean started = com.meridian.core.setup.SelfTestRun.start(this, actual, scope);
+        String label = actual.name().toLowerCase(java.util.Locale.ROOT) + (scope != null && !scope.trim().isEmpty() ? ", " + scope.trim() : "");
+        final String msg = started ? "Self-Test (" + label + ") started." : "Self-Test is already running.";
         runOnUiThread(() -> android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show());
         return started;
     }
@@ -403,7 +405,9 @@ public class CoreActivity extends Activity {
                 case "diagnostics.run": return MeridianSetup.diagnostics(c).toString();
                 case "selftest.state": return com.meridian.core.setup.SelfTestRun.state(c).toString();
                 case "selftest.start": {
-                    boolean started = selfTestStart(meridian.update.setup.SelfTest.Size.of(a.optString("size", "quick")));
+                    String scope = a.optString("scope", "");
+                    if (!meridian.update.setup.SelfTest.isValidScope(scope)) return no("unknown self-test scope: " + scope);
+                    boolean started = selfTestStart(meridian.update.setup.SelfTest.Size.of(a.optString("size", "quick")), scope);
                     return com.meridian.core.setup.SelfTestRun.state(c).put("started", started).put("alreadyRunning", !started).toString();
                 }
                 case "care.last": return Caretaker.last(c);

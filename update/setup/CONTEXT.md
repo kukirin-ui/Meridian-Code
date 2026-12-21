@@ -40,3 +40,6 @@ ends with WHAT IS ON THE PHONE NOW: Termux's newest inventory, one line a part (
 search index, each port's own model), the Coder's optional tools, and which model ports (8080-8085) answer at that
 moment (a port is down until Core starts it for a job). Read from the phone, never guessed.
 
+## Scoped Self-Test and Aurora orchestration
+
+`SelfTest` supports an optional comma/space-separated part `scope` (`scenario(Size, scope)`, `run(Size, scope, header)`, `isValidScope(scope)`, `partNames()`) while keeping `Quick` and `Full` whole-family runs backwards-compatible. Unknown scope tokens are rejected deterministically. The `Labs` part includes the `labs.selfcheck` hook calling Parallel's `MeridianAndroidLab.selfCheck()`. Aurora may plan scope and summarize `selftest.state`, while Core's `SelfTestRun` executes behind `NativeConfirm` (`core.selftest`) and deterministic checks decide PASS/FAIL/BLOCKED (never the model).

@@ -63,3 +63,8 @@ Aurora's state is also asynchronous: the local Rust learner may need to be opene
 The Apps page reads the family roster asynchronously. Roster construction checks each family package, reads shared check-ins/crash records and may append ledger transitions; Core runs it on its dedicated roster-state executor. Do not call `roster` synchronously from a page redraw.
 
 Aurora ear recovery is wired at both lifecycle points: `CoreApp.wire` registers `RefreshReceiver.onBoot((c, why) -> AuralisKeep.resume(c, false, why))` for `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED` (background-safe, posting the quiet tap-to-resume notice rather than starting a microphone service from the background), and `CoreActivity.onResume` queues `Auralis.handle(getApplicationContext(), "resume", "{}", "core")` on its `auroraState` executor.
+
+## Scoped Self-Test and Run with Aurora
+
+- `CoreActivity`'s `selftest.start` route accepts an optional `scope` string validated by `NativeConfirm` (`core.selftest`) and `SelfTest.isValidScope`, forwarding to `SelfTestRun.start(this, size, scope)`.
+- Core › System › Self-Test (`core-page.js`) keeps `Run Quick` / `Run Full` and adds `Run with Aurora` (`data-selftest-aurora`) to launch Aurora's conversational self-test planner.

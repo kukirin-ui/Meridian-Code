@@ -325,6 +325,7 @@
         else {
           mockSelfTest.running = true;
           mockSelfTest.size = a.size === "full" ? "full" : "quick";
+          mockSelfTest.scope = String(a.scope || "");
           mockSelfTest.startedAt = Date.now();
           r = Object.assign({ ok: true, started: true, alreadyRunning: false }, mockSelfTest);
         }

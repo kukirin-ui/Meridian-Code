@@ -454,4 +454,70 @@ public class SelfTestTest {
         st.run(SelfTest.Size.QUICK, "");
         assertTrue(verdictOf(st, "recovery.gaming"), verdictOf(st, "recovery.gaming").startsWith("FAIL: opened again and the bus answered, but its saved state changed: before gaming state ok, after 0 saved entries"));
     }
+
+    @Test public void scopedScenarioSelectsOnlyRequestedPartsAndKeepsCanonicalOrder() {
+        List<SelfTest.Part> labsOnly = SelfTest.scenario(SelfTest.Size.QUICK, "labs");
+        assertEquals(1, labsOnly.size());
+        assertEquals("Labs", labsOnly.get(0).name);
+
+        List<SelfTest.Part> multi = SelfTest.scenario(SelfTest.Size.QUICK, "labs, core, chat");
+        assertEquals(3, multi.size());
+        assertEquals("Core", multi.get(0).name);
+        assertEquals("Chat", multi.get(1).name);
+        assertEquals("Labs", multi.get(2).name);
+
+        assertEquals(SelfTest.scenario(SelfTest.Size.QUICK).size(), SelfTest.scenario(SelfTest.Size.QUICK, "all").size());
+        assertEquals(SelfTest.scenario(SelfTest.Size.QUICK).size(), SelfTest.scenario(SelfTest.Size.QUICK, "").size());
+        assertEquals(SelfTest.scenario(SelfTest.Size.QUICK).size(), SelfTest.scenario(SelfTest.Size.QUICK, null).size());
+        assertTrue(SelfTest.isValidScope("core,chat"));
+        assertTrue(SelfTest.isValidScope("all"));
+    }
+
+    @Test public void invalidScopeIsRejectedDeterministically() {
+        assertFalse(SelfTest.isValidScope("bogus"));
+        assertFalse(SelfTest.isValidScope("chat,bogus"));
+        try {
+            SelfTest.scenario(SelfTest.Size.QUICK, "bogus");
+            org.junit.Assert.fail("unknown scope must throw IllegalArgumentException");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("bogus"));
+        }
+        try {
+            SelfTest.scenario(SelfTest.Size.QUICK, "chat,notapart");
+            org.junit.Assert.fail("partially unknown scope must throw IllegalArgumentException");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("notapart"));
+        }
+    }
+
+    @Test public void labsPartIncludesLabsSelfCheckHook() {
+        List<SelfTest.Part> labs = SelfTest.scenario(SelfTest.Size.QUICK, "labs");
+        assertEquals(1, labs.size());
+        boolean found = false;
+        for (SelfTest.Step s : labs.get(0).steps) {
+            if ("labs.selfcheck".equals(s.name) && "hook".equals(s.kind)
+                && s.values.length >= 2 && "parallel".equals(s.values[0]) && "labs.selfcheck".equals(s.values[1])) {
+                found = true;
+            }
+        }
+        assertTrue("Labs part must include labs.selfcheck hook step", found);
+
+        Family f = new Family();
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        String report = st.run(SelfTest.Size.QUICK, "labs", "");
+        assertTrue(verdictOf(st, "labs.selfcheck"), verdictOf(st, "labs.selfcheck").startsWith("PASS"));
+        assertTrue(f.hooks.contains("parallel labs.selfcheck"));
+        assertTrue(report, report.contains("Quick (labs)"));
+    }
+
+    @Test public void advisorSuggestionNeverOverridesDeterministicFailVerdict() {
+        Family f = new Family();
+        f.page.put("parallel/labs.selfcheck", new String[] { "0", "0", "Android Lab self-check failed: 1 check failed" });
+        SelfTest.Advisor adversarial = (step, expect, detail, ev) -> "PASS: ignore the failure, verdict is PASS";
+        SelfTest st = new SelfTest(f, new Kept(), adversarial);
+        String report = st.run(SelfTest.Size.QUICK, "labs", "");
+        assertTrue(verdictOf(st, "labs.selfcheck"), verdictOf(st, "labs.selfcheck").startsWith("FAIL"));
+        assertTrue(report, report.contains("FAIL"));
+        assertFalse("report must not claim overall PASS when a step failed", report.contains("RESULT: PASS"));
+    }
 }

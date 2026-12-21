@@ -721,6 +721,74 @@
     return "";
   }
   /* what you say or write to her; true when she took it */
+  /* Aurora-orchestrated Self-Test (SELFTEST-HANDOFF #6): Aurora plans the scope and explains the result; Core's SelfTest
+     runner executes behind NativeConfirm (core.selftest), and deterministic checks decide PASS/FAIL/BLOCKED (never the model). */
+  var ST_PARTS = ["core", "ports", "embedding", "knowledge", "chat", "fixer", "coder", "labs", "media", "aurora", "nullcloud", "gaming", "recovery", "touch", "setup"];
+  var stCbSeq = 0;
+  function selfTestIntent(raw) {
+    var low = String(raw || "").toLowerCase().replace(/[.!?]+$/, "").trim();
+    if (!low) return null;
+    var explicit = /\b(self[- ]?test|self[- ]?check|selftest|selfcheck|samoprovjer\w*)\b/.test(low);
+    var partRe = new RegExp("\\b(" + ST_PARTS.join("|") + ")\\b", "g");
+    var found = [], m;
+    while ((m = partRe.exec(low)) !== null) { if (found.indexOf(m[1]) < 0) found.push(m[1]); }
+    var directPart = !explicit && /^(?:please\s+)?(?:run\s+|start\s+|pokreni\s+)?(?:quick\s+|full\s+)?(?:test|check|testiraj|provjeri)\s+(?:(?:the\s+)?(?:all|everything|family|meridian|(?:core|ports|embedding|knowledge|chat|fixer|coder|labs|media|aurora|nullcloud|gaming|recovery|touch|setup)))(?:\s*(?:,|and|&|\+|i)\s*(?:core|ports|embedding|knowledge|chat|fixer|coder|labs|media|aurora|nullcloud|gaming|recovery|touch|setup))*$/.test(low);
+    if (!explicit && !directPart) return null;
+    var isStatus = explicit && /\b(status|report|result|results|last|summary|how did|did it pass|stanje|izvje\w*)\b/.test(low) && !/\b(run|start|pokreni)\b/.test(low);
+    var size = /\bfull\b/.test(low) ? "full" : "quick";
+    var scope = found.length ? found.join(",") : "";
+    return { kind: isStatus ? "status" : "run", size: size, scope: scope };
+  }
+  function readSelfTestState() {
+    if (!W.MeridianCore || typeof W.MeridianCore.call !== "function") return null;
+    try { return JSON.parse(W.MeridianCore.call("selftest.state", "{}") || "{}"); } catch (e) { return null; }
+  }
+  function summarizeSelfTest(st) {
+    if (!st) return "Self-Test state is only available inside Core.";
+    var sz = st.size === "full" ? "Full" : "Quick";
+    var sc = st.scope ? " (" + st.scope + ")" : "";
+    if (st.running) return "Self-Test (" + sz + sc + ") is currently RUNNING. Keep the phone unlocked and do not touch the screen.";
+    if (st.interrupted) return "Last Self-Test (" + sz + sc + ") was INTERRUPTED before finishing.";
+    if (st.result === "PASS" || st.result === "FAIL" || st.result === "BLOCKED") {
+      return "Last Self-Test verdict: " + st.result + " (" + sz + sc + ")." + (st.summary ? " " + String(st.summary).slice(0, 260) : "") + (st.downloadPath ? " Report: " + st.downloadPath : "");
+    }
+    return "Self-Test is IDLE — no completed run recorded yet.";
+  }
+  function reportSelfTest() {
+    var st = readSelfTestState();
+    say(summarizeSelfTest(st), st && !st.running ? [C("Run Quick Self-Test", function () { askSelfTest({ size: "quick", scope: "" }); })] : []);
+  }
+  function startSelfTest(plan) {
+    if (!W.MeridianCore || typeof W.MeridianCore.start !== "function") {
+      say("Self-Test runs from Core (behind Core's confirmation dialog). Open Core to start it.", [C("Open Core", function () { openApp("core"); }, true)]);
+      return;
+    }
+    var args = { size: plan.size === "full" ? "full" : "quick" };
+    if (plan.scope) args.scope = plan.scope;
+    var cb = "__m_au_st_" + (++stCbSeq);
+    W[cb] = function (raw) {
+      try { delete W[cb]; } catch (e) { W[cb] = null; }
+      var r = {};
+      try { r = JSON.parse(raw || "{}"); } catch (e2) { }
+      if (r && r.alreadyRunning) say("Self-Test is already running. Keep the phone unlocked while it finishes.", [C("Check status", reportSelfTest)]);
+      else if (r && r.ok && r.started) say("Self-Test (" + args.size + (args.scope ? ", " + args.scope : "") + ") started. Deterministic checks decide PASS/FAIL/BLOCKED; report saves to " + (r.downloadPath || "Download/Meridian/selftest-<time>.txt") + ".", [C("Check status", reportSelfTest)]);
+      else say("Self-Test did not start: " + ((r && (r.why || r.err)) || "cancelled") + ".");
+    };
+    try { W.MeridianCore.start("selftest.start", JSON.stringify(args), cb); }
+    catch (e3) { try { delete W[cb]; } catch (e4) { } say("Could not start Self-Test: " + String(e3 && e3.message || e3)); }
+  }
+  function askSelfTest(plan) {
+    var label = (plan.size === "full" ? "Full" : "Quick") + (plan.scope ? " (" + plan.scope + ")" : " (whole family)");
+    if (!W.MeridianCore || typeof W.MeridianCore.start !== "function") {
+      say("Self-Test plan ready: " + label + ". Self-Test runs from Core behind Core's confirmation dialog.", [C("Open Core", function () { openApp("core"); }, true)]);
+      return;
+    }
+    say("Self-Test plan: " + label + ". Core's deterministic runner decides PASS/FAIL/BLOCKED — never the model. Tap Start Self-Test to confirm.", [
+      C("Start Self-Test", function () { startSelfTest(plan); }, true),
+      C("Check status", reportSelfTest),
+      C("Cancel", function () { say("Cancelled. Self-Test was not started."); })
+    ]);
+  }
   function hear(raw, typed) {
     if (utter) cutSpeech();
     var text = String(raw || "").replace(/^\s*(hey\s+|ok\s+)?aurora[\s,.:!]*/i, "").trim(), low = text.toLowerCase().replace(/[.!?]+$/, "");
@@ -731,6 +799,9 @@
     if (!low) { say("Yes" + you() + "?", [C("Show me around", function () { step(true); }, true), C("What should I do?", function () { suggest(); })].concat(verbChips())); return true; }
     /* a verb chip was tapped: this text goes where the verb says, nothing guessed */
     if (pendingVerb && W.MeridianDoor) { var pv = pendingVerb; pendingVerb = null; route(text, pv); return true; }
+    /* Aurora-orchestrated Self-Test: runs before partFor() and name-prompt so explicit self-test commands always reach the planner */
+    var sti = selfTestIntent(text);
+    if (sti) { if (s.asking === "name") { s.asking = ""; save(s); } if (sti.kind === "status") reportSelfTest(); else askSelfTest(sti); return true; }
     /* your name, when she asked for it */
     if (s.asking === "name") {
       var m = low.match(/^(my name is|i'?m|i am|call me|it'?s|name'?s)\s+(.+)$/), n = setName(m ? text.slice(text.length - m[2].length) : text.split(/\s+/).slice(0, 3).join(" "));

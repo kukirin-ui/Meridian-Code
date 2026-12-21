@@ -11,7 +11,7 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
   const a = K.app("parallel");
   const run = (name, arg) => a.run("MeridianQA.run(" + JSON.stringify(name) + ", " + JSON.stringify(arg || "") + ").then(r => JSON.stringify(r))").then(JSON.parse);
   const names = JSON.parse(a.run("JSON.stringify(MeridianQA.names())"));
-  ok(["fixer.diagnose", "fixer.template", "coder.fix", "labs.phone", "labs.avf", "media.disc", "media.colour", "ping"].every((n) => names.includes(n)), "Parallel registers its fixed checks", names.join(","));
+  ok(["fixer.diagnose", "fixer.template", "coder.fix", "labs.phone", "labs.avf", "labs.selfcheck", "media.disc", "media.colour", "ping"].every((n) => names.includes(n)), "Parallel registers its fixed checks", names.join(","));
 
   let r = await run("media.disc");
   ok(r.ok && /Disc painted \(96x96, .* KB PNG\) and the picture check passed; no model/.test(r.said), "media.disc: the ready picture paints and passes the picture check", JSON.stringify(r));
@@ -79,6 +79,13 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
   a.run(`delete window.MeridianVm`);
   r = await run("labs.avf");
   ok(r.blocked && /no VM bridge/.test(r.said), "no VM bridge is BLOCKED", JSON.stringify(r));
+
+  r = await run("labs.selfcheck");
+  ok(r.ok && /Android Lab self-check passed/i.test(r.said), "labs.selfcheck: runs real MeridianAndroidLab.selfCheck() and passes", JSON.stringify(r));
+  a.run(`window.__origLab = window.MeridianAndroidLab; window.MeridianAndroidLab = { selfCheck: function () { return { ok: false, failed: ["sandbox.check"] }; } };`);
+  r = await run("labs.selfcheck");
+  ok(!r.ok && !r.blocked && /sandbox\.check/.test(r.said), "labs.selfcheck: failing selfCheck returns deterministic FAIL", JSON.stringify(r));
+  a.run(`window.MeridianAndroidLab = window.__origLab;`);
 
   /* Aurora's front door: the real router picks; the Coder's box is filled by the page's own routeTask (stand-in bus delivery) */
   a.run(`window.__sent = null; MeridianCoder._page.task = "the owner's own task"; localStorage.setItem("m-coder", "OWNER");

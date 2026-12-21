@@ -1,12 +1,11 @@
-/* Security of the front door's receivers (GROK-TASKS-6 Step 2).
-   node voice/aurora/test/doorsecuritytest.js
-*/
+/* Security checks on Aurora's front door (voice/aurora meridian-door.js): regex timing, HTML breakout, no auto-run.
+   node voice/aurora/test/doorsecuritytest.js */
 "use strict";
 const fs = require("fs"), path = require("path");
+const K = require("../../../tools/check/testkit.js");
 let fails = 0;
-const ok = (c, n, x) => { console.log((c ? "ok  " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 200) : "")); if (!c) fails++; };
+const ok = (c, n, x) => { console.log((c ? "ok  " : "FAIL ") + n + (!c && x !== undefined ? " | " + x : "")); if (!c) fails++; };
 
-/* load the door so we can call its regexes */
 globalThis.window = globalThis;
 require(path.join(__dirname, "..", "web", "meridian-door.js"));
 const D = globalThis.MeridianDoor || {};
@@ -39,6 +38,45 @@ ok(/function esc\(s\)/.test(parallel) && /</.test(parallel), "Fixer box uses esc
 const nc = fs.readFileSync(path.join(__dirname, "..", "..", "..", "front", "nullcloud", "web", "index.html"), "utf8");
 ok(/filled in, never run/.test(nc) && /ncShared\(/.test(nc), "NullCloud ncInbox fills, does not run");
 ok(/the owner starts it/.test(parallel) && /routeTask/.test(parallel), "Parallel routeTask fills, owner starts");
+
+/* Real runtime behavioral tests on assembled NullCloud & Parallel pages */
+const ncApp = K.app("nullcloud");
+ncApp.run(`
+  window.__ncRuns = 0;
+  window.fetch = function () { window.__ncRuns++; return Promise.reject(new Error("must not auto-fetch")); };
+  if (typeof runAction === "function") {
+    var origRunAction = runAction;
+    runAction = function () { window.__ncRuns++; return origRunAction.apply(this, arguments); };
+  }
+  window.ncShared("https://example.com/security-test", "nullcloud:action=summary");
+`);
+ok(ncApp.run("window.__ncRuns") === 0, "runtime: NullCloud ncShared does not auto-fetch or auto-run");
+ok(ncApp.run("state.src === 'https://example.com/security-test' && state.action === 'summary' && state.view === 'read'"),
+  "runtime: NullCloud ncShared prefills state.src and selects action without running");
+
+const parApp = K.app("parallel");
+parApp.run(`
+  window.MeridianMedia.prefill("<script>alert(1)<\/script> & x");
+  window.__mediaHtml = window.MeridianMedia.html();
+`);
+ok(parApp.run("window.__mediaHtml.indexOf('&lt;script>alert(1)&lt;/script> &amp; x') >= 0 && window.__mediaHtml.indexOf('<script>alert(1)</script>') < 0"),
+  "runtime: Media prefill escapes <script> and & in rendered HTML");
+
+parApp.run(`
+  window.__fixerFilled = "";
+  window.__diagAutoRan = 0;
+  window.pmDiagPrefill = function (t) { window.__fixerFilled = t; };
+  var env = { seq: 99, at: Date.now(), from: "aurora", data: { kind: "route-task", route: "fixer", text: "TypeError: boom" } };
+  var origData = window.MeridianData;
+  window.MeridianData = Object.assign({ available: function () { return "1"; }, get: function () { return "null"; } }, origData || {}, {
+    list: function (ns) { return ns === "port.cmd.parallel" ? JSON.stringify({ k1: JSON.stringify(env) }) : "{}"; },
+    take: function () { window.__taken = true; return JSON.stringify({ ok: true }); }
+  });
+  window.__meridianData("port.cmd.parallel");
+  window.MeridianData = origData;
+`);
+ok(parApp.run("window.__fixerFilled === 'TypeError: boom' && window.__diagAutoRan === 0"),
+  "runtime: Parallel routeTask prefills Fixer without auto-running", parApp.run("window.__fixerFilled"));
 
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 
 import com.meridian.core.data.FamilyDataProvider;
+import com.meridian.core.pulse.CoreBoard;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -88,14 +89,14 @@ public final class Auralis {
         }
         try {
             switch (op) {
-                case "power": AuralisKeep.setEnabled(c, a.optBoolean("on", true)); return state(c).put("ok", true);
+                case "power": AuralisKeep.setEnabled(c, a.optBoolean("on", true)); CoreBoard.poke(c, "voice/aurora"); return state(c).put("ok", true);
                 case "state": return state(c).put("ok", true);
                 case "start":
                     if (c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return no("permission").put("need", "microphone");
                     if (!"core".equals(app)) return no("Android starts the microphone only from the app in front: open Core and start listening there");
-                    try { c.startForegroundService(new Intent(c, AuralisService.class)); return ok(); } catch (Throwable t) { return no("Android refused: " + t.getClass().getSimpleName()); }
-                case "stop": { AuralisService s = AuralisService.self; if (s != null) s.stopAll(); else AuralisKeep.setWanted(c, false); return ok(); }
-                case "resume": return !"core".equals(app) ? no("only in Core (apps send Core's PendingIntent)") : ok().put("act", AuralisKeep.resume(c, true, "page").name());
+                    try { c.startForegroundService(new Intent(c, AuralisService.class)); CoreBoard.poke(c, "voice/aurora"); return ok(); } catch (Throwable t) { return no("Android refused: " + t.getClass().getSimpleName()); }
+                case "stop": { AuralisService s = AuralisService.self; if (s != null) s.stopAll(); else AuralisKeep.setWanted(c, false); CoreBoard.poke(c, "voice/aurora"); return ok(); }
+                case "resume": { if (!"core".equals(app)) return no("only in Core (apps send Core's PendingIntent)"); String act = AuralisKeep.resume(c, true, "page").name(); CoreBoard.poke(c, "voice/aurora"); return ok().put("act", act); }
                 case "models": return ok().put("models", AuralisModels.state(c));
                 case "say": { String t = a.optString("text").trim(); if (t.length() > 4000) t = t.substring(0, 4000); return t.isEmpty() ? no("nothing to say") : res(AuralisVoice.say(c, t)); }
                 case "hush": AuralisVoice.hush(); return ok();
@@ -115,8 +116,8 @@ public final class Auralis {
                 case "wake": { AuralisWake.set(c, a.has("on") ? a.optBoolean("on") : null, a.has("high") ? a.optBoolean("high") : null); AuralisService sv = AuralisService.self; if (sv != null && sv.wake != null) sv.wake.reload(); return ok(); }
                 case "bargein": AuralisVoice.setInterrupts(c, a.optBoolean("on", true)); return ok();
                 case "voicechanged": AuralisVoice.changed(); return ok();
-                case "download": return !"core".equals(app) ? no("only in Core") : res(AuralisModels.download(c, a.optString("id", "ears")));
-                case "unmodel": return !"core".equals(app) ? no("only in Core") : AuralisModels.delete(c, a.optString("id", "ears")) ? ok() : no("not now (it is downloading)");
+                case "download": { if (!"core".equals(app)) return no("only in Core"); String err = AuralisModels.download(c, a.optString("id", "ears")); CoreBoard.poke(c, "voice/aurora"); return res(err); }
+                case "unmodel": { if (!"core".equals(app)) return no("only in Core"); boolean del = AuralisModels.delete(c, a.optString("id", "ears")); if (del) CoreBoard.poke(c, "voice/aurora"); return del ? ok() : no("not now (it is downloading)"); }
                 case "learning": {
                     boolean on = a.optBoolean("on", true); AuralisService s = AuralisService.self;
                     if (s != null) s.turnLearning(on); else c.getSharedPreferences("auralis", Context.MODE_PRIVATE).edit().putBoolean("learning", on).apply();

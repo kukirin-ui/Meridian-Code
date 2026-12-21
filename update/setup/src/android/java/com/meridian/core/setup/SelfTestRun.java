@@ -46,18 +46,23 @@ public final class SelfTestRun {
     static final String CORE = "com.meridian.core";
     private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
     private static volatile SelfTest.Size currentSize = null;
+    private static volatile String currentScope = "";
     private static volatile long startedAt = 0L;
     static final String DOWNLOAD_PATTERN = "Download/Meridian/selftest-<time>.txt";
 
     public static boolean running() { return RUNNING.get(); }
 
-    /** start one run on its own thread; false when one is already running */
-    public static boolean start(Context context) { return start(context, SelfTest.Size.QUICK); }
-    public static boolean start(Context context, final SelfTest.Size size) {
+    /** start one run on its own thread; false when one is already running or scope is invalid */
+    public static boolean start(Context context) { return start(context, SelfTest.Size.QUICK, null); }
+    public static boolean start(Context context, final SelfTest.Size size) { return start(context, size, null); }
+    public static boolean start(Context context, final SelfTest.Size size, final String scope) {
+        if (!SelfTest.isValidScope(scope)) return false;
         final Context c = context.getApplicationContext();
         final SelfTest.Size actual = size == null ? SelfTest.Size.QUICK : size;
+        final String actualScope = scope == null ? "" : scope.trim();
         if (!RUNNING.compareAndSet(false, true)) return false;
         currentSize = actual;
+        currentScope = actualScope;
         startedAt = System.currentTimeMillis();
         Thread t = new Thread(() -> {
             String[] why = new String[1];
@@ -66,12 +71,12 @@ public final class SelfTestRun {
                 meridian.hardware.memoryguard.Governor.Need.of(128, 1), false, 0L, why);
             if (lease == 0L) {
                 android.util.Log.w("selftest", "Governor held back self-test: " + why[0]);
-                currentSize = null; startedAt = 0L; RUNNING.set(false);
+                currentSize = null; currentScope = ""; startedAt = 0L; RUNNING.set(false);
                 return;
             }
-            try { run(c, actual); }
+            try { run(c, actual, actualScope); }
             catch (Throwable e) { android.util.Log.w("selftest", "the run threw", e); }
-            finally { com.meridian.core.mem.CoreGovernor.release(c, lease); currentSize = null; startedAt = 0L; RUNNING.set(false); }
+            finally { com.meridian.core.mem.CoreGovernor.release(c, lease); currentSize = null; currentScope = ""; startedAt = 0L; RUNNING.set(false); }
         }, "meridian-selftest");
         try {
             t.start();

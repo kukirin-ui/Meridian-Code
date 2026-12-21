@@ -1547,6 +1547,7 @@
       + TW().acts(
         '<button type="button" class="tw-b pri" data-selftest="quick"' + (busy ? " disabled" : "") + '>' + (running && st.size === "quick" ? "Quick running…" : "Run Quick (~5 min)") + '</button>'
         + '<button type="button" class="tw-b" data-selftest="full"' + (busy ? " disabled" : "") + '>' + (running && st.size === "full" ? "Full running…" : "Run Full (~30 min)") + '</button>'
+        + '<button type="button" class="tw-b" data-selftest-aurora="1">Run with Aurora</button>'
         + '<button type="button" class="tw-b" data-selftest-refresh="1">Refresh</button>'
       )
       + '<div class="u-note">Starts the same whole-family Self-Test as the SELFTEST intent, directly from Core without Termux. Pair Core\'s helper under Security first, keep the phone unlocked, and do not touch the screen while it runs.</div>');
@@ -1851,6 +1852,16 @@
         if (r && (r.running || r.started)) watchSelfTest();
         draw();
       });
+      return;
+    }
+    if (b.hasAttribute("data-selftest-aurora")) {
+      if (W.MeridianAurora && typeof W.MeridianAurora.open === "function") {
+        W.MeridianAurora.open();
+        if (typeof W.MeridianAurora.hear === "function") W.MeridianAurora.hear("run self-test", true);
+      } else {
+        selfTestNote = "Aurora is not available on this page.";
+        draw();
+      }
       return;
     }
     if (b.hasAttribute("data-selftest-refresh")) { selfTestNote = ""; draw(); return; }

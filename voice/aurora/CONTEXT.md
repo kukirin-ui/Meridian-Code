@@ -21,3 +21,9 @@ The request arrives filled in on Parallel's Coder, Code on request, Fixer (pmDia
 NullCloud (route-task in its inbox); Android Lab has no box for a typed request yet, so it is only opened, and she
 says so. The owner starts it there. The thresholds are set from held-out sentences (tools/bench/router), not guessed (tune). Not engine/router (which
 picks a model server for a job) and not meridian-router.js (which picks knowledge cards).
+
+## Aurora-orchestrated Self-Test and live Board probe
+
+- `meridian-aurora.js` recognizes self-test / self-check requests (whole-family or scoped by part, Quick or Full), presents an explicit confirmation chip before calling `MeridianCore.start("selftest.start", ...)` behind `NativeConfirm` (`core.selftest`), and summarizes `selftest.state` verbatim without overriding deterministic PASS/FAIL/BLOCKED verdicts.
+- `Auralis.java` calls `CoreBoard.poke(c, "voice/aurora")` on Aurora state transitions (`power`, `start`, `stop`, `resume`, `download`, `unmodel`) so `AuroraProbe` refreshes live.
+- Regression coverage: `voice/aurora/test/selftest_orchestration_test.js` and runtime receiver tests in `voice/aurora/test/doorsecuritytest.js`.

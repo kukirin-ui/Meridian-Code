@@ -91,6 +91,18 @@
     });
   }, { maxMs: 85000 });
 
+  Q.add("labs.selfcheck", function () {
+    var L = W.MeridianAndroidLab;
+    if (!L || typeof L.selfCheck !== "function") return { ok: false, said: "the Android Lab self-check (MeridianAndroidLab.selfCheck) is not in this page" };
+    var r = L.selfCheck();
+    var failed = (r && Array.isArray(r.failed)) ? r.failed : [];
+    if (r && r.ok) {
+      var n = (r.passed && typeof r.passed === "number") ? r.passed : (Array.isArray(r.checks) ? r.checks.length : 0);
+      return { ok: true, said: "Android Lab self-check passed" + (n ? " (" + n + " checks)" : "") + "; deterministic, no model" };
+    }
+    return { ok: false, said: "Android Lab self-check failed: " + (failed.length ? failed.join(", ") : "unknown failure").slice(0, 300), failed: failed };
+  });
+
   Q.add("labs.avf", function () {
     var V = W.MeridianVm;
     if (!V || typeof V.probe !== "function") return { blocked: true, said: "this build of Parallel has no VM bridge (lab/vm). To unblock: update Parallel." };

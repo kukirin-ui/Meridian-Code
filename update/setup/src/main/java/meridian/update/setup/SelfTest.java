@@ -265,6 +265,7 @@ public final class SelfTest {
         all.add(new Part("Labs", PARALLEL,
             new Step("labs.open", "launch", "Parallel opens", 0, PARALLEL).quick(),
             new Step("labs.phone", "hook", "the Test tab's read-only phone checks run", 90_000, "parallel", "labs.phone", "").quick(),
+            new Step("labs.selfcheck", "hook", "the Android Lab's own self-check (MeridianAndroidLab.selfCheck) passes", 0, "parallel", "labs.selfcheck", "").quick(),
             new Step("labs.avf", "hook", "the Android VM tab reads this phone's AVF support", 0, "parallel", "labs.avf", "")));
         all.add(new Part("Media", PARALLEL,
             new Step("media.open", "launch", "Parallel opens", 0, PARALLEL).quick(),
@@ -294,6 +295,65 @@ public final class SelfTest {
         for (Part p : all) {
             List<Step> q = new ArrayList<>(); for (Step s : p.steps) if (s.quick) q.add(s);
             if (!q.isEmpty()) out.add(new Part(p.name, p.pkg, q.toArray(new Step[0])));
+        }
+        return out;
+    }
+
+    /** Canonical ordered lowercase names of every Part in the whole-family scenario. */
+    public static List<String> partNames() {
+        List<String> out = new ArrayList<>();
+        for (Part p : scenario(Size.FULL)) {
+            String n = p.name.toLowerCase(Locale.ROOT);
+            if (!out.contains(n)) out.add(n);
+        }
+        return Collections.unmodifiableList(out);
+    }
+
+    /** True when scope is null/blank/all/quick/full or a comma/space-separated list of known Part names. */
+    public static boolean isValidScope(String scope) {
+        if (scope == null) return true;
+        String t = scope.trim().toLowerCase(Locale.ROOT);
+        if (t.isEmpty() || "all".equals(t) || "quick".equals(t) || "full".equals(t)) return true;
+        Set<String> known = new LinkedHashSet<>(partNames());
+        String[] toks = t.split("[,\\s]+");
+        int count = 0;
+        for (String tok : toks) {
+            if (tok.isEmpty()) continue;
+            count++;
+            if (!known.contains(tok)) return false;
+        }
+        return count > 0;
+    }
+
+    /** Scoped scenario: null/blank/all/quick/full returns scenario(size); otherwise only the requested Parts in canonical order. */
+    public static List<Part> scenario(Size size, String scope) {
+        Size actual = size == null ? Size.QUICK : size;
+        if (scope == null) return scenario(actual);
+        String t = scope.trim().toLowerCase(Locale.ROOT);
+        if (t.isEmpty() || "all".equals(t) || "quick".equals(t) || "full".equals(t)) return scenario(actual);
+        Set<String> known = new LinkedHashSet<>(partNames());
+        Set<String> want = new LinkedHashSet<>();
+        List<String> unknown = new ArrayList<>();
+        for (String tok : t.split("[,\\s]+")) {
+            if (tok.isEmpty()) continue;
+            if (!known.contains(tok)) unknown.add(tok);
+            else want.add(tok);
+        }
+        if (!unknown.isEmpty() || want.isEmpty()) {
+            throw new IllegalArgumentException("unknown self-test scope: " + (unknown.isEmpty() ? scope : String.join(", ", unknown)));
+        }
+        List<Part> base = scenario(actual);
+        List<Part> out = new ArrayList<>();
+        Set<String> matched = new LinkedHashSet<>();
+        for (Part p : base) {
+            String low = p.name.toLowerCase(Locale.ROOT);
+            if (want.contains(low)) { out.add(p); matched.add(low); }
+        }
+        if (matched.size() < want.size() && actual != Size.FULL) {
+            for (Part p : scenario(Size.FULL)) {
+                String low = p.name.toLowerCase(Locale.ROOT);
+                if (want.contains(low) && !matched.contains(low)) out.add(p);
+            }
         }
         return out;
     }
@@ -346,6 +406,22 @@ public final class SelfTest {
 
     /** Runs one size of the whole-family scenario and returns the report. */
     public String run(Size sz, String header) { size = sz == Size.FULL ? "Full" : "Quick"; return run(scenario(sz), header); }
+
+    /** Runs a scoped subset (or all parts when scope is blank/all) of one size and returns the report. */
+    public String run(Size sz, String scope, String header) {
+        Size actual = sz == null ? Size.QUICK : sz;
+        List<Part> parts = scenario(actual, scope);
+        String t = scope == null ? "" : scope.trim().toLowerCase(Locale.ROOT);
+        boolean scoped = !t.isEmpty() && !"all".equals(t) && !"quick".equals(t) && !"full".equals(t);
+        if (scoped) {
+            List<String> names = new ArrayList<>();
+            for (Part p : parts) { String n = p.name.toLowerCase(Locale.ROOT); if (!names.contains(n)) names.add(n); }
+            size = (actual == Size.FULL ? "Full" : "Quick") + " (" + String.join(",", names) + ")";
+        } else {
+            size = actual == Size.FULL ? "Full" : "Quick";
+        }
+        return run(parts, header);
+    }
 
     /**
      * Runs the parts in order and returns the report.
