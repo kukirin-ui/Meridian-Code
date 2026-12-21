@@ -66,6 +66,12 @@ After the new Termux is set up: move them back to the same places.
 termux-setup-storage; sleep 4; cd ~/storage/downloads/Meridian-models && find . -name '*.gguf' | while read -r f; do mkdir -p "$HOME/$(dirname "$f")" && mv -n "$f" "$HOME/$f" && echo "back $f"; done
 ```
 
+Put the 14 Qwen3.5-4B adapters back on the models' release (14Qwen3.5_4B), from any copies on the phone: each is checked by its SHA-256 and only the exact pinned ones are uploaded. It says which are still missing.
+
+```
+cd ~/Meridian-Code && git pull && sh tools/restore-adapters.sh
+```
+
 ## Measure Aurora's front door
 
 Where the door sends 120 requests it has never seen, using Core's embedding model on 8084, and the best threshold and margin for it. 8084 must be up: if it says NOTSTARTED, ask Aurora for something to make once, so Core starts it.

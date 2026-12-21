@@ -54,6 +54,10 @@
         {
           "what": "After the new Termux is set up: move them back to the same places.",
           "cmd": "termux-setup-storage; sleep 4; cd ~/storage/downloads/Meridian-models && find . -name '*.gguf' | while read -r f; do mkdir -p \"$HOME/$(dirname \"$f\")\" && mv -n \"$f\" \"$HOME/$f\" && echo \"back $f\"; done"
+        },
+        {
+          "what": "Put the 14 Qwen3.5-4B adapters back on the models' release (14Qwen3.5_4B), from any copies on the phone: each is checked by its SHA-256 and only the exact pinned ones are uploaded. It says which are still missing.",
+          "cmd": "cd ~/Meridian-Code && git pull && sh tools/restore-adapters.sh"
         }
       ]
     },
