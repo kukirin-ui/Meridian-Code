@@ -99,6 +99,15 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
   const pokeMatches = auralisSrc.match(/CoreBoard\.poke\(\s*c\s*,\s*"voice\/aurora"\s*\)/g) || [];
   ok(pokeMatches.length >= 4, "Auralis.java calls CoreBoard.poke(c, \"voice/aurora\") on Aurora state transitions (" + pokeMatches.length + " call sites)", pokeMatches.length);
 
+  /* 7. SelfTestRun.java accepts 3-arg run(Context, Size, String scope), forwards scope to st.run, and reports scope in state() */
+  const selfTestRunSrc = fs.readFileSync(path.join(__dirname, "..", "..", "..", "update", "setup", "src", "android", "java", "com", "meridian", "core", "setup", "SelfTestRun.java"), "utf8");
+  ok(/static\s+void\s+run\s*\(\s*final\s+Context\s+\w+\s*,\s*final\s+SelfTest\.Size\s+\w+\s*,\s*final\s+String\s+\w+\s*\)/.test(selfTestRunSrc),
+    "SelfTestRun.java declares 3-arg run(Context, Size, String scope)");
+  ok(/st\.run\(\s*size\s*,\s*scope\s*,\s*header\s*\)/.test(selfTestRunSrc),
+    "SelfTestRun.java forwards scope into st.run(size, scope, header)");
+  ok(/\.put\(\s*"scope"\s*,/.test(selfTestRunSrc),
+    "SelfTestRun.state() exposes current scope");
+
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();

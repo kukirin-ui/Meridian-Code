@@ -81,7 +81,7 @@ public final class SelfTestRun {
         try {
             t.start();
         } catch (Throwable e) {
-            currentSize = null; startedAt = 0L; RUNNING.set(false);
+            currentSize = null; currentScope = ""; startedAt = 0L; RUNNING.set(false);
             throw e;
         }
         return true;
@@ -89,7 +89,9 @@ public final class SelfTestRun {
 
     static File dir(Context c) { File d = new File(c.getFilesDir(), "selftest"); d.mkdirs(); return d; }
 
-    static void run(final Context c, final SelfTest.Size size) throws Exception {
+    static void run(final Context c, final SelfTest.Size size) throws Exception { run(c, size, null); }
+
+    static void run(final Context c, final SelfTest.Size size, final String scope) throws Exception {
         final File dir = dir(c);
         final SetupRecord rec = new SetupRecord(dir.toPath());
         final String header = SetupReporter.header(c);
@@ -139,7 +141,7 @@ public final class SelfTestRun {
             }
         };
         SelfTest st = new SelfTest(phone, sink, (step, expect, dump, log) -> suggest(phone, step, expect, dump, log));
-        String report = st.run(size, header);
+        String report = st.run(size, scope, header);
         for (String line : st.summary().split("\n")) try { CoreJournal.write(c, "selftest", "summary", "", "", line, ""); } catch (Throwable ignored) { }
         String v = SelfTest.verdictOf(report), overall = v.isEmpty() ? "BLOCKED" : v;
         rec.event(System.currentTimeMillis(), SelfTest.END, overall, "");
@@ -156,6 +158,7 @@ public final class SelfTestRun {
         File dir = dir(c), report = new File(dir, "report.txt"), record = new File(dir, "record.log"), exportRef = new File(dir, "export-path.txt");
         boolean isRunning = running();
         SelfTest.Size sz = currentSize;
+        String sc = currentScope;
         String downloadPath = DOWNLOAD_PATTERN;
         try {
             if (exportRef.exists()) {
@@ -182,6 +185,7 @@ public final class SelfTestRun {
             out.put("ok", true)
                .put("running", isRunning)
                .put("size", isRunning && sz != null ? sz.name().toLowerCase(java.util.Locale.ROOT) : "")
+               .put("scope", isRunning && sc != null ? sc : "")
                .put("startedAt", isRunning ? startedAt : 0L)
                .put("reportPath", report.getAbsolutePath())
                .put("downloadPath", downloadPath)

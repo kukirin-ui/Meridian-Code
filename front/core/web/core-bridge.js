@@ -5,12 +5,30 @@
   "use strict";
   if (W.MeridianData) return;
   var PFX = "meridian-core-data:";
+  var healthCache = "", healthPending = false, healthAt = 0, healthSeq = 0;
   function hasCore() { return !!(W.MeridianCore && typeof W.MeridianCore.call === "function"); }
   function parse(s) { try { return JSON.parse(String(s || "null")); } catch (e) { return null; } }
   function storeKey(ns, key) { return PFX + String(ns || "") + "/" + String(key || ""); }
   function callCore(method, args) {
     if (!hasCore()) return "";
     try { return String(W.MeridianCore.call(method, JSON.stringify(args || {})) || ""); } catch (e) { return ""; }
+  }
+  function refreshHealth() {
+    if (healthPending || !W.MeridianCore || typeof W.MeridianCore.start !== "function") return;
+    healthPending = true;
+    var cb = "__mcHealth_" + (++healthSeq);
+    W[cb] = function (out) {
+      healthPending = false;
+      healthAt = Date.now();
+      try { delete W[cb]; } catch (e) { W[cb] = undefined; }
+      if (out) healthCache = String(out);
+    };
+    try {
+      W.MeridianCore.start("health.state", "{}", cb);
+    } catch (e) {
+      healthPending = false;
+      try { delete W[cb]; } catch (e2) { W[cb] = undefined; }
+    }
   }
   function auralis(op, argsJson) {
     var a = parse(argsJson);
@@ -19,7 +37,10 @@
   }
   function get(ns, key) {
     if (ns === "setup" && key === "state") return callCore("setup.state", {});
-    if (ns === "health" && key === "maint") return callCore("health.state", {});
+    if (ns === "health" && key === "maint") {
+      if (!healthCache || Date.now() - healthAt > 15000) refreshHealth();
+      return healthCache;
+    }
     if (ns === "auralis" && key === "state") return auralis("state", "{}");
     if (ns === "auralis" && key === "enabled") {
       var st = parse(auralis("state", "{}"));

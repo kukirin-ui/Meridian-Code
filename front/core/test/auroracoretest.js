@@ -45,29 +45,34 @@ const ok = (c, n, x) => {
   };
   let app = null;
   const pendingStart = [];
+  const longMethods = new Set(["health.state", "selftest.start", "aurora.state", "setup.check", "ports.state"]);
+  function answerCore(method, argsJson) {
+    let a = {}; try { a = JSON.parse(argsJson || "{}"); } catch (e) { }
+    if (method === "aurora" || method === "aurora.state") {
+      const op = method === "aurora.state" ? "state" : a.op;
+      if (op === "state") return JSON.stringify(auralisState);
+      if (op === "say" || op === "preview" || op === "hush" || op === "start" || op === "stop" || op === "voicechanged") {
+        return JSON.stringify({ ok: true, op: op });
+      }
+      if (op === "profile") return JSON.stringify({ ok: true, profile: {}, revisions: [] });
+      if (op === "proposals") return JSON.stringify({ ok: true, proposals: [] });
+      if (op === "ledger") return JSON.stringify({ ok: true, ledger: [] });
+      return JSON.stringify({ ok: true });
+    }
+    if (method === "setup.state") return JSON.stringify({ ok: true, steps: [{ id: "termux", title: "Termux", state: "done" }] });
+    if (method === "health.state") return JSON.stringify({ ok: true, summary: "Nothing needs you.", needYou: 0, items: [] });
+    if (method === "core.info") return JSON.stringify({ ok: true, version: "3.0.99" });
+    return JSON.stringify({ ok: true });
+  }
   const coreMock = {
     call: function (method, argsJson) {
       calls.push({ kind: "call", method: String(method), args: String(argsJson || "{}") });
-      let a = {}; try { a = JSON.parse(argsJson || "{}"); } catch (e) { }
-      if (method === "aurora" || method === "aurora.state") {
-        const op = method === "aurora.state" ? "state" : a.op;
-        if (op === "state") return JSON.stringify(auralisState);
-        if (op === "say" || op === "preview" || op === "hush" || op === "start" || op === "stop" || op === "voicechanged") {
-          return JSON.stringify({ ok: true, op: op });
-        }
-        if (op === "profile") return JSON.stringify({ ok: true, profile: {}, revisions: [] });
-        if (op === "proposals") return JSON.stringify({ ok: true, proposals: [] });
-        if (op === "ledger") return JSON.stringify({ ok: true, ledger: [] });
-        return JSON.stringify({ ok: true });
-      }
-      if (method === "setup.state") return JSON.stringify({ ok: true, steps: [{ id: "termux", title: "Termux", state: "done" }] });
-      if (method === "health.state") return JSON.stringify({ ok: true, summary: "Nothing needs you.", needYou: 0, items: [] });
-      if (method === "core.info") return JSON.stringify({ ok: true, version: "3.0.99" });
-      return JSON.stringify({ ok: true });
+      if (longMethods.has(method)) return JSON.stringify({ ok: false, why: method + " runs with start" });
+      return answerCore(method, argsJson);
     },
     start: function (method, argsJson, cb) {
       calls.push({ kind: "start", method: String(method), args: String(argsJson || "{}") });
-      const out = coreMock.call(method, argsJson);
+      const out = answerCore(method, argsJson);
       if (app && typeof app.ctx[cb] === "function") app.ctx[cb](out);
       else pendingStart.push([cb, out]);
     }
@@ -154,6 +159,14 @@ const ok = (c, n, x) => {
   ok(okGo && okGo.ok === true, "cmd.core deck-go accepts allowlisted Core panel ('health')", JSON.stringify(okGo));
   const badGo = JSON.parse(app.run("MeridianData.send('cmd.core', JSON.stringify({ kind: 'deck-go', page: 'delete-everything' }))"));
   ok(badGo && badGo.ok === false, "cmd.core deck-go rejects non-allowlisted panel", JSON.stringify(badGo));
+
+  /* 10. MeridianData.get('health','maint') never calls MeridianCore.call('health.state') (isLong on Android) */
+  const beforeHealth = calls.length;
+  const hJson = app.run("MeridianData.get('health', 'maint')");
+  const hParsed = JSON.parse(hJson || "{}");
+  ok(hParsed && hParsed.ok === true && hParsed.needYou === 0, "MeridianData.get('health','maint') returns cached health state without failing isLong", hJson);
+  ok(!calls.slice(beforeHealth).some(c => c.kind === "call" && c.method === "health.state"),
+    "MeridianData.get('health','maint') does not call MeridianCore.call('health.state')");
 
   console.log((fails ? "FAIL " : "ok   ") + "auroracoretest: " + fails + " failed");
   process.exit(fails ? 1 : 0);
