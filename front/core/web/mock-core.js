@@ -238,6 +238,13 @@
     else if (method === "playbooks.state") r = { ok: true, playbooks: mockPb.map(function (p) { return { id: p[0], title: p[1], trust: p[2] }; }) };
     else if (method === "playbooks.check") r = { ok: true, note: "sent to Parallel" };
     else if (method === "selftest.state") r = Object.assign({ ok: true }, mockSelfTest);
+    else if (method === "selftest.stop") {
+      var wasRunning = !!mockSelfTest.running;
+      mockSelfTest.running = false;
+      mockSelfTest.stopping = false;
+      if (wasRunning) { mockSelfTest.result = "STOPPED"; mockSelfTest.summary = "Self-Test (" + (mockSelfTest.size || "quick") + ")\nResult: STOPPED at user request"; mockSelfTest.hasReport = true; mockSelfTest.reportAt = Date.now(); }
+      r = Object.assign({ ok: true, stopped: wasRunning }, mockSelfTest);
+    }
     else r = { ok: false, why: "not connected" };
     return JSON.stringify(r);
   }

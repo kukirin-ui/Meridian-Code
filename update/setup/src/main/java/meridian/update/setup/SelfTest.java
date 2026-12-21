@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
  * skips only that part. At the end the phone is sent HOME when the helper still answers.
  */
 public final class SelfTest {
-    public enum Verdict { PASS, FAIL, BLOCKED, SKIPPED }
+    public enum Verdict { PASS, FAIL, BLOCKED, SKIPPED, STOPPED }
 
     /** One catalog call's answer. */
     public static final class Answer {
@@ -75,12 +75,16 @@ public final class SelfTest {
          * when no answer came.
          */
         default Answer hook(String app, String check, String arg, long waitMs) { return new Answer(127, "", "this phone has no page hook"); }
+        /** true when the owner pressed Stop (or cancelled the run); checked before and during steps */
+        default boolean stopped() { return false; }
     }
 
     /** Where each step goes as it ends. */
     public interface Sink {
         void step(long t, String step, Verdict v, String detail);
         void evidence(long t, String step, String what, String text);
+        /** called right before a step starts so a live progress notification can name the active step */
+        default void starting(long t, String step, int index, int total) { }
     }
 
     /** Core's model, asked only after a FAIL; its answer is a suggestion. May be absent. */
@@ -397,6 +401,10 @@ public final class SelfTest {
     private String size = "";
     private Set<String> before = Collections.emptySet();
     private long started;
+    private String stoppedReason = null;
+    private boolean userTookOver = false, afterSelfHome = false, projectCreated = false;
+    private final List<String> activeCards = new ArrayList<>();
+    private final List<Integer> activePorts = new ArrayList<>();
     static final long POLL_MS = 1500;
     static final int DUMP_KEEP = 4000, LOG_KEEP = 3000;
 
@@ -433,18 +441,33 @@ public final class SelfTest {
     public String run(List<Part> parts, String header) {
         started = d.now();
         String stop = null;
+        int totalSteps = 0, stepIdx = 0;
+        for (Part p : parts) totalSteps += p.steps.size();
         try {
             for (Part p : parts) {
+                if (stoppedReason != null) {
+                    for (Step s : p.steps) keep(p, s, Verdict.SKIPPED, "not run: " + stoppedReason, 0);
+                    continue;
+                }
                 if (stop != null) { for (Step s : p.steps) keep(p, s, Verdict.SKIPPED, stop, 0); continue; }
                 String skipRest = null;
                 for (Step s : p.steps) {
-                    if (stop == null && skipRest == null && !"helper".equals(s.kind) && !ALWAYS.contains(s.kind)) { String why = guard(); if (why != null) stop = "not run: the run stopped while paused (" + why + ")"; }
+                    if (stoppedReason != null) { keep(p, s, Verdict.SKIPPED, "not run: " + stoppedReason, 0); continue; }
+                    String sw = stopWhy(s.kind);
+                    if (sw != null) { keep(p, s, Verdict.STOPPED, sw, 0); continue; }
+                    if (stop == null && skipRest == null && !"helper".equals(s.kind) && !ALWAYS.contains(s.kind)) {
+                        String why = guard();
+                        if (stoppedReason != null) { keep(p, s, Verdict.STOPPED, stoppedReason, 0); continue; }
+                        if (why != null) stop = "not run: the run stopped while paused (" + why + ")";
+                    }
                     if ((stop != null || skipRest != null) && !ALWAYS.contains(s.kind)) { keep(p, s, Verdict.SKIPPED, stop != null ? stop : skipRest, 0); continue; }
+                    sink.starting(d.now(), s.name, ++stepIdx, totalSteps);
                     long t0 = d.now();
                     String[] o;
                     try { o = act(s); } catch (RuntimeException e) { o = new String[] { "FAIL", "the step threw " + e.getClass().getSimpleName() + ": " + e.getMessage() }; }
                     Verdict v = Verdict.valueOf(o[0]);
                     keep(p, s, v, o[1], d.now() - t0);
+                    if (v == Verdict.STOPPED) { if (stoppedReason == null) stoppedReason = o[1]; continue; }
                     if (v == Verdict.FAIL && ALONE.contains(s.kind)) collect(s, p, true);   /* a check that stands alone: the next one still runs */
                     else if (v == Verdict.FAIL) {
                         collect(s, p, true);
@@ -458,12 +481,68 @@ public final class SelfTest {
                 }
             }
         } finally {
-            home();   /* the safe end: the phone is left on its home screen */
+            undoActive();
+            if (!userTookOver) home();   /* the safe end: leave on home unless the user switched to another app */
         }
         return report(header);
     }
 
-    private void home() { if (d.helper()) d.op("qa.key", "KEYCODE_HOME"); }
+    private void home() { if (d.helper()) { afterSelfHome = true; d.op("qa.key", "KEYCODE_HOME"); } }
+
+    /** null when the run may continue; otherwise sets stoppedReason (user pressed Stop or switched to a non-Meridian app) */
+    private String stopWhy(String upcomingKind) {
+        if (stoppedReason != null) return stoppedReason;
+        if (d.stopped()) { stoppedReason = "stopped by user"; return stoppedReason; }
+        if (d.helper() && !"helper".equals(upcomingKind)) {
+            Answer top = d.op("qa.top");
+            if (top != null && top.ok()) {
+                String pkg = field(top.out, "PKG");
+                if (!pkg.isEmpty()) {
+                    if (pkg.startsWith("com.meridian.")) afterSelfHome = false;
+                    else if (!(afterSelfHome && "launch".equals(upcomingKind))) {
+                        userTookOver = true;
+                        stoppedReason = "user switched to " + pkg;
+                        return stoppedReason;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** interruptible sleep: checks Stop frequently so a mid-step Stop halts immediately */
+    private boolean pauseMs(long ms) {
+        long rem = ms;
+        while (rem > 0) {
+            if (stoppedReason != null || d.stopped()) {
+                if (stoppedReason == null) stoppedReason = "stopped by user";
+                return true;
+            }
+            long chunk = Math.min(rem, 250L);
+            d.sleep(chunk);
+            rem -= chunk;
+        }
+        return stopWhy(null) != null;
+    }
+
+    /** undoes any in-progress mutations (test card, started model port, temp Coder project) left active when stopped */
+    private void undoActive() {
+        for (String key : new ArrayList<>(activeCards)) {
+            Answer del = d.core("ns.del", TEST_NS, key);
+            if (del.ok() && field(d.core("ns.get", TEST_NS, key).out, "VALUE").isEmpty()) {
+                activeCards.remove(key);
+                removed("the test card " + TEST_NS + "/" + key + " (deleted, checked gone)");
+            }
+        }
+        for (Integer port : new ArrayList<>(activePorts)) {
+            Answer a = d.core("port.stop", String.valueOf(port));
+            if (a.ok()) {
+                activePorts.remove(port);
+                removed("the model on " + port + " (stopped again)");
+            }
+        }
+        if (projectCreated) projectRemove();
+    }
 
     /** null when the phone may go on; else waits (pausing, said in the record) and gives the reason once the wait ran out */
     private String guard() {
@@ -472,7 +551,7 @@ public final class SelfTest {
         long t0 = d.now();
         pauses.add(stampTime(t0) + " paused: " + why);
         sink.evidence(t0, "selftest.pause", "paused", why);
-        while (why != null && d.now() - t0 < PAUSE_MAX_MS) { d.sleep(PAUSE_POLL_MS); why = tooLowOrHot(); }
+        while (why != null && d.now() - t0 < PAUSE_MAX_MS) { if (pauseMs(PAUSE_POLL_MS)) return stoppedReason; why = tooLowOrHot(); }
         if (why != null) { pauses.add(stampTime(d.now()) + " stopped: still " + why + " after " + secs(d.now() - t0)); return why; }
         pauses.add(stampTime(d.now()) + " went on after " + secs(d.now() - t0) + " (was: " + first + ")");
         return null;
@@ -524,19 +603,21 @@ public final class SelfTest {
             }
             case "launch": {
                 if ("0".equals(field(d.core("installed", s.values[0]).out, "INSTALLED"))) return blocked(s.values[0] + " is not installed on this phone. To unblock: install it from the family's release, then run again.");
+                afterSelfHome = false;
                 Answer a = d.op("app.launch", s.values[0]);
                 if (!a.ok()) return fail("it did not open: " + tail(a.err + " " + a.out, 200));
-                d.sleep(2000);
+                if (pauseMs(2000)) return stopped(stoppedReason);
                 return ok("opened " + s.values[0]);
             }
             case "tap": case "tapIf": case "send": {
                 Look l = look(s.waitMs, s.values);
+                if (stoppedReason != null) return stopped(stoppedReason);
                 if (l.blocked != null) return blocked(l.blocked);
                 if (l.node == null) return "tapIf".equals(s.kind) ? ok("its tab is not on screen; the page that is open is used") : fail("not on screen after " + s.waitMs / 1000 + " s: " + String.join(" or ", s.values));
                 if ("send".equals(s.kind)) before = texts(l.nodes);   /* what was on screen before the answer */
                 Answer a = d.op("qa.tap", String.valueOf(Math.max(0, l.node.cx())), String.valueOf(Math.max(0, l.node.cy())));
                 if (!a.ok()) return fail("the tap did not go through: " + tail(a.err, 200));
-                d.sleep(800);
+                if (pauseMs(800)) return stopped(stoppedReason);
                 return ok("tapped " + label(l.node) + " at " + l.node.cx() + "," + l.node.cy());
             }
             case "type": {
@@ -547,6 +628,7 @@ public final class SelfTest {
                 Pattern want = Pattern.compile(s.values[0]);
                 long end = d.now() + s.waitMs;
                 while (true) {
+                    if (stopWhy(null) != null) return stopped(stoppedReason);
                     List<Node> ns = nodes(dump());
                     if (emptyPage(ns)) return blocked("the dump shows nothing inside the page, so its text cannot be read here");
                     for (Node n : ns) {
@@ -555,7 +637,7 @@ public final class SelfTest {
                         if (want.matcher(w).find()) return ok("on screen: " + tail(w.replace('\n', ' '), 200));
                     }
                     if (d.now() >= end) return fail("not on screen after " + s.waitMs / 1000 + " s");
-                    d.sleep(POLL_MS);
+                    if (pauseMs(POLL_MS)) return stopped(stoppedReason);
                 }
             }
             case "services": {
@@ -603,12 +685,14 @@ public final class SelfTest {
         if ("0".equals(field(d.core("installed", pkg).out, "INSTALLED"))) return skipped(app + " is not installed");
         Answer before = d.hook(app, "state", "", HOOK_MS);
         if (!before.ok()) return fail(app + " did not say its state before the stop: " + tail(before.err, 120));
+        if (stopWhy(null) != null) return stopped(stoppedReason);
         Answer stop = d.op("qa.stop", pkg);
         if (!stop.ok()) return fail("the force-stop did not go through: " + tail(stop.err + " " + stop.out, 200));
-        d.sleep(1500);
+        if (pauseMs(1500)) return stopped(stoppedReason);
+        afterSelfHome = false;
         Answer open = d.op("app.launch", pkg);
         if (!open.ok()) return fail(app + " did not open again after the stop: " + tail(open.err, 200));
-        d.sleep(3000);
+        if (pauseMs(3000)) return stopped(stoppedReason);
         Answer ping = d.hook(app, "ping", "", HOOK_MS);
         if (!ping.ok() || !"1".equals(field(ping.out, "OK"))) return fail(app + " opened again, but the bus did not reconnect: no answer to a ping");
         Answer after = d.hook(app, "state", "", HOOK_MS);
@@ -621,10 +705,12 @@ public final class SelfTest {
     private String[] bus() {
         List<String> ok = new ArrayList<>(), bad = new ArrayList<>(), absent = new ArrayList<>();
         for (String[] app : APPS) {
+            if (stopWhy(null) != null) return stopped(stoppedReason);
             if ("0".equals(field(d.core("installed", app[1]).out, "INSTALLED"))) { absent.add(app[0]); continue; }
+            afterSelfHome = false;
             Answer open = d.op("app.launch", app[1]);
             if (!open.ok()) { bad.add(app[0] + " did not open"); continue; }
-            d.sleep(2000);
+            if (pauseMs(2000)) return stopped(stoppedReason);
             Answer a = d.hook(app[0], "ping", "", HOOK_MS);
             if (a.ok() && "1".equals(field(a.out, "OK"))) ok.add(app[0] + " " + secs(num(field(a.out, "MS"), 0L)));
             else bad.add(app[0] + " did not answer" + (a.err.isEmpty() ? "" : " (" + tail(a.err, 80) + ")"));
@@ -695,11 +781,12 @@ public final class SelfTest {
             return u;
         }
         u.started = true; u.loadMs = num(field(st.out, "MS"), d.now() - t0);
+        activePorts.add(port);
         made("the model on " + port + " (started by the run)");
         return u;
     }
     private void down(int port, Up u) {
-        if (u.started) { Answer a = d.core("port.stop", String.valueOf(port)); if (a.ok()) removed("the model on " + port + " (stopped again)"); }
+        if (u.started) { Answer a = d.core("port.stop", String.valueOf(port)); if (a.ok()) { activePorts.remove(Integer.valueOf(port)); removed("the model on " + port + " (stopped again)"); } }
         for (String e : u.evicted) {   /* what residency stopped for this port is started again: the phone is left as it was */
             Answer a = d.core("port.start", e);
             if ("up".equals(field(a.out, "STATE"))) removed(e + " stopped by Core's residency to make room for " + port + " (started again)");
@@ -730,6 +817,7 @@ public final class SelfTest {
         Up up = up(port, field(info.out, "HEALTH"));
         if (up.verdict != null) { down(port, up); return up.verdict; }
         try {
+            if (stopWhy(null) != null) return stopped(stoppedReason);
             int a = vec(d.core("port.embed", String.valueOf(port), NEAR_A).out).length, b = vec(d.core("port.embed", String.valueOf(port), FAR).out).length;
             int want = num(field(d.core("embed.expect").out, "EXPECT"), 0);
             if (a == 0) return fail("the known sentence gave no vector");
@@ -758,13 +846,15 @@ public final class SelfTest {
         String key = "card-" + stamp(started), value = "{\"title\":\"Self-Test card\",\"body\":\"Written by Self-Test at " + stamp(started) + "; deleted at once.\"}";
         Answer w = d.core("ns.put", TEST_NS, key, value);
         if (!w.ok()) return fail("the test card was not written: " + tail(w.err, 200));
+        activeCards.add(key);
         made("a test card " + TEST_NS + "/" + key);
         try {
+            if (stopWhy(null) != null) return stopped(stoppedReason);
             String back = field(d.core("ns.get", TEST_NS, key).out, "VALUE");
             if (!value.equals(back)) return fail("the card read back differs: " + tail(back, 200));
         } finally {
             Answer del = d.core("ns.del", TEST_NS, key);
-            if (del.ok() && field(d.core("ns.get", TEST_NS, key).out, "VALUE").isEmpty()) removed("the test card " + TEST_NS + "/" + key + " (deleted, checked gone)");
+            if (del.ok() && field(d.core("ns.get", TEST_NS, key).out, "VALUE").isEmpty()) { activeCards.remove(key); removed("the test card " + TEST_NS + "/" + key + " (deleted, checked gone)"); }
         }
         return removed.contains("the test card " + TEST_NS + "/" + key + " (deleted, checked gone)") ? ok("written, read back the same, deleted and checked gone")
             : fail("the test card was read back but could not be deleted: " + TEST_NS + "/" + key + " is left");
@@ -790,7 +880,9 @@ public final class SelfTest {
     private String[] projectMake() {
         Answer a = d.core("project.make");
         if (!a.ok()) return blocked("Termux did not make the test project: " + tail(a.err, 200) + ". To unblock: open Termux once and allow Core to run commands in it (Core › Setup).");
+        projectCreated = true;
         made("the test project " + PROJECT);
+        if (stopWhy(null) != null) return stopped(stoppedReason);
         Answer c = d.core("project.check");
         String exit = field(c.out, "EXIT");
         if ("0".equals(exit)) return fail("the project's check already passes before any change, so it proves nothing: " + tail(field(c.out, "OUT"), 200));
@@ -803,9 +895,9 @@ public final class SelfTest {
         return !exit.isEmpty() && !"0".equals(exit) ? ok("the check fails again (exit " + exit + "): Undo put the code back") : fail("the check " + (exit.isEmpty() ? "did not run" : "passes") + " after Undo: " + tail(field(c.out, "OUT"), 200));
     }
     private String[] projectRemove() {
-        if (!made.contains("the test project " + PROJECT)) return skipped("there is no test project to remove");
+        if (!projectCreated) return skipped("there is no test project to remove");
         Answer a = d.core("project.remove");
-        if (a.ok() && "1".equals(field(a.out, "GONE"))) { removed("the test project " + PROJECT + " (removed with its folder)"); return ok("removed, checked gone"); }
+        if (a.ok() && "1".equals(field(a.out, "GONE"))) { projectCreated = false; removed("the test project " + PROJECT + " (removed with its folder)"); return ok("removed, checked gone"); }
         return fail("the test project could not be removed: " + tail(a.err.isEmpty() ? a.out : a.err, 200));
     }
 
@@ -816,11 +908,12 @@ public final class SelfTest {
     private Look look(long waitMs, String... wanted) {
         Look l = new Look(); long end = d.now() + waitMs;
         while (true) {
+            if (stopWhy(null) != null) return l;
             l.nodes = nodes(dump());
             if (emptyPage(l.nodes)) { l.blocked = "the dump shows nothing inside the page, so its controls cannot be found here"; return l; }
             l.node = find(l.nodes, wanted);
             if (l.node != null || d.now() >= end) return l;
-            d.sleep(POLL_MS);
+            if (pauseMs(POLL_MS)) return l;
         }
     }
 
@@ -858,13 +951,14 @@ public final class SelfTest {
     /** the overall verdict a report's "Result:" line gives (PASS, FAIL or BLOCKED), or "" when the text has none; the
      *  one place that reads it, for the run's end event and for Core's page */
     public static String verdictOf(String report) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^Result: (PASS|FAIL|BLOCKED)\\b").matcher(report == null ? "" : report);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^Result: (PASS|FAIL|BLOCKED|STOPPED)\\b").matcher(report == null ? "" : report);
         return m.find() ? m.group(1) : "";
     }
 
     public String report(String header) {
-        Result stopAt = null;   /* the first FAIL, else the first BLOCKED */
-        for (Result r : results) if (r.verdict == Verdict.FAIL) { stopAt = r; break; }
+        Result stopAt = null;   /* STOPPED first, else the first FAIL, else the first BLOCKED */
+        for (Result r : results) if (r.verdict == Verdict.STOPPED) { stopAt = r; break; }
+        if (stopAt == null) for (Result r : results) if (r.verdict == Verdict.FAIL) { stopAt = r; break; }
         if (stopAt == null) for (Result r : results) if (r.verdict == Verdict.BLOCKED) { stopAt = r; break; }
         StringBuilder b = new StringBuilder("Meridian self-test report" + (size.isEmpty() ? "" : " (" + size + ")") + "\n");
         if (header != null && !header.isEmpty()) b.append(header).append('\n');
@@ -893,11 +987,12 @@ public final class SelfTest {
     public String summary() {
         StringBuilder b = new StringBuilder("Summary\n");
         java.util.Map<String, int[]> per = new java.util.LinkedHashMap<>();
-        for (Result r : results) per.computeIfAbsent(r.area, k -> new int[4])[r.verdict.ordinal()]++;
+        for (Result r : results) per.computeIfAbsent(r.area, k -> new int[Verdict.values().length])[r.verdict.ordinal()]++;
         for (java.util.Map.Entry<String, int[]> e : per.entrySet()) {
             int[] n = e.getValue();
-            b.append(String.format(Locale.ROOT, "  %-10s %s  pass %d, fail %d, blocked %d%s%n", e.getKey(), n[1] > 0 ? "FAIL   " : n[2] > 0 ? "BLOCKED" : n[0] > 0 ? "PASS   " : "SKIPPED",
-                n[0], n[1], n[2], n[3] > 0 ? ", not run " + n[3] : ""));
+            String st = n[4] > 0 ? "STOPPED" : n[1] > 0 ? "FAIL   " : n[2] > 0 ? "BLOCKED" : n[0] > 0 ? "PASS   " : "SKIPPED";
+            b.append(String.format(Locale.ROOT, "  %-10s %s  pass %d, fail %d, blocked %d%s%s%n", e.getKey(), st,
+                n[0], n[1], n[2], n[3] > 0 ? ", not run " + n[3] : "", n[4] > 0 ? ", stopped " + n[4] : ""));
         }
         List<Result> slow = new ArrayList<>(results);
         slow.removeIf(r -> r.tookMs <= 0);
@@ -943,6 +1038,7 @@ public final class SelfTest {
     private static String[] fail(String d) { return new String[] { "FAIL", d }; }
     private static String[] blocked(String d) { return new String[] { "BLOCKED", d }; }
     private static String[] skipped(String d) { return new String[] { "SKIPPED", d }; }
+    private static String[] stopped(String d) { return new String[] { "STOPPED", d == null ? "stopped by user" : d }; }
     static int num(String s, int dflt) { try { return Integer.parseInt(s.trim()); } catch (RuntimeException e) { return dflt; } }
     static long num(String s, long dflt) { try { return Long.parseLong(s.trim()); } catch (RuntimeException e) { return dflt; } }
     static double dec(String s, double dflt) { try { return Double.parseDouble(s.trim()); } catch (RuntimeException e) { return dflt; } }

@@ -194,5 +194,8 @@ const bytes = async (b) => [...new Uint8Array(await b.arrayBuffer())].join(",");
   }
   const net = read("phone/net-switch/web/meridian-net.js");
   ok(/u\.origin === W\.location\.origin/.test(net) && /appassets\.androidplatform\.net/.test(net), "net switch: the page's own origin (now appassets) counts as local");
+  const moveHtml = read("front/shell/web/meridian-origin-move.html");
+  ok(!/background\s*:\s*#000\b/i.test(moveHtml) && /storage upgrade|local app storage/i.test(moveHtml) && /meridian-origin-move\.js/.test(moveHtml),
+    "meridian-origin-move.html renders a clearly labeled Meridian storage-upgrade card (not bare #000)", moveHtml.slice(0, 220));
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })();

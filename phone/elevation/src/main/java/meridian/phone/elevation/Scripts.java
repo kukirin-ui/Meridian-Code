@@ -369,7 +369,11 @@ final class Scripts {
             + "if [ -n \"$p\" ]; then logcat -d -t 400 --pid=\"$p\" 2>/dev/null; else logcat -d -t 2000 2>/dev/null | grep -F \"$1\" | tail -n 200; fi; true\n", new Arg("PKG", PKG));
         add("qa.screen", null, 0, "echo \"AWAKE=$(dumpsys power 2>/dev/null | grep -m1 -oE 'mWakefulness=[A-Za-z]+' | cut -d= -f2)\"\n"
             + "echo \"LOCK=$(dumpsys window 2>/dev/null | grep -m1 -oE '(isKeyguardShowing|mShowingLockscreen|mDreamingLockscreen)=(true|false)')\"\n");
-        add("app.launch", null, 0, "monkey -p \"$1\" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; true\n", new Arg("PKG", PKG));
+        add("qa.top", null, 0, "p=$(dumpsys activity activities 2>/dev/null | grep -m1 -oE '(topResumedActivity|mResumedActivity|ResumedActivity)[^\n]* [A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+' | grep -oE '[A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+' | head -n 1 | cut -d/ -f1)\n"
+            + "if [ -z \"$p\" ]; then p=$(dumpsys window 2>/dev/null | grep -m1 -oE 'mCurrentFocus=Window\\{[^}]* [A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+' | grep -oE '[A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+' | head -n 1 | cut -d/ -f1); fi\n"
+            + "echo \"PKG=$p\"\n");
+        add("app.launch", null, 0, "c=$(cmd package resolve-activity --brief -c android.intent.category.LAUNCHER \"$1\" 2>/dev/null | grep '/' | tail -n 1)\n"
+            + "if [ -n \"$c\" ]; then am start -n \"$c\" >/dev/null 2>&1; else am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p \"$1\" >/dev/null 2>&1; fi; true\n", new Arg("PKG", PKG));
         add("app.background", null, 0, "cmd appops set \"$1\" RUN_ANY_IN_BACKGROUND $2; cmd appops get \"$1\" RUN_ANY_IN_BACKGROUND\n", new Arg("PKG", PKG), new Arg("MODE", Pattern.compile("ignore|allow")));
         add("apps.stop", null, 0, "HOW=$1; G=$3; X=$4; KEEPX=\"\"\n" + ISO_LISTS
             + "if [ \"$2\" = 1 ]; then L=$(ps -A -o NAME 2>/dev/null | grep -E \"^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+\" | sed \"s/:.*//\" | sort -u); else L=$(pm list packages -3 2>/dev/null | cut -d: -f2); fi\n"

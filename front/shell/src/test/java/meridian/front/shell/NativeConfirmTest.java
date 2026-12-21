@@ -383,4 +383,9 @@ public class NativeConfirmTest {
         assertFalse(nc.passCore("data.pub", "{\"port\":\"cap.now\",\"v\":\"{}\"}"));
         assertEquals("DENY must never prompt", askedBefore, o.asked.size());
     }
+
+    @Test public void selftestStopIsAllowedWithoutConfirmAndRejectsUnknownArgs() {
+        assertEquals(Decision.ALLOW, core("selftest.stop", "{}"));
+        assertEquals(Decision.DENY, core("selftest.stop", "{\"force\":true}"));
+    }
 }

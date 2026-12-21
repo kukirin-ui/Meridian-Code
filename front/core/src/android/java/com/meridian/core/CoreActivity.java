@@ -404,6 +404,10 @@ public class CoreActivity extends Activity {
                 case "termux.install.remove": return com.meridian.port.TermuxInstall.remove(c, a.optString("pkg"));
                 case "diagnostics.run": return MeridianSetup.diagnostics(c).toString();
                 case "selftest.state": return com.meridian.core.setup.SelfTestRun.state(c).toString();
+                case "selftest.stop": {
+                    boolean wasRunning = com.meridian.core.setup.SelfTestRun.stop(c);
+                    return com.meridian.core.setup.SelfTestRun.state(c).put("stopped", wasRunning).toString();
+                }
                 case "selftest.start": {
                     String scope = a.optString("scope", "");
                     if (!meridian.update.setup.SelfTest.isValidScope(scope)) return no("unknown self-test scope: " + scope);

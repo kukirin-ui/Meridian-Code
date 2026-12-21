@@ -1532,11 +1532,13 @@
     var st = call("selftest.state", {}) || {};
     var running = !!st.running, busy = running || selfTestStarting;
     var szLabel = st.size === "full" ? "Full" : "Quick";
+    var stepLabel = st.step ? " · " + st.step : "";
     var statusText = running
-      ? "RUNNING (" + szLabel + ") — Self-Test is already running. Keep the phone unlocked and do not touch it."
+      ? (st.stopping ? "STOPPING (" + szLabel + ") — Aborting current step and cleaning up…" : "RUNNING (" + szLabel + stepLabel + ") — Tap Stop or switch apps to abort immediately.")
       : selfTestStarting ? "STARTING — Confirm in Core's dialog to begin Self-Test."
       : st.interrupted ? "INTERRUPTED — The last self-test stopped before finishing."
       : st.result === "PASS" ? "LAST RUN: PASS"
+      : st.result === "STOPPED" ? "LAST RUN: STOPPED"
       : st.result === "FAIL" ? "LAST RUN: FAIL"
       : st.result === "BLOCKED" ? "LAST RUN: BLOCKED"
       : "IDLE — Ready to run";
@@ -1547,6 +1549,7 @@
       + TW().acts(
         '<button type="button" class="tw-b pri" data-selftest="quick"' + (busy ? " disabled" : "") + '>' + (running && st.size === "quick" ? "Quick running…" : "Run Quick (~5 min)") + '</button>'
         + '<button type="button" class="tw-b" data-selftest="full"' + (busy ? " disabled" : "") + '>' + (running && st.size === "full" ? "Full running…" : "Run Full (~30 min)") + '</button>'
+        + '<button type="button" class="tw-b" data-selftest-stop="1"' + (!running || st.stopping ? " disabled" : "") + '>' + (st.stopping ? "Stopping…" : "Stop Self-Test") + '</button>'
         + '<button type="button" class="tw-b" data-selftest-aurora="1">Run with Aurora</button>'
         + '<button type="button" class="tw-b" data-selftest-refresh="1">Refresh</button>'
       )
@@ -1862,6 +1865,12 @@
         selfTestNote = "Aurora is not available on this page.";
         draw();
       }
+      return;
+    }
+    if (b.hasAttribute("data-selftest-stop")) {
+      var sr = call("selftest.stop", {}) || {};
+      selfTestNote = sr && sr.stopped ? "Stopping Self-Test and cleaning up in-progress changes…" : "No Self-Test is currently running.";
+      draw();
       return;
     }
     if (b.hasAttribute("data-selftest-refresh")) { selfTestNote = ""; draw(); return; }

@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.meridian.core.setup;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
 
 import com.meridian.core.elevation.Elevation;
 import com.meridian.core.elevation.ElevationResult;
@@ -45,12 +51,27 @@ public final class SelfTestRun {
 
     static final String CORE = "com.meridian.core";
     private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
+    private static final AtomicBoolean STOP = new AtomicBoolean(false);
+    private static volatile Thread worker = null;
     private static volatile SelfTest.Size currentSize = null;
     private static volatile String currentScope = "";
+    private static volatile String currentStep = "";
     private static volatile long startedAt = 0L;
+    private static final String NOTIFY_CH = "meridian.selftest";
+    private static final int NOTIFY_ID = 4108;
     static final String DOWNLOAD_PATTERN = "Download/Meridian/selftest-<time>.txt";
 
     public static boolean running() { return RUNNING.get(); }
+
+    /** request mid-step stop, interrupt any sleep immediately, and let SelfTest undo in-progress changes */
+    public static boolean stop(Context context) {
+        boolean was = RUNNING.get();
+        STOP.set(true);
+        Thread w = worker;
+        if (w != null) w.interrupt();
+        if (context != null && was) notifyProgress(context.getApplicationContext(), "Stopping and cleaning up…", 0, 0);
+        return was;
+    }
 
     /** start one run on its own thread; false when one is already running or scope is invalid */
     public static boolean start(Context context) { return start(context, SelfTest.Size.QUICK, null); }
@@ -61,9 +82,12 @@ public final class SelfTestRun {
         final SelfTest.Size actual = size == null ? SelfTest.Size.QUICK : size;
         final String actualScope = scope == null ? "" : scope.trim();
         if (!RUNNING.compareAndSet(false, true)) return false;
+        STOP.set(false);
         currentSize = actual;
         currentScope = actualScope;
+        currentStep = "starting";
         startedAt = System.currentTimeMillis();
+        notifyProgress(c, "Starting…", 0, 0);
         Thread t = new Thread(() -> {
             String[] why = new String[1];
             long lease = com.meridian.core.mem.CoreGovernor.acquire(c, "selftest:" + actual.name().toLowerCase(java.util.Locale.ROOT),
@@ -71,17 +95,18 @@ public final class SelfTestRun {
                 meridian.hardware.memoryguard.Governor.Need.of(128, 1), false, 0L, why);
             if (lease == 0L) {
                 android.util.Log.w("selftest", "Governor held back self-test: " + why[0]);
-                currentSize = null; currentScope = ""; startedAt = 0L; RUNNING.set(false);
+                currentSize = null; currentScope = ""; currentStep = ""; startedAt = 0L; worker = null; STOP.set(false); RUNNING.set(false); cancelNotify(c);
                 return;
             }
             try { run(c, actual, actualScope); }
             catch (Throwable e) { android.util.Log.w("selftest", "the run threw", e); }
-            finally { com.meridian.core.mem.CoreGovernor.release(c, lease); currentSize = null; currentScope = ""; startedAt = 0L; RUNNING.set(false); }
+            finally { com.meridian.core.mem.CoreGovernor.release(c, lease); currentSize = null; currentScope = ""; currentStep = ""; startedAt = 0L; worker = null; STOP.set(false); RUNNING.set(false); cancelNotify(c); }
         }, "meridian-selftest");
+        worker = t;
         try {
             t.start();
         } catch (Throwable e) {
-            currentSize = null; currentScope = ""; startedAt = 0L; RUNNING.set(false);
+            currentSize = null; currentScope = ""; currentStep = ""; startedAt = 0L; worker = null; STOP.set(false); RUNNING.set(false); cancelNotify(c);
             throw e;
         }
         return true;
@@ -121,7 +146,8 @@ public final class SelfTestRun {
                 return "";
             }
             public long now() { return System.currentTimeMillis(); }
-            public void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
+            public boolean stopped() { return STOP.get() || Thread.currentThread().isInterrupted(); }
+            public void sleep(long ms) { if (STOP.get()) return; try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
             public SelfTest.Answer hook(String app, String check, String arg, long waitMs) {
                 try { return CoreChecks.hook(c, app, check, arg, waitMs); }
                 catch (Throwable e) { return new SelfTest.Answer(1, "", e.getClass().getSimpleName() + ": " + e.getMessage()); }
@@ -132,6 +158,10 @@ public final class SelfTestRun {
             }
         };
         SelfTest.Sink sink = new SelfTest.Sink() {
+            @Override public void starting(long t, String step, int index, int total) {
+                currentStep = step;
+                notifyProgress(c, step, index, total);
+            }
             public void step(long t, String step, SelfTest.Verdict v, String detail) {
                 rec.event(t, step, v.name(), detail);
                 try { CoreJournal.write(c, "selftest", step, "", v.name(), detail, ""); } catch (Throwable ignored) { }
@@ -230,5 +260,41 @@ public final class SelfTestRun {
         } catch (Exception e) {
             return "";
         } finally { if (h != null) h.disconnect(); }
+    }
+
+    private static void notifyProgress(Context c, String step, int index, int total) {
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel ch = new NotificationChannel(NOTIFY_CH, "Self-Test", NotificationManager.IMPORTANCE_LOW);
+                ch.setDescription("Live Self-Test step progress and one-tap Stop");
+                nm.createNotificationChannel(ch);
+            }
+            Intent stopIntent = new Intent(c, SelfTestStopReceiver.class);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+            PendingIntent stopPi = PendingIntent.getBroadcast(c, NOTIFY_ID, stopIntent, flags);
+            String title = index > 0 && total > 0 ? "Self-Test · " + index + "/" + total : "Self-Test running";
+            String text = (step == null || step.isEmpty() ? "Running…" : step) + " — tap Stop to abort and clean up";
+            int icon = c.getApplicationInfo() != null && c.getApplicationInfo().icon != 0
+                ? c.getApplicationInfo().icon : android.R.drawable.ic_dialog_info;
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(c, NOTIFY_CH)
+                : new Notification.Builder(c);
+            b.setSmallIcon(icon)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPi);
+            nm.notify(NOTIFY_ID, b.build());
+        } catch (Throwable ignored) { }
+    }
+
+    private static void cancelNotify(Context c) {
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(NOTIFY_ID);
+        } catch (Throwable ignored) { }
     }
 }

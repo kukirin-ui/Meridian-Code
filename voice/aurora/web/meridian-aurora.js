@@ -734,6 +734,8 @@
     while ((m = partRe.exec(low)) !== null) { if (found.indexOf(m[1]) < 0) found.push(m[1]); }
     var directPart = !explicit && /^(?:please\s+)?(?:run\s+|start\s+|pokreni\s+)?(?:quick\s+|full\s+)?(?:test|check|testiraj|provjeri)\s+(?:(?:the\s+)?(?:all|everything|family|meridian|(?:core|ports|embedding|knowledge|chat|fixer|coder|labs|media|aurora|nullcloud|gaming|recovery|touch|setup)))(?:\s*(?:,|and|&|\+|i)\s*(?:core|ports|embedding|knowledge|chat|fixer|coder|labs|media|aurora|nullcloud|gaming|recovery|touch|setup))*$/.test(low);
     if (!explicit && !directPart) return null;
+    var isStop = explicit && /\b(stop|abort|cancel|halt|zaustavi|prekini)\b/.test(low);
+    if (isStop) return { kind: "stop", size: "quick", scope: "" };
     var isStatus = explicit && /\b(status|report|result|results|last|summary|how did|did it pass|stanje|izvje\w*)\b/.test(low) && !/\b(run|start|pokreni)\b/.test(low);
     var size = /\bfull\b/.test(low) ? "full" : "quick";
     var scope = found.length ? found.join(",") : "";
@@ -749,14 +751,27 @@
     var sc = st.scope ? " (" + st.scope + ")" : "";
     if (st.running) return "Self-Test (" + sz + sc + ") is currently RUNNING. Keep the phone unlocked and do not touch the screen.";
     if (st.interrupted) return "Last Self-Test (" + sz + sc + ") was INTERRUPTED before finishing.";
-    if (st.result === "PASS" || st.result === "FAIL" || st.result === "BLOCKED") {
+    if (st.result === "PASS" || st.result === "FAIL" || st.result === "BLOCKED" || st.result === "STOPPED") {
       return "Last Self-Test verdict: " + st.result + " (" + sz + sc + ")." + (st.summary ? " " + String(st.summary).slice(0, 260) : "") + (st.downloadPath ? " Report: " + st.downloadPath : "");
     }
     return "Self-Test is IDLE — no completed run recorded yet.";
   }
+  function stopSelfTest() {
+    if (!W.MeridianCore || typeof W.MeridianCore.call !== "function") {
+      say("Self-Test can only be stopped from Core (or its notification).");
+      return;
+    }
+    var r = {};
+    try { r = JSON.parse(W.MeridianCore.call("selftest.stop", "{}") || "{}"); } catch (e) { }
+    if (r && r.stopped) say("Stopping Self-Test now and undoing any in-progress test changes.", [C("Check status", reportSelfTest)]);
+    else say("No Self-Test is currently running.", [C("Run Quick Self-Test", function () { askSelfTest({ size: "quick", scope: "" }); })]);
+  }
   function reportSelfTest() {
     var st = readSelfTestState();
-    say(summarizeSelfTest(st), st && !st.running ? [C("Run Quick Self-Test", function () { askSelfTest({ size: "quick", scope: "" }); })] : []);
+    var chips = st && st.running
+      ? [C("Stop Self-Test", stopSelfTest, true), C("Check status", reportSelfTest)]
+      : (st ? [C("Run Quick Self-Test", function () { askSelfTest({ size: "quick", scope: "" }); })] : []);
+    say(summarizeSelfTest(st), chips);
   }
   function startSelfTest(plan) {
     if (!W.MeridianCore || typeof W.MeridianCore.start !== "function") {
@@ -770,8 +785,8 @@
       try { delete W[cb]; } catch (e) { W[cb] = null; }
       var r = {};
       try { r = JSON.parse(raw || "{}"); } catch (e2) { }
-      if (r && r.alreadyRunning) say("Self-Test is already running. Keep the phone unlocked while it finishes.", [C("Check status", reportSelfTest)]);
-      else if (r && r.ok && r.started) say("Self-Test (" + args.size + (args.scope ? ", " + args.scope : "") + ") started. Deterministic checks decide PASS/FAIL/BLOCKED; report saves to " + (r.downloadPath || "Download/Meridian/selftest-<time>.txt") + ".", [C("Check status", reportSelfTest)]);
+      if (r && r.alreadyRunning) say("Self-Test is already running. Tap Stop Self-Test to abort and clean up.", [C("Stop Self-Test", stopSelfTest, true), C("Check status", reportSelfTest)]);
+      else if (r && r.ok && r.started) say("Self-Test (" + args.size + (args.scope ? ", " + args.scope : "") + ") started. Deterministic checks decide PASS/FAIL/BLOCKED; report saves to " + (r.downloadPath || "Download/Meridian/selftest-<time>.txt") + ".", [C("Stop Self-Test", stopSelfTest), C("Check status", reportSelfTest)]);
       else say("Self-Test did not start: " + ((r && (r.why || r.err)) || "cancelled") + ".");
     };
     try { W.MeridianCore.start("selftest.start", JSON.stringify(args), cb); }
@@ -801,7 +816,7 @@
     if (pendingVerb && W.MeridianDoor) { var pv = pendingVerb; pendingVerb = null; route(text, pv); return true; }
     /* Aurora-orchestrated Self-Test: runs before partFor() and name-prompt so explicit self-test commands always reach the planner */
     var sti = selfTestIntent(text);
-    if (sti) { if (s.asking === "name") { s.asking = ""; save(s); } if (sti.kind === "status") reportSelfTest(); else askSelfTest(sti); return true; }
+    if (sti) { if (s.asking === "name") { s.asking = ""; save(s); } if (sti.kind === "stop") stopSelfTest(); else if (sti.kind === "status") reportSelfTest(); else askSelfTest(sti); return true; }
     /* your name, when she asked for it */
     if (s.asking === "name") {
       var m = low.match(/^(my name is|i'?m|i am|call me|it'?s|name'?s)\s+(.+)$/), n = setName(m ? text.slice(text.length - m[2].length) : text.split(/\s+/).slice(0, 3).join(" "));

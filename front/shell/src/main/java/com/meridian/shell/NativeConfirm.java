@@ -284,7 +284,7 @@ public final class NativeConfirm {
     static {
         Arg port = need(num("port", 1024, 65535));
         /* reading: state Core already has, or a fixed read-only check whose command is Core's, never the page's */
-        for (String r : new String[] { "health.state", "gov.state", "roster", "setup.state", "setup.check", "termux.connect", "selftest.state",
+        for (String r : new String[] { "health.state", "gov.state", "roster", "setup.state", "setup.check", "termux.connect", "selftest.state", "selftest.stop",
                 "setup.permit", "termux.install.state", "diagnostics.run", "care.last", "learn.state", "survival", "net.probe",
                 "net.hard.state", "platform.profile", "platform.ensure", "playbooks.state", "knowledge.state", "knowledge.pack",
                 "ports.state", "ports.models", "ports.catalog", "ports.progress", "search.state", "ports.deep", "mode.list",

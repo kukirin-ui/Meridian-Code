@@ -520,4 +520,48 @@ public class SelfTestTest {
         assertTrue(report, report.contains("FAIL"));
         assertFalse("report must not claim overall PASS when a step failed", report.contains("RESULT: PASS"));
     }
+
+    @Test public void userSwitchingToNonMeridianAppAbortsCleansUpAndDoesNotGoHome() {
+        Family f = new Family() {
+            boolean tookOver = false;
+            @Override public SelfTest.Answer core(String what, String... a) {
+                SelfTest.Answer r = super.core(what, a);
+                if ("project.make".equals(what)) tookOver = true;
+                return r;
+            }
+            @Override public SelfTest.Answer op(String name, String... a) {
+                if ("qa.top".equals(name)) {
+                    return new SelfTest.Answer(0, tookOver ? "PKG=com.google.android.apps.walletnfcrel\n" : "PKG=com.meridian.core\n", "");
+                }
+                return super.op(name, a);
+            }
+        };
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        String report = st.run(SelfTest.Size.QUICK, "coder", "");
+        assertEquals("report verdict must be STOPPED", "STOPPED", SelfTest.verdictOf(report));
+        assertTrue("report must name the app user switched to: " + report, report.contains("com.google.android.apps.walletnfcrel"));
+        assertTrue("in-progress Coder temp project must be cleaned up on takeover", f.core.contains("project.remove"));
+        assertFalse("subsequent Coder hook must NOT execute after user takeover", f.hooks.stream().anyMatch(h -> h.startsWith("parallel coder")));
+        assertFalse("Self-Test must NOT press HOME when user switched to another app", f.ops.contains("qa.key KEYCODE_HOME"));
+    }
+
+    @Test public void midStepStopHaltsImmediatelyAndUndoesInProgressMutations() {
+        Family f = new Family() {
+            boolean stopRequested = false;
+            @Override public boolean stopped() { return stopRequested; }
+            @Override public SelfTest.Answer core(String what, String... a) {
+                SelfTest.Answer r = super.core(what, a);
+                if ("project.make".equals(what)) stopRequested = true;
+                return r;
+            }
+        };
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        String report = st.run(SelfTest.Size.QUICK, "coder", "");
+        assertEquals("report verdict must be STOPPED", "STOPPED", SelfTest.verdictOf(report));
+        assertTrue("report must say stopped by user: " + report, report.contains("stopped by user"));
+        assertTrue("in-progress Coder temp project must be undone via project.remove", f.core.contains("project.remove"));
+        assertFalse("project.check must NOT run after mid-step Stop", f.core.contains("project.check"));
+        assertFalse("subsequent Coder hook must NOT execute after mid-step Stop", f.hooks.stream().anyMatch(h -> h.startsWith("parallel coder")));
+        assertFalse("nothing should be left behind after Stop cleanup: " + report, report.contains("LEFT BEHIND"));
+    }
 }

@@ -9,6 +9,11 @@ import static org.junit.Assume.assumeTrue;
 import java.io.File;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -28,6 +33,7 @@ public class ScriptsTest {
         SAMPLE.put("mode.apply", new String[] { "" });
         for (String n : new String[] { "doctor.netState", "doctor.termuxKeepState", "doctor.heatState", "doctor.batteryState", "doctor.coreState", "doctor.permState", "doctor.wifiCycle", "doctor.dataCycle", "doctor.forgetWifi", "doctor.wifiOn", "doctor.dataOn", "doctor.airplaneOff", "doctor.airplaneCycle", "doctor.pdnsAuto", "doctor.pdnsRestore", "doctor.proxyClear", "doctor.portal", "doctor.phantomOff", "doctor.termuxKeep", "doctor.heatCool", "doctor.heatNormal", "doctor.saverOn", "doctor.permRunCommand" }) SAMPLE.put(n, none);
         SAMPLE.put("apps.stop", new String[] { "kill", "0", "1", "0" });
+        SAMPLE.put("qa.top", new String[0]);
         SAMPLE.put("sf.timestats", new String[0]);
         SAMPLE.put("sf.timestats.enable", new String[0]);
         SAMPLE.put("sf.timestats.dump", new String[0]);
@@ -86,7 +92,7 @@ public class ScriptsTest {
             }
             assertThrows(op + " with no caller", Ops.Rejected.class, () -> Scripts.command(op, SAMPLE.get(op), null));
         }
-        assertEquals(9, n);
+        assertEquals(10, n);
         assertEquals(Scripts.command("qa.tap", new String[] { "1", "2" }), Scripts.command("qa.tap", new String[] { "1", "2" }, Ops.CORE));
     }
 
@@ -207,5 +213,50 @@ public class ScriptsTest {
         assertTrue(cmd, cmd.contains("540") && cmd.contains("1200"));
         for (String caller : new String[] { "com.meridian.chat", "com.meridian.parallel", "com.meridian.nullcloud", "com.evil.app" })
             assertThrows(caller, Ops.Rejected.class, () -> Scripts.command("qa.tap", new String[] { "540", "1200" }, caller));
+    }
+
+    @Test public void appLaunchUsesResolveActivityAndNeverMonkey() throws Exception {
+        String cmd = Scripts.command("app.launch", new String[] { "com.meridian.chat" }, Ops.CORE);
+        assertTrue("app.launch must resolve launcher activity via cmd package resolve-activity: " + cmd,
+            cmd.contains("cmd package resolve-activity"));
+        assertTrue("app.launch must launch via am start -n: " + cmd,
+            cmd.contains("am start -n"));
+        assertFalse("app.launch must never invoke monkey: " + cmd,
+            Pattern.compile("\\bmonkey\\b").matcher(cmd).find());
+
+        /* Scan phone/elevation, update/setup and front/core sources so monkey can never return */
+        Path root = Paths.get("").toAbsolutePath();
+        while (root != null && !Files.exists(root.resolve("settings.gradle"))) root = root.getParent();
+        assertTrue("repo root not found", root != null);
+        Pattern monkeyRx = Pattern.compile("\\bmonkey\\b");
+        for (String rel : new String[] {
+                "phone/elevation/src/main", "phone/elevation/src/android",
+                "update/setup/src/main", "update/setup/src/android",
+                "front/core/src/main", "front/core/src/android", "front/core/web" }) {
+            Path dir = root.resolve(rel);
+            if (!Files.isDirectory(dir)) continue;
+            try (Stream<Path> walk = Files.walk(dir)) {
+                for (Path p : (Iterable<Path>) walk.filter(Files::isRegularFile)::iterator) {
+                    String name = p.getFileName().toString();
+                    if (!(name.endsWith(".java") || name.endsWith(".js") || name.endsWith(".sh"))) continue;
+                    String text = Files.readString(p, StandardCharsets.UTF_8);
+                    assertFalse("monkey must not appear in " + root.relativize(p), monkeyRx.matcher(text).find());
+                }
+            }
+        }
+    }
+
+    @Test public void qaTopIsCoreOnlyAndRejectsExtraArguments() {
+        String cmd = Scripts.command("qa.top", new String[0], Ops.CORE);
+        assertTrue("qa.top must emit PKG=: " + cmd, cmd.contains("PKG="));
+        for (String caller : new String[] { "com.meridian.chat", "com.meridian.parallel", "com.meridian.shell.gaming", "com.meridian.nullcloud", "com.evil.app", "", null })
+            assertThrows("non-Core caller must be denied: " + caller, Ops.Rejected.class,
+                () -> Scripts.command("qa.top", new String[0], caller));
+        assertThrows("qa.top must reject 1 arg", Ops.Rejected.class,
+            () -> Scripts.command("qa.top", new String[] { "com.meridian.core" }, Ops.CORE));
+        assertThrows("qa.top must reject empty string arg", Ops.Rejected.class,
+            () -> Scripts.command("qa.top", new String[] { "" }, Ops.CORE));
+        assertThrows("qa.top must reject multiple args", Ops.Rejected.class,
+            () -> Scripts.command("qa.top", new String[] { "a", "b" }, Ops.CORE));
     }
 }

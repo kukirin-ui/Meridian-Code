@@ -108,6 +108,19 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
   ok(/\.put\(\s*"scope"\s*,/.test(selfTestRunSrc),
     "SelfTestRun.state() exposes current scope");
 
+  /* 8. Core Self-Test panel exposes Stop button (data-selftest-stop) and Aurora handles "stop self-test" */
+  ok(/data-selftest-stop="1"/.test(pageNode.innerHTML),
+    "Core Self-Test panel includes Stop Self-Test button (data-selftest-stop)", pageNode.innerHTML.slice(0, 300));
+  let stopCalled = 0;
+  const origCall = core.ctx.MeridianCore.call;
+  core.ctx.MeridianCore.call = (m, a) => {
+    if (m === "selftest.stop") { stopCalled++; return JSON.stringify({ ok: true, stopped: true, running: false }); }
+    return origCall(m, a);
+  };
+  core.ctx.MeridianAurora.hear("stop self-test", true);
+  await tick();
+  ok(stopCalled === 1, "Aurora 'stop self-test' calls MeridianCore.call('selftest.stop')", stopCalled);
+
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();

@@ -148,6 +148,7 @@
             android:exported="true"
             android:permission="com.meridian.permission.CORE"/>
         <receiver android:name="com.meridian.core.work.GateAction" android:exported="false"/>
+        <receiver android:name="com.meridian.core.setup.SelfTestStopReceiver" android:exported="false"/>
         <provider
             android:name="com.meridian.core.lang.LangProvider"
             android:authorities="com.meridian.core.lang"
