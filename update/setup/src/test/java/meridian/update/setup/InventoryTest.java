@@ -577,7 +577,7 @@ public class InventoryTest {
             Inventory inv = Inventory.fromOutput(out);
             assertNotNull(out, inv.item("model:embedding"));
             assertNotNull(out, inv.item("bin:8084"));
-            assertEquals(10, inv.item("search:index").of);
+            assertEquals(Integer.valueOf(10), inv.item("search:index").of);
         } finally { delete(tmp); }
     }
 

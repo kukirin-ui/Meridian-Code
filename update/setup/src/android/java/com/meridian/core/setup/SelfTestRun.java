@@ -66,9 +66,9 @@ public final class SelfTestRun {
     /** request mid-step stop, interrupt any sleep immediately, and let SelfTest undo in-progress changes */
     public static boolean stop(Context context) {
         boolean was = RUNNING.get();
-        STOP.set(true);
+        boolean again = STOP.getAndSet(true);
         Thread w = worker;
-        if (w != null) w.interrupt();
+        if (w != null && !again) w.interrupt();   /* once: a second press must not break the clean-up that is running */
         if (context != null && was) notifyProgress(context.getApplicationContext(), "Stopping and cleaning up…", 0, 0);
         return was;
     }

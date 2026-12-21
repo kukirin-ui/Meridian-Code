@@ -1,6 +1,7 @@
 /* Gaming bridge lifecycle: source-level regressions for device work that outlives the WebView. */
 "use strict";
 const fs = require("fs"), path = require("path");
+const { body } = require("../../../tools/check/testkit.js");
 const R = (f) => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
@@ -21,9 +22,10 @@ ok(/public void stop\(\)\s*\{\s*if \(!stopped\.compareAndSet\(false, true\)\) re
    /Thread sw = saveWorker;[\s\S]*?if \(out != null\) try \{ out\.close\(\);/.test(phone) &&
    /HttpURLConnection connection = downloadsConnection\.getAndSet\(null\);[\s\S]*?connection\.disconnect\(\)/.test(phone),
   "Activity destroy is idempotent and tears down its worker, stream and download resources");
-ok(/public void pause\(Activity act, WebView web\) \{ if \(phone != null\) phone\.pause\(\); \}/.test(shell) &&
-   /public void resume\(Activity act, WebView web\)[\s\S]*?__gamingResume/.test(shell) &&
-   /public void destroy\(Activity act, WebView web\) \{ if \(phone != null\) phone\.stop\(\); \}/.test(shell),
+const pauseBody = body(shell, "public void pause(Activity act, WebView web)"), destroyBody = body(shell, "public void destroy(Activity act, WebView web)");
+ok(/session\(act\)/.test(pauseBody) && /s\.phone\.pause\(\)/.test(pauseBody) &&
+   /__gamingResume/.test(body(shell, "public void resume(Activity act, WebView web)")) &&
+   /sessions\.remove\(act\)/.test(destroyBody) && /s\.phone\.stop\(\)/.test(destroyBody),
   "the Android shell forwards pause, resume and destroy to Gaming's lifecycle hooks");
 
 const page = R("front/gaming/web/index.html"), helper = R("front/gaming/web/gaming-helper.js");

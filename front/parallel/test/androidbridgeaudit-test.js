@@ -3,6 +3,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
+const { body } = require("../../../tools/check/testkit.js");
 
 const root = path.resolve(__dirname, "../../..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
@@ -17,8 +18,9 @@ function check(condition, message) {
   checks++;
 }
 
-check(/public void destroy\(Activity act, WebView web\)\s*\{\s*if \(phone != null\) phone\.destroyed\(\);/.test(shell),
-  "ParallelShell releases its phone bridge on WebView destruction");
+const destroyBody = body(shell, "public void destroy(Activity act, WebView web)");
+check(/sessions\.remove\(act\)/.test(destroyBody) && /s\.phone\.destroyed\(\)/.test(destroyBody) && /s\.ears\.destroyed\(\)/.test(destroyBody),
+  "ParallelShell releases the destroyed screen's own phone bridge and ears");
 check(/public void destroyed\(\)[\s\S]*?ttsGeneration\+\+;[\s\S]*?pendingSpeech = "";[\s\S]*?old\.stop\(\)[\s\S]*?old\.shutdown\(\)[\s\S]*?tts = null;/.test(phone),
   "ParallelPhone shuts down TTS and drops pending bridge state");
 check(/pendingSpeech = line;[\s\S]*?new TextToSpeech[\s\S]*?generation != ttsGeneration[\s\S]*?ttsReady = true;/.test(phone),

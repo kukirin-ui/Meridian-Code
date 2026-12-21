@@ -4,7 +4,7 @@
    node tools/check/test_stations.js front/chat */
 "use strict";
 const fs = require("fs"), path = require("path");
-const K = require("../../../tools/check/testkit.js");
+const K = require("../../../tools/check/testkit.js"), body = K.body;
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 const root = path.join(__dirname, "..", "..", "..");
@@ -46,7 +46,9 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
   ok(/new ChatShare\(act, m\.page, files\)/.test(read("front/chat/src/android/java/meridian/front/chat/ChatShell.java")) && /share\.deliver\(\)/.test(read("front/chat/src/android/java/meridian/front/chat/ChatShell.java")),
     "Chat's shell delivers a share at start and when Chat is already open");
   ok(/for \(Uri u : take\) files\.readShared\(u\)/.test(j) && !/new Thread\(/.test(j), "shared attachments are handed directly to the bounded FilesBridge queue");
-  ok(/destroy\(Activity act, WebView web\)[^{]*\{[^}]*files\.close\(\)/.test(read("front/chat/src/android/java/meridian/front/chat/ChatShell.java")), "Chat closes FilesBridge when its shell is destroyed");
+  const destroy = body(read("front/chat/src/android/java/meridian/front/chat/ChatShell.java"), "public void destroy(Activity act, WebView web)");
+  ok(/s = sessions\.remove\(act\)/.test(destroy) && /s\.files\.close\(\)/.test(destroy) && /s\.ears\.destroyed\(\)/.test(destroy) && /s\.deck\.close\(\)/.test(destroy),
+    "Chat closes the destroyed screen's own FilesBridge, ears and deck, never a newer screen's");
   ok(/MeridianShare\.ready\(\)/.test(read("front/chat/web/chat-main.js")) && /ev\.type === "share-text"/.test(read("front/chat/web/chat-main.js")), "the page asks for the share once it is ready");
   for (const app of ["chat", "parallel", "gaming", "nullcloud", "core"])
     ok(!/READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE|READ_MEDIA_/.test(read("front/" + app + "/src/android/AndroidManifest.xml")), app + " asks for no broad storage permission");

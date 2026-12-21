@@ -10,11 +10,21 @@
 # tools/release.sh (signatures checked against the pinned certificate, the release published, the website's What's new
 # and history, the releases README) -> Android's installer for each of the five in turn, Core first: the next one
 # opens after Enter, and an app already at this build is skipped.
+# Before anything else every test runs on this commit (once per commit); a failing one stops the release.
 # The key password is asked once and stays on the phone.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 fail() { echo "ERROR: $*" >&2; exit 1; }
 LOCAL=""
+# nothing red is released: this exact commit must have passed every test on this phone (tools/check/phone-test.sh writes the
+# commit it passed). 4.0.7 went out with three failing tests and Setup's own tests not compiling, because nothing asked.
+HEAD_SHA=$(git -C "$ROOT" rev-parse HEAD) || fail "This is not a git clone."
+PASSED="$HOME/.meridian/tests/passed"
+if [ "$(cat "$PASSED" 2>/dev/null || true)" != "$HEAD_SHA" ]; then
+  [ -z "$(git -C "$ROOT" status --porcelain)" ] || fail "There are changes not committed: commit what you want released first."
+  echo "Testing this commit first ($HEAD_SHA). It is done once per commit."
+  sh "$ROOT/tools/check/phone-test.sh" || fail "Not released: a test fails (named above). Nothing was built, signed or published."
+fi
 if [ "${1:-}" = phone ]; then
   # build the five on this phone first (the kit: sh tools/build/phone-kit.sh), then release what was built
   sh "$ROOT/tools/build/phone-build.sh" "$HOME/mapk" || fail "The build on the phone stopped."

@@ -9,7 +9,8 @@
 #            fails; the
 #            Rust core's host library is built first by build.gradle's rustHost (Termux's cargo). The first run
 #            downloads JUnit from Maven Central, later runs need no internet.
-# 4. kit     sh tools/build/test/phone-kit-licence.sh: the build kit's Google licence gate
+# 4. kit     tools/build/test/phone-kit-licence.sh: the build kit's Google licence gate; release-gate.sh: a red commit is
+#            never released
 # Each part shows its lines as they come, then ok or FAIL; its log is ~/.meridian/tests/<part>.log; the end lists what
 # failed. The page tests take the longest (on a phone 10 to 20 minutes). Nothing is
 # installed, built into an APK, committed or sent anywhere. (It replaces the old Debian audit scripts,
@@ -53,8 +54,11 @@ fi
 part checks checks
 part pages node tools/check/test_stations.js
 part gradle gradle test --no-daemon --console=plain --continue
-part kit sh tools/build/test/phone-kit-licence.sh
+kit() { sh tools/build/test/phone-kit-licence.sh && sh tools/build/test/release-gate.sh; }
+part kit kit
 
 echo
 if [ -n "$FAILED" ]; then echo "FAILED:$FAILED"; exit 1; fi
+# what was tested, for tools/release-all.sh: only a full run on a committed tree counts
+if [ -z "$ONLY" ] && [ -z "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ]; then git -C "$ROOT" rev-parse HEAD > "$LOGS/passed"; fi
 echo "ALL PASSED"
