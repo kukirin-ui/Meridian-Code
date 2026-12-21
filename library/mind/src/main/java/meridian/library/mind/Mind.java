@@ -263,6 +263,42 @@ public final class Mind {
         return db.rows("SELECT id, title, body, trust, hits, at FROM doc WHERE kind=? AND substr(id, 1, ?)=? ORDER BY at DESC", kind, (long) prefix.length(), prefix);
     }
 
+    /**
+     * What the Mind has learned, newest first, for Core's Knowledge page: {kind ("" = every kind), offset, limit (50; at most
+     * 200)} -> {ok, total, rows: [{id, kind, title, trust, app, hits, at}]}. Quarantined records are listed too, marked.
+     */
+    public Map<String, Object> learned(String kind, long offset, long limit) {
+        if (kind == null) kind = "";
+        if (!kind.isEmpty() && !KINDS.contains(kind)) throw new IllegalArgumentException("kind must be doc, card, skill or ctx");
+        long lim = Math.max(1, Math.min(200, limit <= 0 ? 50 : limit)), off = Math.max(0, offset);
+        String where = kind.isEmpty() ? "" : " WHERE kind=?";
+        Object[] k = kind.isEmpty() ? new Object[0] : new Object[] { kind };
+        Map<String, Object> res = new LinkedHashMap<>(); res.put("ok", true);
+        res.put("total", db.rows("SELECT COUNT(*) AS n FROM doc" + where, k).get(0).get("n"));
+        Object[] a = kind.isEmpty() ? new Object[] { lim, off } : new Object[] { kind, lim, off };
+        res.put("rows", db.rows("SELECT id, kind, title, trust, app, hits, at, quarantine FROM doc" + where + " ORDER BY at DESC, id LIMIT ? OFFSET ?", a));
+        return res;
+    }
+
+    /** everything the Mind has learned as one readable Markdown file (the Knowledge page's Export): every record, newest
+     *  first, with its kind, trust, the app that wrote it, the date, how often it was used, and its whole text */
+    public String learnedMarkdown(String when) {
+        StringBuilder b = new StringBuilder("# What Meridian has learned\n\nExported from Core's Mind on ").append(when).append(".\n\n");
+        Map<String, Object> st = stats(); b.append("Records: ");
+        for (String k : List.of("card", "skill", "ctx", "doc")) b.append(k).append(' ').append(st.getOrDefault(k, 0L)).append(", ");
+        b.append("outcomes ").append(st.get("outcomes")).append(", retired ").append(st.get("retired")).append(".\n");
+        for (Map<String, Object> r : db.rows("SELECT id, kind, title, body, trust, app, hits, at, quarantine FROM doc ORDER BY at DESC, id")) {
+            String t = str(r, "title", ""); if (t.isEmpty()) t = str(r, "id", "");
+            b.append("\n## ").append(t.replace('\n', ' ')).append("\n\n");
+            b.append(str(r, "kind", "")).append(" · ").append(str(r, "trust", "")).append(" · from ").append(str(r, "app", ""))
+                .append(" · ").append(java.time.Instant.ofEpochMilli(((Number) r.get("at")).longValue()).toString().substring(0, 10))
+                .append(" · used ").append(r.get("hits")).append(" times · id ").append(str(r, "id", ""));
+            if (!str(r, "quarantine", "").isEmpty()) b.append(" · held back: ").append(str(r, "quarantine", ""));
+            b.append("\n\n").append(str(r, "body", "").trim()).append("\n");
+        }
+        return b.toString();
+    }
+
     /** a card family for a page (route mind.cards): {prefix, limit (50; at most 200)} -> {ok, cards: [{id, title, body,
         trust, at}]}, newest first. Read only; the same family Proven and Tune read in Java (a page's Model Lab shows the
         build cards it and Core wrote, DUPLICATES.md C5). */

@@ -34,7 +34,7 @@ import meridian.update.setup.SetupRecord;
  * to Download/Meridian/setup-report-<when>.txt (the same file is rewritten when that run changes again), so it is
  * there to read or send even after Termux was wiped. Nothing in it leaves the phone by itself.
  */
-final class SetupReporter {
+public final class SetupReporter {
     private SetupReporter() { }
     private static SetupRecord rec;
     private static boolean open;
@@ -143,9 +143,10 @@ final class SetupReporter {
         exportToDownloads(c, "setup-report-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.ROOT).format(new Date(runStart)) + ".txt", text);
     }
 
-    /** a report into Download/Meridian/<name> (Android 10+): the setup's report and Self-Test's (SelfTestRun) use this one copier */
-    static void exportToDownloads(Context c, String name, String text) {
-        if (Build.VERSION.SDK_INT < 29) return;
+    /** a report into Download/Meridian/<name> (Android 10+): the setup's report, Self-Test's (SelfTestRun) and the Knowledge
+     *  page's export use this one copier; true when the file was written */
+    public static boolean exportToDownloads(Context c, String name, String text) {
+        if (Build.VERSION.SDK_INT < 29) return false;
         try {
             String was = MeridianSetup.prefs(c).getString("reportUri:" + name, null);
             Uri u = was == null ? null : Uri.parse(was);
@@ -155,13 +156,15 @@ final class SetupReporter {
                 v.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
                 v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Meridian");
                 u = c.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                if (u == null) return;
+                if (u == null) return false;
                 MeridianSetup.prefs(c).edit().putString("reportUri:" + name, u.toString()).apply();
             }
-            try (OutputStream o = c.getContentResolver().openOutputStream(u, "wt")) { if (o != null) o.write(text.getBytes(StandardCharsets.UTF_8)); }
+            try (OutputStream o = c.getContentResolver().openOutputStream(u, "wt")) { if (o == null) return false; o.write(text.getBytes(StandardCharsets.UTF_8)); }
+            return true;
         } catch (Throwable t) {
             MeridianSetup.prefs(c).edit().remove("reportUri:" + name).apply();
             note(c, "the report could not be copied to Download/Meridian: " + t.getClass().getSimpleName());
+            return false;
         }
     }
 }

@@ -578,6 +578,26 @@
 
   /* ---------------------------------------------------------------- Knowledge */
   function num(v) { return Number(v) || 0; }
+  /* what the Mind has learned, newest first, 8 at a time (knowledge.learned), and Export: all of it, whole, in one
+     Markdown file in Download/Meridian (knowledge.export) */
+  var learned = { kind: "", offset: 0 };
+  var LEARN_KINDS = [["", "All"], ["card", "Cards"], ["skill", "Skills"], ["ctx", "Contexts"], ["doc", "Documents"]];
+  var LEARN_KIND_WORD = { card: "card", skill: "skill", ctx: "context", doc: "document" };
+  function learnedBox() {
+    var r = call("knowledge.learned", { kind: learned.kind, offset: learned.offset, limit: 8 }) || {};
+    var rows = r.rows || [], total = num(r.total), h = TW().seg(LEARN_KINDS, learned.kind, "data-learn-kind");
+    if (r.ok === false) h += '<div class="u-note">Not read: ' + esc(r.why || "") + "</div>";
+    else if (!rows.length) h += '<div class="u-note">Nothing learned' + (learned.kind ? " of this kind" : "") + " yet.</div>";
+    rows.forEach(function (x) {
+      var day = x.at ? new Date(num(x.at)).toISOString().slice(0, 10) : "";
+      h += TW().row(x.title || x.id, [LEARN_KIND_WORD[x.kind] || x.kind, x.trust, "from " + x.app, day, "used " + num(x.hits) + "×"].concat(x.quarantine ? ["held back"] : []).join(" · "), "");
+    });
+    var from = total ? learned.offset + 1 : 0, to = Math.min(total, learned.offset + rows.length);
+    h += TW().acts((learned.offset > 0 ? '<button type="button" class="tw-b" data-learn-page="-8">Newer</button>' : "")
+      + (to < total ? '<button type="button" class="tw-b" data-learn-page="8">Older</button>' : "")
+      + '<button type="button" class="tw-b pri" data-learn-export="1">Export all</button>');
+    return box("What was learned", h, total ? from + "–" + to + " of " + total : "");
+  }
   function drawKnowledge() {
     if (!bridge()) return disconnected();
     var k = currentKnowledgeState();
@@ -597,6 +617,7 @@
       h += box("Fix library", kv([["Proven fixes", String(num(f.total))]].concat(Object.keys(by).map(function (l) { return [l, String(num(by[l]))]; })).concat(Object.keys(src).map(function (x) { return ["from " + x, String(num(src[x]))]; })))
         + '<div class="u-note">The apps add them by themselves (the generator, Diagnose, Code on request); Plan and Diagnose look in them.</div>');
     }
+    h += learnedBox();
     h += box("The pack", '<div class="u-note">One pack, kept by Core. Chat, Parallel and NullCloud read this same pack. This opens their browser, not a second one.</div>'
       + TW().acts('<button type="button" class="tw-b pri" data-pack="1">Open the pack</button>'));
     if (note) h += TW().pre(note);
@@ -1579,6 +1600,14 @@
     if (b.hasAttribute("data-tab-ui")) { var t = TABS.filter(function (x) { return x[0] === at("data-tab-ui"); })[0]; if (t) { focusCategoryAfterDraw = true; show(t[2][0][0]); } return; }
     if (b.hasAttribute("data-tab")) { show(at("data-tab")); return; }
     if (b.hasAttribute("data-go")) { show(at("data-go")); return; }
+    if (b.hasAttribute("data-learn-kind")) { learned.kind = at("data-learn-kind"); learned.offset = 0; draw(); return; }
+    if (b.hasAttribute("data-learn-page")) { learned.offset = Math.max(0, learned.offset + Number(at("data-learn-page"))); draw(); return; }
+    if (b.hasAttribute("data-learn-export")) {
+      var ex = call("knowledge.export", {}) || {};
+      note = ex.ok ? "Exported: " + ex.file + " (everything, with its full text)." : "Not exported: " + (ex.why || "Core did not answer");
+      draw();
+      return;
+    }
     if (b.hasAttribute("data-pack")) {
       var Kp = W.MeridianKnowledge;
       if (!Kp || typeof Kp.browse !== "function") { note = "The knowledge pack is not on this page."; draw(); return; }

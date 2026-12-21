@@ -24,7 +24,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 
 ## Mind and knowledge
 
-- **The Mind**: One store for the family's knowledge on the phone, searched by its words, each record with its evidence label. (`library/mind`)
+- **The Mind**: One store for the family's knowledge on the phone, searched by its words, each record with its evidence label. Core › Knowledge lists what it has learned, newest first and by kind, and exports all of it, with its full text, to Download/Meridian/meridian-learned.md. (`library/mind`)
 - **Evidence labels**: Every record is UNVERIFIED, INFERRED, SOURCE, OBSERVED or VERIFIED, and only Core's own evidence raises it. (`kernel/trust`)
 - **The fix library**: Proven fixes and failed lessons are kept once and found again by their error. (`library/fixes`, `fixer/fingerprint`)
 - **Knowledge pack**: About 3,500 built-in cards, and the right one to three of them go with each question, sized to the model. (`library/pack`, `library/model-context`)

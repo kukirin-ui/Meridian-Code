@@ -519,6 +519,16 @@ public class CoreActivity extends Activity {
                     try { o.put("fixes", new JSONObject(com.meridian.core.fixes.LibApi.lib(c).stats())); } catch (Throwable t) { o.put("fixes", new JSONObject().put("ok", false).put("why", String.valueOf(t.getMessage()))); }
                     return o.toString();
                 }
+                /* what the Mind has learned, newest first, a page at a time (the Knowledge page's list) */
+                case "knowledge.learned":
+                    return new JSONObject(com.meridian.core.mind.MindApi.mind(c).learned(a.optString("kind", ""), a.optLong("offset", 0L), a.optLong("limit", 8L))).toString();
+                /* all of it as one Markdown file in Download/Meridian (the same file each time, replaced) */
+                case "knowledge.export": {
+                    String when = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(new java.util.Date());
+                    String md = com.meridian.core.mind.MindApi.mind(c).learnedMarkdown(when);
+                    if (!com.meridian.core.setup.SetupReporter.exportToDownloads(c, "meridian-learned.md", md)) return no("Android did not write Download/Meridian/meridian-learned.md");
+                    return new JSONObject().put("ok", true).put("file", "Download/Meridian/meridian-learned.md").put("bytes", md.length()).toString();
+                }
                 /* the one pack every app reads (library/pack). The page's browser is meridian-knowledge.js, the same one Chat uses. */
                 case "mirror.index": return MirrorApi.index();
                 case "knowledge.pack": return MirrorApi.section("pack");

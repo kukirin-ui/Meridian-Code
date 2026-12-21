@@ -292,6 +292,8 @@ public final class NativeConfirm {
             m(r);
         m("board.state", bool("force"), str("owner", 0, 80, "[A-Za-z0-9_./-]*"));
         m("ports.result", need(str("id", 1, 80, IDS)));
+        m("knowledge.learned", oneOf("kind", "", "card", "skill", "ctx", "doc"), num("offset", 0, 100000000), num("limit", 1, 200));
+        m("knowledge.export");   /* writes only Download/Meridian/meridian-learned.md, Core's own file */
         m("ports.browse", need(str("url", 1, 2000, "https://huggingface\\.co/\\S*")));
         /* changing Core: a confirm, each group its own window */
         c("health.repair", "core.care", need(str("id", 1, 80, IDS)));

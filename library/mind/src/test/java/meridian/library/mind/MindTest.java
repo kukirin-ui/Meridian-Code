@@ -20,6 +20,31 @@ public final class MindTest {
 
     static Map<String, Object> m(Object... kv) { Map<String, Object> o = new LinkedHashMap<>(); for (int i = 0; i < kv.length; i += 2) o.put((String) kv[i], kv[i + 1]); return o; }
 
+    /** Core's Knowledge page lists what was learned, newest first, by kind and in pages, and exports all of it as Markdown */
+    @Test public void whatWasLearnedIsListedNewestFirstAndExportedWhole() {
+        mind.put(m("title", "Vulkan on Xclipse", "body", "all layers on the GPU, flash attention off"), "chat");
+        mind.put(m("kind", "skill", "id", "pb-ram", "title", "Free RAM before a load", "body", "stop the cached apps first, then load"), "parallel");
+        mind.put(m("title", "Termux storage", "body", "run termux-setup-storage once before reading Download"), "core");
+        Map<String, Object> all = mind.learned("", 0, 50);
+        List<?> rows = (List<?>) all.get("rows");
+        assertEquals(3L, ((Number) all.get("total")).longValue());
+        assertEquals("Termux storage", ((Map<?, ?>) rows.get(0)).get("title"));
+        assertEquals("chat", ((Map<?, ?>) rows.get(2)).get("app"));
+        assertFalse("the list carries no bodies", ((Map<?, ?>) rows.get(0)).containsKey("body"));
+        Map<String, Object> skills = mind.learned("skill", 0, 50);
+        assertEquals(1L, ((Number) skills.get("total")).longValue());
+        assertEquals("pb-ram", ((Map<?, ?>) ((List<?>) skills.get("rows")).get(0)).get("id"));
+        assertEquals(1, ((List<?>) mind.learned("", 2, 50).get("rows")).size());
+        assertEquals(1, ((List<?>) mind.learned("", 0, 1).get("rows")).size());
+        try { mind.learned("secret", 0, 50); fail(); } catch (IllegalArgumentException expected) { }
+        String md = mind.learnedMarkdown("2026-12-21 04:30");
+        assertTrue(md.startsWith("# What Meridian has learned"));
+        assertTrue(md.contains("card 2, skill 1, ctx 0, doc 0"));
+        assertTrue(md.contains("## Free RAM before a load") && md.contains("stop the cached apps first, then load"));
+        assertTrue(md.indexOf("## Termux storage") < md.indexOf("## Vulkan on Xclipse"));
+        assertTrue(md.contains("skill · UNVERIFIED · from parallel"));
+    }
+
     @Test public void aWriterClaimsSourceAtMostOnlyCoreMore() {
         assertEquals("SOURCE", mind.put(m("title", "Vulkan on Xclipse", "body", "all layers on the GPU", "trust", "VERIFIED"), "chat").get("trust"));
         assertEquals("VERIFIED", mind.put(m("title", "Core's own", "body", "a proven fact by Core", "trust", "VERIFIED"), "core").get("trust"));

@@ -72,6 +72,12 @@ Put the 14 Qwen3.5-4B adapters back on the models' release (14Qwen3.5_4B), from 
 cd ~/Meridian-Code && git pull && sh tools/restore-adapters.sh
 ```
 
+Pack the models into two zips in Download (copies; the originals stay): Qwen3.5-4B Q8_0 with its 14 adapters, and MiniCPM5-15B-A2.5B with Qwen3.5-0.8B. Needs about 15 GB free.
+
+```
+command -v zip >/dev/null || pkg install -y zip; cd ~/Meridian-Code/models && zip -0 -j ~/storage/downloads/Qwen3.5-4B-Q8-14-adapters.zip Qwen3.5-4B-Q8_0.gguf Qwen3.5-4B.*.lora.gguf && zip -0 -j ~/storage/downloads/MiniCPM5-15B-and-Qwen3.5-0.8B.zip MiniCPM5-15B-A2.5B-Q4_K_M.gguf Qwen3.5-0.8B-Q4_K_M.gguf && ls -la ~/storage/downloads/*.zip; echo GOTOVO
+```
+
 ## Measure Aurora's front door
 
 Where the door sends 120 requests it has never seen, using Core's embedding model on 8084, and the best threshold and margin for it. 8084 must be up: if it says NOTSTARTED, ask Aurora for something to make once, so Core starts it.

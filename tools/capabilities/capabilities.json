@@ -127,7 +127,7 @@
       "items": [
         {
           "name": "The Mind",
-          "what": "One store for the family's knowledge on the phone, searched by its words, each record with its evidence label.",
+          "what": "One store for the family's knowledge on the phone, searched by its words, each record with its evidence label. Core › Knowledge lists what it has learned, newest first and by kind, and exports all of it, with its full text, to Download/Meridian/meridian-learned.md.",
           "stations": [
             "library/mind"
           ]

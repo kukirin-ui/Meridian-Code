@@ -739,6 +739,22 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   su.c.MeridianCore.start = function (method, args, cb) { if (method === "setup.run") bulkRuns++; return setupStart.call(this, method, args, cb); };
   su.c.click("data-install-missing", "1"); await wait();
   ok(bulkRuns === 1, "Install everything missing invokes the existing setup.run job");
+  /* Knowledge: what the Mind learned, newest first, 8 at a time, by kind; Export writes it all to Download/Meridian */
+  {
+    const k = page("?mock=1"); k.c.coreView("knowledge"); await wait(); k.c.coreView("knowledge"); await wait();
+    const rowsOf = () => (k.html().match(/What was learned[\s\S]*?<\/div><\/div><\/div>/) || [""])[0];
+    ok(/What was learned/.test(k.html()) && /Learned record 1</.test(k.html()) && /Learned record 8</.test(k.html()) && !/Learned record 9</.test(k.html()) && /1–8 of 12/.test(k.html()),
+      "Knowledge lists what was learned, newest first, 8 at a time", (k.html().match(/What was learned[\s\S]{0,300}/) || [""])[0]);
+    ok(/card · VERIFIED · from chat · \d{4}-\d\d-\d\d · used 12×/.test(k.html()), "each row says its kind, trust, app, day and how often it was used");
+    k.c.click("data-learn-page", "8"); await wait();
+    ok(/Learned record 9</.test(k.html()) && !/Learned record 1</.test(k.html()) && /9–12 of 12/.test(k.html()) && /data-learn-page="-8"/.test(k.html()), "Older shows the next ones, Newer goes back");
+    k.c.click("data-learn-kind", "skill"); await wait();
+    ok(/1–2 of 2/.test(k.html()) && /Learned record 2</.test(k.html()) && !/Learned record 1</.test(k.html()), "a kind shows only its records, from the newest");
+    let exported = 0; const kc = k.c.MeridianCore.call;
+    k.c.MeridianCore.call = function (method) { if (method === "knowledge.export") exported++; return kc.apply(this, arguments); };
+    k.c.click("data-learn-export", "1"); await wait();
+    ok(exported === 1 && /Exported: Download\/Meridian\/meridian-learned\.md/.test(k.html()), "Export all writes one file and says where");
+  }
   /* Chat's own model (4B and 14 adapters): asked once with Install or Not now; after Not now it stays with a Download */
   {
     const m = page("?mock=1"); m.c.coreView("setup"); await wait();

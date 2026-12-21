@@ -70,6 +70,11 @@
     };
     return null;
   }
+  /* what the Mind learned, newest first (knowledge.learned): 12 records of four kinds */
+  var mockLearned = [];
+  ["card", "skill", "card", "ctx", "card", "doc", "card", "skill", "card", "card", "ctx", "card"].forEach(function (k, i) {
+    mockLearned.push({ id: k.charAt(0) + "-" + (100 + i), kind: k, title: "Learned record " + (i + 1), trust: i % 3 ? "OBSERVED" : "VERIFIED", app: i % 2 ? "parallel" : "chat", hits: 12 - i, at: 1766300000000 - i * 3600000 });
+  });
   var mockAsked = {};   /* setup.answer: asked once (MeridianSetup.answer) */
   function mockSetup() {
     var g = mockGate(qv("gate"));
@@ -205,6 +210,11 @@
     else if (method === "data.pub") { if (a.port === "prm.theme") { mockTheme = JSON.parse(a.v); r = { ok: true }; } else r = { ok: false, why: "Core's page publishes only the theme here" }; }
     else if (method === "mirror.index") r = { version: 1, sections: { pack: 1 } };
     else if (method === "knowledge.pack") r = { version: "test", cards: [{ id: "T-1", status: "proven", area: "meridian", kind: "note", title: "Core pack card", problem: "The pack was not on this page.", body: "# Core pack card\n- **Problem:** The pack was not on this page." }] };
+    else if (method === "knowledge.learned") {
+      var lk = a.kind || "", lall = mockLearned.filter(function (x) { return !lk || x.kind === lk; }), lo = Number(a.offset) || 0, ll = Number(a.limit) || 8;
+      r = { ok: true, total: lall.length, rows: lall.slice(lo, lo + ll) };
+    }
+    else if (method === "knowledge.export") r = { ok: true, file: "Download/Meridian/meridian-learned.md", bytes: 48211 };
     else if (method === "knowledge.state") r = { ok: true, mind: { ok: true, card: 412, ctx: 30, skill: 13, outcomes: 905, retired: 17 }, trust: { OBSERVED: 61, SOURCE: 140, UNVERIFIED: 220, VERIFIED: 4 },
       look: { oldOutcomes: 120, freeShare: 0.04, cards: 425, failing: 3, oldRetired: 2 }, fixes: { ok: true, total: 57, byLang: { python: 31, bash: 14, c: 12 }, bySource: { generator: 40, diagnose: 17 } } };
     else if (method === "ports.state") r = { ok: true, ports: [
