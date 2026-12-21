@@ -75,10 +75,10 @@
   /* ---- Ears (Auralis, in Core): how Aurora hears you. Core's page changes it; the apps show it. Nothing heard is kept, only measures. */
   var REASON = { TOO_SHORT: "too short", LOW_SNR: "too quiet for the room", CLIPPED: "too loud (distorted)", LOW_VOICED_RATIO: "little voice in it", PITCH_UNSTABLE: "pitch jumped", ECHO_CONTAMINATED: "Aurora was speaking", ROUTE_CHANGED: "the microphone changed" };
   var FEAT = { PITCH_ST: ["Pitch", " st"], PITCH_RANGE_ST: ["Pitch range", " st"], LEVEL_DB: ["Loudness", " dB"], SNR_DB: ["Above the room", " dB"], RATE: ["Pace", " syl/s"], PAUSE_P85_MS: ["Pauses (long)", " ms"], CENTROID_HZ: ["Brightness", " Hz"] };
-  function core() { return !!(W.HubNative && W.HubNative.auralis); }
+  function core() { return !!(W.MeridianCore && typeof W.MeridianCore.call === "function"); }
   function ears(op, args) {
     var j = args ? JSON.stringify(args) : "{}";
-    try { if (core()) return json(W.HubNative.auralis(op, j)) || { ok: false }; if (W.MeridianData && MeridianData.auralis) return json(MeridianData.auralis(op, j)) || { ok: false, why: "Meridian Core did not answer." }; } catch (e) { }
+    try { if (core()) return json(W.MeridianCore.call("aurora", JSON.stringify({ op: op, args: args || {} }))) || { ok: false }; if (W.MeridianData && MeridianData.auralis) return json(MeridianData.auralis(op, j)) || { ok: false, why: "Meridian Core did not answer." }; } catch (e) { }
     return { ok: false, why: "Meridian Core is needed for Aurora's voice." };
   }
   function earsRead() {
@@ -86,7 +86,7 @@
     if (core()) { S.ear = ears("state"); if (S.tab === "ears" && !S.earsInfo) { var p = ears("profile"), q = ears("proposals"), l = ears("ledger", { last: 20 }); S.earsInfo = { p: p.profile, revs: p.revisions || [], props: q.proposals || [], led: l.ledger || [] }; } }
     else { S.ear = ears("state"); if (!S.ear || S.ear.ok === false) { try { S.ear = json(W.MeridianData && W.MeridianData.get("auralis", "state")); } catch (e) { S.ear = null; } } }
   }
-  function earsTick() { if (S.et && S.et.stop) S.et.stop(); S.et = 0; if (S.tab !== "ears" || !S.el) return; S.et = W.MeridianClock.every(1, function () { if (S.tab !== "ears" || !S.el) { S.et.stop(); return; } earsRead(); paint(); }, { name: "voice.ears" }); }
+  function earsTick() { if (S.et && S.et.stop) S.et.stop(); S.et = 0; if (S.tab !== "ears" || !S.el || !W.MeridianClock || !W.MeridianClock.every) return; S.et = W.MeridianClock.every(1, function () { if (S.tab !== "ears" || !S.el) { S.et.stop(); return; } earsRead(); paint(); }, { name: "voice.ears" }); }
   function earsBody() {
     var e = S.ear || {}, h = "", I = S.earsInfo;
     h += '<p class="vs-note">' + (e.on ? (e.hearing ? "Hearing you now." : "Listening.") + " Android shows the microphone dot all this time." : "Not listening. The microphone is free.") + '</p>';

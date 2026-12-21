@@ -31,14 +31,11 @@ MeridianPage.provide("net.offline", function () { return window.MeridianOffline;
         n = JSON.parse(MeridianNet.state());
         s.app = n.app !== false; s.master = n.master !== false;
         if (typeof n.hard === "boolean") s.hard = n.hard;
-      } else if (W.HubNative) {
-        var c = W.MeridianData && MeridianData.mind ? JSON.parse(MeridianData.mind("suite", "{}") || "{}") : {};
-        if (c.net) { s.app = c.net.core !== false; s.master = c.net.master !== false; }
       }
       var su = suite();
       if (su && su.net) {
         if (!n || typeof n.hard !== "boolean") s.hard = !!su.net.hard;
-        if (!W.MeridianNet && !W.HubNative) s.master = su.net.master !== false;
+        if (!W.MeridianNet) s.master = su.net.master !== false;
       }
     } catch (e) { }
     /* The service-level VPN is the final internet gate for family apps and Termux. Keep the shared state honest. */
@@ -78,11 +75,10 @@ MeridianPage.provide("net.offline", function () { return window.MeridianOffline;
   W.MeridianNetState = function () { at = 0; return state(); };
   W.MeridianNetSet = function (on) {
     if (W.MeridianNet && MeridianNet.set) MeridianNet.set(!!on);
-    else if (W.HubNative && W.MeridianData && MeridianData.mind) MeridianData.mind("suite", JSON.stringify({ set: { net: { core: !!on } } }));
     at = 0; return state();
   };
   W.MeridianNetProbe = function () {
-    try { if (W.MeridianNet && MeridianNet.probe) return JSON.parse(MeridianNet.probe()); if (W.HubNative && HubNative.netProbe) return JSON.parse(HubNative.netProbe()); } catch (e) { }
+    try { if (W.MeridianNet && MeridianNet.probe) return JSON.parse(MeridianNet.probe()); } catch (e) { }
     return { reached: null, why: "this build cannot test the connection" };
   };
 

@@ -701,7 +701,8 @@
         + TW().title("Sensitivity") + TW().seg([["normal", "Normal"], ["high", "High"]], w.high ? "high" : "normal", "data-au-high")
         + '<div class="u-note">Status: ' + esc(w.status || "off") + "</div>");
       h += box("Voice", kv([["Her voice", v.ready ? "on the phone" : "not downloaded"], ["Speaking", v.speaking ? "yes" : "no"]])
-        + TW().title("Interrupt her by speaking") + TW().seg([["on", "On"], ["off", "Off"]], v.bargeIn === false ? "off" : "on", "data-au-barge"));
+        + TW().title("Interrupt her by speaking") + TW().seg([["on", "On"], ["off", "Off"]], v.bargeIn === false ? "off" : "on", "data-au-barge")
+        + TW().acts('<button type="button" class="tw-b pri" id="vsopen" data-au-studio="1">Open Voice studio</button>'));
       h += box("Learning", kv([["Revision", String(st.revision == null ? "" : st.revision)], ["Waiting to be judged", st.pending == null ? "" : String(st.pending)]])
         + TW().seg([["on", "Learns"], ["off", "Paused"]], st.learning === false ? "off" : "on", "data-au-learn")
         + TW().acts('<button type="button" class="tw-b" data-au="proposals">What she wants to change</button>'));
@@ -1600,6 +1601,7 @@
     if (b.hasAttribute("data-tab-ui")) { var t = TABS.filter(function (x) { return x[0] === at("data-tab-ui"); })[0]; if (t) { focusCategoryAfterDraw = true; show(t[2][0][0]); } return; }
     if (b.hasAttribute("data-tab")) { show(at("data-tab")); return; }
     if (b.hasAttribute("data-go")) { show(at("data-go")); return; }
+    if (b.hasAttribute("data-au-studio")) { if (W.MeridianVoiceStudio && W.MeridianVoiceStudio.open) W.MeridianVoiceStudio.open(); return; }
     if (b.hasAttribute("data-learn-kind")) { learned.kind = at("data-learn-kind"); learned.offset = 0; draw(); return; }
     if (b.hasAttribute("data-learn-page")) { learned.offset = Math.max(0, learned.offset + Number(at("data-learn-page"))); draw(); return; }
     if (b.hasAttribute("data-learn-export")) {
@@ -1987,11 +1989,35 @@
     drawNow();
     startLive();
   }
+  /* Allowlisted panel navigation for cross-app cmd.core deck-go requests (never executes arbitrary clicks). */
+  var DECK_PANELS = {};
+  TABS.forEach(function (t) {
+    DECK_PANELS[t[0].toLowerCase()] = t[2][0][0];
+    DECK_PANELS[t[1].toLowerCase()] = t[2][0][0];
+    t[2].forEach(function (s) {
+      DECK_PANELS[s[0].toLowerCase()] = s[0];
+      DECK_PANELS[s[1].toLowerCase()] = s[0];
+    });
+  });
+  function coreDeckGo(target) {
+    var k = String(target || "").trim().toLowerCase();
+    var id = Object.prototype.hasOwnProperty.call(DECK_PANELS, k) ? DECK_PANELS[k] : "";
+    if (!id) return false;
+    show(id);
+    return true;
+  };
+  W.coreDeckGo = coreDeckGo;
+  if (W.MeridianPage && MeridianPage.provide) MeridianPage.provide("app.go", function () { return coreDeckGo; });
   W.firstPanel = firstPanel;
   W.coreView = show;
-  /* long-press Core's icon: Health; "aurora" is Core's Aurora page, where AuroraOpen lands when no app on the phone
-     carries her window (Core's Aurora shortcut and tile go to that app first) (front/shell meridian-open.js) */
-  if (W.MeridianShortcut) W.MeridianShortcut.ready({ health: function () { W.coreView("health"); }, aurora: function () { W.coreView("aurora"); } });
+  /* long-press Core's icon: Health; "aurora" opens Aurora's conversational window inside Core (falling back to her settings panel). */
+  if (W.MeridianShortcut) W.MeridianShortcut.ready({
+    health: function () { W.coreView("health"); },
+    aurora: function () {
+      if (W.MeridianAurora && typeof W.MeridianAurora.open === "function" && (!W.MeridianAurora.enabled || W.MeridianAurora.enabled())) W.MeridianAurora.open();
+      else W.coreView("aurora");
+    }
+  });
   W.coreMode = function (m) { mode = m === "adv" ? "adv" : "ez"; draw(); };
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

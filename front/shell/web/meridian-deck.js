@@ -61,13 +61,11 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     try { if (W.MeridianData && typeof MeridianData.send === "function") { var r2 = JSON.parse(MeridianData.send("cmd." + app, JSON.stringify(msg)) || "{}"); return r2.ok !== false; } } catch (e) { }
     return false;
   }
-  /* the other app, through what this app has: MeridianPhone in Chat, Gaming, Parallel and NullCloud; HubNative.launch in
-     Core's own page (before, Core had no way here, so nothing opened from Core's Deck). Not installed or no way: said. */
+  /* the other app, through MeridianPhone in Chat, Gaming, Parallel and NullCloud. Not installed or no way: said. */
   function openApp(a) {
     if (!a || a.id === APP) return false;
     var ok = false;
     try { if (W.MeridianPhone && MeridianPhone.openApp) { MeridianPhone.openApp(a.pkg); ok = true; } } catch (e) { }
-    try { if (!ok && W.HubNative && HubNative.launch) ok = String(HubNative.launch(a.id)) === "true"; } catch (e) { }
     if (!ok) toast(a.name + " could not be opened from here (is it installed?)");
     return ok;
   }
@@ -1063,7 +1061,10 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     try { B.inbox("cmd." + APP).forEach(function (e) { if (e && e.data && e.data.kind === "deck-go" && e.data.page) { want = e.data.page; B.take("cmd." + APP, e.key); } }); } catch (e) { }
     if (want) {
       if (RISKY.test(String(want))) { toast("That one you press yourself."); return; }
-      setTimeout(function () { if (!press(want)) toast("That page is not here: " + want); }, 500);
+      setTimeout(function () {
+        if (APP === "core") { var go = W.MeridianPage && MeridianPage.need("app.go"); if (typeof go === "function") { if (!go(want)) toast("That page is not here: " + want); return; } }
+        if (!press(want)) toast("That page is not here: " + want);
+      }, 500);
     }
   }
   /* the five apps and this app's own pages, in plain words: a tap goes there */

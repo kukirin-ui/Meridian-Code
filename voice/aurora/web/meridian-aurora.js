@@ -99,7 +99,7 @@
   }
 
   /* ---------------------------------------------------------------- what is true now (read each time) */
-  function setup() { try { var s = W.HubNative && HubNative.setup ? J(HubNative.setup("state", "{}")) : null; if (s) return s; } catch (e) { } var d = data(); return d ? J(d.get("setup", "state")) : null; }
+  function setup() { try { var s = W.MeridianCore && MeridianCore.call ? J(MeridianCore.call("setup.state", "{}")) : null; if (s) return s; } catch (e) { } var d = data(); return d ? J(d.get("setup", "state")) : null; }
   function health() { var d = data(); try { return d ? J(d.get("health", "maint")) : null; } catch (e) { return null; } }
   /* look-alike pairs only (the Deck's "waiting" count also has new crashes) */
   function waitingCards() { try { return MeridianPage.need("shell.deck") && MeridianPage.need("shell.deck").waiting ? (MeridianPage.need("shell.deck").waiting().pairs || 0) : 0; } catch (e) { return 0; } }
@@ -574,16 +574,16 @@
       if (!done) { try { MeridianPage.need("shell.deck").close(); } catch (e) { } if (D.querySelector(".mdk-veil,.mdk-gv")) break; }
     }
   }
-  function openSettings() { leaveDeck(); var g = D.getElementById("gear"), p = D.getElementById("prefs"); if (g && p && !p.classList.contains("on")) g.click(); }
+  function openSettings(panel) { leaveDeck(); var go = W.MeridianPage && MeridianPage.need("app.go"); if (typeof go === "function") { go(panel || "setup"); return; } }
   var GOALS = [
     { id: "core.setup", app: "core",
       done: function () { var s = setup(); return !!s && !missingSetup(s).length; },
       run: function () {
         var m = missingSetup(setup()), w = m.map(function (x) { return x.title.replace(/:.*$/, "").replace(/ \(optional\)$/, ""); });
-        openSettings(); var sb = D.getElementById("setupbox");
+        openSettings("setup");
         say("First, what Meridian needs on this phone. Still to do: " + w.join(", ") + ". Core does most of it by itself; where it needs you, it says what to tap.",
           [C("Done, what's next?", function () { step(true); }, true), C("Why is it needed?", function () { say(m.map(function (x) { return x.title + ": " + x.why; }).join("\n"), [C("Okay", function () { step(); }, true)]); })]);
-        if (sb) setTimeout(function () { spot(sb); }, 400);
+        setTimeout(function () { var sb = D.querySelector("#page .u-box, #page .tw-card") || D.getElementById("page"); if (sb) spot(sb); }, 400);
       } },
     { id: "core.orb", app: "*",
       done: function (st) { return !!st.done["core.orb"]; },
@@ -602,22 +602,22 @@
     { id: "core.health", app: "core",
       done: function (st) { return !!st.done["core.health"]; },
       run: function () {
-        openSettings(); var h = health() || {};
+        openSettings("health"); var h = health() || {};
         say("Health is where everything that went wrong anywhere in Meridian shows up, in plain words, with Repair or Leave it. " + (h.summary ? "Right now: " + h.summary : ""),
           [C("Next", function () { mark("core.health"); step(true); }, true)]);
-        setTimeout(function () { var l = D.getElementById("mline"); if (l) spot(l); }, 400);
+        setTimeout(function () { var l = D.querySelector("#page .tw-find, #page .u-box") || D.getElementById("page"); if (l) spot(l); }, 400);
       } },
     { id: "core.voice", app: "core",
       done: function (st) { return !!st.done["core.voice"]; },
       run: function () {
-        openSettings();
+        openSettings("aurora");
         say("In the Voice studio you shape my voice, teach me how to say words, and set what I call you. Under Ears you see if I hear you.", [C("Next", function () { mark("core.voice"); step(true); }, true)]);
-        setTimeout(function () { var v = D.getElementById("vsopen"); if (v) spot(v); }, 400);
+        setTimeout(function () { var v = D.getElementById("vsopen") || D.querySelector("#page .u-box"); if (v) spot(v); }, 400);
       } },
     { id: "apps", app: "*",
       done: function (st) { return !!st.done.apps; },
       run: function () {
-        var p = D.getElementById("prefs"); if (p) p.classList.remove("on"); spot(null);
+        spot(null);
         var next = ["chat", "gaming", "parallel", "nullcloud"].filter(function (a) { return a !== APP && !load().shown["app." + a]; })[0];
         if (!next) { mark("apps"); return finish(); }
         say(ABOUT[next] + " Shall we open " + NAMES[next] + "? I continue there.", [C("Open " + NAMES[next], function () { var s = load(); s.tour = true; save(s); openApp(next); }, true), C("Later", function () { pause(); })]);
@@ -637,7 +637,6 @@
   function mark(id) { var s = load(); s.done[id] = Date.now(); save(s); }
   function openApp(a) {
     try { if (W.MeridianPhone && MeridianPhone.openApp) { MeridianPhone.openApp(PKG[a]); return; } } catch (e) { }
-    try { if (W.HubNative && HubNative.launch && String(HubNative.launch(a)) === "true") return; } catch (e) { }
     say(NAMES[a] + " is not installed yet. Install it from the release and open it once: it joins the family by itself.");
   }
   /* the next goal that is not done and belongs here; done ones are said in one line and skipped */
@@ -673,7 +672,7 @@
     say("Everything is set up and you have seen the main parts. Ask me anything, or tell me what you want to do.");
   }
   function showHealth() {
-    if (core()) { openSettings(); setTimeout(function () { var l = D.getElementById("mline"); if (l) spot(l); }, 400); say("Here: each item says what happened and what Repair does.", [C("Okay", close, true)]); }
+    if (core()) { openSettings("health"); setTimeout(function () { var l = D.querySelector("#page .tw-find, #page .u-box") || D.getElementById("page"); if (l) spot(l); }, 400); say("Here: each item says what happened and what Repair does.", [C("Okay", close, true)]); }
     else { say("Health is in Core. Shall I open it?", [C("Open Core", function () { openApp("core"); }, true)]); }
   }
   var RX = {
@@ -1063,11 +1062,11 @@
   function watchHeat() {
     say("I'm watching. I'll tell you if it gets hot.", [C("Stop watching", function () { stopHeat(); close(); })]);
     stopHeat(); var told = false;
-    watchHeat.t = W.MeridianClock.every(10, function () {
+    watchHeat.t = W.MeridianClock && W.MeridianClock.every ? W.MeridianClock.every(10, function () {
       var ph = null; try { ph = W.MeridianPulse ? MeridianPulse.phone() : null; } catch (e) { }
       if (ph && ph.temp >= 45 && !told) { told = true; say("The phone is at " + Math.round(ph.temp) + " degrees now: from here it slows itself down. Heat Guard in Gaming can cap the load.", [C("Okay", close, true)]); }
       if (!benching()) { stopHeat(); if (!told) say("The benchmark finished and the phone stayed cool.", [C("Good", close, true)]); }
-    }, { name: "voice.heat", hidden: true });
+    }, { name: "voice.heat", hidden: true }) : 0;
   }
 
   /* ---------------------------------------------------------------- the first meeting */
@@ -1101,7 +1100,7 @@
     if (!enabled()) { off(); return; }
     if (started) return; started = true;
     button(); setTimeout(function () { if (enabled()) { layout(); meet(); } }, core() ? 2500 : 1800);
-    timer = W.MeridianClock.every(core() ? 60 : 90, function () { if (enabled()) idle(notice); else off(); }, { name: "voice.aurora" });
+    timer = W.MeridianClock && W.MeridianClock.every ? W.MeridianClock.every(core() ? 60 : 90, function () { if (enabled()) idle(notice); else off(); }, { name: "voice.aurora" }) : 0;
   }
   function off() {
     if (!started) return; started = false;

@@ -27,7 +27,7 @@
   }
   function appVersion() {
     try { if (W.MeridianPhone && MeridianPhone.version) return String(MeridianPhone.version() || ''); } catch (e) { }
-    try { if (W.HubNative && HubNative.appVersion) return String(HubNative.appVersion() || ''); } catch (e) { }
+    try { if (W.MeridianCore && MeridianCore.call) { var ci = JSON.parse(MeridianCore.call('core.info', '{}') || '{}'); if (ci && ci.version) return String(ci.version); } } catch (e) { }
     return '';
   }
   function phone() {
@@ -124,7 +124,7 @@
       if (e.target === box || (e.target.closest && e.target.closest('[data-mrep-close]'))) { close(); return; }
       if (e.target.closest && e.target.closest('#mrep-copy')) {
         var t = box._r ? box._r.title + '\n\n' + box._r.body : '';
-        try { if (W.MeridianPhone && MeridianPhone.copy) MeridianPhone.copy(t); else if (W.HubNative && HubNative.copy) HubNative.copy(t); else navigator.clipboard.writeText(t); } catch (er) { }
+        try { if (W.MeridianPhone && MeridianPhone.copy) MeridianPhone.copy(t); else navigator.clipboard.writeText(t); } catch (er) { }
         var b = $('mrep-copy'); b.textContent = 'Copied'; setTimeout(function () { if (b.isConnected) b.textContent = 'Copy the report'; }, 1600);
       }
     });

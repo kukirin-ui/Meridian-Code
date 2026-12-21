@@ -2,7 +2,7 @@
 
 Meridian Core: the family's IDE page, the manifest, and the stations the manifest names.
 
-- Kind: app · state: built · after: core/work, phone/net-switch, care/maintenance, library/mirror, library/refresh, lang/translate, voice/aurora, phone/elevation, bus/ports, core/settings, front/theme, front/shell, core/secrets, core/ledger, care/survival, core/constitution, core/reasoner, library/episodes, library/fixes, library/learned, library/mind, library/pack, engine/router, library/learn-gate, engine/speed-predictor, engine/fit, care/pulse, peer/mesh, hardware/memory-guard, hardware/battery, library/learn-export, update/setup, fixer/checks, care/supervisor, core/fixer, engine/proven-settings · web after: steps, kernel/clock, third/themes
+- Kind: app · state: built · after: core/work, phone/net-switch, care/maintenance, library/mirror, library/refresh, lang/translate, voice/aurora, phone/elevation, bus/ports, core/settings, front/theme, front/shell, core/secrets, core/ledger, care/survival, core/constitution, core/reasoner, library/episodes, library/fixes, library/learned, library/mind, library/pack, engine/router, library/learn-gate, engine/speed-predictor, engine/fit, care/pulse, peer/mesh, hardware/memory-guard, hardware/battery, library/learn-export, update/setup, fixer/checks, care/supervisor, core/fixer, engine/proven-settings · web after: steps, kernel/clock, kernel/page, third/themes, voice/speak
 - Package `com.meridian.core`, minSdk 26, targetSdk 35. versionCode is in conf/version.properties and must stay above 163.
 - Build: `sh tools/build/build-core.sh` (that is `tools/build/build-app.sh core`). CI: `.github/workflows/core.yml`.
 
@@ -39,13 +39,19 @@ The page is drawn as a UEFI setup screen (`web/core-page.js`, styles in `web/cor
 
 `web/core-theme-studio.js` (`CoreThemeStudio`) carries the old Core's Theme Studio (Clean-Meridian `apps/core/web/hub-theme.js`) into the frame. Tabs: Looks (Meridian's own, its scenes, the credited open-project palettes from third/themes), Colours (nine colours, or a palette from one colour through `MeridianTheme.fromSeed`), Effects, Shape, Type, Icons (the packs in front/theme's `meridian-icons.js`), Background (with a live preview through `MeridianTheme.preview`), Per app (`draft.apps[app]`), Credits, Share (the theme as text, cleaned by `MeridianTheme.clean` when pasted). The contrast line uses `MeridianTheme.readable`; each failure has a Fix button. The draft is `pend.theme` in core-page.js and is published on Save & Exit (`MeridianTheme.publish` → `data.pub` → `prm.theme`). Changing the Meridian default part by part starts from Meridian's own colours (the scene's accents on black). Core's own screen is never themed by it; only the preview card and canvas are.
 
-## Aurora tile and shortcut
+## Aurora, Voice studio, tile and shortcut
 
-Core's page has Aurora's settings and the shared Voice studio; her conversational window remains in Chat, Parallel,
-Gaming and NullCloud. The same Voice studio is loaded from voice/speak, never copied into Core. The Aurora tile in Quick
-Settings (`AuroraTile`) and Core's "Aurora" icon shortcut still go through `AuroraOpen`, a see-through screen that opens
-the first of those apps on the phone at `meridian://open/aurora` and closes; with none of them it opens Core's Aurora page.
-The "Health" shortcut opens Core's Health page.
+Core's page loads Aurora (`voice/aurora/web/meridian-{room,door,aurora}.js`), Voice & Voice studio
+(`voice/speak/web/meridian-{voice,voice-studio}.js`), and the shared Command Deck (`front/shell/web/meridian-deck.js`)
+by pointer in `web/assets.json` — zero copies. Inside Core, `web/core-bridge.js` exposes a thin `MeridianData` adapter
+backed directly by `window.MeridianCore` (preserving Core's narrow 4-bridge security boundary and `NativeConfirm.coreBridge`
+without cross-app bus roundtrips), and `CoreActivity` grants `AUDIO_CAPTURE` only in `WebChromeClient.onPermissionRequest`.
+Core › Voice › Aurora keeps her settings plus an "Open Voice studio" button (`#vsopen`), while her conversational window
+appears as in the other four apps. `core-page.js` provides `app.go` via `MeridianPage` against an explicit panel allowlist
+for `cmd.core` `deck-go` navigation. The Aurora tile in Quick Settings (`AuroraTile`) and Core's "Aurora" icon shortcut
+keep `AuroraOpen`'s host order (`Chat -> Parallel -> Gaming -> NullCloud -> Core`), and when Core opens via
+`meridian://open/aurora` fallback it opens Aurora's conversational window inside Core. The "Health" shortcut opens Core's
+Health page.
 
 
 ## Cross-call responsiveness

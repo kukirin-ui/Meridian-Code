@@ -47,7 +47,9 @@
  "web_after": [
   "steps",
   "kernel/clock",
-  "third/themes"
+  "kernel/page",
+  "third/themes",
+  "voice/speak"
  ],
  "runs": "on-demand",
  "every_min": 0,

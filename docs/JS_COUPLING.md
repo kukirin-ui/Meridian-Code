@@ -27,7 +27,7 @@ Where a lower part needs a higher one (Chat's windows for the engine's pages, an
 | `app.applySkin` | `app` | gaming, nullcloud, parallel |
 | `app.back` | `app` | gaming, parallel |
 | `app.busy` | `app` | chat, parallel |
-| `app.go` | `app` | nullcloud |
+| `app.go` | `app` | core, nullcloud |
 | `app.live` | `app` | chat, gaming, parallel |
 | `app.more` | `app` | gaming, parallel |
 | `app.phone` | `app` | nullcloud |
@@ -84,7 +84,7 @@ Where a lower part needs a higher one (Chat's windows for the engine's pages, an
 | `search.embedding` | `engine/search-index` | chat |
 | `search.model` | `engine/search-index` | chat |
 | `secrets` | `core/secrets` | chat, core, nullcloud, parallel |
-| `shell.deck` | `front/shell` | chat, gaming, nullcloud, parallel |
+| `shell.deck` | `front/shell` | chat, core, gaming, nullcloud, parallel |
 | `shell.familyui` | `front/shell` | chat, gaming, nullcloud, parallel |
 | `shell.links` | `front/shell` | chat, nullcloud, parallel |
 | `shell.roster` | `front/shell` | chat |

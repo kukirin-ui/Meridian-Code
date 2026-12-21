@@ -6,6 +6,8 @@ import android.content.pm.PackageInfo;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
@@ -108,6 +110,17 @@ public class CoreActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setSupportMultipleWindows(false);
         s.setSafeBrowsingEnabled(true);
+        web.setWebChromeClient(new WebChromeClient() {
+            /** Core's page may use the microphone for Aurora (and nothing else). */
+            @Override public void onPermissionRequest(final PermissionRequest r) {
+                runOnUiThread(() -> {
+                    java.util.List<String> ok = new java.util.ArrayList<>();
+                    String[] res = r.getResources();
+                    if (res != null) for (String x : res) if ("android.webkit.resource.AUDIO_CAPTURE".equals(x)) ok.add(x);
+                    if (ok.isEmpty()) r.deny(); else r.grant(ok.toArray(new String[0]));
+                });
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 return Crash.recover(view, detail);

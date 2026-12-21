@@ -276,6 +276,15 @@
             "voice/aurora",
             "lab/lab"
           ]
+        },
+        {
+          "name": "Aurora and Voice studio in Core",
+          "what": "Aurora's conversational window and Voice studio open inside Meridian Core too, talking directly to Core through MeridianCore with no cross-app bus roundtrip.",
+          "stations": [
+            "front/core",
+            "voice/aurora",
+            "voice/speak"
+          ]
         }
       ]
     },

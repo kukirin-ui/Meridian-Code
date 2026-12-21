@@ -19,10 +19,10 @@
       .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "a link").replace(/^#+\s*/gm, "").replace(/[*_>|~]/g, "")
       .replace(/^\s*[-•]\s+/gm, "").replace(/\s+/g, " ").trim().slice(0, 1500);
   }
-  /* Core's Auralis: on Core's own page HubNative, in the apps MeridianData (the family's provider) */
+  /* Core's Auralis: on Core's own page MeridianCore directly, in the apps MeridianData (the family's provider) */
   function core(op, args) {
     var j = JSON.stringify(args || {}), r = "";
-    try { if (W.HubNative && HubNative.auralis) r = HubNative.auralis(op, j); else if (W.MeridianData && MeridianData.auralis) r = MeridianData.auralis(op, j); } catch (e) { r = ""; }
+    try { if (W.MeridianCore && MeridianCore.call) r = MeridianCore.call("aurora", JSON.stringify({ op: op, args: args || {} })); else if (W.MeridianData && MeridianData.auralis) r = MeridianData.auralis(op, j); } catch (e) { r = ""; }
     try { return r ? JSON.parse(r) : null; } catch (e) { return null; }
   }
   var cv = { at: 0, s: null };
@@ -52,7 +52,7 @@
     cv.at = 0; var s = state();   /* Core's state now (the microphone is a tap: one call to Core is fine) */
     if (s.on) return null;
     cv.at = 0;
-    if (W.HubNative && HubNative.auralis) { var r = core("start"); return !r || !r.ok ? (r && r.why === "permission" ? "allow the microphone, then tap again" : (r && r.why) || "the microphone did not start") : null; }
+    if (W.MeridianCore && MeridianCore.call) { var r = core("start"); return !r || !r.ok ? (r && r.why === "permission" ? "allow the microphone, then tap again" : (r && r.why) || "the microphone did not start") : null; }
     var done = false;
     try { if (s.wanted && W.MeridianData && MeridianData.auralisResume) { var x = JSON.parse(MeridianData.auralisResume() || "null"); done = !!(x && x.act === "START"); } } catch (e) { }
     if (!done) { if (W.MeridianData && MeridianData.auralisListen) MeridianData.auralisListen(); else return "Meridian Core is needed to listen"; }
@@ -102,7 +102,7 @@
      in front (Core's PendingIntent; Core itself does it in onResume). Asked at most every 30 s, only of Core's live state. */
   var resumedAt = 0;
   function resume() {
-    if (W.HubNative || !W.MeridianData || !MeridianData.auralisResume || document.hidden) return null;
+    if (W.MeridianCore || !W.MeridianData || !MeridianData.auralisResume || document.hidden) return null;
     if (Date.now() - resumedAt < 30000) return null; resumedAt = Date.now();
     cv.at = 0; var s = state();
     if (!s || s.on || !s.wanted) return null;

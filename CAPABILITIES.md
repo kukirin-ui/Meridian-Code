@@ -46,6 +46,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 - **Errors and links**: A pasted error goes to the Fixer; a link goes to NullCloud only when you ask for it to be read. (`voice/aurora`)
 - **Corrections**: When you send a request somewhere else, the next one like it goes there too, in every app. (`voice/aurora`)
 - **Filled in, never run**: The receiving page is opened with your request filled in; nothing runs until you start it. (`voice/aurora`, `lab/lab`)
+- **Aurora and Voice studio in Core**: Aurora's conversational window and Voice studio open inside Meridian Core too, talking directly to Core through MeridianCore with no cross-app bus roundtrip. (`front/core`, `voice/aurora`, `voice/speak`)
 
 ## Fixer
 
