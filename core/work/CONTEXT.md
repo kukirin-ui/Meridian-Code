@@ -2,7 +2,7 @@
 
 Core's long-running work service. Apps submit jobs to Core so work can continue when the sending app's page is paused or closed.
 
-- Kind: service · state: built · after: kernel/json, bus/ports, core/settings, engine/router, engine/residency-manager, engine/fit, hardware/system, hardware/profiles, phone/termux-jobs, hardware/platform, engine/port-health, kernel/tasks, care/pulse, library/mind, fixer/isisnot
+- Kind: service · state: built · after: kernel/json, bus/ports, core/settings, engine/router, engine/residency-manager, engine/fit, hardware/system, hardware/profiles, phone/termux-jobs, hardware/platform, engine/port-health, kernel/tasks, kernel/facts, library/mind, fixer/isisnot
 - Dependencies: `kernel/json`, `bus/ports`, `core/settings`, `engine/router`, `engine/residency-manager`, `engine/fit`, `hardware/system`, `hardware/profiles`, `phone/termux-jobs`, `hardware/platform`, `engine/port-health`, `kernel/tasks` (see `station.json`).
 
 ## Job contract

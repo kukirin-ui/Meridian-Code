@@ -90,14 +90,14 @@ public final class Residency {
      * The Termux script that starts one server, when the Fit allows it. Nothing when it already answers (READY, UP); NOWAKE
      * when the port has no preset; UNKNOWN reason when the Fit could not tell what the model needs (never started on a
      * guess). Else the decision is made again on the phone at that moment (engine/fit/script/decide.sh, Fit.status's rule)
-     * with what is free then; when it is not FIT, the other demand servers stop first (never an always or manual one) and it
-     * is decided once more. FIT starts; TIGHT starts only when the owner allows it (else TIGHT need free); NOFIT need free.
+     * with what is free then; when it is not FIT, the other demand servers stop one after another (never an always or a manual
+     * one, never one that is answering: busy), and after each it is decided again, so no more models stop than needed. FIT starts; TIGHT starts only when the owner allows it (else TIGHT need free); NOFIT need free.
      * RAM Plus is not counted. The owner turns that check off with a file ~/.meridian/fit.off (absent means on): the port
      * starts and the line is FITOFF, with no reading of what the model needs. The start itself is engine/start-port's,
      * whose last line follows.
      * MERIDIAN_MEMINFO (tests) reads another meminfo; MERIDIAN_ENGINE where the engine stations are installed.
      */
-    public String wakeScript(int port, String engineJson, Fit.Result fit) { return wakeScript(port, engineJson, fit, false); }
+    public String wakeScript(int port, String engineJson, Fit.Result fit) { return wakeScript(port, engineJson, fit, false, java.util.Set.of()); }
 
     /**
      * The same; fresh: the owner chose what this port runs (another model, a changed setting), so a server that answers but
@@ -105,9 +105,26 @@ public final class Residency {
      * wants the port awake never stops a model that works. The old server's memory comes back before it is measured: when
      * the new run does not fit beside it, it is stopped first (engine/stop-port), then the others.
      */
-    public String wakeScript(int port, String engineJson, Fit.Result fit, boolean fresh) {
-        StringBuilder stop = new StringBuilder();
-        for (Table.Server s : table.servers) if (s.port != port && "demand".equals(keep(s.port, engineJson))) stop.append(stop.length() > 0 ? " " : "").append(s.port);
+    public String wakeScript(int port, String engineJson, Fit.Result fit, boolean fresh) { return wakeScript(port, engineJson, fit, fresh, java.util.Set.of()); }
+
+    /** every declared server's port */
+    public java.util.List<Integer> ports() { java.util.List<Integer> out = new java.util.ArrayList<>(); for (Table.Server s : table.servers) out.add(s.port); return out; }
+
+    /** the servers the script may stop to make room for port, in this order: the other demand ones that answer nobody now,
+     *  those the owner lets sleep first, those that never sleep on their own (the main chat model) last */
+    public java.util.List<Integer> mayStop(int port, String engineJson, java.util.Set<Integer> busy) {
+        java.util.List<Integer> out = new java.util.ArrayList<>(), last = new java.util.ArrayList<>();
+        for (Table.Server s : table.servers) if (s.port != port && "demand".equals(keep(s.port, engineJson)) && !busy.contains(s.port)) (idle(s.port, engineJson) > 0 ? out : last).add(s.port);
+        out.addAll(last);
+        return out;
+    }
+
+    /** The same; busy: the ports that answer somebody now. They are never stopped, and when the model does not fit beside
+     *  them, the last line names them (NOFIT need free BUSY=8080,8081). */
+    public String wakeScript(int port, String engineJson, Fit.Result fit, boolean fresh, java.util.Set<Integer> busy) {
+        StringBuilder stop = new StringBuilder(), held = new StringBuilder();
+        for (int p : mayStop(port, engineJson, busy)) stop.append(stop.length() > 0 ? " " : "").append(p);
+        for (Table.Server s : table.servers) if (s.port != port && busy.contains(s.port)) held.append(held.length() > 0 ? "," : " BUSY=").append(s.port);
         String head = "P=\"$HOME/.meridian/ports/" + port + "/preset.env\"; E=\"${MERIDIAN_ENGINE:-$HOME/.meridian/engine}\"; MI=${MERIDIAN_MEMINFO:-/proc/meminfo}\n"
             + "{ echo " + idle(port, engineJson) + " > \"$HOME/.meridian/ports/" + port + "/idle\"; } 2>/dev/null\n"   // the port's own keeper reads it (engine/start-port, meridian-hold)
             + "curl -s -m 2 http://127.0.0.1:" + port + "/health 2>/dev/null | grep -q ok && { "
@@ -121,11 +138,13 @@ public final class Residency {
             + "free_mb() { awk '/^MemAvailable:/ {print int($2 / 1024)}' \"$MI\"; }\n"
             + "FREE=$(free_mb); D=$(sh \"$E/fit/script/decide.sh\" \"$NEED\" \"$MARGIN\" \"$CAP\" \"${FREE:--1}\")\n"
             + (fresh ? "[ \"$D\" = FIT ] || case \"$(sh \"$E/stop-port/script/stop.sh\" " + port + ")\" in STOPPED*) sleep 2; FREE=$(free_mb); D=$(sh \"$E/fit/script/decide.sh\" \"$NEED\" \"$MARGIN\" \"$CAP\" \"${FREE:--1}\");; esac\n" : "")
-            + "if [ \"$D\" != FIT ]; then\n"
-            + "  for P2 in " + (stop.length() > 0 ? stop : "none") + "; do [ \"$P2\" = none ] && continue; for p in $(pgrep -x '(.*/)?(llama-server|litert-server)'); do tr \"\\0\" \" \" < /proc/$p/cmdline | grep -q -- \"--port $P2 \" && { kill $p; echo \"STOPPED $P2\"; }; done; done\n"
-            + "  sleep 3; FREE=$(free_mb); D=$(sh \"$E/fit/script/decide.sh\" \"$NEED\" \"$MARGIN\" \"$CAP\" \"${FREE:--1}\")\n"
-            + "fi\n"
-            + "case \"$D\" in FIT) ;; TIGHT) [ \"$TIGHT\" = 1 ] || { echo \"TIGHT $NEED $FREE\"; exit 0; };; NOFIT) echo \"NOFIT $NEED $FREE\"; exit 0;; *) echo \"UNKNOWN NO_MEMORY_READING\"; exit 0;; esac\n"
+            /* one at a time, each through its own stop (engine/stop-port waits until the server is gone), and only until it fits */
+            + "for P2 in " + (stop.length() > 0 ? stop : "none") + "; do\n"
+            + "  case \"$P2 $D\" in none*|*\" FIT\") break;; esac\n"
+            + "  S=$(sh \"$E/stop-port/script/stop.sh\" \"$P2\" 2>/dev/null | tail -n 1)\n"
+            + "  case \"$S\" in STOPPED*) echo \"$S\"; sleep 2; FREE=$(free_mb); D=$(sh \"$E/fit/script/decide.sh\" \"$NEED\" \"$MARGIN\" \"$CAP\" \"${FREE:--1}\");; esac\n"
+            + "done\n"
+            + "case \"$D\" in FIT) ;; TIGHT) [ \"$TIGHT\" = 1 ] || { echo \"TIGHT $NEED $FREE" + held + "\"; exit 0; };; NOFIT) echo \"NOFIT $NEED $FREE" + held + "\"; exit 0;; *) echo \"UNKNOWN NO_MEMORY_READING\"; exit 0;; esac\n"
             + "sh \"$E/start-port/script/start.sh\" \"$P\"";
     }
 }

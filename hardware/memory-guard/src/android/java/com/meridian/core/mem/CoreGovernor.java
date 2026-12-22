@@ -90,6 +90,16 @@ public final class CoreGovernor {
         return answered(c, job, rank, need, pausable, maxMs, false);
     }
 
+    /** a model start whose script stops the jobs in leaving first (Governor.askReplacing): granted or refused, never queued */
+    public static Governor.Answer askReplacing(Context c, String job, Governor.Rank rank, Governor.Need need, boolean pausable, java.util.Collection<String> leaving) {
+        readPhone(c);
+        long now = System.currentTimeMillis();
+        Governor.Answer a = G.askReplacing(job, rank, need, pausable, leaving, 0, now);
+        applyPauses(c, a.pause, now);
+        com.meridian.core.pulse.CoreBoard.poke(c, "hardware/memory-guard");
+        return a;
+    }
+
     /** reads the phone, asks (or tries, with Governor.tryAcquire, which never leaves a queued lease), applies pauses */
     private static Governor.Answer answered(Context c, String job, Governor.Rank rank, Governor.Need need, boolean pausable, long maxMs, boolean tryOnly) {
         readPhone(c);

@@ -109,6 +109,6 @@
    }
   }
  },
- "foundation": ["bus/link", "bus/ports", "core/constitution", "core/secrets", "core/settings", "kernel/android-json", "kernel/bandit", "kernel/care", "kernel/clock", "kernel/db", "kernel/detector", "kernel/health", "kernel/jscompat", "kernel/json", "kernel/page", "kernel/proof", "kernel/rhythm", "kernel/rust", "kernel/tasks", "kernel/text", "kernel/trust", "kernel/unify"],
+ "foundation": ["bus/link", "bus/ports", "core/constitution", "core/secrets", "core/settings", "kernel/android-json", "kernel/facts", "kernel/bandit", "kernel/care", "kernel/clock", "kernel/db", "kernel/detector", "kernel/health", "kernel/jscompat", "kernel/json", "kernel/page", "kernel/proof", "kernel/rhythm", "kernel/rust", "kernel/tasks", "kernel/text", "kernel/trust", "kernel/unify"],
  "apps": ["front/chat", "front/chat-kit", "front/core", "front/gaming", "front/nullcloud", "front/parallel", "front/shell", "front/steps", "front/theme", "front/workspace-selector", "third/themes"]
 }

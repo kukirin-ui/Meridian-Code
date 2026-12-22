@@ -9,7 +9,6 @@
  "after": [
   "bus/ports",
   "core/settings",
-  "care/survival",
   "voice/wake",
   "third/sherpa-onnx",
   "kernel/rust",

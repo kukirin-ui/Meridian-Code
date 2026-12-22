@@ -176,6 +176,36 @@ public final class Governor {
         return a;
     }
 
+    /**
+     * A model start that makes its own room: its script stops the models in leaving (their job names), one after another,
+     * and measures the free memory after each, so whether it fits is measured there and not reckoned here. ask() with the
+     * whole need while those models still hold their share would refuse a start that is fine; ask() with only the difference
+     * would book too little for the new model. So the shares of the leaving ones are left out, the whole need is booked, and
+     * only what stopping a model cannot change refuses it: a need over what this phone can give, a phone that is too hot,
+     * and critical memory when nothing leaves. Lower-ranked work that can pause makes room as in {@link #ask}. The shares of
+     * the leaving models stay until their ports are seen down (release). Never queued: a start does not wait in line.
+     */
+    public synchronized Answer askReplacing(String job, Rank rank, Need need, boolean pausable, java.util.Collection<String> leaving, long maxMs, long now) {
+        expire(now);
+        Lease l = new Lease(++seq, job, rank, need, pausable, now, maxMs);
+        String never = never(need);
+        if (never != null) return new Answer(Kind.REFUSED, never, l, List.of());
+        List<Lease> without = new ArrayList<>(), victims = new ArrayList<>(), candidates = new ArrayList<>();
+        for (Lease x : leases) if (x.holding() && leaving.contains(x.job)) without.add(x);
+        boolean freesItself = phone.memState == MemRules.State.CRITICAL && !leaving.isEmpty() && phone.tempC < CRITICAL_C;
+        String hold = freesItself ? null : holdBack(l);
+        if (hold != null) return new Answer(Kind.REFUSED, hold, l, List.of());
+        for (Lease x : leases) if (x.holding() && x.pausable && !without.contains(x) && x.rank.ordinal() > rank.ordinal()) candidates.add(x);
+        candidates.sort(PAUSE_ORDER);
+        for (Lease x : candidates) {
+            if (gap(l, without) == null) break;
+            victims.add(x); without.add(x);
+        }
+        for (Lease v : victims) { v.paused = true; v.waitWhy = "paused for " + job + " (" + rank.words + ")"; }
+        leases.add(l); grant(l, now);
+        return new Answer(Kind.GRANTED, victims.isEmpty() ? "granted" : "granted; paused " + names(victims), l, victims);
+    }
+
     /** the job is done: its share is free, and waiting jobs that now fit are granted (returned, in the order granted) */
     public synchronized List<Lease> release(long id, long now) {
         leases.removeIf(x -> x.id == id);

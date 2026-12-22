@@ -1,0 +1,14 @@
+{
+ "station": 1,
+ "area": "kernel",
+ "id": "facts",
+ "name": "Facts",
+ "kind": "rule",
+ "state": "built",
+ "purpose": "The form in which every engine reports what is true about its part (Fact), and the class that looks (Probe). The Board (care/pulse) collects them.",
+ "after": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The form in which every engine reports what is true about its part (Fact), and the class that looks (Probe). The Board (care/pulse) collects them."
+}

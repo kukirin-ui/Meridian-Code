@@ -3,7 +3,7 @@
 Every station's last beat (when it ran, whether it ended well, how long, a note, its last error) and what that beat means
 for how often the station should run: OK, LATE, FAILING, OFF, NEVER, IDLE or DORMANT.
 
-- Kind: store · state: built · after: kernel/json, bus/organism, bus/ports · web after: library/card-search, library/learn-gate, library/mind, library/pack
+- Kind: store · state: built · after: kernel/json, bus/organism, bus/ports, kernel/facts · web after: library/card-search, library/learn-gate, library/mind, library/pack
 
 ## The code
 

@@ -7,6 +7,6 @@ memory-guard                       built     kernel/json, bus/ports, core/work, 
 net-speed                          built     -
 network                            built     -
 platform                           built     kernel/json
-profiles                           built     engine/router, bus/ports
+profiles                           built     bus/ports
 system                             built     hardware/bench, hardware/network, hardware/battery
 task-killer                        built     kernel/json

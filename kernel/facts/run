@@ -1,0 +1,4 @@
+#!/bin/sh
+# facts run
+echo "LIBRARY facts: used by other stations, nothing to run alone"
+exit 0

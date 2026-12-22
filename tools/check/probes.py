@@ -6,7 +6,8 @@
     python3 tools/check/probes.py --list    write the waiting list again (only to take stations off it)
 
 A station names its probe in station.json ("probe": the class). The class lives in the station's own code, implements
-meridian.checks.pulse.Probe, says the station's id as its owner, and the station waits for care/pulse ("after").
+meridian.checks.pulse.Probe, says the station's id as its owner, and the station waits for kernel/facts,
+where Probe and Fact live, or for care/pulse, which has them ("after").
 Breakable = kind service, store or endpoint. The waiting list is care/pulse/conf/no-probe-yet.json.
 """
 import glob, json, os, re, sys
@@ -41,8 +42,8 @@ def problems(st):
                 errs.append(sid + ": " + p + " does not implement meridian.checks.pulse.Probe")
             if not re.search(r'owner\(\)\s*\{\s*return\s*"' + re.escape(sid) + '"', text):
                 errs.append(sid + ": " + p + " must say owner() is \"" + sid + "\"")
-            if "care/pulse" not in (d.get("after") or []):
-                errs.append(sid + ": it has a probe, so it waits for care/pulse (\"after\")")
+            if not {"kernel/facts", "care/pulse"} & set(d.get("after") or []):
+                errs.append(sid + ": it has a probe, so it waits for kernel/facts (\"after\")")
         elif d.get("kind") in BREAKABLE and sid not in NOT_ITSELF:
             needs.append(sid)
     return errs, sorted(needs)

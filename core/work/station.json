@@ -19,7 +19,7 @@
   "hardware/platform",
   "engine/port-health",
   "kernel/tasks",
-  "care/pulse",
+  "kernel/facts",
   "library/mind",
   "fixer/isisnot"
  ],

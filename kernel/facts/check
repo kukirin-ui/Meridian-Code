@@ -1,0 +1,4 @@
+#!/bin/sh
+# facts check
+echo "READY facts: tested with the Board (gradle :care:pulse:test)"
+exit 0

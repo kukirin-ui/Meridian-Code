@@ -146,7 +146,7 @@ public final class CoreApp extends Application {
         /* a model start asks the Governor (hardware/memory-guard) after the Fit says it fits: who gets the phone */
         com.meridian.core.work.WorkService.GATE = new com.meridian.core.work.WorkService.WakeGate() {
             final java.util.Map<Integer, Long> held = new java.util.concurrent.ConcurrentHashMap<>();
-            @Override public String admit(Context c, int port, long needMb) {
+            @Override public String admit(Context c, int port, long needMb, java.util.List<Integer> leaving) {
                 Long old = held.remove(port);
                 if (old != null) com.meridian.core.mem.CoreGovernor.release(c, old);
                 try {   /* a port that stopped answering no longer holds its share */
@@ -157,8 +157,11 @@ public final class CoreApp extends Application {
                     }
                 } catch (Throwable e) { android.util.Log.w("front.core", "the ports were not read for the Governor", e); }
                 boolean pausable = com.meridian.core.work.CorePorts.sleepable(c, port);
-                meridian.hardware.memoryguard.Governor.Answer a = com.meridian.core.mem.CoreGovernor.ask(c, "port " + port,
-                    meridian.hardware.memoryguard.Governor.Rank.MODEL, meridian.hardware.memoryguard.Governor.Need.of(needMb, 0), pausable, 0);
+                meridian.hardware.memoryguard.Governor.Need need = meridian.hardware.memoryguard.Governor.Need.of(needMb, 0);
+                java.util.List<String> out = new java.util.ArrayList<>(); for (int p : leaving) out.add("port " + p);
+                meridian.hardware.memoryguard.Governor.Answer a = out.isEmpty()
+                    ? com.meridian.core.mem.CoreGovernor.ask(c, "port " + port, meridian.hardware.memoryguard.Governor.Rank.MODEL, need, pausable, 0)
+                    : com.meridian.core.mem.CoreGovernor.askReplacing(c, "port " + port, meridian.hardware.memoryguard.Governor.Rank.MODEL, need, pausable, out);
                 if (a.kind == meridian.hardware.memoryguard.Governor.Kind.GRANTED) { held.put(port, a.lease.id); return null; }
                 if (a.kind == meridian.hardware.memoryguard.Governor.Kind.QUEUED) com.meridian.core.mem.CoreGovernor.release(c, a.lease.id);   /* a start does not wait in line: it says why now */
                 return a.why;

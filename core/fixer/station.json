@@ -17,7 +17,7 @@
   "fixer/evidence",
   "kernel/json",
   "kernel/rust",
-  "care/pulse"
+  "kernel/facts"
  ],
  "runs": "on-demand",
  "every_min": 0,

@@ -9,7 +9,8 @@
  "after": [
   "kernel/json",
   "bus/organism",
-  "bus/ports"
+  "bus/ports",
+  "kernel/facts"
  ],
  "web_after": [
   "library/card-search",

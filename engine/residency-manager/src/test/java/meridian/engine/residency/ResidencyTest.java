@@ -73,9 +73,10 @@ public final class ResidencyTest {
         assertTrue(s.contains("http://127.0.0.1:8082/health"));
         assertTrue(s.contains("echo NOWAKE") && s.contains("NOFIT") && !s.contains("RAMPLUS") && !s.contains("SwapFree"));
         String eng = "{\"framework\":{\"8080\":{\"keep\":\"always\"}}}";
-        StringBuilder stop = new StringBuilder();
-        for (Table.Server sv : T.servers) if (sv.port != 8082 && "demand".equals(RES.keep(sv.port, eng))) stop.append(stop.length() > 0 ? " " : "").append(sv.port);
-        assertTrue(s.contains("for P2 in " + stop + ";"));                 // an always port and a manual one are never stopped
+        java.util.Set<Integer> demand = new java.util.TreeSet<>(), named = new java.util.TreeSet<>();
+        for (Table.Server sv : T.servers) if (sv.port != 8082 && "demand".equals(RES.keep(sv.port, eng))) demand.add(sv.port);
+        for (String p : stopsOf(s).split(" ")) named.add(Integer.parseInt(p));
+        assertEquals(demand, named);                 // an always port and a manual one are never stopped
         assertFalse(s.contains("for P2 in 8080") || s.contains(" 8083;"));
         assertTrue(s.endsWith("sh \"$E/start-port/script/start.sh\" \"$P\""));
     }
@@ -139,7 +140,7 @@ public final class ResidencyTest {
                 assertEquals(at, ((Double) ((List<Object>) c.get("target")).get(i)).intValue(), RES.target(names[i], probe, eng));
                 assertEquals(at, ((Double) ((List<Object>) c.get("portOf")).get(i)).intValue(), RES.portOf(names[i], eng));
             }
-            assertEquals(at, stopsOf((String) c.get("script")), stopsOf(RES.wakeScript(((Double) c.get("scriptPort")).intValue(), eng, WakeShellTest.fit(1000))));
+            assertEquals(at, inOrder(stopsOf((String) c.get("script"))), inOrder(stopsOf(RES.wakeScript(((Double) c.get("scriptPort")).intValue(), eng, WakeShellTest.fit(1000)))));   // the same ports; which goes first is new (4.0.8)
             n++;
         }
         assertEquals(2500, n);
@@ -149,6 +150,7 @@ public final class ResidencyTest {
      * Which servers the wake may stop for room: the same as the old script's (only demand ones, never always or manual).
      * The rest of the old script (1.2 x the file, RAM Plus counted, Chat's start.sh) is not kept: engine/fit decides now.
      */
+    static java.util.List<String> inOrder(String ports) { java.util.List<String> l = new java.util.ArrayList<>(java.util.Arrays.asList(ports.split(" "))); java.util.Collections.sort(l); return l; }
     static String stopsOf(String script) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("for P2? in ([^;]*);").matcher(script);
         assertTrue(script, m.find()); return m.group(1);

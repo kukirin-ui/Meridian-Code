@@ -14,7 +14,7 @@ import meridian.engine.portpreset.Preset;
  * are read in Termux at that moment ({@link #factsScript}), and the one Fit (engine/fit) answers from them with the run
  * engine/start-port will really make: the context, the KV cache type in ARGS, the speculative decoding of SPEC, the part
  * of the layers on the GPU (NGL), --no-mmap and --mlock, and --cpu-moe, which start.sh adds by itself to a MoE chat model
- * on the GPU unless ARGS says how to load it.
+ * on the GPU unless ARGS says how to load it, and the prompt cache (--cache-ram) of ARGS or of start.sh.
  */
 public final class PortFit {
     private PortFit() { }
@@ -80,7 +80,18 @@ public final class PortFit {
         boolean says = has(args, "-lm", "--load-mode", "--cpu-moe", "--n-cpu-moe", "-cmoe", "-ncmoe", "--no-mmap", "--mlock");
         boolean moe = meta != null && meta.experts > 1;
         q.cpuMoe = has(args, "--cpu-moe", "-cmoe") || ("chat".equals(p.role()) && ngl != 0 && moe && !says);
+        q.cacheMb = "litert".equals(p.get("BUILD")) ? 0 : cacheMb(p.role(), moe, args);   // LiteRT-LM has no such cache
         return q;
+    }
+
+    /** what start.sh gives a chat port that names no prompt cache of its own, MiB (PortFitTest reads both out of start.sh) */
+    static final long CACHE_MB = 2048, CACHE_MOE_MB = 256;
+
+    /** The prompt cache llama-server will really have, MiB: the size in ARGS, else start.sh's own for the role; -1 no limit. */
+    static long cacheMb(String role, boolean moe, String args) {
+        String v = flag(args, "-cram", "--cache-ram", "");
+        if (v.isEmpty()) return !"chat".equals(role) ? 0 : moe ? CACHE_MOE_MB : CACHE_MB;
+        try { return Math.max(-1, Long.parseLong(v)); } catch (NumberFormatException e) { return !"chat".equals(role) ? 0 : CACHE_MB; }
     }
 
     /** The one Fit for the port, from factsScript's output; null when the port has no preset. */

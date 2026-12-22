@@ -119,4 +119,37 @@ public class PortFitTest {
         Process p2 = b.start(); String none = new String(p2.getInputStream().readAllBytes(), StandardCharsets.UTF_8); p2.waitFor();
         assertEquals("NOPRESET\n", none);
     }
+
+    /** the prompt cache (--cache-ram): the size the start really uses, said beside the need and never a refusal */
+    @Test public void thePromptCacheIsSaidNotCounted() throws Exception {
+        assertEquals("a MoE chat port", 256, PortFit.request(facts("-np 1", "99", ""), 60000, null).cacheMb);
+        assertEquals(2048, PortFit.cacheMb("chat", false, " -np 1 "));
+        assertEquals(0, PortFit.cacheMb("embedding", false, " ")); assertEquals(0, PortFit.cacheMb("rerank", true, " "));
+        assertEquals("ARGS decide", 512, PortFit.cacheMb("chat", true, " --cache-ram 512 ")); assertEquals(0, PortFit.cacheMb("chat", false, " -cram 0 "));
+        assertEquals(-1, PortFit.cacheMb("chat", false, " -cram -1 "));
+        assertEquals("a LiteRT port has none", 0, PortFit.request(facts("", "99", "").replace("BUILD='gpu'", "BUILD='litert'"), 60000, null).cacheMb);
+        Fit.Request q = PortFit.request(facts("-np 1 --cache-ram 2048", "99", ""), 60000, null);
+        long need = Fit.evaluate(q).needMb;
+        for (long spare : new long[] { 1024, 1500, 2047, 2048, 4096 }) {
+            q.availMb = need + spare; Fit.Result r = Fit.evaluate(q);
+            assertEquals("the cache changes no answer: " + spare, Fit.Status.FIT, r.status); assertTrue(r.canStart); assertEquals(need, r.needMb);
+            assertEquals(spare >= 2048, r.cacheFits());
+            assertEquals(r.why, spare < 2048, r.why.contains("earlier prompts may grow to 2048 MB in RAM and only " + spare + " MB is left"));
+        }
+        q.cacheMb = -1; Fit.Result r = Fit.evaluate(q);
+        assertTrue(r.why, r.why.contains("without a limit") && !r.cacheFits() && r.json().contains("\"cacheMb\":-1,\"cacheFits\":false"));
+        q.cacheMb = 0; r = Fit.evaluate(q); assertTrue(r.cacheFits()); assertFalse(r.why.contains("earlier prompts"));
+    }
+
+    /** the two sizes above are the ones start.sh adds */
+    @Test public void theCacheSizesAreStartShsOwn() throws Exception {
+        String sh = null;
+        for (java.nio.file.Path d = java.nio.file.Paths.get("").toAbsolutePath(); d != null && sh == null; d = d.getParent()) {
+            java.nio.file.Path f = d.resolve("engine/start-port/script/start.sh");
+            if (java.nio.file.Files.isRegularFile(f)) sh = java.nio.file.Files.readString(f);
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("ROLE\" = chat \\][^\\n]*CR=\"--cache-ram (\\d+)\"; \\[ -n \"\\$MOEF\" \\] && CR=\"--cache-ram (\\d+)\"").matcher(sh);
+        assertTrue("start.sh still sets the prompt cache of a chat port", m.find());
+        assertEquals(PortFit.CACHE_MB, Long.parseLong(m.group(1))); assertEquals(PortFit.CACHE_MOE_MB, Long.parseLong(m.group(2)));
+    }
 }

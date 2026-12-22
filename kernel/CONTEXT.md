@@ -1,7 +1,7 @@
 # Kernel
 
 <!-- INVENTORY-BEGIN (tools/gen/genstations.py writes this block) -->
-17 stations: 17 built. Built with no test yet: unify. The full list with evidence is in docs/INVENTORY.md.
+18 stations: 18 built. Built with no test yet: unify. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
 The suite's shared learning and decision primitives, written once and used by every other area: trust and its scope,
@@ -22,6 +22,7 @@ are the stations' tests. Every other area takes these from here and keeps no cop
 - [`clock`](clock/CONTEXT.md) (rule, built): The one clock of every Meridian page: one beat each second on the wall clock's second, which every repeating job in the page rides (the header's clock, live readings, state watches, polls).
 - [`db`](db/CONTEXT.md) (rule, built): The one SQLite interface every store is written against (exec, rows, tx, write), and the pool that lets many threads use one file at once: one writer, a few readers, a read never waits for a write, one lock order betwee…
 - [`detector`](detector/CONTEXT.md) (service, built): Has a metric moved: EWMA baseline plus two-sided CUSUM; ignores spikes, signals a sustained shift once.
+- [`facts`](facts/CONTEXT.md) (rule, built): The form in which every engine reports what is true about its part (Fact), and the class that looks (Probe).
 - [`health`](health/CONTEXT.md) (rule, built): Survival Mode: ONLINE, DEGRADED, STORAGE_CRITICAL or RECOVERY from what Core can check, and which writes each allows.
 - [`jscompat`](jscompat/CONTEXT.md) (rule, built): Where JavaScript and Java differ (\b, \s, trim, toFixed, object key order, UTF-16 units), written once, so a station rewritten from the old JavaScript gives the old answers.
 - [`json`](json/CONTEXT.md) (converter, built): JSON for every station: a strict reader (RFC 8259) and a writer it reads back the same.

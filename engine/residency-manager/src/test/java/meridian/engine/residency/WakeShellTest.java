@@ -115,6 +115,31 @@ public final class WakeShellTest {
         b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_ENGINE", engine.toString()); b.environment().put("PATH", bin + ":" + System.getenv("PATH"));
         Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8); assertTrue(p.waitFor(30, TimeUnit.SECONDS)); return out;
     }
+    /** room is made one model at a time, and only until the new one fits; a port that answers somebody is never stopped */
+    @Test public void onlyAsManyModelsStopAsNeededAndNoneThatAnswers() throws Exception {
+        Files.createDirectories(engine.resolve("stop-port/script"));
+        /* the stand-in stop gives back what each port held: 8081 1,500 MB, 8085 500, 8080 4,000; the others run nothing */
+        Files.writeString(engine.resolve("stop-port/script/stop.sh"), "echo \"$1\" >> \"$HOME/asked\"; case $1 in 8081) M=1500;; 8085) M=500;; 8080) M=4000;; *) echo NONE $1; exit 0;; esac\n"
+            + "F=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' \"$MERIDIAN_MEMINFO\"); echo \"MemAvailable: $(( (F + M) * 1024 )) kB\" > \"$MERIDIAN_MEMINFO\"; echo STOPPED $1\n");
+        meminfo(3000, 0); String out = busy(fit(3000), Set.of());
+        assertEquals("one was enough: the main chat model stays", "STOPPED 8081\n" + started(), out);
+        assertFalse(Files.readString(home.resolve("asked")).contains("8080"));
+        meminfo(3000, 0); out = busy(fit(6000), Set.of());
+        assertTrue(out, out.endsWith("STOPPED 8080\n" + started()) && out.indexOf("STOPPED 8081") < out.indexOf("STOPPED 8080"));
+        Files.delete(home.resolve("asked")); meminfo(3000, 0); out = busy(fit(6000), Set.of(8080, 8081));
+        assertTrue(out, out.endsWith("NOFIT 6000 3500 BUSY=8080,8081\n"));
+        String asked = Files.readString(home.resolve("asked")); assertFalse(asked, asked.contains("8080") || asked.contains("8081"));
+        meminfo(9000, 0); Files.delete(home.resolve("asked")); assertEquals("it fits: nothing stops", started(), busy(fit(3000), Set.of()));
+        assertFalse(Files.exists(home.resolve("asked")));
+    }
+    String busy(Fit.Result f, Set<Integer> busy) throws Exception {
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", res.wakeScript(port, null, f, false, busy)).redirectErrorStream(true);
+        b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_MEMINFO", home.resolve("meminfo").toString());
+        b.environment().put("MERIDIAN_ENGINE", engine.toString()); b.environment().put("PATH", home.resolve("bin") + ":" + System.getenv("PATH"));
+        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertTrue(p.waitFor(30, TimeUnit.SECONDS)); return out;
+    }
+
     @Test public void theWakeGivesThePortItsIdleMinutes() throws Exception {
         meminfo(5000, 0); wake(fit(3000));
         assertEquals("3", Files.readString(home.resolve(".meridian/ports/" + port + "/idle")).trim());

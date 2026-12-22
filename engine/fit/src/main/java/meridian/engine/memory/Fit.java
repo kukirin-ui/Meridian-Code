@@ -11,6 +11,10 @@ import java.util.Locale;
  * The budget is MemAvailable now, or less when the owner sets a cap. RAM Plus (swap) is never counted: memory that can
  * only be had by pushing other apps out is not memory a model can rely on.
  *
+ * The prompt cache (llama-server --cache-ram) is not part of the need: it starts empty and fills only with use, and a need
+ * with the whole of it would refuse models that run well today. It is a number of its own (cacheMb), and the reason says it
+ * when a full cache would not fit beside the model.
+ *
  * FIT: the need plus the margin is inside the budget. TIGHT: the need is inside, the margin is not; it starts only when
  * the policy allows it. NO_FIT: the need is over the budget. UNKNOWN: something the answer rests on is not known (no
  * header, a MoE whose shared part cannot be told, no size, no memory reading); never read as FIT.
@@ -38,6 +42,7 @@ public final class Fit {
         /** the part of the layers on the GPU (0 to 1); on a phone the GPU's buffers are real RAM */ public double gpuShare;
         /** --cpu-moe: a MoE's experts stay on the CPU, mapped */ public boolean cpuMoe;
         /** the LoRA adapters the port loads, bytes: read whole into memory beside the model (Qwen3.5-4B and its 14) */ public double loraBytes;
+        /** what llama-server may keep of earlier prompts in RAM, MiB (--cache-ram): 0 off or not a chat port, -1 no limit */ public long cacheMb;
         /** MemAvailable now, MiB; -1 not read */ public long availMb = -1;
         public Policy policy = new Policy();
     }
@@ -48,24 +53,28 @@ public final class Fit {
         public final double weightsInRam, weightsMapped, kv, rec, work, spec, need;
         /** the need in MiB, rounded up; -1 not known */ public final long needMb;
         public final long availMb, budgetMb, marginMb, capMb; public final boolean allowTight;
+        /** the prompt cache when it is full, MiB: 0 none, -1 no limit. Not in the need */ public final long cacheMb;
         public final String version = VERSION;
 
         Result(Status status, String reason, String why, double weightsInRam, double weightsMapped, double kv, double rec, double work, double spec,
-               long availMb, long budgetMb, Policy p) {
+               long availMb, long budgetMb, Policy p, long cacheMb) {
             this.status = status; this.reason = reason; this.why = why;
             this.weightsInRam = weightsInRam; this.weightsMapped = weightsMapped; this.kv = kv; this.rec = rec; this.work = work; this.spec = spec;
             this.need = weightsInRam + kv + rec + work + spec;
             this.needMb = Double.isNaN(need) ? -1 : (long) Math.ceil(need / MIB);
-            this.availMb = availMb; this.budgetMb = budgetMb; this.marginMb = p.marginMb; this.capMb = p.capMb; this.allowTight = p.allowTight;
+            this.availMb = availMb; this.budgetMb = budgetMb; this.marginMb = p.marginMb; this.capMb = p.capMb; this.allowTight = p.allowTight; this.cacheMb = cacheMb;
             this.canStart = status == Status.FIT || (status == Status.TIGHT && p.allowTight);
         }
+
+        /** true when the model still fits once its prompt cache is full; false also when nobody can tell (no limit, no reading) */
+        public boolean cacheFits() { return cacheMb == 0 || (cacheMb > 0 && needMb >= 0 && budgetMb >= 0 && needMb + cacheMb <= budgetMb); }
 
         /** the answer as the screen reads it */
         public String json() {
             return String.format(Locale.ROOT, "{\"status\":\"%s\",\"canStart\":%b,\"reason\":\"%s\",\"why\":\"%s\",\"needMb\":%d,\"availMb\":%d,\"budgetMb\":%d,\"marginMb\":%d,"
-                + "\"capMb\":%d,\"allowTight\":%b,\"parts\":{\"weightsInRam\":%s,\"weightsMapped\":%s,\"kv\":%s,\"rec\":%s,\"work\":%s,\"spec\":%s},\"version\":\"%s\"}",
+                + "\"capMb\":%d,\"allowTight\":%b,\"parts\":{\"weightsInRam\":%s,\"weightsMapped\":%s,\"kv\":%s,\"rec\":%s,\"work\":%s,\"spec\":%s},\"cacheMb\":%d,\"cacheFits\":%b,\"version\":\"%s\"}",
                 status, canStart, reason, why.replace("\\", "\\\\").replace("\"", "\\\""), needMb, availMb, budgetMb, marginMb, capMb, allowTight,
-                n(weightsInRam), n(weightsMapped), n(kv), n(rec), n(work), n(spec), version);
+                n(weightsInRam), n(weightsMapped), n(kv), n(rec), n(work), n(spec), cacheMb, cacheFits(), version);
         }
         private static String n(double b) { return Double.isNaN(b) ? "null" : String.valueOf(Math.round(b)); }
     }
@@ -87,10 +96,10 @@ public final class Fit {
         Memory.Model m = q.model; Memory.Run r = q.run;
         long budget = q.availMb < 0 ? -1 : p.capMb > 0 ? Math.min(p.capMb, q.availMb) : q.availMb;
         double nan = Double.NaN;
-        if (m == null || r == null) return new Result(Status.UNKNOWN, "NO_MODEL", "no model or settings to judge", nan, nan, nan, nan, nan, nan, q.availMb, budget, p);
+        if (m == null || r == null) return new Result(Status.UNKNOWN, "NO_MODEL", "no model or settings to judge", nan, nan, nan, nan, nan, nan, q.availMb, budget, p, q.cacheMb);
         double w = m.bytes > 0 ? m.bytes : m.params > 0 ? m.params * 0.62e9 : nan;
-        if (Double.isNaN(w)) return new Result(Status.UNKNOWN, "NO_SIZE", "the model's size is not known", nan, nan, nan, nan, nan, nan, q.availMb, budget, p);
-        if (m.meta == null || m.meta.layers == 0) return new Result(Status.UNKNOWN, "NO_HEADER", "the model's header was not read", nan, nan, nan, nan, nan, nan, q.availMb, budget, p);
+        if (Double.isNaN(w)) return new Result(Status.UNKNOWN, "NO_SIZE", "the model's size is not known", nan, nan, nan, nan, nan, nan, q.availMb, budget, p, q.cacheMb);
+        if (m.meta == null || m.meta.layers == 0) return new Result(Status.UNKNOWN, "NO_HEADER", "the model's header was not read", nan, nan, nan, nan, nan, nan, q.availMb, budget, p, q.cacheMb);
 
         Memory.Estimate e = Memory.estimate(m, r);
         double inRam = Memory.resident(m, r, q.gpuShare, q.cpuMoe) - e.kv - e.rec - e.work - e.spec;
@@ -99,13 +108,13 @@ public final class Fit {
         if (q.loraBytes > 0) inRam += q.loraBytes;   // adapters are never mapped: llama.cpp reads them into its buffers
         double mapped = whole ? 0 : Math.max(0, w - (Double.isNaN(inRam) ? 0 : inRam));
         if (Double.isNaN(inRam))
-            return new Result(Status.UNKNOWN, "MOE_SHARED_UNKNOWN", "a MoE on the GPU whose shared weights the header cannot tell", nan, mapped, e.kv, e.rec, e.work, e.spec, q.availMb, budget, p);
+            return new Result(Status.UNKNOWN, "MOE_SHARED_UNKNOWN", "a MoE on the GPU whose shared weights the header cannot tell", nan, mapped, e.kv, e.rec, e.work, e.spec, q.availMb, budget, p, q.cacheMb);
 
         double need = inRam + e.kv + e.rec + e.work + e.spec;
         long needMb = (long) Math.ceil(need / MIB);
         if (q.availMb < 0)
             return new Result(Status.UNKNOWN, "NO_MEMORY_READING", String.format(Locale.ROOT, "needs about %d MB of real RAM; what is free was not read", needMb),
-                inRam, mapped, e.kv, e.rec, e.work, e.spec, q.availMb, budget, p);
+                inRam, mapped, e.kv, e.rec, e.work, e.spec, q.availMb, budget, p, q.cacheMb);
         Status s = status(needMb, p.marginMb, p.capMb, q.availMb);
         String of = p.capMb > 0 && p.capMb < q.availMb ? "the " + p.capMb + " MB cap" : q.availMb + " MB free";
         String why, reason;
@@ -113,6 +122,9 @@ public final class Fit {
         else if (s == Status.TIGHT) { reason = "INSIDE_MARGIN"; why = String.format(Locale.ROOT, "tight: about %d MB of real RAM of %s leaves less than the %d MB margin", needMb, of, p.marginMb); }
         else { reason = "OVER_BUDGET"; why = String.format(Locale.ROOT, "does not fit: about %d MB of real RAM, %s", needMb, of); }
         if (mapped > 0) why += String.format(Locale.ROOT, " (%.1f GB more stays mapped from the file)", mapped / 1e9);
-        return new Result(s, reason, why, inRam, mapped, e.kv, e.rec, e.work, e.spec, q.availMb, budget, p);
+        if (s != Status.NO_FIT && q.cacheMb < 0) why += "; earlier prompts are kept in RAM without a limit (--cache-ram -1), so it can grow until Android ends it";
+        else if (s != Status.NO_FIT && q.cacheMb > 0 && needMb + q.cacheMb > budget)
+            why += String.format(Locale.ROOT, "; earlier prompts may grow to %d MB in RAM and only %d MB is left for them", q.cacheMb, Math.max(0, budget - needMb));
+        return new Result(s, reason, why, inRam, mapped, e.kv, e.rec, e.work, e.spec, q.availMb, budget, p, q.cacheMb);
     }
 }

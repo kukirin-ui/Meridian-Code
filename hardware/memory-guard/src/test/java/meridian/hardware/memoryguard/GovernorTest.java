@@ -23,6 +23,31 @@ public class GovernorTest {
         return g;
     }
 
+    /** a model start that stops others first: the whole need is booked, their shares do not refuse it */
+    @Test public void aStartThatStopsOthersFirstIsNotRefusedForTheirShare() {
+        Governor g = phone();   /* 24 GB, 4 GB used by others: 16,793 MB to share */
+        Governor.Lease a = g.ask("port 8080", Rank.MODEL, Need.of(9000, 0), false, 0, 1).lease, b = g.ask("port 8081", Rank.MODEL, Need.of(5000, 0), true, 0, 2).lease;
+        assertEquals("asked as if nothing left, a start that is fine is held back", Governor.Kind.QUEUED, g.tryAcquire("port 8082", Rank.MODEL, Need.of(7000, 0), true, 0, 3).kind);
+        Governor.Answer r = g.askReplacing("port 8082", Rank.MODEL, Need.of(7000, 0), true, List.of("port 8081"), 0, 4);
+        assertEquals(Governor.Kind.GRANTED, r.kind); assertEquals("the whole need is booked", 7000, r.lease.need.ramMb); assertTrue(r.pause.isEmpty());
+        assertTrue("the leaving ones hold until their port is seen down", a.holding() && b.holding());
+        g.release(b.id, 5); assertEquals(16000, g.holdingRamMb());
+    }
+
+    @Test public void aReplacingStartStillObeysThePhone() {
+        Governor g = phone(); Governor.Lease dl = g.ask("a model file", Rank.DOWNLOAD, Need.of(3000, 0), true, 0, 1).lease; g.ask("port 8080", Rank.MODEL, Need.of(9000, 0), false, 0, 2);
+        assertEquals("more than the phone can ever give", Governor.Kind.REFUSED, g.askReplacing("port 8083", Rank.MODEL, Need.of(23000, 0), true, List.of("port 8080"), 0, 3).kind);
+        Governor.Answer r = g.askReplacing("port 8083", Rank.MODEL, Need.of(15000, 0), true, List.of("port 8080"), 0, 4);
+        assertEquals("lower work that can pause makes room", List.of(dl), r.pause); assertTrue(dl.paused());
+        g.phone(readings(MemRules.State.CRITICAL, 36, false));
+        assertEquals("critical memory is what stopping a model cures", Governor.Kind.GRANTED, g.askReplacing("port 8082", Rank.MODEL, Need.of(1000, 0), true, List.of("port 8080"), 0, 5).kind);
+        r = g.askReplacing("port 8081", Rank.MODEL, Need.of(1000, 0), true, List.of(), 0, 6);
+        assertEquals("with nothing to stop it waits, and is not left in line", Governor.Kind.REFUSED, r.kind); assertTrue(r.why.contains("memory is critical"));
+        g.phone(readings(MemRules.State.NORMAL, 53, false));
+        assertTrue(g.askReplacing("port 8081", Rank.MODEL, Need.of(1000, 0), true, List.of("port 8080"), 0, 7).why.contains("too hot"));
+        for (Governor.Lease x : g.leases()) assertFalse("nothing refused is kept", "port 8081".equals(x.job));
+    }
+
     @Test public void aJobThatFitsIsGranted() {
         Governor g = phone();
         Governor.Answer a = g.ask("8081 Qwen3.5-4B", Rank.MODEL, Need.of(4096, 2).gpu(), false, 0, 1);

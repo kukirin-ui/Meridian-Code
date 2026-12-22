@@ -10,7 +10,7 @@
   "kernel/json",
   "core/settings",
   "bus/ports",
-  "care/pulse"
+  "kernel/facts"
  ],
  "web_after": [
   "front/chat-kit",

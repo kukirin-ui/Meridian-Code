@@ -7,11 +7,13 @@
  "state": "built",
  "purpose": "Gaming's posture for one game (DND, Game Mode, FPS cap, downscale, refresh, what happens to the models, the battery heat guard), applied and restored by Core while the game is in front.",
  "after": [
-  "engine/router",
   "bus/ports"
  ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Gaming's posture for one game (DND, Game Mode, FPS cap, downscale, refresh, what happens to the models, the battery heat guard), applied and restored by Core while the game is in front."
+ "manual": "Gaming's posture for one game (DND, Game Mode, FPS cap, downscale, refresh, what happens to the models, the battery heat guard), applied and restored by Core while the game is in front.",
+ "test_with": [
+  "engine/router"
+ ]
 }

@@ -173,7 +173,8 @@
    "depends": [
     "kernel/json",
     "bus/organism",
-    "bus/ports"
+    "bus/ports",
+    "kernel/facts"
    ],
    "category": "power",
    "probe": ""
@@ -295,7 +296,7 @@
     "fixer/evidence",
     "kernel/json",
     "kernel/rust",
-    "care/pulse"
+    "kernel/facts"
    ],
    "category": "board",
    "probe": "com.meridian.core.fixer.FixerProbe"
@@ -399,7 +400,7 @@
     "hardware/platform",
     "engine/port-health",
     "kernel/tasks",
-    "care/pulse",
+    "kernel/facts",
     "library/mind",
     "fixer/isisnot"
    ],
@@ -1499,7 +1500,6 @@
    "repair": "",
    "purpose": "Gaming's posture for one game (DND, Game Mode, FPS cap, downscale, refresh, what happens to the models, the battery heat guard), applied and restored by Core while the game is in front.",
    "depends": [
-    "engine/router",
     "bus/ports"
    ],
    "category": "sensors",
@@ -1621,6 +1621,20 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "Has a metric moved: EWMA baseline plus two-sided CUSUM; ignores spikes, signals a sustained shift once.",
+   "depends": [],
+   "category": "board",
+   "probe": ""
+  },
+  {
+   "id": "kernel/facts",
+   "name": "Facts",
+   "kind": "rule",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "The form in which every engine reports what is true about its part (Fact), and the class that looks (Probe). The Board (care/pulse) collects them.",
    "depends": [],
    "category": "board",
    "probe": ""
@@ -1854,7 +1868,7 @@
     "kernel/json",
     "core/settings",
     "bus/ports",
-    "care/pulse"
+    "kernel/facts"
    ],
    "category": "sensors",
    "probe": "com.meridian.core.lang.LangProbe"
@@ -2301,8 +2315,7 @@
    "repair": "",
    "purpose": "Phone to phone: two Cores pinned to each other over TLS 1.3 on the local network (opt-in), and a model job this phone cannot answer runs on the paired Core's model (a separate opt-in).",
    "depends": [
-    "bus/ports",
-    "core/work"
+    "bus/ports"
    ],
    "category": "network",
    "probe": ""
@@ -2349,7 +2362,7 @@
    "purpose": "Shell rights for the family without root: Core pairs with the phone's own wireless debugging once, starts a helper process as the shell user and gives family apps a guarded Binder API (run, force-stop, dumpsys, settings, game mode, app priority).",
    "depends": [
     "kernel/tasks",
-    "care/pulse"
+    "kernel/facts"
    ],
    "category": "transmitters",
    "probe": "com.meridian.core.elevation.ElevationProbe"
@@ -2628,7 +2641,6 @@
    "depends": [
     "bus/ports",
     "core/settings",
-    "care/survival",
     "voice/wake",
     "third/sherpa-onnx",
     "kernel/rust",
@@ -2810,6 +2822,10 @@
    "bus/ports"
   ],
   [
+   "care/pulse",
+   "kernel/facts"
+  ],
+  [
    "care/supervisor",
    "core/work"
   ],
@@ -2935,7 +2951,7 @@
   ],
   [
    "core/fixer",
-   "care/pulse"
+   "kernel/facts"
   ],
   [
    "core/ledger",
@@ -3051,7 +3067,7 @@
   ],
   [
    "core/work",
-   "care/pulse"
+   "kernel/facts"
   ],
   [
    "core/work",
@@ -3719,10 +3735,6 @@
   ],
   [
    "hardware/profiles",
-   "engine/router"
-  ],
-  [
-   "hardware/profiles",
    "bus/ports"
   ],
   [
@@ -3771,7 +3783,7 @@
   ],
   [
    "lang/translate",
-   "care/pulse"
+   "kernel/facts"
   ],
   [
    "library/card-search",
@@ -4022,10 +4034,6 @@
    "bus/ports"
   ],
   [
-   "peer/mesh",
-   "core/work"
-  ],
-  [
    "phone/apps",
    "front/shell"
   ],
@@ -4035,7 +4043,7 @@
   ],
   [
    "phone/elevation",
-   "care/pulse"
+   "kernel/facts"
   ],
   [
    "phone/files",
@@ -4152,10 +4160,6 @@
   [
    "voice/aurora",
    "core/settings"
-  ],
-  [
-   "voice/aurora",
-   "care/survival"
   ],
   [
    "voice/aurora",

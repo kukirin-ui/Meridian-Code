@@ -598,7 +598,25 @@ public class WorkService extends Service {
         } });
     }
 
-    static final PortStarts STARTS = new PortStarts();
+    private static final PortStarts STARTS = new PortStarts();
+    private static final String STARTS_FILE = "port.starts";
+    private static boolean startsRead;
+    /** the model ports' starts; the failures of an earlier Core are read once from its small file (PlatformKeeper keeps its own the same way) */
+    static synchronized PortStarts starts(Context c) {
+        if (!startsRead) {
+            startsRead = true;
+            final java.io.File f = new java.io.File(c.getApplicationContext().getFilesDir(), STARTS_FILE);
+            STARTS.read(PlatformKeeper.read(f), System.currentTimeMillis());
+            STARTS.changed = () -> { synchronized (STARTS_FILE) { PlatformKeeper.write(f, STARTS.text()); } };
+        }
+        return STARTS;
+    }
+    /** a start of a model ended: why it did not work is remembered, and what the Governor booked for it is free again */
+    private void startEnded(int port, String why) {
+        starts(this).ended(port, why, System.currentTimeMillis());
+        WakeGate g = GATE;
+        if (g != null && why != null && !why.isEmpty() && PROBE.look(port) == Router.Health.DOWN) g.ended(this, port);
+    }
 
     /** a "wake" job: start one server (a port, or a job's first port Core may start); the script's output is the result, and
      *  the record's route says which port and, when it does not run, why. A port is started once: a second wake waits for the
@@ -619,7 +637,7 @@ public class WorkService extends Service {
                 try { Thread.sleep(Wake.LOOK_MS); } catch (InterruptedException e) { fail(app, id, "Core stopped before the model was started."); return; }
             }
             String text = "", err = "", why = "The start was stopped."; int code = 0; boolean cancelled = false;
-            STARTS.begin(port);
+            starts(this).begin(port);
             try {
                 String script = wakeScript(port, engine(), fresh);
                 if (script == null) err = "Core could not read port " + port + "'s preset in Termux.";
@@ -631,7 +649,7 @@ public class WorkService extends Service {
                     text = r.text; err = r.err; code = r.code; cancelled = r.cancelled;
                 }
                 why = cancelled ? "" : PortStarts.words(port, text, err);
-            } finally { STARTS.ended(port, why); WAKE.done(port); }
+            } finally { startEnded(port, why); WAKE.done(port); }
             put(this, app, id, cancelled ? "cancelled" : err.length() > 0 ? "error" : "done", "termux", text, code, cancelled ? "" : err, System.currentTimeMillis() - t0, null, WorkRecord.route(jobOrPort, port, why, null));
             end(app, id);
         });
@@ -660,8 +678,9 @@ public class WorkService extends Service {
     }
 
     /** who admits a model start beside the Fit (Core's composition root hands the Governor in, hardware/memory-guard):
-     *  admit answers null (go) or why not; ended frees the port's share. null: no gate, the Fit alone decides. */
-    public interface WakeGate { String admit(Context c, int port, long needMb); void ended(Context c, int port); }
+     *  admit answers null (go) or why not; leaving: the ports the start may stop first to make room (empty: it fits beside
+     *  them); ended frees the port's share. null: no gate, the Fit alone decides. */
+    public interface WakeGate { String admit(Context c, int port, long needMb, List<Integer> leaving); void ended(Context c, int port); }
     public static volatile WakeGate GATE;
 
     /** Heavy-job gate for builds, downloads, indexing and upkeep (wired by CoreApp to CoreGovernor). */
@@ -686,12 +705,24 @@ public class WorkService extends Service {
         JSONObject ph = PhoneReader.latest();
         long avail = ph == null ? -1 : ph.optLong("memAvail", -1) / 1024;
         Fit.Result fit = PortFit.fit(f.text, avail, new Fit.Policy());
+        meridian.engine.residency.Residency res = Topology.residency(this);
+        Set<Integer> busy = answering();
         WakeGate g = GATE;
-        if (g != null && fit != null && fit.canStart && fit.needMb > 0) {   /* the Fit says it fits now; the Governor says whether it may */
-            String why = g.admit(this, port, fit.needMb);
+        boolean known = fit != null && fit.needMb > 0 && fit.status != Fit.Status.UNKNOWN;   /* a need nobody knows is never started (the script says why) */
+        if (g != null && known) {   /* the Fit says whether it fits; the Governor says whether it may, also when others stop first */
+            String why = g.admit(this, port, fit.needMb, fit.canStart ? new ArrayList<Integer>() : res.mayStop(port, eng, busy));
             if (why != null) return "echo \"NOFIT the Governor: " + why.replace("\"", "'").replace("\n", " ") + "\"\n";
         }
-        return Topology.residency(this).wakeScript(port, eng, fit, fresh);
+        return res.wakeScript(port, eng, fit, fresh, busy);
+    }
+
+    /** the model ports that answer somebody at this moment: a start never stops one of them to make room */
+    private Set<Integer> answering() {
+        Set<Integer> out = new java.util.HashSet<>();
+        for (int p : Topology.residency(this).ports()) {
+            if (PORT_USE.isInUse(p) || (!PAUSED.contains(p) && PROBE.look(p) == Router.Health.BUSY)) out.add(p);
+        }
+        return out;
     }
 
     /** starts one server once (a second job for it waits for the same start) and waits until it answers; false when it did
@@ -699,10 +730,10 @@ public class WorkService extends Service {
     private boolean wakeWait(String app, String id, int port, String eng, List<String> tried) {
         long t0 = System.currentTimeMillis();
         if (WAKE.claim(port, t0)) {
-            STARTS.begin(port);
+            starts(this).begin(port);
             String script = wakeScript(port, eng, false);
             String e = script == null ? "its preset could not be read in Termux" : TermuxRunner.fire(this, script, null);
-            if (e != null) { STARTS.ended(port, PortStarts.words(port, "", e)); WAKE.done(port); tried.add(port + " not started: " + e); return false; }
+            if (e != null) { startEnded(port, PortStarts.words(port, "", e)); WAKE.done(port); tried.add(port + " not started: " + e); return false; }
         }
         Gate g = new Gate(port); String key = app + ":" + id; GATES.put(key, g);
         try {
@@ -714,7 +745,7 @@ public class WorkService extends Service {
                 Wake.State st = Wake.step(h, seen, g.cancelled, System.currentTimeMillis() - t0);
                 if (st == Wake.State.WAIT) continue;
                 tried.add(Wake.note(port, st));
-                STARTS.ended(port, st == Wake.State.STARTED || st == Wake.State.CANCELLED ? "" : "Port " + port + (st == Wake.State.NEVER ? " did not start. Start it in Core › Boot to see why." : " was still loading its model after " + meridian.engine.residency.Residency.WAKE_MS / 1000 + " s."));
+                startEnded(port, st == Wake.State.STARTED || st == Wake.State.CANCELLED ? "" : "Port " + port + (st == Wake.State.NEVER ? " did not start. Start it in Core › Boot to see why." : " was still loading its model after " + meridian.engine.residency.Residency.WAKE_MS / 1000 + " s."));
                 return st == Wake.State.STARTED;
             }
             return false;
