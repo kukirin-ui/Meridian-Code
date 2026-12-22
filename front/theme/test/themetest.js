@@ -29,5 +29,29 @@ for (const app of ["chat", "gaming", "parallel", "nullcloud", "core"]) {
   if (app !== "core") ok(a.run("typeof MfxSound") === "object" && (a.run("typeof MfxGL") === "object") === gl, app + ": the sound engine" + (gl ? " and the living background are" : " is") + " there");
   ok(J("MeridianPage.has('theme.sound')") === (app !== "core" || a.run("typeof MfxSound") === "object") && J("MeridianPage.has('theme.gl')") === (a.run("typeof MfxGL") === "object"), app + ": what the theme loads it hands in to the page's lower parts, and only that");
 }
+/* 2026-12-22 a theme chosen in Core is the theme everywhere: every look Theme Studio offers brings a ground of its own or asks
+   for Meridian's scene, and that ground wins over every page's own. (18 palettes had no ground, so Meridian's pictures stayed
+   behind them; and the pages' own !important rules were stronger, so no theme's ground colour reached the screen.) */
+{
+  const fs = require("fs"), path = require("path"), vm = require("vm"), root = path.resolve(__dirname, "../../.."), rd = f => fs.readFileSync(path.join(root, f), "utf8");
+  const w = {}; w.window = w; vm.createContext(w); vm.runInContext(rd("front/theme/web/meridian-looks.js"), w); vm.runInContext(rd("third/themes/web/theme-presets.js"), w);
+  const looks = [...w.MERIDIAN_LOOKS.own, ...w.MERIDIAN_LOOKS.scene, ...w.MERIDIAN_THEME_PRESETS].filter(t => !t.meridian), scene = w.MERIDIAN_LOOKS.scene.map(t => t.name);
+  const a = K.app("parallel"), css = t => a.run("MeridianTheme.cssOf(" + JSON.stringify(t) + ")"), steps = c => /:is\(#mfx-gl,#mfx-field,#mfx-veil,#xbg\)\{display:none!important\}/.test(c);
+  const kept = looks.filter(t => scene.indexOf(t.name) < 0 && !steps(css(t))).map(t => t.name);
+  ok(looks.length > 25 && !kept.length, "every theme but Meridian's own scenes takes Meridian's picture away (" + looks.length + " looks)", kept.join(", "));
+  ok(scene.length === 3 && looks.filter(t => scene.indexOf(t.name) >= 0).every(t => !steps(css(t))), "the looks built on Meridian's scene keep it");
+  ok(a.run("MeridianTheme.clean({ name: 'x', colors: { accent: '#ff0000' } }).bg === undefined"), "a theme without a ground colour of its own leaves the scene");
+  /* specificity (ids are not used here): classes + attributes + pseudo-classes, then elements */
+  const spec = x => (x.match(/\.[\w-]+|\[[^\]]*\]|:(?!:)[\w-]+/g) || []).length * 100 + (x.replace(/\[[^\]]*\]|\.[\w-]+|:[\w-]+/g, " ").match(/[a-z]+/g) || []).length;
+  const ground = css({ name: "x", mode: "dark", colors: { bg: "#123456", text: "#ffffff" } }), mine = /(html(?:\.mth)+)\{background:#123456!important\}/.exec(ground), body = /(html(?:\.mth)+ body)\{background:transparent!important\}/.exec(ground);
+  const rivals = [];
+  for (const f of ["front/theme/web/meridian-fx.js", "front/theme/web/mfx-design.js", "front/theme/web/meridian-frame.css", "front/chat/web/index.html", "front/parallel/web/index.html", "front/gaming/web/index.html", "front/nullcloud/web/index.html"])
+    for (const m of rd(f).matchAll(/([^{}'"`;]+(?:"[\w-]+"[^{}'"`;]*)*)\{[^{}]*background(?:-color)?:[^;}]*!important/g))
+      m[1].split(",").map(x => x.trim().replace(/^.*\n/s, "")).filter(x => /^(html[^\s>+~]*(\s+body[^\s>+~]*)?|body[^\s>+~]*)$/.test(x) && !/::/.test(x)).forEach(x => rivals.push([spec(x), x, f]));
+  const top = rivals.sort((p, q) => q[0] - p[0])[0];
+  ok(mine && body && rivals.length >= 3 && spec(mine[1]) > top[0], "the theme's ground is stronger than every page's own (" + rivals.length + " of them)", top && top.join(" "));
+  const mut = looks.filter(t => { const m = /--th-muted:(#[0-9a-f]{6})/.exec(css(t)), c = t.colors; return m && [c.bg, c.surface].some(g => g && a.run("MeridianTheme.contrast('" + m[1] + "','" + g + "')") < 4.5 && m[1] !== c.text.toLowerCase()); }).map(t => t.name);
+  ok(!mut.length, "the quiet text reads on the theme's windows in every look", mut.join(", "));
+}
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

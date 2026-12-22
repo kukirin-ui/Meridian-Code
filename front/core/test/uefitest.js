@@ -238,7 +238,7 @@ p.c.input("data-ts-rng", "shape.radius", 6, "input");
 p.c.click("data-ts-tab", "fx");
 p.c.input("data-ts-rng", "fx.glass", 0.5);
 p.c.click("data-ts-tab", "bg");
-ok(/data-ts-prev/.test(p.html()) || /Meridian: each app/.test(p.html()), "Background: the kinds, with a moving preview for the drawn ones");
+ok(/data-ts-v="&quot;solid&quot;" class="on"/.test(p.html()) && !/data-ts-prev/.test(p.html()), "Background: a palette of one's own stands on its own colour, not on Meridian's picture; the picture is one tap away", (p.html().match(/data-ts-v="[^"]*" class="on"/g) || []).join(" "));
 p.c.click("data-ts-v", "&quot;nebula&quot;");
 ok(/data-ts-prev="1"/.test(p.html()) && /data-ts-col="bg\.c1"/.test(p.html()), "a drawn background shows its preview and its three colours");
 p.c.click("data-ts-tab", "apps");

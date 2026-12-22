@@ -29,7 +29,7 @@ html:root nav.mf-nav button:focus-visible { outline: none; border-color: var(--f
 /* the current tab: a dark ground and the glowing line at its start */
 html:root nav.mf-nav button.on {
   color: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff)));
-  background: linear-gradient(rgba(0, 0, 0, .45), rgba(0, 0, 0, .45)), var(--header, var(--mf-panel, var(--th-panel, #0e121c)));
+  background: linear-gradient(var(--th-sunk, rgba(0, 0, 0, .45)), var(--th-sunk, rgba(0, 0, 0, .45))), var(--header, var(--mf-panel, var(--th-panel, #0e121c)));
 }
 html:root nav.mf-nav button.on::before {
   content: ""; position: absolute; left: 0; top: 0; width: 3px; height: 70%; border-radius: 0 2px 2px 0; transform: none;
@@ -52,7 +52,7 @@ html:root .mf-more button {
   color: var(--fg, var(--mf-fg, var(--th-text, #eef1f8))); font-size: 13px; display: flex; align-items: center; gap: 10px;
 }
 html:root .mf-more button svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-html:root .mf-more button.on { color: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff))); background: rgba(0, 0, 0, .35); }
+html:root .mf-more button.on { color: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff))); background: var(--th-sunk, rgba(0, 0, 0, .35)); }
 html:root .mf-more button.on::before { content: ""; position: absolute; left: 0; top: 0; width: 3px; height: 70%; background: currentColor; box-shadow: 0 0 10px currentColor; }
 
 /* a wide or sideways screen: the row becomes a rail on the left. An app whose page has no room for a rail keeps the row:
@@ -131,7 +131,7 @@ html:root .mf-tabs > :is(button, .mf-tab) {
 html:root .mf-tabs > button:is(.on, [aria-selected="true"], [aria-checked="true"]) {
   color: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff)));
   border-color: color-mix(in srgb, var(--accent, var(--mf-a, #4fd1ff)) 45%, var(--frame-c, rgba(255, 255, 255, .12)));
-  background: linear-gradient(rgba(0, 0, 0, .45), rgba(0, 0, 0, .45)), var(--header, var(--mf-panel, var(--th-panel, #0e121c)));
+  background: linear-gradient(var(--th-sunk, rgba(0, 0, 0, .45)), var(--th-sunk, rgba(0, 0, 0, .45))), var(--header, var(--mf-panel, var(--th-panel, #0e121c)));
 }
 html:root .mf-tabs > button:is(.on, [aria-selected="true"], [aria-checked="true"])::before,
 html:root .mf-steps > li.now::before {
@@ -170,7 +170,7 @@ html:root .mf-steps > li.done > span:first-child::after { content: " \2713"; }
 html:root .mf-steps > li.now {
   color: var(--fg, var(--mf-fg, #eef1f8));
   border-color: color-mix(in srgb, var(--accent, var(--mf-a, #4fd1ff)) 45%, var(--frame-c, rgba(255, 255, 255, .12)));
-  background: linear-gradient(rgba(0, 0, 0, .45), rgba(0, 0, 0, .45)), var(--header, var(--mf-panel, var(--th-panel, #0e121c)));
+  background: linear-gradient(var(--th-sunk, rgba(0, 0, 0, .45)), var(--th-sunk, rgba(0, 0, 0, .45))), var(--header, var(--mf-panel, var(--th-panel, #0e121c)));
 }
 html:root .mf-steps > li.now > span:first-child { color: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff))); }
 html:root .mf-steps > li.now > small { color: var(--fg, var(--mf-fg, #eef1f8)); }

@@ -589,7 +589,7 @@ html:root body .plink .plbtns button { width: auto !important; flex: none !impor
 .v16codenote { flex: 1 1 100%; margin: 0 0 4px; font-size: 12.5px; color: var(--muted, #9aa3b5); }
 .cmdmore { all: unset; cursor: pointer; display: inline-block; margin: 3px 0 2px; padding: 2px 10px; border: 1px solid var(--q-frame, var(--line)); border-radius: 999px; font: 11px/1.4 system-ui, sans-serif; color: var(--accent); }
 .cmdlock .cmdps { position: absolute; left: 12px; top: 9px; z-index: 1; font: var(--term-size, 13px)/1.3 ui-monospace, monospace; color: var(--accent); pointer-events: none; }
-html:root body .cmdlock textarea.cmd { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 8px 70px 8px 30px !important; background: rgba(3,4,9,.82) !important; }
+html:root body .cmdlock textarea.cmd { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 8px 70px 8px 30px !important; background: var(--th-panel, rgba(3,4,9,.82)) !important; }
 html:root body .cmdlock textarea.cmd[readonly] { resize: none; overflow: hidden; caret-color: transparent; }
 html:root body .cmdlock.open textarea.cmd { border-color: var(--accent) !important; }
 html:root body .cmdlock .cmdedit { position: absolute; right: 6px; top: 6px; width: auto; height: 28px; min-height: 28px; padding: 0 12px; font-size: 11px; }
@@ -598,10 +598,10 @@ html:root body .cmdlock .cmdedit { position: absolute; right: 6px; top: 6px; wid
 .pmdiag .dgbtns { display: flex; flex-wrap: wrap; gap: 8px; }
 .pmdiag .dgbtns .btn, .pmdiag .dgbtns .ghost { width: auto; flex: 1 1 150px; }
 .dgready { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: calc(100px + env(safe-area-inset-bottom)); height: 40px; padding: 0 18px; border-radius: 20px; border: 1px solid var(--accent, #48d8ff); background: rgba(8, 12, 24, .92); color: #fff; font: 600 14px/1 inherit; box-shadow: 0 6px 24px rgba(0, 0, 0, .5); }
-.pmdiag .dgrep { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px; border: 1px solid var(--q-frame, var(--line)); border-radius: 14px; background: rgba(3,4,9,.55); font-size: 13px; }
+.pmdiag .dgrep { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px; border: 1px solid var(--q-frame, var(--line)); border-radius: 14px; background: var(--th-panel, rgba(3,4,9,.55)); font-size: 13px; }
 .pmdiag .dgidle { margin: 0; }
 .pmdiag .dgtools .ghost { flex: 0 1 auto; min-height: 32px; padding: 0 14px; font-size: 12px; }
-.pmdiag .dgline { display: block; padding: 5px 8px; border-radius: 8px; background: rgba(0,0,0,.45); font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pmdiag .dgline { display: block; padding: 5px 8px; border-radius: 8px; background: var(--th-sunk, rgba(0,0,0,.45)); font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pmdiag .dgfind.s-error { border-left-color: var(--pm-er, #f87171); } .pmdiag .dgfind.s-risk { border-left-color: #fbbf24; } .pmdiag .dgfind.s-warning { border-left-color: var(--muted, #9aa3b5); }
 .pmdiag .dgcause p.dghow { margin: 2px 0 0; font: 12.5px/1.45 system-ui, sans-serif; display: block; } .pmdiag .dghow span { font: 700 10.5px/1.2 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin-right: 6px; }
 .pmdiag .dghead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font: 12px/1.3 ui-monospace, monospace; }
@@ -629,7 +629,7 @@ html:root body .cmdlock .cmdedit { position: absolute; right: 6px; top: 6px; wid
 .pmdiag .dgm.un { color: var(--muted, #9aa3b5); }
 .pmdiag .dgwait { margin: 0; color: var(--accent); }
 .pmdiag details summary { cursor: pointer; font-size: 12px; color: var(--muted, #9aa3b5); }
-.pmdiag details pre, .pmdiag details code { display: block; margin: 4px 0 0; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,.4); font: 11.5px/1.4 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32vh; overflow: auto; }
+.pmdiag details pre, .pmdiag details code { display: block; margin: 4px 0 0; padding: 6px 8px; border-radius: 8px; background: var(--th-sunk, rgba(0,0,0,.4)); font: 11.5px/1.4 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32vh; overflow: auto; }
 .pmdiag .dgcause { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-left: 3px solid var(--muted, #9aa3b5); border-radius: 0 10px 10px 0; background: rgba(255,255,255,.035); }
 .pmdiag .dgcause.c-high { border-left-color: var(--pm-ok, #34d399); } .pmdiag .dgcause.c-medium { border-left-color: var(--accent); }
 .pmdiag .dgcause p { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; font: 11px/1.3 ui-monospace, monospace; }
@@ -664,7 +664,7 @@ html:root body .cmdlock .cmdedit { position: absolute; right: 6px; top: 6px; wid
 .pmdiag .mbwhy, .pmdiag .mbconf { margin: 0; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .pmdiag .mbdx { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .pmdiag .mbdx small, .pmdiag .mbnet { overflow-wrap: anywhere; }
-.pmdiag .mbexplain { margin: 0; padding: 8px; border-radius: 8px; background: rgba(0,0,0,.4); font: 11.5px/1.45 ui-monospace, monospace; }
+.pmdiag .mbexplain { margin: 0; padding: 8px; border-radius: 8px; background: var(--th-sunk, rgba(0,0,0,.4)); font: 11.5px/1.45 ui-monospace, monospace; }
 .pmdiag .mbwait { color: var(--accent); }
 .pmdiag .mbsmall { width: auto; min-height: 28px; padding: 0 10px; font-size: 11px; }
 .pmdiag .mbrep, .pmdiag .mbrep * { max-width: 100%; }
@@ -686,12 +686,12 @@ html:root body .cmdlock .cmdedit { position: absolute; right: 6px; top: 6px; wid
 @media (min-width: 720px), (orientation: landscape) and (min-width: 560px) { .pmgen .gnbody { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; } }
 .pmgen .gnpane { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 /* 3.0.32 the live code screen */
-.cglive { background: #0b0c0f; border: 1px solid #23252b; border-radius: 16px; padding: 10px; display: grid; gap: 8px; }
+.cglive { background: var(--th-panel, #0b0c0f); border: 1px solid #23252b; border-radius: 16px; padding: 10px; display: grid; gap: 8px; }
 .cglh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .cglh i { width: 8px; height: 8px; border-radius: 50%; background: #666; }.cglh i.on { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
 .cglh span { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: #ff7a1a22; color: #ffb070; border: 1px solid #ff7a1a55; }
 .cglh em { margin-left: auto; font-style: normal; font-size: 11.5px; opacity: .7; font-variant-numeric: tabular-nums; }
-.cgln { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }.cgln > div { display: grid; background: #14151a; border-radius: 10px; padding: 5px 8px; }
+.cgln { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }.cgln > div { display: grid; background: var(--th-panel, #14151a); border-radius: 10px; padding: 5px 8px; }
 .cgln span { font-size: 10px; opacity: .6; }.cgln b { font-size: 17px; color: #ff8a2a; font-variant-numeric: tabular-nums; }
 .cgcode { margin: 0; max-height: 46vh; overflow: auto; padding: 10px; border-radius: 10px; background: #050608; color: #d6e2ee; font: 11.5px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre !important; overflow-wrap: normal !important; word-break: normal !important; }
 .cgwait { opacity: .6; }.cgcur { display: inline-block; width: 7px; height: 13px; background: #ff8a2a; vertical-align: -2px; animation: cgb 1s steps(2) infinite; }
@@ -789,9 +789,9 @@ html:root body .pmgen input.gnr:focus-visible { outline: none; } html:root body 
 .dbg .dbgst.s-fault, .dbg .dbgst.s-failed, .dbg .dbgst.s-killed { color: var(--pm-er, #f87171); }
 .dbg .dbgst.s-finished { color: var(--pm-ok, #34d399); }
 .dbg .dbgnote { overflow-wrap: anywhere; }
-.dbg .dbgsrc { max-height: 46vh; min-height: 96px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--q-frame, var(--line)); border-radius: 12px; background: rgba(0,0,0,.45); font: var(--term-size, 12.5px)/1.5 ui-monospace, "JetBrains Mono", monospace; -webkit-user-select: none; user-select: none; }
+.dbg .dbgsrc { max-height: 46vh; min-height: 96px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--q-frame, var(--line)); border-radius: 12px; background: var(--th-sunk, rgba(0,0,0,.45)); font: var(--term-size, 12.5px)/1.5 ui-monospace, "JetBrains Mono", monospace; -webkit-user-select: none; user-select: none; }
 .dbg .dbgln { display: flex; min-width: max-content; cursor: pointer; }
-.dbg .dbgln i { flex: none; width: 4.2em; padding: 3px 8px 3px 4px; text-align: right; font-style: normal; color: var(--muted, #9aa3b5); position: sticky; left: 0; background: rgba(8,10,16,.96); }
+.dbg .dbgln i { flex: none; width: 4.2em; padding: 3px 8px 3px 4px; text-align: right; font-style: normal; color: var(--muted, #9aa3b5); position: sticky; left: 0; background: var(--th-panel, rgba(8,10,16,.96)); }
 .dbg .dbgln span { padding: 3px 12px 3px 8px; white-space: pre; }
 .dbg .dbgln.bp i { color: var(--pm-er, #f87171); font-weight: 700; }
 .dbg .dbgln.sel { outline: 1px solid var(--accent); outline-offset: -1px; }
@@ -809,7 +809,7 @@ html:root body .pmgen input.gnr:focus-visible { outline: none; } html:root body 
 .dbg .dbgeval { display: flex; flex-wrap: wrap; gap: 8px; }
 .dbg .dbgeval input { flex: 1 1 160px; }
 .dbg .dbgeval .ghost { width: auto; flex: 0 0 auto; }
-.dbg .dbgout { margin: 0; max-height: 34vh; overflow: auto; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.45); font: var(--term-size, 12px)/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dbg .dbgout { margin: 0; max-height: 34vh; overflow: auto; padding: 8px 10px; border-radius: 10px; background: var(--th-sunk, rgba(0,0,0,.45)); font: var(--term-size, 12px)/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dbg .dbgdoc, .dbg .dbgrep { min-width: 0; }
 .pmcard { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: var(--pm-tile); border: 1px solid var(--pm-edge); }
 .pmlbl { font-size: 16px; font-weight: 700; color: var(--fg); }
@@ -831,7 +831,7 @@ html:root body .pmgen input.gnr:focus-visible { outline: none; } html:root body 
 .pchead { margin: 0; font-weight: 650; } .pchead.ok { color: #34d399; } .pchead.bad { color: #fbbf24; }
 .pclist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; } .pclist li { display: flex; gap: 8px; align-items: baseline; } .pclist small { color: var(--muted); }
 .pcm { font-style: normal; font-weight: 700; width: 14px; flex: none; } .pcm.ok { color: #34d399; } .pcm.er { color: #f87171; } .pcm.un { color: var(--muted); }
-.ptail { margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.35); font-size: 11.5px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; max-height: 7.5em; overflow: auto; }
+.ptail { margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--th-sunk, rgba(0,0,0,.35)); font-size: 11.5px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; max-height: 7.5em; overflow: auto; }
 .planbar { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .planfix { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--muted); }
 details.pmcat { border-radius: 14px; background: var(--pm-tile); border: 1px solid var(--pm-edge); overflow: hidden; }
@@ -916,7 +916,7 @@ html:root body.console .termacts { flex-direction: row !important; flex-wrap: wr
 
 /* ---------- fixer sheet and library cards ---------- */
 .pmfcmd { display: block; font: 13px/1.45 ui-monospace, "JetBrains Mono", monospace; color: var(--accent); white-space: pre-wrap; overflow-wrap: anywhere; }
-.pmferr, .pmfscript { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.35); border: 1px solid var(--pm-edge); font: 12.5px/1.45 ui-monospace, "JetBrains Mono", monospace; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; }
+.pmferr, .pmfscript { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--th-sunk, rgba(0,0,0,.35)); border: 1px solid var(--pm-edge); font: 12.5px/1.45 ui-monospace, "JetBrains Mono", monospace; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; }
 .pmferr { color: color-mix(in srgb, var(--pm-er) 70%, var(--fg)); }
 .pmkc { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; background: var(--pm-solid); border: 1px solid var(--pm-edge); }
 .pmkch { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -931,7 +931,7 @@ html:root body.console .termacts { flex-direction: row !important; flex-wrap: wr
 .pmks { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; line-height: 1.45; color: var(--fg); }
 .pmkc code, .pmks code { font: 12.5px ui-monospace, monospace; padding: 1px 5px; border-radius: 6px; background: rgba(255,255,255,.07); overflow-wrap: anywhere; }
 .pmkcmds { display: flex; flex-direction: column; gap: 6px; }
-.pmkcmd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 6px 6px 10px; border-radius: 12px; background: rgba(0,0,0,.3); }
+.pmkcmd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 6px 6px 10px; border-radius: 12px; background: var(--th-sunk, rgba(0,0,0,.3)); }
 .pmkcmd code { background: none !important; padding: 0 !important; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pmrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .pmrow > button { flex: 1 1 160px; }
@@ -1220,7 +1220,7 @@ body.v16con .win > .wintop { display: none !important; }
 /* --- autofix card --- */
 .v16fix { width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--accent, #3b9eff); background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.015)); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 6px 14px rgba(0,0,0,.4); }
 .v16why { font-size: 12.5px; line-height: 1.4; margin-bottom: 6px; }
-.v16cmd { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: #02060c; color: var(--accent2, #bae0ff); font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 64px; overflow: auto; border: 1px solid rgba(255,255,255,.07); }
+.v16cmd { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: var(--th-panel, #02060c); color: var(--accent2, #bae0ff); font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 64px; overflow: auto; border: 1px solid rgba(255,255,255,.07); }
 .v16btns { display: flex; gap: 8px; flex-wrap: wrap; } .v16btns .btn, .v16btns .ghost { width: auto; height: 40px; min-height: 40px; padding: 0 14px; }
 
 /* --- keyboard: the fallback inset keeps the dock above the keyboard when the native hook did not fire --- */

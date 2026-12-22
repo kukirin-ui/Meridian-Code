@@ -42,6 +42,10 @@
   function lum(c) { return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce(function (a, v, i) { return a + v * [0.2126, 0.7152, 0.0722][i]; }, 0); }
   function contrast(a, b) { if (!hex(a) || !hex(b)) return 0; var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
   function mix(a, b, t) { var p = rgb(a), q = rgb(b); return "#" + p.map(function (v, i) { return ("0" + Math.round(v + (q[i] - v) * t).toString(16)).slice(-2); }).join(""); }
+  function legible(c, toward, grounds) {   /* c, moved toward another colour until it reads on every ground */
+    for (var k = 0; k <= 10; k++) { var m = mix(c, toward, k / 10); if (grounds.every(function (g) { return !g || contrast(m, g) >= 4.5; })) return m; }
+    return toward;
+  }
   function ink(c) { return lum(c) > 0.4 ? "#04120e" : "#ffffff"; }
   /* ---------------------------------------------------------------- one colour -> a whole palette (OKLCH, Meridian's own) */
   function lin(v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
@@ -101,6 +105,10 @@
     var bb = { kind: one(b.kind, ENUM.kind), c1: hex(b.c1) || undefined, c2: hex(b.c2) || undefined, c3: hex(b.c3) || undefined, intensity: num(b.intensity, 0, 1), speed: num(b.speed, 0, 2), gyro: num(b.gyro, 0, 1), grain: typeof b.grain === "boolean" ? b.grain : undefined };
     if (!apps && !bb.kind) bb = {};   /* the suite's background needs a kind; an app's change may set only a colour */
     [["shape", ss], ["type", tt], ["glass", gg], ["fx", ff], ["icons", ii], ["bg", bb]].forEach(function (p) { var x = {}; Object.keys(p[1]).forEach(function (k) { if (p[1][k] !== undefined) x[k] = p[1][k]; }); if (Object.keys(x).length) t[p[0]] = x; });
+    /* a theme that brings its own background colour is that colour: without this the open-project palettes (Dracula, Nord …
+       18 of them) recoloured the windows and left Meridian's picture behind them. Meridian's scene stays when a theme asks
+       for it (bg.kind "meridian") and without a theme */
+    if (!apps && !t.bg && cc.bg) t.bg = { kind: "solid" };
     if (o.space) t.space = one(o.space, ENUM.space);
     if (!apps && o.frame && one(o.frame, ENUM.frame)) t.frame = o.frame;   /* the family frame (meridian-frame.js): uefi, or the pages' classic look */
     if (!apps && hex(o.seed)) t.seed = hex(o.seed);
@@ -140,24 +148,29 @@
     if (acc) V.push("--mfx-a:" + acc, "--accent:" + acc, "--x-a:" + acc, "--acc:" + acc, "--th-accent:" + acc, "--th-ink:" + ink(acc));
     if (hex(c.accent2)) V.push("--th-accent2:" + hex(c.accent2));
     if (hex(c.text)) V.push("--q-text:" + hex(c.text), "--th-text:" + hex(c.text));
-    if (hex(c.muted)) V.push("--q-mut:" + hex(c.muted), "--th-muted:" + hex(c.muted));
+    /* the quiet text of some palettes (Dracula's, Solarized's) is made for code comments: it goes toward the theme's own text
+       colour until it reads on the theme's windows (4.5:1, WCAG AA) */
+    var mu = hex(c.muted) && bg ? legible(hex(c.muted), hex(c.text) || ink(bg), [bg, sur]) : hex(c.muted);
+    if (mu) V.push("--q-mut:" + mu, "--th-muted:" + mu);
     if (bg) V.push("--mfx-base:" + bg, "--th-bg:" + bg);
     /* each app's own colour names: Gaming and NullCloud (--bg, --fg, --plate…), Parallel (--pm-*), Chat (--x-*) */
-    var tx = hex(c.text), mu = hex(c.muted);
+    var tx = hex(c.text);
     if (bg) V.push("--bg:" + bg, "--header:" + hexA(bg, 0.96), "--x-bg:" + bg);
     if (tx) V.push("--fg:" + tx, "--icon:" + tx, "--x-fg:" + tx, "--line:" + hexA(tx, 0.12), "--x-line:" + hexA(tx, 0.12), "--x-b:" + hexA(tx, 0.1), "--pm-tile:" + hexA(tx, 0.045), "--pm-edge:" + hexA(tx, 0.1));
     if (mu) V.push("--muted:" + mu, "--x-mut:" + mu);
     if (sur) V.push("--plate:" + sur, "--card:" + sur, "--win:" + sur, "--field:" + (bg ? mix(sur, bg, 0.5) : sur), "--pm-solid:" + sur, "--x-glass:" + hexA(sur, 0.72), "--x-glass2:" + hexA(sur, 0.94));
+    if (bg && sur) V.push("--th-panel:" + hexA(mix(bg, sur, 0.35), 0.94));   /* the family frame's windows (meridian-frame.css) */
     if (hex(c.ok)) V.push("--pm-ok:" + hex(c.ok)); if (hex(c.warn)) V.push("--pm-warn:" + hex(c.warn)); if (hex(c.bad)) V.push("--pm-er:" + hex(c.bad));
     /* a light theme: the family's glass, edges and text shadow in their light form */
-    if (bg && (t.mode === "light" || lum(bg) > 0.4)) V.push("--q-ink:0 1px 2px rgba(255,255,255,.6)", "--q-edge:rgba(20,24,40,.09)", "--q-edge2:rgba(20,24,40,.17)", "--q-shine:rgba(255,255,255,.7)", "--g-edge:rgba(20,24,40,.12)", "--g-hi:rgba(255,255,255,.9)", "--g-shadow:0 28px 70px -28px rgba(20,24,40,.35)", "--g-scrim:rgba(20,24,40,.22)", "--g-inner:rgba(20,24,40,.04)");
+    if (bg && (t.mode === "light" || lum(bg) > 0.4)) V.push("--q-ink:0 1px 2px rgba(255,255,255,.6)", "--q-edge:rgba(20,24,40,.09)", "--q-edge2:rgba(20,24,40,.17)", "--q-shine:rgba(255,255,255,.7)", "--g-edge:rgba(20,24,40,.12)", "--g-hi:rgba(255,255,255,.9)", "--g-shadow:0 28px 70px -28px rgba(20,24,40,.35)", "--g-scrim:rgba(20,24,40,.22)", "--g-inner:rgba(20,24,40,.04)",
+      "--th-sunk:rgba(20,24,40,.08)", "--th-glow:none", "--mf-face:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0) 55%)", "--mf-lift:0 1px 2px rgba(20,24,40,.16),0 8px 18px -12px rgba(20,24,40,.35)",
+      "--mf-lift-hi:0 1px 3px rgba(20,24,40,.2),0 12px 24px -12px rgba(20,24,40,.4)", "--mf-press:inset 0 1px 3px rgba(20,24,40,.2)");
     ["ok", "warn", "bad"].forEach(function (k) { if (hex(c[k])) V.push("--th-" + k + ":" + hex(c[k])); });
     if (s.radius != null) V.push("--g-r:" + (+s.radius) + "px", "--g-r-chip:" + Math.round(+s.radius * 0.75) + "px", "--th-r:" + (+s.radius) + "px");
     if (g.blur != null) V.push("--g-blur:blur(" + (+g.blur) + "px) saturate(1.5)");
     if (sur && (g.alpha != null || c.surface)) { var a = g.alpha != null ? +g.alpha : 0.55; V.push("--g-fill:linear-gradient(180deg," + hexA(sur, a * 0.85) + "," + hexA(bg || sur, a) + ")"); }
     if (V.length) L.push("html.mth,html.mth:root,html.mth.mfx-q:root{" + V.map(function (v) { return v + "!important"; }).join(";") + "}");
     if (hex(c.text)) L.push("html.mth.mth:root body{color:var(--th-text)!important}");
-    if (NAME !== "core" && bg && t.bg && t.bg.kind === "solid") L.push("html.mth,html.mth body{background:" + bg + "!important}");
     /* shapes */
     if (s.radius != null) L.push(P + ":is(" + CARDS + "){border-radius:" + (+s.radius) + "px!important}");
     if (s.buttons === "pill") L.push(P + ":is(" + BTNS + "){border-radius:999px!important;clip-path:none!important}");
@@ -177,8 +190,14 @@
     /* icons: stroke for every line icon; duotone for the navigation */
     if (ic.stroke) L.push("html.mth svg:not(.mth-fill) :is(path,line,polyline,polygon,circle,rect,ellipse){stroke-width:" + (+ic.stroke) + "!important}");
     if (ic.duo) L.push("html.mth nav svg:not(.mth-fill) :is(rect,circle,polygon){fill:color-mix(in srgb,var(--th-accent," + (acc || "#48d8ff") + ") 22%,transparent)!important}");
-    /* a background of the theme's own: Meridian's scene steps aside */
-    if (NAME !== "core" && t.bg && t.bg.kind && t.bg.kind !== "meridian") L.push("html.mth #mfx-gl,html.mth #mfx-field{display:none!important}html.mth,html.mth body{background:" + (bg || "#000") + "!important}");
+    /* a ground of the theme's own: the theme's colour lies on the root, everything over it is see-through, and Meridian's scene,
+       its veil and Chat's own backdrop step aside. The class is repeated because each app's page and the glass layer
+       (mfx-design.js, meridian-fx.js) set the same grounds with !important; weaker than them, the theme's colour never
+       reached the screen */
+    if (NAME !== "core" && t.bg && t.bg.kind && t.bg.kind !== "meridian") {
+      var G = "html.mth.mth.mth.mth";
+      L.push(G + " :is(#mfx-gl,#mfx-field,#mfx-veil,#xbg){display:none!important}" + G + "{background:" + (bg || "#000") + "!important}" + G + " body{background:transparent!important}");
+    }
     if (t.fx) L.push(fxCss(t.fx, acc));
     return L.join("\n");
   }

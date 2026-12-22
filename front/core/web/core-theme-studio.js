@@ -40,9 +40,13 @@
     var o = target(st), ks = path.split(".");
     for (var i = 0; i < ks.length - 1; i++) { o[ks[i]] = o[ks[i]] || {}; o = o[ks[i]]; }
     if (v === "" || v == null) delete o[ks[ks.length - 1]]; else o[ks[ks.length - 1]] = v;
+    if (path === "colors.bg" && v) ownGround(o);
     var d = st.draft;
     if (d.credit && path.indexOf("colors.") === 0 && !/ \(changed\)$/.test(d.name || "")) d.name = (d.name || "Custom") + " (changed)";
   }
+
+  /* a background colour chosen here is seen: Meridian's picture steps aside for it (Background brings it back) */
+  function ownGround(o) { if (!o.bg || !o.bg.kind || o.bg.kind === "meridian") o.bg = { kind: "solid" }; }
 
   /* ---------------------------------------------------------------- the parts */
   function seg(st, path, opts, def) {
@@ -197,14 +201,14 @@
     if (has("data-ts-set")) { var v = JSON.parse(a("data-ts-v")); set(st, a("data-ts-set"), v === "" ? null : v); return true; }
     if (has("data-ts-clear")) { set(st, a("data-ts-clear"), null); return true; }
     if (has("data-ts-fix")) { set(st, "colors." + a("data-ts-fix"), a("data-ts-to")); return true; }
-    if (has("data-look")) { var x = looks()[Number(a("data-look"))]; if (!x) return false; st.draft = JSON.parse(JSON.stringify(x.t)); st.msg = ""; return true; }
+    if (has("data-look")) { var x = looks()[Number(a("data-look"))]; if (!x) return false; st.draft = JSON.parse(JSON.stringify(x.t)); if (!st.draft.meridian && !st.draft.bg) ownGround(st.draft); st.msg = ""; return true; }
     var D = W.document;
     switch (a("data-ts")) {
       case "seed": {
         var sv = D && D.querySelector ? D.querySelector("[data-ts-seedcol]") : null, made = sv && T() ? T().fromSeed(sv.value, st.seedMode || "dark") : null;
         if (!made) { st.msg = "The theme engine is not loaded."; return false; }
         var d = st.draft; delete d.meridian; delete d.credit; d.name = made.name; d.mode = made.mode; d.seed = made.seed; d.colors = made.colors;
-        if (!d.bg) d.bg = { kind: "meridian" };
+        ownGround(d);
         st.msg = "Palette made from " + made.seed + ". Change any colour below."; return true;
       }
       /* J10 the palette from the wallpaper's accent (Core: wallpaper.colour), made like any one-colour palette, staged until Save */
@@ -214,7 +218,7 @@
         var mw = T() ? T().fromSeed(wc.hex, st.seedMode || "dark") : null;
         if (!mw) { st.msg = "The theme engine is not loaded."; return false; }
         var dw = st.draft; delete dw.meridian; delete dw.credit; dw.name = "Wallpaper"; dw.mode = mw.mode; dw.seed = mw.seed; dw.colors = mw.colors;
-        if (!dw.bg) dw.bg = { kind: "meridian" };
+        ownGround(dw);
         st.msg = "Palette made from your wallpaper's colour " + wc.hex + ". Save to use it; Reset brings Meridian back."; return true;
       }
       case "reset": st.draft = { name: "Meridian", meridian: true }; st.msg = ""; return true;
