@@ -40,7 +40,8 @@ addEventListener("error", function (e) { var B = window.MeridianBoot; if (B.stat
   --frame-r:16px; --ease:cubic-bezier(.22,.61,.36,1); --cutout:0px; --ui:1;
 }
 html[data-theme="dark"]{ --bg:#101218; --plate:#16181e; --field:#1c1f27; }
-html[data-theme="light"]{ --bg:#f4f1ea; --fg:#16140f; --muted:#3d3830; --plate:#fffaf3; --field:#fff; --line:rgba(22,20,15,.28); --btnfg:#fff; }
+html[data-theme="light"]{ --bg:#f3f2f6; --fg:#151826; --muted:#4b4766; --plate:#f7f4fd; --win:#f7f4fd; --card:#ffffff; --field:#ffffff; --header:rgba(244,241,250,.97); --navbg:rgba(244,241,250,.97); --line:rgba(36,28,72,.18); --accent:#5b38d6; --accent2:#4427a8; --accent-border:rgba(91,56,214,.48); --accent-strong:rgba(91,56,214,.72); --accent-glow:rgba(91,56,214,.18); --btnfg:#ffffff; --ok:#0f6b3e; --bad:#b91c1c; --icon:#1b1530; --in:#f3f2f6; --in2:#ecebf1; color-scheme:light; }
+@media (prefers-color-scheme: light){ html[data-theme="system"]{ --bg:#f3f2f6; --fg:#151826; --muted:#4b4766; --plate:#f7f4fd; --win:#f7f4fd; --card:#ffffff; --field:#ffffff; --header:rgba(244,241,250,.97); --navbg:rgba(244,241,250,.97); --line:rgba(36,28,72,.18); --accent:#5b38d6; --accent2:#4427a8; --accent-border:rgba(91,56,214,.48); --accent-strong:rgba(91,56,214,.72); --accent-glow:rgba(91,56,214,.18); --btnfg:#ffffff; --ok:#0f6b3e; --bad:#b91c1c; --icon:#1b1530; --in:#f3f2f6; --in2:#ecebf1; color-scheme:light; } }
 *{box-sizing:border-box}
 html{font-size:calc(16px * var(--ui, 1))}
 body{margin:0;background:var(--bg);color:var(--fg);font:1rem/1.5 system-ui,sans-serif;height:100dvh;overflow:hidden}
@@ -49,14 +50,14 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;bac
   linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
   background-size:28px 28px}
 #app{height:100dvh;display:flex;flex-direction:column;padding:calc(8px + var(--cutout)) 10px 0;position:relative;z-index:1}
-.ghost{background:#101114;border:1px solid var(--line);color:#F7F4EE;border-radius:14px;min-height:44px;padding:0 12px;font-weight:600}
+.ghost{background:var(--plate);border:1px solid var(--line);color:var(--fg);border-radius:14px;min-height:44px;padding:0 12px;font-weight:600}
 .field{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--fg);padding:10px 12px;margin:6px 0 12px;font:inherit;overflow-wrap:anywhere}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:#fff;font-size:.8rem}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--fg);font-size:.8rem}
 .hidden{display:none!important}
 .seats{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
 .seats button{min-height:36px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg)}
-.seats button.on{border-color:#fff;color:#fff}
-.toast{position:fixed;bottom:calc(76px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:50;background:#101114;max-width:calc(100% - 32px)}
+.seats button.on{border-color:var(--accent);color:var(--fg)}
+.toast{position:fixed;bottom:calc(76px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:50;background:var(--header,var(--plate));color:var(--fg);max-width:calc(100% - 32px)}
 
 @media (orientation: landscape) and (max-height: 600px) {
   #app{padding-top:4px}
@@ -242,12 +243,18 @@ html[data-family="chat"] {
   --line: rgba(196,181,253,.20); --plate: #0B0A12; --field: #12101C; --muted: #A9A4C0;
 }
 html[data-family="chat"][data-theme="dark"] { --bg: #0E0C18; --win: #141222; --plate: #141222; --field: #1A1730; --header: rgba(14,12,24,.96); }
-html[data-family="chat"][data-theme="light"] { --accent: #6D4AE8; --accent2: #4C2FB8; --accent-border: rgba(109,74,232,.5); --accent-strong: rgba(109,74,232,.75); --accent-glow: rgba(109,74,232,.2); --btnfg: #fff; --header: rgba(244,241,250,.97); --win: #F7F4FD; --plate: #F7F4FD; --field: #fff; --icon: #1B1530; --line: rgba(60,40,120,.18); --muted: #5A5278; }
+html[data-family="chat"][data-theme="light"] { --bg: #f3f2f6; --fg: #151826; --accent: #5b38d6; --accent2: #4427a8; --accent-border: rgba(91,56,214,.48); --accent-strong: rgba(91,56,214,.72); --accent-glow: rgba(91,56,214,.18); --btnfg: #ffffff; --header: rgba(244,241,250,.97); --navbg: rgba(244,241,250,.97); --win: #f7f4fd; --plate: #f7f4fd; --card: #ffffff; --field: #ffffff; --icon: #1b1530; --line: rgba(36,28,72,.18); --muted: #4b4766; --ok: #0f6b3e; --bad: #b91c1c; --in: #f3f2f6; --in2: #ecebf1; }
+html[data-family="chat"][data-theme="light"]:not(.mth):root body nav[aria-label="Main"] button.on { background: #4427a8 !important; color: #ffffff !important; }
+@media (prefers-color-scheme: light) { html[data-family="chat"][data-theme="system"]:not(.mth):root body nav[aria-label="Main"] button.on { background: #4427a8 !important; color: #ffffff !important; } }
+html[data-family="chat"][data-theme="light"]:not(.mth) { --mf-bg: #f3f2f6; --mf-panel: #f7f4fd; --mf-mut: #4b4766; --mf-a: #5b38d6; --mf-b: #0369a1; --mf-line: rgba(91,56,214,.22); --mf-line2: rgba(91,56,214,.40); --mf-face: linear-gradient(180deg, rgba(255,255,255,.78), rgba(244,241,250,.92)); }
+@media (prefers-color-scheme: light) {
+  html[data-family="chat"][data-theme="system"] { --bg: #f3f2f6; --fg: #151826; --accent: #5b38d6; --accent2: #4427a8; --accent-border: rgba(91,56,214,.48); --accent-strong: rgba(91,56,214,.72); --accent-glow: rgba(91,56,214,.18); --btnfg: #ffffff; --header: rgba(244,241,250,.97); --navbg: rgba(244,241,250,.97); --win: #f7f4fd; --plate: #f7f4fd; --card: #ffffff; --field: #ffffff; --icon: #1b1530; --line: rgba(36,28,72,.18); --muted: #4b4766; --ok: #0f6b3e; --bad: #b91c1c; --in: #f3f2f6; --in2: #ecebf1; }
+  html[data-family="chat"][data-theme="system"]:not(.mth) { --mf-bg: #f3f2f6; --mf-panel: #f7f4fd; --mf-mut: #4b4766; --mf-a: #5b38d6; --mf-b: #0369a1; --mf-line: rgba(91,56,214,.22); --mf-line2: rgba(91,56,214,.40); --mf-face: linear-gradient(180deg, rgba(255,255,255,.78), rgba(244,241,250,.92)); }
+}
 
 /* 2026-12-13 the background: a Termux-dark inside that is not one flat black, under the living aurora (meridian-fx.js
    draws it on #mfx-field, above this layer). No slit and no still edge: the family's living glow (meridian-nav.css) is the edge. */
 html[data-family="chat"] { --in: #0c0d11; --in2: #101217; }
-html[data-family="chat"][data-theme="light"] { --in: #f3f2f6; --in2: #ecebf1; }
 html[data-family="chat"] body::before, html[data-family="chat"] body::after { content: none; animation: none; }
 /* its own layer, so the family's rules for body::before never reach it; under the aurora */
 #xbg { position: fixed; inset: 0; z-index: -2; pointer-events: none; background: var(--in);
