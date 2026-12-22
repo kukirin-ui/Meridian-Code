@@ -4,7 +4,7 @@ Parallel's Coder page. Write new is Code on request (fixer/code), moved here fro
 block hands its card in (window.coderCodeCard) and keeps painting and binding it. Work on a project is an agent that
 changes a project folder in Termux the way a coding agent does.
 
-- Kind: service · state: built · after: - · web after: bus/ports, fixer/sandbox, kernel/clock, kernel/page, library/learn-gate, library/search, media/diagram, phone/termux-jobs
+- Kind: service · state: built · after: - · web after: bus/ports, fixer/sandbox, kernel/clock, kernel/page, media/diagram, phone/termux-jobs, library/search
 
 ## How a run goes
 

@@ -12,10 +12,9 @@
   "fixer/sandbox",
   "kernel/clock",
   "kernel/page",
-  "library/learn-gate",
-  "library/search",
   "media/diagram",
-  "phone/termux-jobs"
+  "phone/termux-jobs",
+  "library/search"
  ],
  "runs": "on-demand",
  "every_min": 0,

@@ -146,7 +146,7 @@ public class FamilyDataProvider extends ContentProvider {
         if ("take".equals(method)) {
             if (k == null || k.length() == 0) d.delete("data", "ns=?", new String[] { ns });
             else d.delete("data", "ns=? AND k=?", new String[] { ns, k });
-            out.putBoolean("ok", true); notifyNs(ctx, ns); return out;
+            out.putBoolean("ok", true); notifyNs(ctx, ns); if (name.startsWith(PortRules.ASK_PORT)) AskLine.ring(); return out;
         }
         long seq;
         d.beginTransaction();
@@ -167,6 +167,7 @@ public class FamilyDataProvider extends ContentProvider {
             d.setTransactionSuccessful();
         } finally { d.endTransaction(); }
         out.putBoolean("ok", true); out.putString("seq", String.valueOf(seq)); notifyNs(ctx, ns);
+        if (name.startsWith(PortRules.ASK_PORT)) { AskLine.ring(); return out; }   /* an ask wakes no app */
         Events e = events;
         if (e != null) {
             try { if ("send".equals(method)) e.sent(ctx, name, app, v); else if ("pub".equals(method)) e.published(ctx, name, app); }

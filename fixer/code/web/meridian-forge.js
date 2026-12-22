@@ -5,8 +5,8 @@
      spec          what is asked: product kind, language (chosen from what is installed and what worked before), size,
                    requirements and acceptance criteria. A model drafts the spec when one is free; without one the kind's
                    own template is used. Offensive tools are refused here: the Forge builds defensive security only.
-     knowledge     what the suite knows: Core's Mind (proven fixes, lessons of what failed, learned cards, sources), each
-                   with its trust label, scoped to this phone; lessons are passed on as "avoid".
+     knowledge     what the suite knows (knowledge.find: the library, learned cards, lessons of what failed), each with how far
+                   it was tested; lessons are passed on as "avoid".
      system        what this phone can do now: the language's toolchain in Termux (versions), Core's Survival Mode, free
                    memory, which model slots are up (Chat's main 8080, helper 8081, judge 8082). A missing toolchain stops
                    the line with the exact install command: installing is the owner's step.
@@ -104,13 +104,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
     if (e && e.judge && e.judge.url) out.push({ id: "judge", job: "judge", url: e.judge.url, name: e.judge.name || "judge" });
     return out;
   }
-  function outcome(stage, ctx, reward, evidence) {
-    var M = MM(); if (!M || typeof M.outcome !== "function") return { ok: false, why: "no Core" };
-    try {
-      var r = M.outcome({ learner: "parallel", action: "forge:" + stage, ctx: String(ctx).slice(0, 64), reward: reward, evidence: String(evidence || "").slice(0, 200) });
-      return r || { ok: false, why: "Core did not answer" };
-    } catch (e) { return { ok: false, why: "Core did not answer" }; }
-  }
+  function askK(what, input, seconds) { return MeridianEngines.ask("knowledge", what, input, { from: "forge", seconds: seconds }); }
   function armMean(key) {
     var M = MM(), m = M && M.mirror ? M.mirror() : null, best = null;
     ((m && m.arms) || []).forEach(function (a) { if (String(a.key).indexOf(key) === 0) best = a; });
@@ -149,26 +143,29 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
 
   /* ---------------------------------------------------------------- knowledge */
 
-  /** searched with the request and with every requirement of the spec, so knowledge about each planned part is found */
-  function knowledge(prompt, kind, spec) {
-    var M = MM(), out = { text: "", used: [], byTrust: {} };
-    if (!M) return out;
-    var asks = [prompt + " " + kind.label].concat(((spec && spec.features) || []).slice(0, 12));
-    var lines = [], seen = {}, size = 0, budget = 6000;
-    function add(h, avoid) {
-      var id = h.id || h.card && h.card.id; if (!id || seen[id] || size > budget) return;
-      var c = h.card || h, trust = c.trust || "UNVERIFIED", scope = c.scope ? ": " + c.scope : "";
-      var line = (avoid ? "- AVOID (failed before) " : "- [" + trust + scope + "] ") + clip(c.title || id, 160) + ": " + clip(String(c.body || c.text || "").replace(/\s+/g, " "), 500);
-      seen[id] = 1; lines.push(line); size += line.length;
-      out.used.push({ id: id, title: c.title || id, trust: trust, kind: c.kind || "" });
-      out.byTrust[trust] = (out.byTrust[trust] || 0) + 1;
-    }
-    asks.forEach(function (a, i) {
-      try { (M.search(a, i ? 3 : 8) || []).forEach(function (h) { add(h, h.card && h.card.kind === "lesson"); }); } catch (e) { }
-      try { var q = M.query(a, { limit: i ? 3 : 8 }); if (q && q.ok) (q.hits || []).forEach(function (h) { add(h, h.kind === "lesson"); }); } catch (e) { }
+  /** asked with the request and with every requirement of the spec, so knowledge about each planned part is found; the lessons of
+   *  what failed come with it, as "avoid" */
+  function knowledge(prompt, kind, spec, lang) {
+    var out = { text: "", used: [], byTrust: {}, core: true }, asks = [prompt + " " + kind.label].concat(((spec && spec.features) || []).slice(0, 12)), parts = [], seen = {}, left = 6000;
+    return asks.reduce(function (p, a, n) {
+      return p.then(function () {
+        if (left < 300 || stopped) return null;
+        return askK("find", { q: a, task: true, app: "parallel", room: "small", chars: Math.min(left, n ? 900 : 2400), proven: n ? undefined : { lang: lang, error: { signature: a }, lessons: 6 } }, 5).then(function (r) {
+          var o = r.output; if (!o) { if (!n) out.core = false; return; }
+          var fresh = o.cards.filter(function (c) { return !seen[c.id]; });
+          (n ? [] : o.lessons).forEach(function (l) {
+            if (seen[l.id] || left < 300) return; seen[l.id] = 1; var t = "AVOID (failed before): " + clip(String(l.tried).replace(/\s+/g, " "), 300) + " for " + clip(l.error && l.error.signature, 160); parts.push(t); left -= t.length;
+            out.used.push({ id: l.id, title: clip(l.error && l.error.signature, 160), trust: "FAILED", kind: "lesson" }); out.byTrust.FAILED = (out.byTrust.FAILED || 0) + 1;
+          });
+          if (!fresh.length) return;   /* the same cards again: they are in the text already */
+          parts.push(o.text); left -= o.text.length;
+          fresh.forEach(function (c) { var tr = String(c.status || "unverified").toUpperCase(); seen[c.id] = 1; out.used.push({ id: c.id, title: c.title, trust: tr, kind: c.from }); out.byTrust[tr] = (out.byTrust[tr] || 0) + 1; });
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      if (parts.length) out.text = "What the Meridian suite already knows (each card says how far it was tested; AVOID = a change that failed before; leave out what does not fit):\n" + parts.join("\n\n");
+      return out;
     });
-    if (lines.length) out.text = "What the Meridian suite already knows (each line has its trust: VERIFIED tested here, OBSERVED measured, SOURCE from a document, INFERRED, UNVERIFIED; AVOID = a change that failed before; follow the higher ones):\n" + lines.join("\n");
-    return out;
   }
 
   /* ---------------------------------------------------------------- architecture review */
@@ -213,9 +210,11 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
 
   /* ---------------------------------------------------------------- the diagnosis panel */
 
-  function excerpt(files, err) {
-    var R = W.MeridianRepair, spots = [];
-    try { if (R && R.localize) spots = R.localize({ lang: "", files: files }, { text: err }).slice(0, 4); } catch (e) { spots = []; }
+  /* where the failure points: the Repair engine reads the error and the code, no model and no run (repair.diagnose) */
+  function excerpt(files, err, lang) {
+    return MeridianEngines.ask("repair", "diagnose", { files: files, error: err, lang: lang }, { from: "forge", seconds: 30 }).then(function (r) { return shown(files, (r.output && r.output.where || []).slice(0, 4)); });
+  }
+  function shown(files, spots) {
     var parts = spots.map(function (s) {
       var f = files.filter(function (x) { return x.path === s.file; })[0]; if (!f) return "";
       var L = String(f.text).split("\n"), a = Math.max(0, s.line - 6), b = Math.min(L.length, s.line + 5);
@@ -228,7 +227,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
   /** every free slot diagnoses on its own; hypotheses agree when they name the same file within 4 lines or share the cause */
   function panel(ctx, files, err) {
     var st = ctx.stage("diagnosis"), C = CG(), ss = seats();
-    var ex = excerpt(files, err);
+    return excerpt(files, err, ctx.report.lang).then(function (ex) {
     st.evidence.push("model-free localization: " + (ex.spots.length ? ex.spots.map(function (s) { return s.file + ":" + s.line; }).join(", ") : "no line named by the error"));
     if (!C || !C.askJob || !ss.length) { st.status = "warn"; st.detail = "no model slot is up: localization only"; ctx.emit(); return Promise.resolve({ agreed: null, all: [], spots: ex.spots }); }
     st.detail = ss.length + " slot" + (ss.length > 1 ? "s" : "") + " diagnosing independently"; ctx.emit();
@@ -249,6 +248,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
       st.evidence.push(good.length + " of " + all.length + " slots answered" + (agreed ? "; agreed: " + agreed.file + ":" + agreed.line + " (" + agreed.seats.join(" + ") + ")" : good.length > 1 ? "; they disagree" : ""));
       st.status = agreed ? "ok" : "warn"; ctx.emit();
       return { agreed: agreed, all: all, spots: ex.spots };
+    });
     });
   }
   function overlap(a, b) { var x = toks(a), y = toks(b); if (!x.length || !y.length) return 0; var n = x.filter(function (w) { return y.indexOf(w) >= 0; }).length; return n / Math.min(x.length, y.length); }
@@ -386,27 +386,26 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
 
   function learn(ctx, ok) {
     var st = ctx.stage("learn"), M = MM(), r = ctx.report, n = 0, kept = 0;
-    if (!M) { st.status = "skipped"; st.detail = "standalone: no Core to learn into"; ctx.emit(); return; }
-    var c = r.kind + ":" + r.lang;
+    if (!M) { st.status = "skipped"; st.detail = "standalone: no Core to learn into"; ctx.emit(); return Promise.resolve(); }
+    var c = r.kind + ":" + r.lang, told = [];
     r.stages.forEach(function (s) {
-      if (s.id === "learn") return;
-      if (s.status === "ok" || s.status === "warn" || s.status === "fail") {
-        var rec = outcome(s.id, c, s.status === "ok" ? 1 : s.status === "warn" ? 0.6 : 0, s.detail);
-        n++; if (rec && rec.ok) kept++;
-      }
+      if (s.id === "learn" || (s.status !== "ok" && s.status !== "warn" && s.status !== "fail")) return;
+      n++; told.push(askK("outcome", { action: "forge:" + s.id, ctx: c.slice(0, 64), reward: s.status === "ok" ? 1 : s.status === "warn" ? 0.6 : 0, evidence: String(s.detail || "").slice(0, 200) }).then(function (x) { if (x.state === "done") kept++; }));
     });
     if (ok && r.architecture && r.architecture.parts) {
       var body = "Kind: " + r.kind + ". Language: " + NAME[r.lang] + ". Built and proven by the Forge (" + (r.build ? r.build.rounds : "?") + " Sandbox rounds).\n"
         + "Parts in build order:\n" + r.architecture.parts.map(function (p) { return "- " + p.path + ": " + p.what; }).join("\n")
         + "\nRequirements: " + (ctx.spec.features || []).join("; ");
-      try { var put = M.put({ kind: "skill", title: "Forge recipe: " + r.kindLabel + " in " + NAME[r.lang], body: body, trust: "SOURCE" }); if (put && put.ok) st.evidence.push("recipe card " + put.id + (put.dup ? " (already known: " + put.dup + ")" : "")); } catch (e) { }
+      told.push(askK("keep", { note: { kind: "skill", title: "Forge recipe: " + r.kindLabel + " in " + NAME[r.lang], body: body, trust: "SOURCE" } }).then(function (k) { if (k.output) st.evidence.push("recipe card " + k.output.id + (k.output.merged ? " (already known)" : "")); }));
     }
-    try { var d = M.putDoc({ title: "Forge report: " + (ctx.spec.name || r.prompt), text: JSON.stringify(r, null, 1), trust: "SOURCE" }); if (d && d.ok) st.evidence.push("report kept in Core's Mind as " + d.id); } catch (e) { }
-    if (!n) { st.detail = "no finished stage to record"; st.status = "skipped"; }
-    else if (!kept) { st.detail = "Core did not take the " + n + " stage outcome" + (n === 1 ? "" : "s"); st.status = "warn"; }
-    else if (kept < n) { st.detail = kept + " of " + n + " stage outcomes kept. Core refused the rest."; st.status = "warn"; }
-    else { st.detail = n + " stage outcomes for the Learning Kernel"; st.status = "ok"; }
-    ctx.emit();
+    told.push(askK("keep", { doc: { title: "Forge report: " + (ctx.spec.name || r.prompt), text: JSON.stringify(r, null, 1), trust: "SOURCE" } }).then(function (k) { if (k.output) st.evidence.push("report kept in Core's Mind as " + k.output.id); }));
+    return Promise.all(told).then(function () {
+      if (!n) { st.detail = "no finished stage to record"; st.status = "skipped"; }
+      else if (!kept) { st.detail = "Core did not take the " + n + " stage outcome" + (n === 1 ? "" : "s"); st.status = "warn"; }
+      else if (kept < n) { st.detail = kept + " of " + n + " stage outcomes kept. Core refused the rest."; st.status = "warn"; }
+      else { st.detail = n + " stage outcomes for the Learning Kernel"; st.status = "ok"; }
+      ctx.emit();
+    });
   }
 
   /* ---------------------------------------------------------------- the line */
@@ -468,10 +467,11 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
         ctx.emit();
 
         /* knowledge */
-        var kn = ctx.stage("knowledge"), K = knowledge(prompt, kind, ctx.spec);
+        var kn = ctx.stage("knowledge"); ctx.emit();
+        return knowledge(prompt, kind, ctx.spec, lang).then(function (K) {
         report.knowledge = K;
-        kn.status = MM() ? "ok" : "skipped";
-        kn.detail = MM() ? K.used.length + " records from Core's Mind (" + (Object.keys(K.byTrust).map(function (t) { return K.byTrust[t] + " " + t.toLowerCase(); }).join(", ") || "none relevant yet") + ")" : "standalone: no Core";
+        kn.status = K.core ? "ok" : "skipped";
+        kn.detail = K.core ? K.used.length + " records from Core's Mind (" + (Object.keys(K.byTrust).map(function (t) { return K.byTrust[t] + " " + t.toLowerCase(); }).join(", ") || "none relevant yet") + ")" : "standalone: no Core";
         ctx.emit();
 
         /* system */
@@ -486,6 +486,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
           if (!via) { sy.status = "fail"; sy.detail = "writing a program needs a model: load one in Chat (it is shared through Core) or set up an online model in Chat"; ctx.emit(); return done(false, sy.detail); }
           sy.status = "ok"; sy.detail = NAME[lang] + " " + (tv[lang] || "") + " · Core " + h.state.toLowerCase() + " · " + (via === "online" ? "online model" : ss.length + " model slot" + (ss.length > 1 ? "s" : "")); ctx.emit();
           return buildLine(ctx, lang, size, via, K, null);
+        });
         });
       });
     }).then(function (rep) { return rep; }, function (e) { return done(false, "The Forge stopped on an error: " + (e && e.message || e)); });
@@ -531,8 +532,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
         report.clean = cl;
         report.security = security(ctx, lang, files);
         report.product = product(ctx, lang, files);
-        learn(ctx, res.ok);
-        return done(res.ok, res.ok ? (report.security.high ? "Built and proven, with " + report.security.high + " high security findings to fix before release." : "Built, proven, cleaned and reviewed.") : "Not proven: the last attempt is in the product for inspection, not for use.");
+        return learn(ctx, res.ok).then(function () { return done(res.ok, res.ok ? (report.security.high ? "Built and proven, with " + report.security.high + " high security findings to fix before release." : "Built, proven, cleaned and reviewed.") : "Not proven: the last attempt is in the product for inspection, not for use."); });
       });
     }
   }
@@ -616,8 +616,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
         if (s.status === "pending") s.status = "running";
         return s;
       } };
-      learn(ctx, !!builtOk);
-      return (report.stages || []).filter(function (x) { return x.id === "learn"; })[0];
+      return learn(ctx, !!builtOk).then(function () { return (report.stages || []).filter(function (x) { return x.id === "learn"; })[0]; });
     }
   };
 })(typeof window !== "undefined" ? window : globalThis);

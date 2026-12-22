@@ -1467,6 +1467,8 @@ if __name__ == "__main__":
     return W.btoa(u);   /* the page's own; node (the tests) has it too */
   }
   function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+  /* what a run proved goes to the library (knowledge.keep, with its trust rules) -> its answer { id, merged }, or null */
+  function kept(what) { return W.MeridianEngines.ask("knowledge", "keep", what, { from: "coder" }).then(function (r) { return r.output; }); }
   function pageEnv() {
     return {
       job: function (cmd, maxMs, cancelled) {
@@ -1518,10 +1520,10 @@ if __name__ == "__main__":
       outcome: function (o) { W.MeridianEngines.ask("knowledge", "outcome", o, { from: "coder" }); },
       /* the check's verdict on the model that did the run, for which model gets the next one */
       modelOutcome: function (o) { W.MeridianEngines.ask("models", "outcome", o, { from: "coder" }); },
-      learn: function (card) { try { return W.MeridianLearn && typeof W.MeridianLearn.save === "function" ? W.MeridianLearn.save(card) : null; } catch (e) { return null; } },
+      learn: function (card) { return kept({ card: card, evidence: card.evidence }); },
       /* the proven fix (wrong -> fixed, its test) on the shelf the Fixer, Code on request and the feed use: Core's Library,
          where Rust mines rules from proven fixes and the Fixer finds them (the learned card above is text for a model) */
-      fix: function (card) { var L = W.MeridianLibrary; if (!L || typeof L.put !== "function") return Promise.resolve(null); return Promise.resolve(L.put(card)).then(function (r) { return r && r.id ? r.id : null; }, function () { return null; }); },
+      fix: function (card, proof) { return kept({ fix: card, evidence: proof }).then(function (r) { return r && r.id || null; }); },
       change: function (before, after) { var R = W.MeridianPage && MeridianPage.need ? MeridianPage.need("repair") : null; return R && typeof R.change === "function" ? R.change(before, after) : null; }
     };
   }
@@ -2157,7 +2159,7 @@ var r = existed.length ? env.change(existed, after) : null;
         return env.fix({ kind: "fix", tier: "proven", lang: lang, error: { signature: sig, text: fail.slice(-1200) }, wrong: r.wrong.slice(0, 4000), fixed: r.fixed.slice(0, 4000),
           file: r.file, line: r.line, lines: r.lines, test: { cmd: test, hash: hash(test + "\n" + S.task) }, source: "coder", app: "parallel", at: new Date().toISOString(),
           icm: { intent: S.task.slice(0, 300), skills: lang, context: lang + "; the fault at " + r.file + ":" + r.line + "; " + proof.slice(0, 200),
-                 method: "rewrite " + r.file + " lines " + r.lines[0] + "-" + r.lines[1] + "; proven when " + test + " passes" } }).then(function (id) {
+                 method: "rewrite " + r.file + " lines " + r.lines[0] + "-" + r.lines[1] + "; proven when " + test + " passes" } }, proof).then(function (id) {
           S.fixId = id || "";
           say("card", id ? "Saved the fix to Core's Library " + id : "The fix was not saved to Core's Library (it did not answer)", id ? r.file + ":" + r.line + ", the change the Fixer's rules can learn from" : "", !!id);
           return id;
@@ -2197,9 +2199,12 @@ var r = existed.length ? env.change(existed, after) : null;
         var method = (S.summary ? S.summary + "\n\n" : "") + diffs + (reproOk ? "\n\nReproduction (" + S.repro.cmd + "), failed before, passes after:\n" + S.repro.text : "");
         var lr = env.learn({ title: S.task.replace(/\s+/g, " ").slice(0, 120), intent: S.task.slice(0, 600), method: method.slice(0, 6000),
           context: "coder", category: "code", from: "model", confirm: true, evidence: proof.slice(0, 200), review: S.review || "" });
-        S.card = lr && lr.card && lr.card.id ? lr.card.id : "";
-        say("card", S.card ? "Saved as a proven card " + S.card : "No card was saved (the card store did not answer)", S.card ? "After the change: " + proof + "." : "", !!S.card);
-        S.fixing = fixCard(proof, reproOk);
+        return Promise.resolve(lr).then(function (r) {   /* the run is over when its card is stored; the fix for the rules may follow */
+          S.card = r && (r.id || r.card && r.card.id) || "";
+          say("card", S.card ? "Saved as a proven card " + S.card : "No card was saved (the card store did not answer)", S.card ? "After the change: " + proof + "." : "", !!S.card);
+          S.fixing = fixCard(proof, reproOk);
+          say("end", note, "", status === "done"); return S;
+        });
       } else if (status === "done" && proven && S.cardsOff) say("card", "Proven; the caller keeps the card (the overnight feed, after its own Sandbox check)", "", true);
       else if (status === "done") say("card", "No card: " + (S.judgeTouched && S.judgeTouched.length ? "the check's own file changed (" + S.judgeTouched.join(", ") + "), so nothing independent proves the change" : !S.check && !reproOk ? "the project has no check and no reproduction passed, so nothing proves the change" : !S.turns.length ? "nothing was changed" : "the check did not pass"), "", true);
       say("end", note, "", status === "done"); return S;
@@ -2370,6 +2375,37 @@ var r = existed.length ? env.change(existed, after) : null;
   }
 
   var VERSION = hash(SCRIPT);
+  /* ---------- build.project: the Coder for another engine or, through Core, another app (MeridianEngines, meridian-page.js) ----------
+     in  { root, task, mode ("ask" | "edits" | "all"), keep (false: the caller stores what was proven) }
+     out { verdict "pass" (the project's check or the reproduction proved the change) | "fail" | "" (nothing could judge it),
+           status, endedIn, note, summary, changes, changed { file: diff }, check, review, card, evidence, used }
+     The run is the Coder page's own run, so the owner sees it there, with its Allow buttons, its Stop and its Undo, and in the
+     steps sheet. Who allows what does not change: every change waits for the owner, unless the project is a scratch copy of the
+     Sandbox's (~/meridian-sandbox/coder/, the overnight feed's), where "all" stands as it always did. A mode an asker names for
+     the owner's own folders counts only as far as the owner chose it on this page, and never for an ask of another app. */
+  var SCRATCH = /^~\/meridian-sandbox\/coder\/[A-Za-z0-9_-]{1,64}$/, FREE = { ask: 0, edits: 1, all: 2 };
+  function modeFor(i, far) {
+    var want = FREE.hasOwnProperty(i.mode) ? i.mode : "ask"; if (SCRATCH.test(String(i.root || ""))) return want;
+    return far ? "ask" : FREE[want] <= FREE[P.mode] ? want : P.mode;
+  }
+  function projectAsk(i, ctx) {
+    var scratch = SCRATCH.test(String(i.root || "")), root = String(i.root || "").trim(), task = String(i.task || "").trim();
+    if (!root || !task) throw new Error(!root ? "Name the project folder in Termux" : "Say what to do in the project");
+    if (!scratch && busy(P.s)) throw new Error("The Coder is working on " + P.s.state.root + " now. Wait for it to end, or stop it on the Coder page");
+    var s = W.MeridianCoder.session({ root: root, task: task, mode: modeFor(i, ctx.far), cards: i.keep === false ? false : undefined, onChange: scratch ? undefined : paint });
+    if (!scratch) { P.s = s; P.root = root; P.task = task; P.tab = "project"; paint(); }
+    if (ctx.signal) ctx.signal.addEventListener("abort", function () { s.stop(); });
+    return s.start().then(function (st) {
+      if (!scratch) paint();
+      if (st.status === "failed" && !st.turns.length && !st.steps) throw new Error(st.note);
+      var judged = st.lastCheck && !st.dirty ? st.lastCheck.ok : st.repro && st.repro.state === "passes" ? true : st.repro && st.repro.state === "fails" ? false : null;
+      var own = !(st.judgeTouched && st.judgeTouched.length), pass = st.status === "done" && judged === true && own;
+      return { verdict: pass ? "pass" : judged === false || st.status !== "done" ? "fail" : "", status: st.status, endedIn: st.endedIn, note: st.note, summary: st.summary || "", changes: st.turns.length, changed: st.changed, check: st.check || "", review: st.review || "", card: st.card || "",
+        evidence: judged === null ? "nothing could check it: the project has no check" : (st.lastCheck && !st.dirty ? "the project's check " + st.check : "the reproduction " + st.repro.cmd) + (judged ? " passes" : " fails"), used: st.read ? st.cardIds : [] };
+    });
+  }
+  if (W.MeridianEngines) W.MeridianEngines.answer("build", "project", projectAsk);
+
   /* a request routed here (Aurora's front door, through Parallel's page): the tab, and the task filled in; the owner starts it */
   function prefill(tab, text) {
     P.tab = tab === "new" ? "new" : "project"; if (text) P.task = String(text).slice(0, 8000); keep();

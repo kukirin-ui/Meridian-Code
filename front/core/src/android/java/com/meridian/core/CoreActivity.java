@@ -75,6 +75,10 @@ public class CoreActivity extends Activity {
 
     /* UI bridge jobs must never queue behind upkeep: keepSearch may wait up to four minutes for Termux. */
     private final ExecutorService work = lane("meridian-core-page");
+    /* an engine's ask can wait for another app for as long as its work takes: threads of its own, at most as many as the desk lets wait */
+    private final ExecutorService asks = new ThreadPoolExecutor(0, meridian.bus.ports.AskDesk.AT_ONCE, 30L, TimeUnit.SECONDS, new java.util.concurrent.SynchronousQueue<Runnable>(),
+        r -> { Thread t = new Thread(r, "meridian-core-asks"); t.setDaemon(true); return t; }, new ThreadPoolExecutor.AbortPolicy());
+    private static final java.util.Set<String> ASKS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final ExecutorService maintenance = lane("meridian-core-maintenance");
     /* Health aggregates ledger, Termux search, survival, and roster state; keep it off page-work. */
     private final ExecutorService healthState = lane("meridian-core-health-state");
@@ -325,6 +329,7 @@ public class CoreActivity extends Activity {
         if (PairNotify.listener == pairingListener) PairNotify.listener = null;
         pairingListener = null;
         work.shutdownNow();
+        asks.shutdownNow();
         maintenance.shutdownNow();
         healthState.shutdownNow();
         elevationState.shutdownNow();
@@ -443,6 +448,11 @@ public class CoreActivity extends Activity {
                 case "ports.stop": { int pt = a.optInt("port"); if (pt < 1024 || pt > 65535) return no("which port?"); return com.meridian.core.work.CorePorts.stop(c, pt); }
                 case "ports.result": return com.meridian.core.work.CorePorts.result(c, a.optString("id"));
                 /* Aurora's Turbo: every core, every layer on the GPU, the largest context the Fit allows; Core restarts her port */
+                case "ask.run": {   /* the same desk as the apps' (bus/ports AskDesk), with Core as the app that asks */
+                    final String ask = a.optString("id"); ASKS.add(ask);
+                    try { return com.meridian.core.data.AskLine.answer("core", a.optString("body"), () -> !ASKS.contains(ask) || closing()); } finally { ASKS.remove(ask); }
+                }
+                case "ask.stop": ASKS.remove(a.optString("id")); return "{\"ok\":true}";
                 case "turbo": return com.meridian.core.work.CorePorts.turbo(c, a.optString("job"), a.optBoolean("on"));
                 case "ports.fetch": { int pt = a.optInt("port"); if (pt < 1024 || pt > 65535) return no("which port?"); return com.meridian.core.work.CorePorts.fetch(c, pt); }
                 /* any model on any port, every change undoable from here (engine/port-preset change.sh, model-catalog models.sh) */
@@ -592,7 +602,7 @@ public class CoreActivity extends Activity {
 
     private boolean closing() { return isFinishing() || isDestroyed(); }
 
-    static boolean isLong(String m) { return "gov.state".equals(m) || "board.state".equals(m) || "mode.state".equals(m) || "mode.list".equals(m) || "mode.apply".equals(m) || "mode.restore".equals(m) || "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m) || "selftest.start".equals(m)
+    static boolean isLong(String m) { return "ask.run".equals(m) || "gov.state".equals(m) || "board.state".equals(m) || "mode.state".equals(m) || "mode.list".equals(m) || "mode.apply".equals(m) || "mode.restore".equals(m) || "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m) || "selftest.start".equals(m)
         || "termux.connect".equals(m) || "net.probe".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m) || "knowledge.state".equals(m) || "playbooks.state".equals(m) || "aurora.state".equals(m) || "roster".equals(m) || "knowledge.pack".equals(m); }
 
     private final class Bridge {
@@ -626,6 +636,7 @@ public class CoreActivity extends Activity {
             };
             try {
                 if ("setup.check".equals(method) || "setup.removeOld".equals(method)) setupState.execute(job);
+                else if ("ask.run".equals(method)) asks.execute(job);
                 else if ("ports.state".equals(method)) portState.execute(job);
                 else if ("health.state".equals(method)) healthState.execute(job);
                 else if ("elev.state".equals(method)) elevationState.execute(job);

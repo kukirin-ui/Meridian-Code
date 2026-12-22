@@ -13,6 +13,8 @@
   "fixer/program",
   "fixer/model-record",
   "fixer/checks",
+  "fixer/error-facts",
+  "fixer/evidence",
   "kernel/json",
   "kernel/rust",
   "care/pulse"

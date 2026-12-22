@@ -215,7 +215,7 @@
       r.status = r.proofs.ok >= 3 && !r.proofs.fail ? "proven" : r.proofs.ok ? "tested" : r.status;
       store(r);
       if (ok && kept && mind && r.status === "proven") {
-        try { MeridianMind.put({ kind: "skill", title: "Recipe: " + r.title, body: describe(r), trust: "SOURCE", tags: ["recipe", r.id] }); } catch (e) { }
+        W.MeridianEngines.ask("knowledge", "keep", { note: { kind: "skill", title: "Recipe: " + r.title, body: describe(r), trust: "SOURCE", tags: ["recipe", r.id] }, evidence: r.proofs.ok + " runs passed their post-test" }, { from: "recipes" });
       }
       if (!ok && !kept) why = ((why || "failed") + " Core did not keep that: " + (told.why || "no answer")).slice(0, 300);
       var reported = !!(ok && kept);

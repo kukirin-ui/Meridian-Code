@@ -291,11 +291,11 @@
     c.status = Object.keys(c.fixes).some(function (id) { return c.fixes[id].ok >= 3 && !c.fixes[id].fail; }) ? "proven" : "learned";
     l[k] = c; logPut(l);
     /* a fix that worked teaches the models too: an ICM learned card (Intent, Context, Method), improved instead of duplicated */
-    if (worked && window.MeridianLearn && BY[fixId]) {
+    if (worked && BY[fixId]) {
       var r = BY[fixId];
-      try { MeridianLearn.save({ title: "Phone fix: " + r.title, intent: (findings || []).join(" ").slice(0, 600) || r.intent, context: "Meridian Doctor, area " + area + ". Checked on this phone before and after.",
+      MeridianEngines.ask("knowledge", "keep", { evidence: "the check passed after the fix on this phone", card: { title: "Phone fix: " + r.title, intent: (findings || []).join(" ").slice(0, 600) || r.intent, context: "Meridian Doctor, area " + area + ". Checked on this phone before and after.",
         method: "Meridian Doctor recipe " + r.id + " (" + (r.via === "core" ? "through Meridian Core" : "in Termux") + "):\n" + (r.op ? opText(r.op) : r.script || r.title), sources: ["meridian-doctor:" + r.id],
-        category: "phone-fixes", grade: x.ok >= 3 && !x.fail ? "proven on this phone" : "worked on this phone", from: "doctor", keys: [area, r.id] }); } catch (e) {}
+        category: "phone-fixes", grade: x.ok >= 3 && !x.fail ? "proven on this phone" : "worked on this phone", from: "doctor", keys: [area, r.id] } }, { from: "doctor" });
     }
   }
   /* proven and learned fixes for the same problem first, failed-this-session fixes out */

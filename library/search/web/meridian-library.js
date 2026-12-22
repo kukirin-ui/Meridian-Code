@@ -191,6 +191,62 @@
     migrated = true;
   }
 
+  /* ---------- knowledge.keep: the one way something learned is stored (MeridianEngines, meridian-page.js) ----------
+     input  one of: fix (a card as above), lesson (what a model tried and the Sandbox refused), card (a learned card, meridian-learn.js),
+            note (a skill, a context or a source for Core's Mind), doc (a long text), episode (one piece of work and its result);
+            evidence: what ran and passed; cards: [{ id, version, from }] the knowledge the work was made with
+     output { verdict "kept" | "merged" | "waiting" (Core is away: it is sent later), id, merged, trust, evidence }
+     Nothing becomes proven here without a run: a proven fix names its test and what ran it, a confirmed card and an episode that
+     passed say what checked them; what an app may claim beyond that is still Core's to say (SOURCE at most in the Mind). Core
+     holds the same rule for an app without this file (library/fixes KeepRule). A refusal is a failed ask with the reason. */
+  var KINDS = ["fix", "lesson", "card", "note", "doc", "episode"];
+  function said(x) { return typeof x === "string" && !!x.trim(); }
+  function mayKeep(i) {
+    var k = KINDS.filter(function (x) { return i[x] && typeof i[x] === "object"; }), x = i[k[0]];
+    if (k.length !== 1) return { why: "say one thing to keep: a fix, a lesson, a card, a note, a doc or an episode" };
+    var why = "";
+    if (k[0] === "fix") { if ((!x.tier || x.tier === "proven") && !(said(i.evidence) && x.test && said(x.test.cmd))) why = "a proven fix names the test that passed and what ran it"; else if (!said(i.evidence)) why = "a fix says what checked it"; }
+    if (k[0] === "card" && x.confirm && !said(i.evidence)) why = "a confirmed card says what confirmed it";
+    if (k[0] === "episode" && Number(x.reward) >= 1 && !said(x.evidence)) why = "work that passed says what checked it";
+    return { kind: k[0], why: why };
+  }
+  /* the versions of the cards the work relied on, as "card:<id>": version (Core keeps a card's tools), so a change of a card can be
+     traced to the fixes made with it */
+  function toolsOf(cards) { var o = {}; (cards || []).slice(0, 24).forEach(function (u) { if (u && u.id && u.version) o[("card:" + u.id).slice(0, 64)] = String(u.version).slice(0, 64); }); return o; }
+  /* and MeridianRouter.recheck runs a proven program again when such a card changes: the card's version has to be in the list
+     it compares with (m-router-seen). A card already there stays as it is, it may be waiting for its recheck. A proven fix is
+     not listed: its text never changes under its id. */
+  var SEEN = "m-router-seen", SRC = { skill: "skill", learned: "learned", library: "recipe", recipe: "recipe" };
+  function watch(cards) {
+    try {
+      var s = JSON.parse(localStorage.getItem(SEEN) || "{}") || {}, n = 0;
+      (cards || []).forEach(function (c) { var src = c && SRC[c.from || c.src]; if (src && c.version && !s[c.id]) { s[c.id] = { v: c.version, src: src }; n++; } });
+      if (n) localStorage.setItem(SEEN, JSON.stringify(s));
+    } catch (e) { }
+  }
+  function keep(i) {
+    var m = mayKeep(i); if (m.why) throw new Error("Not kept: " + m.why + ".");
+    var M = W.MeridianMind, x = i[m.kind], ev = String(i.evidence || "");
+    function out(r) {
+      if (!r || r.ok === false) throw new Error("Not kept: " + String(r && r.why || "Meridian Core did not answer").replace(/\.$/, "") + ".");
+      if (!r.queued) watch(m.kind === "fix" || m.kind === "episode" ? i.cards : null);
+      return { verdict: r.queued ? "waiting" : r.merged || r.dup ? "merged" : "kept", id: r.id || "", merged: !!(r.merged || r.dup), trust: r.trust || "", evidence: ev || String(x.evidence || "") };
+    }
+    if (m.kind === "fix" || m.kind === "lesson") {
+      var c = Object.assign({}, x, { kind: m.kind }), more = toolsOf(i.cards);
+      if (m.kind === "fix") { c.tools = Object.assign({}, c.tools); Object.keys(more).forEach(function (k) { if (Object.keys(c.tools).length < 32) c.tools[k] = more[k]; }); }
+      return put(c).then(out);
+    }
+    if (m.kind === "card") {
+      var L = W.MeridianLearn, r = L && L.save ? L.save(i.evidence && !x.evidence ? Object.assign({}, x, { evidence: ev.slice(0, 200) }) : x) : null;
+      if (!r || !r.card) throw new Error("Not kept: a learned card needs a title and a method, and may hold no secret.");
+      return out({ id: r.card.id, merged: r.merged });
+    }
+    if (!M) throw new Error("Not kept: Meridian Core is needed.");
+    return out(m.kind === "episode" ? M.episode(x) : m.kind === "doc" ? M.putDoc(x) : M.put(x));
+  }
+  MeridianEngines.answer("knowledge", "keep", keep);
+
   /* the queue goes out when the app starts and whenever it comes back to the front (Core may have started meanwhile) */
   setTimeout(soon, 1500);
   try { document.addEventListener("visibilitychange", function () { if (!document.hidden) soon(); }); } catch (e) { }

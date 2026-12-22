@@ -291,6 +291,8 @@
     "fixer/program",
     "fixer/model-record",
     "fixer/checks",
+    "fixer/error-facts",
+    "fixer/evidence",
     "kernel/json",
     "kernel/rust",
     "care/pulse"
@@ -2913,6 +2915,14 @@
   [
    "core/fixer",
    "fixer/checks"
+  ],
+  [
+   "core/fixer",
+   "fixer/error-facts"
+  ],
+  [
+   "core/fixer",
+   "fixer/evidence"
   ],
   [
    "core/fixer",

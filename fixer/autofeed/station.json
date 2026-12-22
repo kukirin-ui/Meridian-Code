@@ -16,7 +16,6 @@
   "kernel/clock",
   "kernel/page",
   "library/mind",
-  "library/search",
   "library/tree-link"
  ],
  "runs": "on-demand",

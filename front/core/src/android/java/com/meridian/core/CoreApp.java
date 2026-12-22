@@ -103,6 +103,7 @@ public final class CoreApp extends Application {
             EngineApi.warm();
             com.meridian.core.engine.FindTuner.load(app);   /* the search's bars, as last measured on this phone */
         });                    /* engine.* */
+        step("CoreAsks", () -> CoreAsks.install(app));   /* the engines' asks between the apps (bus/ports AskDesk) */
         FamilyDataProvider.extend("mind.", (ctx, method, x, caller) -> MindApi.handle(app, method, x, caller));
 
         step("MirrorApi.install", () -> MirrorApi.install(app));

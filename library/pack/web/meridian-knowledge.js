@@ -128,13 +128,14 @@
      Chat, Aurora, the Coder, Media, the Fixer, NullCloud and the rescue ask here; none of them searches on its own.
      input  { q, task (true: it is about work for sure, an error for one), modelB (billions, 0 = unknown), room ("tiny" | "small" | "full"; else from modelB), app, brief, methods,
               learned (false = none), career (how many competencies, 0 = none), chars (at most so much text in all),
-              skills [ids] (these skill cards' working rules),
+              skills [ids] (these skill cards' working rules), lang (the skill card of that language: its types, interfaces and errors),
+              library (false = nothing from the pack), work (how many whole programs this phone proved for such a request, with slot),
               proven { lang, error { text, signature }, slice, max, cards, lessons } (the fixes the Sandbox proved for this error: max for the
               text; cards and lessons whole, for the fix templates),
               examples (how many tasks this phone did and verified, 0 = none; slot = that model slot's first). Without a q only what is named here is looked up. }
      output { text (what the model gets, "" when nothing fits), note (the NO CARD line, for a question about work only),
               used (ids: exactly what is in the text), cards [{ id, title, status, version, from: "proven" | "library" | "learned" | "skill" | "examples" | "career" }],
-              fixes, lessons (the whole cards asked for), verdict "found" | "nothing",
+              fixes, lessons, work (the whole cards and programs asked for), verdict "found" | "nothing",
               evidence { cards: "words" | "words and meaning" | "words, meaning and a second reading" (the reranker), why } }
      Croatian is searched as it is written (Core's word table); it waits for no translation. A message that asks for no work is
      searched by its words only: a card near in meaning alone would answer small talk with a repair.
@@ -171,13 +172,15 @@
     var timer, late = new Promise(function (resolve) { timer = setTimeout(function () { resolve({ hits: null, why: "the search by meaning took over " + seconds.toFixed(1) + " s" }); }, seconds * 1000); });
     return Promise.race([Promise.resolve(first).then(go).catch(function (e) { return { hits: null, why: String(e && e.message || e) }; }), late]).then(function (r) { clearTimeout(timer); return r; });
   }
+  var LANG_CARD = { python: "L-11", c: "L-12", cpp: "L-12", javascript: "L-13", typescript: "L-13", web: "L-13", rust: "L-14", go: "L-14", bash: "L-05", java: "L-25", kotlin: "L-25", lua: "L-10", ruby: "L-10" };
   function find(input, ctx) {
     var q = String(input.q || "").trim(), b = Number(input.modelB) || 0, room = ROOMS[input.room] ? input.room : b > 0 && b <= SMALL_B ? "small" : "full", R = ROOMS[room];
-    var P = input.proven && typeof input.proven === "object" ? input.proven : null, SK = Array.isArray(input.skills) ? input.skills : [], L = W.MeridianLibrary;
+    var P = input.proven && typeof input.proven === "object" ? input.proven : null, SK = Array.isArray(input.skills) ? input.skills.slice() : [], L = W.MeridianLibrary;
+    if (LANG_CARD[input.lang] && SK.indexOf(LANG_CARD[input.lang]) < 0) SK.push(LANG_CARD[input.lang]);
     if (!q && !P && !SK.length) return { verdict: "nothing", text: "", note: "", used: [], cards: [], evidence: { cards: "words", why: "no question" } };
     var task = !!q && (input.task === true || isTask(q)), s = Math.min(MEANING_S, ctx.left() - SPARE_S);
     return Promise.all([
-      task && s > 0.2 ? near(q, input.app || APP, s, ctx.signal) : { hits: null, why: task ? "no time for the search by meaning" : "" },
+      task && input.library !== false && s > 0.2 ? near(q, input.app || APP, s, ctx.signal) : { hits: null, why: task ? "no time for the search by meaning" : "" },
       P && L ? Promise.resolve(L.forError(P)).catch(function () { return null; }) : null
     ]).then(function (got) {
       var v = got[0], fx = got[1] || { fixes: [], lessons: [], picked: [] }, parts = [], used = [], cards = [], ML = W.MeridianLearn, C = W.MeridianCareer, M = W.MeridianMind, f = { text: "", used: [] }, x;
@@ -188,7 +191,7 @@
         list.forEach(function (c) { used.push(c.id); cards.push({ id: c.id, title: c.title || c.id, status: c.status || "", version: c.version || "", from: from }); });
       }
       fx.picked.forEach(function (c) { put(c.text, "proven", [{ id: c.id, title: c.title, status: "proven", version: versionOf(c.card.fixed) }]); });
-      if (q) {
+      if (q && input.library !== false) {
         var body = optOf({ app: input.app || APP, k: R.k || null, chars: R.chars || null, methods: input.methods == null ? R.methods : input.methods === true, brief: input.brief === true });
         body.op = v.hits ? "fused" : "formodel"; body.q = q; body.modelB = R.b || b; if (v.hits) body.vector = v.hits;
         f = answered(packAsk(body));
@@ -204,7 +207,7 @@
         if (c) put("--- SKILL " + id + " (" + c.title + ") ---\n" + rulesOf(c), "skill", [{ id: id, title: c.title, status: "skill", version: versionOf(c.body) }]);
       });
       if (M && q && input.examples > 0) try {
-        x = M.examples(q, { slot: input.slot || "", n: input.examples, chars: Math.min(1800, left - 2) });
+        x = M.examples(q, { slot: input.slot || "", n: input.examples, chars: Math.min(Number(input.chars) > 0 ? left : 1800, left - 2) });
         put(x.text, "examples", x.used.map(function (id) { return { id: id, title: "A task this phone did and verified", status: "verified" }; }));
       } catch (e) { }
       var HEAD = "Career Library: relevant professional competencies (source status retained; guidance only, never above a proven fix or the run's own evidence):\n";
@@ -212,7 +215,8 @@
         x = C.context(q, input.career, left === Infinity ? 0 : left - HEAD.length - 2);
         if (x && x.text) put(HEAD + x.text, "career", (x.hits || []).map(function (h) { return { id: h.id, title: h.title, status: h.trust }; }));
       } catch (e) { }
-      return { verdict: used.length || fx.fixes.length || fx.lessons.length ? "found" : "nothing", text: parts.join("\n\n"), note: !used.length && task ? (room === "tiny" ? f.text.slice(0, 300) : f.text) : "", used: used, cards: cards,
+      var work = []; if (M && q && input.work > 0) try { x = M.episodes({ q: q.slice(0, 1500), slot: input.slot || "" }); work = (x && x.ok ? x.rows || [] : []).filter(function (r) { return r && r.reply && (r.trust === "VERIFIED" || Number(r.reward) >= 1); }).slice(0, input.work); } catch (e) { }
+      return { work: work, verdict: used.length || fx.fixes.length || fx.lessons.length || work.length ? "found" : "nothing", text: parts.join("\n\n"), note: !used.length && task ? (room === "tiny" ? f.text.slice(0, 300) : f.text) : "", used: used, cards: cards,
         fixes: fx.fixes, lessons: fx.lessons,
         evidence: { cards: !v.hits ? "words" : v.hits.some(function (h) { return h.rerank !== undefined; }) ? "words, meaning and a second reading" : "words and meaning", why: v.why } };
     });

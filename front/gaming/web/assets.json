@@ -8,6 +8,7 @@
   "port.js": "bus/ports/web/port.js",
   "meridian-net.js": "phone/net-switch/web/meridian-net.js",
   "meridian-bus.js": "bus/ports/web/meridian-bus.js",
+  "meridian-secrets.js": "core/secrets/web/meridian-secrets.js",
   "meridian-watch.js": "front/shell/web/meridian-watch.js",
   "meridian-priv.js": "phone/elevation/web/meridian-priv.js",
   "mshell.js": "front/shell/web/mshell.js",

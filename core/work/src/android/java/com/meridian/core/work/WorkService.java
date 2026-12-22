@@ -64,6 +64,7 @@ import meridian.engine.router.Table;
  *           else is replaced. The record's route has the port and, when it did not start, why in one sentence
  *   ports   every model port: what runs there, its state, context, vision, speed (CorePorts.state); starts nothing
  *   sleep   stop one idle server ("job": a port) the owner lets sleep (PortStarts.mayStop)
+ *   ask     one engine's ask for another app's engine ("body"; bus/ports AskDesk): its reply is the job's text
  *   phone   the phone readings lease (PhoneReader)       lease   an app's task lease (Leases)
  *   watch   Gaming's game profiles (GameWatch)           cancel  stops job "id"
  * The service runs in the foreground (one notification) while anything runs, and stops itself when nothing is left.
@@ -154,6 +155,7 @@ public class WorkService extends Service {
         else if ("ports".equals(kind)) ports(app, id);
         else if ("sleep".equals(kind)) sleep(app, id, num(in, "job"));
         else if ("route".equals(kind)) route(app, verified, id, str(in, "job"), num(in, "pick"), "1".equals(str(in, "image")), num(in, "chars"));
+        else if ("ask".equals(kind)) ask(verified ? app : null, app, id, str(in, "body"));
         else if ("turbo".equals(kind)) turbo(app, id, str(in, "job"), in.getBooleanExtra("on", false));
         done();
         return continuation();
@@ -543,6 +545,19 @@ public class WorkService extends Service {
     private PendingIntent gatePi(String app, String id, String answer) {
         Intent i = new Intent(this, GateAction.class).putExtra("app", app).putExtra("id", id).putExtra("answer", answer);
         return PendingIntent.getBroadcast(this, TermuxRunner.REQ.getAndIncrement(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /* ---------------------------------------------------------------- an engine's ask, to the app that has the engine */
+    /** sender: the app Android named, or null when it named none (the desk refuses then); app: where the reply goes */
+    private void ask(final String sender, final String app, final String id, final String body) {
+        begin(app, id, label(app) + " asks another app");
+        put(this, app, id, "running", "ask", "", 0, "", 0);
+        go(app, id, () -> {
+            final long t0 = System.currentTimeMillis(); final String key = app + ":" + id;
+            String r = com.meridian.core.data.AskLine.answer(sender, body, () -> cancellationRequested(key) || self == null);
+            put(WorkService.this, app, id, cancellationRequested(key) ? "cancelled" : "done", "ask", r, 0, "", System.currentTimeMillis() - t0);
+            end(app, id);
+        });
     }
 
     /* ---------------------------------------------------------------- shell through Core's helper */

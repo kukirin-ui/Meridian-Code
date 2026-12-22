@@ -9928,7 +9928,8 @@ familyRunCheck();
     var CG = mod("MeridianCodegen"); if (!CG) return;
     CS.est = null; CS.busy = true; CS.res = null; CS.prog = "Asking the model…"; CS.stages = null; CS.live = null; CS.t0 = Date.now(); codePaint();
     var STEP = { write: "The model is writing", plan: "The model is splitting the program into parts", sandbox: "The Sandbox runs", fix: "The Fixer is fixing the failure", "fix-tests": "The Fixer makes the tests run" };
-    CG.write(C.prompt, { lang: C.lang, maxLines: codeSize(), via: viaNow(), engine: true, spec: C.spec, onLive: function (v) { CS.live = v; cgLivePaint(); }, onProgress: function (p) {
+    /* the Build engine writes it (build.program), as for every other asker; this page only shows how it goes */
+    MeridianEngines.ask("build", "program", { prompt: C.prompt, lang: C.lang, lines: codeSize(), via: viaNow(), spec: C.spec, onLive: function (v) { CS.live = v; cgLivePaint(); }, onProgress: function (p) {
       if (p.step === "result") return;
       if (p.step === "stage" || p.step === "stage-done") {   /* the engine's stage line, from the report it keeps */
         CS.stages = CS.stages || [];
@@ -9940,7 +9941,7 @@ familyRunCheck();
       }
       CS.prog = (STEP[p.step] || p.step) + (p.part ? " · " + p.part + (p.of ? " (" + (p.k + 1) + " of " + p.of + ")" : "") : "") + (p.round ? " · round " + p.round : "") + "…"; codeOut();
       if (CS.fam) famProgress(CS.prog);
-    } }).then(function (r) { CS.busy = false; CS.prog = ""; CS.res = r; codePaint(); if (CS.fam) famDone(r); }, function (e) { CS.busy = false; CS.prog = ""; CS.res = { ok: false, files: [], report: { note: String(e && e.message || e), failures: [String(e && e.message || e)] } }; codePaint(); if (CS.fam) famDone(CS.res); });
+    } }, { from: "parallel" }).then(function (a) { if (!a.output) throw new Error(a.why); return { ok: a.verdict === "pass", files: a.output.files, rounds: a.output.rounds, report: a.output.report }; }).then(function (r) { CS.busy = false; CS.prog = ""; CS.res = r; codePaint(); if (CS.fam) famDone(r); }, function (e) { CS.busy = false; CS.prog = ""; CS.res = { ok: false, files: [], report: { note: String(e && e.message || e), failures: [String(e && e.message || e)] } }; codePaint(); if (CS.fam) famDone(CS.res); });
   }
 
   /* ---------- 3.0.00 work from another app, through Core ----------

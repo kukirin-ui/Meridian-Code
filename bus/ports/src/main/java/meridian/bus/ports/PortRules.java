@@ -13,7 +13,8 @@ import java.util.Map;
  * Every write to a port (namespace "port.<name>" in FamilyDataProvider) is checked here first:
  *   - the port is declared in bus/ports/conf/ports.json (compiled into Ports.java by tools/gen/genports.py)
  *   - the calling app may write it: the owner for tlm/prm ports, any family app for cmd (send) and evr (log),
- *     only the owner may clear its own cmd port (take); kind "qa" (Self-Test's page hook) only from Core
+ *     only the owner may clear its own cmd port (take); kind "qa" (Self-Test's page hook) only from Core, and an ask of
+ *     another app (cmd.ask.<app>) only from Core, whose own ask port takes answers and nothing else
  *   - the value is JSON and matches the port's schema (type, required, properties, enum, minimum, maximum, maxLength, items)
  *   - it is at most the port's maxBytes long (MAX_BYTES unless the topology says otherwise)
  *   - a keyed port is written one entry per key (a job id): Core checks the key with checkKey
@@ -23,6 +24,8 @@ public final class PortRules {
     public static final int MAX_BYTES = 65536;
     /** the cmd kind of Self-Test's page hook; Core alone may send it */
     public static final String QA = "qa";
+    /** the ports an ask travels on (AskDesk): only Core puts an ask on an app's, only an answer goes on Core's own */
+    public static final String ASK_PORT = "cmd.ask.", ASK = "ask", ASK_STOP = "ask-stop", ASK_ANSWER = "ask-answer";
     private PortRules() { }
 
     static final Map<String, String[]> PORTS = new HashMap<String, String[]>();      // name -> {type, owner, schema, keyed, maxBytes}
@@ -81,6 +84,11 @@ public final class PortRules {
         try { v = parse(json); } catch (IllegalArgumentException e) { return "not JSON: " + e.getMessage(); }
         /* Self-Test's page hook (CLAUDE2-TASKS-8): only Core may ask a page to run one of its checks; Android names the writer */
         if ("cmd".equals(type) && v instanceof Map && QA.equals(((Map<?, ?>) v).get("kind")) && !"core".equals(app)) return "only Core sends " + QA + " to an app";
+        if (port.startsWith(ASK_PORT)) {
+            Object kind = v instanceof Map ? ((Map<?, ?>) v).get("kind") : null;
+            if ("core".equals(owner) ? !ASK_ANSWER.equals(kind) : ASK_ANSWER.equals(kind)) return port + " does not take kind " + kind;
+            if (!"core".equals(owner) && !"core".equals(app)) return "an ask goes through Core, never from app to app";
+        }
         return validate(SCHEMA.get(port), v, "$");
     }
 

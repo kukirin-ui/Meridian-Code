@@ -8,6 +8,16 @@
   "parallel": "com.meridian.parallel",
   "nullcloud": "com.meridian.nullcloud"
  },
+ "asks": {
+  "_doc": "Which asks of the engines (kernel/page ASKS) may come from an app that lacks the engine, and which app has it (core: Core answers by itself). Core carries them (bus/ports AskDesk): it answers what it can, else hands the ask to that app if it is running. Only an ask listed here leaves an app.",
+  "knowledge.find": "core",
+  "knowledge.keep": "core",
+  "knowledge.outcome": "core",
+  "repair.diagnose": "parallel",
+  "repair.fix": "parallel",
+  "build.project": "parallel",
+  "build.program": "parallel"
+ },
  "ports": {
   "cap.now": {
    "type": "tlm",
@@ -373,6 +383,37 @@
        "type": "string",
        "maxLength": 120
       }
+     }
+    }
+   }
+  },
+  "cmd.ask.{app}": {
+   "type": "cmd",
+   "owner": "{app}",
+   "maxBytes": 600000,
+   "desc": "An engine's ask that comes from another app, carried by Core (bus/ports AskDesk): kind ask (id, body = the ask as JSON) and ask-stop (id), which only Core may send, and on Core's own port ask-answer (id, body = the engine's reply), which Core takes from the app it handed the ask to and from no other. Never with wake: an ask starts no app.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "kind",
+     "id"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "ask",
+       "ask-stop",
+       "ask-answer"
+      ]
+     },
+     "id": {
+      "type": "string",
+      "maxLength": 80
+     },
+     "body": {
+      "type": "string",
+      "maxLength": 200000
      }
     }
    }

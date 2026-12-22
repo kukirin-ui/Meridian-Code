@@ -3,6 +3,7 @@
   bus/ports/conf/ports.json        the data ports (tlm, prm, cmd, evr) and the apps
   ports/PORT/conf/port.json        each model server (role, owner, keep, idle)
   engine/router/conf/jobs.json     which job goes to which server, and the processes
+ports.json also says which engine asks another app may send through Core (asks), and which app has the engine.
 
   python3 tools/gen/genports.py          write bus/ports Ports.java (Core's rules) and the topology block in bus/ports/web/meridian-bus.js
   python3 tools/gen/genports.py --check  exit 1 when either is out of date (tools/check/check.py runs it)
@@ -50,7 +51,21 @@ def load():
             if not 0 < mb <= 900000:
                 die("%s: maxBytes must be 1..900000 (Android allows about 1 MB per call)" % n)
             ports[n] = {"type": p["type"], "owner": owner, "schema": p.get("schema", {}), "desc": p.get("desc", ""), "keyed": bool(p.get("keyed")), "maxBytes": mb}
-    return apps, dict(sorted(ports.items())), models(apps)
+    return apps, dict(sorted(ports.items())), dict(models(apps), asks=asks(t.get("asks", {}), apps))
+
+
+def asks(t, apps):
+    """engine.ask -> the app that has the engine; the names are checked against kernel/page's ASKS by its test"""
+    out = {}
+    for name, app in t.items():
+        if name == "_doc":
+            continue
+        if not re.match(r"^[a-z]+\.[a-z-]+$", name):
+            die("bad ask name %s" % name)
+        if app not in apps:
+            die("ask %s: %s is not an app" % (name, app))
+        out[name] = app
+    return dict(sorted(out.items()))
 
 
 def models(apps):
@@ -127,6 +142,9 @@ def java(apps, ports, models):
     o += ["    };", "    /** port, role, owner, name, keep. One row per ports/PORT/conf/port.json. */", "    public static final String[][] MODELS = {"]
     for port, v in models["servers"].items():
         o.append("        { %s, %s, %s, %s, %s }," % (jstr(port), jstr(v["role"]), jstr(v["owner"]), jstr(v["name"]), jstr(v["keep"])))
+    o += ["    };", "    /** the engines' asks another app may send through Core (AskDesk): ask, the app that has the engine (core: Core itself). */",
+          "    public static final String[][] ASKS = {"]
+    o += ["        { %s, %s }," % (jstr(k), jstr(v)) for k, v in models["asks"].items()]
     o += ["    };",
           "    /** the first server of this role, or -1. chat is the lowest numbered seat. */",
           "    public static int model(String role) {",
@@ -151,7 +169,7 @@ def java(apps, ports, models):
 
 def block(apps, ports, models):
     t = {"apps": apps, "ports": {n: {"type": p["type"], "owner": p["owner"], "schema": p["schema"], "keyed": p["keyed"], "maxBytes": p["maxBytes"]} for n, p in ports.items()},
-         "models": models, "topo": topo(apps, ports, models)}
+         "models": {k: v for k, v in models.items() if k != "asks"}, "asks": models["asks"], "topo": topo(apps, ports, models)}
     return BEGIN + "\n  var TOPOLOGY = " + json.dumps(t, separators=(",", ":"), sort_keys=True, ensure_ascii=False) + ";\n  " + END
 
 

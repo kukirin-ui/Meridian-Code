@@ -24,8 +24,8 @@
    Sizes go down to 1 line; under TINY lines the request is one short prompt.
    Reader model (2.6.7, when Chat runs one): Diagnose asks it where the bug is in every repair round (attempt.reader), and
    the test-or-program question asks it first (attempt.testReader); testFault stays the rule that decides.
-   Each part (one go: the whole program) gets one focused skill card from the ICM router (meridian-router.js, kind "code")
-   as a strict contract; report.contracts and the library cards' tools ("card:<id>": version) record which version. */
+   Each part (one go: the whole program) gets the language's skill card as a strict contract and what the library has for it
+   (knowledge.find); report.contracts and the library cards' tools ("card:<id>": version) record which version. */
 (function () {
   "use strict";
   if (window.MeridianCodegen) return;
@@ -111,7 +111,7 @@
   }
 
   var live = {};   /* job id -> true while Core works on it, for cancel() */
-  var stopped = false;
+  var stopped = false, runId = "code";   /* runId: this task's asks, so one Stop ends the repair that runs for it too */
   var writeActive = false;
   /* one request through Core's work service; resolves { ok, text, code, err, ms } */
   /* 3.0.00: the code adapter for this language (code-py, code-c ...); a language without one gets worker-shell's base */
@@ -382,23 +382,20 @@
       return { tf: rule, reader: rd.info, note: "" };
     }, function () { return { tf: rule, reader: null, note: "" }; });
   }
-  /* 3.0.20 the Fixer first: the first candidate of every repair goes through THE Fixer entry point (MeridianAutoFeed.fixCase:
-     Core's cards and lessons, templates, debugger, Core's Reasoner, Core's model order), with the tests locked; only when it
-     cannot fix it and Chat's online seat was chosen does the online model try, as the last step */
+  /* 3.0.20 the Fixer first: the first candidate of every repair is the Repair engine's (repair.fix: Core's cards and lessons,
+     templates, debugger, Core's Reasoner, Core's model order), with the tests locked; only when it cannot fix it and Chat's
+     online seat was chosen does the online model try, as the last step */
   function fixer(lang, files, r, prompt, o) {
-    var AF = W.MeridianAutoFeed; if (!AF || typeof AF.fixCase !== "function") return Promise.resolve(null);
-    var c = L[lang], m = o.mode || {}, extra = merge(EXTRA_FILES[lang] || [], m.extra || []);
-    var all = merge(extra, files), editable = (o.editable || []).slice();
-    var cs = { lang: c.sandbox || lang, files: all.map(function (f) { return { path: f.path, broken: f.text }; }), pass: "exit", from: "code",
+    if (!MeridianEngines.has("repair", "fix")) return Promise.resolve(null);
+    var c = L[lang], m = o.mode || {}, all = merge(merge(EXTRA_FILES[lang] || [], m.extra || []), files), editable = (o.editable || []).slice();
+    return MeridianEngines.ask("repair", "fix", { lang: c.sandbox || lang, files: all, from: "code",
       run: { build: m.cmd ? (m.build || "") : c.build, cmd: m.cmd || c.cmd, timeoutS: m.timeoutS || timeoutFor(lang), memMB: 1024 },
-      error: { tool: r.phase === "build" ? "build" : "test", exit: Number(r.exit), text: errText(r) },
-      editable: editable, locked: all.map(function (f) { return f.path; }).filter(function (p) { return editable.indexOf(p) < 0; }) };
-    return Promise.resolve(AF.fixCase(cs, { stop: function () { return stopped; } })).then(function (res) {
-      if (!res) return null;
-      var keep = (res.fix && res.fix.files || []).filter(function (f) { return editable.indexOf(f.path) >= 0; });
-      return { files: keep, route: res.trace, noModel: res.noModel, by: res.fix ? "the Fixer (" + (res.fix.by === "template" ? "template " + res.fix.pattern : res.fix.model || res.fix.by) + ")" : "the Fixer",
-        note: res.fix ? res.fix.note : "The Fixer did not fix it" + (res.diff ? ": " + String(res.diff).split("\n")[0] : "") + "." };
-    }, function (e) { return { files: [], by: "the Fixer", note: "The Fixer could not run: " + String(e && e.message || e) }; });
+      error: Object.assign({ tool: r.phase === "build" ? "build" : "test", exit: Number(r.exit), text: errText(r) }, r.phase === "build" ? { phase: "build" } : {}), editable: editable }, { from: "code", run: runId }).then(function (a) {
+      var res = a.output; if (!res) return { files: [], by: "the Fixer", note: "The Fixer could not run: " + a.why };
+      var pass = res.verdict === "pass", keep = pass ? res.files.filter(function (f) { return editable.indexOf(f.path) >= 0 && res.changed.indexOf(f.path) >= 0; }) : [];
+      return { files: keep, route: res.trace, noModel: res.noModel, by: pass ? "the Fixer (" + (res.by === "template" ? "template " + res.pattern : res.model || res.by) + ")" : "the Fixer",
+        note: pass ? res.note : "The Fixer did not fix it" + (res.why ? ": " + res.why.split("\n")[0] : "") + "." };
+    });
   }
   function fix(lang, files, r, via, prompt, o) {
     if (!o.sample && !o.noFixer) return fixer(lang, files, r, prompt, o).then(function (a) {
@@ -503,25 +500,31 @@
     return runOnce(files, 1, 0).then(function (run) { return step(1, files, run, null); });
   }
 
-  /* ---------- the ICM router: one focused skill card (a strict contract) per part, or none ---------- */
+  /* ---------- the knowledge for one part, or none: the language's skill card (a strict contract), then what the library has
+     for this very part (knowledge.find: sized for the model, only what is near enough) ---------- */
   var ROUTE_MS = 2500;
   function contract(prompt, lang, part) {
-    var R = MeridianPage.need("router"), none = { text: "", used: [] };
-    if (!R || typeof R.route !== "function") return Promise.resolve(none);
-    var late = new Promise(function (res) { setTimeout(function () { res(null); }, ROUTE_MS); });   /* never holds the run back */
-    return Promise.race([Promise.resolve(R.route(prompt, { kind: "code", lang: lang, part: part || null })), late])
-      .then(function (r) { return r && !r.empty ? { text: "\n\nSkill card for this part (picked by the ICM router):\n" + r.text, used: r.used } : none; }, function () { return none; });
+    var q = (part ? (part.what || "") + " " + (part.path || "") + "\n" : "") + prompt;
+    return MeridianEngines.ask("knowledge", "find", { q: q.slice(0, 2000), task: true, app: "parallel", room: "small", lang: lang }, { from: "code", seconds: ROUTE_MS / 1000 }).then(function (r) {   /* never holds the run back */
+      var o = r.output;
+      return o && o.text ? { text: "\n\nKnowledge for this part, from Meridian's library (a skill card is a strict contract; a PROVEN fix wins over the rest; leave out what does not fit):\n" + o.text,
+        used: o.cards.map(function (c) { return { id: c.id, version: c.version, src: c.from }; }) } : { text: "", used: [] };
+    });
   }
   /* a passing part that relied on cards is kept in the Sandbox's proven/ folder with those cards' versions, so that
      MeridianRouter.recheck can run its tests again when one of the cards changes (an older chunk must not break silently) */
   /* 3.0.00 a part the Sandbox proved is an episode in Core (the write request -> the program and its tests): VERIFIED there,
      with the run as evidence, for every app and model to learn from; returns {path?, id, trust} or {why} for the report */
-  function provenEpisode(lang, askText, files, r, via, m) {
-    var S = W.MeridianSandbox;
-    if (!S || typeof S.episode !== "function" || !files.length) return { why: !files.length ? "no files" : "the Sandbox cannot write to Core" };
-    var res = S.episode(lang, askText, S.fenced(files, lang), "sandbox: tests passed after " + ((r.attempts || []).length || 1) + " run(s)", (m && m.model) || via);
-    return res && res.ok ? { id: res.id, trust: res.trust } : { why: (res && res.why) || "Core did not answer" };
+  var storing = [];   /* what is still being stored: a task ends when it is (stored()) */
+  function provenEpisode(lang, askText, files, r, via, m, used) {
+    var S = W.MeridianSandbox, rec = {};
+    if (!files.length) { rec.why = "no files"; return rec; }
+    storing.push(MeridianEngines.ask("knowledge", "keep", { cards: used, episode: { slot: codeSlotOf(lang), prompt: String(askText).slice(0, 60000), reply: S && S.fenced ? S.fenced(files, lang) : fence(files, lang), model: (m && m.model) || via, reward: 1, evidence: "sandbox: tests passed after " + ((r.attempts || []).length || 1) + " run(s)" } }, { from: "code" }).then(function (k) {
+      if (k.output) { rec.id = k.output.id; rec.trust = k.output.trust; } else rec.why = k.why;
+    }));
+    return rec;
   }
+  function stored(x) { return Promise.all(storing.splice(0)).then(function () { return x; }); }
   /* did the cards in a part's prompt help: told once, when the Sandbox really ran the part's tests (knowledge.outcome) */
   function tellCards(lang, used, r) {
     var a = (r.attempts || []).slice(-1)[0];
@@ -558,12 +561,14 @@
       if (!best) return null;
       return { kind: "fix", tier: "proven", lang: lang, error: { signature: signature(p.error), text: tail(p.error, 1200) }, wrong: best.wrong.slice(0, 4000), fixed: best.fixed.slice(0, 4000),
         file: best.file, line: best.line, lines: best.fixed.split("\n").length, test: { cmd: (c.build ? c.build + " && " : "") + c.cmd, hash: hash(testText) },
-        tools: MeridianPage.need("router") && p.cards ? MeridianPage.need("router").toolsOf(p.cards) : {}, source: "code", app: "parallel", at: Date.now() };   /* "card:<id>": version of the part's contract */
+        tools: {}, source: "code", app: "parallel", at: Date.now(), made: p.cards || [] };   /* made: the part's contract, for putCards */
     }).filter(Boolean);
   }
   function putCards(cards) {
-    var ML = W.MeridianLibrary; if (!ML || !ML.put || !cards.length) return Promise.resolve([]);
-    return Promise.all(cards.map(function (cd) { return Promise.resolve(ML.put(cd)).then(function (r) { return r && r.id ? r.id : null; }, function () { return null; }); }))
+    return Promise.all(cards.map(function (cd) {
+      var made = cd.made; delete cd.made;
+      return MeridianEngines.ask("knowledge", "keep", { fix: cd, evidence: "the Sandbox ran the tests and they passed", cards: made }, { from: "code" }).then(function (r) { return r.output && r.output.id || null; });
+    }))
       .then(function (ids) { return ids.filter(Boolean); });
   }
 
@@ -660,13 +665,11 @@
   /* 3.0.20 reuse: programs Core already holds as VERIFIED episodes for this kind of work, matched by the request and its spec.
      They are only candidates: proven in their own context, never here until this specification's locked tests pass. */
   function reuseCandidates(lang, prompt, spec) {
-    var M = W.MeridianMind; if (!M || typeof M.episodes !== "function") return [];
-    var rows = []; try { var r = M.episodes({ q: String(prompt + "\n" + (spec || "")).slice(0, 1500), slot: codeSlotOf(lang) }); rows = r && r.ok ? r.rows || [] : []; } catch (e) { rows = []; }
-    return rows.filter(function (x) { return x && x.reply && (x.trust === "VERIFIED" || Number(x.reward) >= 1); }).slice(0, 3).map(function (x) {
+    return MeridianEngines.ask("knowledge", "find", { q: String(prompt + "\n" + (spec || "")).slice(0, 1500), work: 3, slot: codeSlotOf(lang), library: false, learned: false }, { from: "code" }).then(function (a) { return (a.output && a.output.work || []).map(function (x) {
       var files = filesOf(x.reply), re = /^([\w][\w.\/-]{0,120})\n```[^\n]*\n([\s\S]*?)\n```/gm, m;
       if (!files.length) while ((m = re.exec(String(x.reply)))) if (safePath(m[1])) files.push({ path: m[1], text: m[2] + "\n" });
       return { id: String(x.id || ""), trust: x.trust || "", files: files.filter(function (f) { return !L[lang].isTest.test(f.path); }) };
-    }).filter(function (x) { return x.files.length; });
+    }).filter(function (x) { return x.files.length; }); });
   }
   /* ctx: { prompt, lang, lines, via, emit, st, extra, report, kn, parts, noModel } -> Promise<{ ok, files, proven, stopped, note }> */
   function engineRun(ctx, planned) {
@@ -743,7 +746,7 @@
     function drafts() {
       if (S("tests").status !== "PASS") return quit(S("tests").detail);
       var s3 = begin("write"), temps = [0.2, 0.5, 0.8], best = null, k = 0, stub = files.filter(function (f) { return !c.isTest.test(f.path); });
-      var reuse = reuseCandidates(lang, ctx.prompt, spec), ri = 0;
+      var reuse = [], ri = 0;
       function nextReuse() {
         if (stopped || ri >= reuse.length) return Promise.resolve(null);
         var x = reuse[ri++], cur = merge(merge(stub, x.files), locked);
@@ -800,7 +803,7 @@
           });
         });
       }
-      return nextReuse().then(function (rw) {
+      return reuseCandidates(lang, ctx.prompt, spec).then(function (l) { reuse = l; return nextReuse(); }).then(function (rw) {
         if (rw) { files = rw.files; report.reused = { id: rw.reuse.id, trust: rw.reuse.trust };
           end(s3, "PASS", "Reused from Core (episode " + rw.reuse.id + ", " + (rw.reuse.trust || "proven") + " in its own context); it passed this specification's locked tests, which is what makes it count here."); return harden(); }
         if (ctx.noModel) { end(s3, "FAIL", reuse.length ? "No model, and none of the " + reuse.length + " programs Core holds for this passed the locked tests." : "No model, and Core holds no proven program that matches this request."); return quit("Nothing to write the program with: no model and no matching proven program in Core."); }
@@ -970,6 +973,14 @@
      engine (3.0.18): the full engine above; Code on request turns it on, the Forge does not (yet) */
   function writeRun(prompt, o) {
     o = o || {}; stopped = false;
+    if (!String(prompt || "").trim()) return writeWith(prompt, o, null);
+    /* worked examples: the most similar programs any app wrote on this phone that passed their tests (this language's slot
+       first); one for the local model's smaller context, two online */
+    var src = sources(), local = o.via !== "online" && (o.via === "local" || !!src.local);
+    return MeridianEngines.ask("knowledge", "find", { q: String(prompt).slice(0, 2000), examples: local ? 1 : 2, slot: codeSlotOf(L[o.lang] ? o.lang : "python"), chars: local ? 2500 : 5000, library: false, learned: false }, { from: "code", seconds: ROUTE_MS / 1000 })
+      .then(function (r) { return writeWith(prompt, o, r.output); });
+  }
+  function writeWith(prompt, o, ex) {
     liveFn = typeof o.onLive === "function" ? o.onLive : null; liveCtx = {};
     var lang = L[o.lang] ? o.lang : "python", lines = capLines(o.maxLines), emit = typeof o.onProgress === "function" ? function (x) { if (x && x.step && x.step !== "stage" && x.step !== "stage-done") liveCtx = { step: x.step, part: x.part || "", k: x.k, of: x.of, round: x.round || 0 }; try { o.onProgress(x); } catch (e) { } } : function () { };
     var src = sources(), via = o.via === "online" ? "online" : o.via === "local" ? "local" : src.local ? "local" : "online";
@@ -978,14 +989,7 @@
     /* tests: [{ part, lockedAt, repairs }]: the round whose Sandbox run showed the tests run (0 = never locked) */
     var st = { cands: CANDIDATES };
     var extra = o.knowledge ? "\n\n" + String(o.knowledge) : "";
-    /* 3.0.00 worked examples from Core: the most similar programs any app wrote on this phone that passed their tests
-       (VERIFIED episodes, this language's slot first); one for the local model's smaller context, two online */
-    try {
-      if (W.MeridianMind && typeof W.MeridianMind.examples === "function") {
-        var ex = W.MeridianMind.examples(prompt, { slot: codeSlotOf(lang), n: via === "local" ? 1 : 2, chars: via === "local" ? 2500 : 5000 });
-        if (ex.text) { extra += "\n\n" + ex.text; report.examples = ex.used; }
-      }
-    } catch (e) { }
+    if (ex && ex.text) { extra += "\n\n" + ex.text; report.examples = ex.used; }
     function finish(ok, files, note) {
       report.note = note || ""; report.lines = lineCount(files);
       if (!ok) { var last = report.attempts[report.attempts.length - 1]; report.failures = last && !last.ok ? [(last.part ? last.part + ": " : "") + (last.timedOut ? "timed out" : (last.phase === "build" ? "build failed" : "tests failed") + " (exit " + last.exit + ")") + (last.err || last.out ? "\n" + tail(last.err || last.out, 800) : "")] : [note || "Not proven in the Sandbox."]; }
@@ -1041,7 +1045,7 @@
         var files = res.files || [], cards = res.ok ? cardsOf(lang, proven, files) : [];
         /* a program built in parts was told part by part; one reused from Core had no model and no prompt */
         if (!report.parts.length && !report.reused) tellCards(lang, knE.used, { ok: res.ok, stopped: res.stopped, attempts: report.attempts });
-        if (res.ok) { keepPart(lang, files, knE.used, "all"); report.episodes.push(provenEpisode(lang, prompt, files, { attempts: report.attempts }, via, { model: report.model })); }
+        if (res.ok) { keepPart(lang, files, knE.used, "all"); report.episodes.push(provenEpisode(lang, prompt, files, { attempts: report.attempts }, via, { model: report.model }, knE.used)); }
         return putCards(cards).then(function (ids) {
           report.cards = ids;
           var sg = report.stages || [], blocked = sg.filter(function (x) { return x.status === "BLOCKED"; }), passed = sg.filter(function (x) { return x.status === "PASS"; });
@@ -1068,7 +1072,7 @@
           if (validation) return finish(false, files, validation + " The model's answer: " + preview(m.text));
           return prove(lang, files, via, prompt, "", emit, st).then(function (r) {
             lockInfo("", r); report.attempts = r.attempts; proven = r.proven; proven.forEach(function (p) { p.cards = kn0.used; }); tellCards(lang, kn0.used, r);
-            if (r.ok) { keepPart(lang, r.files, kn0.used, "all"); report.episodes.push(provenEpisode(lang, ask0, r.files, r, via, m)); }
+            if (r.ok) { keepPart(lang, r.files, kn0.used, "all"); report.episodes.push(provenEpisode(lang, ask0, r.files, r, via, m, kn0.used)); }
             return done(r, r.files);
           });
       }
@@ -1114,7 +1118,7 @@
             lockInfo(plan[k].path, r); report.parts[k].testsLockedAt = r.tests.lockedAt; r.proven.forEach(function (p) { p.cards = kn.used; }); tellCards(lang, kn.used, r);
             report.attempts = report.attempts.concat(r.attempts); proven = proven.concat(r.proven); report.parts[k].ok = r.ok;
             files = r.files;
-            if (r.ok) { keepPart(lang, files, kn.used, "p" + (k + 1)); report.episodes.push(provenEpisode(lang, askK, files.filter(function (f) { return gotPaths.indexOf(f.path) >= 0; }), r, via, a)); }
+            if (r.ok) { keepPart(lang, files, kn.used, "p" + (k + 1)); report.episodes.push(provenEpisode(lang, askK, files.filter(function (f) { return gotPaths.indexOf(f.path) >= 0; }), r, via, a, kn.used)); }
             if (!r.ok) return fin(false, files, r.note || "Part " + plan[k].path + " did not pass its tests.", r);
             return next(k + 1);
           });
@@ -1130,7 +1134,7 @@
       lang: o && L[o.lang] ? o.lang : "python", attempts: [], failures: ["Another CodeGen task is already running."],
       parts: [], cards: [], contracts: [], tests: [], note: "Another CodeGen task is already running. Wait for it to finish or stop it first."
     } });
-    writeActive = true;
+    writeActive = true; runId = "code-" + Date.now().toString(36);
     /* the task is one run in the family's steps sheet (MeridianSteps): its stages, writes and sandbox runs are its steps */
     var st = null; try { st = MeridianPage.need("steps.sheet") ? MeridianPage.need("steps.sheet").begin("Code on request", String(prompt || "").slice(0, 160)) : null; } catch (e) { st = null; }
     if (st) {
@@ -1153,7 +1157,7 @@
     var result;
     try { result = writeRun(prompt, o); }
     catch (e) { writeActive = false; liveFn = null; if (st) st.end(false, String(e && e.message || e)); throw e; }
-    return Promise.resolve(result).then(function (r) {
+    return Promise.resolve(result).then(stored).then(function (r) {
       writeActive = false; liveFn = null;
       if (st) { try { st.end(!!(r && r.ok), (r && r.report && r.report.note) || (r && r.ok ? "Done: the checks passed." : "Not done.")); } catch (x) { } }
       /* 3.0.00: how the language's adapter did on this task (the Adapters page in Chat) */
@@ -1162,7 +1166,7 @@
       return r;
     }, function (e) { writeActive = false; if (st) st.end(false, String(e && e.message || e)); throw e; });
   }
-  function cancel() { stopped = true; Object.keys(live).forEach(function (id) { try { if (live[id] === "cloud") MeridianPage.need("parallel.cloud").cancel(id); else MeridianWork.cancel(id); } catch (e) { } }); }
+  function cancel() { stopped = true; MeridianEngines.stop(runId); Object.keys(live).forEach(function (id) { try { if (live[id] === "cloud") MeridianPage.need("parallel.cloud").cancel(id); else MeridianWork.cancel(id); } catch (e) { } }); }
 
   /* 3.0.30: one model by job (fix = Chat's main model, helper, judge), the same way through Core as ask(). The Forge's
      diagnosis panel and plan review and Recipes use it; Core's ModelGate picks the server and holds the request while it is
@@ -1190,11 +1194,35 @@
       if (!r.ok) return done("");
       var ep = {}; try { ep = provenEpisode(lang, String(prompt || ""), r.files, r, "local", null) || {}; } catch (e2) { ep = {}; }
       var cards = []; try { cards = cardsOf(lang, r.proven || [], r.files) || []; } catch (e3) { cards = []; }
-      var ids = ep.id ? [ep.id] : [];
-      if (!cards.length) return done(ids.join(", "));
-      return putCards(cards).then(function (more) { return done(ids.concat(more || []).join(", ")); }, function () { return done(ids.join(", ")); });
+      return stored().then(function () { return putCards(cards); }).then(function (more) { return done((ep.id ? [ep.id] : []).concat(more).join(", ")); });
     });
   }
+  /* ---------- build.program: a program from words (MeridianEngines, meridian-page.js) ----------
+     in  { prompt, lang, lines, spec, via, knowledge, engine (false: without the stages after the tests), whole (true: the Forge, a product
+           with its papers, security review and hashes) }
+     in, from this page only: onProgress(x), onLive(x) as write() gives them
+     out { verdict "pass" (its tests passed in the Sandbox) | "fail", files, note, report, evidence, used }
+     Progress is in the steps sheet; Stop there, or the asker's, ends it. Saving it into Termux stays the owner's own tap. */
+  function programAsk(i, ctx) {
+    var prompt = String(i.prompt || "").trim(), F = i.whole === true ? MeridianPage.need("forge") : null;
+    if (!prompt) throw new Error("Say what to build");
+    if (i.lang && !L[i.lang]) throw new Error("Code on request does not write " + String(i.lang).slice(0, 20) + ". It writes " + Object.keys(L).join(", "));
+    if (i.whole === true && !F) throw new Error("The Forge is not in this app");
+    if (writeActive || F && F.running()) throw new Error("Another program is being written now. Wait for it to end, or stop it first");
+    if (ctx.signal) ctx.signal.addEventListener("abort", function () { if (F) F.stop(); else cancel(); });
+    if (F) return F.run({ prompt: prompt, lang: i.lang || "", size: Number(i.lines) || 0, via: i.via || "" }).then(function (r) {
+      if (!r.product && !r.build) throw new Error(r.why || "The Forge did not start");
+      return { verdict: r.ok ? "pass" : "fail", files: r.product ? r.product.files : [], note: r.why, report: Object.assign({}, r, { product: undefined }), evidence: r.build ? r.build.rounds + " Sandbox runs" : "", used: r.knowledge ? r.knowledge.used.map(function (x) { return x.id; }) : [] };
+    });
+    return write(prompt, { lang: i.lang || "python", maxLines: Number(i.lines) || 250, spec: i.spec || "", via: i.via || "", knowledge: i.knowledge || "", engine: i.engine !== false,
+      /* the page's own screen follows along (functions: only an asker on this page has any) */
+      onProgress: typeof i.onProgress === "function" ? i.onProgress : null, onLive: typeof i.onLive === "function" ? i.onLive : null }).then(function (r) {
+      if (!r.files.length && !r.report.attempts.length) throw new Error(r.report.note || "Nothing was written");
+      return { verdict: r.ok ? "pass" : "fail", files: r.files, rounds: r.rounds, note: r.report.note, report: r.report, evidence: r.rounds + " Sandbox runs", used: [].concat.apply([], (r.report.contracts || []).map(function (x) { return x.cards.map(function (c) { return c.id; }); })) };
+    });
+  }
+  MeridianEngines.answer("build", "program", programAsk);
+
   W.MeridianCodegen = { _stagesFlow: stagesFlow, write: write, runCode: runCode, sseJoin: sseJoin, estimate: estimate, sources: sources, cancel: cancel, langs: function () { return Object.keys(L); },
     validateFiles: validateFiles, parseFiles: filesOf, parsePlan: planOf, ask: ask, askJob: askJob, engine: engine, layout: function (lang) { return L[lang] || null; }, extraFiles: function (lang) { return (EXTRA_FILES[lang] || []).slice(); },
     limits: { oneGo: ONE_GO, max: MAX_LINES, rounds: MAX_ROUNDS, tokPerLine: TOK_PER_LINE, answer: ANSWER } };

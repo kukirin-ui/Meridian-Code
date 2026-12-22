@@ -18,6 +18,8 @@ globalThis.MeridianData = { mind: (op, js) => {
   if (op !== "outcome") return JSON.stringify({ ok: false });
   const a = o.learner ? { ok: false, why: "a learner reports only its own outcomes" } : ANSWER(); if (a.ok) outcomes.push(o); return JSON.stringify(a); } };
 require(K.web("meridian-mind.js"));
+globalThis.document = globalThis.document || { hidden: false, addEventListener() { } };
+require(K.web("meridian-library.js"));   /* knowledge.keep, where a proven recipe goes */
 require(K.web("meridian-recipes.js"));
 const R = globalThis.MeridianRecipes;
 let fails = 0;

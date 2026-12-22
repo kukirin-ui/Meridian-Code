@@ -43,6 +43,18 @@ public final class FixerEngine {
         catch (Throwable t) { return t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage()); }
     }
 
+    /** repair.diagnose for an app without the Repair engine (CoreAsks): this engine reads the error, nothing is run; null when
+     *  it takes Parallel (Diagnosis says when) */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> diagnose(Map<String, Object> input) {
+        return meridian.core.fixer.Diagnosis.of(input, c -> {
+            Map<String, Object> q = new LinkedHashMap<>(); q.put("case", c); q.put("error", c.get("error"));
+            Object r = Json.parse(counted("fixer.candidates", Json.json(q)));
+            Object l = r instanceof Map ? ((Map<String, Object>) r).get("candidates") : null;
+            return l instanceof List ? (List<Object>) l : new ArrayList<>();
+        });
+    }
+
     static String counted(String method, String json) {
         String r = answer(method, json);
         if (r != null) {

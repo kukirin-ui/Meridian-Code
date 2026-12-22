@@ -119,12 +119,17 @@
      MeridianEngines.ask(engine, ask, input, o)   -> Promise of { run, state, verdict, output, evidence, used, why }; it never
                                                      rejects. o: { from, run, seconds, signal }
      MeridianEngines.stop(run)                    stops everything asked under that run id, in every engine
+     MeridianEngines.carry(carrier)               who takes an ask to another app (bus/ports meridian-bus.js, only there)
 
    state    done | failed | stopped | refused (this page has no such engine, or the input is not one)
    verdict  what a check found (never a model's opinion): the engine puts it in its output as "verdict"; else ""
    evidence what the verdict rests on;  used  the cards, models and tools that took part (ids)
    ctx      { run, signal, left() seconds, ask(engine, ask, input) } : an engine that needs another asks through ctx.ask, so
             the run id and the time that is left go along; no one can give more time than it has
+   far      an ask this page cannot answer goes to Core when a carrier was handed in (carry; bus/ports) and Core's table lets
+            that ask travel: Core answers it or gives it to the open app that has the engine. The reply has the same form, Stop
+            and the time limit reach the other side. In the engine that answers, ctx.far says the ask came from another app
+            (o.far, set by the carrier only): what an owner chose on this page does not count for it, and it goes no further
    ASKS: engine.ask -> [the station that answers, what it does, seconds at most]. jsdeps.py checks them like CAPS. */
 (function (W) {
   "use strict";
@@ -133,6 +138,11 @@
     "knowledge.find": ["library/pack", "what the library knows about a question, sized for the model that gets it: { q, modelB, room, app, career, chars, skills, proven: { lang, error, slice, max, cards, lessons }, examples, slot }", 10],
     "knowledge.choose": ["library/mind", "the order to try settings in, by what passed before with this model: { what, options, ctx }; each try is told as an outcome { action: what + \":\" + option, ctx, reward }", 5],
     "knowledge.outcome": ["library/mind", "how a job ended, told once when it ended: { action, ctx, reward, evidence }; or whether the cards in one prompt helped: { cards, ctx, reward 1 | 0, evidence } (Core's learning)", 10],
+    "knowledge.keep": ["library/search", "store what was learned, by today's trust rules: { fix | lesson | card | note | doc | episode, evidence (what ran; a proven fix, a confirmed card and an episode that passed need it), cards (what the work was made with) } -> { id, merged }", 15],
+    "repair.diagnose": ["fixer/autofeed", "what is wrong, without changing anything: { error, files, lang, run, expect, cmd, checks (the read-only checks in Termux), deep (the debugger and Core's Reasoner too) } -> { summary, kind, where, causes, fixes, tries }; verdict only from a check or a run", 600],
+    "repair.fix": ["fixer/autofeed", "the whole ladder on files that fail: { files, run: { cmd, build }, expect, error (else it is run first), lang, editable, locked } -> { files, diff, steps, by }; verdict pass only when the real run passed", 3600],
+    "build.project": ["agent/coder", "the Coder on a project folder in Termux: { root, task, mode } -> { status, note, changed, review }; the owner allows every change unless he chose otherwise on this page", 14400],
+    "build.program": ["fixer/code", "a program from words, tested in the Sandbox: { prompt, lang, lines, spec, whole (the Forge: a product with its papers) } -> { files, note, report }", 21600],
     "models.choose": ["engine/router", "which running model gets a job, decided in Core for every app: { job, pick (a port the owner chose), image, chars }; the answer's port goes back with the job as pick. Nothing is started or stopped", 9],
     "models.outcome": ["engine/router", "a check's verdict on a model's answer, for the model that gave it: { route (as the answer came with), pass or reward, evidence }; an answer nobody checked is not told", 10],
     "models.state": ["engine/router", "every model port as Core sees it now, or one: { port }; ports: [{ port, role, state (loaded, starting, stopped, failed), why, running (the model), ctxNow, vision (yes, no, \"\"), tps (0: never measured), busy, keep, idle }], freeMb. Nothing is started or stopped", 9],
@@ -140,7 +150,7 @@
     "run.job": ["phone/termux-jobs", "a job of Core's work service, its answer as MeridianJobs gives it: { kind, req }; Stop and the end of its time stop it in Core too", 290],
     "run.code": ["fixer/sandbox", "files and a command, run in the Sandbox with its limits: { lang, files: [{ path, text }], cmd, build, expect (the exact output) or nothing (exit 0 is the pass), limit, buildLimit (seconds), memMB }; exit, out, err, and the verdict pass, fail, or \"\" with why when it could not run", 1900]
   };
-  var fns = {}, live = {}, seq = 0;
+  var fns = {}, live = {}, seq = 0, carrier = null;
   function key(engine, ask) { var k = engine + "." + ask; if (!Object.prototype.hasOwnProperty.call(ASKS, k)) throw new Error("MeridianEngines: " + k + " is not in ASKS"); return k; }
   function reply(run, state, r, why) {
     r = r && typeof r === "object" ? r : {};
@@ -149,6 +159,7 @@
   function ask(engine, name, input, o) {
     var k = key(engine, name), fn = fns[k]; o = o || {};
     var run = String(o.run || (o.from || "page") + "-" + Date.now().toString(36) + "-" + (++seq));
+    if (!fn && !o.far && carrier && carrier.can(k)) fn = function (i, ctx) { return carrier.send(engine, name, i, ctx).then(function (r) { return { __far: r || {} }; }); };
     if (!fn) return Promise.resolve(reply(run, "refused", null, "this app has no " + engine + " engine"));
     if (o.signal && o.signal.aborted) return Promise.resolve(reply(run, "stopped", null, "stopped"));
     var max = ASKS[k][2], seconds = Math.min(max, Number(o.seconds) > 0 ? Number(o.seconds) : max), end = Date.now() + seconds * 1000;
@@ -165,9 +176,14 @@
       (live[run] = live[run] || []).push(stop);
       if (o.signal && o.signal.addEventListener) o.signal.addEventListener("abort", stop);
       timer = setTimeout(function () { finish("failed", null, "no answer in " + seconds + " s"); }, seconds * 1000);
-      var ctx = { run: run, from: o.from || "", signal: ac ? ac.signal : undefined, left: function () { return Math.max(0, (end - Date.now()) / 1000); },
+      function home(r) {   /* what another app answered: its own state and reason, in this run */
+        if (!r || !r.__far) { finish("done", r); return; }
+        var f = r.__far, ok = f.state === "done" && f.output && typeof f.output === "object", st = ok || f.state === "stopped" || f.state === "refused" ? f.state : "failed";
+        finish(st, ok ? f.output : null, ok ? "" : String(f.why || "no answer came"));
+      }
+      var ctx = { run: run, from: o.from || "", far: !!o.far, signal: ac ? ac.signal : undefined, left: function () { return Math.max(0, (end - Date.now()) / 1000); },
         ask: function (e2, a2, in2) { return ask(e2, a2, in2, { from: engine, run: run, seconds: ctx.left() || 0.001, signal: ctx.signal }); } };
-      try { Promise.resolve(fn(input || {}, ctx)).then(function (r) { finish("done", r); }, function (e) { finish("failed", null, String(e && e.message || e)); }); }
+      try { Promise.resolve(fn(input || {}, ctx)).then(home, function (e) { finish("failed", null, String(e && e.message || e)); }); }
       catch (e) { finish("failed", null, String(e && e.message || e)); }
     });
   }
@@ -175,6 +191,8 @@
     ASKS: ASKS,
     answer: function (engine, name, fn) { var k = key(engine, name); if (typeof fn !== "function") throw new Error("MeridianEngines.answer(" + k + "): a function"); fns[k] = fn; },
     ask: ask,
+    /* c: { can("engine.ask") -> bool, send(engine, ask, input, ctx) -> Promise of the reply }; one carrier, bus/ports' */
+    carry: function (c) { if (carrier || !c || typeof c.can !== "function" || typeof c.send !== "function") throw new Error("MeridianEngines.carry: one carrier, with can and send"); carrier = c; },
     has: function (engine, name) { return !!fns[key(engine, name)]; },
     stop: function (run) { (live[run] || []).slice().forEach(function (f) { f(); }); }
   });

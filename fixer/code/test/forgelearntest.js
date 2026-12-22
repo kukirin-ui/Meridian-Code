@@ -18,38 +18,34 @@ function report(extra) {
 
 (async function () {
   const a = K.app("parallel");
-  const refused = a.run("(function () {\n"
+  const refused = await a.run("(function () {\n"
     + "var n = 0;\n"
-    + "window.MeridianMind = { outcome: function () { n++; return { ok: false, why: 'disk full' }; }, put: function () { return { ok: false }; }, putDoc: function () { return { ok: false, why: 'disk full' }; } };\n"
-    + "var st = MeridianForge._learn(" + JSON.stringify(report()) + ", { features: ['add'] }, true);\n"
-    + "return { status: st.status, detail: st.detail, n: n, evidence: st.evidence };\n"
+    + "MeridianEngines.answer('knowledge', 'outcome', function () { n++; throw new Error('disk full'); }); MeridianEngines.answer('knowledge', 'keep', function () { throw new Error('disk full'); });\n"
+    + "return MeridianForge._learn(" + JSON.stringify(report()) + ", { features: ['add'] }, true).then(function (st) { return { status: st.status, detail: st.detail, n: n, evidence: st.evidence }; });\n"
     + "})()");
   ok(refused && refused.status === "warn" && refused.n === 2 && /did not take the 2 stage outcomes/.test(refused.detail) && !/Learning Kernel/.test(refused.detail),
     "a refused reward is not recorded as taught", JSON.stringify(refused));
 
-  const kept = a.run("(function () {\n"
-    + "window.MeridianMind = { outcome: function () { return { ok: true }; }, put: function () { return { ok: true, id: 'sk1' }; }, putDoc: function () { return { ok: true, id: 'doc1' }; } };\n"
+  const kept = await a.run("(function () {\n"
+    + "MeridianEngines.answer('knowledge', 'outcome', function () { return { verdict: 'kept' }; }); MeridianEngines.answer('knowledge', 'keep', function (i) { return { verdict: 'kept', id: i.doc ? 'doc1' : 'sk1' }; });\n"
     + "var rep = " + JSON.stringify(report()) + ";\n"
     + "rep.architecture = { parts: [{ path: 'main.py', what: 'the program' }] };\n"
-    + "var st = MeridianForge._learn(rep, { name: 'Add', features: ['add'] }, true);\n"
-    + "return { status: st.status, detail: st.detail, evidence: st.evidence };\n"
+    + "return MeridianForge._learn(rep, { name: 'Add', features: ['add'] }, true).then(function (st) { return { status: st.status, detail: st.detail, evidence: st.evidence }; });\n"
     + "})()");
   ok(kept && kept.status === "ok" && /2 stage outcomes for the Learning Kernel/.test(kept.detail) && kept.evidence.some(function (x) { return /recipe card sk1/.test(x); }) && kept.evidence.some(function (x) { return /doc1/.test(x); }),
     "accepted outcomes stay taught, and a taken card is named", JSON.stringify(kept));
 
-  const part = a.run("(function () {\n"
+  const part = await a.run("(function () {\n"
     + "var i = 0;\n"
-    + "window.MeridianMind = { outcome: function () { i++; return { ok: i === 1 }; }, putDoc: function () { return { ok: false }; } };\n"
-    + "var st = MeridianForge._learn(" + JSON.stringify(report()) + ", {}, true);\n"
-    + "return { status: st.status, detail: st.detail };\n"
+    + "MeridianEngines.answer('knowledge', 'outcome', function () { i++; if (i > 1) throw new Error('refused'); return { verdict: 'kept' }; });\n"
+    + "return MeridianForge._learn(" + JSON.stringify(report()) + ", {}, true).then(function (st) { return { status: st.status, detail: st.detail }; });\n"
     + "})()");
   ok(part && part.status === "warn" && /1 of 2 stage outcomes kept/.test(part.detail),
     "one accepted outcome does not hide the one Core refused", JSON.stringify(part));
 
-  const none = a.run("(function () {\n"
+  const none = await a.run("(function () {\n"
     + "window.MeridianMind = null;\n"
-    + "var st = MeridianForge._learn(" + JSON.stringify(report()) + ", {}, true);\n"
-    + "return { status: st.status, detail: st.detail };\n"
+    + "return MeridianForge._learn(" + JSON.stringify(report()) + ", {}, true).then(function (st) { return { status: st.status, detail: st.detail }; });\n"
     + "})()");
   ok(none && none.status === "skipped" && /no Core/.test(none.detail),
     "without Core the stage says there is nothing to learn into", JSON.stringify(none));

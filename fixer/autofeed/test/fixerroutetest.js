@@ -20,8 +20,8 @@ const episodes = [], outcomes = [];
 const beats = [], reasonLearns = [];
 let helper = true, coreRows = [];
 let careerCalls = 0;
-W.MeridianMind = { helperOn: () => helper, mirror: () => ({ version: 7 }), episode: e => { episodes.push(e); return { ok: true, id: "e" + episodes.length }; }, outcome: o => { outcomes.push(o); return { ok: true }; },
-  episodes: () => ({ ok: true, rows: coreRows }), reason: () => ({ off: true }), reasonLearn: x => { reasonLearns.push(x); return { ok: true }; } };
+W.MeridianMind = { helperOn: () => helper, mirror: () => ({ version: 7 }), outcome: o => { outcomes.push(o); return { ok: true }; },
+  reason: () => ({ off: true }), reasonLearn: x => { reasonLearns.push(x); return { ok: true }; } };
 global.MeridianMind = W.MeridianMind;
 W.MeridianBus = global.MeridianBus = { beat: (...x) => { beats.push(x); return { ok: true }; }, read: () => null };
 W.MeridianCareer = global.MeridianCareer = { context: () => { careerCalls++; return { ok: true, text: "CAREER_TEST_CONTEXT" }; } };
@@ -30,6 +30,10 @@ require(__K.web("meridian-repair.js"));
 require(__K.web("meridian-autofeed.js"));
 require(__K.web("meridian-code-engine.js"));
 require(__K.web("meridian-codegen.js"));
+/* the Knowledge engine's asks, as Core would answer them; only what the rule lets in (library/search keep) counts as stored */
+let shown = { text: "", cards: [] };
+MeridianEngines.answer("knowledge", "find", i => Object.assign({ verdict: "found", used: [], fixes: [], lessons: [], work: i.work ? coreRows : [] }, i.examples || i.work ? { text: "", cards: [] } : shown));
+MeridianEngines.answer("knowledge", "keep", i => { if (i.episode) episodes.push(i.episode); return { verdict: "kept", id: "k" + episodes.length }; });
 const AF = W.MeridianAutoFeed, C = W.MeridianCodegen;
 
 const TEST = "import main\nassert main.add(2, 3) == 5\nassert main.add(-1, 1) == 0\nprint('OK')\n";
@@ -95,7 +99,7 @@ const route = r => r.trace.steps.filter(s => s.stage !== "verdict").map(s => s.s
 
   /* the skill card in a part's prompt: the Sandbox's verdict on that part goes back to it, once; no run, no word */
   const told = []; globalThis.MeridianEngines.answer("knowledge", "outcome", (o) => { told.push(o); return { verdict: "kept" }; });
-  W.MeridianRouter = { route: () => Promise.resolve({ empty: false, text: "RULES", used: [{ id: "L-11", version: "v1", src: "skill" }] }), toolsOf: () => ({}) };
+  shown = { text: "RULES", cards: [{ id: "L-11", version: "v1", from: "skill" }] };
   const oneGo = (text) => { W.FamilyCloud.chat = () => Promise.resolve({ ok: true, text: text }); return C.write("add two numbers", { lang: "python", maxLines: 10, via: "online" }); };
   const file = (p, t) => "### FILE: " + p + "\n```\n" + t + "\n```\n", cards = () => told.filter((o) => o.cards).map((o) => o.cards.join() + " " + o.ctx + " " + o.reward).join("|");
   const good = await oneGo(file("main.py", "def add(a, b):\n    return a + b") + file("test_main.py", TEST.trim()));
@@ -104,7 +108,7 @@ const route = r => r.trace.steps.filter(s => s.stage !== "verdict").map(s => s.s
   ok(!bad.ok && cards() === "L-11 python 0", "Code on request: the tests never passed, so it did not", cards());
   told.length = 0; const nothing = await oneGo("I would rather not.");
   ok(!nothing.ok && cards() === "", "Code on request: nothing was run, so nothing is told", cards());
-  W.MeridianRouter = undefined;
+  shown = { text: "", cards: [] };
 
   /* no model at all: the owner's spec, its examples as tests, a proven program from Core reused only because it passes */
   W.FamilyCloud = null; W.MeridianBus = global.MeridianBus = { read: () => null };

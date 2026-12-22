@@ -35,10 +35,10 @@ globalThis.MeridianWork = {
     return "ok";
   }
 };
-globalThis.MeridianLearn = { save: (c) => { cards.push(c); return { card: { id: "L-" + cards.length } }; }, forModel: () => ({ used: [], text: "" }) };
 require(R("kernel/page/web/meridian-page.js"));
 const finds = [];
 globalThis.MeridianEngines.answer("knowledge", "find", (q) => finds.push(q) && ({ verdict: "found", used: ["K-1"], text: "CARD K-1 [VERIFIED] off-by-one: compare with <, not <=", cards: [{ id: "K-1", title: "Off by one", status: "verified", from: "library" }] }));
+globalThis.MeridianEngines.answer("knowledge", "keep", (i) => { if (i.card) cards.push(Object.assign({ said: i.evidence }, i.card)); return { verdict: "kept", id: i.card ? "L-" + cards.length : "F-1" }; });
 globalThis.MeridianEngines.answer("knowledge", "outcome", (o) => { outcomes.push(o); return { verdict: "kept" }; });
 
 /* Termux, stood in by a real shell with its own home folder */
@@ -76,7 +76,7 @@ const C = globalThis.MeridianCoder, M = globalThis.MeridianMedia, J = globalThis
   const turn = JSON.parse(agentJobs.filter((j) => JSON.parse(j.req.body).messages.length > 2)[0].req.body);
   ok(turn.max_tokens > 8000 && turn.max_tokens < 16384 && turn.max_tokens <= J.ANSWER && turn.grammar, "a turn asks for what Chat's 16k context leaves (under the family's 64k ceiling), with the grammar", turn.max_tokens);
   ok(jobs.some((j) => j.req.job === "judge") && st.review === "OK", "the second model reviewed through Core (judge)");
-  ok(outcomes.some((o) => o.action === "coder:run" && o.reward === 1) && cards.length === 1 && cards[0].category === "code" && st.card === "L-1", "the outcome and the proven card went to Core's own paths", { outcomes, cards: cards.length });
+  ok(outcomes.some((o) => o.action === "coder:run" && o.reward === 1) && cards.length === 1 && cards[0].category === "code" && /passed/.test(cards[0].said) && st.card === "L-1", "the outcome and the proven card went to Core's own paths", { outcomes, cards: cards.length });
   ok(!/<think>/.test(JSON.stringify(s._msgs())), "the model's thinking never reaches the conversation (MeridianJobs.words)");
 
   /* Media, on the same Core: a scene the renderer refuses goes back once, through the same job */

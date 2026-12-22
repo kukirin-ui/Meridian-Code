@@ -5,7 +5,7 @@ package meridian.bus.ports;
 public final class Ports {
     private Ports() { }
     /** the topology's fingerprint (tools/gen/genports.py topo()): the same string is in meridian-bus.js */
-    public static final String TOPO = "28e5a913bd8c";
+    public static final String TOPO = "7b6e7729fedf";
     public static final String[][] APPS = {
         { "core", "com.meridian.core" },
         { "chat", "com.meridian.chat" },
@@ -16,6 +16,11 @@ public final class Ports {
     /** name, type, owner, schema (JSON), keyed ("1" or ""), maxBytes */
     public static final String[][] ALL = {
         { "cap.now", "tlm", "core", "{\"properties\":{\"level\":{\"enum\":[\"none\",\"shell\",\"root\"],\"type\":\"string\"},\"root\":{\"type\":\"boolean\"},\"shell\":{\"type\":\"boolean\"},\"wake\":{\"type\":\"boolean\"}},\"required\":[\"level\",\"shell\",\"root\"],\"type\":\"object\"}", "", "65536" },
+        { "cmd.ask.chat", "cmd", "chat", "{\"properties\":{\"body\":{\"maxLength\":200000,\"type\":\"string\"},\"id\":{\"maxLength\":80,\"type\":\"string\"},\"kind\":{\"enum\":[\"ask\",\"ask-stop\",\"ask-answer\"],\"type\":\"string\"}},\"required\":[\"kind\",\"id\"],\"type\":\"object\"}", "", "600000" },
+        { "cmd.ask.core", "cmd", "core", "{\"properties\":{\"body\":{\"maxLength\":200000,\"type\":\"string\"},\"id\":{\"maxLength\":80,\"type\":\"string\"},\"kind\":{\"enum\":[\"ask\",\"ask-stop\",\"ask-answer\"],\"type\":\"string\"}},\"required\":[\"kind\",\"id\"],\"type\":\"object\"}", "", "600000" },
+        { "cmd.ask.gaming", "cmd", "gaming", "{\"properties\":{\"body\":{\"maxLength\":200000,\"type\":\"string\"},\"id\":{\"maxLength\":80,\"type\":\"string\"},\"kind\":{\"enum\":[\"ask\",\"ask-stop\",\"ask-answer\"],\"type\":\"string\"}},\"required\":[\"kind\",\"id\"],\"type\":\"object\"}", "", "600000" },
+        { "cmd.ask.nullcloud", "cmd", "nullcloud", "{\"properties\":{\"body\":{\"maxLength\":200000,\"type\":\"string\"},\"id\":{\"maxLength\":80,\"type\":\"string\"},\"kind\":{\"enum\":[\"ask\",\"ask-stop\",\"ask-answer\"],\"type\":\"string\"}},\"required\":[\"kind\",\"id\"],\"type\":\"object\"}", "", "600000" },
+        { "cmd.ask.parallel", "cmd", "parallel", "{\"properties\":{\"body\":{\"maxLength\":200000,\"type\":\"string\"},\"id\":{\"maxLength\":80,\"type\":\"string\"},\"kind\":{\"enum\":[\"ask\",\"ask-stop\",\"ask-answer\"],\"type\":\"string\"}},\"required\":[\"kind\",\"id\"],\"type\":\"object\"}", "", "600000" },
         { "cmd.chat", "cmd", "chat", "{\"properties\":{\"arg\":{\"maxLength\":2000,\"type\":\"string\"},\"check\":{\"maxLength\":40,\"type\":\"string\"},\"from\":{\"maxLength\":16,\"type\":\"string\"},\"id\":{\"maxLength\":40,\"type\":\"string\"},\"kind\":{\"maxLength\":32,\"type\":\"string\"},\"release\":{\"type\":\"boolean\"},\"ts\":{\"type\":\"number\"},\"wake\":{\"type\":\"boolean\"}},\"required\":[\"kind\"],\"type\":\"object\"}", "", "65536" },
         { "cmd.core", "cmd", "core", "{\"properties\":{\"arg\":{\"maxLength\":2000,\"type\":\"string\"},\"check\":{\"maxLength\":40,\"type\":\"string\"},\"from\":{\"maxLength\":16,\"type\":\"string\"},\"id\":{\"maxLength\":40,\"type\":\"string\"},\"kind\":{\"maxLength\":32,\"type\":\"string\"},\"release\":{\"type\":\"boolean\"},\"ts\":{\"type\":\"number\"},\"wake\":{\"type\":\"boolean\"}},\"required\":[\"kind\"],\"type\":\"object\"}", "", "65536" },
         { "cmd.gaming", "cmd", "gaming", "{\"properties\":{\"arg\":{\"maxLength\":2000,\"type\":\"string\"},\"check\":{\"maxLength\":40,\"type\":\"string\"},\"from\":{\"maxLength\":16,\"type\":\"string\"},\"id\":{\"maxLength\":40,\"type\":\"string\"},\"kind\":{\"maxLength\":32,\"type\":\"string\"},\"release\":{\"type\":\"boolean\"},\"ts\":{\"type\":\"number\"},\"wake\":{\"type\":\"boolean\"}},\"required\":[\"kind\"],\"type\":\"object\"}", "", "65536" },
@@ -63,6 +68,16 @@ public final class Ports {
         { "8085", "rerank", "core", "reranker", "demand" },
         { "8086", "search", "core", "search", "always" },
         { "8087", "chat", "core", "litert", "demand" },
+    };
+    /** the engines' asks another app may send through Core (AskDesk): ask, the app that has the engine (core: Core itself). */
+    public static final String[][] ASKS = {
+        { "build.program", "parallel" },
+        { "build.project", "parallel" },
+        { "knowledge.find", "core" },
+        { "knowledge.keep", "core" },
+        { "knowledge.outcome", "core" },
+        { "repair.diagnose", "parallel" },
+        { "repair.fix", "parallel" },
     };
     /** the first server of this role, or -1. chat is the lowest numbered seat. */
     public static int model(String role) {

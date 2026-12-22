@@ -291,6 +291,8 @@ public final class NativeConfirm {
                 "mode.state", "tlm.phone", "elev.state", "aurora.state", "core.info", "mirror.index", "theme.current", "wallpaper.colour" })
             m(r);
         m("board.state", bool("force"), str("owner", 0, 80, "[A-Za-z0-9_./-]*"));
+        /* an engine's ask from Core's own page, and its stop: Core's desk judges it, and whatever it leads to asks the owner itself */
+        m("ask.run", need(str("id", 1, 80, IDS)), need(str("body", 2, 120_000, null))); m("ask.stop", need(str("id", 1, 80, IDS)));
         m("ports.result", need(str("id", 1, 80, IDS)));
         m("knowledge.learned", oneOf("kind", "", "card", "skill", "ctx", "doc"), num("offset", 0, 100000000), num("limit", 1, 200));
         m("knowledge.export");   /* writes only Download/Meridian/meridian-learned.md, Core's own file */

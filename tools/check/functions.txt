@@ -1,10 +1,15 @@
+ask build.program
+ask build.project
 ask knowledge.choose
 ask knowledge.find
+ask knowledge.keep
 ask knowledge.outcome
 ask models.choose
 ask models.outcome
 ask models.serve
 ask models.state
+ask repair.diagnose
+ask repair.fix
 ask run.code
 ask run.job
 bridge AssetOrigin.alive
@@ -1430,6 +1435,8 @@ command command -v zip >/dev/null || pkg install -y zip; cd ~/Meridian-Code/mode
 command node -e "const d=process.env.HOME+'/.meridian/state/bench-coder/',f=require('fs').readdirSync(d).sort().pop();console.log(JSON.parse(require('fs').readFileSync(d+f)).results[0].note)"
 command termux-setup-storage; sleep 4; cd ~ && find . -path ./storage -prune -o -name '*.gguf' -print | while read -r f; do mkdir -p "$HOME/storage/downloads/Meridian-models/$(dirname "$f")" && mv -n "$f" "$HOME/storage/downloads/Meridian-models/$f" && echo "moved $f"; done
 command termux-setup-storage; sleep 4; cd ~/storage/downloads/Meridian-models && find . -name '*.gguf' | while read -r f; do mkdir -p "$HOME/$(dirname "$f")" && mv -n "$f" "$HOME/$f" && echo "back $f"; done
+core-call ask.run
+core-call ask.stop
 core-call aurora
 core-call aurora.state
 core-call board.state
@@ -1724,6 +1731,7 @@ page chat MeridianEngine.writePreset
 page chat MeridianEngineSetup.install
 page chat MeridianEngines.answer
 page chat MeridianEngines.ask
+page chat MeridianEngines.carry
 page chat MeridianEngines.has
 page chat MeridianEngines.stop
 page chat MeridianExec.confirm
@@ -1999,6 +2007,8 @@ page chat MeridianQA.handle
 page chat MeridianQA.names
 page chat MeridianQA.run
 page chat MeridianQA.scan
+page chat MeridianReach._take
+page chat MeridianReach.asks
 page chat MeridianRender.checkAgainst
 page chat MeridianRender.openFile
 page chat MeridianRender.render
@@ -2300,6 +2310,7 @@ page core MeridianEmbeddingSearch.setEnabled
 page core MeridianEmbeddingSearch.state
 page core MeridianEngines.answer
 page core MeridianEngines.ask
+page core MeridianEngines.carry
 page core MeridianEngines.has
 page core MeridianEngines.stop
 page core MeridianJobs.app
@@ -2352,6 +2363,8 @@ page core MeridianPulse.radar
 page core MeridianPulse.radarSeen
 page core MeridianPulse.radarState
 page core MeridianPulse.snapshot
+page core MeridianReach._take
+page core MeridianReach.asks
 page core MeridianRoom.about
 page core MeridianRoom.cue
 page core MeridianRoom.forModel
@@ -2558,6 +2571,7 @@ page gaming MeridianDoor.tune
 page gaming MeridianDoor.wantsWork
 page gaming MeridianEngines.answer
 page gaming MeridianEngines.ask
+page gaming MeridianEngines.carry
 page gaming MeridianEngines.has
 page gaming MeridianEngines.stop
 page gaming MeridianExec.confirm
@@ -2669,6 +2683,8 @@ page gaming MeridianQA.handle
 page gaming MeridianQA.names
 page gaming MeridianQA.run
 page gaming MeridianQA.scan
+page gaming MeridianReach._take
+page gaming MeridianReach.asks
 page gaming MeridianReport.button
 page gaming MeridianReport.lastError
 page gaming MeridianReport.note
@@ -2690,6 +2706,12 @@ page gaming MeridianSchemaRuntime.typeOf
 page gaming MeridianSchemaRuntime.validate
 page gaming MeridianSchemaRuntime.validateInput
 page gaming MeridianSchemaRuntime.validateOutput
+page gaming MeridianSecrets.count
+page gaming MeridianSecrets.deep
+page gaming MeridianSecrets.mask
+page gaming MeridianSecrets.scan
+page gaming MeridianSecrets.secretName
+page gaming MeridianSecrets.sed
 page gaming MeridianShortcut.names
 page gaming MeridianShortcut.ready
 page gaming MeridianSteps.begin
@@ -2938,6 +2960,7 @@ page nullcloud MeridianDoor.tune
 page nullcloud MeridianDoor.wantsWork
 page nullcloud MeridianEngines.answer
 page nullcloud MeridianEngines.ask
+page nullcloud MeridianEngines.carry
 page nullcloud MeridianEngines.has
 page nullcloud MeridianEngines.stop
 page nullcloud MeridianExec.confirm
@@ -3107,6 +3130,8 @@ page nullcloud MeridianQA.handle
 page nullcloud MeridianQA.names
 page nullcloud MeridianQA.run
 page nullcloud MeridianQA.scan
+page nullcloud MeridianReach._take
+page nullcloud MeridianReach.asks
 page nullcloud MeridianReport.button
 page nullcloud MeridianReport.lastError
 page nullcloud MeridianReport.note
@@ -3580,6 +3605,7 @@ page parallel MeridianEmbeddingSearch.setEnabled
 page parallel MeridianEmbeddingSearch.state
 page parallel MeridianEngines.answer
 page parallel MeridianEngines.ask
+page parallel MeridianEngines.carry
 page parallel MeridianEngines.has
 page parallel MeridianEngines.stop
 page parallel MeridianErrorFacts.isProjectPath
@@ -3865,6 +3891,8 @@ page parallel MeridianQA.handle
 page parallel MeridianQA.names
 page parallel MeridianQA.run
 page parallel MeridianQA.scan
+page parallel MeridianReach._take
+page parallel MeridianReach.asks
 page parallel MeridianRecipes.classify
 page parallel MeridianRecipes.compile
 page parallel MeridianRecipes.describe

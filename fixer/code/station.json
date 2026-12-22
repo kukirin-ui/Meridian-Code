@@ -9,13 +9,10 @@
  "after": [],
  "web_after": [
   "bus/ports",
-  "autofeed",
   "flow",
   "sandbox",
-  "template-repair",
   "kernel/page",
   "library/mind",
-  "library/search",
   "phone/termux-jobs"
  ],
  "runs": "on-demand",
