@@ -305,9 +305,11 @@
   var WORK = /(?<![\p{L}\p{N}_])(make|create|build|write|code|program|generate|fix|repair|refactor|test|debug|change|add|draw|render|paint|design|animate|summari[sz]e|sum up|tl;?dr|read|fetch|scrape|extract|convert|port|need|want|set up|setup|sort|zip|install|run|compile|automate|napravi|napiši|napisi|izradi|kreiraj|isprogramiraj|programiraj|popravi|testiraj|nacrtaj|animiraj|dodaj|promijeni|složi|slozi|instaliraj|pokreni|sažmi|sazmi|pročitaj|procitaj|izvuci|prevedi|treba mi|trebam|hoću|hocu|želim|zelim)(?![\p{L}\p{N}_])/iu;
   var SMALL = /^(hi|hello|hey|yo|thanks( a lot| so much| again)?|thank you( so much| very much)?|thx|ty|ok|okay|ok cool|okay cool|got it|sounds good|no problem|np|lol|haha+|hehe+|cool|nice|great|bye|good (morning|night|evening|afternoon)|how are you|bok|hej|hvala|hvala ti|pozdrav|dobro jutro|dobar dan|dobra večer|laku noć|može|moze|super|kako si|hvala puno|hvala lijepa|fala)( aurora)?[\s!.?,]*$/i;
   var ASK = /^((and|but|so|also|ok|okay|i|a|ali|pa|onda)[\s,]+)?(what|what's|whats|why|how|who|when|where|which|is|are|was|does|do|did|should|explain|define|tell me about|što|sto|šta|sta|zašto|zasto|kako|tko|gdje|kada|kad|koji|koja|koje|je li|jel|objasni|reci mi)\b/i;
-  var LINK = /https?:\/\/\S+|\b(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|app|hr|eu|de|uk|co|gov|edu|info|me|ai)(?:\/\S*)?/gi;
+  /* every expression here takes a time that grows with the text's length and no faster: a pasted log of 60,000 characters once held
+     the page for seconds. So a host has the sizes of a real one, and nothing starts with an open run (\S+, \s* over lines) */
+  var LINK = /https?:\/\/\S+|\b(?:www\.)?[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){0,8}\.(?:com|org|net|io|dev|app|hr|eu|de|uk|co|gov|edu|info|me|ai)(?:\/\S*)?/gi;
   var WEBASK = /(?<![\p{L}\p{N}_])(read|summari[sz]e|summary|sum (it )?up|tl;?dr|gist|key (points|takeaways)|takeaways|extract|compare what|what does .{0,40} say|what'?s (on|in)|check|open|fetch|scrape|download|translate|pročitaj|procitaj|sažmi|sazmi|sažetak|sazetak|izvuci|što piše|sto pise|usporedi|prevedi|otvori|preuzmi)(?![\p{L}\p{N}_])/iu;
-  var CODEISH = /[;{}]|\w\([^)]*\)|\w\s*=\s*\S/;
+  var CODEISH = /[;{}]|\w\([^)]{0,400}\)|\w\s*=\s*\S/;
   /* a JS runtime message and a member chain (a.b.c, a?.b, a[0]) of code; edges by letters so Croatian text around them counts */
   var JSMSG = /(?<![\p{L}\p{N}_])(is not a function|is not defined|cannot read propert(?:y|ies)|cannot set propert(?:y|ies)|undefined is not|null is not|is not a constructor|is not iterable|has no method|is not an object)(?![\p{L}\p{N}_])/iu;
   var MEMBER = /(?<![\p{L}\p{N}_$.\/])[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*){2,}|(?<![\p{L}\p{N}_$.\/])[A-Za-z_$][\w$]*(?:\?\.[A-Za-z_$]|\[[\w$'"])/u;
@@ -318,10 +320,10 @@
   function noLinks(t) { return String(t).replace(LINK, " ").replace(/\s+/g, " ").trim(); }
   /* a pasted error, one line or many: the Fixer's whole purpose (ROUTER-REVIEW 2) */
   function pastedError(t) {
-    if (/Traceback \(most recent call last\)|^\s*at \S+\(.*:\d+(:\d+)?\)|^\s*File "[^"]+", line \d+|\S+\.\w+:\d+(:\d+)?:\s*(fatal )?error\b|\berror(\[E\d+\]| TS\d+):/m.test(t)) return true;
+    if (/Traceback \(most recent call last\)|^[^\S\n]*at \S+\(.*:\d+(:\d+)?\)|^[^\S\n]*File "[^"\n]+", line \d+|\S\.\w+:\d+(:\d+)?:\s*(fatal )?error\b|\berror(\[E\d+\]| TS\d+):/m.test(t)) return true;
     if (/\b[A-Z][A-Za-z]*(Error|Exception)\b/.test(t) && (/\b[A-Z][A-Za-z]*(Error|Exception)\b\s*[:(]/.test(t) || /\b(throws?|threw|raises?|raised|got|getting|gives?|baca|dobivam|dobijem|javlja)\s+(an?\s+)?[A-Z][A-Za-z]*(Error|Exception)\b/i.test(t) || /\n/.test(t) || CODEISH.test(t))) return true;
     /* the shell's own line, pasted alone: "Segmentation fault (core dumped)" */
-    if (/^\s*(segmentation fault|bus error|aborted|illegal instruction)( \(core dumped\))?\s*$/im.test(t) || /\(core dumped\)/i.test(t)) return true;
+    if (/^[^\S\n]*(segmentation fault|bus error|aborted|illegal instruction)( \(core dumped\))?[^\S\n]*$/im.test(t) || /\(core dumped\)/i.test(t)) return true;
     /* JS runtime messages with the code they came from: a call, an assignment, or a member chain such as user.profile.name
        (ROUTER-REVIEW 14); the message alone ("what is undefined is not a function") stays a question */
     if (JSMSG.test(t) && (CODEISH.test(t) || MEMBER.test(noLinks(t)))) return true;
@@ -485,5 +487,5 @@
     get THRESHOLD() { return CFG.threshold; }, get MARGIN() { return CFG.margin; }, _reset: function () { cache = null; lvec = null; },
     /* test hook only (voice/aurora/test/doortest.js): _examples(set) routes the next picks by a small fixed set, so the
        routing checks do not depend on the live examples' exact words; _examples(null) puts the live EXAMPLES back */
-    _examples: (function (live) { return function (set) { EXAMPLES = set || live; cache = null; lvec = null; return EXAMPLES; }; })(EXAMPLES), _vectors: vectors, _rules: rules, _words: words, _score: score, _smalltalk: smalltalk, _plainQuestion: plainQuestion };
+    _examples: (function (live) { return function (set) { EXAMPLES = set || live; cache = null; lvec = null; return EXAMPLES; }; })(EXAMPLES), _vectors: vectors, _rules: rules, _words: words, _score: score, _smalltalk: smalltalk, _plainQuestion: plainQuestion, _pastedError: pastedError, _noLinks: noLinks };
 })(typeof window !== "undefined" ? window : globalThis);

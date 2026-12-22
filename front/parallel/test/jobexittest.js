@@ -39,14 +39,19 @@ ok(/exit 2\s*$/.test(String(once({ via: "core", code: 2, out: "no", err: "" })))
 ok(/exit 0\s*$/.test(String(once({ via: "core", code: 0, out: "yes", err: "" }))), "a Core exit 0 stays exit 0");
 ok(/exit 1\s*$/.test(String(once({ via: "core", out: "x", err: "" }))), "a Core result with no code is not exit 0", once({ via: "core", out: "x", err: "" }));
 
-function bash(script, home, bin) {
+function bash(script, home, bin, only) {
   const env = Object.assign({}, process.env, { HOME: home });
-  if (bin) env.PATH = bin + ":" + env.PATH;
-  const r = cp.spawnSync("bash", ["-c", script], { env: env, encoding: "utf8" });
+  const sh = cp.spawnSync("sh", ["-c", "command -v bash"], { encoding: "utf8" }).stdout.trim();
+  if (bin) env.PATH = only ? bin : bin + ":" + env.PATH;
+  const r = cp.spawnSync(sh, ["-c", script], { env: env, encoding: "utf8" });
   return { code: r.status, out: (r.stdout || "") + (r.stderr || "") };
 }
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "par-job-"));
-const none = bash(a.run("stopAllJobsCmd()"), home, "/nonexistent");
+/* only stand-ins may answer here. The owner's phone has the real termux-job-scheduler, and this command cancels jobs: on the
+   first machine without a stand-in it must not find it. PATH is a folder with the few tools the command needs, nothing else */
+const bare = fs.mkdtempSync(path.join(os.tmpdir(), "par-bare-"));
+for (const t of ["sh", "rm", "echo"]) { const p = cp.spawnSync("sh", ["-c", "command -v " + t], { encoding: "utf8" }).stdout.trim(); if (p.startsWith("/")) fs.symlinkSync(p, path.join(bare, t)); }
+const none = bash(a.run("stopAllJobsCmd()"), home, bare, true);
 ok(none.code === 3 && /MERIDIAN_NO_JOBAPI/.test(none.out), "stop all with no scheduler is not stopped", none.code + " " + none.out);
 const bin = fs.mkdtempSync(path.join(os.tmpdir(), "par-bin-"));
 fs.writeFileSync(path.join(bin, "termux-job-scheduler"), "#!/bin/sh\nexit 1\n");

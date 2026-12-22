@@ -10,25 +10,22 @@ globalThis.window = globalThis;
 require(path.join(__dirname, "..", "web", "meridian-door.js"));
 const D = globalThis.MeridianDoor || {};
 
-/* LINK and pastedError are internal; re-create the same patterns for the timing check */
-const LINK = /https?:\/\/\S+|\b(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|app|hr|eu|de|uk|co|gov|edu|info|me|ai)(?:\/\S*)?/gi;
-function pastedError(t) {
-  if (/Traceback \(most recent call last\)|^\s*at \S+\(.*:\d+(:\d+)?\)|^\s*File "[^"]+", line \d+|\S+\.\w+:\d+(:\d+)?:\s*(fatal )?error\b|\berror(\[E\d+\]| TS\d+):/m.test(t)) return true;
-  return false;
-}
+/* the door's own code, not a copy of it: a copy kept its fault out of sight */
+const pastedError = D._pastedError, noLinks = D._noLinks;
 
 /* regex timing: a long crafted input must finish quickly. The time this process computes, not the clock on the wall: a hot or
    busy phone gives a test only part of a core */
 const cpuMs = () => process.cpuUsage().user / 1000;
-const long = "a".repeat(20000) + ".com " + "b".repeat(20000);
-const t0 = cpuMs();
-LINK.lastIndex = 0; LINK.test(long);
-const dt = Math.round(cpuMs() - t0);
-ok(dt < 500, "LINK regex finishes on a long input (" + dt + " ms)");
-
-const t1 = cpuMs();
-pastedError("a".repeat(20000) + " error");
-ok(cpuMs() - t1 < 1000, "pastedError finishes on a long input");
+/* the time must grow with the text, not with its square: four times the text, about four times the time. A slow phone is slow
+   for both, so this says the same on every machine */
+const took = (s) => { let best = 1e9; for (let i = 0; i < 3; i++) { const t = cpuMs(); pastedError(s); noLinks(s); D._rules(s); best = Math.min(best, cpuMs() - t); } return best; };
+for (const [n, s] of [["one long word", "a"], ["dots", "a."], ["paths", "/a"], ["base64", "iVBORw0KGgoAAA"], ["blank lines", "\n"], ["open brackets", "f("]]) {
+  const small = took(s.repeat(Math.ceil(15000 / s.length)) + " error"), big = took(s.repeat(Math.ceil(60000 / s.length)) + " error");
+  ok(big < Math.max(small, 10) * 9, "a long paste of " + n + " (" + small.toFixed(1) + " ms, four times as long " + big.toFixed(1) + " ms)");
+}
+ok(noLinks("see https://a.b/c and www.site.com/x or my-host.dev now") === "see and or now", "links are still taken out", noLinks("see https://a.b/c and www.site.com/x or my-host.dev now"));
+for (const s of ["Traceback (most recent call last):", "log\n\n   at run(/a/b.js:12:3)", "x\n  File \"/a/b.py\", line 3", "src/main.c:12:5: error: no", "build\n./a.kt:3: error x", "error[E0382]: moved", "out\n  Segmentation fault (core dumped)  \nmore"]) ok(pastedError(s), "still a pasted error: " + JSON.stringify(s).slice(0, 50));
+for (const s of ["what is an error", "at noon (12:30)", "see main.c line 3"]) ok(!pastedError(s), "still not one: " + s);
 
 /* HTML breakout: Media and Fixer escape */
 const media = fs.readFileSync(path.join(__dirname, "..", "..", "..", "media", "stage", "web", "meridian-media.js"), "utf8");

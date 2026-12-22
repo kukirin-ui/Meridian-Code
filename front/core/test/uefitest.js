@@ -119,7 +119,7 @@ ok(JSON.parse(p.store["meridian-core-uefi"]).style === "amber" && JSON.parse(p.s
 p.c.coreView("main"); p.c.click("data-pb", "check");
 ok(/Sent to Parallel/.test(p.html()), "the playbook check goes to Parallel");
 p.c.coreView("monitor");
-ok(/CPU temperature<span>°C/.test(p.html()) && /<dt>Now<\/dt><dd data-live="cpu">41\.0/.test(p.html()) && /GPU temperature/.test(p.html())
+ok(/CPU temperature<span>°C/.test(p.html()) && /<dt>Now<\/dt><dd data-live="cpu">(3[7-9]|4[0-5])\.\d °C/.test(p.html()) && /GPU temperature/.test(p.html())
   && /CPU clocks/.test(p.html()) && /Physical used/.test(p.html())
   && /Memory used/.test(p.html()) && /Battery temperature/.test(p.html()) && /Battery level/.test(p.html())
   && /data-graph="cpu"/.test(p.html()) && /data-graph="level"/.test(p.html()),

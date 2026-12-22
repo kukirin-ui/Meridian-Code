@@ -1246,7 +1246,7 @@ async function sendMessage() {
     reply = String(reply).replace(new RegExp("^\\s*(" + (cfg.seats || []).map(function (x) { return String(x.name).replace(/[^\w ]/g, ""); }).filter(Boolean).join("|") + "):\\s*(?=\\S)"), "");
     if (/No local model yet/i.test(reply)) reply = seat.name + ": no local model yet. Open the menu → Local models and add one.";
     const lessonFree = String(reply).replace(LESSON_RE, "").replace(/\n{3,}/g, "\n\n").trim();
-    let shownReply = lessonFree || String(reply).replace(/^\s*[-*]?\s*\**LESSON\b[^:\n]{0,24}:\s*/gmi, "").trim();
+    let shownReply = lessonFree || String(reply).replace(/^[^\S\n]*(?:[-*][^\S\n]*)?\**LESSON\b[^:\n]{0,24}:\s*/gmi, "").trim();
     /* 2026-11-12: LEARN_CARD → a learned card (ICM, never proven), OPEN_APP → an Open button under the answer (a tap opens it) */
     const lr = outBlock ? null : learnFromReply(shownReply, ctx, seat.name);
     if (lr) shownReply = lr.clean || shownReply;

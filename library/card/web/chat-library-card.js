@@ -8,7 +8,7 @@ function brName(br) {
 let CARDSUB = null;
 /* ---------- 2.4.2 shared library: lessons by tree branch, kept lessons, dictionary ---------- */
 let LES = { list: null, busy: "", msg: "", open: "" };
-const LESSON_RE = /^\s*[-*]?\s*\**LESSON\b[^:\n]{0,24}:\s*.+$/gmi;
+const LESSON_RE = /^[^\S\n]*(?:[-*][^\S\n]*)?\**LESSON\b[^:\n]{0,24}:\s*.+$/gmi;
 
 function cardSub(id) {
   if (!CARDSUB) { CARDSUB = {}; ((window.ONE_TREE || {}).branches || []).forEach(function (b) { b.subs.forEach(function (sb) { sb.cards.forEach(function (c) { CARDSUB[c] = sb.id; }); }); }); }
