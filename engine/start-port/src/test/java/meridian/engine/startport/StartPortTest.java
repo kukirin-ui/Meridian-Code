@@ -26,6 +26,7 @@ public final class StartPortTest {
         model("model.gguf"); build(port);
     }
     @After public void tearDown() throws Exception {
+        if (fake == null) return;   /* setUp skipped the test before it made anything */
         Path pids = fake.resolve("pids");
         if (Files.exists(pids)) for (String l : Files.readAllLines(pids)) if (!l.isBlank()) ProcessHandle.of(Long.parseLong(l.trim())).ifPresent(ProcessHandle::destroyForcibly);
     }

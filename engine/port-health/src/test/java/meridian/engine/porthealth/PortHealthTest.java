@@ -27,6 +27,7 @@ public final class PortHealthTest {
         serve(a, "/m/Qwen3.5-4B-Q4_K_M.gguf"); serve(b, "/m/other.gguf");
     }
     @After public void tearDown() throws Exception {
+        if (fake == null) return;   /* setUp skipped the test before it made anything */
         Path pids = fake.resolve("pids");
         if (Files.exists(pids)) for (String l : Files.readAllLines(pids)) if (!l.isBlank()) ProcessHandle.of(Long.parseLong(l.trim())).ifPresent(ProcessHandle::destroyForcibly);
     }

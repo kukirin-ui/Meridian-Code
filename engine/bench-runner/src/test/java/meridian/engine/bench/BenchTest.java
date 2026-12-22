@@ -36,6 +36,7 @@ public final class BenchTest {
         Files.copy(Paths.get("../start-port/src/test/resources/fake-llama-server"), b); b.toFile().setExecutable(true);
     }
     @After public void tearDown() throws Exception {
+        if (fake == null) return;   /* setUp skipped the test before it made anything */
         Path pids = fake.resolve("pids");
         if (Files.exists(pids)) for (String l : Files.readAllLines(pids)) if (!l.isBlank()) ProcessHandle.of(Long.parseLong(l.trim())).ifPresent(ProcessHandle::destroyForcibly);
     }

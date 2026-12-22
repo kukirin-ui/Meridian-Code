@@ -21,6 +21,8 @@ LOGS="$HOME/.meridian/tests"
 mkdir -p "$LOGS"
 [ -s "$HOME/meridian-kit/env.sh" ] && . "$HOME/meridian-kit/env.sh"
 ONLY=${1:-}
+# the commit under test; empty when the tree has changes of its own (then nothing is remembered)
+HEAD=""; [ -n "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ] || HEAD=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)
 case "$ONLY" in ""|checks|pages|gradle|kit) ;; *) echo "phone-test.sh: unknown part $ONLY (checks, pages, gradle or kit)" >&2; exit 2 ;; esac
 FAILED=""
 
@@ -28,16 +30,20 @@ part() {
   # $1 name  $2... the command; its last line is shown, the whole output goes to the log
   name=$1; shift
   [ -z "$ONLY" ] || [ "$ONLY" = "$name" ] || return 0
+  # a part that passed on this very commit is not run again (a part asked for by name always runs)
+  if [ -z "$ONLY" ] && [ -n "$HEAD" ] && [ "$(cat "$LOGS/$name.passed" 2>/dev/null)" = "$HEAD" ]; then printf '%-7s ok    (passed on this commit before)\n' "$name"; return 0; fi
   echo "== $name (live below; the whole log: $LOGS/$name.log)"
   t0=$(date +%s)
   # every line shows as it comes and goes to the log; the part's own exit status decides ok or FAIL
   if { (cd "$ROOT" && "$@") 2>&1; echo $? > "$LOGS/$name.rc"; } | tee "$LOGS/$name.log" && [ "$(cat "$LOGS/$name.rc")" = 0 ]; then
     printf '%-7s ' "$name"
     echo "ok    ($(( $(date +%s) - t0 )) s) $(tail -n 1 "$LOGS/$name.log")"
+    if [ -n "$HEAD" ]; then echo "$HEAD" > "$LOGS/$name.passed"; fi
   else
     printf '%-7s ' "$name"
     echo "FAIL  ($(( $(date +%s) - t0 )) s) see $LOGS/$name.log"
-    tail -n 8 "$LOGS/$name.log" | sed 's/^/        /'
+    # what failed, by name; the last lines when nothing says so
+    { grep -E '^FAIL |^MISSED| FAILED$|^error:|^[0-9/ ]*MISSED' "$LOGS/$name.log" || tail -n 8 "$LOGS/$name.log"; } | head -n 40 | sed 's/^/        /'
     FAILED="$FAILED $name"
   fi
 }
@@ -60,5 +66,5 @@ part kit kit
 echo
 if [ -n "$FAILED" ]; then echo "FAILED:$FAILED"; exit 1; fi
 # what was tested, for tools/release-all.sh: only a full run on a committed tree counts
-if [ -z "$ONLY" ] && [ -z "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ]; then git -C "$ROOT" rev-parse HEAD > "$LOGS/passed"; fi
+if [ -z "$ONLY" ] && [ -n "$HEAD" ]; then echo "$HEAD" > "$LOGS/passed"; fi
 echo "ALL PASSED"
