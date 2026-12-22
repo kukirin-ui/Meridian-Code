@@ -1,7 +1,7 @@
 use serde_json::Value;
 use std::sync::OnceLock;
 
-/// native/parity/vectors.json, written by native/parity/gen.sh from the Java at 601bc20. It is not committed (23 MB) and
+/// native/parity/vectors.json, written by native/parity/gen.sh from the Java at cd789494. It is not committed (23 MB) and
 /// a fresh checkout (CI) has no Java history to write it, so without it the parity cases are skipped with a note, unless
 /// MERIDIAN_PARITY=1 requires them (the desk check after gen.sh).
 pub fn vectors() -> Option<&'static Value> {

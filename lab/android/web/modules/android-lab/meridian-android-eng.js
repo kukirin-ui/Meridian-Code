@@ -35,7 +35,7 @@
                 stop on a pass, on no progress, on an environment failure, on the owner's stop, or at the attempt limit
      evidence   one sanitized record a task (MeridianSecrets; without it nothing is exported: fail closed)
    No second runner, coding engine, knowledge store, trust authority or learner: runs are Repro's, code is the Fixer's,
-   knowledge and trust are Core's (MeridianMind), secrets are meridian-secrets.js's.
+   knowledge and trust are Core's (the Knowledge engine; MeridianMind.put for a card), secrets are meridian-secrets.js's.
    Nothing here flashes, wipes, unlocks or writes a partition: such a command is refused before Repro sees it. */
 (function (W) {
   "use strict";
@@ -1290,24 +1290,39 @@
     return r;
   }
 
-  /* ---------------------------------------------------------------- 9. Core's knowledge (MeridianMind), read only */
+  /* ---------------------------------------------------------------- 9. what the library knows (knowledge.find), read only */
+  var STANDING = { proven: 5, VERIFIED: 5, verified: 4, OBSERVED: 4, SOURCE: 3, method: 2, learned: 1 };
   function knowledge(id, extra) {
     var t = getTask(id); if (!t) return Promise.resolve({ ok: false, why: "No such task." });
-    var M = W.MeridianMind; if (!M || typeof M.query !== "function") return Promise.resolve({ ok: false, why: "Core's knowledge is not reachable from this page (no MeridianMind).", cards: [] });
     var kinds = {}, areas = {};
     listFiles(t).forEach(function (f) { var c = classify(f.path, f.text); kinds[c.name] = 1; areas[c.area] = 1; });
     var last = t.runs.filter(function (r) { return r.status === "FAIL"; }).slice(-1)[0];
     var terms = Object.keys(areas).concat(Object.keys(kinds)).concat(t.helpers.map(function (h) { var H = HELPERS.filter(function (x) { return x.id === h.id; })[0]; return H ? H.ask : ""; }))
       .concat(last ? [last.signature] : []).concat(t.project.revision ? [t.project.revision] : []).concat(extra ? [extra] : []).join(" ");
     var q2 = mask(terms); if (q2 === null) return Promise.resolve({ ok: false, why: "No sanitizer: nothing is sent to Core.", cards: [] });
-    return Promise.resolve().then(function () { return M.query(q2.slice(0, 600), { limit: 8 }); }).then(function (r) {
-      if (!r || r.ok === false) return { ok: false, why: (r && (r.why || r.err)) || "Core did not answer.", cards: [] };
-      var rows = (r.results || r.hits || r.cards || []).slice(0, 8).map(function (x) { return { id: str(x.id).slice(0, 80), title: str(mask(x.title || "")).slice(0, 160), trust: str(x.trust || "UNVERIFIED"), kind: str(x.kind || ""), scope: str(x.scope || "") }; });
-      var order = { VERIFIED: 4, OBSERVED: 3, SOURCE: 2, INFERRED: 1, UNVERIFIED: 0 };
-      rows.sort(function (a, b) { return (order[b.trust] || 0) - (order[a.trust] || 0); });
-      var tt = getTask(id); if (tt) { tt.cards = rows.map(function (x) { return { id: x.id, trust: x.trust }; }); event(tt, "knowledge", rows.length + " card(s) from Core, best trust " + (rows[0] ? rows[0].trust : "none")); put(tt); }
-      return { ok: true, cards: rows, note: "Core's cards with Core's trust, strongest first. A card is a recipe to adapt, not a proof for these files." };
-    }, function (e) { return { ok: false, why: "Core's knowledge failed: " + str(e && e.message || e), cards: [] }; });
+    /* room "small": the Fixer's model gets the text (fix below), and it is a small one */
+    return W.MeridianEngines.ask("knowledge", "find", { q: q2.slice(0, 600), task: true, room: "small", app: "parallel", fixes: 2 }, { from: "android-lab" }).then(function (r) {
+      if (!r.output) return { ok: false, why: "The library gave no answer: " + r.why + ".", cards: [] };
+      var rows = r.output.cards.map(function (x) { return { id: str(x.id).slice(0, 80), title: str(mask(x.title)).slice(0, 160), trust: str(x.status || x.from), from: x.from }; });
+      rows.sort(function (a, b) { return (STANDING[b.trust] || 0) - (STANDING[a.trust] || 0); });
+      var tt = getTask(id); if (tt) {
+        tt.cards = rows.map(function (x) { return { id: x.id, trust: x.trust }; }); tt.known = str(mask(r.output.text));
+        event(tt, "knowledge", rows.length + " card(s) from the library" + (rows[0] ? ", best: " + rows[0].trust : "") + "."); put(tt);
+      }
+      return { ok: true, cards: rows, note: "The library's cards with their own status, strongest first. A card is a recipe to adapt, not a proof for these files." };
+    });
+  }
+  /* A build that passed twice after the Fixer's change is a result for the cards that change was made with: told once per card
+     and problem. Measured in Repro on a host shell, so Core raises a card to OBSERVED at most. A build that fails says nothing about a card:
+     the change may have used it wrongly, so nothing is told then. */
+  function tellCards(t, problem) {
+    var ids = [];
+    t.diffs.forEach(function (d) { if (d.status === "APPLIED") (d.cards || []).forEach(function (c) { if (ids.indexOf(c) < 0) ids.push(c); }); });
+    ids.forEach(function (c) {
+      W.MeridianEngines.ask("knowledge", "outcome", { action: "card-proven:" + c, ctx: "android", reward: 1, card: c, scope: "measured", evidence: "Android Lab: the build passed twice in Repro problem " + problem + " after the Fixer's change made with this card" }, { from: "android-lab" });
+      t.diffs.forEach(function (d) { if (d.cards) d.cards = d.cards.filter(function (x) { return x !== c; }); });
+    });
+    if (ids.length) event(t, "knowledge", ids.length + " card(s) credited with this build.");
   }
 
   /* ---------------------------------------------------------------- 10. the Fixer (Parallel's MeridianDiag.fixCase) */
@@ -1329,7 +1344,10 @@
     files.forEach(function (f) { kinds[classify(f.path, f.text).kind] = (kinds[classify(f.path, f.text).kind] || 0) + 1; });
     var main = Object.keys(kinds).sort(function (a, b) { return kinds[b] - kinds[a]; })[0];
     var goal = mask(("Android " + helpers.map(function (h) { return h.name; }).join(", ") + ". " + (t.goal || t.title) + ". Fix the error with the smallest change. Keep every other line as it is. "
-      + "Constraints: " + helpers.map(function (h) { return h.limits; }).join(" ") + (t.cards.length ? " Core's cards (adapt, do not copy): " + t.cards.map(function (c) { return c.id + " [" + c.trust + "]"; }).join(", ") + "." : "")).slice(0, 1400));
+      + "Constraints: " + helpers.map(function (h) { return h.limits; }).join(" ") ).slice(0, 1400));
+    /* what the library said when the owner asked it (Ask the library), whole: a card's id alone tells a model nothing */
+    var given = t.known ? t.cards.map(function (c) { return c.id; }).filter(Boolean) : [];
+    if (goal && given.length) goal += "\nWhat the family's library knows about it (adapt, do not copy):\n" + t.known;
     var caseObj = { lang: FENCE[main] || main, files: files.map(function (f) { return { path: f.path, broken: f.text }; }), error: { text: errText, tool: failure ? "build" : "android-lab-check" }, goal: goal };
     event(t, "fix", "Fixer asked (" + (FENCE[main] || main) + ", " + files.length + " file(s), editable " + t.scope.length + ").");
     put(t);
@@ -1337,6 +1355,8 @@
       if (!res || !Array.isArray(res.files)) return { ok: false, why: "The Fixer gave no files back.", code: "FIXER_EMPTY" };
       var changes = res.files.filter(function (f) { return f && pathOk(f.path); }).map(function (f) { return { path: f.path, text: str(f.text) }; });
       var r = propose(id, changes, "fixer" + (res.model ? ":" + str(res.model).slice(0, 30) : ""), res.note || res.cause || "");
+      var tt = r.ok && given.length ? getTask(id) : null;
+      if (tt) { tt.diffs.forEach(function (d) { if (d.id === r.diff.id) d.cards = given; }); put(tt); }
       if (!r.ok && r.code === "NO_CHANGE") return { ok: false, why: "The Fixer changed nothing" + (res.note ? ": " + str(mask(res.note)).slice(0, 200) : "") + ".", code: "NO_CHANGE" };
       return r;
     }, function (e) { return { ok: false, why: "The Fixer failed: " + str(e && e.message || e).slice(0, 200), code: "FIXER_ERROR" }; });
@@ -1397,7 +1417,7 @@
       var rec = { id: rid("r"), at: now(), kind: "replay", rev: tt.rev, problem: run.problem, card: run.card, status: st, why: "Repro replay: " + str(r && r.verdict || "no answer"), steps: run.steps, runner: "repro" };
       tt.runs.push(rec);
       var res = { ok: false, status: st, run: clone(rec) };
-      if (st === "PASS" && tt.rev === run.rev) { var m = mark(tt, "BUILD_VERIFIED", "the build passed twice in Repro problem " + run.problem + " (capture and replay; card " + run.card + ")", { problem: run.problem, card: run.card }); res.ok = m.ok; if (!m.ok) res.why = m.why; }
+      if (st === "PASS" && tt.rev === run.rev) { var m = mark(tt, "BUILD_VERIFIED", "the build passed twice in Repro problem " + run.problem + " (capture and replay; card " + run.card + ")", { problem: run.problem, card: run.card }); res.ok = m.ok; if (!m.ok) res.why = m.why; else tellCards(tt, run.problem); }
       else event(tt, "verify", "Build not verified: replay was " + st + ".");
       put(tt); res.ladder = ladderOf(tt); return res;
     }, function (e) { return { ok: false, status: "INFRASTRUCTURE_ERROR", why: "Repro replay failed: " + str(e && e.message || e) }; });
@@ -1537,7 +1557,7 @@
     if (!t) return h;
     var lad = ladderOf(t);
     h += "<h3>" + esc(t.title) + "</h3><p>" + lad.stages.map(function (s) { return "<span class=\"mal-badge" + (s.held ? "" : " sim") + "\">" + esc(s.stage) + (s.stale ? " (older files)" : "") + "</span>"; }).join(" ") + "</p>";
-    h += "<p>" + [btn("ae-check", t.id, "Check"), btn("ae-plan", t.id, "Plan"), btn("ae-know", t.id, "Ask Core"), btn("ae-build", t.id, "Build in Repro"), btn("ae-fix", t.id, "Ask the Fixer"), btn("ae-verify", t.id, "Verify build"), btn("ae-recheck", t.id, "Recheck"), btn("ae-rollback", t.id, "Undo the Lab's last change"), btn("ae-export", t.id, "Evidence"), btn("ae-card", t.id, "Offer a card to Core")].join(" ") + "</p>";
+    h += "<p>" + [btn("ae-check", t.id, "Check"), btn("ae-plan", t.id, "Plan"), btn("ae-know", t.id, "Ask the library"), btn("ae-build", t.id, "Build in Repro"), btn("ae-fix", t.id, "Ask the Fixer"), btn("ae-verify", t.id, "Verify build"), btn("ae-recheck", t.id, "Recheck"), btn("ae-rollback", t.id, "Undo the Lab's last change"), btn("ae-export", t.id, "Evidence"), btn("ae-card", t.id, "Offer a card to Core")].join(" ") + "</p>";
     h += "<table class=\"mal-t\"><tr><th>File</th><th>Kind</th><th>Area</th></tr>" + view(t).files.map(function (f) { return "<tr><td>" + esc(f.path) + "</td><td>" + esc(KINDS[f.kind] || f.kind) + "</td><td>" + esc(f.area) + "</td></tr>"; }).join("") + "</table>";
     h += "<p class=\"mal-k\">Helpers: " + esc(t.helpers.map(function (x) { return x.id + (x.off ? " (off)" : ""); }).join(", ") || "none") + "</p>";
     var pending = t.diffs.filter(function (d) { return d.status === "GENERATED" || d.status === "REVIEWED"; });

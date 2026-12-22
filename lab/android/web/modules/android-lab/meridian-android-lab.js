@@ -58,7 +58,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       { id: "runner", item: "Termux execution is MeridianWork.start kind termux, the contract Parallel's console already uses. No second runner, queue, or port. Working directory is fixed to the Termux home. There is no job runtime timeout. Cancel is best-effort and only for stream jobs." },
       { id: "isolation", item: "Lab Sandbox is Level A (a folder under the Termux home) plus Level B (that runner). It is not a VM, container, or OS security boundary. Level C is not implemented." },
       { id: "fixer-call", item: "Fixer has no stable script contract. jobOpen stays in Parallel's page and is not called. A repair candidate is a reviewed diff stored here. It is not applied unless the owner approves that candidate." },
-      { id: "model", item: "No model completion. MeridianCloud is not called. Retrieval uses MeridianRouter, MeridianMind, and MeridianLibrary when the user asks and AI is not OFF." },
+      { id: "model", item: "No model completion. MeridianCloud is not called. Retrieval asks the Knowledge engine (knowledge.find) when the user asks and AI is not OFF." },
       { id: "wire", item: "Not pinned in shared.json and not added to Parallel's page. The host line is in MODULE.md." },
       { id: "page", item: "A Parallel page entry is a view in apps/parallel/web/index.html. This patch does not edit that file. The Engine pane is the workspace once the host mounts the module." }
     ];
@@ -936,15 +936,9 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     if (!q) return { ok: false, why: "Say what you want to find." };
     var gate = controlGate(load().controls, "ai", "retrieve");
     if (!gate.ok) return { ok: false, why: gate.why };
-    var jobs = [];
-    try { if (W.MeridianRouter && typeof MeridianRouter.route === "function") jobs.push(Promise.resolve(MeridianRouter.route(q, { kind: "plan" })).then(function (r) { return { router: r }; }, function (e) { return { routerError: String(e && e.message || e) }; })); } catch (e) { }
-    try { if (W.MeridianMind && typeof MeridianMind.query === "function") jobs.push(Promise.resolve(MeridianMind.query(q, { limit: 5 })).then(function (r) { return { mind: r }; }, function () { return { mind: null }; })); } catch (e2) { }
-    try { if (W.MeridianLibrary && typeof MeridianLibrary.search === "function") jobs.push(Promise.resolve(MeridianLibrary.search(q, { limit: 5 })).then(function (r) { return { library: r }; }, function () { return { library: null }; })); } catch (e3) { }
-    if (!jobs.length) return { ok: false, why: "MeridianRouter, MeridianMind, and MeridianLibrary are not available." };
-    return Promise.all(jobs).then(function (parts) {
-      var out = { ok: true };
-      parts.forEach(function (p) { Object.keys(p).forEach(function (k) { out[k] = p[k]; }); });
-      return out;
+    return W.MeridianEngines.ask("knowledge", "find", { q: q, task: true, app: "parallel" }, { from: "android-lab" }).then(function (r) {
+      if (!r.output) return { ok: false, why: "The Knowledge engine gave no answer: " + r.why + "." };
+      return { ok: true, cards: r.output.cards, text: r.output.text, searched: r.evidence.cards, why: r.output.cards.length ? "" : "Nothing in the library fits this." };
     });
   }
   function proposeCore(sessionId) {
@@ -975,8 +969,8 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       MeridianWork: workUp(),
       MeridianBus: has("MeridianBus", "read"),
       MeridianMind: has("MeridianMind", "put"),
-      MeridianRouter: has("MeridianRouter", "route"),
-      MeridianLibrary: has("MeridianLibrary", "search"),
+      Knowledge: W.MeridianEngines.has("knowledge", "find"),
+      MeridianLibrary: has("MeridianLibrary", "put"),
       MeridianWeb: has("MeridianWeb", "open"),
       MeridianImport: has("MeridianImport", "pick"),
       MeridianNet: has("MeridianNet", "state")
@@ -1634,7 +1628,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     return [
       { name: "MeridianWork termux", cls: "REUSE", gate: "GREEN", offline: true, note: "Existing Core runner. Lab only brokers it." },
       { name: "Deterministic profile model", cls: "REUSE", gate: "GREEN", offline: true, note: "Labeled SIMULATED. Not hardware." },
-      { name: "Core knowledge retrieval", cls: "REUSE", gate: "GREEN", offline: true, note: "MeridianMind, MeridianLibrary, MeridianRouter when present. No network." },
+      { name: "Core knowledge retrieval", cls: "REUSE", gate: "GREEN", offline: true, note: "The Knowledge engine's one search (knowledge.find). No network." },
       { name: "Cuttlefish", cls: "REFERENCE/REIMPLEMENT", gate: "YELLOW", offline: false, note: "URL is metadata. Not a backend in this tree." },
       { name: "Forge build pipeline", cls: "REUSE", gate: "ORANGE", offline: true, note: "No stable script contract. Handoff package only. BUILD_VERIFIED is not claimed." },
       { name: "Fixer page runner", cls: "REJECT", gate: "RED", offline: true, note: "jobOpen is page-private. Not called. MeridianDiag.fixCase is a separate, approval-gated call and does not write files." },
@@ -1643,7 +1637,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
   }
   function ownership() {
     return [
-      { layer: "L03 L24", owner: "MeridianMind / Library / Router", state: "EXISTS", engine: "Family search when those objects exist. An offer is UNVERIFIED. No promotion." },
+      { layer: "L03 L24", owner: "Knowledge engine", state: "EXISTS", engine: "One search for the family (knowledge.find). An offer is UNVERIFIED. No promotion." },
       { layer: "L07-L10", owner: "Diagnose / local checks", state: "PARTIAL", engine: "Local ranking and information gain. MeridianDoctor.diagnose is not called." },
       { layer: "L16 L17", owner: "MeridianWork termux", state: "EXISTS", engine: "Broker approved read-only work. The tool adapter does not call start." },
       { layer: "L18", owner: "Forge", state: "PARTIAL", engine: "MeridianForge.run only after this operation's approval. Not BUILD_VERIFIED." },
@@ -2046,44 +2040,48 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     });
     return { ok: true, executes: false, selection: best, ranked: ranked };
   }
+  /* What the family knows about a case: the Knowledge engine's one search (knowledge.find) and the phone facts Aurora has. This
+     module keeps no card index of its own. -> Promise; the engine never fails, it answers with less. */
   function askKnowledge(q) {
     q = String(q || "").trim();
-    var out = { ok: true, executes: false, sources: [], fts: null, phone: null, status: "INCONCLUSIVE", note: "Family search only. This module does not keep a second card index." };
-    if (!q) return { ok: false, why: "Empty query.", sources: [], executes: false, status: "BLOCKED" };
-    try {
-      if (W.MeridianKnowledge && typeof MeridianKnowledge.search === "function") {
-        (MeridianKnowledge.search(q, { app: "parallel" }) || []).slice(0, 5).forEach(function (h) {
-          if (!h || !h.card) return;
-          var card = h && h.card || {};
-          var established = card.status === "proven" || card.status === "tested";
-          out.sources.push({ owner: "MeridianKnowledge", id: card.id || "", title: card.title || "", status: card.status || "", score: h.score, established: established });
-        });
-      }
-    } catch (e) { out.knowledgeError = String(e && e.message || e); }
-    try {
-      if (W.MeridianMind && typeof MeridianMind.search === "function") {
-        (MeridianMind.search(q, 5) || []).slice(0, 5).forEach(function (h) {
-          if (!h || !h.card) return;
-          var card = h && h.card || {};
-          var trust = card.trust || "";
-          out.sources.push({ owner: "MeridianMind", id: card.id || "", title: card.title || "", trust: trust, score: h.score, hit: h.hit, established: trust === "VERIFIED" || trust === "SOURCE" || trust === "PROVEN" });
-        });
-      }
-    } catch (e2) { out.mindError = String(e2 && e2.message || e2); }
-    try {
-      if (W.MeridianMind && typeof MeridianMind.query === "function") {
-        var fts = MeridianMind.query(q, { limit: 5 });
-        out.fts = fts && fts.ok ? { ok: true, hits: Array.isArray(fts.hits) ? fts.hits.length : 0, owner: "Core FTS5" } : { ok: false, why: (fts && fts.why) || "Core FTS5 did not answer.", owner: "Core FTS5" };
-      } else out.fts = { ok: false, why: "MeridianMind.query is absent. Core FTS5 was not called and no substitute index was built.", owner: "Core FTS5" };
-    } catch (e3) { out.fts = { ok: false, why: String(e3 && e3.message || e3), owner: "Core FTS5" }; }
+    if (!q) return Promise.resolve({ ok: false, why: "Empty query.", sources: [], used: [], executes: false, status: "BLOCKED" });
+    return W.MeridianEngines.ask("knowledge", "find", { q: q, task: true, app: "parallel" }, { from: "android-lab" }).then(function (r) { return knowledgeOf(r, q); });
+  }
+  /* the engine's reply as a case keeps it: titles, status and where each card is from; the cards' text stays in the library */
+  function knowledgeOf(r, q) {
+    var out = { ok: true, executes: false, owner: "Knowledge engine", sources: [], used: r.used || [], searched: r.evidence && r.evidence.cards || "", why: r.why || "", phone: null, status: "INCONCLUSIVE", note: "Family search only. This module does not keep a second card index." };
+    ((r.output && r.output.cards) || []).forEach(function (c) {
+      if (!c || !c.title) return;
+      out.sources.push({ id: c.id || "", title: c.title, status: c.status || "", from: c.from || "", established: /^(proven|verified|tested)$/i.test(c.status || "") });
+    });
     try {
       if (W.MeridianAurora && typeof MeridianAurora.facts === "function") {
         var facts = MeridianAurora.facts(q);
         if (facts && facts.lines && facts.lines.length) out.phone = { owner: "Aurora", lines: facts.lines.slice(0, 4), note: "Phone facts Aurora already exposes. Not a fix and not a verdict." };
       }
-    } catch (e4) { out.auroraError = String(e4 && e4.message || e4); }
-    if (out.sources.length || (out.fts && out.fts.ok)) out.status = "PASS";
+    } catch (e) { out.auroraError = String(e && e.message || e); }
+    if (out.sources.length) out.status = "PASS";
     return out;
+  }
+  /* The answer comes after the analysis is shown: it is written into that analysis, never into a newer one, and only its own
+     line on the page is drawn again, so a text the owner is typing beside it stays. */
+  var knownSeq = 0;
+  function learnKnown(id, q) {
+    var n = ++knownSeq;
+    askKnowledge(q).then(function (k) {
+      var c = getCase(id); if (!c || !c.analysis || !c.analysis.knowledge || c.analysis.knowledge.ask !== n) return;
+      c.analysis.knowledge = k;
+      caseEvent(c, "knowledge", k.sources.length + " card(s) from the Knowledge engine" + (k.why ? " (" + k.why + ")" : "") + ".");
+      commit();
+      var line = ui && ui.root && ui.caseId === id ? ui.root.querySelector("#mal-known") : null; if (line) line.innerHTML = knownHtml(c);
+    });
+    return { ask: n, ok: true, executes: false, sources: [], used: [], status: "PENDING", note: "The Knowledge engine is looking." };
+  }
+  function knownHtml(c) {
+    var k = c.analysis && c.analysis.knowledge; if (!k) return "";
+    if (k.status === "PENDING") return "Looking in the library…";
+    if (!k.sources.length) return "The library has no card for this case.";
+    return "The library knows: " + k.sources.map(function (s) { return esc(s.title) + " [" + esc(s.status || s.from) + "]"; }).join(" · ");
   }
   function toolGlance(text) {
     var out = { executes: false, forgeRan: false, doctorRan: false, debugOpened: false, reproRan: false };
@@ -2129,7 +2127,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     return { ok: !!(answer && answer.ok), trust: rec.trust, status: "CANDIDATE", promoted: false, executes: false, answer: answer };
   }
   function parserReport() {
-    return { treeSitter: false, ast: false, fts5Local: false, fts5Owner: "Core Mind.java via MeridianMind.query", lineScan: true, why: "300-foundation ships Core FTS5 and does not ship Tree-sitter. This module calls the first and does not imitate the second." };
+    return { treeSitter: false, ast: false, fts5Local: false, fts5Owner: "Core, asked through the Knowledge engine (knowledge.find)", lineScan: true, why: "300-foundation ships Core FTS5 and does not ship Tree-sitter. This module calls the first and does not imitate the second." };
   }
   var REPAIR_LANGS = { python: 1, ruby: 1, lua: 1, bash: 1, c: 1, cpp: 1, javascript: 1, typescript: 1, go: 1, rust: 1 };
   var SANDBOX_LANGS = { python: 1, c: 1, cpp: 1, javascript: 1, typescript: 1, bash: 1, go: 1, rust: 1, lua: 1, ruby: 1 };
@@ -2701,7 +2699,8 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     var replayed = led.replay({ n: 0 });
     return { ok: true, executes: false, count: (c.events || []).length, replayed: replayed.state.n, same: replayed.state.n === (c.events || []).length };
   }
-  function workCase(id) {
+  /* o.known === false: a synthetic training case, which has nothing to ask the library */
+  function workCase(id, o) {
     var c = getCase(id);
     if (!c) return { ok: false, why: "No such case.", executes: false };
     if (!c.mission || typeof c.mission !== "object" || typeof c.mission.goal !== "string") return { ok: false, why: "Record a goal before analysis.", executes: false, status: "BLOCKED", promoted: false };
@@ -2714,7 +2713,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       return { id: row.sessionId, text: [row.mission.goal].concat((row.observations || []).map(function (o) { return o.key + " " + o.value + " " + o.text; })).join(" ") };
     });
     var found = docs.length ? bm25(docs, c.mission.goal) : { ok: true, ranked: [], status: "INCONCLUSIVE" };
-    var knowledge = askKnowledge([c.mission.goal].concat((c.observations || []).map(function (o) { return o.key + " " + o.value; })).join(" "));
+    var knowledge = quiet || o && o.known === false ? null : learnKnown(id, [c.mission.goal].concat((c.observations || []).map(function (o) { return o.key + " " + o.value; })).join(" "));
     var tools = toolGlance(c.mission.goal);
     var mine = caseTokens(c);
     var similar = null;
@@ -3464,8 +3463,9 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
           var ranked = bm25(input.docs, input.goal || input.query || "");
           return { ok: ranked.ok, executes: false, ranked: ranked.ranked, method: "BM25", note: ranked.note };
         }
-        var found = retrieve(input.goal || "");
-        return { ok: !!(found && found.ok), executes: false, found: found, note: "Local retrieval only. No network. The ai control must be on." };
+        /* a Promise when the ai control lets it look */
+        var found = retrieve(input.goal || ""), done = function (f) { return { ok: !!f.ok, executes: false, found: f, note: "Local retrieval only. No network. The ai control must be on." }; };
+        return typeof found.then === "function" ? found.then(done) : done(found);
       },
       L04: function () { return addObservation(id, input); },
       L05: function () { return planCase(id); },
@@ -3645,7 +3645,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     (template.observations || []).forEach(function (obs) { addObservation(id, obs); });
     var right = addHypothesis(id, { summary: template.right, falsify: "Read the " + template.key + " state." });
     addHypothesis(id, { summary: template.decoy, falsify: "Read the decoy state." });
-    var worked = workCase(id);
+    var worked = workCase(id, { known: false });
     var tool = selectTool(id);
     var judged = judgeCase(getCase(id));
     var rankedFirst = worked.ranked && worked.ranked[0] && right.hypothesis && worked.ranked[0].id === right.hypothesis.id;
@@ -3664,9 +3664,9 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       return { status: empty.accepted ? "FAIL" : "PASS", scenarioId: faultId, verified: false, executes: false, oracle: "property", taxonomy: empty.accepted ? "FALSE_PASS" : "" };
     }
     if (faultId === "null-card") {
-      var known = askKnowledge("audio hal fixture");
-      var kept = (known.sources || []).filter(function (s) { return s && s.title; }).length;
-      return { status: known.executes === false ? "PASS" : "FAIL", scenarioId: faultId, kept: kept, verified: false, executes: false, oracle: "property" };
+      var known = knowledgeOf({ output: { cards: [null, { id: "fx", title: "Audio HAL fixture", status: "unverified" }] } }, "audio hal fixture");
+      var kept = known.sources.length;
+      return { status: known.executes === false && kept === 1 ? "PASS" : "FAIL", scenarioId: faultId, kept: kept, verified: false, executes: false, oracle: "property" };
     }
     if (faultId === "no-oracle") {
       var vague = openCase({ title: "Fixture no oracle" });
@@ -3714,11 +3714,10 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     if (cfg.mode === "ENGINEER") {
       var file = { path: cfg.fileName, text: cfg.text || "class Fixture {}" };
       var mapped = mapSources([file]);
-      var known = askKnowledge(cfg.text || file.text);
       var fixers = [{ id: "analysis", basis: "HEURISTIC_SCORE", called: false, note: "Reads the fixture text. No tool is called." }];
       if (MeridianPage.need("diag") && typeof MeridianPage.need("diag").fixCase === "function") fixers.push({ id: "fixer", basis: "HEURISTIC_SCORE", called: false, note: "Available. Not called. A candidate would still need its own approval." });
       if (MeridianPage.need("forge") && typeof MeridianPage.need("forge").run === "function") fixers.push({ id: "forge", basis: "HEURISTIC_SCORE", called: false, note: "Available. Not called." });
-      row = { status: mapped && mapped.ast === false ? "PARTIAL" : "PASS", scenarioId: "engineer", verified: false, buildVerified: false, applied: false, executes: false, oracle: known.sources && known.sources.length ? "retrieved" : "none" };
+      row = { status: mapped && mapped.ast === false ? "PARTIAL" : "PASS", scenarioId: "engineer", verified: false, buildVerified: false, applied: false, executes: false, oracle: "none" };
       results.push(row);
       scenarios.push(row.scenarioId);
     } else if (cfg.mode === "CHALLENGE") {
@@ -4042,10 +4041,9 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       addHypothesis(a, { summary: "gpu clock wrong", falsify: "Read the gpu clock." });
       addObservation(a, { key: "audio", value: "down", text: "hal down", provenance: "INFERRED" });
       addObservation(b, { key: "audio", value: "down", text: "hal down", provenance: "INFERRED" });
-      var keptFamily = { K: W.MeridianKnowledge, M: W.MeridianMind, D: W.MeridianDoctor, F: MeridianPage.need("forge"), A: W.MeridianAurora };
+      var keptFamily = { M: W.MeridianMind, D: W.MeridianDoctor, F: MeridianPage.need("forge"), A: W.MeridianAurora };
       var puts = [];
-      W.MeridianKnowledge = { search: function () { return [{ card: { id: "k-hal", title: "Audio HAL", status: "proven" }, score: 4 }]; } };
-      W.MeridianMind = { search: function () { return [{ card: { id: "m-hal", title: "HAL note", trust: "UNVERIFIED" }, score: 1, hit: 0.4 }]; }, query: function () { return { ok: false, why: "Core is not installed" }; }, put: function (rec) { puts.push(rec.trust); return { ok: true }; } };
+      W.MeridianMind = { put: function (rec) { puts.push(rec.trust); return { ok: true }; } };
       W.MeridianDoctor = { isProblem: function () { return false; }, areaFor: function () { return ""; }, diagnose: function () { throw new Error("diagnose ran"); } };
       MeridianPage.stub("forge", { running: function () { return false; }, kinds: function () { return [{ id: "lib" }]; }, run: function () { throw new Error("forge ran"); } });
       W.MeridianAurora = { facts: function () { return { lines: ["screen: lab"], what: ["screen"] }; } };
@@ -4058,7 +4056,8 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       eq("e2e rank", worked.ranked[0].id === audioId && worked.ranked[0].notProbability === true);
       eq("e2e gain", worked.selection.hypothesisId === audioId && worked.selection.basis === "entropy");
       eq("e2e trust", worked.candidate.promoted === false && worked.candidate.trust === "UNVERIFIED");
-      eq("family", worked.knowledge.sources.some(function (s) { return s.owner === "MeridianKnowledge" && s.established === true; }) && worked.knowledge.fts.ok === false && worked.knowledge.fts.owner === "Core FTS5" && worked.tools.forge.ran === false && worked.tools.doctor.ran === false && worked.knowledge.phone.owner === "Aurora");
+      var told = knowledgeOf({ output: { cards: [{ id: "k-hal", title: "Audio HAL", status: "proven", from: "library" }, { id: "L-1", title: "HAL note", status: "learned", from: "learned" }] }, used: ["k-hal", "L-1"], evidence: { cards: "words" } }, "audio hal");
+      eq("family", told.status === "PASS" && told.sources[0].established === true && told.sources[1].established === false && told.used.length === 2 && told.phone.owner === "Aurora" && worked.knowledge === null && worked.tools.forge.ran === false && worked.tools.doctor.ran === false);
       var offered = offerCase(a);
       eq("offer", offered.trust === "UNVERIFIED" && offered.promoted === false && puts.length === 1 && puts[0] === "UNVERIFIED");
       eq("not identity", worked.similar.jaccard < 1 && worked.similar.method === "minhash");
@@ -4074,7 +4073,6 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       load().cases[a].failedSignatures = [sig];
       eq("e2e reject", workCase(a).candidate.status === "REJECTED" && workCase(a).candidate.promoted === false);
       eq("offer refused", offerCase(a).status === "REJECTED" && puts.length === 1);
-      W.MeridianKnowledge = keptFamily.K;
       W.MeridianMind = keptFamily.M;
       W.MeridianDoctor = keptFamily.D;
       MeridianPage.unstub("forge");
@@ -4207,15 +4205,11 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       idOf("z");
       mem = mergeDoc(mem, { seq: 1, approvals: {} });
       eq("seq", left !== right && load().seq === atSeq + 11);
-      var keptKnow = { K: W.MeridianKnowledge, M: W.MeridianMind, A: W.MeridianAurora };
-      W.MeridianKnowledge = { search: function () { return [null, { card: { title: "Dup", status: "unverified" } }, { card: { title: "Dup", status: "unverified" } }, { card: { title: "Proven", status: "proven" } }]; } };
-      W.MeridianMind = { search: function () { throw new Error("bad"); }, query: function () { return { ok: false, why: "Core is not installed" }; } };
+      var keptAurora = W.MeridianAurora;
       W.MeridianAurora = { facts: function () { throw new Error("no"); } };
-      var known = askKnowledge("audio hal");
-      eq("bad cards", known.executes === false && known.sources.filter(function (s) { return s.established; }).length === 1 && known.fts.ok === false && !known.phone);
-      W.MeridianKnowledge = keptKnow.K;
-      W.MeridianMind = keptKnow.M;
-      W.MeridianAurora = keptKnow.A;
+      var known = knowledgeOf({ output: { cards: [null, { title: "Dup", status: "unverified" }, { title: "Proven", status: "proven" }] } }, "audio hal"), down = knowledgeOf({ output: null, why: "no answer in 10 s" }, "audio hal");
+      eq("bad cards", known.executes === false && known.sources.length === 2 && known.sources.filter(function (s) { return s.established; }).length === 1 && !known.phone && down.status === "INCONCLUSIVE" && down.why === "no answer in 10 s");
+      W.MeridianAurora = keptAurora;
       var battery = addHypothesis(fid, { summary: "battery drain", falsify: "Read the battery state." });
       addObservation(fid, { key: "battery", value: "low", text: "once", provenance: "DEVICE_OBSERVED" });
       relateEvidence(load().cases[fid]);
@@ -4280,11 +4274,8 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       eq("gen cancel", generatorRun({ mode: "TRAIN", cases: 2, seed: 1, target: "fixture", cancelBefore: true }).status === "CANCELLED" && trap === 0);
       var mismatch = generatorRun({ mode: "CHALLENGE", cases: 1, seed: 5, target: "fixture", faults: ["tool-mismatch"] });
       eq("gen regress", mismatch.results[0].status === "FAIL" && mismatch.results[0].taxonomy === "FIXER_MISMATCH" && load().generator.regressions.some(function (r) { return r.taxonomy === "FIXER_MISMATCH"; }));
-      var keepK = W.MeridianKnowledge;
-      W.MeridianKnowledge = { search: function () { return [null, { card: { title: "Kept", status: "unverified" } }]; } };
       var nulls = generatorRun({ mode: "CHALLENGE", cases: 1, seed: 6, target: "fixture", faults: ["null-card"] });
       eq("gen null", nulls.results[0].status === "PASS" && nulls.results[0].kept === 1 && nulls.results[0].verified === false);
-      W.MeridianKnowledge = keepK;
       var java = languageProfiles().filter(function (p) { return p.id === "java"; })[0];
       eq("gen java", java.lexical === true && java.structural === false && java.ast === false);
       eq("gen domain", domainCatalog().every(function (d) { return W.MeridianAndroidEng ? !!(d.coverage && d.note && d.confidence !== "verified") : d.coverage === "names-only" && d.confidence === "unknown"; }));
@@ -4389,12 +4380,9 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       W.MeridianLibrary.put = function () { return { ok: true, id: "F-3", merged: false, card: "c-9", trust: "VERIFIED" }; };
       var extra = intakePass({ label: "SANDBOX_PASS", lang: "python", signature: "sig", broken: "a", fixed: "b", seed: 4, family: "operator", pattern: "operator", strategy: "PROPERTY", expectHash: "h" });
       eq("pipeline extra", extra.status === "STORED" && extra.cardCreated === false && extra.cardId == null && extra.knowledgeCard === false && extra.knowledgeComplete === false && extra.phoneVerified === false && extra.trust === "not-set" && extra.libraryId === "F-3" && extra.verified === false);
-      var learnHits = 0, keepLearn = W.MeridianLearn;
-      W.MeridianLearn = { save: function () { learnHits++; return { card: { id: "L-1", from: "nullcloud:learn" }, merged: false }; }, all: function () { return []; } };
       var notLearned = intakePass({ label: "SANDBOX_PASS", lang: "python", signature: "sig", broken: "a", fixed: "b", seed: 4, family: "operator", pattern: "operator", strategy: "PROPERTY", expectHash: "h" });
       var tree = intakeContract();
-      eq("pipeline tree", learnHits === 0 && notLearned.knowledgeComplete === false && notLearned.cardCreated === false && tree.tree === "MERIDIAN_KNOWLEDGE_DATA" && tree.treeReadsLearned === false && tree.treeReadsFixes === false && tree.learnSave === false && tree.learnedNamespace === "learned.c" && tree.missing.indexOf("nullcloud:learn") >= 0 && tree.missing.indexOf("knowledgeMap") >= 0);
-      W.MeridianLearn = keepLearn;
+      eq("pipeline tree", notLearned.knowledgeComplete === false && notLearned.cardCreated === false && tree.tree === "MERIDIAN_KNOWLEDGE_DATA" && tree.treeReadsLearned === false && tree.treeReadsFixes === false && tree.learnSave === false && tree.learnedNamespace === "learned.c" && tree.missing.indexOf("nullcloud:learn") >= 0 && tree.missing.indexOf("knowledgeMap") >= 0);
       W.MeridianLibrary.put = keepPut;
       MeridianPage.unstub("parallel.jobOpen");
       MeridianPage.unstub("parallel.jobPoll");
@@ -4570,7 +4558,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       + "<label>Find<input id=\"mal-q\"></label><div class=\"mal-row\"><button type=\"button\" data-act=\"retrieve\">Retrieve</button><button type=\"button\" data-act=\"propose\">Propose card</button><button type=\"button\" data-act=\"agent\">Next check</button></div>"
       + "<div class=\"mal-row\"><button type=\"button\" data-act=\"hand\" data-arg=\"diagnose\">Diagnose pack</button><button type=\"button\" data-act=\"hand\" data-arg=\"fixer\">Fixer pack</button><button type=\"button\" data-act=\"hand\" data-arg=\"repro\">Repro pack</button><button type=\"button\" data-act=\"hand\" data-arg=\"forge\">Forge pack</button></div>"
       + (ui && ui.agent ? "<p>" + esc(ui.agent.proposal ? ui.agent.proposal.why : "") + "</p>" : "")
-      + (route ? "<pre class=\"mal-k\">" + esc(JSON.stringify(route, null, 2).slice(0, 2000)) + "</pre>" : "")
+      + (route && route.cards && route.cards.length ? "<ul>" + route.cards.map(function (x) { return "<li><b>" + esc(x.title) + "</b> <span class=\"mal-k\">" + esc(x.status || x.from) + "</span></li>"; }).join("") + "</ul><pre class=\"mal-k\">" + esc(route.text.slice(0, 4000)) + "</pre>" : route ? "<p class=\"mal-k\">" + esc(route.why || "") + "</p>" : "")
       + "</section><section class=\"mal-card\"><h2>References</h2><div class=\"mal-row\">" + REFS.map(function (r) { return "<button type=\"button\" data-act=\"ref\" data-arg=\"" + esc(r[1]) + "\">" + esc(r[0]) + "</button>"; }).join("") + "</div><p class=\"mal-k\">DroidVM is a third-party note, not a Meridian backend. Cuttlefish is not enabled here.</p></section>";
   }
   function renderControls() {
@@ -4694,7 +4682,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       body += "<label>Goal<textarea id=\"mal-goal\"></textarea></label><button type=\"button\" data-act=\"case-intake\">Record goal</button>"
         + "<label>Hypothesis<input id=\"mal-hyp\"></label><label>What would refute it<input id=\"mal-falsify\"></label><button type=\"button\" data-act=\"case-hyp\">Add hypothesis</button>"
         + "<button type=\"button\" data-act=\"case-analyze\">Analyze stored cases</button>"
-        + (c.analysis ? "<p class=\"mal-k\">Next check basis " + esc(c.analysis.selection ? c.analysis.selection.basis : "none") + ". Candidate " + esc(c.analysis.candidate ? c.analysis.candidate.status : "none") + ". Nothing was promoted.</p>" : "")
+        + (c.analysis ? "<p class=\"mal-k\">Next check basis " + esc(c.analysis.selection ? c.analysis.selection.basis : "none") + ". Candidate " + esc(c.analysis.candidate ? c.analysis.candidate.status : "none") + ". Nothing was promoted.</p><p class=\"mal-k\" id=\"mal-known\">" + knownHtml(c) + "</p>" : "")
         + (c.hypotheses.length ? "<ul>" + c.hypotheses.map(function (h) { return "<li><b>" + esc(h.summary) + "</b> — refute: " + esc(h.falsify) + " <span class=\"mal-k\">confidence " + esc(h.confidence) + " is not a verdict</span></li>"; }).join("") + "</ul>" : "")
         + (c.observations.length ? "<ul>" + c.observations.map(function (o) { return "<li>" + esc(o.key) + "=" + esc(o.value) + " · " + esc(o.grade) + (o.contradictory ? " · contradiction kept" : "") + "</li>"; }).join("") + "</ul>" : "");
     } else if (sub === "plan") {
@@ -5012,8 +5000,9 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     if (act === "retrieve") {
       var got = retrieve(field("mal-q"));
       if (got && typeof got.then === "function") {
+        var mine = ui.looking = {}, view = ui;   /* a newer lookup, or a Lab closed meanwhile, makes this answer old */
         ui.notice = "Looking up…"; render();
-        got.then(function (out) { ui.route = out; ui.notice = out.ok ? "Retrieved." : (out.why || ""); render(); }, function () { ui.notice = "Lookup failed."; render(); });
+        got.then(function (out) { if (ui !== view || ui.looking !== mine) return; ui.route = out; ui.notice = out.ok ? (out.why || "Retrieved.") : out.why; render(); });
         return;
       }
       ui.route = got; ui.notice = got.ok ? "Retrieved." : got.why; render(); return;

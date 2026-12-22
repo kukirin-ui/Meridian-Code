@@ -10,7 +10,14 @@ const store = {};
 globalThis.window = globalThis;
 globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
 const outcomes = [], puts = [];
-globalThis.MeridianMind = { available: () => true, outcome: (o) => { outcomes.push(o); return { ok: true }; }, put: (c) => puts.push(c) };
+/* Core, stood in at the bridge; the page's own Mind (and its knowledge.outcome) is the real one */
+let ANSWER = () => ({ ok: true, mean: 0.7 });
+globalThis.MeridianData = { mind: (op, js) => {
+  const o = JSON.parse(js); if (op === "stats") return JSON.stringify({ ok: true });
+  if (op === "put") { puts.push(o); return JSON.stringify({ ok: true }); }
+  if (op !== "outcome") return JSON.stringify({ ok: false });
+  const a = o.learner ? { ok: false, why: "a learner reports only its own outcomes" } : ANSWER(); if (a.ok) outcomes.push(o); return JSON.stringify(a); } };
+require(K.web("meridian-mind.js"));
 require(K.web("meridian-recipes.js"));
 const R = globalThis.MeridianRecipes;
 let fails = 0;
@@ -60,13 +67,19 @@ const go = (r, o) => new Promise((res) => R.run(r, run, o || {}, res));
   ok(!r.ok && /Not done/.test(r.log.join("\n")) && /exit -1/.test(r.log.join("\n")), "output with no exit line is not a finished step", r.log.join(" / "));
 
   /* Core refusing the reward does not make the run proven and does not store the skill */
-  const keptMind = globalThis.MeridianMind;
   const putsBefore = puts.length;
-  globalThis.MeridianMind = { available: () => true, outcome: () => ({ ok: false, why: "refused" }), put: (c) => puts.push(c) };
+  ANSWER = () => ({ ok: false, why: "refused" });
   const refused = R.compile({ title: "refused reward", steps: ["echo x > $HOME/refused.txt"], post: ["test -s $HOME/refused.txt"] });
   r = await go(refused);
   ok(!r.ok && refused.proofs.ok === 0 && refused.status !== "proven" && puts.length === putsBefore && /Not recorded/.test(r.log.join("\n")), "a refused reward is not a proven run and the skill is not stored", r.log.join(" / "));
-  globalThis.MeridianMind = keptMind;
+  /* Core cannot take it now (Survival Mode): the outcome waits on the phone and goes with the next one, so the run counts */
+  ANSWER = () => ({ ok: false, why: "Survival Mode: read only" });
+  const told = outcomes.length, waits = R.compile({ title: "waiting reward", steps: ["echo x > $HOME/waits.txt"], post: ["test -s $HOME/waits.txt"] });
+  r = await go(waits);
+  ok(r.ok && waits.proofs.ok === 1 && outcomes.length === told, "an outcome that waits for Core is not a refusal: the run counts", r.log.join(" / "));
+  ANSWER = () => ({ ok: true, mean: 0.7 });
+  await go(waits);
+  ok(outcomes.slice(told).filter((o) => o.action === "recipe:" + waits.id).length === 2, "and it reaches Core with the next one", JSON.stringify(outcomes.slice(told)));
 
   /* an unknown command: the recipe needs its own yes */
   const unk = R.compile({ title: "unk", steps: ["frobnicate --all"], post: ["true"] });

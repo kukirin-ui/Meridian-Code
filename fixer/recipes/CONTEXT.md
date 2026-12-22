@@ -2,7 +2,7 @@
 
 Parallel's fixer workflow: recipes.
 
-- Kind: service · state: built · after: - · web after: code, library/mind
+- Kind: service · state: built · after: - · web after: code, kernel/page, library/mind
 
 ## Files
 

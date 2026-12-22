@@ -9,6 +9,7 @@
  "after": [],
  "web_after": [
   "code",
+  "kernel/page",
   "library/mind"
  ],
  "runs": "on-demand",

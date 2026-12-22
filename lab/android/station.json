@@ -10,12 +10,9 @@
  "web_after": [
   "bus/ports",
   "core/secrets",
-  "engine/router",
   "fixer/flow",
   "kernel/page",
-  "library/learn-gate",
   "library/mind",
-  "library/pack",
   "library/search",
   "phone/termux-jobs",
   "voice/aurora"

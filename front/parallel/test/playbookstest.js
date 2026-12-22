@@ -119,6 +119,13 @@ function load(core, sandbox) {
   P.seed(true);
   ok(core.docs["pb-regression-guard"].trust === "OBSERVED", "storing the pack again keeps OBSERVED");
 
+  /* the Lab shows each playbook's trust from the pack's own records, asked for by their ids, not by a search that may miss one */
+  core = fakeCore(); P = load(core, realSandbox([]));
+  await P.check();
+  const asked = []; core.cards = (prefix, n) => { asked.push([prefix, n]); return { ok: true, cards: Object.keys(core.docs).filter(id => id.indexOf(prefix) === 0).map(id => ({ id, trust: core.docs[id].trust })) }; };
+  const seen = P.trust();
+  ok(Object.keys(seen).length === 13 && seen["pb-regression-guard"] === "OBSERVED" && asked.length === 1 && asked[0][0] === "pb-", "all 13 come back with their trust, from one read", JSON.stringify(seen));
+
   /* no Sandbox: nothing is claimed */
   core = fakeCore(); P = load(core, null);
   const none = await P.check();

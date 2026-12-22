@@ -127,9 +127,11 @@
   /* ---------- knowledge.find: the one way a question gets the library's knowledge (MeridianEngines, meridian-page.js) ----------
      Chat, Aurora, the Coder, Media, the Fixer, NullCloud and the rescue ask here; none of them searches on its own.
      input  { q, task (true: it is about work for sure, an error for one), modelB (billions, 0 = unknown), room ("tiny" | "small" | "full"; else from modelB), app, brief, methods,
-              learned (false = none), career (how many competencies, 0 = none) }
+              learned (false = none), career (how many competencies, 0 = none),
+              fixes (how many proven fixes, with their code, 0 = none; lang = that language only),
+              examples (how many tasks this phone did and verified, 0 = none; slot = that model slot's first) }
      output { text (what the model gets, "" when nothing fits), note (the NO CARD line, for a question about work only),
-              used (ids), cards [{ id, title, status, from: "library" | "learned" | "career" }], verdict "found" | "nothing",
+              used (ids), cards [{ id, title, status, from: "library" | "learned" | "fixes" | "examples" | "career" }], verdict "found" | "nothing",
               evidence { cards: "words" | "words and meaning" | "words, meaning and a second reading" (the reranker), why } }
      Croatian is searched as it is written (Core's word table); it waits for no translation. A message that asks for no work is
      searched by its words only: a card near in meaning alone would answer small talk with a repair. */
@@ -158,14 +160,23 @@
     var timer, late = new Promise(function (resolve) { timer = setTimeout(function () { resolve({ hits: null, why: "the search by meaning took over " + seconds.toFixed(1) + " s" }); }, seconds * 1000); });
     return Promise.race([Promise.resolve(first).then(go).catch(function (e) { return { hits: null, why: String(e && e.message || e) }; }), late]).then(function (r) { clearTimeout(timer); return r; });
   }
+  /* the fix library's proven fixes for an error (library/search hands its search in); a slow or missing one is no fixes */
+  function fixesFor(q, input) {
+    var fixes = input.fixes > 0 ? MeridianPage.need("knowledge.fixes") : null;
+    if (!fixes) return Promise.resolve([]);
+    return Promise.resolve().then(function () { return fixes(q, { lang: input.lang || "", limit: input.fixes }); })
+      .then(function (l) { return (Array.isArray(l) ? l : []).filter(function (c) { return c && c.fixed; }).slice(0, input.fixes); }, function () { return []; });
+  }
   function find(input, ctx) {
     var q = String(input.q || "").trim(), b = Number(input.modelB) || 0, room = ROOMS[input.room] ? input.room : b > 0 && b <= SMALL_B ? "small" : "full", R = ROOMS[room];
     if (!q) return { verdict: "nothing", text: "", note: "", used: [], cards: [], evidence: { cards: "words", why: "no question" } };
     var task = input.task === true || isTask(q), s = Math.min(MEANING_S, ctx.left() - SPARE_S);
-    return (task && s > 0.2 ? near(q, input.app || APP, s, ctx.signal) : Promise.resolve({ hits: null, why: task ? "no time for the search by meaning" : "" })).then(function (v) {
+    var meaning = task && s > 0.2 ? near(q, input.app || APP, s, ctx.signal) : Promise.resolve({ hits: null, why: task ? "no time for the search by meaning" : "" });
+    return Promise.all([meaning, fixesFor(q, input)]).then(function (both) {
+      var v = both[0];
       var body = optOf({ app: input.app || APP, k: R.k || null, chars: R.chars || null, methods: input.methods == null ? R.methods : input.methods === true, brief: input.brief === true });
       body.op = v.hits ? "fused" : "formodel"; body.q = q; body.modelB = R.b || b; if (v.hits) body.vector = v.hits;
-      var f = answered(packAsk(body)), parts = [], used = [], cards = [], ML = W.MeridianLearn, C = W.MeridianCareer, x;
+      var f = answered(packAsk(body)), parts = [], used = [], cards = [], ML = W.MeridianLearn, C = W.MeridianCareer, M = W.MeridianMind, x;
       if (f.used.length) {
         parts.push(f.text); used = f.used.slice();
         f.used.forEach(function (id, i) { var c = card(id) || {}; cards.push({ id: id, title: c.title || id, status: f.statuses[i] || c.status || "", from: "library" }); });
@@ -174,11 +185,21 @@
         x = ML.forModel(q, R.learned);
         if (x.used.length) { parts.push(x.text); used = used.concat(x.used); x.used.forEach(function (id) { cards.push({ id: id, title: (x.titles || {})[id] || id, status: "learned", from: "learned" }); }); }
       } catch (e) { }
+      both[1].forEach(function (c) {
+        var sig = String(c.error && c.error.signature || ""), id = String(c.id || "");   /* a fix still on its way to Core has no id yet */
+        parts.push("Proven fix " + (id ? id + " " : "") + "[" + (c.lang || "?") + ", passed in the Sandbox]" + (sig ? " for " + sig : "") + ":\n" + String(c.fixed).slice(0, 600));
+        if (id) used.push(id);
+        cards.push({ id: id, title: sig || id, status: "proven", from: "fixes" });
+      });
+      if (M && input.examples > 0) try {
+        x = M.examples(q, { slot: input.slot || "", n: input.examples, chars: 1800 });
+        if (x.text) { parts.push(x.text); x.used.forEach(function (id) { used.push(id); cards.push({ id: id, title: "A task this phone did and verified", status: "verified", from: "examples" }); }); }
+      } catch (e) { }
       if (C && input.career > 0) try {
         x = C.context(q, input.career);
         if (x && x.text) { parts.push("Career Library: relevant professional competencies (source status retained; guidance only, never above a proven fix or the run's own evidence):\n" + x.text); (x.hits || []).forEach(function (h) { used.push(h.id); cards.push({ id: h.id, title: h.title || h.id, status: h.trust || "", from: "career" }); }); }
       } catch (e) { }
-      return { verdict: used.length ? "found" : "nothing", text: parts.join("\n\n"), note: !used.length && task ? (room === "tiny" ? f.text.slice(0, 300) : f.text) : "", used: used, cards: cards,
+      return { verdict: cards.length ? "found" : "nothing", text: parts.join("\n\n"), note: !cards.length && task ? (room === "tiny" ? f.text.slice(0, 300) : f.text) : "", used: used, cards: cards,
         evidence: { cards: !v.hits ? "words" : v.hits.some(function (h) { return h.rerank !== undefined; }) ? "words, meaning and a second reading" : "words and meaning", why: v.why } };
     });
   }

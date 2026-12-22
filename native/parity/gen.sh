@@ -1,10 +1,13 @@
 #!/bin/sh
-# Regenerates the parity vectors and the Unicode tables from the Java the Rust core replaced, as it was at commit 601bc20
-# (removed from the tree since; git archive brings it back into a temporary folder).
+# Regenerates the parity vectors and the Unicode tables from the Java the Rust core replaced (voice/aurora's Learning.java, how
+# Aurora learned the way you speak, among them). That Java left the tree in 43eb9f07; REF is the last commit that has it, and
+# git archive brings it back into a temporary folder. A shallow clone does not have that commit.
 # Usage: sh native/parity/gen.sh [bench]   (JAVA_HOME defaults to /workspace/toolchains/jdk17)
 set -e
 [ -n "$JAVA_HOME" ] || JAVA_HOME=/workspace/toolchains/jdk17
-REF=601bc20
+# the tables are Java 17's Unicode; another Java knows other letters, and every text comparison with the Rust core would differ
+"$JAVA_HOME/bin/java" -version 2>&1 | grep -q 'version "17' || { echo "gen.sh needs Java 17: $JAVA_HOME has another one"; exit 1; }
+REF=cd789494633a9166bef049850db369bf48cebbc9
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 src="voice/aurora/src/main/java/meridian/voice/aurora/Learning.java voice/aurora/src/main/java/meridian/voice/aurora/Dsp.java

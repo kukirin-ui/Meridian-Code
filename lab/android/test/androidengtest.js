@@ -2,7 +2,7 @@
 /* tests/androidengtest.js: Android Lab's engineering layer (shared/web/modules/android-lab/meridian-android-eng.js), 3.0.15.
    Node only (vm), no browser. The real modules are loaded: meridian-secrets.js, meridian-android-lab.js, meridian-android-eng.js
    and, for the end-to-end part, Parallel's real Repro Lab (apps/parallel/web/meridian-repro.js) running real bash and real dtc
-   in a temporary HOME. What is a stand-in is named as one: Core (MeridianMind put/query), the Fixer (a deterministic edit, no
+   in a temporary HOME. What is a stand-in is named as one: Core (at the bridge, MeridianData; the Mind and the Knowledge engine are the page's own), the Fixer (a deterministic edit, no
    model) and, for the loop's edge cases, a scripted Repro. Real host tools (dtc, cpp, clang, clang++, javac, xmllint, patch)
    are used when installed; a missing one is listed as SKIPPED, and with ANDROIDENG_REQUIRE_TOOLS=1 (CI) it is a failure.
    Nothing here touches a device: no adb, no fastboot, no partition.
@@ -45,7 +45,8 @@ function makeWindow(opts) {
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } };
   w.window = w;
   const ctx = vm.createContext(w);
-  const files = [].concat(opts.noSecrets ? [] : ["shared/web/meridian-secrets.js"], ["shared/web/modules/android-lab/meridian-android-lab.js", "shared/web/modules/android-lab/meridian-android-eng.js"], opts.repro ? ["apps/parallel/web/meridian-repro.js"] : []);
+  const files = [].concat(opts.noSecrets ? [] : ["shared/web/meridian-secrets.js"], ["shared/web/modules/android-lab/meridian-android-lab.js", "shared/web/modules/android-lab/meridian-android-eng.js"], opts.repro ? ["apps/parallel/web/meridian-mind.js", "apps/parallel/web/meridian-knowledge.js", "apps/parallel/web/meridian-repro.js"] : []);
+  if (opts.core) w.MeridianData = opts.core;
   vm.runInContext(__K.page, ctx, { filename: "meridian-page.js" });
   files.forEach((f) => vm.runInContext(R(f), ctx, { filename: f }));
   if (opts.repro) w.MeridianRepro.use({ termux: (s, cb) => setTimeout(() => cb(sh(s)), 0), core: (s, cb) => setTimeout(() => cb(sh(s)), 0) });
@@ -356,27 +357,32 @@ async function main() {
 
   /* ---------- 14. end to end with the real Repro Lab, real bash and real dtc ---------- */
   if (needTool("dtc", "end to end through Repro Lab")) {
-    const { w: w2 } = makeWindow({ repro: true });
-    const E2 = w2.MeridianAndroidEng, T2 = E2.tasks, puts = [];
-    w2.MeridianMind = { put: (rec) => { puts.push(rec); return { ok: true }; }, query: async () => ({ ok: true, hits: [{ id: "dts-semicolon", title: "dtc syntax error: a property needs ';'", trust: "OBSERVED", kind: "card" }, { id: "x", title: "y", trust: "UNVERIFIED" }] }) };
+    const puts = [], told = [];
+    const { w: w2 } = makeWindow({ repro: true, core: {
+      mind: (op, js) => { const o = JSON.parse(js); if (op === "put" && /^aeng-/.test(o.id)) puts.push(o); if (op === "outcome") told.push(o); return JSON.stringify({ ok: true }); },
+      call: (m, js) => { const b = JSON.parse(js); return JSON.stringify(b.op === "formodel" ? { used: ["x", "dts-semicolon"], statuses: ["inbox", "proven"], noCard: false, text: "CARD dts-semicolon: a property needs ';'" } : {}); } } });
+    const E2 = w2.MeridianAndroidEng, T2 = E2.tasks;
     const broken = { path: "dt/board.dts", text: F("dt/broken-semicolon.dts").text.replace('model = "x";', 'model = "x";\n\tcomment = "owner key ' + SK + '";') };
     const cE = T2.create({ title: "Acme board DT", goal: "the board's device tree builds", files: [broken], allowMasked: true, project: "acme", revision: "abc123", env: "box" });
     ok(cE.ok && !leaks(JSON.stringify(T2.files(cE.task.id))).length, "14 the task keeps the files with the secret masked (allowMasked)", JSON.stringify(cE.why));
     const id = cE.task.id;
     const kn = await T2.knowledge(id);
-    ok(kn.ok && kn.cards[0].trust === "OBSERVED" && T2.get(id).cards.length === 2, "14 Core's cards come back strongest trust first (Core's trust, unchanged)", JSON.stringify(kn.cards));
+    ok(kn.ok && kn.cards[0].id === "dts-semicolon" && kn.cards[0].trust === "proven" && T2.get(id).cards.length === 2, "14 the library's cards come back strongest first, with their own status", JSON.stringify(kn));
     const baseRun = await T2.build(id, { baseline: true, secs: 60 });
     ok(baseRun.status === "FAIL" && baseRun.run.problem && /dtc/.test(baseRun.run.why) && baseRun.run.errors.some((e) => e.line === 8), "14 baseline in Repro Lab with real dtc: FAIL, read at the line dtc names", JSON.stringify({ s: baseRun.status, why: baseRun.run && baseRun.run.why, errs: baseRun.run && baseRun.run.errors }));
     const fixerCalls = [];
-    const realLoop = await T2.loop(id, { fixer: (c, o) => { fixerCalls.push(o.editable); return { files: c.files.map((f) => ({ path: f.path, text: f.broken.replace('status = "okay"\n', 'status = "okay";\n') })), changed: true, model: "stand-in" }; },
+    const realLoop = await T2.loop(id, { fixer: (c, o) => { fixerCalls.push(o.goal); return { files: c.files.map((f) => ({ path: f.path, text: f.broken.replace('status = "okay"\n', 'status = "okay";\n') })), changed: true, model: "stand-in" }; },
       approve: (d) => (/^\+\t\tstatus = "okay";$/m.test(d.patch) ? true : false), secs: 60 });
-    ok(realLoop.state === "PASS" && realLoop.attempts.length === 2 && fixerCalls.length === 1, "14 the loop: static checks fail, the Fixer's diff is approved and applied, then dtc passes in Repro Lab", JSON.stringify({ st: realLoop.state, why: realLoop.why, a: realLoop.attempts }));
+    ok(realLoop.state === "PASS" && realLoop.attempts.length === 2 && fixerCalls.length === 1 && /CARD dts-semicolon: a property needs ';'/.test(fixerCalls[0]), "14 the loop: static checks fail, the Fixer's diff is approved and applied, then dtc passes in Repro Lab", JSON.stringify({ st: realLoop.state, why: realLoop.why, a: realLoop.attempts }));
     const lad1 = T2.ladder(id);
     ok(lad1.stages.filter((s) => s.held).map((s) => s.stage).join(",") === "GENERATED,REVIEWED,STATIC_CHECKED,HOST_TESTED", "14 after the passing build: up to HOST_TESTED, not BUILD_VERIFIED yet", lad1.top);
     ok(w2.MeridianAndroidLab.engine.claimBuild(id).ok === false, "14 Android Lab does not claim the build yet");
     const ver = await T2.verify(id);
     ok(ver.ok && ver.status === "PASS" && T2.ladder(id).stages[4].held, "14 Verify: Repro Lab replays the same problem with real dtc, it passes again: BUILD_VERIFIED", JSON.stringify(ver));
     ok(w2.MeridianAndroidLab.engine.claimBuild(id).ok === true, "14 Android Lab's claimBuild now answers from the ladder");
+    const credit = told.filter((o) => /^card-proven:/.test(o.action));
+    ok(credit.length === 2 && credit.some((o) => o.card === "dts-semicolon" && o.scope === "measured" && o.reward === 1), "14 the build passed twice: the cards the Fixer's change was made with are credited", JSON.stringify(told));
+    await T2.verify(id); ok(told.filter((o) => /^card-proven:/.test(o.action)).length === 2, "14 once, not with every replay");
     const reg = await T2.regression(id);
     ok(reg.ok && T2.ladder(id).stages[6].held, "14 Recheck: Repro Lab reruns every passing build: REGRESSION_VERIFIED", JSON.stringify(reg));
     ok(!T2.ladder(id).stages[5].held, "14 DEVICE_TESTED is not held: nothing ran on a device");

@@ -18,6 +18,7 @@
    One-time move: Parallel's Diagnose kept its verified repairs as learned cards (meridian-learn.js, tier "verified"); the first
    time Core answers, those go into the library too (once per phone, the mark is kept in Core). The learned cards stay where they
    are: memory, Merge review and Diagnose's own hints still use them. */
+MeridianPage.provide("knowledge.fixes", function () { return window.MeridianLibrary && window.MeridianLibrary.search; });
 (function () {
   "use strict";
   if (window.MeridianLibrary) return;

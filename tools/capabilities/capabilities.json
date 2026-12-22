@@ -357,6 +357,14 @@
      ]
     },
     {
+     "name": "The library beside your work in Parallel",
+     "what": "A failed command in the Console, its fix sheet and a job on the Plan page show the library's cards for it, and the offline model gets the same knowledge.",
+     "stations": [
+      "front/parallel",
+      "library/pack"
+     ]
+    },
+    {
      "name": "Fixes found again",
      "what": "A failure seen before finds the fix that worked, without a model.",
      "stations": [
@@ -382,7 +390,7 @@
     },
     {
      "name": "Reproduce and Recipes",
-     "what": "Keeps a failure as a package that runs again, and turns what worked into a recipe safe to run again.",
+     "what": "Keeps a failure as a package that runs again, asks the model for its likely cause with what the library knows about it, and turns what worked into a recipe safe to run again.",
      "stations": [
       "fixer/repro",
       "fixer/recipes"
@@ -529,7 +537,7 @@
     },
     {
      "name": "Media scene cards",
-     "what": "A scene the picture check accepts is stored and taught as the worked example; a failed scene is not kept.",
+     "what": "A scene that passes the picture check is kept as a learned card, and the next task like it gets it as a worked example; a failed scene is not kept.",
      "stations": [
       "media/stage",
       "media/render"
@@ -563,6 +571,14 @@
      "what": "Each session keeps its own jobs, runs, evidence and timeline, and cancels only its own work.",
      "stations": [
       "lab/android"
+     ]
+    },
+    {
+     "name": "What the library knows about an Android case",
+     "what": "Android Lab shows the library's cards for a case or a task, gives them to the Fixer with the files, and credits them when the repaired build passes twice.",
+     "stations": [
+      "lab/android",
+      "library/pack"
      ]
     },
     {

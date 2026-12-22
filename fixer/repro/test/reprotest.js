@@ -10,8 +10,24 @@ const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "repro-home-"));
 const store = {};
 globalThis.window = globalThis;
 globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
-const puts = [];
-globalThis.MeridianMind = { available: () => true, put: (c) => { puts.push(c); return { ok: true }; }, outcome: () => ({ ok: true }) };
+/* Core, stood in at the bridge (window.MeridianData); the page's own Mind, Knowledge engine and fix library are the real ones */
+const puts = [], told = [], packAsks = [], order = [];
+let CORE = "up";
+globalThis.MeridianData = {
+  mind: (op, js) => {
+    if (op === "stats") return JSON.stringify({ ok: true });
+    if (CORE === "down" && (op === "put" || op === "outcome")) return JSON.stringify({ ok: false, why: "Survival Mode: read only" });
+    const o = JSON.parse(js);
+    if (op === "put") { puts.push(o); order.push("put " + o.id); return JSON.stringify({ ok: true, trust: "SOURCE" }); }
+    if (op === "outcome") { told.push(o); order.push(o.action); return JSON.stringify(o.learner ? { ok: false, why: "a learner reports only its own outcomes" } : { ok: true, mean: 0.7, trust: o.card ? "OBSERVED" : undefined }); }
+    if (op === "episodes") return JSON.stringify({ ok: true, rows: [{ id: "e1", prompt: "divide safely", reply: "guard the divisor", evidence: "ran" }] });
+    if (op === "reason") return JSON.stringify({ ok: true, status: "ranked", top: [{ p: 0.8, why: "a zero divisor" }] });
+    return JSON.stringify({ ok: false });
+  },
+  call: (m, js) => { const b = JSON.parse(js); if (m !== "engine.pack") return ""; packAsks.push(b); return JSON.stringify(b.op === "formodel" ? { used: ["c-div"], statuses: ["proven"], noCard: false, text: "CARD c-div: check the divisor" } : {}); },
+  lib: (op, js) => JSON.stringify(op === "search" ? { ok: true, cards: [{ id: "f-div", lang: JSON.parse(js).lang, error: { signature: "ZeroDivisionError" }, fixed: "y = y or 1" }] } : { ok: false })
+};
+["meridian-mind.js", "meridian-library.js", "meridian-knowledge.js"].forEach((f) => require(K.web(f)));
 require(K.web("meridian-secrets.js"));
 require(K.web("meridian-repro.js"));
 const R = globalThis.MeridianRepro;
@@ -46,10 +62,32 @@ R.use({ termux: (script, cb) => setTimeout(() => {
   const mini = after && (after.minimized || after.mini || {});
   const lines = JSON.stringify(mini);
   ok(m && /y = 0|x \/ y/.test(lines) && !/print\('start'\)/.test(lines), "ddmin keeps the lines the failure needs and drops the rest", lines.slice(0, 300));
+  /* the likely cause: the model gets what the Knowledge engine finds for the failure, once, and the problem says how much */
+  let asked = "";
+  globalThis.MeridianCodegen = { ask: (msgs) => { asked = msgs[1].content; return Promise.resolve({ ok: true, text: "The divisor is zero.", model: "stand-in" }); } };
+  const ex = await R.explain(b.id), at = asked.indexOf("What this phone already knows:");
+  ok(ex.ok && at > 0 && ["CARD c-div", "Proven fix f-div [python, passed in the Sandbox] for ZeroDivisionError:\ny = y or 1", "guard the divisor", "a zero divisor"].every((t) => asked.indexOf(t) > at), "the model gets the library's card, the proven fix with its code, a verified task and the Reasoner's causes", asked.slice(at));
+  ok(JSON.stringify(ex.used) === JSON.stringify({ cards: 1, fixes: 1, examples: 1, reasoner: 1 }), "and the problem keeps how many of each", JSON.stringify(ex.used));
+  const pq = packAsks.filter((x) => x.op === "formodel");
+  ok(pq.length === 1 && /ZeroDivisionError/i.test(pq[0].q) && !/ghp_a{36}/.test(JSON.stringify(packAsks)), "one question to the library, about the failure, with no secret in it", JSON.stringify(pq).slice(0, 300));
   /* the file fixed: gone */
   for (const d of ["files", "minimal"]) { const f = path.join(logDir, d, "main.py"); if (fs.existsSync(f)) fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace("y = 0", "y = 1")); }
   r = await R.replay(b.id);
   ok(r && r.verdict === "gone" && R.get(b.id).status === "fixed", "after the fix the failure is gone and the problem is fixed", r && r.verdict);
+  /* how a run ended goes through the engine; while Core cannot take the card, the proof waits behind it, never before it */
+  ok(told.every((o) => o.learner === undefined), "no name but the app's own goes along (Core knows which app calls)", JSON.stringify(told));
+  globalThis.MeridianSandbox = { run: () => Promise.resolve({ ok: true, exit: 0, stdout: "", stderr: "", ms: 1 }) };
+  await R.linkFix(b.id, "divisor-recipe");
+  CORE = "down"; order.length = 0;
+  const pr = await R.prove(b.id);
+  ok(pr.ok && pr.proven && pr.core && pr.core.queued === true && R.get(b.id).proven.core.queued === true && !R.get(b.id).proven.core.trust, "proven while Core is read-only: the proof waits, and no trust is claimed", JSON.stringify(pr.why || pr.core));
+  R.flush(); await new Promise((d) => setTimeout(d, 20));
+  ok(R.queued() === 2 && JSON.parse(store["m-repro-mindq"]).map((x) => x.op).join() === "put,outcome" && order.length === 0, "asked again while Core is still read-only: both keep waiting, in their order", store["m-repro-mindq"]);
+  CORE = "up"; R.flush(); await new Promise((d) => setTimeout(d, 20));
+  ok(order.indexOf("put repro-" + b.id) === 0 && order.indexOf("repro:proof") > 0 && order.filter((x) => x === "repro:proof").length === 1, "Core is back: the card first, then its proof, once", order.join(", "));
+  ok(((R.get(b.id).proven || {}).core || {}).trust === "OBSERVED" && R.queued() === 0, "and the trust Core gave stands on the problem", JSON.stringify(R.get(b.id).proven.core));
+  const rc = await R.recheck(b.id);
+  ok(rc && told.some((o) => o.action === "repro:recheck" && o.reward === 1), "a recheck is told too", JSON.stringify(rc && rc.why));
   fs.rmSync(HOME, { recursive: true, force: true });
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);

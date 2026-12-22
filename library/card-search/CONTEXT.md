@@ -8,7 +8,7 @@ The fix library's search rules: query words (letters and digits, at most 12), th
 
 Taken from Core's LibCards.java (lines 154-208), bodies unchanged, then ported to Rust: native/retrieval/src/card_search.rs,
 reached through kernel/rust (RustCore.call "cardQuery" and "cardRank", used by library/fixes FixLibrary.search). The Java
-at 601bc20 writes the parity vectors (native/parity/gen.sh) that the Rust must match.
+at cd789494 writes the parity vectors (native/parity/gen.sh) that the Rust must match.
 
 ## The rules in numbers
 

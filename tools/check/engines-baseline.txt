@@ -122,7 +122,6 @@ fixer/repro -> engine/adapter-manager
 fixer/repro -> fixer/code
 fixer/repro -> fixer/sandbox
 fixer/repro -> library/mind
-fixer/repro -> library/search
 fixer/sandbox -> fixer/audit
 fixer/sandbox -> library/mind
 fixer/template-repair -> fixer/sandbox
@@ -133,16 +132,13 @@ hardware/memory-guard -> care/survival
 hardware/memory-guard -> core/ledger
 hardware/memory-guard -> core/work
 hardware/profiles -> engine/router
-lab/android -> engine/router
 lab/android -> fixer/code
 lab/android -> fixer/flow
 lab/android -> fixer/repro
 lab/android -> fixer/sandbox
 lab/android -> fixer/template-repair
 lab/android -> fixer/trace-debug
-lab/android -> library/learn-gate
 lab/android -> library/mind
-lab/android -> library/pack
 lab/android -> library/search
 lab/android -> phone/termux-jobs
 lab/android -> voice/aurora
@@ -173,7 +169,6 @@ media/stage -> fixer/code
 media/stage -> fixer/sandbox
 media/stage -> library/learn-gate
 media/stage -> library/pack
-media/stage -> library/search
 media/stage -> phone/termux-jobs
 peer/mesh -> core/work
 phone/elevation -> care/pulse

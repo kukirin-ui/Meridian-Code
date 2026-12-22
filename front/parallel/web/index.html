@@ -7682,6 +7682,12 @@ familyRunCheck();
     if (cmds.length) h += '<div class="pmkcmds">' + cmds.map(function (x, j) { return '<div class="pmkcmd"><code>' + E(x) + '</code><button type="button" class="btn pmchip" data-kr="' + i + ':' + j + '">' + E("Run") + '</button></div>'; }).join("") + '</div>';
     return h + '</article>';
   }
+  /* the Run buttons of the cards drawn in el */
+  function runButtons(el, cards) {
+    el.querySelectorAll("[data-kr]").forEach(function (btn) {
+      btn.onclick = function () { var at = btn.getAttribute("data-kr").split(":"), c = cards[Number(at[0])]; askRun(c.id, cardCmds(c)[Number(at[1])], null, "From card " + c.id + ": " + c.title); };
+    });
+  }
   function sheetEl() { return doc.getElementById("sheet"); }
   function closeSheet() { var el = sheetEl(); if (el) { el.hidden = true; el.innerHTML = ""; } }
   /* ---------- offline model with the card (llama-cli in Termux, same model rule as the Console assistant) */
@@ -7718,77 +7724,102 @@ familyRunCheck();
     var n = ML.note(r, "en"); if (n) { try { toast(n); } catch (e) {} }
     return { text: r.clean, html: ML.chipsHtml(r.open, { lang: "en", cls: "ghost", wrap: "pmrow" }), res: r };
   };
-  /* 2.4.5: learned cards (meridian-learn.js) for the same search text; lc = MeridianLearn.forModel result */
-  function learnedFor(q) { try { return window.MeridianLearn ? window.MeridianLearn.forModel(q, 1200) : { text: "", used: [] }; } catch (e) { return { text: "", used: [] }; } }
-  function modelPrompt(task, hits, lc) {
-    var K0 = K(), card = "", L0 = lc && lc.used.length ? lc : null;
-    if (K0 && hits.length) card = "\n\nCARD " + hits[0].card.id + " [" + K0.label(hits[0].card) + "]\n" + K0.compact(hits[0].card, 1400);
-    if (L0) card += "\n\n" + L0.text;
-    var pre = agentText("small");
-    return pre + card + "\n\n" + task + (hits.length ? "\nUse only the card's Steps and Verify. Start your reply with the card id."
-      : L0 ? "\nUse the learned card's Method. Start your reply with its id (" + L0.used[0] + ")."
+  /* What the family knows about a failed command or a job: the Knowledge engine's one search (knowledge.find), nothing of the
+     page's own. -> Promise of { text (what a model gets), used (ids), cards (the library's, whole, to show), learned (ids) };
+     empty when nothing fits, never an error. room "full" to show, "small" for the llama-cli runs (a 3072 token context). */
+  function known(q, room, methods) {
+    return MeridianEngines.ask("knowledge", "find", { q: q, task: true, room: room, app: "parallel", methods: !!methods }, { from: "parallel" }).then(function (r) {
+      var o = r.output || { text: "", used: [], cards: [] }, card = MeridianPage.need("knowledge.card");
+      return { text: o.text, used: o.used,
+        cards: o.cards.filter(function (c) { return c.from === "library"; }).map(function (c) { return card(c.id); }).filter(Boolean),
+        learned: o.cards.filter(function (c) { return c.from === "learned"; }).map(function (c) { return c.id; }) };
+    });
+  }
+  /* the same for a failed command of the Console, asked once per command: the Console draws its row again with every repaint.
+     again: ask anew when nothing was found the first time (Core may have come up since). A new pack from Core forgets all. */
+  var asked = new WeakMap();
+  try { window.addEventListener("meridian-pack", function () { asked = new WeakMap(); }); } catch (e) {}
+  function knownFor(b, again) {
+    var s = asked.get(b); if (s && s.out === b.out && !(again && s.k && !s.k.used.length)) return s;
+    s = { out: b.out, k: null }; asked.set(b, s);
+    s.ready = known(fixQuery(b), "full").then(function (k) { s.k = k; return k; });
+    return s;
+  }
+  /* an answer that comes late changes the page without moving what the owner is reading: when el is above the view, or the view
+     stands at its end, the view goes along with el's lower edge */
+  function inPlace(el, draw) {
+    var sc = el.parentElement;
+    while (sc && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    if (!sc) return draw();
+    var low = el.getBoundingClientRect().bottom, hold = low <= sc.getBoundingClientRect().top || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 4;
+    draw();
+    if (hold) sc.scrollTop += el.getBoundingClientRect().bottom - low;
+  }
+  function modelPrompt(task, k) {
+    return agentText("small") + (k.used.length ? "\n\n" + k.text : "") + "\n\n" + task + (k.cards.length ? "\nUse only the card's Steps and Verify. Start your reply with the card id."
+      : k.used.length ? "\nUse the learned card's Method. Start your reply with its id (" + k.used[0] + ")."
       : "\nNO CARD matched. Give only a discovery command (command -v, --help, pkg search). Start your reply with NO CARD.") + "\nReply:";
   }
   /* ---------- Console: the fix sheet */
-  var current = null;
   /* the text a failed command is searched by: its first words and the last error lines */
   function fixQuery(b) { return String(b.cmd || "").split("\n")[0].split(/\s+/).slice(0, 3).join(" ") + " " + errLines(b.out).join(" "); }
-  window.pmCardHits = function (b) {
-    var K0 = K(); if (!K0 || !b) return [];
-    return K0.search(fixQuery(b), { kinds: ["fix"], k: 2, minScore: 15, minCover: 0.55 });
-  };
-  window.pmCardChip = function (card, b) {
-    var hits = window.pmCardHits(b);
-    if (!hits.length) return;
-    var c = hits[0].card;
-    var btn = doc.createElement("button");
-    btn.type = "button"; btn.className = "ghost pmchip pmcardchip " + c.status;
-    btn.textContent = "Card " + c.id.split("-")[0].toUpperCase();
-    btn.title = c.title;
-    btn.onclick = function () { window.pmOpenFix(b, null); };
-    card.insertBefore(btn, card.children[1] || null);
+  /* the card's button joins the row at its end, so a late one never moves a button under the thumb; the row of an older
+     command, or one drawn again since, is gone from the page and gets nothing */
+  window.pmCardChip = function (row, b) {
+    function show(k) {
+      var c = k.cards[0]; if (!c) return;
+      var btn = doc.createElement("button");
+      btn.type = "button"; btn.className = "ghost pmchip pmcardchip " + c.status;
+      btn.textContent = "Card " + c.id.split("-")[0].toUpperCase();
+      btn.title = c.title;
+      btn.onclick = function () { window.pmOpenFix(b, null); };
+      row.appendChild(btn);
+    }
+    var s = knownFor(b);
+    if (s.k) show(s.k); else s.ready.then(function (k) { if (row.isConnected) inPlace(row, function () { show(k); }); });
   };
   window.pmOpenFix = function (b, fx) {
     var el = sheetEl(); if (!el || !b) return;
-    var hits = window.pmCardHits(b), lc = hits.length ? { text: "", used: [] } : learnedFor(fixQuery(b));
-    var lid = lc.used.join(", ");
     if (!fx) { try { fx = window.v16FixFor ? window.v16FixFor(b.cmd, b.out) : null; } catch (e) { fx = null; } }
-    current = { b: b, fx: fx, hits: hits };
     var cmd = String(b.cmd || "").split("\n")[0];
     var h = '<div class="stack pmfix"><button class="ghost" type="button" id="pmfixback">' + E("Back") + '</button>';
     h += '<article class="plate stack"><span class="pmkick">' + E("Fix") + '</span><code class="pmfcmd">$ ' + E(cmd.slice(0, 160)) + '</code>'
       + '<pre class="pmferr">' + E(errLines(b.out).join("\n") || "(no output)") + '</pre></article>';
     if (fx) h += '<article class="plate stack"><div class="pmkch"><span class="pmbadge rule">' + E("Parallel rule") + '</span></div><b>' + E(fx.label) + '</b><p class="muted">' + E(fx.why || "") + '</p><pre class="pmfscript">' + E(fx.script || "") + '</pre><button class="btn" type="button" id="pmfixrule">' + E("Open in Run sheet") + '</button></article>';
-    if (hits.length) {
-      h += '<p class="pmsec">' + E("From your recipe library") + '</p>';
-      hits.forEach(function (x, i) { h += cardHtml(x.card, i); });
-    } else {
-      h += '<article class="plate"><p class="muted">' + E(lid ? ("Learned card " + lid + " matched. The offline model gets it with this error.")
-        : "NO CARD in your library matches this error. The rule above, or a discovery command, is the safe next step.") + '</p></article>';
-    }
-    h += '<article class="plate stack"><b>' + E("Ask your offline model") + '</b><p class="muted">' + E(hits.length ? ("It gets this error and card " + hits[0].card.id + ", and must name the card and give one command.") : lid ? ("Learned card " + lid + " matched. It gets this error and that card, and must name the card and give one command.") : "No card matched, so it may only suggest a discovery command.") + '</p><button class="ghost" type="button" id="pmfixask">' + E("Ask the offline model") + '</button><div id="pmfixans"></div></article>';
+    h += '<div class="stack" id="pmfixlib"></div>';
+    h += '<article class="plate stack"><b>' + E("Ask your offline model") + '</b><p class="muted" id="pmfixgets"></p><button class="ghost" type="button" id="pmfixask">' + E("Ask the offline model") + '</button><div id="pmfixans"></div></article>';
     h += '<button class="ghost" type="button" id="pmfixcopy">' + E("Copy error") + '</button></div>';
     el.innerHTML = h; el.hidden = false; el.scrollTop = 0;
     $("#pmfixback", el).onclick = closeSheet;
     var rb = $("#pmfixrule", el); if (rb) rb.onclick = function () { askRun("Fix", fx.script, null, fx.why); };
     $("#pmfixcopy", el).onclick = function () { var txt = b.cmd + "\n" + bodyOf(b.out); try { MeridianPhone.copy(txt); } catch (e) { try { navigator.clipboard.writeText(txt); } catch (_) {} } try { toast("Error copied."); } catch (e) {} };
-    el.querySelectorAll("[data-kr]").forEach(function (btn) {
-      btn.onclick = function () {
-        var k = btn.getAttribute("data-kr").split(":"), c = hits[Number(k[0])].card, x = cardCmds(c)[Number(k[1])];
-        askRun(c.id, x, null, "From card " + c.id + ": " + c.title);
-      };
-    });
+    var lib = $("#pmfixlib", el), gets = $("#pmfixgets", el), s = knownFor(b, true);
+    function show(k) {
+      var c = k.cards[0], lid = k.learned.join(", ");
+      lib.innerHTML = c ? '<p class="pmsec">' + E("From your recipe library") + '</p>' + k.cards.map(cardHtml).join("")
+        : '<article class="plate"><p class="muted">' + E(lid ? "Learned card " + lid + " matched. The offline model gets it with this error."
+          : "NO CARD in your library matches this error. The rule above, or a discovery command, is the safe next step.") + '</p></article>';
+      gets.textContent = c ? "It gets this error and card " + c.id + ", and must name the card and give one command."
+        : lid ? "Learned card " + lid + " matched. It gets this error and that card, and must name the card and give one command." : "No card matched, so it may only suggest a discovery command.";
+      runButtons(lib, k.cards);
+    }
+    if (s.k) show(s.k);
+    else {
+      lib.innerHTML = '<p class="muted">' + E("Looking in your library…") + '</p>';
+      gets.textContent = "It gets this error and the card that fits it best.";
+      s.ready.then(function (k) { if (lib.isConnected) inPlace(lib, function () { show(k); }); });   /* a sheet closed or opened for another command since: nothing */
+    }
     $("#pmfixask", el).onclick = function () {
       var box = $("#pmfixans", el), btn = this;
       btn.disabled = true; box.innerHTML = '<p class="muted">' + E("Asking the offline model (the first answer can take a minute)…") + '</p>';
       var task = "This Termux command failed on Android (no root):\n$ " + cmd + "\n" + errLines(b.out).join("\n") + "\nGive ONE command to run next.";
-      askOffline(modelPrompt(task, hits, lc), 160, function (r) {
+      known(fixQuery(b), "small").then(function (k) { askOffline(modelPrompt(task, k), 160, function (r) {
         btn.disabled = false;
         if (r.err) { box.innerHTML = '<p class="muted">' + E(r.err) + '</p>'; return; }
-        var ar = window.pmAgentReply(r.text, hits.map(function (x) { return x.card.id; }).concat(lc.used)), c1 = firstCmd(ar.text);
+        var ar = window.pmAgentReply(r.text, k.used), c1 = firstCmd(ar.text);
         box.innerHTML = '<pre class="pmfscript">' + E(ar.text.slice(0, 1400)) + '</pre><p class="muted">' + E(r.model) + '</p>' + (c1 ? '<button class="btn" type="button" id="pmfixrunans">' + E("Open ") + E(c1.slice(0, 40)) + '</button>' : "") + ar.html;
         var ra = $("#pmfixrunans", box); if (ra) ra.onclick = function () { askRun("Suggested by the offline model", c1, null, "A model suggested this. Read it before you run it."); };
-      });
+      }); });
     };
   };
 
@@ -7851,6 +7882,7 @@ familyRunCheck();
     var checks = MD.planChecks(snap, cls, extra), script = MD.probeScript(snap, checks), finished = false;
     dg.phase = "collecting"; dg.rec = { snapshot: snap, cls: { primary: cls.primary, contributing: cls.contributing }, checks: [], finding: null, fixes: [], verdict: null, cases: [], pending: checks.map(function (c) { return c.label; }) };
     dg.replay = false; dg.unlocked = {}; dg.ask = ""; dgPaint();
+    var mine = dg.rec, looked = known(fixQuery({ cmd: snap.cmd, out: snap.out }), "small");   /* asked beside the checks, so it costs the report no time */
     function finish(out) {
       if (finished) return; finished = true;
       var probe = out == null ? null : MD.parseProbe(out); if (probe && !probe.ended && !Object.keys(probe.sections).length) probe = null;
@@ -7858,11 +7890,13 @@ familyRunCheck();
       var judged = MD.judgeChecks(checks, probe, snap), full = MD.classify(snap);
       var legacy = dgLegacy(snap.cmd, snap.out), res = MD.analyse(snap, full, judged, extra);
       if (legacy && !res.fixes.some(function (f) { return f.level !== "inspect" && !f.manual; })) res = MD.analyse(snap, full, judged, { maps: extra.maps, legacy: legacy });
-      var hits = []; try { hits = window.pmCardHits({ cmd: snap.cmd, out: snap.out }); } catch (e) { hits = []; }
-      dg.rec = { snapshot: snap, cls: { primary: full.primary, contributing: full.contributing }, checks: judged, finding: res.finding, fixes: res.fixes.map(function (f) { f.status = ""; f.tail = ""; return f; }), verdict: null, cases: [],
-        recipe: hits.length ? { id: hits[0].card.id, title: hits[0].card.title } : null };
-      dg.phase = ""; MD.history.save(localStorage, dg.rec);
-      if (view === "diagnose") dgPaint();
+      looked.then(function (k) {
+        if (dg.rec !== mine) return;   /* another diagnosis was opened meanwhile */
+        dg.rec = { snapshot: snap, cls: { primary: full.primary, contributing: full.contributing }, checks: judged, finding: res.finding, fixes: res.fixes.map(function (f) { f.status = ""; f.tail = ""; return f; }), verdict: null, cases: [],
+          recipe: k.cards.length ? { id: k.cards[0].id, title: k.cards[0].title } : null };
+        dg.phase = ""; MD.history.save(localStorage, dg.rec);
+        if (view === "diagnose") dgPaint();
+      });
     }
     if (busy) { snap.missing.push("checks: not run, another command is still running in the Console"); finish(null); return; }
     quietRetry(script, function (o) { finish(o); }, function () { finish(null); });
@@ -8654,8 +8688,9 @@ familyRunCheck();
   }, true);
 
   /* ---------- Plan: no built-in plan -> your cards, then the online platform if one is saved */
-  /* Write the steps: an empty box asks for the job; a built-in plan wins (a strong card shows above it); otherwise the
-     library cards; the online platform (planOnline) when nothing matches and a key is saved */
+  /* Write the steps: an empty box asks for the job; a built-in plan wins (the library's best card shows under it); otherwise
+     the library's cards; the online platform (planOnline) when nothing matches and a key is saved */
+  var planAsk = 0;
   window.planGoal = function () {
       var goalEl0 = doc.getElementById("goal");
       if (goalEl0 && !goalEl0.value.trim()) {
@@ -8664,60 +8699,63 @@ familyRunCheck();
         try { toast("Describe the job first."); } catch (e) {}
         return;
       }
-      var goalEl = doc.getElementById("goal"), goal = goalEl ? goalEl.value.trim() : "";
-      var K0 = K();
-      if (!goal || !K0) return planOnline();
+      var goal = goalEl0 ? goalEl0.value.trim() : "", me = ++planAsk;
+      if (!goal) return planOnline();
       if (localPlan(goal)) {
-        /* a built-in plan exists; a strong card for the same job goes on top of its steps */
-        var r0 = planOnline();
-        var strong = K0.search(goal, { kinds: ["fix"], k: 1, minScore: 22 })[0];
-        var bx = doc.getElementById("steps");
-        if (strong && bx) {
-          var wrap = doc.createElement("div"); wrap.className = "pmplanCard";
-          wrap.innerHTML = '<p class="pmsec">' + E("Also in your library") + '</p>' + cardHtml(strong.card, 0);
-          bx.insertBefore(wrap, bx.firstChild);
-          wrap.querySelectorAll("[data-kr]").forEach(function (btn) { btn.onclick = function () { var x = cardCmds(strong.card)[Number(btn.getAttribute("data-kr").split(":")[1])]; askRun(strong.card.id, x, null, "From card " + strong.card.id + ": " + strong.card.title); }; });
+        /* a built-in plan exists: its steps show at once, the best card for the same job goes under them when it is found */
+        var r0 = planOnline(), under = doc.getElementById("steps");
+        if (under) {
+          var slot = doc.createElement("div"); slot.className = "pmplanCard"; under.appendChild(slot);
+          known(goal, "full").then(function (k) {
+            if (!k.cards.length || !slot.isConnected) return;   /* the steps were drawn again (they run, or another plan came) */
+            inPlace(slot, function () { slot.innerHTML = '<p class="pmsec">' + E("Also in your library") + '</p>' + cardHtml(k.cards[0], 0); runButtons(slot, k.cards); });
+          });
         }
         return r0;
       }
-      var hits = K0.search(goal, { kinds: ["fix"], k: 3, minScore: 14, minCover: 0.5 });
-      var meth = hits.length ? [] : K0.search(goal, { kinds: ["method"], k: 1, minScore: 12, minCover: 0.5 });
       var box = doc.getElementById("steps"); if (!box) return planOnline();
-      var key = FamilyCloud.seat().ok;
-      var all = hits.concat(meth);
+      box.innerHTML = '<p class="muted">' + E("Looking in your library…") + '</p>';
+      try { var sc = box.closest(".winbody"); if (sc) sc.scrollTop += box.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8; } catch (e) {}
+      /* the answer is drawn only while it is still the one asked for: a newer request, other steps, an online plan or another
+         text in the box since then wins. The page may have been drawn again meanwhile, so the box is looked up again. */
+      var steps0 = planSteps, ticket0 = askTicket;
+      known(goal, "full", true).then(function (k) {
+        var now = doc.getElementById("goal"), at = doc.getElementById("steps");
+        if (me !== planAsk || planSteps !== steps0 || askTicket !== ticket0 || !at || !now || now.value.trim() !== goal) return;
+        planCards(at, goal, k);
+      });
+  };
+  function planCards(box, goal, k) {
+      var key = FamilyCloud.seat().ok, all = k.cards;
       if (!all.length && key) return planOnline();   /* nothing in the library: the online platform as before */
       var h = '';
       if (all.length) {
         h += '<p class="pmsec">' + E("Cards from your library for this job") + '</p>';
-        all.forEach(function (x, i) {
-          var cm = cardCmds(x.card);
-          h += cardHtml(x.card, i) + (cm.length ? '<button class="ghost" type="button" data-kuse="' + i + '">' + E("Use its commands as plan steps") + '</button>' : "");
+        all.forEach(function (c, i) {
+          h += cardHtml(c, i) + (cardCmds(c).length ? '<button class="ghost" type="button" data-kuse="' + i + '">' + E("Use its commands as plan steps") + '</button>' : "");
         });
       } else {
-        h += '<article class="plate"><p class="muted">' + E("NO CARD in your library and no built-in plan for this job.") + '</p></article>';
+        h += '<article class="plate"><p class="muted">' + E(k.learned.length ? "Learned card " + k.learned.join(", ") + " matched. The offline model gets it with this job." : "NO CARD in your library and no built-in plan for this job.") + '</p></article>';
       }
       h += '<div class="pmrow">' + (key ? '<button class="btn" type="button" id="pmonline">' + E("Ask the online platform") + '</button>' : "")
         + '<button class="ghost" type="button" id="pmoffline">' + E("Ask the offline model") + '</button></div><div id="pmplanans"></div>';
       box.innerHTML = h;
-      box.querySelectorAll("[data-kr]").forEach(function (btn) {
-        btn.onclick = function () { var k = btn.getAttribute("data-kr").split(":"), c = all[Number(k[0])].card, x = cardCmds(c)[Number(k[1])]; askRun(c.id, x, null, "From card " + c.id + ": " + c.title); };
-      });
-      box.querySelectorAll("[data-kuse]").forEach(function (btn) { btn.onclick = function () { showSteps(cardCmds(all[Number(btn.getAttribute("data-kuse"))].card)); }; });
+      runButtons(box, all);
+      box.querySelectorAll("[data-kuse]").forEach(function (btn) { btn.onclick = function () { showSteps(cardCmds(all[Number(btn.getAttribute("data-kuse"))])); }; });
       var on = doc.getElementById("pmonline"); if (on) on.onclick = function () { planOnline(); };
       doc.getElementById("pmoffline").onclick = function () {
         var ans = doc.getElementById("pmplanans"), btn = this; btn.disabled = true;
         ans.innerHTML = '<p class="muted">' + E("Asking the offline model…") + '</p>';
-        askOffline(modelPrompt((window.pmPlanCardsText ? window.pmPlanCardsText({ recipes: false }) : "") + "Job on Termux (Android, no root): " + goal + "\nGive at most 6 shell commands, one per line, in order.", hits, hits.length ? null : learnedFor(goal)), 220, function (r) {
+        known(goal, "small").then(function (few) { askOffline(modelPrompt((window.pmPlanCardsText ? window.pmPlanCardsText({ recipes: false }) : "") + "Job on Termux (Android, no root): " + goal + "\nGive at most 6 shell commands, one per line, in order.", few), 220, function (r) {
           btn.disabled = false;
           if (r.err) { ans.innerHTML = '<p class="muted">' + E(r.err) + '</p>'; return; }
-          var ar = window.pmAgentReply(r.text, hits.map(function (x) { return x.card.id; })); r.text = ar.text;
+          var ar = window.pmAgentReply(r.text, few.used); r.text = ar.text;
           var cmds = String(r.text).replace(/```[a-z]*\n?|```/g, "\n").split("\n").map(function (l) { return l.replace(/^\s*(\d+[.)]|\$|-)\s*/, "").replace(/^`|`$/g, "").trim(); }).filter(function (l) { return CMD0.test(l); }).slice(0, 6);
           ans.innerHTML = '<pre class="pmfscript">' + E(r.text.slice(0, 1400)) + '</pre>' + (cmds.length ? '<button class="btn" type="button" id="pmusem">' + E("Use these as plan steps") + '</button>' : "") + ar.html;
           var um = doc.getElementById("pmusem"); if (um) um.onclick = function () { showSteps(cmds); };
-        });
+        }); });
       };
-      try { var sc = box.closest(".winbody"); if (sc) sc.scrollTop += box.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8; } catch (e) {}
-  };
+  }
   window.pmCards = { cmds: cardCmds, steps: stepsOf };
 })();
 

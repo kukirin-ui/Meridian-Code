@@ -57,10 +57,11 @@ is stale or a station named here is missing or not built. Proof on the phone com
 - **Where the fault is**: Ranks the lines most likely at fault from the error and from passing and failing runs. (`fixer/localize`, `fixer/sbfl`)
 - **Reasoning without a model**: Gives the likeliest explanations of a failure with probabilities, and the one check that tells them apart. (`core/reasoner`, `fixer/mbd`, `fixer/hitting-sets`, `fixer/isisnot`)
 - **Proven repair**: Tries candidate fixes in a real sandbox run and keeps only the one the run proves. (`fixer/template-repair`, `fixer/templates`, `fixer/sandbox`)
+- **The library beside your work in Parallel**: A failed command in the Console, its fix sheet and a job on the Plan page show the library's cards for it, and the offline model gets the same knowledge. (`front/parallel`, `library/pack`)
 - **Fixes found again**: A failure seen before finds the fix that worked, without a model. (`fixer/struct`, `fixer/fingerprint`, `core/fixer`)
 - **Rules from fixes**: Two proven fixes become one general rule, kept only when the regression guard accepts it. (`kernel/unify`, `core/fixer`)
 - **Code analysers**: Runs the analysers installed in Termux (compilers, linters, ESLint 8 and 9) without changing the project. (`fixer/diag-tools`)
-- **Reproduce and Recipes**: Keeps a failure as a package that runs again, and turns what worked into a recipe safe to run again. (`fixer/repro`, `fixer/recipes`)
+- **Reproduce and Recipes**: Keeps a failure as a package that runs again, asks the model for its likely cause with what the library knows about it, and turns what worked into a recipe safe to run again. (`fixer/repro`, `fixer/recipes`)
 - **Overnight feed**: Generates errors and feeds them to Diagnose, and every proven fix becomes a card. (`fixer/autofeed`)
 - **Audit trail**: Every fix attempt is kept with its evidence, so a replay shows what was tried and why. (`fixer/audit`)
 
@@ -85,13 +86,14 @@ is stale or a station named here is missing or not built. Proof on the phone com
 - **Safe model code**: Model code that asks for the network or the system is refused before it runs. (`media/stage`)
 - **Diagrams of facts**: Draws a diagram of facts a station already has, in ten layouts; a missing fact stays missing. (`media/diagram`)
 - **Score card**: A finished run's own numbers as a picture in the Meridian theme, to share. (`media/score-card`)
-- **Media scene cards**: A scene the picture check accepts is stored and taught as the worked example; a failed scene is not kept. (`media/stage`, `media/render`)
+- **Media scene cards**: A scene that passes the picture check is kept as a learned card, and the next task like it gets it as a worked example; a failed scene is not kept. (`media/stage`, `media/render`)
 
 ## Labs
 
 - **Build the apps on this phone**: Labs › Android installs the build kit from Termux's own packages (no Debian, no NDK; only android.jar from Google, after its licence), builds the five apps, checks every native library for Android's 16 KB pages, and backs the kit up to Download. sh tools/check/phone-test.sh runs every check, page test and Gradle test in Termux. (`lab/lab`, `kernel/rust`, `lang/translate`, `phone/elevation`)
 - **Test Android on this phone**: One place to test Android itself: HALs, drivers, the kernel, device trees, SELinux and init. (`lab/lab`, `lab/android`)
 - **Lab sessions**: Each session keeps its own jobs, runs, evidence and timeline, and cancels only its own work. (`lab/android`)
+- **What the library knows about an Android case**: Android Lab shows the library's cards for a case or a task, gives them to the Fixer with the files, and credits them when the repaired build passes twice. (`lab/android`, `library/pack`)
 - **Android parts generator**: Writes, repairs and builds Android parts the way real phones are built (a HAL stack and more), with practice cases that carry faults. (`lab/lab`)
 - **Virtual Android on GitHub**: Boots and tests a virtual Android phone, and builds the Android kernel for this phone's branch, on a GitHub runner. (`lab/labs-runner`)
 - **A VM on the phone**: Checks whether this phone runs a virtual machine through Android's own framework, and boots a small Linux in it. (`lab/vm`)

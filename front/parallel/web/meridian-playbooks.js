@@ -260,8 +260,8 @@
   function hhmmss(t) { var d = new Date(t); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (n) { return (n < 10 ? "0" : "") + n; }).join(":"); }
   function log(t) { logLines.push(hhmmss(Date.now()) + "  " + t); if (logLines.length > 300) logLines.shift(); var el = lab && lab.querySelector(".pbl-log"); if (el) { el.textContent = logLines.join("\n"); el.scrollTop = el.scrollHeight; } }
   function trustOf() {
-    var m = {}, M = W.MeridianMind; if (!M || typeof M.query !== "function") return m;
-    try { var r = M.query("Meridian engineering playbook", { kinds: ["skill"], limit: 40 }); r = typeof r === "string" ? JSON.parse(r) : r; ((r && r.hits) || []).forEach(function (h) { if (/^pb-/.test(String(h.id))) m[h.id] = h.stored || h.trust; }); } catch (e) { }
+    var m = {}, M = W.MeridianMind; if (!M || typeof M.cards !== "function") return m;
+    try { ((M.cards("pb-", 40) || {}).cards || []).forEach(function (c) { m[c.id] = c.trust; }); } catch (e) { }
     return m;
   }
   var CSS = "#pblab{position:fixed;inset:0;z-index:2147482400;display:flex;flex-direction:column;background:#070a12;color:#e9eef8;font:14px/1.45 system-ui,sans-serif;isolation:isolate;contain:layout paint}"
@@ -348,7 +348,7 @@
     if (runNow) start();
     return lab;
   }
-  W.MeridianPlaybooks = { PACK: PACK, VERSION: VERSION, seed: seed, check: check, stop: stop, last: last, lab: open };
+  W.MeridianPlaybooks = { PACK: PACK, VERSION: VERSION, seed: seed, check: check, stop: stop, last: last, trust: trustOf, lab: open };
   try { setTimeout(function () { seed(false); }, 2500); } catch (e) { }
   /* Tools > Playbook Lab opens it without running */
   try { D.addEventListener("click", function (e) { var b = e.target && e.target.closest ? e.target.closest("[data-pblab]") : null; if (b) open(false); }); } catch (e) { }

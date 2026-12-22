@@ -17,8 +17,7 @@
   "trace-debug",
   "kernel/clock",
   "kernel/page",
-  "library/mind",
-  "library/search"
+  "library/mind"
  ],
  "runs": "on-demand",
  "every_min": 0,

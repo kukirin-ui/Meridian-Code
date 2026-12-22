@@ -199,16 +199,16 @@
     }
     /* notCounted: a precondition that does not hold says the phone is not ready, not that the recipe is wrong */
     function finish(ok, why, notCounted) {
+      var mind = W.MeridianMind && MeridianMind.available && MeridianMind.available();
+      if (notCounted || !mind) { ended(ok, why, notCounted, mind, null); return; }
+      W.MeridianEngines.ask("knowledge", "outcome", { action: "recipe:" + r.id, reward: ok ? 1 : 0, evidence: (ok ? "post-test passed" : why || "failed").slice(0, 200) }, { from: "recipes" })
+        .then(function (a) { ended(ok, why, notCounted, mind, a); });
+    }
+    /* told: what Core said to the outcome (null: it was not asked). One that waits for Core is on its way, not refused. */
+    function ended(ok, why, notCounted, mind, told) {
       /* A precondition that does not hold is the phone, not the recipe: Core is not told it failed.
          A run Core refuses is not one of the three that make a recipe proven, and the skill is not stored. */
-      var mind = W.MeridianMind && MeridianMind.available && MeridianMind.available();
-      var recorded = null;
-      if (!notCounted && mind) {
-        try {
-          recorded = MeridianMind.outcome({ learner: "parallel", action: "recipe:" + r.id, reward: ok ? 1 : 0, evidence: (ok ? "post-test passed" : why || "failed").slice(0, 200) }) || {};
-        } catch (e) { recorded = { ok: false, why: "Core did not answer" }; }
-      }
-      var kept = !mind || !!(recorded && recorded.ok);
+      var kept = !told || told.state === "done";
       if (!notCounted && ok && kept) r.proofs.ok += 1;
       else if (!notCounted && !ok) r.proofs.fail += 1;
       r.lastRun = Date.now();
@@ -217,7 +217,7 @@
       if (ok && kept && mind && r.status === "proven") {
         try { MeridianMind.put({ kind: "skill", title: "Recipe: " + r.title, body: describe(r), trust: "SOURCE", tags: ["recipe", r.id] }); } catch (e) { }
       }
-      if (!ok && recorded && !recorded.ok) why = ((why || "failed") + " Core did not keep that: " + (recorded.why || "no answer")).slice(0, 300);
+      if (!ok && !kept) why = ((why || "failed") + " Core did not keep that: " + (told.why || "no answer")).slice(0, 300);
       var reported = !!(ok && kept);
       say(reported ? "Done: the post-test passed." : ok ? "Not recorded: the post-test passed, and Core did not take it." : "Not done: " + why);
       var clean = function () { one(run, "termux", "rm -rf " + ST + "/" + runId, function () { done({ ok: reported, log: log, why: why || "" }); }); };

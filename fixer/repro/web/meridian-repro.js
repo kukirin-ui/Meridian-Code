@@ -25,7 +25,7 @@
                 size, its SHA-256, its file count and its manifest checked
    Models are optional: the main model reads the minimized case (a few lines instead of hundreds) and proposes a cause; a fix
    recipe goes through the Recipe Compiler. A recipe that makes the replay stop failing is linked to the problem.
-   Knowledge goes to Core only (MeridianMind.put, MeridianMind.outcome); what was found goes to the family's event log
+   Knowledge goes to Core only (MeridianMind.put, and knowledge.outcome for how a run ended); what was found goes to the family's event log
    (MeridianBus evr.log). Output is masked for secrets with the training traces' masks (MeridianTrace.mask).
 
    3.0.1.4 (the evidence protocol):
@@ -370,25 +370,42 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
   function mindq() { try { return JSON.parse(W.localStorage.getItem(MINDQ) || "[]") || []; } catch (e) { return []; } }
   function keepq(q) { try { W.localStorage.setItem(MINDQ, JSON.stringify(q.slice(-MINDQ_MAX))); } catch (e) { } }
   function mindOn() { try { return !!(W.MeridianMind && MeridianMind.available()); } catch (e) { return false; } }
-  /* one write to Core; one Core did not take (Survival Mode, no answer) waits in the queue, the newest per card kept */
-  function send(op, rec) {
-    var r = null;
-    if (mindOn() && survival() !== "RECOVERY") { try { r = op === "put" ? MeridianMind.put(rec) : MeridianMind.outcome(rec); } catch (e) { r = null; } }
-    if (r && r.ok) return r;
-    if (r && r.ok === false && !/Survival Mode|did not answer|not installed/i.test(String(r.why || ""))) return r;   /* refused for a reason: not retried */
-    if (!W.MeridianMind) return r;   /* standalone: no Core at all, nothing to queue */
+  function waits(r) { return !r || r.ok === false && /Survival Mode|did not answer|not installed/i.test(String(r.why || "")); }
+  function later(op, rec) {
     var q = mindq().filter(function (x) { return !(op === "put" && x.op === "put" && x.rec.id === rec.id); }); q.push({ op: op, rec: rec, at: Date.now() }); keepq(q);
+  }
+  /* one card to Core; one Core did not take (Survival Mode, no answer) waits in the queue, the newest per card kept */
+  function send(rec) {
+    var r = null;
+    if (mindOn() && survival() !== "RECOVERY") { try { r = MeridianMind.put(rec); } catch (e) { r = null; } }
+    if (!waits(r)) return r;   /* taken, or refused for a reason: not retried */
+    if (!W.MeridianMind) return r;   /* standalone: no Core at all, nothing to queue */
+    later("put", rec);
     return { ok: false, queued: true, why: r ? r.why : "Core did not answer" };
+  }
+  /* how a run ended (knowledge.outcome) -> Promise of { ok, trust, queued, why }. While this problem's own card still waits
+     for Core, its outcome waits behind it here: Core raises the trust only of a card it already has */
+  function judged(o) {
+    if (!W.MeridianMind) return Promise.resolve({ ok: false, why: "Core is not here" });
+    if (!mindOn() || survival() === "RECOVERY" || o.card && mindq().some(function (x) { return x.op === "put" && x.rec.id === o.card; })) {
+      later("outcome", o); return Promise.resolve({ ok: false, queued: true, why: "Core did not answer" });
+    }
+    return W.MeridianEngines.ask("knowledge", "outcome", o, { from: "repro" }).then(function (r) {
+      return { ok: r.verdict === "kept", queued: r.verdict === "waiting", trust: r.output && r.output.trust || "", why: r.why || (r.verdict === "waiting" ? String(r.evidence || "") : "") };
+    });
   }
   function flushq() {
     if (!mindOn() || survival() === "RECOVERY") return 0;
-    var q = mindq(), left = [], n = 0;
+    var q = mindq(), left = [], n = 0, told = [];
     q.forEach(function (x) {
-      var r = null; try { r = x.op === "put" ? MeridianMind.put(x.rec) : MeridianMind.outcome(x.rec); } catch (e) { r = null; }
-      if (r && r.ok) { n++; if (x.op === "outcome" && x.rec.action === "repro:proof" && /^repro-[a-z0-9]+$/.test(String(x.rec.card || ""))) { var pb = get(x.rec.card.slice(6)); if (pb && pb.proven) coreSaid(pb, r); } }
-      else if (!r || /Survival Mode|did not answer/i.test(String(r.why || ""))) left.push(x);
+      if (x.op === "put") { var r = null; try { r = MeridianMind.put(x.rec); } catch (e) { r = null; } if (r && r.ok) n++; else if (waits(r)) left.push(x); }
+      else told.push(x.rec);
     });
-    keepq(left); return n;
+    keepq(left);   /* the cards still waiting stay first: judged() puts their outcomes back behind them */
+    told.forEach(function (o) {
+      judged(o).then(function (r) { var pb = o.action === "repro:proof" && /^repro-[a-z0-9]+$/.test(String(o.card || "")) ? get(o.card.slice(6)) : null; if (pb && pb.proven) coreSaid(pb, r); });
+    });
+    return n;
   }
   /* what Core answered to a proof outcome: { ok, trust (Core's word, "" when it gave none), queued, at } */
   function coreSaid(b, r) {
@@ -409,7 +426,7 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
           + (b.minimized ? "\nMinimal case (" + b.minimized.lines + " of " + b.lines + " lines):\n" + b.minimized.excerpt : "")
           + (b.fixedBy ? "\nFixed by recipe " + b.fixedBy : "")
           + (b.proven ? "\nProven (" + b.proven.protocol + "): " + b.proven.sandbox + " Sandbox runs and " + b.proven.termux + " Termux run passed, " + new Date(b.proven.at).toISOString() + ". Measured in the Sandbox and Termux on this phone: OBSERVED, not phone-VERIFIED." : "")) };
-      var r = send("put", rec);
+      var r = send(rec);
       var cur = get(b.id) || b; cur.card = { id: rec.id, ok: !!(r && r.ok), queued: !!(r && r.queued), why: r && !r.ok ? String(r.why || "") : "", trust: r && r.trust || "", at: Date.now() };
       if (cur !== b) b.card = cur.card; put(cur);
       return r;
@@ -419,9 +436,9 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
      action is one per kind (repro:proof / repro:regressed), not one per problem: the card's own arm (use:<card>) is
      per problem already, and an arm a problem only grew the mirror's arm section */
   function outcome(b, reward, ev, scope) {
-    var o = { learner: "parallel", action: reward ? "repro:proof" : "repro:regressed", ctx: scope || "termux", reward: reward, evidence: clean(ev).slice(0, 200), card: cardId(b) };
+    var o = { action: reward ? "repro:proof" : "repro:regressed", ctx: scope || "termux", reward: reward, evidence: clean(ev).slice(0, 200), card: cardId(b) };
     if (scope) o.scope = scope;
-    return send("outcome", o);
+    return judged(o);
   }
   /* what the owner may change after a capture: the title, the timeout, what to expect. The files, the commands and the
      evidence stay as captured (a change there is a new problem) */
@@ -529,11 +546,12 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
         cur.proven = { at: Date.now(), protocol: "repro-proof/1", sandbox: PROOF_RUNS, termux: 1, recipe: cur.fixedBy || "", env: h, was: (cur.failedAt || {}).sig || "", runs: runs,
           envAfter: envAfter ? cleanDeep(envAfter) : null };
         put(cur); toMind(cur);
-        var core = outcome(cur, 1, "proof: " + PROOF_RUNS + "/" + PROOF_RUNS + " Sandbox + 1/1 Termux passes" + (cur.proven.was ? ", " + cur.proven.was + " gone" : "") + (cur.fixedBy ? ", recipe " + cur.fixedBy : ", after an update"), "sandbox");
-        /* the trust Core gave the card for this proof, as Core said it (never set here): a training export needs it */
-        coreSaid(cur, core);
-        tell("“" + cur.title + "” proven: " + PROOF_RUNS + " Sandbox runs and 1 Termux run pass");
-        return { ok: true, proven: true, runs: runs, bundle: cur, core: core };
+        return outcome(cur, 1, "proof: " + PROOF_RUNS + "/" + PROOF_RUNS + " Sandbox + 1/1 Termux passes" + (cur.proven.was ? ", " + cur.proven.was + " gone" : "") + (cur.fixedBy ? ", recipe " + cur.fixedBy : ", after an update"), "sandbox").then(function (core) {
+          /* the trust Core gave the card for this proof, as Core said it (never set here): a training export needs it */
+          coreSaid(cur, core);
+          tell("“" + cur.title + "” proven: " + PROOF_RUNS + " Sandbox runs and 1 Termux run pass");
+          return { ok: true, proven: true, runs: runs, bundle: cur, core: core };
+        });
       });
     });
   }
@@ -649,7 +667,7 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
       var x = r ? { id: b.id, title: b.title, verdict: r.verdict, state: stateOf(r.verdict), ms: Date.now() - s0, why: r.why || "" } : null;
       if (r && r.verdict !== "unresolved") {
         var cur = get(b.id) || r.bundle; cur.checkedAt = h; put(cur);
-        send("outcome", { learner: "parallel", action: "repro:recheck", ctx: "termux", reward: stateOf(r.verdict) === "PASS" ? 1 : 0, evidence: (r.verdict + " after update").slice(0, 200) });
+        judged({ action: "repro:recheck", ctx: "termux", reward: stateOf(r.verdict) === "PASS" ? 1 : 0, evidence: (r.verdict + " after update").slice(0, 200) });
       }
       return x;
     });
@@ -764,8 +782,8 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
     });
   }
   /* the likely cause: Chat's model through the Fixer's slot (MeridianCodegen.ask with the language's code slot, or
-     fixer-shell, the adapter Diagnose's line 1 uses), with Core's proven fixes for this failure, verified worked examples
-     and the Reasoner's hypotheses as context. A failed or empty answer is an error. The text is a hypothesis: kept on the
+     fixer-shell, the adapter Diagnose's line 1 uses), with what the Knowledge engine finds for this failure (library and learned
+     cards, proven fixes, a verified worked example) and the Reasoner's hypotheses as context. A failed or empty answer is an error. The text is a hypothesis: kept on the
      problem, shown as unverified, never written to Core as knowledge. */
   var LANG_OF = { py: "python", js: "javascript", mjs: "javascript", sh: "bash", c: "c", cc: "cpp", cpp: "cpp", rs: "rust", go: "go", lua: "lua", rb: "ruby" };
   function langOf(b) {
@@ -778,11 +796,10 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
     return langOf(b) + ":" + (m ? m[1].toLowerCase().replace(/\s+/g, "-") : "exit-" + ((b.last && b.last.code) || (b.observed && b.observed.code) || "?"));
   }
   function context(b, ev) {
-    var lang = langOf(b), q = clean((b.sig || "") + " " + String(ev ? ev.out : "").slice(-600)), used = { fixes: 0, examples: 0, reasoner: 0 }, parts = [];
-    var lib = W.MeridianLibrary && typeof MeridianLibrary.search === "function" ? MeridianLibrary.search(q, { lang: lang, limit: 3 }).catch(function () { return []; }) : Promise.resolve([]);
-    return Promise.resolve(lib).then(function (cards) {
-      (cards || []).slice(0, 3).forEach(function (c) { if (!c || !c.fixed) return; used.fixes++; parts.push("Proven fix for " + clean(c.error && c.error.signature || "") + ":\n" + clean(String(c.fixed)).slice(0, 600)); });
-      try { var ex = W.MeridianMind && MeridianMind.examples ? MeridianMind.examples(q, { slot: slotOf(lang), n: 1, chars: 1800 }) : null; if (ex && ex.text) { used.examples = ex.used.length; parts.push(clean(ex.text)); } } catch (e) { }
+    var lang = langOf(b), q = clean((b.sig || "") + " " + String(ev ? ev.out : "").slice(-600)), used = { cards: 0, fixes: 0, examples: 0, reasoner: 0 }, parts = [];
+    return W.MeridianEngines.ask("knowledge", "find", { q: q, task: true, room: "small", app: "parallel", fixes: 3, lang: lang, examples: 1, slot: slotOf(lang) }, { from: "repro" }).then(function (r) {
+      if (r.output && r.output.text) parts.push(clean(r.output.text));
+      ((r.output || {}).cards || []).forEach(function (c) { used[c.from === "fixes" || c.from === "examples" ? c.from : "cards"]++; });
       try {
         var rs = W.MeridianMind && MeridianMind.reason ? MeridianMind.reason({ family: familyOf(b, ev && ev.out), text: q.slice(0, 2000) }) : null;
         if (rs && rs.ok && rs.top && rs.top.length) { used.reasoner = rs.top.length; parts.push("Core Reasoner (" + rs.status + "):\n" + rs.top.slice(0, 3).map(function (h, i) { return (i + 1) + ". " + Math.round(h.p * 100) + "% " + h.why; }).join("\n")); }
@@ -841,7 +858,7 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
   function remove(rid) {
     var b = get(rid); keep(index().filter(function (x) { return x.id !== rid; }));
     /* 3.0.1.4: its card in Core is retired (restorable for 90 days, Caretaker > Retired), never deleted silently */
-    if (b) { tell("deleted “" + b.title + "”"); send("put", { id: cardId(b), kind: "card", retire: true, reason: "the owner deleted the problem in Repro Lab" }); }
+    if (b) { tell("deleted “" + b.title + "”"); send({ id: cardId(b), kind: "card", retire: true, reason: "the owner deleted the problem in Repro Lab" }); }
     return /^[a-z0-9]+$/.test(String(rid)) ? termux("rm -rf \"" + ROOT + "/" + rid + "\"") : Promise.resolve(null);
   }
 

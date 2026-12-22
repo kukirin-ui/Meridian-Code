@@ -15,7 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-1. Every answer is the replaced Java's, bit for bit: the Java at 601bc20 writes the vectors, Rust must match every one  
+1. Every answer is the replaced Java's, bit for bit: the Java at cd789494 writes the vectors, Rust must match every one  
    Checked by: sh native/parity/gen.sh, then cargo test --locked in native/ (tests/parity.rs of learning and retrieval)
 2. A bad input is an IllegalArgumentException with the Java's message; a panic or JNI failure is an IllegalStateException, never a crash  
    Checked by: gradle :kernel:rust:test (RustCoreTest); cargo test (meridian_jni api tests)
