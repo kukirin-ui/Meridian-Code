@@ -150,7 +150,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
     return asks.reduce(function (p, a, n) {
       return p.then(function () {
         if (left < 300 || stopped) return null;
-        return askK("find", { q: a, task: true, app: "parallel", room: "small", chars: Math.min(left, n ? 900 : 2400), proven: n ? undefined : { lang: lang, error: { signature: a }, lessons: 6 } }, 5).then(function (r) {
+        return askK("find", { q: a, task: true, app: "parallel", room: "small", chars: Math.min(left, n ? 900 : 2400), notes: n ? 1 : 4, proven: n ? undefined : { lang: lang, error: { signature: a }, lessons: 6 } }, 5).then(function (r) {
           var o = r.output; if (!o) { if (!n) out.core = false; return; }
           var fresh = o.cards.filter(function (c) { return !seen[c.id]; });
           (n ? [] : o.lessons).forEach(function (l) {

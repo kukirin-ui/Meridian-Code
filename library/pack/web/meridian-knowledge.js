@@ -129,12 +129,12 @@
      input  { q, task (true: it is about work for sure, an error for one), modelB (billions, 0 = unknown), room ("tiny" | "small" | "full"; else from modelB), app, brief, methods,
               learned (false = none), career (how many competencies, 0 = none), chars (at most so much text in all),
               skills [ids] (these skill cards' working rules), lang (the skill card of that language: its types, interfaces and errors),
-              library (false = nothing from the pack), work (how many whole programs this phone proved for such a request, with slot),
+              library (false = nothing from the pack), notes (how many of Core's Mind: skills, contexts, documents, each with its trust), work (how many whole programs this phone proved for such a request, with slot),
               proven { lang, error { text, signature }, slice, max, cards, lessons } (the fixes the Sandbox proved for this error: max for the
               text; cards and lessons whole, for the fix templates),
               examples (how many tasks this phone did and verified, 0 = none; slot = that model slot's first). Without a q only what is named here is looked up. }
      output { text (what the model gets, "" when nothing fits), note (the NO CARD line, for a question about work only),
-              used (ids: exactly what is in the text), cards [{ id, title, status, version, from: "proven" | "library" | "learned" | "skill" | "examples" | "career" }],
+              used (ids: exactly what is in the text), cards [{ id, title, status, version, from: "proven" | "library" | "learned" | "note" | "skill" | "examples" | "career" }],
               fixes, lessons, work (the whole cards and programs asked for), verdict "found" | "nothing",
               evidence { cards: "words" | "words and meaning" | "words, meaning and a second reading" (the reranker), why } }
      Croatian is searched as it is written (Core's word table); it waits for no translation. A message that asks for no work is
@@ -201,6 +201,12 @@
         x = ML.forModel(q, Math.min(R.learned, left - 2));
         var own = {}; if (x.used.length && ML.all) ML.all().forEach(function (c) { own[c.id] = c; });
         put(x.text, "learned", x.used.map(function (id) { var c = own[id]; return { id: id, title: (x.titles || {})[id], status: "learned", version: c ? versionOf(String(c.intent || "") + "\n" + String(c.method || "")) : "" }; }));
+      } catch (e) { }
+      if (M && q && input.notes > 0) try {
+        x = M.query(q, { limit: input.notes * 2 });
+        (x && x.ok ? x.hits || [] : []).filter(function (h) { return h && h.id && h.kind !== "fix" && h.kind !== "lesson"; }).slice(0, input.notes).forEach(function (h) {
+          put("--- NOTE " + h.id + " [" + (h.trust || "UNVERIFIED") + "] ---\n" + String(h.title || "") + ": " + String(h.text || "").replace(/\s+/g, " ").slice(0, 500), "note", [{ id: h.id, title: h.title, status: h.trust || "UNVERIFIED" }]);
+        });
       } catch (e) { }
       SK.forEach(function (id) {
         var c = (W.SKILL_CARDS || {})[id];
