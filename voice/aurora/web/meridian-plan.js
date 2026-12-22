@@ -54,6 +54,13 @@
       return bad ? null : o;
     };
   }
+  /* a text as a diagram (media/diagram): a Mermaid block as it is, else the text's own first lines or sentences, in their order */
+  function drawn(i) {
+    var t = String(i.task || ""), m = /```mermaid\s*\n([\s\S]*?)```/.exec(t), has = declared("media.diagram"); if (has.indexOf("work") < 0) return null;
+    if (m && has.indexOf("mermaid") >= 0) return { mermaid: m[1], show: true };
+    var L = t.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean); if (L.length < 2) L = t.split(/(?<=[.!?])\s+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    return L.length ? { work: L.slice(0, 12).map(function (x) { return { line: x.slice(0, 80) }; }), show: true } : null;
+  }
   var TEXTS = ["text", "prompt", "task", "ask", "request", "q", "question", "what", "about"];
 
   /* what she may ask for. in: field -> "text" | "url" | "path" | "port" | "bool" | [values], "?" at the end: may be left out;
@@ -83,7 +90,9 @@
     "build.program": { what: "write a new program or web page and test it", kind: "tool", main: "task", yes: true, route: "codegen", "in": { task: "text", "whole?": "bool" }, input: function (i) { var o = { prompt: i.task }; if (i.whole) o.whole = true; return o; }, say: function (i) { return "write " + (i.whole ? "the whole project" : "the program") + " and test it"; }, out: function (o) { return stop1(typeof o.note === "string" && o.note || "The program is written") + "." + (o.files && o.files.length ? " Files: " + o.files.map(function (f) { return f.path; }).join(", ") + "." : ""); } },
     "lab.case": { what: "look into Android's own parts on this phone", kind: "tool", main: "task", yes: true, route: "lab", "in": { task: "text" }, input: named("lab.case", { task: TEXTS }), say: function () { return "give it to the Lab"; } },
     "media.make": { what: "make a picture or an animation", kind: "tool", main: "task", yes: true, route: "media", "in": { task: "text" }, input: named("media.make", { task: TEXTS }), say: function () { return "make the picture"; } },
-    "media.diagram": { what: "draw a diagram from a text", kind: "tool", main: "task", route: "media", "in": { task: "text" }, input: named("media.diagram", { task: TEXTS }), say: function () { return "draw the diagram"; } },
+    "media.diagram": { what: "draw a diagram from a text", kind: "tool", main: "task", only: true,   /* only: the earlier step's text alone, the request is no part of the picture */
+      route: "media", "in": { task: "text" }, input: drawn, say: function () { return "draw the diagram"; },
+      out: function (o) { return o && o.boxes ? "The diagram is open: " + o.boxes + (o.boxes === 1 ? " box" : " boxes") + ", the text's own lines in their order. Links the text does not state are not drawn." : ""; } },
     "research.read": { what: "read a web page and take its text", kind: "search", route: "web", "in": { url: "url", "question?": "text" }, input: named("research.read", { url: ["url", "link", "address"], question: ["question", "q", "ask", "task", "text"] }), say: function (i) { return "read " + clip(String(i.url).replace(/^https?:\/\//, ""), 40); } }
   };
   /* what this build can ask: the ask is in ASKS and its declared inputs hold what the tool needs */
@@ -237,6 +246,8 @@
     return Promise.resolve(pick(text)).then(function (r) {
       if (!r || r.route === "chat") return { chat: true, pick: r, refused: refused || "" };
       var s = forRoute(r.route, text), p = s ? plan("rule", [s]) : null;
+      /* several things were asked and could not be planned: a mere guess at one engine is no plan for them */
+      if (refused && r.by === "words") return { pick: r, refused: refused };
       return p && !check(p, text) ? { plan: p, pick: r, refused: refused || "" } : { pick: r, refused: refused || "" };
     });
   }
@@ -322,7 +333,7 @@
       if (uses != null) {
         var got = done[uses] ? done[uses].text : "";
         if (!got.trim()) return Promise.resolve(end({ ask: k, title: title, state: "failed", verdict: "", good: false, checked: false, text: "", why: "step " + (uses + 1) + " gave no words to go on with" }));
-        input[T.main] = input[T.main] ? input[T.main] + "\n\n" + got : got;
+        input[T.main] = input[T.main] && !T.only ? input[T.main] + "\n\n" + got : got;
       }
       return E.ask(k.split(".")[0], k.split(".")[1], T.input ? T.input(input) : input, { from: "aurora", run: id }).then(function (a) {
         var x = { ask: k, title: title, state: a.state, verdict: a.verdict, good: a.state === "done" && !BAD.test(a.verdict), checked: SEEN.test(a.verdict), text: outText(k, a.output), evidence: a.evidence, why: "" };

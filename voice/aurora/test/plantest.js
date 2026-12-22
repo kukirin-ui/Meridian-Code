@@ -81,7 +81,7 @@ function page(app, extra) {
   await c.hear("free up some memory"); s = await c.hear("yes");
   const asks = c.j("window.__asks"), sheet = c.j("MeridianSteps.runs()[0]");
   ok(asks.length === 3 && new Set(asks.map((x) => x.run)).size === 1 && /^aurora-/.test(asks[0].run), "a spoken yes runs the three asks under one run id", JSON.stringify(asks));
-  ok(sheet.engine === "Aurora" && sheet.steps.filter((x) => x.ok).length === 3 && sheet.ok === true, "each step is on the shared work-steps sheet", JSON.stringify(sheet));
+  ok(sheet.engine === "Aurora" && sheet.steps.filter((x) => x.ok && !x.within).length === 3 && sheet.ok === true, "each step is on the shared work-steps sheet", JSON.stringify(sheet));
   ok(/^Done: .*then .*each step was checked\. 3\.4 GB/.test(s), "she says what was done, what was checked and how it is now", s);
   /* a step that fails stops the rest, and says so */
   c.run(`window.__ans["phone.do"] = { verdict: "failed", text: "This needs Meridian Core's helper, and it is not running." }`);
@@ -97,11 +97,11 @@ function page(app, extra) {
 
   /* joined requests through several engines, by rule; the text of one goes to the next */
   const p = page("parallel", true), LINKREQ = "read https://example.org/bees and then draw a diagram of it";
-  p.run(`window.__ans["research.read"] = { verdict: "", text: "Bees make honey. They dance." }; window.__ans["media.diagram"] = { verdict: "pass", text: "The diagram is drawn." }`);
+  p.run(`window.__ans["research.read"] = { verdict: "", text: "Bees make honey. They dance." }; window.__ans["media.diagram"] = { boxes: 2, text: "Bees make honey. They dance." }`);
   s = await p.hear(LINKREQ);
   let got = p.j("window.__asks");
-  ok(got.length === 2 && got[0].k === "research.read" && got[0].i.url === "https://example.org/bees" && got[1].k === "media.diagram" && /Bees make honey/.test(got[1].i.text), "two engines in one request: the page's text goes into the diagram", JSON.stringify(got));
-  ok(/not checked: read example\.org\/bees/.test(s) && /The diagram is drawn/.test(s), "and she says which of them nothing checked", s);
+  ok(got.length === 2 && got[0].k === "research.read" && got[0].i.url === "https://example.org/bees" && got[1].k === "media.diagram" && got[1].i.work[0].line === "Bees make honey." && got[1].i.show === true, "two engines in one request: the page's text goes into the diagram", JSON.stringify(got));
+  ok(/not checked: read example\.org\/bees/.test(s) && /The diagram is open: 2 boxes, the text's own lines/.test(s), "and she says which of them nothing checked", s);
   p.run(`window.__ans["research.read"] = { verdict: "", text: "" }`); s = await p.hear(LINKREQ);
   ok(/step 1 gave no words to go on with/.test(s) && p.j("window.__asks").length === 1, "nothing to go on with: said, not invented", s);
   s = await p.hear("read https://example.org/bees and then juggle three of them");
@@ -116,7 +116,9 @@ function page(app, extra) {
   s = await n.hear("IndexError: list index out of range\n  File \"a.py\", line 3");
   ok(/the Repair engine is not reachable from here/.test(s) && n.chips().includes("Send it to Fixer"), "an engine that is not reachable: said, with the way to its page", s + " " + n.chips());
   /* inputs an ask does not declare are not guessed */
+  p.run(`window.__lab = MeridianEngines.ASKS["lab.case"]; MeridianEngines.ASKS["lab.case"] = ["x/y", "a case", 60]`);
   ok(p.j(`MeridianPlan.offered("look at the vibrator hal")`).indexOf("lab.case") < 0 && p.run(`MeridianPlan._declared("repair.fix").join()`) === "files,run,expect,error,lang,editable,locked", "an ask whose inputs are unknown is not planned", p.j(`MeridianPlan.offered("x")`).join());
+  p.run(`MeridianEngines.ASKS["lab.case"] = window.__lab`);
 
   /* the model's part: only for a joined request the rules do not cover */
   const REQ = "look up in the library what helps with heat and maybe tell the phone something nice, then check port 8081";
