@@ -705,7 +705,7 @@
         /* the case's deadline, measured after Core has answered; under a second left still fails as late, not as a 15 min wait */
         timeoutMs: function () { var left = until(p) - Date.now(); return left < 1000 ? 1000 : left; }
       });
-    }).then(function (r) { return answerFrom(r, who); });
+    }).then(function (r) { if (r && r.route && p.answered) p.answered(r.route); return answerFrom(r, who); });
   }
   /* 3.0.00: the online model is Chat's online seat, asked through Chat (meridian-cloud.js): the system and user parts go as
      they are, the text comes back as it is. Parallel holds no key. No grammar here. */
@@ -807,7 +807,11 @@
   function ask(p, role) {
     role = role || "fixer";
     if (custom) return Promise.resolve(custom(p)).then(function (r) { return { text: String(r || ""), model: "custom" }; });
-    var eng = roleEngine(role);
+    var eng = roleEngine(role), route = null;
+    /* Core decides which running model takes a line's job, so the one that answered is the one Core names in the answer's
+       route, not the one this page has picked for the line: a verdict counts for the model that wrote the patch */
+    p = Object.assign({}, p, { answered: function (x) { route = x; } });
+    function by(prefix, name) { return function (text) { return { text: text, model: prefix + ":" + (route && route.model || name || "local"), route: route }; }; }
     if (role !== "fixer") {
       if (!eng) return Promise.reject(new Error("No model is picked for line " + ROLE_N[role] + " in Chat › Tweaks › Ports (its port 8081 or 8082)."));
       if (!coreInstalled()) return Promise.reject(new Error(CORE_NEED));
@@ -817,9 +821,9 @@
         var ctxLeft = Math.max(1024, (eng.ctx || 8192) - 1500);
         p = Object.assign(p, { grammar: p.think_grammar || p.grammar, think: true, maxTokens: Math.min(base + 3000, ctxLeft) });
       }   /* 2.6.21: was +6000, longer than a 2B model can think in the time it has */
-      return askLine(p, eng, role).then(function (r) { return { text: r, model: role + ":" + (eng.name || "local") }; });
+      return askLine(p, eng, role).then(by(role, eng.name));
     }
-    if (eng && coreInstalled()) return askLine(Object.assign({}, p, { label: "Line 1 (" + (eng.name || "Chat's model") + ")" }), eng, "fixer").then(function (r) { return { text: r, model: "chat:" + (eng.name || "local") }; });
+    if (eng && coreInstalled()) return askLine(Object.assign({}, p, { label: "Line 1 (" + (eng.name || "Chat's model") + ")" }), eng, "fixer").then(by("chat", eng.name));
     if (onlineReady()) return askOnline(Object.assign({}, p, { grammar: null })).then(function (r) { return { text: r, model: "online" }; });
     return Promise.reject(new Error("No model: " + (eng ? CORE_NEED + " Install or open Meridian Core," : "start Chat's model (with Meridian Core),") + " or set up an online model in Chat."));
   }
@@ -992,7 +996,7 @@
         "." + (ctx.role !== "fixer" ? " By line " + ROLE_N[ctx.role] + "." : "") +
         (parsed.cause ? " The model's reading: " + parsed.cause.replace(/([^.!?])$/, "$1.") : "") + " Not verified yet.";
       try { var c = JSON.parse(localStorage.getItem("md-measure") || "{}"); c.modelReturned = (c.modelReturned||0)+1; if (res.applied.length) c.modelApplied = (c.modelApplied||0)+1; localStorage.setItem("md-measure", JSON.stringify(c)); } catch(e) {}
-      return tag({ files: out, note: note, slice: ctx.slice, changed: res.applied.length > 0, model: r.model, format: ctx.mode, key: key });
+      return tag({ files: out, note: note, slice: ctx.slice, changed: res.applied.length > 0, model: r.model, route: r.route || null, format: ctx.mode, key: key });
     }, function (e) { var failed = unchanged(files, String(e && e.message || e), ctx.slice); audit({ kind: "attempt-error", attemptId: attemptId, role: ctx.role, error: String(e && e.message || e).slice(0, 240) }); return tag(failed); });
   }
   function clampN(n) { return Math.max(1, Math.min(TEMPS.length, Math.round(Number(n)) || 1)); }

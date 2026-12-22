@@ -10,20 +10,21 @@ const engine = (n, ctx) => ({ name: n, url: "http://127.0.0.1:808" + n.length % 
 let ENG = Object.assign(engine("qwen-4b", 4096), { helper: engine("moe-15b", 16384), judge: engine("judge-4b", 8192) });
 globalThis.MeridianBus = { read: (k) => (k === "prm.engine" ? { data: ENG } : null) };
 globalThis.MeridianWork = { available: () => "1" }; globalThis.MeridianData = { available: () => "1" };
-const say = {}, asked = [];
+const say = {}, asked = [], ROUTE = {};   /* ROUTE: the port and the model Core says answered a job */
 globalThis.MeridianJobs = { run: (kind, req) => {
   if (kind === "wake") return Promise.resolve({ ok: true, text: "READY\nUP\n", code: 0, err: "" });
   const user = JSON.parse(req.body).messages[1].content; asked.push({ job: req.job, user: user });
-  return Promise.resolve({ ok: true, text: JSON.stringify({ choices: [{ message: { content: say[req.job](user) } }] }), code: 200, err: "" });
+  return Promise.resolve({ ok: true, text: JSON.stringify({ choices: [{ message: { content: say[req.job](user) } }] }), code: 200, err: "", route: ROUTE[req.job] || null });
 } };
 const SB = require("./_localsandbox.js"); globalThis.MeridianSandbox = SB;
 ["meridian-clock.js", "meridian-fix-audit.js", "meridian-diag.js", "meridian-struct.js", "meridian-repair.js", "meridian-diag-fix.js", "meridian-gen.js", "meridian-autofeed.js"].forEach((f) => require(K.web(f)));
 const D = globalThis.MeridianDiag, A = globalThis.MeridianAutoFeed, E = globalThis.MeridianEngines;
 let fails = 0; const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x).slice(0, 900) : "")); if (!c) fails++; };
 
-const finds = [], told = [], chosen = []; let KNOWN = {}, ORDER = null;
+const finds = [], told = [], chosen = [], models = []; let KNOWN = {}, ORDER = null;
 E.answer("knowledge", "find", (i) => { finds.push(i); return Object.assign({ verdict: "found", text: "", used: [], cards: [], fixes: [], lessons: [] }, KNOWN); });
 E.answer("knowledge", "outcome", (o) => { told.push(o); return { verdict: "kept" }; });
+E.answer("models", "outcome", (o) => { models.push(o); return { verdict: "kept" }; });
 E.answer("knowledge", "choose", (o) => { chosen.push(o); return o.what === "seat" && ORDER ? ORDER : { verdict: "defaults", order: o.options, rows: {} }; });
 const clear = () => [finds, told, chosen, asked].forEach((l) => { l.length = 0; });
 const reply = (code) => "CAUSE: x\nFILE main.py\n```python\n" + code + "```";
@@ -72,6 +73,16 @@ const cardsTold = () => told.filter((o) => o.cards), seatsTold = () => told.filt
   ENG = engine("qwen-4b", 8192); clear(); r = await A._ladder(await caseOf(BAD, "hello\n"), []);
   ok(r.v.pass && !chosen.some((o) => o.what === "seat"), "a lone seat has no order to learn");
   ORDER = null;
+
+  /* 4b. the verdict counts for the model that wrote the patch: the one Core names, not the one this page picked for the line */
+  ENG = Object.assign(engine("qwen-4b", 4096), { helper: engine("moe-15b", 16384), judge: engine("judge-4b", 8192) }); clear(); models.length = 0;
+  ROUTE.fix = { port: 8081, model: "coder-2b", measure: "fix" }; ROUTE.helper = { port: 8080, model: "moe-15b", measure: "helper" };
+  let w = 0; say.fix = () => reply("print(" + (200 + w++) + ")\n"); say.helper = () => reply("print('hello')\n");
+  r = await A._ladder(await caseOf(BAD, "hello\n"), []);
+  ok(r.v.pass && r.fix.model === "helper:moe-15b" && models.length > 1 && models.slice(0, -1).every((o) => o.route.model === "coder-2b" && o.pass === false) && models[models.length - 1].route.model === "moe-15b" && models[models.length - 1].pass === true && models.every((o) => /Sandbox/.test(o.evidence)),
+    "every patch the Sandbox ran counts for the model that answered (coder-2b on 8081), not for the line's own (qwen-4b)", models);
+  models.length = 0; c = await caseOf(BAD, "hello\n"); c.benchmark = true; await A._ladder(c, []); ok(!models.length, "a benchmark teaches the model record nothing", models);
+  delete ROUTE.fix; delete ROUTE.helper;
 
   /* 5. the fix templates get their proven fixes and lessons the same way */
   clear(); KNOWN = { fixes: [{ id: "f9", kind: "fix", lang: "python", error: { signature: "NameError: name X is not defined" }, wrong: "print(zzz_total)", fixed: "print(6 * 7)" }], lessons: [] };

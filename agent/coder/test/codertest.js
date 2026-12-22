@@ -62,6 +62,7 @@ function env(replies, extra) {
     answer: function (n) { return Math.min(Math.max(1, n), 65536); },
     rank: function (f, p, t) { return globalThis.MeridianStruct.ochiai(f, p, t); },
     outcome: function (o) { records.push({ port: "evr.outcome", data: o }); },
+    models: [], modelOutcome: function (o) { this.models.push(o); },
     learn: function (card) { learned.push(card); return { card: { id: "L-" + learned.length } }; },
     fix: function (card) { fixes.push(card); return Promise.resolve("F-" + fixes.length); },
     /* the page hands in MeridianRepair.change; this stand-in finds the same smallest changed span */
@@ -138,6 +139,15 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   e = env([READ, FIX, "TOOL: finish\nSUMMARY: ok"], { ask: function (job, body) { if (job === "agent" && body.grammar) { refused++; return { ok: false, why: "HTTP 400: failed to parse grammar" }; } } });
   st = await C.session({ root: ROOT, task: "fix add", mode: "all" }, e).start();
   ok(refused === 1 && st.status === "done" && !st.grammar, "a refused grammar is dropped once and the run goes on");
+
+  /* 4b the check's verdict counts for the model Core says did the run; a run nobody judged counts for none */
+  const RT = { port: 8081, model: "coder-2b", measure: "code" };
+  fresh(); let q = [READ, FIX, "TOOL: finish\nSUMMARY: ok"]; e = env([], { ask: (job) => (job === "agent" && q.length ? { ok: true, text: q.shift(), route: RT } : null) });
+  st = await C.session({ root: ROOT, task: "fix add", mode: "all" }, e).start();
+  ok(st.status === "done" && e.models.length === 1 && e.models[0].route.model === "coder-2b" && e.models[0].pass === true && /check passed/.test(e.models[0].evidence), "a proven run is told for the model that did it", [st.status, st.note, e.models]);
+  fresh(); q = [READ, "TOOL: finish\nSUMMARY: nothing to do"]; e = env([], { ask: (job) => (job === "agent" && q.length ? { ok: true, text: q.shift(), route: RT } : null) });
+  await C.session({ root: ROOT, task: "fix add", mode: "all" }, e).start();
+  ok(!e.models.some((o) => o.pass), "a run without a judged change praises no model", e.models);
 
   /* 5 a model that cannot keep the form stops the run, it is not guessed */
   fresh();

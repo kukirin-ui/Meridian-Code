@@ -1511,10 +1511,13 @@ if __name__ == "__main__":
       /* the model the agent job runs on, by its engine record; another port by its number */
       modelName: function (route) {
         var e = null; try { e = W.MeridianBus && W.MeridianBus.read("prm.engine"); } catch (x) { } e = e && e.data || {};
+        if (route && route.model) return String(route.model).slice(0, 60);   /* Core says which model answered */
         var port = route && Number(route.port), own = Number((/:(\d+)/.exec(String(e.url || "")) || [])[1]);
         return port && own && port !== own ? "port " + port : String(e.name || (port ? "port " + port : "unknown")).slice(0, 60);
       },
       outcome: function (o) { W.MeridianEngines.ask("knowledge", "outcome", o, { from: "coder" }); },
+      /* the check's verdict on the model that did the run, for which model gets the next one */
+      modelOutcome: function (o) { W.MeridianEngines.ask("models", "outcome", o, { from: "coder" }); },
       learn: function (card) { try { return W.MeridianLearn && typeof W.MeridianLearn.save === "function" ? W.MeridianLearn.save(card) : null; } catch (e) { return null; } },
       /* the proven fix (wrong -> fixed, its test) on the shelf the Fixer, Code on request and the feed use: Core's Library,
          where Rust mines rules from proven fixes and the Fixer finds them (the learned card above is text for a model) */
@@ -1991,7 +1994,7 @@ if __name__ == "__main__":
                 t.ok = !!v.ok; if (!v.ok) t.why = v.why || t.why; changed();
                 c.by.forEach(function (tp) { tell(tp, v.ok); });
                 if (v.ok) {
-                  win = c; S.turns.push({ turn: turn, path: wrote.map(function (x) { return x.path; }).join(", ") });
+                  win = c; S.sampled = true; S.turns.push({ turn: turn, path: wrote.map(function (x) { return x.path; }).join(", ") });
                   wrote.forEach(function (x) { S.changed[x.path] = (S.changed[x.path] || "") + x.diff; });
                   S.dirty = false; say("patches", "Patch " + i + " passes" + (c.votes > 1 ? " (written " + c.votes + " times)" : ""), wrote.map(function (x) { return x.diff; }).join("\n"), true);
                   return;
@@ -2183,6 +2186,10 @@ var r = existed.length ? env.change(existed, after) : null;
          judged its change. A run won by a rule or a sampled patch read none; one that changed its judge was not judged. */
       if ((status === "done" || status === "failed") && S.read && S.cardIds.length && !(S.judgeTouched && S.judgeTouched.length) && (proven || S.judged === false))
         env.outcome({ cards: S.cardIds, ctx: "coder", reward: proven ? 1 : 0, evidence: (proven ? proof : "the check still fails").slice(0, 200) });
+      /* the same rule for the model: only a run it changed something in (not one a rule fixed) and a check
+         or a reproduction judged */
+      if ((status === "done" || status === "failed") && (S.read || S.sampled) && S.route && S.route.model && env.modelOutcome && !(S.judgeTouched && S.judgeTouched.length) && (proven || S.judged === false))
+        env.modelOutcome({ route: S.route, pass: !!proven, evidence: (proven ? proof : "the check still fails").slice(0, 200) });
       /* a proven card only when the project's own check passed after the change: what was asked, the change, the proof */
       /* cards: false: the caller keeps the card itself (the overnight feed, after its Sandbox's own verdict) */
       if (proven && env.learn && !S.cardsOff) {

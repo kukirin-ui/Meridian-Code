@@ -550,6 +550,8 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
              repairs, repeated patches and Sandbox infrastructure errors must not train model calibration. */
           var role = word === "1" ? "fixer" : word === "2" ? "helper" : word === "3" ? "judge" : String(word || "fixer");
           MI.recordOutcome({ role: role, model: fx.model, passed: v.pass === true, changed: true, tries: tries || 1 });
+          /* and the Models engine: which running model gets the next job like this one */
+          if (fx.route) W.MeridianEngines.ask("models", "outcome", { route: fx.route, pass: v.pass === true, evidence: "the Sandbox ran the patch: " + (v.pass ? "passed" : "failed") }, { from: "fixer" });
         }
       } catch (e) { /* advisory metrics must never interrupt a verified repair */ }
       fx.steps = steps.join(" · ") + (repeats ? " · " + repeats + " repeat" + (repeats > 1 ? "s" : "") + " not run" : ""); return { fix: fx, v: v };
