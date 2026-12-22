@@ -82,6 +82,14 @@
       });
     };
     var P = W.MeridianPhone;
+    if (P && typeof P.meshReadPageAsync === "function") return function (url, signal) {   /* Parallel's reader (PageFetches): off the page's thread, closed on Stop */
+      return new Promise(function (resolve) {
+        var id = "r" + Date.now().toString(36) + "-" + (++seq); waiting[id] = function (t) { resolve(asText(url, String(t || ""))); };
+        if (!W.__meridianFetchResult) W.__meridianFetchResult = W.__meridianResearchGot;
+        if (signal) signal.addEventListener("abort", function () { if (!waiting[id]) return; delete waiting[id]; try { P.cancelFetch(id); } catch (e) { } resolve({ status: 0, error: "Stopped." }); });
+        try { P.meshReadPageAsync(id, url); } catch (e) { delete waiting[id]; resolve({ status: 0, error: String(e && e.message || e) }); }
+      });
+    };
     if (P && typeof P.meshReadPage === "function") return function (url) {   /* Parallel's reader answers in one call: the page paints first */
       return new Promise(function (resolve) { setTimeout(function () { var t = ""; try { t = String(P.meshReadPage(url) || ""); } catch (e) { t = "ERR " + (e && e.message || e); } resolve(asText(url, t)); }, 30); });
     };

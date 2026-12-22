@@ -5,6 +5,7 @@ const read = p => fs.readFileSync(path.join(root, p), "utf8");
 const page = read("front/shell/src/android/java/meridian/front/shell/Page.java");
 const host = read("front/shell/src/android/java/com/meridian/shell/MainActivity.java");
 const deck = read("front/chat/src/android/java/com/meridian/shell/Deck.java");
+const fetches = read("fetch/fetch-page/src/android/java/meridian/fetch/page/PageFetches.java"), parallel = read("front/parallel/src/android/java/com/meridian/shell/ParallelPhone.java");
 const chat = read("front/chat/src/android/java/meridian/front/chat/ChatShell.java");
 const fetch = read("fetch/fetch-page/web/chat-fetch-fetch-page.js");
 const agent = read("agent/turn/web/chat-agent-turn.js");
@@ -27,12 +28,12 @@ check(/v -> \{ if \(page == null \|\| !page\.alive\(\)\) return;/.test(host),
   "late asynchronous Back result is discarded after the Page has closed");
 check(!host.includes("page.close();\\n        if (family") && /page\.close\(\);\s*\n\s*if \(family != null\) family\.close\(\)/.test(host),
   "MainActivity teardown statements are valid separate Java source lines");
-check(/webGetAsync/.test(deck) && /meshReadPageAsync/.test(deck) && /FetchCancellation/.test(deck),
-  "Deck exposes both cancellable asynchronous fetch operations");
-check(/new LinkedBlockingQueue(?:<>)?\(16\)/.test(deck) && /fetchExecutor\.shutdownNow\(\)/.test(deck),
-  "Deck bounds fetch work and shuts its executor down on close");
-check(/cancelFetches\(\)/.test(deck) && /token\.cancel\(\)/.test(deck),
-  "Deck cancellation closes active request tokens");
+check(/webGetAsync/.test(deck) && /meshReadPageAsync/.test(deck) && /meshReadPageAsync/.test(parallel) && /FetchCancellation/.test(fetches),
+  "Deck exposes both cancellable asynchronous fetch operations, Parallel the page's");
+check(/new LinkedBlockingQueue(?:<>)?\(16\)/.test(fetches) && /pool\.shutdownNow\(\)/.test(fetches) && /fetches\.close\(\)/.test(deck) && /void destroyed\(\) \{ fetches\.close\(\)/.test(parallel),
+  "fetch work is bounded and its pool shut down with the page, in Chat and in Parallel");
+check(/cancelFetches\(\)/.test(deck) && /token\.cancel\(\)/.test(fetches) && (fetches.match(/Net\.check\(app, url\)/g) || []).length === 2 && !/PageReader\.read/.test(deck + parallel),
+  "cancellation closes active request tokens; no app reads a page around the internet switch");
 check(/deck = new Deck/.test(chat) && /deck\.close\(\)/.test(chat),
   "ChatShell retains Deck and closes it during Activity teardown");
 check(/function bridgeFetch/.test(fetch) && /meshReadPageAsync/.test(fetch) && /webGetAsync/.test(fetch),

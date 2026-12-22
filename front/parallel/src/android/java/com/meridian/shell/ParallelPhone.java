@@ -33,7 +33,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.Arrays;
 import java.util.List;
-import meridian.fetch.page.PageReader;
+import meridian.fetch.page.PageFetches;
 import meridian.hardware.battery.BatteryTemp;
 import meridian.hardware.system.SysFiles;
 import meridian.phone.apps.AppsBridge;
@@ -60,6 +60,7 @@ public final class ParallelPhone {
     final DeviceBridge device;
     final Ears ears;
     private final NativeConfirm confirm;
+    private final PageFetches fetches;   /* fetch/fetch-page: reads off the page's thread, closed with it */
     /** the app's one native confirm; its shell clears the 10-minute allow when the app goes to the background */
     public NativeConfirm confirm() { return confirm; }
     volatile String pendingPdf;
@@ -71,6 +72,7 @@ public final class ParallelPhone {
 
     public ParallelPhone(Activity act, WebView web, TermuxBridge termux, FilesBridge files, Ears ears) {
         this.confirm = ConfirmDialog.on(act);
+        this.fetches = new PageFetches(act, web);
         this.act = act; this.web = web; this.termux = termux; this.files = files; this.ears = ears;
         this.apps = new AppsBridge(act);
         this.device = new DeviceBridge(act, web);
@@ -101,7 +103,7 @@ public final class ParallelPhone {
     }
 
     /** Release Activity-owned services and pending document data when the shared WebView is destroyed. */
-    public void destroyed() {
+    public void destroyed() { fetches.close();
         act.runOnUiThread(() -> {
             ttsGeneration++;
             pendingSpeech = "";
@@ -198,7 +200,9 @@ public final class ParallelPhone {
         });
     }
 
-    @JavascriptInterface public String meshReadPage(String url) { return PageReader.read(url); }
+    @JavascriptInterface public String meshReadPage(String url) { return PageFetches.now(act, url); }
+    @JavascriptInterface public void meshReadPageAsync(String id, String url) { fetches.page(id, url); }
+    @JavascriptInterface public void cancelFetch(String id) { fetches.cancel(id); }
     @JavascriptInterface public void startMeshListen() { ears.start(); }
     @JavascriptInterface public void stopMeshListen() { ears.stop(); }
 

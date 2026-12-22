@@ -95,6 +95,7 @@
   "meridian-research.js": "fetch/fetch-page/web/meridian-research.js",
   "meridian-media.js": "media/stage/web/meridian-media.js",
   "meridian-mind.js": "library/mind/web/meridian-mind.js",
+  "meridian-career.js": "library/career/web/meridian-career.js",
   "meridian-openai-contract.js": "cloud/complete/web/meridian-openai-contract.js",
   "meridian-pulse.js": "care/pulse/web/meridian-pulse.js",
   "meridian-render.js": "media/render/web/meridian-render.js",

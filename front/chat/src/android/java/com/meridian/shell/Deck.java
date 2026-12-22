@@ -9,8 +9,7 @@ import meridian.cloud.platforms.OpenRouterModels;
 import meridian.cloud.complete.OnlinePolicy;
 import meridian.core.secrets.Secrets;
 import meridian.engine.modelstore.HfBridge;
-import meridian.fetch.page.PageReader;
-import meridian.fetch.page.FetchCancellation;
+import meridian.fetch.page.PageFetches;
 import meridian.fetch.page.WebGet;
 import meridian.phone.apps.AppsBridge;
 import meridian.phone.deviceactions.DeviceBridge;
@@ -18,11 +17,6 @@ import meridian.phone.files.FilesBridge;
 import meridian.phone.netswitch.Vpn;
 import meridian.phone.termuxjobs.TermuxBridge;
 import meridian.voice.ears.Ears;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONObject;
 
 /**
@@ -30,10 +24,7 @@ import org.json.JSONObject;
  * the one station that does it; calls no page makes are not carried over.
  */
 public final class Deck implements AutoCloseable {
-    private final AtomicBoolean closed = new AtomicBoolean(false);
-    private final ConcurrentHashMap<String, FetchCancellation> fetches = new ConcurrentHashMap<>();
-    private final ThreadPoolExecutor fetchExecutor = new ThreadPoolExecutor(2, 3, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(16), r -> { Thread t = new Thread(r, "meridian-fetch"); t.setDaemon(true); return t; }, new ThreadPoolExecutor.AbortPolicy());
-    private WebView webViewForCallback;
+    private final PageFetches fetches;
     final Activity act; final TermuxBridge termux; final FilesBridge files; final AppsBridge apps; final DeviceBridge device;
     final Secrets keys; final HfBridge hf; final Ears ears; final AgentBridge agent;
     private final NativeConfirm confirm;
@@ -41,7 +32,7 @@ public final class Deck implements AutoCloseable {
     public NativeConfirm confirm() { return confirm; }
 
     public Deck(Activity act, WebView web, TermuxBridge termux, FilesBridge files, AppsBridge apps, DeviceBridge device, Secrets keys, HfBridge hf, Ears ears, AgentBridge agent) {
-        this.act = act; this.webViewForCallback = web; this.termux = termux; this.files = files; this.apps = apps; this.device = device; this.keys = keys; this.hf = hf; this.ears = ears; this.agent = agent;
+        this.act = act; this.fetches = new PageFetches(act, web); this.termux = termux; this.files = files; this.apps = apps; this.device = device; this.keys = keys; this.hf = hf; this.ears = ears; this.agent = agent;
         this.confirm = ConfirmDialog.on(act);
     }
 
@@ -112,53 +103,19 @@ public final class Deck implements AutoCloseable {
         }
     }
 
-    /* fetch/fetch-page: asynchronous calls are cancellable from Chat Stop and Activity teardown. */
-    private void deliverFetchResult(String id, String payload, FetchCancellation token) {
-        if (closed.get() || token.isCancelled()) return;
-        try {
-            webViewForCallback.post(() -> {
-                if (!closed.get() && !token.isCancelled()) webViewForCallback.evaluateJavascript(
-                        "window.__meridianFetchResult&&window.__meridianFetchResult(" + JSONObject.quote(id) + "," + JSONObject.quote(payload) + ")", null);
-            });
-        } catch (RuntimeException ignored) { }
-    }
-
-    private void fetchAsync(String id, String kind, String url, String header, String value, String allowedOrigin) {
-        if (id == null || id.isEmpty() || id.length() > 100 || closed.get()) return;
-        FetchCancellation token = new FetchCancellation();
-        if (fetches.putIfAbsent(id, token) != null) return;
-        try {
-            fetchExecutor.execute(() -> {
-                String result;
-                try {
-                    Net.check(act, url);
-                    result = "page".equals(kind) ? PageReader.read(url, token) : WebGet.get(url, header, value, allowedOrigin, token);
-                } catch (java.io.IOException blocked) {
-                    result = "ERR " + String.valueOf(blocked.getMessage());
-                } catch (RuntimeException e) { result = "page".equals(kind) ? PageReader.CANNOT : "ERR fetch failed"; }
-                finally { fetches.remove(id, token); }
-                deliverFetchResult(id, result, token);
-            });
-        } catch (RuntimeException e) {
-            fetches.remove(id, token);
-            deliverFetchResult(id, "ERR fetch queue full", token);
-        }
-    }
-    @JavascriptInterface public void webGetAsync(String id, String url, String header, String value, String allowedOrigin) { fetchAsync(id, "get", url, header, value, allowedOrigin); }
-    @JavascriptInterface public void meshReadPageAsync(String id, String url) { fetchAsync(id, "page", url, "", "", ""); }
-    @JavascriptInterface public void cancelFetch(String id) { FetchCancellation token = fetches.remove(id); if (token != null) token.cancel(); }
-    @JavascriptInterface public void cancelFetches() { for (FetchCancellation token : fetches.values()) token.cancel(); fetches.clear(); }
-    @Override public void close() { if (!closed.compareAndSet(false, true)) return; cancelFetches(); fetchExecutor.shutdownNow(); }
+    /* fetch/fetch-page (PageFetches): off the page's thread, cancellable from Chat's Stop, closed with the Activity */
+    @JavascriptInterface public void webGetAsync(String id, String url, String header, String value, String allowedOrigin) { fetches.get(id, url, header, value, allowedOrigin); }
+    @JavascriptInterface public void meshReadPageAsync(String id, String url) { fetches.page(id, url); }
+    @JavascriptInterface public void cancelFetch(String id) { fetches.cancel(id); }
+    @JavascriptInterface public void cancelFetches() { fetches.cancelAll(); }
+    @Override public void close() { fetches.close(); }
 
     /* fetch/fetch-page */
     @JavascriptInterface public String webGet(String url, String header, String value) {
         try { Net.check(act, url); return WebGet.get(url, header, value); }
         catch (java.io.IOException blocked) { return "ERR " + String.valueOf(blocked.getMessage()); }
     }
-    @JavascriptInterface public String meshReadPage(String url) {
-        try { Net.check(act, url); return PageReader.read(url); }
-        catch (java.io.IOException blocked) { return "ERR " + String.valueOf(blocked.getMessage()); }
-    }
+    @JavascriptInterface public String meshReadPage(String url) { return PageFetches.now(act, url); }
 
     /* engine/model-store */
     @JavascriptInterface public void hfSearch(String q, boolean vpnOnly) { hf.search(q, vpnOnly); }

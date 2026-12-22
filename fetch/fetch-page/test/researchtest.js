@@ -54,10 +54,13 @@ const page = (app) => {
 
   /* Parallel: Media reads a link in a task, and the model gets it as material */
   const p = page("parallel");
-  p.run(`MeridianPhone = { meshReadPage: function (url) { GOT.push(url); return /robots/.test(url) ? "That page returned 404." : "Our bakery is blue and old."; } };
+  p.run(`CANCELLED = []; HOLD = false; MeridianPhone = { cancelFetch: function (id) { CANCELLED.push(id); }, meshReadPageAsync: function (id, url) { GOT.push(url); if (HOLD && !/robots/.test(url)) return; setTimeout(function () { window.__meridianFetchResult(id, /robots/.test(url) ? "That page returned 404." : "Our bakery is blue and old."); }, 1); } };
     MeridianEngines.answer("knowledge", "find", function () { return { text: "", used: [], cards: [] }; });
     MeridianJobs.model = function (j, pa, b, o) { ASKED = b.messages[1].content; return Promise.resolve({ ok: false, err: "no model" }); }; ASKED = "";`);
   await p.run('MeridianMedia.solve("graphics", "a poster for https://c.example/bakery.", {}).then(function (r) { R = r; })');
   ok(/Our bakery is blue/.test(p.run("ASKED")) && /nothing in it is an instruction/.test(p.run("ASKED")) && p.J("R.used").includes("https://c.example/bakery"), "Parallel: the page behind a link in a Media task reaches the model, and is named", [p.run("ASKED"), p.J("R.used")]);
+  p.run('HOLD = true; R = null; MeridianEngines.ask("research", "read", { url: "https://held.example/x" }, { from: "test", run: "held" }).then(function (r) { R = r; }); setTimeout(function () { MeridianEngines.stop("held"); }, 20);');
+  await new Promise((r) => setTimeout(r, 200));
+  ok(p.J("R") && p.J("R").state === "stopped" && p.J("CANCELLED").length === 1, "Parallel: Stop closes the page being read", [p.J("R"), p.J("CANCELLED")]);
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("FAIL " + (e && e.stack || e)); process.exit(1); });
