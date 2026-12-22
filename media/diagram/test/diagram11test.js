@@ -11,13 +11,14 @@ function ok(c, name, detail) {
 }
 
 const root = path.resolve(__dirname, "../../..");
-const shared = [];
+const shared = [], sheets = [];
 const sandbox = {
   console, setTimeout, clearTimeout, Math, Date, JSON, Array, Object, String, Number, Boolean, RegExp, Error, Promise,
   btoa: (s) => Buffer.from(s, "binary").toString("base64"),
   unescape, encodeURIComponent,
   MeridianShareOut: {
     file: (name, mime, b64) => { shared.push({ name, mime, len: b64.length }); return "ok"; },
+    files: (title, mime, parts) => { sheets.push({ title, mime, parts: JSON.parse(parts) }); return "ok"; },
     text: (name, t) => { shared.push({ name, mime: "text/plain", len: t.length }); return "ok"; }
   }
 };
@@ -135,8 +136,9 @@ ok(pp.ok && streamed === tallPages.pages.length && pp.pages.length === 0, "paint
 shared.length = 0;
 const tallPages2x = D.scenes(tallIr, { scale: 2 });
 const shTall = D.share(tallIr, "1");
-ok(shTall === "ok" && shared.length === tallPages2x.pages.length && shared[0].name.includes("(1 of ") && shared[shared.length - 1].name.includes(" of " + tallPages2x.pages.length + ").png"),
-  "share() splits tall diagram into numbered PNG pages", JSON.stringify(shared.map((x) => x.name)));
+const names = sheets.length ? sheets[0].parts.map((x) => x.name) : [], N = tallPages2x.pages.length;
+ok(shTall === "ok" && shared.length === 0 && sheets.length === 1 && names.length === N && names[0].endsWith(" 1 of " + N + ".png") && names[N - 1].endsWith(" " + N + " of " + N + ".png") && sheets[0].parts.every((x) => x.b64.length > 100),
+  "all pages of a tall diagram go out in one share sheet, numbered", JSON.stringify({ names, sheets: sheets.length, single: shared.length }));
 
 /* 3. Small 5-step diagram (<= 2048 px): stays ONE picture, no "1 of 1" footer */
 const smallIr = { schemaVersion: 1, kind: "architecture", title: "5-Step Run", entities: [], relations: [] };
@@ -150,6 +152,16 @@ ok(!smallPages.pages[0].scene.ops.some((o) => o.op === "text" && /\bof\b/.test(o
 shared.length = 0;
 const shSmall = D.share(smallIr, "1");
 ok(shSmall === "ok" && shared.length === 1 && shared[0].name === "5-Step Run.png", "share() on 5-step diagram sends one plain PNG", JSON.stringify(shared));
+
+/* 6. An arrow's words are never over a box, a title or another arrow's words, on the page and in the picture */
+const busy = M.parse(["flowchart TD", " o[Owner] -->|asks for a fix| w", " subgraph core[Meridian Core]", "  w[Work service] --> g{Memory free?}", "  subgraph eng[Repair engine]", "   t[Template repair] -->|not fixed| m[Local model]", "   m --> x[Sandbox run]", "   x -->|fails| m", "  end", "  g -->|yes| t", " end", " g -->|no| q[Waits]", " x -->|passes| l[(Card)]", " l --> o"].join("\n")).ir;
+const bl = D.layout(busy), sc = D.scene(busy).scene, M0 = 10;
+const lab = ["asks for a fix", "not fixed", "fails", "yes", "no", "passes"].map((t) => sc.ops.filter((o) => o.op === "text" && o.text === t)[0]);
+const box = (o) => [o.x - M0, o.y - M0, o.x - M0 + o.text.length * 4, o.y - M0 + 12], hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+ok(lab.every(Boolean), "every arrow's words are in the picture");
+ok(lab.every((o) => !bl.nodes.some((n) => hit(box(o), [n.x, n.y, n.x + n.w, n.y + n.h]))), "no words over a box");
+ok(lab.every((o) => !bl.groups.some((g) => hit(box(o), [g.x, g.y, g.x + g.w, g.y + g.titleH]))), "no words over a group's title");
+ok(lab.every((o, i) => lab.every((p, k) => i === k || !hit(box(o), box(p)))), "no words over other words");
 
 console.log("diagram11test:", pass, "passed,", fail, "failed");
 process.exit(fail ? 1 : 0);

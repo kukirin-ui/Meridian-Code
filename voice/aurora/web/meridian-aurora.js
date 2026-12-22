@@ -126,7 +126,7 @@
      amber too), else the family frame's --mf-*, else the suite theme's --th-*, so she changes with the theme. */
   var CSS = "html.mau-open *:not(#mau):not(#mau *){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}"
     + ":root{--au-a:var(--u-a,var(--mf-a,var(--th-accent,#4fd1ff)));--au-b:var(--u-b,var(--mf-b,var(--th-accent2,#a78bfa)));"
-    + "--au-bg:var(--u-bg,var(--mf-bg,var(--th-bg,#04060b)));--au-fg:var(--u-fg,var(--th-text,#d6e2f2));--au-mut:var(--u-mut,var(--mf-mut,var(--th-muted,#7b88a1)));"
+    + "--au-bg:var(--u-bg,var(--mf-bg,var(--th-bg,#04060b)));--au-fg:var(--u-fg,var(--th-text,var(--mf-fg,#d6e2f2)));--au-mut:var(--u-mut,var(--mf-mut,var(--th-muted,#7b88a1)));"
     + "--au-line:var(--u-line,var(--mf-line,rgba(110,170,255,.17)));--au-line2:var(--u-line2,var(--mf-line2,rgba(110,170,255,.32)));"
     + "--au-mono:ui-monospace,'JetBrains Mono','Roboto Mono','SFMono-Regular',Menlo,monospace;--au-r:var(--mf-r,2px)}"
     + "#mau-btn{position:fixed;right:18px;bottom:158px;z-index:2147482000;width:44px;height:44px;border-radius:var(--au-r);padding:0;border:1px solid var(--au-line2);"
@@ -1109,8 +1109,8 @@
     var low = String(q || "").toLowerCase(), what = [], lines = [];
     var add = function (w, l) { if (l && lines.length < 8) { what.push(w); lines.push(l); } };
     if (/\b(hot|heat|temp|temperature|battery|ram|memory|slow|lag|throttl)/.test(low)) {
-      refreshPhone();
-      add("phone", formatPhoneFact(phoneCache));
+      /* read at once, from Core's last reading: a fact for the answer that is being written now cannot wait for an ask */
+      try { var ph = W.MeridianPulse ? MeridianPulse.phone() : null; if (ph) add("phone", "Phone now: " + (ph.temp ? Math.round(ph.temp) + " °C" : "temperature unknown") + (ph.ram != null ? ", RAM " + Math.round(ph.ram * 100) + "% used" : "") + (ph.battery != null ? ", battery " + ph.battery + "%" : "") + (ph.hot ? " (hot: it slows itself down)" : "")); } catch (e) { }
     }
     if (/\b(setup|set up|install|termux|download|missing)/.test(low)) {
       var m = missingSetup(setup()); add("setup", m.length ? "Setup not finished: " + m.map(function (x) { return x.title + " (" + x.state + ")"; }).join("; ") : (setup() ? "Setup: everything is done" : ""));
@@ -1141,21 +1141,13 @@
     var h = health(); if (h && h.needYou && (h.items || [])[0] && tell("health:" + h.items[0].id, "Is everything okay? Health has something that needs you: " + h.items[0].title, [C("Show me", function () { showHealth(); }, true), C("Later", close)])) return;
     if (benching() && tell("bench:" + Math.floor(now / 3600000), "You're running a benchmark. Want me to watch the temperature and tell you when the phone starts to get hot?", [C("Yes, watch it", function () { watchHeat(); }, true), C("No thanks", close)])) return;
   }
-  var phoneCache = null;
-  function hasMissing(miss, rx) { return Array.isArray(miss) && miss.some(function (m) { return rx.test(String(m || "")); }); }
-  function formatPhoneFact(o) {
-    var v = o && o.values ? o.values : {}, miss = o && Array.isArray(o.missing) ? o.missing : [];
-    var hasT = typeof v.phoneC === "number" && isFinite(v.phoneC) && !hasMissing(miss, /temperature/i);
-    var hasR = typeof v.memUsedPct === "number" && isFinite(v.memUsedPct) && !hasMissing(miss, /memory/i);
-    var hasB = typeof v.batteryPct === "number" && isFinite(v.batteryPct) && !hasMissing(miss, /battery level/i);
-    return "Phone now: " + (hasT ? Math.round(v.phoneC) + " °C" : "temperature unknown") + (hasR ? ", RAM " + Math.round(v.memUsedPct) + "% used" : ", RAM unknown") + (hasB ? ", battery " + Math.round(v.batteryPct) + "%" : ", battery unknown") + (hasT && v.phoneC >= 45 ? " (hot: it slows itself down)" : "");
-  }
-  function refreshPhone() {
+  /* the phone's temperature through the Phone engine; null when it gave none. Only that reading: a benchmark may be running */
+  function phoneHeat() {
     var E = W.MeridianEngines;
-    if (!E || typeof E.ask !== "function" || (typeof E.has === "function" && !E.has("phone", "read"))) return Promise.resolve(null);
-    return E.ask("phone", "read", { what: "all" }, { from: "aurora" }).then(function (r) {
-      if (r && r.state === "done" && r.output) { phoneCache = { values: r.output.values || {}, missing: Array.isArray(r.output.missing) ? r.output.missing : [], at: Date.now() }; return phoneCache; }
-      return null;
+    if (!E || typeof E.ask !== "function") return Promise.resolve(null);
+    return E.ask("phone", "read", { what: "temperature" }, { from: "aurora" }).then(function (r) {
+      var c = r && r.state === "done" && r.output && r.output.values ? r.output.values.phoneC : null;
+      return typeof c === "number" && isFinite(c) ? c : null;
     }, function () { return null; });
   }
   function stopHeat() { if (watchHeat.t && watchHeat.t.stop) watchHeat.t.stop(); watchHeat.t = 0; }
@@ -1163,11 +1155,7 @@
     say("I'm watching. I'll tell you if it gets hot.", [C("Stop watching", function () { stopHeat(); close(); })]);
     stopHeat(); var told = false;
     watchHeat.t = W.MeridianClock && W.MeridianClock.every ? W.MeridianClock.every(10, function () {
-      refreshPhone().then(function (ph) {
-        var v = ph && ph.values || {}, miss = ph && ph.missing || [];
-        var hasT = typeof v.phoneC === "number" && isFinite(v.phoneC) && !hasMissing(miss, /temperature/i);
-        if (hasT && v.phoneC >= 45 && !told) { told = true; say("The phone is at " + Math.round(v.phoneC) + " degrees now: from here it slows itself down. Heat Guard in Gaming can cap the load.", [C("Okay", close, true)]); }
-      });
+      phoneHeat().then(function (c) { if (c != null && c >= 45 && !told) { told = true; say("The phone is at " + Math.round(c) + " degrees now: from here it slows itself down. Heat Guard in Gaming can cap the load.", [C("Okay", close, true)]); } });
       if (!benching()) { stopHeat(); if (!told) say("The benchmark finished and the phone stayed cool.", [C("Good", close, true)]); }
     }, { name: "voice.heat", hidden: true }) : 0;
   }

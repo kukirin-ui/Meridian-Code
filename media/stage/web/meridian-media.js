@@ -475,7 +475,7 @@
       wk.tell(70, checkTool(code, hooks));
       return checkCode(code, hooks, ask).then(function (c) {
         var shown = c.code || code;
-        var saveP = c.engine ? Promise.resolve(c.saved || "") : (c.ran ? remember(c, shown, ask, hooks) : Promise.resolve(""));
+        var saveP = c.ran && (!c.engine || c.judged) ? remember(c, shown, ask, hooks) : Promise.resolve("");   /* a Sandbox that did not answer teaches nothing */
         return saveP.then(function (saved) {
         steps.push({ name: "Check", note: checkNote(c, saved) });
         wk.tell(85, checkNote(c, saved));

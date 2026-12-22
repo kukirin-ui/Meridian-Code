@@ -263,6 +263,7 @@ bridge Port.pick
 bridge RunNotice.ask
 bridge RunNotice.run
 bridge ShareOut.file
+bridge ShareOut.files
 bridge ShareOut.text
 bridge TermuxBridge.askTermuxPermission
 bridge TermuxBridge.cancelJob

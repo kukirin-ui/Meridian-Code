@@ -77,20 +77,23 @@ const mkPage = (appName) => {
   r = await p.solve("image", "svg termux missing", "CODE:\n" + SVG_OK + "\nDRAW:\nNONE");
   ok(!r.svg && p.J("MODEL_OUT").length === 0, "when Termux is missing in run.code, SVG is not judged against the model", p.J("MODEL_OUT"));
 
-  p.run("MODEL_OUT = []; NEXT_FIX = function () { return { verdict: 'pass', files: [{ path: 'main.js', text: " + JSON.stringify(JS_FIXED) + " }], by: 'template', trail: [{ step: 1 }] }; };");
+  p.run("KEEP_CALLS = []; MODEL_OUT = []; NEXT_FIX = function () { return { verdict: 'pass', files: [{ path: 'main.js', text: " + JSON.stringify(JS_FIXED) + " }], by: 'template', trail: [{ step: 1 }] }; };");
   r = await p.solve("image", "js repaired", "CODE:\n" + JS_BAD + "\nDRAW:\nNONE");
   let fc = p.J("FIX_CALLS");
   ok(fc.length === 1 && fc[0].lang === "javascript" && fc[0].run && fc[0].run.cmd === "node main.js" && fc[0].editable[0] === "main.js", "JS asks repair.fix with main.js editable and node main.js", fc);
   ok(r.code === JS_FIXED && /after the repair/.test(r.note), "repaired code is returned and noted", r.code);
   ok(p.J("MODEL_OUT").length === 1 && p.J("MODEL_OUT")[0].pass === false, "repaired answer is judged as needing repair", p.J("MODEL_OUT"));
 
-  p.run("MODEL_OUT = []; NEXT_FIX = function () { return { verdict: 'fail', files: [{ path: 'main.js', text: " + JSON.stringify(JS_BAD) + " }], why: 'ReferenceError: y is not defined', trail: [{ step: 1 }] }; };");
+  keeps = p.J("KEEP_CALLS");
+  ok(keeps.filter((k) => k.card).length === 1 && keeps.filter((k) => k.episode && k.episode.reply === JS_FIXED).length === 1, "a program the Sandbox passed is learned from: one card, one episode with the code that ran", keeps);
+
+  p.run("KEEP_CALLS = []; MODEL_OUT = []; NEXT_FIX = function () { return { verdict: 'fail', files: [{ path: 'main.js', text: " + JSON.stringify(JS_BAD) + " }], why: 'ReferenceError: y is not defined', trail: [{ step: 1 }] }; };");
   r = await p.solve("image", "js wrong", "CODE:\n" + JS_BAD + "\nDRAW:\nNONE");
   ok(p.J("MODEL_OUT").length === 1 && p.J("MODEL_OUT")[0].pass === false, "program error in repair.fix is judged against the model", p.J("MODEL_OUT"));
 
   p.run("MODEL_OUT = []; NEXT_FIX = function () { throw new Error('The Sandbox could not run it: Termux did not answer'); };");
   r = await p.solve("image", "js termux missing", "CODE:\n" + JS_BAD + "\nDRAW:\nNONE");
-  ok(p.J("MODEL_OUT").length === 0, "Termux missing in repair.fix is NOT judged against the model", p.J("MODEL_OUT"));
+  ok(p.J("MODEL_OUT").length === 0 && p.J("KEEP_CALLS").length === 0, "Termux missing in repair.fix is NOT judged against the model, and nothing is learned", p.J("MODEL_OUT"));
 
   p.run("KEEP_CALLS = []; R = null;");
   await p.run("MeridianMedia.solve('image', 'js hook pass', { tree: function () { return []; }, model: function () { return { ok: true, text: " + JSON.stringify("CODE:\n" + JS_FIXED + "\nDRAW:\nNONE") + " }; }, check: function () { return { ok: true }; } }).then(function (r) { R = r; })");

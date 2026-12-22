@@ -26,18 +26,28 @@
   function set(k) { var d = SET.filter(function (s) { return s.k === k; })[0]; var v = Number(S.set[k]); return isFinite(v) && v >= d.min && v <= d.max ? v : d.def; }
 
   /* ---------------- the shell ---------------- */
-  /* One Termux helper for all Labs files: MeridianJobs.run("termux", { script }, { timeoutMs }), keeping the time limit,
-     output cap and null ("no answer") contract that MeridianRepro.sh had. */
-  var LAB_OUT_MAX = 512000;
+  /* the one Termux helper of all Labs files: Core's job (MeridianJobs), else Parallel's own runner while Core is away. A script
+     that failed has still answered: its output comes back whatever its exit code. null: Termux gave no answer. These reads are
+     not steps of the run that is on the page. The scripts carry their own time limits (tmo); the wait here is only the last one */
+  var LAB_OUT_MAX = 512000, LAB_WAIT = 900000;
+  function tidyOut(o) { o = String(o == null ? "" : o).replace(/\u001b\[[0-9;]*[A-Za-z]/g, ""); return o.length > LAB_OUT_MAX ? o.slice(-LAB_OUT_MAX) : o; }
+  function ownRunner(sh, ms, res) {
+    var open = MeridianPage.need("parallel.jobOpen"), poll = MeridianPage.need("parallel.jobPoll"), h = null, t0 = Date.now();
+    try { h = typeof open === "function" && typeof poll === "function" ? open(sh) : null; } catch (e) { h = null; }
+    if (!h || typeof h === "string") { res(null); return; }
+    (function look() {
+      var st = null; try { st = JSON.parse(poll(h) || "null"); } catch (e) { st = null; }
+      if (st && st.done) { res(tidyOut(st.out)); return; }
+      if (Date.now() - t0 > ms) { res(null); return; }
+      setTimeout(look, 400);
+    })();
+  }
   function run(sh, opts) {
     return new Promise(function (res) {
-      var J = W.MeridianJobs;
-      if (!J || typeof J.run !== "function") { res(null); return; }
-      var ms = opts && Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : (set("secs") * 1000 + 15000);
-      J.run("termux", { script: String(sh || "") }, { timeoutMs: ms, prefix: "labs" }).then(function (r) {
-        if (!r || !r.ok) { res(null); return; }
-        var o = String(r.text == null ? "" : r.text);
-        res(o.length > LAB_OUT_MAX ? o.slice(-LAB_OUT_MAX) : o);
+      var J = W.MeridianJobs, ms = opts && Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : LAB_WAIT;
+      if (!J || typeof J.run !== "function" || typeof J.available === "function" && !J.available()) { ownRunner(String(sh || ""), ms, res); return; }
+      J.run("termux", { script: String(sh || "") }, { timeoutMs: ms, prefix: "labs", steps: false }).then(function (r) {
+        res(r && (r.ok || r.text || r.code > 0) ? tidyOut(r.text) : null);
       }, function () { res(null); });
     });
   }

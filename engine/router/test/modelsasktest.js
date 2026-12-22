@@ -43,7 +43,7 @@ const page = (app) => { const a = K.app(app, { window: { AbortController, DOMMat
   /* Media: the check's verdict goes to the model that answered; a plain answer has none */
   const MEDIA = Object.assign({}, QWEN, { job: "media", measure: "media", why: "Qwen3.5-4B-Q4_K_M: 8 of 9 media jobs passed" });
   const media = async (answer, sandbox) => {
-    a.set(MEDIA); a.run("TOLD = []; ANSWER = " + JSON.stringify(answer) + "; R = null; MeridianSandbox.run = function () { return Promise.resolve(" + JSON.stringify(sandbox || {}) + "); };");
+    a.set(MEDIA); a.run("TOLD = []; ANSWER = " + JSON.stringify(answer) + "; R = null; MeridianEngines.answer('run', 'code', function () { var r = " + JSON.stringify(sandbox || {}) + "; if (r.error) throw new Error(r.error); return Object.assign({ verdict: r.ok ? 'pass' : 'fail' }, r); });");
     await a.run('MeridianMedia.solve("image", "a red circle", {}).then(function (x) { R = x; })');
     return a.J("TOLD").filter((o) => /^model:/.test(o.action));
   };

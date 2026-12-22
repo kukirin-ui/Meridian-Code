@@ -238,7 +238,7 @@
       return put(c).then(out);
     }
     if (m.kind === "card") {
-      var L = W.MeridianLearn, r = L && L.save ? L.save(i.evidence && !x.evidence ? Object.assign({}, x, { evidence: ev.slice(0, 200) }) : x) : null;
+      var L = W.MeridianLearn, r = L && L.save ? L.save(i.evidence && !x.evidence ? Object.assign({}, x, { evidence: ev.slice(0, 200) }) : x, MeridianPage.need("learn.io") || undefined) : null;
       if (!r || !r.card) throw new Error("Not kept: a learned card needs a title and a method, and may hold no secret.");
       return out({ id: r.card.id, merged: r.merged });
     }

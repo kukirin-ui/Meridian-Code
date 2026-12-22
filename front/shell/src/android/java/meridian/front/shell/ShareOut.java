@@ -58,6 +58,32 @@ public final class ShareOut {
         }
     }
 
+    /** several files in one share sheet (a tall diagram's pages): parts is a JSON list of { name, b64 }, at most 20 MB together */
+    @JavascriptInterface public String files(String title, String mime, String parts) {
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(parts == null ? "[]" : parts);
+            if (a.length() == 0) return "Nothing to share.";
+            File dir = ShareFiles.dir(act);
+            ShareFiles.tidy(dir, System.currentTimeMillis());
+            java.util.ArrayList<Uri> all = new java.util.ArrayList<>(); ClipData clip = null; long sum = 0;
+            for (int k = 0; k < a.length(); k++) {
+                byte[] b = Base64.decode(a.getJSONObject(k).getString("b64"), Base64.DEFAULT);
+                if ((sum += b.length) > MAX) return "The files are larger than 20 MB together.";
+                String n = safeName(a.getJSONObject(k).getString("name"));
+                try (FileOutputStream o = new FileOutputStream(new File(dir, n))) { o.write(b); }
+                Uri u = Uri.parse("content://" + act.getPackageName() + ShareFiles.SUFFIX + "/" + Uri.encode(n));
+                all.add(u);
+                if (clip == null) clip = ClipData.newRawUri(n, u); else clip.addItem(new ClipData.Item(u));
+            }
+            Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE).setType(mime == null || mime.isEmpty() ? "*/*" : mime)
+                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, all).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.setClipData(clip);
+            return chooser(i, safeName(title));
+        } catch (Exception e) {
+            String m = e.getMessage(); return m == null ? "Could not share the files." : m;
+        }
+    }
+
     String chooser(Intent i, String title) {
         act.runOnUiThread(() -> {
             try { act.startActivity(Intent.createChooser(i, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); } catch (Exception ignored) { android.util.Log.w("front.shell", "the screen did not open", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }

@@ -32,6 +32,13 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
   const outNull = await a.run("(function(){ var orig = MeridianJobs.run; MeridianJobs.run = function(){ return Promise.resolve({ ok: false, text: '', err: 'no core' }); }; return MeridianLabs.sh('echo hi').then(function(r){ MeridianJobs.run = orig; return r; }); })()");
   ok(outNull === null, "MeridianLabs.sh returns null when MeridianJobs does not answer", outNull);
 
+  const bad = await a.run("(function(){ var orig = MeridianJobs.run; MeridianJobs.run = function(){ return Promise.resolve({ ok: false, text: 'fatal: no such branch', code: 128, err: 'exit 128' }); }; return MeridianLabs.sh('git clone x').then(function(r){ MeridianJobs.run = orig; return r; }); })()");
+  ok(bad === "fatal: no such branch", "a command that failed has still answered: its words come back", bad);
+
+  const own = await a.run("(function(){ var J = MeridianJobs; J.available = function(){ return false; }; MeridianPage.stub('parallel.jobOpen', function (sh) { return { sh: sh }; }); MeridianPage.stub('parallel.jobPoll', function (h) { return JSON.stringify({ done: true, out: 'own ' + h.sh }); });"
+    + " return MeridianLabs.sh('echo hi').then(function(r){ delete J.available; MeridianPage.unstub('parallel.jobOpen'); MeridianPage.unstub('parallel.jobPoll'); return r; }); })()");
+  ok(own === "own echo hi", "without Core, Parallel's own runner still runs the Labs' command", own);
+
   const items = await a.run("MeridianLabsLibrary.search('vibrator', 'hal')");
   ok(Array.isArray(items) && items.length === 1 && items[0].full === "org/hal", "MeridianLabsLibrary.search works via MeridianLabs.sh without MeridianRepro", items);
 

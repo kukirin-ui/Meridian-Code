@@ -17,7 +17,7 @@
    up. A practice case's answer key never reaches the repair; it only decides the verdict: no errors left, the facts of
    every file equal to the clean case's (the same services, HALs, types, labels, nodes, symbols; the same tokens for C),
    and dtc compiles the device tree when it is installed. Only then is it "fixed", stored as a card in Core's library
-   (MeridianLibrary.put, kind fix) so the knowledge is shared, and counted for the ladder's ranking. */
+   (knowledge.keep, a checked fix) so the knowledge is shared, and counted for the ladder's ranking. */
 (function (W) {
   "use strict";
   var D = W.document, KEY = "m-agen", STATKEY = "m-agen-stats";
@@ -415,9 +415,10 @@
     var E = W.MeridianEngines;
     if (!E || typeof E.ask !== "function") return Promise.resolve({ ok: false, why: "Core's library is not in this build" });
     var sig = first.findings.filter(function (x) { return x.level === "error"; }).map(function (x) { return x.rule; }).sort().join("+") || "android";
+    /* "verified": checks passed after the repair. Nothing ran these files in the Sandbox, so the card may not say proven */
     var ev = "android-gen static checks passed" + (c.by ? " (" + c.by + ")" : "");
-    var fix = { kind: "fix", lang: "android-" + (c.comp.split(":")[0]), error: { signature: "android " + sig, message: first.findings.slice(0, 3).map(function (x) { return x.rule + ": " + x.msg; }).join(" | ").slice(0, 400) },
-      fixed: diffAll(broken, fixed).slice(0, 4000), test: { cmd: "android-gen:checkAll", hash: "" }, source: "android-gen", tools: { repair: c.by === "ladder" ? "ladder:" + c.used.map(function (u) { return u.rule; }).join(",") : "fixer" }, case: c.id };
+    var fix = { kind: "fix", tier: "verified", lang: "android-" + (c.comp.split(":")[0]), error: { signature: "android " + sig, text: first.findings.slice(0, 3).map(function (x) { return x.rule + ": " + x.msg; }).join(" | ").slice(0, 400) },
+      fixed: diffAll(broken, fixed).slice(0, 4000), source: "generator", tools: { repair: c.by === "ladder" ? "ladder:" + c.used.map(function (u) { return u.rule; }).join(",") : "fixer" }, case: c.id };
     return E.ask("knowledge", "keep", { fix: fix, evidence: ev }, { from: "labs" }).then(function (r) {
       if (r && r.state === "done" && r.output && r.output.id) { c.card = r.output.id; return { ok: true, id: r.output.id, merged: !!r.output.merged }; }
       return { ok: false, why: (r && r.why) || "Core did not take the card" };

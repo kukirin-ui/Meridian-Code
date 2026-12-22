@@ -42,7 +42,7 @@
   function termux(sh) {
     return new Promise(function (res) {
       var L = W.MeridianLabs; if (!L || typeof L.sh !== "function") { res({ ok: false, code: -1, out: "", via: "none", why: "Termux is not linked to Parallel." }); return; }
-      L.sh(sh + '\necho "__RC=$?"', { timeoutMs: secs() * 1000 + 15000 }).then(function (o) {
+      L.sh(sh + '\necho "__RC=$?"').then(function (o) {
         if (o == null) { res({ ok: false, code: -1, out: "", via: "none", why: "Termux did not answer." }); return; }
         o = String(o); var m = o.match(/__RC=(\d+)\s*$/), code = m ? Number(m[1]) : -1;
         res({ ok: code === 0, code: code, out: o.replace(/\n?__RC=\d+\s*$/, ""), via: "termux", why: code === 0 ? "" : "exit " + code });

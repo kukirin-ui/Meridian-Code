@@ -6,7 +6,7 @@ let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x) : "")); if (!c) fails++; };
 const a = K.app("chat");
 a.run("(function (f, c) { setTimeout = f; clearTimeout = c; })")(setTimeout, clearTimeout);   /* the stand-in page has no clock of its own */
-a.run("var REAL = window.MeridianLearn;");
+a.run("var REAL = window.MeridianLearn; MERIDIAN_KNOWLEDGE_DATA.cards.push({ id: 'c1', title: 'A server that is killed', cat: 'localai', status: 'proven' });");
 a.run(`
   var CALLS = [], TASK = true, HIT = true, ST = { ready: false, reason: "Search services offline" }, REFRESH = 0, SEARCHED = [], DELAY = 0;
   window.MeridianData = { call: function (m, js) { var b = JSON.parse(js); CALLS.push(b);
@@ -25,6 +25,7 @@ const op = (name) => J("CALLS").filter((c) => c.op === name)[0];
   let r = await find({ q: "adb is offline", modelB: 4 });
   ok(r.verdict === "found" && r.output.text === "CARD c1 formodel\n\nLEARNED l1 1200" && r.used.join() === "c1,l1", "the library's card, then the learned one, as one text", r);
   ok(r.output.cards[1].title === "My fix" && r.output.cards[1].from === "learned" && r.output.cards[0].status === "proven", "each card with its title, status and where it is from", r.output.cards);
+  r = await find({ q: "llama-server memory", modelB: 4 }); ok(r.output.cards[0].category === "localai", "a library card says its branch", r.output.cards[0]);
   ok(op("formodel").k === 1 && op("formodel").chars === 1800 && op("formodel").methods === false, "a model of up to 8B gets one short card", op("formodel"));
   ok(a.run("REFRESH") === 1 && r.evidence.cards === "words" && /offline/.test(r.evidence.why), "the servers are looked for once; not there: words only, and it says why", r.evidence);
   r = await find({ q: "adb is offline", modelB: 4 });

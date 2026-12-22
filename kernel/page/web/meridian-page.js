@@ -60,6 +60,7 @@
     "forge": ["fixer/code", "Forge (was the global MeridianForge)"],
     "lab.modules": ["lab/android", "the Android Lab's module versions (was the global MeridianModules)"],
     "knowledge.card": ["library/pack", "one knowledge card by id: card(id) (was read through the global MeridianKnowledge)"],
+    "learn.io": ["library/learn-gate", "where a learned card's own file is written: { makeDir, writeFile } (Chat's file bridge)"],
     "learn.trainAll": ["library/learn-export", "what was learned, as training rows (was the global trainAll)"],
     "net.offline": ["phone/net-switch", "the internet switch (was the global MeridianOffline)"],
     "parallel.cloud": ["front/parallel", "Parallel's online model, through Chat (was the global FamilyCloud)"],

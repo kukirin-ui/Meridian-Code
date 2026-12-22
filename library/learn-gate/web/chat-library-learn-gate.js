@@ -5,6 +5,7 @@
 
 /* where learned cards are written: ~/meridian-library/learned through Chat's file bridge */
 const LEARN_IO = { makeDir: function (d) { return MeridianPhone.makeDir(d); }, writeFile: function (f, t) { return MeridianPhone.writeFile(f, t); } };
+MeridianPage.provide("learn.io", function () { return LEARN_IO; });   /* knowledge.keep writes the card's file through it (library/search) */
 
 function learnFromReply(reply, ctx, model) {
   const ML = window.MeridianLearn; if (!ML || !ML.fromReply) return null;

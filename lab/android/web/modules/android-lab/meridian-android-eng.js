@@ -35,7 +35,7 @@
                 stop on a pass, on no progress, on an environment failure, on the owner's stop, or at the attempt limit
      evidence   one sanitized record a task (MeridianSecrets; without it nothing is exported: fail closed)
    No second runner, coding engine, knowledge store, trust authority or learner: runs are Repro's, code is the Fixer's,
-   knowledge and trust are Core's (the Knowledge engine; MeridianMind.put for a card), secrets are meridian-secrets.js's.
+   knowledge and trust are Core's (the Knowledge engine; knowledge.keep for a card), secrets are meridian-secrets.js's.
    Nothing here flashes, wipes, unlocks or writes a partition: such a command is refused before Repro sees it. */
 (function (W) {
   "use strict";
@@ -1545,8 +1545,12 @@
     if (body === null) return { ok: false, why: "No sanitizer: no card." };
     var cid = "aeng-" + t.id.toLowerCase().replace(/[^a-z0-9-]/g, "");
     var rec = { id: cid, kind: "card", trust: "UNVERIFIED", title: ("Android: " + t.title).slice(0, 160), body: body.slice(0, 6000) };
-    var p = E.ask("knowledge", "keep", { note: rec }, { from: "labs" });
-    event(t, "card", "Card " + cid + " offered to Core via knowledge.keep (UNVERIFIED; Core decides)."); put(t);
+    /* the task's log says what Core answered, not what was hoped for */
+    var p = E.ask("knowledge", "keep", { note: rec }, { from: "labs" }).then(function (r) {
+      var ok = !!(r && r.state === "done"), why = ok ? "" : "Core did not take the card: " + str(r && r.why || "no answer"), now = getTask(id);
+      if (now) { event(now, "card", ok ? "Card " + cid + " offered to Core (UNVERIFIED; Core decides)." : why); put(now); }
+      return ok ? { ok: true, id: cid, core: r.output, why: r.verdict === "waiting" ? "Core is away; the card goes out when it is back." : "Offered to Core as unverified." } : { ok: false, why: why };
+    });
     return { ok: true, id: cid, pending: true, promise: p };
   }
 
@@ -1605,7 +1609,7 @@
     var p = a === "ae-check" ? Promise.resolve(checkTask(t)) : a === "ae-plan" ? Promise.resolve(plan(listFiles(getTask(t)), {})) : a === "ae-know" ? knowledge(t) : a === "ae-build" ? build(t, { wait: 15 * 60 * 1000 })
       : a === "ae-fix" ? fix(t, { owner: true }) : a === "ae-verify" ? verifyBuild(t) : a === "ae-recheck" ? regression(t) : a === "ae-rollback" ? Promise.resolve(rollback(t))
       : a === "ae-approve" ? Promise.resolve(approve(t, arg, { broad: !!((getTask(t).diffs.filter(function (d) { return d.id === arg; })[0] || { scope: {} }).scope.broad) })) : a === "ae-reject" ? Promise.resolve(reject(t, arg)) : a === "ae-apply" ? Promise.resolve(applyDiff(t, arg))
-      : a === "ae-export" ? Promise.resolve(evidence(t)) : a === "ae-card" ? Promise.resolve(card(t)) : Promise.resolve({ ok: false, why: "Unknown action." });
+      : a === "ae-export" ? Promise.resolve(evidence(t)) : a === "ae-card" ? (function (r) { return r.promise || Promise.resolve(r); })(card(t)) : Promise.resolve({ ok: false, why: "Unknown action." });
     return p.then(function (r) { pane.busy = ""; show(r); }, function (e) { pane.busy = ""; pane.notice = "Failed: " + str(e && e.message || e); });
   }
 

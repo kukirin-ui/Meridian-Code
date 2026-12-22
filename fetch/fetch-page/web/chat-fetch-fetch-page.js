@@ -75,10 +75,9 @@ function saveWebCard(question, answer, ctx, model) {
   if (!cited.length) return Promise.resolve(null);
   const q = String(question || "").trim();
   const findP = E.has && E.has("knowledge", "find")
-    ? E.ask("knowledge", "find", { q: q, chars: 1200, proven: { max: 1, cards: 1, lessons: 0 } }, { from: "research" }).then(function (r) {
-        const cards = r && r.state === "done" && r.output && Array.isArray(r.output.cards) ? r.output.cards : [];
-        const near = cards[0];
-        return near && near.category ? String(near.category) : "general";
+    ? E.ask("knowledge", "find", { q: q, room: "small", learned: false, career: 0, notes: 0, examples: 0 }, { from: "research" }).then(function (r) {
+        const near = (r && r.state === "done" && r.output && r.output.cards || []).filter(function (c) { return c.from === "library" && c.status === "proven" && c.category; })[0];
+        return near ? String(near.category) : "general";
       }, function () { return "general"; })
     : Promise.resolve("general");
   return findP.then(function (cat) {

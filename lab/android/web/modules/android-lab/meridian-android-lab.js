@@ -1647,7 +1647,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       { layer: "L03 L24", owner: "Knowledge engine", state: "EXISTS", engine: "One search for the family (knowledge.find). An offer is UNVERIFIED. No promotion." },
       { layer: "L07-L10", owner: "Diagnose / local checks", state: "PARTIAL", engine: "Local ranking and information gain. MeridianDoctor.diagnose is not called." },
       { layer: "L16 L17", owner: "MeridianWork termux", state: "EXISTS", engine: "Broker approved read-only work. The tool adapter does not call start." },
-      { layer: "L18", owner: "Forge", state: "PARTIAL", engine: "MeridianForge.run only after this operation's approval. Not BUILD_VERIFIED." },
+      { layer: "L18", owner: "Forge", state: "PARTIAL", engine: "build.program only after this operation's approval. Not BUILD_VERIFIED." },
       { layer: "L19", owner: "Debugger / Repro", state: "PARTIAL", engine: "Debugger: open only after approval. Repro: capture after approval; replay, recheck, minimize, prove, evidence and export from the Repro pane through MeridianRepro (Repro's rules and results). remove is not called." },
       { layer: "L20", owner: "Fixer", state: "PARTIAL", engine: "MeridianDiag.fixCase after approval. The text is not written." },
       { layer: "L21", owner: "Local rules", state: "EXISTS", engine: "Council notes do not execute. No cloud agent." }
@@ -2098,7 +2098,8 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       else out.doctor = { available: false, ran: false };
     } catch (e) { out.doctor = { available: false, error: String(e && e.message || e), ran: false }; }
     try {
-      if (W.MeridianEngines && W.MeridianEngines.has("build", "program")) out.forge = { available: true, running: false, kinds: [], ran: false, note: "build.program was not called." };
+      var Fg = MeridianPage.need("forge");   /* whether it runs now and what it can build is the Forge's own word */
+      if (Fg && typeof Fg.kinds === "function") out.forge = { running: !!(Fg.running && Fg.running()), kinds: (Fg.kinds() || []).map(function (k) { return k.id; }).slice(0, 8), ran: false, note: "build.program was not called." };
       else out.forge = { available: false, ran: false };
     } catch (e2) { out.forge = { available: false, ran: false }; }
     try {
@@ -2131,7 +2132,9 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     caseEvent(c, "knowledge", "Offered an UNVERIFIED candidate via knowledge.keep. Core decides trust.");
     commit();
     var p = E.ask("knowledge", "keep", { note: rec }, { from: "labs" }).then(function (r) {
-      return r && r.state === "done" ? { ok: true, id: r.output && r.output.id || "", verdict: r.verdict } : { ok: false, why: (r && r.why) || "Core did not accept the card." };
+      var a = r && r.state === "done" ? { ok: true, id: r.output && r.output.id || "", verdict: r.verdict } : { ok: false, why: (r && r.why) || "Core did not accept the card." };
+      c.knowledgeOffer.taken = a.ok; if (!a.ok) { c.knowledgeOffer.why = a.why; caseEvent(c, "knowledge", "Core did not take the candidate: " + a.why); }
+      commit(); return a;
     }, function (e) { return { ok: false, why: String(e && e.message || e) }; });
     return { ok: true, pending: true, trust: rec.trust, status: "CANDIDATE", promoted: false, executes: false, promise: p };
   }
@@ -2242,7 +2245,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
   function intakeContract() {
     return {
       executes: false,
-      call: "MeridianLibrary.put",
+      call: "knowledge.keep",
       receiver: "MeridianData.lib → LibStore.put → LibCards.check → LibCards.icm",
       kind: "fix",
       tier: "proven",
@@ -2485,7 +2488,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     if (!known[tool]) return { ok: false, why: "Unknown tool.", executes: false };
     var spec = { tool: tool, effect: "", risk: "read", fn: "", input: {} };
     if (tool === "forge") {
-      spec.fn = "MeridianForge.run";
+      spec.fn = "build.program";
       spec.risk = "build";
       spec.effect = "Starts the existing Forge with this prompt. Forge may write its own project. This is not BUILD_VERIFIED.";
       spec.input = { prompt: String(input.prompt || (c.mission && c.mission.goal) || "").slice(0, 500) };
@@ -4489,7 +4492,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       eq("intake stored", stored.status === "STORED" && stored.libraryRecord === true && stored.cardCreated === false && stored.knowledgeCard === false && stored.recipe === false && stored.trust === "not-set");
       eq("intake provenance", sentCard && sentCard.source === "generator" && sentCard.tier === "proven" && sentCard.trust == null && sentCard.icm.context.indexOf("seed 4") >= 0 && sentCard.error.signature === "sig" && sentCard.tools.toolchain === "unprobed" && !Object.keys(sentCard.tools).some(function (k) { return k.indexOf("card:") === 0; }) && stored.promoted === false && stored.searchConfirmed === false && stored.indexedByContract === true && stored.stored === true && stored.knowledgeCard === false);
       eq("pipeline stored", stored.knowledgeComplete === false && stored.cardCreated === false && stored.cardId == null && stored.libraryId === "F-1" && stored.id === "F-1" && stored.icmSubmitted === true && stored.icmAppliedByContract === true && stored.icmConfirmed === false && stored.cardPipeline === "missing" && stored.phoneVerified === false && stored.pipeline.indexOf("LibCards.icm") >= 0 && stored.duplicateCard === false);
-      eq("pipeline submit", sentCard && sentCard.kind === "fix" && sentCard.tier === "proven" && sentCard.icm.intent && sentCard.icm.context && sentCard.icm.method && sentCard.test.cmd === "MeridianSandbox.verify" && intakeContract().call === "MeridianLibrary.put" && intakeContract().receiver.indexOf("LibCards.icm") >= 0 && intakeContract().cardPipeline === "missing" && intakeContract().afterPut.indexOf("No Mind.put") >= 0 && intakeContract().knowledgeTree === false);
+      eq("pipeline submit", sentCard && sentCard.kind === "fix" && sentCard.tier === "proven" && sentCard.icm.intent && sentCard.icm.context && sentCard.icm.method && sentCard.test.cmd === "MeridianSandbox.verify" && intakeContract().call === "knowledge.keep" && intakeContract().receiver.indexOf("LibCards.icm") >= 0 && intakeContract().cardPipeline === "missing" && intakeContract().afterPut.indexOf("No Mind.put") >= 0 && intakeContract().knowledgeTree === false);
       keepAskFn = function () { return syncAsk({ state: "done", verdict: "kept", output: { id: "F-9", merged: false } }); };
       var noMind = intakePass({ label: "SANDBOX_PASS", lang: "python", signature: "sig9", broken: "a", fixed: "b", seed: 4, family: "operator", pattern: "operator", strategy: "TEMPLATE", expectHash: "h" });
       eq("intake no mind", noMind.recipe === false && noMind.knowledgeCard === false && intakeContract().knowledgeTree === false && load().knowledge == null);
@@ -5143,7 +5146,11 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       }
       ui.route = got; ui.notice = got.ok ? "Retrieved." : got.why; render(); return;
     }
-    if (act === "propose") { notice(proposeCore(ui.sessionId)); render(); return; }
+    if (act === "propose") {
+      var sent = proposeCore(ui.sessionId); notice(sent.pending ? { ok: true, why: "Offered to Core. Waiting for its answer." } : sent); render();
+      if (sent.promise) sent.promise.then(function (r) { notice(r.ok ? { ok: true, why: "Core has the card" + (r.verdict === "waiting" ? " in the queue; it takes it when it is back." : ", as a proposal.") } : r); render(); });
+      return;
+    }
     if (act === "agent") {
       var step = agentStep(ui.sessionId);
       ui.agent = step.ok ? step : null;

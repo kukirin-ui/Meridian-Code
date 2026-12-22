@@ -188,14 +188,14 @@
       function put(text, from, list) {
         if (!list.length || !text || text.length + 2 > left) return;
         left -= text.length + 2; parts.push(text);
-        list.forEach(function (c) { used.push(c.id); cards.push({ id: c.id, title: c.title || c.id, status: c.status || "", version: c.version || "", from: from }); });
+        list.forEach(function (c) { used.push(c.id); cards.push({ id: c.id, title: c.title || c.id, status: c.status || "", version: c.version || "", category: c.category || "", from: from }); });
       }
       fx.picked.forEach(function (c) { put(c.text, "proven", [{ id: c.id, title: c.title, status: "proven", version: versionOf(c.card.fixed) }]); });
       if (q && input.library !== false) {
         var body = optOf({ app: input.app || APP, k: R.k || null, chars: R.chars || null, methods: input.methods == null ? R.methods : input.methods === true, brief: input.brief === true });
         body.op = v.hits ? "fused" : "formodel"; body.q = q; body.modelB = R.b || b; if (v.hits) body.vector = v.hits;
         f = answered(packAsk(body));
-        put(f.text, "library", f.used.map(function (id, i) { var c = card(id) || {}; return { id: id, title: c.title, status: f.statuses[i] || c.status, version: c.body ? versionOf(c.body) : "" }; }));
+        put(f.text, "library", f.used.map(function (id, i) { var c = card(id) || {}; return { id: id, title: c.title, status: f.statuses[i] || c.status, category: c.cat || "", version: c.body ? versionOf(c.body) : "" }; }));
       }
       if (ML && input.learned !== false && q.length > 3) try {
         x = ML.forModel(q, Math.min(R.learned, left - 2));

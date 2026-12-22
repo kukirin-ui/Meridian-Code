@@ -570,101 +570,40 @@
     if (!lay.nodes.length) return { ok: false, why: "Nothing had the times or the place a picture needs.", layout: lay };
     var b = bounds(lay), C = inks(), M = 10, edge = (W.MeridianRender && W.MeridianRender.maxEdge) || 2048;
     var s = Math.min(Math.max(1, Number(o && o.scale) || 1), (edge - 2 * M) / b.w, (edge - 2 * M) / b.h);
-    var cap = (W.MeridianRender && W.MeridianRender.maxOps) || 1024;
-    function n(v) { return Math.round(v * s); }
-    function draw(nice) {
-      var ops = [];
-      function rect(x, y, w, h, c) { ops.push({ op: "rect", x: M + n(x), y: M + n(y), w: Math.max(1, n(w)), h: Math.max(1, n(h)), fill: C[c] }); }
-      function words(x, y, t, size, tone) { ops.push({ op: "text", x: M + n(x), y: M + n(y), text: String(t), size: Math.max(8, Math.round(size * s)), fill: C[tone + "t"] || C[tone || "text"] || C.text }); }
-      function seg(p, q, tone, dash, thick) {
-        var c = C[tone], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.sqrt(dx * dx + dy * dy), i, k;
-        if (dash && nice && len > 12) { k = Math.min(40, Math.floor(len / 9)); for (i = 0; i < k; i++) seg([p[0] + dx * i / k, p[1] + dy * i / k], [p[0] + dx * (i + 0.6) / k, p[1] + dy * (i + 0.6) / k], tone, false, thick); return; }
-        var t = Math.max(1, Math.round((thick || 1) * s));
-        if (t > 1 && (Math.abs(dx) < 1 || Math.abs(dy) < 1)) ops.push({ op: "rect", x: M + n(Math.min(p[0], q[0])) - (Math.abs(dx) < 1 ? t >> 1 : 0), y: M + n(Math.min(p[1], q[1])) - (Math.abs(dy) < 1 ? t >> 1 : 0), w: Math.max(t, n(Math.abs(dx))), h: Math.max(t, n(Math.abs(dy))), fill: c });
-        else if (t > 1 && len) { var ux = -dy / len * t / 2, uy = dx / len * t / 2, a = [M + p[0] * s, M + p[1] * s], z = [M + q[0] * s, M + q[1] * s]; ops.push({ op: "poly", pts: [[a[0] + ux, a[1] + uy], [z[0] + ux, z[1] + uy], [z[0] - ux, z[1] - uy], [a[0] - ux, a[1] - uy]], fill: c }); }
-        else ops.push({ op: "line", x: M + n(p[0]), y: M + n(p[1]), x2: M + n(q[0]), y2: M + n(q[1]), stroke: c });
-      }
-      (lay.groups || []).forEach(function (g) {
-        var gc = g.depth > 0 ? "accent" : "line";
-        rect(g.x, g.y, g.w, 1, gc); rect(g.x, g.y + g.h - 1, g.w, 1, gc);
-        rect(g.x, g.y, 1, g.h, gc); rect(g.x + g.w - 1, g.y, 1, g.h, gc);
-        if (nice) rect(g.x + 1, g.y + 1, g.w - 2, (g.titleH || 26) - 2, "panel");
-        words(g.x + 10, g.y + 6, g.title, F, "text");
-      });
-      (lay.frames || []).forEach(function (f) { seg([f.x, f.y], [f.x + f.w, f.y], "line", true); });
-      (lay.lifelines || []).forEach(function (l) { if (nice) seg([l.x, l.y1], [l.x, l.y2], "line", true); });
-      lay.edges.forEach(function (e) {
-        var tone = edgeTone(e), i;
-        for (i = 1; i < e.pts.length; i++) seg(e.pts[i - 1], e.pts[i], tone, e.dash, e.state === "win" || e.state === "running" ? 2 : 1);
-        if (nice && !e.plain) (e.both ? [e.pts, e.pts.slice().reverse()] : [e.pts]).forEach(function (q) { ops.push({ op: "poly", pts: head(q).map(function (p) { return [M + p[0] * s, M + p[1] * s]; }), fill: C[tone] }); });
-      });
-      (lay.notes || []).forEach(function (t) { if (nice) rect(t.x, t.y, t.w, t.h, "line"); rect(t.x + 1, t.y + 1, t.w - 2, t.h - 2, "panel"); });
-      lay.nodes.forEach(function (nd) {
-        var tone = toneOf(nd.state);
-        if (nd.bar) {
-          rect(nd.x, nd.y, nd.w, nd.h, tone || "accent");
-          var cy = nd.cap.y; nd.cap.lines.forEach(function (l) { words(nd.cap.x, cy, l.s, l.size, l.tone); cy += LH; });
-          return;
-        }
-        if (nd.shape === "dot") { ops.push({ op: "disc", x: M + n(nd.x + nd.w / 2), y: M + n(nd.y + nd.h / 2), r: n(nd.h / 2), fill: C.accent }); return; }
-        if (nice) { var bc = nd.off ? "line" : tone && nd.band ? tone : nd.band ? "line" : "accent"; rect(nd.x, nd.y, nd.w, nd.h, bc); rect(nd.x + 1, nd.y + 1, nd.w - 2, nd.h - 2, "panel"); }
-        else rect(nd.x, nd.y, nd.w, nd.h, "panel");
-        if (nice && nd.band && tone) rect(nd.x, nd.y, 4, nd.h, tone);
-        if (nd.meter) { rect(nd.x + nd.meter.x, nd.y + nd.meter.y, nd.meter.w, 4, "line"); if (nd.meter.part > 0) rect(nd.x + nd.meter.x, nd.y + nd.meter.y, nd.meter.w * nd.meter.part, 4, tone || "accent"); }
-        if (nice && nd.tag) rect(nd.tag.x, nd.tag.y, nd.tag.w, nd.tag.h, "line");
-        if (nd.tag) words(nd.tag.x + 7, nd.tag.y + 3, nd.tag.s, F, "text");
-        var ls = nd.lines, tall = ls.reduce(function (m, l) { return m + (l.lh || LH); }, 0), y = nd.y + (nd.band ? 7 : Math.max(4, (nd.h - tall) / 2)) + 1;
-        ls.forEach(function (l) { words(nd.x + (nd.band ? 12 : 8), y, l.s, l.size || F, l.tone); y += l.lh || LH; });
-      });
-      (lay.words || []).forEach(function (t) { words(t.x, t.y, t.s, t.size, t.tone); });
-      lay.edges.forEach(function (e) { if (e.label) labelAt(e, lay.groups).forEach(function (l) { if (nice) rect(l.x - 3, l.y - 1, l.w + 6, LH, "bg"); words(l.x, l.y, l.s, F, "muted"); }); });
-      return ops;
-    }
-    var ops = draw(true), why = "";
-    if (ops.length > cap) ops = draw(false);
-    if (ops.length > cap) {
-      var names = [];
-      ops.slice(cap).forEach(function (q) { var nm = String((q && q.op) || "unnamed"); if (names.indexOf(nm) < 0) names.push(nm); });
-      why = "Cut to " + cap + " marks. Not drawn: " + names.join(", ") + ".";
-    }
-    return { ok: true, why: why, layout: lay, themed: !!C.page, scene: { w: Math.ceil(b.w * s) + 2 * M, h: Math.ceil(b.h * s) + 2 * M, scale: s, bg: C.bg, ops: ops } };
+    var one = pageScene(lay, b, C, edge, M, s, { y0: 0, y1: b.h }, 0, 1);
+    return { ok: true, why: one.why, layout: lay, themed: !!C.page, scene: one.scene };
   }
   /* the size of everything a layout draws */
   function bounds(lay) {
     var x = 1, y = 1;
     (lay.groups || []).forEach(function (g) { x = Math.max(x, g.x + g.w); y = Math.max(y, g.y + g.h); });
     lay.nodes.forEach(function (n) { x = Math.max(x, n.x + n.w); y = Math.max(y, n.y + n.h); if (n.cap) n.cap.lines.forEach(function (l) { x = Math.max(x, n.cap.x + textW(l.s, l.size)); }); });
-    lay.edges.forEach(function (e) { e.pts.forEach(function (p) { x = Math.max(x, p[0]); y = Math.max(y, p[1]); }); if (e.label) labelAt(e, lay.groups).forEach(function (l) { x = Math.max(x, l.x + l.w); y = Math.max(y, l.y + LH); }); });
+    lay.edges.forEach(function (e) { e.pts.forEach(function (p) { x = Math.max(x, p[0]); y = Math.max(y, p[1]); }); });
+    labelsOf(lay).forEach(function (ls) { ls.forEach(function (l) { x = Math.max(x, l.x + l.w); y = Math.max(y, l.y + LH); }); });
     (lay.words || []).forEach(function (t) { x = Math.max(x, t.x + textW(t.s, t.size)); y = Math.max(y, t.y + LH); });
     (lay.lifelines || []).forEach(function (l) { y = Math.max(y, l.y2); });
     return { w: x, h: y };
   }
-  /* an arrow's words, in the middle of its longest piece; shifted off any group title strip */
-  function labelAt(e, groups) {
-    var best = 0, at = [e.pts[0], e.pts[1]], i, d, ls = wrap(e.label, 130, F, 3), y;
-    for (i = 1; i < e.pts.length; i++) { d = Math.abs(e.pts[i][0] - e.pts[i - 1][0]) + Math.abs(e.pts[i][1] - e.pts[i - 1][1]); if (d > best) { best = d; at = [e.pts[i - 1], e.pts[i]]; } }
-    y = (at[0][1] + at[1][1]) / 2 - ls.length * LH / 2;
-    var out = ls.map(function (l, k) { var w = Math.ceil(textW(l, F)); return { s: l, x: Math.max(2, Math.round((at[0][0] + at[1][0]) / 2 - w / 2)), y: Math.round(y + k * LH), w: w }; });
-    if (groups && groups.length && out.length) {
-      var lx1 = Math.min.apply(null, out.map(function (l) { return l.x; }));
-      var lx2 = Math.max.apply(null, out.map(function (l) { return l.x + l.w; }));
-      var lh = out.length * LH;
-      for (var pass = 0; pass < 4; pass++) {
-        var moved = false;
-        var ly1 = out[0].y, ly2 = ly1 + lh;
-        for (i = 0; i < groups.length; i++) {
-          var g = groups[i], ty1 = g.y, ty2 = g.y + (g.titleH || 26);
-          if (lx2 > g.x - 2 && lx1 < g.x + g.w + 2 && ly2 > ty1 - 2 && ly1 < ty2 + 2) {
-            var dy = (ly1 + lh / 2 <= ty1 + (ty2 - ty1) / 2 && ty1 - lh - 4 >= 2) ? (ty1 - lh - 4 - ly1) : (ty2 + 4 - ly1);
-            out.forEach(function (l) { l.y = Math.round(l.y + dy); });
-            moved = true;
-            break;
-          }
-        }
-        if (!moved) break;
-      }
-    }
-    return out;
+  /* the arrows' words, one list for each arrow: in the middle of its longest piece; when a box, a group's title or another
+     arrow's words are there already, the nearest free place along the arrow or beside it. No free place: the middle */
+  var ALONG = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9];
+  function labelsOf(lay) {
+    if (lay.labels) return lay.labels;
+    var taken = lay.nodes.map(function (n) { return [n.x, n.y, n.x + n.w, n.y + n.h]; }).concat((lay.groups || []).map(function (g) { return [g.x, g.y, g.x + g.w, g.y + (g.titleH || 26)]; }));
+    function free(x, y, w, h) { return !taken.some(function (t) { return x - 3 < t[2] && x + w + 3 > t[0] && y - 1 < t[3] && y + h + 1 > t[1]; }); }
+    lay.labels = lay.edges.map(function (e) {
+      if (!e.label) return [];
+      var ls = wrap(e.label, 130, F, 3), ws = ls.map(function (l) { return Math.ceil(textW(l, F)); }), w = Math.max.apply(null, ws), h = ls.length * LH, segs = [], i;
+      for (i = 1; i < e.pts.length; i++) segs.push([e.pts[i - 1], e.pts[i], Math.abs(e.pts[i][0] - e.pts[i - 1][0]) + Math.abs(e.pts[i][1] - e.pts[i - 1][1])]);
+      segs.sort(function (a, b) { return b[2] - a[2]; });
+      function at(g, t, side) { return [Math.max(2, Math.round(g[0][0] + (g[1][0] - g[0][0]) * t - w / 2 + side * (w / 2 + 6))), Math.round(g[0][1] + (g[1][1] - g[0][1]) * t - h / 2)]; }
+      var spot = null;
+      [0, 1, -1].some(function (side) { return segs.some(function (g) { return ALONG.some(function (t) { var p = at(g, t, side); if (p[1] < 0 || !free(p[0], p[1], w, h)) return false; spot = p; return true; }); }); });
+      if (!spot) spot = at(segs[0], 0.5, 0);
+      taken.push([spot[0], spot[1], spot[0] + w, spot[1] + h]);
+      return ls.map(function (l, k) { return { s: l, x: Math.round(spot[0] + (w - ws[k]) / 2), y: spot[1] + k * LH, w: ws[k] }; });
+    });
+    return lay.labels;
   }
 
   /* clean horizontal page cuts for tall diagrams (> edge px), never slicing a box in half */
@@ -695,7 +634,7 @@
     return cuts;
   }
 
-  /* build one page scene for a slice [y0, y1] of a tall diagram; when total === 1 returns scene(ir, o) */
+  /* the marks of a layout from y0 to y1: the whole picture (scene), or one page of a tall one */
   function pageScene(lay, b, C, edge, M, sw, slice, idx, total) {
     var cap = (W.MeridianRender && W.MeridianRender.maxOps) || 1024;
     var y0 = slice.y0, y1 = slice.y1, footH = total > 1 ? 26 : 0;
@@ -736,10 +675,7 @@
         if (g.y >= y0 && g.y <= y1) rect(g.x, g.y, g.w, 1, gc);
         if (g.y + g.h - 1 >= y0 && g.y + g.h - 1 <= y1) rect(g.x, g.y + g.h - 1, g.w, 1, gc);
         rect(g.x, g.y, 1, g.h, gc); rect(g.x + g.w - 1, g.y, 1, g.h, gc);
-        if (g.y >= y0 && g.y <= y1) {
-          if (nice) rect(g.x + 1, g.y + 1, g.w - 2, (g.titleH || 26) - 2, "panel");
-          words(g.x + 10, g.y + 6, g.title, F, "text");
-        }
+        if (nice && g.y >= y0 && g.y <= y1) rect(g.x + 1, g.y + 1, g.w - 2, (g.titleH || 26) - 2, "panel");
       });
       (lay.frames || []).forEach(function (f) { seg([f.x, f.y], [f.x + f.w, f.y], "line", true); });
       (lay.lifelines || []).forEach(function (l) { if (nice) seg([l.x, l.y1], [l.x, l.y2], "line", true); });
@@ -752,6 +688,8 @@
           ops.push({ op: "poly", pts: head(q).map(function (p) { return [M + p[0] * s, M + (p[1] - y0) * s]; }), fill: C[tone] });
         });
       });
+      /* a group's title over the arrows that pass it */
+      (lay.groups || []).forEach(function (g) { if (g.y < y0 || g.y > y1) return; if (nice) rect(g.x + 6, g.y + 4, Math.min(g.w - 12, textW(g.title, F) + 8), LH + 2, "panel"); words(g.x + 10, g.y + 6, g.title, F, "text"); });
       (lay.notes || []).forEach(function (t) { if (t.y + t.h < y0 || t.y > y1) return; if (nice) rect(t.x, t.y, t.w, t.h, "line"); rect(t.x + 1, t.y + 1, t.w - 2, t.h - 2, "panel"); });
       lay.nodes.forEach(function (nd) {
         if (nd.y + nd.h < y0 || nd.y > y1) return;
@@ -772,7 +710,7 @@
         ls.forEach(function (l) { words(nd.x + (nd.band ? 12 : 8), y, l.s, l.size || F, l.tone); y += l.lh || LH; });
       });
       (lay.words || []).forEach(function (t) { words(t.x, t.y, t.s, t.size, t.tone); });
-      lay.edges.forEach(function (e) { if (e.label) labelAt(e, lay.groups).forEach(function (l) { if (l.y + LH < y0 || l.y > y1) return; if (nice) rect(l.x - 3, l.y - 1, l.w + 6, LH, "bg"); words(l.x, l.y, l.s, F, "muted"); }); });
+      labelsOf(lay).forEach(function (ls) { ls.forEach(function (l) { if (l.y + LH < y0 || l.y > y1) return; if (nice) rect(l.x - 3, l.y - 1, l.w + 6, LH, "bg"); words(l.x, l.y, l.s, F, "muted"); }); });
       if (total > 1) {
         var pw = Math.min(edge, Math.ceil(b.w * s) + 2 * M);
         var ph = Math.min(edge, Math.ceil((y1 - y0) * s) + 2 * M + footH);
@@ -1259,7 +1197,7 @@
     (lay.notes || []).forEach(function (t) { h += '<rect class="mdg-nb" x="' + d1(t.x) + '" y="' + d1(t.y) + '" width="' + d1(t.w) + '" height="' + d1(t.h) + '" rx="4"/>'; });
     h = '<svg class="mdg-es" aria-hidden="true" width="' + Math.ceil(b.w + 8) + '" height="' + Math.ceil(b.h + 8) + '">' + h + "</svg>";
     (lay.groups || []).forEach(function (g) { h += '<span class="mdg-grpt" style="left:' + d1(g.x + 8) + "px;top:" + d1(g.y + 4) + 'px">' + esc(g.title) + "</span>"; });
-    lay.edges.forEach(function (e) { if (e.label) labelAt(e, lay.groups).forEach(function (l) { h += '<span class="mdg-w bg" style="left:' + (l.x - 3) + "px;top:" + l.y + 'px">' + esc(l.s) + "</span>"; }); });
+    labelsOf(lay).forEach(function (ls) { ls.forEach(function (l) { h += '<span class="mdg-w bg" style="left:' + (l.x - 3) + "px;top:" + l.y + 'px">' + esc(l.s) + "</span>"; }); });
     (lay.words || []).forEach(function (t) { h += '<span class="mdg-w' + (t.tone === "accent" ? " t-accent" : "") + (t.on ? "" : " bg2") + '" style="left:' + t.x + "px;top:" + t.y + 'px">' + esc(t.s) + "</span>"; });
     /* the family's one light runs down a path while the work is on it */
     lay.edges.forEach(function (e) {
@@ -1363,20 +1301,16 @@
     if (!W.MeridianShareOut || typeof W.MeridianShareOut.file !== "function") return "Sharing works in the app, through Android's share sheet.";
     var name = String((ir && ir.title) || "diagram").slice(0, 60);   /* ShareOut makes it a plain file name */
     if (as === "text") { var t = text(ir); return t ? String(W.MeridianShareOut.text(name, t)) : "Nothing to share."; }
-    var last = "ok", sent = 0;
+    /* a tall diagram is several pages; they go out together, in one share sheet */
+    var parts = [], none = "", svg = as === "svg", type = svg ? "image/svg+xml" : "image/png";
     var r = paintPages(ir, { scale: 2 }, function (pic, idx, total) {
-      var suffix = total > 1 ? " (" + (idx + 1) + " of " + total + ")" : "";
-      if (as === "svg") {
-        if (!pic.svg) { last = "This diagram has no SVG."; return false; }
-        last = String(W.MeridianShareOut.file(name + suffix + ".svg", "image/svg+xml", b64(pic.svg)));
-      } else {
-        if (!pic.png) { last = "The picture could not be drawn."; return false; }
-        last = String(W.MeridianShareOut.file(name + suffix + ".png", "image/png", String(pic.png).replace(/^data:[^,]*,/, "")));
-      }
-      sent++;
+      if (!(svg ? pic.svg : pic.png)) { none = svg ? "This diagram has no SVG." : "The picture could not be drawn."; return false; }
+      parts.push({ name: name + (total > 1 ? " " + (idx + 1) + " of " + total : "") + (svg ? ".svg" : ".png"), b64: svg ? b64(pic.svg) : String(pic.png).replace(/^data:[^,]*,/, "") });
     });
-    if (!r || !r.ok) return (r && r.why) || "The picture could not be drawn.";
-    return sent ? last : "The picture could not be drawn.";
+    if (!r || !r.ok || none || !parts.length) return none || r && r.why || "The picture could not be drawn.";
+    if (parts.length === 1) return String(W.MeridianShareOut.file(parts[0].name, type, parts[0].b64));
+    if (typeof W.MeridianShareOut.files !== "function") return "This diagram has " + parts.length + " pages. Update this app to share them together.";
+    return String(W.MeridianShareOut.files(name, type, JSON.stringify(parts)));
   }
   function copyText(t) {
     var P = W.MeridianPhone, N = W.NC;
