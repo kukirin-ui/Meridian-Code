@@ -502,7 +502,11 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var outOfTime = "the models' " + Math.round(CASE_MS / 60000) + " minutes for this case ran out";
     /* 3.0.00: the owner's opt-in training trace gets the Sandbox's verdict for each model attempt (meridian-trace.js) */
     var trace = function (fx, v, by) { try { if (!c.benchmark && W.MeridianTrace && fx && fx.trace) W.MeridianTrace.record(c, fx, v, by, why(fx, v)); } catch (e) { } };
+    /* every verdict on a model's patch also teaches how to ask this model (MeridianDiag.fix.modelIntelligence.wayOutcome) */
     var tryOne = function (fx, by, view) {
+      return runOne(fx, by, view).then(function (v) { try { W.MeridianDiag.fix.modelIntelligence.wayOutcome(fx, v); } catch (e) { /* no model part here: templates only */ } return v; });
+    };
+    var runOne = function (fx, by, view) {
       fx = fx || {};
       fx.by = by; if (fx.cards && fx.cards.length) c.cards = fx.cards;   /* cards go into proven/<id>/case.json for MeridianRouter.recheck */
       emit("fix", { n: n, id: c.id, changed: !!fx.changed, note: fx.note, slice: fx.slice, model: fx.model, by: by });

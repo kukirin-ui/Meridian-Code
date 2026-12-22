@@ -178,6 +178,24 @@
   }
   MeridianEngines.answer("knowledge", "outcome", outcome);
 
+  /* ---------- knowledge.choose: settings that tune themselves ----------
+     No temperature, and neither a fresh try nor a repair of the last one, is best for every model (measured on local 4-bit
+     models too: arXiv 2611.00707; 2401.07994), so the order is learned here, on this phone, per model, from what really
+     passed. Until LEARN results are in, the given order stands; then Core samples it (Thompson, kernel/bandit): what passed
+     more often comes first more often, and the others still get a turn now and then. */
+  var LEARN = 6;
+  function choose(input) {
+    var what = String(input.what || ""), opts = (input.options || []).map(String), ctx = String(input.ctx || "").slice(0, 64);
+    if (!what || !opts.length) throw new Error("choose needs what and options");
+    var rk = W.MeridianMind.rank(opts.map(function (o) { return what + ":" + o; }), ctx, [1, 1]), n = 0, rows = {};
+    (rk || []).forEach(function (r) { n += Number(r.n) || 0; rows[String(r.action).slice(what.length + 1)] = { n: Number(r.n) || 0, mean: Number(r.mean) || 0 }; });
+    if (n < LEARN) return { verdict: "defaults", order: opts, results: n, rows: rows, evidence: n + " of " + LEARN + " results with this model" };
+    var order = rk.map(function (r) { return String(r.action).slice(what.length + 1); }).filter(function (o) { return opts.indexOf(o) >= 0; });
+    opts.forEach(function (o) { if (order.indexOf(o) < 0) order.push(o); });
+    return { verdict: "learned", order: order, results: n, rows: rows, evidence: n + " results with this model" };
+  }
+  MeridianEngines.answer("knowledge", "choose", choose);
+
   W.MeridianMind = {
     available: function () { return !!D() && ask("stats").ok === true; },
     mirror: mirror,

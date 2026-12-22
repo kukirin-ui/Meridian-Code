@@ -900,13 +900,33 @@
       ctx.p.think_grammar = grammarFor(c.lang, mode, targets(ctx), true);
       if (o.deadline) ctx.p.deadline = o.deadline;
       ctx.p.maxTokens = Math.max(512, W.MeridianJobs && W.MeridianJobs.cap ? W.MeridianJobs.cap(lines * 12 + 300) : Math.min(65536, lines * 12 + 300));   /* up to the family ceiling (meridian-jobs.js); fitModelContext still keeps it inside the model's context */
-      if (o.minimal) ctx.p.user += "\n\nChange as little as possible: the bug is almost always one line or one expression (an operator, a comparison, a number, a name, the order of arguments). Leave every other line exactly as it is.";
+      /* the same request without what was tried: a fresh try. Which of the two finds the fix depends on the model */
+      if (history.length) ctx.fresh = prompt(c, files, sl, readingOf(c), kn.text, { mode: mode, regions: regs, ok: ok, role: role, goal: o.goal || GOALS[role], history: [], lessons: [], debug: o.debug }).user + top3txt;
+      if (o.minimal) ctx.minimal = "\n\nChange as little as possible: the bug is almost always one line or one expression (an operator, a comparison, a number, a name, the order of arguments). Leave every other line exactly as it is.";
+      if (ctx.minimal) { ctx.p.user += ctx.minimal; if (ctx.fresh) ctx.fresh += ctx.minimal; }
+      ctx.model = modelKey(role, "").slice(0, 64); ctx.learn = !c.benchmark;
       /* cards: [{ id, version, src }] of the router cards the model got; AutoFeed keeps them in case.json and the library card */
       return ctx;
     });
   }
   /* the files or regions the reply may name: paths (whole) or the numbered regions */
   function targets(ctx) { return ctx.mode === "whole" ? ctx.files.filter(function (f) { return ctx.ok(f.path); }).map(function (f) { return f.path; }) : ctx.regs; }
+  /* the ways to ask for a patch: a temperature, and with what was tried before in the request ("again") or without it ("fresh") */
+  function ways(ctx) { var l = TEMPS.map(function (t) { return t + " again"; }); return ctx.fresh ? l.concat(TEMPS.map(function (t) { return t + " fresh"; })) : l; }
+  /* their order: learned on this phone for this model (knowledge.choose); a benchmark always asks the same way */
+  function order(ctx) {
+    var d = ways(ctx); if (!ctx.learn) return Promise.resolve(d);
+    return MeridianEngines.ask("knowledge", "choose", { what: "patch", options: d, ctx: ctx.model }, { from: "fixer" }).then(function (r) { return r.output ? r.output.order : d; });
+  }
+  /* the Sandbox's verdict on a patch goes back to the way that asked for it; no verdict (an error, no answer in time) says nothing */
+  function wayOutcome(fx, v) {
+    if (!fx || !fx.way || !v || v.error || /in time|timeout|stopped before it finished/i.test(String(fx.note || ""))) return;
+    MeridianEngines.ask("knowledge", "outcome", { action: "patch:" + fx.way, ctx: fx.wayModel, reward: v.pass === true ? 1 : 0, evidence: "the Sandbox ran it" }, { from: "fixer" });
+  }
+  function sampleWay(ctx, way, more) {
+    var x = way.split(" "), at = Object.assign({}, ctx, x[1] === "fresh" && ctx.fresh ? { p: Object.assign({}, ctx.p, { user: ctx.fresh }) } : {});
+    return sample(at, Math.min(1.2, Number(x[0]) + (more || 0))).then(function (r) { if (ctx.learn && !more) { r.way = way; r.wayModel = ctx.model; } return r; });
+  }
   /* one reply at one temperature, applied to a fresh copy of the files */
   function sample(ctx, temp) {
     var files = ctx.files.map(function (f) { return { path: f.path, L: f.L.slice() }; });
@@ -991,11 +1011,11 @@
     return prepare(c, o).then(function (ctx) {
       if (ctx.done) return [ctx.done];
       var list = [], seen = {};
+      return order(ctx).then(function (way) {
       function next(k) {
         if (k >= n) return list;
-        var t = Math.min(1.2, TEMPS[k % TEMPS.length] + 0.15 * Math.floor(k / TEMPS.length));
-        return sample(ctx, t).then(function (r) {
-          candNote(st, k, t, r);
+        return sampleWay(ctx, way[k % way.length], 0.15 * Math.floor(k / way.length)).then(function (r) {
+          candNote(st, k, r.temperature, r);
           if (r.key && seen[r.key]) return next(k + 1);
           if (r.key) seen[r.key] = 1;
           if (r.changed && o.maxLines && changedLines(ctx, r) > o.maxLines) return next(k + 1);   /* a rewrite, not a fix */
@@ -1005,6 +1025,7 @@
         });
       }
       return next(0);
+      });
     });
   }
   function fixCase(c, o) {
@@ -1014,8 +1035,12 @@
       var first = Object.assign({}, list.filter(function (x) { return x.changed; })[0] || list[0]);
       first.candidates = list; return first;
     });
-    var t = TEMPS[Math.max(0, Math.min(TEMPS.length - 1, Math.round(Number(o.sample)) || 0))];
-    return tracked(c, function (st) { return prepare(c, o).then(function (ctx) { return ctx.done || sample(ctx, t).then(function (r) { candNote(st, 0, t, r); return r; }); }); });
+    return tracked(c, function (st) { return prepare(c, o).then(function (ctx) {
+      if (ctx.done) return ctx.done;
+      /* a caller that names its sample gets that temperature; else the way that worked best with this model */
+      return (o.sample != null ? Promise.resolve([TEMPS[Math.max(0, Math.min(TEMPS.length - 1, Math.round(Number(o.sample)) || 0))] + " again"]) : order(ctx))
+        .then(function (way) { return sampleWay(ctx, way[0]); }).then(function (r) { candNote(st, 0, r.temperature, r); return r; });
+    }); });
   }
 
   D.fixCase = fixCase;
@@ -1023,7 +1048,7 @@
   D.fix = { setModel: setModel, slice: function (c) { var f = (c.files || []).map(function (x) { return { path: String(x.path), L: String(x.broken || "").split("\n") }; }); return makeSlice(c, f); },
             parse: function (raw, ctx) { return parseReply(raw, ctx); }, prepare: function (c, o) { return prepare(c, o || {}); }, prompt: prompt, grammar: grammarFor, temps: TEMPS.slice(),
             roles: roles, seatsWhy: seatsWhy, line: line, lineDone: lineDone, ask: ask, coreWait: coreWait, coreNeed: CORE_NEED,
-            modelIntelligence: { recommend: recommendModels, complexity: taskComplexity, calibration: calibration, recordOutcome: recordModelOutcome,
+            modelIntelligence: { recommend: recommendModels, complexity: taskComplexity, calibration: calibration, recordOutcome: recordModelOutcome, wayOutcome: wayOutcome,
               contextBudget: function (p, role) { var e = roleEngine(role || "fixer"); return fitModelContext(p || {}, e, role || "fixer"); } },
             /* file:line places an error names, innermost first for a Python traceback; files: [{ path }] */
             locate: function (text, files) { return locations(String(text || ""), (files || []).map(function (f) { return { path: String(f.path) }; })); } };

@@ -8,7 +8,9 @@ const M = require("../web/meridian-mbd.js");
 const g = JSON.parse(fs.readFileSync(path.join(__dirname, "golden-mbd.json"), "utf8"));
 let fails = 0;
 function fail(at, msg) { if (fails < 20) console.log("FAIL " + at + ": " + msg); fails++; }
-/* the golden's keys decide; a key the old code left out must be null/undefined here; numbers exactly */
+/* the golden's keys decide; a key the old code left out must be null/undefined here; numbers to
+   12 digits: a phone's processor rounds Math.log's last digit another way than the computer that recorded them */
+const near = (a, b) => a === b || Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(a), Math.abs(b));
 function same(at, want, got) {
   if (want && typeof want === "object" && !Array.isArray(want)) {
     if (!got || typeof got !== "object" || Array.isArray(got)) return fail(at, "want an object, got " + JSON.stringify(got));
@@ -19,7 +21,7 @@ function same(at, want, got) {
     if (want.length !== got.length) return fail(at, "want " + want.length + " items, got " + got.length + " " + JSON.stringify(got).slice(0, 300));
     for (let i = 0; i < want.length; i++) same(at + "[" + i + "]", want[i], got[i]);
   } else if (typeof want === "number") {
-    if (typeof got !== "number" || got !== want) fail(at, "want " + want + ", got " + got);
+    if (typeof got !== "number" || !near(want, got)) fail(at, "want " + want + ", got " + got);
   } else if (want !== got && !(want == null && got == null)) fail(at, "want " + JSON.stringify(want) + ", got " + JSON.stringify(got));
 }
 const truthy = (v) => !!v;

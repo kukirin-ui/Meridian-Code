@@ -1500,6 +1500,14 @@ if __name__ == "__main__":
         return W.MeridianEngines.ask("knowledge", "find", { q: task, modelB: 8, app: "parallel", career: 3 }, { from: "coder" }).then(function (r) { return r.output ? r.output.text : ""; });
       },
       /* the same two paths Media and the Fixer use: an outcome for Core's learning, and a learned card */
+      /* the order to try settings in, learned for this model on this phone; the defaults without Core */
+      choose: function (what, options, ctx) { return W.MeridianEngines.ask("knowledge", "choose", { what: what, options: options, ctx: ctx }, { from: "coder" }).then(function (r) { return r.output; }); },
+      /* the model the agent job runs on, by its engine record; another port by its number */
+      modelName: function (route) {
+        var e = null; try { e = W.MeridianBus && W.MeridianBus.read("prm.engine"); } catch (x) { } e = e && e.data || {};
+        var port = route && Number(route.port), own = Number((/:(\d+)/.exec(String(e.url || "")) || [])[1]);
+        return port && own && port !== own ? "port " + port : String(e.name || (port ? "port " + port : "unknown")).slice(0, 60);
+      },
       outcome: function (o) { W.MeridianEngines.ask("knowledge", "outcome", o, { from: "coder" }); },
       learn: function (card) { try { return W.MeridianLearn && typeof W.MeridianLearn.save === "function" ? W.MeridianLearn.save(card) : null; } catch (e) { return null; } },
       /* the proven fix (wrong -> fixed, its test) on the shelf the Fixer, Code on request and the feed use: Core's Library,
@@ -1602,7 +1610,7 @@ if __name__ == "__main__":
     }
     function ask(job, body, opts2) {
       var o = opts2 || {}; o.cancel = { now: function () { return stopped; } };
-      return env.ask(job, body, o);
+      return env.ask(job, body, o).then(function (r) { if (job === "agent" && r && r.route) S.route = r.route; return r; });
     }
     /* the answer may be as long as the model's context leaves, at most the family ceiling (a whole file can come back) */
     function answer() { var left = ctxTok - Math.ceil(msgs.reduce(function (n, m) { return n + m.content.length; }, 0) / 3) - 64; return env.answer ? env.answer(Math.max(512, left)) : Math.max(512, left); }
@@ -1941,21 +1949,26 @@ if __name__ == "__main__":
         var tried = (S.tries || []).filter(function (t) { return t.ok === false; }).map(function (t) { return "- " + t.desc; }).join("\n");
         var user = "TASK: " + S.task + "\n\nWHAT FAILS NOW:\n" + tail(failing, 1500) + ((S.ranked || []).length ? "\n\nMOST SUSPECT LINES (Ochiai):\n" + S.ranked.map(function (r) { return r.at + "  " + r.code; }).join("\n") : "")
           + "\n\nCODE:\n" + code + (tried ? "\n\nALREADY TRIED, DID NOT WORK:\n" + tried : "");
-        var temps = [0.2, 0.7, 1.0, 0.4, 0.85].slice(0, k), seen = {}, list = [];
+        /* which temperatures: these, until it is known what passes with this model */
+        var TRY = ["0.2", "0.7", "1", "0.4", "0.85"], seen = {}, list = [], who = env.modelName ? "coder|" + env.modelName(S.route) : "coder";
+        var tell = function (tp, pass) { if (env.outcome && env.choose) env.outcome({ action: "patch:" + tp, ctx: who, reward: pass ? 1 : 0, evidence: "the run judged it" }); };
         phase("patches"); changed();
-        var asks = Promise.resolve();
-        temps.forEach(function (tp) {
-          asks = asks.then(function () {
+        var asks = (env.choose ? env.choose("patch", TRY, who) : Promise.resolve(null)).then(function (c) {
+          if (c && c.verdict === "learned") say("patches", "Temperatures in the order that worked with this model: " + c.order.slice(0, k).join(", "), c.evidence, true);
+          return (c && c.order || TRY).slice(0, k);
+        });
+        asks = asks.then(function (temps) { return temps.reduce(function (asks, tp) {
+          return asks.then(function () {
             if (stopped) return;
-            return ask("agent", { messages: [{ role: "system", content: PATCH_RULES }, { role: "user", content: user }], temperature: tp, max_tokens: Math.min(4096, answer()) }, { timeoutMs: opts.timeoutMs }).then(function (r) {
+            return ask("agent", { messages: [{ role: "system", content: PATCH_RULES }, { role: "user", content: user }], temperature: Number(tp), max_tokens: Math.min(4096, answer()) }, { timeoutMs: opts.timeoutMs }).then(function (r) {
               var bl = r.ok ? parsePatch(r.text).filter(function (b) { return !isJudge(b.path); }) : [];
-              if (!bl.length) return;
+              if (!bl.length) { if (r.ok) tell(tp, false); return; }
               var key = patchKey(bl);
-              if (seen[key]) { seen[key].votes++; return; }
-              seen[key] = { blocks: bl, votes: 1, size: bl.reduce(function (n, b) { return n + b.search.length + b.replace.length; }, 0) }; list.push(seen[key]);
+              if (seen[key]) { seen[key].votes++; seen[key].by.push(tp); return; }
+              seen[key] = { blocks: bl, votes: 1, by: [tp], size: bl.reduce(function (n, b) { return n + b.search.length + b.replace.length; }, 0) }; list.push(seen[key]);
             });
           });
-        });
+        }, Promise.resolve()); });
         return asks.then(function () {
           if (!list.length || stopped) { if (!stopped) say("patches", "The model wrote no usable patch", "", false); return { ctx: ctx }; }
           list.sort(function (x, y) { return y.votes - x.votes || x.size - y.size; });
@@ -1972,6 +1985,7 @@ if __name__ == "__main__":
               c.blocks.forEach(function (b) { w = w.then(function (go) { if (!go) return false; return op("edit", { path: b.path, search: b.search, replace: b.replace, turn: turn }).then(function (r) { if (r.ok) wrote.push(r); else t.why = "not applied: " + r.why; return !!r.ok; }); }); });
               return w.then(function (all) { return all ? judge() : { ok: false, why: t.why }; }).then(function (v) {
                 t.ok = !!v.ok; if (!v.ok) t.why = v.why || t.why; changed();
+                c.by.forEach(function (tp) { tell(tp, v.ok); });
                 if (v.ok) {
                   win = c; S.turns.push({ turn: turn, path: wrote.map(function (x) { return x.path; }).join(", ") });
                   wrote.forEach(function (x) { S.changed[x.path] = (S.changed[x.path] || "") + x.diff; });

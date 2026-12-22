@@ -1,4 +1,4 @@
-/* knowledge.outcome (library/mind): a finished job tells once how it ended, under the app's own name; what Core cannot take
+/* knowledge.outcome and knowledge.choose (library/mind): a finished job tells once how it ended, under the app's own name; what Core cannot take
    now waits and goes later; what Core refuses is an error.   node library/mind/test/outcometest.js */
 "use strict";
 const K = require("../../../tools/check/testkit.js");
@@ -25,6 +25,18 @@ const tell = async (o) => { await a.run(`MeridianEngines.ask("knowledge", "outco
   ok(r.verdict === "kept" && r.output.waiting === 0 && J("TOLD").map((o) => o.action).join() === "coder:run,c,a,b", "the next one takes the waiting ones along, each once", J("TOLD"));
   r = await tell({ action: "d" });
   ok(r.state === "failed" && /reward/.test(r.why), "what Core refuses is an error, not a queue", r);
+  /* knowledge.choose: the defaults until 6 results are in, then Core's order; an option Core does not name stays at the end */
+  const choose = async (o) => { await a.run(`MeridianEngines.ask("knowledge", "choose", ${JSON.stringify(o)}).then(function (r) { R = r; })`); return J("R"); };
+  a.run('RANK = []; ASKED = null; var old = MeridianData.mind; MeridianData.mind = function (op, js) { if (op !== "rank") return old(op, js); ASKED = JSON.parse(js); return JSON.stringify({ ok: true, ranked: RANK }); };');
+  const q = { what: "patch", options: ["0.2", "0.7", "1"], ctx: "coder|m" };
+  a.run('RANK = [{ action: "patch:1", n: 3, mean: 0.6 }, { action: "patch:0.2", n: 2, mean: 0.2 }, { action: "patch:0.7", n: 0, mean: 0.5 }];');
+  r = await choose(q);
+  ok(r.verdict === "defaults" && r.output.order.join() === "0.2,0.7,1" && /5 of 6 results/.test(r.evidence), "5 results: still the given order, and it says why", r);
+  ok(J("ASKED").actions.join() === "patch:0.2,patch:0.7,patch:1" && J("ASKED").ctx === "coder|m", "Core is asked for this model's results only", J("ASKED"));
+  a.run('RANK[0].n = 4; RANK.pop();'); r = await choose(q);
+  ok(r.verdict === "learned" && r.output.order.join() === "1,0.2,0.7", "6 results: Core's order, and nothing is lost", r);
+  a.run("MeridianData.mind = function () { return ''; };"); r = await choose(q);
+  ok(r.verdict === "defaults" && r.output.order.join() === "0.2,0.7,1", "without Core: the given order", r);
   /* nobody names a learner or goes to Core's outcome by itself; what waits for Core's answer (repro, recipes) is listed in engines-baseline.txt */
   const fs = require("fs"), direct = ["meridian-coder.js", "meridian-media.js", "meridian-codegen.js", "meridian-labs-knowledge.js", "model-lab.js", "cognitive.js", "meridian-library.js"].filter((f) => /MeridianMind\.outcome\(|learner:/.test(fs.readFileSync(K.web(f), "utf8")));
   ok(!direct.length, "the parts that report a job ask knowledge.outcome", direct);

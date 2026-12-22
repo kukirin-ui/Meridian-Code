@@ -310,15 +310,16 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
         text: "--- LEARNED CARD " + c.id + " (unreviewed, evidence " + (c.grade || "UNFILLED") + ") ---\n" + (c.title || "") + "\nIntent: " + (c.intent || "") + "\nMethod:\n" + (c.method || "") };
     });
   }
-  /* recipes from the pack (meridian-knowledge.js) with its own forModel thresholds: a wrong recipe misleads more than none */
-  function recipesFor(q, kinds, k) {
-    var K = MeridianKnowledge; if (!K || !K.search) return [];
-    var hits = []; try { hits = K.search(q, { kinds: kinds, k: k, minScore: 14, minCover: 0.55 }) || []; } catch (e) { hits = []; }
-    return hits.map(function (h) {
-      var c = h.card;
-      return { id: c.id, title: c.title, version: fnv(c.body), src: "recipe", rel: h.cover || 0,
+  /* recipes from the pack: the Knowledge engine finds them, by words and by meaning, as strict as for every model (a wrong
+     recipe misleads more than none) */
+  function recipesFor(q, methods, k) {
+    var K = MeridianKnowledge;
+    return MeridianEngines.ask("knowledge", "find", { q: q.slice(0, 2000), task: true, room: "small", methods: methods, learned: false }, { from: "router", seconds: 2 }).then(function (r) {
+      return r.output ? r.output.cards.slice(0, k).map(function (x) { return K.card(x.id); }).filter(Boolean) : [];
+    }).then(function (cards) { return cards.map(function (c) {
+      return { id: c.id, title: c.title, version: fnv(c.body), src: "recipe", rel: 1,
         text: "--- RECIPE " + c.id + " [" + (K.label ? K.label(c) : c.status) + "] ---\n" + (K.compact ? K.compact(c, 2000) : String(c.body).slice(0, 2000)) };
-    });
+    }); });
   }
   function skillEntry(hit, why) {
     var e = hit.e;
@@ -390,7 +391,7 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
           if (!h) why.push("no skill card for " + (LANG_NAME[lang] || lang || "this language") + " above the bar");
           return h ? skillEntry(h, why) : null;
         });
-      }).then(function (s) { if (s) picked.skills = Array.isArray(s) ? s : [s]; picked.recipes = recipesFor(err, ["fix", "method"], 1); });
+      }).then(function (s) { if (s) picked.skills = Array.isArray(s) ? s : [s]; return recipesFor(err, true, 1); }).then(function (l) { picked.recipes = l; });
     } else if (kind === "code") {
       /* one focused contract per part: the part's own topic, or the language card when nothing fits better */
       var part = o.part || {}, q = terms([task, part.what || "", part.path || ""].join(" ")), lc = LANG_CARD[lang];
@@ -406,8 +407,10 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
       }).then(function (s) { if (s) picked.skills = [s]; });
     } else if (kind === "plan") {
       steps = provenFor(String(task || ""), ctx, "plan").then(function (p) {
-        picked.proven = p; picked.recipes = recipesFor(String(task || ""), ["fix"], 2);
-        why.push(p.length + " proven card(s), " + picked.recipes.length + " recipe(s) above the bar");
+        picked.proven = p; return recipesFor(String(task || ""), false, 2);
+      }).then(function (l) {
+        picked.recipes = l;
+        why.push(picked.proven.length + " proven card(s), " + picked.recipes.length + " recipe(s) above the bar");
       });
     } else {
       var qc = terms(task), ids = idsIn(task);

@@ -131,6 +131,7 @@
   if (W.MeridianEngines) return;
   var ASKS = {
     "knowledge.find": ["library/pack", "what the library knows about a question, sized for the model that gets it: { q, modelB, room, app, career }", 10],
+    "knowledge.choose": ["library/mind", "the order to try settings in, by what passed before with this model: { what, options, ctx }; each try is told as an outcome { action: what + \":\" + option, ctx, reward }", 5],
     "knowledge.outcome": ["library/mind", "how a job ended, told once when it ended: { kind, reward, evidence, ... } (Core's learning)", 10]
   };
   var fns = {}, live = {}, seq = 0;

@@ -10,7 +10,7 @@ changes a project folder in Termux the way a coding agent does.
 
 1. Gather, no model: the project's notes file (MERIDIAN.md, else AGENTS.md or CLAUDE.md) and its "Check: <command>"
    line, a map of the source files with their definitions, the files the task's words point at, Core's knowledge cards
-   for the task (MeridianKnowledge.forModelAsync), and the check's result before anything changes.
+   for the task (knowledge.find), and the check's result before anything changes.
 1b. Reproduce: before anything changes, a program that shows the problem. A check that fails at the start is that
    program already. Else the model writes meridian_repro.<ext> in the project folder (Python, JavaScript, shell, Ruby,
    Lua by its extension; any other language with a RUN line); it runs and must fail now, and fail for the problem, not
@@ -23,7 +23,8 @@ changes a project folder in Termux the way a coding agent does.
    "repair": Core's templates and the Rust rules mined from proven cards; the page's copy without Core) offers rewrites
    of the suspect files. One Allow for the batch; each is written, judged by the reproduction and the check, and put
    back unless both pass. One that passes ends the run with no model edit; none passing, the model hears what was tried.
-1d. Patches: still failing, the model writes 3 patches at once (no tools; temperatures 0.2, 0.7, 1.0) from the task,
+1d. Patches: still failing, the model writes 3 patches at once (no tools; temperatures 0.2, 0.7, 1.0 until 6 results
+   are in for this model, then the three knowledge.choose puts first) from the task,
    the failing output, the ranked lines and the suspect code. A patch to a test or the reproduction is dropped; the
    same patch written twice (spacing aside) is one candidate that counts more; most votes, then the smallest, go first.
    One Allow; each is applied, judged by the reproduction and the check, put back unless both pass. One that passes

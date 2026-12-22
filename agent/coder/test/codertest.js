@@ -409,6 +409,15 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   ok(st.status === "done" && /a patch the model wrote, chosen by the reproduction and the check \(written 2 times\)/.test(st.note) && fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a + b"), "the patch written twice (spacing aside) goes first and passes: the run ends", st.note);
   ok(st.patches.length === 2 && st.patches[0].votes === 2 && st.patches[0].ok === true && st.patches[1].ok === null && !e.asked.some((a) => /^You plan coding work/.test(a.body.messages[0].content)), "the one that lost the vote is never run; no plan, no agent loop", st.patches);
   ok(e.asked.filter((a) => /^You fix code/.test(a.body.messages[0].content)).map((a) => a.body.temperature).join() === "0.2,0.7,1" && /MOST SUSPECT LINES \(Ochiai\):\ncalc\.py:2/.test(e.asked.filter((a) => /^You fix code/.test(a.body.messages[0].content))[0].body.messages[1].content), "three samples at three temperatures, each told the ranked lines and the code");
+  {
+    /* which temperatures are tried is learned for the model that answers */
+    fresh(); const e2 = env([], { patches: [BADP, GOODP, "I cannot"] }), told = [];
+    e2.modelName = () => "Qwen3.5-4B"; e2.choose = (what, opts, ctx) => { told.push(what + " " + ctx); return Promise.resolve({ verdict: "learned", order: ["0.85", "0.2", "1", "0.7", "0.4"], evidence: "9 results" }); };
+    const out = e2.outcome; e2.outcome = (o) => { if (/^patch:/.test(o.action)) told.push(o.action + "=" + o.reward); else out(o); };
+    const s2 = C.session({ root: ROOT, task: "fix add", mode: "all", learned: false }, e2), st2 = await s2.start();
+    ok(st2.status === "done" && e2.asked.filter((a) => /^You fix code/.test(a.body.messages[0].content)).map((a) => a.body.temperature).join() === "0.85,0.2,1", "the learned order decides the three temperatures", st2.note);
+    ok(told[0] === "patch coder|Qwen3.5-4B" && told.slice(1).sort().join() === "patch:0.2=1,patch:0.85=0,patch:1=0", "each patch the run judged teaches its temperature, a reply without a patch too", told);
+  }
   ok(e.learned.length === 1 && st.turns.length === 1, "it is a proven card and one undoable change");
 
   fresh();

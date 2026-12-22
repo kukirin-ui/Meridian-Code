@@ -60,6 +60,20 @@ const caseOf = (code, expect) => SB.run({ files: [{ path: "main.py", text: code 
   ok(/print\(1 \+ 5\)/.test(asked[0].user), "Core's lessons go into the prompt");
   ok(steps.some(s => /does not build/.test(s || "")), "a program that does not parse skips the debugger");
   ok(/^templates ✗ · debugger [^·]+ · 1 /.test(r2.fix.steps || ""), "only seat 1 is set: templates, debugger, then seat 1 and nothing for 2 or 3", r2.fix.steps);
+  /* 5. how to ask is learned per model: with the failed attempts in the request or without them, at which temperature */
+  const told = [], chosen = [], E = globalThis.MeridianEngines;
+  E.answer("knowledge", "outcome", o => { told.push(o); return { verdict: "kept" }; });
+  E.answer("knowledge", "choose", o => { chosen.push(o); return { verdict: "learned", order: ["0.9 fresh", "0.2 again"].concat(o.options.filter(x => x !== "0.9 fresh" && x !== "0.2 again")) }; });
+  c = await caseOf("print(1 +)\n", "2\n"); asked.length = 0;
+  D.fix.setModel(q => { asked.push(q); return "CAUSE: x\nFILE main.py\n```python\nprint(1 + 7)\n```"; });
+  const hist = [{ by: "line 1", files: [{ path: "main.py", text: "print(1 + 5)\n" }], error: "expected 2, got 6" }];
+  const l5 = await D.fixCandidates(c, 2, { history: hist });
+  ok(chosen[0].what === "patch" && chosen[0].options.join() === "0.2 again,0.6 again,0.9 again,0.2 fresh,0.6 fresh,0.9 fresh" && !!chosen[0].ctx, "the ways and this model's name go to knowledge.choose", chosen[0]);
+  ok(asked[0].temperature === 0.9 && !/print\(1 \+ 5\)/.test(asked[0].user) && asked[1].temperature === 0.2 && /print\(1 \+ 5\)/.test(asked[1].user), "the first way asks afresh, the second with what failed", asked.map(x => x.temperature));
+  D.fix.modelIntelligence.wayOutcome(l5[0], { pass: true }); D.fix.modelIntelligence.wayOutcome(l5[0], { error: "no Sandbox" });
+  ok(told.length === 1 && told[0].action === "patch:0.9 fresh" && told[0].reward === 1 && told[0].ctx === chosen[0].ctx, "the Sandbox's verdict teaches that way; an error teaches nothing", told);
+  chosen.length = 0; c.benchmark = true; await D.fixCandidates(c, 1, { history: hist });
+  ok(!chosen.length && asked[asked.length - 1].temperature === 0.2, "a benchmark always asks the same way");
   D.fix.setModel(null);
 
   /* 5. no model at all: the templates and the debugger still run, and the case is honestly not fixed */

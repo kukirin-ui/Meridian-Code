@@ -126,7 +126,7 @@
   }
   /* ---------- knowledge.find: the one way a question gets the library's knowledge (MeridianEngines, meridian-page.js) ----------
      Chat, Aurora, the Coder, Media, the Fixer, NullCloud and the rescue ask here; none of them searches on its own.
-     input  { q, modelB (billions, 0 = unknown), room ("tiny" | "small" | "full"; else from modelB), app, brief, methods,
+     input  { q, task (true: it is about work for sure, an error for one), modelB (billions, 0 = unknown), room ("tiny" | "small" | "full"; else from modelB), app, brief, methods,
               learned (false = none), career (how many competencies, 0 = none) }
      output { text (what the model gets, "" when nothing fits), note (the NO CARD line, for a question about work only),
               used (ids), cards [{ id, title, status, from: "library" | "learned" | "career" }], verdict "found" | "nothing",
@@ -161,9 +161,9 @@
   function find(input, ctx) {
     var q = String(input.q || "").trim(), b = Number(input.modelB) || 0, room = ROOMS[input.room] ? input.room : b > 0 && b <= SMALL_B ? "small" : "full", R = ROOMS[room];
     if (!q) return { verdict: "nothing", text: "", note: "", used: [], cards: [], evidence: { cards: "words", why: "no question" } };
-    var task = isTask(q), s = Math.min(MEANING_S, ctx.left() - SPARE_S);
+    var task = input.task === true || isTask(q), s = Math.min(MEANING_S, ctx.left() - SPARE_S);
     return (task && s > 0.2 ? near(q, input.app || APP, s, ctx.signal) : Promise.resolve({ hits: null, why: task ? "no time for the search by meaning" : "" })).then(function (v) {
-      var body = optOf({ app: input.app || APP, k: R.k || null, chars: R.chars || null, methods: R.methods && input.methods !== false, brief: input.brief === true });
+      var body = optOf({ app: input.app || APP, k: R.k || null, chars: R.chars || null, methods: input.methods == null ? R.methods : input.methods === true, brief: input.brief === true });
       body.op = v.hits ? "fused" : "formodel"; body.q = q; body.modelB = R.b || b; if (v.hits) body.vector = v.hits;
       var f = answered(packAsk(body)), parts = [], used = [], cards = [], ML = W.MeridianLearn, C = W.MeridianCareer, x;
       if (f.used.length) {
