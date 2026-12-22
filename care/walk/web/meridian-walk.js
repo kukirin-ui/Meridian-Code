@@ -177,6 +177,7 @@
     var l = t.closest && t.closest("label"); if (l && l.contains(el)) return "";
     if (el.labels && [].some.call(el.labels, function (b) { return b.contains(t); })) return "";
     var sh = t.closest && t.closest(SHEET + ",.pw-win"); if (sh && !sh.contains(el)) return "~";   /* a window is open over it: come back when it is shut */
+    var tw = top(); if (tw && !tw.contains(el)) return "~";   /* the dim behind an open window */
     return "covered by " + (t.id ? "#" + t.id : t.tagName.toLowerCase() + (t.className && t.className.split ? "." + String(t.className).split(" ")[0] : ""));
   }
   /* waits until the page is quiet; true when anything at all happened since `from` */
@@ -240,6 +241,12 @@
     return home().then(function () { return path.reduce(function (p, s) { return p.then(function (ok) { if (!ok) return false; var el = find(s); if (!el) return false; return tap(el).then(function () { return true; }); }); }, Promise.resolve(true)); });
   }
   function save() { mark(S); }
+  /* before a control is named, it gets its last try on a page loaded anew: an answer that practice never let end, or a message
+     still on the screen, is this walk's doing and not the control's */
+  function anew(t) {
+    if (t.anew || (S.anew || 0) >= 25) return false;
+    t.anew = 1; S.anew = (S.anew || 0) + 1; S.now = null; S.todo.push(t); save(); W.location.reload(); return true;
+  }
   function step() {
     if (Date.now() - S.at > S.max) return finish(S.todo.length);
     var t = S.todo.pop(); if (!t) return finish(0);
@@ -253,14 +260,14 @@
         if (!t.again) { t.again = 1; S.todo.push(t); return goTo(t.path).then(function () { return "later"; }); }
         return wait(/toast|mst|snack|pill/i.test(cv) ? 4500 : 320).then(function () {   /* a message goes by itself */ if (el.isConnected && shown(el)) { cv = covered(el);
           ["start", "end"].forEach(function (b) { if (cv && cv !== "~") { el.scrollIntoView({ block: b, inline: "center" }); if (!covered(el)) cv = ""; } });   /* what floats at one height lets go of it when the page is scrolled */
-          if (cv && cv !== "~") { fault(t.n, t.at, cv, how); t.named = 1; } } });
+          if (cv && cv !== "~") { if (anew(t)) return new Promise(function () { }); fault(t.n, t.at, cv, how); t.named = 1; } } });
       }).then(function (when) {
         if (when === "later" || !el.isConnected) return;
         S.now = { n: t.n, at: t.at }; S.tapped++; save(); errs = []; var tt = Date.now();
         return tap(el, true).then(function (any) {
           S.now = null; S.slow = Math.max(S.slow || 0, Date.now() - tt);
           if (errs.length) errs.slice(0, 2).forEach(function (m) { fault(t.n, t.at, m, how); });
-          else if (!any && !t.named && el.isConnected && !off(el) && el.type !== "color" && !/^(reset|clear|undo)\b/i.test(t.n)) { if (!t.twice) { t.twice = 1; S.todo.push(t); S.tapped--; return goTo(t.path); } fault(t.n, t.at, "nothing happens", how); }   /* once more from a fresh screen: it may only have said again what it already said */
+          else if (!any && !t.named && el.isConnected && !off(el) && el.type !== "color" && !/^(reset|clear|undo)\b/i.test(t.n)) { if (!t.twice) { t.twice = 1; S.todo.push(t); S.tapped--; return goTo(t.path); } S.tapped--; if (anew(t)) return new Promise(function () { }); S.tapped++; fault(t.n, t.at, "nothing happens", how); }   /* once more from a fresh screen: it may only have said again what it already said */
           look(t.path.concat(t.s)); save();
         });
       });

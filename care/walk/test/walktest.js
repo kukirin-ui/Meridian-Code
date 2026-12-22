@@ -8,26 +8,29 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
 const SRC = fs.readFileSync(K.web("meridian-walk.js"), "utf8");
 
 /* a small page: enough of a document for one flat screen of buttons */
-function page(mark, controls, bridges) {
-  const done = []; let now = 1000;
+function page(mark, controls, bridges, old) {
+  const done = old ? old.done : []; let now = old ? old.Date.now() : 1000;
   class Storage { constructor() { Object.defineProperty(this, "_m", { value: new Map(), enumerable: false }); } getItem(k) { return this._m.has(k) ? this._m.get(k) : null; } setItem(k, v) { this._m.set(k, String(v)); } removeItem(k) { this._m.delete(k); } clear() { this._m.clear(); } key(i) { return [...this._m.keys()][i] ?? null; } get length() { return this._m.size; } }
   const on = {}, listen = (t, f) => { (on[t] = on[t] || []).push(f); }, fire = (t, e) => (on[t] || []).slice().forEach((f) => f(e));
   const watchers = new Set(), changed = (t) => watchers.forEach((o) => o.f([{ target: t, type: "childList" }]));
   let y = 0;
-  const el = (o) => { const e = { nodeType: 1, tagName: "BUTTON", id: o.id || "", className: "", type: "button", isConnected: true, hidden: false, attributes: [], textContent: o.id, parentElement: null, disabled: false, labels: [], top: y += 50,
+  const el = (o) => { const e = { nodeType: 1, tagName: "BUTTON", id: o.id || "", className: o.kind || "", type: "button", isConnected: true, hidden: false, attributes: [], textContent: o.id, parentElement: null, disabled: false, labels: [], top: y += 50,
     getBoundingClientRect() { return { left: 10, right: 110, width: 100, height: 40, top: this.top, bottom: this.top + 40 }; }, getAttribute() { return null; }, hasAttribute() { return false; }, setAttribute() { }, closest() { return null; }, matches() { return false; }, contains(x) { return x === this; }, scrollIntoView() { }, dispatchEvent() { }, querySelector() { return null; }, querySelectorAll() { return []; }, click() { done.push(this.id); if (o.tap) o.tap(w); } }; return e; };
   const els = controls.map(el), html = { nodeType: 1, tagName: "HTML", innerHTML: "", appendChild() { }, matches: () => false, closest: () => null }, veil = { nodeType: 1, id: "veil", tagName: "DIV", className: "", closest: () => null, contains: () => false };
   const doc = { documentElement: html, body: { nodeType: 1, matches: () => false }, activeElement: null, createElement: () => ({ setAttribute() { }, style: {} }), addEventListener: listen, removeEventListener() { }, dispatchEvent() { }, querySelector: () => null,
     querySelectorAll: (s) => s.startsWith("button,a[href]") ? els : [], elementFromPoint: (x, yy) => { const i = els.findIndex((e) => yy >= e.top && yy <= e.top + 40); return i < 0 ? html : controls[i].covered ? veil : els[i]; } };
-  const w = { document: doc, Storage, sessionStorage: new Storage(), localStorage: new Storage(), innerWidth: 400, innerHeight: 5000, addEventListener: listen, navigator: {}, location: { reload() { w.reloads++; } }, reloads: 0, Proxy, Promise, JSON, Object, Math, Number, String, Array, RegExp, TypeError, Error, encodeURIComponent,
+  const w = { document: doc, Storage, sessionStorage: new Storage(), localStorage: new Storage(),   /* what a page loaded again finds */ innerWidth: 400, innerHeight: 5000, addEventListener: listen, navigator: {}, location: { reload() { w.reloads++; } }, reloads: 0, Proxy, Promise, JSON, Object, Math, Number, String, Array, RegExp, TypeError, Error, encodeURIComponent,
     getComputedStyle: () => ({ visibility: "visible", display: "block", opacity: "1", pointerEvents: "auto" }), MutationObserver: class { constructor(f) { this.f = f; } observe() { watchers.add(this); } disconnect() { watchers.delete(this); } }, KeyboardEvent: class { }, MouseEvent: class { }, Event: class { },
     fetch: () => { done.push("FETCH"); return Promise.resolve(); }, open: () => { done.push("OPEN"); }, changed: () => changed(html), done, fire, __walkStay: true };
   /* time runs as fast as it is asked for */
   w.Date = class extends Date { static now() { return now; } }; w.setTimeout = (f, ms) => { setImmediate(() => { now += ms || 0; f(); }); return 1; }; w.clearTimeout = () => { };
   Object.assign(w, bridges || {}); w.window = w;
-  if (mark) w.sessionStorage.setItem("m-walk", JSON.stringify({ v: 1, at: now, max: 600000 }));
+  if (old) { old.sessionStorage._m.forEach((v, k) => w.sessionStorage._m.set(k, v)); old.localStorage._m.forEach((v, k) => w.localStorage._m.set(k, v)); w.loads = (old.loads || 1) + 1; }
+  if (mark && !old) w.sessionStorage.setItem("m-walk", JSON.stringify({ v: 1, at: now, max: 600000 }));
   vm.runInNewContext(SRC, w); return w;
 }
+/* the walk to its end, over every time it loads the page anew */
+async function walk(w, make) { for (;;) { w.fire("load"); const r = await until(() => w.MeridianWalkDone || w.reloads); if (w.MeridianWalkDone || !r) return w; w = make(w); } }
 const until = async (f) => { for (let i = 0; i < 20000 && !f(); i++) await new Promise((r) => setImmediate(r)); return f(); };
 (async () => {
   const real = [], bridges = () => ({ MeridianPhone: { run: (c) => { real.push("run " + c); return "ok"; }, version: () => "4.0.8", openApp: () => { real.push("open"); } }, MeridianData: { get: () => "kept", put: () => { real.push("put"); return "ok"; }, del: () => { real.push("del"); } },
@@ -36,20 +39,22 @@ const until = async (f) => { for (let i = 0; i < 20000 && !f(); i++) await new P
   ok(w.MeridianPhone.run("ls") === "ok" && real.join() === "run ls" && w.fetch.toString().includes("FETCH") && !w.MeridianWalkDone, "without its mark the page is as it was");
   real.length = 0;
 
-  w = page(true, [
+  const all = [
     { id: "good", tap: (x) => x.changed() },
     { id: "dead" },
     { id: "broken", tap: (x) => { x.changed(); x.fire("error", { message: "Uncaught TypeError: x is undefined", filename: "a.js", lineno: 3 }); } },
     { id: "under", covered: true },
     { id: "acts", tap: (x) => { x.said = [x.MeridianPhone.run("rm -rf ~"), x.MeridianPhone.version(), x.MeridianData.get("a", "b"), x.MeridianData.put("a", "b", "c"), x.MeridianCore.call("setup.remove", "{}"), x.MeridianCore.start("setup.start", "{}", "cb"), x.MeridianPage.need("x")]; x.MeridianPhone.openApp("x"); x.localStorage.setItem("mine", "1"); x.seen = x.localStorage.getItem("mine"); x.fetch("https://x").catch(() => { }); x.open("https://x"); } },
-  ], bridges());
-  w.localStorage._m.set("before", "kept");
-  w.fire("load"); const r = await until(() => w.MeridianWalkDone), why = (n) => (r.faults.filter((f) => f.what === n)[0] || {}).why || "";
+    { id: "late", kind: "other", tap: (x) => { if (x.loads > 1) x.changed(); } },
+  ];
+  w = page(true, all, bridges()); w.localStorage._m.set("before", "kept"); const acted = [];
+  w = await walk(w, (o) => { if (o.said) acted.push(o); return page(true, all, bridges(), o); }); if (w.said) acted.push(w);
+  const r = w.MeridianWalkDone, why = (n) => (r.faults.filter((f) => f.what === n)[0] || {}).why || "";
   ok(r && r.left === 0 && ["good", "dead", "broken", "acts"].every((n) => w.done.includes(n)), "every control is tapped", [r, w.done]);
-  ok(why("dead") === "nothing happens" && /TypeError/.test(why("broken")) && /covered by #veil/.test(why("under")) && !why("good") && !why("acts") && r.faults.length === 3, "a dead, a broken and a covered control are named, a good one is not", r.faults);
+  ok(why("dead") === "nothing happens" && /TypeError/.test(why("broken")) && /covered by #veil/.test(why("under")) && !why("good") && !why("acts") && r.faults.length === 3, "a dead, a broken and a covered control are named, a good one is not, nor one that works on a page loaded anew", r.faults);
   ok(real.length === 0 && !w.done.includes("FETCH") && !w.done.includes("OPEN"), "nothing reached the phone or the network", [real, w.done]);
-  ok(w.said && w.said[1] === "4.0.8" && w.said[2] === "kept" && /not done/.test(w.said[0]) && JSON.parse(w.said[4]).ok === false && w.said[6] === "a module of the page", "what only reads still answers, and the page's own modules are left alone", w.said);
-  ok(w.seen === "1" && !w.localStorage._m.has("mine") && w.localStorage._m.get("before") === "kept" && w.localStorage._m.has("m-walk-result") && w.sessionStorage._m.size === 0, "what the page stored was only in memory", [...w.localStorage._m.keys()]);
+  const act = acted[0] || {}; ok(act.said && act.said[1] === "4.0.8" && act.said[2] === "kept" && /not done/.test(act.said[0]) && JSON.parse(act.said[4]).ok === false && act.said[6] === "a module of the page", "what only reads still answers, and the page's own modules are left alone", act.said);
+  ok(act.seen === "1" && !w.localStorage._m.has("mine") && w.localStorage._m.get("before") === "kept" && w.localStorage._m.has("m-walk-result") && w.sessionStorage._m.size === 0, "what the page stored was only in memory", [...w.localStorage._m.keys()]);
 
   /* a bridge that cannot be fenced: the walk does not begin */
   const hard = bridges(), phone = hard.MeridianPhone; delete hard.MeridianPhone;
