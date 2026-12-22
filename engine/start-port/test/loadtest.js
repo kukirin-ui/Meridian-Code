@@ -16,6 +16,11 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
   ok(a.J("SEEN").join(" | ") === "save a chat7 | termux | wake 8080 true", "the old model's chat is saved first, then the preset, then a wake that takes it", a.J("SEEN"));
   ok(a.J("R").ok && a.run("X.mesh.loaded") === "b" && a.run("X.slotChat") === "" && a.J("Object.keys(X.slotSaved)").join() === "Old-4B__chat7.bin", "the new model runs, and the saved chat is remembered for its own model", [a.J("R"), a.J("X.slotSaved")]);
   ok(/--slot-save-path \/data\/data\/com\.termux\/files\/home\/\.meridian\/slots( |')/.test(preset(1)) && /MODEL='[^']*New-4B\.gguf'/.test(preset(1)), "the server gets the folder", preset(1));
+  /* Tweaks > Drafting: the owner's method and words ahead reach the server */
+  a.run('X.mesh.models.push({ id: "c", name: "Big", file: "Fam-4B-Q4_K_M.gguf", tune: { spec: "draft", dmax: "8" } }, { id: "d", name: "Small", file: "Fam-0.8B-Q4_K_M.gguf", tune: {} })');
+  ok(/--spec-type draft-simple -md \/\S+\/Fam-0\.8B-Q4_K_M\.gguf .*--spec-draft-n-max 8/.test(preset(2)) && /SPEC='off'/.test(preset(2)), "a draft model of the same family writes ahead", preset(2));
+  a.run('X.mesh.models.pop(); X.mesh.models[2].tune = { spec: "draft" }'); ok(/SPEC='auto'/.test(preset(2)) && !/-md/.test(preset(2)), "none on the phone: Auto", preset(2));
+  a.run('X.mesh.models[2].tune = { spec: "mtp", dmax: "5" }'); ok(/--spec-draft-n-max 5/.test(preset(2)) && /SPEC='mtp'/.test(preset(2)), "words ahead count for the file's own head too", preset(2)); a.run("X.mesh.models.pop()");
   /* the owner's switch, and a save that did not work */
   a.run('X.mesh.models[1].tune = { slots: "off" }; X.slotChat = "chat8"; SEEN = []'); await a.run("meshLoadNow(X.mesh.models[1])");
   ok(!/save/.test(a.J("SEEN").join()) && !/slot-save-path/.test(preset(1)), "switched off: nothing is saved and the server gets no folder", a.J("SEEN"));

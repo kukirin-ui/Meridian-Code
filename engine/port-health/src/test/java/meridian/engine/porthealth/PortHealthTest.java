@@ -50,6 +50,7 @@ public final class PortHealthTest {
         Files.writeString(fake.resolve("loading"), ""); assertEquals(Router.Health.LOADING, state(a).health); Files.delete(fake.resolve("loading"));
         int free = b + 7; s = state(free); assertEquals(Router.Health.DOWN, s.health); assertEquals(-1, s.pid);
         assertEquals(2, PortHealth.read(run(PortHealth.command(a, b))).size());
+        assertEquals("a port nothing runs on does not get the model of the port read before it", "", PortHealth.read(run(PortHealth.command(a, free))).get(1).model);
     }
 
     @Test public void stopEndsOnlyItsOwnPort() throws Exception {

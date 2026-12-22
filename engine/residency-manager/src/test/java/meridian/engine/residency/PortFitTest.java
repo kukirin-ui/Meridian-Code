@@ -34,6 +34,18 @@ public class PortFitTest {
         "qwen3moe.attention.head_count", 32, "qwen3moe.attention.head_count_kv", 4, "qwen3moe.attention.key_length", 128,
         "qwen3moe.attention.value_length", 128, "qwen3moe.expert_count", 128, "qwen3moe.expert_used_count", 8,
         "qwen3moe.expert_feed_forward_length", 768, "qwen3moe.context_length", 40960);
+    /** a draft model in ARGS is loaded beside the main one: its size is read on the phone and counted */
+    @Test public void aDraftModelIsCounted() throws Exception {
+        java.nio.file.Path home = java.nio.file.Files.createTempDirectory("drafthome"), d = java.nio.file.Files.createDirectories(home.resolve(".meridian/ports/8080"));
+        java.nio.file.Files.write(home.resolve("m.gguf"), new byte[2000]); java.nio.file.Files.write(home.resolve("d.gguf"), new byte[1234]);
+        java.nio.file.Files.writeString(d.resolve("preset.env"), "ROLE='chat'\nMODEL='" + home.resolve("m.gguf") + "'\nARGS='-np 1 --spec-type draft-simple -md " + home.resolve("d.gguf") + " -ngld 99'\nLORA=''\n");
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", PortFit.factsScript(8080)).redirectErrorStream(true); b.environment().put("HOME", home.toString());
+        String out = new String(b.start().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertTrue(out, out.contains("\nDRAFT_BYTES 1234\n") && out.contains("\nSIZE 2000\n"));
+        long none = Fit.evaluate(PortFit.request(facts("-np 1", "99", "off"), 60000, null)).needMb, with = Fit.evaluate(PortFit.request(facts("-np 1", "99", "off") + "DRAFT_BYTES 734003200\n", 60000, null)).needMb;
+        assertTrue(none + " " + with, with >= none + 700);
+    }
+
     static String facts(String args, String ngl, String spec) {
         return "PRESET\nROLE='chat'\nPORT='8080'\nBUILD='gpu'\nMODEL='/m/Qwen3-30B-A3B-Q4_K_M.gguf'\nCTX='8192'\nTHREADS='4'\nCORES='6-9'\nNGL='" + ngl
             + "'\nARGS='" + args + "'\nWAIT='300'\nLORA=''\nSPEC='" + spec + "'\n\nEND\nSIZE 18600000000\nB64 " + MOE + "\n";

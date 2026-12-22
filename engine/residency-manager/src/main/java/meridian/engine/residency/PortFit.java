@@ -28,9 +28,12 @@ public final class PortFit {
             + "[ -f \"$M\" ] || { echo NOMODEL; exit 0; }\n"
             + "echo \"SIZE $(stat -c %s \"$M\")\"; printf 'B64 '; head -c " + Gguf.HEAD_BYTES + " \"$M\" | base64 | tr -d '\\n'; echo\n"
             /* the adapters the port loads (LORA, comma separated) are read whole into memory beside the model */
-            + "L=$(sed -n \"s/^LORA='\\(.*\\)'$/\\1/p\" \"$P\" | head -n 1); T=0; for A in $(echo \"$L\" | tr ',' ' '); do [ -f \"$A\" ] && T=$((T + $(stat -c %s \"$A\"))); done; echo \"LORA_BYTES $T\"";
+            + "L=$(sed -n \"s/^LORA='\\(.*\\)'$/\\1/p\" \"$P\" | head -n 1); T=0; for A in $(echo \"$L\" | tr ',' ' '); do [ -f \"$A\" ] && T=$((T + $(stat -c %s \"$A\"))); done; echo \"LORA_BYTES $T\"\n"
+            /* a draft model named in ARGS (-md) is loaded beside the main one, with its own context */
+            + "A=$(sed -n \"s/^ARGS='.*-md \\([^ ']*\\).*'$/\\1/p\" \"$P\" | head -n 1); [ -n \"$A\" ] && [ -f \"$A\" ] && echo \"DRAFT_BYTES $(stat -c %s \"$A\")\"; true";
     }
 
+    private static final Pattern DRAFT_BYTES = Pattern.compile("^DRAFT_BYTES (\\d+)$", Pattern.MULTILINE);
     private static final Pattern LORA_BYTES = Pattern.compile("^LORA_BYTES (\\d+)$", Pattern.MULTILINE);
     private static final Pattern SIZE = Pattern.compile("^SIZE (\\d+)$", Pattern.MULTILINE), B64 = Pattern.compile("^B64 ([A-Za-z0-9+/=]*)$", Pattern.MULTILINE);
 
@@ -64,6 +67,8 @@ public final class PortFit {
         q.run.ctk = flag(args, "-ctk", "--cache-type-k", "f16");
         String spec = p.get("SPEC").toLowerCase(Locale.ROOT);
         q.run.spec = spec.equals("auto") || spec.equals("mtp") || spec.equals("ngram") ? spec : "off";
+        Matcher db = DRAFT_BYTES.matcher(out);
+        if (db.find()) { q.run.spec = "draft"; q.run.draft = new Memory.Model(); q.run.draft.bytes = Double.parseDouble(db.group(1)); }
         /* how the file is loaded: one flag now, -lm none | mmap | mlock | mmap+mlock (llama.cpp common/arg.cpp; --no-mmap and
            --mlock are gone there). none and mlock read the whole file into memory, both mlock kinds keep it there */
         String lm = flag(args, "-lm", "--load-mode", "");

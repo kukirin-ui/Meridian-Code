@@ -22,7 +22,12 @@
       if (/^\d+$/.test(String(tu.ub))) args.push("-ub " + tu.ub);
     }
     var lora = role === "chat" ? meshAdapterSet(m).map(function (a) { return meshPath(a.file); }).filter(function (f) { return /^\/[A-Za-z0-9_.\/+-]+\.gguf$/.test(f); }).join(",") : "";
-    var spec = role !== "chat" ? "" : advOk(tu, "spec") ? tu.adv.spec : "auto"; if (spec === "draft") spec = "auto";   /* a draft model is not part of the one start yet */
+    var spec = role !== "chat" ? "" : advOk(tu, "spec") ? tu.adv.spec : "auto";
+    if (spec === "draft") {   /* a smaller model of the same family writes ahead (docs/speculative.md draft-simple); none on the phone: Auto */
+      var dr = draftFor(m, tu);
+      if (dr && /^\/[A-Za-z0-9_.\/+-]+\.gguf$/.test(dr.file)) { spec = "off"; args.push("--spec-type draft-simple", "-md " + dr.file, draftFlags(tu), "--spec-draft-n-max " + (advOk(tu, "dmax") ? tu.adv.dmax : "3")); }
+      else spec = "auto";
+    } else if (role === "chat" && spec !== "off" && spec !== "ngram" && advOk(tu, "dmax")) args.push(ADV_FLAGS.dmax[1](tu.adv.dmax));   /* Words ahead: after start.sh's own 3, so it counts */
     var v = { ROLE: role, PORT: String(port), BUILD: build, MODEL: meshPath(m.file), CTX: String(tu.ctx || 4096), THREADS: String(tu.threads || 4),
       CORES: String(tu.cores || "").replace(/[^0-9,-]/g, ""), NGL: String(ngl), ARGS: args.join(" ").replace(BAD, " ").replace(/\s+/g, " ").trim(),
       WAIT: String(port === MAIN_PORT ? 240 : 180), LORA: lora, SPEC: spec };

@@ -5,7 +5,7 @@
 #   PORT <port> pid=<pid or -> h=<GET /health code> hb=<its body, 120 chars> s=<GET /slots code> sb=<busy: 1 or 0> ctx=<n_ctx> anon=<MB> file=<MB> model=<file name>
 for P in "$@"; do
   case "$P" in ''|*[!0-9]*) continue;; esac
-  PID="-"; for p in $(pgrep -x 'llama-server|litert-server'); do C=$(tr "\0" " " < /proc/$p/cmdline 2>/dev/null); case "$C" in *"--port $P "*) PID=$p; M=$(printf '%s' "$C" | sed -n 's/.*-m \([^ ]*\).*/\1/p');; esac; done
+  PID="-"; M=""; for p in $(pgrep -x 'llama-server|litert-server'); do C=$(tr "\0" " " < /proc/$p/cmdline 2>/dev/null); case "$C" in *"--port $P "*) PID=$p; M=$(printf '%s' "$C" | sed -n 's/.*-m \([^ ]*\).*/\1/p');; esac; done
   U="http://127.0.0.1:$P"
   HB=$(curl -s -m 2 -w ' %{http_code}' "$U/health" 2>/dev/null); H=${HB##* }; HB=${HB% *}; [ -n "$H" ] && [ "$H" != 000 ] || { H=0; HB=""; }
   SB=$(curl -s -m 2 -w ' %{http_code}' "$U/slots" 2>/dev/null); S=${SB##* }; SB=${SB% *}; [ -n "$S" ] && [ "$S" != 000 ] || { S=0; SB=""; }
