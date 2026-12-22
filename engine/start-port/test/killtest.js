@@ -348,6 +348,8 @@ function live() {
     const binDir = path.join(ports, port, "bin");
     fs.mkdirSync(binDir, { recursive: true });
     bin(binDir, "llama-server", server);
+    /* start.sh takes the phone's wake lock: here a stand-in does, or the test would leave it held on a real phone */
+    fs.mkdirSync(path.join(dir, "bin"), { recursive: true }); fs.writeFileSync(path.join(dir, "bin", "termux-wake-lock"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     env = Object.assign({}, process.env, {
       PATH: path.join(dir, "bin") + ":" + process.env.PATH,
       HOME: dir,

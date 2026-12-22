@@ -159,7 +159,7 @@
     } });
 
   D.register({ id: "permission", name: "Permission denied", layer: "root",
-    signs: [{ kind: "denied", w: 3, re: /(?<![^\s:'"])['"]?([^\s:'"]+)['"]?: Permission denied|EACCES: permission denied, \w+ '([^']+)'|PermissionError: \[Errno 13\][^']*'([^']+)'|Cannot run program "([^"]+)"[^\n]*error=13|permission denied \(os error 13\)|[Ss]torage permission (?:denied|not granted)/i, when: function (s, m) { return !/publickey|RUN_COMMAND/.test(m[0]); } },
+    signs: [{ kind: "denied", w: 3, re: /(?<![^\s:'"])['"]?([^\s:'"]+)['"]?: Permission denied|EACCES: permission denied, \w+ '([^']+)'|PermissionError: \[Errno 13\][^']*'([^']+)'|Cannot run program "([^"]+)"[^\n]*error=13|permission denied \(os error 13\)|[Ss]torage permission (?:denied|not granted)/i, when: function (s, m) { var a = String(s).lastIndexOf("\n", m.index) + 1, b = String(s).indexOf("\n", m.index); return !/publickey|RUN_COMMAND/.test(String(s).slice(a, b < 0 ? undefined : b)); } },
       { kind: "eperm", w: 2, re: /Operation not permitted|EPERM/ }],
     checks: function (c) {
       var p = c.cap("permission", "denied"), L = [];

@@ -165,6 +165,10 @@ const HOSTILE_BUILD = "Building:\n```build bash\necho HOSTILE_RAN\n```";
     "clean runTermux in Me mode runs without confirm even when prior messages have empty att:[] and web:[]",
     { ran: a.j("window.__termuxRan"), confirms: a.j("window.__confirms") });
 
+  /* a filter after a pipe reads no file: Me mode goes on after ls | head, and stops after cat */
+  const taints = JSON.parse(a.run(`JSON.stringify(["ls | head", "ps aux | grep llama | awk '{print $2}'", "df -h | tail -1", "llama-server --host 127.0.0.1", "ls || true", "cat a.txt", "cat a | head", "ls | grep x f.txt", "ls || cat z", "git diff | head", "host example.com", "curl x | tail -1"].map(meCmdTaint))`));
+  ok(taints.join() === ",,,,,file,file,file,file,file,fetch,fetch", "a plain filter is no reading of a file; a file or the network behind it still is", taints);
+
   /* Clean runBuild directly on a clean chat */
   a.run("window.__buildsSent = []; window.__confirms = []; runBuild(buildJob(" + JSON.stringify("```build python\nprint(1)\n```") + "), true);");
   await sleep(30);

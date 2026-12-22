@@ -16,7 +16,8 @@
 - **Back closes what is open.** The phone's Back now works in Core too, and closes Aurora, Licenses, the Recipe library and every other window before it leaves a page.
 - **Models make room politely.** When a model needs memory, Core stops others one at a time and only as many as needed, never one that is answering. Why a model did not start is remembered, also after a restart.
 - **Buttons that did nothing work again.** Connect Termux, Start, Stop and Build index of the search, Fetch into the sandbox in Labs, and Live log.
-- **A light look you can read.** Light in Chat and Gaming, without a theme from Core, no longer mixes dark plates with dark text.
+- **A light look you can read.** Light and System no longer mix dark plates with dark text, in any app.
+- **Text from outside gives no orders.** After a web page, a file or a picture came into a chat, a command the model writes waits for your tap, also in Me mode.
 - **Long texts do not stop the page.** A long pasted log no longer freezes Aurora, and a reply full of blank lines no longer freezes Chat.
 
 ## 4.0.7 (2026-12-21)

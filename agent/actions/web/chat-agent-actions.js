@@ -15,13 +15,15 @@ let meFromRun = false;
 let meTainted = false;
 let mePendingTaint = "";
 /* 3.0.00: a command that reads the internet brings in text nobody checked; the command the model writes after it waits for a tap */
-const ME_NET = /\b(curl|wget|git\s+(clone|pull|fetch)|pip3?\s+(install|download)|npm\s+(i|install)|pkg\s+(install|upgrade)|apt(-get)?\s+(install|upgrade)|lynx|w3m|aria2c|ssh|scp|nc|ncat|socat|telnet|ftp|sftp|rsync|dig|nslookup|host|whois|ping)\b/i;
+const ME_NET = /\b(curl|wget|git\s+(clone|pull|fetch)|pip3?\s+(install|download)|npm\s+(i|install)|pkg\s+(install|upgrade)|apt(-get)?\s+(install|upgrade)|lynx|w3m|aria2c|ssh|scp|nc|ncat|socat|telnet|ftp|sftp|rsync|dig|nslookup|(?<![-\w])host(?!\S)|whois)\b/i;
 /* commands that read file contents into the chat: their output is untrusted text too */
 const ME_FILE_READ = /\b(cat|head|tail|grep|egrep|fgrep|rg|jq|less|more|strings|base64|xxd|od|sed|awk|diff|cmp|sort|uniq|cut|tr|tac|nl|rev|fold|fmt|expand|unexpand|paste|join|comm|tee|git\s+(show|diff|log|blame|shortlog|reflog))\b/i;
+/* a filter after a pipe (ls | head, ps | grep llama) only passes on what the command before it said; it reads no file of its own */
+const ME_FILTER = /(?<!\|)\|[ \t]*(?:e?f?grep(?:[ \t]+-[^\s|;&]+)*[ \t]+(?:'[^'\n]*'|"[^"\n]*"|[^\s|;&'"-][^\s|;&]*)|(?:head|tail|sort|uniq|cut|tr|tac|nl|rev|fold|fmt|sed|awk|jq|less|more|wc)(?:[ \t]+(?:-[^\s|;&]+|\d+|'[^'\n]*'|"[^"\n]*"))*)[ \t]*(?=$|[|;&\n)])/g;
 function meCmdTaint(cmd) {
   const s = String(cmd || "");
   if (ME_NET.test(s)) return "fetch";
-  if (ME_FILE_READ.test(s)) return "file";
+  if (ME_FILE_READ.test(s.replace(ME_FILTER, " "))) return "file";
   return "";
 }
 function chatHasUntrusted(c) {
