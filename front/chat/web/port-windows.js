@@ -502,7 +502,7 @@ echo "DIMS $(echo "$R" | grep -o '"embedding":\[[^]]*\]' | head -n 1 | tr ',' '
   }
   function readCores(port) {
     if (!termuxFree()) return Promise.resolve();
-    quiet(); return termuxRun('for p in $(pgrep -x llama-server); do tr "\\0" " " < /proc/$p/cmdline | grep -q -- "--port ' + port + ' " && grep Cpus_allowed_list /proc/$p/status | awk \'{print "CPUS " $2}\'; done; echo END', 30).then(function (r) {
+    quiet(); return termuxRun('for p in $(pgrep -x "(.*/)?llama-server"); do tr "\\0" " " < /proc/$p/cmdline | grep -q -- "--port ' + port + ' " && grep Cpus_allowed_list /proc/$p/status | awk \'{print "CPUS " $2}\'; done; echo END', 30).then(function (r) {
       var c = (String(r.out || "").match(/CPUS (\S+)/) || [])[1]; S.cores[port] = c || "no server";
     });
   }

@@ -122,7 +122,7 @@ public final class Residency {
             + "FREE=$(free_mb); D=$(sh \"$E/fit/script/decide.sh\" \"$NEED\" \"$MARGIN\" \"$CAP\" \"${FREE:--1}\")\n"
             + (fresh ? "[ \"$D\" = FIT ] || case \"$(sh \"$E/stop-port/script/stop.sh\" " + port + ")\" in STOPPED*) sleep 2; FREE=$(free_mb); D=$(sh \"$E/fit/script/decide.sh\" \"$NEED\" \"$MARGIN\" \"$CAP\" \"${FREE:--1}\");; esac\n" : "")
             + "if [ \"$D\" != FIT ]; then\n"
-            + "  for P2 in " + (stop.length() > 0 ? stop : "none") + "; do [ \"$P2\" = none ] && continue; for p in $(pgrep -x 'llama-server|litert-server'); do tr \"\\0\" \" \" < /proc/$p/cmdline | grep -q -- \"--port $P2 \" && { kill $p; echo \"STOPPED $P2\"; }; done; done\n"
+            + "  for P2 in " + (stop.length() > 0 ? stop : "none") + "; do [ \"$P2\" = none ] && continue; for p in $(pgrep -x '(.*/)?(llama-server|litert-server)'); do tr \"\\0\" \" \" < /proc/$p/cmdline | grep -q -- \"--port $P2 \" && { kill $p; echo \"STOPPED $P2\"; }; done; done\n"
             + "  sleep 3; FREE=$(free_mb); D=$(sh \"$E/fit/script/decide.sh\" \"$NEED\" \"$MARGIN\" \"$CAP\" \"${FREE:--1}\")\n"
             + "fi\n"
             + "case \"$D\" in FIT) ;; TIGHT) [ \"$TIGHT\" = 1 ] || { echo \"TIGHT $NEED $FREE\"; exit 0; };; NOFIT) echo \"NOFIT $NEED $FREE\"; exit 0;; *) echo \"UNKNOWN NO_MEMORY_READING\"; exit 0;; esac\n"

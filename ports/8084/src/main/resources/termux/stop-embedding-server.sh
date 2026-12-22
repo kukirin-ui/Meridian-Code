@@ -7,7 +7,7 @@ PORTS="$HOME/.meridian/search-ports"
 case "$EP" in ''|*[!0-9]*) echo "ERROR embedding port is not set"; exit 2;; esac
 PORT=$EP
 found=0
-for p in $(pgrep -x llama-server 2>/dev/null || true); do
+for p in $(pgrep -x '(.*/)?llama-server' 2>/dev/null || true); do
   cmd="$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)"
   if printf '%s\n' "$cmd" | grep -Eq "(^|[[:space:]])(--port[= ]+)${PORT}([[:space:]]|$)"; then
     kill -TERM "$p" 2>/dev/null && found=1

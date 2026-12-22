@@ -43,7 +43,7 @@ holder_ok() {
 }
 port_busy() {
   want=$1
-  for p in $(pgrep -x 'llama-server|litert-server'); do ours "$p" "$want" && return 0; done
+  for p in $(pgrep -x '(.*/)?(llama-server|litert-server)'); do ours "$p" "$want" && return 0; done
   return 1
 }
 # 0: asked, and the server is gone. 1: no living holder. 2: the server is still there.
@@ -107,7 +107,7 @@ if [ "$P" = all ]; then
     done
   fi
   set --
-  for p in $(pgrep -x 'llama-server|litert-server'); do
+  for p in $(pgrep -x '(.*/)?(llama-server|litert-server)'); do
     case "$p" in ''|*[!0-9]*) continue;; esac
     set -- "$@" "$p"
   done
@@ -121,7 +121,7 @@ case "$P" in ''|*[!0-9]*) echo "BADPORT"; exit 2;; esac
 ask_holder "$P"
 rc=$?
 set --
-for p in $(pgrep -x 'llama-server|litert-server'); do
+for p in $(pgrep -x '(.*/)?(llama-server|litert-server)'); do
   case "$p" in ''|*[!0-9]*) continue;; esac
   ours "$p" "$P" && set -- "$@" "$p"
 done

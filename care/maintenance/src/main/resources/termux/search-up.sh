@@ -25,7 +25,7 @@ health() { curl -fsS -m 3 "http://127.0.0.1:$1/health" >/dev/null 2>&1; }
 embeds() { curl -fsS -m 30 -H 'Content-Type: application/json' -d '{"input":"meridian"}' "http://127.0.0.1:$EP/v1/embeddings" 2>/dev/null | grep -q '"embedding"'; }
 # our embedding server: a llama-server whose command line names $EP (other llama-servers are never touched)
 ours() {
-  for p in $(pgrep -x llama-server 2>/dev/null; pgrep -f "llama-server .*--port ${EP}" 2>/dev/null); do
+  for p in $(pgrep -x '(.*/)?llama-server' 2>/dev/null; pgrep -f "llama-server .*--port ${EP}" 2>/dev/null); do
     tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -Eq "(^|[[:space:]])--port[= ]+${EP}([[:space:]]|$)" && { echo "$p"; return 0; }
   done; return 1
 }
