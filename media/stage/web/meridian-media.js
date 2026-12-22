@@ -50,8 +50,7 @@
     if (kind === "scene3d" || /\bbox\b|\bcube\b|\b3d\b/.test(s)) shape = "box";
     else if (kind === "audio" || /\bsine\b|\btone\b|\bbeep\b|\bwave\b/.test(s)) shape = "wave";
     else if (/\bsquare\b|\brect\b/.test(s)) shape = "rect";
-    else if (kind === "graphics") shape = "rect";
-    else if (kind === "scene3d") shape = "box";
+    else if (kind === "graphics" && !/\b(circle|disc|disk|dot|ball)\b/.test(s)) shape = "rect";   /* a circle that is asked for by name stays one */
     var hz = 440, m = s.match(/(\d{2,4})\s*hz/);
     if (s.indexOf("low") >= 0) hz = 220;
     if (s.indexOf("high") >= 0) hz = 880;

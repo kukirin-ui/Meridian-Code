@@ -112,7 +112,7 @@
           "cmd": "am start -n com.meridian.core/com.meridian.core.CoreActivity -a com.meridian.core.SELFTEST --es size quick"
         },
         {
-          "what": "Full Self-Test (about 30 minutes): every check, every model port 8080-8085 one at a time (each started and stopped again the normal way). Tap Run Full; keep the phone unlocked and charged above 20 %.",
+          "what": "Full Self-Test (about 50 minutes): every check, every button of the five apps tapped once in practice, every model port 8080-8085 one at a time (each started and stopped again the normal way). Tap Run Full; keep the phone unlocked and charged above 20 %.",
           "cmd": "am start -n com.meridian.core/com.meridian.core.CoreActivity -a com.meridian.core.SELFTEST --es size full"
         }
       ]

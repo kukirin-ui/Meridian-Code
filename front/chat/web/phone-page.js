@@ -418,7 +418,7 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
         if (st) st.textContent = out.slice(-500) || (js.done ? "Task finished." : "Task stopped.");
         if (window.MeridianEmbeddingSearch) MeridianEmbeddingSearch.refresh().then(function (v) { if (st) st.textContent = v.ready ? "Ready · " + v.count + " vectors · " + v.dim + " dimensions" : v.reason; paint(); });
         paint();
-      }, 500);
+      }, { name: "front.chat.search-job" });
     }; });
     q("[data-pgnum]").forEach(function (bt) { bt.onclick = function () { var a = bt.getAttribute("data-pgnum").split("|"), m = X.mesh.models[Number(a[0])]; if (m) setSlot(m, Number(a[1])); }; });
     q("[data-pgslot]").forEach(function (bt) { bt.onclick = function () { var m = slotModel(Number(bt.getAttribute("data-pgslot"))); if (!m) { toast("Tick " + bt.getAttribute("data-pgslot") + " on a model below"); return; } pg.llamaFor = m.id; pg.open.llama = true; paint(); var el = document.querySelector('[data-pgopen="llama"]'); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); }; });

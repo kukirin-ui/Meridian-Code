@@ -1,0 +1,4 @@
+#!/bin/sh
+# walk run
+echo "LIBRARY walk: Self-Test Full starts it in each app"
+exit 0

@@ -140,8 +140,7 @@ public class MainActivity extends Activity {
     /** the page goes one step back; when it has none left, the app goes to the back */
     void pageBack() {
         if (page == null || !page.alive()) { moveTaskToBack(true); return; }
-        web.evaluateJavascript("(function(){ try { return window.meridianBack ? String(window.meridianBack()) : 'false'; } catch (e) { return 'false'; } })()",
-            v -> { if (page == null || !page.alive()) return; if (v == null || !v.contains("true")) moveTaskToBack(true); });
+        BackGesture.page(web, () -> page != null && page.alive(), () -> moveTaskToBack(true));
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); linkedFrom(i); if (opener != null) opener.from(i); if (app != null) app.newIntent(this, i); }

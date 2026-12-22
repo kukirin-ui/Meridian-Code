@@ -53,7 +53,7 @@
     apps: "The family apps Core has seen, and whether they are in step with this Core.",
     termux: "Termux integration and its installation checks, handled through Core's existing Termux setup bridge.",
     setup: "What this phone needs for Meridian, and what Core installs.",
-    selftest: "Whole-family Self-Test (Quick ~5 min or Full ~30 min), started directly from Core without Termux.",
+    selftest: "Whole-family Self-Test (Quick ~5 min or Full ~50 min), started directly from Core without Termux.",
     care: "The Caretaker's last upkeep run.",
     learn: "Training rows exported from verified work.",
     net: "Core's network probe.",
@@ -1646,7 +1646,7 @@
       + (selfTestNote ? TW().stat(selfTestNote, running ? "busy" : "") : "")
       + TW().acts(
         '<button type="button" class="tw-b pri" data-selftest="quick"' + (busy ? " disabled" : "") + '>' + (running && st.size === "quick" ? "Quick running…" : "Run Quick (~5 min)") + '</button>'
-        + '<button type="button" class="tw-b" data-selftest="full"' + (busy ? " disabled" : "") + '>' + (running && st.size === "full" ? "Full running…" : "Run Full (~30 min)") + '</button>'
+        + '<button type="button" class="tw-b" data-selftest="full"' + (busy ? " disabled" : "") + '>' + (running && st.size === "full" ? "Full running…" : "Run Full (~50 min)") + '</button>'
         + '<button type="button" class="tw-b" data-selftest-stop="1"' + (!running || st.stopping ? " disabled" : "") + '>' + (st.stopping ? "Stopping…" : "Stop Self-Test") + '</button>'
         + '<button type="button" class="tw-b" data-selftest-aurora="1">Run with Aurora</button>'
         + '<button type="button" class="tw-b" data-selftest-refresh="1">Refresh</button>'
@@ -1728,7 +1728,7 @@
       var k = at("data-key");
       if (k === "mode") { mode = mode === "ez" ? "adv" : "ez"; draw(); }
       else if (k === "exit") show("exit");
-      else if (k === "back") { if (platSec) { platSec = ""; draw(); } else if (mode === "adv") { mode = "ez"; draw(); } }
+      else if (k === "back") window.meridianBack();
       return;
     }
     if (b.hasAttribute("data-look-style")) { stage("look.style", at("data-look-style")); return; }
@@ -2021,6 +2021,14 @@
       });
     }
   }
+  /* the phone's Back in Core: the open part of Device, then EZ Mode, then out (what lies on top of the page is closed first,
+     by meridian-deck.js, which wraps this) */
+  window.meridianCanBack = function () { return !!platSec || mode === "adv"; };
+  window.meridianBack = function () {
+    if (platSec) { platSec = ""; draw(); return "true"; }
+    if (mode === "adv") { mode = "ez"; note = ""; draw(); return "true"; }
+    return "false";
+  };
   function onKey(ev) {
     if (ev.key === "F10") { if (ev.preventDefault) ev.preventDefault(); show("exit"); return; }
     if (ev.key === "F7") { if (ev.preventDefault) ev.preventDefault(); mode = mode === "ez" ? "adv" : "ez"; note = ""; draw(); return; }

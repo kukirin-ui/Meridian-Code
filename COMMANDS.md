@@ -128,7 +128,7 @@ Quick Self-Test (about 5 minutes): every area's most important check. Opens Core
 am start -n com.meridian.core/com.meridian.core.CoreActivity -a com.meridian.core.SELFTEST --es size quick
 ```
 
-Full Self-Test (about 30 minutes): every check, every model port 8080-8085 one at a time (each started and stopped again the normal way). Tap Run Full; keep the phone unlocked and charged above 20 %.
+Full Self-Test (about 50 minutes): every check, every button of the five apps tapped once in practice, every model port 8080-8085 one at a time (each started and stopped again the normal way). Tap Run Full; keep the phone unlocked and charged above 20 %.
 
 ```
 am start -n com.meridian.core/com.meridian.core.CoreActivity -a com.meridian.core.SELFTEST --es size full

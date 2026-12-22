@@ -407,7 +407,7 @@ function tcHtml() {
 }
 
 /* ---------- sheets ---------- */
-function sheetWrap(title, inner) { return '<div class="x-dim2" id="xsdim"></div><div class="x-sheet"><div class="x-grab"></div><div class="x-sheeth"><b>' + esc(title) + '</b><button type="button" class="x-ib sm" id="xsclose">' + svg("x") + '</button></div>' + inner + '</div>'; }
+function sheetWrap(title, inner) { return '<div class="x-dim2" id="xsdim"></div><div class="x-sheet" role="dialog" aria-label="' + esc(title) + '"><div class="x-grab"></div><div class="x-sheeth"><b>' + esc(title) + '</b><button type="button" class="x-ib sm" id="xsclose" aria-label="Close">' + svg("x") + '</button></div>' + inner + '</div>'; }
 function xsheetHtml() {
   if (xsheet === "mesh") { xsheet = "phone"; if (window.PhonePage) { PhonePage.open("models"); return PhonePage.page(); } }   /* Local models live in Tweaks */
   if (xsheet === "online") return sheetWrap("Online (BYOK)", onlineBody());

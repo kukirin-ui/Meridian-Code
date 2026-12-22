@@ -1539,6 +1539,7 @@ core-call ports.stop
 core-call ports.undo
 core-call roster
 core-call search.state
+core-call selftest.page
 core-call selftest.start
 core-call selftest.state
 core-call selftest.stop

@@ -28,6 +28,7 @@ SCRIPT_SRC = re.compile(r'<script[^>]*\bsrc="([^"]+)"')
 LAZY = {"skill-trees.js": "meridian-router.js", "meridian-licenses.js": "index.html"} if app == "chat" else {}
 LAZY.update(assets.get("lazy") or {})
 START_WATCH = open(os.path.join(ROOT, "front/shell/web/meridian-start.js"), encoding="utf-8").read()
+WALK = open(os.path.join(ROOT, "care/walk/web/meridian-walk.js"), encoding="utf-8").read()
 
 def include(m):
     src = included.get(m.group(1)) or www.get(m.group(1))
@@ -37,9 +38,16 @@ def include(m):
 def watch(html):
     open(os.path.join(out, "meridian-start.js"), "w", encoding="utf-8").write(START_WATCH)
     tag = '<script src="meridian-start.js"></script>'
-    if tag in html: return html
-    m = re.search(r"<script[^>]*\bsrc=", html)
-    return html[:m.start()] + tag + "\n" + html[m.start():] if m else html.replace("</head>", tag + "\n</head>", 1)
+    if tag not in html:
+        m = re.search(r"<script[^>]*\bsrc=", html)
+        html = html[:m.start()] + tag + "\n" + html[m.start():] if m else html.replace("</head>", tag + "\n</head>", 1)
+    # Self-Test's button walk (care/walk) fences the bridges into Android before any script of the page can take hold of one,
+    # so it stands before the first script of all, inline ones too
+    open(os.path.join(out, "meridian-walk.js"), "w", encoding="utf-8").write(WALK)
+    walk = '<script src="meridian-walk.js"></script>'
+    if walk not in html:
+        i = html.index("<script"); html = html[:i] + walk + "\n" + html[i:]
+    return html
 
 def check_scripts(html):
     loaded = [s for s in SCRIPT_SRC.findall(html) if not re.match(r"^[a-z]+:", s)]

@@ -195,7 +195,7 @@ public final class SelfTest {
 
     /* ------------------------------------------------------------------ the whole family (CLAUDE2-TASKS-8) */
 
-    /** Quick: every area's one most important check (about 5 minutes). Full: every check (about 30 minutes). */
+    /** Quick: every area's one most important check (about 5 minutes). Full: every check (about 50 minutes). */
     public enum Size { QUICK, FULL;
         public static Size of(String s) { return "full".equalsIgnoreCase(s == null ? "" : s.trim()) ? FULL : QUICK; }
     }
@@ -306,6 +306,9 @@ public final class SelfTest {
             for (Step s : p.steps) if (!"model".equals(s.kind)) touch.add(new Step("touch." + s.name, s.kind, s.expect, s.waitMs, s.values));
             all.add(new Part("Touch", p.pkg, touch.toArray(new Step[0])));
         }
+        /* every button, box and list of every app, once, in practice (care/walk): last, because each app is loaded again for it */
+        all.add(new Part("Buttons", "com.meridian.core",
+            walk("chat", CHAT), walk("parallel", PARALLEL), walk("nullcloud", NULLCLOUD), walk("gaming", GAMING), walk("core", "com.meridian.core")));
         all.add(new Part("Setup", "com.meridian.core",
             new Step("setup.inventory", "inventory", "every part setup installs is in place in Termux", 0).quick()));
         if (size == Size.FULL) return all;
@@ -320,6 +323,12 @@ public final class SelfTest {
     /** one engine asked something harmless on an app's page (update/setup meridian-selftest.js has what is asked and what a good answer is) */
     private static Step ask(String app, String ask) {
         return new Step("engines." + ask, "ask", "the " + ask.substring(0, ask.indexOf('.')) + " engine answers " + ask + " as it should", 70_000, app, "engine.ask", ask);
+    }
+
+    /** how long one app's walk may take, minutes */
+    static final int WALK_MIN = 10;
+    private static Step walk(String app, String pkg) {
+        return new Step("buttons." + app, "walk", "every control of " + app + " is tapped once in practice: each does something, none breaks, none is covered", WALK_MIN * 60_000L, app, pkg);
     }
 
     /** Canonical ordered lowercase names of every Part in the whole-family scenario. */
@@ -682,6 +691,7 @@ public final class SelfTest {
                 String[] v = hook(s.values[0], s.values[1], s.values[2], s.waitMs);
                 return v[0].equals("PASS") && v[1].contains(NOT_IN_BUILD) ? skipped(s.values[2] + " is not in this build") : v;
             }
+            case "walk": return walkOf(s.values[0], s.values[1], s.waitMs);
             case "hook": return hook(s.values[0], s.values[1], s.values.length > 2 ? s.values[2] : "", s.waitMs > 0 ? s.waitMs : HOOK_MS);
             case "embedSize": return embedSize(Integer.parseInt(s.values[0]));
             case "embedNear": return embedNear(Integer.parseInt(s.values[0]));
@@ -736,6 +746,28 @@ public final class SelfTest {
         if (all.isEmpty()) return ok(here.size() + " asks, each answered on a page of " + String.join(", ", seen) + more);
         if (!absent.isEmpty()) return blocked("nobody here answers " + String.join(", ", all) + more + ". To unblock: install the missing app, then run again.");
         return fail("disconnected, no app answers: " + String.join(", ", all));
+    }
+
+    /** one app's button walk (care/walk): opened, started, and asked for its result until it has one. The page is away while it
+     *  walks (it was loaded again in practice, where it answers nobody), so its answer comes when it is itself again */
+    private String[] walkOf(String app, String pkg, long maxMs) {
+        if (!"com.meridian.core".equals(pkg) && "0".equals(field(d.core("installed", pkg).out, "INSTALLED"))) return skipped(app + " is not installed");
+        afterSelfHome = false;
+        Answer open = d.op("app.launch", pkg);
+        if (!open.ok()) return fail(app + " did not open: " + tail(open.err, 200));
+        if (pauseMs(3000)) return stopped(stoppedReason);
+        Answer on = d.hook(app, "walk.start", String.valueOf(maxMs / 60_000L), HOOK_MS);
+        if (!on.ok() || !"1".equals(field(on.out, "OK"))) return fail(app + " did not start its walk: " + tail(on.ok() ? field(on.out, "SAID") : on.err, 200) + ". An app older than this Core has none yet: update the family and run again.");
+        long end = d.now() + maxMs + 90_000L;
+        if (pauseMs(4000)) return stopped(stoppedReason);
+        while (d.now() < end) {
+            if (stopWhy(null) != null) return stopped(stoppedReason);
+            Answer a = d.hook(app, "walk.result", "", Math.min(20_000L, Math.max(1_000L, end - d.now())));
+            String said = field(a.out, "SAID");
+            if (a.ok() && !said.startsWith("still walking")) return "1".equals(field(a.out, "OK")) ? ok(said) : fail(said);
+            if (pauseMs(2000)) return stopped(stoppedReason);
+        }
+        return fail(app + " did not come back from its walk within " + (maxMs / 60_000L) + " minutes: its page closed or hangs");
     }
 
     /** Recovery: the app's saved state before, a force-stop (qa.stop), the app opened again, the bus answers, the state is back */
@@ -991,7 +1023,7 @@ public final class SelfTest {
     /** clean-up steps: they run even when their part failed, was blocked or the run stopped, so nothing is left behind */
     static final Set<String> ALWAYS = new LinkedHashSet<>(Arrays.asList("projectRemove"));
     /** checks that stand alone: one blocked or failed does not skip the others of its part (each port, each embedding check) */
-    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "findExam", "inventory", "projectRemove", "recover", "asks", "ask"));
+    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "findExam", "inventory", "projectRemove", "recover", "asks", "ask", "walk"));
     static final Set<String> PAGE_STEPS = new LinkedHashSet<>(Arrays.asList("tap", "tapIf", "send", "answer", "wait"));
 
     /** a step's evidence, before anything else changes the screen: the dump, a screenshot, the app's log, then (after a

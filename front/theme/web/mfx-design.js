@@ -115,6 +115,8 @@
     'html.mfx-q.mau-open{--win-g1:.96!important;--win-g2:.97!important;--win-l1:.97!important;--win-l2:.98!important}',
     all(GLASS.chip) + '{background:var(--g-fill)!important;-webkit-backdrop-filter:var(--g-blur)!important;backdrop-filter:var(--g-blur)!important;border:1px solid var(--g-edge)!important;' +
       'border-radius:var(--g-r-chip)!important;box-shadow:var(--g-shadow),inset 0 1px 0 var(--g-hi)!important;color:var(--q-text)!important;text-shadow:none!important}',
+    /* the shortcuts sheet comes up from the bottom edge, over the tab bar: under it, its Close could not be read */
+    Q + '#cheat{z-index:60!important}',
     all(GLASS.scrim) + ',' + chat(GLASS.chatScrim) + '{background:var(--g-scrim)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}',
     /* a window that fills the screen keeps square outer corners, a sheet from the bottom rounds only its top, a drawer only its open side */
     Q + '.sheet,' + Q + '#mkb,' + Q + '#g4agent{border-radius:0!important;border-width:0!important}',

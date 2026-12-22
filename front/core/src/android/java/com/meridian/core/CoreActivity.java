@@ -141,6 +141,7 @@ public class CoreActivity extends Activity {
         opener = new Opener(page);
         notice = new RunNotice(this, page);
         web.addJavascriptInterface(notice, "MeridianRunNotice");
+        web.addJavascriptInterface(new meridian.front.shell.BackGesture(this, this::pageBack), "MeridianBackState");
         web.addJavascriptInterface(opener, "MeridianOpen");
         web.addJavascriptInterface(new ShareOut(this), "MeridianShareOut");
         web.addJavascriptInterface(new meridian.front.shell.FamilyOpen(this), "MeridianApps");   /* the system map opens the page an engine lives on */
@@ -380,11 +381,14 @@ public class CoreActivity extends Activity {
         super.onDestroy();
     }
 
-    /* before Android 13; from 13 on (enableOnBackInvokedCallback) Android's own predictive back moves Core to the back */
-    @Override public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+    /* Back goes to the page first, as in the other four apps: what lies on top closes, then one page back, then Core goes to
+       the back. Android 13+: BackGesture calls it while the page has somewhere to go; before 13: onBackPressed. Until 4.0.8
+       Core never told its page, so Back left Core with every window still open */
+    void pageBack() {
+        if (web == null) { moveTaskToBack(true); return; }
+        meridian.front.shell.BackGesture.page(web, () -> web != null, () -> moveTaskToBack(true));
     }
+    @Override public void onBackPressed() { pageBack(); }
 
     static String json(Object o) {
         if (o instanceof JSONObject) return o.toString();
@@ -439,6 +443,7 @@ public class CoreActivity extends Activity {
                 case "termux.install.remove": return com.meridian.port.TermuxInstall.remove(c, a.optString("pkg"));
                 case "diagnostics.run": return MeridianSetup.diagnostics(c).toString();
                 case "selftest.state": return com.meridian.core.setup.SelfTestRun.state(c).toString();
+                case "selftest.page": return com.meridian.core.setup.SelfTestRun.page(a);
                 case "selftest.stop": {
                     boolean wasRunning = com.meridian.core.setup.SelfTestRun.stop(c);
                     return com.meridian.core.setup.SelfTestRun.state(c).put("stopped", wasRunning).toString();

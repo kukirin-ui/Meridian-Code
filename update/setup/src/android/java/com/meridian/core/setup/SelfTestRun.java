@@ -200,7 +200,7 @@ public final class SelfTestRun {
             public boolean stopped() { return STOP.get() || Thread.currentThread().isInterrupted(); }
             public void sleep(long ms) { if (STOP.get()) return; try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
             public SelfTest.Answer hook(String app, String check, String arg, long waitMs) {
-                try { return CoreChecks.hook(c, app, check, arg, waitMs); }
+                try { return "core".equals(app) ? askPage(check, arg, waitMs) : CoreChecks.hook(c, app, check, arg, waitMs); }
                 catch (Throwable e) { return new SelfTest.Answer(1, "", e.getClass().getSimpleName() + ": " + e.getMessage()); }
             }
             public SelfTest.Answer core(String what, String... a) {
@@ -238,6 +238,29 @@ public final class SelfTestRun {
     }
 
     /** structured state for Core's page bridge: whether a run is going, where the report is saved, and the last result */
+    /* Core's own page has no bus: Self-Test's question waits here until the page fetches it (the bridge's selftest.page, every
+       few seconds while it is in front), and the page's answer comes back the same way */
+    private static volatile JSONObject pageAsk, pageSaid;
+    /** the page: with an id its answer, without one what is asked ("null": nothing) */
+    public static String page(JSONObject a) {
+        if (a != null && !a.optString("id").isEmpty()) { pageSaid = a; return "{\"ok\":true}"; }
+        JSONObject q = pageAsk; return q == null || !running() ? "null" : q.toString();
+    }
+    /** one check of Core's own page, answered as an app's page answers over the bus */
+    static SelfTest.Answer askPage(String check, String arg, long waitMs) throws Exception {
+        String id = "st-" + System.currentTimeMillis(); long t0 = System.currentTimeMillis();
+        pageSaid = null; pageAsk = new JSONObject().put("id", id).put("check", check).put("arg", arg == null ? "" : arg);
+        try {
+            while (System.currentTimeMillis() - t0 < waitMs) {
+                Thread.sleep(400);
+                JSONObject s = pageSaid;
+                if (s != null && id.equals(s.optString("id")))
+                    return CoreChecks.ok("OK=" + (s.optBoolean("ok") ? 1 : 0) + "\nBLOCKED=0\nSAID=" + CoreChecks.one(s.optString("said")) + "\nMS=" + (System.currentTimeMillis() - t0) + "\n");
+            }
+            return new SelfTest.Answer(1, "", "no answer from Core's page");
+        } finally { pageAsk = null; }
+    }
+
     public static JSONObject state(Context c) {
         JSONObject out = new JSONObject();
         File dir = dir(c), report = new File(dir, "report.txt"), record = new File(dir, "record.log"), exportRef = new File(dir, "export-path.txt");

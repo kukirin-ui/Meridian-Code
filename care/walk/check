@@ -1,0 +1,4 @@
+#!/bin/sh
+# walk check
+echo "READY walk: tested in CI (node tools/check/test_stations.js care/walk)"
+exit 0

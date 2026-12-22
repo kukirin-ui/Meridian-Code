@@ -596,7 +596,8 @@ echo "DIMS $(echo "$R" | grep -o '"embedding":\[[^]]*\]' | head -n 1 | tr ',' '
     if (attr(t, "data-pwnew")) { newSheet(); return; }
     if ((v = attr(t, "data-pwmin"))) { minWin(v); return; }
     if ((v = attr(t, "data-pwx"))) { closeWin(v); return; }
-    if ((v = attr(t, "data-pwpage"))) { var b = v.split("|"), w = win(b[0]); if (w) { w.page = b[1]; draw(w); kick(); if (b[1] === "state") { refreshStatus(); readCores(w.port).then(function () { draw(w); }); } } return; }
+    if ((v = attr(t, "data-pwpage"))) { var b = v.split("|"), w; open(b[0], b[1]); w = win(b[0]);   /* also from a page (Tweaks, llama.cpp: Live log, Score a known pair) while the port's window is shut or shrunk */
+      if (b[1] === "state") { refreshStatus(); readCores(w.port).then(function () { draw(w); }); } return; }
     if ((v = attr(t, "data-pwhere"))) { var h = v.split("|"), m = pipeModel(h.slice(1).join("|")); if (m) { assign(Number(h[0]), m); load(Number(h[0])); } return; }
     if ((v = attr(t, "data-pwoff"))) { clear(v); paint(); redrawAll(); return; }
     if ((v = attr(t, "data-pwall"))) { var mm = modelOf(v); if (mm && W.PhonePage) PhonePage.llamaFor(mm.id); X.tweaksSec = "llama"; X.llamaSeg = "run"; X.llamaPort = Number(v); saveX(); xsheet = "phone"; paint(); minWin(v); return; }

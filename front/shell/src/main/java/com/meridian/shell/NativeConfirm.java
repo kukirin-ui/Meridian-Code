@@ -294,6 +294,7 @@ public final class NativeConfirm {
         /* an engine's ask from Core's own page, and its stop: Core's desk judges it, and whatever it leads to asks the owner itself */
         m("ask.run", need(str("id", 1, 80, IDS)), need(str("body", 2, 120_000, null))); m("ask.stop", need(str("id", 1, 80, IDS)));
         m("ports.result", need(str("id", 1, 80, IDS)));
+        m("selftest.page", str("id", 0, 80, "[A-Za-z0-9_.:-]*"), bool("ok"), str("said", 0, 4000, null));   /* Self-Test's question to Core's own page, and its answer */
         m("knowledge.learned", oneOf("kind", "", "card", "skill", "ctx", "doc"), num("offset", 0, 100000000), num("limit", 1, 200));
         m("knowledge.export");   /* writes only Download/Meridian/meridian-learned.md, Core's own file */
         m("ports.browse", need(str("url", 1, 2000, "https://huggingface\\.co/\\S*")));

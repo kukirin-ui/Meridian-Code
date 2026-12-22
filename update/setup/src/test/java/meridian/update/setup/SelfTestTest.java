@@ -614,4 +614,26 @@ public class SelfTestTest {
         fine.run(SelfTest.Size.QUICK, "engines", "");
         assertTrue(fine.words(), fine.words().startsWith("Self-Test Quick (engines) passed: ") && verdictOf(fine, "engines.list").startsWith("PASS: 3 asks"));
     }
+
+    /** Buttons: each app is opened, started, and asked until its walk has ended; one app's fault does not stop the next */
+    @Test public void everyAppsButtonsAreWalkedAndAFaultIsOneAppsOwn() {
+        final List<String> asked = new ArrayList<>();
+        Phone p = new Phone() {
+            int still = 2;
+            public SelfTest.Answer core(String what, String... a) { return ok("INSTALLED=" + ("installed".equals(what) && a[0].contains("nullcloud") ? 0 : 1) + "\n"); }
+            public SelfTest.Answer hook(String app, String check, String arg, long waitMs) {
+                asked.add(app + " " + check + (arg.isEmpty() ? "" : " " + arg));
+                if (check.equals("walk.start")) return "gaming".equals(app) ? ok("OK=0\nBLOCKED=0\nSAID=refused: gaming has no check named walk.start\nMS=1\n") : ok("OK=1\nBLOCKED=0\nSAID=loaded again\nMS=1\n");
+                if ("chat".equals(app) && still-- > 0) return still > 0 ? new SelfTest.Answer(1, "", "no answer on evr.qa") : ok("OK=0\nBLOCKED=0\nSAID=still walking\nMS=1\n");
+                if ("core".equals(app)) { t += waitMs; return new SelfTest.Answer(1, "", "no answer"); }
+                return ok("parallel".equals(app) ? "OK=0\nBLOCKED=0\nSAID=615 controls on 85 screens were tapped in 323 s. 1 fault: Fetch into the sandbox (Labs): Uncaught TypeError\nMS=1\n" : "OK=1\nBLOCKED=0\nSAID=490 controls on 52 screens were tapped in 278 s. Each one did something and none broke.\nMS=1\n");
+            }
+        };
+        SelfTest st = new SelfTest(p, new Kept(), null); st.run(SelfTest.Size.FULL, "buttons", "");
+        assertEquals(List.of("buttons.chat PASS", "buttons.parallel FAIL", "buttons.nullcloud SKIPPED", "buttons.gaming FAIL", "buttons.core FAIL"), verdicts(st));
+        assertEquals("asked again while it walks", 3, java.util.Collections.frequency(asked, "chat walk.result")); assertTrue(asked.contains("chat walk.start 10"));
+        assertTrue(st.results().get(1).detail, st.results().get(1).detail.contains("Fetch into the sandbox"));
+        assertTrue(st.results().get(3).detail.contains("update the family")); assertTrue(st.results().get(4).detail.contains("did not come back"));
+        for (SelfTest.Part q : SelfTest.scenario(SelfTest.Size.QUICK)) assertFalse("only in Full", q.name.equals("Buttons"));
+    }
 }

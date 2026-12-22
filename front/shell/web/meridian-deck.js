@@ -1072,7 +1072,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     var known = {}; try { var cd = coreData(), o = cd ? JSON.parse(cd.list("deck.pages") || "{}") : {}; Object.keys(o).forEach(function (k) { try { var x = JSON.parse(o[k]); known[k] = x.pages || [];   /* 3.0.10: pages only; an app's buttons (Copy, Add…) are not places to go */ } catch (e) { } }); } catch (e) { }
     var h = APPS.map(function (a) {
       var mine = a.id === APP, pages = mine ? [] : (known[a.id] || []);
-      return '<div class="mdk-app"><div class="mdk-row" role="button" tabindex="0" data-app="' + a.id + '"><span class="mdk-ic" style="background:linear-gradient(145deg,' + a.c + ',color-mix(in srgb,' + a.c + ' 45%,#000))">' + esc(a.name.charAt(0)) + '</span><span class="mdk-t">' + esc(a.name)
+      return '<div class="mdk-app"><div class="mdk-row"' + (mine ? '' : ' role="button" tabindex="0" data-app="' + a.id + '"') + '><span class="mdk-ic" style="background:linear-gradient(145deg,' + a.c + ',color-mix(in srgb,' + a.c + ' 45%,#000))">' + esc(a.name.charAt(0)) + '</span><span class="mdk-t">' + esc(a.name)
         + '<small>' + (mine ? "You are here: its pages are in the Command deck" : pages.length ? pages.length + " places to go" : "Open it once and its pages show here") + '</small></span>' + (mine ? '' : '<span class="mdk-chev">›</span>') + '</div>'
         + (pages.length ? '<div class="mdk-pages">' + pages.map(function (pg) { return '<button type="button" data-pg-app="' + a.id + '" data-pg="' + esc(pg) + '" style="--c:' + a.c + '">' + esc(pg) + '</button>'; }).join("") + '</div>' : '') + '</div>';
     }).join("");
@@ -1818,18 +1818,33 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
   /* ---------------------------------------------------------------- Android Back */
   /* Back closes the deck's top layer (a live view, then a sheet) and nothing else. Until 3.0.00 no app's back knew the deck:
      Back went to the screen under it (or left Chat) while the deck stayed half open, and the next tap pressed what was
-     under it. Each app's own handler (meridianBack in Chat, Gaming, Parallel and NullCloud, hubBack in Core) is kept as it
+     under it. Each app's own handler (meridianBack) is kept as it
      is and runs when the deck has nothing open: the deck wraps whatever the app assigns, before or after this file loads. */
   function back() {
-    /* Licenses (front/theme) fills the screen over everything: until 4.0.8 Back changed the page under it and left it open */
-    var lic = D.querySelectorAll("#mfam-lic"); if (lic.length) { lic[0].remove(); return true; }
     /* the diagram lies over everything, the work steps over the page: Back closes them first, one at a time */
     if (W.MeridianDiagram && W.MeridianDiagram.isOpen && W.MeridianDiagram.isOpen()) return W.MeridianDiagram.back();
     if (W.MeridianSteps && W.MeridianSteps.isOpen && W.MeridianSteps.isOpen()) { W.MeridianSteps.close(); return true; }
     var gv = D.querySelectorAll(".mdk-gv");
     if (gv.length) { var top = gv[gv.length - 1], home = top._mdkHome; if (top._mdkClose) top._mdkClose(); else top.remove(); if (home && !D.querySelector(".mdk-gv") && !veil) open(); return true; }
     if (veil) { var h = veil._mdkHome; close(); if (h) open(); return true; }
+    var w = topWindow(); if (w) { w.click(); return true; }
     return false;
+  }
+  /* any other window that lies on top (Licenses, the Recipe library, Report a problem, Aurora, Voice studio, the phones'
+     sheets): its own Close button, or null. No app's Back knew them: until 4.0.8 Back changed the page under an open
+     window, or left the app with it still open */
+  function topWindow() {
+    var l = D.querySelectorAll('[role="dialog"]:not(.pw-win),dialog[open]');   /* a port window (Chat) is part of the page: it stays */
+    for (var i = l.length - 1; i >= 0; i--) {
+      var e = l[i], r = e.getBoundingClientRect(), cs = W.getComputedStyle(e), b = null;
+      if (r.width < 2 || r.height < 2 || cs.visibility === "hidden" || cs.display === "none") continue;
+      var bs = e.querySelectorAll("button");
+      for (var j = 0; j < bs.length && !b; j++) if (/^(close|done|cancel|not now|back|×|✕)$/i.test((bs[j].getAttribute("aria-label") || bs[j].textContent || "").trim()) && bs[j].getClientRects().length) b = bs[j];
+      if (!b) continue;
+      var at = D.elementFromPoint(Math.min(W.innerWidth - 2, Math.max(1, r.left + r.width / 2)), Math.min(W.innerHeight - 2, Math.max(1, r.top + Math.min(r.height / 2, 60))));
+      if (at && e.contains(at)) return b;
+    }
+    return null;
   }
   /* what a tile of the Command deck opened (its top layer) knows where Back goes: to the Command deck, as on any phone */
   function fromDeck() {
@@ -1845,13 +1860,12 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     } catch (e) { }
   }
   hookBack("meridianBack", "true", "false");
-  hookBack("hubBack", true, false);
 
   /* Android 13+'s predictive back (front/shell BackGesture): the page says whether Back has something to do here (a deck
      layer, or what the app's own meridianCanBack names: an open sheet, a screen below the first). At the first screen it
      says no, so Android shows its own back-to-home preview. Said again after a change on the page, only when it differs. */
   function canBack() {
-    if (D.querySelector(".mdk-gv,#mfam-lic") || veil) return true;
+    if (D.querySelector(".mdk-gv") || veil || topWindow()) return true;
     if ((W.MeridianDiagram && W.MeridianDiagram.isOpen && W.MeridianDiagram.isOpen()) || (W.MeridianSteps && W.MeridianSteps.isOpen && W.MeridianSteps.isOpen())) return true;
     try { return typeof W.meridianCanBack === "function" && !!W.meridianCanBack(); } catch (e) { return false; }
   }

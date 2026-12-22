@@ -753,7 +753,7 @@
     selfTest({ "do": "start", size: plan.size, scope: plan.scope }).then(function (r) { say(r.text, r.v === "started" || r.v === "running" ? runningChips() : r.v === "declined" ? [] : [C("Open Core", function () { openApp("core"); }, true)]); });
   }
   function askSelfTest(plan) {
-    say("Self-Test: " + (plan.size === "full" ? "Full, about 30 minutes" : "Quick, about 5 minutes") + (plan.scope ? ", only " + plan.scope.replace(/,/g, ", ") : ", the whole family") + ". Core opens the apps by itself and its checks decide the result. Shall I start it?",
+    say("Self-Test: " + (plan.size === "full" ? "Full, about 50 minutes" : "Quick, about 5 minutes") + (plan.scope ? ", only " + plan.scope.replace(/,/g, ", ") : ", the whole family") + ". Core opens the apps by itself and its checks decide the result. Shall I start it?",
       [C("Start Self-Test", function () { startSelfTest(plan); }, true), C("Check status", reportSelfTest), C("Cancel", function () { say("Cancelled. Self-Test was not started."); })]);
   }
   /* the run this app started has ended (meridian-selftest.js tells it once, also when you come back to the app later) */

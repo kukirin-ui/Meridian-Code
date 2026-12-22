@@ -6,7 +6,7 @@
                        asks there); the answer comes when the run has begun, or not: verdict started | running | declined | failed
                state   how it stands, or how the last run ended: verdict running | pass | fail | blocked | stopped | interrupted | none
                stop    stops the run and lets it undo what it made: verdict stopping | none
-       size    quick (about 5 min, default) | full (about 30 min);  scope: part names with commas, empty for all
+       size    quick (about 5 min, default) | full (about 50 min);  scope: part names with commas, empty for all
    A run lasts longer than an ask, so the page that started it follows it: one run on the family's steps sheet with live words
    and Stop, and once at the end the event "meridian-selftest-done" (detail: the state), also when the page was away or was
    opened again meanwhile (on window). Core (SelfTestRun) writes the state; the verdict is Core's checks', never a model's.

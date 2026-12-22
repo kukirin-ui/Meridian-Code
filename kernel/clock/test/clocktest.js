@@ -111,5 +111,20 @@ function world() {
   ok(threw === 1 && C.roster().some(x => x.name === "fast" && x.every === 1), "a period is rounded up to whole seconds; a job without a name is refused", threw);
 }
 
+{
+  /* the callers: a job without a name is refused with an exception, so a page that forgets it stops right there. Until 4.0.8
+     three did (Connect Termux in every app, and Start, Stop and Build index of the search in Chat) */
+  const path = require("path"), root = path.resolve(__dirname, "..", "..", ".."), bad = []; let calls = 0;
+  (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (/^(found|node_modules|build|test|third)$/.test(e.name) || e.name.startsWith(".")) continue; const p = path.join(d, e.name);
+    if (e.isDirectory()) { walk(p); continue; } if (!/\.(js|html)$/.test(e.name) || !/[\\/]web[\\/]/.test(p) || e.name === "meridian-clock.js") continue;
+    const t = fs.readFileSync(p, "utf8"), rx = /Clock\.(every|after)\(/g; let m;
+    while ((m = rx.exec(t))) {
+      let i = m.index + m[0].length, deep = 1, q = ""; const from = i;
+      for (; i < t.length && deep > 0; i++) { const c = t[i]; if (q) { if (c === "\\") i++; else if (c === q) q = ""; } else if (c === '"' || c === "'" || c === "`") q = c; else if (c === "/" && t[i + 1] === "*") i = t.indexOf("*/", i) + 1; else if ("([{".includes(c)) deep++; else if (")]}".includes(c)) deep--; }
+      calls++; if (!/\bname\s*:/.test(t.slice(Math.max(from, i - 220), i))) bad.push(path.relative(root, p) + ":" + t.slice(0, m.index).split("\n").length);
+    } } })(root);
+  ok(calls > 20 && !bad.length, calls + " jobs on the pages have a name", bad.join(", "));
+}
+
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

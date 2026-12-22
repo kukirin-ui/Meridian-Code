@@ -449,7 +449,7 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
       if (!s || !s.done) { try { orig.cancel(); } catch (e) { } }
       paintHead();
       txHandOff(line, msg);
-    }, 500);
+    }, { name: "front.shell.termux-connect" });
     return "open";
   }
   /* the header button when Termux is connected: a real round trip */
@@ -468,7 +468,7 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
         if (s && s.done && /MERIDIAN_TERMUX_OK/.test(String(s.out || ""))) { txSet(true); if (say) toast("Termux answered in " + ((Date.now() - t0) / 1000).toFixed(1) + " s"); return; }
         if (!s || !s.done) { try { orig.cancel(); } catch (e) { } }
         txSet(false); if (say) toast("Termux did not answer. Tap Connect.");
-      }, 500);
+      }, { name: "front.shell.termux-verify" });
       return;
     }
     if (nc && nc.termuxJob) {

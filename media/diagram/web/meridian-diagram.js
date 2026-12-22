@@ -1339,7 +1339,7 @@
     + "#mdg{position:fixed;z-index:2147483100;inset:0;display:flex;flex-direction:column;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px));background:var(--dg-bg);color:var(--dg-text);font-size:14px;box-sizing:border-box}"
     + "#mdg *{box-sizing:border-box}#mdg .mdg-bar{display:flex;gap:6px;align-items:center;flex:none}#mdg .mdg-bar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}"
     + "#mdg .mdg-btn{flex:none;min-width:40px;min-height:40px;padding:4px 10px;background:var(--dg-panel);color:var(--dg-text);border:1px solid var(--dg-line);border-radius:min(var(--dg-r),12px);font:inherit;font-size:13px}"
-    + "#mdg .mdg-btn.on{border-color:var(--dg-accent);box-shadow:inset 3px 0 0 var(--dg-accent)}#mdg .mdg-btn[hidden]{display:none}#mdg .mdg-row{display:flex;gap:6px;flex-wrap:wrap;flex:none}#mdg .mdg-row[hidden]{display:none}#mdg .mdg-gap{flex:1}"
+    + "#mdg .mdg-btn.on{border-color:var(--dg-accent);box-shadow:inset 3px 0 0 var(--dg-accent)}#mdg .mdg-btn[hidden]{display:none}#mdg .mdg-btn:disabled{opacity:.4}#mdg .mdg-row{display:flex;gap:6px;flex-wrap:wrap;flex:none}#mdg .mdg-row[hidden]{display:none}#mdg .mdg-gap{flex:1}"
     + "#mdg .mdg-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}"
     + ".mdg-note{margin:0;color:var(--dg-muted);font-size:12.5px;flex:none;overflow-wrap:anywhere}.mdg-note p{margin:4px 0}details.mdg-note{max-height:28vh;overflow:auto}.mdg-note summary{min-height:28px;line-height:28px}"
     + ".mdg-view{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;border:1px solid var(--dg-line);border-radius:min(var(--dg-r),14px)}"
@@ -1419,6 +1419,7 @@
       root.querySelector(".mdg-bar b").textContent = (ir && ir.title) || "Diagram";
       Array.prototype.forEach.call(root.querySelectorAll("[data-view]"), function (b) { b.classList.toggle("on", !asText && b.getAttribute("data-view") === cur); b.setAttribute("aria-pressed", String(!asText && b.getAttribute("data-view") === cur)); });
       var tb = root.querySelector("[data-text]"); tb.classList.toggle("on", asText); tb.setAttribute("aria-pressed", String(asText));
+      Array.prototype.forEach.call(root.querySelectorAll("[data-z],[data-reset]"), function (b) { b.disabled = !!asText; });   /* words have no size to change */
       if (asText && ir) { body.innerHTML = '<pre class="mdg-text" tabindex="0">' + esc(text(ir)) + "</pre>"; return; }
       body.innerHTML = html(ir);
       view = body.querySelector(".mdg-view"); world = body.querySelector(".mdg-world");

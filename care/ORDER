@@ -4,3 +4,4 @@ maintenance                        built     kernel/care, kernel/rhythm, kernel/
 pulse                              built     kernel/json, bus/organism, bus/ports, kernel/facts
 supervisor                         built     core/work, care/survival, core/ledger, care/pulse
 survival                           built     kernel/health, kernel/json, library/mind, library/mirror, core/ledger, core/constitution, care/pulse, bus/ports, kernel/tasks
+walk                               built     -

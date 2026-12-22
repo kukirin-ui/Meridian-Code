@@ -12,6 +12,10 @@
 - **The better proven model gets the job.** Among the models that are running, Core gives a job to the one whose results were better on this phone.
 - **Loading another model really loads it.** A port that already answered used to keep its old model.
 - **The glass is back.** One missing bracket had switched off most of the design since 4.0.6: menus were see-through and words lay on words. Menus, sheets and cards have their ground again in all five apps.
+- **Self-Test taps everything.** Full now taps every button, box and list of the five apps once, in a practice mode where nothing is real, and names each one that does nothing, breaks or is covered. It also asks 16 of the engines' 22 functions something real.
+- **Back closes what is open.** The phone's Back now works in Core too, and closes Aurora, Licenses, the Recipe library and every other window before it leaves a page.
+- **Models make room politely.** When a model needs memory, Core stops others one at a time and only as many as needed, never one that is answering. Why a model did not start is remembered, also after a restart.
+- **Buttons that did nothing work again.** Connect Termux, Start, Stop and Build index of the search, Fetch into the sandbox in Labs, and Live log.
 - **A light look you can read.** Light in Chat and Gaming, without a theme from Core, no longer mixes dark plates with dark text.
 - **Long texts do not stop the page.** A long pasted log no longer freezes Aurora, and a reply full of blank lines no longer freezes Chat.
 

@@ -1,7 +1,7 @@
 # care
 
 <!-- INVENTORY-BEGIN (tools/gen/genstations.py writes this block) -->
-5 stations: 5 built. The full list with evidence is in docs/INVENTORY.md.
+6 stations: 6 built. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
 Health, upkeep and self-repair of the system.
@@ -15,3 +15,4 @@ Health, upkeep and self-repair of the system.
 - [`pulse`](pulse/CONTEXT.md) (store, built): Every part's pulse and state: when it last ran and how it ended, and the Board, the one truth about the phone (each station's facts from its probe, which looks at reality, never at a remembered flag).
 - [`supervisor`](supervisor/CONTEXT.md) (service, built): Restarts a station that dies, by its rule; past its limit it leaves it stopped and records why.
 - [`survival`](survival/CONTEXT.md) (service, built): Core's state from what it can check (ONLINE, DEGRADED, STORAGE_CRITICAL, RECOVERY), published on tlm.health; it decides which writes the Mind and the fix library take now.
+- [`walk`](walk/CONTEXT.md) (rule, built): Taps every control of an app once and says what broke.
