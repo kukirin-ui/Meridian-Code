@@ -129,24 +129,26 @@ fi
 
 cat > "$W/usr/libexec/llama-server" << 'PY'
 # the running Meridian: it answers on Meridian's ports and must survive the tests
-import ctypes, http.server, threading
+import ctypes, http.server, signal, sys, threading
 ctypes.CDLL(None).prctl(15, b"llama-server", 0, 0, 0)   # its process name, as pgrep -x reads it
+signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200); self.end_headers(); self.wfile.write(b'{"status":"ok"}')
     do_POST = do_GET
     def log_message(self, *a): pass
 for p in list(range(8080, 8091)) + [17331]:
-    threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", p), H).serve_forever).start()
+    threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", p), H).serve_forever, daemon=True).start()
+# PID 0 sent it: a process outside this run (another test run on this machine), which says nothing about these tests
+sys.exit(75 if signal.sigwaitinfo({signal.SIGTERM}).si_pid == 0 else 1)
 PY
 cat > "$W/usr/inside.sh" << 'INSIDE'
-python3 "$PREFIX/libexec/llama-server" -m "$HOME/models/real.gguf" --port 8080 & holder=$!
+( while :; do python3 "$PREFIX/libexec/llama-server" -m "$HOME/models/real.gguf" --port 8080; [ $? = 75 ] || break; done; : > "$PREFIX/stopped" ) &
 sleep 1
 rc=0
 if [ "${1:-}" = -- ]; then shift; "$@" || rc=$?; else sh tools/check/phone-test.sh "$@" || rc=$?; fi
-kill -0 $holder 2>/dev/null || { echo "FAIL a test stopped the running Meridian (the stand-in on ports 8080-8090)"; rc=1; }
+[ ! -e "$PREFIX/stopped" ] || { echo "FAIL a test stopped the running Meridian (the stand-in on ports 8080-8090)"; rc=1; }
 left=$(ls -A "$TMPDIR" | head -n 20); [ -z "$left" ] || { echo "left behind in \$TMPDIR:"; echo "$left"; }
-kill $holder 2>/dev/null
 exit $rc
 INSIDE
 exec unshare -m -n -p --fork sh "$0" __mounts "$W" "$@"
