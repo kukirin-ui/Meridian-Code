@@ -14,7 +14,6 @@
   "kernel/page",
   "kernel/text",
   "lang/translate",
-  "library/learn-gate",
   "library/pack",
   "library/search"
  ],

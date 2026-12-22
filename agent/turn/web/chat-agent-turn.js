@@ -89,11 +89,10 @@ function diagramAsk(text) {
   return diagramShapeAsk(text) || diagramRunAsk(text);
 }
 function openAskedDiagram(text) {
-  const Dg = window.MeridianDiagram;
+  const E = window.MeridianEngines;
   function add(line) { pendingFacts = (pendingFacts ? pendingFacts + "\n" : "") + line; }
-  if (!Dg || typeof Dg.open !== "function") { add("The diagram is not on this page. Nothing was drawn."); return; }
+  if (!E || typeof E.has !== "function" || !E.has("media", "diagram")) { add("The diagram is not on this page. Nothing was drawn."); return; }
   if (diagramShapeAsk(text)) {
-    Dg.open(null);
     add("Nothing was invented. A class, an ERD, a data flow or a lifecycle is drawn only from lines or fields already in hand, and this message has none.");
     return;
   }
@@ -102,12 +101,11 @@ function openAskedDiagram(text) {
     sheet = window.MeridianPage && MeridianPage.need ? MeridianPage.need("steps.sheet") : null;
     runs = sheet && typeof sheet.runs === "function" ? sheet.runs() : [];
   } catch (e) { runs = []; }
-  if (runs.length && typeof Dg.fromRun === "function") {
-    if (typeof sheet.diagram !== "function" || !sheet.diagram(runs[0].id)) Dg.open(Dg.fromRun(runs[0], Date.now()));   /* the sheet's own: live, with its branches */
+  if (runs.length) {
+    if (typeof sheet.diagram !== "function" || !sheet.diagram(runs[0].id)) E.ask("media", "diagram", { run: runs[0], now: Date.now(), show: true }, { from: "chat" });
     add("The work-steps sheet was drawn from the steps already recorded. Nothing was invented.");
     return;
   }
-  Dg.open(null);
   add("Nothing has run on this page yet. Nothing was invented.");
 }
 /* A question about a picture stays a question. A request to make or change one is the only thing that draws. A diagram is not a picture. */

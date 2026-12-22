@@ -846,10 +846,9 @@
     /* a diagram, or what is running: the work-steps sheet, or nothing. She does not invent a class, an ERD, a data flow or a lifecycle. */
     var dg = askedDiagram(text);
     if (dg) {
-      var Dg = W.MeridianDiagram;
-      if (!Dg || typeof Dg.open !== "function") { say("The diagram is not on this page. Nothing was drawn.", [], { aside: true }); return true; }
+      var Ed = W.MeridianEngines;
+      if (!Ed || typeof Ed.has !== "function" || !Ed.has("media", "diagram")) { say("The diagram is not on this page. Nothing was drawn.", [], { aside: true }); return true; }
       if (dg === "shape") {
-        try { Dg.open(null); } catch (e1) { }
         say("Nothing was invented. A class, an ERD, a data flow or a lifecycle is drawn only from lines already in hand, and this question has none.", [], { aside: true });
         return true;
       }
@@ -858,12 +857,11 @@
         sheet = W.MeridianPage && MeridianPage.need ? MeridianPage.need("steps.sheet") : null;
         runs = sheet && sheet.runs ? sheet.runs() : [];
       } catch (e2) { runs = []; }
-      if (!runs.length || typeof Dg.fromRun !== "function") {
-        try { Dg.open(null); } catch (e3) { }
+      if (!runs.length) {
         say("Nothing has run. Nothing was invented.", [], { aside: true });
         return true;
       }
-      try { if (typeof sheet.diagram !== "function" || !sheet.diagram(runs[0].id)) Dg.open(Dg.fromRun(runs[0], Date.now())); } catch (e4) { }   /* the sheet's own: live, with its branches */
+      try { if (typeof sheet.diagram !== "function" || !sheet.diagram(runs[0].id)) Ed.ask("media", "diagram", { run: runs[0], now: Date.now(), show: true }, { from: "aurora" }); } catch (e4) { }
       say("That is the work already recorded. Nothing was invented.", [], { aside: true });
       return true;
     }
@@ -1111,7 +1109,8 @@
     var low = String(q || "").toLowerCase(), what = [], lines = [];
     var add = function (w, l) { if (l && lines.length < 8) { what.push(w); lines.push(l); } };
     if (/\b(hot|heat|temp|temperature|battery|ram|memory|slow|lag|throttl)/.test(low)) {
-      try { var ph = W.MeridianPulse ? MeridianPulse.phone() : null; if (ph) add("phone", "Phone now: " + (ph.temp ? Math.round(ph.temp) + " °C" : "temperature unknown") + (ph.ram != null ? ", RAM " + Math.round(ph.ram * 100) + "% used" : "") + (ph.battery != null ? ", battery " + ph.battery + "%" : "") + (ph.hot ? " (hot: it slows itself down)" : "")); } catch (e) { }
+      refreshPhone();
+      add("phone", formatPhoneFact(phoneCache));
     }
     if (/\b(setup|set up|install|termux|download|missing)/.test(low)) {
       var m = missingSetup(setup()); add("setup", m.length ? "Setup not finished: " + m.map(function (x) { return x.title + " (" + x.state + ")"; }).join("; ") : (setup() ? "Setup: everything is done" : ""));
@@ -1142,13 +1141,33 @@
     var h = health(); if (h && h.needYou && (h.items || [])[0] && tell("health:" + h.items[0].id, "Is everything okay? Health has something that needs you: " + h.items[0].title, [C("Show me", function () { showHealth(); }, true), C("Later", close)])) return;
     if (benching() && tell("bench:" + Math.floor(now / 3600000), "You're running a benchmark. Want me to watch the temperature and tell you when the phone starts to get hot?", [C("Yes, watch it", function () { watchHeat(); }, true), C("No thanks", close)])) return;
   }
+  var phoneCache = null;
+  function hasMissing(miss, rx) { return Array.isArray(miss) && miss.some(function (m) { return rx.test(String(m || "")); }); }
+  function formatPhoneFact(o) {
+    var v = o && o.values ? o.values : {}, miss = o && Array.isArray(o.missing) ? o.missing : [];
+    var hasT = typeof v.phoneC === "number" && isFinite(v.phoneC) && !hasMissing(miss, /temperature/i);
+    var hasR = typeof v.memUsedPct === "number" && isFinite(v.memUsedPct) && !hasMissing(miss, /memory/i);
+    var hasB = typeof v.batteryPct === "number" && isFinite(v.batteryPct) && !hasMissing(miss, /battery level/i);
+    return "Phone now: " + (hasT ? Math.round(v.phoneC) + " °C" : "temperature unknown") + (hasR ? ", RAM " + Math.round(v.memUsedPct) + "% used" : ", RAM unknown") + (hasB ? ", battery " + Math.round(v.batteryPct) + "%" : ", battery unknown") + (hasT && v.phoneC >= 45 ? " (hot: it slows itself down)" : "");
+  }
+  function refreshPhone() {
+    var E = W.MeridianEngines;
+    if (!E || typeof E.ask !== "function" || (typeof E.has === "function" && !E.has("phone", "read"))) return Promise.resolve(null);
+    return E.ask("phone", "read", { what: "all" }, { from: "aurora" }).then(function (r) {
+      if (r && r.state === "done" && r.output) { phoneCache = { values: r.output.values || {}, missing: Array.isArray(r.output.missing) ? r.output.missing : [], at: Date.now() }; return phoneCache; }
+      return null;
+    }, function () { return null; });
+  }
   function stopHeat() { if (watchHeat.t && watchHeat.t.stop) watchHeat.t.stop(); watchHeat.t = 0; }
   function watchHeat() {
     say("I'm watching. I'll tell you if it gets hot.", [C("Stop watching", function () { stopHeat(); close(); })]);
     stopHeat(); var told = false;
     watchHeat.t = W.MeridianClock && W.MeridianClock.every ? W.MeridianClock.every(10, function () {
-      var ph = null; try { ph = W.MeridianPulse ? MeridianPulse.phone() : null; } catch (e) { }
-      if (ph && ph.temp >= 45 && !told) { told = true; say("The phone is at " + Math.round(ph.temp) + " degrees now: from here it slows itself down. Heat Guard in Gaming can cap the load.", [C("Okay", close, true)]); }
+      refreshPhone().then(function (ph) {
+        var v = ph && ph.values || {}, miss = ph && ph.missing || [];
+        var hasT = typeof v.phoneC === "number" && isFinite(v.phoneC) && !hasMissing(miss, /temperature/i);
+        if (hasT && v.phoneC >= 45 && !told) { told = true; say("The phone is at " + Math.round(v.phoneC) + " degrees now: from here it slows itself down. Heat Guard in Gaming can cap the load.", [C("Okay", close, true)]); }
+      });
       if (!benching()) { stopHeat(); if (!told) say("The benchmark finished and the phone stayed cool.", [C("Good", close, true)]); }
     }, { name: "voice.heat", hidden: true }) : 0;
   }

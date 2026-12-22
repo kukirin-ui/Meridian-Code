@@ -50,6 +50,6 @@ ok(a.run("MeridianAurora.hear('sto radi')") === true && a.run("window.__said.pop
 a.run("window.__said = [];");
 const shape = a.run("MeridianAurora.hear('class diagram'); window.__said.pop()");
 ok(a.run("true") === true && typeof shape === "string" && /^Nothing was invented\./.test(shape) && /class/.test(shape), "a class diagram with no lines is not invented", shape);
-ok(/fromRun/.test(src) && /steps\.sheet/.test(src) && /The diagram is not on this page/.test(src) && src.includes("sto (?:sad )?radi"), "she draws a recorded run through the diagram station, or says the diagram is not on the page");
+ok(/ask\("media", "diagram"/.test(src) && /steps\.sheet/.test(src) && /The diagram is not on this page/.test(src) && src.includes("sto (?:sad )?radi"), "she draws a recorded run through the diagram station, or says the diagram is not on the page");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

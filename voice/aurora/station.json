@@ -20,7 +20,6 @@
  "web_after": [
   "kernel/clock",
   "kernel/page",
-  "media/diagram",
   "speak"
  ],
  "runs": "on-demand",

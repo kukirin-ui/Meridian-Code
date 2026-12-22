@@ -66,25 +66,34 @@ async function webBlock(q, noCard, lite) {
 /* a web answer to a question no card covers becomes an ICM learned card (meridian-learn.js improves a close card instead
    of adding one). Only the sources the answer cites go in; an answer that cites none is E0 and is not saved (31_triangulate). */
 function saveWebCard(question, answer, ctx, model) {
-  const ML = window.MeridianLearn; if (!ML) return null;
+  const E = window.MeridianEngines;
+  if (!E || typeof E.ask !== "function") return Promise.resolve(null);
   const a = String(answer || "");
   const cited = (ctx.sources || []).filter(function (s, k) {
     return new RegExp("\\[(?:\\d+\\s*[,;]\\s*)*" + (k + 1) + "(?:\\s*[,;]\\s*\\d+)*\\]").test(a) || (s.u && a.indexOf(s.u) >= 0);
   }).map(function (s) { return s.u; });
-  if (!cited.length) return null;
-  let cat = "general";
-  try { const KN = window.MeridianKnowledge, near = KN ? KN.search(question, { kinds: ["fix"], status: ["proven"], k: 1 })[0] : null; if (near && near.cover >= 0.5) cat = near.card.cat; } catch (e) {}
+  if (!cited.length) return Promise.resolve(null);
   const q = String(question || "").trim();
-  let r = null;
-  try {
-    r = ML.save({ title: q.split("\n")[0].slice(0, 120), intent: q.slice(0, 600),
+  const findP = E.has && E.has("knowledge", "find")
+    ? E.ask("knowledge", "find", { q: q, chars: 1200, proven: { max: 1, cards: 1, lessons: 0 } }, { from: "research" }).then(function (r) {
+        const cards = r && r.state === "done" && r.output && Array.isArray(r.output.cards) ? r.output.cards : [];
+        const near = cards[0];
+        return near && near.category ? String(near.category) : "general";
+      }, function () { return "general"; })
+    : Promise.resolve("general");
+  return findP.then(function (cat) {
+    const card = { title: q.split("\n")[0].slice(0, 120), intent: q.slice(0, 600),
       context: "Web answer in Meridian Chat (" + ctx.engine + ", " + new Date().toISOString().slice(0, 10) + "), model " + model + ". Not run on the phone.",
       method: a, sources: cited, category: cat, grade: "E" + Math.min(3, cited.length), from: "web",
-      keys: String(ctx.query || "").toLowerCase().split(/\s+/).filter(function (w) { return w.length > 2; }).slice(0, 12) },
-      LEARN_IO);
-  } catch (e) { r = null; }
-  if (r) toast((r.merged ? "Learned card updated: " : "Learned card saved: ") + r.card.id);
-  return r;
+      keys: String(ctx.query || "").toLowerCase().split(/\s+/).filter(function (w) { return w.length > 2; }).slice(0, 12) };
+    return E.ask("knowledge", "keep", { card: card, evidence: "Web sources cited: " + cited.join(", ").slice(0, 180) }, { from: "research" }).then(function (r) {
+      if (r && r.state === "done" && r.output && r.output.id) {
+        try { toast((r.output.merged ? "Learned card updated: " : "Learned card saved: ") + r.output.id); } catch (e) { }
+        return { card: { id: r.output.id }, merged: !!r.output.merged };
+      }
+      return null;
+    }, function () { return null; });
+  });
 }
 let fetchSerial = 0, fetchGeneration = 0;
 const fetchPending = new Map();
