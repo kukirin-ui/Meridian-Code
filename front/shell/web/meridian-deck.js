@@ -1821,6 +1821,8 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
      under it. Each app's own handler (meridianBack in Chat, Gaming, Parallel and NullCloud, hubBack in Core) is kept as it
      is and runs when the deck has nothing open: the deck wraps whatever the app assigns, before or after this file loads. */
   function back() {
+    /* Licenses (front/theme) fills the screen over everything: until 4.0.8 Back changed the page under it and left it open */
+    var lic = D.querySelectorAll("#mfam-lic"); if (lic.length) { lic[0].remove(); return true; }
     /* the diagram lies over everything, the work steps over the page: Back closes them first, one at a time */
     if (W.MeridianDiagram && W.MeridianDiagram.isOpen && W.MeridianDiagram.isOpen()) return W.MeridianDiagram.back();
     if (W.MeridianSteps && W.MeridianSteps.isOpen && W.MeridianSteps.isOpen()) { W.MeridianSteps.close(); return true; }
@@ -1849,7 +1851,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
      layer, or what the app's own meridianCanBack names: an open sheet, a screen below the first). At the first screen it
      says no, so Android shows its own back-to-home preview. Said again after a change on the page, only when it differs. */
   function canBack() {
-    if (D.querySelector(".mdk-gv") || veil) return true;
+    if (D.querySelector(".mdk-gv,#mfam-lic") || veil) return true;
     if ((W.MeridianDiagram && W.MeridianDiagram.isOpen && W.MeridianDiagram.isOpen()) || (W.MeridianSteps && W.MeridianSteps.isOpen && W.MeridianSteps.isOpen())) return true;
     try { return typeof W.meridianCanBack === "function" && !!W.meridianCanBack(); } catch (e) { return false; }
   }

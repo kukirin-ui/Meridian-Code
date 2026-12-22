@@ -72,7 +72,7 @@
     'html.mfx-q:root .stack>.plate+.plate::before,' + Q + '.accordion::before{display:none!important}',
     Q + '.kv{border-top-color:transparent!important;border-bottom-color:transparent!important}',
     /* cards and tiles: a thin tint and a lit edge, no blur, so the scene stays visible behind them */
-    all(CELL) + '{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015))!important;border:1px solid var(--q-frame)!important;border-radius:var(--fam-r)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:inset 0 1px 0 var(--q-shine),0 0 9px -3px ' + A + '',
+    all(CELL) + '{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015))!important;border:1px solid var(--q-frame)!important;border-radius:var(--fam-r)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:inset 0 1px 0 var(--q-shine),0 0 9px -3px ' + A + '}',
     all(CARD) + '{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.012))!important;border:1px solid color-mix(in srgb,' + A + ' 26%,var(--q-edge2))!important;border-radius:var(--fam-r)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:inset 0 1px 0 var(--q-shine)!important}',
     all('.ico:active,.tile:active,.nmtile:active') + '{transform:scale(.97);filter:brightness(1.2)}',
 
@@ -110,6 +110,9 @@
     /* Meridian Glass: every window is the same glass over the living scene */
     all(GLASS.panel) + ',' + chat(GLASS.chat) + '{background:var(--g-fill)!important;-webkit-backdrop-filter:var(--g-blur)!important;backdrop-filter:var(--g-blur)!important;' +
       'border:1px solid var(--g-edge)!important;border-radius:var(--g-r)!important;box-shadow:var(--g-shadow),inset 0 1px 0 var(--g-hi)!important;color:var(--q-text)!important;text-shadow:none!important}',
+    /* while Aurora's window shows, no glass blurs what is under it (meridian-aurora.js): a clear tint would leave the
+       words of a menu on top of the words of the page, so the tint is solid as long as she is open */
+    'html.mfx-q.mau-open{--win-g1:.96!important;--win-g2:.97!important;--win-l1:.97!important;--win-l2:.98!important}',
     all(GLASS.chip) + '{background:var(--g-fill)!important;-webkit-backdrop-filter:var(--g-blur)!important;backdrop-filter:var(--g-blur)!important;border:1px solid var(--g-edge)!important;' +
       'border-radius:var(--g-r-chip)!important;box-shadow:var(--g-shadow),inset 0 1px 0 var(--g-hi)!important;color:var(--q-text)!important;text-shadow:none!important}',
     all(GLASS.scrim) + ',' + chat(GLASS.chatScrim) + '{background:var(--g-scrim)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}',

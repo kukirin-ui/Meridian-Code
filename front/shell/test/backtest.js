@@ -16,7 +16,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
     ok(a.run("String(meridianBack())") === "true" && a.run("view") === "home" && a.run("meridianCanBack()") === false, name + ": Back goes home, and then has nothing left");
   }
   const deck = read("front/shell/web/meridian-deck.js");
-  ok(/if \(D\.querySelector\("\.mdk-gv"\) \|\| veil\) return true;/.test(deck) && /typeof W\.meridianCanBack === "function" && !!W\.meridianCanBack\(\)/.test(deck), "a deck layer, or the app's own places, mean Back has something to do");
+  ok(/if \(D\.querySelector\("\.mdk-gv,#mfam-lic"\) \|\| veil\) return true;/.test(deck) && /typeof W\.meridianCanBack === "function" && !!W\.meridianCanBack\(\)/.test(deck), "a deck layer, or the app's own places, mean Back has something to do");
   ok(/if \(c === backSaid\) return;/.test(deck) && /attributeFilter: \["hidden"\]/.test(deck), "it is said only when it changes, after a change on the page");
   const j = read("front/shell/src/android/java/meridian/front/shell/BackGesture.java");
   ok(/SDK_INT < 33 \|\| yes == on/.test(j) && /PRIORITY_DEFAULT/.test(j) && /unregisterOnBackInvokedCallback/.test(j), "Java registers the callback only while the page can go back (Android 13+)");
