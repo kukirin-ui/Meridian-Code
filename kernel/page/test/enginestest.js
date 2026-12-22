@@ -35,6 +35,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   E.stop("job-7"); ok(true, "stopping what already ended does nothing");
   const ac = new AbortController(), p2 = E.ask("knowledge", "find", {}, { signal: ac.signal }); ac.abort();
   ok((await p2).state === "stopped", "the asker's own signal stops it too");
+  /* who listens hears that work started and how it ended, and nothing of what went in or came out */
+  E = page(); const heard = []; const off = E.listen((x) => heard.push(x)); E.listen(() => { throw new Error("a broken picture"); });
+  E.answer("knowledge", "find", () => ({ secret: "out" })); E.answer("knowledge", "outcome", () => { throw new Error("the store is locked"); });
+  await E.ask("knowledge", "find", { secret: "in" }, { from: "coder", run: "r1" }); await E.ask("knowledge", "outcome", {}, { from: "coder", run: "r1" }); await E.ask("models", "choose", {}, { from: "coder", run: "r1" });
+  ok(heard.map((x) => x.engine + "." + x.ask + ":" + x.state).join(" ") === "knowledge.find:started knowledge.find:done knowledge.outcome:started knowledge.outcome:failed models.choose:refused" && heard[0].id === heard[1].id && heard[1].from === "coder" && heard[1].run === "r1" && typeof heard[1].ms === "number", "a listener hears an ask start and end; one that throws stops nothing", heard);
+  ok(!/secret/.test(JSON.stringify(heard)) && /the store is locked/.test(heard[3].why), "it hears why an ask failed, never its input or output", heard);
+  off(); await E.ask("knowledge", "find", {}, {}); ok(heard.length === 5, "and it can stop listening");
   /* the real apps */
   for (const app of ["chat", "core", "parallel", "nullcloud"]) ok(K.app(app).run('MeridianEngines.has("knowledge", "find")'), app + ": its page has the Knowledge engine");
   for (const app of ["chat", "gaming", "parallel", "nullcloud"]) ok(K.app(app).run('MeridianEngines.has("knowledge", "outcome")'), app + ": its page can say how a job ended");

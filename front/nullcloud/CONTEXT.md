@@ -1,6 +1,6 @@
 # Meridian NullCloud
 
-- Kind: app · state: built · after: front/shell, phone/apps, phone/device-actions, fetch/download, fetch/pdf, fetch/studio, kernel/tasks · web after: fixer/flow, theme, kernel/clock, kernel/page
+- Kind: app · state: built · after: front/shell, phone/apps, phone/device-actions, fetch/download, fetch/pdf, fetch/studio, kernel/tasks · web after: fixer/flow, steps, theme, kernel/clock, kernel/page
 - The screen and Activity lifecycle belong to `front/shell` (`com.meridian.shell.MainActivity`). NullCloud contributes `NullShell`, `NullPhone`, `NcBridge`, `NcFamily`, `FamilyAsk` and the Studio page integration.
 - `NullPhone` is the narrow `window.MeridianPhone` surface. Device actions and app launching delegate to `phone/device-actions` and `phone/apps`; URL opening delegates to the shell's `Links.allowOpen`.
 - `NcBridge` is `window.NC`. It owns only NullCloud-specific page operations and adapters. PDF extraction, page/network fetching and Studio are implemented by `fetch/pdf`, `fetch/download` and `fetch/studio`; bounded background work uses the shared `kernel/tasks` pool.

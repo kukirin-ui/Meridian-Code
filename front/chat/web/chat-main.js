@@ -226,6 +226,39 @@ document.addEventListener("click", function (ev) {
   ev.preventDefault(); ev.stopPropagation(); runProposed(b.getAttribute("data-xruncmd"));
 }, true);
 
+/* a message and its answer on the work steps (front/steps), quietly: the chat shows the answer, the sheet and its diagram
+   show how it came to be (what the engines were asked, which model wrote it, how long, what failed). The engines a message
+   sets to work (Media, Code on request, the Coder, the Fixer) say their steps as a part of it. */
+(function () {
+  const send = sendMessage, turn = agentTurn; let run = null;
+  sendMessage = async function () {
+    const S = MeridianPage.need("steps.sheet"), text = String(draft || "").replace(/\s+/g, " ").trim(), mine = !busy && S && text ? S.begin("Chat", text.slice(0, 160), { quiet: true }) : null;
+    if (mine) { ["Media", "Code on request", "Coder", "Fixer"].forEach(mine.holds); mine.onStop(function () { const b = document.getElementById("stop"); if (b && b.onclick) b.onclick(); else { userStop = true; if (live && live.id) cancelTurn(live.id); } }); run = mine; }
+    let bad = "";
+    try { return await send.apply(this, arguments); }
+    catch (e) { bad = String(e && e.message || e); throw e; }
+    finally {
+      if (mine) {
+        const me = S.runs().filter(function (r) { return r.id === mine.id; })[0], last = window.__lastRes || {}, parts = S.runs().some(function (r) { return r.parent === mine.id; });
+        mine.end(!bad && !mine.failed, bad || mine.failed || "Answered");
+        if (me && !me.steps.length && !parts && !bad) S.forget(mine.id);   /* nothing was done (a command of the page, an empty message) */
+        if (run === mine) run = null;
+      }
+    }
+  };
+  agentTurn = async function (history, seat) {
+    const r = run, S = MeridianPage.need("steps.sheet"), t0 = Date.now(), had = r && S ? S.runs().filter(function (x) { return x.id === r.id; })[0].steps.length : 0;
+    const say = function (ok, words) {
+      if (!r || !S) return;
+      const me = S.runs().filter(function (x) { return x.id === r.id; })[0]; if (!me) return;
+      if (me.steps.slice(had).some(function (s) { return s.kind === "model"; })) return;   /* the call to Core said it already */
+      r.note("Answer from " + ((seat && (seat.name || seat.model)) || "the model"), words + ", " + Math.round((Date.now() - t0) / 100) / 10 + " s", ok, "model", { engine: "models" });
+    };
+    try { const out = await turn(history, seat), res = window.__lastRes || {}; if (r) r.failed = ""; say(true, (res.tokens ? res.tokens + " tokens" : "Written") + (res.tps ? ", " + Math.round(res.tps * 10) / 10 + " tokens a second" : "")); return out; }
+    catch (e) { if (r) r.failed = String(e && e.message || e).slice(0, 300); say(false, String(e && e.message || e)); throw e; }
+  };
+})();
+
 /* ---------- go ---------- */
 try { refreshKeyFlag(); paint(); mFamilyPrefsPull(); if (window.MeridianBoot) { MeridianBoot.mark("chat ready"); MeridianBoot.state = "ready"; } try { if (window.MeridianShare) MeridianShare.ready(); } catch (e) { } /* long-press Chat's icon: New chat, Ask Aurora (front/shell meridian-open.js) */ if (window.MeridianShortcut) MeridianShortcut.ready({ newchat: function () { openNewChat(); }, aurora: function () { if (window.MeridianAurora) MeridianAurora.open(); } }); }
 catch (e) { if (window.MeridianBoot) { MeridianBoot.state = "failed"; MeridianBoot.errors.push(String(e && e.message || e).slice(0, 200)); } throw e; }

@@ -36,3 +36,7 @@ What this station must always and never do, and what checks each rule.
 8. A tap on the pill is felt as a light tap, a run's end as a confirm (done) or a reject (failed), through the app's phone
    bridge; Android's own touch-feedback setting decides whether it is felt.  
    Checked by: node tools/check/test_stations.js front/steps (haptictest.js)
+9. A run that is a part of another says so (parent, holds); while it works it is the run that works. A quiet run is not on
+   the pill, in a notification or in the family's log, and only the last few are kept. An engine that is asked is a step of
+   the one run that works, never with what was asked.  
+   Checked by: node tools/check/test_stations.js front/steps (laddertest.js)

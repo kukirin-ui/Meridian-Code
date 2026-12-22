@@ -21,6 +21,7 @@
   "hardware/profiles"
  ],
  "web_after": [
+  "steps",
   "theme",
   "kernel/page"
  ],

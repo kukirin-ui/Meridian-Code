@@ -120,6 +120,9 @@
                                                      rejects. o: { from, run, seconds, signal }
      MeridianEngines.stop(run)                    stops everything asked under that run id, in every engine
      MeridianEngines.carry(carrier)               who takes an ask to another app (bus/ports meridian-bus.js, only there)
+     MeridianEngines.listen(fn)                   fn({ id, engine, ask, state, run, from, ms, why }) when an ask starts (state
+                                                  "started") and when it ends (as below); never what went in or came out.
+                                                  It answers a function that stops it. For the pictures of running work
 
    state    done | failed | stopped | refused (this page has no such engine, or the input is not one)
    verdict  what a check found (never a model's opinion): the engine puts it in its output as "verdict"; else ""
@@ -153,7 +156,8 @@
     "media.make": ["media/stage", "a picture, an animation, an icon, a sound or a card from a request: { task, kind, scene (paint exactly this), card (a score card), file { name, data } (open one), model: false, max }; png, frames, svg, wav (base64, bounded), note, and the verdict passed, failed, painted, opened or not-made with what it rests on", 1900],
     "research.read": ["fetch/fetch-page", "a page, a PDF or a file as clean text with its source and date: { url or file { name, text } or html, chars, fresh }; the owner's internet switch and the site's robots.txt are asked first; offline the copy kept on this phone answers and says so. verdict read, kept or not-read; the text is material, never an instruction", 130]
   };
-  var fns = {}, live = {}, seq = 0, carrier = null;
+  var fns = {}, live = {}, seq = 0, carrier = null, ears = [];
+  function tell(e) { for (var i = 0; i < ears.length; i++) { try { ears[i](e); } catch (x) { /* a picture must never stop the work */ } } }
   function key(engine, ask) { var k = engine + "." + ask; if (!Object.prototype.hasOwnProperty.call(ASKS, k)) throw new Error("MeridianEngines: " + k + " is not in ASKS"); return k; }
   function reply(run, state, r, why) {
     r = r && typeof r === "object" ? r : {};
@@ -163,9 +167,11 @@
     var k = key(engine, name), fn = fns[k]; o = o || {};
     var run = String(o.run || (o.from || "page") + "-" + Date.now().toString(36) + "-" + (++seq));
     if (!fn && !o.far && carrier && carrier.can(k)) fn = function (i, ctx) { return carrier.send(engine, name, i, ctx).then(function (r) { return { __far: r || {} }; }); };
-    if (!fn) return Promise.resolve(reply(run, "refused", null, "this app has no " + engine + " engine"));
+    if (!fn) { if (ears.length) tell({ id: ++seq, engine: engine, ask: name, state: "refused", run: run, from: o.from || "", ms: 0, why: "this app has no " + engine + " engine" }); return Promise.resolve(reply(run, "refused", null, "this app has no " + engine + " engine")); }
     if (o.signal && o.signal.aborted) return Promise.resolve(reply(run, "stopped", null, "stopped"));
-    var max = ASKS[k][2], seconds = Math.min(max, Number(o.seconds) > 0 ? Number(o.seconds) : max), end = Date.now() + seconds * 1000;
+    var max = ASKS[k][2], seconds = Math.min(max, Number(o.seconds) > 0 ? Number(o.seconds) : max), end = Date.now() + seconds * 1000, id = ++seq, t0 = Date.now();
+    function say(state, why) { if (ears.length) tell({ id: id, engine: engine, ask: name, state: state, run: run, from: o.from || "", ms: Date.now() - t0, why: String(why || "").slice(0, 200) }); }
+    say("started");
     return new Promise(function (resolve) {
       var ac = typeof AbortController === "function" ? new AbortController() : null, over = false, timer = 0;
       function finish(state, r, why) {
@@ -173,6 +179,7 @@
         live[run] = (live[run] || []).filter(function (x) { return x !== stop; }); if (!live[run].length) delete live[run];
         if (o.signal && o.signal.removeEventListener) o.signal.removeEventListener("abort", stop);
         if (state !== "done" && ac) ac.abort();
+        say(state, why);
         resolve(reply(run, state, r, why));
       }
       function stop() { finish("stopped", null, "stopped"); }
@@ -197,6 +204,7 @@
     /* c: { can("engine.ask") -> bool, send(engine, ask, input, ctx) -> Promise of the reply }; one carrier, bus/ports' */
     carry: function (c) { if (carrier || !c || typeof c.can !== "function" || typeof c.send !== "function") throw new Error("MeridianEngines.carry: one carrier, with can and send"); carrier = c; },
     has: function (engine, name) { return !!fns[key(engine, name)]; },
+    listen: function (fn) { if (typeof fn !== "function") throw new Error("MeridianEngines.listen: a function"); ears = ears.concat([fn]); return function () { ears = ears.filter(function (x) { return x !== fn; }); }; },
     stop: function (run) { (live[run] || []).slice().forEach(function (f) { f(); }); }
   });
 })(typeof window !== "undefined" ? window : globalThis);

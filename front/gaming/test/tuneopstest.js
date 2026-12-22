@@ -10,8 +10,8 @@ const src = fs.readFileSync(path.join(__dirname, "..", "web", "index.html"), "ut
 ok(!/function tuneWrite\(|function tuneRestore\(|function tuneProbeCmd\(/.test(src), "the page no longer builds the scan, write or restore scripts");
 ok(/gameOp\("tune\.probe", \[\], onProbe\)/.test(src), "the scan is tune.probe");
 ok(/gameOp\("sysfs\.read", \[read\]/.test(src), "a control's value is read with sysfs.read");
-ok(/gameOp\("sysfs\.write", \[c\.node, String\(val\)\], applied\)/.test(src), "Apply on a sysfs control is sysfs.write with the path and the value");
-ok(/gameOp\("sysfs\.restore", \[c\.node\], restored\)/.test(src), "Reset on a sysfs control is sysfs.restore");
+ok(/opWork\(title, \[\["sysfs\.write", \[c\.node, String\(val\)\]\]\], applied\)/.test(src), "Apply on a sysfs control is sysfs.write with the path and the value");
+ok(/opWork\(title, \[\["sysfs\.restore", \[c\.node\]\]\], restored\)/.test(src), "Reset on a sysfs control is sysfs.restore");
 ok(/readOp: \["gpu\.info", \[\]\]/.test(src) && !/PW_GPUINFO/.test(src), "the GPU card is the gpu.info reading; the page keeps no copy of its script");
 ok(/\[\["tune\.resetAll", \[\]\], \["sysfs\.restoreAll", \[\]\]\]/.test(src), "Reset all is Core's tune.resetAll, then every value Core kept put back (sysfs.restoreAll)");
 const a = K.app("gaming");

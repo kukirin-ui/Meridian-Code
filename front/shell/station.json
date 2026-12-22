@@ -17,6 +17,7 @@
   "kernel/clock",
   "kernel/page",
   "library/card-search",
+  "media/diagram",
   "peer/mesh",
   "voice/speak"
  ],

@@ -11,6 +11,15 @@
                                          run.progress(id, words[, fraction]) (a running step's live words: "7.1 / 112.0 MB
                                          · 6 %", shown on the pill, never kept in its detail; the fraction, or the "N %" in
                                          the words, fills the thin bar along the top of every app while it runs)
+                                         The last argument of step, done and note may say more, for the diagram of the run:
+                                         { lane: the stage it belongs to, engine: the engine that did it, judged: true |
+                                         false (what a check said), undone: true (it was put back), by, diff, out, cards: [ids] }
+     begin(engine, title, { parent })     a run that is a part of another one (its id): its steps are drawn inside that run
+     begin(engine, title, { quiet: true })  work its own page already shows (a chat answer, a console command): on the sheet and
+                                         in the diagram, but no pill, no notification and no line in the family's log; the page
+                                         keeps the last 4 of these, so they never push the other work out
+     work(engine, title, kind, more, o)   a run of one step: { run, step, progress(words, fraction), end(ok, words, summary, more) }
+     run.holds(engine)                    runs of that engine that begin while this one is the only one that works are its parts
      current()                            the run that is working when exactly one is; null otherwise (Jobs uses it)
      runs()                               the last runs, newest first (copies)
      open(runId?) / close()               the sheet (the newest run when no id)
@@ -50,11 +59,17 @@
   /* a run that has said nothing for ten minutes and never ended stopped reporting (its page went away or it threw) */
   function live(r) { return !r.end && now() - r.last < STALE; }
 
-  function begin(engine, title) {
+  function begin(engine, title, o) {
+    var alone = runs.filter(live), up = o && o.parent ? byId(String(o.parent)) : alone.length === 1 && alone[0].holds && alone[0].holds.indexOf(String(engine)) >= 0 ? alone[0] : null;
     var r = { id: "run-" + (++seq), engine: str(engine, 40) || "Work", title: str(title, 200), t0: now(), last: now(), end: 0, ok: null, summary: "", steps: [] };
+    if (up && !up.end) r.parent = up.id;
+    if (o && o.quiet) {
+      r.quiet = true;
+      runs.filter(function (x) { return x.quiet && x.end; }).slice(3).forEach(function (x) { runs.splice(runs.indexOf(x), 1); });
+    }
     runs.unshift(r); if (runs.length > MAX_RUNS) runs.pop();
-    askOnce();
-    changed(); notice(); tell("begin", r);
+    if (!r.quiet) askOnce();
+    changed(); notice(); if (!r.quiet) tell("begin", r);
     return handle(r);
   }
 
@@ -76,7 +91,7 @@
   }
   function notice() {
     var N = W.MeridianRunNotice; if (!N || typeof N.run !== "function") return;
-    try { N.run(noticeOf(runs[0] || null)); } catch (e) { }
+    try { N.run(noticeOf(runs.filter(function (r) { return !r.quiet; })[0] || null)); } catch (e) { }
   }
   /* the first run on this phone: Android 13+ asks whether Meridian may show notifications, after one sentence why */
   function askOnce() {
@@ -91,22 +106,34 @@
     for (var i = 0; i < runs.length; i++) if (!runs[i].end) { var f = stops[runs[i].id]; if (typeof f === "function") { try { f(); } catch (e) { } return true; } return false; }
     return false;
   }
+  /* what a step may say about itself besides its words; anything else is left out, and nothing is guessed */
+  var MORE = { lane: 60, engine: 30, by: 80, diff: 8000, out: 8000 };
+  function add(s, m) {
+    if (!m || typeof m !== "object") return;
+    Object.keys(MORE).forEach(function (k) { if (m[k] != null && m[k] !== "") s[k] = str(m[k], MORE[k]); });
+    if (typeof m.judged === "boolean") s.judged = m.judged;
+    if (m.undone === true) s.undone = true;
+    if (Array.isArray(m.cards)) s.cards = m.cards.slice(0, 12).map(function (c) { return str(c && c.id || c, 120); });
+    if (m.within) s.within = true;
+  }
   function handle(r) {
     var h = {
       id: r.id,
-      step: function (kind, title, detail) {
+      step: function (kind, title, detail, more) {
         if (r.end) return "";
         var s = { id: r.id + "-" + (++r.n || (r.n = 1)), kind: KINDS.indexOf(kind) >= 0 ? kind : "note", title: str(title, 200), detail: str(detail), t0: now(), end: 0, ok: null };
+        add(s, more);
         r.steps.push(s); if (r.steps.length > MAX_STEPS) r.steps.shift();
         r.last = s.t0; changed(); notice(); return s.id;
       },
-      done: function (id, ok, detail) {
+      done: function (id, ok, detail, more) {
         var s = find(r, id); if (!s || s.end) return;
         s.end = now(); s.ok = ok !== false; r.last = s.end;
         if (detail != null && detail !== "") s.detail = s.detail ? s.detail + "\n" + str(detail) : str(detail);
+        add(s, more);
         changed(); notice();
       },
-      note: function (title, detail, ok, kind) { var id = h.step(kind || "note", title, detail); h.done(id, ok); return id; },
+      note: function (title, detail, ok, kind, more) { var id = h.step(kind || "note", title, detail, more); h.done(id, ok); return id; },
       progress: function (id, words, fraction) {
         var s = find(r, id); if (!s || s.end) return;
         var w = str(words, 80), m = /(\d+(?:\.\d+)?)\s*%/.exec(w);
@@ -120,17 +147,42 @@
         r.end = now(); r.ok = ok !== false; r.summary = str(summary, 600);
         r.steps.forEach(function (s) { if (!s.end) { s.end = r.end; s.ok = null; s.cut = true; } });
         delete stops[r.id];
-        feel(r.ok ? "done" : "failed");
-        changed(); notice(); tell("end", r);
+        if (!r.quiet) feel(r.ok ? "done" : "failed");
+        changed(); notice(); if (!r.quiet) tell("end", r);
       },
       total: function (n) { n = Number(n) | 0; r.total = n > 0 ? n : 0; notice(); return h; },
       onStop: function (fn) { if (typeof fn === "function" && !r.end) stops[r.id] = fn; notice(); return h; },
+      holds: function (engine) { (r.holds = r.holds || []).push(String(engine)); return h; },
       running: function () { return !r.end; },
       flow: function (fn) { if (typeof fn === "function") { flows[r.id] = fn; changed(); } return h; }
     };
     return h;
   }
-  function current() { var a = runs.filter(live); return a.length === 1 ? handle(a[0]) : null; }
+  function work(engine, title, kind, more, o) {
+    var r = begin(engine, title, o), id = r.step(kind || "tool", title, "", more);
+    return { run: r, step: id, progress: function (w, f) { r.progress(id, w, f); },
+      end: function (ok, words, summary, m) { r.done(id, ok, words, m); r.end(ok, summary || (ok === false ? String(words || "").split("\n")[0] : "")); } };
+  }
+  /* a run whose part is working is not the one that works: its part is */
+  function current() { var a = runs.filter(live), w = a.filter(function (r) { return !a.some(function (c) { return c.parent === r.id; }); }), loud = w.filter(function (r) { return !r.quiet; }); if (loud.length) w = loud; return w.length === 1 ? handle(w[0]) : null; }
+  /* a run with the steps of its parts in it, in the order they happened */
+  function whole(r) {
+    if (!r) return null;
+    var out = copy(r), kids = runs.filter(function (c) { return c.parent === r.id; });
+    kids.forEach(function (c) { whole(c).steps.forEach(function (s) { s.within = true; out.steps.push(s); }); });
+    if (kids.length) out.steps.sort(function (a, b) { return a.t0 - b.t0; });
+    return out;
+  }
+  /* work that crossed to another engine (kernel/page MeridianEngines): a step of the run that works, by the same rule as a
+     call to Core: with two at work it is nobody's. What went in and what came out is not heard here. Telling an engine how
+     a job ended is not work, so it is no step. */
+  var asked = {};
+  function heard(e) {
+    if (e.ask === "outcome") return;
+    if (e.state === "started") { var c = current(); if (!c) return; asked[e.id] = { run: c, step: c.step("core", "Asked the " + e.engine.charAt(0).toUpperCase() + e.engine.slice(1) + " engine: " + e.ask, "", { engine: e.engine, within: true }) }; return; }
+    var a = asked[e.id]; if (!a) return; delete asked[e.id]; a.run.done(a.step, e.state === "done", e.why || "");
+  }
+  if (W.MeridianEngines && W.MeridianEngines.listen) W.MeridianEngines.listen(heard);
   function copy(r) { return JSON.parse(JSON.stringify(r)); }
 
   /* ---------------------------------------------------------------- the molecule */
@@ -261,9 +313,9 @@
     + ".mst-grip{width:44px;height:5px;border-radius:3px;background:var(--st-line2);margin:2px auto 8px}"
     + ".mst-top{display:flex;align-items:center;gap:10px}.mst-top h3{flex:1;margin:0;font-size:17px;font-weight:600;text-align:center}"
     + ".mst-x{width:34px;height:34px;border-radius:50%;border:1px solid var(--st-line);background:transparent;color:var(--st-fg);font-size:18px;line-height:1}"
-    + ".mst-runs{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px}.mst-runs button{flex:none;border:1px solid var(--st-line);background:transparent;color:var(--st-mut);border-radius:999px;padding:4px 10px;font-size:12px}"
+    + ".mst-runs{display:flex;flex:none;gap:6px;overflow-x:auto;padding:10px 0 4px}.mst-runs:empty{display:none}.mst-runs button{flex:none;border:1px solid var(--st-line);background:transparent;color:var(--st-mut);border-radius:999px;padding:4px 10px;font-size:12px}"
     + ".mst-runs button.on{color:var(--st-fg);border-color:var(--st-a)}"
-    + ".mst-title{color:var(--st-mut);font-size:12.5px;margin:6px 0 2px;overflow-wrap:anywhere}"
+    + ".mst-title{flex:none;color:var(--st-mut);font-size:12.5px;margin:6px 0 2px;overflow-wrap:anywhere}"
     + ".mst-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px}"
     + ".mst-flow{height:220px;border-radius:12px;background:#0b0f1a;overflow:hidden;position:relative;margin:6px 0;flex:none}"
     + ".mst-sum{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--st-mut);margin:8px 0}.mst-end{margin:0 0 8px;font-size:13px}"
@@ -286,7 +338,7 @@
   }
   function newest() { return runs[0] || null; }
   function showPill() {
-    var r = runs.filter(live)[0] || newest();
+    var loud = runs.filter(function (x) { return !x.quiet; }), r = loud.filter(live)[0] || loud[0];
     return r && (live(r) || (r.end && now() - r.end < LINGER) || (!r.end && !live(r) && now() - r.last < STALE + LINGER)) ? r : null;
   }
   /* the thin bar along the top of the app while a running step says how far it is (a download, an install): what is
@@ -325,6 +377,7 @@
       pillEl.innerHTML = '<i class="mst-dot"></i><b>' + esc(r.engine) + "</b><span>" + says + "</span>";
     } else if (pillEl) { pillEl.remove(); pillEl = null; }
     paintBar();
+    if (dgView && byId(dgRun)) dgView.update();
     if (sheetEl) {
       var cur = byId(openId) || newest(), body = sheetEl.querySelector(".mst-body"), keep = body ? body.scrollTop : 0, atEnd = body && body.scrollTop + body.clientHeight >= body.scrollHeight - 8;
       sheetEl.querySelector("h3").textContent = cur ? cur.engine : "Meridian now";
@@ -375,8 +428,7 @@
             return;
           }
           if (note) note.textContent = "";
-          var cur = byId(openId) || newest();
-          Dg.open(cur ? Dg.fromRun(copy(cur), now()) : null);
+          diagram((byId(openId) || newest() || {}).id);
           return;
         }
         var fb = e.target.closest && e.target.closest("[data-mst-forget]"); if (fb) { forget(fb.getAttribute("data-mst-forget") || ""); paint(); return; }
@@ -395,8 +447,29 @@
     openId = ""; changed();
   }
 
+  /* the run on the sheet as a diagram: its branches, or its steps on a line of time. While the run works it goes on by
+     itself, on the sheet's own tick */
+  var dgView = null, dgRun = "";
+  function diagram(id) {
+    var Dg = W.MeridianDiagram, r = byId(id);
+    if (!Dg || typeof Dg.open !== "function") return false;
+    if (!r) { Dg.open(null); return true; }
+    var last = null;
+    function get() { var x = byId(id); if (x) last = whole(x); return last; }
+    dgRun = id;
+    dgView = Dg.open(null, {
+      views: [{ id: "branches", label: "Steps", make: function (unfold) { return Dg.fromLadder(get(), now(), { open: unfold }); } },
+              { id: "time", label: "Times", make: function () { return Dg.fromRun(get(), now()); } }],
+      onCard: function (cid) {
+        var card = W.MeridianPage && W.MeridianPage.need ? W.MeridianPage.need("knowledge.card") : null, c = typeof card === "function" ? card(cid) : null;
+        return c ? { title: c.title || cid, body: String(c.body || c.text || c.fixed || "").slice(0, 6000) } : null;
+      },
+      onClose: function () { dgView = null; dgRun = ""; }
+    });
+    return true;
+  }
   /* handed down to the engines and MeridianJobs under "steps.sheet" (kernel/page CAPS): they sit below the front */
-  W.MeridianSteps = { flowSpec: function (id) { return flowSpec(id ? byId(id) : newest()); }, begin: begin, current: current, runs: function () { return runs.map(copy); }, open: open, close: close, forget: forget,
+  W.MeridianSteps = { flowSpec: function (id) { return flowSpec(id ? byId(id) : newest()); }, begin: begin, work: work, current: current, runs: function () { return runs.map(copy); }, open: open, close: close, forget: forget, diagram: function (id) { return diagram(id || (newest() || {}).id); }, isOpen: function () { return !!sheetEl; },
     listen: function (fn) { if (typeof fn === "function") listeners.push(fn); }, extra: function (part) { extraPart = part && typeof part === "object" ? part : null; changed(); },
     html: function (r) { return html(r); }, text: function (r, t) { return text(r, t); }, stop: stopNewest, notice: function (r) { return noticeOf(r || runs[0] || null); }, KINDS: KINDS.slice() };
   if (W.MeridianPage) W.MeridianPage.provide("steps.sheet", function () { return W.MeridianSteps; });

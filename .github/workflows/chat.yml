@@ -84,6 +84,7 @@ on:
       - 'lang/translate/**'
       - 'library/card-search/**'
       - 'library/card/**'
+      - 'library/career/**'
       - 'library/episodes/**'
       - 'library/index/**'
       - 'library/learn-export/**'

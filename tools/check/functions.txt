@@ -203,6 +203,7 @@ bridge ParallelPhone.askTermuxPermission
 bridge ParallelPhone.batteryTemp
 bridge ParallelPhone.beginRun
 bridge ParallelPhone.bond
+bridge ParallelPhone.cancelFetch
 bridge ParallelPhone.cancelJob
 bridge ParallelPhone.cancelOwnedJob
 bridge ParallelPhone.clip
@@ -222,6 +223,7 @@ bridge ParallelPhone.makeDir
 bridge ParallelPhone.markLinked
 bridge ParallelPhone.meshConfig
 bridge ParallelPhone.meshReadPage
+bridge ParallelPhone.meshReadPageAsync
 bridge ParallelPhone.meshSpeak
 bridge ParallelPhone.meshVoiceList
 bridge ParallelPhone.netEvidence
@@ -308,6 +310,7 @@ button chat data-a=qa
 button chat data-a=refresh
 button chat data-a=savemodels
 button chat data-a=tested
+button chat data-copy=mermaid
 button chat data-embaction=build
 button chat data-embaction=start
 button chat data-embaction=stop
@@ -336,6 +339,8 @@ button chat data-pgfp=files
 button chat data-pgfp=found
 button chat data-s=fix
 button chat data-s=new
+button chat data-share=svg
+button chat data-share=text
 button chat data-sm=apply
 button chat data-sm=check
 button chat data-sm=tune
@@ -529,6 +534,7 @@ button core data-au=permit
 button core data-au=proposals
 button core data-au=start
 button core data-au=stop
+button core data-copy=mermaid
 button core data-go=aurora
 button core data-go=care
 button core data-go=core
@@ -551,6 +557,8 @@ button core data-s=fix
 button core data-s=new
 button core data-selftest=full
 button core data-selftest=quick
+button core data-share=svg
+button core data-share=text
 button core data-srch-fix=fresh
 button core data-srch=log
 button core data-srch=look
@@ -578,6 +586,7 @@ button gaming data-a=evidence
 button gaming data-a=move
 button gaming data-a=qa
 button gaming data-a=tested
+button gaming data-copy=mermaid
 button gaming data-device=developer
 button gaming data-device=settings
 button gaming data-gh-sub=fp
@@ -621,6 +630,8 @@ button gaming data-mshell-act=uall
 button gaming data-mshell-act=ucheck
 button gaming data-s=fix
 button gaming data-s=new
+button gaming data-share=svg
+button gaming data-share=text
 button gaming data-view=battery
 button gaming data-view=hardware
 button gaming data-view=home
@@ -711,6 +722,7 @@ button nullcloud data-a=qa
 button nullcloud data-a=tested
 button nullcloud data-cmode=auto
 button nullcloud data-cmode=solo
+button nullcloud data-copy=mermaid
 button nullcloud data-go=core
 button nullcloud data-go=library
 button nullcloud data-go=read
@@ -733,6 +745,8 @@ button nullcloud data-nm=pdf
 button nullcloud data-openpkg=com.meridian.chat
 button nullcloud data-s=fix
 button nullcloud data-s=new
+button nullcloud data-share=svg
+button nullcloud data-share=text
 button nullcloud data-studio=clearcache
 button nullcloud data-studio=clearlist
 button nullcloud data-studio=discard
@@ -929,6 +943,7 @@ button parallel data-cd-in=root
 button parallel data-cd-in=task
 button parallel data-cd-tab=new
 button parallel data-cd-tab=project
+button parallel data-copy=mermaid
 button parallel data-dbg=again
 button parallel data-dbg=bp
 button parallel data-dbg=close
@@ -1066,6 +1081,8 @@ button parallel data-rp=texts
 button parallel data-rp=unbrowse
 button parallel data-s=fix
 button parallel data-s=new
+button parallel data-share=svg
+button parallel data-share=text
 button parallel data-shelf=check
 button parallel data-shelf=deb-install
 button parallel data-shelf=deb-open
@@ -1391,6 +1408,7 @@ capability Media: Media scene cards
 capability Media: Safe model code
 capability Media: Same scene, same picture
 capability Media: Score card
+capability Media: The run diagram
 capability Mind and knowledge: Always current
 capability Mind and knowledge: Career Library
 capability Mind and knowledge: Career source trust
@@ -1634,6 +1652,12 @@ page chat MeridianCards.question
 page chat MeridianCards.tested
 page chat MeridianCards.trustOf
 page chat MeridianCards.unhide
+page chat MeridianCareer.context
+page chat MeridianCareer.exportPackage
+page chat MeridianCareer.publish
+page chat MeridianCareer.recordOf
+page chat MeridianCareer.snapshot
+page chat MeridianCareer.validate
 page chat MeridianClock.after
 page chat MeridianClock.every
 page chat MeridianClock.roster
@@ -1689,20 +1713,28 @@ page chat MeridianDeck.tree
 page chat MeridianDeck.view
 page chat MeridianDeck.waiting
 page chat MeridianDeck.why
+page chat MeridianDiagram.back
 page chat MeridianDiagram.check
 page chat MeridianDiagram.classesFromMap
+page chat MeridianDiagram.close
 page chat MeridianDiagram.fromClasses
+page chat MeridianDiagram.fromLadder
 page chat MeridianDiagram.fromMap
 page chat MeridianDiagram.fromRun
 page chat MeridianDiagram.fromSources
 page chat MeridianDiagram.fromWork
 page chat MeridianDiagram.html
 page chat MeridianDiagram.importSpec
+page chat MeridianDiagram.isOpen
 page chat MeridianDiagram.layout
+page chat MeridianDiagram.mermaid
 page chat MeridianDiagram.open
 page chat MeridianDiagram.paint
 page chat MeridianDiagram.scene
 page chat MeridianDiagram.share
+page chat MeridianDiagram.style
+page chat MeridianDiagram.text
+page chat MeridianDiagram.took
 page chat MeridianDoctor.areaFor
 page chat MeridianDoctor.diagnose
 page chat MeridianDoctor.facts
@@ -1745,6 +1777,7 @@ page chat MeridianEngines.answer
 page chat MeridianEngines.ask
 page chat MeridianEngines.carry
 page chat MeridianEngines.has
+page chat MeridianEngines.listen
 page chat MeridianEngines.stop
 page chat MeridianExec.confirm
 page chat MeridianExec.confirmP
@@ -2103,16 +2136,19 @@ page chat MeridianSpeed.predict
 page chat MeridianSteps.begin
 page chat MeridianSteps.close
 page chat MeridianSteps.current
+page chat MeridianSteps.diagram
 page chat MeridianSteps.extra
 page chat MeridianSteps.flowSpec
 page chat MeridianSteps.forget
 page chat MeridianSteps.html
+page chat MeridianSteps.isOpen
 page chat MeridianSteps.listen
 page chat MeridianSteps.notice
 page chat MeridianSteps.open
 page chat MeridianSteps.runs
 page chat MeridianSteps.stop
 page chat MeridianSteps.text
+page chat MeridianSteps.work
 page chat MeridianStopApps.op
 page chat MeridianStopApps.run
 page chat MeridianStorage.body
@@ -2295,20 +2331,28 @@ page core MeridianDeck.tree
 page core MeridianDeck.view
 page core MeridianDeck.waiting
 page core MeridianDeck.why
+page core MeridianDiagram.back
 page core MeridianDiagram.check
 page core MeridianDiagram.classesFromMap
+page core MeridianDiagram.close
 page core MeridianDiagram.fromClasses
+page core MeridianDiagram.fromLadder
 page core MeridianDiagram.fromMap
 page core MeridianDiagram.fromRun
 page core MeridianDiagram.fromSources
 page core MeridianDiagram.fromWork
 page core MeridianDiagram.html
 page core MeridianDiagram.importSpec
+page core MeridianDiagram.isOpen
 page core MeridianDiagram.layout
+page core MeridianDiagram.mermaid
 page core MeridianDiagram.open
 page core MeridianDiagram.paint
 page core MeridianDiagram.scene
 page core MeridianDiagram.share
+page core MeridianDiagram.style
+page core MeridianDiagram.text
+page core MeridianDiagram.took
 page core MeridianDoor._examples
 page core MeridianDoor._plainQuestion
 page core MeridianDoor._reset
@@ -2332,6 +2376,7 @@ page core MeridianEngines.answer
 page core MeridianEngines.ask
 page core MeridianEngines.carry
 page core MeridianEngines.has
+page core MeridianEngines.listen
 page core MeridianEngines.stop
 page core MeridianJobs.app
 page core MeridianJobs.available
@@ -2385,6 +2430,10 @@ page core MeridianPulse.radarState
 page core MeridianPulse.snapshot
 page core MeridianReach._take
 page core MeridianReach.asks
+page core MeridianRender.checkAgainst
+page core MeridianRender.openFile
+page core MeridianRender.render
+page core MeridianRender.sceneOf
 page core MeridianRoom.about
 page core MeridianRoom.cue
 page core MeridianRoom.forModel
@@ -2407,16 +2456,19 @@ page core MeridianShortcut.ready
 page core MeridianSteps.begin
 page core MeridianSteps.close
 page core MeridianSteps.current
+page core MeridianSteps.diagram
 page core MeridianSteps.extra
 page core MeridianSteps.flowSpec
 page core MeridianSteps.forget
 page core MeridianSteps.html
+page core MeridianSteps.isOpen
 page core MeridianSteps.listen
 page core MeridianSteps.notice
 page core MeridianSteps.open
 page core MeridianSteps.runs
 page core MeridianSteps.stop
 page core MeridianSteps.text
+page core MeridianSteps.work
 page core MeridianTW.acts
 page core MeridianTW.empty
 page core MeridianTW.esc
@@ -2576,6 +2628,28 @@ page gaming MeridianDeck.tree
 page gaming MeridianDeck.view
 page gaming MeridianDeck.waiting
 page gaming MeridianDeck.why
+page gaming MeridianDiagram.back
+page gaming MeridianDiagram.check
+page gaming MeridianDiagram.classesFromMap
+page gaming MeridianDiagram.close
+page gaming MeridianDiagram.fromClasses
+page gaming MeridianDiagram.fromLadder
+page gaming MeridianDiagram.fromMap
+page gaming MeridianDiagram.fromRun
+page gaming MeridianDiagram.fromSources
+page gaming MeridianDiagram.fromWork
+page gaming MeridianDiagram.html
+page gaming MeridianDiagram.importSpec
+page gaming MeridianDiagram.isOpen
+page gaming MeridianDiagram.layout
+page gaming MeridianDiagram.mermaid
+page gaming MeridianDiagram.open
+page gaming MeridianDiagram.paint
+page gaming MeridianDiagram.scene
+page gaming MeridianDiagram.share
+page gaming MeridianDiagram.style
+page gaming MeridianDiagram.text
+page gaming MeridianDiagram.took
 page gaming MeridianDoor._examples
 page gaming MeridianDoor._plainQuestion
 page gaming MeridianDoor._reset
@@ -2593,6 +2667,7 @@ page gaming MeridianEngines.answer
 page gaming MeridianEngines.ask
 page gaming MeridianEngines.carry
 page gaming MeridianEngines.has
+page gaming MeridianEngines.listen
 page gaming MeridianEngines.stop
 page gaming MeridianExec.confirm
 page gaming MeridianExec.confirmP
@@ -2705,6 +2780,10 @@ page gaming MeridianQA.run
 page gaming MeridianQA.scan
 page gaming MeridianReach._take
 page gaming MeridianReach.asks
+page gaming MeridianRender.checkAgainst
+page gaming MeridianRender.openFile
+page gaming MeridianRender.render
+page gaming MeridianRender.sceneOf
 page gaming MeridianReport.button
 page gaming MeridianReport.lastError
 page gaming MeridianReport.note
@@ -2737,16 +2816,19 @@ page gaming MeridianShortcut.ready
 page gaming MeridianSteps.begin
 page gaming MeridianSteps.close
 page gaming MeridianSteps.current
+page gaming MeridianSteps.diagram
 page gaming MeridianSteps.extra
 page gaming MeridianSteps.flowSpec
 page gaming MeridianSteps.forget
 page gaming MeridianSteps.html
+page gaming MeridianSteps.isOpen
 page gaming MeridianSteps.listen
 page gaming MeridianSteps.notice
 page gaming MeridianSteps.open
 page gaming MeridianSteps.runs
 page gaming MeridianSteps.stop
 page gaming MeridianSteps.text
+page gaming MeridianSteps.work
 page gaming MeridianTW.acts
 page gaming MeridianTW.empty
 page gaming MeridianTW.esc
@@ -2950,6 +3032,28 @@ page nullcloud MeridianDeck.tree
 page nullcloud MeridianDeck.view
 page nullcloud MeridianDeck.waiting
 page nullcloud MeridianDeck.why
+page nullcloud MeridianDiagram.back
+page nullcloud MeridianDiagram.check
+page nullcloud MeridianDiagram.classesFromMap
+page nullcloud MeridianDiagram.close
+page nullcloud MeridianDiagram.fromClasses
+page nullcloud MeridianDiagram.fromLadder
+page nullcloud MeridianDiagram.fromMap
+page nullcloud MeridianDiagram.fromRun
+page nullcloud MeridianDiagram.fromSources
+page nullcloud MeridianDiagram.fromWork
+page nullcloud MeridianDiagram.html
+page nullcloud MeridianDiagram.importSpec
+page nullcloud MeridianDiagram.isOpen
+page nullcloud MeridianDiagram.layout
+page nullcloud MeridianDiagram.mermaid
+page nullcloud MeridianDiagram.open
+page nullcloud MeridianDiagram.paint
+page nullcloud MeridianDiagram.scene
+page nullcloud MeridianDiagram.share
+page nullcloud MeridianDiagram.style
+page nullcloud MeridianDiagram.text
+page nullcloud MeridianDiagram.took
 page nullcloud MeridianDoctor.areaFor
 page nullcloud MeridianDoctor.diagnose
 page nullcloud MeridianDoctor.facts
@@ -2982,6 +3086,7 @@ page nullcloud MeridianEngines.answer
 page nullcloud MeridianEngines.ask
 page nullcloud MeridianEngines.carry
 page nullcloud MeridianEngines.has
+page nullcloud MeridianEngines.listen
 page nullcloud MeridianEngines.stop
 page nullcloud MeridianExec.confirm
 page nullcloud MeridianExec.confirmP
@@ -3152,6 +3257,10 @@ page nullcloud MeridianQA.run
 page nullcloud MeridianQA.scan
 page nullcloud MeridianReach._take
 page nullcloud MeridianReach.asks
+page nullcloud MeridianRender.checkAgainst
+page nullcloud MeridianRender.openFile
+page nullcloud MeridianRender.render
+page nullcloud MeridianRender.sceneOf
 page nullcloud MeridianReport.button
 page nullcloud MeridianReport.lastError
 page nullcloud MeridianReport.note
@@ -3204,16 +3313,19 @@ page nullcloud MeridianShortcut.ready
 page nullcloud MeridianSteps.begin
 page nullcloud MeridianSteps.close
 page nullcloud MeridianSteps.current
+page nullcloud MeridianSteps.diagram
 page nullcloud MeridianSteps.extra
 page nullcloud MeridianSteps.flowSpec
 page nullcloud MeridianSteps.forget
 page nullcloud MeridianSteps.html
+page nullcloud MeridianSteps.isOpen
 page nullcloud MeridianSteps.listen
 page nullcloud MeridianSteps.notice
 page nullcloud MeridianSteps.open
 page nullcloud MeridianSteps.runs
 page nullcloud MeridianSteps.stop
 page nullcloud MeridianSteps.text
+page nullcloud MeridianSteps.work
 page nullcloud MeridianTW.acts
 page nullcloud MeridianTW.empty
 page nullcloud MeridianTW.esc
@@ -3582,20 +3694,28 @@ page parallel MeridianDiagBridge.codeObservations
 page parallel MeridianDiagBridge.libsNamed
 page parallel MeridianDiagBridge.observations
 page parallel MeridianDiagBridge.recipes
+page parallel MeridianDiagram.back
 page parallel MeridianDiagram.check
 page parallel MeridianDiagram.classesFromMap
+page parallel MeridianDiagram.close
 page parallel MeridianDiagram.fromClasses
+page parallel MeridianDiagram.fromLadder
 page parallel MeridianDiagram.fromMap
 page parallel MeridianDiagram.fromRun
 page parallel MeridianDiagram.fromSources
 page parallel MeridianDiagram.fromWork
 page parallel MeridianDiagram.html
 page parallel MeridianDiagram.importSpec
+page parallel MeridianDiagram.isOpen
 page parallel MeridianDiagram.layout
+page parallel MeridianDiagram.mermaid
 page parallel MeridianDiagram.open
 page parallel MeridianDiagram.paint
 page parallel MeridianDiagram.scene
 page parallel MeridianDiagram.share
+page parallel MeridianDiagram.style
+page parallel MeridianDiagram.text
+page parallel MeridianDiagram.took
 page parallel MeridianDoctor.areaFor
 page parallel MeridianDoctor.diagnose
 page parallel MeridianDoctor.facts
@@ -3634,6 +3754,7 @@ page parallel MeridianEngines.answer
 page parallel MeridianEngines.ask
 page parallel MeridianEngines.carry
 page parallel MeridianEngines.has
+page parallel MeridianEngines.listen
 page parallel MeridianEngines.stop
 page parallel MeridianErrorFacts.isProjectPath
 page parallel MeridianErrorFacts.normalizeFileUrl
@@ -4073,16 +4194,19 @@ page parallel MeridianShortcut.ready
 page parallel MeridianSteps.begin
 page parallel MeridianSteps.close
 page parallel MeridianSteps.current
+page parallel MeridianSteps.diagram
 page parallel MeridianSteps.extra
 page parallel MeridianSteps.flowSpec
 page parallel MeridianSteps.forget
 page parallel MeridianSteps.html
+page parallel MeridianSteps.isOpen
 page parallel MeridianSteps.listen
 page parallel MeridianSteps.notice
 page parallel MeridianSteps.open
 page parallel MeridianSteps.runs
 page parallel MeridianSteps.stop
 page parallel MeridianSteps.text
+page parallel MeridianSteps.work
 page parallel MeridianStruct.abstract
 page parallel MeridianStruct.corpusStats
 page parallel MeridianStruct.mineTemplates

@@ -204,6 +204,8 @@
 </style>
 <script src="meridian-schema-runtime.js"></script>
 <script src="meridian-steps.js"></script>
+<script src="meridian-render.js"></script>
+<script src="meridian-diagram.js"></script>
 <script src="meridian-jobs.js"></script>
 <script src="meridian-knowledge.js" data-app="nullcloud"></script>
 <script src="meridian-secrets.js"></script>
@@ -1053,7 +1055,8 @@ function runTermux(script, bg, after) {
 /* Start a model and listen for the real answer from Termux. */
 function startJob(script, onDone) {
   if (!NC) { if (onDone) onDone(false); return; }
-  const id = nid();
+  const id = nid(), S = ncSteps(), w = S ? S.work("Models", "Start the model", "tool", { engine: "models" }) : null, told = onDone;
+  if (w) onDone = function (ok) { w.end(ok, ok ? "It answers on " + serverRoot() : state.engineError || "It did not start.", ok ? "The model is ready" : ""); if (told) told(ok); };
   state.engine = "starting"; state.engineError = ""; render();
   pending[id] = function (o) {
     const out = String((o && o.out) || "") + String((o && o.err) || "");
@@ -1070,7 +1073,7 @@ function startJob(script, onDone) {
     if (onDone) onDone(false);
   };
   const r = NC.termuxJob ? NC.termuxJob(id, script) : NC.termux(script, true);
-  if (r === "asking") { toast(t("t_asking")); return; }
+  if (r === "asking") { toast(t("t_asking")); if (w) w.end(false, "Android asks whether NullCloud may use Termux. Allow it, then start the model again."); return; }
   if (r !== "sent") { delete pending[id]; state.engine = "off"; termuxToast(r); render(); if (onDone) onDone(false); }
 }
 window.ncJob = function (id, json) { const p = pending[id]; if (!p) return; delete pending[id]; let o = {}; try { o = JSON.parse(json) || {}; } catch (e) {} p(o); };
@@ -1220,6 +1223,13 @@ async function getSource() {
   if (raw.length >= 20) return { ok: true, title: raw.split("\n")[0].slice(0, 80), text: raw, url: "" };
   return { ok: false, error: t("e_input") };
 }
+/* the work steps (front/steps): what NullCloud reads, asks and starts is a run there, so its diagram shows it */
+function ncSteps() { return window.MeridianSteps || null; }
+/* a model call of the reading as a step of its run: which model, how long, or why not */
+function readAsk(run, title, ask) {
+  const id = run ? run.step("model", title, routeLabel(state.route) || "", { engine: "models" }) : "";
+  return ask().then(function (r) { if (run) run.done(id, !!r.ok, r.ok ? String(r.text || "").length + " characters written" : String(r.error || "no answer")); return r; });
+}
 async function runAction(action) {
   if (state.running) return;
   if (action) state.action = action;
@@ -1236,8 +1246,13 @@ async function runAction(action) {
   state.output = ""; state.status = t("reading"); state.meta = null;
   render();
   setTimeout(function () { const o = document.getElementById("runstatus"); if (o && o.scrollIntoView) o.scrollIntoView({ block: "start", behavior: "smooth" }); }, 60);
+  const S = ncSteps(), run = state.steps = S ? S.begin("Reading", t("a_" + state.action) !== "a_" + state.action ? t("a_" + state.action) : state.action) : null;
+  if (run) run.onStop(stopRun);
+  const srcId = run ? run.step("file", "Read the source", "", { engine: "research" }) : "";
   const src = await getSource();
   if (runId !== state.runId) return;
+  if (run) run.done(srcId, !!src.ok, src.ok ? (src.title || "") + "\n" + src.text.length + " characters" + (src.incomplete ? ", not the whole page" : "") + (src.url ? "\n" + src.url : "") : src.error);
+  if (!src.ok && run) { state.steps = null; run.end(false, src.error); }
   if (!src.ok) { state.running = false; setOut("", ""); toast(src.error); render(); return; }
   const limit = maxChars();
   let task = taskFor(state.action, q, lang) + await nmCards(state.action, q);
@@ -1251,7 +1266,7 @@ async function runAction(action) {
     let text = src.text;
     if (text.length > limit) { text = text.slice(0, limit); state.meta.cut = true; }
     setOut("", t("thinking"));
-    res = await llmStream([{ role: "system", content: agentSystem() }, { role: "user", content: "SOURCE (" + src.title + "):\n" + text + "\n\nTASK: " + task }], 1100, function (s) { if (runId === state.runId) setOut(s); });
+    res = await readAsk(run, "Write the answer", function () { return llmStream([{ role: "system", content: agentSystem() }, { role: "user", content: "SOURCE (" + src.title + "):\n" + text + "\n\nTASK: " + task }], 1100, function (s) { if (runId === state.runId) setOut(s); }); });
   } else {
     /* Long page: short notes per part, then the task over the notes. */
     const parts = [];
@@ -1272,7 +1287,8 @@ async function runAction(action) {
   if (runId !== state.runId) return;
   state.running = false;
   /* 3.0.30: Core found no model free for the job (no-model): the reading goes on without one */
-  if (!res.ok && /^no-model:/.test(String(res.error || ""))) { readNoModel(src, q); return; }
+  if (!res.ok && /^no-model:/.test(String(res.error || ""))) { readNoModel(src, q); if (run) { state.steps = null; run.note("The page's own key sentences, without a model", state.output, true, "tool"); run.end(true, "Read without a model"); } return; }
+  if (run) { state.steps = null; run.end(!!res.ok, res.ok ? "The answer is written" : String(res.error || "The model did not answer.")); }
   if (!res.ok) { state.status = ""; toast(t("e_model") + res.error); if (res.code === 0) checkEngine(); }
   state.output = res.text || state.output;
   /* 2026-11-12: LEARN_CARD → learned card (ICM, never proven); OPEN_APP → Open buttons under the answer (a tap opens the app) */
@@ -1318,6 +1334,7 @@ function stopRun() {
   if (state.liveId && ncCore[state.liveId]) { try { MeridianWork.cancel(state.liveId); } catch (e) {} }
   else if (state.liveId && NC) NC.stop(state.liveId);
   state.running = false; state.status = "";
+  if (state.steps) { const run = state.steps; state.steps = null; run.end(false, "Stopped"); }
   render();
 }
 
@@ -1786,16 +1803,22 @@ function startDownload(id) {
 function pollDownload() {
   clearInterval(state.dlTimer);
   if (!cfg.dl || !NC) return;
+  const S = ncSteps(), dl = CATALOG.filter(function (x) { return x.id === cfg.dl.id; })[0];
+  if (S && !state.dlSteps) { state.dlSteps = S.work("Models", "Download " + (dl ? dl.name : "a model"), "file", { engine: "models" }); state.dlSteps.run.onStop(function () { if (cfg.dl) { try { NC.dlCancel(cfg.dl.dm); } catch (e) {} cfg.dl = null; saveCfg(); render(); } }); }
+  const over = function (ok, words) { if (state.dlSteps) { state.dlSteps.end(ok, words); state.dlSteps = null; } };
   state.dlTimer = setInterval(function () {
+    if (!cfg.dl) { clearInterval(state.dlTimer); over(false, "Cancelled"); return; }
     let s = {};
     try { s = JSON.parse(NC.dlStatus(cfg.dl.dm)) || {}; } catch (e) {}
     state.dlInfo = s;
+    if (state.dlSteps && s.total > 0) state.dlSteps.progress(gb(s.done || 0) + " / " + gb(s.total) + " · " + Math.floor((s.done || 0) * 100 / s.total) + " %", (s.done || 0) / s.total);
     if (s.status === 8) {
       const m = CATALOG.filter(function (x) { return x.id === cfg.dl.id; })[0];
       clearInterval(state.dlTimer);
       cfg.dl = null; state.dlInfo = null;
       if (m) { cfg.model = { id: m.id, name: m.name, file: m.file, path: "/storage/emulated/0/Download/MeridianModels/" + m.file, ctx: m.ctx }; cfg.ctx = 0; }
       saveCfg();
+      over(true, "Downloaded");
       toast(t("dlDone"));
       if (!isFamily()) startEngine(false);   /* with Chat, Chat's models come first: the download waits as the fallback */
       render();
@@ -1803,6 +1826,7 @@ function pollDownload() {
     }
     if (s.status === 16 || s.status === -1) {
       clearInterval(state.dlTimer);
+      over(false, t("dlFail") + (s.reason ? " (" + s.reason + ")" : ""));
       toast(t("dlFail") + (s.reason ? " (" + s.reason + ")" : ""));
       cfg.dl = null; state.dlInfo = null; saveCfg(); render();
       return;
@@ -2006,7 +2030,7 @@ document.addEventListener("click", function (ev) {
       cfg.ctx = Math.max(0, Number(document.getElementById("cctx").value) || 0);
       saveCfg(); toast(t("saveDevice")); break;
     }
-    case "dlcancel": if (cfg.dl && NC) NC.dlCancel(cfg.dl.dm); clearInterval(state.dlTimer); cfg.dl = null; state.dlInfo = null; saveCfg(); render(); break;
+    case "dlcancel": if (cfg.dl && NC) NC.dlCancel(cfg.dl.dm); clearInterval(state.dlTimer); if (state.dlSteps) { state.dlSteps.end(false, "Cancelled"); state.dlSteps = null; } cfg.dl = null; state.dlInfo = null; saveCfg(); render(); break;
     /* the engine is there but too old for this model: upgrade llama.cpp (and its Vulkan backend when it is installed) */
     case "updateengine": runTermux("pkg update -y && pkg install -y llama-cpp $(dpkg -s llama-cpp-backend-vulkan >/dev/null 2>&1 && echo llama-cpp-backend-vulkan); echo; llama-server --version 2>&1 | head -n 2; echo 'Go back to NullCloud and start the model again.'", false, null); break;
     case "installengine": installEngine(); break;

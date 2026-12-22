@@ -17,6 +17,7 @@
  ],
  "web_after": [
   "fixer/flow",
+  "steps",
   "theme",
   "kernel/clock",
   "kernel/page"

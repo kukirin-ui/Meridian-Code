@@ -1821,6 +1821,9 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
      under it. Each app's own handler (meridianBack in Chat, Gaming, Parallel and NullCloud, hubBack in Core) is kept as it
      is and runs when the deck has nothing open: the deck wraps whatever the app assigns, before or after this file loads. */
   function back() {
+    /* the diagram lies over everything, the work steps over the page: Back closes them first, one at a time */
+    if (W.MeridianDiagram && W.MeridianDiagram.isOpen && W.MeridianDiagram.isOpen()) return W.MeridianDiagram.back();
+    if (W.MeridianSteps && W.MeridianSteps.isOpen && W.MeridianSteps.isOpen()) { W.MeridianSteps.close(); return true; }
     var gv = D.querySelectorAll(".mdk-gv");
     if (gv.length) { var top = gv[gv.length - 1], home = top._mdkHome; if (top._mdkClose) top._mdkClose(); else top.remove(); if (home && !D.querySelector(".mdk-gv") && !veil) open(); return true; }
     if (veil) { var h = veil._mdkHome; close(); if (h) open(); return true; }
@@ -1847,6 +1850,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
      says no, so Android shows its own back-to-home preview. Said again after a change on the page, only when it differs. */
   function canBack() {
     if (D.querySelector(".mdk-gv") || veil) return true;
+    if ((W.MeridianDiagram && W.MeridianDiagram.isOpen && W.MeridianDiagram.isOpen()) || (W.MeridianSteps && W.MeridianSteps.isOpen && W.MeridianSteps.isOpen())) return true;
     try { return typeof W.meridianCanBack === "function" && !!W.meridianCanBack(); } catch (e) { return false; }
   }
   var backSaid = null, backT = 0;

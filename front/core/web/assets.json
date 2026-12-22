@@ -14,6 +14,7 @@
   "meridian-bus.js": "bus/ports/web/meridian-bus.js",
   "meridian-jobs.js": "phone/termux-jobs/web/meridian-jobs.js",
   "meridian-pulse.js": "care/pulse/web/meridian-pulse.js",
+  "meridian-render.js": "media/render/web/meridian-render.js",
   "meridian-diagram.js": "media/diagram/web/meridian-diagram.js",
   "meridian-voice.js": "voice/speak/web/meridian-voice.js",
   "meridian-voice-studio.js": "voice/speak/web/meridian-voice-studio.js",

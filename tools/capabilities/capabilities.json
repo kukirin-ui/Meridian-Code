@@ -542,8 +542,16 @@
      ]
     },
     {
+     "name": "The run diagram",
+     "what": "The Diagram button of the work steps draws any run in every app while it goes: what was tried, in which stage, how long it took, why it did not work, where it went to another engine and the try that passed; a tap shows a step's output, change and cards.",
+     "stations": [
+      "front/steps",
+      "media/diagram"
+     ]
+    },
+    {
      "name": "Diagrams of facts",
-     "what": "Draws a diagram of facts a station already has, in ten layouts; a missing fact stays missing.",
+     "what": "Draws a diagram of facts a station already has, in twelve layouts, to pan, pinch, share as a picture or a drawing, and copy as Mermaid text; a missing fact stays missing.",
      "stations": [
       "media/diagram"
      ]

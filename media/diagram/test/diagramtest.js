@@ -73,7 +73,7 @@ const many = { schemaVersion: 1, kind: "architecture", entities: [], relations: 
 for (let i = 0; i < 30; i++) many.entities.push({ id: "n" + i, label: "N" + i });
 for (let i = 0; i < 29; i++) many.relations.push({ from: "n" + i, to: "n" + (i + 1) });
 const fat = D.scene(many);
-ok(fat.ok && fat.scene.ops.length === 89 && !fat.why, "a diagram under 1024 marks is drawn, not refused", fat.why + " " + (fat.scene && fat.scene.ops.length));
+ok(fat.ok && fat.scene.ops.filter((o) => o.op === "text").length === 30 && fat.scene.ops.filter((o) => o.op === "line").length === 29 && !fat.why, "a diagram under 1024 marks is drawn, not refused", fat.why + " " + (fat.scene && fat.scene.ops.length));
 const word = D.scene({ schemaVersion: 1, kind: "architecture", entities: [{ id: "a", label: "Čćžšđ-longer-than-twelve" }], relations: [] });
 ok(word.ok && word.scene.ops.some((o) => o.op === "text" && o.text === "Čćžšđ-longer-than-twelve"), "a label is not cut to 12 letters");
 /* the picture follows the layout: a wide diagram is wide, a huge one is shrunk to the painter's 2048 a side */

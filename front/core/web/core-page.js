@@ -98,8 +98,58 @@
       return typeof result === "string" ? JSON.parse(result) : result;
     } catch (e) { return { ok: false, why: String(e.message || e) }; }
   }
+  /* Core's work on the work steps (front/steps), so its diagram shows it: what the owner started, how it ended and why.
+     A reading (a state, a list) is not work and is not here. Setup and Self-Test say their own steps (followed below). */
+  var WORK = { "health.repair": ["Health", "Repair", "assurance"], "mode.apply": ["Phone", "Workstation mode on", "phone"], "mode.restore": ["Phone", "Workstation mode off", "phone"],
+    "platform.rebuild": ["Ports", "Build the ports page again", "models"], "ports.change": ["Models", "Change a port", "models"], "ports.shipped": ["Models", "Back to the shipped preset", "models"],
+    "ports.undo": ["Models", "Undo the last change of a port", "models"], "ports.stop": ["Models", "Stop a port", "models"], "ports.deep": ["Models", "Check the model on a port", "models"],
+    "ports.fetch": ["Models", "Get a model", "models"], "setup.removeOld": ["Setup", "Remove what an older version left", "assurance"], "setup.tools": ["Setup", "The Coder's tools", "assurance"],
+    "termux.connect": ["Setup", "Connect Termux", "run"], "diagnostics.run": ["Health", "Full check", "assurance"], "care.run": ["Health", "Upkeep", "assurance"] };
+  function stepOf(method, args) {
+    var S = W.MeridianSteps, w = WORK[method]; if (!S || !w || typeof S.work !== "function") return null;
+    var a = args || {}, about = [a.port, a.id, a.value].filter(function (x) { return x != null && x !== ""; }).join(" · ");
+    return S.work(w[0], w[1] + (about ? ": " + about : ""), "core", { engine: w[2] });
+  }
+  /* work Core does step by step while its page only looks (setup, the Self-Test): each of its steps becomes a step here */
+  var following = {};
+  function follow(key, title, read) {
+    var S = W.MeridianSteps; if (following[key] || !S) return;
+    var run = S.begin(key, title), at = {}, quiet = 0;
+    following[key] = every(2, function () {
+      var s = read() || { steps: [] };
+      (s.steps || []).forEach(function (x) {
+        if (!x || !x.title) return;
+        var id = x.id || x.title, over = x.state === "done" || x.state === "failed";
+        if (!at[id]) { if (x.state !== "running" && x.state !== "failed" && !x.fresh) return; at[id] = { step: run.step("core", x.title, "", { engine: "assurance" }) }; }
+        if (x.words && !over) run.progress(at[id].step, x.words, x.part);
+        if (over && !at[id].over) { at[id].over = 1; run.done(at[id].step, x.state === "done", x.words || ""); }
+      });
+      if (s.running) { quiet = 0; return; }
+      if (!s.over && ++quiet < 4) return;
+      following[key].stop(); delete following[key];
+      run.end(s.ok !== false, s.summary || "");
+    }, "steps." + key);
+  }
+  function followSetup() {
+    follow("Setup", "Set up what Meridian needs", function () {
+      var s = call("setup.state", {}) || {}, list = s.steps || [], bad = list.filter(function (x) { return x && x.state === "failed"; });
+      return { running: stepRunning(s) || setupStarting, ok: !bad.length && !s.error, summary: s.error || (bad.length ? bad[0].title + ": " + (bad[0].detail || "failed") : s.ready ? "Everything is installed" : ""),
+        steps: list.map(function (x) { return x && { id: x.id, title: x.title || x.id, state: x.state === "done" || x.state === "ok" ? "done" : x.state, words: x.detail || "", part: x.progress == null ? null : Number(x.progress) / 100 }; }) };
+    });
+  }
+  function followSelfTest() {
+    var seen = [];
+    follow("Self-Test", "Self-Test", function () {
+      var s = call("selftest.state", {}) || {}, now = s.running && (s.step || s.scope);
+      if (now && seen[seen.length - 1] !== now) seen.push(now);
+      return { running: !!s.running || selfTestStarting, ok: s.result === "PASS", summary: s.running ? "" : (s.result ? "Result: " + s.result : "It did not start") + (s.summary ? ". " + s.summary : ""),
+        steps: seen.map(function (t, i) { return { id: t + i, title: String(t), fresh: true, state: s.running && i === seen.length - 1 ? "running" : i < seen.length - 1 || s.result === "PASS" ? "done" : "" }; }) };
+    });
+  }
   function start(method, args, done, raw) {
     if (!W.MeridianCore || typeof MeridianCore.start !== "function") { done({ ok: false, why: "not connected" }); return; }
+    var w = stepOf(method, args), told = done;
+    if (w) done = function (r) { var why = r && (r.why || r.err || r.error); w.end(!!(r && r.ok !== false && !why), r && r.ok !== false && !why ? String(r.note || r.out || "") : String(why || "Core did not answer.")); told(r); };
     var name = "meridianCoreCb" + (++cbN);
     W[name] = function (json) { try { delete W[name]; } catch (e) {} if (raw) { done(typeof json === "string" ? json : ""); return; } var o; try { o = JSON.parse(json); } catch (e2) { o = { ok: false, why: String(json) }; } done(o); };
     MeridianCore.start(method, JSON.stringify(args || {}), name);
@@ -1887,7 +1937,7 @@
       var stSize = at("data-selftest") === "full" ? "full" : "quick";
       selfTestStarting = true;
       selfTestNote = "Starting Self-Test (" + stSize + ")…";
-      draw();
+      draw(); followSelfTest();
       start("selftest.start", { size: stSize }, function (r) {
         selfTestStarting = false;
         if (r && r.alreadyRunning) selfTestNote = "Self-Test is already running.";
@@ -1948,7 +1998,7 @@
       if (isSetupStart) setupStarting = true;
       note = method === "setup.mobile" ? "Starting setup on mobile data..." : method === "setup.run" ? "Starting setup..." : method === "setup.tools" ? "Installing the Coder's tools in Termux…" : method === "diagnostics.run" ? "Running the check in Termux…" : method === "care.run" ? "Running upkeep…" : method === "learn.run" ? "Exporting what the apps learned…" : "working…";
       draw();
-      if (isSetupStart) watchSetup();
+      if (isSetupStart) { watchSetup(); followSetup(); }
       start(method, {}, function (r) {
         jobBusy = "";
         if (isSetupStart && (!r || !Array.isArray(r.steps) || r.ready || r.why || r.error || stepRunning(r) || setupStepsByState(r, "failed").length || setupStepsByState(r, "needs").length)) setupStarting = false;

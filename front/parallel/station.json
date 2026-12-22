@@ -27,6 +27,7 @@
   "fixer/sandbox",
   "fixer/template-repair",
   "fixer/trace-debug",
+  "steps",
   "theme",
   "kernel/clock",
   "kernel/page",

@@ -5152,6 +5152,9 @@ function exec(title, cmd, done, opt) {
   if (!h || typeof h === "string") { pushBlock(log, { title: title, cmd: cmd, out: String(h) + "\nexit 1" }); render(); finishExec(1, cb, run); return; }
   if (typeof opt.onStarted === "function") { try { opt.onStarted(h); } catch (e) {} }
   log.__job = h;
+  /* the command on the work steps (front/steps), quietly: the Console shows it already, the sheet and its diagram keep it */
+  const wk = window.MeridianSteps ? MeridianSteps.work(title === "Console" ? "Console" : "Console: " + title, String(run.cmd).split("\n")[0].slice(0, 160), "tool", { engine: "run" }, { quiet: true }) : null;
+  if (wk) wk.run.onStop(function () { jobCancel(h); });
   rememberCmd(cmd);
   if (prefs.keepAwake) { try { MeridianPhone.keepAwake(true); } catch (e) {} }
   const blk = { title: title, cmd: cmd, cwd: (typeof pmCwd === "function" && /^(Console|Plan|Fix)$/.test(String(title))) ? pmCwd() : "", out: "Connecting to Termux." };
@@ -5198,6 +5201,7 @@ function exec(title, cmd, done, opt) {
     consoleStick = true;
     if (!JOBS.some(function (j) { return j.kind === "console"; })) { try { MeridianPhone.keepAwake(false); } catch (e) {} }
     const code = String(jobExitCode(st, finalOut));
+    if (wk) wk.end(code === "0", (code === "0" ? "Finished" : "Exit code " + code) + (run.cmd ? "\n$ " + window.MeridianSecrets.mask(run.cmd) : ""), code === "0" ? "Finished" : "Exit code " + code, { out: window.MeridianSecrets.mask(finalOut).slice(-6000) });
     announce(code === "0" ? "Command finished." : "Command finished with exit code " + code + ".");
     if (!here && sessions.indexOf(log) >= 0) toast(sessionLabel(sessions.indexOf(log)) + (code === "0" ? " finished." : " finished with exit code " + code + "."));
     if (code !== "0") tap();
@@ -9815,15 +9819,29 @@ familyRunCheck();
     if (!OC.code.trim()) { say("Paste the code first."); var c = doc.getElementById("owncode"); if (c) c.focus(); return; }
     if (!has(OC.lang)) { say(NAME[OC.lang] + " is not installed in Termux."); return; }
     OC.busy = true; OC.res = null; OC.err = ""; OC.prog = "The Sandbox runs your code…"; ownPaint();
+    /* the ladder's own steps on the work steps, so the diagram draws this run like every other fix; the model's candidates
+       (the Fixer's own run) are a part of it */
+    var S = W.MeridianSteps, st = S ? S.begin("Fixer", "Your code (" + NAME[OC.lang] + ")") : null;
+    if (st) st.holds("Fixer").onStop(function () { var b = doc.querySelector("[data-ownstop]"); if (b) b.click(); });
+    function ownStep(s) {
+      if (!st || !s) return;
+      if (s.event === "try") st.note(s.pattern ? "Template: " + String(s.desc || s.pattern).slice(0, 120) : String(s.stage || "try") + ": " + String(s.note || "").slice(0, 160), s.diff || s.note || "", s.pattern ? !!s.pass : true, s.pattern ? "tool" : "note");
+      else if (s.event === "fix") st.note("Fix by " + (s.by || "the model"), s.note || "", s.changed !== false, s.by === "template" ? "tool" : "model", { by: s.model || s.pattern || "" });
+      else if (s.event === "trace" && s.view) st.note("What the debugger read", s.view, true, "tool", { lane: "Debugger", out: s.view });
+      else if (s.event === "error") st.note("Error at " + (s.stage || "a step"), s.message || "", false, "note");
+    }
     Promise.resolve().then(function () {
       return A.runOwn({ lang: OC.lang, code: OC.code, expect: OC.exp, maxLines: P.limits().maxLines }, function (s) {
+        try { ownStep(s); } catch (e) { /* the run itself goes on */ }
         if (s && s.event === "fix") OC.prog = "Fix written; the Sandbox runs the whole program…";
         else if (s && s.note) OC.prog = s.note + "…";
         else if (s && s.event === "try" && s.n) OC.prog = "Trying fix templates · " + s.n + " of " + (s.of || "?") + " Sandbox runs…";
         ownOut();
       });
-    }).then(function (res) { OC.busy = false; OC.prog = ""; OC.res = res; ownPaint(); },
-      function (e) { OC.busy = false; OC.prog = ""; OC.res = null; OC.err = String(e && e.message || e); ownPaint(); });
+    }).then(function (res) {
+      if (st) st.end(!!(res && (res.pass || res.ranOnly)), !res ? "No answer" : res.stopped ? "Stopped" : res.ranOnly ? "It ran. No expected output was given, so nothing was judged." : res.already ? "It was right already: the Sandbox passed it as it is" : res.pass ? "Fixed: the Sandbox passed it" : "Not fixed: " + String(res.verdict && res.verdict.diff || "the output is not the expected one").split("\n")[0]);
+      OC.busy = false; OC.prog = ""; OC.res = res; ownPaint(); },
+      function (e) { if (st) st.end(false, String(e && e.message || e)); OC.busy = false; OC.prog = ""; OC.res = null; OC.err = String(e && e.message || e); ownPaint(); });
   }
 
   /* 3.0.17: what to generate. The four makers were stacked on one page; now you pick one and only it shows */

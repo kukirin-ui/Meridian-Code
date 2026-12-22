@@ -28,3 +28,9 @@ What this station must always and never do, and what checks each rule.
 6. The diagram view's Share sends the painter's picture as a PNG named after the diagram through Android's share sheet;
    an empty diagram is not shared, and in a browser it says sharing works in the app.  
    Checked by: node tools/check/test_stations.js media/diagram (diagramtest.js)
+7. A run's ladder says only what the run recorded: a try is passed or failed by its own words, a verdict it carries, or the
+   order the ladder has (it stops at the first pass); a step that works is running only while the caller gives the time.  
+   Checked by: node tools/check/test_stations.js front/steps (laddertest.js)
+8. No letter is under 11 px at the start, a phone's width is never passed by a run or the system map, colours come only from
+   the theme's variables, and nothing moves with motion off.  
+   Checked by: node tools/check/test_stations.js media/diagram (diagramtest.js: sizes); review in a real browser

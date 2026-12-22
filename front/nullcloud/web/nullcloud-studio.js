@@ -63,7 +63,14 @@
 
   function Mind() { try { return W.MeridianMind && MeridianMind.available() ? MeridianMind : null; } catch (e) { return null; } }
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function note(s) { run.log.push(s); paint(); }
+  /* every line of the Studio's work is also a step on the work steps (front/steps), so its diagram shows what was read,
+     what was left out and why */
+  function note(s) {
+    run.log.push(s); paint();
+    if (!run.steps) return;
+    var bad = /^(Skipped|Incomplete|Thin page|The model did not answer)/.test(s), kind = /^(Kept|Already stored|Skipped|Incomplete|Thin page|Scraping)/.test(s) ? "file" : /^Learning|^Search/.test(s) ? "search" : /model|Planning|Writ/.test(s) ? "model" : "note", at = s.indexOf(" · ");
+    try { run.steps.note(at > 0 ? s.slice(0, at) : s.slice(0, 160), at > 0 ? s.slice(at + 3) : s, !bad, kind); } catch (e) { }
+  }
   function paint() { var el = document.getElementById("studiolog"); if (el) el.innerHTML = logHtml(); }
   function logHtml() { return run.log.slice(-400).map(function (l) { return "<div>" + E(l) + "</div>"; }).join(""); }
 
@@ -424,14 +431,21 @@
     var t = Object.assign({ id: "t" + Date.now().toString(36), kind: kind, topic: topic, status: "running", at: Date.now(), done: [], sources: 0, facts: 0 }, extra || {});
     S.topics.unshift(t); save(); return t;
   }
-  function begin(what) { if (run.on) return false; run = { on: true, id: run.id + 1, what: what, log: [], stop: false }; rerender(); return true; }
-  function end(t, status) { run.on = false; if (t) { t.status = status; t.end = Date.now(); save(); } rerender(); }
+  function begin(what, about) {
+    if (run.on) return false; run = { on: true, id: run.id + 1, what: what, log: [], stop: false };
+    try { run.steps = W.MeridianSteps ? W.MeridianSteps.begin("Studio", ({ learn: "Learn: ", scrape: "Read a site: ", plan: "Plan: ", write: "Write: " }[what] || "") + String(about || "")) : null; if (run.steps) run.steps.onStop(function () { stopCurrent("Stopped."); }); } catch (e) { run.steps = null; }
+    if (what === "plan") run.what = "write";
+    rerender(); return true;
+  }
+  function end(t, status) {
+    if (run.steps) { try { run.steps.end(status ? status === "done" : !run.failed && !run.stop, run.stop ? "Stopped" : run.failed || run.log[run.log.length - 1] || ""); } catch (e) { } run.steps = null; }
+    run.on = false; if (t) { t.status = status; t.end = Date.now(); save(); } rerender(); }
   function rerender() { if (typeof state !== "undefined" && state.view === "studio" && typeof W.render === "function") W.render(); else paint(); }
 
   /* Learn: search, then every result, three at a time. A stop, a short download or nothing kept is not a finished topic. */
   function learn(topic, resume) {
     topic = String(topic || "").trim(); if (!topic) return Promise.resolve({ ok: false, why: "Write a topic first." });
-    if (!begin("learn")) return Promise.resolve({ ok: false, why: "Something is already running." });
+    if (!begin("learn", topic)) return Promise.resolve({ ok: false, why: "Something is already running." });
     var t = resume || topicRec("learn", topic), seen = {}, kept = {}, factSeen = {};
     (t.done || []).forEach(function (u) { var c = canon(u); if (c) { seen[c] = 1; kept[c] = 1; } });
     (t.missed || []).forEach(function (u) { var c = canon(u); if (c) seen[c] = 1; });
@@ -488,7 +502,7 @@
   function scrape(url, depth, resume) {
     url = canon(url) || String(url || "").trim(); depth = Math.max(0, Number(depth) || 0);
     if (!/^https?:\/\//.test(url)) return Promise.resolve({ ok: false, why: "Give a link that starts with http." });
-    if (!begin("scrape")) return Promise.resolve({ ok: false, why: "Something is already running." });
+    if (!begin("scrape", url)) return Promise.resolve({ ok: false, why: "Something is already running." });
     var t = resume || topicRec("scrape", url, { depth: depth }), site = host(url), seen = {}, kept = {}, rb = {}, pages = 0, factSeen = {}, retry = [];
     var queue = resume && resume.queue && resume.queue.length ? resume.queue.map(function (x) { return { u: canon(x.u || x) || (x.u || x), d: x.d || 0 }; }) : [{ u: url, d: 0 }];
     (t.done || []).forEach(function (u) { var c = canon(u); if (c) { seen[c] = 1; kept[c] = 1; } });
@@ -602,18 +616,18 @@
   }
   function plan(topic, style) {
     topic = String(topic || "").trim(); if (!topic) return Promise.resolve({ ok: false, why: "Write a topic first." });
-    if (!begin("write")) return Promise.resolve({ ok: false, why: "Something is already running." });
+    if (!begin("plan", topic)) return Promise.resolve({ ok: false, why: "Something is already running." });
     return readPending(topic).then(function () {
     if (run.stop) { note("Planning stopped."); end(null); return { ok: false, why: "Stopped." }; }
     var src = sourcesFor(topic);
-    if (!src.length) { end(null); return { ok: false, why: "No sources yet: Learn this topic first, or add pages from the web pane." }; }
+    if (!src.length) { run.failed = "No sources yet"; end(null); return { ok: false, why: "No sources yet: Learn this topic first, or add pages from the web pane." }; }
     note("Planning from " + src.length + " sources…");
     var list = src.map(function (s, i) { return "[" + (i + 1) + "] " + s.title; }).join("\n");
     var sys = "You plan a " + (style === "blog" ? "blog post" : "research report") + ". Answer with the outline only: one section per line, '## Title: what it covers'. Use only what the sources can support.";
     var bd = budget(0);
     return ask([{ role: "system", content: sys }, { role: "user", content: "TOPIC: " + topic + "\nSOURCES:\n" + list + "\n\n" + packFor(src, topic, Math.max(2000, bd.sources - list.length)) }], bd.answer, null).then(function (r) {
       if (run.stop) { note("Planning stopped."); end(null); return { ok: false, why: "Stopped." }; }
-      if (!r.ok) { note("The model did not answer: " + r.error); end(null); return { ok: false, why: r.error }; }
+      if (!r.ok) { note("The model did not answer: " + r.error); run.failed = "The model did not answer: " + r.error; end(null); return { ok: false, why: r.error }; }
       draft = { topic: topic, style: style, src: src, plan: r.text.trim(), text: "", check: null, t: topicRec("write", topic, { style: style, status: "planned" }) };
       note("Plan ready: read it, change it, then Write.");
       end(null);
@@ -623,7 +637,7 @@
   }
   function write(planText) {
     if (!draft) return Promise.resolve({ ok: false, why: "Make a plan first." });
-    if (!begin("write")) return Promise.resolve({ ok: false, why: "Something is already running." });
+    if (!begin("write", draft.topic)) return Promise.resolve({ ok: false, why: "Something is already running." });
     draft.plan = String(planText || draft.plan);
     var secs = draft.plan.split("\n").map(function (l) { return l.trim(); }).filter(function (l) { return /^#{1,3}\s|^\d+[.)]\s|^-\s/.test(l); });
     if (!secs.length) secs = [draft.topic];
