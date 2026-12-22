@@ -246,8 +246,8 @@
     if (!String(code || "").trim()) return "Nothing to check.";
     if (HOST_ACCESS.test(code)) return "Not run. It asks for host or network access, and there is no wall.";
     if (hooks && hooks.check) return "The caller is checking the " + (kind || "text") + ".";
-    if (kind === "javascript") return "Tool: MeridianCodegen.runCode. The Sandbox loads main.js.";
-    if (kind === "svg" || kind === "svg-bad") return (W.MeridianSandbox ? "Tool: MeridianSandbox.run." : "Checked on this page.") + " The checker looks for one svg and no script.";
+    if (kind === "javascript") return "Tool: repair.fix. The Sandbox loads main.js.";
+    if (kind === "svg" || kind === "svg-bad") return (W.MeridianEngines && W.MeridianEngines.has("run", "code") ? "Tool: run.code." : "Checked on this page.") + " The checker looks for one svg and no script.";
     return "Not JavaScript or SVG, so it was not checked.";
   }
   function cancelJob(id) {
@@ -318,44 +318,58 @@
       try { return Promise.resolve(hooks.check(code, kind)).then(function (r) { return r && r.ok != null ? { ran: true, ok: !!r.ok, judged: true, kind: kind, why: r.why || "" } : { ran: true, ok: false, kind: kind, why: "The check did not answer." }; }, function () { return { ran: true, ok: false, kind: kind, why: "The check did not answer." }; }); }
       catch (e) { return Promise.resolve({ ran: true, ok: false, kind: kind, why: "The check did not answer." }); }
     }
+    var E = W.MeridianEngines;
     if (kind === "javascript") {
-      var CG = W.MeridianCodegen;
-      if (!CG || typeof CG.runCode !== "function") return Promise.resolve({ ran: false, kind: kind, why: "The code engine is not on this page, so it was not run." });
-      return Promise.resolve(CG.runCode("javascript", [{ path: "main.js", text: code }], String(ask || ""), { cmd: "node main.js", timeoutS: 15, rounds: 3, isTest: /$^/, goal: "It must run to the end. Change only main.js." })).then(function (r) {
-        r = r || {};
-        var file = (r.files || []).filter(function (f) { return f.path === "main.js"; })[0];
-        return { ran: true, ok: !!r.ok, judged: r.ok ? true : (r.attempts || 0) > 0 && !/Termux|Sandbox|Meridian Core/.test(r.why || ""), kind: kind, why: r.why || "", saved: r.saved || "", code: file && file.text ? file.text : code, attempts: r.attempts || 0, by: r.by || "", engine: true };
-      }, function () { return { ran: true, ok: false, kind: kind, why: "The code engine did not answer.", engine: true }; });
+      if (!E || typeof E.ask !== "function") return Promise.resolve({ ran: false, kind: kind, why: "The repair engine is not on this page, so it was not run." });
+      return E.ask("repair", "fix", { files: [{ path: "main.js", text: code }], run: { cmd: "node main.js" }, lang: "javascript", editable: ["main.js"] }, { from: "media", run: hooks && hooks.run }).then(function (res) {
+        if (!res || res.state === "refused") return { ran: false, kind: kind, why: String((res && res.why) || "The repair engine is not on this page, so it was not run.").slice(0, 160) };
+        if (res.state !== "done") return { ran: true, ok: false, judged: false, kind: kind, why: String(res.why || "The repair engine did not answer.").slice(0, 160), code: code, engine: true };
+        var o = res.output || {}, ok = res.verdict === "pass";
+        var file = (o.files || []).filter(function (f) { return f.path === "main.js"; })[0];
+        var why = ok ? "" : String(o.why || res.why || "the check failed").slice(0, 160);
+        var judged = ok || (res.verdict === "fail" && !/Termux|Sandbox|Meridian Core|not installed|did not answer/i.test(why));
+        return { ran: true, ok: ok, judged: judged, kind: kind, why: why, saved: "", code: file && file.text ? file.text : code, attempts: Array.isArray(o.trail) ? o.trail.length : 0, by: o.by || "", engine: true };
+      }, function () { return { ran: true, ok: false, judged: false, kind: kind, why: "The repair engine did not answer.", code: code, engine: true }; });
     }
-    var S = W.MeridianSandbox;
     /* a page without the Sandbox (Chat): the same rules, read here (classify); an SVG runs nothing, it is shown as a picture */
-    if (!S || typeof S.run !== "function") return Promise.resolve({ ran: true, ok: true, judged: true, kind: kind, why: "", here: true });
-    return Promise.resolve(S.run({ lang: "javascript", files: [{ path: "main.js", text: SVG_CHECK }, { path: "pic.svg", text: code }], build: "", cmd: "node main.js", timeoutS: 15, memMB: 256 })).then(function (r) {
-      var ok = !!(r && r.ok && r.exit === 0);
-      return { ran: true, ok: ok, judged: !!r && !r.error && !r.timedOut && typeof r.exit === "number", kind: kind, why: ok ? "" : String((r && (r.err || r.error)) || "the check failed").slice(0, 160) };
-    }, function () { return { ran: true, ok: false, kind: kind, why: "The Sandbox did not answer." }; });
+    if (!E || typeof E.has !== "function" || !E.has("run", "code")) return Promise.resolve({ ran: true, ok: true, judged: true, kind: kind, why: "", here: true });
+    return E.ask("run", "code", { lang: "javascript", files: [{ path: "main.js", text: SVG_CHECK }, { path: "pic.svg", text: code }], build: "", cmd: "node main.js", limit: 15, memMB: 256 }, { from: "media", run: hooks && hooks.run }).then(function (res) {
+      if (!res || res.state !== "done") return { ran: true, ok: false, judged: false, kind: kind, why: String((res && res.why) || "The Sandbox did not answer.").slice(0, 160) };
+      var o = res.output || {}, ok = res.verdict === "pass", judged = res.verdict === "pass" || res.verdict === "fail";
+      return { ran: true, ok: ok, judged: judged, kind: kind, why: ok ? "" : String(o.why || o.err || res.why || "the check failed").slice(0, 160) };
+    }, function () { return { ran: true, ok: false, judged: false, kind: kind, why: "The Sandbox did not answer." }; });
   }
   /* what passed becomes a learned card (its id, "" when it was not kept): the next similar task gets it with its cards, from
      the Knowledge engine (packOf) */
-  function keep(kind, method, ask, hooks) {
+  function keep(kind, method, ask, hooks, evidence) {
+    var ev = String(evidence || "verified by media stage").slice(0, 200);
     var card = { title: String(ask || kind).replace(/\s+/g, " ").trim().slice(0, 120) || kind, intent: String(ask || kind).slice(0, 600), method: method, context: kind, category: "media", from: "model", confirm: true };
-    try {
-      var lr = hooks.learn ? hooks.learn(card) : (W.MeridianLearn && typeof W.MeridianLearn.save === "function" ? W.MeridianLearn.save(card) : null);
-      return lr && lr.card && lr.card.id || "";
-    } catch (e) { return ""; }
+    if (hooks && hooks.learn) {
+      try { var lr = hooks.learn(card); return Promise.resolve(lr && lr.card && lr.card.id || ""); } catch (e) { return Promise.resolve(""); }
+    }
+    var E = W.MeridianEngines;
+    if (!E || typeof E.ask !== "function") return Promise.resolve("");
+    return E.ask("knowledge", "keep", { card: card, evidence: ev }, { from: "media", run: hooks && hooks.run }).then(function (r) {
+      return r && r.state === "done" && r.output && r.output.id ? String(r.output.id) : "";
+    }, function () { return ""; });
   }
   /* a scene longer than this does not fit beside a question (knowledge.find gives learned cards 3000 characters), and half a scene paints nothing */
   var SCENE_KEEP = 2400;
   function remember(c, code, ask, hooks) {
-    var pass = !!c.ok, kind = c.kind, evidence = (pass ? (c.here ? "SVG checked on the page, no script" : "sandbox: SVG checked, no script") : "sandbox check failed: " + (c.why || "")).slice(0, 200);
+    var pass = !!c.ok, kind = c.kind, evidence = (pass ? (c.here ? "SVG checked on the page, no script" : kind === "javascript" ? "sandbox: JavaScript passed" : "sandbox: SVG checked, no script") : "sandbox check failed: " + (c.why || "")).slice(0, 200);
     var out = { action: "media:check", ctx: kind, reward: pass ? 1 : 0, evidence: evidence };
-    try { if (hooks.outcome) hooks.outcome(out); else W.MeridianEngines.ask("knowledge", "outcome", out, { from: "media", run: hooks.run }); } catch (e) { }
-    if (!pass) return "";
-    var saved = keep(kind, String(code).slice(0, 6000), ask, hooks);
-    if (kind === "javascript" && !hooks.learn && W.MeridianSandbox && typeof W.MeridianSandbox.episode === "function") {
-      try { var ep = W.MeridianSandbox.episode("javascript", String(ask || ""), String(code).slice(0, 6000), evidence, "media"); if (ep && ep.ok && ep.id) saved = saved ? saved + ", " + ep.id : ep.id; } catch (e3) { }
-    }
-    return saved;
+    try { if (hooks.outcome) hooks.outcome(out); else if (W.MeridianEngines) W.MeridianEngines.ask("knowledge", "outcome", out, { from: "media", run: hooks.run }); } catch (e) { }
+    if (!pass) return Promise.resolve("");
+    return keep(kind, String(code).slice(0, 6000), ask, hooks, evidence).then(function (saved) {
+      if (kind !== "javascript" || (hooks && hooks.learn)) return saved;
+      var E = W.MeridianEngines;
+      if (!E || typeof E.ask !== "function") return saved;
+      var ep = { slot: "code-web", prompt: String(ask || ""), reply: String(code).slice(0, 6000), model: "media", reward: 1, evidence: evidence };
+      return E.ask("knowledge", "keep", { episode: ep, evidence: evidence }, { from: "media", run: hooks && hooks.run }).then(function (r) {
+        var id = r && r.state === "done" && r.output && r.output.id ? String(r.output.id) : "";
+        return id ? (saved ? saved + ", " + id : id) : saved;
+      }, function () { return saved; });
+    });
   }
   /* the verdict on the model's own answer, kept for the model that gave it (models.outcome): the code's check when it
      really ran (c.judged: not a Sandbox that was missing), else the renderer on its scene and the scene against the task's
@@ -461,7 +475,8 @@
       wk.tell(70, checkTool(code, hooks));
       return checkCode(code, hooks, ask).then(function (c) {
         var shown = c.code || code;
-        var saved = c.engine ? (c.saved || "") : (c.ran ? remember(c, shown, ask, hooks) : "");
+        var saveP = c.engine ? Promise.resolve(c.saved || "") : (c.ran ? remember(c, shown, ask, hooks) : Promise.resolve(""));
+        return saveP.then(function (saved) {
         steps.push({ name: "Check", note: checkNote(c, saved) });
         wk.tell(85, checkNote(c, saved));
         var drawnAsk = String(ask || "");
@@ -518,8 +533,9 @@
           desk(drawn);
           /* a pass (painted, and the check against the task passed): the model's scene is the worked example for the next one like it */
           var sceneJson = ans.ok && drawn.rendered && drawn.ok !== false && sceneWrap && sceneWrap.scene ? JSON.stringify(sceneWrap.scene) : "";
-          if (sceneJson && sceneJson.length <= SCENE_KEEP) keep(kind, "SCENE:\n" + sceneJson, ask, hooks);
+          if (sceneJson && sceneJson.length <= SCENE_KEEP) return keep(kind, "SCENE:\n" + sceneJson, ask, hooks, final.evidence).then(function () { return drawn; });
           return drawn;
+        });
         });
       });
     });

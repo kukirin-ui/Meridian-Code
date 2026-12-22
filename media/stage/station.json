@@ -9,10 +9,7 @@
  "after": [],
  "web_after": [
   "fixer/audit",
-  "fixer/code",
-  "fixer/sandbox",
   "kernel/page",
-  "library/learn-gate",
   "diagram",
   "render",
   "score-card",
