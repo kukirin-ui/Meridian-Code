@@ -647,6 +647,21 @@ public class InventoryTest {
         return f;
     }
 
+    /** The PATH of a script under test: its stand-ins, then the system's folders. Termux has no /usr/bin and Android's /bin
+     *  has no bash or python3, so links to the plain tools the script calls come between. Not the whole PATH of this machine:
+     *  on a phone the real pkg, llama-server and termux-battery-status are there, and a test must never reach them. */
+    static String path(Path bin) throws Exception {
+        Path tools = bin.resolveSibling("tools");
+        if (!Files.isDirectory(tools)) {
+            Files.createDirectories(tools);
+            for (String t : ("bash sh awk basename cat chmod cmake cmp cp cut date dirname du env find git grep gzip head id ln ls mkdir mktemp mv ninja "
+                    + "printf python3 rm sed sha256sum sleep sort stat tail tar touch tr uname unzip wc xargs").split(" "))
+                for (String d : System.getenv("PATH").split(":"))
+                    if (!d.isEmpty() && Files.isExecutable(Path.of(d, t))) { Files.createSymbolicLink(tools.resolve(t), Path.of(d, t).toAbsolutePath()); break; }
+        }
+        return bin + ":" + tools + ":/usr/bin:/bin";
+    }
+
     static int lastCode;
 
     static String run(Path home, Path bin, List<String> cmd, Path stub, Path log) throws Exception {
@@ -657,7 +672,7 @@ public class InventoryTest {
         ProcessBuilder pb = new ProcessBuilder(cmd);
         Map<String, String> env = pb.environment();
         env.put("HOME", home.toString());
-        env.put("PATH", bin + ":/usr/bin:/bin");
+        env.put("PATH", path(bin));
         if (stub != null) env.put("MERIDIAN_BUILD", stub.toString());
         if (log != null) env.put("MERIDIAN_BUILD_LOG", log.toString());
         if (extra != null) env.putAll(extra);
@@ -689,7 +704,7 @@ public class InventoryTest {
             ProcessBuilder pb = new ProcessBuilder(cmd);
             Map<String, String> env = pb.environment();
             env.put("HOME", home.toString());
-            env.put("PATH", bin + ":/usr/bin:/bin");
+            env.put("PATH", path(bin));
             env.put("MERIDIAN_DPKG", dpkg.toString());
             env.put("MERIDIAN_SEARCH_UP", up ? "1" : "0");
             pb.redirectErrorStream(true);

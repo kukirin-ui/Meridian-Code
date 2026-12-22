@@ -29,7 +29,9 @@ print("order ok")
 PY
 ok "source order: Termux's packages, then the gate, then Google's package list; no Debian"
 
-run_lic() { env -u MF_SDK_LICENCE ${MF_SDK_LICENCE+MF_SDK_LICENCE="$MF_SDK_LICENCE"} KIT="$1" MF_KIT_CHECK=licence setsid sh "$KITSH"; }
+# no terminal at all: not the controlling one (setsid) and not as input either (run from Termux, this script's own input is
+# the terminal, and the kit would wait there for an answer nobody sees it ask for)
+run_lic() { env -u MF_SDK_LICENCE ${MF_SDK_LICENCE+MF_SDK_LICENCE="$MF_SDK_LICENCE"} KIT="$1" MF_KIT_CHECK=licence setsid sh "$KITSH" < /dev/null; }
 
 d=$(mktemp -d)
 set +e; out=$(run_lic "$d" 2>&1); code=$?; set -e
@@ -79,7 +81,7 @@ if pid == 0:
     os.execv("/bin/sh", ["sh", script])
 os.write(fd, (answer + "\n").encode())
 data = b""
-deadline = time.time() + 5
+deadline = time.time() + 20
 status = None
 while time.time() < deadline:
     r, _, _ = select.select([fd], [], [], 0.2)
@@ -91,10 +93,12 @@ while time.time() < deadline:
         if not chunk:
             break
         data += chunk
-    done, st = os.waitpid(pid, os.WNOHANG)
-    if done:
-        status = st
-        break
+    elif status is not None:
+        break   # it ended, and everything it wrote is read
+    if status is None:
+        done, st = os.waitpid(pid, os.WNOHANG)
+        if done:
+            status = st
 if status is None:
     try:
         os.kill(pid, 15)

@@ -3,7 +3,7 @@
 "use strict";
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process"), crypto = require("crypto");
 const sh = path.resolve(__dirname, "../script/fetch-model.sh");
-if (!fs.existsSync("/usr/bin/curl") && !fs.existsSync("/bin/curl")) { console.log("SKIP curl"); process.exit(0); }
+if (cp.spawnSync("sh", ["-c", "command -v curl"]).status !== 0) { console.log("SKIP: curl is not installed here"); process.exit(0); }
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 300) : "")); if (!c) fails++; };
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");

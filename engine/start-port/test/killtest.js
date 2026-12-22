@@ -307,6 +307,7 @@ function live() {
   let holdPid = "";
   let unownedChild = null;
   let env = null;
+  const used = [];
   try {
     fs.mkdirSync(eng, { recursive: true });
     fs.mkdirSync(path.join(dir, "bin"), { recursive: true });
@@ -337,6 +338,7 @@ function live() {
       "ThreadingHTTPServer(('127.0.0.1', port), H).serve_forever()\n";
     const pyPort = execFileSync("python3", ["-c", "import socket; s=socket.socket(); s.bind(('127.0.0.1',0)); print(s.getsockname()[1]); s.close()"], { encoding: "utf8" }).trim();
     const port = String(Number(pyPort));
+    used.push(port);
     fs.writeFileSync(path.join(dir, "model.gguf"), "not-a-header");
     function preset(args) {
       const p = path.join(dir, "preset-" + String(args).replace(/\W/g, "") + ".env");
@@ -403,6 +405,7 @@ function live() {
 
     // unowned: a server started with no holder is still stopped, and that path does call env kill
     const other = execFileSync("python3", ["-c", "import socket; s=socket.socket(); s.bind(('127.0.0.1',0)); print(s.getsockname()[1]); s.close()"], { encoding: "utf8" }).trim();
+    used.push(other);
     unownedChild = spawn(path.join(binDir, "llama-server"), ["-m", dir + "/model.gguf", "-c", "512", "--host", "127.0.0.1", "--port", other], { stdio: "ignore" });
     let lastHealthErr = "not tried";
     const upWait = waitUntil(() => {
@@ -425,8 +428,9 @@ function live() {
       "expected=health ok,code:0,STOPPED " + other + ",child dead,pid in envkill.log"
         + " observed=up(" + upWait.last + ") stop=" + JSON.stringify(u) + " dead(" + uDeadWait.last + ") pid=" + unownedChild.pid + " log=" + elog.join(" "));
   } finally {
-    if (env) {
-      try { execFileSync("sh", [stopSh, "all"], { env: env, encoding: "utf8", timeout: 15000 }); } catch (e) {}
+    /* only this test's own ports, never "all": the pgrep above names every llama-server of the phone, also the owner's */
+    for (const p of env ? used : []) {
+      try { execFileSync("sh", [stopSh, p], { env: env, encoding: "utf8", timeout: 15000 }); } catch (e) {}
     }
     if (unownedChild && unownedChild.pid) killAndWaitDead(unownedChild.pid, { timeoutMs: 3000 });
     if (serverPid) killAndWaitDead(serverPid, { timeoutMs: 3000 });

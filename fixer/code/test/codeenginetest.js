@@ -183,6 +183,10 @@ if (need("cargo", "the Rust cases")) {
 
 /* ---------------- part 2: the engine end to end ---------------- */
 const SB = require("./_localsandbox.js");
+/* where the compiler has libFuzzer (Termux's clang), the fuzz stage runs for 3 s here, not the 60 s the owner gets */
+const short = o => o && o.cmd ? Object.assign({}, o, { cmd: String(o.cmd).replace("-max_total_time=" + E.FUZZ_S, "-max_total_time=3") }) : o;
+const sbRun = SB.run, sbVerify = SB.verify;
+SB.run = o => sbRun(short(o)); SB.verify = (c, fixed) => sbVerify(Object.assign({}, c, { run: short(c.run) }), fixed);
 window.MeridianSandbox = SB;
 global.MeridianWork = window.MeridianWork = { available: () => "1" };
 global.MeridianBus = window.MeridianBus = { read: () => null };
@@ -247,21 +251,23 @@ const EDGE2 = EDGE1.replace("print('OK')", "assert main.unused_helper(1) == 1\na
   r = await C.write("arithmetic helpers", { lang: "python", maxLines: 30, via: "online", engine: true });
   ok(r.ok && ((r.report.stages || [])[0] || {}).status === "BLOCKED" && /not checked here: specification/.test(r.report.note), "a spec not in the asked form is BLOCKED and said in the verdict; the run goes on", r.report.note);
 
-  /* C: undefined behaviour found by the strict stage and fixed; fuzzing BLOCKED without libFuzzer */
+  /* C: undefined behaviour found by the strict stage and fixed; fuzzing BLOCKED without libFuzzer. band() has boundaries the
+     edge tests can check, so the mutation score does not hang on how many of add()'s equivalent changes this compiler proves */
   if (has("cc")) {
-    const CT = "#ifdef TESTING\n#include <stdio.h>\n#include <limits.h>\nint add(int, int); int clampi(int);\nint main(void) {\n    if (add(2, 3) != 5) return 1;\n    if (clampi(500) != 100) return 1;\n    if (clampi(-3) != 0) return 1;\n    if (add(INT_MAX, 1) != INT_MAX) return 1;\n    puts(\"OK\");\n    return 0;\n}\n#endif";
-    const CSTUB = "int add(int a, int b) { (void)a; (void)b; return 0; }\nint clampi(int x) { (void)x; return 0; }\n#ifndef TESTING\nint main(void) { return 0; }\n#endif";
-    const CUB = "#include <limits.h>\nint add(int a, int b) { long long s = (long long)a + b; if (a + b < a && b > 0) return INT_MAX; return (int)(s > INT_MAX ? INT_MAX : s); }\nint clampi(int x) { if (x < 0) return 0; if (x > 100) return 100; return x; }\n#ifndef TESTING\nint main(void) { return add(1, 2) != 3; }\n#endif";
-    const COK = "#include <limits.h>\nint add(int a, int b) { long long s = (long long)a + b; if (s > INT_MAX) return INT_MAX; if (s < INT_MIN) return INT_MIN; return (int)s; }\nint clampi(int x) { if (x < 0) return 0; if (x > 100) return 100; return x; }\n#ifndef TESTING\nint main(void) { return add(1, 2) != 3; }\n#endif";
+    const CT = "#ifdef TESTING\n#include <stdio.h>\n#include <limits.h>\nint add(int, int); int band(int);\nint main(void) {\n    if (add(2, 3) != 5) return 1;\n    if (band(500) != 3) return 1;\n    if (band(-3) != 1) return 1;\n    if (add(INT_MAX, 1) != INT_MAX) return 1;\n    puts(\"OK\");\n    return 0;\n}\n#endif";
+    const CSTUB = "int add(int a, int b) { (void)a; (void)b; return 0; }\nint band(int x) { (void)x; return 0; }\n#ifndef TESTING\nint main(void) { return 0; }\n#endif";
+    const CUB = "#include <limits.h>\nint add(int a, int b) { long long s = (long long)a + b; if (a + b < a && b > 0) return INT_MAX; return (int)(s > INT_MAX ? INT_MAX : s); }\nint band(int x)\n{\n    if (x < 10) return 1;\n    if (x > 90) return 3;\n    if (x == 50) return 4;\n    if (x == 60) return 5;\n    return 2;\n}\n#ifndef TESTING\nint main(void) { return add(1, 2) != 3; }\n#endif";
+    const COK = "#include <limits.h>\nint add(int a, int b) { long long s = (long long)a + b; if (s > INT_MAX) return INT_MAX; if (s < INT_MIN) return INT_MIN; return (int)s; }\nint band(int x)\n{\n    if (x < 10) return 1;\n    if (x > 90) return 3;\n    if (x == 50) return 4;\n    if (x == 60) return 5;\n    return 2;\n}\n#ifndef TESTING\nint main(void) { return add(1, 2) != 3; }\n#endif";
     asks.length = 0;
-    script = u => /Write the specification/.test(u) ? SPEC.replace("safe_div", "clampi") : /Write the tests FIRST/.test(u) ? F("test.c", CT) + F("main.c", CSTUB)
+    script = u => /Write the specification/.test(u) ? SPEC.replace("safe_div", "band") : /Write the tests FIRST/.test(u) ? F("test.c", CT) + F("main.c", CSTUB)
       : /The tests are written and locked/.test(u) ? F("main.c", CUB) : /strict check/.test(u) ? F("main.c", COK)
-      : /Write test_edge\.c/.test(u) ? F("test_edge.c", "#ifdef TESTING\nint clampi(int);\nint main(void) { return clampi(100) != 100 || clampi(0) != 0; }\n#endif") : /libFuzzer harness/.test(u) ? F("fuzz.c", "#include <stdint.h>\n#include <stddef.h>\nint add(int, int);\nint LLVMFuzzerTestOneInput(const uint8_t *d, size_t n) { if (n >= 2) add(d[0], d[1]); return 0; }") : "no";
-    r = await C.write("saturating add and a clamp to 0..100", { lang: "c", maxLines: 30, via: "online", engine: true });
+      : /Write test_edge\.c/.test(u) ? F("test_edge.c", "#ifdef TESTING\nint band(int);\nint main(void) { return band(9) != 1 || band(10) != 2 || band(11) != 2 || band(90) != 2 || band(91) != 3 || band(50) != 4 || band(51) != 2 || band(60) != 5 || band(61) != 2; }\n#endif") : /libFuzzer harness/.test(u) ? F("fuzz.c", "#include <stdint.h>\n#include <stddef.h>\nint add(int, int);\nint LLVMFuzzerTestOneInput(const uint8_t *d, size_t n) { if (n >= 2) add(d[0], d[1]); return 0; }") : "no";
+    r = await C.write("saturating add and the band a number falls in", { lang: "c", maxLines: 30, via: "online", engine: true });
     const sc = id => (r.report.stages || []).filter(s => s.id === id)[0] || {};
     ok(sc("write").status === "PASS" && /Draft 1/.test(sc("write").detail), "C: the first draft passes the plain tests (the overflow goes unnoticed there)", sc("write").detail);
     ok(sc("strict").status === "PASS" && /after the Fixer/.test(sc("strict").detail) && r.report.attempts.some(a => a.part === "strict" && !a.ok && /runtime error/.test(a.err)), "C: the strict stage's UBSan run finds the signed overflow, the Fixer's fix passes", JSON.stringify(sc("strict")));
     ok(/long long s = \(long long\)a \+ b; if \(s > INT_MAX\)/.test((r.files.find(f => f.path === "main.c") || {}).text), "C: the fixed program is what comes back");
+    ok(sc("mutation").status === "PASS", "C: the edge tests catch the changes to the program", JSON.stringify(sc("mutation")));
     const fz = sc("fuzz");
     ok(fz.status === "BLOCKED" ? /libFuzzer/.test(fz.detail) : fz.status === "PASS", "C: fuzzing is " + fz.status + (fz.status === "BLOCKED" ? " with its reason (" + fz.detail + ")" : ""));
     ok(r.ok === !(r.report.stages || []).some(s => s.status === "FAIL"), "C: the verdict follows the stages (" + r.report.verdict + ")", r.report.note);

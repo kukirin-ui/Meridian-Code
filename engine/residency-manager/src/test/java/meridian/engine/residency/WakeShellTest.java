@@ -32,6 +32,12 @@ public final class WakeShellTest {
         Files.createDirectories(engine.resolve("fit/script")); Files.createDirectories(engine.resolve("start-port/script"));
         Files.copy(Paths.get("../fit/script/decide.sh"), engine.resolve("fit/script/decide.sh"));
         Files.writeString(engine.resolve("start-port/script/start.sh"), "echo \"STARTED $1\"\n");
+        // no server answers and none runs: on the owner's phone real ones may, and the script stops others to make room
+        Path bin = Files.createDirectories(home.resolve("bin"));
+        for (String name : new String[] { "curl", "pgrep" }) {
+            Path f = Files.writeString(bin.resolve(name), "#!/bin/sh\nexit 1\n");
+            assertTrue(f.toFile().setExecutable(true));
+        }
         Files.writeString(home.resolve(".meridian/ports/" + port + "/preset.env"), "ROLE='chat'\nPORT='" + port + "'\n");
         res = new Residency(Table.fromDir(Paths.get("../../ports"), Paths.get("../router/conf/jobs.json"), Set.of("core", "chat", "gaming", "parallel", "nullcloud")));
     }
@@ -58,6 +64,7 @@ public final class WakeShellTest {
         ProcessBuilder b = new ProcessBuilder("sh", "-c", res.wakeScript(port, null, f)).redirectErrorStream(true);
         b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_MEMINFO", home.resolve("meminfo").toString());
         b.environment().put("MERIDIAN_ENGINE", engine.toString());
+        b.environment().put("PATH", home.resolve("bin") + ":" + System.getenv("PATH"));
         Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertTrue(p.waitFor(30, TimeUnit.SECONDS)); return out;
     }

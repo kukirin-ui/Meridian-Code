@@ -17,16 +17,18 @@ function pastedError(t) {
   return false;
 }
 
-/* regex timing: a long crafted input must finish quickly */
+/* regex timing: a long crafted input must finish quickly. The time this process computes, not the clock on the wall: a hot or
+   busy phone gives a test only part of a core */
+const cpuMs = () => process.cpuUsage().user / 1000;
 const long = "a".repeat(20000) + ".com " + "b".repeat(20000);
-const t0 = Date.now();
+const t0 = cpuMs();
 LINK.lastIndex = 0; LINK.test(long);
-const dt = Date.now() - t0;
+const dt = Math.round(cpuMs() - t0);
 ok(dt < 500, "LINK regex finishes on a long input (" + dt + " ms)");
 
-const t1 = Date.now();
+const t1 = cpuMs();
 pastedError("a".repeat(20000) + " error");
-ok(Date.now() - t1 < 1000, "pastedError finishes on a long input");
+ok(cpuMs() - t1 < 1000, "pastedError finishes on a long input");
 
 /* HTML breakout: Media and Fixer escape */
 const media = fs.readFileSync(path.join(__dirname, "..", "..", "..", "media", "stage", "web", "meridian-media.js"), "utf8");

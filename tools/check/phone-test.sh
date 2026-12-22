@@ -34,8 +34,9 @@ part() {
   if [ -z "$ONLY" ] && [ -n "$HEAD" ] && [ "$(cat "$LOGS/$name.passed" 2>/dev/null)" = "$HEAD" ]; then printf '%-7s ok    (passed on this commit before)\n' "$name"; return 0; fi
   echo "== $name (live below; the whole log: $LOGS/$name.log)"
   t0=$(date +%s)
-  # every line shows as it comes and goes to the log; the part's own exit status decides ok or FAIL
-  if { (cd "$ROOT" && "$@") 2>&1; echo $? > "$LOGS/$name.rc"; } | tee "$LOGS/$name.log" && [ "$(cat "$LOGS/$name.rc")" = 0 ]; then
+  # every line shows as it comes and goes to the log; the part's own exit status decides ok or FAIL. No test reads this
+  # terminal (/dev/null): one that asked a question would wait for ever, its question in no one's sight
+  if { (cd "$ROOT" && "$@") 2>&1 < /dev/null; echo $? > "$LOGS/$name.rc"; } | tee "$LOGS/$name.log" && [ "$(cat "$LOGS/$name.rc")" = 0 ]; then
     printf '%-7s ' "$name"
     echo "ok    ($(( $(date +%s) - t0 )) s) $(tail -n 1 "$LOGS/$name.log")"
     if [ -n "$HEAD" ]; then echo "$HEAD" > "$LOGS/$name.passed"; fi

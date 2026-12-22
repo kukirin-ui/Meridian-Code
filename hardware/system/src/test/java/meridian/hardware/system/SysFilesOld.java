@@ -48,7 +48,8 @@ final class SysFilesOld {
         check("real /proc/meminfo is read", SysFiles.read("/proc/meminfo").startsWith("MemTotal"));
         check("real /etc/passwd is refused", SysFiles.read("/etc/passwd").equals(""));
         check("real /proc/self/status is refused", SysFiles.read("/proc/self/status").equals(""));
-        if (Files.isSymbolicLink(Paths.get("/sys/class/net/lo")))
+        /* Android refuses /sys/class/net to an ordinary app (Termux) */
+        if (Files.isSymbolicLink(Paths.get("/sys/class/net/lo")) && Files.isReadable(Paths.get("/sys/class/net/lo/mtu")))
             check("real /sys symlink into /sys/devices is read", !SysFiles.read("/sys/class/net/lo/mtu").equals(""));
 
         System.out.println(fails == 0 ? "sysreadtest: all ok" : "sysreadtest: " + fails + " failed");

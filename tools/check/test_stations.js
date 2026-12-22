@@ -13,7 +13,8 @@ for (const area of fs.readdirSync(ROOT, { withFileTypes: true })) {
     for (const f of fs.readdirSync(d).sort()) if (/\.(c?js)$/.test(f) && !f.startsWith("_")) tests.push(path.join(d, f));
   }
 }
-const jobs = Math.max(1, Number(process.env.MERIDIAN_TEST_JOBS) || Math.min(4, Math.floor(os.cpus().length / 2) || 1));
+/* not os.cpus(): it reads /proc/stat, which Android refuses to an app, and so finds no core there */
+const jobs = Math.max(1, Number(process.env.MERIDIAN_TEST_JOBS) || Math.min(4, Math.floor(os.availableParallelism() / 2) || 1));
 const todo = tests.filter((t) => !only || path.relative(ROOT, t).includes(only));
 /* a test that looks at every process of the phone says so in its text and is not started beside others */
 const alone = (t) => fs.readFileSync(t, "utf8").includes("runs alone (tools/check/test_stations.js)"), again = jobs > 1 ? todo.filter(alone) : [];

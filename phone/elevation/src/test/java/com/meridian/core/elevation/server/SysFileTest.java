@@ -77,10 +77,11 @@ public class SysFileTest {
     }
 
     @Test public void theRealRootsReadAKernelSetting() {
-        if (!new File("/proc/sys/kernel/ostype").isFile()) return;   /* not Linux: nothing to read */
         SysFile.Result r = new SysFile().read("/proc/sys/kernel/ostype");
-        assertEquals(r.error, 0, r.exit);
-        assertTrue(r.text, r.text.startsWith("Linux"));
+        if (new File("/proc/sys/kernel/ostype").canRead()) {
+            assertEquals(r.error, 0, r.exit);
+            assertTrue(r.text, r.text.startsWith("Linux"));
+        } else assertTrue("Android refuses this file to an ordinary app (Termux): an error, never an empty reading", r.exit != 0);
         assertEquals(SysFile.REFUSED, new SysFile().read("/proc/self/environ").exit);
         assertEquals(SysFile.REFUSED, new SysFile().read("/etc/passwd").exit);
     }

@@ -24,6 +24,8 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x ? "
 const skip = (n, why) => { console.log("SKIP " + n + "  | " + why); skipped.push(n); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const which = (bin) => { const r = cp.spawnSync("bash", ["-c", "command -v " + bin], { env: ENV, encoding: "utf8" }); return r.status === 0 ? r.stdout.trim() : ""; };
+/* signal 9 to one process; a PID file that is not written yet reads as 0, and 0 would mean this whole test run */
+const end9 = (pid) => { if (pid > 1) process.kill(pid, "SIGKILL"); };
 /* running, as opposed to ended-but-not-yet-collected by a parent (which still has a PID) */
 const alive = (pid) => { try { process.kill(pid, 0); } catch (e) { return false; } try { return !/^State:\s*Z/m.test(fs.readFileSync("/proc/" + pid + "/status", "utf8")); } catch (e) { return false; } };
 const ps = () => cp.spawnSync("ps", ["-eo", "pid,stat,args"], { encoding: "utf8" }).stdout;
@@ -483,7 +485,7 @@ section("sessions", async () => {
   /* [21] signal 9 */
   s = session("sample.py"); L = new Live(s);
   await L.ready(); await L.act("start", {});
-  process.kill(L.pid(), "SIGKILL");
+  end9(L.pid());
   await L.until(() => L.done, 8000);
   ok(s.view.status === "killed" && s.view.note.indexOf("Android stopped the session") === 0, "[21] signal 9 on the debugger reads as \"Android stopped the session\"", s.view.status + " " + s.view.note);
   await clean(L, "signal 9");
@@ -572,7 +574,7 @@ section("review", async () => {
     /* one pass whose debugger is killed */
     s = session("loop.py", { source: "" }); a = D.snapshotScript(s, 999, { secs: 20 });
     const jr = job(a.script); await sleep(2500);
-    const pidFile = path.join(BASE, s.id, "pid"); if (fs.existsSync(pidFile)) process.kill(+fs.readFileSync(pidFile, "utf8"), "SIGKILL");
+    const pidFile = path.join(BASE, s.id, "pid"); if (fs.existsSync(pidFile)) end9(+fs.readFileSync(pidFile, "utf8"));
     r = await jr; D.readAnswer(s, r.out); await sleep(200);
     ok(s.view.status === "killed" && s.view.note.indexOf("Android stopped the session") === 0 && !fs.existsSync(path.join(BASE, s.id)), "[21][19] a one-pass run whose debugger gets signal 9 reads as \"Android stopped the session\"", s.view.status + " " + s.view.note + r.out.slice(-200));
     cp.spawnSync("pkill", ["-f", "sleep 31337"]);
