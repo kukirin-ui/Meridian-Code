@@ -68,7 +68,7 @@
       if ((m = /^direction\s+(\w+)$/.exec(s))) { if (!stack.length) dir = m[1]; continue; }
       if ((m = /^subgraph\b\s*(.*)$/.exec(s))) {
         var g = /^([^\s\[]+)\s*\[([\s\S]*)\]$/.exec(m[1]) || [0, m[1].replace(/"/g, "").trim() || "group", m[1] || "group"];
-        var gr = { key: g[1], title: text(g[2]), start: B.list.length, has: [], line: line }; stack.push(gr); groups.push(gr); subs[g[1]] = gr; continue;
+        var gr = { key: g[1], title: text(g[2]), start: B.list.length, has: [], line: line, parent: stack.length ? stack[stack.length - 1] : null, depth: stack.length }; stack.push(gr); groups.push(gr); subs[g[1]] = gr; continue;
       }
       if (s === "end") { if (!stack.length) throw new Bad(line, "an end with no group"); stack.pop(); continue; }
       var at = 0, prev = null, n0 = B.list.length;
@@ -93,8 +93,17 @@
     }
     if (stack.length) throw new Bad(stack[0].line, "a group is not closed");
     /* an arrow to a group's name goes to the group: it gets a box of its own only then */
-    groups.forEach(function (g) { var own = B.list.filter(function (e) { return e.id.split(":").slice(1).join(":") === g.key; })[0]; if (own && own.label === g.key) own.label = g.title; if (g.has.length) B.notes.push("Group " + g.title + ": " + g.has.map(function (e) { return e.label; }).join(", ")); });
-    return B.ir({ title: "Flowchart", dir: dir });
+    var gOut = [];
+    groups.forEach(function (g, gi) {
+      g.gid = "g" + pad(gi);
+      var own = B.list.filter(function (e) { return e.id.split(":").slice(1).join(":") === g.key; })[0];
+      if (own && own.label === g.key) own.label = g.title;
+      if (g.has.length) {
+        B.notes.push("Group " + g.title + ": " + g.has.map(function (e) { return e.label; }).join(", "));
+        gOut.push({ id: g.gid, key: g.key, title: g.title, parent: g.parent && g.parent.has.length ? g.parent.gid : null, depth: g.depth, members: g.has.map(function (e) { return e.id; }) });
+      }
+    });
+    return B.ir(gOut.length ? { title: "Flowchart", dir: dir, groups: gOut } : { title: "Flowchart", dir: dir });
   }
 
   /* ---------------------------------------------------------------- sequence */

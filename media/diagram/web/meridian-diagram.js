@@ -136,7 +136,110 @@
 
   /* ranks from top to bottom (dir "LR": from left to right). In a rank a box stands near the ones that lead to it; a rank
      of more than four is broken into rows, so a phone shows it without a mile to pan */
+  /* cluster-aware layout for Mermaid subgraphs (including nested ones):
+     each group is laid out as a self-contained framed block, so no non-member box
+     can ever fall inside a group's frame and child frames sit strictly inside parents. */
+  function groupedArchitecture(ir) {
+    var flow = (ir.relations || []).map(function (r) { return r.kind === "extends" || r.kind === "implements" || r.up ? { from: r.to, to: r.from } : r; });
+    var lr = ir.dir === "LR" || ir.dir === "RL", PER = 4;
+    var gap = 28 + (ir.relations || []).reduce(function (n, r) { return Math.max(n, r.label ? wrap(r.label, 130, F, 3).length * LH : 0); }, 0);
+    var TITLE_H = 26, PAD_X = 14, PAD_TOP = TITLE_H + 10, PAD_BOT = 14;
+    var gById = {}, gList = (ir.groups || []).slice();
+    gList.forEach(function (g) { gById[g.id] = g; });
+    /* innermost group owning each entity (highest depth) */
+    var owner = {};
+    byId(ir.entities).forEach(function (e) { owner[e.id] = null; });
+    gList.slice().sort(function (a, b) { return (a.depth || 0) - (b.depth || 0); }).forEach(function (g) {
+      (g.members || []).forEach(function (eid) { if (Object.prototype.hasOwnProperty.call(owner, eid)) owner[eid] = g.id; });
+    });
+    var directEnts = { "": [] }, directGroups = { "": [] };
+    gList.forEach(function (g) { directEnts[g.id] = []; directGroups[g.id] = []; });
+    byId(ir.entities).forEach(function (e) { var p = owner[e.id] && gById[owner[e.id]] ? owner[e.id] : ""; directEnts[p].push(e); });
+    gList.forEach(function (g) { var p = g.parent && gById[g.parent] ? g.parent : ""; directGroups[p].push(g); });
+
+    /* climb from an entity id to the direct child item of container cid (or null if outside) */
+    function climb(eid, cid) {
+      var cur = owner[eid] && gById[owner[eid]] ? owner[eid] : "";
+      if (cur === cid) return eid;
+      while (cur && cur !== cid) {
+        var pg = gById[cur].parent && gById[gById[cur].parent] ? gById[cur].parent : "";
+        if (pg === cid) return cur;
+        cur = pg;
+      }
+      return null;
+    }
+
+    function placeContainer(cid) {
+      var items = [];
+      (directEnts[cid] || []).forEach(function (e) { items.push({ kind: "node", id: e.id, e: e, z: sizeOf(e) }); });
+      (directGroups[cid] || []).forEach(function (g) {
+        var sub = placeContainer(g.id);
+        if (!sub.nodes.length) return;
+        items.push({ kind: "group", id: g.id, g: g, sub: sub, z: { w: sub.w, h: sub.h } });
+      });
+      if (!items.length) return { w: 0, h: 0, nodes: [], groups: [] };
+      var induced = [], seen = {};
+      flow.forEach(function (r) {
+        var a = climb(r.from, cid), b = climb(r.to, cid);
+        if (!a || !b || a === b) return;
+        var k = a + "->" + b;
+        if (!seen[k]) { seen[k] = 1; induced.push({ from: a, to: b }); }
+      });
+      var rank = rankOf(items, induced), by = [], pos = {}, inc = {}, rows = [];
+      induced.forEach(function (r) { (inc[r.to] = inc[r.to] || []).push(r.from); });
+      items.sort(function (a, b) { return a.id < b.id ? -1 : 1; }).forEach(function (it) { var r = rank[it.id] || 0; (by[r] = by[r] || []).push(it); });
+      by.forEach(function (list) {
+        if (!list) return;
+        var mean = {};
+        list.forEach(function (it, i) { var ps = (inc[it.id] || []).filter(function (p) { return pos[p] != null; }); mean[it.id] = ps.length ? ps.reduce(function (n, p) { return n + pos[p]; }, 0) / ps.length : i; });
+        list.sort(function (a, b) { return mean[a.id] - mean[b.id] || (a.id < b.id ? -1 : 1); });
+        list.forEach(function (it, i) { pos[it.id] = i; });
+        for (var i = 0; i < list.length; i += PER) rows.push(list.slice(i, i + PER));
+      });
+      function across(row) { return row.reduce(function (n, it) { return n + (lr ? it.z.h + 20 : it.z.w + 24); }, lr ? -20 : -24); }
+      var widest = rows.reduce(function (m, row) { return Math.max(m, across(row)); }, 0);
+      var at = 0, outNodes = [], outGroups = [];
+      rows.forEach(function (row) {
+        var c = Math.round((widest - across(row)) / 2), deep = 0;
+        row.forEach(function (it) {
+          var ix = lr ? at : c, iy = lr ? c : at;
+          if (it.kind === "node") {
+            outNodes.push(node(it.e, ix, iy, it.z));
+          } else {
+            it.sub.nodes.forEach(function (nd) { nd.x += ix + PAD_X; nd.y += iy + PAD_TOP; outNodes.push(nd); });
+            it.sub.groups.forEach(function (fg) { fg.x += ix + PAD_X; fg.y += iy + PAD_TOP; outGroups.push(fg); });
+            outGroups.push({ id: it.g.id, key: it.g.key, title: it.g.title, depth: it.g.depth || 0, x: ix, y: iy, w: it.sub.w, h: it.sub.h, titleH: TITLE_H, members: (it.g.members || []).slice() });
+          }
+          c += lr ? it.z.h + 20 : it.z.w + 24;
+          deep = Math.max(deep, lr ? it.z.w : it.z.h);
+        });
+        at += deep + (lr ? gap + 12 : gap);
+      });
+      var maxX = 0, maxY = 0;
+      outNodes.forEach(function (nd) { maxX = Math.max(maxX, nd.x + nd.w); maxY = Math.max(maxY, nd.y + nd.h); });
+      outGroups.forEach(function (fg) { maxX = Math.max(maxX, fg.x + fg.w); maxY = Math.max(maxY, fg.y + fg.h); });
+      if (cid === "") return { w: maxX, h: maxY, at: at, nodes: outNodes, groups: outGroups };
+      var gw = Math.max(maxX + 2 * PAD_X, Math.ceil(textW(gById[cid].title || "", F) + 2 * PAD_X + 16));
+      var gh = PAD_TOP + maxY + PAD_BOT;
+      return { w: gw, h: gh, at: at, nodes: outNodes, groups: outGroups };
+    }
+
+    var root = placeContainer("");
+    if (lr && root.w + 32 > 620 && !ir.wide) return groupedArchitecture(Object.assign({}, ir, { dir: ir.dir === "RL" ? "BT" : "TB" }));
+    root.nodes.forEach(function (nd) { nd.x += 16; nd.y += 16; });
+    root.groups.forEach(function (fg) { fg.x += 16; fg.y += 16; });
+    if (ir.dir === "RL" || ir.dir === "BT") {
+      var end = (lr ? root.w : root.h) + 32;
+      root.nodes.forEach(function (n) { if (lr) n.x = end - n.x - n.w; else n.y = end - n.y - n.h; });
+      root.groups.forEach(function (fg) { if (lr) fg.x = end - fg.x - fg.w; else fg.y = end - fg.y - fg.h; });
+    }
+    root.nodes.sort(function (a, b) { return a.id < b.id ? -1 : 1; });
+    root.groups.sort(function (a, b) { return a.depth - b.depth || (a.id < b.id ? -1 : 1); });
+    return { nodes: root.nodes, edges: edgeGeom(root.nodes, ir.relations), groups: root.groups, skipped: [] };
+  }
+
   function architecture(ir) {
+    if (ir.groups && ir.groups.length) return groupedArchitecture(ir);
     /* what is extended stands over what extends it */
     var flow = (ir.relations || []).map(function (r) { return r.kind === "extends" || r.kind === "implements" || r.up ? { from: r.to, to: r.from } : r; });
     var rank = rankOf(ir.entities, flow), by = [], pos = {}, inc = {}, lr = ir.dir === "LR" || ir.dir === "RL", PER = 4, rows = [], nodes = [];
@@ -481,6 +584,13 @@
         else if (t > 1 && len) { var ux = -dy / len * t / 2, uy = dx / len * t / 2, a = [M + p[0] * s, M + p[1] * s], z = [M + q[0] * s, M + q[1] * s]; ops.push({ op: "poly", pts: [[a[0] + ux, a[1] + uy], [z[0] + ux, z[1] + uy], [z[0] - ux, z[1] - uy], [a[0] - ux, a[1] - uy]], fill: c }); }
         else ops.push({ op: "line", x: M + n(p[0]), y: M + n(p[1]), x2: M + n(q[0]), y2: M + n(q[1]), stroke: c });
       }
+      (lay.groups || []).forEach(function (g) {
+        var gc = g.depth > 0 ? "accent" : "line";
+        rect(g.x, g.y, g.w, 1, gc); rect(g.x, g.y + g.h - 1, g.w, 1, gc);
+        rect(g.x, g.y, 1, g.h, gc); rect(g.x + g.w - 1, g.y, 1, g.h, gc);
+        if (nice) rect(g.x + 1, g.y + 1, g.w - 2, (g.titleH || 26) - 2, "panel");
+        words(g.x + 10, g.y + 6, g.title, F, "text");
+      });
       (lay.frames || []).forEach(function (f) { seg([f.x, f.y], [f.x + f.w, f.y], "line", true); });
       (lay.lifelines || []).forEach(function (l) { if (nice) seg([l.x, l.y1], [l.x, l.y2], "line", true); });
       lay.edges.forEach(function (e) {
@@ -507,7 +617,7 @@
         ls.forEach(function (l) { words(nd.x + (nd.band ? 12 : 8), y, l.s, l.size || F, l.tone); y += l.lh || LH; });
       });
       (lay.words || []).forEach(function (t) { words(t.x, t.y, t.s, t.size, t.tone); });
-      lay.edges.forEach(function (e) { if (e.label) labelAt(e).forEach(function (l) { if (nice) rect(l.x - 3, l.y - 1, l.w + 6, LH, "bg"); words(l.x, l.y, l.s, F, "muted"); }); });
+      lay.edges.forEach(function (e) { if (e.label) labelAt(e, lay.groups).forEach(function (l) { if (nice) rect(l.x - 3, l.y - 1, l.w + 6, LH, "bg"); words(l.x, l.y, l.s, F, "muted"); }); });
       return ops;
     }
     var ops = draw(true), why = "";
@@ -522,18 +632,209 @@
   /* the size of everything a layout draws */
   function bounds(lay) {
     var x = 1, y = 1;
+    (lay.groups || []).forEach(function (g) { x = Math.max(x, g.x + g.w); y = Math.max(y, g.y + g.h); });
     lay.nodes.forEach(function (n) { x = Math.max(x, n.x + n.w); y = Math.max(y, n.y + n.h); if (n.cap) n.cap.lines.forEach(function (l) { x = Math.max(x, n.cap.x + textW(l.s, l.size)); }); });
-    lay.edges.forEach(function (e) { e.pts.forEach(function (p) { x = Math.max(x, p[0]); y = Math.max(y, p[1]); }); if (e.label) labelAt(e).forEach(function (l) { x = Math.max(x, l.x + l.w); y = Math.max(y, l.y + LH); }); });
+    lay.edges.forEach(function (e) { e.pts.forEach(function (p) { x = Math.max(x, p[0]); y = Math.max(y, p[1]); }); if (e.label) labelAt(e, lay.groups).forEach(function (l) { x = Math.max(x, l.x + l.w); y = Math.max(y, l.y + LH); }); });
     (lay.words || []).forEach(function (t) { x = Math.max(x, t.x + textW(t.s, t.size)); y = Math.max(y, t.y + LH); });
     (lay.lifelines || []).forEach(function (l) { y = Math.max(y, l.y2); });
     return { w: x, h: y };
   }
-  /* an arrow's words, in the middle of its longest piece */
-  function labelAt(e) {
+  /* an arrow's words, in the middle of its longest piece; shifted off any group title strip */
+  function labelAt(e, groups) {
     var best = 0, at = [e.pts[0], e.pts[1]], i, d, ls = wrap(e.label, 130, F, 3), y;
     for (i = 1; i < e.pts.length; i++) { d = Math.abs(e.pts[i][0] - e.pts[i - 1][0]) + Math.abs(e.pts[i][1] - e.pts[i - 1][1]); if (d > best) { best = d; at = [e.pts[i - 1], e.pts[i]]; } }
     y = (at[0][1] + at[1][1]) / 2 - ls.length * LH / 2;
-    return ls.map(function (l, k) { var w = Math.ceil(textW(l, F)); return { s: l, x: Math.max(2, Math.round((at[0][0] + at[1][0]) / 2 - w / 2)), y: Math.round(y + k * LH), w: w }; });
+    var out = ls.map(function (l, k) { var w = Math.ceil(textW(l, F)); return { s: l, x: Math.max(2, Math.round((at[0][0] + at[1][0]) / 2 - w / 2)), y: Math.round(y + k * LH), w: w }; });
+    if (groups && groups.length && out.length) {
+      var lx1 = Math.min.apply(null, out.map(function (l) { return l.x; }));
+      var lx2 = Math.max.apply(null, out.map(function (l) { return l.x + l.w; }));
+      var lh = out.length * LH;
+      for (var pass = 0; pass < 4; pass++) {
+        var moved = false;
+        var ly1 = out[0].y, ly2 = ly1 + lh;
+        for (i = 0; i < groups.length; i++) {
+          var g = groups[i], ty1 = g.y, ty2 = g.y + (g.titleH || 26);
+          if (lx2 > g.x - 2 && lx1 < g.x + g.w + 2 && ly2 > ty1 - 2 && ly1 < ty2 + 2) {
+            var dy = (ly1 + lh / 2 <= ty1 + (ty2 - ty1) / 2 && ty1 - lh - 4 >= 2) ? (ty1 - lh - 4 - ly1) : (ty2 + 4 - ly1);
+            out.forEach(function (l) { l.y = Math.round(l.y + dy); });
+            moved = true;
+            break;
+          }
+        }
+        if (!moved) break;
+      }
+    }
+    return out;
+  }
+
+  /* clean horizontal page cuts for tall diagrams (> edge px), never slicing a box in half */
+  function pageCuts(lay, b, edge, M, sw) {
+    var totalH = Math.ceil(b.h * sw) + 2 * M;
+    if (totalH <= edge) return [{ y0: 0, y1: b.h }];
+    var footH = 26, maxH = Math.max(80, Math.floor((edge - 2 * M - footH) / sw));
+    var boxes = lay.nodes.map(function (nd) {
+      var top = nd.cap ? Math.min(nd.y, nd.cap.y) : nd.y;
+      var bot = nd.y + nd.h;
+      return { y1: top, y2: bot };
+    });
+    var cuts = [], y0 = 0;
+    while (y0 < b.h) {
+      var lim = y0 + maxH;
+      if (lim >= b.h) { cuts.push({ y0: y0, y1: b.h }); break; }
+      var cut = lim;
+      for (var i = 0; i < boxes.length; i++) {
+        if (boxes[i].y1 < cut && boxes[i].y2 > cut) {
+          var above = Math.floor(boxes[i].y1) - 4;
+          if (above > y0 + 20) cut = Math.min(cut, above);
+        }
+      }
+      if (cut <= y0) cut = lim;
+      cuts.push({ y0: y0, y1: cut });
+      y0 = cut;
+    }
+    return cuts;
+  }
+
+  /* build one page scene for a slice [y0, y1] of a tall diagram; when total === 1 returns scene(ir, o) */
+  function pageScene(lay, b, C, edge, M, sw, slice, idx, total) {
+    var cap = (W.MeridianRender && W.MeridianRender.maxOps) || 1024;
+    var y0 = slice.y0, y1 = slice.y1, footH = total > 1 ? 26 : 0;
+    var s = sw;
+    function n(v) { return Math.round(v * s); }
+    function draw(nice) {
+      var ops = [];
+      function rect(x, y, w, h, c) {
+        var ry1 = Math.max(y0, y), ry2 = Math.min(y1, y + h);
+        if (ry2 <= ry1) return;
+        ops.push({ op: "rect", x: M + n(x), y: M + n(ry1 - y0), w: Math.max(1, n(w)), h: Math.max(1, n(ry2 - ry1)), fill: C[c] });
+      }
+      function words(x, y, t, size, tone) {
+        if (y + LH < y0 || y > y1) return;
+        ops.push({ op: "text", x: M + n(x), y: M + n(y - y0), text: String(t), size: Math.max(8, Math.round(size * s)), fill: C[tone + "t"] || C[tone || "text"] || C.text });
+      }
+      function clipSeg(p, q) {
+        var x1 = p[0], yy1 = p[1], x2 = q[0], yy2 = q[1];
+        if ((yy1 < y0 && yy2 < y0) || (yy1 > y1 && yy2 > y1)) return null;
+        if (yy1 < y0) { x1 = x1 + (x2 - x1) * (y0 - yy1) / (yy2 - yy1); yy1 = y0; }
+        else if (yy1 > y1) { x1 = x1 + (x2 - x1) * (y1 - yy1) / (yy2 - yy1); yy1 = y1; }
+        if (yy2 < y0) { x2 = x1 + (x2 - x1) * (y0 - yy1) / (yy2 - yy1); yy2 = y0; }
+        else if (yy2 > y1) { x2 = x1 + (x2 - x1) * (y1 - yy1) / (yy2 - yy1); yy2 = y1; }
+        return [[x1, yy1 - y0], [x2, yy2 - y0]];
+      }
+      function seg(p, q, tone, dash, thick) {
+        var cl = clipSeg(p, q); if (!cl) return;
+        var a0 = cl[0], b0 = cl[1], c = C[tone], dx = b0[0] - a0[0], dy = b0[1] - a0[1], len = Math.sqrt(dx * dx + dy * dy), i, k;
+        if (dash && nice && len > 12) { k = Math.min(40, Math.floor(len / 9)); for (i = 0; i < k; i++) seg([p[0] + (q[0] - p[0]) * i / k, p[1] + (q[1] - p[1]) * i / k], [p[0] + (q[0] - p[0]) * (i + 0.6) / k, p[1] + (q[1] - p[1]) * (i + 0.6) / k], tone, false, thick); return; }
+        var t = Math.max(1, Math.round((thick || 1) * s));
+        if (t > 1 && (Math.abs(dx) < 1 || Math.abs(dy) < 1)) ops.push({ op: "rect", x: M + n(Math.min(a0[0], b0[0])) - (Math.abs(dx) < 1 ? t >> 1 : 0), y: M + n(Math.min(a0[1], b0[1])) - (Math.abs(dy) < 1 ? t >> 1 : 0), w: Math.max(t, n(Math.abs(dx))), h: Math.max(t, n(Math.abs(dy))), fill: c });
+        else if (t > 1 && len) { var ux = -dy / len * t / 2, uy = dx / len * t / 2, a = [M + a0[0] * s, M + a0[1] * s], z = [M + b0[0] * s, M + b0[1] * s]; ops.push({ op: "poly", pts: [[a[0] + ux, a[1] + uy], [z[0] + ux, z[1] + uy], [z[0] - ux, z[1] - uy], [a[0] - ux, a[1] - uy]], fill: c }); }
+        else ops.push({ op: "line", x: M + n(a0[0]), y: M + n(a0[1]), x2: M + n(b0[0]), y2: M + n(b0[1]), stroke: c });
+      }
+      (lay.groups || []).forEach(function (g) {
+        if (g.y + g.h < y0 || g.y > y1) return;
+        var gc = g.depth > 0 ? "accent" : "line";
+        if (g.y >= y0 && g.y <= y1) rect(g.x, g.y, g.w, 1, gc);
+        if (g.y + g.h - 1 >= y0 && g.y + g.h - 1 <= y1) rect(g.x, g.y + g.h - 1, g.w, 1, gc);
+        rect(g.x, g.y, 1, g.h, gc); rect(g.x + g.w - 1, g.y, 1, g.h, gc);
+        if (g.y >= y0 && g.y <= y1) {
+          if (nice) rect(g.x + 1, g.y + 1, g.w - 2, (g.titleH || 26) - 2, "panel");
+          words(g.x + 10, g.y + 6, g.title, F, "text");
+        }
+      });
+      (lay.frames || []).forEach(function (f) { seg([f.x, f.y], [f.x + f.w, f.y], "line", true); });
+      (lay.lifelines || []).forEach(function (l) { if (nice) seg([l.x, l.y1], [l.x, l.y2], "line", true); });
+      lay.edges.forEach(function (e) {
+        var tone = edgeTone(e), i;
+        for (i = 1; i < e.pts.length; i++) seg(e.pts[i - 1], e.pts[i], tone, e.dash, e.state === "win" || e.state === "running" ? 2 : 1);
+        if (nice && !e.plain) (e.both ? [e.pts, e.pts.slice().reverse()] : [e.pts]).forEach(function (q) {
+          var tip = q[q.length - 1];
+          if (tip[1] < y0 || tip[1] > y1) return;
+          ops.push({ op: "poly", pts: head(q).map(function (p) { return [M + p[0] * s, M + (p[1] - y0) * s]; }), fill: C[tone] });
+        });
+      });
+      (lay.notes || []).forEach(function (t) { if (t.y + t.h < y0 || t.y > y1) return; if (nice) rect(t.x, t.y, t.w, t.h, "line"); rect(t.x + 1, t.y + 1, t.w - 2, t.h - 2, "panel"); });
+      lay.nodes.forEach(function (nd) {
+        if (nd.y + nd.h < y0 || nd.y > y1) return;
+        var tone = toneOf(nd.state);
+        if (nd.bar) {
+          rect(nd.x, nd.y, nd.w, nd.h, tone || "accent");
+          var cy = nd.cap.y; nd.cap.lines.forEach(function (l) { words(nd.cap.x, cy, l.s, l.size, l.tone); cy += LH; });
+          return;
+        }
+        if (nd.shape === "dot") { ops.push({ op: "disc", x: M + n(nd.x + nd.w / 2), y: M + n(nd.y + nd.h / 2 - y0), r: n(nd.h / 2), fill: C.accent }); return; }
+        if (nice) { var bc = nd.off ? "line" : tone && nd.band ? tone : nd.band ? "line" : "accent"; rect(nd.x, nd.y, nd.w, nd.h, bc); rect(nd.x + 1, nd.y + 1, nd.w - 2, nd.h - 2, "panel"); }
+        else rect(nd.x, nd.y, nd.w, nd.h, "panel");
+        if (nice && nd.band && tone) rect(nd.x, nd.y, 4, nd.h, tone);
+        if (nd.meter) { rect(nd.x + nd.meter.x, nd.y + nd.meter.y, nd.meter.w, 4, "line"); if (nd.meter.part > 0) rect(nd.x + nd.meter.x, nd.y + nd.meter.y, nd.meter.w * nd.meter.part, 4, tone || "accent"); }
+        if (nice && nd.tag) rect(nd.tag.x, nd.tag.y, nd.tag.w, nd.tag.h, "line");
+        if (nd.tag) words(nd.tag.x + 7, nd.tag.y + 3, nd.tag.s, F, "text");
+        var ls = nd.lines, tall = ls.reduce(function (m, l) { return m + (l.lh || LH); }, 0), y = nd.y + (nd.band ? 7 : Math.max(4, (nd.h - tall) / 2)) + 1;
+        ls.forEach(function (l) { words(nd.x + (nd.band ? 12 : 8), y, l.s, l.size || F, l.tone); y += l.lh || LH; });
+      });
+      (lay.words || []).forEach(function (t) { words(t.x, t.y, t.s, t.size, t.tone); });
+      lay.edges.forEach(function (e) { if (e.label) labelAt(e, lay.groups).forEach(function (l) { if (l.y + LH < y0 || l.y > y1) return; if (nice) rect(l.x - 3, l.y - 1, l.w + 6, LH, "bg"); words(l.x, l.y, l.s, F, "muted"); }); });
+      if (total > 1) {
+        var pw = Math.min(edge, Math.ceil(b.w * s) + 2 * M);
+        var ph = Math.min(edge, Math.ceil((y1 - y0) * s) + 2 * M + footH);
+        var label = (idx + 1) + " of " + total;
+        ops.push({ op: "text", x: Math.max(M, pw - M - Math.ceil(textW(label, F) * Math.max(1, s))), y: ph - footH + 6, text: label, size: Math.max(11, Math.round(F * Math.min(1.5, s))), fill: C.muted });
+      }
+      return ops;
+    }
+    var ops = draw(true), why = "";
+    if (ops.length > cap) ops = draw(false);
+    if (ops.length > cap) {
+      var names = [];
+      ops.slice(cap).forEach(function (q) { var nm = String((q && q.op) || "unnamed"); if (names.indexOf(nm) < 0) names.push(nm); });
+      why = "Cut to " + cap + " marks. Not drawn: " + names.join(", ") + ".";
+    }
+    var wPx = Math.min(edge, Math.ceil(b.w * s) + 2 * M);
+    var hPx = Math.min(edge, Math.ceil((y1 - y0) * s) + 2 * M + footH);
+    return { page: idx + 1, total: total, y0: y0, y1: y1, why: why, scene: { w: wPx, h: hPx, scale: s, bg: C.bg, ops: ops } };
+  }
+
+  /* multi-page scenes for tall diagrams (> 2048 px): 1 page when it fits, clean cuts between boxes when tall */
+  function scenes(ir, o) {
+    var lay = layout(ir);
+    if (!lay) { var bad = check(ir); return { ok: false, why: bad.errors.map(function (e) { return e.message; }).join(" "), layout: null, pages: [] }; }
+    if (!lay.nodes.length) return { ok: false, why: "Nothing had the times or the place a picture needs.", layout: lay, pages: [] };
+    var b = bounds(lay), C = inks(), M = 10, edge = (W.MeridianRender && W.MeridianRender.maxEdge) || 2048;
+    var sw = Math.min(Math.max(1, Number(o && o.scale) || 1), (edge - 2 * M) / b.w);
+    var cuts = pageCuts(lay, b, edge, M, sw);
+    if (cuts.length === 1) {
+      var one = scene(ir, o);
+      return { ok: true, layout: lay, themed: !!C.page, cuts: cuts, pages: [{ page: 1, total: 1, y0: 0, y1: b.h, why: one.why, scene: one.scene }] };
+    }
+    var pages = cuts.map(function (sl, i) { return pageScene(lay, b, C, edge, M, sw, sl, i, cuts.length); });
+    return { ok: true, layout: lay, themed: !!C.page, cuts: cuts, pages: pages };
+  }
+
+  /* paint one page at a time so peak memory stays inside MeridianRender's 96 MB budget */
+  function paintPages(ir, o, onPage) {
+    var R = W.MeridianRender;
+    if (!R || typeof R.render !== "function") return { ok: false, why: "The media painter is not on this page." };
+    var lay = layout(ir);
+    if (!lay) { var bad = check(ir); return { ok: false, why: bad.errors.map(function (e) { return e.message; }).join(" "), layout: null }; }
+    if (!lay.nodes.length) return { ok: false, why: "Nothing had the times or the place a picture needs.", layout: lay };
+    var b = bounds(lay), C = inks(), M = 10, edge = (R && R.maxEdge) || 2048;
+    var sw = Math.min(Math.max(1, Number(o && o.scale) || 1), (edge - 2 * M) / b.w);
+    var cuts = pageCuts(lay, b, edge, M, sw);
+    var out = [], i;
+    for (i = 0; i < cuts.length; i++) {
+      var pg = cuts.length === 1 ? { page: 1, total: 1, y0: 0, y1: b.h, scene: scene(ir, o).scene } : pageScene(lay, b, C, edge, M, sw, cuts[i], i, cuts.length);
+      var pic = R.render(pg.scene);
+      if (!pic || !pic.ok) return { ok: false, why: (pic && pic.why) || "The picture could not be drawn.", page: i + 1, total: cuts.length, layout: lay };
+      pic.page = pg.page; pic.total = pg.total; pic.y0 = pg.y0; pic.y1 = pg.y1;
+      pic.note = (pic.note || "") + (C.page ? " Colours are the theme's." : " Colours are the theme's fallbacks; the page uses the theme.");
+      if (pic.svg) pic.svg = pic.svg.replace("<svg ", '<svg font-family="JetBrains Mono, Roboto Mono, ui-monospace, monospace" ');
+      if (typeof onPage === "function") {
+        var keep = onPage(pic, i, cuts.length);
+        if (keep === false) break;
+      } else {
+        out.push(pic);
+      }
+    }
+    return { ok: true, total: cuts.length, cuts: cuts, layout: lay, pages: out };
   }
   /* the arrow's head at the end of its last piece */
   function head(pts) {
@@ -948,6 +1249,7 @@
   /* every line of the diagram in one drawing under the boxes */
   function edgesHtml(lay, b) {
     var h = "";
+    (lay.groups || []).forEach(function (g) { h += '<rect class="mdg-grp' + (g.depth > 0 ? " d1" : "") + '" x="' + d1(g.x) + '" y="' + d1(g.y) + '" width="' + d1(g.w) + '" height="' + d1(g.h) + '" rx="8"/>'; });
     (lay.frames || []).forEach(function (f) { h += '<path class="mdg-life" d="M' + d1(f.x) + " " + d1(f.y) + "H" + d1(f.x + f.w) + '"/>'; });
     (lay.lifelines || []).forEach(function (l) { h += '<path class="mdg-life" d="M' + d1(l.x) + " " + d1(l.y1) + "V" + d1(l.y2) + '"/>'; });
     lay.edges.forEach(function (e) {
@@ -956,7 +1258,8 @@
     });
     (lay.notes || []).forEach(function (t) { h += '<rect class="mdg-nb" x="' + d1(t.x) + '" y="' + d1(t.y) + '" width="' + d1(t.w) + '" height="' + d1(t.h) + '" rx="4"/>'; });
     h = '<svg class="mdg-es" aria-hidden="true" width="' + Math.ceil(b.w + 8) + '" height="' + Math.ceil(b.h + 8) + '">' + h + "</svg>";
-    lay.edges.forEach(function (e) { if (e.label) labelAt(e).forEach(function (l) { h += '<span class="mdg-w bg" style="left:' + (l.x - 3) + "px;top:" + l.y + 'px">' + esc(l.s) + "</span>"; }); });
+    (lay.groups || []).forEach(function (g) { h += '<span class="mdg-grpt" style="left:' + d1(g.x + 8) + "px;top:" + d1(g.y + 4) + 'px">' + esc(g.title) + "</span>"; });
+    lay.edges.forEach(function (e) { if (e.label) labelAt(e, lay.groups).forEach(function (l) { h += '<span class="mdg-w bg" style="left:' + (l.x - 3) + "px;top:" + l.y + 'px">' + esc(l.s) + "</span>"; }); });
     (lay.words || []).forEach(function (t) { h += '<span class="mdg-w' + (t.tone === "accent" ? " t-accent" : "") + (t.on ? "" : " bg2") + '" style="left:' + t.x + "px;top:" + t.y + 'px">' + esc(t.s) + "</span>"; });
     /* the family's one light runs down a path while the work is on it */
     lay.edges.forEach(function (e) {
@@ -1060,10 +1363,20 @@
     if (!W.MeridianShareOut || typeof W.MeridianShareOut.file !== "function") return "Sharing works in the app, through Android's share sheet.";
     var name = String((ir && ir.title) || "diagram").slice(0, 60);   /* ShareOut makes it a plain file name */
     if (as === "text") { var t = text(ir); return t ? String(W.MeridianShareOut.text(name, t)) : "Nothing to share."; }
-    var pic = paint(ir, { scale: 2 });
-    if (!pic || !pic.ok || !pic.png) return (pic && pic.why) || "The picture could not be drawn.";
-    if (as === "svg") return pic.svg ? String(W.MeridianShareOut.file(name + ".svg", "image/svg+xml", b64(pic.svg))) : "This diagram has no SVG.";
-    return String(W.MeridianShareOut.file(name + ".png", "image/png", String(pic.png).replace(/^data:[^,]*,/, "")));
+    var last = "ok", sent = 0;
+    var r = paintPages(ir, { scale: 2 }, function (pic, idx, total) {
+      var suffix = total > 1 ? " (" + (idx + 1) + " of " + total + ")" : "";
+      if (as === "svg") {
+        if (!pic.svg) { last = "This diagram has no SVG."; return false; }
+        last = String(W.MeridianShareOut.file(name + suffix + ".svg", "image/svg+xml", b64(pic.svg)));
+      } else {
+        if (!pic.png) { last = "The picture could not be drawn."; return false; }
+        last = String(W.MeridianShareOut.file(name + suffix + ".png", "image/png", String(pic.png).replace(/^data:[^,]*,/, "")));
+      }
+      sent++;
+    });
+    if (!r || !r.ok) return (r && r.why) || "The picture could not be drawn.";
+    return sent ? last : "The picture could not be drawn.";
   }
   function copyText(t) {
     var P = W.MeridianPhone, N = W.NC;
@@ -1097,6 +1410,8 @@
     + ".mdg-note{margin:0;color:var(--dg-muted);font-size:12.5px;flex:none;overflow-wrap:anywhere}.mdg-note p{margin:4px 0}details.mdg-note{max-height:28vh;overflow:auto}.mdg-note summary{min-height:28px;line-height:28px}"
     + ".mdg-view{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;border:1px solid var(--dg-line);border-radius:min(var(--dg-r),14px)}"
     + ".mdg-world{position:absolute;left:0;top:0;transform-origin:0 0}.mdg-world.glide{transition:transform .28s ease-out}.mdg-es{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}"
+    + ".mdg-grp{fill:color-mix(in srgb,var(--dg-panel) 55%,transparent);stroke:var(--dg-line);stroke-width:1.4;stroke-dasharray:6 3}.mdg-grp.d1{fill:color-mix(in srgb,var(--dg-accent) 7%,var(--dg-panel));stroke:color-mix(in srgb,var(--dg-accent) 55%,var(--dg-line))}"
+    + ".mdg-grpt{position:absolute;font-size:11.5px;font-weight:700;line-height:18px;color:var(--dg-text);padding:1px 6px;border-radius:4px;background:var(--dg-panel);border:1px solid var(--dg-line);pointer-events:none;white-space:nowrap}"
     + ".mdg-e{fill:none;stroke-width:1.4}.mdg-e.dash,.mdg-life{stroke-dasharray:6 4}.mdg-life{stroke:var(--dg-line);fill:none}"
     + "#mdg .mdg-e.e-accent,.mdg-e.e-accent{stroke:var(--dg-accent)}.mdg-e.e-ok{stroke:var(--dg-ok);stroke-width:2.6}.mdg-e.e-bad{stroke:var(--dg-bad)}.mdg-e.e-line{stroke:var(--dg-line)}.mdg-e.s-running{stroke-width:2.6}"
     + ".mdg-h{stroke:none}.mdg-h.e-accent{fill:var(--dg-accent)}.mdg-h.e-ok{fill:var(--dg-ok)}.mdg-h.e-bad{fill:var(--dg-bad)}.mdg-h.e-line{fill:var(--dg-line)}"
@@ -1322,6 +1637,6 @@
     return { title: ir.title, kind: ir.kind, boxes: layout(ir).nodes.length, text: text(ir), mermaid: mermaid(ir), shown: shown_ };
   });
 
-  W.MeridianDiagram = { check: check, layout: layout, scene: scene, paint: paint, fromSources: fromSources, fromMap: fromMap, fromClasses: fromClasses, classesFromMap: classesFromMap, fromRun: fromRun, fromText: fromText, fromLadder: fromLadder, fromWork: fromWork, importSpec: importSpec, html: html, open: open, share: share,
+  W.MeridianDiagram = { check: check, layout: layout, scene: scene, scenes: scenes, paint: paint, paintPages: paintPages, fromSources: fromSources, fromMap: fromMap, fromClasses: fromClasses, classesFromMap: classesFromMap, fromRun: fromRun, fromText: fromText, fromLadder: fromLadder, fromWork: fromWork, importSpec: importSpec, html: html, open: open, share: share,
     text: text, inline: inline, mermaid: mermaid, took: took, style: style, isOpen: function () { return !!shown; }, back: function () { return shown ? shown.back() : false; }, close: function () { if (shown) shown.close(); } };
 })(typeof window === "undefined" ? globalThis : window);
