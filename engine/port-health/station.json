@@ -13,5 +13,8 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "sh health.sh PORT...: one raw line per port; PortHealth.read judges them with Router.health."
+ "manual": "sh health.sh PORT...: one raw line per port; PortHealth.read judges them with Router.health.",
+ "test_with": [
+  "kernel/test-tools"
+ ]
 }

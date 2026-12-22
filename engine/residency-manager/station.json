@@ -23,5 +23,8 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Which world is kept always, started on demand or left to the owner, and when an idle one sleeps."
+ "manual": "Which world is kept always, started on demand or left to the owner, and when an idle one sleeps.",
+ "test_with": [
+  "kernel/test-tools"
+ ]
 }

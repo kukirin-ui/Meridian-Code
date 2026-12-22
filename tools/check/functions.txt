@@ -4518,7 +4518,9 @@ self-test know.find
 self-test know.open
 self-test library.find
 self-test media.colour
+self-test media.diagram
 self-test media.disc
+self-test media.make
 self-test media.open
 self-test nullcloud.open
 self-test nullcloud.read

@@ -17,5 +17,8 @@
   "runs": "on-demand",
   "every_min": 0,
   "repair": "",
-  "manual": "what Android and Termux give: files."
+  "manual": "what Android and Termux give: files.",
+  "test_with": [
+    "kernel/test-tools"
+  ]
 }

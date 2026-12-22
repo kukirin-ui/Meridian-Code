@@ -148,10 +148,25 @@
     "run.job": [{ kind: "route", req: { job: "chat" } }, function (r) { var o = r.output; return o && typeof o.ok === "boolean" && !/Core is needed|did not take/.test(o.err) ? "" : "Core's work service did not answer: " + (o && o.err || r.why); }],
     "run.code": [{ lang: "python", files: [{ path: "main.py", text: "print(2 + 2)\n" }], cmd: "python3 main.py", expect: "4\n" }, function (r) { return r.verdict === "pass" ? "" : (r.output && r.output.why || r.why || "the Sandbox did not print 4"); }],
     "repair.diagnose": [{ error: "NameError: name 'totl' is not defined" }, function (r) { return r.output && typeof r.output.summary === "string" && r.output.summary ? "" : "it gave no summary"; }],
+    /* benchmark: nothing is learned from it; the template finds the wrong name, so no model is asked */
+    "repair.fix": [{ files: [{ path: "main.py", text: "total = 4\nprint(totl)\n" }], run: { cmd: "python3 main.py" }, lang: "python", expect: "4\n", benchmark: true }, function (r) { return r.verdict === "pass" && r.output && /print\(total\)/.test(((r.output.files || [])[0] || {}).text) ? "" : r.output && r.output.why || r.why || "it did not repair one misspelt name"; }],
+    "models.serve": [{ port: 1 }, function (r) { return r.verdict === "fail" && /no model server/.test(r.why || r.output && r.output.why) ? "" : "it did not refuse a port that is no model port"; }],
+    "media.make": [{ task: "a blue disc", model: false, scene: { w: 48, h: 48, bg: [12, 12, 14], ops: [{ op: "disc", x: 24, y: 24, r: 14, fill: [50, 100, 220] }] } }, function (r) { return r.verdict === "passed" && r.output && r.output.png ? "" : r.output && (r.output.why || r.output.evidence) || r.why || "it painted nothing"; }],
+    "media.diagram": [{ title: "Self-Test", work: [{ line: "Read the file" }, { line: "Run the check" }, { line: "The check passed" }] }, function (r) { return r.output && r.output.boxes >= 3 && /Run the check/.test(r.output.text) && r.output.shown === false ? "" : "three lines of work gave no diagram of three boxes"; }],
+    "research.read": [{ file: { name: "selftest.html", text: "<!doctype html><title>Palagruza</title><script>var hidden = 1;</script><p>The lighthouse was built in 1875.</p>" } }, function (r) { return r.verdict === "read" && r.output && r.output.title === "Palagruza" && /built in 1875/.test(r.output.text) && !/hidden/.test(r.output.text) ? "" : "a given page was not read as clean text"; }],
     "phone.read": [{ what: "memory" }, function (r) { return r.verdict === "read" ? "" : r.output && r.output.text || "no reading"; }],
     "phone.do": [{ do: "list" }, says],
     "assurance.health": [{}, function (r) { return r.verdict && r.verdict !== "unreadable" ? says(r) : r.output && r.output.text || "no answer"; }],
     "assurance.selftest": [{ do: "state" }, function (r) { return r.verdict === "running" ? "" : "Self-Test runs now, but the answer is \"" + r.verdict + "\""; }]
+  };
+  /* asks with no harmless question, and why; every other ask of the table has one above (selftestasktest.js compares them) */
+  var UNASKED = {
+    "knowledge.outcome": "it always writes what it is told into the library's learning",
+    "knowledge.keep": "it always stores a card",
+    "models.outcome": "it always writes a verdict about a model",
+    "build.project": "it changes a project folder; Self-Test's part Coder does it with a project of its own and removes it",
+    "build.program": "it writes a whole program with a model, which takes many minutes",
+    "lab.case": "it always opens a case in the owner's list; Self-Test's part Labs runs the Lab's own self-check"
   };
   function answered() { return Object.keys(E.ASKS).filter(function (k) { var p = k.split("."); return E.has(p[0], p[1]); }); }
   var QA = W.MeridianPage ? W.MeridianPage.need("shell.qa") : null;   /* Core has no page hook: Core asks the others */
@@ -159,7 +174,7 @@
     QA.add("engine.list", function () { return { ok: true, said: "here: " + answered().join(" ") + " | all: " + Object.keys(E.ASKS).join(" ") }; });
     QA.add("engine.ask", function (k) {
       if (!Object.prototype.hasOwnProperty.call(E.ASKS, k)) return { ok: true, said: k + " is not in this build" };
-      var p = PROBES[k], n = k.split("."); if (!p) return { ok: false, said: "Self-Test has no harmless question for " + k };
+      var p = PROBES[k], n = k.split("."); if (!p) return { ok: false, said: "Self-Test has no harmless question for " + k + (UNASKED[k] ? ": " + UNASKED[k] : "") };
       return E.ask(n[0], n[1], p[0], { from: "selftest", seconds: Math.min(60, E.ASKS[k][2]) }).then(function (r) {
         var bad = r.state === "refused" ? "this page has no such engine" : p[1](r);
         if (bad && k === "run.code" && !r.verdict) return { blocked: true, said: "the Sandbox could not run it: " + bad + ". To unblock: open Termux once and allow Meridian to run commands in it." };
@@ -167,5 +182,5 @@
       });
     }, { maxMs: 65000 });
   }
-  W.MeridianSelfTest = { probes: PROBES, answered: answered, _follow: follow };
+  W.MeridianSelfTest = { probes: PROBES, unasked: UNASKED, answered: answered, _follow: follow };
 })(typeof window !== "undefined" ? window : globalThis);

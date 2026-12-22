@@ -29,6 +29,7 @@
  "repair": "",
  "manual": "One measurement: start the preset as the port does, one fixed prompt, llama-server's own timings, the real RAM, the heat; the server it started is stopped.",
  "test_with": [
-  "library/test-db"
+  "library/test-db",
+  "kernel/test-tools"
  ]
 }

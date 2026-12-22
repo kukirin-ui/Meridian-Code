@@ -22,13 +22,14 @@ import meridian.library.mind.Mind;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import meridian.kernel.testtools.Programs;
 
 /** One measurement for real: bench.sh in sh, start-port's real start.sh, a stand-in llama-server; the result into Mind. */
 public final class BenchTest {
     Path home, fake; int port;
 
     @Before public void setUp() throws Exception {
-        assumeTrue(new File("/usr/bin/python3").canExecute() && new File("/usr/bin/curl").canExecute() && new File("/usr/bin/pgrep").canExecute() && new File("/usr/bin/setsid").canExecute());
+        assumeTrue(Programs.has("python3", "curl", "pgrep", "setsid"));
         home = Files.createTempDirectory("benchhome"); fake = Files.createDirectories(home.resolve("fake"));
         port = 20000 + (int) (Math.random() * 20000);
         Files.writeString(home.resolve("model.gguf"), "GGUF general.architecture llama");
@@ -47,7 +48,7 @@ public final class BenchTest {
         Path f = home.resolve("candidate.env"); Files.writeString(f, p.text());
         ProcessBuilder b = new ProcessBuilder("sh", "-c", Bench.command(f.toString())).redirectErrorStream(true);
         b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_ENGINE", Paths.get("..").toAbsolutePath().normalize().toString());
-        Process pr = b.start(); String out = new String(pr.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        Process pr = Programs.quiet(b, home).start(); String out = new String(pr.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertTrue(pr.waitFor(90, TimeUnit.SECONDS)); return out;
     }
     static Fit.Result fit(long avail) {

@@ -14,13 +14,14 @@ import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import meridian.kernel.testtools.Programs;
 
 /** script/start.sh run for real in sh, against a stand-in llama-server (src/test/resources), and the presets it reads. */
 public final class StartPortTest {
     Path home, ports, fake; int port;
 
     @Before public void setUp() throws Exception {
-        assumeTrue("needs python3, curl, pgrep, setsid", new File("/usr/bin/python3").canExecute() && new File("/usr/bin/curl").canExecute() && new File("/usr/bin/pgrep").canExecute() && new File("/usr/bin/setsid").canExecute());
+        assumeTrue("needs python3, curl, pgrep, setsid", Programs.has("python3", "curl", "pgrep", "setsid"));
         home = Files.createTempDirectory("porthome"); ports = Files.createDirectories(home.resolve(".meridian/ports")); fake = Files.createDirectories(home.resolve("fake"));
         port = 20000 + (int) (Math.random() * 20000);
         model("model.gguf"); build(port);
@@ -46,7 +47,7 @@ public final class StartPortTest {
         Path f = home.resolve("preset.env"); Files.writeString(f, preset);
         ProcessBuilder b = new ProcessBuilder("sh", Paths.get("script/start.sh").toAbsolutePath().toString(), f.toString()).redirectErrorStream(true);
         b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_ENGINE", Paths.get("..").toAbsolutePath().normalize().toString());
-        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        Process p = Programs.quiet(b, home).start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertTrue(p.waitFor(60, TimeUnit.SECONDS));
         Run r = new Run(); r.out = out; r.code = p.exitValue(); return r;
     }
@@ -82,7 +83,7 @@ public final class StartPortTest {
         Files.writeString(home.resolve("p.env"), litertPreset(port, "q.litertlm", "--backends auto"));
         pb.environment().put("HOME", home.toString()); pb.environment().put("MERIDIAN_ENGINE", Paths.get("..").toAbsolutePath().normalize().toString());
         pb.environment().put("FAKE_LOG", log.toString()); pb.environment().put("FAKE_FAIL", "npu");
-        Process pr = pb.start(); String out = new String(pr.getInputStream().readAllBytes(), StandardCharsets.UTF_8); assertTrue(pr.waitFor(60, TimeUnit.SECONDS));
+        Process pr = Programs.quiet(pb, home).start(); String out = new String(pr.getInputStream().readAllBytes(), StandardCharsets.UTF_8); assertTrue(pr.waitFor(60, TimeUnit.SECONDS));
         String[] lines = out.trim().split("\n");
         assertEquals(out, 0, pr.exitValue()); assertEquals(out, "READY " + port + " 2048", lines[lines.length - 1]);
         assertTrue("the NPU refused, the GPU loaded it: " + out, out.contains("BACKEND gpu"));
@@ -102,10 +103,10 @@ public final class StartPortTest {
         assertTrue(bad, bad.contains("invalid_request_error"));
         // the same preset again is UP (found by its own name, litert-server); another backend order is a new start
         Files.writeString(home.resolve("p.env"), litertPreset(port, "q.litertlm", "--backends auto"));
-        Process again = pb.start(); String o2 = new String(again.getInputStream().readAllBytes(), StandardCharsets.UTF_8); again.waitFor(60, TimeUnit.SECONDS);
+        Process again = Programs.quiet(pb, home).start(); String o2 = new String(again.getInputStream().readAllBytes(), StandardCharsets.UTF_8); again.waitFor(60, TimeUnit.SECONDS);
         assertEquals(o2, "UP " + port, o2.trim().substring(o2.trim().lastIndexOf('\n') + 1));
         Files.writeString(home.resolve("p.env"), litertPreset(port, "q.litertlm", "--backends cpu"));
-        Process third = pb.start(); String o3 = new String(third.getInputStream().readAllBytes(), StandardCharsets.UTF_8); third.waitFor(60, TimeUnit.SECONDS);
+        Process third = Programs.quiet(pb, home).start(); String o3 = new String(third.getInputStream().readAllBytes(), StandardCharsets.UTF_8); third.waitFor(60, TimeUnit.SECONDS);
         assertTrue(o3, o3.contains("BACKEND cpu") && o3.trim().endsWith("READY " + port + " 2048"));
     }
 
@@ -117,7 +118,7 @@ public final class StartPortTest {
         Path f = home.resolve("preset.env"); Files.writeString(f, litertPreset(port, "q.litertlm", "--backends npu,gpu"));
         ProcessBuilder b = new ProcessBuilder("sh", Paths.get("script/start.sh").toAbsolutePath().toString(), f.toString()).redirectErrorStream(true);
         b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_ENGINE", Paths.get("..").toAbsolutePath().normalize().toString()); b.environment().put("FAKE_FAIL", "gpu");
-        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8); assertTrue(p.waitFor(60, TimeUnit.SECONDS));
+        Process p = Programs.quiet(b, home).start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8); assertTrue(p.waitFor(60, TimeUnit.SECONDS));
         assertTrue("no dispatch library: the NPU is not tried; the GPU refused; nothing else was asked for: " + out, out.contains("NOBACKEND npu no dispatch library") && out.contains("NOBACKEND gpu") && out.contains("FAILED no backend loaded the model"));
         assertEquals(out, 1, p.exitValue());
         assertEquals("a .gguf is not a LiteRT-LM model", "BADPRESET MODEL", start(litertPreset(port, "model.gguf", "--backends gpu")).last());
@@ -169,7 +170,7 @@ public final class StartPortTest {
         b.environment().put("HOME", home.toString());
         b.environment().put("PATH", global + ":" + System.getenv("PATH"));
         b.environment().put("MERIDIAN_ENGINE", Paths.get("..").toAbsolutePath().normalize().toString());
-        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        Process p = Programs.quiet(b, home).start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertTrue(p.waitFor(60, TimeUnit.SECONDS));
         assertEquals(out, 0, p.exitValue());
         assertTrue(out, out.contains("READY " + port));
@@ -254,7 +255,7 @@ public final class StartPortTest {
             Path f = home.resolve("ask.env"); Files.writeString(f, preset(port, "model.gguf", c[0], "gpu"));
             ProcessBuilder b = new ProcessBuilder("sh", Paths.get("script/start.sh").toAbsolutePath().toString(), f.toString(), "same").redirectErrorStream(true);
             b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_ENGINE", Paths.get("..").toAbsolutePath().normalize().toString());
-            Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8); assertTrue(p.waitFor(20, TimeUnit.SECONDS));
+            Process p = Programs.quiet(b, home).start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8); assertTrue(p.waitFor(20, TimeUnit.SECONDS));
             assertTrue(out, out.trim().endsWith(c[1]));
         }
         assertEquals("nothing was started", starts, Files.readAllLines(fake.resolve("args")).size());

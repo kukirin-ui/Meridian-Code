@@ -14,6 +14,7 @@ proof                              built     -
 rhythm                             built     -
 rust                               built     -
 tasks                              built     -
+test-tools                         built     -
 text                               built     -
 trust                              built     -
 unify                              built     kernel/rust

@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import meridian.kernel.testtools.Programs;
 
 /**
  * An idle server goes to sleep after its minutes: engine/start-port's start.sh run for real with its stand-in
@@ -22,7 +23,7 @@ public final class SleepTest {
     Path home, dir, fake; int port;
 
     @Before public void setUp() throws Exception {
-        for (String x : List.of("python3", "curl", "pgrep", "setsid")) assumeTrue("needs " + x, new File("/usr/bin/" + x).canExecute());
+        assumeTrue("needs python3, curl, pgrep, setsid", Programs.has("python3", "curl", "pgrep", "setsid"));
         home = Files.createTempDirectory("sleephome"); fake = Files.createDirectories(home.resolve("fake")); port = 20000 + (int) (Math.random() * 20000);
         dir = Files.createDirectories(home.resolve(".meridian/ports/" + port));
         Path bin = Files.createDirectories(dir.resolve("bin")).resolve("llama-server");
@@ -38,7 +39,7 @@ public final class SleepTest {
         Files.writeString(dir.resolve("idle"), idle + "\n");
         ProcessBuilder b = new ProcessBuilder("sh", Paths.get("../start-port/script/start.sh").toAbsolutePath().toString(), dir.resolve("preset.env").toString()).redirectErrorStream(true);
         b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_ENGINE", Paths.get("..").toAbsolutePath().normalize().toString()); b.environment().put("MERIDIAN_WATCH_S", "1");
-        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        Process p = Programs.quiet(b, home).start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertTrue(p.waitFor(25, TimeUnit.SECONDS)); assertTrue(out, out.trim().endsWith("READY " + port + " 4096"));
     }
     boolean up() throws Exception { Process p = new ProcessBuilder("curl", "-s", "-m", "2", "http://127.0.0.1:" + port + "/health").start(); String o = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8); p.waitFor(); return o.contains("ok"); }

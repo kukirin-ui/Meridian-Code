@@ -1752,6 +1752,20 @@
    "probe": ""
   },
   {
+   "id": "kernel/test-tools",
+   "name": "Test tools",
+   "kind": "rule",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "For the JVM tests of stations that run real scripts: finds programs on PATH, so a test runs on a Linux machine and in Termux alike, and keeps the phone's own Termux:API out of it. Never packed in an app.",
+   "depends": [],
+   "category": "board",
+   "probe": ""
+  },
+  {
    "id": "kernel/text",
    "name": "Text",
    "kind": "converter",

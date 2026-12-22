@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 import org.junit.Test;
+import meridian.kernel.testtools.Programs;
 
 /** The old Chat shell's file calls, run in bash with a temporary HOME. */
 public final class HomeFilesTest {
@@ -28,7 +29,7 @@ public final class HomeFilesTest {
     }
 
     @Test public void writeListReadAndMakeInBash() throws Exception {
-        assumeTrue(new File("/bin/bash").canExecute());
+        assumeTrue(Programs.has("bash"));
         Path home = Files.createTempDirectory("fhome");
         assertEquals("0", bash(HomeFiles.makeDir(HomeFiles.path("$HOME/d/e")), home)[1]);
         String text = "line 'one'\n$HOME \"two\" šđč\n";

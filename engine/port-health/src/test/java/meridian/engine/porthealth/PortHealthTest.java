@@ -14,13 +14,14 @@ import meridian.engine.router.Router;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import meridian.kernel.testtools.Programs;
 
 /** stop.sh and health.sh run for real in sh against stand-in llama-servers (start-port's test stand-in). */
 public final class PortHealthTest {
     Path home, fake, bin; int a, b;
 
     @Before public void setUp() throws Exception {
-        assumeTrue(new File("/usr/bin/python3").canExecute() && new File("/usr/bin/curl").canExecute() && new File("/usr/bin/pgrep").canExecute());
+        assumeTrue(Programs.has("python3", "curl", "pgrep"));
         home = Files.createTempDirectory("healthhome"); fake = Files.createDirectories(home.resolve("fake"));
         bin = home.resolve("llama-server"); Files.copy(Paths.get("../start-port/src/test/resources/fake-llama-server"), bin); bin.toFile().setExecutable(true);
         a = 20000 + (int) (Math.random() * 20000); b = a + 1;
@@ -59,6 +60,10 @@ public final class PortHealthTest {
         assertEquals(Router.Health.DOWN, state(a).health);
         assertEquals("the other port still runs", Router.Health.UP, state(b).health);
         assertEquals("NONE " + a, run(stop + a).trim());
+        /* "all" is every model on the phone: here it sees only this test's own servers, or it would end the ones the owner uses */
+        Path only = Files.createDirectories(home.resolve("only")), pg = only.resolve("pgrep");
+        Files.writeString(pg, "#!/bin/sh\nfor p in $(cat '" + fake.resolve("pids") + "'); do [ -d /proc/$p ] && echo $p; done\nexit 0\n"); assertTrue(pg.toFile().setExecutable(true));
+        stop = "PATH='" + only + "':\"$PATH\" " + stop;
         assertEquals("STOPPED all", run(stop + "all").trim());
         assertEquals("all gone", Router.Health.DOWN, state(b).health);
         assertEquals("NONE all", run(stop + "all").trim());

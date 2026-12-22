@@ -15,18 +15,19 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.concurrent.TimeUnit;
 import org.junit.Test;
+import meridian.kernel.testtools.Programs;
 
 /** The Termux job as the old Chat app ran it, its script run for real in bash with a temporary HOME. */
 public final class PageJobTest {
     static String[] bash(String script, Path home) throws Exception {
         ProcessBuilder b = new ProcessBuilder("bash", "-c", script).redirectErrorStream(true);
         b.environment().put("HOME", home.toString()); b.environment().put("PREFIX", home.resolve("usr").toString());
-        Process p = b.start(); String o = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        Process p = Programs.quiet(b, home).start(); String o = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertTrue(p.waitFor(60, TimeUnit.SECONDS)); return new String[] { o, String.valueOf(p.exitValue()) };
     }
 
     @Test public void theScriptRunsTheCommandAndGivesItsOutputAndCode() throws Exception {
-        assumeTrue(new File("/bin/bash").canExecute());
+        assumeTrue(Programs.has("bash"));
         Path home = Files.createTempDirectory("tjhome");
         String sc = PageJob.script("echo hello; echo 'it''s'; exit 3", 0, "tok", "MERIDIAN_RUN_abc");
         String[] r = bash(sc, home);
@@ -37,7 +38,7 @@ public final class PageJobTest {
     }
 
     @Test public void aPreviousCodeIsNotThisCommand() throws Exception {
-        assumeTrue(new File("/bin/bash").canExecute());
+        assumeTrue(Programs.has("bash"));
         Path home = Files.createTempDirectory("tjhome");
         Files.createDirectories(home.resolve(".meridian"));
         Files.writeString(home.resolve(".meridian/code"), "0\n");
@@ -52,8 +53,8 @@ public final class PageJobTest {
     }
 
     @Test public void theLiveOutputComesToTheSocketAfterTheToken() throws Exception {
-        assumeTrue(new File("/bin/bash").canExecute() && (new File("/usr/bin/script").canExecute() || new File("/bin/script").canExecute()));
-        assumeTrue(new File("/usr/bin/nc").canExecute() || new File("/bin/nc").canExecute());
+        assumeTrue(Programs.has("bash", "script"));
+        assumeTrue(Programs.has("nc"));
         Path home = Files.createTempDirectory("tjhome");
         try (ServerSocket ss = new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))) {
             StringBuilder got = new StringBuilder(); String tok = PageJob.token(new SecureRandom());
@@ -133,7 +134,7 @@ public final class PageJobTest {
     }
 
     @Test public void theKillScriptStopsTheOwnedProcessTreeAndRejectsStalePidFiles() throws Exception {
-        assumeTrue(new File("/bin/bash").canExecute());
+        assumeTrue(Programs.has("bash"));
         Path home = Files.createTempDirectory("tjhome");
         Path meridian = Files.createDirectories(home.resolve(".meridian"));
         Path command = meridian.resolve("cmd.sh");

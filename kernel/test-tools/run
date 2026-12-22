@@ -1,0 +1,4 @@
+#!/bin/sh
+# test-tools run
+echo "LIBRARY test-tools: used by tests, nothing to run alone"
+exit 0

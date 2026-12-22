@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "kernel",
+ "id": "test-tools",
+ "name": "Test tools",
+ "kind": "rule",
+ "state": "built",
+ "purpose": "For the JVM tests of stations that run real scripts: finds programs on PATH, so a test runs on a Linux machine and in Termux alike, and keeps the phone's own Termux:API out of it. Never packed in an app.",
+ "after": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "A station lists it under test_with and its tests use Programs.",
+ "apk": false
+}

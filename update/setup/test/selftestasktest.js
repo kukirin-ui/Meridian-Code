@@ -68,5 +68,20 @@ function page(app) {
   c.run(`MeridianEngines.answer("knowledge", "choose", function () { return { verdict: "defaults" }; });`);
   r = await q("knowledge.choose"); ok(!r.ok && /did not order/.test(r.said), "an answer without its form fails", JSON.stringify(r));
   r = await q("nobody.knows"); ok(r.ok && /not in this build/.test(r.said), "an ask this build does not have is said to be missing, not failed", JSON.stringify(r));
+  /* every ask has a harmless question or a reason why not, and each question is really asked by the scenario (Java) */
+  const all = JSON.parse(c.run("JSON.stringify(Object.keys(MeridianEngines.ASKS))")), probes = JSON.parse(c.run("JSON.stringify(Object.keys(MeridianSelfTest.probes))")), un = JSON.parse(c.run("JSON.stringify(MeridianSelfTest.unasked)"));
+  const lost = all.filter((k) => probes.includes(k) === !!un[k]), stale = probes.concat(Object.keys(un)).filter((k) => !all.includes(k));
+  ok(!lost.length && !stale.length && Object.values(un).every((w) => w.length > 20), all.length + " asks: " + probes.length + " have a question, " + Object.keys(un).length + " say why not", JSON.stringify([lost, stale]));
+  const java = require("fs").readFileSync(K.root + "/update/setup/src/main/java/meridian/update/setup/SelfTest.java", "utf8"), asked2 = [...java.matchAll(/ask\("(\w+)", "([\w.]+)"\)/g)].map((m) => [m[1], m[2]]);
+  ok(probes.every((k) => asked2.some((x) => x[1] === k)) && asked2.every((x) => probes.includes(x[1])), "Self-Test asks every question it has", JSON.stringify([probes, asked2]));
+  const missing = asked2.filter(([app, k]) => !K.app(app).run(`MeridianEngines.has(...${JSON.stringify(k.split("."))})`));
+  ok(!missing.length, "each on a page that has the engine", JSON.stringify(missing));
+  /* the new ones, answered by the real engines on Chat's page; Core's work service is played for models.serve */
+  const f = page("chat"), before = f.run("JSON.stringify([localStorage.length, window.__d])");
+  f.run(`MeridianEngines.answer("run", "job", function (q) { window.__job = q; return { ok: false, text: "", err: "Core does not start 1: it is no model server Core may start.", route: { job: "1", port: 0, why: "Core does not start 1: it is no model server Core may start." } }; });`);
+  const g = async (k) => JSON.parse(await f.run(`MeridianQA.run("engine.ask", "${k}").then(function (r) { return JSON.stringify(r); })`));
+  for (const k of ["media.make", "media.diagram", "research.read", "models.serve"]) { r = await g(k); ok(r.ok, k + " answers its question", JSON.stringify(r)); }
+  ok(f.run("window.__job.kind") === "wake" && f.run("window.__job.req.job") === "1", "models.serve asked Core for a port that is none, so nothing can start");
+  ok(f.run("JSON.stringify([localStorage.length, window.__d])") === before, "nothing stays behind", f.run("JSON.stringify([localStorage.length, window.__d])") + " / " + before);
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })();

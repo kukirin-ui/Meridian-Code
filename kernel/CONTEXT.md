@@ -1,7 +1,7 @@
 # Kernel
 
 <!-- INVENTORY-BEGIN (tools/gen/genstations.py writes this block) -->
-18 stations: 18 built. Built with no test yet: unify. The full list with evidence is in docs/INVENTORY.md.
+19 stations: 19 built. Built with no test yet: unify. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
 The suite's shared learning and decision primitives, written once and used by every other area: trust and its scope,
@@ -31,6 +31,7 @@ are the stations' tests. Every other area takes these from here and keeps no cop
 - [`rhythm`](rhythm/CONTEXT.md) (service, built): The phone's week learned in 168 hourly bins of use and charging; the rest window for upkeep.
 - [`rust`](rust/CONTEXT.md) (rule, built): Meridian's Rust core (native/, libmeridian_jni.so) seen from Java: the Learning Kernel (learning how you speak, the bandit of mind.rank and mind.outcome) and the Retrieval Engine (the fix library's query words and ranki…
 - [`tasks`](tasks/CONTEXT.md) (rule, built): The bounded thread pools of a process, one owner for all of them: named threads, a fixed number at once, a bounded line, a clear answer when full, measured use, and a stop when their owner ends.
+- [`test-tools`](test-tools/CONTEXT.md) (rule, built): For the JVM tests of stations that run real scripts: finds programs on PATH, so a test runs on a Linux machine and in Termux alike, and keeps the phone's own Termux:API out of it.
 - [`text`](text/CONTEXT.md) (converter, built): Text to numbers: tokens, PATH abstraction (strings, paths, hex, numbers become slots), BM25, TF-IDF cosine, SimHash near-duplicates.
 - [`trust`](trust/CONTEXT.md) (rule, built): Five evidence labels (UNVERIFIED, INFERRED, SOURCE, OBSERVED, VERIFIED), how a record moves between them, and the scope a label holds in (Android version and phone).
 - [`unify`](unify/CONTEXT.md) (service, built): Anti-unification: two concrete fixes that worked become one rule with holes, kept only when the regression guard accepts it.

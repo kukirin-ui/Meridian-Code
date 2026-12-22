@@ -65,5 +65,8 @@
  ],
  "offers": [
   "start(port)"
+ ],
+ "test_with": [
+  "kernel/test-tools"
  ]
 }

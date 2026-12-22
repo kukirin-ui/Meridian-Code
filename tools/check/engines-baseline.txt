@@ -32,12 +32,10 @@ care/supervisor -> core/work
 care/survival -> library/mind
 care/survival -> library/mirror
 cloud/complete -> phone/net-switch
-core/fixer -> care/pulse
 core/fixer -> fixer/model-record
 core/ledger -> fixer/fingerprint
 core/ledger -> library/mind
 core/reasoner -> library/mind
-core/work -> care/pulse
 core/work -> engine/fit
 core/work -> engine/port-health
 core/work -> engine/residency-manager
@@ -115,7 +113,6 @@ hardware/memory-guard -> care/pulse
 hardware/memory-guard -> care/survival
 hardware/memory-guard -> core/ledger
 hardware/memory-guard -> core/work
-hardware/profiles -> engine/router
 lab/android -> fixer/code
 lab/android -> fixer/flow
 lab/android -> fixer/repro
@@ -128,7 +125,6 @@ lab/lab -> hardware/platform
 lab/lab -> library/card-search
 lab/lab -> phone/elevation
 lab/vm -> phone/elevation
-lang/translate -> care/pulse
 lang/translate -> phone/termux-jobs
 library/card -> phone/termux-jobs
 library/card-search -> phone/net-switch
@@ -141,8 +137,6 @@ library/refresh -> care/survival
 library/refresh -> hardware/memory-guard
 library/search -> phone/termux-jobs
 media/stage -> fixer/audit
-peer/mesh -> core/work
-phone/elevation -> care/pulse
 phone/files -> phone/termux-jobs
 phone/files -> voice/aurora
 phone/net-switch -> cloud/platforms
@@ -156,6 +150,5 @@ update/setup -> lang/translate
 update/setup -> phone/elevation
 update/setup -> voice/aurora
 voice/aurora -> care/pulse
-voice/aurora -> care/survival
 voice/aurora -> fetch/download
 voice/aurora -> hardware/memory-guard

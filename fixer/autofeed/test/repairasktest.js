@@ -35,5 +35,8 @@ const BUG = "import sys\n\ndef total(xs):\n    s = 0\n    for x in xs:\n        
   r = await ask("diagnose", { cmd: "cmake ..", error: { text: "bash: cmake: command not found", exit: 127 } }); ok(r.output.family !== "unknown" && r.output.causes.length && r.output.fixes.some((f) => f.cmd) && r.output.causes.every((c) => !c.confirmed), "a command's error: its family, its causes, the steps to take; nothing is called confirmed without a check", r.output);
   r = await ask("diagnose", { files: [{ path: "main.py", text: "print(1)\n" }] }); ok(r.verdict === "passes", "a program that runs has no failure to explain", r);
   r = await ask("diagnose", {}); ok(r.state === "failed" && /Give the error text/.test(r.why), "nothing given: said", r);
+  /* Self-Test's own question (update/setup): repaired by a template, and nothing is learned from it */
+  require(K.web("meridian-selftest.js")); const q = MeridianSelfTest.probes["repair.fix"], had = kept.length;
+  r = await ask("fix", q[0]); ok(q[1](r) === "" && r.output.by === "template" && kept.length === had, "Self-Test's question is answered and leaves nothing in the library", [r, kept.slice(had)]);
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("FAIL crashed: " + (e && e.stack || e)); process.exit(1); });

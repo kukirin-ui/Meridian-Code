@@ -1,0 +1,4 @@
+#!/bin/sh
+# test-tools check
+echo "READY test-tools: tested in CI (gradle :kernel:test-tools:test)"
+exit 0

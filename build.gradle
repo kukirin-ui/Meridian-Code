@@ -49,6 +49,10 @@ subprojects { p ->
     // stations only the tests use (library/test-db): never compiled into the station itself
     (meta.test_with ?: []).each { dep -> p.dependencies.add('testImplementation', p.project(':' + dep.replace('/', ':'))) }
     test { testLogging { events 'failed'; exceptionFormat 'full' } }
+    // what tests put down goes into the station's own build folder and is emptied before the next run: on a phone nobody
+    // empties Termux's tmp, and every run left some thirty folders there
+    def scratch = new File(p.layout.buildDirectory.get().asFile, 'test-tmp')
+    test { doFirst { p.delete(scratch); scratch.mkdirs() }; systemProperty 'java.io.tmpdir', scratch.path }
     if (reachesRust("${area}/${p.projectDir.name}", new HashSet<String>())) {
         test { dependsOn rootProject.tasks.named('rustHost'); systemProperty 'java.library.path', new File(nativeDir, 'target/release').path }
     }

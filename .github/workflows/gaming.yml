@@ -64,6 +64,7 @@ on:
       - 'kernel/proof/**'
       - 'kernel/rust/**'
       - 'kernel/tasks/**'
+      - 'kernel/test-tools/**'
       - 'kernel/text/**'
       - 'kernel/trust/**'
       - 'lang/translate/**'
