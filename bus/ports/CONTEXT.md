@@ -27,3 +27,11 @@ waiting on it is MeridianJobs' (phone/termux-jobs).
 ## Chat role resolution
 
 The generated `MeridianBus.models()` includes both named server seats and router job routes. Chat resolves main/helper by server name and its judge/formatter by the router's `format` seat. The `judge` router job is a different workflow role (Fixer/Forge review), even though it currently shares the same CPU server.
+
+## An engine's ask from another app
+
+conf/ports.json "asks" lists which asks of the engines (kernel/page ASKS) may leave an app, and which app has the engine; a new
+one is a line there and `python3 tools/gen/genports.py`. The path: MeridianEngines.ask, MeridianReach (web/meridian-bus.js, the asking half), Core's
+work service (kind ask) or Core's page (ask.run), AskDesk (the rules, plain Java) with AskLine (the ports cmd.ask.APP), and MeridianReach's other
+half in the app that has the engine. What Core answers by itself is in front/core CoreAsks. Secrets are set aside in the page
+that asks and put back there. Tests: AskDeskTest (Core's rules) and test/reachtest.js (two real pages).

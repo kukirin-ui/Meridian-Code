@@ -13,3 +13,8 @@ Code on request and the production line: codegen, its checks, saving the output 
 - `web/meridian-codegen.js`
 - `web/meridian-forge.js`
 - `web/meridian-project.js`
+
+## build.program
+
+Code on request, or with `whole` the Forge, for any asker (programAsk in web/meridian-codegen.js); Parallel's own page asks it too. Repairs go to
+repair.fix, knowledge comes from knowledge.find and goes to knowledge.keep. Test: test/programasktest.js.

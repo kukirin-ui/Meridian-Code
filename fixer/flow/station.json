@@ -15,8 +15,8 @@
   "front/chat-kit",
   "kernel/page",
   "kernel/text",
-  "phone/termux-jobs",
-  "library/learn-gate"
+  "library/learn-gate",
+  "phone/termux-jobs"
  ],
  "runs": "on-demand",
  "every_min": 0,

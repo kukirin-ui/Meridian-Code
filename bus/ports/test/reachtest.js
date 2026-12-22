@@ -62,5 +62,7 @@ function home(from, m) { if (asked[m.id] && from === "parallel") done(m.id, JSON
   const g = page("gaming"); g.MeridianWork.available = () => "0"; r = await g.MeridianEngines.ask("repair", "fix", {}); ok(r.state === "refused" && /Open Meridian Core once/.test(r.why), "no Core: said in one sentence", r);
   /* every ask that may travel exists, and the real pages have the carrier */
   const keys = Object.keys(chat.MeridianEngines.ASKS); ok(chat.MeridianReach.asks().length > 5 && chat.MeridianReach.asks().every((k) => keys.includes(k)), "conf/ports.json names only asks that exist");
+  for (const app of ["chat", "core", "gaming", "nullcloud"]) ok(K.app(app).run('!!window.MeridianReach && MeridianPage.has("secrets") && !MeridianEngines.has("repair", "fix") && MeridianReach.asks().indexOf("repair.fix") >= 0'), app + ": its real page can send an ask on, with its own masker");
+  ok(K.app("parallel").run('["repair.fix", "repair.diagnose", "build.project", "build.program", "knowledge.keep", "knowledge.find"].every(function (k) { k = k.split("."); return MeridianEngines.has(k[0], k[1]); })'), "parallel: its real page has the engines the others ask for");
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("FAIL crashed: " + (e && e.stack || e)); process.exit(1); });

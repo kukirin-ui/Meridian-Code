@@ -41,8 +41,8 @@ public class AskDeskTest {
         line.page = m -> { if ("ask".equals(m.get("kind"))) { Map<String, Object> q = Ports4.m((String) m.get("body"));
             assertEquals("chat", q.get("from")); assertEquals("fix", q.get("ask"));
             line.answer("someone-elses", "parallel", "{\"state\":\"done\",\"output\":{\"verdict\":\"wrong\"}}");
-            line.answer(m.get("id"), "gaming", "{\"state\":\"done\",\"output\":{\"verdict\":\"forged\"}}");   /* not the app that got it */
-            line.answer(m.get("id"), "parallel", "{\"state\":\"done\",\"output\":{\"verdict\":\"pass\",\"evidence\":\"it ran\",\"used\":[\"f1\"],\"files\":[]},\"why\":\"\"}"); } };
+            line.answer(m.get("id"), "parallel", "{\"state\":\"done\",\"output\":{\"verdict\":\"pass\",\"evidence\":\"it ran\",\"used\":[\"f1\"],\"files\":[]},\"why\":\"\"}");
+            line.answer(m.get("id"), "gaming", "{\"state\":\"done\",\"output\":{\"verdict\":\"forged\"}}");   /* not the app that got it */ } };
         Map<String, Object> r = ask("chat", String.format(FIX, "x"));
         assertEquals("done", r.get("state")); assertEquals("pass", r.get("verdict")); assertEquals("it ran", r.get("evidence")); assertEquals("[f1]", String.valueOf(r.get("used"))); assertEquals("r1", r.get("run"));
         assertEquals(java.util.Arrays.asList("run", "state", "verdict", "output", "evidence", "used", "why"), new ArrayList<>(r.keySet()));

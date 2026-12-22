@@ -1332,6 +1332,7 @@ capability Coder: Reverse engineering
 capability Coder: Undo
 capability Coder: Work on a project
 capability Coder: Write new
+capability Core and the Governor: An engine answers from another app
 capability Core and the Governor: Does the model fit
 capability Core and the Governor: Health and the Board
 capability Core and the Governor: History
@@ -1352,6 +1353,7 @@ capability Fixer: Code analysers
 capability Fixer: Diagnose
 capability Fixer: Errors in 12 languages
 capability Fixer: Fixes found again
+capability Fixer: One repair for everyone
 capability Fixer: Overnight feed
 capability Fixer: Proven repair
 capability Fixer: Reasoning without a model

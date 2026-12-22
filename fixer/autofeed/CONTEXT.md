@@ -24,3 +24,8 @@ Sandbox's verify, the same judge as every rung; only a pass is kept and becomes 
 Off by default: one Coder run is many model calls. Test: test/codernighttest.js (the real Coder, a scripted model, the
 local Sandbox, a temporary Termux home).
 
+## The Repair engine's asks
+
+repair.fix and repair.diagnose are answered at the end of web/meridian-autofeed.js (their input and output are described there), over fixCase, the
+one ladder. MeridianAutoFeed.fixCase, runOwn and MeridianDiag.fixCase stay for the callers that have not moved. Core answers
+repair.diagnose for a program and its error when Parallel is closed (core/fixer Diagnosis). Test: test/repairasktest.js.

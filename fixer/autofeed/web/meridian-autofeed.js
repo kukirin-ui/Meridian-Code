@@ -882,6 +882,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var off = on("try", function (e) { if (e && e.id === c.id) trace.steps.push({ stage: e.stage || (e.pattern ? "template" : "step"), note: String(e.note || e.desc || "").slice(0, 200), pass: e.pass, pattern: e.pattern }); });
     var off2 = on("fix", function (e) { if (e && e.id === c.id) trace.steps.push({ stage: "fix", by: e.by, pattern: e.pattern, note: String(e.note || "").slice(0, 200) }); });
     if (typeof o.stop === "function") { var tick = W.MeridianClock.every(1, function () { if (o.stop()) { r.on = false; r.wake.splice(0).forEach(function (f) { f(); }); tick.stop(); } }, { name: "fixer.stop", hidden: true }); }
+    if (o.signal) o.signal.addEventListener("abort", function () { r.on = false; r.wake.splice(0).forEach(function (f) { f(); }); });
     function done(x) { off(); off2(); if (tick && tick.stop) tick.stop(); return x; }
     var helper = helperOn();
     var start = helper ? templates(r, 1, c) : (trace.steps.push({ stage: "helper", note: "Parallel's helper is off in Core: templates, debugger and Reasoner skipped" }), knowledge(c).then(function (k) { return { fix: null, tries: 0, lessons: k.lessons, off: true }; }));
@@ -959,14 +960,14 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   }
   function fixAsk(i, ctx) {
     var c = caseOf(i); if (!c) throw new Error("There are no files to fix. For an error text alone ask repair.diagnose");
-    var Sh = MeridianPage.need("steps.sheet"), st = null, gone = function () { return !!(ctx.signal && ctx.signal.aborted); };
+    var Sh = MeridianPage.need("steps.sheet"), st = null;
     try { st = Sh ? Sh.begin("Repair", "Fix " + c.files[0].path + (ctx.from ? " (for " + ctx.from + ")" : "")) : null; if (st) { stepRuns[c.id] = st; if (st.onStop) st.onStop(function () { MeridianEngines.stop(ctx.run); }); } } catch (e) { st = null; }
     function end(ok, note) { delete stepRuns[c.id]; if (st) try { st.end(ok, note); } catch (e) { } }
     return (c.error ? Promise.resolve(null) : runFirst(c)).then(function (v) {
       var texts = c.files.map(function (f) { return { path: f.path, text: f.broken }; });
       if (v && v.pass) { end(true, "It works as it is"); return { verdict: "pass", already: true, files: texts, changed: [], diff: "", steps: "", trail: [], by: "", note: "It works as it is: nothing was changed.", evidence: "the Sandbox ran " + c.run.cmd + " and it passed", used: [] }; }
       if (!c.run || !c.run.cmd) throw new Error("Say how to run it: run.cmd");
-      return fixCase(c, { stop: gone, benchmark: i.benchmark === true, careerContext: i.careerContext }).then(function (r) {
+      return fixCase(c, { signal: ctx.signal, benchmark: i.benchmark === true, careerContext: i.careerContext }).then(function (r) {
         var f = r.fix, all = f ? texts.map(function (t) { return f.files.filter(function (x) { return x.path === t.path; })[0] || t; }) : texts, why = r.pass ? "" : r.stopped ? "stopped" : String(r.diff || "It was not fixed.").slice(0, 4000);
         end(r.pass, r.pass ? "Fixed: the Sandbox passed it" : why.split("\n")[0]);
         return { verdict: r.pass ? "pass" : "fail", files: all, changed: f ? all.filter(function (t, k) { return t.text !== texts[k].text; }).map(function (t) { return t.path; }) : [], diff: f ? diffOf(c.files, all) : "",

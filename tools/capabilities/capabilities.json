@@ -119,6 +119,16 @@
       "front/shell",
       "fixer/sandbox"
      ]
+    },
+    {
+     "name": "An engine answers from another app",
+     "what": "A question for an engine an app does not have goes through Core: Core answers it (knowledge, the reading of a program's error) or hands it to Parallel when Parallel is open (repair, the Coder, Code on request, the Forge), and says what to open when it is not. No app is started for it, Stop and the time limit reach the other app, and secrets stay in the app that asks.",
+     "stations": [
+      "bus/ports",
+      "kernel/page",
+      "core/work",
+      "core/fixer"
+     ]
     }
    ]
   },
@@ -409,6 +419,15 @@
      "what": "Every fix attempt is kept with its evidence, so a replay shows what was tried and why.",
      "stations": [
       "fixer/audit"
+     ]
+    },
+    {
+     "name": "One repair for everyone",
+     "what": "Files that fail go in, and out come the fixed files, the difference, every step and the real run's verdict; or only the diagnosis: what failed, where to look, the likely causes and the steps to take. Code on request and the Forge use this same Fixer.",
+     "stations": [
+      "fixer/autofeed",
+      "fixer/flow",
+      "fixer/template-repair"
      ]
     }
    ]

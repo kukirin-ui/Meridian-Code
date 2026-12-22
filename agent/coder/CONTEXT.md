@@ -4,7 +4,7 @@ Parallel's Coder page. Write new is Code on request (fixer/code), moved here fro
 block hands its card in (window.coderCodeCard) and keeps painting and binding it. Work on a project is an agent that
 changes a project folder in Termux the way a coding agent does.
 
-- Kind: service · state: built · after: - · web after: bus/ports, fixer/sandbox, kernel/clock, kernel/page, media/diagram, phone/termux-jobs, library/search
+- Kind: service · state: built · after: - · web after: bus/ports, fixer/sandbox, kernel/clock, kernel/page, library/search, media/diagram, phone/termux-jobs
 
 ## How a run goes
 
@@ -119,3 +119,9 @@ first). Only files inside the project folder: the owner's own apps, or ones he m
 - Not run on the phone: tested with a real shell and a scripted model (codertest.js).
 - jadx's download and radare2 are not run here (no network to GitHub's API in the test box, no radare2): decompile is
   tested with a stand-in jadx, inspect with the real readelf and nm.
+
+## build.project
+
+Another engine or app asks for a run with build.project (projectAsk in web/meridian-coder.js). It is the page's own run, with its Allow, Stop
+and Undo; an asker cannot switch Allow off for the owner's folders, and an ask of another app always waits for the owner. The
+overnight feed's scratch copies (~/meridian-sandbox/coder/) keep "all". Test: test/projectasktest.js.
