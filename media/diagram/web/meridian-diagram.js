@@ -427,7 +427,7 @@
   }
 
   /* ---------------------------------------------------------------- the theme's colours, as the painter needs them */
-  var TONES = { text: [238, 241, 248], muted: [123, 136, 161], accent: [79, 209, 255], ok: [94, 230, 168], bad: [255, 107, 107], warn: [242, 201, 76], bg: [4, 6, 11], panel: [16, 24, 32], line: [52, 66, 88] };
+  var TONES = { text: [238, 241, 248], muted: [123, 136, 161], accent: [79, 209, 255], ok: [94, 230, 168], bad: [255, 107, 107], warn: [242, 201, 76], bg: [4, 6, 11], panel: [16, 24, 32], line: [52, 66, 88], okt: [94, 230, 168], badt: [255, 107, 107], warnt: [242, 201, 76], accentt: [79, 209, 255] };
   function rgbOf(t) {
     var m = String(t || "").match(/-?\d*\.?\d+(?:e-?\d+)?%?/g); if (!m || m.length < 3) return null;
     var k = /^color\(/.test(t) ? 255 : 1;
@@ -472,7 +472,7 @@
     function draw(nice) {
       var ops = [];
       function rect(x, y, w, h, c) { ops.push({ op: "rect", x: M + n(x), y: M + n(y), w: Math.max(1, n(w)), h: Math.max(1, n(h)), fill: C[c] }); }
-      function words(x, y, t, size, tone) { ops.push({ op: "text", x: M + n(x), y: M + n(y), text: String(t), size: Math.max(8, Math.round(size * s)), fill: C[tone || "text"] || C.text }); }
+      function words(x, y, t, size, tone) { ops.push({ op: "text", x: M + n(x), y: M + n(y), text: String(t), size: Math.max(8, Math.round(size * s)), fill: C[tone + "t"] || C[tone || "text"] || C.text }); }
       function seg(p, q, tone, dash, thick) {
         var c = C[tone], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.sqrt(dx * dx + dy * dy), i, k;
         if (dash && nice && len > 12) { k = Math.min(40, Math.floor(len / 9)); for (i = 0; i < k; i++) seg([p[0] + dx * i / k, p[1] + dy * i / k], [p[0] + dx * (i + 0.6) / k, p[1] + dy * (i + 0.6) / k], tone, false, thick); return; }
@@ -1082,9 +1082,13 @@
   }
 
   /* ---------------------------------------------------------------- the sheet */
-  var CSS = "#mdg,.mdg-ink,.mdg-in{--dg-accent:var(--u-a,var(--th-accent,var(--mf-a,var(--accent,#4fd1ff))));--dg-bg:var(--u-bg,var(--th-bg,var(--mf-bg,var(--bg,#04060b))));--dg-text:var(--u-fg,var(--th-text,var(--fg,#eef1f8)));"
-    + "--dg-muted:var(--u-mut,var(--th-muted,var(--mf-mut,var(--muted,#8f9ab0))));--dg-ok:var(--u-ok,var(--th-ok,var(--mf-ok,#5ee6a8)));--dg-bad:var(--u-bad,var(--th-bad,var(--mf-bad,#ff6b6b)));--dg-warn:var(--u-warn,var(--th-warn,var(--mf-warn,#f2c94c)));"
-    + "--dg-panel:color-mix(in srgb,var(--dg-text) 6%,var(--dg-bg));--dg-line:color-mix(in srgb,var(--dg-text) 24%,var(--dg-bg));--dg-r:var(--th-r,8px)}"
+  /* the same names, in the same order, as the work steps' sheet: Core's own (--u-*), then the suite theme's (--th-*). An
+     app's --bg and --fg are not used: with no suite theme its page is see-through over the scene, so its ground is no colour */
+  var CSS = "#mdg,.mdg-ink,.mdg-in{--dg-accent:var(--u-a,var(--th-accent,var(--mf-a,var(--accent,#4fd1ff))));--dg-bg:var(--u-bg,var(--th-bg,var(--mf-bg,#04060b)));--dg-text:var(--u-fg,var(--th-text,#eef1f8));"
+    + "--dg-muted:var(--u-mut,var(--th-muted,var(--mf-mut,#8f9ab0)));--dg-ok:var(--u-ok,var(--th-ok,var(--mf-ok,#5ee6a8)));--dg-bad:var(--u-bad,var(--th-bad,var(--mf-bad,#ff6b6b)));--dg-warn:var(--u-warn,var(--th-warn,var(--mf-warn,#f2c94c)));"
+    + "--dg-panel:color-mix(in srgb,var(--dg-text) 6%,var(--dg-bg));--dg-line:color-mix(in srgb,var(--dg-text) 24%,var(--dg-bg));--dg-r:var(--th-r,8px);"
+    /* a small word in a state's colour goes toward the text colour, so it reads in the light themes too (3:1 and more) */
+    + "--dg-okt:color-mix(in srgb,var(--dg-ok) 55%,var(--dg-text));--dg-badt:color-mix(in srgb,var(--dg-bad) 62%,var(--dg-text));--dg-warnt:color-mix(in srgb,var(--dg-warn) 48%,var(--dg-text));--dg-accentt:color-mix(in srgb,var(--dg-accent) 65%,var(--dg-text))}"
     + "#mdg{position:fixed;z-index:2147483100;inset:0;display:flex;flex-direction:column;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px));background:var(--dg-bg);color:var(--dg-text);font-size:14px;box-sizing:border-box}"
     + "#mdg *{box-sizing:border-box}#mdg .mdg-bar{display:flex;gap:6px;align-items:center;flex:none}#mdg .mdg-bar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}"
     + "#mdg .mdg-btn{flex:none;min-width:40px;min-height:40px;padding:4px 10px;background:var(--dg-panel);color:var(--dg-text);border:1px solid var(--dg-line);border-radius:min(var(--dg-r),12px);font:inherit;font-size:13px}"
@@ -1104,15 +1108,15 @@
     + "html body .mdg-world .mdg-n.mdg-t{background:transparent!important;border:0!important;padding:0;justify-content:flex-start}.mdg-bar1{position:absolute;bottom:0;height:12px;border-radius:3px;background:var(--dg-accent)}.is-done .mdg-bar1{background:var(--dg-ok)}.is-failed .mdg-bar1{background:var(--dg-bad)}.is-waiting .mdg-bar1{background:var(--dg-warn)}"
     + "html body .mdg-world .mdg-n.mdg-dot{border-radius:50%!important;background:var(--dg-accent)!important}html body .mdg-world .mdg-n.mdg-round{border-radius:18px!important}html body .mdg-world .mdg-n.mdg-pick{outline:2px solid var(--dg-accent);outline-offset:2px}"
     + ".mdg-m{position:absolute;height:4px;border-radius:2px;background:var(--dg-line);overflow:hidden}.mdg-m i{display:block;height:100%;background:var(--dg-accent)}.is-done .mdg-m i{background:var(--dg-ok)}.is-failed .mdg-m i{background:var(--dg-bad)}.is-waiting .mdg-m i{background:var(--dg-warn)}"
-    + ".mdg-l{display:block;max-width:100%;white-space:pre;overflow:hidden}.mdg-l.b{font-weight:600}.mdg-l.t-muted{color:var(--dg-muted)}.mdg-l.t-ok{color:var(--dg-ok)}.mdg-l.t-bad{color:var(--dg-bad)}.mdg-l.t-warn{color:var(--dg-warn)}.mdg-l.t-accent{color:var(--dg-accent)}"
+    + ".mdg-l{display:block;max-width:100%;white-space:pre;overflow:hidden}.mdg-l.b{font-weight:600}.mdg-l.t-muted{color:var(--dg-muted)}.mdg-l.t-ok{color:var(--dg-okt)}.mdg-l.t-bad{color:var(--dg-badt)}.mdg-l.t-warn{color:var(--dg-warnt)}.mdg-l.t-accent{color:var(--dg-accentt)}"
     + ".mdg-tag{position:absolute;right:4px;top:6px;font-style:normal;font-size:12px;line-height:19px;padding:0 7px;border-radius:9px;background:var(--dg-line);color:var(--dg-text)}"
-    + ".mdg-w{position:absolute;white-space:pre;font-size:12px;line-height:15px;pointer-events:none}.mdg-w.t-accent{color:var(--dg-accent)}.mdg-w.bg2{background:color-mix(in srgb,var(--dg-bg) 80%,transparent)}.mdg-nb{fill:var(--dg-panel);stroke:var(--dg-line)}.mdg-w.bg{background:var(--dg-bg);color:var(--dg-muted);padding:0 3px}"
+    + ".mdg-w{position:absolute;white-space:pre;font-size:12px;line-height:15px;pointer-events:none}.mdg-w.t-accent{color:var(--dg-accentt)}.mdg-w.bg2{background:color-mix(in srgb,var(--dg-bg) 80%,transparent)}.mdg-nb{fill:var(--dg-panel);stroke:var(--dg-line)}.mdg-w.bg{background:var(--dg-bg);color:var(--dg-muted);padding:0 3px}"
     + ".mdg-run{position:absolute;width:3px;overflow:hidden;pointer-events:none}.mdg-run::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,color-mix(in srgb,var(--dg-accent) 55%,#fff) 60%,transparent 90%);animation:mdg-down calc(var(--ml-p,6s) / 2) linear infinite;will-change:transform,opacity}"
     + "@keyframes mdg-down{0%{transform:translateY(-60%);opacity:0}15%{opacity:.5}70%{opacity:1}100%{transform:translateY(50%);opacity:0}}"
     + "html:is(.mf-still,.u-still,.u-nolights,[data-motion=\"reduce\"],[data-motion=\"off\"],[data-mglow=\"off\"]) .mdg-run{display:none}html:is(.mf-still,.u-still,[data-motion=\"reduce\"],[data-motion=\"off\"]) .mdg-world.glide{transition:none}@media (prefers-reduced-motion:reduce){.mdg-run{display:none}.mdg-world.glide{transition:none}}"
     + "#mdg .mdg-panel{flex:none;max-height:46vh;overflow:auto;border:1px solid var(--dg-line);border-top:2px solid var(--dg-accent);border-radius:min(var(--dg-r),14px);padding:10px 12px;background:var(--dg-panel)}#mdg .mdg-panel[hidden]{display:none}"
     + "#mdg .mdg-ph{display:flex;gap:8px;align-items:flex-start}#mdg .mdg-ph b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14.5px}#mdg .mdg-panel small{color:var(--dg-muted);font-size:12.5px;display:block;margin:2px 0}#mdg .mdg-panel h4{margin:10px 0 4px;font-size:12.5px;color:var(--dg-muted);font-weight:600}"
-    + "#mdg pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 'JetBrains Mono','Roboto Mono',ui-monospace,monospace;color:var(--dg-text)}#mdg pre .add{color:var(--dg-ok)}#mdg pre .del{color:var(--dg-bad)}"
+    + "#mdg pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 'JetBrains Mono','Roboto Mono',ui-monospace,monospace;color:var(--dg-text)}#mdg pre .add{color:var(--dg-okt)}#mdg pre .del{color:var(--dg-badt)}"
     + ".mdg-in{color:var(--dg-text)}.mdg-still{position:relative;overflow-x:auto;overflow-y:hidden;border-radius:min(var(--dg-r),12px);background:var(--dg-bg)}.mdg-still .mdg-n{pointer-events:none}"
     + "#mdg .mdg-ev{margin:0;white-space:pre-wrap;font-size:13px;color:var(--dg-muted);flex:none;overflow-wrap:anywhere}#mdg .mdg-ev:empty{display:none}#mdg .mdg-text{flex:1;overflow:auto;border:1px solid var(--dg-line);border-radius:min(var(--dg-r),14px);padding:10px}";
   function style() {

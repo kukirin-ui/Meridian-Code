@@ -35,3 +35,7 @@ What this station must always and never do, and what checks each rule.
    motion off. Chat: Chat, Models, Files, Settings. Core: Home, Models, Health, Aurora, Settings. Parallel: Home, Fixer,
    Coder, Media and More (Plan, Console, Labs, Tools). Chat's message box is one pill: + | field | microphone | Send or Stop.
    Checked by: node tools/check/test_stations.js front/theme (navtest.js)
+7. In a light suite theme every state colour reads on the theme's own ground (they are words too), a button's words take
+   the colour that reads on the accent, and no shadow made for a dark ground is left on a title; a page writes a state in the
+   theme's colour (--th-ok, --th-warn, --th-bad), its own only when there is no theme.  
+   Checked by: node tools/check/test_stations.js front/theme (lighttest.js)

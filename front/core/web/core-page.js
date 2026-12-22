@@ -223,9 +223,20 @@
     var out = []; String(r && r.clk || "").split("\n").forEach(function (l) { var f = l.split("|"); if (f[0] === "C" && f.length >= 5) out.push({ cpus: f[2], cur: Math.round((Number(f[3]) || 0) / 1000), max: Math.round((Number(f[5] || f[4]) || 0) / 1000) }); });
     return out;
   }
+  /* everything an answer of Core holds, as lines a person reads: "name: value", what is inside something moved in under it */
+  function plainWords(v, pad) {
+    pad = pad || "";
+    if (v == null || v === "") return pad + "nothing";
+    if (typeof v !== "object") return pad + (v === true ? "yes" : v === false ? "no" : String(v));
+    var keys = Object.keys(v); if (!keys.length) return pad + "nothing";
+    return keys.map(function (k) {
+      var x = v[k], name = Array.isArray(v) ? (Number(k) + 1) + "." : k.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ") + ":";
+      return x && typeof x === "object" && Object.keys(x).length ? pad + name + "\n" + plainWords(x, pad + "  ") : pad + name + " " + plainWords(x, "");
+    }).join("\n");
+  }
   function details(obj) {
     return TW().acts('<button type="button" class="tw-b" data-details="1">Details</button>')
-      + '<div class="tw-fold" hidden>' + TW().pre(JSON.stringify(obj, null, 2)) + "</div>";
+      + '<div class="tw-fold" hidden>' + TW().pre(plainWords(obj)) + "</div>";
   }
   function valueRows(obj) {
     if (obj == null) return TW().empty("No answer", "");

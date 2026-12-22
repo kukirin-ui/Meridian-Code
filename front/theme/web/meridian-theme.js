@@ -165,10 +165,18 @@
     if (bg && (t.mode === "light" || lum(bg) > 0.4)) V.push("--q-ink:0 1px 2px rgba(255,255,255,.6)", "--q-edge:rgba(20,24,40,.09)", "--q-edge2:rgba(20,24,40,.17)", "--q-shine:rgba(255,255,255,.7)", "--g-edge:rgba(20,24,40,.12)", "--g-hi:rgba(255,255,255,.9)", "--g-shadow:0 28px 70px -28px rgba(20,24,40,.35)", "--g-scrim:rgba(20,24,40,.22)", "--g-inner:rgba(20,24,40,.04)",
       "--th-sunk:rgba(20,24,40,.08)", "--th-glow:none", "--mf-face:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0) 55%)", "--mf-lift:0 1px 2px rgba(20,24,40,.16),0 8px 18px -12px rgba(20,24,40,.35)",
       "--mf-lift-hi:0 1px 3px rgba(20,24,40,.2),0 12px 24px -12px rgba(20,24,40,.4)", "--mf-press:inset 0 1px 3px rgba(20,24,40,.2)");
-    ["ok", "warn", "bad"].forEach(function (k) { if (hex(c[k])) V.push("--th-" + k + ":" + hex(c[k])); });
+    /* on a light ground a palette's state colours are words too ("failed", "too hot"): they go toward the text colour until they read */
+    var onLight = bg && (t.mode === "light" || lum(bg) > 0.4);
+    ["ok", "warn", "bad"].forEach(function (k) { if (hex(c[k])) V.push("--th-" + k + ":" + (onLight ? legible(hex(c[k]), hex(c.text) || ink(bg), [bg, sur]) : hex(c[k]))); });
     if (s.radius != null) V.push("--g-r:" + (+s.radius) + "px", "--g-r-chip:" + Math.round(+s.radius * 0.75) + "px", "--th-r:" + (+s.radius) + "px");
     if (g.blur != null) V.push("--g-blur:blur(" + (+g.blur) + "px) saturate(1.5)");
     if (sur && (g.alpha != null || c.surface)) { var a = g.alpha != null ? +g.alpha : 0.55; V.push("--g-fill:linear-gradient(180deg," + hexA(sur, a * 0.85) + "," + hexA(bg || sur, a) + ")"); }
+    /* a light theme: the window's title without the dark shadow that is made for a dark ground, and words on a button in the
+       colour that reads on the accent */
+    if (onLight) {
+      L.push("html.mth.mth.mth:root body .wintop b{filter:none!important}");
+      if (acc) L.push("html.mth.mth.mth:root body :is(button.btn,a.btn,.btn){color:var(--th-ink)!important}");
+    }
     if (V.length) L.push("html.mth,html.mth:root,html.mth.mfx-q:root{" + V.map(function (v) { return v + "!important"; }).join(";") + "}");
     if (hex(c.text)) L.push("html.mth.mth:root body{color:var(--th-text)!important}");
     /* shapes */
