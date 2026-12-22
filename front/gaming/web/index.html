@@ -978,6 +978,7 @@ function clipOut(text) {
 }
 let speedText = "";
 let speedRunning = false, stopSpeedSteps = null;
+document.addEventListener("click", function (ev) { if (ev.target && ev.target.closest && ev.target.closest("[data-phonepic]")) openPhonePicture(); });
 function mbps(bytes, ms) { return ((Number(bytes) * 8) / (Number(ms) / 1000) / 1000000).toFixed(2) + " Mb/s"; }
 function setSpeedNote() {
   const node = document.getElementById("speedout");
@@ -1662,10 +1663,47 @@ function systemPage() {
   const adv = advCard(t("advSystemG").replace("{tuning}", t("titleTuning")), [["tuning", t("titleTuning")]]);
   return twPage(t("titleSystem"), [["device", "Device", device + adv], ["os", "OS", os + adv]]);
 }
+/* what holds the memory, where it is hot and how the clocks stand, drawn (media/diagram) from the same readings this page
+   shows; a reading the phone does not give is not on the picture, and that is said */
+function phonePicture() {
+  const p = live(), s = phone(), d = coreReading(), ents = [], miss = [];
+  const add = function (id, label, sub, o) { ents.push(Object.assign({ id: id, label: label, depth: 0, state: "", sub: [].concat(sub).filter(Boolean).map(function (x) { return typeof x === "string" ? { s: x } : x; }) }, o || {})); };
+  const kid = function (id, up, label, sub, o) { add(id, label, sub, Object.assign({ depth: 1, parent: up }, o || {})); };
+  add("phone", hw(s.model) || "This phone", [hw(p.soc || s.chip), p.from === "core" ? "Read by Meridian Core" : "Read by Gaming itself: Core gives no live readings now"]);
+  const total = Number(p.memTotal) || 0;
+  if (total > 0) {
+    const avail = Number(p.memFree) || 0, used = Math.max(0, total - avail), part = used / total;
+    add("mem", "Memory", Math.round(part * 100) + "% held · " + gb(avail) + " of " + gb(total) + " still available", { meter: part, state: part > 0.9 ? "failed" : part > 0.8 ? "waiting" : "done" });
+    kid("mem-used", "mem", "Held by apps, models and Android", gb(used), { meter: part });
+    if (Number(p.memCached) > 0) kid("mem-cache", "mem", "Files kept close (Android gives them back)", gb(p.memCached), { meter: p.memCached / total });
+    if (Number(p.memRaw) > 0) kid("mem-free", "mem", "Empty", gb(p.memRaw), { meter: p.memRaw / total });
+    if (Number(p.swapTotal) > 0) { const sw = Math.max(0, p.swapTotal - (Number(p.swapFree) || 0)); kid("mem-swap", "mem", "Moved out of the way (virtual memory)", gb(sw) + " of " + gb(p.swapTotal), { meter: sw / p.swapTotal }); }
+    if (Number(p.zramOrig) > 0) kid("mem-zram", "mem", "Squeezed in memory (ZRAM)", gb(p.zramOrig) + (Number(p.zramComp) > 0 ? " kept in " + gb(p.zramComp) : ""));
+  } else miss.push("The phone gave no memory reading.");
+  const zones = d && Array.isArray(d.zones) ? d.zones.filter(function (z) { return z && Number.isFinite(Number(z.t)); }).slice().sort(function (a, b) { return b.t - a.t; }) : [];
+  const lim = heatLimit(), hl = heatLevel(s), hot = zones.length ? Number(zones[0].t) : NaN;
+  add("heat", "Heat: " + heatLabel(s), [Number.isFinite(hot) ? "Hottest: " + hot.toFixed(1) + " °C" : "", lim ? "Tests stop at " + lim + " °C" : "No stop temperature is set"], { state: hl === 2 ? "failed" : hl === 1 ? "waiting" : hl === 0 ? "done" : "" });
+  zones.slice(0, 6).forEach(function (z, i) { kid("z" + i, "heat", String(z.n || z.type || "Sensor"), Number(z.t).toFixed(1) + " °C", { meter: Math.max(0, (z.t - 20) / 80), state: z.t >= 80 ? "failed" : z.t >= 60 ? "waiting" : "" }); });
+  if (!zones.length) miss.push("The sensors one by one need Meridian Core and its helper.");
+  const cpu = livePolicies(), g = window.G4 && G4.tele && G4.tele.last && G4.tele.last.clk && G4.tele.last.clk.gpu;
+  const load = Number(p.cpuPct);
+  add("clocks", "Clocks", [Number.isFinite(load) && p.cpuPct != null && p.cpuPct !== "" ? "The processor is " + Math.round(load) + "% busy" : "", !cpu.length ? "This phone does not show its cluster clocks to the app" : ""], {});
+  cpu.forEach(function (c, i) { const top = c.hw || c.limit; kid("c" + i, "clocks", (c.name || "CPU cluster " + i) + (c.part ? " · " + c.part : ""), (c.now || "?") + " MHz now" + (top ? " of " + top + " MHz" : "") + (c.limit && c.hw && c.limit < c.hw ? " · held at " + c.limit + " MHz" : ""), Object.assign({ state: c.limit && c.hw && c.limit < c.hw ? "waiting" : "" }, c.now && top ? { meter: c.now / top } : {})); });
+  if (Number(p.gpuHz) > 0 || g && g.now) { const now = Number(p.gpuHz) || g.now, top = g && (g.hw || g.limit); kid("gpu", "clocks", "GPU", now + " MHz now" + (top ? " of " + top + " MHz" : "") + (g && g.limit && g.hw && g.limit < g.hw ? " · held at " + g.limit + " MHz" : "") + (Number(p.gpuLoad) >= 0 && p.gpuLoad !== "" && p.gpuLoad != null ? " · " + p.gpuLoad + "% busy" : ""), top ? { meter: now / top } : {}); }
+  const prof = (gpStatus() || {}).active;
+  if (prof) add("acts", "Game profile on: " + prof, "It holds the clocks and stops apps until the game ends.");
+  return { schemaVersion: 1, kind: "ladder", title: "Memory, heat and clocks", producer: "gaming", entities: ents, relations: [], unknown: [], findings: [], limits: miss };
+}
+function openPhonePicture() {
+  const D = window.MeridianDiagram; if (!D) return;
+  let job = null;
+  const v = D.open(phonePicture(), { onClose: function () { if (job) job.stop(); job = null; } });
+  if (window.MeridianClock) job = MeridianClock.every(2, function () { v.update(phonePicture()); }, { name: "gaming.phone-picture" });
+}
 function hardwarePage() {
   const s = phone();
   const p = live();
-  const share = '<button type="button" class="tw-b" id="sharereport">' + esc(t("shareReport")) + '</button>';
+  const share = '<button type="button" class="tw-b pri" data-phonepic="1">Diagram: memory, heat, clocks</button><button type="button" class="tw-b" id="sharereport">' + esc(t("shareReport")) + '</button>';
   const cpu = row("SoC", hw(p.soc || s.chip))
     + row("Hardware", hw(p.hardware))
     + row("Platform", hw(s.platform))

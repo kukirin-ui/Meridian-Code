@@ -34,3 +34,6 @@ What this station must always and never do, and what checks each rule.
 8. No letter is under 11 px at the start, a phone's width is never passed by a run or the system map, colours come only from
    the theme's variables, and nothing moves with motion off.  
    Checked by: node tools/check/test_stations.js media/diagram (diagramtest.js: sizes); review in a real browser
+9. A Mermaid block is drawn whole or not at all: a line that is not known refuses it with the line's number, and nothing of a
+   block runs as HTML or as a link.  
+   Checked by: node tools/check/test_stations.js media/diagram (mermaidtest.js)

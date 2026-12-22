@@ -27,3 +27,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: `gradle :front:gaming:test` (`SpeedRunGateTest`). The shared `hardware/net-speed` cancellation owner disconnects the active HTTP request; `SpeedRunGate` still prevents stale publication and overlapping workers.
 6. FPS caps and FPS measurements are distinct. A profile cap must never be displayed as measured live FPS.  
    Checked by source/provenance review; actual FPS measurement requires a supported device data source and physical-device evidence.
+7. The picture of memory, heat and clocks (Hardware page) is drawn only from the page's own readings; what the phone does not
+   give is left out and said. Work that changes the phone or measures it is a run on the work steps, with Core's reason when it
+   was refused.  
+   Checked by: node tools/check/test_stations.js front/gaming (picturetest.js)

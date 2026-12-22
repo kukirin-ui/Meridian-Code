@@ -9,6 +9,9 @@
  "after": [
   "render"
  ],
+ "web_after": [
+  "kernel/page"
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

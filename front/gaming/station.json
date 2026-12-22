@@ -23,7 +23,9 @@
  "web_after": [
   "steps",
   "theme",
-  "kernel/page"
+  "kernel/clock",
+  "kernel/page",
+  "media/diagram"
  ],
  "runs": "on-demand",
  "every_min": 0,

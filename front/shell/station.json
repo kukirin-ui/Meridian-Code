@@ -12,6 +12,7 @@
   "phone/termux-jobs"
  ],
  "web_after": [
+  "chat-kit",
   "steps",
   "theme",
   "kernel/clock",

@@ -20,7 +20,8 @@
   "steps",
   "theme",
   "kernel/clock",
-  "kernel/page"
+  "kernel/page",
+  "media/diagram"
  ],
  "runs": "on-demand",
  "every_min": 0,

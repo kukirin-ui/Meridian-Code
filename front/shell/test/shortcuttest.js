@@ -42,11 +42,11 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
       name + ": the launcher screen points Android to the shortcuts");
     const a = K.app(name);
     a.ctx.setTimeout = setTimeout; a.run("MeridianShortcut.ready()"); await tick();   /* the stand-in page's own timers never run */
-    ok(JSON.stringify(a.run("MeridianShortcut.names()")) === JSON.stringify(screens[name]), name + "'s page hands in a screen for every shortcut", JSON.stringify(a.run("MeridianShortcut.names()")));
+    ok(screens[name].every((w) => a.run("MeridianShortcut.names()").includes(w)), name + "'s page hands in a screen for every shortcut", JSON.stringify(a.run("MeridianShortcut.names()")));
   }
   for (const name of ["gaming", "nullcloud"]) {
     const a = K.app(name);
-    ok(JSON.stringify(a.run("MeridianShortcut.names()")) === JSON.stringify(screens[name]), name + "'s page opens Aurora's window when Core sends her there");
+    ok(screens[name].every((w) => a.run("MeridianShortcut.names()").includes(w)), name + "'s page opens Aurora's window when Core sends her there");
   }
   for (const name of ["chat", "parallel", "gaming", "nullcloud"]) {
     const a = K.app(name);

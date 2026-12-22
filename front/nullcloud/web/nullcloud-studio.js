@@ -773,6 +773,7 @@
       + '<div class="btnrow"><button class="btn" type="button" data-studio="say"' + (run.on ? " disabled" : "") + '>Go</button><button class="btn" type="button" data-studio="learn"' + (run.on ? " disabled" : "") + '>Learn</button><button class="btn" type="button" data-studio="write"' + (run.on ? " disabled" : "") + '>Write</button><button class="btn" type="button" data-studio="scrape"' + (run.on ? " disabled" : "") + '>Scrape</button></div>'
       + '<div class="btnrow"><label class="f">Audience <input id="studioaud" value="' + E(view.aud || "") + '" placeholder="Anyone"></label><label class="f">Length (pages) <input id="studiolen" type="number" min="0" step="0.5" value="' + E(view.len || "") + '" placeholder="As the sources allow"></label></div>'
       + '<div class="btnrow"><label class="f">Scrape depth <input id="studiodepth" type="number" min="0" value="' + E(view.depth || 0) + '"></label><label class="f">Write as <select id="studiostyle"><option value="report">Research report</option><option value="blog"' + (view.style === "blog" ? " selected" : "") + '>Blog post</option></select></label></div>'
+      + '<button class="ghost" type="button" data-studio="diagram">Diagram of the sources</button>'
       + (run.on ? '<button class="ghost" type="button" data-studio="stop">Stop</button>' : "")
       + '<div id="studiolog" class="studiolog">' + logHtml() + '</div></article>';
     if (draft) {
@@ -841,6 +842,7 @@
       return;
     }
     switch (b.getAttribute("data-studio")) {
+      case "diagram": if (W.MeridianDiagram) W.MeridianDiagram.open(picture()); break;
       case "say": {
         if (!q) { if (typeof W.toast === "function") W.toast("Say what to learn, write, scrape or read"); break; }
         var u = understand(q); if (typeof W.toast === "function") W.toast(sayLine(u));
@@ -882,7 +884,43 @@
   try { if (W.MeridianStudio && MeridianStudio.radar) MeridianStudio.radar("schedule"); } catch (e) { }
   W.ncRadarDone = function (id, r) { try { W.dispatchEvent(new CustomEvent("meridian-radar", { detail: r || {} })); } catch (e) { } };
 
+  /* the Studio's sources and how they relate, for media/diagram. With a written draft: each section and the sources it
+     cites ([k] in its own text), the sentences without one, and the sources nothing cites. Without one: the research list,
+     by topic and site. Only what is written there: a source that is cited is not said to be right. */
+  function picture() {
+    var ents = [], notes = [];
+    function add(id, label, sub, o) { ents.push(Object.assign({ id: id, label: label, depth: 0, state: "", sub: [].concat(sub).filter(Boolean).map(function (s) { return { s: s }; }) }, o || {})); }
+    if (draft && draft.text) {
+      var used = {}, n = draft.src.length, body = draft.text.split(/^## Sources\s*$/m)[0];
+      add("topic", draft.topic, n + " sources");
+      body.split(/^(?=## )/m).forEach(function (part, i) {
+        var h = /^## (.+)/.exec(part); if (!h) return;
+        var ks = {}; (part.match(/\[(\d+)\]/g) || []).forEach(function (m) { ks[Number(m.slice(1, -1))] = (ks[Number(m.slice(1, -1))] || 0) + 1; });
+        var c = check(part, n), list = Object.keys(ks).map(Number).sort(function (a, b) { return ks[b] - ks[a]; });
+        add("s" + i, h[1], [list.length ? list.length + (list.length === 1 ? " source" : " sources") + " cited" : "cites no source", c.unsourced.length ? c.unsourced.length + (c.unsourced.length === 1 ? " sentence" : " sentences") + " without a source" : ""], { state: c.dangling.length || !list.length ? "failed" : c.unsourced.length ? "waiting" : "done", detail: { words: part.trim().slice(0, 3000) } });
+        list.forEach(function (k) { var s = draft.src[k - 1]; if (s) used[k] = (used[k] || 0) + ks[k]; add("s" + i + "-" + k, s ? "[" + k + "] " + s.title : "[" + k + "] is not one of the sources", [s ? host(s.url) : "", "cited " + ks[k] + (ks[k] === 1 ? " time" : " times") + " here"], { depth: 1, parent: "s" + i, state: s ? "" : "failed", detail: { words: s ? (s.url || "") + "\n\n" + String(s.text || "").slice(0, 1500) : "" } }); });
+      });
+      var rest = draft.src.map(function (s, k) { return { s: s, k: k + 1 }; }).filter(function (x) { return !used[x.k]; });
+      if (rest.length) { add("rest", "Not cited anywhere", rest.length + (rest.length === 1 ? " source" : " sources"), { state: "waiting" }); rest.forEach(function (x) { add("r" + x.k, "[" + x.k + "] " + x.s.title, host(x.s.url), { depth: 1, parent: "rest" }); }); }
+      return { schemaVersion: 1, kind: "ladder", title: "Sources of " + draft.topic, producer: "studio", entities: ents, relations: [], unknown: [], findings: [], limits: ["A citation says where a sentence points, not that the source supports it."] };
+    }
+    var topics = {}, order_ = [];
+    S.research.forEach(function (r) { if (!r) return; var t = r.topic || "No topic"; if (!topics[t]) { topics[t] = {}; order_.push(t); } var h = host(r.url) || "No site"; (topics[t][h] = topics[t][h] || []).push(r); });
+    order_.slice(0, 12).forEach(function (t, i) {
+      var hs = Object.keys(topics[t]), all = hs.reduce(function (n, h) { return n + topics[t][h].length; }, 0);
+      add("t" + i, t, all + (all === 1 ? " page" : " pages") + " from " + hs.length + (hs.length === 1 ? " site" : " sites"));
+      hs.slice(0, 20).forEach(function (h, j) {
+        add("t" + i + "h" + j, h, topics[t][h].length + (topics[t][h].length === 1 ? " page" : " pages"), { depth: 1, parent: "t" + i, detail: { words: topics[t][h].map(function (r) { return r.title + "\n" + r.url; }).join("\n\n") } });
+        topics[t][h].slice(0, 8).forEach(function (r, k) { add("t" + i + "h" + j + "p" + k, r.title || r.url, [r.chars ? r.chars + " characters" : "", r.pending || r.unread ? "not read yet" : r.incomplete ? "not whole" : r.doc ? "in Core's Mind" : "in the research list"], { depth: 2, parent: "t" + i + "h" + j, state: r.pending || r.unread || r.incomplete ? "waiting" : "done", detail: { words: r.url } }); });
+      });
+    });
+    if (order_.length > 12) notes.push("The newest 12 topics are drawn, of " + order_.length + ".");
+    if (!order_.length) notes.push("The research list is empty: Learn a topic or add a page first.");
+    return { schemaVersion: 1, kind: "ladder", title: "Sources", producer: "studio", entities: ents, relations: [], unknown: [], findings: [], limits: notes };
+  }
+
   W.NcStudio = {
+    picture: picture,
     view: view, homeCard: homeCard, settingsHtml: settingsHtml,
     /* the reader's fetch (Read is not the Studio: OFF does not apply); null when this build has no Studio fetcher */
     fetch: function (url) { return W.MeridianStudio && MeridianStudio.get ? get(url, null, true) : null; },

@@ -1228,6 +1228,7 @@ async function getSource() {
 }
 /* the work steps (front/steps): what NullCloud reads, asks and starts is a run there, so its diagram shows it */
 function ncSteps() { return window.MeridianSteps || null; }
+document.addEventListener("click", function (ev) { if (ev.target && ev.target.closest && ev.target.closest("[data-outline]")) openOutline(); });
 /* a model call of the reading as a step of its run: which model, how long, or why not */
 function readAsk(run, title, ask) {
   const id = run ? run.step("model", title, routeLabel(state.route) || "", { engine: "models" }) : "";
@@ -1255,6 +1256,7 @@ async function runAction(action) {
   const src = await getSource();
   if (runId !== state.runId) return;
   if (run) run.done(srcId, !!src.ok, src.ok ? (src.title || "") + "\n" + src.text.length + " characters" + (src.incomplete ? ", not the whole page" : "") + (src.url ? "\n" + src.url : "") : src.error);
+  if (src.ok) state.seen = { title: src.title, url: src.url, text: src.text };
   if (!src.ok && run) { state.steps = null; run.end(false, src.error); }
   if (!src.ok) { state.running = false; setOut("", ""); toast(src.error); render(); return; }
   const limit = maxChars();
@@ -1505,6 +1507,12 @@ function homeView() {
   if (lib.length) h += '<section><p class="nmsec">' + E("Recent") + '</p><div class="list">' + lib.map(function (it, i) { return '<button class="row" type="button" data-lib="' + i + '"><span><b>' + E(it.title) + '</b><br><span class="muted">' + E(t("a_" + it.action)) + '</span></span><span class="pill">' + E(t("open")) + '</span></button>'; }).join("") + '</div></section>';
   return win("NullCloud", h + '</div>');
 }
+/* the page that was read, as its own headings (media/diagram's fromText) */
+function openOutline() {
+  const D = window.MeridianDiagram, s = state.seen; if (!D) return;
+  if (!s) { toast("Read a source first: its outline is drawn from what was read."); return; }
+  D.open(D.fromText(s.text, { title: s.title, path: s.url || s.title }));
+}
 function readView() {
   const pdf = state.pdf ? '<div class="row"><span>PDF · ' + esc(state.pdf.name) + (state.pdf.pages ? " · " + state.pdf.pages + " pages" : "") + " · " + state.pdf.text.length + " " + esc(t("chars")) + (state.pdf.truncated ? " · " + esc(t("incomplete")) : "") + '</span><button class="ghost danger" type="button" id="clearpdf">' + esc(t("clear")) + '</button></div>' : "";
   const ask = state.action === "ask" ? '<label class="f">' + esc(t("question")) + '<input id="q" autocomplete="off" /></label>' : "";
@@ -1520,6 +1528,7 @@ function readView() {
         (state.running ? '<button class="ghost danger" type="button" id="stoprun">' + esc(t("stopRun")) + '</button>' : '<button class="btn" type="button" id="run">' + esc(t("run")) + '</button>') +
       '</article>' +
       '<article class="plate"><p class="sec">' + esc(t("result")) + '</p>' + meta + '<p class="muted" id="runstatus">' + esc(state.status) + '</p>' +
+        (state.seen && !state.running ? '<div class="btnrow"><button class="ghost" type="button" data-outline="1">Outline of this source</button></div>' : "") +
         '<div class="out md" id="out" aria-live="polite" data-empty="' + esc(t("resultEmpty")) + '">' + md(state.output) + '</div>' + ncDoctorHtml() + ncOpenHtml() +
         (state.output && !state.running ? '<div class="btnrow"><button class="ghost" type="button" id="copy">' + esc(t("copy")) + '</button><button class="ghost" type="button" id="share">' + esc(t("share")) + '</button><button class="ghost" type="button" id="savefile">' + esc(t("saveFile")) + '</button><button class="ghost" type="button" id="savelib">' + esc(t("saveLib")) + '</button></div>' : "") +
       '</article>' +

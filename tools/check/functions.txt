@@ -5,6 +5,7 @@ ask knowledge.find
 ask knowledge.keep
 ask knowledge.outcome
 ask lab.case
+ask media.diagram
 ask media.make
 ask models.choose
 ask models.outcome
@@ -751,6 +752,7 @@ button nullcloud data-share=svg
 button nullcloud data-share=text
 button nullcloud data-studio=clearcache
 button nullcloud data-studio=clearlist
+button nullcloud data-studio=diagram
 button nullcloud data-studio=discard
 button nullcloud data-studio=go
 button nullcloud data-studio=learn
@@ -1403,10 +1405,13 @@ capability Labs: Test Android on this phone
 capability Labs: Virtual Android on GitHub
 capability Labs: What the library knows about an Android case
 capability Media: A picture for any app
+capability Media: A source's outline, and what a report stands on
 capability Media: Checked against your words
 capability Media: Diagrams of facts
 capability Media: Make a picture
 capability Media: Media scene cards
+capability Media: Memory, heat and clocks drawn
+capability Media: Mermaid blocks drawn in Chat
 capability Media: Safe model code
 capability Media: Same scene, same picture
 capability Media: Score card
@@ -1725,9 +1730,11 @@ page chat MeridianDiagram.fromLadder
 page chat MeridianDiagram.fromMap
 page chat MeridianDiagram.fromRun
 page chat MeridianDiagram.fromSources
+page chat MeridianDiagram.fromText
 page chat MeridianDiagram.fromWork
 page chat MeridianDiagram.html
 page chat MeridianDiagram.importSpec
+page chat MeridianDiagram.inline
 page chat MeridianDiagram.isOpen
 page chat MeridianDiagram.layout
 page chat MeridianDiagram.mermaid
@@ -1920,6 +1927,7 @@ page chat MeridianMemory.onStateChange
 page chat MeridianMemory.registerCache
 page chat MeridianMemory.registerCanvasRecovery
 page chat MeridianMemory.restoreViewportImages
+page chat MeridianMermaid.parse
 page chat MeridianMind.available
 page chat MeridianMind.cards
 page chat MeridianMind.checkIn
@@ -2349,9 +2357,11 @@ page core MeridianDiagram.fromLadder
 page core MeridianDiagram.fromMap
 page core MeridianDiagram.fromRun
 page core MeridianDiagram.fromSources
+page core MeridianDiagram.fromText
 page core MeridianDiagram.fromWork
 page core MeridianDiagram.html
 page core MeridianDiagram.importSpec
+page core MeridianDiagram.inline
 page core MeridianDiagram.isOpen
 page core MeridianDiagram.layout
 page core MeridianDiagram.mermaid
@@ -2652,9 +2662,11 @@ page gaming MeridianDiagram.fromLadder
 page gaming MeridianDiagram.fromMap
 page gaming MeridianDiagram.fromRun
 page gaming MeridianDiagram.fromSources
+page gaming MeridianDiagram.fromText
 page gaming MeridianDiagram.fromWork
 page gaming MeridianDiagram.html
 page gaming MeridianDiagram.importSpec
+page gaming MeridianDiagram.inline
 page gaming MeridianDiagram.isOpen
 page gaming MeridianDiagram.layout
 page gaming MeridianDiagram.mermaid
@@ -3062,9 +3074,11 @@ page nullcloud MeridianDiagram.fromLadder
 page nullcloud MeridianDiagram.fromMap
 page nullcloud MeridianDiagram.fromRun
 page nullcloud MeridianDiagram.fromSources
+page nullcloud MeridianDiagram.fromText
 page nullcloud MeridianDiagram.fromWork
 page nullcloud MeridianDiagram.html
 page nullcloud MeridianDiagram.importSpec
+page nullcloud MeridianDiagram.inline
 page nullcloud MeridianDiagram.isOpen
 page nullcloud MeridianDiagram.layout
 page nullcloud MeridianDiagram.mermaid
@@ -3730,9 +3744,11 @@ page parallel MeridianDiagram.fromLadder
 page parallel MeridianDiagram.fromMap
 page parallel MeridianDiagram.fromRun
 page parallel MeridianDiagram.fromSources
+page parallel MeridianDiagram.fromText
 page parallel MeridianDiagram.fromWork
 page parallel MeridianDiagram.html
 page parallel MeridianDiagram.importSpec
+page parallel MeridianDiagram.inline
 page parallel MeridianDiagram.isOpen
 page parallel MeridianDiagram.layout
 page parallel MeridianDiagram.mermaid

@@ -1,6 +1,6 @@
 # Diagram
 
-- Kind: service · state: built · after: render
+- Kind: service · state: built · after: render · web after: kernel/page
 
 What Meridian already knows, drawn. Not a sixth app and not a second painter.
 
@@ -16,6 +16,8 @@ New, in this station:
 - One JSON shape (`schemaVersion` 1): entities, relations, evidence. Evidence is `source` (a file and a line that were read) or `authored` (someone wrote it).
 - `fromLadder` draws one run as its branches (kind `ladder`): the stages from top to bottom, each try moved in under its stage with its time and its reason, the engine a step went to, and the one that passed marked to the end. A step says more about itself in front/steps' last argument (lane, engine, judged, undone, diff, out, cards); what it does not say is read only from the titles the Auto feed, the Fixer and MeridianJobs write one way. A patch counts as passed only when the step says so, or when the run ended well and nothing came after it; a patch the run went on after did not pass.
 - The sheet: one finger moves it, two fingers zoom, a double tap goes nearer and back, Reset goes to the start, where no letter is under 11 px. A tap opens what the box is: its words, its output, its change, its cards. "Words" is the same diagram as text. While a run works only what is different is drawn again; nothing is drawn while the page is hidden. Android's Back closes the panel, then the sheet (front/shell).
+- `web/meridian-mermaid.js` (in Chat) reads a Mermaid block into this station's shape, from the syntax pages of Mermaid's documentation: flowchart, sequence, class, state, ER, gantt, mindmap. What only decorates is left out; a group is named in a note, not framed; a line it does not know refuses the whole block with its number, and Chat shows the source as code. A row wider than a phone and a half is drawn from top to bottom.
+- `media.diagram` (MeridianEngines): another engine hands in a run, a map, files, work lines, a Mermaid block or a diagram and gets its words, its Mermaid text and, with `show`, the sheet on the page.
 - Out of the page: PNG and SVG through Android's share sheet (from there also saved), Mermaid text to copy, and plain words. The colours are the theme's.
 - Twelve layouts (the ten below, `ladder` and `engines`): architecture, workflow, sequence, timeline, waterfall, tree, dataflow, lifecycle, ERD and class. A sequence message with no order is not given one. A bar with no times is not drawn. A node with two parents is not forced into a tree. A data flow draws only a relation whose kind is already `flows`. A lifecycle places an entity only when it already has an order. An ERD draws a field only when the caller listed it, and a relation with no kind is not drawn. A class diagram draws `extends` and `implements` only.
 - `fromSources` reads JavaScript `import` / `require` and Python `import` / `from` in text the caller already holds. A name that is not one of those files is not an arrow.

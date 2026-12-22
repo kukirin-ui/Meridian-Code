@@ -1,6 +1,6 @@
 # Shell
 
-- Kind: service · state: built · after: bus/link, care/health, phone/termux-jobs · web after: steps, theme, kernel/clock, kernel/page, library/card-search, media/diagram, peer/mesh, voice/speak
+- Kind: service · state: built · after: bus/link, care/health, phone/termux-jobs · web after: chat-kit, steps, theme, kernel/clock, kernel/page, library/card-search, media/diagram, peer/mesh, voice/speak
 
 src/android: Web (window.MeridianWeb, Custom Tab; its NavGuard.allowOpen is now Links.allowOpen) and PickActivity (the import picker), moved from the old shared Java.
 

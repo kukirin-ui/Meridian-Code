@@ -29,3 +29,6 @@ What this station must always and never do, and what checks each rule.
    Checked by: `.github/workflows/nullcloud.yml` and `sh tools/build/build-app.sh nullcloud`.
 7. Do not duplicate shared `fetch/download`, `fetch/pdf`, `fetch/studio`, `phone/apps`, `phone/device-actions`, shell, or task-pool behavior.
    Checked by: station dependency review and the bridge regression test.
+8. A source's outline is its own headings, and the Studio's picture is what the draft's own text cites; a citation is never
+   called a proof. Reading, the Studio's work, starting a model and getting one are runs on the work steps.  
+   Checked by: node tools/check/test_stations.js front/nullcloud (picturetest.js)

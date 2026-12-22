@@ -550,6 +550,30 @@
      ]
     },
     {
+     "name": "Mermaid blocks drawn in Chat",
+     "what": "A Mermaid flowchart, sequence, class, state, ER, gantt or mind map in an answer is drawn on the spot, opens on the whole page, and keeps its source; one that cannot be read stays text with the reason.",
+     "stations": [
+      "media/diagram",
+      "front/chat"
+     ]
+    },
+    {
+     "name": "Memory, heat and clocks drawn",
+     "what": "Gaming draws what holds the memory, the hottest sensors and each clock with what holds it down, live from the phone's own readings.",
+     "stations": [
+      "front/gaming",
+      "media/diagram"
+     ]
+    },
+    {
+     "name": "A source's outline, and what a report stands on",
+     "what": "NullCloud draws a read page as its own headings, and a written report as its sections with the sources each one cites, the sentences without one and the sources nothing cites.",
+     "stations": [
+      "front/nullcloud",
+      "media/diagram"
+     ]
+    },
+    {
      "name": "The run diagram",
      "what": "The Diagram button of the work steps draws any run in every app while it goes: what was tried, in which stage, how long it took, why it did not work, where it went to another engine and the try that passed; a tap shows a step's output, change and cards.",
      "stations": [

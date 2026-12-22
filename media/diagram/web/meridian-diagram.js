@@ -9,6 +9,7 @@
    MeridianDiagram.fromRun(run, now) -> one work-steps run; no end is invented
    MeridianDiagram.fromLadder(run, now, { open, engine }) -> the same run as its branches: what was tried, in which stage,
      what each try ended with and why, the engine a step went to, and the one that passed; only from what the run recorded
+   MeridianDiagram.fromText(text, { title, path }) -> a text's own headings as an outline, with what stands under each
    MeridianDiagram.fromWork(log) -> lines already written, in the order they were written
    MeridianDiagram.open(ir, o) -> the sheet on the page; open(null) when there is nothing to draw. It pans, pinches, zooms
      on a double tap and goes back with Reset. o: { views: [{ id, label, make(open) -> ir }], onCard(id) -> { title, body },
@@ -48,11 +49,13 @@
     if (max && out.length > max) { out = out.slice(0, max); while (textW(out[max - 1] + "…", size) > px) out[max - 1] = out[max - 1].slice(0, -1); out[max - 1] += "…"; }
     return out;
   }
+  function fieldsOf(e) { return (e.fields || []).map(function (f) { return typeof f === "string" ? f : f && f.name; }).filter(Boolean).map(String); }
   function sizeOf(e) {
     var lines = wrap(e.label || e.id, MAXW - 16, F, 5), w = NW;
-    (e.fields || []).forEach(function (f) { w = Math.max(w, Math.ceil(textW(typeof f === "string" ? f : f && f.name, F)) + 16); });
+    fieldsOf(e).forEach(function (f) { w = Math.max(w, Math.ceil(textW(f, F)) + 16); });
     lines.forEach(function (l) { w = Math.max(w, Math.ceil(textW(l, F)) + 16); });
-    return { lines: lines, w: Math.min(MAXW, w), h: Math.max(NH, lines.length * LH + 12) };
+    var fs = fieldsOf(e);
+    return { lines: lines, w: Math.min(fs.length ? 240 : MAXW, w), h: Math.max(NH, lines.length * LH + 12) + fs.length * 14 };
   }
 
   function check(ir) {
@@ -101,6 +104,8 @@
     z = z || sizeOf(e);
     var n = { id: e.id, label: String(e.label || e.id), x: Math.round(x), y: Math.round(y), w: z.w, h: z.h, state: e.state || "", lines: z.lines.map(function (l) { return { s: l, size: F }; }) };
     if (e.shape) n.shape = e.shape;
+    var fs = fieldsOf(e);
+    if (fs.length) { n.fields = fs; n.lines = n.lines.map(function (l) { return { s: l.s, size: F, bold: true }; }).concat(fs.map(function (f) { return { s: wrap(f, z.w - 16, F, 1)[0], size: F, tone: "muted", lh: 14 }; })); }
     return n;
   }
 
@@ -119,6 +124,7 @@
     if (r.dash) e.dash = true;
     if (r.state) e.state = r.state;
     if (r.plain) e.plain = true;
+    if (r.both) e.both = true;
     return e;
   }
   function edgeGeom(nodes, relations) {
@@ -131,9 +137,11 @@
   /* ranks from top to bottom (dir "LR": from left to right). In a rank a box stands near the ones that lead to it; a rank
      of more than four is broken into rows, so a phone shows it without a mile to pan */
   function architecture(ir) {
-    var rank = rankOf(ir.entities, ir.relations), by = [], pos = {}, inc = {}, lr = ir.dir === "LR", PER = 4, rows = [], nodes = [];
-    var gap = (ir.relations || []).some(function (r) { return r.label; }) ? 44 : 28;
-    (ir.relations || []).forEach(function (r) { (inc[r.to] = inc[r.to] || []).push(r.from); });
+    /* what is extended stands over what extends it */
+    var flow = (ir.relations || []).map(function (r) { return r.kind === "extends" || r.kind === "implements" || r.up ? { from: r.to, to: r.from } : r; });
+    var rank = rankOf(ir.entities, flow), by = [], pos = {}, inc = {}, lr = ir.dir === "LR" || ir.dir === "RL", PER = 4, rows = [], nodes = [];
+    var gap = 28 + (ir.relations || []).reduce(function (n, r) { return Math.max(n, r.label ? wrap(r.label, 130, F, 3).length * LH : 0); }, 0);
+    flow.forEach(function (r) { (inc[r.to] = inc[r.to] || []).push(r.from); });
     byId(ir.entities).forEach(function (e) { var r = rank[e.id] || 0; (by[r] = by[r] || []).push(e); });
     by.forEach(function (list) {
       if (!list) return;
@@ -153,6 +161,9 @@
       });
       at += deep + (lr ? gap + 12 : gap);
     });
+    /* a row from left to right that is wider than a phone and a half is drawn from top to bottom instead: the same arrows */
+    if (lr && at > 620 && !ir.wide) return architecture(Object.assign({}, ir, { dir: ir.dir === "RL" ? "BT" : "TB" }));
+    if (ir.dir === "RL" || ir.dir === "BT") { var end = at - (lr ? gap + 12 : gap) + 16; nodes.forEach(function (n) { if (lr) n.x = end - n.x - n.w; else n.y = end - n.y - n.h; }); }
     nodes.sort(function (a, b) { return a.id < b.id ? -1 : 1; });
     return { nodes: nodes, edges: edgeGeom(nodes, ir.relations), skipped: [] };
   }
@@ -182,25 +193,31 @@
     var msgs = (ir.relations || []).filter(function (r) { return typeof r.order === "number"; });
     (ir.relations || []).forEach(function (r) { if (typeof r.order !== "number") skipped.push({ id: r.id || (r.from + ">" + r.to), why: "no order, so it is not placed" }); });
     msgs.sort(function (a, b) { return a.order - b.order; });
-    var y = 16 + head + 18, words = [], edges = [];
+    var y = 16 + head + 18, words = [], edges = [], frames = [], notes = [];
     msgs.forEach(function (r) {
       var a = at[r.from], b = at[r.to];
       if (!a || !b) return;
+      /* a block's name (loop, alt …) across the whole width, a note over the ones it is about: words, not arrows */
+      if (r.frame) { frames.push({ y: y }); wrap(r.label, x - 60, F, 2).forEach(function (l) { words.push({ s: l, x: 20, y: y + 5, size: F, tone: "accent" }); y += LH; }); y += 12; return; }
+      if (r.note) {
+        var x1 = Math.min(a.x, b.x), x2 = Math.max(a.x + a.w, b.x + b.w), nl = wrap(r.label, Math.max(NW, x2 - x1) - 12, F, 5);
+        notes.push({ x: x1, y: y, w: x2 - x1, h: nl.length * LH + 8 }); nl.forEach(function (l) { words.push({ s: l, x: x1 + 6, y: y + 4, size: F, tone: "text", on: true }); y += LH; }); y += 18; return;
+      }
       var ax = a.x + a.w / 2, bx = b.x + b.w / 2, self = a === b, span = self ? MAXW : Math.max(NW, Math.abs(bx - ax) - 16), ls = r.label ? wrap(r.label, span, F, 4) : [];
       ls.forEach(function (l) { words.push({ s: l, x: self ? ax + 8 : Math.round((ax + bx) / 2 - textW(l, F) / 2), y: y, size: F, tone: "text" }); y += LH; });
       y += 4;
-      var one = Object.assign({}, r); delete one.label;
+      var one = Object.assign({}, r); delete one.label; delete one.plain;
       edges.push(edge(one, self ? [[ax, y], [ax + 26, y], [ax + 26, y + 12], [ax, y + 12]] : [[ax, y], [bx, y]]));
       y += self ? 30 : 20;
     });
     /* each one's lifeline, under the messages */
     var lines = nodes.map(function (n) { return { x: n.x + n.w / 2, y1: n.y + n.h, y2: y }; });
-    return { nodes: nodes, edges: edges, skipped: skipped, words: words, lifelines: msgs.length ? lines : [] };
+    return { nodes: nodes, edges: edges, skipped: skipped, words: words, notes: notes, frames: frames.map(function (f) { return { x: 12, y: f.y, w: x - 48 }; }), lifelines: msgs.length ? lines : [] };
   }
 
   /* a length of time in words. days: whole days (a plan), else milliseconds */
-  function span_(d, ir) { return ir && ir.unit === "day" ? Math.max(1, Math.round(d)) + (Math.round(d) > 1 ? " days" : " day") : took(d); }
-  function took(ms) { ms = Math.max(0, Math.round(ms)); return ms < 1000 ? ms + " ms" : ms < 60000 ? (Math.round(ms / 100) / 10) + " s" : Math.floor(ms / 60000) + " min " + Math.round((ms % 60000) / 1000) + " s"; }
+  function span_(d, ir) { var n = Math.round(d / 864e5 * 10) / 10; return ir && ir.unit === "day" && n >= 1 ? n + (n === 1 ? " day" : " days") : took(d); }
+  function took(ms) { ms = Math.max(0, Math.round(ms)); if (ms >= 36e5) return Math.floor(ms / 36e5) + " h" + (ms % 36e5 >= 6e4 ? " " + Math.round((ms % 36e5) / 6e4) + " min" : ""); return ms < 1000 ? ms + " ms" : ms < 60000 ? (Math.round(ms / 100) / 10) + " s" : Math.floor(ms / 60000) + " min " + Math.round((ms % 60000) / 1000) + " s"; }
   function toneOf(state) { return { done: "ok", passed: "ok", failed: "bad", running: "accent", waiting: "warn", tried: "muted" }[state] || ""; }
 
   function bars(ir, waterfall) {
@@ -223,7 +240,7 @@
     var y = 16;
     var nodes = placed.map(function (p) {
       var x = 16 + ((p.t0 - lo) / span) * 332, w = Math.max(8, ((p.t1 - p.t0) / span) * 332), took = waterfall && !ir.ms ? "" : span_(p.t1 - p.t0, ir);
-      var ls = wrap(String(p.e.label || p.e.id), 332, F, 2), sub = [p.e.state || "", !waterfall && ir.unit !== "day" && p.t1 - p.t0 < 20 ? "at " + span_(p.t0 - lo, ir) : took].filter(Boolean).join(" · "), n;
+      var ls = wrap(String(p.e.label || p.e.id), 332, F, 2), sub = [p.e.says != null ? p.e.says : p.e.state || "", p.e.instant ? "" : !waterfall && ir.unit !== "day" && p.t1 - p.t0 < 20 ? "at " + span_(p.t0 - lo, ir) : took].filter(Boolean).join(" · "), n;
       n = { id: p.e.id, label: String(p.e.label || p.e.id) + (p.e.state ? " " + p.e.state : ""), x: Math.round(Math.min(x, 340)), y: y + ls.length * LH + (sub ? LH : 0) + 2, w: Math.round(w), h: 12, state: p.e.state || "",
         lines: [], bar: true, cap: { x: 16, y: y, w: 332, lines: ls.map(function (l) { return { s: l, size: F }; }).concat(sub ? [{ s: sub, size: F, tone: toneOf(p.e.state) || "muted" }] : []) } };
       y = n.y + n.h + 14;
@@ -311,6 +328,8 @@
       if (!r.kind) skipped.push({ id: r.id || (r.from + ">" + r.to), why: "no relation kind, so it is not drawn" });
       else keep.push(r);
     });
+    /* with words on the lines the boxes stand in ranks, so there is room for the words */
+    if (keep.some(function (r) { return r.label; })) { var ranked = architecture({ entities: ir.entities, relations: keep }); ranked.skipped = skipped; return ranked; }
     list.forEach(function (e) {
       var fields = [];
       (e.fields || []).forEach(function (f) {
@@ -320,15 +339,14 @@
       prepared.push({ e: e, fields: fields });
     });
     /* two or three to a row, each as wide as its longest field; one line per field */
-    var PER = 3, colW = [], rowH = [], z = prepared.map(function (p) { var s = sizeOf({ id: p.e.id, label: p.e.label, fields: p.fields }); s.h = s.h + p.fields.length * 14; return s; });
+    var PER = 3, colW = [], rowH = [], z = prepared.map(function (p) { return sizeOf(p.e); });
     prepared.forEach(function (p, i) { colW[i % PER] = Math.max(colW[i % PER] || 0, z[i].w); rowH[(i / PER) | 0] = Math.max(rowH[(i / PER) | 0] || 0, z[i].h); });
-    var labels = keep.some(function (r) { return r.label; }), rowY = [], y0 = 16, colX = [], x0 = 16;
-    rowH.forEach(function (h, i) { rowY[i] = y0; y0 += h + (labels ? 44 : 28); });
-    colW.forEach(function (w, i) { colX[i] = x0; x0 += w + (labels ? 64 : 24); });
+    var rowY = [], y0 = 16, colX = [], x0 = 16;
+    rowH.forEach(function (h, i) { rowY[i] = y0; y0 += h + 28; });
+    colW.forEach(function (w, i) { colX[i] = x0; x0 += w + 24; });
     var nodes = prepared.map(function (p, i) {
       var n = node(p.e, colX[i % PER], rowY[(i / PER) | 0], z[i]);
       n.fields = p.fields;
-      n.lines = n.lines.map(function (l) { return { s: l.s, size: F, bold: true }; }).concat(p.fields.map(function (f) { return { s: wrap(f, z[i].w - 16, F, 1)[0], size: F, tone: "muted", lh: 14 }; }));
       return n;
     });
     return { nodes: nodes, edges: edgeGeom(nodes, keep), skipped: skipped };
@@ -342,11 +360,12 @@
       var d = Math.min(6, e.depth || 0), x = X + d * IN, w = Math.max(160, W0 - d * IN), tw = e.tag ? Math.ceil(textW(e.tag, F)) + 14 : 0;
       var lines = wrap(e.label || e.id, w - 24 - tw, 13, d ? 2 : 3).map(function (l) { return { s: l, size: 13, bold: !d, lh: 17 }; });
       (e.sub || []).forEach(function (q) { if (q && q.s) wrap(q.s, w - 24, F, q.max || 2).forEach(function (l) { lines.push({ s: l, size: F, tone: q.tone || "muted", lh: 15 }); }); });
-      var h = 14 + lines.reduce(function (n, l) { return n + l.lh; }, 0);
+      var h = 14 + lines.reduce(function (n, l) { return n + l.lh; }, 0) + (typeof e.meter === "number" ? 9 : 0);
       if (nodes.length) y += d ? 8 : 16;
       var n = { id: e.id, label: String(e.label || e.id), x: x, y: y, w: w, h: h, state: e.state || "", lines: lines, band: true, depth: d };
       if (tw) n.tag = { s: String(e.tag), x: x + w - tw - 4, y: y + 6, w: tw, h: 19 };
       if (e.more) n.more = e.more;
+      if (typeof e.meter === "number") n.meter = { x: 12, y: h - 11, w: w - 22, part: Math.max(0, Math.min(1, e.meter)) };
       if (e.win) n.win = true;
       y += h; at[e.id] = n; nodes.push(n);
       if (d) {
@@ -462,12 +481,14 @@
         else if (t > 1 && len) { var ux = -dy / len * t / 2, uy = dx / len * t / 2, a = [M + p[0] * s, M + p[1] * s], z = [M + q[0] * s, M + q[1] * s]; ops.push({ op: "poly", pts: [[a[0] + ux, a[1] + uy], [z[0] + ux, z[1] + uy], [z[0] - ux, z[1] - uy], [a[0] - ux, a[1] - uy]], fill: c }); }
         else ops.push({ op: "line", x: M + n(p[0]), y: M + n(p[1]), x2: M + n(q[0]), y2: M + n(q[1]), stroke: c });
       }
+      (lay.frames || []).forEach(function (f) { seg([f.x, f.y], [f.x + f.w, f.y], "line", true); });
       (lay.lifelines || []).forEach(function (l) { if (nice) seg([l.x, l.y1], [l.x, l.y2], "line", true); });
       lay.edges.forEach(function (e) {
         var tone = edgeTone(e), i;
         for (i = 1; i < e.pts.length; i++) seg(e.pts[i - 1], e.pts[i], tone, e.dash, e.state === "win" || e.state === "running" ? 2 : 1);
-        if (nice && !e.plain) { var h = head(e.pts); ops.push({ op: "poly", pts: h.map(function (p) { return [M + p[0] * s, M + p[1] * s]; }), fill: C[tone] }); }
+        if (nice && !e.plain) (e.both ? [e.pts, e.pts.slice().reverse()] : [e.pts]).forEach(function (q) { ops.push({ op: "poly", pts: head(q).map(function (p) { return [M + p[0] * s, M + p[1] * s]; }), fill: C[tone] }); });
       });
+      (lay.notes || []).forEach(function (t) { if (nice) rect(t.x, t.y, t.w, t.h, "line"); rect(t.x + 1, t.y + 1, t.w - 2, t.h - 2, "panel"); });
       lay.nodes.forEach(function (nd) {
         var tone = toneOf(nd.state);
         if (nd.bar) {
@@ -479,6 +500,7 @@
         if (nice) { var bc = nd.off ? "line" : tone && nd.band ? tone : nd.band ? "line" : "accent"; rect(nd.x, nd.y, nd.w, nd.h, bc); rect(nd.x + 1, nd.y + 1, nd.w - 2, nd.h - 2, "panel"); }
         else rect(nd.x, nd.y, nd.w, nd.h, "panel");
         if (nice && nd.band && tone) rect(nd.x, nd.y, 4, nd.h, tone);
+        if (nd.meter) { rect(nd.x + nd.meter.x, nd.y + nd.meter.y, nd.meter.w, 4, "line"); if (nd.meter.part > 0) rect(nd.x + nd.meter.x, nd.y + nd.meter.y, nd.meter.w * nd.meter.part, 4, tone || "accent"); }
         if (nice && nd.tag) rect(nd.tag.x, nd.tag.y, nd.tag.w, nd.tag.h, "line");
         if (nd.tag) words(nd.tag.x + 7, nd.tag.y + 3, nd.tag.s, F, "text");
         var ls = nd.lines, tall = ls.reduce(function (m, l) { return m + (l.lh || LH); }, 0), y = nd.y + (nd.band ? 7 : Math.max(4, (nd.h - tall) / 2)) + 1;
@@ -739,6 +761,23 @@
     return { schemaVersion: 1, kind: "timeline", title: title, producer: (run && run.engine) || "steps", entities: entities, relations: [], unknown: [], findings: [], limits: notes };
   }
 
+  /* a text's own headings (Markdown's #, as NullCloud's reader writes a page's h1 to h4), each with what stands under it.
+     A text with no heading has no outline, and that is said. */
+  function fromText(text, o) {
+    o = o || {}; var rows = String(text || "").split("\n"), list = [], up = [], cur = null, fence = false;
+    var root = { id: "t", label: o.title || "Text", depth: 0, sub: [{ s: String(text || "").length + " characters" }], state: "", detail: { words: o.path || "" }, evidence: [] };
+    rows.forEach(function (l, i) {
+      if (/^\s*```/.test(l)) fence = !fence;
+      var m = fence ? null : /^(#{1,6})\s+(.+?)\s*#*$/.exec(l);
+      if (!m) { if (cur && l.trim()) cur.has.push(l.trim()); return; }
+      while (up.length && up[up.length - 1].level >= m[1].length) up.pop();
+      cur = { id: "h" + i, label: m[2].replace(/\*\*|`|\[([^\]]*)\]\([^)]*\)/g, "$1"), level: m[1].length, depth: up.length ? 1 + up.length : 1, parent: up.length ? up[up.length - 1].id : "t", has: [], state: "", evidence: [{ how: "source", path: o.path || o.title || "the text", line: i + 1 }] };
+      up.push(cur); list.push(cur);
+    });
+    var ents = list.map(function (h) { var n = h.has.join(" ").length; return { id: h.id, label: h.label, depth: h.depth, parent: h.parent, state: "", evidence: h.evidence, sub: [{ s: n ? h.has.length + (h.has.length === 1 ? " paragraph" : " paragraphs") + ", " + n + " characters" : "nothing directly under it" }], detail: { words: h.has.join("\n\n").slice(0, 3000) } }; });
+    return { schemaVersion: 1, kind: "ladder", title: "Outline", producer: "text", entities: list.length ? [root].concat(ents) : [], relations: [], unknown: [], findings: [], limits: list.length ? [] : ["This text has no headings, so it has no outline to draw."] };
+  }
+
   /* ---------------------------------------------------------------- a run as its branches
      What the run recorded, nothing else. A step may say more about itself (front/steps, the last argument of step, note
      and done): lane (the stage it belongs to), engine (who did it), judged (what a check said: true, false), undone (it was
@@ -903,19 +942,22 @@
     return '<button type="button" class="' + cls + '" data-id="' + esc(n.id) + '"' + (n.more ? ' data-more="' + esc(n.more) + '"' : "") + ' style="left:' + d1(box.x) + "px;top:" + d1(box.y) + "px;width:" + d1(box.w) + "px;height:" + d1(box.h) + 'px" data-ev="' + esc(ev) + '" aria-label="' + esc(says) + '">'
       + lines.map(function (l) { return '<span class="mdg-l' + (l.tone ? " t-" + l.tone : "") + (l.bold ? " b" : "") + '" style="font-size:' + (l.size || F) + "px;line-height:" + (l.lh || LH) + 'px">' + esc(l.s) + "</span>"; }).join("")
       + (n.bar ? '<i class="mdg-bar1" style="left:' + d1(n.x - box.x) + "px;width:" + d1(n.w) + 'px"></i>' : "")
+      + (n.meter ? '<i class="mdg-m" style="left:' + n.meter.x + "px;top:" + (n.meter.y - 1) + "px;width:" + n.meter.w + 'px"><i style="width:' + d1(n.meter.part * 100) + '%"></i></i>' : "")
       + (n.tag ? '<em class="mdg-tag">' + esc(n.tag.s) + "</em>" : "") + "</button>";
   }
   /* every line of the diagram in one drawing under the boxes */
   function edgesHtml(lay, b) {
     var h = "";
+    (lay.frames || []).forEach(function (f) { h += '<path class="mdg-life" d="M' + d1(f.x) + " " + d1(f.y) + "H" + d1(f.x + f.w) + '"/>'; });
     (lay.lifelines || []).forEach(function (l) { h += '<path class="mdg-life" d="M' + d1(l.x) + " " + d1(l.y1) + "V" + d1(l.y2) + '"/>'; });
     lay.edges.forEach(function (e) {
       h += '<path class="mdg-e e-' + edgeTone(e) + (e.state ? " s-" + esc(e.state) : "") + (e.dash ? " dash" : "") + '" data-from="' + esc(e.from) + '" data-to="' + esc(e.to) + '" d="M' + e.pts.map(function (p) { return d1(p[0]) + " " + d1(p[1]); }).join("L") + '"/>';
-      if (!e.plain) h += '<path class="mdg-h e-' + edgeTone(e) + (e.state ? " s-" + esc(e.state) : "") + '" d="M' + head(e.pts).map(function (p) { return d1(p[0]) + " " + d1(p[1]); }).join("L") + 'Z"/>';
+      if (!e.plain) (e.both ? [e.pts, e.pts.slice().reverse()] : [e.pts]).forEach(function (q) { h += '<path class="mdg-h e-' + edgeTone(e) + (e.state ? " s-" + esc(e.state) : "") + '" d="M' + head(q).map(function (p) { return d1(p[0]) + " " + d1(p[1]); }).join("L") + 'Z"/>'; });
     });
+    (lay.notes || []).forEach(function (t) { h += '<rect class="mdg-nb" x="' + d1(t.x) + '" y="' + d1(t.y) + '" width="' + d1(t.w) + '" height="' + d1(t.h) + '" rx="4"/>'; });
     h = '<svg class="mdg-es" aria-hidden="true" width="' + Math.ceil(b.w + 8) + '" height="' + Math.ceil(b.h + 8) + '">' + h + "</svg>";
     lay.edges.forEach(function (e) { if (e.label) labelAt(e).forEach(function (l) { h += '<span class="mdg-w bg" style="left:' + (l.x - 3) + "px;top:" + l.y + 'px">' + esc(l.s) + "</span>"; }); });
-    (lay.words || []).forEach(function (t) { h += '<span class="mdg-w" style="left:' + t.x + "px;top:" + t.y + 'px">' + esc(t.s) + "</span>"; });
+    (lay.words || []).forEach(function (t) { h += '<span class="mdg-w' + (t.tone === "accent" ? " t-accent" : "") + (t.on ? "" : " bg2") + '" style="left:' + t.x + "px;top:" + t.y + 'px">' + esc(t.s) + "</span>"; });
     /* the family's one light runs down a path while the work is on it */
     lay.edges.forEach(function (e) {
       if (e.state !== "running") return;
@@ -932,15 +974,26 @@
   function noteHtml(note) {
     if (!note.length) return "";
     var all = note.join(" · ");
-    return note.length === 1 && all.length < 120 ? '<p class="mdg-note">' + esc(all) + "</p>" : '<details class="mdg-note"><summary>' + esc(note.length === 1 ? "What was left out, and why" : note.length + " notes: what was left out, and why") + "</summary>" + note.map(function (n) { return "<p>" + esc(n) + "</p>"; }).join("") + "</details>";
+    return note.length === 1 && all.length < 120 ? '<p class="mdg-note">' + esc(all) + "</p>" : '<details class="mdg-note"><summary>' + esc(note.length === 1 ? "A note on this diagram" : note.length + " notes on this diagram") + "</summary>" + note.map(function (n) { return "<p>" + esc(n) + "</p>"; }).join("") + "</details>";
   }
   function html(ir) {
     if (!ir) return '<p class="mdg-note">Nothing to draw yet. Nothing was invented.</p>';
     var c = check(ir);
     if (!c.ok) return '<p class="mdg-note">' + esc(c.errors.map(function (e) { return e.message; }).join(" ")) + "</p>";
     var p = parts(ir), note = notesOf(ir, p.lay, scene(ir));
-    if (!p.lay.nodes.length) return '<p class="mdg-note">' + esc(note.join(" · ") || "Nothing to draw yet. Nothing was invented.") + "</p>";
+    if (!p.lay.nodes.length) return '<p class="mdg-note">' + esc((ir.limits && ir.limits.length ? ir.limits : note).join(" · ") || "Nothing to draw yet. Nothing was invented.") + "</p>";
     return noteHtml(note) + '<div class="mdg-view" role="group" aria-label="' + esc((ir.title || "Diagram") + ", " + p.lay.nodes.length + (p.lay.nodes.length === 1 ? " box" : " boxes")) + '"><div class="mdg-world" style="width:' + Math.ceil(p.w) + "px;height:" + Math.ceil(p.h) + 'px"><div class="mdg-under">' + p.edges + "</div>" + p.nodes.map(function (n) { return n.html; }).join("") + "</div></div>";
+  }
+
+  /* the diagram as a still picture inside a page's own text (an answer in Chat): the same boxes and lines, no letter under
+     11 px; a wide one is moved sideways, a tall one is cut and opens whole */
+  function inline(ir, width) {
+    if (!ir || !check(ir).ok) return "";
+    var p = parts(ir), s = Math.max(11 / F, Math.min(1, (Number(width) || 340) / p.w)), h = Math.ceil(p.h * s);
+    if (!p.lay.nodes.length) return "";
+    style();
+    return '<div class="mdg-in" role="img" aria-label="' + esc(text(ir).replace(/\n+/g, ". ").slice(0, 900)) + '"><div class="mdg-still" style="height:' + Math.min(h, 420) + 'px"><div class="mdg-world" aria-hidden="true" style="width:' + Math.ceil(p.w) + "px;height:" + Math.ceil(p.h) + "px;transform:scale(" + Math.round(s * 1000) / 1000 + ')"><div class="mdg-under">' + p.edges + "</div>"
+      + p.nodes.map(function (n) { return n.html.replace(/^<button type="button"/, "<div").replace(/<\/button>$/, "</div>"); }).join("") + "</div></div>" + (h > 420 ? '<p class="mdg-note">Only the top is shown here. Open it to see all of it.</p>' : "") + "</div>";
   }
 
   /* ---------------------------------------------------------------- out of the page: words, Mermaid text, a picture */
@@ -1050,15 +1103,17 @@
     + "html body .mdg-world .mdg-n.mdg-win{border-color:var(--dg-ok)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--dg-ok) 30%,transparent)!important}html body .mdg-world .mdg-n.mdg-off{border-style:dashed!important;opacity:.86}html body .mdg-world .mdg-n.mdg-more{border-style:dashed!important}"
     + "html body .mdg-world .mdg-n.mdg-t{background:transparent!important;border:0!important;padding:0;justify-content:flex-start}.mdg-bar1{position:absolute;bottom:0;height:12px;border-radius:3px;background:var(--dg-accent)}.is-done .mdg-bar1{background:var(--dg-ok)}.is-failed .mdg-bar1{background:var(--dg-bad)}.is-waiting .mdg-bar1{background:var(--dg-warn)}"
     + "html body .mdg-world .mdg-n.mdg-dot{border-radius:50%!important;background:var(--dg-accent)!important}html body .mdg-world .mdg-n.mdg-round{border-radius:18px!important}html body .mdg-world .mdg-n.mdg-pick{outline:2px solid var(--dg-accent);outline-offset:2px}"
+    + ".mdg-m{position:absolute;height:4px;border-radius:2px;background:var(--dg-line);overflow:hidden}.mdg-m i{display:block;height:100%;background:var(--dg-accent)}.is-done .mdg-m i{background:var(--dg-ok)}.is-failed .mdg-m i{background:var(--dg-bad)}.is-waiting .mdg-m i{background:var(--dg-warn)}"
     + ".mdg-l{display:block;max-width:100%;white-space:pre;overflow:hidden}.mdg-l.b{font-weight:600}.mdg-l.t-muted{color:var(--dg-muted)}.mdg-l.t-ok{color:var(--dg-ok)}.mdg-l.t-bad{color:var(--dg-bad)}.mdg-l.t-warn{color:var(--dg-warn)}.mdg-l.t-accent{color:var(--dg-accent)}"
     + ".mdg-tag{position:absolute;right:4px;top:6px;font-style:normal;font-size:12px;line-height:19px;padding:0 7px;border-radius:9px;background:var(--dg-line);color:var(--dg-text)}"
-    + ".mdg-w{position:absolute;white-space:pre;font-size:12px;line-height:15px;pointer-events:none}.mdg-w.bg{background:var(--dg-bg);color:var(--dg-muted);padding:0 3px}"
+    + ".mdg-w{position:absolute;white-space:pre;font-size:12px;line-height:15px;pointer-events:none}.mdg-w.t-accent{color:var(--dg-accent)}.mdg-w.bg2{background:color-mix(in srgb,var(--dg-bg) 80%,transparent)}.mdg-nb{fill:var(--dg-panel);stroke:var(--dg-line)}.mdg-w.bg{background:var(--dg-bg);color:var(--dg-muted);padding:0 3px}"
     + ".mdg-run{position:absolute;width:3px;overflow:hidden;pointer-events:none}.mdg-run::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,color-mix(in srgb,var(--dg-accent) 55%,#fff) 60%,transparent 90%);animation:mdg-down calc(var(--ml-p,6s) / 2) linear infinite;will-change:transform,opacity}"
     + "@keyframes mdg-down{0%{transform:translateY(-60%);opacity:0}15%{opacity:.5}70%{opacity:1}100%{transform:translateY(50%);opacity:0}}"
     + "html:is(.mf-still,.u-still,.u-nolights,[data-motion=\"reduce\"],[data-motion=\"off\"],[data-mglow=\"off\"]) .mdg-run{display:none}html:is(.mf-still,.u-still,[data-motion=\"reduce\"],[data-motion=\"off\"]) .mdg-world.glide{transition:none}@media (prefers-reduced-motion:reduce){.mdg-run{display:none}.mdg-world.glide{transition:none}}"
     + "#mdg .mdg-panel{flex:none;max-height:46vh;overflow:auto;border:1px solid var(--dg-line);border-top:2px solid var(--dg-accent);border-radius:min(var(--dg-r),14px);padding:10px 12px;background:var(--dg-panel)}#mdg .mdg-panel[hidden]{display:none}"
     + "#mdg .mdg-ph{display:flex;gap:8px;align-items:flex-start}#mdg .mdg-ph b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14.5px}#mdg .mdg-panel small{color:var(--dg-muted);font-size:12.5px;display:block;margin:2px 0}#mdg .mdg-panel h4{margin:10px 0 4px;font-size:12.5px;color:var(--dg-muted);font-weight:600}"
     + "#mdg pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 'JetBrains Mono','Roboto Mono',ui-monospace,monospace;color:var(--dg-text)}#mdg pre .add{color:var(--dg-ok)}#mdg pre .del{color:var(--dg-bad)}"
+    + ".mdg-in{color:var(--dg-text)}.mdg-still{position:relative;overflow-x:auto;overflow-y:hidden;border-radius:min(var(--dg-r),12px);background:var(--dg-bg)}.mdg-still .mdg-n{pointer-events:none}"
     + "#mdg .mdg-ev{margin:0;white-space:pre-wrap;font-size:13px;color:var(--dg-muted);flex:none;overflow-wrap:anywhere}#mdg .mdg-ev:empty{display:none}#mdg .mdg-text{flex:1;overflow:auto;border:1px solid var(--dg-line);border-radius:min(var(--dg-r),14px);padding:10px}";
   function style() {
     var D = W.document; if (!D || !D.head || D.getElementById("mdg-css")) return;
@@ -1250,6 +1305,19 @@
     return me;
   }
 
-  W.MeridianDiagram = { check: check, layout: layout, scene: scene, paint: paint, fromSources: fromSources, fromMap: fromMap, fromClasses: fromClasses, classesFromMap: classesFromMap, fromRun: fromRun, fromLadder: fromLadder, fromWork: fromWork, importSpec: importSpec, html: html, open: open, share: share,
-    text: text, mermaid: mermaid, took: took, style: style, isOpen: function () { return !!shown; }, back: function () { return shown ? shown.back() : false; }, close: function () { if (shown) shown.close(); } };
+  /* media.diagram: another engine's (or a page's) way to a diagram. What it has is drawn, nothing is filled in; show opens
+     it on the page. The answer is its words, so an engine that only needs the text has it too. */
+  if (W.MeridianEngines) W.MeridianEngines.answer("media", "diagram", function (q) {
+    var ir = q.ir || null, m = null;
+    if (q.run) ir = fromLadder(q.run, q.now); else if (q.map) ir = q.classes ? classesFromMap(q.map) : fromMap(q.map); else if (q.files) ir = q.classes ? fromClasses(q.files) : fromSources(q.files); else if (q.work) ir = fromWork(q.work);
+    else if (q.mermaid != null) { m = W.MeridianMermaid ? W.MeridianMermaid.parse(q.mermaid) : { ok: false, why: "Mermaid blocks are not read in this app." }; if (!m.ok) throw new Error(m.why); ir = m.ir; }
+    if (!ir) throw new Error("There is nothing to draw: give a run, a map, files, work lines, a Mermaid block or a diagram.");
+    var c = check(ir); if (!c.ok) throw new Error(c.errors[0].message);
+    if (q.title) ir.title = String(q.title);
+    var shown_ = !!(q.show && open(ir).ok);
+    return { title: ir.title, kind: ir.kind, boxes: layout(ir).nodes.length, text: text(ir), mermaid: mermaid(ir), shown: shown_ };
+  });
+
+  W.MeridianDiagram = { check: check, layout: layout, scene: scene, paint: paint, fromSources: fromSources, fromMap: fromMap, fromClasses: fromClasses, classesFromMap: classesFromMap, fromRun: fromRun, fromText: fromText, fromLadder: fromLadder, fromWork: fromWork, importSpec: importSpec, html: html, open: open, share: share,
+    text: text, inline: inline, mermaid: mermaid, took: took, style: style, isOpen: function () { return !!shown; }, back: function () { return shown ? shown.back() : false; }, close: function () { if (shown) shown.close(); } };
 })(typeof window === "undefined" ? globalThis : window);
