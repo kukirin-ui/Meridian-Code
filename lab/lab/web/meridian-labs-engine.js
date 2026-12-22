@@ -41,8 +41,8 @@
   /* Termux, as an ordinary app: the output and the exit code */
   function termux(sh) {
     return new Promise(function (res) {
-      var X = W.MeridianRepro; if (!X || !X.sh) { res({ ok: false, code: -1, out: "", via: "none", why: "Termux is not linked to Parallel." }); return; }
-      X.sh(sh + '\necho "__RC=$?"').then(function (o) {
+      var L = W.MeridianLabs; if (!L || typeof L.sh !== "function") { res({ ok: false, code: -1, out: "", via: "none", why: "Termux is not linked to Parallel." }); return; }
+      L.sh(sh + '\necho "__RC=$?"', { timeoutMs: secs() * 1000 + 15000 }).then(function (o) {
         if (o == null) { res({ ok: false, code: -1, out: "", via: "none", why: "Termux did not answer." }); return; }
         o = String(o); var m = o.match(/__RC=(\d+)\s*$/), code = m ? Number(m[1]) : -1;
         res({ ok: code === 0, code: code, out: o.replace(/\n?__RC=\d+\s*$/, ""), via: "termux", why: code === 0 ? "" : "exit " + code });
@@ -464,16 +464,21 @@
   /* 3.0.20 the run into Core (MeridianMind): one episode for the run, one outcome per decided test; without Core the screen's
      cache is all there is, said in the run (core: false) */
   function toCore(run) {
-    var M = W.MeridianMind; run.core = false;
+    var E = W.MeridianEngines; run.core = false;
     var rs = (run.results || run.items || []).map(function (x) { var r = x.r || x; return { id: x.id || (x.def && x.def.id) || r.id, status: r.status, evidence: r.evidence, detail: String(r.detail || r.summary || "").slice(0, 240) }; });
-    if (M && typeof M.episode === "function") try {
-      var pass = rs.filter(function (x) { return x.status === "PASS"; }).length, fail = rs.filter(function (x) { return x.status === "FAIL"; }).length;
-      var ep = M.episode({ slot: "android", prompt: "Labs test run on " + (run.target || "this phone") + " (" + rs.length + " tests)", reply: JSON.stringify(rs).slice(0, 12000), model: "labs",
-        reward: fail === 0 && pass > 0 ? 1 : 0, evidence: "labs run " + run.id + ": " + pass + " PASS, " + fail + " FAIL" });
-      run.core = !!(ep && ep.ok); if (ep && ep.id) run.coreId = ep.id;
+    if (!E || typeof E.ask !== "function") return;
+    var pass = rs.filter(function (x) { return x.status === "PASS"; }).length, fail = rs.filter(function (x) { return x.status === "FAIL"; }).length;
+    var ev = "labs run " + run.id + ": " + pass + " PASS, " + fail + " FAIL";
+    var ep = { slot: "android", prompt: "Labs test run on " + (run.target || "this phone") + " (" + rs.length + " tests)", reply: JSON.stringify(rs).slice(0, 12000), model: "labs", reward: fail === 0 && pass > 0 ? 1 : 0, evidence: ev };
+    try {
+      E.ask("knowledge", "keep", { episode: ep, evidence: ev }, { from: "labs" }).then(function (r) {
+        run.core = !!(r && r.state === "done");
+        if (r && r.output && r.output.id) run.coreId = r.output.id;
+        saveRuns();
+      }, function () { run.core = false; });
     } catch (e) { run.core = false; }
     /* each decided test, under this app's own name (Core refuses a name that an app gives itself) */
-    rs.forEach(function (x) { if (x.status === "PASS" || x.status === "FAIL") W.MeridianEngines.ask("knowledge", "outcome", { action: "labs:" + String(x.id || "test"), ctx: String(run.target || "phone"), reward: x.status === "PASS" ? 1 : 0, evidence: String(x.evidence || "") + " " + x.detail }, { from: "labs" }); });
+    rs.forEach(function (x) { if (x.status === "PASS" || x.status === "FAIL") E.ask("knowledge", "outcome", { action: "labs:" + String(x.id || "test"), ctx: String(run.target || "phone"), reward: x.status === "PASS" ? 1 : 0, evidence: String(x.evidence || "") + " " + x.detail }, { from: "labs" }); });
   }
   function loadRuns() { try { return JSON.parse(W.localStorage.getItem(KEY) || "[]") || []; } catch (e) { return []; } }
   var RUNS = loadRuns();

@@ -26,10 +26,19 @@
   function set(k) { var d = SET.filter(function (s) { return s.k === k; })[0]; var v = Number(S.set[k]); return isFinite(v) && v >= d.min && v <= d.max ? v : d.def; }
 
   /* ---------------- the shell ---------------- */
-  function run(sh) {
+  /* One Termux helper for all Labs files: MeridianJobs.run("termux", { script }, { timeoutMs }), keeping the time limit,
+     output cap and null ("no answer") contract that MeridianRepro.sh had. */
+  var LAB_OUT_MAX = 512000;
+  function run(sh, opts) {
     return new Promise(function (res) {
-      var X = W.MeridianRepro; if (!X || !X.sh) { res(null); return; }
-      X.sh(sh).then(function (o) { res(o == null ? null : String(o)); }, function () { res(null); });
+      var J = W.MeridianJobs;
+      if (!J || typeof J.run !== "function") { res(null); return; }
+      var ms = opts && Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : (set("secs") * 1000 + 15000);
+      J.run("termux", { script: String(sh || "") }, { timeoutMs: ms, prefix: "labs" }).then(function (r) {
+        if (!r || !r.ok) { res(null); return; }
+        var o = String(r.text == null ? "" : r.text);
+        res(o.length > LAB_OUT_MAX ? o.slice(-LAB_OUT_MAX) : o);
+      }, function () { res(null); });
     });
   }
   /* the Labs sandbox folder relative to $HOME: the one answer for every Labs file that writes there */

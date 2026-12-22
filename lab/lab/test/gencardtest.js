@@ -11,7 +11,7 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
     + "MeridianAndroidGen.set({ files: 1, faults: 1 });\n"
     + "MeridianLabs.sh = function () { return Promise.resolve(null); };\n"
     + "var puts = 0;\n"
-    + "window.MeridianLibrary = { put: function () { puts++; return Promise.resolve({ ok: false, why: 'disk full' }); } };\n"
+    + "MeridianEngines.answer('knowledge', 'keep', function () { puts++; throw new Error('Not kept: disk full.'); });\n"
     + "var fixed = null;\n"
     + "for (var seed = 1; seed <= 24 && !fixed; seed++) {\n"
     + "  var c = await MeridianAndroidGen.oneCase('hal:vibrator', seed);\n"
@@ -20,7 +20,7 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
     + "  if (c.verdict === 'fixed') fixed = { seed: seed, stage: c.stage, notes: notes, card: c.card || '', puts: puts };\n"
     + "}\n"
     + "if (!fixed) return { none: true, puts: puts };\n"
-    + "window.MeridianLibrary = { put: function () { return Promise.resolve({ ok: true, id: 'card-9' }); } };\n"
+    + "MeridianEngines.answer('knowledge', 'keep', function () { return { verdict: 'kept', id: 'card-9', merged: false }; });\n"
     + "var c2 = await MeridianAndroidGen.oneCase('hal:vibrator', fixed.seed);\n"
     + "return { refused: fixed, kept: { stage: c2.stage, notes: (c2.notes || []).join('\\n'), card: c2.card || '' } };\n"
     + "})()");

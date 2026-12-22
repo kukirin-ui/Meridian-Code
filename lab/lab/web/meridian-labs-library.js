@@ -34,9 +34,9 @@
   var LICOK = /^(Apache-2\.0|MIT|BSD-[23]-Clause|GPL-2\.0|GPL-3\.0|LGPL-2\.1|LGPL-3\.0|MPL-2\.0|ISC|0BSD|Unlicense)/;
   function search(qs, kind) {
     GH.q = qs; GH.kind = kind || GH.kind; GH.busy = true; GH.items = []; GH.why = ""; paint();
-    var X = W.MeridianRepro; if (!X || !X.sh) { GH.busy = false; GH.why = "Termux is not linked."; paint(); return Promise.resolve([]); }
+    var L = W.MeridianLabs; if (!L || typeof L.sh !== "function") { GH.busy = false; GH.why = "Termux is not linked."; paint(); return Promise.resolve([]); }
     var enc = encodeURIComponent(qs + (GH.kind === "any" ? "" : "")).replace(/'/g, "%27");
-    return X.sh('if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then echo __VIA gh; timeout 40 gh api -X GET search/repositories -f q=' + q(qs) + ' -f per_page=30 2>&1; else echo __VIA curl; timeout 40 curl -sS -H "Accept: application/vnd.github+json" "https://api.github.com/search/repositories?q=' + enc + '&per_page=30" 2>&1; fi').then(function (o) {
+    return L.sh('if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then echo __VIA gh; timeout 40 gh api -X GET search/repositories -f q=' + q(qs) + ' -f per_page=30 2>&1; else echo __VIA curl; timeout 40 curl -sS -H "Accept: application/vnd.github+json" "https://api.github.com/search/repositories?q=' + enc + '&per_page=30" 2>&1; fi', { timeoutMs: 60000 }).then(function (o) {
       GH.busy = false; o = String(o || ""); GH.via = (o.match(/__VIA (\w+)/) || [0, ""])[1];
       var j = null; try { j = JSON.parse(o.slice(o.indexOf("{"))); } catch (e) { }
       if (!j || !j.items) { GH.why = j && j.message ? "GitHub: " + j.message + (/rate limit/i.test(j.message) ? " (sign in with gh auth login for 30 searches a minute)" : "") : "No answer from GitHub" + (o ? ": " + o.slice(-200) : "."); paint(); return []; }
@@ -106,11 +106,11 @@
   function paint() { var el = D.getElementById("lbllib"); if (el) el.outerHTML = html(); }
   function fetch(id) {
     var x = fill(BASE.concat(L.own).filter(function (s) { return s.id === id; })[0] || {}); if (!x.url) return;
-    var X = W.MeridianRepro; if (!X || !X.sh) { out = "Termux is not linked; nothing was fetched."; paint(); return; }
-    var sid = (W.MeridianLabs && W.MeridianLabs.target().sandbox || "").split("/").pop(), dir = '"$HOME/.meridian/labs/' + sid + '/library/' + id + '"';
+    var L = W.MeridianLabs; if (!L || typeof L.sh !== "function") { out = "Termux is not linked; nothing was fetched."; paint(); return; }
+    var sid = (L.target().sandbox || "").split("/").pop(), dir = '"$HOME/.meridian/labs/' + sid + '/library/' + id + '"';
     var br = /^[\w.\/-]+$/.test(x.branch) ? x.branch : "";
     busy = "Fetching " + x.name + (br ? " (" + br + ")" : "") + " into the sandbox: a shallow copy, one commit…"; out = ""; paint();
-    X.sh('command -v git >/dev/null || { echo "__NOGIT"; exit 0; }\nrm -rf -- ' + dir + '\nmkdir -p "$(dirname ' + dir + ')"\ntimeout 1800 git clone --depth 1 ' + (br ? '--branch ' + q(br) + ' ' : '') + q(x.url) + ' ' + dir + ' 2>&1 | tail -n 3\necho "C=$(git -C ' + dir + ' rev-parse HEAD 2>/dev/null)"\necho __OK').then(function (o) {
+    L.sh('command -v git >/dev/null || { echo "__NOGIT"; exit 0; }\nrm -rf -- ' + dir + '\nmkdir -p "$(dirname ' + dir + ')"\ntimeout 1800 git clone --depth 1 ' + (br ? '--branch ' + q(br) + ' ' : '') + q(x.url) + ' ' + dir + ' 2>&1 | tail -n 3\necho "C=$(git -C ' + dir + ' rev-parse HEAD 2>/dev/null)"\necho __OK', { timeoutMs: 1850000 }).then(function (o) {
       busy = "";
       if (o && o.indexOf("__NOGIT") >= 0) out = "git is not installed in Termux: pkg install git";
       else { var m = o && o.match(/^C=([0-9a-f]{40})$/m); if (m) { L.got[id] = { commit: m[1], at: Date.now() }; save(); out = x.name + " fetched. Commit " + m[1] + "."; } else out = "The fetch did not finish:\n" + String(o || "Termux did not answer.").slice(-600); }

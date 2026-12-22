@@ -412,12 +412,15 @@
   }
   function diffAll(a, b) { return a.map(function (f, i) { var g = b[i]; if (!g || g.text === f.text) return ""; var al = lines(f.text), bl = lines(g.text), out = ["--- " + f.path, "+++ " + f.path]; var n = Math.max(al.length, bl.length); for (var k = 0; k < n; k++) { if (al[k] !== bl[k]) { if (al[k] != null) out.push("-" + al[k]); if (bl[k] != null) out.push("+" + bl[k]); } } return out.join("\n"); }).filter(Boolean).join("\n"); }
   function card(c, broken, fixed, first) {
-    if (!W.MeridianLibrary || !W.MeridianLibrary.put) return Promise.resolve({ ok: false, why: "Core's library is not in this build" });
+    var E = W.MeridianEngines;
+    if (!E || typeof E.ask !== "function") return Promise.resolve({ ok: false, why: "Core's library is not in this build" });
     var sig = first.findings.filter(function (x) { return x.level === "error"; }).map(function (x) { return x.rule; }).sort().join("+") || "android";
-    return Promise.resolve(W.MeridianLibrary.put({ kind: "fix", lang: "android-" + (c.comp.split(":")[0]), error: { signature: "android " + sig, message: first.findings.slice(0, 3).map(function (x) { return x.rule + ": " + x.msg; }).join(" | ").slice(0, 400) },
-      fixed: diffAll(broken, fixed).slice(0, 4000), source: "android-gen", tools: { repair: c.by === "ladder" ? "ladder:" + c.used.map(function (u) { return u.rule; }).join(",") : "fixer" }, case: c.id })).then(function (p) {
-      if (p && p.ok !== false && p.id) { c.card = p.id; return p; }
-      return { ok: false, why: (p && (p.why || p.err)) || "Core did not take the card" };
+    var ev = "android-gen static checks passed" + (c.by ? " (" + c.by + ")" : "");
+    var fix = { kind: "fix", lang: "android-" + (c.comp.split(":")[0]), error: { signature: "android " + sig, message: first.findings.slice(0, 3).map(function (x) { return x.rule + ": " + x.msg; }).join(" | ").slice(0, 400) },
+      fixed: diffAll(broken, fixed).slice(0, 4000), test: { cmd: "android-gen:checkAll", hash: "" }, source: "android-gen", tools: { repair: c.by === "ladder" ? "ladder:" + c.used.map(function (u) { return u.rule; }).join(",") : "fixer" }, case: c.id };
+    return E.ask("knowledge", "keep", { fix: fix, evidence: ev }, { from: "labs" }).then(function (r) {
+      if (r && r.state === "done" && r.output && r.output.id) { c.card = r.output.id; return { ok: true, id: r.output.id, merged: !!r.output.merged }; }
+      return { ok: false, why: (r && r.why) || "Core did not take the card" };
     }, function (e) { return { ok: false, why: String((e && e.message) || e || "Core did not take the card") }; });
   }
   function next() {
