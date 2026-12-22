@@ -11,6 +11,7 @@
   "kernel/facts"
  ],
  "web_after": [
+  "bus/ports",
   "kernel/clock"
  ],
  "runs": "on-demand",
