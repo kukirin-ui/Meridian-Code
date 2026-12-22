@@ -42,8 +42,9 @@
      j   = J(x, e, T, D(h))                 line 3, the judge (8082);                         V(j) = 1 -> fixed, else not fixed
    T holds every distinct attempt that failed, from every line, and Core's lessons for the error: a reply that repeats one
    is not run again. fixCase(c, { role: "helper", history, debug, lessons }) asks one line; roles() says which Chat publishes.
-   The prompt also carries what the ICM router (meridian-router.js, kind "diagnose") picked for the error: proven fixes, the
-   pinned skill card for the language (types, interfaces, errors) and a recipe, or nothing; cards = [{ id, version, src }].
+   The prompt also carries what the Knowledge engine knows about the error (knowledge.find: proven fixes for this very error, a
+   recipe, a learned card, the skill cards of the language and of this kind of error, competencies), or nothing;
+   cards = [{ id, version, src }], exactly what was in the prompt: the Sandbox's verdict goes back to them (cardsOutcome).
    The case's faults list is never read here: it is the generator's answer key, and Diagnose must find the fault from the
    error alone. Nothing here says a fix works: only MeridianSandbox.verify can. */
 (function (W) {
@@ -454,7 +455,7 @@
         measuredReliability: row && row.evidence === "measured" ? row.reliability : null,
         calibration: row ? row.evidence : "unmeasured", recommended: role === "fixer" || (complexity.level !== "low" && role === "helper") || (complexity.level === "high" && role === "judge") });
     });
-    return { complexity: complexity, models: out, policy: "Role responsibilities and the fixer→helper→judge validation ladder are fixed; calibration is advisory only." };
+    return { complexity: complexity, models: out, policy: "The seats' roles are fixed; their order is learned per kind of failure (seatOrder); calibration is advisory only." };
   }
   function fitModelContext(p, eng, role) {
     /* Respect the model's declared context, including small contexts; never silently pretend it has 2K/8K. */
@@ -490,13 +491,8 @@
     var code = sl.segs.map(function (s) { var f = fileOf(files, s.file); return "=== " + s.file + " lines " + s.a + "-" + s.b + " of " + f.L.length + " ===\n" + numbered(f, s); }).join("\n\n");
     parts.push((sl.whole ? "The whole program" : "The parts of the program that matter (" + sl.total + " lines in all; lines not shown are correct and stay as they are)") +
       ". Each line starts with its line number and \"| \", which are not part of the code:\n" + code);
-    /* the ICM router's cards go before the reply rules, so the last thing the model reads is still the reply form */
-    if (knowledge) parts.push("Knowledge for this error (picked by the ICM router; it is guidance, not part of the program):\n" + knowledge);
-    /* Career competencies supplement the existing Mind retrieval; they do not replace diagnostic evidence. */
-    try { if (c.careerContext !== "off") {
-      var career = W.MeridianCareer && W.MeridianCareer.context ? W.MeridianCareer.context(lang + " " + String(reading || "") + " " + errorPart(c), 3) : null;
-      if (career && career.text) parts.push("Career Library — relevant professional competencies (source status retained; guidance only):\n" + career.text);
-    } } catch (e) { }
+    /* the library's cards go before the reply rules, so the last thing the model reads is still the reply form */
+    if (knowledge) parts.push("Knowledge for this error (from Meridian's library: guidance, not part of the program; a PROVEN fix passed in the Sandbox and wins over the rest):\n" + knowledge);
     triedPart(files, x.history || [], x.lessons).forEach(function (t) { parts.push(t); });
     if (x.debug) parts.push("What the debugger saw when it ran the program (real values, not guesses):\n" + String(x.debug).slice(0, 3000));
     var may = files.map(function (f) { return f.path; }).filter(ok), regs = x.regions || [];
@@ -524,9 +520,10 @@
       "blk ::= (" + heads.join(" | ") + ") \"\\n```" + tagOf(lang).replace(/[^a-z0-9+#]/gi, "") + "\\n\" body \"```\"\n" +
       "body ::= ( [^`] | \"`\" [^`] | \"``\" [^`] )*\n";
   }
+  function snapOf(c) { return D.snapshot({ cmd: (c.run && c.run.cmd) || "", out: String((c.error && c.error.text) || "") + "\nexit " + ((c.error && c.error.exit) != null ? c.error.exit : 1), exitKnown: true }); }
   function readingOf(c) {
     try {
-      var snap = D.snapshot({ cmd: (c.run && c.run.cmd) || "", out: String((c.error && c.error.text) || "") + "\nexit " + ((c.error && c.error.exit) != null ? c.error.exit : 1), exitKnown: true });
+      var snap = snapOf(c);
       var cls = D.classify ? D.classify(snap) : null;
       return (snap.keyLine || "") + (cls && cls.primary ? " (failure family: " + cls.primary + ")" : "");
     } catch (e) { return ""; }
@@ -827,28 +824,27 @@
     return Promise.reject(new Error("No model: " + (eng ? CORE_NEED + " Install or open Meridian Core," : "start Chat's model (with Meridian Core),") + " or set up an online model in Chat."));
   }
 
-  /* ---------- the ICM router: proven fixes for this error, the one skill card for this language's types, interfaces and
-     errors, and a recipe; nothing when nothing scores high enough. A slow library never holds Diagnose back. ---------- */
-  var ROUTE_MS = 2500;
-  /* rd: the reader's answer or null. With one, its kind and symbols go into the error the router matches on (the router
-     reads error.text's key lines plus error.signature), so recipes and proven fixes for that kind of error rank first. */
-  function knowledgeFor(c, files, sl, rd, role) {
-    var R = MeridianPage.need("router"), none = { text: "", used: [] };
-    if (!R || typeof R.route !== "function") return Promise.resolve(none);
+  /* ---------- what the library knows about this error: one question to the Knowledge engine (knowledge.find). Its answer is
+     already in the order of trust and inside the room there is; nothing when nothing fits. A slow library never holds the
+     repair back. ---------- */
+  var FIND_S = 2.5;
+  /* the room for it, in characters: a quarter of the model's context at 3 characters a token (fitModelContext's count), at most
+     the 1600 tokens a small line had before, 3000 for the helper and the judge */
+  function roomFor(role) {
+    var e = roleEngine(role), ctx = Number(e && e.ctx) > 0 ? Number(e.ctx) : 8192;
+    return Math.min(role === "fixer" ? 6400 : 12000, Math.floor(ctx * 0.75));
+  }
+  function knowledgeFor(c, files, sl, role) {
     var shown = sl.segs.map(function (s) { var f = fileOf(files, s.file); return f ? f.L.slice(s.a - 1, s.b).join("\n") : ""; }).join("\n");
-    /* the more the library holds, the more a step may take: the fixer up to 3 proven fixes, the helper and judge 5 */
-    var big = role === "helper" || role === "judge";
-    var err = c.error, q = { kind: "diagnose", lang: c.lang, error: err, slice: shown, budgetTokens: big ? 3000 : 1600, provenMax: big ? 5 : 3 };
-    if (rd) {
-      err = Object.assign({}, c.error || {}); err.signature = [err.signature || "", rd.kind + " error", rd.symbols.join(" ")].filter(Boolean).join(" ");
-      q.error = err; q.readerKind = rd.kind; q.symbols = rd.symbols;
-    }
-    var late = new Promise(function (res) { setTimeout(function () { res(null); }, ROUTE_MS); });
-    /* 2.6.27: the skill this kind of error calls for (MeridianRepair's skill map) goes with the request, so the router
-       brings that skill card from the skill tree with the proven fixes */
-    var MR = W.MeridianRepair, sid = MR && MR.skillsFor ? MR.skillsFor(c.lang, MR.errClass(c.error))[0] : "";
-    return Promise.race([Promise.resolve(R.route(errorPart(c) + (sid ? " " + sid : ""), q)), late])
-      .then(function (r) { return r && !r.empty ? { text: r.text, used: r.used } : none; }, function () { return none; });
+    var err = c.error || {}, MR = W.MeridianRepair, key = "", skills = [];
+    try { key = snapOf(c).keyLine || ""; } catch (e) { }
+    /* the skill cards of the language and of this kind of error (MeridianRepair's one map) */
+    if (MR && MR.skillsFor) skills = [MR.skillsFor(c.lang, "")[0], MR.skillsFor(c.lang, MR.errClass(err))[0]].filter(function (x, i, l) { return x && l.indexOf(x) === i; });
+    return MeridianEngines.ask("knowledge", "find", { q: ((LABEL[c.lang] || c.lang) + " " + (err.signature || key || String(err.text || "").trim().split("\n").pop())).slice(0, 600), task: true, app: "parallel", room: "small",
+      chars: roomFor(role), methods: true, career: c.careerContext === "off" ? 0 : 3, skills: skills,
+      proven: { lang: c.lang, error: { text: err.text, signature: err.signature }, slice: shown, max: role === "fixer" ? 3 : 5 } }, { from: "fixer", seconds: FIND_S }).then(function (r) {
+      return r.output ? { text: r.output.text, used: r.output.cards.map(function (k) { return { id: k.id, version: k.version, src: k.from }; }) } : { text: "", used: [] };
+    });
   }
 
   /* ---------- fixCase, fixCandidates ---------- */
@@ -858,7 +854,7 @@
   function unchanged(files, note, slice) { return { files: textsOf(files), note: note, slice: slice || null, changed: false, model: "" }; }
   /* the key of what a patch changes (MeridianRepair.changeKey of its first changed hunk), or "" */
   function keyOf(before, after) { var MR = W.MeridianRepair, ch = MR && MR.change ? MR.change(before, after) : null; return ch ? MR.changeKey(ch.wrong, ch.fixed) : ""; }
-  /* what every sample of one case shares: the slice, the regions, the router's cards, the prompt (asked once) and the
+  /* what every sample of one case shares: the slice, the regions, the library's cards, the prompt (asked once) and the
      changes already known to fail (every earlier attempt on this case and Core's lessons), which are never run again */
   function prepare(c, o) {
     c = c || {};
@@ -883,29 +879,19 @@
     if (MR && MR.lessonKeys) Object.assign(tried, MR.lessonKeys(o.lessons, c.lang));
     /* tokens for the reply: the lines it rewrites (about 12 tokens a line, nothing escaped) plus the cause */
     var lines = mode === "whole" ? mayLines : regs.reduce(function (n, r) { return n + r.b - r.a + 1; }, 0);
-    return knowledgeFor(c, files, sl, null, role).then(function (kn) {
+    return knowledgeFor(c, files, sl, role).then(function (kn) {
       var ctx = { files: files, sl: sl, slice: sliceInfo(sl), ok: ok, regs: regs, mode: mode, lang: c.lang, cards: kn.used, role: role, tried: tried, base: base, benchmark: !!c.benchmark };
-            var top3txt = "";
-      if (W.MeridianRepair && W.MeridianRepair.seatContext && kn.used) {
-        var top3 = W.MeridianRepair.seatContext(String((c.error && c.error.text) || ""), kn.used);
-        if (top3.length) {
-          top3txt = "\n\nTop similar fixes from Core:\n" + top3.map(function (x, i) {
-            return (i+1) + ". " + String(x.card.wrong || "").slice(0, 80) + " -> " + String(x.card.fixed || "").slice(0, 80);
-          }).join("\n");
-        }
-      }
       ctx.p = prompt(c, files, sl, readingOf(c), kn.text, { mode: mode, regions: regs, ok: ok, role: role, goal: o.goal || GOALS[role], history: history, lessons: o.lessons, debug: o.debug });
-      if (top3txt) ctx.p.user = (ctx.p.user || '') + top3txt;
       ctx.p.grammar = grammarFor(c.lang, mode, targets(ctx));
       ctx.p.think_grammar = grammarFor(c.lang, mode, targets(ctx), true);
       if (o.deadline) ctx.p.deadline = o.deadline;
       ctx.p.maxTokens = Math.max(512, W.MeridianJobs && W.MeridianJobs.cap ? W.MeridianJobs.cap(lines * 12 + 300) : Math.min(65536, lines * 12 + 300));   /* up to the family ceiling (meridian-jobs.js); fitModelContext still keeps it inside the model's context */
       /* the same request without what was tried: a fresh try. Which of the two finds the fix depends on the model */
-      if (history.length) ctx.fresh = prompt(c, files, sl, readingOf(c), kn.text, { mode: mode, regions: regs, ok: ok, role: role, goal: o.goal || GOALS[role], history: [], lessons: [], debug: o.debug }).user + top3txt;
+      if (history.length) ctx.fresh = prompt(c, files, sl, readingOf(c), kn.text, { mode: mode, regions: regs, ok: ok, role: role, goal: o.goal || GOALS[role], history: [], lessons: [], debug: o.debug }).user;
       if (o.minimal) ctx.minimal = "\n\nChange as little as possible: the bug is almost always one line or one expression (an operator, a comparison, a number, a name, the order of arguments). Leave every other line exactly as it is.";
       if (ctx.minimal) { ctx.p.user += ctx.minimal; if (ctx.fresh) ctx.fresh += ctx.minimal; }
-      ctx.model = modelKey(role, "").slice(0, 64); ctx.learn = !c.benchmark;
-      /* cards: [{ id, version, src }] of the router cards the model got; AutoFeed keeps them in case.json and the library card */
+      ctx.model = modelKey(role, custom ? "custom" : (roleEngine(role) || {}).name).slice(0, 64); ctx.learn = !c.benchmark;
+      /* cards: [{ id, version, src }] of the cards the model got; AutoFeed keeps them in case.json and the library card */
       return ctx;
     });
   }
@@ -916,12 +902,43 @@
   /* their order: learned on this phone for this model (knowledge.choose); a benchmark always asks the same way */
   function order(ctx) {
     var d = ways(ctx); if (!ctx.learn) return Promise.resolve(d);
-    return MeridianEngines.ask("knowledge", "choose", { what: "patch", options: d, ctx: ctx.model }, { from: "fixer" }).then(function (r) { return r.output ? r.output.order : d; });
+    return chosen("patch", d, ctx.model).then(function (r) { return r.order; });
+  }
+  /* the one way this file learns an order: knowledge.choose, and the verdicts told back as "<what>:<option>" (judged) */
+  function chosen(what, options, ctx) {
+    return MeridianEngines.ask("knowledge", "choose", { what: what, options: options, ctx: ctx }, { from: "fixer" }).then(function (r) { return r.output || { order: options, rows: {} }; });
+  }
+  function judged(what, option, ctx, pass) {
+    MeridianEngines.ask("knowledge", "outcome", { action: what + ":" + option, ctx: ctx, reward: pass ? 1 : 0, evidence: "the Sandbox ran it" }, { from: "fixer" });
+  }
+  /* ---------- the order of the model seats ----------
+     Templates, model-based diagnosis, the debugger and the Reasoner always come first: they are cheap and decide nothing by
+     chance. Only the seats are ordered here, for one kind of failure and the models that sit there now: the given order
+     (fixer, helper, judge) until 6 results are in, then what fixed it more often first. A seat that fixes under 10 % of it is
+     left out, unless it was drawn first, so one seat always tries and a weak one still gets its turn now and then. A lone seat
+     has no order to learn. */
+  var SEAT_RUNS = 6, SEAT_MIN = 0.1;
+  function seatsKey(family, seats) {
+    var h = 0; seats.map(function (r) { return modelKey(r, (roleEngine(r) || {}).name); }).join(",").split("").forEach(function (x) { h = (h * 31 + x.charCodeAt(0)) >>> 0; });
+    return String(family).slice(0, 52) + "|" + h.toString(36);
+  }
+  function seatOrder(family, seats) {
+    var key = seatsKey(family, seats); if (seats.length < 2) return Promise.resolve({ key: key, order: seats, skip: {} });
+    return chosen("seat", seats, key).then(function (c) {
+      var skip = {};
+      c.order.forEach(function (r, i) { var x = (c.rows || {})[r]; if (i && x && x.n >= SEAT_RUNS && x.mean < SEAT_MIN) skip[r] = "it rarely fixes " + family + " on this phone (" + Math.round(x.mean * 100) + "%); tried again now and then"; });
+      return { key: key, order: c.order, skip: skip };
+    });
+  }
+  function seatOutcome(key, role, pass) { judged("seat", role, key, pass); }
+  /* did the cards in a seat's prompt help: told once per seat and case, for exactly the cards that were in it */
+  function cardsOutcome(cards, lang, pass) {
+    if (cards && cards.length) MeridianEngines.ask("knowledge", "outcome", { cards: cards.map(function (c) { return c.id; }), ctx: lang, reward: pass ? 1 : 0, evidence: pass ? "the Sandbox passed a fix made with it" : "the Sandbox refused every fix made with it" }, { from: "fixer" });
   }
   /* the Sandbox's verdict on a patch goes back to the way that asked for it; no verdict (an error, no answer in time) says nothing */
   function wayOutcome(fx, v) {
     if (!fx || !fx.way || !v || v.error || /in time|timeout|stopped before it finished/i.test(String(fx.note || ""))) return;
-    MeridianEngines.ask("knowledge", "outcome", { action: "patch:" + fx.way, ctx: fx.wayModel, reward: v.pass === true ? 1 : 0, evidence: "the Sandbox ran it" }, { from: "fixer" });
+    judged("patch", fx.way, fx.wayModel, v.pass === true);
   }
   function sampleWay(ctx, way, more) {
     var x = way.split(" "), at = Object.assign({}, ctx, x[1] === "fresh" && ctx.fresh ? { p: Object.assign({}, ctx.p, { user: ctx.fresh }) } : {});
@@ -1049,6 +1066,7 @@
             parse: function (raw, ctx) { return parseReply(raw, ctx); }, prepare: function (c, o) { return prepare(c, o || {}); }, prompt: prompt, grammar: grammarFor, temps: TEMPS.slice(),
             roles: roles, seatsWhy: seatsWhy, line: line, lineDone: lineDone, ask: ask, coreWait: coreWait, coreNeed: CORE_NEED,
             modelIntelligence: { recommend: recommendModels, complexity: taskComplexity, calibration: calibration, recordOutcome: recordModelOutcome, wayOutcome: wayOutcome,
+              seatOrder: seatOrder, seatOutcome: seatOutcome, cardsOutcome: cardsOutcome,
               contextBudget: function (p, role) { var e = roleEngine(role || "fixer"); return fitModelContext(p || {}, e, role || "fixer"); } },
             /* file:line places an error names, innermost first for a Python traceback; files: [{ path }] */
             locate: function (text, files) { return locations(String(text || ""), (files || []).map(function (f) { return { path: String(f.path) }; })); } };

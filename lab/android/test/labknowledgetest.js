@@ -9,7 +9,7 @@ const a = K.app("parallel");
 a.run(`
   var FINDS = [], TOLD = [], HOLD = [];
   window.MeridianData = { mind: function (op, js) { if (op === "outcome") TOLD.push(JSON.parse(js)); return JSON.stringify({ ok: true, trust: "OBSERVED" }); },
-    lib: function (op) { return JSON.stringify(op === "search" ? { ok: true, cards: [{ id: "f-1", lang: "java", error: { signature: "missing semicolon" }, fixed: "int x = 1;" }] } : { ok: true, id: "f" }); },
+    lib: function (op) { return JSON.stringify(op === "search" ? { ok: true, cards: [{ id: "f-1", lang: "java", error: { signature: "error: ';' expected" }, fixed: "int x = 1;" }, { id: "f-other", lang: "java", error: { signature: "error: incompatible types: String cannot be converted to int" }, fixed: "int y = 2;" }] } : { ok: true, id: "f" }); },
     call: function (m, js) { var b = JSON.parse(js); if (m !== "engine.pack") return ""; if (b.op === "also") return JSON.stringify({ ids: [] }); if (b.op !== "formodel" && b.op !== "fused") return "{}";
       FINDS.push(b); return JSON.stringify(/audio/.test(b.q) ? { used: ["k-hal", "k-old"], statuses: ["proven", "inbox"], noCard: false, text: "CARD k-hal: restart audioserver" } : { used: [], statuses: [], noCard: true, text: "NO CARD" }); } };
   MeridianPage.stub("search.embedding", { state: function () { return { ready: true }; }, refresh: function () { return Promise.resolve(); }, search: function (q) { return new Promise(function (r) { HOLD.push(function () { r([]); }); }); } });
@@ -47,7 +47,7 @@ const soon = () => new Promise((r) => setTimeout(r, 5));
       capture: function (o) { RUNS++; return Promise.resolve({ ok: true, bundle: { id: "p" + RUNS, status: o.expect === "fail" ? "failing" : "passing", observed: { code: o.expect === "fail" ? 1 : 0, out: o.expect === "fail" ? "src/A.java:1: error: ';' expected\\n1 error" : "ok" } } }); } };
     T.build(TID, { baseline: true, repro: RP }).then(function (x) { BASE = x; });`); await soon();
   a.run(`T.knowledge(TID, "audio").then(function (x) { KN = x; });`); await soon(); a.run("free();"); await soon();
-  ok(J("KN").ok && J("KN").cards.map((c) => c.id).join() === "k-hal,f-1,k-old" && J("KN").cards[0].trust === "proven", "Ask the library: its cards and proven fixes, strongest first", J("KN"));
+  ok(J("KN").ok && J("KN").cards.map((c) => c.id).join() === "f-1,k-hal,k-old" && J("KN").cards[0].trust === "proven", "Ask the library: its cards and the proven fix for this very error (not the one for another), strongest first", J("KN"));
   a.run(`T.fix(TID, { fixer: function (c, o) { GOAL = o.goal; return { files: [{ path: "src/A.java", text: "class A { int x = 1; }\\n" }], model: "stand-in" }; } }).then(function (x) { FX = x; T.approve(TID, x.diff.id, { broad: true }); AP = T.apply(TID, x.diff.id); });`); await soon();
   ok(/restart audioserver/.test(a.run("GOAL")) && /int x = 1;/.test(a.run("GOAL")), "the Fixer gets the cards' text, not only their ids", a.run("GOAL"));
   ok(J("TOLD").length === 0, "a change nobody tried yet credits no card", J("TOLD"));

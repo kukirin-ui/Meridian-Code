@@ -1148,10 +1148,6 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     return out.sort(function (x, y) { return y.rate - x.rate || y.runs - x.runs; });
   }
 
-  function top3ForSeat(query, cards) {
-    if (!W.MeridianStruct || !cards) return [];
-    return W.MeridianStruct.topSimilar(query, cards.filter(function (c) { return c && c.proven; }), 3);
-  }
   function proposeMined(cards) {
     if (!W.MeridianStruct) return null;
     var m = W.MeridianStruct.mineTemplates(cards || []);
@@ -1163,7 +1159,6 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     if (!ok) entry.reason = "regression";
     return entry;
   }
-  function seatContext(query, cards) { return top3ForSeat(query, cards); }
   function applyOchiai(ranked, coverage) {
     if (!W.MeridianStruct || !coverage || !coverage.totalFailed) return ranked;
     return ranked.map(function (h) {
@@ -1186,10 +1181,8 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     API.ochiai = W.MeridianStruct.ochiai;
     API.rankCards = W.MeridianStruct.rankCards;
     API.topSimilar = W.MeridianStruct.topSimilar;
-    API.top3ForSeat = top3ForSeat;
     API.proposeMined = proposeMined;
     API.acceptMined = acceptMined;
-    API.seatContext = seatContext;
     API.applyOchiai = applyOchiai;
     API.regressionOk = regressionOk;
   } else if (W.MeridianStart && Array.isArray(W.MeridianStart.failed) && W.document) {

@@ -404,13 +404,15 @@ window.MeridianLearn = (function () {
   /* text for a model: the matching learned cards, inside a character budget */
   function forModel(q, budget) {
     var hits = search(q, 3, 0.5); if (!hits.length) return { text: "", used: [] };
-    var room = budget || 3000, out = "Learned cards (saved by the models or Doctor from earlier work in Meridian; NOT reviewed: say it is a learned card when you use one, and a PROVEN card above wins):";
+    var room = budget || 3000, fits = [], out = "Learned cards (saved by the models or Doctor from earlier work in Meridian; NOT reviewed: say it is a learned card when you use one, and a PROVEN card above wins):";
     hits.forEach(function (c) {
       var t = "\n\n" + c.id + " · " + c.title + (c.from === "owner" ? " [from the owner: his own experience, trust it unless a tested card says otherwise]" : " [learned, evidence " + (c.grade || "UNFILLED") + "]") + "\nIntent: " + c.intent + "\nMethod:\n" + c.method + (c.sources && c.sources.length ? "\nSources: " + c.sources.slice(0, 3).join(" , ") : "");
-      if (out.length + t.length <= room) out += t;
+      if (out.length + t.length <= room) { out += t; fits.push(c); }
     });
-    var titles = {}; hits.forEach(function (c) { titles[c.id] = c.title; });
-    return { text: out, used: hits.map(function (c) { return c.id; }), titles: titles };
+    if (!fits.length) return { text: "", used: [] };
+    /* "used" is what the text really holds: a card that did not fit is not praised or blamed for the result */
+    var titles = {}; fits.forEach(function (c) { titles[c.id] = c.title; });
+    return { text: out, used: fits.map(function (c) { return c.id; }), titles: titles };
   }
   /* ---------- LEARN_CARD and OPEN_APP in a model's reply ---------- */
   var FAMILY = [

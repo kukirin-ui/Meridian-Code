@@ -60,7 +60,6 @@
     "forge": ["fixer/code", "Forge (was the global MeridianForge)"],
     "lab.modules": ["lab/android", "the Android Lab's module versions (was the global MeridianModules)"],
     "knowledge.card": ["library/pack", "one knowledge card by id: card(id) (was read through the global MeridianKnowledge)"],
-    "knowledge.fixes": ["library/search", "the fix library's proven fixes for an error, for knowledge.find: fixes(q, { lang, limit }) -> Promise of cards"],
     "learn.trainAll": ["library/learn-export", "what was learned, as training rows (was the global trainAll)"],
     "net.offline": ["phone/net-switch", "the internet switch (was the global MeridianOffline)"],
     "parallel.cloud": ["front/parallel", "Parallel's online model, through Chat (was the global FamilyCloud)"],
@@ -131,9 +130,9 @@
   "use strict";
   if (W.MeridianEngines) return;
   var ASKS = {
-    "knowledge.find": ["library/pack", "what the library knows about a question, sized for the model that gets it: { q, modelB, room, app, career, fixes, lang, examples, slot }", 10],
+    "knowledge.find": ["library/pack", "what the library knows about a question, sized for the model that gets it: { q, modelB, room, app, career, chars, skills, proven: { lang, error, slice, max, cards, lessons }, examples, slot }", 10],
     "knowledge.choose": ["library/mind", "the order to try settings in, by what passed before with this model: { what, options, ctx }; each try is told as an outcome { action: what + \":\" + option, ctx, reward }", 5],
-    "knowledge.outcome": ["library/mind", "how a job ended, told once when it ended: { kind, reward, evidence, ... } (Core's learning)", 10],
+    "knowledge.outcome": ["library/mind", "how a job ended, told once when it ended: { action, ctx, reward, evidence }; or whether the cards in one prompt helped: { cards, ctx, reward 1 | 0, evidence } (Core's learning)", 10],
     "models.choose": ["engine/router", "which running model gets a job, decided in Core for every app: { job, pick (a port the owner chose), image, chars }; the answer's port goes back with the job as pick. Nothing is started or stopped", 9],
     "models.outcome": ["engine/router", "a check's verdict on a model's answer, for the model that gave it: { route (as the answer came with), pass or reward, evidence }; an answer nobody checked is not told", 10],
     "run.job": ["phone/termux-jobs", "a short job of Core's work service, its answer as MeridianJobs gives it: { kind, req }", 9]

@@ -1301,7 +1301,7 @@
       .concat(last ? [last.signature] : []).concat(t.project.revision ? [t.project.revision] : []).concat(extra ? [extra] : []).join(" ");
     var q2 = mask(terms); if (q2 === null) return Promise.resolve({ ok: false, why: "No sanitizer: nothing is sent to Core.", cards: [] });
     /* room "small": the Fixer's model gets the text (fix below), and it is a small one */
-    return W.MeridianEngines.ask("knowledge", "find", { q: q2.slice(0, 600), task: true, room: "small", app: "parallel", fixes: 2 }, { from: "android-lab" }).then(function (r) {
+    return W.MeridianEngines.ask("knowledge", "find", { q: q2.slice(0, 600), task: true, room: "small", app: "parallel", proven: last ? { error: { text: str(mask(last.out)).slice(-1500), signature: str(mask(last.signature)) }, max: 2 } : null }, { from: "android-lab" }).then(function (r) {
       if (!r.output) return { ok: false, why: "The library gave no answer: " + r.why + ".", cards: [] };
       var rows = r.output.cards.map(function (x) { return { id: str(x.id).slice(0, 80), title: str(mask(x.title)).slice(0, 160), trust: str(x.status || x.from), from: x.from }; });
       rows.sort(function (a, b) { return (STANDING[b.trust] || 0) - (STANDING[a.trust] || 0); });

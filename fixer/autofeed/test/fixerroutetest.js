@@ -40,23 +40,20 @@ const mk = (from) => ({ lang: "python", from: from, pass: "exit", files: [{ path
 const route = r => r.trace.steps.filter(s => s.stage !== "verdict").map(s => s.stage + ":" + (s.pattern || "") + ":" + (s.pass === true ? "pass" : s.pass === false ? "fail" : "")).join(" > ");
 
 (async () => {
-  /* Career A/B: OFF leaves Career out of the diagnostic prompt, ON puts it in */
-  /* the diagnostic prompt is built in its own context, so the repair route below stays the same as before */
-  const PD = {}, PW = { MeridianDiag: PD, MeridianCareer: W.MeridianCareer, MeridianBus: W.MeridianBus, MeridianData: {}, setTimeout, clearTimeout, Date, Math, Promise, console,
+  /* Career A/B (the owner's comparison): OFF asks the Knowledge engine for no competencies, ON for three, and what it answers
+     is in the prompt; the Fixer reads the Career Library nowhere itself. In its own context, so the route below stays as before */
+  const finds = [], PD = {}, PW = { MeridianDiag: PD, MeridianCareer: W.MeridianCareer, MeridianBus: W.MeridianBus, MeridianData: {}, setTimeout, clearTimeout, Date, Math, Promise, console,
+    MeridianEngines: { ask: (e, a, i) => { finds.push(i); return Promise.resolve({ output: { text: i.career ? "CAREER_TEST_CONTEXT" : "", cards: [] } }); } }, MeridianPage: { need: () => null },
     localStorage: { getItem: () => null, setItem() { }, removeItem() { } } };
   PW.window = PW;
   require("vm").runInNewContext(require("fs").readFileSync(__K.web("meridian-diag-fix.js"), "utf8"), PW, { filename: "meridian-diag-fix.js" });
   const promptCase = mk("bench");
-  const promptFiles = promptCase.files.map(f => ({ path: f.path, L: f.broken.split("\n") }));
-  const promptSlice = { segs: [], whole: true, total: 0 };
   promptCase.careerContext = "off";
-  const beforeOff = careerCalls;
-  const promptDisabled = PD.fix.prompt(promptCase, promptFiles, promptSlice, "", "", { mode: "whole" });
-  ok(!promptDisabled.user.includes("CAREER_TEST_CONTEXT") && careerCalls === beforeOff, "Autofeed OFF omits Career retrieval from the diagnostic prompt");
+  const promptDisabled = (await PD.fix.prepare(promptCase, {})).p;
+  ok(finds[0].career === 0 && !promptDisabled.user.includes("CAREER_TEST_CONTEXT"), "Autofeed OFF asks for no competencies");
   promptCase.careerContext = "on";
-  const beforeOn = careerCalls;
-  const promptEnabled = PD.fix.prompt(promptCase, promptFiles, promptSlice, "", "", { mode: "whole" });
-  ok(promptEnabled.user.includes("CAREER_TEST_CONTEXT") && careerCalls === beforeOn + 1, "Autofeed ON includes Career guidance in the diagnostic prompt");
+  const promptEnabled = (await PD.fix.prepare(promptCase, {})).p;
+  ok(finds[1].career === 3 && promptEnabled.user.includes("CAREER_TEST_CONTEXT") && careerCalls === 0, "Autofeed ON puts the competencies the Knowledge engine found in the diagnostic prompt");
 
   /* a benchmark run keeps the real Sandbox verdict but teaches nothing and sends no pulses */
   const beforeEpisodes = episodes.length, beforeBeats = beats.length;
@@ -95,6 +92,19 @@ const route = r => r.trace.steps.filter(s => s.stage !== "verdict").map(s => s.s
   const fixedBy = r.report.attempts.map(x => x.fixedBy).filter(Boolean);
   ok(st("write").status === "PASS" && fixedBy.some(f => /the Fixer \(template/.test(f)), "Code on request: the draft's NameError is fixed by the Fixer's template, not by a model", JSON.stringify(fixedBy) + " " + st("write").detail);
   ok(r.report.attempts.some(x => x.route && x.route.from === "code"), "Code on request keeps the Fixer's route in its report");
+
+  /* the skill card in a part's prompt: the Sandbox's verdict on that part goes back to it, once; no run, no word */
+  const told = []; globalThis.MeridianEngines.answer("knowledge", "outcome", (o) => { told.push(o); return { verdict: "kept" }; });
+  W.MeridianRouter = { route: () => Promise.resolve({ empty: false, text: "RULES", used: [{ id: "L-11", version: "v1", src: "skill" }] }), toolsOf: () => ({}) };
+  const oneGo = (text) => { W.FamilyCloud.chat = () => Promise.resolve({ ok: true, text: text }); return C.write("add two numbers", { lang: "python", maxLines: 10, via: "online" }); };
+  const file = (p, t) => "### FILE: " + p + "\n```\n" + t + "\n```\n", cards = () => told.filter((o) => o.cards).map((o) => o.cards.join() + " " + o.ctx + " " + o.reward).join("|");
+  const good = await oneGo(file("main.py", "def add(a, b):\n    return a + b") + file("test_main.py", TEST.trim()));
+  ok(good.ok && cards() === "L-11 python 1", "Code on request: the tests passed, so the card in the prompt helped", cards());
+  told.length = 0; const bad = await oneGo(file("main.py", "def add(a, b):\n    return None") + file("test_main.py", "import main\nassert main.add(2, 3) == 'never'\nprint('OK')"));
+  ok(!bad.ok && cards() === "L-11 python 0", "Code on request: the tests never passed, so it did not", cards());
+  told.length = 0; const nothing = await oneGo("I would rather not.");
+  ok(!nothing.ok && cards() === "", "Code on request: nothing was run, so nothing is told", cards());
+  W.MeridianRouter = undefined;
 
   /* no model at all: the owner's spec, its examples as tests, a proven program from Core reused only because it passes */
   W.FamilyCloud = null; W.MeridianBus = global.MeridianBus = { read: () => null };

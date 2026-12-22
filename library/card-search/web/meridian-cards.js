@@ -16,8 +16,8 @@
    tells the knowledge engine to build its index again: the next search, the next answer and the Deck see the change.
 
    Trust, by itself, from what really happened on this phone; a link alone never makes a card PROVEN:
-     PROVEN    the owner's tested(), or a Sandbox-proven fix that used the card (MeridianLibrary.put sends Core one outcome per
-               card it used under the app's own name; the Mind's arms "<app>:card-proven:<id>" carry them)
+     PROVEN    the owner's tested(), or a Sandbox-proven fix that used the card (whoever ran the fix tells Core which cards
+               its prompt held, knowledge.outcome { cards }; the Mind's arms "<app>:card-proven:<id>" carry them)
      VERIFIED  checkSource(id): the correction's link is opened (MeridianPhone.webGet, through the internet switch) and a passage
                that says what the owner wrote is found there; the passage is kept as the quote
      SOURCE    a correction with a link not checked yet (or the page did not say it: the reason is kept)

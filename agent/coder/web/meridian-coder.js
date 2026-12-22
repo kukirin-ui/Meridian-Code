@@ -14,7 +14,7 @@
                 written it is the judge: the model may not edit it (one that was changed is put back), finish runs it
                 before the check, and it is removed when the run ends (its text stays in the log and the card).
      1c Learned fixes  when something fails now, the family's fix engine (fixer/template-repair through the page: Core's
-                tested templates and the Rust rules mined from proven cards, Getafix's order; the page's own copy without
+                tested templates and the Rust rules mined from proven cards (knowledge.find), Getafix's order; the page's own copy without
                 Core) offers rewrites of the suspect files. With one Allow for the batch, each is written, the
                 reproduction and the check run, and it is put back unless both pass. One that passes ends the run without
                 asking a model to edit (the judge still reviews it). None passing: the model is told what was tried.
@@ -70,6 +70,7 @@
   var DIR = "~/.meridian/cache/agent-coder", PY = DIR + "/coder.py";   /* the station's own folders: cache (this script), state (undo) */
   /* the installed copy is named by a hash of this text: any change to it is installed again on the next run */
   function hash(t) { var h = 5381, i; for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(16); }
+  var CARD_CHARS = 3000;   /* the library's room in the task text */
   var TOOLS = ["map", "list", "read", "search", "find", "locate", "inspect", "decompile", "edit", "write", "run", "check", "tick", "ask", "finish"];
   var SCRIPT = String.raw`#!/usr/bin/env python3
 # coder.py: the Coder's hands in Termux (agent/coder). One call, one JSON answer on stdout.
@@ -1495,9 +1496,14 @@ if __name__ == "__main__":
       },
       answer: function (n) { return W.MeridianJobs && W.MeridianJobs.cap ? W.MeridianJobs.cap(n) : Math.min(Number(n) || 65536, 65536); },
       rank: function (fl, pa, total) { return W.MeridianStruct && W.MeridianStruct.ochiai ? W.MeridianStruct.ochiai(fl, pa, total) : null; },
-      /* the library's cards, the learned ones and the Career Library's competencies: the Knowledge engine finds and sizes them */
+      /* the library's cards, the learned ones and the Career Library's competencies: the Knowledge engine finds and sizes them
+         -> { text, used }: the ids are exactly what the text holds (a plain text is taken too: the bench has no library) */
       cards: function (task) {
-        return W.MeridianEngines.ask("knowledge", "find", { q: task, modelB: 8, app: "parallel", career: 3 }, { from: "coder" }).then(function (r) { return r.output ? r.output.text : ""; });
+        return W.MeridianEngines.ask("knowledge", "find", { q: task, modelB: 8, app: "parallel", career: 3, chars: CARD_CHARS }, { from: "coder" }).then(function (r) { return { text: r.output ? r.output.text : "", used: r.used }; });
+      },
+      /* the whole proven fixes and the failed changes for this error, for the fix engine's rules */
+      proven: function (lang, failing, task) {
+        return W.MeridianEngines.ask("knowledge", "find", { proven: { lang: lang, error: { text: failing, signature: task }, cards: 12, lessons: 20 } }, { from: "coder" }).then(function (r) { return r.output; });
       },
       /* the same two paths Media and the Fixer use: an outcome for Core's learning, and a learned card */
       /* the order to try settings in, learned for this model on this phone; the defaults without Core */
@@ -1564,7 +1570,7 @@ if __name__ == "__main__":
       status: "idle", root: String(opts.root || "").trim(), task: String(opts.task || "").trim(), mode: opts.mode || "ask", cardsOff: opts.cards === false,
       plan: [], log: [], pending: null, question: "", turn: 0, turns: [], changed: {}, check: "", notes: null, map: "",
       lastCheck: null, dirty: false, review: "", note: "", grammar: opts.grammar !== false, steps: 0,
-      sid: Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36), phase: "", visited: {}, endedIn: "", files: [], ranked: [], cards: false, repro: null, tries: [], patches: []   /* phase: gather reproduce locate plan work check review done (the live view reads it) */
+      sid: Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36), phase: "", visited: {}, endedIn: "", files: [], ranked: [], cards: false, cardIds: [], read: false, judged: null, repro: null, tries: [], patches: []   /* phase: gather reproduce locate plan work check review done (the live view reads it) */
     };
     var ctxTok = env.ctx ? env.ctx() : 8192, VIEW = ctxTok <= 16384 ? 100 : 200;
     var maxTurns = Number(opts.maxTurns) || 40, budget = Number(opts.budget) || Math.floor(ctxTok * 0.6 * 3), stopped = false, waiter = null, installed = false, msgs = [];
@@ -1644,7 +1650,8 @@ if __name__ == "__main__":
           W.MeridianCodeEngine ? op("sources", {}, 90000).catch(function () { return { ok: false }; }) : Promise.resolve({ ok: false }),
           op("compiled", {}, 60000).catch(function () { return { ok: false }; })]);
       }).then(function (got) {
-        var map = got[0].ok ? got[0].map : "", files = got[1].ok ? got[1].files : [], cards = String(got[2] || "").slice(0, 3000);
+        var map = got[0].ok ? got[0].map : "", files = got[1].ok ? got[1].files : [], kn = got[2] || "", cards = String(typeof kn === "string" ? kn : kn.text || "").slice(0, CARD_CHARS);
+        S.cardIds = cards && kn.used || [];
         S.map = map; S.files = files.slice(0, 8); S.cards = !!cards;
         say("gather", "Gathered", (S.notes.file ? "notes: " + S.notes.file + (S.check ? " · check: " + S.check : "") + "\n" : "no notes file (MERIDIAN.md)\n") + "files the task points at: " + (files.join(", ") || "none") + (cards ? "\ncards: found" : "\ncards: none"));
         var ctx = "TASK: " + S.task + "\n\nPROJECT FOLDER: " + S.root;
@@ -1655,7 +1662,7 @@ if __name__ == "__main__":
         if (files.length) ctx += "\n\nFILES THE TASK POINTS AT: " + files.join(", ");
         S.compiled = got[4] && got[4].ok ? got[4].files : [];
         if (S.compiled.length) ctx += "\n\nCOMPILED FILES (no source to read; inspect opens them, decompile gives source back): " + S.compiled.join(", ");
-        if (cards) ctx += "\n\nKNOWLEDGE CARDS (proven on this phone):\n" + cards;
+        if (cards) ctx += "\n\nKNOWLEDGE CARDS (from Meridian's library; each says how far it was tested):\n" + cards;
         ctx += "\n\nCHECK: " + (S.check || "none (the notes file has no Check: line; syntax is still checked on every change)");
         return ctx;
       });
@@ -1667,7 +1674,7 @@ if __name__ == "__main__":
         S.status = "checking"; changed();
         return op("run", { cmd: S.check, timeout: 300 }, 330000).then(function (r) {
           var pass = r.ok && r.exit === 0;
-          S.lastCheck = { ok: pass, exit: r.exit, out: r.out || r.why || "" }; if (pass) S.dirty = false; if (!pass && !S.firstFail) S.firstFail = String(r.out || r.why || "").slice(-2000);
+          S.lastCheck = { ok: pass, exit: r.exit, out: r.out || r.why || "" }; if (pass) S.dirty = false; if (S.turns.length) S.judged = pass; if (!pass && !S.firstFail) S.firstFail = String(r.out || r.why || "").slice(-2000);
           say("check", pass ? "Check passes" : "Check fails (exit " + r.exit + ")", r.out || r.why, pass);
           return S.lastCheck;
         });
@@ -1884,11 +1891,8 @@ if __name__ == "__main__":
       return Promise.all(files.map(function (f) { return op("raw", { path: f }); })).then(function (got) {
         got.forEach(function (g) { if (g.ok && langOf(g.path) === lang) prog.push({ path: g.path, text: g.text }); });
         if (!prog.length) return [];
-        var L = W.MeridianLibrary, q = S.task + " " + String(failing).slice(0, 200);
-        var find = function (o) { return L && typeof L.search === "function" ? Promise.resolve(L.search(q, o)).catch(function () { return []; }) : Promise.resolve([]); };
-        return Promise.all([find({ lang: lang, limit: 12 }), find({ lang: lang, kind: "lesson", limit: 20 })]).then(function (k) {
-          var cards = (k[0] || []).filter(function (c) { return c && c.kind !== "lesson"; }), lessons = (k[1] || []).filter(function (c) { return c && c.kind === "lesson"; });
-          try { return (R.candidates({ lang: lang, files: prog, cards: cards, lessons: lessons }, { text: String(failing), exit: 1 }) || []).slice(0, Number(opts.learnedMax) || 8); } catch (e) { return []; }
+        return (env.proven ? env.proven(lang, String(failing), S.task.slice(0, 200)) : Promise.resolve(null)).then(function (k) {
+          try { return (R.candidates({ lang: lang, files: prog, cards: k && k.fixes || [], lessons: k && k.lessons || [] }, { text: String(failing), exit: 1 }) || []).slice(0, Number(opts.learnedMax) || 8); } catch (e) { return []; }
         });
       }).then(function (cands) {
         if (!cands.length || stopped) return { ctx: ctx };
@@ -2007,6 +2011,7 @@ if __name__ == "__main__":
       S.status = "planning"; phase("plan"); changed();
       return ask("agent", { messages: [{ role: "system", content: "You plan coding work. Reply with 2 to 6 numbered steps, one short line each, and nothing else." }, { role: "user", content: ctx }], temperature: 0.2, max_tokens: 300 }, { timeoutMs: opts.timeoutMs }).then(function (r) {
         if (!r.ok) throw new Error("the model did not answer: " + r.why);
+        S.read = true;   /* from here on the model that changes the project has read the cards (1c and 1d never show them) */
         var steps = String(r.text).split("\n").map(function (l) { var m = /^\s*(\d+)[.)]\s+(.+)$/.exec(l); return m ? m[2].trim() : ""; }).filter(Boolean).slice(0, 6);
         S.plan = (steps.length ? steps : [S.task]).map(function (t) { return { text: t, done: false }; });
         say("plan", "Plan", S.plan.map(function (p, i) { return (i + 1) + ". " + p.text; }).join("\n"));
@@ -2077,7 +2082,7 @@ if __name__ == "__main__":
         var rg = S.repro && S.repro.path && !S.repro.removed ? guardRepro().then(function () { return runRepro("before finishing"); }) : Promise.resolve(null);
         return rg.then(function (rr) {
           if (rr && rr.denied) return "finish waits: the owner did not allow the reproduction to run";
-          if (rr && !rr.ok) { S.repro.state = "fails"; say("repro", "The reproduction still fails (exit " + rr.exit + ")", tail(rr.out), false); return "finish refused: the reproduction " + S.repro.cmd + " still fails (exit " + rr.exit + "):\n" + tail(rr.out, 2500); }
+          if (rr && !rr.ok) { S.repro.state = "fails"; if (S.turns.length) S.judged = false; say("repro", "The reproduction still fails (exit " + rr.exit + ")", tail(rr.out), false); return "finish refused: the reproduction " + S.repro.cmd + " still fails (exit " + rr.exit + "):\n" + tail(rr.out, 2500); }
           if (rr) { S.repro.state = "passes"; S.repro.after = tail(rr.out, 800); say("repro", "The reproduction passes", tail(rr.out), true); }
           return gateCheck();
         });
@@ -2174,6 +2179,10 @@ var r = existed.length ? env.change(existed, after) : null;
           evidence: ((S.judgeTouched && S.judgeTouched.length ? "not proven, the run changed its own check (" + S.judgeTouched.join(", ") + "); " : "")
             + (proof || (S.check ? "check not passed: " + S.check : "no check and no reproduction: syntax checked only"))).slice(0, 200) });
       }
+      /* did the cards help: told once, for exactly the cards the model had read, and only when the check or the reproduction
+         judged its change. A run won by a rule or a sampled patch read none; one that changed its judge was not judged. */
+      if ((status === "done" || status === "failed") && S.read && S.cardIds.length && !(S.judgeTouched && S.judgeTouched.length) && (proven || S.judged === false))
+        env.outcome({ cards: S.cardIds, ctx: "coder", reward: proven ? 1 : 0, evidence: (proven ? proof : "the check still fails").slice(0, 200) });
       /* a proven card only when the project's own check passed after the change: what was asked, the change, the proof */
       /* cards: false: the caller keeps the card itself (the overnight feed, after its Sandbox's own verdict) */
       if (proven && env.learn && !S.cardsOff) {

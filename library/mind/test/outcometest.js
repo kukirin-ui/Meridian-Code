@@ -25,6 +25,13 @@ const tell = async (o) => { await a.run(`MeridianEngines.ask("knowledge", "outco
   ok(r.verdict === "kept" && r.output.waiting === 0 && J("TOLD").map((o) => o.action).join() === "coder:run,c,a,b", "the next one takes the waiting ones along, each once", J("TOLD"));
   r = await tell({ action: "d" });
   ok(r.state === "failed" && /reward/.test(r.why), "what Core refuses is an error, not a queue", r);
+  /* whether the cards of one prompt helped: one word for each, a pass with its evidence, a fail as weak evidence */
+  a.run("TOLD = []"); r = await tell({ cards: ["c1", "L-11"], ctx: "python", reward: 1, evidence: "the Sandbox passed" });
+  ok(r.verdict === "kept" && r.output.told === 2 && J("TOLD").map((o) => o.action + " " + o.card + " " + o.reward + " " + o.scope + " " + o.evidence).join("|") === "card-proven:c1 c1 1 sandbox the Sandbox passed|card-proven:L-11 L-11 1 sandbox the Sandbox passed", "a pass counts for exactly the cards named, as the Sandbox's word", J("TOLD"));
+  a.run("TOLD = []"); r = await tell({ cards: ["c1"], ctx: "python", reward: 0, evidence: "refused" });
+  ok(J("TOLD").length === 1 && J("TOLD")[0].action === "card-tried:c1" && J("TOLD")[0].reward > 0.35 && J("TOLD")[0].reward < 0.5 && J("TOLD")[0].evidence === undefined, "a fail ranks a card lower, without the evidence that takes its trust, and never under the bar that holds a card back", J("TOLD"));
+  r = await tell({ cards: ["c1"], ctx: "python" });
+  ok(r.state === "failed" && /reward/.test(r.why), "without a verdict nothing is told", r);
   /* knowledge.choose: the defaults until 6 results are in, then Core's order; an option Core does not name stays at the end */
   const choose = async (o) => { await a.run(`MeridianEngines.ask("knowledge", "choose", ${JSON.stringify(o)}).then(function (r) { R = r; })`); return J("R"); };
   a.run('RANK = []; ASKED = null; var old = MeridianData.mind; MeridianData.mind = function (op, js) { if (op !== "rank") return old(op, js); ASKED = JSON.parse(js); return JSON.stringify({ ok: true, ranked: RANK }); };');

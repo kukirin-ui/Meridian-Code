@@ -2,7 +2,7 @@
 
 Parallel's fixer workflow: flow.
 
-- Kind: service · state: built · after: - · web after: bus/ports, audit, template-repair, trace-debug, front/chat-kit, kernel/page, kernel/text, library/career, library/learn-gate, phone/termux-jobs
+- Kind: service · state: built · after: - · web after: bus/ports, audit, template-repair, trace-debug, front/chat-kit, kernel/page, kernel/text, library/learn-gate, phone/termux-jobs
 
 ## Files
 

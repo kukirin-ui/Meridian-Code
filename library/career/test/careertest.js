@@ -119,9 +119,17 @@ assert.strictEqual(context.ok, true);
 assert.strictEqual(context.hits.length, 1);
 assert(context.text.includes("Competency ID:"));
 const root = process.env.MERIDIAN_ROOT || path.resolve(__dirname, "../../..");
-for (const rel of ["library/pack/web/meridian-knowledge.js", "fixer/flow/web/meridian-diag-fix.js"]) {
-  const source = fs.readFileSync(path.join(root, rel), "utf8");
-  assert(source.includes("MeridianCareer") && source.includes(".context"), rel + " must consume Career Library context");
+const two = { ok: true, hits: [1, 2].map((n) => ({ id: "c" + n, title: "T" + n, text: "Package: P\nCompetency ID: C" + n + " " + "x".repeat(300) })) };
+ctx.MeridianMind = { query: () => two };
+const fitted = C.context("x", 2, 500);
+assert.strictEqual(fitted.hits.map((h) => h.id).join(), "c1", "a competency that does not fit is left out whole, from the text and from the hits");
+assert(fitted.text.length <= 500 && !fitted.text.includes("Competency ID: C2"));
+/* one reader of the Career Library: the Knowledge engine (knowledge.find); the Fixer, the Coder and Media ask it */
+{
+  const source = fs.readFileSync(path.join(root, "library/pack/web/meridian-knowledge.js"), "utf8");
+  assert(source.includes("MeridianCareer") && source.includes(".context"), "knowledge.find must consume Career Library context");
+  const fixer = fs.readFileSync(path.join(root, "fixer/flow/web/meridian-diag-fix.js"), "utf8");
+  assert(!fixer.includes("MeridianCareer") && /career: c\.careerContext === "off" \? 0 : 3/.test(fixer), "the Fixer asks knowledge.find for competencies");
 }
 /* the Coder and Media get the competencies with everything else the library knows (knowledge.find) */
 for (const rel of ["agent/coder/web/meridian-coder.js", "media/stage/web/meridian-media.js"]) {

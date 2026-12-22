@@ -797,9 +797,9 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
   }
   function context(b, ev) {
     var lang = langOf(b), q = clean((b.sig || "") + " " + String(ev ? ev.out : "").slice(-600)), used = { cards: 0, fixes: 0, examples: 0, reasoner: 0 }, parts = [];
-    return W.MeridianEngines.ask("knowledge", "find", { q: q, task: true, room: "small", app: "parallel", fixes: 3, lang: lang, examples: 1, slot: slotOf(lang) }, { from: "repro" }).then(function (r) {
+    return W.MeridianEngines.ask("knowledge", "find", { q: q, task: true, room: "small", app: "parallel", proven: { lang: lang, error: { text: clean(String(ev ? ev.out : "").slice(-1500)), signature: clean(b.sig || "") }, max: 3 }, examples: 1, slot: slotOf(lang) }, { from: "repro" }).then(function (r) {
       if (r.output && r.output.text) parts.push(clean(r.output.text));
-      ((r.output || {}).cards || []).forEach(function (c) { used[c.from === "fixes" || c.from === "examples" ? c.from : "cards"]++; });
+      ((r.output || {}).cards || []).forEach(function (c) { used[c.from === "proven" ? "fixes" : c.from === "examples" ? "examples" : "cards"]++; });
       try {
         var rs = W.MeridianMind && MeridianMind.reason ? MeridianMind.reason({ family: familyOf(b, ev && ev.out), text: q.slice(0, 2000) }) : null;
         if (rs && rs.ok && rs.top && rs.top.length) { used.reasoner = rs.top.length; parts.push("Core Reasoner (" + rs.status + "):\n" + rs.top.slice(0, 3).map(function (h, i) { return (i + 1) + ". " + Math.round(h.p * 100) + "% " + h.why; }).join("\n")); }

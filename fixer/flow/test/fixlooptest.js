@@ -121,6 +121,4 @@ ok(typeof M.rankCards === "function" && typeof M.topSimilar === "function", "ran
 var top = M.topSimilar("x = 1", proven, 2);
 ok(top.length >= 1 && top[0].score >= top[top.length-1].score, "topSimilar ordered");
 
-ok(typeof M.top3ForSeat === "function", "top3ForSeat");
 ok(typeof M.proposeMined === "function", "proposeMined");
-ok(typeof M.seatContext === "function", "seatContext");

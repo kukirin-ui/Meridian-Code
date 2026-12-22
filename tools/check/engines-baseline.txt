@@ -112,8 +112,6 @@ fixer/code -> library/mind
 fixer/code -> library/search
 fixer/code -> phone/termux-jobs
 fixer/flow -> engine/adapter-manager
-fixer/flow -> engine/router
-fixer/flow -> library/career
 fixer/flow -> library/learn-gate
 fixer/flow -> phone/termux-jobs
 fixer/recipes -> fixer/code

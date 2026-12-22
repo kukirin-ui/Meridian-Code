@@ -77,7 +77,6 @@ on:
       - 'lang/translate/**'
       - 'library/card-search/**'
       - 'library/card/**'
-      - 'library/career/**'
       - 'library/index/**'
       - 'library/learn-gate/**'
       - 'library/mind/**'

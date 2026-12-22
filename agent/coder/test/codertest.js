@@ -556,6 +556,31 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   let st9 = await s9.start();
   ok(st9.status === "done" && (e9.fixes.length === 0 || (e9.fixes[0].file !== "money.py" && e9.fixes[0].wrong && e9.fixes[0].wrong.trim() !== "")), "a created file is never a card with empty wrong", e9.fixes);
 
+  /* did the library's cards help: told once, for exactly the cards the model had read, only when its change was judged */
+  {
+    const about = async (replies, opts, extra) => {
+      fresh(); const ek = env(replies, extra); ek.cards = () => Promise.resolve({ text: "CARD c1 and k1", used: ["c1", "k1"] });
+      const sk = C.session(Object.assign({ root: ROOT, task: "fix add", mode: "all", learned: false, samples: 0 }, opts), ek), stk = await sk.start();
+      return { st: stk, told: ek.records.map((r) => r.data).filter((o) => o.cards), asked: ek.asked };
+    };
+    let k = await about([READ, FIX, "TOOL: finish\nSUMMARY: ok"]);
+    ok(k.told.length === 1 && k.told[0].cards.join() === "c1,k1" && k.told[0].reward === 1 && /check passed/.test(k.told[0].evidence), "the check passed: the cards in the task text helped", k.told);
+    k = await about([FIX.replace("return a + b", "return a + b + 1"), "TOOL: finish\nSUMMARY: ok"], { maxTurns: 2 });
+    ok(k.st.status === "failed" && k.told.length === 1 && k.told[0].reward === 0, "the check refused the change to the end: they did not", [k.st.note, k.told]);
+    k = await about([READ, READ], { maxTurns: 2 });
+    ok(k.st.status === "failed" && !k.told.length, "nothing was changed, so nothing was judged and nothing is told", k.told);
+    k = await about([], { samples: 1 }, { patches: [GOODP] });
+    ok(k.st.status === "done" && !k.told.length && !k.asked.some((a) => /^You fix code/.test(a.body.messages[0].content) && /CARD c1/.test(a.body.messages[1].content)), "a sampled patch won, and its prompt holds no cards: they get no praise for it", k.told);
+    /* the fix engine's proven fixes come through knowledge.find, never from the shelf itself */
+    fresh(); let want = null, gave = null; const real = globalThis.MeridianRepair.candidates;
+    globalThis.MeridianRepair.candidates = (p, err) => { gave = p; return []; };
+    globalThis.MeridianLibrary = { search: () => { throw new Error("asked the shelf directly"); } };
+    const ep = env([READ, FIX, "TOOL: finish\nSUMMARY: ok"]); ep.proven = (lang, failing, task) => { want = [lang, failing, task]; return Promise.resolve({ fixes: [{ id: "f1" }], lessons: [{ id: "s1" }] }); };
+    await C.session({ root: ROOT, task: "fix add", mode: "all", samples: 0 }, ep).start();
+    ok(want && want[0] === "python" && /assert/i.test(want[1]) && want[2] === "fix add" && gave.cards[0].id === "f1" && gave.lessons[0].id === "s1", "the learned-fixes step gets whole proven fixes and lessons for this failure", [want, gave && gave.cards]);
+    globalThis.MeridianRepair.candidates = real; delete globalThis.MeridianLibrary;
+  }
+
   /* finding 10: a check that passes before any change never gives a proven card */
   fresh();
   fs.writeFileSync(path.join(proj, "calc.py"), "def add(a, b):\n    return a - b\n");

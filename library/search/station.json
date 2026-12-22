@@ -14,7 +14,6 @@
  "web_after": [
   "bus/ports",
   "front/chat-kit",
-  "kernel/page",
   "learn-gate",
   "pack",
   "phone/termux-jobs"

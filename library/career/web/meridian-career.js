@@ -80,7 +80,8 @@
     var first = (c.source_ids || []).map(function (sid) { return pkg.sources.filter(function (x) { return x.id === sid; })[0]; }).filter(Boolean)[0];
     return { kind: "skill", title: pkg.title + " — " + c.title, body: body, url: first && first.url || "", trust: supported ? "SOURCE" : "UNVERIFIED" };
   }
-  function context(query, limit) {
+  /* chars: how much room there is; a competency that does not fit is left out whole */
+  function context(query, limit, chars) {
     if (!W.MeridianMind || typeof W.MeridianMind.query !== "function") return { ok: false, standalone: true, text: "", hits: [] };
     var r;
     try { r = W.MeridianMind.query(("Meridian Career Library " + String(query || "")).slice(0, 2000), { limit: Math.max(1, Math.min(8, Number(limit) || 4)), kinds: ["skill"] }); }
@@ -90,9 +91,12 @@
       var body = String(h.text || h.body || "");
       return body.indexOf("Competency ID:") >= 0 && body.indexOf("Package:") >= 0;
     });
-    return { ok: true, hits: hits, text: hits.map(function (h) {
-      return "## " + String(h.title || "Career competency") + " [" + String(h.trust || "UNVERIFIED") + "]\n" + String(h.text || h.body || "").slice(0, 3200);
-    }).join("\n\n") };
+    var out = [], fits = [], left = chars > 0 ? chars : Infinity;
+    hits.forEach(function (h) {
+      var t = "## " + String(h.title || "Career competency") + " [" + String(h.trust || "UNVERIFIED") + "]\n" + String(h.text || h.body || "").slice(0, 3200);
+      if (t.length + 2 <= left) { left -= t.length + 2; out.push(t); fits.push(h); }
+    });
+    return { ok: true, hits: fits, text: out.join("\n\n") };
   }
   function exportPackage(pkg) {
     var check = validate(pkg);

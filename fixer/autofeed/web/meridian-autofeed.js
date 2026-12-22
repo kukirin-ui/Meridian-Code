@@ -11,7 +11,8 @@
      2b. 3.0.00: Core's Reasoner (no model) names the three likeliest causes and the check that tells them apart; the models
         get it with the debugger's view, and a case nobody fixes ends with it. The Sandbox's verdict teaches it.
      3. model line 1 (the fixer, 8080): up to WIDE small patches, each verified as it arrives.
-        3.0.00: per failure family the ladder learns which lines pay; one that keeps failing there is mostly skipped.
+        The order of lines 1 to 3 is learned per failure family and set of models (knowledge.choose, after 6 results); a
+        line that keeps failing there is mostly left out. Steps 1 to 2b always come first.
         With Parallel's helper off (Core > Helpers): no templates, debugger, Reasoner or ladder learning; the models still run.
      4. model line 2 (the helper, 8081) with the debugger's view of the best failed attempt.
      5. model line 3 (the judge, 8082).
@@ -162,12 +163,18 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     names.some(function (n) { if (versions[n]) { out[n] = versions[n]; return true; } return false; });
     return out;
   }
-  /* the router cards the fix was made with, as "card:<id>": version (Core keeps tools, not unknown fields), so a card
+  /* the cards the fix was made with, as "card:<id>": version (Core keeps tools, not unknown fields), so a card
      change can be traced to the fixes that relied on it */
   function withCards(tools, cards) {
     var R = MeridianPage.need("router"), more = R && typeof R.toolsOf === "function" ? R.toolsOf(cards) : {};
     Object.keys(more).forEach(function (k) { if (Object.keys(tools).length < 32) tools[k] = more[k]; });
     return tools;
+  }
+  /* MeridianRouter.recheck runs a proven program again when a card it relied on changes; the router has to have seen that card.
+     One that changed and waits for its recheck is left as it is. */
+  function watchSkills(cards) {
+    var R = MeridianPage.need("router"), ids = cards.filter(function (k) { return k.src === "skill"; }).map(function (k) { return k.id; });
+    if (ids.length && R && R.accept) R.changed().then(function (ch) { return R.accept(ids.filter(function (id) { return !ch.some(function (x) { return x.id === id; }); })); }).catch(function () { });
   }
   function makeCard(c, fixed, versions, via) {
     var r = W.MeridianRepair && W.MeridianRepair.change ? W.MeridianRepair.change(c.files, fixed) : null;   /* the changed lines of the first file that changed */
@@ -260,6 +267,8 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
         if (!v.pass) { bump("failed", c.lang, { id: c.id, lang: c.lang, size: c.size, diff: v.diff || "", note: fix && fix.note || "", model: fix && fix.model || "", templateRuns: tTries,
                                                  steps: fix && fix.steps || "", at: new Date().toISOString() }); emit("verdict", verdict); return; }
         bump("fixed", c.lang, { by: verdict.by });
+        c.cards = fix.cards || [];   /* what the model that fixed it had read (none for a template): into proven/<id>/case.json and the library card */
+        watchSkills(c.cards);
         if (fix.pattern) verdict.pattern = fix.pattern;
         /* a pass is announced once, after it is kept and stored, with where it went (kept, card id, merged) */
         stage = "keep";
@@ -471,20 +480,6 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var lines = (rs.top || []).map(function (h, i) { return (i + 1) + ". " + Math.round(h.p * 100) + "% " + h.why + (h.check ? " (check: " + h.check + ")" : ""); });
     return lines.length ? "Core Reasoner (" + rs.status + "):\n" + lines.join("\n") + (rs.next ? "\nCheck first: " + rs.next.id : "") : "";
   }
-  var LADDER = "autofeed.ladder.v1", LADDER_MIN = 6;
-  function ladderArms() { try { return JSON.parse(localStorage.getItem(LADDER) || "{}") || {}; } catch (e) { return {}; } }
-  /* [successes, failures, runs] with forgetting; skipped when it has run LADDER_MIN times here, fixes under 10% of them, and
-     the coin does not send it to explore (one time in five it runs anyway) */
-  function ladderSkip(fam, role) {
-    var a = ladderArms()[fam + "|" + role]; if (!a || a[2] < LADDER_MIN) return "";
-    var mean = (a[0] + 1) / (a[0] + a[1] + 2);
-    return mean < 0.1 && Math.random() >= 0.2 ? "it rarely fixes " + fam + " on this phone (" + Math.round(mean * 100) + "%); tried again now and then" : "";
-  }
-  function ladderLearn(fam, role, reward) {
-    var all = ladderArms(), k = fam + "|" + role, a = all[k] || [0, 0, 0];
-    all[k] = [0.98 * a[0] + reward, 0.98 * a[1] + (1 - reward), a[2] + 1];
-    try { localStorage.setItem(LADDER, JSON.stringify(all)); } catch (e) { }
-  }
   var LINE = { fixer: 1, helper: 2, judge: 3 }, REFINE = 3, REFINE_RUNS = 8, CASE_MS = 240000, SEAT_MIN_MS = 30000, IDLE = 2;
   /* what a failed run says: "build", "timeout", "crash" or "output" (Core's lesson outcomes) */
   function outcomeOf(v) { return v.phase === "build" ? "build" : v.timedOut ? "timeout" : v.exit !== 0 ? "crash" : "output"; }
@@ -496,7 +491,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   }
   function seats() { var D = W.MeridianDiag; return D && D.fix && D.fix.roles ? D.fix.roles() : { fixer: false, helper: false, judge: false }; }
   function modelFix(r, n, c, lessons, view0, helperOff) {
-    var D = W.MeridianDiag, MR = W.MeridianRepair, hist = [], steps = [], keys = {}, repeats = 0, R = seats();
+    var D = W.MeridianDiag, MR = W.MeridianRepair, hist = [], steps = [], keys = {}, repeats = 0, R = seats(), seen = {};
     var compiled = !noBuild(c), deadline = Date.now() + CASE_MS;
     var late = function () { return Date.now() > deadline - SEAT_MIN_MS; };
     var outOfTime = "the models' " + Math.round(CASE_MS / 60000) + " minutes for this case ran out";
@@ -508,7 +503,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     };
     var runOne = function (fx, by, view) {
       fx = fx || {};
-      fx.by = by; if (fx.cards && fx.cards.length) c.cards = fx.cards;   /* cards go into proven/<id>/case.json for MeridianRouter.recheck */
+      fx.by = by;
       emit("fix", { n: n, id: c.id, changed: !!fx.changed, note: fx.note, slice: fx.slice, model: fx.model, by: by });
       if (fx.repeat) repeats++;
       if (!fx.changed) { var nv = { pass: false, diff: "No fix: " + (fx.note || "Diagnose changed nothing."), skipped: true }; trace(fx, nv, by); return Promise.resolve(nv); }
@@ -523,6 +518,8 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
       if (!r.on) return Promise.reject({ stopped: true });
       return W.MeridianSandbox.verify(c, fx.files).then(function (v) {
         trace(fx, v, by);
+        /* the seat's own verdict: it passed once, or every patch of it that really ran failed */
+        if (!v.error) seen[by] = { pass: !!(v.pass || (seen[by] && seen[by].pass)), cards: fx.cards || [] };
         if (!v.error && !v.pass) {
           var ch = MR && MR.change ? MR.change(c.files, fx.files) : null, k = ch ? MR.changeKey(ch.wrong, ch.fixed) : "";
           if (k && !keys[k]) {
@@ -593,9 +590,10 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     };
     /* seat 1: up to WIDE small patches (one line or one expression each, rising temperature), each checked by the Sandbox
        as it arrives, stopping at the first pass; the templates refine each failed one (see refine) */
-    var seatOne = function () {
+    var seatOne = function (prev) {
+      if (late()) return Promise.resolve(skipped(prev, "1", outOfTime));
       return load("fixer").then(function (w) {
-        if (!w.ok) return skipped(null, "1", w.why);
+        if (!w.ok) return skipped(prev, "1", w.why);
         emit("try", { id: c.id, stage: "fixer", note: "Model seat 1 tries up to " + WIDE + " small fixes with the templates, each checked in the Sandbox" });
         var win = null, lastFx = null, lastV = null, tried = 0, refined = 0, idle = 0;
         var each = function (fx) {
@@ -608,7 +606,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
             if (idle >= IDLE || (!fx.changed && /in time|stopped before it finished/i.test(String(fx.note || "")))) return true;
             if (!fx.changed || v.skipped || refined >= REFINE) return false;
             refined++;
-            return refine(fx, v).then(function (x) { if (x) { win = x; return true; } return !r.on; });
+            return refine(fx, v).then(function (x) { if (x) { win = x; seen.fixer.pass = true; return true; } return !r.on; });
           });
         };
         return D.fixCandidates(c, WIDE, { wide: true, minimal: true, maxLines: 3, history: hist, lessons: lessons, debug: view0, deadline: deadline, onEach: each, careerContext: c.careerContext, benchmark: !!c.benchmark }).then(function () {
@@ -634,22 +632,24 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
         return { fx: both, v: { pass: true, diff: "", ms: res.ms } };   /* repair() returns only what MeridianSandbox.verify passed */
       }, function () { return null; });
     };
-    /* the seats in order; an empty seat is not there, and nothing stands in for it */
-    var order = ["fixer", "helper", "judge"].filter(function (role) { return R[role]; });
-    /* 3.0.00: the ladder learns, per failure family, which model lines pay; a line that has kept failing on this family is
-       mostly skipped (and still tried now and then); with Parallel's helper off the order stays as it is */
-    var fam = familyOf(c);
-    return order.reduce(function (pr, role) {
-      return pr.then(function (res) {
-        if (res && (res.v.pass || res.v.error)) return res;
-        var why = helperOff ? "" : ladderSkip(fam, role);
-        if (why) return skipped(res, String(LINE[role]), why);
-        return (role === "fixer" ? seatOne() : seat(role, res)).then(function (x) {
-          if (!c.benchmark && !helperOff && x && x.fix && x.fix.changed && x.v && !x.v.error) ladderLearn(fam, role, x.v.pass ? 1 : 0);
-          return x;
+    /* the seats; an empty seat is not there, and nothing stands in for it. Their order, and which one is not worth its time, is
+       learned per kind of failure (MeridianDiag.fix.modelIntelligence.seatOrder); with Parallel's helper off, and in a
+       benchmark, it stays as it is */
+    var have = ["fixer", "helper", "judge"].filter(function (role) { return R[role]; }), MI = D.fix && D.fix.modelIntelligence, learn = !!MI && !helperOff && !c.benchmark;
+    return (learn ? MI.seatOrder(familyOf(c), have) : Promise.resolve({ order: have, skip: {} })).then(function (o) {
+      return o.order.reduce(function (pr, role) {
+        return pr.then(function (res) {
+          if (res && (res.v.pass || res.v.error)) return res;
+          if (o.skip[role]) return skipped(res, String(LINE[role]), o.skip[role]);
+          return (role === "fixer" ? seatOne(res) : seat(role, res)).then(function (x) {
+            var s = seen[role]; if (!s || c.benchmark || !MI) return x;   /* nothing of it ran in the Sandbox: nothing is known */
+            if (learn) MI.seatOutcome(o.key, role, s.pass);
+            MI.cardsOutcome(s.cards, c.lang, s.pass);
+            return x;
+          });
         });
-      });
-    }, Promise.resolve(null));
+      }, Promise.resolve(null));
+    });
   }
   /* Core's lesson for one failed model attempt on a generated case: the change, how it failed, and the debugger's view.
      Core keeps it unless a proven fix of the same change exists, and drops it when such a fix arrives. Your own code
@@ -661,15 +661,11 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
       wrong: ch.wrong, tried: ch.fixed, file: ch.file, line: ch.line, lines: ch.lines, outcome: outcomeOf(v), by: String(fx.model || fx.by || "model").slice(0, 64),
       view: String(view || "").slice(0, 2000), source: "generator", app: "parallel", case: c.id, at: new Date().toISOString() })).catch(function () { });
   }
-  /* Core's knowledge for this error: proven fixes (replayed by the templates) and lessons (never tried again). An older
-     Core that does not know kinds sends fixes for a lesson search: they are filtered out here. */
+  /* Core's knowledge for this error, through the Knowledge engine: whole proven fixes (replayed by the templates) and lessons
+     (never tried again) */
   function knowledge(c) {
-    var L = W.MeridianLibrary, q = signature(c) + " " + String((c.error && c.error.text) || "").slice(0, 200);
-    if (!L || typeof L.search !== "function") return Promise.resolve({ cards: [], lessons: [] });
-    var get = function (o) { return Promise.resolve(L.search(q, o)).catch(function () { return []; }); };
-    return Promise.all([get({ lang: c.lang, limit: 12 }), get({ lang: c.lang, kind: "lesson", limit: 20 })]).then(function (x) {
-      return { cards: (x[0] || []).filter(function (k) { return k && k.kind !== "lesson"; }), lessons: (x[1] || []).filter(function (k) { return k && k.kind === "lesson"; }) };
-    });
+    return MeridianEngines.ask("knowledge", "find", { proven: { lang: c.lang, error: { text: c.error && c.error.text, signature: signature(c) }, cards: 12, lessons: 20 } }, { from: "fixer" })
+      .then(function (r) { return { cards: r.output && r.output.fixes || [], lessons: r.output && r.output.lessons || [] }; });
   }
   /* Fix templates (meridian-repair.js): resolves { fix, tries, best, lessons }; fix is set only when a candidate passed
      verify, else the models get the case. A missing module or a Sandbox error is not a verdict: the models still get

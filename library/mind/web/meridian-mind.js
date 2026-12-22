@@ -158,7 +158,13 @@
   /* ---------- knowledge.outcome: the one place a finished job tells how it ended (MeridianEngines, meridian-page.js) ----------
      input { action, ctx?, reward 0..1, evidence?, card?, scope? }. Core takes an app's outcomes only under the app's own name,
      which Core knows by itself; no name is sent (Labs sent one of its own, and Core refused every outcome). One that Core could not take
-     now (not reachable, Survival Mode) waits on the phone and goes with the next one; one that Core refuses is an error. */
+     now (not reachable, Survival Mode) waits on the phone and goes with the next one; one that Core refuses is an error.
+     input { cards [ids], ctx, reward 1 | 0, evidence }: whether the knowledge in one prompt helped. The caller sends exactly
+     the ids that were in it (knowledge.find's "used"), once per prompt, and only when the Sandbox or the project's own tests
+     judged the answer. A pass counts for every card (scope "sandbox": OBSERVED at most; use in real work verifies). A fail is
+     weak evidence, a small model fails with the right card too: it counts as MISSED and goes without evidence, which would
+     take the card's trust at once. So the card ranks lower, but this alone never gets it under the 35 % where Core holds one back. */
+  var MISSED = 0.4;
   var WAITQ = "meridian-outcomes-waiting-v1", WAIT_MAX = 200, LATER = /Survival Mode|did not answer|not installed|DISCONNECTED/i;
   function waiting(q) {
     try { if (!q) return JSON.parse(W.localStorage.getItem(WAITQ) || "[]") || []; W.localStorage.setItem(WAITQ, JSON.stringify(q.slice(-WAIT_MAX))); } catch (e) { }
@@ -169,6 +175,17 @@
     return r && r.ok ? { kept: true, r: r } : { kept: false, later: !r || LATER.test(String(r.why || "")), why: String((r && r.why) || "Core did not answer") };
   }
   function outcome(input) {
+    if (!Array.isArray(input.cards)) return one(input);
+    if (input.reward !== 0 && input.reward !== 1) throw new Error("reward 1 (it passed) or 0 (it did not) is required");
+    var pass = input.reward === 1, told = 0, r = null, why = "";
+    input.cards.forEach(function (id) {
+      try { r = one({ action: (pass ? "card-proven:" : "card-tried:") + id, ctx: input.ctx, reward: pass ? 1 : MISSED, evidence: pass ? input.evidence : undefined, card: String(id), scope: "sandbox" }); told++; }
+      catch (e) { why = String(e && e.message || e); }
+    });
+    if (!told && why) throw new Error(why);
+    return { verdict: r ? r.verdict : "nothing", evidence: String(input.evidence || ""), told: told };
+  }
+  function one(input) {
     var o = {}; ["action", "ctx", "reward", "evidence", "card", "scope"].forEach(function (k) { if (input[k] !== undefined) o[k] = input[k]; });
     var q = waiting(), t = tell(o);
     if (!t.kept && !t.later) throw new Error(t.why);

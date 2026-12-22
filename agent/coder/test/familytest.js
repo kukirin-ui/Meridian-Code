@@ -37,7 +37,8 @@ globalThis.MeridianWork = {
 };
 globalThis.MeridianLearn = { save: (c) => { cards.push(c); return { card: { id: "L-" + cards.length } }; }, forModel: () => ({ used: [], text: "" }) };
 require(R("kernel/page/web/meridian-page.js"));
-globalThis.MeridianEngines.answer("knowledge", "find", () => ({ verdict: "found", used: ["K-1"], text: "CARD K-1 [VERIFIED] off-by-one: compare with <, not <=", cards: [{ id: "K-1", title: "Off by one", status: "verified", from: "library" }] }));
+const finds = [];
+globalThis.MeridianEngines.answer("knowledge", "find", (q) => finds.push(q) && ({ verdict: "found", used: ["K-1"], text: "CARD K-1 [VERIFIED] off-by-one: compare with <, not <=", cards: [{ id: "K-1", title: "Off by one", status: "verified", from: "library" }] }));
 globalThis.MeridianEngines.answer("knowledge", "outcome", (o) => { outcomes.push(o); return { verdict: "kept" }; });
 
 /* Termux, stood in by a real shell with its own home folder */
@@ -70,6 +71,8 @@ const C = globalThis.MeridianCoder, M = globalThis.MeridianMedia, J = globalThis
   ok(/WHERE THE FAILING TESTS POINT:\nOchiai, from 2 failing and 1 passing tests[\s\S]*\ncount\.py:4  1\.00  s \+= xs\[i\]/.test(first) || /count\.py:3  1\.00/.test(first), "the family's Ochiai ranked the loop first, before the model read anything", (first.match(/WHERE[\s\S]{0,420}/) || [""])[0]);
   ok(/CARD K-1 \[VERIFIED\] off-by-one/.test(first), "Core's card text went to the model");
   ok(agentJobs.length >= 3 && agentJobs.every((j) => !j.req.url && j.req.path === "/v1/chat/completions"), "every model call is a Core job by name (agent), never a port");
+  ok(finds[0].chars === 3000 && finds[0].career === 3 && finds.slice(1).every((f) => f.proven && f.proven.cards === 12 && f.proven.lang === "python" && f.q === undefined), "the page's own wiring asks the Knowledge engine for the cards, inside the room they get", finds);
+  ok(outcomes.filter((o) => o.cards).map((o) => o.cards.join() + "=" + o.reward).join() === "K-1=1", "and tells it once that the card in the prompt helped", outcomes);
   const turn = JSON.parse(agentJobs.filter((j) => JSON.parse(j.req.body).messages.length > 2)[0].req.body);
   ok(turn.max_tokens > 8000 && turn.max_tokens < 16384 && turn.max_tokens <= J.ANSWER && turn.grammar, "a turn asks for what Chat's 16k context leaves (under the family's 64k ceiling), with the grammar", turn.max_tokens);
   ok(jobs.some((j) => j.req.job === "judge") && st.review === "OK", "the second model reviewed through Core (judge)");

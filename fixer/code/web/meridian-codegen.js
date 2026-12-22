@@ -455,7 +455,7 @@
         return out(true, cur);
       }
       if (stopped) return out(false, cur, { stopped: true });
-      if (r.missing || (r.error && r.exit == null)) return out(false, cur);
+      if (r.missing || (r.error && r.exit == null)) return out(false, cur, { unjudged: true });
       /* test or program: asked only while the tests are not locked yet */
       return (tests.lockedAt ? Promise.resolve({ tf: null }) : judge(lang, cur, r, mode)).then(function (j) {
         if (j.reader) a.testReader = j.reader;
@@ -521,6 +521,12 @@
     if (!S || typeof S.episode !== "function" || !files.length) return { why: !files.length ? "no files" : "the Sandbox cannot write to Core" };
     var res = S.episode(lang, askText, S.fenced(files, lang), "sandbox: tests passed after " + ((r.attempts || []).length || 1) + " run(s)", (m && m.model) || via);
     return res && res.ok ? { id: res.id, trust: res.trust } : { why: (res && res.why) || "Core did not answer" };
+  }
+  /* did the cards in a part's prompt help: told once, when the Sandbox really ran the part's tests (knowledge.outcome) */
+  function tellCards(lang, used, r) {
+    var a = (r.attempts || []).slice(-1)[0];
+    if (!used.length || r.stopped || r.unjudged || !a || (!r.ok && a.exit == null)) return;
+    MeridianEngines.ask("knowledge", "outcome", { cards: used.map(function (u) { return u.id; }), ctx: lang, reward: r.ok ? 1 : 0, evidence: r.ok ? "the part's tests passed in the Sandbox" : "the part's tests failed in the Sandbox" }, { from: "code" });
   }
   function keepPart(lang, files, used, label) {
     var S = W.MeridianSandbox; if (!used.length || !S || typeof S.keep !== "function") return;
@@ -1033,6 +1039,8 @@
       }).then(function (res) {
         proven = proven.concat(res.proven || []); proven.forEach(function (p) { p.cards = p.cards || knE.used; });
         var files = res.files || [], cards = res.ok ? cardsOf(lang, proven, files) : [];
+        /* a program built in parts was told part by part; one reused from Core had no model and no prompt */
+        if (!report.parts.length && !report.reused) tellCards(lang, knE.used, { ok: res.ok, stopped: res.stopped, attempts: report.attempts });
         if (res.ok) { keepPart(lang, files, knE.used, "all"); report.episodes.push(provenEpisode(lang, prompt, files, { attempts: report.attempts }, via, { model: report.model })); }
         return putCards(cards).then(function (ids) {
           report.cards = ids;
@@ -1059,7 +1067,7 @@
           var files = filesOf(m.text, lang), validation = validateFiles(files, lang);
           if (validation) return finish(false, files, validation + " The model's answer: " + preview(m.text));
           return prove(lang, files, via, prompt, "", emit, st).then(function (r) {
-            lockInfo("", r); report.attempts = r.attempts; proven = r.proven; proven.forEach(function (p) { p.cards = kn0.used; });
+            lockInfo("", r); report.attempts = r.attempts; proven = r.proven; proven.forEach(function (p) { p.cards = kn0.used; }); tellCards(lang, kn0.used, r);
             if (r.ok) { keepPart(lang, r.files, kn0.used, "all"); report.episodes.push(provenEpisode(lang, ask0, r.files, r, via, m)); }
             return done(r, r.files);
           });
@@ -1103,7 +1111,7 @@
           var combined = merge(files, got), combinedValidation = validateFiles(combined, lang, k < plan.length - 1);
           if (combinedValidation) return fin(false, files, "Part " + plan[k].path + ": " + combinedValidation);
           return prove(lang, combined, via, prompt, plan[k].path, emit, st, files.map(function (f) { return f.path; }).filter(function (p) { return L[lang].isTest.test(p); })).then(function (r) {
-            lockInfo(plan[k].path, r); report.parts[k].testsLockedAt = r.tests.lockedAt; r.proven.forEach(function (p) { p.cards = kn.used; });
+            lockInfo(plan[k].path, r); report.parts[k].testsLockedAt = r.tests.lockedAt; r.proven.forEach(function (p) { p.cards = kn.used; }); tellCards(lang, kn.used, r);
             report.attempts = report.attempts.concat(r.attempts); proven = proven.concat(r.proven); report.parts[k].ok = r.ok;
             files = r.files;
             if (r.ok) { keepPart(lang, files, kn.used, "p" + (k + 1)); report.episodes.push(provenEpisode(lang, askK, files.filter(function (f) { return gotPaths.indexOf(f.path) >= 0; }), r, via, a)); }

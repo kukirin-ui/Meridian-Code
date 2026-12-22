@@ -5,6 +5,7 @@
    -> merged, count + 1), size limits.
      put(card)                 -> Promise<{ ok, id, merged, retired? }>   (+ queued: true when Core was not reachable)
      search(q, { lang, limit, kind }) -> Promise<card[]>   kind: "fix" (the default) or "lesson".
+     forError({ lang, error, slice, max, cards, lessons }) -> the proven fixes for one error (knowledge.find's "proven")
      get(id)                   -> Promise<card | null>
      stats()                   -> Promise<{ total, byLang, bySource }>
      queued(), flush()         the offline queue (cards waiting for Core)
@@ -18,7 +19,6 @@
    One-time move: Parallel's Diagnose kept its verified repairs as learned cards (meridian-learn.js, tier "verified"); the first
    time Core answers, those go into the library too (once per phone, the mark is kept in Core). The learned cards stay where they
    are: memory, Merge review and Diagnose's own hints still use them. */
-MeridianPage.provide("knowledge.fixes", function () { return window.MeridianLibrary && window.MeridianLibrary.search; });
 (function () {
   "use strict";
   if (window.MeridianLibrary) return;
@@ -58,7 +58,6 @@ MeridianPage.provide("knowledge.fixes", function () { return window.MeridianLibr
         var r = core("put", q[0]);
         if (!r) break;
         if (!r.ok) { try { console.warn("MeridianLibrary: Core refused a waiting card: " + r.why); } catch (e) { } }
-        else credit(q[0], r.id);
         q.shift(); sent++;
       }
       saveQueue(q);
@@ -84,23 +83,10 @@ MeridianPage.provide("knowledge.fixes", function () { return window.MeridianLibr
       c.kind = c.kind || "fix"; c.tier = c.tier || (c.kind === "lesson" ? "failed" : "proven"); c.app = ME; c.at = c.at || Date.now();
       if (queue().length) flush();   /* older cards first, so Core sees them in the order they were found */
       var r = core("put", c);
-      if (r && r.ok) credit(c, r.id);
       if (r) { resolve({ ok: !!r.ok, id: r.id || null, merged: !!r.merged, why: r.ok ? undefined : r.why }); return; }
       var q = queue(); q.push(c); saveQueue(q);
       resolve({ ok: true, id: null, merged: false, queued: true });
     });
-  }
-  /* 3.0.00: a proven fix names the knowledge cards it used (tools: {"card:<id>": version}, MeridianRouter.toolsOf). Core gets
-     one outcome per card (under the app's own name, action "card-proven:<id>"), so the card is PROVEN by work the Sandbox proved on this
-     phone (MeridianCards reads it from the Mind's arms). Only a proven fix counts, never a lesson. */
-  function credit(c, id) {
-    try {
-      if ((c.kind || "fix") !== "fix" || c.tier !== "proven" || !c.tools) return;
-      Object.keys(c.tools).forEach(function (k) {
-        var m = /^card:(.+)$/.exec(k); if (!m) return;
-        MeridianEngines.ask("knowledge", "outcome", { action: "card-proven:" + m[1], ctx: String(c.lang || "code"), reward: 1, evidence: "Sandbox-proven fix " + (id || "") + " (" + (c.source || "fix") + ")", card: m[1] }, { from: "library" });
-      });
-    } catch (e) { }
   }
   function words(s) { return String(s || "").toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || []; }
   /* offline: the waiting cards that hold any of the words, best cover first (Core does the real search) */
@@ -124,6 +110,45 @@ MeridianPage.provide("knowledge.fixes", function () { return window.MeridianLibr
       if (r && r.ok && Array.isArray(r.cards)) { if (queue().length) soon(); resolve(r.cards); return; }
       if (r && !r.ok) { try { console.warn("MeridianLibrary.search: " + r.why); } catch (e) { } resolve([]); return; }
       resolve(searchQueue(q, lang, limit, kind));
+    });
+  }
+  /* ---------- the proven fixes for one error (knowledge.find, library/pack, asks here; nobody else searches for them) ----------
+     o: { lang, error: { text, signature }, slice (the code a model is shown), max (how many a model may read, 0 = none),
+          cards (whole cards for the fix templates, 0 = none), lessons (changes that failed for this error, 0 = none) }
+     -> { fixes: [card], lessons: [card], picked: [{ id, title, text, card }] }
+     A model gets only fixes whose error is this error: most of the card's signature has to be in it, a likeness of the code
+     counts a little, the card's own wrong line in the code shown counts most. A fix for another error misleads. */
+  var FIX_MIN = 0.6, PLAIN = " is not the of to in on at an and or for with was be has have this that from by it as no line file most recent call last ";
+  var SAYS = /error|exception|panic|undefined|undeclared|cannot|can't|expected|mismatch|not found|no such|invalid|failed|fault|abort|assert/i;
+  function errorLines(t) {
+    var l = String(t || "").split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean), k = l.filter(function (x) { return SAYS.test(x); });
+    return (k.length ? k.slice(0, 3) : l.slice(-2)).join("\n").replace(/(["'`])[^"'`\n]{1,80}\1/g, " ").slice(0, 600);
+  }
+  function errorWords(s) {
+    return words(String(s || "").replace(/(\/[\w.-]+)+/g, " ")).filter(function (w, i, l) { return PLAIN.indexOf(" " + w + " ") < 0 && !/^\d/.test(w) && l.indexOf(w) === i; });
+  }
+  function sameError(c, qw, q, slice) {
+    /* the language's name says nothing here (it is asked for already); one word would match every error of its kind */
+    var sig = errorWords(c.error && c.error.signature).filter(function (w) { return w !== String(c.lang || "").toLowerCase(); }); if (sig.length < 2) return 0;
+    var hit = sig.filter(function (w) { return qw.indexOf(w) >= 0; }).length, rk = W.MeridianStruct ? W.MeridianStruct.rankCards(q, [{ wrong: c.wrong, fixed: c.fixed, error: c.error.signature }]) : [];
+    var wrong = String(c.wrong || "").split("\n").map(function (l) { return l.trim(); }).filter(function (l) { return l.length >= 8; })[0];
+    return 0.8 * (0.7 * hit / sig.length + 0.3 * hit / Math.max(1, qw.length)) + 0.2 * (rk.length ? Math.min(1, rk[0].score) : 0) + (wrong && String(slice || "").indexOf(wrong) >= 0 ? 0.3 : 0);
+  }
+  function fixText(c, id) {
+    var w = String(c.wrong || "").split("\n").slice(0, 4).join("\n");
+    return "--- PROVEN FIX " + id + " [" + (c.lang || "?") + ", Sandbox-tested" + (Number(c.count) > 1 ? ", found " + c.count + " times" : "") + "] ---\nerror: " + c.error.signature +
+      (c.icm && c.icm.method ? "\nmethod: " + String(c.icm.method).slice(0, 300) : "") + (w ? "\nwrong:\n" + w : "") + "\nfixed:\n" + String(c.fixed).split("\n").slice(0, 10).join("\n");
+  }
+  function forError(o) {
+    var err = o.error || {}, lang = String(o.lang || "").toLowerCase(), q = [err.signature || "", errorLines(err.text)].filter(Boolean).join("\n");
+    var max = Math.max(0, Math.min(5, Number(o.max) || 0)), n = Math.max(Number(o.cards) || 0, max * 4), none = Promise.resolve([]);
+    return Promise.all([n ? search(q, { lang: lang, limit: n }) : none, o.lessons > 0 ? search(q, { lang: lang, kind: "lesson", limit: o.lessons }) : none]).then(function (r) {
+      /* an older Core that knows no kinds sends fixes for a lesson search, and the other way round */
+      var fixes = r[0].filter(function (c) { return c && c.kind !== "lesson" && c.fixed; }), qw = errorWords(q);
+      var picked = !max ? [] : fixes.map(function (c) { return { c: c, s: sameError(c, qw, q, o.slice) }; }).filter(function (x) { return x.s >= FIX_MIN; })
+        .sort(function (a, b) { return b.s - a.s || (Number(b.c.count) || 1) - (Number(a.c.count) || 1); }).slice(0, max)
+        .map(function (x, i) { var id = String(x.c.id || "queued-" + (i + 1)); return { id: id, title: x.c.error.signature, text: fixText(x.c, id), card: x.c }; });
+      return { fixes: fixes.slice(0, Number(o.cards) || 0), lessons: r[1].filter(function (c) { return c && c.kind === "lesson"; }), picked: picked };
     });
   }
   function get(id) {
@@ -170,5 +195,5 @@ MeridianPage.provide("knowledge.fixes", function () { return window.MeridianLibr
   setTimeout(soon, 1500);
   try { document.addEventListener("visibilitychange", function () { if (!document.hidden) soon(); }); } catch (e) { }
 
-  W.MeridianLibrary = { put: put, search: search, get: get, stats: stats, queued: function () { return queue().length; }, flush: flush, fromLearned: fromLearned };
+  W.MeridianLibrary = { put: put, search: search, forError: forError, get: get, stats: stats, queued: function () { return queue().length; }, flush: flush, fromLearned: fromLearned };
 })();

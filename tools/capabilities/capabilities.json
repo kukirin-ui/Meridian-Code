@@ -166,7 +166,7 @@
     },
     {
      "name": "Search by meaning",
-     "what": "Finds what Meridian knows by its words, in English or Croatian, and by its meaning; a reranker reads the best of both. Chat, Aurora, the Coder, Media and NullCloud all ask the same search.",
+     "what": "Finds what Meridian knows by its words, in English or Croatian, and by its meaning; a reranker reads the best of both. Chat, Aurora, the Fixer, the Coder, Media and NullCloud all ask the same search.",
      "stations": [
       "engine/search-index",
       "ports/8084",
@@ -188,10 +188,11 @@
     },
     {
      "name": "The Fixer and the Coder tune themselves",
-     "what": "They learn from what passed in the Sandbox how each of your models should be asked: how daring, and with the failed tries shown or from a clean start.",
+     "what": "They learn from what passed in the Sandbox or your project's own check how each of your models should be asked (how daring, and with the failed tries shown or from a clean start), which model to ask first for each kind of failure, and which knowledge cards really helped.",
      "stations": [
       "library/mind",
       "fixer/flow",
+      "fixer/autofeed",
       "agent/coder"
      ]
     },

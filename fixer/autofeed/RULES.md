@@ -17,3 +17,7 @@ What this station must always and never do, and what checks each rule.
 
 1. Code on request's errors are fixed by the Fixer's templates before any model, and the report keeps the route  
    Checked by: node tools/check/test_stations.js fixer/autofeed (fixerroutetest.js)
+2. What the Fixer knows about an error comes from knowledge.find only; the Sandbox's verdict goes back to exactly the cards a seat had read, once per seat, and only when a patch really ran  
+   Checked by: node tools/check/test_stations.js fixer/autofeed (knowledgeasktest.js)
+3. The templates, the debugger and the Reasoner always come first; only the model seats are ordered by knowledge.choose, the first drawn seat always tries, and a benchmark learns nothing  
+   Checked by: node tools/check/test_stations.js fixer/autofeed (knowledgeasktest.js)

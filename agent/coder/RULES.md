@@ -35,3 +35,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: codertest.js (a proven card; with no check there is no card)
 10. A turn's answer never asks for more than the model's context leaves, and never more than MeridianJobs.ANSWER (65536).  
    Checked by: codertest.js (32k and 4k contexts)
+11. The library's cards and proven fixes come from knowledge.find only; whether the cards helped is told once, for exactly those the model had read, and only when the check or the reproduction judged its change.  
+   Checked by: codertest.js, familytest.js (did the library's cards help)

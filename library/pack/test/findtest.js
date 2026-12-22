@@ -6,6 +6,7 @@ let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x) : "")); if (!c) fails++; };
 const a = K.app("chat");
 a.run("(function (f, c) { setTimeout = f; clearTimeout = c; })")(setTimeout, clearTimeout);   /* the stand-in page has no clock of its own */
+a.run("var REAL = window.MeridianLearn;");
 a.run(`
   var CALLS = [], TASK = true, HIT = true, ST = { ready: false, reason: "Search services offline" }, REFRESH = 0, SEARCHED = [], DELAY = 0;
   window.MeridianData = { call: function (m, js) { var b = JSON.parse(js); CALLS.push(b);
@@ -34,18 +35,12 @@ const op = (name) => J("CALLS").filter((c) => c.op === name)[0];
   ok(J("SEARCHED")[0].also.join() === "w1,w2" && J("SEARCHED")[0].budgetMs > 800 && J("SEARCHED")[0].budgetMs <= 1400, "the reranker gets the words' cards too, and the time there is", J("SEARCHED"));
   ok(op("fused").q === "adb je offline", "Croatian goes as it is written, no translation is waited for");
   ok(/COMP 3/.test(r.output.text) && r.used.indexOf("k1") > 0 && op("fused").k === undefined, "the Career Library's competencies when asked for; a big model gets the full room", r.used);
-  /* the fix library and the verified tasks, only for a caller that asks for them */
-  a.run('FIXQ = []; MeridianPage.stub("knowledge.fixes", function (q, o) { FIXQ.push([q, o]); return Promise.resolve([{ id: "f1", lang: "python", error: { signature: "NameError: x" }, fixed: "x = 1" }, { id: "f2", lang: "python" }]); }); EX = []; MeridianMind.examples = function (q, o) { EX.push(o); return { text: "EXAMPLE e1", used: ["e1"] }; };');
+  /* the verified tasks, only for a caller that asks for them */
+  a.run('EX = []; MeridianMind.examples = function (q, o) { EX.push(o); return { text: "EXAMPLE e1", used: ["e1"] }; };');
   r = await find({ q: "NameError: x", modelB: 4 });
-  ok(J("FIXQ").length === 0 && J("EX").length === 0 && !/Proven fix/.test(r.output.text), "no fixes and no examples for a caller that did not ask for them", r.used);
-  r = await find({ q: "NameError: x", modelB: 4, fixes: 3, lang: "python", examples: 1, slot: "fixer-python" });
-  ok(/Proven fix f1 \[python, passed in the Sandbox\] for NameError: x:\nx = 1/.test(r.output.text) && /EXAMPLE e1/.test(r.output.text) && r.used.join() === "c1,l1,f1,e1", "asked for: the proven fix with its code, then the verified task", r);
-  ok(r.output.cards[2].from === "fixes" && r.output.cards[3].from === "examples" && J("FIXQ")[0][1].lang === "python" && J("FIXQ")[0][1].limit === 3 && J("EX")[0].slot === "fixer-python" && J("EX")[0].n === 1, "each says where it is from; the language and the slot go along", J("FIXQ"));
-  a.run('MeridianPage.stub("knowledge.fixes", function () { throw new Error("down"); });');
-  r = await find({ q: "NameError: x", modelB: 4, fixes: 3 });
-  ok(r.state === "done" && r.used.join() === "c1,l1", "a fix library that fails costs no answer", r);
-  a.run('MeridianPage.unstub("knowledge.fixes");');
-  ok(a.run('MeridianPage.need("knowledge.fixes") === MeridianLibrary.search') === true, "in the real page the fix library hands its search in");
+  ok(J("EX").length === 0 && !/Proven fix|EXAMPLE/.test(r.output.text), "no fixes and no examples for a caller that did not ask for them", r.used);
+  r = await find({ q: "NameError: x", modelB: 4, examples: 1, slot: "fixer-python" });
+  ok(/EXAMPLE e1/.test(r.output.text) && r.used.join() === "c1,l1,e1" && r.output.cards[2].from === "examples" && J("EX")[0].slot === "fixer-python" && J("EX")[0].n === 1, "asked for: the verified task, and the slot goes along", r);
   a.run("DELAY = 5000;"); const t0 = Date.now(); r = await find({ q: "adb is offline" }, { seconds: 0.7 });
   ok(Date.now() - t0 < 1200 && r.state === "done" && op("formodel") && /took over/.test(r.evidence.why), "a slow server: the words' answer still comes in time", r);
   a.run("DELAY = 0; TASK = false;"); r = await find({ q: "what a day" });
@@ -54,5 +49,25 @@ const op = (name) => J("CALLS").filter((c) => c.op === name)[0];
   ok(r.verdict === "nothing" && r.output.text === "" && r.output.note === "", "and when nothing fits it stays silent", r);
   a.run("TASK = true;"); r = await find({ q: "fix my flux capacitor", learned: false });
   ok(r.verdict === "nothing" && /NO CARD/.test(r.output.note) && r.output.text === "", "a question about work with no card: the note says so, apart from the text", r);
+  /* the proven fixes for an error, through the real fix library (library/search) with Core's shelf stood in */
+  a.run(`HIT = true; var LIBASK = [], SHELF = [
+      { id: "f1", kind: "fix", lang: "python", error: { signature: "TypeError: gcd arguments swapped" }, wrong: "return gcd(a % b, b)", fixed: "return gcd(b, a % b)", count: 3, icm: { method: "swap" } },
+      { id: "f2", kind: "fix", lang: "python", error: { signature: "KeyError: missing price column" }, wrong: "row['price']", fixed: "row.get('price')" },
+      { id: "f3", kind: "fix", lang: "python", error: { signature: "python: TypeError" }, wrong: "x + 1", fixed: "x + '1'" }];
+    MeridianData.lib = function (op, js) { var o = JSON.parse(js); if (op !== "search") return ""; LIBASK.push(o); return JSON.stringify({ ok: true, cards: o.kind === "lesson" ? [{ id: "s1", kind: "lesson", tried: "x" }, { id: "f1", kind: "fix" }] : SHELF }); };
+    window.MeridianLearn = { all: function () { return []; }, forModel: function (q, n) { return { text: "LEARNED l1 " + n, used: ["l1"], titles: { l1: "My fix" } }; } };`);
+  const ERR = { text: "Traceback (most recent call last):\n  File \"/x/main.py\", line 5, in gcd\nTypeError: gcd arguments swapped", signature: "" };
+  r = await find({ proven: { lang: "python", error: ERR, cards: 12, lessons: 20 } });
+  ok(r.output.text === "" && !r.used.length && r.output.fixes.map((c) => c.id).join() === "f1,f2,f3" && r.output.lessons.map((c) => c.id).join() === "s1" && !op("task") && !op("formodel"), "without a question only the shelf is read: whole fixes and lessons for the templates", r.output);
+  ok(J("LIBASK")[0].limit === 12 && J("LIBASK")[0].lang === "python" && /^TypeError: gcd/.test(J("LIBASK")[0].q) && J("LIBASK")[1].kind === "lesson" && J("LIBASK")[1].limit === 20, "asked by the error's own line, in its language", J("LIBASK"));
+  r = await find({ q: "Python TypeError: gcd arguments swapped", task: true, room: "small", career: 2, skills: ["L-11", "L-99"], proven: { lang: "python", error: ERR, slice: "    return gcd(a % b, b)", max: 3 } });
+  ok(r.output.text.indexOf("--- PROVEN FIX f1") === 0 && /wrong:\nreturn gcd\(a % b, b\)\nfixed:\nreturn gcd\(b, a % b\)/.test(r.output.text) && r.output.text.indexOf("f2") < 0 && r.output.text.indexOf("f3") < 0, "a model reads the fix for this very error first; another error's fix and a one-word signature stay out", r.output.text);
+  ok(r.output.cards.map((c) => c.from).join() === "proven,library,learned,skill,career" && r.used.join() === "f1,c1,l1,L-11,k1", "the order of trust; a skill nobody has is not named", r.output.cards);
+  ok(/^[0-9a-f]{8}$/.test(r.output.cards[0].version) && r.output.cards[3].version === a.run("MeridianRouter._fnv(SKILL_CARDS['L-11'].body)"), "versions as the router counts them, so its recheck still knows them", r.output.cards);
+  ok(r.output.text.length <= 6400 && /## Proof/.test(r.output.text) && !/## Sources/.test(r.output.text), "a skill card's rules, without its sources");
+  r = await find({ q: "Python TypeError: gcd arguments swapped", task: true, room: "small", career: 2, skills: ["L-11"], chars: 330, proven: { lang: "python", error: ERR, slice: "return gcd(a % b, b)", max: 3 } });
+  ok(r.output.text.length <= 330 && r.used[0] === "f1" && r.used.indexOf("L-11") < 0 && r.output.text.indexOf("SKILL L-11") < 0 && r.used.every((id) => r.output.text.indexOf(id) >= 0), "a small room: what does not fit is left out whole, and is not called used", [r.output.text.length, r.used]);
+  a.run("window.MeridianLearn = REAL;"); a.run("MeridianLearn.save({ title: 'gcd arguments swapped typeerror', intent: 'gcd arguments swapped typeerror python', method: 'swap them. " + "y".repeat(600) + "', from: 'owner', confirm: true })");
+  ok(a.run("MeridianLearn.forModel('gcd arguments swapped', 3000).used.length") === 1 && a.run("MeridianLearn.forModel('gcd arguments swapped', 400).used.length") === 0 && a.run("MeridianLearn.forModel('gcd arguments swapped', 400).text") === "", "a learned card that does not fit its room is not called used");
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })();

@@ -25,7 +25,7 @@ globalThis.MeridianData = {
     return JSON.stringify({ ok: false });
   },
   call: (m, js) => { const b = JSON.parse(js); if (m !== "engine.pack") return ""; packAsks.push(b); return JSON.stringify(b.op === "formodel" ? { used: ["c-div"], statuses: ["proven"], noCard: false, text: "CARD c-div: check the divisor" } : {}); },
-  lib: (op, js) => JSON.stringify(op === "search" ? { ok: true, cards: [{ id: "f-div", lang: JSON.parse(js).lang, error: { signature: "ZeroDivisionError" }, fixed: "y = y or 1" }] } : { ok: false })
+  lib: (op, js) => JSON.stringify(op === "search" ? { ok: true, cards: [{ id: "f-div", lang: JSON.parse(js).lang, error: { signature: "ZeroDivisionError: division by zero" }, fixed: "y = y or 1" }, { id: "f-other", lang: JSON.parse(js).lang, error: { signature: "KeyError: name missing in config" }, fixed: "z = 3" }] } : { ok: false })
 };
 ["meridian-mind.js", "meridian-library.js", "meridian-knowledge.js"].forEach((f) => require(K.web(f)));
 require(K.web("meridian-secrets.js"));
@@ -66,7 +66,7 @@ R.use({ termux: (script, cb) => setTimeout(() => {
   let asked = "";
   globalThis.MeridianCodegen = { ask: (msgs) => { asked = msgs[1].content; return Promise.resolve({ ok: true, text: "The divisor is zero.", model: "stand-in" }); } };
   const ex = await R.explain(b.id), at = asked.indexOf("What this phone already knows:");
-  ok(ex.ok && at > 0 && ["CARD c-div", "Proven fix f-div [python, passed in the Sandbox] for ZeroDivisionError:\ny = y or 1", "guard the divisor", "a zero divisor"].every((t) => asked.indexOf(t) > at), "the model gets the library's card, the proven fix with its code, a verified task and the Reasoner's causes", asked.slice(at));
+  ok(ex.ok && at > 0 && ["CARD c-div", "PROVEN FIX f-div [python, Sandbox-tested]", "error: ZeroDivisionError: division by zero", "fixed:\ny = y or 1", "guard the divisor", "a zero divisor"].every((t) => asked.indexOf(t) > at) && asked.indexOf("f-other") < 0, "the model gets the library's card, the proven fix with its code, a verified task and the Reasoner's causes", asked.slice(at));
   ok(JSON.stringify(ex.used) === JSON.stringify({ cards: 1, fixes: 1, examples: 1, reasoner: 1 }), "and the problem keeps how many of each", JSON.stringify(ex.used));
   const pq = packAsks.filter((x) => x.op === "formodel");
   ok(pq.length === 1 && /ZeroDivisionError/i.test(pq[0].q) && !/ghp_a{36}/.test(JSON.stringify(packAsks)), "one question to the library, about the failure, with no secret in it", JSON.stringify(pq).slice(0, 300));
