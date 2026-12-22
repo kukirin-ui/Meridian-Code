@@ -520,6 +520,21 @@
     + ".lbx-req{padding:12px 14px;border-radius:16px;border:1px solid var(--accent);background:var(--pm-tile)}.lbx-reqt{margin:8px 0 0;font-size:13.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg)}"
     + ".lbx .rphero .rpart,.lbx .rphero .rpcopy>small,.lbx .rphero h2,.lbx .rphero .rpcopy>p{display:none}.lbx .rphero{padding:10px 14px;min-height:0}";
   (function () { var st = D.createElement("style"); st.id = "lbx-css"; st.textContent = CSS; (D.head || D.documentElement).appendChild(st); })();
+  /* ---------------- lab.case: Labs' answer to the other engines and to Aurora (MeridianEngines) ----------------
+     Android Lab works the case (engine.ask there says what a finding is and where it is from); Labs adds what its last test run on
+     this phone measured, when the case is about this phone and the run is not older than a day. It starts no test, build or command. */
+  function caseAsk(q, ctx) {
+    var A = W.MeridianAndroidLab; if (!A || !A.engine || !A.engine.ask) throw new Error("Android Lab is not in this app. It is in Parallel, under Labs.");
+    return A.engine.ask(q, ctx).then(function (r) {
+      var EN = W.MeridianLabsEngine, last = EN && EN.runs ? EN.runs().filter(function (x) { return x.target === "phone"; }).pop() : null;
+      if (last && Date.now() - last.at < 86400000 && !(q.files && q.files.length)) {
+        last.results.filter(function (x) { return x.status === "FAIL"; }).slice(0, 6).forEach(function (x) { r.findings.push({ from: "measured", text: "Labs test failed on this phone: " + x.name + ". " + String(x.detail || "").slice(0, 200), id: x.id, at: x.at }); });
+        r.used.push("labs run " + last.id);
+      }
+      return r;
+    });
+  }
+  if (W.MeridianEngines) W.MeridianEngines.answer("lab", "case", caseAsk);
   W.MeridianLabs = { sh: run, box: box, html: html, tab: cur, fixer: fixer, prefill: prefill, request: function () { return S.req ? S.req.text : ""; }, _tabFor: tabFor, target: function () { return { env: S.env, sandbox: "~/.meridian/labs/" + sid(), component: active() }; }, readEnv: readEnv,
     /* for the test engine: the material in this session (kind folder and name as copied) and the settings */
     items: function () { return S.items.filter(function (x) { return x.at && x.name && x.kind && (!x.sid || x.sid === sid()); }).map(function (x) { return { id: x.id, kind: x.kind, kindName: KIND[x.kind] || x.kind, name: x.name, sha: x.sha || "" }; }); },

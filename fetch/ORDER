@@ -3,4 +3,4 @@ cache                              built     -
 download                           built     phone/net-switch
 fetch-page                         built     phone/net-switch
 pdf                                built     -
-studio                             built     fetch/download, fetch/cache, phone/net-switch
+studio                             built     fetch/download, fetch/cache, fetch/pdf, phone/net-switch

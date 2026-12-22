@@ -49,6 +49,8 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
   var quiet = 0, genStop = false;
   var ui = null;
 
+  /* a result for the owner in words (the engineering layer's writer), never as JSON */
+  function inWords(v) { var E = eng(); return E && E.ui && E.ui.words ? E.ui.words(v) : typeof v === "string" ? v : Object.keys(v || {}).join(", "); }
   function gaps() {
     return [
       { id: "ssl-source", item: "Original Smartphone Simulation Lab engine is not in 300-foundation (2eb9ee3). apps/parallel/web/meridian-lab.js is Recipes and Repro. Six categories and 21 components are not in the spec by name and are not reimplemented." },
@@ -936,7 +938,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     if (!q) return { ok: false, why: "Say what you want to find." };
     var gate = controlGate(load().controls, "ai", "retrieve");
     if (!gate.ok) return { ok: false, why: gate.why };
-    return W.MeridianEngines.ask("knowledge", "find", { q: q, task: true, app: "parallel" }, { from: "android-lab" }).then(function (r) {
+    return W.MeridianEngines.ask("knowledge", "find", { q: q, task: true, app: "parallel", career: 3 }, { from: "android-lab" }).then(function (r) {
       if (!r.output) return { ok: false, why: "The Knowledge engine gave no answer: " + r.why + "." };
       return { ok: true, cards: r.output.cards, text: r.output.text, searched: r.evidence.cards, why: r.output.cards.length ? "" : "Nothing in the library fits this." };
     });
@@ -2045,7 +2047,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
   function askKnowledge(q) {
     q = String(q || "").trim();
     if (!q) return Promise.resolve({ ok: false, why: "Empty query.", sources: [], used: [], executes: false, status: "BLOCKED" });
-    return W.MeridianEngines.ask("knowledge", "find", { q: q, task: true, app: "parallel" }, { from: "android-lab" }).then(function (r) { return knowledgeOf(r, q); });
+    return W.MeridianEngines.ask("knowledge", "find", { q: q, task: true, app: "parallel", career: 3 }, { from: "android-lab" }).then(function (r) { return knowledgeOf(r, q); });
   }
   /* the engine's reply as a case keeps it: titles, status and where each card is from; the cards' text stays in the library */
   function knowledgeOf(r, q) {
@@ -2745,6 +2747,105 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     caseEvent(c, "analysis", "Analysis stored. No command was started and nothing was promoted.");
     commit();
     return { ok: true, executes: false, promoted: false, retrieval: c.analysis.retrieval, knowledge: knowledge, tools: tools, similar: similar, mined: c.analysis.mined, ranked: c.analysis.ranked, selection: c.analysis.selection, candidate: candidate, gate: gate };
+  }
+  /* ---------------------------------------------------------------- one question, one answer (lab.case, handed out by lab/lab)
+     A case opened or continued from a description, a log, files or a link; the analysis this module already has is run on it, and
+     every finding says where it is from:
+       measured   a check really ran on the files given here (Android Lab's static checks), or an earlier recorded run of this case
+       given      the words of the log that was handed in: read, not measured on this phone
+       inferred   drawn from those words by rules; not a verdict
+       library    a card, with the card's own status
+     Nothing is built, run, approved, flashed or changed by it: an operation still waits for the owner in Labs, as before.
+     verdict: "fail" the checks found errors, "pass" they ran and found none, "" nothing was checked. */
+  function logFacts(text) {
+    var out = [], seen = {}, bad = /\b(error|fatal|panic|exception|denied|failed|failure|cannot|undefined reference|not found|abort|segfault|SIG[A-Z]{3,4}|avc:)\b/i;
+    redactString(text).split("\n").forEach(function (l, i) {
+      var t = l.replace(/\s+/g, " ").trim().slice(0, 240), k = t.replace(/\d+/g, "#");
+      if (t.length < 6 || !bad.test(t) || seen[k] || out.length >= 8) return;
+      seen[k] = 1; out.push({ line: i + 1, text: t });
+    });
+    return out;
+  }
+  function filesNamed(text) { var m = String(text || "").match(/[\w.+\/-]+\.(?:dtsi?|dtso|rc|bp|mk|te|xml|java|kt|cpp|cc|c|h|aidl|hal|fragment|patch|gradle)\b/g) || [], out = []; m.forEach(function (f) { f = f.replace(/^\/+/, ""); if (out.indexOf(f) < 0) out.push(f); }); return out.slice(0, 6); }
+  function askCase(input, ctx) {
+    input = input || {};
+    var text = String(input.text || "").trim(), log = String(input.log || ""), files = Array.isArray(input.files) ? input.files : [], id = String(input.caseId || ""), E = eng(), c;
+    if (id) { c = getCase(id); if (!c) return Promise.reject(new Error("There is no case " + id + " in Android Lab. Leave the case out to open a new one.")); if (c.status === "ARCHIVED") return Promise.reject(new Error("That case is archived. Open a new one.")); }
+    else {
+      if (!text && !log.trim() && !files.length) return Promise.reject(new Error("Say what is wrong, or give the log or the files."));
+      c = getCase(openCase({ title: input.title || redactString(text || files.length && files[0].path || "A log to read").split("\n")[0].slice(0, 80) }).case.sessionId);
+      id = c.sessionId;
+    }
+    var findings = [], used = [], notes = [];
+    function add(from, what, x) { findings.push(Object.assign({ from: from, text: String(what).slice(0, 400) }, x || {})); }
+    if (text || !c.mission) intake(id, redactString(text || "Find out what this " + (log.trim() ? "log" : "set of files") + " says is wrong."));
+    var facts = logFacts(log);
+    facts.forEach(function (f) {
+      add("given", f.text, { line: f.line, what: "log" });
+      if (!c.observations.some(function (o) { return o.text === f.text; })) addObservation(id, { key: "log", value: String(f.line), text: f.text, provenance: "INFERRED" });
+    });
+    if (log.trim() && !facts.length) notes.push("No line of the log looks like an error.");
+    /* the Fixer's reader of an error, on the words of the case (its functions that only read) */
+    var d = c.observations.length ? inspectDiag(id) : null;
+    if (d && d.ok && (d.keyLine || d.primary)) add("inferred", (d.keyLine ? "The line that matters most: " + d.keyLine : "") + (d.primary ? (d.keyLine ? ". " : "") + "Kind of failure: " + d.primary : ""));
+    else { var kind = classifySymptom([c.mission.goal, log].join(" ")).labels.filter(function (l) { return l !== "unknown"; }); if (kind.length) add("inferred", "By its words it is about: " + kind.join(", ") + "."); }
+    /* files: a task of the engineering layer, with its static checks, linked to the case */
+    var verdict = "", checked = null, lad = null;
+    if (files.length) {
+      if (!E) notes.push("The engineering checks are not on this page, so the files were not checked.");
+      else {
+        var made = E.tasks.create({ title: c.title, goal: c.mission.goal, files: files.map(function (f) { return { path: String(f.path || ""), text: String(f.text == null ? "" : f.text) }; }) });
+        if (!made.ok) notes.push("The files were not checked: " + made.why); else { c.taskId = made.task.id; caseEvent(c, "files", files.length + " file(s) in engineering task " + c.taskId + "."); }
+      }
+    }
+    if (c.taskId && E && E.tasks.get(c.taskId)) {
+      checked = E.tasks.check(c.taskId);
+      if (checked && checked.ok) {
+        verdict = checked.status === "PASS" ? "pass" : "fail"; used.push("android-lab checks");
+        [].concat.apply([], checked.result.files.map(function (f) { return f.findings; })).concat(checked.result.cross || []).filter(function (f) { return f.level === "error" || f.level === "warn"; }).slice(0, 20)
+          .forEach(function (f) { add("measured", f.file + (f.line ? ":" + f.line : "") + " " + f.msg, { file: f.file, line: f.line, level: f.level, rule: f.rule }); });
+        if (verdict === "pass") add("measured", "Android Lab's static checks found no error in " + checked.result.files.length + " file(s).", { level: "ok" });
+      }
+      lad = E.tasks.ladder(c.taskId);
+      var run = (E.tasks.get(c.taskId).runs || []).slice(-1)[0];
+      if (run) add("measured", "Last recorded " + run.kind + ": " + run.status + (run.why ? ". " + run.why : ""), { at: run.at });
+    }
+    workCase(id, { known: false });
+    var link = /https:\/\/[^\s"'<>()]+/.exec(String(input.url || text)), R = link && W.MeridianEngines.has("research", "read") ? ctx.ask("research", "read", { url: link[0].replace(/[.,;:!?]+$/, ""), chars: 4000 }) : Promise.resolve(null);
+    return R.then(function (r) {
+      var o = r && r.output, q = [c.mission.goal].concat(facts.slice(0, 2).map(function (f) { return f.text; }), findings.filter(function (f) { return f.level === "error"; }).slice(0, 2).map(function (f) { return f.text; })).join(" ").slice(0, 600);
+      if (r) { if (o && o.text) { used.push(o.url); add("given", "Read " + (o.title || o.url) + (o.date ? " (" + o.date + ")" : "") + ": " + o.text.replace(/\s+/g, " ").slice(0, 220), { what: "page", url: o.url }); } else notes.push("The link was not read: " + (o && o.note || r.why)); }
+      return ctx.ask("knowledge", "find", { q: q, task: true, room: "small", app: "parallel", career: 3 });
+    }).then(function (r) {
+      var k = knowledgeOf(r, c.mission.goal);
+      c.analysis.knowledge = k;
+      if (!r.output) notes.push("The library gave no answer: " + (r.why || "no reason") + ".");
+      k.sources.forEach(function (s) { add("library", s.title, { id: s.id, status: s.status || s.from, kind: s.from }); });
+      used = used.concat(k.used);
+      var stage = function (n) { return !!(lad && lad.stages.filter(function (s) { return s.stage === n && s.held; })[0]); }, errors = findings.filter(function (f) { return f.level === "error"; }), named = filesNamed(log + " " + text);
+      var built = stage("BUILD_VERIFIED"), next;
+      if (errors.length) next = { text: "Open Labs, Engineer, Engineering and tap Ask the Fixer for these " + errors.length + " error(s). It writes a proposed change; nothing is applied until you approve it.", owner: true };
+      else if (verdict === "pass" && !built) next = { text: "Build it: Labs, Engineer, Engineering, Build. It runs in Termux's Repro Lab, not on the device.", owner: true };
+      else if (built) next = { text: "It builds. Trying it on a phone is yours: import that result in Labs, Engineer, Engineering.", owner: true };
+      else if (named.length) next = { text: "Give the text of " + named.slice(0, 3).join(", ") + ": then the files themselves can be checked.", owner: false };
+      else if (facts.length) next = { text: "Give the file the error is about, or a longer part of the log with the lines before the first error.", owner: false };
+      else next = { text: "Give the log or the files. From a description alone nothing can be checked.", owner: false };
+      var done = built ? "The build passed twice in Repro Lab." : stage("HOST_TESTED") ? "Real tools passed in Termux; it was not tried on a device." : verdict ? "Only the static checks ran. Nothing was built and nothing was tried on a device." : "Nothing was checked, built or tried on a device.";
+      c.answer = { at: now(), verdict: verdict, findings: findings.slice(0, 40), notes: notes, next: next, done: done };
+      caseEvent(c, "answer", findings.length + " finding(s). " + done);
+      commit(); if (ui && ui.root && ui.pane === "engine" && ui.eng === "overview" && ui.caseId === id && !typing()) render();
+      return { verdict: verdict, caseId: id, taskId: c.taskId || "", title: c.title, findings: clone(c.answer.findings), notes: notes, next: next, built: built, proven: stage("DEVICE_TESTED"), done: done, used: used,
+        evidence: { checks: verdict ? "Android Lab's static checks on the files" : "none ran", done: done, library: k.searched } };
+    });
+  }
+  /* the owner is writing in one of the page's fields: it is not drawn again under their fingers */
+  function typing() { var a = W.document && W.document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || "") && ui.root.contains && ui.root.contains(a)); }
+  var FROM = { measured: "measured", given: "from what you gave", inferred: "inferred", library: "library" };
+  function answerHtml(c) {
+    var a = c && c.answer; if (!a) return "";
+    return "<h2>What was found</h2><ul>" + a.findings.map(function (f) { return "<li>" + badge(FROM[f.from] || f.from) + " " + esc(f.text) + (f.status ? " <span class=\"mal-k\">" + esc(f.status) + "</span>" : "") + "</li>"; }).join("") + "</ul>"
+      + (a.findings.length ? "" : "<p class=\"mal-k\">Nothing was found in what was given.</p>") + a.notes.map(function (n) { return "<p class=\"mal-k\">" + esc(n) + "</p>"; }).join("")
+      + "<p><b>Next:</b> " + esc(a.next.text) + "</p><p class=\"mal-k\">" + esc(a.done) + "</p>";
   }
   function enqueueCase(id) {
     var job = { id: idOf("an"), cancelled: false, status: "queued", async: false, result: null, executes: false };
@@ -4572,7 +4673,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       }).join("")
       + "<label>Scope for AUTOMATIC<textarea id=\"mal-scope\" placeholder='{\"actions\":[\"model\"],\"trigger\":\"arm\",\"budgetMs\":5000,\"retries\":0,\"stop\":[\"budget\"]}'></textarea></label>"
       + "<p class=\"mal-k\">Actions you can name: model, host, import, retrieve, analysis, repair, test, archive, monitor, inspect, list, read. Not flash, apply, or reset.</p>"
-      + (c.scope ? "<p class=\"mal-k\">Armed scope: " + esc(JSON.stringify(c.scope)) + "</p>" : "")
+      + (c.scope ? "<p class=\"mal-k\">Armed scope: " + esc(inWords(c.scope).replace(/\n/g, ", ")) + "</p>" : "")
       + "</section>";
   }
   function sandboxSubs() {
@@ -4663,6 +4764,13 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     if (!ui || !ui.caseId) return null;
     return getCase(ui.caseId);
   }
+  /* a generator report in words: one line a case, or the fixture that waits for approval */
+  function genWords(r) {
+    var p = r.payload;
+    if (p) return (p.lang || "") + " " + (p.path || "") + "\n\n" + (p.broken || "") + "\nIt should print: " + (p.expect || "");
+    var rows = r.scenarios || []; if (!Array.isArray(rows)) rows = Object.keys(rows).map(function (k) { return rows[k]; });
+    return rows.map(function (x, i) { x = x || {}; return (i + 1) + ". " + [x.title || x.faultId || x.family || x.id || "case", x.status || x.verdict || (x.pass === true ? "passed" : x.pass === false ? "did not pass" : ""), x.why || x.note || ""].filter(Boolean).join(" · "); }).join("\n") || "No case in this report.";
+  }
   function renderEngine() {
     var sub = (ui && ui.eng) || "overview";
     var c = currentCase();
@@ -4673,7 +4781,8 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     var body = "<label>Case<select id=\"mal-case\">" + caseOptions() + "</select></label><button type=\"button\" data-act=\"case-use\">Use case</button>";
     if (sub === "overview") {
       body += "<p>This is the engineering session. Simulation stays on its own pane and is labeled SIMULATED. Host commands stay on the existing Termux broker.</p>"
-        + (c ? "<p>" + badge(c.status) + " " + badge(c.mode || "inspect") + "</p><p class=\"mal-k\">" + esc(c.mission ? c.mission.goal : "No goal yet.") + "</p><p class=\"mal-k\">" + esc(judgeCase(c).why) + "</p>" : "<p class=\"mal-k\">Open a case. Nothing runs by itself.</p>")
+        + (c ? "<p>" + badge(c.status) + " " + badge(c.mode || "inspect") + "</p><p class=\"mal-k\">" + esc(c.mission ? c.mission.goal : "No goal yet.") + "</p><p class=\"mal-k\">" + esc(judgeCase(c).why) + "</p>" + answerHtml(c) : "<p class=\"mal-k\">Open a case. Nothing runs by itself.</p>")
+        + "<label>What is wrong<textarea id=\"mal-ask\" placeholder=\"The light HAL does not start after boot\"></textarea></label><label>Log, if you have one<textarea id=\"mal-ask-log\"></textarea></label><button type=\"button\" data-act=\"case-ask\"" + (ui && ui.asking ? " disabled" : "") + ">" + (ui && ui.asking ? "Looking into it…" : "Look into it") + "</button>"
         + "<label>Title<input id=\"mal-case-title\" maxlength=\"120\" placeholder=\"Boot investigation\"></label><button type=\"button\" data-act=\"case-open\">Open case</button>";
     } else if (!c) body += "<p class=\"mal-k\">Open a case first.</p>";
     else if (sub === "project") {
@@ -4712,7 +4821,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
         + "<p class=\"mal-k\">" + esc(intakeContract().missing) + "</p>"
         + (report && report.op && report.op.status === "AWAITING_APPROVAL" ? "<button type=\"button\" data-act=\"gen-approve\" data-arg=\"" + esc(report.op.id) + "\">Approve " + esc(report.op.tool) + "</button>" : "")
         + (report && report.op && report.op.status === "APPROVED" ? "<button type=\"button\" data-act=\"gen-runop\" data-arg=\"" + esc(report.op.id) + "\">Run approved " + esc(report.op.tool) + "</button>" : "")
-        + (report ? "<p>" + esc(report.status || "") + " · " + esc(report.scorecard ? report.scorecard.answerKnown : (report.why || "")) + "</p><pre>" + esc(JSON.stringify(report.scenarios || report.payload || {}, null, 1)) + "</pre>" : "");
+        + (report ? "<p>" + esc(report.status || "") + " · " + esc(report.scorecard ? report.scorecard.answerKnown : (report.why || "")) + "</p><pre>" + esc(genWords(report)) + "</pre>" : "");
     } else {
       body += "<button type=\"button\" data-act=\"case-export\">Export case</button>" + (ui && ui.caseJson ? "<textarea readonly>" + esc(ui.caseJson) + "</textarea>" : "")
         + "<h2>Ownership</h2><table class=\"mal-table\"><tbody>" + ownership().map(function (r) { return "<tr><td>" + esc(r.layer) + "</td><td>" + esc(r.state) + "</td><td>" + esc(r.engine) + "</td></tr>"; }).join("") + "</tbody></table>";
@@ -4862,7 +4971,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     }).join("") + "</ol>";
     var live = busy ? "<p class=\"mal-live\" role=\"status\">Running " + esc(busy) + (mine ? "" : " on another problem") + "… " + esc(reproLive.progress) + " <button type=\"button\" data-act=\"rp-cancel\">" + (busy === "minimize" ? "Stop" : "Stop waiting") + "</button></p>" : "";
     var res = reproLive.result && reproLive.result.id === sel ? "<div class=\"mal-rp-result\" role=\"status\"><p>" + esc(REPRO_STEPS.concat([["package", "Package"]]).filter(function (d) { return d[0] === reproLive.result.step; }).map(function (d) { return d[1]; })[0] || reproLive.result.step) + ": " + reproBadge(reproLive.result.state) + " " + esc(reproLive.result.why) + "</p>"
-      + (reproLive.result.detail ? "<pre class=\"mal-k\">" + esc(JSON.stringify(reproLive.result.detail, null, 1)).slice(0, 2400) + "</pre>" : "") + "</div>" : "";
+      + (reproLive.result.detail ? "<pre class=\"mal-k\">" + esc(inWords(reproLive.result.detail).slice(0, 2400)) + "</pre>" : "") + "</div>" : "";
     return head + rows
       + "<section class=\"mal-rp-card\"><h3>" + esc(redactString(wf.title || sel)) + "</h3>"
       + "<p class=\"mal-k\">Problem " + esc(sel) + " · card " + esc(wf.card) + " · status " + esc(wf.status) + (wf.last ? " · last run " : "") + (wf.last ? reproBadge(wf.last.state) : "") + "</p>"
@@ -5089,6 +5198,18 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       notice(createdCase.ok ? { ok: true, why: "Case opened. Nothing was executed." } : createdCase);
       render(); return;
     }
+    if (act === "case-ask") {
+      var said = { text: field("mal-ask"), log: field("mal-ask-log") };
+      if (!said.text.trim() && !said.log.trim()) { ui.notice = "Say what is wrong, or paste the log."; render(); return; }
+      ui.asking = true; ui.notice = "Looking into it. Nothing is built or changed."; render();
+      W.MeridianEngines.ask("lab", "case", said, { from: "android-lab" }).then(function (r) {
+        if (!ui) return;
+        ui.asking = false; ui.notice = r.output ? "Done." : "Not done: " + r.why;
+        if (r.output) ui.caseId = r.output.caseId;
+        if (!typing()) render();
+      });
+      return;
+    }
     if (act === "case-link") {
       var pk = splitKey(field("mal-prof") || "");
       notice(linkContext(ui.caseId, { projectId: field("mal-project"), profile_id: pk.id, revision: pk.ver, labSessionId: field("mal-open") }));
@@ -5276,6 +5397,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       layers: layerMap,
       decide: addDecision,
       work: workCase,
+      ask: askCase,
       enqueue: enqueueCase,
       cancel: cancelJob,
       replay: replayCase,

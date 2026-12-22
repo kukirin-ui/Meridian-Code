@@ -60,15 +60,55 @@
   })();
   function adler(bytes) { var a = 1, b = 0, i; for (i = 0; i < bytes.length; i++) { a = (a + bytes[i]) % 65521; b = (b + a) % 65521; } return ((b << 16) | a) >>> 0; }
   function zlibStore(raw) {
-    var out = [0x78, 0x01], i = 0, n, j, s;
-    while (i < raw.length || (i === 0 && raw.length === 0)) {
-      n = Math.min(65535, raw.length - i); var bfinal = i + n >= raw.length ? 1 : 0;
-      out.push(bfinal, n & 255, (n >> 8) & 255, (~n) & 255, ((~n) >> 8) & 255);
-      for (j = 0; j < n; j++) out.push(raw[i + j]);
-      i += n; if (raw.length === 0) break;
+    var out = u8(raw.length + 5 * Math.max(1, Math.ceil(raw.length / 65535)) + 6), o = 2, i = 0, n;
+    out[0] = 0x78; out[1] = 0x01;
+    do {
+      n = Math.min(65535, raw.length - i);
+      out[o++] = i + n >= raw.length ? 1 : 0; out[o++] = n & 255; out[o++] = (n >> 8) & 255; out[o++] = (~n) & 255; out[o++] = ((~n) >> 8) & 255;
+      out.set(raw.subarray(i, i + n), o); o += n; i += n;
+    } while (i < raw.length);
+    put32(out, o, adler(raw));
+    return out;
+  }
+  /* The picture's bytes made small (RFC 1951, one block of fixed codes): a pixel that repeats its left neighbour or the one
+     above it is written as a copy, so a flat picture of 4 MB goes to a few KB and fits a chat or a job's answer. Only those two
+     distances are tried: it stays quick on a phone, and the same picture gives the same bytes. A photograph that
+     would not get smaller is stored as it is. */
+  var LEN = (function () {   /* length 3..258 -> [code, extra bits, value of the extra bits] */
+    var t = [], base = 3, code, extra, i;
+    for (code = 257; code < 285; code++) {
+      extra = code < 265 ? 0 : (code - 261) >> 2;
+      for (i = 0; i < 1 << extra && base + i < 258; i++) t[base + i] = [code, extra, i];
+      base += 1 << extra;
     }
-    s = adler(raw); out.push((s >>> 24) & 255, (s >>> 16) & 255, (s >>> 8) & 255, s & 255);
-    return Uint8Array.from(out);
+    t[258] = [285, 0, 0];
+    return t;
+  })();
+  function distOf(d) { var c = 0, base = 1, extra = 0; for (;;) { extra = c < 4 ? 0 : (c - 2) >> 1; if (d < base + (1 << extra)) return [c, extra, d - base]; base += 1 << extra; c++; } }
+  function rev(v, n) { var r = 0; while (n--) { r = (r << 1) | (v & 1); v >>= 1; } return r; }
+  var LIT = (function () {   /* the fixed literal and length codes, already turned round for writing: [bits, how many] */
+    var t = [], i;
+    for (i = 0; i < 288; i++) t[i] = i < 144 ? [rev(0x30 + i, 8), 8] : i < 256 ? [rev(0x190 + i - 144, 9), 9] : i < 280 ? [rev(i - 256, 7), 7] : [rev(0xc0 + i - 280, 8), 8];
+    return t;
+  })();
+  function zlibPacked(raw, row) {
+    var out = u8(raw.length + (raw.length >> 3) + 64), o = 2, acc = 0, have = 0, i = 0, n = raw.length, near = distOf(4), far = row <= 32768 ? distOf(row) : null;
+    function put(v, bits) { acc |= v << have; have += bits; while (have >= 8) { out[o++] = acc & 255; acc >>>= 8; have -= 8; } }
+    function run(d) { var m = 0, top = Math.min(258, n - i); while (m < top && raw[i + m] === raw[i + m - d]) m++; return m; }
+    out[0] = 0x78; out[1] = 0x01;
+    put(1, 1); put(1, 2);
+    while (i < n) {
+      var a = i >= 4 ? run(4) : 0, b = far && a < 258 && i >= row ? run(row) : 0, m = Math.max(a, b);
+      if (m >= 3) {
+        var l = LEN[m], d = b > a ? far : near;
+        put(LIT[l[0]][0], LIT[l[0]][1]); if (l[1]) put(l[2], l[1]);
+        put(rev(d[0], 5), 5); if (d[1]) put(d[2], d[1]);
+        i += m;
+      } else { put(LIT[raw[i]][0], LIT[raw[i]][1]); i++; }
+    }
+    put(LIT[256][0], LIT[256][1]); if (have) put(0, 8 - have);
+    var s = adler(raw); put32(out, o, s); o += 4;
+    return o < n ? out.subarray(0, o) : zlibStore(raw);
   }
   function chunk(type, data) {
     var body = u8(4 + 4 + data.length + 4), i;
@@ -91,7 +131,7 @@
     var raw = u8((w * 4 + 1) * h), y, x, o = 0, p;
     for (y = 0; y < h; y++) { raw[o++] = 0; for (x = 0; x < w; x++) { p = (y * w + x) * 4; raw[o++] = px[p]; raw[o++] = px[p + 1]; raw[o++] = px[p + 2]; raw[o++] = px[p + 3]; } }
     var ihdr = u8(13); put32(ihdr, 0, w); put32(ihdr, 4, h); ihdr[8] = 8; ihdr[9] = 6;
-    var parts = [Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlibStore(raw)), chunk("IEND", u8(0))];
+    var parts = [Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlibPacked(raw, w * 4 + 1)), chunk("IEND", u8(0))];
     var len = 0, i; for (i = 0; i < parts.length; i++) len += parts[i].length;
     var all = u8(len), at = 0;
     for (i = 0; i < parts.length; i++) { all.set(parts[i], at); at += parts[i].length; }
@@ -493,7 +533,31 @@
     if (/\.(png|jpe?g|webp|gif)$/.test(nm)) return { ok: true, kind: "photo", why: "The page reads the photograph." };
     return { ok: false, kind: "", why: "This file is not a photograph, a movie, a WAV or an OBJ mesh." };
   }
-  /* decode an uncompressed RGBA PNG produced by png() into { px, w, h } */
+  /* the bytes zlibPacked or zlibStore wrote, read back: stored blocks and fixed codes, nothing else (null) */
+  function unpack(z, need) {
+    var raw = u8(need), r = 0, p = 2, acc = 0, have = 0;
+    function bits(n) { while (have < n) { if (p >= z.length) throw new Error("short"); acc |= z[p++] << have; have += 8; } var v = acc & ((1 << n) - 1); acc >>>= n; have -= n; return v; }
+    function code(n) { return rev(bits(n), n); }
+    function lit() { var c = code(7); if (c < 24) return 256 + c; c = (c << 1) | bits(1); if (c >= 0x30 && c < 0xc0) return c - 0x30; if (c >= 0xc0 && c < 0xc8) return c - 0xc0 + 280; return ((c << 1) | bits(1)) - 0x190 + 144; }
+    for (var last = 0; !last;) {
+      last = bits(1); var type = bits(2), i, s;
+      if (type === 0) {
+        acc = 0; have = 0; var len = z[p] | (z[p + 1] << 8), not = z[p + 2] | (z[p + 3] << 8);
+        if (((len ^ not) & 0xffff) !== 0xffff || p + 4 + len > z.length || r + len > need) return null;
+        raw.set(z.subarray(p + 4, p + 4 + len), r); r += len; p += 4 + len;
+      } else if (type === 1) {
+        while ((s = lit()) !== 256) {
+          if (s < 256) { if (r >= need) return null; raw[r++] = s; continue; }
+          var ex = s < 265 || s === 285 ? 0 : (s - 261) >> 2, m = s === 285 ? 258 : s < 265 ? s - 254 : 3 + ((4 + ((s - 265) & 3)) << ex) + bits(ex);
+          var d = code(5), dx = d < 4 ? 0 : (d - 2) >> 1, back = d < 4 ? d + 1 : 1 + ((2 + (d & 1)) << dx) + bits(dx);
+          if (back > r || r + m > need) return null;
+          for (i = 0; i < m; i++, r++) raw[r] = raw[r - back];
+        }
+      } else return null;
+    }
+    return r === need ? raw : null;
+  }
+  /* decode an RGBA PNG produced by png() into { px, w, h } */
   function decodePng(b64Str) {
     try {
       var b = bytesOf(b64Str);
@@ -514,17 +578,8 @@
       var z = u8(idatLen), zAt = 0, k;
       for (k = 0; k < idats.length; k++) { z.set(idats[k], zAt); zAt += idats[k].length; }
       if ((z[0] & 15) !== 8) return null;
-      var needRaw = (w * 4 + 1) * h, raw = u8(needRaw), rAt = 0, p = 2;
-      while (p + 5 <= z.length) {
-        var hdr = z[p], bfinal = hdr & 1, btype = (hdr >> 1) & 3;
-        if (btype !== 0) return null;
-        var len = z[p + 1] | (z[p + 2] << 8), nlen = z[p + 3] | (z[p + 4] << 8);
-        if (((len ^ nlen) & 0xffff) !== 0xffff || p + 5 + len > z.length || rAt + len > needRaw) return null;
-        raw.set(z.subarray(p + 5, p + 5 + len), rAt);
-        rAt += len; p += 5 + len;
-        if (bfinal) break;
-      }
-      if (rAt !== needRaw) return null;
+      var raw = unpack(z, (w * 4 + 1) * h);
+      if (!raw) return null;
       var px = u8(w * h * 4), row, rowBytes = w * 4;
       for (row = 0; row < h; row++) {
         var src = row * (rowBytes + 1);
@@ -690,9 +745,10 @@
     }
     return n;
   }
-  /* check the painted result against the task's own words, no model */
+  /* check the painted result against the task's own words, no model. checked names what the task let it look at: with an empty
+     list nothing was compared, and ok only says that nothing was found wrong */
   function checkAgainst(task, scene, result) {
-    var t = String(task || "").toLowerCase(), tn = normText(task), why = [];
+    var t = String(task || "").toLowerCase(), tn = normText(task), why = [], checked = [];
     var img = pixelsForCheck(scene, result);
     var w = img ? img.w : clamp(scene && scene.w, 8, 2048, 96);
     var h = img ? img.h : clamp(scene && scene.h, 8, 2048, 96);
@@ -702,18 +758,22 @@
     for (ci = 0; ci < COLOUR_WORDS.length; ci++) {
       var cname = COLOUR_WORDS[ci][0];
       if (!COLOUR_WORDS[ci][1].test(tn)) continue;
+      checked.push("colour " + cname);
       if (!hasPaintedColour(img, bg, includeBg, cname)) why.push("colour " + cname + " is named but not painted");
     }
     var need = askedShapes(tn), ops = (scene && Array.isArray(scene.ops)) ? scene.ops.slice(0, MAX_OPS) : [];
     Object.keys(need).forEach(function (fam) {
       var have = countVisibleFamily(ops, w, h, fam);
+      checked.push(need[fam] + " " + fam);
       if (have < need[fam]) why.push("task names " + need[fam] + " " + fam + " shapes, scene has " + have);
     });
     var hzM = t.match(/(\d+)\s*hz/);
+    if (hzM && result && result.hz) checked.push(hzM[1] + " Hz");
     if (hzM && result && result.hz && Math.abs(result.hz - Number(hzM[1])) > 5) why.push("tone " + hzM[1] + " Hz, WAV is " + result.hz);
     var frM = t.match(/(\d+)\s*frames?/);
+    if (frM && result && result.frames) checked.push(frM[1] + " frames");
     if (frM && result && result.frames && result.frames.length < Number(frM[1])) why.push("asked " + frM[1] + " frames, got " + result.frames.length);
-    return why.length ? { ok: false, why: why.join("; ") } : { ok: true };
+    return why.length ? { ok: false, why: why.join("; "), checked: checked } : { ok: true, checked: checked };
   }
   W.MeridianRender = { sceneOf: sceneOf, render: render, checkAgainst: checkAgainst, openFile: openFile, maxOps: MAX_OPS, budget: BUDGET, maxEdge: 2048 };
 })(typeof window === "undefined" ? globalThis : window);

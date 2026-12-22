@@ -18,6 +18,10 @@ failure to the Fixer.
 - `web/meridian-labs-runner.js`
 - `web/meridian-labs.js`
 
+## lab.case
+
+`MeridianEngines.ask("lab", "case", { text, log, files, url, caseId })` opens or continues a case in Android Lab (`engine.ask` in lab/android) and runs the analysis that is there. Every finding is measured, given, inferred or from the library; the answer names the next safe step and whether anything was built or proven. A failed test of Labs' last run on this phone (at most a day old) is a measured finding. It starts, approves and changes nothing. The owner has the same under Engineer, Look into it.
+
 ## Long-running Android kit jobs
 
 - Kit install, five-app build and backup run as foreground Termux jobs, not detached `setsid` processes.

@@ -13,9 +13,9 @@
   "fixer/sandbox",
   "kernel/page",
   "library/learn-gate",
-  "library/pack",
   "diagram",
   "render",
+  "score-card",
   "phone/termux-jobs"
  ],
  "runs": "on-demand",

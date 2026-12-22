@@ -562,6 +562,14 @@
       "media/stage",
       "media/render"
      ]
+    },
+    {
+     "name": "A picture for any app",
+     "what": "Chat and Aurora ask Media for a picture, an icon, an animation, a sound or a card and get it back with what was really checked; when no model could make it, that is said and no stand-in is shown.",
+     "stations": [
+      "media/stage",
+      "agent/turn"
+     ]
     }
    ]
   },
@@ -590,6 +598,14 @@
      "name": "Lab sessions",
      "what": "Each session keeps its own jobs, runs, evidence and timeline, and cancels only its own work.",
      "stations": [
+      "lab/android"
+     ]
+    },
+    {
+     "name": "One answer for an Android problem",
+     "what": "Labs › Engineer › Look into it: from a description, a log, files or a link it opens a case, runs the checks it has, says for each finding whether it was measured, given, inferred or from the library, and names the next safe step. Nothing is built or changed.",
+     "stations": [
+      "lab/lab",
       "lab/android"
      ]
     },
@@ -745,6 +761,14 @@
      "what": "A card learned from the web is kept only with its answer word for word in its source and two independent sites.",
      "stations": [
       "library/learn-gate"
+     ]
+    },
+    {
+     "name": "Pages read once, also offline",
+     "what": "A page or PDF that an app read is kept on the phone as text with its source and date: the same page is not fetched again within an hour, and offline the kept copy answers and says so. A site's robots.txt and the internet switch are asked first.",
+     "stations": [
+      "fetch/fetch-page",
+      "phone/net-switch"
      ]
     }
    ]

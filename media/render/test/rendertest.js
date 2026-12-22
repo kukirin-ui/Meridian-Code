@@ -168,6 +168,16 @@ ok(anim.frames.length === 24 && /Cut to 24 frames so it fits in memory/.test(ani
   ok(huge.ok && /font-size="160"/.test(huge.svg), "the size stops at 160");
 }
 
+/* the bytes: a flat picture is small, whole when read by zlib, and read back by the painter's own check; a noisy photograph is exact too */
+{
+  const flat = R.render({ w: 1024, h: 1024, bg: [10, 20, 30], ops: [{ op: "disc", x: 500, y: 500, r: 300, fill: [220, 40, 40] }, { op: "rect", x: 3, y: 5, w: 40, h: 999, fill: [200, 144, 7] }] }), q = pixels(flat.png);
+  ok(flat.png.length < 200000 && q.at(500, 500).join() === "220,40,40" && q.at(1023, 1023).join() === "10,20,30" && q.at(3, 5).join() === "200,144,7", "a flat 1024 x 1024 picture is under 200 KB (its raw bytes are 4 MB)", String(flat.png.length));
+  ok(R.checkAgainst("a red circle", { ops: [{ op: "disc", x: 500, y: 500, r: 300, fill: [220, 40, 40] }], w: 1024, h: 1024 }, { png: flat.png }).checked.join() === "colour red,1 round", "the check reads those bytes and says what it looked at");
+  const n = 64 * 48 * 4, raw = Buffer.alloc(n); for (let i = 0; i < n; i++) raw[i] = i % 4 === 3 ? 255 : (Math.imul(i + 1, 2654435761) >>> 9) & 255;
+  const noise = pixels(R.render({ w: 64, h: 48, photo: { w: 64, h: 48, rgba: raw.toString("base64") }, ops: [] }).png);
+  let bad = 0; for (let y = 0; y < 48; y++) for (let x = 0; x < 64; x++) { const o = (y * 64 + x) * 4, c = noise.at(x, y); if (c[0] !== raw[o] || c[1] !== raw[o + 1] || c[2] !== raw[o + 2]) bad++; }
+  ok(bad === 0, "every pixel of a noisy photograph comes back", String(bad));
+}
 /* the picture checked against the task's own words, no model (GROK-TASKS-7 step 3, 484e76d7) */
 const scene = { w: 96, h: 96, ops: [{ op: "disc", x: 48, y: 48, r: 20, fill: [220, 60, 50] }] };
 const good = R.checkAgainst("a red circle", scene, { hz: 0, frames: ["x"] });

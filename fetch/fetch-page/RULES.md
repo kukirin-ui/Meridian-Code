@@ -22,4 +22,7 @@ What this station must always and never do, and what checks each rule.
 3. What the page gets is text: tags, scripts and styles out, at most 4,000 characters; the old words for every refusal.  
    Checked by: PageReaderTest.readsTextAsTheOldShell, textKeepsAtMost4000.
 
+5. research.read sends nothing out while the internet switch is off, does not read a page robots.txt keeps from programs, and says whether the text is from the web or a kept copy.  
+   Checked by: node tools/check/test_stations.js fetch/fetch-page (researchtest.js)
+
 4. A caller-owned `FetchCancellation` closes the active stream and connection; cancelled reads return the established refusal/cancellation result and must not continue consuming the response. Existing callers without a token preserve prior behavior. Checked by: `PageReaderTest.pageReaderCancellationClosesActiveRead` and `PageReaderTest.webGetCancellationClosesActiveRead`. Checked by Deck's asynchronous request/token bridge, Chat's Promise-based web pipeline, Stop cancellation, and ChatShell teardown source-contract checks. DNS resolution before connection registration is not interruptible.

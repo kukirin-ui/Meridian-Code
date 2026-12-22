@@ -4,12 +4,15 @@ ask knowledge.choose
 ask knowledge.find
 ask knowledge.keep
 ask knowledge.outcome
+ask lab.case
+ask media.make
 ask models.choose
 ask models.outcome
 ask models.serve
 ask models.state
 ask repair.diagnose
 ask repair.fix
+ask research.read
 ask run.code
 ask run.job
 bridge AssetOrigin.alive
@@ -179,6 +182,7 @@ bridge NcStudio.drop
 bridge NcStudio.get
 bridge NcStudio.part
 bridge NcStudio.radar
+bridge NcStudio.read
 bridge Net.probe
 bridge Net.set
 bridge Net.state
@@ -833,6 +837,7 @@ button parallel data-act=cand-propose
 button parallel data-act=case-analyze
 button parallel data-act=case-approve
 button parallel data-act=case-approve-plan
+button parallel data-act=case-ask
 button parallel data-act=case-broker
 button parallel data-act=case-export
 button parallel data-act=case-hyp
@@ -1185,6 +1190,8 @@ button parallel id=ltetarget
 button parallel id=mal-ack
 button parallel id=mal-api
 button parallel id=mal-arch
+button parallel id=mal-ask
+button parallel id=mal-ask-log
 button parallel id=mal-budget
 button parallel id=mal-cand
 button parallel id=mal-case
@@ -1371,10 +1378,12 @@ capability Labs: A VM on the phone
 capability Labs: Android parts generator
 capability Labs: Build the apps on this phone
 capability Labs: Lab sessions
+capability Labs: One answer for an Android problem
 capability Labs: Sources and knowledge
 capability Labs: Test Android on this phone
 capability Labs: Virtual Android on GitHub
 capability Labs: What the library knows about an Android case
+capability Media: A picture for any app
 capability Media: Checked against your words
 capability Media: Diagrams of facts
 capability Media: Make a picture
@@ -1400,6 +1409,7 @@ capability NullCloud: Learning from pages
 capability NullCloud: Morning Radar
 capability NullCloud: PDF text
 capability NullCloud: Pages kept in parts
+capability NullCloud: Pages read once, also offline
 capability NullCloud: Read a page
 capability NullCloud: Research Studio
 capability Parallel: Debugger and traces
@@ -1855,6 +1865,7 @@ page chat MeridianMedia.ask
 page chat MeridianMedia.cancel
 page chat MeridianMedia.colourOf
 page chat MeridianMedia.html
+page chat MeridianMedia.kindOf
 page chat MeridianMedia.make
 page chat MeridianMedia.openFile
 page chat MeridianMedia.photoLine
@@ -2019,6 +2030,13 @@ page chat MeridianReport.button
 page chat MeridianReport.lastError
 page chat MeridianReport.note
 page chat MeridianReport.open
+page chat MeridianResearch.allowed
+page chat MeridianResearch.asText
+page chat MeridianResearch.clear
+page chat MeridianResearch.pages
+page chat MeridianResearch.plain
+page chat MeridianResearch.rules
+page chat MeridianResearch.via
 page chat MeridianRoom.about
 page chat MeridianRoom.cue
 page chat MeridianRoom.forModel
@@ -3138,6 +3156,13 @@ page nullcloud MeridianReport.button
 page nullcloud MeridianReport.lastError
 page nullcloud MeridianReport.note
 page nullcloud MeridianReport.open
+page nullcloud MeridianResearch.allowed
+page nullcloud MeridianResearch.asText
+page nullcloud MeridianResearch.clear
+page nullcloud MeridianResearch.pages
+page nullcloud MeridianResearch.plain
+page nullcloud MeridianResearch.rules
+page nullcloud MeridianResearch.via
 page nullcloud MeridianRoom.about
 page nullcloud MeridianRoom.cue
 page nullcloud MeridianRoom.forModel
@@ -3786,6 +3811,7 @@ page parallel MeridianMedia.ask
 page parallel MeridianMedia.cancel
 page parallel MeridianMedia.colourOf
 page parallel MeridianMedia.html
+page parallel MeridianMedia.kindOf
 page parallel MeridianMedia.make
 page parallel MeridianMedia.openFile
 page parallel MeridianMedia.photoLine
@@ -3983,6 +4009,13 @@ page parallel MeridianReproTrain.ineligible
 page parallel MeridianReproTrain.parse
 page parallel MeridianReproTrain.unified
 page parallel MeridianReproTrain.validate
+page parallel MeridianResearch.allowed
+page parallel MeridianResearch.asText
+page parallel MeridianResearch.clear
+page parallel MeridianResearch.pages
+page parallel MeridianResearch.plain
+page parallel MeridianResearch.rules
+page parallel MeridianResearch.via
 page parallel MeridianRoom.about
 page parallel MeridianRoom.cue
 page parallel MeridianRoom.forModel

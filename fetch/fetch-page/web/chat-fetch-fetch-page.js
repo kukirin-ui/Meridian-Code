@@ -89,8 +89,10 @@ function saveWebCard(question, answer, ctx, model) {
 let fetchSerial = 0, fetchGeneration = 0;
 const fetchPending = new Map();
 window.__meridianFetchResult = function (id, value) { const done = fetchPending.get(id); if (!done) return; fetchPending.delete(id); done.resolve(String(value || "")); };
-function bridgeFetch(method, args) { return new Promise(function (resolve) { const id = "fetch-" + Date.now() + "-" + (++fetchSerial); fetchPending.set(id, { resolve: resolve }); try { MeridianPhone[method].apply(MeridianPhone, [id].concat(args)); } catch (e) { fetchPending.delete(id); resolve("ERR " + (e.message || e)); } }); }
-function cancelPageFetches() { fetchGeneration++; try { MeridianPhone.cancelFetches(); } catch (e) {} fetchPending.forEach(function (p) { p.resolve("ERR cancelled"); }); fetchPending.clear(); }
+function bridgeFetch(method, args, signal) { return new Promise(function (resolve) { const id = "fetch-" + Date.now() + "-" + (++fetchSerial); fetchPending.set(id, { resolve: resolve });
+  if (signal) signal.addEventListener("abort", function () { if (!fetchPending.delete(id)) return; try { MeridianPhone.cancelFetch(id); } catch (e) {} resolve("ERR cancelled"); }); try { MeridianPhone[method].apply(MeridianPhone, [id].concat(args)); } catch (e) { fetchPending.delete(id); resolve("ERR " + (e.message || e)); } }); }
+/* Chat's Stop: every page being fetched, and a picture being made for the turn */
+function cancelPageFetches() { fetchGeneration++; MeridianEngines.stop("chat-media"); try { MeridianPhone.cancelFetches(); } catch (e) {} fetchPending.forEach(function (p) { p.resolve("ERR cancelled"); }); fetchPending.clear(); }
 function webGet(url, h, v, allowedOrigin) { const off = window.MeridianOffline ? MeridianOffline(url) : ""; if (off) return Promise.resolve("ERR " + off); return bridgeFetch("webGetAsync", [url, h || "", v || "", allowedOrigin || ""]); }
 function stripHtml(h) { return String(h || "").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim(); }
 function parseDdgLite(h) {
@@ -134,10 +136,11 @@ async function webSearch(q) {
   }
   return last;
 }
+/* Chat's reader for research.read (meridian-research.js): cancellable, off the page's thread, 4000 characters a page */
+MeridianResearch.via(function (url, signal) { return bridgeFetch("meshReadPageAsync", [url], signal).then(function (t) { return MeridianResearch.asText(url, t); }); });
 async function readPage(url) {
-  let t = ""; try { t = String(await bridgeFetch("meshReadPageAsync", [url]) || ""); } catch (e) { t = ""; }
-  if (/^(That page|The page was empty)/.test(t)) return "";
-  return t.replace(/\s+/g, " ").slice(0, 2200);
+  const r = await MeridianEngines.ask("research", "read", { url: url, chars: 2200 }, { from: "chat-web" });
+  return r.output ? r.output.text.replace(/\s+/g, " ") : "";
 }
 /* the words of a message that carry its meaning (filler and stop words out), for a web search */
 function webKeywords(text) {

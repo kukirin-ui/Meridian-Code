@@ -1301,12 +1301,12 @@
       .concat(last ? [last.signature] : []).concat(t.project.revision ? [t.project.revision] : []).concat(extra ? [extra] : []).join(" ");
     var q2 = mask(terms); if (q2 === null) return Promise.resolve({ ok: false, why: "No sanitizer: nothing is sent to Core.", cards: [] });
     /* room "small": the Fixer's model gets the text (fix below), and it is a small one */
-    return W.MeridianEngines.ask("knowledge", "find", { q: q2.slice(0, 600), task: true, room: "small", app: "parallel", proven: last ? { error: { text: str(mask(last.out)).slice(-1500), signature: str(mask(last.signature)) }, max: 2 } : null }, { from: "android-lab" }).then(function (r) {
+    return W.MeridianEngines.ask("knowledge", "find", { q: q2.slice(0, 600), task: true, room: "small", app: "parallel", career: 3, proven: last ? { error: { text: str(mask(last.out)).slice(-1500), signature: str(mask(last.signature)) }, max: 2 } : null }, { from: "android-lab" }).then(function (r) {
       if (!r.output) return { ok: false, why: "The library gave no answer: " + r.why + ".", cards: [] };
       var rows = r.output.cards.map(function (x) { return { id: str(x.id).slice(0, 80), title: str(mask(x.title)).slice(0, 160), trust: str(x.status || x.from), from: x.from }; });
       rows.sort(function (a, b) { return (STANDING[b.trust] || 0) - (STANDING[a.trust] || 0); });
       var tt = getTask(id); if (tt) {
-        tt.cards = rows.map(function (x) { return { id: x.id, trust: x.trust }; }); tt.known = str(mask(r.output.text));
+        tt.cards = rows.map(function (x) { return { id: x.id, trust: x.trust, from: x.from }; }); tt.known = str(mask(r.output.text));
         event(tt, "knowledge", rows.length + " card(s) from the library" + (rows[0] ? ", best: " + rows[0].trust : "") + "."); put(tt);
       }
       return { ok: true, cards: rows, note: "The library's cards with their own status, strongest first. A card is a recipe to adapt, not a proof for these files." };
@@ -1323,6 +1323,8 @@
       t.diffs.forEach(function (d) { if (d.cards) d.cards = d.cards.filter(function (x) { return x !== c; }); });
     });
     if (ids.length) event(t, "knowledge", ids.length + " card(s) credited with this build.");
+    /* and the model that wrote the change: the route its answer came with, told once */
+    t.diffs.forEach(function (d) { if (d.status !== "APPLIED" || !d.route) return; W.MeridianEngines.ask("models", "outcome", { route: d.route, pass: true, evidence: "Android Lab: the build passed twice with its change (Repro problem " + problem + ")" }, { from: "android-lab" }); d.route = null; });
   }
 
   /* ---------------------------------------------------------------- 10. the Fixer (Parallel's MeridianDiag.fixCase) */
@@ -1347,6 +1349,8 @@
       + "Constraints: " + helpers.map(function (h) { return h.limits; }).join(" ") ).slice(0, 1400));
     /* what the library said when the owner asked it (Ask the library), whole: a card's id alone tells a model nothing */
     var given = t.known ? t.cards.map(function (c) { return c.id; }).filter(Boolean) : [];
+    /* a build that passes credits the recipes in the prompt; a competency is guidance, one build does not judge it */
+    var credit = t.known ? t.cards.filter(function (c) { return c.id && c.from !== "career"; }).map(function (c) { return c.id; }) : [];
     if (goal && given.length) goal += "\nWhat the family's library knows about it (adapt, do not copy):\n" + t.known;
     var caseObj = { lang: FENCE[main] || main, files: files.map(function (f) { return { path: f.path, broken: f.text }; }), error: { text: errText, tool: failure ? "build" : "android-lab-check" }, goal: goal };
     event(t, "fix", "Fixer asked (" + (FENCE[main] || main) + ", " + files.length + " file(s), editable " + t.scope.length + ").");
@@ -1356,7 +1360,7 @@
       var changes = res.files.filter(function (f) { return f && pathOk(f.path); }).map(function (f) { return { path: f.path, text: str(f.text) }; });
       var r = propose(id, changes, "fixer" + (res.model ? ":" + str(res.model).slice(0, 30) : ""), res.note || res.cause || "");
       var tt = r.ok && given.length ? getTask(id) : null;
-      if (tt) { tt.diffs.forEach(function (d) { if (d.id === r.diff.id) d.cards = given; }); put(tt); }
+      if (tt) { tt.diffs.forEach(function (d) { if (d.id !== r.diff.id) return; d.cards = credit; d.used = given; d.route = res.route || null; }); put(tt); }
       if (!r.ok && r.code === "NO_CHANGE") return { ok: false, why: "The Fixer changed nothing" + (res.note ? ": " + str(mask(res.note)).slice(0, 200) : "") + ".", code: "NO_CHANGE" };
       return r;
     }, function (e) { return { ok: false, why: "The Fixer failed: " + str(e && e.message || e).slice(0, 200), code: "FIXER_ERROR" }; });
@@ -1563,9 +1567,25 @@
     var pending = t.diffs.filter(function (d) { return d.status === "GENERATED" || d.status === "REVIEWED"; });
     pending.forEach(function (d) { h += "<div class=\"mal-ae-diff\"><p>Diff " + esc(d.fp) + " from " + esc(d.source) + " · " + esc(d.status) + (d.scope.broad ? " · broad: " + esc(d.scope.sensitive.join("; ")) : "") + "</p><pre>" + esc(d.patch.slice(0, 6000)) + "</pre>" + (d.status === "GENERATED" ? btn("ae-approve", d.id, d.scope.broad ? "Approve (broad)" : "Approve") + " " + btn("ae-reject", d.id, "Reject") : btn("ae-apply", d.id, "Apply to the Lab's copy")) + "</div>"; });
     var last = pane.last;
-    if (last) h += "<pre class=\"mal-ae-out\">" + esc(typeof last === "string" ? last : JSON.stringify(last, null, 1).slice(0, 8000)) + "</pre>";
+    if (last) h += "<pre class=\"mal-ae-out\">" + esc(words(last)) + "</pre>";
     var lr = t.runs.slice(-1)[0]; if (lr) h += "<p class=\"mal-k\">Last run: " + esc(lr.kind + " " + lr.status + (lr.problem ? " · Repro " + lr.problem : "") + " · " + (lr.why || "")) + "</p>";
     return h;
+  }
+  /* a result in words: findings, cards, steps and runs one line each; anything else by its fields */
+  function words(v) {
+    function one(x) {
+      if (x == null || typeof x !== "object") return str(x);
+      if (x.rule && x.msg) return (x.level || "") + " " + (x.file || "") + (x.line ? ":" + x.line : "") + " " + x.msg;
+      if (x.title && x.trust) return x.title + " [" + x.trust + "]";
+      if (x.cmd) return (x.level ? x.level + ": " : "") + x.cmd;
+      if (x.what && x.reason) return (x.path ? x.path + ": " : "") + x.what + ", left out: " + x.reason;
+      if (x.kind && x.status) return x.kind + ": " + x.status + (x.why ? ". " + x.why : "") + (x.errors || []).slice(0, 8).map(function (e) { return "\n  " + (e.file ? e.file + ":" + e.line + " " : "") + (e.msg || str(e)); }).join("") + (x.out ? "\n" + str(x.out).slice(-3000) : "");
+      return Object.keys(x).map(function (k) { var y = x[k]; return y == null || y === "" || typeof y === "function" ? "" : k + ": " + (Array.isArray(y) ? y.length ? y.map(function (z) { return typeof z === "object" ? one(z) : str(z); }).join("; ") : "none" : typeof y === "object" ? one(y).replace(/\n/g, "; ") : str(y)); }).filter(Boolean).join("\n");
+    }
+    var out = typeof v === "string" ? v : Array.isArray(v) ? v.map(one).join("\n")
+      : v.files && v.cross ? v.status + ": " + v.errors + " error(s), " + v.warnings + " warning(s) in " + v.files.length + " file(s)\n" + [].concat.apply([], v.files.map(function (f) { return f.findings; })).concat(v.cross).map(one).join("\n")
+      : v.steps && v.skipped ? v.steps.map(one).concat(v.skipped.map(one)).join("\n") : one(v);
+    return out.slice(0, 8000);
   }
   function act(a, arg, root) {
     var t = pane.task;
@@ -1597,7 +1617,7 @@
       check: checkTask, propose: propose, approve: approve, reject: reject, apply: applyDiff, rollback: rollback, edit: edit, toWorkspace: toWorkspace,
       knowledge: knowledge, fix: fix, build: build, verify: verifyBuild, regression: regression, device: importDevice, loop: loop, stop: stop, ladder: function (id) { var t = getTask(id); return t ? ladderOf(t) : null; },
       evidence: evidence, card: card },
-    ui: { html: html, act: act, state: function () { return clone(pane); } },
+    ui: { html: html, act: act, words: words, state: function () { return clone(pane); } },
     sha256: sha256
   };
   /* registration: the check-in (meridian-mind.js) tells Core which modules this page carries */

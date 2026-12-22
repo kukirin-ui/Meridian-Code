@@ -935,6 +935,8 @@
   function sendTo(text, to) {
     var Rt = W.MeridianDoor, g = Rt.go(to, text), N = Rt.ROUTES[to].name;
     say(!g.ok ? g.why : g.fills ? "Sent to " + N + ": it is filled in there, check it and start it." : "Opened " + N + ". It has no box for a typed request yet: pick what to do there.", [], { aside: true });
+    /* where Labs is on this page, the case is opened and read at once (lab.case): what was found and the next step, nothing built or changed */
+    if (to === "lab" && W.MeridianEngines.has("lab", "case")) W.MeridianEngines.ask("lab", "case", { text: text }, { from: "aurora" }).then(function (r) { var o = r.output; if (o) say("I opened a case for it in Android Lab. " + (o.findings.length ? "Found: " + o.findings.slice(0, 2).map(function (f) { return f.text + " (" + f.from + ")"; }).join("; ") + ". " : "") + o.done + " Next: " + o.next.text, [], { aside: true }); });
   }
   function elsewhere(text, not, chatToo) {
     var Rt = W.MeridianDoor;

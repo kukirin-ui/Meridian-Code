@@ -89,12 +89,14 @@ is stale or a station named here is missing or not built. Proof on the phone com
 - **Diagrams of facts**: Draws a diagram of facts a station already has, in ten layouts; a missing fact stays missing. (`media/diagram`)
 - **Score card**: A finished run's own numbers as a picture in the Meridian theme, to share. (`media/score-card`)
 - **Media scene cards**: A scene that passes the picture check is kept as a learned card, and the next task like it gets it as a worked example; a failed scene is not kept. (`media/stage`, `media/render`)
+- **A picture for any app**: Chat and Aurora ask Media for a picture, an icon, an animation, a sound or a card and get it back with what was really checked; when no model could make it, that is said and no stand-in is shown. (`media/stage`, `agent/turn`)
 
 ## Labs
 
 - **Build the apps on this phone**: Labs › Android installs the build kit from Termux's own packages (no Debian, no NDK; only android.jar from Google, after its licence), builds the five apps, checks every native library for Android's 16 KB pages, and backs the kit up to Download. sh tools/check/phone-test.sh runs every check, page test and Gradle test in Termux. (`lab/lab`, `kernel/rust`, `lang/translate`, `phone/elevation`)
 - **Test Android on this phone**: One place to test Android itself: HALs, drivers, the kernel, device trees, SELinux and init. (`lab/lab`, `lab/android`)
 - **Lab sessions**: Each session keeps its own jobs, runs, evidence and timeline, and cancels only its own work. (`lab/android`)
+- **One answer for an Android problem**: Labs › Engineer › Look into it: from a description, a log, files or a link it opens a case, runs the checks it has, says for each finding whether it was measured, given, inferred or from the library, and names the next safe step. Nothing is built or changed. (`lab/lab`, `lab/android`)
 - **What the library knows about an Android case**: Android Lab shows the library's cards for a case or a task, gives them to the Fixer with the files, and credits them when the repaired build passes twice. (`lab/android`, `library/pack`)
 - **Android parts generator**: Writes, repairs and builds Android parts the way real phones are built (a HAL stack and more), with practice cases that carry faults. (`lab/lab`)
 - **Virtual Android on GitHub**: Boots and tests a virtual Android phone, and builds the Android kernel for this phone's branch, on a GitHub runner. (`lab/labs-runner`)
@@ -120,6 +122,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 - **Research Studio**: A web pane with the fetched parts in one place; the same page reader serves Chat and Parallel. (`fetch/studio`, `fetch/fetch-page`)
 - **Morning Radar**: Once a day reads public feeds about what Meridian is built on and shares each new item with every app. (`fetch/studio`)
 - **Learning from pages**: A card learned from the web is kept only with its answer word for word in its source and two independent sites. (`library/learn-gate`)
+- **Pages read once, also offline**: A page or PDF that an app read is kept on the phone as text with its source and date: the same page is not fetched again within an hour, and offline the kept copy answers and says so. A site's robots.txt and the internet switch are asked first. (`fetch/fetch-page`, `phone/net-switch`)
 
 ## Chat
 

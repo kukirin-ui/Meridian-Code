@@ -17,4 +17,6 @@ A scene is JSON. `render` paints it.
 - `openFile` reads an OBJ mesh (what Blender exports), a WAV, and an mp4 enough to know its length and whether it has a picture track and a sound track. It does not decode the movie's pictures. A Blender `.blend` file is refused, and the note says to export OBJ. A JPEG or PNG is named as a photograph for the page to read.
 - Flat operations also become one SVG, with no script. A solid stays in the PNG.
 
+The PNG is compressed here (runs of the left pixel and of the row above, fixed codes): a flat 2048 x 2048 picture is about 150 KB of base64 instead of 22 MB. `checkAgainst` says in `checked` what the task's words let it look at; an empty list means nothing was compared.
+
 An operation it does not know is skipped, and the note names it. A scene that names nothing is refused. Two calls with the same scene return the same PNG.

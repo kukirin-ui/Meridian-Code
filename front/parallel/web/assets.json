@@ -39,6 +39,7 @@
   "meridian-autofeed.js": "fixer/autofeed/web/meridian-autofeed.js",
   "meridian-labs-knowledge.js": "lab/lab/web/meridian-labs-knowledge.js",
   "meridian-labs.js": "lab/lab/web/meridian-labs.js",
+  "meridian-research.js": "fetch/fetch-page/web/meridian-research.js",
   "meridian-media.js": "media/stage/web/meridian-media.js",
   "meridian-render.js": "media/render/web/meridian-render.js",
   "meridian-diagram.js": "media/diagram/web/meridian-diagram.js",

@@ -18,7 +18,6 @@ agent/turn -> fixer/flow
 agent/turn -> library/card
 agent/turn -> library/learn-export
 agent/turn -> media/diagram
-agent/turn -> media/stage
 agent/turn -> phone/files
 agent/turn -> phone/net-switch
 care/maintenance -> core/work
@@ -152,7 +151,6 @@ media/stage -> fixer/audit
 media/stage -> fixer/code
 media/stage -> fixer/sandbox
 media/stage -> library/learn-gate
-media/stage -> library/pack
 peer/mesh -> core/work
 phone/elevation -> care/pulse
 phone/files -> phone/termux-jobs

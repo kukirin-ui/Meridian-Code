@@ -35,6 +35,7 @@
   "meridian-learn.js": "library/learn-gate/web/meridian-learn.js",
   "meridian-cards.js": "library/card-search/web/meridian-cards.js",
   "meridian-library.js": "library/search/web/meridian-library.js",
+  "meridian-research.js": "fetch/fetch-page/web/meridian-research.js",
   "meridian-router.js": "engine/router/web/meridian-router.js",
   "meridian-links.js": "front/shell/web/meridian-links.js",
   "meridian-adapters.js": "engine/adapter-manager/web/meridian-adapters.js",

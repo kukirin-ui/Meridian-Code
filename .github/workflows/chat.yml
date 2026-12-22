@@ -41,7 +41,6 @@ on:
       - 'fetch/download/**'
       - 'fetch/fetch-page/**'
       - 'fixer/audit/**'
-      - 'fixer/code/**'
       - 'fixer/error-facts/**'
       - 'fixer/evidence/**'
       - 'fixer/fingerprint/**'

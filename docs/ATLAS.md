@@ -294,7 +294,7 @@ NullCloud's work: fetch pages and files, read PDFs, and the studio that says, wr
 | `fetch/download` Download | NullCloud | built | NullCloud's web fetch: a public HTTPS page or PDF, redirects checked, public DNS addresses pinned per request, cleartext HTTP restricted to loopback by Android network security policy, DNS results checked and pinned per request, public cleartext HTTP refused, the internet switch obeyed, PDFs saved to the cache with a storage floor (NcNet). Moved from front/nullcloud unchanged. | `phone/net-switch` |
 | `fetch/fetch-page` Fetch page | NullCloud | built | Shared public HTTPS page reader and allowlisted search-service GET helper for Chat and Parallel. | `phone/net-switch` |
 | `fetch/pdf` Pdf | NullCloud | built | PDF text on the phone with Android's own PDF reader (NcPdf). Moved from front/nullcloud unchanged. | nothing |
-| `fetch/studio` Studio | NullCloud | built | NullCloud's Studio bridge (window.MeridianStudio: fetch, parts, the web pane) and the Morning Radar (NcStudio, NcRadar). Moved from front/nullcloud; the fetched bodies are fetch/cache's. | `fetch/download`, `fetch/cache`, `phone/net-switch` |
+| `fetch/studio` Studio | NullCloud | built | NullCloud's Studio bridge (window.MeridianStudio: fetch, parts, the web pane) and the Morning Radar (NcStudio, NcRadar). Moved from front/nullcloud; the fetched bodies are fetch/cache's. | `fetch/download`, `fetch/cache`, `fetch/pdf`, `phone/net-switch` |
 
 ### `cloud` (2)
 

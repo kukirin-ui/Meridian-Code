@@ -20,7 +20,7 @@
    access level), runs the follow-up tests a failure asked for, and compares with the last run of the same target, so a
    PASS that turns FAIL is marked as a regression and a FAIL that turns PASS as fixed.
    3.0.20 Core owns the results: every run goes to Core as an episode (slot "android", the results as evidence) and every
-   PASS or FAIL as an outcome of the "labs" learner, so all apps and Aurora read them from Core. The screen keeps a cache of
+   PASS or FAIL as an outcome (knowledge.outcome, labs:<test>), so all apps and Aurora read them from Core. The screen keeps a cache of
    the last 30 (logs cut to 4 KB) only to draw itself; it is never the store. Runs are also written in full to the sandbox:
    ~/.meridian/labs/<session>/runs/<run id>/report.json and report.md. Nothing here writes outside the sandbox, flashes,
    remounts or changes a setting; device commands only read. */
@@ -465,15 +465,15 @@
      cache is all there is, said in the run (core: false) */
   function toCore(run) {
     var M = W.MeridianMind; run.core = false;
-    if (!M || typeof M.episode !== "function") return;
-    try {
-      var rs = (run.results || run.items || []).map(function (x) { var r = x.r || x; return { id: x.id || (x.def && x.def.id) || r.id, status: r.status, evidence: r.evidence, detail: String(r.detail || r.summary || "").slice(0, 240) }; });
+    var rs = (run.results || run.items || []).map(function (x) { var r = x.r || x; return { id: x.id || (x.def && x.def.id) || r.id, status: r.status, evidence: r.evidence, detail: String(r.detail || r.summary || "").slice(0, 240) }; });
+    if (M && typeof M.episode === "function") try {
       var pass = rs.filter(function (x) { return x.status === "PASS"; }).length, fail = rs.filter(function (x) { return x.status === "FAIL"; }).length;
       var ep = M.episode({ slot: "android", prompt: "Labs test run on " + (run.target || "this phone") + " (" + rs.length + " tests)", reply: JSON.stringify(rs).slice(0, 12000), model: "labs",
         reward: fail === 0 && pass > 0 ? 1 : 0, evidence: "labs run " + run.id + ": " + pass + " PASS, " + fail + " FAIL" });
       run.core = !!(ep && ep.ok); if (ep && ep.id) run.coreId = ep.id;
-      if (typeof M.outcome === "function") rs.forEach(function (x) { if (x.status === "PASS" || x.status === "FAIL") M.outcome({ learner: "labs", action: String(x.id || "test"), ctx: String(run.target || "phone"), reward: x.status === "PASS" ? 1 : 0, evidence: String(x.evidence || "") }); });
     } catch (e) { run.core = false; }
+    /* each decided test, under this app's own name (Core refuses a name that an app gives itself) */
+    rs.forEach(function (x) { if (x.status === "PASS" || x.status === "FAIL") W.MeridianEngines.ask("knowledge", "outcome", { action: "labs:" + String(x.id || "test"), ctx: String(run.target || "phone"), reward: x.status === "PASS" ? 1 : 0, evidence: String(x.evidence || "") + " " + x.detail }, { from: "labs" }); });
   }
   function loadRuns() { try { return JSON.parse(W.localStorage.getItem(KEY) || "[]") || []; } catch (e) { return []; } }
   var RUNS = loadRuns();

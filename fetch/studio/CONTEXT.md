@@ -2,7 +2,7 @@
 
 NullCloud's Research Studio fetch bridge and Morning Radar.
 
-- Kind: service · state: built · after: fetch/download, fetch/cache, phone/net-switch
+- Kind: service · state: built · after: fetch/download, fetch/cache, fetch/pdf, phone/net-switch
 
 ## Files
 

@@ -9,6 +9,7 @@
  "after": [
   "fetch/download",
   "fetch/cache",
+  "fetch/pdf",
   "phone/net-switch"
  ],
  "runs": "on-demand",

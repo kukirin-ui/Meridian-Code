@@ -32,6 +32,7 @@ on:
       - 'engine/stop-port/**'
       - 'fetch/cache/**'
       - 'fetch/download/**'
+      - 'fetch/fetch-page/**'
       - 'fetch/pdf/**'
       - 'fetch/studio/**'
       - 'fixer/audit/**'

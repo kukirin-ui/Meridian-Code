@@ -80,12 +80,10 @@ const reds = new Uint8Array([200, 10, 10, 255, 200, 10, 10, 255]);
 ok(M.colourOf(reds, 1).join(",") === "200,10,10", "a photograph's average colour is read");
 ok(/Open photograph: 20x10, average colour 200,10,10/.test(M.photoLine({ w: 20, h: 10, avg: [200, 10, 10] })), "Ask is told about the open photograph");
 
-globalThis.SKILL_CARDS = { "G-17": { title: "Photo editing, compositing and photographic direction", body: "Match light direction when combining elements." } };
 const sk = M.skillFor("the composite must match the light");
-ok(sk && sk.id === "G-17" && /Match light/.test(sk.body), "a picture question picks the photo card", sk && sk.id);
+ok(sk && sk.id === "G-17" && /^Photo editing/.test(sk.title), "a picture question picks the photo card", sk && sk.id);
 ok(M.skillFor("red circle") === null, "a plain mark is not forced onto a graphics card");
 ok(M.skillFor("the sound should sit with the picture").id === "G-27", "sound, grade and captions use the video card, which already covers them");
-globalThis.SKILL_CARDS["G-36"] = { title: "Entering an unknown visual category", body: "Name what the medium is made of before inventing a method." };
 ok(M.skillFor("what is a hologram") === null && M.skillFor("what is a hologram", { unknown: true }).id === "G-36", "a question with no named card uses G-36");
 
 function solveTests() {
@@ -182,7 +180,7 @@ function solveTests() {
     });
   }).then(function (r) {
     ok(ran, "plain drawing code still runs");
-    return M.ask("the composite must match the light", { model: function (q, skill) { ok(skill && skill.id === "G-17" && /Match light/.test(skill.body), "the question is handed the photo card"); return { ok: true, text: "Match the light, and say that it is a composite." }; } });
+    return M.ask("the composite must match the light", { model: function (q, skill) { ok(skill && skill.id === "G-17", "the question is handed the photo card"); return { ok: true, text: "Match the light, and say that it is a composite." }; } });
   }).then(function (r) {
     ok(r.ok && r.answer.indexOf("Match the light") === 0 && r.skill.id === "G-17", "Ask returns the answer, not a picture");
     return M.solve("pdf", "x");

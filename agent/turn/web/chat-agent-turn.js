@@ -123,29 +123,6 @@ function mediaDrawAsk(text, hasImage) {
   if (changeVerb && hasImage && /\b(it|this|that)\b/.test(s)) return true;
   return false;
 }
-function mediaKind(text) {
-  const s = mediaFold(text);
-  if (/\b(3d|cube|kock)\b/.test(s) || /\bbox\b/.test(s)) return "scene3d";
-  if (/\b(svg|logo|graphic|grafik)\b/.test(s)) return "graphics";
-  if (/\b(\d{2,4}\s*hz|tone|beep|sine|sound|audio|zvuk)\b/.test(s)) return "audio";
-  if (/\b(video|movie|animat|film)\b/.test(s)) return "video";
-  return "image";
-}
-function mediaBytes(dataUrl) {
-  try {
-    const i = String(dataUrl).indexOf(",");
-    const raw = atob(String(dataUrl).slice(i + 1));
-    const u = new Uint8Array(raw.length);
-    for (let k = 0; k < raw.length; k++) u[k] = raw.charCodeAt(k) & 255;
-    return u;
-  } catch (e) { return new Uint8Array(0); }
-}
-function mediaName(name) {
-  const n = String(name || "photo.jpg");
-  if (/\.(png|jpe?g|webp|gif)$/i.test(n)) return n;
-  const dot = n.lastIndexOf(".");
-  return (dot > 0 ? n.slice(0, dot) : n) + ".jpg";
-}
 function mediaReport(r) {
   if (!r) return "Media did not finish.";
   const steps = (r.steps || []).map(function (step) { return step.name + ": " + step.note; }).join("\n");
@@ -161,32 +138,24 @@ function stampMedia(c) {
   last.media = pic;
   return true;
 }
+/* a picture sent with the message is opened, and a request to draw is made, by the Media engine (media.make) */
 async function chatMedia(text, images, names, drawing) {
-  const M = window.MeridianMedia;
   turnMedia = null;
-  if (!M) {
-    if (images.length || drawing) pendingFacts = (pendingFacts ? pendingFacts + "\n" : "") + "The media engine is not on this page, so the picture was not opened.";
-    return;
-  }
+  /* under this run id Stop in Chat stops the drawing too, its model job included (cancelPageFetches, fetch/fetch-page) */
+  const make = async function (q) { const r = await MeridianEngines.ask("media", "make", q, { from: "chat", run: "chat-media" }); return r.output || { verdict: "not-made", why: r.why }; };
   const lines = [];
-  if (typeof M.openFile === "function") {
-    for (let i = 0; i < images.length; i++) {
-      const name = names[i] || "photo.jpg";
-      const got = await M.openFile(mediaName(name), mediaBytes(images[i]), images[i]);
-      if (got && got.line) lines.push(got.line + "From " + name + ".");
-      else lines.push((got && got.why) ? got.why : "The picture was not opened.");
-    }
+  for (let i = 0; i < images.length; i++) {
+    const name = names[i] || "photo.jpg", got = await make({ file: { name: name, data: images[i] } });
+    lines.push(got.line ? got.line + "From " + name + "." : got.why || "The picture was not opened.");
   }
   if (lines.length) pendingFacts = (pendingFacts ? pendingFacts + "\n" : "") + lines.join("\n");
   if (!drawing) return;
-  const kind = mediaKind(text);
-  let drawn = typeof M.make === "function" ? M.make(kind, text) : { ok: false, why: "Media has no make." };
-  const known = drawn && drawn.ok && !/not drawn|Nothing was named/.test(drawn.note || "");
-  if (!known && typeof M.solve === "function" && !(drawn && !drawn.ok && /renderer \(meridian-render\.js\) is not/.test(drawn.why || ""))) drawn = await M.solve(kind, text);
+  const drawn = await make({ task: text });
   const report = mediaReport(drawn);
-  turnMedia = { png: drawn && drawn.png ? drawn.png : "", report: report };
+  /* a checked drawing without pixels (the model's SVG) is shown as itself */
+  turnMedia = { png: drawn.png || "", svg: drawn.png ? "" : drawn.svg || "", report: report };
   const brief = report.length > 2000 ? report.slice(0, 2000) + "…" : report;
-  pendingFacts = (pendingFacts ? pendingFacts + "\n\n" : "") + "Media already ran. Its picture and the full report are shown with your answer. Answer the user. Do not repeat the report.\n" + brief;
+  pendingFacts = (pendingFacts ? pendingFacts + "\n\n" : "") + "Media already ran" + (drawn.ok ? ". Its picture and the full report are shown with your answer" : " and made no picture; its report is shown with your answer") + ". Answer the user. Do not repeat the report.\n" + brief;
 }
 
 function contentBlocked(text){

@@ -752,6 +752,7 @@
    "depends": [
     "fetch/download",
     "fetch/cache",
+    "fetch/pdf",
     "phone/net-switch"
    ],
    "category": "network",
@@ -3223,6 +3224,10 @@
   [
    "fetch/studio",
    "fetch/cache"
+  ],
+  [
+   "fetch/studio",
+   "fetch/pdf"
   ],
   [
    "fetch/studio",

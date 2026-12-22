@@ -24,6 +24,9 @@ What this station must always and never do, and what checks each rule.
 4. A scene the renderer cannot paint as given goes back to the model once with the renderer's words; the second scene is used only when it paints cleanly, and the Repair step says which. The stage's own marks are painted by MeridianRender (no second encoder or painter).  
    Checked by: node tools/check/test_stations.js media/stage (mediatest.js: the repair round; the marks' pixels)
 
+5. media.make hands over only what was made: a checked result with its evidence and what was used, or not-made with the reason; bounded; Stop ends the model's job.  
+   Checked by: node tools/check/test_stations.js media/stage (makeasktest.js)
+
 ## Its own
 
 1. Model-backed Solve and Ask must expose Stop by capturing the Core job id and delegating cancellation to `MeridianJobs.cancel`; never create a Media-specific scheduler or cancellation registry.  

@@ -48,6 +48,9 @@ import com.meridian.port.Net;
  *                              size passes: no byte cap. The only stop is real capacity: free storage below RESERVE (the
  *                              same floor Core's Survival Mode uses). Answer: window.ncStudioGot(id, {status, url, type,
  *                              parts, chars, ms, error?}).
+ *   read(id, url)              one page or PDF for research.read (fetch/fetch-page): the reader's fetch (NcNet, NcPdf: its size
+ *                              limits, pinned addresses and the internet switch) without a stored body. Answer:
+ *                              window.__meridianResearchGot(id, {status, url, type, kind, html | text, pages, truncated, error?}).
  *   part(id, k)                part k of a fetched body ("" past the end).
  *   cancel(id)                 stop a fetch in flight: its connection is closed, so the request ends on the wire too.
  *   drop(id)                   delete one fetched body.
@@ -120,6 +123,35 @@ public final class NcStudio {
             cancelled.remove(id);
             try { o.put("ms", System.currentTimeMillis() - t0); } catch (Throwable ignored) { }
             call("ncStudioGot", id, o.toString());
+        }});
+    }
+
+    @JavascriptInterface
+    public void read(final String id, final String url) {
+        if (!meridian.fetch.cache.PartStore.validId(id)) return;
+        cancelled.remove(id);
+        pool.execute(new Runnable() { public void run() {
+            JSONObject o = new JSONObject();
+            try {
+                NcNet.Page p = NcNet.get(url, app, new NcNet.ConnectionObserver() {
+                    public void opened(HttpURLConnection c) { live.put(id, c); if (cancelled.contains(id)) c.disconnect(); }
+                    public void closed(HttpURLConnection c) { live.remove(id, c); }
+                    public boolean cancelled() { return cancelled.contains(id); }
+                });
+                o.put("status", p.status).put("url", p.url).put("type", p.type).put("truncated", p.truncated);
+                if (p.pdfFile != null) {
+                    try {
+                        NcPdf.Result r = NcPdf.extract(app, null, p.pdfFile);
+                        o.put("kind", "pdf").put("text", r.text).put("pages", r.pages).put("truncated", r.truncated || p.truncated);
+                        if (r.error != null) o.put("error", r.error);
+                    } finally { if (!p.pdfFile.delete()) Log.w("MeridianStudio", "a fetched PDF was not deleted"); }
+                } else o.put("kind", "html").put("html", p.body);
+            } catch (Throwable t) {
+                o = new JSONObject();
+                try { o.put("status", 0).put("error", cancelled.contains(id) ? "Stopped." : String.valueOf(t.getMessage())); } catch (Throwable ignored) { /* put refuses only a null name: https://developer.android.com/reference/org/json/JSONObject#put(java.lang.String,%20int) */ }
+            }
+            cancelled.remove(id);
+            call("__meridianResearchGot", id, o.toString());
         }});
     }
 
