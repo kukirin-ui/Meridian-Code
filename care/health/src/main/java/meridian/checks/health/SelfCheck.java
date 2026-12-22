@@ -87,6 +87,10 @@ public final class SelfCheck {
     public static final class Trip { public final boolean ok; public final long ms; public final String out;
         public Trip(boolean ok, long ms, String out) { this.ok = ok; this.ms = ms; this.out = out == null ? "" : out; } }
 
+    /** an engine's ask that gave no answer in its whole time (Core data "engines.down"), or that Self-Test found disconnected */
+    public static final class EngineDown { public final String ask, app, why; public final long at; public final int times;
+        public EngineDown(String ask, String app, String why, long at, int times) { this.ask = ask; this.app = app; this.why = why == null ? "" : why; this.at = at; this.times = times; } }
+
     /** what Core knows now; every list may be empty, every object null when it was not read */
     public static final class Facts {
         public long now;
@@ -103,6 +107,7 @@ public final class SelfCheck {
         public List<Err> errors = List.of(); public Map<String, Long> errorRepairedAt = Map.of();
         public List<AppState> roster = List.of();
         public List<Node> pulse = List.of();
+        public List<EngineDown> engines = List.of();
         public List<Port> ports = List.of();
         public Trip trip;
         public List<String> folders = List.of();
@@ -237,10 +242,29 @@ public final class SelfCheck {
                 String.join("; ", f.folders.subList(0, Math.min(5, f.folders.size()))) + (f.folders.size() > 5 ? "; ..." : "") + ". Nothing is moved or deleted without you.",
                 null, false, "Settings › Health › Folders"));
         /* the pulse, with its real repair; a repair already listed is not said twice */
+        out.addAll(engineFindings(f.engines, f.now));
         Set<String> said = new HashSet<>();
         for (Finding x : out) said.add(x.id);
         out.addAll(boardFindings(f.board, said));
         for (Node node : f.pulse) out.addAll(beatFindings(node, said));
+        return out;
+    }
+
+    static final long ENGINE_DAYS = 3 * DAY;
+
+    /** one finding for each ask that did not answer in the last days, however many apps saw it; from three times on it needs the owner */
+    public static List<Finding> engineFindings(List<EngineDown> down, long now) {
+        Map<String, List<EngineDown>> by = new java.util.TreeMap<>();
+        for (EngineDown d : down) if (d.ask.indexOf('.') > 0 && now - d.at <= ENGINE_DAYS) by.computeIfAbsent(d.ask, k -> new ArrayList<>()).add(d);
+        List<Finding> out = new ArrayList<>();
+        for (Map.Entry<String, List<EngineDown>> e : by.entrySet()) {
+            Set<String> apps = new java.util.TreeSet<>(); int times = 0; EngineDown last = e.getValue().get(0);
+            for (EngineDown d : e.getValue()) { apps.add(name(d.app)); times += Math.max(1, d.times); if (d.at > last.at) last = d; }
+            String engine = e.getKey().substring(0, e.getKey().indexOf('.')), nice = Character.toUpperCase(engine.charAt(0)) + engine.substring(1);
+            out.add(new Finding("engine:" + e.getKey(), times >= 3 ? 2 : 1, "The " + nice + " engine did not answer in " + String.join(" and ", apps) + ".",
+                "Asked for " + e.getKey() + ": " + last.why.replaceAll("[.\\s]+$", "") + (times > 1 ? " (" + times + " times)" : "") + ". This goes away by itself when it answers again.", null, false,
+                "Core \u203a System \u203a Self-Test, Quick: it asks every engine and names what is disconnected"));
+        }
         return out;
     }
 

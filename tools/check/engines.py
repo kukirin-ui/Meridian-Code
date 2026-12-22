@@ -28,6 +28,9 @@ ASK_ROW = re.compile(r'^\s*"([a-z]+)\.([a-z-]+)": \["([^"]+)", ".*", \d+\],?$', 
 ASK_CALL = re.compile(r'MeridianEngines\.(ask|answer|has)\(\s*"([^"]*)",\s*"([^"]*)"')
 CTX_CALL = re.compile(r'ctx\.(ask)\(\s*"([^"]*)",\s*"([^"]*)"')
 
+# Aurora's plan (voice/aurora meridian-plan.js) asks the engines by its table: each row "engine.ask": { what: ... } is one she asks
+PLAN_ROW = re.compile(r'^    "([a-z]+)\.([a-z-]+)": \{ what:', re.M)
+
 
 def stations():
     return sorted(os.path.relpath(os.path.dirname(p), ROOT).replace(os.sep, "/") for p in glob.glob(os.path.join(ROOT, "*", "*", "station.json")))
@@ -113,6 +116,10 @@ def collect():
             for op, cap in jsdeps.CAP_CALL.findall(text):
                 if op in ("need", "has") and cap in caps:
                     link(s, caps[cap])
+            if f.endswith("/meridian-plan.js"):
+                for e, a in PLAN_ROW.findall(text):
+                    if (e, a) in asks and of.get(s) != e:
+                        used.setdefault((e, a), set()).add(s)
             for op, e, a in ASK_CALL.findall(text) + CTX_CALL.findall(text):
                 if (e, a) not in asks:
                     errs.append("%s: MeridianEngines.%s(\"%s\", \"%s\") is not in ASKS (kernel/page)" % (f, op, e, a)); continue

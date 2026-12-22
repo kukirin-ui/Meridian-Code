@@ -160,15 +160,42 @@ public class CoreActivity extends Activity {
         String asked = i.getStringExtra("size");   /* the Termux line's quick or full; none: the owner picks here */
         setIntent(new Intent(this, CoreActivity.class));   /* asked once: turning the phone does not ask again */
         if (com.meridian.core.setup.SelfTestRun.running()) { android.widget.Toast.makeText(this, "Self-Test is already running.", android.widget.Toast.LENGTH_LONG).show(); return; }
+        selfTestDialog(asked, "", null);
+    }
+    /** answer: told once, true when the owner started the run */
+    private void selfTestDialog(String asked, String scope, java.util.function.Consumer<Boolean> answer) {
+        final boolean[] told = { false };
+        final java.util.function.Consumer<Boolean> say = yes -> { if (!told[0]) { told[0] = true; if (answer != null) answer.accept(yes); } };
         android.app.AlertDialog.Builder q = new android.app.AlertDialog.Builder(this)
             .setTitle("Run Self-Test?")
-            .setMessage("Core checks every app by itself (Quick about 5 min, Full about 30 min); keep the phone unlocked and do not touch it.")
-            .setNegativeButton("Not now", null);
-        if ("full".equalsIgnoreCase(asked)) q.setPositiveButton("Run Full", (d, w) -> selfTestStart(meridian.update.setup.SelfTest.Size.FULL));
-        else if ("quick".equalsIgnoreCase(asked)) q.setPositiveButton("Run Quick", (d, w) -> selfTestStart(meridian.update.setup.SelfTest.Size.QUICK));
-        else q.setNeutralButton("Full", (d, w) -> selfTestStart(meridian.update.setup.SelfTest.Size.FULL))
-              .setPositiveButton("Quick", (d, w) -> selfTestStart(meridian.update.setup.SelfTest.Size.QUICK));
+            .setMessage("Core checks every app by itself (Quick about 5 min, Full about 30 min); keep the phone unlocked and do not touch it."
+                + (scope.isEmpty() ? "" : "\n\nOnly these parts: " + scope + "."))
+            .setNegativeButton("Not now", null)
+            .setOnDismissListener(x -> say.accept(false));
+        if ("full".equalsIgnoreCase(asked)) q.setPositiveButton("Run Full", (d, w) -> say.accept(selfTestStart(meridian.update.setup.SelfTest.Size.FULL, scope)));
+        else if ("quick".equalsIgnoreCase(asked)) q.setPositiveButton("Run Quick", (d, w) -> say.accept(selfTestStart(meridian.update.setup.SelfTest.Size.QUICK, scope)));
+        else q.setNeutralButton("Full", (d, w) -> say.accept(selfTestStart(meridian.update.setup.SelfTest.Size.FULL, scope)))
+              .setPositiveButton("Quick", (d, w) -> say.accept(selfTestStart(meridian.update.setup.SelfTest.Size.QUICK, scope)));
         q.show();
+    }
+    /** another app of the family asked for a Self-Test (assurance.selftest, Core's data selftest/ask) and opened Core: the same
+     *  question as above, never a start by itself. The request counts once and only for two minutes. */
+    private void selfTestFromApp() {
+        final android.content.Context c = getApplicationContext();
+        try {
+            String raw = com.meridian.core.data.FamilyDataProvider.read(c, "selftest", "ask");
+            if (raw == null || raw.isEmpty()) return;
+            com.meridian.core.data.FamilyDataProvider.write(c, "selftest", "ask", "");
+            final JSONObject a = new JSONObject(raw); final String id = a.optString("id"), scope = a.optString("scope", "").trim();
+            if (Math.abs(System.currentTimeMillis() - a.optLong("at")) > 120_000) return;
+            if (com.meridian.core.setup.SelfTestRun.running()) { selfTestAnswer(c, id, false, "Self-Test is already running."); return; }
+            if (scope.length() > 120 || !meridian.update.setup.SelfTest.isValidScope(scope)) { selfTestAnswer(c, id, false, "Core has no Self-Test part of that name."); return; }
+            selfTestDialog(a.optString("size", "quick"), scope, yes -> selfTestAnswer(c, id, yes, yes ? "" : "You chose not to start it."));
+        } catch (Exception e) { Log.w("front.core", "an app's Self-Test request was not read", e); }
+    }
+    private static void selfTestAnswer(android.content.Context c, String id, boolean ok, String why) {
+        try { com.meridian.core.data.FamilyDataProvider.write(c, "selftest", "answer", new JSONObject().put("id", id).put("ok", ok).put("why", why).put("at", System.currentTimeMillis()).toString()); }
+        catch (Exception e) { Log.w("front.core", "the Self-Test answer was not written", e); }
     }
     private boolean selfTestStart(meridian.update.setup.SelfTest.Size size) { return selfTestStart(size, null); }
     private boolean selfTestStart(meridian.update.setup.SelfTest.Size size, String scope) {
@@ -249,6 +276,7 @@ public class CoreActivity extends Activity {
         if (notice != null) notice.shown(true);
         if (web != null) SystemBars.attach(this, web);
         queueMaintenance();   /* at most every 5 minutes, by its own rule */
+        selfTestFromApp();
         queueAuroraResume();   /* Core is in front: bring Aurora's ears back if she was listening before */
         com.meridian.port.TermuxInstall.resumed(this, true);   /* Android's waiting install screen opens again when it must */
     }

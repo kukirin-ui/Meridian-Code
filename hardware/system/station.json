@@ -1,21 +1,23 @@
 {
-  "station": 1,
-  "area": "hardware",
-  "id": "system",
-  "name": "System",
-  "kind": "service",
-  "state": "built",
-  "purpose": "Core's reading of the phone for the tlm.phone port: temperatures (Android's thermal service: CPU, GPU, battery), memory, network bytes. The one reader; apps read it from Core.",
-  "after": [
-    "hardware/bench",
-    "hardware/network",
-    "hardware/battery"
-  ],
-  "web_after": [
-    "kernel/page"
-  ],
-  "runs": "on-demand",
-  "every_min": 0,
-  "repair": "",
-  "manual": "Core's reading of the phone for the tlm.phone port: temperatures (Android's thermal service: CPU, GPU, battery), memory, network bytes. The one reader; apps read it from Core."
+ "station": 1,
+ "area": "hardware",
+ "id": "system",
+ "name": "System",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Core's reading of the phone for the tlm.phone port: temperatures (Android's thermal service: CPU, GPU, battery), memory, network bytes. The one reader; apps read it from Core.",
+ "after": [
+  "hardware/bench",
+  "hardware/network",
+  "hardware/battery"
+ ],
+ "web_after": [
+  "bus/ports",
+  "kernel/page",
+  "phone/net-switch"
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Core's reading of the phone for the tlm.phone port: temperatures (Android's thermal service: CPU, GPU, battery), memory, network bytes. The one reader; apps read it from Core."
 }

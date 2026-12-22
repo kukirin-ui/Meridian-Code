@@ -55,6 +55,7 @@ public final class Ops {
     static final Pattern APK = Pattern.compile("/(storage/emulated/0|sdcard|data/local/tmp)(/[A-Za-z0-9_.()@+ -]{1,128}){1,8}\\.apk");
     static final Pattern PACKAGE = Pattern.compile("[a-zA-Z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+");
     static final int MAX_READS = 32;
+    static final String CHAT = "com.meridian.chat";
     static final String PARALLEL = "com.meridian.parallel";
     static final String GAMING = "com.meridian.shell.gaming";
     static final String CORE = "com.meridian.core";

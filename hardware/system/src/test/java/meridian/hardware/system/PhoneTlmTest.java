@@ -37,6 +37,15 @@ public final class PhoneTlmTest {
             && j.contains("\"disk\":{\"dataTotal\":240000000,\"dataFree\":61000000,\"sharedTotal\":240000000,\"sharedFree\":60500000}")
             && j.contains("\"gpuBusy\":37.0") && !j.contains("\"props\"") && !j.contains("\"features\""));
     }
+    @Test public void thePhonesTemperatureIsItsSkinAndNeverTheCharger() {
+        java.util.Map<String, double[]> z = new java.util.LinkedHashMap<>();
+        assertTrue(PhoneTlm.heat(z) == -999);
+        z.put("usb_therm", new double[] { 58, 0 }); z.put("bcl", new double[] { 90, 6 }); z.put("AP", new double[] { 47.5, 0 }); z.put("GPU", new double[] { 44, 1 });
+        assertEquals(47.5, PhoneTlm.heat(z), 0.0001);
+        z.put("SKIN", new double[] { 36.2, 3 });
+        assertEquals(36.2, PhoneTlm.heat(z), 0.0001);
+        assertTrue(PhoneTlm.json(OUT, 1).contains("\"heat\":"));
+    }
     @Test public void samsungRamPlusSettingIsReadOnceByThePhoneTelemetryOwner() {
         /* RAM Plus counts only with valid swap readings (ed40c2cc): the enabled case carries SwapTotal/SwapFree */
         String withSwap = OUT.replace("MemAvailable:    4200000 kB\n", "MemAvailable:    4200000 kB\nSwapTotal:   8388608 kB\nSwapFree:   7000000 kB\n");

@@ -317,6 +317,42 @@
       "voice/aurora",
       "voice/speak"
      ]
+    },
+    {
+     "name": "Aurora leads work through several engines",
+     "what": "One request, typed or spoken, becomes up to six steps in different engines (read this page, then draw a diagram of it); she shows the steps first when they change something or take long, checks each one, stops when one fails, and says what was done, what was checked and what was not.",
+     "stations": [
+      "voice/aurora",
+      "kernel/page",
+      "front/steps"
+     ]
+    },
+    {
+     "name": "Ask how the phone is, or have something done on it",
+     "what": "Battery, temperature, memory, processor, graphics, network, storage and apps in plain words, with unreadable values said to be unreadable; and by your word: free memory, switch the internet, Wi-Fi, mobile data, airplane mode or battery saver, open an app or Android's settings.",
+     "stations": [
+      "hardware/system",
+      "phone/device-actions",
+      "hardware/task-killer",
+      "voice/aurora"
+     ]
+    },
+    {
+     "name": "Health in plain words, in every app",
+     "what": "What is late, off or failed and the one thing to do about it; an engine that did not answer is an entry in Health until it answers again.",
+     "stations": [
+      "care/health",
+      "care/maintenance",
+      "voice/aurora"
+     ]
+    },
+    {
+     "name": "Self-Test from every app, engines included",
+     "what": "Quick or Full can be started, followed and stopped from any app (Core asks you first), the result is told when it ends, and every engine is asked something real, so a disconnected one is found.",
+     "stations": [
+      "update/setup",
+      "voice/aurora"
+     ]
     }
    ]
   },

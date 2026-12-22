@@ -260,6 +260,15 @@ public final class SelfTest {
                 new Step("chat.open", "launch", "Chat opens", 0, CHAT).quick(),
                 new Step("chat.ask", "hook", "\"2+2\" is answered with 4 (Chat's local path, 8080)", 180_000, "chat", "chat.ask", "2+2|(^|[^0-9])4([^0-9]|$)").quick(),
                 new Step("chat.second", "hook", "one more fixed question gets its known short answer", 180_000, "chat", "chat.ask", "What is the capital of France? One word.|paris"))));
+        /* the engines through their asks (kernel/page MeridianEngines): each is asked something harmless and real, and the form of
+           its answer is checked, so an engine nobody is connected to is found here and not by the owner */
+        all.add(new Part("Engines", CHAT,
+            new Step("engines.list", "asks", "every ask of every engine is answered by at least one app's page", 0).quick(),
+            new Step("engines.open", "launch", "Chat opens", 0, CHAT).quick(),
+            ask("chat", "knowledge.find").quick(), ask("chat", "run.job").quick(), ask("chat", "models.choose").quick(), ask("chat", "phone.read").quick(), ask("chat", "assurance.health").quick(),
+            ask("chat", "knowledge.choose"), ask("chat", "models.state"), ask("chat", "phone.do"), ask("chat", "assurance.selftest"),
+            new Step("engines.parallel", "launch", "Parallel opens", 0, PARALLEL),
+            ask("parallel", "run.code"), ask("parallel", "repair.diagnose")));
         all.add(new Part("Fixer", PARALLEL,
             new Step("fixer.open", "launch", "Parallel opens", 0, PARALLEL).quick(),
             new Step("fixer.diagnose", "hook", "Diagnose writes its report for a fixed error", 90_000, "parallel", "fixer.diagnose", BROKEN).quick(),
@@ -305,6 +314,11 @@ public final class SelfTest {
             if (!q.isEmpty()) out.add(new Part(p.name, p.pkg, q.toArray(new Step[0])));
         }
         return out;
+    }
+
+    /** one engine asked something harmless on an app's page (update/setup meridian-selftest.js has what is asked and what a good answer is) */
+    private static Step ask(String app, String ask) {
+        return new Step("engines." + ask, "ask", "the " + ask.substring(0, ask.indexOf('.')) + " engine answers " + ask + " as it should", 70_000, app, "engine.ask", ask);
     }
 
     /** Canonical ordered lowercase names of every Part in the whole-family scenario. */
@@ -662,6 +676,11 @@ public final class SelfTest {
             }
             case "port": return port(Integer.parseInt(s.values[0]));
             case "bus": return bus();
+            case "asks": return asks();
+            case "ask": {
+                String[] v = hook(s.values[0], s.values[1], s.values[2], s.waitMs);
+                return v[0].equals("PASS") && v[1].contains(NOT_IN_BUILD) ? skipped(s.values[2] + " is not in this build") : v;
+            }
             case "hook": return hook(s.values[0], s.values[1], s.values.length > 2 ? s.values[2] : "", s.waitMs > 0 ? s.waitMs : HOOK_MS);
             case "embedSize": return embedSize(Integer.parseInt(s.values[0]));
             case "embedNear": return embedNear(Integer.parseInt(s.values[0]));
@@ -686,6 +705,36 @@ public final class SelfTest {
         String said = field(a.out, "SAID"), took = secs(num(field(a.out, "MS"), 0L));
         if ("1".equals(field(a.out, "BLOCKED"))) return blocked(said);
         return "1".equals(field(a.out, "OK")) ? ok("by the page's hook, not by touch (" + took + "): " + said) : fail("by the page's hook (" + took + "): " + said);
+    }
+
+    static final String NOT_IN_BUILD = "not in this build";
+    private static final Pattern HERE = Pattern.compile("here: ([a-z. -]*)\\| all: ([a-z. -]*)");
+
+    /** every installed app is opened and says which asks its page answers; an ask that no app answers is a disconnected engine */
+    private String[] asks() {
+        Set<String> all = new java.util.TreeSet<>(), here = new java.util.TreeSet<>(); List<String> bad = new ArrayList<>(), seen = new ArrayList<>(), absent = new ArrayList<>();
+        for (String[] app : APPS) {
+            if (stopWhy(null) != null) return stopped(stoppedReason);
+            if ("0".equals(field(d.core("installed", app[1]).out, "INSTALLED"))) { absent.add(app[0]); continue; }
+            afterSelfHome = false;
+            Answer open = d.op("app.launch", app[1]);
+            if (!open.ok()) { bad.add(app[0] + " did not open"); continue; }
+            if (pauseMs(2000)) return stopped(stoppedReason);
+            Answer a = d.hook(app[0], "engine.list", "", HOOK_MS);
+            Matcher m = HERE.matcher(field(a.out, "SAID"));
+            if (!a.ok() || !m.find()) { bad.add(app[0] + " did not say which engines it has"); continue; }
+            for (String x : m.group(1).trim().split("\\s+")) if (!x.isEmpty()) here.add(x);
+            for (String x : m.group(2).trim().split("\\s+")) if (!x.isEmpty()) all.add(x);
+            seen.add(app[0]);
+        }
+        home();
+        String more = absent.isEmpty() ? "" : "; not installed: " + String.join(", ", absent);
+        if (seen.isEmpty() && bad.isEmpty()) return skipped("no family app is installed besides Core" + more);
+        if (!bad.isEmpty()) return fail(String.join("; ", bad) + more + ". An app older than this Core has no such check yet: update the family and run again.");
+        all.removeAll(here);
+        if (all.isEmpty()) return ok(here.size() + " asks, each answered on a page of " + String.join(", ", seen) + more);
+        if (!absent.isEmpty()) return blocked("nobody here answers " + String.join(", ", all) + more + ". To unblock: install the missing app, then run again.");
+        return fail("disconnected, no app answers: " + String.join(", ", all));
     }
 
     /** Recovery: the app's saved state before, a force-stop (qa.stop), the app opened again, the bus answers, the state is back */
@@ -941,7 +990,7 @@ public final class SelfTest {
     /** clean-up steps: they run even when their part failed, was blocked or the run stopped, so nothing is left behind */
     static final Set<String> ALWAYS = new LinkedHashSet<>(Arrays.asList("projectRemove"));
     /** checks that stand alone: one blocked or failed does not skip the others of its part (each port, each embedding check) */
-    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "findExam", "inventory", "projectRemove", "recover"));
+    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "findExam", "inventory", "projectRemove", "recover", "asks", "ask"));
     static final Set<String> PAGE_STEPS = new LinkedHashSet<>(Arrays.asList("tap", "tapIf", "send", "answer", "wait"));
 
     /** a step's evidence, before anything else changes the screen: the dump, a screenshot, the app's log, then (after a
@@ -973,6 +1022,19 @@ public final class SelfTest {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^Result: (PASS|FAIL|BLOCKED|STOPPED)\\b").matcher(report == null ? "" : report);
         return m.find() ? m.group(1) : "";
     }
+
+    /** the result in one or two plain sentences, as Aurora says it: the verdict, the counts and what failed first */
+    public String words() {
+        int[] n = new int[Verdict.values().length]; List<String> bad = new ArrayList<>(), held = new ArrayList<>();
+        for (Result r : results) { n[r.verdict.ordinal()]++; if (r.verdict == Verdict.FAIL) bad.add(r.step); else if (r.verdict == Verdict.BLOCKED) held.add(r.step); }
+        boolean cut = n[Verdict.STOPPED.ordinal()] > 0;
+        StringBuilder b = new StringBuilder("Self-Test" + (size.isEmpty() ? "" : " " + size)).append(cut ? " was stopped: " : bad.isEmpty() && held.isEmpty() ? " passed: " : bad.isEmpty() ? " could not check everything: " : " found something: ");
+        b.append(n[0]).append(n[0] == 1 ? " check passed" : " checks passed").append(", ").append(n[1]).append(" failed, ").append(n[2]).append(" could not run.");
+        if (!bad.isEmpty()) b.append(" Failed: ").append(first(bad)).append('.');
+        else if (!held.isEmpty()) b.append(" Could not run: ").append(first(held)).append('.');
+        return b.toString();
+    }
+    private static String first(List<String> l) { return String.join(", ", l.subList(0, Math.min(4, l.size()))) + (l.size() > 4 ? " and " + (l.size() - 4) + " more" : ""); }
 
     public String report(String header) {
         Result stopAt = null;   /* STOPPED first, else the first FAIL, else the first BLOCKED */

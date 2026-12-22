@@ -1,3 +1,5 @@
+ask assurance.health
+ask assurance.selftest
 ask build.program
 ask build.project
 ask knowledge.choose
@@ -11,6 +13,8 @@ ask models.choose
 ask models.outcome
 ask models.serve
 ask models.state
+ask phone.do
+ask phone.read
 ask repair.diagnose
 ask repair.fix
 ask research.read
@@ -1335,12 +1339,16 @@ button parallel id=v16menu
 button parallel id=v16run
 button parallel id=wakeTermux
 button parallel id=wrapout
+capability Aurora and the front door: Ask how the phone is, or have something done on it
 capability Aurora and the front door: Aurora and Voice studio in Core
+capability Aurora and the front door: Aurora leads work through several engines
 capability Aurora and the front door: Cheapest first
 capability Aurora and the front door: Corrections
 capability Aurora and the front door: Errors and links
 capability Aurora and the front door: Filled in, never run
+capability Aurora and the front door: Health in plain words, in every app
 capability Aurora and the front door: Learns how you speak
+capability Aurora and the front door: Self-Test from every app, engines included
 capability Aurora and the front door: The front door
 capability Aurora and the front door: Voice on the phone
 capability Chat: Agent with tools
@@ -1789,6 +1797,7 @@ page chat MeridianEngines.carry
 page chat MeridianEngines.has
 page chat MeridianEngines.listen
 page chat MeridianEngines.stop
+page chat MeridianEngines.watch
 page chat MeridianExec.confirm
 page chat MeridianExec.confirmP
 page chat MeridianExec.op
@@ -1976,6 +1985,21 @@ page chat MeridianPage.need
 page chat MeridianPage.provide
 page chat MeridianPage.stub
 page chat MeridianPage.unstub
+page chat MeridianPlan._declared
+page chat MeridianPlan._forRoute
+page chat MeridianPlan._parts
+page chat MeridianPlan.check
+page chat MeridianPlan.direct
+page chat MeridianPlan.grammar
+page chat MeridianPlan.make
+page chat MeridianPlan.needsYes
+page chat MeridianPlan.offered
+page chat MeridianPlan.prompt
+page chat MeridianPlan.read
+page chat MeridianPlan.run
+page chat MeridianPlan.running
+page chat MeridianPlan.say
+page chat MeridianPlan.stop
 page chat MeridianPlatform.caps
 page chat MeridianPlatform.features
 page chat MeridianPlatform.on
@@ -2140,6 +2164,8 @@ page chat MeridianSecrets.mask
 page chat MeridianSecrets.scan
 page chat MeridianSecrets.secretName
 page chat MeridianSecrets.sed
+page chat MeridianSelfTest._follow
+page chat MeridianSelfTest.answered
 page chat MeridianShortcut.go
 page chat MeridianShortcut.names
 page chat MeridianShortcut.ready
@@ -2397,6 +2423,7 @@ page core MeridianEngines.carry
 page core MeridianEngines.has
 page core MeridianEngines.listen
 page core MeridianEngines.stop
+page core MeridianEngines.watch
 page core MeridianJobs.app
 page core MeridianJobs.available
 page core MeridianJobs.cancel
@@ -2431,6 +2458,21 @@ page core MeridianPage.need
 page core MeridianPage.provide
 page core MeridianPage.stub
 page core MeridianPage.unstub
+page core MeridianPlan._declared
+page core MeridianPlan._forRoute
+page core MeridianPlan._parts
+page core MeridianPlan.check
+page core MeridianPlan.direct
+page core MeridianPlan.grammar
+page core MeridianPlan.make
+page core MeridianPlan.needsYes
+page core MeridianPlan.offered
+page core MeridianPlan.prompt
+page core MeridianPlan.read
+page core MeridianPlan.run
+page core MeridianPlan.running
+page core MeridianPlan.say
+page core MeridianPlan.stop
 page core MeridianPulse.adapters
 page core MeridianPulse.advice
 page core MeridianPulse.brief
@@ -2470,6 +2512,8 @@ page core MeridianSecrets.mask
 page core MeridianSecrets.scan
 page core MeridianSecrets.secretName
 page core MeridianSecrets.sed
+page core MeridianSelfTest._follow
+page core MeridianSelfTest.answered
 page core MeridianShortcut.go
 page core MeridianShortcut.names
 page core MeridianShortcut.ready
@@ -2696,6 +2740,7 @@ page gaming MeridianEngines.carry
 page gaming MeridianEngines.has
 page gaming MeridianEngines.listen
 page gaming MeridianEngines.stop
+page gaming MeridianEngines.watch
 page gaming MeridianExec.confirm
 page gaming MeridianExec.confirmP
 page gaming MeridianExec.op
@@ -2774,6 +2819,21 @@ page gaming MeridianPage.need
 page gaming MeridianPage.provide
 page gaming MeridianPage.stub
 page gaming MeridianPage.unstub
+page gaming MeridianPlan._declared
+page gaming MeridianPlan._forRoute
+page gaming MeridianPlan._parts
+page gaming MeridianPlan.check
+page gaming MeridianPlan.direct
+page gaming MeridianPlan.grammar
+page gaming MeridianPlan.make
+page gaming MeridianPlan.needsYes
+page gaming MeridianPlan.offered
+page gaming MeridianPlan.prompt
+page gaming MeridianPlan.read
+page gaming MeridianPlan.run
+page gaming MeridianPlan.running
+page gaming MeridianPlan.say
+page gaming MeridianPlan.stop
 page gaming MeridianPlatform.caps
 page gaming MeridianPlatform.features
 page gaming MeridianPlatform.on
@@ -2838,6 +2898,8 @@ page gaming MeridianSecrets.mask
 page gaming MeridianSecrets.scan
 page gaming MeridianSecrets.secretName
 page gaming MeridianSecrets.sed
+page gaming MeridianSelfTest._follow
+page gaming MeridianSelfTest.answered
 page gaming MeridianShortcut.go
 page gaming MeridianShortcut.names
 page gaming MeridianShortcut.ready
@@ -2857,6 +2919,8 @@ page gaming MeridianSteps.runs
 page gaming MeridianSteps.stop
 page gaming MeridianSteps.text
 page gaming MeridianSteps.work
+page gaming MeridianStopApps.op
+page gaming MeridianStopApps.run
 page gaming MeridianSystemMap.asks
 page gaming MeridianSystemMap.engines
 page gaming MeridianSystemMap.open
@@ -3123,6 +3187,7 @@ page nullcloud MeridianEngines.carry
 page nullcloud MeridianEngines.has
 page nullcloud MeridianEngines.listen
 page nullcloud MeridianEngines.stop
+page nullcloud MeridianEngines.watch
 page nullcloud MeridianExec.confirm
 page nullcloud MeridianExec.confirmP
 page nullcloud MeridianExec.op
@@ -3265,6 +3330,21 @@ page nullcloud MeridianPage.need
 page nullcloud MeridianPage.provide
 page nullcloud MeridianPage.stub
 page nullcloud MeridianPage.unstub
+page nullcloud MeridianPlan._declared
+page nullcloud MeridianPlan._forRoute
+page nullcloud MeridianPlan._parts
+page nullcloud MeridianPlan.check
+page nullcloud MeridianPlan.direct
+page nullcloud MeridianPlan.grammar
+page nullcloud MeridianPlan.make
+page nullcloud MeridianPlan.needsYes
+page nullcloud MeridianPlan.offered
+page nullcloud MeridianPlan.prompt
+page nullcloud MeridianPlan.read
+page nullcloud MeridianPlan.run
+page nullcloud MeridianPlan.running
+page nullcloud MeridianPlan.say
+page nullcloud MeridianPlan.stop
 page nullcloud MeridianPort.banner
 page nullcloud MeridianPort.collect
 page nullcloud MeridianPort.exportNow
@@ -3343,6 +3423,8 @@ page nullcloud MeridianSecrets.mask
 page nullcloud MeridianSecrets.scan
 page nullcloud MeridianSecrets.secretName
 page nullcloud MeridianSecrets.sed
+page nullcloud MeridianSelfTest._follow
+page nullcloud MeridianSelfTest.answered
 page nullcloud MeridianShortcut.go
 page nullcloud MeridianShortcut.names
 page nullcloud MeridianShortcut.ready
@@ -3799,6 +3881,7 @@ page parallel MeridianEngines.carry
 page parallel MeridianEngines.has
 page parallel MeridianEngines.listen
 page parallel MeridianEngines.stop
+page parallel MeridianEngines.watch
 page parallel MeridianErrorFacts.isProjectPath
 page parallel MeridianErrorFacts.normalizeFileUrl
 page parallel MeridianErrorFacts.parseNodeStack
@@ -4030,6 +4113,21 @@ page parallel MeridianPage.need
 page parallel MeridianPage.provide
 page parallel MeridianPage.stub
 page parallel MeridianPage.unstub
+page parallel MeridianPlan._declared
+page parallel MeridianPlan._forRoute
+page parallel MeridianPlan._parts
+page parallel MeridianPlan.check
+page parallel MeridianPlan.direct
+page parallel MeridianPlan.grammar
+page parallel MeridianPlan.make
+page parallel MeridianPlan.needsYes
+page parallel MeridianPlan.offered
+page parallel MeridianPlan.prompt
+page parallel MeridianPlan.read
+page parallel MeridianPlan.run
+page parallel MeridianPlan.running
+page parallel MeridianPlan.say
+page parallel MeridianPlan.stop
 page parallel MeridianPlatform.caps
 page parallel MeridianPlatform.features
 page parallel MeridianPlatform.on
@@ -4232,6 +4330,8 @@ page parallel MeridianSecrets.mask
 page parallel MeridianSecrets.scan
 page parallel MeridianSecrets.secretName
 page parallel MeridianSecrets.sed
+page parallel MeridianSelfTest._follow
+page parallel MeridianSelfTest.answered
 page parallel MeridianShortcut.go
 page parallel MeridianShortcut.names
 page parallel MeridianShortcut.ready
@@ -4251,6 +4351,8 @@ page parallel MeridianSteps.runs
 page parallel MeridianSteps.stop
 page parallel MeridianSteps.text
 page parallel MeridianSteps.work
+page parallel MeridianStopApps.op
+page parallel MeridianStopApps.run
 page parallel MeridianStruct.abstract
 page parallel MeridianStruct.corpusStats
 page parallel MeridianStruct.mineTemplates
@@ -4404,4 +4506,6 @@ self-test media.open
 self-test nullcloud.open
 self-test nullcloud.read
 self-test recovery.gaming
+self-test run.code
+self-test run.job
 self-test setup.inventory

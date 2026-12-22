@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 
+import com.meridian.core.data.FamilyDataProvider;
 import com.meridian.core.elevation.Elevation;
 import com.meridian.core.elevation.ElevationResult;
 import com.meridian.core.ledger.CoreJournal;
@@ -45,6 +46,11 @@ import meridian.update.setup.SetupRecord;
  * - as one line of kind "selftest" in Core's journal, which the Deck's Flight recorder shows.
  * The report goes to files/selftest/report.txt and to Download/Meridian/selftest-<time>.txt.
  * Started from Core's own dialog only (CoreActivity, the Termux line in COMMANDS.md): an intent alone never taps.
+ * The other apps follow a run through Core's data, namespace "selftest" (assurance.selftest, meridian-selftest.js):
+ * - "state": this class writes it when a run starts, at every step, every BEAT_MS and at the end (words: the result as Aurora
+ *   says it); a "running" state older than a few beats means Core stopped in the middle
+ * - "stop": an app writes the run's startedAt there; this class stops that run, and no other
+ * - "ask", "answer": an app's request to start and the owner's answer in Core's dialog (CoreActivity)
  */
 public final class SelfTestRun {
     private SelfTestRun() { }
@@ -62,6 +68,46 @@ public final class SelfTestRun {
     static final String DOWNLOAD_PATTERN = "Download/Meridian/selftest-<time>.txt";
 
     public static boolean running() { return RUNNING.get(); }
+
+    static final String NS = "selftest";
+    static final long BEAT_MS = 5_000;
+    private static final int[] COUNT = new int[SelfTest.Verdict.values().length];
+    private static volatile int stepIndex = 0, stepTotal = 0;
+
+    /** the run as the apps read it; result and words only when it ended */
+    private static void tell(Context c, boolean on, String result, String words, String downloadPath) {
+        try {
+            SelfTest.Size sz = currentSize;
+            JSONObject o = new JSONObject().put("running", on).put("startedAt", startedAt).put("size", sz == null ? "" : sz.name().toLowerCase(java.util.Locale.ROOT)).put("scope", currentScope)
+                .put("step", currentStep).put("index", stepIndex).put("total", stepTotal).put("result", result).put("words", words).put("downloadPath", downloadPath).put("at", System.currentTimeMillis());
+            synchronized (COUNT) { for (SelfTest.Verdict v : SelfTest.Verdict.values()) o.put(v.name().toLowerCase(java.util.Locale.ROOT), COUNT[v.ordinal()]); }
+            FamilyDataProvider.write(c, NS, "state", o.toString());
+        } catch (Exception e) { android.util.Log.w("selftest", "the run's state was not written", e); }
+    }
+    /** beats while the run goes on, and stops it when an app asks for that (Stop is felt at once: stop() interrupts the wait) */
+    private static Thread listener(final Context c, final long run) {
+        Thread t = new Thread(() -> {
+            long beat = System.currentTimeMillis();
+            while (RUNNING.get() && startedAt == run) {
+                try { Thread.sleep(500); } catch (InterruptedException e) { return; }
+                if (!RUNNING.get() || startedAt != run) return;
+                if (!STOP.get() && String.valueOf(run).equals(FamilyDataProvider.read(c, NS, "stop"))) stop(c);
+                if (System.currentTimeMillis() - beat >= BEAT_MS) { beat = System.currentTimeMillis(); tell(c, true, "", "", ""); }
+            }
+        }, "meridian-selftest-listen");
+        t.setDaemon(true); t.start();
+        return t;
+    }
+    /** an engine that did not answer its check is an entry in Health until it answers again (care/maintenance reads "engines.down") */
+    private static void engine(Context c, String step, SelfTest.Verdict v, String detail) {
+        if (!step.startsWith("engines.") || step.equals("engines.open") || step.equals("engines.parallel")) return;
+        String ask = step.equals("engines.list") ? "assurance.selftest" : step.substring("engines.".length()), key = "core:" + step;
+        try {
+            if (v == SelfTest.Verdict.PASS) FamilyDataProvider.write(c, "engines.down", key, "{}");
+            else if (v == SelfTest.Verdict.FAIL) FamilyDataProvider.write(c, "engines.down", key, new JSONObject().put("ask", ask).put("app", "core")
+                .put("why", "Self-Test: " + (detail.length() > 200 ? detail.substring(0, 200) : detail)).put("at", System.currentTimeMillis()).put("n", 1).toString());
+        } catch (Exception e) { android.util.Log.w("selftest", "the engine's record was not written", e); }
+    }
 
     /** request mid-step stop, interrupt any sleep immediately, and let SelfTest undo in-progress changes */
     public static boolean stop(Context context) {
@@ -87,7 +133,10 @@ public final class SelfTestRun {
         currentScope = actualScope;
         currentStep = "starting";
         startedAt = System.currentTimeMillis();
+        synchronized (COUNT) { java.util.Arrays.fill(COUNT, 0); }
+        stepIndex = 0; stepTotal = 0;
         notifyProgress(c, "Starting…", 0, 0);
+        tell(c, true, "", "", "");
         Thread t = new Thread(() -> {
             String[] why = new String[1];
             long lease = com.meridian.core.mem.CoreGovernor.acquire(c, "selftest:" + actual.name().toLowerCase(java.util.Locale.ROOT),
@@ -95,11 +144,13 @@ public final class SelfTestRun {
                 meridian.hardware.memoryguard.Governor.Need.of(128, 1), false, 0L, why);
             if (lease == 0L) {
                 android.util.Log.w("selftest", "Governor held back self-test: " + why[0]);
+                tell(c, false, "BLOCKED", "Self-Test did not start: Core's memory guard held it back" + (why[0] == null ? "." : ": " + why[0]), "");
                 currentSize = null; currentScope = ""; currentStep = ""; startedAt = 0L; worker = null; STOP.set(false); RUNNING.set(false); cancelNotify(c);
                 return;
             }
+            listener(c, startedAt);
             try { run(c, actual, actualScope); }
-            catch (Throwable e) { android.util.Log.w("selftest", "the run threw", e); }
+            catch (Throwable e) { android.util.Log.w("selftest", "the run threw", e); tell(c, false, "BLOCKED", "Self-Test broke off: " + e.getClass().getSimpleName() + ". What it recorded is in Core, System, Self-Test.", ""); }
             finally { com.meridian.core.mem.CoreGovernor.release(c, lease); currentSize = null; currentScope = ""; currentStep = ""; startedAt = 0L; worker = null; STOP.set(false); RUNNING.set(false); cancelNotify(c); }
         }, "meridian-selftest");
         worker = t;
@@ -159,11 +210,14 @@ public final class SelfTestRun {
         };
         SelfTest.Sink sink = new SelfTest.Sink() {
             @Override public void starting(long t, String step, int index, int total) {
-                currentStep = step;
+                currentStep = step; stepIndex = index; stepTotal = total;
+                tell(c, true, "", "", "");
                 notifyProgress(c, step, index, total);
             }
             public void step(long t, String step, SelfTest.Verdict v, String detail) {
                 rec.event(t, step, v.name(), detail);
+                synchronized (COUNT) { COUNT[v.ordinal()]++; }
+                engine(c, step, v, detail);
                 try { CoreJournal.write(c, "selftest", step, "", v.name(), detail, ""); } catch (Throwable ignored) { }
             }
             public void evidence(long t, String step, String what, String text) {
@@ -180,6 +234,7 @@ public final class SelfTestRun {
         SetupReporter.exportToDownloads(c, exportName, report);
         try (OutputStream o = new FileOutputStream(new File(dir, "export-path.txt"))) { o.write(("Download/Meridian/" + exportName).getBytes(StandardCharsets.UTF_8)); }
         catch (Exception ignored) { }
+        tell(c, false, overall, st.words(), "Download/Meridian/" + exportName);
     }
 
     /** structured state for Core's page bridge: whether a run is going, where the report is saved, and the last result */
@@ -223,7 +278,9 @@ public final class SelfTestRun {
                .put("interrupted", interrupted)
                .put("result", result)
                .put("reportAt", report.exists() ? report.lastModified() : 0L)
-               .put("summary", summary);
+               .put("summary", summary)
+               .put("step", isRunning ? currentStep : "").put("index", isRunning ? stepIndex : 0).put("total", isRunning ? stepTotal : 0);
+            if (!isRunning) { String told = FamilyDataProvider.read(c, NS, "state"); if (told != null && !told.isEmpty()) out.put("words", interrupted ? "" : new JSONObject(told).optString("words")); }
         } catch (Exception ignored) { }
         return out;
     }

@@ -122,7 +122,7 @@
     models: { ears: { title: "Her ears (speech to text)", ready: true, mb: 70 }, wake: { title: "Wake word", ready: true, mb: 4 }, voice: { title: "Her voice", ready: false, mb: 64 } } };
   function mockTlm() {
     var t = (Date.now() - mockT0) / 1000, w = function (a, b, p) { return Math.round((a + b * Math.sin(t / p)) * 10) / 10; };
-    return { at: Date.now(), zones: [], cpu: w(41, 4, 9), gpu: w(37, 3, 13), battery: w(31, 1, 30), status: 0, memTotal: 11534336, memAvail: Math.round(4300000 + 600000 * Math.sin(t / 17)),
+    return { at: Date.now(), zones: [], heat: w(35, 2, 11), cpu: w(41, 4, 9), gpu: w(37, 3, 13), battery: w(31, 1, 30), status: 0, memTotal: 11534336, memAvail: Math.round(4300000 + 600000 * Math.sin(t / 17)),
       swapTotal: 8388604, swapFree: 7000000, ramPlusMB: 8192, physicalAvailPct: 38, availPct: 59, physicalUsedPct: 62, memUsedPct: 41, ramPlusEnabled: true, batt: { level: 76, status: 3, health: 2 }, gpuBusy: Math.round(30 + 25 * Math.abs(Math.sin(t / 7))),
       disk: { dataTotal: 233000000, dataFree: 183000000 },
       clk: "C|/sys/devices/system/cpu/cpufreq/policy0|0 1 2 3 4 5|" + Math.round(1200000 + 800000 * Math.abs(Math.sin(t / 5))) + "|2750000|2750000|400000|512\nC|/sys/devices/system/cpu/cpufreq/policy6|6 7 8|" + Math.round(1500000 + 900000 * Math.abs(Math.sin(t / 8))) + "|3250000|3250000|600000|870\nC|/sys/devices/system/cpu/cpufreq/policy9|9|" + Math.round(2000000 + 1200000 * Math.abs(Math.sin(t / 11))) + "|3800000|3800000|700000|1024\n" };

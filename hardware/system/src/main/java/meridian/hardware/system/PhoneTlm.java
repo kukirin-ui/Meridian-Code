@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
  * tlm.phone: { at, zones:[{n,t,type}], cpu, gpu, battery, status, memTotal, memAvail, swapTotal, swapFree (kB),
  *              batt:{level,status,health}, net:{rxBytes,txBytes,rxPackets,txPackets}, load1 (the 1-minute load),
  *              stat:{total,idle} (jiffies from the first line of /proc/stat), clk (MClock rows), gpuBusy,
- *              disk:{dataTotal,dataFree,sharedTotal,sharedFree} (kB: /data holds the apps and Termux's home, the other is shared storage) }
+ *              heat (the phone's one temperature: heat() below), disk:{dataTotal,dataFree,sharedTotal,sharedFree} (kB: /data holds the apps and Termux's home, the other is shared storage) }
  * cpu is a temperature in °C, not a load. A percent (cpuPct) and byte rates (rx, tx) need two readings; core-telemetry.js
  * computes them. Only what changes is here. What does not (the device's names, the chip, the CPU's features) is the profile on prm.platform
  * (hardware/platform Platform), built once.
@@ -59,6 +59,27 @@ public final class PhoneTlm {
     private static final Pattern M = Pattern.compile("^(MemTotal|MemAvailable|SwapTotal|SwapFree):\\s+(\\d+)", Pattern.MULTILINE);
     private static final Pattern B = Pattern.compile("^  (level|status|health|temperature):\\s*(-?\\d+)", Pattern.MULTILINE);
 
+    private static final Pattern NOT_THE_PHONE = Pattern.compile("usb|charg|chg|pa_therm|bcl", Pattern.CASE_INSENSITIVE);
+    private static final java.util.Set<Integer> INSIDE = java.util.Set.of(0, 1, 2, 9, 10, 11, 13);
+
+    /**
+     * The phone's temperature, the one number every screen shows: its skin (type 3, what you feel and what Android itself uses
+     * for heat warnings); without a skin sensor the hottest of CPU, GPU, battery, NPU, TPU, display and chip. Never the USB port
+     * or the charger (they warm up while charging), nor the battery-limit values (BCL: volts, amps, percent, not degrees).
+     * Android's own type numbers: 0 CPU, 1 GPU, 2 battery, 3 skin, 9 NPU, 10 TPU, 11 display, 13 chip.
+     * -999 when no sensor of the kind answered.
+     */
+    static double heat(Map<String, double[]> zones) {
+        double skin = -999, inside = -999;
+        for (Map.Entry<String, double[]> e : zones.entrySet()) {
+            double t = e.getValue()[0]; int type = (int) e.getValue()[1];
+            if (t <= 0 || t >= 120) continue;
+            if (type == 3) skin = Math.max(skin, t);
+            else if (INSIDE.contains(type) && !NOT_THE_PHONE.matcher(e.getKey()).find()) inside = Math.max(inside, t);
+        }
+        return skin > -999 ? skin : inside;
+    }
+
     /** the tlm.phone value from the helper's output, or null when nothing was read. The last reading of a sensor wins. */
     public static String json(String out, long at) {
         Map<String, double[]> z = new LinkedHashMap<String, double[]>();
@@ -99,6 +120,8 @@ public final class PhoneTlm {
         if (cpu > -999) sb.append(",\"cpu\":").append(cpu);
         if (gpu > -999) sb.append(",\"gpu\":").append(gpu);
         if (bat > -999) sb.append(",\"battery\":").append(bat);
+        double heat = heat(z);
+        if (heat > -999) sb.append(",\"heat\":").append(heat);
         String ts = row(out, "TS|");
         if (ts != null && ts.matches("\\d+")) sb.append(",\"status\":").append(ts);
         String[][] names = { { "MemTotal", "memTotal" }, { "MemAvailable", "memAvail" }, { "SwapTotal", "swapTotal" }, { "SwapFree", "swapFree" } };

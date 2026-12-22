@@ -117,6 +117,7 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
     if (m === "selftest.stop") { stopCalled++; return JSON.stringify({ ok: true, stopped: true, running: false }); }
     return origCall(m, a);
   };
+  core.run("window.__stState.running = true;");
   core.ctx.MeridianAurora.hear("stop self-test", true);
   await tick();
   ok(stopCalled === 1, "Aurora 'stop self-test' calls MeridianCore.call('selftest.stop')", stopCalled);

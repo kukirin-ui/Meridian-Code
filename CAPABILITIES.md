@@ -50,6 +50,10 @@ is stale or a station named here is missing or not built. Proof on the phone com
 - **Corrections**: When you send a request somewhere else, the next one like it goes there too, in every app. (`voice/aurora`)
 - **Filled in, never run**: The receiving page is opened with your request filled in; nothing runs until you start it. (`voice/aurora`, `lab/lab`)
 - **Aurora and Voice studio in Core**: Aurora's conversational window and Voice studio open inside Meridian Core too, talking directly to Core through MeridianCore with no cross-app bus roundtrip. (`front/core`, `voice/aurora`, `voice/speak`)
+- **Aurora leads work through several engines**: One request, typed or spoken, becomes up to six steps in different engines (read this page, then draw a diagram of it); she shows the steps first when they change something or take long, checks each one, stops when one fails, and says what was done, what was checked and what was not. (`voice/aurora`, `kernel/page`, `front/steps`)
+- **Ask how the phone is, or have something done on it**: Battery, temperature, memory, processor, graphics, network, storage and apps in plain words, with unreadable values said to be unreadable; and by your word: free memory, switch the internet, Wi-Fi, mobile data, airplane mode or battery saver, open an app or Android's settings. (`hardware/system`, `phone/device-actions`, `hardware/task-killer`, `voice/aurora`)
+- **Health in plain words, in every app**: What is late, off or failed and the one thing to do about it; an engine that did not answer is an entry in Health until it answers again. (`care/health`, `care/maintenance`, `voice/aurora`)
+- **Self-Test from every app, engines included**: Quick or Full can be started, followed and stopped from any app (Core asks you first), the result is told when it ends, and every engine is asked something real, so a disconnected one is found. (`update/setup`, `voice/aurora`)
 
 ## Fixer
 

@@ -156,17 +156,7 @@
     try { if (!t && W.MeridianBus && MeridianBus.read) { var e2 = MeridianBus.read("tlm.phone"); t = e2 && e2.data; } } catch (e) { }
     try { if (!t && W.MeridianData && MeridianData.get) { var e3 = JSON.parse(MeridianData.get("port.tlm.phone", "v") || "null"); t = e3 && e3.data; } } catch (e) { }   /* Core's own page: no bus, the same port */
     if (!t) return null;
-    /* the phone's temperature is its skin (what you feel, and what Android itself uses for heat warnings); without a skin
-       sensor, the hottest of CPU, GPU, battery, NPU, TPU, display and chip. Never the USB port or the charger (they warm up
-       while charging), nor the battery-limit values (BCL: volts, amps, percent, not degrees). Android's types: 0 CPU 1 GPU
-       2 battery 3 skin 4 USB port 5 power amplifier 6-8 BCL 9 NPU 10 TPU 11 display 13 chip. */
-    var skin = 0, core = 0;
-    (t.zones || []).forEach(function (z) {
-      if (!z || !(z.t > 0) || z.t >= 120) return;
-      if (z.type === 3) skin = Math.max(skin, z.t);
-      else if ([0, 1, 2, 9, 10, 11, 13].indexOf(z.type) >= 0 && !/usb|charg|chg|pa_therm|bcl/i.test(z.n || "")) core = Math.max(core, z.t);
-    });
-    var temp = skin || core;
+    var temp = Number(t.heat) || 0;   /* the phone's one temperature, chosen in Core (hardware/system PhoneTlm.heat) */
     var ram = t.memTotal ? 1 - (t.memAvail || 0) / t.memTotal : null;
     return { temp: temp || null, ram: ram, avail: t.memAvail || 0, total: t.memTotal || 0, battery: t.battery == null ? null : t.battery, hot: temp >= 45, tight: ram != null && ram > 0.88, at: t.at || 0 };
   }

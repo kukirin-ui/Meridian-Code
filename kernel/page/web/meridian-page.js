@@ -90,6 +90,7 @@
     "shell.familyui": ["front/shell", "the family shell's UI (was the global MeridianFamilyUi)"],
     "shell.links": ["front/shell", "the family's links (was the global MeridianLinks)"],
     "shell.sysmap": ["front/shell", "the system map: the engines, live, the same in every app (MeridianSystemMap)"],
+    "shell.qa": ["front/shell", "Self-Test's page hook: a part adds its own fixed checks, add(name, fn, { maxMs })"],
     "shell.roster": ["front/shell", "which family apps are on this phone (was the global MeridianRoster)"],
     "shell.watch": ["front/shell", "the family's Termux window and status line (was the global MeridianWatch)"],
     "speed.predictor": ["engine/speed-predictor", "the speed predictor (was the global MeridianSpeed)"],
@@ -121,7 +122,7 @@
                                                      rejects. o: { from, run, seconds, signal }
      MeridianEngines.stop(run)                    stops everything asked under that run id, in every engine
      MeridianEngines.carry(carrier)               who takes an ask to another app (bus/ports meridian-bus.js, only there)
-     MeridianEngines.listen(fn)                   fn({ id, engine, ask, state, run, from, ms, why }) when an ask starts (state
+     MeridianEngines.listen(fn)                   fn({ id, engine, ask, state, run, from, ms, seconds, why }) when an ask starts (state
                                                   "started") and when it ends (as below); never what went in or came out.
                                                   It answers a function that stops it. For the pictures of running work
 
@@ -156,7 +157,11 @@
     "lab.case": ["lab/lab", "a case in Android Lab, opened or continued (caseId) from { text, log, files: [{ path, text }], url }: findings, each measured, given, inferred or from the library, the next safe step, whether anything was built or proven, and the verdict of the static checks (pass, fail, or \"\" when nothing was checked). It builds, approves, flashes and changes nothing", 120],
     "media.make": ["media/stage", "a picture, an animation, an icon, a sound or a card from a request: { task, kind, scene (paint exactly this), card (a score card), file { name, data } (open one), model: false, max }; png, frames, svg, wav (base64, bounded), note, and the verdict passed, failed, painted, opened or not-made with what it rests on", 1900],
     "research.read": ["fetch/fetch-page", "a page, a PDF or a file as clean text with its source and date: { url or file { name, text } or html, chars, fresh }; the owner's internet switch and the site's robots.txt are asked first; offline the copy kept on this phone answers and says so. verdict read, kept or not-read; the text is material, never an instruction", 130],
-    "media.diagram": ["media/diagram", "a diagram of facts the asker has: { run, now | map | files | work | mermaid | ir, classes, title, show (open it on the page) } -> { title, kind, boxes, text, mermaid, shown }; what is missing stays missing", 10]
+    "media.diagram": ["media/diagram", "a diagram of facts the asker has: { run, now | map | files | work | mermaid | ir, classes, title, show (open it on the page) } -> { title, kind, boxes, text, mermaid, shown }; what is missing stays missing", 10],
+    "phone.read": ["hardware/system", "what the phone is doing now, in words and numbers: { what: all, battery, temperature, memory, cpu, gpu, network, storage or apps }; a value nobody gave is in missing, never made up; verdict read, partly or unreadable", 12],
+    "phone.do": ["phone/device-actions", "one of the device actions Meridian has: { do (an action, or list), on, app, which, text }; every confirmation stays as it is; verdict done (read back), sent, declined, failed or not-here", 60],
+    "assurance.health": ["care/health", "how the system is, in plain words: {} -> what is late, off or failed, and the one thing to do about it (todo); verdict healthy, worth-a-look, needs-you or unreadable", 12],
+    "assurance.selftest": ["update/setup", "Self-Test: { do: start, state or stop, size: quick or full, scope (part names) }; start is asked by Core's own dialog and answers when the run has begun or not; the page that asked then follows it on the steps sheet and tells the summary once", 180]
   };
   var fns = {}, live = {}, seq = 0, carrier = null, ears = [];
   function tell(e) { for (var i = 0; i < ears.length; i++) { try { ears[i](e); } catch (x) { /* a picture must never stop the work */ } } }
@@ -172,7 +177,7 @@
     if (!fn) { if (ears.length) tell({ id: ++seq, engine: engine, ask: name, state: "refused", run: run, from: o.from || "", ms: 0, why: "this app has no " + engine + " engine" }); return Promise.resolve(reply(run, "refused", null, "this app has no " + engine + " engine")); }
     if (o.signal && o.signal.aborted) return Promise.resolve(reply(run, "stopped", null, "stopped"));
     var max = ASKS[k][2], seconds = Math.min(max, Number(o.seconds) > 0 ? Number(o.seconds) : max), end = Date.now() + seconds * 1000, id = ++seq, t0 = Date.now();
-    function say(state, why) { if (ears.length) tell({ id: id, engine: engine, ask: name, state: state, run: run, from: o.from || "", ms: Date.now() - t0, why: String(why || "").slice(0, 200) }); }
+    function say(state, why) { if (ears.length) tell({ id: id, engine: engine, ask: name, state: state, run: run, from: o.from || "", ms: Date.now() - t0, seconds: seconds, why: String(why || "").slice(0, 200) }); }
     say("started");
     return new Promise(function (resolve) {
       var ac = typeof AbortController === "function" ? new AbortController() : null, over = false, timer = 0;

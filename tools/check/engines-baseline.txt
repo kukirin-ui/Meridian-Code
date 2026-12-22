@@ -169,5 +169,4 @@ voice/aurora -> care/pulse
 voice/aurora -> care/survival
 voice/aurora -> fetch/download
 voice/aurora -> hardware/memory-guard
-voice/aurora -> library/pack
 voice/aurora -> media/diagram

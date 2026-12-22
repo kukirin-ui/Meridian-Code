@@ -145,6 +145,12 @@ public final class Maintenance {
             } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         f.pulse = nodes;
+        List<SelfCheck.EngineDown> down = new ArrayList<>();
+        for (String v : FamilyDataProvider.values(c, "engines.down")) try {
+            JSONObject d = new JSONObject(v);
+            down.add(new SelfCheck.EngineDown(d.optString("ask"), d.optString("app"), d.optString("why"), d.optLong("at"), d.optInt("n", 1)));
+        } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "an engine's record was not JSON", ignored); }
+        f.engines = down;
         try { com.meridian.core.pulse.CoreBoard.state(c, null, false); f.board = com.meridian.core.pulse.CoreBoard.facts(c); }
         catch (Throwable e) { android.util.Log.w("care.maintenance", "the Board was not read", e); }
         return f;
@@ -396,6 +402,15 @@ public final class Maintenance {
                 for (Map<String, Object> x : got) rows.add(new String[] { String.valueOf(x.get("event")), String.valueOf(x.get("decision")) });
                 o.put("repairs", new JSONObject(SelfCheck.repairScore(rows)));
             } catch (Throwable t) { android.util.Log.w("MeridianMaint", "repair score", t); }
+            /* each part's own pulse, for the ones that are off, failed or late (assurance.health, Aurora's answer about a part) */
+            JSONArray pulse = new JSONArray();
+            for (String env : FamilyDataProvider.values(c, "port.tlm.beat")) try {
+                JSONObject d = new JSONObject(env).optJSONObject("data"); Pulse.Beat b = d == null ? null : Pulse.parse(d.toString()); if (b == null) continue;
+                Pulse.State st = b.off ? Pulse.State.OFF : b.ok ? Pulse.State.OK : Pulse.State.FAILING; String say = SelfCheck.beatSay(st, b.note, b.err);
+                pulse.put(new JSONObject().put("id", b.id).put("state", st.name()).put("say", say == null ? "" : say)
+                    .put("beat", new JSONObject().put("at", b.at).put("ok", b.ok).put("note", b.note == null ? "" : b.note).put("err", b.err == null ? "" : b.err)));
+            } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "a pulse was not JSON", ignored); }
+            o.put("pulse", pulse);
             o.put("busy", busy).put("last", lastAll).put("ok", true).put("mode", m).put("suspended", sus).put("summary", SelfCheck.summary(need, worth))
                 .put("needYou", need).put("worthALook", worth).put("items", items).put("left", left).put("at", System.currentTimeMillis());
         } catch (Throwable t) { try { o.put("ok", false).put("why", String.valueOf(t.getMessage())); } catch (Exception ignored) { android.util.Log.w("care.maintenance", "a field was not written", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } }

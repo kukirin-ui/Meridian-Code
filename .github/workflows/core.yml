@@ -104,6 +104,7 @@ on:
       - 'media/render/**'
       - 'media/score-card/**'
       - 'peer/mesh/**'
+      - 'phone/device-actions/**'
       - 'phone/elevation/**'
       - 'phone/files/**'
       - 'phone/net-switch/**'

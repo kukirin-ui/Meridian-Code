@@ -512,7 +512,9 @@ final class Scripts {
         if ("tune.probe".equals(op) || "gpu.info".equals(op)) return true;
         if (op.startsWith("tune.")) return Ops.GAMING.equals(caller) || Ops.PARALLEL.equals(caller);
         if (op.startsWith("mode.")) return Ops.CORE.equals(caller);
-        if (op.startsWith("doctor.") || "apps.stop".equals(op) || "pm.install".equals(op)
+        /* Release RAM: Chat's Phone page and Free RAM before a model, Parallel's Doctor, Gaming; Core keeps what is never stopped */
+        if ("apps.stop".equals(op)) return Ops.CHAT.equals(caller) || Ops.PARALLEL.equals(caller) || Ops.GAMING.equals(caller);
+        if (op.startsWith("doctor.") || "pm.install".equals(op)
                 || "logs.collect".equals(op) || "vm.grant".equals(op) || "vm.revoke".equals(op)) return Ops.PARALLEL.equals(caller);
         if (op.startsWith("iso.") || op.startsWith("rec.") || op.startsWith("fp.")
                 || op.startsWith("app.") || op.startsWith("game.") || op.startsWith("gfx.") || op.startsWith("sf.")) return Ops.GAMING.equals(caller);

@@ -22,8 +22,22 @@ NullCloud (route-task in its inbox); Android Lab has no box for a typed request 
 says so. The owner starts it there. The thresholds are set from held-out sentences (tools/bench/router), not guessed (tune). Not engine/router (which
 picks a model server for a job) and not meridian-router.js (which picks knowledge cards).
 
+## The plan across the engines (meridian-plan.js)
+
+A request becomes a short list of asks (MeridianEngines, at most six), each with what it needs from an earlier step. The
+phone, Health and the model ports are planned from their own words, one engine's work from the front door's route, and a
+request joined with "and then" is cut at its joints. Only a joined request the rules do not cover goes to the model on
+Core's job "agent", held by a grammar that has nothing but the asks of this build, their inputs, links to earlier steps and
+the addresses, folders and ports that stand in the request. Every plan is checked before it runs; one that does not pass is
+refused whole. Work that changes the phone or files, or takes long, and every guessed route, is shown first and waits for
+the owner's yes ("Start it", or a spoken yes; "no" drops it); native confirmations stay where they are. The steps run under
+one run id on the shared work-steps sheet, Stop reaches the engine that works, a failed step stops the rest or takes its
+declared other way, and she says what was done, what was checked and what nothing checked. An engine that cannot be reached
+is named, with the way to its page. An ask whose input names this build does not declare is not planned: the request goes to
+the engine's page as before.
+
 ## Aurora-orchestrated Self-Test and live Board probe
 
-- `meridian-aurora.js` recognizes self-test / self-check requests (whole-family or scoped by part, Quick or Full), presents an explicit confirmation chip before calling `MeridianCore.start("selftest.start", ...)` behind `NativeConfirm` (`core.selftest`), and summarizes `selftest.state` verbatim without overriding deterministic PASS/FAIL/BLOCKED verdicts.
+- `meridian-aurora.js` recognizes self-test / self-check requests (whole-family or scoped by part, Quick or Full), presents an explicit confirmation chip, then asks `assurance.selftest` (update/setup), in every app: Core asks the owner in its own dialog before anything starts. She follows nothing herself: the event `meridian-selftest-done` brings Core's own words at the end, and a FAIL stays a FAIL. "Is everything okay" asks `assurance.health`.
 - `Auralis.java` calls `CoreBoard.poke(c, "voice/aurora")` on Aurora state transitions (`power`, `start`, `stop`, `resume`, `download`, `unmodel`) so `AuroraProbe` refreshes live.
 - Regression coverage: `voice/aurora/test/selftest_orchestration_test.js` and runtime receiver tests in `voice/aurora/test/doorsecuritytest.js`.

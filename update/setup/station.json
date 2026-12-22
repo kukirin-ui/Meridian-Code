@@ -19,6 +19,10 @@
   "core/secrets",
   "hardware/memory-guard"
  ],
+ "web_after": [
+  "kernel/clock",
+  "kernel/page"
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

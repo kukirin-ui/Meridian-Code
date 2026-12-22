@@ -1,6 +1,6 @@
 # Setup
 
-- Kind: service · state: built · after: voice/aurora, lang/translate, core/settings, core/work, bus/ports, care/pulse, update/release, phone/elevation, core/ledger, core/secrets, hardware/memory-guard
+- Kind: service · state: built · after: voice/aurora, lang/translate, core/settings, core/work, bus/ports, care/pulse, update/release, phone/elevation, core/ledger, core/secrets, hardware/memory-guard · web after: kernel/clock, kernel/page
 
 src/android: Update (window.MeridianUpdate), moved unchanged from the old shared Java.
 
@@ -43,3 +43,11 @@ moment (a port is down until Core starts it for a job). Read from the phone, nev
 ## Scoped Self-Test and Aurora orchestration
 
 `SelfTest` supports an optional comma/space-separated part `scope` (`scenario(Size, scope)`, `run(Size, scope, header)`, `isValidScope(scope)`, `partNames()`) while keeping `Quick` and `Full` whole-family runs backwards-compatible. Unknown scope tokens are rejected deterministically. The `Labs` part includes the `labs.selfcheck` hook calling Parallel's `MeridianAndroidLab.selfCheck()`. Aurora may plan scope and summarize `selftest.state`, while Core's `SelfTestRun` executes behind `NativeConfirm` (`core.selftest`) and deterministic checks decide PASS/FAIL/BLOCKED (never the model).
+
+## assurance.selftest and the engine checks (web/meridian-selftest.js)
+
+Self-Test can be started, followed and stopped from every app. From another app the request goes into Core's data
+("selftest"), Core opens and asks the owner in its own dialog; nothing starts without that. Core writes the run's state there
+at every step; the page that asked shows it on the steps sheet and tells the result once. The part Engines asks every engine
+something harmless and real: engines.list finds an ask no app answers, engines.<ask> checks the form of one answer. A new ask
+gets its question in PROBES and its step in SelfTest.scenario.

@@ -235,4 +235,18 @@ public class SelfCheckTest {
         for (SelfCheck.Finding f : got) if (f.id.endsWith(":mic")) { assertEquals(2, f.level); assertEquals("Only you can do this", f.where); }
         for (SelfCheck.Finding f : got) if (f.id.endsWith(":manual")) assertEquals("a failure is level 2", 2, f.level);
     }
+
+    @Test public void anEngineThatDoesNotAnswerIsAnEntryUntilItAnswersOrDaysPass() {
+        long now = 1_800_000_000_000L;
+        java.util.List<SelfCheck.EngineDown> down = List.of(new SelfCheck.EngineDown("knowledge.find", "chat", "no answer in 10 s", now - 1000, 1),
+            new SelfCheck.EngineDown("knowledge.find", "parallel", "no answer in 10 s", now - 5000, 2), new SelfCheck.EngineDown("run.job", "chat", "no answer in 9 s", now - 4 * SelfCheck.DAY, 9));
+        List<SelfCheck.Finding> got = SelfCheck.engineFindings(down, now);
+        assertEquals(1, got.size());
+        SelfCheck.Finding x = got.get(0);
+        assertEquals("engine:knowledge.find", x.id); assertEquals(2, x.level);
+        assertEquals("The Knowledge engine did not answer in Chat and Parallel.", x.title);
+        assertTrue(x.why, x.why.contains("no answer in 10 s (3 times)")); assertTrue(x.where, x.where.contains("Self-Test"));
+        SelfCheck.Facts f = new SelfCheck.Facts(); f.now = now; f.engines = down;
+        assertTrue(SelfCheck.look(f).stream().anyMatch(k -> k.id.equals("engine:knowledge.find")));
+    }
 }

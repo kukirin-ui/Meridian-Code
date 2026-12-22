@@ -79,6 +79,7 @@
 
   /* run a registered check here, without the bus (the app's own tests, a person trying it from the console) */
   function run(name, arg) { var c = Object.prototype.hasOwnProperty.call(checks, name) ? checks[name] : null; return c ? exec(c, typeof arg === "string" ? arg : "") : Promise.resolve({ ok: false, said: "refused: no check named " + name }); }
+  if (W.MeridianPage) W.MeridianPage.provide("shell.qa", function () { return W.MeridianQA; });
   W.MeridianQA = { add: add, scan: scan, handle: handle, run: run, names: function () { return Object.keys(checks).sort(); } };
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", start); else start();
 })();

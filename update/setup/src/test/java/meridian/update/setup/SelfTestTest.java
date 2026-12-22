@@ -202,7 +202,7 @@ public class SelfTestTest {
         @Override public SelfTest.Answer hook(String app, String check, String arg, long waitMs) {
             hooks.add(app + " " + check + (arg.isEmpty() ? "" : " " + arg));
             if (silent.contains(app)) { t += waitMs; return new SelfTest.Answer(1, "", "no answer on evr.qa"); }
-            String[] r = page.getOrDefault(app + "/" + check, new String[] { "1", "0", app + " " + check + " ok" });
+            String[] r = page.getOrDefault(app + "/" + check + (check.equals("engine.ask") ? " " + arg : ""), new String[] { "1", "0", check.equals("engine.list") ? (app.equals("parallel") ? "here: knowledge.find run.code | all: knowledge.find run.code phone.read" : "here: phone.read | all: knowledge.find run.code phone.read") : app + " " + check + " ok" });
             t += 400;
             return ok("OK=" + r[0] + "\nBLOCKED=" + r[1] + "\nSAID=" + r[2] + "\nMS=400\n");
         }
@@ -596,5 +596,22 @@ public class SelfTestTest {
         assertFalse("project.check must NOT run after mid-step Stop", f.core.contains("project.check"));
         assertFalse("subsequent Coder hook must NOT execute after mid-step Stop", f.hooks.stream().anyMatch(h -> h.startsWith("parallel coder")));
         assertFalse("nothing should be left behind after Stop cleanup: " + report, report.contains("LEFT BEHIND"));
+    }
+
+    @Test public void aDisconnectedEngineIsFoundAndTheOthersAreStillAsked() {
+        Family f = new Family();
+        f.page.put("parallel/engine.list", new String[] { "1", "0", "here: knowledge.find | all: knowledge.find run.code phone.read" });
+        f.page.put("chat/engine.ask knowledge.find", new String[] { "0", "0", "knowledge.find gave no answer in 10 s" });
+        f.page.put("parallel/engine.ask repair.diagnose", new String[] { "1", "0", "not in this build" });
+        SelfTest st = new SelfTest(f, new Kept(), null);
+        String report = st.run(SelfTest.Size.FULL, "engines", "");
+        assertTrue(report, verdictOf(st, "engines.list").startsWith("FAIL: disconnected, no app answers: run.code"));
+        assertTrue(verdictOf(st, "engines.knowledge.find").startsWith("FAIL: "));
+        assertTrue(verdictOf(st, "engines.run.job").startsWith("PASS"));
+        assertTrue(verdictOf(st, "engines.repair.diagnose").startsWith("SKIPPED"));
+        assertTrue(st.words(), st.words().contains(" found something: ") && st.words().contains("2 failed") && st.words().endsWith("Failed: engines.list, engines.knowledge.find."));
+        SelfTest fine = new SelfTest(new Family(), new Kept(), null);
+        fine.run(SelfTest.Size.QUICK, "engines", "");
+        assertTrue(fine.words(), fine.words().startsWith("Self-Test Quick (engines) passed: ") && verdictOf(fine, "engines.list").startsWith("PASS: 3 asks"));
     }
 }

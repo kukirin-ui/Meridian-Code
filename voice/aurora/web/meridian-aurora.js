@@ -675,6 +675,7 @@
     if (core()) { openSettings("health"); setTimeout(function () { var l = D.querySelector("#page .tw-find, #page .u-box") || D.getElementById("page"); if (l) spot(l); }, 400); say("Here: each item says what happened and what Repair does.", [C("Okay", close, true)]); }
     else { say("Health is in Core. Shall I open it?", [C("Open Core", function () { openApp("core"); }, true)]); }
   }
+  var offered = false;   /* a plan waits for your yes */
   var RX = {
     yes: /^(yes|yeah|yep|sure|ok|okay|go|let'?s go|please|of course)$/,
     guide: /^(guide me|show me( around)?|i don'?t know|no idea|help me|where do i start|start|lead me|teach me|continue( the tour)?|let'?s continue|give me a tour|tour)\b/,
@@ -724,7 +725,6 @@
   /* Aurora-orchestrated Self-Test (SELFTEST-HANDOFF #6): Aurora plans the scope and explains the result; Core's SelfTest
      runner executes behind NativeConfirm (core.selftest), and deterministic checks decide PASS/FAIL/BLOCKED (never the model). */
   var ST_PARTS = ["core", "ports", "embedding", "knowledge", "chat", "fixer", "coder", "labs", "media", "aurora", "nullcloud", "gaming", "recovery", "touch", "setup"];
-  var stCbSeq = 0;
   function selfTestIntent(raw) {
     var low = String(raw || "").toLowerCase().replace(/[.!?]+$/, "").trim();
     if (!low) return null;
@@ -741,68 +741,33 @@
     var scope = found.length ? found.join(",") : "";
     return { kind: isStatus ? "status" : "run", size: size, scope: scope };
   }
-  function readSelfTestState() {
-    if (!W.MeridianCore || typeof W.MeridianCore.call !== "function") return null;
-    try { return JSON.parse(W.MeridianCore.call("selftest.state", "{}") || "{}"); } catch (e) { return null; }
-  }
-  function summarizeSelfTest(st) {
-    if (!st) return "Self-Test state is only available inside Core.";
-    var sz = st.size === "full" ? "Full" : "Quick";
-    var sc = st.scope ? " (" + st.scope + ")" : "";
-    if (st.running) return "Self-Test (" + sz + sc + ") is currently RUNNING. Keep the phone unlocked and do not touch the screen.";
-    if (st.interrupted) return "Last Self-Test (" + sz + sc + ") was INTERRUPTED before finishing.";
-    if (st.result === "PASS" || st.result === "FAIL" || st.result === "BLOCKED" || st.result === "STOPPED") {
-      return "Last Self-Test verdict: " + st.result + " (" + sz + sc + ")." + (st.summary ? " " + String(st.summary).slice(0, 260) : "") + (st.downloadPath ? " Report: " + st.downloadPath : "");
-    }
-    return "Self-Test is IDLE — no completed run recorded yet.";
-  }
-  function stopSelfTest() {
-    if (!W.MeridianCore || typeof W.MeridianCore.call !== "function") {
-      say("Self-Test can only be stopped from Core (or its notification).");
-      return;
-    }
-    var r = {};
-    try { r = JSON.parse(W.MeridianCore.call("selftest.stop", "{}") || "{}"); } catch (e) { }
-    if (r && r.stopped) say("Stopping Self-Test now and undoing any in-progress test changes.", [C("Check status", reportSelfTest)]);
-    else say("No Self-Test is currently running.", [C("Run Quick Self-Test", function () { askSelfTest({ size: "quick", scope: "" }); })]);
-  }
-  function reportSelfTest() {
-    var st = readSelfTestState();
-    var chips = st && st.running
-      ? [C("Stop Self-Test", stopSelfTest, true), C("Check status", reportSelfTest)]
-      : (st ? [C("Run Quick Self-Test", function () { askSelfTest({ size: "quick", scope: "" }); })] : []);
-    say(summarizeSelfTest(st), chips);
-  }
+  /* Self-Test is the Assurance engine's (assurance.selftest, update/setup): Core's own dialog asks before it starts, its
+     checks decide, and what she says is their answer, word for word */
+  function selfTest(q) { return W.MeridianEngines.ask("assurance", "selftest", q, { from: "aurora" }).then(function (r) { return { v: r.verdict, text: r.output ? r.output.text : "Self-Test did not answer: " + r.why + "." }; }); }
+  function quickChip() { return C("Run Quick Self-Test", function () { askSelfTest({ size: "quick", scope: "" }); }); }
+  function runningChips() { return [C("Stop Self-Test", stopSelfTest, true), C("Check status", reportSelfTest)]; }
+  function stopSelfTest() { selfTest({ "do": "stop" }).then(function (r) { say(r.text, r.v === "stopping" ? [C("Check status", reportSelfTest)] : [quickChip()]); }); }
+  function reportSelfTest() { selfTest({ "do": "state" }).then(function (r) { say(r.text, r.v === "running" ? runningChips() : [quickChip()]); }); }
   function startSelfTest(plan) {
-    if (!W.MeridianCore || typeof W.MeridianCore.start !== "function") {
-      say("Self-Test runs from Core (behind Core's confirmation dialog). Open Core to start it.", [C("Open Core", function () { openApp("core"); }, true)]);
-      return;
-    }
-    var args = { size: plan.size === "full" ? "full" : "quick" };
-    if (plan.scope) args.scope = plan.scope;
-    var cb = "__m_au_st_" + (++stCbSeq);
-    W[cb] = function (raw) {
-      try { delete W[cb]; } catch (e) { W[cb] = null; }
-      var r = {};
-      try { r = JSON.parse(raw || "{}"); } catch (e2) { }
-      if (r && r.alreadyRunning) say("Self-Test is already running. Tap Stop Self-Test to abort and clean up.", [C("Stop Self-Test", stopSelfTest, true), C("Check status", reportSelfTest)]);
-      else if (r && r.ok && r.started) say("Self-Test (" + args.size + (args.scope ? ", " + args.scope : "") + ") started. Deterministic checks decide PASS/FAIL/BLOCKED; report saves to " + (r.downloadPath || "Download/Meridian/selftest-<time>.txt") + ".", [C("Stop Self-Test", stopSelfTest), C("Check status", reportSelfTest)]);
-      else say("Self-Test did not start: " + ((r && (r.why || r.err)) || "cancelled") + ".");
-    };
-    try { W.MeridianCore.start("selftest.start", JSON.stringify(args), cb); }
-    catch (e3) { try { delete W[cb]; } catch (e4) { } say("Could not start Self-Test: " + String(e3 && e3.message || e3)); }
+    say("Core asks you once more before it starts.", [], { quiet: true, stay: true, think: true });
+    selfTest({ "do": "start", size: plan.size, scope: plan.scope }).then(function (r) { say(r.text, r.v === "started" || r.v === "running" ? runningChips() : r.v === "declined" ? [] : [C("Open Core", function () { openApp("core"); }, true)]); });
   }
   function askSelfTest(plan) {
-    var label = (plan.size === "full" ? "Full" : "Quick") + (plan.scope ? " (" + plan.scope + ")" : " (whole family)");
-    if (!W.MeridianCore || typeof W.MeridianCore.start !== "function") {
-      say("Self-Test plan ready: " + label + ". Self-Test runs from Core behind Core's confirmation dialog.", [C("Open Core", function () { openApp("core"); }, true)]);
-      return;
-    }
-    say("Self-Test plan: " + label + ". Core's deterministic runner decides PASS/FAIL/BLOCKED — never the model. Tap Start Self-Test to confirm.", [
-      C("Start Self-Test", function () { startSelfTest(plan); }, true),
-      C("Check status", reportSelfTest),
-      C("Cancel", function () { say("Cancelled. Self-Test was not started."); })
-    ]);
+    say("Self-Test: " + (plan.size === "full" ? "Full, about 30 minutes" : "Quick, about 5 minutes") + (plan.scope ? ", only " + plan.scope.replace(/,/g, ", ") : ", the whole family") + ". Core opens the apps by itself and its checks decide the result. Shall I start it?",
+      [C("Start Self-Test", function () { startSelfTest(plan); }, true), C("Check status", reportSelfTest), C("Cancel", function () { say("Cancelled. Self-Test was not started."); })]);
+  }
+  /* the run this app started has ended (meridian-selftest.js tells it once, also when you come back to the app later) */
+  W.addEventListener("meridian-selftest-done", function (e) {
+    var d = e.detail || {}; if (!enabled() || !d.said) return;
+    say(d.said, d.result === "PASS" ? [C("Okay", close, true)] : [C("How is Health?", function () { tellHealth(); }, true), C("Okay", close)]);
+  });
+  /* how the system is (assurance.health): what is late, off or failed and the one thing to do about it */
+  function tellHealth() {
+    W.MeridianEngines.ask("assurance", "health", {}, { from: "aurora" }).then(function (r) {
+      if (!r.output) return say("I can't read Health: " + r.why + ".");
+      if (r.verdict === "healthy") return say("Yes, all good" + you() + ". " + (r.output.off.length ? r.output.text : "Nothing needs you right now."));
+      say(r.output.text, r.verdict === "unreadable" ? [] : [C("Show me", function () { showHealth(); }, true), C("Okay", close)]);
+    });
   }
   function hear(raw, typed) {
     if (utter) cutSpeech();
@@ -854,6 +819,10 @@
       if (!R.tourWord(text)) { say(R.hr(text) ? "Tu sam završila." : "I had finished.", [], { aside: true }); return true; }
     }
     if (RX.yes.test(low)) { var g = chips.filter(function (c) { return c.go; })[0]; if (g) { g.run(); return true; } }
+    /* the work she is doing now, and a plan waiting for your yes: stop and no mean them */
+    if (W.MeridianPlan && MeridianPlan.running() && /^(stop|stop it|cancel|abort|enough|stani|zaustavi|prekini|stop to)$/.test(low)) { MeridianPlan.stop(); return true; }
+    if (offered && /^(no|nope|don'?t|cancel|not now|leave it|ne|nemoj|odustani)\b/.test(low) && low.split(" ").length <= 4) { offered = false; say(R && R.hr && R.hr(text) ? "U redu, ništa nije pokrenuto." : "Okay, nothing was started."); return true; }
+    offered = false;
     if (RX.later.test(low) && (s.tour || wait)) { pause(); return true; }
     if (R && R.cue) { var cu = R.cue(text); if (cu) { if (cu.line) say(cu.line, [], { aside: true }); return true; } }
     if (R && R.meet) {
@@ -867,7 +836,7 @@
     if (RX.repeat.test(low)) { var last = history.filter(function (x) { return x.r === "aurora"; }).pop(); if (last) say(last.t, chips); return true; }
     if (RX.what.test(low)) { explain(); return true; }
     if (RX.first.test(low)) { suggest(); return true; }
-    if (RX.ok.test(low)) { var hh = health() || {}; say(hh.needYou ? "Not quite: " + hh.summary : "Yes, all good" + you() + ". Nothing needs you right now."); return true; }
+    if (RX.ok.test(low)) { tellHealth(); return true; }
     if (RX.news.test(low)) {
       var nw = meridianDocs(text, true);
       if (nw) { say("What's new: " + String(nw.text || "").split(/\n+/).slice(0, 3).map(function (l) { return firstWords(l, 2); }).join(" "), [], { note: "From Meridian's release notes" }); return true; }
@@ -898,6 +867,9 @@
       say("That is the work already recorded. Nothing was invented.", [], { aside: true });
       return true;
     }
+    /* the phone, Health and the model ports by their own words: read or done through the engines (meridian-plan.js) */
+    var dp = W.MeridianPlan ? MeridianPlan.direct(text) : null;
+    if (dp && !MeridianPlan.check(dp, text)) { if (MeridianPlan.needsYes(dp)) offer(dp, text, ""); else work(dp, text); return true; }
     /* 3.0.32 a question about a part of Meridian: the organism and its pulse answer it, before the Deck reads it as a command */
     if (partFor(text)) { answer(text); return true; }
     /* the Deck's commands (open an app or a page, find a card, the phone, small talk) */
@@ -945,16 +917,41 @@
     }));
   }
   function route(text, verb) {
-    var Rt = W.MeridianDoor;
-    Promise.resolve(Rt.pick(text, verb ? { route: verb } : null)).then(function (r) {
-      if (!r || r.route === "chat") {
+    var Rt = W.MeridianDoor, P = W.MeridianPlan, pick = function (t) { return Rt.pick(t, verb ? { route: verb } : null); };
+    Promise.resolve(P ? P.make(text, pick, !!verb) : pick(text).then(function (r) { return { pick: r, chat: !r || r.route === "chat" }; })).then(function (m) {
+      var r = m.pick;
+      if (m.chat) {
         if (r && r.by !== "rule" && r.by !== "verb") reroute = { text: text, at: Date.now() };
         answer(text); return;
       }
+      /* sent by a rule and changing nothing: done at once; a route that was guessed, or work that changes something, is asked first */
+      if (m.plan) { if (m.refused || P.needsYes(m.plan) || r && r.by !== "rule" && r.by !== "verb") offer(m.plan, text, r ? r.route : "", m.refused); else work(m.plan, text); return; }
       var R = Rt.ROUTES[r.route];
       say("That is for " + R.name + ", which " + R.what + (r.why ? " (" + r.why + ")" : "") + ". Send it there?",
-        [C("Send it", function () { sendTo(text, r.route); }, true), C("Somewhere else", function () { elsewhere(text, r.route, true); }), C("Just answer", function () { answer(text); })]);
+        [C("Send it", function () { sendTo(text, r.route); }, true), C("Somewhere else", function () { elsewhere(text, r.route, true); }), C("Just answer", function () { answer(text); })],
+        m.refused ? { note: "I could not make several steps of it: " + m.refused + "." } : {});
     }, function () { answer(text); });
+  }
+  /* a plan before it runs: its steps in words, and your yes. to: the engine's own page, where the same work can be done by hand */
+  function offer(plan, text, to, refused) {
+    var P = W.MeridianPlan, one = plan.steps.length === 1, cs = [C("Start it", function () { offered = false; work(plan, text); }, true)];
+    if (to) cs.push(C("Send it", function () { offered = false; sendTo(text, to); }), C("Somewhere else", function () { offered = false; elsewhere(text, to, true); }));
+    cs.push(to ? C("Just answer", function () { offered = false; answer(text); }) : C("No", function () { offered = false; say("Okay, nothing was started."); }));
+    say(one ? "I can " + P.say(plan) + ". Shall I?" : "I would do this:\n" + P.say(plan) + "\nShall I start?", cs, refused ? { note: "Your request has several parts and I could not plan them all (" + refused + "). This is only the part I am sure of." } : to ? { note: "Send it opens " + W.MeridianDoor.ROUTES[to].name + " with it filled in, and you start it there." } : {});
+    offered = true;
+  }
+  function openSteps() { try { var S = MeridianPage.need("steps.sheet"); if (S) S.open(); } catch (e) { } }
+  function work(plan, text) {
+    var P = W.MeridianPlan;
+    if (P.running()) return say("I am still working on the last request.", [C("Stop it", function () { P.stop(); }, true), C("Show the steps", openSteps)]);
+    say("On it: " + P.say(plan).replace(/\n/g, " ") + ".", [C("Stop", function () { P.stop(); }), C("Show the steps", openSteps)], { quiet: true, stay: true, think: true });
+    P.run(plan, { text: text }).then(function (r) {
+      var cs = [], to = r.handover && W.MeridianDoor ? r.handover : "";
+      if (to) cs.push(C("Send it to " + W.MeridianDoor.ROUTES[to].name, function () { sendTo(text, to); }, true));
+      if (r.text && r.words.indexOf(r.text) < 0) cs.push(C("Show the result", function () { say(r.text, [], { aside: true }); }, !to));
+      if (plan.steps.length > 1 || !r.ok) cs.push(C("Show the steps", openSteps));
+      say(r.words, cs);
+    });
   }
   /* a question: a card that answers it, and Chat's model when it runs here (with the screen and the cards); otherwise said plainly */
   /* 3.0.32 a part of Meridian (docs/ports.json "organism"): what it does, from the table, and how it is now, from its pulse in
@@ -998,18 +995,18 @@
   function lookUp(q) {
     var Jobs = W.MeridianJobs, up = Jobs && typeof Jobs.model === "function" && (typeof Jobs.available !== "function" || Jobs.available());
     var none = { port: 0, b: 0 };
-    return (up ? seatFor(Jobs).catch(function () { return none; }) : Promise.resolve(none)).then(function (seat) {
+    return (up ? seatFor().catch(function () { return none; }) : Promise.resolve(none)).then(function (seat) {
       return W.MeridianEngines.ask("knowledge", "find", { q: q, modelB: seat.b, app: APP }, { from: "aurora" })
         .then(function (r) { return Object.assign({}, r.output || { text: "", cards: [] }, { port: seat.port }); });   /* the model the cards were sized for gets the question */
     });
   }
   function answerWith(q, known) {
-    var hit = null, first = known.cards.filter(function (c) { return c.from === "library"; })[0], card = first ? MeridianPage.need("knowledge.card") : null;
-    if (card && card(first.id)) hit = { card: card(first.id) };
+    var hit = null, first = known.cards.filter(function (c) { return c.from === "library"; })[0];
+    if (first) hit = { card: { id: first.id, title: first.title, body: known.text } };
     /* about Meridian itself the manual comes before the family's cards; otherwise a card first, the manual when none fits */
     var cardLine = "", about = RX.self.test(String(q).toLowerCase()), doc = meridianDocs(q, false);
     if (doc && (!hit || (about && isManual(doc)))) hit = { card: { id: doc.id, title: doc.title, body: doc.text }, doc: true, manual: isManual(doc) };
-    if (hit) { var c = hit.card, am = String(c.body || "").match(/Answer:\s*([^\n]+)/), a = (am ? am[1] : "") || c.problem || ""; cardLine = (c.title || "") + (a ? ": " + String(a).split(/(?<=[.!?])\s/)[0] : ""); }
+    if (hit) { var c = hit.card, am = String(c.body || "").match(/(?:^|\n)(?:Answer|A):\s*([^\n]+)/), a = (am ? am[1] : "") || (/^Problem:\s*(.+)$/m.exec(String(c.body || "")) || [])[1] || ""; cardLine = (c.title || "") + (a ? ": " + String(a).split(/(?<=[.!?])\s/)[0] : ""); }
     model(q, hit, known, function (txt, why) {
       if (txt) return say(txt, hit && !hit.doc ? [C("Open the card", function () { try { MeridianPage.need("shell.deck").card(hit.card.id); } catch (e) { } }, false)] : []);
       if (hit && hit.doc) return say((hit.manual ? "From Meridian's manual: " : "From Meridian's release notes: ") + firstWords(hit.card.body, hit.manual ? 4 : 3), [], { note: why || "" });
@@ -1045,10 +1042,10 @@
   }
   /* which running model will answer her: { port, b } from Core's one decision (models.choose), the size read from the name
      of the file that runs there. b 0 means unknown: the pack then gives the full set of cards, it does not pretend the model is 4B */
-  function seatFor(J) {
+  function seatFor() {
     var E = W.MeridianEngines, q = { job: "aurora" };
-    /* Core's and Gaming's pages do not carry the Models engine: there the same decision is asked of Core's work service itself */
-    if (!E.has("models", "choose")) return J.run("route", q, { timeoutMs: 8000, prefix: "aur", steps: false }).then(function (r) { return seatOf(r && r.ok ? r.route : null); });
+    /* Gaming's page has no Models engine: the Run engine carries the same question to Core, who decides it for every app */
+    if (!E.has("models", "choose")) return E.ask("run", "job", { kind: "route", req: q }, { from: "aurora", seconds: 9 }).then(function (r) { return seatOf(r.output && r.output.ok ? r.output.route : null); });
     return E.ask("models", "choose", q, { from: "aurora" }).then(function (r) { return seatOf(r.output); });
   }
   function seatOf(r) { return { port: Number(r && r.port) || 0, b: billions(r && r.model) }; }
