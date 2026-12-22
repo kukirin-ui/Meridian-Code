@@ -13,8 +13,64 @@ function jobTrace(J) {
 let meChain = 0;
 let meFromRun = false;
 let meTainted = false;
+let mePendingTaint = "";
 /* 3.0.00: a command that reads the internet brings in text nobody checked; the command the model writes after it waits for a tap */
-const ME_NET = /\b(curl|wget|git\s+(clone|pull|fetch)|pip3?\s+(install|download)|npm\s+(i|install)|pkg\s+(install|upgrade)|apt(-get)?\s+(install|upgrade)|lynx|w3m|aria2c|ssh|scp|nc)\b/i;
+const ME_NET = /\b(curl|wget|git\s+(clone|pull|fetch)|pip3?\s+(install|download)|npm\s+(i|install)|pkg\s+(install|upgrade)|apt(-get)?\s+(install|upgrade)|lynx|w3m|aria2c|ssh|scp|nc|ncat|socat|telnet|ftp|sftp|rsync|dig|nslookup|host|whois|ping)\b/i;
+/* commands that read file contents into the chat: their output is untrusted text too */
+const ME_FILE_READ = /\b(cat|head|tail|grep|egrep|fgrep|rg|jq|less|more|strings|base64|xxd|od|sed|awk|diff|cmp|sort|uniq|cut|tr|tac|nl|rev|fold|fmt|expand|unexpand|paste|join|comm|tee|git\s+(show|diff|log|blame|shortlog|reflog))\b/i;
+function meCmdTaint(cmd) {
+  const s = String(cmd || "");
+  if (ME_NET.test(s)) return "fetch";
+  if (ME_FILE_READ.test(s)) return "file";
+  return "";
+}
+function chatHasUntrusted(c) {
+  if (meTainted) return true;
+  if (!c) return false;
+  if (c.untrusted) return true;
+  if (!Array.isArray(c.messages)) return false;
+  for (let i = 0; i < c.messages.length; i++) {
+    const m = c.messages[i];
+    if (!m) continue;
+    const hasWeb = Array.isArray(m.web) ? m.web.length > 0 : !!m.web;
+    const hasAtt = Array.isArray(m.att) ? m.att.length > 0 : !!m.att;
+    if (hasWeb || hasAtt || m.fromFile || m.fromFetch || m.fromUntrusted || m.fromWeb || m.fromShare || m.fromAurora || m.fromNullCloud || m.teacher) return true;
+  }
+  return false;
+}
+/* extract only top-level fenced blocks of kind ("termux" | "file" | "build"): starts at column 0, outside any outer fence
+   (tracking fence character and length so a 4-backtick outer fence is not broken by a 3-backtick inner fence) and outside > quotes */
+function meTopBlocks(reply, kind) {
+  const lines = String(reply || "").split("\n");
+  const out = [];
+  let outerCh = "", outerLen = 0, active = null, body = [];
+  const openRe = kind === "build"
+    ? /^```build[ \t]+([a-z+#]+)[ \t]*$/i
+    : kind === "file"
+      ? /^```file[ \t]+([^`\s]+)[ \t]*$/i
+      : /^```termux[ \t]*$/i;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (active) {
+      if (/^```[ \t]*$/.test(l)) {
+        out.push({ arg: active[1] || "", body: body.join("\n") });
+        active = null; body = [];
+      } else body.push(l);
+      continue;
+    }
+    if (outerCh) {
+      const closeRe = outerCh === "`" ? new RegExp("^ {0,3}`{" + outerLen + ",}[ \t]*$") : new RegExp("^ {0,3}~{" + outerLen + ",}[ \t]*$");
+      if (closeRe.test(l)) { outerCh = ""; outerLen = 0; }
+      continue;
+    }
+    if (/^[ \t]*>/.test(l)) continue;
+    const m = openRe.exec(l);
+    if (m) { active = m; body = []; continue; }
+    const fo = /^[ \t]*(`{3,}|~{3,})/.exec(l);
+    if (fo) { outerCh = fo[1][0]; outerLen = fo[1].length; }
+  }
+  return out;
+}
 /* 3.0.00: files that hold keys, the shell's start-up, Termux's settings and the daily push script wait for a tap */
 const ME_SENSITIVE = /(^|\/)\.[^\/]+(\/|$)|key|token|secret|passw|credential|learn_daily\.sh$/i;
 /* 3.0.00 a ```file block: written to ~/.meridian/sandbox/<time>/, checked by its type, and copied over the target only if
@@ -76,14 +132,17 @@ const NC_ACTIONS = [
 ];
 
 function meAutoCmd(reply, ctx, att) {
-  if (!X.me || (ctx && ctx.web) || (att && att.length)) return null;
-  const bj = buildJob(reply); if (bj) return bj;
-  const taint = meTainted ? "the last output came from the internet" : "";
-  const f = String(reply || "").match(/```file[ \t]+([^\s`]+)[ \t]*\n([\s\S]*?)```/i);
-  if (f) { const j = meFileJob(f[1], f[2]); if (j && taint) { j.hold = true; j.why = taint; } return j; }
-  const m = String(reply || "").match(/```termux[ \t]*\n([\s\S]*?)```/i);
-  if (!(m && m[1].trim())) return null;
-  return taint ? { cmd: m[1].trim(), hold: true, why: taint } : m[1].trim();
+  if (!X.me || (ctx && (ctx.web || ctx.untrusted || ctx.fromFetch || ctx.fromFile)) || (att && att.length)) return null;
+  const tainted = meTainted || (typeof curChat === "function" && chatHasUntrusted(curChat()));
+  const taint = tainted ? "this chat has untrusted outside text" : "";
+  const bj = buildJob(reply);
+  if (bj) { if (tainted) { bj.hold = true; bj.why = taint; bj.fromUntrusted = true; } return bj; }
+  const fs = meTopBlocks(reply, "file");
+  if (fs.length) { const j = meFileJob(fs[0].arg, fs[0].body); if (j && tainted) { j.hold = true; j.why = taint; j.fromUntrusted = true; } return j; }
+  const ts = meTopBlocks(reply, "termux");
+  const cmd = ts.length ? ts[0].body.trim() : "";
+  if (!cmd) return null;
+  return tainted ? { cmd: cmd, hold: true, why: taint, fromUntrusted: true } : cmd;
 }
 function meFileJob(target, content) {
   target = String(target || "").trim(); content = String(content || "");
@@ -178,10 +237,9 @@ function toolExec(cmd, stop) {
   });
 }
 function safeTermux(reply) {
-  const out = [], seen = {}, re = /```termux[ \t]*\n([\s\S]*?)```/gi;
-  let m;
-  while ((m = re.exec(String(reply || "")))) {
-    const c = String(m[1] || "").trim();
+  const out = [], seen = {}, blocks = meTopBlocks(reply, "termux");
+  for (let i = 0; i < blocks.length; i++) {
+    const c = String(blocks[i].body || "").trim();
     if (!c || seen[c] || meHold(c)) continue;
     seen[c] = 1; out.push(c);
     if (out.length >= 3) break;
@@ -198,13 +256,7 @@ function runTermux(job, auto) {
   if (busy) { toast("Wait for the answer to finish"); return; }
   /* hard-hold: any message in the current turn's context that came from a fetch or file forces confirm */
   function turnHasUntrusted(c) {
-    if (!c || !c.messages) return false;
-    /* any message in the context (not only the last, not only the current turn) that came from a fetch or file */
-    for (let i = 0; i < c.messages.length; i++) {
-      const m = c.messages[i];
-      if (m && (m.web || m.att || m.fromFile || m.fromFetch)) return true;
-    }
-    return false;
+    return chatHasUntrusted(c);
   }
   const untrusted = !!(J.fromUntrusted || (typeof curChat === "function" && turnHasUntrusted(curChat())));
   const free = !untrusted && !!(X.me && !(J.hold != null ? J.hold : meHold(cmd)));
@@ -232,12 +284,14 @@ function runTermux(job, auto) {
       const row = trainOutcome(passed, String(out).trim().split("\n").filter(Boolean).slice(-2).join(" | ").slice(0, 200), jobTrace(J), "termux exit " + code + " · " + String(label).slice(0, 150));
       const normal = function (note) {
         draft = "Output of `" + label + "` (exit " + code + "):\n```\n" + out + "\n```\nContinue with this output.";
-        meFromRun = true; meTainted = meTainted || (!J.label && ME_NET.test(cmd));   /* a file job's own text is Meridian's, not the internet's */
+        const cmdTaint = !J.label ? meCmdTaint(cmd) : "";
+        meFromRun = true; mePendingTaint = cmdTaint; meTainted = meTainted || !!cmdTaint;   /* a file job's own text is Meridian's, not the internet's */
+        if (cmdTaint && typeof curChat === "function") { const cc = curChat(); if (cc) cc.untrusted = true; }
         xShown = "Ran in Termux: " + label + " (exit " + code + ")" + (note ? " · teacher: " + note : "");
         chatCall("send");
       };
-      /* Teacher on failure: only in Me mode (its fix runs without a tap, under the same holds) and for an answer that is a row */
-      if (!passed && row && X.me && X.teacher && teacherSeat()) chatCall("rescue", row, label, out, code).then(function (r) { if (!r || !r.ok) normal(r && r.why); });
+      /* Teacher on failure: only in Me mode on a clean turn/command (never after untrusted text) and for an answer that is a row */
+      if (!passed && row && X.me && X.teacher && teacherSeat() && !untrusted && !meTainted && !(!J.label && meCmdTaint(cmd))) chatCall("rescue", row, label, out, code).then(function (r) { if (!r || !r.ok) normal(r && r.why); });
       else normal("");
     }, { name: "agent.run", hidden: true });
   });
@@ -245,19 +299,10 @@ function runTermux(job, auto) {
 /* the model's own build block only: a fence that opens at the start of a line, outside any other fence and outside a
    quote; one mentioned in prose, quoted (> ...), or inside another code block is text, not a request (GROK-TASKS-4) */
 function buildJob(reply) {
-  const lines = String(reply || "").split("\n");
-  let inFence = false, m = null, body = [];
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i];
-    if (m) { if (/^```\s*$/.test(l)) break; body.push(l); continue; }
-    if (/^\s*>/.test(l)) continue;
-    const open = /^```build[ \t]+([a-z+#]+)[ \t]*$/i.exec(l);
-    if (open && !inFence) { m = open; continue; }
-    if (/^\s*```/.test(l)) inFence = !inFence;
-  }
-  if (!m || !body.join("\n").trim()) return null;
-  const lang = BUILD_LANG[m[1].toLowerCase()] || "", request = body.join("\n").trim();
-  return { build: true, lang: lang, request: request, label: "build " + (lang || m[1]) + ": " + request.split("\n")[0].slice(0, 80), hold: false };
+  const bs = meTopBlocks(reply, "build");
+  if (!bs.length || !bs[0].body.trim()) return null;
+  const rawLang = bs[0].arg, lang = BUILD_LANG[rawLang.toLowerCase()] || "", request = bs[0].body.trim();
+  return { build: true, lang: lang, request: request, label: "build " + (lang || rawLang) + ": " + request.split("\n")[0].slice(0, 80), hold: false };
 }
 function builds() { try { return JSON.parse(localStorage.getItem(BUILDS_KEY) || "{}"); } catch (e) { return {}; } }
 function buildsSave(b) { try { const k = Object.keys(b); if (k.length > 30) k.slice(0, k.length - 30).forEach(function (x) { delete b[x]; }); localStorage.setItem(BUILDS_KEY, JSON.stringify(b)); } catch (e) { } }
@@ -265,9 +310,11 @@ function runBuild(job, auto) {
   if (!job || !job.build) return;
   if (busy) { toast("Wait for the answer to finish"); return; }
   if (!job.lang) { toast("Parallel builds Python, Bash, JavaScript, TypeScript, C, C++, Go, Rust, Lua or Ruby"); return; }
-  const go = X.me && auto ? Promise.resolve(true) : mfConfirm("Ask Parallel to write and test this program (" + job.lang + ")?\n\n" + job.request.slice(0, 500), { ok: "Build" });
+  const untrusted = !!(job.fromUntrusted || job.hold || meTainted || (typeof curChat === "function" && chatHasUntrusted(curChat())));
+  const free = !untrusted && !!(X.me && auto);
+  const go = free ? Promise.resolve(true) : mfConfirm("Ask Parallel to write and test this program (" + job.lang + ")?\n\n" + job.request.slice(0, 500), { ok: "Build" });
   go.then(function (ok) {
-    meLog(job.label, !ok ? "declined" : X.me && auto ? "auto" : "confirmed");
+    meLog(job.label, !ok ? "declined" : free ? "auto" : "confirmed");
     if (!ok) return;
     if (!window.MeridianBus || typeof MeridianBus.work !== "function") { toast("Building in Parallel needs Meridian Core"); return; }
     const c = curChat(), id = "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -306,7 +353,7 @@ function buildInbox() {
   });
   buildsSave(b); saveChats(chats); paint();
   const cur = curChat();
-  if (go && cur && cur.id === go.chat && !busy && X.me && go.auto) {
+  if (go && cur && cur.id === go.chat && !busy && X.me && go.auto && !chatHasUntrusted(cur)) {
     if (++meChain > 6) { toast("Me mode: 6 steps in a row, tap Send to go on"); return; }
     draft = go.text; meFromRun = true; xShown = "Built in Parallel: " + go.label; chatCall("send");
   }

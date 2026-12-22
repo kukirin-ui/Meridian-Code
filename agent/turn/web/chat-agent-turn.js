@@ -168,12 +168,12 @@ function contentBlocked(text){
   return null;
 }
 
-function visibleText(s){ return String(s||"").replace(/<tool_call>[\s\S]*?(<\/tool_call>|$)/g,"").replace(/<\/?tool_call>/g,"").trim(); }
+function visibleText(s){ return String(s||"").replace(/<tool_call>[\s\S]*?(<\/tool_call>|$)/g,"").replace(/<\/?tool_call>/g,"").replace(/^\n+|\s+$/g,""); }
 
 function formatResult(res){
   if(!res.ok) return null;
   const body = visibleText(res.content);
-  if(!body) return null;
+  if(!body.trim()) return null;
   let content = body;
   if(res.workLog && res.workLog.summary) content += "\n\n—" + res.workLog.summary;
   if(res.costUsd != null && res.costUsd > 0 && !window.__turnLocal) content += " · $" + Number(res.costUsd).toFixed(4);
@@ -309,12 +309,24 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
      8B or less is small (one card of at most 1800 characters) */
   const smallM = tiny || (Number(modelB) > 0 && Number(modelB) <= SMALL_B);
   /* the library, the learned cards with it: the Knowledge engine searches and sizes them (knowledge.find); no text = no card */
+  let fromUntrusted = false, fromFetchCard = false;
   const known = await MeridianEngines.ask("knowledge", "find", { q: text, modelB: modelB, room: tiny ? "tiny" : smallM ? "small" : "full", app: "chat" }, { from: "chat" });
   if (known.output) {
     if (known.output.text) parts.push(known.output.text);
     known.used.forEach(function (id) { used.push(id); });
     kHit = known.output.cards.some(function (c) { return c.from === "library"; }); kNo = known.output.note;
     cards += known.output.cards.filter(function (c) { return c.status === "proven" || c.status === "inbox" || c.from === "learned"; }).length;
+    const ownLearned = {};
+    try { if (window.MeridianLearn && typeof MeridianLearn.all === "function") (MeridianLearn.all() || []).forEach(function (c) { if (c && c.id) ownLearned[c.id] = c; }); } catch (e) {}
+    known.output.cards.forEach(function (c) {
+      if (!c) return;
+      const src = String(c.from || "");
+      const lc = ownLearned[c.id];
+      const lsrc = lc ? String(lc.from || "") : "";
+      if (src === "web" || /^nullcloud/i.test(src) || lsrc === "web" || /^nullcloud/i.test(lsrc)) {
+        fromUntrusted = true; fromFetchCard = true;
+      }
+    });
   }
   /* 3.0.10: Aurora, what this phone says now about the question (setup, Health, the phone, running tasks, the screen);
      read-only and current, so the model answers from facts, not guesses. Shown under the answer as "Aurora checked". */
@@ -411,7 +423,7 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
   if (kNo && noCard && !web) parts.unshift(kNo);
   if (calc) { parts.unshift("Calculator (exact, worked out by Meridian, use this result): " + calc.expr + " = " + calc.value); used.push("calculator"); }
   if (roleClass) parts.push("Optional helper-seat classification (advisory only; deterministic routing above is authoritative): " + JSON.stringify(roleClass));
-  return { text: parts.join("\n\n"), used: used, sources: sources, recipes: recipes, web: web, noCard: noCard, query: query, engine: engine, route: route, mind: mind, examples: examples, aurora: aurora };
+  return { text: parts.join("\n\n"), used: used, sources: sources, recipes: recipes, web: web, untrusted: !!(web || fromUntrusted), fromFetch: !!(web || fromFetchCard), noCard: noCard, query: query, engine: engine, route: route, mind: mind, examples: examples, aurora: aurora };
 }
 
 /* 3.0.00 the calculator's result against the answer: the value written the usual ways (36, 36.0, 1,234.5 / 1.234,5,
@@ -899,7 +911,8 @@ async function sendMessage() {
   mediaRoom = c;
   const text = (draft || "").trim();
   if (!text && !pendingAtt.length) return;
-  if (!meFromRun) { meChain = 0; meTainted = false; } meFromRun = false;
+  const runTaint = meFromRun && typeof mePendingTaint === "string" ? mePendingTaint : "";
+  if (!meFromRun) { meChain = 0; meTainted = false; } meFromRun = false; if (typeof mePendingTaint !== "undefined") mePendingTaint = "";
   curRole = turnRole(text);
   const blocked = contentBlocked(text);
   const att = pendingAtt.slice(); pendingAtt = []; turnAttachments = att;
@@ -934,7 +947,11 @@ async function sendMessage() {
   if (window.ChatMind) { for (let j = c.messages.length - 1; j >= 0; j--) { const pm = c.messages[j]; if (pm.role !== "assistant") continue; if (pm.route && !pm.route.settled) { ChatMind.settled(pm.route); pm.route.settled = true; }
     if (pm.kanswer && !pm.kanswerDone) { const q = c.messages[j - 1]; ChatMind.knowledgeResult(pm.kanswer, q && ChatMind.sameQuestion(q.content, text) ? 0 : 1); pm.kanswerDone = true; }
     break; } }
-  c.messages.push({ role: "user", content: text || "(see attachments)", shown: shownLabel || text, tool: !!shownLabel, ts: Date.now(), att: att.map(function (a) { return { name: a.name, size: a.size, kind: a.kind, count: a.count, thumb: a.thumb }; }) });
+  const turnHasFiles = !!(att.length || projFiles.length || images.length || texts.length);
+  const userMsg = { role: "user", content: text || "(see attachments)", shown: shownLabel || text, tool: !!shownLabel, ts: Date.now(), att: att.map(function (a) { return { name: a.name, size: a.size, kind: a.kind, count: a.count, thumb: a.thumb }; }) };
+  if (turnHasFiles || runTaint === "file") { userMsg.fromFile = true; c.untrusted = true; }
+  if (runTaint === "fetch") { userMsg.fromFetch = true; c.untrusted = true; }
+  c.messages.push(userMsg);
   turnUserSaved = true;
   if (c.messages.length === 1 && !c.named) c.title = (text || att.map(function (a) { return a.name; }).join(", ")).slice(0, 40);
   c.updated = Date.now(); saveChats(chats); paint();
@@ -1138,12 +1155,12 @@ async function sendMessage() {
         live = { id: "", text: "", status: "Searching the web: " + q, seat: seat.name }; webBusy = true; paint();
         await new Promise(function (r) { setTimeout(r, 40); });
         if (!halt()) {
-          const wb = webBlock(q, !!ctx.noCard);
+          const wb = await webBlock(q, !!ctx.noCard);
           webBusy = false;
           if (halt()) { /* stopped while the search ran */ }
           else if (wb.text) {
             turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + wb.text;
-            ctx.sources = wb.sources; ctx.web = true; ctx.query = q; ctx.engine = wb.engine;
+            ctx.sources = wb.sources; ctx.web = true; ctx.untrusted = true; ctx.fromFetch = true; ctx.query = q; ctx.engine = wb.engine;
             reply = await ask(seat);
             halt();
           } else reply = String(reply).replace(NEED_ALL, "").trim() || ("Web search found nothing for \"" + q + "\" (" + wb.engine + ": " + String(wb.err).slice(0, 80) + ").");
@@ -1197,7 +1214,7 @@ async function sendMessage() {
       if (halt()) break;
     }
     if (meshPick && i === 0) reply = String(reply).replace(/^\s*ESCALATE\s*$/m, "").trim() || "(no answer)";
-    reply = String(reply).replace(NEED_ALL, "").trim() || "(no answer)";
+    reply = String(reply).replace(NEED_ALL, "").replace(/^\n+|\s+$/g, ""); if (!reply.trim()) reply = "(no answer)";
     /* 3.0.00 Chat checks the model's arithmetic: the calculator's exact result was in the material; an answer that does not
        contain it got the sum wrong (or skipped it), so the exact result is put under it, said plainly */
     reply = calcCheck(reply, ctx);
@@ -1206,7 +1223,9 @@ async function sendMessage() {
        The model may ask for another safe command after it sees that output. Three commands is the limit for the turn
        (the same cap as one reply). A command that needs a tap is left in the answer. It is not run, and the model
        does not get a result for it. Past the limit, a further command stays in the answer for a tap. */
-    if (i === 0 && !failed && !userStop && !heat && X.me && !(ctx && ctx.web) && !(att && att.length) && typeof safeTermux === "function" && typeof toolExec === "function") {
+    const turnUntrusted = !!(turnHasFiles || runTaint || (ctx && (ctx.web || ctx.untrusted || ctx.fromFetch || ctx.fromFile)) || (typeof chatHasUntrusted === "function" && chatHasUntrusted(c)));
+    let loopTainted = "";
+    if (i === 0 && !failed && !userStop && !heat && X.me && !turnUntrusted && typeof safeTermux === "function" && typeof toolExec === "function") {
       let rounds = 0;
       while (rounds < 3 && !userStop && !heat && !failed) {
         const cmds = safeTermux(reply).filter(function (c) { return !toolRan[c]; });
@@ -1223,6 +1242,8 @@ async function sendMessage() {
           if (!ran.started) { notes.push(ran.why || "Termux did not take the job"); lines.push(batch[k] + " did not run: " + (ran.why || "Termux did not take the job")); break; }
           toolRan[batch[k]] = 1;
           lines.push("Output of `" + batch[k] + "` (exit " + ran.code + "):\n```\n" + (ran.out || "") + "\n```");
+          const tk = typeof meCmdTaint === "function" ? meCmdTaint(batch[k]) : "";
+          if (tk) { loopTainted = tk; meTainted = true; c.untrusted = true; break; }
         }
         if (halted || userStop || heat) {
           if (lines.length) { reply = lines.join("\n\n") + "\n\n" + (userStop ? "Stopped by you." : ("Stopped: " + (heat && heat.what || "heat"))); failed = false; }
@@ -1231,25 +1252,28 @@ async function sendMessage() {
         }
         if (!(lines.length && toolRan[batch[0]])) { if (lines.length) { reply = reply + "\n\n" + lines.join("\n\n"); toolMiss = true; } break; }
         c.messages.push({ role: "assistant", content: reply, tool: true, ts: Date.now(), seat: seat.name });
-        c.messages.push({ role: "user", content: lines.join("\n\n") + "\nContinue with this output. Do not repeat a command that already returned.", tool: true, shown: "Tool result", ts: Date.now() });
+        const toolMsg = { role: "user", content: lines.join("\n\n") + "\nContinue with this output. Do not repeat a command that already returned.", tool: true, shown: "Tool result", ts: Date.now() };
+        if (loopTainted === "fetch") toolMsg.fromFetch = true;
+        if (loopTainted === "file") toolMsg.fromFile = true;
+        c.messages.push(toolMsg);
         turnPayload = { images: (turnPayload && turnPayload.images) || [], text: "" };
         live = { id: "", text: "", status: "Reading the command's output…", seat: seat.name }; paint();
         reply = await ask(seat);
         rounds++;
-        if (halt()) break;
+        if (halt() || loopTainted) break;
       }
-      if (!toolCap && Object.keys(toolRan).length >= 3 && safeTermux(reply).some(function (c) { return !toolRan[c]; })) toolCap = true;
+      if (!loopTainted && !toolCap && Object.keys(toolRan).length >= 3 && safeTermux(reply).some(function (c) { return !toolRan[c]; })) toolCap = true;
       if (toolCap && !userStop && !heat) reply = String(reply).replace(/\s+$/, "") + "\n\n_Three commands already ran in this turn. Anything still in a command block waits for a tap._";
     }
     live = null;
     const outBlock = contentBlocked(reply); if (outBlock) reply = outBlock;
     reply = String(reply).replace(new RegExp("^\\s*(" + (cfg.seats || []).map(function (x) { return String(x.name).replace(/[^\w ]/g, ""); }).filter(Boolean).join("|") + "):\\s*(?=\\S)"), "");
     if (/No local model yet/i.test(reply)) reply = seat.name + ": no local model yet. Open the menu → Local models and add one.";
-    const lessonFree = String(reply).replace(LESSON_RE, "").replace(/\n{3,}/g, "\n\n").trim();
+    const lessonFree = String(reply).replace(LESSON_RE, "").replace(/\n{3,}/g, "\n\n").replace(/^\n+|\s+$/g, "");
     let shownReply = lessonFree || String(reply).replace(/^[^\S\n]*(?:[-*][^\S\n]*)?\**LESSON\b[^:\n]{0,24}:\s*/gmi, "").trim();
     /* 2026-11-12: LEARN_CARD → a learned card (ICM, never proven), OPEN_APP → an Open button under the answer (a tap opens it) */
     const lr = outBlock ? null : learnFromReply(shownReply, ctx, seat.name);
-    if (lr) shownReply = lr.clean || shownReply;
+    if (lr && ((lr.open && lr.open.length) || (lr.saved && lr.saved.length))) shownReply = lr.clean || shownReply;
     /* 2026-11-13: RUN_COMMAND: <app>: <command> from the model → a Run button (the person taps and confirms); missing apps said plainly */
     let runCmds = [];
     if (!outBlock && MeridianPage.need("shell.roster")) { try { const pr = MeridianPage.need("shell.roster").proposals(shownReply); runCmds = pr.cmds; if (pr.cmds.length || pr.refused.length) shownReply = (pr.clean || shownReply) + (pr.refused.length ? "\n\n_" + "Not offered" + ": " + pr.refused.join("; ") + "._" : ""); } catch (e) {} }
@@ -1263,22 +1287,26 @@ async function sendMessage() {
     }
     const trainReply = String(enReply || shownReply).slice(0, 6000);   /* the answer as the model wrote it, before the mesh note */
     if (meshPick && i === 0 && notes.length && !failed && !heat) shownReply = "_" + notes.join("; ") + "; " + meshPick.m.name + " answered._\n\n" + shownReply;
-    c.messages.push({ role: "assistant", content: shownReply, cmds: runCmds, open: lr ? lr.open.map(function (f) { return f.id; }) : [], learned: lr ? lr.saved.map(function (r) { return r.card.id; }) : [], ts: Date.now(), seat: seat.name, mesh: (meshPick && i === 0) ? "Mesh · " + meshPick.why : "", skills: i === 0 ? ctx.used : [], web: i === 0 ? ctx.sources : [], recipes: i === 0 ? (ctx.recipes || []) : [], route: i === 0 ? (ctx.route || null) : null, mind: i === 0 ? (ctx.mind || []) : [], examples: i === 0 ? (ctx.examples || []) : [], aurora: i === 0 ? (ctx.aurora || []) : [] });
+    const aMsg = { role: "assistant", content: shownReply, cmds: runCmds, open: lr ? lr.open.map(function (f) { return f.id; }) : [], learned: lr ? lr.saved.map(function (r) { return r.card.id; }) : [], ts: Date.now(), seat: seat.name, mesh: (meshPick && i === 0) ? "Mesh · " + meshPick.why : "", skills: i === 0 ? ctx.used : [], web: i === 0 ? ctx.sources : [], recipes: i === 0 ? (ctx.recipes || []) : [], route: i === 0 ? (ctx.route || null) : null, mind: i === 0 ? (ctx.mind || []) : [], examples: i === 0 ? (ctx.examples || []) : [], aurora: i === 0 ? (ctx.aurora || []) : [] };
+    if (i === 0 && (ctx.web || ctx.fromFetch || loopTainted === "fetch")) { aMsg.fromFetch = true; c.untrusted = true; }
+    if (i === 0 && (turnHasFiles || loopTainted === "file")) { aMsg.fromFile = true; c.untrusted = true; }
+    if (i === 0 && (ctx.untrusted || turnUntrusted || loopTainted)) { aMsg.fromUntrusted = true; c.untrusted = true; }
+    c.messages.push(aMsg);
     if (i === 0 && !failed && !userStop && !heat && !toolMiss) saveLessons(reply, text, (ctx.recipes || []).concat(ctx.used || []).filter(function (x) { return x !== "dictionary"; }));
     if (enReply) c.messages[c.messages.length - 1].en = enReply;
     /* M3 under the answer: llama.cpp's own speed when the phone answered ("offline"), or "online" for a cloud model */
     if (!failed) { const lm = c.messages[c.messages.length - 1], lres = window.__lastRes; lm.net = window.__turnLocal ? "offline" : "online"; if (window.__turnLocal && lres && Number(lres.tps) > 0) lm.tps = Math.round(Number(lres.tps) * 10) / 10; if (window.__turnLocal && lres && lres.chosen) lm.chosen = String(lres.chosen).slice(0, 200); }
     if (i === 0 && ctx.web && ctx.noCard && !outBlock && !failed && !userStop && !heat) saveWebCard(askText, enReply || shownReply, ctx, seat.name);
     c.updated = Date.now(); saveChats(chats); paint();
-    if (i === 0 && !failed && !outBlock && !userStop && !heat) {
-      const auto = meAutoCmd(enReply || shownReply, ctx, att);
+    if (i === 0 && !failed && !outBlock && !userStop && !heat && !turnUntrusted && !loopTainted) {
+      const auto = meAutoCmd(enReply || shownReply, ctx, att.concat(projFiles));
       const key = auto && typeof auto === "object" ? auto.cmd : auto;
       const termuxAuto = typeof auto === "string" || (auto && auto.cmd && !auto.build && !/^write /.test(String(auto.label || "")));
       if (toolCap && termuxAuto) { /* the fence stays; Run is a tap, not another automatic command */ }
       else if (!(key && toolRan[key]) && !toolMiss) meAuto = auto;
     }
     /* without Me mode a ```build block is offered (the owner confirms); text from a page or a file never starts one */
-    if (i === 0 && !failed && !outBlock && !userStop && !heat && !X.me && !(ctx && ctx.web) && !(att && att.length)) buildAsk = buildJob(enReply || shownReply);
+    if (i === 0 && !failed && !outBlock && !userStop && !heat && !X.me && !turnUntrusted && !loopTainted && !(ctx && (ctx.web || ctx.untrusted)) && !(att && att.length)) buildAsk = buildJob(enReply || shownReply);
     if (i === 0 && !failed && !outBlock && !heat && !userStop && !toolMiss) trainLog({ t: Date.now(), role: curRole, model: meshPick ? meshPick.m.name : seat.name, prompt: String(askText).slice(0, 4000), reply: trainReply, outcome: (/^Output of `/.test(askText) || meAuto ? null : "unknown") });
     /* Teacher in the background: a local answer to the owner's own question (runs judge commands, so not those) */
     if (i === 0 && !failed && !outBlock && !heat && !userStop && !meAuto && !/^Output of `/.test(askText) && (meshPick || seat.mode === "local" || seat.id === "localqwen")) teacherBackground(curRole, String(askText).slice(0, 4000), trainReply);

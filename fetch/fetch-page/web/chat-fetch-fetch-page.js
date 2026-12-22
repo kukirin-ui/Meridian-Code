@@ -61,7 +61,7 @@ async function webBlock(q, noCard, lite) {
     + "Web results (" + r.engine + ", " + new Date().toISOString().slice(0, 10) + ") for: " + q + "\n";
   r.items.slice(0, lite ? 3 : r.items.length).forEach(function (it, i) { w += "\n[" + (i + 1) + "] " + it.title + "\n" + it.url + "\n" + (lite ? String(it.snip).slice(0, 200) : it.snip) + "\n"; sources.push({ t: it.title, u: it.url }); });
   if (!lite) for (let i = 0; i < Math.min(2, r.items.length); i++) { if (generation !== fetchGeneration) break; const body = await readPage(r.items[i].url); if (generation !== fetchGeneration) break; if (body) { w += "\nPage [" + (i + 1) + "] text: " + body + "\n"; sources[i].read = true; } }
-  return { text: w, sources: sources, engine: r.engine };
+  return { text: w, sources: sources, engine: r.engine, untrusted: true, fromFetch: true };
 }
 /* a web answer to a question no card covers becomes an ICM learned card (meridian-learn.js improves a close card instead
    of adding one). Only the sources the answer cites go in; an answer that cites none is E0 and is not saved (31_triangulate). */
