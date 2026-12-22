@@ -9835,13 +9835,8 @@ familyRunCheck();
        (the Fixer's own run) are a part of it */
     var S = W.MeridianSteps, st = S ? S.begin("Fixer", "Your code (" + NAME[OC.lang] + ")") : null;
     if (st) st.holds("Fixer").onStop(function () { var b = doc.querySelector("[data-ownstop]"); if (b) b.click(); });
-    function ownStep(s) {
-      if (!st || !s) return;
-      if (s.event === "try") st.note(s.pattern ? "Template: " + String(s.desc || s.pattern).slice(0, 120) : String(s.stage || "try") + ": " + String(s.note || "").slice(0, 160), s.diff || s.note || "", s.pattern ? !!s.pass : true, s.pattern ? "tool" : "note");
-      else if (s.event === "fix") st.note("Fix by " + (s.by || "the model"), s.note || "", s.changed !== false, s.by === "template" ? "tool" : "model", { by: s.model || s.pattern || "" });
-      else if (s.event === "trace" && s.view) st.note("What the debugger read", s.view, true, "tool", { lane: "Debugger", out: s.view });
-      else if (s.event === "error") st.note("Error at " + (s.stage || "a step"), s.message || "", false, "note");
-    }
+    var into = st && A.stepsInto ? A.stepsInto(st) : null;
+    function ownStep(s) { if (into && s) into(s.event, s); }
     Promise.resolve().then(function () {
       return A.runOwn({ lang: OC.lang, code: OC.code, expect: OC.exp, maxLines: P.limits().maxLines }, function (s) {
         try { ownStep(s); } catch (e) { /* the run itself goes on */ }

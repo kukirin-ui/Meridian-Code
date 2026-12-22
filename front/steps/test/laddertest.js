@@ -56,7 +56,7 @@ ok(D.fromLadder(run, t, {}).entities.filter((e) => e.label === "Patch")[0].state
 const feed = fs.readFileSync(path.join(ROOT, "fixer/autofeed/web/meridian-autofeed.js"), "utf8"), stages = new Set([...feed.matchAll(/emit\("try", \{[^}]*?stage: "([a-z]+)"/g)].map((m) => m[1]));
 const lost = [...stages].filter((g) => D.fromLadder({ engine: "Auto feed", t0: 1, steps: [{ id: "a", kind: "note", title: g + ": x", t0: 1, end: 2, ok: true }] }, 3, {}).entities[1].label === g + ": x");
 ok(stages.size >= 7 && !lost.length, "every stage the Auto feed names has its place on the ladder", lost);
-ok(/r\.note\(d\.pattern \? "Template: "/.test(feed) && /r\.note\("Fix by " \+/.test(feed), "the Auto feed still writes a template and a fix the way they are read here");
+ok(/r\.note\(d\.pattern \? "Template: "/.test(feed) && /lane: seat\[d\.by\]/.test(feed) && /judged: !!d\.pass, undone: !d\.pass/.test(feed), "the Auto feed still writes a template and a fix the way they are read here");
 
 /* a long stage shows its last tries and the rest on a tap */
 const many = { id: "m", engine: "Auto feed", title: "x", t0: 1, end: 0, steps: [] };

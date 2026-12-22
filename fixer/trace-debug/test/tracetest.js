@@ -85,7 +85,7 @@ const FX = (T, extra) => Object.assign({ changed: true, model: 'fixer:qwen3.5-2b
   const src = fs.readFileSync(__K.web("meridian-diag-fix.js"), 'utf8');
   ok(/rawText = r && typeof r\.text === "string"/.test(src) && /MeridianTrace\.capture\(ctx\.p, rawText/.test(src), 'diag-fix keeps the raw reply for the trace');
   const af = fs.readFileSync(__K.web("meridian-autofeed.js"), 'utf8');
-  ok(/W\.MeridianSandbox\.verify\(c, fx\.files\)\.then\(function \(v\) \{\s*trace\(fx, v, by\);/.test(af), 'AutoFeed records the verdict right after the Sandbox');
+  ok(/W\.MeridianSandbox\.verify\(c, fx\.files\)\.then\(function \(v\) \{\s*word\(v\); trace\(fx, v, by\);/.test(af), 'AutoFeed records the verdict right after the Sandbox');
   const page = fs.readFileSync(path.join(__K.root, "front/parallel/web/index.html"), 'utf8');
   ok(page.indexOf('<script src="meridian-trace.js"></script>') > 0 && page.indexOf('meridian-trace.js') < page.indexOf('meridian-autofeed.js"'), 'Parallel loads meridian-trace.js before AutoFeed');
 

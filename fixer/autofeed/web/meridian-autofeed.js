@@ -111,16 +111,35 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   function on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); return function () { listeners[ev] = (listeners[ev] || []).filter(function (f) { return f !== fn; }); }; }
   /* each case is one run in the family's steps sheet (front/steps, reached as steps.sheet): its templates tried, the
      model's fix, errors and the verdict are its steps, so the sheet draws it as a molecule like every other engine */
-  var stepRuns = {};
+  var stepRuns = {}, stepInto = {};
   function stepsOn(ev, d) {
     var Sh = W.MeridianPage && W.MeridianPage.need ? W.MeridianPage.need("steps.sheet") : null, id = d && d.id ? String(d.id) : "";
     if (!Sh || !id || /^own-/.test(id)) return;
-    if (ev === "case") { if (stepRuns[id]) try { stepRuns[id].end(false, "a new case took its place"); } catch (e) { } stepRuns[id] = Sh.begin("Auto feed", "Case " + id + (d.lang ? " (" + d.lang + ")" : "")); return; }
+    if (ev === "case") { if (stepRuns[id]) try { stepRuns[id].end(false, "a new case took its place"); } catch (e) { } stepRuns[id] = Sh.begin("Auto feed", "Case " + id + (d.lang ? " (" + d.lang + ")" : "")); if (stepRuns[id].holds) stepRuns[id].holds("Fixer"); delete stepInto[id]; return; }
     var r = stepRuns[id]; if (!r) return;
-    if (ev === "try") r.note(d.pattern ? "Template: " + String(d.desc || d.pattern).slice(0, 80) : String(d.stage || "try") + (d.note ? ": " + String(d.note).slice(0, 80) : ""), d.diff || d.note || "", d.pattern ? !!d.pass : true, d.pattern ? "tool" : "note");
-    else if (ev === "fix") r.note("Fix by " + (d.by || "the model"), d.note || "", d.changed !== false, d.by === "template" ? "tool" : "model");
-    else if (ev === "error") r.note("Error at " + (d.stage || "a step"), d.message || "", false, "note");
-    else if (ev === "verdict") { r.end(!!d.pass, d.pass ? "Fixed: the Sandbox passed it" : "Not fixed"); delete stepRuns[id]; }
+    if (ev === "verdict") { r.end(!!d.pass, (d.pass ? "Fixed: the Sandbox passed it" : "Not fixed") + (d.steps ? ". " + d.steps : "")); delete stepRuns[id]; delete stepInto[id]; return; }
+    (stepInto[id] = stepInto[id] || stepsInto(r))(ev, d);
+  }
+  /* one ladder's steps on a work-steps run, with what its diagram draws (front/steps): the stage, who wrote the patch, its
+     change, the cards it was made with, and the Sandbox's own word on it. A patch is a step that runs until it is judged. */
+  function stepsInto(r) {
+    var patch = "", seat = { template: "Templates", fixer: "Fixer", helper: "Helper", judge: "Judge" };
+    return function (ev, d) {
+      if (ev === "try") r.note(d.pattern ? "Template: " + String(d.desc || d.pattern).slice(0, 80) : String(d.stage || "try") + (d.note ? ": " + String(d.note).slice(0, 80) : ""), d.diff || d.note || "", d.pattern ? !!d.pass : true, d.pattern ? "tool" : "note",
+        d.pattern ? { lane: "Templates", judged: typeof d.pass === "boolean" ? d.pass : undefined, undone: d.pass === false } : null);
+      else if (ev === "fix") {
+        var more = { lane: seat[d.by] || d.by || "Fixer", by: d.model || d.pattern || "", diff: d.diff, cards: d.cards }, title = "Patch by " + (d.by === "template" ? "a template" : "the " + (d.by || "model"));
+        if (patch) { r.done(patch, false, "it was not judged"); patch = ""; }
+        if (d.changed === false) r.note("No patch from the " + (d.by || "model"), d.note || "", false, "model", more);
+        else if (typeof d.judged === "boolean") r.note(title, d.note || "", d.judged, "tool", Object.assign(more, { judged: d.judged }));
+        else patch = r.step("model", title, d.note || "", more);
+      }
+      else if (ev === "judged" && patch) {
+        r.done(patch, !!d.pass, d.error ? "The Sandbox could not judge it: " + d.error : d.pass ? "The Sandbox ran it: passed" : "The Sandbox ran it: did not pass. It was put back.", d.error ? null : { judged: !!d.pass, undone: !d.pass, out: d.out }); patch = "";
+      }
+      else if (ev === "trace" && d.view) r.note("What the debugger read", d.view, true, "tool", { lane: "Debugger", out: d.view });
+      else if (ev === "error") r.note("Error at " + (d.stage || "a step"), d.message || "", false, "note");
+    };
   }
   function emit(ev, data) {
     data = Object.assign({ event: ev, at: Date.now() }, data || {});
@@ -491,20 +510,21 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var runOne = function (fx, by, view) {
       fx = fx || {};
       fx.by = by;
-      emit("fix", { n: n, id: c.id, changed: !!fx.changed, note: fx.note, slice: fx.slice, model: fx.model, by: by });
+      emit("fix", { n: n, id: c.id, changed: !!fx.changed, note: fx.note, slice: fx.slice, model: fx.model, by: by, cards: fx.cards, diff: fx.changed && Array.isArray(fx.files) ? diffOf(c.files || [], fx.files) : "" });
+      var word = function (v) { emit("judged", { n: n, id: c.id, by: by, pass: !!v.pass, error: v.error || "", out: v.pass ? "" : String(v.diff || v.err || "").slice(0, 4000) }); };
       if (fx.repeat) repeats++;
       if (!fx.changed) { var nv = { pass: false, diff: "No fix: " + (fx.note || "Diagnose changed nothing."), skipped: true }; trace(fx, nv, by); return Promise.resolve(nv); }
       /* A repair response is not a fix until it supplies a non-empty files array. Fail closed instead of crashing AutoFeed. */
       if (!Array.isArray(fx.files) || !fx.files.length) {
         var invalid = { pass: false, skipped: true, diff: "Invalid repair result: missing files array." };
-        emit("error", { n: n, id: c.id, stage: "fix", message: "Repair returned changed=true without a non-empty files array; ignored." }); trace(fx, invalid, by); return Promise.resolve(invalid);
+        emit("error", { n: n, id: c.id, stage: "fix", message: "Repair returned changed=true without a non-empty files array; ignored." }); word({ error: "the repair result has no files" }); trace(fx, invalid, by); return Promise.resolve(invalid);
       }
       if (c.locked && c.locked.length && fx.files.some(function (f) { var o = (c.files || []).filter(function (x) { return x.path === f.path; })[0]; return c.locked.indexOf(f.path) >= 0 && o && String(o.broken) !== String(f.text); })) {
-        var lk = { pass: false, skipped: true, diff: "The reply changed a locked file (a locked test); it is not run." }; trace(fx, lk, by); return Promise.resolve(lk);
+        var lk = { pass: false, skipped: true, diff: "The reply changed a locked file (a locked test); it is not run." }; word({ error: "it changed a locked test, so it was not run" }); trace(fx, lk, by); return Promise.resolve(lk);
       }
       if (!r.on) return Promise.reject({ stopped: true });
       return W.MeridianSandbox.verify(c, fx.files).then(function (v) {
-        trace(fx, v, by);
+        word(v); trace(fx, v, by);
         /* the seat's own verdict: it passed once, or every patch of it that really ran failed */
         if (!v.error) seen[by] = { pass: !!(v.pass || (seen[by] && seen[by].pass)), cards: fx.cards || [] };
         if (!v.error && !v.pass) {
@@ -675,7 +695,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   /* after the templates: their pass, or the models (one case at a time). When the templates got really further (one of
      two faults fixed, see MeridianRepair's progress), the models get that program and its error, not the original. */
   function afterTemplates(r, n, c, t) {
-    if (t.fix) { emit("fix", { n: n, id: c.id, changed: true, note: t.fix.note, by: "template", pattern: t.fix.pattern, tries: t.fix.tries }); return Promise.resolve({ fix: t.fix, v: t.fix.verdict }); }
+    if (t.fix) { emit("fix", { n: n, id: c.id, changed: true, note: t.fix.note, by: "template", pattern: t.fix.pattern, tries: t.fix.tries, judged: true, diff: diffOf(c.files || [], t.fix.files || []) }); return Promise.resolve({ fix: t.fix, v: t.fix.verdict }); }
     if (!r.on) return Promise.reject({ stopped: true });
     var part = t.best, mc = c;
     if (part && Array.isArray(part.files) && part.files.length && part.error) {
@@ -961,8 +981,8 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   function fixAsk(i, ctx) {
     var c = caseOf(i); if (!c) throw new Error("There are no files to fix. For an error text alone ask repair.diagnose");
     var Sh = MeridianPage.need("steps.sheet"), st = null;
-    try { st = Sh ? Sh.begin("Repair", "Fix " + c.files[0].path + (ctx.from ? " (for " + ctx.from + ")" : "")) : null; if (st) { stepRuns[c.id] = st; if (st.onStop) st.onStop(function () { MeridianEngines.stop(ctx.run); }); } } catch (e) { st = null; }
-    function end(ok, note) { delete stepRuns[c.id]; if (st) try { st.end(ok, note); } catch (e) { } }
+    try { st = Sh ? Sh.begin("Repair", "Fix " + c.files[0].path + (ctx.from ? " (for " + ctx.from + ")" : "")) : null; if (st) { stepRuns[c.id] = st; if (st.holds) st.holds("Fixer"); if (st.onStop) st.onStop(function () { MeridianEngines.stop(ctx.run); }); } } catch (e) { st = null; }
+    function end(ok, note) { delete stepRuns[c.id]; delete stepInto[c.id]; if (st) try { st.end(ok, note); } catch (e) { } }
     return (c.error ? Promise.resolve(null) : runFirst(c)).then(function (v) {
       var texts = c.files.map(function (f) { return { path: f.path, text: f.broken }; });
       if (v && v.pass) { end(true, "It works as it is"); return { verdict: "pass", already: true, files: texts, changed: [], diff: "", steps: "", trail: [], by: "", note: "It works as it is: nothing was changed.", evidence: "the Sandbox ran " + c.run.cmd + " and it passed", used: [] }; }
@@ -1016,7 +1036,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
 
   W.MeridianAutoFeed = { start: start, stop: stop, status: status, on: on, fixCase: fixCase, _coderFix: coderFix, skillXp: function () { var x = skillXp(); return Object.keys(x).map(function (id) { return { id: id, name: skillName(id), fixes: x[id] }; }).sort(function (a, b) { return b.fixes - a.fixes; }); },
                          reset: function () { save({}); return status(); },
-                         runOwn: runOwn, stopOwn: stopOwn, ownLangs: function () { return Object.keys(OWN); },
+                         runOwn: runOwn, stepsInto: stepsInto, stopOwn: stopOwn, ownLangs: function () { return Object.keys(OWN); },
                          steer: function () { return steer(W.MeridianGen && W.MeridianGen.langs ? W.MeridianGen.langs() : []); },
                          _card: makeCard, _debugView: debugView, _signature: signature,
                          /* the ladder after the templates (debugger, then the model seats) for one case, outside a run (tests): { fix, v } */

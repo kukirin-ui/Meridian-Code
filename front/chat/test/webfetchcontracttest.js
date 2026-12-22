@@ -22,7 +22,7 @@ ok(page.includes('encodeURIComponent(q), "", "", X.searxUrl)') && page.includes(
 ok(page.includes('return /^https:\\/\\//i.test(X.searxUrl || "")') && page.includes('return /^https:\\/\\/.*\\{q\\}/i.test(X.customUrl || "")'),
   "configured search endpoints require HTTPS");
 ok(deck.includes('webGetAsync(String id, String url, String header, String value, String allowedOrigin)') &&
-   deck.includes('WebGet.get(url, header, value, allowedOrigin, token)'),
+   deck.includes('fetches.get(id, url, header, value, allowedOrigin)') && read("fetch/fetch-page/src/android/java/meridian/fetch/page/PageFetches.java").includes('WebGet.get(url, header, value, allowedOrigin, token)'),
   "Deck forwards the origin to WebGet without changing the fetch cancellation token");
 ok(webGet.includes('configuredOrigin.trim().replace("{q}", "query")') &&
    webGet.includes('sameOrigin(candidate, configured)'),

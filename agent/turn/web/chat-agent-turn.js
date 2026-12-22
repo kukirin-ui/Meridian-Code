@@ -97,13 +97,13 @@ function openAskedDiagram(text) {
     add("Nothing was invented. A class, an ERD, a data flow or a lifecycle is drawn only from lines or fields already in hand, and this message has none.");
     return;
   }
-  let runs = [];
+  let runs = [], sheet = null;
   try {
-    const sheet = window.MeridianPage && MeridianPage.need ? MeridianPage.need("steps.sheet") : null;
+    sheet = window.MeridianPage && MeridianPage.need ? MeridianPage.need("steps.sheet") : null;
     runs = sheet && typeof sheet.runs === "function" ? sheet.runs() : [];
   } catch (e) { runs = []; }
   if (runs.length && typeof Dg.fromRun === "function") {
-    Dg.open(Dg.fromRun(runs[0], Date.now()));
+    if (typeof sheet.diagram !== "function" || !sheet.diagram(runs[0].id)) Dg.open(Dg.fromRun(runs[0], Date.now()));   /* the sheet's own: live, with its branches */
     add("The work-steps sheet was drawn from the steps already recorded. Nothing was invented.");
     return;
   }

@@ -1585,9 +1585,10 @@ if __name__ == "__main__":
     /* the run in the family's steps sheet (MeridianSteps): every line of the log is one of its steps */
     var steps = null, STEP_KIND = { read: "file", edit: "file", write: "file", undo: "file", list: "file", map: "search", search: "search", find: "search", locate: "search",
       run: "tool", check: "check", repro: "check", review: "check", tick: "note", plan: "note", ask: "note", finish: "check", end: "check", note: "note" };
-    function say(kind, title, body, ok) {
+    /* more: what the diagram of the run draws besides the words (front/steps): diff, judged, undone, cards, by */
+    function say(kind, title, body, ok, more) {
       S.log.push({ kind: kind, title: title, body: body == null ? "" : String(body), ok: ok !== false, at: Date.now() }); if (S.log.length > 200) S.log.shift(); changed();
-      if (steps && kind !== "end") { try { steps.note(title, body == null ? "" : String(body), ok !== false, STEP_KIND[kind] || "tool"); } catch (e) { } }
+      if (steps && kind !== "end") { try { steps.note(title, body == null ? "" : String(body), ok !== false, STEP_KIND[kind] || "tool", more); } catch (e) { } }
     }
 
     /* every Termux job of this run carries the owner's Stop: a stopped run cancels the job in Termux, not only its wait.
@@ -1680,7 +1681,7 @@ if __name__ == "__main__":
         return op("run", { cmd: S.check, timeout: 300 }, 330000).then(function (r) {
           var pass = r.ok && r.exit === 0;
           S.lastCheck = { ok: pass, exit: r.exit, out: r.out || r.why || "" }; if (pass) S.dirty = false; if (S.turns.length) S.judged = pass; if (!pass && !S.firstFail) S.firstFail = String(r.out || r.why || "").slice(-2000);
-          say("check", pass ? "Check passes" : "Check fails (exit " + r.exit + ")", r.out || r.why, pass);
+          say("check", pass ? "Check passes" : "Check fails (exit " + r.exit + ")", r.out || r.why, pass, { judged: pass, out: r.out });
           return S.lastCheck;
         });
       });
@@ -1928,10 +1929,10 @@ if __name__ == "__main__":
               if (v.ok) {
                 win = c; S.turns.push({ turn: turn, path: wrote.map(function (x) { return x.path; }).join(", ") });
                 wrote.forEach(function (x) { S.changed[x.path] = (S.changed[x.path] || "") + x.diff; });
-                S.dirty = false; say("rules", "A learned fix passes: " + t.desc, wrote.map(function (x) { return x.diff; }).join("\n"), true);
+                S.dirty = false; say("rules", "A learned fix passes: " + t.desc, wrote.map(function (x) { return x.diff; }).join("\n"), true, { lane: "Learned fixes", judged: true, diff: wrote.map(function (x) { return x.diff; }).join("\n") });
                 return;
               }
-              return op("undo", { turn: turn }).then(function () { S.turn--; say("rules", "Put back: " + t.desc, v.why, false); return next(); });
+              return op("undo", { turn: turn }).then(function () { S.turn--; say("rules", "Put back: " + t.desc, v.why, false, { lane: "Learned fixes", judged: false, undone: true, diff: wrote.map(function (x) { return x.diff; }).join("\n") }); return next(); });
             });
           }
           return next().then(function () {
@@ -1998,10 +1999,10 @@ if __name__ == "__main__":
                 if (v.ok) {
                   win = c; S.sampled = true; S.turns.push({ turn: turn, path: wrote.map(function (x) { return x.path; }).join(", ") });
                   wrote.forEach(function (x) { S.changed[x.path] = (S.changed[x.path] || "") + x.diff; });
-                  S.dirty = false; say("patches", "Patch " + i + " passes" + (c.votes > 1 ? " (written " + c.votes + " times)" : ""), wrote.map(function (x) { return x.diff; }).join("\n"), true);
+                  S.dirty = false; say("patches", "Patch " + i + " passes" + (c.votes > 1 ? " (written " + c.votes + " times)" : ""), wrote.map(function (x) { return x.diff; }).join("\n"), true, { lane: "Patches", judged: true, by: S.route && S.route.model, diff: wrote.map(function (x) { return x.diff; }).join("\n") });
                   return;
                 }
-                return op("undo", { turn: turn }).then(function () { S.turn--; say("patches", "Put back patch " + i, t.why, false); return next(); });
+                return op("undo", { turn: turn }).then(function () { S.turn--; say("patches", "Put back patch " + i, t.why, false, { lane: "Patches", judged: false, undone: true, by: S.route && S.route.model, diff: wrote.map(function (x) { return x.diff; }).join("\n") }); return next(); });
               });
             }
             return next().then(function () {
@@ -2064,7 +2065,7 @@ if __name__ == "__main__":
               if (!r.ok) { S.turn--; say("edit", "Not changed: " + a.path, r.why, false); return (t === "edit" ? "edit refused: " : "write refused: ") + r.why; }
               S.turns.push({ turn: turn, path: r.path }); S.changed[r.path] = (S.changed[r.path] || "") + r.diff; S.dirty = true;
               if (isJudge(r.path)) { S.judgeTouched = (S.judgeTouched || []).concat([r.path]); say("note", "The check's own file changed: " + r.path, "The task names it, so the change is allowed; a run that changes its own judge proves nothing, so it will not be a proven card.", false); }
-              say("edit", (t === "edit" ? "Changed " : "Wrote ") + r.path, r.diff);
+              say("edit", (t === "edit" ? "Changed " : "Wrote ") + r.path, r.diff, true, { diff: r.diff, by: S.route && S.route.model });
               return "done: " + r.path + " changed\n" + r.diff;
             });
           });
@@ -2087,8 +2088,8 @@ if __name__ == "__main__":
         var rg = S.repro && S.repro.path && !S.repro.removed ? guardRepro().then(function () { return runRepro("before finishing"); }) : Promise.resolve(null);
         return rg.then(function (rr) {
           if (rr && rr.denied) return "finish waits: the owner did not allow the reproduction to run";
-          if (rr && !rr.ok) { S.repro.state = "fails"; if (S.turns.length) S.judged = false; say("repro", "The reproduction still fails (exit " + rr.exit + ")", tail(rr.out), false); return "finish refused: the reproduction " + S.repro.cmd + " still fails (exit " + rr.exit + "):\n" + tail(rr.out, 2500); }
-          if (rr) { S.repro.state = "passes"; S.repro.after = tail(rr.out, 800); say("repro", "The reproduction passes", tail(rr.out), true); }
+          if (rr && !rr.ok) { S.repro.state = "fails"; if (S.turns.length) S.judged = false; say("repro", "The reproduction still fails (exit " + rr.exit + ")", tail(rr.out), false, { judged: false }); return "finish refused: the reproduction " + S.repro.cmd + " still fails (exit " + rr.exit + "):\n" + tail(rr.out, 2500); }
+          if (rr) { S.repro.state = "passes"; S.repro.after = tail(rr.out, 800); say("repro", "The reproduction passes", tail(rr.out), true, { judged: true }); }
           return gateCheck();
         });
       }
@@ -2254,7 +2255,7 @@ var r = existed.length ? env.change(existed, after) : null;
       /** put back the last change (one turn), or every change of this run */
       undo: function () {
         var last = S.turns.pop(); if (!last) return Promise.resolve({ ok: true, files: [] });
-        return op("undo", { turn: last.turn }).then(function (r) { say("undo", r.ok ? "Put back: " + (r.files || []).join(", ") : "Not put back", r.why || "", r.ok); S.dirty = true; return r; });
+        return op("undo", { turn: last.turn }).then(function (r) { say("undo", r.ok ? "Put back: " + (r.files || []).join(", ") : "Not put back", r.why || "", r.ok, { undone: r.ok }); S.dirty = true; return r; });
       },
       undoAll: function () { var p = Promise.resolve(), n = S.turns.length; for (var i = 0; i < n; i++) p = p.then(function () { return api.undo(); }); return p; },
       _msgs: function () { return msgs; }

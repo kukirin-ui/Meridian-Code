@@ -1797,7 +1797,6 @@ page chat MeridianEngines.carry
 page chat MeridianEngines.has
 page chat MeridianEngines.listen
 page chat MeridianEngines.stop
-page chat MeridianEngines.watch
 page chat MeridianExec.confirm
 page chat MeridianExec.confirmP
 page chat MeridianExec.op
@@ -2423,7 +2422,6 @@ page core MeridianEngines.carry
 page core MeridianEngines.has
 page core MeridianEngines.listen
 page core MeridianEngines.stop
-page core MeridianEngines.watch
 page core MeridianJobs.app
 page core MeridianJobs.available
 page core MeridianJobs.cancel
@@ -2740,7 +2738,6 @@ page gaming MeridianEngines.carry
 page gaming MeridianEngines.has
 page gaming MeridianEngines.listen
 page gaming MeridianEngines.stop
-page gaming MeridianEngines.watch
 page gaming MeridianExec.confirm
 page gaming MeridianExec.confirmP
 page gaming MeridianExec.op
@@ -3187,7 +3184,6 @@ page nullcloud MeridianEngines.carry
 page nullcloud MeridianEngines.has
 page nullcloud MeridianEngines.listen
 page nullcloud MeridianEngines.stop
-page nullcloud MeridianEngines.watch
 page nullcloud MeridianExec.confirm
 page nullcloud MeridianExec.confirmP
 page nullcloud MeridianExec.op
@@ -3630,6 +3626,7 @@ page parallel MeridianAutoFeed.skillXp
 page parallel MeridianAutoFeed.start
 page parallel MeridianAutoFeed.status
 page parallel MeridianAutoFeed.steer
+page parallel MeridianAutoFeed.stepsInto
 page parallel MeridianAutoFeed.stop
 page parallel MeridianAutoFeed.stopOwn
 page parallel MeridianBus.beat
@@ -3881,7 +3878,6 @@ page parallel MeridianEngines.carry
 page parallel MeridianEngines.has
 page parallel MeridianEngines.listen
 page parallel MeridianEngines.stop
-page parallel MeridianEngines.watch
 page parallel MeridianErrorFacts.isProjectPath
 page parallel MeridianErrorFacts.normalizeFileUrl
 page parallel MeridianErrorFacts.parseNodeStack

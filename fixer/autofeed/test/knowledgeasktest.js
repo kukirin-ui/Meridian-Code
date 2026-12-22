@@ -85,6 +85,19 @@ const cardsTold = () => told.filter((o) => o.cards), seatsTold = () => told.filt
   models.length = 0; c = await caseOf(BAD, "hello\n"); c.benchmark = true; await A._ladder(c, []); ok(!models.length, "a benchmark teaches the model record nothing", models);
   delete ROUTE.fix; delete ROUTE.helper;
 
+  /* 4c. what the diagram of the run draws: each patch is a step that runs until the Sandbox judged it, with its change, its
+     cards and the model that wrote it; what did not pass is put back; the debugger's view is a stage of its own */
+  {
+    const rows = [], run = { note: (t, d, ok, k, m) => { rows.push(Object.assign({ t, ok }, m)); }, step: (k, t, d, m) => { rows.push(Object.assign({ t, open: true }, m)); return rows.length; }, done: (id, ok, d, m) => { Object.assign(rows[id - 1], { ok, open: false }, m); } };
+    const into = A.stepsInto(run), off = ["try", "fix", "judged", "trace"].map((e) => A.on(e, (d) => into(e, d)));
+    KNOWN = { text: "THE LIBRARY SAYS", used: ["f1"], cards: [{ id: "f1", version: "aa", from: "proven" }] }; ORDER = null; ENG = engine("qwen-4b", 8192); ENG.helper = engine("moe-15b", 16384);
+    ROUTE.fix = { port: 8081, model: "coder-2b", measure: "fix" }; say.fix = () => reply("print('no')\n"); say.helper = () => reply("print('hello')\n");
+    r = await A._ladder(await caseOf(BAD, "hello\n"), []); off.forEach((f) => f && f()); delete ROUTE.fix;
+    const p = rows.filter((x) => /^Patch by/.test(x.t)), last = p[p.length - 1];
+    ok(r.v.pass && p.length > 1 && p.every((x) => !x.open && typeof x.judged === "boolean" && /^--- a\/main\.py/.test(x.diff)) && p[0].lane === "Fixer" && /coder-2b/.test(p[0].by) && p[0].judged === false && p[0].undone === true && /differs/.test(p[0].out)
+      && last.lane === "Helper" && last.judged === true && !last.undone && last.cards[0].id === "f1", "the diagram gets every patch: its stage, model, change, cards and the Sandbox's word", rows);
+  }
+
   /* 5. the fix templates get their proven fixes and lessons the same way */
   clear(); KNOWN = { fixes: [{ id: "f9", kind: "fix", lang: "python", error: { signature: "NameError: name X is not defined" }, wrong: "print(zzz_total)", fixed: "print(6 * 7)" }], lessons: [] };
   say.fix = () => "no";

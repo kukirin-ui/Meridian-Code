@@ -853,9 +853,9 @@
         say("Nothing was invented. A class, an ERD, a data flow or a lifecycle is drawn only from lines already in hand, and this question has none.", [], { aside: true });
         return true;
       }
-      var runs = [];
+      var runs = [], sheet = null;
       try {
-        var sheet = W.MeridianPage && MeridianPage.need ? MeridianPage.need("steps.sheet") : null;
+        sheet = W.MeridianPage && MeridianPage.need ? MeridianPage.need("steps.sheet") : null;
         runs = sheet && sheet.runs ? sheet.runs() : [];
       } catch (e2) { runs = []; }
       if (!runs.length || typeof Dg.fromRun !== "function") {
@@ -863,7 +863,7 @@
         say("Nothing has run. Nothing was invented.", [], { aside: true });
         return true;
       }
-      try { Dg.open(Dg.fromRun(runs[0], Date.now())); } catch (e4) { }
+      try { if (typeof sheet.diagram !== "function" || !sheet.diagram(runs[0].id)) Dg.open(Dg.fromRun(runs[0], Date.now())); } catch (e4) { }   /* the sheet's own: live, with its branches */
       say("That is the work already recorded. Nothing was invented.", [], { aside: true });
       return true;
     }
