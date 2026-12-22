@@ -132,9 +132,12 @@
   }
   function cancel(id) { try { if (live[id]) work().cancel(id); } catch (e) { } }
 
-  /* run.job: another engine's way to a short job (its steps are the asker's business, so the sheet is left out) */
+  /* run.job: another engine's way to a job (its steps are the asker's business, so the sheet is left out). An asker that
+     stops, or whose time is over, stops the job in Core too: nothing goes on that nobody waits for */
   if (W.MeridianEngines) W.MeridianEngines.answer("run", "job", function (q, ctx) {
-    return run(String(q.kind || ""), q.req || {}, { timeoutMs: Math.max(1, ctx.left() - 0.3) * 1000, prefix: ctx.from, steps: false });
+    var id = "";
+    if (ctx.signal) ctx.signal.addEventListener("abort", function () { if (id) cancel(id); });
+    return run(String(q.kind || ""), q.req || {}, { timeoutMs: Math.max(1, ctx.left() - 0.3) * 1000, prefix: ctx.from, steps: false, onStart: function (x) { id = x; } });
   });
 
   W.MeridianJobs = { available: available, app: app, http: http, run: run, wait: wait, model: model, cancel: cancel, ANSWER: ANSWER, cap: cap, words: words };

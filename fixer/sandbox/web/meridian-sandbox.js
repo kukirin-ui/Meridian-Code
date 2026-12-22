@@ -27,9 +27,11 @@
    Generated programs are deterministic and make no network calls by contract; that contract is the only guard.
 
    API (window.MeridianSandbox), per docs in /home/claude/gen-contract.md:
-     run({ lang, files: [{ path, text }], build, cmd, timeoutS, memMB, buildTimeoutS? })
+     The way in for the other engines is the ask run.code (at the end of this file): run() and judge() below, with a verdict.
+     run({ lang, files: [{ path, text }], build, cmd, timeoutS, memMB, buildTimeoutS?, cancelled? })
        -> Promise<{ ok, exit, out, err, ms, timedOut, phase: "build"|"run", cut, error? }>
           error is set only when the Sandbox itself could not run (no Termux, runner busy too long, bad input).
+          cancelled(): asked while the session waits and each second while it runs; true stops it, in Termux too.
      verify(caseObj, fixedFiles) -> Promise<{ pass, out, err, ms, diff, exit, timedOut, error? }>
      keep(caseObj, fixedFiles)   -> Promise<{ ok, path, error? }>   copies clean, broken, fixed and case.json to proven/<id>/
      sessions() -> { running, queued, limit }      installed() -> Promise<{ python: bool, ... }>
@@ -152,6 +154,7 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
     return m.budgetMB == null || t.memMB <= m.budgetMB - reserved;
   }
   function pump() {
+    queue = queue.filter(function (t) { if (!t.gone()) return true; t.reject(new Error(STOPPED)); return false; });
     while (queue.length && running < limit() && fits(queue[0])) {
       var t = queue.shift(), mem = t.memMB; running++; reserved += mem;
       var done = function () { running--; reserved -= mem; pump(); };
@@ -160,7 +163,10 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
     /* waiting for memory: asked again every 3 s (a reading changes without a session ending) */
     if (queue.length && running < limit() && !retry) retry = setTimeout(function () { retry = 0; pump(); }, 3000);
   }
-  function session(fn, memMB) { return new Promise(function (resolve, reject) { queue.push({ fn: fn, memMB: memMB || 512, resolve: resolve, reject: reject }); pump(); }); }
+  function session(fn, memMB, cancelled) {
+    var gone = function () { try { return typeof cancelled === "function" && !!cancelled(); } catch (e) { return false; } };
+    return new Promise(function (resolve, reject) { queue.push({ fn: fn, memMB: memMB || 512, resolve: resolve, reject: reject, gone: gone }); pump(); });
+  }
   /* the ceiling one session runs under: the whole budget now (never below what it asked for); without a reading, what it asked */
   function ceiling(memMB) { var m = memory(); return m.budgetMB == null ? memMB : Math.max(memMB, Math.min(m.budgetMB, 65536)); }
 
@@ -169,7 +175,7 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
   function inDir(id) { return "\"$HOME/meridian-sandbox/gen/run-" + id + "/in\""; }
 
   /* Upload: pieces of every file's base64, packed into jobs of at most CHUNK characters. */
-  function upload(id, key, files, maxMs) {
+  function upload(id, key, files, maxMs, cancelled) {
     var jobs = [], cur = [], size = 0;
     function flush() { if (cur.length) jobs.push(cur); cur = []; size = 0; }
     files.forEach(function (f, n) {
@@ -187,7 +193,7 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
     jobs.forEach(function (lines, j) {
       var mark = "__MSB" + key + "_UP" + j + "__";
       var cmd = "d=" + inDir(id) + "\nmkdir -p \"$d\" || exit 3\n" + lines.join(" || exit 3\n") + " || exit 3\necho " + mark + "\n";
-      p = p.then(function () { return runJob(cmd, maxMs); }).then(function (r) { if (r.out.indexOf(mark) < 0) throw new Error("The files did not reach Termux: " + tail(r.out, 200)); });
+      p = p.then(function () { return runJob(cmd, maxMs, cancelled); }).then(function (r) { if (r.out.indexOf(mark) < 0) throw new Error("The files did not reach Termux: " + tail(r.out, 200)); });
     });
     return p;
   }
@@ -259,15 +265,15 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
         var lim = ceiling(mem), bmem = Math.max(lim, BUILD_MEM[o.lang] || 768);   /* its ceiling: the budget, so a heavier task is not killed for it */
         var runCmd = INSTALL_CHECK + "d=" + inDir(id) + "\nmkdir -p \"$d\" && printf %s '" + b64(build) + "' > \"$d/build\" && printf %s '" + b64(cmd) + "' > \"$d/cmd\" || exit 3\n" +
           "sh \"$S\" run " + id + " " + key + " " + (build ? bt : 0) + " " + rt + " " + lim + " " + bmem + " " + OUT_CAP + " " + ERR_CAP + "\n";
-        return upload(id, key, nf.files, 120000)
-          .then(function () { return runJob(runCmd, jobMax); })
+        return upload(id, key, nf.files, 120000, o.cancelled)
+          .then(function () { return runJob(runCmd, jobMax, o.cancelled); })
           .then(function (r) {
             var p = parseRun(r.out, key);
             if (!p) { wipe(id); return fail("The Sandbox printed no result: " + tail(r.out, 300), Date.now() - t0); }
             p.ok = p.phase === "run" && p.exit === 0 && !p.timedOut;
             return p;
           }, function (e) { wipe(id); return fail(e && e.message || e, Date.now() - t0); });
-      }, mem).then(function (result) { return result; }, function (e) { return fail(e && e.message || e, Date.now() - t0); })
+      }, mem, o.cancelled).then(function (result) { return result; }, function (e) { return fail(e && e.message || e, Date.now() - t0); })
         .then(function (result) {
           return sha256Hex(result.error || result.err || "").catch(function () { return ""; }).then(function (errorHash) {
             return auditEvent({ kind: "sandbox-finish", runId: auditId, language: o.lang, ok: !!result.ok, phase: result.phase || "unknown",
@@ -292,24 +298,26 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
     for (var i = 0; i < n; i++) if (a[i] !== b[i]) return "line " + (i + 1) + ": expected " + cut(a[i]) + ", got " + cut(b[i]) + " (expected " + a.length + " lines, got " + b.length + ")";
     return "";
   }
+  /* what a run says about the program: byExit: exit 0 is the pass (3.0.20: a case proven by its tests), else stdout must
+     be want, byte for byte. unsure: the run says nothing about it (the Sandbox did not run, or kept only part of stdout) */
+  function judge(r, want, byExit) {
+    var res = { pass: false, out: r.out, err: r.err, ms: r.ms, exit: r.exit, timedOut: r.timedOut, phase: r.phase, diff: "" };
+    if (r.error) { res.unsure = true; res.error = r.error; res.diff = "The Sandbox could not run: " + r.error; return res; }
+    if (r.phase === "build") { res.diff = "Build failed (exit " + r.exit + (r.timedOut ? ", timed out" : "") + "): " + tail(r.err, 300); return res; }
+    if (r.timedOut) { res.diff = "Timed out after " + Math.round(r.ms / 1000) + " s."; return res; }
+    if (byExit) { if (r.exit !== 0) { res.diff = "The tests fail (exit " + r.exit + "): " + tail(String(r.err || "") + "\n" + String(r.out || ""), 400); return res; } res.pass = true; return res; }
+    if (r.cut) { res.unsure = true; res.diff = "Stdout is " + r.outBytes + " bytes, more than the Sandbox keeps (" + OUT_CAP + "); it cannot be compared."; return res; }
+    if (r.out !== want) { res.diff = shortDiff(want, r.out) || "stdout differs."; return res; }
+    if (r.exit !== 0) { res.diff = "stdout matches but the program exited with " + r.exit + ": " + tail(r.err, 200); return res; }
+    res.pass = true; return res;
+  }
   /* Pass only when the build worked, the program ended by itself with exit 0 (the clean program's exit, by the generator's
      "clean must run ok") and stdout is byte-for-byte the case's expect. */
   function verify(caseObj, fixedFiles) {
     caseObj = caseObj || {};
     var rn = caseObj.run || {}, want = String(caseObj.expect == null ? "" : caseObj.expect);
     return run({ lang: caseObj.lang, files: caseFiles(caseObj, fixedFiles), build: rn.build, cmd: rn.cmd, timeoutS: rn.timeoutS, buildTimeoutS: rn.buildTimeoutS, memMB: rn.memMB })
-      .then(function (r) {
-        var res = { pass: false, out: r.out, err: r.err, ms: r.ms, exit: r.exit, timedOut: r.timedOut, phase: r.phase, diff: "" };
-        if (r.error) { res.error = r.error; res.diff = "The Sandbox could not run: " + r.error; return res; }
-        if (r.phase === "build") { res.diff = "Build failed (exit " + r.exit + (r.timedOut ? ", timed out" : "") + "): " + tail(r.err, 300); return res; }
-        if (r.timedOut) { res.diff = "Timed out after " + Math.round(r.ms / 1000) + " s."; return res; }
-        /* 3.0.20 a case proven by its tests (Code on request, Labs, Build): exit 0 is the pass, stdout is not compared */
-        if (caseObj.pass === "exit") { if (r.exit !== 0) { res.diff = "The tests fail (exit " + r.exit + "): " + tail(String(r.err || "") + "\n" + String(r.out || ""), 400); return res; } res.pass = true; return res; }
-        if (r.cut) { res.diff = "Stdout is " + r.outBytes + " bytes, more than the Sandbox keeps (" + OUT_CAP + "); it cannot be compared."; return res; }
-        if (r.out !== want) { res.diff = shortDiff(want, r.out) || "stdout differs."; return res; }
-        if (r.exit !== 0) { res.diff = "stdout matches but the program exited with " + r.exit + ": " + tail(r.err, 200); return res; }
-        res.pass = true; return res;
-      });
+      .then(function (r) { return judge(r, want, caseObj.pass === "exit"); });
   }
   /* 3.0.00 the proof is Core's: work the Sandbox proved is an episode in Core's Mind (MeridianMind.episode, reward 1 with
      the run as evidence = VERIFIED, on the Trust Ledger), where every app and every model reads it and the adapters' training
@@ -401,6 +409,23 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
     _runSh: RUN_SH, _shortDiff: shortDiff,   /* for the integrator's smoke test */
     _session: session, _ceiling: ceiling     /* for tools/check/test_pages.js: the queue and the ceiling without a Termux job */
   };
+  /* run.code: the Sandbox for the other engines. The same run (its queue, limits, audit) and the same judgement as verify;
+     the verdict is what the run showed, and "" when it showed nothing about the code: no Termux, a language that is not
+     installed (sh's 126 and 127), a stdout longer than the Sandbox keeps. Stop and the end of the asker's time stop it in Termux. */
+  function missing(r, o) {
+    var tool = String((r.phase === "build" ? o.build : o.cmd) || "").trim().split(/\s+/)[0];
+    return (r.exit === 127 || r.exit === 126) && tool && new RegExp("(^|\\W)" + tool.replace(/[^\w]/g, "\\$&") + ".*(not found|inaccessible|[Pp]ermission denied)").test(String(r.err || "")) ? tool : "";
+  }
+  if (W.MeridianEngines) W.MeridianEngines.answer("run", "code", function (q, ctx) {
+    var byExit = q.expect == null, sig = ctx.signal, o = { lang: q.lang, files: q.files, build: q.build, cmd: q.cmd, timeoutS: q.limit, buildTimeoutS: q.buildLimit, memMB: q.memMB, cancelled: function () { return !!(sig && sig.aborted); } };
+    if (sig) sig.addEventListener("abort", function () { pump(); });   /* a session that still waits in line leaves it now */
+    return run(o).then(function (r) {
+      var v = judge(r, String(byExit ? "" : q.expect), byExit), tool = r.error ? "" : missing(r, o);
+      var why = tool ? tool + " is not installed in Termux, so this was not run. Install it, then try again." : v.pass ? "" : v.diff;
+      return { verdict: tool || v.unsure ? "" : v.pass ? "pass" : "fail", why: why, exit: r.exit, out: r.out, err: r.err, ms: r.ms, timedOut: r.timedOut, phase: r.phase, cut: !!r.cut,
+        used: ["sandbox:" + q.lang], evidence: r.error || tool ? null : { command: String((r.phase === "build" ? o.build : o.cmd) || ""), exit: r.exit, ms: r.ms, checked: byExit ? "exit 0" : "the exact output" }, warning: r.auditWarning || "" };
+    });
+  });
   /* the fix audit's oldest rows go to Termux through this runner (fixer/audit keeps no runner of its own) */
   if (W.MeridianFixAudit) W.MeridianFixAudit.archiveWith(function (cmd, maxMs) { return runJob(cmd, maxMs).catch(function () { return null; }); });
 })(typeof window !== "undefined" ? window : globalThis);

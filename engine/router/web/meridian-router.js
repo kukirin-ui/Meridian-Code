@@ -535,16 +535,11 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
       if (!cards.length) return null;   /* made with the current version already, or the id matched by chance */
       var paths = (meta.files || []).filter(okRel), fixed = [];
       return paths.reduce(function (p, path) { return p.then(function () { return readProven(cid, "fixed/" + path).then(function (x) { fixed.push({ path: path, text: x }); }); }); }, Promise.resolve()).then(function () {
-        var S = MeridianPage.need("sandbox"), c = {}; Object.keys(meta).forEach(function (k) { c[k] = meta[k]; });
-        c.files = fixed.map(function (f) { return { path: f.path, clean: "", broken: f.text }; });
-        var used = cards.map(function (x) { return x.id + " " + x.version + " -> " + (now[x.id] || "gone"); });
-        if (meta.source === "code") {
-          var rn = meta.run || {};
-          return S.run({ lang: meta.lang, files: fixed, build: rn.build, cmd: rn.cmd, timeoutS: rn.timeoutS, buildTimeoutS: rn.buildTimeoutS, memMB: rn.memMB }).then(function (r) {
-            return { id: cid, pass: !!r.ok, diff: r.ok ? "" : (r.error || (r.phase === "build" ? "build failed" : "tests failed") + " (exit " + r.exit + ")"), cards: used, error: r.error || "" };
-          });
-        }
-        return S.verify(c, fixed).then(function (v) { return { id: cid, pass: !!v.pass, diff: v.diff || "", cards: used, error: v.error || "" }; });
+        var used = cards.map(function (x) { return x.id + " " + x.version + " -> " + (now[x.id] || "gone"); }), rn = meta.run || {}, tests = meta.source === "code" || meta.pass === "exit";
+        return MeridianEngines.ask("run", "code", { lang: meta.lang, files: fixed, build: rn.build, cmd: rn.cmd, limit: rn.timeoutS, buildLimit: rn.buildTimeoutS, memMB: rn.memMB, expect: tests ? null : String(meta.expect == null ? "" : meta.expect) }, { from: "router" }).then(function (r) {
+          var why = r.why || (r.output && r.output.why) || "";
+          return { id: cid, pass: r.verdict === "pass", diff: why, cards: used, error: r.verdict ? "" : why || "The Sandbox gave no answer." };
+        });
       });
     }).catch(function (e) { return { id: cid, pass: false, diff: "", cards: [], error: String(e && e.message || e) }; });
   }
@@ -556,7 +551,7 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
     var max = Math.max(1, Math.min(20, Number(opt.max) || RECHECK_MAX)), S = MeridianPage.need("sandbox");
     var rep = { ok: false, ids: ids, checked: 0, passed: 0, failed: 0, results: [], at: new Date().toISOString(), error: "" };
     if (!ids.length) { rep.ok = true; return Promise.resolve(rep); }
-    if (!S || typeof S.verify !== "function" || typeof S.job !== "function") { rep.error = "The Sandbox is not in this app."; return Promise.resolve(rep); }
+    if (!MeridianEngines.has("run", "code") || !S || typeof S.job !== "function") { rep.error = "The Sandbox is not in this app."; return Promise.resolve(rep); }
     checking = versions(ids).then(function (now) {
       return listCases(ids).then(function (cases) {
         var i = 0;

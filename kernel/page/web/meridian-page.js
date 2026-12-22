@@ -135,7 +135,8 @@
     "knowledge.outcome": ["library/mind", "how a job ended, told once when it ended: { action, ctx, reward, evidence }; or whether the cards in one prompt helped: { cards, ctx, reward 1 | 0, evidence } (Core's learning)", 10],
     "models.choose": ["engine/router", "which running model gets a job, decided in Core for every app: { job, pick (a port the owner chose), image, chars }; the answer's port goes back with the job as pick. Nothing is started or stopped", 9],
     "models.outcome": ["engine/router", "a check's verdict on a model's answer, for the model that gave it: { route (as the answer came with), pass or reward, evidence }; an answer nobody checked is not told", 10],
-    "run.job": ["phone/termux-jobs", "a short job of Core's work service, its answer as MeridianJobs gives it: { kind, req }", 9]
+    "run.job": ["phone/termux-jobs", "a job of Core's work service, its answer as MeridianJobs gives it: { kind, req }; Stop and the end of its time stop it in Core too", 290],
+    "run.code": ["fixer/sandbox", "files and a command, run in the Sandbox with its limits: { lang, files: [{ path, text }], cmd, build, expect (the exact output) or nothing (exit 0 is the pass), limit, buildLimit (seconds), memMB }; exit, out, err, and the verdict pass, fail, or \"\" with why when it could not run", 1900]
   };
   var fns = {}, live = {}, seq = 0;
   function key(engine, ask) { var k = engine + "." + ask; if (!Object.prototype.hasOwnProperty.call(ASKS, k)) throw new Error("MeridianEngines: " + k + " is not in ASKS"); return k; }
