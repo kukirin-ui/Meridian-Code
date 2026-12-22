@@ -117,6 +117,8 @@ CHECKERS = [
     ("tools/check/jsdeps.py --check", SLOW),
     # every station is in one engine (tools/check/engines.json), and no new link goes around an engine's asks
     ("tools/check/engines.py --check", FAST),
+    # no function is lost by accident: buttons, page parts, bridges, Core's calls, commands (functions.txt, functions-removed.json)
+    ("tools/check/functions.js --check", SLOW),
     # every repeating job of a page rides the page's one clock (kernel/clock); the list of files with their own timers only shrinks
     ("tools/check/clockuse.py --check", FAST),
     # every part that can break has a probe for the Board (care/pulse), and the waiting list only shrinks
