@@ -24,7 +24,8 @@ check(/if \(page != null\) page\.close\(\)/.test(host) && /onDestroy\(\)[\s\S]*?
 check(/public void signal\(\) \{ if \(page == null \|\| !page\.alive\(\)\)/.test(host) &&
   /if \(page != null && page\.alive\(\)\) web\.evaluateJavascript/.test(host),
   "network and link notifications suppress callbacks after WebView teardown");
-check(/v -> \{ if \(page == null \|\| !page\.alive\(\)\) return;/.test(host),
+const back = require("fs").readFileSync(require("path").join(__dirname, "../src/android/java/meridian/front/shell/BackGesture.java"), "utf8");
+check(/BackGesture\.page\(web, \(\) -> page != null && page\.alive\(\), /.test(host) && /if \(alive\.getAsBoolean\(\) && \(v == null/.test(back),
   "late asynchronous Back result is discarded after the Page has closed");
 check(!host.includes("page.close();\\n        if (family") && /page\.close\(\);\s*\n\s*if \(family != null\) family\.close\(\)/.test(host),
   "MainActivity teardown statements are valid separate Java source lines");

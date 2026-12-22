@@ -63,7 +63,7 @@ assert(pairingRoute.includes("Keep the callback if Settings could not be opened"
 assert(pairingRoute.indexOf("Build.VERSION.SDK_INT >= 33") >= 0, "Android 13+ notification permission must be checked before pairing");
 assert(pairingRoute.indexOf("checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)") >= 0, "pairing must check notification permission before relying on RemoteInput");
 assert(pairingRoute.indexOf("requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }") >= 0, "pairing must request notification permission when missing");
-const destroy = section("    @Override protected void onDestroy()", "    /* before Android 13");
+const destroy = section("    @Override protected void onDestroy()", "    /* Back goes to the page first");
 assert(destroy.includes("if (PairNotify.listener == pairingListener) PairNotify.listener = null;"), "destroyed Activity must release only its own pairing listener");
 assert(destroy.includes("WebView doomed = web;") && destroy.includes("web = null;"), "destroy must invalidate the Activity's WebView reference before teardown");
 assert(destroy.includes("doomed.stopLoading()") && destroy.includes("parent instanceof ViewGroup") && destroy.includes("removeView(doomed)") && destroy.includes("doomed.destroy()"), "destroy must stop, detach and destroy the WebView");

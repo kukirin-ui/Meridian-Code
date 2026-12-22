@@ -234,7 +234,7 @@ MeridianPage.provide("shell.watch", function () { return window.MeridianWatch; }
       + ".mw-win pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:7.5em;overflow:hidden}.mw-win .mw-o{color:#9fb39f}.mw-win .mw-o:empty{display:none}"
       + ".mw-h{display:flex;gap:6px;align-items:center;font:600 10.5px system-ui,sans-serif;color:#aaa;margin-bottom:2px}.mw-h i{width:7px;height:7px;border-radius:50%;background:#3ddc84}.mw-h span{margin-left:auto;opacity:.7}"
       + ".mw-win.ok .mw-h i{background:#3ddc84}.mw-win.er .mw-h i{background:#ff5a5a}.mw-win.er .mw-o{color:#ff9a9a}"
-      + "#mwatch-tab{position:fixed;left:0;top:50%;width:42px;height:56px;margin-top:-28px;border:0;background:transparent;z-index:2147482990;padding:0}"
+      + "#mwatch-tab{position:fixed;left:0;top:50%;width:24px;height:56px;margin-top:-28px;border:0;background:transparent;z-index:2147482990;padding:0}"
       + "#mwatch-tab:before{content:'';position:absolute;left:0;top:6px;width:14px;height:44px;box-sizing:border-box;border:1px solid rgba(255,255,255,.18);border-left:0;border-radius:0 10px 10px 0;background:rgba(20,20,24,.85)}"
       + "#mwatch-tab.dock{position:relative;left:auto;top:auto;margin:0;width:42px;height:42px;border-radius:21px;border:1px solid rgba(255,255,255,.18);background:rgba(10,8,20,.55)}#mwatch-tab.dock:before{display:none}"
       + "#mwatch-tab:after{content:'';position:absolute;left:3px;top:24px;width:7px;height:7px;border-radius:50%;background:#6b7385}#mwatch-tab.dock:after{left:16px;top:16px;width:9px;height:9px}"
