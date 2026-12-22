@@ -1536,7 +1536,7 @@
   function card(id) {
     var t = getTask(id); if (!t) return { ok: false, why: "No such task." };
     var lad = ladderOf(t); if (!lad.stages[4].held) return { ok: false, why: "A card is offered to Core only for BUILD_VERIFIED files.", code: "PREREQUISITE" };
-    var M = W.MeridianMind; if (!M || typeof M.put !== "function") return { ok: false, why: "Core is not reachable (no MeridianMind)." };
+    var E = W.MeridianEngines; if (!E || typeof E.has !== "function" || !E.has("knowledge", "keep")) return { ok: false, why: "Core is not reachable (no knowledge.keep)." };
     var applied = t.diffs.filter(function (d) { return d.status === "APPLIED"; });
     var body = mask(["Android Lab task: " + t.title, t.goal, "Files: " + Object.keys(t.files).map(function (p) { return p + " (" + classify(p, t.files[p]).kind + ")"; }).join(", "),
       "Changes: " + (applied.map(function (d) { return d.fp + " from " + d.source; }).join(", ") || "none"), "Stages: " + lad.stages.filter(function (s) { return s.held; }).map(function (s) { return s.stage; }).join(", "),
@@ -1544,9 +1544,10 @@
       applied.length ? "Patch:\n" + applied.map(function (d) { return d.patch; }).join("").slice(0, 3000) : ""].join("\n"));
     if (body === null) return { ok: false, why: "No sanitizer: no card." };
     var cid = "aeng-" + t.id.toLowerCase().replace(/[^a-z0-9-]/g, "");
-    var r; try { r = M.put({ id: cid, kind: "card", trust: "UNVERIFIED", title: ("Android: " + t.title).slice(0, 160), body: body.slice(0, 6000) }); } catch (e) { r = { ok: false, why: str(e) }; }
-    if (r && r.ok) { event(t, "card", "Card " + cid + " offered to Core (UNVERIFIED; Core decides)."); put(t); }
-    return r && r.ok ? { ok: true, id: cid, core: r } : { ok: false, why: "Core did not take the card: " + str(r && (r.why || r.err) || "no answer") };
+    var rec = { id: cid, kind: "card", trust: "UNVERIFIED", title: ("Android: " + t.title).slice(0, 160), body: body.slice(0, 6000) };
+    var p = E.ask("knowledge", "keep", { note: rec }, { from: "labs" });
+    event(t, "card", "Card " + cid + " offered to Core via knowledge.keep (UNVERIFIED; Core decides)."); put(t);
+    return { ok: true, id: cid, pending: true, promise: p };
   }
 
   /* ---------------------------------------------------------------- 14. the Engineering pane (inside Android Lab) */

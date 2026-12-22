@@ -12,8 +12,6 @@
   "core/secrets",
   "fixer/flow",
   "kernel/page",
-  "library/mind",
-  "library/search",
   "phone/termux-jobs",
   "voice/aurora"
  ],

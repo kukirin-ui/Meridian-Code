@@ -45,7 +45,7 @@ function makeWindow(opts) {
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } };
   w.window = w;
   const ctx = vm.createContext(w);
-  const files = [].concat(opts.noSecrets ? [] : ["shared/web/meridian-secrets.js"], ["shared/web/modules/android-lab/meridian-android-lab.js", "shared/web/modules/android-lab/meridian-android-eng.js"], opts.repro ? ["apps/parallel/web/meridian-mind.js", "apps/parallel/web/meridian-knowledge.js", "apps/parallel/web/meridian-repro.js"] : []);
+  const files = [].concat(opts.noSecrets ? [] : ["shared/web/meridian-secrets.js"], ["shared/web/modules/android-lab/meridian-android-lab.js", "shared/web/modules/android-lab/meridian-android-eng.js"], opts.repro ? ["apps/parallel/web/meridian-mind.js", "apps/parallel/web/meridian-library.js", "apps/parallel/web/meridian-knowledge.js", "apps/parallel/web/meridian-repro.js"] : []);
   if (opts.core) w.MeridianData = opts.core;
   vm.runInContext(__K.page, ctx, { filename: "meridian-page.js" });
   files.forEach((f) => vm.runInContext(R(f), ctx, { filename: f }));
