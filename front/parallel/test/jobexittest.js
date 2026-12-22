@@ -46,14 +46,17 @@ function bash(script, home, bin, only) {
   const r = cp.spawnSync(sh, ["-c", script], { env: env, encoding: "utf8" });
   return { code: r.status, out: (r.stdout || "") + (r.stderr || "") };
 }
-const home = fs.mkdtempSync(path.join(os.tmpdir(), "par-job-"));
+const _tmps = [];
+process.on("exit", () => { for (const d of _tmps) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (_) {} } });
+const mkTmp = (p) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), p)); _tmps.push(d); return d; };
+const home = mkTmp("par-job-");
 /* only stand-ins may answer here. The owner's phone has the real termux-job-scheduler, and this command cancels jobs: on the
    first machine without a stand-in it must not find it. PATH is a folder with the few tools the command needs, nothing else */
-const bare = fs.mkdtempSync(path.join(os.tmpdir(), "par-bare-"));
+const bare = mkTmp("par-bare-");
 for (const t of ["sh", "rm", "echo"]) { const p = cp.spawnSync("sh", ["-c", "command -v " + t], { encoding: "utf8" }).stdout.trim(); if (p.startsWith("/")) fs.symlinkSync(p, path.join(bare, t)); }
 const none = bash(a.run("stopAllJobsCmd()"), home, bare, true);
 ok(none.code === 3 && /MERIDIAN_NO_JOBAPI/.test(none.out), "stop all with no scheduler is not stopped", none.code + " " + none.out);
-const bin = fs.mkdtempSync(path.join(os.tmpdir(), "par-bin-"));
+const bin = mkTmp("par-bin-");
 fs.writeFileSync(path.join(bin, "termux-job-scheduler"), "#!/bin/sh\nexit 1\n");
 fs.writeFileSync(path.join(bin, "timeout"), "#!/bin/sh\nshift; exec \"$@\"\n");
 fs.chmodSync(path.join(bin, "termux-job-scheduler"), 0o755);

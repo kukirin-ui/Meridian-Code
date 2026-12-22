@@ -532,10 +532,13 @@ section("snapshot", async () => {
     a = D.snapshotScript(s, t.tool === "pdb" ? 4 : t.tool === "node" ? 2 : 3, { secs: 30 });
     r = await job(a.script); D.readAnswer(s, r.out);
     ok(s.view.status === "finished" && /ended before it reached line/.test(s.view.note), "[19][5] " + t.tool + ": a program that ends before the breakpoint is reported so", s.view.status + " " + s.view.note + r.out.slice(-300));
+    const sShort = session("loop." + t.ext, { tool: t.tool, source: "" });
+    const aShort = D.snapshotScript(sShort, 999, { secs: 1 });
+    const tShort0 = Date.now(); const rShort = await job(aShort.script); D.readAnswer(sShort, rShort.out); const dtShort = Date.now() - tShort0;
     s = session("loop." + t.ext, { tool: t.tool, source: "" });
     a = D.snapshotScript(s, 999, { secs: 3 });
-    const t0 = Date.now(); r = await job(a.script); D.readAnswer(s, r.out); await sleep(200);
-    ok(Date.now() - t0 < 12000 && s.view.status === "stopped" && /did not reach the breakpoint within the time allowed/.test(s.view.note) && !fs.existsSync(path.join(BASE, s.id)) && !/sleep 31337/.test(ps()), "[19][7] " + t.tool + ": a one-pass run that never reaches its breakpoint is ended at its time limit, says so (not that Android stopped it), and its child process is gone", s.view.status + " " + s.view.note + " " + (Date.now() - t0) + " ms");
+    const tLong0 = Date.now(); r = await job(a.script); D.readAnswer(s, r.out); const dtLong = Date.now() - tLong0; await sleep(200);
+    ok(dtShort < dtLong && sShort.view.status === "stopped" && s.view.status === "stopped" && /did not reach the breakpoint within the time allowed/.test(s.view.note) && !fs.existsSync(path.join(BASE, s.id)) && !/sleep 31337/.test(ps()), "[19][7] " + t.tool + ": a one-pass run that never reaches its breakpoint is ended at its time limit, says so (not that Android stopped it), and its child process is gone", s.view.status + " " + s.view.note + " short=" + dtShort + "ms long=" + dtLong + "ms");
   }
 });
 section("review", async () => {

@@ -6,6 +6,7 @@ const ROOT = path.resolve(__dirname, "../../..");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 300) : "")); if (!c) fails++; };
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "models-")), M = path.join(home, "models");
+process.on("exit", () => { try { fs.rmSync(home, { recursive: true, force: true }); } catch (_) {} });
 fs.mkdirSync(M);
 for (const [p, m] of [["8080", "a.gguf"], ["8081", "a.gguf"], ["8087", "g.litertlm"]]) {
   fs.mkdirSync(path.join(home, ".meridian/ports", p, "history"), { recursive: true });

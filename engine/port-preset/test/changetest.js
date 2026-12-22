@@ -7,6 +7,7 @@ const ROOT = path.resolve(__dirname, "../../..");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 300) : "")); if (!c) fails++; };
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "change-"));
+process.on("exit", () => { try { fs.rmSync(home, { recursive: true, force: true }); } catch (_) {} });
 const D = path.join(home, ".meridian/ports/8087"), P = path.join(D, "preset.env");
 fs.mkdirSync(D, { recursive: true }); fs.mkdirSync(path.join(home, "models"));
 const shipped = fs.readFileSync(path.join(ROOT, "ports/8087/conf/preset.env"), "utf8").replace(/\/data\/data\/com\.termux\/files\/home/g, home);

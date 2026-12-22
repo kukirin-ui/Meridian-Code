@@ -185,17 +185,20 @@ function arm() {
   const net = fs.readFileSync(path.join(__dirname, "../../../fetch/download/src/android/java/com/meridian/nullcloud/NcNet.java"), "utf8");
   ok((net.match(/NcRangeDownload\.bodyShort\(code, range,/g) || []).length === 2 && !/static boolean bodyShort\(/.test(net), "a 206 is judged from Content-Range, not from Content-Length alone: NcNet asks the one bodyShort");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "body-"));
-  const rangeSrc = path.join(__dirname, "../../../fetch/download/src/main/java/com/meridian/nullcloud/NcRangeDownload.java");
-  fs.writeFileSync(path.join(dir, "BodyShort.java"), "public class BodyShort {\n public static void main(String[] a) {\n"
-    + " System.out.println(com.meridian.nullcloud.NcRangeDownload.bodyShort(200, null, 10, 10));\n"
-    + " System.out.println(com.meridian.nullcloud.NcRangeDownload.bodyShort(200, null, 10, 9));\n"
-    + " System.out.println(com.meridian.nullcloud.NcRangeDownload.bodyShort(200, null, -1, 4));\n"
-    + " System.out.println(com.meridian.nullcloud.NcRangeDownload.bodyShort(206, null, 5, 5));\n"
-    + " System.out.println(com.meridian.nullcloud.NcRangeDownload.bodyShort(206, \"bytes 0-9/10\", 10, 10));\n"
-    + " System.out.println(com.meridian.nullcloud.NcRangeDownload.bodyShort(206, \"bytes 0-4/10\", 5, 5));\n"
-    + "} }\n");
-  const jav = cp.spawnSync("javac", ["-encoding", "UTF-8", "-nowarn", "-d", dir, "-sourcepath", [path.join(__dirname, "../../../fetch/download/src/main/java"), path.join(__dirname, "../../../phone/net-switch/src/main/java")].join(path.delimiter), rangeSrc, path.join(dir, "BodyShort.java")], { cwd: dir, encoding: "utf8" });
-  const ran = jav.status === 0 ? cp.spawnSync("java", ["-cp", dir, "BodyShort"], { encoding: "utf8" }) : { status: 1, stdout: "", stderr: jav.stderr };
+  let ran;
+  try {
+    const rangeSrc = path.join(__dirname, "../../../fetch/download/src/main/java/com/meridian/nullcloud/NcRangeDownload.java");
+    fs.writeFileSync(path.join(dir, "BodyShort.java"), "public class BodyShort {\n public static void main(String[] a) {\n"
+      + " System.out.println(com.meridian.nullcloud.NcRangeDownload.bodyShort(200, null, 10, 10));\n"
+      + " System.out.println(com.meridian.nullcloud.NcRangeDownload.bodyShort(200, null, 10, 9));\n"
+      + " System.out.println(com.meridian.nullcloud.NcRangeDownload.bodyShort(200, null, -1, 4));\n"
+      + " System.out.println(com.meridian.nullcloud.NcRangeDownload.bodyShort(206, null, 5, 5));\n"
+      + " System.out.println(com.meridian.nullcloud.NcRangeDownload.bodyShort(206, \"bytes 0-9/10\", 10, 10));\n"
+      + " System.out.println(com.meridian.nullcloud.NcRangeDownload.bodyShort(206, \"bytes 0-4/10\", 5, 5));\n"
+      + "} }\n");
+    const jav = cp.spawnSync("javac", ["-encoding", "UTF-8", "-nowarn", "-d", dir, "-sourcepath", [path.join(__dirname, "../../../fetch/download/src/main/java"), path.join(__dirname, "../../../phone/net-switch/src/main/java")].join(path.delimiter), rangeSrc, path.join(dir, "BodyShort.java")], { cwd: dir, encoding: "utf8" });
+    ran = jav.status === 0 ? cp.spawnSync("java", ["-cp", dir, "BodyShort"], { encoding: "utf8" }) : { status: 1, stdout: "", stderr: jav.stderr };
+  } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} }
   ok(ran.status === 0 && ran.stdout.trim() === "false\ntrue\nfalse\ntrue\nfalse\ntrue",
     "a body is short only when bytes are missing or a 206 is not the whole resource", JSON.stringify({ code: ran.status, out: ran.stdout, err: ran.stderr }));
 

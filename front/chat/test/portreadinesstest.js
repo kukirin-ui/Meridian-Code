@@ -1,35 +1,30 @@
-/* Port readiness explanations and blocked send. Deterministic; no live server.
+/* Port readiness explanations and blocked send via the real Chat page. Deterministic; no live server.
    node tools/check/test_stations.js front/chat */
 "use strict";
-const fs = require("fs");
-const path = require("path");
+const K = require("../../../tools/check/testkit.js");
 let fails = 0;
-const ok = (c, n) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) fails++; };
+const ok = (c, n, d) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && d !== undefined ? " | " + JSON.stringify(d) : "")); if (!c) fails++; };
 
-// Extract the function from source so the test exercises the real implementation.
-const src = fs.readFileSync(path.join(__dirname, "../web/chat-front-chat.js"), "utf8");
-const m = src.match(/function portBlockReason\(\) \{[\s\S]*?\n\}/);
-ok(!!m, "portBlockReason found in source");
-const body = m ? m[0] : "function portBlockReason(){return null;}";
+const a = K.app("chat");
+ok(a.run("typeof portBlockReason === 'function' && typeof MeridianPage.need('chat.portblock') === 'function'"),
+  "real portBlockReason is loaded and provided by Chat");
 
 function run(choice, stateK, hasModel) {
-  const X = { choice };
-  const MAIN_PORT = 8080;
-  const PW = {
-    state: () => ({ k: stateK }),
-    modelOf: () => hasModel ? { name: "test" } : null
-  };
-  const MeridianPage = { need: () => PW };
-  const window = { MeridianPage, MeridianPortWin: PW };
-  // eslint-disable-next-line no-new-func
-  const fn = new Function("X", "MAIN_PORT", "window", "MeridianPage", body + "; return portBlockReason();");
-  return fn(X, MAIN_PORT, window, MeridianPage);
+  return a.run(
+    "X.choice = " + JSON.stringify(choice) + ";" +
+    "MeridianPage.stub('chat.portwin', { state: function () { return { k: " + JSON.stringify(stateK) + " }; }, modelOf: function () { return " + (hasModel ? "{ name: 'test' }" : "null") + "; } });" +
+    "portBlockReason();"
+  );
 }
 
-ok(run("local", "off", true) && run("local", "off", true).indexOf("not running") >= 0, "port down explains");
-ok(run("local", "none", false) && run("local", "none", false).indexOf("No model") >= 0, "no model explains");
-ok(run("local", "busy", true) && run("local", "busy", true).indexOf("loading") >= 0, "loading explains");
+const rOff = run("local", "off", true);
+ok(rOff && rOff.indexOf("not running") >= 0, "port down explains", rOff);
+const rNone = run("local", "none", false);
+ok(rNone && rNone.indexOf("No model") >= 0, "no model explains", rNone);
+const rBusy = run("local", "busy", true);
+ok(rBusy && rBusy.indexOf("loading") >= 0, "loading explains", rBusy);
 ok(run("local", "up", true) === null, "ready returns null");
 ok(run("online", "off", false) === null, "online not blocked by port");
 
+console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

@@ -32,6 +32,7 @@ function needTool(t, what) {
 
 /* real bash in a temporary HOME: what Repro Lab's Termux runner does on the phone */
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "aeng-home-"));
+process.on("exit", () => { try { fs.rmSync(HOME, { recursive: true, force: true }); } catch (_) {} });
 function sh(script) {
   const r = cp.spawnSync("bash", ["-c", script], { env: Object.assign({}, process.env, { HOME }), encoding: "utf8", maxBuffer: 64 << 20, timeout: 120000 });
   let out = (r.stdout || "") + (r.stderr || ""); if (out.length > 24000) out = out.slice(-24000);

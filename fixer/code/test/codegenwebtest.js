@@ -9,8 +9,11 @@ const C = global.window.MeridianCodegen, L = C.layout("web");
 assert.ok(L && L.sandbox === "javascript" && L.main === "app.js" && /check_page\.js/.test(L.cmd), "the web layout runs in the JavaScript Sandbox and checks its page");
 assert.strictEqual(C.validateFiles([{ path: "app.js", text: "x" }, { path: "index.html", text: "<p>" }, { path: "test.js", text: "x" }], "web"), "", "a web project with its page passes the contract");
 const chk = C.extraFiles("web").filter(f => f.path === "check_page.js")[0];
-const run = files => { const d = fs.mkdtempSync(path.join(os.tmpdir(), "web-")); Object.keys(files).forEach(k => fs.writeFileSync(path.join(d, k), files[k])); fs.writeFileSync(path.join(d, "check_page.js"), chk.text);
-  try { return { ok: true, out: cp.execFileSync("node", ["check_page.js"], { cwd: d, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) }; } catch (e) { return { ok: false, out: String(e.stderr) }; } };
+const run = files => { const d = fs.mkdtempSync(path.join(os.tmpdir(), "web-"));
+  try { Object.keys(files).forEach(k => fs.writeFileSync(path.join(d, k), files[k])); fs.writeFileSync(path.join(d, "check_page.js"), chk.text);
+    return { ok: true, out: cp.execFileSync("node", ["check_page.js"], { cwd: d, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) }; }
+  catch (e) { return { ok: false, out: String(e.stderr) }; }
+  finally { try { fs.rmSync(d, { recursive: true, force: true }); } catch (_) {} } };
 const page = '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="style.css"><body><input id="q"><ul id="list"></ul><script src="app.js"></script>';
 let r = run({ "index.html": page, "style.css": ":root{--a:#08f}", "app.js": "function add(a,b){return a+b}\nif (typeof document!=='undefined'){document.getElementById('q');document.getElementById('list')}\nif(typeof module!=='undefined')module.exports={add};" });
 assert.ok(r.ok && /PAGE OK/.test(r.out), "a real page passes: " + r.out);

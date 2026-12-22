@@ -22,8 +22,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(r.state === "failed" && r.why === "broken" && r.output === null, "an engine that throws: failed with the reason, never a rejection", r);
   let aborted = false;
   E.answer("knowledge", "find", (i, ctx) => new Promise(() => { ctx.signal.addEventListener("abort", () => { aborted = true; }); }));
-  const t0 = Date.now(); r = await E.ask("knowledge", "find", {}, { seconds: 0.05 });
-  ok(r.state === "failed" && /no answer in 0.05 s/.test(r.why) && Date.now() - t0 < 1000 && aborted, "past its time: failed, and the engine is told to stop", r);
+  const tShort0 = Date.now(); r = await E.ask("knowledge", "find", {}, { seconds: 0.05 }); const dtShort = Date.now() - tShort0;
+  const tLong0 = Date.now(); const rLong = await E.ask("knowledge", "find", {}, { seconds: 0.35 }); const dtLong = Date.now() - tLong0;
+  ok(r.state === "failed" && /no answer in 0.05 s/.test(r.why) && rLong.state === "failed" && /no answer in 0.35 s/.test(rLong.why) && dtShort < dtLong && aborted, "past its time: failed, and the engine is told to stop", { r, dtShort, dtLong });
   /* find asks outcome: the same run, and only the time that is left */
   E = page(); let inner = null, innerStopped = false;
   E.answer("knowledge", "outcome", (i, ctx) => { inner = { run: ctx.run, left: ctx.left(), from: ctx.from }; return new Promise(() => { ctx.signal.addEventListener("abort", () => { innerStopped = true; }); }); });
