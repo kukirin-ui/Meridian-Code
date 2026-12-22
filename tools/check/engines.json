@@ -26,6 +26,13 @@
    "parts": {
     "Jobs": ["core/work", "phone/termux-jobs"],
     "Sandbox": ["fixer/sandbox"]
+   },
+   "entry": {
+    "phone/termux-jobs": {
+     "file": "phone/termux-jobs/web/meridian-jobs.js",
+     "name": "MeridianJobs",
+     "why": "The one way a page gives Core a job: run.job calls this same run(), but an answer that streams, a job longer than an ask may take, and one that outlives its page need its onProgress, onStart and wait()."
+    }
    }
   },
   "repair": {

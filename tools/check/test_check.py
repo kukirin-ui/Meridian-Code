@@ -133,6 +133,11 @@ def cases(root):
         ("a page dependency is not declared", lambda: edit_json(os.path.join(root, "engine", "fit", "station.json"), lambda d: d.update(web_after=d["web_after"][1:])), "not in web_after"),
         ("web_after names what the page does not need", lambda: edit_json(os.path.join(root, "hardware", "cpu-clusters", "station.json"), lambda d: d.update(web_after=["kernel/json"])), "which its page does not need"),
         ("a page stops at start-up", lambda: open(os.path.join(root, KT), "a").write("\nthrow new Error('zz start-up');\n"), "stops at start-up"),
+        # the Run engine's one public entry (engines.json): only that global, only its listed functions, only while it is documented
+        ("an engine goes past another's public entry", lambda: open(os.path.join(root, "library", "card-search", "web", "meridian-cards.js"), "a").write("\nfunction zzDoor() { return termuxRun('true'); }\n"), "library/card-search -> phone/termux-jobs is a new link"),
+        ("a public entry's unlisted function is used", lambda: open(os.path.join(root, "library", "card-search", "web", "meridian-cards.js"), "a").write("\nfunction zzDoor() { return MeridianJobs.zzHidden(); }\n"), "MeridianJobs.zzHidden, which the head of its file does not list"),
+        ("a public entry nobody documents", lambda: swap(os.path.join(root, "phone", "termux-jobs", "web", "meridian-jobs.js"), "   window.MeridianJobs\n", "\n"), "the entry phone/termux-jobs is not documented"),
+        ("a public entry in another engine's name", lambda: edit_json(os.path.join(root, "tools", "check", "engines.json"), lambda d: d["engines"]["models"].update(entry={"phone/files": {"file": "phone/files/web/x.js", "name": "X", "why": "x"}})), "the entry phone/files of the models engine is not in"),
         ("a dependency points up the layers", lambda: edit_json(os.path.join(root, a, "station.json"), lambda d: d["after"].append("front/shell")), "a higher layer"),
         ("stray file in a station", lambda: open(os.path.join(root, b, "notes.txt"), "w").write("x"), "not allowed in a station folder"),
         ("a function written twice", lambda: [open(os.path.join(root, "kernel", d, "src", "main", "java", "meridian", "kernel", d, c + ".java"), "w").write(TWICE % (d, c)) for d, c in (("text", "ZzA"), ("json", "ZzB"))], "written twice: twice"),

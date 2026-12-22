@@ -7,7 +7,10 @@ reach each other through their asks only (MeridianEngines in kernel/page/web/mer
                                             an answer from another station than ASKS says, or a new link around an engine
 
 A link is a station of one engine that names a station of another in "after" or "web_after", or asks MeridianPage for something
-that station hands in. tools/check/engines-baseline.txt lists the links that exist today; the list may only shrink. The
+that station hands in. An engine may name one public entry of one of its stations ("entry" in engines.json: the file, the
+one global it defines, and why an ask cannot carry it). A page that uses nothing of that station but that global, and of it
+only the functions the file's own header lists, comes in by the door and is no link; every other name of the station still is
+one, and so is a Java dependency ("after"). tools/check/engines-baseline.txt lists the links that exist today; the list may only shrink. The
 Foundation and the apps are no engines: anyone may stand on the first, and the apps only show things."""
 import glob
 import json
@@ -39,6 +42,41 @@ def pages(st):
                 yield os.path.relpath(p, ROOT).replace(os.sep, "/"), open(p, encoding="utf-8").read()
 
 
+def entries(m, of):
+    """the declared public entries: station -> (its global, the functions its file's header lists)"""
+    out, errs = {}, []
+    for e, d in m["engines"].items():
+        for st, x in d.get("entry", {}).items():
+            p = os.path.join(ROOT, x.get("file", ""))
+            text = open(p, encoding="utf-8").read() if os.path.isfile(p) else ""
+            head, name = text.split("*/")[0], x.get("name", "")
+            if of.get(st) != e or not x.get("file", "").startswith(st + "/web/"):
+                errs.append("the entry %s of the %s engine is not in a web file of a station of that engine" % (st, e)); continue
+            if not name or not re.search(r"^\s*(?:W|window)\.%s = \{" % re.escape(name or "-"), text, re.M):
+                errs.append("the entry %s: %s does not define %s" % (st, x["file"], name or "its global")); continue
+            if "window." + name not in head or not str(x.get("why", "")).strip():
+                errs.append("the entry %s is not documented: the head of %s has to list window.%s, and engines.json has to say why no ask carries it" % (st, x["file"], name)); continue
+            made = set(re.findall(r"\b(\w+):", re.search(r"^\s*(?:W|window)\.%s = \{([^}]*)\}" % re.escape(name), text, re.M).group(1)))
+            out[st] = (name, {f for f in made if re.search(r"\b%s\b" % f, head)})
+    return out, errs
+
+
+def by_the_door(entry, graph, have):
+    """the (user, station) pairs whose page uses only the entry of that station; a function its header does not list is an error"""
+    used, errs = {}, []
+    for d in graph.values():
+        for x in d["edges"]:
+            if x["owner"] in entry and x["user"] != x["owner"]:
+                used.setdefault((x["user"], x["owner"]), set()).add(x["name"])
+    ok = {k for k, names in used.items() if names == {entry[k[1]][0]} and k[1] not in jsdeps.deps(k[0], "after")}
+    for u, o in sorted(ok):
+        name, funcs = entry[o]
+        for f, text in pages(u):
+            for fn in sorted(set(re.findall(r"\b%s\.(\w+)" % name, text)) - funcs):
+                errs.append("%s uses %s.%s, which the head of its file does not list" % (f, name, fn))
+    return ok, errs
+
+
 def collect():
     m = json.load(open(MAP, encoding="utf-8"))
     errs, of = [], {}
@@ -58,8 +96,12 @@ def collect():
             errs.append("ASKS has %s.%s, but there is no engine %s" % (e, a, e))
         elif of.get(st) != e:
             errs.append("ASKS gives %s.%s to %s, which is not in the %s engine" % (e, a, st, e))
+    entry, more = entries(m, of); errs += more
+    door, more = by_the_door(entry, jsdeps.graph(), have) if entry else (set(), []); errs += more
     links, answered, used = {}, set(), {}
     def link(u, o):
+        if (u, o) in door:
+            return
         if u in of and o in of and of[u] != of[o] and of[u] in m["engines"] and of[o] in m["engines"]:
             links["%s -> %s" % (u, o)] = (of[u], of[o])
     for s in have:
@@ -82,6 +124,7 @@ def collect():
                     used.setdefault((e, a), set()).add(s)
     errs += ["nobody answers %s.%s" % k for k in sorted(asks) if k not in answered]
     errs += ["nothing outside the engine asks %s.%s: it is not connected" % k for k in sorted(asks) if k not in used]
+    collect.door = sorted("%s -> %s" % (u, o) for u, o in door if of.get(u) in m["engines"] and of.get(u) != of.get(o))
     return m, of, errs, links, used
 
 
@@ -102,6 +145,8 @@ def main():
         for (x, a), by in sorted(used.items()):
             if x == e:
                 print("           %s.%s, asked by %s" % (x, a, ", ".join(sorted(by))))
+    for l in collect.door:
+        print("engines: %s, by its public entry" % l)
     for e in errs:
         print("engines: " + e)
     print("engines: %d links go around the asks (before: %d)" % (len(links), len(base)))

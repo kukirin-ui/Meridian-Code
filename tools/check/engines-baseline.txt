@@ -6,7 +6,6 @@ agent/coder -> fixer/template-repair
 agent/coder -> library/learn-gate
 agent/coder -> library/search
 agent/coder -> media/diagram
-agent/coder -> phone/termux-jobs
 agent/rescue -> cloud/platforms
 agent/rescue -> engine/adapter-manager
 agent/rescue -> library/learn-export
@@ -110,10 +109,8 @@ fixer/code -> fixer/sandbox
 fixer/code -> fixer/template-repair
 fixer/code -> library/mind
 fixer/code -> library/search
-fixer/code -> phone/termux-jobs
 fixer/flow -> engine/adapter-manager
 fixer/flow -> library/learn-gate
-fixer/flow -> phone/termux-jobs
 fixer/recipes -> fixer/code
 fixer/recipes -> library/mind
 fixer/repro -> engine/adapter-manager
@@ -138,7 +135,6 @@ lab/android -> fixer/template-repair
 lab/android -> fixer/trace-debug
 lab/android -> library/mind
 lab/android -> library/search
-lab/android -> phone/termux-jobs
 lab/android -> voice/aurora
 lab/lab -> fixer/flow
 lab/lab -> fixer/repro
@@ -147,13 +143,11 @@ lab/lab -> library/card-search
 lab/lab -> library/mind
 lab/lab -> library/search
 lab/lab -> phone/elevation
-lab/lab -> phone/termux-jobs
 lab/vm -> phone/elevation
 lang/translate -> care/pulse
 lang/translate -> phone/termux-jobs
 library/card -> phone/termux-jobs
 library/card-search -> phone/net-switch
-library/card-search -> phone/termux-jobs
 library/learn-export -> core/work
 library/learn-export -> engine/adapter-manager
 library/mind -> lab/android
@@ -167,7 +161,6 @@ media/stage -> fixer/code
 media/stage -> fixer/sandbox
 media/stage -> library/learn-gate
 media/stage -> library/pack
-media/stage -> phone/termux-jobs
 peer/mesh -> core/work
 phone/elevation -> care/pulse
 phone/files -> phone/termux-jobs
