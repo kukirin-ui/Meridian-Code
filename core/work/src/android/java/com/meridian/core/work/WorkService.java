@@ -31,6 +31,7 @@ import meridian.kernel.tasks.Tasks;
 
 import meridian.bus.ports.PortRules;
 import meridian.core.settings.Suite;
+import meridian.core.work.ModelFacts;
 import meridian.core.work.PortUse;
 import meridian.core.work.TermuxCancellation;
 import meridian.core.work.TermuxStream;
@@ -41,7 +42,9 @@ import meridian.engine.memory.Fit;
 import meridian.engine.residency.PortFit;
 import meridian.engine.residency.Turbo;
 import meridian.engine.residency.Wake;
+import meridian.engine.router.Choice;
 import meridian.engine.router.Router;
+import meridian.engine.router.Table;
 
 /**
  * Meridian Core runs the family's long work, so closing an app never kills it. An app that is on screen starts this service
@@ -140,17 +143,18 @@ public class WorkService extends Service {
         if ("phone".equals(kind)) { PhoneReader.lease(this, app, in.getBooleanExtra("on", true), this::doneLater); done(); return continuation(); }
         if ("lease".equals(kind)) { Leases.lease(this, app, in.getBooleanExtra("on", false), str(in, "why"), this::doneLater); done(); return continuation(); }
         if (app.length() == 0 || id.length() == 0) { done(); return continuation(); }
-        if ("http".equals(kind)) http(app, verified, id, str(in, "url"), str(in, "job"), str(in, "path"), str(in, "body"), str(in, "headers"), in.getBooleanExtra("stream", false));
+        if ("http".equals(kind)) http(app, verified, id, str(in, "url"), str(in, "job"), str(in, "path"), str(in, "body"), str(in, "headers"), in.getBooleanExtra("stream", false), num(in, "pick"));
         else if ("shell".equals(kind)) shell(app, id, str(in, "cmd"));
         else if ("termux".equals(kind)) { TermuxJobClass.Kind jobKind = TermuxJobClass.fromExtra(str(in, TermuxJobClass.EXTRA)); if (in.getBooleanExtra("stream", false)) termuxStream(app, id, str(in, "script"), jobKind); else termux(app, id, str(in, "script"), jobKind); }
         else if ("wake".equals(kind)) wake(app, id, str(in, "job"));
-        else if ("route".equals(kind)) route(app, verified, id, str(in, "job"));
+        else if ("route".equals(kind)) route(app, verified, id, str(in, "job"), num(in, "pick"), "1".equals(str(in, "image")), num(in, "chars"));
         else if ("turbo".equals(kind)) turbo(app, id, str(in, "job"), in.getBooleanExtra("on", false));
         done();
         return continuation();
     }
 
     private static String str(Intent i, String k) { String v = i.getStringExtra(k); return v == null ? "" : v; }
+    private static int num(Intent i, String k) { String v = str(i, k); return v.matches("\\d{1,9}") ? Integer.parseInt(v) : 0; }
     /** The family app that made the intent's "who" PendingIntent (Android's record of the creator), or null. */
     @SuppressWarnings("deprecation")
     private static String sender(Intent in) {
@@ -244,6 +248,28 @@ public class WorkService extends Service {
         finally { if (c != null) try { c.disconnect(); } catch (Throwable ignored) { } }
     }
 
+    /* ---------------------------------------------------------------- which running model gets a job (engine/router Choice) */
+    /** the speeds measured on this phone, handed in by Core's Application (engine/proven-settings); null: speed decides nothing */
+    public static volatile ModelFacts.Speed SPEED;
+    private static final java.util.Random RND = new java.util.Random();
+
+    /** what runs on a port, by its own word */
+    private static Choice.Seat seat(int port) { return ModelFacts.seat(port, quickGet("http://127.0.0.1:" + port + "/props")[1]); }
+
+    /** the one decision for every app's job: pick is the port decided before (0: none), honoured only when it is one of the
+     *  job's own ports. It chooses among what runs and starts nothing. */
+    private Router.Route decide(String job, String app, boolean verified, int pick, boolean image, double tokens, long now, meridian.engine.router.Breaker breaker) {
+        Choice.Record rec = null;
+        try { rec = ModelFacts.record(com.meridian.core.mind.MindApi.mind(this), RND, SPEED); }
+        catch (Throwable t) { Log.w("MeridianWork", "the model record was not read; the table's order stands", t); }
+        return Topology.router(this).resolve(job, app, verified, PROBE, breaker, now, new Choice(pick, image, tokens, WorkService::seat, rec));
+    }
+    /** the routing record of a job that goes to port */
+    private Map<String, Object> routed(String job, int port, String why, List<String> tried, int[] order) {
+        Table.Job j = Topology.router(this).table.job(job);
+        return WorkRecord.route(job, port, why, tried, Choice.name(seat(port).model), j == null ? job : j.measure, order);
+    }
+
     private String engine() { return FamilyDataProvider.portData(this, "prm.engine", null); }
 
     /* ---------------------------------------------------------------- http (model answers, NullCloud streams) */
@@ -253,7 +279,7 @@ public class WorkService extends Service {
      * moves to the next server when the chosen one fails before answering; a job with no server left ends "error" with
      * err "no-model: why" and its route, so the caller can go on without a model.
      */
-    private void http(final String app, final boolean verified, final String id, final String url0, final String job, final String path, final String body, final String headers, final boolean stream) {
+    private void http(final String app, final boolean verified, final String id, final String url0, final String job, final String path, final String body, final String headers, final boolean stream, final int pick) {
         final Router router = Topology.router(this);
         final boolean routed = job.length() > 0;
         if (routed && !Router.safePath(path)) { put(this, app, id, "error", "http", "", 0, "Core refused the path of this model request.", 0); return; }
@@ -272,17 +298,19 @@ public class WorkService extends Service {
             long t0 = System.currentTimeMillis();
             String url = url0; int port = direct; Map<String, Object> route = null;
             List<String> tried = new ArrayList<>();
-            boolean hold;
+            boolean hold; int[] order = null;
             if (routed) {
-                Router.Route r = router.resolve(job, app, verified, PROBE, Topology.BREAKER, t0);
+                final boolean image = ModelFacts.image(body); final double tokens = ModelFacts.tokens(body);
+                Router.Route r = decide(job, app, verified, pick, image, tokens, t0, Topology.BREAKER);
                 tried.addAll(r.tried);
-                /* no server for the job: Core starts the first one of its order that may be started and waits for it */
-                if (r.none()) {
+                /* no server for the job: Core starts the first one of its order that may be started and waits for it (not when
+                   one runs and cannot do it: a choice never loads a model) */
+                if (r.mayWake()) {
                     String eng = engine();
                     int w = Topology.residency(WorkService.this).target(job, PROBE, eng);
                     if (w > 0) {
                         put(WorkService.this, app, id, "running", "http", "", 0, "", System.currentTimeMillis() - t0, null, WorkRecord.route(job, w, "starting the " + router.role(w) + " on " + w, tried));
-                        if (wakeWait(app, id, w, eng, tried)) { Topology.BREAKER.release(w); r = router.resolve(job, app, verified, PROBE, Topology.BREAKER, System.currentTimeMillis()); tried.addAll(r.tried); }
+                        if (wakeWait(app, id, w, eng, tried)) { Topology.BREAKER.release(w); r = decide(job, app, verified, pick, image, tokens, System.currentTimeMillis(), Topology.BREAKER); tried.addAll(r.tried); }
                     }
                 }
                 if (r.none()) {
@@ -290,9 +318,9 @@ public class WorkService extends Service {
                     end(app, id);
                     return;
                 }
-                port = r.port; url = "http://127.0.0.1:" + port + path; hold = r.hold;
+                port = r.port; order = r.order; url = "http://127.0.0.1:" + port + path; hold = r.hold;
                 if (!hold && port > 0 && !PAUSED.contains(port)) PORT_USE.acquire(app + ":" + id, port);
-                route = WorkRecord.route(job, port, r.why, tried);
+                route = routed(job, port, r.why, tried, order);
                 put(WorkService.this, app, id, "running", "http", "", 0, "", 0, null, route);
             } else {
                 /* a paused model holds every job, Chat's own too: it cannot answer until it continues */
@@ -369,7 +397,7 @@ public class WorkService extends Service {
                 boolean contextOnly = code == 400;
                 if (!contextOnly) Topology.BREAKER.fail(port, System.currentTimeMillis());
                 tried.add(port + (contextOnly ? " context too small" : " failed: " + (code > 0 ? "HTTP " + code : err)));
-                int next = router.after(job, port, PROBE, Topology.BREAKER, System.currentTimeMillis(), tried);
+                int next = router.after(job, order, port, PROBE, Topology.BREAKER, System.currentTimeMillis(), tried);
                 if (next == 0) {
                     String why = "no model could answer \"" + job + "\": going on without one";
                     route = WorkRecord.route(job, 0, why, tried);
@@ -377,7 +405,7 @@ public class WorkService extends Service {
                     break;
                 }
                 port = next; url = "http://127.0.0.1:" + port + path;
-                route = WorkRecord.route(job, port, "", tried);
+                route = routed(job, port, "", tried, order);
                 put(WorkService.this, app, id, "running", "http", "", 0, "", System.currentTimeMillis() - t0, null, route);
             }
             boolean wasCancelled = !LIVE.containsKey(jobKey);
@@ -529,17 +557,17 @@ public class WorkService extends Service {
      * The router's own answer (Router.resolve with Core's probe and breaker), so a caller that builds its request for the
      * model on that port (Chat: adapters, sampling and thinking are per model) sends it to the port the router chose. A
      * dead connection there cools the port in the breaker; asked again, the router answers the next server of the chain.
-     * text: the port ("0": none); route: { job, port, why, tried }.
+     * text: the port ("0": none); route: { job, port, why, tried, model, measure, order }. models.choose (engine/router
+     * meridian-router.js) is this for the pages; image and chars say what the request will need.
      */
-    private void route(final String app, final boolean verified, final String id, final String job) {
-        final Router router = Topology.router(this);
+    private void route(final String app, final boolean verified, final String id, final String job, final int pick, final boolean image, final int chars) {
         begin(app, id, label(app) + " route");
         go(app, id, new Runnable() { public void run() {
             long t0 = System.currentTimeMillis();
             try {
-                Router.Route r = router.resolve(job, app, verified, PROBE, Topology.BREAKER, t0);
+                Router.Route r = decide(job, app, verified, pick, image, image ? 0 : ModelFacts.tokens(chars), t0, Topology.BREAKER);
                 put(WorkService.this, app, id, r.none() ? "error" : "done", "route", String.valueOf(r.port), 0, r.none() ? "no-model: " + r.why : "",
-                    System.currentTimeMillis() - t0, null, WorkRecord.route(job, r.port, r.why, r.tried));
+                    System.currentTimeMillis() - t0, null, r.none() ? WorkRecord.route(job, 0, r.why, r.tried) : routed(job, r.port, r.why, r.tried, r.order));
             } catch (Throwable t) {
                 put(WorkService.this, app, id, "error", "route", "0", 0, "Core could not route the job: " + t, System.currentTimeMillis() - t0);
             }
@@ -653,7 +681,7 @@ public class WorkService extends Service {
                     end(app, id); return;
                 }
                 if (!onPorts.isEmpty()) { put(this, app, id, "done", "turbo", "Turbo is already on (port " + onPorts.get(0) + ").", 0, "", System.currentTimeMillis() - t0); end(app, id); return; }
-                Router.Route r = Topology.router(this).resolve("aurora", app, true, PROBE, null, t0);
+                Router.Route r = decide("aurora", app, true, 0, false, 0, t0, null);
                 if (r.none()) { fail(app, id, "Aurora's model is not running now, so Turbo has no port to change. Start it in Core › Boot, then turn Turbo on."); return; }
                 int port = r.port;
                 TermuxRunner.Streamed f = TermuxRunner.stream(this, null, PortFit.factsScript(port), null, 30000);

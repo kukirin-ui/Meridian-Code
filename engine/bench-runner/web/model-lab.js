@@ -141,7 +141,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
       if (!r.ok || !tm) return { ok: false, why: r.why || "The server sent no timings (is it llama-server?)." };
       var res = { pp: tm.prompt_per_second, tg: tm.predicted_per_second, ppN: tm.prompt_n, tgN: tm.predicted_n, ppMs: tm.prompt_ms, tgMs: tm.predicted_ms, at: new Date().toISOString().slice(0, 10) };
       var R = L.results[m.name] = L.results[m.name] || {}; R.speed = res; delete R.imported; save();
-      outcome("speed", m.name, Math.min(1, res.tg / 100));
+      outcome("speed", m, Math.min(1, res.tg / 100));
       keepCard(res);
       return { ok: true, res: res };
     });
@@ -577,7 +577,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
         tps: Math.round(med(mt.tps) * 10) / 10, ttft: Math.round(med(mt.ttft)), peakC: Math.round(mt.peak) || 0, gb: Math.round(gb * 100) / 100, perGB: gb ? Math.round(out.meridian / gb) : 0 };
       try { var tu = W.meshTuneFor ? W.meshTuneFor(m) : {}; out.set = { side: tu.backend === "cpu" ? "CPU" : tu.backend === "hybrid" ? "CPU+GPU" : "GPU", bin: tu.bin || "auto", threads: String(tu.threads || ""), ngl: String(tu.ngl || ""), ctx: String(tu.ctx || ""), fa: String(tu.fa || ""), ctk: String(tu.ctk || "") }; } catch (er) { out.set = {}; }
       var L = lab(); L.index = L.index || {}; L.index[m.name] = out; save();
-      outcome("index", m.name, out.meridian / 100);
+      outcome("index", m, out.meridian / 100);
       return { ok: true, res: out };
     });
   }
@@ -667,7 +667,8 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
   }
 
   /* ---------------------------------------------------------------- running */
-  function outcome(cat, name, reward) { MeridianEngines.ask("knowledge", "outcome", { action: "model:" + cat, ctx: String(name).slice(0, 64), reward: Math.max(0, Math.min(1, reward)) }, { from: "model-lab" }); }
+  /* under the model file's name, as its server names it, so a job's verdict and the Lab's are one record */
+  function outcome(cat, m, reward) { MeridianEngines.ask("models", "outcome", { route: { measure: cat, model: String(m.file || m.name).replace(/^.*\//, "").replace(/\.(gguf|litertlm)$/i, "") }, reward: Math.max(0, Math.min(1, reward)), evidence: "Model Lab" }, { from: "model-lab" }); }
   function start(cats) {
     var m = pick(); if (run.on || !m) return;
     run.on = true; run.m = m; run.note = ""; repaint();
@@ -693,7 +694,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
             if (cat === "speed") { if (!o.ok) run.note = o.why; return; }
             if (!o.ok) { if (o.why) run.note = o.why; return; }
             var L = lab(), R = L.results[m.name] = L.results[m.name] || {}; R[cat] = o.res; delete R.imported; save();
-            outcome(cat, m.name, (cat === "tools" ? o.res.s40 : o.res.score) / 100);
+            outcome(cat, m, (cat === "tools" ? o.res.s40 : o.res.score) / 100);
           });
         });
       }, Promise.resolve()).then(function () {

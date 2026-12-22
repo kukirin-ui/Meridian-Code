@@ -783,7 +783,7 @@ function routeLabel(r) {
   if (!r) return "";
   if (r.via === "own") return t("routeOwn");
   if (r.via === "none") return t("routeNone");
-  if (r.via === "core") return r.port === 8083 ? t("routeOwn") : r.port ? t("routeChat").replace("{role}", roleWord(PORT_ROLE[r.port] || "main")).replace("{port}", r.port) : t("routeCore");
+  if (r.via === "core") return (r.port === 8083 ? t("routeOwn") : r.port ? t("routeChat").replace("{role}", roleWord(PORT_ROLE[r.port] || "main")).replace("{port}", r.port) : t("routeCore")) + (r.why ? " · " + r.why : "");
   return "";
 }
 /* the route for the next reading: { via: "core", job } (Core picks), { via: "own", url } (NullCloud's own, directly) or { error } */
@@ -875,7 +875,7 @@ function ncCoreStep(id) {
   const r = ncRec(id); if (!r) return;
   const text = String(r.text || "");
   if (r.gate && r.gate.state !== w.gate) { w.gate = r.gate.state; ncGate(id, r.gate); }
-  if (r.route && state.route && state.route.via === "core" && r.route.port !== state.route.port) { state.route.port = r.route.port; state.route.tried = r.route.tried || []; if (state.meta) state.meta.route = routeLabel(state.route); }
+  if (r.route && state.route && state.route.via === "core" && r.route.port !== state.route.port) { state.route.port = r.route.port; state.route.tried = r.route.tried || []; state.route.why = r.route.model ? r.route.why || "" : ""; if (state.meta) state.meta.route = routeLabel(state.route); }
   if (text.length > w.sent) { const part = text.slice(w.sent); w.sent = text.length; window.ncTok(id, part); }
   if (r.state === "running") return;
   delete ncCore[id];

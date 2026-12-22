@@ -1,8 +1,9 @@
 {
- "_doc": "The router's own table: which job goes to which port, in what order (a seat: one port; a chain: the first that is up and free). What each port is (role, owner, keep, idle) is in ports/PORT/conf/port.json and how it runs in ports/PORT/conf/preset.env: Table.assemble joins them and refuses a job sent to a port of another role.",
+ "_doc": "The router's own table: which job goes to which port, in what order (a seat: one port; a chain: the first that is up and free; once the models were judged at this kind of job, the better proven running one first: Choice.java). measure: the kind of judged results that count for the job, when it is not the job's own name. What each port is (role, owner, keep, idle) is in ports/PORT/conf/port.json and how it runs in ports/PORT/conf/preset.env: Table.assemble joins them and refuses a job sent to a port of another role.",
  "jobs": {
   "agent": {
    "kind": "chain",
+   "measure": "code",
    "ports": [
     8080,
     8081

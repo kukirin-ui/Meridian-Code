@@ -995,8 +995,11 @@
   /* what the library knows about it, sized for the model that will answer (the Knowledge engine's one search) */
   function lookUp(q) {
     var Jobs = W.MeridianJobs, up = Jobs && typeof Jobs.model === "function" && (typeof Jobs.available !== "function" || Jobs.available());
-    return (up ? seatFor(Jobs).catch(function () { return 0; }) : Promise.resolve(0)).then(function (b) { return W.MeridianEngines.ask("knowledge", "find", { q: q, modelB: b, app: APP }, { from: "aurora" }); })
-      .then(function (r) { return r.output || { text: "", cards: [] }; });
+    var none = { port: 0, b: 0 };
+    return (up ? seatFor(Jobs).catch(function () { return none; }) : Promise.resolve(none)).then(function (seat) {
+      return W.MeridianEngines.ask("knowledge", "find", { q: q, modelB: seat.b, app: APP }, { from: "aurora" })
+        .then(function (r) { return Object.assign({}, r.output || { text: "", cards: [] }, { port: seat.port }); });   /* the model the cards were sized for gets the question */
+    });
   }
   function answerWith(q, known) {
     var hit = null, first = known.cards.filter(function (c) { return c.from === "library"; })[0], card = first ? MeridianPage.need("knowledge.card") : null;
@@ -1013,7 +1016,7 @@
         [C("Show me around", function () { step(true); }), C("What should I do?", function () { suggest(); })]);
     });
   }
-  /* a model through Core (job "aurora": 8080, else 8081, else 8082, else 8083 when that server is up).
+  /* a model through Core (job "aurora"; Core decides which running model, models.choose).
      MeridianJobs waits. Cards are sized to the model on the port Core actually routes, never assumed to be 4B.
      Chat's recent turns come with the question, and hers go back to Chat. */
   function clipTurn(t) {
@@ -1038,25 +1041,15 @@
     var n = Number(g[1].replace("_", "."));
     return n > 0 && n < 1000 ? n : 0;
   }
-  function engineNow() {
-    try { var e = W.MeridianBus && MeridianBus.read("prm.engine"); return e && e.data ? e.data : null; } catch (x) { return null; }
-  }
-  /* 0 means unknown: the pack then gives the full set of cards, it does not pretend the model is 4B */
-  function sizeOfPort(port, eng) {
-    eng = eng || {};
-    var name = "";
-    if (port === 8080) name = (eng.name || "") + " " + (eng.file || "");
-    else if (port === 8081) name = (eng.helper && eng.helper.name) || "";
-    else if (port === 8082) name = (eng.judge && eng.judge.name) || "";
-    return billions(name);
-  }
+  /* which running model will answer her: { port, b } from Core's one decision (models.choose), the size read from the name
+     of the file that runs there. b 0 means unknown: the pack then gives the full set of cards, it does not pretend the model is 4B */
   function seatFor(J) {
-    if (!J || typeof J.run !== "function") return Promise.resolve(0);
-    return J.run("route", { job: "aurora" }, { timeoutMs: 8000, prefix: "aur", steps: false }).then(function (r) {
-      var port = r && r.ok ? (Number(r.text) || (r.route && Number(r.route.port)) || 0) : 0;
-      return port ? sizeOfPort(port, engineNow()) : 0;
-    });
+    var E = W.MeridianEngines, q = { job: "aurora" };
+    /* Core's and Gaming's pages do not carry the Models engine: there the same decision is asked of Core's work service itself */
+    if (!E.has("models", "choose")) return J.run("route", q, { timeoutMs: 8000, prefix: "aur", steps: false }).then(function (r) { return seatOf(r && r.ok ? r.route : null); });
+    return E.ask("models", "choose", q, { from: "aurora" }).then(function (r) { return seatOf(r.output); });
   }
+  function seatOf(r) { return { port: Number(r && r.port) || 0, b: billions(r && r.model) }; }
   function cardsFor(known, hit) {
     if (known.text) return "Cards from the family's knowledge, with their status (trust proven and tested ones; an unchecked one is a guess): " + known.text;
     return hit ? "From Meridian's own documents, it may answer it: " + hit.card.title + ". " + String(hit.card.body || "").slice(0, 900) : "";
@@ -1092,7 +1085,7 @@
       if (!msgs.length || msgs[msgs.length - 1].content !== q) msgs.push({ role: "user", content: q });
       /* 16384 is the answer she asks for. The model server's own context is not changed; a refusal falls back to the manual.
          steps: false — her answer is not a line on whatever engine already has the steps sheet open. */
-      return Jobs.model("aurora", "/v1/chat/completions", { messages: msgs, max_tokens: Jobs.cap ? Jobs.cap(16384) : 16384, temperature: 0.4, stream: false }, { timeoutMs: 90000, prefix: "aurora", steps: false });
+      return Jobs.model("aurora", "/v1/chat/completions", { messages: msgs, max_tokens: Jobs.cap ? Jobs.cap(16384) : 16384, temperature: 0.4, stream: false }, { timeoutMs: 90000, prefix: "aurora", steps: false, pick: known.port });
     }).then(function (r) {
       if (!r) return;
       if (!r.ok) {

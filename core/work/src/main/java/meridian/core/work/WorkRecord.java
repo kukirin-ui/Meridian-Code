@@ -61,6 +61,16 @@ public final class WorkRecord {
         return r;
     }
 
+    /** the same, with who answers and what a verdict on the answer counts for (models.outcome): model, measure, and the ports
+     *  in the order they were decided */
+    public static Map<String, Object> route(String job, int port, String why, List<String> tried, String model, String measure, int[] order) {
+        Map<String, Object> r = route(job, port, why, tried);
+        r.put("model", model == null ? "" : model.length() > 120 ? model.substring(0, 120) : model); r.put("measure", measure);
+        List<Object> o = new ArrayList<>(); if (order != null) for (int p : order) o.add((double) p);
+        r.put("order", o);
+        return r;
+    }
+
     /** the record Core writes when the port refused the real one: the app gets a plain error instead of waiting for ever */
     public static String refused(String kind, int code, long ms, long at, String why) {
         return json("error", kind, "", code, "Core could not keep the result: " + why, ms, at, null, null);

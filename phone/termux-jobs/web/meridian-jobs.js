@@ -11,11 +11,12 @@
                                             for the job (docs/ports.json "jobs"); the app never names a model port;
                                       plus body (object, string or null = GET), headers (object), stream (bool)
                                       o: { timeoutMs (default 15 min), onProgress(record), onStart(id), onEnd(id),
+                                           pick (a model job's port, as models.choose decided it; used while it can still take it),
                                            prefix (job id prefix), id (the caller's own job id, kept in its records),
                                       steps (a MeridianSteps run, or false) }
                                       while one run of MeridianSteps works on the page, each call is one of its steps
                                       resolves { ok, text, code, err, ms, route } and never rejects; route is Core's
-                                      routing record for a model job ({ job, port, tried, why }) or null
+                                      routing record for a model job ({ job, port, tried, why, model, measure, order }) or null
      model(job, path, body, o)        http({ job, path, body }, o)
      run(kind, req, o)                any of Core's work kinds (termux { script }, wake { job }), same answer as http
      wait(id, o)                      wait on a job this app started earlier (one that outlived its page: Chat reopened while
@@ -50,7 +51,7 @@
     spec = spec || {};
     var body = spec.body == null ? "" : typeof spec.body === "string" ? spec.body : JSON.stringify(spec.body);
     var req = { body: body };
-    if (spec.job) { req.job = String(spec.job); req.path = String(spec.path || "/v1/chat/completions"); }
+    if (spec.job) { req.job = String(spec.job); req.path = String(spec.path || "/v1/chat/completions"); if (o && Number(o.pick) > 0) req.pick = String(o.pick); }
     else req.url = String(spec.url || "");
     if (spec.headers) req.headers = typeof spec.headers === "string" ? spec.headers : JSON.stringify(spec.headers);
     if (spec.stream) req.stream = true;
@@ -130,6 +131,11 @@
     return t.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^[\s\S]*<\/think>/, "").trim();
   }
   function cancel(id) { try { if (live[id]) work().cancel(id); } catch (e) { } }
+
+  /* run.job: another engine's way to a short job (its steps are the asker's business, so the sheet is left out) */
+  if (W.MeridianEngines) W.MeridianEngines.answer("run", "job", function (q, ctx) {
+    return run(String(q.kind || ""), q.req || {}, { timeoutMs: Math.max(1, ctx.left() - 0.3) * 1000, prefix: ctx.from, steps: false });
+  });
 
   W.MeridianJobs = { available: available, app: app, http: http, run: run, wait: wait, model: model, cancel: cancel, ANSWER: ANSWER, cap: cap, words: words };
   if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianJobs;

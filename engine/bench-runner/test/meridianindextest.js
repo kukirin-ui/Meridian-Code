@@ -57,6 +57,7 @@ w.MeridianEngines.answer("knowledge", "outcome", (o) => { outcomes.push(o); retu
 vm.runInContext("var X = { mesh: { loaded: 'm1' } };", ctx);
 vm.runInContext(fs.readFileSync(__K.web("meridian-sandbox-run.js"), "utf8"), ctx, { filename: "meridian-sandbox-run.js" });
 vm.runInContext(fs.readFileSync(__K.web("meridian-jobs.js"), "utf8"), ctx, { filename: "meridian-jobs.js" });
+vm.runInContext(fs.readFileSync(__K.web("meridian-router.js"), "utf8"), ctx, { filename: "meridian-router.js" });   /* models.outcome */
 vm.runInContext(fs.readFileSync(__K.web("model-lab.js"), "utf8"), ctx, { filename: "model-lab.js" });
 const L = w.ModelLab;
 /* what the stand-in knows: the JSON cases and the rules, by their prompts */
@@ -98,7 +99,7 @@ startBtn.f();
     ok(x.gpu === "Samsung Xclipse 960" && x.file === "Qwen3.5-0.8B-Q4_K_M.gguf" && /^\d{4}-\d\d-\d\d$/.test(x.at), "it says what was measured: model file, GPU, date");
     const rep = L.report(x);
     ok(/# Meridian Index v1: Qwen3\.5-0\.8B/.test(rep) && /Alone: 10 · With Meridian: 100/.test(rep) && /checked by code/.test(rep) && /6 of 40 tools/.test(rep), "the report to copy: the numbers, how they were checked, what Meridian added", rep.split("\n")[4]);
-    ok(outcomes.some((o) => o.action === "model:index" && o.reward === 1), "Core hears the result (learner chat, model:index)");
+    ok(outcomes.some((o) => o.action === "model:index" && o.reward === 1 && o.ctx === "Qwen3.5-0.8B-Q4_K_M" && o.evidence === "Model Lab"), "Core hears the result under the model file's name, as the Lab's (learner chat, model:index)", JSON.stringify(outcomes));
     /* 3.0.32 programs run in a sandbox (Parallel's run.sh when installed, else a wiped folder with limits); Meridian full is
        there for Code and Math and equals Meridian when no helper or judge runs */
     const sb = cmds.filter((c) => /run mlab/.test(c));

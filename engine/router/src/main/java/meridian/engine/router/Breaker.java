@@ -20,6 +20,8 @@ public final class Breaker {
         s[1] = 1;   // half-open: this request is the test
         return null;
     }
+    /** true while the server is skipped; only looks, so it never takes the one test request */
+    public synchronized boolean skipped(int port, long now) { long[] s = state.get(port); return s != null && (now < s[0] || s[1] == 1); }
     public synchronized void fail(int port, long now) { state.put(port, new long[] { now + COOL_MS, 0 }); }
     public synchronized void ok(int port) { state.remove(port); }
     /** a test request that ended without an answer either way (cancelled): the next one may test again */

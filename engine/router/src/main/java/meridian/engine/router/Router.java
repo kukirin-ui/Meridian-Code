@@ -2,6 +2,7 @@ package meridian.engine.router;
 
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -44,8 +45,15 @@ public final class Router {
      *  job on a busy seat waits for it; tried = every server looked at and why. */
     public static final class Route {
         public final String job; public final int port; public final boolean hold; public final String why; public final List<String> tried;
-        Route(String job, int port, boolean hold, String why, List<String> tried) { this.job = job; this.port = port; this.hold = hold; this.why = why; this.tried = tried; }
+        /** the ports in the order they were decided (after() goes on in it) */
+        public final int[] order;
+        /** a model runs, but none that can do this job: no other one is loaded for it */
+        public final boolean unable;
+        Route(String job, int port, boolean hold, String why, List<String> tried) { this(job, port, hold, why, tried, new int[0], false); }
+        Route(String job, int port, boolean hold, String why, List<String> tried, int[] order, boolean unable) { this.job = job; this.port = port; this.hold = hold; this.why = why; this.tried = tried; this.order = order; this.unable = unable; }
         public boolean none() { return port == 0; }
+        /** may a server be started for this job: none took it, and not because what runs cannot do it */
+        public boolean mayWake() { return none() && !unable; }
     }
 
     /* ---------------------------------------------------------------- addresses */
@@ -160,7 +168,10 @@ public final class Router {
      * never treated as Chat). A seat gets its server unless it is down or loading; on a busy seat another app's job is held.
      * A chain takes the first server of its order that is UP and not cooling down. No server left: port 0.
      */
-    public Route resolve(String jobName, String app, boolean verified, Probe probe, Breaker breaker, long now) {
+    public Route resolve(String jobName, String app, boolean verified, Probe probe, Breaker breaker, long now) { return resolve(jobName, app, verified, probe, breaker, now, null); }
+
+    /** The same with a choice among the running models (Choice; null: the table's order). A seat has one server: nothing to choose. */
+    public Route resolve(String jobName, String app, boolean verified, Probe probe, Breaker breaker, long now, Choice choice) {
         List<String> tried = new ArrayList<>();
         Table.Job j = table.job(jobName);
         if (j == null) return new Route(jobName, 0, false, "unknown job \"" + jobName + "\" (docs/ports.json models)", tried);
@@ -168,11 +179,21 @@ public final class Router {
         /* the breaker is for chains (skip a failed server, take the next); a seat has no next, so it is looked at every
            time: a seat that was down a moment ago and was just started answers at once */
         if (!j.chain()) breaker = null;
-        for (int port : j.ports) {
+        int[] order = j.ports; int won = 0; String chosen = "";
+        if (choice != null && j.chain() && choice.matters(j)) {
+            final Probe ask = probe; final Map<Integer, Health> seen = new HashMap<>();   /* each server is looked at once */
+            probe = port -> seen.computeIfAbsent(port, p -> ask == null ? Health.UP : ask.look(p));
+            List<Integer> up = new ArrayList<>();
+            for (int port : j.ports) if ((breaker == null || !breaker.skipped(port, now)) && probe.look(port) == Health.UP) up.add(port);
+            Choice.Order o = choice.order(j, up);
+            order = o.ports; won = o.won; chosen = o.why; tried.addAll(o.out);
+            if (o.none) return new Route(j.name, 0, false, "no running model can do \"" + j.name + "\" (" + String.join(", ", tried) + "); no other one is loaded for it", tried, order, true);
+        }
+        for (int port : order) {
             String r = breaker == null ? null : breaker.blocked(port, now);
             if (r != null) { tried.add(port + " " + r); continue; }
             Health h = probe == null ? Health.UP : probe.look(port);
-            if (h == Health.UP) { tried.add(port + " up"); return new Route(j.name, port, false, "", tried); }
+            if (h == Health.UP) { tried.add(port + " up"); return new Route(j.name, port, false, port == won ? chosen : "", tried, order, false); }
             if (h == Health.BUSY && !j.chain()) {
                 tried.add(port + " busy");
                 return new Route(j.name, port, !chat, chat ? "" : "waits for Chat's " + role(port), tried);
@@ -186,11 +207,14 @@ public final class Router {
     }
 
     /** The next server of a chain after a failed answer from port (connection lost, 5xx, context too small), or 0. */
-    public int after(String jobName, int port, Probe probe, Breaker breaker, long now, List<String> tried) {
+    public int after(String jobName, int port, Probe probe, Breaker breaker, long now, List<String> tried) { return after(jobName, null, port, probe, breaker, now, tried); }
+
+    /** The same in the order this job was decided in (Route.order; null: the table's). */
+    public int after(String jobName, int[] order, int port, Probe probe, Breaker breaker, long now, List<String> tried) {
         Table.Job j = table.job(jobName);
         if (j == null || !j.chain()) return 0;
         boolean past = false;
-        for (int p : j.ports) {
+        for (int p : order == null || order.length == 0 ? j.ports : order) {
             if (p == port) { past = true; continue; }
             if (!past) continue;
             String r = breaker == null ? null : breaker.blocked(p, now);

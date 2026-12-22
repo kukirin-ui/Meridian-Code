@@ -23,6 +23,9 @@
   "library/mind",
   "fixer/isisnot"
  ],
+ "test_with": [
+  "library/test-db"
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

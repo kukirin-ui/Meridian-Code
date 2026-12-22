@@ -6,6 +6,12 @@ const watch = fs.readFileSync(path.join(ROOT, "core/work/src/android/java/com/me
 const termux = fs.readFileSync(path.join(ROOT, "core/work/src/android/java/com/meridian/core/work/TermuxRunner.java"), "utf8");
 let fails = 0;
 const ok = (condition, name) => { console.log((condition ? "ok   " : "FAIL ") + name); if (!condition) fails++; };
+/* one decision for every job: the router is asked in one place, with the choice among running models, and a choice starts nothing */
+ok((src.match(/\.resolve\(/g) || []).length === 1 && /resolve\(job, app, verified, PROBE, breaker, now, new Choice\(pick, image, tokens, WorkService::seat, rec\)\)/.test(src),
+  "every job's port is decided in WorkService.decide");
+ok(/if \(r\.mayWake\(\)\) \{\s*String eng = engine\(\);/.test(src) && !/if \(r\.none\(\)\) \{\s*String eng/.test(src), "a server is started only when nothing runs for the job, never because of a choice");
+ok(/router\.after\(job, order, port,/.test(src), "after a failed answer the job goes on in the order it was decided in");
+ok(!/wake|TermuxRunner|start\(/i.test(fs.readFileSync(path.join(ROOT, "engine/router/src/main/java/meridian/engine/router/Choice.java"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*/g, "")), "the choice itself has no way to start or stop a server");
 ok(/public synchronized int onStartCommand\(Intent in, int flags, int startId\)/.test(src),
   "a new service start and its lease/job registration are atomic against idle completion");
 ok(/private synchronized void done\(\)/.test(src),

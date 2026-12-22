@@ -24,7 +24,9 @@ public final class Table {
     }
     public static final class Job {
         public final String name, kind, what, role; public final int[] ports;
-        Job(String name, String kind, int[] ports, String what, String role) { this.name = name; this.kind = kind; this.ports = ports; this.what = what; this.role = role; }
+        /** the kind of results that say how good a model is at this job: its own name, or another kind that is the same work */
+        public final String measure;
+        Job(String name, String kind, int[] ports, String what, String role, String measure) { this.name = name; this.kind = kind; this.ports = ports; this.what = what; this.role = role; this.measure = measure; }
         public boolean chain() { return "chain".equals(kind); }
     }
 
@@ -81,7 +83,9 @@ public final class Table {
                 String has = "chat"; for (Server x : servers) if (x.port == ports[i]) has = x.role;
                 if (!has.equals(role)) throw new IllegalArgumentException("models: job " + name + " (" + role + ") sent to port " + ports[i] + ", a " + has + " port");
             }
-            jobs.add(new Job(name, kind, ports, str(v.get("what")), role));
+            String measure = v.containsKey("measure") ? str(v.get("measure")) : name;
+            if (!measure.matches("[a-z]{2,16}")) throw new IllegalArgumentException("models: job " + name + ": bad measure " + measure);
+            jobs.add(new Job(name, kind, ports, str(v.get("what")), role, measure));
         }
         return new Table(servers, jobs);
     }

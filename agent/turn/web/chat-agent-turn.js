@@ -48,7 +48,7 @@ var turnRoute = null;   /* var: read by coreResult, which can run before this li
    recommend thinking mode for reasoning tasks, and a word problem is where a small model guesses without it */
 const THINK_MATH_RX = /\b(solve|prove|equation|probability|how many|how much|how long|how far|average|ratio|percent(age)?|riješi|dokaži|jednadžb|vjerojatnost|koliko|prosjek|omjer|postot)/i;
 /* Seat 2 is Seat 1's backup (docs/ports.json model chain), and Core decides which one answers
-   (engine/router, DUPLICATES.md C1): Chat asks Core where the turn goes (WorkService "route"), builds the request for that
+   (engine/router, DUPLICATES.md C1): Chat asks Core where the turn goes (models.choose), builds the request for that
    port's model (its adapters, sampling and thinking) and sends it there. When the answer fails, Chat asks again: a Seat 1
    that does not take the connection is down for Core's probe and cooled by its breaker, so Core answers Seat 2, and the
    same turn goes once to Seat 2's model, and Chat says so. A turn the owner stopped is not retried. */
@@ -651,10 +651,12 @@ function samplingFor(lm, think) {
   Object.keys(want).forEach(function (k) { const v = a[own[k]]; if (v === undefined || v === null || String(v).trim() === "") out[k] = want[k]; });
   return out;
 }
-/* where Core sends Chat's turn now: its port, or 0 when Core has no answer (no route kind, no Core) */
-function chatRoute() {
-  if (!window.MeridianJobs || !MeridianJobs.available()) return Promise.resolve(0);
-  return MeridianJobs.run("route", { job: "chat" }, { timeoutMs: 8000, prefix: "route" }).then(function (r) { return r && r.ok ? Number(r.text) || 0 : 0; }, function () { return 0; });
+/* where Core sends Chat's turn now (models.choose): { port, evidence }; port 0 when Core has no answer. A model the owner
+   locked in Chat's model picker is his choice: it goes along as the pick, and no record moves it */
+function chatRoute(req) {
+  const m = JSON.stringify(req.messages || []), image = /"image_url"/.test(m);
+  return MeridianEngines.ask("models", "choose", { job: "chat", pick: X.mesh && X.mesh.lock && X.mesh.lock === X.mesh.loaded ? MAIN_PORT : 0, image: image, chars: image ? 0 : m.length }, { from: "chat" })
+    .then(function (r) { return r.output || { port: 0, evidence: "" }; });
 }
 function coreAnswerNow(req, who, cfg, lm) {
   if (!registeredChatPort(MAIN_PORT)) return Promise.resolve({ ok: false, message: "Chat's main model seat is missing from the shared port registry." });
@@ -662,19 +664,21 @@ function coreAnswerNow(req, who, cfg, lm) {
   /* a turn for another seat (line 2, a role) or one already moved: sent as it is */
   if (req.noBackup || !new RegExp("^http://(127\\.0\\.0\\.1|localhost):" + MAIN_PORT + "\\b").test(base)) return coreAnswerOnce(req, who, cfg, lm);
   /* the same turn on another seat Core chose: that seat's model, with its own settings */
-  const onSeat = function (port, failed) {
+  const onSeat = function (to, failed) {
+    const port = to.port;
     const h = port === ROLES.helper.port ? roleModel("helper") : null;
     if (!h) return failed || { ok: false, message: "Meridian Core sends this turn to " + port + ", and Chat has no model there." };
-    toast("Seat 1 is not answering; Seat 2 (" + h.name + ") answers.");
+    toast(!failed && to.evidence ? "Seat 2 answers. " + to.evidence : "Seat 1 is not answering; Seat 2 (" + h.name + ") answers.");
     return coreAnswerOnce(Object.assign({}, req, { baseUrl: "http://127.0.0.1:" + port + "/v1", model: h.name, noBackup: true }), who, cfg, h).then(function (r2) {
-      if (r2.ok) r2.backup = h.name; return r2;
+      if (r2.ok) { r2.backup = h.name; r2.chosen = to.evidence; } return r2;
     });
   };
-  return chatRoute().then(function (port) {
-    if (port && port !== MAIN_PORT) return onSeat(port, null);
+  return chatRoute(req).then(function (to) {
+    if (to.port && to.port !== MAIN_PORT) return onSeat(to, null);
     return coreAnswerOnce(req, who, cfg, lm).then(function (res) {
+      if (res.ok) res.chosen = to.evidence;
       if (res.ok || res.stopped) return res;
-      return chatRoute().then(function (p2) { return p2 && p2 !== MAIN_PORT ? onSeat(p2, res) : res; });
+      return chatRoute(req).then(function (t2) { return t2.port && t2.port !== MAIN_PORT ? onSeat(t2, res) : res; });
     });
   });
 }
@@ -1296,7 +1300,7 @@ async function sendMessage() {
     if (i === 0 && !failed && !userStop && !heat && !toolMiss) saveLessons(reply, text, (ctx.recipes || []).concat(ctx.used || []).filter(function (x) { return x !== "dictionary"; }));
     if (enReply) c.messages[c.messages.length - 1].en = enReply;
     /* M3 under the answer: llama.cpp's own speed when the phone answered ("offline"), or "online" for a cloud model */
-    if (!failed) { const lm = c.messages[c.messages.length - 1], lres = window.__lastRes; lm.net = window.__turnLocal ? "offline" : "online"; if (window.__turnLocal && lres && Number(lres.tps) > 0) lm.tps = Math.round(Number(lres.tps) * 10) / 10; }
+    if (!failed) { const lm = c.messages[c.messages.length - 1], lres = window.__lastRes; lm.net = window.__turnLocal ? "offline" : "online"; if (window.__turnLocal && lres && Number(lres.tps) > 0) lm.tps = Math.round(Number(lres.tps) * 10) / 10; if (window.__turnLocal && lres && lres.chosen) lm.chosen = String(lres.chosen).slice(0, 200); }
     if (i === 0 && ctx.web && ctx.noCard && !outBlock && !failed && !userStop && !heat) saveWebCard(askText, enReply || shownReply, ctx, seat.name);
     c.updated = Date.now(); saveChats(chats); paint();
     if (i === 0 && !failed && !outBlock && !userStop && !heat) {

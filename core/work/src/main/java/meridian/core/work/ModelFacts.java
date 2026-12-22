@@ -1,0 +1,63 @@
+package meridian.core.work;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Random;
+
+import meridian.engine.memory.Context;
+import meridian.engine.router.Choice;
+import meridian.kernel.json.Json;
+import meridian.library.mind.Mind;
+
+/**
+ * What the router's Choice is told about the running models, as plain Java: what a server says it is (its /props), what a
+ * request needs (a picture, a long prompt) and Core's one record of how each model did (library/mind Mind.models).
+ */
+public final class ModelFacts {
+    private ModelFacts() { }
+
+    /** a prompt shorter than this fits every port's context: the servers are not asked for it */
+    static final double SHORT = 2048;
+
+    /** tokens a second as measured on this phone for a model on a port, 0 when it never was (engine/proven-settings) */
+    public interface Speed { double of(int port, String model); }
+
+    /** a server's /props: llama-server gives model_path, default_generation_settings.n_ctx and modalities.vision
+     *  (github.com/ggml-org/llama.cpp tools/server/README.md), our LiteRT server model and n_ctx. Not JSON: nothing is known */
+    public static Choice.Seat seat(int port, String props) {
+        Map<?, ?> o; try { o = map(Json.parse(props == null || props.isEmpty() ? "{}" : props)); } catch (IllegalArgumentException e) { o = Map.of(); /* the read limit cut it, or it is no llama-server */ }
+        Object model = o.get("model_path") != null ? o.get("model_path") : o.get("model"), ctx = map(o.get("default_generation_settings")).get("n_ctx"), see = map(o.get("modalities")).get("vision");
+        if (ctx == null) ctx = o.get("n_ctx");
+        /* our LiteRT server takes text only (engine/start-port litert-server.py) */
+        Boolean vision = see instanceof Boolean ? (Boolean) see : "litert-lm".equals(o.get("engine")) ? Boolean.FALSE : null;
+        return new Choice.Seat(port, model instanceof String ? (String) model : "", ctx instanceof Number ? ((Number) ctx).intValue() : 0, vision);
+    }
+    private static Map<?, ?> map(Object o) { return o instanceof Map ? (Map<?, ?>) o : Map.of(); }
+
+    /** does the request carry a picture */
+    public static boolean image(String body) { return body != null && body.contains("\"image_url\""); }
+    /** the prompt's length in tokens as the family estimates it (engine/fit); 0: short, or a picture's bytes, which are not text */
+    public static double tokens(String body) { return body == null || image(body) ? 0 : tokens(body.length()); }
+    public static double tokens(int chars) { double t = Context.tokens(chars); return t > SHORT ? t : 0; }
+
+    /** Core's record, for one decision */
+    public static Choice.Record record(Mind mind, Random rnd, Speed speed) {
+        return new Choice.Record() {
+            public Map<String, Choice.Score> of(String measure) {
+                Map<String, Choice.Score> out = new LinkedHashMap<>();
+                try {
+                    for (Map.Entry<String, Map<String, Object>> e : mind.models(measure, Choice::key, rnd).entrySet()) {
+                        Map<String, Object> r = e.getValue();
+                        out.put(e.getKey(), new Choice.Score(num(r, "results"), num(r, "sample"), num(r, "mean"), (int) num(r, "jobs"), (int) num(r, "passed")));
+                    }
+                } catch (RuntimeException e) {   /* a record that cannot be read never stops a job: the table's order stands */
+                    java.util.logging.Logger.getLogger("core.work").log(java.util.logging.Level.WARNING, "the model record was not read", e);
+                    return Map.of();
+                }
+                return out;
+            }
+            public double tps(int port, String model) { return speed == null ? 0 : speed.of(port, model); }
+        };
+    }
+    private static double num(Map<String, Object> r, String k) { return ((Number) r.get(k)).doubleValue(); }
+}

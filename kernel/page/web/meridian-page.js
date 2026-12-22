@@ -133,7 +133,10 @@
   var ASKS = {
     "knowledge.find": ["library/pack", "what the library knows about a question, sized for the model that gets it: { q, modelB, room, app, career, fixes, lang, examples, slot }", 10],
     "knowledge.choose": ["library/mind", "the order to try settings in, by what passed before with this model: { what, options, ctx }; each try is told as an outcome { action: what + \":\" + option, ctx, reward }", 5],
-    "knowledge.outcome": ["library/mind", "how a job ended, told once when it ended: { kind, reward, evidence, ... } (Core's learning)", 10]
+    "knowledge.outcome": ["library/mind", "how a job ended, told once when it ended: { kind, reward, evidence, ... } (Core's learning)", 10],
+    "models.choose": ["engine/router", "which running model gets a job, decided in Core for every app: { job, pick (a port the owner chose), image, chars }; the answer's port goes back with the job as pick. Nothing is started or stopped", 9],
+    "models.outcome": ["engine/router", "a check's verdict on a model's answer, for the model that gave it: { route (as the answer came with), pass or reward, evidence }; an answer nobody checked is not told", 10],
+    "run.job": ["phone/termux-jobs", "a short job of Core's work service, its answer as MeridianJobs gives it: { kind, req }", 9]
   };
   var fns = {}, live = {}, seq = 0;
   function key(engine, ask) { var k = engine + "." + ask; if (!Object.prototype.hasOwnProperty.call(ASKS, k)) throw new Error("MeridianEngines: " + k + " is not in ASKS"); return k; }

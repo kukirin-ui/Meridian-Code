@@ -234,6 +234,50 @@ public final class Mind {
         return res;
     }
 
+    /** a model's old results weigh half after this many days without a new one: settings, adapters and the app change under
+     *  it. Forgetting also what is not being used is what lets a model that lost its place be tried again (discounted Thompson
+     *  sampling, arXiv 2305.10718; ParetoBandit's staleness, arXiv 2604.00136); LAMBDA alone forgets only when a result
+     *  comes in. The 60 days are chosen, not measured. */
+    public static final double MODEL_HALF_DAYS = 60;
+    static final String[] APPS = { "core", "chat", "gaming", "parallel", "nullcloud" };
+
+    /**
+     * How every model did at one kind of job, from the outcomes "model:KIND" with the model's name as ctx, all apps together:
+     * key(name) -> {results, sample, mean, jobs, passed}. results: how many still count; sample: one Thompson draw (the
+     * kernel's mindRank, as rank() uses it); jobs and passed: the judged jobs of the last 30 days, without Model Lab's own
+     * test sets (evidence "Model Lab"). At most the 32 newest models. Empty when nothing was ever judged.
+     */
+    public Map<String, Map<String, Object>> models(String kind, java.util.function.UnaryOperator<String> key, Random rnd) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (String app : APPS) { String k = app + ":model:" + kind; rows.addAll(db.rows("SELECT key, alpha, beta, n, at FROM arm WHERE key >= ? AND key < ?", k + "|", k + "}")); }
+        rows.sort((a, b) -> Long.compare(((Number) b.get("at")).longValue(), ((Number) a.get("at")).longValue()));
+        Map<String, double[]> sum = new LinkedHashMap<>();   /* alpha, beta (from Beta(1,1)), results */
+        for (Map<String, Object> r : rows) {
+            String full = (String) r.get("key"), m = key.apply(full.substring(full.indexOf('|') + 1));
+            if (m.isEmpty() || (!sum.containsKey(m) && sum.size() >= 32)) continue;
+            double n = ((Number) r.get("n")).doubleValue(), prior = Math.pow(LAMBDA, n);   /* what is left of Beta(1,1) in the arm */
+            long days = Math.max(0, now.getAsLong() - ((Number) r.get("at")).longValue()) / DAY;   /* whole days: today's results count whole */
+            double w = Math.pow(0.5, days / MODEL_HALF_DAYS);
+            double[] s = sum.computeIfAbsent(m, x -> new double[] { 1, 1, 0 });
+            s[0] += w * Math.max(0, ((Number) r.get("alpha")).doubleValue() - prior); s[1] += w * Math.max(0, ((Number) r.get("beta")).doubleValue() - prior); s[2] += w * n;
+        }
+        Map<String, Map<String, Object>> out = new LinkedHashMap<>();
+        if (sum.isEmpty()) return out;
+        Map<String, Object> arms = new LinkedHashMap<>();
+        for (Map.Entry<String, double[]> e : sum.entrySet()) arms.put("core:" + e.getKey() + "|", Map.of("alpha", e.getValue()[0], "beta", e.getValue()[1], "n", 0));
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("caller", "core"); args.put("actions", new ArrayList<>(sum.keySet())); args.put("arms", arms); args.put("seed", rnd.nextLong() & SEED_BITS);
+        for (Object o : (List<?>) ((Map<?, ?>) Json.parse(RustCore.call("mindRank", Json.json(args)))).get("ranked")) {
+            Map<?, ?> r = (Map<?, ?>) o; String m = (String) r.get("action"); Map<String, Object> x = new LinkedHashMap<>();
+            x.put("results", sum.get(m)[2]); x.put("sample", r.get("p")); x.put("mean", r.get("mean")); x.put("jobs", 0L); x.put("passed", 0L); out.put(m, x);
+        }
+        for (Map<String, Object> r : db.rows("SELECT ctx, COUNT(*) AS jobs, SUM(reward >= 0.5) AS passed FROM outcome WHERE action=? AND evidence NOT LIKE 'Model Lab%' GROUP BY ctx", "model:" + kind)) {
+            Map<String, Object> x = out.get(key.apply(String.valueOf(r.get("ctx")))); if (x == null) continue;
+            x.put("jobs", (Long) x.get("jobs") + ((Number) r.get("jobs")).longValue()); x.put("passed", (Long) x.get("passed") + ((Number) r.get("passed")).longValue());
+        }
+        return out;
+    }
+
     /** a stored arm, or null when this phone has no outcome for it yet */
     public Arm arm(String key) {
         List<Map<String, Object>> a = db.rows("SELECT alpha, beta FROM arm WHERE key=?", key);

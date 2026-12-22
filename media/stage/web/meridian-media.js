@@ -243,7 +243,7 @@
     return J.model("media", "/v1/chat/completions", body, { prefix: "md", onStart: onStart, onEnd: onEnd, onProgress: function () { if (told || !onRunning) return; told = true; onRunning(); } }).then(function (r) {
       if (!r || !r.ok) return { ok: false, why: String((r && r.err) || "The model did not answer").slice(0, 200) };
       var text = textOf(r.text);
-      return text.trim() ? { ok: true, text: text } : { ok: false, why: "The model sent an empty answer" };
+      return text.trim() ? { ok: true, text: text, route: r.route } : { ok: false, why: "The model sent an empty answer" };
     }, function () { return { ok: false, why: "The model did not answer" }; });
   }
   function ask(question, hooks) {
@@ -282,9 +282,9 @@
     if (!String(code || "").trim()) return Promise.resolve({ ran: false, why: "No model code to check." });
     if (HOST_ACCESS.test(code)) return Promise.resolve({ ran: true, ok: false, kind: "javascript", net: true, why: "It asks for host or network access. There is no wall, so it was not run." });
     if (!kind) return Promise.resolve({ ran: false, why: "Not JavaScript or SVG, so it was not checked." });
-    if (kind === "svg-bad") return Promise.resolve({ ran: true, ok: false, kind: "svg", why: "The SVG has a script or more than one picture." });
+    if (kind === "svg-bad") return Promise.resolve({ ran: true, ok: false, judged: true, kind: "svg", why: "The SVG has a script or more than one picture." });
     if (hooks && hooks.check) {
-      try { return Promise.resolve(hooks.check(code, kind)).then(function (r) { return r && r.ok != null ? { ran: true, ok: !!r.ok, kind: kind, why: r.why || "" } : { ran: true, ok: false, kind: kind, why: "The check did not answer." }; }, function () { return { ran: true, ok: false, kind: kind, why: "The check did not answer." }; }); }
+      try { return Promise.resolve(hooks.check(code, kind)).then(function (r) { return r && r.ok != null ? { ran: true, ok: !!r.ok, judged: true, kind: kind, why: r.why || "" } : { ran: true, ok: false, kind: kind, why: "The check did not answer." }; }, function () { return { ran: true, ok: false, kind: kind, why: "The check did not answer." }; }); }
       catch (e) { return Promise.resolve({ ran: true, ok: false, kind: kind, why: "The check did not answer." }); }
     }
     if (kind === "javascript") {
@@ -293,14 +293,14 @@
       return Promise.resolve(CG.runCode("javascript", [{ path: "main.js", text: code }], String(ask || ""), { cmd: "node main.js", timeoutS: 15, rounds: 3, isTest: /$^/, goal: "It must run to the end. Change only main.js." })).then(function (r) {
         r = r || {};
         var file = (r.files || []).filter(function (f) { return f.path === "main.js"; })[0];
-        return { ran: true, ok: !!r.ok, kind: kind, why: r.why || "", saved: r.saved || "", code: file && file.text ? file.text : code, attempts: r.attempts || 0, by: r.by || "", engine: true };
+        return { ran: true, ok: !!r.ok, judged: r.ok ? true : (r.attempts || 0) > 0 && !/Termux|Sandbox|Meridian Core/.test(r.why || ""), kind: kind, why: r.why || "", saved: r.saved || "", code: file && file.text ? file.text : code, attempts: r.attempts || 0, by: r.by || "", engine: true };
       }, function () { return { ran: true, ok: false, kind: kind, why: "The code engine did not answer.", engine: true }; });
     }
     var S = W.MeridianSandbox;
     if (!S || typeof S.run !== "function") return Promise.resolve({ ran: false, kind: kind, why: "The Sandbox is not on this page." });
     return Promise.resolve(S.run({ lang: "javascript", files: [{ path: "main.js", text: SVG_CHECK }, { path: "pic.svg", text: code }], build: "", cmd: "node main.js", timeoutS: 15, memMB: 256 })).then(function (r) {
       var ok = !!(r && r.ok && r.exit === 0);
-      return { ran: true, ok: ok, kind: kind, why: ok ? "" : String((r && (r.err || r.error)) || "the check failed").slice(0, 160) };
+      return { ran: true, ok: ok, judged: !!r && !r.error && !r.timedOut && typeof r.exit === "number", kind: kind, why: ok ? "" : String((r && (r.err || r.error)) || "the check failed").slice(0, 160) };
     }, function () { return { ran: true, ok: false, kind: kind, why: "The Sandbox did not answer." }; });
   }
   /* what passed becomes a learned card (its id, "" when it was not kept): the next similar task gets it with its cards, from
@@ -325,6 +325,19 @@
     }
     return saved;
   }
+  /* the verdict on the model's own answer, kept for the model that gave it (models.outcome): the code's check when it
+     really ran (c.judged: not a Sandbox that was missing), else the renderer on its scene. An answer that only a repair made
+     right did not pass; null: nothing checked it, nothing is kept */
+  function verdictOf(c, scene) {
+    if (c.judged)
+      return { pass: !!c.ok && !c.by, evidence: c.by ? "it ran only after a repair" : c.ok ? "the " + c.kind + " check passed" : "the " + c.kind + " check failed: " + c.why };
+    if (!scene || (!scene.scene && !scene.bad)) return null;
+    var bad = sceneTrouble(scene);
+    return { pass: !bad, evidence: bad ? "the renderer refused the scene: " + bad : "the renderer painted the scene" };
+  }
+  function tellModel(route, v) { if (route && v) W.MeridianEngines.ask("models", "outcome", { route: route, pass: v.pass, evidence: v.evidence }, { from: "media" }); }
+  /* who answered, and why that model when Core chose it by its record */
+  function whoAnswered(ans) { var r = ans.route || {}; return r.model ? " " + (r.why || r.model) + "." : ""; }
   function takeScene(text) {
     if (!/SCENE\s*:/i.test(String(text || "")) && !/^\s*\{/.test(String(text || ""))) return null;
     var R = W.MeridianRender;
@@ -393,7 +406,7 @@
       if (got && got.stopped) return got.result;
       var ans = got.ans || {}, reply = ans.ok ? splitReply(ans.text) : null;
       wk.tell(65, ans.ok ? "The answer came back." : (ans.why || "No answer."));
-      if (ans.ok && reply && (reply.code || reply.draw)) steps.push({ name: "Model", note: "Core's media job answered." + (skillFor(ask) ? " Graphics card " + skillFor(ask).id + "." : "") + " The code is shown." });
+      if (ans.ok && reply && (reply.code || reply.draw)) steps.push({ name: "Model", note: "Core's media job answered." + whoAnswered(ans) + (skillFor(ask) ? " Graphics card " + skillFor(ask).id + "." : "") + " The code is shown." });
       else steps.push({ name: "Model", note: ans.why || "No model answered. The stage draws on its own." });
       var code = reply && reply.code ? reply.code : "";
       wk.tell(70, checkTool(code, hooks));
@@ -412,6 +425,7 @@
         /* the renderer is the model's tool: what it could not paint goes back to the model once, in the renderer's own
            words, and the second scene is used only if it paints cleanly (the Fixer's way: say why, repair, check again) */
         var trouble = sceneTrouble(sceneWrap);
+        if (ans.ok) tellModel(ans.route, verdictOf(c, takeScene(ans.text)));
         var again = ans.ok && trouble ? (function () {
           wk.tell(88, "The renderer said: " + trouble + " Asking the model once more with those words. " + (hooks.model ? "The caller is answering." : "Tool: MeridianJobs.model, job media."));
           var fix = "\n\nYour last SCENE could not be painted as given. The renderer said: " + trouble + "\nReply again in the same three parts. Use only the listed ops and fields.";

@@ -449,7 +449,7 @@
    "owner": "core",
    "keyed": true,
    "maxBytes": 900000,
-   "desc": "Progress and result of work Core runs for this app (model calls, Termux and shell jobs, game profiles), one entry per job id (was work.<app>). 2.6.58: \"gate\" is there while Core holds a model call for one of Chat's servers (8080, 8081, 8082) because Chat is using it: state stays \"running\" until the server is free or the owner allows it on the phone. 3.0.30: \"route\" is Core's routing record for a model job (job, the port it chose or 0 for no model, every server it tried and why).",
+   "desc": "Progress and result of work Core runs for this app (model calls, Termux and shell jobs, game profiles), one entry per job id (was work.<app>). 2.6.58: \"gate\" is there while Core holds a model call for one of Chat's servers (8080, 8081, 8082) because Chat is using it: state stays \"running\" until the server is free or the owner allows it on the phone. 3.0.30: \"route\" is Core's routing record for a model job (job, the port it chose or 0 for no model, every server it tried and why; model: the file that runs there; measure: the kind of judged results it counts for; order: the ports as decided).",
    "schema": {
     "type": "object",
     "required": [
@@ -524,6 +524,20 @@
        "why": {
         "type": "string",
         "maxLength": 400
+       },
+       "model": {
+        "type": "string",
+        "maxLength": 120
+       },
+       "measure": {
+        "type": "string",
+        "maxLength": 16
+       },
+       "order": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
        },
        "tried": {
         "type": "array",

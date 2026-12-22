@@ -164,6 +164,12 @@ public final class CoreApp extends Application {
             }
             @Override public void ended(Context c, int port) { Long id = held.remove(port); if (id != null) com.meridian.core.mem.CoreGovernor.release(c, id); }
         };
+        /* between two models that do a job as well, the faster one: the speed the server measured with that model on that port */
+        com.meridian.core.work.WorkService.SPEED = (port, model) -> {
+            for (meridian.engine.proven.Proven.Ranked r : meridian.engine.proven.Proven.best(MindApi.mind(app), String.valueOf(port), 200))   /* fastest first */
+                if (meridian.engine.router.Choice.key(r.card.model).equals(meridian.engine.router.Choice.key(model))) return r.card.tgTps;
+            return 0;
+        };
         /* heavy Termux, model-download and search-index jobs in core/work ask the same Governor */
         com.meridian.core.work.WorkService.JOB_GATE = new com.meridian.core.work.WorkService.JobGate() {
             @Override public long acquire(Context c, String job, String kind, long ramMb, int bigCores, boolean net, boolean mobileDataOk, boolean pausable, long maxMs, String[] whyOut) {

@@ -22,6 +22,40 @@
    two matching words (one when the query has one word), and within REL_TOP of the best card. Proven fixes are matched on
    their error signature, learned cards and recipes by their own engines' fail-closed thresholds. Nothing above the bar:
    empty: true, no policy, no text. */
+/* ---------- models.choose and models.outcome: the Models engine's asks ----------
+   Core decides which running model gets a job, for every app and for jobs no page asked about (Choice.java, called by core/work); choose
+   only asks it before the request is built, for a caller that makes it for that model. "learned": the measured record put
+   this model first or keeps it there, and evidence says how it did; "defaults": the table's order.
+   outcome keeps a check's verdict (a run, the Sandbox, the renderer, the owner) under the model Core says answered. */
+(function (W) {
+  "use strict";
+  function choose(q, ctx) {
+    var job = String(q.job || ""), req = { job: job };
+    if (!job) throw new Error("choose needs a job");
+    if (Number(q.pick) > 0) req.pick = String(Math.floor(Number(q.pick)));
+    if (q.image) req.image = "1";
+    if (Number(q.chars) > 0) req.chars = String(Math.floor(Number(q.chars)));
+    return ctx.ask("run", "job", { kind: "route", req: req }).then(function (a) {
+      var r = a.output; if (!r) throw new Error(a.why || "Core did not answer");
+      var t = r.route || {}, port = r.ok ? Number(r.text) || 0 : 0;
+      if (!port) throw new Error(r.err || "no model for this job");
+      return { verdict: t.why ? "learned" : "defaults", evidence: String(t.why || ""), used: t.model ? [t.model] : [], port: port, model: String(t.model || ""), order: t.order || [port], tried: t.tried || [], route: t };
+    });
+  }
+  function outcome(q, ctx) {
+    var t = q.route || {}, kind = String(t.measure || t.job || ""), model = String(t.model || ""), reward = typeof q.pass === "boolean" ? (q.pass ? 1 : 0) : Number(q.reward);
+    if (!kind || !model) throw new Error("nobody said which model answered: not kept");
+    if (!(reward >= 0 && reward <= 1)) throw new Error("no verdict: not kept");
+    if (!q.evidence) throw new Error("a verdict says what checked it: not kept");
+    return ctx.ask("knowledge", "outcome", { action: "model:" + kind, ctx: model.slice(0, 64), reward: reward, evidence: String(q.evidence).slice(0, 200) }).then(function (r) {
+      if (!r.output) throw new Error(r.why || "Core did not keep it");
+      return r.output;
+    });
+  }
+  W.MeridianEngines.answer("models", "choose", choose);
+  W.MeridianEngines.answer("models", "outcome", outcome);
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
 MeridianPage.provide("router", function () { return window.MeridianRouter; });
 (function (W) {

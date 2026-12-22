@@ -9,6 +9,10 @@ src/main/java/meridian/engine/router/:
 - Router.java: the old Core ModelGate. resolve(job, app, verified, probe, breaker, now) -> port, hold, why, tried;
   after() for the next server of a chain; heldPort/chatPorts for sharing Chat's servers; busy/health from llama-server's
   /health and /slots; next() for a held job.
+- Choice.java: which of the running models gets a job (called by resolve): the pick, what a model can do, the measured
+  record (library/mind Mind.models, handed in by core/work ModelFacts), speed when two are as good. The pages ask it with
+  models.choose and tell a check's verdict with models.outcome (web/meridian-router.js). jobs.json "measure" names the kind
+  of results a job is judged by when it is not the job's own name.
 - Breaker.java: per-server circuit breaker (60 s cool-down, one test request).
 
 What the servers say comes in through Router.Probe; the phone side (HTTP to 127.0.0.1) is wired at the end.

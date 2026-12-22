@@ -18,6 +18,8 @@ Supported work includes:
 - `lease`: manage an app's task lease.
 - `watch`: apply the Gaming profile watch using Core's readings.
 
+Which running model gets a job is decided in one place, `WorkService.decide` (the router's `Choice`, with what each server says it is and Core's record: `ModelFacts`). The job's route record names the model that answered, and why it was chosen when the record decided.
+
 The service also owns the current foreground app information and the hooks used by maintenance, Termux completion and peer/model work. Exact job inputs and outputs are defined by the typed port and the Android service implementation.
 
 ## Lifecycle and failure behavior

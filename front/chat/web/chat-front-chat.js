@@ -43,10 +43,11 @@ function offlineReady() {
   return !!(PW && PW.modelOf(MAIN_PORT) && PW.state(MAIN_PORT).k === "up");
 }
 /* M3 the small line under a model's answer: llama.cpp's own writing speed and where it was made ("18 t/s · offline");
-   an answer without its own timing shows only where it was made */
+   an answer without its own timing shows only where it was made. When the measured record says which model does this kind
+   of job, its sentence stands there too ("Qwen3.5-4B: 14 of 18 chat jobs passed") */
 function speedLine(m) {
   if (!m || (!m.net && !(m.tps > 0))) return "";
-  return '<div class="x-speed">' + [m.tps > 0 ? (Math.round(m.tps * 10) / 10) + " t/s" : "", m.net === "offline" ? "offline" : m.net === "online" ? "online" : ""].filter(Boolean).join(" · ") + '</div>';
+  return '<div class="x-speed">' + [m.tps > 0 ? (Math.round(m.tps * 10) / 10) + " t/s" : "", m.net === "offline" ? "offline" : m.net === "online" ? "online" : "", m.chosen ? esc(m.chosen) : ""].filter(Boolean).join(" · ") + '</div>';
 }
 function starterList() {
   const PW = MeridianPage.need("chat.portwin"), m = PW ? PW.modelOf(MAIN_PORT) : null;

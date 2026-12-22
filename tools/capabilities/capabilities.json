@@ -28,7 +28,7 @@
     },
     {
      "name": "Model routing",
-     "what": "Picks the model port for each job by its table, health and load; apps never pick a port.",
+     "what": "Picks the model port for each job by its table, health and load; apps never pick a port. Once the running models were judged at a kind of job (tests, the Sandbox, the renderer), the better proven one goes first and says why, for example \"14 of 18 code jobs passed\"; the model you locked always wins, and nothing is loaded or stopped for it.",
      "stations": [
       "engine/router",
       "engine/port-health"
