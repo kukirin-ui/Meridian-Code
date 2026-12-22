@@ -17,7 +17,6 @@ agent/turn -> fetch/fetch-page
 agent/turn -> fixer/flow
 agent/turn -> library/card
 agent/turn -> library/learn-export
-agent/turn -> media/diagram
 agent/turn -> phone/files
 agent/turn -> phone/net-switch
 care/maintenance -> core/work
@@ -87,7 +86,6 @@ engine/start-port -> phone/termux-jobs
 engine/stop-port -> phone/termux-jobs
 fetch/download -> phone/net-switch
 fetch/fetch-page -> lang/translate
-fetch/fetch-page -> library/learn-gate
 fetch/fetch-page -> library/pack
 fetch/fetch-page -> library/search
 fetch/fetch-page -> phone/net-switch
@@ -124,15 +122,10 @@ lab/android -> fixer/repro
 lab/android -> fixer/sandbox
 lab/android -> fixer/template-repair
 lab/android -> fixer/trace-debug
-lab/android -> library/mind
-lab/android -> library/search
 lab/android -> voice/aurora
 lab/lab -> fixer/flow
-lab/lab -> fixer/repro
 lab/lab -> hardware/platform
 lab/lab -> library/card-search
-lab/lab -> library/mind
-lab/lab -> library/search
 lab/lab -> phone/elevation
 lab/vm -> phone/elevation
 lang/translate -> care/pulse
@@ -148,9 +141,6 @@ library/refresh -> care/survival
 library/refresh -> hardware/memory-guard
 library/search -> phone/termux-jobs
 media/stage -> fixer/audit
-media/stage -> fixer/code
-media/stage -> fixer/sandbox
-media/stage -> library/learn-gate
 peer/mesh -> core/work
 phone/elevation -> care/pulse
 phone/files -> phone/termux-jobs
@@ -169,4 +159,3 @@ voice/aurora -> care/pulse
 voice/aurora -> care/survival
 voice/aurora -> fetch/download
 voice/aurora -> hardware/memory-guard
-voice/aurora -> media/diagram

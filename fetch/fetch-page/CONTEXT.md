@@ -4,7 +4,7 @@ Chat and Parallel's public page reader and search-service GET helper.
 
 Search requests use Brave and DuckDuckGo's fixed HTTPS origins, or an exact HTTPS origin explicitly configured by the owner for SearXNG/custom search. The configured origin is passed with each request; redirects must remain on that same origin. All production connections use `phone/net-switch` `PinnedHttps` and its public-address checks.
 
-- Kind: service · state: built · after: phone/net-switch · web after: front/chat-kit, kernel/page, kernel/text, lang/translate, library/learn-gate, library/pack, library/search
+- Kind: service · state: built · after: phone/net-switch · web after: front/chat-kit, kernel/page, kernel/text, lang/translate, library/pack, library/search
 
     WebGet       the page's webGet from the old shell's smali (WebGet.get)
     PageReader   the page's meshReadPage (Deck.meshReadPage, MainActivity.n and o)

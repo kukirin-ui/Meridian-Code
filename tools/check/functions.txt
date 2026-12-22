@@ -1748,7 +1748,9 @@ page chat MeridianDiagram.layout
 page chat MeridianDiagram.mermaid
 page chat MeridianDiagram.open
 page chat MeridianDiagram.paint
+page chat MeridianDiagram.paintPages
 page chat MeridianDiagram.scene
+page chat MeridianDiagram.scenes
 page chat MeridianDiagram.share
 page chat MeridianDiagram.style
 page chat MeridianDiagram.text
@@ -2392,7 +2394,9 @@ page core MeridianDiagram.layout
 page core MeridianDiagram.mermaid
 page core MeridianDiagram.open
 page core MeridianDiagram.paint
+page core MeridianDiagram.paintPages
 page core MeridianDiagram.scene
+page core MeridianDiagram.scenes
 page core MeridianDiagram.share
 page core MeridianDiagram.style
 page core MeridianDiagram.text
@@ -2714,7 +2718,9 @@ page gaming MeridianDiagram.layout
 page gaming MeridianDiagram.mermaid
 page gaming MeridianDiagram.open
 page gaming MeridianDiagram.paint
+page gaming MeridianDiagram.paintPages
 page gaming MeridianDiagram.scene
+page gaming MeridianDiagram.scenes
 page gaming MeridianDiagram.share
 page gaming MeridianDiagram.style
 page gaming MeridianDiagram.text
@@ -3145,7 +3151,9 @@ page nullcloud MeridianDiagram.layout
 page nullcloud MeridianDiagram.mermaid
 page nullcloud MeridianDiagram.open
 page nullcloud MeridianDiagram.paint
+page nullcloud MeridianDiagram.paintPages
 page nullcloud MeridianDiagram.scene
+page nullcloud MeridianDiagram.scenes
 page nullcloud MeridianDiagram.share
 page nullcloud MeridianDiagram.style
 page nullcloud MeridianDiagram.text
@@ -3833,7 +3841,9 @@ page parallel MeridianDiagram.layout
 page parallel MeridianDiagram.mermaid
 page parallel MeridianDiagram.open
 page parallel MeridianDiagram.paint
+page parallel MeridianDiagram.paintPages
 page parallel MeridianDiagram.scene
+page parallel MeridianDiagram.scenes
 page parallel MeridianDiagram.share
 page parallel MeridianDiagram.style
 page parallel MeridianDiagram.text

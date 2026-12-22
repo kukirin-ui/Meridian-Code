@@ -18,7 +18,7 @@ The phone clock's bar (`phbar`) is on this page. Its width is the share of the s
 
 A scene may name up to 240 frames and 10 minutes of sound, cut only when it would not fit in memory. With sound plays them together. Open reads a photograph, a WAV, an mp4 and an OBJ mesh. The picker offers only those supported formats; Blender files are not advertised or read. Code that asks the network is not run.
 
-- Kind: service · state: built · after: - · web after: fixer/audit, fixer/code, fixer/sandbox, kernel/page, library/learn-gate, diagram, render, score-card, phone/termux-jobs
+- Kind: service · state: built · after: - · web after: fixer/audit, kernel/page, diagram, render, score-card, phone/termux-jobs
 ## media.make
 
 Any app gets a picture, an animation, an icon, a sound, a score card or an opened file through `MeridianEngines.ask("media", "make", ...)`; Chat's turn does. The verdict is what a check found: passed (the painter's check found the named colours, shapes, tone or frames, or the SVG is clean), failed, painted (made, but the request names nothing the check can look for), opened, or not-made with the reason. No stand-in picture is handed over. What goes back is bounded and says what was left out. The verdict goes to the cards that were in the prompt (not to a competency) and to the model that gave each answer, the repair's answer to the model that gave the repair.
