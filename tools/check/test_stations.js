@@ -1,7 +1,8 @@
-/* Runs each station test in its own Node process and preserves the complete failure trace.
-   node tools/check/test_stations.js [filter] */
+/* Runs each station test in its own Node process and preserves the complete failure trace. Several run at once (half the
+   cores, at most 4; MERIDIAN_TEST_JOBS sets it); one that fails then runs again alone, and only that run counts: a test may
+   need a port or a time that a busy phone did not give it.   node tools/check/test_stations.js [filter] */
 "use strict";
-const fs = require("fs"), path = require("path"), cp = require("child_process");
+const fs = require("fs"), path = require("path"), cp = require("child_process"), os = require("os");
 const ROOT = path.resolve(__dirname, "..", ".."), only = process.argv[2] || "";
 const tests = [];
 for (const area of fs.readdirSync(ROOT, { withFileTypes: true })) {
@@ -12,29 +13,36 @@ for (const area of fs.readdirSync(ROOT, { withFileTypes: true })) {
     for (const f of fs.readdirSync(d).sort()) if (/\.(c?js)$/.test(f) && !f.startsWith("_")) tests.push(path.join(d, f));
   }
 }
+const jobs = Math.max(1, Number(process.env.MERIDIAN_TEST_JOBS) || Math.min(4, Math.floor(os.cpus().length / 2) || 1));
+const todo = tests.filter((t) => !only || path.relative(ROOT, t).includes(only));
+/* a test that looks at every process of the phone says so in its text and is not started beside others */
+const alone = (t) => fs.readFileSync(t, "utf8").includes("runs alone (tools/check/test_stations.js)"), again = jobs > 1 ? todo.filter(alone) : [];
 let failed = 0, ran = 0;
-for (const t of tests) {
-  const rel = path.relative(ROOT, t);
-  if (only && !rel.includes(only)) continue;
-  const t0 = Date.now();
-  const r = cp.spawnSync(process.execPath, [t], {
-    cwd: path.dirname(t), encoding: "utf8", timeout: 600000, maxBuffer: 64 << 20,
-    env: Object.assign({}, process.env, { MERIDIAN_ROOT: ROOT })
+function run(t) {
+  return new Promise((done) => {
+    const t0 = Date.now(), out = [], err = [];
+    const p = cp.spawn(process.execPath, [t], { cwd: path.dirname(t), env: Object.assign({}, process.env, { MERIDIAN_ROOT: ROOT }), stdio: ["ignore", "pipe", "pipe"] });
+    const timer = setTimeout(() => p.kill("SIGKILL"), 600000); let error = null;
+    p.stdout.on("data", (b) => out.push(b)); p.stderr.on("data", (b) => err.push(b)); p.on("error", (e) => { error = e; });
+    p.on("close", (code, signal) => { clearTimeout(timer); done({ rel: path.relative(ROOT, t), t, code, signal, error, s: ((Date.now() - t0) / 1000).toFixed(1), out: Buffer.concat(out).toString("utf8"), err: Buffer.concat(err).toString("utf8") }); });
   });
-  ran++;
-  const ok = r.status === 0;
-  if (!ok) failed++;
-  console.log((ok ? "ok    " : "FAIL  ") + rel + "  (" + ((Date.now() - t0) / 1000).toFixed(1) + " s, exit " + (r.status == null ? "null" : r.status) + ")");
-  if (!ok) {
-    console.log("----- BEGIN FULL STDOUT: " + rel + " -----");
-    if (r.stdout) process.stdout.write(r.stdout.endsWith("\n") ? r.stdout : r.stdout + "\n");
-    console.log("----- END FULL STDOUT: " + rel + " -----");
-    console.log("----- BEGIN FULL STDERR: " + rel + " -----");
-    if (r.stderr) process.stderr.write(r.stderr.endsWith("\n") ? r.stderr : r.stderr + "\n");
-    console.log("----- END FULL STDERR: " + rel + " -----");
-    if (r.error) console.log("SPAWN ERROR: " + r.error.stack);
-    if (r.signal) console.log("SIGNAL: " + r.signal);
-  }
 }
-console.log(ran + " station test files, " + failed + " failed");
-process.exit(failed ? 1 : 0);
+function show(r) {
+  ran++; const ok = r.code === 0; if (!ok) failed++;
+  console.log((ok ? "ok    " : "FAIL  ") + r.rel + "  (" + r.s + " s, exit " + r.code + ")  " + ran + "/" + todo.length);
+  if (ok) return;
+  const nl = (x) => (x && !x.endsWith("\n") ? x + "\n" : x);
+  console.log("----- BEGIN FULL STDOUT: " + r.rel + " -----\n" + nl(r.out) + "----- END FULL STDOUT: " + r.rel + " -----");
+  console.log("----- BEGIN FULL STDERR: " + r.rel + " -----\n" + nl(r.err) + "----- END FULL STDERR: " + r.rel + " -----");
+  if (r.error) console.log("SPAWN ERROR: " + r.error.stack);
+  if (r.signal) console.log("SIGNAL: " + r.signal);
+}
+(async () => {
+  const queue = todo.filter((t) => !again.includes(t));
+  await Promise.all(Array.from({ length: jobs }, async () => {
+    for (let t; (t = queue.shift());) { const r = await run(t); if (r.code === 0 || jobs === 1) show(r); else { again.push(t); console.log("again " + r.rel + "  (failed beside others, runs alone at the end)"); } }
+  }));
+  for (const t of again) show(await run(t));
+  console.log(ran + " station test files, " + failed + " failed");
+  process.exitCode = failed ? 1 : 0;
+})();

@@ -23,7 +23,9 @@ It also keeps two texts in step with the station.json files, so hand-written pro
 """
 import glob, json, re
 import os
+import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 KINDS = {"service", "script", "converter", "store", "endpoint", "rule", "ui", "app"}
@@ -102,80 +104,77 @@ def area_context(area, text, metas):
     return head + "\n\n## Stations\n\n" + STATIONS_MARK + "\n\n" + "\n".join(rows) + "\n"
 
 
+# what else is checked, by its own script. SLOW ones (seconds each) are left out by --fast, which only tools/check/test_check.py uses
+FAST, SLOW = 0, 1
+CHECKERS = [
+    # the one registry (bus/organism) must say what the stations say
+    ("tools/gen/registry.py --check", FAST),
+    # the port topology (bus/ports/conf/ports.json, the ports' and the router's files) must match its generated copies
+    ("tools/gen/genports.py --check", FAST),
+    # the secret shapes (core/secrets/conf/secret-rules.json) must match the page's and Core's generated copies
+    ("tools/gen/gensecrets.py --check", FAST),
+    # the pages' hidden coupling (docs/JS_COUPLING.md): no new undeclared call between stations' page code, and the list only shrinks
+    ("tools/check/jsdeps.py --check", SLOW),
+    # every station is in one engine (tools/check/engines.json), and no new link goes around an engine's asks
+    ("tools/check/engines.py --check", FAST),
+    # every repeating job of a page rides the page's one clock (kernel/clock); the list of files with their own timers only shrinks
+    ("tools/check/clockuse.py --check", FAST),
+    # every part that can break has a probe for the Board (care/pulse), and the waiting list only shrinks
+    ("tools/check/probes.py --check", FAST),
+    # CHANGELOG.md is made from docs/highlights (tools/gen/changelog.py), never written by hand
+    ("tools/gen/changelog.py --check", FAST),
+    # every command the owner runs is in COMMANDS.md, made from tools/commands/commands.json, and each script it names exists
+    ("tools/gen/commands.py --check", FAST),
+    # what Meridian can do is in CAPABILITIES.md, made from tools/capabilities/capabilities.json; each station it names is built
+    ("tools/gen/capabilities.py --check", FAST),
+    # other people's code is credited in NOTICE (the repository is GPL-3.0; their licences stay theirs)
+    ("tools/check/notice.py", FAST),
+    # every Java file parses, src/android too (compiled only in an APK build)
+    ("tools/check/javasyntax.py --check", SLOW),
+    # one engine for each job: no function body is written in two files
+    ("tools/check/dups.py --check", SLOW),
+    # Android 15/16 16 KB ELF page-alignment build flags (and any committed .so files)
+    ("tools/check/elf16k.py --check", FAST),
+    # the page's SoC presets are what hardware/cpu-clusters/conf/soc-presets.json gives (tools/gen/gensoc.py)
+    ("tools/gen/gensoc.py --check", FAST),
+    # Aurora's manual and her list of every station are what the stations and docs/manual give today (tools/gen/manual.py)
+    ("tools/gen/manual.py --check", FAST),
+    # the doctor's read-only steps, as ReadOnlyGuardTest reads them, are what the doctor's code gives today
+    ("tools/gen/doctor_steps.js --check", FAST),
+    # the five apps' backup rules and manifest attributes are what core/secrets/conf/backup.json gives (tools/gen/genbackup.py)
+    ("tools/gen/genbackup.py --check", FAST),
+    # Parallel's copy of the diagnosis tools is what fixer/diag-tools/script gives today (tools/gen/gendiag.py)
+    ("tools/gen/gendiag.py --check", FAST),
+    # each app's header mark is what its launcher art makes (tools/gen/art.py; the launcher layers are there)
+    ("tools/gen/art.py --check", FAST),
+    # every app's page starts in a stand-in browser without an error (tools/check/pageload.js: all its scripts, in order)
+    ("tools/check/pageload.js chat --check", SLOW),
+    ("tools/check/pageload.js core --check", SLOW),
+    ("tools/check/pageload.js gaming --check", SLOW),
+    ("tools/check/pageload.js parallel --check", SLOW),
+    ("tools/check/pageload.js nullcloud --check", SLOW),
+    # the station inventory (docs/INVENTORY.md, the counts in each area's CONTEXT.md) is generated from the stations
+    ("tools/gen/genstations.py --check", FAST),
+    # Core's Termux bundle: the manifest names every file, and the archive it builds lists exactly those
+    ("tools/build/termux_bundle.py --check", FAST),
+    # Core's Boot list: the same port.json, preset.env, model.json and jobs.json the stations own
+    ("tools/build/topology_assets.py --check", FAST),
+    # each app's workflow builds again only when one of its own inputs changes (.github/workflows/<app>.yml on.push.paths)
+    ("tools/gen/ci_paths.py --check", FAST),
+]
+
+
 def main():
     only_check = "--check" in sys.argv
     errs = []
-    # the one registry (bus/organism) must say what the stations say
-    import subprocess
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "registry.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # the port topology (bus/ports/conf/ports.json, the ports' and the router's files) must match its generated copies
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "genports.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # the secret shapes (core/secrets/conf/secret-rules.json) must match the page's and Core's generated copies
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "gensecrets.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # the pages' hidden coupling (docs/JS_COUPLING.md): no new undeclared call between stations' page code, and the list only shrinks
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "jsdeps.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # every station is in one engine (tools/check/engines.json), and no new link goes around an engine's asks
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "engines.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # every Java file parses, src/android too (compiled only in an APK build)
-    # every repeating job of a page rides the page's one clock (kernel/clock); the list of files with their own timers only shrinks
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "clockuse.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # every part that can break has a probe for the Board (care/pulse), and the waiting list only shrinks
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "probes.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # CHANGELOG.md is made from docs/highlights (tools/gen/changelog.py), never written by hand
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "changelog.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # every command the owner runs is in COMMANDS.md, made from tools/commands/commands.json, and each script it names exists
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "commands.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # what Meridian can do is in CAPABILITIES.md, made from tools/capabilities/capabilities.json; each station it names is built
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "capabilities.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # other people's code is credited in NOTICE (the repository is GPL-3.0; their licences stay theirs)
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "notice.py")], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "javasyntax.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # Android 15/16 16 KB ELF page-alignment build flags (and any committed .so files)
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "elf16k.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # the page's SoC presets are what hardware/cpu-clusters/conf/soc-presets.json gives (tools/gen/gensoc.py)
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "gensoc.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # Aurora's manual and her list of every station are what the stations and docs/manual give today (tools/gen/manual.py)
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "manual.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # the doctor's read-only steps, as ReadOnlyGuardTest reads them, are what the doctor's code gives today
-    r = subprocess.run(["node", os.path.join(ROOT, "tools", "gen", "doctor_steps.js"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # the five apps' backup rules and manifest attributes are what core/secrets/conf/backup.json gives (tools/gen/genbackup.py)
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "genbackup.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # Parallel's copy of the diagnosis tools is what fixer/diag-tools/script gives today (tools/gen/gendiag.py)
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "gendiag.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # each app's header mark is what its launcher art makes (tools/gen/art.py; the launcher layers are there)
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "art.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # every app's page starts in a stand-in browser without an error (tools/check/pageload.js: all its scripts, in order)
-    for app in ("chat", "core", "gaming", "parallel", "nullcloud"):
-        r = subprocess.run(["node", os.path.join(ROOT, "tools", "check", "pageload.js"), app, "--check"], capture_output=True, text=True)
-        if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # the station inventory (docs/INVENTORY.md, the counts in each area's CONTEXT.md) is generated from the stations
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "genstations.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # Core's Termux bundle: the manifest names every file, and the archive it builds lists exactly those
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build", "termux_bundle.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # Core's Boot list: the same port.json, preset.env, model.json and jobs.json the stations own
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build", "topology_assets.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # the other checkers (CHECKERS), each its own process: several at once, their errors in the list's order
+    fast = "--fast" in sys.argv
+    def one(line):
+        w = line.split(" ")
+        r = subprocess.run([("node" if w[0].endswith(".js") else sys.executable), os.path.join(ROOT, *w[0].split("/"))] + w[1:], capture_output=True, text=True)
+        return (r.stdout + r.stderr).strip() if r.returncode != 0 else ""
+    with ThreadPoolExecutor(max_workers=max(2, min(6, os.cpu_count() or 2))) as pool:
+        errs += [e for e in pool.map(one, [l for l, speed in CHECKERS if speed == FAST or not fast]) if e]
     # native/: the Rust workspace, the one top-level folder that is code but no area; no Kotlin
     nat = os.path.join(ROOT, "native")
     if os.path.isdir(nat):
@@ -183,9 +182,6 @@ def main():
             dn[:] = [d for d in dn if d != "target" or dp != nat]   # cargo's own output
             for f in fn:
                 if f.endswith((".kt", ".kts")): errs.append(os.path.relpath(os.path.join(dp, f), ROOT) + ": native/ holds no Kotlin")
-    # each app's workflow builds again only when one of its own inputs changes (.github/workflows/<app>.yml on.push.paths)
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "ci_paths.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     everywhere = {a + "/" + n for a, ap in areas() for n in os.listdir(ap) if os.path.isfile(os.path.join(ap, n, "station.json"))}
     # layers (tools/check/layers.json): no station needs a station of a higher layer, except the listed, explained ones
     LAY = json.load(open(os.path.join(ROOT, "tools", "check", "layers.json"), encoding="utf-8"))
@@ -368,9 +364,6 @@ def main():
                 cls = path[i + 6:-5].replace("/", ".")
                 if cls in owner: errs.append("class " + cls + " is in two places: " + owner[cls] + " and " + path)
                 else: owner[cls] = path
-    # one engine for each job: no function body is written in two files (tools/check/dups.py)
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "dups.py"), "--check"], capture_output=True, text=True)
-    if r.returncode: errs += [l for l in r.stdout.split("\n") if l.startswith("written twice")]
     # no yes | before a package manager (owner rule): pkg/apt take -y and dpkg's --force-confdef/--force-confold.
     # sdkmanager --licenses has no such option, so yes | stays allowed there and only there.
     for dp, dn, fn in os.walk(ROOT):

@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # the copy has no node_modules (not tracked): the page analysis (tools/check/jsgraph.js) takes this repository's
@@ -146,48 +148,69 @@ TWICE = ("package meridian.kernel.%s;\n\nfinal class %s {\n    static int twice(
          "        for (int x : a) {\n            if (!seen.add(x)) continue;\n            total += x * 2 + 1;\n        }\n        int spread = a.length > 0 ? a[0] - a[a.length - 1] : 0, middle = a.length > 2 ? a[a.length / 2] : 0;\n        return total + seen.size() * 3 + spread * 7 + middle * 11 + (total > 1000 ? 1 : 0);\n    }\n}\n")
 
 
-def main():
-    tmp = tempfile.mkdtemp(prefix="meridian-check-")
-    wt = os.path.join(tmp, "repo")
-    try:
-        sh(["git", "worktree", "add", "--detach", wt, "HEAD"], ROOT)
-        diff = sh(["git", "diff", "HEAD", "--binary"], ROOT).stdout
-        untracked = [x for x in sh(["git", "ls-files", "--others", "--exclude-standard"], ROOT).stdout.split("\n") if x]
+def say(text):
+    print(text, flush=True)   # shown as it comes, also through a pipe
 
-        def sync():
-            """the copy = HEAD + the working tree's tracked changes + its new files"""
-            if diff:
-                p = subprocess.run(["git", "apply", "--whitespace=nowarn", "-"], cwd=wt, input=diff, text=True, capture_output=True)
-                if p.returncode != 0: raise SystemExit("could not copy the working tree's changes: " + p.stderr)
-            for f in untracked:
-                os.makedirs(os.path.dirname(os.path.join(wt, f)), exist_ok=True)
-                shutil.copy2(os.path.join(ROOT, f), os.path.join(wt, f))
-        sync()
-        check = [sys.executable, os.path.join(wt, "tools", "check", "check.py"), "--check"]
-        base = subprocess.run(check, cwd=wt, capture_output=True, text=True)
-        if base.returncode != 0:
-            raise SystemExit("the unbroken copy already fails, so no case can be judged:\n" + base.stdout + base.stderr)
-        bad = 0; skipped = 0
-        for case in cases(wt):
-            name, breakit, want = case[:3]
+
+def main():
+    """The cases run in several copies at once. Each case is first judged by check.py --fast (its own rules and the quick
+    checkers); only when the wanted message is not there do the slow checkers run too."""
+    tmp = tempfile.mkdtemp(prefix="meridian-check-")
+    copies = max(1, min(4, (os.cpu_count() or 2) // 2))
+    trees = [os.path.join(tmp, "repo%d" % i) for i in range(copies)]
+    diff = sh(["git", "diff", "HEAD", "--binary"], ROOT).stdout
+    untracked = [x for x in sh(["git", "ls-files", "--others", "--exclude-standard"], ROOT).stdout.split("\n") if x]
+
+    def sync(wt):
+        """the copy = HEAD + the working tree's tracked changes + its new files"""
+        if diff:
+            p = subprocess.run(["git", "apply", "--whitespace=nowarn", "-"], cwd=wt, input=diff, text=True, capture_output=True)
+            if p.returncode != 0: raise SystemExit("could not copy the working tree's changes: " + p.stderr)
+        for f in untracked:
+            os.makedirs(os.path.dirname(os.path.join(wt, f)), exist_ok=True)
+            shutil.copy2(os.path.join(ROOT, f), os.path.join(wt, f))
+
+    def check(wt, *more):
+        return subprocess.run([sys.executable, os.path.join(wt, "tools", "check", "check.py"), "--check"] + list(more), cwd=wt, capture_output=True, text=True)
+
+    names = [c[0] for c in cases(ROOT)]
+    todo, lock, result = list(range(len(names))), threading.Lock(), {"bad": 0, "skipped": 0, "done": 0}
+
+    def work(wt):
+        while True:
+            with lock:
+                if not todo: return
+                i = todo.pop(0)
+            case = cases(wt)[i]; name, breakit, want = case[:3]
             missing = case[3]() if len(case) > 3 else None
             if missing:
                 # the rule's own checker skips without this tool (and says so), so the case cannot be judged here
-                print("skipped " + name + "  (" + missing + ")")
-                skipped += 1
-                continue
-            breakit()
-            r = subprocess.run(check, cwd=wt, capture_output=True, text=True)
-            out = r.stdout + r.stderr
-            ok = r.returncode != 0 and want in out
-            print(("caught  " if ok else "MISSED  ") + name + ("" if ok else "  (exit %d, wanted %r)\n%s" % (r.returncode, want, out[-600:])))
-            bad += not ok
-            sh(["git", "checkout", "--", "."], wt); sh(["git", "clean", "-fdq"], wt)
-            sync()
-        print(("%d case(s) missed" % bad if bad else "every case caught") + (", %d skipped (see above)" % skipped if skipped else ""))
+                line = "skipped " + name + "  (" + missing + ")"
+            else:
+                breakit()
+                r = check(wt, "--fast"); out = r.stdout + r.stderr
+                if r.returncode == 0 or want not in out: r = check(wt); out = r.stdout + r.stderr
+                ok = r.returncode != 0 and want in out
+                line = ("caught  " if ok else "MISSED  ") + name + ("" if ok else "  (exit %d, wanted %r)\n%s" % (r.returncode, want, out[-600:]))
+                sh(["git", "checkout", "--", "."], wt); sh(["git", "clean", "-fdq"], wt)
+                sync(wt)
+            with lock:
+                result["done"] += 1; result["bad"] += line.startswith("MISSED"); result["skipped"] += line.startswith("skipped")
+                say("%2d/%d %s" % (result["done"], len(names), line))
+    try:
+        for wt in trees:
+            sh(["git", "worktree", "add", "--detach", wt, "HEAD"], ROOT); sync(wt)
+        say("the checker's own test: %d broken copies, each must be caught (%d at a time)" % (len(names), copies))
+        base = check(trees[0])
+        if base.returncode != 0:
+            raise SystemExit("the unbroken copy already fails, so no case can be judged:\n" + base.stdout + base.stderr)
+        with ThreadPoolExecutor(max_workers=copies) as pool:
+            for f in [pool.submit(work, wt) for wt in trees]: f.result()
+        bad, skipped = result["bad"], result["skipped"]
+        say(("%d case(s) missed" % bad if bad else "every case caught") + (", %d skipped (see above)" % skipped if skipped else ""))
         sys.exit(1 if bad else 0)
     finally:
-        subprocess.run(["git", "worktree", "remove", "--force", wt], cwd=ROOT, capture_output=True)
+        for wt in trees: subprocess.run(["git", "worktree", "remove", "--force", wt], cwd=ROOT, capture_output=True)
         shutil.rmtree(tmp, ignore_errors=True)
 
 

@@ -12,7 +12,7 @@
 # 4. kit     tools/build/test/phone-kit-licence.sh: the build kit's Google licence gate; release-gate.sh: a red commit is
 #            never released
 # Each part shows its lines as they come, then ok or FAIL; its log is ~/.meridian/tests/<part>.log; the end lists what
-# failed. The page tests take the longest (on a phone 10 to 20 minutes). Nothing is
+# failed. The page tests take the longest; several run at once. Nothing is
 # installed, built into an APK, committed or sent anywhere. (It replaces the old Debian audit scripts,
 # run-audit-master.sh and its report branches: one branch, one test command.)
 set -u

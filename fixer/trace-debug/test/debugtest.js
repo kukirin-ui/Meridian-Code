@@ -1,3 +1,4 @@
+/* runs alone (tools/check/test_stations.js): it counts the processes that are left */
 /* The debugger engine without a page: meridian-debug.js against the real tools. Every script the engine builds is run by
    bash the way Core runs a job (no terminal input), in a throwaway HOME, and every answer is read back by the engine.
    Numbers in brackets are the items of the hardening checklist. A tool that is not installed here is reported as SKIP,
