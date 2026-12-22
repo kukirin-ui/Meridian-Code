@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.0.8 (unknown)
+## 4.0.8 (2026-12-22)
 
 - **One search for the whole family.** Chat, Aurora, the Coder, Media and NullCloud now ask the same library the same way, in English or Croatian; the Coder, Media and Aurora in Parallel and Core search by meaning too.
 - **The search tunes itself.** While the phone charges and rests, Core asks its own search 174 known questions and sets how strict it is for the models you use. Self-Test shows the result.
