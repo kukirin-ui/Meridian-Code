@@ -354,7 +354,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
     if (rule === "meridian!") return /\bmeridian\b/i.test(t) && /!$/.test(t) && t.split(/[.!?](\s|$)/).filter(function (x) { return x && x.trim(); }).length <= 1;
     if (rule === "max10") return t.split(/\s+/).filter(Boolean).length <= 10;
     if (rule === "comma4") { var f4 = t.replace(/\.$/, "").split(","); return t.indexOf("\n") < 0 && f4.length === 4 && f4.every(function (x) { x = x.trim(); return x && x.split(/\s+/).length <= 3; }); }
-    if (rule === "two") return (t.match(/[^.!?]+[.!?]+/g) || []).length === 2 && /[.!?]$/.test(t);
+    if (rule === "two") return (t.match(/(?<![^.!?])[^.!?]+[.!?]+/g) || []).length === 2 && /[.!?]$/.test(t);
     if (rule === "yes") return /^yes\.?$/.test(t);
     if (rule === "lines5") return t.split("\n").map(function (l) { return l.trim(); }).filter(Boolean).join(",") === "1,2,3,4,5";
     if (rule === "noe") return !/e/i.test(t) && t.split(/\s+/).filter(Boolean).length >= 3;

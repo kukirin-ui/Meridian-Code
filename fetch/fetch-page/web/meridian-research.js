@@ -35,7 +35,7 @@
   }
   function plain(html) {
     return entities(String(html || "").replace(/<!--[\s\S]*?-->/g, " ").replace(/<(title|script|style|noscript|svg|nav|footer|header|form|iframe|template|aside)\b[\s\S]*?<\/\1\s*>/gi, " ")
-      .replace(/<(br|hr|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article|\/pre|\/blockquote)\b[^>]*>/gi, "\n").replace(/<[^>]+>/g, " "))
+      .replace(/<(br|hr|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article|\/pre|\/blockquote)\b[^>]*>/gi, "\n").replace(/<[^<>]+>/g, " "))
       .replace(/[ \t\f\v\r\u00a0]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   }
   function titleOf(html) { var m = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html || ""); return m ? plain(m[1]).replace(/\s+/g, " ").slice(0, 200) : ""; }

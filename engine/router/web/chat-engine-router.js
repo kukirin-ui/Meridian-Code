@@ -41,7 +41,7 @@ function meshNext(cur, skip) {
   return meshUsable().filter(function (m) { return m.id !== cur.id && paramsOf(m) > pb && !(skip || []).includes(m.id); }).sort(bySize)[0] || null;
 }
 function meshWeak(reply, need) {
-  const r = String(reply || "").replace(/(\n\s*—[^\n]*)+\s*$/, "").trim();
+  const r = String(reply || "").replace(/(?<!\n)(?:\n+[^\S\n]*—[^\n]*)+\s*$/, "").trim();
   if (!r) return true;   /* nothing left after the repeated rules were taken out */
   if (WEAK_RX.test(r)) return true;
   if (/^(Failed|Error|HTTP \d)/i.test(r)) return true;

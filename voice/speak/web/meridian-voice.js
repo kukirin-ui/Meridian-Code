@@ -16,8 +16,8 @@
   /* plain words to say: no markdown, no code, no links */
   function plain(t) {
     return String(t || "").replace(/```[\s\S]*?```/g, " (code) ").replace(/`([^`]*)`/g, "$1").replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "a link").replace(/^#+\s*/gm, "").replace(/[*_>|~]/g, "")
-      .replace(/^\s*[-•]\s+/gm, "").replace(/\s+/g, " ").trim().slice(0, 1500);
+      .replace(/\[([^\[\]]+)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "a link").replace(/^#+\s*/gm, "").replace(/[*_>|~]/g, "")
+      .replace(/^[^\S\n]*[-•][^\S\n]+/gm, "").replace(/\s+/g, " ").trim().slice(0, 1500);
   }
   /* Core's Auralis: on Core's own page MeridianCore directly, in the apps MeridianData (the family's provider) */
   function core(op, args) {

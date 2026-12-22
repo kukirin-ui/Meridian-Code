@@ -141,7 +141,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     try { if (S && typeof S.mask === "function") s = S.mask(s); } catch (e) { }
     return String(s == null ? "" : s)
       .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[redacted-key]")
-      .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[redacted-email]")
+      .replace(/(?<![A-Za-z0-9._%+-])\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[redacted-email]")
       .replace(/\b(bearer\s+)[a-z0-9\-._~+/]+=*/gi, "$1[redacted]")
       .replace(/\b(?:sk|ghp|github_pat)_[A-Za-z0-9_]+/g, "[redacted-token]");
   }
@@ -2785,7 +2785,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     });
     return out;
   }
-  function filesNamed(text) { var m = String(text || "").match(/[\w.+\/-]+\.(?:dtsi?|dtso|rc|bp|mk|te|xml|java|kt|cpp|cc|c|h|aidl|hal|fragment|patch|gradle)\b/g) || [], out = []; m.forEach(function (f) { f = f.replace(/^\/+/, ""); if (out.indexOf(f) < 0) out.push(f); }); return out.slice(0, 6); }
+  function filesNamed(text) { var m = String(text || "").match(/(?<![\w.+\/-])[\w.+\/-]+\.(?:dtsi?|dtso|rc|bp|mk|te|xml|java|kt|cpp|cc|c|h|aidl|hal|fragment|patch|gradle)\b/g) || [], out = []; m.forEach(function (f) { f = f.replace(/^\/+/, ""); if (out.indexOf(f) < 0) out.push(f); }); return out.slice(0, 6); }
   function askCase(input, ctx) {
     input = input || {};
     var text = String(input.text || "").trim(), log = String(input.log || ""), files = Array.isArray(input.files) ? input.files : [], id = String(input.caseId || ""), E = eng(), c;

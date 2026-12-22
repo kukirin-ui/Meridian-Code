@@ -45,7 +45,7 @@
       { kind: "nodemodule", w: 3, re: /Cannot find module '([^'\/.][^']*)'|ERR_MODULE_NOT_FOUND.*'([^']+)'/ },
       { kind: "header", w: 3, re: /fatal error: '?([\w\/.+-]+\.h(?:pp)?)'? file not found|fatal error: ([\w\/.+-]+\.h(?:pp)?): No such file|(?:^|\n)error: ([\w\/.+-]+\.h(?:pp)?): No such file/ },
       { kind: "library", w: 3, re: /cannot find -l([\w.+-]+)|unable to find library -l([\w.+-]+)|error while loading shared libraries: ([^\s:]+)|library "([^"]+)" not found|Could NOT find ([\w-]+)|package configuration file provided by "([\w-]+)"|Package '?([\w.+-]+)'? was not found in the pkg-config|(zlib) not available|No module named '_?(ssl|zlib|ctypes|sqlite3|bz2|lzma)'/ },
-      { kind: "file", w: 2, re: /(?:^|\n)[^\n]*?([^\s:'"]+): No such file or directory|can't open file '([^']+)'|ENOENT: no such file or directory, \w+ '([^']+)'/, when: function (s, m) { return !/\.h(pp)?$/.test(m[1] || ""); } }
+      { kind: "file", w: 2, re: /(?<![^\s:'"])([^\s:'"]+): No such file or directory|can't open file '([^']+)'|ENOENT: no such file or directory, \w+ '([^']+)'/, when: function (s, m) { return !/\.h(pp)?$/.test(m[1] || ""); } }
     ],
     checks: function (c) {
       var L = [], n;
@@ -159,7 +159,7 @@
     } });
 
   D.register({ id: "permission", name: "Permission denied", layer: "root",
-    signs: [{ kind: "denied", w: 3, re: /(?:^|\n)[^\n]*?['"]?([^\s:'"]+)['"]?: Permission denied|EACCES: permission denied, \w+ '([^']+)'|PermissionError: \[Errno 13\][^']*'([^']+)'|Cannot run program "([^"]+)"[^\n]*error=13|permission denied \(os error 13\)|[Ss]torage permission (?:denied|not granted)/i, when: function (s, m) { return !/publickey|RUN_COMMAND/.test(m[0]); } },
+    signs: [{ kind: "denied", w: 3, re: /(?<![^\s:'"])['"]?([^\s:'"]+)['"]?: Permission denied|EACCES: permission denied, \w+ '([^']+)'|PermissionError: \[Errno 13\][^']*'([^']+)'|Cannot run program "([^"]+)"[^\n]*error=13|permission denied \(os error 13\)|[Ss]torage permission (?:denied|not granted)/i, when: function (s, m) { return !/publickey|RUN_COMMAND/.test(m[0]); } },
       { kind: "eperm", w: 2, re: /Operation not permitted|EPERM/ }],
     checks: function (c) {
       var p = c.cap("permission", "denied"), L = [];
@@ -193,7 +193,7 @@
   D.register({ id: "space", name: "No space left", layer: "root",
     signs: [{ kind: "full", w: 4, re: /No space left on device|ENOSPC|Disk quota exceeded|not enough (?:free )?(?:disk )?space|INSUFFICIENT_STORAGE/i, when: function (s) { return !/file watchers|inotify/i.test(s.out || ""); } },
       { kind: "watchers", w: 4, re: /System limit for number of file watchers reached|inotify watch limit|ENOSPC[^\n]*watch/i }],
-    checks: function () { return [STORAGE, ck("sp.inodes", "File slots (inodes) are not used up", "df -i \"$HOME\" | tail -n 1", function (o) { var m = String(o).match(/(\d+)%/); return !m ? "unknown" : { result: Number(m[1]) < 98 ? "pass" : "fail", note: m[1] + "% used" }; }),
+    checks: function () { return [STORAGE, ck("sp.inodes", "File slots (inodes) are not used up", "df -i \"$HOME\" | tail -n 1", function (o) { var m = String(o).match(/(?<!\d)(\d+)%/); return !m ? "unknown" : { result: Number(m[1]) < 98 ? "pass" : "fail", note: m[1] + "% used" }; }),
       ck("sp.aptcache", "Installer cache is small", "du -sk \"$PREFIX/var/cache/apt/archives\" 2>/dev/null | cut -f1", function (o) { var k = parseInt(o, 10); return isNaN(k) ? "unknown" : { result: k < 200000 ? "pass" : "fail", note: mb(k) + " of downloaded installers" }; }),
       ck("sp.tmp", "Temporary files are small", "du -sk \"${TMPDIR:-$PREFIX/tmp}\" 2>/dev/null | cut -f1", function (o) { var k = parseInt(o, 10); return isNaN(k) ? "unknown" : { result: k < 200000 ? "pass" : "fail", note: mb(k) + " of temporary files" }; })]; },
     causes: function (c) {
@@ -304,7 +304,7 @@
       { kind: "generic", w: 2, re: /version `([^']+)' not found|requires? (?:at least )?version ([\d.]+)|is too old|unsupported version|minimum required|incompatible version/i }],
     checks: function (c) {
       var L = [], t = { python: "python", java: "java", node: "node", cmake: "cmake", llama: "llama-server" }, k;
-      for (k in t) if (c.kind("version", k)) L.push(ck("ve." + k, t[k] + " is installed, and its version is known", "(" + t[k] + " --version 2>&1 || " + t[k] + " -version 2>&1) | head -n 2", function (o, rc) { var v = (String(o).match(/\d+\.\d+(?:\.\d+)?/) || [])[0]; return { result: rc === 0 && v ? "pass" : "fail", note: v ? "version " + v : "not installed" }; }));
+      for (k in t) if (c.kind("version", k)) L.push(ck("ve." + k, t[k] + " is installed, and its version is known", "(" + t[k] + " --version 2>&1 || " + t[k] + " -version 2>&1) | head -n 2", function (o, rc) { var v = (String(o).match(/(?<!\d)\d+\.\d+(?:\.\d+)?/) || [])[0]; return { result: rc === 0 && v ? "pass" : "fail", note: v ? "version " + v : "not installed" }; }));
       L.push(ck("ve.upgradable", "Installed packages are up to date", "apt list --upgradable 2>/dev/null | grep -c upgradable", function (o) { var n = parseInt(o, 10); return isNaN(n) ? "unknown" : { result: n === 0 ? "pass" : "fail", note: n + " packages have a newer version" }; }));
       return L;
     },
@@ -432,7 +432,7 @@
     signs: [{ kind: "archive", w: 4, re: /unexpected end of (?:file|archive|data)|not in gzip format|Error is not recoverable|Unexpected EOF in archive|End-of-central-directory signature not found|invalid compressed data|corrupt(?:ed)?\b|truncated|CRC (?:error|failed)|bad zip file|Hash Sum mismatch|checksum (?:mismatch|failed|error)|sha256.*(?:mismatch|do not match)|do not match the hashes/i, when: function (s) { return !/syntax error/.test(s.out || ""); } },
       { kind: "io", w: 4, re: /Input\/output error|EIO|Structure needs cleaning|Stale file handle|database disk image is malformed/ }, { kind: "dpkg", w: 3, re: /dpkg: error processing (?:archive|package)|Sub-process \S+ returned an error code|dpkg-deb: error/ }],
     checks: function (c) {
-      var p = (c.cmd.match(/(\S+\.(?:tar\.gz|tgz|tar\.xz|tar\.bz2|tar|zip|gz|xz|deb|gguf|whl))\b/) || [])[1] || "", L = [STORAGE];
+      var p = (c.cmd.match(/(?<!\S)(\S+\.(?:tar\.gz|tgz|tar\.xz|tar\.bz2|tar|zip|gz|xz|deb|gguf|whl))\b/) || [])[1] || "", L = [STORAGE];
       if (p && safePath(p)) { L.push(ck("fs.size", "The file is not empty", "ls -l " + q(p) + " | awk '{print $5}'", function (o) { var n = parseInt(o, 10); return isNaN(n) ? "unknown" : { result: n > 1024 ? "pass" : "fail", note: n + " bytes" }; }));
         L.push(ck("fs.type", "Its content matches its name", "file -b " + q(p) + " 2>/dev/null | cut -c1-80", function (o) { o = String(o); if (!o.trim()) return "unknown"; return /HTML|ASCII text|JSON|empty/.test(o) && !/\.(txt|json|html)$/.test(p) ? { result: "fail", note: o.trim() } : { result: "pass", note: o.trim() }; })); }
       L.push(ck("fs.dpkg", "The package database is consistent", "dpkg --audit 2>&1 | head -n 5", function (o) { return String(o).trim() ? { result: "fail", note: "dpkg reports unfinished packages" } : "pass"; }));
@@ -448,7 +448,7 @@
       return R;
     },
     fixes: function (c, cause) {
-      var p = (c.cmd.match(/(\S+\.(?:tar\.gz|tgz|tar\.xz|tar\.bz2|tar|zip|gz|xz|deb|gguf|whl))\b/) || [])[1] || "", F = [];
+      var p = (c.cmd.match(/(?<!\S)(\S+\.(?:tar\.gz|tgz|tar\.xz|tar\.bz2|tar|zip|gz|xz|deb|gguf|whl))\b/) || [])[1] || "", F = [];
       if (p) F.push({ level: "inspect", title: "Look at the file", changes: "Nothing. It only prints.", why: "Size and first bytes show whether it is the real file.", risk: "none", perms: "none", cmd: "ls -l " + q(p) + "\nfile -b " + q(p) + " 2>/dev/null\nhead -c 200 " + q(p) + " | strings | head -n 5", undo: "" });
       if (cause.id === "fs-dpkg") { F.push({ level: "repair", title: "Finish the interrupted install", changes: "Configures packages that were unpacked but not finished.", why: "dpkg refuses new work until that is done.", risk: "low", perms: "none", cmd: "dpkg --configure -a" + again(c), undo: "Not needed." });
         F.push({ level: "reconfigure", title: "Download the packages again", changes: "Empties the installer cache, refreshes the catalog and repairs broken dependencies.", why: "A damaged download in the cache fails the same way every time.", risk: "low", perms: "internet", cmd: "apt-get clean\npkg update -y\napt-get install -f -y" + again(c), undo: "Not needed." }); }
@@ -552,7 +552,7 @@
   D.register({ id: "config", name: "Syntax or option error", layer: "surface",
     signs: [{ kind: "shell", w: 3, re: /syntax error near unexpected token|unexpected EOF while looking for matching|syntax error: unexpected|unterminated quoted string/ },
       { kind: "option", w: 3, re: /(?:unrecognized|unknown|invalid|illegal) (?:command line )?(?:option|argument|flag)s?:? ['"`]?(-{0,2}[\w=-]+)|unknown (?:sub)?command:? ['"]?([\w-]+)|error: (?:unknown|invalid) argument: (\S+)|is not a \w+ command/ },
-      { kind: "file", w: 3, re: /(?:^|\n)\s*File "([^"]+)", line (\d+)[^\n]*\n(?:[^\n]*\n){0,3}?(SyntaxError|IndentationError|TabError)[^\n]*|JSONDecodeError[^\n]*line (\d+)|YAMLError|YAMLException|yaml\.[\w.]+Error|parse error[^\n]*line (\d+)|SyntaxError: [^\n]+|is not valid JSON|failed to parse dotenv|Unknown escape character|TOMLDecodeError|Invalid TOML/, when: function (s) { return !/(?:node_modules|site-packages|dist-packages)\/[^\n]*\n(?:[^\n]*\n){0,4}?SyntaxError/.test(s.out || ""); } },
+      { kind: "file", w: 3, re: /(?:^|\n)[^\S\n]*File "([^"]+)", line (\d+)[^\n]*\n(?:[^\n]*\n){0,3}?(SyntaxError|IndentationError|TabError)[^\n]*|JSONDecodeError[^\n]*line (\d+)|YAMLError|YAMLException|yaml\.[\w.]+Error|parse error[^\n]*line (\d+)|SyntaxError: [^\n]+|is not valid JSON|failed to parse dotenv|Unknown escape character|TOMLDecodeError|Invalid TOML/, when: function (s) { return !/(?:node_modules|site-packages|dist-packages)\/[^\n]*\n(?:[^\n]*\n){0,4}?SyntaxError/.test(s.out || ""); } },
       { kind: "managed", w: 4, re: /externally-managed-environment|This environment is externally managed/ },
       { kind: "sdk", w: 3, re: /License for package [^\n]* not accepted|You have not accepted the license agreements/ }],
     checks: function (c) {
@@ -618,7 +618,7 @@
   D.register({ id: "crash", name: "Crash", layer: "surface",
     signs: [{ kind: "segv", w: 4, re: /Segmentation fault|SIGSEGV|signal 11/ }, { kind: "ill", w: 4, re: /Illegal instruction|SIGILL/ }, { kind: "abort", w: 3, re: /(?:^|\n)Aborted|SIGABRT|died of signal (?:6|11)\b|terminate called|core dumped|stack smashing detected|double free|free\(\): invalid|Assertion [^\n]* failed|panicked at|Fatal Python error|fatal signal/i }, { kind: "bus", w: 4, re: /Bus error|SIGBUS/ },
       { kind: "link", w: 4, re: /CANNOT LINK EXECUTABLE|cannot locate symbol "([^"]+)"|dlopen failed/ },
-      { kind: "exception", w: 3, re: /Traceback \(most recent call last\)|Uncaught \w*(?:Error|Exception)|UnhandledPromiseRejection|Exception in thread "|\n\s+at [\w.$<>]+ \([^)\n]*:\d+:\d+\)/,
+      { kind: "exception", w: 3, re: /Traceback \(most recent call last\)|Uncaught \w*(?:Error|Exception)|UnhandledPromiseRejection|Exception in thread "|\n[^\S\n]+at [\w.$<>]+ \([^)\n]*:\d+:\d+\)/,
         when: function (s) { return !/ModuleNotFoundError|ImportError|PermissionError|FileNotFoundError|MemoryError|ConnectionError|TimeoutError|SSLError|OSError|IOError|Errno \d+|WinError|SyntaxError|IndentationError|TabError|JSONDecodeError|YAMLError|yaml\.|Cannot find module|ENOENT|EACCES|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|UnsupportedClassVersionError|No space left|YAML|yaml|TOML|toml|gguf|GGUF|tokenizer|llama|ggml|ERESOLVE|ResolutionImpossible|externally-managed|ENOSPC|no space left|ENOMEM/.test(s.out || ""); } }],
     also: function (s) { return /SIG(SEGV|ILL|ABRT|BUS)/.test(s.signal || "") && !/Segmentation|Illegal|Aborted|Bus error/.test(s.out) ? { w: 3, kind: s.signal === "SIGILL" ? "ill" : s.signal === "SIGSEGV" ? "segv" : "abort", line: "exit " + s.exit + " (" + s.signal + ")" } : null; },
     checks: function (c) {
@@ -636,7 +636,7 @@
       if (c.kind("crash", "link") || c.is("cr.libs", "fail")) R.push({ id: "crash-libs", confidence: c.is("cr.libs", "fail") ? "high" : "medium", text: "The program cannot be loaded: a library it was built against is missing or has changed" + (c.is("cr.upg", "fail") ? ". " + c.check("cr.upg").note + ", which points to a half-finished upgrade." : "."), evidence: [line(c, "crash", "link"), chk(c, "cr.libs"), chk(c, "cr.upg")] });
       if (c.kind("crash", "ill")) R.push({ id: "crash-ill", confidence: "medium", text: "The program used a processor instruction this phone's CPU does not have. It was built for a different or newer CPU (for example with -march=native on another machine).", evidence: [line(c, "crash", "ill"), chk(c, "cr.cpu"), chk(c, "cr.pkg")] });
       if (c.kind("crash", "exception") && !R.length) {
-        var ex = (c.body.match(/(?:^|\n)\s*((?:\w+\.)*\w*(?:Error|Exception)\b[^\n]*)\s*(?:\nexit -?\d+)?\s*$/) || c.body.match(/(?:^|\n)\s*((?:\w+\.)*\w*(?:Error|Exception):[^\n]*)/) || [])[1] || "";
+        var ex = (c.body.match(/(?:^|\n)[^\S\n]*((?:\w+\.)*\w*(?:Error|Exception)\b[^\n]*)\s*(?:\nexit -?\d+)?\s*$/) || c.body.match(/(?:^|\n)[^\S\n]*((?:\w+\.)*\w*(?:Error|Exception):[^\n]*)/) || [])[1] || "";
         var at = c.body.match(/File "([^"]+)", line (\d+)(?![\s\S]*File ")/) || c.body.match(/\(([^\s()]+\.(?:js|mjs|ts)):(\d+):\d+\)/);
         R.push({ id: "crash-exception", confidence: "high", stated: true, text: "The program stopped on an error in its own code" + (ex ? ": " + ex.trim().slice(0, 160) : "") + (at ? " (" + at[1] + ", line " + at[2] + ")" : "") + ". Nothing on the phone is broken; the code or its input needs a fix.", evidence: [line(c, "crash", "exception")] });
       }
@@ -667,7 +667,7 @@
       { kind: "gpu", w: 4, re: /ggml_vulkan: No devices found|ErrorIncompatibleDriver|failed to initialize Vulkan|vkCreateInstance failed|ErrorOutOfDeviceMemory|ggml_vulkan.*(?:failed|error)/i }],
     also: function (s, body) { return /llama-(?:server|cli|bench)/.test(s.cmd) && s.exit ? { w: 2, kind: "context", line: "the command runs llama.cpp" } : null; },
     checks: function (c) {
-      var m = (c.cmd.match(/(?:-m|--model)\s+("[^"]+"|'[^']+'|\S+)/) || [])[1] || (c.body.match(/([^\s'"]+\.gguf)/) || [])[1] || ""; m = m.replace(/^["']|["']$/g, "");
+      var m = (c.cmd.match(/(?:-m|--model)\s+("[^"]+"|'[^']+'|\S+)/) || [])[1] || (c.body.match(/(?<![^\s'"])([^\s'"]+\.gguf)/) || [])[1] || ""; m = m.replace(/^["']|["']$/g, "");
       var L = [ck("mo.bin", "llama.cpp is installed", "command -v llama-server || command -v llama-cli", has)];
       if (m && safePath(m)) { L.push(ck("mo.file", "The model file exists", "ls -L " + q(m), has));
         L.push(ck("mo.magic", "It is a GGUF file", "head -c 4 " + q(m), function (o, rc) { return rc !== 0 ? "unknown" : { result: /^GGUF/.test(o) ? "pass" : "fail", note: /^GGUF/.test(o) ? "" : "it starts with '" + String(o).replace(/[^\x20-\x7e]/g, "?").slice(0, 8) + "'" }; }));

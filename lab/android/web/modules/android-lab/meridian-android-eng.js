@@ -95,15 +95,15 @@
   var KERNEL_DIRS = /^(?:kernel\/[^/]+\/)?(?:arch|drivers|include\/(?:linux|uapi|dt-bindings)|fs|net|sound|mm|kernel|block|crypto|security|scripts|init|lib|ipc|virt|tools\/testing)\//;
   function classify(path, text) {
     var p = str(path), b = base(p), t = str(text), kind = "text";
-    if (/\.dtso$/.test(b) || (/\.dts$/.test(b) && /^\s*\/plugin\/\s*;/m.test(t))) kind = "dtso";
+    if (/\.dtso$/.test(b) || (/\.dts$/.test(b) && /^[^\S\n]*\/plugin\/[^\S\n]*;/m.test(t))) kind = "dtso";
     else if (/\.dts$/.test(b)) kind = "dts";
     else if (/\.dtsi$/.test(b)) kind = "dtsi";
     else if (/^Kconfig(\.[\w.-]+)?$/.test(b)) kind = "kconfig";
     else if (/(_defconfig|\.config|\.fragment|^defconfig)$/.test(b) || (/\.(cfg|conf)$/.test(b) && /^(CONFIG_\w+=|# CONFIG_\w+ is not set)/m.test(t))) kind = "config-fragment";
-    else if (b === "Kbuild" || (b === "Makefile" && /^\s*obj-(\$\(CONFIG_\w+\)|[ym])\s*[:+]?=/m.test(t))) kind = "kbuild";
+    else if (b === "Kbuild" || (b === "Makefile" && /^[^\S\n]*obj-(\$\(CONFIG_\w+\)|[ym])[^\S\n]*[:+]?=/m.test(t))) kind = "kbuild";
     else if (b === "Android.bp") kind = "android-bp";
     else if (b === "Android.mk") kind = "android-mk";
-    else if (/\.mk$/.test(b)) kind = /^\s*(PRODUCT_|BOARD_|TARGET_|DEVICE_)/m.test(t) || /^(BoardConfig|device|product|AndroidProducts|vendorsetup)/.test(b) ? "product-mk" : "android-mk";
+    else if (/\.mk$/.test(b)) kind = /^[^\S\n]*(PRODUCT_|BOARD_|TARGET_|DEVICE_)/m.test(t) || /^(BoardConfig|device|product|AndroidProducts|vendorsetup)/.test(b) ? "product-mk" : "android-mk";
     else if (b === "Makefile" || /\.make$/.test(b)) kind = "makefile";
     else if (/\.rc$/.test(b)) kind = "init-rc";
     else if (/\.te$/.test(b)) kind = "sepolicy-te";
@@ -129,7 +129,7 @@
     else if (/^(sepolicy-te|sepolicy-contexts)$/.test(kind) || /(^|\/)sepolicy\//.test(p)) area = "security";
     else if (/^(vintf|vintf-matrix|hidl)$/.test(kind) || /^(vendor|hardware)\//.test(p) || /(^|\/)(hal|hidl|aidl)\//.test(p) || (kind === "aidl" && /android\/hardware\//.test(p))) area = "vendor";
     else if (kind === "product-mk" || /^device\//.test(p)) area = "rom";
-    else if (/^frameworks\//.test(p) || /^packages\//.test(p) || kind === "android-manifest" || ((kind === "java" || kind === "kotlin" || kind === "aidl") && /^\s*(package|import)\s+android\./m.test(t))) area = "framework";
+    else if (/^frameworks\//.test(p) || /^packages\//.test(p) || kind === "android-manifest" || ((kind === "java" || kind === "kotlin" || kind === "aidl") && /^[^\S\n]*(package|import)[^\S\n]+android\./m.test(t))) area = "framework";
     else if (/^(c|cpp|header)$/.test(kind)) area = "native";
     else if (/^(android-bp|android-mk|makefile|gradle)$/.test(kind)) area = "build";
     return { path: p, kind: kind, name: KINDS[kind] || kind, area: area };
@@ -660,7 +660,7 @@
       var self = /\/$/.test(tag); if (self) tag = tag.slice(0, -1);
       var m = /^([A-Za-z_][\w:.\-]*)([\s\S]*)$/.exec(tag);
       if (!m) { err("'<' is not followed by a tag name"); break; }
-      var attrs = {}, rest = m[2], am, are = /\s*([A-Za-z_][\w:.\-]*)\s*=\s*("([^"]*)"|'([^']*)')/g, consumed = "";
+      var attrs = {}, rest = m[2], am, are = /(?:(?<!\s)\s+|(?<![\s\w:.\-]))([A-Za-z_][\w:.\-]*)\s*=\s*("([^"]*)"|'([^']*)')/g, consumed = "";
       while ((am = are.exec(rest))) { if (attrs.hasOwnProperty(am[1])) { err("attribute " + am[1] + " is given twice"); break; } attrs[am[1]] = am[3] != null ? am[3] : am[4]; consumed += am[0]; }
       if (rest.replace(are, "").trim()) { err("an attribute of <" + m[1] + "> has no quoted value"); break; }
       var node = { name: m[1], attrs: attrs, line: tagLine, kids: [], text: "", parent: stack.length ? stack[stack.length - 1] : null };
@@ -902,7 +902,7 @@
       var c = classify(f.path, f.text);
       switch (c.kind) {
         case "dts": case "dtso":
-          var pre = /^\s*#\s*include\b/m.test(f.text), own = dir(f.path) || ".", dirs = dtsIncl.filter(function (d, i, a) { return a.indexOf(d) === i && d !== own; }).map(function (d) { return "-I " + q(d); }).join(" ");
+          var pre = /^[^\S\n]*#[^\S\n]*include\b/m.test(f.text), own = dir(f.path) || ".", dirs = dtsIncl.filter(function (d, i, a) { return a.indexOf(d) === i && d !== own; }).map(function (d) { return "-I " + q(d); }).join(" ");
           var dtcCmd = "dtc " + (c.kind === "dtso" ? "-@ " : "") + "-q -I dts -O dtb -o " + q(f.path + ".dtb") + " ";
           if (pre) add(f, "BUILD", "dtc", "cpp -nostdinc -undef -x assembler-with-cpp -I " + q(dir(f.path) || ".") + " " + dirs + " " + q(f.path) + " -o " + q(f.path + ".pp") + " && " + dtcCmd + q(f.path + ".pp"), "cpp runs the #include and #define lines first, as the kernel's build does");
           else add(f, "BUILD", "dtc", dtcCmd + q(f.path), "");
@@ -913,7 +913,7 @@
           add(f, "STATIC", c.kind === "c" ? "clang" : "clang++", (c.kind === "c" ? "clang -std=gnu11" : "clang++ -std=c++17") + " -fsyntax-only -Wall -I . " + q(f.path), "one file with the task's headers; Android's own libraries are not here");
           break;
         case "java":
-          if (/^\s*import\s+android\./m.test(f.text) || c.area === "framework") { if (env.androidJar) add(f, "BUILD", "javac", "javac -classpath " + q(env.androidJar) + " -d .lab-classes " + q(f.path)); else skip(f, "javac", "imports android.*: needs android.jar (an Android SDK platform) or the framework tree on the classpath"); }
+          if (/^[^\S\n]*import[^\S\n]+android\./m.test(f.text) || c.area === "framework") { if (env.androidJar) add(f, "BUILD", "javac", "javac -classpath " + q(env.androidJar) + " -d .lab-classes " + q(f.path)); else skip(f, "javac", "imports android.*: needs android.jar (an Android SDK platform) or the framework tree on the classpath"); }
           else add(f, "BUILD", "javac", "javac -d .lab-classes " + q(f.path));
           break;
         case "kotlin": add(f, "BUILD", "kotlinc", "kotlinc " + q(f.path) + " -d .lab-classes", "Termux has a kotlin package; this box does not"); break;
@@ -1112,7 +1112,7 @@
     }).join("\n") + "\n";
   }
   /* what a patch touches, and whether it stays in the task's scope */
-  var SENSITIVE = /(^|\/)(fstab[\w.-]*|BoardConfig[\w.-]*\.mk|.*\.img|partition[\w.-]*|.*neverallow.*|ueventd[\w.-]*\.rc|init\.rc|.*\.(pem|key|jks|keystore|p12|pk8|x509))$/;
+  var SENSITIVE = /(?:^|\/)(?:fstab[\w.-]*|BoardConfig[\w.-]*\.mk|partition[\w.-]*|ueventd[\w.-]*\.rc|init\.rc)$|\.(?:img|pem|key|jks|keystore|p12|pk8|x509)$|neverallow/;
   function scopeOf(patchText, scope, opts) {
     opts = opts || {};
     var p = parsePatch(patchText); if (!p.ok) return { ok: false, why: p.why };

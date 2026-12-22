@@ -1010,7 +1010,7 @@
       var m = fence ? null : /^(#{1,6})\s+(.+?)\s*#*$/.exec(l);
       if (!m) { if (cur && l.trim()) cur.has.push(l.trim()); return; }
       while (up.length && up[up.length - 1].level >= m[1].length) up.pop();
-      cur = { id: "h" + i, label: m[2].replace(/\*\*|`|\[([^\]]*)\]\([^)]*\)/g, "$1"), level: m[1].length, depth: up.length ? 1 + up.length : 1, parent: up.length ? up[up.length - 1].id : "t", has: [], state: "", evidence: [{ how: "source", path: o.path || o.title || "the text", line: i + 1 }] };
+      cur = { id: "h" + i, label: m[2].replace(/\*\*|`|\[([^\[\]]*)\]\([^)]*\)/g, "$1"), level: m[1].length, depth: up.length ? 1 + up.length : 1, parent: up.length ? up[up.length - 1].id : "t", has: [], state: "", evidence: [{ how: "source", path: o.path || o.title || "the text", line: i + 1 }] };
       up.push(cur); list.push(cur);
     });
     var ents = list.map(function (h) { var n = h.has.join(" ").length; return { id: h.id, label: h.label, depth: h.depth, parent: h.parent, state: "", evidence: h.evidence, sub: [{ s: n ? h.has.length + (h.has.length === 1 ? " paragraph" : " paragraphs") + ", " + n + " characters" : "nothing directly under it" }], detail: { words: h.has.join("\n\n").slice(0, 3000) } }; });

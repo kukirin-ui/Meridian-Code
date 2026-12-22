@@ -53,7 +53,7 @@
   /* generic phrases match everything, so they are not a symptom of one problem */
   var GENERIC = /^(command not found|permission denied|no such file or directory|not found|operation not permitted|error|failed|access denied|segmentation fault)\.?$/i;
   function signatures(c) {
-    var src = [c.symptoms, c.problem].join(" \n ") + " \n " + (String(c.body || "").match(/```[\s\S]*?```|`[^`\n]+`/g) || []).join(" \n "), out = [], re = /`([^`\n]{12,160})`|"([^"\n]{12,160})"|'([^'\n]{14,160})'|^\s*([A-Za-z][\w.\/ -]{2,40}: [^\n]{8,140})$/gm, m;
+    var src = [c.symptoms, c.problem].join(" \n ") + " \n " + (String(c.body || "").match(/```[\s\S]*?```|`[^`\n]+`/g) || []).join(" \n "), out = [], re = /`([^`\n]{12,160})`|"([^"\n]{12,160})"|'([^'\n]{14,160})'|^[^\S\n]*([A-Za-z][\w.\/ -]{2,40}: [^\n]{8,140})$/gm, m;
     while ((m = re.exec(src))) { var s = (m[1] || m[2] || m[3] || m[4] || "").trim().replace(/^```\w*/, "").trim();
       if (!s || /^(adb|fastboot|su|cd|pkg|apt|pip|python3?|git|sudo|chmod|mount|echo|cat|ls|termux|bash|sh|export|make|curl|wget|getprop|setprop|dumpsys|logcat|grep)\b/.test(s)) continue;
       if (/[`$|&;<>]|\s-{1,2}[a-z]/.test(s)) continue;   /* a command line, not a message */

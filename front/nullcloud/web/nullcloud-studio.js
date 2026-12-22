@@ -143,7 +143,7 @@
     brave: { name: "Brave Search", ready: function () { return !!S.brave; },
       url: function (q) { return "https://api.search.brave.com/res/v1/web/search?q=" + encodeURIComponent(q); },
       headers: function () { return { "Accept": "application/json", "X-Subscription-Token": S.brave }; },
-      parse: function (r) { var j = JSON.parse(r.text || "{}"); return ((j.web && j.web.results) || []).map(function (x) { return { url: x.url, title: x.title, snippet: String(x.description || "").replace(/<[^>]+>/g, "") }; }); } },
+      parse: function (r) { var j = JSON.parse(r.text || "{}"); return ((j.web && j.web.results) || []).map(function (x) { return { url: x.url, title: x.title, snippet: String(x.description || "").replace(/<[^<>]+>/g, "") }; }); } },
     searx: { name: "SearXNG", ready: function () { return /^https?:\/\//.test(S.searx); },
       url: function (q) { return S.searx.replace(/\/+$/, "") + "/search?format=json&q=" + encodeURIComponent(q); },
       parse: function (r) { var j = JSON.parse(r.text || "{}"); return (j.results || []).map(function (x) { return { url: x.url, title: x.title, snippet: x.content || "" }; }); } }
@@ -271,7 +271,7 @@
     [/\bxox[abpr]-[A-Za-z0-9-]{10,}\b/g, "[token removed]"],
     [/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "[token removed]"],
     [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[private key removed]"],
-    [/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[email removed]"],
+    [/(?<![A-Za-z0-9._%+-])\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[email removed]"],
     [/(?:\+|00)\d{1,3}[\s.-]?\(?\d{1,4}\)?(?:[\s.-]?\d{2,4}){2,4}/g, "[phone removed]"]
   ];
   function scrub(t) { var s = String(t || ""); SECRET.forEach(function (r) { s = s.replace(r[0], r[1]); }); return s; }

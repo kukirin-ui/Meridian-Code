@@ -195,7 +195,7 @@ MeridianPage.provide("debug", function () { return window.MeridianDebug; });
   /* Names declared in JavaScript source: parameters, const/let/var, catch, class methods. */
   function jsNames(source) {
     var lines = String(source || "").split(/\r?\n/).slice(0, 4000), seen = {}, out = [];
-    function add(n) { n = n.trim().replace(/^\.\.\./, "").replace(/\s*=.*$/, ""); if (/^[A-Za-z_$][\w$]*$/.test(n) && !seen[n]) { seen[n] = 1; out.push(n); } }
+    function add(n) { n = n.trim().replace(/^\.\.\./, "").replace(/(?<!\s)\s*=.*$/, ""); if (/^[A-Za-z_$][\w$]*$/.test(n) && !seen[n]) { seen[n] = 1; out.push(n); } }
     lines.forEach(function (l) {
       var m, re;
       re = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g; while ((m = re.exec(l))) add(m[1]);
@@ -681,7 +681,7 @@ MeridianPage.provide("debug", function () { return window.MeridianDebug; });
           out.push({ file: ownFile(s, file), line: +m[3], func: !fn || fn === "<anonymous>" ? "(top level)" : fn });
         }
       } else if (tool === "lldb") {
-        m = /^\s*\*?\s*frame #\d+: \S+ (?:(\S+)`)?(.+?)(?: at (.+?):(\d+)(?::\d+)?)?$/.exec(l);
+        m = /^[^\S\n]*(?:\*[^\S\n]*)?frame #\d+: \S+ (?:(\S+)`)?(.+?)(?: at (.+?):(\d+)(?::\d+)?)?$/.exec(l);
         if (m) out.push({ file: m[3] ? ownFile(s, m[3]) : "", line: m[4] ? +m[4] : 0, func: m[2].replace(/\(.*$/, "").replace(/ \+ \d+$/, ""), mod: m[1] || "" });
       } else {
         m = /^#\d+\s+(?:0x[0-9a-f]+ in )?(\S+) \(.*?\)(?: at (.+?):(\d+)| from (\S+))?$/.exec(l);
@@ -764,7 +764,7 @@ MeridianPage.provide("debug", function () { return window.MeridianDebug; });
     if (l.trim() === "") return true;
     if (tool === "pdb") return /^(> .+\(\d+\).*\(\)|-> |--Return--|--Call--|Breakpoint \d+ at |Deleted breakpoint|The program finished|The program exited via|Uncaught exception|Running 'cont'|Post mortem debugger|Program interrupted|\*\*\* |End of file$)/.test(l);
     if (tool === "node") return !/^< /.test(l) || /^< (Debugger (listening|attached|ending)|For help, see|Waiting for the debugger)|^< $/.test(l);
-    if (tool === "lldb") return /^(Process \d+ |\* thread #|\s+frame #|\s*-?>?\s*\d+\s|\s+\^|Breakpoint \d+:|\d+ breakpoints? (cleared|deleted)|\d+: file = |target create|Current executable set|settings set|breakpoint |process launch|next$|step$|finish$|continue$|bt \d+$|frame variable$|expression -- |Return value:|WARNING: |error: |# )/.test(l);
+    if (tool === "lldb") return /^(Process \d+ |\* thread #|\s+frame #|[^\S\n]*(?:(?:->|-|>)[^\S\n]*)?\d+\s|\s+\^|Breakpoint \d+:|\d+ breakpoints? (cleared|deleted)|\d+: file = |target create|Current executable set|settings set|breakpoint |process launch|next$|step$|finish$|continue$|bt \d+$|frame variable$|expression -- |Return value:|WARNING: |error: |# )/.test(l);
     return /^(Breakpoint \d+|Starting program|Reading symbols|\[Thread debugging|Using host libthread|\[Inferior \d+|\[New |\[Detaching|Run till exit|Deleted breakpoint|Continuing\.|\d+\t|0x[0-9a-f]+ in |Value returned|Program received signal|Program terminated|The program no longer exists|warning: |[A-Za-z_]\w* \(.*\) at \S+:\d+$|#\d+ |No symbol|No line |No source file|\(No debugging symbols|Download failed|Enable debuginfod|debuginfod|This GDB supports|To make this setting permanent|Make breakpoint pending)/.test(l);
   }
   function evalValue(tool, lines) {

@@ -163,8 +163,8 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   var LOC = [
     /File "([^"]+)", line (\d+)/g,                                         /* Python */
     /-->\s*([^\s:]+):(\d+):\d+/g,                                          /* rustc */
-    /([\w.\/-]+\.(?:ts|tsx))\((\d+),\d+\)/g,                               /* tsc */
-    /([\w.\/-]+\.(?:sh|bash)): line (\d+)/g,                               /* bash */
+    /(?<![\w.\/-])([\w.\/-]+\.(?:ts|tsx))\((\d+),\d+\)/g,                               /* tsc */
+    /(?<![\w.\/-])([\w.\/-]+\.(?:sh|bash)): line (\d+)/g,                               /* bash */
     /(?:^|[\s(\[])((?:\.{0,2}\/)?[\w.\/-]+\.(?:c|h|cc|cpp|cxx|hpp|go|rs|js|mjs|cjs|ts|lua|rb|py|sh)):(\d+)/gm   /* gcc/clang/go/node/lua/ruby/panics */
   ];
   function locations(text, prog) {
@@ -185,7 +185,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   }
   var NAME_RX = [
     /name '(\w+)' is not defined/, /undeclared (?:function|identifier) '(\w+)'/, /'(\w+)' was not declared/, /implicit declaration of function '(\w+)'/,
-    /\b(\w+) is not defined/, /\b(?:[\w.]+\.)?(\w+) is not a function/, /(?:^|: )([\w-]+): command not found/m, /undefined: (\w+)/,
+    /\b(\w+) is not defined/, /(?<![\w.])\b(?:[\w.]+\.)?(\w+) is not a function/, /(?:^|: )([\w-]+): command not found/m, /undefined: (\w+)/,
     /cannot find (?:function|value|type|macro|struct|trait)(?: `[\w:]*::)? `?(\w+)`/, /no method named `(\w+)`/, /has no attribute '(\w+)'/,
     /undefined (?:local variable or )?method [`'](\w+[?!]?)'/, /\((?:global|field|method|upvalue|local) '(\w+)'\)/, /Cannot find name '(\w+)'/,
     /unknown type name '(\w+)'/, /no member named '(\w+)'/, /Property '(\w+)' does not exist/, /uninitialized constant (\w+)/, /identifier "(\w+)" is undefined/
@@ -478,7 +478,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     var out = [], lang = ctx.lang, fam = FAM[lang], near = ctx.first;
     function rank(F, i) { return near && near.file === F.path ? Math.abs(near.line - (i + 1)) : 50; }
     /* the compiler named the token and its column (clang, gcc, go, tsc: "file:12:23: error: expected ';'") */
-    var ex = /([\w.\/-]+):(\d+):(\d+):[^\n]*?\bexpected [`'"]?([;:)\]}])[`'"]?/.exec(ctx.text) || /([\w.\/-]+)\((\d+),(\d+)\):[^\n]*?'([;:)\]}])' expected/.exec(ctx.text);
+    var ex = /(?<![\w.\/-])([\w.\/-]+):(\d+):(\d+):[^\n]*?\bexpected [`'"]?([;:)\]}])[`'"]?/.exec(ctx.text) || /(?<![\w.\/-])([\w.\/-]+)\((\d+),(\d+)\):[^\n]*?'([;:)\]}])' expected/.exec(ctx.text);
     var EF = ex && fileOf(ctx.prog, ex[1]);
     if (EF && EF.L[ex[2] - 1] != null) {
       var et = EF.L[ex[2] - 1], col = Math.min(et.length, Math.max(0, ex[3] - 1));
@@ -506,7 +506,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
         /* an unclosed ( or [ : the closer goes before the line's terminator, or at its end */
         [[opens, ")"], [sq, "]"]].forEach(function (p) {
           if (p[0] !== 1 || r > 4) return;
-          var tm = /(\s*(?:[;{:]|\)\s*\{|\bthen|\bdo)?\s*)$/.exec(body), cut = body.length - (tm ? tm[1].length : 0);
+          var tm = /((?<!\s)\s*(?:(?:[;{:]|\)\s*\{|\bthen|\bdo)\s*)?)$/.exec(body), cut = body.length - (tm ? tm[1].length : 0);
           push(cand("syntax", "added '" + p[1] + "' on line " + (i + 1), F, i + 1, 1, [raw.slice(0, cut) + p[1] + raw.slice(cut)]), r);
           if (cut !== body.length) push(cand("syntax", "added '" + p[1] + "' at the end of line " + (i + 1), F, i + 1, 1, [raw + p[1]]), r + 0.5);
         });
@@ -522,7 +522,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   /* missing closers found by indentation: a line at or left of an open block's indent that does not close it means the
      block's closer was lost just before it. Generated and most hand-written code is indented consistently. */
   var BLOCK = {
-    brace: { open: function (m) { return count(m, "{") - count(m, "}"); }, close: /^\s*\}/, middle: /^\s*\}?\s*(else|catch|finally)\b/, text: function () { return "}"; } },
+    brace: { open: function (m) { return count(m, "{") - count(m, "}"); }, close: /^\s*\}/, middle: /^[^\S\n]*(?:\}[^\S\n]*)?(else|catch|finally)\b/, text: function () { return "}"; } },
     sh: { open: function (m) { return (m.match(/\b(if|case)\b|\bdo\b|\{\s*$/g) || []).length - (m.match(/\b(fi|esac|done)\b|^\s*\}/g) || []).length; },
           close: /^\s*(fi|done|esac|\})\b/, middle: /^\s*(else|elif|then|do|;;|\S+\))/, text: function (o) { return /\bif\b/.test(o) ? "fi" : /\bcase\b/.test(o) ? "esac" : /\{\s*$/.test(o) ? "}" : "done"; } },
     lua: { open: function (m) { return (m.match(/\b(function|if|do|repeat)\b/g) || []).length - (m.match(/\b(end|until)\b/g) || []).length; },
@@ -562,26 +562,26 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       if (lang === "python") {
         rep(/\.get\(([^(),]+)\)/, ".get($1, 0)", "default 0 for a missing key");
         rep(/\.get\(([^(),]+)\)/, ".get($1, [])", "default [] for a missing key");
-        var km = /(\w+)\[([^\[\]]+)\]\.(append|add|extend)\(/.exec(s);
+        var km = /\b(\w+)\[([^\[\]]+)\]\.(append|add|extend)\(/.exec(s);
         if (km) push(cand("null-guard", "create the missing list first", F, i, 0, [ind + km[1] + ".setdefault(" + km[2] + ", " + (km[3] === "add" ? "set()" : "[]") + ")"]));
-        rep(/(\w+)\[([^\[\]=]+)\](?=\s*[-+*\/]|\s*\))/, "$1.get($2, 0)", "missing key reads as 0");
+        rep(/\b(\w+)\[([^\[\]=]+)\](?=\s*[-+*\/]|\s*\))/, "$1.get($2, 0)", "missing key reads as 0");
       } else if (lang === "javascript" || lang === "typescript") {
-        var jm = /(\w+)\.get\(([^()]*(?:\([^()]*\))?[^()]*)\)\.(\w+)/.exec(s);
+        var jm = /\b(\w+)\.get\(([^()]*(?:\([^()]*\))?[^()]*)\)\.(\w+)/.exec(s);
         if (jm) push(cand("null-guard", "create the missing Map entry first", F, i, 0, [ind + "if (!" + jm[1] + ".has(" + jm[2] + ")) " + jm[1] + ".set(" + jm[2] + ", " + (/^(get|set|has)$/.test(jm[3]) ? "new Map()" : "[]") + ");"]));
-        var om = /(\w+)\[([^\[\]]+)\]\.(push|length)/.exec(s);
+        var om = /\b(\w+)\[([^\[\]]+)\]\.(push|length)/.exec(s);
         if (om) push(cand("null-guard", "create the missing array first", F, i, 0, [ind + "if (!" + om[1] + "[" + om[2] + "]) " + om[1] + "[" + om[2] + "] = [];"]));
-        rep(/(\w+(?:\.get\([^()]*\)|\[[^\[\]]+\]))(?=\s*[-+*\/])/, "($1 || 0)", "missing value reads as 0");
+        rep(/\b(\w+(?:\.get\([^()]*\)|\[[^\[\]]+\]))(?=\s*[-+*\/])/, "($1 || 0)", "missing value reads as 0");
       } else if (lang === "bash") {
         rep(/\$\{(\w+)\[([^\]]+)\]\}/, "${$1[$2]:-0}", "unset entry reads as 0");
         rep(/\$\{(\w+)\}/, "${$1:-0}", "unset variable reads as 0");
         rep(/\$\{(\w+)\[([^\]]+)\]\}/, "${$1[$2]:-}", "unset entry reads as empty");
       } else if (lang === "lua") {
-        rep(/(\w+\[[^\[\]]+\])(?=\s*[-+*\/])/, "($1 or 0)", "missing entry reads as 0");
-        var lm = /(\w+)\[([^\[\]]+)\]\[/.exec(s);
+        rep(/\b(\w+\[[^\[\]]+\])(?=\s*[-+*\/])/, "($1 or 0)", "missing entry reads as 0");
+        var lm = /\b(\w+)\[([^\[\]]+)\]\[/.exec(s);
         if (lm) push(cand("null-guard", "create the missing table first", F, i, 0, [ind + lm[1] + "[" + lm[2] + "] = " + lm[1] + "[" + lm[2] + "] or {}"]));
       } else if (lang === "ruby") {
-        rep(/(\w+\[[^\[\]]+\])(?=\s*[-+*\/])/, "($1 || 0)", "missing entry reads as 0");
-        rep(/(\w+)\[([^\[\]]+)\]\s*<</, "($1[$2] ||= []) <<", "create the missing array first");
+        rep(/\b(\w+\[[^\[\]]+\])(?=\s*[-+*\/])/, "($1 || 0)", "missing entry reads as 0");
+        rep(/\b(\w+)\[([^\[\]]+)\]\s*<</, "($1[$2] ||= []) <<", "create the missing array first");
       } else if (lang === "rust") {
         rep(/\.unwrap\(\)/, ".unwrap_or_default()", "a missing value becomes the default");
         rep(/\.get\(([^()]*)\)\.unwrap\(\)/, ".get($1).copied().unwrap_or(0)", "a missing entry reads as 0");
@@ -671,7 +671,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     }
     if (lang === "bash") { var b = / (!?=) /.exec(m); if (b && /\[/.test(m)) { var to = b[1] === "=" ? "!=" : "="; var c = replaceLine("operator", "`" + b[1] + "` changed to `" + to + "`", F, n, s.slice(0, b.index + 1) + to + s.slice(b.index + 1 + b[1].length)); if (c) out.push(c); } }
     /* operands of a non-commutative operator swapped */
-    var ow = /([\w.\[\]]+) ([-\/]) ([\w.\[\]]+)/g;
+    var ow = /(?<![\w.\[\]])([\w.\[\]]+) ([-\/]) ([\w.\[\]]+)/g;
     while ((k = ow.exec(m))) {
       if (/^\d+$/.test(k[1]) && /^\d+$/.test(k[3])) continue;
       var c2 = replaceLine("operator", "`" + k[0] + "` changed to `" + k[3] + " " + k[2] + " " + k[1] + "`", F, n, s.slice(0, k.index) + k[3] + " " + k[2] + " " + k[1] + s.slice(k.index + k[0].length), 1);
@@ -699,7 +699,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       put(k[1] + { "if": "unless", unless: "if", "while": "until", until: "while" }[k[2]] + k[3], "condition inverted");
     }
     if ((k = /\?\s*([\w"'.]+)\s*:\s*([\w"'.]+)/.exec(m))) put(s.slice(0, k.index) + "? " + s.substr(k.index + k[0].indexOf(k[2], k[0].indexOf(":")), k[2].length) + " : " + s.substr(k.index + k[0].indexOf(k[1]), k[1].length) + s.slice(k.index + k[0].length), "ternary branches swapped");
-    if (fam === "py" && (k = /(\S+) if (.+?) else (\S+)/.exec(m))) put(s.slice(0, k.index) + s.substr(k.index + k[0].lastIndexOf(k[3]), k[3].length) + " if " + s.substr(k.index + k[1].length + 4, k[2].length) + " else " + s.substr(k.index, k[1].length) + s.slice(k.index + k[0].length), "conditional branches swapped");
+    if (fam === "py" && (k = /(?<!\S)(\S+) if (.+?) else (\S+)/.exec(m))) put(s.slice(0, k.index) + s.substr(k.index + k[0].lastIndexOf(k[3]), k[3].length) + " if " + s.substr(k.index + k[1].length + 4, k[2].length) + " else " + s.substr(k.index, k[1].length) + s.slice(k.index + k[0].length), "conditional branches swapped");
     if (fam === "sh" && (k = /\] (\|\||&&) /.exec(m)) && /^\s*\[/.test(m)) put(s.slice(0, k.index + 2) + (k[1] === "||" ? "&&" : "||") + s.slice(k.index + 4), "test outcome inverted");
     return out;
   }
@@ -738,7 +738,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   /* 2.6.31: a call whose arguments are in the wrong order (gcd(a % b, b) for gcd(b, a % b)): every pair of top-level
      arguments swapped, for calls of 2 or 3 arguments. A call to the function the line is in (recursion) comes first. */
   function argsPatterns(F, n, lang, scope) {
-    var s = F.L[n - 1], m = mask(s, lang), out = [], re = /([A-Za-z_][\w.]*)\s*\(/g, k;
+    var s = F.L[n - 1], m = mask(s, lang), out = [], re = /(?<!\w)(?<!\w\.)([A-Za-z_][\w.]*)\s*\(/g, k;
     while ((k = re.exec(m))) {
       var name = k[1], open = k.index + k[0].length - 1;
       if (KEYWORDS[name] || PRINT.test(name)) continue;

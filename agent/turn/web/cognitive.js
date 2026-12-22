@@ -113,8 +113,8 @@
   function calc(text) {
     var t = String(text || "").replace(/[×xX](?=\s*[\d(])/g, "*").replace(/÷/g, "/").replace(/,(?=\d{3}\b)/g, "").replace(/(\d),(\d)/g, "$1.$2");
     /* 3.0.00 "15% of 240", "15 % od 240", "15 posto od 240", "15 percent of 240": a share, not a remainder */
-    t = t.replace(/(\d+(?:\.\d+)?)\s*(?:%|posto|percent|per cent)\s*(?:od|of)\s*(\d+(?:\.\d+)?)/gi, "($1*$2/100)");
-    var m = t.match(/[-(]*\d[\d.\s]*(?:\s*[-+*\/^%]\s*[-(]*\d[\d.\s]*\)*)+/g); if (!m) return null;
+    t = t.replace(/(?<!\d)(\d+(?:\.\d+)?)\s*(?:%|posto|percent|per cent)\s*(?:od|of)\s*(\d+(?:\.\d+)?)/gi, "($1*$2/100)");
+    var m = t.match(/(?<![\d-(])[-(]*\d(?:[\d.]| (?=\d))*(?:\s*[-+*\/^%]\s*[-(]*\d(?:[\d.]| (?=\d))*\)*)+/g); if (!m) return null;
     var e = m.sort(function (a, b) { return b.length - a.length; })[0].replace(/\s+/g, "");
     /* a date (2026-11-25), a range (1-2 days) or a lone dash is not a sum: two operators, or a * / ^ */
     var few = (t.replace(m.sort(function (a, b) { return b.length - a.length; })[0], " ").match(/\p{L}+/gu) || []).length <= 3;

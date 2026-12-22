@@ -22,7 +22,7 @@ const CLASSIFY_SYSTEM = "Classify the user's message for routing only. Return st
 const FORMAT_SYSTEM = "Reformat the supplied response only into the format explicitly requested by the user. Preserve all facts, caveats, commands, and uncertainty. Do not add, remove, correct, or invent content. Return only the reformatted response.";
 const EXPLICIT_FORMAT_RX = /\b(format|formatted|formatting|as json|json format|as a table|in a table|bullet points|checklist|step[- ]by[- ]step|in steps|u tablicu|tablica|u json|u koracima|kao popis|lista)\b/i;
 let webBusy = false;
-const NEED_RX = /^\s*\**NEED_WEB\**\s*:\s*(.+)$/m, NEED_ALL = /^\s*\**NEED_WEB\**\s*:.*$/gm;
+const NEED_RX = /^[^\S\n]*\**NEED_WEB\**[^\S\n]*:[^\S\n]*(.+)$/m, NEED_ALL = /^[^\S\n]*\**NEED_WEB\**[^\S\n]*:.*$/gm;
 const NEED_HINT = "[If you need facts from the internet to answer, reply with only one line: NEED_WEB: <search words>]";
 /* 3.0.00 a phone-sized model: 8B or less (budgets for cards, learned cards, the router, Core's knowledge and examples) */
 const SMALL_B = 8;
@@ -488,7 +488,7 @@ function startTurn(history, seat) {
   const messages = [];
   history.filter(function (m) { return m.role === "user" || m.role === "assistant"; }).slice(small ? -6 : -20).forEach(function (m) {
     let body = String(m.en != null ? m.en : m.content || "");   /* 3.0.00: the English a local model gets through Core · Translator */
-    if (m.role === "assistant") body = body.replace(/(\n\s*—[^\n]*)+\s*$/, "").replace(/^\s*[A-Za-z][\w .-]{0,30}:\s+/, "");
+    if (m.role === "assistant") body = body.replace(/(?<!\n)(?:\n+[^\S\n]*—[^\n]*)+\s*$/, "").replace(/^\s*[A-Za-z][\w .-]{0,30}:\s+/, "");
     if (m.role === "assistant" && m.seat && who && m.seat !== who.name) messages.push({ role: "user", content: "[Earlier answer from the " + m.seat + " seat, for you to check]\n" + body });
     else messages.push({ role: m.role, content: body });
   });
@@ -1213,7 +1213,7 @@ async function sendMessage() {
       reply = await ask(seat);
       if (halt()) break;
     }
-    if (meshPick && i === 0) reply = String(reply).replace(/^\s*ESCALATE\s*$/m, "").trim() || "(no answer)";
+    if (meshPick && i === 0) reply = String(reply).replace(/^[^\S\n]*ESCALATE[^\S\n]*$/m, "").trim() || "(no answer)";
     reply = String(reply).replace(NEED_ALL, "").replace(/^\n+|\s+$/g, ""); if (!reply.trim()) reply = "(no answer)";
     /* 3.0.00 Chat checks the model's arithmetic: the calculator's exact result was in the material; an answer that does not
        contain it got the sum wrong (or skipped it), so the exact result is put under it, said plainly */

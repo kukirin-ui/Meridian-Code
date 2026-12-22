@@ -767,10 +767,10 @@
       checked.push(need[fam] + " " + fam);
       if (have < need[fam]) why.push("task names " + need[fam] + " " + fam + " shapes, scene has " + have);
     });
-    var hzM = t.match(/(\d+)\s*hz/);
+    var hzM = t.match(/(?<!\d)(\d+)\s*hz/);
     if (hzM && result && result.hz) checked.push(hzM[1] + " Hz");
     if (hzM && result && result.hz && Math.abs(result.hz - Number(hzM[1])) > 5) why.push("tone " + hzM[1] + " Hz, WAV is " + result.hz);
-    var frM = t.match(/(\d+)\s*frames?/);
+    var frM = t.match(/(?<!\d)(\d+)\s*frames?/);
     if (frM && result && result.frames) checked.push(frM[1] + " frames");
     if (frM && result && result.frames && result.frames.length < Number(frM[1])) why.push("asked " + frM[1] + " frames, got " + result.frames.length);
     return why.length ? { ok: false, why: why.join("; "), checked: checked } : { ok: true, checked: checked };

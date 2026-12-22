@@ -1281,7 +1281,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     return sh;
   }
   function srcLine(src) {
-    src = String(src || ""); var m = src.match(/https?:\/\/([^\/\s)]+)[^\s)]*/), rest = m ? src.replace(m[0], "").replace(/^[\s(·,-]+|[\s)·,-]+$/g, "").replace(/\(\s*/, "").replace(/\s*\)$/, "") : src;
+    src = String(src || ""); var m = src.match(/https?:\/\/([^\/\s)]+)[^\s)]*/), rest = m ? src.replace(m[0], "").replace(/^[\s(·,-]+|[\s)·,-]+$/g, "").replace(/\(\s*/, "").replace(/(?<!\s)\s*\)$/, "") : src;
     return '<small class="mdk-src">' + (m ? '<span class="mdk-site" title="' + esc(m[0]) + '">' + esc(m[1].replace(/^www\./, "")) + '</span>' : '') + esc(rest) + '</small>';
   }
   function cardSheet(id) {

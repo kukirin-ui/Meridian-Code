@@ -1299,11 +1299,11 @@ if __name__ == "__main__":
   /** the model's reply -> one tool call. Thinking and code fences around the reply are dropped; only the first call counts */
   function parse(raw) {
     var t = String(raw == null ? "" : raw).replace(/\r/g, "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^[\s\S]*<\/think>/, "");
-    var m = /^\s*\**TOOL\**\s*:\s*\**([a-z_]+)\**\s*$/im.exec(t);
+    var m = /^[^\S\n]*\**TOOL\**[^\S\n]*:[^\S\n]*\**([a-z_]+)\**[^\S\n]*$/im.exec(t);
     if (!m) return { error: "no TOOL: line" };
     var tool = m[1].toLowerCase();
     if (TOOLS.indexOf(tool) < 0) return { error: "there is no tool " + tool };
-    var rest = t.slice(m.index + m[0].length).replace(/^\n/, ""), next = /^\s*\**TOOL\**\s*:/im.exec(rest);
+    var rest = t.slice(m.index + m[0].length).replace(/^\n/, ""), next = /^[^\S\n]*\**TOOL\**[^\S\n]*:/im.exec(rest);
     if (next) rest = rest.slice(0, next.index);
     rest = rest.replace(/^```[a-z]*\n/, "").replace(/\n```\s*$/, "");
     var args = {}, lines = rest.split("\n"), i, f;
@@ -1319,7 +1319,7 @@ if __name__ == "__main__":
       if (!e) return { error: "an edit needs a SEARCH/REPLACE block" };
       args.search = e[1]; args.replace = e[2];
     } else if (tool === "write") {
-      var w = /<{5,9} ?CONTENT[^\n]*\n([\s\S]*?)\n?>{5,9} ?END/.exec(block) || /```[^\n]*\n([\s\S]*?)\n```/.exec(block);
+      var w = /<{5,9} ?CONTENT[^\n]*\n([\s\S]*?)\n?>{5,9} ?END/.exec(block) || /(?<!`)```[^\n]*\n([\s\S]*?)\n```/.exec(block);
       if (!w) return { error: "write needs the file between <<<<<<< CONTENT and >>>>>>> END" };
       args.text = w[1].replace(/\n?$/, "\n");
     }
@@ -1401,7 +1401,7 @@ if __name__ == "__main__":
   }
   function parseRepro(text, defExt) {
     var t = String(text || "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^```.*$/gm, "");
-    var none = /^\s*NONE:\s*(.+)$/m.exec(t), path = /^\s*PATH:\s*(\S+)/m.exec(t), run = /^\s*RUN:\s*(.+)$/m.exec(t), body = /<<<<<<< CONTENT\n([\s\S]*?)\n?>>>>>>> END/.exec(t);
+    var none = /^[^\S\n]*NONE:[^\S\n]*(.+)$/m.exec(t), path = /^[^\S\n]*PATH:[^\S\n]*(\S+)/m.exec(t), run = /^[^\S\n]*RUN:[^\S\n]*(.+)$/m.exec(t), body = /<<<<<<< CONTENT\n([\s\S]*?)\n?>>>>>>> END/.exec(t);
     if (!body) return none ? { none: none[1].trim() } : { error: "there is no <<<<<<< CONTENT ... >>>>>>> END block" };
     var p = path ? path[1].replace(/^\.\//, "") : "meridian_repro" + (defExt || ".py"), ext = ((/\.[a-z0-9]+$/i.exec(p) || [""])[0]).toLowerCase();
     if (!/^meridian_repro\.[a-z0-9]+$/i.test(p)) return { error: "the file must be named meridian_repro.<ext>, in the project folder itself (not " + p + ")" };

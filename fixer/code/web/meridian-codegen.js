@@ -344,7 +344,7 @@
     var D = W.MeridianDiag;
     if (D && D.fix && typeof D.fix.locate === "function") return D.fix.locate(text, files);
     /* Diagnose not loaded: the two common forms, innermost first for a Python traceback */
-    var out = [], m, re = /File "([^"]+)", line (\d+)|([\w.\/-]+\.\w+):(\d+)/g;
+    var out = [], m, re = /File "([^"]+)", line (\d+)|(?<![\w.\/-])([\w.\/-]+\.\w+):(\d+)/g;
     while ((m = re.exec(text))) { var p = String(m[1] || m[3]).replace(/^.*\//, ""), f = files.filter(function (x) { return x.path.replace(/^.*\//, "") === p; })[0]; if (f) out.push({ file: f.path, line: Number(m[2] || m[4]) }); }
     return /Traceback \(most recent call last\)/.test(text) ? out.reverse() : out;
   }

@@ -61,7 +61,7 @@
   function verdict(job, testId) {
     var rs = S.runs.filter(function (r) { return r.job === job; }), last = rs[rs.length - 1], done = rs.filter(function (r) { return r.state === "done"; }).slice(-1)[0];
     if (last && last.state !== "done" && last.state !== "failed") return { status: "UNKNOWN", evidence: "NONE", detail: JOBS[job].name + " is running on GitHub (" + last.id + ", " + last.state + ", started " + new Date(last.at).toLocaleTimeString() + "). The result comes back when it finishes.", log: last.url || "" };
-    if (!done) return { status: "BLOCKED", evidence: "NONE", detail: "Needs the runner: Labs › Test › Runner › Start " + JOBS[job].name.toLowerCase() + " (" + JOBS[job].what.replace(/.*About/, "about") + ", on " + S.repo + "'s Actions minutes).", log: last && last.why || "" };
+    if (!done) return { status: "BLOCKED", evidence: "NONE", detail: "Needs the runner: Labs › Test › Runner › Start " + JOBS[job].name.toLowerCase() + " (" + JOBS[job].what.replace(/^.*About/, "about") + ", on " + S.repo + "'s Actions minutes).", log: last && last.why || "" };
     var own = done.results.filter(function (x) { return x.id === testId; })[0], all = done.results, bad = all.filter(function (x) { return x.status === "FAIL"; });
     var st = own ? own.status : bad.length ? "FAIL" : all.length ? "PASS" : "UNKNOWN";
     return { status: st, evidence: own ? own.evidence : (all[0] || {}).evidence || "NONE", detail: (own ? own.detail : "") + (all.length > 1 ? " · " + all.filter(function (x) { return x.status === "PASS"; }).length + " of " + all.length + " runner checks passed" + (bad.length ? " (failed: " + bad.map(function (x) { return x.name; }).join(", ") + ")" : "") : "") + " · run " + done.id + " (" + new Date(done.done).toLocaleString() + ")",

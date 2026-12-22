@@ -35,8 +35,8 @@
   function L() { return W.MeridianLearn || null; }
   function now() { return Date.now(); }
   function hash(t) { var h = 5381, s = String(t); for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
-  function clean(t, max) { return String(t == null ? "" : t).replace(/\r/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, max || MAX_TEXT); }
-  function line(t) { return clean(t, MAX_LINE).replace(/\s*\n\s*/g, " "); }
+  function clean(t, max) { return String(t == null ? "" : t).replace(/\r/g, "").replace(/(?<![ \t])[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, max || MAX_TEXT); }
+  function line(t) { return clean(t, MAX_LINE).replace(/(?<!\s)\s*\n\s*/g, " "); }
 
   /* ---------------------------------------------------------------- the pack */
   function all() { var k = K(); return k ? k.cards : []; }
@@ -234,7 +234,7 @@
   var STOPW = /^(the|and|for|with|that|this|from|what|when|then|than|into|your|have|will|must|should|until|only|also|just|kada|koji|koja|koje|nije|samo|ako|ili|ali|kako|zato|jer|treba)$/;
   function cwords(t) { return (String(t || "").toLowerCase().match(/[a-z0-9čćžšđ_.+-]{4,}/g) || []).filter(function (w) { return !STOPW.test(w); }); }
   function pageText(html) {
-    return String(html || "").replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ")
+    return String(html || "").replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, " ").replace(/<[^<>]+>/g, " ")
       .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ");
   }
   /* the passage of the page (a window of 40 words) that holds most of what the owner wrote; it says it when it holds at

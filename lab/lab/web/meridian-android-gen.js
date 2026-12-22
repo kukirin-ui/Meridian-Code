@@ -156,7 +156,7 @@
   function lineOf(t, i) { return t.slice(0, i).split("\n").length; }
   function compatCheck(files) {
     var drv = {}, out = [];
-    files.forEach(function (f) { if (/\.c$/.test(f.path)) (f.text.match(/\.compatible\s*=\s*"([^"]+)"/g) || []).forEach(function (m) { drv[m.replace(/.*"([^"]+)".*/, "$1")] = f.path; }); });
+    files.forEach(function (f) { if (/\.c$/.test(f.path)) (f.text.match(/\.compatible\s*=\s*"([^"]+)"/g) || []).forEach(function (m) { drv[m.replace(/^[^"]*"([^"]+)".*/, "$1")] = f.path; }); });
     if (!Object.keys(drv).length) return out;
     files.forEach(function (f) { if (!/\.dtsi?$/.test(f.path)) return; lines(f.text).forEach(function (l, i) { var m = /compatible\s*=\s*"(meridian,[^"]+)"/.exec(l); if (m && !/labs-(board|tlmm|i2c)$/.test(m[1]) && !drv[m[1]]) out.push({ file: f.path, line: i + 1, level: "error", rule: "dt-compatible", msg: "compatible \"" + m[1] + "\" has no driver in the case; the drivers match " + Object.keys(drv).map(function (k) { return "\"" + k + "\""; }).join(", ") }); }); });
     return out;
@@ -274,7 +274,7 @@
     { id: "dts-semicolon", test: function (x) { return (x.rule === "dts-syntax" || x.rule === "dtc") && /;|expected|syntax/i.test(x.msg); },
       fix: function (f, x) { var ls = lines(f.text); for (var i = Math.max(0, x.line - 3); i < Math.min(ls.length, x.line + 1); i++) { if (/^\t+[\w,#-]+ = [^;]*[">]$/.test(ls[i])) { ls[i] += ";"; f.text = ls.join("\n"); return true; } } return false; } },
     { id: "dts-label", test: function (x) { return x.rule === "dts-label" && /&(\w+) is not defined/.test(x.msg); },
-      fix: function (f, x) { var bad = /&(\w+)/.exec(x.msg)[1], labels = (f.text.match(/^\s*(\w+):/gm) || []).map(function (s) { return s.trim().replace(/:$/, ""); }), good = nearest(bad, labels, 2); return good && setLine(f, x.line, function (l) { return l.replace("&" + bad, "&" + good); }); } },
+      fix: function (f, x) { var bad = /&(\w+)/.exec(x.msg)[1], labels = (f.text.match(/^[^\S\n]*(\w+):/gm) || []).map(function (s) { return s.trim().replace(/:$/, ""); }), good = nearest(bad, labels, 2); return good && setLine(f, x.line, function (l) { return l.replace("&" + bad, "&" + good); }); } },
     { id: "dt-compatible", test: function (x) { return x.rule === "dt-compatible"; },
       fix: function (f, x) { var have = (x.msg.match(/"meridian,[^"]+"/g) || []).slice(1).map(function (s) { return s.replace(/"/g, ""); }), bad = /compatible "([^"]+)"/.exec(x.msg)[1], good = nearest(bad, have, 4); return good && setLine(f, x.line, function (l) { return l.replace(bad, good); }); } },
     { id: "kconfig-keyword", test: function (x) { return x.rule === "kconfig-syntax" && /unknown Kconfig keyword '([^']+)'/.test(x.msg); },

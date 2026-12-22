@@ -394,7 +394,7 @@ window.MeridianLearn = (function () {
     return String(t == null ? "" : t)
       .replace(/\/data\/(?:data|user\/\d+)\/com\.termux\/files\/home/g, "~").replace(/\/data\/(?:data|user\/\d+)\/com\.termux\/files\/usr/g, "$PREFIX")
       .replace(/\/(?:storage\/emulated\/\d+|sdcard)\/[^\s'"]*/g, "/sdcard/…").replace(/\bu\d+_a\d+\b/g, "<user>")
-      .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z.]{2,}\b/g, "<address>")
+      .replace(/(?<![A-Za-z0-9._%+-])\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z.]{2,}\b/g, "<address>")
       .replace(/\b(?:sk-|gh[pousr]_|hf_|xox[abprs]-|AKIA|AIza)[A-Za-z0-9_-]{8,}/g, "<key>").replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}[A-Za-z0-9._-]*/g, "<key>")
       .replace(/\b(pass(?:word|wd)?|token|secret|api[_-]?key|authorization|bearer)(\s*[:=]\s*|\s+)["']?[^\s"']{4,}/gi, "$1$2<hidden>")
       .replace(/\b[0-9a-f]{32,}\b/gi, "<hex>");
@@ -420,7 +420,7 @@ window.MeridianLearn = (function () {
     { id: "gaming", name: "Meridian Gaming", pkg: "com.meridian.shell.gaming" }, { id: "parallel", name: "Parallel", pkg: "com.meridian.parallel" },
     { id: "nullcloud", name: "NullCloud", pkg: "com.meridian.nullcloud" }];
   function fam(a) { a = String(a || "").toLowerCase().replace(/^meridian\s+/, "").replace(/[^a-z.]/g, ""); for (var i = 0; i < FAMILY.length; i++) if (FAMILY[i].id === a || FAMILY[i].pkg === a) return FAMILY[i]; return null; }
-  var KEY_RX = /^\s*[-*>]*\s*[*_]*(title|naslov|intent|namjera|context|kontekst|method|metoda|steps|koraci|sources?|izvori|category|kategorija)[*_]*\s*:[*_]*\s?(.*)$/i;
+  var KEY_RX = /^[^\S\n]*(?:[-*>]+[^\S\n]+|[->]+)?[*_]*(title|naslov|intent|namjera|context|kontekst|method|metoda|steps|koraci|sources?|izvori|category|kategorija)[*_]*[^\S\n]*:[*_]*[^\S\n]?(.*)$/i;
   var KEYS = { title: "title", naslov: "title", intent: "intent", namjera: "intent", context: "context", kontekst: "context", method: "method", metoda: "method",
     steps: "method", koraci: "method", source: "sources", sources: "sources", izvori: "sources", category: "category", kategorija: "category" };
   var START = /^[ \t>*_`#-]*LEARN_CARD\b[*_`: \t]*$/i, END = /^[ \t>*_`#-]*END_CARD\b[*_` \t]*$/i, FENCE = /^\s*```\s*[a-z]*\s*$/i;
@@ -459,7 +459,7 @@ window.MeridianLearn = (function () {
   var SECRET_RX = [
     /\b(pass(word|wd|phrase)?|lozink\w*|secret|api[ _-]?key|access[ _-]?token|auth[ _-]?token|token|pin)\s*[:=]\s*["']?[^\s"'<>]{4,}/i,
     /-----BEGIN [A-Z ]*PRIVATE KEY|\bssh-(rsa|ed25519) AAAA|\bAKIA[0-9A-Z]{12,}|\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bxox[abprs]-[A-Za-z0-9-]{8,}|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|\bAIza[0-9A-Za-z_-]{20,}/,
-    /\b(?!git@)[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z.]{2,}\b/, /\+\d{2,3}[\s-]?\d{2,3}[\s-]?\d{3}[\s-]?\d{3,4}\b/, /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/,
+    /(?<![A-Za-z0-9._%+-])\b(?!git@)[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z.]{2,}\b/, /\+\d{2,3}[\s-]?\d{2,3}[\s-]?\d{3}[\s-]?\d{3,4}\b/, /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/,
     /[€£]\s?\d|\$\d+[.,]\d{2}\b|\b\d+(?:[.,]\d+)?\s?(€|eur|euro|eura|usd|dollars?|kn|kuna|hrk)\b/i];
   var CATS = { termux: 1, "local-ai": 1, android: 1, meridian: 1, gaming: 1, reading: 1, windows: 1, general: 1 };
   function words4(s) { return (String(s || "").toLowerCase().match(/[a-z0-9čćžšđ_.+-]{4,}/g) || []); }

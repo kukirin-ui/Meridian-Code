@@ -184,7 +184,7 @@
       var evLoc = parseNodeLocation(evalMatch[1]);
       if (evLoc) return { file: evLoc.file, line: evLoc.line, col: evLoc.col, fn: "eval" };
     }
-    var parenMatch = /^(.+?)\s+\(([^()]+)\)$/.exec(body);
+    var parenMatch = /^(.*?\S)\s+\(([^()]+)\)$/.exec(body);
     if (parenMatch) {
       var pLoc = parseNodeLocation(parenMatch[2]);
       if (pLoc) return { file: pLoc.file, line: pLoc.line, col: pLoc.col, fn: parenMatch[1].trim() };

@@ -274,7 +274,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
     st.detail = "running " + NAME[lang] + "'s checkers in the Sandbox"; ctx.emit();
     return Sb.run({ lang: lang, files: files, build: "", cmd: LINT[lang], timeoutS: 180, memMB: 768 }).then(function (r) {
       var text = String(r.out || "") + "\n" + String(r.err || ""), m = text.match(/COMPILE_ERRORS (\d+)/), errors = m ? Number(m[1]) : 0;
-      var warns = text.split("\n").filter(function (l) { return /[\w./-]+:\d+(:\d+)?:/.test(l) && !/COMPILE_ERRORS/.test(l); });
+      var warns = text.split("\n").filter(function (l) { return /(?<![\w./-])[\w./-]+:\d+(:\d+)?:/.test(l) && !/COMPILE_ERRORS/.test(l); });
       var res = { errors: errors, warnings: warns.length, sample: warns.slice(0, 12), unavailable: /not installed|No module named/.test(text) ? "a checker is not installed" : "" };
       st.evidence.push(errors ? errors + " compile errors" : "compiles cleanly", warns.length + " warnings" + (res.unavailable ? " (" + res.unavailable + ")" : ""));
       st.status = errors ? "fail" : warns.length ? "warn" : "ok"; st.detail = (errors ? errors + " errors, " : "") + warns.length + " warnings"; ctx.emit();

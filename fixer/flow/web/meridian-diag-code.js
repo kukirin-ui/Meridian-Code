@@ -31,30 +31,30 @@
       return inner; }
     var t = String(text || "").replace(/\r/g, ""), lines = t.split("\n").filter(function (l) { return l.trim(); });
     if (lines.length < 2 && t.length < 60 && !/[{};]\s*$/.test(t)) return null;
-    if (/^Traceback \(most recent call last\)|^\s*File "[^"]+", line \d+|\bexit \d+\s*$|: command not found|^E: |fatal error:|^make(\[\d+\])?: \*\*\*|^\S+:\d+:\d+: (error|warning):/m.test(t)) return null;   /* an error log, not code */
+    if (/^Traceback \(most recent call last\)|^[^\S\n]*File "[^"\n]+", line \d+|\bexit \d+[^\S\n]*$|: command not found|^E: |fatal error:|^make(\[\d+\])?: \*\*\*|^\S+:\d+:\d+: (error|warning):/m.test(t)) return null;   /* an error log, not code */
     /* data and config first: they are recognised by their whole shape, not by keywords */
     var body = lines.filter(function (l) { return !/^\s*(#|\/\/|--)/.test(l); }), share = function (re) { return body.length ? body.filter(function (l) { return re.test(l); }).length / body.length : 0; };
     function as(k) { return { lang: k, name: LANGS[k].name, ext: LANGS[k].ext, score: 9 }; }
     var codey = /\b(function|const|let|var|def|class|import|#include|return|public|private|protected|static|package|interface|enum|extends|implements|fun|val|object|suspend|override)\b|=>/.test(t);
     /* TOML: [sections] or [[arrays]] with key = value lines, or key = "quoted" lines only */
-    if (!codey && body.length >= 1 && (/^\s*\[\[?[\w.\-" ]+\]\]?\s*$/m.test(t) && share(/^\s*\[\[?[\w.\-" ]+\]\]?\s*$|^\s*[\w.\-"]+\s*=\s*\S/) >= 0.8 || share(/^\s*[\w.-]+\s*=\s*(?:"[^"\n]*"|'[^'\n]*'|\d[\d._]*|true|false|\[)/) >= 0.8 && share(/^\s*[A-Z_][A-Z0-9_]*\s*=/) < 0.6)) return as("toml");
-    if (/^\s*[\[{]/.test(t) && /[\]}],?\s*$/.test(t) && /["']?[\w$-]+["']?\s*:/.test(t) && !codey) return as("json");
+    if (!codey && body.length >= 1 && (/^[^\S\n]*\[\[?[\w.\-" ]+\]\]?[^\S\n]*$/m.test(t) && share(/^\s*\[\[?[\w.\-" ]+\]\]?\s*$|^\s*[\w.\-"]+\s*=\s*\S/) >= 0.8 || share(/^\s*[\w.-]+\s*=\s*(?:"[^"\n]*"|'[^'\n]*'|\d[\d._]*|true|false|\[)/) >= 0.8 && share(/^\s*[A-Z_][A-Z0-9_]*\s*=/) < 0.6)) return as("toml");
+    if (/^\s*[\[{]/.test(t) && /[\]}],?\s*$/.test(t) && /(?:"[\w$-]+"|'[\w$-]+'|(?<![\w$-])[\w$-]+)\s*:/.test(t) && !codey) return as("json");
     if (!/^#!/.test(t) && body.length >= 2 && share(/^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_.-]*\s*=\s*[^=]*$/) >= 0.75 && share(/^\s*(?:export\s+)?[A-Z_][A-Z0-9_]*\s*=/) >= 0.6 && !/\$\(|`|\bif \[|;\s*then\b|\bfi\b/.test(t) && !codey) return as("env");
-    if (/^\s*(?:SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|CREATE\s+(?:TABLE|INDEX|VIEW)|ALTER\s+TABLE|DROP\s+(?:TABLE|INDEX|VIEW)|WITH\s+\w+\s+AS)\b/im.test(t) && !codey && !/[`$]\{|\bdb\.|\bexecute\(/.test(t) && share(/^\s*(?:SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|WITH|FROM|WHERE|SET|VALUES|JOIN|LEFT|RIGHT|INNER|ORDER|GROUP|HAVING|LIMIT|AND|OR|ON|\(|\)|[\w"`.]+\s+[\w()]+[, ]|\w+,?$|.*;\s*$)/i) >= 0.8) return as("sql");
-    if (body.length >= 2 && !codey && !/[;{]\s*$/m.test(t) && share(/^\s*(?:-\s+)?["']?[\w.\/-](?:[\w .\/-]*[\w.\/-])?["']?\s*:(?:\s|$)|^\s*-\s+\S|^\s*---\s*$/) >= 0.7 && !/^\s*(?:if|for|while|elif|else|try|except|with)\b.*:\s*$/m.test(t)) return as("yaml");
+    if (/^[^\S\n]*(?:SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|CREATE\s+(?:TABLE|INDEX|VIEW)|ALTER\s+TABLE|DROP\s+(?:TABLE|INDEX|VIEW)|WITH\s+\w+\s+AS)\b/im.test(t) && !codey && !/[`$]\{|\bdb\.|\bexecute\(/.test(t) && share(/^[^\S\n]*(?:SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|WITH|FROM|WHERE|SET|VALUES|JOIN|LEFT|RIGHT|INNER|ORDER|GROUP|HAVING|LIMIT|AND|OR|ON|\(|\)|[\w"`.]+\s+[\w()]+[, ]|\w+,?$)|^.*;[^\S\n]*$/i) >= 0.8) return as("sql");
+    if (body.length >= 2 && !codey && !/[;{]\s*$/m.test(t) && share(/^\s*(?:-\s+)?["']?[\w.\/-](?:[\w .\/-]*[\w.\/-])?["']?\s*:(?:\s|$)|^\s*-\s+\S|^\s*---\s*$/) >= 0.7 && !/^[^\S\n]*(?:if|for|while|elif|else|try|except|with)\b.*:[^\S\n]*$/m.test(t)) return as("yaml");
     var s = { python: 0, javascript: 0, cpp: 0, c: 0, shell: 0, java: 0, kotlin: 0 };
     function add(k, re, w) { var m = t.match(re); if (m) s[k] += (w || 1) * Math.min(m.length, 4); }
-    add("python", /^\s*def \w+\(.*\):\s*$/gm, 4); add("python", /^\s*(?:from \S+ )?import [\w., ]+$/gm, 3); add("python", /^\s*(?:if|for|while|elif|else|try|except|with|class)\b.*:\s*(?:#.*)?$/gm, 2); add("python", /\bself\.|\bprint\(|\blen\(|\bNone\b|\bTrue\b|\bFalse\b|^\s*#(?!include|!|define)/gm, 1);
+    add("python", /^[^\S\n]*def \w+\(.*\):[^\S\n]*$/gm, 4); add("python", /^[^\S\n]*(?:from \S+ )?import [\w., ]+$/gm, 3); add("python", /^[^\S\n]*(?:if|for|while|elif|else|try|except|with|class)\b.*:[^\S\n]*(?:#.*)?$/gm, 2); add("python", /\bself\.|\bprint\(|\blen\(|\bNone\b|\bTrue\b|\bFalse\b|^[^\S\n]*#(?!include|!|define)/gm, 1);
     add("javascript", /\b(?:const|let|var)\s+[\w${}\[\], ]+\s*=/g, 3); add("javascript", /\bfunction\s*\w*\s*\(|=>\s*[{(]|\basync\s+(?:function|\()/g, 3); add("javascript", /\bawait\s|\bconsole\.\w+\(|\brequire\(|===|!==|`[^`]*\$\{/g, 2);
-    add("cpp", /^\s*#include\s*<(?:iostream|string|vector|cstring|cstdio|cstdlib|map|memory|algorithm)>/gm, 5); add("cpp", /\bstd::|\bcout\b|\bnew\s+\w+\s*[\[(]|\bdelete\b|\btemplate\s*<|\bnamespace\b|::\w+\(/g, 3); add("cpp", /^\s*(?:void|int|char|bool|double|float|auto|const)\b[^=;]*\([^)]*\)\s*\{/gm, 2);
-    add("c", /^\s*#include\s*<(?:stdio|stdlib|string|unistd|stdint|math)\.h>/gm, 5); add("c", /\bprintf\(|\bmalloc\(|\bfree\(|\bstruct\s+\w+\s*\{/g, 2); add("c", /^\s*(?:void|int|char|double|float|static|const)\b[^=;]*\([^)]*\)\s*\{/gm, 2);
-    add("python", /^\s*(?:def|class) \w+[^\n]*:\s*\n[ \t]+\S/gm, 3); add("python", /^\s+return\b/gm, 1);
-    add("shell", /^\s*(?:if|elif|while|until)\s+(?:\[\[?|test\b|!|\w+\s)[^\n]*;\s*then\s*$|^\s*then\s*$/gm, 5); add("shell", /^\s*for\s+\w+\s+in\b[^\n]*;\s*do\s*$|^\s*(?:fi|done|esac)\s*$/gm, 4);
-    add("shell", /^#!.*\b(?:ba|z|da)?sh\b/gm, 6); add("shell", /^\s*(?:if \[|fi\b|done\b|esac\b|then\b|for \w+ in )|\$\{?\w+\}?|\becho\b/gm, 1);
+    add("cpp", /^[^\S\n]*#include[^\S\n]*<(?:iostream|string|vector|cstring|cstdio|cstdlib|map|memory|algorithm)>/gm, 5); add("cpp", /\bstd::|\bcout\b|\bnew\s+\w+\s*[\[(]|\bdelete\b|\btemplate\s*<|\bnamespace\b|::\w+\(/g, 3); add("cpp", /^[^\S\n]*(?:void|int|char|bool|double|float|auto|const)\b[^=;]*\([^)]*\)\s*\{/gm, 2);
+    add("c", /^[^\S\n]*#include[^\S\n]*<(?:stdio|stdlib|string|unistd|stdint|math)\.h>/gm, 5); add("c", /\bprintf\(|\bmalloc\(|\bfree\(|\bstruct\s+\w+\s*\{/g, 2); add("c", /^[^\S\n]*(?:void|int|char|double|float|static|const)\b[^=;]*\([^)]*\)\s*\{/gm, 2);
+    add("python", /^[^\S\n]*(?:def|class) \w+[^\n]*:[^\S\n]*\n[ \t]+\S/gm, 3); add("python", /^[^\S\n]+return\b/gm, 1);
+    add("shell", /^[^\S\n]*(?:if|elif|while|until)[^\S\n]+(?:\[\[?|test\b|!|\w+\s)[^\n]*;[^\S\n]*then[^\S\n]*$|^[^\S\n]*then[^\S\n]*$/gm, 5); add("shell", /^[^\S\n]*for[^\S\n]+\w+[^\S\n]+in\b[^\n]*;[^\S\n]*do[^\S\n]*$|^[^\S\n]*(?:fi|done|esac)[^\S\n]*$/gm, 4);
+    add("shell", /^#!.*\b(?:ba|z|da)?sh\b/gm, 6); add("shell", /^[^\S\n]*(?:if \[|fi\b|done\b|esac\b|then\b|for \w+ in )|\$\{?\w+\}?|\becho\b/gm, 1);
     if (s.cpp > 0) s.c = Math.max(0, s.c - 3);
-    add("java", /^\s*package\s+[\w.]+\s*;|^\s*import\s+(?:static\s+)?[\w.*]+\s*;|^\s*(?:public\s+)?class\s+\w+|^\s*public\s+static\s+void\s+main\s*\(/gm, 5);
+    add("java", /^[^\S\n]*package[^\S\n]+[\w.]+[^\S\n]*;|^[^\S\n]*import[^\S\n]+(?:static[^\S\n]+)?[\w.*]+[^\S\n]*;|^[^\S\n]*(?:public[^\S\n]+)?class[^\S\n]+\w+|^[^\S\n]*public[^\S\n]+static[^\S\n]+void[^\S\n]+main[^\S\n]*\(/gm, 5);
     add("java", /\bSystem\.out\.|\bnew\s+[A-Z]\w*\s*\(|@Override|\bimplements\s+[A-Z]\w*/g, 3);
-    add("kotlin", /^\s*package\s+[\w.]+|^\s*import\s+[\w.*]+|^\s*(?:(?:data|sealed|enum|annotation)\s+)?class\s+\w+|^\s*(?:suspend\s+)?fun\s+\w+\s*\(/gm, 5);
+    add("kotlin", /^[^\S\n]*package[^\S\n]+[\w.]+|^[^\S\n]*import[^\S\n]+[\w.*]+|^[^\S\n]*(?:(?:data|sealed|enum|annotation)[^\S\n]+)?class[^\S\n]+\w+|^[^\S\n]*(?:suspend[^\S\n]+)?fun[^\S\n]+\w+[^\S\n]*\(/gm, 5);
     add("kotlin", /\b(?:val|var)\s+\w+\s*[:=]|\bprintln\(|\bobject\s*[:{]|\bwhen\s*\(/g, 3);
     var best = Object.keys(s).sort(function (a, b) { return s[b] - s[a]; })[0];
     if (s[best] < 5 && !(best === "javascript" && s[best] >= 3 && /;\s*$/.test(t))) return null;
@@ -117,10 +117,10 @@
         function (o) { if (/NOPYYAML/.test(o)) return null; var m = String(o).match(/YAMLERR:(\d+):(.*)/); return m ? [{ line: Number(m[1]), sev: "error", title: "YAML cannot be read: " + m[2].trim(), detail: "A program that loads this file stops here.", fix: "" }] : []; });
     } else if (lang === "toml") {
       tool("cc.toml.parse", "Python's TOML parser can read the file", "python", "command -v python >/dev/null || { echo NOTOML; exit 0; }; python -c 'import sys\ntry:\n    import tomllib\nexcept ImportError:\n    print(\"NOTOML\"); sys.exit(0)\ntry:\n    tomllib.load(open(sys.argv[1], \"rb\"))\nexcept tomllib.TOMLDecodeError as e:\n    print(\"TOMLERR:%s\" % str(e).replace(chr(10), \" \")); sys.exit(1)' " + f, 10,
-        function (o) { if (/NOTOML/.test(o)) return null; var m = String(o).match(/TOMLERR:(.*)/); if (!m) return []; var ln = (m[1].match(/line (\d+)/) || [0, 0])[1]; return [{ line: Number(ln), sev: "error", title: "TOML cannot be read: " + m[1].replace(/\s*\(at line \d+, column \d+\)/, "").trim(), detail: "A program that loads this file stops here.", fix: "" }]; });
+        function (o) { if (/NOTOML/.test(o)) return null; var m = String(o).match(/TOMLERR:(.*)/); if (!m) return []; var ln = (m[1].match(/line (\d+)/) || [0, 0])[1]; return [{ line: Number(ln), sev: "error", title: "TOML cannot be read: " + m[1].replace(/(?<!\s)\s*\(at line \d+, column \d+\)/, "").trim(), detail: "A program that loads this file stops here.", fix: "" }]; });
     } else if (lang === "sql") {
       tool("cc.sql.syntax", "SQLite can read the statements (syntax only, by SQLite's rules)", "sqlite3", "command -v sqlite3 >/dev/null || { echo NOSQLITE; exit 0; }; sqlite3 :memory: \".read $__md_f\" 2>&1 | grep -iE 'syntax error|incomplete input|unrecognized token' ; true", 10,
-        function (o) { if (/NOSQLITE/.test(o)) return null; var F = [], re = /(?:near line (\d+): )?(.*(?:syntax error|incomplete input|unrecognized token).*)/gi, m; while ((m = re.exec(o))) F.push({ line: Number(m[1] || 0), sev: "error", title: m[2].replace(/^(Parse error|Error):?\s*/i, "").trim(), detail: "Checked with SQLite. Syntax that only MySQL or PostgreSQL know can be reported here although it is right there.", fix: "" }); return F; });
+        function (o) { if (/NOSQLITE/.test(o)) return null; var F = [], re = /^(?:[^\n]*?near line (\d+): )?(.*(?:syntax error|incomplete input|unrecognized token).*)/gim, m; while ((m = re.exec(o))) F.push({ line: Number(m[1] || 0), sev: "error", title: m[2].replace(/^(Parse error|Error):?\s*/i, "").trim(), detail: "Checked with SQLite. Syntax that only MySQL or PostgreSQL know can be reported here although it is right there.", fix: "" }); return F; });
     }
     return T;
   }
@@ -133,8 +133,8 @@
     function add(line, sev, title, detail, fix) { F.push({ line: line, sev: sev, source: "pattern", title: title, detail: detail, fix: fix }); }
     if (FENCE.test(String(text).replace(/\r/g, ""))) add(1, "error", "The text is wrapped in a Markdown fence (```)", "Copied from a chat or a web page with its ``` lines. A program or database fed the text as it is fails on them.", "Remove the first and the last line (the ``` lines).");
     if (lang === "toml") {
-      each(text, /^\s*[\w.-]+\s*=\s*'[^'\n]*\\'/gm, function (m, ln) { add(ln, "error", "A backslash in a single-quoted TOML string", "Single quotes in TOML are literal: \\' is not an escape, so the string ends at the next quote.", "Use double quotes (\"I'm here\") or triple single quotes."); });
-      each(text, /^\s*[\w.-]+\s*=\s*[A-Za-z][\w ./-]*$/gm, function (m, ln) { if (/=\s*(?:true|false|inf|nan)\s*$/.test(m[0])) return; add(ln, "error", "A text value without quotes", "TOML needs quotes around text; only numbers, dates, true and false go without.", "Put the value in double quotes."); });
+      each(text, /^[^\S\n]*[\w.-]+[^\S\n]*=[^\S\n]*'[^'\n]*\\'/gm, function (m, ln) { add(ln, "error", "A backslash in a single-quoted TOML string", "Single quotes in TOML are literal: \\' is not an escape, so the string ends at the next quote.", "Use double quotes (\"I'm here\") or triple single quotes."); });
+      each(text, /^[^\S\n]*[\w.-]+[^\S\n]*=[^\S\n]*[A-Za-z][\w ./-]*$/gm, function (m, ln) { if (/=\s*(?:true|false|inf|nan)\s*$/.test(m[0])) return; add(ln, "error", "A text value without quotes", "TOML needs quotes around text; only numbers, dates, true and false go without.", "Put the value in double quotes."); });
       var seenT = {}, sect = ""; String(text).split("\n").forEach(function (l, i) { var h = l.match(/^\s*\[([^\[\]]+)\]\s*$/); if (h) { sect = h[1].trim(); return; } var k = l.match(/^\s*([\w.-]+)\s*=/); if (!k) return; var key = sect + "." + k[1];
         if (seenT[key]) add(i + 1, "error", "'" + k[1] + "' is set twice" + (sect ? " in [" + sect + "]" : ""), "TOML does not allow the same key twice; the file is rejected (first one on line " + seenT[key] + ").", "Keep one."); else seenT[key] = i + 1; });
     }
@@ -171,7 +171,7 @@
         F.push({ line: ln0, sev: "error", source: "tool:JSON parser (in the app)", title: "This is not valid JSON: " + msg.replace(/^JSON\.parse: /, "").replace(/ in JSON.*$/, "").slice(0, 90), detail: "A program that loads this file stops here.", fix: "" }); }
       if (F.length) {   /* the usual reasons, only when the parser refused the file */
       each(text, /,\s*\n?\s*[}\]]/g, function (m, ln) { add(ln, "error", "A comma before a closing bracket", "JSON does not allow a comma after the last item.", "Remove the last comma."); });
-      each(text, /^\s*(?:\/\/|\/\*|#)/gm, function (m, ln) { add(ln, "error", "A comment in JSON", "JSON has no comments; most programs refuse the file.", "Remove the comment, or keep notes in a \"_comment\" key."); });
+      each(text, /^[^\S\n]*(?:\/\/|\/\*|#)/gm, function (m, ln) { add(ln, "error", "A comment in JSON", "JSON has no comments; most programs refuse the file.", "Remove the comment, or keep notes in a \"_comment\" key."); });
       each(text, /(^|[{,\[]\s*)'[^'\n]*'\s*:|:\s*'[^'\n]*'/gm, function (m) { add(lineOf(text, m.index + m[0].length), "error", "Single quotes", "JSON accepts only double quotes for names and text.", "Use \"...\"."); });
       each(text, /(^|[{,]\s*)[A-Za-z_$][\w$]*\s*:/gm, function (m) { add(lineOf(text, m.index + m[0].length), "error", "A name without quotes", "In JSON every name is written in double quotes.", "Write \"name\": value."); });
       each(text, /:\s*(?:undefined|NaN|None|True|False)\b/g, function (m, ln) { add(ln, "error", "A value JSON does not have", "JSON knows true, false and null, written in small letters.", "Use true, false or null."); });
@@ -179,7 +179,7 @@
     }
     if (lang === "yaml") {
       each(text, /^ *\t+/gm, function (m, ln) { add(ln, "error", "A tab is used for indentation", "YAML does not allow tabs before a name; the file fails to load.", "Replace the tab with spaces (2 per level)."); });
-      each(text, /^\s*(?:- )?[\w.-]+:[^\s\n\/]/gm, function (m, ln) { if (/:\/\//.test(m[0]) || /^\s*(?:- )?\d+:\d/.test(m[0])) return; add(ln, "error", "No space after the colon", "\"key:value\" is read as one text, not as a key with a value.", "Write \"key: value\"."); });
+      each(text, /^[^\S\n]*(?:- )?[\w.-]+:[^\s\n\/]/gm, function (m, ln) { if (/:\/\//.test(m[0]) || /^\s*(?:- )?\d+:\d/.test(m[0])) return; add(ln, "error", "No space after the colon", "\"key:value\" is read as one text, not as a key with a value.", "Write \"key: value\"."); });
       each(text, /:\s+(?:yes|no|on|off|y|n)\s*$/gim, function (m, ln) { add(ln, "warning", "yes / no / on / off without quotes", "Many YAML readers turn these into true or false. A country code \"NO\" or a version \"on\" is lost that way.", "Put the value in quotes if you mean the word."); });
       each(text, /:\s+\d+\.\d+0\s*$|:\s+0\d+\s*$/gm, function (m, ln) { add(ln, "warning", "A number that may lose its form", "1.10 becomes 1.1 and 010 may be read as 8. Versions and codes change silently.", "Put versions, codes and phone numbers in quotes."); });
       var seenY = {}, indents = [];
@@ -195,7 +195,7 @@
         if (!m) { add(ln, "error", "Not a NAME=value line", "Programs that read .env files skip or reject this line.", "Write NAME=value, or start the line with # for a note."); return; }
         if (m[3] || m[4]) add(ln, "error", "Spaces around the = sign", "A shell reads \"NAME = value\" as a command called NAME; some .env readers keep the space as part of the value.", "Write NAME=value with no spaces.");
         if (/[.-]/.test(m[2])) add(ln, "warning", "A dot or dash in the name '" + m[2] + "'", "A shell cannot use such a name as a variable.", "Use letters, digits and _ only.");
-        if (!/^["']/.test(m[5]) && /\s\S/.test(m[5].replace(/\s+#.*$/, ""))) add(ln, "error", "A value with spaces and no quotes", "Only the first word is kept, or the rest is run as a command.", "Put the value in double quotes.");
+        if (!/^["']/.test(m[5]) && /\s\S/.test(m[5].replace(/(?<!\s)\s+#.*$/, ""))) add(ln, "error", "A value with spaces and no quotes", "Only the first word is kept, or the rest is run as a command.", "Put the value in double quotes.");
         if (!/^["']/.test(m[5]) && /\S#/.test(m[5])) add(ln, "warning", "A # inside a value without quotes", "Some readers cut the value at the #.", "Put the value in quotes.");
         if (/^["'][^"']*$/.test(m[5])) add(ln, "error", "A quote that is never closed", "", "Close the quote at the end of the value.");
         if (seenE[m[2]]) add(ln, "warning", "'" + m[2] + "' is set twice", "The later line wins (first one is on line " + seenE[m[2]] + ").", "Keep one."); else seenE[m[2]] = ln; });
@@ -252,7 +252,7 @@
       var r = S[t.id], row = { id: t.id, label: t.label, cmd: t.cmd, out: "", rc: null, result: "unknown", note: "" };
       if (!r) { row.note = probe ? "not run" : "Termux did not answer"; trail.push(row); return; }
       if (r.state !== "done") { row.note = r.state === "timeout" ? "timed out after " + t.timeout + " s" : "skipped, time limit reached"; trail.push(row); return; }
-      row.out = r.out.replace(/\S*\.meridian\/check\/[\w.-]+/g, "code"); row.rc = r.rc;
+      row.out = r.out.replace(/(?<!\S)\S*\.meridian\/check\/[\w.-]+/g, "code"); row.rc = r.rc;
       if (!t.parse) { row.result = r.rc === 0 && r.out.trim() ? "pass" : "fail"; if (row.result === "fail") { have = false; missingTool = t.tool; row.note = "not installed"; } trail.push(row); return; }
       if (!have) { row.note = "needs " + missingTool; trail.push(row); return; }
       var fs = null; try { fs = t.parse(row.out, r.rc); } catch (e) { fs = null; }

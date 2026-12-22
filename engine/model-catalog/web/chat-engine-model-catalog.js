@@ -93,7 +93,7 @@ function xferModel(i, op, dest) {
       m.missing = false; X.mesh.xfer = null; saveX();
       toast(op === "mv" ? m.name + " moved to " + dest : m.name + " copied to " + dest + ". Chat uses the copy; the original stays.");
     } else {
-      const why = out.replace(/[\s\S]*XFER_FAIL ?/, "").trim() || (r.ok ? "Termux stopped." : "Still working or Termux stopped. Tap Find models in a minute.");
+      const why = out.replace(/^[\s\S]*XFER_FAIL ?/, "").trim() || (r.ok ? "Termux stopped." : "Still working or Termux stopped. Tap Find models in a minute.");
       X.mesh.xfer = { i: i, op: op, dest: dest, busy: false, msg: why + (/denied/i.test(out) ? " Run termux-setup-storage in Termux once, then try again." : "") };
     }
     paint();

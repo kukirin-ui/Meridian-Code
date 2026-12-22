@@ -32,7 +32,7 @@
   var DO = ["free-memory", "internet", "wifi-on", "wifi-restart", "data-on", "data-restart", "airplane-off", "battery-saver", "open-app", "open-settings", "copy"];
   var READ = ["all", "battery", "temperature", "memory", "cpu", "gpu", "network", "storage", "apps"];
   function clip(s, n) { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; }
-  function stop1(s) { return String(s || "").trim().replace(/[.\s]+$/, ""); }
+  function stop1(s) { return String(s || "").trim().replace(/(?<![.\s])[.\s]+$/, ""); }
 
   /* the inputs an ask declares in ASKS ("{ url, question }"), for engines whose own names for them are read, not assumed */
   function declared(k) {
@@ -184,7 +184,7 @@
 
   /* code in a fence: { lang, code, rest } when it is one the Fixer can run by itself */
   function fenced(text) {
-    var m = /```([a-z+]*)[^\n]*\n([\s\S]*?)```/i.exec(String(text)), L = { py: "python", python: "python", js: "javascript", javascript: "javascript", c: "c", cpp: "cpp", "c++": "cpp" };
+    var m = /(?<!`)```([a-z+]*)[^\n]*\n([\s\S]*?)```/i.exec(String(text)), L = { py: "python", python: "python", js: "javascript", javascript: "javascript", c: "c", cpp: "cpp", "c++": "cpp" };
     if (!m || !L[m[1].toLowerCase()] || /```/.test(String(text).replace(m[0], ""))) return null;
     return { lang: L[m[1].toLowerCase()], code: m[2], rest: String(text).replace(m[0], " ").trim() };
   }

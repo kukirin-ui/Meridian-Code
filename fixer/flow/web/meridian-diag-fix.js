@@ -62,8 +62,8 @@
     /File "([^"]+)", line (\d+)/g,                     /* Python traceback and SyntaxError */
     /-->\s*([^\s:]+):(\d+):\d+/g,                      /* rustc */
     /(?:^|[\s(])((?:\.{0,2}\/)?[\w.\/-]+\.[A-Za-z0-9_+-]+):(\d+)(?::\d+)?/gm,   /* gcc/clang/go/node/tsc/lua/ruby */
-    /([\w.\/-]+\.(?:ts|tsx))\((\d+),\d+\)/g,           /* tsc --pretty false */
-    /([\w.\/-]+\.(?:sh|bash)): line (\d+)/g            /* bash */
+    /(?<![\w.\/-])([\w.\/-]+\.(?:ts|tsx))\((\d+),\d+\)/g,           /* tsc --pretty false */
+    /(?<![\w.\/-])([\w.\/-]+\.(?:sh|bash)): line (\d+)/g            /* bash */
   ];
   /* 3.0.32: what the family status shows (meridian-watch.js) */
   function watchSay(what, level) { try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say(what, level); } catch (e) { } }
@@ -97,7 +97,7 @@
   var HEAD = {
     python: /^\s*(async\s+)?(def|class)\s+\w+/, ruby: /^\s*(def|class|module)\s+/, lua: /^\s*(local\s+)?function\b/,
     bash: /^\s*(function\s+\w+|\w+\s*\(\s*\))/,
-    brace: /^[A-Za-z_][^;]*\)\s*(const\s*)?(->\s*[^{]+)?\{?\s*$|^\s*(pub\s+)?(async\s+)?fn\s+\w+|^func\s+|^\s*(export\s+)?(async\s+)?function\b|^\s*(public|private|static|async|\w+)\s*\w*\s*\([^;]*\)\s*\{\s*$/
+    brace: /^[A-Za-z_][^;]*\)\s*(const\s*)?(->\s*[^{]+)?\{?\s*$|^[^\S\n]*(pub\s+)?(async\s+)?fn\s+\w+|^func\s+|^[^\S\n]*(export\s+)?(async\s+)?function\b|^[^\S\n]*(public|private|static|async|\w+)(?:\s+\w+)?\s*\([^;]*\)\s*\{\s*$/
   };
   function kind(lang) { return lang === "python" ? "python" : lang === "ruby" || lang === "lua" ? lang : lang === "bash" ? "bash" : "brace"; }
   /* lines [a, b] (1-based) of the block that starts at line s */
@@ -247,7 +247,7 @@
   var MAX_REGIONS = 3, REGION_AROUND = 8, REGION_MAX = 120;
   function fileOf(files, p) { return files.filter(function (x) { return x.path === p; })[0]; }
   function headName(line) {
-    var m = /\b(?:def|class|function|fn|func|module)\s+([\w.:]+)/.exec(line || "") || /([A-Za-z_]\w*)\s*\([^()]*\)?[^()]*$/.exec(line || "");
+    var m = /\b(?:def|class|function|fn|func|module)\s+([\w.:]+)/.exec(line || "") || /(?<!\w)([A-Za-z_]\w*)\s*\([^()]*\)?[^()]*$/.exec(line || "");
     return m ? m[1] : "";
   }
   /* where called functions are defined in files that may change */
@@ -363,7 +363,7 @@
     var isReason = /deepcoder|r1|reason|think|o1|qwq/.test(n);
     var isCoder = /coder|code/.test(n) && !isReason;
     var size = 0;
-    var m = n.match(/([0-9.]+)b/);
+    var m = n.match(/(?<![0-9.])([0-9.]+)b/);
     if (m) size = parseFloat(m[1]);
     var preset = "default";
     if (isReason && size && size <= 2) preset = "reason-small";

@@ -122,7 +122,7 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
   /* ---------------------------------------------------------------- the failure's fingerprint */
   var ERR = /(error|fatal|panic|traceback|exception|undefined reference|not found|segmentation|failed|cannot|no such|denied|abort)/i;
   function norm(l) {
-    return String(l).toLowerCase().replace(/(?:[\w.~-]+)?\/[^\s:'"]+/g, "<path>").replace(/0x[0-9a-f]+/g, "<addr>").replace(/\b\d+(\.\d+)*\b/g, "<n>")
+    return String(l).toLowerCase().replace(/(?<![\w.~-])(?:[\w.~-]+)?\/[^\s:'"]+/g, "<path>").replace(/0x[0-9a-f]+/g, "<addr>").replace(/\b\d+(\.\d+)*\b/g, "<n>")
       .replace(/'[^']*'|"[^"]*"/g, function (q) { return q.length > 40 ? "<str>" : q; }).replace(/\s+/g, " ").trim();
   }
   /* the line a signature is made from: the first error line, else the last line (masked, not normalized) */

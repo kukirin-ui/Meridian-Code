@@ -196,7 +196,7 @@
       var f = l.split("|");
       if (f[0] === "TIME") t = Number(f[1]) || 0;
       if (f[0] !== "PORT") return;
-      var mem = {}; String(f[5] || "").replace(/(\w+):?=(\d+)/g, function (_, k, v) { mem[k.replace(/:$/, "")] = Number(v); });
+      var mem = {}; String(f[5] || "").replace(/\b(\w+):?=(\d+)/g, function (_, k, v) { mem[k.replace(/:$/, "")] = Number(v); });
       var b = null; try { b = f.slice(7).join("|") ? JSON.parse(f.slice(7).join("|")) : null; } catch (x) { b = null; }
       var bs = String(f[6] || "").split(";"), w = bs[0] || "", stp = (bs[1] || "").replace(/^STEP /, "");
       var bst = /^READY/.test(w) ? "ready" : /^RUNNING/.test(w) ? "building" : /^EXIT [1-9]/.test(w) ? "failed" : "none";

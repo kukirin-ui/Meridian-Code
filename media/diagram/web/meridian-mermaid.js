@@ -12,7 +12,7 @@
     t = String(t == null ? "" : t).trim();
     if (/^"[\s\S]*"$/.test(t)) t = t.slice(1, -1).trim();
     if (/^`[\s\S]*`$/.test(t)) t = t.slice(1, -1);
-    return t.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, "").replace(/#quot;/g, '"').replace(/#(\d+);/g, function (m, n) { return String.fromCharCode(+n); }).replace(/#35;/g, "#").replace(/\*\*|__/g, "").replace(/\bfa[bklrs]?:fa-[\w-]+\s*/g, "").replace(/\s+/g, " ").trim();
+    return t.replace(/<br\s*\/?>/gi, " ").replace(/<[^<>]*>/g, "").replace(/#quot;/g, '"').replace(/#(\d+);/g, function (m, n) { return String.fromCharCode(+n); }).replace(/#35;/g, "#").replace(/\*\*|__/g, "").replace(/\bfa[bklrs]?:fa-[\w-]+\s*/g, "").replace(/\s+/g, " ").trim();
   }
   function pad(n) { return ("000" + n).slice(-4); }
 
@@ -109,13 +109,13 @@
   /* ---------------------------------------------------------------- sequence */
   function sequence(rows) {
     var B = book("sequence"), order = 0, depth = 0, i;
-    var MSG = /^(.+?)\s*(<<-->>|<<->>|--?\|[\\\/]|--?\\\\|--?\/\/|[\\\/]\|--?|\/\/--?|-->>|->>|--\)|-\)|--x|-x|-->|->)\s*(?:\(\)\s*)?([+-]?)\s*(?:\(\)\s*)?([^:]+?)\s*(?::\s*([\s\S]*))?$/;
-    function who(name) { name = name.replace(/\s*\(\)\s*$/, "").trim(); return B.put(name); }
+    var MSG = /^(.*?\S)\s*(<<-->>|<<->>|--?\|[\\\/]|--?\\\\|--?\/\/|[\\\/]\|--?|\/\/--?|-->>|->>|--\)|-\)|--x|-x|-->|->)\s*(?:\(\)\s*)?([+-]?)\s*(?:\(\)\s*)?([^:]+?)\s*(?::\s*([\s\S]*))?$/;
+    function who(name) { name = name.replace(/(?<!\s)\s*\(\)\s*$/, "").trim(); return B.put(name); }
     for (i = 0; i < rows.length; i++) {
       var s = rows[i].s, line = rows[i].n, m;
       if (/^(autonumber|activate|deactivate|links?|properties|details|accTitle|accDescr|destroy|title)\b/.test(s)) continue;
       if ((m = /^(?:create\s+)?(?:participant|actor)\s+(.+)$/.exec(s))) {
-        var p = m[1], al = /^(.+?)(?:@\{([^}]*)\})?(?:\s+as\s+(.+))?$/.exec(p), in2 = al[2] && /["']?alias["']?\s*:\s*["']([^"']*)/.exec(al[2]); B.put(al[1].trim(), text(al[3] || in2 && in2[1] || al[1])); continue;
+        var p = m[1], al = /^(.*?\S)(?:@\{([^}]*)\})?(?:\s+as\s+(.+))?\s*$/.exec(p), in2 = al[2] && /["']?alias["']?\s*:\s*["']([^"']*)/.exec(al[2]); B.put(al[1].trim(), text(al[3] || in2 && in2[1] || al[1])); continue;
       }
       if (/^box\b/.test(s)) { depth++; continue; }
       if ((m = /^(loop|alt|opt|par|critical|break|rect)\b\s*(.*)$/.exec(s))) { depth++; if (m[1] !== "rect") B.rel.push({ frame: true, order: order++, label: m[1] + (m[2] ? ": " + text(m[2]) : "") }); continue; }
@@ -212,7 +212,7 @@
       }
       if (/^(style|classDef|class|accTitle|accDescr|title)\b/.test(s)) continue;
       if (/^direction\s+\w+$/.test(s)) continue;
-      if ((m = /^subgraph\s+(.+)$/.exec(s))) { groups.push({ t: text(m[1].replace(/^\S+\s*\[(.*)\]$/, "$1")), has: [] }); continue; }
+      if ((m = /^subgraph\s+(.+)$/.exec(s))) { groups.push({ t: text(m[1].replace(/^[^\s\[]+\s*\[(.*)\]$/, "$1")), has: [] }); continue; }
       if (s === "end" && groups.length) { var g = groups.pop(); if (g.has.length) B.notes.push("Group " + g.t + ": " + g.has.map(function (e) { return e.label; }).join(", ")); continue; }
       if ((m = REL.exec(s))) {
         var a = ent(m[1], m[2]), b = ent(m[9], m[10]), l = m[3] ? CARD[m[3]] : m[6], r = m[3] ? CARD[m[5]] : m[8];
@@ -248,7 +248,7 @@
       if ((m = /^section\s+(.+)$/.exec(s))) { section = text(m[1]); continue; }
       if (/^(excludes|includes|weekend)\b/.test(s)) { if (/^excludes/.test(s)) off = true; continue; }
       if (/^(axisFormat|tickInterval|todayMarker|inclusiveEndDates|topAxis|weekday|displayMode|click|accTitle|accDescr)\b/.test(s)) continue;
-      m = /^([^:]+?)\s*:\s*(.*)$/.exec(s); if (!m) throw new Bad(line);
+      m = /^([^:]*?\S)\s*:\s*(.*)$/.exec(s); if (!m) throw new Bad(line);
       var ps = m[2].split(",").map(function (x) { return x.trim(); }), t = { label: text(m[1]), line: line, section: section };
       while (ps.length && /^(active|done|crit|milestone|vert)$/.test(ps[0])) { t[ps.shift()] = true; }
       if (!ps.length) throw new Bad(line, "a task needs an end or a length");
@@ -293,12 +293,12 @@
 
   function parse(src) {
     var raw = String(src == null ? "" : src).replace(/\r\n?/g, "\n"), title = "", m, off = 0;
-    if ((m = /^\s*---\s*\n([\s\S]*?)\n\s*---\s*(?:\n|$)/.exec(raw))) { off = m[0].split("\n").length - 1; var tt = /^\s*title\s*:\s*(.+)$/m.exec(m[1]); if (tt) title = text(tt[1]); raw = raw.slice(m[0].length); }
-    raw = raw.replace(/%%\{[\s\S]*?\}%%/g, function (x) { return x.replace(/[^\n]/g, ""); }).replace(/^(\s*)accDescr\s*\{[\s\S]*?\}/gm, function (x) { return x.replace(/[^\n]/g, ""); });
+    if ((m = /^\s*---\s*\n([\s\S]*?)\n\s*---\s*(?:\n|$)/.exec(raw))) { off = m[0].split("\n").length - 1; var tt = /^[^\S\n]*title[^\S\n]*:[^\S\n]*(.+)$/m.exec(m[1]); if (tt) title = text(tt[1]); raw = raw.slice(m[0].length); }
+    raw = raw.replace(/%%\{[\s\S]*?\}%%/g, function (x) { return x.replace(/[^\n]/g, ""); }).replace(/^([^\S\n]*)accDescr\s*\{[\s\S]*?\}/gm, function (x) { return x.replace(/[^\n]/g, ""); });
     /* a text in quotes may run over lines, and so may @{ … } */
     var rows = [], lines = raw.split("\n"), i, buf = "", at = 0;
     for (i = 0; i < lines.length; i++) {
-      var l = lines[i].replace(/^\s*%%.*$/, "").replace(/\s+%%\s.*$/, "");
+      var l = lines[i].replace(/^\s*%%.*$/, "").replace(/(?<!\s)\s+%%\s.*$/, "");
       if (!buf) at = i + 1 + off;
       buf = buf ? buf + " " + l.trim() : l;
       if ((buf.match(/"/g) || []).length % 2 === 1 && i < lines.length - 1) continue;

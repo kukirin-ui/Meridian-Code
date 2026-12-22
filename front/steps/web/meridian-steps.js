@@ -136,7 +136,7 @@
       note: function (title, detail, ok, kind, more) { var id = h.step(kind || "note", title, detail, more); h.done(id, ok); return id; },
       progress: function (id, words, fraction) {
         var s = find(r, id); if (!s || s.end) return;
-        var w = str(words, 80), m = /(\d+(?:\.\d+)?)\s*%/.exec(w);
+        var w = str(words, 80), m = /(?<!\d)(\d+(?:\.\d+)?)\s*%/.exec(w);
         var f = typeof fraction === "number" && isFinite(fraction) ? fraction : m ? Number(m[1]) / 100 : null;
         f = f === null ? null : Math.max(0, Math.min(1, f));
         if (w === s.live && f === s.frac) return;
