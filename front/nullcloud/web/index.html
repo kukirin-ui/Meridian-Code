@@ -230,6 +230,8 @@
 <script src="meridian-voice-studio.js"></script>
 <script src="meridian-pulse.js"></script>
 <script src="meridian-deck.js"></script>
+<script src="meridian-enginemap.js"></script>
+<script src="meridian-sysmap.js"></script>
 <script src="meridian-qa.js"></script>
 <script src="nullcloud-qa.js"></script>
 <script src="meridian-mem.js"></script>
@@ -554,6 +556,7 @@ MeridianPage.provide("app.render", function () { return render; });
 /* Core's Aurora shortcut and tile open her window here (meridian://open/aurora, front/shell meridian-open.js) */
 /* and Chat's "This morning" drawer asks for the Morning Radar now (meridian://open/radar): NullCloud collects it, Core keeps it */
 if (window.MeridianShortcut) MeridianShortcut.ready({ aurora: function () { if (window.MeridianAurora) MeridianAurora.open(); },
+  studio: function () { go("studio"); },
   radar: function () { try { if (window.MeridianStudio && MeridianStudio.radar) MeridianStudio.radar("now"); } catch (e) { } try { go("home"); } catch (e) { } } });
 MeridianPage.provide("app.settings", function () { return window.mshellSettings; });
 MeridianPage.provide("app.state", function () { return state; });
@@ -1669,6 +1672,7 @@ function toolsView() {
         '<button class="ghost' + (cfg.mode === "solo" ? " on" : "") + '" type="button" data-cmode="solo">' + esc(t("modeSolo")) + '</button></div></article>' +
       (isFamily() ? fam : "") + solo +
       (window.MeridianFamilyUi ? window.MeridianFamilyUi.plate(SELF_PKG) : "") +
+      '<article class="plate"><p class="sec">System map</p><p class="muted">Every engine of Meridian, which ones this app has, and what works now.</p><button class="ghost" type="button" data-sysmap="1">Open the system map</button></article>' +
     '</div>');
 }
 function seg(key, opts) {

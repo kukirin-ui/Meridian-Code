@@ -1020,6 +1020,8 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 <script src="meridian-voice-studio.js"></script>
 <script src="meridian-pulse.js"></script>
 <script src="meridian-deck.js"></script>
+<script src="meridian-enginemap.js"></script>
+<script src="meridian-sysmap.js"></script>
 <script src="meridian-qa.js"></script>
 <script src="parallel-qa.js"></script>
 <script src="meridian-mem.js"></script>
@@ -2619,6 +2621,8 @@ if (window.MeridianShortcut) MeridianShortcut.ready({
   coder: function () { goNav({ view: "coder", more: "menu", openCmd: "", editing: false }); },
   fixer: function () { goNav({ view: "diagnose", more: "menu", openCmd: "", editing: false }); },
   media: function () { goNav({ view: "media", more: "menu", openCmd: "", editing: false }); },
+  console: function () { goNav({ view: "console", more: "menu", openCmd: "", editing: false }); },
+  labs: function () { goNav({ view: "labs", more: "menu", openCmd: "", editing: false }); },
   /* Core's Aurora shortcut and tile open her window here when Chat is not on the phone */
   aurora: function () { if (window.MeridianAurora) MeridianAurora.open(); }
 });
@@ -2727,6 +2731,7 @@ function mark(name) {
   const n = String(name || "").toLowerCase();
   if (n === "go") return '<svg class="mark" viewBox="0 0 24 24"><path d="M4 12h14M13 7l5 5-5 5"/></svg>';
   const hit = [
+    ["sysmap", '<path d="M4 4h6v5H4zM14 4h6v5h-6zM9 15h6v5H9zM7 9v3h10V9M12 12v3"/>'],
     ["f-droid", '<path d="M12 4v10M8 10l4 4 4-4M6 19h12"/>'],
     ["llama", '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/>'],
     ["wake", '<path d="M12 4v4M6 18h12M8 14a4 4 0 1 1 8 0"/>'],
@@ -3808,6 +3813,7 @@ function toolsPage() {
     + tile("extensions", "package", t("parExtensions"))
     + tile("phone", "memory", t("phoneName"))
     + tile("doctor", "repair", t("doctorName"))
+    + homeTile("sysmap", "1", "sysmap", "System map")
 
     + homeTile("pblab", "open", "repair", "Playbook Lab")   /* 3.0.16: the engineering playbooks' Sandbox check, watched (meridian-playbooks.js) */
     + '</div><div class="bend"></div><p class="sec lib">' + esc(t("library")) + '</p>' + '<p class="deskhint">' + esc(t("termuxLibD")) + '</p><div class="grid">'

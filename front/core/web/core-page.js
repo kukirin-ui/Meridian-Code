@@ -401,6 +401,7 @@
     var h = box("This phone", kv([["Name", c.name || ""], ["Model", c.model || ""], ["SoC", c.soc || ""], ["CPU", c.cores ? c.cores + " cores" : ""], ["GPU", c.gpu || ""], ["Vulkan", c.vulkan || ""], ["RAM", c.ramMb ? c.ramMb + " MB" : ""], ["Storage", c.storage || ""]]) + (prof && prof.caps ? "" : '<div class="u-note">Core has not built the profile yet.</div>'), prof && prof.level ? prof.level + " level" : "");
     h += box("Core", kv([["Version", info.version || ""], ["Up", info.upMs ? Math.round(info.upMs / 60000) + " min" : ""], ["Memory", info.memory || ""]]));
     h += playbookBox();
+    h += box("System map", '<div class="u-note">Every engine of Meridian, which of its parts run in Core, and what works now.</div>' + TW().acts('<button type="button" class="tw-b pri" data-sysmap="1">Open the system map</button>'), "", "wide");
     if (note) h += TW().pre(note);
     return h;
   }
@@ -2128,6 +2129,8 @@
   /* long-press Core's icon: Health; "aurora" opens Aurora's conversational window inside Core (falling back to her settings panel). */
   if (W.MeridianShortcut) W.MeridianShortcut.ready({
     health: function () { W.coreView("health"); },
+    knowledge: function () { W.coreView("knowledge"); },
+    models: function () { W.coreView("boot"); },
     aurora: function () {
       if (W.MeridianAurora && typeof W.MeridianAurora.open === "function" && (!W.MeridianAurora.enabled || W.MeridianAurora.enabled())) W.MeridianAurora.open();
       else W.coreView("aurora");

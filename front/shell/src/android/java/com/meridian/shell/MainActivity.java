@@ -89,6 +89,7 @@ public class MainActivity extends Activity {
         opener = new Opener(page);
         web.addJavascriptInterface(opener, "MeridianOpen");
         web.addJavascriptInterface(new ShareOut(this), "MeridianShareOut");
+        web.addJavascriptInterface(new meridian.front.shell.FamilyOpen(this), "MeridianApps");   /* the system map opens the page an engine lives on */
         web.addJavascriptInterface(new BackGesture(this, this::pageBack), "MeridianBackState");
         notice = new RunNotice(this, page);
         web.addJavascriptInterface(notice, "MeridianRunNotice");

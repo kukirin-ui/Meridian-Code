@@ -542,6 +542,14 @@
      ]
     },
     {
+     "name": "The system map",
+     "what": "One live picture in every app of Meridian's eleven engines: which parts this app has, what runs in Core, who asks whom, what works now and why an ask failed; a tap shows an engine's parts with their state and opens the page it lives on.",
+     "stations": [
+      "front/shell",
+      "media/diagram"
+     ]
+    },
+    {
      "name": "The run diagram",
      "what": "The Diagram button of the work steps draws any run in every app while it goes: what was tried, in which stage, how long it took, why it did not work, where it went to another engine and the try that passed; a tap shows a step's output, change and cards.",
      "stations": [

@@ -51,3 +51,7 @@ What this station must always and never do, and what checks each rule.
    forgotten by a restart) and NullCloud's writes (decided on the canonical path). A 10-minute window is per scope.
    ConfirmDialog (src/android) only shows the question; it has no rules. No page argument can claim an identity.  
    Checked by: NativeConfirmTest (gradle :front:shell:test); docs/audit/APPS-REVIEW.md "Decisions (TASK1, step 1)"
+10. The system map is one picture from the repository's own tables, the same in all five apps; it never says an engine or a part
+   is fine when nobody looked, never shows what was asked or answered, reads nothing while it is closed, and each engine's
+   button leads to a screen that exists.  
+   Checked by: node tools/check/test_stations.js front/shell (sysmaptest.js); tools/gen/enginemap.py --check (in tools/check/check.py)

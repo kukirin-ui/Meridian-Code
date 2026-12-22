@@ -143,6 +143,7 @@ public class CoreActivity extends Activity {
         web.addJavascriptInterface(notice, "MeridianRunNotice");
         web.addJavascriptInterface(opener, "MeridianOpen");
         web.addJavascriptInterface(new ShareOut(this), "MeridianShareOut");
+        web.addJavascriptInterface(new meridian.front.shell.FamilyOpen(this), "MeridianApps");   /* the system map opens the page an engine lives on */
         MemoryGovernor.attachWebView(web);
         AssetOrigin.load(this, web);
         queueMaintenance();

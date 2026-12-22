@@ -21,6 +21,11 @@
       /* after the rest of the app's start has run (the app calls this at the end of its start) */
       setTimeout(function () { started = true; take(); }, 0);
     },
+    /* the same screens from inside the page (the system map's button); false: this app has no such screen */
+    go: function (w) {
+      if (!table || !Object.prototype.hasOwnProperty.call(table, w)) return false;
+      try { table[w](); return true; } catch (e) { return false; }
+    },
     names: function () { return table ? Object.keys(table) : []; }
   };
 })(typeof window !== "undefined" ? window : globalThis);

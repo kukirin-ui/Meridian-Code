@@ -114,6 +114,8 @@ bridge Deck.vpnActive
 bridge Deck.webGet
 bridge Deck.webGetAsync
 bridge Deck.writeFile
+bridge FamilyOpen.installed
+bridge FamilyOpen.open
 bridge FamilyPrefs.get
 bridge FamilyPrefs.pull
 bridge FamilyPrefs.put
@@ -1409,6 +1411,7 @@ capability Media: Safe model code
 capability Media: Same scene, same picture
 capability Media: Score card
 capability Media: The run diagram
+capability Media: The system map
 capability Mind and knowledge: Always current
 capability Mind and knowledge: Career Library
 capability Mind and knowledge: Career source trust
@@ -2129,6 +2132,7 @@ page chat MeridianSecrets.mask
 page chat MeridianSecrets.scan
 page chat MeridianSecrets.secretName
 page chat MeridianSecrets.sed
+page chat MeridianShortcut.go
 page chat MeridianShortcut.names
 page chat MeridianShortcut.ready
 page chat MeridianSpeed.bytesPerToken
@@ -2155,6 +2159,11 @@ page chat MeridianStorage.body
 page chat MeridianStorage.go
 page chat MeridianStorage.state
 page chat MeridianStorage.wire
+page chat MeridianSystemMap.asks
+page chat MeridianSystemMap.engines
+page chat MeridianSystemMap.open
+page chat MeridianSystemMap.picture
+page chat MeridianSystemMap.refresh
 page chat MeridianTW.acts
 page chat MeridianTW.empty
 page chat MeridianTW.esc
@@ -2451,6 +2460,7 @@ page core MeridianSecrets.mask
 page core MeridianSecrets.scan
 page core MeridianSecrets.secretName
 page core MeridianSecrets.sed
+page core MeridianShortcut.go
 page core MeridianShortcut.names
 page core MeridianShortcut.ready
 page core MeridianSteps.begin
@@ -2469,6 +2479,11 @@ page core MeridianSteps.runs
 page core MeridianSteps.stop
 page core MeridianSteps.text
 page core MeridianSteps.work
+page core MeridianSystemMap.asks
+page core MeridianSystemMap.engines
+page core MeridianSystemMap.open
+page core MeridianSystemMap.picture
+page core MeridianSystemMap.refresh
 page core MeridianTW.acts
 page core MeridianTW.empty
 page core MeridianTW.esc
@@ -2811,6 +2826,7 @@ page gaming MeridianSecrets.mask
 page gaming MeridianSecrets.scan
 page gaming MeridianSecrets.secretName
 page gaming MeridianSecrets.sed
+page gaming MeridianShortcut.go
 page gaming MeridianShortcut.names
 page gaming MeridianShortcut.ready
 page gaming MeridianSteps.begin
@@ -2829,6 +2845,11 @@ page gaming MeridianSteps.runs
 page gaming MeridianSteps.stop
 page gaming MeridianSteps.text
 page gaming MeridianSteps.work
+page gaming MeridianSystemMap.asks
+page gaming MeridianSystemMap.engines
+page gaming MeridianSystemMap.open
+page gaming MeridianSystemMap.picture
+page gaming MeridianSystemMap.refresh
 page gaming MeridianTW.acts
 page gaming MeridianTW.empty
 page gaming MeridianTW.esc
@@ -3308,6 +3329,7 @@ page nullcloud MeridianSecrets.mask
 page nullcloud MeridianSecrets.scan
 page nullcloud MeridianSecrets.secretName
 page nullcloud MeridianSecrets.sed
+page nullcloud MeridianShortcut.go
 page nullcloud MeridianShortcut.names
 page nullcloud MeridianShortcut.ready
 page nullcloud MeridianSteps.begin
@@ -3326,6 +3348,11 @@ page nullcloud MeridianSteps.runs
 page nullcloud MeridianSteps.stop
 page nullcloud MeridianSteps.text
 page nullcloud MeridianSteps.work
+page nullcloud MeridianSystemMap.asks
+page nullcloud MeridianSystemMap.engines
+page nullcloud MeridianSystemMap.open
+page nullcloud MeridianSystemMap.picture
+page nullcloud MeridianSystemMap.refresh
 page nullcloud MeridianTW.acts
 page nullcloud MeridianTW.empty
 page nullcloud MeridianTW.esc
@@ -4189,6 +4216,7 @@ page parallel MeridianSecrets.mask
 page parallel MeridianSecrets.scan
 page parallel MeridianSecrets.secretName
 page parallel MeridianSecrets.sed
+page parallel MeridianShortcut.go
 page parallel MeridianShortcut.names
 page parallel MeridianShortcut.ready
 page parallel MeridianSteps.begin
@@ -4214,6 +4242,11 @@ page parallel MeridianStruct.ochiai
 page parallel MeridianStruct.rankCards
 page parallel MeridianStruct.similarity
 page parallel MeridianStruct.topSimilar
+page parallel MeridianSystemMap.asks
+page parallel MeridianSystemMap.engines
+page parallel MeridianSystemMap.open
+page parallel MeridianSystemMap.picture
+page parallel MeridianSystemMap.refresh
 page parallel MeridianTW.acts
 page parallel MeridianTW.empty
 page parallel MeridianTW.esc

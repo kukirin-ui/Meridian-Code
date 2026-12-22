@@ -382,6 +382,7 @@ function drawerHtml() {
     }).join("")
     + '<p class="x-sec">App</p>'
     + (window.MeridianClusterSwitch ? it("cluster", "chip", "Phone cluster", "") : "")   /* 2.6.58: back (7b582ed dropped it with the CPU clusters, but this is the multi-phone cluster) */
+    + '<button type="button" class="x-it" data-sysmap="1">' + svg("chip") + '<span>System map</span></button>'
     + it("about", "doc", "About", "")   /* Settings: one entry, the gear in the family header (Phase C) */
     + '</aside>';
 }

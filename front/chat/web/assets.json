@@ -77,6 +77,8 @@
   "meridian-aurora.js": "voice/aurora/web/meridian-aurora.js",
   "meridian-cards.js": "library/card-search/web/meridian-cards.js",
   "meridian-deck.js": "front/shell/web/meridian-deck.js",
+  "meridian-enginemap.js": "front/shell/web/meridian-enginemap.js",
+  "meridian-sysmap.js": "front/shell/web/meridian-sysmap.js",
   "meridian-qa.js": "front/shell/web/meridian-qa.js",
   "chat-qa.js": "front/chat/web/chat-qa.js",
   "meridian-doctor.js": "fixer/flow/web/meridian-doctor.js",

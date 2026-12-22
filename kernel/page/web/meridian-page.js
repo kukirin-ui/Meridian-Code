@@ -89,6 +89,7 @@
     "shell.deck": ["front/shell", "the family's deck (was the global MeridianDeck)"],
     "shell.familyui": ["front/shell", "the family shell's UI (was the global MeridianFamilyUi)"],
     "shell.links": ["front/shell", "the family's links (was the global MeridianLinks)"],
+    "shell.sysmap": ["front/shell", "the system map: the engines, live, the same in every app (MeridianSystemMap)"],
     "shell.roster": ["front/shell", "which family apps are on this phone (was the global MeridianRoster)"],
     "shell.watch": ["front/shell", "the family's Termux window and status line (was the global MeridianWatch)"],
     "speed.predictor": ["engine/speed-predictor", "the speed predictor (was the global MeridianSpeed)"],

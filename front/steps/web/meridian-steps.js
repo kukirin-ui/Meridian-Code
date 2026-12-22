@@ -328,6 +328,7 @@
     + ".mst-d{display:none;margin:6px 0 0;padding:8px 10px;border-radius:10px;border:1px solid var(--st-line);white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,'JetBrains Mono','Roboto Mono',monospace;color:var(--st-fg);max-height:40vh;overflow:auto}"
     + ".mst-row.open .mst-d{display:block}.mst-empty{color:var(--st-mut);font-size:13px}"
     + ".mst-diagram{flex:none;border:1px solid var(--st-line);background:transparent;color:var(--st-fg);border-radius:999px;padding:4px 10px;font-size:12px}"
+    + ".mst-foot{display:flex;gap:8px;flex:none;padding-top:10px;border-top:1px solid var(--st-line)}.mst-foot .mst-diagram{flex:1;min-height:40px;font-size:13px}"
     + ".mst-dnote{margin:0;color:var(--st-mut);font-size:13px}"
     + ".mst-forget,.mst-clear{margin-left:auto;flex:none;min-height:32px;border:1px solid var(--st-line2);background:transparent;color:var(--st-fg);border-radius:999px;padding:4px 12px;font-size:12px}"
     + ".mst-runs .mst-clear{margin-left:0;color:var(--st-mut)}.mst-extra{margin-top:12px;padding-top:10px;border-top:1px solid var(--st-line2)}";
@@ -405,7 +406,9 @@
       var veil = D.createElement("div"); veil.className = "mst-veil";
       sheetEl = D.createElement("div"); sheetEl.className = "mst mst-sheet"; sheetEl.setAttribute("role", "dialog"); sheetEl.setAttribute("aria-label", "Work steps");
       sheetEl.innerHTML = '<div class="mst-grip"></div><div class="mst-top"><button type="button" class="mst-x" aria-label="Close">×</button><h3></h3><button type="button" class="mst-diagram" data-mst-share="1">Share</button><button type="button" class="mst-diagram" data-mst-diagram="1">Diagram</button></div>'
-        + '<div class="mst-runs"></div><div class="mst-title"></div><div class="mst-flow" hidden aria-label="The run, live: its steps as a molecule"></div><p class="mst-dnote"></p><div class="mst-body"></div>';
+        + '<div class="mst-runs"></div><div class="mst-title"></div><div class="mst-flow" hidden aria-label="The run, live: its steps as a molecule"></div><p class="mst-dnote"></p><div class="mst-body"></div>'
+        + '<div class="mst-foot"><button type="button" class="mst-diagram" data-mst-diagram="1">Diagram of this run</button><button type="button" class="mst-diagram" data-sysmap="1">System map</button></div>';
+      if (!W.MeridianPage || !W.MeridianPage.need || !W.MeridianPage.need("shell.sysmap")) { var mb = sheetEl.querySelector("[data-sysmap]"); if (mb && mb.remove) mb.remove(); }
       sheetEl._veil = veil;
       veil.addEventListener("click", close);
       sheetEl.querySelector(".mst-x").addEventListener("click", close);

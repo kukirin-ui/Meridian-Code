@@ -109,6 +109,8 @@ FAST, SLOW = 0, 1
 CHECKERS = [
     # the one registry (bus/organism) must say what the stations say
     ("tools/gen/registry.py --check", FAST),
+    # the system map (front/shell) is what engines.json, the ASKS table, the apps' assets and the registry say
+    ("tools/gen/enginemap.py --check", FAST),
     # the port topology (bus/ports/conf/ports.json, the ports' and the router's files) must match its generated copies
     ("tools/gen/genports.py --check", FAST),
     # the secret shapes (core/secrets/conf/secret-rules.json) must match the page's and Core's generated copies
