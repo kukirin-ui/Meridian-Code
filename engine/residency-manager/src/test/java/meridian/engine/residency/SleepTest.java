@@ -8,74 +8,69 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Set;
-import meridian.engine.router.Table;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
-/** The idle watcher run for real in sh, against a stand-in llama-server (python3 under that name, holding "--port P"). */
+/**
+ * An idle server goes to sleep after its minutes: engine/start-port's start.sh run for real with its stand-in
+ * llama-server, whose /slots answers as llama-server's does. The minute is one second here (MERIDIAN_WATCH_S).
+ */
 public final class SleepTest {
-    Path home, bin; Process server; final int port = 18000 + (int) (ProcessHandle.current().pid() % 900);
+    Path home, dir, fake; int port;
 
     @Before public void setUp() throws Exception {
-        Path py = Paths.get("/usr/bin/python3");
-        assumeTrue("needs /usr/bin/python3, /proc and pgrep", Files.isExecutable(py) && new File("/proc/self/cmdline").exists() && new File("/usr/bin/pgrep").exists());
-        home = Files.createTempDirectory("home"); bin = Files.createDirectories(home.resolve("bin"));
-        Files.createSymbolicLink(bin.resolve("llama-server"), py);
-        server = new ProcessBuilder(bin.resolve("llama-server").toString(), "-c", "import time; time.sleep(120)", "--port", String.valueOf(port)).start();
-        Files.createDirectories(home.resolve(".meridian/ports/" + port));
-        Files.writeString(home.resolve(".meridian/ports/idle-watch.sh"), Sleep.watcher());
-        Files.writeString(home.resolve("server.log"), "");
-        Thread.sleep(200);
+        for (String x : List.of("python3", "curl", "pgrep", "setsid")) assumeTrue("needs " + x, new File("/usr/bin/" + x).canExecute());
+        home = Files.createTempDirectory("sleephome"); fake = Files.createDirectories(home.resolve("fake")); port = 20000 + (int) (Math.random() * 20000);
+        dir = Files.createDirectories(home.resolve(".meridian/ports/" + port));
+        Path bin = Files.createDirectories(dir.resolve("bin")).resolve("llama-server");
+        Files.copy(Paths.get("../start-port/src/test/resources/fake-llama-server"), bin); bin.toFile().setExecutable(true);
+        Files.writeString(home.resolve("model.gguf"), "GGUF general.architecture llama");
+        Files.writeString(dir.resolve("preset.env"), "ROLE='chat'\nPORT='" + port + "'\nBUILD='gpu'\nMODEL='" + home.resolve("model.gguf") + "'\nCTX='4096'\nTHREADS='2'\nCORES=''\nNGL='99'\nARGS='-np 1'\nWAIT='20'\n");
     }
-    final java.util.List<Process> watchers = new java.util.ArrayList<>();
-    @After public void tearDown() throws Exception { if (server != null) server.destroyForcibly(); for (Process w : watchers) w.destroyForcibly(); }
-
-    Process watch() throws Exception {
-        ProcessBuilder b = new ProcessBuilder("sh", home.resolve(".meridian/ports/idle-watch.sh").toString(), String.valueOf(port), home.resolve("server.log").toString());
-        b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_WATCH_S", "0.2");
-        Process w = b.redirectErrorStream(true).start(); watchers.add(w); return w;
+    @After public void tearDown() throws Exception {
+        if (dir != null) Files.writeString(dir.resolve("stop.req"), "");
+        if (fake != null && Files.exists(fake.resolve("pids"))) for (String l : Files.readAllLines(fake.resolve("pids"))) if (!l.isBlank()) ProcessHandle.of(Long.parseLong(l.trim())).ifPresent(ProcessHandle::destroyForcibly);
     }
-    void idle(int m) throws Exception { Files.writeString(home.resolve(".meridian/ports/" + port + "/idle"), m + "\n"); }
-    String sleepLog() throws Exception { Path p = home.resolve(".meridian/ports/" + port + "/sleep.log"); return Files.exists(p) ? Files.readString(p) : ""; }
+    void start(int idle) throws Exception {
+        Files.writeString(dir.resolve("idle"), idle + "\n");
+        ProcessBuilder b = new ProcessBuilder("sh", Paths.get("../start-port/script/start.sh").toAbsolutePath().toString(), dir.resolve("preset.env").toString()).redirectErrorStream(true);
+        b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_ENGINE", Paths.get("..").toAbsolutePath().normalize().toString()); b.environment().put("MERIDIAN_WATCH_S", "1");
+        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertTrue(p.waitFor(25, TimeUnit.SECONDS)); assertTrue(out, out.trim().endsWith("READY " + port + " 4096"));
+    }
+    boolean up() throws Exception { Process p = new ProcessBuilder("curl", "-s", "-m", "2", "http://127.0.0.1:" + port + "/health").start(); String o = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8); p.waitFor(); return o.contains("ok"); }
+    boolean downWithin(int seconds) throws Exception { for (int i = 0; i < seconds * 5; i++) { if (!up()) return true; Thread.sleep(200); } return false; }
+    void ask() throws Exception { new ProcessBuilder("curl", "-s", "-m", "2", "-d", "{}", "http://127.0.0.1:" + port + "/completion").redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor(); }
+    String sleepLog() throws Exception { Path p = dir.resolve("sleep.log"); return Files.exists(p) ? Files.readString(p) : ""; }
 
     @Test public void anIdleServerIsStoppedAfterItsMinutes() throws Exception {
-        idle(2);
-        Process w = watch();
-        assertTrue("the watcher ends once it stopped the server", w.waitFor(10, java.util.concurrent.TimeUnit.SECONDS));
-        assertFalse(server.isAlive());
+        start(2);
+        assertTrue("stopped after its minutes", downWithin(12));
+        for (int i = 0; i < 20 && Files.exists(dir.resolve("hold.pid")); i++) Thread.sleep(200);
+        assertFalse("its keeper is gone too", Files.exists(dir.resolve("hold.pid")));
         assertTrue(sleepLog(), sleepLog().contains("port " + port + " slept after 2 idle minutes"));
-        assertFalse("watch.pid is removed", Files.exists(home.resolve(".meridian/ports/" + port + "/watch.pid")));
     }
 
-    @Test public void requestsKeepItAwakeAndZeroNeverSleeps() throws Exception {
-        idle(2);
-        Process w = watch();
-        for (int i = 0; i < 12; i++) { Files.writeString(home.resolve("server.log"), "POST /v1/chat/completions\n", StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.APPEND); Thread.sleep(150); }
-        assertTrue("requests kept it up", server.isAlive());
-        idle(0); Thread.sleep(1500);
-        assertTrue("0 never sleeps", server.isAlive());
-        /* a second watcher for the same port sees the first and leaves */
-        Process second = watch();
-        assertTrue(second.waitFor(3, java.util.concurrent.TimeUnit.SECONDS));
-        assertTrue(w.isAlive());
-        /* the server ends on its own: the watcher ends too, nothing in sleep.log */
-        server.destroyForcibly().waitFor();
-        assertTrue(w.waitFor(5, java.util.concurrent.TimeUnit.SECONDS));
-        assertEquals("", sleepLog());
+    @Test public void requestsKeepItAwakeThoughTheLogSaysNothing() throws Exception {
+        start(3);
+        for (int i = 0; i < 16; i++) { ask(); Thread.sleep(500); }
+        assertFalse("llama-server's log has no request lines", Files.readString(dir.resolve("server.log")).contains("POST /"));
+        assertTrue("requests kept it up", up()); assertEquals("", sleepLog());
+        Files.writeString(fake.resolve("busy"), ""); Thread.sleep(6000);
+        assertTrue("one long answer keeps it up", up());
+        Files.delete(fake.resolve("busy"));
+        assertTrue("and then it sleeps", downWithin(12));
     }
 
-    @Test public void theScriptsWrittenToThePhone() throws Exception {
-        Table t = Table.read(Files.readString(Paths.get("../router/src/test/resources/old-models.json")), Set.of("core", "chat", "gaming", "parallel", "nullcloud"));
-        String all = Sleep.writeAll(new Residency(t), t, "{\"framework\":{\"8082\":{\"idle\":30}}}");
-        assertTrue(all.contains("echo 10 > \"$HOME/.meridian/ports/8081/idle\""));
-        assertTrue(all.contains("echo 30 > \"$HOME/.meridian/ports/8082/idle\""));
-        assertTrue(all.contains("echo 0 > \"$HOME/.meridian/ports/8083/idle\""));   // manual: never sleeps
-        /* the watcher goes over as base64 and comes back byte for byte */
-        Process p = new ProcessBuilder("sh", "-c", all.split("\n")[0].replace("$HOME", home.toString())).start();
-        assertEquals(0, p.waitFor());
-        assertEquals(Sleep.watcher(), Files.readString(home.resolve(".meridian/ports/idle-watch.sh")));
-        assertEquals("W=$HOME/.meridian/ports/idle-watch.sh; [ -f \"$W\" ] && (setsid nohup sh \"$W\" 8081 \"$L\" >/dev/null 2>&1 < /dev/null &); ", Sleep.launch(8081));
+    @Test public void zeroNeverSleepsAndAChangeCountsAtOnce() throws Exception {
+        start(0); Thread.sleep(4000);
+        assertTrue("0 never sleeps", up());
+        Files.writeString(fake.resolve("noslots"), ""); Files.writeString(dir.resolve("idle"), "1\n"); Thread.sleep(4000);
+        assertTrue("a server nobody can read is not put to sleep", up());
+        Files.delete(fake.resolve("noslots"));
+        assertTrue("the owner's new minutes count for the running server", downWithin(10));
     }
 }

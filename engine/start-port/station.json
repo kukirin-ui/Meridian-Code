@@ -11,10 +11,10 @@
  ],
  "web_after": [
   "bus/ports",
+  "stop-port",
   "front/chat-kit",
   "hardware/task-killer",
   "kernel/page",
-  "kernel/text",
   "phone/elevation",
   "phone/termux-jobs"
  ],

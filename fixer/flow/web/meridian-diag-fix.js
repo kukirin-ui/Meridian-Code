@@ -728,15 +728,15 @@
   var ROLE_N = { fixer: 1, helper: 2, judge: 3 };
   function portOf(url) { var m = /:(\d+)(?:\/|$)/.exec(String(url || "")); return m ? Number(m[1]) : 0; }
   function roleEngine(role) { var e = engine(); return role === "fixer" || !role ? e : e && e[role] && e[role].url ? e[role] : null; }
-  /* Core's "wake" job for this line's port; resolves { out } with the start's own words (READY, UP, STOPPED, NOMEM, NOWAKE) */
+  /* this line's port started by the Models engine (models.serve: Core's wake job, its memory check and the owner's choice);
+     resolves { out, why }: the start's own words (READY, UP, STOPPED), and why it did not start, in one sentence */
   function coreWake(role, asRole) {
     var e = roleEngine(asRole || role), port = e ? portOf(e.url) : 0;
     if (!port) return Promise.resolve({ out: "NOWAKE" });
-    return coreJob("wake", { job: String(port) }, { timeoutMs: LINE_MS, prefix: "fw" }).then(function (r) {
-      var err = String(r && r.err || "");
-      if (/^No answer in \d+ s\.$/.test(err) && !(r && r.text)) return { out: "line " + ROLE_N[role] + " was still starting after " + (LINE_MS / 1000) + " s" };
-      if (r && r.ok) return { out: String(r.text || "") };
-      return { out: String(r && r.text || "") + (err ? "\n" + err : "") };
+    return MeridianEngines.ask("models", "serve", { port: port }, { from: "fixer", seconds: LINE_MS / 1000 }).then(function (r) {
+      var o = r.output || {}, why = o.why || r.why;
+      if (r.verdict === "pass") return { out: o.said || "READY" };
+      return { out: "", why: /^no answer in \d+ s\.?$/i.test(why) ? "line " + ROLE_N[role] + " was still starting after " + (LINE_MS / 1000) + " s" : why || "line " + ROLE_N[role] + " did not start" };
     });
   }
   function line(role) {
@@ -751,15 +751,13 @@
        when the main one cannot start (online or custom engine, no file, no memory) */
     var wakeIt = role !== "helper" ? coreWake(role) : coreWake(role, "fixer").then(function (r) { return /READY/.test(String(r.out || "")) ? r : coreWake(role); });
     var pr = wakeIt.then(function (r) {
-      var out = String(r.out || ""), nm = /NOMEM (\d+) (\d+)(?: (\d+))?/.exec(out);
+      var out = String(r.out || "");
       if (/READY/.test(out)) {
         var rp = /RAMPLUS (\d+) (\d+) (\d+)/.exec(out);
         if (!/\bUP\b/.test(out)) watchSay("Line " + ROLE_N[role] + " (" + (eng.name || "its model") + ") started" + (rp ? ": background apps moved to RAM Plus to make room, the model stays in real RAM" : ""), rp ? "warn" : "info");
         return { ok: true, loaded: !/\bUP\b/.test(out), stopped: (out.match(/STOPPED \d+/g) || []).length };
       }
-      var why = nm ? "not enough memory for " + (eng.name || "its model") + " (about " + nm[1] + " MB of real RAM needed, " + nm[2] + " MB free" + (nm[3] != null ? ", and the background apps could move only " + nm[3] + " MB to RAM Plus" : "") + ")"
-        : /NOWAKE/.test(out) ? "Chat has not started line " + ROLE_N[role] + " on this phone yet (put a model on its port in Chat › Tweaks › Ports and load it once)"
-        : /MISSING/.test(out) ? "the model file of line " + ROLE_N[role] + " is not on the phone" : "line " + ROLE_N[role] + " did not start: " + out.split("\n").filter(Boolean).slice(-2).join(" ").slice(0, 160);
+      var why = String(r.why || "line " + ROLE_N[role] + " did not start").replace(/\.$/, "");
       return { ok: false, why: why };
     }, function (e) { return { ok: false, why: String(e && e.message || e) }; }).then(function (r) {
       delete lineBusy[role];

@@ -4,8 +4,8 @@
    Each Chat port is kept always (never sleeps), on demand (Core starts it when a job needs it; it sleeps after its idle
    minutes) or by hand (only the owner starts and stops it). The table gives the defaults; the owner's choice is X.framework
    and reaches Core in prm.engine "framework". Chat writes how each port starts (~/.meridian/ports/<port>/start.sh, the exact
-   script it runs, with its current settings) with every model job, and each server it starts launches
-   ~/.meridian/ports/idle-watch.sh, which stops it after its idle minutes (ports/<port>/idle) without a request. */
+   script it runs, with its current settings) with every model job, and each server's keeper (start.sh, meridian-hold)
+   stops it after its idle minutes (ports/<port>/idle) without a request. */
 
 /* after a seat or a setting changed: each port's start.sh is written again (one short job per port, when Termux is free),
    so Core wakes it with what the owner set now */

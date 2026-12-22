@@ -85,6 +85,41 @@ public final class WakeShellTest {
         assertTrue(wake(fit(9000)).endsWith("NOFIT 9000 5000\n"));
     }
 
+    String fresh(Fit.Result f) throws Exception {
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", res.wakeScript(port, null, f, true)).redirectErrorStream(true);
+        b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_MEMINFO", home.resolve("meminfo").toString());
+        b.environment().put("MERIDIAN_ENGINE", engine.toString()); b.environment().put("PATH", home.resolve("bin") + ":" + System.getenv("PATH"));
+        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertTrue(p.waitFor(30, TimeUnit.SECONDS)); return out;
+    }
+
+    /** the owner loads another model on a port that already answers: the old one is replaced, not reported as the new one */
+    @Test public void aChangedPresetReplacesWhatAnswers() throws Exception {
+        meminfo(5000, 0);
+        Path bin = Files.createDirectories(home.resolve("bin"));   // a curl for which the port's /health always answers
+        Files.writeString(bin.resolve("curl"), "#!/bin/sh\necho '{\"status\":\"ok\"}'\n"); bin.resolve("curl").toFile().setExecutable(true);
+        Files.createDirectories(engine.resolve("stop-port/script"));
+        Path start = engine.resolve("start-port/script/start.sh"), stop = engine.resolve("stop-port/script/stop.sh");
+        Files.writeString(start, "[ \"$2\" = same ] && { echo OTHER 8082; exit 0; }; echo \"STARTED $1\"\n");
+        Files.writeString(stop, "echo \"MemAvailable: 9000000 kB\" > \"$MERIDIAN_MEMINFO\"; echo STOPPED $1\n");
+        assertEquals("another model runs there: it is replaced", started(), fresh(fit(3000)));
+        assertEquals("a job that only wants the port awake leaves it alone", "READY\nUP\n", with(res.wakeScript(port, null, fit(3000)), bin));
+        assertEquals("no room beside the old one: it goes first, then the memory is read again", started(), fresh(fit(6000)));
+        Files.writeString(start, "echo UP 8082\n");
+        assertEquals("exactly this preset already runs", "READY\nUP\n", fresh(fit(3000)));
+        Files.writeString(start, "echo MISSING /m/x.gguf\n");
+        assertEquals("a preset that cannot start stops nothing", "MISSING /m/x.gguf\n", fresh(fit(3000)));
+    }
+    String with(String script, Path bin) throws Exception {
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", script).redirectErrorStream(true);
+        b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_ENGINE", engine.toString()); b.environment().put("PATH", bin + ":" + System.getenv("PATH"));
+        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8); assertTrue(p.waitFor(30, TimeUnit.SECONDS)); return out;
+    }
+    @Test public void theWakeGivesThePortItsIdleMinutes() throws Exception {
+        meminfo(5000, 0); wake(fit(3000));
+        assertEquals("3", Files.readString(home.resolve(".meridian/ports/" + port + "/idle")).trim());
+    }
+
     @Test public void ramPlusIsNeverCounted() throws Exception {
         meminfo(2500, 8000);
         assertTrue(wake(fit(3000)).endsWith("NOFIT 3000 2500\n"));

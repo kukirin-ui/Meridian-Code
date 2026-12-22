@@ -5,6 +5,8 @@ Runs a .litertlm model with Google's LiteRT-LM runtime (the litert_lm package of
 in ~/.meridian/ports/PORT/lib/python) on the NPU, the GPU or the CPU, and answers like Meridian's other ports:
   GET  /health                {"status":"ok"} once the model is loaded (start.sh waits for it)
   GET  /props                 {"n_ctx", "backend", "engine": "litert-lm", "model"}
+  GET  /slots                 [{"id", "is_processing", "id_task"}] as llama-server says it: whether an answer is being made,
+                              and the number of the last request (the port's idle minutes are read from it)
   GET  /v1/models             the one model
   POST /v1/chat/completions   OpenAI chat completions, streamed (SSE) or whole; the request's "model" name is not needed
   POST /tokenize              {"content"} -> {"tokens"} (llama-server's shape)
@@ -97,6 +99,8 @@ class Server:
     def __init__(self, lm, eng, backend, args):
         self.lm, self.eng, self.backend, self.args = lm, eng, backend, args
         self.lock = threading.Lock()   # one answer at a time: the runtime holds one model and its cache
+        self.count, self.asked = threading.Lock(), 0   # requests so far (their number is the slot's id_task)
+        self.open = 0                  # requests being answered or waiting for the lock
         self.model = os.path.basename(args.model)
 
     def sampler(self, body):
@@ -128,6 +132,8 @@ class Handler(BaseHTTPRequestHandler):
         S = self.S
         if self.path == "/health": return self.send(200, {"status": "ok"})
         if self.path == "/props": return self.send(200, {"n_ctx": S.args.ctx, "backend": S.backend, "engine": "litert-lm", "model": S.model})
+        if self.path == "/slots":
+            return self.send(200, [{"id": 0, "n_ctx": S.args.ctx, "is_processing": S.open > 0, "id_task": S.asked - 1}])
         if self.path in ("/v1/models", "/models"):
             return self.send(200, {"object": "list", "data": [{"id": S.model, "object": "model", "owned_by": "meridian", "backend": S.backend}]})
         self.send(404, {"error": {"message": "not found", "type": "not_found"}})
@@ -147,15 +153,19 @@ class Handler(BaseHTTPRequestHandler):
         limit = body.get("max_completion_tokens") or body.get("max_tokens")
         stream = bool(body.get("stream"))
         rid, created = "chatcmpl-" + str(int(time.time() * 1000)), int(time.time())
-        with S.lock:
-            conv = S.eng.create_conversation(messages=context, system_message=system or None, sampler_config=sampler,
-                                             max_output_tokens=int(limit) if limit else None)
-            try:
-                if stream: self.stream(conv, last, rid, created)
-                else: self.whole(conv, last, rid, created, system, context)
-            finally:
-                try: conv.close()
-                except Exception: pass
+        with S.count: S.asked += 1; S.open += 1
+        try:
+            with S.lock:
+                conv = S.eng.create_conversation(messages=context, system_message=system or None, sampler_config=sampler,
+                                                 max_output_tokens=int(limit) if limit else None)
+                try:
+                    if stream: self.stream(conv, last, rid, created)
+                    else: self.whole(conv, last, rid, created, system, context)
+                finally:
+                    try: conv.close()
+                    except Exception: pass
+        finally:
+            with S.count: S.open -= 1
 
     def whole(self, conv, last, rid, created, system, context):
         S, parts = self.S, []

@@ -71,12 +71,17 @@ MeridianPage.provide("search.model", function () { return window.MeridianSearchM
   function check(repaint) {
     ST.busy = "Looking…"; repaint();
     var P = ports();
+    return MeridianEngines.ask("models", "state", {}, { from: "search" }).then(function (m) { return m.output ? m.output.ports : []; }).then(function (seen) {
+    var core = function (port) { return seen.filter(function (x) { return x.port === port; })[0] || null; }, ce = core(P.e), cs = core(P.s);
     return run('h() { curl -fsS -m 3 "http://127.0.0.1:$1/health" >/dev/null 2>&1 && echo up || echo down; }\necho "E $(h ' + P.e + ') S $(h ' + P.s + ')"\n'
       + 'p=$(pgrep -f "llama-server .*--port ' + P.e + '" 2>/dev/null | head -n 1); [ -n "$p" ] && { echo "CMD $(tr "\\0" " " < /proc/$p/cmdline | cut -c1-300)"; echo "CPUS $(taskset -cp $p 2>/dev/null | sed "s/.*: //")"; echo "RSS $(grep VmRSS /proc/$p/status | tr -dc 0-9)"; }\n'
       + 'cat "$HOME/.meridian/search.conf" 2>/dev/null | sed "s/^/CONF /"', 30).then(function (r) {
       var o = String(r.out || ""), m = /E (\w+) S (\w+)/.exec(o) || [], cmd = (o.match(/^CMD (.*)$/m) || [])[1] || "", cpus = (o.match(/^CPUS (.*)$/m) || [])[1] || "", rss = Number((o.match(/^RSS (\d+)/m) || [])[1]) || 0;
-      ST.status = { emb: m[1] === "up", srch: m[2] === "up", cmd: cmd, cpus: cpus, mb: Math.round(rss / 1024), off: /^CONF off=1$/m.test(o) };
+      /* Core sees the ports itself, and says why one is not up; its answer counts, Termux's when there is no Core */
+      ST.msg = (ce && ce.why) || (cs && cs.why) || (ce && ce.state === "starting" ? "The model is still loading. Check again in a minute." : "");
+      ST.status = { emb: ce ? ce.state === "loaded" : m[1] === "up", srch: cs ? cs.state === "loaded" : m[2] === "up", cmd: cmd, cpus: cpus, mb: Math.round(rss / 1024), off: /^CONF off=1$/m.test(o) };
       ST.busy = ""; repaint();
+    });
     });
   }
 

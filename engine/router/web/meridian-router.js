@@ -52,6 +52,37 @@
       return r.output;
     });
   }
+  /* models.state and models.serve: the ports, read and started by Core only (core/work: "ports", "wake", "sleep"), so every
+     app sees the same and nothing starts around the Fit, the Governor or the owner's keep and idle (engine/residency-manager) */
+  function core(ctx, kind, req) {
+    return ctx.ask("run", "job", { kind: kind, req: req || {} }).then(function (a) { if (!a.output) throw new Error(a.why || "Core did not answer."); return a.output; });
+  }
+  function state(q, ctx) {
+    return core(ctx, "ports").then(function (r) {
+      var d = null; if (!r.ok) throw new Error(r.err || "Core did not answer.");
+      try { d = JSON.parse(r.text); } catch (e) { }
+      if (!d || !Array.isArray(d.ports)) throw new Error("This Core cannot say which models run. Install the same version of Core and of this app.");
+      var l = q.port ? d.ports.filter(function (p) { return p.port === Number(q.port); }) : d.ports;
+      if (!l.length) throw new Error("There is no model port " + q.port + ".");
+      return { ports: l, freeMb: Number(d.freeMb) > 0 ? d.freeMb : 0, used: l.map(function (p) { return p.running; }).filter(Boolean), evidence: "each port's own /health, /slots and /props, asked now" };
+    });
+  }
+  function serve(q, ctx) {
+    var on = q.on !== false, what = String(q.port || q.job || "");
+    if (!what || !on && !(Number(what) > 0)) throw new Error(on ? "serve needs a port or a job" : "serve needs the port to stop");
+    return core(ctx, on ? "wake" : "sleep", on ? { job: what, on: !!q.fresh } : { job: what }).then(function (r) {
+      var t = r.route || {}, why = String(t.why || (r.ok ? "" : r.err || "")), port = Number(t.port) || Number(q.port) || 0;
+      if (why || !port) return { verdict: "fail", on: on, port: port, state: "", why: why || "Core did not say which port it is.", said: String(r.text || ""), evidence: String(r.text || "").trim().split("\n").slice(-3).join("\n") };
+      /* the start says READY only after the port's own /health and its role's test; Core looks once more, so what is told is so now */
+      return state({ port: port }, ctx).then(function (s) {
+        var p = s.ports[0], good = on ? p.state === "loaded" : p.state === "stopped";
+        return Object.assign({}, p, { verdict: good ? "pass" : "fail", on: on, said: String(r.text || ""), freeMb: s.freeMb, used: s.used, evidence: s.evidence,
+          why: good ? "" : p.why || "Port " + port + (on ? " was started, but does not answer now." : " was stopped, but something still answers there.") });
+      });
+    });
+  }
+  W.MeridianEngines.answer("models", "state", state);
+  W.MeridianEngines.answer("models", "serve", serve);
   W.MeridianEngines.answer("models", "choose", choose);
   W.MeridianEngines.answer("models", "outcome", outcome);
 })(typeof window !== "undefined" ? window : globalThis);

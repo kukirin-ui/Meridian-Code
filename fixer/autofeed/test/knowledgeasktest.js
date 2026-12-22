@@ -24,6 +24,7 @@ let fails = 0; const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n
 const finds = [], told = [], chosen = [], models = []; let KNOWN = {}, ORDER = null;
 E.answer("knowledge", "find", (i) => { finds.push(i); return Object.assign({ verdict: "found", text: "", used: [], cards: [], fixes: [], lessons: [] }, KNOWN); });
 E.answer("knowledge", "outcome", (o) => { told.push(o); return { verdict: "kept" }; });
+E.answer("models", "serve", (q) => ({ verdict: "pass", port: q.port, said: "READY\nUP\n" }));
 E.answer("models", "outcome", (o) => { models.push(o); return { verdict: "kept" }; });
 E.answer("knowledge", "choose", (o) => { chosen.push(o); return o.what === "seat" && ORDER ? ORDER : { verdict: "defaults", order: o.options, rows: {} }; });
 const clear = () => [finds, told, chosen, asked].forEach((l) => { l.length = 0; });

@@ -32,6 +32,7 @@ import meridian.kernel.tasks.Tasks;
 import meridian.bus.ports.PortRules;
 import meridian.core.settings.Suite;
 import meridian.core.work.ModelFacts;
+import meridian.core.work.PortStarts;
 import meridian.core.work.PortUse;
 import meridian.core.work.TermuxCancellation;
 import meridian.core.work.TermuxStream;
@@ -59,7 +60,10 @@ import meridian.engine.router.Table;
  *           engine/residency, its Fit from the port's own preset, PortFit) and moves a chain job on when a server fails.
  *   shell   "cmd" through Core's helper (phone/elevation)
  *   termux  "script" in Termux; optional "jobKind" (build | download | index | upkeep | light); with "stream" the output comes to Core while it runs (TermuxStream) and cancel stops it
- *   wake    start one server ("job": a port or a job name)
+ *   wake    start one server ("job": a port or a job name); "on": its preset was changed, so a server that runs something
+ *           else is replaced. The record's route has the port and, when it did not start, why in one sentence
+ *   ports   every model port: what runs there, its state, context, vision, speed (CorePorts.state); starts nothing
+ *   sleep   stop one idle server ("job": a port) the owner lets sleep (PortStarts.mayStop)
  *   phone   the phone readings lease (PhoneReader)       lease   an app's task lease (Leases)
  *   watch   Gaming's game profiles (GameWatch)           cancel  stops job "id"
  * The service runs in the foreground (one notification) while anything runs, and stops itself when nothing is left.
@@ -146,7 +150,9 @@ public class WorkService extends Service {
         if ("http".equals(kind)) http(app, verified, id, str(in, "url"), str(in, "job"), str(in, "path"), str(in, "body"), str(in, "headers"), in.getBooleanExtra("stream", false), num(in, "pick"));
         else if ("shell".equals(kind)) shell(app, id, str(in, "cmd"));
         else if ("termux".equals(kind)) { TermuxJobClass.Kind jobKind = TermuxJobClass.fromExtra(str(in, TermuxJobClass.EXTRA)); if (in.getBooleanExtra("stream", false)) termuxStream(app, id, str(in, "script"), jobKind); else termux(app, id, str(in, "script"), jobKind); }
-        else if ("wake".equals(kind)) wake(app, id, str(in, "job"));
+        else if ("wake".equals(kind)) wake(app, id, str(in, "job"), in.getBooleanExtra("on", false));
+        else if ("ports".equals(kind)) ports(app, id);
+        else if ("sleep".equals(kind)) sleep(app, id, num(in, "job"));
         else if ("route".equals(kind)) route(app, verified, id, str(in, "job"), num(in, "pick"), "1".equals(str(in, "image")), num(in, "chars"));
         else if ("turbo".equals(kind)) turbo(app, id, str(in, "job"), in.getBooleanExtra("on", false));
         done();
@@ -234,7 +240,9 @@ public class WorkService extends Service {
     };
 
     /** GET with short timeouts: {code, body}; code "0" when nothing answered */
-    static String[] quickGet(String url) {
+    static String[] quickGet(String url) { return quickGet(url, 65536); }
+    /** max: how much is read. /props carries the model's whole chat template, and cut in the middle it is no JSON at all */
+    static String[] quickGet(String url, int max) {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
@@ -242,7 +250,7 @@ public class WorkService extends Service {
             int code = c.getResponseCode();
             InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
             StringBuilder sb = new StringBuilder();
-            if (is != null) { Reader rd = new InputStreamReader(is, "UTF-8"); char[] b = new char[4096]; int n; while ((n = rd.read(b)) > 0 && sb.length() < 65536) sb.append(b, 0, n); rd.close(); }
+            if (is != null) { Reader rd = new InputStreamReader(is, "UTF-8"); char[] b = new char[4096]; int n; while ((n = rd.read(b)) > 0 && sb.length() < max) sb.append(b, 0, n); rd.close(); }
             return new String[] { String.valueOf(code), sb.toString() };
         } catch (Throwable t) { return new String[] { "0", "" }; }
         finally { if (c != null) try { c.disconnect(); } catch (Throwable ignored) { } }
@@ -254,7 +262,7 @@ public class WorkService extends Service {
     private static final java.util.Random RND = new java.util.Random();
 
     /** what runs on a port, by its own word */
-    private static Choice.Seat seat(int port) { return ModelFacts.seat(port, quickGet("http://127.0.0.1:" + port + "/props")[1]); }
+    static Choice.Seat seat(int port) { return ModelFacts.seat(port, quickGet("http://127.0.0.1:" + port + "/props", 1 << 20)[1]); }
 
     /** the one decision for every app's job: pick is the port decided before (0: none), honoured only when it is one of the
      *  job's own ports. It chooses among what runs and starts nothing. */
@@ -575,16 +583,64 @@ public class WorkService extends Service {
         } });
     }
 
-    /** a "wake" job: start one server (a port, or a job's first port Core may start); the script's output is the result */
-    private void wake(final String app, final String id, String jobOrPort) {
+    static final PortStarts STARTS = new PortStarts();
+
+    /** a "wake" job: start one server (a port, or a job's first port Core may start); the script's output is the result, and
+     *  the record's route says which port and, when it does not run, why. A port is started once: a second wake waits for the
+     *  first. fresh: its preset was just changed by the owner (Residency.wakeScript) */
+    private void wake(final String app, final String id, final String jobOrPort, final boolean fresh) {
         final int port = Topology.residency(this).portOf(jobOrPort, engine());
-        if (port == 0) { begin(app, id, label(app) + " model start"); fail(app, id, "Core does not start \"" + jobOrPort + "\": it is no model server Core may start."); return; }
         begin(app, id, label(app) + " model start");
+        if (port == 0) {
+            String why = jobOrPort.matches("\\d{4,5}") ? "Port " + jobOrPort + " is set to be started by hand: only you start it (Chat › Tweaks › Framework)." : "Core does not start \"" + jobOrPort + "\": it is no model server Core may start.";
+            put(this, app, id, "error", "termux", "", 0, why, 0, null, WorkRecord.route(jobOrPort, 0, why, null)); end(app, id); return;
+        }
         put(this, app, id, "running", "termux", "", 0, "", 0);
         go(app, id, () -> {
-            String script = wakeScript(port, engine());
-            if (script == null) { fail(app, id, "Core could not read port " + port + "'s preset in Termux."); return; }
-            streamJob(app, id, script);
+            final long t0 = System.currentTimeMillis();
+            final String key = app + ":" + id;
+            while (!WAKE.claim(port, System.currentTimeMillis())) {   /* another start of this port is under way */
+                if (cancellationRequested(key)) { put(this, app, id, "cancelled", "termux", "", 0, "", System.currentTimeMillis() - t0); end(app, id); return; }
+                try { Thread.sleep(Wake.LOOK_MS); } catch (InterruptedException e) { fail(app, id, "Core stopped before the model was started."); return; }
+            }
+            String text = "", err = "", why = "The start was stopped."; int code = 0; boolean cancelled = false;
+            STARTS.begin(port);
+            try {
+                String script = wakeScript(port, engine(), fresh);
+                if (script == null) err = "Core could not read port " + port + "'s preset in Termux.";
+                else {
+                    TermuxRunner.Streamed r = TermuxRunner.stream(this, key, script, new TermuxStream.Listener() {
+                        public void pid(int pid) { }
+                        public void text(String s) { put(WorkService.this, app, id, "running", "termux", s, 0, "", System.currentTimeMillis() - t0); }
+                    }, 30000);
+                    text = r.text; err = r.err; code = r.code; cancelled = r.cancelled;
+                }
+                why = cancelled ? "" : PortStarts.words(port, text, err);
+            } finally { STARTS.ended(port, why); WAKE.done(port); }
+            put(this, app, id, cancelled ? "cancelled" : err.length() > 0 ? "error" : "done", "termux", text, code, cancelled ? "" : err, System.currentTimeMillis() - t0, null, WorkRecord.route(jobOrPort, port, why, null));
+            end(app, id);
+        });
+    }
+
+    /** a "ports" job: every model port as it is now (text: CorePorts.state's JSON) */
+    private void ports(final String app, final String id) {
+        begin(app, id, label(app) + " looks at the models");
+        go(app, id, () -> {
+            long t0 = System.currentTimeMillis();
+            try { put(this, app, id, "done", "ports", CorePorts.state(this), 0, "", System.currentTimeMillis() - t0); }
+            catch (Throwable t) { Log.w("MeridianWork", "the ports were not read", t); put(this, app, id, "error", "ports", "", 0, "Core could not read the model ports. Open Core once, then try again.", 0); }
+            end(app, id);
+        });
+    }
+
+    /** a "sleep" job: stop one server for another engine (CorePorts.rest: only an idle one the owner lets sleep) */
+    private void sleep(final String app, final String id, final int port) {
+        begin(app, id, label(app) + " model stop");
+        go(app, id, () -> {
+            long t0 = System.currentTimeMillis();
+            String why = CorePorts.rest(this, port);
+            put(this, app, id, why.isEmpty() ? "done" : "error", "sleep", why.isEmpty() ? "STOPPED " + port : "", 0, why, System.currentTimeMillis() - t0, null, WorkRecord.route(String.valueOf(port), port, why, null));
+            end(app, id);
         });
     }
 
@@ -608,7 +664,7 @@ public class WorkService extends Service {
 
     /** the start script for one port: its Fit made now from its own preset and model file (engine/residency PortFit), with
      *  the free memory Core read last; null when Termux did not answer */
-    private String wakeScript(int port, String eng) {
+    private String wakeScript(int port, String eng, boolean fresh) {
         TermuxRunner.Streamed f = TermuxRunner.stream(this, null, PortFit.factsScript(port), null, 30000);
         if (f.err.length() > 0) return null;
         PhoneReader.lease(this, "wake", true, null);
@@ -620,7 +676,7 @@ public class WorkService extends Service {
             String why = g.admit(this, port, fit.needMb);
             if (why != null) return "echo \"NOFIT the Governor: " + why.replace("\"", "'").replace("\n", " ") + "\"\n";
         }
-        return Topology.residency(this).wakeScript(port, eng, fit);
+        return Topology.residency(this).wakeScript(port, eng, fit, fresh);
     }
 
     /** starts one server once (a second job for it waits for the same start) and waits until it answers; false when it did
@@ -628,9 +684,10 @@ public class WorkService extends Service {
     private boolean wakeWait(String app, String id, int port, String eng, List<String> tried) {
         long t0 = System.currentTimeMillis();
         if (WAKE.claim(port, t0)) {
-            String script = wakeScript(port, eng);
+            STARTS.begin(port);
+            String script = wakeScript(port, eng, false);
             String e = script == null ? "its preset could not be read in Termux" : TermuxRunner.fire(this, script, null);
-            if (e != null) { WAKE.done(port); tried.add(port + " not started: " + e); return false; }
+            if (e != null) { STARTS.ended(port, PortStarts.words(port, "", e)); WAKE.done(port); tried.add(port + " not started: " + e); return false; }
         }
         Gate g = new Gate(port); String key = app + ":" + id; GATES.put(key, g);
         try {
@@ -642,6 +699,7 @@ public class WorkService extends Service {
                 Wake.State st = Wake.step(h, seen, g.cancelled, System.currentTimeMillis() - t0);
                 if (st == Wake.State.WAIT) continue;
                 tried.add(Wake.note(port, st));
+                STARTS.ended(port, st == Wake.State.STARTED || st == Wake.State.CANCELLED ? "" : "Port " + port + (st == Wake.State.NEVER ? " did not start. Start it in Core › Boot to see why." : " was still loading its model after " + meridian.engine.residency.Residency.WAKE_MS / 1000 + " s."));
                 return st == Wake.State.STARTED;
             }
             return false;

@@ -25,8 +25,10 @@ What this station must always and never do, and what checks each rule.
    Checked by: ResidencyTest.aPortIsStartedOnceAndTheSecondJobWaitsForIt
 5. A server never seen after 45 s did not start; one loading is waited for up to 240 s  
    Checked by: ResidencyTest.waitingForAStartedServer
-6. An idle server sleeps after its minutes without a request or a busy slot; 0 never sleeps; one watcher per port  
-   Checked by: SleepTest (the real script in sh against a stand-in llama-server)
+6. An idle server sleeps after its minutes without a request or a busy slot, read from /slots; 0 never sleeps, and a server whose /slots does not answer is never put to sleep  
+   Checked by: SleepTest (the real start.sh in sh against a stand-in llama-server)
+13. A wake after the owner changed the preset replaces a server that runs something else, and measures the memory again once the old one is gone; any other wake leaves a server that answers alone  
+   Checked by: WakeShellTest.aChangedPresetReplacesWhatAnswers
 11. A server starts only when engine/fit says FIT (TIGHT only when the owner allows it), decided again on the phone at that moment; never on UNKNOWN; RAM Plus is never counted; only demand servers are stopped for room  
    Checked by: WakeShellTest (sh with the real decide.sh: the 2026-12-07 MoE starts at 6,087 MB free; TIGHT waits; NOFIT, RAM Plus, UNKNOWN and no preset never start), ResidencyTest.theScriptStartsOnlyItsPortAndStopsOnlyDemandServersForRoom
 12. Aurora's Turbo (Turbo.java) changes a port only when the one Fit says the new run fits: every core, every layer on the GPU and the largest context that fits, up to 65,536, counting the memory the running server gives back. When it does not fit, or the Fit cannot tell, it says so and changes nothing. Its changes go through change.sh (each kept, a refused one takes back the ones before), and Off puts back exactly the preset's own values.  

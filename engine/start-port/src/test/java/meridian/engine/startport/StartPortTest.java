@@ -126,7 +126,7 @@ public final class StartPortTest {
     @Test public void aPortStartsFromItsPreset() throws Exception {
         Run r = start(preset(port, "model.gguf", "-np 1 --jinja -lm mmap --cpu-moe", "gpu"));
         assertEquals(r.out, 0, r.code); assertEquals("READY " + port + " 4096", r.last());
-        assertEquals("-m " + home.resolve("model.gguf") + " -c 4096 -t 2 -ngl 99 -np 1 --jinja -lm mmap --cpu-moe --host 127.0.0.1 --port " + port, lastArgs());
+        assertEquals("-m " + home.resolve("model.gguf") + " -c 4096 -t 2 -ngl 99 --cache-ram 2048 -np 1 --jinja -lm mmap --cpu-moe --host 127.0.0.1 --port " + port, lastArgs());
         assertTrue(Files.exists(ports.resolve(port + "/server.log")));
     }
 
@@ -232,13 +232,43 @@ public final class StartPortTest {
         Files.writeString(home.resolve("moe.gguf"), "GGUF general.architecture qwen3 blk.0.ffn_up_exps.weight blk.0.ffn_gate_exps.weight");
         Run r = start(preset(port, "moe.gguf", "-np 1 --jinja", "gpu"));
         assertEquals(r.out, 0, r.code); assertTrue(r.out, r.out.contains("NOTE a MoE: mapped from its file"));
-        assertTrue(lastArgs(), lastArgs().contains(" -ngl 99 -lm mmap --cpu-moe -np 1 --jinja "));
+        assertTrue(lastArgs(), lastArgs().contains(" -ngl 99 -lm mmap --cpu-moe --cache-ram 256 -np 1 --jinja "));
         r = start(preset(port, "moe.gguf", "-np 1 --n-cpu-moe 20", "gpu"));   // the owner placed the experts himself
         assertEquals(r.out, 0, r.code); assertFalse(lastArgs(), lastArgs().contains("--cpu-moe"));
         r = start(preset(port, "moe.gguf", "-np 1", "gpu").replace("NGL='99'", "NGL='0'"));   // on the CPU it is mapped anyway
         assertEquals(r.out, 0, r.code); assertFalse(lastArgs(), lastArgs().contains("--cpu-moe"));
         r = start(preset(port, "model.gguf", "-np 1", "gpu"));   // a dense model: nothing added
         assertFalse(lastArgs(), lastArgs().contains("-lm"));
+    }
+
+    /** llama-server's own default for the prompt cache is 8192 MiB (tools/server/README.md): never left to it on a phone */
+    @Test public void thePromptCacheHasAPhoneSizeUnlessTheOwnerSetsIt() throws Exception {
+        start(preset(port, "model.gguf", "-np 1", "gpu")); assertTrue(lastArgs(), lastArgs().contains(" --cache-ram 2048 "));
+        start(preset(port, "model.gguf", "-np 1 --cache-ram 512", "gpu")); assertTrue(lastArgs(), lastArgs().contains(" --cache-ram 512 ") && !lastArgs().contains("2048"));
+        start(preset(port, "model.gguf", "-np 1", "gpu", "embedding")); assertFalse(lastArgs(), lastArgs().contains("--cache-ram"));
+    }
+
+    @Test public void sameOnlyAsksAndChangesNothing() throws Exception {
+        start(preset(port, "model.gguf", "-np 1", "gpu")); int starts = Files.readAllLines(fake.resolve("args")).size();
+        for (String[] c : new String[][] { { "-np 1", "UP " + port }, { "-np 2", "OTHER " + port } }) {
+            Path f = home.resolve("ask.env"); Files.writeString(f, preset(port, "model.gguf", c[0], "gpu"));
+            ProcessBuilder b = new ProcessBuilder("sh", Paths.get("script/start.sh").toAbsolutePath().toString(), f.toString(), "same").redirectErrorStream(true);
+            b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_ENGINE", Paths.get("..").toAbsolutePath().normalize().toString());
+            Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8); assertTrue(p.waitFor(20, TimeUnit.SECONDS));
+            assertTrue(out, out.trim().endsWith(c[1]));
+        }
+        assertEquals("nothing was started", starts, Files.readAllLines(fake.resolve("args")).size());
+        assertTrue(http("GET", "http://127.0.0.1:" + port + "/health", null).contains("ok"));
+    }
+
+    @Test public void chatsOnDiskHaveTheirFolderAndTheOwnersSize() throws Exception {
+        Path d = home.resolve("slots"); String args = "-np 1 --slot-save-path " + d;
+        assertEquals("READY " + port + " 4096", start(preset(port, "model.gguf", args, "gpu")).last()); assertTrue(Files.isDirectory(d));
+        Files.writeString(d.resolve("cap"), "2\n"); byte[] mb = new byte[1 << 20];
+        for (int i = 0; i < 4; i++) { Path f = d.resolve("c" + i + ".bin"); Files.write(f, mb); f.toFile().setLastModified(1_700_000_000_000L + i * 60_000L); }
+        start(preset(port, "model.gguf", args + " -n 5", "gpu"));
+        assertFalse("the oldest go", Files.exists(d.resolve("c0.bin")) || Files.exists(d.resolve("c1.bin")));
+        assertTrue("the newest stay", Files.exists(d.resolve("c2.bin")) && Files.exists(d.resolve("c3.bin")));
     }
 
     @Test public void aBuildThatDoesNotKnowTheArchitectureIsSaidBeforeAnythingStarts() throws Exception {

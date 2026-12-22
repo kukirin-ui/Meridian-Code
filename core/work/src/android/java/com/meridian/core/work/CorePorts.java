@@ -29,7 +29,8 @@ public final class CorePorts {
 
     private static String engine(Context c) { return FamilyDataProvider.portData(c, "prm.engine", null); }
 
-    /** every port: {port, name, role, owner, what, keep, idle, health, paused, model, build, ctx} */
+    /** every port: {port, name, role, owner, what, keep, idle, health, model, build, ctx (as shipped)} and what is there now
+     *  (PortStarts.row): state (loaded, starting, stopped, failed), running, ctxNow, vision, tps, busy, paused, why; freeMb: the phone's free memory */
     public static String state(Context c) throws Exception {
         Residency r = Topology.residency(c);
         String eng = engine(c);
@@ -49,11 +50,16 @@ public final class CorePorts {
                 else if (l.startsWith("CTX='")) o.put("ctx", l.substring(5, l.length() - 1));
             }
             Router.Health h = WorkService.PROBE.look(port);
-            o.put("health", h == null ? "DOWN" : h.name()).put("paused", WorkService.PAUSED.contains(port));
+            boolean up = h == Router.Health.UP || h == Router.Health.BUSY;
+            meridian.engine.router.Choice.Seat seat = up && "chat".equals(j.optString("role")) ? WorkService.seat(port) : null;
+            meridian.core.work.ModelFacts.Speed sp = WorkService.SPEED;
+            o.put("health", h == null ? "DOWN" : h.name());
+            for (java.util.Map.Entry<String, Object> e : WorkService.STARTS.row(port, h, WorkService.PAUSED.contains(port), WorkService.PORT_USE.isInUse(port), seat, seat == null || sp == null || seat.model.isEmpty() ? 0 : sp.of(port, seat.model)).entrySet()) o.put(e.getKey(), e.getValue());
             if (Topology.text(c, "topology/ports/" + d + "/model.json") != null) o.put("pinned", true);
             out.put(o);
         }
-        return new JSONObject().put("ok", true).put("ports", out).toString();
+        JSONObject ph = PhoneReader.latest();
+        return new JSONObject().put("ok", true).put("ports", out).put("freeMb", ph == null ? -1 : ph.optLong("memAvail", -1024) / 1024).toString();
     }
 
     /** what runs on each port, read in Termux: {port, health, pid, ctx, anonMb, fileMb, model}; blocks up to 20 s */
@@ -71,9 +77,11 @@ public final class CorePorts {
     }
 
     /** starts one port through Core's wake job (its Fit decides first); the result lands on tlm.work.core under the id */
-    public static String start(Context c, int port) throws Exception {
+    public static String start(Context c, int port) throws Exception { return start(c, port, false); }
+    /** fresh: its preset was just changed, so a server that runs something else is replaced */
+    private static String start(Context c, int port, boolean fresh) throws Exception {
         String id = "boot-" + port + "-" + System.currentTimeMillis();
-        Intent i = new Intent(c, WorkService.class).setAction(WorkService.ACTION).putExtra("kind", "wake").putExtra("app", "core").putExtra("id", id).putExtra("job", String.valueOf(port));
+        Intent i = new Intent(c, WorkService.class).setAction(WorkService.ACTION).putExtra("kind", "wake").putExtra("app", "core").putExtra("id", id).putExtra("job", String.valueOf(port)).putExtra("on", fresh);
         if (android.os.Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
         return new JSONObject().put("ok", true).put("id", id).put("note", "Core starts " + port + " if it fits in RAM").toString();
     }
@@ -105,6 +113,26 @@ public final class CorePorts {
                     return false;
                 }
             });
+    }
+
+    /** stops a port for another engine and waits until its server is gone: "" or why not (PortStarts.mayStop: only an idle
+     *  port the owner lets sleep). Blocks. */
+    static String rest(Context c, int port) {
+        Residency r = Topology.residency(c);
+        String eng = engine(c);
+        Router.Health h = WorkService.PROBE.look(port);
+        String no = meridian.core.work.PortStarts.mayStop(port, r.keep(port, eng), r.idle(port, eng), h, WorkService.PAUSED.contains(port), WorkService.PORT_USE.isInUse(port));
+        if (!no.isEmpty()) return no;
+        String[] why = { "" };
+        boolean ok = WorkService.PORT_USE.stopIfIdle(port, WorkService.PROBE, () -> { WorkService.WakeGate g = WorkService.GATE; if (g != null) g.ended(c, port); }, () -> {
+            try {
+                String last = lastLine(sh(c, "sh " + ENG + "/stop-port/script/stop.sh\" " + port, null));
+                if (!last.equals("STOPPED " + port) && !last.equals("NONE " + port)) { why[0] = "Port " + port + " did not stop. Stop it in Core › Boot."; return false; }
+                WorkService.WakeGate g = WorkService.GATE; if (g != null) g.ended(c, port);
+                return true;
+            } catch (Exception e) { why[0] = "Port " + port + " was not stopped: " + e.getMessage(); return false; }
+        });
+        return ok ? "" : why[0].isEmpty() ? "Port " + port + " is answering now. Try again when it is done." : why[0];
     }
 
     /** stops what runs on one port (engine/stop-port: that port's server and nothing else) */
@@ -246,7 +274,7 @@ public final class CorePorts {
         boolean changed = !last.startsWith("NOTHING ");
         boolean up = WorkService.PROBE.look(port) == Router.Health.UP;
         boolean embed = changed && modelMayChange && embedding(c, port);
-        if (changed && (up || embed)) start(c, port);
+        if (changed && (up || embed)) start(c, port, true);
         String ix = embed ? reindex(c, port) : "";
         return new JSONObject().put("ok", true).put("note", last + (changed && up ? " · started again with it" : "") + ix).toString();
     }

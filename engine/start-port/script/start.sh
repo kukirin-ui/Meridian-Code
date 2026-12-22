@@ -1,5 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# engine/start-port: starts one port's private llama-server from that port's preset. Usage: sh start.sh <preset.env>
+# engine/start-port: starts one port's private llama-server from that port's preset. Usage: sh start.sh <preset.env> [same]
+# same: only asks whether exactly this preset runs now: UP <port>, or OTHER <port> (0: something else runs there, or nothing);
+# nothing is stopped or started.
 # Both source and package builds are installed at ~/.meridian/ports/PORT/bin/llama-server; source builds also carry
 # their own shared libraries at ~/.meridian/ports/PORT/lib. The Termux PATH is never a runtime fallback.
 # The preset is read, never run (sed, not "."), so a value cannot become a command.
@@ -17,7 +19,7 @@
 # BACKEND npu|gpu|cpu before READY is the backend that loaded the model.
 # Before READY (chat): BACKEND gpu|cpu, MTP 0|1 (the file has an MTP head), LORA_IDS <the server's adapter list>, and
 # LORA_ABSENT <file> for an adapter of LORA that is not on the phone (it is left out, the rest load).
-P="$1"
+P="$1"; ASK="$2"
 # the preset is checked by its own station (engine/port-preset), installed next to this one
 E="${MERIDIAN_ENGINE:-$HOME/.meridian/engine}"
 R=$(sh "$E/port-preset/script/check.sh" "$P" 2>&1 | tail -n 1); case "$R" in OK*) ;; *) echo "${R:-BADPRESET check}"; exit 4;; esac
@@ -51,10 +53,22 @@ SF=""; [ -n "$SPECT" ] && SF="--spec-type $SPECT"; case "$SPECT" in *draft-*) SF
 # what the role needs, for whatever model the owner picked: the role's own flag, and a MoE (seen in the file itself, its
 # *_exps tensors) on the GPU is mapped with its experts on the CPU, unless the owner's ARGS already places it
 RF=""; [ "$ROLE" = embedding ] && RF="--embedding"; [ "$ROLE" = rerank ] && RF="--reranking --pooling rank"
-MOE=""; if [ "$ROLE" = chat ] && [ "$NGL" != 0 ] && head -c 64000000 "$MODEL" 2>/dev/null | grep -a -q -E "ffn_(gate|up)_exps"; then
+MOEF=""; [ "$ROLE" = chat ] && head -c 64000000 "$MODEL" 2>/dev/null | grep -a -q -E "ffn_(gate|up)_exps" && MOEF=1
+MOE=""; if [ -n "$MOEF" ] && [ "$NGL" != 0 ]; then
   case " $ARGS " in *" -lm "*|*" --load-mode "*|*" --cpu-moe "*|*" --n-cpu-moe "*|*" -cmoe "*|*" -ncmoe "*|*" --no-mmap "*|*" --mlock "*) ;; *) MOE="-lm mmap --cpu-moe"; echo "NOTE a MoE: mapped from its file, experts on the CPU (-lm mmap --cpu-moe)";; esac
 fi
-X=$(set -f; echo -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $LF $SF $ARGS --host 127.0.0.1 --port "$PORT")
+# the prompt cache in RAM: llama-server keeps up to 8192 MiB of old prompts when nobody says otherwise (tools/server/README.md
+# --cache-ram, read 2026-12-22), more than a phone has beside the model, and the Fit cannot see it. A preset that names no
+# size gets the size Chat's own presets carry (engine/port-preset preset-from-page.js): 2048, a MoE 256
+CR=""; if [ "$ROLE" = chat ]; then case " $ARGS " in *" --cache-ram "*|*" -cram "*) ;; *) CR="--cache-ram 2048"; [ -n "$MOEF" ] && CR="--cache-ram 256";; esac; fi
+# chats kept on disk (--slot-save-path in ARGS): llama-server refuses a folder that is not there, so it is made first; the
+# oldest files go when together they pass the owner's size (MB in its file "cap", 2048 when it says nothing)
+SP=$(printf '%s' " $ARGS " | sed -n 's/.* --slot-save-path \(\/[^ ]*\) .*/\1/p')
+if [ -n "$SP" ] && [ "$ASK" != same ]; then
+  mkdir -p "$SP" && chmod 700 "$SP"; CAP=$(cat "$SP/cap" 2>/dev/null); case "$CAP" in ''|*[!0-9]*) CAP=2048;; esac
+  T=0; ls -1t "$SP" 2>/dev/null | grep '\.bin$' | while read -r F; do T=$((T + $(stat -c %s "$SP/$F" 2>/dev/null || echo 0) / 1024)); [ "$T" -gt $((CAP * 1024)) ] && rm -f "$SP/$F"; done
+fi
+X=$(set -f; echo -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $LF $SF $CR $ARGS --host 127.0.0.1 --port "$PORT")
 fi
 
 # A server this script starts is the child of one meridian-hold for this port. The holder is the parent.
@@ -126,6 +140,7 @@ for p in $(pgrep -x 'llama-server|litert-server'); do
   C=$({ tr "\0" " " < "$PROC/$p/cmdline"; } 2>/dev/null) || continue
   case "$C" in *"--port $PORT "*) OLD="$OLD $p"; case "$C" in *" $X "*) curl -s -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"' && { echo "UP $PORT"; exit 0; };; esac;; esac
 done
+[ "$ASK" = same ] && { echo "OTHER $PORT"; exit 0; }
 ask_holder
 rc=$?
 if [ "$rc" -ne 0 ] && [ -n "$OLD" ]; then signal_old $OLD; fi
@@ -133,7 +148,8 @@ if [ "$rc" -ne 0 ] && [ -n "$OLD" ]; then signal_old $OLD; fi
 cat > "$D/meridian-hold" << 'MERIDIAN_HOLD'
 #!/bin/sh
 # Parent of one port's server. Arguments: port dir log command...
-# Stop only by stop.req, or by TERM to this process. Both are delivered to the child this process forked.
+# Stop by stop.req, by TERM to this process, or by the port's own idle minutes. All are delivered to the child this
+# process forked.
 # The child's pid cannot be reused until wait (wait(2)). kill is this shell's builtin, not a PATH kill:
 # the pid is our unreaped child, and a negative pid is its process group (kill(2)).
 PORT=$1; D=$2; L=$3; shift 3
@@ -147,11 +163,29 @@ setsid nohup "$@" > "$L" 2>&1 < /dev/null &
 child=$!
 case "$child" in ''|*[!0-9]*) rm -f "$D/hold.pid"; exit 1;; esac
 printf '%s\n' "$child" > "$D/server.pid"
+# The child's state letter in ST, read by the shell itself: this runs for as long as the server does, so it starts no process.
 state() {
   # This child's proc entry, not MERIDIAN_PROC. The child is one this process forked.
   # A test that points MERIDIAN_PROC at a stand-in must not make the parent lose that child.
-  [ -r "/proc/$child/stat" ] || { echo missing; return; }
-  sed 's/.*) //' "/proc/$child/stat" 2>/dev/null | awk '{ print $1; exit }'
+  ST=missing; line=""
+  { read -r line < "/proc/$child/stat"; } 2>/dev/null || return
+  line=${line##*) }; ST=${line%% *}
+}
+gone() { state; case "$ST" in Z|X|missing|"") return 0;; esac; return 1; }
+# Idle minutes (engine/residency-manager): the port's file "idle" says after how many minutes without work this server stops
+# (0 or no file: never; read every minute, so a change counts at once). Work is read from the server itself: /slots says
+# whether a slot works now, and which task it did last (id_task, a new number for every request). llama-server no longer
+# writes its requests to the log (tools/server/server-http.cpp, 2026: the request logger is switched off), so the log says
+# nothing about use. A server whose /slots does not answer is never put to sleep: nobody can tell that it is idle.
+looked=0; quiet=0; seen=""
+idle() {
+  looked=$((looked+1)); [ "$looked" -ge "${MERIDIAN_WATCH_S:-60}" ] || return 1
+  looked=0; min=""; { read -r min < "$D/idle"; } 2>/dev/null
+  case "$min" in ''|0|*[!0-9]*) quiet=0; seen=""; return 1;; esac
+  now=$(curl -s -m 2 "http://127.0.0.1:$PORT/slots" 2>/dev/null | grep -oE '"(id_task|is_processing)": *[-a-z0-9]+' | tr -d '\n ')
+  case "$now" in *'"is_processing":true'*|'') quiet=0; seen=""; return 1;; esac
+  [ "$now" = "$seen" ] || { seen=$now; quiet=0; return 1; }
+  quiet=$((quiet+1)); [ "$quiet" -ge "$min" ]
 }
 leave() {
   cur=$(cat "$D/hold.pid" 2>/dev/null || true)
@@ -165,20 +199,19 @@ end_child() {
   kill -TERM "$child" 2>/dev/null
   i=0
   while [ "$i" -lt 50 ]; do
-    case "$(state)" in Z|missing|"") break;; esac
+    gone && break
     sleep 0.2
     i=$((i+1))
   done
-  case "$(state)" in Z|missing|"") ;; *) kill -KILL -"$child" 2>/dev/null; kill -KILL "$child" 2>/dev/null;; esac
+  gone || { kill -KILL -"$child" 2>/dev/null; kill -KILL "$child" 2>/dev/null; }
   wait "$child" 2>/dev/null
 }
 if [ -f "$D/stop.req" ] || [ "$req" = 1 ]; then end_child; leave; exit 0; fi
 while :; do
   if [ "$req" = 1 ] || [ -f "$D/stop.req" ]; then end_child; leave; exit 0; fi
-  case "$(state)" in
-    Z|missing|"") wait "$child" 2>/dev/null; leave; exit 0;;
-  esac
-  sleep 0.2
+  gone && { wait "$child" 2>/dev/null; leave; exit 0; }
+  idle && { echo "$(date "+%F %T") port $PORT slept after $min idle minutes" >> "$D/sleep.log"; end_child; leave; exit 0; }
+  sleep 1
 done
 MERIDIAN_HOLD
 TS=""; [ -n "$CORES" ] && command -v taskset >/dev/null 2>&1 && TS="taskset -c $CORES"

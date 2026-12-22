@@ -64,8 +64,11 @@ public final class PortFit {
         q.run.ctk = flag(args, "-ctk", "--cache-type-k", "f16");
         String spec = p.get("SPEC").toLowerCase(Locale.ROOT);
         q.run.spec = spec.equals("auto") || spec.equals("mtp") || spec.equals("ngram") ? spec : "off";
-        q.run.mmapOff = args.contains(" --no-mmap ");
-        q.run.mlockOn = args.contains(" --mlock ");
+        /* how the file is loaded: one flag now, -lm none | mmap | mlock | mmap+mlock (llama.cpp common/arg.cpp; --no-mmap and
+           --mlock are gone there). none and mlock read the whole file into memory, both mlock kinds keep it there */
+        String lm = flag(args, "-lm", "--load-mode", "");
+        q.run.mmapOff = args.contains(" --no-mmap ") || lm.equals("none") || lm.equals("mlock");
+        q.run.mlockOn = args.contains(" --mlock ") || lm.contains("mlock");
         double ngl; try { ngl = Double.parseDouble(p.get("NGL")); } catch (NumberFormatException e) { ngl = 0; }
         double layers = meta == null ? 0 : meta.layers;
         q.gpuShare = ngl <= 0 ? 0 : layers <= 0 || ngl >= layers ? 1 : ngl / layers;

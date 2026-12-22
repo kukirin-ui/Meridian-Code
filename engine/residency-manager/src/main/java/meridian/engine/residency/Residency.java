@@ -97,11 +97,22 @@ public final class Residency {
      * whose last line follows.
      * MERIDIAN_MEMINFO (tests) reads another meminfo; MERIDIAN_ENGINE where the engine stations are installed.
      */
-    public String wakeScript(int port, String engineJson, Fit.Result fit) {
+    public String wakeScript(int port, String engineJson, Fit.Result fit) { return wakeScript(port, engineJson, fit, false); }
+
+    /**
+     * The same; fresh: the owner chose what this port runs (another model, a changed setting), so a server that answers but
+     * runs something else is replaced. Without it a server that answers is left alone, whatever it runs: a job that only
+     * wants the port awake never stops a model that works. The old server's memory comes back before it is measured: when
+     * the new run does not fit beside it, it is stopped first (engine/stop-port), then the others.
+     */
+    public String wakeScript(int port, String engineJson, Fit.Result fit, boolean fresh) {
         StringBuilder stop = new StringBuilder();
         for (Table.Server s : table.servers) if (s.port != port && "demand".equals(keep(s.port, engineJson))) stop.append(stop.length() > 0 ? " " : "").append(s.port);
         String head = "P=\"$HOME/.meridian/ports/" + port + "/preset.env\"; E=\"${MERIDIAN_ENGINE:-$HOME/.meridian/engine}\"; MI=${MERIDIAN_MEMINFO:-/proc/meminfo}\n"
-            + "curl -s -m 2 http://127.0.0.1:" + port + "/health 2>/dev/null | grep -q ok && { echo READY; echo UP; exit 0; }\n"
+            + "{ echo " + idle(port, engineJson) + " > \"$HOME/.meridian/ports/" + port + "/idle\"; } 2>/dev/null\n"   // the port's own keeper reads it (engine/start-port, meridian-hold)
+            + "curl -s -m 2 http://127.0.0.1:" + port + "/health 2>/dev/null | grep -q ok && { "
+            + (fresh ? "S=$(sh \"$E/start-port/script/start.sh\" \"$P\" same | tail -n 1); case \"$S\" in UP*) echo READY; echo UP; exit 0;; OTHER*) ;; *) echo \"$S\"; exit 0;; esac; }\n"
+                     : "echo READY; echo UP; exit 0; }\n")
             + "[ -f \"$P\" ] || { echo NOWAKE; exit 0; }\n"
             + "[ -f \"$HOME/.meridian/fit.off\" ] && { echo FITOFF; sh \"$E/start-port/script/start.sh\" \"$P\"; exit 0; }\n";
         if (fit == null || fit.needMb < 0) return head + "echo \"UNKNOWN " + (fit == null ? "NO_FIT_ASKED" : fit.reason) + "\"\n";
@@ -109,6 +120,7 @@ public final class Residency {
             + "NEED=" + fit.needMb + "; MARGIN=" + fit.marginMb + "; CAP=" + fit.capMb + "; TIGHT=" + (fit.allowTight ? 1 : 0) + "\n"
             + "free_mb() { awk '/^MemAvailable:/ {print int($2 / 1024)}' \"$MI\"; }\n"
             + "FREE=$(free_mb); D=$(sh \"$E/fit/script/decide.sh\" \"$NEED\" \"$MARGIN\" \"$CAP\" \"${FREE:--1}\")\n"
+            + (fresh ? "[ \"$D\" = FIT ] || case \"$(sh \"$E/stop-port/script/stop.sh\" " + port + ")\" in STOPPED*) sleep 2; FREE=$(free_mb); D=$(sh \"$E/fit/script/decide.sh\" \"$NEED\" \"$MARGIN\" \"$CAP\" \"${FREE:--1}\");; esac\n" : "")
             + "if [ \"$D\" != FIT ]; then\n"
             + "  for P2 in " + (stop.length() > 0 ? stop : "none") + "; do [ \"$P2\" = none ] && continue; for p in $(pgrep -x 'llama-server|litert-server'); do tr \"\\0\" \" \" < /proc/$p/cmdline | grep -q -- \"--port $P2 \" && { kill $p; echo \"STOPPED $P2\"; }; done; done\n"
             + "  sleep 3; FREE=$(free_mb); D=$(sh \"$E/fit/script/decide.sh\" \"$NEED\" \"$MARGIN\" \"$CAP\" \"${FREE:--1}\")\n"

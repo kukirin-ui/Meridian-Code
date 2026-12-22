@@ -1,7 +1,7 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
-/* 3.0.00 chats kept on disk (--slot-save-path): the chat in the server's slot is saved to a file before the server stops
-   (the start script, slotSaveBeforeKill), and the first answer after a restart restores it, so a long chat is not read again
+/* 3.0.00 chats kept on disk (--slot-save-path): the chat in the server's slot is saved to a file before the server is
+   replaced (engine/start-port slotKeep), and the first answer after a restart restores it, so a long chat is not read again
    from the start. One file per model file and chat; llama-server drops a cache that does not fit the model. */
 function slotFile(m, chatId) { return String((m && m.file) || "").replace(/^.*\//, "").replace(/\.gguf$/i, "").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 80) + "__" + String(chatId || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) + ".bin"; }
 function slotCall(lm, action, chatId) {

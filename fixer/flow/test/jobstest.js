@@ -9,7 +9,7 @@ globalThis.localStorage = { getItem: function (k) { return k in store ? store[k]
 globalThis.MeridianDiag = {};
 globalThis.MeridianWork = { available: function () { return "1"; }, start: function () { return "ok"; }, cancel: function () {} };
 globalThis.MeridianData = { available: function () { return "1"; } };
-globalThis.MeridianPage = { need: function () { return null; } };
+globalThis.MeridianPage = { need: function () { return null; }, provide: function () { } };
 globalThis.MeridianBus = { read: function (k) { return k === "prm.engine" ? { data: {
   name: "llama", url: "http://127.0.0.1:8080", ctx: 8192,
   helper: { name: "help", url: "http://127.0.0.1:8081", ctx: 8192 },
@@ -23,9 +23,10 @@ globalThis.MeridianJobs = { run: function (kind, req, o) {
   if (mode === "retry" && calls.filter(function (c) { return c.kind === "http"; }).length === 1) return Promise.resolve({ ok: false, text: "", code: 0, err: "Meridian Core did not take the request.", ms: 0 });
   if (kind === "wake") {
     if (mode === "starting") return Promise.resolve({ ok: false, text: "", code: 0, err: "No answer in 240 s.", ms: 240000 });
-    if (mode === "nomem") return Promise.resolve({ ok: false, text: "NOMEM 800 12", code: 1, err: "exit 1", ms: 10 });
+    if (mode === "nomem") return Promise.resolve({ ok: true, text: "NOFIT 800 12", code: 0, err: "", ms: 10, route: { port: 8080, why: "Port 8080 was not started: its model needs about 800 MB and 12 MB are free." } });
     return Promise.resolve({ ok: true, text: "READY\nUP\n", code: 0, err: "", ms: 10 });
   }
+  if (kind === "ports") return Promise.resolve({ ok: true, text: JSON.stringify({ ok: true, ports: [8080, 8081, 8082].map(function (p) { return { port: p, state: "loaded", running: "m" }; }) }), code: 0, err: "" });
   if (mode === "think") return Promise.resolve({ ok: true, text: JSON.stringify({ choices: [{ message: { content: "", reasoning_content: "hmm" } }] }), code: 200, err: "", ms: 4 });
   if (mode === "down") return Promise.resolve({ ok: false, text: "", code: 0, err: "no-model: seat down", ms: 3 });
   if (mode === "late") return Promise.resolve({ ok: false, text: "", code: 0, err: "No answer in 30 s.", ms: 30000 });
@@ -33,6 +34,10 @@ globalThis.MeridianJobs = { run: function (kind, req, o) {
   if (mode === "http") return Promise.resolve({ ok: false, text: "{\"error\":\"bad\"}", code: 400, err: "HTTP 400", ms: 2 });
   return Promise.resolve({ ok: true, text: JSON.stringify({ choices: [{ message: { content: "CAUSE: ok" } }] }), code: 200, err: "", ms: 5 });
 } };
+/* the real way in: models.serve (engine/router) over run.job */
+const K = require(path.join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
+require(K.web("meridian-page.js")); require(K.web("meridian-router.js"));
+MeridianEngines.answer("run", "job", function (q) { return MeridianJobs.run(q.kind, q.req, {}); });
 require(path.join(__dirname, "..", "web", "meridian-diag-fix.js"));
 const D = globalThis.MeridianDiag;
 let fails = 0;
@@ -83,7 +88,7 @@ function ask(m) { mode = m; calls.length = 0; return D.fix.ask({ system: "sys", 
 
   mode = "nomem";
   line = await D.fix.line("judge");
-  ok(line.ok === false && /not enough memory/.test(line.why) && /800 MB/.test(line.why), "NOMEM stays the memory reason", line.why);
+  ok(line.ok === false && /needs about 800 MB and 12 MB are free/.test(line.why), "too little memory: Core's own sentence is the reason", line.why);
 
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);

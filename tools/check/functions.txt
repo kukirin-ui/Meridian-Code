@@ -3,6 +3,8 @@ ask knowledge.find
 ask knowledge.outcome
 ask models.choose
 ask models.outcome
+ask models.serve
+ask models.state
 ask run.code
 ask run.job
 bridge AssetOrigin.alive

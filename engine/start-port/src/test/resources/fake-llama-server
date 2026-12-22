@@ -8,7 +8,7 @@
 #   badlora  exits when --lora is given
 #   needfa   exits with "requires flash_attn" when -ctk is given without -fa on
 #   noembed  answers /v1/embeddings with an error (a model that gives no vectors)
-#   loading  /health answers 503 "Loading model"; busy: /slots says is_processing true
+#   loading  /health answers 503 "Loading model"; busy: /slots says is_processing true; noslots: /slots answers 501
 #   (POST /completion answers with llama-server's timings: 409.6 t/s reading, 31.22 writing)
 #   badrank  answers /v1/rerank with near-zero scores in the wrong order (a reranker GGUF without its rank head)
 # Otherwise it serves /health, /props, /lora-adapters and /slots on --port until it is stopped.
@@ -32,6 +32,7 @@ if has("badlora") and "--lora" in args: print("failed to load adapter"); sys.exi
 if has("needfa") and "-ctk" in args and not ("-fa" in args and arg("-fa") == "on"): print("V cache quantization requires flash_attn"); sys.exit(1)
 ctx = int(arg("-c", "4096")); loras = (arg("--lora", "") or "").split(",") if "--lora" in args else []
 print("ggml_vulkan: 0 = Fake GPU | matrix cores: none"); sys.stdout.flush()
+asked = [0]
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, o):   # compact JSON, as llama-server answers
@@ -42,10 +43,12 @@ class H(http.server.BaseHTTPRequestHandler):
             self.send({"status": "ok"})
         elif self.path == "/props": self.send({"default_generation_settings": {"n_ctx": ctx}})
         elif self.path == "/lora-adapters": self.send([{"id": i, "path": p, "scale": 0} for i, p in enumerate(loras)])
-        elif self.path == "/slots": self.send([{"id": 0, "is_processing": has("busy")}])
+        elif self.path == "/slots":   # as server_slot::to_json: id_task (the last request's number) once there was one
+            if has("noslots"): self.send_response(501); self.end_headers(); return
+            self.send([dict({"id": 0, "n_ctx": ctx, "is_processing": has("busy")}, **({"id_task": asked[0]} if asked[0] else {}))])
         else: self.send_response(404); self.end_headers()
     def do_POST(self):
-        n = int(self.headers.get("Content-Length", "0")); self.rfile.read(n); print("POST " + self.path); sys.stdout.flush()
+        n = int(self.headers.get("Content-Length", "0")); self.rfile.read(n); asked[0] += 7   # no line in the log, as llama-server since its request logger was switched off
         if self.path == "/v1/embeddings":
             if has("noembed"): self.send_response(501); self.end_headers(); return
             self.send({"data": [{"embedding": [0.1, 0.2, 0.3], "index": 0}]})

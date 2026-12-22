@@ -51,5 +51,6 @@ places are to call it. What the old meshScript did that this did not, taken over
 - the report lines before READY: BACKEND, MTP (the file's MTP head).
 Not taken over, on purpose: dropping a refused flag and starting again without it (the old start tried up to five
 fallbacks). A refused flag is BADFLAG: the preset says what runs, and a bench or a proven card always describes what
-really ran. Still to take over: saving the main port's KV slot before it is replaced (slotSaveBeforeKill), speculative
-decoding (draft model, MTP, n-gram) and the old llamaEnv (per-port environment beyond the port's env file).
+really ran. Chats on disk came back on 2026-12-22: the page saves the main port's slot before it loads another model
+(slotKeep), --slot-save-path is in the preset, and start.sh makes the folder and keeps it to the owner's size. Still to
+take over: a draft model for speculative decoding (MTP and n-gram are SPEC) and the old llamaEnv (per-port environment beyond the port's env file).

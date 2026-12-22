@@ -36,7 +36,7 @@
     },
     {
      "name": "Model ports",
-     "what": "Starts and stops each model server from its own preset; some stay on, others start when a job needs them, and an idle one sleeps.",
+     "what": "Starts and stops each model server from its own preset; some stay on, others start when a job needs them, and an idle one sleeps after the minutes you set. Every engine sees which model runs on each port and why one did not start, in one plain sentence.",
      "stations": [
       "engine/start-port",
       "engine/stop-port",

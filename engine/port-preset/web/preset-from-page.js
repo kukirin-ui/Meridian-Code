@@ -14,6 +14,8 @@
       var moe = !!(m && m.meta && Number(m.meta.experts) > 1), moeAuto = !(tu.adv && tu.adv.moe === "off") && !advOk(tu, "ncmoe");
       args.push("--cache-ram " + (advOk(tu, "cram") ? tu.adv.cram : moe ? "256" : "2048"));
       if (moe && moeAuto && ngl !== 0) args.push("--cpu-moe");
+      /* Chats on disk: the server takes a folder for them (tools/server/README.md --slot-save-path); start.sh makes it */
+      if (port === MAIN_PORT && slotsOn(tu)) args.push("--slot-save-path " + SLOT_DIR);
     } else {
       args.push("-np 1");
       if (/^\d+$/.test(String(tu.b))) args.push("-b " + tu.b);

@@ -32,5 +32,9 @@ What this station must always and never do, and what checks each rule.
 12. Connected, Core starts every port (its Fit first); standalone, Chat starts only its own 8080 itself, with the same
   start.sh and preset through its own Termux link, and says that no memory check ran; any other port says it needs Core.  
   Checked by: node tools/check/test_pages.js (Start: without Meridian Core Chat starts its own 8080 itself)
+14. A chat port never runs with llama-server's own 8192 MiB prompt cache: 2048 MiB, a MoE 256, unless ARGS names a size  
+   Checked by: StartPortTest.thePromptCacheHasAPhoneSizeUnlessTheOwnerSetsIt
+15. start.sh PRESET same only says whether exactly this preset runs (UP or OTHER); it stops and starts nothing  
+   Checked by: StartPortTest.sameOnlyAsksAndChangesNothing
 13. A server this script starts is the child of meridian-hold for that port. Stop writes stop.req; the parent signals the child, and it has not waited, so the pid cannot have been reused. A server with no holder is still stopped by its command line, and the check-to-signal window remains.
    Checked by: killtest.js (owned command line changes, no PATH kill; residual with no holder, TERM still delivered; a real stand-in is stopped only through the parent)

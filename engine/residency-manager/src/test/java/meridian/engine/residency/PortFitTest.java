@@ -70,6 +70,9 @@ public class PortFitTest {
     @Test public void theRunStartShMakes() {
         assertFalse("ARGS says how to load it", PortFit.request(facts("--no-mmap", "99", ""), 6000, null).cpuMoe);
         assertTrue(PortFit.request(facts("--no-mmap", "99", ""), 6000, null).run.mmapOff);
+        for (String lm : new String[] { "none", "mlock" }) assertTrue(lm, PortFit.request(facts("-lm " + lm, "99", ""), 6000, null).run.mmapOff);
+        assertFalse(PortFit.request(facts("-lm mmap+mlock", "99", ""), 6000, null).run.mmapOff);
+        assertTrue(PortFit.request(facts("-lm mmap+mlock", "99", ""), 6000, null).run.mlockOn);
         assertFalse("on the CPU only, no --cpu-moe", PortFit.request(facts("", "0", ""), 6000, null).cpuMoe);
         assertEquals(0, PortFit.request(facts("", "0", ""), 6000, null).gpuShare, 0);
         assertEquals(0.5, PortFit.request(facts("", "24", ""), 6000, null).gpuShare, 0);

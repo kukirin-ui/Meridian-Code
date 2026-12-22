@@ -197,6 +197,7 @@ function draftFlags(tu) {
 /* memory: the prompt cache in RAM (--cache-ram, a phone-sized 2048 MiB unless the owner sets it), chats kept on disk
    (--slot-save-path, oldest dropped past the disk cap), and MoE experts left in mapped memory that can stream from storage
    (--cpu-moe) when a MoE model runs on the GPU and no expert placement was set by hand */
+const SLOT_DIR = "/data/data/com.termux/files/home/.meridian/slots";
 function slotsOn(tu) { return !(tu && tu.adv && tu.adv.slots === "off"); }
 /* 3.0.00 llama.cpp replaced --mlock and --no-mmap with -lm/--load-mode (auto, none, mmap, mlock, mmap+mlock; common/arg.cpp,
    MIT). now: the new flag; old: the same choice for a build from before the rename (the start script swaps it in). */

@@ -14,8 +14,12 @@ src/main/java/meridian/engine/residency/:
   type, speculative decoding, the GPU's share from NGL, --no-mmap, --mlock, and the --cpu-moe start.sh adds to a MoE).
 - Wake.java: the old WorkService.wakeWait as plain steps: claim(port) starts a port once; step() is one look while
   waiting (STARTED, NEVER after 45 s unseen, TOO_LONG after 240 s, CANCELLED).
-- Sleep.java and src/main/resources/.../idle-watch.sh: the old Chat idle watcher, word for word but its header line;
-  writeAll() writes it and every server's idle minutes, launch() is the line a start ends with.
+- Idle sleep: wakeScript writes the port's idle minutes to ~/.meridian/ports/PORT/idle; the port's keeper (engine/start-port,
+  meridian-hold) reads them and stops a server that did nothing for that long. What counts as work is the server's own
+  /slots (a slot at work, or a new id_task). Until 2026-12-22 a separate watcher (Sleep.java, idle-watch.sh) counted
+  "POST /" lines in the log; no start launched it any more, and llama-server no longer logs its requests.
+- wakeScript(..., fresh): the owner changed the port's preset, so a server that answers with something else is replaced;
+  without fresh a server that answers is left alone. Chat's load and Core › Boot's change use fresh.
 
 Changes from the old code, each on purpose:
 1. Chat had its own copy of the idle rule (an idle of 999 became 720 there, while Core fell back to the table). Now one

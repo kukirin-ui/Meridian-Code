@@ -26,7 +26,8 @@
         return J.run("termux", { script: writePreset(port, preset) + "echo WROTE" }, { timeoutMs: 60000 });
       }).then(function (w) {
         if (!/WROTE/.test(String(w.text || ""))) return lines({ ok: false, out: "", err: w.err || "Core did not write the preset" });
-        return J.run("wake", { job: String(port) }, { timeoutMs: (maxSec || 900) * 1000 }).then(function (r) { return lines({ ok: r.ok, out: r.text, err: r.err }); });
+        return J.run("wake", { job: String(port), on: true },   /* on: with this preset, also when another model answers there */
+          { timeoutMs: (maxSec || 900) * 1000 }).then(function (r) { return lines({ ok: r.ok, out: r.text, err: r.err }); });
       }, function (e) { return lines({ ok: false, out: "", err: String(e.message || e) }); });
     }
     if (port === STANDALONE_PORT && typeof W.termuxRun === "function" && W.MeridianEngineSetup) {
