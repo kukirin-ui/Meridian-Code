@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["javacompat", "learning", "retrieval", "meridian_jni", "wire", "scan", "edit"]
+members = ["javacompat", "learning", "retrieval", "meridian_jni", "wire", "scan", "edit", "mcp"]
 
 [workspace.package]
 edition = "2021"

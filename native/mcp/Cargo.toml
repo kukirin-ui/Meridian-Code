@@ -1,0 +1,19 @@
+[package]
+name = "mcp"
+version = "1.0.0"
+description = "Protocol-only MCP client engine (2026-07-28 Streamable HTTP, JSON-RPC 2.0, SSE, tool sanitization, JSON Schema validation)"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+name = "mcp"
+path = "src/lib.rs"
+
+[[bin]]
+name = "meridian-mcp"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = { workspace = true }
