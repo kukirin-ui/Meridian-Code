@@ -50,7 +50,7 @@
 
    Models: the router's agent job (8080, the main model, first; else 8081) plans and edits; judge (8082) reviews. Core is
    asked through meridian-jobs.js, the family's one way. A turn may answer up to what the model's context leaves, at most
-   the family ceiling (MeridianJobs.ANSWER, 65536 tokens); the conversation is kept to about 60 % of that context.
+   the family ceiling (MeridianEngines.ANSWER, 65536 tokens); the conversation is kept to about 60 % of that context.
    A run that passed the project's own check after a change is saved as a proven card (MeridianLearn), and every run's
    outcome goes to Core (knowledge.outcome): the same two paths Media and the Fixer use. Files are touched only by
    coder.py in Termux, only inside the project folder.
@@ -1482,27 +1482,22 @@ if __name__ == "__main__":
           return { out: r.out.replace(/\n?exit -?\d+\s*$/, ""), code: r.code };
         });
       },
-      /* a model job through Core (meridian-jobs.js, the family's one way); the answer's words without any thinking */
+      /* a model job through Core (run.model): the answer's words without any thinking; the owner's Stop ends it there too */
       ask: function (job, body, opts) {
-        var J = W.MeridianJobs;
-        if (!J || typeof J.model !== "function") return Promise.resolve({ ok: false, why: "meridian-jobs.js is not in this page" });
-        if (!J.available()) return Promise.resolve({ ok: false, why: "Meridian Core is needed (install or open Core)" });
-        var id = "", o = opts || {};
-        var t = o.cancel ? W.MeridianClock.every(1, function () { if (o.cancel.now() && id) { J.cancel(id); t.stop(); } }, { name: "coder.cancel" }) : 0;
-        return J.model(job, "/v1/chat/completions", body, { prefix: "cd", timeoutMs: o.timeoutMs, onStart: function (x) { id = x; } }).then(function (r) {
-          if (t && t.stop) t.stop();
+        var o = opts || {}, ac = new AbortController(), t = o.cancel ? W.MeridianClock.every(1, function () { if (o.cancel.now()) ac.abort(); }, { name: "coder.cancel" }) : null;
+        return W.MeridianEngines.model(job, body, (o.timeoutMs || 900000) / 1000, { from: "coder", prefix: "cd", signal: ac.signal }).then(function (r) {
+          if (t) t.stop();
           if (!r.ok) return { ok: false, why: r.err || "the model did not answer", code: r.code, route: r.route };
-          var w = J.words(r.text);
-          return w ? { ok: true, text: w, route: r.route, ms: r.ms } : { ok: false, why: "the model sent an empty answer", route: r.route };
+          return r.words ? { ok: true, text: r.words, route: r.route, ms: r.ms } : { ok: false, why: "the model sent an empty answer", route: r.route };
         });
       },
       /* the context of the model the agent job starts on (Chat's engine record: the main seat), at most the family ceiling */
       ctx: function () {
-        var cap = (W.MeridianJobs && W.MeridianJobs.ANSWER) || 65536;
+        var cap = W.MeridianEngines.ANSWER;
         try { var e = W.MeridianBus && W.MeridianBus.read("prm.engine"), n = e && e.data && Number(e.data.ctx); if (n > 0) return Math.min(n, cap); } catch (x) { }
         return 8192;
       },
-      answer: function (n) { return W.MeridianJobs && W.MeridianJobs.cap ? W.MeridianJobs.cap(n) : Math.min(Number(n) || 65536, 65536); },
+      answer: W.MeridianEngines.cap,
       rank: function (fl, pa, total) { return W.MeridianStruct && W.MeridianStruct.ochiai ? W.MeridianStruct.ochiai(fl, pa, total) : null; },
       /* the library's cards, the learned ones and the Career Library's competencies: the Knowledge engine finds and sizes them
          -> { text, used }: the ids are exactly what the text holds (a plain text is taken too: the bench has no library) */

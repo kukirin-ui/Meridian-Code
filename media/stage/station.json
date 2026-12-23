@@ -12,8 +12,7 @@
   "kernel/page",
   "diagram",
   "render",
-  "score-card",
-  "phone/termux-jobs"
+  "score-card"
  ],
  "runs": "on-demand",
  "every_min": 0,

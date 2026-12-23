@@ -128,8 +128,7 @@
     return where + (r.ok ? "Answered in " + Math.round((r.ms || 0) / 100) / 10 + " s." : String(r.err || "No answer."));
   }
   function model(job, path, body, o) { return http({ job: job, path: path, body: body }, o); }
-  var ANSWER = 65536;
-  function cap(n) { n = Math.floor(Number(n) || 0); return n < 1 || n > ANSWER ? ANSWER : n; }
+  var ANSWER = W.MeridianEngines ? W.MeridianEngines.ANSWER : 65536, cap = W.MeridianEngines ? W.MeridianEngines.cap : function (n) { return Math.min(Number(n) || ANSWER, ANSWER); };   /* the kernel's (node tools load this file alone) */
   function words(raw) {
     var t = String(raw == null ? "" : raw);
     try { var j = JSON.parse(t), m = (((j.choices || [])[0] || {}).message) || {}; t = String(m.content != null ? m.content : j.content != null ? j.content : t); } catch (e) { }
@@ -223,7 +222,15 @@
   if (W.MeridianEngines) W.MeridianEngines.answer("run", "job", function (q, ctx) {
     var id = "";
     if (ctx.signal) ctx.signal.addEventListener("abort", function () { if (id) cancel(id); });
-    return run(String(q.kind || ""), q.req || {}, { timeoutMs: Math.max(1, ctx.left() - 0.3) * 1000, prefix: ctx.from, steps: false, onStart: function (x) { id = x; } });
+    return W.MeridianJobs.run(String(q.kind || ""), q.req || {}, { timeoutMs: Math.max(1, ctx.left() - 0.3) * 1000, prefix: ctx.from, steps: false, onProgress: q.onProgress, onStart: function (x) { id = x; } });
+  });
+  /* run.model: an engine's way to a model. The page's run shows it as one of its steps, unless steps is false */
+  if (W.MeridianEngines) W.MeridianEngines.answer("run", "model", function (q, ctx) {
+    var J = W.MeridianJobs, id = "";
+    if (!q.job) throw new Error("a model request names its job");
+    if (ctx.signal) ctx.signal.addEventListener("abort", function () { if (id) J.cancel(id); });
+    return J.model(String(q.job), q.path || "/v1/chat/completions", q.body, { timeoutMs: Math.max(1, ctx.left() - 0.3) * 1000, prefix: q.prefix || ctx.from, steps: q.steps, pick: q.pick, onEnd: q.onEnd, onProgress: q.onProgress,
+      onStart: function (x) { id = x; if (q.onStart) q.onStart(x); } }).then(function (r) { return Object.assign({}, r, { words: r.ok ? J.words(r.text) : "" }); });
   });
 
   W.MeridianJobs = { available: available, app: app, http: http, run: run, wait: wait, model: model, cancel: cancel, ANSWER: ANSWER, cap: cap, words: words, prep: prep, out: out, quiet: quiet, channel: channel, script: script, heed: heed };

@@ -364,10 +364,8 @@
   function pack(v) { var b = ""; for (var i = 0; i < v.length; i++) b += String.fromCharCode((Math.max(-127, Math.min(127, Math.round(v[i] * 127))) + 256) & 255); return W.btoa(b); }
   function unpack(s) { var b = W.atob(s), o = new Float32Array(b.length); for (var i = 0; i < b.length; i++) { var x = b.charCodeAt(i); o[i] = (x > 127 ? x - 256 : x) / 127; } return o; }
   function embed(texts) {
-    var J = W.MeridianJobs;
-    if (!J || !J.available || !J.available()) return Promise.resolve(null);
-    return J.model("embed", "/v1/embeddings", { input: texts }, { timeoutMs: 60000, prefix: "rt", steps: false }).then(function (r) {
-      if (!r || !r.ok) return null;
+    return W.MeridianEngines.model("embed", { input: texts }, 60, { from: "aurora", path: "/v1/embeddings", prefix: "rt", steps: false }).then(function (r) {
+      if (!r.ok) return null;
       try { var d = JSON.parse(r.text).data; return Array.isArray(d) && d.length === texts.length ? d.map(function (x) { return norm(x.embedding); }) : null; } catch (e) { return null; }
     });
   }
@@ -431,12 +429,10 @@
   }
   /* ---- 4: the model, only for what meaning cannot tell, held to the route names */
   function askModel(text) {
-    var J = W.MeridianJobs;
-    if (!J || !J.available || !J.available()) return Promise.resolve(null);
     var ids = Object.keys(ROUTES), sys = "Pick the one place this request belongs. Reply with one word only:\n" + ids.map(function (r) { return r + ": " + ROUTES[r].what; }).join("\n");
-    return J.model("agent", "/v1/chat/completions", { messages: [{ role: "system", content: sys }, { role: "user", content: String(text).slice(0, 2000) }], temperature: 0, max_tokens: 8,
-      grammar: "root ::= " + ids.map(function (r) { return '"' + r + '"'; }).join(" | ") }, { timeoutMs: 60000, prefix: "rt", steps: false }).then(function (r) {
-      var w = r && r.ok && J.words ? String(J.words(r.text) || "").trim().toLowerCase() : "";
+    return W.MeridianEngines.model("agent", { messages: [{ role: "system", content: sys }, { role: "user", content: String(text).slice(0, 2000) }], temperature: 0, max_tokens: 8,
+      grammar: "root ::= " + ids.map(function (r) { return '"' + r + '"'; }).join(" | ") }, 60, { from: "aurora", prefix: "rt", steps: false }).then(function (r) {
+      var w = r.words.trim().toLowerCase();
       return ROUTES[w] ? w : null;
     });
   }

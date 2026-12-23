@@ -303,11 +303,10 @@
     var why = check(p, text); return why ? { refused: why } : { plan: p };
   }
   function byModel(text) {
-    var Jb = W.MeridianJobs;
-    if (!Jb || !Jb.available || !Jb.available() || !offered(text).length) return Promise.resolve({ refused: "no model can plan it here" });
-    return Jb.model("agent", "/v1/chat/completions", { messages: [{ role: "system", content: prompt(text) }, { role: "user", content: String(text).slice(0, 2000) }], temperature: 0, max_tokens: 700,
-      chat_template_kwargs: { enable_thinking: false }, grammar: grammar(text) }, { timeoutMs: 60000, prefix: "plan", steps: false }).then(function (r) {
-      return r && r.ok ? read(Jb.words ? Jb.words(r.text) : r.text, text) : { refused: "no model answered" + (r && r.err ? ": " + stop1(r.err) : "") };
+    if (!offered(text).length) return Promise.resolve({ refused: "no model can plan it here" });
+    return W.MeridianEngines.model("agent", { messages: [{ role: "system", content: prompt(text) }, { role: "user", content: String(text).slice(0, 2000) }], temperature: 0, max_tokens: 700,
+      chat_template_kwargs: { enable_thinking: false }, grammar: grammar(text) }, 60, { from: "aurora", prefix: "plan", steps: false }).then(function (r) {
+      return r.ok ? read(r.words, text) : { refused: "no model answered" + (r.err ? ": " + stop1(r.err) : "") };
     });
   }
 

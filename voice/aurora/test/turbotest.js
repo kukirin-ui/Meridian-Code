@@ -23,7 +23,7 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
   ok(/Turbo is on\. Port 8080/.test(said()), "she says what Core set", said());
   a.run("MeridianAurora.turbo()"); await tick();
   ok(/Turn it off\?/.test(said()), "with Turbo on she offers to turn it off", said());
-  a.run("window.MeridianJobs.available = function () { return false; }; MeridianAurora.turbo()"); await tick();
+  a.run("window.MeridianJobs.run = function () { return Promise.resolve({ ok: false, text: '', err: 'Meridian Core is needed for this (install or open Core).' }); }; MeridianAurora.turbo()"); await tick();
   ok(/Turbo needs Meridian Core/.test(said()), "without Core she says Core is needed", said());
   const src = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-aurora.js"), "utf8");
   ok(/class="mau-w mau-turbo" aria-label="Turbo"/.test(src) && /\.mau-turbo"\)\.onclick = function \(\) \{ turbo\(\); \}/.test(src) && /run: function \(\) \{ turboSet\(!on\); \}/.test(src),

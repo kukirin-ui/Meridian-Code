@@ -172,7 +172,8 @@
     "models.online": ["cloud/platforms", "an online seat's answer through the app's own agent, by the owner's internet switches: { seat: { provider, model }, messages, quality, steps } -> { ok, content, tokens, message }", 1000],
     "models.adapter": ["engine/adapter-manager", "which adapters a request to a server of this phone names: { url, slot (MeridianSlots), get } -> { lora, or null: the plain base }", 20],
     "models.better": ["engine/answer", "after an answer: { model, reply, error, question } -> verdict enough, same (ask it once more, the cause is removed), next (a stronger model, loaded: model) or failed (why)", 1900],
-    "run.job": ["phone/termux-jobs", "a job of Core's work service, its answer as MeridianJobs gives it: { kind, req }; Stop and the end of its time stop it in Core too", 290],
+    "run.job": ["phone/termux-jobs", "a job of Core's work service, its answer as MeridianJobs gives it: { kind, req, onProgress }; Stop and the end of its time stop it in Core too", 400],
+    "run.model": ["phone/termux-jobs", "one request to a running model for a kind of work, through Core, which picks the model: { job, body (as llama-server takes it), path, pick, prefix, steps: false (not a line of the page's run), onStart, onEnd, onProgress } -> { ok, words (the answer without its thinking), text (as the server gave it), code, err, ms, route }; Stop and the end of its time stop it in Core too", 3600],
     "run.script": ["phone/termux-jobs", "a Termux script of the app that asks, shown as its running job: { script, quiet, kind } -> { state: ran, refused, stopped, late or lost, code, out, why }; Stop and the end of its time stop it in Termux too", 21600],
     "run.code": ["fixer/sandbox", "files and a command, run in the Sandbox with its limits: { lang, files: [{ path, text }], cmd, build, expect (the exact output) or nothing (exit 0 is the pass), limit, buildLimit (seconds), memMB }; exit, out, err, and the verdict pass, fail, or \"\" with why when it could not run. tries: [[{ path, text }], ..]: many versions at once, each put over files; the first that passes ends the rest: tried [{ n, pass, exit, out, err, .. }], winner", 1900],
     "run.tools": ["fixer/sandbox", "what Termux can run programs with: { fresh: look again now } -> { langs: { python: true, .. }, versions: { tool: its version line } }", 200],
@@ -229,8 +230,11 @@
       catch (e) { finish("failed", null, String(e && e.message || e)); }
     });
   }
+  /* the family's ceiling for one answer, in tokens; the model stops sooner when it is done */
+  var ANSWER = 65536;
+  function cap(n) { n = Math.floor(Number(n) || 0); return n < 1 || n > ANSWER ? ANSWER : n; }
   W.MeridianEngines = Object.freeze({
-    ASKS: ASKS,
+    ASKS: ASKS, ANSWER: ANSWER, cap: cap,
     answer: function (engine, name, fn) { var k = key(engine, name); if (typeof fn !== "function") throw new Error("MeridianEngines.answer(" + k + "): a function"); fns[k] = fn; },
     ask: ask,
     script: function (script, seconds, o) {
@@ -238,6 +242,13 @@
       return ask("run", "script", { script: script, quiet: o.quiet === true, kind: o.kind }, { from: o.from, run: o.run, signal: o.signal, seconds: Math.max(1, Number(seconds) || 200) + 3 }).then(function (r) {
         var x = r.output || { state: r.state, code: null, out: "", why: r.why };
         return { ok: x.state === "ran", state: x.state, code: x.code, out: x.state === "ran" || x.state === "stopped" ? x.out : x.why, why: x.why };
+      });
+    },
+    /* run.model for one job: always { ok, words, text, code, err, ms, route } */
+    model: function (job, body, seconds, o) {
+      o = o || {};
+      return ask("run", "model", { job: job, body: body, path: o.path, pick: o.pick, prefix: o.prefix, steps: o.steps, onStart: o.onStart, onEnd: o.onEnd, onProgress: o.onProgress }, { from: o.from, run: o.run, signal: o.signal, seconds: Number(seconds) || 900 }).then(function (r) {
+        return r.output || { ok: false, words: "", text: "", code: 0, err: r.state === "stopped" ? "Stopped." : r.why || "the model did not answer", ms: 0, route: null };
       });
     },
     code: function (q, o) {

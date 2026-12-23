@@ -82,7 +82,7 @@ const C = globalThis.MeridianCoder, M = globalThis.MeridianMedia, J = globalThis
   const mediaJobs = jobs.slice(before).filter((j) => j.req.job === "media");
   ok(r.ok && r.rendered && mediaJobs.length === 2, "Media asked Core's media job, the renderer refused the first scene, the second was painted", { steps: r.steps && r.steps.map((x) => x.name), n: mediaJobs.length });
   ok(JSON.parse(mediaJobs[0].req.body).max_tokens === J.ANSWER && /Skipped: glow/.test(JSON.parse(mediaJobs[1].req.body).messages[1].content), "Media asks with the family ceiling, and the repair carries the renderer's own words");
-  ok(r.work.some((w) => /Tool: MeridianJobs\.model, job media/.test(w.line)) && r.work[r.work.length - 1].pct === 100, "Media writes which tool it used, step by step, to 100 %");
+  ok(r.work.some((w) => /Tool: run\.model, job media/.test(w.line)) && r.work[r.work.length - 1].pct === 100, "Media writes which tool it used, step by step, to 100 %");
   const mk = M.make("image", "red circle");
   ok(mk.ok && mk.png && M.make("image", "red circle").png === mk.png, "the stage's own marks come from the one renderer, the same words the same picture");
 

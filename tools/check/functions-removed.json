@@ -7,5 +7,7 @@
  "page nullcloud MeridianAdapters.topicSlot": "MeridianSlots.topic (kernel/text)",
  "page parallel MeridianAdapters.codeSlot": "MeridianSlots.code (kernel/text), the one name for what a job is about",
  "page parallel MeridianAdapters.topicSlot": "MeridianSlots.topic (kernel/text)",
- "page parallel MeridianLook._apart": "the reader's own near (native/scan, op uses)"
+ "page parallel MeridianLook._apart": "the reader's own near (native/scan, op uses)",
+ "page chat MeridianMedia.cancel": "Stop ends the ask (run.model's signal), which stops Core's job",
+ "page parallel MeridianMedia.cancel": "Stop ends the ask (run.model's signal), which stops Core's job"
 }

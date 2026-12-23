@@ -57,15 +57,12 @@ ok(!M.make("pdf", "x").ok, "an unknown kind is refused");
 
 const src = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-media.js"), "utf8");
 ok(!/8080|llama-server|\.gguf|eval\(|tlm\.work\.parallel/.test(src), "no port, no model file, the shown code is not run, and the Core wait is not copied");
-ok(/MeridianJobs/.test(src) && /ask\("knowledge", "find"/.test(src) && !/MeridianKnowledge|MeridianCareer/.test(src) && /65536/.test(src) && /ask\("repair", "fix"/.test(src) && /MeridianRender/.test(src), "the model job, the card text, the 64k cap, Code's run and the renderer are the ones the family already has");
+ok(/MeridianEngines\.model\("media"/.test(src) && /ask\("knowledge", "find"/.test(src) && !/MeridianKnowledge|MeridianCareer/.test(src) && /MeridianEngines\.ANSWER/.test(src) && /ask\("repair", "fix"/.test(src) && /MeridianRender/.test(src), "the model job, the card text, the 64k cap, Code's run and the renderer are the ones the family already has");
 ok(/8 to 2048/.test(src) && /1024 ops/.test(src) && !/8 to 320/.test(src) && /maxEdge/.test(src), "the stage uses the painter's size and mark budget, not a second 320 wall");
 const page = M.html();
 ok(/data-media-stage/.test(page) && /data-media-join/.test(page) && /data-media-q/.test(page) && /data-media-diagram/.test(page), "the page has a stage, a join button, a box to ask, and a diagram of the work already written");
-ok(/data-media-stop/.test(page) && /onStart: onStart/.test(src) && /onEnd: onEnd/.test(src), "Solve and Ask expose a Stop control tied to the shared Core job lifecycle");
+ok(/data-media-stop/.test(page) && /signal: hooks\.signal/.test(src) && (src.match(/signal: run\.ac\.signal/g) || []).length === 2, "Solve and Ask have a Stop that ends the model's answer in Core (makeasktest runs it)");
 let cancelledJob = "";
-globalThis.MeridianJobs = { cancel: function (id) { cancelledJob = id; } };
-ok(M.cancel("media-job-1") && cancelledJob === "media-job-1", "Stop delegates to MeridianJobs.cancel instead of adding another scheduler");
-delete globalThis.MeridianJobs;
 ok(/fromWork/.test(src), "Diagram uses the work lines already written, and adds none");
 ok(/phbar/.test(page) && /data-media-work/.test(page), "the page uses the same bar as the phone clock");
 const pickerPage = M.html();
@@ -94,7 +91,7 @@ function solveTests() {
     work: function (row, log) { worked = log; }
   }).then(function (r) {
     var lines = worked.map(function (w) { return w.line; }).join("\n");
-    ok(worked.length && worked[worked.length - 1].pct === 100 && /Colour/.test(lines) && /caller is providing/.test(lines) && !/MeridianJobs/.test(lines), "the bar ends at 100, names the card, and does not name a tool that was not used");
+    ok(worked.length && worked[worked.length - 1].pct === 100 && /Colour/.test(lines) && /caller is providing/.test(lines) && !/run\.model/.test(lines), "the bar ends at 100, names the card, and does not name a tool that was not used");
     ok(r.ok && r.steps.map(function (s) { return s.name; }).join(",") === "Task,Knowledge tree,Model,Check,Stage", "five steps, in order");
     ok(/Colour/.test(r.steps[1].note) && /media job/.test(r.steps[2].note), "the tree and the model are named in their steps");
     ok(r.code.indexOf("fillCircle(24, 24, 10);") === 0, "the shown code is the model's");
@@ -115,7 +112,7 @@ function solveTests() {
     ok(pixels(r.png).at(20, 20)[2] > 140, "the picture is the blue square from DRAW, not a cathedral");
     return M.solve("image", "red circle");
   }).then(function (r) {
-    ok(/not on this page/.test(r.steps[1].note) && /Core is not in this page/.test(r.steps[2].note) && /fillCircle/.test(r.code), "no tree and no Core: the stage still draws");
+    ok(/not on this page/.test(r.steps[1].note) && /No model answered/.test(r.steps[2].note) && /fillCircle/.test(r.code), "no tree and no Core: the stage still draws");
     return M.solve("graphics", "a logo", {
       tree: function () { return { text: "How we know\nGreen is a fill.", used: ["k1"] }; },
       model: function (ask, cards) { ok(/How we know/.test(cards.text), "the model gets the card text, not only the title"); return { ok: true, text: "CODE:\n<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"10\" height=\"10\"/></svg>\nDRAW:\nNONE\n" }; },

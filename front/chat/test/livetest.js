@@ -6,6 +6,8 @@ const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 const a = K.app("chat");
+/* Core's judge of an answer (engine.judge; native/learning tries the real one) */
+a.run(`(function () { var d = window.MeridianData || (window.MeridianData = {}), own = d.call; d.call = function (m, js) { if (m === "engine.judge") { var no = /do not know/.test(JSON.parse(js).reply); return JSON.stringify({ ok: true, weak: no, why: no ? "said it does not know" : "" }); } return own ? own.call(d, m, js) : ""; }; })()`);
 a.ctx.btoa = (s) => Buffer.from(s, "binary").toString("base64");
 
 const Q = [];

@@ -33,6 +33,7 @@ ask research.web
 ask run.code
 ask run.job
 ask run.keep
+ask run.model
 ask run.script
 ask run.tools
 bridge AssetOrigin.alive
@@ -1821,10 +1822,12 @@ page chat MeridianEngine.writePreset
 page chat MeridianEngineSetup.install
 page chat MeridianEngines.answer
 page chat MeridianEngines.ask
+page chat MeridianEngines.cap
 page chat MeridianEngines.carry
 page chat MeridianEngines.code
 page chat MeridianEngines.has
 page chat MeridianEngines.listen
+page chat MeridianEngines.model
 page chat MeridianEngines.script
 page chat MeridianEngines.stop
 page chat MeridianExec.confirm
@@ -1948,7 +1951,6 @@ page chat MeridianLlama.page
 page chat MeridianLlama.port
 page chat MeridianLlama.wire
 page chat MeridianMedia.ask
-page chat MeridianMedia.cancel
 page chat MeridianMedia.colourOf
 page chat MeridianMedia.html
 page chat MeridianMedia.kindOf
@@ -2462,10 +2464,12 @@ page core MeridianEmbeddingSearch.setEnabled
 page core MeridianEmbeddingSearch.state
 page core MeridianEngines.answer
 page core MeridianEngines.ask
+page core MeridianEngines.cap
 page core MeridianEngines.carry
 page core MeridianEngines.code
 page core MeridianEngines.has
 page core MeridianEngines.listen
+page core MeridianEngines.model
 page core MeridianEngines.script
 page core MeridianEngines.stop
 page core MeridianJobs.app
@@ -2792,10 +2796,12 @@ page gaming MeridianDoor.tune
 page gaming MeridianDoor.wantsWork
 page gaming MeridianEngines.answer
 page gaming MeridianEngines.ask
+page gaming MeridianEngines.cap
 page gaming MeridianEngines.carry
 page gaming MeridianEngines.code
 page gaming MeridianEngines.has
 page gaming MeridianEngines.listen
+page gaming MeridianEngines.model
 page gaming MeridianEngines.script
 page gaming MeridianEngines.stop
 page gaming MeridianExec.confirm
@@ -3250,10 +3256,12 @@ page nullcloud MeridianDoor.tune
 page nullcloud MeridianDoor.wantsWork
 page nullcloud MeridianEngines.answer
 page nullcloud MeridianEngines.ask
+page nullcloud MeridianEngines.cap
 page nullcloud MeridianEngines.carry
 page nullcloud MeridianEngines.code
 page nullcloud MeridianEngines.has
 page nullcloud MeridianEngines.listen
+page nullcloud MeridianEngines.model
 page nullcloud MeridianEngines.script
 page nullcloud MeridianEngines.stop
 page nullcloud MeridianExec.confirm
@@ -3958,10 +3966,12 @@ page parallel MeridianEmbeddingSearch.setEnabled
 page parallel MeridianEmbeddingSearch.state
 page parallel MeridianEngines.answer
 page parallel MeridianEngines.ask
+page parallel MeridianEngines.cap
 page parallel MeridianEngines.carry
 page parallel MeridianEngines.code
 page parallel MeridianEngines.has
 page parallel MeridianEngines.listen
+page parallel MeridianEngines.model
 page parallel MeridianEngines.script
 page parallel MeridianEngines.stop
 page parallel MeridianErrorFacts.isProjectPath
@@ -4144,7 +4154,6 @@ page parallel MeridianMBD.minimiseConflicts
 page parallel MeridianMBD.observationsFromAndroidNet
 page parallel MeridianMBD.session
 page parallel MeridianMedia.ask
-page parallel MeridianMedia.cancel
 page parallel MeridianMedia.colourOf
 page parallel MeridianMedia.html
 page parallel MeridianMedia.kindOf

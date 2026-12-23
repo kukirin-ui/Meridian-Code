@@ -284,18 +284,20 @@
      the memory allows (up to 65,536); off brings the port's own preset back. One job in Core (kind "turbo"); her own calls
      stay off the work-steps sheet. */
   function turbo() {
-    if (!W.MeridianJobs || !MeridianJobs.available()) { say("Turbo needs Meridian Core: Core restarts my model's port.", [{ t: "Close", bye: true, run: close }]); return; }
-    MeridianJobs.run("turbo", { job: "state" }, { timeoutMs: 30000, steps: false, prefix: "turbo" }).then(function (r) {
+    coreTurbo({ job: "state" }, 30).then(function (r) {
+      if (/Core is needed/.test(r.err)) { say("Turbo needs Meridian Core: Core restarts my model's port.", [{ t: "Close", bye: true, run: close }]); return; }
       var on = !!(r.ok && /^on /.test(r.text));
       say(on ? "Turbo is on: my model has every core, every layer on the GPU and the largest context that fits. Turn it off? Core restarts my port, 1 to 4 minutes."
         : "Turbo gives my model every core, every layer on the GPU and the largest context the memory allows, up to 65,536. Core restarts my port, which takes 1 to 4 minutes. Turn it on?",
         [{ t: on ? "Turn Turbo off" : "Turn Turbo on", go: true, run: function () { turboSet(!on); } }, { t: "Not now", bye: true, run: close }]);
     });
   }
+  function coreTurbo(req, seconds, onProgress) {
+    return W.MeridianEngines.ask("run", "job", { kind: "turbo", req: req, onProgress: onProgress }, { from: "aurora", seconds: seconds }).then(function (r) { return r.output || { ok: false, text: "", err: r.why }; });
+  }
   function turboSet(on) {
     say(on ? "Core is restarting my port with Turbo. This takes 1 to 4 minutes." : "Core is restarting my port with its own settings. This takes 1 to 4 minutes.", [], { stay: true });
-    MeridianJobs.run("turbo", { on: on }, { timeoutMs: 360000, steps: false, prefix: "turbo",
-      onProgress: function (rec) { if (rec && rec.text && box) box.querySelector(".mau-t").textContent = String(rec.text); } }).then(function (r) {
+    coreTurbo({ on: on }, 360, function (rec) { if (rec && rec.text && box) box.querySelector(".mau-t").textContent = String(rec.text); }).then(function (r) {
       say(r.ok ? r.text : "Turbo did not finish: " + (r.err || r.text || "no answer") , [{ t: "Close", bye: true, run: close }]);
     });
   }
@@ -991,9 +993,7 @@
   }
   /* what the library knows about it, sized for the model that will answer (the Knowledge engine's one search) */
   function lookUp(q) {
-    var Jobs = W.MeridianJobs, up = Jobs && typeof Jobs.model === "function" && (typeof Jobs.available !== "function" || Jobs.available());
-    var none = { port: 0, b: 0 };
-    return (up ? seatFor(q).catch(function () { return none; }) : Promise.resolve(none)).then(function (seat) {
+    return seatFor(q).catch(function () { return { port: 0, b: 0 }; }).then(function (seat) {
       return W.MeridianEngines.ask("knowledge", "find", { q: q, modelB: seat.b, app: APP }, { from: "aurora" })
         .then(function (r) { return Object.assign({}, r.output || { text: "", cards: [] }, { port: seat.port }); });   /* the model the cards were sized for gets the question */
     });
@@ -1014,7 +1014,7 @@
     });
   }
   /* a model through Core (job "aurora"; Core decides which running model, models.choose).
-     MeridianJobs waits. Cards are sized to the model on the port Core actually routes, never assumed to be 4B.
+     run.model waits. Cards are sized to the model on the port Core actually routes, never assumed to be 4B.
      Chat's recent turns come with the question, and hers go back to Chat. */
   function clipTurn(t) {
     t = String(t || "").replace(/<think>[\s\S]*?<\/think>/g, " ").replace(/\s+/g, " ").trim();
@@ -1065,8 +1065,6 @@
   }
   function scriptFor(q) { try { return W.MeridianRoom && MeridianRoom.forModel ? (MeridianRoom.forModel(q) || "") : ""; } catch (e) { return ""; } }
   function model(q, hit, known, done) {
-    var Jobs = W.MeridianJobs;
-    if (!Jobs || typeof Jobs.model !== "function" || (typeof Jobs.available === "function" && !Jobs.available())) return done(null, "no Core here");
     Promise.resolve().then(function () {
       var sc = screen();
       var extra = within([manualFor(q), scriptFor(q), chatSide(), cardsFor(known, hit)]);
@@ -1082,22 +1080,17 @@
       if (!msgs.length || msgs[msgs.length - 1].content !== q) msgs.push({ role: "user", content: q });
       /* 16384 is the answer she asks for. The model server's own context is not changed; a refusal falls back to the manual.
          steps: false — her answer is not a line on whatever engine already has the steps sheet open. */
-      return Jobs.model("aurora", "/v1/chat/completions", { messages: msgs, max_tokens: Jobs.cap ? Jobs.cap(16384) : 16384, temperature: 0.4, stream: false }, { timeoutMs: 90000, prefix: "aurora", steps: false, pick: known.port });
+      return W.MeridianEngines.model("aurora", { messages: msgs, max_tokens: 16384, temperature: 0.4, stream: false }, 90, { from: "aurora", prefix: "aurora", steps: false, pick: known.port });
     }).then(function (r) {
-      if (!r) return;
       if (!r.ok) {
         var err = String(r.err || "");
-        if (/^No answer in \d+ s\.$/.test(err)) return done(null, "Chat's model is busy");
+        if (/^no answer in \d+ s\.?$/i.test(err)) return done(null, "Chat's model is busy");
         if (/^no-model:|refused|connect|Failed to connect|ECONNREFUSED/i.test(err)) return done(null, "no model is running");
         if (err === "Meridian Core did not take the request.") return done(null, "Core did not take it");
         if (/Core is needed/.test(err)) return done(null, "no Core here");
         return done(null, err.slice(0, 80) || "no model is running");
       }
-      var txt = Jobs.words ? Jobs.words(r.text) : "";
-      if (!txt) {
-        var o = J(r.text); txt = o && o.choices && o.choices[0] && o.choices[0].message ? String(o.choices[0].message.content || "") : "";
-        txt = txt.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
-      }
+      var txt = r.words;
       return done(txt || null, txt ? "" : "the model gave no answer");
     }).catch(function () { done(null, "Core did not take it"); });
   }

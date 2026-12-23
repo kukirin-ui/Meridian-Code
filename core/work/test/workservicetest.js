@@ -7,7 +7,7 @@ const termux = fs.readFileSync(path.join(ROOT, "core/work/src/android/java/com/m
 let fails = 0;
 const ok = (condition, name) => { console.log((condition ? "ok   " : "FAIL ") + name); if (!condition) fails++; };
 /* one decision for every job: the router is asked in one place, with the choice among running models, and a choice starts nothing */
-ok((src.match(/\.resolve\(/g) || []).length === 1 && /resolve\(job, app, verified, PROBE, breaker, now, new Choice\(pick, image, tokens, WorkService::seat, rec\)\)/.test(src),
+ok((src.match(/\.resolve\(/g) || []).length === 1 && /resolve\(job, app, verified, PROBE, breaker, now, new Choice\(pick, image, tokens, WorkService::seat, rec\)\.weighed\(need\)\)/.test(src),
   "every job's port is decided in WorkService.decide");
 ok(/if \(r\.mayWake\(\)\) \{\s*String eng = engine\(\);/.test(src) && !/if \(r\.none\(\)\) \{\s*String eng/.test(src), "a server is started only when nothing runs for the job, never because of a choice");
 ok(/router\.after\(job, order, port,/.test(src), "after a failed answer the job goes on in the order it was decided in");

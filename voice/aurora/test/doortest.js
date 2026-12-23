@@ -8,6 +8,7 @@ const path = require("path");
 globalThis.window = globalThis;
 const store = {}; globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
 globalThis.btoa = (s) => Buffer.from(s, "binary").toString("base64"); globalThis.atob = (s) => Buffer.from(s, "base64").toString("binary");
+require("../../../tools/check/testkit.js");   /* the engines; a model is the test's own MeridianJobs */
 require(path.join(__dirname, "..", "web", "meridian-door.js"));
 const D = globalThis.MeridianDoor;
 let fails = 0;
@@ -144,7 +145,7 @@ function core(available) {
     const page = () => {
       const st = {}, ctx = { localStorage: { getItem: (k) => (k in st ? st[k] : null), setItem: (k, v) => { st[k] = String(v); }, removeItem: (k) => { delete st[k]; } },
         btoa: globalThis.btoa, atob: globalThis.atob, MeridianData: coreApi, Float32Array, JSON, Math, Date, Promise, console };
-      ctx.window = ctx; vm.createContext(ctx); vm.runInContext(SRC, ctx);
+      ctx.setTimeout = setTimeout; ctx.clearTimeout = clearTimeout; ctx.window = ctx; vm.createContext(ctx); vm.runInContext(require("../../../tools/check/testkit.js").page, ctx); vm.runInContext(SRC, ctx);
       ctx.MeridianJobs = { available: () => true, words: (t) => JSON.parse(t).choices[0].message.content,
         model: (job, p2, body) => job === "embed" ? Promise.resolve({ ok: true, text: JSON.stringify({ data: body.input.map((t) => ({ embedding: vec(t) })) }) }) : Promise.resolve({ ok: true, text: JSON.stringify({ choices: [{ message: { content: "chat" } }] }) }) };
       ctx.MeridianDoor._examples(FIXED); ctx.MeridianDoor.tune(0.25, 0.03, "");

@@ -12,8 +12,7 @@
   "kernel/clock",
   "kernel/page",
   "library/search",
-  "media/diagram",
-  "phone/termux-jobs"
+  "media/diagram"
  ],
  "runs": "on-demand",
  "every_min": 0,

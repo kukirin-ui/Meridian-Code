@@ -3,7 +3,7 @@
    (MeridianDiag.fixCase) and the fix is run again, at most 5 rounds. Code is called working only when the Sandbox ran
    its tests with exit 0; otherwise the last attempt comes back with its failures listed.
 
-   The model is Chat's, reached through Meridian Core the way the rest of the family does it: MeridianJobs.model names a
+   The model is Chat's, reached through Meridian Core the way the rest of the family does it: MeridianEngines.model names a
    job (fix, helper, judge) and Core picks the server. This file does not keep its own wait on the work port.
    Online (3.0.00): Chat's online seat, asked through Chat (meridian-cloud.js); Parallel holds no key.
 
@@ -30,7 +30,7 @@
   "use strict";
   if (window.MeridianCodegen) return;
   var W = window;
-  var MAX_ROUNDS = 5, ONE_GO = 1000, MAX_LINES = Infinity, TOK_PER_LINE = 10, TINY = 50, ANSWER = (W.MeridianJobs && W.MeridianJobs.ANSWER) || 65536;   /* the ceiling lives in meridian-jobs.js */
+  var MAX_ROUNDS = 5, ONE_GO = 1000, MAX_LINES = Infinity, TOK_PER_LINE = 10, TINY = 50, ANSWER = MeridianEngines.ANSWER;
   function cap(n) { n = Number(n) || 0; if (n < 1) n = ANSWER; return n > ANSWER ? ANSWER : n; }
   var CANDIDATES = 2, SLOW_FIX_MS = 180000, TEST_REPAIRS = 2;
   var SPEED_KEY = "pm-codegen-tps";
@@ -119,8 +119,7 @@
   /* 3.0.30: a model request names a job (docs/ports.json models: fix, helper, judge); Core's ModelGate picks the server.
      The answer is { ok, text, code, err, ms, route }; err "no-model: ..." = no server for this job now. */
   function jobCall(job, path, body, watch) {
-    if (!W.MeridianJobs) return Promise.resolve({ ok: false, err: "This build has no MeridianJobs (Core's job helper)." });
-    return MeridianJobs.model(job, path, body, { prefix: "cg", onStart: function (id) { live[id] = true; }, onEnd: function (id) { delete live[id]; }, onProgress: watch && watch.onProgress });
+    return MeridianEngines.model(job, body, 900, { from: "code", run: runId, path: path, prefix: "cg", onProgress: watch && watch.onProgress });
   }
   /* 3.0.32 the live screen: what the model writes as it writes it (local engine, streamed), with its speed */
   var liveFn = null, liveCtx = {};
