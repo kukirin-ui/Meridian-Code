@@ -74,10 +74,12 @@ fn run_code_task_e2e(task_id: &str, files: &[(&str, &str)]) -> Value {
 
     let _ = fs::remove_dir_all(&dir);
 
+    let nonce = plan["nonce"].as_str().expect("plan must contain nonce");
     eval::run_op(
         "grade",
         &json!({
             "task_id": task_id,
+            "nonce": nonce,
             "test_results": test_results,
             "duration_ms": 125.0,
         }),
@@ -498,22 +500,28 @@ def build_order(graph: DependencyGraph) -> list[str]:
 
 #[test]
 fn code_grader_rejects_faked_exit0_timeout_and_missing_command() {
+    let plan = eval::run_op("grade", &json!({ "task_id": "cf-01" }));
+    let nonce = plan["nonce"].as_str().expect("nonce");
+    let marker = format!("MERIDIAN_EVAL_PASS:cf-01:{nonce}\n");
+
     // Exit 0 without pass marker -> fail.
     let no_marker = eval::run_op(
         "grade",
         &json!({
             "task_id": "cf-01",
+            "nonce": nonce,
             "test_results": [{ "id": "t1", "exit_code": 0, "stdout": "ok\n", "stderr": "", "timed_out": false }]
         }),
     );
     assert_eq!(no_marker["passed"], json!(false));
 
-    // Timed out even with exit 0 and marker -> fail.
+    // Timed out even with exit 0 and valid nonce marker -> fail.
     let timed_out = eval::run_op(
         "grade",
         &json!({
             "task_id": "cf-01",
-            "test_results": [{ "id": "t1", "exit_code": 0, "stdout": "MERIDIAN_EVAL_PASS:cf-01:tests=5\n", "stderr": "", "timed_out": true }]
+            "nonce": nonce,
+            "test_results": [{ "id": "t1", "exit_code": 0, "stdout": marker, "stderr": "", "timed_out": true }]
         }),
     );
     assert_eq!(timed_out["passed"], json!(false));
@@ -523,6 +531,7 @@ fn code_grader_rejects_faked_exit0_timeout_and_missing_command() {
         "grade",
         &json!({
             "task_id": "cf-01",
+            "nonce": nonce,
             "test_results": []
         }),
     );

@@ -68,7 +68,7 @@ pub struct CommandSpec {
     pub id: &'static str,
     pub argv: &'static [&'static str],
     pub cmd: &'static str,
-    pub pass_marker: &'static str,
+    pub pass_marker_prefix: &'static str,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -281,7 +281,7 @@ if __name__ == "__main__":
     suite = unittest.TestLoader().loadTestsFromTestCase(TestCF01)
     res = unittest.TextTestRunner(stream=sys.stderr, verbosity=1).run(suite)
     if res.wasSuccessful() and res.testsRun == 5:
-        print("MERIDIAN_EVAL_PASS:cf-01:tests=5")
+        print("MERIDIAN_EVAL_PASS:cf-01:__MERIDIAN_NONCE__")
         sys.exit(0)
     sys.exit(1)
 "#,
@@ -290,7 +290,7 @@ if __name__ == "__main__":
             id: "t1",
             argv: &["python3", "_hidden_test_cf01.py"],
             cmd: "python3 _hidden_test_cf01.py",
-            pass_marker: "MERIDIAN_EVAL_PASS:cf-01:tests=5",
+            pass_marker_prefix: "MERIDIAN_EVAL_PASS:cf-01:",
         }],
         direct: None,
     },
@@ -347,7 +347,7 @@ if __name__ == "__main__":
     suite = unittest.TestLoader().loadTestsFromTestCase(TestCF02)
     res = unittest.TextTestRunner(stream=sys.stderr, verbosity=1).run(suite)
     if res.wasSuccessful() and res.testsRun == 4:
-        print("MERIDIAN_EVAL_PASS:cf-02:tests=4")
+        print("MERIDIAN_EVAL_PASS:cf-02:__MERIDIAN_NONCE__")
         sys.exit(0)
     sys.exit(1)
 "#,
@@ -356,7 +356,7 @@ if __name__ == "__main__":
             id: "t1",
             argv: &["python3", "_hidden_test_cf02.py"],
             cmd: "python3 _hidden_test_cf02.py",
-            pass_marker: "MERIDIAN_EVAL_PASS:cf-02:tests=4",
+            pass_marker_prefix: "MERIDIAN_EVAL_PASS:cf-02:",
         }],
         direct: None,
     },
@@ -406,7 +406,7 @@ if __name__ == "__main__":
     suite = unittest.TestLoader().loadTestsFromTestCase(TestCF03)
     res = unittest.TextTestRunner(stream=sys.stderr, verbosity=1).run(suite)
     if res.wasSuccessful() and res.testsRun == 5:
-        print("MERIDIAN_EVAL_PASS:cf-03:tests=5")
+        print("MERIDIAN_EVAL_PASS:cf-03:__MERIDIAN_NONCE__")
         sys.exit(0)
     sys.exit(1)
 "#,
@@ -415,7 +415,7 @@ if __name__ == "__main__":
             id: "t1",
             argv: &["python3", "_hidden_test_cf03.py"],
             cmd: "python3 _hidden_test_cf03.py",
-            pass_marker: "MERIDIAN_EVAL_PASS:cf-03:tests=5",
+            pass_marker_prefix: "MERIDIAN_EVAL_PASS:cf-03:",
         }],
         direct: None,
     },
@@ -463,7 +463,7 @@ if __name__ == "__main__":
     suite = unittest.TestLoader().loadTestsFromTestCase(TestCF04)
     res = unittest.TextTestRunner(stream=sys.stderr, verbosity=1).run(suite)
     if res.wasSuccessful() and res.testsRun == 4:
-        print("MERIDIAN_EVAL_PASS:cf-04:tests=4")
+        print("MERIDIAN_EVAL_PASS:cf-04:__MERIDIAN_NONCE__")
         sys.exit(0)
     sys.exit(1)
 "#,
@@ -472,7 +472,7 @@ if __name__ == "__main__":
             id: "t1",
             argv: &["python3", "_hidden_test_cf04.py"],
             cmd: "python3 _hidden_test_cf04.py",
-            pass_marker: "MERIDIAN_EVAL_PASS:cf-04:tests=4",
+            pass_marker_prefix: "MERIDIAN_EVAL_PASS:cf-04:",
         }],
         direct: None,
     },
@@ -537,7 +537,7 @@ if __name__ == "__main__":
     suite = unittest.TestLoader().loadTestsFromTestCase(TestCF05)
     res = unittest.TextTestRunner(stream=sys.stderr, verbosity=1).run(suite)
     if res.wasSuccessful() and res.testsRun == 4:
-        print("MERIDIAN_EVAL_PASS:cf-05:tests=4")
+        print("MERIDIAN_EVAL_PASS:cf-05:__MERIDIAN_NONCE__")
         sys.exit(0)
     sys.exit(1)
 "#,
@@ -546,7 +546,7 @@ if __name__ == "__main__":
             id: "t1",
             argv: &["python3", "_hidden_test_cf05.py"],
             cmd: "python3 _hidden_test_cf05.py",
-            pass_marker: "MERIDIAN_EVAL_PASS:cf-05:tests=4",
+            pass_marker_prefix: "MERIDIAN_EVAL_PASS:cf-05:",
         }],
         direct: None,
     },
@@ -631,7 +631,7 @@ if __name__ == "__main__":
     suite = unittest.TestLoader().loadTestsFromTestCase(TestMF01)
     res = unittest.TextTestRunner(stream=sys.stderr, verbosity=1).run(suite)
     if res.wasSuccessful() and res.testsRun == 3:
-        print("MERIDIAN_EVAL_PASS:mf-01:tests=3")
+        print("MERIDIAN_EVAL_PASS:mf-01:__MERIDIAN_NONCE__")
         sys.exit(0)
     sys.exit(1)
 "#,
@@ -640,7 +640,7 @@ if __name__ == "__main__":
             id: "t1",
             argv: &["python3", "_hidden_test_mf01.py"],
             cmd: "python3 _hidden_test_mf01.py",
-            pass_marker: "MERIDIAN_EVAL_PASS:mf-01:tests=3",
+            pass_marker_prefix: "MERIDIAN_EVAL_PASS:mf-01:",
         }],
         direct: None,
     },
@@ -721,7 +721,7 @@ if __name__ == "__main__":
     suite = unittest.TestLoader().loadTestsFromTestCase(TestMF02)
     res = unittest.TextTestRunner(stream=sys.stderr, verbosity=1).run(suite)
     if res.wasSuccessful() and res.testsRun == 3:
-        print("MERIDIAN_EVAL_PASS:mf-02:tests=3")
+        print("MERIDIAN_EVAL_PASS:mf-02:__MERIDIAN_NONCE__")
         sys.exit(0)
     sys.exit(1)
 "#,
@@ -730,7 +730,7 @@ if __name__ == "__main__":
             id: "t1",
             argv: &["python3", "_hidden_test_mf02.py"],
             cmd: "python3 _hidden_test_mf02.py",
-            pass_marker: "MERIDIAN_EVAL_PASS:mf-02:tests=3",
+            pass_marker_prefix: "MERIDIAN_EVAL_PASS:mf-02:",
         }],
         direct: None,
     },
@@ -807,7 +807,7 @@ if __name__ == "__main__":
     suite = unittest.TestLoader().loadTestsFromTestCase(TestMF03)
     res = unittest.TextTestRunner(stream=sys.stderr, verbosity=1).run(suite)
     if res.wasSuccessful() and res.testsRun == 3:
-        print("MERIDIAN_EVAL_PASS:mf-03:tests=3")
+        print("MERIDIAN_EVAL_PASS:mf-03:__MERIDIAN_NONCE__")
         sys.exit(0)
     sys.exit(1)
 "#,
@@ -816,7 +816,7 @@ if __name__ == "__main__":
             id: "t1",
             argv: &["python3", "_hidden_test_mf03.py"],
             cmd: "python3 _hidden_test_mf03.py",
-            pass_marker: "MERIDIAN_EVAL_PASS:mf-03:tests=3",
+            pass_marker_prefix: "MERIDIAN_EVAL_PASS:mf-03:",
         }],
         direct: None,
     },
@@ -908,7 +908,7 @@ if __name__ == "__main__":
     suite = unittest.TestLoader().loadTestsFromTestCase(TestMF04)
     res = unittest.TextTestRunner(stream=sys.stderr, verbosity=1).run(suite)
     if res.wasSuccessful() and res.testsRun == 4:
-        print("MERIDIAN_EVAL_PASS:mf-04:tests=4")
+        print("MERIDIAN_EVAL_PASS:mf-04:__MERIDIAN_NONCE__")
         sys.exit(0)
     sys.exit(1)
 "#,
@@ -917,7 +917,7 @@ if __name__ == "__main__":
             id: "t1",
             argv: &["python3", "_hidden_test_mf04.py"],
             cmd: "python3 _hidden_test_mf04.py",
-            pass_marker: "MERIDIAN_EVAL_PASS:mf-04:tests=4",
+            pass_marker_prefix: "MERIDIAN_EVAL_PASS:mf-04:",
         }],
         direct: None,
     },

@@ -21,8 +21,8 @@ Deterministic 20-task benchmark harness for fair cross-system assistant evaluati
 1. list: {} (optional "category" or "id"). Never exposes hidden test files, pass markers, or expected answers.
 2. grade:
    - Direct task: {"task_id": "ad-01", "answer": "5.0 W", "duration_ms": 420}.
-   - Code task step 1: {"task_id": "cf-01"} -> returns status: "needs_test_run", hidden_files, and commands.
-   - Code task step 2: {"task_id": "cf-01", "test_results": [{"id": "t1", "exit_code": 0, "stdout": "...", "stderr": "", "timed_out": false}], "duration_ms": 1500}.
+   - Code task step 1: {"task_id": "cf-01"} -> returns status: "needs_test_run", a fresh 32-hex "nonce", hidden_files (embedding that nonce in the pass marker), and commands.
+   - Code task step 2: {"task_id": "cf-01", "nonce": "<32-hex>", "test_results": [{"id": "t1", "exit_code": 0, "stdout": "...", "stderr": "", "timed_out": false}], "duration_ms": 1500}.
 3. compare: {"a": {"name": "Meridian", "results": [...]}, "b": {"name": "Other", "results": [...]}, "alpha": 0.05} -> returns paired pass rates, timing summaries, per-category breakdown, and exact two-sided McNemar test (p_value, significant, larger_than_chance).
 
 ## Limits
