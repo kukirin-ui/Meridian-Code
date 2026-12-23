@@ -15,7 +15,7 @@ use crate::parse::{parse_source, Def};
 use crate::path::{is_skipped_dir, resolve_inside};
 
 pub const CACHE_MAGIC: &[u8; 4] = b"MSCN";
-pub const INDEX_VERSION: u8 = 2;
+pub const INDEX_VERSION: u8 = 3;
 pub const MAX_FILE_BYTES: u64 = 4 * 1024 * 1024;
 const BINARY_CHECK_BYTES: usize = 8192;
 

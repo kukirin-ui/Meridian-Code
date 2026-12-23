@@ -299,7 +299,18 @@ fn parse_js_ts(toks: &[Tok], raw_lines: &[&str], out: &mut ParsedFile) {
                     }
                 }
                 _ => {
-                    if i + 2 < n
+                    // Browser JS globals: window.Foo = ..., globalThis.Foo = ..., self.Foo = ..., W.Foo = ...
+                    if matches!(t.text.as_str(), "window" | "globalThis" | "self" | "global" | "W")
+                        && i + 3 < n
+                        && toks[i + 1].text == "."
+                        && toks[i + 2].kind == TokKind::Ident
+                        && toks[i + 3].text == "="
+                    {
+                        let prop = &toks[i + 2].text;
+                        if prop.len() >= 2 && prop.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
+                            push_def(out, raw_lines, prop, "global", toks[i + 2].line, true);
+                        }
+                    } else if i + 2 < n
                         && toks[i + 1].text == ":"
                         && (toks[i + 2].text == "function"
                             || (toks[i + 2].text == "async" && i + 3 < n && toks[i + 3].text == "function"))

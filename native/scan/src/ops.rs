@@ -661,30 +661,33 @@ fn op_impact(args: &Value) -> Result<Value, String> {
     let mut tests_json = Vec::new();
     let mut seen_tests = HashSet::new();
 
-    for (idx, reasons) in direct_raw {
+    for (idx, why, reasons) in direct_raw {
         let path = &index.files[idx].path;
         let reason_str = reasons.join("; ");
         direct_json.push(json!({
             "file": path,
+            "why": why,
             "reason": reason_str,
         }));
         if is_test_path(path) && seen_tests.insert(path.clone()) {
             tests_json.push(json!({
                 "file": path,
                 "kind": "direct",
+                "why": why,
                 "reason": reason_str,
             }));
         }
     }
 
     let mut trans_json = Vec::new();
-    for (idx, via_idx, depth) in trans_raw {
+    for (idx, via_idx, depth, why) in trans_raw {
         let path = &index.files[idx].path;
         let via = &index.files[via_idx].path;
         trans_json.push(json!({
             "file": path,
             "via": via,
             "depth": depth,
+            "why": why,
         }));
         if is_test_path(path) && seen_tests.insert(path.clone()) {
             tests_json.push(json!({
@@ -692,6 +695,7 @@ fn op_impact(args: &Value) -> Result<Value, String> {
                 "kind": "transitive",
                 "via": via,
                 "depth": depth,
+                "why": why,
             }));
         }
     }

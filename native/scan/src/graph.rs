@@ -6,15 +6,17 @@ use crate::cache::{FileEntry, ProjectIndex};
 use crate::path::{folder_of, is_test_or_mock_path};
 
 pub struct ImpactResult {
-    pub direct: Vec<(usize, Vec<String>)>,
-    pub transitive: Vec<(usize, usize, usize)>,
+    /// (dependent_idx, why: "import" | "<SymbolName>", reasons)
+    pub direct: Vec<(usize, String, Vec<String>)>,
+    /// (dependent_idx, via_idx, depth, why: "import" | "<SymbolName>")
+    pub transitive: Vec<(usize, usize, usize, String)>,
 }
 
 pub struct UseGraph {
     /// Outgoing edges: from_file -> Vec<(to_file, weight)>
     pub out_edges: Vec<Vec<(usize, f64)>>,
-    /// Incoming edges: to_file -> Vec<(from_file, reasons)>
-    pub in_edges: Vec<Vec<(usize, Vec<String>)>>,
+    /// Incoming edges: to_file -> Vec<(from_file, primary_why, reasons)>
+    pub in_edges: Vec<Vec<(usize, String, Vec<String>)>>,
     /// How many *other* files use each symbol name
     pub symbol_file_uses: HashMap<String, usize>,
     /// How many files define each symbol name (for IDF rarity weighting)
@@ -70,11 +72,13 @@ impl UseGraph {
 
         let mut import_targets: Vec<HashSet<usize>> = vec![HashSet::new(); n];
         let mut out_edges: Vec<Vec<(usize, f64)>> = vec![Vec::new(); n];
-        let mut in_edges_map: Vec<HashMap<usize, Vec<String>>> = vec![HashMap::new(); n];
+        type InEdgeInfo = (String, f64, Vec<String>);
+        let mut in_edges_map: Vec<HashMap<usize, InEdgeInfo>> = vec![HashMap::new(); n];
 
         for (src_idx, f) in index.files.iter().enumerate() {
             let mut weights: HashMap<usize, f64> = HashMap::new();
             let mut reasons: HashMap<usize, Vec<String>> = HashMap::new();
+            let mut primary_why: HashMap<usize, (String, f64)> = HashMap::new();
             let src_folder = folder_of(&f.path);
 
             // 1. Import edges
@@ -91,6 +95,7 @@ impl UseGraph {
                     if !r.contains(&label) && r.len() < 4 {
                         r.push(label);
                     }
+                    primary_why.insert(target, ("import".to_string(), 100.0));
                 }
             }
 
@@ -146,6 +151,10 @@ impl UseGraph {
                     if !r.contains(&label) && r.len() < 4 {
                         r.push(label);
                     }
+                    let entry_why = primary_why.entry(target).or_insert_with(|| (sym.to_string(), -1.0));
+                    if edge_w > entry_why.1 {
+                        *entry_why = (sym.to_string(), edge_w);
+                    }
                 }
             }
 
@@ -155,15 +164,21 @@ impl UseGraph {
             out_edges[src_idx] = edges;
 
             for (target, r) in reasons {
-                in_edges_map[target].insert(src_idx, r);
+                let (why, sc) = primary_why
+                    .remove(&target)
+                    .unwrap_or_else(|| ("import".to_string(), 0.0));
+                in_edges_map[target].insert(src_idx, (why, sc, r));
             }
         }
 
         let in_edges = in_edges_map
             .into_iter()
             .map(|m| {
-                let mut v: Vec<(usize, Vec<String>)> = m.into_iter().collect();
-                v.sort_by_key(|&(s, _)| s);
+                let mut v: Vec<(usize, String, Vec<String>)> = m
+                    .into_iter()
+                    .map(|(s, (why, _sc, r))| (s, why, r))
+                    .collect();
+                v.sort_by_key(|(s, _, _)| *s);
                 v
             })
             .collect();
@@ -293,23 +308,28 @@ impl UseGraph {
         rank
     }
 
-    /// Computes direct and transitive dependents of `seeds` via BFS on incoming edges.
+    /// Computes direct and transitive dependents of `seeds` via BFS on incoming edges (imports + uses).
     pub fn impact(&self, seeds: &[usize]) -> ImpactResult {
         let mut visited: HashSet<usize> = seeds.iter().copied().collect();
         let mut direct = Vec::new();
         let mut transitive = Vec::new();
         let mut queue: VecDeque<(usize, usize)> = VecDeque::new();
 
-        let mut direct_map: HashMap<usize, Vec<String>> = HashMap::new();
+        let mut direct_map: HashMap<usize, (String, Vec<String>)> = HashMap::new();
         for &seed in seeds {
-            for (dep, reasons) in &self.in_edges[seed] {
+            for (dep, why, reasons) in &self.in_edges[seed] {
                 if visited.contains(dep) {
                     continue;
                 }
-                let entry = direct_map.entry(*dep).or_default();
+                let entry = direct_map
+                    .entry(*dep)
+                    .or_insert_with(|| (why.clone(), Vec::new()));
+                if entry.0 != "import" && why == "import" {
+                    entry.0 = "import".to_string();
+                }
                 for r in reasons {
-                    if !entry.contains(r) && entry.len() < 4 {
-                        entry.push(r.clone());
+                    if !entry.1.contains(r) && entry.1.len() < 4 {
+                        entry.1.push(r.clone());
                     }
                 }
             }
@@ -318,21 +338,21 @@ impl UseGraph {
         direct_ids.sort_unstable();
         for dep in direct_ids {
             visited.insert(dep);
-            let reasons = direct_map.remove(&dep).unwrap_or_default();
-            direct.push((dep, reasons));
+            let (why, reasons) = direct_map.remove(&dep).unwrap_or_default();
+            direct.push((dep, why, reasons));
             queue.push_back((dep, 1));
         }
 
         while let Some((curr, depth)) = queue.pop_front() {
-            for (dep, _) in &self.in_edges[curr] {
+            for (dep, why, _) in &self.in_edges[curr] {
                 if visited.insert(*dep) {
-                    transitive.push((*dep, curr, depth + 1));
+                    transitive.push((*dep, curr, depth + 1, why.clone()));
                     queue.push_back((*dep, depth + 1));
                 }
             }
         }
 
-        transitive.sort_by_key(|&(dep, _, d)| (d, dep));
+        transitive.sort_by_key(|&(dep, _, d, _)| (d, dep));
         ImpactResult { direct, transitive }
     }
 }

@@ -788,3 +788,40 @@ fn edges_file_and_folder_levels_with_focus_and_max() {
     assert_eq!(ed["truncated"], true);
     assert!(ed["total"].as_u64().unwrap() >= 2);
 }
+
+#[test]
+fn impact_follows_browser_js_window_globals_and_reports_why() {
+    let tmp = TempDir::new("win_impact");
+    tmp.write(
+        "kernel/slots.js",
+        "(function (W) {\n  function codeSlot(x) { return x; }\n  W.MeridianSlots = { code: codeSlot };\n})(window);\n",
+    );
+    tmp.write(
+        "fixer/codegen.js",
+        "(function () {\n  function pick(lang) { return MeridianSlots.code(lang); }\n  window.MeridianCodegen = { pick: pick };\n})();\n",
+    );
+    tmp.write(
+        "fixer/test/codegentest.js",
+        "function testPick() { return MeridianCodegen.pick(\"rust\"); }\n",
+    );
+
+    clear_cache(&tmp.path);
+    let imp = scan::run(
+        "impact",
+        &json!({ "root": tmp.root_str(), "files": ["kernel/slots.js"] }),
+    );
+    assert_eq!(imp["ok"], true, "impact: {imp}");
+    let direct = imp["direct"].as_array().unwrap();
+    let trans = imp["transitive"].as_array().unwrap();
+    let tests = imp["tests"].as_array().unwrap();
+
+    let cg = direct.iter().find(|x| x["file"] == "fixer/codegen.js");
+    assert!(cg.is_some(), "expected fixer/codegen.js in direct: {imp}");
+    assert_eq!(cg.unwrap()["why"], "MeridianSlots");
+
+    let tg = trans.iter().find(|x| x["file"] == "fixer/test/codegentest.js");
+    assert!(tg.is_some(), "expected fixer/test/codegentest.js in transitive: {imp}");
+    assert_eq!(tg.unwrap()["why"], "MeridianCodegen");
+
+    assert!(tests.iter().any(|x| x["file"] == "fixer/test/codegentest.js" && x["why"] == "MeridianCodegen"));
+}
