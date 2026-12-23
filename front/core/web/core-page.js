@@ -710,7 +710,7 @@
 
   /* ---------------------------------------------------------------- Aurora */
   var auNote = "";
-  /* Aurora's Turbo: Core restarts her model port with every core, every layer on the GPU and the largest context the
+  /* Aurora's Turbo: Core restarts her model port on its fastest cores, every layer on the GPU and the largest context the
      memory allows (up to 65,536); Off brings the port's own preset back. One work job in Core (kind "turbo"). */
   var turbo = { state: "", note: "", busy: false, asked: false };
   function turboAsk(job, on) {

@@ -8,7 +8,9 @@ import java.util.Map;
 import meridian.checks.pulse.Pulse;
 import meridian.engine.gguf.Gguf;
 import meridian.engine.memory.Context;
+import meridian.engine.memory.Fit;
 import meridian.engine.memory.Memory;
+import meridian.engine.memory.Room;
 import meridian.engine.speed.Speed;
 import meridian.kernel.json.Json;
 import meridian.library.index.Index;
@@ -69,6 +71,9 @@ public final class Ask {
             if ("engine.memory".equals(method)) return memory(json);
             /* how hard a message is and how each model did on messages like it, before any model sees it (native/learning difficulty) */
             if ("engine.weigh".equals(method)) return meridian.kernel.rust.RustCore.call("weigh", json);
+            /* the optimizer: which llama-bench run comes next, what one said, what wins (native/tune) */
+            if ("engine.tune".equals(method)) return meridian.kernel.rust.RustCore.call("tune", json);
+            if ("engine.room".equals(method)) return room(json);
             if ("engine.judge".equals(method)) return meridian.kernel.rust.RustCore.call("judge", json);
             if ("engine.tokens".equals(method)) return tokens(json);
             if ("engine.learn".equals(method)) return learn(json);
@@ -123,9 +128,9 @@ public final class Ask {
         return Json.json(o);
     }
 
+    /** the model and its settings as engine.memory and engine.room name them; freeBytes: the RAM free now, for the one Fit */
     @SuppressWarnings("unchecked")
-    static String memory(String json) {
-        Map<String, Object> a = obj(json);
+    private static Fit.Request request(Map<String, Object> a) {
         Memory.Model m = new Memory.Model();
         m.bytes = num(a.get("bytes")); m.params = num(a.get("params")); m.mtp = a.get("mtp") instanceof Number ? num(a.get("mtp")) : Double.NaN;
         m.meta = meta(a.get("meta"));
@@ -139,8 +144,46 @@ public final class Ask {
             Memory.Model draft = new Memory.Model(); draft.bytes = num(d.get("bytes")); draft.params = num(d.get("params")); draft.meta = meta(d.get("meta"));
             r.draft = draft;
         }
-        Memory.Estimate e = Memory.estimate(m, r);
+        Fit.Request q = new Fit.Request();
+        q.model = m; q.run = r;
+        q.gpuShare = a.get("gpuShare") instanceof Number ? num(a.get("gpuShare")) : 0;
+        q.cpuMoe = Boolean.TRUE.equals(a.get("cpuMoe"));
+        q.availMb = num(a.get("freeBytes")) > 0 ? (long) (num(a.get("freeBytes")) / 1048576) : -1;
+        return q;
+    }
+    /** the one Fit's word; a model whose header was not read is judged by its size, with the same rule, and says so */
+    private static Fit.Status judge(Fit.Request q, Fit.Result f) {
+        if (!"NO_HEADER".equals(f.reason)) return f.status;
+        double need = Memory.estimate(q.model, q.run).need;
+        return Double.isNaN(need) || Double.isInfinite(need) ? Fit.Status.UNKNOWN : Fit.status((long) Math.ceil(need / 1048576), q.policy.marginMb, q.policy.capMb, q.availMb);
+    }
+
+    /** the largest context that fits, at least the one set now, and the KV cache type it fits with: {ctx (0: none fits, or
+     *  nobody can tell), ctk, status}. The cache is halved to q8_0 only when lower is true (the owner left the type to us
+     *  and flash attention is not off) and the context set now does not fit without that. */
+    static String room(String json) {
+        Map<String, Object> a = obj(json);
+        Fit.Request q = request(a);
+        int now = Math.max(512, (int) num(a.get("ctx"))), max = num(a.get("trainCtx")) > 0 ? (int) num(a.get("trainCtx")) : 32768;
+        java.util.function.Function<Integer, Fit.Result> at = c -> { q.run.ctx = c; return Fit.evaluate(q); };
+        String ctk = q.run.ctk;
+        if (Boolean.TRUE.equals(a.get("lower")) && "f16".equals(ctk)) {
+            Fit.Status full = at.apply(now).status;
+            q.run.ctk = "q8_0";
+            /* only when it helps: from too big to tight, or from tight to a fit */
+            if (full != Fit.Status.UNKNOWN && at.apply(now).status.ordinal() < full.ordinal()) ctk = "q8_0"; else q.run.ctk = ctk;
+        }
+        Room.Pick p = Room.largest(now, Math.max(now, Math.min(max, Room.MAX)), at);
         Map<String, Object> o = new LinkedHashMap<>();
+        o.put("ok", true); o.put("ctx", p.ctx); o.put("ctk", ctk); o.put("status", p.fit == null ? "UNKNOWN" : p.fit.status.name()); o.put("why", p.fit == null ? "" : p.fit.why);
+        return Json.json(o);
+    }
+
+    static String memory(String json) {
+        Fit.Request q = request(obj(json));
+        Memory.Estimate e = Memory.estimate(q.model, q.run);
+        Map<String, Object> o = new LinkedHashMap<>();
+        if (q.availMb >= 0) { Fit.Result f = Fit.evaluate(q); o.put("status", judge(q, f).name()); o.put("realMb", f.needMb); }
         o.put("need", e.need); o.put("stream", e.stream); o.put("kv", e.kv); o.put("rec", e.rec); o.put("spec", e.spec); o.put("exact", e.exact);
         return Json.json(o);
     }

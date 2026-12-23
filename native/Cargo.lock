@@ -162,6 +162,7 @@ dependencies = [
  "learning",
  "retrieval",
  "serde_json",
+ "tune",
 ]
 
 [[package]]
@@ -291,6 +292,13 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "tune"
+version = "1.0.0"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]

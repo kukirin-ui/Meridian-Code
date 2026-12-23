@@ -3095,24 +3095,16 @@ Object.keys(TOOLS_I18N).forEach(function (l) { EXTRA[l] = Object.assign(EXTRA[l]
 function gb(n) { n = Number(n) || 0; if (n <= 0) return "0"; const g = n / 1073741824; return (g >= 10 ? g.toFixed(1) : g.toFixed(1)) + " GB"; }
 let modelFiles = { list: null, at: 0, off: false };
 const MODEL_FIT_LIST = "for d in \"$HOME/models\" \"$HOME/models2\"; do [ -d \"$d\" ] || continue; for f in \"$d\"/*.gguf; do [ -f \"$f\" ] || continue; printf 'F|%s|%s\\n' \"$(basename \"$f\")\" \"$(stat -c %s \"$f\" 2>/dev/null || wc -c < \"$f\")\"; done; done; echo END";
-function fitNeed(bytes) { return Number(bytes) * 1.15 + 300 * 1048576; }
-/* KV cache by context: rough per-token size from the model size (exact numbers come from the file in Chat's Fit check) */
-function fitCtxNeed(f, ctx, ctk) {
-  const m = String(f.name).match(/(?:^|[^a-z0-9])e?(\d+(?:[._]\d+)?)\s*b(?![a-z0-9])/i);
-  const pb = m ? Number(m[1].replace("_", ".")) : Math.max(.1, f.size / 0.62e9);
-  const L = pb <= 2.5 ? 28 : pb <= 5 ? 36 : pb <= 10 ? 40 : pb <= 35 ? 64 : 80;
-  const per = { f16: 2, q8_0: 34 / 32, q4_0: 18 / 32 }[ctk] || 2;
-  return f.size + L * 8 * 128 * 2 * ctx * per + 300 * 1048576 + ctx * 3072 * 8;
-}
-function fitBadge(bytes, usable, isNeed) {
-  if (!(usable > 0)) return ["", ""];
-  const need = isNeed ? bytes : fitNeed(bytes);
-  if (need <= usable * 0.8) return ["fits", "Fits"];
-  if (need <= usable) return ["tight", "Tight"];
-  return ["big", "Too big"];
+/* does a model file fit: Core's one Fit (engine.memory), judged by the file's size and the RAM free now; without Core no word */
+function fitAsk(bytes, name, ctx, ctk, usable) {
+  const m = String(name || "").match(/(?:^|[^a-z0-9])e?(\d+(?:[._]\d+)?)\s*b(?![a-z0-9])/i), D = window.MeridianData;
+  let r = null;
+  try { r = D && typeof D.call === "function" ? JSON.parse(D.call("engine.memory", JSON.stringify({ bytes: Number(bytes) || 0, params: m ? Number(m[1].replace("_", ".")) : bytes / 0.62e9, meta: null, ctx: ctx, ctk: ctk || "f16", spec: "off", freeBytes: usable })) || "null") : null; } catch (e) { r = null; }
+  const need = r && r.ok !== false && Number(r.need) || 0;
+  return { need: need, badge: need && usable > 0 && { FIT: ["fits", "Fits"], TIGHT: ["tight", "Tight"], NO_FIT: ["big", "Too big"] }[r.status] || ["", ""] };
 }
 function fitPlan(gib) {
-  if (gib > 7.5) return ["All levels: 0.6B and 1.7B quick, 4B daily, 9B for hard work", "GPU (Vulkan) with 2 threads was fastest on the S26"];
+  if (gib > 7.5) return ["All levels: 0.6B and 1.7B quick, 4B daily, 9B for hard work", "GPU (Vulkan); Auto-tweak in Chat finds the fastest setup for each model"];
   if (gib >= 5) return ["0.6B and 1.7B quick, 4B daily", "GPU; 9B only with nothing else open"];
   if (gib >= 3) return ["0.6B and 1.7B quick, 2B daily", "CPU or GPU"];
   if (gib > 0) return ["0.6B only", "CPU"];
@@ -3136,9 +3128,9 @@ function modelFitInner(p) {
       modelFiles.list.forEach(function (f) {
         html += '<div class="kv fitrow"><span class="fitname">' + esc(f.name) + '</span><b class="plain">' + esc(gb(f.size)) + '</b></div>';
         [2048, 4096, 8192].forEach(function (c) {
-          const need = fitCtxNeed(f, c, ctk), badge = fitBadge(need, usable, true);
+          const ask = fitAsk(f.size, f.name, c, ctk, usable), need = ask.need, badge = ask.badge;
           const t = tested.filter(function (x) { return x.ok && x.ctx === c && x.ctk === ctk && String(x.file || "").split("/").pop() === f.name; })[0];
-          html += '<div class="kv fitctx"><span>' + (c / 1024) + 'k · ' + ctk + ' cache · ' + esc(t ? t.backend : "Vulkan or CPU") + '<br><small class="muted">' + (t ? 'Tested on this phone ' + esc(t.date) + ': ' + t.tg + ' t/s, peak ' + (t.peakMB / 1024).toFixed(2) + ' GB' : 'Estimated: ' + gb(need) + ' needed') + '</small></span><b class="plain">' + (badge[0] ? '<em class="fitbadge ' + badge[0] + '">' + esc(t ? "Tested" : badge[1]) + '</em>' : "") + '</b></div>';
+          html += '<div class="kv fitctx"><span>' + (c / 1024) + 'k · ' + ctk + ' cache · ' + esc(t ? t.backend : "Vulkan or CPU") + '<br><small class="muted">' + (t ? 'Tested on this phone ' + esc(t.date) + ': ' + t.tg + ' t/s, peak ' + (t.peakMB / 1024).toFixed(2) + ' GB' : need ? 'Estimated: ' + gb(need) + ' needed' : 'Open Meridian Core for the estimate') + '</small></span><b class="plain">' + (badge[0] ? '<em class="fitbadge ' + badge[0] + '">' + esc(t ? "Tested" : badge[1]) + '</em>' : "") + '</b></div>';
         });
       });
       html += '<p class="muted">Estimated = file + KV cache for that context + working memory, against free RAM now. Tested = Meridian Chat ran a prompt of the full length at that context on this phone (Chat · Models · Fit check).</p>';
@@ -3162,7 +3154,7 @@ function modelFitInner(p) {
     modelFiles.list.forEach(function (f) {
       html += T.row(f.name, gb(f.size), "");
       [2048, 4096, 8192].forEach(function (c) {
-        const need = fitCtxNeed(f, c, ctk), badge = fitBadge(need, usable, true);
+        const ask = fitAsk(f.size, f.name, c, ctk, usable), need = ask.need, badge = ask.badge;
         const hit = tested.filter(function (x) { return x.ok && x.ctx === c && x.ctk === ctk && String(x.file || "").split("/").pop() === f.name; })[0];
         const sentence = (c / 1024) + "k · " + ctk + " cache · " + (hit ? hit.backend : "Vulkan or CPU") + ". " + (hit ? "Tested on this phone " + hit.date + ": " + hit.tg + " t/s, peak " + (hit.peakMB / 1024).toFixed(2) + " GB" : "Estimated: " + gb(need) + " needed");
         const mark = badge[0] ? '<em class="fitbadge ' + badge[0] + '">' + esc(hit ? "Tested" : badge[1]) + '</em>' : "";
@@ -3176,8 +3168,8 @@ function modelFitInner(p) {
 function modelFitCard(p) {
   const usable = Number(p && p.memFree) || 0;
   const u = usable > 0 ? gb(usable) : "2.0 GB";
-  const a = usable <= 0 || fitNeed(1.2 * 1073741824) <= usable ? "fits and runs" : "does not fit";
-  const b = usable > 0 && fitNeed(4 * 1073741824) <= usable ? "would also fit" : "would not fit";
+  const fits = function (size) { return /^(fits|tight)$/.test(fitAsk(size * 1073741824, "", 4096, "f16", usable || 2 * 1073741824).badge[0]); };
+  const a = fits(1.2) ? "fits and runs" : "does not fit", b = fits(4) ? "would also fit" : "would not fit";
   const T = window.MeridianTW;
   const how = T
     ? T.row("How it works", "A model file (.gguf) is loaded into RAM to run. If the file is bigger than the free RAM, the phone slows down or the app closes. Parallel picks the models that fit automatically.", "")

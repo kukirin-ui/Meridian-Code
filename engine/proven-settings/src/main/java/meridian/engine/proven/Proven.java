@@ -11,20 +11,14 @@ import meridian.library.mind.BuildCard;
 import meridian.library.mind.Mind;
 
 /**
- * A port's proven settings: what to try, which measured best, and the preset that would carry it. Keeps nothing of its
+ * A port's proven settings: which measured best, and the preset that would carry it. Keeps nothing of its
  * own: what was measured lives in Core's Mind as build cards (library/mind); a preset changes only when the owner
  * applies one (port-preset's set.sh with the lines apply() gives).
- *   what to measure comes from Tune (the model recognized, the known start, a small ring around it).
+ *   what to measure is the optimizer's to say (native/tune; engine/bench-runner runs it).
  *   best: the port's build cards that ran (OBSERVED or better), fastest writing first, then reading, then less RAM.
  */
 public final class Proven {
     private Proven() { }
-
-    /** a preset to measure and why it is tried */
-    public static final class Candidate {
-        public final Preset preset; public final String source;
-        public Candidate(Preset preset, String source) { this.preset = preset; this.source = source; }
-    }
 
     /** a measured configuration and its trust */
     public static final class Ranked {
@@ -42,6 +36,20 @@ public final class Proven {
         }
         r.sort(Comparator.comparingDouble((Ranked x) -> -x.card.tgTps).thenComparingDouble(x -> -x.card.ppTps).thenComparingLong(x -> x.card.rssMb));
         return r.subList(0, Math.min(n, r.size()));
+    }
+
+    /** the fastest card of a model with every layer on this phone's GPU, on any port: from the serving path when there is one,
+     *  else Auto-tweak's; null when it was never measured here */
+    public static BuildCard fastest(Mind mind, String model, String device) {
+        BuildCard best = null;
+        for (Map<String, Object> row : mind.cards("build-")) {
+            BuildCard c = BuildCard.of((String) row.get("body"));
+            if (c == null || !c.ok || !c.device.equals(device) || Trust.of((String) row.get("trust")).ordinal() < Trust.OBSERVED.ordinal()) continue;
+            if (c.model.isEmpty() || !(model.equals(c.model) || model.endsWith("/" + c.model)) || !c.ngl.matches("[1-9]\\d*") || c.cores.isEmpty()) continue;
+            boolean server = BuildCard.SERVER.equals(c.method), had = best != null && BuildCard.SERVER.equals(best.method);
+            if (best == null || (server != had ? server : c.tgTps > best.tgTps)) best = c;
+        }
+        return best;
     }
 
     /** the KEY=value changes that turn the port's preset into this measured one (each one a set.sh call); empty: the same */

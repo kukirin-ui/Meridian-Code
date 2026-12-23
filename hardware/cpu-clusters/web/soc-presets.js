@@ -22,7 +22,7 @@
     {
      "id": "exynos2600",
      "name": "Exynos 2600 (Xclipse 960)",
-     "match": "xclipse 960|exynos ?2600",
+     "match": "s5e9965|xclipse 960|exynos ?2600",
      "backend": [
       "gpu",
       "rule:the source's -ngl 40 is every layer of the 16-layer LFM2.5 1.2B it measured, so all layers on the GPU (alen_s26)"

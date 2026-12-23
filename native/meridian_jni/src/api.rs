@@ -285,6 +285,7 @@ pub fn call(op: &str, args: &str) -> Result<String, Error> {
             let why = learning::answer::weak(st(&a, "question").unwrap_or(""), st(&a, "reply").unwrap_or(""), need, called);
             json!({"ok": true, "weak": why.is_some(), "why": why.unwrap_or("")})
         }
+        "tune" => tune::answer(&a).map_err(bad)?,
         "structSimilarity" => json!({"ok": true, "score": retrieval::structural::similarity(st(&a, "a").unwrap_or(""), st(&a, "b").unwrap_or(""))}),
         "summarise" => {
             let frames: Vec<Frame> = a

@@ -79,24 +79,6 @@ function poll(lines) {
   for (let i = 0; i < 4; i++) await turn();
   ok(a.run("__res && __res.ok") === false && Number(a.run("__n")) === 1 && a.run("MeridianLive.polling()") === false, "no Termux answer does not start a watched job", a.run("JSON.stringify(__res)"));
 
-  const speeds = '{"n_prompt":8,"avg_ts":10}\\n{"n_gen":4,"avg_ts":5}\\n';
-  const partial = '{"n_prompt":8,"avg_ts":10}\\n';
-  a.run("window.__full = MeridianAutoTune.parseOne('" + speeds + "'); window.__part = MeridianAutoTune.parseOne('" + partial + "');"
-    + "window.__bad = MeridianAutoTune.parseOne('" + speeds + "');"
-    + "window.__stFull = MeridianAutoTune.measureState({ ok: true, out: 'exit 0' }, __full);"
-    + "window.__stFail = MeridianAutoTune.measureState({ ok: false, out: 'exit 1' }, __bad);"
-    + "window.__stPart = MeridianAutoTune.measureState({ ok: true, out: 'exit 0' }, __part);"
-    + "window.__ranked = MeridianAutoTune.rank([{ state: 'fail', r: { pp: 10, tg: 5, hot: 0 } }, { state: 'done', r: { pp: 3, tg: 3, hot: 0 } }]);");
-  ok(a.run("__stFull") === "done", "both speeds and a successful run are done");
-  ok(a.run("__stFail") === "fail" && !!a.run("__bad.err"), "speeds from a failed run are not a finished measurement", a.run("JSON.stringify([__stFail,__bad.err])"));
-  ok(a.run("__stPart") === "fail", "a prompt speed without a write speed is not done", a.run("__stPart"));
-  ok(a.run("__ranked.length") === 1 && a.run("__ranked[0].state") === "done", "rank keeps only a done measurement", a.run("JSON.stringify(__ranked)"));
-
-  a.ctx.__benchOut = '{"avg_ts":40}';
-  a.run("window.__emb = MeridianSearchModel.readBench({ ok: false, out: __benchOut }); window.__embOk = MeridianSearchModel.readBench({ ok: true, out: __benchOut });");
-  ok(a.run("__emb.pp") === 0 && !!a.run("__emb.err"), "a failed embedding bench does not keep its speed", a.run("JSON.stringify(__emb)"));
-  ok(a.run("__embOk.pp") === 40 && a.run("__embOk.err") === "", "a successful embedding bench keeps its read speed", a.run("JSON.stringify(__embOk)"));
-
   async function stopWith(out) {
     const lit = out === null ? "null" : JSON.stringify({ out: out });
     a.run("window.termuxFree = function () { return true; }; window.__sc = '';"

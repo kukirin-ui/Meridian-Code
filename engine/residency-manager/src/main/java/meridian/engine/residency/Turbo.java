@@ -6,11 +6,14 @@ import java.util.List;
 import java.util.Map;
 
 import meridian.engine.memory.Fit;
+import meridian.engine.memory.Room;
 import meridian.engine.portpreset.Preset;
 
 /**
- * Aurora's Turbo: her model port with every CPU core, every layer on the GPU and the largest context Core's one Fit
- * allows, up to 65,536. Off puts back exactly what the preset had before. Only Core restarts the port (WorkService,
+ * Aurora's Turbo: her model port on the cores that are fastest for a model on this phone, every layer on the GPU and the
+ * largest context Core's one Fit allows, up to 65,536 (engine/fit Room). The cores come from the optimizer (native/tune,
+ * op start): measured here, else published for the chip, else the big ones. All cores at once is not faster: on the S26
+ * they write 21.9 tokens a second, three threads on cores 6-8 with the GPU 47. Off puts back exactly what the preset had before. Only Core restarts the port (WorkService,
  * kind "turbo"); this class only decides, from the port's own preset and model file (PortFit.factsScript), and writes
  * the Termux lines that change the preset through engine/port-preset's change.sh, so every step is kept and undoable.
  * When the memory does not allow it, or the Fit cannot tell, it says so and changes nothing.
@@ -18,9 +21,11 @@ import meridian.engine.portpreset.Preset;
 public final class Turbo {
     private Turbo() { }
 
-    public static final int MAX_CTX = 65536;
-    /** the contexts tried, largest first */
-    static final int[] STEPS = { 65536, 49152, 32768, 24576, 16384, 12288, 8192, 4096 };
+    /** the threads and cores a GPU model is fastest with, and how that is known (the optimizer's answer) */
+    public static final class Cores {
+        final String threads, cores, from;
+        public Cores(int threads, String cores, String from) { this.threads = String.valueOf(threads); this.cores = cores; this.from = from; }
+    }
     /** what Turbo changes in a preset, in this order */
     public static final List<String> KEYS = List.of("THREADS", "CORES", "NGL", "CTX");
     /** where the preset's own values wait while Turbo is on (rule 5: ~/.meridian/<place>/<area>-<id>) */
@@ -47,15 +52,15 @@ public final class Turbo {
 
     /**
      * Turbo on for the port in facts (PortFit.factsScript's output). availMb: MemAvailable now. running: the port's server
-     * runs now, so the memory it holds comes back when it restarts (its own Fit, from the same preset). cpus: the phone's cores.
+     * runs now, so the memory it holds comes back when it restarts (its own Fit, from the same preset).
      */
-    public static Plan on(String facts, long availMb, int cpus, boolean running, Fit.Policy policy) {
+    public static Plan on(String facts, long availMb, Cores best, boolean running, Fit.Policy policy) {
         Preset p = PortFit.preset(facts);
         if (p == null) return Plan.no(0, "The port has no preset on the phone, so Turbo has nothing to change.");
         int port; try { port = p.port(); } catch (NumberFormatException e) { return Plan.no(0, "The port's preset has no port number."); }
         if ("litert".equals(p.get("BUILD"))) return Plan.no(port, "Port " + port + " runs LiteRT-LM, which Turbo does not tune.");
         if (!"chat".equals(p.role())) return Plan.no(port, "Port " + port + " is not a chat model, so it is not Aurora's.");
-        if (cpus < 1) return Plan.no(port, "Core could not count the phone's cores.");
+        if (best == null || best.cores.isEmpty()) return Plan.no(port, "Core could not read the phone's cores.");
         if (availMb < 0) return Plan.no(port, "Core could not read the free memory, so Turbo does not guess.");
         Fit.Policy pol = policy == null ? new Fit.Policy() : policy;
         long free = availMb;
@@ -67,26 +72,19 @@ public final class Turbo {
         Map<String, String> before = new LinkedHashMap<>();
         for (String k : KEYS) before.put(k, p.get(k));
         int ctxNow; try { ctxNow = Integer.parseInt(p.get("CTX")); } catch (NumberFormatException e) { ctxNow = 4096; }
-        String threads = String.valueOf(cpus), cores = cpus == 1 ? "0" : "0-" + (cpus - 1);
-        List<Integer> tries = new ArrayList<>();
-        for (int s : STEPS) if (s >= ctxNow && s <= MAX_CTX) tries.add(s);
-        if (tries.isEmpty() || tries.get(tries.size() - 1) != Math.min(ctxNow, MAX_CTX)) tries.add(Math.min(ctxNow, MAX_CTX));
-        Fit.Result last = null;
-        for (int ctx : tries) {
-            String f = with(facts, Map.of("THREADS", threads, "CORES", cores, "NGL", "99", "CTX", String.valueOf(ctx)));
-            Fit.Result r = PortFit.fit(f, free, pol);
-            if (r == null) return Plan.no(port, "The port's preset could not be read.");
-            if (r.status == Fit.Status.UNKNOWN) return Plan.no(port, "Core's memory check cannot tell for this model (" + r.why + "), so Turbo does not guess.");
-            last = r;
-            if (r.canStart) {
-                Map<String, String> after = new LinkedHashMap<>();
-                after.put("THREADS", threads); after.put("CORES", cores); after.put("NGL", "99"); after.put("CTX", String.valueOf(ctx));
-                return new Plan(true, "", port, before, after, r);
-            }
-        }
-        return new Plan(false, "The memory does not allow Turbo now: with all layers on the GPU, even context " + tries.get(tries.size() - 1)
-            + " needs " + (last == null ? "?" : last.needMb) + " MB and " + free + " MB is free (" + pol.marginMb + " MB kept free). Nothing was changed.",
-            port, before, Map.of(), last);
+        long room = free;
+        Map<String, String> after = new LinkedHashMap<>();
+        after.put("THREADS", best.threads); after.put("CORES", best.cores); after.put("NGL", "99");
+        Room.Pick r = Room.largest(Math.min(ctxNow, Room.MAX), Room.MAX, ctx -> {
+            Map<String, String> v = new LinkedHashMap<>(after); v.put("CTX", String.valueOf(ctx));
+            return PortFit.fit(with(facts, v), room, pol);
+        });
+        if (r.fit == null) return Plan.no(port, "The port's preset could not be read.");
+        if (r.fit.status == Fit.Status.UNKNOWN) return Plan.no(port, "Core's memory check cannot tell for this model (" + r.fit.why + "), so Turbo does not guess.");
+        if (r.ctx > 0) { after.put("CTX", String.valueOf(r.ctx)); return new Plan(true, "", port, before, after, r.fit); }
+        return new Plan(false, "The memory does not allow Turbo now: with all layers on the GPU, even context " + Math.min(ctxNow, Room.MAX)
+            + " needs " + r.fit.needMb + " MB and " + free + " MB is free (" + pol.marginMb + " MB kept free). Nothing was changed.",
+            port, before, Map.of(), r.fit);
     }
 
     /** the facts with some preset values changed, for the Fit */

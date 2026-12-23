@@ -1,6 +1,8 @@
 package meridian.engine.router;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -32,6 +34,47 @@ public final class AskTest {
     @Test public void anAnswerThatIsNoneIsSeenWithoutAModel() {
         assertEquals("{\"ok\":true,\"weak\":true,\"why\":\"said it does not know\"}", Ask.answer("engine.judge", "{\"question\":\"who made it?\",\"reply\":\"Nažalost, ne znam.\",\"need\":2}"));
         assertEquals("{\"ok\":true,\"weak\":false,\"why\":\"\"}", Ask.answer("engine.judge", "{\"question\":\"who made it?\",\"reply\":\"Alen did.\",\"need\":2}"));
+    }
+
+    /** a 28-layer model of 3 GB; its KV cache at f16 is about 0.44 MB a token */
+    static String ask(String more) {
+        return "{\"bytes\":3000000000,\"params\":4,\"ctk\":\"f16\",\"spec\":\"off\",\"gpuShare\":1,\"meta\":{\"arch\":\"qwen3\",\"layers\":28,\"embd\":2048,\"heads\":16,\"nKv\":16,\"keyLen\":128,\"valLen\":128,\"trainCtx\":40960}," + more + "}";
+    }
+    static double field(String json, String k) { java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"" + k + "\":(-?[0-9.E]+)").matcher(json); assertTrue(json, m.find()); return Double.parseDouble(m.group(1)); }
+
+    @Test public void theScreenGetsTheOneFitsWord() {
+        String roomy = Ask.answer("engine.memory", ask("\"ctx\":4096,\"freeBytes\":16000000000")), full = Ask.answer("engine.memory", ask("\"ctx\":4096,\"freeBytes\":2000000000"));
+        assertTrue(roomy, roomy.contains("\"status\":\"FIT\"")); assertTrue(full, full.contains("\"status\":\"NO_FIT\""));
+        assertFalse("nobody read the memory: no word", Ask.answer("engine.memory", ask("\"ctx\":4096")).contains("status"));
+        String size = Ask.answer("engine.memory", "{\"bytes\":3000000000,\"params\":4,\"ctx\":4096,\"freeBytes\":16000000000}");
+        assertTrue("no header: judged by its size, by the same rule: " + size, size.contains("\"status\":\"FIT\""));
+    }
+
+    @Test public void theRoomIsTheLargestContextThatFits() {
+        String r = Ask.answer("engine.room", ask("\"ctx\":4096,\"trainCtx\":40960,\"freeBytes\":32000000000"));
+        assertEquals(r, 32768, field(r, "ctx"), 0);
+        double ctx = 0, was = 0;
+        for (long free = 5; free <= 16; free++) { ctx = field(Ask.answer("engine.room", ask("\"ctx\":4096,\"trainCtx\":40960,\"freeBytes\":" + free * 1000000000L)), "ctx"); assertTrue("more memory never gives less", ctx >= was); was = ctx; }
+        assertTrue(ctx > 4096);
+        assertEquals("nobody read the memory", 0, field(Ask.answer("engine.room", ask("\"ctx\":4096")), "ctx"), 0);
+    }
+
+    @Test public void theCacheIsHalvedOnlyWhenThatHelpsAndMayBeDone() {
+        /* find the free memory where f16 is not a fit any more and q8_0 is */
+        String tight = null;
+        for (long mb = 3000; mb < 20000 && tight == null; mb += 100) {
+            String q = "\"ctx\":8192,\"lower\":true,\"freeBytes\":" + mb * 1048576L, r = Ask.answer("engine.room", ask(q));
+            if (r.contains("\"ctk\":\"q8_0\"") && field(r, "ctx") > 0) tight = q;
+        }
+        assertNotNull("somewhere the smaller cache is what makes it fit", tight);
+        assertTrue("the owner's own choice stays", Ask.answer("engine.room", ask(tight.replace("true", "false"))).contains("\"ctk\":\"f16\""));
+        assertTrue(Ask.answer("engine.room", ask("\"ctx\":8192,\"lower\":true,\"freeBytes\":32000000000")).contains("\"ctk\":\"f16\""));
+    }
+
+    @Test public void theOptimizerAnswersThroughCore() {
+        String r = Ask.answer("engine.tune", "{\"goal\":\"speed\",\"now\":{\"backend\":\"cpu\",\"threads\":4,\"cores\":\"6-9\"}}");
+        assertTrue(r, r.contains("\"do\":\"run\"") && r.contains("-ngl 0 -C 0x3C0 -t 4 -p 512 -n 64 -d 0,2048"));
+        assertTrue(Ask.answer("engine.tune", "{\"op\":\"nothing\"}").contains("\"ok\":false"));
     }
 
     @Test public void tokensAreCharactersOverThreePointTwo() {

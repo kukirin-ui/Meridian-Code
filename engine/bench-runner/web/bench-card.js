@@ -67,7 +67,7 @@
       return { ok: true, id: cid };
     }, function (e) { return { ok: false, why: String(e && e.message || e) }; });
   }
-  /* the build cards of one port that Core keeps (route mind.cards), as { method, ok, pp, tg, rssMb, model, at, id }, newest
+  /* the build cards of one port that Core keeps (route mind.cards), as { method, ok, pp, tg, rssMb, model, threads, cores, ngl, at, id }, newest
      first; o: { model (file name), method, ok } filter */
   function read(port, o) {
     o = o || {};
@@ -77,7 +77,7 @@
       var i = String(c.body || "").lastIndexOf("\nData: "), d = null;
       try { d = i >= 0 ? JSON.parse(String(c.body).slice(i + 7)) : null; } catch (e) { d = null; }
       if (!d) return;
-      var x = { id: c.id, method: d.method || "server", ok: !!d.ok, pp: Number(d.pp) || 0, tg: Number(d.tg) || 0, rssMb: Number(d.rssMb) || 0, model: String(d.model || ""), at: Number(c.at) || 0 };
+      var x = { id: c.id, method: d.method || "server", ok: !!d.ok, pp: Number(d.pp) || 0, tg: Number(d.tg) || 0, rssMb: Number(d.rssMb) || 0, model: String(d.model || ""), threads: String(d.threads || ""), cores: String(d.cores || ""), ngl: String(d.ngl == null ? "" : d.ngl), at: Number(c.at) || 0 };
       if (o.model && x.model !== o.model) return;
       if (o.method && x.method !== o.method) return;
       if (o.ok != null && x.ok !== !!o.ok) return;

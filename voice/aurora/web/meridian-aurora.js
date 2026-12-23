@@ -280,15 +280,15 @@
     };
     return box;
   }
-  /* Turbo (Core › Aurora too): Core restarts her model port with every core, every layer on the GPU and the largest context
+  /* Turbo (Core › Aurora too): Core restarts her model port on its fastest cores, every layer on the GPU and the largest context
      the memory allows (up to 65,536); off brings the port's own preset back. One job in Core (kind "turbo"); her own calls
      stay off the work-steps sheet. */
   function turbo() {
     coreTurbo({ job: "state" }, 30).then(function (r) {
       if (/Core is needed/.test(r.err)) { say("Turbo needs Meridian Core: Core restarts my model's port.", [{ t: "Close", bye: true, run: close }]); return; }
       var on = !!(r.ok && /^on /.test(r.text));
-      say(on ? "Turbo is on: my model has every core, every layer on the GPU and the largest context that fits. Turn it off? Core restarts my port, 1 to 4 minutes."
-        : "Turbo gives my model every core, every layer on the GPU and the largest context the memory allows, up to 65,536. Core restarts my port, which takes 1 to 4 minutes. Turn it on?",
+      say(on ? "Turbo is on: my model runs on the cores it is fastest on, every layer on the GPU, with the largest context that fits. Turn it off? Core restarts my port, 1 to 4 minutes."
+        : "Turbo puts my model on the cores it is fastest on, every layer on the GPU, with the largest context the memory allows, up to 65,536. Core restarts my port, which takes 1 to 4 minutes. Turn it on?",
         [{ t: on ? "Turn Turbo off" : "Turn Turbo on", go: true, run: function () { turboSet(!on); } }, { t: "Not now", bye: true, run: close }]);
     });
   }

@@ -53,7 +53,7 @@ public final class CoreGovernor {
             p.wifi = nc != null && (nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET));
             p.mobileData = nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
         } catch (Throwable e) { android.util.Log.w("core.governor", "the network was not read", e); }
-        p.bigCores = Math.max(2, Math.round(Runtime.getRuntime().availableProcessors() * 0.4f));
+        p.bigCores = com.meridian.core.work.PhoneCores.big();
         p.memState = MemoryGovernor.state();
         trend(c, p);
         p.heatShift = HEAT.active();

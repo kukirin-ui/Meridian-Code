@@ -59,6 +59,10 @@ Each entry was compared at source level. The register records:
   3. Model Lab's streamed speed test writes a server card too: the configuration is the port's preset, the RAM is the running server's RssAnon read right after the run (`engine/port-health`'s `health.sh`, as `bench.sh` reads it). Without a RAM reading the card records that the run did not count.
   4. Core's Mind has a read-only `mind.cards` route (`Mind.family`: a card family by the start of its ids, newest first); `MeridianBenchCard.read(port, {model, method, ok})` reads the cards back, and Model Lab shows Core's newest server card for the model when the page has no result of its own.
 - **Test:** `library/mind` `BuildCardTest`, `MindTest.aPageReadsACardFamilyNewestFirstAndOnlyByItsStart`; `tools/check/test_pages.js` "Bench card" (the page's id, body and Data line are Java's; the cards read back filtered).
+- **2026-12-23, one optimizer:** Auto-tweak, the speed test, the thread sweep, the search model's test, Core's unused `Tune` ring
+  and Turbo each chose and judged settings their own way. All of it is `native/tune` now (`engine.tune`): one plan, one
+  reader of llama-bench, one score. The largest context that fits is `engine/fit` `Room` for the page and for Turbo, and
+  Parallel's Model fit page asks the one Fit too.
 
 ## C6. Starting a model server — resolved; standalone Chat starts its own (2026-12-13)
 

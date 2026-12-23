@@ -13,20 +13,14 @@ in RAM):
 - One measurement at a time, never several servers at once: on a phone 4 to 8 llama-servers side by side end in Android
   ending Termux, and two runs on the same cores slow each other, so the numbers would be wrong too.
 - Each candidate is asked to the Fit first; NO_FIT and UNKNOWN are not run.
+- autotune.js optimize(): the page's one way to measure with llama-bench; it runs what the optimizer (native/tune) asks for.
 - Each candidate carries where it came from (the port's preset, a measured source such as the S26 SoC preset, a rule, the
   sweep), so a result can say why it was tried.
 
-## Where it is today
-
-- apps/chat/web/chat.js (benchScript, benchParse, benchFmt, benchCfg, benchRun, benchLast, benchLine, specParse, specVerdict, specTest, sweepThreads, sweepParse, sweepRun, fitTest)
-- apps/chat/web/autotune.js (args, smeLine, script, parseOne, score, groups, ubs, placements, grid, more, job, runAll)
-- apps/chat/web/port-windows.js (askScript, propsScript)
-
-
 ## What the code really does
 
-- Three bench paths exist: Chat's speed test (llama-bench), Auto-tweak's grid (llama-bench jsonl per candidate) and the port window's quick ask.
-- All are pinned to the model's cores; the owner's rule for phone benches is cores 6-9 and -ngl 40.
+- Two things are measured, and they are not comparable: the kernels (llama-bench: the optimizer's runs) and the serving path
+  (bench.sh: Model Lab, the fit test, drafting on and off). Each has its own card (BuildCard's method).
 
 ## Inputs
 

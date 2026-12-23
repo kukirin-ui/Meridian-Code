@@ -35,7 +35,7 @@ golden/run.sh records the old Residency's answers (with ModelGate, ModelRoles, W
 
 ## Aurora's Turbo
 
-Turbo.java decides Turbo for the port Aurora's job routes to now: THREADS and CORES become every core of the phone, NGL
+Turbo.java decides Turbo for the port Aurora's job routes to now: THREADS and CORES become the ones the model is fastest on (the optimizer, native/tune: measured here, else published for the chip, else the big cores), NGL
 99, and CTX the largest of 65,536, 49,152, 32,768, 24,576, 16,384, 12,288, 8,192 and 4,096 (never below the preset's own)
 that the one Fit allows, with the memory the running server holds counted as free for its restart. It writes the Termux
 lines: the preset's own values are kept in ~/.meridian/state/engine-residency-manager/turbo-PORT.env, each key goes

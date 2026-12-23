@@ -24,5 +24,11 @@ What this station must always and never do, and what checks each rule.
 4. Model Lab's Index and Speed results each have Share score card: the run's own record becomes a picture (media/score-card)
    shared through Android's share sheet.  
    Checked by: node tools/check/test_stations.js media/score-card (scorecardtest.js)
-5. Auto-tweak lowers a model's KV cache to q8_0 only when the Fit says it is tight in free RAM at f16 (the fitCtx check, 85% of MemAvailable), never with flash attention off and never over the owner's own KV cache type  
-   Checked by: node tools/check/test_stations.js engine/bench-runner (kvtighttest.js)
+5. What to measure, what a result is worth and what wins is decided only by Core's engine.tune (native/tune). Every llama-bench run on a page goes through optimize() in autotune.js: Auto-tweak, the speed test, the thread sweep, the search model's test  
+   Checked by: test/optimizertest.js (Chat's page with the real engine), native/tune tests/phones.rs (phones whose true speeds are known)
+6. The owner's settings change only when another setup is at least 3 % faster and the difference is three times its own error  
+   Checked by: native/tune never_changes_good_settings_for_noise
+7. The context and the KV cache type after a tune are the one Fit's answer (engine.room): the cache goes to q8_0 only when that helps, never with flash attention off and never over the owner's own type  
+   Checked by: AskTest.theCacheIsHalvedOnlyWhenThatHelpsAndMayBeDone, RoomTest, test/optimizertest.js
+8. A run that was stopped or cut off is not a result: it is measured again when the search goes on  
+   Checked by: test/optimizertest.js

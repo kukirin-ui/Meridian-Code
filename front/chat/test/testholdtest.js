@@ -17,7 +17,8 @@ let fails = 0; const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n
   ok(h.length === 1 && h[0].kind === "test" && h[0].quiet === true && /setsid/.test(h[0].sc) && /while .*kill -0/.test(h[0].sc), "one job starts the test, says it is a test, and stays while it runs", h);
   for (let i = 0; i < 60 && a.run("POLLS") < 2; i++) await later(200);
   await later(300); ok(a.run("R") === null, "the test is over, but the caller waits until its share of the phone is free");
-  a.run("END({ state: 'ran', code: 0, out: 'STARTED' })"); await later(300);
+  a.run("END({ state: 'ran', code: 0, out: 'STARTED' })");
+  for (let i = 0; i < 50 && a.run("R") === null; i++) await later(100);
   ok(a.run("R && R.ok") === true, "then it gets the result", a.run("JSON.stringify(R)"));
   a.run("R = null; SAYS = 'Governor held back Termux job: a build or a test is running'; MeridianLive.run('echo hi', { max: 30 }).then(function (r) { R = r; })"); await later(300);
   ok(a.run("R && !R.ok && /held back/.test(R.out)") === true, "held back: said at once, with why", a.run("JSON.stringify(R)"));

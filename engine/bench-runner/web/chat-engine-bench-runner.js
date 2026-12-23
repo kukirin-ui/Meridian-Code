@@ -5,33 +5,6 @@ MeridianPage.provide("bench.specVerdict", function () { return specVerdict; });
 let specBusy = false;
 let sweepBusy = false;
 
-function benchScript(m, tu) {   /* tu: the settings to test with (the reader passes its own) */
-  tu = tu || meshTuneFor(m); const ngl = meshNgl(m, tu);
-  return 'F=' + sq(meshPath(m.file)) + '\n[ -f "$F" ] || { echo "MISSING $F"; exit 3; }\n'
-    + llamaEnv(tu)
-    + 'command -v llama-bench >/dev/null 2>&1 || { echo "NOBENCH"; exit 4; }\n' + killPort("all") + 'sleep 1\n'
-    + meshTs(tu)
-    + 'echo "CFG ngl=' + ngl + ' t=' + tu.threads + ' cores=' + (tu.cores || "all") + '"\n'
-    /* 3.0.32 each row as it finishes (the live window reads them); llama.cpp's errors after the table */
-    + 'E=$HOME/.meridian/speed.err; mkdir -p $HOME/.meridian\n'
-    + 'timeout 400 $TS llama-bench -m "$F" -ngl ' + ngl + ' -t ' + tu.threads + ' -p 128 -n 32 -r 1' + (tu.fa === "on" ? " -fa 1" : "") + ' 2>"$E" | while IFS= read -r l; do echo "$l"; done\n'
-    + 'grep -iE "error|fail|abort|unable|not supported|out of memory" "$E" | tail -n 3; true';
-}
-/* ---- speed test: parse llama-bench into numbers ---- */
-function benchParse(o) {
-  const r = { pp: 0, tg: 0, backend: "", ngl: "", threads: "", size: "" }; let head = null;
-  String(o || "").split("\n").forEach(function (l) {
-    if (l.trim().charAt(0) !== "|" || /^\|\s*-/.test(l.trim())) return;
-    const c = l.trim().replace(/^\||\|$/g, "").split("|").map(function (x) { return x.trim(); });
-    if (c.indexOf("test") >= 0 && c.join(" ").indexOf("t/s") >= 0) { head = c; return; }
-    const col = function (n, def) { const k = head ? head.indexOf(n) : -1; return k >= 0 ? c[k] : def; };
-    const test = col("test", c.filter(function (x) { return /^(pp|tg)\d+/.test(x); })[0] || ""), ts = parseFloat(col("t/s", c[c.length - 1]));
-    if (!/^(pp|tg)\d+/.test(test) || !isFinite(ts)) return;
-    if (/^pp/.test(test)) r.pp = ts; else r.tg = ts;
-    r.backend = col("backend", c[3] || ""); r.ngl = col("ngl", ""); r.threads = col("threads", ""); r.size = col("size", c[1] || "");
-  });
-  return r;
-}
 function benchFmt(v) { return v >= 100 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toFixed(1); }
 function benchCfg(r) { return [r.mode === "hybrid" ? "CPU+GPU" : r.mode === "cpu" ? "CPU" : (r.backend || "?"), (r.ngl === "" ? "" : r.ngl + " GPU layers"), (r.threads ? r.threads + " threads" : ""), (r.cores ? "cores " + r.cores : "all cores"), (r.fa ? "FA on" : "")].filter(Boolean).join(" · "); }
 function benchCard(m) {
@@ -50,28 +23,22 @@ function benchCard(m) {
   if (raw) h += '<details class="x-benchrawd"><summary>' + esc("Raw output") + '</summary><pre class="x-benchraw">' + esc(raw) + '</pre></details>';
   return h + '</div>';
 }
+/* the speed test: the settings now, measured by the optimizer the way Auto-tweak measures (its goal "speed"), so the two
+   numbers can be compared */
 function benchRun(m, tu, role) {
-  if (benchBusy) return Promise.resolve(false);
+  const AT = MeridianPage.need("bench.autotune"); if (benchBusy || !AT) return Promise.resolve(false);
   tu = tu || meshTuneFor(m); benchBusy = m.id;
   X.mesh.loaded = ""; rolesDown(); saveX();
-  const side = tu.backend === "cpu" ? "CPU" : tu.backend === "hybrid" ? "CPU+GPU" : "GPU", bin = tu.bin === "build" ? "your build" : tu.bin === "package" ? "Termux's package" : "";
-  const lv = MeridianPage.need("chat.live");
-  if (lv) { lv.open({ title: "Speed test", model: m.name }); lv.test({ label: (role === "reader" ? "Reader · " : "") + "llama-bench pp128 / tg32 · " + tu.threads + " threads", side: side, bin: bin, n: 1, tot: 1 }); }
-  return (lv ? lv.run(wakeWrite() + benchScript(m, tu), { max: 450 }) : MeridianEngines.script(wakeWrite() + benchScript(m, tu), 450, { from: "models", kind: "test" })).then(function (r) {
-    benchBusy = "";
-    const o = String(r.out || "");
-    const raw = o.split("\n").filter(function (l) { return l.trim() && !/^CFG /.test(l); }).join("\n").slice(-1500);
-    m.benchErr = ""; m.bench = "";
+  return AT.optimize({ goal: "speed", m: m, now: AT.settings(m, tu), title: role === "reader" ? "Speed test · reader" : "Speed test" }).then(function (r) {
+    benchBusy = ""; m.benchErr = ""; m.bench = "";
+    const s = r.now && r.now.speed, raw = String(r.out || "").split("\n").filter(function (l) { return /^(\{|ERR|TIME)/.test(l); }).join("\n").slice(-1500);
     if (r.stopped) m.benchErr = "Stopped.";
-    else if (r.crashed) { m.benchErr = "The model crashed: " + String(r.crashed).slice(0, 160); m.bench = raw; }
-    else if (/MISSING/.test(o)) m.benchErr = "Model file not found.";
-    else if (/NOBENCH/.test(o)) m.benchErr = "llama-bench is not installed. In Termux: pkg install llama-cpp";
+    else if (!s) { m.benchErr = r.why || "The test did not finish."; m.bench = raw; }
     else {
-      const p = benchParse(o);
-      if (p.pp || p.tg) { p.cores = tu.cores; p.mode = tu.backend; p.fa = tu.fa === "on"; p.at = Date.now(); p.raw = raw; if (role) p.role = role; m.benchRuns = [p].concat(m.benchRuns || []).slice(0, 5); }
-      else { m.benchErr = "The test did not finish. See the raw output." + (/NOTE ([^\n]*)/.test(o) ? " " + o.match(/NOTE ([^\n]*)/)[1] : ""); m.bench = raw || "(no output)"; }
+      const p = { pp: s.pp, tg: s.tg, pp2: s.pp2, tg2: s.tg2, hot: s.hot, backend: r.now.side === "CPU" ? "CPU" : "Vulkan", ngl: String(r.now.set.ngl || 0), threads: String(tu.threads), cores: tu.cores, mode: tu.backend, fa: tu.fa === "on", at: Date.now(), raw: raw };
+      if (role) p.role = role; m.benchRuns = [p].concat(m.benchRuns || []).slice(0, 5);
+      const lv = MeridianPage.need("chat.live"); if (lv) lv.done("Writing " + benchFmt(s.tg) + " tok/s · reading " + benchFmt(s.pp) + " tok/s");
     }
-    if (lv) { const b0 = (m.benchRuns || [])[0]; if (b0 && b0.at > Date.now() - 5000) lv.result({ label: "llama-bench pp128 / tg32", side: side, bin: bin, pp: b0.pp || 0, tg: b0.tg || 0 }); lv.done(m.benchErr || (b0 ? "Writing " + benchFmt(b0.tg) + " tok/s · reading " + benchFmt(b0.pp) + " tok/s" : "")); }
     saveX(); return true;
   });
 }
@@ -113,44 +80,24 @@ function specTest(m) {
     saveX(); paint(); return !!t;
   });
 }
-/* 3.0.00 the thread count that writes fastest and the one that reads the prompt fastest, measured once with llama-bench on
-   this phone (writing often peaks at fewer threads than reading); fills Threads (-t) and Prompt threads (-tb) */
-function sweepThreads(nCores) { const n = Math.max(1, Number(nCores) || 8); return [1, 2, 3, 4, 6, 8, 10, 12].filter(function (t) { return t <= n; }).join(","); }
-function sweepParse(o) {
-  const rows = {}; let head = null;
-  String(o || "").split("\n").forEach(function (l) {
-    if (l.trim().charAt(0) !== "|" || /^\|\s*-/.test(l.trim())) return;
-    const c = l.trim().replace(/^\||\|$/g, "").split("|").map(function (x) { return x.trim(); });
-    if (c.indexOf("test") >= 0 && c.join(" ").indexOf("t/s") >= 0) { head = c; return; }
-    if (!head) return;
-    const t = Number(c[head.indexOf("threads")]), test = c[head.indexOf("test")], ts = parseFloat(c[head.indexOf("t/s")]);
-    if (!t || !/^(pp|tg)\d+/.test(test || "") || !isFinite(ts)) return;
-    const r = rows[t] = rows[t] || { t: t, pp: 0, tg: 0 }; if (/^pp/.test(test)) r.pp = ts; else r.tg = ts;
-  });
-  const list = Object.keys(rows).map(function (k) { return rows[k]; }).sort(function (a, b) { return a.t - b.t; });
-  if (!list.length) return null;
-  const best = function (k) { return list.reduce(function (a, b) { return b[k] > a[k] ? b : a; }); };
-  return { rows: list, tg: best("tg").t, pp: best("pp").t };
-}
+/* the thread count that writes fastest and the one that reads the prompt fastest (writing often peaks at fewer threads
+   than reading): the optimizer's goal "threads", one llama-bench run over the counts; fills Threads (-t) and Prompt
+   threads (-tb) */
 function sweepRun(m) {
-  if (busy || sweepBusy || benchBusy || specBusy) { toast("Wait for the current job"); return Promise.resolve(false); }
-  const tu = meshTuneFor(m), ngl = meshNgl(m, tu), ts = sweepThreads((readPhone().cores || []).length);
+  const AT = MeridianPage.need("bench.autotune");
+  if (busy || sweepBusy || benchBusy || specBusy || !AT) { toast("Wait for the current job"); return Promise.resolve(false); }
   sweepBusy = true; X.mesh.loaded = ""; rolesDown(); saveX(); paint();
-  const sc = 'F=' + sq(meshPath(m.file)) + '\n[ -f "$F" ] || { echo "MISSING $F"; exit 3; }\n' + llamaEnv(tu)
-    + 'command -v llama-bench >/dev/null 2>&1 || { echo "NOBENCH"; exit 4; }\n' + killPort("all") + 'sleep 1\n'
-    + 'timeout 900 llama-bench -m "$F" -ngl ' + ngl + ' -t ' + ts + ' -p 64 -n 32 -r 1' + (tu.fa === "on" ? " -fa 1" : "") + ' 2>&1 | grep "|"; true';
-  return MeridianEngines.script(wakeWrite() + sc, 1000, { from: "models", kind: "test" }).then(function (r) {
+  return AT.optimize({ goal: "threads", m: m, now: AT.settings(m), title: "Thread sweep" }).then(function (r) {
     sweepBusy = false;
-    const o = String(r.out || ""), s = sweepParse(o);
-    if (/NOBENCH/.test(o)) m.sweep = { err: "llama-bench is not installed. In Termux: pkg install llama-cpp" };
-    else if (/MISSING/.test(o)) m.sweep = { err: "Model file not found." };
-    else if (!s) m.sweep = { err: "The sweep did not finish." };
+    const b = r.best && r.best.set;
+    if (!b) m.sweep = { err: r.stopped ? "Stopped." : r.why || "The sweep did not finish." };
     else {
-      m.sweep = Object.assign(s, { at: Date.now() });
-      meshTuneSet(m, "threads", String(s.tg));   /* was mSet, a name local to Chat's model list: the sweep threw here and kept nothing */
-      meshTuneSet(m, "tb", String(s.pp));
+      m.sweep = { tg: Number(b.threads), pp: Number(b.tb) || Number(b.threads), rows: r.table.map(function (c) { return { t: Number(c.set.threads), pp: c.speed.pp, tg: c.speed.tg }; }), at: Date.now() };
+      const lv = MeridianPage.need("chat.live"); if (lv) lv.done(r.why);
+      meshTuneSet(m, "threads", String(m.sweep.tg));
+      meshTuneSet(m, "tb", String(m.sweep.pp));
     }
-    saveX(); paint(); return !!s;
+    saveX(); paint(); return !!b;
   });
 }
 function fitTest(m, ctx, ctk) {

@@ -45,6 +45,9 @@ public final class PortFit {
         return Preset.read(out.substring(a + 7, b));
     }
 
+    /** The model file the port's preset names; empty when the port has no preset. */
+    public static String model(String out) { Preset p = preset(out); return p == null ? "" : p.get("MODEL"); }
+
     /** The request for the one Fit. availMb: MemAvailable now (Core's reading), -1 when not read. null: no preset. */
     public static Fit.Request request(String out, long availMb, Fit.Policy policy) {
         Preset p = preset(out);

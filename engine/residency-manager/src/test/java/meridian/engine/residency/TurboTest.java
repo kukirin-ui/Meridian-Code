@@ -18,6 +18,8 @@ import meridian.engine.memory.Fit;
 /** Aurora's Turbo decides from the port's own preset and model and the one Fit; its Termux lines change the preset through
  *  change.sh (every step kept), take back a refused change, and Off puts back exactly what was there. */
 public class TurboTest {
+    /** what the optimizer answers on a phone whose big cores are 6 to 9 (native/tune tries the real one) */
+    static final Turbo.Cores FAST = new Turbo.Cores(4, "6-9", "the phone's big cores");
     static final String DENSE = PortFitTest.header("general.architecture", "qwen3", "qwen3.block_count", 28, "qwen3.embedding_length", 1024,
         "qwen3.attention.head_count", 16, "qwen3.attention.head_count_kv", 8, "qwen3.attention.key_length", 128,
         "qwen3.attention.value_length", 128, "qwen3.feed_forward_length", 3072, "qwen3.context_length", 40960);
@@ -26,45 +28,45 @@ public class TurboTest {
             + "ARGS='-np 1 --jinja'\nWAIT='120'\nLORA=''\nSPEC=''\n\nEND\nSIZE 600000000\n" + (header == null ? "" : "B64 " + header + "\n");
     }
 
-    @Test public void plentyOfMemoryGivesEveryCoreEveryLayerAndTheLargestContext() {
-        Turbo.Plan p = Turbo.on(facts("4096", DENSE), 12000, 10, false, null);
+    @Test public void plentyOfMemoryGivesTheFastestCoresEveryLayerAndTheLargestContext() {
+        Turbo.Plan p = Turbo.on(facts("4096", DENSE), 12000, FAST, false, null);
         assertTrue(p.why, p.ok);
         assertEquals(8083, p.port);
-        assertEquals(Map.of("THREADS", "10", "CORES", "0-9", "NGL", "99", "CTX", "65536"), p.after);
+        assertEquals(Map.of("THREADS", "4", "CORES", "6-9", "NGL", "99", "CTX", "65536"), p.after);
         assertEquals(Map.of("THREADS", "3", "CORES", "6-8", "NGL", "40", "CTX", "4096"), p.before);
-        assertTrue(p.words().contains("10 threads on cores 0-9, all layers on the GPU, context 65536 (was 3 threads, cores 6-8, 40 GPU layers, context 4096)"));
+        assertTrue(p.words().contains("4 threads on cores 6-9, all layers on the GPU, context 65536 (was 3 threads, cores 6-8, 40 GPU layers, context 4096)"));
     }
 
     @Test public void lessMemoryGivesTheLargestContextThatFits() {
-        Turbo.Plan p = Turbo.on(facts("4096", DENSE), 4000, 8, false, null);
+        Turbo.Plan p = Turbo.on(facts("4096", DENSE), 4000, FAST, false, null);
         assertTrue(p.why, p.ok);
         int ctx = Integer.parseInt(p.after.get("CTX"));
         assertTrue("smaller than the most: " + ctx, ctx < 65536 && ctx >= 4096);
-        int next = 0; for (int s : Turbo.STEPS) if (s > ctx) next = s;
-        Fit.Result bigger = PortFit.fit(Turbo.with(facts("4096", DENSE), Map.of("THREADS", "8", "CORES", "0-7", "NGL", "99", "CTX", String.valueOf(next))), 4000, new Fit.Policy());
+        int next = 0; for (int s : new int[] { 65536, 49152, 32768, 24576, 16384, 12288, 8192 }) if (s > ctx) next = s;
+        Fit.Result bigger = PortFit.fit(Turbo.with(facts("4096", DENSE), Map.of("THREADS", "4", "CORES", "6-9", "NGL", "99", "CTX", String.valueOf(next))), 4000, new Fit.Policy());
         assertFalse("the next step up does not fit", bigger.canStart);
     }
 
     @Test public void noRoomChangesNothingAndSaysWhy() {
-        Turbo.Plan p = Turbo.on(facts("4096", DENSE), 500, 8, false, null);
+        Turbo.Plan p = Turbo.on(facts("4096", DENSE), 500, FAST, false, null);
         assertFalse(p.ok);
         assertTrue(p.why, p.why.startsWith("The memory does not allow Turbo now") && p.why.endsWith("Nothing was changed."));
         assertTrue(p.after.isEmpty());
     }
 
     @Test public void aRunningServerGivesItsMemoryBack() {
-        Turbo.Plan cold = Turbo.on(facts("4096", DENSE), 2600, 8, false, null), warm = Turbo.on(facts("4096", DENSE), 2600, 8, true, null);
+        Turbo.Plan cold = Turbo.on(facts("4096", DENSE), 2600, FAST, false, null), warm = Turbo.on(facts("4096", DENSE), 2600, FAST, true, null);
         assertTrue(warm.ok);
         assertTrue("the running server's memory counts as free for its restart",
             !cold.ok || Integer.parseInt(warm.after.get("CTX")) >= Integer.parseInt(cold.after.get("CTX")));
     }
 
     @Test public void whatTheFitCannotTellIsNotGuessed() {
-        Turbo.Plan p = Turbo.on(facts("4096", null), 12000, 8, false, null);
+        Turbo.Plan p = Turbo.on(facts("4096", null), 12000, FAST, false, null);
         assertFalse(p.ok);
         assertTrue(p.why, p.why.contains("does not guess"));
-        assertFalse(Turbo.on(facts("4096", DENSE), -1, 8, false, null).ok);
-        assertFalse(Turbo.on("NOPRESET\n", 12000, 8, false, null).ok);
+        assertFalse(Turbo.on(facts("4096", DENSE), -1, FAST, false, null).ok);
+        assertFalse(Turbo.on("NOPRESET\n", 12000, FAST, false, null).ok);
     }
 
     /* ------------------------------------------------ the Termux lines, run with the real preset tools in a stand-in home */
@@ -102,11 +104,11 @@ public class TurboTest {
     @Test public void onKeepsTheOldValuesChangesThePresetAndOffPutsThemBack() throws Exception {
         Path h = home(), pre = h.resolve(".meridian/ports/8083/preset.env");
         String original = Files.readString(pre);
-        Turbo.Plan p = Turbo.on(facts("4096", DENSE), 12000, 10, false, null);
+        Turbo.Plan p = Turbo.on(facts("4096", DENSE), 12000, FAST, false, null);
         String out = sh(h, Turbo.onScript(p));
         assertTrue(out, out.contains("TURBO-SET 8083"));
         String now = Files.readString(pre);
-        assertTrue(now, now.contains("THREADS='10'") && now.contains("CORES='0-9'") && now.contains("NGL='99'") && now.contains("CTX='65536'"));
+        assertTrue(now, now.contains("THREADS='4'") && now.contains("CORES='6-9'") && now.contains("NGL='99'") && now.contains("CTX='65536'"));
         assertEquals(List.of(8083), Turbo.on(sh(h, Turbo.stateScript())));
         String kept = Files.readString(h.resolve(".meridian/state/engine-residency-manager/turbo-8083.env"));
         assertTrue(kept, kept.contains("THREADS='3'") && kept.contains("CORES='6-8'") && kept.contains("NGL='40'") && kept.contains("CTX='4096'"));
@@ -122,7 +124,7 @@ public class TurboTest {
     @Test public void aRefusedChangeTakesBackTheOnesBefore() throws Exception {
         Path h = home(), pre = h.resolve(".meridian/ports/8083/preset.env");
         String original = Files.readString(pre);
-        Turbo.Plan p = Turbo.on(facts("4096", DENSE), 12000, 10, false, null);
+        Turbo.Plan p = Turbo.on(facts("4096", DENSE), 12000, FAST, false, null);
         Map<String, String> bad = new java.util.LinkedHashMap<>(p.after); bad.put("NGL", "all");
         Turbo.Plan broken = new Turbo.Plan(true, "", 8083, p.before, bad, p.fit);
         String out = sh(h, Turbo.onScript(broken));

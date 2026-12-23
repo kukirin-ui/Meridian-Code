@@ -5,6 +5,7 @@
      const K = require("../../../tools/check/testkit.js");
      K.web("meridian-debug.js")       the path of that page file, wherever its station keeps it (one file of that name)
      K.root                           the repository
+     K.core("tune", {...})            an answer of Core's Rust (native/), the real one
      K.page                           the source of kernel/page/web/meridian-page.js, for a test's own vm context
    Requiring the kit also loads kernel/page's MeridianPage into this process's global scope: every app loads it first,
    and the page modules hand their capabilities to it as they load.
@@ -118,4 +119,18 @@ function body(source, signature) {
   for (; i < src.length; i++) { if (src[i] === "{") depth++; else if (src[i] === "}" && --depth === 0) return src.slice(from, i + 1); }
   throw new Error("unclosed method: " + signature);
 }
-module.exports = { root: ROOT, web, page: PAGE, readOnly, app, body };
+/* Core's Rust, the real one, for a page that asks it: K.core("tune", {...}) -> the answer (native/meridian_jni's own table
+   of ops, through its example "ask"; built the first time). One process answers one question. */
+let askBin = null;
+function core(op, args) {
+  const cp = require("child_process"), dir = path.join(ROOT, "native");
+  if (!askBin) {
+    const b = cp.spawnSync("cargo", ["build", "--release", "--offline", "--locked", "-q", "-p", "meridian_jni", "--example", "ask"], { cwd: dir, encoding: "utf8" });
+    if (b.status !== 0) throw new Error("testkit: the core does not build: " + (b.stderr || b.error));
+    askBin = path.join(dir, "target", "release", "examples", "ask");
+  }
+  const r = cp.spawnSync(askBin, [], { input: op + "\t" + JSON.stringify(args) + "\n", encoding: "utf8", maxBuffer: 1 << 26 });
+  if (r.status !== 0) throw new Error("testkit: the core did not answer: " + r.stderr);
+  return JSON.parse(r.stdout);
+}
+module.exports = { root: ROOT, web, page: PAGE, readOnly, app, body, core };

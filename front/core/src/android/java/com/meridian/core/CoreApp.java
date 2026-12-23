@@ -174,6 +174,8 @@ public final class CoreApp extends Application {
                 if (meridian.engine.router.Choice.key(r.card.model).equals(meridian.engine.router.Choice.key(model))) return r.card.tgTps;
             return 0;
         };
+        /* Turbo's cores: what was measured on this phone for the model, before what is published for its chip */
+        com.meridian.core.work.PhoneCores.measured = model -> meridian.engine.proven.Proven.fastest(MindApi.mind(app), model, android.os.Build.MODEL);
         /* heavy Termux, model-download and search-index jobs in core/work ask the same Governor */
         com.meridian.core.work.WorkService.JOB_GATE = new com.meridian.core.work.WorkService.JobGate() {
             @Override public long acquire(Context c, String job, String kind, long ramMb, int bigCores, boolean net, boolean mobileDataOk, boolean pausable, long maxMs, String[] whyOut) {

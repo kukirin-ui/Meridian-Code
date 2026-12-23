@@ -14,5 +14,6 @@ crate-type = ["cdylib", "rlib"]
 javacompat = { path = "../javacompat" }
 learning = { path = "../learning" }
 retrieval = { path = "../retrieval" }
+tune = { path = "../tune" }
 serde_json = { workspace = true }
 jni = { workspace = true }

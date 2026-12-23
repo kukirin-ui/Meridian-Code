@@ -783,8 +783,8 @@ public class WorkService extends Service {
     }
 
     /**
-     * a "turbo" job: Aurora's Turbo (engine/residency Turbo). on true: the port Aurora's job routes to now gets every core,
-     * every layer on the GPU and the largest context the Fit allows (up to 65,536), and Core restarts it; on false: the
+     * a "turbo" job: Aurora's Turbo (engine/residency Turbo). on true: the port Aurora's job routes to now gets the cores
+     * its model is fastest on (PhoneCores), every layer on the GPU and the largest context the Fit allows (up to 65,536), and Core restarts it; on false: the
      * preset's own values come back and Core restarts it; job "state": which ports have Turbo on ("on 8083" or "off").
      * Only Core restarts the port, and only when the memory allows it; a refusal changes nothing. Only the family can ask
      * (the service's signature permission), from Core's page or Aurora's window in any app.
@@ -824,7 +824,8 @@ public class WorkService extends Service {
                 JSONObject ph = PhoneReader.latest();
                 for (int i = 0; ph == null && i < 16; i++) { Thread.sleep(500); ph = PhoneReader.latest(); }   /* the first reading takes a moment */
                 long avail = ph == null ? -1 : ph.optLong("memAvail", -1) / 1024;
-                Turbo.Plan plan = Turbo.on(f.text, avail, Runtime.getRuntime().availableProcessors(), true, new Fit.Policy());
+                Turbo.Cores cores = PhoneCores.forModel(PortFit.model(f.text));
+                Turbo.Plan plan = Turbo.on(f.text, avail, cores, true, new Fit.Policy());
                 if (!plan.ok) { fail(app, id, plan.why); return; }
                 put(this, app, id, "running", "turbo", "Restarting port " + port + " with Turbo: this takes 1 to 4 minutes. " + plan.words(), 0, "", System.currentTimeMillis() - t0);
                 TermuxRunner.Streamed set = TermuxRunner.stream(this, null, Turbo.onScript(plan), null, 30000);

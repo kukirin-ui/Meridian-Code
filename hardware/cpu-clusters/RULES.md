@@ -16,6 +16,6 @@ What this station must always and never do, and what checks each rule.
 ## Its own
 
 1. Every SoC value says where it came from; the phone is matched by its SoC or GPU; a device fact is in one file only  
-   Checked by: SocPresetsTest.everyValueSaysWhereItCameFrom, thePhoneIsMatchedByItsSocOrGpu, aDeviceFactIsInOneFileOnly
+   Checked by: test/chipfactstest.js, and native/tune tests/phones.rs a_chip_is_found_by_its_model_or_its_gpu
 2. The page's soc-presets.js is generated from conf/soc-presets.json  
    Checked by: tools/gen/gensoc.py --check (tools/check/check.py)

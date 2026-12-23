@@ -6,8 +6,8 @@
    them into the preset; off stays there. The settings: off, threads, cores (taskset list; default 0-5, the small cores, so a chat model keeps the big ones), ctx, batch,
    ubatch, ngl (which llama.cpp is the port's own build). Apply fetches search-up.sh (the one script, care/maintenance's termux/search-up.sh, shipped in the app) and starts the model with it. Off stops both servers; Core then leaves
    them off (it looks again every 30 minutes, and On here starts them at once).
-   Auto-tweak: llama-bench -embd 1 -p 512 -n 0 on each core cluster (all its cores and half), on the GPU, then batch sizes on
-   the best; every result is a choice with Use this, nothing is applied by itself. */
+   Auto-tweak is the optimizer's (native/tune through engine/bench-runner): every result is a choice with Use this, nothing
+   is applied by itself. */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
 MeridianPage.provide("search.model", function () { return window.MeridianSearchModel; });
 (function (W) {
@@ -85,56 +85,23 @@ MeridianPage.provide("search.model", function () { return window.MeridianSearchM
   }
 
   /* ---------------------------------------------------------------- Auto-tweak */
-  function bench(s) { return "-embd 1 -p 512 -n 0 -r 2 -t " + s.threads + " -ngl " + s.ngl + " -b " + s.batch + " -ub " + s.ubatch + (s.mask ? " -C " + s.mask : ""); }
+  /* the optimizer's goal "read" (engine/bench-runner optimize, native/tune): a model that only reads, on each core group and
+     on the GPU, then batch sizes on the best */
   function tune(repaint) {
     if (ST.busy) return;
     var AT = MeridianPage.need("bench.autotune"); if (!AT) return;
     ST.busy = "Reading this phone…"; ST.tests = []; ST.msg = ""; repaint();
-    run(AT.DETECT + "\n", 60).then(function (r) {
-      var d = AT.parseDetect(r.out), cl = AT.clusters(d).slice().sort(function (a, b) { return Math.min.apply(null, a.ids) - Math.min.apply(null, b.ids); }), T = [];
-      cl.forEach(function (c) {
-        var ids = c.ids.slice().sort(function (a, b) { return a - b; }), span = ids[0] + "-" + ids[ids.length - 1], mk = AT.mask(ids);
-        [ids.length, Math.max(1, Math.floor(ids.length / 2))].filter(function (t, i, a) { return a.indexOf(t) === i; }).forEach(function (t) {
-          T.push({ label: "CPU · cores " + span + " · " + t + " threads", s: { threads: t, cores: span, mask: mk, ngl: 0, batch: 2048, ubatch: 2048 } });
-        });
-      });
-      if (d.hasGpu || !d.devs.length) T.push({ label: "GPU · all layers · 2 threads", s: { threads: 2, cores: "0-5", mask: "", ngl: 99, batch: 2048, ubatch: 2048 } });
-      ST.tests = T; if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").open({ title: "Auto-tweak · search model", model: "Qwen3-Embedding-0.6B" });
-      var i = 0, step = function () {
-        if (i >= ST.tests.length) {
-          var best = rank()[0];
-          if (best && !best.more) {   /* then batch sizes on the best */
-            [512, 1024].forEach(function (u) { ST.tests.push({ label: best.label + " · ubatch " + u, more: true, s: Object.assign({}, best.s, { ubatch: u, batch: Math.max(u, 2048) }) }); });
-            best.more = true; return step();
-          }
-          ST.busy = ""; ST.msg = ST.tests.some(function (t) { return t.pp; }) ? "Done. Pick one with Use this; ★ is the fastest." : "No test ran: " + (ST.tests[0] && ST.tests[0].err || "llama-bench did not answer");
-          if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").done(ST.msg); repaint(); return;
-        }
-        var t = ST.tests[i++]; ST.busy = "Test " + i + " of " + ST.tests.length + ": " + t.label; repaint();
-        if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").test({ label: t.label, n: i, tot: ST.tests.length, side: t.s.ngl ? "GPU" : "CPU", stage: "Search model" });
-        var sc = 'F=$(sed -n "s/^MODEL=\x27\\([^\x27]*\\)\x27.*/\\1/p" "$HOME/.meridian/ports/' + ports().e + '/preset.env" 2>/dev/null | head -n 1); [ -n "$F" ] || F="' + MODEL + '"\n[ -f "$F" ] || { echo "MISSING"; exit 3; }\nERRF="${TMPDIR:-$HOME}/meridian-sm.err"\nLB=$(command -v llama-bench)\n[ -n "$LB" ] || { echo NOBENCH; exit 4; }\n'
-          + 'timeout 240 "$LB" -m "$F" ' + bench(t.s) + ' -o jsonl 2>"$ERRF" | while IFS= read -r l; do case "$l" in "{"*) echo "$l";; esac; done\ngrep -iE "error|fail|unknown" "$ERRF" | tail -n 1 | sed "s/^/ERR|/"';
-        var go = MeridianPage.need("chat.live") ? MeridianPage.need("chat.live").run(sc, { max: 300, cmd: "llama-bench -m Qwen3-Embedding-0.6B " + bench(t.s) }) : run(sc, 600);
-        go.then(function (r) {
-          var g = readBench(r);
-          t.pp = g.pp; t.err = g.err;
-          if (MeridianPage.need("chat.live") && t.pp && !t.err) MeridianPage.need("chat.live").result({ label: t.label, tg: 0, pp: t.pp });
-          repaint(); step();
-        });
-      };
-      step();
+    return AT.optimize({ goal: "read", name: "Qwen3-Embedding-0.6B", title: "Auto-tweak · search model",
+      file: 'F=$(sed -n "s/^MODEL=\x27\\([^\x27]*\\)\x27.*/\\1/p" "$HOME/.meridian/ports/' + ports().e + '/preset.env" 2>/dev/null | head -n 1); [ -n "$F" ] || F="' + MODEL + '"\n',
+      on: function (a) { ST.tests = tests(a.table); if (a.do === "run") ST.busy = "Test " + (a.done + 1) + " of " + (a.done + a.left) + ": " + a.run.label; repaint(); }
+    }).then(function (a) {
+      ST.busy = ""; if (a.do === "done") ST.tests = tests(a.choices.length ? a.choices : a.table);
+      ST.msg = a.stopped ? "Stopped. Nothing was changed." : a.do !== "done" ? a.why : a.best ? "Done. Pick one with Use this; ★ is the fastest." : "No test ran: " + a.why;
+      var lv = MeridianPage.need("chat.live"); if (lv) lv.done(ST.msg); repaint();
     });
   }
+  function tests(L) { return (L || []).map(function (c) { var s = c.set; return { label: c.label, pp: c.err ? 0 : c.speed.pp, err: c.err, s: { threads: s.threads, cores: s.cores || "0-5", ngl: s.backend === "cpu" ? 0 : s.ngl, batch: s.b || 2048, ubatch: s.ub || 2048 } }; }); }
   function rank() { return ST.tests.filter(function (t) { return t.pp > 0 && !t.err; }).sort(function (a, b) { return b.pp - a.pp; }); }
-  /* an embedding bench has only a read speed. That number counts only when the run itself succeeded. */
-  function readBench(r) {
-    var o = String(r && r.out || ""), j = null;
-    o.split("\n").forEach(function (l) { if (l.charAt(0) === "{") try { j = JSON.parse(l); } catch (x) { } });
-    var failed = !r || r.ok === false || r.bad;
-    var pp = !failed && j ? Number(j.avg_ts) || 0 : 0;
-    var err = pp ? "" : failed ? ((o.match(/^ERR\|(.*)$/m) || [])[1] || "the run did not finish") : /MISSING/.test(o) ? "the 0.6B model is not in ~/models" : /NOBENCH/.test(o) ? "llama-bench is not installed" : ((o.match(/^ERR\|(.*)$/m) || [])[1] || "no result");
-    return { pp: pp, err: err };
-  }
   function use(i, repaint) {
     var t = ST.tests[i]; if (!t) return; var c = cfg();
     c.threads = t.s.threads; c.cores = t.s.cores; c.ngl = t.s.ngl; c.batch = t.s.batch; c.ubatch = t.s.ubatch; c.off = false; saveX();
@@ -198,5 +165,5 @@ MeridianPage.provide("search.model", function () { return window.MeridianSearchM
       + ".sm-res{display:grid;gap:6px;margin-top:8px}.sm-r{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;padding:8px;border-radius:10px;border:1px solid var(--x-line,#333)}.sm-r.best{border-color:var(--x-acc,#48d8ff)}.sm-r span{font-size:12.5px}.sm-r .btn,.sm-r small{grid-column:1/-1}.sm-r .btn{min-height:42px}";
     (document.head || document.documentElement).appendChild(s);
   }
-  W.MeridianSearchModel = { card: card, wire: wire, apply: apply, check: check, tune: tune, readBench: readBench, conf: function () { return confText(cfg()); }, clean: clean, starter: function () { return starterText(); }, state: function () { return ST; } };
+  W.MeridianSearchModel = { card: card, wire: wire, apply: apply, check: check, tune: tune, conf: function () { return confText(cfg()); }, clean: clean, starter: function () { return starterText(); }, state: function () { return ST; } };
 })(window);
