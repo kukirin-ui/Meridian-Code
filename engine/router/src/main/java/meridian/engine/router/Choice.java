@@ -73,12 +73,21 @@ public final class Choice {
         Order(int[] ports, int won, String why, List<String> out, boolean none) { this.ports = ports; this.won = won; this.why = why; this.out = out; this.none = none; }
     }
 
+    /** how hard the message is, 1 to 4 (engine.weigh, native/learning difficulty); 0: nobody weighed it */
+    private int need;
+    public Choice weighed(int need) { this.need = need; return this; }
+    private static final java.util.regex.Pattern SIZE = java.util.regex.Pattern.compile("(?i)(?<![a-z0-9.])(\\d{1,3}(?:[._]\\d{1,2})?)b(?![a-z0-9])");
+    /** billions of parameters as the file's name says ("Qwen3.5-4B-Q4_K_M"), 0 when it does not */
+    static double size(String model) { java.util.regex.Matcher m = SIZE.matcher(name(model)); return m.find() ? Double.parseDouble(m.group(1).replace('_', '.')) : 0; }
+    /** the hardest message a model of this size is asked first for (the same steps as Chat's defaultJobs) */
+    static int strong(double size) { return size <= 1 ? 1 : size <= 2.5 ? 2 : size <= 6 ? 3 : 4; }
+
     private Map<String, Score> all;
     /** is there anything to choose by: a pick, a need, or a judged result for this kind of job. If not, the servers are
      *  asked nothing more than before */
     boolean matters(Table.Job job) {
         all = record == null ? Map.of() : record.of(job.measure);
-        return pick != 0 || image || tokens > 0 || !all.isEmpty();
+        return pick != 0 || image || tokens > 0 || need > 0 || !all.isEmpty();
     }
 
     /** after matters(). up: the job's ports that answer now and are free, in the table's order */
@@ -101,7 +110,7 @@ public final class Choice {
 
         Map<Integer, Score> score = new HashMap<>();
         for (int p : can) { Score s = all.get(key(is.get(p).model)); score.put(p, s == null ? NOTHING : s); }
-        List<Integer> first = new ArrayList<>(can); String faster = "";
+        List<Integer> first = new ArrayList<>(can); String faster = "", weighed = "";
         if (can.contains(pick)) { first.remove((Integer) pick); first.add(0, pick); }
         else if (score.get(can.get(0)).proven()) {
             first.sort((a, b) -> Double.compare(score.get(b).weight(), score.get(a).weight()));   /* stable: a tie keeps the table's order */
@@ -115,6 +124,15 @@ public final class Choice {
                 faster = String.format(Locale.ROOT, ", as good as %s and faster (%.1f tokens a second)", name(is.get(best).model), top);
             }
         }
+        /* no results yet: the smallest running model that is strong enough for this message, the biggest one when none is. Only when
+           every name says its size: a guess would be worse than the table's order */
+        else if (need > 0 && can.size() > 1 && can.stream().allMatch(p -> size(is.get(p).model) > 0)) {
+            first.sort((a, b) -> {
+                double x = size(is.get(a).model), y = size(is.get(b).model); boolean s = strong(x) >= need, t = strong(y) >= need;
+                return s != t ? (s ? -1 : 1) : s ? Double.compare(x, y) : Double.compare(y, x);
+            });
+            if (!first.get(0).equals(can.get(0))) weighed = name(is.get(first.get(0)).model) + (need <= 2 ? ": enough for a quick question" : ": a hard message, the stronger model");
+        }
         /* what does not answer now keeps its place in the table's order, after what does */
         List<Integer> ports = new ArrayList<>();
         boolean same = first.equals(can);
@@ -122,7 +140,7 @@ public final class Choice {
         for (int p : job.ports) if (!ports.contains(p) && (!up.contains(p) || can.contains(p))) ports.add(p);
         int[] o = new int[ports.size()]; for (int i = 0; i < o.length; i++) o[i] = ports.get(i);
         int won = first.get(0);
-        return new Order(o, won, score.get(won).proven() ? said(is.get(won).model, job.measure, score.get(won)) + faster : "", out, false);
+        return new Order(o, won, score.get(won).proven() ? said(is.get(won).model, job.measure, score.get(won)) + faster : weighed, out, false);
     }
 
     /** one plain sentence: "Qwen3.5-4B-Q4_K_M: 14 of 18 code jobs passed" */

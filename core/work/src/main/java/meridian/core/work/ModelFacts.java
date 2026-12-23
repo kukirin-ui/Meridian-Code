@@ -40,6 +40,27 @@ public final class ModelFacts {
     public static double tokens(String body) { return body == null || image(body) ? 0 : tokens(body.length()); }
     public static double tokens(int chars) { double t = Context.tokens(chars); return t > SHORT ? t : 0; }
 
+    /** the kinds of work that are talk or reading, where the message itself says how strong a model it needs. The Fixer's, the
+     *  Coder's and the media jobs are not weighed: they name their model by its role */
+    static final java.util.Set<String> TALK = java.util.Set.of("chat", "aurora", "read", "research");
+    /** how hard the newest message of a request is, 1 to 4 (native/learning difficulty); 0: not weighed */
+    public static int need(String measure, String body) {
+        if (!TALK.contains(measure) || body == null) return 0;
+        Object list; try { list = map(Json.parse(body)).get("messages"); } catch (IllegalArgumentException e) { return 0; }
+        if (!(list instanceof java.util.List)) return 0;
+        java.util.List<?> l = (java.util.List<?>) list;
+        for (int i = l.size() - 1; i >= 0; i--) {
+            Map<?, ?> m = map(l.get(i));
+            if ("user".equals(m.get("role"))) return m.get("content") instanceof String ? needOf(measure, (String) m.get("content")) : 0;
+        }
+        return 0;
+    }
+    public static int needOf(String measure, String text) {
+        if (!TALK.contains(measure) || text == null || text.isBlank()) return 0;
+        Object n = map(Json.parse(meridian.kernel.rust.RustCore.call("weigh", Json.json(Map.of("text", text.length() > 20000 ? text.substring(0, 20000) : text))))).get("need");
+        return n instanceof Number ? ((Number) n).intValue() : 0;
+    }
+
     /** Core's record, for one decision */
     public static Choice.Record record(Mind mind, Random rnd, Speed speed) {
         return new Choice.Record() {

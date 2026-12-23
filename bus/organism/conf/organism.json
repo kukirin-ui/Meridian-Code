@@ -416,7 +416,8 @@
     "kernel/tasks",
     "kernel/facts",
     "library/mind",
-    "fixer/isisnot"
+    "fixer/isisnot",
+    "kernel/rust"
    ],
    "category": "board",
    "probe": "com.meridian.core.work.PortsProbe"
@@ -3119,6 +3120,10 @@
   [
    "core/work",
    "fixer/isisnot"
+  ],
+  [
+   "core/work",
+   "kernel/rust"
   ],
   [
    "engine/adapter-manager",

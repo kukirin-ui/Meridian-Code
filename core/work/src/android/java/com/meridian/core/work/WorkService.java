@@ -154,7 +154,7 @@ public class WorkService extends Service {
         else if ("wake".equals(kind)) wake(app, id, str(in, "job"), in.getBooleanExtra("on", false));
         else if ("ports".equals(kind)) ports(app, id);
         else if ("sleep".equals(kind)) sleep(app, id, num(in, "job"));
-        else if ("route".equals(kind)) route(app, verified, id, str(in, "job"), num(in, "pick"), "1".equals(str(in, "image")), num(in, "chars"));
+        else if ("route".equals(kind)) route(app, verified, id, str(in, "job"), num(in, "pick"), "1".equals(str(in, "image")), num(in, "chars"), str(in, "text"));
         else if ("ask".equals(kind)) ask(verified ? app : null, app, id, str(in, "body"));
         else if ("turbo".equals(kind)) turbo(app, id, str(in, "job"), in.getBooleanExtra("on", false));
         done();
@@ -268,11 +268,16 @@ public class WorkService extends Service {
 
     /** the one decision for every app's job: pick is the port decided before (0: none), honoured only when it is one of the
      *  job's own ports. It chooses among what runs and starts nothing. */
-    private Router.Route decide(String job, String app, boolean verified, int pick, boolean image, double tokens, long now, meridian.engine.router.Breaker breaker) {
+    private Router.Route decide(String job, String app, boolean verified, int pick, boolean image, double tokens, int need, long now, meridian.engine.router.Breaker breaker) {
         Choice.Record rec = null;
         try { rec = ModelFacts.record(com.meridian.core.mind.MindApi.mind(this), RND, SPEED); }
         catch (Throwable t) { Log.w("MeridianWork", "the model record was not read; the table's order stands", t); }
-        return Topology.router(this).resolve(job, app, verified, PROBE, breaker, now, new Choice(pick, image, tokens, WorkService::seat, rec));
+        return Topology.router(this).resolve(job, app, verified, PROBE, breaker, now, new Choice(pick, image, tokens, WorkService::seat, rec).weighed(need));
+    }
+    /** how hard the message is, for the router; what cannot be weighed goes by the table's order */
+    private static int weigh(Table.Job j, String of, boolean text) {
+        if (j == null) return 0;
+        try { return text ? ModelFacts.needOf(j.measure, of) : ModelFacts.need(j.measure, of); } catch (Throwable t) { Log.w("MeridianWork", "the message was not weighed; the table's order stands", t); return 0; }
     }
     /** the routing record of a job that goes to port */
     private Map<String, Object> routed(String job, int port, String why, List<String> tried, int[] order) {
@@ -311,7 +316,8 @@ public class WorkService extends Service {
             boolean hold; int[] order = null;
             if (routed) {
                 final boolean image = ModelFacts.image(body); final double tokens = ModelFacts.tokens(body);
-                Router.Route r = decide(job, app, verified, pick, image, tokens, t0, Topology.BREAKER);
+                final int need = weigh(router.table.job(job), body, false);
+                Router.Route r = decide(job, app, verified, pick, image, tokens, need, t0, Topology.BREAKER);
                 tried.addAll(r.tried);
                 /* no server for the job: Core starts the first one of its order that may be started and waits for it (not when
                    one runs and cannot do it: a choice never loads a model) */
@@ -320,7 +326,7 @@ public class WorkService extends Service {
                     int w = Topology.residency(WorkService.this).target(job, PROBE, eng);
                     if (w > 0) {
                         put(WorkService.this, app, id, "running", "http", "", 0, "", System.currentTimeMillis() - t0, null, WorkRecord.route(job, w, "starting the " + router.role(w) + " on " + w, tried));
-                        if (wakeWait(app, id, w, eng, tried)) { Topology.BREAKER.release(w); r = decide(job, app, verified, pick, image, tokens, System.currentTimeMillis(), Topology.BREAKER); tried.addAll(r.tried); }
+                        if (wakeWait(app, id, w, eng, tried)) { Topology.BREAKER.release(w); r = decide(job, app, verified, pick, image, tokens, need, System.currentTimeMillis(), Topology.BREAKER); tried.addAll(r.tried); }
                     }
                 }
                 if (r.none()) {
@@ -581,14 +587,14 @@ public class WorkService extends Service {
      * model on that port (Chat: adapters, sampling and thinking are per model) sends it to the port the router chose. A
      * dead connection there cools the port in the breaker; asked again, the router answers the next server of the chain.
      * text: the port ("0": none); route: { job, port, why, tried, model, measure, order }. models.choose (engine/router
-     * meridian-router.js) is this for the pages; image and chars say what the request will need.
+     * meridian-router.js) is this for the pages; image, chars and text (the message itself) say what the request will need.
      */
-    private void route(final String app, final boolean verified, final String id, final String job, final int pick, final boolean image, final int chars) {
+    private void route(final String app, final boolean verified, final String id, final String job, final int pick, final boolean image, final int chars, final String text) {
         begin(app, id, label(app) + " route");
         go(app, id, new Runnable() { public void run() {
             long t0 = System.currentTimeMillis();
             try {
-                Router.Route r = decide(job, app, verified, pick, image, image ? 0 : ModelFacts.tokens(chars), t0, Topology.BREAKER);
+                Router.Route r = decide(job, app, verified, pick, image, image ? 0 : ModelFacts.tokens(chars), weigh(Topology.router(WorkService.this).table.job(job), text, true), t0, Topology.BREAKER);
                 put(WorkService.this, app, id, r.none() ? "error" : "done", "route", String.valueOf(r.port), 0, r.none() ? "no-model: " + r.why : "",
                     System.currentTimeMillis() - t0, null, r.none() ? WorkRecord.route(job, 0, r.why, r.tried) : routed(job, r.port, r.why, r.tried, r.order));
             } catch (Throwable t) {
@@ -785,7 +791,7 @@ public class WorkService extends Service {
                     end(app, id); return;
                 }
                 if (!onPorts.isEmpty()) { put(this, app, id, "done", "turbo", "Turbo is already on (port " + onPorts.get(0) + ").", 0, "", System.currentTimeMillis() - t0); end(app, id); return; }
-                Router.Route r = decide("aurora", app, true, 0, false, 0, t0, null);
+                Router.Route r = decide("aurora", app, true, 0, false, 0, 0, t0, null);
                 if (r.none()) { fail(app, id, "Aurora's model is not running now, so Turbo has no port to change. Start it in Core › Boot, then turn Turbo on."); return; }
                 int port = r.port;
                 TermuxRunner.Streamed f = TermuxRunner.stream(this, null, PortFit.factsScript(port), null, 30000);

@@ -16,6 +16,10 @@ A message for a model on this phone, from start to end. Chat's turn asks; it kno
   Android, its template refuses the rules, its context can grow), else a stronger one. What it had to take over is kept as a
   failed answer, so the next message like it starts higher.
 
+The other apps get the same scale from Core: a talk or reading job (chat, aurora, read, research) without judged results goes to
+the smallest running model that is strong enough for its newest message (engine/router Choice, core/work ModelFacts.need). It
+starts nothing, and a model whose name does not say its size changes nothing.
+
 How good the scale is: on 30 new questions it was not set with, 26 went where a person sent them; the regular expression before
 it had 19. Its own set of 53 is in native/learning/src/difficulty.rs.
 

@@ -50,7 +50,7 @@ public final class Work {
         try {
             JSONObject o = new JSONObject(json == null || json.length() == 0 ? "{}" : json);
             Intent i = intent(kind, id);
-            for (String k : new String[] { "url", "body", "headers", "cmd", "script", "job", "path", "jobKind", "pick", "image", "chars" }) if (o.has(k)) i.putExtra(k, o.optString(k));
+            for (String k : new String[] { "url", "body", "headers", "cmd", "script", "job", "path", "jobKind", "pick", "image", "chars", "text" }) if (o.has(k)) i.putExtra(k, o.optString(k));
             if (o.has("stream")) i.putExtra("stream", o.optBoolean("stream"));
             if (o.has("on")) i.putExtra("on", o.optBoolean("on"));
             ctx.startForegroundService(i);

@@ -4,6 +4,16 @@
    fitUi: a file's details being read or a fit being tested (busy names it, msg is its line); benchBusy: the model a speed test
    measures (llama-bench needs the whole phone, one at a time); autoSizing: the sizes of new files being read, one by one */
 let fitUi = { ctk: "", busy: "", msg: "" }, benchBusy = "", autoSizing = false;
+/* why a tap has to wait, in words, or "": Termux itself runs many commands at once, so only what would spoil the other work waits.
+     "start"  a model start or a build: one at a time, and not under a speed test
+     "short"  a command or a question to a port: only not under a speed test, whose numbers it would change
+   Stopping a port never waits. */
+function mustWait(kind) {
+  const m = benchBusy ? meshModels().find(function (x) { return x.id === benchBusy; }) : null;
+  if (benchBusy) return "The speed of " + (m ? m.name : "a model") + " is being measured. Try again when that is done, or stop the test.";
+  if (kind !== "start") return "";
+  return meshBusy() || meshStarting() || (fitUi.busy ? "A fit test is running. Try again when that is done." : "");
+}
 /* is the phone free for a short job of the ports: nothing answers, starts, stops, is measured or read right now */
 function termuxFree() {
   var g = typeof globalThis !== "undefined" ? globalThis : window;

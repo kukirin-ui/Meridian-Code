@@ -158,7 +158,7 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     if (!m) { open(port, "model"); toast("Pick a model for port " + port); return; }
     if (m.missing) { toast(m.name + ": the file is not on the phone"); return; }
     if (S.busy[port]) return;
-    if (!termuxFree()) { toast("Termux is busy. Try again when it is free."); return; }
+    var hold = mustWait("start"); if (hold) { toast(hold); return; }
     if (s && s !== "fixer" && !isSem(port) && !roleModel(s)) { toast(m.name + " already runs on " + MAIN_PORT + ". Give " + port + " another model."); return; }
     S.busy[port] = "loading " + m.name + "…"; say(port, "▶ load " + m.name + " on " + port); redrawAll(); paintCards();
     waitPoll().then(function () {
@@ -175,7 +175,6 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
   function stop(port) {
     port = Number(port); var s = seatOf(port), p = pipeState();
     if (S.busy[port]) return;
-    if (!termuxFree()) { toast("Termux is busy. Try again when it is free."); return; }
     S.busy[port] = "stopping…"; say(port, "■ stop " + port); redrawAll(); paintCards();
     waitPoll().then(function () { return termuxRun(killPort(port), 40); }).then(function (r) {
       S.busy[port] = "";
@@ -428,7 +427,7 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
   function shellRun(port, cmd) {
     var w = win(port); cmd = String(cmd || "").trim(); if (!cmd || !w) return;
     if (S.cmd) { toast("A command is still running"); return; }
-    if (!termuxFree()) { toast("Termux is busy. Try again when it is free."); return; }
+    var hold = mustWait("short"); if (hold) { toast(hold); return; }
     w.hist = w.hist.filter(function (c) { return c !== cmd; }).concat([cmd]).slice(-12);
     var sc = shellScript(port, w.cwd, cmd);
     S.cmd = 1; say(port, port + " $ " + cmd); redrawAll(true);
@@ -450,7 +449,7 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
       if (W.mfConfirm) mfConfirm("The speed test stops every running model first (llama-bench needs the RAM). Go on?", { ok: "Run it" }).then(function (y) { if (y) go(); }); else go();
       return;
     }
-    if (!termuxFree()) { toast("Termux is busy. Try again when it is free."); return; }
+    var hold = mustWait("short"); if (hold) { toast(hold); return; }
     var U = "http://127.0.0.1:" + port;
     if (kind === "rerank" || kind === "embed") {
       out(kind === "rerank" ? "Scoring a known pair on " + port + "…" : "Making one vector on " + port + "…");
@@ -604,7 +603,7 @@ echo "DIMS $(echo "$R" | grep -o '"embedding":\[[^]]*\]' | head -n 1 | tr ',' '
     if ((v = attr(t, "data-pwtab"))) { var tb = v.split("|"); X.tweaksSec = "llama"; X.llamaSeg = tb[0]; if (tb[1]) X.llamaPort = Number(tb[1]); saveX(); xsheet = "phone"; paint(); return; }
     if ((v = attr(t, "data-pwpre"))) { var p = v.split("|"); MP().setProfile(Number(p[0]), p[1]); S.bmsg = S.bmsg || {}; S.bmsg[p[0]] = "Port " + p[0] + ": " + MP().label(p[1]) + ". Its next start uses it (built once in the background when it is not there yet)."; termuxRun(MP().writeEnsure(Number(p[0])) + "echo OK", 20).then(function () { refreshStatus(function () { if (tweaksOpen()) paint(); }); }); paintCards(); redrawAll(); if (tweaksOpen()) paint(); return; }
     if ((v = attr(t, "data-pwbld"))) {
-      var q = v.split("|"); if (!termuxFree()) { toast("Termux is busy. Try again when it is free."); return; }
+      var q = v.split("|"), hold = mustWait("start"); if (hold) { toast(hold); return; }
       S.bmsg = S.bmsg || {}; S.bmsg[q[0]] = "Port " + q[0] + "…"; redrawAll();
       waitPoll().then(function () { return MP().act(Number(q[0]), q[1]); }).then(function (msg) { S.bmsg[q[0]] = msg; toast(String(msg).split("\n")[0]); refreshStatus(function () { if (tweaksOpen()) paint(); }); redrawAll(); });
       return;

@@ -993,7 +993,7 @@
   function lookUp(q) {
     var Jobs = W.MeridianJobs, up = Jobs && typeof Jobs.model === "function" && (typeof Jobs.available !== "function" || Jobs.available());
     var none = { port: 0, b: 0 };
-    return (up ? seatFor().catch(function () { return none; }) : Promise.resolve(none)).then(function (seat) {
+    return (up ? seatFor(q).catch(function () { return none; }) : Promise.resolve(none)).then(function (seat) {
       return W.MeridianEngines.ask("knowledge", "find", { q: q, modelB: seat.b, app: APP }, { from: "aurora" })
         .then(function (r) { return Object.assign({}, r.output || { text: "", cards: [] }, { port: seat.port }); });   /* the model the cards were sized for gets the question */
     });
@@ -1040,8 +1040,8 @@
   }
   /* which running model will answer her: { port, b } from Core's one decision (models.choose), the size read from the name
      of the file that runs there. b 0 means unknown: the pack then gives the full set of cards, it does not pretend the model is 4B */
-  function seatFor() {
-    var E = W.MeridianEngines, q = { job: "aurora" };
+  function seatFor(text) {
+    var E = W.MeridianEngines, q = { job: "aurora", text: String(text || "").slice(0, 8000) };
     /* Gaming's page has no Models engine: the Run engine carries the same question to Core, who decides it for every app */
     if (!E.has("models", "choose")) return E.ask("run", "job", { kind: "route", req: q }, { from: "aurora", seconds: 9 }).then(function (r) { return seatOf(r.output && r.output.ok ? r.output.route : null); });
     return E.ask("models", "choose", q, { from: "aurora" }).then(function (r) { return seatOf(r.output); });

@@ -11,6 +11,7 @@
     if (!job) throw new Error("choose needs a job");
     if (Number(q.pick) > 0) req.pick = String(Math.floor(Number(q.pick)));
     if (q.image) req.image = "1";
+    if (q.text) req.text = String(q.text).slice(0, 8000);
     if (Number(q.chars) > 0) req.chars = String(Math.floor(Number(q.chars)));
     return ctx.ask("run", "job", { kind: "route", req: req }).then(function (a) {
       var r = a.output; if (!r) throw new Error(a.why || "Core did not answer");

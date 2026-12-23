@@ -404,7 +404,7 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
       if (action === "refresh") { bt.disabled = true; var modelNote = "Embedding model file status unavailable";
         if (termuxFree()) termuxRun('B="$HOME/.meridian/bin/meridian-embedding"; if [ -x "$B" ]; then "$B" status 2>&1 | grep -q "^MODEL found " && echo MODEL_FOUND || echo MODEL_MISSING; echo TOOLS_INSTALLED; else echo MODEL_UNKNOWN; echo TOOLS_MISSING; fi', 30).then(function (r) { modelNote = String(r.out || "").trim().replace(/\n/g, " · "); if (window.MeridianEmbeddingSearch) MeridianEmbeddingSearch.refresh().then(function (v) { if (st) st.textContent = (v.ready ? "Ready · " + v.count + " vectors · " + v.dim + " dimensions" : v.reason) + " · " + modelNote; bt.disabled = false; }); });
         else if (window.MeridianEmbeddingSearch) MeridianEmbeddingSearch.refresh().then(function (v) { if (st) st.textContent = (v.ready ? "Ready · " + v.count + " vectors · " + v.dim + " dimensions" : v.reason) + " · Termux busy"; bt.disabled = false; }); return; }
-      if (!termuxFree()) { toast("Termux is busy. Wait for the current task to finish."); return; }
+      var hold = action === "stop" ? "" : mustWait("start"); if (hold) { toast(hold); return; }
       var cmd = action === "start" ? "$HOME/.meridian/bin/meridian-embedding start" : action === "build" ? "$HOME/.meridian/bin/meridian-embedding build" : "$HOME/.meridian/bin/meridian-embedding stop";
       bt.disabled = true; if (st) st.textContent = action === "build" ? "Indexing… this can take several minutes" : action === "start" ? "Starting services…" : "Stopping…";
       var job = jobStart(wakeWrite() + cmd + " 2>&1"), result = job.r;
@@ -437,7 +437,7 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
     q("[data-fwidle]").forEach(function (el) { el.onchange = function () { var v = String(el.value || "").trim() || "0"; if (!/^\d{1,3}$/.test(v)) { toast("Minutes, 0 to 720"); return; } fwSet(el.getAttribute("data-fwidle"), "idle", v); paint(); }; });
     var ref = document.getElementById("pgref"); if (ref && window.MeridianTelemetry) ref.onclick = function () { MeridianTelemetry.next(function () { paint(); }); };
     var r1 = document.getElementById("pgrestart1");
-    if (r1) r1.onclick = function () { var m = focus(); if (!m || !termuxFree()) { toast("Termux is busy. Try again when it is free."); return; } var hold = meshBusy() || meshStarting(); if (hold) { toast(hold); return; } r1.disabled = true; r1.textContent = "Restarting…"; meshLoad(m).then(function (r) { if (!r.ok) toast(String(r.msg || "").split("\n")[0]); paint(); }); };
+    if (r1) r1.onclick = function () { var m = focus(); if (!m) return; var hold = mustWait("start"); if (hold) { toast(hold); return; } r1.disabled = true; r1.textContent = "Restarting…"; meshLoad(m).then(function (r) { if (!r.ok) toast(String(r.msg || "").split("\n")[0]); paint(); }); };
     var rm = document.getElementById("pgrmmiss");
     if (rm) rm.onclick = function () {
       var gone = meshModels().filter(function (m) { return m.missing; }), n = 0, bad = "";

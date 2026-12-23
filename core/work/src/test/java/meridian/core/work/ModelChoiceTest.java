@@ -54,6 +54,23 @@ public final class ModelChoiceTest {
     }
     int first(String job, int port, int of) { int n = 0; for (int i = 0; i < of; i++) if (go(job, 0, false, 0).port == port) n++; return n; }
 
+    Router.Route weighed(String job, int need) {
+        Choice c = new Choice(0, false, 0, p -> ModelFacts.seat(p, props.get(p)), ModelFacts.record(mind, rnd, (p, m) -> 0.0)).weighed(need);
+        return R.resolve(job, "parallel", true, p -> phone.getOrDefault(p, Router.Health.DOWN), new Breaker(), 0, c);
+    }
+    /** what runs decides the example: a 4B on 8080 and a 1B on 8081 */
+    @Test public void aMessageGoesToTheSmallestModelThatIsStrongEnough() {
+        runs(8080, "Qwen3.5-4B-Q4_K_M", 16384, false); runs(8081, "Tiny-1.7B-Q8_0", 16384, false);
+        Router.Route r = weighed("chat", 2); assertEquals(8081, r.port); assertTrue(r.why, r.why.contains("enough for a quick question"));
+        assertEquals(8080, weighed("chat", 3).port); assertEquals("a hard message: the bigger one", 8080, weighed("chat", 4).port);
+        assertEquals("nobody weighed it: the table", 8080, weighed("chat", 0).port);
+        runs(8081, "my-model", 16384, false); assertEquals("a name without a size is no reason to change anything", 8080, weighed("chat", 2).port);
+    }
+    @Test public void onlyTalkIsWeighedAndByItsNewestMessage() {
+        String body = "{\"messages\":[{\"role\":\"user\",\"content\":\"design a scheduler and prove it\"},{\"role\":\"assistant\",\"content\":\"x\"},{\"role\":\"user\",\"content\":\"hvala puno\"}]}";
+        assertEquals(1, ModelFacts.need("chat", body)); assertEquals(0, ModelFacts.need("code", body)); assertEquals(0, ModelFacts.need("chat", "not json")); assertEquals(0, ModelFacts.need("chat", "{}"));
+    }
+
     @Test public void theBetterProvenModelGoesFirstAndSaysWhy() {
         told("parallel", "code", A, true, 4); told("parallel", "code", A, false, 14);
         told("chat", "code", B, true, 10); told("parallel", "code", B + ".gguf", true, 4); told("parallel", "code", B, false, 4);   /* two apps, one model */

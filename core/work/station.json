@@ -21,7 +21,8 @@
   "kernel/tasks",
   "kernel/facts",
   "library/mind",
-  "fixer/isisnot"
+  "fixer/isisnot",
+  "kernel/rust"
  ],
  "test_with": [
   "library/test-db"
