@@ -4602,6 +4602,7 @@ self-test nullcloud.read
 self-test recovery.gaming
 self-test run.code
 self-test run.job
+self-test run.model
 self-test run.script
 self-test run.tools
 self-test setup.inventory

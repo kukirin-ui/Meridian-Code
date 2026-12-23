@@ -266,7 +266,7 @@ public final class SelfTest {
         all.add(new Part("Engines", CHAT,
             new Step("engines.list", "asks", "every ask of every engine is answered by at least one app's page", 0).quick(),
             new Step("engines.open", "launch", "Chat opens", 0, CHAT).quick(),
-            ask("chat", "knowledge.find").quick(), ask("chat", "run.job").quick(), ask("chat", "run.script").quick(), ask("chat", "models.choose").quick(), ask("chat", "phone.read").quick(), ask("chat", "assurance.health").quick(),
+            ask("chat", "knowledge.find").quick(), ask("chat", "run.job").quick(), ask("chat", "run.script").quick(), ask("chat", "run.model"), ask("chat", "models.choose").quick(), ask("chat", "phone.read").quick(), ask("chat", "assurance.health").quick(),
             ask("chat", "knowledge.choose"), ask("chat", "models.state"), ask("chat", "phone.do"), ask("chat", "assurance.selftest"),
             ask("chat", "models.serve"), ask("chat", "media.make"), ask("chat", "media.diagram"), ask("chat", "research.read"),
             ask("chat", "knowledge.brief").quick(), ask("chat", "knowledge.reply"), ask("chat", "knowledge.translate"), ask("chat", "repair.doctor").quick(), ask("chat", "research.web").quick(), ask("chat", "research.keep"),
