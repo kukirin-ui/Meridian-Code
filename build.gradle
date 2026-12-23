@@ -18,9 +18,9 @@ reachesRust = { String path, Set<String> seen ->
     (new JsonSlurper().parse(f).after ?: []).any { d -> reachesRust(d.contains('/') ? d : "${area}/${d}", seen) }
 }
 tasks.register('rustHost', Exec) {
-    description = 'Builds libmeridian_jni for this machine, for the JVM tests'
+    description = 'Builds libmeridian_jni and the wire for this machine, for the JVM tests'
     workingDir nativeDir
-    commandLine cargoExecutable, 'build', '--release', '--locked', '-p', 'meridian_jni'
+    commandLine cargoExecutable, 'build', '--release', '--locked', '-p', 'meridian_jni', '-p', 'wire'
     inputs.files(fileTree(nativeDir) { exclude 'target/**', 'parity/vectors.json' })
     outputs.dir(new File(nativeDir, 'target/release'))
 }

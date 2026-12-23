@@ -1,5 +1,6 @@
 #!/bin/sh
-# Builds libmeridian_jni.so (the Rust core) for the APK: sh native/build.sh <outdir> [abi ...]
+# Builds libmeridian_jni.so (the Rust core) and libmeridian_wire.so (the open line to Termux: a program, not a library;
+# Android unpacks and lets run only what is called lib*.so) for the APK: sh native/build.sh <outdir> [abi ...]
 # Needs rustup targets (aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android), cargo-ndk and ANDROID_NDK;
 # on the phone (MERIDIAN_TOOLCHAIN=termux, tools/build/phone-kit.sh) Termux's own cargo, which builds for this phone:
 # arm64-v8a only, with native/.cargo/config.toml's 16 KB link flags, checked by tools/build/so_check.py.
@@ -12,16 +13,23 @@ here=$(cd "$(dirname "$0")" && pwd)
 if [ "${MERIDIAN_TOOLCHAIN:-}" = termux ]; then
   for abi in "$@"; do [ "$abi" = arm64-v8a ] || { echo "on the phone native/build.sh builds arm64-v8a only, not $abi" >&2; exit 2; }; done
   cd "$here"
-  cargo build --release --locked -p meridian_jni --target aarch64-linux-android
+  cargo build --release --locked -p meridian_jni -p wire --target aarch64-linux-android
   mkdir -p "$out/arm64-v8a"
   cp target/aarch64-linux-android/release/libmeridian_jni.so "$out/arm64-v8a/"
-  llvm-strip --strip-unneeded "$out/arm64-v8a/libmeridian_jni.so"
-  patchelf --remove-rpath "$out/arm64-v8a/libmeridian_jni.so"
-  python3 "$here/../tools/build/so_check.py" "$out/arm64-v8a/libmeridian_jni.so"
+  cp target/aarch64-linux-android/release/meridian-wire "$out/arm64-v8a/libmeridian_wire.so"
+  for lib in libmeridian_jni.so libmeridian_wire.so; do
+    llvm-strip --strip-unneeded "$out/arm64-v8a/$lib"
+    patchelf --remove-rpath "$out/arm64-v8a/$lib"
+    python3 "$here/../tools/build/so_check.py" "$out/arm64-v8a/$lib"
+  done
   exit 0
 fi
 [ -n "$ANDROID_NDK" ] || { echo "set ANDROID_NDK to the NDK" >&2; exit 2; }
 targets=""; for abi in "$@"; do targets="$targets -t $abi"; done
 cd "$here"
 # shellcheck disable=SC2086
-ANDROID_NDK_HOME="$ANDROID_NDK" cargo ndk $targets -P 24 -o "$out" build --release --locked -p meridian_jni
+ANDROID_NDK_HOME="$ANDROID_NDK" cargo ndk $targets -P 24 -o "$out" build --release --locked -p meridian_jni -p wire
+for abi in "$@"; do
+  case "$abi" in arm64-v8a) t=aarch64-linux-android ;; armeabi-v7a) t=armv7-linux-androideabi ;; *) t=x86_64-linux-android ;; esac
+  cp "target/$t/release/meridian-wire" "$out/$abi/libmeridian_wire.so"
+done

@@ -237,6 +237,7 @@ public final class SelfTest {
                 new Step("core.helper", "helper", "Core's helper is running", 0).quick(),
                 new Step("core.screen", "screen", "the screen is on and unlocked", 0).quick(),
                 new Step("core.services", "services", "Core's services are up", 0).quick(),
+                new Step("core.line", "line", "Core's open line to Termux carries commands; how long one takes on it and how long without it is measured", 0).quick(),
                 new Step("core.governor", "governor", "the Governor's state reads", 0),
                 new Step("core.bus", "bus", "the bus answers a round trip to each installed app (a ping on cmd.<app>, its answer on evr.qa)", 0).quick(),
                 new Step("core.ports", "ports", "Core knows the state of each model port", 0)),
@@ -684,6 +685,12 @@ public final class SelfTest {
                 String st = field(a.out, "STATE");
                 return a.ok() && !st.isEmpty() ? ok(tail(st, 300)) : fail("the Governor's state did not read: " + tail(a.err.isEmpty() ? a.out : a.err, 200));
             }
+            case "line": {
+                Answer a = d.core("line");
+                String why = field(a.out, "WHY"); long on = num(field(a.out, "LINE_US"), 0), alone = num(field(a.out, "ALONE_US"), 0);
+                if (on <= 0) return fail("commands do not go over the open line: " + tail(why.isEmpty() ? a.err : why, 200) + (alone > 0 ? ". Each goes to Termux by itself, " + alone / 1000 + " ms a command" : ""));
+                return ok("a command takes " + String.format(java.util.Locale.ROOT, "%.1f", on / 1000.0) + " ms on the line" + (alone > 0 ? ", " + alone / 1000 + " ms by itself" : ""));
+            }
             case "port": return port(Integer.parseInt(s.values[0]));
             case "bus": return bus();
             case "asks": return asks();
@@ -1023,7 +1030,7 @@ public final class SelfTest {
     /** clean-up steps: they run even when their part failed, was blocked or the run stopped, so nothing is left behind */
     static final Set<String> ALWAYS = new LinkedHashSet<>(Arrays.asList("projectRemove"));
     /** checks that stand alone: one blocked or failed does not skip the others of its part (each port, each embedding check) */
-    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "findExam", "inventory", "projectRemove", "recover", "asks", "ask", "walk"));
+    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "line", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "findExam", "inventory", "projectRemove", "recover", "asks", "ask", "walk"));
     static final Set<String> PAGE_STEPS = new LinkedHashSet<>(Arrays.asList("tap", "tapIf", "send", "answer", "wait"));
 
     /** a step's evidence, before anything else changes the screen: the dump, a screenshot, the app's log, then (after a

@@ -8,7 +8,8 @@ let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x) : "")); if (!c) fails++; };
 const started = [], recs = {};
 globalThis.MeridianWork = { available: () => "1", app: () => "parallel", start: (k, id, req) => { started.push({ k, id, req: JSON.parse(req) }); return "ok"; }, cancel: () => "ok" };
-globalThis.MeridianBus = { read: (port, id) => (recs[id] ? { data: recs[id] } : null), subscribe: () => () => {} };
+const ears = [];
+globalThis.MeridianBus = { read: (port, id) => (recs[id] ? { data: recs[id] } : null), subscribe: (port, fn) => { ears.push(fn); return () => { ears.splice(ears.indexOf(fn), 1); }; } };
 require(path.join(__dirname, "..", "web", "meridian-jobs.js"));
 const J = globalThis.MeridianJobs;
 require(path.join(__dirname, "..", "web", "port-console.js"));
@@ -41,5 +42,11 @@ ok(J.words(JSON.stringify({ choices: [{ message: { content: "<think>hm</think>\n
   ok(wr.ok && wr.text === "later" && wr.ms === 9000 && started.length === 1, "wait follows a job started earlier, without starting another", wr);
   const none = await J.wait("a-none");
   ok(!none.ok && /no record/.test(none.err), "wait on a job Core never had says so", none);
+  /* a script's end is heard the moment Core says it, not at the next second; and nobody listens on after it */
+  const before = ears.length, t0 = Date.now(), sp = J.script("echo hi", 5000);
+  setTimeout(() => { const id = started[started.length - 1].id; recs[id] = { state: "done", code: 0, text: "hi\n\nexit 0\n" }; ears.slice().forEach((f) => f()); }, 40);
+  const sr = await sp, took = Date.now() - t0;
+  ok(sr.code === 0 && /^hi/.test(sr.out) && took < 400, "a script's end is heard at once", { sr, took });
+  ok(ears.length === before, "and nobody listens on after it", ears.length);
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })();

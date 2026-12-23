@@ -65,7 +65,7 @@ for app in $APPS; do
   [ -s "$apk" ] || fail "Missing APK: $apk"
   unzip -t "$apk" >/dev/null || fail "$apk is not a whole zip."
   if [ "$app" = core ]; then
-    for lib in libmeridian_lang.so libmeridian_spake2.so libmeridian_jni.so libc++_shared.so; do
+    for lib in libmeridian_lang.so libmeridian_spake2.so libmeridian_jni.so libmeridian_wire.so libc++_shared.so; do
       unzip -Z1 "$apk" | grep -qx "lib/arm64-v8a/$lib" || fail "Core's APK does not contain $lib"
     done
   fi

@@ -21,6 +21,10 @@
    Core keeps only the last 40 000 characters of a job's output, so the framed result is kept under ~36 000 characters:
    stdout is capped at OUT_CAP bytes. A program that prints more than that cannot be verified (verify says so).
 
+   With Core's open line to Termux (native/wire) steps 1 and 2 are one job, and its own runner (native/wire prove.rs) does
+   what run.sh does, in one process and by the same rules. It also takes many versions of a program in one go (tries): they
+   run side by side and the first that passes ends the rest. Without the line run.sh does it, one version after another.
+
    Isolation, plainly: ulimit (data memory, CPU time, file size, processes where the shell allows it), a timeout that
    kills the whole process group, a private folder that is wiped, stdin from /dev/null. There is NO network isolation and
    no filesystem jail: without root, Termux cannot cut a process off the network or hide the rest of $HOME from it.
@@ -32,6 +36,9 @@
        -> Promise<{ ok, exit, out, err, ms, timedOut, phase: "build"|"run", cut, error? }>
           error is set only when the Sandbox itself could not run (no Termux, runner busy too long, bad input).
           cancelled(): asked while the session waits and each second while it runs; true stops it, in Termux too.
+     runTries({ .. as run, tries: [[{ path, text }], ..], expect })
+       -> Promise<{ tried: [{ n, .. as run }], winner: n or -1, error? }>   each try is files with its own put over them; a try
+          that was still running or waiting when another passed has no answer. expect null: exit 0 is the pass
      verify(caseObj, fixedFiles) -> Promise<{ pass, out, err, ms, diff, exit, timedOut, error? }>
      keep(caseObj, fixedFiles)   -> Promise<{ ok, path, error? }>   copies clean, broken, fixed and case.json to proven/<id>/
      sessions() -> { running, queued, limit }      installed() -> Promise<{ python: bool, ... }>
@@ -214,6 +221,37 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
     return out.length ? { files: out } : { error: "No files to run." };
   }
 
+  /* ---------- the runner on the open line ---------- */
+  var WIRE_REST = 600000, wireOff = 0;   /* no line: run.sh is used, and the line is looked for again after this */
+  /* the answers of one order, by try; null when this job did not come over the line */
+  function prove(id, key, order, maxMs, cancelled) {
+    order = b64(JSON.stringify(Object.assign({ id: id, key: key }, order)));
+    var go = "\"$MERIDIAN_WIRE\" prove", no = "[ -x \"$MERIDIAN_WIRE\" ] || { echo __MSB" + key + "_NOWIRE__; exit 0; }\n", p = Promise.resolve(true);
+    var f = "\"$HOME/meridian-sandbox/gen/order-" + id + "\"", small = order.length <= CHUNK, mark = "__MSB" + key + "_PART__";
+    for (var i = 0; !small && i < order.length; i += CHUNK) (function (piece) {
+      p = p.then(function (on) { return on && runJob(no + "mkdir -p \"$HOME/meridian-sandbox/gen\" && printf %s '" + piece + "' >> " + f + " && echo " + mark, 120000, cancelled).then(function (r) {
+        if (r.out.indexOf("_NOWIRE__") >= 0) return false;
+        if (r.out.indexOf(mark) < 0) throw new Error("The files did not reach Termux: " + tail(r.out, 200));
+        return true; }); });
+    })(order.slice(i, i + CHUNK));
+    return p.then(function (on) {
+      if (!on) { wireOff = Date.now(); return null; }
+      return runJob(no + (small ? "printf %s '" + order + "' | base64 -d | " + go : "base64 -d < " + f + " | " + go + "; rm -f " + f), maxMs, cancelled).then(function (r) {
+        if (r.out.indexOf("__MSB" + key + "_NOWIRE__") >= 0) { wireOff = Date.now(); return null; }
+        if (r.out.indexOf("__MSB" + key + "_DONE__") < 0) throw new Error("The Sandbox printed no result: " + tail(r.out, 300));
+        var got = [];
+        r.out.split("\n").forEach(function (l) {
+          var at = l.indexOf("__MSB" + key + "_TRY__"); if (at < 0) return;
+          var v = JSON.parse(l.slice(at + key.length + 11));
+          got.push(v.error ? Object.assign(fail(v.error), { n: v.n }) : { n: v.n, phase: v.phase, exit: v.exit, timedOut: v.timedOut, ms: v.ms, cpuMs: v.cpuMs, peakKb: v.peakKb, out: unb64(v.out), err: unb64(v.err), cut: v.cut, outBytes: v.outBytes,
+            pass: v.pass, ok: v.phase === "run" && v.exit === 0 && !v.timedOut });
+        });
+        return got.sort(function (a, b) { return a.n - b.n; });
+      });
+    });
+  }
+  function onWire() { return coreOn() && (!wireOff || Date.now() - wireOff > WIRE_REST); }
+
   /* ---------- public API ---------- */
   function run(o) {
     o = o || {};
@@ -235,14 +273,16 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
         var lim = ceiling(mem), bmem = Math.max(lim, BUILD_MEM[o.lang] || 768);   /* its ceiling: the budget, so a heavier task is not killed for it */
         var runCmd = INSTALL_CHECK + "d=" + inDir(id) + "\nmkdir -p \"$d\" && printf %s '" + b64(build) + "' > \"$d/build\" && printf %s '" + b64(cmd) + "' > \"$d/cmd\" || exit 3\n" +
           "sh \"$S\" run " + id + " " + key + " " + (build ? bt : 0) + " " + rt + " " + lim + " " + bmem + " " + OUT_CAP + " " + ERR_CAP + "\n";
-        return upload(id, key, nf.files, 120000, o.cancelled)
+        var byWire = !onWire() ? Promise.resolve(null) : prove(id, key, { files: nf.files, build: build, cmd: cmd, buildS: bt, runS: rt, memMB: lim, buildMemMB: bmem, outCap: OUT_CAP, errCap: ERR_CAP }, jobMax, o.cancelled);
+        return byWire.then(function (a) { return a ? a[0] || fail("The Sandbox printed no result.", Date.now() - t0) : byScript(); }, function (e) { return fail(e && e.message || e, Date.now() - t0); });
+        function byScript() { return upload(id, key, nf.files, 120000, o.cancelled)
           .then(function () { return runJob(runCmd, jobMax, o.cancelled); })
           .then(function (r) {
             var p = parseRun(r.out, key);
             if (!p) { wipe(id); return fail("The Sandbox printed no result: " + tail(r.out, 300), Date.now() - t0); }
             p.ok = p.phase === "run" && p.exit === 0 && !p.timedOut;
             return p;
-          }, function (e) { wipe(id); return fail(e && e.message || e, Date.now() - t0); });
+          }, function (e) { wipe(id); return fail(e && e.message || e, Date.now() - t0); }); }
       }, mem, o.cancelled).then(function (result) { return result; }, function (e) { return fail(e && e.message || e, Date.now() - t0); })
         .then(function (result) {
           return sha256Hex(result.error || result.err || "").catch(function () { return ""; }).then(function (errorHash) {
@@ -255,6 +295,54 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
           });
         });
     }, function (e) { return fail("Sandbox was not started because command hashing failed: " + String(e && e.message || e), Date.now() - t0); });
+  }
+
+  /* many versions of one program: over the open line in one job, else each by run(), two at a time, until one passes */
+  var TOGETHER = 3;
+  function runTries(o) {
+    o = o || {};
+    var tries = Array.isArray(o.tries) ? o.tries : [], byExit = o.expect == null, want = byExit ? null : String(o.expect), nf = normFiles(o.files), stop = o.cancelled;
+    var none = function (why) { return { tried: [], winner: -1, error: why }; };
+    if (nf.error || !tries.length) return Promise.resolve(none(nf.error || "No versions to try."));
+    var sets = []; for (var i = 0; i < tries.length; i++) { var s = normFiles(tries[i]); if (s.error) return Promise.resolve(none(s.error)); sets.push(s.files); }
+    var whole = function (n) { var by = {}; sets[n].forEach(function (f) { by[f.path] = 1; }); return nf.files.filter(function (f) { return !by[f.path]; }).concat(sets[n]); };
+    var one = function (n) { return run(Object.assign({}, o, { files: whole(n) })).then(function (r) { r.n = n; r.pass = judge(r, want, byExit).pass; return r; }); };
+    var win = function (got) { for (var k = 0; k < got.length; k++) if (got[k].pass) return got[k].n; return -1; };
+    function each() {
+      var got = [], next = 0, broken = "";
+      function lane() { if (next >= sets.length || broken || win(got) >= 0 || (typeof stop === "function" && stop())) return Promise.resolve(); return one(next++).then(function (r) { if (r.error) broken = r.error; else got.push(r); return lane(); }); }
+      return Promise.all([lane(), lane()]).then(function () { got.sort(function (a, b) { return a.n - b.n; }); return { tried: got, winner: win(got), error: broken }; });
+    }
+    var cmd = String(o.cmd || "").trim(), build = String(o.build || "").trim(), t0 = Date.now(), dt = timeouts(o.lang, lineCount(nf.files));
+    if (!onWire() || LANGS.indexOf(o.lang) < 0 || !cmd) return each();
+    var rt = clampInt(o.timeoutS, 1, 600, dt.run), bt = clampInt(o.buildTimeoutS, 5, 1200, dt.build), mem = clampInt(o.memMB, 32, 4096, 512), width = Math.min(TOGETHER, sets.length);
+    var auditId = "sandbox-" + Date.now().toString(36) + "-" + randomKey().slice(0, 8), end = {};
+    return Promise.all([sha256Hex(cmd), build ? sha256Hex(build) : ""]).then(function (h) {
+      return auditEvent({ kind: "sandbox-start", runId: auditId, language: o.lang, fileCount: nf.files.length, tries: sets.length, lines: lineCount(nf.files), hasBuild: !!build, commandHash: h[0], buildHash: h[1], timeoutS: rt, buildTimeoutS: bt, memMB: mem });
+    }).then(function (saved) {
+      if (!saved.ok) return none("Sandbox was not started because its audit event could not be persisted: " + (saved.error || "unknown audit error"));
+      return session(function () {
+        var lim = ceiling(mem);
+        return prove(newId(), randomKey(), { files: nf.files, tries: sets, build: build, cmd: cmd, buildS: bt, runS: rt, memMB: lim, buildMemMB: Math.max(lim, BUILD_MEM[o.lang] || 768), outCap: OUT_CAP, errCap: 900, want: want, judge: true, atOnce: width },
+          (Math.ceil(sets.length / width) * (bt + rt) + 90) * 1000, stop);
+      }, mem * width, stop).then(function (got) {
+        end = got || [];
+        if (!got) return each();
+        var bad = got.filter(function (r) { return r.error; })[0]; if (bad) return none(bad.error);
+        /* a long output comes back shortened. Where it goes wrong is in what came, or that one version runs once more alone */
+        var p = Promise.resolve();
+        got.forEach(function (r, k) {
+          if (r.pass || !r.cut || r.phase !== "run") return;
+          var seen = r.out.slice(0, r.out.lastIndexOf("\n") + 1);
+          if (want != null && seen && want.slice(0, seen.length) !== seen) { r.out = seen; r.cut = false; return; }
+          if (r.outBytes > OUT_CAP) return;   /* alone it would come back cut too */
+          p = p.then(function () { return typeof stop === "function" && stop() ? null : one(r.n).then(function (x) { if (!x.error) got[k] = x; }); });
+        });
+        return p.then(function () { return { tried: got, winner: win(got), error: "" }; });
+      }, function (e) { return none(String(e && e.message || e)); });
+    }).then(function (r) {
+      return auditEvent({ kind: "sandbox-finish", runId: auditId, language: o.lang, ok: r.winner >= 0, phase: "tries", exit: null, tries: end.length || 0, timedOut: false, durationMs: Date.now() - t0, errorHash: "" }).then(function () { return r; });
+    });
   }
 
   /* fixed files for every file of the case: what the fix returned, else the broken text (a fix may skip unchanged files) */
@@ -369,7 +457,7 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
 
   W.MeridianSandbox = {
     version: VERSION, LIMIT: LIMIT, OUT_CAP: OUT_CAP, LANGS: LANGS.slice(),
-    run: run, verify: verify, keep: keep, installed: installed, tools: tools, timeouts: timeouts,
+    run: run, runTries: runTries, verify: verify, keep: keep, installed: installed, tools: tools, timeouts: timeouts,
     /* 3.0.00: proven work to Core (episode(lang, prompt, reply, evidence, model) -> Core's {ok, id, trust} or {ok:false, why}); fenced(files, lang) */
     episode: episode, fenced: fenced,
     sessions: function () { return { running: running, queued: queue.length, limit: limit(), reservedMB: reserved }; },
@@ -389,6 +477,15 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
   if (W.MeridianEngines) W.MeridianEngines.answer("run", "code", function (q, ctx) {
     var byExit = q.expect == null, sig = ctx.signal, o = { lang: q.lang, files: q.files, build: q.build, cmd: q.cmd, timeoutS: q.limit, buildTimeoutS: q.buildLimit, memMB: q.memMB, cancelled: function () { return !!(sig && sig.aborted); } };
     if (sig) sig.addEventListener("abort", function () { pump(); });   /* a session that still waits in line leaves it now */
+    if (Array.isArray(q.tries)) return runTries(Object.assign(o, { tries: q.tries, expect: q.expect })).then(function (a) {
+      var tool = "", tried = a.tried.map(function (r) {
+        var v = judge(r, String(byExit ? "" : q.expect), byExit), t = missing(r, o); tool = tool || t;
+        return { n: r.n, pass: v.pass, unsure: !!(t || v.unsure), why: t ? t + " is not installed in Termux." : v.pass ? "" : v.diff, exit: r.exit, out: r.out, err: r.err, ms: r.ms, cpuMs: r.cpuMs, peakKb: r.peakKb, timedOut: r.timedOut, phase: r.phase, cut: !!r.cut };
+      });
+      var why = tool ? tool + " is not installed in Termux, so this was not run. Install it, then try again." : a.error;
+      return { verdict: why ? "" : a.winner >= 0 ? "pass" : "fail", why: why, error: why, tried: tried, winner: a.winner, used: ["sandbox:" + q.lang],
+        evidence: why ? null : { command: String(o.cmd || ""), tries: tried.length, winner: a.winner, checked: byExit ? "exit 0" : "the exact output" } };
+    });
     return run(o).then(function (r) {
       var v = judge(r, String(byExit ? "" : q.expect), byExit), tool = r.error ? "" : missing(r, o);
       var why = tool ? tool + " is not installed in Termux, so this was not run. Install it, then try again." : v.pass ? "" : v.diff;

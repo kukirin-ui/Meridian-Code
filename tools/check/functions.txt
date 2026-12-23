@@ -1839,6 +1839,7 @@ page chat MeridianJobs.available
 page chat MeridianJobs.cancel
 page chat MeridianJobs.cap
 page chat MeridianJobs.channel
+page chat MeridianJobs.heed
 page chat MeridianJobs.http
 page chat MeridianJobs.model
 page chat MeridianJobs.out
@@ -2453,6 +2454,7 @@ page core MeridianJobs.available
 page core MeridianJobs.cancel
 page core MeridianJobs.cap
 page core MeridianJobs.channel
+page core MeridianJobs.heed
 page core MeridianJobs.http
 page core MeridianJobs.model
 page core MeridianJobs.out
@@ -2804,6 +2806,7 @@ page gaming MeridianJobs.available
 page gaming MeridianJobs.cancel
 page gaming MeridianJobs.cap
 page gaming MeridianJobs.channel
+page gaming MeridianJobs.heed
 page gaming MeridianJobs.http
 page gaming MeridianJobs.model
 page gaming MeridianJobs.out
@@ -3262,6 +3265,7 @@ page nullcloud MeridianJobs.available
 page nullcloud MeridianJobs.cancel
 page nullcloud MeridianJobs.cap
 page nullcloud MeridianJobs.channel
+page nullcloud MeridianJobs.heed
 page nullcloud MeridianJobs.http
 page nullcloud MeridianJobs.model
 page nullcloud MeridianJobs.out
@@ -3995,6 +3999,7 @@ page parallel MeridianJobs.available
 page parallel MeridianJobs.cancel
 page parallel MeridianJobs.cap
 page parallel MeridianJobs.channel
+page parallel MeridianJobs.heed
 page parallel MeridianJobs.http
 page parallel MeridianJobs.model
 page parallel MeridianJobs.out
@@ -4272,6 +4277,7 @@ page parallel MeridianRepair.candidates
 page parallel MeridianRepair.change
 page parallel MeridianRepair.changeKey
 page parallel MeridianRepair.check
+page parallel MeridianRepair.checkMany
 page parallel MeridianRepair.counted
 page parallel MeridianRepair.errClass
 page parallel MeridianRepair.learned
@@ -4378,6 +4384,7 @@ page parallel MeridianSandbox.keep
 page parallel MeridianSandbox.memory
 page parallel MeridianSandbox.ramPlus
 page parallel MeridianSandbox.run
+page parallel MeridianSandbox.runTries
 page parallel MeridianSandbox.sessions
 page parallel MeridianSandbox.setLimit
 page parallel MeridianSandbox.timeouts
@@ -4555,6 +4562,7 @@ self-test coder.undone
 self-test core.bus
 self-test core.governor
 self-test core.helper
+self-test core.line
 self-test core.ports
 self-test core.screen
 self-test core.services

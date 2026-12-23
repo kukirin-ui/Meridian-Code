@@ -193,6 +193,9 @@ public final class CorePorts {
 
     private static JSONObject no(String why) throws Exception { return new JSONObject().put("ok", false).put("why", why == null || why.isEmpty() ? "no answer" : why); }
     private static String lastLine(String text) { String last = ""; for (String l : text.split("\n")) { String t = l.trim(); if (!t.isEmpty()) last = t; } return last; }
+    /** Self-Test: what a command in Termux costs over the open line and by itself (TermuxRunner.measure) */
+    public static String lineCost(Context c) { return TermuxRunner.measure(c); }
+
     private static String sh(Context c, String cmd, TermuxStream.Listener l) throws Exception {
         TermuxRunner.Streamed s = TermuxRunner.stream(c, null, cmd, l, 20000);
         if (s.err.length() > 0) throw new IllegalStateException(s.err);

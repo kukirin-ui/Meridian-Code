@@ -176,8 +176,16 @@ public class FamilyDataProvider extends ContentProvider {
         return out;
     }
 
+    /** Android holds a change notice back for 10 s when the app it is for is not on screen (ContentService
+     *  BACKGROUND_OBSERVER_DELAY); this flag, its own since Android 11, asks for none. An older Android takes no notice of it.
+     *  https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/content/ContentResolver.java */
+    private static final int NOTIFY_NO_DELAY = 1 << 15;
+    /** the ports somebody waits on: a job's record, an order to an app, Self-Test's answers */
+    private static boolean waitedOn(String ns) { return ns.startsWith("port.tlm.work.") || ns.startsWith("port.cmd.") || ns.equals("port.evr.qa"); }
+
     private static void notifyNs(Context c, String ns) {
-        try { c.getContentResolver().notifyChange(Uri.parse("content://" + AUTHORITY + "/" + ns), null); } catch (Throwable t) { android.util.Log.w("bus.ports", "listeners were not told the data changed", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+        try { c.getContentResolver().notifyChange(Uri.parse("content://" + AUTHORITY + "/" + ns), null, waitedOn(ns) ? NOTIFY_NO_DELAY : 0); }
+        catch (RuntimeException t) { android.util.Log.w("bus.ports", "listeners were not told the data changed", t); }
     }
 
     @Override

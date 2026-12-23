@@ -22,6 +22,19 @@ Which running model gets a job is decided in one place, `WorkService.decide` (th
 
 The service also owns the current foreground app information and the hooks used by maintenance, Termux completion and peer/model work. Exact job inputs and outputs are defined by the typed port and the Android service implementation.
 
+## The way to Termux
+
+Every command goes over one open line (`TermuxWire`; at its other end `native/wire`, a Rust program Core carries as
+`libmeridian_wire.so` and Termux runs from Core's library folder). RUN_COMMAND starts it once; then a command is a frame on a
+connection that is already there. The line asks whether Termux still lives when it was quiet for 20 s, leaves Termux after
+10 minutes without work, and is started again when it is gone. A job is sent a second time only when the line was gone
+before Termux had it. Where the program cannot run, each command goes through RUN_COMMAND by itself, as before the line, and
+the line is tried again after 10 minutes; `TermuxRunner.wireState()` says why. Self-Test's step `core.line` measures both.
+A script finds the program under `$MERIDIAN_WIRE` (`prove`: the Sandbox's runner).
+
+A change on a port somebody waits on (`tlm.work.*`, `cmd.*`, `evr.qa`) is told without Android's 10 s delay for apps that are
+not on screen, and a page hears a script's end from Core (`MeridianJobs.heed`) instead of looking once a second.
+
 ## Lifecycle and failure behavior
 
 Every accepted job must receive a terminal result (done, error or cancelled). If the service is shutting down, queued and running jobs are completed with an error for their sender rather than being left without a response. A streamed Termux job is read only from the connection carrying that job's token. Its cancellation request is recorded independently of the PID event, so a cancel received before Termux publishes the PID prevents launch when possible and terminates the process as soon as the PID arrives.

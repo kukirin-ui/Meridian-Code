@@ -1,6 +1,6 @@
 # native/ — Meridian's Rust core
 
-Two engines, ported from the built Java with **identical results, bit for bit**, plus the JNI bridge. The Java side is the
+Two engines ported from the built Java with **identical results, bit for bit**, plus the JNI bridge. The Java side is the
 station kernel/rust (RustCore.java); the Java these engines replaced was removed, and stays the reference at commit 601bc20.
 
 | crate | what | from (built Java) |
@@ -8,6 +8,7 @@ station kernel/rust (RustCore.java); the Java these engines replaced was removed
 | javacompat | Java semantics the ports need: java.util.Random, StrictMath.log (fdlibm), Math.max/min/round, Float/Double.compare, Double.toString, String.format %.Nf, String.hashCode, UTF-16 lengths | JDK |
 | learning | Learning Kernel: voice (Learning: summarise, Learner, promotion, drift, proposals, approve, rollback, reset), state (AuralisStore's state.json), bandit (Arm, Ranker, Mind.rank, Mind.updateArm) | voice/aurora Learning.java, AuralisStore.java, kernel/bandit, library/mind Mind.rank/updateArm |
 | retrieval | Retrieval Engine: text (Text.tokens, simhash, Character tables), card_search (CardSearch terms/match/score, FixLibrary.search order), trust (Trust, Env, CardKnowledge.shownTrust, Mind.afterOutcome), mind (Mind.query's plan and ranking, ftsQuery, round, FixLibrary.hits score) | library/card-search, library/card, library/mind, library/fixes, kernel/text, kernel/trust |
+| wire | the open line to Termux and the runner of programs, one small program (`libmeridian_wire.so`, only in Core's APK; Termux runs it from Core's library folder): frame (the line's language), main (many commands on one connection, their outputs, ends, costs, stops and limits), prove (many versions of a program tried at once under limits, the first that passes ends the rest) | nothing: new. Core's end is core/work TermuxWire.java |
 | meridian_jni | cdylib libmeridian_jni.so for meridian.kernel.rust.RustCore: JSON in/out, catch_unwind on every entry, typed errors | — |
 
 Only pure logic moved. SQLite FTS5 still finds the candidates (bm25()); Rust builds the MATCH text and ranks what SQLite returns.

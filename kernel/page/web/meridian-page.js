@@ -161,7 +161,7 @@
     "models.serve": ["engine/router", "starts a port and waits until it answers, or stops one: { port or job, on: false to stop, fresh: its settings were just changed }; Core's memory check, its Governor and the owner's choice for the port decide, and why says so in one sentence; said: the start's own words; verdict pass when the port is as asked", 285],
     "run.job": ["phone/termux-jobs", "a job of Core's work service, its answer as MeridianJobs gives it: { kind, req }; Stop and the end of its time stop it in Core too", 290],
     "run.script": ["phone/termux-jobs", "a Termux script of the app that asks, shown as its running job: { script, quiet, kind } -> { state: ran, refused, stopped, late or lost, code, out, why }; Stop and the end of its time stop it in Termux too", 21600],
-    "run.code": ["fixer/sandbox", "files and a command, run in the Sandbox with its limits: { lang, files: [{ path, text }], cmd, build, expect (the exact output) or nothing (exit 0 is the pass), limit, buildLimit (seconds), memMB }; exit, out, err, and the verdict pass, fail, or \"\" with why when it could not run", 1900],
+    "run.code": ["fixer/sandbox", "files and a command, run in the Sandbox with its limits: { lang, files: [{ path, text }], cmd, build, expect (the exact output) or nothing (exit 0 is the pass), limit, buildLimit (seconds), memMB }; exit, out, err, and the verdict pass, fail, or \"\" with why when it could not run. tries: [[{ path, text }], ..]: many versions at once, each put over files; the first that passes ends the rest: tried [{ n, pass, exit, out, err, .. }], winner", 1900],
     "run.tools": ["fixer/sandbox", "what Termux can run programs with: { fresh: look again now } -> { langs: { python: true, .. }, versions: { tool: its version line } }", 200],
     "run.keep": ["fixer/sandbox", "a program the Sandbox proved, kept in proven/ and in Core's Mind: { case (its files broken and clean, run, expect), files (the fix), model } -> { path, episode, trust, why }", 200],
     "lab.case": ["lab/lab", "a case in Android Lab, opened or continued (caseId) from { text, log, files: [{ path, text }], url }: findings, each measured, given, inferred or from the library, the next safe step, whether anything was built or proven, and the verdict of the static checks (pass, fail, or \"\" when nothing was checked). It builds, approves, flashes and changes nothing", 120],
@@ -230,7 +230,7 @@
       return ask("run", "code", q, { from: o.from, run: o.run, signal: o.signal, seconds: o.seconds }).then(function (r) {
         var x = r.output;
         if (!x) return { pass: false, ok: false, unsure: true, error: r.why || r.state, why: r.why || r.state, exit: null, out: "", err: String(r.why || ""), ms: 0, timedOut: false, phase: "build", cut: false };
-        return { pass: r.verdict === "pass", ok: x.phase !== "build" && x.exit === 0 && !x.timedOut && !x.error, unsure: !r.verdict, error: x.error || "", why: x.why || "", exit: x.exit, out: x.out, err: x.err, ms: x.ms, timedOut: !!x.timedOut, phase: x.phase, cut: !!x.cut };
+        return { pass: r.verdict === "pass", ok: x.phase !== "build" && x.exit === 0 && !x.timedOut && !x.error, unsure: !r.verdict, error: x.error || "", why: x.why || "", exit: x.exit, out: x.out, err: x.err, ms: x.ms, timedOut: !!x.timedOut, phase: x.phase, cut: !!x.cut, tried: x.tried, winner: x.winner };
       });
     },
     /* c: { can("engine.ask") -> bool, send(engine, ask, input, ctx) -> Promise of the reply }; one carrier, bus/ports' */

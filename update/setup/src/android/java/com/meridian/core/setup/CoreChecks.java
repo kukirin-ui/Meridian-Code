@@ -48,6 +48,7 @@ final class CoreChecks {
             case "guard": return ok(guard(c));
             case "services": return ok(services(c));
             case "governor": return ok("STATE=" + one(new JSONObject(com.meridian.core.mem.CoreGovernor.state(c)).toString()) + "\n");
+            case "line": return ok(com.meridian.core.work.CorePorts.lineCost(c));
             case "mem": return ok("AVAIL_MB=" + availMb(c) + "\n");
             case "port.info": return portInfo(c, port(a));
             case "port.start": return ok(start(c, port(a)));

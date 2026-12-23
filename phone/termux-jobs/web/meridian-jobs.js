@@ -26,6 +26,7 @@
                                       no n means the ceiling (the model stops when its answer is done, nothing is padded)
      prep(script), out(record)        what every Termux script gets before it starts, and a finished record as the Console's text
      script(cmd, maxMs, cancelled)    one quiet Termux script, whole (run.script asks the same); channel() what carries it
+     heed(look)                       look() the moment one of this app's Core jobs changes; answers what ends it
      quiet                            { core, open(script), poll(handle), cancel(handle) }: a job read by polling, only through
                                       Core (the Sandbox's channel on a page without Parallel's Console: front/parallel engine.html)
      words(text)                      a model answer's words: the OpenAI message's content, without a <think> part
@@ -167,7 +168,7 @@
   /* ---------- one quiet script, whole ----------
      Through the page's own runner when it has one (Parallel's Console: jobOpen, jobPoll, jobCancel), else through Core. Resolves
      { out, code } when it ends; rejects when it cannot start or runs past maxMs (then it is cancelled). cancelled (optional):
-     asked each second; when it says yes the job is cancelled in Termux too and the promise rejects with "Stopped by the owner." */
+     asked at each look; when it says yes the job is cancelled in Termux too and the promise rejects with "Stopped by the owner." */
   var STOPPED = "Stopped by the owner.", LATE = "The Sandbox job ran past its time limit and was stopped.", BUSY_WAIT_MS = 180000;   /* how long to wait for a runner that holds another job */
   var REASONS = { busy: "Termux is busy with another command.", full: "Too many commands are running.", missing: "Termux is not installed.",
                   setup: "Termux is not connected to Parallel yet (Setup).", permission: "Android has not allowed Parallel to run Termux commands." };
@@ -176,20 +177,31 @@
     if (!f("parallel.jobOpen") || !f("parallel.jobPoll")) return available() ? quiet : null;
     return { open: f("parallel.jobOpen"), poll: f("parallel.jobPoll"), cancel: f("parallel.jobCancel") || function () { }, core: f("parallel.core") || function () { return false; } };
   }
+  /* look() each time one of this app's jobs in Core changes, the moment Core says so; the answer ends it. null: nobody says */
+  function heed(look) { try { return W.MeridianBus ? W.MeridianBus.subscribe("tlm.work." + app(), look) : null; } catch (e) { return null; } }
   function script(cmd, maxMs, cancelled) {
     return new Promise(function (resolve, reject) {
       var h = channel(); if (!h) { reject(new Error("Meridian Core is needed to reach Termux from here: install or open Core.")); return; }
-      var t0 = Date.now(), handle = null, timer = 0, started = 0;
+      var t0 = Date.now(), handle = null, timer = 0, started = 0, unsub = null, soon = 0, ended = false;
       function isCancelled() { try { return typeof cancelled === "function" && !!cancelled(); } catch (e) { return false; } }
-      function over(f, x) { if (timer && timer.stop) timer.stop(); f(x); }
+      function over(f, x) { if (ended) return; ended = true; if (timer && timer.stop) timer.stop(); clearTimeout(soon); if (unsub) { try { unsub(); } catch (e) { } } f(x); }
+      /* Core says when the job's record changes; a runner without Core says nothing, so it is looked at quickly at first and
+         then more and more seldom. The clock's second stays as the net under both (a notice can be missed while the page sleeps) */
+      function watch() {
+        unsub = h.core && h.core() ? heed(look) : null;
+        timer = W.MeridianClock.every(1, look, { name: "fixer.sandbox", hidden: true });
+        if (!unsub) (function again(ms) { soon = setTimeout(function () { look(); if (!ended && ms < 1000) again(ms * 1.6); }, ms); })(30);
+        look();
+      }
       (function open() {
         if (isCancelled()) { reject(new Error(STOPPED)); return; }
         var r; try { r = h.open(cmd, null, {}); } catch (e) { r = String(e && e.message || e); }
-        if (r && typeof r === "object") { handle = r; handle.kind = "sandbox"; started = Date.now(); timer = W.MeridianClock.every(1, poll, { name: "fixer.sandbox", hidden: true }); return; }
+        if (r && typeof r === "object") { handle = r; handle.kind = "sandbox"; started = Date.now(); watch(); return; }
         if (r === "busy" && Date.now() - t0 < BUSY_WAIT_MS) { setTimeout(open, 900); return; }
         reject(new Error(REASONS[r] || String(r || "Termux did not take the job.")));
       })();
-      function poll() {
+      function look() {
+        if (ended) return;
         var st = null; try { st = JSON.parse(h.poll(handle)); } catch (e) { st = null; }
         if (st && st.done) { over(resolve, { out: String(st.out || "").replace(/\r/g, ""), code: Number(st.code) }); return; }
         var no = isCancelled() ? STOPPED : Date.now() - started > maxMs ? LATE : "";
@@ -214,6 +226,6 @@
     return run(String(q.kind || ""), q.req || {}, { timeoutMs: Math.max(1, ctx.left() - 0.3) * 1000, prefix: ctx.from, steps: false, onStart: function (x) { id = x; } });
   });
 
-  W.MeridianJobs = { available: available, app: app, http: http, run: run, wait: wait, model: model, cancel: cancel, ANSWER: ANSWER, cap: cap, words: words, prep: prep, out: out, quiet: quiet, channel: channel, script: script };
+  W.MeridianJobs = { available: available, app: app, http: http, run: run, wait: wait, model: model, cancel: cancel, ANSWER: ANSWER, cap: cap, words: words, prep: prep, out: out, quiet: quiet, channel: channel, script: script, heed: heed };
   if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianJobs;
 })(typeof window !== "undefined" ? window : globalThis);

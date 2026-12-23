@@ -5064,13 +5064,16 @@ function quietJob(cmd, done) {
   let h = null;
   try { h = jobOpen(cmd); } catch (e) { return false; }
   if (!h || typeof h === "string") return false;
-  const timer = setInterval(function () {
+  let ended = false;
+  const look = function () {
     let st = null;
+    if (ended) return;
     try { st = JSON.parse(jobPoll(h)); } catch (e) { return; }
     if (!st || !st.done) return;
-    clearInterval(timer);
+    ended = true; clearInterval(timer); if (unheed) unheed();
     done(cleanOut(clipOut(st.out || "")));
-  }, 400);
+  };
+  const timer = setInterval(look, 400), unheed = h.phone ? null : MeridianJobs.heed(look);
   return true;
 }
 function answerLine(cmd) {
@@ -5200,8 +5203,10 @@ function exec(title, cmd, done, opt) {
   render();
   const started = Date.now();
   let lastLen = -1, lastAt = Date.now();
-  h.timer = setInterval(function () {
+  let ended = false;
+  const look = function () {
     let st = { done: false, out: "" };
+    if (ended) return;
     try { st = JSON.parse(jobPoll(h)); } catch (e) { return; }
     const here = blocks === log, live = here && log[log.length - 1] === blk;
     if (!st.done) {
@@ -5232,7 +5237,7 @@ function exec(title, cmd, done, opt) {
       }
       return;
     }
-    clearInterval(h.timer);
+    ended = true; clearInterval(h.timer); if (unheed) unheed();
     const finalOut = cleanOut(clipOut(st.out || ""));
     blk.out = finalOut;
     if (log.__job === h) delete log.__job;
@@ -5247,7 +5252,9 @@ function exec(title, cmd, done, opt) {
     render();
     finishExec(Number(code), cb, run);
     maybeHeal(title, cmd, finalOut, Number(code), log);
-  }, 500);
+  };
+  h.timer = setInterval(look, 500);   /* the clock on the page runs on it too */
+  const unheed = h.phone ? null : MeridianJobs.heed(look);
 }
 let healOnce = false;
 function maybeHeal(title, cmd, out, code, log) {
@@ -8931,17 +8938,22 @@ familyRunCheck();
     if (opt.keep) d[opt.keep] = h;
     var started = Date.now(), told = false;
     function finish(out, lost) { if (told) return; told = true; if (opt.keep && d[opt.keep] === h) d[opt.keep] = null; try { done(out, lost); } catch (e) { try { console.error(e); } catch (e2) {} } }
-    h.dbgTimer = setInterval(function () {
+    var ended = false, unheed = null;
+    function over() { ended = true; clearInterval(h.dbgTimer); if (unheed) unheed(); }
+    function look() {
       var st = null;
+      if (ended) return;
       try { st = JSON.parse(jobPoll(h)); } catch (e) { st = null; }
       /* Core could not hand the session to Termux and Parallel moved it onto its own single slot: a session cannot step there */
       if (opt.session && h.phone && !h.dbgMoved) { h.dbgMoved = true; d.moved = true; try { jobCancel(h); } catch (e3) {} }
       if (st && opt.progress && st.out && !told) { try { opt.progress(String(st.out)); } catch (e4) {} }
-      if (st && st.done) { clearInterval(h.dbgTimer); finish(String(st.out || ""), false); return; }
+      if (st && st.done) { over(); finish(String(st.out || ""), false); return; }
       /* past its time: the caller is told once, the job is cancelled, and it is still read until it ends so its slot is freed */
       if (opt.maxMs && Date.now() - started > opt.maxMs && !told) { try { jobCancel(h); } catch (e5) {} finish("", true); }
-      if (opt.maxMs && Date.now() - started > opt.maxMs + 20000) { clearInterval(h.dbgTimer); try { jobDrop(h); } catch (e6) {} }
-    }, opt.session ? 400 : 200);
+      if (opt.maxMs && Date.now() - started > opt.maxMs + 20000) { over(); try { jobDrop(h); } catch (e6) {} }
+    }
+    h.dbgTimer = setInterval(look, opt.session ? 400 : 200);
+    unheed = h.phone ? null : MeridianJobs.heed(look);
     return "";
   }
   /* The sheet every debugger script goes through. The script is the engine's: a changed script is not run. */

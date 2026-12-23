@@ -15,12 +15,15 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import meridian.core.work.TermuxStream;
+import meridian.core.work.TermuxWire;
 import meridian.phone.termuxjobs.RunCommand;
 
 /**
- * Core's way into Termux (RUN_COMMAND; phone/termux-jobs RunCommand names its extras): a job with its answer through
- * TermuxDone, a job whose output streams back to Core while it runs (TermuxStream), a command with no answer, and a command
- * Core waits for itself (the wake's facts). The old WorkService's Termux part.
+ * Core's way into Termux. One open line (TermuxWire; the small Rust program native/wire at its other end, run from Core's own
+ * library folder) carries every command. It is started once through RUN_COMMAND (phone/termux-jobs RunCommand names its
+ * extras) and started again when it is gone. Where that program cannot run in Termux, each command goes through RUN_COMMAND
+ * by itself: a job with its answer through TermuxDone, a job whose output streams back (TermuxStream), a command with no
+ * answer. wireState() says which way it is, and why.
  */
 final class TermuxRunner {
     private TermuxRunner() { }
@@ -30,6 +33,77 @@ final class TermuxRunner {
     static final AtomicInteger REQ = new AtomicInteger(new SecureRandom().nextInt());
     /** app:id -> the pid of a streaming job, so cancel can stop it */
     static final Map<String, Integer> PIDS = new ConcurrentHashMap<>();
+
+    /* ---------------------------------------------------------------- the open line */
+    static final String WIRE = "libmeridian_wire.so";
+    /** a line that could not run in Termux is tried again after this */
+    private static final long WIRE_REST_MS = 10 * 60000L;
+    private static final Object WIRE_LOCK = new Object();
+    private static volatile TermuxWire wire;
+    private static volatile String wireWhy = "not used yet";
+    private static volatile long wireRest;
+    /** app:id -> its line and its number there */
+    private static final Map<String, OnWire> ON = new ConcurrentHashMap<>();
+    private static final class OnWire { final TermuxWire w; final int id; OnWire(TermuxWire w, int id) { this.w = w; this.id = id; } }
+
+    /** "" while commands go over the open line, else why they do not */
+    static String wireState() { TermuxWire w = wire; return w != null && w.alive() ? "" : wireWhy; }
+
+    /** The open line, started when there is none; null when it cannot run in Termux (then the old way is used). Silent and
+     *  Refused go up: Termux itself did not answer, and the old way would not either. */
+    private static TermuxWire wire(Context c, int acceptMs) throws TermuxWire.Silent, TermuxWire.Refused {
+        TermuxWire w = wire;
+        if (w != null && w.ready()) return w;
+        if (android.os.SystemClock.elapsedRealtime() < wireRest) return null;
+        synchronized (WIRE_LOCK) {
+            w = wire;
+            if (w != null && w.ready()) return w;
+            final String file = c.getApplicationInfo().nativeLibraryDir + "/" + WIRE;
+            try {
+                if (!new java.io.File(file).isFile()) throw new java.io.IOException(WIRE + " is not in this Core");
+                allowed(c);
+                wire = w = TermuxWire.open((port, token) -> intentRun(c, TermuxWire.BOOT, new String[] { file, String.valueOf(port), token }), acceptMs);
+                wireWhy = "closed"; return w;
+            } catch (TermuxWire.Silent | TermuxWire.Refused e) { wireWhy = e.getMessage(); throw e; }
+            catch (java.io.IOException e) {
+                wireWhy = String.valueOf(e.getMessage()); wireRest = android.os.SystemClock.elapsedRealtime() + WIRE_REST_MS;
+                android.util.Log.w("MeridianWork", "the open line to Termux is not used: " + wireWhy);
+                return null;
+            }
+        }
+    }
+
+    /** One job over the line; null when there is no line. apart: its two outputs come back by themselves (text, errText). */
+    private static Streamed overWire(Context c, String key, String script, TermuxStream.Listener l, int acceptMs, boolean apart) {
+        Streamed out = new Streamed();
+        try {
+            for (int go = 0; go < 2; go++) {
+                final TermuxWire w = wire(c, acceptMs);
+                if (w == null) return null;
+                TermuxStream.Listener hear = new TermuxStream.Listener() {
+                    public void pid(int id) {
+                        if (key != null) { ON.put(key, new OnWire(w, id)); if (WorkService.cancellationRequested(key)) cancel(c, key); }
+                        if (l != null) l.pid(id);
+                    }
+                    public void text(String s) { if (l != null) l.text(s); }
+                };
+                TermuxWire.Result r;
+                try { r = apart ? w.apart(script, hear) : w.run(script, 0, 100, hear); }
+                finally { if (key != null) ON.remove(key); }
+                if (r.unsent && go == 0) continue;   /* the line went before Termux had the job: once more, on a new one */
+                out.code = r.code; out.text = r.text; out.errText = r.errText; out.err = r.err; out.cancelled = r.stopped;
+                return out;
+            }
+        } catch (TermuxWire.Silent | TermuxWire.Refused e) { out.err = e.getMessage(); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); out.err = "Core stopped before this job ended. Start it again."; }
+        return out;
+    }
+
+    /** a job whose two outputs come back apart, on the calling worker thread; null when there is no open line */
+    static Streamed apart(Context c, String key, String script) {
+        if (WorkService.cancellationRequested(key)) { Streamed s = new Streamed(); s.cancelled = true; return s; }
+        return overWire(c, key, script, null, 30000, true);
+    }
 
     /** Termux's run permission for Core: granted through Core's own helper when missing (worker thread only) */
     static void allowed(Context c) {
@@ -63,6 +137,11 @@ final class TermuxRunner {
 
     /** RUN_COMMAND with no answer; null when Termux took it */
     static String fire(Context c, String script, String[] extra) {
+        TermuxWire w = wire;
+        return extra == null && w != null && w.tell(script) ? null : intentRun(c, script, extra);
+    }
+
+    private static String intentRun(Context c, String script, String[] extra) {
         try {
             String[] args = new String[2 + (extra == null ? 0 : extra.length)];
             args[0] = "-c"; args[1] = script;
@@ -74,11 +153,34 @@ final class TermuxRunner {
 
     /** a job's output streamed back while it runs (blocks the calling worker thread until it ends); key = app:id, or null
      *  for Core's own. err: why it did not run, else "". */
-    static final class Streamed { int code = -1; String text = "", err = ""; boolean cancelled; }
+    static final class Streamed { int code = -1; String text = "", errText = "", err = ""; boolean cancelled; }
 
     static Streamed stream(Context c, String key, String script, TermuxStream.Listener l, int acceptMs) {
         Streamed out = new Streamed();
         if (key != null && WorkService.cancellationRequested(key)) { out.cancelled = true; return out; }
+        Streamed over = overWire(c, key, script, l, acceptMs, false);
+        return over != null ? over : byItself(c, key, script, l, acceptMs);
+    }
+
+    /** What a command costs, measured now: the middle of ten on the open line, and one that goes to Termux by itself. */
+    static String measure(Context c) {
+        final int N = 10; long[] t = new long[N]; String why = "";
+        for (int i = -1; i < N && why.isEmpty(); i++) {   /* the first one may have to start the line and is not counted */
+            long a = System.nanoTime();
+            Streamed s = overWire(c, null, "true", null, 30000, false);
+            if (s == null) why = wireState(); else if (!s.err.isEmpty()) why = s.err;
+            if (i >= 0) t[i] = System.nanoTime() - a;
+        }
+        java.util.Arrays.sort(t);
+        long a = System.nanoTime();
+        Streamed s = byItself(c, null, "true", null, 30000);
+        long alone = System.nanoTime() - a;
+        return "LINE_US=" + (why.isEmpty() ? t[N / 2] / 1000 : 0) + "\nALONE_US=" + (s.err.isEmpty() ? alone / 1000 : 0) + "\nWHY=" + (why.isEmpty() ? s.err : why).replace('\n', ' ') + "\n";
+    }
+
+    /** the way without the line: this one command through RUN_COMMAND, its output over a socket of its own */
+    private static Streamed byItself(Context c, String key, String script, TermuxStream.Listener l, int acceptMs) {
+        Streamed out = new Streamed();
         ServerSocket ss; String token;
         try {
             ss = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"));
@@ -139,6 +241,8 @@ final class TermuxRunner {
 
     /** stops a streaming job in Termux (its pid and its children) */
     static void cancel(Context c, String key) {
+        OnWire on = ON.get(key);
+        if (on != null) { on.w.stop(on.id); return; }
         Integer pid = PIDS.remove(key);
         if (pid != null) fire(c, "kill -TERM " + pid + " 2>/dev/null; pkill -TERM -P " + pid + " 2>/dev/null; true", null);
     }

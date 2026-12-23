@@ -1057,6 +1057,20 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       build: rn.build, cmd: rn.cmd, expect: c.pass === "exit" ? null : String(c.expect == null ? "" : c.expect), limit: rn.timeoutS, buildLimit: rn.buildTimeoutS, memMB: rn.memMB }, { from: "fixer", signal: o && o.signal })
       .then(function (r) { r.diff = r.pass ? "" : r.why; return r; });
   }
+  /* many versions of a case at once: [{ n, pass, diff, .. as check }] in order; one that was still running when another passed
+     is not among them. An engine that takes no tries is asked for each */
+  function checkMany(caseObj, list, o) {
+    var c = caseObj || {}, rn = c.run || {}, start = (c.files || []).map(function (f) { return { path: f.path, text: String(f.broken == null ? "" : f.broken) }; }), was = {};
+    if (list.length < 2) return check(c, list[0], o).then(function (v) { v.n = 0; return [v]; });
+    start.forEach(function (f) { was[f.path] = f.text; });
+    return W.MeridianEngines.code({ lang: c.lang, files: start, tries: list.map(function (files) { return files.filter(function (f) { return f.text !== was[f.path]; }); }),
+      build: rn.build, cmd: rn.cmd, expect: c.pass === "exit" ? null : String(c.expect == null ? "" : c.expect), limit: rn.timeoutS, buildLimit: rn.buildTimeoutS, memMB: rn.memMB }, { from: "fixer", signal: o && o.signal }).then(function (r) {
+      if (r.error) return [{ n: 0, pass: false, error: r.error }];
+      if (Array.isArray(r.tried)) return r.tried.map(function (x) { x.diff = x.pass ? "" : x.why; x.unsure = !!x.unsure; return x; });
+      return list.reduce(function (p, files, n) { return p.then(function (got) { return got.some(function (x) { return x.pass || x.error; }) ? got : check(c, files, o).then(function (v) { v.n = n; return got.concat([v]); }); }); }, Promise.resolve([]));
+    });
+  }
+  var TOGETHER = 6;   /* versions handed over at once: enough to fill the phone's cores twice, few enough to learn from between */
   function repair(caseObj, opts) {
     opts = opts || {};
     var t0 = Date.now();
@@ -1064,7 +1078,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     var budget = Math.max(1, Number(opts.budget) || budgetFor(caseObj)), onTry = typeof opts.onTry === "function" ? opts.onTry : function () { };
     var stopped = typeof opts.stop === "function" ? opts.stop : function () { return false; };
     if (opts.cards && opts.cards.length) seedFromCards(opts.cards);
-    var width = 2, expect =   /* two at once; the Sandbox lets one wait when it has room for one */ String(caseObj.expect == null ? "" : caseObj.expect);
+    var expect = String(caseObj.expect == null ? "" : caseObj.expect);
     var start = (caseObj.files || []).map(function (f) { return { path: f.path, text: String(f.broken == null ? "" : f.broken) }; });
     var tries = 0, seen = {}, win = null, fatal = null, frontier = [], best = null;   /* best: the furthest real progress of a failed run */
     seen[start.map(function (f) { return f.text; }).join("\u0000")] = 1;
@@ -1078,32 +1092,29 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
         if (locked.length && c.files.some(function (f) { return locked.indexOf(f.path) >= 0 && f.text !== startText[f.path]; })) return false;
         return true;
       });
-      var idx = 0, busy = 0, used = 0, found = [];
-      return new Promise(function (resolve) {
-        function pump() {
-          /* a level keeps going after it finds progress (the real fix may be further down its list), but once it has some
-             it leaves 40% of the budget to the next level */
-          while (!win && !fatal && !stopped() && busy < width && idx < list.length && tries < budget && used < cap && !(found.length && depth < DEPTH && tries >= Math.floor(budget * 0.6))) {
-            var c = list[idx++]; busy++; tries++; used++; run(c, tries);
-          }
-          if (!busy) resolve(found);
-        }
-        function run(c, n) {
-          check(caseObj, c.files).then(function (v) {
-            if (v && v.error) { fatal = v.error; return; }
-            var sc = reach(v, expect), err = sc.pass ? null : errorFrom(v, expect), loc = err ? firstLoc(err, progOf({ files: c.files })) : null;
-            var prog = progress(st.s, sc, st.loc, loc, c.line);
-            learn(caseObj.lang, errClass(st.error), c.pattern, v.pass ? 1 : prog ? 0.5 : 0);
-            onTry({ n: n, of: budget, depth: depth, pattern: c.pattern, desc: c.desc, file: c.file, line: c.line, pass: !!v.pass, progress: prog && !v.pass, diff: v.diff || "", ms: v.ms || 0 });
-            if (v.pass) { if (!win) win = { files: c.files, pattern: st.chain.concat([c.pattern]).join("+"), desc: st.chain.concat([c.desc]).join("; "), depth: depth }; return; }
-            if (!prog) return;
-            var at = { files: c.files, error: err, s: sc, loc: loc, chain: st.chain.concat([c.pattern]), descs: c.desc };
-            if (better(sc, best && best.s) > 0) best = at;
-            if (depth < DEPTH) found.push(at);
-          }, function (e) { fatal = String(e && e.message || e); }).then(function () { busy--; pump(); });
-        }
-        pump();
-      });
+      var idx = 0, used = 0, found = [];
+      return pump();
+      function pump() {
+        /* a level keeps going after it finds progress (the real fix may be further down its list), but once it has some
+           it leaves 40% of the budget to the next level */
+        var last = found.length && depth < DEPTH ? Math.floor(budget * 0.6) : budget, k = Math.min(TOGETHER, list.length - idx, last - tries, cap - used);
+        if (win || fatal || stopped() || k < 1) return Promise.resolve(found);
+        var part = list.slice(idx, idx + k), first = tries; idx += k; tries += k; used += k;
+        return checkMany(caseObj, part.map(function (c) { return c.files; })).then(function (vs) { if (vs.some(function (v) { return v.pass; })) tries = first + vs[vs.length - 1].n + 1; vs.forEach(function (v) { hear(part[v.n], v, first + v.n + 1); }); },
+          function (e) { fatal = String(e && e.message || e); }).then(pump);
+      }
+      function hear(c, v, n) {
+        if (v && v.error) { fatal = v.error; return; }
+        var sc = reach(v, expect), err = sc.pass ? null : errorFrom(v, expect), loc = err ? firstLoc(err, progOf({ files: c.files })) : null;
+        var prog = progress(st.s, sc, st.loc, loc, c.line);
+        learn(caseObj.lang, errClass(st.error), c.pattern, v.pass ? 1 : prog ? 0.5 : 0);
+        onTry({ n: n, of: budget, depth: depth, pattern: c.pattern, desc: c.desc, file: c.file, line: c.line, pass: !!v.pass, progress: prog && !v.pass, diff: v.diff || "", ms: v.ms || 0 });
+        if (v.pass) { if (!win) win = { files: c.files, pattern: st.chain.concat([c.pattern]).join("+"), desc: st.chain.concat([c.desc]).join("; "), depth: depth }; return; }
+        if (!prog) return;
+        var at = { files: c.files, error: err, s: sc, loc: loc, chain: st.chain.concat([c.pattern]), descs: c.desc };
+        if (better(sc, best && best.s) > 0) best = at;
+        if (depth < DEPTH) found.push(at);
+      }
     }
     function level(depth) {
       if (win || fatal || stopped() || tries >= budget || !frontier.length || depth > DEPTH) return Promise.resolve();
@@ -1182,7 +1193,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     if (!results || !results.length) return true;
     return results.every(function (r) { return r && r.pass; });
   }
-  var API = { candidates: candidates, repair: repair, check: check, localize: localize, budgetFor: budgetFor, learned: learned, skillsFor: skillsFor, errClass: errClass,
+  var API = { candidates: candidates, repair: repair, check: check, checkMany: checkMany, localize: localize, budgetFor: budgetFor, learned: learned, skillsFor: skillsFor, errClass: errClass,
               change: change, changeKey: changeKey, lessonKeys: lessonKeys, counted: counted, _errorFrom: errorFrom };
   if (W.MeridianStruct) {
     API.similarity = W.MeridianStruct.similarity;

@@ -1,0 +1,16 @@
+[package]
+name = "wire"
+version = "1.0.0"
+description = "Meridian's nerve into Termux: one open line between Core and Termux, every command a frame on it"
+edition.workspace = true
+rust-version = "1.87" # std::io::pipe
+publish.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "meridian-wire"
+path = "src/main.rs"
+
+[dependencies]
+libc = { workspace = true }
+serde_json = { workspace = true }
