@@ -1,0 +1,31 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "answer",
+ "name": "Ask a model",
+ "kind": "script",
+ "state": "built",
+ "purpose": "A message for a model on this phone, from start to end: which model takes it, its start, the request in that model's own form, the answer, and the step to a stronger model when it fails or is not sure.",
+ "after": [],
+ "web_after": [
+  "bus/ports",
+  "cloud/complete",
+  "adapter-manager",
+  "bench-runner",
+  "fit",
+  "gguf-reader",
+  "model-catalog",
+  "port-preset",
+  "router",
+  "start-port",
+  "stop-port",
+  "front/chat-kit",
+  "kernel/page",
+  "kernel/text",
+  "phone/termux-jobs"
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "A message for a model on this phone, from start to end: which model takes it, its start, the request in that model's own form, the answer, and the step to a stronger model when it fails or is not sure."
+}

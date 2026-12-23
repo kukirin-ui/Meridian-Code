@@ -24,6 +24,7 @@ on:
       - 'core/settings/**'
       - 'core/work/**'
       - 'engine/adapter-manager/**'
+      - 'engine/answer/**'
       - 'engine/bench-runner/**'
       - 'engine/build-manager/**'
       - 'engine/fit/**'

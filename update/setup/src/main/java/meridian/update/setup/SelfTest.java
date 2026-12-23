@@ -270,6 +270,7 @@ public final class SelfTest {
             ask("chat", "knowledge.choose"), ask("chat", "models.state"), ask("chat", "phone.do"), ask("chat", "assurance.selftest"),
             ask("chat", "models.serve"), ask("chat", "media.make"), ask("chat", "media.diagram"), ask("chat", "research.read"),
             ask("chat", "knowledge.brief").quick(), ask("chat", "knowledge.reply"), ask("chat", "knowledge.translate"), ask("chat", "repair.doctor").quick(), ask("chat", "research.web").quick(), ask("chat", "research.keep"),
+            ask("chat", "models.ready").quick(), ask("chat", "models.answer"), ask("chat", "models.better"), ask("chat", "models.adapter"),
             new Step("engines.parallel", "launch", "Parallel opens", 0, PARALLEL),
             ask("parallel", "run.tools"), ask("parallel", "run.code"), ask("parallel", "repair.diagnose"), ask("parallel", "repair.fix")));
         all.add(new Part("Fixer", PARALLEL,

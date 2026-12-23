@@ -19,7 +19,7 @@ function trainOutcome(pass, err, hint, evidence) {
       if (r.outcome != null && r.outcome !== "unknown") continue;
       if (h ? String(r.reply || "").indexOf(h) < 0 : r.outcome != null) continue;
       r.outcome = pass ? "pass" : "fail"; if (evidence) r.ev = String(evidence).slice(0, 200);
-      if (MeridianPage.need("adapters")) MeridianPage.need("adapters").outcome(r.role, pass, "chat", err);
+      MeridianEngines.ask("models", "outcome", { slot: r.role, pass: !!pass, by: "chat", why: err }, { from: "chat" });
       localStorage.setItem(TRAIN_KEY, JSON.stringify(a));
       trainSync();
       return r;

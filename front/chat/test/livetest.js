@@ -324,17 +324,17 @@ function poll(lines) {
     + "X.slotChat = ''; X.slotSaved = {};"
     + "var lm = { id: 'm', file: 'model.gguf', name: 'M', tune: {} };"
     + "X.slotSaved[slotFile(lm, 'c1')] = 1; view.id = 'c1'; window.__slot = null;"
-    + "coreAnswer({ messages: [] }, { name: 'M' }, {}, lm).then(function (r) { __slot = { ok: !!(r && r.ok), chat: X.slotChat, asked: __asked }; });");
+    + "coreAnswer({ messages: [], chat: view.id }, { name: 'M' }, {}, lm).then(function (r) { __slot = { ok: !!(r && r.ok), chat: X.slotChat, asked: __asked }; });");
   for (let i = 0; i < 4; i++) await turn();
   ok(a.run("__slot && __slot.ok") === true && a.run("__slot.chat") === "" && a.run("__slot.asked") === 1,
     "a failed slot restore is not recorded as this chat, and the question is still asked", a.run("JSON.stringify(__slot)"));
   a.run("slotCall = function () { return Promise.resolve(true); }; X.slotChat = ''; window.__slot = null;"
-    + "coreAnswer({ messages: [] }, { name: 'M' }, {}, { id: 'm', file: 'model.gguf', name: 'M', tune: {} }).then(function (r) { __slot = { ok: !!(r && r.ok), chat: X.slotChat }; });");
+    + "coreAnswer({ messages: [], chat: view.id }, { name: 'M' }, {}, { id: 'm', file: 'model.gguf', name: 'M', tune: {} }).then(function (r) { __slot = { ok: !!(r && r.ok), chat: X.slotChat }; });");
   for (let i = 0; i < 4; i++) await turn();
   ok(a.run("__slot && __slot.ok") === true && a.run("__slot.chat") === "c1",
     "a finished slot restore is recorded as this chat", a.run("JSON.stringify(__slot)"));
   a.run("X.slotSaved = {}; X.slotChat = ''; window.__slot = null;"
-    + "coreAnswer({ messages: [] }, { name: 'M' }, {}, { id: 'm', file: 'model.gguf', name: 'M', tune: {} }).then(function (r) { __slot = { chat: X.slotChat }; });");
+    + "coreAnswer({ messages: [], chat: view.id }, { name: 'M' }, {}, { id: 'm', file: 'model.gguf', name: 'M', tune: {} }).then(function (r) { __slot = { chat: X.slotChat }; });");
   for (let i = 0; i < 4; i++) await turn();
   ok(a.run("__slot && __slot.chat") === "c1",
     "a turn with no saved slot still records the chat the answer occupies", a.run("JSON.stringify(__slot)"));

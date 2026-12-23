@@ -920,7 +920,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
         /* every decision goes to Core: the route and its verdict are one episode of the Fixer's work */
         try {
           if (!c.benchmark) {
-            var slot = (MeridianPage.need("adapters") && MeridianPage.need("adapters").codeSlot && MeridianPage.need("adapters").codeSlot(c.lang)) || "fixer-shell";
+            var slot = W.MeridianSlots.code(c.lang) || "fixer-shell";
             keepIt({ cards: fx && fx.cards, episode: { slot: slot, prompt: "Repair (" + (trace.from || "fixer") + ", " + c.lang + "): " + String((c.error && c.error.text) || "").slice(0, 1500),
               reply: JSON.stringify({ route: trace, fix: res.fix ? { by: res.fix.by, pattern: res.fix.pattern, model: res.fix.model } : null }).slice(0, 6000),
               model: res.fix ? (res.fix.by === "template" ? "template:" + res.fix.pattern : res.fix.model || "model") : "none", reward: pass ? 1 : 0, evidence: pass ? "sandbox: verify passed" : "sandbox: not fixed" } });

@@ -47,17 +47,10 @@ function teacherSeats() {
 }
 /* one quiet request to an online seat: no bubble, no streaming into the chat (its id is not live.id) */
 function teacherAsk(seat, system, user, steps, onStart) {
-  if (ONLINE_OFF) return Promise.resolve({ ok: false, msg: ONLINE_OFF });
-  const off = window.MeridianOffline ? MeridianOffline("https://api.invalid/") : "";
-  if (off) return Promise.resolve({ ok: false, msg: off });
-  const req = { mode: "online", provider: seat.provider, baseUrl: "", model: seat.model || provModel(seat.provider), vpnOnly: !!cfg.vpnOnly,
-    maxUsdPerTurn: Number(cfg.maxUsdPerTurn) || 0, quality: cfg.quality || "balanced", stepBudget: steps || 4,
-    messages: [{ role: "system", content: system }].concat(Array.isArray(user) ? user : [{ role: "user", content: user }]) };
-  let id; try { id = String(MeridianPhone.agentStart(JSON.stringify(req))); } catch (e) { return Promise.resolve({ ok: false, msg: "Agent bridge unavailable" }); }
-  if (onStart) onStart(id);
-  return new Promise(function (resolve) {
-    const timer = setTimeout(function () { if (pending[id]) { delete pending[id]; try { MeridianPhone.agentCancel(id); } catch (e) { } resolve({ ok: false, msg: "the teacher did not answer in 4 minutes" }); } }, 240000);
-    pending[id] = { resolve: function (res) { clearTimeout(timer); const t = res && res.ok ? String(res.content || "").trim() : ""; resolve(t ? { ok: true, text: t } : { ok: false, msg: (res && (res.message || res.error)) || "no answer" }); } };
+  return MeridianEngines.ask("models", "online", { seat: { provider: seat.provider, model: seat.model }, steps: steps || 4, onStart: onStart,
+    messages: [{ role: "system", content: system }].concat(Array.isArray(user) ? user : [{ role: "user", content: user }]) }, { from: "teacher", seconds: 240 }).then(function (r) {
+    const o = r.output || {}, t = o.ok ? String(o.content || "").trim() : "";
+    return t ? { ok: true, text: t } : { ok: false, msg: o.message || r.why || "no answer" };
   });
 }
 /* a Termux job with its exit code (runTermux's own path sends the output on to the model; the teacher's does not) */
@@ -96,7 +89,7 @@ async function teacherRescue(row, label, out, code) {
   live = null; busy = false;
   if (!passed) { paint(); return { ok: false, why: "its fix failed too (`" + String(label2).slice(0, 120) + "`, exit " + r.code + ")" }; }
   MeridianEngines.ask("knowledge", "outcome", { answer: { t: Date.now(), role: row.role, model: seat.name, teacher: seat.name, prompt: row.prompt, reply: String(res.text).slice(0, 6000), outcome: "pass", ev: "termux exit " + r.code + " · " + String(label2).slice(0, 150) } }, { from: "chat" });
-  if (window.MeridianAdapters) MeridianAdapters.outcome(row.role, true, "teacher");
+  MeridianEngines.ask("models", "outcome", { slot: row.role, pass: true, by: "teacher" }, { from: "teacher" });
   const c = curChat();
   if (c) { c.messages.push({ role: "assistant", content: "_Teacher (" + seat.name + ") fixed it._\n\n" + res.text, ts: Date.now(), seat: seat.name, teacher: true }); c.updated = Date.now(); saveChats(chats); }
   paint();
@@ -119,7 +112,7 @@ async function teacherBackground(role, prompt, reply) {
     const m = res.text.match(/VERDICT:\s*(BETTER|SAME)\b[\s\S]*?\n-{3,}\s*\n([\s\S]+)$/i);
     if (!m || m[1].toUpperCase() !== "BETTER" || !m[2].trim()) return;
     MeridianEngines.ask("knowledge", "outcome", { answer: { t: Date.now(), role: role, model: seat.name, teacher: seat.name, prompt: String(prompt).slice(0, 4000), reply: m[2].trim().slice(0, 6000), outcome: "teacher" } }, { from: "chat" });
-    if (window.MeridianAdapters) MeridianAdapters.note(role, "teacher", "background");
+    MeridianEngines.ask("models", "outcome", { slot: role, note: "teacher", by: "background" }, { from: "teacher" });
   });
 }
 async function teacherItems(slot) {

@@ -256,6 +256,29 @@ pub fn call(op: &str, args: &str) -> Result<String, Error> {
                 .collect();
             json!({"ok": true, "edits": edits, "rules": rules.len()})
         }
+        "weigh" => {
+            let text = st(&a, "text").unwrap_or("");
+            let yes = |k: &str| a.get(k).and_then(Value::as_bool).unwrap_or(false);
+            let w = learning::difficulty::weigh(text, yes("files"), yes("images"));
+            let judged: Vec<_> = a
+                .get("judged")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|r| {
+                    Some(learning::difficulty::Judged {
+                        text: r.get("text")?.as_str()?.into(),
+                        model: r.get("model")?.as_str()?.into(),
+                        passed: r.get("pass")?.as_bool()?,
+                    })
+                })
+                .collect();
+            let past: Vec<Value> = learning::difficulty::past(text, &judged)
+                .into_iter()
+                .map(|r| json!({"model": r.model, "seen": r.seen, "passed": r.passed, "close": r.close}))
+                .collect();
+            json!({"ok": true, "need": w.need, "points": w.points, "why": w.why, "past": past})
+        }
         "structSimilarity" => json!({"ok": true, "score": retrieval::structural::similarity(st(&a, "a").unwrap_or(""), st(&a, "b").unwrap_or(""))}),
         "summarise" => {
             let frames: Vec<Frame> = a

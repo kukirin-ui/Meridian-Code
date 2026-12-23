@@ -12,8 +12,13 @@ ask knowledge.translate
 ask lab.case
 ask media.diagram
 ask media.make
+ask models.adapter
+ask models.answer
+ask models.better
 ask models.choose
+ask models.online
 ask models.outcome
+ask models.ready
 ask models.serve
 ask models.state
 ask phone.do
@@ -1578,7 +1583,6 @@ core-call wallpaper.colour
 page chat MeridianAdapterPage.body
 page chat MeridianAdapterPage.stats
 page chat MeridianAdapterPage.wire
-page chat MeridianAdapters.codeSlot
 page chat MeridianAdapters.forBase
 page chat MeridianAdapters.forget
 page chat MeridianAdapters.lora
@@ -1586,7 +1590,6 @@ page chat MeridianAdapters.note
 page chat MeridianAdapters.outcome
 page chat MeridianAdapters.portFor
 page chat MeridianAdapters.slotOf
-page chat MeridianAdapters.topicSlot
 page chat MeridianAurora._chips
 page chat MeridianAurora._tap
 page chat MeridianAurora.check
@@ -2196,6 +2199,8 @@ page chat MeridianSelfTest.answered
 page chat MeridianShortcut.go
 page chat MeridianShortcut.names
 page chat MeridianShortcut.ready
+page chat MeridianSlots.code
+page chat MeridianSlots.topic
 page chat MeridianSpeed.bytesPerToken
 page chat MeridianSpeed.predict
 page chat MeridianSteps.begin
@@ -3068,7 +3073,6 @@ page gaming MfxSound.play
 page gaming MfxSound.set
 page gaming MfxSound.taps
 page gaming MfxSound.tick
-page nullcloud MeridianAdapters.codeSlot
 page nullcloud MeridianAdapters.forBase
 page nullcloud MeridianAdapters.forget
 page nullcloud MeridianAdapters.lora
@@ -3076,7 +3080,6 @@ page nullcloud MeridianAdapters.note
 page nullcloud MeridianAdapters.outcome
 page nullcloud MeridianAdapters.portFor
 page nullcloud MeridianAdapters.slotOf
-page nullcloud MeridianAdapters.topicSlot
 page nullcloud MeridianAurora._chips
 page nullcloud MeridianAurora._tap
 page nullcloud MeridianAurora.check
@@ -3491,6 +3494,8 @@ page nullcloud MeridianSelfTest.answered
 page nullcloud MeridianShortcut.go
 page nullcloud MeridianShortcut.names
 page nullcloud MeridianShortcut.ready
+page nullcloud MeridianSlots.code
+page nullcloud MeridianSlots.topic
 page nullcloud MeridianSteps.begin
 page nullcloud MeridianSteps.close
 page nullcloud MeridianSteps.current
@@ -3603,7 +3608,6 @@ page nullcloud MfxSound.play
 page nullcloud MfxSound.set
 page nullcloud MfxSound.taps
 page nullcloud MfxSound.tick
-page parallel MeridianAdapters.codeSlot
 page parallel MeridianAdapters.forBase
 page parallel MeridianAdapters.forget
 page parallel MeridianAdapters.lora
@@ -3611,7 +3615,6 @@ page parallel MeridianAdapters.note
 page parallel MeridianAdapters.outcome
 page parallel MeridianAdapters.portFor
 page parallel MeridianAdapters.slotOf
-page parallel MeridianAdapters.topicSlot
 page parallel MeridianAndroidEng.blocked
 page parallel MeridianAndroidEng.check
 page parallel MeridianAndroidEng.checkOne
@@ -4414,6 +4417,8 @@ page parallel MeridianSelfTest.answered
 page parallel MeridianShortcut.go
 page parallel MeridianShortcut.names
 page parallel MeridianShortcut.ready
+page parallel MeridianSlots.code
+page parallel MeridianSlots.topic
 page parallel MeridianSteps.begin
 page parallel MeridianSteps.close
 page parallel MeridianSteps.current

@@ -69,9 +69,6 @@ function normalizeSeat(s){
   }
   return { id:s.id || uid(), name:String(s.name||"Seat").slice(0,32), stay:!!s.stay, mode:mode, provider:provider, model:model };
 }
-function activeSeat(){
-  return (cfg.seats||[]).find(function(s){ return s.id===cfg.activeSeat; }) || (cfg.seats||[])[0] || null;
-}
 
 /* 3.0.00: Chat is the family's one home for API platforms. The online seat (the active seat when it is online, else the first
    online one) is told to Chat's CloudGate, so Parallel and NullCloud ask through Chat: they get answers, never a key. */
@@ -154,3 +151,30 @@ function onlineBody() {
     + '<div class="x-addrow"><input id="seat-name" placeholder="Add a seat"><button type="button" class="x-btn" id="seat-add">Add</button></div>'
     + '<p class="x-muted">Keys never leave the phone except to the provider you pick.</p>';
 }
+
+/* ---------- models.online: an online seat's answer through the app's own agent (its tools, its steps, its cost limit) ----------
+   { seat: { provider, model }, messages, quality, steps, onStart(id) }, or local: true with base, for a model on this phone while Core
+   takes no work. An online model is the internet: the owner's switches decide (Settings › Internet, Core's master switch).
+   -> { ok, content, tokens, message, stopped } */
+MeridianEngines.answer("models", "online", function (i, ctx) {
+  const st = i.seat || {}, no = function (why) { return { verdict: "failed", ok: false, message: why }; };
+  if (!i.local) {
+    if (ONLINE_OFF) return no(ONLINE_OFF);
+    const off = window.MeridianOffline ? MeridianOffline(st.provider === "custom" && i.base ? i.base : "https://api.invalid/") : ""; if (off) return no(off);
+  }
+  const req = { mode: st.mode || "online", provider: st.provider, baseUrl: i.base || "", model: st.mode === "local" ? "" : st.model || provModel(st.provider), vpnOnly: !!cfg.vpnOnly,
+    maxUsdPerTurn: Number(cfg.maxUsdPerTurn) || 0, quality: i.quality || cfg.quality || "balanced", stepBudget: i.steps || Number(cfg.stepBudget) || 16, messages: i.messages };
+  let id; try { id = String(MeridianPhone.agentStart(JSON.stringify(req))); } catch (e) { return no("Agent bridge unavailable"); }
+  if (i.onStart) i.onStart(id);
+  return new Promise(function (resolve) {
+    const end = function (res) {
+      if (!pending[id] && !res) return;
+      clearTimeout(timer); delete pending[id];
+      resolve(Object.assign({ verdict: res && res.ok ? "answered" : "failed" }, res || no("No answer came.")));
+    };
+    const drop = function (why) { try { MeridianPhone.agentCancel(id); } catch (e) {} end(no(why)); };
+    const timer = setTimeout(function () { drop("Agent request timed out."); }, Math.min(900000, Math.max(1, ctx.left() * 1000 - 200)));
+    pending[id] = { resolve: end, timer: timer };
+    if (ctx.signal) ctx.signal.addEventListener("abort", function () { if (pending[id]) drop("Stopped by you."); });
+  });
+});

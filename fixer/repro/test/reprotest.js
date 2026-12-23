@@ -28,7 +28,7 @@ globalThis.MeridianData = {
   lib: (op, js) => JSON.stringify(op === "search" ? { ok: true, cards: [{ id: "f-div", lang: JSON.parse(js).lang, error: { signature: "ZeroDivisionError: division by zero" }, fixed: "y = y or 1" }, { id: "f-other", lang: JSON.parse(js).lang, error: { signature: "KeyError: name missing in config" }, fixed: "z = 3" }] } : { ok: false })
 };
 ["meridian-mind.js", "meridian-library.js", "meridian-knowledge.js"].forEach((f) => require(K.web(f)));
-require(K.web("meridian-secrets.js"));
+require(K.web("meridian-slots.js")); require(K.web("meridian-secrets.js"));
 require(K.web("meridian-repro.js"));
 const R = globalThis.MeridianRepro;
 let fails = 0;

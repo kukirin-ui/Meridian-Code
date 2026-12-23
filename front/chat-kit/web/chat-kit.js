@@ -20,6 +20,9 @@ MeridianPage.provide("app.live", function () { return live; });
 MeridianPage.provide("app.prefs", function () { return prefs; });
 MeridianPage.provide("app.view", function () { return view; });
 
+function activeSeat(){
+  return (cfg.seats||[]).find(function(s){ return s.id===cfg.activeSeat; }) || (cfg.seats||[])[0] || null;
+}
 function rescueSeat() {
   return (cfg.seats || []).find(function (s) {
     if (!s || !s.provider || s.provider === "custom" || s.mode === "local") return false;
@@ -44,6 +47,9 @@ function meshPath(f) { f = String(f || "").trim().replace(/^~(?=\/|$)/, TERMUX_H
 /* embedding models and rerankers never chat: they sit on the embedding port and the reranker, not on a chat seat */
 function isEmbeddingModel(m) { return /embedding|rerank/i.test(String((m && m.file) || "") + " " + String((m && m.name) || "")); }
 function meshModels() { return ((X.mesh && X.mesh.models) || []).filter(function (m) { return !isEmbeddingModel(m); }); }
+function meshChat() { return curChat(); }
+function modelOn(m) { const c = meshChat(), o = c && c.meshOn; return o && Object.prototype.hasOwnProperty.call(o, m.id) ? !!o[m.id] : !!m.on; }
+function meshUsable() { return meshModels().filter(function (m) { return modelOn(m) && !m.missing; }); }
 /* ---------- 2.6.13: the fix ladder (its seats in Tweaks › Ports, kept by Tweaks › Framework) ----------
    Parallel's Diagnose fixes in up to three steps, a model of its own for each on its own llama-server:
      FIXER   8080  the model that answers, or the one picked: three candidates

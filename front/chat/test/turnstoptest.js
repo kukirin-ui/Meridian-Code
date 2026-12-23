@@ -21,7 +21,7 @@ ok(front.includes('if(live && live.id) cancelTurn(live.id)') && front.includes('
   "Stop cancels a real job id or reports cooperative stopping during preparation");
 ok(body.includes("if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;"),
   "preparation awaits check for Stop before advancing the turn");
-ok(turn.includes("if (userStop) cancelTurn(id);"), "a Core job is cancelled if Stop was tapped before Core returned its job id");
+ok(fs.readFileSync(path.join(root, "engine/answer/web/chat-engine-answer.js"), "utf8").includes("if (userStop || req.signal && req.signal.aborted) coreCancel(id);"), "a Core job is cancelled if Stop was tapped before Core returned its job id");
 ok(body.includes("const fo = await tr({ text: shownReply, to: \"owner\", lang: langFrom });\n      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;"), "Stop during answer translation cannot append a stale translated answer");
 ok(body.includes("await formatSmallRole(text, reply); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;"),
   "Stop during optional formatting cannot fall through to a final response");

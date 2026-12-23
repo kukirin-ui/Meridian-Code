@@ -12,7 +12,8 @@
  "web_after": [
   "front/chat-kit",
   "kernel/page",
-  "kernel/text"
+  "kernel/text",
+  "phone/net-switch"
  ],
  "runs": "on-demand",
  "every_min": 0,

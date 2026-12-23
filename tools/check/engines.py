@@ -102,7 +102,7 @@ def collect():
             errs.append("ASKS gives %s.%s to %s, which is not in the %s engine" % (e, a, st, e))
     entry, more = entries(m, of); errs += more
     door, more = by_the_door(entry, jsdeps.graph(), have) if entry else (set(), []); errs += more
-    links, answered, used = {}, set(), {}
+    links, answered, used, connected = {}, set(), {}, set()
     def link(u, o):
         if (u, o) in door:
             return
@@ -132,10 +132,12 @@ def collect():
                     answered.add((e, a))
                     if asks[(e, a)] != s:
                         errs.append("%s answers %s.%s, which ASKS gives to %s" % (f, e, a, asks[(e, a)]))
-                elif op == "ask" and of.get(s) != e:
+                elif op == "ask" and s != asks[(e, a)]:
+                    connected.add((e, a))
+                if op == "ask" and of.get(s) != e:
                     used.setdefault((e, a), set()).add(s)
     errs += ["nobody answers %s.%s" % k for k in sorted(asks) if k not in answered]
-    errs += ["nothing outside the engine asks %s.%s: it is not connected" % k for k in sorted(asks) if k not in used]
+    errs += ["nothing but the station that answers it asks %s.%s: it is not connected" % k for k in sorted(asks) if k not in used and k not in connected]
     collect.door = sorted("%s -> %s" % (u, o) for u, o in door if of.get(u) in m["engines"] and of.get(u) != of.get(o))
     return m, of, errs, links, used
 

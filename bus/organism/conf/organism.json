@@ -438,6 +438,20 @@
    "probe": ""
   },
   {
+   "id": "engine/answer",
+   "name": "Ask a model",
+   "kind": "script",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "A message for a model on this phone, from start to end: which model takes it, its start, the request in that model's own form, the answer, and the step to a stronger model when it fails or is not sure.",
+   "depends": [],
+   "category": "processor",
+   "probe": ""
+  },
+  {
    "id": "engine/bench-runner",
    "name": "Bench runner",
    "kind": "script",
@@ -626,7 +640,8 @@
     "library/learn-gate",
     "engine/speed-predictor",
     "engine/fit",
-    "care/pulse"
+    "care/pulse",
+    "kernel/rust"
    ],
    "category": "processor",
    "probe": ""
@@ -3232,6 +3247,10 @@
   [
    "engine/router",
    "care/pulse"
+  ],
+  [
+   "engine/router",
+   "kernel/rust"
   ],
   [
    "engine/speed-predictor",

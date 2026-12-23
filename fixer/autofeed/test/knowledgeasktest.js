@@ -17,7 +17,7 @@ globalThis.MeridianJobs = { run: (kind, req) => {
   return Promise.resolve({ ok: true, text: JSON.stringify({ choices: [{ message: { content: say[req.job](user) } }] }), code: 200, err: "", route: ROUTE[req.job] || null });
 } };
 const SB = require("./_localsandbox.js"); globalThis.MeridianSandbox = SB;
-["meridian-clock.js", "meridian-fix-audit.js", "meridian-diag.js", "meridian-struct.js", "meridian-repair.js", "meridian-diag-fix.js", "meridian-gen.js", "meridian-autofeed.js"].forEach((f) => require(K.web(f)));
+["meridian-clock.js", "meridian-slots.js", "meridian-fix-audit.js", "meridian-diag.js", "meridian-struct.js", "meridian-repair.js", "meridian-diag-fix.js", "meridian-gen.js", "meridian-autofeed.js"].forEach((f) => require(K.web(f)));
 const D = globalThis.MeridianDiag, A = globalThis.MeridianAutoFeed, E = globalThis.MeridianEngines;
 let fails = 0; const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x).slice(0, 900) : "")); if (!c) fails++; };
 

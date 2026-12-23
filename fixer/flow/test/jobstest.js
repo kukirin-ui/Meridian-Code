@@ -36,7 +36,7 @@ globalThis.MeridianJobs = { run: function (kind, req, o) {
 } };
 /* the real way in: models.serve (engine/router) over run.job */
 const K = require(path.join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
-require(K.web("meridian-page.js")); require(K.web("meridian-router.js"));
+require(K.web("meridian-page.js")); require(K.web("meridian-slots.js")); require(K.web("meridian-router.js"));
 MeridianEngines.answer("run", "job", function (q) { return MeridianJobs.run(q.kind, q.req, {}); });
 require(path.join(__dirname, "..", "web", "meridian-diag-fix.js"));
 const D = globalThis.MeridianDiag;

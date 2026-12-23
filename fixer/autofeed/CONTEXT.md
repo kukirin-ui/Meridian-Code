@@ -2,7 +2,7 @@
 
 Parallel's fixer workflow: autofeed.
 
-- Kind: service · state: built · after: - · web after: bus/ports, flow, template-repair, trace-debug, kernel/clock, kernel/page, library/mind, library/tree-link, phone/termux-jobs
+- Kind: service · state: built · after: - · web after: bus/ports, flow, template-repair, trace-debug, kernel/clock, kernel/page, kernel/text, library/mind, library/tree-link, phone/termux-jobs
 
 ## Files
 

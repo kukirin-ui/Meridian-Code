@@ -30,6 +30,7 @@
   "agent/actions",
   "agent/rescue",
   "engine/adapter-manager",
+  "engine/answer",
   "engine/build-manager",
   "engine/model-catalog",
   "engine/search-index",

@@ -111,7 +111,7 @@ if (need("node", "the JavaScript cases")) {
   r = sh([{ path: "main.js", text: main.replace("return a + b;", "return a + b +;") }, f[1]], P.strict); ok(!r.ok && /main\.js:2/.test(r.err), "JavaScript strict: node --check names the syntax error", r.err);
   r = sh(f, P.cov, P.helpers); const cv = E.coverage("javascript", r, f);
   ok(cv.files && cv.files[0].missed.join() === "6", "JavaScript coverage (V8's own): the untested throw is missed, main() does not count", JSON.stringify(cv) + r.err);
-  global.window.MeridianCodegen = undefined; require(__K.web("meridian-codegen.js"));
+  require(__K.web("meridian-slots.js")); global.window.MeridianCodegen = undefined; require(__K.web("meridian-codegen.js"));
   const W = E.plan("web"), chk = window.MeridianCodegen.extraFiles("web");
   const w = [{ path: "app.js", text: "function total(xs) {\n  return xs.reduce((a, b) => a + b, 0);\n}\nif (typeof document !== 'undefined') {\n  const el = document.getElementById('out');\n  el.textContent = String(total([1, 2]));\n}\nif (typeof module !== 'undefined') module.exports = { total };\n" },
     { path: "index.html", text: '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="style.css"><p id="out"></p><script src="app.js"></script>' }, { path: "style.css", text: "p{}" },

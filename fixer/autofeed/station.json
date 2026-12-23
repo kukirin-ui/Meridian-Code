@@ -14,6 +14,7 @@
   "trace-debug",
   "kernel/clock",
   "kernel/page",
+  "kernel/text",
   "library/mind",
   "library/tree-link",
   "phone/termux-jobs"

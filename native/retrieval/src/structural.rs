@@ -22,8 +22,7 @@ pub const BM25_WEIGHT: f64 = 0.35;
 
 /// JavaScript's \s (Js.SPACE in kernel/jscompat)
 fn space(c: u16) -> bool {
-    matches!(c, 0x09 | 0x0A | 0x0B | 0x0C | 0x0D | 0x20 | 0xA0 | 0x1680 | 0x2028 | 0x2029 | 0x202F | 0x205F | 0x3000 | 0xFEFF)
-        || (0x2000..=0x200A).contains(&c)
+    matches!(c, 0x09 | 0x0A | 0x0B | 0x0C | 0x0D | 0x20 | 0xA0 | 0x1680 | 0x2028 | 0x2029 | 0x202F | 0x205F | 0x3000 | 0xFEFF) || (0x2000..=0x200A).contains(&c)
 }
 /// JavaScript's \w: ASCII letters, digits and _
 fn word(c: u16) -> bool {
@@ -306,10 +305,13 @@ fn counts(ts: &[Tok]) -> (Vec<Tok>, HashMap<Tok, i64>) {
 fn vector(ts: &[Tok], s: &Stats) -> Vec<(Tok, f64)> {
     let (order, tf) = counts(ts);
     let n = if ts.is_empty() { 1.0 } else { ts.len() as f64 };
-    key_order(&order).into_iter().map(|t| {
-        let w = (tf[&t] as f64 / n) * idf(&t, s);
-        (t, w)
-    }).collect()
+    key_order(&order)
+        .into_iter()
+        .map(|t| {
+            let w = (tf[&t] as f64 / n) * idf(&t, s);
+            (t, w)
+        })
+        .collect()
 }
 
 fn cosine(a: &[(Tok, f64)], b: &[(Tok, f64)]) -> f64 {
@@ -323,7 +325,11 @@ fn cosine(a: &[(Tok, f64)], b: &[(Tok, f64)]) -> f64 {
     for (_, x) in b {
         bb += x * x;
     }
-    if aa != 0.0 && bb != 0.0 { dot / (aa * bb).sqrt() } else { 0.0 }
+    if aa != 0.0 && bb != 0.0 {
+        dot / (aa * bb).sqrt()
+    } else {
+        0.0
+    }
 }
 
 /// kernel/text's BM25 (k1 1.2, b 0.75): every query token, repeats too, in query order
@@ -368,7 +374,11 @@ pub fn to_fixed(x: f64, digits: u32) -> f64 {
             let q = num >> sh;
             let r = num - (q << sh);
             let half = 1u128 << (sh - 1);
-            if r >= half { q + 1 } else { q }
+            if r >= half {
+                q + 1
+            } else {
+                q
+            }
         }
     };
     let ip = q / scale;
@@ -393,7 +403,13 @@ pub fn score_pair(query: &str, doc: &str, s: &Stats) -> Match {
     let qt = toks(query);
     let dt = toks(doc);
     let c = cosine(&vector(&qt, s), &vector(&dt, s));
-    let avg = if s.avgdl != 0.0 { s.avgdl } else if dt.is_empty() { 1.0 } else { dt.len() as f64 };
+    let avg = if s.avgdl != 0.0 {
+        s.avgdl
+    } else if dt.is_empty() {
+        1.0
+    } else {
+        dt.len() as f64
+    };
     let bm = bm25(&qt, &dt, &s.df, s.n, avg);
     let bmn = if bm > 0.0 { bm / (bm + 2.0) } else { 0.0 };
     Match { score: to_fixed(SHAPE_WEIGHT * shape + TFIDF_WEIGHT * c + BM25_WEIGHT * bmn, 6), shape, tfidf: to_fixed(c, 6), bm25: to_fixed(bm, 6) }
@@ -412,7 +428,11 @@ fn java_str(v: &Value) -> String {
         Value::Null => "null".into(),
         Value::Number(n) => {
             let d = n.as_f64().unwrap_or(f64::NAN);
-            if d == d.round() && d.abs() < 1e21 { format!("{}", d as i64) } else { javacompat::double_to_string(d) }
+            if d == d.round() && d.abs() < 1e21 {
+                format!("{}", d as i64)
+            } else {
+                javacompat::double_to_string(d)
+            }
         }
         other => other.to_string(),
     }
@@ -448,10 +468,17 @@ pub fn rank_cards(query: &str, cards: &[Value]) -> Vec<Ranked> {
     let mut corpus = vec![query.to_string()];
     corpus.extend(eligible.iter().map(|(_, d)| d.clone()));
     let s = corpus_stats(&corpus);
-    let mut out: Vec<Ranked> = eligible.iter().filter_map(|(i, d)| {
-        let m = score_pair(query, d, &s);
-        if m.score > 0.05 { Some(Ranked { index: *i, m }) } else { None }
-    }).collect();
+    let mut out: Vec<Ranked> = eligible
+        .iter()
+        .filter_map(|(i, d)| {
+            let m = score_pair(query, d, &s);
+            if m.score > 0.05 {
+                Some(Ranked { index: *i, m })
+            } else {
+                None
+            }
+        })
+        .collect();
     out.sort_by(|a, b| javacompat::compare_f64(b.m.score, a.m.score));
     out
 }
@@ -561,7 +588,7 @@ mod tests {
 
     #[test]
     fn to_fixed_rounds_the_exact_value_half_up() {
-        assert_eq!(to_fixed(0.1234565, 6), 0.123456);   // its exact binary value is just below the half: down, as BigDecimal
+        assert_eq!(to_fixed(0.1234565, 6), 0.123456); // its exact binary value is just below the half: down, as BigDecimal
         assert_eq!(to_fixed(1.0000005, 6), 1.000001);
         assert_eq!(to_fixed(0.0, 6), 0.0);
         assert_eq!(to_fixed(2.5, 0), 3.0);

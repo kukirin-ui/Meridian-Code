@@ -5,7 +5,7 @@ globalThis.window = globalThis; const store = {}; globalThis.localStorage = { ge
 globalThis.MeridianBus = { read: () => null }; globalThis.MeridianWork = { available: () => "1" }; globalThis.MeridianSandbox = require("./_localsandbox.js");
 let answer = ""; const cancelled = [];
 MeridianPage.stub("parallel.cloud", { seat: () => ({ ok: true, name: "S", model: "s-1" }), cancel: (x) => cancelled.push(x), chat: () => (answer === null ? new Promise(() => { }) : Promise.resolve({ ok: true, text: answer })) });
-["meridian-clock.js", "meridian-code-engine.js", "meridian-codegen.js"].forEach((f) => require(K.web(f)));
+["meridian-clock.js", "meridian-slots.js", "meridian-code-engine.js", "meridian-codegen.js"].forEach((f) => require(K.web(f)));
 const E = globalThis.MeridianEngines; let fails = 0; const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x).slice(0, 500) : "")); if (!c) fails++; };
 const kept = []; E.answer("knowledge", "find", (i) => ({ verdict: "found", text: i.lang ? "SKILL " + i.lang : "", used: [], cards: i.lang ? [{ id: "L-11", version: "v", from: "skill" }] : [] })); E.answer("knowledge", "outcome", () => ({})); E.answer("knowledge", "keep", (i) => { kept.push(i); return { id: "e1", verdict: "kept" }; });
 const F = (p, t) => "### FILE: " + p + "\n```\n" + t + "\n```\n", ask = (i, o) => E.ask("build", "program", i, Object.assign({ from: "chat" }, o));

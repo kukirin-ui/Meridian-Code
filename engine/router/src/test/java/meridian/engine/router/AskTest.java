@@ -21,6 +21,14 @@ public final class AskTest {
             Ask.answer("engine.fit", "{\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"ctx\":100,\"n\":10,\"overhead\":10}"));
     }
 
+    @Test public void aMessageIsWeighedBeforeAnyModelSeesIt() {
+        assertTrue(Ask.answer("engine.weigh", "{\"text\":\"bok, kako si?\"}").contains("\"need\":1"));
+        assertTrue(Ask.answer("engine.weigh", "{\"text\":\"što je kernel?\"}").contains("\"need\":2"));
+        String hard = Ask.answer("engine.weigh", "{\"text\":\"design a lock-free queue in rust, prove it is correct and optimize it\",\"judged\":["
+            + "{\"text\":\"prove this lock-free queue in rust is correct\",\"model\":\"Small\",\"pass\":false}]}");
+        assertTrue(hard, (hard.contains("\"need\":3") || hard.contains("\"need\":4")) && hard.contains("\"model\":\"Small\"") && hard.contains("\"seen\":1") && hard.contains("\"passed\":0"));
+    }
+
     @Test public void tokensAreCharactersOverThreePointTwo() {
         assertEquals("{\"tokens\":4}", Ask.answer("engine.tokens", "{\"chars\":10}"));
     }

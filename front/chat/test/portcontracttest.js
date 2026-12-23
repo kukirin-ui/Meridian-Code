@@ -30,12 +30,12 @@ ok(rt.regMain === true && rt.regHelper === true, "registeredChatPort accepts reg
 ok(rt.regLow === false && rt.regHigh === false && rt.regUnreg === false && rt.regNaN === false,
   "registeredChatPort rejects out-of-range, non-numeric, and unregistered ports", rt);
 
-const turn = read("agent/turn/web/chat-agent-turn.js");
+const turn = read("agent/turn/web/chat-agent-turn.js"), answer = read("engine/answer/web/chat-engine-answer.js");
 const main = read("front/chat/web/chat-main.js");
 const kit = read("front/chat-kit/web/chat-kit.js");
-ok(turn.includes("roleCompletion(ROLES.helper.port") && turn.includes("roleCompletion(ROLES.judge.port"),
-  "classifier and formatter consume the shared kit's helper/judge role-port values");
-ok(!/roleCompletion\(808[12]/.test(turn) && !/\b808[0-9]\b/.test(turn),
+ok(turn.includes('sideAsk("helper"') && turn.includes('sideAsk("judge"') && answer.includes("ROLES[i.seat].port"),
+  "classifier and formatter name a seat; the Models engine takes its port from the shared kit");
+ok(!/\b808[0-9]\b/.test(turn) && !/\b808[0-9]\b/.test(answer),
   "the turn engine has no hardcoded or stale numeric 808x port references");
 ok(turn.includes('"http://127.0.0.1:" + MAIN_PORT + "/v1"') && !turn.includes("http://127.0.0.1:8080/v1"),
   "the local model fallback URL uses MAIN_PORT with no duplicate 8080 literal");
@@ -43,7 +43,7 @@ ok(main.includes('"http://127.0.0.1:" + MAIN_PORT + "/v1"') && !main.includes("h
   "Chat startup defaults use the shared main-port constant");
 ok(kit.includes("MeridianBus.models()") && /const routeName = name === "judge" \? "format" : name/.test(kit) && /job\.kind === "seat"/.test(kit),
   "Chat resolves main/helper/judge from the shared model topology and router formatter seat");
-ok(turn.includes("Chat's main model seat is missing from the shared port registry") && main.includes("MAIN_PORT >= 1024 && MAIN_PORT <= 65535"),
+ok(answer.includes("Chat's main model seat is missing from the shared port registry") && main.includes("MAIN_PORT >= 1024 && MAIN_PORT <= 65535"),
   "missing main-seat registry data fails closed instead of creating an invalid localhost URL");
 
 console.log(fails ? fails + " failed" : "all passed");

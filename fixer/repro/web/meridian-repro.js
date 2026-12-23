@@ -807,7 +807,7 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
       return { text: parts.join("\n\n"), used: used, lang: lang };
     });
   }
-  function slotOf(lang) { try { return (W.MeridianAdapters && MeridianAdapters.codeSlot(lang)) || "fixer-shell"; } catch (e) { return "fixer-shell"; } }
+  function slotOf(lang) { return W.MeridianSlots.code(lang) || "fixer-shell"; }
   function explain(idOrB) {
     var b = one(idOrB), C = W.MeridianCodegen;
     if (!b) return Promise.resolve({ ok: false, why: "No such problem." });

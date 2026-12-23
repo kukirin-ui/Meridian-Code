@@ -12,7 +12,8 @@
   "library/learn-gate",
   "engine/speed-predictor",
   "engine/fit",
-  "care/pulse"
+  "care/pulse",
+  "kernel/rust"
  ],
  "web_after": [
   "stop-port",

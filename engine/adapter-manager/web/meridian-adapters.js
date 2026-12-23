@@ -33,23 +33,6 @@ MeridianPage.provide("adapters", function () { return window.MeridianAdapters; }
      from it fits (Qwen3.5-4B-Q4_K_M.gguf, Qwen_Qwen3.5-4B-Q4_K_M.gguf). On another model they would not fit, so they are not loaded */
   var BASE = "Qwen3.5-4B";
   function forBase(name) { return /qwen[\s_.-]*3\.5[\s_.-]*4b(?![\d.])/i.test(String(name || "").replace(/^.*\//, "")); }
-  var CODE = { py: "code-py", python: "code-py", sh: "code-sh", bash: "code-sh", shell: "code-sh", zsh: "code-sh",
-    js: "code-web", mjs: "code-web", javascript: "code-web", ts: "code-web", typescript: "code-web", html: "code-web", css: "code-web",
-    c: "code-c", h: "code-c", cpp: "code-c", cc: "code-c", hpp: "code-c", "c++": "code-c",
-    kt: "code-jvm", kts: "code-jvm", kotlin: "code-jvm", java: "code-jvm", rs: "code-rust-go", rust: "code-rust-go", go: "code-rust-go" };
-  /* the code adapter for a language name or a file name ("python", "main.cpp"); "" when none fits */
-  function codeSlot(x) { var k = String(x || "").toLowerCase(); var e = (k.match(/\.([a-z+]+)$/) || [])[1]; return CODE[e || k] || ""; }
-  /* the subject adapter for a question; "" when none fits (then the job's own adapter or the plain base) */
-  function topicSlot(text) {
-    /* llama.cpp, whisper.cpp, ggml.cpp are projects, not C++ files: their name is not a file name below */
-    var t = " " + String(text || "").toLowerCase().replace(/\b(llama|whisper|ggml|stable-diffusion)\.cpp\b/g, "$1cpp") + " ";
-    var m = t.match(/```(python|py|bash|sh|shell|javascript|js|typescript|ts|html|css|c\+\+|cpp|c|kotlin|java|rust|go)\b/) || t.match(/\b(python|bash|javascript|typescript|kotlin|java|rust|golang|cpp)\b|\s(c\+\+)(?=[\s,.;:!?)]|$)/) || t.match(/(?<![\w-])[\w-]+\.(py|sh|js|ts|kt|java|rs|go|cpp|c|h)\b/);
-    if (m) { var w = m[1] || m[2]; return codeSlot(w === "golang" ? "go" : w); }   /* \b does not stand after c++ (+ is no word character): c++ is matched by its spaces */
-    if (/\b(adb|fastboot|magisk|root(ed)?|kernel|apk|android|termux|shizuku|selinux|bootloader|recovery|twrp)\b/.test(t)) return "android";
-    if (/\b(gguf|llama\.?cpp|llama-server|quanti[sz]\w*|lora|ollama|tokens?\/s|context (size|window)|q4_k_m|model (file|weights))\b/.test(t)) return "llm";
-    if (/\b(http|https|curl|api|dns|vpn|wireguard|tcp|udp|port \d+|ssl|tls|proxy|ip address|router|wi-?fi)\b/.test(t)) return "net";
-    return "";
-  }
   var cache = {};   /* origin -> { t, list } */
   function origin(u) { var m = String(u || "").match(/^(https?:\/\/[^\/]+)/i); return m ? m[1] : ""; }
   function slotOf(path) { var m = String(path || "").match(/\.([a-z][a-z-]*)\.lora\.gguf$/i); return m ? m[1].toLowerCase() : ""; }
@@ -101,5 +84,10 @@ MeridianPage.provide("adapters", function () { return window.MeridianAdapters; }
     return out;
   })();
   function portFor(job) { var t = table(), j = t && t.jobs[String(job)]; return j ? Number(j.ports[0]) : 0; }
-  W.MeridianAdapters = { ROLES: ROLES, portFor: portFor, SLOTS: SLOTS, BASE: BASE, forBase: forBase, lora: lora, slotOf: slotOf, codeSlot: codeSlot, topicSlot: topicSlot, note: note, outcome: outcome, forget: function () { cache = {}; } };
+  /* models.adapter: the "lora" field of a request to a server of this phone: { url, slot, get (reads the server's list through the asker's
+     own job, so Core routes both the same way) } -> { lora: every adapter by name, the slot's at 1, or null: the plain base } */
+  W.MeridianEngines.answer("models", "adapter", function (i) {
+    return lora(String(i.url || ""), String(i.slot || ""), i.get, i.job).then(function (l) { return { verdict: l ? "found" : "nothing", lora: l }; });
+  });
+  W.MeridianAdapters = { ROLES: ROLES, portFor: portFor, SLOTS: SLOTS, BASE: BASE, forBase: forBase, lora: lora, slotOf: slotOf, note: note, outcome: outcome, forget: function () { cache = {}; } };
 })(window);

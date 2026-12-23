@@ -16,7 +16,7 @@ public final class RustCore {
     /** observe, finishSession, proposals, approve, rollback, reset, status, profile, ledger, state */
     public static native String learnerCall(long handle, String op, String argsJson);
     public static native void learnerClose(long handle);
-    /** summarise, cardQuery, cardRank, queryPlan, rankHits, mindRank, armUpdate */
+    /** summarise, cardQuery, cardRank, queryPlan, rankHits, mindRank, armUpdate, weigh (new here, no Java before it) */
     public static native String call(String op, String argsJson);
 
     /** one learner; closed by its owner (try-with-resources, or the service that holds it when it ends) */

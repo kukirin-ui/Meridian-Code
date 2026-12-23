@@ -16,7 +16,7 @@
    "purpose": "Which model answers, on which port, with which files and settings; what it measured.",
    "page": {"app": "core", "go": "models", "label": "Core, Model ports"},
    "parts": {
-    "Route": ["engine/router", "ports/8080", "ports/8081", "ports/8082", "ports/8083", "ports/8087"],
+    "Route": ["engine/router", "engine/answer", "ports/8080", "ports/8081", "ports/8082", "ports/8083", "ports/8087"],
     "Run a server": ["engine/start-port", "engine/stop-port", "engine/port-health", "engine/residency-manager", "engine/build-manager", "engine/port-preset"],
     "Files": ["engine/model-catalog", "engine/model-store", "engine/gguf-reader", "engine/adapter-manager"],
     "Measure": ["engine/fit", "engine/bench-runner", "engine/proven-settings", "engine/speed-predictor", "fixer/model-record", "hardware/cpu-clusters"],

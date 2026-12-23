@@ -10,12 +10,12 @@
  "web_after": [
   "bus/ports",
   "core/secrets",
-  "engine/adapter-manager",
   "code",
   "recipes",
   "trace-debug",
   "kernel/clock",
   "kernel/page",
+  "kernel/text",
   "library/mind"
  ],
  "runs": "on-demand",

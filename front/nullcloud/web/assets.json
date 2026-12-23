@@ -41,6 +41,7 @@
   "meridian-router.js": "engine/router/web/meridian-router.js",
   "meridian-cardrouter.js": "library/search/web/meridian-cardrouter.js",
   "meridian-links.js": "front/shell/web/meridian-links.js",
+  "meridian-slots.js": "kernel/text/web/meridian-slots.js",
   "meridian-adapters.js": "engine/adapter-manager/web/meridian-adapters.js",
   "meridian-lang.js": "lang/translate/web/meridian-lang.js",
   "meridian-doctor.js": "fixer/flow/web/meridian-doctor.js",

@@ -152,6 +152,10 @@
     "repair.diagnose": [{ error: "NameError: name 'totl' is not defined" }, function (r) { return r.output && typeof r.output.summary === "string" && r.output.summary ? "" : "it gave no summary"; }],
     /* benchmark: nothing is learned from it; the template finds the wrong name, so no model is asked */
     "repair.fix": [{ files: [{ path: "main.py", text: "total = 4\nprint(totl)\n" }], run: { cmd: "python3 main.py" }, lang: "python", expect: "4\n", benchmark: true }, function (r) { return r.verdict === "pass" && r.output && /print\(total\)/.test(((r.output.files || [])[0] || {}).text) ? "" : r.output && r.output.why || r.why || "it did not repair one misspelt name"; }],
+    "models.ready": [{ look: true }, function (r) { return r.verdict === "ready" || r.verdict === "none" ? "" : r.why || "it did not say which model is loaded"; }],
+    "models.answer": [{ seat: "helper", tokens: 8, messages: [{ role: "user", content: "Say hi." }] }, function (r) { return r.verdict === "answered" || r.verdict === "not-here" ? "" : r.output && r.output.message || r.why || "no answer"; }],
+    "models.better": [{ model: { id: "none" }, reply: "x" }, function (r) { return r.verdict === "enough" ? "" : r.why || "it swapped a model for an answer that stands"; }],
+    "models.adapter": [{ url: "http://127.0.0.1:1", slot: "code-py", get: function () { return Promise.resolve({ ok: false }); } }, function (r) { return r.verdict ? "" : r.why || "no answer"; }],
     "models.serve": [{ port: 1 }, function (r) { return r.verdict === "fail" && /no model server/.test(r.why || r.output && r.output.why) ? "" : "it did not refuse a port that is no model port"; }],
     "media.make": [{ task: "a blue disc", model: false, scene: { w: 48, h: 48, bg: [12, 12, 14], ops: [{ op: "disc", x: 24, y: 24, r: 14, fill: [50, 100, 220] }] } }, function (r) { return r.verdict === "passed" && r.output && r.output.png ? "" : r.output && (r.output.why || r.output.evidence) || r.why || "it painted nothing"; }],
     "media.diagram": [{ title: "Self-Test", work: [{ line: "Read the file" }, { line: "Run the check" }, { line: "The check passed" }] }, function (r) { return r.output && r.output.boxes >= 3 && /Run the check/.test(r.output.text) && r.output.shown === false ? "" : "three lines of work gave no diagram of three boxes"; }],
@@ -172,6 +176,7 @@
     "knowledge.outcome": "it always writes what it is told into the library's learning",
     "knowledge.keep": "it always stores a card",
     "models.outcome": "it always writes a verdict about a model",
+    "models.online": "it always sends a message to an online provider",
     "build.project": "it changes a project folder; Self-Test's part Coder does it with a project of its own and removes it",
     "build.program": "it writes a whole program with a model, which takes many minutes",
     "run.keep": "it always stores a proven program",

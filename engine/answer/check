@@ -1,0 +1,4 @@
+#!/bin/sh
+# answer check: start | ready | alive
+echo "READY answer: tested (gradle :engine:answer:test)"
+exit 0

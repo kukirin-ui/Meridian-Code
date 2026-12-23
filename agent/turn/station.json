@@ -13,9 +13,6 @@
  "web_after": [
   "actions",
   "rescue",
-  "engine/adapter-manager",
-  "engine/model-catalog",
-  "engine/stop-port",
   "front/chat-kit",
   "kernel/clock",
   "kernel/page",

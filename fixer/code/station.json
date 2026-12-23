@@ -11,6 +11,7 @@
   "bus/ports",
   "flow",
   "kernel/page",
+  "kernel/text",
   "library/mind",
   "phone/termux-jobs"
  ],

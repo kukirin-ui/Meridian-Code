@@ -1,0 +1,4 @@
+#!/bin/sh
+# answer run
+echo "LIBRARY answer: used inside the system, nothing to run alone"
+exit 0

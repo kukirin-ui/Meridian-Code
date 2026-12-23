@@ -30,7 +30,7 @@ W.MeridianEngines = globalThis.MeridianEngines;
 require(__K.web("meridian-repair.js"));
 require(__K.web("meridian-autofeed.js"));
 require(__K.web("meridian-code-engine.js"));
-require(__K.web("meridian-codegen.js"));
+require(__K.web("meridian-slots.js")); require(__K.web("meridian-codegen.js"));
 /* the Knowledge engine's asks, as Core would answer them; only what the rule lets in (library/search keep) counts as stored */
 let shown = { text: "", cards: [] };
 MeridianEngines.answer("knowledge", "find", i => Object.assign({ verdict: "found", used: [], fixes: [], lessons: [], work: i.work ? coreRows : [] }, i.examples || i.work ? { text: "", cards: [] } : shown));
@@ -51,7 +51,7 @@ const route = r => r.trace.steps.filter(s => s.stage !== "verdict").map(s => s.s
     MeridianEngines: { ask: (e, a, i) => { finds.push(i); return Promise.resolve({ output: { text: i.career ? "CAREER_TEST_CONTEXT" : "", cards: [] } }); } }, MeridianPage: { need: () => null },
     localStorage: { getItem: () => null, setItem() { }, removeItem() { } } };
   PW.window = PW;
-  require("vm").runInNewContext(require("fs").readFileSync(__K.web("meridian-diag-fix.js"), "utf8"), PW, { filename: "meridian-diag-fix.js" });
+  require("vm").runInNewContext(require("fs").readFileSync(__K.web("meridian-slots.js"), "utf8") + "\n" + require("fs").readFileSync(__K.web("meridian-diag-fix.js"), "utf8"), PW, { filename: "meridian-diag-fix.js" });
   const promptCase = mk("bench");
   promptCase.careerContext = "off";
   const promptDisabled = (await PD.fix.prepare(promptCase, {})).p;

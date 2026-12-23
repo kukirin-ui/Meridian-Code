@@ -1,0 +1,59 @@
+/* engine/answer on Chat's page: the right model for a message at once, a stronger one when it fails, never past the owner's lock.
+   Core's scale (engine.weigh) is stood in for here; AskTest and native/learning try the real one.   node engine/answer/test/answertest.js */
+"use strict";
+const K = require("../../../tools/check/testkit.js");
+let fails = 0;
+const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x).slice(0, 600) : "")); if (!c) fails++; };
+(async () => {
+  const a = K.app("chat", { window: { AbortController } });
+  a.run(`
+    var NEED = 2, PAST = [], WEIGHED = [], LOADS = [], KEPT = [], BAD = {};
+    window.MeridianData = Object.assign(window.MeridianData || {}, { call: function (m, js) { var q = JSON.parse(js); if (m !== "engine.weigh") return ""; WEIGHED.push(q); return JSON.stringify({ ok: true, need: NEED, why: [], past: PAST }); } });
+    MeridianEngines.answer("knowledge", "find", function (q) { return { verdict: "nothing", text: "", used: [], cards: [], judged: [{ text: "earlier", model: "Small", pass: false }] }; });
+    MeridianEngines.answer("knowledge", "keep", function (i) { KEPT.push(i.episode); return { verdict: "kept", id: "e1" }; });
+    X.mesh.on = true; X.mesh.lock = ""; X.mesh.loaded = "s"; X.mesh.phase = "running";
+    X.mesh.models = [{ id: "s", name: "Small", file: "s.gguf", on: true, params: 1, jobs: [1, 2] }, { id: "m", name: "Middle", file: "m.gguf", on: true, params: 4, jobs: [2, 3] }, { id: "b", name: "Big", file: "b.gguf", on: true, params: 9, jobs: [3, 4] }];
+    var P0 = pipeState(); P0.fixer = P0.helper = P0.judge = ""; P0.up.helper = P0.up.judge = "";
+    meshLoad = function (m) { LOADS.push(m.id); if (BAD[m.id]) return Promise.resolve(BAD[m.id]); X.mesh.loaded = m.id; m.dirty = false; return Promise.resolve({ ok: true }); };
+  `);
+  const ask = async (name, q) => JSON.parse(await a.run("MeridianEngines.ask('models', '" + name + "', " + JSON.stringify(q) + ").then(function (r) { return JSON.stringify(r); })"));
+  const J = (x) => JSON.parse(a.run("JSON.stringify(" + x + ")"));
+  const fresh = (js) => a.run("NEED = 2; PAST = []; WEIGHED = []; LOADS = []; KEPT = []; BAD = {}; X.mesh.loaded = 's'; X.mesh.lock = ''; X.mesh.models.forEach(function (m) { m.missing = false; m.dirty = false; m.sysInUser = false; m.tune = {}; }); " + (js || ""));
+
+  let r = await ask("ready", { text: "what is a kernel module?" });
+  ok(r.verdict === "ready" && r.output.model.name === "Small" && !J("LOADS").length, "a quick question: the small model, and nothing is loaded", r);
+  fresh("NEED = 4;"); r = await ask("ready", { text: "design a scheduler and prove it" });
+  ok(r.output.model.name === "Big" && J("LOADS").join() === "b" && r.output.model.why === "hard thinking", "a hard message goes to the big one at once, not through the small one", [r, J("LOADS")]);
+  ok(J("WEIGHED")[0].judged[0].model === "Small", "the scale also gets how earlier answers ended", J("WEIGHED"));
+  fresh("PAST = [{ model: 'Small', seen: 2, passed: 0 }];"); r = await ask("ready", { text: "why does this module fail to load?" });
+  ok(r.output.model.name === "Middle" && /past answers/.test(r.output.model.why), "a model that gave way on messages like this one is not asked first", r);
+  fresh("PAST = [{ model: 'Small', seen: 1, passed: 0 }];"); r = await ask("ready", { text: "why does this module fail to load?" }); ok(r.output.model.name === "Small", "one bad answer is not a record", r);
+  fresh("NEED = 4; X.mesh.lock = 's';"); r = await ask("ready", { text: "design a scheduler" }); ok(r.output.model.name === "Small" && !r.output.model.canStep, "the owner's own choice stands", r);
+  fresh("NEED = 3; BAD = { m: { ok: false, msg: 'Middle did not start.' } };"); r = await ask("ready", { text: "write a parser in rust" });
+  ok(r.verdict === "ready" && r.output.model.name === "Big" && r.output.failed.join() === "Middle", "one that does not start hands over to the next, and that is said", r);
+  fresh("NEED = 4; BAD = { b: { ok: false, msg: 'Big did not start.' } };"); r = await ask("ready", { text: "design a scheduler" }); ok(r.verdict === "failed" && /did not start/.test(r.output.why), "nothing left: failed, with the reason", r);
+  fresh(); r = await ask("ready", { look: true }); ok(r.output.model.name === "Small" && !J("WEIGHED").length, "look only says what is loaded", r);
+
+  fresh(); const M = (await ask("ready", { text: "what is a kernel module?" })).output.model;
+  r = await ask("better", { model: M, reply: "A kernel module is a piece of code that is loaded into the kernel.", question: "what is a kernel module?" });
+  ok(r.verdict === "enough" && !J("LOADS").length && !J("KEPT").length, "a good answer stays", r);
+  r = await ask("better", { model: M, reply: "I do not know.", question: "what is a kernel module?" });
+  ok(r.verdict === "next" && r.output.model.name === "Middle" && J("LOADS").join() === "m" && /Small → Middle/.test(r.output.model.why), "it does not know: the next stronger one", r);
+  const k = J("KEPT"); ok(k.length === 1 && k[0].model === "Small" && k[0].reward === 0 && k[0].prompt === "what is a kernel module?", "and that is remembered for the next message like it", k);
+  fresh(); r = await ask("better", { model: M, reply: "S: HTTP 400: roles must alternate", error: true }); ok(r.verdict === "same" && J("X.mesh.models[0].sysInUser") === true, "a template that refuses the rules: the same model once more", r);
+  r = await ask("better", { model: M, reply: "S: Failed to connect to 127.0.0.1", error: true }); ok(r.verdict === "same" && J("LOADS").join() === "s", "a server that went away is started again", r);
+  const big = '{"error":{"type":"exceed_context_size_error","n_ctx":4096,"n_prompt_tokens":9000}}';
+  fresh(); r = await ask("better", { model: M, reply: big, error: true }); ok(r.verdict === "next" && r.output.model.name === "Middle" && /context was too small \(4096 tokens\)/.test(r.output.note), "too long for its context: a bigger model", r);
+  fresh("X.mesh.lock = 's';"); r = await ask("better", { model: M, reply: big, error: true }); ok(r.verdict === "same" && J("X.mesh.models[0].tune.ctx") === 14336 && r.output.model.grown, "a locked model gets a larger context instead", [r, J("X.mesh.models[0].tune")]);
+  r = await ask("better", { model: r.output.model, reply: big, error: true }); ok(r.verdict === "failed" && /Chat stays on the model you chose/.test(r.output.why), "but only once, and no other model is taken", r);
+  fresh("X.mesh.models.forEach(function (m) { if (m.id !== 's') BAD[m.id] = { ok: false, msg: 'no room' }; });"); r = await ask("better", { model: M, reply: "I do not know.", question: "q" }); ok(r.verdict === "enough" && /did not start/.test(r.output.note), "a stronger one that does not start leaves the answer as it is", r);
+  /* the request itself */
+  fresh("window.MeridianWork = { available: function () { return '0'; } };"); r = await ask("answer", { model: M, messages: [{ role: "system", content: "RULES" }, { role: "user", content: "hi" }] });
+  ok(r.verdict === "not-here" && r.output.messages.length === 2 && /127\.0\.0\.1/.test(r.output.base), "without Core the asker sends it itself", r);
+  a.run("X.mesh.models[0].sysInUser = true;"); r = await ask("answer", { model: M, messages: [{ role: "system", content: "RULES" }, { role: "user", content: "hi" }] }); ok(r.output.messages.length === 1 && r.output.messages[0].content === "RULES\n\nhi", "the rules move into the message for a template that needs it", r);
+  r = await ask("answer", { seat: "helper", messages: [] }); ok(r.verdict === "not-here", "a side job starts no model", r);
+  a.run("X.mesh.models[0].sysInUser = false; MeridianWork.available = function () { return '1'; }; var REQ = null; coreAnswerNow = function (req) { REQ = { base: req.baseUrl, route: req.route, slot: req.slot, n: req.messages.length }; return Promise.resolve({ ok: true, content: 'hello', promptTokens: 12 }); };");
+  r = await ask("answer", { model: Object.assign({}, M, { line: 2 }), route: { intent: "code" }, slot: "code-py", chat: "c1", messages: [{ role: "user", content: "hi" }] });
+  const q = J("REQ"); ok(r.verdict === "answered" && r.output.content === "hello" && q.slot === "code-py" && q.route.intent === "code" && q.base === a.run("'http://127.0.0.1:' + ROLES.helper.port + '/v1'"), "line 2 is asked on its own port, with this message's adapter and kind", [r, q]);
+  console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
+})().catch((e) => { console.log("FAIL " + (e && e.stack || e)); process.exit(1); });

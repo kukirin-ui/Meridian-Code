@@ -13,10 +13,6 @@ function cardBranch(id) {
 /* ---------- shared library: recipes made by the online builder ---------- */
 let LIB = { manifest: null, items: [] }, libBusy = "";
 
-/* Croatian letters fold to their plain form first (č ć → c, š → s, ž → z, đ → d), so "računalo" and "racunalo" are one
-   word; before, the letter itself was dropped and split the word in two (engineering/core-audit-completion) */
-function fold(t) { var s = String(t || "").toLowerCase(); try { s = s.normalize("NFKD").replace(/[\u0300-\u036f]/g, ""); } catch (e) { } return s.replace(/đ/g, "d"); }
-function toks(t) { return fold(t).replace(/[^a-z0-9+#\- ]+/g, " ").split(/\s+/).filter(function (w) { return w.length > 2 && !STOP.has(w); }).map(function (w) { return w.length > 5 ? w.replace(/(ing|ies|es|s)$/, "") : w; }); }
 /* ---------- the Knowledge Tree's questions and answers (kt-qa.js, loaded on first need) ----------
    Every parent card has 5 sub-cards with 3 questions each. None of it is cut: all of it is searched, and only the few best
    questions go into the prompt, each with its parent and both trust labels (the parent's evidence letter, and that an

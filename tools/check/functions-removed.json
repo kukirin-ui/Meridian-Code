@@ -1,4 +1,10 @@
 {
  "page parallel MeridianRepair.seatContext": "knowledge.find (library/pack) gives a seat its proven fixes, sized for its model",
- "page parallel MeridianRepair.top3ForSeat": "knowledge.find with proven.max (library/search forError) picks the fixes for this very error"
+ "page parallel MeridianRepair.top3ForSeat": "knowledge.find with proven.max (library/search forError) picks the fixes for this very error",
+ "page chat MeridianAdapters.codeSlot": "MeridianSlots.code (kernel/text), the one name for what a job is about",
+ "page chat MeridianAdapters.topicSlot": "MeridianSlots.topic (kernel/text)",
+ "page nullcloud MeridianAdapters.codeSlot": "MeridianSlots.code (kernel/text), the one name for what a job is about",
+ "page nullcloud MeridianAdapters.topicSlot": "MeridianSlots.topic (kernel/text)",
+ "page parallel MeridianAdapters.codeSlot": "MeridianSlots.code (kernel/text), the one name for what a job is about",
+ "page parallel MeridianAdapters.topicSlot": "MeridianSlots.topic (kernel/text)"
 }

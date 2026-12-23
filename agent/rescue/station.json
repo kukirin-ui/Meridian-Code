@@ -9,11 +9,8 @@
  "after": [],
  "web_after": [
   "actions",
-  "cloud/platforms",
-  "engine/adapter-manager",
   "front/chat-kit",
-  "kernel/page",
-  "phone/net-switch"
+  "kernel/page"
  ],
  "runs": "on-demand",
  "every_min": 0,

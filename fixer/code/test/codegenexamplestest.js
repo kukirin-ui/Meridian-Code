@@ -13,7 +13,7 @@ window.FamilyCloud = {
 window.MeridianWork = { available: function () { return "1"; }, start: function () { return "ok"; }, cancel: function () { return "ok"; } };
 window.MeridianBus = { read: function () { return null; }, subscribe: function () { } };
 global.MeridianWork = window.MeridianWork; global.MeridianBus = window.MeridianBus;   /* the page's globals, as in a WebView */
-window.MeridianAdapters = { codeSlot: function (x) { return /py/.test(String(x)) ? "code-py" : ""; } };
+window.MeridianSlots = { code: function (x) { return /py/.test(String(x)) ? "code-py" : ""; } };
 let there = true;
 MeridianEngines.answer("knowledge", "find", function (i) { if (!there) throw new Error("no Core"); if (i.examples) asked.push({ q: i.q, o: i }); return i.examples ? { text: "Worked examples from Core: EXAMPLE-MARK", used: ["e-9"], cards: [] } : { text: "", used: [], cards: [] }; });
 require(__K.web("meridian-codegen.js"));

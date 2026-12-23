@@ -20,6 +20,12 @@
     });
   }
   function outcome(q, ctx) {
+    /* how an adapter's work ended: { slot, pass, by, why } or { slot, note, by } (engine/adapter-manager keeps the count) */
+    if (q.slot) {
+      var A = W.MeridianPage.need("adapters"); if (!A) throw new Error("no adapters on this page");
+      if (q.note) A.note(q.slot, q.note, q.by || ""); else A.outcome(q.slot, q.pass === true, q.by || "", q.why);
+      return { verdict: "kept", evidence: String(q.by || "") };
+    }
     var t = q.route || {}, kind = String(t.measure || t.job || ""), model = String(t.model || ""), reward = typeof q.pass === "boolean" ? (q.pass ? 1 : 0) : Number(q.reward);
     if (!kind || !model) throw new Error("nobody said which model answered: not kept");
     if (!(reward >= 0 && reward <= 1)) throw new Error("no verdict: not kept");

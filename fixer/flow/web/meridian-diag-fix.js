@@ -698,8 +698,8 @@
       cache_prompt: true, chat_template_kwargs: { enable_thinking: !!p.think }, messages: [{ role: "system", content: p.system }, { role: "user", content: p.user }] };
     if (p.grammar) body.grammar = p.grammar;
     /* 3.0.00: the fixer adapter on Chat's server when there is one; none = the plain base (eng.url only keys its list) */
-    var lora = MeridianPage.need("adapters") ? MeridianPage.need("adapters").lora(String(eng.url), (p.lang && MeridianPage.need("adapters").codeSlot(p.lang)) || (p.file && MeridianPage.need("adapters").codeSlot(p.file)) || "fixer-shell", coreGetFx(job)) : Promise.resolve(null);
-    return lora.then(function (l) { if (l) body.lora = l; }, function () { }).then(function () {
+    var lora = MeridianEngines.ask("models", "adapter", { url: String(eng.url), slot: MeridianSlots.code(p.lang) || MeridianSlots.code(p.file) || "fixer-shell", get: coreGetFx(job) }, { from: "fixer" });
+    return lora.then(function (a) { if (a.output && a.output.lora) body.lora = a.output.lora; }).then(function () {
       return coreJob("http", { job: job, path: "/v1/chat/completions", body: JSON.stringify(body) }, {
         prefix: "fx",
         /* the case's deadline, measured after Core has answered; under a second left still fails as late, not as a 15 min wait */

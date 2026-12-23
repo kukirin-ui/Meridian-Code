@@ -17,7 +17,6 @@ function stopTurnTimer() { if (turnTimer && turnTimer.stop) turnTimer.stop(); tu
 /* Optional small-role protocols: the shared helper seat classifies routing hints; the shared judge seat formats only when explicitly requested.
    Deterministic routing remains authoritative and both roles are fail-open. */
 const ROLE_CLASSIFY_TIMEOUT_MS = 2500, ROLE_FORMAT_TIMEOUT_MS = 12000, ROLE_CALL_MAX_CHARS = 1800;
-const NATIVE_AGENT_TIMEOUT_MS = 900000;
 const CLASSIFY_SYSTEM = "Classify the user's message for routing only. Return strict JSON: {\"intent\":\"smalltalk|question|task|code|diagnose|creative|research\",\"needs_card\":boolean,\"needs_web\":boolean,\"format\":\"none|steps|code|table|json\"}. Do not answer the user, invent details, or include markdown.";
 const FORMAT_SYSTEM = "Reformat the supplied response only into the format explicitly requested by the user. Preserve all facts, caveats, commands, and uncertainty. Do not add, remove, correct, or invent content. Return only the reformatted response.";
 const EXPLICIT_FORMAT_RX = /\b(format|formatted|formatting|as json|json format|as a table|in a table|bullet points|checklist|step[- ]by[- ]step|in steps|u tablicu|tablica|u json|u koracima|kao popis|lista)\b/i;
@@ -31,40 +30,12 @@ let buildAsk = null;
 /* 3.0.00: "Ask a model" under a knowledge answer sends the same question once more, to a model this time */
 let xForceModel = false;
 let turnPayload = null; // {images:[dataURL], text:""} for the newest user message only
-let meshTurnLevel = 0;
-/* ---------- 2.5.0: a local answer runs in Meridian Core's work service ----------
-   The same OpenAI-style request to llama-server, sent by Core (MeridianWork http), so closing Chat never kills it. The answer
-   comes back through Core's shared data (work.chat), at once by change notice. Chat keeps a list of answers it is waiting for;
-   one that finishes while Chat is closed is added to its chat when Chat is opened again. */
-const coreWaits = {};
-const CORE_PENDING = "m-core-pending";
-/* 3.0.00 which local models get Meridian's tools as real tool calls: those that picked the right tool with exact arguments in
-   at least 80% of the Model Lab's tool test with 10 tools (Meridian's list has 3). Unmeasured or weaker models keep writing the
-   blocks (```termux, ```file, ```build), which run the same way. */
-const TOOLS_MIN = 80;
 /* 3.0.00 this turn's route (the Intelligence Router) and whether the owner pressed Stop */
-var turnRoute = null;   /* var: read by coreResult, which can run before this line during start-up */
-/* 3.0.00 a maths or logic problem in words (numbers and a question of quantity, or "solve", "prove") thinks too: model cards
-   recommend thinking mode for reasoning tasks, and a word problem is where a small model guesses without it */
-const THINK_MATH_RX = /\b(solve|prove|equation|probability|how many|how much|how long|how far|average|ratio|percent(age)?|riješi|dokaži|jednadžb|vjerojatnost|koliko|prosjek|omjer|postot)/i;
-/* Seat 2 is Seat 1's backup (docs/ports.json model chain), and Core decides which one answers
-   (engine/router, DUPLICATES.md C1): Chat asks Core where the turn goes (models.choose), builds the request for that
-   port's model (its adapters, sampling and thinking) and sends it there. When the answer fails, Chat asks again: a Seat 1
-   that does not take the connection is down for Core's probe and cooled by its breaker, so Core answers Seat 2, and the
-   same turn goes once to Seat 2's model, and Chat says so. A turn the owner stopped is not retried. */
-/* Meridian model servers are resolved through the shared Chat/ports contract (MAIN_PORT and ROLES).
-   The primary seat, helper and judge are optional. Chat consumes those published values rather than owning a second
-   port map; Core/ModelGate remains the shared job-routing authority.
-   Other apps never name Chat's local ports: they submit a job and Core's ModelGate picks the server.
-   The local pipeline routing: line 1 (primary seat) answers, line 2 (helper seat) handles its existing auxiliary turn.
-   Hard-turn text: code, long or step-by-step messages and files (meshNeed 3
-   or more). Line 2 is started once and stays up beside line 1, so a hard turn never swaps the primary model in and out (a
-   reload costs seconds to minutes). No line 2 picked, or line 2 not bigger than line 1: everything stays on line 1, as before.
-   No line 3 in Chat. */
-let turnLine2 = null, turnLine1 = null;
+let turnRoute = null;
+/* the model this turn is with, as the Models engine said it (models.ready, models.better), or null */
+let turnModel = null;
 let curRole = "chat";
-let lastFit = null, lastBrief = "";
-const TPL_RX = /roles must alternate|system role|system message|raise_exception|conversation roles|chat template|jinja/i;
+let lastBrief = "";
 /* ---------- how Chat answers: chosen by you on the Phone page (phone-page.js), nothing loads before ---------- */
 let pendingFacts = "";
 let turnMedia = null;
@@ -217,7 +188,7 @@ async function roomBrief(seat, small) {
   }
   /* 2026-11-12: the Meridian agent layer (meridian-knowledge.js agent(): the user's language, library, memory and LEARN_CARD,
      the five apps and OPEN_APP), sized to the loaded model; the same layer the other model apps send */
-  const lm0 = local ? meshModels().find(function (m) { return m.id === X.mesh.loaded; }) : null, lmB = lm0 ? Number(paramsOf(lm0)) || 0 : 0;
+  const lmB = local && turnModel ? turnModel.billions : 0;
   const me = await who(lmB && lmB <= SMALL_B ? "small" : "full", !local);
   lines.push(me.text + (local && seat && seat.name ? "\nYou run fully offline on the phone as the local model " + seat.name + "." : ""));
   /* 2026-11-13: which of the five apps are really on this phone, and the commands that are ready (meridian-family.js) */
@@ -242,39 +213,20 @@ async function roomBrief(seat, small) {
   if (X.memory.length) lines.push("Facts about the user: " + X.memory.join("; ") + ".");
   return lines.filter(Boolean).join("\n\n");
 }
-function classifyRoleModel() { const m = roleModel("helper"); return m && pipeState().up.helper === m.id ? m : null; }
-function formatRoleModel() { const m = roleModel("judge"); return m && pipeState().up.judge === m.id ? m : null; }
-function registeredChatPort(port) {
-  port = Number(port);
-  if (!Number.isInteger(port) || port < 1024 || port > 65535) return false;
-  try {
-    const m = window.MeridianBus && MeridianBus.models();
-    const seat = m && m.servers && m.servers[String(port)];
-    return !!seat && seat.owner === "chat";
-  } catch (e) { return false; }
-}
-
-function roleCompletion(port, model, system, user, maxTokens, timeoutMs) {
-  port = Number(port);
-  if (!model || !window.MeridianJobs || !registeredChatPort(port)) return Promise.resolve(null);
-  /* Chat owns these seats, so the address stays the one the caller already chose; MeridianJobs only starts and waits. */
-  const url = "http://127.0.0.1:" + port + "/v1/chat/completions";
-  const body = { model: model.name || "local", messages: [{ role: "system", content: system }, { role: "user", content: String(user || "").slice(0, ROLE_CALL_MAX_CHARS) }], stream: false, temperature: 0, max_tokens: maxTokens || 160, reasoning_effort: "none", chat_template_kwargs: { enable_thinking: false } };
-  return MeridianJobs.http({ url: url, body: body }, { timeoutMs: timeoutMs || ROLE_FORMAT_TIMEOUT_MS, prefix: "role" }).then(function (r) {
-    if (!r || !r.ok) return null;
-    try { const j = JSON.parse(r.text || "{}"), msg = ((j.choices || [])[0] || {}).message || {}; const content = String(msg.content || "").trim(); return content.slice(0, 4000) || null; } catch (e) { return null; }
-  });
+/* a short side job for the helper or the judge seat, when its model runs already; "" when nobody answered in time */
+async function sideAsk(seat, system, user, tokens, ms) {
+  const r = await MeridianEngines.ask("models", "answer", { seat: seat, tokens: tokens, messages: [{ role: "system", content: system }, { role: "user", content: String(user || "").slice(0, ROLE_CALL_MAX_CHARS) }] }, { from: "chat", seconds: ms / 1000 });
+  return r.output && r.output.ok ? r.output.content : "";
 }
 async function classifySmallRole(text) {
-  const model = classifyRoleModel(); if (!model || smallTalk(text)) return null;
-  const raw = await roleCompletion(ROLES.helper.port, model, CLASSIFY_SYSTEM, text, 128, ROLE_CLASSIFY_TIMEOUT_MS);
+  if (smallTalk(text)) return null;
+  const raw = await sideAsk("helper", CLASSIFY_SYSTEM, text, 128, ROLE_CLASSIFY_TIMEOUT_MS);
   if (!raw) return null;
   try { const m = raw.match(/\{[\s\S]*\}/), v = m && JSON.parse(m[0]); if (!v || !/^(smalltalk|question|task|code|diagnose|creative|research)$/.test(v.intent) || typeof v.needs_card !== "boolean" || typeof v.needs_web !== "boolean" || !/^(none|steps|code|table|json)$/.test(v.format)) return null; return v; } catch (e) { return null; }
 }
 async function formatSmallRole(text, reply) {
   if (!EXPLICIT_FORMAT_RX.test(text) || contentBlocked(reply)) return null;
-  const model = formatRoleModel(); if (!model) return null;
-  const raw = await roleCompletion(ROLES.judge.port, model, FORMAT_SYSTEM, "User request: " + String(text).slice(0, 1200) + "\n\nResponse to reformat:\n" + String(reply || "").slice(0, ROLE_CALL_MAX_CHARS), 512, ROLE_FORMAT_TIMEOUT_MS);
+  const raw = await sideAsk("judge", FORMAT_SYSTEM, "User request: " + String(text).slice(0, 1200) + "\n\nResponse to reformat:\n" + String(reply || "").slice(0, ROLE_CALL_MAX_CHARS), 512, ROLE_FORMAT_TIMEOUT_MS);
   if (!raw || raw.length < 10 || raw.length > Math.max(ROLE_CALL_MAX_CHARS * 2, String(reply || "").length * 2) || /(?:I cannot|I can't|I am unable) (?:reformat|format)/i.test(raw)) return null;
   const blocks = function (v) { return (String(v || "").match(/```[\s\S]*?```/g) || []).map(function (x) { return x.replace(/\r/g, "").trim(); }); };
   const inlineCode = function (v) { return (String(v || "").match(/(?<!`)`[^`\n]+`(?!`)/g) || []).map(function (x) { return x.trim(); }); };
@@ -409,10 +361,8 @@ async function startTurn(history, seat) {
   if (who && (who.id === "localqwen" || who.mode === "local")) who = Object.assign({}, who, { mode: "online", provider: "custom", model: who.model || "local" });   /* local = the Termux mesh */
   const mode = (who && who.mode) || cfg.mode || "online";
   const provider = (who && who.provider) || cfg.provider || "openrouter";
-  const model = mode === "local" ? "" : ((who && who.model) || provModel(provider));
-  const lm = turnLine2 || meshModels().find(function (m) { return m.id === X.mesh.loaded; });
   const isLocalSeat = !!(who && (who.provider === "custom" || who.mode === "local"));
-  const small = isLocalSeat && smallModel(lm);
+  const small = isLocalSeat && !!turnModel && turnModel.small;
   const messages = [];
   history.filter(function (m) { return m.role === "user" || m.role === "assistant"; }).slice(small ? -6 : -20).forEach(function (m) {
     let body = String(m.en != null ? m.en : m.content || "");   /* 3.0.00: the English a local model gets through Core · Translator */
@@ -422,11 +372,9 @@ async function startTurn(history, seat) {
   });
   const brief = await roomBrief(who, small);
   lastBrief = brief + (small ? "\n" + await roomBrief(who, false) : "");   /* echo check: the rules sent and the long ones */
-  /* 2.4.5: the rules are a real system message. A model whose chat template refuses a second system message
-     (the native agent sends its own first) gets them at the top of the first user message instead, with no label. */
-  const inUser = !!(isLocalSeat && lm && lm.sysInUser);
+  /* 2.4.5: the rules are a real system message; for a model whose template refuses one, the Models engine puts them in the message */
   if (brief) messages.unshift({ role: "system", content: brief });
-  const learn = (isLocalSeat ? (!lm || (paramsOf(lm) >= 4 && !small)) : true) && turnPayload && /Skill cards for this message|ICM router:|Web results \(|Recipe from the shared library|Dictionary entry/.test(turnPayload.text || "");   /* 2.6.58: cards picked by the router (a41020e) count too */
+  const learn = (isLocalSeat ? (!turnModel || (turnModel.billions >= 4 && !small)) : true) && turnPayload && /Skill cards for this message|ICM router:|Web results \(|Recipe from the shared library|Dictionary entry/.test(turnPayload.text || "");   /* 2.6.58: cards picked by the router (a41020e) count too */
   for (let i = messages.length - 1; i >= 0; i--) {
     if (messages[i].role !== "user") continue;
     let text = messages[i].content;
@@ -443,260 +391,26 @@ async function startTurn(history, seat) {
     } else messages[i] = { role: "user", content: text };
     break;
   }
-  /* 2.4.5: fit the request to the model's real context */
-  lastFit = isLocalSeat && lm ? fitToContext(messages, lm) : null;
-  /* the fit keeps the rules; for a template that refuses them as a system message they move to the first user message left */
-  if (inUser && messages[0] && messages[0].role === "system") {
-    const sys = messages.shift().content, fu = messages.find(function (m) { return m.role === "user"; });
-    if (fu && typeof fu.content === "string") fu.content = sys + "\n\n" + fu.content;
-    else if (fu && Array.isArray(fu.content) && fu.content[0] && fu.content[0].type === "text") fu.content[0].text = sys + "\n\n" + fu.content[0].text;
-  }
   const isLocal = mode === "local" || (provider === "custom" && /^http:\/\/(127\.0\.0\.1|localhost)/.test(cfg.baseUrl || ""));
   window.__turnLocal = isLocal;
-  const quick = isLocal && meshTurnLevel === 1;
-  const req = { mode: mode, provider: provider, baseUrl: provider === "custom" ? (turnLine2 && isLocal ? "http://127.0.0.1:" + ROLES.helper.port + "/v1" : (cfg.baseUrl || "")) : "", model: model, vpnOnly: !!cfg.vpnOnly,
-    maxUsdPerTurn: Number(cfg.maxUsdPerTurn) || 0, quality: quick ? "fast" : (cfg.quality || "balanced"), stepBudget: quick ? 3 : (Number(cfg.stepBudget) || 16), messages: messages };
-  if (isLocal && window.MeridianWork && window.MeridianData && MeridianWork.available() === "1") return coreAnswer(req, who, cfg, lm);
-  if (!isLocal && ONLINE_OFF) return Promise.resolve({ ok: false, message: ONLINE_OFF });
-  /* 3.0.00: an online model is the internet; the owner's switches decide (Settings › Internet, Core's master switch) */
-  const off = !isLocal && window.MeridianOffline ? MeridianOffline(provider === "custom" && cfg.baseUrl ? cfg.baseUrl : "https://api.invalid/") : "";
-  if (off) return Promise.resolve({ ok: false, message: off });
-  let id;
-  try { id = String(MeridianPhone.agentStart(JSON.stringify(req))); }
-  catch (e) { return Promise.resolve({ ok: false, message: "Agent bridge unavailable" }); }
-  live = { id: id, text: "", status: "Starting…", seat: who ? who.name : seatName(cfg.activeSeat) };
-  paint();
-  return new Promise(function (resolve) {
-    const timer = setTimeout(function () {
-      const job = pending[id];
-      if (!job) return;
-      delete pending[id];
-      try { MeridianPhone.agentCancel(id); } catch (e) {}
-      job.resolve({ ok: false, message: "Agent request timed out." });
-    }, NATIVE_AGENT_TIMEOUT_MS);
-    pending[id] = { resolve: resolve, timer: timer };
-  });
+  const quick = isLocal && !!turnModel && turnModel.level === 1;
+  let base = provider === "custom" ? cfg.baseUrl || "" : "", sent = messages, r = null;
+  if (isLocal) {
+    r = await MeridianEngines.ask("models", "answer", { messages: messages, model: turnModel, base: base, name: who ? who.name : "", route: turnRoute, slot: curRole, chat: view.id }, { from: "chat", run: "chat-answer" });
+    if (r.verdict === "not-here") { base = r.output.base; sent = r.output.messages; }   /* Core takes no work now: the app's own agent sends it */
+  }
+  if (!r || r.verdict === "not-here") r = await MeridianEngines.ask("models", "online", { seat: { mode: mode, provider: provider, model: who && who.model || "" }, local: isLocal, base: base, messages: sent, quality: quick ? "fast" : "", steps: quick ? 3 : 0,
+    onStart: function (id) { live = { id: id, text: "", status: "Starting…", seat: who ? who.name : seatName(cfg.activeSeat) }; paint(); } }, { from: "chat", run: "chat-answer" });
+  return r.output || { ok: false, stopped: r.state === "stopped", message: r.state === "stopped" ? "Stopped by you." : r.why || "The model did not answer." };
 }
-function corePending(list) { if (list) { try { localStorage.setItem(CORE_PENDING, JSON.stringify(list)); } catch (e) {} return list; } try { return JSON.parse(localStorage.getItem(CORE_PENDING) || "[]"); } catch (e) { return []; } }
-function coreResult(rec) {
-  if (!rec) return { ok: false, message: "No answer from Meridian Core." };
-  if (rec.state === "cancelled") return { ok: false, stopped: true, message: userStop ? "Stopped by you." : "Stopped." };
-  if (rec.state !== "done") return { ok: false, message: rec.text && rec.code >= 400 ? "HTTP " + rec.code + ": " + String(rec.text).slice(0, 600) : (rec.err || "The model did not answer.") };
-  try {
-    const j = JSON.parse(rec.text || "{}");
-    if (!window.MeridianOpenAIContract || !MeridianOpenAIContract.available) return { ok: false, message: "The response contract validator is unavailable; malformed model output was not accepted." };
-    const contract = MeridianOpenAIContract.validate(j);
-    if (!contract.ok) return { ok: false, message: "The local model returned a malformed completion envelope. No tool actions were accepted." };
-    const u = j.usage || {}, msg = ((j.choices || [])[0] || {}).message || {};
-    /* 3.0.00 a tool call (Meridian's tools) becomes the block it stands for, so it runs the one way commands, files and
-       builds run (holds, sandbox check, Core); a call that is not one of Meridian's tools is said, not dropped */
-    let content = String(msg.content || "");
-    if (Array.isArray(msg.tool_calls) && msg.tool_calls.length) {
-      const blocks = window.MeridianTools ? MeridianTools.toBlocks(msg.tool_calls) : "";
-      const bad = [];
-      if (window.MeridianTools) msg.tool_calls.forEach(function (t) {
-        const name = (t && t.function && t.function.name) || "tool";
-        const v = MeridianTools.validate(t);
-        if (!v.ok) bad.push(name + ": " + (v.errors || []).join("; "));
-      });
-      const unknown = bad.filter(function (s) { return /unknown tool/.test(s); });
-      const invalid = bad.filter(function (s) { return !/unknown tool/.test(s); });
-      content = (content.trim() ? content.trim() + "\n\n" : "") + blocks
-        + (invalid.length ? (blocks || content.trim() ? "\n\n" : "") + "_Not run: " + invalid.join("; ") + "._" : "")
-        + (unknown.length ? "\n\n_The model asked for a tool Meridian does not have: " + unknown.join(", ") + "._" : "");
-    }
-    /* 3.0.00: only thinking came back (the reply ran out inside the thinking) */
-    if (!content.trim() && String(msg.reasoning_content || "").trim()) return { ok: false, thinkingOnly: true, message: "The model spent its reply tokens thinking and wrote no answer." };
-    /* M3 llama-server's own writing speed (timings.predicted_per_second), shown under the answer; never estimated */
-    const tps = Number((j.timings || {}).predicted_per_second) || 0;
-    return { ok: true, content: content, tokens: Number(u.total_tokens) || 0, promptTokens: Number(u.prompt_tokens) || 0, viaCore: true, ms: rec.ms, tps: tps };
-  } catch (e) { return { ok: false, message: "Meridian Core returned something that is not an answer." }; }
-}
-/* MeridianJobs collapses Core's record; coreResult still wants state, text, code and err, so a finished job is rebuilt.
-   A turn that is still waiting after the shared helper's limit is stopped: Core would otherwise keep the only slot. */
-function jobRecord(r) {
-  if (!r) return null;
-  if (r.err === "Stopped.") return { state: "cancelled", text: "", code: 0, err: "", ms: r.ms || 0 };
-  if (r.ok) return { state: "done", text: r.text || "", code: r.code || 200, err: "", ms: r.ms || 0 };
-  return { state: "error", text: r.text || "", code: r.code || 0, err: r.err || "", ms: r.ms || 0 };
-}
-function toolsFor(lm) {
-  if (!lm || !window.MeridianTools || !window.ModelLab || typeof ModelLab.toolScore !== "function") return null;
-  const t = ModelLab.toolScore(lm.name);
-  return t && t.s10 >= TOOLS_MIN ? MeridianTools.list() : null;
-}
-function coreAnswer(req, who, cfg, lm) {
-  const chatId = view.id, tu = lm ? meshTuneFor(lm) : null, l2 = !!turnLine2 && lm === turnLine2;
-  let pre = Promise.resolve(false), restoring = false;
-  /* the server was restarted (no chat in its slot) and this chat was saved before: restore it first (line 1 only: the saved
-     slots belong to the primary seat; a line 2 turn leaves them alone). A restore that does not finish is not recorded as this chat's slot,
-     so the next message tries again. The question is still asked. */
-  if (!l2 && lm && tu && slotsOn(tu) && !X.slotChat && X.slotSaved && X.slotSaved[slotFile(lm, chatId)]) { restoring = true; pre = slotCall(lm, "restore", chatId); }
-  return pre.then(function (restored) { if (lm && !l2 && !(restoring && !restored)) { X.slotChat = chatId; saveX(); } return coreAnswerNow(req, who, cfg, lm); }).then(function (res) {
-    /* 3.0.00: a reply that is all thinking and no answer is asked once more with thinking off */
-    if (!(res && res.thinkingOnly)) return res;
-    return coreAnswerNow(Object.assign({}, req, { noThink: true }), who, cfg, lm).then(function (r2) {
-      return r2 && r2.thinkingOnly ? { ok: false, message: "The model spent all its reply tokens thinking and wrote no answer. Raise Max reply in Tweaks, or turn Thinking off for this model." } : r2;
-    });
-  });
-}
-function turnThinks(lm, q) {
-  if (!lm) return false;
-  const r = turnRoute, t = String(q || "");
-  if (!meshTuneFor(lm).think) return false;
-  if (r && (r.intent === "code" || r.intent === "diagnose") && Number(r.conf) >= 0.6) return true;
-  return THINK_MATH_RX.test(t) && /\d/.test(t);
-}
-/* 3.0.00 the sampling the model's makers recommend, per request (Chat sent none, so llama-server's generic defaults ran:
-   temperature 0.8, top-k 40, min-p 0.05, no presence penalty). The values per family are in model-cards.js. Every value
-   the owner typed in Tweaks (Sampling) wins: a request value would override the server flag, so that key is left out. */
-function samplingFor(lm, think) {
-  const want = lm && window.MeridianModelCards ? MeridianModelCards.sampling(String(lm.file || lm.name || ""), think) : {};
-  if (!Object.keys(want).length) return {};
-  const tu = meshTuneFor(lm), a = tu.adv || {}, out = {};
-  const own = { temperature: "temp", top_p: "topp", top_k: "topk", min_p: "minp" };
-  Object.keys(want).forEach(function (k) { const v = a[own[k]]; if (v === undefined || v === null || String(v).trim() === "") out[k] = want[k]; });
-  return out;
-}
-/* where Core sends Chat's turn now (models.choose): { port, evidence }; port 0 when Core has no answer. A model the owner
-   locked in Chat's model picker is his choice: it goes along as the pick, and no record moves it */
-function chatRoute(req) {
-  const m = JSON.stringify(req.messages || []), image = /"image_url"/.test(m);
-  return MeridianEngines.ask("models", "choose", { job: "chat", pick: X.mesh && X.mesh.lock && X.mesh.lock === X.mesh.loaded ? MAIN_PORT : 0, image: image, chars: image ? 0 : m.length }, { from: "chat" })
-    .then(function (r) { return r.output || { port: 0, evidence: "" }; });
-}
-function coreAnswerNow(req, who, cfg, lm) {
-  if (!registeredChatPort(MAIN_PORT)) return Promise.resolve({ ok: false, message: "Chat's main model seat is missing from the shared port registry." });
-  const base = String(req.baseUrl || "http://127.0.0.1:" + MAIN_PORT + "/v1");
-  /* a turn for another seat (line 2, a role) or one already moved: sent as it is */
-  if (req.noBackup || !new RegExp("^http://(127\\.0\\.0\\.1|localhost):" + MAIN_PORT + "\\b").test(base)) return coreAnswerOnce(req, who, cfg, lm);
-  /* the same turn on another seat Core chose: that seat's model, with its own settings */
-  const onSeat = function (to, failed) {
-    const port = to.port;
-    const h = port === ROLES.helper.port ? roleModel("helper") : null;
-    if (!h) return failed || { ok: false, message: "Meridian Core sends this turn to " + port + ", and Chat has no model there." };
-    toast(!failed && to.evidence ? "Seat 2 answers. " + to.evidence : "Seat 1 is not answering; Seat 2 (" + h.name + ") answers.");
-    return coreAnswerOnce(Object.assign({}, req, { baseUrl: "http://127.0.0.1:" + port + "/v1", model: h.name, noBackup: true }), who, cfg, h).then(function (r2) {
-      if (r2.ok) { r2.backup = h.name; r2.chosen = to.evidence; } return r2;
-    });
-  };
-  return chatRoute(req).then(function (to) {
-    if (to.port && to.port !== MAIN_PORT) return onSeat(to, null);
-    return coreAnswerOnce(req, who, cfg, lm).then(function (res) {
-      if (res.ok) res.chosen = to.evidence;
-      if (res.ok || res.stopped) return res;
-      return chatRoute(req).then(function (t2) { return t2.port && t2.port !== MAIN_PORT ? onSeat(t2, res) : res; });
-    });
-  });
-}
-function coreAnswerOnce(req, who, cfg, lm) {
-  const local = /^http:\/\/(127\.0\.0\.1|localhost):(\d+)/.exec(req.baseUrl || "");
-  if (local ? !registeredChatPort(Number(local[2])) : !registeredChatPort(MAIN_PORT)) return Promise.resolve({ ok: false, message: "The requested local model port is missing from the shared port registry." });
-  const base = local ? String(req.baseUrl).replace(/\/+$/, "") : "http://127.0.0.1:" + MAIN_PORT + "/v1";
-  const n = lm ? Number(meshTuneFor(lm).n) || 0 : 0;
-  const body = { model: req.model || "local", messages: req.messages, stream: false, cache_prompt: true };
-  const lora = loraFor(lm, curRole); if (lora) body.lora = lora;
-  if (lm && lm.loraIds && window.MeridianAdapters) MeridianAdapters.note(curRole, lora && lora.some(function (x) { return x.scale === 1; }) ? "used" : "missing", "chat");
-  /* 3.0.00: thinking per request, the way llama-server documents it (tools/server/README.md, MIT:
-     chat_template_kwargs {"enable_thinking": false}, reasoning_effort "none" disables reasoning, server-common.cpp checks the
-     template's levels first so "none" never 400s) and Ollama's per-request "think" switch (docs/api.md, MIT).
-     Plain chat never thinks (it spent its whole reply on thinking and answered nothing);
-     the model thinks only when its Thinking switch is on and the router is fairly sure (0.6) this is code or a diagnosis.
-     A reply always has a cap: the owner's Max reply, else 1024 tokens (2048 when thinking). */
-  const lastQ = (function () { for (let i = (req.messages || []).length - 1; i >= 0; i--) { const mm = req.messages[i]; if (mm.role === "user") return String(typeof mm.content === "string" ? mm.content : (mm.content && mm.content[0] && mm.content[0].text) || "").split("\n\n")[0].slice(0, 600); } return ""; })();
-  const think = !req.noThink && turnThinks(lm, lastQ);
-  body.chat_template_kwargs = { enable_thinking: think };
-  if (!think) body.reasoning_effort = "none";
-  body.max_tokens = n > 0 ? n : (think ? 2048 : 1024);
-  Object.assign(body, samplingFor(lm, think));
-  /* 3.0.00 Meridian's tools (meridian-tools.js) for a local model this phone measured as good with tools (Model Lab) */
-  const tl = toolsFor(lm); if (tl) { body.tools = tl; body.tool_choice = "auto"; }
-  if (!window.MeridianJobs || !MeridianJobs.available()) return Promise.resolve({ ok: false, message: "Meridian Core did not take the request." });
-  let id = "", settled = false;
-  return new Promise(function (resolve) {
-    function settle(res) {
-      if (settled) return;
-      settled = true;
-      if (id) { delete coreWaits[id]; corePending(corePending().filter(function (p) { return p.id !== id; })); }
-      resolve(res);
-    }
-    /* coreWaits stays, so Stop still cancels this id and a job that finished while Chat was closed is not added twice.
-       MeridianJobs is the only wait on it. */
-    MeridianJobs.http({ url: base + "/chat/completions", body: body }, {
-      prefix: "a", timeoutMs: 900000,
-      onStart: function (newId) {
-        id = newId;
-        corePending(corePending().concat([{ id: id, chat: view.id, model: (lm && lm.name) || req.model || "Local model", ts: Date.now() }]).slice(-20));
-        coreWaits[id] = settle;
-        live = { id: id, text: "", status: "Answering through Meridian Core…", seat: who ? who.name : seatName(cfg.activeSeat) };
-        paint();
-        if (userStop) cancelTurn(id);   /* Stop may have been tapped before Core returned the job id. */
-      }
-    }).then(function (r) {
-      if (settled) return;
-      if (!id) { settle({ ok: false, message: (r && r.err) || "Meridian Core did not take the request." }); return; }
-      settle(coreResult(jobRecord(r)));
-    }).catch(function () {
-      /* A rejected wait must settle the outer Promise too; otherwise sendMessage stays busy forever. */
-      if (settled) return;
-      if (id) { try { MeridianWork.cancel(id); } catch (e) {} }
-      settle({ ok: false, message: "Meridian Core request failed or timed out." });
-    });
-  });
-}
-/* Stop: a Core answer is cancelled in Core, a native one in the agent */
-function cancelTurn(id) { if (coreWaits[id]) { try { MeridianWork.cancel(id); } catch (e) {} } else { try { MeridianPhone.agentCancel(id); } catch (e) {} } }
-/* answers that finished (or still run) in Core while Chat was closed */
-function coreSweep() {
-  if (!window.MeridianData || document.hidden) return;
-  corePending().forEach(function (p) {
-    if (coreWaits[p.id]) return;
-    const rec = coreRecord(p.id);
-    /* still answering in Core: MeridianJobs waits on it (the one wait on a Core job) */
-    if (rec && rec.state === "running") {
-      coreWaits[p.id] = function (res) { coreAdd(p, res); };
-      if (window.MeridianJobs) MeridianJobs.wait(p.id).then(function (r) {
-        const w = coreWaits[p.id]; if (!w) return;
-        delete coreWaits[p.id]; corePending(corePending().filter(function (x) { return x.id !== p.id; }));
-        w(coreResult(jobRecord(r)));
-      });
-      return;
-    }
-    corePending(corePending().filter(function (x) { return x.id !== p.id; }));
-    if (rec) coreAdd(p, coreResult(rec));
-  });
-}
+/* Stop: whatever the engines do for this turn */
+function cancelTurn() { ["chat-answer", "chat-web", "chat-translate"].forEach(MeridianEngines.stop); }
+chatSlot("late", coreAdd);   /* an answer that finished in Core while Chat was closed */
 function coreAdd(p, res) {
   const c = chats.find(function (x) { return x.id === p.chat; });
   if (!c || !res.ok) return;
   c.messages.push({ role: "assistant", ts: Date.now(), seat: p.model, content: "_Finished while Chat was closed (" + p.model + ")._\n\n" + res.content });
   c.updated = Date.now(); saveChats(chats); paint();
-}
-/* which adapter this turn wants: a file written in the sandbox → its language's code adapter; other command output →
-   fixer-shell when it failed, worker-shell when it ran; a message → its subject (code language, android, llm, net) or chat */
-function turnRole(text) {
-  const t = String(text || ""), A = window.MeridianAdapters;
-  const w = t.match(/^Output of `write (\S+)/);
-  if (w && A && A.codeSlot(w[1])) return A.codeSlot(w[1]);
-  const bl = t.match(/^Result of building `([a-z+]+)`/);
-  if (bl && A && A.codeSlot(bl[1])) return A.codeSlot(bl[1]);
-  if (/^Output of `/.test(t)) return /CHECK FAILED|\(exit [1-9]\d*\)/.test(t) ? "fixer-shell" : "worker-shell";
-  return (A && A.topicSlot(t)) || "chat";
-}
-function noteOverhead(m, obs) {
-  obs = Math.max(0, Math.min(4000, Math.round(obs)));
-  m.overhead = m.overhead == null ? obs : Math.round(m.overhead * 0.5 + obs * 0.5); saveX();
-}
-/* the native agent reports prompt + reply tokens of the turn; the reply's share is counted from its text */
-function learnOverhead(m, replyText) {
-  const res = window.__lastRes, f = lastFit;
-  if (!m || !res || !f || f.model !== m.id || !(Number(res.tokens) > 0)) return;
-  /* 2.5.0: an answer through Core carries llama-server's own usage.prompt_tokens (exact); the native agent gives only a total */
-  const exact = Number(res.promptTokens) > 0;
-  const prompt = exact ? Number(res.promptTokens) : Number(res.tokens) - estTok(String(replyText || "").length);
-  if (prompt <= 0 || prompt > 2 * (f.est + (m.overhead == null ? 600 : m.overhead)) + 200) return;   /* several tool rounds: not one prompt */
-  m.lastPrompt = { tokens: Math.round(prompt), est: f.est, at: Date.now(), exact: exact };
-  noteOverhead(m, prompt - f.est);
 }
 /* lines at the start of a reply that only repeat the rules */
 function stripEcho(reply, brief) {
@@ -714,16 +428,6 @@ function stripEcho(reply, brief) {
     break;
   }
   return cut ? lines.slice(k).join("\n").trim() : String(reply || "");
-}
-function ctxErr(er) {
-  if (!/exceed_context_size|exceeds the available context|context size/i.test(er)) return null;
-  const n = er.match(/"n_ctx"\s*:\s*(\d+)/) || er.match(/context size \((\d+) tokens\)/i);
-  const p = er.match(/"n_prompt_tokens"\s*:\s*(\d+)/) || er.match(/request \((\d+) tokens\)/i);
-  return { nctx: n ? Number(n[1]) : 0, prompt: p ? Number(p[1]) : 0 };
-}
-function errShort(er) {
-  const m = String(er).match(/"message"\s*:\s*"([^"]{1,200})"/);
-  return (m ? m[1] : String(er).replace(/^[^:\n]{1,40}:\s*/, "").replace(/\{[\s\S]*\}/, "").trim() || "no answer").slice(0, 120);
 }
 
 /* Stop can be tapped while Chat is preparing a turn and has no cancellable job id yet.
@@ -759,11 +463,9 @@ function finishStoppedTurn(room, attachments, userSaved) {
   turnTimer = 0;
   turnStart = 0;
   turnPayload = null;
-  turnLine1 = null;
-  turnLine2 = null;
+  turnModel = null;
   turnRoute = null;
   turnSteps = [];
-  meshTurnLevel = 0;
   pendingFacts = "";
   userStop = false;
   live = null;
@@ -807,11 +509,9 @@ function recoverTurnFailure(error, room, attachments, userSaved) {
   turnTimer = 0;
   turnStart = 0;
   turnPayload = null;
-  turnLine1 = null;
-  turnLine2 = null;
+  turnModel = null;
   turnRoute = null;
   turnSteps = [];
-  meshTurnLevel = 0;
   pendingFacts = "";
   userStop = false;
   live = null;
@@ -841,7 +541,6 @@ async function sendMessage() {
   if (!text && !pendingAtt.length) return;
   const runTaint = meFromRun && typeof mePendingTaint === "string" ? mePendingTaint : "";
   if (!meFromRun) { meChain = 0; meTainted = false; } meFromRun = false; if (typeof mePendingTaint !== "undefined") mePendingTaint = "";
-  curRole = turnRole(text);
   const blocked = contentBlocked(text);
   const att = pendingAtt.slice(); pendingAtt = []; turnAttachments = att;
   busy = true; turnStarted = true; userStop = false; live = null; paint();
@@ -903,61 +602,41 @@ async function sendMessage() {
     c.updated = Date.now(); saveChats(chats); busy = false; turnPayload = null; paint(); return;
   }
   let queue = seatsForTurn();
-  let meshPick = null, startFail = [], rescueNote = "";
-  if (X.mesh && X.mesh.on && !shownLabel) meshPick = meshRoute(text, images.length > 0, texts.length > 0, 0);
-  else if (X.mesh && X.mesh.on) { const lm = meshModels().find(function (m) { return m.id === X.mesh.loaded; }); if (lm) meshPick = { m: lm, why: "same model", need: 0 }; else meshPick = meshRoute(text, false, false, 0); }
-  meshTurnLevel = meshPick ? (meshPick.need || meshLevel(meshPick.m)) : 0;
-  /* line 2 for a hard turn (line2For): started when it is not up yet, else the turn stays on line 1 */
-  turnLine2 = null; turnLine1 = null;
-  if (meshPick && !shownLabel) {
-    const l2 = line2For(meshPick, text, images.length > 0, texts.length > 0);
-    if (l2) {
-      let up = pipeState().up.helper === l2.id;
-      if (!up) { live = { id: "", text: "", status: "Starting line 2 (" + l2.name + ") for this harder question…", seat: l2.name }; turnStart = turnStart || Date.now(); paint(); const rs = await roleStart("helper"); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; up = !!(rs && rs.ok) && pipeState().up.helper === l2.id; if (!up) toast("Line 2 did not start, line 1 answers: " + String((rs && rs.msg) || "").slice(0, 100)); }
-      if (up) { turnLine1 = meshPick; turnLine2 = l2; meshPick = { m: l2, why: "line 2 · " + (paramsOf(l2) > paramsOf(turnLine1.m) ? (jobName(meshNeed(text, false, texts.length > 0)) || "harder").toLowerCase() : "quick"), need: meshNeed(text, false, texts.length > 0) }; meshTurnLevel = meshPick.need; }
-    }
-  }
-  if (meshPick) {
+  let rescueNote = "";
+  /* the Models engine picks and starts the model for this message (a command's output stays with the model that asked for it);
+     without Local models on, it only says which one is loaded */
+  turnStart = turnStart || Date.now();
+  const lead = await MeridianEngines.ask("models", "ready", { text: text, images: images.length > 0, files: texts.length > 0, keep: !!shownLabel, look: !(X.mesh && X.mesh.on) }, { from: "chat", run: "chat-model" });
+  if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
+  curRole = lead.output ? lead.output.slot : "chat"; turnModel = lead.verdict === "ready" ? lead.output.model : null;
+  const startFail = lead.output && lead.output.failed || [];
+  let onMesh = !!(X.mesh && X.mesh.on && turnModel);
+  if (onMesh || lead.verdict === "failed") {
     const base = (cfg.seats || []).find(function (x) { return x.id === "localqwen"; }) || { id: "localqwen", name: "Local" };
-    const ms = Object.assign({}, base, { id: "localqwen", name: meshPick.m.name, mode: "online", provider: "custom", model: "local" });
     if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(cfg.baseUrl || "")) { cfg.baseUrl = "http://127.0.0.1:" + MAIN_PORT + "/v1"; try { saveCfg(cfg); } catch (e) {} }
-    queue = [ms].concat(queue.filter(function (x) { return x.stay && x.id !== "localqwen" && x.provider !== "custom" && x.mode !== "local"; }));
+    queue = [Object.assign({}, base, { id: "localqwen", name: lead.output.model.name, mode: "online", provider: "custom", model: "local" })].concat(queue.filter(function (x) { return x.stay && x.id !== "localqwen" && x.provider !== "custom" && x.mode !== "local"; }));
     try { if (!MeridianPhone.hasProviderKey("custom")) MeridianPhone.saveProviderKey("custom", "local"); } catch (e) {}
-    const tried = [];
-    while (meshPick && !turnLine2 && (X.mesh.loaded !== meshPick.m.id || meshPick.m.dirty)) {
-      live = { id: "", text: "", status: (tried.length ? tried.map(meshName).join(" → ") + " → " : "") + "Loading " + meshPick.m.name + "…", seat: meshPick.m.name }; turnStart = turnStart || Date.now(); paint();
-      const lr0 = await meshLoad(meshPick.m);
-      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
-      if (lr0.ok) { meshPick.lr = lr0; break; }
-      tried.push(meshPick.m.id);
-      /* 2.4.5: a model that does not start hands over to the next bigger one */
-      const up = lr0.missing ? null : meshNext(meshPick.m, tried);
-      const alt = lr0.missing ? meshRoute(text, images.length > 0, texts.length > 0, 0, tried) : up ? { m: up, why: meshPick.why, need: meshPick.need } : null;
-      if (!alt) { meshPick.lr = lr0; break; }
-      if (!lr0.missing) startFail.push(meshPick.m.name);
-      meshPick = alt; meshTurnLevel = meshLevel(alt.m); ms.name = alt.m.name;
-    }
-    if (meshPick && meshPick.lr && !meshPick.lr.ok) {
-      const lr = meshPick.lr;
-      const os0 = X.online ? rescueSeat() : null, why0 = (startFail.length ? startFail.join(" and ") + " did not start. " : "") + String(lr.msg).split("\n")[0];
-      if (!lr.ok) rescueLog(meshPick.m.name, why0, os0 ? "online " + os0.name : "card");
-      if (!lr.ok && os0) { meshPick = null; queue = [os0]; rescueNote = why0; }
-      else if (!lr.ok) { live = null; c.messages.push({ role: "assistant", content: await rescueCard(text, (startFail.length ? startFail.join(" and ") + " did not start. " : "") + lr.msg), ts: Date.now(), seat: meshPick.m.name, mesh: "Mesh · " + meshPick.why }); c.updated = Date.now(); saveChats(chats); busy = false; turnPayload = null; stopTurnTimer(); turnStart = 0; paint(); return; }
-    }
+  }
+  if (lead.verdict === "failed") {
+    const m = lead.output.model, others = startFail.length ? startFail.join(" and ") + " did not start. " : "", os = X.online ? rescueSeat() : null;
+    rescueNote = others + String(lead.output.why).split("\n")[0];
+    rescueLog(m.name, rescueNote, os ? "online " + os.name : "card");
+    if (os) queue = [os];
+    else { live = null; c.messages.push({ role: "assistant", content: await rescueCard(text, others + lead.output.why), ts: Date.now(), seat: m.name, mesh: "Mesh · " + m.why }); c.updated = Date.now(); saveChats(chats); busy = false; turnPayload = null; stopTurnTimer(); turnStart = 0; paint(); return; }
   }
   /* 3.0.00 Core · Translator: a local model speaks English. With the Translator on and its pack on the phone, a Croatian
      message goes to the model in English and the answer comes back in Croatian; the original stays one tap away. If the
      translation fails, the model gets the message as written. */
   let langFrom = "", askText = text; const tr = function (q) { return MeridianEngines.ask("knowledge", "translate", q, { from: "chat", run: "chat-translate" }); };
-  if (meshPick && !shownLabel && text) {
-    live = { id: "", text: "", status: "Translating for the model…", seat: meshPick.m.name }; paint();
+  if (onMesh && !shownLabel && text) {
+    live = { id: "", text: "", status: "Translating for the model…", seat: turnModel.name }; paint();
     const fm = await tr({ text: text, to: "model" });
     if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
     const um = c.messages[c.messages.length - 1];
     if (fm.verdict === "done" && um && um.role === "user") { um.en = askText = fm.output.text; langFrom = fm.output.from; }
   }
   let ctx = { text: "", used: [], sources: [] };
-  if (!shownLabel) { try { ctx = await gatherContext(askText, meshPick && meshPick.m ? paramsOf(meshPick.m) : 0, att.length > 0, !!(meshPick && smallModel(meshPick.m)), !!meshPick); } catch (e) {} }
+  if (!shownLabel) { try { ctx = await gatherContext(askText, onMesh ? turnModel.billions : 0, att.length > 0, onMesh && turnModel.small, onMesh); } catch (e) {} }
   if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
   /* 3.0.00 the route decides per request whether the model may think (turnThinks) */
   turnRoute = ctx.route || null;
@@ -965,19 +644,19 @@ async function sendMessage() {
   /* 3.0.00 the reply's language, said per turn: a small model drifted into Croatian on an English message (Croatian cards,
      memory or adapter data in its material). The model got the message in English when the Translator ran (langFrom), so
      it answers in English and the Translator brings it back. */
-  if (meshPick && !shownLabel && text) {
+  if (onMesh && !shownLabel && text) {
     const rl = langFrom ? "en" : replyLang(text);
     turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + (rl === "hr" ? "[Reply in Croatian: the user wrote in Croatian.]" : "[Reply in English: the user wrote in English.]");
   }
   /* 2.4.5: without web results the first model may ask for one search with a NEED_WEB line */
-  let needOk = !shownLabel && !ctx.web && !smallTalk(text) && /^(wanted|allowed)$/.test((await MeridianEngines.ask("research", "web", { text: text, local: !!meshPick, decide: true }, { from: "chat" })).verdict);
+  let needOk = !shownLabel && !ctx.web && !smallTalk(text) && /^(wanted|allowed)$/.test((await MeridianEngines.ask("research", "web", { text: text, local: !!onMesh, decide: true }, { from: "chat" })).verdict);
   if (needOk) turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + NEED_HINT;
   const escHint = "[If this needs knowledge or reasoning you do not have, reply with only the word ESCALATE.]";
-  if (meshPick && meshTune().auto && !X.mesh.lock && meshNext(meshPick.m) && !ctx.small) turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + escHint;
+  if (onMesh && turnModel.canStep && !ctx.small) turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + escHint;
   /* Heat Guard (Phone page): while a local model answers, Core's readings are checked every 5 s; at a limit the model
      pauses (or stops, with Safeguard off) and resumes once every reading is at or below Safeguard. */
   let heat = null;
-  if (meshPick && MeridianPage.need("chat.phonepage")) MeridianPage.need("chat.phonepage").guardStart(function (info) { heat = info; if (live && live.id) cancelTurn(live.id); }, function (msg) { if (live) { live.status = msg; paint(); } });
+  if (onMesh && MeridianPage.need("chat.phonepage")) MeridianPage.need("chat.phonepage").guardStart(function (info) { heat = info; if (live && live.id) cancelTurn(live.id); }, function (msg) { if (live) { live.status = msg; paint(); } });
   let failed = false;
   /* one answer from a seat; an error comes back as text with failed = true; repeated rules are taken out */
   let dead = false;
@@ -987,9 +666,7 @@ async function sendMessage() {
   const ask = async function (s2) {
     try {
       const t = await agentTurn(c.messages, s2); failed = false;
-      if (!meshPick) return t;
-      const cur = meshModels().find(function (m) { return m.id === X.mesh.loaded; });
-      learnOverhead(cur, t);
+      if (!onMesh) return t;
       return stripEcho(t, lastBrief);
     } catch (e) { failed = true; return s2.name + ": " + (e.message || e); }
   };
@@ -1004,68 +681,39 @@ async function sendMessage() {
       return false;
     };
     halt();
-    if (meshPick && i === 0 && failed && /Failed to connect|ECONNREFUSED|Connection refused/i.test(String(reply))) {
-      watchSay(meshPick.m.name + " stopped answering (Android may have closed it); starting it again", "warn");
-      live = { id: "", text: "", status: "Starting " + meshPick.m.name + "…", seat: meshPick.m.name }; paint();
-      const lr = await meshLoad(meshPick.m);
-      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
-      if (lr.ok) { reply = await ask(seat); } else { reply = lr.msg; failed = false; dead = true; }
-    }
-    const path = [meshPick ? meshPick.m.name : ""], notes = [];
+    const notes = [];
     if (i === 0 && startFail.length) notes.push(startFail.join(" and ") + " did not start");
-    /* 2.4.5: an error from llama-server is not shown raw. A chat template that refuses the system message gets the rules
-       in the first user message (once per model); a context error or another error steps up to the next bigger model. */
-    let grown = false;
-    for (let tries = 0; meshPick && i === 0 && failed && !heat && tries < 4; tries++) {
-      const m0 = meshPick.m, er = String(reply);
-      if (TPL_RX.test(er) && !m0.sysInUser) { m0.sysInUser = true; saveX(); reply = await ask(seat); continue; }
-      const cx = ctxErr(er);
-      if (cx) {
-        if (cx.nctx) m0.nctx = cx.nctx;
-        if (cx.prompt && lastFit && lastFit.model === m0.id) { m0.lastPrompt = { tokens: cx.prompt, est: lastFit.est, at: Date.now(), exact: true }; noteOverhead(m0, cx.prompt - lastFit.est); }
-        saveX();
-      }
-      if (X.mesh.lock === m0.id) {
-        const tu0 = meshTuneFor(m0), cap = Math.min(131072, (m0.meta && m0.meta.trainCtx) || 32768), have = cx && cx.nctx ? cx.nctx : tu0.ctx;
-        const want = cx ? Math.ceil(Math.min(cap, Math.max(have * 2, (cx.prompt || 0) * 1.5)) / 1024) * 1024 : 0;
-        if (cx && !grown && want > have) {
-          grown = true; m0.tune = Object.assign({}, m0.tune || {}, { ctx: want }); saveX();
-          live = { id: "", text: "", status: m0.name + " · context " + have + " → " + want + " · reloading…", seat: m0.name }; paint();
-          const lr = await meshLoad(m0);
-          if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
-          if (lr.ok) { notes.push(m0.name + "'s context was raised to " + want + " tokens"); reply = await ask(seat); continue; }
+    /* the Models engine takes a failed or unsure answer: the same model again with the cause removed, or a stronger one. A stronger
+       one that fails too never replaces an answer that is already here. true: the turn was stopped and closed. */
+    const better = async function () {
+      let good = failed ? null : { reply: reply, model: turnModel, seat: seat };
+      while (onMesh && i === 0 && !heat && !userStop) {
+        const r = await MeridianEngines.ask("models", "better", { model: turnModel, reply: reply, error: failed, question: askText }, { from: "chat", run: "chat-model" });
+        if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return true;
+        const o = r.output || {}; if (o.note) notes.push(o.note);
+        if (r.verdict !== "same" && r.verdict !== "next") {
+          if (!failed) break;
+          failed = false;
+          if (good) { notes.push(turnModel.name + " could not answer"); reply = good.reply; turnModel = good.model; seat = good.seat; } else { reply = o.why || r.why || reply; dead = true; }
+          break;
         }
-        reply = cx ? m0.name + "'s context (" + have + " tokens) is too small for this message" + (want > have ? "" : " and cannot grow further") + ". Lower it in Tweaks or start a new chat; Chat stays on the model you chose."
-          : m0.name + " could not answer: " + errShort(er) + ".";
-        failed = false; dead = true; break;
+        turnModel = o.model; seat = Object.assign({}, seat, { name: turnModel.name });
+        if (!turnModel.canStep && turnPayload && turnPayload.text) turnPayload.text = turnPayload.text.replace(escHint, "");
+        reply = await ask(seat);
+        if (halt()) break;
+        if (!failed) good = { reply: reply, model: turnModel, seat: seat };
       }
-      const why = cx ? m0.name + "'s context was too small" + (cx.nctx ? " (" + cx.nctx + " tokens)" : "") : m0.name + " could not answer (" + errShort(er) + ")";
-      let nx = meshNext(m0);
-      if (!nx) {
-        reply = cx ? m0.name + "'s context" + (cx.nctx ? " (" + cx.nctx + " tokens)" : "") + " is too small for this message. Raise Context in Tweaks, or add a bigger model."
-          : m0.name + " could not answer: " + errShort(er) + ".";
-        failed = false; dead = true; break;
-      }
-      live = { id: "", text: "", status: path.concat([nx.name]).join(" → ") + " · loading…", seat: nx.name }; paint();
-      let lr = await meshLoad(nx);
-      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
-      while (!lr.ok && lr.missing) { const n2 = meshNext(nx); if (!n2) break; nx = n2; lr = await meshLoad(nx); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; }
-      if (!lr.ok) { reply = why + ". " + String(lr.msg).split("\n")[0]; failed = false; dead = true; break; }
-      notes.push(why); path.push(nx.name);
-      meshPick = { m: nx, why: meshPick.why.split(" · ")[0] + " · " + path.join(" → "), need: meshPick.need };
-      meshTurnLevel = meshLevel(nx);
-      seat = Object.assign({}, seat, { name: nx.name });
-      reply = await ask(seat);
-      if (halt()) break;
-    }
+      return false;
+    };
+    if (failed && await better()) return;
     /* 3.0.00 the last step of the chain: no local model could answer. An online seat with a key answers (said so above
        the answer); without one, the closest card from the library comes with the reason. The turn never ends empty. */
     if (dead && i === 0 && !heat && !userStop) {
       const os = X.online ? rescueSeat() : null;
-      rescueLog(meshPick ? meshPick.m.name : "", reply, os ? "online " + os.name : "card");
+      rescueLog(onMesh ? turnModel.name : "", reply, os ? "online " + os.name : "card");
       if (os) {
         live = { id: "", text: "", status: "Local models could not answer · asking " + os.name + " online…", seat: os.name }; paint();
-        const why0 = String(reply).split("\n")[0]; meshPick = null; seat = os;
+        const why0 = String(reply).split("\n")[0]; onMesh = false; seat = os;
         const t = await ask(os);
         reply = failed ? why0 + "\n\n" + await rescueCard(askText, os.name + " could not answer either: " + String(t).split("\n")[0]) : "_" + why0 + " · answered online by " + os.name + "._\n\n" + t;
         failed = false;
@@ -1095,53 +743,8 @@ async function sendMessage() {
         } else webBusy = false;
       }
     }
-    /* 3.0.00 the small line 2 took an easy turn and was not sure: the big line 1 answers it (it is already loaded in its primary seat) */
-    if (turnLine2 && turnLine1 && i === 0 && !heat && !failed && !userStop && paramsOf(turnLine2) < paramsOf(turnLine1.m) && meshWeak(reply, meshPick.need)) {
-      const small = turnLine2; turnLine2 = null; path.push(turnLine1.m.name);
-      notes.push(small.name + " was not sure, so line 1 answered");
-      meshPick = { m: turnLine1.m, why: "line 2 not sure → line 1", need: meshPick.need }; seat = Object.assign({}, seat, { name: turnLine1.m.name });
-      live = { id: "", text: "", status: path.join(" → ") + " · answering…", seat: turnLine1.m.name }; paint();
-      let ready = X.mesh.loaded === turnLine1.m.id;
-      if (!ready) { live.status = "Loading " + turnLine1.m.name + "…"; paint(); const lr = await meshLoad(turnLine1.m); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; ready = !!(lr && lr.ok); }
-      if (ready) { reply = await ask(seat); halt(); }
-    }
-    /* 3.0.00 line 1 was not sure (meshWeak: "I don't know", empty, too short for a hard question): line 2 answers, on its own
-       server, no model swapped. This works with an answerer picked (locked), where the hops below never run. */
-    if (meshPick && i === 0 && !heat && !failed && !userStop && !turnLine2 && meshWeak(reply, meshPick.need)) {
-      const l2 = roleModel("helper");
-      if (l2 && !l2.missing && l2.id !== meshPick.m.id && paramsOf(l2) > paramsOf(meshPick.m)) {
-        let up = pipeState().up.helper === l2.id;
-        if (!up) { live = { id: "", text: "", status: meshPick.m.name + " was not sure · starting line 2 (" + l2.name + ")…", seat: l2.name }; paint(); const rs = await roleStart("helper"); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; up = !!(rs && rs.ok) && pipeState().up.helper === l2.id; }
-        if (up) {
-          turnLine2 = l2; path.push(l2.name);
-          notes.push(meshPick.m.name + " was not sure, so line 2 answered");
-          meshPick = { m: l2, why: meshPick.why.split(" · ")[0] + " · line 1 not sure → line 2", need: meshPick.need }; meshTurnLevel = meshPick.need || meshLevel(l2);
-          seat = Object.assign({}, seat, { name: l2.name });
-          live = { id: "", text: "", status: path.join(" → ") + " · answering…", seat: l2.name }; paint();
-          reply = await ask(seat);
-          halt();
-        }
-      }
-    }
-    /* Too hard for this model: load the next stronger one and ask again (at most twice). */
-    let hops = 0;
-    while (meshPick && i === 0 && !heat && !failed && !userStop && meshTune().auto && !X.mesh.lock && hops < 3 && meshWeak(reply, meshPick.need)) {
-      let nx = meshNext(meshPick.m); if (!nx) break;
-      hops++;
-      live = { id: "", text: "", status: path.concat([nx.name]).join(" → ") + " · loading…", seat: nx.name }; paint();
-      let lr = await meshLoad(nx);
-      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
-      while (!lr.ok && lr.missing) { const n2 = meshNext(nx); if (!n2) break; nx = n2; live.status = path.concat([nx.name]).join(" → ") + " · loading…"; paint(); lr = await meshLoad(nx); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; }
-      if (!lr.ok) { notes.push(nx.name + " did not start"); break; }
-      path.push(nx.name);
-      meshPick = { m: nx, why: meshPick.why.split(" · ")[0] + " · " + path.join(" → "), need: meshPick.need };
-      meshTurnLevel = meshLevel(nx);
-      if (!meshNext(nx) && turnPayload && turnPayload.text) turnPayload.text = turnPayload.text.replace(escHint, "");
-      seat = Object.assign({}, seat, { name: nx.name });
-      reply = await ask(seat);
-      if (halt()) break;
-    }
-    if (meshPick && i === 0) reply = String(reply).replace(/^[^\S\n]*ESCALATE[^\S\n]*$/m, "").trim() || "(no answer)";
+    if (!failed && !dead && await better()) return;
+    if (onMesh && i === 0) reply = String(reply).replace(/^[^\S\n]*ESCALATE[^\S\n]*$/m, "").trim() || "(no answer)";
     reply = String(reply).replace(NEED_ALL, "").replace(/^\n+|\s+$/g, ""); if (!reply.trim()) reply = "(no answer)";
     /* 3.0.00 Chat checks the model's arithmetic: the calculator's exact result was in the material; an answer that does not
        contain it got the sum wrong (or skipped it), so the exact result is put under it, said plainly */
@@ -1213,8 +816,8 @@ async function sendMessage() {
       if (fo.verdict === "done") { enReply = shownReply; shownReply = fo.output.text; }
     }
     const trainReply = String(enReply || shownReply).slice(0, 6000);   /* the answer as the model wrote it, before the mesh note */
-    if (meshPick && i === 0 && notes.length && !failed && !heat) shownReply = "_" + notes.join("; ") + "; " + meshPick.m.name + " answered._\n\n" + shownReply;
-    const aMsg = { role: "assistant", content: shownReply, cmds: runCmds, open: kept.open, learned: kept.saved, ts: Date.now(), seat: seat.name, mesh: (meshPick && i === 0) ? "Mesh · " + meshPick.why : "", skills: i === 0 ? ctx.used : [], web: i === 0 ? ctx.sources : [], recipes: i === 0 ? (ctx.recipes || []) : [], route: i === 0 ? (ctx.route || null) : null, mind: i === 0 ? (ctx.mind || []) : [], examples: i === 0 ? (ctx.examples || []) : [], aurora: i === 0 ? (ctx.aurora || []) : [] };
+    if (onMesh && i === 0 && notes.length && !failed && !heat) shownReply = "_" + notes.join("; ") + "; " + turnModel.name + " answered._\n\n" + shownReply;
+    const aMsg = { role: "assistant", content: shownReply, cmds: runCmds, open: kept.open, learned: kept.saved, ts: Date.now(), seat: seat.name, mesh: (onMesh && i === 0) ? "Mesh · " + turnModel.why : "", skills: i === 0 ? ctx.used : [], web: i === 0 ? ctx.sources : [], recipes: i === 0 ? (ctx.recipes || []) : [], route: i === 0 ? (ctx.route || null) : null, mind: i === 0 ? (ctx.mind || []) : [], examples: i === 0 ? (ctx.examples || []) : [], aurora: i === 0 ? (ctx.aurora || []) : [] };
     if (i === 0 && (ctx.web || ctx.fromFetch || loopTainted === "fetch")) { aMsg.fromFetch = true; c.untrusted = true; }
     if (i === 0 && (turnHasFiles || loopTainted === "file")) { aMsg.fromFile = true; c.untrusted = true; }
     if (i === 0 && (ctx.untrusted || turnUntrusted || loopTainted)) { aMsg.fromUntrusted = true; c.untrusted = true; }
@@ -1233,9 +836,9 @@ async function sendMessage() {
     }
     /* without Me mode a ```build block is offered (the owner confirms); text from a page or a file never starts one */
     if (i === 0 && !failed && !outBlock && !userStop && !heat && !X.me && !turnUntrusted && !loopTainted && !(ctx && (ctx.web || ctx.untrusted)) && !(att && att.length)) buildAsk = buildJob(enReply || shownReply);
-    if (i === 0 && !failed && !outBlock && !heat && !userStop && !toolMiss) MeridianEngines.ask("knowledge", "outcome", { answer: { t: Date.now(), role: curRole, model: meshPick ? meshPick.m.name : seat.name, prompt: String(askText).slice(0, 4000), reply: trainReply, outcome: (/^Output of `/.test(askText) || meAuto ? null : "unknown") } }, { from: "chat" });
+    if (i === 0 && !failed && !outBlock && !heat && !userStop && !toolMiss) MeridianEngines.ask("knowledge", "outcome", { answer: { t: Date.now(), role: curRole, model: onMesh ? turnModel.name : seat.name, prompt: String(askText).slice(0, 4000), reply: trainReply, outcome: (/^Output of `/.test(askText) || meAuto ? null : "unknown") } }, { from: "chat" });
     /* Teacher in the background: a local answer to the owner's own question (runs judge commands, so not those) */
-    if (i === 0 && !failed && !outBlock && !heat && !userStop && !meAuto && !/^Output of `/.test(askText) && (meshPick || seat.mode === "local" || seat.id === "localqwen")) teacherBackground(curRole, String(askText).slice(0, 4000), trainReply);
+    if (i === 0 && !failed && !outBlock && !heat && !userStop && !meAuto && !/^Output of `/.test(askText) && (onMesh || seat.mode === "local" || seat.id === "localqwen")) teacherBackground(curRole, String(askText).slice(0, 4000), trainReply);
   }
   if (MeridianPage.need("chat.phonepage")) MeridianPage.need("chat.phonepage").guardStop();
   turnPayload = null; stopTurnTimer(); turnStart = 0;

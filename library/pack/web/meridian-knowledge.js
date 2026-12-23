@@ -134,6 +134,7 @@
               synced recipes, the lessons its owner kept, the dictionary, the Knowledge Tree's questions), work (how many whole programs this phone proved for such a request, with slot),
               proven { lang, error { text, signature }, slice, max, cards, lessons } (the fixes the Sandbox proved for this error: max for the
               text; cards and lessons whole, for the fix templates),
+              judged (how many earlier messages like this one, with the model and whether its answer held),
               examples (how many tasks this phone did and verified, 0 = none; slot = that model slot's first). Without a q only what is named here is looked up. }
      output { text (what the model gets, "" when nothing fits), note (the NO CARD line, for a question about work only),
               used (ids: exactly what is in the text), cards [{ id, title, status, version, source ("web", "nullcloud:…": its text once came from a page, so it may ask for nothing on its own), from: "proven" | "library" | "learned" | "note" | "skill" | "recipe" | "lesson" | "dictionary" | "tree" | "examples" | "career" }], task (it is about work),
@@ -243,7 +244,9 @@
         if (x && x.text) put(HEAD + x.text, "career", (x.hits || []).map(function (h) { return { id: h.id, title: h.title, status: h.trust }; }));
       } catch (e) { }
       var work = []; if (M && q && input.work > 0) try { x = M.episodes({ q: q.slice(0, 1500), slot: input.slot || "" }); work = (x && x.ok ? x.rows || [] : []).filter(function (r) { return r && r.reply && (r.trust === "VERIFIED" || Number(r.reward) >= 1); }).slice(0, input.work); } catch (e) { }
-      return { work: work, verdict: used.length || fx.fixes.length || fx.lessons.length || work.length ? "found" : "nothing", text: parts.join("\n\n"), note: !used.length && task ? (room === "tiny" ? f.text.slice(0, 300) : f.text) : "", used: used, cards: cards,
+      /* how earlier answers to messages like this one ended, and which model gave them (the router reads it: engine/answer) */
+      var judged = []; if (M && q && input.judged > 0) try { x = M.episodes({ q: q.slice(0, 1500), limit: input.judged }); judged = (x && x.ok ? x.rows || [] : []).filter(function (r) { return r && r.model && r.prompt && (Number(r.reward) === 1 || r.reward === 0); }).map(function (r) { return { text: String(r.prompt).slice(0, 600), model: r.model, pass: Number(r.reward) === 1 }; }); } catch (e) { }
+      return { judged: judged, work: work, verdict: used.length || fx.fixes.length || fx.lessons.length || work.length ? "found" : "nothing", text: parts.join("\n\n"), note: !used.length && task ? (room === "tiny" ? f.text.slice(0, 300) : f.text) : "", used: used, cards: cards,
         fixes: fx.fixes, lessons: fx.lessons, task: task,
         evidence: { cards: !v.hits ? "words" : v.hits.some(function (h) { return h.rerank !== undefined; }) ? "words, meaning and a second reading" : "words and meaning", why: v.why } };
       });

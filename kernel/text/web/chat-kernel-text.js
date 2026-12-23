@@ -28,3 +28,7 @@ function replyLang(text) {
   const hr = (t.match(HR_WORDS_RX) || []).length + (t.match(/(^|[^\p{L}])[iu](?=$|[^\p{L}'’])/gu) || []).length, en = (t.match(EN_WORDS_RX) || []).length;
   return hr > en && hr >= 2 ? "hr" : "en";
 }
+/* Croatian letters fold to their plain form first (č ć → c, š → s, ž → z, đ → d), so "računalo" and "racunalo" are one
+   word; before, the letter itself was dropped and split the word in two (engineering/core-audit-completion) */
+function fold(t) { var s = String(t || "").toLowerCase(); try { s = s.normalize("NFKD").replace(/[\u0300-\u036f]/g, ""); } catch (e) { } return s.replace(/đ/g, "d"); }
+function toks(t) { return fold(t).replace(/[^a-z0-9+#\- ]+/g, " ").split(/\s+/).filter(function (w) { return w.length > 2 && !STOP.has(w); }).map(function (w) { return w.length > 5 ? w.replace(/(ing|ies|es|s)$/, "") : w; }); }

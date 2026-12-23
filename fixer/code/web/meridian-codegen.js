@@ -115,7 +115,7 @@
   var writeActive = false;
   /* one request through Core's work service; resolves { ok, text, code, err, ms } */
   /* 3.0.00: the code adapter for this language (code-py, code-c ...); a language without one gets worker-shell's base */
-  function codeSlotOf(lang) { return (MeridianPage.need("adapters") && MeridianPage.need("adapters").codeSlot(lang)) || "worker-shell"; }
+  function codeSlotOf(lang) { return W.MeridianSlots.code(lang) || "worker-shell"; }
   /* 3.0.30: a model request names a job (docs/ports.json models: fix, helper, judge); Core's ModelGate picks the server.
      The answer is { ok, text, code, err, ms, route }; err "no-model: ..." = no server for this job now. */
   function jobCall(job, path, body, watch) {
@@ -139,8 +139,7 @@
     return function (u) { var m = String(u || "").match(/^https?:\/\/[^\/]+(\/.*)$/); return jobCall(job, m ? m[1] : "/lora-adapters", null).then(function (r) { return { ok: r.ok, text: r.text }; }); };
   }
   function withLora(base, slot, b, job) {
-    if (!MeridianPage.need("adapters")) return Promise.resolve(b);
-    return MeridianPage.need("adapters").lora(base, slot, jobGet(job || "fix")).then(function (l) { if (l) b.lora = l; return b; }, function () { return b; });
+    return MeridianEngines.ask("models", "adapter", { url: base, slot: slot, get: jobGet(job || "fix") }, { from: "code" }).then(function (a) { if (a.output && a.output.lora) b.lora = a.output.lora; return b; });
   }
   /* ask(messages, { via: "local"|"online", maxTokens, temperature, json }) -> { ok, text, err, tps, model }
      json (online, OpenAI-style providers): response_format json_object; a provider that refuses it (HTTP 4xx) is asked
@@ -1162,7 +1161,7 @@
       if (st) { try { st.end(!!(r && r.ok), (r && r.report && r.report.note) || (r && r.ok ? "Done: the checks passed." : "Not done.")); } catch (x) { } }
       /* 3.0.00: how the language's adapter did on this task (the Adapters page in Chat) */
       try { var lg = (r && r.report && r.report.lang) || (o && o.lang) || "", fl = r && r.report && r.report.failures || [];
-        if (MeridianPage.need("adapters") && lg) MeridianPage.need("adapters").outcome(codeSlotOf(lg), !!(r && r.ok), "parallel code", fl.length ? String(fl[fl.length - 1]) : ""); } catch (x) { }
+        if (lg) MeridianEngines.ask("models", "outcome", { slot: codeSlotOf(lg), pass: !!(r && r.ok), by: "parallel code", why: fl.length ? String(fl[fl.length - 1]) : "" }, { from: "code" }); } catch (x) { }
       return r;
     }, function (e) { writeActive = false; if (st) st.end(false, String(e && e.message || e)); throw e; });
   }

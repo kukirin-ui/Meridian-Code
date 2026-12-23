@@ -8,32 +8,27 @@ function defaultJobs(pb) { return pb <= 1 ? [1] : pb <= 2.5 ? [1, 2] : pb <= 6 ?
 function jobsOf(m) { return (m.jobs && m.jobs.length) ? m.jobs.map(Number) : defaultJobs(paramsOf(m)); }
 /* 2.4.5: which models are in the mesh. A conversation keeps its own choice (c.meshOn, saved when a box is ticked inside it);
    without one, each model's own "on" is the default for new chats. The level router reads only meshUsable(). */
-function meshChat() { return curChat(); }
-function modelOn(m) { const c = meshChat(), o = c && c.meshOn; return o && Object.prototype.hasOwnProperty.call(o, m.id) ? !!o[m.id] : !!m.on; }
-function meshUsable() { return meshModels().filter(function (m) { return modelOn(m) && !m.missing; }); }
-function meshRoute(text, hasImg, hasFiles, minLevel, skip) {
-  let on = meshUsable().filter(function (m) { return !(skip || []).includes(m.id); });
+/* the smallest model that is strong enough for need (engine.weigh); skip: did not start now; weak: gave way on messages like this one */
+function meshRoute(need, skip, weak) {
+  const on = meshUsable().filter(function (m) { return !(skip || []).includes(m.id); });
   if (!on.length) return null;
   if (X.mesh.lock) { const lk = on.find(function (m) { return m.id === X.mesh.lock; }); if (lk) return { m: lk, why: "locked", need: 0 }; }
   /* 3.0.32 the Master (moe.js): it answers while active; when it is off, the model on line 1 does */
   if (MeridianPage.need("catalog.moe")) { const ms = MeridianPage.need("catalog.moe").route(on); if (ms) return ms; }
-  const need = Math.min(4, Math.max(minLevel || 0, meshNeed(text, hasImg, hasFiles)));
-  const sorted = on.slice().sort(bySize);
-  const fit = sorted.filter(function (m) { return jobsOf(m).indexOf(need) >= 0; });
-  let pick = fit.find(function (m) { return m.id === X.mesh.loaded; })      /* already loaded and does this job: no reload, fastest */
-    || fit[0]
-    || sorted.find(function (m) { return Math.max.apply(null, jobsOf(m)) >= need; })
-    || sorted[sorted.length - 1];
-  return { m: pick, why: jobName(need) ? jobName(need).toLowerCase() : "level " + need, need: need };
+  const sorted = on.slice().sort(bySize), good = sorted.filter(function (m) { return !(weak || []).includes(m.name); }), of = good.length ? good : sorted.slice(-1);
+  const able = of.filter(function (m) { return Math.max.apply(null, jobsOf(m)) >= need; }), fit = able.filter(function (m) { return jobsOf(m).indexOf(need) >= 0; });
+  const pick = fit.find(function (m) { return m.id === X.mesh.loaded; })      /* already loaded and does this job: no reload, fastest */
+    || fit[0] || able[0] || of[of.length - 1], past = sorted.length > good.length ? ", past answers" : "";
+  return { m: pick, why: (jobName(need) ? jobName(need).toLowerCase() : "level " + need) + past, need: need };
 }
-function line2For(pick, text, hasImg, hasFiles) {
-  if (!pick || !pick.m || hasImg) return null;
+function line2For(pick, n, hasFiles, weak) {
+  if (!pick || !pick.m) return null;
   const l2 = roleModel("helper"); if (!l2 || l2.missing || l2.id === pick.m.id) return null;
   /* by size, not by number: the bigger of the two takes hard turns, the smaller one easy turns. Line 1 is Parallel's fixer
      and should be the primary answer model, so a smaller auxiliary model handles lightweight turns while the primary stays loaded */
-  const n = meshNeed(text, hasImg, hasFiles), p2 = paramsOf(l2), p1 = paramsOf(pick.m);
+  const p2 = paramsOf(l2), p1 = paramsOf(pick.m);
   if (p2 > p1) return n >= 3 ? l2 : null;
-  if (p2 < p1) return n <= 1 && !hasFiles ? l2 : null;
+  if (p2 < p1) return n <= 1 && !hasFiles && !(weak || []).includes(l2.name) ? l2 : null;
   return null;
 }
 function meshNext(cur, skip) {

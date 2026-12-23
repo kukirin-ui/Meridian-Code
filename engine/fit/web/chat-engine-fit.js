@@ -1,13 +1,10 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on).
-   The fit numbers are Core's. meshNeed stays here: Core does not decide it. */
+   The fit numbers are Core's. */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
 MeridianPage.provide("fit.store", function () { return fitStore; });
 
 function bySize(a, b) { return paramsOf(a) - paramsOf(b); }
 
-const CODE_RX = /```|\b(error|exception|traceback|stack ?trace|segfault|npm|pip|pkg|apt|gradle|kotlin|java|python|bash|shell|termux|adb|smali|apk|json|regex|sql|function|class|import|compile|build|bug|debug|script|code|kod|greška|greske|skript|naredb)/i;
-const REASON_RX = /\b(why|prove|calculate|solve|math|equation|logic|compare|analy[sz]|explain|plan|strategy|zašto|dokaži|izračunaj|riješi|matemati|jednadžb|logik|usporedi|analiz|objasni|strategij)|\d\s*[-+*\/^=]\s*\d/i;
-const HARD_RX = /\b(kernel|compile|cross.?compil|toolchain|bootloader|firmware|rom|architect|design (a|an|the)|prove|derive|optimi[sz]|refactor|algorithm|reverse.?engineer|exploit|security audit|strategy|business plan|step.by.step|in detail|detailed|thesis|essay|research|kompajl|izgradi|detaljno|korak po korak|arhitektur|strategij|optimiz)/i;
 /* ---------- Fit check: will this model run here, at this context? Estimated vs tested on this phone ---------- */
 const FIT_KEY = "m-fit-tested", CTXS = [2048, 4096, 8192];
 
@@ -22,15 +19,6 @@ function engineAsk(method, body) {
   } catch (e) { return null; }
 }
 
-function meshNeed(text, hasImg, hasFiles) {
-  const t = String(text || "").trim();
-  if (!t && hasImg) return 2;
-  if (GREET_RX.test(t)) return 1;
-  if (t.length > 1500) return 4;
-  if (HARD_RX.test(t) || hasFiles || CODE_RX.test(t) || REASON_RX.test(t) || t.length > 220) return 3;
-  if (t.split(/\s+/).length <= 3 && !/\?/.test(t)) return 1;
-  return 2;
-}
 /* one setting of a model's tune: kept, marked for the next load when the model is loaded now, saved; a new context
    restarts the model (ctxRestart). The model list (meshSet) and the thread sweep (bench-runner) both set it here. */
 function meshTuneSet(m, k, v) {

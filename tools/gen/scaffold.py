@@ -140,7 +140,8 @@ def new(a):
 def built(a):
     area, sid = a.station.split("/", 1); d = os.path.join(HERE, area, sid); f = os.path.join(d, "station.json")
     if not os.path.isfile(f): sys.exit(a.station + " is not a station")
-    if not os.path.isdir(os.path.join(d, "src", "test")): sys.exit(a.station + " has no tests: it is not built")
+    page = os.path.join(d, "test")
+    if not os.path.isdir(os.path.join(d, "src", "test")) and not (os.path.isdir(page) and any(n.endswith("test.js") for n in os.listdir(page))): sys.exit(a.station + " has no tests: it is not built")
     m = json.load(open(f)); m["state"] = "built"
     with open(f, "w") as w: w.write(json.dumps(m, indent=1, ensure_ascii=False) + "\n")
     if os.path.exists(os.path.join(d, "TASK.md")): os.remove(os.path.join(d, "TASK.md"))

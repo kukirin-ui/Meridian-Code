@@ -10,7 +10,7 @@ ok(a.run("speedLine({ tps: 18.04, net: 'offline' })") === '<div class="x-speed">
 ok(a.run("speedLine({ tps: 18.46, net: 'offline' })").indexOf("18.5 t/s") >= 0, "one decimal");
 ok(a.run("speedLine({ net: 'online' })") === '<div class="x-speed">online</div>', "a cloud model's answer: only online, no speed it did not measure");
 ok(a.run("speedLine({})") === "" && a.run("speedLine({ role: 'assistant', content: 'x' })") === "", "an older answer without either shows nothing");
-const t = fs.readFileSync(path.join(__dirname, "..", "..", "..", "agent", "turn", "web", "chat-agent-turn.js"), "utf8");
+const t = ["agent/turn/web/chat-agent-turn.js", "engine/answer/web/chat-engine-answer.js"].map((f) => fs.readFileSync(path.join(__dirname, "../../..", f), "utf8")).join("\n");
 ok(/const tps = Number\(\(j\.timings \|\| \{\}\)\.predicted_per_second\) \|\| 0;/.test(t) && /lm\.net = window\.__turnLocal \? "offline" : "online"; if \(window\.__turnLocal && lres && Number\(lres\.tps\) > 0\) lm\.tps =/.test(t),
   "the speed is llama-server's own timings.predicted_per_second, kept only for the phone's own answers");
 a.run("MeridianPage.stub('chat.portwin', { modelOf: function () { return { name: 'Qwen' }; }, state: function () { return { k: window.__up ? 'up' : 'down' }; } }); window.MeridianNetState = function () { return { online: window.__net }; }; window.__net = true; window.__up = true;");
