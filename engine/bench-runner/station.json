@@ -19,7 +19,6 @@
   "front/chat-kit",
   "hardware/cpu-clusters",
   "hardware/platform",
-  "hardware/system",
   "kernel/page",
   "media/score-card",
   "phone/termux-jobs"

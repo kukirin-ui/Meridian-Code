@@ -10,10 +10,8 @@
   "bus/ports"
  ],
  "web_after": [
-  "cloud/platforms",
   "front/chat-kit",
-  "kernel/page",
-  "kernel/text"
+  "kernel/page"
  ],
  "runs": "on-demand",
  "every_min": 0,

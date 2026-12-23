@@ -17,9 +17,7 @@
  "web_after": [
   "stop-port",
   "front/chat-kit",
-  "kernel/page",
-  "lang/translate",
-  "library/tree-link"
+  "kernel/page"
  ],
  "runs": "on-demand",
  "every_min": 0,

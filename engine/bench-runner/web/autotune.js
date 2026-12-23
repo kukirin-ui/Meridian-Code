@@ -280,7 +280,7 @@ MeridianPage.provide("bench.autotune", function () { return window.MeridianAutoT
   function job(sc, polls, live, cmd) {
     var w = (typeof wakeWrite === "function" ? wakeWrite() : "") + sc;
     /* 3.0.32 a test runs detached so the live window can read it while it runs; its command line shows in the window's terminal */
-    return live && MeridianPage.need("chat.live") ? MeridianPage.need("chat.live").run(w, { max: Math.round((polls || 1200) / 2), cmd: cmd }) : MeridianEngines.script(w, (polls || 1200) / 2, { from: "models" });
+    return live && MeridianPage.need("chat.live") ? MeridianPage.need("chat.live").run(w, { max: Math.round((polls || 1200) / 2), cmd: cmd }) : MeridianEngines.script(w, (polls || 1200) / 2, { from: "models", run: "autotune" });
   }
   function sideOf(s) { return s.backend === "cpu" ? "CPU" : s.backend === "hybrid" ? "CPU+GPU" : "GPU"; }
   function stopped(repaint) { if (!ST.stop) return false; ST.run = false; ST.cur = -1; say("Stopped. Nothing was changed by this run.", repaint); return true; }
@@ -304,7 +304,7 @@ MeridianPage.provide("bench.autotune", function () { return window.MeridianAutoT
   }
   function stop(repaint) {
     if (!ST.run) return;
-    ST.stop = true; try { if (typeof jobGiveUp === "function") jobGiveUp(); } catch (x) { }
+    ST.stop = true; MeridianEngines.stop("autotune"); if (ST.live && MeridianPage.need("chat.live")) MeridianPage.need("chat.live").stop();
     setTimeout(function () { MeridianEngines.script("pkill -x llama-bench; " + killPort("all") + "echo OK", 10, { from: "models" }); }, 600);
     say("Stopping…", repaint);
   }

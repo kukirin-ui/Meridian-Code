@@ -11,7 +11,6 @@
    model that has no flash attention setting of its own starts with it off, and its KV cache stays f16 (a quantized V cache
    needs flash attention; a quantized K alone was 3 to 6 times slower there). GPU layers, threads and cores are the
    owner's own and are never set from here. Any phone's GPU name: the speed test's vulkaninfo, else the WebView's WebGL. */
-let GPU_NAME = null;
 
 function gb(kbv) { return (kbv / 1048576).toFixed(1) + " GB"; }
 function phoneFacts(r) {
@@ -24,16 +23,4 @@ function phoneFacts(r) {
   if (r.battC != null) lines.push("Battery temperature: " + r.battC + " °C.");
   lines.push("Local model: " + (r.model ? r.modelFile + (r.loaded ? " (loaded" + (r.loadedDesc ? ", " + r.loadedDesc : "") + ")" : " (selected, not loaded yet)") + ", " + r.threads + " threads, context " + r.ctx : "none selected") + ".");
   return "Live readings from this phone (measured just now by Meridian Chat, use these numbers and do not guess others):\n" + lines.join("\n");
-}
-function gpuName() {
-  if (GPU_NAME) return GPU_NAME;
-  try { GPU_NAME = localStorage.getItem("m-gpu") || ""; } catch (e) { GPU_NAME = ""; }
-  if (!GPU_NAME) {
-    try {
-      const c = document.createElement("canvas"), g = c.getContext("webgl");
-      if (g) { const x = g.getExtension("WEBGL_debug_renderer_info"); GPU_NAME = String((x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)) || ""); const l = g.getExtension("WEBGL_lose_context"); if (l) l.loseContext(); }
-    } catch (e) { }
-    try { if (GPU_NAME) localStorage.setItem("m-gpu", GPU_NAME); } catch (e) { }
-  }
-  return GPU_NAME || "";
 }

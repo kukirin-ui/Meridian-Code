@@ -109,6 +109,7 @@
   "meridian-diagram.js": "media/diagram/web/meridian-diagram.js",
   "meridian-mermaid.js": "media/diagram/web/meridian-mermaid.js",
   "meridian-router.js": "engine/router/web/meridian-router.js",
+  "meridian-cardrouter.js": "library/search/web/meridian-cardrouter.js",
   "meridian-sandbox-run.js": "fixer/sandbox/web/meridian-sandbox-run.js",
   "meridian-schema-runtime.js": "kernel/json/web/meridian-schema-runtime.js",
   "meridian-stop-apps.js": "hardware/task-killer/web/meridian-stop-apps.js",

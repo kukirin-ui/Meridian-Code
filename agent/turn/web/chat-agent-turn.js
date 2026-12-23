@@ -199,13 +199,9 @@ function seatsForTurn(){
 }
 
 /* ---------- prompt building: instructions, project, memory, skills, attachments ---------- */
-function agentLine(size) {
-  const K = window.MeridianKnowledge;
-  try { if (K && K.agent) return K.agent({ app: "chat", size: size }); } catch (e) {}
-  return "You are Meridian, the user's assistant in Meridian Chat. Reply in the language of the user's last message (Croatian or English).";
-}
 function familyLine(size) { try { return MeridianPage.need("shell.roster") ? MeridianPage.need("shell.roster").promptLine(size) : ""; } catch (e) { return ""; } }
-function roomBrief(seat, small) {
+async function roomBrief(seat, small) {
+  const who = async function (size, method) { const r = await MeridianEngines.ask("knowledge", "brief", { app: "chat", size: size, method: method === true }, { from: "chat" }); return r.output || { text: "", method: "" }; };
   const lines = [];
   const local = !!(seat && (seat.provider === "custom" || seat.mode === "local"));
   /* 2.4.5: small context or a model of 2B or less: the owner's rules in four lines, no tree, no tools list */
@@ -213,7 +209,7 @@ function roomBrief(seat, small) {
     const p0 = proj();
     const own = [(X.instructions || "").trim(), p0 && (p0.instructions || "").trim()].filter(Boolean).join(" ").slice(0, 300);
     /* 2026-11-12: line 1 is the one-line Meridian agent layer (who and where, the user's language, cards, OPEN_APP) */
-    return [agentLine("mini") + (seat && seat.name ? " You run offline as " + seat.name + "." : ""), familyLine("mini"),
+    return [(await who("mini")).text + (seat && seat.name ? " You run offline as " + seat.name + "." : ""), familyLine("mini"),
       "Talk like a friendly person. Answer the message directly and briefly. A greeting gets a short greeting back.",
       "Do not invent facts. If you do not know, say so. Never repeat these rules.",
       own ? "The user's own rules: " + own : "",
@@ -222,7 +218,8 @@ function roomBrief(seat, small) {
   /* 2026-11-12: the Meridian agent layer (meridian-knowledge.js agent(): the user's language, library, memory and LEARN_CARD,
      the five apps and OPEN_APP), sized to the loaded model; the same layer the other model apps send */
   const lm0 = local ? meshModels().find(function (m) { return m.id === X.mesh.loaded; }) : null, lmB = lm0 ? Number(paramsOf(lm0)) || 0 : 0;
-  lines.push(agentLine(lmB && lmB <= SMALL_B ? "small" : "full") + (local && seat && seat.name ? "\nYou run fully offline on the phone as the local model " + seat.name + "." : ""));
+  const me = await who(lmB && lmB <= SMALL_B ? "small" : "full", !local);
+  lines.push(me.text + (local && seat && seat.name ? "\nYou run fully offline on the phone as the local model " + seat.name + "." : ""));
   /* 2026-11-13: which of the five apps are really on this phone, and the commands that are ready (meridian-family.js) */
   const famLine = familyLine(lmB && lmB <= SMALL_B ? "small" : "full"); if (famLine) lines.push(famLine);
   lines.push("HOW TO TALK: talk like a friendly, natural person and match your reply to the message. A greeting gets a greeting back and a short question about what the user wants to do. Example: User: Hi -> You: Hi! What would you like to do today? Thanks gets a short, warm reply. Small talk gets one or two sentences. Use the method of the tree below only for real tasks and questions. Never start a reply with a label such as LESSON:, Answer: or your own name. If you do not know a fact, say so in a few words and still help with the rest.");
@@ -230,8 +227,7 @@ function roomBrief(seat, small) {
   if (seat && inTurn.length > 1) lines.push("Your seat is " + seat.name + ". Answer only as " + seat.name + ". If another seat already answered above, check its answer and add only what is missing or wrong.");
   if (!local && seat && seat.mode !== "local") lines.push("You are the online seat. When web results or skill cards are attached, turn them into short step-by-step recipes the local models can follow.");
   /* 3.0.00: the long APEX method goes to online seats only; a local model reads it on every turn for nothing */
-  const apex = local ? "" : window.APEX_PROMPT;
-  if (apex) lines.push(apex);
+  if (me.method) lines.push(me.method);
   lines.push("TREE PROTOCOL. Read: decide which branch of the One Knowledge Tree the task belongs to (for example 5.4 Edge AI, 7.4 Languages). Use: when skill cards or lessons from the shared library are attached, name the card ID, follow its method step by step and check the result against its proof line; a dictionary entry, when attached, is the source for word meanings. Save: only when the message asks for a lesson, end your answer with one line in this form: LESSON [branch]: the reusable rule in one sentence. Example: LESSON [5.4]: a q8_0 KV cache needs flash attention on.");
   lines.push("Tools: when tools are offered, use them (calculate for arithmetic, fetch_url only for links you were given, remember_fact and recall_memories for the user's facts, update_plan for multi-step work).");
   lines.push(X.me
@@ -286,6 +282,7 @@ async function formatSmallRole(text, reply) {
   if (/<tool_call>|LEARN_CARD|OPEN_APP|NEED_WEB:/i.test(raw)) return null;
   return raw;
 }
+let webOnce = false;   /* the owner's "search with the next message" (front/chat) */
 async function gatherContext(text, modelB, hasAtt, tiny, local) {
   const parts = []; const used = []; let sources = []; const recipes = [];
   /* 3.0.00: the Intelligence Router (cognitive.js) reads the message first, with no model: what kind of message it is decides
@@ -301,43 +298,32 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
     const ctext = "Calculator (exact, worked out by Meridian, use this result): " + calc.expr + " = " + calc.value;
     if ((String(text).match(/\p{L}{3,}/gu) || []).length <= 4) return { text: ctext, used: ["calculator"], sources: [], recipes: [], web: false, noCard: false, small: false, query: "", engine: "", route: route, mind: [], examples: [] };
   }
-  /* research goes to the web only when the router is fairly sure (0.5) or the message asks for the web in words */
-  if (route && route.plan.web === true && route.conf >= 0.5 && X.web !== "off" && webMayLeave(local, text)) webOnce = true;
-  /* 2.4.3: your recipe library first (proven > inbox > APEX method), sized to the model */
-  let kHit = false, kNo = "", cards = 0;
   /* tiny (2.4.5): a small context or a model of 2B or less gets one short card, no skill cards or recipes; 3.0.00: a model of
      8B or less is small (one card of at most 1800 characters) */
-  const smallM = tiny || (Number(modelB) > 0 && Number(modelB) <= SMALL_B);
-  /* the library, the learned cards with it: the Knowledge engine searches and sizes them (knowledge.find); no text = no card */
-  let fromUntrusted = false, fromFetchCard = false;
-  const known = await MeridianEngines.ask("knowledge", "find", { q: text, modelB: modelB, room: tiny ? "tiny" : smallM ? "small" : "full", app: "chat" }, { from: "chat" });
-  if (known.output) {
-    if (known.output.text) parts.push(known.output.text);
-    known.used.forEach(function (id) { used.push(id); });
-    kHit = known.output.cards.some(function (c) { return c.from === "library"; }); kNo = known.output.note;
-    cards += known.output.cards.filter(function (c) { return c.status === "proven" || c.status === "inbox" || c.from === "learned"; }).length;
-    const ownLearned = {};
-    try { if (window.MeridianLearn && typeof MeridianLearn.all === "function") (MeridianLearn.all() || []).forEach(function (c) { if (c && c.id) ownLearned[c.id] = c; }); } catch (e) {}
-    known.output.cards.forEach(function (c) {
-      if (!c) return;
-      const src = String(c.from || "");
-      const lc = ownLearned[c.id];
-      const lsrc = lc ? String(lc.from || "") : "";
-      if (src === "web" || /^nullcloud/i.test(src) || lsrc === "web" || /^nullcloud/i.test(lsrc)) {
-        fromUntrusted = true; fromFetchCard = true;
-      }
-    });
-  }
+  const smallM = tiny || (Number(modelB) > 0 && Number(modelB) <= SMALL_B), plan = route ? route.plan : null;
+  /* everything the library has for this message, in one ask: the Knowledge engine searches, orders by trust and fits it to the
+     model. An error also brings the fixes the Sandbox proved for that very error. */
+  const know = await MeridianEngines.ask("knowledge", "find", { q: text, modelB: modelB, room: tiny ? "tiny" : smallM ? "small" : "full", app: "chat", guide: true, own: true,
+    notes: plan ? plan.mind : 0, docs: !!(plan && plan.docs), examples: tiny || smallM ? 1 : 2, slot: curRole, proven: route && (route.intent === "diagnose" || route.intent === "code") ? { error: { text: text }, max: tiny ? 1 : 2 } : undefined }, { from: "chat" });
+  const K = know.output || { text: "", note: "", cards: [], task: false }, of = function (f) { return K.cards.filter(function (c) { return f.indexOf(c.from) >= 0; }); };
+  if (K.text) parts.push(K.text);
+  of(["proven", "library", "learned", "skill", "dictionary", "lesson", "tree"]).forEach(function (c) { used.push(c.id); });
+  of(["recipe"]).forEach(function (c) { recipes.push(c.id); });
+  const mind = of(["note"]).map(function (c) { return { id: c.id, title: c.title, trust: c.status }; }), examples = of(["examples"]).map(function (c) { return c.id; });
+  const fromPage = K.cards.some(function (c) { return /^(web|nullcloud)/i.test(c.source); });   /* a text that once came from a page starts nothing by itself */
+  /* a card = something that answers: proven or inbox, learned, a note of Core's or work that was verified here. Skill cards and
+     method cards are guidance only: they go to the model, but the search still runs */
+  const cards = K.cards.filter(function (c) { return c.status === "proven" || c.status === "inbox" || ["learned", "note", "examples", "recipe", "dictionary"].indexOf(c.from) >= 0; }).length;
   /* 3.0.10: Aurora, what this phone says now about the question (setup, Health, the phone, running tasks, the screen);
      read-only and current, so the model answers from facts, not guesses. Shown under the answer as "Aurora checked". */
   let aurora = [];
-  try { const AU = window.MeridianAurora; if (AU && AU.facts && !smallTalk(text)) { const af = AU.facts(text); if (af.lines.length) { parts.push("What Aurora sees on this phone now (true now, read-only; use it, do not contradict it):\n" + af.lines.map(function (l) { return "- " + l; }).join("\n")); aurora = af.lines.map(function (l, k) { return { what: af.what[k], text: l }; }); } } } catch (e) {}
+  try { const AU = window.MeridianAurora; if (AU && AU.facts) { const af = AU.facts(text); if (af.lines.length) { parts.push("What Aurora sees on this phone now (true now, read-only; use it, do not contradict it):\n" + af.lines.map(function (l) { return "- " + l; }).join("\n")); aurora = af.lines.map(function (l, k) { return { what: af.what[k], text: l }; }); } } } catch (e) {}
   /* her recent turns, the same size she keeps (last 12, each as it was said). Live when she is on this page, else the copy she put in Core. */
   try {
     let talked = [];
     const AU2 = window.MeridianAurora;
-    if (AU2 && AU2.talk && !smallTalk(text)) talked = AU2.talk() || [];
-    if (!talked.length && window.MeridianData && MeridianData.get && !smallTalk(text)) {
+    if (AU2 && AU2.talk) talked = AU2.talk() || [];
+    if (!talked.length && window.MeridianData && MeridianData.get) {
       const saved = JSON.parse(MeridianData.get("aurora", "talk") || "null");
       if (saved && saved.turns) talked = saved.turns;
     }
@@ -347,83 +333,25 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
       parts.push("Recent talk with Aurora, the Meridian Intelligence assistant (the other side, the last turns as they were said, not a one-line summary; use it when this message continues that talk, and do not repeat it):\n" + block);
     }
   } catch (e) {}
-  /* 2026-11-17: skill cards and shared-library recipes go through the ICM router (meridian-router.js, kind "chat"): only
-     cards above its relevance bar are attached, and nothing for small talk (a small model made an answer up from loosely
-     related recipe cards). Without the router file, the older pick below still works. */
-  const RT = window.MeridianRouter;
-  if (RT && RT.route) {
-    if (!tiny && !(smallM && kHit) && !smallTalk(text)) {
-      try {
-        const rt = await RT.route(text, { kind: "chat", pool: LIB.items, filter: function (id) { return X.skills[cardBranch(id)] !== false; }, budgetTokens: smallM ? 900 : 2400 });
-        if (rt && !rt.empty) {
-          parts.push(rt.text);
-          rt.recipes.forEach(function (r) { recipes.push(r.id); });
-          rt.skills.forEach(function (c) { used.push(c.id); });
-        }
-      } catch (e) {}
-    }
-  } else {
-    if (!tiny && !(smallM && kHit)) pickRecipes(text, 1).forEach(function (r) {
-      parts.push("Recipe from the shared library (" + r.id + ", made from the skill card; follow it):\n\n" + String(r.body).slice(0, 3600));
-      recipes.push(r.id);
-    });
-    const sk = (tiny || (smallM && kHit)) ? [] : pickSkills(text, recipes.length ? 1 : 2).filter(function (id) { return recipes.indexOf(id) < 0; });
-    if (sk.length) {
-      parts.push("Skill cards for this message (follow them):\n\n" + sk.map(function (id) { return window.SKILL_CARDS[id].body.slice(0, 2600); }).join("\n\n---\n\n"));
-      sk.forEach(function (id) { used.push(id); });
-    }
-    /* the Knowledge Tree's questions and answers for this message: up to 3 (2 for a small model), within 1500 characters (800) */
-    if (!tiny) {
-      try {
-        if (await ensureKT()) {
-          const tq = treeQAText(pickTreeQA(text, smallM ? 2 : 3, sk, parts.join("\n")), smallM ? 800 : 1500);
-          if (tq) { parts.push("Knowledge Tree answers for this message (each shows its parent card and its trust; use only if it fits):\n" + tq); used.push("kt-qa"); }
-        }
-      } catch (e) {}
-    }
-  }
-  const kp = tiny ? [] : pickKept(text, used);
-  if (kp.length) parts.push("Lessons from the shared library (kept by the user; follow them):\n" + kp.map(function (k) { return "- [" + k.br + "] " + k.text; }).join("\n"));
-  const dw = dictWord(text);
-  if (dw && X.dict) { try { const d = await dictLookup(dw); if (d) { parts.push(dictText(d)); used.push("dictionary"); } } catch (e) {} }
-  /* a phone problem: the Meridian Doctor skill (recipe ids Parallel can run; the reply gets a Run in Parallel button) */
-  if (window.MeridianDoctor && MeridianDoctor.isProblem(text)) { parts.push(MeridianDoctor.skill()); used.push("doctor"); }
-  /* 3.0.00: Core's knowledge (the mirror's cards, Core's documents when the route needs them), each with its trust label */
-  let mind = [];
-  if (CM && route) {
-    try { const mc = CM.context(text, route, tiny ? 600 : smallM ? 1200 : 3000, parts.join("\n")); if (mc.text) { parts.push(mc.text); mind = mc.used; cards += mc.used.length; } } catch (e) {}
-  }
-  /* 3.0.00 worked examples: the most similar work any app ran on this phone and verified (Core's episodes), for this turn's
-     adapter slot first. Every model, local or online, learns from what passed here before; a verified example is knowledge,
-     so it counts like a card (no web search needed for it). */
-  let examples = [];
-  const MM = window.MeridianMind;
-  if (MM && typeof MM.examples === "function" && !smallTalk(text)) {
-    try { const ex = MM.examples(text, { slot: curRole, n: tiny || smallM ? 1 : 2, chars: tiny ? 700 : smallM ? 1500 : 3000 }); if (ex.text) { parts.push(ex.text); examples = ex.used; cards += ex.used.length; } } catch (e) {}
-  }
-  /* no card = no pack card (proven or inbox), shared-library recipe or learned card. Skill cards and APEX method cards are
-     guidance only: they still go to the model, but the search runs. Then a task or a real question goes to the web
-     (not small talk, not a message with attachments, and not when the dictionary already answered) */
-  const noCard = !cards && !recipes.length;
-  /* 3.0.00: a local model does not search for every question it has no card for (it read pages for minutes); online seats do */
-  const autoWeb = !local && noCard && X.web !== "off" && !hasAtt && used.indexOf("dictionary") < 0 && webAsk(text);
-  let web = false, query = "", engine = "";
-  if (!userStop && (webWanted(text) || autoWeb) && webMayLeave(local, text) && vpnOk()) {
-    webBusy = true; paint(); await new Promise(function (r) { setTimeout(r, 40); });
-    if (!userStop) {
-      const q = webKeywords(text);
-      /* a local model gets the results' snippets only (no page reads) */
-      const wb = await webBlock(q, noCard, tiny || !!local);
-      if (wb.text) { parts.push(wb.text); sources = wb.sources; web = true; query = q; engine = wb.engine; }
-      else if (!userStop) toast("Web search: " + String(wb.err).slice(0, 80));
-    }
+  /* a phone problem: the Doctor's recipes Parallel can run (the reply gets a Run in Parallel button) */
+  const doc = await MeridianEngines.ask("repair", "doctor", { text: text }, { from: "chat" });
+  if (doc.verdict === "problem") { parts.push(doc.output.recipes); used.push("doctor"); }
+  /* the web, when the message asks for it or no card covers a real question; the Research engine keeps the owner's switches */
+  const noCard = !cards; let web = false, query = "", engine = "";
+  const wq = { text: text, local: !!local, noCard: noCard, quiet: !!hasAtt, task: K.task, plan: !!(plan && plan.web === true && route.conf >= 0.5), once: webOnce };
+  if (!userStop && (await MeridianEngines.ask("research", "web", Object.assign({ decide: true }, wq), { from: "chat" })).verdict === "wanted") {
+    webBusy = true; paint();
+    /* a local model gets the results' snippets only (no page reads) */
+    const r = await MeridianEngines.ask("research", "web", Object.assign({ brief: tiny || !!local }, wq), { from: "chat", run: "chat-web" }), w = r.output;
+    if (w && w.text) { parts.push(w.text); sources = w.sources; web = true; query = w.q; engine = w.engine; }
+    else if (!userStop) toast("Web search: " + String(w && w.why || r.why || "nothing found").slice(0, 80));
     webBusy = false; webOnce = false;
   }
   /* no card and no web results: the model is told NO CARD (discovery only) */
-  if (kNo && noCard && !web) parts.unshift(kNo);
+  if (K.note && noCard && !web) parts.unshift(K.note);
   if (calc) { parts.unshift("Calculator (exact, worked out by Meridian, use this result): " + calc.expr + " = " + calc.value); used.push("calculator"); }
   if (roleClass) parts.push("Optional helper-seat classification (advisory only; deterministic routing above is authoritative): " + JSON.stringify(roleClass));
-  return { text: parts.join("\n\n"), used: used, sources: sources, recipes: recipes, web: web, untrusted: !!(web || fromUntrusted), fromFetch: !!(web || fromFetchCard), noCard: noCard, query: query, engine: engine, route: route, mind: mind, examples: examples, aurora: aurora };
+  return { text: parts.join("\n\n"), used: used, sources: sources, recipes: recipes, web: web, untrusted: web || fromPage, fromFetch: web || fromPage, noCard: noCard, query: query, engine: engine, route: route, mind: mind, examples: examples, aurora: aurora };
 }
 
 /* 3.0.00 the calculator's result against the answer: the value written the usual ways (36, 36.0, 1,234.5 / 1.234,5,
@@ -475,7 +403,7 @@ function routePick(i) {
     saveChats(chats); paint(); toast("Chat will remember: " + ChatMind.LABEL[k]);
   }; });
 }
-function startTurn(history, seat) {
+async function startTurn(history, seat) {
   turnSteps = []; turnStart = Date.now(); stopTurnTimer(); turnTimer = window.MeridianClock.every(1, tickTimer, { name: "agent.turn" });   /* the answer's clock: only while on screen */
   let who = seat || activeSeat();
   if (who && (who.id === "localqwen" || who.mode === "local")) who = Object.assign({}, who, { mode: "online", provider: "custom", model: who.model || "local" });   /* local = the Termux mesh */
@@ -492,8 +420,8 @@ function startTurn(history, seat) {
     if (m.role === "assistant" && m.seat && who && m.seat !== who.name) messages.push({ role: "user", content: "[Earlier answer from the " + m.seat + " seat, for you to check]\n" + body });
     else messages.push({ role: m.role, content: body });
   });
-  const brief = roomBrief(who, small);
-  lastBrief = brief + (small ? "\n" + roomBrief(who, false) : "");   /* echo check: the rules sent and the long ones */
+  const brief = await roomBrief(who, small);
+  lastBrief = brief + (small ? "\n" + await roomBrief(who, false) : "");   /* echo check: the rules sent and the long ones */
   /* 2.4.5: the rules are a real system message. A model whose chat template refuses a second system message
      (the native agent sends its own first) gets them at the top of the first user message instead, with no label. */
   const inUser = !!(isLocalSeat && lm && lm.sysInUser);
@@ -1020,13 +948,13 @@ async function sendMessage() {
   /* 3.0.00 Core · Translator: a local model speaks English. With the Translator on and its pack on the phone, a Croatian
      message goes to the model in English and the answer comes back in Croatian; the original stays one tap away. If the
      translation fails, the model gets the message as written. */
-  let langFrom = "", askText = text;
-  if (meshPick && !shownLabel && text && window.MeridianLang && MeridianLang.ready()) {
+  let langFrom = "", askText = text; const tr = function (q) { return MeridianEngines.ask("knowledge", "translate", q, { from: "chat", run: "chat-translate" }); };
+  if (meshPick && !shownLabel && text) {
     live = { id: "", text: "", status: "Translating for the model…", seat: meshPick.m.name }; paint();
-    const fm = await MeridianLang.forModel(text);
+    const fm = await tr({ text: text, to: "model" });
     if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
     const um = c.messages[c.messages.length - 1];
-    if (fm.ok && fm.from && fm.from !== "en" && um && um.role === "user") { um.en = fm.text; langFrom = fm.from; askText = fm.text; }
+    if (fm.verdict === "done" && um && um.role === "user") { um.en = askText = fm.output.text; langFrom = fm.output.from; }
   }
   let ctx = { text: "", used: [], sources: [] };
   if (!shownLabel) { try { ctx = await gatherContext(askText, meshPick && meshPick.m ? paramsOf(meshPick.m) : 0, att.length > 0, !!(meshPick && smallModel(meshPick.m)), !!meshPick); } catch (e) {} }
@@ -1042,7 +970,7 @@ async function sendMessage() {
     turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + (rl === "hr" ? "[Reply in Croatian: the user wrote in Croatian.]" : "[Reply in English: the user wrote in English.]");
   }
   /* 2.4.5: without web results the first model may ask for one search with a NEED_WEB line */
-  let needOk = !shownLabel && !ctx.web && X.web !== "off" && !smallTalk(text) && webMayLeave(!!meshPick, text) && vpnOk();
+  let needOk = !shownLabel && !ctx.web && !smallTalk(text) && /^(wanted|allowed)$/.test((await MeridianEngines.ask("research", "web", { text: text, local: !!meshPick, decide: true }, { from: "chat" })).verdict);
   if (needOk) turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + NEED_HINT;
   const escHint = "[If this needs knowledge or reasoning you do not have, reply with only the word ESCALATE.]";
   if (meshPick && meshTune().auto && !X.mesh.lock && meshNext(meshPick.m) && !ctx.small) turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + escHint;
@@ -1155,7 +1083,7 @@ async function sendMessage() {
         live = { id: "", text: "", status: "Searching the web: " + q, seat: seat.name }; webBusy = true; paint();
         await new Promise(function (r) { setTimeout(r, 40); });
         if (!halt()) {
-          const wb = await webBlock(q, !!ctx.noCard);
+          const wr = await MeridianEngines.ask("research", "web", { q: q, noCard: !!ctx.noCard }, { from: "chat", run: "chat-web" }), wb = wr.output || { text: "", engine: "", why: wr.why };
           webBusy = false;
           if (halt()) { /* stopped while the search ran */ }
           else if (wb.text) {
@@ -1163,7 +1091,7 @@ async function sendMessage() {
             ctx.sources = wb.sources; ctx.web = true; ctx.untrusted = true; ctx.fromFetch = true; ctx.query = q; ctx.engine = wb.engine;
             reply = await ask(seat);
             halt();
-          } else reply = String(reply).replace(NEED_ALL, "").trim() || ("Web search found nothing for \"" + q + "\" (" + wb.engine + ": " + String(wb.err).slice(0, 80) + ").");
+          } else reply = String(reply).replace(NEED_ALL, "").trim() || ("Web search found nothing for \"" + q + "\" (" + wb.engine + ": " + String(wb.why).slice(0, 80) + ").");
         } else webBusy = false;
       }
     }
@@ -1269,34 +1197,32 @@ async function sendMessage() {
     const outBlock = contentBlocked(reply); if (outBlock) reply = outBlock;
     reply = String(reply).replace(new RegExp("^\\s*(" + (cfg.seats || []).map(function (x) { return String(x.name).replace(/[^\w ]/g, ""); }).filter(Boolean).join("|") + "):\\s*(?=\\S)"), "");
     if (/No local model yet/i.test(reply)) reply = seat.name + ": no local model yet. Open the menu → Local models and add one.";
-    const lessonFree = String(reply).replace(LESSON_RE, "").replace(/\n{3,}/g, "\n\n").replace(/^\n+|\s+$/g, "");
-    let shownReply = lessonFree || String(reply).replace(/^[^\S\n]*(?:[-*][^\S\n]*)?\**LESSON\b[^:\n]{0,24}:\s*/gmi, "").trim();
-    /* 2026-11-12: LEARN_CARD → a learned card (ICM, never proven), OPEN_APP → an Open button under the answer (a tap opens it) */
-    const lr = outBlock ? null : learnFromReply(shownReply, ctx, seat.name);
-    if (lr && ((lr.open && lr.open.length) || (lr.saved && lr.saved.length))) shownReply = lr.clean || shownReply;
+    /* what the reply asks to keep (LESSON lines, a LEARN_CARD, OPEN_APP) is taken out of it and kept by the Knowledge engine */
+    const kept = (await MeridianEngines.ask("knowledge", "reply", { reply: reply, question: text, model: seat.name, used: (ctx.recipes || []).concat(ctx.used || []).filter(function (x) { return x !== "dictionary"; }),
+      read: (ctx.sources || []).filter(function (x) { return x && x.read; }).map(function (x) { return x.u; }), cards: !outBlock, lessons: i === 0 && !failed && !userStop && !heat && !toolMiss }, { from: "chat" })).output || { clean: String(reply), open: [], saved: [] };
+    let shownReply = kept.clean;
     /* 2026-11-13: RUN_COMMAND: <app>: <command> from the model → a Run button (the person taps and confirms); missing apps said plainly */
     let runCmds = [];
     if (!outBlock && MeridianPage.need("shell.roster")) { try { const pr = MeridianPage.need("shell.roster").proposals(shownReply); runCmds = pr.cmds; if (pr.cmds.length || pr.refused.length) shownReply = (pr.clean || shownReply) + (pr.refused.length ? "\n\n_" + "Not offered" + ": " + pr.refused.join("; ") + "._" : ""); } catch (e) {} }
     let enReply = null;
-    if (langFrom && i === 0 && !failed && !outBlock && window.MeridianLang) {
+    if (langFrom && i === 0 && !failed && !outBlock) {
       live = { id: "", text: "", status: "Translating the answer…", seat: seat.name }; paint();
-      const fo = await MeridianLang.forOwner(shownReply, langFrom);
+      const fo = await tr({ text: shownReply, to: "owner", lang: langFrom });
       if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
       live = null;
-      if (fo.ok) { enReply = shownReply; shownReply = fo.text; }
+      if (fo.verdict === "done") { enReply = shownReply; shownReply = fo.output.text; }
     }
     const trainReply = String(enReply || shownReply).slice(0, 6000);   /* the answer as the model wrote it, before the mesh note */
     if (meshPick && i === 0 && notes.length && !failed && !heat) shownReply = "_" + notes.join("; ") + "; " + meshPick.m.name + " answered._\n\n" + shownReply;
-    const aMsg = { role: "assistant", content: shownReply, cmds: runCmds, open: lr ? lr.open.map(function (f) { return f.id; }) : [], learned: lr ? lr.saved.map(function (r) { return r.card.id; }) : [], ts: Date.now(), seat: seat.name, mesh: (meshPick && i === 0) ? "Mesh · " + meshPick.why : "", skills: i === 0 ? ctx.used : [], web: i === 0 ? ctx.sources : [], recipes: i === 0 ? (ctx.recipes || []) : [], route: i === 0 ? (ctx.route || null) : null, mind: i === 0 ? (ctx.mind || []) : [], examples: i === 0 ? (ctx.examples || []) : [], aurora: i === 0 ? (ctx.aurora || []) : [] };
+    const aMsg = { role: "assistant", content: shownReply, cmds: runCmds, open: kept.open, learned: kept.saved, ts: Date.now(), seat: seat.name, mesh: (meshPick && i === 0) ? "Mesh · " + meshPick.why : "", skills: i === 0 ? ctx.used : [], web: i === 0 ? ctx.sources : [], recipes: i === 0 ? (ctx.recipes || []) : [], route: i === 0 ? (ctx.route || null) : null, mind: i === 0 ? (ctx.mind || []) : [], examples: i === 0 ? (ctx.examples || []) : [], aurora: i === 0 ? (ctx.aurora || []) : [] };
     if (i === 0 && (ctx.web || ctx.fromFetch || loopTainted === "fetch")) { aMsg.fromFetch = true; c.untrusted = true; }
     if (i === 0 && (turnHasFiles || loopTainted === "file")) { aMsg.fromFile = true; c.untrusted = true; }
     if (i === 0 && (ctx.untrusted || turnUntrusted || loopTainted)) { aMsg.fromUntrusted = true; c.untrusted = true; }
     c.messages.push(aMsg);
-    if (i === 0 && !failed && !userStop && !heat && !toolMiss) saveLessons(reply, text, (ctx.recipes || []).concat(ctx.used || []).filter(function (x) { return x !== "dictionary"; }));
     if (enReply) c.messages[c.messages.length - 1].en = enReply;
     /* M3 under the answer: llama.cpp's own speed when the phone answered ("offline"), or "online" for a cloud model */
     if (!failed) { const lm = c.messages[c.messages.length - 1], lres = window.__lastRes; lm.net = window.__turnLocal ? "offline" : "online"; if (window.__turnLocal && lres && Number(lres.tps) > 0) lm.tps = Math.round(Number(lres.tps) * 10) / 10; if (window.__turnLocal && lres && lres.chosen) lm.chosen = String(lres.chosen).slice(0, 200); }
-    if (i === 0 && ctx.web && ctx.noCard && !outBlock && !failed && !userStop && !heat) saveWebCard(askText, enReply || shownReply, ctx, seat.name);
+    if (i === 0 && ctx.web && ctx.noCard && !outBlock && !failed && !userStop && !heat) MeridianEngines.ask("research", "keep", { question: askText, answer: enReply || shownReply, sources: ctx.sources, engine: ctx.engine, q: ctx.query, model: seat.name }, { from: "chat" });
     c.updated = Date.now(); saveChats(chats); paint();
     if (i === 0 && !failed && !outBlock && !userStop && !heat && !turnUntrusted && !loopTainted) {
       const auto = meAutoCmd(enReply || shownReply, ctx, att.concat(projFiles));
@@ -1307,7 +1233,7 @@ async function sendMessage() {
     }
     /* without Me mode a ```build block is offered (the owner confirms); text from a page or a file never starts one */
     if (i === 0 && !failed && !outBlock && !userStop && !heat && !X.me && !turnUntrusted && !loopTainted && !(ctx && (ctx.web || ctx.untrusted)) && !(att && att.length)) buildAsk = buildJob(enReply || shownReply);
-    if (i === 0 && !failed && !outBlock && !heat && !userStop && !toolMiss) trainLog({ t: Date.now(), role: curRole, model: meshPick ? meshPick.m.name : seat.name, prompt: String(askText).slice(0, 4000), reply: trainReply, outcome: (/^Output of `/.test(askText) || meAuto ? null : "unknown") });
+    if (i === 0 && !failed && !outBlock && !heat && !userStop && !toolMiss) MeridianEngines.ask("knowledge", "outcome", { answer: { t: Date.now(), role: curRole, model: meshPick ? meshPick.m.name : seat.name, prompt: String(askText).slice(0, 4000), reply: trainReply, outcome: (/^Output of `/.test(askText) || meAuto ? null : "unknown") } }, { from: "chat" });
     /* Teacher in the background: a local answer to the owner's own question (runs judge commands, so not those) */
     if (i === 0 && !failed && !outBlock && !heat && !userStop && !meAuto && !/^Output of `/.test(askText) && (meshPick || seat.mode === "local" || seat.id === "localqwen")) teacherBackground(curRole, String(askText).slice(0, 4000), trainReply);
   }

@@ -86,7 +86,6 @@ on:
       - 'lab/vm/**'
       - 'lang/translate/**'
       - 'library/card-search/**'
-      - 'library/card/**'
       - 'library/career/**'
       - 'library/heal/**'
       - 'library/index/**'

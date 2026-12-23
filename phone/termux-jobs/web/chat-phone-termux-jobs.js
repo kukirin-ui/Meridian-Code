@@ -90,10 +90,6 @@ function tcDone() {
   if (xsheet === "tconnect") { xsheet = null; toast("Termux connected"); }
   paint();
 }
-function termuxText(path) {
-  let t = ""; try { t = String(MeridianPhone.readFile(path)); } catch (e) { t = String(e && e.message || e); }
-  return t.replace(/\n?exit -?\d+\s*$/, "");
-}
 /* Why Termux did not take a job, in words that say what to do. Only a link problem opens Connect. */
 function termuxWhy(r) {
   r = String(r || "");
@@ -159,11 +155,6 @@ function jobCancel(id) {
   if (id !== JOBS.cur) return;
   try { MeridianPhone.cancelJob(); } catch (e) { }
   jobKeep(id, { done: true, out: "", code: 143, stopped: true });
-}
-/* the owner pressed Stop: whatever runs now */
-function jobGiveUp() {
-  if (JOBS.live) { const ids = Object.keys(JOBS.live); if (ids.length) { ids.forEach(function (i) { jobCancel(+i); }); return; } }
-  if (JOBS.cur && !JOBS.done[JOBS.cur]) jobCancel(JOBS.cur); else { try { MeridianPhone.cancelJob(); } catch (e) { } }
 }
 /* what a job is, in a few words, from its script (the pill at the bottom says it while it runs) */
 function jobLabel(sc) {

@@ -2,7 +2,7 @@
 
 Picks the world for each job by the table, health and load; apps never pick a port.
 
-- Kind: service · state: built · after: kernel/json, library/model-context, library/learn-gate, engine/speed-predictor, engine/fit, care/pulse · web after: stop-port, front/chat-kit, kernel/page, lang/translate, library/tree-link
+- Kind: service · state: built · after: kernel/json, library/model-context, library/learn-gate, engine/speed-predictor, engine/fit, care/pulse · web after: stop-port, front/chat-kit, kernel/page
 
 src/main/java/meridian/engine/router/:
 - Table.java: reads conf/models.json (docs/ports.json "models") and refuses a wrong table with the old generator's rules.

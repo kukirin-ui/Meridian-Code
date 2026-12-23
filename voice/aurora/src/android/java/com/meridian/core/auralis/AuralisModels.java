@@ -27,7 +27,7 @@ import java.util.function.LongConsumer;
 
 /**
  * The models Aurora uses. Core fetches them by itself while she is on (update/setup MeridianSetup.aurora): first from the copy
- * Termux keeps (Vault), else from the internet, on Wi-Fi or when mobile data was allowed for downloads, and only while Core's
+ * Termux keeps (Vault), else from the internet, on Wi-Fi or mobile data (not while roaming), and only while Core's
  * internet is on. They live in Core's files (auralis/models): an update keeps them, removing Core or clearing its data does not.
  * Every file is pinned: size and SHA-256; a file that does not match is thrown away.
  *   ears   sherpa-onnx streaming Zipformer, English (2023-06-26, int8, Apache-2.0) + Silero VAD (MIT)   about 72 MB

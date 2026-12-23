@@ -2,14 +2,10 @@
 
 /* ---------- web search: Brave (with a key) or DuckDuckGo lite, done by Chat ---------- */
 const WEB_RX = /\b(search|google|look ?up|latest|newest|news|today|tonight|this week|current(ly)?|right now|price|cost of|weather|released?|who is|what happened|20[2-3]\d)\b/i;
-let webOnce = false;
 /* 3.0.00 privacy: a turn that stays on the phone (a local model) never searches the web by itself. Only the owner's own
    words ("search", "look up", "google", "pretraži") or Web: on / Online when local fails send anything out. */
 const WEB_ASKED = /\b(search|google|look ?up|on the web|online|internet|pretra[žz]i|potra[žz]i|guglaj|na webu|na internetu)\b/i;
 /* 2.4.5: with no card, Chat searches for a task or a real question, never for small talk */
-/* OPEN_RX: an opening hi / ok / thanks in front of the real message; GREET_RX (the mesh router's) is a whole-message greeting */
-const OPEN_RX = /^(?:(?:hi|hello|hey|hiya|yo|ok|okay|so|well|thanks|thank you|thx|bok|hej|ej|hvala)\b[\s,!.:-]*)+/i;
-const CHAT_RX = /^(how are you|how'?s it going|what'?s up|good (morning|night|evening|afternoon)|nice|cool|great|lol|kako si|kako ide|[sš]to ima|kaj ima|dobro jutro|dobar dan|laku no[ćc]|super|odli[čc]no)\b/i;
 const ASK_RX = /^(what|who|whom|whose|which|when|where|why|how|is|are|was|were|do|does|did|can|could|should|will|would|explain|compare|define|list|[sš]to|[sš]ta|tko|ko|koji|koja|koje|kada|kad|gdje|za[sš]to|kako|koliko|je li|jel|da li|ima li|objasni|usporedi)\b/i;
 const ENGINES = {
   ddg: { name: "DuckDuckGo", ready: function () { return true; }, run: async function (q) { const h = await webGet("https://lite.duckduckgo.com/lite/?q=" + encodeURIComponent(q)); if (/^ERR/.test(h)) return { err: h }; return { items: parseDdgLite(h) }; } },
@@ -30,26 +26,37 @@ const ENGINES = {
     return { items: parseLinks(h, own) };
   } }
 };
-const WEB_COPY = {
-  en: { title: "Web search", intro: "Meridian Chat searches, reads the top two pages and sends them with your message, with the links. With no recipe card for a task or question, it answers from the web and saves what it learned as a learned card. Respects \"Block online unless a VPN\".", when: "When", auto: "Auto: live facts or no card", always: "Always", off: "Off", learned: "Learned cards",
+const WEB_COPY = { title: "Web search", intro: "Meridian Chat searches, reads the top two pages and sends them with your message, with the links. With no recipe card for a task or question, it answers from the web and saves what it learned as a learned card. Respects \"Block online unless a VPN\".", when: "When", auto: "Auto: live facts or no card", always: "Always", off: "Off", learned: "Learned cards",
     engine: "Search engine", custom: "Custom URL", searx: "SearXNG address", searxHint: "The instance must allow JSON results (format=json).", customUrl: "Search URL, {q} marks the question",
     saved: "(saved)", needed: "(needed)", optional: "(optional)", savedPaste: "Saved. Paste to replace", fallback: "If the chosen engine fails or finds nothing, Chat tries Brave (when a key is saved), then DuckDuckGo.",
     save: "Save", importEnv: "Import from Termux keys.env", removeBrave: "Remove Brave key", savedToast: "Web search saved",
-    needUrl: "The custom URL must start with https:// and contain {q}", needSearx: "The SearXNG address must start with https://" }
-};   /* English only for now */
+    needUrl: "The custom URL must start with https:// and contain {q}", needSearx: "The SearXNG address must start with https://" };
 
-function webMayLeave(local, text) { return !local || X.web === "on" || !!X.online || webOnce || WEB_ASKED.test(String(text || "")); }
-function webWanted(text) { if (webOnce || X.web === "on") return true; if (X.web === "off") return false; return WEB_RX.test(String(text || "")); }
-function smallTalk(text) {
-  const t = String(text || "").trim(); if (t.length < 8 || GREET_RX.test(t)) return true;
-  const rest = t.replace(OPEN_RX, "").trim();
-  return rest.length < 4 || (CHAT_RX.test(rest) && rest.length < 40);
-}
-function webAsk(text) {
-  const t = String(text || "").trim(); if (smallTalk(t)) return false;
-  const KN = window.MeridianKnowledge;
-  return !!(KN && KN.isTask(t)) || /\?\s*$/.test(t) || ASK_RX.test(t.replace(OPEN_RX, "").trim());
-}
+/* ---------- research.web: whether the web is searched for a message, and the search ----------
+   wanted: the message asks for the web, is about something current, is research (plan), or no card covers a real question.
+   allowed: nothing here asks for it, but the owner's switches let a model ask for one search itself.
+   no: the owner's switch, a VPN that is off, or a turn that stays on the phone (a local model): there only his own words send
+   anything out. once: he tapped "search with the next message". quiet: nothing is looked up that the message does not ask for (a message with files). */
+MeridianEngines.answer("research", "web", async function (i, ctx) {
+  const t = String(i.text || ""), off = X.web === "off", leaves = !i.local || i.once === true || X.web === "on" || !!X.online || WEB_ASKED.test(t);
+  let v = "no", why = "";
+  if (!i.q) {
+    const plan = i.plan === true && !off && leaves, asked = plan || i.once === true || X.web === "on" || !off && WEB_RX.test(t);
+    const gap = !i.local && !i.quiet && i.noCard === true && !off && webAsk(t, i.task === true);
+    if (!vpnOk()) why = "the owner allows the web only through a VPN";
+    else if (!plan && !leaves) why = "this message stays on the phone";
+    else if (asked || gap) v = "wanted";
+    else if (off) why = "Web search is off";
+    else v = "allowed";
+    if (i.decide === true) return { verdict: v, why: why };
+    if (v !== "wanted") return { verdict: "nothing", text: "", sources: [], engine: "", q: "", why: why || "the message does not ask for the web" };
+  }
+  const q = String(i.q || webKeywords(t)).slice(0, 200);
+  if (ctx.signal) ctx.signal.addEventListener("abort", cancelPageFetches);
+  const r = await webBlock(q, i.noCard === true, i.brief === true);
+  return { verdict: r.text ? "found" : "nothing", text: r.text, sources: r.sources, engine: r.engine, q: q, why: r.err || "", evidence: r.sources.length + " results from " + r.engine };
+});
+function webAsk(t, task) { return task || /\?\s*$/.test(t) || ASK_RX.test(t.replace(OPEN_RX, "").trim()); }
 /* one search, the top two pages read, as text for the model; noCard adds the web-answer rule */
 async function webBlock(q, noCard, lite) {
   const generation = fetchGeneration;
@@ -61,39 +68,27 @@ async function webBlock(q, noCard, lite) {
     + "Web results (" + r.engine + ", " + new Date().toISOString().slice(0, 10) + ") for: " + q + "\n";
   r.items.slice(0, lite ? 3 : r.items.length).forEach(function (it, i) { w += "\n[" + (i + 1) + "] " + it.title + "\n" + it.url + "\n" + (lite ? String(it.snip).slice(0, 200) : it.snip) + "\n"; sources.push({ t: it.title, u: it.url }); });
   if (!lite) for (let i = 0; i < Math.min(2, r.items.length); i++) { if (generation !== fetchGeneration) break; const body = await readPage(r.items[i].url); if (generation !== fetchGeneration) break; if (body) { w += "\nPage [" + (i + 1) + "] text: " + body + "\n"; sources[i].read = true; } }
-  return { text: w, sources: sources, engine: r.engine, untrusted: true, fromFetch: true };
+  return { text: w, sources: sources, engine: r.engine };
 }
-/* a web answer to a question no card covers becomes an ICM learned card (meridian-learn.js improves a close card instead
-   of adding one). Only the sources the answer cites go in; an answer that cites none is E0 and is not saved (31_triangulate). */
-function saveWebCard(question, answer, ctx, model) {
-  const E = window.MeridianEngines;
-  if (!E || typeof E.ask !== "function") return Promise.resolve(null);
-  const a = String(answer || "");
-  const cited = (ctx.sources || []).filter(function (s, k) {
+/* research.keep: a web answer to a question no card covers becomes a learned card (a close card is improved, not doubled). Only
+   the sources the answer cites go in; an answer that cites none is E0 and is not kept (31_triangulate). */
+MeridianEngines.answer("research", "keep", async function (i, ctx) {
+  const a = String(i.answer || ""), q = String(i.question || "").trim();
+  const cited = (i.sources || []).filter(function (s, k) {
     return new RegExp("\\[(?:\\d+\\s*[,;]\\s*)*" + (k + 1) + "(?:\\s*[,;]\\s*\\d+)*\\]").test(a) || (s.u && a.indexOf(s.u) >= 0);
   }).map(function (s) { return s.u; });
-  if (!cited.length) return Promise.resolve(null);
-  const q = String(question || "").trim();
-  const findP = E.has && E.has("knowledge", "find")
-    ? E.ask("knowledge", "find", { q: q, room: "small", learned: false, career: 0, notes: 0, examples: 0 }, { from: "research" }).then(function (r) {
-        const near = (r && r.state === "done" && r.output && r.output.cards || []).filter(function (c) { return c.from === "library" && c.status === "proven" && c.category; })[0];
-        return near ? String(near.category) : "general";
-      }, function () { return "general"; })
-    : Promise.resolve("general");
-  return findP.then(function (cat) {
-    const card = { title: q.split("\n")[0].slice(0, 120), intent: q.slice(0, 600),
-      context: "Web answer in Meridian Chat (" + ctx.engine + ", " + new Date().toISOString().slice(0, 10) + "), model " + model + ". Not run on the phone.",
-      method: a, sources: cited, category: cat, grade: "E" + Math.min(3, cited.length), from: "web",
-      keys: String(ctx.query || "").toLowerCase().split(/\s+/).filter(function (w) { return w.length > 2; }).slice(0, 12) };
-    return E.ask("knowledge", "keep", { card: card, evidence: "Web sources cited: " + cited.join(", ").slice(0, 180) }, { from: "research" }).then(function (r) {
-      if (r && r.state === "done" && r.output && r.output.id) {
-        try { toast((r.output.merged ? "Learned card updated: " : "Learned card saved: ") + r.output.id); } catch (e) { }
-        return { card: { id: r.output.id }, merged: !!r.output.merged };
-      }
-      return null;
-    }, function () { return null; });
-  });
-}
+  if (!cited.length) throw new Error("Not kept: the answer cites none of its sources.");
+  const near = await ctx.ask("knowledge", "find", { q: q, room: "small", learned: false });
+  const cat = (near.output ? near.output.cards : []).filter(function (c) { return c.from === "library" && c.status === "proven" && c.category; })[0];
+  const card = { title: q.split("\n")[0].slice(0, 120), intent: q.slice(0, 600),
+    context: "Web answer in Meridian Chat (" + i.engine + ", " + new Date().toISOString().slice(0, 10) + "), model " + i.model + ". Not run on the phone.",
+    method: a, sources: cited, category: cat ? String(cat.category) : "general", grade: "E" + Math.min(3, cited.length), from: "web",
+    keys: String(i.q || "").toLowerCase().split(/\s+/).filter(function (w) { return w.length > 2; }).slice(0, 12) };
+  const r = await ctx.ask("knowledge", "keep", { card: card, evidence: "Web sources cited: " + cited.join(", ").slice(0, 180) });
+  if (!r.output) throw new Error(r.why || "Not kept.");
+  toast((r.output.merged ? "Learned card updated: " : "Learned card saved: ") + r.output.id);
+  return { verdict: "kept", id: r.output.id, merged: r.output.merged, evidence: r.evidence };
+});
 let fetchSerial = 0, fetchGeneration = 0;
 const fetchPending = new Map();
 window.__meridianFetchResult = function (id, value) { const done = fetchPending.get(id); if (!done) return; fetchPending.delete(id); done.resolve(String(value || "")); };
@@ -127,7 +122,6 @@ function parseLinks(h, own) {
   }
   return out;
 }
-function webCopy() { return WEB_COPY[uiLang()] || WEB_COPY.en; }
 function webEngine() { return (X.engine && ENGINES[X.engine] ? X.engine : "") || (X.braveKey ? "brave" : "ddg"); }   /* an engine the owner removed falls back */
 function webEngineName() { const e = ENGINES[webEngine()]; return e ? e.name : webEngine(); }
 /* the chosen engine first, then Brave (with a key), then DuckDuckGo */

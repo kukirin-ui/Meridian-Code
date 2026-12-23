@@ -57,32 +57,42 @@ function lessonBranch(line, ids) {
   for (let i = 0; i < (ids || []).length; i++) { const sb = cardSub(ids[i]); if (sb) return sb; }
   return "13";
 }
-function saveLessons(reply, question, ids) {
-  const lessons = (String(reply).match(LESSON_RE) || []).map(function (l) { return l.replace(/^\s*[-*]?\s*\**/, "").trim(); });
-  if (!lessons.length) return;
+/* ---------- knowledge.reply: what a model's reply asks to keep, taken out of its text ----------
+   A LEARN_CARD block becomes a learned card (library/learn-gate: never proven); LESSON lines go to the shared library, sorted by
+   tree branch, and to the learned cards. lessons: false only takes them out of the text (a failed or stopped answer teaches nothing). */
+MeridianEngines.answer("knowledge", "reply", function (i) {
+  const reply = String(i.reply || ""), ids = (i.used || []).map(String);
+  const free = reply.replace(LESSON_RE, "").replace(/\n{3,}/g, "\n\n").replace(/^\n+/, "").trimEnd();   /* leading spaces stay: an indented block is no command */
+  /* a reply that is nothing but a lesson is shown as its sentence */
+  let clean = free || reply.replace(/^[^\S\n]*(?:[-*][^\S\n]*)?\**LESSON\b[^:\n]{0,24}:\s*/gmi, "").trim();
+  const lr = i.cards === false ? null : learnFromReply(clean, { used: ids, read: i.read || [] }, i.model), open = lr && lr.open || [], saved = lr && lr.saved || [];
+  if (open.length || saved.length) clean = lr.clean || clean;
+  const lessons = i.lessons === false ? [] : (reply.match(LESSON_RE) || []).map(function (l) { return l.replace(/^\s*[-*]?\s*\**/, "").trim(); });
+  if (lessons.length) setTimeout(function () { saveLessons(lessons, String(i.question || ""), ids); }, 300);   /* each is a file in Termux: the answer is not held for it */
+  return { verdict: saved.length || lessons.length ? "kept" : "nothing", clean: clean, open: open.map(function (f) { return f.id; }), saved: saved.map(function (r) { return r.card.id; }), lessons: lessons.length };
+});
+function saveLessons(lessons, question, ids) {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  setTimeout(function () {
-    let saved = 0, err = "";
-    lessons.forEach(function (l, k) {
-      const br = lessonBranch(l, ids), text = l.replace(/^LESSON\b[^:]*:\s*/i, "").trim();
-      const body = "# Lesson " + stamp + "\n\nBranch: " + br + "\nCards: " + (ids.join(", ") || "none") + "\nQuestion: " + String(question).slice(0, 300).replace(/\n/g, " ") + "\n\nLESSON [" + br + "]: " + text + "\n";
-      const dir = "$HOME/meridian-library/lessons/" + br;
-      try { MeridianPhone.makeDir(dir); } catch (e) {}
-      let r = ""; try { r = String(MeridianPhone.writeFile(dir + "/" + stamp + (k ? "-" + k : "") + ".md", body)); } catch (e) { r = String(e); }
-      if (/exit [1-9]|refused|outside|too long/i.test(r)) err = r.split("\n")[0].slice(0, 80); else saved++;
-      /* 2.4.5: the lesson is also a learned card, so every app's model gets it; no sources, so grade E0 */
-      try {
-        if (window.MeridianLearn && text) window.MeridianLearn.save({ title: text.slice(0, 120), intent: String(question).trim().slice(0, 600) || text,
-          context: "LESSON written by the model in Meridian Chat. Branch " + br + "; cards: " + (ids.join(", ") || "none") + ".",
-          method: text, sources: [], category: "branch-" + br, grade: "E0", from: "lesson",
-          /* 2.6.58: a lesson is the same card whatever question brought it up: its branch and its text are its fingerprint
-             (title + intent made every new question a duplicate of the same lesson) */
-          fp: "lesson|" + br + "|" + text.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 300) }, LEARN_IO);
-      } catch (e) {}
-    });
-    if (err && !saved) toast("Lesson not saved: " + err);
-    else toast(saved + (saved > 1 ? " lessons" : " lesson") + " saved to the shared library");
-  }, 300);
+  let saved = 0, err = "";
+  lessons.forEach(function (l, k) {
+    const br = lessonBranch(l, ids), text = l.replace(/^LESSON\b[^:]*:\s*/i, "").trim();
+    const body = "# Lesson " + stamp + "\n\nBranch: " + br + "\nCards: " + (ids.join(", ") || "none") + "\nQuestion: " + String(question).slice(0, 300).replace(/\n/g, " ") + "\n\nLESSON [" + br + "]: " + text + "\n";
+    const dir = "$HOME/meridian-library/lessons/" + br;
+    try { MeridianPhone.makeDir(dir); } catch (e) {}
+    let r = ""; try { r = String(MeridianPhone.writeFile(dir + "/" + stamp + (k ? "-" + k : "") + ".md", body)); } catch (e) { r = String(e); }
+    if (/exit [1-9]|refused|outside|too long/i.test(r)) err = r.split("\n")[0].slice(0, 80); else saved++;
+    /* 2.4.5: the lesson is also a learned card, so every app's model gets it; no sources, so grade E0 */
+    try {
+      if (window.MeridianLearn && text) window.MeridianLearn.save({ title: text.slice(0, 120), intent: String(question).trim().slice(0, 600) || text,
+        context: "LESSON written by the model in Meridian Chat. Branch " + br + "; cards: " + (ids.join(", ") || "none") + ".",
+        method: text, sources: [], category: "branch-" + br, grade: "E0", from: "lesson",
+        /* 2.6.58: a lesson is the same card whatever question brought it up: its branch and its text are its fingerprint
+           (title + intent made every new question a duplicate of the same lesson) */
+        fp: "lesson|" + br + "|" + text.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 300) }, LEARN_IO);
+    } catch (e) {}
+  });
+  if (err && !saved) toast("Lesson not saved: " + err);
+  else toast(saved + (saved > 1 ? " lessons" : " lesson") + " saved to the shared library");
 }
 /* lessons you keep come back with future questions of the same branch or the same words */
 function pickKept(text, used) {
@@ -94,3 +104,23 @@ function pickKept(text, used) {
     return { k: k, sc: sc };
   }).filter(function (x) { return x.sc >= 2; }).sort(function (a, b) { return b.sc - a.sc; }).slice(0, 3).map(function (x) { return x.k; });
 }
+/* knowledge.own: what only this app has, for knowledge.find (library/pack): the recipes synced from the shared library, the
+   branches the owner switched off, and beside the cards: the dictionary, kept lessons and the Knowledge Tree's questions */
+MeridianPage.provide("knowledge.own", function () {
+  return {
+    recipes: function () { return LIB.items; },
+    on: function (id) { return X.skills[cardBranch(id)] !== false; },
+    more: async function (q, o) {
+      const out = [], small = o.room !== "full", DICT = MeridianPage.need("knowledge.dictionary");
+      if (DICT) { const d = await DICT(q); if (d) out.push({ text: d, from: "dictionary", cards: [{ id: "dictionary", title: "Open English WordNet", status: "source" }] }); }
+      if (o.room === "tiny") return out;
+      const kept = pickKept(q, o.used);
+      if (kept.length) out.push({ text: "Lessons kept by the user (follow them):\n" + kept.map(function (k) { return "- [" + k.br + "] " + k.text; }).join("\n"), from: "lesson", cards: [{ id: "kept-lessons", title: "Lessons you kept", status: "kept" }] });
+      if (await ensureKT()) {
+        const t = treeQAText(pickTreeQA(q, small ? 2 : 3, o.used, o.have), small ? 800 : 1500);
+        if (t) out.push({ text: "Knowledge Tree answers (each shows its parent card and its trust; use only if it fits):\n" + t, from: "tree", cards: [{ id: "kt-qa", title: "Knowledge Tree questions", status: "authored" }] });
+      }
+      return out;
+    }
+  };
+});

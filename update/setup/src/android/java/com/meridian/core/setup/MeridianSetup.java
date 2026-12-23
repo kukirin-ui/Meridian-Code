@@ -111,6 +111,20 @@ public final class MeridianSetup {
         return null;
     }
 
+    /** Aurora's models (435 MB) come on mobile data too (the owner, 2026-12-23); only abroad they wait for a tap, because there
+     *  the data may cost. A phone whose network does not say counts as at home. */
+    static String auroraWaits(Context c) {
+        if (!netOk(c)) return "Core's internet is off (Settings › Internet)";
+        return roaming(c) && !prefs(c).getBoolean("mobileOk", false) ? "mobile" : null;
+    }
+    private static boolean roaming(Context c) {
+        try {
+            ConnectivityManager m = c.getSystemService(ConnectivityManager.class);
+            android.net.NetworkCapabilities n = m.getNetworkCapabilities(m.getActiveNetwork());
+            return n != null && android.os.Build.VERSION.SDK_INT >= 28 && !n.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING);
+        } catch (RuntimeException e) { return false; }
+    }
+
     /** go on with what is left (Core's start, the page's Continue); mobile: the owner tapped "Download now" */
     public static void tick(Context c0, boolean mobile) {
         final Context c = c0.getApplicationContext();
@@ -152,7 +166,7 @@ public final class MeridianSetup {
         boolean all = true; for (AuralisModels.Pack p : packs) all &= AuralisModels.ready(c, p);
         if (all) set(c, "aurora", "done");
         else {
-            String wait = canDownload(c);
+            String wait = auroraWaits(c);
             if (wait != null) set(c, "aurora", "needs", wait, null);
             else {
                 for (AuralisModels.Pack p : packs) {
@@ -230,13 +244,13 @@ public final class MeridianSetup {
     private static boolean linked(Context c) { return has(c, "com.termux") && permitted(c) && externalApps(c); }
 
     /** Core's start and every update: while Aurora is on her models are fetched, first from Termux's copy, then from the internet
-     *  (Wi-Fi, or mobile data once it was allowed), and Termux gets its copy. Nothing is asked and nothing waits for a page. */
+     *  (Wi-Fi or mobile data, not while roaming), and Termux gets its copy. Nothing is asked and nothing waits for a page. */
     public static void aurora(Context c0) {
         final Context c = c0.getApplicationContext();
         if (!AuralisKeep.enabled(c) || !AURORA.compareAndSet(false, true)) return;
         Thread t = new Thread(() -> {
             try {
-                if (!allReady(c) && !(linked(c) && bringBack(c)) && canDownload(c) == null)
+                if (!allReady(c) && !(linked(c) && bringBack(c)) && auroraWaits(c) == null)
                     for (AuralisModels.Pack p : AuralisModels.PACKS) {
                         if (AuralisModels.ready(c, p)) continue;
                         if (AuralisModels.download(c, p.id) != null) break;   /* the Governor or the owner says not now: the next start tries again */

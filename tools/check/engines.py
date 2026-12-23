@@ -108,6 +108,10 @@ def collect():
             return
         if u in of and o in of and of[u] != of[o] and of[u] in m["engines"] and of[o] in m["engines"]:
             links["%s -> %s" % (u, o)] = (of[u], of[o])
+    # what a page really uses, name by name: "web_after" alone hides a use that comes through a third station's declaration
+    for d in jsdeps.graph().values():
+        for x in d["edges"]:
+            link(x["user"], x["owner"])
     for s in have:
         for x in jsdeps.deps(s, "after") + jsdeps.deps(s, "web_after"):
             link(s, x)

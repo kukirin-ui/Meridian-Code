@@ -25,7 +25,7 @@ INLINE = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>")
 CSP_META = re.compile(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)"\s*/?>')
 SCRIPT_SRC = re.compile(r'<script[^>]*\bsrc="([^"]+)"')
 # Chat's page loads two scripts from inside other files, not from a <script src>. Other apps name theirs in assets.json "lazy".
-LAZY = {"skill-trees.js": "meridian-router.js", "meridian-licenses.js": "index.html"} if app == "chat" else {}
+LAZY = {"skill-trees.js": "meridian-cardrouter.js", "meridian-licenses.js": "index.html"} if app == "chat" else {}
 LAZY.update(assets.get("lazy") or {})
 START_WATCH = open(os.path.join(ROOT, "front/shell/web/meridian-start.js"), encoding="utf-8").read()
 WALK = open(os.path.join(ROOT, "care/walk/web/meridian-walk.js"), encoding="utf-8").read()

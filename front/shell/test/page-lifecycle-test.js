@@ -43,7 +43,7 @@ check(/async function webSearch/.test(fetch) && /await en\.run\(q\)/.test(fetch)
   /async function webBlock/.test(fetch) && /await webSearch\(q\)/.test(fetch) &&
   /await readPage\(r\.items\[i\]\.url\)/.test(fetch),
   "Search and page-reading pipeline awaits asynchronous network operations");
-check(/await webBlock\(q, noCard/.test(agent),
+check(/await MeridianEngines\.ask\("research", "web"/.test(agent) && /await webBlock\(q, i\.noCard/.test(fetch),
   "Agent context waits for web research before building model context");
 check(/cancelPageFetches\(\)/.test(chatFront),
   "Chat Stop cancels active research fetches");
@@ -53,7 +53,7 @@ check(/function page\(\)[\s\S]*?MeridianTW\.nav\(SECS, s, "data-pgsec", "Tweaks"
   "Phone page always renders the normal Tweaks navigation after model-picker state removal");
 check(/fetchGeneration\+\+/.test(fetch) && /generation !== fetchGeneration/.test(fetch),
   "cancelled research cannot fall through to another search engine or page read");
-check(/!userStop && \(webWanted\(text\) \|\| autoWeb\)/.test(agent) && /if \(!userStop\) \{\s*const q = webKeywords/.test(agent),
+check(/if \(!userStop && \(await MeridianEngines\.ask\("research", "web"/.test(agent),
   "Agent Turn does not start web research after Stop during its preparation delay");
 console.log(failed ? failed + " failed" : "all passed");
 process.exit(failed ? 1 : 0);

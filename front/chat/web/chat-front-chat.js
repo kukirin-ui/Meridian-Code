@@ -489,7 +489,7 @@ function xsheetHtml() {
       + (LIB.items.length ? '<p class="x-sec2">In the library</p>' + LIB.items.slice(0, 200).map(function (r) { return '<div class="x-memrow"><span><b>' + esc(r.id + " " + r.title) + '</b><small>' + esc((r.keywords || []).slice(0, 6).join(", ")) + '</small></span></div>'; }).join("") : ''));
   }
   if (xsheet === "web") {
-    const L = webCopy(); const eng = webEngine();
+    const L = WEB_COPY; const eng = webEngine();
     const opt = function (list, cur) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (cur === o[0] ? " selected" : "") + '>' + esc(o[1]) + '</option>'; }).join(""); };
     const part = function (k, html) { return '<div data-xeng="' + k + '"' + (eng === k ? "" : " hidden") + '>' + html + '</div>'; };
     const keyIn = function (id, saved, ph) { return '<input id="' + id + '" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(saved ? L.savedPaste : ph) + '">'; };
@@ -552,7 +552,7 @@ function coreLayoutHtml() {
 }
 function showHelp(key, i) {
   const h = HELP[key]; if (!h) return;
-  const d = h[uiLang()] || h.en;
+  const d = h.en;
   const m = X.mesh.models[Number(i)], tu = m ? meshTuneFor(m) : null;
   let body = d[1];
   if (h.cores) body += coreLayoutHtml();
@@ -733,7 +733,7 @@ function bind() {
   const xeng = $("xengine");
   if (xeng) xeng.onchange = function () { document.querySelectorAll("[data-xeng]").forEach(function (d) { d.hidden = d.getAttribute("data-xeng") !== xeng.value; }); };
   on("xwebsave", function () {
-    const L = webCopy(); const val = function (id) { return (($(id) || {}).value || "").trim(); };
+    const L = WEB_COPY; const val = function (id) { return (($(id) || {}).value || "").trim(); };
     const eng = val("xengine") || "ddg"; const sx = val("xsearx"), cu = val("xcustom"), bk = val("xbrave");
     if (eng === "searx" && !/^https?:\/\//.test(sx)) { toast(L.needSearx); return; }
     if (eng === "custom" && !/^https?:\/\/.*\{q\}/.test(cu)) { toast(L.needUrl); return; }

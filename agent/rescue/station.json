@@ -13,7 +13,6 @@
   "engine/adapter-manager",
   "front/chat-kit",
   "kernel/page",
-  "library/learn-export",
   "phone/net-switch"
  ],
  "runs": "on-demand",

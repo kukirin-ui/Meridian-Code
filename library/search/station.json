@@ -17,8 +17,7 @@
   "kernel/page",
   "learn-gate",
   "mind",
-  "pack",
-  "phone/termux-jobs"
+  "pack"
  ],
  "from": {
   "repo": "clean-meridian",

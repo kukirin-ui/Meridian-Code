@@ -20,7 +20,6 @@
   "front/chat-kit",
   "kernel/page",
   "kernel/text",
-  "lang/translate",
   "phone/files"
  ],
  "runs": "on-demand",

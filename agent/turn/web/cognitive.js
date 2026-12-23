@@ -100,14 +100,6 @@
     return { intent: best, conf: Math.round(p[best] / z * 100) / 100, alt: order[1], plan: PLAN[best], at: Date.now() };
   }
 
-  /**
-   * Core's knowledge for this message, inside budgetChars. already: the prompt text gathered so far (no repeats).
-   * Returns {text, used:[{id, title, trust}]}. Empty for a conversation, or with no Core.
-   */
-  var MIND_CUT = 0.5;
-  /* 3.0.00: and it must hold at least half of the message's words: "2+2+1-8x1x0+2" has no words, so no card (it used to
-     pull "cpp: got odd N" and "python SyntaxError" cards because they share digits) */
-  var MIND_HIT = 0.5;
   /* 3.0.00 an exact calculator: arithmetic in the message is worked out here, not by the model (a 0.8B got 2+2+1-8x1x0+2
      wrong). Only digits, + - * / x × ÷ ^ % ( ) and spaces; no eval. Returns {expr, value} or null. */
   function calc(text) {
@@ -127,35 +119,6 @@
     function add() { var v = mul(); while (e[i] === "+" || e[i] === "-") { var o = e[i++], r = mul(); v = o === "+" ? v + r : v - r; } return v; }
     try { var v = add(); if (i !== e.length || !isFinite(v)) return null; return { expr: e, value: Math.round(v * 1e10) / 1e10 }; } catch (x) { return null; }
   }
-  function context(text, r, budgetChars, already) {
-    var out = { text: "", used: [] };
-    if (!W.MeridianMind || !r || !r.plan || !r.plan.mind) return out;
-    var have = String(already || "").toLowerCase(), lines = [], used = {}, size = 0, budget = Math.max(300, budgetChars || 2400);
-    function add(id, title, trust, body, url, scope) {
-      if (used[id] || size >= budget) return;
-      if (title && have.indexOf(String(title).toLowerCase()) >= 0) return;
-      /* the trust as it holds here: a record verified on another phone or Android says so (Constitution C8) */
-      var line = "- [" + (trust || "UNVERIFIED") + (scope ? ": " + scope : "") + "] " + (title || id) + (url ? " (" + url + ")" : "") + ": " + String(body || "").replace(/\s+/g, " ").trim();
-      if (size + line.length > budget) line = line.slice(0, Math.max(0, budget - size));
-      if (line.length < 40) return;
-      lines.push(line); size += line.length; used[id] = { id: id, title: title || id, trust: trust || "UNVERIFIED" };
-    }
-    /* 3.0.00 a relevance cut, like LlamaIndex's SimilarityPostprocessor (similarity_cutoff, MIT) and Open WebUI's
-       RELEVANCE_THRESHOLD (design reference only): BM25 scores have no fixed scale, so a hit must reach half of the best hit's
-       score. A card that shares one common word with the message no longer fills a small model's prompt. */
-    try { var mh = MeridianMind.search(text, r.plan.mind), top = mh.length ? mh[0].score : 0; mh.filter(function (h) { return h.score >= top * MIND_CUT && (h.hit == null || h.hit >= MIND_HIT); }).forEach(function (h) { add(h.card.id, h.card.title, h.card.trust, String(h.card.body).slice(0, 700), "", h.card.scope); }); } catch (e) { }
-    if (r.plan.docs && size < budget) {
-      try {
-        var q = MeridianMind.query(text, { limit: 4, kinds: ["doc"] });
-        if (q && q.ok) (q.hits || []).forEach(function (h) { add(h.id + "#" + String(h.text).length, h.title, h.trust, String(h.text).slice(0, 600), h.url, h.scope); });
-      } catch (e) { }
-    }
-    if (!lines.length) return out;
-    out.text = "Knowledge from Meridian Core (each line has its trust: VERIFIED = tested, OBSERVED = measured, SOURCE = from a document, INFERRED = concluded, UNVERIFIED = not checked; prefer the higher ones and say when you rely on an unverified one):\n" + lines.join("\n");
-    out.used = Object.keys(used).map(function (k) { return used[k]; });
-    return out;
-  }
-
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
   /** The chips under an answer: the route (tap to correct) and the Core knowledge that went into it. */
@@ -237,6 +200,6 @@
     return x.length > 0 && n / x.length >= 0.6;
   }
 
-  W.ChatMind = { calc: calc, route: route, context: context, chips: chips, correct: correct, settled: settled, features: features, INTENTS: INTENTS, LABEL: LABEL, PLAN: PLAN, reset: function () { M = fresh(); save(); },
+  W.ChatMind = { calc: calc, route: route, chips: chips, correct: correct, settled: settled, features: features, INTENTS: INTENTS, LABEL: LABEL, PLAN: PLAN, reset: function () { M = fresh(); save(); },
     answerFromKnowledge: answerFromKnowledge, knowledgeResult: knowledgeResult, sameQuestion: sameQuestion };
 })();

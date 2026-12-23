@@ -175,6 +175,12 @@
     return r && r.ok ? { kept: true, r: r } : { kept: false, later: !r || LATER.test(String(r.why || "")), why: String((r && r.why) || "Core did not answer") };
   }
   function outcome(input) {
+    if (input.answer || input.closed) {
+      var T = MeridianPage.need("learn.train"), c = input.closed; if (!T) throw new Error("this app keeps no record of answers");
+      if (input.answer) { T.log(input.answer); return { verdict: "kept", evidence: String(input.answer.ev || "") }; }
+      var row = T.closed(c.pass === true, String(c.err || ""), String(c.hint || ""), String(input.evidence || ""));
+      return { verdict: row ? "kept" : "nothing", evidence: String(input.evidence || ""), row: row };
+    }
     if (!Array.isArray(input.cards)) return one(input);
     if (input.reward !== 0 && input.reward !== 1) throw new Error("reward 1 (it passed) or 0 (it did not) is required");
     var pass = input.reward === 1, told = 0, r = null, why = "";

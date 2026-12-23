@@ -39,6 +39,7 @@
   "meridian-library.js": "library/search/web/meridian-library.js",
   "meridian-research.js": "fetch/fetch-page/web/meridian-research.js",
   "meridian-router.js": "engine/router/web/meridian-router.js",
+  "meridian-cardrouter.js": "library/search/web/meridian-cardrouter.js",
   "meridian-links.js": "front/shell/web/meridian-links.js",
   "meridian-adapters.js": "engine/adapter-manager/web/meridian-adapters.js",
   "meridian-lang.js": "lang/translate/web/meridian-lang.js",

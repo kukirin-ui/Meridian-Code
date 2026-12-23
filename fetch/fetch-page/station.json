@@ -12,10 +12,7 @@
  "web_after": [
   "front/chat-kit",
   "kernel/page",
-  "kernel/text",
-  "lang/translate",
-  "library/pack",
-  "library/search"
+  "kernel/text"
  ],
  "runs": "on-demand",
  "every_min": 0,

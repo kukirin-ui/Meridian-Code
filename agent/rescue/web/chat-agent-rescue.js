@@ -77,7 +77,7 @@ async function teacherRescue(row, label, out, code) {
   const c0 = curChat(), past = (c0 ? c0.messages : []).filter(function (m) { return (m.role === "user" || m.role === "assistant") && m.content; }).slice(-8, -2)
     .map(function (m) { return { role: m.role, content: String(m.content).slice(-1500) }; });
   if (past.length && past[0].role === "assistant") past.shift();
-  const res = await teacherAsk(seat, chatCall("brief", seat, false) + "\n\n" + TEACHER_RULES, past.concat([{ role: "user", content: user }]), 4, function (id) { if (live) live.id = id; });   /* Stop cancels it */
+  const res = await teacherAsk(seat, await chatCall("brief", seat, false) + "\n\n" + TEACHER_RULES, past.concat([{ role: "user", content: user }]), 4, function (id) { if (live) live.id = id; });   /* Stop cancels it */
   const job0 = res.ok ? meAutoCmd(res.text, null, null) : null;
   const job = job0 && job0.build ? null : job0;   /* the teacher fixes a failed command or file with one; a build is not a fix */
   const J = job && typeof job === "object" ? job : job ? { cmd: job, label: job } : null;
@@ -95,7 +95,7 @@ async function teacherRescue(row, label, out, code) {
   const passed = jobPassed(r.code, r.out);
   live = null; busy = false;
   if (!passed) { paint(); return { ok: false, why: "its fix failed too (`" + String(label2).slice(0, 120) + "`, exit " + r.code + ")" }; }
-  trainLog({ t: Date.now(), role: row.role, model: seat.name, teacher: seat.name, prompt: row.prompt, reply: String(res.text).slice(0, 6000), outcome: "pass", ev: "termux exit " + r.code + " · " + String(label2).slice(0, 150) });
+  MeridianEngines.ask("knowledge", "outcome", { answer: { t: Date.now(), role: row.role, model: seat.name, teacher: seat.name, prompt: row.prompt, reply: String(res.text).slice(0, 6000), outcome: "pass", ev: "termux exit " + r.code + " · " + String(label2).slice(0, 150) } }, { from: "chat" });
   if (window.MeridianAdapters) MeridianAdapters.outcome(row.role, true, "teacher");
   const c = curChat();
   if (c) { c.messages.push({ role: "assistant", content: "_Teacher (" + seat.name + ") fixed it._\n\n" + res.text, ts: Date.now(), seat: seat.name, teacher: true }); c.updated = Date.now(); saveChats(chats); }
@@ -106,11 +106,11 @@ async function teacherRescue(row, label, out, code) {
   chatCall("send");
   return { ok: true };
 }
-function teacherBackground(role, prompt, reply) {
+async function teacherBackground(role, prompt, reply) {
   const seat = X.teacherBg ? teacherSeat() : null;
   if (!seat || teacherBgBusy || !String(prompt || "").trim() || !String(reply || "").trim()) return;
   teacherBgBusy = true;
-  const sys = chatCall("brief", seat, false) + "\n\nYou check answers from a small local model on this phone and teach it. Reply in exactly this form:\n"
+  const sys = await chatCall("brief", seat, false) + "\n\nYou check answers from a small local model on this phone and teach it. Reply in exactly this form:\n"
     + "VERDICT: BETTER (your answer would be clearly better: more correct, more complete or more useful) or VERDICT: SAME\n---\n"
     + "your own complete answer to the request, written as this assistant answers (it becomes a training example: never mention the local answer or this check).";
   teacherAsk(seat, sys, "Request:\n" + String(prompt).slice(0, 4000) + "\n\nThe local model's answer:\n" + String(reply).slice(0, 4000)).then(function (res) {
@@ -118,7 +118,7 @@ function teacherBackground(role, prompt, reply) {
     if (!res.ok) return;
     const m = res.text.match(/VERDICT:\s*(BETTER|SAME)\b[\s\S]*?\n-{3,}\s*\n([\s\S]+)$/i);
     if (!m || m[1].toUpperCase() !== "BETTER" || !m[2].trim()) return;
-    trainLog({ t: Date.now(), role: role, model: seat.name, teacher: seat.name, prompt: String(prompt).slice(0, 4000), reply: m[2].trim().slice(0, 6000), outcome: "teacher" });
+    MeridianEngines.ask("knowledge", "outcome", { answer: { t: Date.now(), role: role, model: seat.name, teacher: seat.name, prompt: String(prompt).slice(0, 4000), reply: m[2].trim().slice(0, 6000), outcome: "teacher" } }, { from: "chat" });
     if (window.MeridianAdapters) MeridianAdapters.note(role, "teacher", "background");
   });
 }

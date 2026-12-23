@@ -526,6 +526,11 @@
     return { check: check, state: S };
   }
 
+  window.MeridianEngines.answer("repair", "doctor", function (i) {
+    var t = String(i.text || ""), yes = isProblem(t);
+    return { verdict: yes ? "problem" : "no", problem: yes, area: yes ? areaFor(t) || "" : "", recipes: yes ? skill() : "" };
+  });
+
   window.MeridianDoctor = {
     version: VERSION, areas: AREAS, checks: CHECKS, recipes: R, recipe: function (id) { return BY[id] || null; },
     rules: RULES, facts: facts, diagnose: diagnose, runRecipe: runRecipe, record: record, learned: logGet, order: order,

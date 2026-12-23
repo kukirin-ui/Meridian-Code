@@ -9,8 +9,8 @@
    file), the server starts without them and says so: the model never stays down because of an adapter. */
 /* the 14 slots (one job or one or two subjects each) live in shared/web/meridian-adapters.js */
 
-const JOB_HINT = { en: { 1: "hi, thanks, short chat", 2: "facts, short answers", 3: "code, files, explanations", 4: "long or complex work" } };
-function jobHint(j) { return (JOB_HINT[uiLang()] || JOB_HINT.en)[j]; }
+const JOB_HINT = { 1: "hi, thanks, short chat", 2: "facts, short answers", 3: "code, files, explanations", 4: "long or complex work" };
+function jobHint(j) { return JOB_HINT[j]; }
 /* where a model's size came from (stored in English, shown in the page's language) */
 function srcName(s) { return (s); }
 

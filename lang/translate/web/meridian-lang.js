@@ -76,5 +76,16 @@
     return translate(text, from, "en");
   }
 
+  /* knowledge.translate: into English for a model, or back for the owner. What failed comes back as it was written. */
+  W.MeridianEngines.answer("knowledge", "translate", function (i) {
+    var t = String(i.text || ""), back = i.to === "owner";
+    if (back ? !i.lang || i.lang === "en" : !t.trim()) return { verdict: "not-needed", text: t, from: "en" };
+    if (!ready()) return { verdict: "not-ready", text: t, from: "" };
+    return (back ? forOwner(t, i.lang) : forModel(t)).then(function (r) {
+      if (!r.ok) throw new Error(r.why || "the translation failed");
+      return { verdict: !back && r.from === "en" ? "not-needed" : "done", text: r.text, from: back ? "en" : r.from, used: r.engine ? [r.engine] : [] };
+    });
+  });
+
   W.MeridianLang = { status: status, ready: ready, detect: detect, translate: translate, forModel: forModel, forOwner: forOwner };
 })(typeof window !== "undefined" ? window : globalThis);

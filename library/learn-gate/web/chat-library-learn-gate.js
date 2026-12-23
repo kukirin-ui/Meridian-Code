@@ -10,7 +10,7 @@ MeridianPage.provide("learn.io", function () { return LEARN_IO; });   /* knowled
 function learnFromReply(reply, ctx, model) {
   const ML = window.MeridianLearn; if (!ML || !ML.fromReply) return null;
   let r = null;
-  try { r = ML.fromReply(reply, { app: "chat", model: model, io: LEARN_IO, injected: (ctx && ctx.used) || [], verified: ((ctx && ctx.sources) || []).filter(function (s) { return s && s.read; }).map(function (s) { return s.u; }) }); } catch (e) { return null; }
+  try { r = ML.fromReply(reply, { app: "chat", model: model, io: LEARN_IO, injected: (ctx && ctx.used) || [], verified: ctx.read }); } catch (e) { return null; }
   const n = ML.note(r); if (n) toast(n);
   return r;
 }

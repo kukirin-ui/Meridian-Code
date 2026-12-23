@@ -6,6 +6,7 @@
 MeridianPage.provide("learn.trainAll", function () { return trainAll; });
 const TRAIN_KEY = "meridian-train";
 
+MeridianPage.provide("learn.train", function () { return { log: trainLog, closed: trainOutcome }; });   /* knowledge.outcome keeps an answer and how it ended through it (library/mind) */
 function trainAll() { try { return JSON.parse(localStorage.getItem(TRAIN_KEY) || "[]"); } catch (e) { return []; } }
 function trainLog(row) { try { const a = trainAll(); a.push(row); localStorage.setItem(TRAIN_KEY, JSON.stringify(a.slice(-500))); } catch (e) { } trainSync(); }
 /* the outcome goes to the answer that holds the job (its command's first line or the file's path), newest of the last 20,

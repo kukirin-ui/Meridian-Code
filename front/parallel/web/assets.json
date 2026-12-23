@@ -86,6 +86,7 @@
   "meridian-cards.js": "library/card-search/web/meridian-cards.js",
   "meridian-library.js": "library/search/web/meridian-library.js",
   "meridian-router.js": "engine/router/web/meridian-router.js",
+  "meridian-cardrouter.js": "library/search/web/meridian-cardrouter.js",
   "meridian-links.js": "front/shell/web/meridian-links.js",
   "meridian-adapters.js": "engine/adapter-manager/web/meridian-adapters.js",
   "meridian-mind.js": "library/mind/web/meridian-mind.js",

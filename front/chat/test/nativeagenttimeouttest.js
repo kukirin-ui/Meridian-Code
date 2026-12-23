@@ -19,6 +19,7 @@ const ok = (condition, name, detail) => {
     + "globalThis.clearTimeout = window.clearTimeout = function (id) { window.__clearedAgentTimers.push(id); };");
   a.run("window.__nativeTimeoutPromise = startTurn([{ role: 'user', content: 'question' }],"
     + "{ id: 'online', name: 'Online', mode: 'online', provider: 'openrouter', model: 'test-model' });");
+  for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));   /* the brief comes from the Knowledge engine first */
   ok(a.run("pending['native-timeout-1'] && window.__agentTimers.some(function (timer) { return timer.ms === 900000 && timer.id === pending['native-timeout-1'].timer; })"),
     "native bridge waits register a bounded timer alongside the resolver");
   a.run("window.__agentTimers.filter(function (timer) { return timer.ms === 900000; })[0].fn();");
@@ -32,6 +33,7 @@ const ok = (condition, name, detail) => {
 
   a.run("window.__nativeDonePromise = startTurn([{ role: 'user', content: 'second question' }],"
     + "{ id: 'online', name: 'Online', mode: 'online', provider: 'openrouter', model: 'test-model' });");
+  for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));   /* the brief comes from the Knowledge engine first */
   a.run("__meridianEvent({ type: 'agent-done', id: 'native-timeout-2', result: { ok: true, content: 'done' } });");
   await a.run("window.__nativeDonePromise.then(function (result) { window.__nativeDoneResult = result; });");
   ok(a.run("window.__clearedAgentTimers.includes(window.__agentTimers.filter(function (timer) { return timer.ms === 900000; })[1].id)"

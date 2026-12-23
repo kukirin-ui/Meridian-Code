@@ -129,12 +129,14 @@
      input  { q, task (true: it is about work for sure, an error for one), modelB (billions, 0 = unknown), room ("tiny" | "small" | "full"; else from modelB), app, brief, methods,
               learned (false = none), career (how many competencies, 0 = none), chars (at most so much text in all),
               skills [ids] (these skill cards' working rules), lang (the skill card of that language: its types, interfaces and errors),
-              library (false = nothing from the pack), notes (how many of Core's Mind: skills, contexts, documents, each with its trust), work (how many whole programs this phone proved for such a request, with slot),
+              library (false = nothing from the pack), notes (how many of Core's Mind: skills, contexts, lessons, documents, each with its trust; docs: false = no documents),
+              guide (true: the skill cards about this subject too, by words and by meaning), own (true: what only this app has: its
+              synced recipes, the lessons its owner kept, the dictionary, the Knowledge Tree's questions), work (how many whole programs this phone proved for such a request, with slot),
               proven { lang, error { text, signature }, slice, max, cards, lessons } (the fixes the Sandbox proved for this error: max for the
               text; cards and lessons whole, for the fix templates),
               examples (how many tasks this phone did and verified, 0 = none; slot = that model slot's first). Without a q only what is named here is looked up. }
      output { text (what the model gets, "" when nothing fits), note (the NO CARD line, for a question about work only),
-              used (ids: exactly what is in the text), cards [{ id, title, status, version, from: "proven" | "library" | "learned" | "note" | "skill" | "examples" | "career" }],
+              used (ids: exactly what is in the text), cards [{ id, title, status, version, source ("web", "nullcloud:…": its text once came from a page, so it may ask for nothing on its own), from: "proven" | "library" | "learned" | "note" | "skill" | "recipe" | "lesson" | "dictionary" | "tree" | "examples" | "career" }], task (it is about work),
               fixes, lessons, work (the whole cards and programs asked for), verdict "found" | "nothing",
               evidence { cards: "words" | "words and meaning" | "words, meaning and a second reading" (the reranker), why } }
      Croatian is searched as it is written (Core's word table); it waits for no translation. A message that asks for no work is
@@ -145,9 +147,9 @@
      source joined did no better than the best single source (arxiv.org/abs/2603.29067; big models, a small one has less room). */
   var SMALL_B = 8, MEANING_S = 1.5, SPARE_S = 0.2, lookedAt = 0;
   var ROOMS = {
-    tiny: { b: 1, k: 1, chars: 700, methods: false, learned: 500, all: 1500 },
-    small: { k: 1, chars: 1800, methods: false, learned: 1200, all: 6400 },
-    full: { k: 0, chars: 0, methods: true, learned: 3000, all: 0 }
+    tiny: { b: 1, k: 1, chars: 700, methods: false, learned: 500, guide: 0, note: 300, examples: 700, all: 1500 },
+    small: { k: 1, chars: 1800, methods: false, learned: 1200, guide: 900, note: 500, examples: 1500, all: 6400 },
+    full: { k: 0, chars: 0, methods: true, learned: 3000, guide: 2400, note: 700, examples: 3000, all: 0 }
   };
   /* the version of a card's text (FNV-1a, as MeridianRouter counts it), so a proven program can be run again when a card changes */
   function versionOf(t) { var h = 0x811c9dc5; t = String(t == null ? "" : t); for (var i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193) >>> 0; return ("0000000" + h.toString(16)).slice(-8); }
@@ -173,6 +175,19 @@
     return Promise.race([Promise.resolve(first).then(go).catch(function (e) { return { hits: null, why: String(e && e.message || e) }; }), late]).then(function (r) { clearTimeout(timer); return r; });
   }
   var LANG_CARD = { python: "L-11", c: "L-12", cpp: "L-12", javascript: "L-13", typescript: "L-13", web: "L-13", rust: "L-14", go: "L-14", bash: "L-05", java: "L-25", kotlin: "L-25", lua: "L-10", ruby: "L-10" };
+  /* what Core's Mind holds about a question. Its scores have no fixed scale, so a hit must reach half of the best one's score and
+     half of the question's words: a card that shares one common word with a message is noise in a small prompt. Fixes come only
+     through "proven", where the error itself has to match. */
+  var NOTE_CUT = 0.5;
+  function noted(M, q, input) {
+    var out = [], n = input.notes, hits = [], top;
+    function add(id, title, trust, text, url, scope, doc) { out.push({ id: id, title: String(title || id), trust: trust || "UNVERIFIED", text: String(text || "").replace(/\s+/g, " ").trim(), url: url || "", scope: scope || "", source: doc ? "web" : "" }); }
+    try { hits = M.search(q, n * 2).filter(function (h) { return h.card.kind !== "fix"; }); } catch (e) { }
+    top = hits.length ? hits[0].score : 0;
+    hits.filter(function (h) { return h.score >= top * NOTE_CUT && h.hit >= NOTE_CUT; }).slice(0, n).forEach(function (h) { var c = h.card; add(c.id, c.title, c.trust, c.body, "", c.scope); });
+    if (input.docs !== false) try { var d = M.query(q, { limit: n, kinds: ["doc"] }); (d && d.ok ? d.hits || [] : []).forEach(function (h) { if (h && h.kind === "doc" && out.length < n + 2) add(h.id, h.title, h.trust, h.text, h.url, h.scope, true); }); } catch (e) { }
+    return out;
+  }
   function find(input, ctx) {
     var q = String(input.q || "").trim(), b = Number(input.modelB) || 0, room = ROOMS[input.room] ? input.room : b > 0 && b <= SMALL_B ? "small" : "full", R = ROOMS[room];
     var P = input.proven && typeof input.proven === "object" ? input.proven : null, SK = Array.isArray(input.skills) ? input.skills.slice() : [], L = W.MeridianLibrary;
@@ -188,8 +203,9 @@
       function put(text, from, list) {
         if (!list.length || !text || text.length + 2 > left) return;
         left -= text.length + 2; parts.push(text);
-        list.forEach(function (c) { used.push(c.id); cards.push({ id: c.id, title: c.title || c.id, status: c.status || "", version: c.version || "", category: c.category || "", from: from }); });
+        list.forEach(function (c) { used.push(c.id); cards.push({ id: c.id, title: c.title || c.id, status: c.status || "", version: c.version || "", category: c.category || "", source: c.source || "", from: c.from || from }); });
       }
+      function has(id) { return used.indexOf(id) >= 0; }
       fx.picked.forEach(function (c) { put(c.text, "proven", [{ id: c.id, title: c.title, status: "proven", version: versionOf(c.card.fixed) }]); });
       if (q && input.library !== false) {
         var body = optOf({ app: input.app || APP, k: R.k || null, chars: R.chars || null, methods: input.methods == null ? R.methods : input.methods === true, brief: input.brief === true });
@@ -200,20 +216,25 @@
       if (ML && input.learned !== false && q.length > 3) try {
         x = ML.forModel(q, Math.min(R.learned, left - 2));
         var own = {}; if (x.used.length && ML.all) ML.all().forEach(function (c) { own[c.id] = c; });
-        put(x.text, "learned", x.used.map(function (id) { var c = own[id]; return { id: id, title: (x.titles || {})[id], status: "learned", version: c ? versionOf(String(c.intent || "") + "\n" + String(c.method || "")) : "" }; }));
+        put(x.text, "learned", x.used.map(function (id) { var c = own[id]; return { id: id, title: (x.titles || {})[id], status: "learned", source: c ? String(c.from || "") : "", version: c ? versionOf(String(c.intent || "") + "\n" + String(c.method || "")) : "" }; }));
       } catch (e) { }
-      if (M && q && input.notes > 0) try {
-        x = M.query(q, { limit: input.notes * 2 });
-        (x && x.ok ? x.hits || [] : []).filter(function (h) { return h && h.id && h.kind !== "fix" && h.kind !== "lesson"; }).slice(0, input.notes).forEach(function (h) {
-          put("--- NOTE " + h.id + " [" + (h.trust || "UNVERIFIED") + "] ---\n" + String(h.title || "") + ": " + String(h.text || "").replace(/\s+/g, " ").slice(0, 500), "note", [{ id: h.id, title: h.title, status: h.trust || "UNVERIFIED" }]);
-        });
-      } catch (e) { }
+      var own = input.own === true && q ? MeridianPage.need("knowledge.own") : null, RT = input.guide === true && R.guide && q && !(room === "small" && f.used.length) ? MeridianPage.need("router") : null;
+      return Promise.resolve(RT ? RT.route(q, { kind: "chat", pool: own ? own.recipes() : null, filter: own ? own.on : null, budgetTokens: Math.min(R.guide, Math.floor(left / 4)) }).catch(function () { return null; }) : null).then(function (g) {
+        if (g && !g.empty) put(g.text, "skill", g.used.map(function (u) { var c = g.skills.concat(g.recipes).filter(function (k) { return k.id === u.id; })[0] || {}; return { id: u.id, title: c.title, status: u.src === "pool" ? "recipe" : "skill", version: u.version, from: u.src === "pool" ? "recipe" : "skill" }; }));
+        return own ? own.more(q, { used: used.slice(), have: parts.join("\n"), room: room, left: ctx.left }).catch(function () { return []; }) : [];
+      }).then(function (more) {
+      more.forEach(function (m) { put(m.text, m.from, m.cards); });
+      if (M && q && input.notes > 0) noted(M, q, input).forEach(function (h) {
+        if (has(h.id) || parts.some(function (p) { return h.title && p.indexOf(h.title) >= 0; })) return;
+        /* the trust as it holds here: a record verified on another phone or Android says so (Constitution C8) */
+        put("--- NOTE " + h.id + " [" + h.trust + (h.scope ? ": " + h.scope : "") + "] ---\n" + h.title + (h.url ? " (" + h.url + ")" : "") + ": " + h.text.slice(0, R.note), "note", [{ id: h.id, title: h.title, status: h.trust, source: h.source }]);
+      });
       SK.forEach(function (id) {
         var c = (W.SKILL_CARDS || {})[id];
         if (c) put("--- SKILL " + id + " (" + c.title + ") ---\n" + rulesOf(c), "skill", [{ id: id, title: c.title, status: "skill", version: versionOf(c.body) }]);
       });
       if (M && q && input.examples > 0) try {
-        x = M.examples(q, { slot: input.slot || "", n: input.examples, chars: Math.min(Number(input.chars) > 0 ? left : 1800, left - 2) });
+        x = M.examples(q, { slot: input.slot || "", n: input.examples, chars: Math.min(Number(input.chars) > 0 ? left : R.examples, left - 2) });
         put(x.text, "examples", x.used.map(function (id) { return { id: id, title: "A task this phone did and verified", status: "verified" }; }));
       } catch (e) { }
       var HEAD = "Career Library: relevant professional competencies (source status retained; guidance only, never above a proven fix or the run's own evidence):\n";
@@ -223,11 +244,17 @@
       } catch (e) { }
       var work = []; if (M && q && input.work > 0) try { x = M.episodes({ q: q.slice(0, 1500), slot: input.slot || "" }); work = (x && x.ok ? x.rows || [] : []).filter(function (r) { return r && r.reply && (r.trust === "VERIFIED" || Number(r.reward) >= 1); }).slice(0, input.work); } catch (e) { }
       return { work: work, verdict: used.length || fx.fixes.length || fx.lessons.length || work.length ? "found" : "nothing", text: parts.join("\n\n"), note: !used.length && task ? (room === "tiny" ? f.text.slice(0, 300) : f.text) : "", used: used, cards: cards,
-        fixes: fx.fixes, lessons: fx.lessons,
+        fixes: fx.fixes, lessons: fx.lessons, task: task,
         evidence: { cards: !v.hits ? "words" : v.hits.some(function (h) { return h.rerank !== undefined; }) ? "words, meaning and a second reading" : "words and meaning", why: v.why } };
+      });
     });
   }
   MeridianEngines.answer("knowledge", "find", find);
+  /* knowledge.brief: who the model is and what it has here, sized for it; method: the long way of working (for a big model) */
+  MeridianEngines.answer("knowledge", "brief", function (i) {
+    var size = i.size === "mini" || i.size === "small" ? i.size : "full", t = agent({ app: i.app || APP, size: size });
+    return { verdict: t ? "found" : "nothing", text: t || "You are Meridian, the user's assistant on this phone. Reply in the language of the user's last message (Croatian or English).", method: i.method === true ? String(W.APEX_PROMPT || "") : "" };
+  });
   /* Search-index is a higher engine station: the library receives its implementation through the declared page capability. */
   function embeddingBridge() {
     if (typeof MeridianPage === "undefined" || !MeridianPage.need) return null;
@@ -260,7 +287,7 @@
     if (remote) return semanticSearchWith(remote, query, opt);
     var bridge = embeddingBridge();
     if (bridge && typeof bridge.refresh === "function") {
-      return bridge.refresh().then(function () {
+      return Promise.resolve().then(function () { return bridge.refresh(); }).then(function () {
         var refreshed = remoteSearch();
         return refreshed ? semanticSearchWith(refreshed, query, opt) : [];
       }).catch(function () { return []; });

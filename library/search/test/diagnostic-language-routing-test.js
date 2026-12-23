@@ -8,7 +8,7 @@ const ok = (condition, name, detail) => {
   if (!condition) fails++;
 };
 const read = p => fs.readFileSync(path.join(root, p), "utf8");
-const router = read("engine/router/web/meridian-router.js");
+const router = read("library/search/web/meridian-cardrouter.js");
 const tree = read("library/tree-link/web/skill-trees.js");
 const cards = read("library/pack/web/skill-cards.js");
 const card = read("library/tree-link/web/skills-workspace/agents/1-code/tier-3-specialisations/L-25-mobile-and-android-development/references/L-25.md");

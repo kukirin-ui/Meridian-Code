@@ -155,7 +155,7 @@ document.addEventListener("click", function (ev) {
   }
 }, true);
 
-fget("__library__").then(function (v) { if (v && v.items) { LIB = v; LIBIDX = null; } });
+fget("__library__").then(function (v) { if (v && v.items) { LIB = v; } });
 /* 3.0.00: a new mirror version (Core learned something) redraws the screen when Chat is idle */
 if (window.MeridianMind) MeridianMind.onChange(function () { if (!busy) { try { paint(); } catch (e) {} } });
 window.teacherItems = teacherItems;

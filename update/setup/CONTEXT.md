@@ -55,6 +55,6 @@ gets its question in PROBES and its step in SelfTest.scenario.
 ## Aurora's models, by themselves
 
 `MeridianSetup.aurora` runs each time Core starts, while Aurora is on: what is missing comes back from the copy Termux keeps
-(`Vault`, `~/.meridian/vault/aurora-*`), else from the internet (Wi-Fi, or mobile data once it was allowed), and Termux gets a
+(`Vault`, `~/.meridian/vault/aurora-*`), else from the internet (Wi-Fi or mobile data, not while roaming), and Termux gets a
 copy of what is whole. An update keeps Core's files; removing Core or clearing its data does not, and then the copy saves the
 download. Every file that comes back is checked by its size and SHA-256.

@@ -2,10 +2,13 @@ ask assurance.health
 ask assurance.selftest
 ask build.program
 ask build.project
+ask knowledge.brief
 ask knowledge.choose
 ask knowledge.find
 ask knowledge.keep
 ask knowledge.outcome
+ask knowledge.reply
+ask knowledge.translate
 ask lab.case
 ask media.diagram
 ask media.make
@@ -16,8 +19,11 @@ ask models.state
 ask phone.do
 ask phone.read
 ask repair.diagnose
+ask repair.doctor
 ask repair.fix
+ask research.keep
 ask research.read
+ask research.web
 ask run.code
 ask run.job
 ask run.keep

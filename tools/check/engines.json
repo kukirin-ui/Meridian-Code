@@ -19,7 +19,7 @@
     "Route": ["engine/router", "ports/8080", "ports/8081", "ports/8082", "ports/8083", "ports/8087"],
     "Run a server": ["engine/start-port", "engine/stop-port", "engine/port-health", "engine/residency-manager", "engine/build-manager", "engine/port-preset"],
     "Files": ["engine/model-catalog", "engine/model-store", "engine/gguf-reader", "engine/adapter-manager"],
-    "Measure": ["engine/fit", "engine/bench-runner", "engine/proven-settings", "engine/speed-predictor", "fixer/model-record"],
+    "Measure": ["engine/fit", "engine/bench-runner", "engine/proven-settings", "engine/speed-predictor", "fixer/model-record", "hardware/cpu-clusters"],
     "Elsewhere": ["peer/mesh", "cloud/complete", "cloud/platforms"]
    }
   },
@@ -94,8 +94,8 @@
    "purpose": "The phone itself: readings, and what may be changed on it.",
    "page": {"app": "gaming", "go": "tools", "label": "Gaming, Tools"},
    "parts": {
-    "Readings": ["hardware/battery", "hardware/cpu-clusters", "hardware/network", "hardware/system", "hardware/platform"],
-    "Control": ["phone/elevation", "phone/files", "phone/apps", "phone/device-actions", "phone/net-switch", "hardware/task-killer", "hardware/memory-guard"],
+    "Readings": ["hardware/battery", "hardware/network", "hardware/system", "hardware/platform"],
+    "Control": ["phone/files", "phone/apps", "phone/device-actions", "hardware/task-killer", "hardware/memory-guard"],
     "Gaming": ["hardware/bench", "hardware/net-speed", "hardware/profiles", "hardware/game-bubble"]
    }
   },
@@ -109,6 +109,6 @@
    }
   }
  },
- "foundation": ["bus/link", "bus/ports", "core/constitution", "core/secrets", "core/settings", "kernel/android-json", "kernel/facts", "kernel/test-tools", "kernel/bandit", "kernel/care", "kernel/clock", "kernel/db", "kernel/detector", "kernel/health", "kernel/jscompat", "kernel/json", "kernel/page", "kernel/proof", "kernel/rhythm", "kernel/rust", "kernel/tasks", "kernel/text", "kernel/trust", "kernel/unify"],
+ "foundation": ["phone/net-switch", "phone/elevation", "bus/link", "bus/ports", "core/constitution", "core/secrets", "core/settings", "kernel/android-json", "kernel/facts", "kernel/test-tools", "kernel/bandit", "kernel/care", "kernel/clock", "kernel/db", "kernel/detector", "kernel/health", "kernel/jscompat", "kernel/json", "kernel/page", "kernel/proof", "kernel/rhythm", "kernel/rust", "kernel/tasks", "kernel/text", "kernel/trust", "kernel/unify"],
  "apps": ["front/chat", "front/chat-kit", "front/core", "front/gaming", "front/nullcloud", "front/parallel", "front/shell", "front/steps", "front/theme", "front/workspace-selector", "third/themes"]
 }

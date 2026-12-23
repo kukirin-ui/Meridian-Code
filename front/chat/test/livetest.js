@@ -428,14 +428,14 @@ function poll(lines) {
     "two safe commands in one reply both run before the model continues", a.run("JSON.stringify(__sent)"));
 
   toolSeat();
-  a.run("window.__lessons = 0; window.__trains = 0; saveLessons = function () { __lessons++; }; trainLog = function () { __trains++; };");
+  a.run("window.__lessons = 0; window.__trains = 0; MeridianEngines.answer('knowledge', 'reply', function (i) { if (i.lessons) __lessons++; return { verdict: 'nothing', clean: i.reply, open: [], saved: [] }; });");
   await sendTool("```termux\nrm notes.txt\n```");
   ok(a.run("__sent && __sent.asks") === 1 && a.run("__sent.jobs.length") === 0 && /rm notes\.txt/.test(String(a.run("__sent.texts.join('\\n')")))
     && !/exit /.test(String(a.run("__sent.texts.join('\\n')"))) && a.run("__lessons") === 1,
     "a command that needs a tap is left in the answer and is not run", a.run("JSON.stringify(__sent)"));
 
   toolSeat();
-  a.run("window.__lessons = 0; window.__trains = 0; saveLessons = function () { __lessons++; }; trainLog = function () { __trains++; };"
+  a.run("window.__lessons = 0; window.__trains = 0; MeridianEngines.answer('knowledge', 'reply', function (i) { if (i.lessons) __lessons++; return { verdict: 'nothing', clean: i.reply, open: [], saved: [] }; });"
     + "MeridianJobs.available = function () { return false; }; window.MeridianPhone = window.MeridianPhone || {}; MeridianPhone.startJob = function () { return 'missing'; };");
   await sendTool("```termux\necho hi\n```");
   ok(a.run("__sent && __sent.asks") === 1 && a.run("__jobs.length") === 0 && /did not run/.test(String(a.run("__sent.texts.join('\\n')"))) && a.run("__lessons") === 0 && a.run("__trains") === 0,
@@ -498,7 +498,7 @@ function poll(lines) {
     "Stop after a command finished keeps the output and does not keep the next answer", a.run("JSON.stringify(__sent)"));
 
   toolSeat();
-  a.run("window.__jobMode = 'core'; window.__lessons = 0; window.__trains = 0; saveLessons = function () { __lessons++; }; trainLog = function () { __trains++; };");
+  a.run("window.__jobMode = 'core'; window.__lessons = 0; window.__trains = 0; MeridianEngines.answer('knowledge', 'reply', function (i) { if (i.lessons) __lessons++; return { verdict: 'nothing', clean: i.reply, open: [], saved: [] }; });");
   await sendTool("```termux\necho hi\n```");
   ok(a.run("__sent && __sent.asks") === 1 && /did not run/.test(String(a.run("__sent.texts.join('\\n')"))) && /did not take the request/.test(String(a.run("__sent.texts.join('\\n')")))
     && a.run("__lessons") === 0 && a.run("__trains") === 0,

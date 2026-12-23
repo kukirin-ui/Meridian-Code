@@ -11,6 +11,7 @@ const ctx = {
   JSON, Promise, Date,
   setTimeout(f, ms) { timers.push({ f, ms, on: true }); return timers.length; },
   clearTimeout(id) { if (timers[id - 1]) timers[id - 1].on = false; },
+  MeridianEngines: { answer() {} },
   MeridianData: { lang: () => JSON.stringify({ ok: true, on: true, pack: "ready" }), langAsync(op, json, id) { sent.push(id); } }
 };
 ctx.window = ctx;

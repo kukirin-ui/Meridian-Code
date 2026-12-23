@@ -12,8 +12,7 @@
   "front/chat-kit",
   "kernel/clock",
   "kernel/json",
-  "kernel/page",
-  "library/learn-export"
+  "kernel/page"
  ],
  "runs": "on-demand",
  "every_min": 0,

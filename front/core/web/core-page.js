@@ -781,7 +781,7 @@
           : result || (p.mb + " MB · not installed");
         var action = p.ready ? "" : '<button type="button" class="tw-b" data-au-dl="' + esc(k) + '">' + (result.indexOf("not downloaded") === 0 ? "Retry download" : "Download") + '</button>';
         return TW().row(p.title, mark, action);
-      }).join("") + (packs.every(function (k) { return m[k].ready; }) ? "" : '<div class="u-note">Core fetches these by itself: from the copy Termux keeps, else from the internet on Wi-Fi. Download starts it now, on mobile data too.</div>'), "");
+      }).join("") + (packs.every(function (k) { return m[k].ready; }) ? "" : '<div class="u-note">Core fetches these by itself: from the copy Termux keeps, else from the internet, on Wi-Fi or mobile data (not while roaming). Download starts it now.</div>'), "");
       /* Core publishes progress and the final result through models.last. Keep polling only while a download is active. */
       if (anyBusy && !auWatch) auWatch = W.setTimeout(function () {
         auWatch = 0;

@@ -253,12 +253,12 @@ function runTermux(job, auto) {
     meLog(label, !ok ? "declined" : free ? (auto ? "auto" : "tap, me mode") : "confirmed");
     if (!ok) return;
     toast("Running in Termux…");
-    MeridianEngines.script(cmd, 120, { from: "aurora" }).then(function (r) {
+    MeridianEngines.script(cmd, 120, { from: "aurora" }).then(async function (r) {
       /* it never started: not an exit, and not a result for the model */
       if (r.state === "refused") { toast(r.why); return; }
       const out = r.state === "ran" || r.state === "stopped" ? r.out.slice(-6000) : "(" + r.why + ")", code = r.code == null ? "?" : r.code;
       const passed = jobPassed(code, out);
-      const row = trainOutcome(passed, String(out).trim().split("\n").filter(Boolean).slice(-2).join(" | ").slice(0, 200), jobTrace(J), "termux exit " + code + " · " + String(label).slice(0, 150));
+      const row = ((await MeridianEngines.ask("knowledge", "outcome", { closed: { pass: passed, err: String(out).trim().split("\n").filter(Boolean).slice(-2).join(" | ").slice(0, 200), hint: jobTrace(J) }, evidence: "termux exit " + code + " · " + String(label).slice(0, 150) }, { from: "chat" })).output || {}).row;
       const normal = function (note) {
         draft = "Output of `" + label + "` (exit " + code + "):\n```\n" + out + "\n```\nContinue with this output.";
         const cmdTaint = !J.label ? meCmdTaint(cmd) : "";
@@ -321,7 +321,7 @@ function buildInbox() {
     if (line) { line.content = head + where + why; line.done = true; line.ok = !!m.ok; }
     else c.messages.push({ role: "assistant", seat: "Parallel", build: m.id, done: true, ok: !!m.ok, ts: Date.now(), content: head + where + why });
     c.updated = Date.now();
-    trainOutcome(!!m.ok, m.ok ? "" : String((m.failures || [])[0] || m.note || "").slice(0, 200), p.request.split("\n")[0].slice(0, 80), "parallel sandbox " + m.id + ": " + (m.ok ? "tests passed" : "failed"));
+    MeridianEngines.ask("knowledge", "outcome", { closed: { pass: !!m.ok, err: m.ok ? "" : String((m.failures || [])[0] || m.note || "").slice(0, 200), hint: p.request.split("\n")[0].slice(0, 80) }, evidence: "parallel sandbox " + m.id + ": " + (m.ok ? "tests passed" : "failed") }, { from: "chat" });
     delete b[m.id];
     /* the model goes on with the result, in the chat that asked, like a command's output */
     const shown = (m.files || []).map(function (f) { return f.path + "\n```" + (m.lang || "") + "\n" + String(f.text).replace(/\n+$/, "") + "\n```"; }).join("\n\n");

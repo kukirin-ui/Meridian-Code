@@ -2,7 +2,7 @@
    through Chat's own local path (coreAnswerOnce to 8080, Core picks and wakes the server), never an online seat, and they
    write nothing into the owner's chats.
    - chat.ask   ARG is "question|answer pattern" (the first | splits them; the pattern may hold more): the answer must match.
-   - library.find  the Library's search (pickSkills over the built-in cards) finds a known card by its words, and the same
+   - library.find  the Library's search (knowledge.find with the skill cards) finds a known card by its words, and the same
                    words typed with Croatian letters find it too (fold: č ć -> c, š -> s, ž -> z, đ -> d). */
 (function (W) {
   "use strict";
@@ -27,12 +27,13 @@
   }, { maxMs: 170000 });
 
   Q.add("library.find", function (arg) {
-    if (typeof W.pickSkills !== "function" || !W.SKILL_CARDS) return { ok: false, said: "the Library's search or its built-in cards are not in this page" };
     var p = String(arg || "").split("|"), words = p[0], id = p[1], cro = p[2] || words;
-    var a = W.pickSkills(words, 3), b = W.pickSkills(cro, 3);
-    var title = W.SKILL_CARDS[id] ? W.SKILL_CARDS[id].title : "?";
-    if (a.indexOf(id) < 0) return { ok: false, said: "\"" + words + "\" did not find " + id + " (" + title + "); it found " + (a.join(", ") || "nothing") };
-    if (b.indexOf(id) < 0) return { ok: false, said: "the Croatian spelling \"" + cro + "\" did not find " + id + "; it found " + (b.join(", ") || "nothing") };
-    return { ok: true, said: "\"" + words + "\" and \"" + cro + "\" both find " + id + " (" + title + ")" };
-  });
+    function look(q) { return W.MeridianEngines.ask("knowledge", "find", { q: q, room: "full", library: false, learned: false, guide: true }, { from: "selftest" }).then(function (r) { return r.used; }); }
+    return Promise.all([look(words), look(cro)]).then(function (r) {
+      var title = (W.SKILL_CARDS || {})[id] ? W.SKILL_CARDS[id].title : "?";
+      if (r[0].indexOf(id) < 0) return { ok: false, said: "\"" + words + "\" did not find " + id + " (" + title + "); it found " + (r[0].join(", ") || "nothing") };
+      if (r[1].indexOf(id) < 0) return { ok: false, said: "the Croatian spelling \"" + cro + "\" did not find " + id + "; it found " + (r[1].join(", ") || "nothing") };
+      return { ok: true, said: "\"" + words + "\" and \"" + cro + "\" both find " + id + " (" + title + ")" };
+    });
+  }, { maxMs: 15000 });
 })(window);

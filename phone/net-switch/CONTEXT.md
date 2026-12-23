@@ -1,6 +1,6 @@
 # Net switch
 
-- Kind: service · state: built · after: bus/ports · web after: cloud/platforms, front/chat-kit, kernel/page, kernel/text
+- Kind: service · state: built · after: bus/ports · web after: front/chat-kit, kernel/page
 
 `src/android`: Net (`window.MeridianNet`, the app's internet switch), moved unchanged from the old shared Java.
 
