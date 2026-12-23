@@ -154,3 +154,36 @@ fn normalize_lexical(path: &Path) -> PathBuf {
     }
     out
 }
+
+/// Returns true if a relative path looks like a test, mock, stub, or fixture file.
+pub fn is_test_or_mock_path(rel: &str) -> bool {
+    if is_test_path(rel) {
+        return true;
+    }
+    let lower = rel.to_ascii_lowercase();
+    if lower.starts_with("mock/")
+        || lower.starts_with("mocks/")
+        || lower.contains("/mock/")
+        || lower.contains("/mocks/")
+        || lower.contains("/__mocks__/")
+        || lower.contains("/fixture/")
+        || lower.contains("/fixtures/")
+        || lower.contains("/stub/")
+        || lower.contains("/stubs/")
+    {
+        return true;
+    }
+    let name = lower.rsplit('/').next().unwrap_or(&lower);
+    name.starts_with("mock_")
+        || name.ends_with("_mock.py")
+        || name.ends_with("_mock.go")
+        || name.ends_with("_mock.rs")
+        || name.contains(".mock.")
+        || name.ends_with("mock.java")
+        || name.ends_with("mock.kt")
+}
+
+/// Returns the parent folder of a slash-separated relative path (empty string for root).
+pub fn folder_of(rel: &str) -> &str {
+    rel.rsplit_once('/').map(|(d, _)| d).unwrap_or("")
+}

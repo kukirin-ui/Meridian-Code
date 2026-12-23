@@ -542,3 +542,74 @@ fn binary_cache_version_checksum_and_truncation_recovery() {
     assert_eq!(rt["rebuilt"], true);
     assert_eq!(rt["files"], 1);
 }
+
+#[test]
+fn ranking_without_noise_rarity_locality_and_test_demotion() {
+    let tmp = TempDir::new("ranking");
+
+    // 6 files all define noisy generic helper `get` and `add`
+    for i in 0..6 {
+        tmp.write(
+            &format!("noise/n{i}.js"),
+            "export function get() { return 1; }\nexport function add(a, b) { return a + b; }\n",
+        );
+    }
+
+    // Production file defining rare domain symbol `dispatchPayment` plus noisy `get`
+    tmp.write(
+        "app/billing.js",
+        "export function get() { return 0; }\nexport function dispatchPayment(order) { return order; }\n",
+    );
+    // Caller importing billing.js and calling dispatchPayment + get
+    tmp.write(
+        "app/checkout.js",
+        "import { dispatchPayment, get } from \"./billing.js\";\nexport function finishOrder(o) { get(); return dispatchPayment(o); }\n",
+    );
+    // Same-folder helper also calling dispatchPayment
+    tmp.write(
+        "app/refund.js",
+        "export function refundOrder(o) { return dispatchPayment(o); }\n",
+    );
+    // Test and mock files that reference billing.js heavily
+    tmp.write(
+        "tests/billing.test.js",
+        "import { dispatchPayment } from \"../app/billing.js\";\nexport function testBilling() { return dispatchPayment(1); }\n",
+    );
+    tmp.write(
+        "mocks/billing_mock.js",
+        "export function dispatchPaymentMock() { return 0; }\n",
+    );
+
+    clear_cache(&tmp.path);
+
+    // 1. Focus on app/billing.js: rare `dispatchPayment` must appear before noisy `get`
+    let m = scan::run(
+        "map",
+        &json!({ "root": tmp.root_str(), "focus": "app/billing.js", "budget": 6000 }),
+    );
+    assert_eq!(m["ok"], true);
+    let files = m["files"].as_array().unwrap();
+    assert_eq!(files[0]["path"], "app/billing.js");
+    let defs = files[0]["defs"].as_array().unwrap();
+    assert_eq!(defs[0]["name"], "dispatchPayment", "rare domain def should beat noisy 'get': {defs:?}");
+
+    // 2. Without test focus, production files rank above test/mock files
+    let m_prod = scan::run("map", &json!({ "root": tmp.root_str(), "budget": 6000 }));
+    let prod_paths: Vec<&str> = m_prod["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x["path"].as_str().unwrap())
+        .collect();
+    let billing_pos = prod_paths.iter().position(|&p| p == "app/billing.js").unwrap();
+    let test_pos = prod_paths.iter().position(|&p| p == "tests/billing.test.js").unwrap();
+    assert!(billing_pos < test_pos, "prod should rank above test: {prod_paths:?}");
+
+    // 3. When focus IS a test file, that test file ranks #1
+    let m_test = scan::run(
+        "map",
+        &json!({ "root": tmp.root_str(), "focus": "tests/billing.test.js", "budget": 6000 }),
+    );
+    let test_files = m_test["files"].as_array().unwrap();
+    assert_eq!(test_files[0]["path"], "tests/billing.test.js");
+}

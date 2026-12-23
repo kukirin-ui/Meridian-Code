@@ -13,7 +13,7 @@ use crate::affinity::worker_count;
 use crate::cache::{load_or_refresh, MAX_FILE_BYTES};
 use crate::graph::UseGraph;
 use crate::lang::Lang;
-use crate::path::{canonical_root, inside, is_test_path, rel_slash};
+use crate::path::{canonical_root, inside, is_test_or_mock_path, is_test_path, rel_slash};
 use crate::regex::Regex;
 
 pub fn dispatch(op: &str, args: &Value) -> Result<Value, String> {
@@ -149,14 +149,15 @@ fn op_map(args: &Value) -> Result<Value, String> {
             break;
         }
 
-        // Rank definitions in this file by cross-file usage count, then sureness, then line
+        // Rank definitions in this file by rarity-weighted score, then sureness, then line
         let mut def_idxs: Vec<usize> = (0..f.defs.len()).collect();
         def_idxs.sort_by(|&a, &b| {
             let da = &f.defs[a];
             let db = &f.defs[b];
-            let ua = graph.symbol_file_uses.get(&da.name).copied().unwrap_or(0);
-            let ub = graph.symbol_file_uses.get(&db.name).copied().unwrap_or(0);
-            ub.cmp(&ua)
+            let sa = graph.def_rank_score(&da.name, da.sure);
+            let sb = graph.def_rank_score(&db.name, db.sure);
+            sb.partial_cmp(&sa)
+                .unwrap_or(std::cmp::Ordering::Equal)
                 .then_with(|| db.sure.cmp(&da.sure))
                 .then_with(|| da.line.cmp(&db.line))
         });
@@ -272,7 +273,7 @@ fn op_find(args: &Value) -> Result<Value, String> {
             .filter(|t| path_tokens.contains(t.as_str()))
             .collect();
 
-        let test_factor = if is_test_path(&f.path) { 0.65 } else { 1.0 };
+        let test_factor = if is_test_or_mock_path(&f.path) { 0.45 } else { 1.0 };
 
         // Score file itself
         if !path_matches.is_empty() {

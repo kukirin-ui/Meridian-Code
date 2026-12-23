@@ -1,8 +1,9 @@
-//! Dependency graph, Personalized PageRank, and transitive impact analysis.
+//! Dependency graph, noise-free Personalized PageRank, and transitive impact analysis.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::cache::{FileEntry, ProjectIndex};
+use crate::path::{folder_of, is_test_or_mock_path};
 
 pub struct ImpactResult {
     pub direct: Vec<(usize, Vec<String>)>,
@@ -16,6 +17,20 @@ pub struct UseGraph {
     pub in_edges: Vec<Vec<(usize, Vec<String>)>>,
     /// How many *other* files use each symbol name
     pub symbol_file_uses: HashMap<String, usize>,
+    /// How many files define each symbol name (for IDF rarity weighting)
+    pub symbol_def_files: HashMap<String, usize>,
+    /// Resolved direct import targets per file
+    pub import_targets: Vec<HashSet<usize>>,
+}
+
+/// Rarity weight for a symbol defined in `def_file_count` files.
+/// A name defined in 1 file gets 1.0; names defined in many files (`get`, `add`, `run`, `ok`) decay sharply.
+pub fn symbol_rarity(def_file_count: usize) -> f64 {
+    if def_file_count <= 1 {
+        1.0
+    } else {
+        1.0 / (def_file_count as f64).powf(1.5)
+    }
 }
 
 impl UseGraph {
@@ -37,6 +52,11 @@ impl UseGraph {
             }
         }
 
+        let symbol_def_files: HashMap<String, usize> = def_to_files
+            .iter()
+            .map(|(k, v)| ((*k).to_string(), v.len()))
+            .collect();
+
         let mut symbol_file_uses: HashMap<String, usize> = HashMap::new();
         for f in &index.files {
             let own_defs: HashSet<&str> = f.defs.iter().map(|d| d.name.as_str()).collect();
@@ -48,19 +68,23 @@ impl UseGraph {
             }
         }
 
+        let mut import_targets: Vec<HashSet<usize>> = vec![HashSet::new(); n];
         let mut out_edges: Vec<Vec<(usize, f64)>> = vec![Vec::new(); n];
         let mut in_edges_map: Vec<HashMap<usize, Vec<String>>> = vec![HashMap::new(); n];
 
         for (src_idx, f) in index.files.iter().enumerate() {
             let mut weights: HashMap<usize, f64> = HashMap::new();
             let mut reasons: HashMap<usize, Vec<String>> = HashMap::new();
+            let src_folder = folder_of(&f.path);
 
             // 1. Import edges
+            let mut imported_set = HashSet::new();
             for imp in &f.imports {
                 for target in resolve_import(f, imp, &path_to_idx, &stem_to_idxs, &index.files) {
                     if target == src_idx {
                         continue;
                     }
+                    imported_set.insert(target);
                     *weights.entry(target).or_insert(0.0) += 3.0;
                     let r = reasons.entry(target).or_default();
                     let label = format!("imports {imp}");
@@ -70,26 +94,53 @@ impl UseGraph {
                 }
             }
 
-            // 2. Symbol-use edges
-            let own_defs: HashSet<&str> = f.defs.iter().map(|d| d.name.as_str()).collect();
+            // 2. Noise-free symbol-use edges:
+            //    Weigh by symbol rarity, spread across all candidate definitions, and prefer:
+            //    same file (8.0) > imported file (4.0) > same folder (2.0) > other file (0.5).
             for sp in &f.use_spans {
                 let sym = index.sym_name(sp.sym_id);
-                if own_defs.contains(sym) {
-                    continue;
-                }
                 let Some(def_files) = def_to_files.get(sym) else {
                     continue;
                 };
-                // Skip ultra-common names defined in > 12 files (e.g. "init", "run", "main")
-                if def_files.len() > 12 {
+                let rarity = symbol_rarity(def_files.len());
+                if rarity < 0.01 {
                     continue;
                 }
-                let w = (1.0 + sp.len as f64).ln() / (def_files.len() as f64);
+
+                let mut cands: Vec<(usize, f64)> = Vec::new();
+                let mut loc_sum = 0.0f64;
                 for &target in def_files {
-                    if target == src_idx || !langs_compatible(f.lang.as_deref(), index.files[target].lang.as_deref()) {
+                    if target != src_idx
+                        && !langs_compatible(f.lang.as_deref(), index.files[target].lang.as_deref())
+                    {
                         continue;
                     }
-                    *weights.entry(target).or_insert(0.0) += w;
+                    let loc = if target == src_idx {
+                        8.0
+                    } else if imported_set.contains(&target) {
+                        4.0
+                    } else if folder_of(&index.files[target].path) == src_folder {
+                        2.0
+                    } else {
+                        0.5
+                    };
+                    loc_sum += loc;
+                    cands.push((target, loc));
+                }
+                if loc_sum <= 0.0 {
+                    continue;
+                }
+
+                let base_w = rarity * (1.0 + sp.len as f64).ln();
+                for (target, loc) in cands {
+                    if target == src_idx {
+                        continue;
+                    }
+                    let edge_w = base_w * (loc / loc_sum);
+                    if edge_w < 0.005 {
+                        continue;
+                    }
+                    *weights.entry(target).or_insert(0.0) += edge_w;
                     let r = reasons.entry(target).or_default();
                     let label = format!("uses {sym}");
                     if !r.contains(&label) && r.len() < 4 {
@@ -98,6 +149,7 @@ impl UseGraph {
                 }
             }
 
+            import_targets[src_idx] = imported_set;
             let mut edges: Vec<(usize, f64)> = weights.into_iter().collect();
             edges.sort_by_key(|&(t, _)| t);
             out_edges[src_idx] = edges;
@@ -120,19 +172,34 @@ impl UseGraph {
             out_edges,
             in_edges,
             symbol_file_uses,
+            symbol_def_files,
+            import_targets,
         }
     }
 
+    /// Computes rarity-weighted score for a definition inside `map`.
+    pub fn def_rank_score(&self, name: &str, sure: bool) -> f64 {
+        let def_files = self.symbol_def_files.get(name).copied().unwrap_or(1);
+        let uses = self.symbol_file_uses.get(name).copied().unwrap_or(0);
+        let rarity = symbol_rarity(def_files);
+        let mut s = rarity * (1.0 + (1.0 + uses as f64).ln());
+        if !sure {
+            s *= 0.6;
+        }
+        s
+    }
+
     /// Computes Personalized PageRank scores over all files.
+    /// Tests and mocks are demoted below production code unless the focus itself is a test/mock.
     pub fn pagerank(&self, index: &ProjectIndex, focus: &[String]) -> Vec<f64> {
         let n = index.files.len();
         if n == 0 {
             return Vec::new();
         }
 
-        // Build personalization vector
         let mut pers = vec![0.0f64; n];
         let mut focus_hits = 0usize;
+        let mut focus_is_test = false;
 
         if !focus.is_empty() {
             for term in focus {
@@ -140,12 +207,19 @@ impl UseGraph {
                 if q.is_empty() {
                     continue;
                 }
+                if is_test_or_mock_path(q) {
+                    focus_is_test = true;
+                }
                 let q_lower = q.to_ascii_lowercase();
+                let q_sym = index.sym_id(q);
                 for (i, f) in index.files.iter().enumerate() {
                     let p_lower = f.path.to_ascii_lowercase();
                     if p_lower == q_lower {
                         pers[i] += 10.0;
                         focus_hits += 1;
+                        if is_test_or_mock_path(&f.path) {
+                            focus_is_test = true;
+                        }
                     } else if p_lower.ends_with(&format!("/{q_lower}")) || p_lower.contains(&q_lower) {
                         pers[i] += 4.0;
                         focus_hits += 1;
@@ -153,7 +227,7 @@ impl UseGraph {
                     if f.defs.iter().any(|d| d.name == q) {
                         pers[i] += 8.0;
                         focus_hits += 1;
-                    } else if index.sym_id(q).is_some_and(|id| f.has_use(id)) {
+                    } else if q_sym.is_some_and(|id| f.has_use(id)) {
                         pers[i] += 1.5;
                         focus_hits += 1;
                     }
@@ -172,7 +246,6 @@ impl UseGraph {
             }
         }
 
-        // Precompute outgoing weight sums
         let out_sums: Vec<f64> = self
             .out_edges
             .iter()
@@ -202,10 +275,18 @@ impl UseGraph {
             std::mem::swap(&mut rank, &mut next);
         }
 
-        // If focus files were named, boost direct neighbors slightly so focus stays at the very top
         if focus_hits > 0 {
             for i in 0..n {
                 rank[i] += 0.25 * pers[i];
+            }
+        }
+
+        // Demote tests and mocks below production code unless the focus itself is a test/mock
+        if !focus_is_test {
+            for (i, f) in index.files.iter().enumerate() {
+                if is_test_or_mock_path(&f.path) {
+                    rank[i] *= 0.20;
+                }
             }
         }
 
@@ -219,7 +300,6 @@ impl UseGraph {
         let mut transitive = Vec::new();
         let mut queue: VecDeque<(usize, usize)> = VecDeque::new();
 
-        // Depth 1: direct dependents
         let mut direct_map: HashMap<usize, Vec<String>> = HashMap::new();
         for &seed in seeds {
             for (dep, reasons) in &self.in_edges[seed] {
@@ -243,7 +323,6 @@ impl UseGraph {
             queue.push_back((dep, 1));
         }
 
-        // Depth >= 2: transitive dependents
         while let Some((curr, depth)) = queue.pop_front() {
             for (dep, _) in &self.in_edges[curr] {
                 if visited.insert(*dep) {
@@ -279,7 +358,6 @@ fn resolve_import(
         return Vec::new();
     }
 
-    // Direct relative path resolution (./foo, ../bar)
     if clean.starts_with("./") || clean.starts_with("../") {
         let base_dir = src.path.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
         let joined = join_rel(base_dir, clean);
@@ -300,12 +378,10 @@ fn resolve_import(
         }
     }
 
-    // Exact path match
     if let Some(&idx) = path_to_idx.get(clean) {
         return vec![idx];
     }
 
-    // Suffix match (e.g. C/C++ #include "foo/bar.h" or Java com.pkg.Foo -> foo/bar.h or Foo.java)
     let slash_form = clean.replace("::", "/").replace('.', "/");
     let last_seg = slash_form
         .rsplit('/')
@@ -355,7 +431,7 @@ fn join_rel(base_dir: &str, rel: &str) -> String {
     parts.join("/")
 }
 
-fn langs_compatible(a: Option<&str>, b: Option<&str>) -> bool {
+pub fn langs_compatible(a: Option<&str>, b: Option<&str>) -> bool {
     match (a, b) {
         (Some(x), Some(y)) if x == y => true,
         (Some("javascript"), Some("typescript")) | (Some("typescript"), Some("javascript")) => true,
