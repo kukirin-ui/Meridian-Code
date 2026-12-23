@@ -544,3 +544,73 @@ fn json_equals(a: &Value, b: &Value) -> bool {
         _ => a == b,
     }
 }
+
+/// JSON Schema draft-07 / 2020-12 validation keywords that this validator does NOT enforce.
+/// Reported explicitly in call responses as "unchecked": [...] so callers never receive
+/// a silent valid: true when unsupported constraints exist.
+const UNCHECKED_VALIDATION_KEYWORDS: &[&str] = &[
+    "pattern",
+    "format",
+    "if",
+    "then",
+    "else",
+    "dependentRequired",
+    "dependentSchemas",
+    "dependencies",
+    "patternProperties",
+    "propertyNames",
+    "contains",
+    "minContains",
+    "maxContains",
+    "prefixItems",
+    "unevaluatedProperties",
+    "unevaluatedItems",
+    "contentMediaType",
+    "contentEncoding",
+    "contentSchema",
+];
+
+/// Collect all unchecked JSON Schema validation keywords present anywhere in schema.
+/// Returns a sorted, deduplicated list of keyword names.
+pub fn collect_unchecked_keywords(schema: &Value) -> Vec<String> {
+    let mut found = std::collections::BTreeSet::new();
+    let mut nodes = 0usize;
+    walk_unchecked(schema, 0, &mut nodes, &mut found);
+    found.into_iter().collect()
+}
+
+fn walk_unchecked(node: &Value, depth: usize, nodes: &mut usize, found: &mut std::collections::BTreeSet<String>) {
+    if depth > MAX_SCHEMA_DEPTH || *nodes > MAX_SCHEMA_NODES {
+        return;
+    }
+    *nodes += 1;
+    let Some(obj) = node.as_object() else {
+        return;
+    };
+
+    for &kw in UNCHECKED_VALIDATION_KEYWORDS {
+        if obj.contains_key(kw) {
+            found.insert(kw.to_string());
+        }
+    }
+
+    for map_kw in ["properties", "$defs", "definitions", "patternProperties", "dependentSchemas"] {
+        if let Some(sub_map) = obj.get(map_kw).and_then(Value::as_object) {
+            for sub in sub_map.values() {
+                walk_unchecked(sub, depth + 1, nodes, found);
+            }
+        }
+    }
+    for single_kw in ["items", "additionalProperties", "not", "if", "then", "else", "contains", "propertyNames"] {
+        if let Some(sub) = obj.get(single_kw) {
+            walk_unchecked(sub, depth + 1, nodes, found);
+        }
+    }
+    for arr_kw in ["allOf", "anyOf", "oneOf", "prefixItems"] {
+        if let Some(arr) = obj.get(arr_kw).and_then(Value::as_array) {
+            for sub in arr {
+                walk_unchecked(sub, depth + 1, nodes, found);
+            }
+        }
+    }
+}

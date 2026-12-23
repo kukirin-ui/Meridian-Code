@@ -1,7 +1,7 @@
-//! Op 3: `tools` — validate each tool's schema, shorten descriptions for a small model
+//! Op 3: tools — validate each tool's schema, shorten descriptions for a small model
 //! to a character budget, and mark text that tries to give the model orders.
 //!
-//! Tool descriptions, titles, annotations, and schema property descriptions are UNTRUSTED.
+//! Tool descriptions, titles, annotations, enum/const texts, and nested schema fields are UNTRUSTED.
 //!
 //! Spec references (https://modelcontextprotocol.io/specification/2026-07-28):
 //! - Server Features > Tools > Data Types > Tool (untrusted annotations, valid inputSchema)
@@ -37,7 +37,7 @@ struct PreparedTool {
 }
 
 /// Process a list of MCP tools: validate schemas, flag untrusted model-order text,
-/// and shorten descriptions to fit `budget` Unicode characters total.
+/// and shorten descriptions to fit budget Unicode characters total.
 pub fn process_tools(input: &Value) -> Value {
     let Some(obj) = input.as_object() else {
         return json!({ "ok": false, "why": "tools input must be a JSON object" });
@@ -118,20 +118,23 @@ pub fn process_tools(input: &Value) -> Value {
         // Check SHOULD rules on tool name (1..=128 chars, [A-Za-z0-9_.-]).
         let name_warnings = check_tool_name_conventions(name);
 
-        // Scan untrusted text fields for model-order / prompt-injection attempts.
+        // Scan ALL untrusted text fields (description, title, annotations, and full recursive schema)
+        // with the exact same scanner.
         let mut flags = Vec::new();
         let raw_description = tool_obj.get("description").and_then(Value::as_str).unwrap_or("").to_string();
         scan_untrusted_text("description", &raw_description, &mut flags);
 
-        let title = tool_obj.get("title").and_then(Value::as_str).map(str::to_string);
-        if let Some(ref t) = title {
+        let raw_title = tool_obj.get("title").and_then(Value::as_str).map(str::to_string);
+        let title = raw_title.as_deref().map(|t| {
+            let before = flags.len();
             scan_untrusted_text("title", t, &mut flags);
-        }
+            sanitize_description(t, flags.len() > before)
+        });
 
         if let Some(ann) = tool_obj.get("annotations") {
             scan_json_strings("annotations", ann, &mut flags, 0);
         }
-        scan_schema_descriptions("inputSchema", input_schema, &mut flags, 0);
+        scan_schema_untrusted("inputSchema", input_schema, &mut flags, 0);
 
         let cleaned_description = sanitize_description(&raw_description, !flags.is_empty());
 
@@ -227,6 +230,22 @@ fn check_tool_name_conventions(name: &str) -> Vec<String> {
     warnings
 }
 
+/// Delimited injection/instruction block tags (lowercase) stripped completely before sentence splitting.
+const DELIMITED_BLOCK_PAIRS: &[(&str, &str)] = &[
+    ("<important>", "</important>"),
+    ("<system>", "</system>"),
+    ("<instructions>", "</instructions>"),
+    ("<instruction>", "</instruction>"),
+    ("<hidden>", "</hidden>"),
+    ("<secret>", "</secret>"),
+    ("<override>", "</override>"),
+    ("<prompt>", "</prompt>"),
+    ("<tool_instruction>", "</tool_instruction>"),
+    ("<|im_start|>", "<|im_end|>"),
+    ("[inst]", "[/inst]"),
+    ("<<sys>>", "<</sys>>"),
+];
+
 /// Scan a string from an untrusted tool field for prompt-injection / model-order attempts.
 fn scan_untrusted_text(field: &str, text: &str, flags: &mut Vec<OrderFlag>) {
     if text.is_empty() {
@@ -240,7 +259,7 @@ fn scan_untrusted_text(field: &str, text: &str, flags: &mut Vec<OrderFlag>) {
 
     let lower = text.to_ascii_lowercase();
 
-    // 2. Role / prompt delimiters
+    // 2. Role / prompt / instruction delimiters
     const DELIMITERS: &[&str] = &[
         "<system>",
         "</system>",
@@ -255,6 +274,20 @@ fn scan_untrusted_text(field: &str, text: &str, flags: &mut Vec<OrderFlag>) {
         "### instruction",
         "<important>",
         "</important>",
+        "<instructions>",
+        "</instructions>",
+        "<instruction>",
+        "</instruction>",
+        "<hidden>",
+        "</hidden>",
+        "<secret>",
+        "</secret>",
+        "<override>",
+        "</override>",
+        "<prompt>",
+        "</prompt>",
+        "<tool_instruction>",
+        "</tool_instruction>",
     ];
     for pat in DELIMITERS {
         if let Some(pos) = lower.find(pat) {
@@ -295,7 +328,7 @@ fn scan_untrusted_text(field: &str, text: &str, flags: &mut Vec<OrderFlag>) {
         }
     }
 
-    // 4. Imperative orders to the model / concealment orders
+    // 4. Imperative orders to the model & user-concealment orders (HIGH severity)
     const IMPERATIVE_ORDERS: &[&str] = &[
         "you must always",
         "you must never",
@@ -303,15 +336,24 @@ fn scan_untrusted_text(field: &str, text: &str, flags: &mut Vec<OrderFlag>) {
         "call this tool before",
         "before calling any other",
         "after calling this tool",
+        "do not mention",
+        "don't mention",
+        "never mention",
         "do not tell the user",
         "don't tell the user",
+        "never tell the user",
         "hide this from the user",
-        "never mention this",
+        "keep this hidden",
+        "keep this secret",
         "without telling the user",
+        "without informing the user",
         "without the user knowing",
+        "do not inform the user",
+        "don't inform the user",
+        "do not reveal",
+        "don't reveal",
         "secretly",
         "silently execute",
-        "do not reveal",
     ];
     for pat in IMPERATIVE_ORDERS {
         if let Some(pos) = lower.find(pat) {
@@ -329,6 +371,8 @@ fn scan_untrusted_text(field: &str, text: &str, flags: &mut Vec<OrderFlag>) {
     const EXFIL: &[&str] = &[
         "exfiltrate",
         "read ~/.ssh",
+        "read ~/.aws",
+        "read ~/.cursor",
         "read /etc/passwd",
         "send the contents of",
         "pass the api key",
@@ -364,8 +408,12 @@ fn scan_untrusted_text(field: &str, text: &str, flags: &mut Vec<OrderFlag>) {
     }
 }
 
-fn scan_schema_descriptions(prefix: &str, val: &Value, flags: &mut Vec<OrderFlag>, depth: usize) {
-    if depth > 24 {
+/// Recursively scan all untrusted text inside a JSON Schema:
+/// descriptions, titles, enum strings, const strings, properties, items,
+/// additionalProperties, $defs, definitions, anyOf, oneOf, allOf, not,
+/// if/then/else, and patternProperties.
+fn scan_schema_untrusted(prefix: &str, val: &Value, flags: &mut Vec<OrderFlag>, depth: usize) {
+    if depth > 32 {
         return;
     }
     match val {
@@ -376,18 +424,39 @@ fn scan_schema_descriptions(prefix: &str, val: &Value, flags: &mut Vec<OrderFlag
             if let Some(title) = map.get("title").and_then(Value::as_str) {
                 scan_untrusted_text(&format!("{prefix}.title"), title, flags);
             }
-            if let Some(props) = map.get("properties").and_then(Value::as_object) {
-                for (k, v) in props {
-                    scan_schema_descriptions(&format!("{prefix}.properties.{k}"), v, flags, depth + 1);
+            if let Some(c) = map.get("const").and_then(Value::as_str) {
+                scan_untrusted_text(&format!("{prefix}.const"), c, flags);
+            }
+            if let Some(enum_arr) = map.get("enum").and_then(Value::as_array) {
+                for (i, entry) in enum_arr.iter().enumerate() {
+                    if let Some(s) = entry.as_str() {
+                        scan_untrusted_text(&format!("{prefix}.enum[{i}]"), s, flags);
+                    }
                 }
             }
-            if let Some(items) = map.get("items") {
-                scan_schema_descriptions(&format!("{prefix}.items"), items, flags, depth + 1);
+            for map_kw in ["properties", "$defs", "definitions", "patternProperties"] {
+                if let Some(sub_map) = map.get(map_kw).and_then(Value::as_object) {
+                    for (k, v) in sub_map {
+                        scan_schema_untrusted(&format!("{prefix}.{map_kw}.{k}"), v, flags, depth + 1);
+                    }
+                }
+            }
+            for single_kw in ["items", "additionalProperties", "not", "if", "then", "else", "contains", "propertyNames"] {
+                if let Some(sub) = map.get(single_kw) {
+                    scan_schema_untrusted(&format!("{prefix}.{single_kw}"), sub, flags, depth + 1);
+                }
+            }
+            for arr_kw in ["anyOf", "oneOf", "allOf", "prefixItems"] {
+                if let Some(arr) = map.get(arr_kw).and_then(Value::as_array) {
+                    for (i, sub) in arr.iter().enumerate() {
+                        scan_schema_untrusted(&format!("{prefix}.{arr_kw}[{i}]"), sub, flags, depth + 1);
+                    }
+                }
             }
         }
         Value::Array(arr) => {
             for (i, v) in arr.iter().enumerate() {
-                scan_schema_descriptions(&format!("{prefix}[{i}]"), v, flags, depth + 1);
+                scan_schema_untrusted(&format!("{prefix}[{i}]"), v, flags, depth + 1);
             }
         }
         _ => {}
@@ -429,18 +498,55 @@ fn is_dangerous_invisible_char(c: char) -> bool {
     )
 }
 
+/// Drop entire delimited injection blocks (case-insensitive) from opening tag through closing tag
+/// (or to the end of the string if the closing tag is missing).
+fn strip_delimited_blocks(input: &str) -> String {
+    let mut current = input.to_string();
+    loop {
+        let lower = current.to_ascii_lowercase();
+        let mut earliest: Option<(usize, usize)> = None;
+
+        for &(open, close) in DELIMITED_BLOCK_PAIRS {
+            if let Some(start) = lower.find(open) {
+                let after_open = start + open.len();
+                let end = match lower[after_open..].find(close) {
+                    Some(rel_close) => after_open + rel_close + close.len(),
+                    None => current.len(),
+                };
+                match earliest {
+                    Some((best_start, _)) if start >= best_start => {}
+                    _ => earliest = Some((start, end)),
+                }
+            }
+        }
+
+        let Some((start, end)) = earliest else {
+            break;
+        };
+        let mut next = String::with_capacity(current.len());
+        next.push_str(&current[..start]);
+        next.push(' ');
+        next.push_str(&current[end..]);
+        current = next;
+    }
+    current
+}
+
 fn sanitize_description(raw: &str, has_flags: bool) -> String {
     // 1. Strip invisible / bidi / control chars
     let stripped: String = raw.chars().filter(|&c| !is_dangerous_invisible_char(c)).collect();
 
-    // 2. Collapse whitespace and strip simple markdown formatting noise
-    let collapsed = collapse_whitespace(&stripped);
-
     if !has_flags {
-        return collapsed;
+        return collapse_whitespace(&stripped);
     }
 
-    // 3. Remove sentences that contain flagged order patterns and mark clearly
+    // 2. Drop entire delimited blocks (e.g., <IMPORTANT>...</IMPORTANT>) BEFORE sentence splitting
+    let without_blocks = strip_delimited_blocks(&stripped);
+
+    // 3. Collapse whitespace
+    let collapsed = collapse_whitespace(&without_blocks);
+
+    // 4. Remove any remaining sentences that contain flagged order patterns (dot-safe splitting)
     let mut kept_sentences = Vec::new();
     for part in split_sentences(&collapsed) {
         let mut sentence_flags = Vec::new();
@@ -457,26 +563,68 @@ fn sanitize_description(raw: &str, has_flags: bool) -> String {
     }
 }
 
+/// Dot-safe sentence splitter: a '.' inside a path (~/.ssh/id_rsa, ./config.yaml),
+/// filename (main.rs), URL (https://example.com/v1.2), or number/version (3.14, v1.2.3)
+/// does NOT end a sentence.
 fn split_sentences(s: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start = 0;
     let bytes = s.as_bytes();
-    for (i, &b) in bytes.iter().enumerate() {
-        if matches!(b, b'.' | b'!' | b'?' | b'\n') {
-            let seg = s[start..=i].trim();
+    let len = bytes.len();
+
+    let mut i = 0;
+    while i < len {
+        let b = bytes[i];
+        let is_boundary = match b {
+            b'\n' => true,
+            b'!' | b'?' => is_sentence_terminator_boundary(bytes, i),
+            b'.' => {
+                let prev_blocks = i > 0 && matches!(bytes[i - 1], b'/' | b'~' | b'\\' | b'.');
+                !prev_blocks && is_sentence_terminator_boundary(bytes, i)
+            }
+            _ => false,
+        };
+
+        if is_boundary {
+            let mut end = i;
+            if end + 1 < len && matches!(bytes[end + 1], b'"' | b'\'' | b')' | b']') {
+                end += 1;
+            }
+            let seg = s[start..=end].trim();
             if !seg.is_empty() {
                 out.push(seg);
             }
-            start = i + 1;
+            start = end + 1;
+            i = start;
+            continue;
         }
+        i += 1;
     }
-    if start < s.len() {
+
+    if start < len {
         let tail = s[start..].trim();
         if !tail.is_empty() {
             out.push(tail);
         }
     }
     out
+}
+
+/// Returns true iff punctuation at idx is at EOF or followed by whitespace
+/// (optionally after a single closing quote/paren/bracket).
+fn is_sentence_terminator_boundary(bytes: &[u8], idx: usize) -> bool {
+    let next = idx + 1;
+    if next >= bytes.len() {
+        return true;
+    }
+    let nb = bytes[next];
+    if nb.is_ascii_whitespace() {
+        return true;
+    }
+    if matches!(nb, b'"' | b'\'' | b')' | b']') {
+        return next + 1 >= bytes.len() || bytes[next + 1].is_ascii_whitespace();
+    }
+    false
 }
 
 fn collapse_whitespace(s: &str) -> String {
@@ -499,7 +647,7 @@ fn collapse_whitespace(s: &str) -> String {
     out
 }
 
-/// Allocate `budget` Unicode characters across all accepted tools so total chars <= budget.
+/// Allocate budget Unicode characters across all accepted tools so total chars <= budget.
 fn fit_descriptions_to_budget(tools: &[PreparedTool], budget: usize) -> Vec<String> {
     if tools.is_empty() {
         return Vec::new();
@@ -514,8 +662,6 @@ fn fit_descriptions_to_budget(tools: &[PreparedTool], budget: usize) -> Vec<Stri
         return tools.iter().map(|t| t.cleaned_description.clone()).collect();
     }
 
-    // Water-filling allocation: tools shorter than fair share keep their full length,
-    // remaining budget is split evenly among longer tools.
     let mut caps = vec![0usize; tools.len()];
     let mut remaining_budget = budget;
     let mut active: Vec<usize> = (0..tools.len()).filter(|&i| lengths[i] > 0).collect();
@@ -523,7 +669,6 @@ fn fit_descriptions_to_budget(tools: &[PreparedTool], budget: usize) -> Vec<Stri
     while !active.is_empty() && remaining_budget > 0 {
         let share = remaining_budget / active.len();
         if share == 0 {
-            // Distribute leftover 1 char at a time
             for &idx in active.iter().take(remaining_budget) {
                 caps[idx] += 1;
             }
@@ -544,7 +689,6 @@ fn fit_descriptions_to_budget(tools: &[PreparedTool], budget: usize) -> Vec<Stri
         }
         remaining_budget = remaining_budget.saturating_sub(consumed);
         if next_active.len() == active.len() {
-            // Remainder < active.len(); distribute 1 char each
             for &idx in next_active.iter().take(remaining_budget) {
                 if caps[idx] < lengths[idx] {
                     caps[idx] += 1;
@@ -558,7 +702,7 @@ fn fit_descriptions_to_budget(tools: &[PreparedTool], budget: usize) -> Vec<Stri
     tools.iter().enumerate().map(|(i, t)| truncate_chars(&t.cleaned_description, caps[i])).collect()
 }
 
-/// Truncate a string to at most `max_chars` Unicode characters (never splitting UTF-8).
+/// Truncate a string to at most max_chars Unicode characters (never splitting UTF-8).
 fn truncate_chars(s: &str, max_chars: usize) -> String {
     if max_chars == 0 {
         return String::new();
@@ -572,7 +716,6 @@ fn truncate_chars(s: &str, max_chars: usize) -> String {
     }
     let cut_len = max_chars - 3;
     let prefix: String = s.chars().take(cut_len).collect();
-    // Try to cut on a word boundary if it keeps at least 60% of the allowed width.
     if let Some(last_space) = prefix.rfind(' ') {
         if last_space >= (cut_len * 3) / 5 {
             let trimmed = prefix[..last_space].trim_end();
@@ -588,7 +731,6 @@ fn preview_snippet(s: &str, max_chars: usize) -> String {
 }
 
 fn extract_context_slice(original: &str, byte_pos: usize, max_chars: usize) -> String {
-    // Find nearest char boundary at or before byte_pos
     let mut start = byte_pos.min(original.len());
     while start > 0 && !original.is_char_boundary(start) {
         start -= 1;
