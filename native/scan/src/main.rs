@@ -19,9 +19,14 @@ fn run_cli() -> Value {
     let Some(op) = std::env::args().nth(1) else {
         return json!({
             "ok": false,
-            "why": "usage: meridian-scan <index|map|find|search|uses|impact|around|edges>"
+            "why": "usage: meridian-scan <index|map|find|search|uses|impact|around|edges|ask>"
         });
     };
+
+    if op == "ask" {
+        quick::cores::pin(&quick::cores::fast());
+        return scan::ask::answer(&std::env::args().nth(2).unwrap_or_default());
+    }
 
     let mut buf = String::new();
     if let Err(e) = io::stdin().read_to_string(&mut buf) {

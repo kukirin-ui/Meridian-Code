@@ -6,11 +6,14 @@
 
 /// Returns the number of worker threads to use: available affinity cores minus one, clamped to >= 1.
 pub fn worker_count() -> usize {
-    affinity_cores()
-        .or_else(|| std::thread::available_parallelism().ok().map(|n| n.get()))
-        .unwrap_or(1)
-        .saturating_sub(1)
-        .max(1)
+    cores().saturating_sub(1).max(1)
+}
+/// For the few milliseconds of one answer: every core this process may use, eight at most.
+pub fn hands() -> usize {
+    cores().clamp(1, 8)
+}
+fn cores() -> usize {
+    affinity_cores().or_else(|| std::thread::available_parallelism().ok().map(|n| n.get())).unwrap_or(1)
 }
 
 #[cfg(any(target_os = "linux", target_os = "android"))]

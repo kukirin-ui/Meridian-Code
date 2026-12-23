@@ -15,27 +15,20 @@
   "use strict";
   var MAX = 60000;
   function b64(s) { var u = unescape(encodeURIComponent(s)); return btoa(u); }
-  /* only a folder inside Termux's home or the shared storage, as the Coder's own hands do it (agent/coder root_of) */
-  function script(asks, root, key) {
-    return '[ -x "$MERIDIAN_SCAN" ] || { echo ' + key + 'NOSCAN; exit 0; }\n'
-      + "R=$(printf %s '" + b64(root) + "' | base64 -d); case \"$R\" in '~'|'$HOME') R=$HOME;; '~/'*) R=\"$HOME/${R#??}\";; '$HOME/'*) R=\"$HOME/${R#??????}\";; esac\n"
-      + 'R=$(realpath "$R" 2>/dev/null); H=$(realpath "$HOME"); S=$(realpath /storage/emulated/0 2>/dev/null || echo /storage/emulated/0)\n'
-      + 'case "$R/" in "$H/"|"$S/"|//) echo "' + key + 'WHY choose the project folder itself"; exit 0;; "$H/"*|"$S/"*) ;; *) echo "' + key + 'WHY the project folder must be inside your home or shared storage"; exit 0;; esac\n'
-      + 'cd "$R" 2>/dev/null || { echo "' + key + 'WHY no such folder"; exit 0; }\n'   /* the folder that was checked is the one that is read */
-      + asks.map(function (a) { return "echo; echo " + key + "A; printf %s '" + b64(JSON.stringify(a.q)) + "' | base64 -d | \"$MERIDIAN_SCAN\" " + a.op + " | head -c " + MAX; }).join("\n") + "\necho; echo " + key + "END\n";
-  }
-  /* asks: [{ op, q }] in one Termux job -> the answers in their order */
+  /* asks: [{ op, q }] in one Termux job and one process of the reader -> the answers in their order. The reader takes only a folder
+     inside Termux's home or the shared storage, as the Coder's own hands do it (native/scan ask.rs; agent/coder root_of) */
   function run(root, asks, ctx) {
     var key = "__LOOK" + Math.random().toString(36).slice(2, 8) + "_";
-    asks.forEach(function (a) { a.q = Object.assign({}, a.q, { root: "." }); });
-    return ctx.ask("run", "script", { script: script(asks, root, key), quiet: true }).then(function (r) {
-      var o = r.output || {}, out = String(o.out || ""), why;
+    var script = '[ -x "$MERIDIAN_SCAN" ] || { echo ' + key + "NOSCAN; exit 0; }\nexec \"$MERIDIAN_SCAN\" ask '" + b64(JSON.stringify({ root: root, asks: asks, max: MAX })) + "'";
+    return ctx.ask("run", "script", { script: script, quiet: true }).then(function (r) {
+      var o = r.output || {}, out = String(o.out || ""), a;
       if (o.state !== "ran") throw new Error(o.why || r.why || "Termux did not run it");
       if (out.indexOf(key + "NOSCAN") >= 0) return null;
-      why = new RegExp(key + "WHY (.*)").exec(out); if (why) throw new Error(why[1]);
-      return out.split(key + "A\n").slice(1).map(function (t) {
-        var s = t.split("\n" + key)[0].trim(); try { return JSON.parse(s); } catch (e) { return { ok: false, why: s.length >= MAX - 2 ? "the answer is too long; ask for less" : "the reader gave no answer" }; }
-      });
+      try { a = JSON.parse(out.split("\n").filter(function (l) { return l.charAt(0) === "{"; })[0]); }   /* its one line; run.script says the exit code under it */
+      catch (e) { throw new Error("the reader gave no answer"); }
+      if (!a.ok && /unknown operation|usage:/.test(a.why)) return null;   /* a Core from before 4.1.0: its reader does not take this form */
+      if (!a.ok) throw new Error(a.why);
+      return a.answers;
     });
   }
 

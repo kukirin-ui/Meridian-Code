@@ -77,7 +77,14 @@ impl UseGraph {
             import_targets[i].extend(r.iter().map(|x| x.0));
         }
 
-        for (src_idx, f) in index.files.iter().enumerate() {
+        // each file by itself, a few at once; put together below in the files' order, so the answer does not depend on who was first
+        struct Out<'a> {
+            edges: Vec<(usize, f64)>,
+            to: Vec<(usize, InEdgeInfo)>,
+            names: Vec<&'a str>,
+        }
+        let one = |src_idx: usize, f: &FileEntry| -> Out {
+            let mut names: Vec<&str> = Vec::new();
             let mut weights: HashMap<usize, f64> = HashMap::new();
             let mut reasons: HashMap<usize, Vec<String>> = HashMap::new();
             let mut primary_why: HashMap<usize, (String, f64)> = HashMap::new();
@@ -118,7 +125,7 @@ impl UseGraph {
                     })
                     .collect();
                 let loc_sum: f64 = cands.iter().map(|c| c.1).sum();
-                *symbol_file_uses.entry(sym.to_string()).or_insert(0) += 1;
+                names.push(sym);
                 let rarity = symbol_rarity(cands.len());
                 if rarity < 0.01 {
                     continue;
@@ -145,13 +152,48 @@ impl UseGraph {
 
             let mut edges: Vec<(usize, f64)> = weights.into_iter().collect();
             edges.sort_by_key(|&(t, _)| t);
-            out_edges[src_idx] = edges;
-
-            for (target, r) in reasons {
-                let (why, sc) = primary_why
-                    .remove(&target)
-                    .unwrap_or_else(|| ("import".to_string(), 0.0));
-                in_edges_map[target].insert(src_idx, (why, sc, r));
+            let to = reasons
+                .into_iter()
+                .map(|(target, r)| {
+                    let (why, sc) = primary_why.remove(&target).unwrap_or_else(|| ("import".to_string(), 0.0));
+                    (target, (why, sc, r))
+                })
+                .collect();
+            Out { edges, to, names }
+        };
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let mut outs: Vec<(usize, Out)> = std::thread::scope(|s| {
+            let hands: Vec<_> = (0..crate::affinity::hands().min(n.div_ceil(64)).max(1))
+                .map(|_| {
+                    s.spawn(|| {
+                        let mut mine = Vec::new();
+                        loop {
+                            let from = next.fetch_add(32, std::sync::atomic::Ordering::Relaxed);
+                            if from >= n {
+                                return mine;
+                            }
+                            for (i, f) in index.files.iter().enumerate().skip(from).take(32) {
+                                mine.push((i, one(i, f)));
+                            }
+                        }
+                    })
+                })
+                .collect();
+            hands.into_iter().flat_map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+        });
+        outs.sort_unstable_by_key(|o| o.0);
+        for (src_idx, o) in outs {
+            out_edges[src_idx] = o.edges;
+            for (target, e) in o.to {
+                in_edges_map[target].insert(src_idx, e);
+            }
+            for sym in o.names {
+                match symbol_file_uses.get_mut(sym) {
+                    Some(n) => *n += 1,
+                    None => {
+                        symbol_file_uses.insert(sym.to_string(), 1);
+                    }
+                }
             }
         }
 

@@ -61,7 +61,7 @@ pub fn save_snapshot(root: &Path, files: &[UndoFileRecord]) -> Result<String, St
             json!({
                 "path": f.rel_path,
                 "existed_before": f.existed_before,
-                "old_bytes_b64": base64_encode(&f.old_bytes),
+                "old_bytes_b64": quick::b64::encode(&f.old_bytes),
                 "old_mode": f.old_mode,
                 "post_hash": f.post_hash,
             })
@@ -129,7 +129,7 @@ pub fn restore_snapshot(root: &Path, id: &str) -> Result<Vec<RestoredFile>, Stri
             .get("old_bytes_b64")
             .and_then(|v| v.as_str())
             .ok_or_else(|| "undo record missing old_bytes_b64".to_string())?;
-        let old_bytes = base64_decode(b64).ok_or_else(|| "undo record has invalid base64".to_string())?;
+        let old_bytes = quick::b64::decode(b64).ok_or_else(|| "undo record has invalid base64".to_string())?;
         let old_mode = item
             .get("old_mode")
             .and_then(|v| v.as_u64())
@@ -228,62 +228,4 @@ fn write_temp_with_mode(tmp: &Path, bytes: &[u8], mode: Option<u32>) -> Result<(
     #[cfg(not(unix))]
     let _ = mode;
     Ok(())
-}
-const B64_TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-fn base64_encode(input: &[u8]) -> String {
-    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
-    let mut i = 0;
-    while i < input.len() {
-        let b0 = input[i] as u32;
-        let b1 = if i + 1 < input.len() { input[i + 1] as u32 } else { 0 };
-        let b2 = if i + 2 < input.len() { input[i + 2] as u32 } else { 0 };
-        let n = (b0 << 16) | (b1 << 8) | b2;
-        out.push(B64_TABLE[((n >> 18) & 63) as usize] as char);
-        out.push(B64_TABLE[((n >> 12) & 63) as usize] as char);
-        out.push(if i + 1 < input.len() {
-            B64_TABLE[((n >> 6) & 63) as usize] as char
-        } else {
-            '='
-        });
-        out.push(if i + 2 < input.len() {
-            B64_TABLE[(n & 63) as usize] as char
-        } else {
-            '='
-        });
-        i += 3;
-    }
-    out
-}
-
-fn base64_decode(input: &str) -> Option<Vec<u8>> {
-    let bytes = input.as_bytes();
-    if bytes.len() % 4 != 0 {
-        return None;
-    }
-    let val = |c: u8| -> Option<u32> {
-        match c {
-            b'A'..=b'Z' => Some((c - b'A') as u32),
-            b'a'..=b'z' => Some((c - b'a' + 26) as u32),
-            b'0'..=b'9' => Some((c - b'0' + 52) as u32),
-            b'+' => Some(62),
-            b'/' => Some(63),
-            _ => None,
-        }
-    };
-    let mut out = Vec::with_capacity((bytes.len() / 4) * 3);
-    for chunk in bytes.chunks_exact(4) {
-        let v0 = val(chunk[0])?;
-        let v1 = val(chunk[1])?;
-        out.push(((v0 << 2) | (v1 >> 4)) as u8);
-        if chunk[2] != b'=' {
-            let v2 = val(chunk[2])?;
-            out.push((((v1 & 0x0f) << 4) | (v2 >> 2)) as u8);
-            if chunk[3] != b'=' {
-                let v3 = val(chunk[3])?;
-                out.push((((v2 & 0x03) << 6) | v3) as u8);
-            }
-        }
-    }
-    Some(out)
 }

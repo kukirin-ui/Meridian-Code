@@ -12,5 +12,6 @@ name = "meridian-wire"
 path = "src/main.rs"
 
 [dependencies]
+quick = { path = "../quick" }
 libc = { workspace = true }
 serde_json = { workspace = true }

@@ -1,4 +1,4 @@
-//! `libmeridian_wire.so prove < order.json`: programs tried under limits, many at once, the first that passes ends the rest.
+//! `libmeridian_wire.so prove <order>` (the order's JSON in base64), or `prove < order.json`: programs tried under limits, many at once, the first that passes ends the rest.
 //!
 //! The Sandbox's run.sh did this for one program with some twenty-five processes of its own (date, base64, wc, find ..),
 //! each a fork and an exec on a phone. This is one process: it writes the files, sets the limits, runs the build and the
@@ -9,12 +9,13 @@
 //! processes, a time limit over the whole group (exit 124). No network isolation and no filesystem jail: without root
 //! Termux has neither.
 
+use quick::{b64, cores};
 use serde_json::{json, Value};
 use std::fs;
 use std::io::{Read, Write};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::sync::Mutex;
@@ -180,8 +181,28 @@ fn kill(group: i32, sig: i32) {
 
 #[allow(clippy::too_many_arguments)]
 fn phase(line: &str, dir: &Path, secs: u64, mem_mb: u64, cpu_s: u64, procs: u64, o: &Order, over: &dyn Fn() -> bool) -> Result<Phase, String> {
+    // a plain line ("python3 main.py") starts as it is, without a shell around it; what does not start so gets the shell and its words
+    if let Some(w) = plain_line(line) {
+        let mut c = Command::new(w[0]);
+        c.args(&w[1..]);
+        if let Ok(kid) = begin(c, dir, mem_mb, cpu_s, procs) {
+            return follow(kid, secs, o, over);
+        }
+    }
     let mut c = Command::new("sh");
-    c.arg("-c").arg(line).current_dir(dir.join("src")).env("TMPDIR", dir.join("tmp"));
+    c.arg("-c").arg(line);
+    follow(begin(c, dir, mem_mb, cpu_s, procs).map_err(|e| format!("sh could not start: {e}"))?, secs, o, over)
+}
+
+/// The words of a line in which a shell would change nothing: no quote, variable, pattern, redirection or assignment.
+fn plain_line(line: &str) -> Option<Vec<&str>> {
+    let w: Vec<&str> = line.split(' ').filter(|w| !w.is_empty()).collect();
+    let same = line.bytes().all(|b| b.is_ascii_alphanumeric() || b" ._/+-:,=@%".contains(&b));
+    (same && !w.is_empty() && !w[0].contains('=')).then_some(w)
+}
+
+fn begin(mut c: Command, dir: &Path, mem_mb: u64, cpu_s: u64, procs: u64) -> std::io::Result<(Child, Instant)> {
+    c.current_dir(dir.join("src")).env("TMPDIR", dir.join("tmp"));
     c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0);
     // SAFETY: only setrlimit and prctl run between fork and exec, both async-signal-safe
     unsafe {
@@ -196,7 +217,10 @@ fn phase(line: &str, dir: &Path, secs: u64, mem_mb: u64, cpu_s: u64, procs: u64,
         });
     }
     let t0 = Instant::now();
-    let mut kid = c.spawn().map_err(|e| format!("sh could not start: {e}"))?;
+    c.spawn().map(|k| (k, t0))
+}
+
+fn follow((mut kid, t0): (Child, Instant), secs: u64, o: &Order, over: &dyn Fn() -> bool) -> Result<Phase, String> {
     let pid = kid.id() as i32;
     let (tx, rx) = channel::<(u8, Vec<u8>)>();
     let pipes: [(u8, Option<Box<dyn Read + Send>>); 2] = [(0, kid.stdout.take().map(|p| Box::new(p) as _)), (1, kid.stderr.take().map(|p| Box::new(p) as _))];
@@ -273,18 +297,6 @@ fn phase(line: &str, dir: &Path, secs: u64, mem_mb: u64, cpu_s: u64, procs: u64,
     })
 }
 
-fn b64(b: &[u8]) -> String {
-    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut o = String::with_capacity(b.len().div_ceil(3) * 4);
-    for c in b.chunks(3) {
-        let n = u32::from(c[0]) << 16 | u32::from(*c.get(1).unwrap_or(&0)) << 8 | u32::from(*c.get(2).unwrap_or(&0));
-        for i in 0..4 {
-            o.push(if i <= c.len() { A[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
-        }
-    }
-    o
-}
-
 /// One try from its files to its answer; None when another try passed meanwhile, or the job was stopped.
 fn attempt(base: &Path, o: &Order, n: usize, room: usize, over: &dyn Fn() -> bool) -> Option<Value> {
     let f = Folder(base.join(format!("run-{}-{n}", o.id)));
@@ -327,7 +339,7 @@ fn attempt(base: &Path, o: &Order, n: usize, room: usize, over: &dyn Fn() -> boo
     }
     r.err.truncate(o.err_cap + 40);
     Some(json!({ "n": n, "phase": which, "exit": r.exit, "timedOut": r.late, "ms": r.ms, "cpuMs": r.cpu_ms, "peakKb": r.peak_kb,
-        "outBytes": r.out_bytes, "errBytes": r.err_bytes, "cut": cut, "pass": pass, "out": b64(&r.out), "err": b64(&r.err) }))
+        "outBytes": r.out_bytes, "errBytes": r.err_bytes, "cut": cut, "pass": pass, "out": b64::encode(&r.out), "err": b64::encode(&r.err) }))
 }
 
 /// Folders a runner that was killed outright left behind (no session lasts three hours).
@@ -343,7 +355,11 @@ fn sweep(base: &Path) {
 
 pub fn main() -> i32 {
     let mut t = String::new();
-    if let Err(e) = std::io::stdin().read_to_string(&mut t) {
+    let read = match std::env::args().nth(2) {
+        Some(a) => b64::decode(&a).and_then(|b| String::from_utf8(b).ok()).map(|x| t = x).ok_or_else(|| "it is not base64".to_string()),
+        None => std::io::stdin().read_to_string(&mut t).map(|_| ()).map_err(|e| e.to_string()),
+    };
+    if let Err(e) = read {
         println!("the order could not be read: {e}");
         return 2;
     }
@@ -357,6 +373,11 @@ pub fn main() -> i32 {
     for s in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
         // SAFETY: the handler stores one atomic flag, which is all a handler may do
         unsafe { libc::signal(s, on_stop as *const () as libc::sighandler_t) };
+    }
+    // one program, or no more at once than there are fast cores: on those; many tries at once need all of them
+    let fast = cores::fast();
+    if o.at_once.min(o.tries.len().max(1)) <= fast.len() {
+        cores::pin(&fast);
     }
     let base = PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| ".".into())).join("meridian-sandbox/gen");
     if let Err(e) = fs::create_dir_all(&base) {

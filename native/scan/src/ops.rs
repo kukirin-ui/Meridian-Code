@@ -277,6 +277,11 @@ fn op_find(args: &Value) -> Result<Value, String> {
     }
 
     let mut hits: Vec<Hit> = Vec::new();
+    // which names of the project hold each word: asked once, not again for every file that uses the name
+    let holds: Vec<Vec<bool>> = {
+        let low: Vec<String> = index.sym_table.iter().map(|s| s.to_ascii_lowercase()).collect();
+        query_tokens.iter().map(|t| low.iter().map(|s| s.contains(t.as_str())).collect()).collect()
+    };
 
     for (fi, f) in index.files.iter().enumerate() {
         let rank_boost = (ranks[fi] / max_rank) * 2.0;
@@ -291,10 +296,7 @@ fn op_find(args: &Value) -> Result<Value, String> {
         // Score file itself
         if !path_matches.is_empty() {
             let mut score = (path_matches.len() as f64) * 4.0 + rank_boost;
-            let matched_uses = query_tokens
-                .iter()
-                .filter(|t| f.use_spans.iter().any(|sp| index.sym_name(sp.sym_id).to_ascii_lowercase().contains(t.as_str())))
-                .count();
+            let matched_uses = holds.iter().filter(|h| f.use_spans.iter().any(|sp| h.get(sp.sym_id as usize).copied().unwrap_or(false))).count();
             score += (matched_uses as f64) * 0.5;
             score *= test_factor;
             let joined: Vec<&str> = path_matches.iter().map(|s| s.as_str()).collect();
@@ -312,8 +314,11 @@ fn op_find(args: &Value) -> Result<Value, String> {
         // Score definitions in this file
         for d in &f.defs {
             let d_lower = d.name.to_ascii_lowercase();
-            let def_tokens: HashSet<String> = split_ident(&d.name).into_iter().collect();
             let exact = query_exact.contains(&d_lower);
+            if !exact && !query_tokens.iter().any(|t| d_lower.contains(t.as_str())) {
+                continue; // a part of a name is always in the name
+            }
+            let def_tokens: HashSet<String> = split_ident(&d.name).into_iter().collect();
             let tok_matches: Vec<&String> = query_tokens
                 .iter()
                 .filter(|t| def_tokens.contains(t.as_str()))

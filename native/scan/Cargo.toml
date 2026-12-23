@@ -16,6 +16,7 @@ name = "meridian-scan"
 path = "src/main.rs"
 
 [dependencies]
+quick = { path = "../quick" }
 sha = { path = "../sha" }
 libc = { workspace = true }
 serde_json = { workspace = true }

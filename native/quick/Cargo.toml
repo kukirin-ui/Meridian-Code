@@ -1,0 +1,11 @@
+[package]
+name = "quick"
+version = "1.0.0"
+description = "What every short program of Meridian in Termux needs to answer at once: the fast cores, and its question as one argument"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+libc = { workspace = true }

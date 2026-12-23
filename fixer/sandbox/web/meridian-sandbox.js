@@ -222,10 +222,10 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
   }
 
   /* ---------- the runner on the open line ---------- */
-  var WIRE_REST = 600000, wireOff = 0;   /* no line: run.sh is used, and the line is looked for again after this */
+  var WIRE_REST = 600000, wireOff = 0, wireOld = false;   /* no line: run.sh is used, and the line is looked for again after this */
   /* the answers of one order, by try; null when this job did not come over the line */
   function prove(id, key, order, maxMs, cancelled) {
-    order = b64(JSON.stringify(Object.assign({ id: id, key: key }, order)));
+    var plain = order; order = b64(JSON.stringify(Object.assign({ id: id, key: key }, order)));
     var go = "\"$MERIDIAN_WIRE\" prove", no = "[ -x \"$MERIDIAN_WIRE\" ] || { echo __MSB" + key + "_NOWIRE__; exit 0; }\n", p = Promise.resolve(true);
     var f = "\"$HOME/meridian-sandbox/gen/order-" + id + "\"", small = order.length <= CHUNK, mark = "__MSB" + key + "_PART__";
     for (var i = 0; !small && i < order.length; i += CHUNK) (function (piece) {
@@ -236,7 +236,8 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
     })(order.slice(i, i + CHUNK));
     return p.then(function (on) {
       if (!on) { wireOff = Date.now(); return null; }
-      return runJob(no + (small ? "printf %s '" + order + "' | base64 -d | " + go : "base64 -d < " + f + " | " + go + "; rm -f " + f), maxMs, cancelled).then(function (r) {
+      return runJob(no + (small && !wireOld ? "exec " + go + " '" + order + "'" : small ? "printf %s '" + order + "' | base64 -d | " + go : "base64 -d < " + f + " | " + go + "; rm -f " + f), maxMs, cancelled).then(function (r) {
+        if (small && !wireOld && /order could not be read/.test(r.out)) { wireOld = true; return prove(id, key, plain, maxMs, cancelled); }   /* a Core from before 4.1.0: its runner reads the order from a pipe */
         if (r.out.indexOf("__MSB" + key + "_NOWIRE__") >= 0) { wireOff = Date.now(); return null; }
         if (r.out.indexOf("__MSB" + key + "_DONE__") < 0) throw new Error("The Sandbox printed no result: " + tail(r.out, 300));
         var got = [];

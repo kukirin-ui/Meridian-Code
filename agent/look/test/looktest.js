@@ -9,7 +9,7 @@ put("app/prices.py", "def total_price(items):\n    return sum(i.price for i in i
 put("app/old.py", "from app.prices import total_price\nprint(total_price([]))\n"); put("tests/test_prices.py", "from app.prices import total_price\n\ndef test_none():\n    assert total_price([]) == 0\n");
 const w = { AbortController, setTimeout, clearTimeout, console, Date, Promise, btoa: (s) => Buffer.from(s, "binary").toString("base64"), unescape, encodeURIComponent, localStorage: { getItem: () => saved } };
 w.window = w; vm.runInNewContext(K.page + "\n" + fs.readFileSync(K.web("meridian-look.js"), "utf8"), w);
-w.MeridianEngines.answer("run", "script", (i) => { jobs++; const r = cp.spawnSync("sh", ["-c", i.script], { encoding: "utf8", env: Object.assign({}, process.env, { HOME: home, MERIDIAN_SCAN: scan }) }); return { state: "ran", code: r.status, out: r.stdout }; });
+w.MeridianEngines.answer("run", "script", (i) => { jobs++; const r = cp.spawnSync("sh", ["-c", i.script], { encoding: "utf8", env: Object.assign({}, process.env, { HOME: home, MERIDIAN_SCAN: scan }) }); return { state: "ran", code: r.status, out: r.stdout.trim() + "\n\nexit " + r.status };   /* as run.script answers */ });
 const look = (q) => w.MeridianEngines.ask("build", "look", Object.assign({ root: proj }, q));
 (async () => {
   if (!fs.existsSync(SCAN)) { console.log("skipped: native/scan is not built (gradle rustHost)"); process.exit(0); }

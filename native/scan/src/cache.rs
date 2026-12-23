@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::UNIX_EPOCH;
 
-use crate::affinity::worker_count;
+use crate::affinity::{hands, worker_count};
 use crate::gitignore::GitIgnore;
 use crate::lang::Lang;
 use crate::parse::{parse_source, Def, Reach};
@@ -416,119 +416,142 @@ fn read_and_parse(item: &WalkItem) -> ReadOutcome {
     })
 }
 
-/// Walks the project tree, skipping SKIP_DIRS, hidden dirs, .gitignore matches, and out-of-root symlinks.
-fn walk_project(root: &Path) -> Vec<WalkItem> {
-    let mut items = Vec::with_capacity(512);
-    let mut visited_dirs: HashSet<PathBuf> = HashSet::new();
-    visited_dirs.insert(root.to_path_buf());
+/// One folder that waits to be read: where it is, its name in the project, and the ignore rules that hold in it.
+type Waiting = (PathBuf, String, Arc<GitIgnore>);
+/// A link that waits: its place, its name, the rules of the folder it stands in.
+type Links = Vec<Waiting>;
 
+/// Walks the project tree, skipping SKIP_DIRS, hidden dirs, .gitignore matches, and out-of-root symlinks.
+/// The folders themselves are read by a few threads at once; what a link leads to comes after them, in the order of the links'
+/// names, so a folder that is there twice always has its own name and not the link's.
+fn walk_project(root: &Path) -> Vec<WalkItem> {
     let mut root_ignore = GitIgnore::new();
     root_ignore.load_dir(root, "");
+    let mut visited: HashSet<PathBuf> = HashSet::new();
+    let (mut items, mut links) = walk_folders(vec![(root.to_path_buf(), String::new(), Arc::new(root_ignore))], &mut visited);
 
-    let mut stack: Vec<(PathBuf, String, Arc<GitIgnore>)> =
-        vec![(root.to_path_buf(), String::new(), Arc::new(root_ignore))];
+    while !links.is_empty() {
+        links.sort_unstable_by(|a, b| a.1.cmp(&b.1));
+        let mut more = Links::new();
+        for (path, rel, ignore) in std::mem::take(&mut links) {
+            let Some(canon) = resolve_inside(root, &path) else {
+                continue;
+            };
+            let Ok(md) = fs::metadata(&canon) else {
+                continue;
+            };
+            if md.is_file() {
+                if !ignore.is_ignored(&rel, false) {
+                    items.push(item_of(rel, canon, &md));
+                }
+            } else if md.is_dir() {
+                let name = rel.rsplit('/').next().unwrap_or(&rel);
+                if is_skipped_dir(name) || ignore.is_ignored(&rel, true) || visited.contains(&canon) {
+                    continue;
+                }
+                let own = rules_in(&canon, &rel, &ignore);
+                let (i, l) = walk_folders(vec![(canon, rel, own)], &mut visited);
+                items.extend(i);
+                more.extend(l);
+            }
+        }
+        links = more;
+    }
+    items
+}
 
-    while let Some((dir_abs, dir_rel, ignore)) = stack.pop() {
-        let Ok(rd) = fs::read_dir(&dir_abs) else {
+fn rules_in(dir: &Path, rel: &str, above: &Arc<GitIgnore>) -> Arc<GitIgnore> {
+    let mut own = (**above).clone();
+    own.load_dir(dir, rel);
+    Arc::new(own)
+}
+
+fn item_of(rel: String, abs: PathBuf, md: &fs::Metadata) -> WalkItem {
+    let (mtime_sec, mtime_nsec) = mtime_parts(md);
+    WalkItem { rel, abs, size: md.len(), mtime_sec, mtime_nsec }
+}
+
+/// Everything under these folders that is no link, and the links it met.
+fn walk_folders(start: Vec<Waiting>, visited: &mut HashSet<PathBuf>) -> (Vec<WalkItem>, Links) {
+    struct Work {
+        waiting: Vec<Waiting>,
+        busy: usize,
+    }
+    let work = Mutex::new(Work { waiting: start, busy: 0 });
+    let more = std::sync::Condvar::new();
+    let seen = Mutex::new(std::mem::take(visited));
+    let all = Mutex::new((Vec::with_capacity(512), Links::new()));
+    std::thread::scope(|scope| {
+        for _ in 0..hands().min(4) {
+            scope.spawn(|| {
+                let (mut items, mut links) = (Vec::new(), Links::new());
+                loop {
+                    let next = {
+                        let mut w = work.lock().unwrap_or_else(|e| e.into_inner());
+                        loop {
+                            if let Some(d) = w.waiting.pop() {
+                                w.busy += 1;
+                                break Some(d);
+                            }
+                            if w.busy == 0 {
+                                break None;
+                            }
+                            w = more.wait(w).unwrap_or_else(|e| e.into_inner());
+                        }
+                    };
+                    let Some((dir, rel, above)) = next else {
+                        more.notify_all();
+                        break;
+                    };
+                    let mut below = Vec::new();
+                    if seen.lock().unwrap_or_else(|e| e.into_inner()).insert(dir.clone()) {
+                        read_folder(&dir, &rel, &above, &mut items, &mut links, &mut below);
+                    }
+                    let mut w = work.lock().unwrap_or_else(|e| e.into_inner());
+                    w.waiting.append(&mut below);
+                    w.busy -= 1;
+                    drop(w);
+                    more.notify_all();
+                }
+                let mut a = all.lock().unwrap_or_else(|e| e.into_inner());
+                a.0.append(&mut items);
+                a.1.append(&mut links);
+            });
+        }
+    });
+    *visited = seen.into_inner().unwrap_or_else(|e| e.into_inner());
+    all.into_inner().unwrap_or_else(|e| e.into_inner())
+}
+
+fn read_folder(dir: &Path, dir_rel: &str, above: &Arc<GitIgnore>, items: &mut Vec<WalkItem>, links: &mut Links, below: &mut Vec<Waiting>) {
+    let Ok(rd) = fs::read_dir(dir) else {
+        return;
+    };
+    let entries: Vec<fs::DirEntry> = rd.flatten().collect();
+    // the listing says whether the folder has rules of its own: asking the system for the file cost a call in every folder
+    let ignore = if !dir_rel.is_empty() && entries.iter().any(|e| e.file_name() == ".gitignore") { rules_in(dir, dir_rel, above) } else { Arc::clone(above) };
+    for entry in entries {
+        let name_os = entry.file_name();
+        let name = name_os.to_string_lossy();
+        let Ok(ft) = entry.file_type() else {
             continue;
         };
-
-        for entry in rd.flatten() {
-            let name_os = entry.file_name();
-            let name = name_os.to_string_lossy();
-            let Ok(ft) = entry.file_type() else {
-                continue;
-            };
-
-            let is_sym = ft.is_symlink();
-            if !is_sym && ft.is_dir() && is_skipped_dir(&name) {
-                continue;
+        if ft.is_dir() && is_skipped_dir(&name) {
+            continue;
+        }
+        let rel = if dir_rel.is_empty() { name.into_owned() } else { format!("{dir_rel}/{name}") };
+        if ft.is_symlink() {
+            links.push((entry.path(), rel, Arc::clone(&ignore)));
+        } else if ft.is_dir() {
+            if !ignore.is_ignored(&rel, true) {
+                below.push((entry.path(), rel, Arc::clone(&ignore)));
             }
-
-            let rel = if dir_rel.is_empty() {
-                name.into_owned()
-            } else {
-                let mut s = String::with_capacity(dir_rel.len() + 1 + name.len());
-                s.push_str(&dir_rel);
-                s.push('/');
-                s.push_str(&name);
-                s
-            };
-
-            let path = entry.path();
-
-            if is_sym {
-                let Some(canon) = resolve_inside(root, &path) else {
-                    continue;
-                };
-                let Ok(md) = fs::metadata(&canon) else {
-                    continue;
-                };
-                if md.is_dir() {
-                    let fname = entry.file_name();
-                    let fname_s = fname.to_string_lossy();
-                    if is_skipped_dir(&fname_s) || ignore.is_ignored(&rel, true) {
-                        continue;
-                    }
-                    if !visited_dirs.insert(canon.clone()) {
-                        continue;
-                    }
-                    let child_ignore = if canon.join(".gitignore").is_file() {
-                        let mut ci = (*ignore).clone();
-                        ci.load_dir(&canon, &rel);
-                        Arc::new(ci)
-                    } else {
-                        Arc::clone(&ignore)
-                    };
-                    stack.push((canon, rel, child_ignore));
-                } else if md.is_file() {
-                    if ignore.is_ignored(&rel, false) {
-                        continue;
-                    }
-                    let (mtime_sec, mtime_nsec) = mtime_parts(&md);
-                    items.push(WalkItem {
-                        rel,
-                        abs: canon,
-                        size: md.len(),
-                        mtime_sec,
-                        mtime_nsec,
-                    });
-                }
-            } else if ft.is_dir() {
-                if ignore.is_ignored(&rel, true) {
-                    continue;
-                }
-                if !visited_dirs.insert(path.clone()) {
-                    continue;
-                }
-                let child_ignore = if path.join(".gitignore").is_file() {
-                    let mut ci = (*ignore).clone();
-                    ci.load_dir(&path, &rel);
-                    Arc::new(ci)
-                } else {
-                    Arc::clone(&ignore)
-                };
-                stack.push((path, rel, child_ignore));
-            } else if ft.is_file() {
-                if ignore.is_ignored(&rel, false) {
-                    continue;
-                }
-                let Ok(md) = entry.metadata() else {
-                    continue;
-                };
-                let (mtime_sec, mtime_nsec) = mtime_parts(&md);
-                items.push(WalkItem {
-                    rel,
-                    abs: path,
-                    size: md.len(),
-                    mtime_sec,
-                    mtime_nsec,
-                });
+        } else if ft.is_file() && !ignore.is_ignored(&rel, false) {
+            if let Ok(md) = entry.metadata() {
+                items.push(item_of(rel, entry.path(), &md));
             }
         }
     }
-
-    items
 }
 
 fn mtime_parts(md: &fs::Metadata) -> (i64, u32) {
