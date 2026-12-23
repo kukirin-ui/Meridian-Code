@@ -1,0 +1,19 @@
+[package]
+name = "eval"
+version = "1.0.0"
+description = "Deterministic 20-task benchmark harness (list, grade, compare with exact McNemar test)"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+name = "eval"
+path = "src/lib.rs"
+
+[[bin]]
+name = "meridian-eval"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = { workspace = true }
