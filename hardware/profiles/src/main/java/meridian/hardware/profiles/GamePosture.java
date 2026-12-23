@@ -113,7 +113,7 @@ public final class GamePosture {
         s.append("D=$HOME/.meridian; mkdir -p \"$D\"; : > \"$D/posture.prev\"\n");
         /* a model server by its process name (llama-server, or litert-server for a LiteRT-LM port): an exact name, so this
            script, whose own text holds both words, is never taken for one */
-        s.append("for p in $(pgrep -x '(.*/)?(llama-server|litert-server)'); do\n");
+        s.append("for p in $(pgrep -f '^([^ ]*/)?((python[0-9.]*|linker64) ([^ ]*/)?)?(llama-server|litert-server)([.]py)?( |$)'); do\n");
         s.append("  c=$(tr '\\0' ' ' < /proc/$p/cmdline 2>/dev/null)\n");
         s.append("  port=$(echo \"$c\" | grep -oE -- '--port [0-9]+' | grep -oE '[0-9]+$'); [ -z \"$port\" ] && port=").append(Ports.named("main")).append("\n");
         s.append("  [ \"$port\" = ").append(Ports.named("gpu")).append(" ] && continue\n");
@@ -177,7 +177,7 @@ public final class GamePosture {
             + "    for f in gpu_busy gpu_utilization utilization gpu_load load gpu_busy_percentage gpubusy; do [ -r $g/$f ] && { echo \"GB $(head -n1 $g/$f)\"; break; }; done\n"
             + "    b=/sys/class/power_supply/battery; echo \"BAT $(cat $b/current_now 2>/dev/null) $(cat $b/voltage_now 2>/dev/null) $(cat $b/temp 2>/dev/null) $(cat $b/status 2>/dev/null)\"\n"
             + "    echo \"PG $(cut -d' ' -f14,15 /proc/$gp/stat 2>/dev/null)\"\n"
-            + "    for m in $(pgrep -x '(.*/)?(llama-server|litert-server)'); do echo \"PM $m $(cut -d' ' -f14,15 /proc/$m/stat 2>/dev/null)\"; done\n"
+            + "    for m in $(pgrep -f '^([^ ]*/)?((python[0-9.]*|linker64) ([^ ]*/)?)?(llama-server|litert-server)([.]py)?( |$)'); do echo \"PM $m $(cut -d' ' -f14,15 /proc/$m/stat 2>/dev/null)\"; done\n"
             + "    if [ $((i % 5)) = 1 ]; then\n"
             + "      for z in /sys/class/thermal/thermal_zone*; do t=$(cat $z/type 2>/dev/null); case \"$t\" in *cpu*|*CPU*|*gpu*|*GPU*|*g3d*|*skin*|*therm*|*bat*|*BAT*|*soc*|*ap_*|*big*|*mid*|*little*|*quiet*|*shell*) echo \"Z $t $(cat $z/temp 2>/dev/null)\";; esac; done\n"
             + "      echo \"TS $(dumpsys thermalservice 2>/dev/null | grep -m1 -i 'Thermal Status' | grep -oE '[0-9]+' | head -1)\"\n"

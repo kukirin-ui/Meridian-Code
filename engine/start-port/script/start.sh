@@ -91,7 +91,7 @@ same() {
   echo "$cmd" | grep -q -- "--port $PORT " || return 1
 }
 port_busy() {
-  for p in $(pgrep -x '(.*/)?(llama-server|litert-server)'); do same "$p" && return 0; done
+  for p in $(pgrep -f '^([^ ]*/)?((python[0-9.]*|linker64) ([^ ]*/)?)?(llama-server|litert-server)([.]py)?( |$)'); do same "$p" && return 0; done
   return 1
 }
 holder_ok() {
@@ -135,7 +135,7 @@ signal_old() {
   done
 }
 OLD=""
-for p in $(pgrep -x '(.*/)?(llama-server|litert-server)'); do
+for p in $(pgrep -f '^([^ ]*/)?((python[0-9.]*|linker64) ([^ ]*/)?)?(llama-server|litert-server)([.]py)?( |$)'); do
   [ -r "$PROC/$p/cmdline" ] || continue
   C=$({ tr "\0" " " < "$PROC/$p/cmdline"; } 2>/dev/null) || continue
   case "$C" in *"--port $PORT "*) OLD="$OLD $p"; case "$C" in *" $X "*) curl -s -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"' && { echo "UP $PORT"; exit 0; };; esac;; esac

@@ -1058,7 +1058,7 @@ function startScript(file, mmproj, port, ctx, ngl, threads, log, minBuild, kill)
     "command -v llama-server >/dev/null || { echo NOENGINE; exit 3; }\n" +
     (minBuild ? "V=$(llama-server --version 2>&1 | sed -n 's/^version: *\\([0-9][0-9]*\\).*/\\1/p' | head -n 1); " +
       "[ -n \"$V\" ] && [ \"$V\" -lt " + Number(minBuild) + " ] && { echo \"OLDENGINE $V " + Number(minBuild) + "\"; exit 4; }\n" : "") +
-    "termux-wake-lock 2>/dev/null; " + (kill || "pkill -x llama-server; ") + "sleep 1; mkdir -p \"$(dirname " + log + ")\"\n" +
+    "termux-wake-lock 2>/dev/null; " + (kill || "pkill -f '^([^ ]*/)?((python[0-9.]*|linker64) ([^ ]*/)?)?llama-server( |$)'; ") + "sleep 1; mkdir -p \"$(dirname " + log + ")\"\n" +
     "setsid nohup llama-server -m \"$F\"" + (mmproj ? " --mmproj " + shq(mmproj) : "") + " -ngl " + Number(ngl) + " -t " + Number(threads) + " -c " + Number(ctx) +
     " --jinja --host 127.0.0.1 --port " + port + " > " + log + " 2>&1 < /dev/null &\n" +
     "P=$!; i=0; while [ $i -lt 240 ]; do curl -s -m 2 http://127.0.0.1:" + port + "/health 2>/dev/null | grep -q ok && { echo READY; exit 0; }; kill -0 $P 2>/dev/null || break; sleep 1; i=$((i+1)); done\n" +
@@ -1067,13 +1067,13 @@ function startScript(file, mmproj, port, ctx, ngl, threads, log, minBuild, kill)
 function soloScript(m) {
   const pre = presetOf(m);
   return startScript(m.path, "", 8083, cfg.ctx || m.ctx || 4096, cfg.ngl, cfg.threads, "\"$HOME/.nullcloud-llm.log\"", pre ? pre.minBuild : 0,
-    "for p in $(pgrep -x '(.*/)?llama-server'); do tr '\\0' ' ' < /proc/$p/cmdline | grep -qE -- '--port (8083|8087) ' && kill $p; done\n");
+    "for p in $(pgrep -f '^([^ ]*/)?((python[0-9.]*|linker64) ([^ ]*/)?)?llama-server( |$)'); do tr '\\0' ' ' < /proc/$p/cmdline | grep -qE -- '--port (8083|8087) ' && kill $p; done\n");
 }
 function familyScript(b, tune) {
   const tu = tune || {};
   /* NullCloud's reading model runs beside Chat on 8083; Chat's 8080/8081/8082 servers remain untouched. */
   return startScript(b.file, b.mmproj || "", 8083, tu.ctx || b.ctx || 8192, tu.ngl == null ? 99 : tu.ngl, tu.threads || 2, "\"$HOME/.nullcloud-llm.log\"", 0,
-    "for p in $(pgrep -x '(.*/)?llama-server'); do tr '\\0' ' ' < /proc/$p/cmdline | grep -qE -- '--port (8083|8087) ' && kill $p; done\n");
+    "for p in $(pgrep -f '^([^ ]*/)?((python[0-9.]*|linker64) ([^ ]*/)?)?llama-server( |$)'); do tr '\\0' ' ' < /proc/$p/cmdline | grep -qE -- '--port (8083|8087) ' && kill $p; done\n");
 }
 /* Chat's model for reading pages: "reading" since Chat 2.6.7 ("reader" is now Chat's pipeline server); older Chat sent it as "reader" with a file */
 function readingOf(b) { return b && b.reading && b.reading.file ? b.reading : b && b.reader && b.reader.file ? b.reader : null; }
@@ -1091,7 +1091,7 @@ function ensureReader() {
     startJob(familyScript(rd, b.tune), function (ok) { resolve(ok); });
   });
 }
-const STOP_SOLO = "for p in $(pgrep -x '(.*/)?llama-server'); do tr '\\0' ' ' < /proc/$p/cmdline | grep -qE -- '--port (8083|8087) ' && kill $p; done; echo stopped";
+const STOP_SOLO = "for p in $(pgrep -f '^([^ ]*/)?((python[0-9.]*|linker64) ([^ ]*/)?)?llama-server( |$)'); do tr '\\0' ' ' < /proc/$p/cmdline | grep -qE -- '--port (8083|8087) ' && kill $p; done; echo stopped";
 function termuxToast(r) { const map = { sent: "t_sent", asking: "t_asking", denied: "t_denied", "no-termux": "t_no", blocked: "t_blocked" }; toast(t(map[r] || "t_sent")); }
 window.ncTermuxResult = function (r, job) {
   if (r !== "sent") { termuxToast(r); if (job) { state.engine = "off"; render(); } return; }

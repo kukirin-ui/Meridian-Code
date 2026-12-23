@@ -16,7 +16,7 @@ SERVER="$PORT_DIR/bin/llama-server"
 [ -d "$PORT_DIR/lib" ] && export LD_LIBRARY_PATH="$PORT_DIR/lib:$PORT_DIR/bin:${LD_LIBRARY_PATH:-}"
 if [ ! -f "$MODEL" ]; then echo "ERROR embedding model missing: $MODEL"; exit 3; fi
 # Idempotent only for our exact port. Never stop or signal unrelated servers.
-for p in $(pgrep -x '(.*/)?llama-server' 2>/dev/null || true); do
+for p in $(pgrep -f '^([^ ]*/)?((python[0-9.]*|linker64) ([^ ]*/)?)?llama-server( |$)' 2>/dev/null || true); do
   cmd="$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)"
   if printf '%s\n' "$cmd" | grep -Eq "(^|[[:space:]])(--port[= ]+)${PORT}([[:space:]]|$)"; then echo "RUNNING port=$PORT pid=$p"; exit 0; fi
 done

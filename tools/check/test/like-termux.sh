@@ -9,6 +9,7 @@
 # What is like the phone:
 #   - no /usr/bin, no /bin/bash, no /tmp; /bin is Android's (mksh as sh, toybox); Termux's programs are in
 #     /data/data/com.termux/files/usr/bin, only those the phone kit has (dash as sh, clang as cc; no perl, zip, nc, gdb)
+#   - pgrep -x and pkill -x compare the first word of a command line, as Termux's do
 #   - termux-exec: /bin/x and /usr/bin/x run Termux's x, unless the process was given an environment of its own; hard links
 #     are refused (termux-exec.c)
 #   - an ordinary user, not root; /proc/stat, /proc/loadavg, /proc/net and the like cannot be read; no network; a home
@@ -101,6 +102,21 @@ ln -sf dash "$W/usr/bin/sh"
 rm -f "$W/usr/bin/uname"
 printf '#!%s/usr/bin/sh\ncase "${1:-}" in -m) echo aarch64 ;; -o) echo Android ;; *) exec %s/usr/libexec/host-bin/uname "$@" ;; esac\n' "$P" "$P" > "$W/usr/bin/uname"
 chmod 755 "$W/usr/bin/uname"
+# Termux's pgrep and pkill (procps-ng 4.0.7 on the owner's phone, 2026-12-23): -x compares the first word of the command line,
+# where a program run by an interpreter has the interpreter's name; Debian's compares the kernel's name of the process
+for f in pgrep pkill; do rm -f "$W/usr/bin/$f"; cat > "$W/usr/bin/$f" << PGREP
+#!$P/usr/bin/dash
+me=$f; real=$P/usr/libexec/host-bin/$f
+PGREP
+cat >> "$W/usr/bin/$f" << 'PGREP'
+exact=0; for a in "$@"; do [ "$a" != -x ] || exact=1; pat=$a; done
+[ "$exact" = 1 ] || exec "$real" "$@"
+r=1; for d in /proc/[0-9]*; do
+  { tr '\0' '\n' < "$d/cmdline"; } 2>/dev/null | head -n 1 | grep -qxE -- "$pat" || continue
+  r=0; if [ "$me" = pgrep ]; then echo "${d#/proc/}"; else case "$1" in -x) s=-TERM;; *) s=$1;; esac; kill "$s" "${d#/proc/}" 2>/dev/null; fi
+done; exit $r
+PGREP
+chmod 755 "$W/usr/bin/$f"; done
 clang -shared -fPIC -O1 -Wall -o "$W/usr/lib-exec/libtermux-exec.so" "$ROOT/tools/check/test/termux-exec.c"
 
 # the copy: this commit, this tree's changes, its new files

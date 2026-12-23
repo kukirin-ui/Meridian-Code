@@ -13,11 +13,11 @@ P="$1"; E="${MERIDIAN_ENGINE:-$HOME/.meridian/engine}"
 get() { sed -n "s/^$1='\([^']*\)'.*$/\1/p" "$P" | head -n 1; }
 ROLE=$(get ROLE); PORT=$(get PORT)
 [ "$ROLE" = chat ] || { echo "SKIP $PORT $ROLE"; exit 3; }
-WAS=""; for p in $(pgrep -x '(.*/)?llama-server'); do tr "\0" " " < /proc/$p/cmdline 2>/dev/null | grep -q -- "--port $PORT " && WAS=$p; done
+WAS=""; for p in $(pgrep -f '^([^ ]*/)?((python[0-9.]*|linker64) ([^ ]*/)?)?llama-server( |$)'); do tr "\0" " " < /proc/$p/cmdline 2>/dev/null | grep -q -- "--port $PORT " && WAS=$p; done
 OUT=$(sh "$E/start-port/script/start.sh" "$P" 2>&1); LAST=$(printf '%s\n' "$OUT" | tail -n 1)
 case "$LAST" in READY*|UP*) ;; *) echo "FAIL $LAST"; exit 1;; esac
 printf '%s\n' "$OUT" | grep -E "^(NOTE|BACKEND|MTP|SPEC|LORA_ABSENT) "   # what the start said about how it runs
-PID=""; for p in $(pgrep -x '(.*/)?llama-server'); do tr "\0" " " < /proc/$p/cmdline 2>/dev/null | grep -q -- "--port $PORT " && PID=$p; done
+PID=""; for p in $(pgrep -f '^([^ ]*/)?((python[0-9.]*|linker64) ([^ ]*/)?)?llama-server( |$)'); do tr "\0" " " < /proc/$p/cmdline 2>/dev/null | grep -q -- "--port $PORT " && PID=$p; done
 stop() { [ -n "$PID" ] && [ "$PID" != "$WAS" ] && case "$LAST" in READY*) kill "$PID" 2>/dev/null;; esac; }
 # about 512 tokens of plain English, the same every time, and 128 written
 T="The phone keeps every model on its own port, with its own build and its own settings, and measures each one alone."

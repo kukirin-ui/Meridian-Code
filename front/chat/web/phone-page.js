@@ -451,7 +451,7 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
 
   /* ---------- Heat Guard at work: while a local model answers ---------- */
   var run = { t: 0, paused: false, since: 0 };
-  function signal(sig) { return termuxRun("pkill -" + sig + " -x llama-server && echo OK", 40).then(function (r) { return /OK/.test(String((r && r.out) || "")); }); }
+  function signal(sig) { return termuxRun("pkill -" + sig + " -f '^([^ ]*/)?((python[0-9.]*|linker64) ([^ ]*/)?)?llama-server( |$)' && echo OK", 40).then(function (r) { return /OK/.test(String((r && r.out) || "")); }); }
   function guardStart(onStop, onStatus) {
     guardStop(); var g = guard(); if (!g.heat.on) return;
     /* Core reads the phone while the guard watches (MeridianTelemetry); without its readings the guard says so once */
@@ -518,7 +518,7 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
     }
     return L.join("\n");
   }
-  /* Heat Guard sends STOP and CONT to every llama-server by name (pkill -x), so the helper and judge pause and resume
+  /* Heat Guard sends STOP and CONT to every llama-server by name (pkill -f, by the program at the start of the command line), so the helper and judge pause and resume
      with the model on 8080 */
   window.PhonePage = { setSlot: setSlot, slotOf: slotOf, llamaFor: function (id) { pg.llamaFor = id; pg.open.llama = true; }, page: page, fitPage: fitPage, wire: wire, guardStart: guardStart, guardStop: guardStop, guard: guard, guardPut: guardPut, guardPaused: function () { return !!run.paused; }, temps: temps, report: report, open: open,
     section: function (s) { if (s && (SECS.some(function (x) { return x[0] === s; }) || OLD[s])) X.tweaksSec = s; return sec(); }, sections: function () { return SECS.map(function (x) { return x[0]; }); } };
