@@ -33,6 +33,7 @@
       ["models","state","every model port as Core sees it now, or one",["aurora","knowledge"]],
       ["models","serve","starts a port and waits until it answers, or stops one",["aurora","repair"]],
       ["run","job","a job of Core's work service, its answer as MeridianJobs gives it",["models"]],
+      ["run","script","a Termux script of the app that asks, shown as its running job",["aurora","knowledge","models"]],
       ["run","code","files and a command, run in the Sandbox with its limits",["aurora","models"]],
       ["lab","case","a case in Android Lab, opened or continued",["aurora"]],
       ["media","make","a picture, an animation, an icon, a sound or a card from a request",["aurora"]],

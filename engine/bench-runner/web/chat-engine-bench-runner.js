@@ -57,7 +57,7 @@ function benchRun(m, tu, role) {
   const side = tu.backend === "cpu" ? "CPU" : tu.backend === "hybrid" ? "CPU+GPU" : "GPU", bin = tu.bin === "build" ? "your build" : tu.bin === "package" ? "Termux's package" : "";
   const lv = MeridianPage.need("chat.live");
   if (lv) { lv.open({ title: "Speed test", model: m.name }); lv.test({ label: (role === "reader" ? "Reader · " : "") + "llama-bench pp128 / tg32 · " + tu.threads + " threads", side: side, bin: bin, n: 1, tot: 1 }); }
-  return (lv ? lv.run(wakeWrite() + benchScript(m, tu), { max: 450 }) : termuxRun(wakeWrite() + benchScript(m, tu), 900, 0, false, "build")).then(function (r) {
+  return (lv ? lv.run(wakeWrite() + benchScript(m, tu), { max: 450 }) : MeridianEngines.script(wakeWrite() + benchScript(m, tu), 450, { from: "models", kind: "build" })).then(function (r) {
     benchBusy = "";
     const o = String(r.out || "");
     const raw = o.split("\n").filter(function (l) { return l.trim() && !/^CFG /.test(l); }).join("\n").slice(-1500);
@@ -139,7 +139,7 @@ function sweepRun(m) {
   const sc = 'F=' + sq(meshPath(m.file)) + '\n[ -f "$F" ] || { echo "MISSING $F"; exit 3; }\n' + llamaEnv(tu)
     + 'command -v llama-bench >/dev/null 2>&1 || { echo "NOBENCH"; exit 4; }\n' + killPort("all") + 'sleep 1\n'
     + 'timeout 900 llama-bench -m "$F" -ngl ' + ngl + ' -t ' + ts + ' -p 64 -n 32 -r 1' + (tu.fa === "on" ? " -fa 1" : "") + ' 2>&1 | grep "|"; true';
-  return termuxRun(wakeWrite() + sc, 2000, 0, false, "build").then(function (r) {
+  return MeridianEngines.script(wakeWrite() + sc, 1000, { from: "models", kind: "build" }).then(function (r) {
     sweepBusy = false;
     const o = String(r.out || ""), s = sweepParse(o);
     if (/NOBENCH/.test(o)) m.sweep = { err: "llama-bench is not installed. In Termux: pkg install llama-cpp" };

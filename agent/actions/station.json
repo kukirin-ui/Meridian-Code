@@ -12,8 +12,8 @@
   "front/chat-kit",
   "kernel/clock",
   "kernel/json",
-  "library/learn-export",
-  "phone/termux-jobs"
+  "kernel/page",
+  "library/learn-export"
  ],
  "runs": "on-demand",
  "every_min": 0,

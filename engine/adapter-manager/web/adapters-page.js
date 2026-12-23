@@ -6,7 +6,7 @@
    Events: every app logs to Core's evr.adapter (MeridianAdapters.note/outcome); Core keeps the newest 100, so this page
    folds them into Chat's own history (localStorage, a year at most, 20 000 events at most) each time it opens.
    Chat's own events also land here directly (window.__adapterNote), so the page works without Core too.
-   Uses Chat's globals: X, esc, paint, termuxRun, trainAll, meshModels, toast. */
+   Uses Chat's globals: X, esc, paint, trainAll, meshModels, toast. */
 (function (W) {
   "use strict";
   var KEY = "meridian-adapter-hist", SEEN = "meridian-adapter-seen", DAY = 86400000;
@@ -32,7 +32,7 @@
   }
   function knowLoad() {
     V.knowAsked = true;
-    W.termuxRun('for f in "$HOME/storage/downloads/meridian-train"/knowledge_*.json "$HOME/meridian-train"/knowledge_*.json; do [ -f "$f" ] && { cat "$f"; echo; }; done; echo KN_END', 40).then(function (r) {
+    MeridianEngines.script('for f in "$HOME/storage/downloads/meridian-train"/knowledge_*.json "$HOME/meridian-train"/knowledge_*.json; do [ -f "$f" ] && { cat "$f"; echo; }; done; echo KN_END', 20, { from: "models" }).then(function (r) {
       var k = {}; String(r.out || "").split("\n").forEach(function (l) { try { var o = JSON.parse(l); if (o && o.slot) k[o.slot] = o; } catch (e) { } });
       V.know = k; W.paint();
     });

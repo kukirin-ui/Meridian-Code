@@ -257,11 +257,12 @@
   function act(port, a) {
     var bld = a === "now" || a === "re";
     var sc = bld ? writeEnsure(port) + (a === "re" ? "REBUILD=1 " : "") + "FORCE=1 sh " + dir(port) + "/ensure.sh" : useDriver(port, a);
-    return termuxRun(sc, a === "radv" ? 120 : 30).then(function (r) {
+    return MeridianEngines.script(sc, (a === "radv" ? 120 : 30) / 2, { from: "models" }).then(function (r) {
+      if (!r.ok) return "Port " + port + ": action failed: " + (r.why || "Termux did not answer");
       var o = String(r && r.out || "").trim(), code = exitCode(r);
       if (code !== 0) return "Port " + port + ": action did not complete successfully" + (code == null ? " (no exit status)" : " (exit " + code + ")") + (o ? "\n" + o : "");
       return /NODRIVER|NOLOADER/.test(o) ? o.replace(/^(NODRIVER|NOLOADER) /m, "") : bld ? o.replace(/^(OK|BUILDING|NOTE) /m, "") : ("Port " + port + ": " + (o.replace(/\nDONE$/, "") || "done") + "\nIt takes effect at this port's next start.");
-    }, function (err) { return "Port " + port + ": action failed: " + String(err || "Termux did not answer"); });
+    });
   }
   function take(out) { if (/(^|\n)PORT\|/.test(String(out || ""))) { var n = parse(out); Object.keys(n).forEach(function (k) { ui.st[k] = n[k]; }); } return ui.st; }
   W.MeridianPorts = { syncExtra: syncExtra, addPort: addPort, removePort: removePort, nextFree: nextFree, ROLE_T: ROLE_T, dir: dir, label: label, bline: bline, buildLog: buildLog, act: act, take: take, st: function () { return ui.st; }, mb: mb, PORTS: PORTS, ROLE: ROLE, role: role, env: env, statusScript: statusScript, parse: parse, useDriver: useDriver, exitCode: exitCode, PROFILES: PROFILES, profile: profile, setProfile: setProfile, buildCfg: buildCfg, key: key, ensure: ensure, writeEnsure: writeEnsure, };

@@ -17,8 +17,7 @@
  "web_after": [
   "stop-port",
   "front/chat-kit",
-  "kernel/page",
-  "phone/termux-jobs"
+  "kernel/page"
  ],
  "runs": "on-demand",
  "every_min": 0,

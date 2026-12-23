@@ -33,9 +33,9 @@ function scanModels(folder) {
   /* 3.0.00: a typed folder has no extra drives; "true" keeps the { ...; ext; } group valid (an empty ext left "; ;", a shell
      syntax error, so "Find models" in a typed folder silently found nothing) */
   const ext = folder ? "true" : 'for v in /storage/*; do case "$v" in /storage/emulated|/storage/self) continue;; esac; [ -d "$v" ] && [ -r "$v" ] && echo "$v"; done';
-  termuxRun('mkdir -p ' + sq(TERMUX_MODELS) + ' 2>/dev/null\n[ -r /sdcard/ ] && ls /sdcard/ >/dev/null 2>&1 || echo NOSTORAGE\n'
+  MeridianEngines.script('mkdir -p ' + sq(TERMUX_MODELS) + ' 2>/dev/null\n[ -r /sdcard/ ] && ls /sdcard/ >/dev/null 2>&1 || echo NOSTORAGE\n'
     + '{ for d in ' + dirs + '; do echo "$d"; done; ' + ext + '; } | while IFS= read -r d; do [ -d "$d" ] && find "$d" \\( -path "*/Android/data" -o -path "*/Android/obb" -o -path "*/.cache" -o -path "*/.git" -o -path "*/node_modules" -o -path "$HOME/storage" \\) -prune -o -type f -iname "*.gguf" \\( -iname "*.lora.gguf" -size +1M -o -size +20M \\) -print 2>/dev/null; done'
-    + ' | while IFS= read -r f; do echo "GGUF|$(stat -c %s "$f" 2>/dev/null)|$(readlink -f "$f" 2>/dev/null || echo "$f")"; done | sort -u -t"|" -k3,3; echo SCAN_END', 400).then(function (r) {
+    + ' | while IFS= read -r f; do echo "GGUF|$(stat -c %s "$f" 2>/dev/null)|$(readlink -f "$f" 2>/dev/null || echo "$f")"; done | sort -u -t"|" -k3,3; echo SCAN_END', 200, { from: "models" }).then(function (r) {
     let list = String(r.out || "").split("\n").filter(function (l) { return l.indexOf("GGUF|") === 0; }).map(function (l) { const q = l.split("|"); return { bytes: Number(q[1]) || 0, path: q.slice(2).join("|") }; })
       .filter(function (f, i, a) { return a.findIndex(function (g) { return g.path === f.path; }) === i; });
     /* adapters (*.<slot>.lora.gguf) are not models: they go to X.mesh.adapters (full scans only) */
@@ -85,7 +85,7 @@ function xferModel(i, op, dest) {
   let sh = 'D=' + sq(dest) + '\nmkdir -p "$D" || { echo "XFER_FAIL Cannot make the folder $D"; exit 3; }\n';
   files.forEach(function (f) { sh += '[ -f ' + sq(f) + ' ] || { echo ' + sq("XFER_FAIL Not found: " + f) + '; exit 3; }\n'; });
   files.forEach(function (f) { sh += (op === "mv" ? "mv -f " : "cp -f ") + sq(f) + ' "$D/" 2>&1 || { echo XFER_FAIL; exit 4; }\n'; });
-  termuxRun(sh + 'echo XFER_OK', 3600).then(function (r) {
+  MeridianEngines.script(sh + 'echo XFER_OK', 1800, { from: "models" }).then(function (r) {
     const out = String(r.out || "");
     if (r.ok && /XFER_OK/.test(out)) {
       m.file = dest + "/" + files[0].replace(/^.*\//, "");
@@ -108,6 +108,7 @@ function meshSet(i, k, v) {
   if (k === "mmproj") { m.mmproj = String(v).trim(); if (X.mesh.loaded === m.id) m.dirty = true; saveX(); return; }
   return meshTuneSet(m, k, v);
 }
+/* read the real size of models that were not read yet, one at a time, when Termux is free */
 function autoSizeNext() {
   if (autoSizing || busy) return;
   const m = meshModels().find(function (x) { return !x.meta && !x.missing && !x.sizeTried && !x.paramsManual; }); if (!m) return;
@@ -131,7 +132,7 @@ function dropOldBuiltins() {
   if (!olds.length) { X.v245m = true; saveX(); return; }
   let linked = false; try { linked = !!MeridianPhone.termuxLinked(); } catch (e) {}
   if (!linked || busy) return;   /* checked again on the next start */
-  termuxRun(olds.map(function (m) { return "[ -f " + sq(meshPath(m.file)) + " ] && echo HAVE " + m.id; }).join("\n") + "\ntrue", 60).then(function (r) {
+  MeridianEngines.script(olds.map(function (m) { return "[ -f " + sq(meshPath(m.file)) + " ] && echo HAVE " + m.id; }).join("\n") + "\ntrue", 30, { from: "models" }).then(function (r) {
     const have = String(r.out || "");
     if (/did not start/.test(have)) return;
     X.mesh.models = X.mesh.models.filter(function (m) { return OLD_BUILTIN.indexOf(m.id) < 0 || new RegExp("HAVE " + m.id + "\\b").test(have); });

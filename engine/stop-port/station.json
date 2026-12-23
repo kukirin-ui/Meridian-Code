@@ -11,7 +11,7 @@
   "port-preset",
   "front/chat-kit",
   "kernel/clock",
-  "phone/termux-jobs"
+  "kernel/page"
  ],
  "runs": "on-demand",
  "every_min": 0,

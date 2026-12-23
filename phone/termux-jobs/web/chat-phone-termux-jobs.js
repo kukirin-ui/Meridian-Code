@@ -12,12 +12,6 @@ let tc = { line: "", step: "", poll: 0 };
 const JOBS = { seq: 0, cur: 0, done: {}, label: {}, t0: {}, quiet: {} };
 /* the pill: what Termux is doing now and for how long, so a tap that has to wait is never silent */
 let jobPillT = 0;
-/* read the real size of models that were not read yet, one at a time, when Termux is free */
-let autoSizing = false;
-/* ---- speed test run: one at a time (llama-bench needs the whole phone, so every llama-server stops first, the reader
-   too). tu: the settings to test with, role "reader" when the reader's own settings are tested. Resolves when stored. */
-let benchBusy = "";
-let fitUi = { ctk: "", busy: "", msg: "" };
 
 function cleanTermux(s){
   return String(s||"").replace(/\u001b\[[0-9;]*[A-Za-z]/g,"").split("\n").map(function(l){ return l.replace(/\r$/,""); }).filter(function(l){
@@ -202,27 +196,40 @@ function jobShow() {
   };
   paintPill(); if (!jobPillT) jobPillT = window.MeridianClock.every(1, paintPill, { name: "phone.job-pill" });
 }
-/* run a Termux job and wait for its output (one job at a time, like loading a model). A job that meets a short read in
-   the slot waits for it (up to 30 s) instead of failing; a job that runs past maxPolls is stopped, only if it is ours. */
-function termuxRun(script, maxPolls, tries, quiet, jobKind) {
+/* A Termux script and its whole answer; every wait on one goes through here (run.script for the engines, termuxRun for this
+   app's own pages). A job that meets a short read in the slot waits for it (up to 30 s) instead of failing; one that runs past
+   its seconds is stopped, only if it is ours. o: { seconds, quiet, kind, signal } -> { state, code, out, why }; state:
+     ran      it ended by itself: its code and output
+     refused  it never started: why says what to do
+     stopped  somebody stopped it        late  no answer in its seconds        lost  replaced before its answer was read */
+function termuxJob(script, o) {
   return new Promise(function (resolve) {
-    const j = jobStart(script, quiet, jobKind);
-    if (j.r === "busy" && (tries || 0) < 60 && jobReading()) { setTimeout(function () { termuxRun(script, maxPolls, (tries || 0) + 1, quiet, jobKind).then(resolve); }, 500); return; }
-    if (!j.id) { resolve({ ok: false, out: termuxWhy(j.r) }); return; }
-    let n = 0;
-    const cap = Math.max(1, Math.ceil((maxPolls || 400) / 2));
-    const t = window.MeridianClock.every(1, function () {
-      n++; const st = jobStatusOf(j.id);
-      if ((!st || !st.done) && n < cap) return;
-      t.stop();
-      if (!st || !st.done) jobCancel(j.id);
-      resolve({ ok: !!(st && st.done && !st.lost), out: st && st.done ? String(st.out || "") : "" });
-    }, { name: "phone.termux", hidden: true });
+    let n = 0, t = null, cap = Math.max(1, Math.ceil(o.seconds)), over = false;
+    function end(state, st, why) { if (over) return; over = true; if (t) t.stop(); resolve({ state: state, code: st && typeof st.code === "number" ? st.code : null, out: st ? String(st.out || "") : "", why: why || "" }); }
+    (function go(tries) {
+      if (o.signal && o.signal.aborted) { end("stopped", null, "Stopped."); return; }
+      const j = jobStart(script, o.quiet, o.kind);
+      if (j.r === "busy" && tries < 60 && jobReading()) { setTimeout(function () { go(tries + 1); }, 500); return; }
+      if (!j.id) { end("refused", null, termuxWhy(j.r)); return; }
+      if (o.signal) o.signal.addEventListener("abort", function () { if (!over) { jobCancel(j.id); end("stopped", null, "Stopped."); } });
+      t = window.MeridianClock.every(1, function () {
+        n++; const st = jobStatusOf(j.id);
+        if ((!st || !st.done) && n < cap) return;
+        if (!st || !st.done) { jobCancel(j.id); end("late", null, "Termux did not answer within " + (cap >= 120 ? Math.round(cap / 60) + " minutes" : cap + " seconds")); return; }
+        if (st.lost) { end("lost", null, "That job is no longer running in this chat."); return; }
+        if (st.stopped) { end("stopped", st, "Stopped."); return; }
+        const m = /^(Meridian Core is needed|Meridian Core did not take the request)[\s\S]*$/.exec(String(st.out || ""));
+        if (m) { end("refused", null, m[0].replace(/\nexit [\s\S]*$/, "").trim()); return; }   /* Core never started it: not an exit */
+        end("ran", st);
+      }, { name: "phone.termux", hidden: true });
+    })(0);
   });
 }
-function termuxFree() {
-  var g = typeof globalThis !== "undefined" ? globalThis : window;
-  var starting = g.meshStarting && g.meshStarting();
-  var dropping = g.meshBusy && g.meshBusy();
-  return !busy && !roleBusy && !starting && !dropping && !benchBusy && !autoSizing && !(typeof fitUi === "object" && fitUi.busy);
+function scriptAsk(q, ctx) {
+  return termuxJob(String(q.script || ""), { seconds: Math.max(1, ctx.left() - 3), quiet: q.quiet === true, kind: q.kind, signal: ctx.signal }).then(function (r) { r.verdict = r.state; r.evidence = r.state === "ran" ? "Termux ran it, exit " + r.code : ""; return r; });
+}
+MeridianEngines.answer("run", "script", scriptAsk);
+/* the same for this app's own pages; maxPolls: half seconds */
+function termuxRun(script, maxPolls, tries, quiet, jobKind) {
+  return termuxJob(script, { seconds: (maxPolls || 400) / 2, quiet: quiet, kind: jobKind }).then(function (r) { return { ok: r.state === "ran" || r.state === "stopped" && r.code != null, out: r.state === "refused" ? r.why : r.out }; });
 }

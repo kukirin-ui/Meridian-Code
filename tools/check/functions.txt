@@ -20,6 +20,7 @@ ask repair.fix
 ask research.read
 ask run.code
 ask run.job
+ask run.script
 bridge AssetOrigin.alive
 bridge AssetOrigin.begin
 bridge AssetOrigin.check
@@ -1805,6 +1806,7 @@ page chat MeridianEngines.ask
 page chat MeridianEngines.carry
 page chat MeridianEngines.has
 page chat MeridianEngines.listen
+page chat MeridianEngines.script
 page chat MeridianEngines.stop
 page chat MeridianExec.confirm
 page chat MeridianExec.confirmP
@@ -2438,6 +2440,7 @@ page core MeridianEngines.ask
 page core MeridianEngines.carry
 page core MeridianEngines.has
 page core MeridianEngines.listen
+page core MeridianEngines.script
 page core MeridianEngines.stop
 page core MeridianJobs.app
 page core MeridianJobs.available
@@ -2762,6 +2765,7 @@ page gaming MeridianEngines.ask
 page gaming MeridianEngines.carry
 page gaming MeridianEngines.has
 page gaming MeridianEngines.listen
+page gaming MeridianEngines.script
 page gaming MeridianEngines.stop
 page gaming MeridianExec.confirm
 page gaming MeridianExec.confirmP
@@ -3216,6 +3220,7 @@ page nullcloud MeridianEngines.ask
 page nullcloud MeridianEngines.carry
 page nullcloud MeridianEngines.has
 page nullcloud MeridianEngines.listen
+page nullcloud MeridianEngines.script
 page nullcloud MeridianEngines.stop
 page nullcloud MeridianExec.confirm
 page nullcloud MeridianExec.confirmP
@@ -3918,6 +3923,7 @@ page parallel MeridianEngines.ask
 page parallel MeridianEngines.carry
 page parallel MeridianEngines.has
 page parallel MeridianEngines.listen
+page parallel MeridianEngines.script
 page parallel MeridianEngines.stop
 page parallel MeridianErrorFacts.isProjectPath
 page parallel MeridianErrorFacts.normalizeFileUrl

@@ -51,6 +51,13 @@ const PAGE = fs.readFileSync(path.join(ROOT, "kernel", "page", "web", "meridian-
     var x = m[1];
     P.provide(cap, function () { var w = typeof window !== "undefined" ? window : undefined; return w && w[x] !== undefined ? w[x] : globalThis[x]; });
   });
+  /* a Termux script of the page (run.script): the test's own termuxRun(script, half seconds) answers it */
+  W.MeridianEngines.answer("run", "script", function (q, ctx) { return globalThis.__termuxStandIn(q, ctx); });
+  globalThis.__termuxStandIn = function (q, ctx) {
+    var w = typeof window !== "undefined" ? window : undefined, f = w && w.termuxRun || globalThis.termuxRun;
+    if (typeof f !== "function") throw new Error("this test has no termuxRun");
+    return Promise.resolve(f(q.script, Math.round((ctx.left() - 3) * 2), 0, q.quiet, q.kind)).then(function (r) { r = r || {}; return { state: r.ok === false ? "refused" : "ran", code: r.code === undefined ? 0 : r.code, out: String(r.out || ""), why: String(r.why || r.out || "") }; });
+  };
 })();
 `;
 if (!globalThis.MeridianPage) (new Function(PAGE))();
@@ -77,6 +84,10 @@ function readOnly(cmds) {
 function app(name, opts) {
   const vm = require("vm"), r = require(path.join(ROOT, "tools", "check", "pageload.js")).load(name, opts);
   if (r.errors.length) throw new Error("testkit: " + name + " does not start: " + r.errors.join("; "));
+  /* a test that puts its own termuxRun on the page stands in for Termux: the engines' scripts (run.script) go to it too */
+  vm.runInContext(`if (typeof termuxJob === "function") (function () { var own = termuxRun; MeridianEngines.answer("run", "script", function (q, ctx) {
+    if (window.termuxRun !== own) return Promise.resolve(window.termuxRun(q.script, 0, 0, q.quiet, q.kind)).then(function (r) { r = r || {}; return { state: r.ok === false ? "refused" : "ran", code: 0, out: String(r.out || ""), why: String(r.why || r.out || "") }; });
+    return scriptAsk(q, ctx); }); })();`, r.ctx);
   return { ctx: r.ctx, run: (code) => vm.runInContext(code, r.ctx) };
 }
 /* one Java method's body by its exact signature (comments out, braces matched); a missing method is a failed test, said */

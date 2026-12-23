@@ -11,6 +11,7 @@
  ],
  "web_after": [
   "bus/ports",
+  "gguf-reader",
   "stop-port",
   "front/chat-kit",
   "hardware/task-killer",

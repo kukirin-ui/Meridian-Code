@@ -2,7 +2,7 @@
 
 Starts one port's server from that port's own preset (its build, model, flags, environment) and says how it went: llama-server, or for a preset with BUILD='litert' the port's LiteRT-LM server.
 
-- Kind: script · state: built · after: port-preset · web after: bus/ports, stop-port, front/chat-kit, hardware/task-killer, kernel/page, phone/elevation, phone/termux-jobs
+- Kind: script · state: built · after: port-preset · web after: bus/ports, gguf-reader, stop-port, front/chat-kit, hardware/task-killer, kernel/page, phone/elevation, phone/termux-jobs
 
 What is here:
 - script/start.sh: the start itself. Reads the preset (never runs it), checks it, takes the port's own build

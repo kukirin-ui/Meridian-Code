@@ -310,7 +310,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
   function codeOf(text) { var m = String(text).match(/```(?:python|py)?\s*\n([\s\S]*?)```/i); return m ? m[1] : String(text); }
   function b64(t) { return btoa(unescape(encodeURIComponent(String(t)))); }
   function code(m) {
-    if (typeof W.termuxRun !== "function") return Promise.resolve({ ok: false, why: "The code test runs the answers in Termux; connect Termux first." });
+    if (!MeridianEngines.has("run", "script")) return Promise.resolve({ ok: false, why: "The code test runs the answers in Termux; connect Termux first." });
     var pass = 0, ms = 0, k = 0;
     return CODE_CASES.reduce(function (p, cc) {
       return p.then(function () {
@@ -319,7 +319,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
         return chat([{ role: "user", content: "Write a Python function " + cc[0] + " Reply with only the code in one ```python block." }], { max_tokens: 512 }).then(function (r) {
           ms += r.ms || 0; if (!r.ok) return;
           var prog = codeOf(r.text) + "\n\n" + cc[1] + "\nprint('LABPASS')\n";
-          return W.termuxRun("cd $TMPDIR 2>/dev/null || cd ~; printf %s " + "'" + b64(prog) + "'" + " | base64 -d > mlab_case.py && timeout 20 python3 mlab_case.py 2>&1 | tail -n 3", 60).then(function (o) { if (/LABPASS/.test(String(o.out || ""))) pass++; });
+          return MeridianEngines.script("cd $TMPDIR 2>/dev/null || cd ~; printf %s " + "'" + b64(prog) + "'" + " | base64 -d > mlab_case.py && timeout 20 python3 mlab_case.py 2>&1 | tail -n 3", 30, { from: "models" }).then(function (o) { if (/LABPASS/.test(String(o.out || ""))) pass++; });
         });
       });
     }, Promise.resolve()).then(function () { return { ok: run.on, res: { score: Math.round(100 * pass / CODE_CASES.length), n: CODE_CASES.length, sec: Math.round(ms / CODE_CASES.length / 100) / 10, at: new Date().toISOString().slice(0, 10) } }; });
@@ -427,7 +427,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
       + 'd="$HOME/meridian-sandbox/gen/run-' + id + '/in"; mkdir -p "$d" || exit 3\n'
       + "printf %s '" + b64("case.py") + "' > \"$d/0.path\" && printf %s '" + b64(prog) + "' > \"$d/0.data\" && : > \"$d/build\" && printf %s '" + b64("python3 case.py") + "' > \"$d/cmd\" || exit 3\n"
       + 'sh "$S" run ' + id + ' ' + key + ' 0 20 512 768 22000 2400';
-    return W.termuxRun(sc, 70).then(function (o) {
+    return MeridianEngines.script(sc, 35, { from: "models" }).then(function (o) {
       var t = String(o.out || "");
       if (/^SANDBOX_INSTALLED/m.test(t) && !SB.said) { SB.said = true; try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say("Chat installed the Meridian Sandbox in Termux (~/.meridian/sandbox/run.sh): programs now run there with its limits", "info"); } catch (x) { } }
       if (/could not install run\.sh/.test(t)) return { out: "The Sandbox could not be installed in Termux: " + t.split("\n").filter(Boolean).slice(-1)[0], via: "" };
@@ -482,7 +482,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
       return chat([sys, { role: "user", content: tc[0] }], { tools: ALL_TOOLS, tool_choice: "auto", max_tokens: 256 }).then(function (r) { if (r.ok && scoreTool(toolCall(r.msg), tc)) res.bare++; })
         .then(function () { return chat([sys, { role: "user", content: tc[0] }], { tools: shortlist(tc[0], 6), tool_choice: "auto", max_tokens: 256 }); }).then(function (r) { if (r.ok && scoreTool(toolCall(r.msg), tc)) res.meridian++; }); });
     else if (cat === "code") {
-      if (typeof W.termuxRun !== "function") return Promise.resolve({ skip: "the code test runs the answers in Termux; connect Termux first" });
+      if (!MeridianEngines.has("run", "script")) return Promise.resolve({ skip: "the code test runs the answers in Termux; connect Termux first" });
       job = each(CODE_CASES, function (cc) { n++;
         var ask = [{ role: "user", content: "Write a Python function " + cc[0] + " Reply with only the code in one ```python block." }];
         return chat(ask, { max_tokens: 512 }).then(function (r) {
@@ -518,7 +518,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
           .then(function (r2) { if (r2.ok && checkFollow(r2.text, c[1])) res.meridian++; });
       }); });
     else if (cat === "math") {
-      if (typeof W.termuxRun !== "function") return Promise.resolve({ skip: "with Meridian the model's program runs in Termux; connect Termux first" });
+      if (!MeridianEngines.has("run", "script")) return Promise.resolve({ skip: "with Meridian the model's program runs in Termux; connect Termux first" });
       job = each(MATH_CASES, function (c) { n++;
         return chat([{ role: "user", content: c[0] + " Reply with the number only." }], { max_tokens: 60 }).then(function (r) { if (r.ok && Math.abs(lastNum(r.text) - c[1]) < 1e-6) res.bare++; })
           .then(function () { return chat([{ role: "user", content: c[0] + " Write a short Python program that computes the answer and prints only the number. Reply with only the code in one ```python block." }], { max_tokens: 300 }); })
@@ -635,8 +635,8 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
   }
   /* exports: files in Download/Meridian Index (Termux's own folder when it cannot write there) */
   function saveFile(name, b64data) {
-    if (typeof W.termuxRun !== "function") return Promise.resolve("");
-    return W.termuxRun('D="/sdcard/Download/Meridian Index"; mkdir -p "$D" 2>/dev/null && [ -w "$D" ] || { D=$HOME/meridian-index; mkdir -p "$D"; }\nprintf %s ' + "'" + b64data + "'" + ' | base64 -d > "$D/' + name + '" && echo "SAVED|$D/' + name + '"', 60)
+    if (!MeridianEngines.has("run", "script")) return Promise.resolve("");
+    return MeridianEngines.script('D="/sdcard/Download/Meridian Index"; mkdir -p "$D" 2>/dev/null && [ -w "$D" ] || { D=$HOME/meridian-index; mkdir -p "$D"; }\nprintf %s ' + "'" + b64data + "'" + ' | base64 -d > "$D/' + name + '" && echo "SAVED|$D/' + name + '"', 30, { from: "models" })
       .then(function (r) { var m2 = String(r.out || "").match(/SAVED\|(.*)/); return m2 ? m2[1].trim() : ""; });
   }
   function slug(x) { return String(x.model).replace(/[^\w.-]+/g, "_") + "-index-" + (x.v || "v0") + "-" + x.at; }

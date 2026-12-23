@@ -89,7 +89,7 @@ async function trainExport() {
   for (const r of roles) {
     const b64 = btoa(unescape(encodeURIComponent(by[r].join("\n") + "\n")));   /* parts of a multiple of 4 characters decode on their own */
     for (let at = 0; at < b64.length; at += CH) {
-      const w = await termuxRun(dir + "printf %s '" + b64.slice(at, at + CH) + "' | base64 -d " + (at ? ">>" : ">") + ' "$D/train_' + r + '_' + d + '.jsonl" && echo PART_OK', 60);
+      const w = await MeridianEngines.script(dir + "printf %s '" + b64.slice(at, at + CH) + "' | base64 -d " + (at ? ">>" : ">") + ' "$D/train_' + r + '_' + d + '.jsonl" && echo PART_OK', 30, { from: "knowledge" });
       if (!/PART_OK/.test(String(w.out || ""))) { toast("Export failed at " + r + ": " + String(w.out || "").slice(0, 120)); return; }
     }
     done.push(r + " " + by[r].length);

@@ -31,7 +31,7 @@
     var J = W.MeridianJobs;
     return W.MeridianEngineSetup.install().then(function () {
       if (J && J.available()) return J.run("termux", { script: sc, jobKind: "build" }, { timeoutMs: (maxSec || 1200) * 1000 }).then(function (r) { return keep(preset, read(r.text, r.err)); });
-      return W.termuxRun(sc, maxSec || 1200, 0, false, "build").then(function (r) { return keep(preset, read(r.out, "")); });
+      return MeridianEngines.script(sc, maxSec || 1200, { from: "models", kind: "build" }).then(function (r) { return keep(preset, read(r.out, "")); });
     }, function (e) { return { ok: false, why: String(e.message || e), out: "" }; });
   }
   W.MeridianEngine = Object.assign(W.MeridianEngine || {}, { bench: bench });

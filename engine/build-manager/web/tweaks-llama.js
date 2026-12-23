@@ -233,7 +233,7 @@
   function repaint() { paint(); }
   function wire() {
     if (MeridianPage.need("search.model") && isSearch(port()) && seg() === "run") MeridianPage.need("search.model").wire(repaint);
-    if (!L.read && MP() && typeof termuxFree === "function" && termuxFree()) { L.read = true; termuxRun(MP().statusScript(), 20).then(function (r) { MP().take(r.out); if (xsheet === "phone") paint(); }); }
+    if (!L.read && MP() && typeof termuxFree === "function" && termuxFree()) { L.read = true; MeridianEngines.script(MP().statusScript(), 10, { from: "models" }).then(function (r) { MP().take(r.out); if (xsheet === "phone") paint(); }); }
   }
   /* the backends' switches are written to ~/.meridian/env a moment after the last change (one Termux job) */
   function envSoon() {
@@ -241,7 +241,7 @@
     L.envT = setTimeout(function () {
       var T = TP(), b = T.cfg(); if (typeof termuxFree === "function" && !termuxFree()) { envSoon(); return; }
       try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").quiet(); } catch (x) { }
-      termuxRun(T.envScript(b), 120).then(function (r) {
+      MeridianEngines.script(T.envScript(b), 60, { from: "models" }).then(function (r) {
         var ok = T.envApplied && T.envApplied(r);
         b.envDirty = !ok;
         L.envMsg = ok ? "" : "Could not apply the runtime settings; they remain marked as changed. " + String(r && r.out || "Termux did not answer.").trim();

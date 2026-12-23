@@ -13,8 +13,7 @@
   "hardware/cpu-clusters",
   "hardware/system",
   "kernel/page",
-  "kernel/text",
-  "phone/termux-jobs"
+  "kernel/text"
  ],
  "runs": "on-demand",
  "every_min": 0,

@@ -8,12 +8,12 @@
  "purpose": "One build per preset, built once, copied into each world that uses it; never two builds at a time.",
  "after": [],
  "web_after": [
+  "gguf-reader",
   "port-preset",
   "front/chat-kit",
   "front/workspace-selector",
   "hardware/cpu-clusters",
-  "kernel/page",
-  "phone/termux-jobs"
+  "kernel/page"
  ],
  "runs": "on-demand",
  "every_min": 0,

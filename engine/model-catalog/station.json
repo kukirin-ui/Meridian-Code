@@ -21,8 +21,7 @@
   "kernel/page",
   "kernel/text",
   "lang/translate",
-  "phone/files",
-  "phone/termux-jobs"
+  "phone/files"
  ],
  "runs": "on-demand",
  "every_min": 0,

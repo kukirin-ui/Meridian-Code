@@ -1,5 +1,17 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
+/* ---------- what the models engine is busy with; its stations ask here before they start something ----------
+   fitUi: a file's details being read or a fit being tested (busy names it, msg is its line); benchBusy: the model a speed test
+   measures (llama-bench needs the whole phone, one at a time); autoSizing: the sizes of new files being read, one by one */
+let fitUi = { ctk: "", busy: "", msg: "" }, benchBusy = "", autoSizing = false;
+/* is the phone free for a short job of the ports: nothing answers, starts, stops, is measured or read right now */
+function termuxFree() {
+  var g = typeof globalThis !== "undefined" ? globalThis : window;
+  var starting = g.meshStarting && g.meshStarting();
+  var dropping = g.meshBusy && g.meshBusy();
+  return !busy && !roleBusy && !starting && !dropping && !benchBusy && !autoSizing && !(typeof fitUi === "object" && fitUi.busy);
+}
+
 /* size in billions of parameters: from the name ("1.7B", "1_7b", "E4B", "70B"), else from the file size (Q4 ≈ 0.62 GB per 1B) */
 
 /* parameters in billions: the size label inside the file, else counted from its shapes, else from the file size and quant */
@@ -71,7 +83,7 @@ function paramsFromMeta(meta, m) {
    the numbers come before the tokenizer) -> Promise<{ ok, missing, bytes, meta }>; m.bytes, m.meta and m.missing are set */
 const GGUF_HEAD = 49152;
 function ggufRead(m, polls) {
-  return termuxRun('F=' + sq(meshPath(m.file)) + '\n[ -f "$F" ] || { echo MISSING; exit 3; }\necho "SIZE $(stat -c %s "$F")"\necho -n "B64 "; head -c ' + GGUF_HEAD + ' "$F" | base64 | tr -d "\\n"; echo', polls || 120).then(function (r) {
+  return MeridianEngines.script('F=' + sq(meshPath(m.file)) + '\n[ -f "$F" ] || { echo MISSING; exit 3; }\necho "SIZE $(stat -c %s "$F")"\necho -n "B64 "; head -c ' + GGUF_HEAD + ' "$F" | base64 | tr -d "\\n"; echo', (polls || 120) / 2, { from: "models" }).then(function (r) {
     const o = String(r.out || "");
     if (/MISSING/.test(o)) { m.missing = true; saveX(); return { ok: false, missing: true }; }
     if (!r.ok) return { ok: false };

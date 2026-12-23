@@ -12,11 +12,9 @@
   "cloud/platforms",
   "engine/adapter-manager",
   "front/chat-kit",
-  "kernel/clock",
   "kernel/page",
   "library/learn-export",
-  "phone/net-switch",
-  "phone/termux-jobs"
+  "phone/net-switch"
  ],
  "runs": "on-demand",
  "every_min": 0,

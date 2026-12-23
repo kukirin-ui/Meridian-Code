@@ -14,7 +14,7 @@
  ],
  "web_after": [
   "front/chat-kit",
-  "phone/termux-jobs"
+  "kernel/page"
  ],
  "runs": "on-demand",
  "every_min": 0,

@@ -5,7 +5,7 @@
    list; "Find" searches by name under the current place. Each row: size and date. A file opens a card with Read,
    Attach to chat, Copy path, Rename, Move, Duplicate and Delete. Delete moves to ~/.meridian/trash (Restore brings it
    back; only "Empty trash" deletes for good, after a confirm). Every path goes to the shell single-quoted.
-   Uses Chat's globals: termuxRun, toast, paint, esc, svg, onPicked, mfConfirm. */
+   Uses Chat's globals: toast, paint, esc, svg, onPicked, mfConfirm. */
 (function (W) {
   "use strict";
   var HOME = "/data/data/com.termux/files/home";
@@ -37,7 +37,7 @@
       return { dir: /directory/.test(p[0]), link: /link/.test(p[0]), bytes: Number(p[1]) || 0, t: Number(p[2]) || 0, path: p.slice(3).join("|") }; })
       .filter(Boolean);
   }
-  function run(sh, polls) { return W.termuxRun(sh, polls || 120); }
+  function run(sh, polls) { return MeridianEngines.script(sh, (polls || 120) / 2, { from: "models" }); }
 
   /* free space is Core's reading (tlm.phone disk: /data holds Termux's home, and shared storage) */
   function spaceLoad() {

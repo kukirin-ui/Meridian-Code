@@ -31,7 +31,7 @@ function portStopResult(port, out) {
 function roleStop(r) {
   const p = pipeState(); if (!p.up[r]) return Promise.resolve(true);
   const port = ROLES[r].port;
-  return termuxRun(killPort(port), 40).then(function (res) {
+  return MeridianEngines.script(killPort(port), 20, { from: "models" }).then(function (res) {
     const g = portStopResult(port, res && res.out);
     if (!g.gone) return false;
     p.up[r] = ""; p.nctx[r] = 0; saveX();
@@ -76,7 +76,7 @@ function meshDrop(m) {
   return chain.then(function (ok) {
     if (ok !== false && X.mesh && X.mesh.loaded === m.id) {
       step = "fixer";
-      return termuxRun(killPort(MAIN_PORT), 40).then(function (res) {
+      return MeridianEngines.script(killPort(MAIN_PORT), 20, { from: "models" }).then(function (res) {
         if (!portStopResult(MAIN_PORT, res && res.out).gone) { still.push("fixer"); return false; }
         X.mesh.loaded = ""; stopped.push("fixer"); return true;
       });

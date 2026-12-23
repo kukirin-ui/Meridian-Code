@@ -14,7 +14,9 @@ function clearTimer(id) {
   if (running && running.id === id) running.dead = true;
   const t = Q.find((x) => x.id === id); if (t) t.dead = true;
 }
-a.ctx.setTimeout = (fn) => { const id = seq++; Q.push({ id, fn }); return id; };
+a.ctx.setTimeout = (fn, ms) => { const id = seq++; if (!(ms > 20000)) Q.push({ id, fn }); return id; };   /* a time limit of an ask (over 20 s) never passes here */
+a.ctx.AbortController = AbortController; if (a.ctx.window) a.ctx.window.AbortController = AbortController;
+a.run("window.__ownRun = window.termuxRun;");
 a.ctx.setInterval = (fn) => { const id = seq++; Q.push({ id, fn, every: true }); return id; };
 a.ctx.clearTimeout = clearTimer;
 a.ctx.clearInterval = clearTimer;
@@ -219,7 +221,7 @@ function poll(lines) {
     a.run("JSON.stringify([__load,__role,__starts,X.mesh.loaded])"));
   a.run("__rej(new Error('no termux'));");
   for (let i = 0; i < 6; i++) await turn();
-  ok(a.run("__drop && __drop.ok") === false && a.run("__drop.partial") === false && /did not finish/.test(String(a.run("__drop && __drop.why")))
+  ok(a.run("__drop && __drop.ok") === false && a.run("__drop.partial") === false && /was not removed/.test(String(a.run("__drop && __drop.why")))
     && a.run("X.mesh.models.some(function (m) { return m.id === 'm3'; })") === true
     && a.run("pipeState().up.helper") === "m3" && a.run("meshBusy()") === ""
     && a.run("__fires.indexOf('engine')") >= 0 && a.run("__fires.indexOf('ports')") < 0,
@@ -376,6 +378,7 @@ function poll(lines) {
     "a bigger model that does not start leaves the answer the smaller one already gave", a.run("JSON.stringify(__sent)"));
 
   function toolSeat() {
+    a.run("window.termuxRun = __ownRun;");   /* the real way to Termux again, over the stand-in for Core below */
     a.run("window.__jobs = []; window.__cancels = 0; window.__asks = 0; window.__jobMode = 'ok'; window.__onHeat = null; window.__replies = null;"
       + "window.MeridianJobs = { available: function () { return true; }, cancel: function () { __cancels++; return Promise.resolve({ ok: true }); },"
       + " run: function (kind, body, o) { __jobs.push(String(body && body.script || ''));"

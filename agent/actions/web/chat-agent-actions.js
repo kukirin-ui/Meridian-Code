@@ -215,27 +215,12 @@ function meHold(cmd) { return ME_HOLD.test(String(cmd || "")) || !meSafe(cmd); }
 /* The same Termux job as Run. A command that needs a tap is not started here.
    The caller waits for the real exit. A stop cancels the job. An empty id is not a result. */
 function toolExec(cmd, stop) {
-  const j = jobStart(String(cmd || ""), true);
-  if (!j || !j.id) return Promise.resolve({ started: false, stopped: false, code: null, out: "", why: typeof termuxWhy === "function" ? (termuxWhy(j && j.r) || "Termux did not take the job") : "Termux did not take the job" });
-  return new Promise(function (resolve) {
-    let n = 0;
-    const t = window.MeridianClock.every(1, function () {
-      n++;
-      const halt = userStop || (typeof stop === "function" && stop());
-      if (halt) { t.stop(); jobCancel(j.id); resolve({ started: true, stopped: true, code: 143, out: "", why: "Stopped by you." }); return; }
-      const st = jobStatusOf(j.id);
-      if (st && st.lost) { t.stop(); resolve({ started: false, stopped: false, code: null, out: "", why: "That job is no longer running in this chat." }); return; }
-      if ((!st || !st.done) && n < 120) return;
-      t.stop();
-      if (!st || !st.done) { jobCancel(j.id); resolve({ started: false, stopped: false, code: null, out: "", why: "Termux did not answer within 2 minutes" }); return; }
-      if (st.stopped) { resolve({ started: true, stopped: true, code: st.code, out: String(st.out || "").slice(-6000), why: "Stopped by you." }); return; }
-      const raw = String(st.out || "");
-      if (/Meridian Core is needed|Meridian Core did not take the request/.test(raw)) {
-        resolve({ started: false, stopped: false, code: null, out: "", why: raw.replace(/\nexit .*$/, "").trim() || "Meridian Core did not take the job" });
-        return;
-      }
-      resolve({ started: true, stopped: false, code: st.code, out: raw.slice(-6000), why: "" });
-    }, { name: "agent.tool", hidden: true });
+  const ac = new AbortController(), t = window.MeridianClock.every(1, function () { if (userStop || (typeof stop === "function" && stop())) ac.abort(); }, { name: "agent.tool", hidden: true });
+  return MeridianEngines.script(String(cmd || ""), 120, { from: "aurora", quiet: true, signal: ac.signal }).then(function (r) {
+    t.stop();
+    if (r.state === "stopped") return { started: true, stopped: true, code: 143, out: r.out.slice(-6000), why: "Stopped by you." };
+    if (r.state !== "ran") return { started: false, stopped: false, code: null, out: "", why: r.why };
+    return { started: true, stopped: false, code: r.code, out: r.out.slice(-6000), why: "" };
   });
 }
 function safeTermux(reply) {
@@ -267,21 +252,11 @@ function runTermux(job, auto) {
   pageConfirm.then(function (ok) {
     meLog(label, !ok ? "declined" : free ? (auto ? "auto" : "tap, me mode") : "confirmed");
     if (!ok) return;
-    const j = jobStart(cmd);
-    if (!j.id) { toast(termuxWhy(j.r)); return; }
-    toast("Running in Termux…"); let n = 0;
-    const t = window.MeridianClock.every(1, function () {
-      n++; const st = jobStatusOf(j.id);
-      if ((!st || !st.done) && n < 120) return;
-      t.stop();
-      if (!st || !st.done) jobCancel(j.id);
-      const out = st && st.done ? String(st.out || "").slice(-6000) : "(no answer from Termux after 2 minutes)";
-      const code = st && st.code != null ? st.code : "?";
-      /* Core never started it. The same words as toolExec. Not an exit, and not a result for the model. */
-      if (st && st.done && /Meridian Core is needed|Meridian Core did not take the request/.test(out)) {
-        toast(String(out).replace(/\nexit .*$/, "").trim() || "Meridian Core did not take the job");
-        return;
-      }
+    toast("Running in Termux…");
+    MeridianEngines.script(cmd, 120, { from: "aurora" }).then(function (r) {
+      /* it never started: not an exit, and not a result for the model */
+      if (r.state === "refused") { toast(r.why); return; }
+      const out = r.state === "ran" || r.state === "stopped" ? r.out.slice(-6000) : "(" + r.why + ")", code = r.code == null ? "?" : r.code;
       const passed = jobPassed(code, out);
       const row = trainOutcome(passed, String(out).trim().split("\n").filter(Boolean).slice(-2).join(" | ").slice(0, 200), jobTrace(J), "termux exit " + code + " · " + String(label).slice(0, 150));
       const normal = function (note) {
@@ -295,7 +270,7 @@ function runTermux(job, auto) {
       /* Teacher on failure: only in Me mode on a clean turn/command (never after untrusted text) and for an answer that is a row */
       if (!passed && row && X.me && X.teacher && teacherSeat() && !untrusted && !meTainted && !(!J.label && meCmdTaint(cmd))) chatCall("rescue", row, label, out, code).then(function (r) { if (!r || !r.ok) normal(r && r.why); });
       else normal("");
-    }, { name: "agent.run", hidden: true });
+    });
   });
 }
 /* the model's own build block only: a fence that opens at the start of a line, outside any other fence and outside a

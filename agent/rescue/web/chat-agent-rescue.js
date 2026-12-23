@@ -61,26 +61,10 @@ function teacherAsk(seat, system, user, steps, onStart) {
   });
 }
 /* a Termux job with its exit code (runTermux's own path sends the output on to the model; the teacher's does not) */
-function jobRun(cmd, polls) {
-  return new Promise(function (resolve) {
-    const j = jobStart(cmd);
-    if (!j.id) { resolve({ done: false, out: termuxWhy(j.r), code: "?" }); return; }
-    let n = 0;
-    const cap = Math.max(1, Math.ceil((polls || 240) / 2));
-    const t = window.MeridianClock.every(1, function () {
-      n++; const st = jobStatusOf(j.id);
-      if ((!st || !st.done) && n < cap) return;
-      t.stop();
-      if (!st || !st.done) jobCancel(j.id);
-      const out = st && st.done ? String(st.out || "").slice(-6000) : "(no answer from Termux after 2 minutes)";
-      const code = st && st.code != null ? st.code : "?";
-      /* Core never started it. The same words as toolExec. Not an exit the teacher can call a failed fix. */
-      if (st && st.done && /Meridian Core is needed|Meridian Core did not take the request/.test(out)) {
-        resolve({ done: false, out: out.replace(/\nexit .*$/, "").trim() || "Meridian Core did not take the job", code: null });
-        return;
-      }
-      resolve({ done: !!(st && st.done), out: out, code: code });
-    }, { name: "agent.rescue", hidden: true });
+function jobRun(cmd) {
+  return MeridianEngines.script(cmd, 120, { from: "aurora" }).then(function (r) {
+    if (r.state === "ran" || r.state === "stopped") return { done: true, out: r.out.slice(-6000), code: r.code == null ? "?" : r.code };
+    return { done: false, out: r.why, code: r.state === "refused" ? null : "?" };   /* never started: not an exit the teacher can call a failed fix */
   });
 }
 /* 1: the failed turn goes to the teacher; true when the teacher's fix ran and passed (it then continues the chain) */
@@ -149,7 +133,7 @@ async function teacherItems(slot) {
     if (!res.ok) { toast("Teacher stopped: " + String(res.msg).slice(0, 120)); break; }
     const name = "teacher_" + slot + "_" + day + "_part" + String(part).padStart(2, "0") + ".txt";
     let b64 = ""; try { b64 = btoa(unescape(encodeURIComponent(res.text))); } catch (e) { break; }
-    const w = await termuxRun('D="$HOME/storage/downloads/meridian-qa"; [ -d "$HOME/storage/downloads" ] || D="$HOME/meridian-qa"; mkdir -p "$D" && printf %s \'' + b64 + '\' | base64 -d > "$D/' + name + '" && echo "SAVED $D/' + name + '"', 60);
+    const w = await MeridianEngines.script('D="$HOME/storage/downloads/meridian-qa"; [ -d "$HOME/storage/downloads" ] || D="$HOME/meridian-qa"; mkdir -p "$D" && printf %s \'' + b64 + '\' | base64 -d > "$D/' + name + '" && echo "SAVED $D/' + name + '"', 30, { from: "aurora" });
     if (!/SAVED /.test(String(w.out || ""))) { toast("Could not save " + name); break; }
     files.push(name); res.text.split("\n").forEach(function (l) { const q = (l.match(/"question":\s*"([^"]{0,80})/) || [])[1]; if (q) asked.push(q); });
   }

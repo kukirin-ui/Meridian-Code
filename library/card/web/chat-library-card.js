@@ -40,7 +40,7 @@ function lessonsHtml() {
 }
 function lessonsLoad() {
   LES.busy = "load"; LES.msg = ""; paint();
-  termuxRun('d=$HOME/meridian-library/lessons; [ -d "$d" ] || { echo NOLIB; exit 0; }\ncd "$d" && find . -name "*.md" | sort -r | head -n 300 | while IFS= read -r f; do echo "@@F $f"; grep -m3 -E "^(LESSON|- )" "$f"; done', 300).then(function (r) {
+  MeridianEngines.script('d=$HOME/meridian-library/lessons; [ -d "$d" ] || { echo NOLIB; exit 0; }\ncd "$d" && find . -name "*.md" | sort -r | head -n 300 | while IFS= read -r f; do echo "@@F $f"; grep -m3 -E "^(LESSON|- )" "$f"; done', 150, { from: "knowledge" }).then(function (r) {
     LES.busy = ""; const o = String(r.out || ""); const list = [];
     if (/NOLIB/.test(o)) { LES.list = []; paint(); return; }
     let cur = null;

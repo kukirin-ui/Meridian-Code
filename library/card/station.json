@@ -11,11 +11,11 @@
  ],
  "web_after": [
   "front/chat-kit",
+  "kernel/page",
   "kernel/text",
   "learn-gate",
   "pack",
-  "search",
-  "phone/termux-jobs"
+  "search"
  ],
  "from": {
   "repo": "clean-meridian",

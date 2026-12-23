@@ -76,7 +76,7 @@ function meshLoadNow(m) {
     if (live) { live.status = "Freeing RAM, then loading " + m.name + "…"; paint(); }
     meshFreeRam();
     MeridianEngine.start(MAIN_PORT, MeridianPreset.forModel(MAIN_PORT, m), 900).then(function (res) {
-      if (res.why) { resolve({ ok: false, msg: termuxWhy(res.why) || res.why }); return; }
+      if (res.why) { resolve({ ok: false, msg: res.why }); return; }
       const out = String(res.out || "");
       if (/READY/.test(out)) { if (/STANDALONE/.test(out)) watchSay(m.name + " started by Chat itself: Meridian Core is not running, so no memory check ran first", "warn"); m.loraIds = null; const li = out.match(/LORA_IDS (\[.*\])/); if (li) { try { const ids = {}; JSON.parse(li[1]).forEach(function (a) { if (a && a.path != null) ids[a.path] = a.id; }); m.loraIds = Object.keys(ids).length ? ids : null; } catch (e) { } }
         /* 3.0.00: what the server runs with: speculative decoding (method or off), the file's MTP head, the GPU's matrix cores;

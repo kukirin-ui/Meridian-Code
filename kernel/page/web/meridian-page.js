@@ -122,6 +122,8 @@
      MeridianEngines.answer(engine, ask, fn)      the engine hands in fn(input, ctx) -> its output, or a promise of it
      MeridianEngines.ask(engine, ask, input, o)   -> Promise of { run, state, verdict, output, evidence, used, why }; it never
                                                      rejects. o: { from, run, seconds, signal }
+     MeridianEngines.script(script, seconds, o)   run.script in one line -> Promise of { ok: it ended by itself, state, code, out, why };
+                                                     o: { from, run, signal, quiet, kind }
      MeridianEngines.stop(run)                    stops everything asked under that run id, in every engine
      MeridianEngines.carry(carrier)               who takes an ask to another app (bus/ports meridian-bus.js, only there)
      MeridianEngines.listen(fn)                   fn({ id, engine, ask, state, run, from, ms, seconds, why }) when an ask starts (state
@@ -155,6 +157,7 @@
     "models.state": ["engine/router", "every model port as Core sees it now, or one: { port }; ports: [{ port, role, state (loaded, starting, stopped, failed), why, running (the model), ctxNow, vision (yes, no, \"\"), tps (0: never measured), busy, keep, idle }], freeMb. Nothing is started or stopped", 9],
     "models.serve": ["engine/router", "starts a port and waits until it answers, or stops one: { port or job, on: false to stop, fresh: its settings were just changed }; Core's memory check, its Governor and the owner's choice for the port decide, and why says so in one sentence; said: the start's own words; verdict pass when the port is as asked", 285],
     "run.job": ["phone/termux-jobs", "a job of Core's work service, its answer as MeridianJobs gives it: { kind, req }; Stop and the end of its time stop it in Core too", 290],
+    "run.script": ["phone/termux-jobs", "a Termux script of the app that asks, shown as its running job: { script, quiet, kind } -> { state: ran, refused, stopped, late or lost, code, out, why }; Stop and the end of its time stop it in Termux too", 21600],
     "run.code": ["fixer/sandbox", "files and a command, run in the Sandbox with its limits: { lang, files: [{ path, text }], cmd, build, expect (the exact output) or nothing (exit 0 is the pass), limit, buildLimit (seconds), memMB }; exit, out, err, and the verdict pass, fail, or \"\" with why when it could not run", 1900],
     "lab.case": ["lab/lab", "a case in Android Lab, opened or continued (caseId) from { text, log, files: [{ path, text }], url }: findings, each measured, given, inferred or from the library, the next safe step, whether anything was built or proven, and the verdict of the static checks (pass, fail, or \"\" when nothing was checked). It builds, approves, flashes and changes nothing", 120],
     "media.make": ["media/stage", "a picture, an animation, an icon, a sound or a card from a request: { task, kind, scene (paint exactly this), card (a score card), file { name, data } (open one), model: false, max }; png, frames, svg, wav (base64, bounded), note, and the verdict passed, failed, painted, opened or not-made with what it rests on", 1900],
@@ -210,6 +213,13 @@
     ASKS: ASKS,
     answer: function (engine, name, fn) { var k = key(engine, name); if (typeof fn !== "function") throw new Error("MeridianEngines.answer(" + k + "): a function"); fns[k] = fn; },
     ask: ask,
+    script: function (script, seconds, o) {
+      o = o || {};
+      return ask("run", "script", { script: script, quiet: o.quiet === true, kind: o.kind }, { from: o.from, run: o.run, signal: o.signal, seconds: Math.max(1, Number(seconds) || 200) + 3 }).then(function (r) {
+        var x = r.output || { state: r.state, code: null, out: "", why: r.why };
+        return { ok: x.state === "ran", state: x.state, code: x.code, out: x.state === "ran" || x.state === "stopped" ? x.out : x.why, why: x.why };
+      });
+    },
     /* c: { can("engine.ask") -> bool, send(engine, ask, input, ctx) -> Promise of the reply }; one carrier, bus/ports' */
     carry: function (c) { if (carrier || !c || typeof c.can !== "function" || typeof c.send !== "function") throw new Error("MeridianEngines.carry: one carrier, with can and send"); carrier = c; },
     has: function (engine, name) { return !!fns[key(engine, name)]; },

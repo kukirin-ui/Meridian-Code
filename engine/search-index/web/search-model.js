@@ -26,7 +26,7 @@ MeridianPage.provide("search.model", function () { return window.MeridianSearchM
     c = clean(c);
     return ["off=" + (c.off ? 1 : 0), "threads=" + c.threads, "cores=" + c.cores, "ctx=" + c.ctx, "batch=" + c.batch, "ubatch=" + c.ubatch, "ngl=" + c.ngl].join("\n") + "\n";
   }
-  function run(sc, polls) { return typeof W.termuxRun === "function" ? W.termuxRun(sc, polls || 60) : Promise.resolve({ ok: false, out: "Termux is not linked" }); }
+  function run(sc, polls) { return MeridianEngines.has("run", "script") ? MeridianEngines.script(sc, (polls || 60) / 2, { from: "knowledge" }) : Promise.resolve({ ok: false, out: "Termux is not linked" }); }
   function ports() {
     var B = W.MeridianBus;
     var e = B && B.model ? B.model("embedding") : 0, s = B && B.model ? B.model("search") : 0;

@@ -52,7 +52,7 @@ function hfFinish(ok, words) {
 }
 function hfCheck() {
   const d = X.mesh.hfdl; if (!d) { hfFinish(false, "Forgotten"); return; }
-  termuxRun("tail -c 400 ~/.meridian/hf-dl.log 2>/dev/null | tr '\\r' '\\n' | grep -v '^\\s*$' | tail -n 2; " + hfSizeCmd(d), 60).then(function (r) {
+  MeridianEngines.script("tail -c 400 ~/.meridian/hf-dl.log 2>/dev/null | tr '\\r' '\\n' | grep -v '^\\s*$' | tail -n 2; " + hfSizeCmd(d), 30, { from: "models" }).then(function (r) {
     const out = String(r.out || ""), size = Number((out.match(/SIZE (\d+)/) || [])[1] || 0), log = out.replace(/SIZE \d+\s*$/, "").trim();
     let done = "";
     if (/\bDONE\b/.test(log)) { X.mesh.hfdl = null; const path = hfDir() + "/" + d.file; if (!meshModels().some(function (m) { return meshPath(m.file) === path; })) chatFire("model-file", { path: path, mmproj: "", bytes: d.bytes }); done = "Downloaded and added: " + d.name; hfFinish(true, done); }
@@ -122,7 +122,7 @@ function wireHf() {
   document.querySelectorAll("[data-hfget]").forEach(function (b) { b.onclick = function () {
     const f = hfUi.files[Number(b.getAttribute("data-hfget"))]; if (!f || X.mesh.hfdl) return;
     const off = window.MeridianOffline ? MeridianOffline("https://huggingface.co/") : ""; if (off) { toast(off); return; }
-    termuxRun(hfScript(f), 60, 0, false, "download").then(function (r) {
+    MeridianEngines.script(hfScript(f), 30, { from: "models", kind: "download" }).then(function (r) {
       if (!/STARTED/.test(String(r.out || ""))) { toast(String(r.out || "Termux did not start the download").split("\n")[0]); return; }
       X.mesh.hfdl = { name: f.name, file: String(f.path).replace(/^.*\//, ""), parts: hfParts(f.path).map(function (p) { return p.replace(/^.*\//, ""); }), bytes: f.bytes || 0, msg: "" }; saveX();
       hfWatch();

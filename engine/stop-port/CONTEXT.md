@@ -2,7 +2,7 @@
 
 Stops what runs on one port, and nothing else.
 
-- Kind: script · state: built · after: - · web after: port-preset, front/chat-kit, kernel/clock, phone/termux-jobs
+- Kind: script · state: built · after: - · web after: port-preset, front/chat-kit, kernel/clock, kernel/page
 - script/stop.sh PORT: every llama-server whose command line has "--port PORT " gets TERM, up to 10 s, then KILL.
   STOPPED PORT or NONE PORT; a port that is not a number in 1025-65535 is refused (BADPORT).
 

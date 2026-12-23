@@ -31,7 +31,7 @@ function dictWord(text) {
 }
 function dictLookup(word) {
   if (!X.dict || !word) return Promise.resolve(null);
-  return termuxRun("command -v python3 >/dev/null 2>&1 || { echo NODICT; exit 0; }\nmkdir -p $HOME/.meridian\ncat > $HOME/.meridian/dict.py <<'MERIDIAN_PY'\n" + DICT_PY + "\nMERIDIAN_PY\npython3 $HOME/.meridian/dict.py " + sq(word), 120).then(function (r) {
+  return MeridianEngines.script("command -v python3 >/dev/null 2>&1 || { echo NODICT; exit 0; }\nmkdir -p $HOME/.meridian\ncat > $HOME/.meridian/dict.py <<'MERIDIAN_PY'\n" + DICT_PY + "\nMERIDIAN_PY\npython3 $HOME/.meridian/dict.py " + sq(word), 60, { from: "knowledge" }).then(function (r) {
     const o = String(r.out || ""); if (/NODICT/.test(o)) { X.dict = false; saveX(); return null; }
     if (/NOWORD/.test(o)) return { word: word, senses: [] };
     const w = (o.match(/WORD\|(.+)/) || [])[1] || word;

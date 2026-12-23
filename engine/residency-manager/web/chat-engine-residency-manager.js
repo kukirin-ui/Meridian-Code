@@ -20,7 +20,7 @@ function fwSet(port, k, v) {
   if (k === "keep" && /^(always|demand|manual)$/.test(v)) o.keep = v;
   if (k === "idle" && /^\d{1,3}$/.test(String(v))) { o.idle = Math.min(720, Number(v)); if (rerankPort() && Number(port) === rerankPort() && MeridianPage.need("chat.portwin")) MeridianPage.need("chat.portwin").semCfg(port).idle = String(o.idle); }
   saveX(); chatFire("engine");
-  if (termuxFree()) termuxRun(fwIdleScript() + "echo OK", 40);
+  if (termuxFree()) MeridianEngines.script(fwIdleScript() + "echo OK", 20, { from: "models" });
 }
 /* the Lab measures one model alone. Demand ports stop in one chain. A false stop does not stop the next
    port, and ready() must not load a model or report the test as started. The engine snapshot is published
@@ -46,7 +46,7 @@ function fwSyncSoon() {
       jobs.push(f && !f.missing ? MeridianEngine.writePreset(MAIN_PORT, MeridianPreset.forModel(MAIN_PORT, f)) : 'rm -f "$HOME/.meridian/ports/' + MAIN_PORT + '/preset.env"\n');
       ROLE_KEYS.forEach(function (r) { const m = roleModel(r); jobs.push(m ? MeridianEngine.writePreset(ROLES[r].port, MeridianPreset.forModel(ROLES[r].port, m)) : 'rm -f "$HOME/.meridian/ports/' + ROLES[r].port + '/preset.env"\n'); });
     } catch (e) { return; }
-    jobs.reduce(function (c, j) { return c.then(function () { return termuxRun(j + "echo OK", 40); }); }, termuxRun(wakeWrite() + "echo OK", 40));
+    jobs.reduce(function (c, j) { return c.then(function () { return MeridianEngines.script(j + "echo OK", 20, { from: "models" }); }); }, MeridianEngines.script(wakeWrite() + "echo OK", 20, { from: "models" }));
   }, 2000);
 }
 /* a seat or a setting changed elsewhere (chatFire("ports")): the ports' start scripts are written again */

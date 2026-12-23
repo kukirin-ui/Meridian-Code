@@ -30,10 +30,10 @@
           { timeoutMs: (maxSec || 900) * 1000 }).then(function (r) { return lines({ ok: r.ok, out: r.text, err: r.err }); });
       }, function (e) { return lines({ ok: false, out: "", err: String(e.message || e) }); });
     }
-    if (port === STANDALONE_PORT && typeof W.termuxRun === "function" && W.MeridianEngineSetup) {
+    if (port === STANDALONE_PORT && MeridianEngines.has("run", "script") && W.MeridianEngineSetup) {
       return W.MeridianEngineSetup.install().then(function () {
         var sc = writePreset(port, preset) + 'sh "$HOME/.meridian/engine/start-port/script/start.sh" "$HOME/.meridian/ports/' + port + '/preset.env"';
-        return W.termuxRun(sc, Math.round((maxSec || 900) * 2));   /* polls of 500 ms */
+        return MeridianEngines.script(sc, maxSec || 900, { from: "models" });
       }).then(function (r) { return lines({ ok: r.ok, out: String(r.out || "") + "\nSTANDALONE", err: r.ok ? "" : String(r.out || "") }); },
         function (e) { return lines({ ok: false, out: "", err: String(e.message || e) }); });
     }

@@ -2,7 +2,7 @@
 
 the model ports: model store.
 
-- Kind: service · state: built · after: kernel/json · web after: front/chat-kit, kernel/clock, kernel/page, kernel/text, phone/net-switch, phone/termux-jobs
+- Kind: service · state: built · after: kernel/json · web after: front/chat-kit, kernel/clock, kernel/page, kernel/text, phone/net-switch
 
     HfClient     (src/main) Hugging Face search and file lists from the old shell's smali (package a: g, e, f, c, d), tested
                  against a stand-in server

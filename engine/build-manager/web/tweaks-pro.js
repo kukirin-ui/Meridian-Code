@@ -238,7 +238,7 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
     return L.join("\n");
   }
 
-  /* termuxRun.ok means the job ended, not that its shell exit code was zero. Its output ends with "exit N". */
+  /* ok means the job ended, not that its shell exit code was zero. Its output ends with "exit N". */
   function envApplied(r) {
     var out = String(r && r.out || ""), m = out.match(/(?:^|\n)exit\s+(-?\d+)\s*$/);
     return !!(r && r.ok && m && Number(m[1]) === 0 && !/^(?:NODRIVER|NOLOADER)\b/m.test(out));
@@ -367,7 +367,7 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
   /* ---------------------------------------------------------------- doing */
   function refresh(repaint) {
     if (typeof termuxFree === "function" && !termuxFree()) { if (repaint) repaint(); return; }
-    termuxRun(STATUS, 20).then(function (r) { ui.st = parse(r.out); if (repaint) repaint(); if (ui.st.state === "running") schedule(repaint); });
+    MeridianEngines.script(STATUS, 10, { from: "models" }).then(function (r) { ui.st = parse(r.out); if (repaint) repaint(); if (ui.st.state === "running") schedule(repaint); });
   }
   function schedule(repaint) { clearTimeout(ui.poll); ui.poll = setTimeout(function () { if (typeof xsheet !== "undefined" && xsheet === "phone" && MeridianPage.need("chat.phonepage").section() === "build" && !document.hidden) refresh(repaint); }, 15000); }
   function wire(sec, repaint, m) {
@@ -384,7 +384,7 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
         mfConfirm("Build llama.cpp now?\n\nIt runs in Termux for many minutes (the first time up to half an hour) and keeps the phone awake. You can close Chat; the log is here when you come back.", { ok: "Build" }).then(function (ok) {
           if (!ok) return;
           ui.busy = true; ui.msg = "Starting in Termux…"; repaint();
-          termuxRun(launch(script(b, cmpModel())), 30, 0, false, "build").then(function (r) {
+          MeridianEngines.script(launch(script(b, cmpModel())), 15, { from: "models", kind: "build" }).then(function (r) {
             ui.busy = false; ui.msg = /STARTED/.test(r.out) ? "Building in Termux. This page reads the log every 15 seconds." : /BUSY/.test(r.out) ? "A build is already running." : "Termux did not start it: " + String(r.out || "no answer").slice(0, 200);
             refresh(repaint);
           });
@@ -393,7 +393,7 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
       var rf = document.getElementById("tprefresh"); if (rf) rf.onclick = function () { ui.st = null; repaint(); refresh(repaint); };
       var use = document.getElementById("tpuse");
       if (use) use.onchange = function () {
-        termuxRun(use.checked ? "mkdir -p $HOME/.meridian && touch $HOME/.meridian/use_build && echo ON" : "rm -f $HOME/.meridian/use_build && echo OFF", 20).then(function (r) {
+        MeridianEngines.script(use.checked ? "mkdir -p $HOME/.meridian && touch $HOME/.meridian/use_build && echo ON" : "rm -f $HOME/.meridian/use_build && echo OFF", 10, { from: "models" }).then(function (r) {
           if (ui.st) ui.st.use = /ON/.test(r.out); ui.msg = ui.st && ui.st.use ? "Your build runs the models from the next start. Restart them to switch now." : "The Termux package runs the models again from the next start."; repaint();
         });
       };
@@ -405,7 +405,7 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
       if (ap) ap.onclick = function () {
         ui.busy = true; repaint();
         var pk = packages({ driver: b.driver, vulkan: true }).filter(function (p) { return /mesa|vulkan-tools|vulkan-loader-generic|^unzip$/.test(p) || (b.driver === "system" && p === "vulkan-loader-android"); });   /* System after RADV: Android's loader back */
-        termuxRun((pk.length ? "for p in " + pk.join(" ") + '; do dpkg -s "$p" >/dev/null 2>&1 || { pkg install -y x11-repo >/dev/null 2>&1; pkg install -y "$p" >/dev/null 2>&1 || echo "NOTE $p is not in your repositories"; }; done\n' : "") + envScript(b), 240, 0, false, pk.length ? "download" : "light").then(function (r) {
+        MeridianEngines.script((pk.length ? "for p in " + pk.join(" ") + '; do dpkg -s "$p" >/dev/null 2>&1 || { pkg install -y x11-repo >/dev/null 2>&1; pkg install -y "$p" >/dev/null 2>&1 || echo "NOTE $p is not in your repositories"; }; done\n' : "") + envScript(b), 120, { from: "models", kind: pk.length ? "download" : "light" }).then(function (r) {
           ui.busy = false;
           var out = String(r && r.out || "").trim(), applied = envApplied(r);
           b.envDirty = !applied; saveX();
