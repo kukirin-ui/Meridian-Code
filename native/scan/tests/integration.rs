@@ -499,3 +499,46 @@ fn cli_never_panics_on_bad_input() {
     assert_eq!(v2["ok"], false);
     assert!(v2["why"].as_str().unwrap().contains("unknown operation"));
 }
+
+#[test]
+fn binary_cache_version_checksum_and_truncation_recovery() {
+    let tmp = TempDir::new("bincache");
+    tmp.write("mod.rs", "pub fn calc_value(x: i32) -> i32 { x + 1 }\n");
+    clear_cache(&tmp.path);
+
+    let r1 = scan::run("index", &json!({ "root": tmp.root_str() }));
+    assert_eq!(r1["ok"], true);
+    assert_eq!(r1["rebuilt"], true);
+
+    let canon = fs::canonicalize(&tmp.path).unwrap();
+    let cpath = scan::cache::cache_path_for(&canon);
+    let raw = fs::read(&cpath).unwrap();
+    assert_eq!(&raw[0..4], scan::cache::CACHE_MAGIC);
+    assert_eq!(raw[4], scan::cache::INDEX_VERSION);
+
+    // 1. Old/wrong version byte -> rebuilds cleanly
+    let mut bad_ver = raw.clone();
+    bad_ver[4] = 99;
+    fs::write(&cpath, &bad_ver).unwrap();
+    let rv = scan::run("index", &json!({ "root": tmp.root_str() }));
+    assert_eq!(rv["ok"], true);
+    assert_eq!(rv["rebuilt"], true);
+
+    // 2. Single bit flip in payload -> CRC mismatch -> rebuilds cleanly
+    let raw2 = fs::read(&cpath).unwrap();
+    let mut bad_crc = raw2.clone();
+    let last = bad_crc.len() - 1;
+    bad_crc[last] ^= 0x01;
+    fs::write(&cpath, &bad_crc).unwrap();
+    let rc = scan::run("index", &json!({ "root": tmp.root_str() }));
+    assert_eq!(rc["ok"], true);
+    assert_eq!(rc["rebuilt"], true);
+
+    // 3. Truncated buffer -> bounds-checked -> rebuilds cleanly
+    let raw3 = fs::read(&cpath).unwrap();
+    fs::write(&cpath, &raw3[..raw3.len() / 2]).unwrap();
+    let rt = scan::run("index", &json!({ "root": tmp.root_str() }));
+    assert_eq!(rt["ok"], true);
+    assert_eq!(rt["rebuilt"], true);
+    assert_eq!(rt["files"], 1);
+}

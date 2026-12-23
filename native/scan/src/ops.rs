@@ -279,7 +279,7 @@ fn op_find(args: &Value) -> Result<Value, String> {
             let mut score = (path_matches.len() as f64) * 4.0 + rank_boost;
             let matched_uses = query_tokens
                 .iter()
-                .filter(|t| f.uses.keys().any(|u| u.to_ascii_lowercase().contains(t.as_str())))
+                .filter(|t| f.use_spans.iter().any(|sp| index.sym_name(sp.sym_id).to_ascii_lowercase().contains(t.as_str())))
                 .count();
             score += (matched_uses as f64) * 0.5;
             score *= test_factor;
@@ -575,8 +575,9 @@ fn op_uses(args: &Value) -> Result<Value, String> {
     }
 
     let mut uses_list = Vec::new();
+    let target_sym_id = index.sym_id(name);
     for f in &index.files {
-        let Some(lines) = f.uses.get(name) else {
+        let Some(lines) = target_sym_id.and_then(|id| f.get_use(id)) else {
             continue;
         };
         let def_lines = def_lines_by_file.get(f.path.as_str());

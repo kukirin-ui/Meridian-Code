@@ -136,78 +136,74 @@ fn trim_unescaped_trailing_spaces(line: &str) -> String {
     line[..end].to_string()
 }
 
-/// Matches a gitignore glob pattern against a slash-separated relative path.
+/// Matches a gitignore glob pattern against a slash-separated relative path (zero allocations).
 pub fn glob_match(pattern: &str, text: &str) -> bool {
-    let p: Vec<char> = pattern.chars().collect();
-    let t: Vec<char> = text.chars().collect();
-    glob_match_rec(&p, &t)
+    glob_match_bytes(pattern.as_bytes(), text.as_bytes())
 }
 
-fn glob_match_rec(p: &[char], t: &[char]) -> bool {
+fn glob_match_bytes(p: &[u8], t: &[u8]) -> bool {
     let mut pi = 0usize;
     let mut ti = 0usize;
     while pi < p.len() {
-        if p[pi] == '*' {
-            // Check for "**"
-            if pi + 1 < p.len() && p[pi + 1] == '*' {
+        let pb = p[pi];
+        if pb == b'*' {
+            if pi + 1 < p.len() && p[pi + 1] == b'*' {
                 let mut next_pi = pi + 2;
-                if next_pi < p.len() && p[next_pi] == '/' {
+                if next_pi < p.len() && p[next_pi] == b'/' {
                     next_pi += 1;
                 }
                 if next_pi == p.len() {
                     return true;
                 }
                 for k in ti..=t.len() {
-                    if (k == ti || t[k - 1] == '/') && glob_match_rec(&p[next_pi..], &t[k..]) {
+                    if (k == ti || t[k - 1] == b'/') && glob_match_bytes(&p[next_pi..], &t[k..]) {
                         return true;
                     }
                 }
                 return false;
             }
-            // Single '*': matches anything except '/'
             let next_pi = pi + 1;
             let mut k = ti;
             loop {
-                if glob_match_rec(&p[next_pi..], &t[k..]) {
+                if glob_match_bytes(&p[next_pi..], &t[k..]) {
                     return true;
                 }
-                if k >= t.len() || t[k] == '/' {
+                if k >= t.len() || t[k] == b'/' {
                     return false;
                 }
                 k += 1;
             }
-        } else if p[pi] == '?' {
-            if ti >= t.len() || t[ti] == '/' {
+        } else if pb == b'?' {
+            if ti >= t.len() || t[ti] == b'/' {
                 return false;
             }
             pi += 1;
             ti += 1;
-        } else if p[pi] == '[' {
-            if ti >= t.len() || t[ti] == '/' {
+        } else if pb == b'[' {
+            if ti >= t.len() || t[ti] == b'/' {
                 return false;
             }
-            if let Some((matched, next_pi)) = match_char_class(&p[pi..], t[ti]) {
+            if let Some((matched, next_pi)) = match_char_class_bytes(&p[pi..], t[ti]) {
                 if !matched {
                     return false;
                 }
                 pi += next_pi;
                 ti += 1;
             } else {
-                // Treat unclosed '[' literally
-                if t[ti] != '[' {
+                if t[ti] != b'[' {
                     return false;
                 }
                 pi += 1;
                 ti += 1;
             }
-        } else if p[pi] == '\\' && pi + 1 < p.len() {
+        } else if pb == b'\\' && pi + 1 < p.len() {
             if ti >= t.len() || t[ti] != p[pi + 1] {
                 return false;
             }
             pi += 2;
             ti += 1;
         } else {
-            if ti >= t.len() || t[ti] != p[pi] {
+            if ti >= t.len() || t[ti] != pb {
                 return false;
             }
             pi += 1;
@@ -217,23 +213,22 @@ fn glob_match_rec(p: &[char], t: &[char]) -> bool {
     ti == t.len()
 }
 
-fn match_char_class(p: &[char], ch: char) -> Option<(bool, usize)> {
-    // p[0] == '['
+fn match_char_class_bytes(p: &[u8], ch: u8) -> Option<(bool, usize)> {
     let mut i = 1;
     if i >= p.len() {
         return None;
     }
-    let negate = p[i] == '!' || p[i] == '^';
+    let negate = p[i] == b'!' || p[i] == b'^';
     if negate {
         i += 1;
     }
     let mut matched = false;
     let start = i;
     while i < p.len() {
-        if p[i] == ']' && i > start {
+        if p[i] == b']' && i > start {
             return Some((if negate { !matched } else { matched }, i + 1));
         }
-        if i + 2 < p.len() && p[i + 1] == '-' && p[i + 2] != ']' {
+        if i + 2 < p.len() && p[i + 1] == b'-' && p[i + 2] != b']' {
             if ch >= p[i] && ch <= p[i + 2] {
                 matched = true;
             }

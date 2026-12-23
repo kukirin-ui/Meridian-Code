@@ -40,9 +40,10 @@ impl UseGraph {
         let mut symbol_file_uses: HashMap<String, usize> = HashMap::new();
         for f in &index.files {
             let own_defs: HashSet<&str> = f.defs.iter().map(|d| d.name.as_str()).collect();
-            for name in f.uses.keys() {
-                if !own_defs.contains(name.as_str()) && def_to_files.contains_key(name.as_str()) {
-                    *symbol_file_uses.entry(name.clone()).or_insert(0) += 1;
+            for sp in &f.use_spans {
+                let name = index.sym_name(sp.sym_id);
+                if !own_defs.contains(name) && def_to_files.contains_key(name) {
+                    *symbol_file_uses.entry(name.to_string()).or_insert(0) += 1;
                 }
             }
         }
@@ -71,18 +72,19 @@ impl UseGraph {
 
             // 2. Symbol-use edges
             let own_defs: HashSet<&str> = f.defs.iter().map(|d| d.name.as_str()).collect();
-            for (sym, lines) in &f.uses {
-                if own_defs.contains(sym.as_str()) {
+            for sp in &f.use_spans {
+                let sym = index.sym_name(sp.sym_id);
+                if own_defs.contains(sym) {
                     continue;
                 }
-                let Some(def_files) = def_to_files.get(sym.as_str()) else {
+                let Some(def_files) = def_to_files.get(sym) else {
                     continue;
                 };
                 // Skip ultra-common names defined in > 12 files (e.g. "init", "run", "main")
                 if def_files.len() > 12 {
                     continue;
                 }
-                let w = (1.0 + lines.len() as f64).ln() / (def_files.len() as f64);
+                let w = (1.0 + sp.len as f64).ln() / (def_files.len() as f64);
                 for &target in def_files {
                     if target == src_idx || !langs_compatible(f.lang.as_deref(), index.files[target].lang.as_deref()) {
                         continue;
@@ -151,7 +153,7 @@ impl UseGraph {
                     if f.defs.iter().any(|d| d.name == q) {
                         pers[i] += 8.0;
                         focus_hits += 1;
-                    } else if f.uses.contains_key(q) {
+                    } else if index.sym_id(q).is_some_and(|id| f.has_use(id)) {
                         pers[i] += 1.5;
                         focus_hits += 1;
                     }

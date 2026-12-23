@@ -1,24 +1,30 @@
-//! Parallel project walker, incremental index builder, and atomic disk cache.
+//! Parallel project walker, incremental index builder, and compact binary disk cache.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::UNIX_EPOCH;
-
-use serde_json::{json, Map, Value};
 
 use crate::affinity::worker_count;
 use crate::gitignore::GitIgnore;
 use crate::lang::Lang;
 use crate::parse::{parse_source, Def};
-use crate::path::{is_skipped_dir, rel_slash, resolve_inside};
+use crate::path::{is_skipped_dir, resolve_inside};
 
-pub const INDEX_VERSION: u64 = 1;
+pub const CACHE_MAGIC: &[u8; 4] = b"MSCN";
+pub const INDEX_VERSION: u8 = 2;
 pub const MAX_FILE_BYTES: u64 = 4 * 1024 * 1024;
 const BINARY_CHECK_BYTES: usize = 8192;
+
+#[derive(Clone, Debug)]
+pub struct UseSpan {
+    pub sym_id: u32,
+    pub start: u32,
+    pub len: u32,
+}
 
 #[derive(Clone, Debug)]
 pub struct FileEntry {
@@ -30,7 +36,30 @@ pub struct FileEntry {
     pub lines: u32,
     pub defs: Vec<Def>,
     pub imports: Vec<String>,
-    pub uses: BTreeMap<String, Vec<u32>>,
+    /// Compact flat representation of identifier uses: each span indexes into `ProjectIndex::sym_table`
+    /// and slices into `use_lines`. Eliminates per-symbol String/Vec heap allocations.
+    pub use_spans: Vec<UseSpan>,
+    pub use_lines: Vec<u32>,
+}
+
+impl FileEntry {
+    pub fn get_use(&self, sym_id: u32) -> Option<&[u32]> {
+        self.use_spans
+            .binary_search_by_key(&sym_id, |s| s.sym_id)
+            .ok()
+            .map(|i| {
+                let sp = &self.use_spans[i];
+                let s = sp.start as usize;
+                let e = s + sp.len as usize;
+                &self.use_lines[s..e]
+            })
+    }
+
+    pub fn has_use(&self, sym_id: u32) -> bool {
+        self.use_spans
+            .binary_search_by_key(&sym_id, |s| s.sym_id)
+            .is_ok()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -44,10 +73,28 @@ pub struct SkippedEntry {
 
 #[derive(Clone, Debug)]
 pub struct ProjectIndex {
-    pub version: u64,
+    pub version: u8,
     pub root: String,
+    /// Interned identifier names referenced by `FileEntry::use_spans`.
+    pub sym_table: Vec<String>,
     pub files: Vec<FileEntry>,
     pub skipped: Vec<SkippedEntry>,
+}
+
+impl ProjectIndex {
+    pub fn sym_id(&self, name: &str) -> Option<u32> {
+        self.sym_table
+            .iter()
+            .position(|s| s == name)
+            .map(|i| i as u32)
+    }
+
+    pub fn sym_name(&self, id: u32) -> &str {
+        self.sym_table
+            .get(id as usize)
+            .map(|s| s.as_str())
+            .unwrap_or("")
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -64,6 +111,18 @@ struct WalkItem {
     size: u64,
     mtime_sec: i64,
     mtime_nsec: u32,
+}
+
+struct ParsedFresh {
+    path: String,
+    lang: Option<String>,
+    size: u64,
+    mtime_sec: i64,
+    mtime_nsec: u32,
+    lines: u32,
+    defs: Vec<Def>,
+    imports: Vec<String>,
+    uses: Vec<(String, Vec<u32>)>,
 }
 
 /// Computes the cache file path: `~/.meridian/cache/agent-coder/scan/<sha256-prefix>`.
@@ -85,20 +144,35 @@ pub fn load_or_refresh(root: &Path) -> Result<(ProjectIndex, IndexStats), String
     let root_str = root.to_string_lossy().into_owned();
     let cache_file = cache_path_for(root);
 
-    let (old_files, old_skipped, rebuilt) = match load_cache(&cache_file, &root_str) {
+    // Run cache decode and filesystem walk in parallel to minimize latency
+    let (loaded, discovered) = std::thread::scope(|scope| {
+        let h_cache = scope.spawn(|| load_cache(&cache_file, &root_str));
+        let h_walk = scope.spawn(|| walk_project(root));
+        (
+            h_cache.join().ok().flatten(),
+            h_walk.join().unwrap_or_default(),
+        )
+    });
+
+    let (mut sym_table, mut old_files, mut old_skipped, rebuilt) = match loaded {
         Some(idx) => {
-            let f_map: HashMap<String, FileEntry> =
-                idx.files.into_iter().map(|f| (f.path.clone(), f)).collect();
-            let s_map: HashMap<String, SkippedEntry> =
-                idx.skipped.into_iter().map(|s| (s.path.clone(), s)).collect();
-            (f_map, s_map, false)
+            let mut f_map: HashMap<String, FileEntry> = HashMap::with_capacity(idx.files.len());
+            for f in idx.files {
+                f_map.insert(f.path.clone(), f);
+            }
+            let mut s_map: HashMap<String, SkippedEntry> = HashMap::with_capacity(idx.skipped.len());
+            for s in idx.skipped {
+                s_map.insert(s.path.clone(), s);
+            }
+            (idx.sym_table, f_map, s_map, false)
         }
-        None => (HashMap::new(), HashMap::new(), true),
+        None => (Vec::new(), HashMap::new(), HashMap::new(), true),
     };
 
-    let discovered = walk_project(root);
+    let old_file_len = old_files.len();
+    let old_skip_len = old_skipped.len();
 
-    let mut kept_files = Vec::new();
+    let mut kept_files = Vec::with_capacity(discovered.len());
     let mut kept_skipped = Vec::new();
     let mut to_read = Vec::new();
 
@@ -113,21 +187,21 @@ pub fn load_or_refresh(root: &Path) -> Result<(ProjectIndex, IndexStats), String
             });
             continue;
         }
-        if let Some(old) = old_files.get(&item.rel) {
+        if let Some(old) = old_files.remove(&item.rel) {
             if old.size == item.size
                 && old.mtime_sec == item.mtime_sec
                 && old.mtime_nsec == item.mtime_nsec
             {
-                kept_files.push(old.clone());
+                kept_files.push(old);
                 continue;
             }
         }
-        if let Some(old_s) = old_skipped.get(&item.rel) {
+        if let Some(old_s) = old_skipped.remove(&item.rel) {
             if old_s.size == item.size
                 && old_s.mtime_sec == item.mtime_sec
                 && old_s.mtime_nsec == item.mtime_nsec
             {
-                kept_skipped.push(old_s.clone());
+                kept_skipped.push(old_s);
                 continue;
             }
         }
@@ -138,13 +212,13 @@ pub fn load_or_refresh(root: &Path) -> Result<(ProjectIndex, IndexStats), String
     let refreshed_count = to_read.len();
     let need_save = rebuilt
         || refreshed_count > 0
-        || kept_files.len() != old_files.len()
-        || kept_skipped.len() != old_skipped.len();
+        || kept_files.len() != old_file_len
+        || kept_skipped.len() != old_skip_len;
 
     if !to_read.is_empty() {
         let workers = worker_count().min(to_read.len()).max(1);
         let next_idx = AtomicUsize::new(0);
-        let out_files: Mutex<Vec<FileEntry>> = Mutex::new(Vec::new());
+        let out_files: Mutex<Vec<ParsedFresh>> = Mutex::new(Vec::new());
         let out_skipped: Mutex<Vec<SkippedEntry>> = Mutex::new(Vec::new());
 
         std::thread::scope(|scope| {
@@ -177,20 +251,60 @@ pub fn load_or_refresh(root: &Path) -> Result<(ProjectIndex, IndexStats), String
             }
         });
 
-        if let Ok(mut v) = out_files.into_inner() {
-            kept_files.append(&mut v);
+        // Intern new symbols into sym_table
+        let mut sym_map: HashMap<String, u32> = HashMap::with_capacity(sym_table.len() + 256);
+        for (i, s) in sym_table.iter().enumerate() {
+            sym_map.insert(s.clone(), i as u32);
+        }
+
+        if let Ok(fresh_list) = out_files.into_inner() {
+            for pf in fresh_list {
+                let mut use_spans = Vec::with_capacity(pf.uses.len());
+                let total_lines: usize = pf.uses.iter().map(|(_, l)| l.len()).sum();
+                let mut use_lines = Vec::with_capacity(total_lines);
+                for (sym, lns) in pf.uses {
+                    let sym_id = if let Some(&id) = sym_map.get(&sym) {
+                        id
+                    } else {
+                        let id = sym_table.len() as u32;
+                        sym_table.push(sym.clone());
+                        sym_map.insert(sym, id);
+                        id
+                    };
+                    let start = use_lines.len() as u32;
+                    let len = lns.len() as u32;
+                    use_lines.extend_from_slice(&lns);
+                    use_spans.push(UseSpan { sym_id, start, len });
+                }
+                use_spans.sort_unstable_by_key(|s| s.sym_id);
+                kept_files.push(FileEntry {
+                    path: pf.path,
+                    lang: pf.lang,
+                    size: pf.size,
+                    mtime_sec: pf.mtime_sec,
+                    mtime_nsec: pf.mtime_nsec,
+                    lines: pf.lines,
+                    defs: pf.defs,
+                    imports: pf.imports,
+                    use_spans,
+                    use_lines,
+                });
+            }
         }
         if let Ok(mut v) = out_skipped.into_inner() {
             kept_skipped.append(&mut v);
         }
     }
 
-    kept_files.sort_by(|a, b| a.path.cmp(&b.path));
-    kept_skipped.sort_by(|a, b| a.path.cmp(&b.path));
+    if need_save {
+        kept_files.sort_by(|a, b| a.path.cmp(&b.path));
+        kept_skipped.sort_by(|a, b| a.path.cmp(&b.path));
+    }
 
     let index = ProjectIndex {
         version: INDEX_VERSION,
         root: root_str,
+        sym_table,
         files: kept_files,
         skipped: kept_skipped,
     };
@@ -210,7 +324,7 @@ pub fn load_or_refresh(root: &Path) -> Result<(ProjectIndex, IndexStats), String
 }
 
 enum ReadOutcome {
-    Parsed(FileEntry),
+    Parsed(ParsedFresh),
     Skipped(SkippedEntry),
 }
 
@@ -275,12 +389,13 @@ fn read_and_parse(item: &WalkItem) -> ReadOutcome {
     let (defs, imports, uses) = match lang {
         Some(l) => {
             let parsed = parse_source(&text, l);
-            (parsed.defs, parsed.imports, parsed.uses)
+            let uses_vec: Vec<(String, Vec<u32>)> = parsed.uses.into_iter().collect();
+            (parsed.defs, parsed.imports, uses_vec)
         }
-        None => (Vec::new(), Vec::new(), BTreeMap::new()),
+        None => (Vec::new(), Vec::new(), Vec::new()),
     };
 
-    ReadOutcome::Parsed(FileEntry {
+    ReadOutcome::Parsed(ParsedFresh {
         path: item.rel.clone(),
         lang: lang.map(|l| l.as_str().to_string()),
         size: item.size,
@@ -295,77 +410,108 @@ fn read_and_parse(item: &WalkItem) -> ReadOutcome {
 
 /// Walks the project tree, skipping SKIP_DIRS, hidden dirs, .gitignore matches, and out-of-root symlinks.
 fn walk_project(root: &Path) -> Vec<WalkItem> {
-    let mut items = Vec::new();
+    let mut items = Vec::with_capacity(512);
     let mut visited_dirs: HashSet<PathBuf> = HashSet::new();
     visited_dirs.insert(root.to_path_buf());
 
     let mut root_ignore = GitIgnore::new();
     root_ignore.load_dir(root, "");
 
-    let mut stack: Vec<(PathBuf, String, GitIgnore)> = vec![(root.to_path_buf(), String::new(), root_ignore)];
+    let mut stack: Vec<(PathBuf, String, Arc<GitIgnore>)> =
+        vec![(root.to_path_buf(), String::new(), Arc::new(root_ignore))];
 
     while let Some((dir_abs, dir_rel, ignore)) = stack.pop() {
         let Ok(rd) = fs::read_dir(&dir_abs) else {
             continue;
         };
-        let mut entries: Vec<fs::DirEntry> = rd.flatten().collect();
-        entries.sort_by_key(|e| e.file_name());
 
-        for entry in entries {
+        for entry in rd.flatten() {
             let name_os = entry.file_name();
             let name = name_os.to_string_lossy();
-            let path = entry.path();
             let Ok(ft) = entry.file_type() else {
                 continue;
             };
 
+            let is_sym = ft.is_symlink();
+            if !is_sym && ft.is_dir() && is_skipped_dir(&name) {
+                continue;
+            }
+
             let rel = if dir_rel.is_empty() {
-                name.to_string()
+                name.into_owned()
             } else {
-                format!("{dir_rel}/{name}")
+                let mut s = String::with_capacity(dir_rel.len() + 1 + name.len());
+                s.push_str(&dir_rel);
+                s.push('/');
+                s.push_str(&name);
+                s
             };
 
-            // Resolve symlinks and ensure target stays strictly inside root
-            let (canon, is_dir, is_file) = if ft.is_symlink() {
-                let Some(c) = resolve_inside(root, &path) else {
-                    continue;
-                };
-                let Ok(md) = fs::metadata(&c) else {
-                    continue;
-                };
-                (c, md.is_dir(), md.is_file())
-            } else {
-                (path.clone(), ft.is_dir(), ft.is_file())
-            };
+            let path = entry.path();
 
-            if is_dir {
-                if is_skipped_dir(&name) || ignore.is_ignored(&rel, true) {
+            if is_sym {
+                let Some(canon) = resolve_inside(root, &path) else {
                     continue;
-                }
-                if !visited_dirs.insert(canon.clone()) {
-                    continue;
-                }
-                let mut child_ignore = ignore.clone();
-                child_ignore.load_dir(&canon, &rel);
-                stack.push((canon, rel, child_ignore));
-            } else if is_file {
-                if ignore.is_ignored(&rel, false) {
-                    continue;
-                }
-                // Recompute canonical rel for symlinked files or keep logical rel (inside root)
+                };
                 let Ok(md) = fs::metadata(&canon) else {
                     continue;
                 };
-                let (mtime_sec, mtime_nsec) = mtime_parts(&md);
-                // Ensure the path string is clean relative to root
-                let clean_rel = if ft.is_symlink() {
-                    rel
+                if md.is_dir() {
+                    let fname = entry.file_name();
+                    let fname_s = fname.to_string_lossy();
+                    if is_skipped_dir(&fname_s) || ignore.is_ignored(&rel, true) {
+                        continue;
+                    }
+                    if !visited_dirs.insert(canon.clone()) {
+                        continue;
+                    }
+                    let child_ignore = if canon.join(".gitignore").is_file() {
+                        let mut ci = (*ignore).clone();
+                        ci.load_dir(&canon, &rel);
+                        Arc::new(ci)
+                    } else {
+                        Arc::clone(&ignore)
+                    };
+                    stack.push((canon, rel, child_ignore));
+                } else if md.is_file() {
+                    if ignore.is_ignored(&rel, false) {
+                        continue;
+                    }
+                    let (mtime_sec, mtime_nsec) = mtime_parts(&md);
+                    items.push(WalkItem {
+                        rel,
+                        abs: canon,
+                        size: md.len(),
+                        mtime_sec,
+                        mtime_nsec,
+                    });
+                }
+            } else if ft.is_dir() {
+                if ignore.is_ignored(&rel, true) {
+                    continue;
+                }
+                if !visited_dirs.insert(path.clone()) {
+                    continue;
+                }
+                let child_ignore = if path.join(".gitignore").is_file() {
+                    let mut ci = (*ignore).clone();
+                    ci.load_dir(&path, &rel);
+                    Arc::new(ci)
                 } else {
-                    rel_slash(root, &canon).unwrap_or(rel)
+                    Arc::clone(&ignore)
                 };
+                stack.push((path, rel, child_ignore));
+            } else if ft.is_file() {
+                if ignore.is_ignored(&rel, false) {
+                    continue;
+                }
+                let Ok(md) = entry.metadata() else {
+                    continue;
+                };
+                let (mtime_sec, mtime_nsec) = mtime_parts(&md);
                 items.push(WalkItem {
-                    rel: clean_rel,
-                    abs: canon,
+                    rel,
+                    abs: path,
                     size: md.len(),
                     mtime_sec,
                     mtime_nsec,
@@ -390,63 +536,312 @@ fn mtime_parts(md: &fs::Metadata) -> (i64, u32) {
     }
 }
 
-// ---------------- Cache Serialization (serde_json::Value) ----------------
+// ---------------- Compact Binary Cache Writer & Reader ----------------
 
-fn load_cache(path: &Path, expected_root: &str) -> Option<ProjectIndex> {
-    let bytes = fs::read(path).ok()?;
-    let val: Value = serde_json::from_slice(&bytes).ok()?;
-    let obj = val.as_object()?;
-    let version = obj.get("version")?.as_u64()?;
+const MAX_TABLE_LEN: usize = 2_000_000;
+const MAX_FILES_LEN: usize = 1_000_000;
+const MAX_STR_LEN: usize = 16 * 1024 * 1024;
+
+struct BinWriter {
+    buf: Vec<u8>,
+}
+
+impl BinWriter {
+    fn with_capacity(cap: usize) -> Self {
+        Self {
+            buf: Vec::with_capacity(cap),
+        }
+    }
+
+    fn write_u8(&mut self, v: u8) {
+        self.buf.push(v);
+    }
+
+    fn write_u32_le(&mut self, v: u32) {
+        self.buf.extend_from_slice(&v.to_le_bytes());
+    }
+
+    fn write_u64_le(&mut self, v: u64) {
+        self.buf.extend_from_slice(&v.to_le_bytes());
+    }
+
+    fn write_i64_le(&mut self, v: i64) {
+        self.buf.extend_from_slice(&v.to_le_bytes());
+    }
+
+    fn write_varint(&mut self, mut v: u64) {
+        while v >= 0x80 {
+            self.buf.push((v as u8) | 0x80);
+            v >>= 7;
+        }
+        self.buf.push(v as u8);
+    }
+
+    fn write_str(&mut self, s: &str) {
+        self.write_varint(s.len() as u64);
+        self.buf.extend_from_slice(s.as_bytes());
+    }
+}
+
+struct BinReader<'a> {
+    buf: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> BinReader<'a> {
+    fn new(buf: &'a [u8]) -> Self {
+        Self { buf, pos: 0 }
+    }
+
+    fn remaining(&self) -> usize {
+        self.buf.len().saturating_sub(self.pos)
+    }
+
+    fn read_u8(&mut self) -> Option<u8> {
+        let b = *self.buf.get(self.pos)?;
+        self.pos += 1;
+        Some(b)
+    }
+
+    fn read_u32_le(&mut self) -> Option<u32> {
+        let end = self.pos.checked_add(4)?;
+        if end > self.buf.len() {
+            return None;
+        }
+        let mut arr = [0u8; 4];
+        arr.copy_from_slice(&self.buf[self.pos..end]);
+        self.pos = end;
+        Some(u32::from_le_bytes(arr))
+    }
+
+    fn read_u64_le(&mut self) -> Option<u64> {
+        let end = self.pos.checked_add(8)?;
+        if end > self.buf.len() {
+            return None;
+        }
+        let mut arr = [0u8; 8];
+        arr.copy_from_slice(&self.buf[self.pos..end]);
+        self.pos = end;
+        Some(u64::from_le_bytes(arr))
+    }
+
+    fn read_i64_le(&mut self) -> Option<i64> {
+        let end = self.pos.checked_add(8)?;
+        if end > self.buf.len() {
+            return None;
+        }
+        let mut arr = [0u8; 8];
+        arr.copy_from_slice(&self.buf[self.pos..end]);
+        self.pos = end;
+        Some(i64::from_le_bytes(arr))
+    }
+
+    fn read_varint(&mut self) -> Option<u64> {
+        let mut out = 0u64;
+        let mut shift = 0u32;
+        for _ in 0..10 {
+            let b = self.read_u8()?;
+            let val = u64::from(b & 0x7f);
+            if shift >= 64 || (shift == 63 && val > 1) {
+                return None;
+            }
+            out |= val << shift;
+            if b & 0x80 == 0 {
+                return Some(out);
+            }
+            shift += 7;
+        }
+        None
+    }
+
+    fn read_usize(&mut self, max: usize) -> Option<usize> {
+        let v = self.read_varint()?;
+        let n = usize::try_from(v).ok()?;
+        if n > max || n > self.remaining() {
+            return None;
+        }
+        Some(n)
+    }
+
+    fn read_str(&mut self) -> Option<String> {
+        let len = self.read_usize(MAX_STR_LEN)?;
+        let end = self.pos.checked_add(len)?;
+        if end > self.buf.len() {
+            return None;
+        }
+        let s = std::str::from_utf8(&self.buf[self.pos..end]).ok()?;
+        self.pos = end;
+        Some(s.to_string())
+    }
+}
+
+pub fn encode_index(index: &ProjectIndex) -> Vec<u8> {
+    let mut payload = BinWriter::with_capacity(index.files.len() * 128 + 4096);
+    payload.write_str(&index.root);
+
+    payload.write_varint(index.sym_table.len() as u64);
+    for s in &index.sym_table {
+        payload.write_str(s);
+    }
+
+    payload.write_varint(index.files.len() as u64);
+    for f in &index.files {
+        payload.write_str(&f.path);
+        match &f.lang {
+            None => payload.write_u8(0),
+            Some(l) => {
+                payload.write_u8(1);
+                payload.write_str(l);
+            }
+        }
+        payload.write_u64_le(f.size);
+        payload.write_i64_le(f.mtime_sec);
+        payload.write_u32_le(f.mtime_nsec);
+        payload.write_varint(u64::from(f.lines));
+
+        payload.write_varint(f.defs.len() as u64);
+        for d in &f.defs {
+            payload.write_str(&d.name);
+            payload.write_str(&d.kind);
+            payload.write_varint(u64::from(d.line));
+            payload.write_str(&d.sig);
+            payload.write_u8(u8::from(d.sure));
+        }
+
+        payload.write_varint(f.imports.len() as u64);
+        for imp in &f.imports {
+            payload.write_str(imp);
+        }
+
+        payload.write_varint(f.use_spans.len() as u64);
+        payload.write_varint(f.use_lines.len() as u64);
+        for sp in &f.use_spans {
+            payload.write_varint(u64::from(sp.sym_id));
+            payload.write_varint(u64::from(sp.len));
+            let s = sp.start as usize;
+            let e = s + sp.len as usize;
+            let mut prev = 0u32;
+            for &ln in &f.use_lines[s..e] {
+                let delta = ln.saturating_sub(prev);
+                payload.write_varint(u64::from(delta));
+                prev = ln;
+            }
+        }
+    }
+
+    payload.write_varint(index.skipped.len() as u64);
+    for s in &index.skipped {
+        payload.write_str(&s.path);
+        payload.write_str(&s.why);
+        payload.write_u64_le(s.size);
+        payload.write_i64_le(s.mtime_sec);
+        payload.write_u32_le(s.mtime_nsec);
+    }
+
+    let crc = crc32(&payload.buf);
+    let mut out = Vec::with_capacity(9 + payload.buf.len());
+    out.extend_from_slice(CACHE_MAGIC);
+    out.push(index.version);
+    out.extend_from_slice(&crc.to_le_bytes());
+    out.extend_from_slice(&payload.buf);
+    out
+}
+
+pub fn decode_index(bytes: &[u8], expected_root: &str) -> Option<ProjectIndex> {
+    if bytes.len() < 9 {
+        return None;
+    }
+    if &bytes[0..4] != CACHE_MAGIC {
+        return None;
+    }
+    let version = bytes[4];
     if version != INDEX_VERSION {
         return None;
     }
-    let root = obj.get("root")?.as_str()?;
+    let mut crc_arr = [0u8; 4];
+    crc_arr.copy_from_slice(&bytes[5..9]);
+    let expected_crc = u32::from_le_bytes(crc_arr);
+    let payload = &bytes[9..];
+    if crc32(payload) != expected_crc {
+        return None;
+    }
+
+    let mut r = BinReader::new(payload);
+    let root = r.read_str()?;
     if root != expected_root {
         return None;
     }
 
-    let files_arr = obj.get("files")?.as_array()?;
-    let mut files = Vec::with_capacity(files_arr.len());
-    for fv in files_arr {
-        let fo = fv.as_object()?;
-        let path = fo.get("path")?.as_str()?.to_string();
-        let lang = fo.get("lang").and_then(|v| v.as_str()).map(|s| s.to_string());
-        let size = fo.get("size")?.as_u64()?;
-        let mtime_sec = fo.get("mtime_sec")?.as_i64()?;
-        let mtime_nsec = fo.get("mtime_nsec")?.as_u64()? as u32;
-        let lines = fo.get("lines")?.as_u64()? as u32;
+    let sym_len = r.read_usize(MAX_TABLE_LEN)?;
+    let mut sym_table = Vec::with_capacity(sym_len);
+    for _ in 0..sym_len {
+        sym_table.push(r.read_str()?);
+    }
 
-        let mut defs = Vec::new();
-        if let Some(da) = fo.get("defs").and_then(|v| v.as_array()) {
-            for dv in da {
-                let do_ = dv.as_object()?;
-                defs.push(Def {
-                    name: do_.get("name")?.as_str()?.to_string(),
-                    kind: do_.get("kind")?.as_str()?.to_string(),
-                    line: do_.get("line")?.as_u64()? as u32,
-                    sig: do_.get("sig")?.as_str()?.to_string(),
-                    sure: do_.get("sure")?.as_bool()?,
-                });
-            }
+    let files_len = r.read_usize(MAX_FILES_LEN)?;
+    let mut files = Vec::with_capacity(files_len);
+    for _ in 0..files_len {
+        let path = r.read_str()?;
+        let lang = match r.read_u8()? {
+            0 => None,
+            1 => Some(r.read_str()?),
+            _ => return None,
+        };
+        let size = r.read_u64_le()?;
+        let mtime_sec = r.read_i64_le()?;
+        let mtime_nsec = r.read_u32_le()?;
+        let lines = u32::try_from(r.read_varint()?).ok()?;
+
+        let defs_len = r.read_usize(MAX_TABLE_LEN)?;
+        let mut defs = Vec::with_capacity(defs_len);
+        for _ in 0..defs_len {
+            let name = r.read_str()?;
+            let kind = r.read_str()?;
+            let line = u32::try_from(r.read_varint()?).ok()?;
+            let sig = r.read_str()?;
+            let sure = match r.read_u8()? {
+                0 => false,
+                1 => true,
+                _ => return None,
+            };
+            defs.push(Def {
+                name,
+                kind,
+                line,
+                sig,
+                sure,
+            });
         }
 
-        let mut imports = Vec::new();
-        if let Some(ia) = fo.get("imports").and_then(|v| v.as_array()) {
-            for iv in ia {
-                imports.push(iv.as_str()?.to_string());
-            }
+        let imp_len = r.read_usize(MAX_TABLE_LEN)?;
+        let mut imports = Vec::with_capacity(imp_len);
+        for _ in 0..imp_len {
+            imports.push(r.read_str()?);
         }
 
-        let mut uses = BTreeMap::new();
-        if let Some(uo) = fo.get("uses").and_then(|v| v.as_object()) {
-            for (k, v) in uo {
-                let arr = v.as_array()?;
-                let mut lns = Vec::with_capacity(arr.len());
-                for lv in arr {
-                    lns.push(lv.as_u64()? as u32);
-                }
-                uses.insert(k.clone(), lns);
+        let spans_len = r.read_usize(MAX_TABLE_LEN)?;
+        let total_lines = r.read_usize(MAX_TABLE_LEN)?;
+        let mut use_spans = Vec::with_capacity(spans_len);
+        let mut use_lines = Vec::with_capacity(total_lines);
+        for _ in 0..spans_len {
+            let sym_id = u32::try_from(r.read_varint()?).ok()?;
+            if (sym_id as usize) >= sym_table.len() {
+                return None;
             }
+            let lns_len = r.read_usize(MAX_TABLE_LEN)?;
+            let start = use_lines.len() as u32;
+            let mut prev = 0u32;
+            for _ in 0..lns_len {
+                let delta = u32::try_from(r.read_varint()?).ok()?;
+                let ln = prev.checked_add(delta)?;
+                use_lines.push(ln);
+                prev = ln;
+            }
+            use_spans.push(UseSpan {
+                sym_id,
+                start,
+                len: lns_len as u32,
+            });
         }
 
         files.push(FileEntry {
@@ -458,29 +853,44 @@ fn load_cache(path: &Path, expected_root: &str) -> Option<ProjectIndex> {
             lines,
             defs,
             imports,
-            uses,
+            use_spans,
+            use_lines,
         });
     }
 
-    let skipped_arr = obj.get("skipped")?.as_array()?;
-    let mut skipped = Vec::with_capacity(skipped_arr.len());
-    for sv in skipped_arr {
-        let so = sv.as_object()?;
+    let skipped_len = r.read_usize(MAX_FILES_LEN)?;
+    let mut skipped = Vec::with_capacity(skipped_len);
+    for _ in 0..skipped_len {
+        let path = r.read_str()?;
+        let why = r.read_str()?;
+        let size = r.read_u64_le()?;
+        let mtime_sec = r.read_i64_le()?;
+        let mtime_nsec = r.read_u32_le()?;
         skipped.push(SkippedEntry {
-            path: so.get("path")?.as_str()?.to_string(),
-            why: so.get("why")?.as_str()?.to_string(),
-            size: so.get("size")?.as_u64()?,
-            mtime_sec: so.get("mtime_sec")?.as_i64()?,
-            mtime_nsec: so.get("mtime_nsec")?.as_u64()? as u32,
+            path,
+            why,
+            size,
+            mtime_sec,
+            mtime_nsec,
         });
+    }
+
+    if r.remaining() != 0 {
+        return None;
     }
 
     Some(ProjectIndex {
         version,
-        root: root.to_string(),
+        root,
+        sym_table,
         files,
         skipped,
     })
+}
+
+fn load_cache(path: &Path, expected_root: &str) -> Option<ProjectIndex> {
+    let bytes = fs::read(path).ok()?;
+    decode_index(&bytes, expected_root)
 }
 
 fn save_cache_atomic(path: &Path, index: &ProjectIndex) -> Result<(), String> {
@@ -488,63 +898,7 @@ fn save_cache_atomic(path: &Path, index: &ProjectIndex) -> Result<(), String> {
         fs::create_dir_all(parent).map_err(|e| format!("cannot create cache dir: {e}"))?;
     }
 
-    let files_val: Vec<Value> = index
-        .files
-        .iter()
-        .map(|f| {
-            let defs: Vec<Value> = f
-                .defs
-                .iter()
-                .map(|d| {
-                    json!({
-                        "name": d.name,
-                        "kind": d.kind,
-                        "line": d.line,
-                        "sig": d.sig,
-                        "sure": d.sure,
-                    })
-                })
-                .collect();
-            let mut uses_map = Map::new();
-            for (k, v) in &f.uses {
-                uses_map.insert(k.clone(), json!(v));
-            }
-            json!({
-                "path": f.path,
-                "lang": f.lang,
-                "size": f.size,
-                "mtime_sec": f.mtime_sec,
-                "mtime_nsec": f.mtime_nsec,
-                "lines": f.lines,
-                "defs": defs,
-                "imports": f.imports,
-                "uses": Value::Object(uses_map),
-            })
-        })
-        .collect();
-
-    let skipped_val: Vec<Value> = index
-        .skipped
-        .iter()
-        .map(|s| {
-            json!({
-                "path": s.path,
-                "why": s.why,
-                "size": s.size,
-                "mtime_sec": s.mtime_sec,
-                "mtime_nsec": s.mtime_nsec,
-            })
-        })
-        .collect();
-
-    let payload = json!({
-        "version": index.version,
-        "root": index.root,
-        "files": files_val,
-        "skipped": skipped_val,
-    });
-
-    let bytes = serde_json::to_vec(&payload).map_err(|e| format!("serialize cache: {e}"))?;
+    let bytes = encode_index(index);
 
     let pid = std::process::id();
     let tmp_name = format!(
@@ -570,6 +924,35 @@ fn save_cache_atomic(path: &Path, index: &ProjectIndex) -> Result<(), String> {
         let _ = fs::remove_file(&tmp_path);
         format!("rename cache: {e}")
     })
+}
+
+/// Fast table-driven IEEE 802.3 CRC32 checksum.
+const CRC32_TABLE: [u32; 256] = {
+    let mut table = [0u32; 256];
+    let mut i = 0;
+    while i < 256 {
+        let mut c = i as u32;
+        let mut k = 0;
+        while k < 8 {
+            if c & 1 != 0 {
+                c = 0xedb8_8320 ^ (c >> 1);
+            } else {
+                c >>= 1;
+            }
+            k += 1;
+        }
+        table[i] = c;
+        i += 1;
+    }
+    table
+};
+
+pub fn crc32(data: &[u8]) -> u32 {
+    let mut crc = 0xffff_ffffu32;
+    for &b in data {
+        crc = CRC32_TABLE[((crc ^ u32::from(b)) & 0xff) as usize] ^ (crc >> 8);
+    }
+    !crc
 }
 
 // ---------------- Pure-Rust SHA-256 ----------------
