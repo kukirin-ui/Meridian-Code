@@ -7,7 +7,7 @@ use std::path::Path;
 use serde_json::{json, Value};
 
 use crate::cache::{load_or_refresh, FileEntry};
-use crate::graph::{langs_compatible, symbol_rarity, UseGraph};
+use crate::graph::{symbol_rarity, Sight, UseGraph};
 use crate::lang::Lang;
 use crate::lexer::{lex, Tok, TokKind};
 use crate::path::{folder_of, inside, is_test_or_mock_path, rel_slash};
@@ -84,15 +84,7 @@ pub fn op_around(args: &Value) -> Result<Value, String> {
         .map(|(i, f)| (f.path.as_str(), i))
         .collect();
 
-    let mut def_to_files: HashMap<&str, Vec<usize>> = HashMap::new();
-    for (i, f) in index.files.iter().enumerate() {
-        let mut seen = HashSet::new();
-        for d in &f.defs {
-            if seen.insert(d.name.as_str()) {
-                def_to_files.entry(d.name.as_str()).or_default().push(i);
-            }
-        }
-    }
+    let sight = Sight::new(&index);
 
     let mut text_cache: HashMap<usize, Vec<String>> = HashMap::new();
     let mut span_cache: HashMap<usize, Vec<SpanDef>> = HashMap::new();
@@ -156,10 +148,7 @@ pub fn op_around(args: &Value) -> Result<Value, String> {
                         continue;
                     };
                     if caller_fi != file_idx
-                        && !langs_compatible(
-                            index.files[file_idx].lang.as_deref(),
-                            cf.lang.as_deref(),
-                        )
+                        && !sight.meant(&graph.import_targets, caller_fi, cf.own_name(sym_id), &target_span.name).contains(&file_idx)
                     {
                         continue;
                     }
@@ -238,21 +227,18 @@ pub fn op_around(args: &Value) -> Result<Value, String> {
         }
 
         for (sym, hits) in used_in_body {
-            let Some(def_files) = def_to_files.get(sym) else {
+            let own = index.sym_id(sym).is_some_and(|id| f_entry.own_name(id));
+            let def_files = sight.meant(&graph.import_targets, file_idx, own, sym);
+            if def_files.is_empty() {
                 continue;
-            };
+            }
             let rarity = symbol_rarity(def_files.len());
             if rarity < 0.02 {
                 continue;
             }
             // Pick best candidate definition file by locality (same file > imported > same folder > other)
             let mut best_target: Option<(usize, f64)> = None;
-            for &dfi in def_files {
-                if dfi != file_idx
-                    && !langs_compatible(f_entry.lang.as_deref(), index.files[dfi].lang.as_deref())
-                {
-                    continue;
-                }
+            for &dfi in &def_files {
                 let loc = if dfi == file_idx {
                     8.0
                 } else if graph.import_targets[file_idx].contains(&dfi) {

@@ -869,3 +869,87 @@ fn index_uses_and_impact_support_max_total_and_truncated() {
     assert_eq!(imp_all["total"], 5);
     assert_eq!(imp_all["truncated"], false);
 }
+
+#[test]
+fn a_javascript_name_reaches_only_who_can_see_it() {
+    let tmp = TempDir::new("js_reach");
+    // a script: `file` is its own inner function, `shared` and `W.Look` are everybody's
+    tmp.write("look.js", "(function (W) {\n  function file(x) { return x; }\n  W.Look = { file: file };\n})(window);\n");
+    tmp.write("base.js", "function shared(a) { return a; }\nfunction test() { return 1; }\n");
+    tmp.write("page.js", "function page() { return shared(Look.file(1)); }\n");
+    tmp.write("other.js", "function other(file) { return file + 1; }\n");
+    tmp.write("rx.js", "var shared = 2;\nfunction rx(o) { return /a/.test(o) + shared + ({ test: 1 }).test; }\n");
+    // a module: only who imports it; path and json are the languages' own
+    tmp.write("mod.js", "function helper() { return 1; }\nmodule.exports = { helper: helper };\n");
+    tmp.write("uses_mod.js", "const path = require(\"path\"), m = require(\"./mod\");\nconsole.log(m.helper(), path);\n");
+    tmp.write("no_mod.js", "function go() { return helper(); }\n");
+    tmp.write("path.rs", "pub fn join() {}\n");
+    tmp.write("deep/path.js", "function joinAll() {}\n");
+    tmp.write("deep/json.py", "def loads(): pass\n");
+    tmp.write("app.py", "import json\nprint(json)\n");
+    tmp.write("deep/near.py", "import json\n");
+    clear_cache(&tmp.path);
+    let who = |f: &str| -> Vec<String> {
+        let r = scan::run("impact", &json!({ "root": tmp.root_str(), "files": [f] }));
+        r["direct"].as_array().unwrap().iter().map(|x| x["file"].as_str().unwrap().to_string()).collect()
+    };
+    assert_eq!(who("look.js"), ["page.js"]);
+    assert_eq!(who("base.js"), ["page.js"]);
+    assert_eq!(who("mod.js"), ["uses_mod.js"]);
+    assert!(who("path.rs").is_empty() && who("deep/path.js").is_empty());
+    assert_eq!(who("deep/json.py"), ["deep/near.py"]);
+    // the second look comes from the index on disk and says the same
+    assert_eq!(who("look.js"), ["page.js"]);
+    let e = scan::run("edges", &json!({ "root": tmp.root_str(), "focus": "look.js" }));
+    let row = e["edges"].as_array().unwrap().iter().find(|x| x["to"] == "look.js").unwrap().clone();
+    assert_eq!((&row["from"], &row["names"]), (&json!("page.js"), &json!(["Look"])));
+    tmp.write("test/look.test.js", "Look.file(2);\n");
+    let from = |tests: bool| {
+        let e = scan::run("edges", &json!({ "root": tmp.root_str(), "tests": tests }));
+        e["edges"].as_array().unwrap().iter().any(|x| x["from"] == "test/look.test.js")
+    };
+    assert!(from(true) && !from(false));
+    // what was asked about comes first, however strong the other links are
+    tmp.write("big.js", &format!("const m = require(\"./mod\");\n{}", "m.helper();\n".repeat(400)));
+    let e = scan::run("edges", &json!({ "root": tmp.root_str(), "focus": "look.js", "max": 1 }));
+    assert_eq!(e["edges"][0]["to"], "look.js");
+}
+
+#[test]
+fn a_name_nobody_defines_gets_the_nearest_ones() {
+    let tmp = TempDir::new("near");
+    tmp.write("a.py", "def total_price(): pass\ndef add(): pass\n");
+    tmp.write("b.py", "def Total_Pirce(): pass\n");
+    clear_cache(&tmp.path);
+    let near = |n: &str| scan::run("uses", &json!({ "root": tmp.root_str(), "name": n }))["near"].clone();
+    assert_eq!(near("total_pirce"), json!([
+        { "name": "Total_Pirce", "file": "b.py", "line": 1, "distance": 0 },
+        { "name": "total_price", "file": "a.py", "line": 1, "distance": 1 }
+    ]));
+    assert_eq!(near("dad")[0]["name"], "add");
+    assert_eq!((near("total_price"), near("nothing_like_it")), (json!([]), json!([])));
+}
+
+#[test]
+fn a_name_in_java_rust_and_python_is_reached_the_way_the_language_does() {
+    let tmp = TempDir::new("reach");
+    tmp.write("j/Governor.java", "package j;\nclass Governor {\n  int net() { return 1; }\n}\n");
+    tmp.write("k/Uses.java", "package k;\nclass Uses {\n  int x(j.Governor g) { return g.net(); }\n}\n");
+    tmp.write("k/Wire.java", "package k;\nclass Wire {\n  int y(Line l) { return l.net(); }\n}\n");
+    tmp.write("one/src/path.rs", "pub fn join_all() {}\n");
+    tmp.write("one/src/main.rs", "use crate::path;\nfn main() { path::join_all(); }\n");
+    tmp.write("two/src/main.rs", "use std::path::Path;\nfn main() { let _ = Path::new(\"a\"); join_all(); }\n");
+    tmp.write("two/src/lib.rs", "use one::path::join_all;\npub fn go() { join_all(); }\n");
+    tmp.write("p/prices.py", "class Cart:\n    def total(self):\n        return 1\n");
+    tmp.write("p/shop.py", "from p import prices\n\ndef cart():\n    return prices.Cart()\n");
+    tmp.write("p/page.py", "from p.shop import cart\nprint(cart().total())\n");
+    tmp.write("p/other.py", "def show(x):\n    return x.total()\n");
+    clear_cache(&tmp.path);
+    let who = |f: &str| -> Vec<String> {
+        let r = scan::run("impact", &json!({ "root": tmp.root_str(), "files": [f] }));
+        r["direct"].as_array().unwrap().iter().map(|x| x["file"].as_str().unwrap().to_string()).collect()
+    };
+    assert_eq!(who("j/Governor.java"), ["k/Uses.java"]);
+    assert_eq!(who("one/src/path.rs"), ["one/src/main.rs", "two/src/lib.rs"]);
+    assert_eq!(who("p/prices.py"), ["p/page.py", "p/shop.py"]);
+}

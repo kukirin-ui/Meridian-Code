@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::cache::{FileEntry, ProjectIndex};
+use crate::parse::Reach;
 use crate::path::{folder_of, is_test_or_mock_path};
 
 pub struct ImpactResult {
@@ -40,40 +41,41 @@ impl UseGraph {
         let n = index.files.len();
         let mut path_to_idx: HashMap<&str, usize> = HashMap::with_capacity(n);
         let mut stem_to_idxs: HashMap<String, Vec<usize>> = HashMap::new();
-        let mut def_to_files: HashMap<&str, Vec<usize>> = HashMap::new();
+        let sight = Sight::new(index);
 
         for (i, f) in index.files.iter().enumerate() {
             path_to_idx.insert(f.path.as_str(), i);
             let stem = file_stem_key(&f.path);
             stem_to_idxs.entry(stem).or_default().push(i);
-            let mut seen_defs = HashSet::new();
-            for d in &f.defs {
-                if seen_defs.insert(d.name.as_str()) {
-                    def_to_files.entry(d.name.as_str()).or_default().push(i);
-                }
-            }
         }
 
-        let symbol_def_files: HashMap<String, usize> = def_to_files
+        let symbol_def_files: HashMap<String, usize> = sight
+            .defs
             .iter()
             .map(|(k, v)| ((*k).to_string(), v.len()))
             .collect();
 
         let mut symbol_file_uses: HashMap<String, usize> = HashMap::new();
-        for f in &index.files {
-            let own_defs: HashSet<&str> = f.defs.iter().map(|d| d.name.as_str()).collect();
-            for sp in &f.use_spans {
-                let name = index.sym_name(sp.sym_id);
-                if !own_defs.contains(name) && def_to_files.contains_key(name) {
-                    *symbol_file_uses.entry(name.to_string()).or_insert(0) += 1;
-                }
-            }
-        }
-
         let mut import_targets: Vec<HashSet<usize>> = vec![HashSet::new(); n];
         let mut out_edges: Vec<Vec<(usize, f64)>> = vec![Vec::new(); n];
         type InEdgeInfo = (String, f64, Vec<String>);
         let mut in_edges_map: Vec<HashMap<usize, InEdgeInfo>> = vec![HashMap::new(); n];
+
+        let resolved: Vec<Vec<(usize, &str)>> = index
+            .files
+            .iter()
+            .enumerate()
+            .map(|(i, f)| {
+                f.imports
+                    .iter()
+                    .flat_map(|imp| resolve_import(f, imp, &path_to_idx, &stem_to_idxs, &index.files).into_iter().map(move |t| (t, imp.as_str())))
+                    .filter(|&(t, _)| t != i)
+                    .collect()
+            })
+            .collect();
+        for (i, r) in resolved.iter().enumerate() {
+            import_targets[i].extend(r.iter().map(|x| x.0));
+        }
 
         for (src_idx, f) in index.files.iter().enumerate() {
             let mut weights: HashMap<usize, f64> = HashMap::new();
@@ -82,65 +84,48 @@ impl UseGraph {
             let src_folder = folder_of(&f.path);
 
             // 1. Import edges
-            let mut imported_set = HashSet::new();
-            for imp in &f.imports {
-                for target in resolve_import(f, imp, &path_to_idx, &stem_to_idxs, &index.files) {
-                    if target == src_idx {
-                        continue;
-                    }
-                    imported_set.insert(target);
-                    *weights.entry(target).or_insert(0.0) += 3.0;
-                    let r = reasons.entry(target).or_default();
-                    let label = format!("imports {imp}");
-                    if !r.contains(&label) && r.len() < 4 {
-                        r.push(label);
-                    }
-                    primary_why.insert(target, ("import".to_string(), 100.0));
+            let imported_set = &import_targets[src_idx];
+            for &(target, imp) in &resolved[src_idx] {
+                *weights.entry(target).or_insert(0.0) += 3.0;
+                let r = reasons.entry(target).or_default();
+                let label = format!("imports {imp}");
+                if !r.contains(&label) && r.len() < 4 {
+                    r.push(label);
                 }
+                primary_why.insert(target, ("import".to_string(), 100.0));
             }
 
             // 2. Noise-free symbol-use edges:
             //    Weigh by symbol rarity, spread across all candidate definitions, and prefer:
-            //    same file (8.0) > imported file (4.0) > same folder (2.0) > other file (0.5).
+            //    imported file (4.0) > same folder (2.0) > other file (0.5).
             for sp in &f.use_spans {
                 let sym = index.sym_name(sp.sym_id);
-                let Some(def_files) = def_to_files.get(sym) else {
+                let files = sight.meant(&import_targets, src_idx, sp.own, sym);
+                if files.is_empty() || files[0] == src_idx {
                     continue;
-                };
-                let rarity = symbol_rarity(def_files.len());
+                }
+                let cands: Vec<(usize, f64)> = files
+                    .iter()
+                    .map(|&target| {
+                        let loc = if imported_set.contains(&target) {
+                            4.0
+                        } else if folder_of(&index.files[target].path) == src_folder {
+                            2.0
+                        } else {
+                            0.5
+                        };
+                        (target, loc)
+                    })
+                    .collect();
+                let loc_sum: f64 = cands.iter().map(|c| c.1).sum();
+                *symbol_file_uses.entry(sym.to_string()).or_insert(0) += 1;
+                let rarity = symbol_rarity(cands.len());
                 if rarity < 0.01 {
-                    continue;
-                }
-
-                let mut cands: Vec<(usize, f64)> = Vec::new();
-                let mut loc_sum = 0.0f64;
-                for &target in def_files {
-                    if target != src_idx
-                        && !langs_compatible(f.lang.as_deref(), index.files[target].lang.as_deref())
-                    {
-                        continue;
-                    }
-                    let loc = if target == src_idx {
-                        8.0
-                    } else if imported_set.contains(&target) {
-                        4.0
-                    } else if folder_of(&index.files[target].path) == src_folder {
-                        2.0
-                    } else {
-                        0.5
-                    };
-                    loc_sum += loc;
-                    cands.push((target, loc));
-                }
-                if loc_sum <= 0.0 {
                     continue;
                 }
 
                 let base_w = rarity * (1.0 + sp.len as f64).ln();
                 for (target, loc) in cands {
-                    if target == src_idx {
-                        continue;
-                    }
                     let edge_w = base_w * (loc / loc_sum);
                     if edge_w < 0.005 {
                         continue;
@@ -158,7 +143,6 @@ impl UseGraph {
                 }
             }
 
-            import_targets[src_idx] = imported_set;
             let mut edges: Vec<(usize, f64)> = weights.into_iter().collect();
             edges.sort_by_key(|&(t, _)| t);
             out_edges[src_idx] = edges;
@@ -357,6 +341,109 @@ impl UseGraph {
     }
 }
 
+/// A file that defines a name, and who can see it there.
+#[derive(Clone, Copy)]
+pub struct DefAt {
+    pub file: usize,
+    reach: Reach,
+    global: bool,
+    test: bool,
+}
+
+/// Who can mean whose name, by each language's own way of reaching a name in another file.
+pub struct Sight<'a> {
+    index: &'a ProjectIndex,
+    pub defs: HashMap<&'a str, Vec<DefAt>>,
+    /// the names a file has to be reached by: a Java or Kotlin file's types, a Rust file's crate
+    door: Vec<Vec<u32>>,
+}
+
+impl<'a> Sight<'a> {
+    pub fn new(index: &'a ProjectIndex) -> Self {
+        let ids: HashMap<&str, u32> = index.sym_table.iter().enumerate().map(|(i, s)| (s.as_str(), i as u32)).collect();
+        let mut defs: HashMap<&str, Vec<DefAt>> = HashMap::new();
+        let mut door = Vec::with_capacity(index.files.len());
+        for (file, f) in index.files.iter().enumerate() {
+            let test = is_test_or_mock_path(&f.path);
+            for d in &f.defs {
+                let global = d.kind == "global";
+                let at = defs.entry(d.name.as_str()).or_default();
+                match at.last_mut() {
+                    Some(l) if l.file == file => {
+                        l.reach = l.reach.max(d.reach);
+                        l.global |= global;
+                    }
+                    _ => at.push(DefAt { file, reach: d.reach, global, test }),
+                }
+            }
+            let stem = folder_name(&f.path).split('.').next().unwrap_or("");
+            door.push(match f.lang.as_deref() {
+                Some("java") => ids.get(stem).copied().into_iter().collect(),
+                Some("kotlin") => f
+                    .defs
+                    .iter()
+                    .filter(|d| matches!(d.kind.as_str(), "class" | "interface" | "enum" | "object"))
+                    .filter_map(|d| ids.get(d.name.as_str()).copied())
+                    .collect(),
+                Some("rust") => ids.get(folder_name(crate_of(&f.path)).replace('-', "_").as_str()).copied().into_iter().collect(),
+                _ => Vec::new(),
+            });
+        }
+        Sight { index, defs, door }
+    }
+
+    /// Can `src` mean the name defined at `d`? `own`: in `src` that name is a parameter, a local variable or another
+    /// object's member (JavaScript only).
+    pub fn sees(&self, imports: &[HashSet<usize>], src: usize, own: bool, d: &DefAt) -> bool {
+        let (s, t) = (&self.index.files[src], &self.index.files[d.file]);
+        if !langs_compatible(s.lang.as_deref(), t.lang.as_deref()) || d.reach == Reach::File {
+            return false;
+        }
+        if imports[src].contains(&d.file) {
+            return true;
+        }
+        let named = || self.door[d.file].iter().any(|&id| s.has_use(id));
+        match t.lang.as_deref() {
+            // a method or a field is reached through its type, so the type is named; Kotlin's own functions also by the package
+            Some("java") => named(),
+            Some("kotlin") => named() || folder_of(&s.path) == folder_of(&t.path),
+            // inside one crate, or the other crate is named
+            Some("rust") => crate_of(&s.path) == crate_of(&t.path) || named(),
+            // an object handed over by a file that imports it; pytest gives conftest.py to everybody
+            Some("python") => t.path.ends_with("conftest.py") || imports[src].iter().any(|&m| imports[m].contains(&d.file)),
+            _ => d.reach == Reach::All && (d.global || !own),
+        }
+    }
+
+    /// The files `src` can mean by `name`. A test's stand-in for something counts only when nothing else defines it.
+    pub fn meant(&self, imports: &[HashSet<usize>], src: usize, own: bool, name: &str) -> Vec<usize> {
+        let Some(all) = self.defs.get(name) else {
+            return Vec::new();
+        };
+        if all.iter().any(|d| d.file == src) {
+            return vec![src]; // a name the file defines itself is its own
+        }
+        let mut hits: Vec<&DefAt> = all.iter().filter(|d| self.sees(imports, src, own, d)).collect();
+        if hits.iter().any(|d| !d.test) {
+            hits.retain(|d| !d.test || imports[src].contains(&d.file));
+        }
+        hits.iter().map(|d| d.file).collect()
+    }
+}
+
+/// the folder of the crate a Rust file belongs to: what stands before `src/`, `tests/`, `benches/` or `examples/`
+fn crate_of(path: &str) -> &str {
+    ["src/", "tests/", "benches/", "examples/"]
+        .iter()
+        .filter_map(|m| if path.starts_with(m) { Some("") } else { path.find(&format!("/{m}")).map(|i| &path[..i]) })
+        .min_by_key(|p| p.len())
+        .unwrap_or_else(|| folder_of(path))
+}
+
+fn folder_name(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
 fn file_stem_key(path: &str) -> String {
     let fname = path.rsplit('/').next().unwrap_or(path);
     fname
@@ -402,6 +489,48 @@ fn resolve_import(
         return vec![idx];
     }
 
+    // a module of the language itself is no file here, unless one of that name lies beside the importing file
+    let first = clean.split(['.', '/', ':']).next().unwrap_or(clean);
+    if is_builtin_module(src.lang.as_deref(), first) || clean.starts_with("node:") {
+        let beside = join_rel(folder_of(&src.path), &format!("{}.py", clean.replace('.', "/")));
+        return match src.lang.as_deref() {
+            Some("python") => path_to_idx.get(beside.as_str()).copied().into_iter().collect(),
+            _ => Vec::new(),
+        };
+    }
+
+    if src.lang.as_deref() == Some("python") {
+        // `from a.b import c` is stored as "a.b" and "a.b:c"; c is a file only when it lies there
+        let (module, name) = clean.split_once(':').unwrap_or((clean, ""));
+        let dots = module.len() - module.trim_start_matches('.').len();
+        let mut tail = module[dots..].replace('.', "/");
+        if !name.is_empty() {
+            tail = if tail.is_empty() { name.to_string() } else { format!("{tail}/{name}") };
+        }
+        let mut base = folder_of(&src.path);
+        for _ in 1..dots {
+            base = folder_of(base);
+        }
+        loop {
+            for end in [".py", "/__init__.py"] {
+                if let Some(&idx) = path_to_idx.get(join_rel(base, &format!("{tail}{end}")).as_str()) {
+                    return vec![idx];
+                }
+            }
+            if dots > 0 || base.is_empty() {
+                break;
+            }
+            base = folder_of(base);
+        }
+        if dots > 0 || !name.is_empty() {
+            return Vec::new();
+        }
+    }
+
+    let rust = src.lang.as_deref() == Some("rust");
+    if rust && matches!(first, "std" | "core" | "alloc") {
+        return Vec::new();
+    }
     let slash_form = clean.replace("::", "/").replace('.', "/");
     let last_seg = slash_form
         .rsplit('/')
@@ -409,9 +538,15 @@ fn resolve_import(
         .unwrap_or(&slash_form)
         .to_ascii_lowercase();
 
-    if let Some(cands) = stem_to_idxs.get(&last_seg) {
+    if let Some(all) = stem_to_idxs.get(&last_seg) {
+        let cands: Vec<usize> = all
+            .iter()
+            .copied()
+            .filter(|&i| langs_compatible(src.lang.as_deref(), files[i].lang.as_deref()))
+            .filter(|&i| !rust || !matches!(first, "crate" | "self" | "super") || crate_of(&src.path) == crate_of(&files[i].path))
+            .collect();
         if cands.len() == 1 {
-            return cands.clone();
+            return cands;
         }
         let suffix_pat = format!("/{slash_form}").to_ascii_lowercase();
         let narrowed: Vec<usize> = cands
@@ -426,7 +561,7 @@ fn resolve_import(
             return narrowed;
         }
         if cands.len() <= 3 {
-            return cands.clone();
+            return cands;
         }
     }
 
@@ -460,3 +595,36 @@ pub fn langs_compatible(a: Option<&str>, b: Option<&str>) -> bool {
         _ => false,
     }
 }
+
+fn is_builtin_module(lang: Option<&str>, name: &str) -> bool {
+    let list = match lang {
+        Some("python") => PYTHON_MODULES,
+        Some("javascript" | "typescript") => NODE_MODULES,
+        _ => return false,
+    };
+    list.split_ascii_whitespace().any(|m| m == name)
+}
+
+/// Python's own modules (`sys.stdlib_module_names`)
+const PYTHON_MODULES: &str = "\
+    abc argparse array ast asyncio atexit base64 bdb binascii bisect builtins bz2 cProfile calendar cmath \
+    cmd code codecs codeop collections colorsys compileall concurrent configparser contextlib contextvars \
+    copy copyreg csv ctypes curses dataclasses datetime dbm decimal difflib dis doctest email encodings \
+    ensurepip enum errno faulthandler fcntl filecmp fileinput fnmatch fractions ftplib functools gc \
+    genericpath getopt getpass gettext glob graphlib grp gzip hashlib heapq hmac html http imaplib importlib \
+    inspect io ipaddress itertools json keyword linecache locale logging lzma mailbox marshal math mimetypes \
+    mmap modulefinder msvcrt multiprocessing netrc nt ntpath nturl2path numbers opcode operator optparse os \
+    pathlib pdb pickle pickletools pkgutil platform plistlib poplib posix posixpath pprint profile pstats \
+    pty pwd py_compile pyclbr pydoc pydoc_data pyexpat queue quopri random re readline reprlib resource \
+    rlcompleter runpy sched secrets select selectors shelve shlex shutil signal site smtplib socket \
+    socketserver sqlite3 sre_compile sre_constants sre_parse ssl stat statistics string stringprep struct \
+    subprocess symtable sys sysconfig syslog tabnanny tarfile tempfile termios textwrap threading time \
+    timeit tkinter token tokenize tomllib trace traceback tracemalloc tty turtle types typing unicodedata \
+    unittest urllib uuid venv warnings wave weakref webbrowser winreg winsound wsgiref xml xmlrpc zipapp \
+    zipfile zipimport zlib zoneinfo";
+/// Node's own modules (`require("module").builtinModules`)
+const NODE_MODULES: &str = "\
+    assert async_hooks buffer child_process cluster console constants crypto dgram diagnostics_channel dns \
+    domain events fs http http2 https inspector module net os path perf_hooks process punycode querystring \
+    readline repl stream string_decoder sys timers tls trace_events tty url util v8 vm wasi \
+    worker_threads zlib";

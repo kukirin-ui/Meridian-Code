@@ -480,7 +480,7 @@
     },
     {
      "name": "Reads the whole project",
-     "what": "Without a model, for a project of any size: a map, who defines and who uses a name, what a change touches, and what your own files say about an error. The Coder, the Fixer, Diagnose and Android Lab all read through it.",
+     "what": "Without a model, for a project of any size: a map, who defines and who uses a name, what a change touches, and what your own files say about an error. The Coder, the Fixer, Diagnose, the Debugger, Android Lab and Media's diagrams all read through it.",
      "stations": [
       "agent/look",
       "agent/coder",
@@ -629,9 +629,10 @@
     },
     {
      "name": "Diagrams of facts",
-     "what": "Draws a diagram of facts a station already has, in twelve layouts, to pan, pinch, share as a picture or a drawing, and copy as Mermaid text; a missing fact stays missing.",
+     "what": "Draws a diagram of facts a station already has, in twelve layouts, to pan, pinch, share as a picture or a drawing, and copy as Mermaid text; a missing fact stays missing. A whole project folder too: which folders and files lean on which, from the Coder, from Media, or asked for in Chat.",
      "stations": [
-      "media/diagram"
+      "media/diagram",
+      "agent/look"
      ]
     },
     {
@@ -992,9 +993,10 @@
     },
     {
      "name": "Debugger and traces",
-     "what": "A debugger engine, and training traces for the owner's models (off by default).",
+     "what": "Steps through Python, JavaScript, C and C++ programs. Where one stops it also shows who calls that place, what it uses and what the project's files say about the error, and one button gives it all to the Coder. Training traces for the owner's models are off by default.",
      "stations": [
-      "fixer/trace-debug"
+      "fixer/trace-debug",
+      "agent/look"
      ]
     },
     {

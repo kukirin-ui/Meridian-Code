@@ -12,6 +12,15 @@ pub struct Def {
     pub line: u32,
     pub sig: String,
     pub sure: bool,
+    /// Who can see it by this name: its own file only, a file that imports this one, or any file.
+    pub reach: Reach,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Reach {
+    File = 0,
+    Import = 1,
+    All = 2,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -19,6 +28,9 @@ pub struct ParsedFile {
     pub defs: Vec<Def>,
     pub imports: Vec<String>,
     pub uses: BTreeMap<String, Vec<u32>>,
+    /// JavaScript names that are only a member (`x.name`), a key, a parameter or a local variable here: they
+    /// do not speak of another file's `name`.
+    pub own: HashSet<String>,
 }
 
 pub fn parse_source(src: &str, lang: Lang) -> ParsedFile {
@@ -42,6 +54,10 @@ pub fn parse_source(src: &str, lang: Lang) -> ParsedFile {
     // Deduplicate imports while preserving order
     let mut seen_imp = HashSet::new();
     out.imports.retain(|s| !s.is_empty() && seen_imp.insert(s.clone()));
+
+    if matches!(lang, Lang::JavaScript | Lang::TypeScript) {
+        out.own = js_own_names(&toks);
+    }
 
     // Collect identifier uses (excluding keywords and 1-char noise)
     let keywords = lang_keywords(lang);
@@ -88,6 +104,7 @@ fn push_def(out: &mut ParsedFile, raw_lines: &[&str], name: &str, kind: &str, li
         line,
         sig: line_sig(raw_lines, line),
         sure,
+        reach: Reach::All,
     });
 }
 
@@ -182,6 +199,11 @@ fn parse_python(toks: &[Tok], raw_lines: &[&str], out: &mut ParsedFile) {
                     i += 1;
                 }
                 if !path.is_empty() {
+                    for k in i + 1..line_toks.len() {
+                        if line_toks[k].kind == TokKind::Ident && line_toks[k].text != "as" && line_toks[k - 1].text != "as" {
+                            out.imports.push(format!("{path}:{}", line_toks[k].text));
+                        }
+                    }
                     out.imports.push(path);
                 }
             }
@@ -209,13 +231,32 @@ fn parse_python(toks: &[Tok], raw_lines: &[&str], out: &mut ParsedFile) {
 fn parse_js_ts(toks: &[Tok], raw_lines: &[&str], out: &mut ParsedFile) {
     let n = toks.len();
     let mut i = 0;
+    let mut depth = 0i32;
+    let mut depths: Vec<i32> = Vec::new();
+    let (mut module, mut either) = (false, false);
     while i < n {
         let t = &toks[i];
         if t.kind == TokKind::Newline {
             i += 1;
             continue;
         }
+        if t.kind != TokKind::Str && t.kind != TokKind::Ident {
+            match t.text.as_str() {
+                "{" | "(" | "[" => depth += 1,
+                "}" | ")" | "]" => depth -= 1,
+                _ => {}
+            }
+        }
         if t.kind == TokKind::Ident {
+            let next = toks.get(i + 1).map_or("", |x| x.text.as_str());
+            match t.text.as_str() {
+                "import" if depth == 0 && next != "(" => module = true,
+                "export" if depth == 0 => module = true,
+                "require" if depth == 0 && next == "(" => module = true,
+                "module" if next == "." => module = true,
+                "module" if i > 0 && toks[i - 1].text == "typeof" => either = true,
+                _ => {}
+            }
             match t.text.as_str() {
                 "function" => {
                     let mut j = i + 1;
@@ -307,7 +348,9 @@ fn parse_js_ts(toks: &[Tok], raw_lines: &[&str], out: &mut ParsedFile) {
                         && toks[i + 3].text == "="
                     {
                         let prop = &toks[i + 2].text;
-                        if prop.len() >= 2 && prop.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
+                        let named = prop.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+                            || (!prop.starts_with("on") && !is_browser_name(prop) && is_js_fn_rhs(toks, i + 4));
+                        if prop.len() >= 2 && named {
                             push_def(out, raw_lines, prop, "global", toks[i + 2].line, true);
                         }
                     } else if i + 2 < n
@@ -332,8 +375,126 @@ fn parse_js_ts(toks: &[Tok], raw_lines: &[&str], out: &mut ParsedFile) {
                 }
             }
         }
+        depths.resize(out.defs.len(), depth);
         i += 1;
     }
+    // A script's outermost names are everybody's; a module's only for who imports it; a name inside a function is
+    // nobody else's. A file that is both (`typeof module`) counts as a script.
+    let outer = if module && !either { Reach::Import } else { Reach::All };
+    for (d, at) in out.defs.iter_mut().zip(depths) {
+        d.reach = if d.kind == "global" {
+            Reach::All
+        } else if at <= 0 {
+            outer
+        } else if d.kind == "method" && outer == Reach::Import {
+            Reach::Import
+        } else {
+            Reach::File
+        };
+    }
+}
+
+/// Names that in this file never stand alone for something from another file: members of another object, keys,
+/// parameters and local variables.
+fn js_own_names(toks: &[Tok]) -> HashSet<String> {
+    let t: Vec<&Tok> = toks.iter().filter(|x| x.kind != TokKind::Newline).collect();
+    let text = |i: usize| t.get(i).map_or("", |x| x.text.as_str());
+    let ident = |i: usize| t.get(i).is_some_and(|x| x.kind == TokKind::Ident);
+    let (mut own, mut loose, mut free) = (HashSet::<&str>::new(), HashSet::<&str>::new(), HashSet::<&str>::new());
+    // the names a parameter list or a destructuring takes, from its opening bracket on
+    fn taken<'a>(t: &[&'a Tok], open: usize, own: &mut HashSet<&'a str>) {
+        let mut d = 0i32;
+        for k in open..t.len().min(open + 400) {
+            match t[k].text.as_str() {
+                "(" | "{" | "[" => d += 1,
+                ")" | "}" | "]" => {
+                    d -= 1;
+                    if d == 0 {
+                        return;
+                    }
+                }
+                _ => {
+                    let before = if k > 0 { t[k - 1].text.as_str() } else { "" };
+                    if t[k].kind == TokKind::Ident && matches!(before, "(" | "{" | "[" | "," | ":" | "...") {
+                        own.insert(t[k].text.as_str());
+                    }
+                }
+            }
+        }
+    }
+    for i in 0..t.len() {
+        if !ident(i) {
+            if text(i) == "=>" && i > 0 {
+                if ident(i - 1) {
+                    own.insert(text(i - 1));
+                } else if text(i - 1) == ")" {
+                    let mut d = 0i32;
+                    for k in (i.saturating_sub(400)..i).rev() {
+                        match text(k) {
+                            ")" => d += 1,
+                            "(" => {
+                                d -= 1;
+                                if d == 0 {
+                                    taken(&t, k, &mut own);
+                                    break;
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+        let (name, before) = (text(i), if i > 0 { text(i - 1) } else { "" });
+        match name {
+            "function" | "catch" => {
+                let open = i + 1 + usize::from(ident(i + 1)) + usize::from(text(i + 1) == "*");
+                if text(open) == "(" {
+                    taken(&t, open, &mut own);
+                }
+            }
+            "const" | "let" | "var" if before != "." => {
+                let (mut d, mut expect) = (0i32, true);
+                for k in i + 1..t.len().min(i + 4000) {
+                    match text(k) {
+                        "{" | "[" if expect => {
+                            taken(&t, k, &mut own);
+                            expect = false;
+                            d += 1;
+                        }
+                        "(" | "{" | "[" => d += 1,
+                        ")" | "}" | "]" => {
+                            d -= 1;
+                            if d < 0 {
+                                break;
+                            }
+                        }
+                        ";" | "of" | "in" if d == 0 => break,
+                        "const" | "let" | "var" if d == 0 => break,
+                        "," if d == 0 => expect = true,
+                        x if expect && ident(k) => {
+                            own.insert(x);
+                            expect = false;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+        let member = before == "." || before == "?.";
+        let from_window = member && i > 1 && matches!(text(i - 2), "window" | "globalThis" | "self" | "global" | "W");
+        let key = text(i + 1) == ":" && matches!(before, "{" | ",");
+        if from_window || (!member && !key) {
+            free.insert(name);
+        } else {
+            loose.insert(name);
+        }
+    }
+    // a parameter or a variable of that name anywhere in the file wins; a member or a key counts when nothing else does
+    own.extend(loose.difference(&free));
+    own.into_iter().map(str::to_string).collect()
 }
 
 fn is_js_fn_rhs(toks: &[Tok], start: usize) -> bool {
@@ -366,6 +527,16 @@ fn is_js_fn_rhs(toks: &[Tok], start: usize) -> bool {
         }
     }
     false
+}
+
+/// The browser's own functions: a page that wraps one does not define it.
+fn is_browser_name(s: &str) -> bool {
+    matches!(
+        s,
+        "setTimeout" | "clearTimeout" | "setInterval" | "clearInterval" | "requestAnimationFrame" | "cancelAnimationFrame"
+            | "fetch" | "alert" | "confirm" | "prompt" | "open" | "close" | "print" | "postMessage" | "queueMicrotask" | "matchMedia"
+            | "getComputedStyle" | "atob" | "btoa" | "scrollTo" | "scrollBy" | "addEventListener" | "removeEventListener"
+    )
 }
 
 fn is_js_control(s: &str) -> bool {

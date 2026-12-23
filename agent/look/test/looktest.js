@@ -21,6 +21,12 @@ const look = (q) => w.MeridianEngines.ask("build", "look", Object.assign({ root:
   ok(r.verdict === "found" && /total_price is defined in app\/prices\.py:1/.test(r.output.text) && /does not see it there/.test(r.output.text) && jobs === 1, "an error, no model: the missing name is defined in another file; one job", [r, jobs]);
   ok(r.output.places[0].path === "app/cart.py" && r.output.places[0].line === 4 && r.output.files.includes("app/prices.py"), "the place in the project's own path, and the files to read", r.output);
   r = await look({ op: "error", error: "NameError: name 'show_all_of_it' is not defined" }); ok(/Nothing in the project defines show_all_of_it/.test(r.output.text), "a name nobody defines", r);
+  r = await look({ op: "error", error: "NameError: name 'total_pirce' is not defined" }); ok(/the nearest name is total_price \(app\/prices\.py:1\)/.test(r.output.text), "a misspelled name: the nearest one there is", r);
+  r = await look({ op: "around", places: [{ path: "app/prices.py", line: 2 }], budget: 4000 }); ok(r.verdict === "found" && r.output.items[0].role === "target" && r.output.items.some((x) => x.role === "caller" && x.file === "tests/test_prices.py"), "the function at a line, and who calls it", r);
+  w.localStorage.setItem = () => {}; vm.runInNewContext(fs.readFileSync(K.web("meridian-render.js"), "utf8") + "\n" + fs.readFileSync(K.web("meridian-diagram.js"), "utf8"), w);
+  r = await w.MeridianEngines.ask("media", "diagram", { project: proj }); ok(r.state === "done" && r.output.title === "Project" && /cart/.test(r.output.text) && /prices/.test(r.output.text) && /imports/.test(r.output.mermaid), "media.diagram draws the project's own links (a small one by its files)", r);
+  r = await w.MeridianEngines.ask("media", "diagram", { project: proj, focus: "old.py" }); ok(r.state === "done" && r.output.boxes === 2, "or only what one file touches", r);
+  { const D = w.MeridianDiagram, ir = D.fromEdges({ level: "file", total: 9, nodes: [{ id: "a.js" }, { id: "b.js" }, { id: "c.js" }], edges: [{ from: "a.js", to: "b.js", imports: 0, uses: 1, names: ["Look"] }] }); ok(D.check(ir).ok && ir.entities.length === 2 && ir.relations[0].dash === true && ir.relations[0].label === "Look" && ir.limits.length === 2, "a used name is a dashed line with its name, and what was left out is said", ir); }
   r = await look({ op: "error", error: "all is well" }); ok(r.verdict === "nothing", "no name, no place: nothing", r);
   r = await look({ op: "map", root: home }); ok(r.state === "failed" && /project folder itself/.test(r.why), "the whole home is refused", r);
   r = await look({ op: "map", root: "/etc" }); ok(r.state === "failed" && /inside your home/.test(r.why), "a folder outside is refused", r);
@@ -31,6 +37,5 @@ const look = (q) => w.MeridianEngines.ask("build", "look", Object.assign({ root:
   saved = null; r = await look({ op: "error", root: "", error: "name 'x' is not defined" }); ok(r.verdict === "nothing", "and none open: nothing, no error", r);
   scan = ""; r = await look({ op: "map" }); ok(r.verdict === "not-here", "a Core without the reader says so", r);
   const L = w.MeridianLook; ok(L._names("cannot find symbol\n  symbol:   class CartView\n")[0] === "CartView" && L._names("error[E0425]: cannot find function `add_all` in this scope")[0] === "add_all" && L._names("e: Unresolved reference 'fooBar'.")[0] === "fooBar", "Java, Rust and Kotlin say it in their own words");
-  ok(L._apart("total", "totla") === 1 && L._apart("totl", "total") === 1 && L._apart("abc", "xyz") > 2, "how far two names are apart");
   fs.rmSync(home, { recursive: true, force: true }); console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("FAIL " + (e && e.stack || e)); process.exit(1); });

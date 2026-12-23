@@ -23,6 +23,7 @@ It also keeps two texts in step with the station.json files, so hand-written pro
 """
 import glob, json, re
 import os
+import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -186,6 +187,11 @@ def main():
             dn[:] = [d for d in dn if d != "target" or dp != nat]   # cargo's own output
             for f in fn:
                 if f.endswith((".kt", ".kts")): errs.append(os.path.relpath(os.path.join(dp, f), ROOT) + ": native/ holds no Kotlin")
+        # and it compiles: a build that breaks here would break on the phone, an hour later
+        if not fast and shutil.which("cargo"):
+            r = subprocess.run(["cargo", "check", "--offline", "--locked", "--workspace", "--all-targets", "-q"], cwd=nat, capture_output=True, text=True)
+            if r.returncode and "could not compile" in r.stderr:
+                errs.append("native/ does not compile: " + " | ".join(l.strip() for l in r.stderr.splitlines() if l.startswith("error") or l.strip().startswith("-->"))[:600])
     everywhere = {a + "/" + n for a, ap in areas() for n in os.listdir(ap) if os.path.isfile(os.path.join(ap, n, "station.json"))}
     # layers (tools/check/layers.json): no station needs a station of a higher layer, except the listed, explained ones
     LAY = json.load(open(os.path.join(ROOT, "tools", "check", "layers.json"), encoding="utf-8"))

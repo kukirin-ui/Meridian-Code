@@ -5,6 +5,7 @@
    MeridianDiagram.paint(ir) -> the painter's picture, or why there is none
    MeridianDiagram.fromSources(files) -> ir from text the caller holds (JavaScript and Python imports only)
    MeridianDiagram.fromMap(text) -> ir from the Coder's map
+   MeridianDiagram.fromEdges(answer, { focus, max }) -> ir from the project reader's links (build.look, op edges)
    MeridianDiagram.fromClasses(files) / classesFromMap(text) -> class lines already in that text
    MeridianDiagram.fromRun(run, now) -> one work-steps run; no end is invented
    MeridianDiagram.fromLadder(run, now, { open, engine }) -> the same run as its branches: what was tried, in which stage,
@@ -914,6 +915,27 @@
     return build(paths, links, [], limits, "Project map");
   }
 
+  /* a project's own links, from the project reader (build.look, op edges): files or folders, an import as a full line, a
+     name used from another file as a dashed one. focus: only what touches it */
+  function fromEdges(r, o) {
+    o = o || {}; var folder = r.level === "folder", f = String(o.focus || "").toLowerCase(), used = {};
+    var list = (r.edges || []).filter(function (e) { return !f || e.from.toLowerCase().indexOf(f) >= 0 || e.to.toLowerCase().indexOf(f) >= 0; }).slice(0, o.max || 40);
+    list.forEach(function (e) { used[e.from] = used[e.to] = 1; });
+    var ents = (r.nodes || []).filter(function (n) { return used[n.id]; }).map(function (n) { return { id: n.id, label: folder ? n.id.replace(/\/src\/(\w+)\/(?:java|kotlin)(?:\/.*)?$/, function (_, k) { return k === "main" ? "" : " · " + k; }) : n.id.split("/").pop(), fields: folder ? [n.files + (n.files === 1 ? " file" : " files")] : undefined, evidence: folder ? [] : [{ path: n.id, line: 1, how: "source" }] }; });
+    var rel = list.map(function (e) {
+      var imp = e.imports > 0, x = { id: e.from + ">" + e.to, from: e.from, to: e.to, kind: imp ? "imports" : "uses" };
+      if (!imp) x.dash = true;
+      if (!imp && (e.names || []).length && list.length <= 14) x.label = e.names.slice(0, 2).join(", ");
+      return x;
+    });
+    var limits = [], total = Number(r.total) || list.length;
+    if (!list.length) limits.push(f ? "Nothing in the project is linked to " + o.focus + "." : "The files of this project do not lean on each other.");
+    else if (!f && total > list.length) limits.push("The " + list.length + " strongest links of " + total + " are drawn.");
+    if (o.noTests) limits.push("Tests are left out.");
+    if (rel.some(function (x) { return x.dash; })) limits.push("A full line is an import. A dashed line is a name used from the other file, found by its name.");
+    return { schemaVersion: 1, kind: "architecture", title: "Project", producer: "project reader", entities: ents, relations: rel, findings: [], unknown: [], limits: limits };
+  }
+
   /* a class line, or null. Python bases stay as they were written, including two. A comment is not a class. */
   function classLine(line) {
     var s = String(line || "").trim(), py, js, impl, bases, ext, other;
@@ -1561,7 +1583,14 @@
 
   /* media.diagram: another engine's (or a page's) way to a diagram. What it has is drawn, nothing is filled in; show opens
      it on the page. The answer is its words, so an engine that only needs the text has it too. */
-  if (W.MeridianEngines) W.MeridianEngines.answer("media", "diagram", function (q) {
+  if (W.MeridianEngines) W.MeridianEngines.answer("media", "diagram", function (q, ctx) {
+    if (q.project == null) return drawn(q);
+    /* a project folder ("" is the one open in the Coder): its folders first, its files when it has only a few folders or one is asked about */
+    function look(level) { return ctx.ask("build", "look", { op: "edges", root: String(q.project || ""), level: level, focus: q.focus || "", tests: !!q.focus, max: 200 }).then(function (r) { if (r.state !== "done") throw new Error(r.why || "the project could not be read"); if (r.verdict === "not-here") throw new Error("This Core carries no project reader."); return r.output; }); }
+    return look(q.level || (q.focus ? "file" : "folder")).then(function (r) { return !q.level && !q.focus && (r.nodes || []).length < 4 ? look("file") : r; })
+      .then(function (r) { return drawn(Object.assign({}, q, { ir: fromEdges(r, { focus: q.focus, max: q.max, noTests: !q.focus }) })); });
+  });
+  function drawn(q) {
     var ir = q.ir || null, m = null;
     if (q.run) ir = fromLadder(q.run, q.now); else if (q.map) ir = q.classes ? classesFromMap(q.map) : fromMap(q.map); else if (q.files) ir = q.classes ? fromClasses(q.files) : fromSources(q.files); else if (q.work) ir = fromWork(q.work);
     else if (q.mermaid != null) { m = W.MeridianMermaid ? W.MeridianMermaid.parse(q.mermaid) : { ok: false, why: "Mermaid blocks are not read in this app." }; if (!m.ok) throw new Error(m.why); ir = m.ir; }
@@ -1570,8 +1599,8 @@
     if (q.title) ir.title = String(q.title);
     var shown_ = !!(q.show && open(ir).ok);
     return { title: ir.title, kind: ir.kind, boxes: layout(ir).nodes.length, text: text(ir), mermaid: mermaid(ir), shown: shown_ };
-  });
+  }
 
-  W.MeridianDiagram = { check: check, layout: layout, scene: scene, scenes: scenes, paint: paint, paintPages: paintPages, fromSources: fromSources, fromMap: fromMap, fromClasses: fromClasses, classesFromMap: classesFromMap, fromRun: fromRun, fromText: fromText, fromLadder: fromLadder, fromWork: fromWork, importSpec: importSpec, html: html, open: open, share: share,
+  W.MeridianDiagram = { check: check, layout: layout, scene: scene, scenes: scenes, paint: paint, paintPages: paintPages, fromSources: fromSources, fromMap: fromMap, fromEdges: fromEdges, fromClasses: fromClasses, classesFromMap: classesFromMap, fromRun: fromRun, fromText: fromText, fromLadder: fromLadder, fromWork: fromWork, importSpec: importSpec, html: html, open: open, share: share,
     text: text, inline: inline, mermaid: mermaid, took: took, style: style, isOpen: function () { return !!shown; }, back: function () { return shown ? shown.back() : false; }, close: function () { if (shown) shown.close(); } };
 })(typeof window === "undefined" ? globalThis : window);

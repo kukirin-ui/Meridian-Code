@@ -54,15 +54,26 @@ function diagramRunAsk(text) {
   if (/^(?:what(?:'s| is) running|sto (?:sad )?radi|diagram|dijagram)$/.test(low)) return true;
   return /^(?:please |molim )?(?:show|open|draw|nacrtaj|prikazi) (?:me )?(?:a |the |mi )?(?:diagram|dijagram)$/.test(low);
 }
+/* "draw a diagram of my project", "dijagram projekta": the folder that is open in the Coder */
+function diagramProjectAsk(text) {
+  const s = " " + foldAsk(text) + " ";
+  return s.length < 90 && /\b(diagram|dijagram)\b/.test(s) && /\b(project|projekt[aeu]?|code ?base|repo)\b/.test(s);
+}
 function diagramAsk(text) {
   const s = " " + foldAsk(text) + " ";
   if (/\b(picture|image|photo|icon|logo|slik\w*|graphic|video|sound|krug|kvadrat)\b/.test(s)) return false;
-  return diagramShapeAsk(text) || diagramRunAsk(text);
+  return diagramShapeAsk(text) || diagramRunAsk(text) || diagramProjectAsk(text);
 }
-function openAskedDiagram(text) {
+async function openAskedDiagram(text) {
   const E = window.MeridianEngines;
   function add(line) { pendingFacts = (pendingFacts ? pendingFacts + "\n" : "") + line; }
   if (!E || typeof E.has !== "function" || !E.has("media", "diagram")) { add("The diagram is not on this page. Nothing was drawn."); return; }
+  if (diagramProjectAsk(text)) {
+    const r = await E.ask("media", "diagram", { project: "", show: true }, { from: "chat" });
+    if (r.state === "done") add("The diagram of the project that is open in the Coder is on the page, read from its files now. What it shows:\n" + String(r.output.text || "").slice(0, 3000));
+    else add("The project's diagram was not drawn: " + (r.why || "no answer") + ". Nothing was invented.");
+    return;
+  }
   if (diagramShapeAsk(text)) {
     add("Nothing was invented. A class, an ERD, a data flow or a lifecycle is drawn only from lines or fields already in hand, and this message has none.");
     return;
@@ -556,7 +567,7 @@ async function sendMessage() {
     else texts.push(body);
   }
   const drawing = !blocked && mediaDrawAsk(text, images.length > 0);
-  if (!blocked && !drawing && diagramAsk(text)) openAskedDiagram(text);
+  if (!blocked && !drawing && diagramAsk(text)) await openAskedDiagram(text);
   if ((images.length || drawing) && !blocked) {
     live = { id: "", text: "", status: drawing ? "Media is drawing." : "Opening the picture.", seat: seatName(cfg.activeSeat) };
     busy = true; paint();

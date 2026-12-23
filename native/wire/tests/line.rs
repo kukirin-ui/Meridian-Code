@@ -13,8 +13,11 @@ struct Core {
 }
 impl Core {
     fn new() -> Core {
+        Core::of(std::path::Path::new(env!("CARGO_BIN_EXE_meridian-wire")))
+    }
+    fn of(me: &std::path::Path) -> Core {
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
-        let kid = Command::new(env!("CARGO_BIN_EXE_meridian-wire")).args([l.local_addr().unwrap().port().to_string(), "tok".into()]).spawn().unwrap();
+        let kid = Command::new(me).args([l.local_addr().unwrap().port().to_string(), "tok".into()]).spawn().unwrap();
         let (s, _) = l.accept().unwrap();
         s.set_nodelay(true).unwrap();
         s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
@@ -174,4 +177,21 @@ fn how_long_a_short_command_takes() {
     t.sort();
     println!("on the line: median {:?}, slowest {:?}", t[25], t[49]);
     assert!(t[25] < Duration::from_millis(400));
+}
+
+#[test]
+fn a_script_finds_the_project_reader_that_lies_beside_the_wire() {
+    let dir = std::env::temp_dir().join(format!("wire-beside-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let me = dir.join("libmeridian_wire.so");
+    std::fs::copy(env!("CARGO_BIN_EXE_meridian-wire"), &me).unwrap();
+    let ask = |me: &std::path::Path| {
+        let mut c = Core::of(me);
+        c.go(1, "echo \"[$MERIDIAN_SCAN][$MERIDIAN_WIRE]\"", false, 0);
+        c.end(1).0
+    };
+    assert_eq!(ask(&me), format!("[][{}]\n", me.display()));
+    std::fs::write(dir.join("libmeridian_scan.so"), "x").unwrap();
+    assert_eq!(ask(&me), format!("[{}][{}]\n", dir.join("libmeridian_scan.so").display(), me.display()));
+    std::fs::remove_dir_all(&dir).unwrap();
 }

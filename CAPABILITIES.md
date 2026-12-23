@@ -74,7 +74,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 ## Coder
 
 - **Work on a project**: Edits a project folder in Termux like a coding agent: it gathers, plans, edits and checks. (`agent/coder`)
-- **Reads the whole project**: Without a model, for a project of any size: a map, who defines and who uses a name, what a change touches, and what your own files say about an error. The Coder, the Fixer, Diagnose and Android Lab all read through it. (`agent/look`, `agent/coder`, `fixer/autofeed`, `lab/android`)
+- **Reads the whole project**: Without a model, for a project of any size: a map, who defines and who uses a name, what a change touches, and what your own files say about an error. The Coder, the Fixer, Diagnose, the Debugger, Android Lab and Media's diagrams all read through it. (`agent/look`, `agent/coder`, `fixer/autofeed`, `lab/android`)
 - **Fails first**: Makes a small program that shows the problem before changing anything, and that program judges the change. (`agent/coder`)
 - **Asks before it acts**: Every edit and command waits for your yes unless you allow more, and Stop really stops the work in Termux. (`agent/coder`, `fixer/sandbox`)
 - **Undo**: Every change can be put back, one at a time or all at once. (`agent/coder`)
@@ -96,7 +96,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 - **Memory, heat and clocks drawn**: Gaming draws what holds the memory, the hottest sensors and each clock with what holds it down, live from the phone's own readings. (`front/gaming`, `media/diagram`)
 - **A source's outline, and what a report stands on**: NullCloud draws a read page as its own headings, and a written report as its sections with the sources each one cites, the sentences without one and the sources nothing cites. (`front/nullcloud`, `media/diagram`)
 - **The run diagram**: The Diagram button of the work steps draws any run in every app while it goes: what was tried, in which stage, how long it took, why it did not work, where it went to another engine and the try that passed; a tap shows a step's output, change and cards. (`front/steps`, `media/diagram`)
-- **Diagrams of facts**: Draws a diagram of facts a station already has, in twelve layouts, to pan, pinch, share as a picture or a drawing, and copy as Mermaid text; a missing fact stays missing. (`media/diagram`)
+- **Diagrams of facts**: Draws a diagram of facts a station already has, in twelve layouts, to pan, pinch, share as a picture or a drawing, and copy as Mermaid text; a missing fact stays missing. A whole project folder too: which folders and files lean on which, from the Coder, from Media, or asked for in Chat. (`media/diagram`, `agent/look`)
 - **Score card**: A finished run's own numbers as a picture in the Meridian theme, to share. (`media/score-card`)
 - **Media scene cards**: A scene that passes the picture check is kept as a learned card, and the next task like it gets it as a worked example; a failed scene is not kept. (`media/stage`, `media/render`)
 - **A picture for any app**: Chat and Aurora ask Media for a picture, an icon, an animation, a sound or a card and get it back with what was really checked; when no model could make it, that is said and no stand-in is shown. (`media/stage`, `agent/turn`)
@@ -157,6 +157,6 @@ is stale or a station named here is missing or not built. Proof on the phone com
 
 - **One workbench**: The Fixer, the Coder, Labs, Media and the Forge in one app. (`front/parallel`)
 - **See the work happen**: Every engine's run is drawn live, step by step: green for what passed, red for what failed. One sheet in every app holds the runs and the family's log below them; a finished run can be removed, a failed one is written to the log, and the edge tab is grey when idle, the accent while work runs, amber or red on a warning or error. Work that knows how far it is, such as a model download, also draws a thin bar along the top of the screen with what it is and the percent; a tap opens its run. (`front/steps`, `front/shell`)
-- **Debugger and traces**: A debugger engine, and training traces for the owner's models (off by default). (`fixer/trace-debug`)
+- **Debugger and traces**: Steps through Python, JavaScript, C and C++ programs. Where one stops it also shows who calls that place, what it uses and what the project's files say about the error, and one button gives it all to the Coder. Training traces for the owner's models are off by default. (`fixer/trace-debug`, `agent/look`)
 - **Workspaces**: The world you work in changes what you edit, never where requests go. (`front/workspace-selector`)
 - **Sandbox**: Generated programs run in Termux, queued by memory, with every run recorded. (`fixer/sandbox`)

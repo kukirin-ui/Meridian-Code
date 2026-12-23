@@ -2382,7 +2382,8 @@ var r = existed.length ? env.change(existed, after) : null;
         var Dg = W.MeridianDiagram;
         if (!Dg || !Dg.open) return;
         var mp = P.s && P.s.state && P.s.state.map;
-        Dg.open(mp ? Dg.fromMap(mp) : null);
+        /* the whole project, by the reader; the session's own small map where there is none */
+        W.MeridianEngines.ask("media", "diagram", { project: P.root || "", show: true }, { from: "coder" }).then(function (r) { if (r.state !== "done") Dg.open(mp ? Dg.fromMap(mp) : null); });
         return;
       }
       if (g("data-cd-classes")) {
@@ -2446,8 +2447,8 @@ var r = existed.length ? env.change(existed, after) : null;
   if (W.MeridianEngines) W.MeridianEngines.answer("build", "project", projectAsk);
 
   /* a request routed here (Aurora's front door, through Parallel's page): the tab, and the task filled in; the owner starts it */
-  function prefill(tab, text) {
-    P.tab = tab === "new" ? "new" : "project"; if (text) P.task = String(text).slice(0, 8000); keep();
+  function prefill(tab, text, root) {
+    P.tab = tab === "new" ? "new" : "project"; if (root) P.root = root; if (text) P.task = String(text).slice(0, 8000); keep();
     if (typeof document !== "undefined") { var r = document.getElementById("coderroot"); if (r) { var pj = r.querySelector("#cdproject"), nw = r.querySelector("#cdnew"); if (pj) pj.hidden = P.tab !== "project"; if (nw) nw.hidden = P.tab !== "new"; } paint(); }
   }
   /* the overnight feed hands generated broken projects to a session (fixer/autofeed, coder: true) */

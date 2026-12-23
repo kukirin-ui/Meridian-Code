@@ -963,7 +963,10 @@
       var Dg = W.MeridianDiagram;
       if (!Dg || typeof Dg.open !== "function") { say("Diagrams are not in this app."); return; }
       var work = box.__media && box.__media.work;
-      Dg.open(work && Dg.fromWork ? Dg.fromWork(work) : null);
+      if (work && work.length) { Dg.open(Dg.fromWork(work)); return; }
+      /* nothing was made here yet: the project that is open in the Coder */
+      say("Reading the project.");
+      W.MeridianEngines.ask("media", "diagram", { project: "", show: true }, { from: "media" }).then(function (r) { say(r.state === "done" ? "The project that is open in the Coder." : r.why); });
     };
     /* back on the page: what is running, or what came last */
     if (asked) answered(asked);

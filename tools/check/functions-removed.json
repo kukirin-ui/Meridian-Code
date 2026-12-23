@@ -6,5 +6,6 @@
  "page nullcloud MeridianAdapters.codeSlot": "MeridianSlots.code (kernel/text), the one name for what a job is about",
  "page nullcloud MeridianAdapters.topicSlot": "MeridianSlots.topic (kernel/text)",
  "page parallel MeridianAdapters.codeSlot": "MeridianSlots.code (kernel/text), the one name for what a job is about",
- "page parallel MeridianAdapters.topicSlot": "MeridianSlots.topic (kernel/text)"
+ "page parallel MeridianAdapters.topicSlot": "MeridianSlots.topic (kernel/text)",
+ "page parallel MeridianLook._apart": "the reader's own near (native/scan, op uses)"
 }

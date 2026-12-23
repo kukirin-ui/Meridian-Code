@@ -11,11 +11,11 @@ use std::time::UNIX_EPOCH;
 use crate::affinity::worker_count;
 use crate::gitignore::GitIgnore;
 use crate::lang::Lang;
-use crate::parse::{parse_source, Def};
+use crate::parse::{parse_source, Def, Reach};
 use crate::path::{is_skipped_dir, resolve_inside};
 
 pub const CACHE_MAGIC: &[u8; 4] = b"MSCN";
-pub const INDEX_VERSION: u8 = 3;
+pub const INDEX_VERSION: u8 = 4;
 pub const MAX_FILE_BYTES: u64 = 4 * 1024 * 1024;
 const BINARY_CHECK_BYTES: usize = 8192;
 
@@ -24,6 +24,8 @@ pub struct UseSpan {
     pub sym_id: u32,
     pub start: u32,
     pub len: u32,
+    /// the file's own name (`ParsedFile::own`): it does not speak of another file's
+    pub own: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -53,6 +55,10 @@ impl FileEntry {
                 let e = s + sp.len as usize;
                 &self.use_lines[s..e]
             })
+    }
+
+    pub fn own_name(&self, sym_id: u32) -> bool {
+        self.use_spans.binary_search_by_key(&sym_id, |s| s.sym_id).is_ok_and(|i| self.use_spans[i].own)
     }
 
     pub fn has_use(&self, sym_id: u32) -> bool {
@@ -123,6 +129,7 @@ struct ParsedFresh {
     defs: Vec<Def>,
     imports: Vec<String>,
     uses: Vec<(String, Vec<u32>)>,
+    own: HashSet<String>,
 }
 
 /// Computes the cache file path: `~/.meridian/cache/agent-coder/scan/<sha256-prefix>`.
@@ -263,6 +270,7 @@ pub fn load_or_refresh(root: &Path) -> Result<(ProjectIndex, IndexStats), String
                 let total_lines: usize = pf.uses.iter().map(|(_, l)| l.len()).sum();
                 let mut use_lines = Vec::with_capacity(total_lines);
                 for (sym, lns) in pf.uses {
+                    let own = pf.own.contains(&sym);
                     let sym_id = if let Some(&id) = sym_map.get(&sym) {
                         id
                     } else {
@@ -274,7 +282,7 @@ pub fn load_or_refresh(root: &Path) -> Result<(ProjectIndex, IndexStats), String
                     let start = use_lines.len() as u32;
                     let len = lns.len() as u32;
                     use_lines.extend_from_slice(&lns);
-                    use_spans.push(UseSpan { sym_id, start, len });
+                    use_spans.push(UseSpan { sym_id, start, len, own });
                 }
                 use_spans.sort_unstable_by_key(|s| s.sym_id);
                 kept_files.push(FileEntry {
@@ -296,10 +304,9 @@ pub fn load_or_refresh(root: &Path) -> Result<(ProjectIndex, IndexStats), String
         }
     }
 
-    if need_save {
-        kept_files.sort_by(|a, b| a.path.cmp(&b.path));
-        kept_skipped.sort_by(|a, b| a.path.cmp(&b.path));
-    }
+    // always: the walk's own order is the file system's, and the same question must get the same answer
+    kept_files.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+    kept_skipped.sort_unstable_by(|a, b| a.path.cmp(&b.path));
 
     let index = ProjectIndex {
         version: INDEX_VERSION,
@@ -386,13 +393,13 @@ fn read_and_parse(item: &WalkItem) -> ReadOutcome {
         text.lines().next().and_then(Lang::from_shebang)
     });
 
-    let (defs, imports, uses) = match lang {
+    let (defs, imports, uses, own) = match lang {
         Some(l) => {
             let parsed = parse_source(&text, l);
             let uses_vec: Vec<(String, Vec<u32>)> = parsed.uses.into_iter().collect();
-            (parsed.defs, parsed.imports, uses_vec)
+            (parsed.defs, parsed.imports, uses_vec, parsed.own)
         }
-        None => (Vec::new(), Vec::new(), Vec::new()),
+        None => (Vec::new(), Vec::new(), Vec::new(), HashSet::new()),
     };
 
     ReadOutcome::Parsed(ParsedFresh {
@@ -405,6 +412,7 @@ fn read_and_parse(item: &WalkItem) -> ReadOutcome {
         defs,
         imports,
         uses,
+        own,
     })
 }
 
@@ -705,7 +713,7 @@ pub fn encode_index(index: &ProjectIndex) -> Vec<u8> {
             payload.write_str(&d.kind);
             payload.write_varint(u64::from(d.line));
             payload.write_str(&d.sig);
-            payload.write_u8(u8::from(d.sure));
+            payload.write_u8(u8::from(d.sure) | (d.reach as u8) << 1);
         }
 
         payload.write_varint(f.imports.len() as u64);
@@ -718,6 +726,7 @@ pub fn encode_index(index: &ProjectIndex) -> Vec<u8> {
         for sp in &f.use_spans {
             payload.write_varint(u64::from(sp.sym_id));
             payload.write_varint(u64::from(sp.len));
+            payload.write_u8(u8::from(sp.own));
             let s = sp.start as usize;
             let e = s + sp.len as usize;
             let mut prev = 0u32;
@@ -799,9 +808,12 @@ pub fn decode_index(bytes: &[u8], expected_root: &str) -> Option<ProjectIndex> {
             let kind = r.read_str()?;
             let line = u32::try_from(r.read_varint()?).ok()?;
             let sig = r.read_str()?;
-            let sure = match r.read_u8()? {
-                0 => false,
-                1 => true,
+            let bits = r.read_u8()?;
+            let sure = bits & 1 == 1;
+            let reach = match bits >> 1 {
+                0 => Reach::File,
+                1 => Reach::Import,
+                2 => Reach::All,
                 _ => return None,
             };
             defs.push(Def {
@@ -810,6 +822,7 @@ pub fn decode_index(bytes: &[u8], expected_root: &str) -> Option<ProjectIndex> {
                 line,
                 sig,
                 sure,
+                reach,
             });
         }
 
@@ -829,6 +842,11 @@ pub fn decode_index(bytes: &[u8], expected_root: &str) -> Option<ProjectIndex> {
                 return None;
             }
             let lns_len = r.read_usize(MAX_TABLE_LEN)?;
+            let own = match r.read_u8()? {
+                0 => false,
+                1 => true,
+                _ => return None,
+            };
             let start = use_lines.len() as u32;
             let mut prev = 0u32;
             for _ in 0..lns_len {
@@ -841,6 +859,7 @@ pub fn decode_index(bytes: &[u8], expected_root: &str) -> Option<ProjectIndex> {
                 sym_id,
                 start,
                 len: lns_len as u32,
+                own,
             });
         }
 

@@ -974,6 +974,7 @@ button parallel data-copy=mermaid
 button parallel data-dbg=again
 button parallel data-dbg=bp
 button parallel data-dbg=close
+button parallel data-dbg=coder
 button parallel data-dbg=continue
 button parallel data-dbg=eval
 button parallel data-dbg=find
@@ -987,6 +988,7 @@ button parallel data-dbg=over
 button parallel data-dbg=ownfile
 button parallel data-dbg=pause
 button parallel data-dbg=pick
+button parallel data-dbg=proj
 button parallel data-dbg=refresh
 button parallel data-dbg=reread
 button parallel data-dbg=start
@@ -1754,6 +1756,7 @@ page chat MeridianDiagram.check
 page chat MeridianDiagram.classesFromMap
 page chat MeridianDiagram.close
 page chat MeridianDiagram.fromClasses
+page chat MeridianDiagram.fromEdges
 page chat MeridianDiagram.fromLadder
 page chat MeridianDiagram.fromMap
 page chat MeridianDiagram.fromRun
@@ -2413,6 +2416,7 @@ page core MeridianDiagram.check
 page core MeridianDiagram.classesFromMap
 page core MeridianDiagram.close
 page core MeridianDiagram.fromClasses
+page core MeridianDiagram.fromEdges
 page core MeridianDiagram.fromLadder
 page core MeridianDiagram.fromMap
 page core MeridianDiagram.fromRun
@@ -2748,6 +2752,7 @@ page gaming MeridianDiagram.check
 page gaming MeridianDiagram.classesFromMap
 page gaming MeridianDiagram.close
 page gaming MeridianDiagram.fromClasses
+page gaming MeridianDiagram.fromEdges
 page gaming MeridianDiagram.fromLadder
 page gaming MeridianDiagram.fromMap
 page gaming MeridianDiagram.fromRun
@@ -3190,6 +3195,7 @@ page nullcloud MeridianDiagram.check
 page nullcloud MeridianDiagram.classesFromMap
 page nullcloud MeridianDiagram.close
 page nullcloud MeridianDiagram.fromClasses
+page nullcloud MeridianDiagram.fromEdges
 page nullcloud MeridianDiagram.fromLadder
 page nullcloud MeridianDiagram.fromMap
 page nullcloud MeridianDiagram.fromRun
@@ -3891,6 +3897,7 @@ page parallel MeridianDiagram.check
 page parallel MeridianDiagram.classesFromMap
 page parallel MeridianDiagram.close
 page parallel MeridianDiagram.fromClasses
+page parallel MeridianDiagram.fromEdges
 page parallel MeridianDiagram.fromLadder
 page parallel MeridianDiagram.fromMap
 page parallel MeridianDiagram.fromRun
@@ -4125,7 +4132,6 @@ page parallel MeridianLibrary.search
 page parallel MeridianLibrary.stats
 page parallel MeridianLinks.open
 page parallel MeridianLinks.row
-page parallel MeridianLook._apart
 page parallel MeridianLook._names
 page parallel MeridianLook._places
 page parallel MeridianMBD.applyTree

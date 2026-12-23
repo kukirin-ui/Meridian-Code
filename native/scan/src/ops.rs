@@ -556,6 +556,46 @@ fn op_search(args: &Value) -> Result<Value, String> {
 
 // ---------------- 5. uses ----------------
 
+/// The defined names closest to one nobody defines: one or two letters off, swapped letters count once, case is ignored.
+fn nearest(index: &crate::cache::ProjectIndex, name: &str) -> Vec<Value> {
+    let want: Vec<char> = name.to_lowercase().chars().collect();
+    let most = if want.len() > 5 { 2 } else { 1 };
+    let mut hits: Vec<(usize, &str, &str, u32)> = Vec::new();
+    for f in &index.files {
+        for d in &f.defs {
+            let has: Vec<char> = d.name.to_lowercase().chars().collect();
+            if has.len().abs_diff(want.len()) <= most && has.len() > 1 {
+                let far = apart(&want, &has);
+                if far <= most {
+                    hits.push((far, &d.name, &f.path, d.line));
+                }
+            }
+        }
+    }
+    hits.sort_unstable();
+    let mut seen = HashSet::new();
+    hits.retain(|h| seen.insert((h.1, h.2)));
+    hits.truncate(5);
+    hits.into_iter().map(|(far, n, file, line)| json!({ "name": n, "file": file, "line": line, "distance": far })).collect()
+}
+
+/// Edit distance with neighbours swapped as one step (optimal string alignment).
+fn apart(a: &[char], b: &[char]) -> usize {
+    let mut rows = vec![(0..=b.len()).collect::<Vec<usize>>()];
+    for i in 1..=a.len() {
+        let mut row = vec![i; b.len() + 1];
+        for j in 1..=b.len() {
+            let up = &rows[i - 1];
+            row[j] = (up[j] + 1).min(row[j - 1] + 1).min(up[j - 1] + usize::from(a[i - 1] != b[j - 1]));
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                row[j] = row[j].min(rows[i - 2][j - 2] + 1);
+            }
+        }
+        rows.push(row);
+    }
+    rows[a.len()][b.len()]
+}
+
 fn op_uses(args: &Value) -> Result<Value, String> {
     let root = get_root(args)?;
     let name = args
@@ -587,6 +627,8 @@ fn op_uses(args: &Value) -> Result<Value, String> {
             }
         }
     }
+
+    let near = if definitions.is_empty() { nearest(&index, name) } else { Vec::new() };
 
     let mut uses_list = Vec::new();
     let target_sym_id = index.sym_id(name);
@@ -633,6 +675,7 @@ fn op_uses(args: &Value) -> Result<Value, String> {
         "ok": true,
         "name": name,
         "definitions": definitions,
+        "near": near,
         "uses": uses_list,
         "total_uses": total_uses,
         "total": total_uses,
@@ -779,6 +822,7 @@ fn op_edges(args: &Value) -> Result<Value, String> {
     let (index, _) = load_or_refresh(&root)?;
     let graph = UseGraph::build(&index);
 
+    let no_tests = args.get("tests").and_then(|v| v.as_bool()) == Some(false);
     let node_key = |path: &str| -> String {
         if level == "folder" {
             let dir = crate::path::folder_of(path);
@@ -815,18 +859,32 @@ fn op_edges(args: &Value) -> Result<Value, String> {
         weight: f64,
         imports: usize,
         uses: usize,
+        names: Vec<String>,
     }
 
     let mut agg: HashMap<(String, String), EdgeAgg> = HashMap::new();
     for (u, edges) in graph.out_edges.iter().enumerate() {
+        if no_tests && crate::path::is_test_or_mock_path(&index.files[u].path) {
+            continue;
+        }
         let from_k = node_key(&index.files[u].path);
         for &(v, w) in edges {
+            if no_tests && crate::path::is_test_or_mock_path(&index.files[v].path) {
+                continue;
+            }
             let to_k = node_key(&index.files[v].path);
             if from_k == to_k {
                 continue;
             }
             let is_imp = graph.import_targets[u].contains(&v);
             let e = agg.entry((from_k.clone(), to_k)).or_default();
+            if let Ok(at) = graph.in_edges[v].binary_search_by_key(&u, |x| x.0) {
+                for name in graph.in_edges[v][at].2.iter().filter_map(|r| r.strip_prefix("uses ")) {
+                    if e.names.len() < 4 && !e.names.iter().any(|n| n == name) {
+                        e.names.push(name.to_string());
+                    }
+                }
+            }
             e.weight += w;
             if is_imp {
                 e.imports += 1;
@@ -859,34 +917,32 @@ fn op_edges(args: &Value) -> Result<Value, String> {
         from: String,
         to: String,
         weight: f64,
-        rank_score: f64,
+        in_focus: bool,
         imports: usize,
         uses: usize,
+        names: Vec<String>,
     }
 
     let mut rows: Vec<EdgeRow> = agg
         .into_iter()
         .map(|((from, to), e)| {
-            let focus_boost = if matches_focus(&from) || matches_focus(&to) {
-                100.0
-            } else {
-                1.0
-            };
+            let in_focus = matches_focus(&from) || matches_focus(&to);
             EdgeRow {
                 from,
                 to,
                 weight: e.weight,
-                rank_score: e.weight * focus_boost,
+                in_focus,
                 imports: e.imports,
                 uses: e.uses,
+                names: e.names,
             }
         })
         .collect();
 
     rows.sort_by(|a, b| {
-        b.rank_score
-            .partial_cmp(&a.rank_score)
-            .unwrap_or(std::cmp::Ordering::Equal)
+        b.in_focus
+            .cmp(&a.in_focus)
+            .then_with(|| b.weight.total_cmp(&a.weight))
             .then_with(|| a.from.cmp(&b.from))
             .then_with(|| a.to.cmp(&b.to))
     });
@@ -915,6 +971,7 @@ fn op_edges(args: &Value) -> Result<Value, String> {
                 "imports": r.imports,
                 "uses": r.uses,
                 "kinds": kinds,
+                "names": r.names,
             })
         })
         .collect();

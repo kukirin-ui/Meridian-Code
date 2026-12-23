@@ -4,9 +4,11 @@
        map     { focus: [files], budget }     the files most used first, with their definitions
        find    { words, k }                   files and definitions these words point at, each with the reason
        search  { pattern, regex, path, max }  lines that hold it
-       uses    { name }                       where a name is defined and used
+       uses    { name }                       where a name is defined and used; near: the closest names when nobody defines it
        impact  { files }                      what depends on these files, tests apart
-       error   { error }                      what the project says about an error: the places it names, and for each name in it who
+       around  { places: [{ path, line }], budget }   the whole functions there, who calls them and what they use
+     edges   { level: file | folder, focus, max, tests }   who leans on whom; tests false leaves them out
+     error   { error }                      what the project says about an error: the places it names, and for each name in it who
                                               defines it, or the nearest name there is. -> places, names, files, text (for a person or a model)
    verdict found, nothing, or not-here (this Core carries no reader): the asker goes on with what it has. */
 (function (W) {
@@ -47,17 +49,10 @@
     return out;
   }
   function names(t) { var out = []; NAME.forEach(function (rx) { var g = new RegExp(rx.source, rx.flags.replace("g", "") + "g"), m; while ((m = g.exec(t)) && out.length < 4) if (out.indexOf(m[1]) < 0) out.push(m[1]); }); return out; }
-  /* how far two names are apart (one wrong letter, two swapped, another case), for "did you mean" */
-  function apart(a, b) {
-    a = a.toLowerCase(); b = b.toLowerCase(); if (a === b) return 0; if (Math.abs(a.length - b.length) > 2) return 9;
-    var p = [], c, i, j; for (j = 0; j <= b.length; j++) p[j] = j; var pp = null;
-    for (i = 1; i <= a.length; i++) { c = [i]; for (j = 1; j <= b.length; j++) { c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (pp && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], pp[j - 2] + 1); } pp = p; p = c; }
-    return p[b.length];
-  }
   function fromError(root, i, ctx) {
     var t = String(i.error && i.error.text || i.error || "").slice(-20000), P = places(t), N = names(t);
     if (!P.length && !N.length) return Promise.resolve({ verdict: "nothing", places: [], names: [], files: [], text: "" });
-    var asks = []; N.forEach(function (n) { asks.push({ op: "uses", q: { name: n } }, { op: "find", q: { words: n, k: 12 } }); });
+    var asks = []; N.forEach(function (n) { asks.push({ op: "uses", q: { name: n, max: 60 } }); });
     var base = P.map(function (p) { return p.file.split("/").pop(); }).filter(function (f, k, a) { return a.indexOf(f) === k; }).slice(0, 6);
     base.forEach(function (f) { asks.push({ op: "find", q: { words: f, k: 6 } }); });
     return run(root, asks, ctx).then(function (a) {
@@ -65,14 +60,14 @@
       var lines = [], files = [], list = [];
       function file(f) { if (f && files.indexOf(f) < 0) files.push(f); }
       base.forEach(function (f, k) {   /* the error names a file its own way (a full path, only its name): the project's path for it */
-        var hit = ((a[N.length * 2 + k] || {}).results || []).filter(function (x) { return x.path.split("/").pop() === f; })[0];
+        var hit = ((a[N.length + k] || {}).results || []).filter(function (x) { return x.path.split("/").pop() === f; })[0];
         P.forEach(function (p) { if (p.file.split("/").pop() === f && hit) { p.path = hit.path; file(hit.path); } });
       });
       N.forEach(function (n, k) {
-        var u = a[k * 2] || {}, near = a[k * 2 + 1] || {}, d = u.definitions || [], one = { name: n, defined: d.slice(0, 5).map(function (x) { return { file: x.file, line: x.line, kind: x.kind, sig: x.sig || "" }; }), uses: (u.uses || []).length, near: [] };
+        var u = a[k] || {}, d = u.definitions || [], one = { name: n, defined: d.slice(0, 5).map(function (x) { return { file: x.file, line: x.line, kind: x.kind, sig: x.sig || "" }; }), uses: u.total || 0, near: [] };
         if (d.length) { one.defined.forEach(function (x) { file(x.file); }); lines.push(n + " is defined in " + one.defined.map(function (x) { return x.file + ":" + x.line; }).join(", ") + " (" + one.defined[0].sig.trim().slice(0, 140) + "): the failing file does not see it there. Check the import, the include or the scope."); }
         else {
-          one.near = (near.results || []).filter(function (x) { return x.name && apart(n, x.name) <= (n.length > 5 ? 2 : 1); }).map(function (x) { return { name: x.name, file: x.path, line: x.line }; }).filter(function (x, i, l) { return l.findIndex(function (y) { return y.name === x.name; }) === i; }).slice(0, 3);
+          one.near = (u.near || []).slice(0, 3).map(function (x) { return { name: x.name, file: x.file, line: x.line }; });
           one.near.forEach(function (x) { file(x.file); });
           lines.push("Nothing in the project defines " + n + (one.near.length ? "; the nearest name is " + one.near.map(function (x) { return x.name + " (" + x.file + ":" + x.line + ")"; }).join(", ") : "") + ".");
         }
@@ -96,5 +91,5 @@
       return Object.assign({ verdict: n && (n.length || n > 0) ? "found" : "nothing" }, a[0]);
     });
   });
-  W.MeridianLook = { _places: places, _names: names, _apart: apart };
+  W.MeridianLook = { _places: places, _names: names };
 })(typeof window !== "undefined" ? window : globalThis);

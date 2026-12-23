@@ -28,5 +28,6 @@ New, in this station:
 - `fromRun` draws one run from the work-steps sheet. A step with no start is not drawn. A step that has not ended is running only when the caller passes the time now. This station does not read the clock. `fromWork` draws lines already written, in that order, and adds no times.
 - Chat and Aurora open that run when the whole question is a diagram, or what is running. A question that names another station is not that. A class, an ERD, a data flow or a lifecycle with no lines in hand is an empty sheet: nothing was invented.
 - The Fixer and the Lab do not grow a second analyser. Their steps are already on the shared sheet, and that sheet's Diagram button draws them. Media's Diagram button draws the work lines it already shows. The Coder's Classes button reads class lines from the map it already built.
+- `fromEdges` draws a project folder's own links as the project reader found them (`build.look`, op `edges`): folders first, files when there are only a few folders or one is asked about. A full line is an import; a dashed one is a name used from the other file. What was left out is said.
 
 On the phone, artifacts of a run are not stored here. Nothing is written under `~/.meridian`.
