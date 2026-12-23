@@ -63,6 +63,8 @@
         <provider android:authorities="com.meridian.parallel.familyprefs" android:exported="true" android:name="com.meridian.shell.FamilyPrefs" android:readPermission="com.meridian.permission.FAMILY_PREFS" android:writePermission="com.meridian.permission.FAMILY_PREFS"/>
         <activity android:exported="false" android:name="com.meridian.port.PickActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <service android:exported="true" android:name="com.meridian.port.Lease" android:permission="com.meridian.permission.CORE"/>
+        <!-- Repair and Build for another app while Parallel is closed: only Core binds it (front/shell EngineService) -->
+        <service android:exported="true" android:name="com.meridian.shell.EngineService" android:permission="com.meridian.permission.CORE"/>
             <!-- Share out (front/shell ShareOut): the files the owner shares, read-only, only for the app picked -->
         <service android:exported="false" android:name="meridian.lab.vm.VmService" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Runs the virtual machine the owner started in Labs (Android Virtualization Framework)"/>

@@ -1474,7 +1474,9 @@ if __name__ == "__main__":
       job: function (cmd, maxMs, cancelled) {
         var S = W.MeridianSandbox;
         if (!S || typeof S.job !== "function") return Promise.reject(new Error("the Sandbox (Termux jobs) is not in this page"));
-        return S.job(cmd, maxMs, cancelled);
+        /* the page's job channel closes every output with a line "exit N" (phone/termux-jobs MeridianJobs.out); the code is
+           given beside it, and what is read here as JSON must end where the JSON ends */
+        return S.job(cmd, maxMs, cancelled).then(function (r) { return { out: String(r && r.out || "").replace(/\n?exit -?\d+\s*$/, ""), code: r ? r.code : -1 }; });
       },
       /* a model job through Core (meridian-jobs.js, the family's one way); the answer's words without any thinking */
       ask: function (job, body, opts) {
@@ -2266,7 +2268,7 @@ var r = existed.length ? env.change(existed, after) : null;
   /* ---------------------------------------------------------------- the page */
 
   var P = { tab: "project", root: "~/projects/", task: "", mode: "ask", s: null, answer: "" };
-  try { var kept = JSON.parse(localStorage.getItem("m-coder") || "{}"); if (kept.root) P.root = kept.root; if (kept.mode) P.mode = kept.mode; if (kept.tab) P.tab = kept.tab; } catch (e) { }
+  try { var was = JSON.parse(localStorage.getItem("m-coder") || "{}"); if (was.root) P.root = was.root; if (was.mode) P.mode = was.mode; if (was.tab) P.tab = was.tab; } catch (e) { }
   function keep() { try { localStorage.setItem("m-coder", JSON.stringify({ root: P.root, mode: P.mode, tab: P.tab })); } catch (e) { } }
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   var WORD = { idle: "Ready", gathering: "Gathering", reproducing: "Reproducing the problem", planning: "Planning", working: "Working", waiting: "Waiting for you", asking: "A question for you", checking: "Checking", reviewing: "Second model reviewing", done: "Done", failed: "Stopped", stopped: "Stopped" };
@@ -2389,15 +2391,28 @@ var r = existed.length ? env.change(existed, after) : null;
     var want = FREE.hasOwnProperty(i.mode) ? i.mode : "ask"; if (SCRATCH.test(String(i.root || ""))) return want;
     return far ? "ask" : FREE[want] <= FREE[P.mode] ? want : P.mode;
   }
+  /* on a page without a screen (Parallel's engine page, when Parallel is closed) the owner is asked by a notification: the same
+     question, the same Allow. What it asked before is taken back as soon as the Coder no longer waits for it */
+  function askOwner(s, ow) {
+    var last = "";
+    return function () {
+      var st = s().state, p = st.pending, q = p ? { kind: "allow", title: p.title, text: p.preview || "" } : st.question ? { kind: "answer", title: "The Coder asks", text: st.question } : null, k = q ? q.kind + "|" + q.title + "|" + q.text + "|" + st.steps : "";
+      if (k === last) return; last = k;
+      if (!q) { ow.drop(); return; }
+      ow.ask(q, function (a) { if (k !== last) return; if (q.kind === "allow") s().allow(a.yes === true, false); else s().answer(a.text); });
+    };
+  }
   function projectAsk(i, ctx) {
     var scratch = SCRATCH.test(String(i.root || "")), root = String(i.root || "").trim(), task = String(i.task || "").trim();
     if (!root || !task) throw new Error(!root ? "Name the project folder in Termux" : "Say what to do in the project");
     if (!scratch && busy(P.s)) throw new Error("The Coder is working on " + P.s.state.root + " now. Wait for it to end, or stop it on the Coder page");
-    var s = W.MeridianCoder.session({ root: root, task: task, mode: modeFor(i, ctx.far), cards: i.keep === false ? false : undefined, onChange: scratch ? undefined : paint });
-    if (!scratch) { P.s = s; P.root = root; P.task = task; P.tab = "project"; paint(); }
+    var mode = modeFor(i, ctx.far), ow = MeridianPage.need("owner.ask");
+    if (ow && !scratch && !ow.can()) throw new Error("The Coder asks you before every change, and Parallel may not show notifications. Open Parallel, or allow its notifications, then ask again");
+    var s = W.MeridianCoder.session({ root: root, task: task, mode: mode, cards: i.keep === false ? false : undefined, onChange: scratch ? undefined : ow ? askOwner(function () { return s; }, ow) : paint });
+    if (!scratch) { P.s = s; P.root = root; P.task = task; P.tab = "project"; if (!ow) paint(); }
     if (ctx.signal) ctx.signal.addEventListener("abort", function () { s.stop(); });
     return s.start().then(function (st) {
-      if (!scratch) paint();
+      if (!scratch) { if (ow) ow.drop(); else paint(); }
       if (st.status === "failed" && !st.turns.length && !st.steps) throw new Error(st.note);
       var judged = st.lastCheck && !st.dirty ? st.lastCheck.ok : st.repro && st.repro.state === "passes" ? true : st.repro && st.repro.state === "fails" ? false : null;
       var own = !(st.judgeTouched && st.judgeTouched.length), pass = st.status === "done" && judged === true && own;

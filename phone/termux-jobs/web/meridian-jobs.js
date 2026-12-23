@@ -24,6 +24,9 @@
      cancel(id)
      ANSWER, cap(n)                   the ceiling on a model's answer: 65536 tokens. cap(n) asks for n, at most that;
                                       no n means the ceiling (the model stops when its answer is done, nothing is padded)
+     prep(script), out(record)        what every Termux script gets before it starts, and a finished record as the Console's text
+     quiet                            { core, open(script), poll(handle), cancel(handle) }: a job read by polling, only through
+                                      Core (the Sandbox's channel on a page without Parallel's Console: front/parallel engine.html)
      words(text)                      a model answer's words: the OpenAI message's content, without a <think> part
 
    A job that Core refuses ("unknown job", "the online models are switched off", "no model for this job") resolves with
@@ -130,6 +133,36 @@
     try { var j = JSON.parse(t), m = (((j.choices || [])[0] || {}).message) || {}; t = String(m.content != null ? m.content : j.content != null ? j.content : t); } catch (e) { }
     return t.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^[\s\S]*<\/think>/, "").trim();
   }
+  /* What every script gets before it starts:
+     - no terminal: nobody can answer a prompt there, so a command that asks a question reads "end of input" and moves on
+       instead of waiting forever;
+     - termux-setup-storage asks to rebuild ~/storage when it already exists; that question is skipped when storage is linked. */
+  function prep(cmd) {
+    cmd = String(cmd).replace(/(^|[\n;&|]\s*)termux-setup-storage\b/g, function (a, pre) { return pre + '{ [ -d "$HOME/storage/shared" ] && echo "Shared storage is already linked." || termux-setup-storage; }'; });
+    return "exec </dev/null\n" + cmd;
+  }
+  function out(r) {
+    var t = String(r.text || "");
+    if (r.err) t += (t ? "\n" : "") + r.err;
+    if (!/\nexit \d+\s*$/.test(t)) t += "\nexit " + (r.state === "done" && r.code >= 0 ? r.code : r.state === "cancelled" ? 130 : 1);
+    return t;
+  }
+  var quiet = {
+    core: available,
+    open: function (cmd, meta, opt) {
+      if (!available()) return "missing";
+      var id = "q-" + Date.now().toString(36) + "-" + (++seq).toString(36), req = { script: prep(cmd), stream: true };
+      if (opt && opt.jobKind) req.jobKind = String(opt.jobKind);
+      try { if (String(work().start("termux", id, JSON.stringify(req))) !== "ok") return "Meridian Core did not take the command."; } catch (e) { return "Meridian Core did not take the command."; }
+      return { id: id };
+    },
+    poll: function (h) {
+      var r = record(app(), h.id);
+      if (!r || r.state === "running") return JSON.stringify({ done: false, out: r ? String(r.text || "") : "" });
+      return JSON.stringify({ done: true, out: out(r), code: r.code });
+    },
+    cancel: function (h) { try { if (h && h.id) work().cancel(h.id); } catch (e) { } }
+  };
   function cancel(id) { try { if (live[id]) work().cancel(id); } catch (e) { } }
 
   /* run.job: another engine's way to a job (its steps are the asker's business, so the sheet is left out). An asker that
@@ -140,6 +173,6 @@
     return run(String(q.kind || ""), q.req || {}, { timeoutMs: Math.max(1, ctx.left() - 0.3) * 1000, prefix: ctx.from, steps: false, onStart: function (x) { id = x; } });
   });
 
-  W.MeridianJobs = { available: available, app: app, http: http, run: run, wait: wait, model: model, cancel: cancel, ANSWER: ANSWER, cap: cap, words: words };
+  W.MeridianJobs = { available: available, app: app, http: http, run: run, wait: wait, model: model, cancel: cancel, ANSWER: ANSWER, cap: cap, words: words, prep: prep, out: out, quiet: quiet };
   if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianJobs;
 })(typeof window !== "undefined" ? window : globalThis);

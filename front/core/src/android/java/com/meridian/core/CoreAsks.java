@@ -33,6 +33,7 @@ final class CoreAsks {
         d.local("knowledge.keep", (in, who, stopped) -> keep(app, in, who));
         d.local("knowledge.outcome", (in, who, stopped) -> outcome(app, in, who));
         d.local("repair.diagnose", (in, who, stopped) -> FixerEngine.diagnose(in));
+        d.host(new com.meridian.core.work.EngineHost(app));   /* an app that is closed: its engines start without its screen */
         AskLine.DESK = d;
     }
 

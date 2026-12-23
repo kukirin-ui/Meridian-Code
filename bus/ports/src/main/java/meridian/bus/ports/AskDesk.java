@@ -20,8 +20,8 @@ import meridian.kernel.json.Json;
  *   1. the sender must be a family app Android named (no name, no answer); the ask must be one of conf/ports.json "asks"
  *   2. Core answers it itself when a part of Core registered for it (local) and can do it with this input
  *   3. else the app that has the engine gets it on cmd.ask.APP, if its page takes it within TAKE_MS: that is the only
- *      test of "is it running" that cannot be wrong. Not taken: the ask is withdrawn and the reply says what to open.
- *      Core never starts an app for an ask
+ *      test of "is it running" that cannot be wrong. Not taken: Core has that app start its engine page, which has no
+ *      screen (Host), and hands the ask over anew. Only when that cannot be done the reply says what to open
  *   4. a stop and the time limit reach that app (ask-stop); an answer counts only from the app that got the ask
  * The texts are bounded (MAX_CHARS) and masked by the family's one masker both ways: the asking page set its own secrets
  * aside before (meridian-bus.js), this is the second lock. At most AT_ONCE asks wait here; one more is told so.
@@ -30,6 +30,8 @@ import meridian.kernel.json.Json;
 public final class AskDesk {
     public static final int MAX_CHARS = 200_000, AT_ONCE = 4;
     public static final long TAKE_MS = 5_000, LOOK_MS = 200, MAX_S = 6 * 3600;
+    /** how often an ask is handed over anew while the engine page starts: a page drops an ask older than 15 s (meridian-bus.js) */
+    public static final int STARTS = 5;
 
     /** the ask ports */
     public interface Line {
@@ -44,6 +46,17 @@ public final class AskDesk {
         /** waits until something may have changed, at most ms */
         void pause(long ms) throws InterruptedException;
     }
+    /** starts and ends the engine page of an app that is closed (front/shell EngineService): the engines without the screen */
+    public interface Host {
+        /** is a page that open() started already there: true, and this ask counts as one that needs it, as after open() */
+        boolean join(String app);
+        /** has app's engine page started: null when it is starting or runs, else why it cannot, in words for the owner */
+        String open(String app);
+        /** did the page that open() started end by itself (the app stopped, or Android took its memory) */
+        boolean lost(String app);
+        /** no ask needs the page any more: it may end (each open() that gave null and each join() that gave true is followed by one done()) */
+        void done(String app);
+    }
     /** a part of Core that answers an ask by itself: the engine's output, or null when it cannot do it with this input (the
      *  app that has the engine gets it then) */
     public interface Local { Map<String, Object> answer(Map<String, Object> input, String app, BooleanSupplier stopped) throws Exception; }
@@ -51,6 +64,7 @@ public final class AskDesk {
     private final Line line; private final LongSupplier now; private final UnaryOperator<String> mask;
     private final Map<String, String> holders = new HashMap<>();
     private final Map<String, Local> locals = new ConcurrentHashMap<>();
+    private volatile Host host;
     private final Semaphore room = new Semaphore(AT_ONCE);
     /** the asks that are out: our id -> the app that has it; and the answers that came for them */
     private final Map<String, String> out = new ConcurrentHashMap<>();
@@ -65,6 +79,8 @@ public final class AskDesk {
         if (!holders.containsKey(ask)) throw new IllegalArgumentException(ask + " is not in conf/ports.json asks");
         locals.put(ask, l);
     }
+
+    public void host(Host h) { host = h; }
 
     /** the reply to one ask, as JSON; never throws. app: the sender as Android named it, null when it did not */
     public String answer(String app, String body, BooleanSupplier stopped) {
@@ -103,23 +119,28 @@ public final class AskDesk {
         String body = Json.json(q);
         if (body.length() > MAX_CHARS) return reply(run, "refused", null, tooLarge("The question", body.length()));
         out.put(id, holder);
+        Host h = host; boolean opened = h != null && h.join(holder);   /* another ask had it started: it stays until this one is done too */
         try {
             /* one ask at a time waits to be taken: the page reads its port as a whole, and Android limits one answer to about 1 MB */
             synchronized (holder.intern()) {
-                String no = line.send(holder, message(PortRules.ASK, id, body));
-                if (no != null) return reply(run, "failed", null, "Core could not hand the question to " + name(holder) + ": " + no);
-                long until = Math.min(end, now.getAsLong() + TAKE_MS);
-                while (line.waiting(holder, id)) {
-                    boolean st = stopped.getAsBoolean();
-                    if (!st && now.getAsLong() < until) { line.pause(LOOK_MS); continue; }
-                    if (!line.withdraw(holder, id)) break;   /* taken in this very moment: it runs, so it is waited for (or stopped below) */
-                    return st ? stop(run) : reply(run, "refused", null, name(holder) + " does this, and it is not open. Open " + name(holder) + ", then ask again.");
+                for (int n = 0; ; n++) {
+                    String no = line.send(holder, message(PortRules.ASK, id, body));
+                    if (no != null) return reply(run, "failed", null, "Core could not hand the question to " + name(holder) + ": " + no);
+                    int t = taken(holder, id, Math.min(end, now.getAsLong() + TAKE_MS), stopped);
+                    if (t == TAKEN) break;
+                    if (t == STOPPED) return stop(run);
+                    if (!opened) {
+                        String cannot = h == null ? "" : h.open(holder); opened = cannot == null;
+                        if (!opened) return reply(run, "refused", null, name(holder) + " does this, and it is not open. " + (cannot.isEmpty() ? "" : cannot + " ") + "Open " + name(holder) + ", then ask again.");
+                    }
+                    if (n == STARTS || h.lost(holder) || now.getAsLong() >= end) return reply(run, "refused", null, name(holder) + " does this, and its engines did not start in the background. Open " + name(holder) + ", then ask again.");
                 }
             }
             while (true) {
                 collect();
                 String got = came.remove(id);
                 if (got != null) return told(run, holder, got);
+                if (opened && h.lost(holder)) return reply(run, "failed", null, name(holder) + " stopped while it worked on this. Nothing more comes from it: ask again.");
                 boolean st = stopped.getAsBoolean();
                 if (st || now.getAsLong() >= end) {
                     line.send(holder, message(PortRules.ASK_STOP, id, null));
@@ -129,7 +150,18 @@ public final class AskDesk {
             }
         } catch (InterruptedException e) {   /* Core itself stops waiting (its page closed): the other app stops too */
             line.send(holder, message(PortRules.ASK_STOP, id, null)); throw e;
-        } finally { out.remove(id); came.remove(id); }
+        } finally { out.remove(id); came.remove(id); if (opened) h.done(holder); }
+    }
+    private static final int TAKEN = 0, STOPPED = 1, LEFT = 2;
+    /** waits until the page takes the ask, or withdraws it: LEFT when nobody took it in time */
+    private int taken(String holder, String id, long until, BooleanSupplier stopped) throws InterruptedException {
+        while (line.waiting(holder, id)) {
+            boolean st = stopped.getAsBoolean();
+            if (!st && now.getAsLong() < until) { line.pause(LOOK_MS); continue; }
+            if (line.withdraw(holder, id)) return st ? STOPPED : LEFT;
+            break;   /* taken in this very moment: it runs, so it is waited for (or stopped by the caller) */
+        }
+        return TAKEN;
     }
 
     /** every answer on Core's port, to the ask it belongs to; one nobody waits for, or from another app, is dropped */

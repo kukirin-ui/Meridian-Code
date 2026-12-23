@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     public Opener opener;
     public RunNotice notice;
     ShellApp app;
+    boolean front;   /* on the screen now */
     ConnectivityManager.NetworkCallback net;
 
     static ShellApp findApp() {
@@ -98,6 +99,7 @@ public class MainActivity extends Activity {
         com.meridian.port.Port.attach(web);
         CoreAsync.attach(web);
         AssetOrigin.load(this, web);
+        EngineService.screen(this, web);
         setContentView(web);
         web.requestFocus();
         window();
@@ -148,6 +150,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        front = true;
         if (web != null) web.onResume();
         if (family != null) family.pull();
         window();
@@ -156,13 +159,15 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        front = false;
         if (notice != null) notice.shown(false);
         if (app != null) app.pause(this, web);
-        if (!com.meridian.port.Lease.held() && web != null) web.onPause();
+        if (!com.meridian.port.Lease.held() && !EngineService.needed() && web != null) web.onPause();
         super.onPause();
     }
 
     @Override protected void onDestroy() {
+        EngineService.screenClosed(this);
         if (page != null) page.close();
         if (family != null) family.close();
         if (notice != null) notice.close();

@@ -50,11 +50,11 @@ function bridges() {
 function stationOf(rel) { return rel.split("/").slice(0, 2).join("/"); }
 
 /* the scripts of one app's document, in the order the page runs them */
-function units(app) {
+function units(app, page) {
   const dir = path.join(ROOT, "front", app, "web");
   const assets = JSON.parse(fs.readFileSync(path.join(dir, "assets.json"), "utf8"));
   const www = assets.www || {}, inc = assets.include || {};
-  const html = fs.readFileSync(path.join(dir, "index.html"), "utf8");
+  const html = fs.readFileSync(path.join(dir, page || "index.html"), "utf8");
   const out = [], missing = [];
   const rx = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
   let m, n = 0;
@@ -77,7 +77,7 @@ function units(app) {
     });
     /* blank lines in front, so a line number in the block is the line in index.html */
     const before = html.slice(0, m.index + m[0].indexOf(">") + 1).split("\n").length - 1;
-    if (rest.trim()) out.push({ name: "index.html#" + (++n), file: "front/" + app + "/web/index.html", station: "front/" + app, text: "\n".repeat(before) + rest });
+    if (rest.trim()) out.push({ name: (page || "index.html") + "#" + (++n), file: "front/" + app + "/web/" + (page || "index.html"), station: "front/" + app, text: "\n".repeat(before) + rest });
   }
   return { units: out, missing };
 }
@@ -183,9 +183,12 @@ function analyse(u) {
 function graph(only) {
   const natives = bridges();
   const apps = {};
-  for (const app of APPS) {
+  /* an app's other pages (assets.json "pages": Parallel's engine.html) are documents of their own: "parallel/engine.html" */
+  const docs = [];
+  for (const app of APPS) { docs.push([app, app, null]); for (const p of JSON.parse(fs.readFileSync(path.join(ROOT, "front", app, "web", "assets.json"), "utf8")).pages || []) docs.push([app + "/" + p, app, p]); }
+  for (const [name, app, page] of docs) {
     if (only && app !== only) continue;
-    const { units: us, missing } = units(app);
+    const { units: us, missing } = units(app, page);
     const owner = new Map(), twice = [];
     const parsed = us.map(u => Object.assign(u, analyse(u)));
     /* a native bridge (addJavascriptInterface) is the app's Java, never a page's: a script that keeps it under its name
@@ -215,7 +218,7 @@ function graph(only) {
       }
     }
     const host = new Set(); parsed.filter(u => !u.error && (u.name.startsWith("index.html#") || HOST_FILES.has(u.file))).forEach(u => u.defines.forEach(n => host.add(n)));
-    apps[app] = { host: [...host].sort(), hostFiles: [...HOST_FILES], scripts: parsed.map(u => ({ name: u.name, file: u.file, station: u.station, error: u.error || null, defines: u.error ? [] : [...u.defines].sort(), sets: u.error ? [] : [...u.weak].filter(n => !u.defines.has(n)).sort(), implicit: u.error ? [] : [...u.implicit].filter(n => !u.defines.has(n)).sort() })),
+    apps[name] = { host: [...host].sort(), hostFiles: [...HOST_FILES], scripts: parsed.map(u => ({ name: u.name, file: u.file, station: u.station, error: u.error || null, defines: u.error ? [] : [...u.defines].sort(), sets: u.error ? [] : [...u.weak].filter(n => !u.defines.has(n)).sort(), implicit: u.error ? [] : [...u.implicit].filter(n => !u.defines.has(n)).sort() })),
                   missing, twice, edges, unresolved };
   }
   return apps;

@@ -9,7 +9,7 @@
   "nullcloud": "com.meridian.nullcloud"
  },
  "asks": {
-  "_doc": "Which asks of the engines (kernel/page ASKS) may come from an app that lacks the engine, and which app has it (core: Core answers by itself). Core carries them (bus/ports AskDesk): it answers what it can, else hands the ask to that app if it is running. Only an ask listed here leaves an app.",
+  "_doc": "Which asks of the engines (kernel/page ASKS) may come from an app that lacks the engine, and which app has it (core: Core answers by itself). Core carries them (bus/ports AskDesk): it answers what it can, else hands the ask to that app; when it is closed, Core has it start its engine page, which has no screen (front/shell EngineService). Only an ask listed here leaves an app.",
   "knowledge.find": "core",
   "knowledge.keep": "core",
   "knowledge.outcome": "core",

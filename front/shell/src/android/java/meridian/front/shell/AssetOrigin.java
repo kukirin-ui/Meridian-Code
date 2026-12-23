@@ -76,6 +76,16 @@ public final class AssetOrigin {
         running.start();
     }
 
+    /** Shows another of the app's own pages, without a screen (com.meridian.shell.EngineService): only on the asset origin, so only
+     *  once what the app stored under file:// has moved there. False: not yet, the app has to be opened once. */
+    public static boolean loadEngines(Context c, WebView w, String page) {
+        if (move == null) move = new OriginMove(new MoveDir(new File(c.getApplicationContext().getFilesDir(), "origin-move")));
+        if (running != null || move.step() != OriginMove.Step.DONE) return false;
+        WebSettings s = w.getSettings(); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setAllowFileAccess(false);
+        w.loadUrl(AppAssets.BASE + page);
+        return true;
+    }
+
     private static void open(WebView w) {
         Links.moved(true);
         w.getSettings().setAllowFileAccess(false);

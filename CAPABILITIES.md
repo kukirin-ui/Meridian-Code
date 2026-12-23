@@ -21,7 +21,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 - **Phone to phone**: Two Cores can pair over the local network, and a model job this phone cannot answer can run on the other one (both opt-in). (`peer/mesh`)
 - **Native confirmations**: A tap opens a 10-minute window for its scope only (ports, elevation, setup, Termux jobs, file writes); the same request is asked once and the window can be revoked. (`front/shell`)
 - **Parallel run grant**: When you start the Auto feed without Core, one native question grants its fixed Sandbox job shapes for up to 10 hours or until Stop. (`front/shell`, `fixer/sandbox`)
-- **An engine answers from another app**: A question for an engine an app does not have goes through Core: Core answers it (knowledge, the reading of a program's error) or hands it to Parallel when Parallel is open (repair, the Coder, Code on request, the Forge), and says what to open when it is not. No app is started for it, Stop and the time limit reach the other app, and secrets stay in the app that asks. (`bus/ports`, `kernel/page`, `core/work`, `core/fixer`)
+- **An engine answers from another app**: A question for an engine an app does not have goes through Core: Core answers it (knowledge, the reading of a program's error) or hands it to Parallel (repair, the Coder, Code on request, the Forge). When Parallel is closed, Core starts its engines without its screen; the Coder then asks for each change by a notification with Allow and Don't allow. Stop and the time limit reach the other app, and secrets stay in the app that asks. (`bus/ports`, `kernel/page`, `core/work`, `core/fixer`)
 
 ## Mind and knowledge
 

@@ -4959,12 +4959,6 @@ function pjCore() { return !PJ.noCore && bond === "termux" && !!(window.Meridian
 function pjRec(id) { try { const e = MeridianBus.read("tlm.work.parallel", id); return e ? e.data : null; } catch (e) { return null; } }   /* the tlm.work.parallel port */
 let pjWorkSub = false;
 function pjPend(list) { if (list) { try { localStorage.setItem(PJ_PENDING, JSON.stringify(list)); } catch (e) {} return list; } try { return JSON.parse(localStorage.getItem(PJ_PENDING) || "[]"); } catch (e) { return []; } }
-function pjOut(r) {
-  let out = String(r.text || "");
-  if (r.err) out += (out ? "\n" : "") + r.err;
-  if (!/\nexit \d+\s*$/.test(out)) out += "\nexit " + (r.state === "done" && r.code >= 0 ? r.code : r.state === "cancelled" ? 130 : 1);
-  return out;
-}
 /* The job's own code is the result. Termux uses -1 when it has no code. A missing line is not exit 0. */
 function jobExitCode(st, out) {
   if (st && st.code != null && st.code !== "" && Number.isFinite(Number(st.code))) {
@@ -4976,19 +4970,11 @@ function jobExitCode(st, out) {
   const n = Number(m[1]);
   return n < 0 ? 1 : n;
 }
-/* What every job gets before it starts:
-   - no terminal: this console cannot answer a prompt, so a command that asks a question reads "end of input" and moves on
-     instead of waiting forever;
-   - termux-setup-storage asks to rebuild ~/storage when it already exists; that question is skipped when storage is linked. */
-function jobPrep(cmd) {
-  cmd = String(cmd).replace(/(^|[\n;&|]\s*)termux-setup-storage\b/g, function (a, pre) { return pre + '{ [ -d "$HOME/storage/shared" ] && echo "Shared storage is already linked." || termux-setup-storage; }'; });
-  return "exec </dev/null\n" + cmd;
-}
 /* Start a job. meta (title, cmd, ses) marks a console command; without it the job is a quiet background read.
    Returns the handle, or a reason: "busy" (the one runner is taken), "full" (PAR_MAX commands run), "missing", or a sentence. */
 function jobOpen(cmd, meta, opt) {
   opt = opt || {};
-  cmd = jobPrep(cmd);
+  cmd = MeridianJobs.prep(cmd);
   const kind = meta ? "console" : "quiet";
   if (!pjCore()) {
     const held = JOBS.filter(function (j) { return j.phone; });
@@ -5042,7 +5028,7 @@ function jobPoll(h) {
     if (d === "ok") { h.phone = true; h.id = ""; return JSON.stringify({ done: false, out: "" }); }
   }
   jobDrop(h);
-  return JSON.stringify({ done: true, out: pjOut(r), code: r.code });
+  return JSON.stringify({ done: true, out: MeridianJobs.out(r), code: r.code });
 }
 /* Stop: this session's own job (or the given one). Never another session's job. */
 function jobCancel(h) {
@@ -5061,7 +5047,7 @@ function pjSweep() {
     pjPend(pjPend().filter(function (x) { return x.id !== p.id; }));
     if (!r) return;
     const ix = p.ses ? sessions.findIndex(function (x, i) { return sessionLabel(i) === p.ses; }) : -1;
-    pushBlock(ix >= 0 ? sessions[ix] : blocks, { title: p.title || "Console", cmd: p.cmd || "", out: cleanOut(clipOut(pjOut(r))) });
+    pushBlock(ix >= 0 ? sessions[ix] : blocks, { title: p.title || "Console", cmd: p.cmd || "", out: cleanOut(clipOut(MeridianJobs.out(r))) });
     saveSessions(); render();
     toast("A command finished while Parallel was closed. Its output is in the console.");
   });

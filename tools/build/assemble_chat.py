@@ -50,8 +50,10 @@ def watch(html):
     return html
 
 def check_scripts(html):
-    loaded = [s for s in SCRIPT_SRC.findall(html) if not re.match(r"^[a-z]+:", s)]
-    bad = ["index.html loads %s, which is not in the app" % s for s in loaded if not os.path.isfile(os.path.join(out, s))]
+    loaded, bad = [], []
+    for page_name, text in [("index.html", html)] + sorted(PAGES.items()):
+        here = [s for s in SCRIPT_SRC.findall(text) if not re.match(r"^[a-z]+:", s)]; loaded += here
+        bad += ["%s loads %s, which is not in the app" % (page_name, s) for s in here if not os.path.isfile(os.path.join(out, s))]
     for name in sorted(f for f in os.listdir(out) if f.endswith(".js")):
         if name in loaded: continue
         loader = LAZY.get(name)
@@ -83,6 +85,10 @@ def csp(html):
         "object-src 'none'", "base-uri 'none'", "frame-src 'none'"])
     return re.sub(r"<head>", '<head>\n<meta http-equiv="Content-Security-Policy" content="%s" />' % rules, html, count=1)
 
+# the app's other pages (assets.json "pages"; Parallel's engine.html, its engines without a screen): their scripts are accounted
+# for like index.html's, and they get the same Content-Security-Policy
+PAGES = {n: open(os.path.join(out, n), encoding="utf-8").read() for n in assets.get("pages") or []}
+for n, text in PAGES.items(): open(os.path.join(out, n), "w", encoding="utf-8").write(csp(text))
 page = os.path.join(out, "index.html")
 html = watch(INCLUDE.sub(include, open(page, encoding="utf-8").read()))
 bad = check_scripts(html)

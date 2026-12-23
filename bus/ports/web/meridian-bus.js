@@ -274,9 +274,12 @@
     if (n && !held) { hold(); held = W.MeridianClock.every(45, hold, { name: "bus.reach-lease", hidden: true }); }
     else if (!n && held) { held.stop(); held = null; }
   }
+  var aside = false;   /* the app's screen is open now and takes what comes; this page only finishes what it has (front/parallel engine.html) */
   function take() {
     B.inbox(PORT).forEach(function (env) {
       var m = env && env.data; if (!m) return;
+      var mine = m.kind === "ask-stop" ? !!running[m.id] : !aside;
+      if (!mine && Date.now() - Number(env.at) <= FRESH_MS) return;   /* the app's other page may have it; what nobody took is cleared later */
       B.take(PORT, env.key);
       if (env.from !== "core") return;
       if (m.kind === "ask-stop") { if (running[m.id]) E.stop(running[m.id]); return; }
@@ -288,5 +291,5 @@
     });
   }
   if (ME && ME !== "core") { B.subscribe(PORT, take); setTimeout(take, 0); }
-  W.MeridianReach = { asks: function () { return Object.keys(ASKS); }, _take: take };
+  W.MeridianReach = { asks: function () { return Object.keys(ASKS); }, _take: take, aside: function (on) { aside = !!on; if (!aside) take(); }, working: function () { return Object.keys(running).length; } };
 })();

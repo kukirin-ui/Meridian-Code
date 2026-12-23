@@ -17,6 +17,7 @@ public class AskDeskTest {
     static class Ports4 implements AskDesk.Line {
         long t = 1_000_000; final Map<String, List<String>> box = new LinkedHashMap<>(); final List<Map<String, Object>> back = new ArrayList<>(); final List<String> sent = new ArrayList<>();
         java.util.function.Consumer<Map<String, Object>> page;   /* an open app's page: gets each message once; null: closed */
+        java.util.function.Supplier<java.util.function.Consumer<Map<String, Object>>> start;   /* an engine page that starts: null until it runs */
         public String send(String app, String json) {
             String no = PortRules.check("send", "cmd.ask." + app, "core", json); if (no != null) return no;
             sent.add(app + " " + json);
@@ -28,6 +29,7 @@ public class AskDeskTest {
         public List<Map<String, Object>> answers() { List<Map<String, Object>> l = new ArrayList<>(back); back.clear(); return l; }
         public void pause(long ms) {
             t += ms;
+            java.util.function.Consumer<Map<String, Object>> page = start != null ? start.get() : this.page;
             if (page != null) for (List<String> l : box.values()) { List<String> all = new ArrayList<>(l); l.clear(); for (String s : all) page.accept(m(s)); }
         }
         void answer(Object id, String from, String body) { Map<String, Object> a = new LinkedHashMap<>(); a.put("id", id); a.put("from", from); a.put("body", body); back.add(a); }
@@ -51,7 +53,35 @@ public class AskDeskTest {
         long t0 = line.t; Map<String, Object> r = ask("chat", String.format(FIX, "x"));
         assertEquals("refused", r.get("state")); assertTrue(String.valueOf(r.get("why")).contains("Open Parallel, then ask again"));
         assertTrue(line.t - t0 <= AskDesk.TAKE_MS + AskDesk.LOOK_MS); assertTrue(line.box.get("parallel").isEmpty());
-        assertFalse("no app is started for an ask", line.sent.get(0).contains("wake"));
+    }
+    /** the app that is closed: its engine page starts after some looks, takes what then waits, and may end */
+    class Closed implements AskDesk.Host {
+        String cannot; int opens, dones; long readyAt = Long.MAX_VALUE; long needs = 7_000; boolean gone; java.util.function.Consumer<Map<String, Object>> engine;
+        public String open(String app) { assertEquals("parallel", app); if (cannot != null) return cannot; opens++; long at = line.t + needs; readyAt = at;
+            line.start = () -> line.t >= readyAt ? engine : null; return null; }
+        boolean there; int joins; public boolean join(String app) { if (there) joins++; return there; }
+        public boolean lost(String app) { return gone; }
+        public void done(String app) { dones++; line.start = null; line.page = null; }
+    }
+    @Test public void aClosedAppsEnginesStartWithoutItsScreen() {
+        Closed c = new Closed(); c.engine = m -> { if ("ask".equals(m.get("kind"))) line.answer(m.get("id"), "parallel", "{\"state\":\"done\",\"output\":{\"verdict\":\"pass\"}}"); }; desk.host(c);
+        Map<String, Object> r = ask("chat", String.format(FIX, "x"));
+        assertEquals("done", r.get("state")); assertEquals("pass", r.get("verdict")); assertEquals(1, c.opens); assertEquals("the page may end once it answered", 1, c.dones);
+        assertTrue("handed over anew while it started, so the page never gets an old ask", line.sent.size() >= 3); assertTrue(line.box.get("parallel").isEmpty());
+    }
+    @Test public void aSecondAskHoldsThePageTheFirstOneStarted() {
+        Closed c = new Closed(); c.there = true; desk.host(c); line.page = m -> line.answer(m.get("id"), "parallel", "{\"state\":\"done\",\"output\":{\"verdict\":\"pass\"}}");
+        assertEquals("done", ask("chat", String.format(FIX, "x")).get("state")); assertEquals(1, c.joins); assertEquals(0, c.opens); assertEquals("held until it is done too", 1, c.dones);
+    }
+    @Test public void enginesThatDoNotStartOrStopAreSaid() {
+        Closed c = new Closed(); c.needs = 10_000_000; desk.host(c); c.engine = m -> { };
+        Map<String, Object> r = ask("chat", String.format(FIX, "x"));
+        assertEquals("refused", r.get("state")); assertTrue(String.valueOf(r.get("why")).contains("did not start")); assertEquals(1, c.dones); assertTrue(line.box.get("parallel").isEmpty());
+        c.needs = 0; c.engine = m -> c.gone = true; long t0 = line.t;   /* it takes the ask and then its process ends */
+        r = ask("chat", String.format(FIX, "x"));
+        assertEquals("failed", r.get("state")); assertTrue(String.valueOf(r.get("why")).contains("stopped while it worked")); assertTrue("not waited for to the end of the time", line.t - t0 < 20_000); assertEquals(2, c.dones);
+        c.gone = false; c.cannot = "Its storage is still moving."; r = ask("chat", String.format(FIX, "x"));
+        assertEquals("refused", r.get("state")); assertTrue(String.valueOf(r.get("why")).contains("Its storage is still moving. Open Parallel, then ask again.")); assertEquals("nothing opened, nothing to end", 2, c.dones);
     }
     @Test public void aStopAndTheTimeLimitReachTheOtherApp() {
         AtomicBoolean stop = new AtomicBoolean(); List<Object> kinds = new ArrayList<>();

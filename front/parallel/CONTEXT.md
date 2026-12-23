@@ -26,3 +26,12 @@ Meridian Parallel is the Android workbench app. Its page composes the Console, F
 ## Android Lab Self-Check QA hook
 
 - `parallel-qa.js` registers `labs.selfcheck`, invoking `MeridianAndroidLab.selfCheck()` and returning its deterministic structured verdict on `evr.qa` for Core's `SelfTest` `Labs` part.
+
+## The engines without the screen
+
+`web/engine.html` is Parallel's second page: the Fixer, Code on request, the Forge and the Coder, the same files as
+index.html in the same order, and nothing that draws or starts by itself. Core has it started when another app asks for
+one of these and Parallel is closed (front/shell `EngineService`, core/work `EngineHost`, bus/ports `AskDesk`).
+`web/meridian-engine-host.js` gives it the two things the screen gives index.html: the Sandbox's job channel (Core's, phone/termux-jobs
+`MeridianJobs.quiet`) and the owner's word on a change (`owner.ask`, a notification). An engine file added to index.html
+that these need goes into engine.html too: `test/enginepagetest.js` runs a repair and a project through the page itself.

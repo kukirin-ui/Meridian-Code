@@ -122,7 +122,7 @@
     },
     {
      "name": "An engine answers from another app",
-     "what": "A question for an engine an app does not have goes through Core: Core answers it (knowledge, the reading of a program's error) or hands it to Parallel when Parallel is open (repair, the Coder, Code on request, the Forge), and says what to open when it is not. No app is started for it, Stop and the time limit reach the other app, and secrets stay in the app that asks.",
+     "what": "A question for an engine an app does not have goes through Core: Core answers it (knowledge, the reading of a program's error) or hands it to Parallel (repair, the Coder, Code on request, the Forge). When Parallel is closed, Core starts its engines without its screen; the Coder then asks for each change by a notification with Allow and Don't allow. Stop and the time limit reach the other app, and secrets stay in the app that asks.",
      "stations": [
       "bus/ports",
       "kernel/page",

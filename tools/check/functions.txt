@@ -119,6 +119,9 @@ bridge Deck.vpnActive
 bridge Deck.webGet
 bridge Deck.webGetAsync
 bridge Deck.writeFile
+bridge EngineService.ask
+bridge EngineService.can
+bridge EngineService.drop
 bridge FamilyOpen.installed
 bridge FamilyOpen.open
 bridge FamilyPrefs.get
@@ -1832,6 +1835,8 @@ page chat MeridianJobs.cancel
 page chat MeridianJobs.cap
 page chat MeridianJobs.http
 page chat MeridianJobs.model
+page chat MeridianJobs.out
+page chat MeridianJobs.prep
 page chat MeridianJobs.run
 page chat MeridianJobs.wait
 page chat MeridianJobs.words
@@ -2094,7 +2099,9 @@ page chat MeridianQA.names
 page chat MeridianQA.run
 page chat MeridianQA.scan
 page chat MeridianReach._take
+page chat MeridianReach.aside
 page chat MeridianReach.asks
+page chat MeridianReach.working
 page chat MeridianRender.checkAgainst
 page chat MeridianRender.openFile
 page chat MeridianRender.render
@@ -2438,6 +2445,8 @@ page core MeridianJobs.cancel
 page core MeridianJobs.cap
 page core MeridianJobs.http
 page core MeridianJobs.model
+page core MeridianJobs.out
+page core MeridianJobs.prep
 page core MeridianJobs.run
 page core MeridianJobs.wait
 page core MeridianJobs.words
@@ -2498,7 +2507,9 @@ page core MeridianPulse.radarSeen
 page core MeridianPulse.radarState
 page core MeridianPulse.snapshot
 page core MeridianReach._take
+page core MeridianReach.aside
 page core MeridianReach.asks
+page core MeridianReach.working
 page core MeridianRender.checkAgainst
 page core MeridianRender.openFile
 page core MeridianRender.render
@@ -2781,6 +2792,8 @@ page gaming MeridianJobs.cancel
 page gaming MeridianJobs.cap
 page gaming MeridianJobs.http
 page gaming MeridianJobs.model
+page gaming MeridianJobs.out
+page gaming MeridianJobs.prep
 page gaming MeridianJobs.run
 page gaming MeridianJobs.wait
 page gaming MeridianJobs.words
@@ -2877,7 +2890,9 @@ page gaming MeridianQA.names
 page gaming MeridianQA.run
 page gaming MeridianQA.scan
 page gaming MeridianReach._take
+page gaming MeridianReach.aside
 page gaming MeridianReach.asks
+page gaming MeridianReach.working
 page gaming MeridianRender.checkAgainst
 page gaming MeridianRender.openFile
 page gaming MeridianRender.render
@@ -3231,6 +3246,8 @@ page nullcloud MeridianJobs.cancel
 page nullcloud MeridianJobs.cap
 page nullcloud MeridianJobs.http
 page nullcloud MeridianJobs.model
+page nullcloud MeridianJobs.out
+page nullcloud MeridianJobs.prep
 page nullcloud MeridianJobs.run
 page nullcloud MeridianJobs.wait
 page nullcloud MeridianJobs.words
@@ -3385,7 +3402,9 @@ page nullcloud MeridianQA.names
 page nullcloud MeridianQA.run
 page nullcloud MeridianQA.scan
 page nullcloud MeridianReach._take
+page nullcloud MeridianReach.aside
 page nullcloud MeridianReach.asks
+page nullcloud MeridianReach.working
 page nullcloud MeridianRender.checkAgainst
 page nullcloud MeridianRender.openFile
 page nullcloud MeridianRender.render
@@ -3956,6 +3975,8 @@ page parallel MeridianJobs.cancel
 page parallel MeridianJobs.cap
 page parallel MeridianJobs.http
 page parallel MeridianJobs.model
+page parallel MeridianJobs.out
+page parallel MeridianJobs.prep
 page parallel MeridianJobs.run
 page parallel MeridianJobs.wait
 page parallel MeridianJobs.words
@@ -4200,7 +4221,9 @@ page parallel MeridianQA.names
 page parallel MeridianQA.run
 page parallel MeridianQA.scan
 page parallel MeridianReach._take
+page parallel MeridianReach.aside
 page parallel MeridianReach.asks
+page parallel MeridianReach.working
 page parallel MeridianRecipes.classify
 page parallel MeridianRecipes.compile
 page parallel MeridianRecipes.describe

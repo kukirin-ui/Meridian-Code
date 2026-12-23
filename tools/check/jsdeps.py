@@ -136,7 +136,7 @@ def collect(g):
     # the host contract: a name every app's own index.html defines (MERIDIAN_APP ...) or its host runtime file (the family
     # shell's mfConfirm, in jsgraph's HOST_FILES, which every page includes in its own inline block). A
     # station's page may rely on it like on a browser built-in: whichever app loads the page provides it.
-    hosts = [set(d.get("host", [])) for app, d in g.items() if app != "core"]
+    hosts = [set(d.get("host", [])) for app, d in g.items() if app != "core" and "/" not in app]
     contract = set.intersection(*hosts) if hosts else set()
     _need_hard.clear(); _need_soft.clear()
     edges = []

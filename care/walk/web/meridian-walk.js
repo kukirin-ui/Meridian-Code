@@ -89,7 +89,7 @@
   }
   /* the names Java gives a page (addJavascriptInterface); a new one is refused whole until it is named in READS. The page's own
      modules carry Meridian names too and are left as they are (walktest.js compares this list with the Java) */
-  var BRIDGES = Object.keys(READS).concat(["MeridianCore", "MeridianImport", "MeridianWeb", "MeridianRunNotice"]);
+  var BRIDGES = Object.keys(READS).concat(["MeridianCore", "MeridianImport", "MeridianWeb", "MeridianRunNotice", "MeridianEngineHost"]);
   var open = [];
   BRIDGES.forEach(function (n) {
     var o; try { o = W[n]; } catch (e) { return; }

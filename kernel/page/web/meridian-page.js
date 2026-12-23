@@ -78,6 +78,7 @@
     "parallel.setMore": ["front/parallel", "set Parallel's open tab: setMore(name)"],
     "repair": ["fixer/template-repair", "repair (was the global MeridianRepair)"],
     "repro": ["fixer/repro", "reproduction (was the global MeridianRepro)"],
+    "owner.ask": ["front/parallel", "asks the owner one question by a notification, on a page that has no screen (engine.html): { can(), ask({ kind: allow | answer, title, text }, cb), drop() }"],
     "repro.train": ["fixer/repro", "reproduction training (was the global MeridianReproTrain)"],
     "rescue.teacherItems": ["agent/rescue", "the teacher's items (was the global teacherItems)"],
     "residency.alone": ["engine/residency-manager", "free the other ports before a test (was the global fwAlone)"],
