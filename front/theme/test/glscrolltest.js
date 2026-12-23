@@ -1,4 +1,4 @@
-/* The living background holds its last frame while the page scrolls (CLAUDE2-TASKS-7 step 3): a full-screen shader every
+/* The living background holds its last frame while the page scrolls: a full-screen shader every
    frame next to a scrolling page made Parallel stutter. It moves again 600 ms after the last scroll, keeps its time (no
    jump), and a scroll draws no extra frame. mfx-gl.js runs here with a stand-in WebGL2 that accepts every call, a stand-in
    clock and stand-in animation frames.   node tools/check/test_stations.js front/theme */

@@ -1,6 +1,6 @@
 # Repository audit — integration-audited (MASTER.md workstreams A–L)
 
-**Branch:** `integration-audited`. **Base:** `30631f7`, recorded in `docs/BASELINE.md`. Each section says what is done, what was found, and what is still open. Nothing here claims behaviour on a phone: that is tested only on the phone.
+**Branch:** `integration-audited`. **Base:** `30631f7`, recorded in `docs/history/BASELINE.md`. Each section says what is done, what was found, and what is still open. Nothing here claims behaviour on a phone: that is tested only on the phone.
 
 ## Where the evidence lives
 
@@ -12,7 +12,7 @@
 | `tools/check/layers.json`: who may depend on whom | by hand, each exception with a reason | `tools/check/check.py --check` |
 | `docs/OWNERSHIP.md`: one owner per capability | by hand | the tests it names |
 | `docs/DUPLICATES.md`: overlaps, decisions, next steps | by hand | the tests it names |
-| `docs/BASELINE.md`: the starting point | by hand | — |
+| `docs/history/BASELINE.md`: the starting point | by hand | — |
 
 ## What the repository checks on every push
 

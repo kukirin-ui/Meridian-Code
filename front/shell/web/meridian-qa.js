@@ -1,4 +1,4 @@
-/* MeridianQA: Self-Test's page hook (CLAUDE2-TASKS-8, docs/history/reviews/SELFTEST-RECON.md outcome B, built for both outcomes).
+/* MeridianQA: Self-Test's page hook (docs/history/reviews/SELFTEST-RECON.md outcome B, built for both outcomes).
    Core asks a page to run one of the page's own fixed checks: a message of kind "qa" on cmd.<app> with id, check and arg.
    - Only Core may send it: Core's PortRules refuses kind qa from any other app, and this page drops an entry whose writer
      (the app Core saw calling) is not Core.

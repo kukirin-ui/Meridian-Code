@@ -1,4 +1,4 @@
-/* Aurora's chips, seen (CLAUDE2-TASKS-4 steps 3 and 4), in Parallel's real page through her test hook (_chips, _tap):
+/* Aurora's chips, seen (steps 3 and 4), in Parallel's real page through her test hook (_chips, _tap):
    the verb chips under her greeting however she was opened, a verb chip then a text going where the chip says, and the
    "That was for…" chip: once under her answer when the door kept a request for Chat by a guess, never after a rule
    (small talk), listing the engines without Chat, and a pick learned and sent.   node voice/aurora/test/chiptest.js */

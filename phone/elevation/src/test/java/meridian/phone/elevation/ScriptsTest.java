@@ -186,7 +186,7 @@ public class ScriptsTest {
         }
     }
 
-    /* GROK-TASKS-8: extra injection and system-package cases for qa.* */
+    /* extra injection and system-package cases for qa.* */
     @Test public void selfTestRejectsUnicodeLookalikesAndLongValues() {
         for (String bad : new String[] { "１", "\u2212", "\u2018hi\u2019", "a\u0000b", new String(new char[300]).replace('\0', 'x') })
             assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("qa.text", new String[] { bad }));

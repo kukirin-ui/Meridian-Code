@@ -1,4 +1,4 @@
-/* Parallel's Self-Test checks (front/parallel parallel-qa.js, CLAUDE2-TASKS-8) on the assembled page: the real painter and
+/* Parallel's Self-Test checks (front/parallel parallel-qa.js) on the assembled page: the real painter and
    picture check; stand-ins for what needs Termux or a model (template repair, the Coder, the Labs engine, the VM bridge),
    so what each check concludes from their answers, and what it puts back, is tested here.
    node tools/check/test_stations.js front/parallel */

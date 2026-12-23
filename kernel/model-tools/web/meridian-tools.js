@@ -70,7 +70,8 @@
   var RUN = {
     python: { main: "main.py", cmd: "python3 main.py" }, bash: { main: "main.sh", cmd: "bash main.sh" }, javascript: { main: "main.js", cmd: "node main.js" },
     c: { main: "main.c", build: "cc -std=c11 -O1 -Wall -o main_bin main.c -lm", cmd: "./main_bin" }, cpp: { main: "main.cpp", build: "c++ -std=c++17 -O1 -Wall -o main_bin main.cpp", cmd: "./main_bin" },
-    rust: { main: "main.rs", build: "rustc -O -o main_bin main.rs", cmd: "./main_bin" }, go: { main: "main.go", cmd: "go run main.go" }, lua: { main: "main.lua", cmd: "$(command -v lua5.4 || command -v lua) main.lua" }, ruby: { main: "main.rb", cmd: "ruby main.rb" }
+    rust: { main: "main.rs", build: "rustc -O -o main_bin main.rs", cmd: "./main_bin" }, go: { main: "main.go", cmd: "go run main.go" }, lua: { main: "main.lua", cmd: "$(command -v lua5.4 || command -v lua) main.lua" }, ruby: { main: "main.rb", cmd: "ruby main.rb" },
+    java: { main: "Main.java", build: "javac Main.java", cmd: "java Main" }, typescript: { main: "main.ts", cmd: "node main.ts" }
   };
   var LIST = [
     fn("run_command", "Run a shell command on the phone in Termux, as the owner. Its output comes back in the next message. Deleting, flashing, rebooting or pushing waits for the owner's tap.",

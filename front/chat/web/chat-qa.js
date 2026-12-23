@@ -1,4 +1,4 @@
-/* Chat's Self-Test checks (CLAUDE2-TASKS-8), through MeridianQA (front/shell meridian-qa.js). They ask the local model
+/* Chat's Self-Test checks, through MeridianQA (front/shell meridian-qa.js). They ask the local model
    through Chat's own local path (coreAnswerOnce to 8080, Core picks and wakes the server), never an online seat, and they
    write nothing into the owner's chats.
    - chat.ask   ARG is "question|answer pattern" (the first | splits them; the pattern may hold more): the answer must match.

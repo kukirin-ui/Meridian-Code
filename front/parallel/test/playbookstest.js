@@ -137,7 +137,7 @@ function load(core, sandbox) {
   ok(/kind === "playbook-check"/.test(par) && /function playbookCheck\(runNow\)/.test(par) && /P\.lab\(!!runNow\)/.test(par), "Parallel takes {kind: playbook-check} from cmd.parallel and runs it in the Playbook Lab (3.0.16)");
   ok(/kind === "playbook-lab"/.test(par), "{kind: playbook-lab} opens the Lab without running");
   /* Core's playbook card (the old apps/core/web/hub-playbooks.js) is not on Core's new page yet: it comes back with Core's
-     page in the look work (docs/REPOSITORY_AUDIT.md, not done). Its checks return with it. */
+     page in the look work (docs/history/REPOSITORY_AUDIT.md, not done). Its checks return with it. */
 
   console.log(bad ? bad + " failed" : "all ok");
   process.exit(bad ? 1 : 0);

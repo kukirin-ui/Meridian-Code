@@ -178,7 +178,7 @@ ok(anim.frames.length === 24 && /Cut to 24 frames so it fits in memory/.test(ani
   let bad = 0; for (let y = 0; y < 48; y++) for (let x = 0; x < 64; x++) { const o = (y * 64 + x) * 4, c = noise.at(x, y); if (c[0] !== raw[o] || c[1] !== raw[o + 1] || c[2] !== raw[o + 2]) bad++; }
   ok(bad === 0, "every pixel of a noisy photograph comes back", String(bad));
 }
-/* the picture checked against the task's own words, no model (GROK-TASKS-7 step 3, 484e76d7) */
+/* the picture checked against the task's own words, no model (484e76d7) */
 const scene = { w: 96, h: 96, ops: [{ op: "disc", x: 48, y: 48, r: 20, fill: [220, 60, 50] }] };
 const good = R.checkAgainst("a red circle", scene, { hz: 0, frames: ["x"] });
 ok(good.ok, "red circle matches");

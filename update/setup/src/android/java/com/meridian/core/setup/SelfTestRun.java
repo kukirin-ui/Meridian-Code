@@ -34,7 +34,7 @@ import meridian.update.setup.SetupRecord;
 /**
  * Self-Test on the phone (docs/history/reviews/SELFTEST-RECON.md): SelfTest's whole-family scenario, Quick or Full, with the phone as
  * its Device.
- * - Core's own checks (CLAUDE2-TASKS-8) answer from Core's Java: its services, the Governor, the model ports (started and
+ * - Core's own checks answer from Core's Java: its services, the Governor, the model ports (started and
  *   stopped only through Core's wake job and engine/stop-port), the embedding port, a test card in Core's data, setup's
  *   inventory in Termux.
  * - It taps and reads through Core's helper, Core-only qa.* entries and app.launch (phone/elevation), as Core.

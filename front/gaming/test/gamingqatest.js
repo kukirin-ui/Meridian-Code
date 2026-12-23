@@ -1,4 +1,4 @@
-/* Gaming's Self-Test check (front/gaming gaming-qa.js, CLAUDE2-TASKS-8): two readings Core makes one after the other must
+/* Gaming's Self-Test check (front/gaming gaming-qa.js): two readings Core makes one after the other must
    differ; stand-in readings.   node tools/check/test_stations.js front/gaming */
 "use strict";
 const K = require("../../../tools/check/testkit.js");

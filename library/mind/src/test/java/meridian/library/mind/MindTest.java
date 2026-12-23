@@ -158,4 +158,13 @@ public final class MindTest {
         Map<String, Object> t = mind.trusts();
         assertEquals(2L, ((Number) t.get("UNVERIFIED")).longValue());
     }
+
+    /** what a model thinks of a record is no evidence: only what ran on this phone lifts it to what was seen */
+    @Test public void anotherAppsWordWithoutEvidenceNeverMakesARecordObserved() {
+        for (meridian.kernel.trust.Trust t : new meridian.kernel.trust.Trust[] { meridian.kernel.trust.Trust.INFERRED, meridian.kernel.trust.Trust.SOURCE })
+            org.junit.Assert.assertEquals(t, Mind.afterOutcome(t, 1.0, false, "", true));
+        org.junit.Assert.assertEquals(meridian.kernel.trust.Trust.INFERRED, Mind.afterOutcome(meridian.kernel.trust.Trust.UNVERIFIED, 0.9, false, "", true));
+        org.junit.Assert.assertEquals(meridian.kernel.trust.Trust.OBSERVED, Mind.afterOutcome(meridian.kernel.trust.Trust.SOURCE, 0.8, true, "", true));
+        org.junit.Assert.assertEquals("the Sandbox alone never verifies", meridian.kernel.trust.Trust.OBSERVED, Mind.afterOutcome(meridian.kernel.trust.Trust.SOURCE, 1.0, true, "sandbox", true));
+    }
 }

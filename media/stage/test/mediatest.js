@@ -160,7 +160,14 @@ function solveTests() {
     });
   });
   }).then(function (r) {
-    ok(!ran && /no wall/.test(r.steps[3].note), "code that asks the network is not run");
+    ok(!ran && /host or network access/.test(r.steps[3].note), "code that asks the network is not run");
+    /* words put together at run time get past the list, so what runs is tried here for real: Node's barrier and the page's wall.js */
+    const cp = require("child_process"), os = require("os"), D = fs.mkdtempSync(path.join(os.tmpdir(), "wall-")), WALL = eval(/var WALL = ([\s\S]*?), WALLED/.exec(src)[1]), CMD = /WALLED = "([^"]+)"/.exec(src)[1];
+    const SLY = 'const p = []["const" + "ructor"]["const" + "ructor"]("return pro" + "cess")(), g = (n) => p.getBuiltinModule(n), t = (n, f) => { try { f(); console.log(n + " OPEN"); } catch (e) { console.log(n + " " + e.code); } };'
+      + 't("file", () => g("f" + "s").readFileSync("/etc/hostname")); t("command", () => g("child" + "_pro" + "cess").execSync("id")); t("net", () => g("n" + "et").connect(9, "127.0.0.1")); t("dns", () => g("d" + "ns").lookup("example.com", () => { })); t("worker", () => new (g("worker" + "_threads").Worker)("1", { eval: true }));';
+    fs.writeFileSync(path.join(D, "wall.js"), WALL); fs.writeFileSync(path.join(D, "main.js"), SLY); const sly = cp.spawnSync("sh", ["-c", CMD], { cwd: D, encoding: "utf8" }).stdout;
+    ok(!/OPEN/.test(sly) && (sly.match(/ERR_ACCESS_DENIED/g) || []).length === 5, "code that gets past the list still opens no file, command, connection, name or worker", sly);
+    fs.writeFileSync(path.join(D, "main.js"), "console.log([1, 2, 3].map((x) => x * 2).join())"); ok(cp.spawnSync("sh", ["-c", CMD], { cwd: D, encoding: "utf8" }).stdout === "2,4,6\n", "and code that only computes runs as before"); fs.rmSync(D, { recursive: true, force: true });
     ran = false;
     return M.solve("image", "clean up first", {
       tree: function () { return []; },

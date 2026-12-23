@@ -193,12 +193,13 @@ public final class Mind {
     /**
      * What one outcome does to a record's trust (the old CardRules.afterOutcome). scope "sandbox" (Parallel's Sandbox) or
      * "measured" (one bench on the phone): a success with evidence makes it OBSERVED at most, never VERIFIED; VERIFIED
-     * comes from a success in real use.
+     * comes from a success in real use. Another app that says it went well, without saying what showed it, is no more than
+     * an opinion (a model may have formed it): it never lifts a record to what was seen on the phone.
      */
     public static Trust afterOutcome(Trust was, double reward, boolean evidence, String scope, boolean otherApp) {
         if (evidence && reward >= 0.999) return "sandbox".equals(scope) || "measured".equals(scope) ? was.after("measured") : was.after("verify-pass");
         if (evidence && reward <= 0.001) return was.after("verify-fail");
-        if (reward >= 0.5 && otherApp) return was.after("confirm");
+        if (reward >= 0.5 && otherApp) return evidence || was == Trust.UNVERIFIED ? was.after("confirm") : was;
         return was;
     }
 

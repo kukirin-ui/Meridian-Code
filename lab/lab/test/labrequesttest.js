@@ -1,4 +1,4 @@
-/* Labs takes a typed request (CLAUDE2-TASKS-4 step 1), in Parallel's real page: MeridianLabs.prefill keeps it, Labs shows
+/* Labs takes a typed request, in Parallel's real page: MeridianLabs.prefill keeps it, Labs shows
    it at the top in its own box (escaped), opens the tab its words fit (Material, Build, Test, or the tab the owner had)
    and runs nothing; routeTask fills Labs in and says so only when it did.   node lab/lab/test/labrequesttest.js */
 "use strict";

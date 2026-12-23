@@ -1,4 +1,4 @@
-/* NullCloud's Self-Test check (CLAUDE2-TASKS-8), through MeridianQA (front/shell meridian-qa.js).
+/* NullCloud's Self-Test check, through MeridianQA (front/shell meridian-qa.js).
    nullcloud.read: a fixed pasted text is summarised by NullCloud's own model path (llmStream: Core's job or NullCloud's own
    server on this phone), and the page makes no web request while it does (window.fetch and XMLHttpRequest are watched for
    any address that is not this phone's). Nothing is saved to NullCloud's library. */

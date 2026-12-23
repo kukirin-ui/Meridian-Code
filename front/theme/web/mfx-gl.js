@@ -396,7 +396,7 @@ MeridianPage.provide("theme.gl", function () { return window.MfxGL; });
     else if (!want && run) { run = false; if (raf) cancelAnimationFrame(raf); raf = 0; }
     if (!want && !D.hidden && api.shown && !scrolling()) { tx = ty = tz = 0; frame(0); }   /* a scroll keeps the frame on screen as it is */
   }
-  /* CLAUDE2-TASKS-7: while you scroll, the background holds its last frame and the phone's GPU and main thread are the
+  /* while you scroll, the background holds its last frame and the phone's GPU and main thread are the
      page's alone; it moves again 600 ms after the last scroll. A full-screen shader every frame next to a long page
      being scrolled is what made Parallel stutter (each frame's WebGL copy ran on the page's own thread). The picture
      stays on screen: only its motion waits. */

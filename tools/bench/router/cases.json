@@ -1,5 +1,5 @@
 {
-  "_doc": "The router's held-out set (CLAUDE2-TASKS-2 step 2): 120 requests the router's EXAMPLES do not contain, 15 per route, English and Croatian as typed on a phone. route is the right answer; also, when present, is the second acceptable route of an ambiguous request. Scored by tools/bench/router/score.js.",
+  "_doc": "The router's held-out set: 120 requests the router's EXAMPLES do not contain, 15 per route, English and Croatian as typed on a phone. route is the right answer; also, when present, is the second acceptable route of an ambiguous request. Scored by tools/bench/router/score.js.",
   "routes": [
     "codegen",
     "forge",

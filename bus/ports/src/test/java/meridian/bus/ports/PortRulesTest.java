@@ -173,7 +173,7 @@ public class PortRulesTest {
         assertTrue(PortRules.check("pub", "tlm.phone", "core", v.replace("\"swapFree\":7000000", "\"swapFree\":\"lots\"")).contains("swapFree"));
     }
 
-    /* Self-Test's page hook (CLAUDE2-TASKS-8): kind qa reaches a page only from Core; anyone may answer on evr.qa */
+    /* Self-Test's page hook: kind qa reaches a page only from Core; anyone may answer on evr.qa */
     @Test public void onlyCoreAsksAPageToRunASelfTestCheck() {
         String qa = "{\"kind\":\"qa\",\"id\":\"st-1\",\"check\":\"ping\",\"arg\":\"\"}";
         for (String app : new String[] { "core" }) for (String to : new String[] { "cmd.chat", "cmd.parallel", "cmd.gaming", "cmd.nullcloud" })

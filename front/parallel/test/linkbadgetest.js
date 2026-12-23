@@ -1,4 +1,4 @@
-/* The header's link badge names what is linked (CLAUDE2-TASKS-7 step 2): Termux (Parallel's own link to Termux, bond) and
+/* The header's link badge names what is linked: Termux (Parallel's own link to Termux, bond) and
    Core (MeridianWork.available()), each with its state, from the family's one function (MeridianFamilyUi.linkWords, mshell). It never says "Connected" for
    everything, and the console's notice names the third link, Termux's history, not "Termux is not linked to Parallel".
    node tools/check/test_stations.js front/parallel */

@@ -1,4 +1,4 @@
-/* Every app's header names what is linked, never one "Connected" for everything (CLAUDE2-TASKS-7): Termux and Core, each
+/* Every app's header names what is linked, never one "Connected" for everything: Termux and Core, each
    with its state, from the family's one function (MeridianFamilyUi.linkWords and linkHtml in mshell.js). Chat and
    NullCloud draw it through mshell's header, Parallel with its own words, Gaming with its one link (Core's helper).
    The real mshell runs inside each app's whole page.   node tools/check/test_stations.js front/shell */

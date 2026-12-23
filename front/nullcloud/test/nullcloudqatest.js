@@ -1,4 +1,4 @@
-/* NullCloud's Self-Test check (front/nullcloud nullcloud-qa.js, CLAUDE2-TASKS-8): its own model path with a stand-in answer;
+/* NullCloud's Self-Test check (front/nullcloud nullcloud-qa.js): its own model path with a stand-in answer;
    a web request during the check fails it.   node tools/check/test_stations.js front/nullcloud */
 "use strict";
 const K = require("../../../tools/check/testkit.js");

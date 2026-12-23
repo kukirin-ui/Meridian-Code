@@ -46,7 +46,7 @@
     { id: "read", label: "Read", route: "web", hr: "Pročitaj" }, { id: "compare", label: "Compare", route: "chat", hr: "Usporedi" },
     { id: "ask", label: "Ask", route: "chat", hr: "Pitaj" }
   ];
-  /* the examples (CLAUDE2-TASKS-2 step 1): every route 25 English and 15 Croatian sentences as people type them on a phone,
+  /* the examples: every route 25 English and 15 Croatian sentences as people type them on a phone,
      then 8 near-misses that belong to it but read like another route, so the nearest neighbour learns meaning, not
      words; none is in or near tools/bench/router/cases.json, the held-out set that measures them */
   var EXAMPLES = {

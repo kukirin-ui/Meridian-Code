@@ -210,7 +210,7 @@ Generated station list: [docs/INVENTORY.md](docs/INVENTORY.md). Ownership rules:
 
 **Where the project stands (history & state for developers and agents):**
 - Tagged release history: [CHANGELOG.md](CHANGELOG.md)
-- Repository status snapshot: [docs/REPOSITORY_STATUS.md](docs/REPOSITORY_STATUS.md)
+- Earlier audits, reviews and working notes: [docs/history](docs/history/README.md)
 - Latest audit run and open findings: [docs/history/reviews/PUBLIC-READY.md](docs/history/reviews/PUBLIC-READY.md)
 - Full 165-station inventory & capability map: [docs/INVENTORY.md](docs/INVENTORY.md), [CAPABILITIES.md](CAPABILITIES.md), [COMMANDS.md](COMMANDS.md)
 

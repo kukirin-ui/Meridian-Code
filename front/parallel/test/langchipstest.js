@@ -1,5 +1,5 @@
 /* The language chips (the Generator's, Code on request's, the Auto feed's own languages) take the family's tab look,
-   .mf-tabs from front/theme meridian-nav.css, from one langChip function (CLAUDE2-TASKS-7): no pills. A language not
+   .mf-tabs from front/theme meridian-nav.css, from one langChip function: no pills. A language not
    installed in Termux keeps its dashed edge and its Install button; while the installed list is read they are dimmed.
    The real page draws them.   node tools/check/test_stations.js front/parallel */
 "use strict";

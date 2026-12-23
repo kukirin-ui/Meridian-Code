@@ -80,7 +80,7 @@ const mkPage = (appName) => {
   p.run("KEEP_CALLS = []; MODEL_OUT = []; NEXT_FIX = function () { return { verdict: 'pass', files: [{ path: 'main.js', text: " + JSON.stringify(JS_FIXED) + " }], by: 'template', trail: [{ step: 1 }] }; };");
   r = await p.solve("image", "js repaired", "CODE:\n" + JS_BAD + "\nDRAW:\nNONE");
   let fc = p.J("FIX_CALLS");
-  ok(fc.length === 1 && fc[0].lang === "javascript" && fc[0].run && fc[0].run.cmd === "node main.js" && fc[0].editable[0] === "main.js", "JS asks repair.fix with main.js editable and node main.js", fc);
+  ok(fc.length === 1 && fc[0].lang === "javascript" && fc[0].run && /^node --permission -r \.\/wall\.js main\.js$/.test(fc[0].run.cmd) && fc[0].files.some((f) => f.path === "wall.js") && fc[0].editable.join() === "main.js", "JS asks repair.fix behind Node's barrier, with only main.js editable", fc);
   ok(r.code === JS_FIXED && /after the repair/.test(r.note), "repaired code is returned and noted", r.code);
   ok(p.J("MODEL_OUT").length === 1 && p.J("MODEL_OUT")[0].pass === false, "repaired answer is judged as needing repair", p.J("MODEL_OUT"));
 

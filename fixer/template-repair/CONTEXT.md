@@ -11,6 +11,7 @@ apps/parallel/web/meridian-repair.js (repair, budgetFor, errorFrom, reach, progr
 ## The numbers
 
 - progress: more expected lines in order, a build error gone, or the same failure later in the same file; never a crash that only became a wrong output
+- languages: Python, JavaScript, TypeScript, Bash, C, C++, Go, Rust, Lua, Ruby and Java each have a real repair in repairtriestest.js (a language that is not on the machine is named there); Kotlin has the patterns but no such proof yet
 - lineSim = 0.9 x (exact words + 0.5 x number nearness) / words
 - budget: cpp, rust, go 8/14/24/40 by size (5000/2500/1000 lines); c, typescript 20/30/40; else 40
 

@@ -40,7 +40,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   "use strict";
 
   var BUDGET = 40, BEAM = 2, DEPTH = 3, MAX_CANDS = 400;
-  var FAM = { python: "py", ruby: "rb", lua: "lua", bash: "sh", c: "brace", cpp: "brace", javascript: "brace", typescript: "brace", go: "brace", rust: "brace" };
+  var FAM = { python: "py", ruby: "rb", lua: "lua", bash: "sh", c: "brace", cpp: "brace", javascript: "brace", typescript: "brace", go: "brace", rust: "brace", java: "brace", kotlin: "brace" };
   var KEYWORDS = toSet("if else elif elsif elseif for while do done fi then end return break continue def class function func fn let const var local " +
     "int long char void double float unsigned signed static struct enum typedef include import from as in is not and or true false True False None nil null " +
     "undefined new delete this self super sizeof case switch default try catch except finally raise throw with yield pub mut use mod impl match loop " +
@@ -117,7 +117,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     py: /^(\s*)(?:async\s+)?def\s+(\w+)/, rb: /^(\s*)def\s+(?:self\.)?(\w+[?!]?)/,
     lua: /^(\s*)(?:local\s+)?function\s+(?:[\w.:]*[.:])?(\w+)\s*\(|^(\s*)(?:local\s+)?(\w+)\s*=\s*function\b/,
     sh: /^(\s*)(?:function\s+)?([A-Za-z_][\w-]*)\s*\(\s*\)\s*\{?\s*$|^(\s*)function\s+([A-Za-z_][\w-]*)\s*\{?\s*$/,
-    brace: /^(\s*)(?:export\s+)?(?:async\s+)?function\s*\*?\s*(\w+)\s*\(|^(\s*)(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+(\w+)|^(\s*)func\s+(?:\([^)]*\)\s*)?(\w+)\s*[\[(]|^()[A-Za-z_][\w\s\*&:<>,]*?[\s\*&](\w+)\s*\([^;]*\)\s*(?:const\s*)?\{?\s*$|^(\s+)(?:static\s+|async\s+)?(\w+)\s*\([^;]*\)\s*\{\s*$/
+    brace: /^(\s*)(?:export\s+)?(?:async\s+)?function\s*\*?\s*(\w+)\s*\(|^(\s*)(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+(\w+)|^(\s*)func\s+(?:\([^)]*\)\s*)?(\w+)\s*[\[(]|^()[A-Za-z_][\w\s\*&:<>,]*?[\s\*&](\w+)\s*\([^;]*\)\s*(?:const\s*)?\{?\s*$|^(\s+)(?:static\s+|async\s+)?(\w+)\s*\([^;]*\)\s*\{\s*$|^(\s*)(?:(?:public|private|protected|static|final|synchronized|abstract)\s+)+[\w<>\[\],.? ]*?\s(\w+)\s*\(|^(\s*)(?:(?:public|private|internal|protected|override|suspend|inline|open)\s+)*fun\s+(?:<[^>]*>\s*)?(?:[\w.<>?]+\.)?(\w+)\s*\(/
   };
   function functions(F, lang) {
     if (F._fns) return F._fns;
@@ -188,7 +188,8 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     /\b(\w+) is not defined/, /(?<![\w.])\b(?:[\w.]+\.)?(\w+) is not a function/, /(?:^|: )([\w-]+): command not found/m, /undefined: (\w+)/,
     /cannot find (?:function|value|type|macro|struct|trait)(?: `[\w:]*::)? `?(\w+)`/, /no method named `(\w+)`/, /has no attribute '(\w+)'/,
     /undefined (?:local variable or )?method [`'](\w+[?!]?)'/, /\((?:global|field|method|upvalue|local) '(\w+)'\)/, /Cannot find name '(\w+)'/,
-    /unknown type name '(\w+)'/, /no member named '(\w+)'/, /Property '(\w+)' does not exist/, /uninitialized constant (\w+)/, /identifier "(\w+)" is undefined/
+    /unknown type name '(\w+)'/, /no member named '(\w+)'/, /Property '(\w+)' does not exist/, /uninitialized constant (\w+)/, /identifier "(\w+)" is undefined/,
+    /\b([A-Za-z_]\w*): unbound variable/, /cannot find symbol[\s\S]{0,300}?symbol:\s+(?:variable|method|class) (\w+)/, /['‘](\w+)['’] undeclared/, /[Uu]nresolved reference:? '?(\w+)/
   ];
   var BUILTINS = {
     javascript: "toUpperCase toLowerCase slice substring split join reverse replace replaceAll includes indexOf trim padStart padEnd repeat charAt charCodeAt startsWith endsWith map filter reduce forEach push pop shift unshift sort concat toFixed parseInt parseFloat length log".split(" "),
@@ -411,7 +412,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       prog.forEach(function (F) { F.L.forEach(function (t, i) { idsIn(mask(t, ctx.lang)).forEach(function (x) { pool.push(x); }); }); });
       (BUILTINS[ctx.lang] || []).forEach(function (x) { pool.push(x); });   /* 2.6.29: toUppercase -> toUpperCase, revers -> reverse */
       var pick = sugg.filter(function (s) { return s !== bad; }).concat(nearest(bad, pool, 3)).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 4);
-      var re = new RegExp("(^|[^\\w$])" + esc(bad) + "(?![\\w$])", "g");
+      var re = new RegExp("(^|[^\\w" + (ctx.lang === "bash" ? "" : "$") + "])" + esc(bad) + "(?![\\w$])", "g");   /* in a shell the $ before a name is not a part of it */
       pick.forEach(function (good) {
         /* every use of the unknown name, in every file: it names nothing anywhere */
         prog.forEach(function (F) {
@@ -448,6 +449,21 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     });
     return out;
   }
+  /* Java's own classes that a program uses without saying where they are: every one the compiler misses, in one edit */
+  var JAVA_HOME = { "java.util": "List ArrayList LinkedList Map HashMap TreeMap LinkedHashMap Set HashSet TreeSet LinkedHashSet Collection Collections Arrays Deque ArrayDeque Queue PriorityQueue Iterator Scanner Random Optional Objects Comparator StringJoiner UUID Locale",
+    "java.util.function": "Function BiFunction Supplier Consumer Predicate UnaryOperator BinaryOperator", "java.util.stream": "Collectors Stream IntStream", "java.io": "File IOException BufferedReader InputStreamReader InputStream OutputStream PrintWriter FileReader FileWriter",
+    "java.nio.file": "Files Path Paths", "java.math": "BigInteger BigDecimal", "java.time": "LocalDate LocalDateTime Instant Duration", "java.util.concurrent": "ExecutorService Executors ConcurrentHashMap TimeUnit CompletableFuture", "java.util.regex": "Pattern Matcher" };
+  function javaImports(ctx) {
+    if (ctx.lang !== "java") return [];
+    var out = [], re = /([\w\/.-]+\.java):\d+: error: cannot find symbol[\s\S]{0,300}?symbol:\s+(?:class|variable) (\w+)/g, m, by = {};
+    while ((m = re.exec(ctx.text))) Object.keys(JAVA_HOME).forEach(function (p) { if ((" " + JAVA_HOME[p] + " ").indexOf(" " + m[2] + " ") >= 0) { var l = by[m[1]] = by[m[1]] || [], t = "import " + p + "." + m[2] + ";"; if (l.indexOf(t) < 0) l.push(t); } });
+    Object.keys(by).forEach(function (f) {
+      var F = fileOf(ctx.prog, f); if (!F) return;
+      var at = 0; F.L.forEach(function (t, i) { if (/^\s*package\s/.test(t)) at = i + 1; });
+      out.push(cand("missing-import", "added " + by[f].join(" "), F, at + 1, 0, by[f], 0.5));
+    });
+    return out;
+  }
   function importPatterns(ctx) {
     var bad = missingModule(ctx.text); if (!bad) return [];
     var out = [], prog = ctx.prog, base = bad.replace(/^.*\//, ""), pool = (STD[ctx.lang] || "").split(" ");
@@ -477,6 +493,9 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   function syntaxPatterns(ctx) {
     var out = [], lang = ctx.lang, fam = FAM[lang], near = ctx.first;
     function rank(F, i) { return near && near.file === F.path ? Math.abs(near.line - (i + 1)) : 50; }
+    /* javac names the token and the line it is missing from, without a column: "Main.java:3: error: ';' expected" */
+    var je = lang === "java" && /([\w\/.-]+\.java):(\d+): error: '([;)\]}{(])' expected/.exec(ctx.text), JF = je && fileOf(ctx.prog, je[1]), jt = JF ? JF.L[je[2] - 1] : null;
+    if (jt != null) push(cand("syntax", "added '" + je[3] + "' at the end of line " + je[2], JF, Number(je[2]), 1, [jt.trimEnd() + je[3]]), -1);
     /* the compiler named the token and its column (clang, gcc, go, tsc: "file:12:23: error: expected ';'") */
     var ex = /(?<![\w.\/-])([\w.\/-]+):(\d+):(\d+):[^\n]*?\bexpected [`'"]?([;:)\]}])[`'"]?/.exec(ctx.text) || /(?<![\w.\/-])([\w.\/-]+)\((\d+),(\d+)\):[^\n]*?'([;:)\]}])' expected/.exec(ctx.text);
     var EF = ex && fileOf(ctx.prog, ex[1]);
@@ -965,7 +984,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
                 file: function (p) { return byFile[p]; }, top: function (k) { return ranked.filter(function (h) { return h.w > 1; }).slice(0, k); } };
     var tier0 = replayPatterns(ctx, caseLike.cards);
     if (W.MeridianStruct && caseLike.cards) { var pm = proposeMined(caseLike.cards); if (pm) ctx.proposed = pm; }
-    tier0 = tier0.concat(namePatterns(ctx), importPatterns(ctx), textNumberPatterns(ctx));
+    tier0 = tier0.concat(javaImports(ctx), namePatterns(ctx), importPatterns(ctx), textNumberPatterns(ctx));
     if (isSyntax(text) || (error && /build/.test(String(error.phase || "")))) tier0 = tier0.concat(syntaxPatterns(ctx));
     tier0 = tier0.concat(nullPatterns(ctx), typePatterns(ctx), lonePatterns(ctx));
     if (isDiff(error) || /\b(0 rows|empty|EOF|no such file)/i.test(text)) tier0 = tier0.concat(closePatterns(ctx));

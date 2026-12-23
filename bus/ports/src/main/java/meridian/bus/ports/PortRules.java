@@ -82,7 +82,7 @@ public final class PortRules {
         if (json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > max) return "value over " + max + " bytes";
         Object v;
         try { v = parse(json); } catch (IllegalArgumentException e) { return "not JSON: " + e.getMessage(); }
-        /* Self-Test's page hook (CLAUDE2-TASKS-8): only Core may ask a page to run one of its checks; Android names the writer */
+        /* Self-Test's page hook: only Core may ask a page to run one of its checks; Android names the writer */
         if ("cmd".equals(type) && v instanceof Map && QA.equals(((Map<?, ?>) v).get("kind")) && !"core".equals(app)) return "only Core sends " + QA + " to an app";
         if (port.startsWith(ASK_PORT)) {
             Object kind = v instanceof Map ? ((Map<?, ?>) v).get("kind") : null;

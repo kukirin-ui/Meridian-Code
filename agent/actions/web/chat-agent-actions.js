@@ -241,7 +241,7 @@ function runTermux(job, auto) {
   });
 }
 /* the model's own build block only: a fence that opens at the start of a line, outside any other fence and outside a
-   quote; one mentioned in prose, quoted (> ...), or inside another code block is text, not a request (GROK-TASKS-4) */
+   quote; one mentioned in prose, quoted (> ...), or inside another code block is text, not a request */
 function buildJob(reply) {
   const bs = meTopBlocks(reply, "build");
   if (!bs.length || !bs[0].body.trim()) return null;

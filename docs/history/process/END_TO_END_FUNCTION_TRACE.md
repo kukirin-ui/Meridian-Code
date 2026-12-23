@@ -4,7 +4,7 @@
 
 This procedure defines how to investigate, change and verify a Meridian behavior without fixing only the file where a symptom appears. Start from the externally observable behavior, identify its authoritative station, trace every relevant dependency and consumer, repair the owner, and prove that the repaired contract still holds.
 
-This procedure is required by `docs/agents/MASTER.md` and applies to code, configuration, scripts, generated contracts and tests.
+This procedure is required by `docs/history/agents/MASTER.md` and applies to code, configuration, scripts, generated contracts and tests.
 
 ## 1. Establish the baseline
 
@@ -114,7 +114,7 @@ A repair is not complete merely because the local function or one unit test pass
 
 ## 9. Verify in layers and record evidence
 
-Run the repository checks and the narrowest relevant station tests first, then integration and whole-suite checks as feasible. Use the exact commands documented in `docs/agents/MASTER.md` and the relevant station. Do not invent test commands.
+Run the repository checks and the narrowest relevant station tests first, then integration and whole-suite checks as feasible. Use the exact commands documented in `docs/history/agents/MASTER.md` and the relevant station. Do not invent test commands.
 
 For each check record:
 
@@ -149,7 +149,7 @@ Do not describe a trace as complete when dynamic dispatch, runtime-only edges or
 
 ## 11. Git and completion
 
-Follow `docs/GIT_BRANCH_POLICY.md` and `docs/agents/MASTER.md`: one focused task branch, a small PR into `integration-audited`, full-diff review, and verification of the actual merged tree before branch cleanup. Do not accumulate unrelated commits or delete branches as routine cleanup.
+Follow `docs/GIT_BRANCH_POLICY.md` and `docs/history/agents/MASTER.md`: one focused task branch, a small PR into `integration-audited`, full-diff review, and verification of the actual merged tree before branch cleanup. Do not accumulate unrelated commits or delete branches as routine cleanup.
 
 Use exactly one final status:
 

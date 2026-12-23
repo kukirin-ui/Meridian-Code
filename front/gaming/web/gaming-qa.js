@@ -1,4 +1,4 @@
-/* Gaming's Self-Test check (CLAUDE2-TASKS-8), through MeridianQA (front/shell meridian-qa.js).
+/* Gaming's Self-Test check, through MeridianQA (front/shell meridian-qa.js).
    gaming.telemetry: the live readings Gaming's telemetry view shows (MeridianTelemetry, Core's one reader) are live: two
    readings Core makes one after the other differ in time and in at least one value (CPU, temperature, memory). */
 (function (W) {

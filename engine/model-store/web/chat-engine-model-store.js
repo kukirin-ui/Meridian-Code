@@ -21,10 +21,11 @@ function hfCmd(f) {   /* the same download, to run by hand in Termux */
   return "mkdir -p " + sq(hfDir()) + " && cd " + sq(hfDir()) + " && " + hfParts(f.path).map(function (p) { return "curl -L --fail -C - " + hfAuth() + "-o " + sq(p.replace(/^.*\//, "")) + " " + sq(hfUrl(f.repo, p)); }).join(" && ");
 }
 /* the download goes on where it was when its connection breaks (a pause by the Governor, a change of network): 60 tries, 5 s
-   apart; what the server refuses (curl's 22, 416 aside) is not tried again. stay: the job that starts it stays while it
+   apart; what the server refuses (curl's 22, 416 aside) is not tried again. Hugging Face says the file's SHA-256 in its answer
+   (X-Linked-ETag, what huggingface_hub checks too): the finished file is compared with it before it gets its name. stay: the job that starts it stays while it
    runs, so the Governor knows a download runs and can really pause it, with everything under it */
 function hfScript(f, stay) {
-  const lines = hfParts(f.path).map(function (p) { const n = p.replace(/^.*\//, ""); return "n=0; until curl -L --fail -C - " + hfAuth() + "-o " + sq(n + ".part") + " " + sq(hfUrl(f.repo, p)) + "; do c=$?; n=$((n+1)); { [ $c = 22 ] || [ $n -ge 60 ]; } && { echo FAIL " + sq(n) + "; exit 1; }; sleep 5; done; mv " + sq(n + ".part") + " " + sq(n); });
+  const lines = hfParts(f.path).map(function (p) { const n = p.replace(/^.*\//, ""); return "n=0; until curl -L --fail -C - " + hfAuth() + "-o " + sq(n + ".part") + " " + sq(hfUrl(f.repo, p)) + "; do c=$?; n=$((n+1)); { [ $c = 22 ] || [ $n -ge 60 ]; } && { echo FAIL " + sq(n) + "; exit 1; }; sleep 5; done; W=$(curl -sI -m 30 " + hfAuth() + sq(hfUrl(f.repo, p)) + " | tr -d '\\r\"' | sed -n 's/^[Xx]-[Ll]inked-[Ee][Tt]ag: *\\([0-9a-f]\\{64\\}\\)$/\\1/p' | head -n 1); if [ -n \"$W\" ] && [ \"$(sha256sum " + sq(n + ".part") + " | cut -c1-64)\" != \"$W\" ]; then rm -f " + sq(n + ".part") + "; echo FAIL " + sq(n) + " did not match its checksum; exit 1; fi; [ -n \"$W\" ] || echo NOTE " + sq(n) + " came without a checksum; mv " + sq(n + ".part") + " " + sq(n); });
   return "mkdir -p " + sq(hfDir()) + " ~/.meridian\ncat > ~/.meridian/hf-dl.sh <<'MFEOF'\ncd " + sq(hfDir()) + " || exit 1\n" + lines.join("\n") + "\necho DONE\nMFEOF\n"
     + "setsid nohup sh ~/.meridian/hf-dl.sh > ~/.meridian/hf-dl.log 2>&1 &\nP=$!; echo $P > ~/.meridian/hf-dl.pid; echo STARTED" + (stay ? "; while kill -0 $P 2>/dev/null; do sleep 2; done" : "");
 }

@@ -49,7 +49,7 @@ ok(!/navHtml|data-nav-ui|mf-nav/.test(core) && /return h;/.test(core), "Core has
 const chat = read("front/chat/web/chat-front-chat.js");
 ok(/x-pillbox[\s\S]{0,600}id="xplus"[\s\S]{0,300}<div class="x-field"><textarea id="draft"[\s\S]{0,600}id="xwave"[\s\S]{0,400}id="xmic"[\s\S]{0,300}id="stop"[\s\S]{0,300}id="send"/.test(chat), "Chat's pill box: + | field (with the voice wave) | microphone | Stop or Send");
 ok(/id="xtools"/.test(chat), "the project button is still there");
-/* CLAUDE2-TASKS-7: a page's tabs and its stage rows take the bottom menu's look, from one place */
+/* a page's tabs and its stage rows take the bottom menu's look, from one place */
 ok(/html:root \.mf-tabs > :is\(button, \.mf-tab\) \{[^}]*border-radius: var\(--th-r, 8px\)/.test(css) && /\.mf-tabs > button:is\(\.on, \[aria-selected="true"\], \[aria-checked="true"\]\) \{[^}]*rgba\(0, 0, 0, \.45\)/.test(css),
   "a page's tabs are rounded a little like the bottom menu, and the chosen one has its dark ground");
 ok(/html:root \.mf-tabs > \.mf-miss \{[^}]*border-style: dashed/.test(css) && /\.mf-tabs > \.mf-miss > \.mf-inst \{/.test(css) && /:is\(button, \.mf-tab\):is\(\[aria-disabled="true"\], :disabled\) \{ opacity: \.45; \}/.test(css),

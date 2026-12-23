@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* tools/bench/router/score.js: the router's measuring stick (CLAUDE2-TASKS-2 step 2).
+/* tools/bench/router/score.js: the router's measuring stick.
    Loads Parallel's page the way tools/check/testkit.js K.app does, sends each held-out request of cases.json to
    MeridianDoor.pick(text) (voice/aurora/web/meridian-door.js) and prints
 

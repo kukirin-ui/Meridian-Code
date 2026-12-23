@@ -659,7 +659,7 @@
   W.MeridianLabsEngine = {
     html: html, tests: function () { return T.map(function (d) { return { id: d.id, area: d.area, name: d.name, env: d.env, needs: d.needs || "" }; }); },
     discover: function (key) { if (key) S.key = key; return discover().map(function (p) { return p.def.id; }); },
-    /* Self-Test (CLAUDE2-TASKS-8): only the checks any app may read on this phone (env device, needs app; Termux, no
+    /* Self-Test: only the checks any app may read on this phone (env device, needs app; Termux, no
        helper, no dialog), run once; nothing is saved, nothing goes to Core, no report is written */
     phoneCheck: function () {
       var t = targets()[0], ctx = { target: t }, out = [];

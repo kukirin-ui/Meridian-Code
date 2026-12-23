@@ -33,6 +33,20 @@ const BAD = GOOD.replace("(len(xs) - 1)", "(len(xs) + 1)"), WANT = "5.0\n13.0\n"
     P.end();
   }
   if (wired) ok(seen[true].jobs < seen[false].jobs / 3, "a handful of candidates is one job in Termux", seen);
+  /* a misspelt name in every language the tools offer, repaired with that language's own compiler or interpreter; one that is
+     not on this machine is named, so nobody reads its line as proof */
+  const LANG = { python: ["main.py", "total = 6\nprint(totl)\n", "python3 main.py"], javascript: ["main.js", "const total = 6;\nconsole.log(totl);\n", "node main.js"], typescript: ["main.ts", "const total: number = 6;\nconsole.log(totl);\n", "node main.ts"],
+    bash: ["main.sh", "set -u\ntotal=6\necho $totl\n", "bash main.sh"], ruby: ["main.rb", "total = 6\nputs totl\n", "ruby main.rb"], lua: ["main.lua", "local total = 6\nprint(totl + 0)\n", "lua main.lua"], go: ["main.go", "package main\n\nimport \"fmt\"\n\nfunc main() {\n\ttotal := 6\n\tfmt.Println(totl)\n}\n", "go run main.go"],
+    c: ["main.c", "#include <stdio.h>\nint main(void) {\n  int total = 6;\n  printf(\"%d\\n\", totl);\n  return 0;\n}\n", "./app", "cc -o app main.c"], cpp: ["main.cpp", "#include <iostream>\nint main() {\n  int total = 6;\n  std::cout << totl << std::endl;\n}\n", "./app", "c++ -o app main.cpp"],
+    rust: ["main.rs", "fn main() {\n    let total = 6;\n    println!(\"{}\", totl);\n}\n", "./app", "rustc -o app main.rs"], java: ["Main.java", "public class Main {\n  public static void main(String[] a) {\n    int total = 6;\n    System.out.println(totl);\n  }\n}\n", "java Main", "javac Main.java"] };
+  const JAVA = [["a class used without its import", "public class Main {\n  public static void main(String[] a) {\n    List<Integer> xs = new ArrayList<>();\n    xs.add(6);\n    System.out.println(xs.get(0));\n  }\n}\n", /^import java\.util\.List;\nimport java\.util\.ArrayList;/], ["a missing semicolon", "public class Main {\n  public static void main(String[] a) {\n    int n = 6\n    System.out.println(n);\n  }\n}\n", /int n = 6;/],
+    ["one step too far", "public class Main {\n  static int sum(int[] xs) {\n    int s = 0;\n    for (int i = 0; i <= xs.length; i++) s += xs[i];\n    return s;\n  }\n  public static void main(String[] a) {\n    System.out.println(sum(new int[]{1, 2, 3}));\n  }\n}\n", /i < xs\.length/]];
+  const away = []; { const P = page(wired);
+    for (const l in LANG) { const [f, t, cmd, build] = LANG[l], tool = (build || cmd).split(" ")[0]; if (cp.spawnSync("sh", ["-c", "command -v " + tool]).status) { away.push(l); continue; }
+      const r = await P.R.repair({ lang: l, files: [{ path: f, broken: t }], run: { cmd, build: build || "", timeoutS: 60, memMB: 2048 }, expect: "6\n" }, {}); ok(r.ok && /total\b(?! ?[:=]|: number)[\s\S]*$/.test(r.files[0].text) && !/totl/.test(r.files[0].text), l + ": a misspelt name is repaired and proved", r); }
+    if (!away.includes("java")) for (const [n, t, want] of JAVA) { const r = await P.R.repair({ lang: "java", files: [{ path: "Main.java", broken: t }], run: { cmd: "java Main", build: "javac Main.java", timeoutS: 60, memMB: 2048 }, expect: "6\n" }, {}); ok(r.ok && want.test(r.files[0].text), "java: " + n, r); }
+    P.end(); }
+  if (away.length) console.log("     not on this machine, so not proved here: " + away.join(", "));
   console.log("     " + JSON.stringify(seen));
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("FAIL threw " + e.stack); process.exit(1); });

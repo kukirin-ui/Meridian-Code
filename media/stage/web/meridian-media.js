@@ -233,12 +233,19 @@
   /* Model code runs in Termux with no network wall and no filesystem jail, so code that asks for the network or the
      system is refused before it runs: the network (fetch, XMLHttpRequest, WebSocket, EventSource, Node's http, net,
      tls, dns), modules (require, import), the process and its globals, and code built at run time (eval, Function,
-     .constructor). A deny list, not an OS boundary (engineering/intelligence-system-architecture). */
+     .constructor). That list is only the first look: words put together at run time get past it. So what is run, runs behind
+     Node's own barrier (--permission: no files, no commands, no workers) with the network taken away by wall.js before the code
+     starts, for a Node whose barrier leaves it open. No wall stops a flaw in Node itself; the owner's own files are not on it. */
+  var WALL = 'var no=function(){throw Object.assign(new Error("This code may not use the network."),{code:"ERR_ACCESS_DENIED"});};'
+    + 'function shut(o,ks){ks.forEach(function(k){if(typeof o[k]==="function")Object.defineProperty(o,k,{value:no,writable:false,configurable:false});});}'
+    + 'var net=require("net"),dgram=require("dgram"),dns=require("dns");shut(net.Socket.prototype,["connect"]);shut(net.Server.prototype,["listen"]);shut(dgram.Socket.prototype,["bind","connect","send"]);'
+    + '[dns,dns.promises,dns.Resolver.prototype,dns.promises.Resolver.prototype].forEach(function(d){shut(d,Object.getOwnPropertyNames(d).filter(function(k){return /^(lookup|resolve|reverse)/.test(k);}));});'
+    + 'shut(process,["binding","_linkedBinding","dlopen","kill"]);\n', WALLED = "node --permission -r ./wall.js main.js";
   var HOST_ACCESS = /(?:\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\b(?:require|import)\b|\b(?:process|global|globalThis|module|exports|arguments|Buffer|__dirname|__filename)\b|\beval\s*\(|\bFunction\s*\(|\.constructor\b|\[\s*['"]constructor['"]\s*\]|\b(?:http|https|net|tls|dgram|dns|http2|undici|child_process|worker_threads|vm)\s*\.)/;
   function checkTool(code, hooks) {
     var kind = classify(code);
     if (!String(code || "").trim()) return "Nothing to check.";
-    if (HOST_ACCESS.test(code)) return "Not run. It asks for host or network access, and there is no wall.";
+    if (HOST_ACCESS.test(code)) return "Not run. It asks for host or network access.";
     if (hooks && hooks.check) return "The caller is checking the " + (kind || "text") + ".";
     if (kind === "javascript") return "Tool: repair.fix. The Sandbox loads main.js.";
     if (kind === "svg" || kind === "svg-bad") return (W.MeridianEngines && W.MeridianEngines.has("run", "code") ? "Tool: run.code." : "Checked on this page.") + " The checker looks for one svg and no script.";
@@ -295,7 +302,7 @@
   function checkCode(code, hooks, ask) {
     var kind = classify(code);
     if (!String(code || "").trim()) return Promise.resolve({ ran: false, why: "No model code to check." });
-    if (HOST_ACCESS.test(code)) return Promise.resolve({ ran: true, ok: false, kind: "javascript", net: true, why: "It asks for host or network access. There is no wall, so it was not run." });
+    if (HOST_ACCESS.test(code)) return Promise.resolve({ ran: true, ok: false, kind: "javascript", net: true, why: "It asks for host or network access, so it was not run." });
     if (!kind) return Promise.resolve({ ran: false, why: "Not JavaScript or SVG, so it was not checked." });
     if (kind === "svg-bad") return Promise.resolve({ ran: true, ok: false, judged: true, kind: "svg", why: "The SVG has a script or more than one picture." });
     if (hooks && hooks.check) {
@@ -305,7 +312,7 @@
     var E = W.MeridianEngines;
     if (kind === "javascript") {
       if (!E || typeof E.ask !== "function") return Promise.resolve({ ran: false, kind: kind, why: "The repair engine is not on this page, so it was not run." });
-      return E.ask("repair", "fix", { files: [{ path: "main.js", text: code }], run: { cmd: "node main.js" }, lang: "javascript", editable: ["main.js"] }, { from: "media", run: hooks && hooks.run }).then(function (res) {
+      return E.ask("repair", "fix", { files: [{ path: "main.js", text: code }, { path: "wall.js", text: WALL }], run: { cmd: WALLED }, lang: "javascript", editable: ["main.js"] }, { from: "media", run: hooks && hooks.run }).then(function (res) {
         if (!res || res.state === "refused") return { ran: false, kind: kind, why: String((res && res.why) || "The repair engine is not on this page, so it was not run.").slice(0, 160) };
         if (res.state !== "done") return { ran: true, ok: false, judged: false, kind: kind, why: String(res.why || "The repair engine did not answer.").slice(0, 160), code: code, engine: true };
         var o = res.output || {}, ok = res.verdict === "pass";

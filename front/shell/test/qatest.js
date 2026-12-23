@@ -1,4 +1,4 @@
-/* Self-Test's page hook (front/shell meridian-qa.js, CLAUDE2-TASKS-8): Core asks a page to run one of its fixed checks on
+/* Self-Test's page hook (front/shell meridian-qa.js): Core asks a page to run one of its fixed checks on
    cmd.<app> (kind qa); the page answers on evr.qa. A stand-in Core bridge stores the ports; the real page bus (bus/ports
    meridian-bus.js) and the real hook run on it.   node tools/check/test_stations.js front/shell */
 "use strict";

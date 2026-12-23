@@ -1,4 +1,4 @@
-//! Fuzz and speed tests for anti-unification (Tasks 1+2 of GROK-TASKS-2.md).
+//! Fuzz and speed tests for anti-unification (Tasks 1+2 of .md).
 //! 5000 random card sets + speed tests. Tiny PRNG, no extra crates.
 
 use learning::unify::{apply_rules, mine_rules, rule_from, rule_json, toks, Rule};

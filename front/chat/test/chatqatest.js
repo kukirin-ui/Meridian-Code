@@ -1,4 +1,4 @@
-/* Chat's Self-Test checks (front/chat chat-qa.js, CLAUDE2-TASKS-8) on the assembled page: the Library's real search over
+/* Chat's Self-Test checks (front/chat chat-qa.js) on the assembled page: the Library's real search over
    the real built-in cards; Chat's local answer path with a stand-in Core answer.   node tools/check/test_stations.js front/chat */
 "use strict";
 const K = require("../../../tools/check/testkit.js");

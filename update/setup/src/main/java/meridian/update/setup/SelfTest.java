@@ -49,7 +49,7 @@ public final class SelfTest {
         long now();
         void sleep(long ms);
         /**
-         * One of Core's own answers, no screen (CLAUDE2-TASKS-8): key=value lines in out, exit 0 when Core could answer.
+         * One of Core's own answers, no screen: key=value lines in out, exit 0 when Core could answer.
          * - guard: BATTERY (percent, -1 unknown), THERMAL (PowerManager's status, -1 unknown), TEMP (battery degrees C)
          * - services: one line per Core service, "UP name" or "DOWN name"; governor: Governor's state in one line (STATE)
          * - mem: AVAIL_MB, Core's own reading of the phone's free memory
@@ -193,7 +193,7 @@ public final class SelfTest {
     public static final String BROKEN = "NameError: name undefined_total is not defined";
     public static final int[] PORTS = { 8080, 8081, 8082, 8083, 8084, 8085 };
 
-    /* ------------------------------------------------------------------ the whole family (CLAUDE2-TASKS-8) */
+    /* ------------------------------------------------------------------ the whole family */
 
     /** Quick: every area's one most important check (about 5 minutes). Full: every check (about 50 minutes). */
     public enum Size { QUICK, FULL;

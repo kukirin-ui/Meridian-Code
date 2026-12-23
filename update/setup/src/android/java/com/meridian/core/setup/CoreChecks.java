@@ -30,7 +30,7 @@ import meridian.update.setup.Inventory;
 import meridian.update.setup.SelfTest;
 
 /**
- * Self-Test's Core checks on the phone (SelfTest.Device.core, CLAUDE2-TASKS-8): each answer is key=value lines, read from
+ * Self-Test's Core checks on the phone (SelfTest.Device.core): each answer is key=value lines, read from
  * Core's own code, never from the screen.
  * - Model ports start only through Core's wake job (CorePorts.start: residency, Fit, the Governor) and stop only through
  *   engine/stop-port (CorePorts.stop), the same way Core's Models page does it.

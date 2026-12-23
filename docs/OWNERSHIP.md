@@ -17,7 +17,7 @@ From the bottom up. A station may depend on its own layer or a lower one (`tools
 | 3 | `agent` | the chat turn's orchestration |
 | 4 | `front` | the apps' pages and Android shells |
 
-Core (`front/core` `CoreApp`) is the one composition root: the only class that knows every Core part and joins them. No part calls across parts by itself (`docs/BASELINE.md`, `front/core/CONTEXT.md`).
+Core (`front/core` `CoreApp`) is the one composition root: the only class that knows every Core part and joins them. No part calls across parts by itself (`docs/history/BASELINE.md`, `front/core/CONTEXT.md`).
 
 ## Capabilities
 

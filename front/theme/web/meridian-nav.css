@@ -110,7 +110,7 @@ html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body .mst
 @media (prefers-reduced-motion: reduce) {
   html:root:not([data-motion="full"]) body :is(nav.mf-nav, .u-box)::before, html:root:not([data-motion="full"]) body :is(.win, .wintop)::after, html:root:not([data-motion="full"]) body :is(.u-run, .mf-run, .mf-chase), html:root:not([data-motion="full"]) body .mst-pill::before, html:root:not([data-motion="full"]) body .mst-pill::after { animation: none !important; opacity: 0 !important; } }
 
-/* Tabs and steps inside a page (CLAUDE2-TASKS-7): one style for every row of choices (.mf-tabs: a page's tabs, a "what to
+/* Tabs and steps inside a page: one style for every row of choices (.mf-tabs: a page's tabs, a "what to
    do" pick, chips) and one for every row of numbered stages (.mf-steps), in every app. They take the bottom menu's own
    look: the theme's radius (never a pill), its edge and ground, and the chosen one is the bottom menu's current tab (the
    dark ground, the accent and the short glowing line at its start). Colours only from the theme, as above.

@@ -1,4 +1,4 @@
-/* Parallel's Self-Test checks (CLAUDE2-TASKS-8): the fixed checks Core may ask this page for through MeridianQA
+/* Parallel's Self-Test checks: the fixed checks Core may ask this page for through MeridianQA
    (front/shell meridian-qa.js). Each calls the owner's own public way, the one the page itself uses, and leaves no trace:
    - fixer.diagnose  Diagnose (pmDiagnose) on a fixed error; its report must appear. Diagnose's history is put back.
    - fixer.template  template repair (MeridianRepair.repair) of a fixed broken snippet, proven in the Sandbox; no model.

@@ -169,7 +169,7 @@ public class SelfTestTest {
         assertFalse(SelfTest.interrupted(new ArrayList<>()));
     }
 
-    /* GROK-TASKS-8 finding 3 (docs/history/reviews/SELFTEST-SECURITY.md): evidence went into the report raw. It is masked now. */
+    /* finding 3 (docs/history/reviews/SELFTEST-SECURITY.md): evidence went into the report raw. It is masked now. */
     @Test public void evidenceIsMaskedBeforeItReachesTheReport() {
         final String secret = "sk-live-abc123secretkey456xyz";
         Phone p = new Phone() {
@@ -185,7 +185,7 @@ public class SelfTestTest {
         assertTrue(report, report.contains("Bearer <SECRET>"));
     }
 
-    /* ------------------------------------------------------------------ the whole family (CLAUDE2-TASKS-8) */
+    /* ------------------------------------------------------------------ the whole family */
 
     /** a stand-in Core: its own answers, ports that start and stop, a data namespace, setup's inventory */
     static class Family extends Phone {

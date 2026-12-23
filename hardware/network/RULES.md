@@ -16,4 +16,4 @@ What this station must always and never do, and what checks each rule.
 ## Its own
 
 1. The network readings on Gaming's deck: Android code compiled into Gaming  
-   Checked by: CI: the gaming job; phone check: docs/REPOSITORY_AUDIT.md item 14
+   Checked by: CI: the gaming job; phone check: docs/history/REPOSITORY_AUDIT.md item 14
