@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.0.9 (unknown)
+## 4.0.9 (2026-12-23)
 
 - **A local model that uses tools.** A model on your phone can now search your library, run a small program, work out exact sums, read the phone's state, repair code, read a project, draw a picture or a diagram, and go on with what it learned. The phone is asked first; the web only when the library has nothing, and only when you switched it on.
 - **See every step while it works.** Each tool shows live under the answer, marked phone or web. One tap opens the diagram of the whole turn.
