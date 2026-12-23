@@ -69,7 +69,7 @@ function sandbox(read) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, "kernel/page/web/meridian-page.js"), "utf8"), g);
   /* Parallel hands its job runner in (kernel/page) */
   for (const [cap, name] of [["parallel.jobOpen", "jobOpen"], ["parallel.jobPoll", "jobPoll"], ["parallel.jobCancel", "jobCancel"], ["parallel.core", "pjCore"]]) g.MeridianPage.provide(cap, () => g[name]);
-  for (const f of ["fixer/sandbox/web/meridian-sandbox-run.js", "fixer/sandbox/web/meridian-sandbox.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), g, { filename: f });
+  for (const f of ["phone/termux-jobs/web/meridian-jobs.js", "fixer/sandbox/web/meridian-sandbox-run.js", "fixer/sandbox/web/meridian-sandbox.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), g, { filename: f });
   return g;
 }
 const GB = 1024 * 1024;   /* kB */

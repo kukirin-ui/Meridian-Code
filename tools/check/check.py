@@ -388,6 +388,10 @@ def main():
     # what the family says in public: README.md and docs/public agree with the code and the newest release
     pub = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "public_docs.py"), "--check" if only_check else "--write"], capture_output=True, text=True)
     if pub.returncode: errs.extend(l.replace("error: ", "", 1) for l in (pub.stdout + pub.stderr).splitlines() if not l.startswith("public_docs: "))
+    # the page tests with no station of their own (a moment): a change to the Sandbox's runner broke one, and only the phone's full test ran it
+    if only_check and shutil.which("node"):
+        pages = subprocess.run(["node", os.path.join(ROOT, "tools", "check", "test_pages.js")], capture_output=True, text=True)
+        if pages.returncode: errs.append("tools/check/test_pages.js: " + next((l for l in pages.stderr.splitlines() + pages.stdout.splitlines() if "Error" in l), "failed"))
     for e in errs:
         print("error: " + e)
     print("stations ok" if not errs else "%d error(s)" % len(errs))
