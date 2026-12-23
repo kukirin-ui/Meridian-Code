@@ -530,9 +530,9 @@ function poll(lines) {
     { type: "function", function: { name: "run_command", arguments: "{\"command\":\"echo ok\"}" } }
   ] } }] });
   a.run("window.__core = coreResult({ state: 'done', text: " + JSON.stringify(badCall) + ", code: 200 });");
-  ok(a.run("__core && __core.ok") === true && /Not run:/.test(String(a.run("__core && __core.content"))) && /unknown tool/.test(String(a.run("__core && __core.content")))
-    && /```termux\necho ok\n```/.test(String(a.run("__core && __core.content"))) && !/```termux\n\{bad/.test(String(a.run("__core && __core.content"))),
-    "invalid tool arguments and an unknown tool are not run; a valid command becomes the one block", a.run("JSON.stringify(__core)"));
+  ok(a.run("__core.ok") === true && a.run("__core.content") === "" && a.run("__core.calls.length") === 3, "invalid arguments and an unknown tool go back to the model with what is wrong; nothing of that answer runs (engine/answer toolturntest)", a.run("JSON.stringify(__core)"));
+  a.run("window.__core = coreResult({ state: 'done', text: " + JSON.stringify(JSON.stringify({ choices: [{ message: { role: "assistant", content: "", tool_calls: [{ type: "function", function: { name: "run_command", arguments: "{\"command\":\"echo ok\"}" } }] } }] })) + ", code: 200 });");
+  ok(a.run("__core.ok") === true && /^```termux\necho ok\n```$/.test(a.run("__core.content")) && !a.run("__core.calls"), "a valid command alone becomes the one block", a.run("JSON.stringify(__core)"));
 
   toolSeat();
   a.run("window.__jobMode = 'core'; window.__ran = null; jobRun('echo hi').then(function (r) { __ran = r; });");
