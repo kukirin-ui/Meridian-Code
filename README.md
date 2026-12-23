@@ -171,7 +171,8 @@ The apps talk to each other through Core, over typed ports declared once (`bus/p
 ```sh
 git clone https://github.com/kukirin-ui/Meridian-Code.git ~/Meridian-Code
 cd ~/Meridian-Code && sh tools/build/phone-kit.sh       # once: the build kit (Termux packages + android.jar)
-cd ~/Meridian-Code && sh tools/check/phone-test.sh      # every check, page test and Gradle test
+cd ~/Meridian-Code && sh tools/check/phone-test.sh      # the long tests: every check, page test and Gradle test
+cd ~/Meridian-Code && sh tools/check/phone-test.sh quick # the quick ones, once the long ones have passed
 cd ~/Meridian-Code && sh tools/build/phone-build.sh     # all five apps, unsigned, in ~/mapk
 ```
 

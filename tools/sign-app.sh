@@ -25,7 +25,7 @@ case "${1:-}" in
      IN=$(find "$TMP" -name "*-unsigned.apk" | head -n 1) ;;
 esac
 [ -f "$IN" ] || { echo "No unsigned $APP APK found" >&2; exit 1; }
-if [ -z "${MF_KEY_PASS:-}" ]; then printf "Key password: "; stty -echo 2>/dev/null || true; read -r MF_KEY_PASS; stty echo 2>/dev/null || true; echo; fi
+if [ -z "${MF_KEY_PASS:-}" ]; then printf "Key password: "; stty -echo 2>/dev/null || true; IFS= read -r MF_KEY_PASS; stty echo 2>/dev/null || true; echo; fi
 mkdir -p "$DEST"
 KS_PASS="$MF_KEY_PASS" python3 "$ROOT/tools/apksign.py" "$IN" - "$TMP/$ART-$VNAME.apk" "$VCODE" "$VNAME" "$KEY"
 mv "$TMP/$ART-$VNAME.apk" "$DEST/$ART-$VNAME.apk"

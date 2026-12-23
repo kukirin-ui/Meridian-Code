@@ -1496,6 +1496,7 @@ command cd ~/Meridian-Code && git pull && sh ports/8084/run && node tools/bench/
 command cd ~/Meridian-Code && git pull && sh tools/build/phone-build-core.sh
 command cd ~/Meridian-Code && git pull && sh tools/build/phone-build.sh
 command cd ~/Meridian-Code && git pull && sh tools/check/phone-test.sh
+command cd ~/Meridian-Code && git pull && sh tools/check/phone-test.sh quick
 command cd ~/Meridian-Code && git pull && sh tools/public-update.sh
 command cd ~/Meridian-Code && git pull && sh tools/release-all.sh phone
 command cd ~/Meridian-Code && git pull && sh tools/restore-adapters.sh

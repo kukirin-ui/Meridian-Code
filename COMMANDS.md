@@ -12,7 +12,13 @@ Once on a fresh Termux: the build kit, all Termux packages (Java, Gradle, clang,
 cd ~/Meridian-Code && sh tools/build/phone-kit.sh
 ```
 
-Test everything on the phone: the repository checks, every page test and every JVM test (Gradle). Each part says ok or FAIL, with its log in ~/.meridian/tests.
+The quick tests: the same parts without the slow tests that cannot have changed since the long ones last passed on this phone. A release runs these by itself.
+
+```
+cd ~/Meridian-Code && git pull && sh tools/check/phone-test.sh quick
+```
+
+The long tests, everything: the repository checks, every page test and every JVM test (Gradle). Each part says ok or FAIL, with its log in ~/.meridian/tests.
 
 ```
 cd ~/Meridian-Code && git pull && sh tools/check/phone-test.sh

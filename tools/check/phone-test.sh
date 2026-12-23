@@ -1,6 +1,9 @@
 #!/bin/sh
-# Termux: every test Meridian has, on this phone, by itself (the kit: sh tools/build/phone-kit.sh, once).
-#   sh tools/check/phone-test.sh            all four parts below
+# Termux: Meridian's tests, on this phone, by itself (the kit: sh tools/build/phone-kit.sh, once). Two sizes:
+#   sh tools/check/phone-test.sh            the long one: every test, all four parts below
+#   sh tools/check/phone-test.sh quick      the quick one: the same four parts without the slow tests that cannot have
+#                                           changed since the last long one that passed on this phone (without one, the
+#                                           long one runs)
 #   sh tools/check/phone-test.sh gradle     one part: checks, pages, gradle or kit
 # 1. checks  python3 tools/check/check.py --check: every station's rules, generated files, 16 KB configs ("stations ok"),
 #            then the checker's own tests (tools/check/test_check.py) and the page/bridge tests (tools/check/test_pages.js)
@@ -10,7 +13,9 @@
 #            Rust core's host library is built first by build.gradle's rustHost (Termux's cargo). The first run
 #            downloads JUnit from Maven Central, later runs need no internet.
 # 4. kit     tools/build/test/phone-kit-licence.sh: the build kit's Google licence gate; release-gate.sh: a red commit is
-#            never released
+#            never released; tools/check/test/quick-tests.sh: what the quick tests may leave out
+# The quick one leaves out: the checker's own test (its broken copies), unless the checker changed; a page test that took 10 s or more
+# in the long run, unless something it uses changed. Gradle already runs only what changed, in both.
 # Each part shows its lines as they come, then ok or FAIL; its log is ~/.meridian/tests/<part>.log; the end lists what
 # failed. The page tests take the longest; several run at once. Nothing is
 # installed, built into an APK, committed or sent anywhere. (It replaces the old Debian audit scripts,
@@ -20,11 +25,21 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 LOGS="$HOME/.meridian/tests"
 mkdir -p "$LOGS"
 [ -s "$HOME/meridian-kit/env.sh" ] && . "$HOME/meridian-kit/env.sh"
-ONLY=${1:-}
+ONLY=${1:-}; QUICK=""; [ "$ONLY" != quick ] || { QUICK=yes; ONLY=""; }
 # the commit under test; empty when the tree has changes of its own (then nothing is remembered)
 HEAD=""; [ -n "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ] || HEAD=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)
-case "$ONLY" in ""|checks|pages|gradle|kit) ;; *) echo "phone-test.sh: unknown part $ONLY (checks, pages, gradle or kit)" >&2; exit 2 ;; esac
+case "$ONLY" in ""|checks|pages|gradle|kit) ;; *) echo "phone-test.sh: unknown part $ONLY (quick, checks, pages, gradle or kit)" >&2; exit 2 ;; esac
 FAILED=""
+# the quick one stands on the last long one that passed here: its commit must be behind this one, and its page times known
+BASE=""
+if [ -n "$QUICK" ]; then
+  BASE=$(cat "$LOGS/passed" 2>/dev/null || true)
+  if [ -n "$BASE" ] && [ -s "$LOGS/pages.log" ] && git -C "$ROOT" merge-base --is-ancestor "$BASE" HEAD 2>/dev/null; then
+    echo "The quick tests (the long ones passed on this phone at $(git -C "$ROOT" log -1 --format='%h, %cs' "$BASE"))."
+  else
+    echo "The long tests have not passed on this phone yet, so all of them run now. After that the quick ones are enough."; QUICK=""
+  fi
+fi
 
 part() {
   # $1 name  $2... the command; its last line is shown, the whole output goes to the log
@@ -32,7 +47,9 @@ part() {
   [ -z "$ONLY" ] || [ "$ONLY" = "$name" ] || return 0
   # a part that passed on this very commit is not run again (a part asked for by name always runs)
   if [ -z "$ONLY" ] && [ -n "$HEAD" ] && [ "$(cat "$LOGS/$name.passed" 2>/dev/null)" = "$HEAD" ]; then printf '%-7s ok    (passed on this commit before)\n' "$name"; return 0; fi
-  echo "== $name (live below; the whole log: $LOGS/$name.log)"
+  # the quick run keeps its own logs: the long run's page times stay
+  part=$name; [ -z "$QUICK" ] || name="$name-quick"
+  echo "== $part (live below; the whole log: $LOGS/$name.log)"
   t0=$(date +%s)
   # every line shows as it comes and goes to the log; the part's own exit status decides ok or FAIL. No test reads this
   # terminal (/dev/null): one that asked a question would wait for ever, its question in no one's sight
@@ -52,20 +69,33 @@ part() {
 for tool in python3 node gradle java cargo; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing $tool: run sh tools/build/phone-kit.sh first." >&2; exit 1; }
 done
+quick_checks() {
+  python3 tools/check/check.py --check && python3 tools/check/test/publicdocstest.py && node tools/check/test_pages.js || return 1
+  CHECKER="tools/gen tools/check/*.py tools/check/jsgraph.js tools/check/functions.js"
+  set -f; NEW=$(git diff --name-only "$BASE" -- $CHECKER; git ls-files --others --exclude-standard -- $CHECKER); set +f
+  if [ -n "$NEW" ]; then python3 tools/check/test_check.py || return 1; fi
+  echo "checks ok"
+}
 checks() { python3 tools/check/check.py --check && python3 tools/check/test/publicdocstest.py && python3 tools/check/test_check.py && node tools/check/test_pages.js && echo "checks ok"; }
 # the page checks' tools (tools/package-lock.json); the kit installs them, a new clone or a changed lock needs them again
 if [ ! -d "$ROOT/tools/node_modules/acorn" ] || [ "$ROOT/tools/package-lock.json" -nt "$ROOT/tools/node_modules/.package-lock.json" ]; then
   echo "installing the page checks' tools (npm ci --prefix tools)"
   npm ci --prefix "$ROOT/tools" --no-audit --no-fund >/dev/null 2>&1 || { echo "npm could not install them: check the internet, then run this again." >&2; exit 1; }
 fi
-part checks checks
-part pages node tools/check/test_stations.js
+if [ -n "$QUICK" ]; then
+  part checks quick_checks
+  part pages node tools/check/test_stations.js --quick "$LOGS/pages.log" "$BASE"
+else
+  part checks checks
+  part pages node tools/check/test_stations.js
+fi
 part gradle gradle test --no-daemon --console=plain --continue
-kit() { sh tools/build/test/phone-kit-licence.sh && sh tools/build/test/release-gate.sh; }
+kit() { sh tools/build/test/phone-kit-licence.sh && sh tools/build/test/release-gate.sh && sh tools/check/test/quick-tests.sh; }
 part kit kit
 
 echo
 if [ -n "$FAILED" ]; then echo "FAILED:$FAILED"; exit 1; fi
-# what was tested, for tools/release-all.sh: only a full run on a committed tree counts
+# what was tested, for tools/release-all.sh: only a run of all four parts on a committed tree counts
+if [ -n "$QUICK" ]; then [ -z "$HEAD" ] || echo "$HEAD" > "$LOGS/passed-quick"; echo "QUICK TESTS PASSED"; exit 0; fi
 if [ -z "$ONLY" ] && [ -n "$HEAD" ]; then echo "$HEAD" > "$LOGS/passed"; fi
 echo "ALL PASSED"

@@ -9,7 +9,11 @@
           "cmd": "cd ~/Meridian-Code && sh tools/build/phone-kit.sh"
         },
         {
-          "what": "Test everything on the phone: the repository checks, every page test and every JVM test (Gradle). Each part says ok or FAIL, with its log in ~/.meridian/tests.",
+          "what": "The quick tests: the same parts without the slow tests that cannot have changed since the long ones last passed on this phone. A release runs these by itself.",
+          "cmd": "cd ~/Meridian-Code && git pull && sh tools/check/phone-test.sh quick"
+        },
+        {
+          "what": "The long tests, everything: the repository checks, every page test and every JVM test (Gradle). Each part says ok or FAIL, with its log in ~/.meridian/tests.",
           "cmd": "cd ~/Meridian-Code && git pull && sh tools/check/phone-test.sh"
         },
         {

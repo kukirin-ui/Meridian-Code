@@ -23,4 +23,8 @@ grep -q "Not released: a test fails" "$T/out" || bad "a red commit is refused"
 [ "$(tr '\n' ' ' < "$T/log")" = "built " ] || bad "a commit that passed is not tested twice"
 echo x > "$T/r/new"; g add -A; g commit -qm two; rm "$T/green"; : > "$T/log"; go
 [ "$(cat "$T/log")" = tested ] || bad "a new commit is tested again"
+# the quick tests' own mark counts too, and a release asks for the quick ones
+git -C "$T/r" rev-parse HEAD > "$T/h/.meridian/tests/passed-quick"; : > "$T/log"; go
+[ "$(tr '\n' ' ' < "$T/log")" = "built " ] || bad "a commit the quick tests passed goes on to the build"
+grep -q 'phone-test.sh" quick' "$T/r/tools/release-all.sh" || bad "a release runs the quick tests"
 echo "release gate ok"
