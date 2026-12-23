@@ -32,6 +32,10 @@
         {
           "what": "Release five APKs already built in ~/mapk.",
           "cmd": "cd ~/Meridian-Code && sh tools/release-all.sh ~/mapk"
+        },
+        {
+          "what": "Put the version, sizes, checksums, counts and descriptions right everywhere in public (the README here and on meridian-releases, the website, the three repositories' descriptions). A release does it by itself; this is for doing it again. Safe to repeat.",
+          "cmd": "cd ~/Meridian-Code && git pull && sh tools/public-update.sh"
         }
       ]
     },

@@ -44,6 +44,12 @@ Release five APKs already built in ~/mapk.
 cd ~/Meridian-Code && sh tools/release-all.sh ~/mapk
 ```
 
+Put the version, sizes, checksums, counts and descriptions right everywhere in public (the README here and on meridian-releases, the website, the three repositories' descriptions). A release does it by itself; this is for doing it again. Safe to repeat.
+
+```
+cd ~/Meridian-Code && git pull && sh tools/public-update.sh
+```
+
 ## Model servers
 
 Which ports answer now (UP, or NOTSTARTED: Core starts a port when it is needed, after its RAM check).

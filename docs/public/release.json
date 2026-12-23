@@ -1,0 +1,27 @@
+{
+ "version": "4.0.8",
+ "tag": "v4.0.8",
+ "date": "2026-12-23",
+ "apks": {
+  "chat": {
+   "size": 58085282,
+   "sha256": "0164a2f57c178b0dde0de2bb1b79691b362b6c06b028bbb345fd33f7ca29caba"
+  },
+  "core": {
+   "size": 64768323,
+   "sha256": "90a71800dbbc8ef5c5a25a4681dc6eb285c6c3b29cb7c587a53947a8e1dfe38a"
+  },
+  "gaming": {
+   "size": 56948008,
+   "sha256": "f62d9acfca3e2a373f381dc0618dc872d5ded451b2752d09bf1f68ef1c73ccbb"
+  },
+  "nullcloud": {
+   "size": 56484268,
+   "sha256": "3da951fbcdccd4990599d350874a041b8ed0a27c5a99f0cc482f49d45258c9c9"
+  },
+  "parallel": {
+   "size": 60461746,
+   "sha256": "3b4decba888962259987cec5cd56fe53ee031f170e1fbf08605c5dad8de0c285"
+  }
+ }
+}

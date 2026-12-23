@@ -236,19 +236,9 @@ prune_releases "$REPO"
 [ -z "$MIRROR_REPO" ] || [ "$MIRROR_REPO" = "$REPO" ] || prune_releases "$MIRROR_REPO"
 # Update the separate website repository's What's New page from the exact release notes.
 sh "$ROOT/tools/update-website.sh" "$NOTES" "$VNAME" "$TAG"
-# 3.0.17: the releases repository's README follows the release (current version, the apps table, What's new); it said
-# 3.0.00 for weeks because nothing updated it. A problem here is reported and does not undo the published release.
-RM=$(mktemp -d)
-if gh api "repos/$REPO/contents/README.md" > "$RM/meta.json" 2>/dev/null \
-  && python3 -c 'import json,sys,base64; m=json.load(open(sys.argv[1])); open(sys.argv[2],"wb").write(base64.b64decode(m["content"])); open(sys.argv[3],"w").write(m["sha"])' "$RM/meta.json" "$RM/README.md" "$RM/sha" \
-  && (cd "$ROOT" && mf_whatsnew "$VNAME") > "$RM/new.txt" \
-  && cp "$RM/README.md" "$RM/README.before" \
-  && python3 "$ROOT/tools/releases_readme.py" "$RM/README.md" "$VNAME" "$TAG" "$RM/new.txt" "$ROOT/docs/releases/apps-table.md"; then
-  if cmp -s "$RM/README.md" "$RM/README.before"; then echo "Releases README: already current."
-  elif gh api -X PUT "repos/$REPO/contents/README.md" -f message="README: $VNAME" -f content="$(base64 -w0 "$RM/README.md" 2>/dev/null || base64 "$RM/README.md" | tr -d '\n')" -f sha="$(cat "$RM/sha")" >/dev/null; then echo "Releases README: now $VNAME."
-  else echo "Releases README was not updated (GitHub refused the write); the release itself is published." >&2; fi
-else echo "Releases README was not updated (it could not be read or a part was not found); the release itself is published." >&2; fi
-rm -rf "$RM"
+# Everything else that names the release: this repository's README, the releases README, the website's pages and the three
+# repositories' descriptions (tools/public-update.sh). A problem there is named and does not undo the published release.
+sh "$ROOT/tools/public-update.sh" "$TAG" || true
 SITE_URL="${MF_SITE_URL:-https://kukirin-ui.github.io/meridian-site}"
 command -v curl >/dev/null 2>&1 || { echo "curl is required to verify the live website." >&2; exit 1; }
 SITE_HTML=$(mktemp)
