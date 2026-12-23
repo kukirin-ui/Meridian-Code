@@ -12,15 +12,13 @@ BIN="$HOME/.meridian/bin"
 mkdir -p "$BIN" "$HOME/.meridian"
 umask 077
 printf 'EP=%s\nSP=%s\nRP=%s\n' "$EP" "$SP" "$RP" > "$HOME/.meridian/search-ports"
-cp "$REPO/knowledge/pack/scripts/embedding-server.sh" "$BIN/embedding-server.sh.new"
-cp "$REPO/knowledge/pack/scripts/stop-embedding-server.sh" "$BIN/stop-embedding-server.sh.new"
 cp "$REPO/knowledge/pack/scripts/start-vector-search-server.sh" "$BIN/start-vector-search-server.sh.new"
 cp "$REPO/knowledge/pack/scripts/stop-vector-search-server.sh" "$BIN/stop-vector-search-server.sh.new"
 cp "$REPO/knowledge/pack/vector-search-server.py" "$BIN/vector-search-server.py.new"
 cp "$REPO/knowledge/pack/build_vectors.py" "$BIN/build_vectors.py.new"
 cp "$REPO/knowledge/pack/scripts/search-up.sh" "$BIN/search-up.sh.new"
-chmod 700 "$BIN/embedding-server.sh.new" "$BIN/stop-embedding-server.sh.new" "$BIN/start-vector-search-server.sh.new" "$BIN/stop-vector-search-server.sh.new" "$BIN/vector-search-server.py.new" "$BIN/build_vectors.py.new" "$BIN/search-up.sh.new"
-for name in embedding-server.sh stop-embedding-server.sh start-vector-search-server.sh stop-vector-search-server.sh vector-search-server.py build_vectors.py search-up.sh; do
+chmod 700 "$BIN/start-vector-search-server.sh.new" "$BIN/stop-vector-search-server.sh.new" "$BIN/vector-search-server.py.new" "$BIN/build_vectors.py.new" "$BIN/search-up.sh.new"
+for name in start-vector-search-server.sh stop-vector-search-server.sh vector-search-server.py build_vectors.py search-up.sh; do
   if [ -e "$BIN/$name" ]; then
     if cmp -s "$BIN/$name" "$BIN/$name.new"; then rm -f "$BIN/$name.new"; continue; fi
     backup="$BIN/$name.backup.$(date +%Y%m%d-%H%M%S)"
@@ -44,7 +42,7 @@ export MERIDIAN_REPO="$REPO"
 PACK="$REPO/knowledge/pack/build_vectors.py"
 case "${1:-status}" in
   start) exec bash "$BIN/search-up.sh" ;;
-  stop) "$BIN/stop-vector-search-server.sh" || true; exec "$BIN/stop-embedding-server.sh" ;;
+  stop) "$BIN/stop-vector-search-server.sh" || true; exec sh "$HOME/.meridian/engine/stop-port/script/stop.sh" "$EP" ;;
   build)
     if ! curl -fsS "http://127.0.0.1:$EP/health" >/dev/null 2>&1; then echo "ERROR embedding server is not healthy; run meridian-embedding start"; exit 2; fi
     if [ "$#" -gt 1 ]; then python3 "$PACK" --url "http://127.0.0.1:$EP" --resume "${@:2}"; else python3 "$PACK" --url "http://127.0.0.1:$EP" --resume; fi

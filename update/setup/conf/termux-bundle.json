@@ -69,14 +69,6 @@
       "from": "engine/search-index/src/main/resources/termux/install-embedding-search.sh"
     },
     {
-      "path": "knowledge/pack/scripts/embedding-server.sh",
-      "from": "ports/8084/src/main/resources/termux/embedding-server.sh"
-    },
-    {
-      "path": "knowledge/pack/scripts/stop-embedding-server.sh",
-      "from": "ports/8084/src/main/resources/termux/stop-embedding-server.sh"
-    },
-    {
       "path": "knowledge/pack/scripts/start-vector-search-server.sh",
       "from": "ports/8086/src/main/resources/termux/start-vector-search-server.sh"
     },

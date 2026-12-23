@@ -660,7 +660,7 @@ fi
 step 4 "Search by meaning: starting it"
 # the one starter (search-up.sh): detached servers, ready only when an embedding really comes back, a reason when not
 if [ -n "${SP:-}" ] && curl -fsS -m 3 "http://127.0.0.1:${SP}/health" >/dev/null 2>&1; then echo "OK search started"
-else bash "$M/bin/search-up.sh" >"$M/logs/setup-search-start.log" 2>&1 || fail "search did not start: $(grep -aE '^(FAILED|KILLED|UNRESOLVED|LOW_RAM)' "$M/logs/setup-search-start.log" | tail -n 1) (see ~/.meridian/logs/embedding-server.log)"
+else bash "$M/bin/search-up.sh" >"$M/logs/setup-search-start.log" 2>&1 || fail "search did not start: $(grep -aE '^(FAILED|KILLED|UNRESOLVED|LOW_RAM)' "$M/logs/setup-search-start.log" | tail -n 1) (see ~/.meridian/ports/${EP:-PORT}/server.log)"
   echo "OK search started"
 fi
 

@@ -1,8 +1,9 @@
 /* Meridian Chat 3.0.32: Tweaks › Search model. Core's own small model (Qwen3-Embedding-0.6B in Termux, the embedding port, with the
    search index) is what finds things by meaning: Core's knowledge, the Fixer's retrieval. It runs on this
    phone's hardware like any model, so it has its own settings, its own Auto-tweak and an On/Off that Core honours.
-   The settings live in Termux at ~/.meridian/search.conf (KEY=value lines; Core's starter reads them with sed, never runs
-   them): off, threads, cores (taskset list; default 0-5, the small cores, so a chat model keeps the big ones), ctx, batch,
+   The embedding model is a port like the others: its settings are that port's preset, and the one starter of ports starts it.
+   Apply writes them to ~/.meridian/search.conf (KEY=value lines, read with sed, never run), from where the search starter moves
+   them into the preset; off stays there. The settings: off, threads, cores (taskset list; default 0-5, the small cores, so a chat model keeps the big ones), ctx, batch,
    ubatch, ngl (which llama.cpp is the port's own build). Apply fetches search-up.sh (the one script, care/maintenance's termux/search-up.sh, shipped in the app) and starts the model with it. Off stops both servers; Core then leaves
    them off (it looks again every 30 minutes, and On here starts them at once).
    Auto-tweak: llama-bench -embd 1 -p 512 -n 0 on each core cluster (all its cores and half), on the GPU, then batch sizes on
@@ -33,8 +34,6 @@ MeridianPage.provide("search.model", function () { return window.MeridianSearchM
     if (!(e > 0 && s > 0)) throw new Error("the port table has no embedding server or no search index");
     return { e: e, s: s };
   }
-  /* the embedding server, whoever started it: kill it so the new settings take effect */
-  function stopSh(e) { return 'for p in $(pgrep -f "llama-server .*--port ' + e + '" 2>/dev/null); do kill "$p" 2>/dev/null; done; sleep 1'; }
   var STARTER_URL = "search-up.sh";
   function starterText() {
     if (starterText.have) return Promise.resolve(starterText.have);
@@ -52,7 +51,7 @@ MeridianPage.provide("search.model", function () { return window.MeridianSearchM
     return starterText().then(function (starter) {
       var P = ports();
       var sc = 'mkdir -p "$HOME/.meridian" && echo ' + b64(confText(c)) + ' | base64 -d > "$HOME/.meridian/search.conf"\n'
-        + (c.off ? "" : stopSh(P.e) + "\n") + 'echo ' + b64(starter) + ' | base64 -d > "$HOME/.meridian/search-up.sh"\nbash "$HOME/.meridian/search-up.sh" ' + P.e + " " + P.s;
+        + 'echo ' + b64(starter) + ' | base64 -d > "$HOME/.meridian/search-up.sh"\nbash "$HOME/.meridian/search-up.sh" ' + P.e + " " + P.s;
       return run(sc, 400);
     }).then(function (r) {
       var o = String(r.out || ""); ST.busy = ""; ST.out = o.split("\n").filter(function (l) { return /^(STEP|OK|READY|FAILED|KILLED|OFF|UNRESOLVED|LOW_RAM)/.test(l); }).slice(-6).join("\n");
@@ -113,8 +112,8 @@ MeridianPage.provide("search.model", function () { return window.MeridianSearchM
         }
         var t = ST.tests[i++]; ST.busy = "Test " + i + " of " + ST.tests.length + ": " + t.label; repaint();
         if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").test({ label: t.label, n: i, tot: ST.tests.length, side: t.s.ngl ? "GPU" : "CPU", stage: "Search model" });
-        var sc = 'F="' + MODEL + '"\n[ -f "$F" ] || { echo "MISSING"; exit 3; }\nLB=$(command -v llama-bench)\n[ -n "$LB" ] || { echo NOBENCH; exit 4; }\n'
-          + 'timeout 240 "$LB" -m "$F" ' + bench(t.s) + ' -o jsonl 2>/tmp/sm.err | while IFS= read -r l; do case "$l" in "{"*) echo "$l";; esac; done\ngrep -iE "error|fail|unknown" /tmp/sm.err | tail -n 1 | sed "s/^/ERR|/"';
+        var sc = 'F=$(sed -n "s/^MODEL=\x27\\([^\x27]*\\)\x27.*/\\1/p" "$HOME/.meridian/ports/' + ports().e + '/preset.env" 2>/dev/null | head -n 1); [ -n "$F" ] || F="' + MODEL + '"\n[ -f "$F" ] || { echo "MISSING"; exit 3; }\nERRF="${TMPDIR:-$HOME}/meridian-sm.err"\nLB=$(command -v llama-bench)\n[ -n "$LB" ] || { echo NOBENCH; exit 4; }\n'
+          + 'timeout 240 "$LB" -m "$F" ' + bench(t.s) + ' -o jsonl 2>"$ERRF" | while IFS= read -r l; do case "$l" in "{"*) echo "$l";; esac; done\ngrep -iE "error|fail|unknown" "$ERRF" | tail -n 1 | sed "s/^/ERR|/"';
         var go = MeridianPage.need("chat.live") ? MeridianPage.need("chat.live").run(sc, { max: 300, cmd: "llama-bench -m Qwen3-Embedding-0.6B " + bench(t.s) }) : run(sc, 600);
         go.then(function (r) {
           var g = readBench(r);

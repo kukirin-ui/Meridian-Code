@@ -66,7 +66,7 @@ Search by meaning runs in Termux on two local ports: the embedding model server 
 with Qwen3-Embedding-0.6B-Q8_0.gguf in ~/models/ and settings in ~/.meridian/search.conf) and the vector search index on port 8086
 (~/.meridian/bin/vector-search-server.py, started by search-up.sh). Plain word search always works even when semantic search is off.
 To diagnose or fix: check Core › Setup steps 1 to 5 (Required) and tap Run setup if port 8084's binary, the embedding model, or the
-search index is missing, or use Health › Repair to start search again. Logs are written to ~/.meridian/logs/embedding-server.log
+search index is missing, or use Health › Repair to start search again. Logs are written to ~/.meridian/ports/8084/server.log
 and ~/.meridian/logs/setup-search-start.log. If Termux gave no answer, check Termux permissions and allow-external-apps.
 
 ## A program Termux needs is missing or broken
