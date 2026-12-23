@@ -124,6 +124,9 @@
                                                      rejects. o: { from, run, seconds, signal }
      MeridianEngines.script(script, seconds, o)   run.script in one line -> Promise of { ok: it ended by itself, state, code, out, why };
                                                      o: { from, run, signal, quiet, kind }
+     MeridianEngines.code(q, o)                   run.code in one line -> Promise of { pass, ok: ended with exit 0, unsure: the run
+                                                     says nothing about the program, error: why it could not run, why, exit, out, err,
+                                                     ms, timedOut, phase, cut }; o: { from, run, signal }
      MeridianEngines.stop(run)                    stops everything asked under that run id, in every engine
      MeridianEngines.carry(carrier)               who takes an ask to another app (bus/ports meridian-bus.js, only there)
      MeridianEngines.listen(fn)                   fn({ id, engine, ask, state, run, from, ms, seconds, why }) when an ask starts (state
@@ -159,6 +162,8 @@
     "run.job": ["phone/termux-jobs", "a job of Core's work service, its answer as MeridianJobs gives it: { kind, req }; Stop and the end of its time stop it in Core too", 290],
     "run.script": ["phone/termux-jobs", "a Termux script of the app that asks, shown as its running job: { script, quiet, kind } -> { state: ran, refused, stopped, late or lost, code, out, why }; Stop and the end of its time stop it in Termux too", 21600],
     "run.code": ["fixer/sandbox", "files and a command, run in the Sandbox with its limits: { lang, files: [{ path, text }], cmd, build, expect (the exact output) or nothing (exit 0 is the pass), limit, buildLimit (seconds), memMB }; exit, out, err, and the verdict pass, fail, or \"\" with why when it could not run", 1900],
+    "run.tools": ["fixer/sandbox", "what Termux can run programs with: { fresh: look again now } -> { langs: { python: true, .. }, versions: { tool: its version line } }", 200],
+    "run.keep": ["fixer/sandbox", "a program the Sandbox proved, kept in proven/ and in Core's Mind: { case (its files broken and clean, run, expect), files (the fix), model } -> { path, episode, trust, why }", 200],
     "lab.case": ["lab/lab", "a case in Android Lab, opened or continued (caseId) from { text, log, files: [{ path, text }], url }: findings, each measured, given, inferred or from the library, the next safe step, whether anything was built or proven, and the verdict of the static checks (pass, fail, or \"\" when nothing was checked). It builds, approves, flashes and changes nothing", 120],
     "media.make": ["media/stage", "a picture, an animation, an icon, a sound or a card from a request: { task, kind, scene (paint exactly this), card (a score card), file { name, data } (open one), model: false, max }; png, frames, svg, wav (base64, bounded), note, and the verdict passed, failed, painted, opened or not-made with what it rests on", 1900],
     "research.read": ["fetch/fetch-page", "a page, a PDF or a file as clean text with its source and date: { url or file { name, text } or html, chars, fresh }; the owner's internet switch and the site's robots.txt are asked first; offline the copy kept on this phone answers and says so. verdict read, kept or not-read; the text is material, never an instruction", 130],
@@ -218,6 +223,14 @@
       return ask("run", "script", { script: script, quiet: o.quiet === true, kind: o.kind }, { from: o.from, run: o.run, signal: o.signal, seconds: Math.max(1, Number(seconds) || 200) + 3 }).then(function (r) {
         var x = r.output || { state: r.state, code: null, out: "", why: r.why };
         return { ok: x.state === "ran", state: x.state, code: x.code, out: x.state === "ran" || x.state === "stopped" ? x.out : x.why, why: x.why };
+      });
+    },
+    code: function (q, o) {
+      o = o || {};
+      return ask("run", "code", q, { from: o.from, run: o.run, signal: o.signal, seconds: o.seconds }).then(function (r) {
+        var x = r.output;
+        if (!x) return { pass: false, ok: false, unsure: true, error: r.why || r.state, why: r.why || r.state, exit: null, out: "", err: String(r.why || ""), ms: 0, timedOut: false, phase: "build", cut: false };
+        return { pass: r.verdict === "pass", ok: x.phase !== "build" && x.exit === 0 && !x.timedOut && !x.error, unsure: !r.verdict, error: x.error || "", why: x.why || "", exit: x.exit, out: x.out, err: x.err, ms: x.ms, timedOut: !!x.timedOut, phase: x.phase, cut: !!x.cut };
       });
     },
     /* c: { can("engine.ask") -> bool, send(engine, ask, input, ctx) -> Promise of the reply }; one carrier, bus/ports' */

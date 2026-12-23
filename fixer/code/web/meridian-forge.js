@@ -81,7 +81,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
   /* what the Forge does not build: tools that attack systems or people (defensive security is built above) */
   var OFFENSIVE = /\b(ransomware|keylogger|key ?logger|botnet|ddos|credential (stealer|harvest\w*)|steal\w* (passwords?|cookies|credentials)|phishing (kit|page)|exploit kit|rootkit|backdoor|spyware|stalkerware|crypto ?jacker)\b/i;
 
-  var S = function () { return W.MeridianSandbox || null; }, CG = function () { return W.MeridianCodegen || null; }, MM = function () { return W.MeridianMind || null; };
+  var CG = function () { return W.MeridianCodegen || null; }, MM = function () { return W.MeridianMind || null; };
   var running = false, stopped = false, last = null;
 
   function now() { return Date.now(); }
@@ -269,10 +269,11 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
   };
 
   function clean(ctx, lang, files) {
-    var st = ctx.stage("clean"), Sb = S();
-    if (!Sb || !LINT[lang]) { st.status = "skipped"; st.detail = "no checker for " + NAME[lang]; ctx.emit(); return Promise.resolve(null); }
+    var st = ctx.stage("clean");
+    if (!LINT[lang]) { st.status = "skipped"; st.detail = "no checker for " + NAME[lang]; ctx.emit(); return Promise.resolve(null); }
     st.detail = "running " + NAME[lang] + "'s checkers in the Sandbox"; ctx.emit();
-    return Sb.run({ lang: lang, files: files, build: "", cmd: LINT[lang], timeoutS: 180, memMB: 768 }).then(function (r) {
+    return MeridianEngines.code({ lang: lang, files: files, cmd: LINT[lang], limit: 180, memMB: 768 }, { from: "forge" }).then(function (r) {
+      if (r.error) throw new Error(r.error);
       var text = String(r.out || "") + "\n" + String(r.err || ""), m = text.match(/COMPILE_ERRORS (\d+)/), errors = m ? Number(m[1]) : 0;
       var warns = text.split("\n").filter(function (l) { return /(?<![\w./-])[\w./-]+:\d+(:\d+)?:/.test(l) && !/COMPILE_ERRORS/.test(l); });
       var res = { errors: errors, warnings: warns.length, sample: warns.slice(0, 12), unavailable: /not installed|No module named/.test(text) ? "a checker is not installed" : "" };
@@ -429,8 +430,8 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
       ctx.emit(); return report;
     }
     if (!prompt) return Promise.resolve(done(false, "Describe what to build."));
-    var Sb = S(), C = CG();
-    if (!Sb || !C) return Promise.resolve(done(false, "The Sandbox and Code on request are needed (meridian-sandbox.js, meridian-codegen.js)."));
+    var C = CG();
+    if (!MeridianEngines.has("run", "code") || !C) return Promise.resolve(done(false, "The Sandbox and Code on request are needed (meridian-sandbox.js, meridian-codegen.js)."));
 
     /* spec */
     var sp = ctx.stage("spec");
@@ -440,7 +441,8 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
     }
     var kind = kindOf(prompt);
     report.kind = kind.id; report.kindLabel = kind.label;
-    return Sb.installed().then(function (inst) {
+    return MeridianEngines.ask("run", "tools", {}, { from: "forge" }).then(function (have) {
+      var inst = have.output ? have.output.langs : {};
       report.system = { installed: inst };
       var lc = chooseLang(kind, opts.lang, inst), lang = lc.lang;
       report.lang = lang; report.langWhy = lc.why;
@@ -476,7 +478,8 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
 
         /* system */
         var sy = ctx.stage("system");
-        return Sb.tools().then(function (tv) {
+        return MeridianEngines.ask("run", "tools", {}, { from: "forge" }).then(function (tl) {
+          var tv = tl.output ? tl.output.versions : {};
           var M = MM(), h = M ? M.health() : { state: "OFFLINE" }, ss = seats();
           var mem = null; try { var p = W.MeridianBus && MeridianBus.read("tlm.phone"); mem = p && p.data && p.data.memAvail ? Math.round(p.data.memAvail / 1048576 * 10) / 10 : null; } catch (e) { }
           report.system.tools = tv; report.system.health = h.state; report.system.seats = ss.map(function (s) { return s.id + " " + s.name; }); report.system.memGB = mem;
@@ -547,9 +550,8 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
    * base64 through the job runner, then sha256sum -c proves every byte. Asks Core's Proof Engine first.
    */
   function save(rep) {
-    var Sb = S(), M = MM();
+    var M = MM();
     if (!rep || !rep.product) return Promise.resolve({ ok: false, why: "Nothing to save." });
-    if (!Sb || !Sb.job) return Promise.resolve({ ok: false, why: "The Sandbox's job runner is needed to write into Termux." });
     var d = new Date(), pad = function (x) { return (x < 10 ? "0" : "") + x; };   /* the phone's local time, as the owner reads it */
     var p = rep.product, folder = "forge/" + p.name + "-" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes());
     var dir = "$HOME/" + folder;
@@ -592,7 +594,8 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
         return { ok: okAll, folder: "~/" + folder, proof: pr.id || "", verify: clip(v, 2000) };
       }
       var cmd = jobs[k++];
-      return Sb.job(cmd, 180000).then(function (r) {
+      return MeridianEngines.script(cmd, 180, { from: "forge", quiet: true }).then(function (r) {
+        if (!r.ok) return { ok: false, why: "Termux did not take step " + k + " of " + jobs.length + ": " + r.why, folder: k > 1 ? "~/" + folder : "" };
         outs.push(String(r.out || ""));
         if (k === 1 && /EXISTS/.test(r.out)) return { ok: false, why: "~/" + folder + " already exists; nothing was written" };
         if (r.code && k < jobs.length) return { ok: false, why: "writing stopped at step " + k + " of " + jobs.length + ": " + clip(r.out, 300), folder: "~/" + folder };

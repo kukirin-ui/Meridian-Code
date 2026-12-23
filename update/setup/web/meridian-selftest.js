@@ -147,6 +147,7 @@
     "models.state": [{}, function (r) { return r.output && Array.isArray(r.output.ports) && r.output.ports.length ? "" : "it listed no ports"; }],
     "run.job": [{ kind: "route", req: { job: "chat" } }, function (r) { var o = r.output; return o && typeof o.ok === "boolean" && !/Core is needed|did not take/.test(o.err) ? "" : "Core's work service did not answer: " + (o && o.err || r.why); }],
     "run.script": [{ script: "echo four; exit 3", quiet: true }, function (r) { var o = r.output; return o && o.state === "ran" && o.code === 3 && /^four/.test(o.out) ? "" : o && o.why || r.why || "Termux did not give the script's own output and exit code"; }],
+    "run.tools": [{ fresh: true }, function (r) { var o = r.output; return o && o.langs && typeof o.langs.python === "boolean" ? "" : r.why || "it did not say what Termux can run programs with"; }],
     "run.code": [{ lang: "python", files: [{ path: "main.py", text: "print(2 + 2)\n" }], cmd: "python3 main.py", expect: "4\n" }, function (r) { return r.verdict === "pass" ? "" : (r.output && r.output.why || r.why || "the Sandbox did not print 4"); }],
     "repair.diagnose": [{ error: "NameError: name 'totl' is not defined" }, function (r) { return r.output && typeof r.output.summary === "string" && r.output.summary ? "" : "it gave no summary"; }],
     /* benchmark: nothing is learned from it; the template finds the wrong name, so no model is asked */
@@ -167,6 +168,7 @@
     "models.outcome": "it always writes a verdict about a model",
     "build.project": "it changes a project folder; Self-Test's part Coder does it with a project of its own and removes it",
     "build.program": "it writes a whole program with a model, which takes many minutes",
+    "run.keep": "it always stores a proven program",
     "lab.case": "it always opens a case in the owner's list; Self-Test's part Labs runs the Lab's own self-check"
   };
   function answered() { return Object.keys(E.ASKS).filter(function (k) { var p = k.split("."); return E.has(p[0], p[1]); }); }

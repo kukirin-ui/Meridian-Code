@@ -12,7 +12,7 @@ function page(runner) {
   w.window = w; w.globalThis = w;
   w.MeridianClock = { every: (s, fn) => { const t = setInterval(fn, 40); return { stop() { clearInterval(t); } }; } };
   w.MeridianFixAudit = { record: async (e) => { audit.push(e); return { ok: true }; }, archiveWith() {} };
-  vm.runInNewContext(K.page + "\n" + ["meridian-sandbox-run.js", "meridian-sandbox.js"].map((f) => fs.readFileSync(K.web(f), "utf8")).join("\n"), w);
+  vm.runInNewContext(K.page + "\n" + ["meridian-jobs.js", "meridian-sandbox-run.js", "meridian-sandbox.js"].map((f) => fs.readFileSync(K.web(f), "utf8")).join("\n"), w);
   if (runner) {
     w.MeridianPage.provide("parallel.jobOpen", () => (cmd) => {
       const j = { done: false, out: "", code: 0 }; live.push(j);
@@ -50,6 +50,6 @@ const py = (text, more) => Object.assign({ lang: "python", files: [{ path: "main
   await new Promise((x) => setTimeout(x, 500)); ok(P.live.length <= jobs + 1, "after that only its folder is wiped", [jobs, P.live.length]);
   P.end();
   const N = page(false); r = await N.ask(py("print(1)"));
-  ok(r.state === "done" && r.verdict === "" && /runner is not on this page/.test(r.output.why), "without Termux: no verdict, and why", r); N.end();
+  ok(r.state === "done" && r.verdict === "" && /Core is needed to reach Termux/.test(r.output.why), "without Termux: no verdict, and why", r); N.end();
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("FAIL threw " + e.stack); process.exit(1); });

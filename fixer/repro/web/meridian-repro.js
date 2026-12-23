@@ -468,12 +468,12 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
 
   /* ---------------------------------------------------------------- the Sandbox: the same replay, isolated as far as Termux allows */
   function sandbox(idOrB) {
-    var b = one(idOrB), SB = W.MeridianSandbox;
+    var b = one(idOrB);
     if (!b) return Promise.resolve(null);
-    if (!SB || typeof SB.run !== "function") return Promise.resolve({ ok: false, why: "Parallel's Sandbox is not loaded." });
+    if (!W.MeridianEngines.has("run", "code")) return Promise.resolve({ ok: false, why: "The Sandbox is not in this app." });
     if (!(b.minimized ? b.minimized.paths : b.paths).length) return Promise.resolve({ ok: false, why: "The Sandbox runs a problem's files, and this one has none." });
     return files(b).then(function (fs) {
-      return SB.run({ lang: "bash", files: fs, cmd: b.cmds.map(function (c) { return "sh -c " + sq(c); }).join(" && "), timeoutS: Math.min(600, secsOf(b.secs) * b.cmds.length) });
+      return inSandbox(b, fs);
     }).then(function (s) {
       var r = sandboxRun(s);
       if (r.state === "unresolved" && (!s || s.error)) return { ok: false, verdict: "unresolved", why: "The Sandbox could not run it: " + r.why };
@@ -490,10 +490,10 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
     if (!isFinite(code)) return { state: "unresolved", why: "the Sandbox gave no exit code", code: null, out: out, ms: s.ms, sig: "", cut: !!s.cut, log: null };
     return { state: code === 0 ? "pass" : "fail", code: code, out: out, ms: s.ms, sig: signature(code, out), cut: !!s.cut, log: null };
   }
+  function inSandbox(b, fs) { return W.MeridianEngines.code({ lang: "bash", files: fs, cmd: b.cmds.map(function (c) { return "sh -c " + sq(c); }).join(" && "), limit: Math.min(600, secsOf(b.secs) * b.cmds.length) }, { from: "repro" }); }
   function sandboxOnce(b) {
-    var SB = W.MeridianSandbox;
     return files(b).then(function (fs) {
-      return SB.run({ lang: "bash", files: fs, cmd: b.cmds.map(function (c) { return "sh -c " + sq(c); }).join(" && "), timeoutS: Math.min(600, secsOf(b.secs) * b.cmds.length) });
+      return inSandbox(b, fs);
     }).then(sandboxRun, function (e) { return sandboxRun({ error: String(e && e.message || e) }); });
   }
 
@@ -514,9 +514,9 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
      (the verdict is settled as usual). Any unresolved run: no verdict at all. The proof goes to Core as an outcome with
      scope "sandbox" (OBSERVED at most). */
   function prove(idOrB, onStep) {
-    var b = one(idOrB), SB = W.MeridianSandbox;
+    var b = one(idOrB);
     if (!b) return Promise.resolve({ ok: false, why: "No such problem." });
-    if (!SB || typeof SB.run !== "function") return Promise.resolve({ ok: false, why: "Parallel's Sandbox is not loaded." });
+    if (!W.MeridianEngines.has("run", "code")) return Promise.resolve({ ok: false, why: "The Sandbox is not in this app." });
     var refused = heavyRefused(); if (refused) return Promise.resolve({ ok: false, why: refused });
     /* 3.0.1.4: the whole environment at proof time (not only its hash): the training record's "after" side */
     return envOf(b.cmds).then(function (envAfter) {

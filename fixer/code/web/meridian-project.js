@@ -72,10 +72,10 @@
     return "pkg install -y " + pk + (lang === "typescript" ? " && npm install -g typescript" : "") + " 2>&1 | tail -n 4; echo INSTALL_EXIT $?";
   }
   function install(lang) {
-    var cmd = installCmd(lang); if (!cmd || !W.MeridianSandbox || !MeridianSandbox.job) { say("This language cannot be installed from here."); return; }
+    var cmd = installCmd(lang); if (!cmd) { say("This language cannot be installed from here."); return; }
     S.installing = lang; S.instOut = ""; paint();
-    MeridianSandbox.job(cmd, 900000).then(function (r) { S.instOut = String(r.out || ""); }, function (e) { S.instOut = String(e && e.message || e); })
-      .then(function () { return MeridianSandbox.installed(true); }).then(function (o) {
+    MeridianEngines.script(cmd, 900, { from: "code" }).then(function (r) { S.instOut = r.out; return MeridianEngines.ask("run", "tools", { fresh: true }, { from: "code" }); }).then(function (a) {
+        var o = a.output ? a.output.langs : {};
         S.inst = o; var okd = o && o[lang];
         S.installing = ""; S.err = okd ? "" : lang + " is still not installed: " + (S.instOut.split("\n").filter(Boolean).slice(-2).join(" ") || "Termux gave no answer");
         try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say(okd ? lang + " installed in Termux" : lang + " did not install", okd ? "info" : "warn"); } catch (x) { }
@@ -135,7 +135,7 @@
       if (pl.err) { S.step = "idle"; S.err = pl.err; paint(); return; }
       S.plan = pl; S.step = "plan"; S.dropAsk = -1; paint();
       /* which languages Termux has: a program in one it lacks cannot be tested, so it blocks Write */
-      try { if (W.MeridianSandbox && MeridianSandbox.installed) MeridianSandbox.installed().then(function (o) { S.inst = o; paint(); }); } catch (e) { }
+      MeridianEngines.ask("run", "tools", {}, { from: "code" }).then(function (a) { if (a.output) { S.inst = a.output.langs; paint(); } });
     });
   }
   function start() {
@@ -169,8 +169,7 @@
     return CG().ask(msgs, { via: via(), maxTokens: 1500, temperature: 0.2 });
   }
   function runAll(script) {
-    var SB = W.MeridianSandbox; if (!SB) return Promise.resolve({ ok: false, out: "The Sandbox is not in this build.", exit: -1 });
-    return SB.run({ lang: "bash", files: allFiles(script), build: "", cmd: "sh run_all.sh", timeoutS: 180 }).then(function (r) {
+    return MeridianEngines.code({ lang: "bash", files: allFiles(script), cmd: "sh run_all.sh", limit: 180 }, { from: "code" }).then(function (r) {
       var out = String(r.out || "") + (r.err ? "\n" + r.err : ""), ok = r.exit === 0 && /PROJECT OK\s*$/.test(String(r.out || "").trim());
       return { ok: ok, out: out, exit: r.exit, error: r.error };
     });

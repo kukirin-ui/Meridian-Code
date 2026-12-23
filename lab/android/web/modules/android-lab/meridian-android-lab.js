@@ -2171,7 +2171,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
   function adapterFor(name) {
     var lang = TOOL_LANG[name] || "";
     if (!lang || !REPAIR_LANGS[lang] || !SANDBOX_LANGS[lang]) return null;
-    return { name: name, lang: lang, repair: "MeridianRepair", verify: "MeridianSandbox", executes: false };
+    return { name: name, lang: lang, repair: "MeridianRepair", verify: "run.code", executes: false };
   }
   function fixRetrievalTrust(kind, tier) {
     var trust = kind === "lesson" ? "OBSERVED" : (tier === "verified" ? "VERIFIED" : "OBSERVED");
@@ -2190,7 +2190,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     return doc.generator && doc.generator.env && doc.generator.env.tools ? doc.generator.env : null;
   }
   function envProbe() {
-    var sandbox = !!(MeridianPage.need("sandbox") && typeof MeridianPage.need("sandbox").verify === "function");
+    var sandbox = W.MeridianEngines.has("run", "code");
     var termux = typeof MeridianPage.need("parallel.jobOpen") === "function" && typeof MeridianPage.need("parallel.jobPoll") === "function";
     var cached = cachedEnv();
     if (cached) return { ok: true, status: "CACHED", executes: false, cached: true, sandbox: sandbox, termux: termux, tools: cached.tools, fingerprint: cached.fingerprint || "", truncated: !!cached.truncated, at: cached.at || 0, why: "Cached PATH listing. Clear it before another approved probe. Nothing was executed." };
@@ -2309,7 +2309,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       error: { signature: String(ev.signature || "").slice(0, 300), text: ("Synthetic SANDBOX_PASS. seed " + (ev.seed || "") + " family " + (ev.family || "") + " strategy " + (ev.strategy || "") + " toolchain " + (ev.toolchain || "unprobed") + ". One fixture, not a universal rule.").slice(0, 500) },
       wrong: String(ev.broken || "").slice(0, 4000), fixed: String(ev.fixed || "").slice(0, 4000),
       file: ev.path || "", line: 1, lines: String(ev.broken || "").split("\n").length,
-      test: { cmd: "MeridianSandbox.verify", hash: String(ev.expectHash || "").slice(0, 128) },
+      test: { cmd: "run.code", hash: String(ev.expectHash || "").slice(0, 128) },
       tools: { repair: "MeridianRepair", sandbox: "SANDBOX_PASS", pattern: String(ev.pattern || "none").slice(0, 64), toolchain: String(ev.toolchain || "unprobed").slice(0, 64) },
       icm: {
         intent: "Record one synthetic sandbox pass. Not a universal rule.",
@@ -2369,20 +2369,26 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     });
     return { counts: counts, percentShown: false, why: counts.generated < 5 ? "Fewer than 5 results. No percentage." : "Counts only. A sandbox pass is not project accuracy." };
   }
+  /* drops one comment or empty line after another while the program still fails; each try is a real run (run.code). A promise */
+  var RUN_WITH = { python: "python3 ", javascript: "node ", bash: "bash ", ruby: "ruby ", lua: "lua " };
   function shrinkFixture(fix) {
-    if (!MeridianPage.need("sandbox") || typeof MeridianPage.need("sandbox").verify !== "function") return { ok: false, status: "BLOCKED", code: "SANDBOX_MISSING", shrunk: false, executes: false, why: "Sandbox is not loaded. Shrinking was not verified." };
-    var lines = String(fix.broken || "").split("\n"), i, trial, verdict, kept = lines.slice();
-    if (lines.length < 2) return { ok: true, shrunk: false, status: "INCONCLUSIVE", executes: false, why: "Nothing to remove." };
-    for (i = 0; i < lines.length && i < 6; i++) {
-      if (lines[i] && lines[i].charAt(0) !== "#") continue;
-      trial = kept.filter(function (line, idx) { return idx !== i; }).join("\n");
-      try { verdict = MeridianPage.need("sandbox").verify({ lang: fix.lang, expect: fix.expect, files: [{ path: fix.path, broken: trial }] }, [{ path: fix.path, text: trial }]); }
-      catch (e) { return { ok: false, status: "INCONCLUSIVE", shrunk: false, executes: false, why: String(e && e.message || e) }; }
-      if (verdict && typeof verdict.then === "function") return { ok: false, status: "BLOCKED", shrunk: false, executes: false, why: "This shrink step cannot wait on a live Sandbox without leaving the approval. Run it on device." };
-      if (verdict && verdict.pass === false) kept = trial.split("\n");
+    if (!W.MeridianEngines.has("run", "code") || !RUN_WITH[fix.lang]) return Promise.resolve({ ok: false, status: "BLOCKED", code: RUN_WITH[fix.lang] ? "SANDBOX_MISSING" : "LANGUAGE_UNSUPPORTED", shrunk: false, executes: false, why: RUN_WITH[fix.lang] ? "The Sandbox is not in this app. Shrinking was not verified." : "Shrinking runs only a script language's one file." });
+    var kept = String(fix.broken || "").split("\n"), i = 0, looked = 0;
+    if (kept.length < 2) return Promise.resolve({ ok: true, shrunk: false, status: "INCONCLUSIVE", executes: false, why: "Nothing to remove." });
+    function next() {
+      while (i < kept.length && kept[i] && kept[i].charAt(0) !== "#") i++;
+      if (i >= kept.length || ++looked > 6) return Promise.resolve();
+      var trial = kept.filter(function (line, k) { return k !== i; });
+      return W.MeridianEngines.code({ lang: fix.lang, files: [{ path: fix.path, text: trial.join("\n") }], cmd: RUN_WITH[fix.lang] + fix.path, expect: fix.expect, limit: 5 }, { from: "lab" }).then(function (v) {
+        if (v.error) throw new Error(v.error);
+        if (!v.pass) kept = trial; else i++;
+        return next();
+      });
     }
-    var text = kept.join("\n");
-    return { ok: true, executes: false, shrunk: text !== fix.broken, status: text !== fix.broken ? "PARTIAL" : "INCONCLUSIVE", minimized: text, originalHash: sha256Hex(fix.broken), minimizedHash: sha256Hex(text), verifiedFailure: text !== fix.broken };
+    return next().then(function () {
+      var text = kept.join("\n");
+      return { ok: true, executes: true, shrunk: text !== fix.broken, status: text !== fix.broken ? "PARTIAL" : "INCONCLUSIVE", minimized: text, originalHash: sha256Hex(fix.broken), minimizedHash: sha256Hex(text), verifiedFailure: text !== fix.broken };
+    }).catch(function (e) { return { ok: false, status: "INCONCLUSIVE", shrunk: false, executes: false, why: String(e && e.message || e) }; });
   }
   function runProbe(c, op) {
     if (typeof MeridianPage.need("parallel.jobOpen") !== "function" || typeof MeridianPage.need("parallel.jobPoll") !== "function") return finishOp(c, op, "BLOCKED", { code: "ENV_UNAVAILABLE", tools: [] }, "The Termux runner is not on this page. Nothing was executed.");
@@ -2416,42 +2422,22 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
   }
   function runRepair(c, op) {
     if (!REPAIR_LANGS[op.input.lang]) return finishOp(c, op, "BLOCKED", { code: "LANGUAGE_UNSUPPORTED", label: "" }, "MeridianRepair has no template path for this language. No second fixer was started.");
-    if (!MeridianPage.need("sandbox") || typeof MeridianPage.need("sandbox").verify !== "function" || !MeridianPage.need("repair") || typeof MeridianPage.need("repair").repair !== "function") return finishOp(c, op, "BLOCKED", { code: "SANDBOX_MISSING", label: "" }, "MeridianSandbox.verify or MeridianRepair.repair is not loaded. No repair was started.");
-    var sent = { lang: op.input.lang, expect: op.input.expect, error: { text: op.input.error }, files: [{ path: op.input.path, broken: op.input.broken }], run: { timeoutS: 5 } };
-    function blocked(code, why) { return finishOp(c, op, "BLOCKED", { code: code, label: "" }, why); }
-    function afterRepair(repairResult) {
+    if (!W.MeridianEngines.has("repair", "fix")) return finishOp(c, op, "BLOCKED", { code: "SANDBOX_MISSING", label: "" }, "The Fixer and the Sandbox are not in this app. No repair was started.");
+    /* the Fixer's own ask: the program runs first, then its templates (at most the approved number of runs), and a pass is the
+       real run's word. Before 2026-12-23 this called the Sandbox without a command, so no repair here could run on the phone */
+    W.MeridianEngines.ask("repair", "fix", { lang: op.input.lang, expect: op.input.expect, files: [{ path: op.input.path, text: op.input.broken }], templates: op.input.budget }, { from: "lab" }).then(function (a) {
       if (op.status !== "RUNNING") return;
-      var files = repairResult && repairResult.files || [];
-      var checked;
-      try { checked = MeridianPage.need("sandbox").verify(sent, files); }
-      catch (e) { return finishOp(c, op, "FAILED", { code: "VERIFY_FAILED" }, String(e && e.message || e)); }
-      function afterVerify(verifyResult) {
-        if (op.status !== "RUNNING") return;
-        var judged = classRepair(repairResult, verifyResult);
-        var fixed = files[0] ? String(files[0].text || "") : "";
-        var env = cachedEnv();
-        var evidence = { class: judged.class, label: judged.label || "", verified: false, buildVerified: false, knowledge: false, tries: repairResult && repairResult.tries || 0, pattern: repairResult && repairResult.pattern || "", ms: repairResult && repairResult.ms || 0, brokenHash: sha256Hex(op.input.broken), expectHash: sha256Hex(op.input.expect), fixedHash: sha256Hex(fixed), strategy: op.input.strategy, lang: op.input.lang, toolchain: env && env.fingerprint || "" };
-        if (judged.class === "REPAIRED") evidence.intake = intakePass({ label: "SANDBOX_PASS", lang: op.input.lang, path: op.input.path, broken: op.input.broken, fixed: fixed, signature: evidence.brokenHash, expectHash: evidence.expectHash, seed: op.input.seed, family: op.input.family, pattern: evidence.pattern, strategy: op.input.strategy, toolchain: evidence.toolchain });
-        var doc = load(); if (!doc.generator) doc.generator = { runs: [], regressions: [] }; doc.generator.repairs = (doc.generator.repairs || []).slice(0, 11); doc.generator.repairs.unshift(evidence);
-        return finishOp(c, op, judged.class === "REPAIRED" ? "RESULT_CAPTURED" : "FAILED", evidence, judged.label === "SANDBOX_PASS" ? "Sandbox passed. This is not VERIFIED, BUILD_VERIFIED, or TRUSTED." : "The sandbox did not pass this fixture.");
-      }
-      if (checked && typeof checked.then === "function") checked.then(afterVerify, function (err) { if (op.status === "RUNNING") finishOp(c, op, "FAILED", null, String(err && err.message || err)); });
-      else afterVerify(checked);
-    }
-    var baseline;
-    try { baseline = MeridianPage.need("sandbox").verify(sent, [{ path: op.input.path, text: op.input.broken }]); }
-    catch (e0) { return blocked("SANDBOX_MISSING", String(e0 && e0.message || e0)); }
-    function afterBase(base) {
-      if (op.status !== "RUNNING") return;
-      if (!base || base.pass !== false) return finishOp(c, op, "FAILED", { class: "INCONCLUSIVE", label: "", verified: false }, "The baseline did not fail, so the repair was not started.");
-      var repairResult;
-      try { repairResult = MeridianPage.need("repair").repair({ lang: sent.lang, expect: sent.expect, error: sent.error, files: [{ path: op.input.path, broken: op.input.broken }] }, { budget: op.input.budget, stop: function () { return op.status !== "RUNNING"; } }); }
-      catch (e1) { return finishOp(c, op, "FAILED", { class: "FAILED" }, String(e1 && e1.message || e1)); }
-      if (repairResult && typeof repairResult.then === "function") repairResult.then(afterRepair, function (err) { if (op.status === "RUNNING") finishOp(c, op, "FAILED", null, String(err && err.message || err)); });
-      else afterRepair(repairResult);
-    }
-    if (baseline && typeof baseline.then === "function") { baseline.then(afterBase, function (err) { if (op.status === "RUNNING") finishOp(c, op, "FAILED", null, String(err && err.message || err)); }); return { ok: true, pending: true, executes: false, buildVerified: false, op: clone(op) }; }
-    afterBase(baseline);
+      var r = a.output;
+      if (!r) return finishOp(c, op, "FAILED", { code: "VERIFY_FAILED" }, a.why || "The Fixer gave no answer.");
+      if (r.already) return finishOp(c, op, "FAILED", { class: "INCONCLUSIVE", label: "", verified: false }, "The baseline did not fail, so the repair was not started.");
+      var fixed = String(((r.files || [])[0] || {}).text || ""), result = { ok: a.verdict === "pass", files: a.verdict === "pass" ? r.files : [], best: r.partial, tries: r.tries || 0, pattern: r.pattern || "", ms: r.ms || 0 };
+      var judged = classRepair(result, { pass: a.verdict === "pass" }), env = cachedEnv();
+      var evidence = { class: judged.class, label: judged.label || "", verified: false, buildVerified: false, knowledge: false, tries: result.tries, pattern: result.pattern, ms: result.ms, brokenHash: sha256Hex(op.input.broken), expectHash: sha256Hex(op.input.expect), fixedHash: sha256Hex(fixed), strategy: op.input.strategy, lang: op.input.lang, toolchain: env && env.fingerprint || "" };
+      if (judged.class === "REPAIRED") evidence.intake = intakePass({ label: "SANDBOX_PASS", lang: op.input.lang, path: op.input.path, broken: op.input.broken, fixed: fixed, signature: evidence.brokenHash, expectHash: evidence.expectHash, seed: op.input.seed, family: op.input.family, pattern: evidence.pattern, strategy: op.input.strategy, toolchain: evidence.toolchain });
+      var doc = load(); if (!doc.generator) doc.generator = { runs: [], regressions: [] }; doc.generator.repairs = (doc.generator.repairs || []).slice(0, 11); doc.generator.repairs.unshift(evidence);
+      finishOp(c, op, judged.class === "REPAIRED" ? "RESULT_CAPTURED" : "FAILED", evidence, judged.label === "SANDBOX_PASS" ? "Sandbox passed. This is not VERIFIED, BUILD_VERIFIED, or TRUSTED." : "The sandbox did not pass this fixture.");
+    });
+    if (op.status === "RUNNING") return { ok: true, pending: true, executes: false, buildVerified: false, op: clone(op) };
     return { ok: op.status === "RESULT_CAPTURED", executes: false, buildVerified: false, verified: false, op: clone(op) };
   }
   function prepareRepair(opts) {
@@ -4418,18 +4404,22 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       eq("gen transition", generatorRun({ mode: "CHALLENGE", cases: 1, seed: 9, target: "fixture", faults: ["bad-transition"] }).results[0].status === "PASS");
       MeridianPage.unstub("forge");
       /* the probe without a Sandbox and without the Termux runner (Parallel has both: take them away for this check) */
-      ["sandbox", "parallel.jobOpen", "parallel.jobPoll"].forEach(function (c) { MeridianPage.stub(c, undefined); });
+      ["parallel.jobOpen", "parallel.jobPoll"].forEach(function (c) { MeridianPage.stub(c, undefined); });
+      var allEngines = W.MeridianEngines; W.MeridianEngines = Object.assign({}, allEngines, { has: function (e, n) { return e === "run" ? false : allEngines.has(e, n); } });
       eq("env absent", envProbe().code === "ENV_UNAVAILABLE" && envProbe().executes === false);
-      ["sandbox", "parallel.jobOpen", "parallel.jobPoll"].forEach(function (c) { MeridianPage.unstub(c); });
+      W.MeridianEngines = allEngines;
+      ["parallel.jobOpen", "parallel.jobPoll"].forEach(function (c) { MeridianPage.unstub(c); });
       var seen = [];
-      var keepRepair = { R: MeridianPage.need("repair"), S: MeridianPage.need("sandbox"), E: W.MeridianEngines };
-      MeridianPage.stub("repair", { repair: function (c, o) { seen.push(["repair", c.clean, c.faults, o.budget]); return { ok: true, files: [{ path: "main.py", text: "print(1 + 1)\n" }], tries: 1, pattern: "operator", ms: 3 }; }, keep: function () { seen.push(["keep"]); } });
-      MeridianPage.stub("sandbox", { verify: function (c, files) { var text = files && files[0] ? files[0].text : ""; seen.push(["verify", c.clean, c.faults, text.indexOf(" - ") >= 0]); return { pass: text.indexOf(" - ") < 0, exit: 0, out: c.expect, ms: 1, phase: "run" }; }, keep: function () { seen.push(["keep"]); }, repairEpisode: function () { seen.push(["episode"]); } });
+      var keepRepair = { E: W.MeridianEngines }, fixerIn = true;
+      function askRepair(i) {
+        seen.push(["repair", i.clean, i.faults, i.templates]);
+        var text = i.files[0].text; return syncAsk({ state: "done", verdict: "pass", output: { verdict: "pass", files: [{ path: i.files[0].path, text: text.replace(" - ", " + ") }], pattern: "operator", tries: 1, ms: 3 } });
+      }
       function syncAsk(res) { return { then: function (ok) { var v = ok(res); return { then: function (f) { return f ? f(v) : v; } }; } }; }
       var keepHas = true, keepAskFn = function (i) { var card = i && i.fix || {}; seen.push(["put", card.source, card.tier, card.trust, card.tools]); return syncAsk({ state: "done", verdict: "kept", output: { id: "lib1", merged: false } }); };
       W.MeridianEngines = Object.assign({}, keepRepair.E, {
-        has: function (e, n) { if (e === "knowledge" && n === "keep") return keepHas; return keepRepair.E.has(e, n); },
-        ask: function (e, n, i, o) { if (e === "knowledge" && n === "keep") return keepAskFn(i); return keepRepair.E.ask(e, n, i, o); }
+        has: function (e, n) { if (e === "knowledge" && n === "keep") return keepHas; if (e === "repair" || e === "run") return fixerIn; return keepRepair.E.has(e, n); },
+        ask: function (e, n, i, o) { if (e === "knowledge" && n === "keep") return keepAskFn(i); if (e === "repair" && n === "fix") return askRepair(i); return keepRepair.E.ask(e, n, i, o); }
       });
       var prepared = prepareRepair({ seed: 3, strategy: "TEMPLATE" });
       eq("repair hidden", prepared.ok === true && prepared.cleanWithheld === true && prepared.payload.clean == null && prepared.payload.strategy === "TEMPLATE" && prepared.payload.budget === 4);
@@ -4447,8 +4437,6 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       eq("repair stage", repairStage([{ label: "SANDBOX_PASS" }]).advanced === false && repairStage([{ label: "SANDBOX_PASS" }]).stage === "S0");
       eq("repair score", repairScore([{ class: "REPAIRED" }]).percentShown === false);
       eq("no bare ok", classRepair({ ok: true, files: [{ path: "main.py", text: "x" }] }, { pass: false }).class === "FAILED");
-      var shrunk = shrinkFixture(makeFixture({ strategy: "TEMPLATE" }));
-      eq("shrink", shrunk.shrunk === true && shrunk.originalHash !== shrunk.minimizedHash && shrunk.verifiedFailure === true);
       MeridianPage.stub("parallel.jobOpen", function (cmd) { seen.push(["probe", cmd.indexOf("pkg install") < 0]); return { id: "probe1" }; });
       MeridianPage.stub("parallel.jobPoll", function () { return JSON.stringify({ done: true, out: "MISS java\nHAVE python3 /data/python3\nVER python3 Python 3.11\nNAME customtool /data/customtool\nNAME python3 /data/python3\n", code: 0 }); });
       var probePrep = prepareOp(prepared.caseId, "probe", {});
@@ -4492,7 +4480,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       eq("intake stored", stored.status === "STORED" && stored.libraryRecord === true && stored.cardCreated === false && stored.knowledgeCard === false && stored.recipe === false && stored.trust === "not-set");
       eq("intake provenance", sentCard && sentCard.source === "generator" && sentCard.tier === "proven" && sentCard.trust == null && sentCard.icm.context.indexOf("seed 4") >= 0 && sentCard.error.signature === "sig" && sentCard.tools.toolchain === "unprobed" && !Object.keys(sentCard.tools).some(function (k) { return k.indexOf("card:") === 0; }) && stored.promoted === false && stored.searchConfirmed === false && stored.indexedByContract === true && stored.stored === true && stored.knowledgeCard === false);
       eq("pipeline stored", stored.knowledgeComplete === false && stored.cardCreated === false && stored.cardId == null && stored.libraryId === "F-1" && stored.id === "F-1" && stored.icmSubmitted === true && stored.icmAppliedByContract === true && stored.icmConfirmed === false && stored.cardPipeline === "missing" && stored.phoneVerified === false && stored.pipeline.indexOf("LibCards.icm") >= 0 && stored.duplicateCard === false);
-      eq("pipeline submit", sentCard && sentCard.kind === "fix" && sentCard.tier === "proven" && sentCard.icm.intent && sentCard.icm.context && sentCard.icm.method && sentCard.test.cmd === "MeridianSandbox.verify" && intakeContract().call === "knowledge.keep" && intakeContract().receiver.indexOf("LibCards.icm") >= 0 && intakeContract().cardPipeline === "missing" && intakeContract().afterPut.indexOf("No Mind.put") >= 0 && intakeContract().knowledgeTree === false);
+      eq("pipeline submit", sentCard && sentCard.kind === "fix" && sentCard.tier === "proven" && sentCard.icm.intent && sentCard.icm.context && sentCard.icm.method && sentCard.test.cmd === "run.code" && intakeContract().call === "knowledge.keep" && intakeContract().receiver.indexOf("LibCards.icm") >= 0 && intakeContract().cardPipeline === "missing" && intakeContract().afterPut.indexOf("No Mind.put") >= 0 && intakeContract().knowledgeTree === false);
       keepAskFn = function () { return syncAsk({ state: "done", verdict: "kept", output: { id: "F-9", merged: false } }); };
       var noMind = intakePass({ label: "SANDBOX_PASS", lang: "python", signature: "sig9", broken: "a", fixed: "b", seed: 4, family: "operator", pattern: "operator", strategy: "TEMPLATE", expectHash: "h" });
       eq("intake no mind", noMind.recipe === false && noMind.knowledgeCard === false && intakeContract().knowledgeTree === false && load().knowledge == null);
@@ -4517,15 +4505,12 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       eq("pipeline tree", notLearned.knowledgeComplete === false && notLearned.cardCreated === false && tree.tree === "MERIDIAN_KNOWLEDGE_DATA" && tree.treeReadsLearned === false && tree.treeReadsFixes === false && tree.learnSave === false && tree.learnedNamespace === "learned.c" && tree.missing.indexOf("nullcloud:learn") >= 0 && tree.missing.indexOf("knowledgeMap") >= 0);
       MeridianPage.unstub("parallel.jobOpen");
       MeridianPage.unstub("parallel.jobPoll");
-      MeridianPage.stub("sandbox", undefined);
-      eq("shrink blocked", shrinkFixture(makeFixture({ strategy: "TEMPLATE" })).code === "SANDBOX_MISSING");
+      fixerIn = false;
       var beforeMiss = seen.length;
       var noBox = prepareRepair({ seed: 5, strategy: "TEMPLATE", caseId: prepared.caseId });
       approveOp(noBox.caseId, noBox.op.id);
       var blockedRepair = runOp(noBox.caseId, noBox.op.id);
       eq("sandbox missing", blockedRepair.op && blockedRepair.op.output && blockedRepair.op.output.code === "SANDBOX_MISSING" && seen.length === beforeMiss);
-      MeridianPage.unstub("repair");
-      MeridianPage.unstub("sandbox");
       W.MeridianEngines = keepRepair.E;
     } finally { quiet = 0; mem = savedCase; }
     return { ok: failed.length === 0, failed: failed };

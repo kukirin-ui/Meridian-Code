@@ -12,7 +12,7 @@ function makeWindow(withAudit) {
     /* the audit chain is fixer/audit's now (it was Diagnose's fix.recordAudit) */
     w.MeridianFixAudit = { record: async e => { w.auditEvents.push(e); return { ok: true, sealed: true }; }, archiveWith() {} };
   }
-  vm.runInNewContext(__K.page + "\n" + fs.readFileSync(__K.web("meridian-sandbox-run.js"), "utf8") + "\n" + source, w, { filename: "meridian-sandbox.js" });
+  vm.runInNewContext(__K.page + "\n" + fs.readFileSync(__K.web("meridian-jobs.js"), "utf8") + "\n" + fs.readFileSync(__K.web("meridian-sandbox-run.js"), "utf8") + "\n" + source, w, { filename: "meridian-sandbox.js" });
   return w;
 }
 (async () => {

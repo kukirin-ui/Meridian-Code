@@ -10,7 +10,6 @@
  "web_after": [
   "bus/ports",
   "flow",
-  "sandbox",
   "kernel/page",
   "library/mind",
   "phone/termux-jobs"

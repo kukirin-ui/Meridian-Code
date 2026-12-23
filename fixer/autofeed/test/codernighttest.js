@@ -35,6 +35,7 @@ function env(replies) {
 let replies = [];
 /* the page's registry hands out W.MeridianCoder when asked for "coder": here a wrapper that gives each session the scripted model */
 globalThis.MeridianCoder = { session: (o) => RealCoder.session(o, env(replies)) };
+require(__K.web("meridian-struct.js")); const R0 = require(__K.web("meridian-repair.js")); globalThis.MeridianRepair = { check: R0.check };   /* no templates here: the case is the Coder's */
 require(__K.web("meridian-autofeed.js"));
 const AF = globalThis.MeridianAutoFeed;
 

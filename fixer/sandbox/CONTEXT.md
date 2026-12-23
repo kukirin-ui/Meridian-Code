@@ -2,7 +2,7 @@
 
 Parallel's fixer workflow: sandbox.
 
-- Kind: service · state: built · after: - · web after: bus/ports, audit, kernel/clock, kernel/page, library/mind
+- Kind: service · state: built · after: - · web after: bus/ports, audit, kernel/page, library/mind, phone/termux-jobs
 
 ## Files
 

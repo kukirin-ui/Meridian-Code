@@ -523,8 +523,7 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
   function on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); return function () { listeners[ev] = (listeners[ev] || []).filter(function (f) { return f !== fn; }); }; }
   function emit(ev, x) { (listeners[ev] || []).forEach(function (f) { try { f(x); } catch (e) { } }); }
   function key() { var s = ""; for (var i = 0; i < 5; i++) s += Math.floor(Math.random() * 16).toString(16); return s + fnv(Date.now()).slice(0, 3); }
-  /* the Sandbox's own job runner (Parallel's jobOpen / jobPoll through MeridianSandbox.job), so reading follows its rules */
-  function job(cmd, ms) { var S = MeridianPage.need("sandbox"); return S && typeof S.job === "function" ? S.job(cmd, ms || 60000) : Promise.reject(new Error("The Sandbox job runner is not in this app.")); }
+  function job(cmd, ms) { return MeridianEngines.script(cmd, (ms || 60000) / 1000, { from: "router", quiet: true }).then(function (r) { if (!r.ok) throw new Error(r.why); return r; }); }
   var PROVEN_DIR = "\"$HOME/meridian-sandbox/gen/proven\"";
   function okId(id) { return /^[A-Za-z0-9_.-]{1,64}$/.test(String(id || "")); }
   function okRel(p) { p = String(p || ""); return p.length > 0 && p.length < 240 && p.charAt(0) !== "/" && p.indexOf("..") < 0 && /^[A-Za-z0-9._\/-]+$/.test(p); }
@@ -579,10 +578,10 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
     opt = opt || {};
     if (checking) return checking;
     var ids = (changedIds || []).map(function (x) { return typeof x === "object" && x ? x.id : x; }).filter(okId);
-    var max = Math.max(1, Math.min(20, Number(opt.max) || RECHECK_MAX)), S = MeridianPage.need("sandbox");
+    var max = Math.max(1, Math.min(20, Number(opt.max) || RECHECK_MAX));
     var rep = { ok: false, ids: ids, checked: 0, passed: 0, failed: 0, results: [], at: new Date().toISOString(), error: "" };
     if (!ids.length) { rep.ok = true; return Promise.resolve(rep); }
-    if (!MeridianEngines.has("run", "code") || !S || typeof S.job !== "function") { rep.error = "The Sandbox is not in this app."; return Promise.resolve(rep); }
+    if (!MeridianEngines.has("run", "code")) { rep.error = "The Sandbox is not in this app."; return Promise.resolve(rep); }
     checking = versions(ids).then(function (now) {
       return listCases(ids).then(function (cases) {
         var i = 0;
@@ -606,7 +605,7 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
   /* Parallel (where the Sandbox lives): once per start, when the app has settled, changed cards get their quick sanity
      check; the new versions are accepted only after the check ran, so a missing Termux means it is tried again next time */
   function autoCheck() {
-    if (!MeridianPage.need("sandbox") || typeof MeridianPage.need("sandbox").job !== "function" || !Object.keys(seen()).length) return;
+    if (!MeridianEngines.has("run", "code") || !Object.keys(seen()).length) return;
     changed().then(function (ch) {
       if (!ch.length) return;
       var ids = ch.map(function (x) { return x.id; });

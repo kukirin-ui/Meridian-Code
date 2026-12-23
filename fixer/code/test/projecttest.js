@@ -29,6 +29,7 @@ const w = {
 };
 w.window = w;
 vm.createContext(w);
+vm.runInContext(__K.page, w);
 vm.runInContext(fs.readFileSync(__K.web("meridian-project.js"), "utf8"), w, { filename: "meridian-project.js" });
 const P = w.MeridianProject;
 

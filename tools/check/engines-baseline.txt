@@ -1,6 +1,5 @@
 # links between engines that go around their asks (tools/check/engines.py); this list may only shrink
 agent/actions -> library/learn-export
-agent/coder -> fixer/sandbox
 agent/coder -> fixer/template-repair
 agent/coder -> library/search
 agent/coder -> media/diagram
@@ -61,7 +60,6 @@ engine/port-preset -> hardware/cpu-clusters
 engine/port-preset -> hardware/system
 engine/proven-settings -> library/mind
 engine/router -> care/pulse
-engine/router -> fixer/sandbox
 engine/router -> lang/translate
 engine/router -> library/learn-gate
 engine/router -> library/model-context
@@ -77,12 +75,10 @@ fetch/fetch-page -> library/search
 fetch/fetch-page -> phone/net-switch
 fetch/studio -> phone/net-switch
 fixer/autofeed -> engine/adapter-manager
-fixer/autofeed -> fixer/sandbox
 fixer/autofeed -> library/mind
 fixer/autofeed -> library/tree-link
 fixer/code -> engine/adapter-manager
 fixer/code -> fixer/flow
-fixer/code -> fixer/sandbox
 fixer/code -> library/mind
 fixer/flow -> engine/adapter-manager
 fixer/flow -> library/learn-gate
@@ -90,13 +86,10 @@ fixer/recipes -> fixer/code
 fixer/recipes -> library/mind
 fixer/repro -> engine/adapter-manager
 fixer/repro -> fixer/code
-fixer/repro -> fixer/sandbox
 fixer/repro -> library/mind
 fixer/sandbox -> fixer/audit
 fixer/sandbox -> library/mind
-fixer/template-repair -> fixer/sandbox
 fixer/template-repair -> library/search
-fixer/trace-debug -> fixer/sandbox
 hardware/memory-guard -> care/pulse
 hardware/memory-guard -> care/survival
 hardware/memory-guard -> core/ledger
@@ -104,8 +97,6 @@ hardware/memory-guard -> core/work
 lab/android -> fixer/code
 lab/android -> fixer/flow
 lab/android -> fixer/repro
-lab/android -> fixer/sandbox
-lab/android -> fixer/template-repair
 lab/android -> fixer/trace-debug
 lab/android -> voice/aurora
 lab/lab -> fixer/flow

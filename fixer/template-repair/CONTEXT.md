@@ -2,7 +2,7 @@
 
 The repair loop: each candidate proven or refused by a real Sandbox run, a beam of 2 three levels deep over real progress, a budget of 40 runs (fewer for slow compiles); every run teaches the priors.
 
-- Kind: service · state: built · after: templates, error-facts, program, kernel/jscompat · web after: sandbox, kernel/page, library/search
+- Kind: service · state: built · after: templates, error-facts, program, kernel/jscompat · web after: kernel/page, library/search
 
 ## From
 

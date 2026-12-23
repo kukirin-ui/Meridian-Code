@@ -129,16 +129,16 @@
   var busy = null;
   function flush() {
     if (busy) return busy;
-    var SB = W.MeridianSandbox, q = readJ(QUEUE, []);
+    var q = readJ(QUEUE, []);
     if (!q.length) return Promise.resolve({ ok: true, written: 0 });
-    if (!SB || typeof SB.job !== "function") return Promise.resolve({ ok: false, why: "Termux is not linked; the traces wait in the queue." });
+    if (!W.MeridianEngines || !W.MeridianEngines.has("run", "script")) return Promise.resolve({ ok: false, why: "Termux is not linked; the traces wait in the queue." });
     var take = q.slice(), data = b64(take.join("\n") + "\n"), file = "$HOME/meridian-train/traces-" + day() + ".jsonl", parts = [];
     for (var i = 0; i < data.length; i += CHUNK) parts.push(data.slice(i, i + CHUNK));
     var k = 0;
     function next() {
       if (k >= parts.length) return Promise.resolve(true);
       var cmd = "mkdir -p \"$HOME/meridian-train\" && printf '%s' '" + parts[k] + "' | base64 -d >> \"" + file + "\" && echo TRACE_OK";
-      return SB.job(cmd, 30000).then(function (r) {
+      return W.MeridianEngines.script(cmd, 30, { from: "fixer", quiet: true }).then(function (r) {
         if (!/TRACE_OK/.test(String(r && r.out || ""))) throw new Error("Termux did not write the traces: " + String(r && r.out || "").trim().slice(-160));
         k++; return next();
       });

@@ -13,7 +13,6 @@
   "kernel/jscompat"
  ],
  "web_after": [
-  "sandbox",
   "kernel/page",
   "library/search"
  ],

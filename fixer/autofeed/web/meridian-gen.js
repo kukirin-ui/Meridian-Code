@@ -258,17 +258,15 @@
     return o;
   }
 
-  function sandbox() {
-    var S = W.MeridianSandbox;
-    if (!S || typeof S.run !== "function") throw new Error("MeridianSandbox is not loaded");
-    return S;
+  function sandboxRun(o) {
+    return W.MeridianEngines.code({ lang: o.lang, files: o.files, build: o.build, cmd: o.cmd, limit: o.timeoutS, buildLimit: o.buildTimeoutS, memMB: o.memMB }, { from: "fixer" });
   }
 
   /* TypeScript: tsc when installed (type errors are real build errors), else node's own type stripping (22.6+) */
   function probeTs() {
     if (tsMode) return Promise.resolve(tsMode);
     var cmd = "if command -v tsc >/dev/null 2>&1; then echo \"tsc $(tsc --version 2>&1)\"; fi; echo \"node $(node --version 2>&1)\"";
-    return sandbox().run({ lang: "typescript", files: [], build: "", cmd: cmd, timeoutS: 30, memMB: 512 }).then(function (r) {
+    return sandboxRun({ lang: "typescript", files: [], build: "", cmd: cmd, timeoutS: 30, memMB: 512 }).then(function (r) {
       var out = r.out || "", t = out.match(/^tsc .*?(\d+\.\d+(\.\d+)?)/m), n = out.match(/^node v(\d+)\.(\d+)/m);
       if (t) return (tsMode = { via: "tsc", note: "TypeScript compiled with tsc " + t[1] + ", run with node" });
       if (n && (+n[1] > 22 || (+n[1] === 22 && +n[2] >= 6)))
@@ -278,9 +276,7 @@
   }
 
   function checkTools(lang) {
-    var S = sandbox();
-    if (typeof S.installed !== "function") return Promise.resolve();
-    return (installed ? Promise.resolve(installed) : S.installed().then(function (m) { return (installed = m || {}); })).then(function (m) {
+    return (installed ? Promise.resolve(installed) : W.MeridianEngines.ask("run", "tools", {}, { from: "fixer" }).then(function (r) { return r.output ? (installed = r.output.langs) : {}; })).then(function (m) {
       if (m[lang] === false) throw new Error("The " + lang + " tools are not installed in Termux");
     });
   }
@@ -318,7 +314,7 @@
     };
     var exec = function (faults) {
       var o = limits();
-      return sandbox().run({ lang: lang, files: texts(prog, faults), build: run.build, cmd: run.cmd, timeoutS: o.timeoutS, memMB: o.memMB });
+      return sandboxRun({ lang: lang, files: texts(prog, faults), build: run.build, cmd: run.cmd, timeoutS: o.timeoutS, memMB: o.memMB });
     };
     return checkTools(lang).then(function () { return load(lang); }).then(function (d) {
       L = d; return lang === "typescript" ? probeTs() : null;

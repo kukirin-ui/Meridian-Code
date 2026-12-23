@@ -10,13 +10,13 @@
  "web_after": [
   "bus/ports",
   "flow",
-  "sandbox",
   "template-repair",
   "trace-debug",
   "kernel/clock",
   "kernel/page",
   "library/mind",
-  "library/tree-link"
+  "library/tree-link",
+  "phone/termux-jobs"
  ],
  "runs": "on-demand",
  "every_min": 0,

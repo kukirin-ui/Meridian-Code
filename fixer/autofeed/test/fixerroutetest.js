@@ -26,6 +26,7 @@ global.MeridianMind = W.MeridianMind;
 W.MeridianBus = global.MeridianBus = { beat: (...x) => { beats.push(x); return { ok: true }; }, read: () => null };
 W.MeridianCareer = global.MeridianCareer = { context: () => { careerCalls++; return { ok: true, text: "CAREER_TEST_CONTEXT" }; } };
 W.MeridianSandbox = require("./_localsandbox.js");
+W.MeridianEngines = globalThis.MeridianEngines;
 require(__K.web("meridian-repair.js"));
 require(__K.web("meridian-autofeed.js"));
 require(__K.web("meridian-code-engine.js"));

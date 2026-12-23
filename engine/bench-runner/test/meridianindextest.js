@@ -56,7 +56,7 @@ vm.runInContext(__K.page, ctx);
 w.MeridianEngines.answer("knowledge", "outcome", (o) => { outcomes.push(o); return { verdict: "kept" }; });
 vm.runInContext("var X = { mesh: { loaded: 'm1' } };", ctx);
 vm.runInContext(fs.readFileSync(__K.web("meridian-sandbox-run.js"), "utf8"), ctx, { filename: "meridian-sandbox-run.js" });
-vm.runInContext(fs.readFileSync(__K.web("meridian-jobs.js"), "utf8"), ctx, { filename: "meridian-jobs.js" });
+vm.runInContext(fs.readFileSync(__K.web("meridian-jobs.js"), "utf8"), ctx, { filename: "meridian-jobs.js" }); w.runStandIn();
 vm.runInContext(fs.readFileSync(__K.web("meridian-router.js"), "utf8"), ctx, { filename: "meridian-router.js" });   /* models.outcome */
 vm.runInContext(fs.readFileSync(__K.web("model-lab.js"), "utf8"), ctx, { filename: "model-lab.js" });
 const L = w.ModelLab;

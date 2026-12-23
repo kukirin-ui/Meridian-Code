@@ -1048,14 +1048,23 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   }
   function firstLoc(err, prog) { var l = locations(String(err.text || ""), prog)[0]; return l ? { file: l.file, line: l.line } : null; }
 
+  /* one run of a case with these files (null: as it is), by the run engine (run.code): { pass, diff, exit, out, err, ms,
+     timedOut, phase, unsure, error }. pass "exit" in the case: exit 0 is the pass, else stdout must be expect, byte for byte */
+  function check(caseObj, files, o) {
+    var c = caseObj || {}, rn = c.run || {}, by = {};
+    (files || []).forEach(function (f) { if (f && f.path != null) by[String(f.path)] = String(f.text == null ? "" : f.text); });
+    return W.MeridianEngines.code({ lang: c.lang, files: (c.files || []).map(function (f) { return { path: f.path, text: by.hasOwnProperty(f.path) ? by[f.path] : String(f.broken == null ? "" : f.broken) }; }),
+      build: rn.build, cmd: rn.cmd, expect: c.pass === "exit" ? null : String(c.expect == null ? "" : c.expect), limit: rn.timeoutS, buildLimit: rn.buildTimeoutS, memMB: rn.memMB }, { from: "fixer", signal: o && o.signal })
+      .then(function (r) { r.diff = r.pass ? "" : r.why; return r; });
+  }
   function repair(caseObj, opts) {
     opts = opts || {};
-    var S = W.MeridianSandbox, t0 = Date.now();
-    if (!S || typeof S.verify !== "function") return Promise.resolve({ ok: false, files: null, tries: 0, pattern: "", error: "MeridianSandbox is not loaded." });
+    var t0 = Date.now();
+    if (!W.MeridianEngines.has("run", "code")) return Promise.resolve({ ok: false, files: null, tries: 0, pattern: "", error: "The Sandbox is not in this app." });
     var budget = Math.max(1, Number(opts.budget) || budgetFor(caseObj)), onTry = typeof opts.onTry === "function" ? opts.onTry : function () { };
     var stopped = typeof opts.stop === "function" ? opts.stop : function () { return false; };
     if (opts.cards && opts.cards.length) seedFromCards(opts.cards);
-    var width = Math.max(1, Math.min(2, (S.sessions && S.sessions().limit) || 1)), expect = String(caseObj.expect == null ? "" : caseObj.expect);
+    var width = 2, expect =   /* two at once; the Sandbox lets one wait when it has room for one */ String(caseObj.expect == null ? "" : caseObj.expect);
     var start = (caseObj.files || []).map(function (f) { return { path: f.path, text: String(f.broken == null ? "" : f.broken) }; });
     var tries = 0, seen = {}, win = null, fatal = null, frontier = [], best = null;   /* best: the furthest real progress of a failed run */
     seen[start.map(function (f) { return f.text; }).join("\u0000")] = 1;
@@ -1080,7 +1089,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
           if (!busy) resolve(found);
         }
         function run(c, n) {
-          S.verify(caseObj, c.files).then(function (v) {
+          check(caseObj, c.files).then(function (v) {
             if (v && v.error) { fatal = v.error; return; }
             var sc = reach(v, expect), err = sc.pass ? null : errorFrom(v, expect), loc = err ? firstLoc(err, progOf({ files: c.files })) : null;
             var prog = progress(st.s, sc, st.loc, loc, c.line);
@@ -1111,7 +1120,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     }
     /* one baseline run of the broken program: the real score to beat and its whole stdout (the case's error text has
        only the first differing line), so "progress" on a multi-fault case is measured, not guessed */
-    return S.verify(caseObj, start).then(function (v) {
+    return check(caseObj, start).then(function (v) {
       tries++;
       if (v && v.error) { fatal = v.error; return; }
       if (v.pass) { fatal = "The broken program already passes; nothing to repair."; return; }
@@ -1173,7 +1182,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     if (!results || !results.length) return true;
     return results.every(function (r) { return r && r.pass; });
   }
-  var API = { candidates: candidates, repair: repair, localize: localize, budgetFor: budgetFor, learned: learned, skillsFor: skillsFor, errClass: errClass,
+  var API = { candidates: candidates, repair: repair, check: check, localize: localize, budgetFor: budgetFor, learned: learned, skillsFor: skillsFor, errClass: errClass,
               change: change, changeKey: changeKey, lessonKeys: lessonKeys, counted: counted, _errorFrom: errorFrom };
   if (W.MeridianStruct) {
     API.similarity = W.MeridianStruct.similarity;

@@ -12,7 +12,7 @@ function makeWindow() {
     btoa: (s) => Buffer.from(s, "binary").toString("base64"), atob: (s) => Buffer.from(s, "base64").toString("binary") };
   w.window = w; w.globalThis = w;
   w.MeridianClock = { every: (s, fn) => { const t = { fn, stop() { t.stopped = true; } }; ticks.push(t); return t; } };
-  vm.runInNewContext(__K.page + "\n" + fs.readFileSync(__K.web("meridian-sandbox-run.js"), "utf8") + "\n" + fs.readFileSync(__K.web("meridian-sandbox.js"), "utf8"), w, { filename: "meridian-sandbox.js" });
+  vm.runInNewContext(__K.page + "\n" + fs.readFileSync(__K.web("meridian-jobs.js"), "utf8") + "\n" + fs.readFileSync(__K.web("meridian-sandbox-run.js"), "utf8") + "\n" + fs.readFileSync(__K.web("meridian-sandbox.js"), "utf8"), w, { filename: "meridian-sandbox.js" });
   let done = false;
   w.MeridianPage.provide("parallel.jobOpen", () => (cmd) => { opened.push(cmd); return { id: opened.length }; });
   w.MeridianPage.provide("parallel.jobPoll", () => () => JSON.stringify(done ? { done: true, out: "ok\n", code: 0 } : { done: false }));

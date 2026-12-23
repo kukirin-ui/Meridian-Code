@@ -25,6 +25,7 @@
      ANSWER, cap(n)                   the ceiling on a model's answer: 65536 tokens. cap(n) asks for n, at most that;
                                       no n means the ceiling (the model stops when its answer is done, nothing is padded)
      prep(script), out(record)        what every Termux script gets before it starts, and a finished record as the Console's text
+     script(cmd, maxMs, cancelled)    one quiet Termux script, whole (run.script asks the same); channel() what carries it
      quiet                            { core, open(script), poll(handle), cancel(handle) }: a job read by polling, only through
                                       Core (the Sandbox's channel on a page without Parallel's Console: front/parallel engine.html)
      words(text)                      a model answer's words: the OpenAI message's content, without a <think> part
@@ -163,6 +164,46 @@
     },
     cancel: function (h) { try { if (h && h.id) work().cancel(h.id); } catch (e) { } }
   };
+  /* ---------- one quiet script, whole ----------
+     Through the page's own runner when it has one (Parallel's Console: jobOpen, jobPoll, jobCancel), else through Core. Resolves
+     { out, code } when it ends; rejects when it cannot start or runs past maxMs (then it is cancelled). cancelled (optional):
+     asked each second; when it says yes the job is cancelled in Termux too and the promise rejects with "Stopped by the owner." */
+  var STOPPED = "Stopped by the owner.", LATE = "The Sandbox job ran past its time limit and was stopped.", BUSY_WAIT_MS = 180000;   /* how long to wait for a runner that holds another job */
+  var REASONS = { busy: "Termux is busy with another command.", full: "Too many commands are running.", missing: "Termux is not installed.",
+                  setup: "Termux is not connected to Parallel yet (Setup).", permission: "Android has not allowed Parallel to run Termux commands." };
+  function channel() {
+    var P = W.MeridianPage, f = function (n) { return P && typeof P.need(n) === "function" ? P.need(n) : null; };
+    if (!f("parallel.jobOpen") || !f("parallel.jobPoll")) return available() ? quiet : null;
+    return { open: f("parallel.jobOpen"), poll: f("parallel.jobPoll"), cancel: f("parallel.jobCancel") || function () { }, core: f("parallel.core") || function () { return false; } };
+  }
+  function script(cmd, maxMs, cancelled) {
+    return new Promise(function (resolve, reject) {
+      var h = channel(); if (!h) { reject(new Error("Meridian Core is needed to reach Termux from here: install or open Core.")); return; }
+      var t0 = Date.now(), handle = null, timer = 0, started = 0;
+      function isCancelled() { try { return typeof cancelled === "function" && !!cancelled(); } catch (e) { return false; } }
+      function over(f, x) { if (timer && timer.stop) timer.stop(); f(x); }
+      (function open() {
+        if (isCancelled()) { reject(new Error(STOPPED)); return; }
+        var r; try { r = h.open(cmd, null, {}); } catch (e) { r = String(e && e.message || e); }
+        if (r && typeof r === "object") { handle = r; handle.kind = "sandbox"; started = Date.now(); timer = W.MeridianClock.every(1, poll, { name: "fixer.sandbox", hidden: true }); return; }
+        if (r === "busy" && Date.now() - t0 < BUSY_WAIT_MS) { setTimeout(open, 900); return; }
+        reject(new Error(REASONS[r] || String(r || "Termux did not take the job.")));
+      })();
+      function poll() {
+        var st = null; try { st = JSON.parse(h.poll(handle)); } catch (e) { st = null; }
+        if (st && st.done) { over(resolve, { out: String(st.out || "").replace(/\r/g, ""), code: Number(st.code) }); return; }
+        var no = isCancelled() ? STOPPED : Date.now() - started > maxMs ? LATE : "";
+        if (no) { try { h.cancel(handle); } catch (e) { } over(reject, new Error(no)); }
+      }
+    });
+  }
+  /* run.script, in every app; Chat's page answers it with its own slot and pill instead (chat-phone-termux-jobs.js, loaded later) */
+  if (W.MeridianEngines) W.MeridianEngines.answer("run", "script", function (q, ctx) {
+    var sig = ctx.signal;
+    return script(String(q.script || ""), Math.max(1, ctx.left() - 3) * 1000, function () { return !!(sig && sig.aborted); }).then(function (r) {
+      return { verdict: "ran", state: "ran", code: r.code, out: r.out, why: "", evidence: "Termux ran it, exit " + r.code };
+    }, function (e) { var m = String(e && e.message || e), st = m === STOPPED ? "stopped" : m === LATE ? "late" : "refused"; return { verdict: st, state: st, code: null, out: "", why: m }; });
+  });
   function cancel(id) { try { if (live[id]) work().cancel(id); } catch (e) { } }
 
   /* run.job: another engine's way to a job (its steps are the asker's business, so the sheet is left out). An asker that
@@ -173,6 +214,6 @@
     return run(String(q.kind || ""), q.req || {}, { timeoutMs: Math.max(1, ctx.left() - 0.3) * 1000, prefix: ctx.from, steps: false, onStart: function (x) { id = x; } });
   });
 
-  W.MeridianJobs = { available: available, app: app, http: http, run: run, wait: wait, model: model, cancel: cancel, ANSWER: ANSWER, cap: cap, words: words, prep: prep, out: out, quiet: quiet };
+  W.MeridianJobs = { available: available, app: app, http: http, run: run, wait: wait, model: model, cancel: cancel, ANSWER: ANSWER, cap: cap, words: words, prep: prep, out: out, quiet: quiet, channel: channel, script: script };
   if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianJobs;
 })(typeof window !== "undefined" ? window : globalThis);

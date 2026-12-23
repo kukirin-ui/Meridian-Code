@@ -1472,11 +1472,14 @@ if __name__ == "__main__":
   function pageEnv() {
     return {
       job: function (cmd, maxMs, cancelled) {
-        var S = W.MeridianSandbox;
-        if (!S || typeof S.job !== "function") return Promise.reject(new Error("the Sandbox (Termux jobs) is not in this page"));
         /* the page's job channel closes every output with a line "exit N" (phone/termux-jobs MeridianJobs.out); the code is
            given beside it, and what is read here as JSON must end where the JSON ends */
-        return S.job(cmd, maxMs, cancelled).then(function (r) { return { out: String(r && r.out || "").replace(/\n?exit -?\d+\s*$/, ""), code: r ? r.code : -1 }; });
+        var ac = new AbortController(), t = cancelled ? W.MeridianClock.every(1, function () { if (cancelled()) ac.abort(); }, { name: "coder.stop", hidden: true }) : null;
+        return W.MeridianEngines.script(cmd, (maxMs || 60000) / 1000, { from: "coder", quiet: true, signal: ac.signal }).then(function (r) {
+          if (t) t.stop();
+          if (!r.ok) throw new Error(r.why);
+          return { out: r.out.replace(/\n?exit -?\d+\s*$/, ""), code: r.code };
+        });
       },
       /* a model job through Core (meridian-jobs.js, the family's one way); the answer's words without any thinking */
       ask: function (job, body, opts) {

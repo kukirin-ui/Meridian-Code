@@ -326,9 +326,9 @@
   /* mode (3.0.18, the engine's stages): { cmd, build, extra: helper files, timeoutS, isTest, label, goal, rounds }; none = the layout's tests */
   function isTestOf(lang, mode) { return (mode && mode.isTest) || L[lang].isTest; }
   function sandboxRun(lang, files, mode) {
-    var S = W.MeridianSandbox; if (!S || !S.run) return Promise.resolve({ ok: false, exit: -1, out: "", err: "The Sandbox module (meridian-sandbox.js) is missing.", ms: 0, phase: "build", missing: true });
+    if (!MeridianEngines.has("run", "code")) return Promise.resolve({ ok: false, exit: -1, out: "", err: "The Sandbox is not in this app.", ms: 0, phase: "build", missing: true });
     var c = L[lang], m = mode || {}, to = m.timeoutS || timeoutFor(lang);
-    return Promise.resolve(S.run({ lang: c.sandbox || lang, files: merge(merge(EXTRA_FILES[lang] || [], files), m.extra || []), build: m.cmd ? (m.build || "") : c.build, cmd: m.cmd || c.cmd, timeoutS: to, buildTimeoutS: timeoutFor(lang) * 2, memMB: 1024 }))
+    return Promise.resolve(MeridianEngines.code({ lang: c.sandbox || lang, files: merge(merge(EXTRA_FILES[lang] || [], files), m.extra || []), build: m.cmd ? (m.build || "") : c.build, cmd: m.cmd || c.cmd, limit: to, buildLimit: timeoutFor(lang) * 2, memMB: 1024 }, { from: "code", run: runId }))   /* one Stop ends the task's runs too */
       .then(function (r) { r = r || {}; r.ok = !!r.ok && Number(r.exit) === 0 && !r.timedOut; return r; }, function (e) { return { ok: false, exit: -1, err: String(e && e.message || e), ms: 0, phase: "run" }; });
   }
   function errText(r) { return (r.timedOut ? "Timed out after " + Math.round((r.ms || 0) / 1000) + " s.\n" : "") + tail(String(r.err || "") + (r.out ? "\n" + r.out : ""), 4000); }
@@ -517,9 +517,9 @@
      with the run as evidence, for every app and model to learn from; returns {path?, id, trust} or {why} for the report */
   var storing = [];   /* what is still being stored: a task ends when it is (stored()) */
   function provenEpisode(lang, askText, files, r, via, m, used) {
-    var S = W.MeridianSandbox, rec = {};
+    var rec = {};
     if (!files.length) { rec.why = "no files"; return rec; }
-    storing.push(MeridianEngines.ask("knowledge", "keep", { cards: used, episode: { slot: codeSlotOf(lang), prompt: String(askText).slice(0, 60000), reply: S && S.fenced ? S.fenced(files, lang) : fence(files, lang), model: (m && m.model) || via, reward: 1, evidence: "sandbox: tests passed after " + ((r.attempts || []).length || 1) + " run(s)" } }, { from: "code" }).then(function (k) {
+    storing.push(MeridianEngines.ask("knowledge", "keep", { cards: used, episode: { slot: codeSlotOf(lang), prompt: String(askText).slice(0, 60000), reply: files.map(function (f) { return f.path + "\n```" + (lang || "") + "\n" + String(f.text == null ? "" : f.text).replace(/\n+$/, "") + "\n```"; }).join("\n\n"), model: (m && m.model) || via, reward: 1, evidence: "sandbox: tests passed after " + ((r.attempts || []).length || 1) + " run(s)" } }, { from: "code" }).then(function (k) {
       if (k.output) { rec.id = k.output.id; rec.trust = k.output.trust; } else rec.why = k.why;
     }));
     return rec;
@@ -532,12 +532,12 @@
     MeridianEngines.ask("knowledge", "outcome", { cards: used.map(function (u) { return u.id; }), ctx: lang, reward: r.ok ? 1 : 0, evidence: r.ok ? "the part's tests passed in the Sandbox" : "the part's tests failed in the Sandbox" }, { from: "code" });
   }
   function keepPart(lang, files, used, label) {
-    var S = W.MeridianSandbox; if (!used.length || !S || typeof S.keep !== "function") return;
+    if (!used.length) return;
     var c = L[lang], all = merge(EXTRA_FILES[lang] || [], files);
     var cs = { id: ("code-" + Date.now().toString(36) + "-" + label).replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 64), lang: lang, size: lineCount(all),
       files: all.map(function (f) { return { path: f.path, clean: f.text, broken: f.text }; }), run: { build: c.build, cmd: c.cmd, timeoutS: timeoutFor(lang), buildTimeoutS: timeoutFor(lang) * 2, memMB: 1024 },
       expect: "", faults: [], error: null, source: "code", cards: used, created: Date.now() };
-    Promise.resolve(S.keep(cs, all)).catch(function () { });
+    MeridianEngines.ask("run", "keep", { "case": cs, files: all }, { from: "code" });
   }
 
   /* ---------- cards for MeridianLibrary (source "code"): one per fix the Sandbox proved ---------- */

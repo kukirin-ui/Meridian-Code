@@ -20,7 +20,9 @@ ask repair.fix
 ask research.read
 ask run.code
 ask run.job
+ask run.keep
 ask run.script
+ask run.tools
 bridge AssetOrigin.alive
 bridge AssetOrigin.begin
 bridge AssetOrigin.check
@@ -1804,6 +1806,7 @@ page chat MeridianEngineSetup.install
 page chat MeridianEngines.answer
 page chat MeridianEngines.ask
 page chat MeridianEngines.carry
+page chat MeridianEngines.code
 page chat MeridianEngines.has
 page chat MeridianEngines.listen
 page chat MeridianEngines.script
@@ -1835,11 +1838,13 @@ page chat MeridianJobs.app
 page chat MeridianJobs.available
 page chat MeridianJobs.cancel
 page chat MeridianJobs.cap
+page chat MeridianJobs.channel
 page chat MeridianJobs.http
 page chat MeridianJobs.model
 page chat MeridianJobs.out
 page chat MeridianJobs.prep
 page chat MeridianJobs.run
+page chat MeridianJobs.script
 page chat MeridianJobs.wait
 page chat MeridianJobs.words
 page chat MeridianKnowledge.agent
@@ -2438,6 +2443,7 @@ page core MeridianEmbeddingSearch.state
 page core MeridianEngines.answer
 page core MeridianEngines.ask
 page core MeridianEngines.carry
+page core MeridianEngines.code
 page core MeridianEngines.has
 page core MeridianEngines.listen
 page core MeridianEngines.script
@@ -2446,11 +2452,13 @@ page core MeridianJobs.app
 page core MeridianJobs.available
 page core MeridianJobs.cancel
 page core MeridianJobs.cap
+page core MeridianJobs.channel
 page core MeridianJobs.http
 page core MeridianJobs.model
 page core MeridianJobs.out
 page core MeridianJobs.prep
 page core MeridianJobs.run
+page core MeridianJobs.script
 page core MeridianJobs.wait
 page core MeridianJobs.words
 page core MeridianKnowledge.agent
@@ -2763,6 +2771,7 @@ page gaming MeridianDoor.wantsWork
 page gaming MeridianEngines.answer
 page gaming MeridianEngines.ask
 page gaming MeridianEngines.carry
+page gaming MeridianEngines.code
 page gaming MeridianEngines.has
 page gaming MeridianEngines.listen
 page gaming MeridianEngines.script
@@ -2794,11 +2803,13 @@ page gaming MeridianJobs.app
 page gaming MeridianJobs.available
 page gaming MeridianJobs.cancel
 page gaming MeridianJobs.cap
+page gaming MeridianJobs.channel
 page gaming MeridianJobs.http
 page gaming MeridianJobs.model
 page gaming MeridianJobs.out
 page gaming MeridianJobs.prep
 page gaming MeridianJobs.run
+page gaming MeridianJobs.script
 page gaming MeridianJobs.wait
 page gaming MeridianJobs.words
 page gaming MeridianMem
@@ -3218,6 +3229,7 @@ page nullcloud MeridianDoor.wantsWork
 page nullcloud MeridianEngines.answer
 page nullcloud MeridianEngines.ask
 page nullcloud MeridianEngines.carry
+page nullcloud MeridianEngines.code
 page nullcloud MeridianEngines.has
 page nullcloud MeridianEngines.listen
 page nullcloud MeridianEngines.script
@@ -3249,11 +3261,13 @@ page nullcloud MeridianJobs.app
 page nullcloud MeridianJobs.available
 page nullcloud MeridianJobs.cancel
 page nullcloud MeridianJobs.cap
+page nullcloud MeridianJobs.channel
 page nullcloud MeridianJobs.http
 page nullcloud MeridianJobs.model
 page nullcloud MeridianJobs.out
 page nullcloud MeridianJobs.prep
 page nullcloud MeridianJobs.run
+page nullcloud MeridianJobs.script
 page nullcloud MeridianJobs.wait
 page nullcloud MeridianJobs.words
 page nullcloud MeridianKnowledge.agent
@@ -3921,6 +3935,7 @@ page parallel MeridianEmbeddingSearch.state
 page parallel MeridianEngines.answer
 page parallel MeridianEngines.ask
 page parallel MeridianEngines.carry
+page parallel MeridianEngines.code
 page parallel MeridianEngines.has
 page parallel MeridianEngines.listen
 page parallel MeridianEngines.script
@@ -3979,11 +3994,13 @@ page parallel MeridianJobs.app
 page parallel MeridianJobs.available
 page parallel MeridianJobs.cancel
 page parallel MeridianJobs.cap
+page parallel MeridianJobs.channel
 page parallel MeridianJobs.http
 page parallel MeridianJobs.model
 page parallel MeridianJobs.out
 page parallel MeridianJobs.prep
 page parallel MeridianJobs.run
+page parallel MeridianJobs.script
 page parallel MeridianJobs.wait
 page parallel MeridianJobs.words
 page parallel MeridianKnowledge.agent
@@ -4254,6 +4271,7 @@ page parallel MeridianRepair.budgetFor
 page parallel MeridianRepair.candidates
 page parallel MeridianRepair.change
 page parallel MeridianRepair.changeKey
+page parallel MeridianRepair.check
 page parallel MeridianRepair.counted
 page parallel MeridianRepair.errClass
 page parallel MeridianRepair.learned
@@ -4558,4 +4576,5 @@ self-test recovery.gaming
 self-test run.code
 self-test run.job
 self-test run.script
+self-test run.tools
 self-test setup.inventory

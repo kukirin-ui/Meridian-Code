@@ -51,13 +51,28 @@ const PAGE = fs.readFileSync(path.join(ROOT, "kernel", "page", "web", "meridian-
     var x = m[1];
     P.provide(cap, function () { var w = typeof window !== "undefined" ? window : undefined; return w && w[x] !== undefined ? w[x] : globalThis[x]; });
   });
-  /* a Termux script of the page (run.script): the test's own termuxRun(script, half seconds) answers it */
-  W.MeridianEngines.answer("run", "script", function (q, ctx) { return globalThis.__termuxStandIn(q, ctx); });
-  globalThis.__termuxStandIn = function (q, ctx) {
-    var w = typeof window !== "undefined" ? window : undefined, f = w && w.termuxRun || globalThis.termuxRun;
-    if (typeof f !== "function") throw new Error("this test has no termuxRun");
+  /* The run engine for a test that brings a stand-in of its own (the real parts answer these asks themselves once loaded):
+     run.script by MeridianSandbox.job(cmd, ms, cancelled) or termuxRun(script, half seconds), run.code by MeridianSandbox.verify
+     or run, run.tools and run.keep by its installed, tools and keep */
+  function mine(n) { var w = typeof window !== "undefined" ? window : undefined; return w && w[n] || globalThis[n]; }
+  function box() { var b = mine("MeridianSandbox"); if (!b) throw new Error("this test has no MeridianSandbox"); return b; }
+  /* a test that loads meridian-jobs.js too (it answers run.script itself) calls runStandIn() after it, to have its stand-in back */
+  W.runStandIn = globalThis.runStandIn = function () { W.MeridianEngines.answer("run", "script", byTest); };
+  function byTest(q, ctx) {
+    var b = mine("MeridianSandbox"), f = mine("termuxRun"), sig = ctx.signal;
+    if (b && typeof b.job === "function") return Promise.resolve(b.job(q.script, Math.round((ctx.left() - 3) * 1000), function () { return !!(sig && sig.aborted); })).then(function (r) { r = r || {}; return { state: "ran", code: r.code === undefined ? 0 : r.code, out: String(r.out || ""), why: "" }; },
+      function (e) { var m = String(e && e.message || e); return { state: /^Stopped/.test(m) ? "stopped" : "refused", code: null, out: "", why: m }; });
+    if (typeof f !== "function") throw new Error("this test has no Termux");
     return Promise.resolve(f(q.script, Math.round((ctx.left() - 3) * 2), 0, q.quiet, q.kind)).then(function (r) { r = r || {}; return { state: r.ok === false ? "refused" : "ran", code: r.code === undefined ? 0 : r.code, out: String(r.out || ""), why: String(r.why || r.out || "") }; });
-  };
+  }
+  W.runStandIn();
+  W.MeridianEngines.answer("run", "code", function (q) {
+    var b = box(), byExit = q.expect == null, done = function (r, pass, why) { return { verdict: r.error ? "" : pass ? "pass" : "fail", why: why || "", exit: r.exit, out: r.out, err: r.err, ms: r.ms || 0, timedOut: !!r.timedOut, phase: r.phase || "run", cut: !!r.cut, error: r.error || "", used: ["sandbox:" + q.lang], evidence: null }; };
+    if (typeof b.verify === "function" && !byExit) return Promise.resolve(b.verify({ lang: q.lang, files: (q.files || []).map(function (f) { return { path: f.path, broken: f.text }; }), run: { build: q.build, cmd: q.cmd, timeoutS: q.limit, buildTimeoutS: q.buildLimit, memMB: q.memMB }, expect: q.expect }, (q.files || []))).then(function (v) { v = v || {}; return done(v, !!v.pass, v.pass ? "" : v.error ? "The Sandbox could not run: " + v.error : v.diff); });
+    return Promise.resolve(b.run({ lang: q.lang, files: q.files, build: q.build, cmd: q.cmd, timeoutS: q.limit, buildTimeoutS: q.buildLimit, memMB: q.memMB })).then(function (r) { r = r || {}; var ok = r.exit === 0 && !r.timedOut && !r.error && r.phase !== "build"; return done(r, ok, ok ? "" : r.error || (r.phase === "build" ? "Build failed (exit " + r.exit + "): " : "The tests fail (exit " + r.exit + "): ") + String(r.err || r.out || "").slice(-400)); });
+  });
+  W.MeridianEngines.answer("run", "tools", function () { var b = box(); return Promise.all([b.installed ? b.installed() : {}, b.tools ? b.tools() : {}]).then(function (x) { return { verdict: "read", langs: x[0] || {}, versions: x[1] || {} }; }); });
+  W.MeridianEngines.answer("run", "keep", function (q) { var b = box(); return Promise.resolve(b.keep ? b.keep(q["case"], q.files, q.model) : { ok: true, path: "" }).then(function (r) { r = r || {}; return { verdict: r.ok ? "kept" : "", path: r.path || "", episode: r.episode || "", trust: r.core || "", core: r.core || "", why: r.error || "" }; }); });
 })();
 `;
 if (!globalThis.MeridianPage) (new Function(PAGE))();

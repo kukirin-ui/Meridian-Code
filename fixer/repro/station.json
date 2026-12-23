@@ -13,7 +13,6 @@
   "engine/adapter-manager",
   "code",
   "recipes",
-  "sandbox",
   "trace-debug",
   "kernel/clock",
   "kernel/page",

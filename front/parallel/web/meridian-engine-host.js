@@ -4,18 +4,13 @@
    EngineService): the same engine files, the same storage, the same Termux jobs through Core, and no screen. It takes the
    asks from cmd.ask.parallel exactly as Parallel's own page does (bus/ports meridian-bus.js) and ends when Core lets go.
 
-   What Parallel's screen hands its engines and this page has to give them:
-     the Sandbox's job channel      through Core only (phone/termux-jobs MeridianJobs.quiet)
+   Its Termux jobs go through Core by themselves (phone/termux-jobs MeridianJobs.script). What Parallel's screen hands its
+   engines and this page has to give them:
      the owner's word on a change   a notification with Allow and Don't allow (owner.ask); without it nothing is changed
    Nothing starts by itself here: no overnight feed, no readings, no drawing. */
 (function (W) {
   "use strict";
-  var Q = W.MeridianJobs.quiet, H = W.MeridianEngineHost || null, seq = 0, open = {};
-  MeridianPage.provide("parallel.core", function () { return Q.core; });
-  MeridianPage.provide("parallel.jobOpen", function () { return Q.open; });
-  MeridianPage.provide("parallel.jobPoll", function () { return Q.poll; });
-  MeridianPage.provide("parallel.jobCancel", function () { return Q.cancel; });
-
+  var H = W.MeridianEngineHost || null, seq = 0, open = {};
   function drop() { open = {}; try { if (H) H.drop(); } catch (e) { } }
   var owner = {
     can: function () { try { return !!H && String(H.can()) === "1"; } catch (e) { return false; } },

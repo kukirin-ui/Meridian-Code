@@ -25,6 +25,7 @@ globalThis.MeridianWork = {
   available: () => "1", app: () => "parallel", cancel: () => "ok",
   start: (kind, id, reqJson) => {
     const req = JSON.parse(reqJson); jobs.push({ kind, id, req });
+    if (kind === "termux") { let r; try { r = { text: cp.execSync(req.script, { shell: "/bin/sh", env: Object.assign({}, process.env, { HOME: home }), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), code: 0 }; } catch (e) { r = { text: String(e.stdout || ""), err: String(e.stderr || ""), code: e.status || 1 }; } put("tlm.work.parallel", id, Object.assign({ state: "done" }, r)); return "ok"; }
     if (kind !== "http" || req.url) { setTimeout(() => put("tlm.work.parallel", id, { state: "error", err: "the stand-in Core answers model jobs only" }), 5); return "ok"; }
     const body = JSON.parse(req.body), port = { agent: 8080, judge: 8082, media: 8080 }[req.job] || 0;
     let text = "";
@@ -41,14 +42,8 @@ globalThis.MeridianEngines.answer("knowledge", "find", (q) => finds.push(q) && (
 globalThis.MeridianEngines.answer("knowledge", "keep", (i) => { if (i.card) cards.push(Object.assign({ said: i.evidence }, i.card)); return { verdict: "kept", id: i.card ? "L-" + cards.length : "F-1" }; });
 globalThis.MeridianEngines.answer("knowledge", "outcome", (o) => { outcomes.push(o); return { verdict: "kept" }; });
 
-/* Termux, stood in by a real shell with its own home folder */
+/* Termux: Core's own jobs, run by a real shell with its own home folder (MeridianWork above) */
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "family-"));
-globalThis.MeridianSandbox = {
-  job: (cmd) => {
-    try { return Promise.resolve({ out: cp.execSync(cmd, { shell: "/bin/sh", env: Object.assign({}, process.env, { HOME: home }), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), code: 0 }); }
-    catch (e) { return Promise.resolve({ out: String(e.stdout || "") + String(e.stderr || ""), code: e.status || 1 }); }
-  }
-};
 
 /* ---------------------------------------------------------------- the family's real page modules */
 ["phone/termux-jobs/web/meridian-jobs.js", "library/search/web/meridian-struct.js", "media/render/web/meridian-render.js", "media/stage/web/meridian-media.js", "agent/coder/web/meridian-coder.js"].forEach((f) => require(R(f)));

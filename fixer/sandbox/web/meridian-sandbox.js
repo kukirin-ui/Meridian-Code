@@ -50,7 +50,6 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
   var CHUNK = 60000;             /* characters of base64 per upload job, well under the runner's 100 000 */
   var OUT_CAP = 22000;           /* stdout bytes kept: base64 of it plus stderr must stay under Core's 40 000 */
   var ERR_CAP = 2400;            /* stderr bytes kept (head and tail) */
-  var BUSY_WAIT_MS = 180000;     /* how long to wait for Parallel's one runner when another job holds it */
   var LANGS = ["python", "c", "cpp", "javascript", "typescript", "bash", "go", "rust", "lua", "ruby", "java", "kotlin", "perl", "php"];
 
   /* Build time grows with size; a 5000-line C++ or Rust file takes minutes on a phone. [base seconds, per 1000 lines] */
@@ -89,39 +88,10 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
     return { build: Math.round(b[0] + b[1] * k), run: Math.round(10 + 4 * k) };
   }
 
-  /* ---------- Parallel's job runner (index.html). Looked up on each call: the page defines it after this file loads. ---------- */
-  function host() {
-    if (typeof MeridianPage.need("parallel.jobOpen") !== "function" || typeof MeridianPage.need("parallel.jobPoll") !== "function") return null;
-    return { open: MeridianPage.need("parallel.jobOpen"), poll: MeridianPage.need("parallel.jobPoll"), cancel: MeridianPage.need("parallel.jobCancel"), core: typeof MeridianPage.need("parallel.core") === "function" ? MeridianPage.need("parallel.core") : function () { return false; } };
-  }
-  function coreOn() { var h = host(); try { return !!(h && h.core()); } catch (e) { return false; } }
-  var REASONS = { busy: "Termux is busy with another command.", full: "Too many commands are running.", missing: "Termux is not installed.",
-                  setup: "Termux is not connected to Parallel yet (Setup).", permission: "Android has not allowed Parallel to run Termux commands." };
-
-  /* One job: resolves { out, code } when it ends; rejects when it cannot start or runs past maxMs (then it is cancelled).
-     cancelled (optional): the owner's Stop, asked each second; when it says yes the job is cancelled in Termux and the
-     promise rejects with "Stopped by the owner." (engineering/intelligence-system-architecture) */
+  /* ---------- the jobs: phone/termux-jobs' one quiet Termux script (Parallel's runner, or Core's when no screen is there) ---------- */
   var STOPPED = "Stopped by the owner.";
-  function runJob(cmd, maxMs, cancelled) {
-    return new Promise(function (resolve, reject) {
-      var h = host(); if (!h) { reject(new Error("Parallel's Termux runner is not on this page.")); return; }
-      var t0 = Date.now(), handle = null, timer = 0, started = 0;
-      function isCancelled() { try { return typeof cancelled === "function" && !!cancelled(); } catch (e) { return false; } }
-      (function open() {
-        if (isCancelled()) { reject(new Error(STOPPED)); return; }
-        var r; try { r = h.open(cmd, null, {}); } catch (e) { r = String(e && e.message || e); }
-        if (r && typeof r === "object") { handle = r; handle.kind = "sandbox"; started = Date.now(); timer = W.MeridianClock.every(1, poll, { name: "fixer.sandbox", hidden: true }); return; }
-        if (r === "busy" && Date.now() - t0 < BUSY_WAIT_MS) { setTimeout(open, 900); return; }
-        reject(new Error(REASONS[r] || String(r || "Termux did not take the job.")));
-      })();
-      function poll() {
-        var st = null; try { st = JSON.parse(h.poll(handle)); } catch (e) { st = null; }
-        if (st && st.done) { if (timer && timer.stop) timer.stop(); resolve({ out: String(st.out || "").replace(/\r/g, ""), code: Number(st.code) }); return; }
-        if (isCancelled()) { if (timer && timer.stop) timer.stop(); try { h.cancel(handle); } catch (e) { } reject(new Error(STOPPED)); return; }
-        if (Date.now() - started > maxMs) { if (timer && timer.stop) timer.stop(); try { h.cancel(handle); } catch (e) { } reject(new Error("The Sandbox job ran past its time limit and was stopped.")); }
-      }
-    });
-  }
+  function coreOn() { try { return !!(W.MeridianJobs && W.MeridianJobs.channel().core()); } catch (e) { return false; } }
+  function runJob(cmd, maxMs, cancelled) { return W.MeridianJobs ? W.MeridianJobs.script(cmd, maxMs, cancelled) : Promise.reject(new Error("The Termux jobs (meridian-jobs.js) are not on this page.")); }
 
   /* ---------- memory: the budget from Core's reading, the owner's RAM Plus switch ---------- */
   var RAM_SHARE = 0.85, RAMPLUS_KEY = "m-sandbox-ramplus";
@@ -422,9 +392,15 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
     return run(o).then(function (r) {
       var v = judge(r, String(byExit ? "" : q.expect), byExit), tool = r.error ? "" : missing(r, o);
       var why = tool ? tool + " is not installed in Termux, so this was not run. Install it, then try again." : v.pass ? "" : v.diff;
-      return { verdict: tool || v.unsure ? "" : v.pass ? "pass" : "fail", why: why, exit: r.exit, out: r.out, err: r.err, ms: r.ms, timedOut: r.timedOut, phase: r.phase, cut: !!r.cut,
+      return { verdict: tool || v.unsure ? "" : v.pass ? "pass" : "fail", why: why, exit: r.exit, out: r.out, err: r.err, ms: r.ms, timedOut: r.timedOut, phase: r.phase, cut: !!r.cut, error: r.error || (tool ? why : ""),
         used: ["sandbox:" + q.lang], evidence: r.error || tool ? null : { command: String((r.phase === "build" ? o.build : o.cmd) || ""), exit: r.exit, ms: r.ms, checked: byExit ? "exit 0" : "the exact output" }, warning: r.auditWarning || "" };
     });
+  });
+  if (W.MeridianEngines) W.MeridianEngines.answer("run", "tools", function (q) {
+    return readTools(q.fresh === true).then(function (t) { var o = {}; LANGS.forEach(function (k) { o[k] = !!t.langs[k]; }); return { verdict: "read", langs: o, versions: Object.assign({}, t.versions) }; });
+  });
+  if (W.MeridianEngines) W.MeridianEngines.answer("run", "keep", function (q) {
+    return keep(q["case"], q.files, q.model).then(function (r) { return { verdict: r.ok ? "kept" : "", path: r.path || "", episode: r.episode || "", trust: r.episode ? r.core : "", why: r.error || (r.episode ? "" : r.core || "") , core: r.core || "" }; });
   });
   /* the fix audit's oldest rows go to Termux through this runner (fixer/audit keeps no runner of its own) */
   if (W.MeridianFixAudit) W.MeridianFixAudit.archiveWith(function (cmd, maxMs) { return runJob(cmd, maxMs).catch(function () { return null; }); });

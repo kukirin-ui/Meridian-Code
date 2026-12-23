@@ -278,7 +278,7 @@
   function railHtml(b) {
     var P = L.rp, X = Rp(), busy = P.busyFor[b.id], m = P.mins[b.id], dt = X.debugTarget ? X.debugTarget(b) : null;
     var dis = busy ? " disabled" : "", canMin = b.status === "failing" && b.lines >= 2;
-    var sbWhy = !W.MeridianSandbox ? "The Sandbox is not loaded." : !(b.minimized ? b.minimized.paths : b.paths).length ? "It runs a problem's files; this one has none." : "";
+    var sbWhy = !W.MeridianEngines.has("run", "code") ? "The Sandbox is not in this app." : !(b.minimized ? b.minimized.paths : b.paths).length ? "It runs a problem's files; this one has none." : "";
     var h = '<aside class="rpcol rprail" aria-label="What to do"><b>Work on it</b>' + (busy ? '<p class="lb-warn">' + EM(busy) + '</p>' : '')
       + '<div class="rpacts">'
       + '<button class="btn" type="button" data-rp="replay" data-id="' + EM(b.id) + '"' + dis + '>Replay</button>'
