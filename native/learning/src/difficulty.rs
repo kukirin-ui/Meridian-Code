@@ -257,7 +257,7 @@ const TALK: &[&str] = &[
 ];
 
 /// lower case, Croatian letters folded, so "rijesi" finds "riješi"
-fn fold(s: &str) -> String {
+pub(crate) fn fold(s: &str) -> String {
     s.chars()
         .flat_map(char::to_lowercase)
         .map(|c| match c {
@@ -269,7 +269,7 @@ fn fold(s: &str) -> String {
         })
         .collect()
 }
-fn words(folded: &str) -> Vec<&str> {
+pub(crate) fn words(folded: &str) -> Vec<&str> {
     folded.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '+' || c == '#')).map(|w| w.trim_matches('-')).filter(|w| !w.is_empty()).collect()
 }
 fn is(w: &str, list: &[&str]) -> bool {

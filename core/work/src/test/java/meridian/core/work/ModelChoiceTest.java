@@ -168,4 +168,21 @@ public final class ModelChoiceTest {
     }
 
     @Test public void aRecordThatCannotBeReadStopsNoJob() { db.close(); assertEquals(8080, go("agent", 0, false, 0).port); }
+
+    private String said(String reply) { return "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":" + reply + "}}]}"; }
+    @Test public void aTalkJobThatGotNoAnswerGoesToTheNextBiggerModelThatRuns() {
+        String ask = "{\"messages\":[{\"role\":\"system\",\"content\":\"Say I don't know when you do not know.\"},{\"role\":\"user\",\"content\":\"tko je napisao ovu knjigu?\"}]}";
+        assertEquals("said it does not know", ModelFacts.weak("aurora", 2, ask, said("\"Ne znam.\"")));
+        assertEquals("gave no answer", ModelFacts.weak("chat", 2, ask, said("null")));
+        assertEquals("an answer", "", ModelFacts.weak("aurora", 2, ask, said("\"Napisao ju je Ivo Andrić.\"")));
+        assertEquals("the Coder's jobs are judged by their tests", "", ModelFacts.weak("code", 2, ask, said("\"Ne znam.\"")));
+        assertEquals("a tool call has no words", "", ModelFacts.weak("aurora", 2, ask, "{\"choices\":[{\"message\":{\"content\":\"\",\"tool_calls\":[{\"id\":\"1\"}]}}]}"));
+        assertEquals("not JSON: nobody can say", "", ModelFacts.weak("aurora", 2, ask, "data: {"));
+        /* 8080 runs 4B, 8081 runs 2B */
+        int[] order = R.table.job("aurora").ports;
+        assertEquals(8080, R.bigger("aurora", order, 8081, p -> ModelFacts.seat(p, props.get(p)), 0, p -> phone.getOrDefault(p, Router.Health.DOWN), new Breaker(), 0));
+        assertEquals("nothing bigger runs", 0, R.bigger("aurora", order, 8080, p -> ModelFacts.seat(p, props.get(p)), 0, p -> phone.getOrDefault(p, Router.Health.DOWN), new Breaker(), 0));
+        phone.put(8080, Router.Health.DOWN);
+        assertEquals("a bigger one that does not run is not started", 0, R.bigger("aurora", order, 8081, p -> ModelFacts.seat(p, props.get(p)), 0, p -> phone.getOrDefault(p, Router.Health.DOWN), new Breaker(), 0));
+    }
 }

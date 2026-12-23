@@ -29,6 +29,11 @@ public final class AskTest {
         assertTrue(hard, (hard.contains("\"need\":3") || hard.contains("\"need\":4")) && hard.contains("\"model\":\"Small\"") && hard.contains("\"seen\":1") && hard.contains("\"passed\":0"));
     }
 
+    @Test public void anAnswerThatIsNoneIsSeenWithoutAModel() {
+        assertEquals("{\"ok\":true,\"weak\":true,\"why\":\"said it does not know\"}", Ask.answer("engine.judge", "{\"question\":\"who made it?\",\"reply\":\"Nažalost, ne znam.\",\"need\":2}"));
+        assertEquals("{\"ok\":true,\"weak\":false,\"why\":\"\"}", Ask.answer("engine.judge", "{\"question\":\"who made it?\",\"reply\":\"Alen did.\",\"need\":2}"));
+    }
+
     @Test public void tokensAreCharactersOverThreePointTwo() {
         assertEquals("{\"tokens\":4}", Ask.answer("engine.tokens", "{\"chars\":10}"));
     }

@@ -285,6 +285,13 @@ public class WorkService extends Service {
         return WorkRecord.route(job, port, why, tried, Choice.name(seat(port).model), j == null ? job : j.measure, order);
     }
 
+    /** a first answer that took longer than this is not asked for again: the apps wait 90 seconds for a talk job (voice/aurora) */
+    private static final long STEP_UP_MS = 40000;
+    /** the answer a stronger model was asked to better; it comes back when that one fails */
+    private static final class First {
+        final String text; final int code, port; final Map<String, Object> route;
+        First(String text, int code, int port, Map<String, Object> route) { this.text = text; this.code = code; this.port = port; this.route = route; }
+    }
     private String engine() { return FamilyDataProvider.portData(this, "prm.engine", null); }
 
     /* ---------------------------------------------------------------- http (model answers, NullCloud streams) */
@@ -313,10 +320,10 @@ public class WorkService extends Service {
             long t0 = System.currentTimeMillis();
             String url = url0; int port = direct; Map<String, Object> route = null;
             List<String> tried = new ArrayList<>();
-            boolean hold; int[] order = null;
+            boolean hold; int[] order = null; int need = 0; double tokens = 0; First first = null;
             if (routed) {
-                final boolean image = ModelFacts.image(body); final double tokens = ModelFacts.tokens(body);
-                final int need = weigh(router.table.job(job), body, false);
+                final boolean image = ModelFacts.image(body); tokens = ModelFacts.tokens(body);
+                need = weigh(router.table.job(job), body, false);
                 Router.Route r = decide(job, app, verified, pick, image, tokens, need, t0, Topology.BREAKER);
                 tried.addAll(r.tried);
                 /* no server for the job: Core starts the first one of its order that may be started and waits for it (not when
@@ -407,11 +414,27 @@ public class WorkService extends Service {
                 if (!router.table.job(job).chain()) break;   /* a seat has no next server: its answer, or its error, is the result */
                 if (!Router.failover(code, err, sb.toString()) || (stream && code > 0 && code < 400 && sb.length() > 0)) {
                     if (code > 0 && code < 500) Topology.BREAKER.ok(port);
-                    break;
+                    /* a talk or reading job whose answer is none ("I don't know", empty, a loop): the next bigger model that runs already
+                       answers once instead. Nothing is started for it. Not after a slow first answer: the asker waits for both together */
+                    if (first != null || stream || code != 200 || err.length() > 0 || System.currentTimeMillis() - t0 > STEP_UP_MS) break;
+                    String none; int up;
+                    try {
+                        none = ModelFacts.weak(router.table.job(job).measure, need, body, sb.toString());
+                        up = none.isEmpty() ? 0 : router.bigger(job, order, port, WorkService::seat, tokens, PROBE, Topology.BREAKER, System.currentTimeMillis());
+                    } catch (Throwable t) { Log.w("MeridianWork", "the answer was not judged; it stands", t); break; }
+                    if (up == 0 || PAUSED.contains(up)) break;
+                    String who = Choice.name(seat(port).model);
+                    first = new First(sb.toString(), code, port, route);
+                    tried.add(port + " " + none);
+                    port = up; url = "http://127.0.0.1:" + port + path;
+                    route = routed(job, port, who + " " + none + ", so " + Choice.name(seat(port).model) + " answered", tried, order);
+                    put(WorkService.this, app, id, "running", "http", "", 0, "", System.currentTimeMillis() - t0, null, route);
+                    continue;
                 }
                 /* the server failed before it answered: it is skipped for a while (a too-small context is not its fault) */
                 boolean contextOnly = code == 400;
                 if (!contextOnly) Topology.BREAKER.fail(port, System.currentTimeMillis());
+                if (first != null) break;   /* the stronger one failed: the first answer stands */
                 tried.add(port + (contextOnly ? " context too small" : " failed: " + (code > 0 ? "HTTP " + code : err)));
                 int next = router.after(job, order, port, PROBE, Topology.BREAKER, System.currentTimeMillis(), tried);
                 if (next == 0) {
@@ -425,6 +448,7 @@ public class WorkService extends Service {
                 put(WorkService.this, app, id, "running", "http", "", 0, "", System.currentTimeMillis() - t0, null, route);
             }
             boolean wasCancelled = !LIVE.containsKey(jobKey);
+            if (first != null && !wasCancelled && (code != 200 || err.length() > 0)) { sb.setLength(0); sb.append(first.text); code = first.code; err = ""; port = first.port; route = first.route; }
             Hooks hk = hooks;
             if (!wasCancelled && !routed && !stream && code == 0 && err.length() > 0 && hk != null) {
                 put(WorkService.this, app, id, "running", "http", "Local model unreachable; trying paired Core…", 0, "", System.currentTimeMillis() - t0);

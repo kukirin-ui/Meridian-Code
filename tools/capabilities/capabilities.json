@@ -540,6 +540,15 @@
      ]
     },
     {
+     "name": "The right model for each message",
+     "what": "Before any model sees a message, Meridian weighs how hard it is: an easy one goes to the small model, a hard one to the strong one. When the answer is none (empty, \"I don't know\", going round in circles), a bigger model takes over, in Chat, with Aurora and in NullCloud.",
+     "stations": [
+      "engine/router",
+      "engine/answer",
+      "core/work"
+     ]
+    },
+    {
      "name": "Rescue",
      "what": "When the answering model fails a job, a stronger model is asked, and the rescue is kept as a lesson.",
      "stations": [

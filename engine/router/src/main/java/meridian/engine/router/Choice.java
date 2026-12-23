@@ -79,6 +79,15 @@ public final class Choice {
     private static final java.util.regex.Pattern SIZE = java.util.regex.Pattern.compile("(?i)(?<![a-z0-9.])(\\d{1,3}(?:[._]\\d{1,2})?)b(?![a-z0-9])");
     /** billions of parameters as the file's name says ("Qwen3.5-4B-Q4_K_M"), 0 when it does not */
     static double size(String model) { java.util.regex.Matcher m = SIZE.matcher(name(model)); return m.find() ? Double.parseDouble(m.group(1).replace('_', '.')) : 0; }
+    /** the ports of order whose model is bigger than the one on port, the next bigger one first; a model whose name does not say its size is none of them */
+    static int[] stronger(int[] order, int port, Seats seats, double tokens) {
+        Seat me = seats.look(port); double mine = me == null ? 0 : size(me.model);
+        if (mine <= 0) return new int[0];
+        List<Seat> up = new ArrayList<>();
+        for (int p : order) { Seat s = p == port ? null : seats.look(p); if (s != null && size(s.model) > mine && (s.ctx <= 0 || tokens <= s.ctx)) up.add(s); }
+        up.sort((a, b) -> Double.compare(size(a.model), size(b.model)));
+        return up.stream().mapToInt(s -> s.port).toArray();
+    }
     /** the hardest message a model of this size is asked first for (the same steps as Chat's defaultJobs) */
     static int strong(double size) { return size <= 1 ? 1 : size <= 2.5 ? 2 : size <= 6 ? 3 : 4; }
 

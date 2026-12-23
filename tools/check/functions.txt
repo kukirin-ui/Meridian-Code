@@ -1387,6 +1387,7 @@ capability Coder: Proven cards
 capability Coder: Reads the whole project
 capability Coder: Rescue
 capability Coder: Reverse engineering
+capability Coder: The right model for each message
 capability Coder: Undo
 capability Coder: Work on a project
 capability Coder: Write new

@@ -1,5 +1,5 @@
 /* engine/answer on Chat's page: the right model for a message at once, a stronger one when it fails, never past the owner's lock.
-   Core's scale (engine.weigh) is stood in for here; AskTest and native/learning try the real one.   node engine/answer/test/answertest.js */
+   Core's scale (engine.weigh) and its judge (engine.judge) are stood in for here; AskTest and native/learning try the real one.   node engine/answer/test/answertest.js */
 "use strict";
 const K = require("../../../tools/check/testkit.js");
 let fails = 0;
@@ -7,8 +7,8 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
 (async () => {
   const a = K.app("chat", { window: { AbortController } });
   a.run(`
-    var NEED = 2, PAST = [], WEIGHED = [], LOADS = [], KEPT = [], BAD = {};
-    window.MeridianData = Object.assign(window.MeridianData || {}, { call: function (m, js) { var q = JSON.parse(js); if (m !== "engine.weigh") return ""; WEIGHED.push(q); return JSON.stringify({ ok: true, need: NEED, why: [], past: PAST }); } });
+    var NEED = 2, PAST = [], WEIGHED = [], JUDGED = [], LOADS = [], KEPT = [], BAD = {};
+    window.MeridianData = Object.assign(window.MeridianData || {}, { call: function (m, js) { var q = JSON.parse(js); if (m === "engine.judge") { JUDGED.push(q); var no = !q.reply || /do not know/.test(q.reply); return JSON.stringify({ ok: true, weak: no, why: no ? "said it does not know" : "" }); } if (m !== "engine.weigh") return ""; WEIGHED.push(q); return JSON.stringify({ ok: true, need: NEED, why: [], past: PAST }); } });
     MeridianEngines.answer("knowledge", "find", function (q) { return { verdict: "nothing", text: "", used: [], cards: [], judged: [{ text: "earlier", model: "Small", pass: false }] }; });
     MeridianEngines.answer("knowledge", "keep", function (i) { KEPT.push(i.episode); return { verdict: "kept", id: "e1" }; });
     X.mesh.on = true; X.mesh.lock = ""; X.mesh.loaded = "s"; X.mesh.phase = "running";

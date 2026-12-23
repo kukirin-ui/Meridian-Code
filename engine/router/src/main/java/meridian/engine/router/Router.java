@@ -227,6 +227,15 @@ public final class Router {
         return 0;
     }
 
+    /** The next bigger model that runs and is free now, for a job whose answer from port was none; 0 when there is none. */
+    public int bigger(String jobName, int[] order, int port, Choice.Seats seats, double tokens, Probe probe, Breaker breaker, long now) {
+        Table.Job j = table.job(jobName);
+        if (j == null || !j.chain()) return 0;
+        for (int p : Choice.stronger(order == null || order.length == 0 ? j.ports : order, port, seats, tokens))
+            if ((breaker == null || breaker.blocked(p, now) == null) && (probe == null || probe.look(p) == Health.UP)) return p;
+        return 0;
+    }
+
     /** True when an answer means "try the next server": no answer at all, a server error, or a prompt too long for its context. */
     public static boolean failover(int code, String err, String body) {
         if (code == 0) return err != null && err.length() > 0;

@@ -82,6 +82,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 - **Reverse engineering**: Reads a compiled program's header, libraries and functions, and turns an APK, JAR or DEX back into Java source after asking. (`agent/coder`)
 - **Write new**: Makes a new program from one sentence, checks it and saves it to Termux. (`fixer/code`)
 - **Forge**: From one sentence to a tested, reviewed, packaged product, every stage with its evidence. (`fixer/code`)
+- **The right model for each message**: Before any model sees a message, Meridian weighs how hard it is: an easy one goes to the small model, a hard one to the strong one. When the answer is none (empty, "I don't know", going round in circles), a bigger model takes over, in Chat, with Aurora and in NullCloud. (`engine/router`, `engine/answer`, `core/work`)
 - **Rescue**: When the answering model fails a job, a stronger model is asked, and the rescue is kept as a lesson. (`agent/rescue`)
 - **Coder fix cards**: A proven change records the real fix (later changes preferred, new files skipped) so the library gets the actual repair. (`agent/coder`)
 

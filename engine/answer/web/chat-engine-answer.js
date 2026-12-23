@@ -342,7 +342,7 @@ MeridianEngines.answer("models", "better", async function (i, ctx) {
   const M = i.model, m = modelBy(M && M.id), reply = String(i.reply || "");
   if (!m) return { verdict: i.error ? "failed" : "enough", why: reply };
   if (i.error) return afterError(M, m, reply);
-  const r = await afterAnswer(M, m, reply);
+  const r = await afterAnswer(M, m, reply, i.question);
   /* it had to give way: kept as a failed answer of this model, so the next message like this one starts with a stronger one */
   if (r.verdict === "next" && i.question) ctx.ask("knowledge", "keep", { episode: { slot: turnRole(i.question), prompt: String(i.question).slice(0, 4000), reply: reply.slice(0, 2000), model: m.name, reward: 0, evidence: "it did not know, or gave no answer; " + r.model.name + " took over" } });
   return r;
@@ -382,22 +382,25 @@ async function afterError(M, m, er) {
   if (!nx.ok) return failed(why + ". " + nx.msg);
   return { verdict: "next", model: facts(nx.m, "", M.need, Object.assign({}, M, { line: 1, line1: "", tries: M.tries + 1, again: false })), note: why };
 }
-async function afterAnswer(M, m, reply) {
+async function afterAnswer(M, m, reply, question) {
   const enough = function (note) { return { verdict: "enough", model: M, note: note || "" }; };
-  if (!meshWeak(reply, M.need)) return enough();
+  /* the one judge of every app (engine.judge, native/learning answer): it says only that this is no answer, never that one is right */
+  const j = engineAsk("engine.judge", { question: question || "", reply: noRules(reply), need: M.need || 0 });
+  if (j ? !j.weak : noRules(reply)) return enough();
+  const none = j ? j.why : "gave no answer";
   /* the small line 2 took an easy message and was not sure: line 1 answers, it is loaded already */
   const l1 = M.line === 2 ? modelBy(M.line1) : null;
   if (l1 && paramsOf(m) < paramsOf(l1)) {
     if (X.mesh.loaded !== l1.id) { saying("Loading " + l1.name + "…", l1.name); if (!(await meshLoad(l1)).ok) return enough(l1.name + " did not start"); }
     saying(M.path.concat([l1.name]).join(" → ") + " · answering…", l1.name);
-    return { verdict: "next", model: facts(l1, "", M.need, Object.assign({}, M, { line: 1, line1: "", hops: M.hops + 1 })), note: m.name + " was not sure, so line 1 answered" };
+    return { verdict: "next", model: facts(l1, "", M.need, Object.assign({}, M, { line: 1, line1: "", hops: M.hops + 1 })), note: m.name + " " + none + ", so line 1 answered" };
   }
   /* line 1 was not sure: line 2 answers on its own server, no model is swapped. This works with a picked (locked) model too */
   const l2 = M.line === 1 ? roleModel("helper") : null;
   if (l2 && !l2.missing && l2.id !== m.id && paramsOf(l2) > paramsOf(m)) {
-    if ((await line2Up(l2, m.name + " was not sure · starting line 2 (" + l2.name + ")…")).ok) {
+    if ((await line2Up(l2, m.name + " " + none + " · starting line 2 (" + l2.name + ")…")).ok) {
       saying(M.path.concat([l2.name]).join(" → ") + " · answering…", l2.name);
-      return { verdict: "next", model: facts(l2, "", M.need, Object.assign({}, M, { line: 2, line1: "" })), note: m.name + " was not sure, so line 2 answered" };
+      return { verdict: "next", model: facts(l2, "", M.need, Object.assign({}, M, { line: 2, line1: "" })), note: m.name + " " + none + ", so line 2 answered" };
     }
     if (userStop) return enough();
   }
@@ -406,7 +409,7 @@ async function afterAnswer(M, m, reply) {
   const nx = await loadStronger(m, M.path);
   if (!nx) return enough();
   if (!nx.ok) return enough(nx.m.name + " did not start");
-  return { verdict: "next", model: facts(nx.m, "", M.need, Object.assign({}, M, { line: 1, line1: "", hops: M.hops + 1 })), note: m.name + " was not sure" };
+  return { verdict: "next", model: facts(nx.m, "", M.need, Object.assign({}, M, { line: 1, line1: "", hops: M.hops + 1 })), note: m.name + " " + none };
 }
 
 /* ---------- models.answer ----------

@@ -69,6 +69,7 @@ public final class Ask {
             if ("engine.memory".equals(method)) return memory(json);
             /* how hard a message is and how each model did on messages like it, before any model sees it (native/learning difficulty) */
             if ("engine.weigh".equals(method)) return meridian.kernel.rust.RustCore.call("weigh", json);
+            if ("engine.judge".equals(method)) return meridian.kernel.rust.RustCore.call("judge", json);
             if ("engine.tokens".equals(method)) return tokens(json);
             if ("engine.learn".equals(method)) return learn(json);
             if ("engine.pulse".equals(method)) return pulse(json);

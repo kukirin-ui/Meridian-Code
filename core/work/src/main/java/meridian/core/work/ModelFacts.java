@@ -44,16 +44,30 @@ public final class ModelFacts {
      *  Coder's and the media jobs are not weighed: they name their model by its role */
     static final java.util.Set<String> TALK = java.util.Set.of("chat", "aurora", "read", "research");
     /** how hard the newest message of a request is, 1 to 4 (native/learning difficulty); 0: not weighed */
-    public static int need(String measure, String body) {
-        if (!TALK.contains(measure) || body == null) return 0;
-        Object list; try { list = map(Json.parse(body)).get("messages"); } catch (IllegalArgumentException e) { return 0; }
-        if (!(list instanceof java.util.List)) return 0;
+    public static int need(String measure, String body) { return TALK.contains(measure) ? needOf(measure, newest(body)) : 0; }
+    /** the newest message of the owner in a request, "" when there is none in words */
+    private static String newest(String body) {
+        Object list; try { list = map(Json.parse(body == null ? "{}" : body)).get("messages"); } catch (IllegalArgumentException e) { return ""; }
+        if (!(list instanceof java.util.List)) return "";
         java.util.List<?> l = (java.util.List<?>) list;
         for (int i = l.size() - 1; i >= 0; i--) {
             Map<?, ?> m = map(l.get(i));
-            if ("user".equals(m.get("role"))) return m.get("content") instanceof String ? needOf(measure, (String) m.get("content")) : 0;
+            if ("user".equals(m.get("role"))) return m.get("content") instanceof String ? (String) m.get("content") : "";
         }
-        return 0;
+        return "";
+    }
+    /** why a talk or reading job's whole answer is none (native/learning answer), "" when it is one or nobody can say */
+    public static String weak(String measure, int need, String body, String answer) {
+        if (!TALK.contains(measure)) return "";
+        Object choices; try { choices = map(Json.parse(answer)).get("choices"); } catch (IllegalArgumentException e) { return ""; }
+        if (!(choices instanceof java.util.List) || ((java.util.List<?>) choices).isEmpty()) return "";
+        Map<?, ?> m = map(map(((java.util.List<?>) choices).get(0)).get("message")); if (m.isEmpty()) return "";
+        Object calls = m.get("tool_calls"), said = m.get("content");
+        Map<String, Object> q = new LinkedHashMap<>();
+        q.put("question", newest(body)); q.put("reply", said instanceof String ? said : ""); q.put("need", (double) need);
+        q.put("called", calls instanceof java.util.List && !((java.util.List<?>) calls).isEmpty());
+        Object why = map(Json.parse(meridian.kernel.rust.RustCore.call("judge", Json.json(q)))).get("why");
+        return why instanceof String ? (String) why : "";
     }
     public static int needOf(String measure, String text) {
         if (!TALK.contains(measure) || text == null || text.isBlank()) return 0;

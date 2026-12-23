@@ -1,7 +1,6 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
 const JOB_NAMES = { 1: "Talk", 2: "Quick questions", 3: "Code and reasoning", 4: "Hard thinking" };
-const WEAK_RX = /\bESCALATE\b|\bI (do not|don't) know\b|\bI('m| am) not sure\b|\bI can(no|')t (help|answer|do that)\b|\bnisam siguran\b|\bne znam\b|\bnemam informacij/i;
 
 function jobName(j) { return JOB_NAMES[j]; }
 function defaultJobs(pb) { return pb <= 1 ? [1] : pb <= 2.5 ? [1, 2] : pb <= 6 ? [2, 3] : pb <= 16 ? [3, 4] : [4]; }
@@ -35,13 +34,8 @@ function meshNext(cur, skip) {
   const pb = paramsOf(cur);
   return meshUsable().filter(function (m) { return m.id !== cur.id && paramsOf(m) > pb && !(skip || []).includes(m.id); }).sort(bySize)[0] || null;
 }
-function meshWeak(reply, need) {
-  const r = String(reply || "").replace(/(?<!\n)(?:\n+[^\S\n]*—[^\n]*)+\s*$/, "").trim();
-  if (!r) return true;   /* nothing left after the repeated rules were taken out */
-  if (WEAK_RX.test(r)) return true;
-  if (/^(Failed|Error|HTTP \d)/i.test(r)) return true;
-  return need >= 3 && r.length < 40;
-}
+/* a reply without the repeated rules some models end with */
+function noRules(reply) { return String(reply || "").replace(/(?<!\n)(?:\n+[^\S\n]*—[^\n]*)+\s*$/, "").trim(); }
 function anyRoleUp() { const p = pipeState(); return ROLE_KEYS.some(function (r) { return !!p.up[r]; }); }
 /* after a seat changed in Ports: stop what is no longer picked. The stops are one chain. If one returns false,
    the next role is not stopped. A role that did stop stays down: nothing here starts it again.

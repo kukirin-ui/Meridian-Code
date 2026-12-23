@@ -279,6 +279,12 @@ pub fn call(op: &str, args: &str) -> Result<String, Error> {
                 .collect();
             json!({"ok": true, "need": w.need, "points": w.points, "why": w.why, "past": past})
         }
+        "judge" => {
+            let need = a.get("need").and_then(Value::as_u64).unwrap_or(0).min(4) as u8;
+            let called = a.get("called").and_then(Value::as_bool).unwrap_or(false);
+            let why = learning::answer::weak(st(&a, "question").unwrap_or(""), st(&a, "reply").unwrap_or(""), need, called);
+            json!({"ok": true, "weak": why.is_some(), "why": why.unwrap_or("")})
+        }
         "structSimilarity" => json!({"ok": true, "score": retrieval::structural::similarity(st(&a, "a").unwrap_or(""), st(&a, "b").unwrap_or(""))}),
         "summarise" => {
             let frames: Vec<Frame> = a
