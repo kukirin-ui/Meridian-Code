@@ -687,3 +687,75 @@ function real_after_heredoc() {
     let real = scan::run("uses", &json!({ "root": tmp.root_str(), "name": "real_after_heredoc" }));
     assert_eq!(real["definitions"].as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn around_returns_whole_functions_callers_callees_and_respects_budget() {
+    let tmp = TempDir::new("around");
+    tmp.write(
+        "src/math.js",
+        r#"export function clampValue(v, lo, hi) {
+  if (v < lo) return lo;
+  if (v > hi) return hi;
+  return v;
+}
+"#,
+    );
+    tmp.write(
+        "src/calc.js",
+        r#"import { clampValue } from "./math.js";
+export function computeRatio(a, b) {
+  const raw = a / b;
+  const safe = clampValue(raw, 0, 1);
+  return safe * 100;
+}
+"#,
+    );
+    tmp.write(
+        "src/entry.js",
+        r#"import { computeRatio } from "./calc.js";
+export function renderMetric(x, y) {
+  const pct = computeRatio(x, y);
+  return pct;
+}
+"#,
+    );
+
+    clear_cache(&tmp.path);
+
+    // Line 4 of src/calc.js is inside computeRatio -> must return whole computeRatio, caller renderMetric, callee clampValue
+    let res = scan::run(
+        "around",
+        &json!({
+            "root": tmp.root_str(),
+            "places": [{ "path": "src/calc.js", "line": 4 }],
+            "budget": 4000
+        }),
+    );
+    assert_eq!(res["ok"], true, "around failed: {res}");
+    let items = res["items"].as_array().unwrap();
+    assert!(items.len() >= 3, "expected target + caller + callee: {res}");
+    assert_eq!(items[0]["role"], "target");
+    assert_eq!(items[0]["name"], "computeRatio");
+    assert_eq!(items[0]["start_line"], 2);
+    assert_eq!(items[0]["end_line"], 6);
+    assert!(items[0]["code"].as_str().unwrap().trim_end().ends_with('}'));
+
+    assert!(items.iter().any(|x| x["role"] == "caller" && x["name"] == "renderMetric"), "missing caller: {res}");
+    assert!(items.iter().any(|x| x["role"] == "callee" && x["name"] == "clampValue"), "missing callee: {res}");
+
+    // Tight budget: must cut at whole-function boundaries, never mid-function
+    let tight = scan::run(
+        "around",
+        &json!({
+            "root": tmp.root_str(),
+            "places": [{ "path": "src/calc.js", "line": 4 }],
+            "budget": 180
+        }),
+    );
+    assert_eq!(tight["ok"], true);
+    assert_eq!(tight["truncated"], true);
+    assert!(tight["chars"].as_u64().unwrap() <= 180);
+    for it in tight["items"].as_array().unwrap() {
+        assert!(it["code"].as_str().unwrap().trim_end().ends_with('}'), "cut mid-function: {it}");
+    }
+}

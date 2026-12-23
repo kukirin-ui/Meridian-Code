@@ -7,6 +7,7 @@
 
 #[allow(unsafe_code)]
 pub mod affinity;
+pub mod around;
 pub mod cache;
 pub mod gitignore;
 pub mod graph;

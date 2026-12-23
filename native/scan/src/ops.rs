@@ -27,8 +27,9 @@ pub fn dispatch(op: &str, args: &Value) -> Result<Value, String> {
         "search" => op_search(args),
         "uses" => op_uses(args),
         "impact" => op_impact(args),
+        "around" => crate::around::op_around(args),
         other => Err(format!(
-            "unknown operation '{other}'; expected index, map, find, search, uses, or impact"
+            "unknown operation '{other}'; expected index, map, find, search, uses, impact, or around"
         )),
     }
 }
