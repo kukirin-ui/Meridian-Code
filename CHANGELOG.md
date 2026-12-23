@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.1.0 (unknown)
+## 4.1.0 (2026-12-23)
 
 - **Let an online agent use your phone's tools.** Core has a new page, System > Online. While it is on, Claude, ChatGPT or another agent that speaks MCP can use Meridian: search your library, read a project, do exact sums, run and repair code. It is off until you switch it on, and it shuts by itself after the hours you chose.
 - **You stay in charge.** Each agent comes in only after you compare a number and tap Allow. Reading is free; anything that runs or changes something shows you exactly what was sent and waits for your tap, every time. One switch sends everybody out.
