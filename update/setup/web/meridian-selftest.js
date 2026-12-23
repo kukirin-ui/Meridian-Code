@@ -146,6 +146,7 @@
     "models.choose": [{ job: "chat" }, function (r) { return r.output && r.output.port > 0 || /model/i.test(r.why) ? "" : "it named no port and no reason"; }],
     "models.state": [{}, function (r) { return r.output && Array.isArray(r.output.ports) && r.output.ports.length ? "" : "it listed no ports"; }],
     "run.job": [{ kind: "route", req: { job: "chat" } }, function (r) { var o = r.output; return o && typeof o.ok === "boolean" && !/Core is needed|did not take/.test(o.err) ? "" : "Core's work service did not answer: " + (o && o.err || r.why); }],
+    "run.script": [{ script: "echo four; exit 3", quiet: true }, function (r) { var o = r.output; return o && o.state === "ran" && o.code === 3 && /^four/.test(o.out) ? "" : o && o.why || r.why || "Termux did not give the script's own output and exit code"; }],
     "run.code": [{ lang: "python", files: [{ path: "main.py", text: "print(2 + 2)\n" }], cmd: "python3 main.py", expect: "4\n" }, function (r) { return r.verdict === "pass" ? "" : (r.output && r.output.why || r.why || "the Sandbox did not print 4"); }],
     "repair.diagnose": [{ error: "NameError: name 'totl' is not defined" }, function (r) { return r.output && typeof r.output.summary === "string" && r.output.summary ? "" : "it gave no summary"; }],
     /* benchmark: nothing is learned from it; the template finds the wrong name, so no model is asked */
