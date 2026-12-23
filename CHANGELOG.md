@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.1.0 (unknown)
+
+- **Let an online agent use your phone's tools.** Core has a new page, System > Online. While it is on, Claude, ChatGPT or another agent that speaks MCP can use Meridian: search your library, read a project, do exact sums, run and repair code. It is off until you switch it on, and it shuts by itself after the hours you chose.
+- **You stay in charge.** Each agent comes in only after you compare a number and tap Allow. Reading is free; anything that runs or changes something shows you exactly what was sent and waits for your tap, every time. One switch sends everybody out.
+- **It works with Parallel closed.** The tools answer from the background, and a long job goes on while the agent waits.
+- **Programs start faster.** Small programs run on your phone's fast cores with fewer steps around them, and questions about a project are answered from one quick reading.
+- **The Fixer knows Java.** It repairs unknown names, missing imports and missing marks, and it reads Bash errors better. It also catches common slips such as `json.load` for `json.loads`, the end of a list, or `sort()` used as a value.
+- **Diagrams from text work in Parallel too**, not only in Chat.
+- **Safer pictures.** Code a model writes for Media runs behind a barrier, without your files, commands or the network.
+- **Models you pick yourself are checked.** A download from Hugging Face is compared with the checksum it states.
+- **Trust is earned.** What another app says about a piece of knowledge no longer counts as seen on your phone unless something really ran.
+- **Self-Test knocks on the new door.** It checks that a stranger cannot get in.
+
 ## 4.0.9 (2026-12-23)
 
 - **A local model that uses tools.** A model on your phone can now search your library, run a small program, work out exact sums, read the phone's state, repair code, read a project, draw a picture or a diagram, and go on with what it learned. The phone is asked first; the web only when the library has nothing, and only when you switched it on.
