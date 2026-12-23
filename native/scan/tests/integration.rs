@@ -825,3 +825,47 @@ fn impact_follows_browser_js_window_globals_and_reports_why() {
 
     assert!(tests.iter().any(|x| x["file"] == "fixer/test/codegentest.js" && x["why"] == "MeridianCodegen"));
 }
+
+#[test]
+fn index_uses_and_impact_support_max_total_and_truncated() {
+    let tmp = TempDir::new("max_trunc");
+    tmp.write("base.js", "export function sharedHelper(x) { return x; }\n");
+    for i in 0..5 {
+        tmp.write(
+            &format!("caller_{i}.js"),
+            "import { sharedHelper } from \"./base.js\";\nexport function run() { return sharedHelper(1) + sharedHelper(2); }\n",
+        );
+    }
+    for i in 0..4 {
+        tmp.write_bytes(&format!("bin_{i}.dat"), &[0, 1, 2, 3]);
+    }
+    clear_cache(&tmp.path);
+
+    // index with max=2 on skipped
+    let idx = scan::run("index", &json!({ "root": tmp.root_str(), "max": 2 }));
+    assert_eq!(idx["ok"], true);
+    assert_eq!(idx["skipped"].as_array().unwrap().len(), 2);
+    assert_eq!(idx["total"], 4);
+    assert_eq!(idx["truncated"], true);
+
+    // uses with max=2
+    let u = scan::run("uses", &json!({ "root": tmp.root_str(), "name": "sharedHelper", "max": 2 }));
+    assert_eq!(u["ok"], true);
+    assert_eq!(u["uses"].as_array().unwrap().len(), 2);
+    assert!(u["total"].as_u64().unwrap() >= 5);
+    assert_eq!(u["total"], u["total_uses"]);
+    assert_eq!(u["truncated"], true);
+
+    // impact with max=2
+    let imp = scan::run("impact", &json!({ "root": tmp.root_str(), "files": ["base.js"], "max": 2 }));
+    assert_eq!(imp["ok"], true);
+    assert_eq!(imp["direct"].as_array().unwrap().len(), 2);
+    assert_eq!(imp["total"], 5);
+    assert_eq!(imp["truncated"], true);
+
+    // without max: truncated is false
+    let imp_all = scan::run("impact", &json!({ "root": tmp.root_str(), "files": ["base.js"] }));
+    assert_eq!(imp_all["ok"], true);
+    assert_eq!(imp_all["total"], 5);
+    assert_eq!(imp_all["truncated"], false);
+}

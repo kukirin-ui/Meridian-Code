@@ -72,9 +72,18 @@ fn op_index(args: &Value) -> Result<Value, String> {
     let total_defs: usize = index.files.iter().map(|f| f.defs.len()).sum();
     let code_files: usize = index.files.iter().filter(|f| f.lang.is_some()).count();
 
+    let max_skipped = args
+        .get("max")
+        .and_then(|v| v.as_u64())
+        .map(|n| n as usize);
+    let total_skipped = index.skipped.len();
+    let truncated = max_skipped.is_some_and(|m| total_skipped > m);
+    let limit = max_skipped.unwrap_or(total_skipped);
+
     let skipped: Vec<Value> = index
         .skipped
         .iter()
+        .take(limit)
         .map(|s| json!({ "path": s.path, "why": s.why }))
         .collect();
 
@@ -86,6 +95,8 @@ fn op_index(args: &Value) -> Result<Value, String> {
         "lines": total_lines,
         "definitions": total_defs,
         "skipped": skipped,
+        "total": total_skipped,
+        "truncated": truncated,
         "refreshed": stats.refreshed,
         "cached": stats.cached,
         "rebuilt": stats.rebuilt,
@@ -608,13 +619,24 @@ fn op_uses(args: &Value) -> Result<Value, String> {
         }
     }
 
+    let max_uses = args
+        .get("max")
+        .and_then(|v| v.as_u64())
+        .map(|n| n as usize);
     let total_uses = uses_list.len();
+    let truncated = max_uses.is_some_and(|m| total_uses > m);
+    if let Some(m) = max_uses {
+        uses_list.truncate(m);
+    }
+
     Ok(json!({
         "ok": true,
         "name": name,
         "definitions": definitions,
         "uses": uses_list,
         "total_uses": total_uses,
+        "total": total_uses,
+        "truncated": truncated,
     }))
 }
 
@@ -700,12 +722,32 @@ fn op_impact(args: &Value) -> Result<Value, String> {
         }
     }
 
+    let max_items = args
+        .get("max")
+        .and_then(|v| v.as_u64())
+        .map(|n| n as usize);
+    let total_impacted = direct_json.len() + trans_json.len();
+    let total_tests = tests_json.len();
+    let truncated = max_items.is_some_and(|m| total_impacted > m || total_tests > m);
+    if let Some(m) = max_items {
+        if direct_json.len() >= m {
+            direct_json.truncate(m);
+            trans_json.clear();
+        } else {
+            let rem = m - direct_json.len();
+            trans_json.truncate(rem);
+        }
+        tests_json.truncate(m);
+    }
+
     Ok(json!({
         "ok": true,
         "files": seed_rels,
         "direct": direct_json,
         "transitive": trans_json,
         "tests": tests_json,
+        "total": total_impacted,
+        "truncated": truncated,
     }))
 }
 
