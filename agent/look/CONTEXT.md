@@ -9,7 +9,9 @@ What a project folder says about itself, without a model. One reader for every e
   No limit on the number of files; what it skips it names.
 - **map, find, search, uses, impact, around, edges** are the reader's own answers. A name counts as used from another file only
   when that file can see it there: in JavaScript a global or an import, in Java and Kotlin through its type, in Rust inside the
-  crate or with the crate named, in Python by an import. C, Go, Lua, Ruby and Shell are still matched by the name alone.
+  crate or with the crate named, in Python by an import, in C and C++ through
+  a header (never a `static` one), in Go inside the package or by a capital letter from an imported one, in Lua through require,
+  in Ruby through require or the class's name, in Shell when the file is sourced or run.
 - **error** starts from an error text: the places it names, put into the project's own paths, and for each missing name who
   defines it, or the nearest name there is (the reader's `near`). It is one Termux job. It reads the words of Python, JavaScript, Java, Kotlin, C, C++,
   Rust, Lua and Ruby errors.
