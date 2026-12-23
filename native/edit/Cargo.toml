@@ -16,5 +16,6 @@ name = "meridian-edit"
 path = "src/main.rs"
 
 [dependencies]
+sha = { path = "../sha" }
 serde_json = { workspace = true }
 scan = { path = "../scan" }

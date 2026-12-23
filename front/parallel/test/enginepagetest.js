@@ -27,7 +27,7 @@ w.MeridianWork = { available: () => "1", app: () => "parallel", lease: () => "ok
 w.MeridianEngineHost = { can: () => may, drop() { }, ask: (id, kind, title, text) => { asked.push([kind, title, text]); setTimeout(() => w.__meridianOwner(id, yes, "yes"), 0); } };
 const order = [...html.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g)].map((m) => m[1] || { inline: m[2] });
 vm.createContext(w);
-const ask = async (engine, name, input, seconds) => { const id = "a" + (++seq); put("port.cmd.ask.parallel", "k" + id, { kind: "ask", id, body: JSON.stringify({ engine, ask: name, input, from: "chat", run: "r", seconds: seconds || 60 }) }, "core");
+const ask = async (engine, name, input, seconds, from) => { const id = "a" + (++seq); put("port.cmd.ask.parallel", "k" + id, { kind: "ask", id, body: JSON.stringify({ engine, ask: name, input, from: from || "chat", run: "r", seconds: seconds || 60 }) }, "core");
   for (const t = Date.now(); Date.now() - t < 60000;) { const o = rows["port.cmd.ask.core"] || {}; for (const k in o) { const d = JSON.parse(o[k]).data; if (d.id === id) { delete o[k]; return JSON.parse(d.body); } } await new Promise((r) => setTimeout(r, 10)); } return null; };
 (async () => {
   for (const f of order) vm.runInContext(f.inline !== undefined ? f.inline : fs.readFileSync(path.join(K.root, www[f]), "utf8"), w, { filename: f.inline !== undefined ? "inline" : f });
@@ -41,6 +41,25 @@ const ask = async (engine, name, input, seconds) => { const id = "a" + (++seq); 
   let r = await ask("repair", "fix", { files: [{ path: "main.py", text: BUG }], expect: "6\n" });
   ok(r && r.state === "done" && r.verdict === "pass" && /return s\n/.test(r.output.files[0].text) && jobs.length > 2, "Repair fixes a real program, through real Termux jobs", r);
 
+  /* an agent outside the phone: Core's gate (peer/online) hands its calls to aurora.tools and aurora.tool */
+  const T = (tool, args, allowed, from) => ask("aurora", "tool", { tool, args, client: "Claude", visit: "v1", allowed }, 60, from || "core");
+  r = await ask("aurora", "tools", {}, 20, "core"); const tools = r && r.output && r.output.tools || [], of = (n) => tools.find((t) => t.name === n) || { annotations: {} };
+  ok(tools.length === 14 && tools.every((t) => t.title && t.description && t.inputSchema.type === "object"), "the list has every tool in MCP's form", r);
+  ok(["look_up", "calculate", "look_in_project"].every((n) => of(n).annotations.readOnlyHint === true) && ["run_command", "write_file", "build_program", "run_code", "fix_code", "phone_action"].every((n) => of(n).annotations.readOnlyHint === false), "only reading tools are marked as reading", tools.map((t) => [t.name, t.annotations.readOnlyHint]));
+  r = await T("calculate", { expression: "2^64 + 1" }); ok(r && r.output.ok && /18446744073709551617/.test(r.output.text), "a reading tool answers", r);
+  r = await T("calculate", { expression: "1+1" }, true, "chat"); ok(r && r.state !== "done" && /Only Meridian Core/.test(r.why), "another app cannot speak for an outside agent", r);
+  r = await T("read_page", { url: "http://127.0.0.1:1/" }); ok(r && r.output && !r.output.ok && r.output.text, "a page that cannot be read says why", r);
+  r = await T("draw_diagram", { title: "Work", mermaid: "flowchart TD\n A[Read the file] --> B[Fix it]\n B --> C[Check it]" }); ok(r && r.output && r.output.ok && /Fix it/.test(r.output.text) && Buffer.from(r.output.png, "base64").slice(1, 4).toString() === "PNG", "a diagram is drawn from its text without a model, and the picture comes with it", r);
+  r = await T("make_picture", { description: "a blue disc" }); ok(r && r.output && /not made: .{10,}/i.test(r.output.text), "a picture that no model answered for says so", r);
+  for (const [t, a] of [["phone_status", { what: "memory" }], ["system_health", {}]]) { r = await T(t, a); ok(r && r.state === "done" && /Meridian Core/.test(r.output.text), t + " without Core's readings says what is missing", r); }
+  const before = jobs.length; r = await T("run_command", { command: "echo hi" }); ok(r && r.state !== "done" && /has not allowed/.test(r.why) && jobs.length === before, "without the owner's Allow nothing runs", r);
+  r = await T("run_command", { command: "echo hi; exit 3" }, true); ok(r && r.output.ok === false && /hi[\s\S]*exit 3/.test(r.output.text), "with it the command runs, and its exit code comes back", r);
+  r = await T("run_command", { nothing: 1 }, true); ok(r && r.output.ok === false && /Not run/.test(r.output.text), "a call without what the tool needs is refused with the reason", r);
+  const OUT = HOME + "/outside.py"; fs.writeFileSync(OUT, "print(1)\n"); r = await T("write_file", { path: "~/outside.py", content: "print(2)\n" }, true);
+  ok(r && r.output.ok && fs.readFileSync(OUT, "utf8") === "print(2)\n", "a file is written through the family's checked way", r);
+  r = await T("write_file", { path: "~/outside.py", content: "print((\n" }, true); ok(r && !r.output.ok && fs.readFileSync(OUT, "utf8") === "print(2)\n", "a file that does not parse is not put in place", r);
+  r = await T("run_code", { language: "python", code: "print(6*7)" }, true); ok(r && r.output.ok && /42/.test(r.output.text), "code runs in the Sandbox", r);
+
   fs.mkdirSync(HOME + "/proj"); const MAIN = HOME + "/proj/main.py"; fs.writeFileSync(MAIN, "print(1)\n");
   const model = (job, t) => /numbered steps/.test(t) ? "1. change main.py" : job === "judge" ? "OK" : /reproduces a coding task/.test(t) ? "PATH: meridian_repro.py\n<<<<<<< CONTENT\nimport subprocess, sys\no = subprocess.run([sys.executable, 'main.py'], capture_output=True, text=True).stdout\nassert o == '2\\n', o\n>>>>>>> END" : "TOOL: finish\nSUMMARY: done";
   script = model; put("port.prm.engine", "v", { port: 8080, ctx: 16384, name: "test-model", on: true, url: "http://127.0.0.1:8080" }, "chat");
@@ -50,8 +69,9 @@ const ask = async (engine, name, input, seconds) => { const id = "a" + (++seq); 
 
   fs.writeFileSync(MAIN, "print(1)\n"); yes = false; r = await ask("build", "project", { root: "~/proj", task: "make main.py print 2" });
   ok(r && r.verdict !== "pass" && fs.readFileSync(MAIN, "utf8") === "print(1)\n", "Don't allow changes nothing", [r, fs.readFileSync(MAIN, "utf8")]);
+  for (let q = -1; q !== jobs.length;) { q = jobs.length; await new Promise((x) => setTimeout(x, 400)); }   /* what the calls before left behind has ended */
   may = "0"; const n = jobs.length; r = await ask("build", "project", { root: "~/proj", task: "make main.py print 2" });
-  ok(r && r.state === "failed" && /asks you before every change/.test(r.why) && jobs.length === n, "without a way to ask, nothing begins and it says why", r);
+  ok(r && r.state === "failed" && /asks you before every change/.test(r.why) && jobs.length === n, "without a way to ask, nothing begins and it says why", [r, jobs.slice(n)]);
 
   w.MeridianReach.aside(true); let took = false; ask("repair", "fix", { files: [{ path: "main.py", text: "print(6)\n" }], expect: "6\n" }).then(() => { took = true; }); await new Promise((x) => setTimeout(x, 400));
   ok(!took && Object.keys(rows["port.cmd.ask.parallel"] || {}).length === 1, "when Parallel's screen opens, new asks are left for it");

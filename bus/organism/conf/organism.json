@@ -1264,6 +1264,7 @@
     "engine/fit",
     "care/pulse",
     "peer/mesh",
+    "peer/online",
     "hardware/memory-guard",
     "hardware/battery",
     "library/learn-export",
@@ -2391,6 +2392,27 @@
    ],
    "category": "network",
    "probe": ""
+  },
+  {
+   "id": "peer/online",
+   "name": "Online",
+   "kind": "service",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Meridian's tools for an agent outside this phone: an MCP server in Core that only this phone reaches, a tunnel the owner switches on and off, sign-in with the owner's yes, and his Allow before anything runs or changes.",
+   "depends": [
+    "kernel/rust",
+    "kernel/json",
+    "bus/ports",
+    "core/settings",
+    "core/work",
+    "care/pulse"
+   ],
+   "category": "network",
+   "probe": "com.meridian.core.online.OnlineProbe"
   },
   {
    "id": "phone/apps",
@@ -3623,6 +3645,10 @@
   ],
   [
    "front/core",
+   "peer/online"
+  ],
+  [
+   "front/core",
    "hardware/memory-guard"
   ],
   [
@@ -4112,6 +4138,30 @@
   [
    "peer/mesh",
    "bus/ports"
+  ],
+  [
+   "peer/online",
+   "kernel/rust"
+  ],
+  [
+   "peer/online",
+   "kernel/json"
+  ],
+  [
+   "peer/online",
+   "bus/ports"
+  ],
+  [
+   "peer/online",
+   "core/settings"
+  ],
+  [
+   "peer/online",
+   "core/work"
+  ],
+  [
+   "peer/online",
+   "care/pulse"
   ],
   [
    "phone/apps",

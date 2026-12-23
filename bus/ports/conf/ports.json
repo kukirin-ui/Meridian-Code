@@ -18,7 +18,9 @@
   "build.project": "parallel",
   "build.program": "parallel",
   "run.code": "parallel",
-  "build.look": "parallel"
+  "build.look": "parallel",
+  "aurora.tools": "parallel",
+  "aurora.tool": "parallel"
  },
  "ports": {
   "cap.now": {

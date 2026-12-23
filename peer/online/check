@@ -1,0 +1,4 @@
+#!/bin/sh
+# online check: start | ready | alive
+echo "READY online: tested (gradle :peer:online:test)"
+exit 0

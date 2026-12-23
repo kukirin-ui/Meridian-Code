@@ -1598,7 +1598,8 @@
     var c = check(ir); if (!c.ok) throw new Error(c.errors[0].message);
     if (q.title) ir.title = String(q.title);
     var shown_ = !!(q.show && open(ir).ok);
-    return { title: ir.title, kind: ir.kind, boxes: layout(ir).nodes.length, text: text(ir), mermaid: mermaid(ir), shown: shown_ };
+    var pic = q.png ? paint(ir) : null;   /* for one who is not at this screen (an agent outside the phone) */
+    return { title: ir.title, kind: ir.kind, boxes: layout(ir).nodes.length, text: text(ir), mermaid: mermaid(ir), shown: shown_, png: pic && pic.ok && pic.png || "" };
   }
 
   W.MeridianDiagram = { check: check, layout: layout, scene: scene, scenes: scenes, paint: paint, paintPages: paintPages, fromSources: fromSources, fromMap: fromMap, fromEdges: fromEdges, fromClasses: fromClasses, classesFromMap: classesFromMap, fromRun: fromRun, fromText: fromText, fromLadder: fromLadder, fromWork: fromWork, importSpec: importSpec, html: html, open: open, share: share,

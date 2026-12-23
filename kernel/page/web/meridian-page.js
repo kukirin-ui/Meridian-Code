@@ -186,6 +186,8 @@
     "media.diagram": ["media/diagram", "a diagram of facts the asker has: { run, now, map, files, work, mermaid, ir, classes, title, show (open it on the page) }, one of run, map, files, work (lines), mermaid or ir; or of a project folder: { project (its folder, or empty: the one open in the Coder), focus, level: folder or file } -> { title, kind, boxes, text, mermaid, shown }; what is missing stays missing", 70],
     "phone.read": ["hardware/system", "what the phone is doing now, in words and numbers: { what: all, battery, temperature, memory, cpu, gpu, network, storage or apps }; a value nobody gave is in missing, never made up; verdict read, partly or unreadable", 12],
     "phone.do": ["phone/device-actions", "one of the device actions Meridian has: { do (an action, or list), on, app, which, text }; every confirmation stays as it is; verdict done (read back), sent, declined, failed or not-here", 60],
+    "aurora.tools": ["peer/online", "the tools this app offers an agent outside the phone, in MCP's form; only Core asks: {} -> { tools }", 20],
+    "aurora.tool": ["peer/online", "one of those tools, run for that agent; Core asks after the owner's Allow: { tool, args, client, visit, allowed } -> { ok, text, from, png }", 3600],
     "assurance.health": ["care/health", "how the system is, in plain words: {} -> what is late, off or failed, and the one thing to do about it (todo); verdict healthy, worth-a-look, needs-you or unreadable", 12],
     "assurance.selftest": ["update/setup", "Self-Test: { do: start, state or stop, size: quick or full, scope (part names) }; start is asked by Core's own dialog and answers when the run has begun or not; the page that asked then follows it on the steps sheet and tells the summary once", 180]
   };

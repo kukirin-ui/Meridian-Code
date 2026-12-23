@@ -1,0 +1,91 @@
+package com.meridian.port;
+
+import android.app.KeyguardManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.RemoteInput;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.Log;
+
+/**
+ * One question to the owner, as a notification: Allow and Don't allow, or a written answer. The one way every part without a screen
+ * asks (front/shell EngineService for the Coder, peer/online for an agent outside). Only one question of an asker is open at a time;
+ * a button of an older one does nothing. Swiped away is no. Allow needs the phone unlocked. Used on the main thread.
+ */
+public final class OwnerQuestion {
+    public interface Said { void said(String id, boolean yes, String text); }
+    private static final int SHOWN = 3500;
+    private final Context c; private final String channel, name, about, waiting, action; private final int note;
+    private BroadcastReceiver taps; private String open = ""; private Said to;
+
+    /** channel: its id, the name and what it is for, as Android's settings show them; note: the notification's own number */
+    public OwnerQuestion(Context c, String channel, String name, String about, int note, String waiting) {
+        this.c = c; this.channel = channel; this.name = name; this.about = about; this.note = note; this.waiting = waiting; action = "com.meridian.OWNER." + channel;
+    }
+
+    /** may a question be shown: notifications allowed for the app, and this channel not switched off */
+    public boolean can() {
+        NotificationManager n = notes(); if (n == null || !n.areNotificationsEnabled()) return false;
+        NotificationChannel h = channel(n); return h != null && h.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+    public void show(String id, boolean answer, String title, String text, Said said) {
+        NotificationManager n = notes(); if (n == null) { said.said(id, false, ""); return; }
+        listen(); channel(n); open = id; to = said;
+        String cut = text.length() > SHOWN ? text.substring(0, SHOWN) + "\n… " + (text.length() - SHOWN) + " more characters. Don't allow, and open the app to see it whole." : text;
+        Notification.Builder b = new Notification.Builder(c, channel).setSmallIcon(c.getApplicationInfo().icon).setContentTitle(title)
+            .setContentText(text.isEmpty() ? waiting : text.split("\n", 2)[0]).setStyle(new Notification.BigTextStyle().bigText(cut))
+            .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PRIVATE).setOngoing(true);
+        if (answer) {
+            Notification.Action.Builder a = new Notification.Action.Builder(null, "Answer", tap(id, "answer", 3, true)).addRemoteInput(new RemoteInput.Builder("text").setLabel("Your answer").build());
+            b.addAction(locked(a).build());
+        } else {
+            b.addAction(locked(new Notification.Action.Builder(null, "Allow", tap(id, "yes", 1, false))).build());
+            b.addAction(new Notification.Action.Builder(null, "Don't allow", tap(id, "no", 2, false)).build());
+        }
+        b.setDeleteIntent(tap(id, "no", 4, false));
+        try { n.notify(note, b.build()); } catch (RuntimeException e) { Log.w("MeridianOwner", "the question could not be shown", e); end(id, false, ""); }
+    }
+    public void drop() { open = ""; to = null; NotificationManager n = notes(); if (n != null) n.cancel(note); }
+    public void close() {
+        drop();
+        try { if (taps != null) c.unregisterReceiver(taps); } catch (RuntimeException e) { Log.w("MeridianOwner", "the receiver was gone already", e); }
+        taps = null;
+    }
+
+    private void end(String id, boolean yes, String text) { Said s = to; drop(); if (s != null) s.said(id, yes, text); }
+    private NotificationManager notes() { return (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE); }
+    private NotificationChannel channel(NotificationManager n) {
+        NotificationChannel h = n.getNotificationChannel(channel);
+        if (h != null) return h;
+        h = new NotificationChannel(channel, name, NotificationManager.IMPORTANCE_HIGH); h.setDescription(about); n.createNotificationChannel(h);
+        return n.getNotificationChannel(channel);
+    }
+    /** a change is allowed only by the one who can unlock the phone (Android 12 and newer ask for it; below, onReceive checks) */
+    private static Notification.Action.Builder locked(Notification.Action.Builder a) { if (Build.VERSION.SDK_INT >= 31) a.setAuthenticationRequired(true); return a; }
+    private PendingIntent tap(String id, String what, int code, boolean typed) {
+        Intent i = new Intent(action).setPackage(c.getPackageName()).putExtra("id", id).putExtra("what", what);
+        return PendingIntent.getBroadcast(c, note * 10 + code, i, PendingIntent.FLAG_UPDATE_CURRENT | (typed && Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : typed ? 0 : PendingIntent.FLAG_IMMUTABLE));
+    }
+    private void listen() {
+        if (taps != null) return;
+        taps = new BroadcastReceiver() {
+            @Override public void onReceive(Context x, Intent i) {
+                String id = i.getStringExtra("id"), what = i.getStringExtra("what");
+                if (id == null || !id.equals(open)) return;
+                KeyguardManager k = (KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
+                if (!"no".equals(what) && k != null && k.isDeviceLocked()) return;
+                Bundle t = RemoteInput.getResultsFromIntent(i); CharSequence s = t == null ? null : t.getCharSequence("text");
+                end(id, "yes".equals(what), s == null ? "" : s.toString());
+            }
+        };
+        IntentFilter f = new IntentFilter(action);
+        if (Build.VERSION.SDK_INT >= 33) c.registerReceiver(taps, f, Context.RECEIVER_NOT_EXPORTED); else c.registerReceiver(taps, f);
+    }
+}

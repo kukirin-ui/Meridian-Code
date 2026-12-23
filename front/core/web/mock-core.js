@@ -20,6 +20,20 @@
     item("portmodel:8081", 2, "A model port has no model: 8081.", "Seat 2 (8081): seat2.gguf is not on the phone. Jobs for this port go to another seat or wait until it has one.", null, false, "Core › Boot › Model ports: pick a model that is on the phone, or download it again"),
     item("notify", 1, "Core may not show notifications.", "Long work (the Coder, the Fixer, the Lab, Media) and Core's repairs tell you their progress in a notification; without it you see it only in the app.", "Open Android's notification settings for Core, where you allow them", false, "Android Settings › Apps › Meridian Core › Notifications")
   ];
+  /* online access as OnlineApi answers it: on brings an address, then an agent that asks to come in, then its first question */
+  var mockDoor = { on: false, address: "", agents: [], waiting: [], question: null, ended: "" };
+  function mockOnline(op, a) {
+    var g = mockDoor, why = "";
+    if (op === "on") { g = mockDoor = { on: true, address: "", agents: [], waiting: [], question: null, ended: "", looks: 0 }; }
+    else if (op === "off") mockDoor = g = { on: false, address: "", agents: [], waiting: [], question: null, ended: "" };
+    else if (op === "allow" || op === "refuse") {
+      if (g.question && g.question.id === a.id) g.question = null;
+      else if (g.waiting.length && g.waiting[0].id === a.id) { g.waiting = []; if (op === "allow") { g.agents = [{ grant: "g1", name: "Claude", host: "claude.ai", since: 1, last: 1, calls: 3 }]; g.question = { id: "do-1", client: "Claude", tool: "run_command", text: "command:\nls ~/projects" }; } }
+      else why = "That question is over.";
+    } else if (op === "revoke") g.agents = [];
+    else if (g.on && !g.address && ++g.looks > 1) { g.address = "https://sample-address.trycloudflare.com/mcp"; g.waiting = [{ id: "w1", name: "Claude", host: "claude.ai", number: 427 }]; }
+    return { ok: !why, why: why, on: g.on, address: g.address, agents: g.agents, waiting: g.waiting, question: g.question, shut: false, minutesLeft: 119, ended: g.ended, canAsk: true, net: true };
+  }
   var left = [];
   var last = {};
   var busy = {};
@@ -182,6 +196,7 @@
     else if (method === "care.last") r = tree("upkeep");
     else if (method === "learn.state") r = { cards: 0, last: null };
     else if (method === "survival") r = { state: "ok", reasons: [], checked: Date.now(), databases: "four databases (learning, fixes, knowledge, ledger), each 1 writer + 3 readers", knowledgeWaits: "none over 50 ms in 1204 calls", tasks: { "core.work": { threads: 2, busy: 1, peakBusy: 3, waiting: 0, longestLine: 0, refused: 0, maxThreads: 16, maxWaiting: 32 } } };
+    else if (method.indexOf("online.") === 0) r = mockOnline(method.slice(7), a);
     else if (method === "net.probe") r = { wifi: true, dns: "127.0.0.1", note: "mock probe" };
     else if (method === "core.info") r = { version: "4.0.0", code: 165, package: "com.meridian.core", upMs: 120000, memory: "NORMAL, RAM 20.3% free, Core 212 MB, swap 512 of 8192 MB used", battery: 312 };
     else if (method === "platform.profile") r = mockPlat;
@@ -284,7 +299,7 @@
     setTimeout(function () {
       delete busy[id];
       var r;
-      if (method === "elev.state" || method === "gov.state" || method === "board.state" || /^mode\./.test(method)) r = JSON.parse(call(method, argsJson));
+      if (method === "elev.state" || method === "gov.state" || method === "board.state" || /^(mode|online)\./.test(method)) r = JSON.parse(call(method, argsJson));
       else if (method === "health.state") r = health();
       /* ?termux=refuses: Termux as it comes, refusing commands from apps (MeridianSetup.connectionCheck's answer then) */
       /* ?termux=installed: Termux and Termux:API installed and linked; the connection check answers connected */

@@ -26,6 +26,8 @@
                                    again: true when the same call may come twice (a long run, whose early answers are shortened) }
                                    -> { run(call) -> Promise of { ok, text, said, from: "phone" | "web", media }, tainted() }
    MeridianTools.title(call)       a call in a few words, for the live view and its diagram
+   MeridianTools.fileJob(path, content)   the one way a file is written: checked first, the old one backed up -> { cmd, label, hold, why }
+   MeridianTools.mcp()             the list for an agent outside this phone (MCP), each marked whether it only reads
    MeridianTools.form(o)           the same tools in a plain text form, one call per reply, for work on a project (agent/coder), with the
                                    Coder's own tools (map, read, edit, run, finish ..). o: { shared: [names from the list] }
                                    -> { names, text, parse(reply), grammar(names), call(parsed) }: the words the model reads, what is
@@ -223,6 +225,54 @@
     if (v.about && /\.\d{16,}$/.test(t)) t = String(Number(Number(t).toPrecision(15)));
     return { text: t, exact: !v.about, value: Number(t) };
   }
+  /* ---------------------------------------------------------------- a file, written */
+  /* 3.0.00: files that hold keys, the shell's start-up, Termux's settings and the daily push script wait for a tap */
+  var SENSITIVE = /(^|\/)\.[^\/]+(\/|$)|key|token|secret|passw|credential|learn_daily\.sh$/i;
+  /* 3.0.00 a ```file block: written to ~/.meridian/sandbox/<time>/, checked by its type, and copied over the target only if
+     the check passes, after the old file is copied to ~/.meridian/backup/<time>/ (that copy is the undo). The content goes as
+     base64, so no quoting in it can break the shell. A target outside the home folder waits for the owner's tap. */
+  var CHECKS = {
+    py: 'python3 -m py_compile "$F"', sh: 'bash -n "$F" && { command -v shellcheck >/dev/null 2>&1 && shellcheck -S error "$F" || true; }', bash: 'bash -n "$F"',
+    js: 'node --check "$F"', mjs: 'node --check "$F"', cjs: 'node --check "$F"', json: 'python3 -m json.tool "$F" >/dev/null',
+    c: 'clang -fsyntax-only "$F"', cpp: 'clang++ -fsyntax-only "$F"', cc: 'clang++ -fsyntax-only "$F"', cxx: 'clang++ -fsyntax-only "$F"',
+    java: 'javac -encoding UTF-8 -d "$S" "$F"', go: 'gofmt -e "$F"', rs: 'rustc --edition 2021 --crate-type lib --emit=metadata --out-dir "$S" "$F"',
+    rb: 'ruby -c "$F"', lua: 'luac -p "$F"', php: 'php -l "$F"',
+    ts: 'tsc --pretty false --noEmit --target ES2020 --module commonjs --strict false --skipLibCheck "$F"',
+    tsx: 'tsc --pretty false --noEmit --target ES2020 --module commonjs --strict false --skipLibCheck --jsx preserve "$F"',
+    kt: 'kotlinc -d "$S" "$F"', html: '', md: '', txt: ''
+  };
+  function fileJob(target, content) {
+    target = String(target || "").trim(); content = String(content || "");
+    if (content.length > 200000) return { cmd: "echo 'File too big for one block (over 200 KB): split it'; exit 2", label: "write " + target + " (refused: over 200 KB)", hold: false };
+    var home = /^(~\/|\$HOME\/|\/data\/data\/com\.termux\/files\/home\/)/.test(target) || !/^\//.test(target);
+    var tgt = target.replace(/^~\//, "$HOME/").replace(/^(?![\/$])/, "$HOME/");
+    var ext = (target.match(/\.([a-z0-9]+)$/i) || [])[1] || "", chk = CHECKS[ext.toLowerCase()] || "";
+    var name = target.split("/").pop().replace(/[^\w.\-]/g, "_") || "file";
+    var tool = (chk.match(/^(\w[\w+]*)/) || [])[1] || "";
+    var b64 = ""; try { b64 = btoa(unescape(encodeURIComponent(content))); } catch (e) { return null; }
+    var q = function (s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; };
+    var cmd = [
+      'S="$HOME/.meridian/sandbox/$(date +%Y%m%d-%H%M%S)-$$"; B="$HOME/.meridian/backup/$(date +%Y%m%d-%H%M%S)"; T=' + q(tgt).replace(/^'\$HOME\//, '"$HOME"\'/') + '; F="$S/' + name + '"',
+      'mkdir -p "$S" && printf %s ' + q(b64) + ' | base64 -d > "$F" || { echo "WRITE FAILED"; exit 3; }',
+      chk ? 'if ! command -v ' + tool + ' >/dev/null 2>&1; then echo "NOT CHECKED: ' + tool + ' is not installed (pkg install ' + ({ python3: "python", node: "nodejs", clang: "clang", "clang++": "clang", bash: "bash", javac: "openjdk-21", gofmt: "golang", rustc: "rust", ruby: "ruby", luac: "lua54", php: "php" }[tool] || tool) + ')"; elif ! OUT=$( ' + chk + ' 2>&1 ); then echo "CHECK FAILED (' + ext + '): $T"; echo "$OUT" | tail -40; echo "The file was not written. Fix it and send the whole file again."; exit 1; fi' : 'echo "No checker for .' + (ext || "(none)") + ': not checked"',
+      'mkdir -p "$(dirname "$T")"; if [ -e "$T" ]; then mkdir -p "$B" && cp -p "$T" "$B/" && echo "Backup: $B/$(basename "$T")"; fi',
+      'cp "$F" "$T" && echo "' + (chk ? "CHECK OK" : "WRITTEN") + ': $T ($(wc -c < "$T") bytes)"'
+    ].join("\n");
+    var sens = SENSITIVE.test(target.replace(/^(~|\$HOME|\/data\/data\/com\.termux\/files\/home)\//, ""));
+    return { cmd: cmd, label: "write " + target + (chk ? " (checked in the sandbox)" : " (no checker for this type)"), hold: !home || sens, why: !home ? "outside the home folder" : sens ? "a hidden, key or start-up file" : "" };
+  }
+
+  /* ---------------------------------------------------------------- for an agent outside this phone (peer/online), in MCP's form */
+  /* reads: nothing on the phone changes and no program of the agent runs. Everything else waits for the owner's Allow in Core */
+  var READS = { look_up: 1, calculate: 1, phone_status: 1, look_in_project: 1, read_page: 1, make_picture: 1, draw_diagram: 1, system_health: 1 }, WEB = { look_up: 1, read_page: 1, run_command: 1, run_code: 1 }, UNDOES = { run_command: 1, write_file: 1 };
+  function mcp() {
+    return offered().map(function (t) {
+      var f = t.function, n = f.name;
+      return { name: n, title: title({ name: n }), description: f.description + (READS[n] ? "" : " The owner is asked on the phone first."), inputSchema: JSON.parse(JSON.stringify(f.parameters)),
+        annotations: { readOnlyHint: !!READS[n], destructiveHint: !!UNDOES[n], openWorldHint: !!WEB[n] } };
+    });
+  }
+
   function kind(call) { var c = call && (call.function || call); return c && validateCall(call).ok ? ACTIONS.indexOf(c.name) >= 0 ? "action" : "answer" : ""; }
   /* a call in a few words: "Look up: llama.cpp news" */
   function title(call) {
@@ -380,8 +430,9 @@
         });
       },
       draw_diagram: function (a) {
-        var q = a.mermaid && a.mermaid.trim() ? { title: a.title, mermaid: a.mermaid, show: true } : { title: a.title, project: "", focus: a.focus || "", show: true };
-        return ask("media", "diagram", q, 60).then(function (r) { return r.out && r.out.boxes ? phone("The diagram \"" + (r.out.title || a.title) + "\" with " + r.out.boxes + " boxes " + (r.out.shown ? "is open on the user's screen." : "is ready."), r.out.boxes + " boxes") : no("No diagram: " + r.why); });
+        var q = a.mermaid && a.mermaid.trim() ? { title: a.title, mermaid: a.mermaid } : { title: a.title, project: "", focus: a.focus || "" };
+        if (o.away) q.png = true; else q.show = !W.MERIDIAN_NO_SCREEN;   /* away: the one who asked is not at this screen, so he gets the picture */
+        return ask("media", "diagram", q, 60).then(function (r) { return r.out && r.out.boxes ? phone("The diagram \"" + (r.out.title || a.title) + "\" with " + r.out.boxes + " boxes " + (r.out.shown ? "is open on the user's screen." : o.away ? "is drawn:\n" + r.out.text : "is ready."), r.out.boxes + " boxes", r.out.png ? { media: { kind: "image", png: r.out.png } } : null) : no("No diagram: " + r.why); });
       },
       phone_status: function (a) { return ask("phone", "read", { what: a.what }, 12).then(function (r) { return r.out && r.out.text ? phone(r.out.text, String(r.out.text).split("\n")[0].slice(0, 90)) : no("The phone could not be read: " + r.why); }); },
       phone_action: function (a) {
@@ -405,5 +456,5 @@
   ensureContracts();
   /* which of these answers this app can give now */
   function here(names) { var l = offered().map(function (t) { return t.function.name; }); return names.filter(function (n) { return l.indexOf(n) >= 0; }); }
-  W.MeridianTools = { form: form, title: title, here: here, list: list, toBlocks: toBlocks, validate: validateCall, kind: kind, session: session, calculate: calculate, names: LIST.map(function (t) { return t.function.name; }) };
+  W.MeridianTools = { fileJob: fileJob, mcp: mcp, reads: function (n) { return !!READS[n]; }, form: form, title: title, here: here, list: list, toBlocks: toBlocks, validate: validateCall, kind: kind, session: session, calculate: calculate, names: LIST.map(function (t) { return t.function.name; }) };
 })(window);

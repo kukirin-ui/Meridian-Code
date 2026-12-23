@@ -460,6 +460,7 @@ public class CoreActivity extends Activity {
                 case "learn.run": return json(LearnExport.run(c));
                 case "survival": return json(Survival.publish(c));
                 case "net.probe": return json(CoreVpn.probe());
+                case "online.status": case "online.on": case "online.off": case "online.allow": case "online.refuse": case "online.revoke": return com.meridian.core.online.OnlineApi.page(method, a.toString());
                 case "net.hard.state": {
                     boolean running = CoreVpn.running();
                     return new JSONObject().put("ok", true).put("running", running)
@@ -637,7 +638,7 @@ public class CoreActivity extends Activity {
     private boolean closing() { return isFinishing() || isDestroyed(); }
 
     static boolean isLong(String m) { return "ask.run".equals(m) || "gov.state".equals(m) || "board.state".equals(m) || "mode.state".equals(m) || "mode.list".equals(m) || "mode.apply".equals(m) || "mode.restore".equals(m) || "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m) || "selftest.start".equals(m)
-        || "termux.connect".equals(m) || "net.probe".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m) || "knowledge.state".equals(m) || "playbooks.state".equals(m) || "aurora.state".equals(m) || "roster".equals(m) || "knowledge.pack".equals(m); }
+        || "termux.connect".equals(m) || "net.probe".equals(m) || "online.status".equals(m) || "online.on".equals(m) || "online.off".equals(m) || "online.allow".equals(m) || "online.refuse".equals(m) || "online.revoke".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m) || "knowledge.state".equals(m) || "playbooks.state".equals(m) || "aurora.state".equals(m) || "roster".equals(m) || "knowledge.pack".equals(m); }
 
     private final class Bridge {
         private void deliver(final String cb, final String out) {

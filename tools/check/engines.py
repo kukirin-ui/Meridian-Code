@@ -10,7 +10,7 @@ A link is a station of one engine that names a station of another in "after" or 
 that station hands in. An engine may name one public entry of one of its stations ("entry" in engines.json: the file, the
 one global it defines, and why an ask cannot carry it). A page that uses nothing of that station but that global, and of it
 only the functions the file's own header lists, comes in by the door and is no link; every other name of the station still is
-one, and so is a Java dependency ("after"). tools/check/engines-baseline.txt lists the links that exist today; the list may only shrink. The
+one, and so is a Java dependency ("after"), except on care/pulse by a station with a "probe" of its own. tools/check/engines-baseline.txt lists the links that exist today; the list may only shrink. The
 Foundation and the apps are no engines: anyone may stand on the first, and the apps only show things."""
 import glob
 import json
@@ -28,6 +28,9 @@ ASK_ROW = re.compile(r'^\s*"([a-z]+)\.([a-z-]+)": \["([^"]+)", ".*", \d+\],?$', 
 ASK_CALL = re.compile(r'MeridianEngines\.(ask|answer|has)\(\s*"([^"]*)",\s*"([^"]*)"')
 SCRIPT_CALL = re.compile(r'MeridianEngines\.(script|model)\(')   # run.script and run.model in their short form (kernel/page)
 CTX_CALL = re.compile(r'ctx\.(ask)\(\s*"([^"]*)",\s*"([^"]*)"')
+
+# Core's Java hands an ask to the app that has the engine (AskLine.DESK, peer/online OnlineApi): engine("aurora.tools", ...)
+JAVA_ASK = re.compile(r'\bengine\("([a-z]+)\.([a-z-]+)",')
 
 # Aurora's plan (voice/aurora meridian-plan.js) asks the engines by its table: each row "engine.ask": { what: ... } is one she asks
 PLAN_ROW = re.compile(r'^    "([a-z]+)\.([a-z-]+)": \{ what:', re.M)
@@ -114,7 +117,16 @@ def collect():
             link(x["user"], x["owner"])
     for s in have:
         for x in jsdeps.deps(s, "after") + jsdeps.deps(s, "web_after"):
+            if x == "care/pulse" and "probe" in json.load(open(os.path.join(ROOT, s, "station.json"), encoding="utf-8")):
+                continue   # a station's own look for the Board (station.json "probe") is how the assurance engine is told a state
             link(s, x)
+        for p in glob.glob(os.path.join(ROOT, s, "src", "android", "java", "**", "*.java"), recursive=True):
+            java = open(p, encoding="utf-8").read()
+            for e, a in JAVA_ASK.findall(java) if "AskLine.DESK" in java else []:
+                if (e, a) in asks:
+                    connected.add((e, a))
+                else:
+                    errs.append("%s: Core asks %s.%s, which is not in ASKS (kernel/page)" % (os.path.relpath(p, ROOT), e, a))
         for f, text in pages(s):
             if f.startswith("kernel/page/"):
                 continue

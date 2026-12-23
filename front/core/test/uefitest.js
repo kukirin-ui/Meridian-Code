@@ -661,6 +661,23 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(netCalls === 0 && netStarts === 1 && /127\.0\.0\.1/.test(net.html()), "Network renders the asynchronous result without a duplicate probe");
   net.c.click("data-net-refresh", "1");
   ok(netCalls === 0 && netStarts === 2, "Run again starts a fresh asynchronous network probe");
+  /* Online: off until the owner switches it on; every question and its number are on the page; only his button answers it */
+  const on = page("?mock=1&ready=1"), late = (ms) => new Promise((r) => setTimeout(r, ms)), told = [];
+  const onStart = on.c.MeridianCore.start; on.c.MeridianCore.start = function (method, args, cb) { if (/^online\./.test(method)) told.push(method + args); return onStart.call(this, method, args, cb); };
+  on.c.coreMode("adv"); on.c.coreView("online"); await late(900);
+  ok(/Off: nobody can come in/.test(on.html()) && !/Copy address/.test(on.html()) && told.every((t) => t.indexOf("online.status") === 0), "Online is off and only its state was asked");
+  on.c.click("data-online-hours", "1"); on.c.click("data-online-on", "1"); await late(900);
+  ok(told.indexOf('online.on{"hours":1}') >= 0 && /Opening the tunnel/.test(on.html()), "Switch on opens the gate for the chosen hours and says the address is on its way");
+  await late(5200);
+  ok(/sample-address\.trycloudflare\.com\/mcp/.test(on.html()) && /427/.test(on.html()) && /claude\.ai/.test(on.html()), "the address, then who wants to come in with the number of the sign-in page");
+  on.c.click("data-online-allow", "w1"); await late(900);
+  ok(told.indexOf('online.allow{"id":"w1"}') >= 0 && /wants: run command/.test(on.html()) && /ls ~\/projects/.test(on.html()), "a question about a tool shows everything the agent sent");
+  on.c.click("data-online-refuse", "do-1"); await late(900);
+  ok(told.indexOf('online.refuse{"id":"do-1"}') >= 0 && !/ls ~\/projects/.test(on.html()) && /Send out/.test(on.html()), "Don't allow answers it; the agent stays in, and can be sent out");
+  on.c.click("data-online-off", "1"); await late(900);
+  ok(told.indexOf("online.off{}") >= 0 && /Off: nobody can come in/.test(on.html()), "Switch off shuts it");
+  on.c.coreView("net"); const asks = told.length; await late(2600);
+  ok(told.length <= asks + 1, "nothing asks for its state while another page is open");
   const m = page("?mock=1&ready=1");
   m.c.coreView("boot"); await wait(); m.c.coreView("boot");
   ok(/Model \(on the phone\)/.test(m.html()) && /Models on the phone/.test(m.html()) && /data-mdl-pick="8087"/.test(m.html()), "Boot: each port's own model, and the model folder", (m.html().match(/8087 · litert[\s\S]{0,900}/) || [""])[0]);

@@ -49,6 +49,7 @@ final class CoreChecks {
             case "services": return ok(services(c));
             case "governor": return ok("STATE=" + one(new JSONObject(com.meridian.core.mem.CoreGovernor.state(c)).toString()) + "\n");
             case "line": return ok(com.meridian.core.work.CorePorts.lineCost(c));
+            case "gate": { java.util.concurrent.Callable<String> g = SelfTestRun.gate; if (g == null) throw new IllegalStateException("this Core has no gate"); return ok(g.call()); }
             case "mem": return ok("AVAIL_MB=" + availMb(c) + "\n");
             case "port.info": return portInfo(c, port(a));
             case "port.start": return ok(start(c, port(a)));

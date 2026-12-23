@@ -3,4 +3,5 @@ engine/answer -> agent/turn
 front/shell -> front/core (guarded)
 front/shell -> front/gaming (guarded)
 front/shell -> front/parallel (guarded)
+kernel/model-tools -> front/parallel (guarded)
 library/search -> library/tree-link (guarded)

@@ -103,6 +103,7 @@ public final class CoreApp extends Application {
             EngineApi.warm();
             com.meridian.core.engine.FindTuner.load(app);   /* the search's bars, as last measured on this phone */
         });                    /* engine.* */
+        step("OnlineApi", () -> { com.meridian.core.online.OnlineApi.install(app); com.meridian.core.setup.SelfTestRun.gate = meridian.peer.online.GateCheck::run; });   /* online.* : the tools for an agent outside, off until the owner switches it on */
         step("CoreAsks", () -> CoreAsks.install(app));   /* the engines' asks between the apps (bus/ports AskDesk) */
         FamilyDataProvider.extend("mind.", (ctx, method, x, caller) -> MindApi.handle(app, method, x, caller));
 

@@ -1,0 +1,26 @@
+{
+ "station": 1,
+ "area": "peer",
+ "id": "online",
+ "name": "Online",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Meridian's tools for an agent outside this phone: an MCP server in Core that only this phone reaches, a tunnel the owner switches on and off, sign-in with the owner's yes, and his Allow before anything runs or changes.",
+ "after": [
+  "kernel/rust",
+  "kernel/json",
+  "bus/ports",
+  "core/settings",
+  "core/work",
+  "care/pulse"
+ ],
+ "web_after": [
+  "kernel/model-tools",
+  "kernel/page"
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Meridian's tools for an agent outside this phone: an MCP server in Core that only this phone reaches, a tunnel the owner switches on and off, sign-in with the owner's yes, and his Allow before anything runs or changes.",
+ "probe": "com.meridian.core.online.OnlineProbe"
+}

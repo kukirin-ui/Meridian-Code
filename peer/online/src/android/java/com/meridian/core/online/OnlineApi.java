@@ -1,0 +1,151 @@
+package com.meridian.core.online;
+
+import android.content.Context;
+import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
+
+import com.meridian.core.data.AskLine;
+import com.meridian.core.settings.SettingsApi;
+import com.meridian.core.work.WorkService;
+import com.meridian.port.OwnerQuestion;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+import meridian.kernel.json.Json;
+import meridian.peer.online.GateServer;
+import meridian.peer.online.TunnelScript;
+
+/**
+ * Meridian's tools for an agent outside this phone, in Core. Off until the owner switches it on, never on by itself after a restart,
+ * and off again after the hours he chose. Core's page uses online.*: status, on { hours }, off, allow { id }, refuse { id }, revoke { grant }.
+ *   who comes in        a notification with the number the sign-in page shows; the page has the same question
+ *   what runs or changes   another notification with everything the agent sent; one question at a time, in their order
+ *   the tools           Parallel's engines, by Core's desk (AskDesk: aurora.tools, aurora.tool); closed, Parallel starts without its screen
+ */
+public final class OnlineApi {
+    private OnlineApi() { }
+
+    private static final String TAG = "MeridianOnline", JOB = "online-tunnel-";
+    private static final int COME = 7460, DO = 7461;
+    private static final Handler UI = new Handler(Looper.getMainLooper());
+    private static Context app;
+    private static volatile GateServer gate;
+    private static volatile String job = "", last = "";
+    private static OwnerQuestion come, act;
+    /** the question about a tool that is open now, for the page: id, client, tool, text; and its answer */
+    private static volatile Map<String, Object> open; private static volatile Boolean said; private static volatile CountDownLatch waits;
+    private static final Object ONE = new Object();   /* one question about a tool at a time */
+
+    public static synchronized void install(Context c) {
+        app = c.getApplicationContext() != null ? c.getApplicationContext() : c;
+        come = new OwnerQuestion(app, "meridian-online", "Agents from outside", "An online agent wants to use Meridian's tools", COME, "An agent wants to come in");
+        act = new OwnerQuestion(app, "meridian-online-do", "What an outside agent wants to do", "Asked before anything runs or changes on this phone", DO, "An agent waits for you");
+    }
+
+    private static final class Phone implements GateServer.Hands {
+        @Override public List<Object> tools() throws Exception {
+            Object l = engine("aurora.tools", new LinkedHashMap<>(), 25).get("tools"); return l instanceof List ? new ArrayList<>((List<?>) l) : new ArrayList<>();
+        }
+        @Override public Map<String, Object> use(String tool, Map<String, Object> args, String client, String visit) throws Exception {
+            Map<String, Object> q = new LinkedHashMap<>(); q.put("tool", tool); q.put("args", args); q.put("client", client); q.put("visit", visit); q.put("allowed", true);   /* GateServer asks before it comes here */
+            return engine("aurora.tool", q, 1500);
+        }
+        @Override public Boolean allow(String client, String tool, String what, long ms) throws InterruptedException { return OnlineApi.allow(client, tool, what, ms); }
+        @Override public void ask(Map<String, Object> q) {
+            String id = String.valueOf(q.get("id")); long n = q.get("number") instanceof Number ? ((Number) q.get("number")).longValue() : 0;
+            UI.post(() -> come.show(id, false, "Let " + q.get("name") + " use Meridian? Number " + n,
+                "Allow only when the sign-in page shows " + n + ". Answers go to " + q.get("host") + ".\nIt can read this phone's library, state and the open project. Anything that runs or changes asks you each time.", (i, yes, t) -> { GateServer g = gate; if (g != null) g.consent(i, yes); }));
+        }
+        @Override public String mustShut() { return netOk() ? null : "The internet is switched off for Meridian."; }
+        @Override public void changed() { if (gate != null && !gate.isOpen()) ended(); }
+    }
+    private static boolean netOk() { return SettingsApi.netAllowed(app, "https://trycloudflare.com/"); }
+
+    /** one ask to Parallel's engines, as Core */
+    @SuppressWarnings("unchecked") private static Map<String, Object> engine(String what, Map<String, Object> input, int seconds) {
+        Map<String, Object> q = new LinkedHashMap<>(); int dot = what.indexOf('.'); q.put("engine", what.substring(0, dot)); q.put("ask", what.substring(dot + 1)); q.put("input", input); q.put("seconds", (double) seconds); q.put("run", "online");
+        GateServer g = gate; Object r = Json.parse(AskLine.DESK.answer("core", Json.json(q), () -> g == null || !g.isOpen()));
+        Map<String, Object> m = r instanceof Map ? (Map<String, Object>) r : new LinkedHashMap<>();
+        if (!"done".equals(m.get("state")) || !(m.get("output") instanceof Map)) throw new IllegalStateException(m.get("why") == null || String.valueOf(m.get("why")).isEmpty() ? "Parallel gave no answer" : String.valueOf(m.get("why")));
+        return (Map<String, Object>) m.get("output");
+    }
+
+    private static Boolean allow(String client, String tool, String what, long ms) throws InterruptedException {
+        synchronized (ONE) {
+            GateServer g = gate; if (g == null || !g.isOpen()) return false;
+            String id = "do-" + SystemClock.elapsedRealtimeNanos(); CountDownLatch w = new CountDownLatch(1);
+            Map<String, Object> q = new LinkedHashMap<>(); q.put("id", id); q.put("client", client); q.put("tool", tool); q.put("text", what);
+            said = null; waits = w; open = q;
+            UI.post(() -> act.show(id, false, client + ": " + tool.replace('_', ' '), what, (i, yes, t) -> answer(i, yes)));
+            try { w.await(ms, TimeUnit.MILLISECONDS); return said; }
+            finally { open = null; waits = null; UI.post(act::drop); }
+        }
+    }
+    private static boolean answer(String id, boolean yes) {
+        Map<String, Object> q = open; CountDownLatch w = waits;
+        if (q != null && w != null && id.equals(q.get("id"))) { said = yes; w.countDown(); UI.post(act::drop); return true; }
+        GateServer g = gate; if (g != null && g.consent(id, yes)) { UI.post(come::drop); return true; }
+        return false;
+    }
+
+    private static synchronized String on(double hours) {
+        GateServer g = gate; if (g != null && g.isOpen()) return "";
+        if (!netOk()) return "The internet is switched off for Meridian. Switch it on in Settings first.";
+        if (!come.can() || !act.can()) return "Core has to be able to ask you: allow notifications for Meridian Core in Android's settings.";
+        try { gate = g = new GateServer(new Phone(), SystemClock::elapsedRealtime, (long) (Math.max(0.25, Math.min(12, hours)) * 3_600_000)); }
+        catch (IOException e) { Log.w(TAG, "no port", e); return "Core could not open a port on this phone: " + e.getMessage(); }
+        last = ""; job = JOB + System.currentTimeMillis();
+        try {
+            app.startForegroundService(new Intent(WorkService.ACTION).setClass(app, WorkService.class).putExtra("kind", "termux").putExtra("app", "core").putExtra("id", job).putExtra("script", TunnelScript.text(g.port(), g.key()))
+                .putExtra(meridian.core.work.TermuxJobClass.EXTRA, meridian.core.work.TermuxJobClass.Kind.LIGHT.govKind));
+        } catch (RuntimeException e) { Log.w(TAG, "the tunnel's job did not start", e); g.close(); gate = null; return "Termux did not take the tunnel: " + e.getMessage(); }
+        return "";
+    }
+    private static synchronized void off() { GateServer g = gate; if (g != null) g.close(); ended(); }
+    /** shut, by the owner or by itself: nobody waits any more and the tunnel's job ends (its script notices too) */
+    private static void ended() {
+        GateServer g = gate; if (g != null && !g.why().isEmpty()) last = g.why();
+        gate = null; CountDownLatch w = waits; if (w != null) { said = false; w.countDown(); }
+        UI.post(() -> { come.drop(); act.drop(); });
+        String j = job; job = "";
+        if (!j.isEmpty()) try { app.startService(new Intent(WorkService.ACTION).setClass(app, WorkService.class).putExtra("kind", "cancel").putExtra("app", "core").putExtra("id", j)); } catch (RuntimeException e) { Log.w(TAG, "the tunnel's job ends by itself", e); }
+    }
+
+    /** for the Board: the state's name and one sentence */
+    static String[] words() {
+        GateServer g = gate;
+        if (g == null || !g.isOpen()) return new String[] { "OFF", "Online access is off: no agent outside this phone can come in." + (last.isEmpty() ? "" : " Last time: " + last) };
+        if (g.address().isEmpty()) return new String[] { "OK", "Online access opens: the tunnel in Termux has not said its address yet." };
+        return new String[] { "OK", "Online access is on: an agent outside can use Meridian's tools, and asks before anything runs or changes." };
+    }
+
+    /** Core's own page, and only it: these are routes of CoreActivity's bridge, not of the family's data line, so no other app has them */
+    @SuppressWarnings("unchecked") public static String page(String method, String json) {
+        Map<String, Object> r = new LinkedHashMap<>();
+        try {
+            Object o = Json.parse(json == null || json.isEmpty() ? "{}" : json); Map<String, Object> in = o instanceof Map ? (Map<String, Object>) o : new LinkedHashMap<>();
+            String why = "";
+            switch (method) {
+                case "online.on": why = on(in.get("hours") instanceof Number ? ((Number) in.get("hours")).doubleValue() : 2); break;
+                case "online.off": off(); last = ""; break;
+                case "online.allow": case "online.refuse": if (!answer(String.valueOf(in.get("id")), method.endsWith("allow"))) why = "That question is over."; break;
+                case "online.revoke": { GateServer g = gate; if (g == null || !g.revoke(String.valueOf(in.get("grant")))) why = "It is not in any more."; break; }
+                case "online.status": break;
+                default: throw new IllegalArgumentException("unknown " + method);
+            }
+            GateServer g = gate; boolean on = g != null && g.isOpen();
+            if (on) { Map<String, Object> s = g.status(); r.put("agents", s.get("agents")); r.put("waiting", s.get("waiting")); r.put("shut", s.get("shut")); r.put("address", g.address()); r.put("minutesLeft", (double) Math.max(0, (g.until() - SystemClock.elapsedRealtime()) / 60_000)); }
+            r.put("ok", why.isEmpty()); r.put("why", why); r.put("on", on); r.put("ended", last); r.put("question", open); r.put("canAsk", come.can() && act.can()); r.put("net", netOk());
+        } catch (RuntimeException e) { r.put("ok", false); r.put("why", String.valueOf(e.getMessage())); }
+        return Json.json(r);
+    }
+}

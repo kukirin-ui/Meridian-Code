@@ -193,6 +193,7 @@ public class SelfTestTest {
         final java.util.Map<Integer, String> models = new java.util.HashMap<>(), health = new java.util.HashMap<>();
         final java.util.Set<Integer> refuse = new java.util.HashSet<>(), missing = new java.util.HashSet<>(), evictFor = new java.util.HashSet<>();
         final java.util.Map<String, String> ns = new java.util.HashMap<>();
+        String gate = "RULES=6\nWHY=\n";
         String line = "LINE_US=6300\nALONE_US=412000\nWHY=\n";
         boolean delWorks = true, farIsNear = false, projectThere = false, fixed = false, removeWorks = true; String exam = "RIGHT=40\nWORDS=22\nASKED=66\nFALSE=1\nREAD=150\nMEANING=1\nNEAR=0.6\nYES=0.4\nREPORT=Words only / tune en\n"; int indexDim = 4;
         String inventory = "bin:llama-server\tok\tllama.cpp's server\npkg:nodejs\tok\tNode.js\nmodel:embedding\tok\tthe embedding model\n";
@@ -222,6 +223,7 @@ public class SelfTestTest {
                 case "services": return ok("UP work\nUP phone readings\nUP elevation\n");
                 case "governor": return ok("STATE=calm, 2 leases, 3200 MB held\n");
                 case "line": return ok(line);
+                case "gate": return ok(gate);
                 case "mem": return ok("AVAIL_MB=" + freeMb + "\n");
                 case "port.info": { int p = Integer.parseInt(a[0]); return ok("MODEL=" + models.getOrDefault(p, "") + "\nFILE=" + (missing.contains(p) ? "0" : "1") + "\nKIND=" + (p == 8084 ? "embed" : p == 8085 ? "rerank" : "chat") + "\nHEALTH=" + health.get(p) + "\n"); }
                 case "port.start": {
@@ -384,6 +386,13 @@ public class SelfTestTest {
         f = new Family(); f.line = "LINE_US=0\nALONE_US=412000\nWHY=the wire cannot run in Termux (126)\n"; st = new SelfTest(f, new Kept(), null);
         st.run(SelfTest.Size.QUICK, "");
         assertEquals("FAIL: commands do not go over the open line: the wire cannot run in Termux (126). Each goes to Termux by itself, 412 ms a command", verdictOf(st, "core.line"));
+    }
+
+    @Test public void aGateThatLetsAStrangerInFails() {
+        Family f = new Family(); SelfTest st = new SelfTest(f, new Kept(), null); st.run(SelfTest.Size.QUICK, "");
+        assertEquals("PASS: 6 of 6 rules of the gate held", verdictOf(st, "core.gate"));
+        f = new Family(); f.gate = "RULES=5\nWHY=nobody without a sign-in gets the tools\n"; st = new SelfTest(f, new Kept(), null); st.run(SelfTest.Size.QUICK, "");
+        assertEquals("FAIL: this rule of the gate did not hold: nobody without a sign-in gets the tools", verdictOf(st, "core.gate"));
     }
 
     @Test public void theBusAnswersARoundTripToEachInstalledApp() {

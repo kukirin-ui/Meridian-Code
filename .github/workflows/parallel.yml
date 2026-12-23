@@ -106,6 +106,7 @@ on:
       - 'media/score-card/**'
       - 'media/stage/**'
       - 'peer/mesh/**'
+      - 'peer/online/**'
       - 'phone/apps/**'
       - 'phone/device-actions/**'
       - 'phone/elevation/**'

@@ -15,5 +15,6 @@ javacompat = { path = "../javacompat" }
 learning = { path = "../learning" }
 retrieval = { path = "../retrieval" }
 tune = { path = "../tune" }
+gate = { path = "../gate" }
 serde_json = { workspace = true }
 jni = { workspace = true }

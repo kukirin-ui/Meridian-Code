@@ -12,7 +12,8 @@ use crate::diff::unified_diff;
 use crate::matcher::{apply_single_edit, Nearest};
 use crate::patch::parse_unified_diff;
 use crate::path::{canonical_root, read_checked_text, rel_slash, safe_inside, MAX_FILE_BYTES};
-use crate::undo::{restore_snapshot, save_snapshot, sha256_hex, UndoFileRecord};
+use crate::undo::{restore_snapshot, save_snapshot, UndoFileRecord};
+use sha::sha256_hex;
 
 /// Dispatches an operation by name.
 pub fn dispatch(op: &str, args: &Value) -> Result<Value, String> {

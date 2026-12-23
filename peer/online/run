@@ -1,0 +1,4 @@
+#!/bin/sh
+# online run
+echo "LIBRARY online: used inside Core (System, Online), nothing to run alone"
+exit 0

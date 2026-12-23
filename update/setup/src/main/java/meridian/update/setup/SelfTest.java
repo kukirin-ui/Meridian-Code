@@ -238,6 +238,7 @@ public final class SelfTest {
                 new Step("core.screen", "screen", "the screen is on and unlocked", 0).quick(),
                 new Step("core.services", "services", "Core's services are up", 0).quick(),
                 new Step("core.line", "line", "Core's open line to Termux carries commands; how long one takes on it and how long without it is measured", 0).quick(),
+                new Step("core.gate", "gate", "a stranger from the internet does not get through the gate for online agents (a gate of its own, with no tunnel)", 0).quick(),
                 new Step("core.governor", "governor", "the Governor's state reads", 0),
                 new Step("core.bus", "bus", "the bus answers a round trip to each installed app (a ping on cmd.<app>, its answer on evr.qa)", 0).quick(),
                 new Step("core.ports", "ports", "Core knows the state of each model port", 0)),
@@ -272,7 +273,7 @@ public final class SelfTest {
             ask("chat", "knowledge.brief").quick(), ask("chat", "knowledge.reply"), ask("chat", "knowledge.translate"), ask("chat", "repair.doctor").quick(), ask("chat", "research.web").quick(), ask("chat", "research.keep"),
             ask("chat", "models.ready").quick(), ask("chat", "models.answer"), ask("chat", "models.better"), ask("chat", "models.adapter"),
             new Step("engines.parallel", "launch", "Parallel opens", 0, PARALLEL),
-            ask("parallel", "run.tools"), ask("parallel", "run.code"), ask("parallel", "build.look").quick(), ask("parallel", "repair.diagnose"), ask("parallel", "repair.fix")));
+            ask("parallel", "run.tools"), ask("parallel", "run.code"), ask("parallel", "build.look").quick(), ask("parallel", "aurora.tools").quick(), ask("parallel", "aurora.tool").quick(), ask("parallel", "repair.diagnose"), ask("parallel", "repair.fix")));
         all.add(new Part("Fixer", PARALLEL,
             new Step("fixer.open", "launch", "Parallel opens", 0, PARALLEL).quick(),
             new Step("fixer.diagnose", "hook", "Diagnose writes its report for a fixed error", 90_000, "parallel", "fixer.diagnose", BROKEN).quick(),
@@ -693,6 +694,10 @@ public final class SelfTest {
                 if (on <= 0) return fail("commands do not go over the open line: " + tail(why.isEmpty() ? a.err : why, 200) + (alone > 0 ? ". Each goes to Termux by itself, " + alone / 1000 + " ms a command" : ""));
                 return ok("a command takes " + String.format(java.util.Locale.ROOT, "%.1f", on / 1000.0) + " ms on the line" + (alone > 0 ? ", " + alone / 1000 + " ms by itself" : ""));
             }
+            case "gate": {
+                Answer a = d.core("gate"); long held = num(field(a.out, "RULES"), 0); String lost = field(a.out, "WHY");
+                return a.ok() && held > 0 && lost.isEmpty() ? ok(held + " of " + held + " rules of the gate held") : fail(lost.isEmpty() ? "the gate did not open: " + tail(a.err, 200) : "this rule of the gate did not hold: " + lost);
+            }
             case "port": return port(Integer.parseInt(s.values[0]));
             case "bus": return bus();
             case "asks": return asks();
@@ -1032,7 +1037,7 @@ public final class SelfTest {
     /** clean-up steps: they run even when their part failed, was blocked or the run stopped, so nothing is left behind */
     static final Set<String> ALWAYS = new LinkedHashSet<>(Arrays.asList("projectRemove"));
     /** checks that stand alone: one blocked or failed does not skip the others of its part (each port, each embedding check) */
-    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "line", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "findExam", "inventory", "projectRemove", "recover", "asks", "ask", "walk"));
+    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "line", "gate", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "findExam", "inventory", "projectRemove", "recover", "asks", "ask", "walk"));
     static final Set<String> PAGE_STEPS = new LinkedHashSet<>(Arrays.asList("tap", "tapIf", "send", "answer", "wait"));
 
     /** a step's evidence, before anything else changes the screen: the dump, a screenshot, the app's log, then (after a

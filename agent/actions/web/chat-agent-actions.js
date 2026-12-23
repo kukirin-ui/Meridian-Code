@@ -73,21 +73,6 @@ function meTopBlocks(reply, kind) {
   }
   return out;
 }
-/* 3.0.00: files that hold keys, the shell's start-up, Termux's settings and the daily push script wait for a tap */
-const ME_SENSITIVE = /(^|\/)\.[^\/]+(\/|$)|key|token|secret|passw|credential|learn_daily\.sh$/i;
-/* 3.0.00 a ```file block: written to ~/.meridian/sandbox/<time>/, checked by its type, and copied over the target only if
-   the check passes, after the old file is copied to ~/.meridian/backup/<time>/ (that copy is the undo). The content goes as
-   base64, so no quoting in it can break the shell. A target outside the home folder waits for the owner's tap. */
-const ME_CHECKS = {
-  py: 'python3 -m py_compile "$F"', sh: 'bash -n "$F" && { command -v shellcheck >/dev/null 2>&1 && shellcheck -S error "$F" || true; }', bash: 'bash -n "$F"',
-  js: 'node --check "$F"', mjs: 'node --check "$F"', cjs: 'node --check "$F"', json: 'python3 -m json.tool "$F" >/dev/null',
-  c: 'clang -fsyntax-only "$F"', cpp: 'clang++ -fsyntax-only "$F"', cc: 'clang++ -fsyntax-only "$F"', cxx: 'clang++ -fsyntax-only "$F"',
-  java: 'javac -encoding UTF-8 -d "$S" "$F"', go: 'gofmt -e "$F"', rs: 'rustc --edition 2021 --crate-type lib --emit=metadata --out-dir "$S" "$F"',
-  rb: 'ruby -c "$F"', lua: 'luac -p "$F"', php: 'php -l "$F"',
-  ts: 'tsc --pretty false --noEmit --target ES2020 --module commonjs --strict false --skipLibCheck "$F"',
-  tsx: 'tsc --pretty false --noEmit --target ES2020 --module commonjs --strict false --skipLibCheck --jsx preserve "$F"',
-  kt: 'kotlinc -d "$S" "$F"', html: '', md: '', txt: ''
-};
 let xShown = null;
 /* 3.0.00 Me mode: the owner's message is the owner's permission. A ```termux block runs without a tap, except what
    cannot be undone (deleting, flashing, wiping, rebooting, force or main pushes, piping a download into a shell). */
@@ -146,26 +131,8 @@ function meAutoCmd(reply, ctx, att) {
   if (!cmd) return null;
   return tainted ? { cmd: cmd, hold: true, why: taint, fromUntrusted: true } : cmd;
 }
-function meFileJob(target, content) {
-  target = String(target || "").trim(); content = String(content || "");
-  if (content.length > 200000) return { cmd: "echo 'File too big for one block (over 200 KB): split it'; exit 2", label: "write " + target + " (refused: over 200 KB)", hold: false };
-  const home = /^(~\/|\$HOME\/|\/data\/data\/com\.termux\/files\/home\/)/.test(target) || !/^\//.test(target);
-  const tgt = target.replace(/^~\//, "$HOME/").replace(/^(?![\/$])/, "$HOME/");
-  const ext = (target.match(/\.([a-z0-9]+)$/i) || [])[1] || "", chk = ME_CHECKS[ext.toLowerCase()] || "";
-  const name = target.split("/").pop().replace(/[^\w.\-]/g, "_") || "file";
-  const tool = (chk.match(/^(\w[\w+]*)/) || [])[1] || "";
-  let b64 = ""; try { b64 = btoa(unescape(encodeURIComponent(content))); } catch (e) { return null; }
-  const q = function (s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; };
-  const cmd = [
-    'S="$HOME/.meridian/sandbox/$(date +%Y%m%d-%H%M%S)-$$"; B="$HOME/.meridian/backup/$(date +%Y%m%d-%H%M%S)"; T=' + q(tgt).replace(/^'\$HOME\//, '"$HOME"\'/') + '; F="$S/' + name + '"',
-    'mkdir -p "$S" && printf %s ' + q(b64) + ' | base64 -d > "$F" || { echo "WRITE FAILED"; exit 3; }',
-    chk ? 'if ! command -v ' + tool + ' >/dev/null 2>&1; then echo "NOT CHECKED: ' + tool + ' is not installed (pkg install ' + ({ python3: "python", node: "nodejs", clang: "clang", "clang++": "clang", bash: "bash", javac: "openjdk-21", gofmt: "golang", rustc: "rust", ruby: "ruby", luac: "lua54", php: "php" }[tool] || tool) + ')"; elif ! OUT=$( ' + chk + ' 2>&1 ); then echo "CHECK FAILED (' + ext + '): $T"; echo "$OUT" | tail -40; echo "The file was not written. Fix it and send the whole file again."; exit 1; fi' : 'echo "No checker for .' + (ext || "(none)") + ': not checked"',
-    'mkdir -p "$(dirname "$T")"; if [ -e "$T" ]; then mkdir -p "$B" && cp -p "$T" "$B/" && echo "Backup: $B/$(basename "$T")"; fi',
-    'cp "$F" "$T" && echo "' + (chk ? "CHECK OK" : "WRITTEN") + ': $T ($(wc -c < "$T") bytes)"'
-  ].join("\n");
-  const sens = ME_SENSITIVE.test(target.replace(/^(~|\$HOME|\/data\/data\/com\.termux\/files\/home)\//, ""));
-  return { cmd: cmd, label: "write " + target + (chk ? " (checked in the sandbox)" : " (no checker for this type)"), hold: !home || sens, why: !home ? "outside the home folder" : sens ? "a hidden, key or start-up file" : "" };
-}
+/* a file is written the family's one way (kernel/model-tools fileJob): checked first, the old one backed up */
+function meFileJob(target, content) { return MeridianTools.fileJob(target, content); }
 /* the line split into simple commands, each a list of words; null when it uses something that is never read-only */
 function meWords(line) {
   const out = []; let cmd = [], w = "", has = false, q = "";

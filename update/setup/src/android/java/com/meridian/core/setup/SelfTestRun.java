@@ -58,6 +58,8 @@ public final class SelfTestRun {
     static final String CORE = "com.meridian.core";
     private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
     private static final AtomicBoolean STOP = new AtomicBoolean(false);
+    /** peer/online's check of its gate, hung in by Core (that station builds on this one's users, so it cannot be named here) */
+    public static volatile java.util.concurrent.Callable<String> gate;
     private static volatile Thread worker = null;
     private static volatile SelfTest.Size currentSize = null;
     private static volatile String currentScope = "";

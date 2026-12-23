@@ -35,6 +35,7 @@
   "engine/fit",
   "care/pulse",
   "peer/mesh",
+  "peer/online",
   "hardware/memory-guard",
   "hardware/battery",
   "library/learn-export",

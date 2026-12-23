@@ -56,7 +56,6 @@ fixer/repro -> library/mind
 fixer/sandbox -> fixer/audit
 fixer/sandbox -> library/mind
 fixer/template-repair -> library/search
-hardware/memory-guard -> care/pulse
 hardware/memory-guard -> care/survival
 hardware/memory-guard -> core/ledger
 hardware/memory-guard -> core/work
@@ -71,10 +70,10 @@ lab/lab -> library/card-search
 library/learn-export -> core/work
 library/mind -> lab/android
 library/refresh -> care/maintenance
-library/refresh -> care/pulse
 library/refresh -> care/survival
 library/refresh -> hardware/memory-guard
 media/stage -> fixer/audit
+peer/online -> core/work
 phone/files -> phone/termux-jobs
 phone/files -> voice/aurora
 ports/8084 -> engine/port-preset

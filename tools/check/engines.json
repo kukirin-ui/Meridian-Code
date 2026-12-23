@@ -79,7 +79,7 @@
    "purpose": "The conversation, typed and spoken: what you see of the system, and who sends the work to the engines.",
    "page": {"app": "", "go": "aurora", "label": "Aurora"},
    "parts": {
-    "Talk": ["voice/aurora", "agent/turn", "agent/actions", "agent/rescue"],
+    "Talk": ["voice/aurora", "agent/turn", "agent/actions", "agent/rescue"], "Outside": ["peer/online"],
     "Voice": ["voice/speak", "voice/ears", "voice/wake", "third/sherpa-onnx"]
    }
   },

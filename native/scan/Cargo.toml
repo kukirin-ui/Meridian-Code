@@ -16,5 +16,6 @@ name = "meridian-scan"
 path = "src/main.rs"
 
 [dependencies]
+sha = { path = "../sha" }
 libc = { workspace = true }
 serde_json = { workspace = true }

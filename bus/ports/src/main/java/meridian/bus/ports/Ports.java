@@ -71,6 +71,8 @@ public final class Ports {
     };
     /** the engines' asks another app may send through Core (AskDesk): ask, the app that has the engine (core: Core itself). */
     public static final String[][] ASKS = {
+        { "aurora.tool", "parallel" },
+        { "aurora.tools", "parallel" },
         { "build.look", "parallel" },
         { "build.program", "parallel" },
         { "build.project", "parallel" },

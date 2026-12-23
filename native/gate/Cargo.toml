@@ -1,0 +1,16 @@
+[package]
+name = "gate"
+version = "1.0.0"
+description = "Who may use Meridian's tools from outside: sign-in with the owner's yes, tokens, and MCP on top"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+mcp = { path = "../mcp" }
+sha = { path = "../sha" }
+serde_json = { workspace = true }

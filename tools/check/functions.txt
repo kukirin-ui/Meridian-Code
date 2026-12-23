@@ -1,5 +1,7 @@
 ask assurance.health
 ask assurance.selftest
+ask aurora.tool
+ask aurora.tools
 ask build.look
 ask build.program
 ask build.project
@@ -1402,6 +1404,7 @@ capability Core and the Governor: Measured settings
 capability Core and the Governor: Model ports
 capability Core and the Governor: Model routing
 capability Core and the Governor: Native confirmations
+capability Core and the Governor: Online access for an agent
 capability Core and the Governor: Parallel run grant
 capability Core and the Governor: Phone to phone
 capability Core and the Governor: Secrets
@@ -1541,6 +1544,12 @@ core-call net.hard.disable
 core-call net.hard.enable
 core-call net.hard.state
 core-call net.probe
+core-call online.allow
+core-call online.off
+core-call online.on
+core-call online.refuse
+core-call online.revoke
+core-call online.status
 core-call platform.ensure
 core-call platform.profile
 core-call platform.rebuild
@@ -2262,10 +2271,13 @@ page chat MeridianTheme.probe
 page chat MeridianTheme.publish
 page chat MeridianTheme.readable
 page chat MeridianTools.calculate
+page chat MeridianTools.fileJob
 page chat MeridianTools.form
 page chat MeridianTools.here
 page chat MeridianTools.kind
 page chat MeridianTools.list
+page chat MeridianTools.mcp
+page chat MeridianTools.reads
 page chat MeridianTools.session
 page chat MeridianTools.title
 page chat MeridianTools.toBlocks
@@ -4177,6 +4189,7 @@ page parallel MeridianMemory.onStateChange
 page parallel MeridianMemory.registerCache
 page parallel MeridianMemory.registerCanvasRecovery
 page parallel MeridianMemory.restoreViewportImages
+page parallel MeridianMermaid.parse
 page parallel MeridianMind.available
 page parallel MeridianMind.cards
 page parallel MeridianMind.checkIn
@@ -4508,10 +4521,13 @@ page parallel MeridianTheme.probe
 page parallel MeridianTheme.publish
 page parallel MeridianTheme.readable
 page parallel MeridianTools.calculate
+page parallel MeridianTools.fileJob
 page parallel MeridianTools.form
 page parallel MeridianTools.here
 page parallel MeridianTools.kind
 page parallel MeridianTools.list
+page parallel MeridianTools.mcp
+page parallel MeridianTools.reads
 page parallel MeridianTools.session
 page parallel MeridianTools.title
 page parallel MeridianTools.toBlocks
@@ -4590,6 +4606,8 @@ page parallel MfxSound.taps
 page parallel MfxSound.tick
 self-test aurora.open
 self-test aurora.route
+self-test aurora.tool
+self-test aurora.tools
 self-test chat.answer
 self-test chat.ask
 self-test chat.box
@@ -4604,6 +4622,7 @@ self-test coder.open
 self-test coder.project
 self-test coder.undone
 self-test core.bus
+self-test core.gate
 self-test core.governor
 self-test core.helper
 self-test core.line

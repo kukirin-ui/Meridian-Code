@@ -129,6 +129,13 @@
       "core/work",
       "core/fixer"
      ]
+    },
+    {
+     "name": "Online access for an agent",
+     "what": "Core › System › Online: while it is on, an online agent (Claude, ChatGPT or another with MCP) can use Meridian's tools through a tunnel with a new address each time. The owner lets each agent in by a number, reading is free, and anything that runs or changes waits for his Allow. It shuts by itself after the hours he chose or when the internet switch goes off.",
+     "stations": [
+      "peer/online"
+     ]
     }
    ]
   },

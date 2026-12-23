@@ -34,7 +34,7 @@
     ["apps", "Apps", [["apps", "Apps"]]],
     ["theme", "Theme", [["theme", "Suite theme"]]],
     ["voice", "Voice", [["aurora", "Aurora"]]],
-    ["system", "System", [["termux", "Termux"], ["setup", "Setup"], ["selftest", "Self-Test"], ["care", "Upkeep"], ["learn", "Learning"], ["net", "Network"], ["security", "Security"]]]
+    ["system", "System", [["termux", "Termux"], ["setup", "Setup"], ["selftest", "Self-Test"], ["care", "Upkeep"], ["learn", "Learning"], ["net", "Network"], ["online", "Online"], ["security", "Security"]]]
   ];
   var HELP = {
     main: "The phone and Core at a glance, and the engineering playbooks Parallel keeps.",
@@ -57,6 +57,7 @@
     care: "The Caretaker's last upkeep run.",
     learn: "Training rows exported from verified work.",
     net: "Core's network probe.",
+    online: "Lets an online agent (Claude, ChatGPT or another with MCP) use Meridian's tools over the internet, only while this is on. It reads by itself; anything that runs or changes asks you every time.",
     security: "Wireless debugging gives Core shell rights without root: the full profile and the live readings need it.",
     exit: "The changes waiting to be applied. Save applies all of them; Discard drops them; Defaults sets the look back."
   };
@@ -104,7 +105,8 @@
     "platform.rebuild": ["Ports", "Build the ports page again", "models"], "ports.change": ["Models", "Change a port", "models"], "ports.shipped": ["Models", "Back to the shipped preset", "models"],
     "ports.undo": ["Models", "Undo the last change of a port", "models"], "ports.stop": ["Models", "Stop a port", "models"], "ports.deep": ["Models", "Check the model on a port", "models"],
     "ports.fetch": ["Models", "Get a model", "models"], "setup.removeOld": ["Setup", "Remove what an older version left", "assurance"], "setup.tools": ["Setup", "The Coder's tools", "assurance"],
-    "termux.connect": ["Setup", "Connect Termux", "run"], "diagnostics.run": ["Health", "Full check", "assurance"], "care.run": ["Health", "Upkeep", "assurance"] };
+    "termux.connect": ["Setup", "Connect Termux", "run"], "diagnostics.run": ["Health", "Full check", "assurance"], "care.run": ["Health", "Upkeep", "assurance"],
+    "online.on": ["Online", "Open the gate for an agent outside", "aurora"], "online.off": ["Online", "Shut the gate", "aurora"], "online.allow": ["Online", "Allow what the agent asked", "aurora"], "online.refuse": ["Online", "Refuse what the agent asked", "aurora"], "online.revoke": ["Online", "Send an agent out", "aurora"] };
   function stepOf(method, args) {
     var S = W.MeridianSteps, w = WORK[method]; if (!S || !w || typeof S.work !== "function") return null;
     var a = args || {}, about = [a.port, a.id, a.value].filter(function (x) { return x != null && x !== ""; }).join(" · ");
@@ -1292,6 +1294,50 @@
     return h;
   }
 
+  /* the gate for an agent outside this phone (peer/online, Core's OnlineApi). The page asks for its state every two seconds while it is on screen */
+  var online = null, onlineSeen = "", onlineNote = "", onlineBusy = false, onlineTimer = 0, onlineHours = 2;
+  function onlineTook(r, say) {
+    onlineBusy = false; if (!r || r.on === undefined) r = { ok: false, why: r && r.why || "Core did not answer.", on: false, net: true, canAsk: true };
+    var seen = JSON.stringify(r); if (say) onlineNote = r.ok === false ? r.why : ""; online = r;
+    if (panel === "online" && (say || seen !== onlineSeen)) { onlineSeen = seen; draw(); }
+  }
+  function onlineLook() {
+    if (onlineTimer) W.clearTimeout(onlineTimer); onlineTimer = 0;
+    if (panel !== "online" || mode !== "adv") return;
+    onlineTimer = W.setTimeout(onlineLook, 2000);
+    if (!onlineBusy && !(W.document && W.document.hidden)) start("online.status", {}, function (r) { onlineTook(r, false); });
+  }
+  function onlineDo(method, args) { if (onlineBusy) return; onlineBusy = true; onlineNote = ""; start(method, args, function (r) { onlineTook(r, true); }); draw(); }
+  function drawOnline() {
+    if (!bridge()) return disconnected();
+    if (!onlineTimer) W.setTimeout(onlineLook, 0);
+    var s = online || {}, off = onlineBusy ? " disabled" : "", h = "";
+    var state = !online ? "Asking Core…" : !s.on ? "Off: nobody can come in" : !s.address ? "Opening the tunnel in Termux…" : "On, for " + Math.floor((s.minutesLeft || 0) / 60) + " h " + Math.floor((s.minutesLeft || 0) % 60) + " min more";
+    var top = kv([["Online access", state], ["Last time", !s.on && s.ended ? s.ended : ""]]);
+    if (online && !s.on) {
+      if (s.net === false) top += '<div class="u-note">The internet is switched off for Meridian, so this cannot open.</div>';
+      if (s.canAsk === false) top += '<div class="u-note">Allow notifications for Meridian Core first: it has to be able to ask you.</div>';
+      top += TW().acts([1, 2, 8].map(function (n) { return '<button type="button" class="tw-b' + (n === onlineHours ? " pri" : "") + '" data-online-hours="' + n + '" aria-pressed="' + (n === onlineHours) + '">' + n + " h</button>"; }).join("")
+        + '<button type="button" class="tw-b pri" data-online-on="1"' + (s.net === false || s.canAsk === false ? " disabled" : off) + ">Switch on</button>");
+    } else if (s.on) top += TW().acts('<button type="button" class="tw-b" data-online-off="1">Switch off</button>');
+    if (onlineNote) top += TW().pre(onlineNote);
+    h += box("Online access", top);
+    if (!s.on) return h;
+    var ask = s.question;
+    if (ask) h += box(ask.client + " wants: " + String(ask.tool).replace(/_/g, " "), TW().pre(ask.text) + onlineAnswer(ask.id, off), "waits for you");
+    (s.waiting || []).forEach(function (w) {
+      h += box(w.name + " wants to come in", kv([["Number", String(w.number)], ["Answers go to", w.host]]) + '<div class="u-note">Allow only when the sign-in page shows the same number.</div>' + onlineAnswer(w.id, off), "waits for you");
+    });
+    if (s.address) h += box("Address for the agent", TW().pre(s.address) + '<div class="u-note">Add it in the agent as a custom connector (MCP) and choose OAuth sign-in. It is new each time you switch on.</div>'
+      + TW().acts('<button type="button" class="tw-b pri" data-online-copy="1">Copy address</button>'));
+    if (s.shut) h += box("", '<div class="u-note">You refused several times, so nobody new may ask until you switch this off and on.</div>');
+    h += box("Who is in", (s.agents || []).length ? s.agents.map(function (a) {
+      return kv([["Agent", a.name], ["Answers go to", a.host], ["Calls", String(a.calls)]]) + TW().acts('<button type="button" class="tw-b" data-online-revoke="' + esc(a.grant) + '"' + off + ">Send out</button>");
+    }).join("") : TW().empty("Nobody", "No agent has come in yet."));
+    return h;
+  }
+  function onlineAnswer(id, off) { return TW().acts('<button type="button" class="tw-b pri" data-online-allow="' + esc(id) + '"' + off + '>Allow</button><button type="button" class="tw-b" data-online-refuse="' + esc(id) + '"' + off + ">Don't allow</button>"); }
+
   function drawValues(method, action) {
     if (!bridge()) return disconnected();
     var s = call(method, {});
@@ -1420,6 +1466,7 @@
     if (panel === "care") return drawValues("care.last", "care.run");
     if (panel === "learn") return drawValues("learn.state", "learn.run");
     if (panel === "net") return drawNetwork();
+    if (panel === "online") return drawOnline();
     if (panel === "security") return drawSecurity();
     if (panel === "exit") return drawExit();
     return disconnected();
@@ -1868,6 +1915,13 @@
     if (b.hasAttribute("data-gov-refresh")) { govState = null; govStateAt = 0; govStateError = ""; requestGovState(); draw(); return; }
     if (b.hasAttribute("data-board-refresh")) { boardState = null; boardStateAt = 0; boardStateError = ""; requestBoardState(true); draw(); return; }
     if (b.hasAttribute("data-net-refresh")) { netProbeState = null; netProbeError = ""; requestNetProbe(); draw(); return; }
+    if (b.hasAttribute("data-online-hours")) { onlineHours = Number(at("data-online-hours")) || 2; draw(); return; }
+    if (b.hasAttribute("data-online-on")) { onlineDo("online.on", { hours: onlineHours }); return; }
+    if (b.hasAttribute("data-online-off")) { onlineBusy = false; onlineDo("online.off", {}); return; }
+    if (b.hasAttribute("data-online-allow")) { onlineDo("online.allow", { id: at("data-online-allow") }); return; }
+    if (b.hasAttribute("data-online-refuse")) { onlineDo("online.refuse", { id: at("data-online-refuse") }); return; }
+    if (b.hasAttribute("data-online-revoke")) { onlineDo("online.revoke", { grant: at("data-online-revoke") }); return; }
+    if (b.hasAttribute("data-online-copy")) { copyText(online && online.address || "", function (ok) { b.textContent = ok ? "Copied" : "Copy unavailable"; }); return; }
     if (b.hasAttribute("data-hard-enable")) {
       hardVpnNote = "Requesting Android VPN permission…";
       var enable = call("net.hard.enable", {});
