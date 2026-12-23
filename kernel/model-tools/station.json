@@ -1,0 +1,18 @@
+{
+ "station": 1,
+ "area": "kernel",
+ "id": "model-tools",
+ "name": "Model tools",
+ "kind": "rule",
+ "state": "built",
+ "purpose": "What a model may ask of Meridian, described once: the family's tools for Chat (OpenAI form) and for work on a project (text form, its reader and its grammar), how each reaches the engine behind it, the phone first and the web only by the owner's switches.",
+ "after": [],
+ "web_after": [
+  "json",
+  "page"
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "What a model may ask of Meridian, described once: the family's tools for Chat (OpenAI form) and for work on a project (text form, its reader and its grammar), how each reaches the engine behind it, the phone first and the web only by the owner's switches."
+}

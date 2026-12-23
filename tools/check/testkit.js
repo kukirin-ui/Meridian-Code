@@ -133,4 +133,31 @@ function core(op, args) {
   if (r.status !== 0) throw new Error("testkit: the core did not answer: " + r.stderr);
   return JSON.parse(r.stdout);
 }
-module.exports = { root: ROOT, web, page: PAGE, readOnly, app, body, core };
+/* a GBNF matcher: literals, classes, groups, |, ? * + {m,n}, rule names; true when the whole text fits root */
+function gbnf(src) {
+  const rules = {}; src.trim().split("\n").forEach((l) => { const m = /^([\w-]+) ::= (.*)$/.exec(l); rules[m[1]] = m[2]; });
+  const memo = {};
+  function compile(name) { if (memo[name]) return memo[name]; const o = { alts: null }; memo[name] = o; let i = 0; const s = rules[name];
+    const ws = () => { while (s[i] === " ") i++; };
+    const esc = () => { const c = s[i++]; if (c !== "\\") return c; const e = s[i++]; if (e === "x") { const h = s.substr(i, 2); i += 2; return String.fromCharCode(parseInt(h, 16)); } return { n: "\n", r: "\r", t: "\t" }[e] || e; };
+    function alts() { const a = [seq()]; ws(); while (s[i] === "|") { i++; a.push(seq()); ws(); } return a; }
+    function seq() { const q = []; for (;;) { ws(); if (i >= s.length || s[i] === "|" || s[i] === ")") return q; let n;
+      if (s[i] === '"') { i++; let t = ""; while (s[i] !== '"') t += esc(); i++; n = { lit: t }; }
+      else if (s[i] === "[") { i++; const no = s[i] === "^"; if (no) i++; const rs = []; while (s[i] !== "]") { const a = esc(); if (s[i] === "-" && s[i + 1] !== "]") { i++; rs.push([a, esc()]); } else rs.push([a, a]); } i++; n = { no, rs }; }
+      else if (s[i] === "(") { i++; n = { alts: alts() }; ws(); if (s[i++] !== ")") throw new Error("grammar: no )"); }
+      else { const m = /^[\w-]+/.exec(s.slice(i)); if (!m || !rules[m[0]]) throw new Error("grammar: no rule " + s.slice(i, i + 20)); i += m[0].length; n = { ref: m[0] }; }
+      if (s[i] === "?") { i++; n = { of: n, a: 0, b: 1 }; } else if (s[i] === "*") { i++; n = { of: n, a: 0, b: 1e9 }; } else if (s[i] === "+") { i++; n = { of: n, a: 1, b: 1e9 }; }
+      else if (s[i] === "{") { const m = /^\{(\d+),(\d+)\}/.exec(s.slice(i)); i += m[0].length; n = { of: n, a: +m[1], b: +m[2] }; }
+      q.push(n); } }
+    o.alts = alts(); return o; }
+  /* the set of ends a node can reach from a set of starts */
+  function ends(n, t, from) {
+    if (n.lit !== undefined) return from.filter((p) => t.startsWith(n.lit, p)).map((p) => p + n.lit.length);
+    if (n.rs) return from.filter((p) => p < t.length && n.rs.some((r) => t[p] >= r[0] && t[p] <= r[1]) !== n.no).map((p) => p + 1);
+    if (n.ref) return ends(compile(n.ref), t, from);
+    if (n.of) { let out = n.a ? [] : from.slice(), cur = from; for (let k = 1; k <= n.b && cur.length; k++) { cur = [...new Set(ends(n.of, t, cur))]; if (k >= n.a) out = [...new Set(out.concat(cur))]; } return out; }
+    const o = new Set(); n.alts.forEach((q) => { let c = from; q.forEach((x) => { c = c.length ? ends(x, t, c) : c; }); c.forEach((p) => o.add(p)); }); return [...o];
+  }
+  return (t) => ends({ ref: "root" }, t, [0]).includes(t.length);
+}
+module.exports = { root: ROOT, web, page: PAGE, readOnly, app, body, core, gbnf };

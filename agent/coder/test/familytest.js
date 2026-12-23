@@ -46,7 +46,7 @@ globalThis.MeridianEngines.answer("knowledge", "outcome", (o) => { outcomes.push
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "family-"));
 
 /* ---------------------------------------------------------------- the family's real page modules */
-["phone/termux-jobs/web/meridian-jobs.js", "library/search/web/meridian-struct.js", "media/render/web/meridian-render.js", "media/stage/web/meridian-media.js", "agent/coder/web/meridian-coder.js"].forEach((f) => require(R(f)));
+["phone/termux-jobs/web/meridian-jobs.js", "library/search/web/meridian-struct.js", "media/render/web/meridian-render.js", "media/stage/web/meridian-media.js", "kernel/model-tools/web/meridian-tools.js", "agent/coder/web/meridian-coder.js"].forEach((f) => require(R(f)));
 const C = globalThis.MeridianCoder, M = globalThis.MeridianMedia, J = globalThis.MeridianJobs;
 
 (async function () {

@@ -1,0 +1,4 @@
+#!/bin/sh
+# page check: start | ready | alive
+echo "READY page: tested (node tools/check/test_stations.js kernel/model-tools)"
+exit 0

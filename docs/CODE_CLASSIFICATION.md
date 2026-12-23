@@ -163,7 +163,7 @@ Every tracked file is listed below, grouped by its top-level owner and sorted by
 - `agent/actions/station.json` — station-metadata
 - `agent/actions/test/tool-schema-validation.js` — test/fixture
 - `agent/actions/web/chat-agent-actions.js` — frontend-or-static-asset
-- `agent/actions/web/meridian-tools.js` — frontend-or-static-asset
+- `kernel/model-tools/web/meridian-tools.js` — frontend-or-static-asset
 - `agent/AGENTS.md` — station-documentation
 - `agent/BRANCH_RECOVERY.md` — station-documentation
 - `agent/coder/check` — operational-script

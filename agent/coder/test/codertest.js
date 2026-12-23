@@ -6,20 +6,39 @@
 const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process");
 globalThis.window = globalThis;
 require(path.join(__dirname, "..", "..", "..", "library", "search", "web", "meridian-struct.js"));   /* the family's Ochiai */
+require(path.join(__dirname, "..", "..", "..", "kernel", "model-tools", "web", "meridian-tools.js"));
 require(path.join(__dirname, "..", "web", "meridian-coder.js"));
-const C = globalThis.MeridianCoder;
+const C = globalThis.MeridianCoder, F0 = C.form();
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 600) : "")); if (!c) fails++; };
 
 /* ---------------------------------------------------------------- the reply form */
-let p = C.parse("<think>hmm</think>\n```\nTOOL: read\nPATH: src/a.py\nFROM: 3\nTO: 9\n```");
+let p = F0.parse("<think>hmm</think>\n```\nTOOL: read\nPATH: src/a.py\nFROM: 3\nTO: 9\n```");
 ok(p.tool === "read" && p.args.path === "src/a.py" && p.args.from === "3" && p.args.to === "9", "a read, with thinking and a code fence around it", p);
-p = C.parse("TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a - b\n=======\n    return a + b\n>>>>>>> REPLACE\nTOOL: finish");
+p = F0.parse("TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a - b\n=======\n    return a + b\n>>>>>>> REPLACE\nTOOL: finish");
 ok(p.tool === "edit" && p.args.search === "    return a - b" && p.args.replace === "    return a + b", "an edit's SEARCH/REPLACE block; only the first call counts", p);
-p = C.parse("TOOL: write\nPATH: new.py\n<<<<<<< CONTENT\nprint(1)\n>>>>>>> END");
+p = F0.parse("TOOL: write\nPATH: new.py\n<<<<<<< CONTENT\nprint(1)\n>>>>>>> END");
 ok(p.tool === "write" && p.args.text === "print(1)\n", "a new file", p);
-ok(C.parse("TOOL: rm\nPATH: x").error === "there is no tool rm" && C.parse("I will read the file").error && C.parse("TOOL: read").error === "read needs PATH:", "not a tool call is said, never guessed");
-ok(/root ::= "TOOL: " tool/.test(C.grammar()) && /"finish"/.test(C.grammar()), "a llama.cpp grammar holds the reply to the form");
+ok(F0.parse("TOOL: rm\nPATH: x").error === "there is no tool rm" && F0.parse("I will read the file").error && F0.parse("TOOL: read").error === "read needs PATH:", "not a tool call is said, never guessed");
+p = F0.parse("WHY: I need to know who calls it.\nTOOL: uses\nNAME: total");
+ok(p.tool === "uses" && p.args.name === "total" && p.why === "I need to know who calls it.", "uses gets its NAME (its field was unknown to the reader, so the tool never worked), and the reason is kept", p);
+ok(F0.parse("TOOL: uses\nTEXT: total").args.name === "total", "the one value it gave under a neighbour's name is taken");
+p = F0.parse("TOOL: edit\nPATH: a.js\n<<<<<<< SEARCH\n// ===== part one =====\nlet a = 1;\n=======\n// ===== part one =====\nlet a = 2;\n>>>>>>> REPLACE");
+ok(p.args.search === "// ===== part one =====\nlet a = 1;" && p.args.replace === "// ===== part one =====\nlet a = 2;", "a line of code with ===== in it is code, not the mark in the middle", p);
+{ /* what the model reads, what is read back and the grammar are one thing: every tool, written as the sheet says, fits both */
+  const fits = require("../../../tools/check/testkit.js").gbnf(F0.grammar());
+  const SAY = { path: "a/b.py", from: "3", to: "9", depth: "2", text: "x", words: "a b", name: "f", "function": "g", cmd: "ls -la", step: "2", question: "Which one?", summary: "ok", url: "https://a.org/x", language: "python", expression: "1+2", web: "yes" };
+  const bad = F0.names.filter((n) => {
+    const head = F0.text.split("\n").filter((l) => new RegExp("^" + n + "( |$)").test(l))[0], fields = (head.slice(n.length).match(/\b[A-Z]{3,}\b|\bTO\b/g) || []);
+    const L = fields.filter((f) => SAY[f.toLowerCase()] !== undefined && !(f === "JAR" || f === "DEX" || f === "APK")).map((f) => f + ": " + SAY[f.toLowerCase()]);
+    const block = n === "edit" ? "\n<<<<<<< SEARCH\n==\na\n=======\n>> b\n\n>>>>>>> REPLACE" : n === "write" || n === "run_code" ? "\n<<<<<<< CONTENT\n# ===\nprint(1)\n>>>>>>> END" : "";
+    const say = "WHY: to see\nTOOL: " + n + L.map((x) => "\n" + x).join("") + block, r = F0.parse(say);
+    return !(r.tool === n && fits(say) && L.every((x) => r.args[x.split(": ")[0].toLowerCase()] !== undefined));
+  });
+  ok(!bad.length && F0.names.length === 20, "each of the 20 tools, written as its line says, is read back whole and allowed by the grammar", bad);
+  ok(!fits("TOOL: rm\nPATH: x") && !fits("TOOL: read") && !fits("TOOL: read\nPATH: a\nFROM: ten") && !fits("I will read it") && !fits("TOOL: check\nRESULT: it passes") && !fits("TOOL: edit\nPATH: a\n<<<<<<< SEARCH\na\n=======\nb\n>>>>>>> REPLACE\nTOOL: finish"),
+    "the grammar allows no unknown tool, no missing field, no word for a number, and nothing after the call (no invented result)");
+}
 
 /* ---------------------------------------------------------------- a real folder, a real shell */
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "coder-"));

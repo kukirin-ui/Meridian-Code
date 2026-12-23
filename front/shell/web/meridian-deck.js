@@ -672,7 +672,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     function proj(p) {
       var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
       var x = p.x * cy - p.z * sy, z = p.x * sy + p.z * cy, y = p.y * cp - z * sp; z = p.y * sp + z * cp;
-      var f = 520 / (520 + z) * zoom; return { x: Wd / 2 + x * f, y: Ht / 2 + y * f, f: f, z: z };
+      var f = lens(z) * zoom; return { x: Wd / 2 + x * f, y: Ht / 2 + y * f, f: f, z: z };
     }
     var nbr = {}, nbrN = 0;
     /* ---- the look, drawn once and reused: that is what keeps it at the screen's refresh rate.
@@ -878,6 +878,8 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     ((spec && spec.links) || []).forEach(function (l) { if (has[l.from] && has[l.to]) links.push({ source: has[l.from], target: has[l.to], flow: true, kind: "back" }); });
     return { nodes: nodes, links: links };
   }
+  /* how much nearer things look bigger; one that flew behind the eye stays in front of it (a size below nothing ends the drawing) */
+  function lens(z) { return 520 / Math.max(80, 520 + z); }
   function flow(host, spec, opts) {
     opts = opts || {};
     host.style.position = host.style.position || "relative";
@@ -1968,5 +1970,5 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
   }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", start); else start();
 
-  W.MeridianDeck = { open: open, tray: tray, close: close, back: back, card: cardSheet, branch: branchSheet, tree: knowledgeMap, pulse: pulseView, ask: askChat, go: goPage, why: whyFailed, crash: crashSheet, command: command, cardFromText: cardFromText, correctFromText: correctFromText, find: findCard, pages: pagesSheet, evidence: evidence, recorder: recorder, journal: function () { return journalEvents(journalLines()); }, daily: daily, waiting: waiting, review: review, merged: mergedSheet, graph: graph, flow: flow, flowData: flowData, view: view, jobs: jobs, discover: discover, lift: lift, adopt: adopt, dock: function () { return dock; } };
+  W.MeridianDeck = { _lens: lens, open: open, tray: tray, close: close, back: back, card: cardSheet, branch: branchSheet, tree: knowledgeMap, pulse: pulseView, ask: askChat, go: goPage, why: whyFailed, crash: crashSheet, command: command, cardFromText: cardFromText, correctFromText: correctFromText, find: findCard, pages: pagesSheet, evidence: evidence, recorder: recorder, journal: function () { return journalEvents(journalLines()); }, daily: daily, waiting: waiting, review: review, merged: mergedSheet, graph: graph, flow: flow, flowData: flowData, view: view, jobs: jobs, discover: discover, lift: lift, adopt: adopt, dock: function () { return dock; } };
 })(window);

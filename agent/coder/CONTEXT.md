@@ -4,7 +4,7 @@ Parallel's Coder page. Write new is Code on request (fixer/code), moved here fro
 block hands its card in (window.coderCodeCard) and keeps painting and binding it. Work on a project is an agent that
 changes a project folder in Termux the way a coding agent does.
 
-- Kind: service · state: built · after: - · web after: bus/ports, kernel/clock, kernel/page, library/search, media/diagram
+- Kind: service · state: built · after: - · web after: bus/ports, kernel/clock, kernel/model-tools, kernel/page, library/search, media/diagram
 
 ## How a run goes
 
@@ -43,8 +43,14 @@ changes a project folder in Termux the way a coding agent does.
    project, half toward the task's files), cut to a budget; coder.py's own map keeps its form for Diagram and Classes.
    read is SWE-agent's viewer: a window of 100 lines for a model of 16k context or less, 200 above; the lines above and
    below are counted, and a file with a ranked line opens around its most suspect line. Each run has its own undo folders.
-3. Work: one tool call per turn in a plain text form (TOOL: name, fields; an edit is a SEARCH/REPLACE block). Tools: map,
-   list, read, search, find, edit, write, run, check, tick, ask, finish.
+3. Work: one tool call per turn in a plain text form (an optional WHY line, TOOL: name, fields; an edit is a SEARCH/REPLACE
+   block). The tools are described once, in kernel/model-tools (meridian-tools.js form): from that one description come the words
+   the model reads, how its reply is read and the grammar. The Coder's own: map, list, read, search, find, uses, locate,
+   inspect, decompile, edit, write, run, check, tick, ask, finish. The family's, when this app reaches their engines: look_up
+   (this phone's library first, the web only by the owner's switches), read_page, run_code (the Sandbox, outside the project)
+   and calculate. After a web page's words a command the model thinks of waits for the owner, whatever he chose before; the
+   project's own check does not. What this does not stop: an edit is still made in "all automatic", and the check runs it. The
+   overnight feed's scratch copies get run_code and calculate only: nobody is there to answer.
 4. Check: finish is accepted only when the check passes after the last change; else the result goes back to the model.
 5. Review: the judge job reads the diff and says OK or its concern. The outcome goes to Core (evr.outcome).
 
@@ -57,8 +63,11 @@ changes a project folder in Termux the way a coding agent does.
   patches far better than the repository's own tests alone, which often do not cover the reported problem. The rule
   that it must fail now, for the right reason, comes from the same work (a test that passes already shows nothing).
 - Our own text form, not llama.cpp's tool templates: those break with some local models (Qwen 3.5's template and
-  llama-server, issue 19872). On a llama.cpp port a GBNF grammar holds the reply to the form; a server that refuses it
-  is asked again without it, once, and the run goes on.
+  llama-server, issue 19872), and code inside JSON comes out worse (Aider, 2024); a hard JSON schema cost a 1.5B model 43
+  points of right calls (The Constraint Tax, arXiv 2605.26128). On a llama.cpp port a GBNF grammar holds the reply to the
+  form: each tool with its own fields, and it ends where the call ends, so no time goes into an invented result. One WHY line
+  may come first: a short thought before the form gives the reasoning back (arXiv 2601.07525), and the owner sees it on the
+  Allow card. A server that refuses the grammar is asked again without it, once, and the run goes on.
 - SEARCH/REPLACE edits (Aider's default format), with Aider's fallback that ignores indentation and trailing spaces and
   gives the file's indentation back. An edit must match exactly one place.
 - An edit that breaks the file's syntax is put back at once (SWE-agent's linter guard); search answers are short lines

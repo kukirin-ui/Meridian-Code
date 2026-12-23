@@ -1726,6 +1726,20 @@
    "probe": ""
   },
   {
+   "id": "kernel/model-tools",
+   "name": "Model tools",
+   "kind": "rule",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "What a model may ask of Meridian, described once: the family's tools for Chat (OpenAI form) and for work on a project (text form, its reader and its grammar), how each reaches the engine behind it, the phone first and the web only by the owner's switches.",
+   "depends": [],
+   "category": "board",
+   "probe": ""
+  },
+  {
    "id": "kernel/page",
    "name": "Page capabilities",
    "kind": "rule",

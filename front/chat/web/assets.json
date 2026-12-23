@@ -119,7 +119,7 @@
   "meridian-frame.js": "front/theme/web/meridian-frame.js",
   "meridian-frame.css": "front/theme/web/meridian-frame.css",
   "meridian-nav.css": "front/theme/web/meridian-nav.css",
-  "meridian-tools.js": "agent/actions/web/meridian-tools.js",
+  "meridian-tools.js": "kernel/model-tools/web/meridian-tools.js",
   "meridian-tw.css": "front/theme/web/meridian-tw.css",
   "meridian-tw.js": "front/theme/web/meridian-tw.js",
   "meridian-voice-studio.js": "voice/speak/web/meridian-voice-studio.js",

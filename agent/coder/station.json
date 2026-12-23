@@ -10,6 +10,7 @@
  "web_after": [
   "bus/ports",
   "kernel/clock",
+  "kernel/model-tools",
   "kernel/page",
   "library/search",
   "media/diagram"

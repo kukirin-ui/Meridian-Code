@@ -472,10 +472,8 @@ async function goRound(res, req, who, lm, ctx) {
     messages.push({ role: "assistant", content: res.content || "", tool_calls: res.calls });
     for (const call of res.calls) {
       const c = call.function || {}, id = call.id || "call-" + used.length;
-      let a = {}; try { a = typeof c.arguments === "string" ? JSON.parse(c.arguments || "{}") : c.arguments || {}; } catch (e) { a = {}; }
-      const what = String(a.question || a.url || a.expression || a.what || a.look || a.title || a.description || a.action || a.language || "").replace(/\s+/g, " ").slice(0, 80), name = String(c.name || "tool").replace(/_/g, " ");
-      const step = run && run.running() ? run.step("tool", name.charAt(0).toUpperCase() + name.slice(1) + (what ? ": " + what : ""), "", { lane: "Tools" }) : "";
-      if (live) { live.status = name.charAt(0).toUpperCase() + name.slice(1) + "…"; paint(); }
+      const title = MeridianTools.title(call), step = run && run.running() ? run.step("tool", title, "", { lane: "Tools" }) : "";
+      if (live) { live.status = title.split(":")[0] + "…"; paint(); }
       const t = await S.run(call);
       if (step) run.done(step, t.ok, (t.from === "web" ? "web: " : "phone: ") + t.said, { out: t.text });
       used.push({ name: c.name || "", said: t.said, ok: t.ok, from: t.from }); paint();

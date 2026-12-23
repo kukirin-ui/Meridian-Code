@@ -2,7 +2,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process");
 const K = require("../../../tools/check/testkit.js"), EDIT = path.join(K.root, "native/target/release/meridian-edit");
-globalThis.window = globalThis; require(K.web("meridian-coder.js"));
+globalThis.window = globalThis; require(K.web("meridian-tools.js")); require(K.web("meridian-coder.js"));
 let fails = 0; const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x).slice(0, 600) : "")); if (!c) fails++; };
 if (!fs.existsSync(EDIT)) { console.log("skipped: native/edit is not built (gradle rustHost)"); process.exit(0); }
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "edit-")), proj = path.join(home, "p"), py = path.join(home, "coder.py"), A = path.join(proj, "a.py");

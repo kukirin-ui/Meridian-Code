@@ -1707,6 +1707,7 @@ page chat MeridianConnectors.hfBody
 page chat MeridianConnectors.wire
 page chat MeridianCoreCard.html
 page chat MeridianCoreCard.wire
+page chat MeridianDeck._lens
 page chat MeridianDeck.adopt
 page chat MeridianDeck.ask
 page chat MeridianDeck.back
@@ -2261,9 +2262,12 @@ page chat MeridianTheme.probe
 page chat MeridianTheme.publish
 page chat MeridianTheme.readable
 page chat MeridianTools.calculate
+page chat MeridianTools.form
+page chat MeridianTools.here
 page chat MeridianTools.kind
 page chat MeridianTools.list
 page chat MeridianTools.session
+page chat MeridianTools.title
 page chat MeridianTools.toBlocks
 page chat MeridianTools.validate
 page chat MeridianVoice.busy
@@ -2371,6 +2375,7 @@ page core MeridianData.get
 page core MeridianData.list
 page core MeridianData.put
 page core MeridianData.send
+page core MeridianDeck._lens
 page core MeridianDeck.adopt
 page core MeridianDeck.ask
 page core MeridianDeck.back
@@ -2710,6 +2715,7 @@ page gaming MeridianClock.roster
 page gaming MeridianClock.second
 page gaming MeridianCoreCard.html
 page gaming MeridianCoreCard.wire
+page gaming MeridianDeck._lens
 page gaming MeridianDeck.adopt
 page gaming MeridianDeck.ask
 page gaming MeridianDeck.back
@@ -3156,6 +3162,7 @@ page nullcloud MeridianClock.roster
 page nullcloud MeridianClock.second
 page nullcloud MeridianCoreCard.html
 page nullcloud MeridianCoreCard.wire
+page nullcloud MeridianDeck._lens
 page nullcloud MeridianDeck.adopt
 page nullcloud MeridianDeck.ask
 page nullcloud MeridianDeck.back
@@ -3801,11 +3808,11 @@ page parallel MeridianCoder._parseRepro
 page parallel MeridianCoder._rankedMap
 page parallel MeridianCoder._wrongReason
 page parallel MeridianCoder.flowSpec
-page parallel MeridianCoder.grammar
+page parallel MeridianCoder.form
 page parallel MeridianCoder.html
 page parallel MeridianCoder.pageEnv
-page parallel MeridianCoder.parse
 page parallel MeridianCoder.prefill
+page parallel MeridianCoder.rules
 page parallel MeridianCoder.session
 page parallel MeridianCoder.wire
 page parallel MeridianCoreCard.html
@@ -3840,6 +3847,7 @@ page parallel MeridianDebug.stopScript
 page parallel MeridianDebug.toolsFor
 page parallel MeridianDebug.useTool
 page parallel MeridianDebug.userStopped
+page parallel MeridianDeck._lens
 page parallel MeridianDeck.adopt
 page parallel MeridianDeck.ask
 page parallel MeridianDeck.back
@@ -4499,6 +4507,15 @@ page parallel MeridianTheme.preview
 page parallel MeridianTheme.probe
 page parallel MeridianTheme.publish
 page parallel MeridianTheme.readable
+page parallel MeridianTools.calculate
+page parallel MeridianTools.form
+page parallel MeridianTools.here
+page parallel MeridianTools.kind
+page parallel MeridianTools.list
+page parallel MeridianTools.session
+page parallel MeridianTools.title
+page parallel MeridianTools.toBlocks
+page parallel MeridianTools.validate
 page parallel MeridianTrace.capture
 page parallel MeridianTrace.flush
 page parallel MeridianTrace.html

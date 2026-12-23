@@ -75,6 +75,7 @@ on:
       - 'kernel/health/**'
       - 'kernel/jscompat/**'
       - 'kernel/json/**'
+      - 'kernel/model-tools/**'
       - 'kernel/page/**'
       - 'kernel/proof/**'
       - 'kernel/rust/**'

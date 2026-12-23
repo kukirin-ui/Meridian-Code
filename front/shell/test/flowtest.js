@@ -47,4 +47,6 @@ const failed = J("MeridianCoder.flowSpec(" + JSON.stringify(Object.assign({}, st
 ok(failed.phases.filter((p) => p.id === "work")[0].state === "failed", "a run that stopped: the phase it stopped in is red");
 ok(J("MeridianDeck.flowData(MeridianCoder.flowSpec(" + JSON.stringify(st) + "))").nodes.length === cs.phases.length + cs.items.length, "the Coder's spec is drawn whole by the shell's view");
 
+ok(J("[-2000, -520, -519, 0, 520].map(MeridianDeck._lens)").every((f) => f > 0 && f <= 6.5) && a.run("MeridianDeck._lens(0)") === 1, "a ball behind the eye never has a size below nothing: that error stopped the live view in the middle of a run");
+
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);

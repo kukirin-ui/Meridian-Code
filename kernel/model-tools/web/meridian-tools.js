@@ -22,8 +22,18 @@
    MeridianTools.list(ctx)         the tools, OpenAI form; ctx: the model's context in tokens (a small one gets the first few)
    MeridianTools.toBlocks(calls)   tool_calls from an answer -> the blocks of the actions, as text ("" when none is one)
    MeridianTools.kind(call)        "action", "answer" or "" (not a tool, or its arguments are wrong: validate says why)
-   MeridianTools.session(o)        o: { ask(engine, ask, input, seconds) -> the engine's reply, room (characters for one answer) }
+   MeridianTools.session(o)        o: { ask(engine, ask, input, seconds) -> the engine's reply, room (characters for one answer),
+                                   again: true when the same call may come twice (a long run, whose early answers are shortened) }
                                    -> { run(call) -> Promise of { ok, text, said, from: "phone" | "web", media }, tainted() }
+   MeridianTools.title(call)       a call in a few words, for the live view and its diagram
+   MeridianTools.form(o)           the same tools in a plain text form, one call per reply, for work on a project (agent/coder), with the
+                                   Coder's own tools (map, read, edit, run, finish ..). o: { shared: [names from the list] }
+                                   -> { names, text, parse(reply), grammar(names), call(parsed) }: the words the model reads, what is
+                                   read back and the llama.cpp grammar are all made from the one description of each tool, so they
+                                   cannot differ. Why text: code inside JSON comes out worse (Aider, "LLMs are bad at returning code in
+                                   JSON", 2024) and a hard JSON schema cost a 1.5B model 43 points of right calls (The Constraint Tax,
+                                   arXiv 2605.26128). A reply may start with one WHY line: a thought before the form costs little and
+                                   gives the reasoning back (Thinking Before Constraining, arXiv 2601.07525); the owner sees it too.
    MeridianTools.names             the tool names */
 (function (W) {
   "use strict";
@@ -89,6 +99,28 @@
       { action: { type: "string", enum: ["free-memory", "open-app", "open-settings", "copy"] }, app: { type: "string", enum: ["chat", "core", "gaming", "nullcloud", "parallel"] }, text: { type: "string", maxLength: 20000 } }, ["action"]),
     fn("system_health", "Say how Meridian itself is: what is late, off or failed, and the one thing to do about it.", {}, [])
   ];
+  /* the tools for work on a project folder. Only the Coder runs them (agent/coder act), each with its own holds; they are described
+     here because a model reads one kind of list. BLOCK: the argument that is written as a block of lines, not on one line */
+  var N = { type: "integer", minimum: 1, maximum: 9999999 };
+  var PROJECT = [
+    fn("map", "the project's files and their definitions", {}, []),
+    fn("list", "the files in a folder", { path: T(400), depth: N }, []),
+    fn("read", "lines of a file, numbered (at most 200 at once)", { path: T(400), from: N, to: N }, ["path"]),
+    fn("search", "where a text is (case ignored)", { text: T(400), path: T(400) }, ["text"]),
+    fn("find", "the files these words point at", { words: T(400) }, ["words"]),
+    fn("uses", "where a function, class or variable is defined and every place that uses it", { name: T(200) }, ["name"]),
+    fn("locate", "run each test alone: the lines the failing tests run most, ranked (Ochiai)", {}, []),
+    fn("inspect", "what a compiled file is (program, library, APK, JAR, DEX): libraries, functions, text inside", { path: T(400) }, ["path"]),
+    fn("decompile", "an APK, JAR or DEX back to Java sources in decompiled/<name>/ (jadx), or one function of a program as pseudo-C (radare2). Only the owner's own apps, or ones he may take apart", { path: T(400), "function": T(200) }, ["path"]),
+    fn("edit", "change one place in a file", { path: T(400), search: T(2097152), replace: T(2097152) }, ["path", "search", "replace"]),
+    fn("write", "a new file, or the whole file", { path: T(400), text: T(2097152) }, ["path", "text"]),
+    fn("run", "a shell command in the project folder, on one line (the owner may have to allow it)", { cmd: T(2000) }, ["cmd"]),
+    fn("check", "run the project's check", {}, []),
+    fn("tick", "mark a step of the plan done", { step: N }, ["step"]),
+    fn("ask", "ask the owner when you cannot decide", { question: T(2000) }, ["question"]),
+    fn("finish", "you are done; accepted only when the check passes after your last change", { summary: T(2000) }, [])
+  ];
+  var BLOCK = { edit: ["search", "replace"], write: ["text"], run_code: ["code"] };
   var ACTIONS = ["run_command", "write_file", "build_program"];
   /* the engines behind each answer; a tool whose engine this app cannot reach is not offered */
   var NEEDS = { look_up: ["knowledge.find"], run_code: ["run.code"], phone_status: ["phone.read"], fix_code: ["repair.fix"], look_in_project: ["build.look"], read_page: ["research.read"], make_picture: ["media.make"],
@@ -147,6 +179,88 @@
     return Number(v.toPrecision(15));
   }
   function kind(call) { var c = call && (call.function || call); return c && validateCall(call).ok ? ACTIONS.indexOf(c.name) >= 0 ? "action" : "answer" : ""; }
+  /* a call in a few words: "Look up: llama.cpp news" */
+  function title(call) {
+    var c = call && (call.function || call) || {}, a = args(c) || {}, name = String(c.name || "tool").replace(/_/g, " ");
+    var what = String(a.question || a.url || a.expression || a.what || a.look || a.title || a.description || a.action || a.language || "").replace(/\s+/g, " ").slice(0, 80);
+    return name.charAt(0).toUpperCase() + name.slice(1) + (what ? ": " + what : "");
+  }
+
+  /* ---------------------------------------------------------------- the text form */
+  function form(o) {
+    var by = {}, names = [], lines = {};
+    PROJECT.concat((o && o.shared || []).map(function (n) { return LIST.filter(function (t) { return t.function.name === n && ACTIONS.indexOf(n) < 0; })[0]; }).filter(Boolean)).forEach(function (t) {
+      var f = t.function, blocks = BLOCK[f.name] || [], P = f.parameters.properties;
+      var one = { name: f.name, what: f.description, blocks: blocks, need: f.parameters.required, props: P,
+        /* on one line each; a long text that is not the tool's block has no place in this form */
+        line: Object.keys(P).filter(function (k) { return blocks.indexOf(k) < 0 && !(P[k].type === "string" && P[k].maxLength > 2000); }) };
+      by[f.name] = one; names.push(f.name); one.line.forEach(function (k) { lines[k.toUpperCase()] = 1; });
+    });
+    var FIELD = new RegExp("^\\s*(" + Object.keys(lines).join("|") + ")\\s*:\\s?(.*)$", "i");
+    var MARKS = { edit: ["<<<<<<< SEARCH", "the exact lines now in the file", "=======", "the new lines", ">>>>>>> REPLACE"], other: ["<<<<<<< CONTENT", "all its lines", ">>>>>>> END"] };
+    function sheet() {
+      var pad = "                            ";
+      return names.map(function (n) {
+        var t = by[n], head = n + pad.slice(0, Math.max(1, 8 - n.length)) + t.line.map(function (k) { return k.toUpperCase() + (t.props[k].enum ? " (" + t.props[k].enum.join(" ") + ")" : t.props[k].type === "boolean" ? " (yes)" : ""); }).concat(t.blocks.length ? ["+ block"] : []).join(", ");
+        return (head.length < 28 ? head + pad.slice(head.length) : head + "\n" + pad) + t.what + (t.blocks.length ? ":\n" + MARKS[n === "edit" ? "edit" : "other"].map(function (l) { return pad + l; }).join("\n") : "");
+      }).join("\n");
+    }
+    /* the marks stand at the start of a line: a "// ===== part =====" inside the code is code */
+    function body(rest, n) {
+      var m = n === "edit" ? /^<{5,9} ?SEARCH[^\n]*\n([\s\S]*?)^={7}[ \t]*\n([\s\S]*?)^>{5,9} ?REPLACE/m.exec(rest) || /^<{5,9} ?SEARCH[^\n]*\n([\s\S]*?)^={5,9}(?!=)[^\n]*\n([\s\S]*?)^>{5,9} ?REPLACE/m.exec(rest)
+        : /^<{5,9} ?CONTENT[^\n]*\n([\s\S]*?)^>{5,9} ?END/m.exec(rest) || /^```[^\n]*\n([\s\S]*?)^```/m.exec(rest);
+      return m ? m.slice(1).map(function (x) { return x.replace(/\n$/, ""); }) : null;
+    }
+    /** the model's reply -> one tool call. Thinking and code fences around the reply are dropped; only the first call counts */
+    function parse(raw) {
+      var t = String(raw == null ? "" : raw).replace(/\r/g, "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^[\s\S]*<\/think>/, "");
+      var m = /^[^\S\n]*\**TOOL\**[^\S\n]*:[^\S\n]*\**([a-z_]+)\**[^\S\n]*$/im.exec(t);
+      if (!m) return { error: "no TOOL: line" };
+      var tool = m[1].toLowerCase(), T0 = Object.prototype.hasOwnProperty.call(by, tool) ? by[tool] : null, why = /^[^\S\n]*\**WHY\**[^\S\n]*:[^\S\n]*(.+)$/im.exec(t.slice(0, m.index));
+      if (!T0) return { error: "there is no tool " + tool };
+      var rest = t.slice(m.index + m[0].length).replace(/^\n/, ""), next = /^[^\S\n]*\**TOOL\**[^\S\n]*:/im.exec(rest);
+      if (next) rest = rest.slice(0, next.index);
+      rest = rest.replace(/^```[a-z]*\n/, "").replace(/\n```\s*$/, "\n");
+      var a = {}, L = rest.split("\n"), i, f;
+      for (i = 0; i < L.length; i++) {
+        if (/^<{5,9} ?(SEARCH|CONTENT)/.test(L[i]) || /^```/.test(L[i])) break;
+        f = FIELD.exec(L[i]); if (f) a[f[1].toLowerCase()] = f[2].trim().replace(/^`(.*)`$/, "$1");
+      }
+      if (T0.blocks.length) {
+        var b = body(L.slice(i).join("\n") + "\n", tool);
+        if (!b) return { error: tool === "edit" ? "an edit needs a SEARCH/REPLACE block" : tool + (tool === "write" ? " needs the file" : " needs the program") + " between <<<<<<< CONTENT and >>>>>>> END" };
+        T0.blocks.forEach(function (k, j) { a[k] = tool === "edit" ? b[j] : b[j] + "\n"; });
+      }
+      var miss = T0.need.filter(function (k) { return T0.blocks.indexOf(k) < 0 && !a[k]; }), odd = Object.keys(a).filter(function (k) { return !T0.props[k] && a[k]; });
+      if (miss.length === 1 && odd.length === 1) { a[miss[0]] = a[odd[0]]; delete a[odd[0]]; miss = []; }   /* the one value it gave, under a neighbour's name */
+      if (miss.length) return { error: tool + " needs " + miss[0].toUpperCase() + ":" };
+      return why ? { tool: tool, args: a, why: why[1].trim().slice(0, 300) } : { tool: tool, args: a };
+    }
+    /** a llama.cpp grammar of the form: a WHY line or none, the tool's name, its own fields, its block. It ends where the call ends,
+        so a model does not go on to invent the result (time a phone does not have) */
+    function grammar(only) {
+      var use = (only || names).filter(function (n) { return by[n]; });
+      /* a line of a block: any, except the mark that ends the block (c seven times; "=" only when nothing else is on the line) */
+      function line(c, exact) {
+        var any = "\"\\n\" | [^" + c + "\\n] [^\\n]* \"\\n\"", r = exact ? any + " | \"" + c + "\" [^\\n]+ \"\\n\"" : any;
+        for (var k = 0; k < 6; k++) r = any + " | \"" + c + "\" (" + r + ")";
+        return r;
+      }
+      function value(p) { return p.enum ? "(" + p.enum.map(function (x) { return JSON.stringify(x); }).join(" | ") + ")" : p.type === "integer" ? "num" : p.type === "boolean" ? "(\"yes\" | \"no\")" : "text"; }
+      function rule(n) {
+        var t = by[n], r = JSON.stringify(n) + t.line.map(function (k) { var f = JSON.stringify("\n" + k.toUpperCase() + ": ") + " " + value(t.props[k]); return t.need.indexOf(k) >= 0 ? " " + f : " (" + f + ")?"; }).join("");
+        return "t-" + n.replace(/_/g, "-") + " ::= " + r + (n === "edit" ? " \"\\n<<<<<<< SEARCH\\n\" old+ \"=======\\n\" new* \">>>>>>> REPLACE\"" : t.blocks.length ? " \"\\n<<<<<<< CONTENT\\n\" new+ \">>>>>>> END\"" : "");
+      }
+      return ["root ::= (\"WHY: \" text \"\\n\")? \"TOOL: \" tool", "tool ::= " + use.map(function (n) { return "t-" + n.replace(/_/g, "-"); }).join(" | ")].concat(use.map(rule), ["text ::= [^\\n]+", "num ::= [0-9]+", "old ::= " + line("=", true), "new ::= " + line(">", false)]).join("\n") + "\n";
+    }
+    /* a parsed call of a shared tool, as session.run takes it */
+    function call(p) {
+      var a = {}; Object.keys(p.args).forEach(function (k) { var s = by[p.tool].props[k]; if (s) a[k] = s.type === "integer" ? Number(p.args[k]) : s.type === "boolean" ? /^(yes|true|1)$/i.test(p.args[k]) : p.args[k]; });
+      return { name: p.tool, arguments: a };
+    }
+    return { names: names, text: sheet(), parse: parse, grammar: grammar, call: call };
+  }
+
   function session(o) {
     var asked = {}, seen = {}, taint = false, room = Math.max(600, Number(o.room) || 4000);
     function cut(t, n) { t = String(t == null ? "" : t).trim(); n = n || room; return t.length > n ? t.slice(0, n) + "\n… (cut: " + (t.length - n) + " characters more)" : t; }
@@ -237,12 +351,14 @@
       if (!v.ok) return Promise.resolve(no("Not run: " + (v.errors || []).join("; ") + ". The tools are: " + offered().map(function (t) { return t.function.name; }).join(", ") + "."));
       if (ACTIONS.indexOf(c.name) >= 0) return Promise.resolve(no("Not run yet: " + c.name + " is called alone, after you have read the other answers."));
       var a = args(c), k = c.name + " " + JSON.stringify(a);
-      if (seen[k]) return Promise.resolve(no("You already asked exactly this in this turn. Use the answer you have, or ask something else.", "asked twice"));
+      if (seen[k] && !o.again) return Promise.resolve(no("You already asked exactly this in this turn. Use the answer you have, or ask something else.", "asked twice"));
       seen[k] = true;
       return Promise.resolve().then(function () { return DO[c.name](a); }).then(null, function (e) { return no(c.name + " failed: " + String(e && e.message || e)); });
     }
     return { run: run, tainted: function () { return taint; } };
   }
   ensureContracts();
-  W.MeridianTools = { list: list, toBlocks: toBlocks, validate: validateCall, kind: kind, session: session, calculate: calculate, names: LIST.map(function (t) { return t.function.name; }) };
+  /* which of these answers this app can give now */
+  function here(names) { var l = offered().map(function (t) { return t.function.name; }); return names.filter(function (n) { return l.indexOf(n) >= 0; }); }
+  W.MeridianTools = { form: form, title: title, here: here, list: list, toBlocks: toBlocks, validate: validateCall, kind: kind, session: session, calculate: calculate, names: LIST.map(function (t) { return t.function.name; }) };
 })(window);

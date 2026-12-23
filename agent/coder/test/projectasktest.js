@@ -4,7 +4,7 @@
 "use strict";
 const K = require("../../../tools/check/testkit.js");
 globalThis.window = globalThis; const store = {}; globalThis.localStorage = { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } };
-require(K.web("meridian-clock.js")); require(K.web("meridian-coder.js"));
+require(K.web("meridian-clock.js")); require(K.web("meridian-tools.js")); require(K.web("meridian-coder.js"));
 const C = globalThis.MeridianCoder, E = globalThis.MeridianEngines; let fails = 0; const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x).slice(0, 500) : "")); if (!c) fails++; };
 const real = C.session, got = []; let hold = null, end = {}, stops = 0;
 C.session = (o) => { const s = real(o, { job: () => Promise.reject(new Error("no Termux here")) }); got.push(o); s.start = () => (hold || Promise.resolve()).then(() => Object.assign(s.state, { status: "done", note: "Done", steps: 1, turns: [{ turn: 1 }], check: "sh t.sh", lastCheck: { ok: true }, changed: { "a.py": "-x\n+y" } }, end)); s.stop = () => { stops++; }; return s; };

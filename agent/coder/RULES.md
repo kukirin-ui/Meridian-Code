@@ -37,3 +37,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: codertest.js (32k and 4k contexts)
 11. The library's cards and proven fixes come from knowledge.find only; whether the cards helped is told once, for exactly those the model had read, and only when the check or the reproduction judged its change.  
    Checked by: codertest.js, familytest.js (did the library's cards help)
+12. The tools, their fields, the reader of a reply and the grammar come from one description (kernel/model-tools form); a tool that is offered can be called as it is described.  
+   Checked by: codertest.js (each of the 20 tools)
+13. After a web page's words are in a run, a command the model asks for waits for the owner in every mode; the card says why.  
+   Checked by: sharedtoolstest.js

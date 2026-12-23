@@ -1,7 +1,7 @@
 # Kernel
 
 <!-- INVENTORY-BEGIN (tools/gen/genstations.py writes this block) -->
-19 stations: 19 built. Built with no test yet: unify. The full list with evidence is in docs/INVENTORY.md.
+20 stations: 20 built. Built with no test yet: unify. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
 The suite's shared learning and decision primitives, written once and used by every other area: trust and its scope,
@@ -26,6 +26,7 @@ are the stations' tests. Every other area takes these from here and keeps no cop
 - [`health`](health/CONTEXT.md) (rule, built): Survival Mode: ONLINE, DEGRADED, STORAGE_CRITICAL or RECOVERY from what Core can check, and which writes each allows.
 - [`jscompat`](jscompat/CONTEXT.md) (rule, built): Where JavaScript and Java differ (\b, \s, trim, toFixed, object key order, UTF-16 units), written once, so a station rewritten from the old JavaScript gives the old answers.
 - [`json`](json/CONTEXT.md) (converter, built): JSON for every station: a strict reader (RFC 8259) and a writer it reads back the same.
+- [`model-tools`](model-tools/CONTEXT.md) (rule, built): What a model may ask of Meridian, described once: the family's tools for Chat (OpenAI form) and for work on a project (text form, its reader and its grammar), how each reaches the engine behind it, the phone first and t…
 - [`page`](page/CONTEXT.md) (rule, built): How a lower part of an app's page reaches a higher one without depending on it: the higher part hands a named capability in (provide), the lower part asks for it (need); every name and the station that hands it in are i…
 - [`proof`](proof/CONTEXT.md) (rule, built): When an action may run (eight parts of a transaction) and when a fix that worked may become a recipe (necessity, negative, goal).
 - [`rhythm`](rhythm/CONTEXT.md) (service, built): The phone's week learned in 168 hourly bins of use and charging; the rest window for upkeep.

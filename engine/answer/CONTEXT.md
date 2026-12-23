@@ -1,6 +1,6 @@
 # Ask a model
 
-- Kind: script · state: built · after: - · web after: bus/ports, cloud/complete, adapter-manager, bench-runner, fit, gguf-reader, model-catalog, port-preset, router, start-port, stop-port, front/chat-kit, kernel/page, kernel/text, phone/termux-jobs
+- Kind: script · state: built · after: - · web after: bus/ports, cloud/complete, adapter-manager, bench-runner, fit, gguf-reader, model-catalog, port-preset, router, start-port, stop-port, front/chat-kit, kernel/model-tools, kernel/page, kernel/text, phone/termux-jobs
 
 A message for a model on this phone, from start to end. Chat's turn asks; it knows nothing of files, ports, adapters or sampling.
 

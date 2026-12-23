@@ -20,6 +20,7 @@
   "start-port",
   "stop-port",
   "front/chat-kit",
+  "kernel/model-tools",
   "kernel/page",
   "kernel/text",
   "phone/termux-jobs"

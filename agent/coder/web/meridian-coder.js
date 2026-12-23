@@ -28,7 +28,9 @@
      3 Work     one tool call per turn, in a plain text form this page parses (TOOL: name, then fields; an edit is an
                 Aider-style SEARCH/REPLACE block). llama.cpp's own tool templates break with some models, so the form is
                 ours; on a llama.cpp port a grammar holds the reply to it (dropped at once if a server refuses it).
-                Tools: map list read search find locate edit write run check tick ask finish. Reading is free. An edit or a new
+                Tools: map list read search find uses locate inspect decompile edit write run check tick ask finish, and the
+                family's look_up (this phone's library first), read_page, run_code and calculate; all described once, in
+                kernel/model-tools (form). A call may start with a WHY line, which the owner sees. Reading is free. An edit or a new
                 file is shown as a diff and waits for Allow unless the owner chose otherwise; a command always waits
                 unless "All automatic" is on. An edit must match one place; one that breaks the file's syntax is put back
                 by itself (SWE-agent's edit guard). Every change is kept so Undo puts it back.
@@ -60,7 +62,7 @@
                ctx(), answer(n), rank(failed, passed, totalFailed), outcome(o), learn(card) }
              (the page's own by default; tests hand in stand-ins)
      MeridianCoder.pageEnv()   the page's own env, for a caller that changes one part (Self-Test: no learning, no outcome)
-     MeridianCoder.parse(text) -> { tool, args } or { error }
+     MeridianCoder.form(shared) -> the reply form of kernel/model-tools: parse(text) -> { tool, args, why } or { error }, grammar()
      MeridianCoder.html(slots), MeridianCoder.wire(root)   the page
      MeridianCoder.SCRIPT   coder.py, installed to ~/.meridian/cache/agent-coder/ when missing or changed */
 (function (W) {
@@ -71,7 +73,7 @@
   /* the installed copy is named by a hash of this text: any change to it is installed again on the next run */
   function hash(t) { var h = 5381, i; for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(16); }
   var CARD_CHARS = 3000;   /* the library's room in the task text */
-  var TOOLS = ["map", "list", "read", "search", "find", "uses", "locate", "inspect", "decompile", "edit", "write", "run", "check", "tick", "ask", "finish"];
+  var SHARED = ["look_up", "read_page", "run_code", "calculate"];   /* the family's tools a run may use besides its own (kernel/model-tools), when this app reaches their engines */
   var SCRIPT = String.raw`#!/usr/bin/env python3
 # coder.py: the Coder's hands in Termux (agent/coder). One call, one JSON answer on stdout.
 #   python3 coder.py OP B64JSON     OP: notes map sources list read raw search find edit write undo run syntax locate
@@ -1315,80 +1317,29 @@ if __name__ == "__main__":
 
   /* ---------------------------------------------------------------- the reply form */
 
-  var FIELD = /^\s*(PATH|FROM|TO|TEXT|CMD|STEP|QUESTION|SUMMARY|DEPTH|WORDS|FUNCTION)\s*:\s?(.*)$/i;
-  /** the model's reply -> one tool call. Thinking and code fences around the reply are dropped; only the first call counts */
-  function parse(raw) {
-    var t = String(raw == null ? "" : raw).replace(/\r/g, "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^[\s\S]*<\/think>/, "");
-    var m = /^[^\S\n]*\**TOOL\**[^\S\n]*:[^\S\n]*\**([a-z_]+)\**[^\S\n]*$/im.exec(t);
-    if (!m) return { error: "no TOOL: line" };
-    var tool = m[1].toLowerCase();
-    if (TOOLS.indexOf(tool) < 0) return { error: "there is no tool " + tool };
-    var rest = t.slice(m.index + m[0].length).replace(/^\n/, ""), next = /^[^\S\n]*\**TOOL\**[^\S\n]*:/im.exec(rest);
-    if (next) rest = rest.slice(0, next.index);
-    rest = rest.replace(/^```[a-z]*\n/, "").replace(/\n```\s*$/, "");
-    var args = {}, lines = rest.split("\n"), i, f;
-    for (i = 0; i < lines.length; i++) {
-      if (/^<{5,9} ?(SEARCH|CONTENT)/.test(lines[i])) break;
-      if (/^```/.test(lines[i])) break;
-      f = FIELD.exec(lines[i]);
-      if (f) args[f[1].toLowerCase()] = f[2].trim().replace(/^`(.*)`$/, "$1");
-    }
-    var block = lines.slice(i).join("\n");
-    if (tool === "edit") {
-      var e = /<{5,9} ?SEARCH[^\n]*\n([\s\S]*?)\n?={5,9}[^\n]*\n([\s\S]*?)\n?>{5,9} ?REPLACE/.exec(block);
-      if (!e) return { error: "an edit needs a SEARCH/REPLACE block" };
-      args.search = e[1]; args.replace = e[2];
-    } else if (tool === "write") {
-      var w = /<{5,9} ?CONTENT[^\n]*\n([\s\S]*?)\n?>{5,9} ?END/.exec(block) || /(?<!`)```[^\n]*\n([\s\S]*?)\n```/.exec(block);
-      if (!w) return { error: "write needs the file between <<<<<<< CONTENT and >>>>>>> END" };
-      args.text = w[1].replace(/\n?$/, "\n");
-    }
-    var need = { read: "path", edit: "path", write: "path", search: "text", run: "cmd", tick: "step", ask: "question" }[tool];
-    if (need && !args[need]) return { error: tool + " needs " + need.toUpperCase() + ":" };
-    return { tool: tool, args: args };
+  /* The tools, what the model reads about them, how its reply is read and the grammar come from the family's one list
+     (kernel/model-tools meridian-tools.js form); here is only what a coding run adds */
+  function form(shared) { return W.MeridianTools.form({ shared: shared || SHARED }); }
+  function rules(F, view) {
+    var has = function (n) { return F.names.indexOf(n) >= 0; };
+    return [
+      "You are Meridian's Coder. You change a project on the owner's phone (Termux) the way a careful engineer does:",
+      "look before you change, change one small thing at a time, and check your work.",
+      "",
+      "Reply with exactly ONE tool call and nothing else. The form:",
+      "WHY: <one short sentence: what you want to learn or change, and why now>",
+      "TOOL: <name>",
+      "<FIELD>: <value>",
+      "",
+      "Tools:",
+      F.text.replace("(at most 200 at once)", "(a window of at most " + (view || 200) + " at once)"),
+      "",
+      "Rules: read a file before you edit it, and copy the SEARCH lines exactly as read (without the line numbers).",
+      "Keep each edit small. After changing code, use check. Never invent a file's content: read it.",
+      has("look_up") ? "Do not guess how a library or a command works: look_up asks this phone's library first" + (has("run_code") ? ", and run_code tries a small program outside the project" : "") + "." : "",
+      "A REPRODUCTION, when given, is the judge: finish runs it and then the check. Change the code it checks, never the reproduction."
+    ].filter(function (l, k) { return l || k < 12; }).join("\n");
   }
-
-  /** a llama.cpp grammar that holds a reply to the form (the tool's name from the tools allowed now, then anything) */
-  function grammar(tools) {
-    return 'root ::= "TOOL: " tool "\\n" body\ntool ::= ' + (tools || TOOLS).map(function (x) { return '"' + x + '"'; }).join(" | ") + '\nbody ::= [^\\x00]*\n';
-  }
-
-  var RULES = [
-    "You are Meridian's Coder. You change a project on the owner's phone (Termux) the way a careful engineer does:",
-    "look before you change, change one small thing at a time, and check your work.",
-    "",
-    "Reply with exactly ONE tool call and nothing else. The form:",
-    "TOOL: <name>",
-    "<FIELD>: <value>",
-    "",
-    "Tools:",
-    "map                         the project's files and their definitions",
-    "list    PATH, DEPTH         the files in a folder",
-    "read    PATH, FROM, TO      lines of a file, numbered (at most 200 at once)",
-    "search  TEXT, PATH          where a text is (case ignored)",
-    "find    WORDS               the files these words point at",
-    "uses    NAME                where a function, class or variable is defined and every place that uses it",
-    "locate                      run each test alone: the lines the failing tests run most, ranked (Ochiai)",
-    "inspect PATH                what a compiled file is (program, library, APK, JAR, DEX): libraries, functions, text inside",
-    "decompile PATH, FUNCTION    an APK, JAR or DEX back to Java sources in decompiled/<name>/ (jadx); or one function",
-    "                            of a program as pseudo-C (radare2). Only the owner's own apps, or ones he may take apart",
-    "edit    PATH + block        change one place in a file:",
-    "                            <<<<<<< SEARCH",
-    "                            the exact lines now in the file",
-    "                            =======",
-    "                            the new lines",
-    "                            >>>>>>> REPLACE",
-    "write   PATH + block        a new file (or the whole file): <<<<<<< CONTENT, the file, >>>>>>> END",
-    "run     CMD                 a shell command in the project folder (the owner may have to allow it)",
-    "check                       run the project's check",
-    "tick    STEP                mark a step of the plan done",
-    "ask     QUESTION            ask the owner when you cannot decide",
-    "finish  SUMMARY             you are done; accepted only when the check passes after your last change",
-    "",
-    "Rules: read a file before you edit it, and copy the SEARCH lines exactly as read (without the line numbers).",
-    "Keep each edit small. After changing code, use check. Never invent a file's content: read it.",
-    "A REPRODUCTION, when given, is the judge: finish runs it and then the check. Change the code it checks, never the reproduction."
-  ].join("\n");
 
   /* the reproduction (step 1b): one program that fails now and passes when the task is done */
   var REPRO_RULES = [
@@ -1518,6 +1469,8 @@ if __name__ == "__main__":
         return 8192;
       },
       answer: W.MeridianEngines.cap,
+      /* the engines behind the family's tools (kernel/model-tools session) */
+      engine: function (e, a, input, seconds, signal) { return W.MeridianEngines.ask(e, a, input, { from: "coder", seconds: seconds || 60, signal: signal }); },
       rank: function (fl, pa, total) { return W.MeridianStruct && W.MeridianStruct.ochiai ? W.MeridianStruct.ochiai(fl, pa, total) : null; },
       /* the library's cards, the learned ones and the Career Library's competencies: the Knowledge engine finds and sizes them
          -> { text, used }: the ids are exactly what the text holds (a plain text is taken too: the bench has no library) */
@@ -1581,6 +1534,8 @@ if __name__ == "__main__":
     (st.patches || []).forEach(function (t, i) { add("patches", "p:" + i, "patch " + (i + 1) + (t.votes > 1 ? " ×" + t.votes : ""), t.ok ? "ok" : t.ok === false ? "bad" : "wait", (t.why ? t.why + "\n" : "") + t.diff); });
     (st.plan || []).forEach(function (p, i) { add("plan", "s:" + i, (i + 1) + ". " + p.text, p.done ? "ok" : "plain", p.text); });
     Object.keys(st.changed || {}).forEach(function (f) { add("work", "c:" + f, f, "warm", st.changed[f]); });
+    (st.asked || []).forEach(function (a, i) { add("work", "a:" + i, a.title, a.ok ? "ok" : "bad", "from the " + a.from + ": " + a.said + "\n" + a.text); });
+    if (st.doing) add("work", "doing", st.doing, "wait", st.why || "");
     if (st.pending) add(st.pending.kind === "run" && /check|reproduction/i.test(st.pending.title) ? "check" : "work", "wait", "waits for you", "wait", st.pending.title);
     if (st.lastCheck && st.visited && (st.visited.work || st.visited.check)) add("check", "verdict", st.lastCheck.ok ? "check passes" : "check fails", st.lastCheck.ok ? "ok" : "bad", tail(st.lastCheck.out, 1200));
     if (st.review) add("review", "review", /^CONCERN/i.test(st.review) ? "concern" : "OK", /^CONCERN/i.test(st.review) ? "bad" : "ok", st.review);
@@ -1599,12 +1554,16 @@ if __name__ == "__main__":
       sid: Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36), phase: "", visited: {}, endedIn: "", files: [], ranked: [], cards: false, cardIds: [], read: false, judged: null, repro: null, tries: [], patches: []   /* phase: gather reproduce locate plan work check review done (the live view reads it) */
     };
     var ctxTok = env.ctx ? env.ctx() : 8192, VIEW = ctxTok <= 16384 ? 100 : 200;
+    var cut = typeof AbortController === "undefined" ? null : new AbortController();   /* Stop ends an engine's work too */
+    /* the family's own tools, for as long as this run lives: the library first, the web only by the owner's switches */
+    var F = form(env.engine ? W.MeridianTools.here(opts.shared || SHARED) : []);
+    var answers = env.engine ? W.MeridianTools.session({ ask: function (e, a, input, seconds) { return env.engine(e, a, input, seconds, cut && cut.signal); }, room: VIEW === 100 ? 3000 : 8000, again: true }) : null;
     var maxTurns = Number(opts.maxTurns) || 40, budget = Number(opts.budget) || Math.floor(ctxTok * 0.6 * 3), stopped = false, waiter = null, installed = false, msgs = [];
     var onChange = opts.onChange || function () { };
     function changed() { try { onChange(S); } catch (e) { } }
     function phase(x) { S.phase = x; S.visited[x] = true; }
     /* the run in the family's steps sheet (MeridianSteps): every line of the log is one of its steps */
-    var steps = null, STEP_KIND = { read: "file", edit: "file", write: "file", undo: "file", list: "file", map: "search", search: "search", find: "search", uses: "search", locate: "search",
+    var steps = null, STEP_KIND = { why: "note", read: "file", edit: "file", write: "file", undo: "file", list: "file", map: "search", search: "search", find: "search", uses: "search", locate: "search",
       run: "tool", check: "check", repro: "check", review: "check", tick: "note", plan: "note", ask: "note", finish: "check", end: "check", note: "note" };
     /* more: what the diagram of the run draws besides the words (front/steps): diff, judged, undone, cards, by */
     function say(kind, title, body, ok, more) {
@@ -1660,7 +1619,8 @@ if __name__ == "__main__":
     function model() {
       fit();
       var body = { messages: msgs.map(function (m) { return { role: m.role, content: m.content }; }), temperature: 0.2, max_tokens: answer() };
-      if (S.grammar) body.grammar = grammar();
+      /* the thought is the WHY line: thinking inside <think> cannot stand before a grammar */
+      if (S.grammar) { body.grammar = F.grammar(); body.chat_template_kwargs = { enable_thinking: false }; }
       return ask("agent", body, { timeoutMs: opts.timeoutMs }).then(function (r) {
         if (!r.ok && S.grammar && !r.cancelled && /grammar|400|invalid/i.test(String(r.why))) { S.grammar = false; say("note", "The server took no grammar; going on without it", r.why); return model(); }
         return r;
@@ -2054,7 +2014,7 @@ if __name__ == "__main__":
     }
     function planIt(ctx) {
       S.status = "planning"; phase("plan"); changed();
-      return ask("agent", { messages: [{ role: "system", content: "You plan coding work. Reply with 2 to 6 numbered steps, one short line each, and nothing else." }, { role: "user", content: ctx }], temperature: 0.2, max_tokens: 300 }, { timeoutMs: opts.timeoutMs }).then(function (r) {
+      return ask("agent", { messages: [{ role: "system", content: "You plan coding work. Reply with 2 to 6 numbered steps, one short line each, and nothing else." }, { role: "user", content: ctx }], temperature: 0.2, max_tokens: 300, chat_template_kwargs: { enable_thinking: false } }, { timeoutMs: opts.timeoutMs }).then(function (r) {
         if (!r.ok) throw new Error("the model did not answer: " + r.why);
         S.read = true;   /* from here on the model that changes the project has read the cards (1c and 1d never show them) */
         var steps = String(r.text).split("\n").map(function (l) { var m = /^\s*(\d+)[.)]\s+(.+)$/.exec(l); return m ? m[2].trim() : ""; }).filter(Boolean).slice(0, 6);
@@ -2064,9 +2024,12 @@ if __name__ == "__main__":
     }
     /** an action that needs the owner: edits unless edits are automatic, commands unless everything is */
     function permit(kind, args, title, preview) {
-      var auto = S.mode === "all" || (S.mode === "edits" && kind !== "run");
+      var auto = S.mode === "all" || (S.mode === "edits" && kind !== "run"), foreign = false;
+      /* a web page's words are in the conversation: a command the model thought of after them waits for the owner, whatever he
+         chose before. The project's own check and the reproduction are not the model's words */
+      if (kind === "run" && args && args.model && answers && answers.tainted()) { foreign = auto; auto = false; }
       if (auto) return Promise.resolve(true);
-      S.pending = { kind: kind, title: title, preview: preview || "" }; S.status = "waiting"; changed();
+      S.pending = { kind: kind, title: title, preview: preview || "", why: args && args.model || kind === "edit" ? S.why || "" : "", foreign: foreign }; S.status = "waiting"; changed();
       return wait("allow").then(function (a) { S.pending = null; S.status = "working"; if (a && a.always) S.mode = kind === "run" ? "all" : (S.mode === "ask" ? "edits" : S.mode); changed(); return !!(a && a.yes); });
     }
 
@@ -2112,17 +2075,23 @@ if __name__ == "__main__":
         });
       }
       if (t === "inspect") return op("inspect", { path: a.path }, 200000).then(function (r) { if (r.ok) say("inspect", "Inspected " + r.path + " (" + r.kind + ")", r.text.slice(0, 1500), true); return r.ok ? r.text : r.why; });
-      if (t === "decompile") return permit("run", a, "Decompile " + a.path + (a.function ? ", function " + a.function : " into decompiled/ (the first time it fetches jadx from github.com/skylot/jadx, checked against GitHub's checksum)")).then(function (yes) {
+      if (t === "decompile") return permit("run", Object.assign({ model: true }, a), "Decompile " + a.path + (a.function ? ", function " + a.function : " into decompiled/ (the first time it fetches jadx from github.com/skylot/jadx, checked against GitHub's checksum)")).then(function (yes) {
         if (!yes) return "the owner said no to decompiling";
         return op("decompile", { path: a.path, "function": a.function || "" }, 960000).then(function (r) { say("decompile", r.ok ? "Decompiled " + r.path : "Could not decompile " + a.path, r.ok ? r.text.slice(0, 1500) : r.why, !!r.ok); return r.ok ? r.text : r.why; });
       });
-      if (t === "run") return permit("run", a, "Run: " + a.cmd).then(function (yes) {
+      if (t === "run") return permit("run", Object.assign({ model: true }, a), "Run: " + a.cmd).then(function (yes) {
         if (!yes) return "the owner said no to this command";
         return op("run", { cmd: a.cmd, timeout: 180 }, 200000).then(function (r) { say("run", "Ran: " + a.cmd + " (exit " + r.exit + ")", r.out || r.why, r.exit === 0); return r.ok ? "exit " + r.exit + (r.timedOut ? " (timed out)" : "") + "\n" + r.out : r.why; });
       });
       if (t === "check") return runCheck().then(function (c) { return c.none ? "this project has no check command; syntax was checked on every change" : c.denied ? "the owner did not allow the check now" : (c.ok ? "the check passes" : "the check fails, exit " + c.exit) + "\n" + c.out; });
       if (t === "tick") { var n = Number(a.step) - 1; if (S.plan[n]) { S.plan[n].done = true; changed(); return "step " + (n + 1) + " ticked"; } return "there is no step " + a.step; }
       if (t === "ask") { S.question = a.question; S.status = "asking"; changed(); return wait("answer").then(function (x) { S.question = ""; S.status = "working"; changed(); return "the owner answered: " + (x && x.text || "(nothing)"); }); }
+      if (SHARED.indexOf(t) >= 0) {
+        if (!answers) return Promise.resolve("this app has no " + t);
+        var fc = F.call(call), ft = W.MeridianTools.title(fc);
+        S.doing = ft; changed();
+        return answers.run(fc).then(function (r) { S.doing = ""; S.asked = (S.asked || []).concat([{ title: ft, ok: r.ok, from: r.from, said: r.said, text: r.text.slice(0, 1200) }]).slice(-6); say("ask", ft, (S.why ? "Why: " + S.why + "\n" : "") + (r.from === "web" ? "web: " : "phone: ") + r.said + "\n\n" + r.text.slice(0, 1500), r.ok, { by: r.from }); return r.text; });
+      }
       if (t === "finish") {
         phase("check"); changed();
         var rg = S.repro && S.repro.path && !S.repro.removed ? guardRepro().then(function () { return runRepro("before finishing"); }) : Promise.resolve(null);
@@ -2152,7 +2121,7 @@ if __name__ == "__main__":
       return model().then(function (r) {
         if (stopped) return end("stopped", "Stopped");
         if (!r.ok) return end("failed", "The model did not answer: " + r.why);
-        var call = parse(r.text), key;
+        var call = F.parse(r.text), key; S.why = call.why || "";
         msgs.push({ role: "assistant", content: String(r.text).replace(/<think>[\s\S]*?<\/think>/g, "").trim().slice(0, 8000) });
         if (call.error) {
           S.bad = (S.bad || 0) + 1; say("note", "Not a tool call (" + call.error + ")", r.text, false);
@@ -2164,7 +2133,7 @@ if __name__ == "__main__":
         S.same = key === S.lastKey ? (S.same || 0) + 1 : 0; S.lastKey = key;
         if (S.same >= 4) return end("failed", "The model asked for the same thing five times");
         if (S.same >= 2) { msgs.push({ role: "user", content: "RESULT: you asked for exactly this three times. Do something else, or finish." }); return loop(); }
-        if (["map", "list", "read", "search", "find"].indexOf(call.tool) >= 0) say("look", call.tool + " " + (call.args.path || call.args.text || call.args.words || ""), "");
+        if (["map", "list", "read", "search", "find", "uses"].indexOf(call.tool) >= 0) say("look", call.tool + " " + (call.args.path || call.args.text || call.args.words || call.args.name || ""), S.why); else if (S.why && SHARED.indexOf(call.tool) < 0) say("why", S.why, "");
         return Promise.resolve(act(call)).then(function (res) {
           msgs.push({ role: "user", content: "RESULT of " + call.tool + (call.args.path ? " " + call.args.path : "") + ":\n" + String(res).slice(0, 12000) });
           if (S.done) return review().then(function () { return stopped ? end("stopped", "Stopped during review") : end("done", "Done" + (S.summary ? ": " + S.summary : "")); });
@@ -2176,7 +2145,7 @@ if __name__ == "__main__":
       var diffs = Object.keys(S.changed).map(function (p) { return S.changed[p]; }).join("\n").slice(0, 7000);
       if (!diffs) return Promise.resolve();
       S.status = "reviewing"; phase("review"); changed();
-      return ask("judge", { messages: [{ role: "system", content: "You review a code change for a task. Reply in one line: OK, or CONCERN: what is wrong." }, { role: "user", content: "TASK: " + S.task + "\n\nCHANGE:\n" + diffs }], temperature: 0, max_tokens: 120 }, { timeoutMs: 120000 }).then(function (r) {
+      return ask("judge", { messages: [{ role: "system", content: "You review a code change for a task. Reply in one line: OK, or CONCERN: what is wrong." }, { role: "user", content: "TASK: " + S.task + "\n\nCHANGE:\n" + diffs }], temperature: 0, max_tokens: 120, chat_template_kwargs: { enable_thinking: false } }, { timeoutMs: 120000 }).then(function (r) {
         S.review = r.ok ? String(r.text).split("\n")[0].slice(0, 300) : "no review: " + r.why;
         say("review", "Second model's review", S.review, !/^CONCERN/i.test(S.review));
       });
@@ -2282,14 +2251,14 @@ var r = existed.length ? env.change(existed, after) : null;
               ctx = pr.ctx;
               if (pr.fixed) { S.done = true; S.summary = "a patch the model wrote, chosen by the reproduction and the check" + (pr.fixed.votes > 1 ? " (written " + pr.fixed.votes + " times)" : ""); S.repro && S.repro.path && (S.repro.state = "passes"); return review().then(function () { return end("done", "Done: " + S.summary); }); }
               return planIt(ctx).then(function () {
-                msgs = [{ role: "system", content: RULES.replace("(at most 200 at once)", "(a window of at most " + VIEW + " at once)") }, { role: "user", content: ctx + "\n\nPLAN:\n" + S.plan.map(function (p, i) { return (i + 1) + ". " + p.text; }).join("\n") + "\n\nStart with the first step." }];
+                msgs = [{ role: "system", content: rules(F, VIEW) }, { role: "user", content: ctx + "\n\nPLAN:\n" + S.plan.map(function (p, i) { return (i + 1) + ". " + p.text; }).join("\n") + "\n\nStart with the first step." }];
                 return loop();
               });
             });
           });
         }).catch(function (e) { return end(stopped ? "stopped" : "failed", stopped ? "Stopped" : String(e && e.message || e)); });
       },
-      stop: function () { stopped = true; if (waiter) { var w = waiter; waiter = null; w.resolve({ yes: false }); } changed(); },
+      stop: function () { stopped = true; if (cut) cut.abort(); if (waiter) { var w = waiter; waiter = null; w.resolve({ yes: false }); } changed(); },
       allow: function (yes, always) { if (waiter && waiter.kind === "allow") { var w = waiter; waiter = null; w.resolve({ yes: !!yes, always: !!always }); } },
       answer: function (text) { if (waiter && waiter.kind === "answer") { var w = waiter; waiter = null; w.resolve({ text: String(text || "") }); } },
       /** put back the last change (one turn), or every change of this run */
@@ -2313,27 +2282,34 @@ var r = existed.length ? env.change(existed, after) : null;
   var PRE = ' style="white-space:pre-wrap;max-height:260px;overflow:auto;font-size:12px;margin:6px 0 0"';
   function busy(s) { return s && ["gathering", "reproducing", "planning", "working", "waiting", "asking", "checking", "reviewing"].indexOf(s.state.status) >= 0; }
 
+  /* While it works, what counts comes first: what it does now, what it asks of you, the plan. The form is there before and after */
   function body() {
     var s = P.s, st = s && s.state, run = busy(s), h = "";
-    h += '<p class="muted">Like a coding agent: it gathers the project by itself (notes, map, files, cards, the check), plans, edits one step at a time, checks every change and asks before it changes a file. The main model plans and edits; a second model reviews. Put a <b>MERIDIAN.md</b> in the project with a line <b>Check: your test command</b>.</p>';
-    h += '<label class="muted" for="cdroot">Project folder (in Termux)</label><input id="cdroot" data-cd-in="root" autocomplete="off" spellcheck="false" value="' + E(P.root) + '"' + (run ? " disabled" : "") + ">";
-    h += '<label class="muted" for="cdtask">What to do</label><textarea id="cdtask" data-cd-in="task" rows="3" spellcheck="false" placeholder="e.g. add a --json option to the report command and a test for it"' + (run ? " disabled" : "") + ">" + E(P.task) + "</textarea>";
-    h += '<div class="tools" role="group" aria-label="Asks before">' + [["ask", "Ask before every change"], ["edits", "Edits automatic"], ["all", "All automatic"]].map(function (m) { return '<button type="button" class="' + (P.mode === m[0] ? "btn" : "ghost") + '" data-cd-mode="' + m[0] + '">' + m[1] + "</button>"; }).join("") + "</div>";
-    h += '<div class="tools">' + (run ? '<button type="button" class="ghost" data-cd-stop="1">Stop</button>' : '<button type="button" class="btn" data-cd-start="1">Start</button>')
+    var modes = '<div class="tools" role="group" aria-label="Asks before">' + [["ask", "Ask before every change"], ["edits", "Edits automatic"], ["all", "All automatic"]].map(function (m) { return '<button type="button" class="' + (P.mode === m[0] ? "btn" : "ghost") + '" data-cd-mode="' + m[0] + '">' + m[1] + "</button>"; }).join("") + "</div>";
+    var tools = '<div class="tools">' + (run ? '<button type="button" class="ghost" data-cd-stop="1">Stop</button>' : '<button type="button" class="btn" data-cd-start="1">Start</button>')
       + '<button type="button" class="ghost" data-cd-diagram="1">Diagram</button>'
       + '<button type="button" class="ghost" data-cd-classes="1">Classes</button>'
       + (st && st.turns.length && !run ? '<button type="button" class="ghost" data-cd-undo="1">Undo last change</button><button type="button" class="ghost" data-cd-undoall="1">Undo all (' + st.turns.length + ")</button>" : "") + "</div>";
+    if (!run) {
+      h += '<p class="muted">Like a coding agent: it gathers the project by itself (notes, map, files, cards, the check), plans, edits one step at a time, checks every change and asks before it changes a file. The main model plans and edits; a second model reviews. Put a <b>MERIDIAN.md</b> in the project with a line <b>Check: your test command</b>.</p>';
+      h += '<label class="muted" for="cdroot">Project folder (in Termux)</label><input id="cdroot" data-cd-in="root" autocomplete="off" spellcheck="false" value="' + E(P.root) + '">';
+      h += '<label class="muted" for="cdtask">What to do</label><textarea id="cdtask" data-cd-in="task" rows="3" spellcheck="false" placeholder="e.g. add a --json option to the report command and a test for it">' + E(P.task) + "</textarea>";
+      h += modes + tools;
+    }
     if (!st) return h;
-    h += '<p><b>' + E(WORD[st.status] || st.status) + "</b>" + (st.note ? " · " + E(st.note) : "") + "</p>";
+    h += '<p data-cd-now="1"><b>' + E(WORD[st.status] || st.status) + "</b>" + (st.doing ? " · " + E(st.doing) : "") + (st.note ? " · " + E(st.note) : "") + "</p>";
+    if (run) h += '<p class="muted">' + E(st.task || P.task) + " · " + E(st.root || P.root) + "</p>";
+    if (st.pending) h += '<div class="plate stack"><b>' + E(st.pending.title) + "</b>" + (st.pending.why ? '<p class="muted">Why: ' + E(st.pending.why) + "</p>" : "") + (st.pending.foreign ? '<p class="muted">A web page was read in this run, so this command waits for you.</p>' : "") + (st.pending.preview ? "<pre" + PRE + ">" + E(st.pending.preview) + "</pre>" : "")
+      + '<div class="tools"><button type="button" class="btn" data-cd-allow="1">Allow</button>' + (st.pending.foreign ? "" : '<button type="button" class="ghost" data-cd-allow="always">Allow all ' + (st.pending.kind === "run" ? "from now on" : "edits") + "</button>") + '<button type="button" class="ghost" data-cd-allow="0">No</button></div></div>';
+    if (st.question) h += '<div class="plate stack"><b>' + E(st.question) + '</b><textarea data-cd-in="answer" rows="2">' + E(P.answer) + '</textarea><div class="tools"><button type="button" class="btn" data-cd-answer="1">Answer</button></div></div>';
+    if (run && st.why && !st.pending) h += '<p class="muted">Why: ' + E(st.why) + "</p>";
     var rp = st.repro;   /* the judge of the run, in one line */
     if (rp && (rp.path || rp.by)) h += '<p class="muted" data-cd-repro="' + E(rp.state || "") + '">Reproduction: ' + (rp.by === "check" ? "the project's check (it failed before the change)"
       : E(rp.cmd) + " · " + ({ written: "written", fails: "fails now (the problem is shown)", passes: "passes (the problem is gone)" }[rp.state] || E(rp.state)) + (rp.removed ? " · removed" : "")) + "</p>";
     else if (rp && rp.none) h += '<p class="muted">Reproduction: none (' + E(rp.none) + ")</p>";
     if (st.plan.length) h += '<ol class="cdplan">' + st.plan.map(function (p) { return "<li>" + (p.done ? "✓ " : "") + E(p.text) + "</li>"; }).join("") + "</ol>";
-    if (st.pending) h += '<div class="plate stack"><b>' + E(st.pending.title) + "</b>" + (st.pending.preview ? "<pre" + PRE + ">" + E(st.pending.preview) + "</pre>" : "")
-      + '<div class="tools"><button type="button" class="btn" data-cd-allow="1">Allow</button><button type="button" class="ghost" data-cd-allow="always">Allow all ' + (st.pending.kind === "run" ? "from now on" : "edits") + '</button><button type="button" class="ghost" data-cd-allow="0">No</button></div></div>';
-    if (st.question) h += '<div class="plate stack"><b>' + E(st.question) + '</b><textarea data-cd-in="answer" rows="2">' + E(P.answer) + '</textarea><div class="tools"><button type="button" class="btn" data-cd-answer="1">Answer</button></div></div>';
     if (st.review) h += '<p class="muted">Review: ' + E(st.review) + "</p>";
+    if (run) h += tools + modes;
     h += '<div class="stack">' + st.log.slice().reverse().slice(0, 60).map(function (l) {
       return l.body ? '<details><summary>' + (l.ok ? "" : "✗ ") + E(l.title) + "</summary><pre" + PRE + ">" + E(l.body.slice(0, 8000)) + "</pre></details>" : "<div>" + (l.ok ? "" : "✗ ") + E(l.title) + "</div>";
     }).join("") + "</div>";
@@ -2381,7 +2357,9 @@ var r = existed.length ? env.change(existed, after) : null;
     paint(); P.s.start().then(paint);
   }
   function wire(root) {
-    if (!root || !root.querySelector || !root.querySelector("#coderroot") || root.__coder) return;
+    if (!root || !root.querySelector || !root.querySelector("#coderroot")) return;
+    paintFlow();   /* the page is made anew each time it opens: a run that waits meanwhile changes nothing by itself */
+    if (root.__coder) return;
     root.__coder = true;
     root.addEventListener("input", function (ev) {
       var k = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-cd-in"); if (!k) return;
@@ -2435,7 +2413,7 @@ var r = existed.length ? env.change(existed, after) : null;
   function askOwner(s, ow) {
     var last = "";
     return function () {
-      var st = s().state, p = st.pending, q = p ? { kind: "allow", title: p.title, text: p.preview || "" } : st.question ? { kind: "answer", title: "The Coder asks", text: st.question } : null, k = q ? q.kind + "|" + q.title + "|" + q.text + "|" + st.steps : "";
+      var st = s().state, p = st.pending, q = p ? { kind: "allow", title: p.title, text: (p.why ? "Why: " + p.why + "\n" : "") + (p.foreign ? "A web page was read in this run, so this command waits for you.\n" : "") + (p.preview || "") } : st.question ? { kind: "answer", title: "The Coder asks", text: st.question } : null, k = q ? q.kind + "|" + q.title + "|" + q.text + "|" + st.steps : "";
       if (k === last) return; last = k;
       if (!q) { ow.drop(); return; }
       ow.ask(q, function (a) { if (k !== last) return; if (q.kind === "allow") s().allow(a.yes === true, false); else s().answer(a.text); });
@@ -2447,7 +2425,9 @@ var r = existed.length ? env.change(existed, after) : null;
     if (!scratch && busy(P.s)) throw new Error("The Coder is working on " + P.s.state.root + " now. Wait for it to end, or stop it on the Coder page");
     var mode = modeFor(i, ctx.far), ow = MeridianPage.need("owner.ask");
     if (ow && !scratch && !ow.can()) throw new Error("The Coder asks you before every change, and Parallel may not show notifications. Open Parallel, or allow its notifications, then ask again");
-    var s = W.MeridianCoder.session({ root: root, task: task, mode: mode, cards: i.keep === false ? false : undefined, onChange: scratch ? undefined : ow ? askOwner(function () { return s; }, ow) : paint });
+    var s = W.MeridianCoder.session({ root: root, task: task, mode: mode, cards: i.keep === false ? false : undefined,
+      shared: scratch ? ["run_code", "calculate"] : undefined,   /* nobody is there to answer when a page's words would hold a command back */
+      onChange: scratch ? undefined : ow ? askOwner(function () { return s; }, ow) : paint });
     if (!scratch) { P.s = s; P.root = root; P.task = task; P.tab = "project"; if (!ow) paint(); }
     if (ctx.signal) ctx.signal.addEventListener("abort", function () { s.stop(); });
     return s.start().then(function (st) {
@@ -2468,5 +2448,5 @@ var r = existed.length ? env.change(existed, after) : null;
   }
   /* the overnight feed hands generated broken projects to a session (fixer/autofeed, coder: true) */
   if (W.MeridianPage && MeridianPage.provide) MeridianPage.provide("coder", function () { return W.MeridianCoder; });
-  W.MeridianCoder = { prefill: prefill, pageEnv: pageEnv, _parseRepro: parseRepro, _wrongReason: wrongReason, _parsePatch: parsePatch, _rankedMap: rankedMap, flowSpec: flowSpec, session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
+  W.MeridianCoder = { prefill: prefill, pageEnv: pageEnv, _parseRepro: parseRepro, _wrongReason: wrongReason, _parsePatch: parsePatch, _rankedMap: rankedMap, flowSpec: flowSpec, session: session, form: form, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, rules: rules, _page: P };
 })(typeof window === "undefined" ? globalThis : window);

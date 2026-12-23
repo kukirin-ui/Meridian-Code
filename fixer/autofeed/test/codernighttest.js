@@ -14,6 +14,7 @@ const sh = (cmd) => { try { return { out: cp.execSync(cmd, { shell: "/bin/sh", e
 const local = require("./_localsandbox.js");
 const jobs = [];
 globalThis.MeridianSandbox = Object.assign({}, local, { job: (cmd) => { jobs.push(cmd); return Promise.resolve(sh(cmd.split(TERMUX).join(home))); } });
+require(path.join(__dirname, "..", "..", "..", "kernel", "model-tools", "web", "meridian-tools.js"));
 require(path.join(__dirname, "..", "..", "..", "agent", "coder", "web", "meridian-coder.js"));
 const RealCoder = globalThis.MeridianCoder;
 const asked = [];
