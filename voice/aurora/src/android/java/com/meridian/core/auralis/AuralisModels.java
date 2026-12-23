@@ -26,8 +26,10 @@ import java.util.Map;
 import java.util.function.LongConsumer;
 
 /**
- * The models Aurora uses, downloaded once when you ask (never by themselves), only while Core's internet is on, and kept in
- * Core's files (auralis/models). Every file is pinned: size and SHA-256; a file that does not match is thrown away.
+ * The models Aurora uses. Core fetches them by itself while she is on (update/setup MeridianSetup.aurora): first from the copy
+ * Termux keeps (Vault), else from the internet, on Wi-Fi or when mobile data was allowed for downloads, and only while Core's
+ * internet is on. They live in Core's files (auralis/models): an update keeps them, removing Core or clearing its data does not.
+ * Every file is pinned: size and SHA-256; a file that does not match is thrown away.
  *   ears   sherpa-onnx streaming Zipformer, English (2023-06-26, int8, Apache-2.0) + Silero VAD (MIT)   about 72 MB
  *   voice  Kokoro v1.0 full (Apache-2.0) with its voices, tokens and English word list                  about 360 MB
  *   wake   sherpa-onnx keyword spotter, English (GigaSpeech 3.3M, int8, Apache-2.0)                      about 5 MB
@@ -85,6 +87,7 @@ public final class AuralisModels {
     private static volatile float progress;
     /** the pack being downloaded now (null: none) and how far it is (0..1): for the Board's look */
     static String busyId() { return busy; }
+    public static boolean busy() { return busy != null; }
     static float busyProgress() { return progress; }
     private static long lastTick;
 
@@ -118,10 +121,7 @@ public final class AuralisModels {
                 catch (Throwable t) { last = p.title + ": not downloaded (" + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()) + ")"; }
                 finally {
                     com.meridian.core.mem.CoreGovernor.release(c, lease);
-                    busy = null; publish(c);
-                AuralisService s = AuralisService.self;
-                if (s != null) { if (s.ears != null) s.ears.load(); if (s.wake != null) s.wake.load(); }
-                AuralisVoice.changed();
+                    busy = null; arrived(c);
                 }
             }, "auralis-models").start();
         } catch (Throwable t) {
@@ -140,6 +140,18 @@ public final class AuralisModels {
         else if (p == WAKE) { if (s != null && s.wake != null) s.wake.unload(); }
         else AuralisVoice.release();
         rm(dir(c, p)); publish(c); return true;
+    }
+    /** one file of a pack that came back from Termux's copy: checked like a download, and only then put in its place */
+    public static void take(Context c, Pack p, String name, InputStream in) throws Exception {
+        for (F f : p.files) if (f.name.equals(name)) { File d = dir(c, p); d.mkdirs(); save(in, f, d, n -> { }); return; }
+        throw new Exception("no such file: " + name);
+    }
+    /** a pack is there now: her ears, her wake word and her voice look again */
+    public static void arrived(Context c) {
+        publish(c);
+        AuralisService s = AuralisService.self;
+        if (s != null) { if (s.ears != null) s.ears.load(); if (s.wake != null) s.wake.load(); }
+        AuralisVoice.changed();
     }
     static void rm(File f) { File[] k = f.listFiles(); if (k != null) for (File x : k) rm(x); f.delete(); }
 

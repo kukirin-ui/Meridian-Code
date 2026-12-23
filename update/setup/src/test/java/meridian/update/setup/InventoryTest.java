@@ -359,7 +359,7 @@ public class InventoryTest {
             + "flush();function html(){return pageEl.innerHTML;}"
             + "function need(s){if(html().indexOf(s)<0){console.error('missing '+s+'\\n'+html().slice(0,500));process.exit(2);}}"
             + "function ban(s){if(html().indexOf(s)>=0){console.error('banned '+s);process.exit(3);}}"
-            + "need('Meridian Core');need('MEM 20%');need('BAT 31\\u00b0');need('Termux');need('Packages');need('Models');need('Ports');need('Search');need('Files from older Meridian versions');need('Run setup');need('Look again');need('tw-opt');need('cpu build');ban('class=\"card\"');ban('<article');"
+            + "need('Meridian Core');need('MEM 80%');need('BAT 31\\u00b0');need('Termux');need('Packages');need('Models');need('Ports');need('Search');need('Files from older Meridian versions');need('Run setup');need('Look again');need('tw-opt');need('cpu build');ban('class=\"card\"');ban('<article');"
             + "const views={health:['tw-stat','tw-seg','Leave it','Survival','FAIL','tw-find','>Repair<','Trust Ledger again before'],apps:['tw-dot up','in step'],survival:['Details','state'],care:['Run upkeep','Details'],learn:['Export','Details'],net:['Hard offline','Network probe','Run again'],about:['4.0.0','Details']};"
             + "Object.keys(views).forEach(function(id){c.coreView(id);flush();views[id].forEach(need);ban('class=\"card\"');if((html().match(/class=\"tw-page\"/g)||[]).length!==1)process.exit(4);});"
             + "c.coreView('health');flush();"

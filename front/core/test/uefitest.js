@@ -77,6 +77,10 @@ function page(search, beforePage, main) {
 }
 
 const p = page("?mock=1&ready=1");
+/* the header's memory reads the words Core's MemoryGovernor writes; the mock had a form of its own, so the phone showed "MEM —" */
+{ const gov = fs.readFileSync(K.root + "/hardware/memory-guard/src/android/java/com/meridian/core/mem/MemoryGovernor.java", "utf8"), words = 'RAM " + String.format(Locale.US, "%.1f", physicalAvailPct) + "% free"';
+  const q = page("?mock=1&ready=1"); q.c.coreMode("adv");
+  ok(gov.includes(words) && />MEM 80%</.test(q.html()), "the header shows the memory in use", (q.html().match(/MEM[^<]*/) || [])[0]); }
 ok(/EZ Mode/.test(p.html()) && /class="u-box/.test(p.html()), "a finished setup opens EZ Mode, one screen of boxes");
 ok(/Galaxy S26/.test(p.html()) && /Samsung Xclipse 960/.test(p.html()) && /UFS 4\.1/.test(p.html()), "EZ Mode shows the phone from Core's profile");
 ok(/Engineering playbooks/.test(p.html()) && /2 observed by a Sandbox drill/.test(p.html()), "the playbook box is back, with what Core holds");
@@ -91,7 +95,7 @@ ok(["main", "device", "models", "health", "knowledge", "apps", "theme", "voice",
 { const sy = page("?mock=1&ready=1"); sy.c.coreMode("adv"); sy.c.coreView("security");
   ok(/data-tab-ui="system"[^>]*class="on"/.test(sy.html()), "Security is inside the System category, which is lit");
   sy.c.coreView("termux");
-  ok(/Termux connection/.test(sy.html()) && /data-termux-install="1"/.test(sy.html()) && /verified by a real Termux command/.test(sy.html()), "System > Termux draws its connection state, setup action and verification contract"); }
+  ok(/Termux connection/.test(sy.html()) && /data-termux-install="1"/.test(sy.html()) && /Checked with a real command in Termux/.test(sy.html()), "System > Termux draws its connection state, setup action and verification contract"); }
 ok(/data-platsec="identity"/.test(p.html()) && /Device Identity/.test(p.html()) && /2\/3/.test(p.html()), "the Platform tab lists the profile's sections with how much is known");
 p.c.click("data-platsec", "gpu");
 ok(/<table class="u-tbl">/.test(p.html()) && /u-src shell">SHELL/.test(p.html()) && /u-src derived">DERIVED/.test(p.html()), "a section is a table, each value with where it came from");

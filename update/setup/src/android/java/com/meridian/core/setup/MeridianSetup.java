@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
 
+import com.meridian.core.auralis.AuralisKeep;
 import com.meridian.core.auralis.AuralisModels;
 import com.meridian.core.data.FamilyDataProvider;
 import com.meridian.core.lang.Lang;
@@ -146,7 +147,8 @@ public final class MeridianSetup {
         synchronized (state) { state.put("presets", presetsJson(c)); }
         publish(c);
         /* 1 Aurora */
-        List<AuralisModels.Pack> packs = Arrays.asList(AuralisModels.VOICE, AuralisModels.EARS, AuralisModels.WAKE);
+        List<AuralisModels.Pack> packs = AuralisModels.PACKS;
+        if (linked(c)) bringBack(c);
         boolean all = true; for (AuralisModels.Pack p : packs) all &= AuralisModels.ready(c, p);
         if (all) set(c, "aurora", "done");
         else {
@@ -191,6 +193,9 @@ public final class MeridianSetup {
         if ("external".equals(PageJob.refusalKind(heard))) { set(c, "termux", "needs", "external", null); return false; }
         if (!probe.optString("text").contains("MERIDIAN_OK")) { set(c, "termux", "needs", "connect", null); return false; }
         set(c, "termux", "done");
+        /* Termux answers now: what it kept of Aurora comes back, and what Core has goes there */
+        if (!all && bringBack(c)) set(c, "aurora", "done");
+        keepCopy(c);
         /* 4 Termux's part: look first, and run the script only when something is not already ok */
         set(c, "termuxsetup", "running", "looking at what Termux already has", null);
         Inventory inv;
@@ -217,6 +222,62 @@ public final class MeridianSetup {
             }
         });
         return true;
+    }
+
+    /* ---------------------------------------------------------------- Aurora's models, by themselves */
+    private static final java.util.concurrent.atomic.AtomicBoolean AURORA = new java.util.concurrent.atomic.AtomicBoolean();
+    /** Termux took Core's commands before and may be asked without the owner */
+    private static boolean linked(Context c) { return has(c, "com.termux") && permitted(c) && externalApps(c); }
+
+    /** Core's start and every update: while Aurora is on her models are fetched, first from Termux's copy, then from the internet
+     *  (Wi-Fi, or mobile data once it was allowed), and Termux gets its copy. Nothing is asked and nothing waits for a page. */
+    public static void aurora(Context c0) {
+        final Context c = c0.getApplicationContext();
+        if (!AuralisKeep.enabled(c) || !AURORA.compareAndSet(false, true)) return;
+        Thread t = new Thread(() -> {
+            try {
+                if (!allReady(c) && !(linked(c) && bringBack(c)) && canDownload(c) == null)
+                    for (AuralisModels.Pack p : AuralisModels.PACKS) {
+                        if (AuralisModels.ready(c, p)) continue;
+                        if (AuralisModels.download(c, p.id) != null) break;   /* the Governor or the owner says not now: the next start tries again */
+                        do Thread.sleep(1000); while (AuralisModels.busy());
+                        if (!AuralisModels.ready(c, p)) break;
+                    }
+                if (linked(c)) keepCopy(c);
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            catch (Exception e) { android.util.Log.w("core.setup", "Aurora's models were not looked after", e); }
+            finally { AURORA.set(false); }
+        }, "aurora-models");
+        t.setPriority(Thread.MIN_PRIORITY); t.start();
+    }
+    private static boolean allReady(Context c) { for (AuralisModels.Pack p : AuralisModels.PACKS) if (!AuralisModels.ready(c, p)) return false; return true; }
+
+    private static java.util.Map<String, Long> sizes(AuralisModels.Pack p) { java.util.Map<String, Long> m = new java.util.LinkedHashMap<>(); for (AuralisModels.F f : p.files) m.put(f.name, f.size); return m; }
+    private static java.util.Map<String, java.io.File> files(Context c, AuralisModels.Pack p) { java.util.Map<String, java.io.File> m = new java.util.LinkedHashMap<>(); for (AuralisModels.F f : p.files) m.put(f.name, AuralisModels.file(c, p, f.name)); return m; }
+
+    /** what is missing comes back from Termux's copy; true when all of it is there now */
+    private static boolean bringBack(Context c) throws Exception {
+        boolean came = false;
+        for (AuralisModels.Pack p : AuralisModels.PACKS) {
+            if (AuralisModels.ready(c, p)) continue;
+            try (meridian.update.setup.Vault v = new meridian.update.setup.Vault(files(c, p), (n, in) -> AuralisModels.take(c, p, n, in))) {
+                job(c, "vault-bring-", v.bring("aurora-" + p.dir, sizes(p)), 600_000);
+                came |= !v.moved().isEmpty();
+            }
+        }
+        if (came) AuralisModels.arrived(c);
+        return allReady(c);
+    }
+    /** Termux gets a copy of each pack that is whole, once */
+    private static void keepCopy(Context c) throws Exception {
+        for (AuralisModels.Pack p : AuralisModels.PACKS) {
+            String mark = p.files.get(0).sha + p.bytes();
+            if (!AuralisModels.ready(c, p) || mark.equals(prefs(c).getString("vault." + p.id, ""))) continue;
+            try (meridian.update.setup.Vault v = new meridian.update.setup.Vault(files(c, p), null)) {
+                String said = job(c, "vault-keep-", v.keep("aurora-" + p.dir, sizes(p)), 600_000);
+                if (said.contains("VAULT kept " + p.files.size() + " of " + p.files.size())) prefs(c).edit().putString("vault." + p.id, mark).apply();
+            }
+        }
     }
 
     static boolean has(Context c, String pkg) { try { c.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; } }

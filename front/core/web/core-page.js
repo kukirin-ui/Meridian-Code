@@ -209,8 +209,8 @@
   }
   function memText(info) {
     var s = info && info.memory ? String(info.memory) : "";
-    var m = s.match(/\(([\d.]+)\s*%\)/);
-    return m ? "MEM " + Math.round(Number(m[1])) + "%" : "MEM —";
+    var m = s.match(/\bRAM ([\d.]+)% free/);   /* MemoryGovernor.describe's words; "" before its first reading */
+    return m ? "MEM " + Math.round(100 - Number(m[1])) + "%" : "MEM —";
   }
   function batText(info) {
     if (!info || info.battery == null || info.battery === -1000) return "BAT —";
@@ -781,7 +781,7 @@
           : result || (p.mb + " MB · not installed");
         var action = p.ready ? "" : '<button type="button" class="tw-b" data-au-dl="' + esc(k) + '">' + (result.indexOf("not downloaded") === 0 ? "Retry download" : "Download") + '</button>';
         return TW().row(p.title, mark, action);
-      }).join(""), "");
+      }).join("") + (packs.every(function (k) { return m[k].ready; }) ? "" : '<div class="u-note">Core fetches these by itself: from the copy Termux keeps, else from the internet on Wi-Fi. Download starts it now, on mobile data too.</div>'), "");
       /* Core publishes progress and the final result through models.last. Keep polling only while a download is active. */
       if (anyBusy && !auWatch) auWatch = W.setTimeout(function () {
         auWatch = 0;
@@ -1195,7 +1195,7 @@
       + (termuxNeedsLink ? TW().acts('<button type="button" class="tw-b pri" data-termux-link="1">Connect Termux</button>' + (termuxConnectCopy ? '<button type="button" class="tw-b" data-copy="' + esc(termuxConnectCopy) + '">Copy the line</button>' : "")) : "")
       + TW().acts('<button type="button" class="tw-b pri" data-termux-connect="1"' + (termuxConnectBusy ? " disabled" : "") + '>' + (termuxConnectBusy ? "Connecting…" : termuxConnected ? "Reconnect Termux" : "Connect Termux") + '</button><button type="button" class="tw-b" data-termux-install="1"' + (tx.busy ? " disabled" : "") + '>Set up / check Termux</button><button type="button" class="tw-b" data-go="setup">Open full Setup</button>')
       + txActs()
-      + '<div class="u-note">Connection is verified by a real Termux command through Core’s existing RUN_COMMAND worker. It is not a permanent socket. ADB wireless debugging is separate under Security.</div>');
+      + '<div class="u-note">Checked with a real command in Termux. While Core works with Termux it keeps one open line to it; Self-Test measures how fast it is.</div>');
     if (s.gate && s.gate.id && (s.gate.id.indexOf("termux") === 0 || s.gate.id === "permission")) {
       h += gateRow(s.gate);
       if (s.why) h += TW().stat(s.why, "bad");

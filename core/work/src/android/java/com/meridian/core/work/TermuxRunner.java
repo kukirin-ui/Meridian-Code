@@ -99,9 +99,13 @@ final class TermuxRunner {
         return out;
     }
 
-    /** a job whose two outputs come back apart, on the calling worker thread; null when there is no open line */
+    /** a job whose two outputs come back apart, on the calling worker thread; null when no line is open now. It opens none: when
+     *  Termux refuses commands from outside (allow-external-apps), only the answer to a RUN_COMMAND of its own says so, and
+     *  Setup asks with exactly such a job */
     static Streamed apart(Context c, String key, String script) {
         if (WorkService.cancellationRequested(key)) { Streamed s = new Streamed(); s.cancelled = true; return s; }
+        TermuxWire w = wire;
+        if (w == null || !w.ready()) return null;
         return overWire(c, key, script, null, 30000, true);
     }
 

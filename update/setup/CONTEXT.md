@@ -51,3 +51,10 @@ Self-Test can be started, followed and stopped from every app. From another app 
 at every step; the page that asked shows it on the steps sheet and tells the result once. The part Engines asks every engine
 something harmless and real: engines.list finds an ask no app answers, engines.<ask> checks the form of one answer. A new ask
 gets its question in PROBES and its step in SelfTest.scenario.
+
+## Aurora's models, by themselves
+
+`MeridianSetup.aurora` runs each time Core starts, while Aurora is on: what is missing comes back from the copy Termux keeps
+(`Vault`, `~/.meridian/vault/aurora-*`), else from the internet (Wi-Fi, or mobile data once it was allowed), and Termux gets a
+copy of what is whole. An update keeps Core's files; removing Core or clearing its data does not, and then the copy saves the
+download. Every file that comes back is checked by its size and SHA-256.

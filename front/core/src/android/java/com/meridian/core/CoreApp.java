@@ -207,6 +207,8 @@ public final class CoreApp extends Application {
                     x.from == null ? null : x.from.word(), x.to == null ? "gone" : x.to.word(), x.words, null);
         });
         Refresh.after(MeridianSetup::check);
+        /* Aurora's models: fetched, brought back from Termux's copy or copied there, each time Core starts */
+        step("MeridianSetup.aurora", () -> new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> MeridianSetup.aurora(app), 15000));
         step("RefreshReceiver.onBoot", () -> RefreshReceiver.onBoot((c, why) -> AuralisKeep.resume(c, false, why)));
 
         /* cap.now (MeridianCap in every app): whether Core's helper runs, and whether as root (HelperMode, chosen once when
