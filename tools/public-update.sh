@@ -18,8 +18,8 @@ TAG=${1:-$(gh api "repos/$REL/releases/latest" --jq .tag_name)}
 [ -n "$TAG" ] || { echo "public-update: no release was found in $REL." >&2; exit 1; }
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
-GN=$(git -C "$ROOT" config user.name 2>/dev/null || gh api user --jq '.name // .login' 2>/dev/null)
-GE=$(git -C "$ROOT" config user.email 2>/dev/null || gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"' 2>/dev/null)
+GN=$(gh api user --jq '.name // .login' 2>/dev/null || git -C "$ROOT" config user.name 2>/dev/null)
+GE=$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"' 2>/dev/null || git -C "$ROOT" config user.email 2>/dev/null)
 [ -n "$GN" ] && [ -n "$GE" ] || { echo "public-update: no author name or e-mail (gh auth login)." >&2; exit 1; }
 bad=0
 take() { git clone -q --depth 1 --branch "$2" "https://github.com/$1.git" "$3" || { echo "public-update: $1 could not be read." >&2; return 1; }; }
