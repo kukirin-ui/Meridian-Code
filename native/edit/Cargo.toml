@@ -1,0 +1,20 @@
+[package]
+name = "edit"
+version = "1.0.0"
+description = "Safe, atomic patch and search/replace engine for Meridian's Coder"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+name = "edit"
+path = "src/lib.rs"
+
+[[bin]]
+name = "meridian-edit"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = { workspace = true }
+scan = { path = "../scan" }
