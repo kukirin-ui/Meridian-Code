@@ -108,6 +108,7 @@ public final class OnlineApi {
             app.startForegroundService(new Intent(WorkService.ACTION).setClass(app, WorkService.class).putExtra("kind", "termux").putExtra("app", "core").putExtra("id", job).putExtra("script", TunnelScript.text(g.port(), g.key()))
                 .putExtra(meridian.core.work.TermuxJobClass.EXTRA, meridian.core.work.TermuxJobClass.Kind.LIGHT.govKind));
         } catch (RuntimeException e) { Log.w(TAG, "the tunnel's job did not start", e); g.close(); gate = null; return "Termux did not take the tunnel: " + e.getMessage(); }
+        g.warm();
         return "";
     }
     private static synchronized void off() { GateServer g = gate; if (g != null) g.close(); ended(); }
@@ -143,7 +144,7 @@ public final class OnlineApi {
                 default: throw new IllegalArgumentException("unknown " + method);
             }
             GateServer g = gate; boolean on = g != null && g.isOpen();
-            if (on) { Map<String, Object> s = g.status(); r.put("agents", s.get("agents")); r.put("waiting", s.get("waiting")); r.put("shut", s.get("shut")); r.put("address", g.address()); r.put("minutesLeft", (double) Math.max(0, (g.until() - SystemClock.elapsedRealtime()) / 60_000)); }
+            if (on) { Map<String, Object> s = g.status(); r.put("agents", s.get("agents")); r.put("waiting", s.get("waiting")); r.put("shut", s.get("shut")); r.put("address", g.address()); r.put("tools", (double) g.toolCount()); r.put("toolsWhy", g.toolsWhy()); r.put("minutesLeft", (double) Math.max(0, (g.until() - SystemClock.elapsedRealtime()) / 60_000)); }
             r.put("ok", why.isEmpty()); r.put("why", why); r.put("on", on); r.put("ended", last); r.put("question", open); r.put("canAsk", come.can() && act.can()); r.put("net", netOk());
         } catch (RuntimeException e) { r.put("ok", false); r.put("why", String.valueOf(e.getMessage())); }
         return Json.json(r);

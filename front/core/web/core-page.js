@@ -1313,7 +1313,8 @@
     if (!onlineTimer) W.setTimeout(onlineLook, 0);
     var s = online || {}, off = onlineBusy ? " disabled" : "", h = "";
     var state = !online ? "Asking Core…" : !s.on ? "Off: nobody can come in" : !s.address ? "Opening the tunnel in Termux…" : "On, for " + Math.floor((s.minutesLeft || 0) / 60) + " h " + Math.floor((s.minutesLeft || 0) % 60) + " min more";
-    var top = kv([["Online access", state], ["Last time", !s.on && s.ended ? s.ended : ""]]);
+    var top = kv([["Online access", state], ["Tools", !s.on ? "" : s.tools ? s.tools + " ready" : s.toolsWhy ? "not ready" : "being read from Parallel…"], ["Last time", !s.on && s.ended ? s.ended : ""]]);
+    if (s.on && !s.tools && s.toolsWhy) top += '<div class="u-note">The tools could not be read: ' + esc(s.toolsWhy) + ". Open Parallel once, then switch this off and on.</div>";
     if (online && !s.on) {
       if (s.net === false) top += '<div class="u-note">The internet is switched off for Meridian, so this cannot open.</div>';
       if (s.canAsk === false) top += '<div class="u-note">Allow notifications for Meridian Core first: it has to be able to ask you.</div>';

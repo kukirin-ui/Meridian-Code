@@ -24,12 +24,12 @@ public class GateServerTest {
     static final String HOST = "calm-river.trycloudflare.com", BASE = "https://" + HOST, BACK = "https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback";
     static final String VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
     final AtomicLong skip = new AtomicLong(); final List<Map<String, Object>> questions = new ArrayList<>(); final List<String> used = new ArrayList<>(), allowed = new ArrayList<>();
-    volatile String off = null; Boolean yes = true; CountDownLatch slow = null; GateServer g;
+    volatile java.util.concurrent.CountDownLatch starting = null; volatile String off = null; Boolean yes = true; CountDownLatch slow = null; GateServer g;
 
     static Map<String, Object> tool(String name, boolean reads) { return GateServer.map(Json.parse("{\"name\":\"" + name + "\",\"description\":\"d\",\"inputSchema\":{\"type\":\"object\"},\"annotations\":{\"readOnlyHint\":" + reads + "}}")); }
     @Before public void open() throws Exception {
         g = new GateServer(new GateServer.Hands() {
-            @Override public List<Object> tools() { return new ArrayList<>(Arrays.asList(tool("look_up", true), tool("run_code", false))); }
+            @Override public List<Object> tools() throws Exception { if (starting != null) starting.await(); return new ArrayList<>(Arrays.asList(tool("look_up", true), tool("run_code", false))); }
             @Override public Map<String, Object> use(String t, Map<String, Object> a, String client, String visit) throws Exception { if (slow != null) slow.await(); used.add(t + a); return GateServer.said(true, "did " + t + " č"); }
             @Override public Boolean allow(String client, String t, String what, long ms) { allowed.add(client + "|" + t + "|" + what); return yes; }
             @Override public void ask(Map<String, Object> q) { questions.add(q); }
@@ -115,6 +115,18 @@ public class GateServerTest {
     }
 
     @Test public void selfTestsQuestionHoldsEveryRule() throws Exception { assertEquals("RULES=6\nWHY=\n", GateCheck.run()); }
+
+    @Test public void theToolsAreReadBeforeAnybodyAsks() throws Exception {
+        assertEquals(0, g.toolCount()); g.warm(); for (int i = 0; i < 50 && g.toolCount() == 0; i++) Thread.sleep(20);
+        assertTrue(g.toolCount() > 0); assertEquals("", g.toolsWhy());
+    }
+
+    /** Parallel starts for many seconds: the tunnel still says its address and that it lives, and the page still gets its state */
+    @Test(timeout = 8000) public void aSlowListOfToolsHoldsNothingElseUp() throws Exception {
+        starting = new java.util.concurrent.CountDownLatch(1); g.warm(); Thread.sleep(100); long t = System.nanoTime();
+        assertTrue(script("address", BASE, g.key()).startsWith("HTTP/1.1 200")); assertTrue(script("alive", "", g.key()).startsWith("HTTP/1.1 200")); assertNotNull(g.status());
+        assertTrue((System.nanoTime() - t) / 1_000_000 < 2000); assertEquals(0, g.toolCount()); starting.countDown();
+    }
 
     @Test public void itShutsWhenTheOwnerSwitchesTheInternetOff() throws Exception {
         String t = comeIn(); off = "The internet is off."; for (int i = 0; i < 80 && g.isOpen(); i++) Thread.sleep(100);

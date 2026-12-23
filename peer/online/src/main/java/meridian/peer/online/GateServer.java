@@ -68,7 +68,8 @@ public final class GateServer implements Closeable {
     private final Map<String, Work> tickets = new ConcurrentHashMap<>();
     private final long until; private volatile long heard; private volatile boolean open = true; private volatile String base = "", why = "";
     private String state = "{}";   /* the gate's memory, under this */
-    private List<Object> known = new ArrayList<>(); private long knownAt = Long.MIN_VALUE;
+    private volatile List<Object> known = new ArrayList<>(); private long knownAt = Long.MIN_VALUE; private final Object reading = new Object();
+    private volatile String toolsWhy = "";
 
     private static final class Work { final String visit; final Future<Map<String, Object>> f; final long at; Work(String visit, Future<Map<String, Object>> f, long at) { this.visit = visit; this.f = f; this.at = at; } }
 
@@ -92,6 +93,14 @@ public final class GateServer implements Closeable {
     public long until() { return until; }
 
     public Map<String, Object> status() { return rust("status", new LinkedHashMap<>()); }
+    /** reads the tools before anybody asks: their app may be closed and need seconds to start, and the owner sees at once when it cannot */
+    public void warm() {
+        try { works.execute(() -> { try { tools(); toolsWhy = ""; } catch (Exception e) { toolsWhy = plain(e); } hands.changed(); }); }
+        catch (RejectedExecutionException e) { toolsWhy = "the gate is shut"; }
+    }
+    /** how many tools are ready (wait_for aside), 0 while they are being read or could not be */
+    public int toolCount() { return known.size(); }
+    public String toolsWhy() { return toolsWhy; }
     /** the owner's answer to ask() */
     public boolean consent(String id, boolean allow) { Map<String, Object> q = new LinkedHashMap<>(); q.put("id", id); q.put("allow", allow); boolean ok = Boolean.TRUE.equals(rust("consent", q).get("ok")); hands.changed(); return ok; }
     public boolean revoke(String visit) { Map<String, Object> q = new LinkedHashMap<>(); q.put("grant", visit); boolean ok = Boolean.TRUE.equals(rust("revoke", q).get("ok")); hands.changed(); return ok; }
@@ -236,9 +245,12 @@ public final class GateServer implements Closeable {
         return map(Json.parse(RustCore.call("gate", Json.json(a))));
     }
     /** the list is read anew each minute; a tool the phone does not offer is not run */
-    private synchronized List<Object> tools() throws Exception {
-        long t = now.getAsLong(); if (knownAt == Long.MIN_VALUE || t - knownAt > 60_000 || known.isEmpty()) { known = hands.tools(); knownAt = t; }
-        return known;
+    private List<Object> tools() throws Exception {
+        /* a lock of its own: Parallel may need many seconds to start, and the tunnel's word that it lives must not wait for that */
+        synchronized (reading) {
+            long t = now.getAsLong(); if (knownAt == Long.MIN_VALUE || t - knownAt > 60_000 || known.isEmpty()) { known = hands.tools(); knownAt = t; }
+            return known;
+        }
     }
     private static Map<String, Object> waitFor() {
         Map<String, Object> id = new LinkedHashMap<>(); id.put("type", "string"); id.put("description", "the ticket a tool gave when it was not finished");

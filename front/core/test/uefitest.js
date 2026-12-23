@@ -669,7 +669,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   on.c.click("data-online-hours", "1"); on.c.click("data-online-on", "1"); await late(900);
   ok(told.indexOf('online.on{"hours":1}') >= 0 && /Opening the tunnel/.test(on.html()), "Switch on opens the gate for the chosen hours and says the address is on its way");
   await late(5200);
-  ok(/sample-address\.trycloudflare\.com\/mcp/.test(on.html()) && /427/.test(on.html()) && /claude\.ai/.test(on.html()), "the address, then who wants to come in with the number of the sign-in page");
+  ok(/sample-address\.trycloudflare\.com\/mcp/.test(on.html()) && /427/.test(on.html()) && /14 ready/.test(on.html()) && /claude\.ai/.test(on.html()), "the address, then who wants to come in with the number of the sign-in page");
   on.c.click("data-online-allow", "w1"); await late(900);
   ok(told.indexOf('online.allow{"id":"w1"}') >= 0 && /wants: run command/.test(on.html()) && /ls ~\/projects/.test(on.html()), "a question about a tool shows everything the agent sent");
   on.c.click("data-online-refuse", "do-1"); await late(900);

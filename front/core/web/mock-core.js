@@ -32,7 +32,7 @@
       else why = "That question is over.";
     } else if (op === "revoke") g.agents = [];
     else if (g.on && !g.address && ++g.looks > 1) { g.address = "https://sample-address.trycloudflare.com/mcp"; g.waiting = [{ id: "w1", name: "Claude", host: "claude.ai", number: 427 }]; }
-    return { ok: !why, why: why, on: g.on, address: g.address, agents: g.agents, waiting: g.waiting, question: g.question, shut: false, minutesLeft: 119, ended: g.ended, canAsk: true, net: true };
+    return { ok: !why, why: why, on: g.on, address: g.address, agents: g.agents, waiting: g.waiting, question: g.question, shut: false, tools: g.on && g.looks > 1 ? 14 : 0, toolsWhy: "", minutesLeft: 119, ended: g.ended, canAsk: true, net: true };
   }
   var left = [];
   var last = {};
