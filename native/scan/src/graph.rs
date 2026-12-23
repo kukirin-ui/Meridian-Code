@@ -386,6 +386,12 @@ impl<'a> Sight<'a> {
                     .filter_map(|d| ids.get(d.name.as_str()).copied())
                     .collect(),
                 Some("rust") => ids.get(folder_name(crate_of(&f.path)).replace('-', "_").as_str()).copied().into_iter().collect(),
+                Some("ruby") => f
+                    .defs
+                    .iter()
+                    .filter(|d| matches!(d.kind.as_str(), "class" | "module"))
+                    .filter_map(|d| ids.get(d.name.as_str()).copied())
+                    .collect(),
                 _ => Vec::new(),
             });
         }
@@ -394,10 +400,18 @@ impl<'a> Sight<'a> {
 
     /// Can `src` mean the name defined at `d`? `own`: in `src` that name is a parameter, a local variable or another
     /// object's member (JavaScript only).
-    pub fn sees(&self, imports: &[HashSet<usize>], src: usize, own: bool, d: &DefAt) -> bool {
+    pub fn sees(&self, imports: &[HashSet<usize>], src: usize, own: bool, name: &str, d: &DefAt) -> bool {
         let (s, t) = (&self.index.files[src], &self.index.files[d.file]);
         if !langs_compatible(s.lang.as_deref(), t.lang.as_deref()) || d.reach == Reach::File {
             return false;
+        }
+        // Go: same package folder (any name), or imported package + capitalized exported name
+        if t.lang.as_deref() == Some("go") {
+            if folder_of(&s.path) == folder_of(&t.path) {
+                return true;
+            }
+            return imports[src].contains(&d.file)
+                && name.chars().next().is_some_and(|c| c.is_ascii_uppercase());
         }
         if imports[src].contains(&d.file) {
             return true;
@@ -411,8 +425,34 @@ impl<'a> Sight<'a> {
             Some("rust") => crate_of(&s.path) == crate_of(&t.path) || named(),
             // an object handed over by a file that imports it; pytest gives conftest.py to everybody
             Some("python") => t.path.ends_with("conftest.py") || imports[src].iter().any(|&m| imports[m].contains(&d.file)),
+            // C/C++: non-static definition is visible when an included header declares it
+            Some("c" | "cpp") => self.header_declares_included(imports, src, name),
+            // Lua: non-local definitions only through require (already checked above)
+            Some("lua") => false,
+            // Ruby: through require/require_relative (checked above) or when the class/module is named
+            Some("ruby") => named(),
+            // Shell: only when sourced or run by name (checked above)
+            Some("shell") => false,
             _ => d.reach == Reach::All && (d.global || !own),
         }
+    }
+
+    /// True when `src` includes a C/C++ header (directly or through an umbrella header) that declares `name`.
+    fn header_declares_included(&self, imports: &[HashSet<usize>], src: usize, name: &str) -> bool {
+        let Some(all) = self.defs.get(name) else {
+            return false;
+        };
+        for def in all {
+            if !is_c_header(&self.index.files[def.file].path) {
+                continue;
+            }
+            if imports[src].contains(&def.file)
+                || imports[src].iter().any(|&h| is_c_header(&self.index.files[h].path) && imports[h].contains(&def.file))
+            {
+                return true;
+            }
+        }
+        false
     }
 
     /// The files `src` can mean by `name`. A test's stand-in for something counts only when nothing else defines it.
@@ -423,7 +463,7 @@ impl<'a> Sight<'a> {
         if all.iter().any(|d| d.file == src) {
             return vec![src]; // a name the file defines itself is its own
         }
-        let mut hits: Vec<&DefAt> = all.iter().filter(|d| self.sees(imports, src, own, d)).collect();
+        let mut hits: Vec<&DefAt> = all.iter().filter(|d| self.sees(imports, src, own, name, d)).collect();
         if hits.iter().any(|d| !d.test) {
             hits.retain(|d| !d.test || imports[src].contains(&d.file));
         }
@@ -487,6 +527,66 @@ fn resolve_import(
 
     if let Some(&idx) = path_to_idx.get(clean) {
         return vec![idx];
+    }
+
+    // C/C++ relative #include "foo.h" beside the including file
+    if matches!(src.lang.as_deref(), Some("c" | "cpp")) {
+        let beside = join_rel(folder_of(&src.path), clean);
+        if let Some(&idx) = path_to_idx.get(beside.as_str()) {
+            return vec![idx];
+        }
+    }
+
+    // Go: import "mod/pkg/util" resolves to all .go files in the matching package folder
+    if src.lang.as_deref() == Some("go") {
+        let pkg = clean.trim_start_matches("./").trim_end_matches('/');
+        let mut hits = Vec::new();
+        for (i, f) in files.iter().enumerate() {
+            if f.lang.as_deref() != Some("go") {
+                continue;
+            }
+            let dir = folder_of(&f.path);
+            if dir.is_empty() {
+                continue;
+            }
+            if dir == pkg || pkg.ends_with(&format!("/{dir}")) || dir.ends_with(&format!("/{pkg}")) {
+                hits.push(i);
+            }
+        }
+        return hits;
+    }
+
+    // Lua: require("a.b") -> a/b.lua or a/b/init.lua (relative to src dir or repo root)
+    if src.lang.as_deref() == Some("lua") {
+        let rel_mod = clean.replace('.', "/");
+        for base in [folder_of(&src.path), ""] {
+            for end in [".lua", "/init.lua"] {
+                let cand = join_rel(base, &format!("{rel_mod}{end}"));
+                if let Some(&idx) = path_to_idx.get(cand.as_str()) {
+                    return vec![idx];
+                }
+            }
+        }
+    }
+
+    // Ruby: require / require_relative "foo" -> foo.rb (relative to src dir or repo root)
+    if src.lang.as_deref() == Some("ruby") {
+        for base in [folder_of(&src.path), ""] {
+            for end in ["", ".rb"] {
+                let cand = join_rel(base, &format!("{clean}{end}"));
+                if let Some(&idx) = path_to_idx.get(cand.as_str()) {
+                    return vec![idx];
+                }
+            }
+        }
+    }
+
+    // Shell: source / run by name relative to src dir
+    if src.lang.as_deref() == Some("shell") {
+        let beside = join_rel(folder_of(&src.path), clean);
+        if let Some(&idx) = path_to_idx.get(beside.as_str()) {
+            return vec![idx];
+        }
     }
 
     // a module of the language itself is no file here, unless one of that name lies beside the importing file
@@ -628,3 +728,12 @@ const NODE_MODULES: &str = "\
     domain events fs http http2 https inspector module net os path perf_hooks process punycode querystring \
     readline repl stream string_decoder sys timers tls trace_events tty url util v8 vm wasi \
     worker_threads zlib";
+
+fn is_c_header(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    lower.ends_with(".h")
+        || lower.ends_with(".hh")
+        || lower.ends_with(".hpp")
+        || lower.ends_with(".hxx")
+        || lower.ends_with(".h++")
+}

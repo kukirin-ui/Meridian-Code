@@ -92,6 +92,18 @@ fn line_sig(raw_lines: &[&str], line: u32) -> String {
 }
 
 fn push_def(out: &mut ParsedFile, raw_lines: &[&str], name: &str, kind: &str, line: u32, sure: bool) {
+    push_def_reach(out, raw_lines, name, kind, line, sure, Reach::All);
+}
+
+fn push_def_reach(
+    out: &mut ParsedFile,
+    raw_lines: &[&str],
+    name: &str,
+    kind: &str,
+    line: u32,
+    sure: bool,
+    reach: Reach,
+) {
     if name.is_empty() {
         return;
     }
@@ -104,7 +116,7 @@ fn push_def(out: &mut ParsedFile, raw_lines: &[&str], name: &str, kind: &str, li
         line,
         sig: line_sig(raw_lines, line),
         sure,
-        reach: Reach::All,
+        reach,
     });
 }
 
@@ -802,15 +814,36 @@ fn parse_c_cpp(toks: &[Tok], raw_lines: &[&str], out: &mut ParsedFile) {
                 {
                     k += 1;
                 }
+                let reach = if has_c_static_specifier(toks, i) {
+                    Reach::File
+                } else {
+                    Reach::Import
+                };
                 if k < n && toks[k].text == "{" {
-                    push_def(out, raw_lines, &t.text, "fn", t.line, true);
+                    push_def_reach(out, raw_lines, &t.text, "fn", t.line, true, reach);
                 } else if k < n && toks[k].text == ";" && is_top_level_line(raw_lines, t.line) {
-                    push_def(out, raw_lines, &t.text, "fn", t.line, false);
+                    push_def_reach(out, raw_lines, &t.text, "fn", t.line, false, reach);
                 }
             }
         }
         i += 1;
     }
+}
+
+fn has_c_static_specifier(toks: &[Tok], fn_idx: usize) -> bool {
+    let mut j = fn_idx;
+    let limit = fn_idx.saturating_sub(10);
+    while j > limit {
+        j -= 1;
+        let t = &toks[j];
+        if t.kind == TokKind::Punct && matches!(t.text.as_str(), ";" | "{" | "}" | "#") {
+            break;
+        }
+        if t.kind == TokKind::Ident && t.text == "static" {
+            return true;
+        }
+    }
+    false
 }
 
 fn is_c_control(s: &str) -> bool {
@@ -971,7 +1004,7 @@ fn parse_shell(toks: &[Tok], raw_lines: &[&str], out: &mut ParsedFile) {
         if first.kind == TokKind::Ident && first.text == "function" {
             if let Some(t) = line_toks.get(1) {
                 if t.kind == TokKind::Ident {
-                    push_def(out, raw_lines, &t.text, "fn", line, true);
+                    push_def_reach(out, raw_lines, &t.text, "fn", line, true, Reach::Import);
                 }
             }
         } else if first.kind == TokKind::Ident
@@ -980,17 +1013,84 @@ fn parse_shell(toks: &[Tok], raw_lines: &[&str], out: &mut ParsedFile) {
             && line_toks[2].text == ")"
         {
             let has_brace = line_toks.iter().skip(3).any(|t| t.text == "{");
-            push_def(out, raw_lines, &first.text, "fn", line, has_brace);
-        } else if (first.text == "source" || first.text == ".") && line_toks.len() >= 2 {
-            let mut spec = String::new();
-            for t in &line_toks[1..] {
-                if t.text == ";" || t.text == "&&" || t.text == "||" {
-                    break;
-                }
-                spec.push_str(&t.text);
+            push_def_reach(out, raw_lines, &first.text, "fn", line, has_brace, Reach::Import);
+        }
+
+        // Scan commands on the line (split by ;, &&, ||, |) for sourced or executed scripts
+        let mut cmd_start = 0usize;
+        while cmd_start < line_toks.len() {
+            let mut cmd_end = cmd_start;
+            while cmd_end < line_toks.len()
+                && !matches!(line_toks[cmd_end].text.as_str(), ";" | "&&" | "||" | "|")
+            {
+                cmd_end += 1;
             }
-            if !spec.is_empty() {
+            let cmd = &line_toks[cmd_start..cmd_end];
+            if !cmd.is_empty() {
+                extract_shell_refs(cmd, out);
+            }
+            cmd_start = cmd_end + 1;
+        }
+    }
+}
+
+fn clean_shell_path(raw: &str) -> String {
+    let mut s = raw.trim().trim_matches('"').trim_matches('\'').to_string();
+    // Strip leading "$VAR/" or "${VAR}/" so "$DIR/helper.sh" resolves to "helper.sh"
+    while s.starts_with('$') {
+        if let Some(pos) = s.find('/') {
+            s = s[pos + 1..].to_string();
+        } else {
+            break;
+        }
+    }
+    s
+}
+
+fn collect_shell_arg(toks: &[Tok]) -> String {
+    let mut spec = String::new();
+    for t in toks {
+        if matches!(t.text.as_str(), ";" | "&&" | "||" | "|" | ">" | "<" | "&") {
+            break;
+        }
+        spec.push_str(&t.text);
+    }
+    clean_shell_path(&spec)
+}
+
+fn extract_shell_refs(cmd: &[Tok], out: &mut ParsedFile) {
+    let first = &cmd[0];
+    // 1. `source <file>` or `. <file>`
+    if (first.text == "source" || first.text == ".") && cmd.len() >= 2 {
+        let spec = collect_shell_arg(&cmd[1..]);
+        if !spec.is_empty() {
+            out.imports.push(spec);
+        }
+        return;
+    }
+    // 2. `sh <file>`, `bash <file>`, `zsh <file>` (skip leading -flags)
+    if matches!(first.text.as_str(), "sh" | "bash" | "zsh") && cmd.len() >= 2 {
+        let mut idx = 1;
+        while idx < cmd.len() && cmd[idx].text == "-" {
+            idx += 2;
+        }
+        if idx < cmd.len() {
+            let spec = collect_shell_arg(&cmd[idx..]);
+            if !spec.is_empty() && !spec.starts_with('-') {
                 out.imports.push(spec);
+            }
+        }
+        return;
+    }
+    // 3. Direct script execution by path/name: `./helper.sh`, `scripts/helper.sh`, `helper.sh`
+    let joined = collect_shell_arg(cmd);
+    for ext in [".sh", ".bash", ".zsh"] {
+        if let Some(pos) = joined.find(ext) {
+            let end = pos + ext.len();
+            let candidate = &joined[..end];
+            if !candidate.is_empty() {
+                out.imports.push(candidate.to_string());
+                return;
             }
         }
     }
@@ -1006,6 +1106,8 @@ fn parse_lua(toks: &[Tok], raw_lines: &[&str], out: &mut ParsedFile) {
         if t.kind == TokKind::Ident {
             match t.text.as_str() {
                 "function" => {
+                    let is_local = i > 0 && toks[i - 1].kind == TokKind::Ident && toks[i - 1].text == "local";
+                    let reach = if is_local { Reach::File } else { Reach::Import };
                     let mut j = i + 1;
                     let mut last_ident = None;
                     while j < n && (toks[j].kind == TokKind::Ident || toks[j].text == "." || toks[j].text == ":") {
@@ -1015,7 +1117,7 @@ fn parse_lua(toks: &[Tok], raw_lines: &[&str], out: &mut ParsedFile) {
                         j += 1;
                     }
                     if let Some(nt) = last_ident {
-                        push_def(out, raw_lines, &nt.text, "fn", nt.line, true);
+                        push_def_reach(out, raw_lines, &nt.text, "fn", nt.line, true, reach);
                     }
                 }
                 "require" => {
@@ -1027,7 +1129,9 @@ fn parse_lua(toks: &[Tok], raw_lines: &[&str], out: &mut ParsedFile) {
                 }
                 _ => {
                     if i + 2 < n && toks[i + 1].text == "=" && toks[i + 2].text == "function" {
-                        push_def(out, raw_lines, &t.text, "fn", t.line, false);
+                        let is_local = i > 0 && toks[i - 1].kind == TokKind::Ident && toks[i - 1].text == "local";
+                        let reach = if is_local { Reach::File } else { Reach::Import };
+                        push_def_reach(out, raw_lines, &t.text, "fn", t.line, false, reach);
                     }
                 }
             }

@@ -953,3 +953,224 @@ fn a_name_in_java_rust_and_python_is_reached_the_way_the_language_does() {
     assert_eq!(who("one/src/path.rs"), ["one/src/main.rs", "two/src/lib.rs"]);
     assert_eq!(who("p/prices.py"), ["p/page.py", "p/shop.py"]);
 }
+
+#[test]
+fn sight_c_cpp_static_and_header_include_rules() {
+    let tmp = TempDir::new("sight_c");
+    tmp.write("inc/math.h", "int public_add(int a, int b);\n");
+    tmp.write(
+        "src/math.c",
+        r#"#include "../inc/math.h"
+static int secret_helper(int x) { return x + 1; }
+int public_add(int a, int b) { return secret_helper(a) + b; }
+"#,
+    );
+    tmp.write(
+        "src/user_ok.c",
+        r#"#include "../inc/math.h"
+int call_ok(void) {
+  return public_add(1, 2) + secret_helper(3);
+}
+"#,
+    );
+    tmp.write(
+        "src/user_no_inc.c",
+        "int call_no_inc(void) {\n  return public_add(1, 2);\n}\n",
+    );
+
+    clear_cache(&tmp.path);
+    let imp = scan::run("impact", &json!({ "root": tmp.root_str(), "files": ["src/math.c"] }));
+    assert_eq!(imp["ok"], true, "impact: {imp}");
+    let direct = imp["direct"].as_array().unwrap();
+
+    // user_ok.c includes math.h which declares public_add -> sees public_add, NOT static secret_helper
+    let ok_hit = direct.iter().find(|x| x["file"] == "src/user_ok.c");
+    assert!(ok_hit.is_some(), "expected src/user_ok.c in direct: {imp}");
+    assert_eq!(ok_hit.unwrap()["why"], "public_add");
+
+    // user_no_inc.c does NOT include math.h -> must NOT see public_add (would fail without C/C++ rule)
+    assert!(
+        !direct.iter().any(|x| x["file"] == "src/user_no_inc.c"),
+        "src/user_no_inc.c must not see public_add without #include: {imp}"
+    );
+
+    // A file calling ONLY static secret_helper even with math.h included must NOT see src/math.c
+    tmp.write(
+        "src/static_only.c",
+        "#include \"../inc/math.h\"\nint try_static(void) {\n  return secret_helper(9);\n}\n",
+    );
+    let imp2 = scan::run("impact", &json!({ "root": tmp.root_str(), "files": ["src/math.c"] }));
+    let direct2 = imp2["direct"].as_array().unwrap();
+    assert!(
+        !direct2.iter().any(|x| x["file"] == "src/static_only.c"),
+        "static function must not be visible outside its own file: {imp2}"
+    );
+}
+
+#[test]
+fn sight_go_same_package_and_imported_exported_rules() {
+    let tmp = TempDir::new("sight_go");
+    tmp.write(
+        "pkg/util/util.go",
+        r#"package util
+func ExportedCalc(x int) int { return x * 2 }
+func internalHelper(x int) int { return x + 1 }
+"#,
+    );
+    // Same package folder sees unexported internalHelper
+    tmp.write(
+        "pkg/util/peer.go",
+        "package util\nfunc UsePeer(x int) int { return internalHelper(x) }\n",
+    );
+    // Different folder WITH import sees ExportedCalc
+    tmp.write(
+        "cmd/app/main.go",
+        "package main\nimport \"myproj/pkg/util\"\nfunc Run() int { return util.ExportedCalc(5) }\n",
+    );
+    // Different folder WITH import calling ONLY lowercase internalHelper must NOT see util.go
+    tmp.write(
+        "cmd/bad_unexported/bad.go",
+        "package bad\nimport \"myproj/pkg/util\"\nfunc Bad() int { return internalHelper(5) }\n",
+    );
+    // Different folder WITHOUT import calling ExportedCalc must NOT see util.go
+    tmp.write(
+        "cmd/no_import/noimp.go",
+        "package noimp\nfunc NoImp() int { return ExportedCalc(5) }\n",
+    );
+
+    clear_cache(&tmp.path);
+    let imp = scan::run("impact", &json!({ "root": tmp.root_str(), "files": ["pkg/util/util.go"] }));
+    assert_eq!(imp["ok"], true, "impact: {imp}");
+    let direct = imp["direct"].as_array().unwrap();
+
+    assert!(direct.iter().any(|x| x["file"] == "pkg/util/peer.go"), "same-package peer must see unexported: {imp}");
+    assert!(direct.iter().any(|x| x["file"] == "cmd/app/main.go"), "imported package must see ExportedCalc: {imp}");
+    assert!(
+        !direct.iter().any(|x| x["file"] == "cmd/no_import/noimp.go"),
+        "unimported Go file must not see ExportedCalc: {imp}"
+    );
+    // Uses of unexported internalHelper from another package must not resolve to util.go
+    let ar = scan::run(
+        "around",
+        &json!({ "root": tmp.root_str(), "places": [{ "path": "cmd/bad_unexported/bad.go", "line": 3 }], "budget": 4000 }),
+    );
+    let items = ar["items"].as_array().unwrap();
+    assert!(
+        !items.iter().any(|it| it["role"] == "callee" && it["name"] == "internalHelper"),
+        "other package must not see unexported Go func even when imported: {ar}"
+    );
+}
+
+#[test]
+fn sight_lua_local_and_require_rules() {
+    let tmp = TempDir::new("sight_lua");
+    tmp.write(
+        "lib/calc.lua",
+        r#"local function private_step(x) return x + 1 end
+function public_compute(x) return private_step(x) * 2 end
+"#,
+    );
+    tmp.write(
+        "app/ok.lua",
+        r#"local calc = require("lib.calc")
+function run_ok() return public_compute(4) end
+"#,
+    );
+    tmp.write(
+        "app/no_req.lua",
+        "function run_no_req() return public_compute(4) end\n",
+    );
+    tmp.write(
+        "app/try_local.lua",
+        "function run_local() return private_step(4) end\n",
+    );
+
+    clear_cache(&tmp.path);
+    let imp = scan::run("impact", &json!({ "root": tmp.root_str(), "files": ["lib/calc.lua"] }));
+    assert_eq!(imp["ok"], true, "impact: {imp}");
+    let direct = imp["direct"].as_array().unwrap();
+
+    assert!(direct.iter().any(|x| x["file"] == "app/ok.lua"), "require'd Lua file must be in impact: {imp}");
+    assert!(
+        !direct.iter().any(|x| x["file"] == "app/no_req.lua"),
+        "un-required Lua file must not see public_compute: {imp}"
+    );
+    assert!(
+        !direct.iter().any(|x| x["file"] == "app/try_local.lua"),
+        "Lua local function must not be visible outside its own file: {imp}"
+    );
+}
+
+#[test]
+fn sight_ruby_require_and_named_class_rules() {
+    let tmp = TempDir::new("sight_ruby");
+    tmp.write(
+        "lib/formatter.rb",
+        r#"class TextFormatter
+  def format_text(s)
+    s.upcase
+  end
+end
+def loose_ruby_helper(x)
+  x
+end
+"#,
+    );
+    tmp.write(
+        "app/via_req.rb",
+        "require_relative \"../lib/formatter\"\ndef run_req; loose_ruby_helper(1); end\n",
+    );
+    tmp.write(
+        "app/via_class.rb",
+        "def run_cls; TextFormatter.new.format_text(\"hi\"); end\n",
+    );
+    tmp.write(
+        "app/unlinked.rb",
+        "def run_unlinked; loose_ruby_helper(2); end\n",
+    );
+
+    clear_cache(&tmp.path);
+    let imp = scan::run("impact", &json!({ "root": tmp.root_str(), "files": ["lib/formatter.rb"] }));
+    assert_eq!(imp["ok"], true, "impact: {imp}");
+    let direct = imp["direct"].as_array().unwrap();
+
+    assert!(direct.iter().any(|x| x["file"] == "app/via_req.rb"), "require_relative must see formatter.rb: {imp}");
+    assert!(direct.iter().any(|x| x["file"] == "app/via_class.rb"), "naming class TextFormatter must see formatter.rb: {imp}");
+    assert!(
+        !direct.iter().any(|x| x["file"] == "app/unlinked.rb"),
+        "unrequired Ruby file not naming class/module must not see loose_ruby_helper: {imp}"
+    );
+}
+
+#[test]
+fn sight_shell_source_and_run_by_name_rules() {
+    let tmp = TempDir::new("sight_sh");
+    tmp.write(
+        "scripts/lib_env.sh",
+        "#!/bin/bash\nfunction setup_env_vars() { echo ok; }\n",
+    );
+    tmp.write(
+        "scripts/sourced.sh",
+        "#!/bin/bash\nsource ./lib_env.sh\nsetup_env_vars\n",
+    );
+    tmp.write(
+        "scripts/invoked.sh",
+        "#!/bin/bash\nbash ./lib_env.sh\n",
+    );
+    tmp.write(
+        "scripts/unrelated.sh",
+        "#!/bin/bash\nsetup_env_vars\n",
+    );
+
+    clear_cache(&tmp.path);
+    let imp = scan::run("impact", &json!({ "root": tmp.root_str(), "files": ["scripts/lib_env.sh"] }));
+    assert_eq!(imp["ok"], true, "impact: {imp}");
+    let direct = imp["direct"].as_array().unwrap();
+
+    assert!(direct.iter().any(|x| x["file"] == "scripts/sourced.sh"), "sourced shell script must be in impact: {imp}");
+    assert!(direct.iter().any(|x| x["file"] == "scripts/invoked.sh"), "invoked shell script must be in impact: {imp}");
+    assert!(
+        !direct.iter().any(|x| x["file"] == "scripts/unrelated.sh"),
+        "unrelated shell script must not see setup_env_vars without sourcing or running by name: {imp}"
+    );
+}
