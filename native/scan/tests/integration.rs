@@ -613,3 +613,77 @@ fn ranking_without_noise_rarity_locality_and_test_demotion() {
     let test_files = m_test["files"].as_array().unwrap();
     assert_eq!(test_files[0]["path"], "tests/billing.test.js");
 }
+
+#[test]
+fn js_template_interpolations_are_uses_and_shell_heredocs_stay_text() {
+    let tmp = TempDir::new("tpl_heredoc");
+
+    tmp.write(
+        "src/fmt.js",
+        "export function formatUser(x) { return x; }\nexport function deepHelper(y) { return y; }\n",
+    );
+    tmp.write(
+        "src/view.ts",
+        r#"import { formatUser, deepHelper } from "./fmt.js";
+export function renderBanner(userName: string) {
+  return `function ghostTplDef() {} hello ${formatUser({ id: `inner ${deepHelper(userName)}` })} tail ghostTplText`;
+}
+"#,
+    );
+    tmp.write(
+        "scripts/run.sh",
+        r#"#!/bin/bash
+cat <<'EOF'
+function ghost_heredoc_fn() {
+  echo ghost_heredoc_ident
+}
+EOF
+cat <<-INDENT
+	function ghost_indented_heredoc() {
+	  echo ghost_indented_ident
+	}
+	INDENT
+function real_after_heredoc() {
+  echo ok
+}
+"#,
+    );
+
+    clear_cache(&tmp.path);
+
+    // JS/TS template interpolation names ARE counted as uses
+    let u1 = scan::run("uses", &json!({ "root": tmp.root_str(), "name": "formatUser" }));
+    assert_eq!(u1["ok"], true);
+    assert!(
+        u1["uses"].as_array().unwrap().iter().any(|x| x["file"] == "src/view.ts"),
+        "expected formatUser inside template ${{...}} to be a use: {u1}"
+    );
+    let u2 = scan::run("uses", &json!({ "root": tmp.root_str(), "name": "deepHelper" }));
+    assert!(
+        u2["uses"].as_array().unwrap().iter().any(|x| x["file"] == "src/view.ts"),
+        "expected nested template deepHelper to be a use: {u2}"
+    );
+
+    // Text outside ${...} in JS/TS template is NOT a def or use
+    for ghost in ["ghostTplDef", "ghostTplText"] {
+        let ug = scan::run("uses", &json!({ "root": tmp.root_str(), "name": ghost }));
+        assert_eq!(ug["definitions"].as_array().unwrap().len(), 0, "leaked def: {ghost}");
+        assert_eq!(ug["uses"].as_array().unwrap().len(), 0, "leaked use: {ghost}");
+    }
+
+    // Shell heredoc content is NEVER a def or use
+    for ghost in [
+        "ghost_heredoc_fn",
+        "ghost_heredoc_ident",
+        "ghost_indented_heredoc",
+        "ghost_indented_ident",
+    ] {
+        let ug = scan::run("uses", &json!({ "root": tmp.root_str(), "name": ghost }));
+        assert_eq!(ug["definitions"].as_array().unwrap().len(), 0, "heredoc leaked def: {ghost}");
+        assert_eq!(ug["uses"].as_array().unwrap().len(), 0, "heredoc leaked use: {ghost}");
+    }
+
+    // Function after shell heredoc IS parsed normally
+    let real = scan::run("uses", &json!({ "root": tmp.root_str(), "name": "real_after_heredoc" }));
+    assert_eq!(real["definitions"].as_array().unwrap().len(), 1);
+}

@@ -29,6 +29,8 @@ pub fn lex(src: &str, lang: Lang) -> Vec<Tok> {
     let mut line: u32 = 1;
     let mut out = Vec::with_capacity(len / 6);
     let mut line_start = true;
+    let mut tpl_brace_depths: Vec<usize> = Vec::new();
+    let mut pending_heredoc: Option<(String, bool)> = None;
 
     while i < len {
         let b = bytes[i];
@@ -43,6 +45,9 @@ pub fn lex(src: &str, lang: Lang) -> Vec<Tok> {
             line += 1;
             i += 1;
             line_start = true;
+            if let Some((delim, strip_tabs)) = pending_heredoc.take() {
+                i = skip_shell_heredoc(bytes, i, &delim, strip_tabs, &mut line);
+            }
             continue;
         }
         if b == b'\r' {
@@ -234,11 +239,10 @@ pub fn lex(src: &str, lang: Lang) -> Vec<Tok> {
             continue;
         }
 
-        // Backtick strings in JS/TS/Go
-        if b == b'`' && matches!(lang, Lang::JavaScript | Lang::TypeScript | Lang::Go) {
+        // Go raw backtick strings
+        if b == b'`' && lang == Lang::Go {
             let start_line = line;
-            let escape = !matches!(lang, Lang::Go);
-            let (s, next_i) = read_backtick(bytes, i + 1, escape, &mut line);
+            let (s, next_i) = read_backtick(bytes, i + 1, false, &mut line);
             out.push(Tok {
                 kind: TokKind::Str,
                 text: s,
@@ -247,6 +251,67 @@ pub fn lex(src: &str, lang: Lang) -> Vec<Tok> {
             i = next_i;
             line_start = false;
             continue;
+        }
+
+        // JS/TS template strings: text outside ${...} stays Str, expressions inside ${...} lex as code
+        if b == b'`' && matches!(lang, Lang::JavaScript | Lang::TypeScript) {
+            let start_line = line;
+            let (s, next_i, opened_expr) = read_js_template_segment(bytes, i + 1, &mut line);
+            out.push(Tok {
+                kind: TokKind::Str,
+                text: s,
+                line: start_line,
+            });
+            if opened_expr {
+                tpl_brace_depths.push(0);
+            }
+            i = next_i;
+            line_start = false;
+            continue;
+        }
+
+        // Track nested braces inside JS/TS template ${...} interpolations
+        if !tpl_brace_depths.is_empty() && matches!(lang, Lang::JavaScript | Lang::TypeScript) {
+            if b == b'{' {
+                if let Some(d) = tpl_brace_depths.last_mut() {
+                    *d += 1;
+                }
+            } else if b == b'}' {
+                if let Some(d) = tpl_brace_depths.last_mut() {
+                    if *d == 0 {
+                        tpl_brace_depths.pop();
+                        let start_line = line;
+                        let (s, next_i, opened_expr) = read_js_template_segment(bytes, i + 1, &mut line);
+                        out.push(Tok {
+                            kind: TokKind::Str,
+                            text: s,
+                            line: start_line,
+                        });
+                        if opened_expr {
+                            tpl_brace_depths.push(0);
+                        }
+                        i = next_i;
+                        line_start = false;
+                        continue;
+                    } else {
+                        *d -= 1;
+                    }
+                }
+            }
+        }
+
+        // Shell heredocs: <<EOF, <<'EOF', <<"EOF", <<-EOF (not <<< here-string)
+        if lang == Lang::Shell && b == b'<' && i + 1 < len && bytes[i + 1] == b'<' {
+            if i + 2 < len && bytes[i + 2] == b'<' {
+                // Here-string <<<: emit punct and continue
+            } else if pending_heredoc.is_none() {
+                if let Some((delim, strip_tabs, next_i)) = parse_shell_heredoc_header(bytes, i + 2) {
+                    pending_heredoc = Some((delim, strip_tabs));
+                    i = next_i;
+                    line_start = false;
+                    continue;
+                }
+            }
         }
 
         // Standard quoted strings: "..." or '...'
@@ -746,4 +811,127 @@ fn try_js_regex(bytes: &[u8], mut i: usize) -> Option<usize> {
         i += 1;
     }
     None
+}
+
+/// Reads one segment of a JS/TS template string up to an unescaped closing backtick or `${`.
+/// Returns `(segment_text, next_byte_index, opened_interpolation)`.
+fn read_js_template_segment(bytes: &[u8], mut i: usize, line: &mut u32) -> (String, usize, bool) {
+    let start = i;
+    let len = bytes.len();
+    while i < len {
+        let b = bytes[i];
+        if b == b'\n' {
+            *line += 1;
+            i += 1;
+            continue;
+        }
+        if b == b'\\' && i + 1 < len {
+            if bytes[i + 1] == b'\n' {
+                *line += 1;
+            }
+            i += 2;
+            continue;
+        }
+        if b == b'$' && i + 1 < len && bytes[i + 1] == b'{' {
+            let s = String::from_utf8_lossy(&bytes[start..i]).into_owned();
+            return (s, i + 2, true);
+        }
+        if b == b'`' {
+            let s = String::from_utf8_lossy(&bytes[start..i]).into_owned();
+            return (s, i + 1, false);
+        }
+        i += 1;
+    }
+    (String::from_utf8_lossy(&bytes[start..len]).into_owned(), len, false)
+}
+
+/// Parses the delimiter after `<<` in a shell script (e.g. `<<EOF`, `<<'EOF'`, `<<"EOF"`, `<<-EOF`).
+fn parse_shell_heredoc_header(bytes: &[u8], mut i: usize) -> Option<(String, bool, usize)> {
+    let len = bytes.len();
+    let strip_tabs = if i < len && bytes[i] == b'-' {
+        i += 1;
+        true
+    } else {
+        false
+    };
+    while i < len && (bytes[i] == b' ' || bytes[i] == b'\t') {
+        i += 1;
+    }
+    if i >= len || bytes[i] == b'\n' || bytes[i] == b'\r' {
+        return None;
+    }
+    let quote = if bytes[i] == b'\'' || bytes[i] == b'"' {
+        let q = bytes[i];
+        i += 1;
+        Some(q)
+    } else {
+        None
+    };
+    let mut delim = String::new();
+    while i < len {
+        let b = bytes[i];
+        if let Some(q) = quote {
+            if b == q {
+                i += 1;
+                break;
+            }
+            if b == b'\n' || b == b'\r' {
+                return None;
+            }
+            delim.push(b as char);
+            i += 1;
+        } else {
+            if b == b'\\' && i + 1 < len && bytes[i + 1] != b'\n' {
+                delim.push(bytes[i + 1] as char);
+                i += 2;
+                continue;
+            }
+            if b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.') {
+                delim.push(b as char);
+                i += 1;
+            } else {
+                break;
+            }
+        }
+    }
+    if delim.is_empty() {
+        None
+    } else {
+        Some((delim, strip_tabs, i))
+    }
+}
+
+/// Skips shell heredoc body lines until a line matching `delim` is consumed.
+fn skip_shell_heredoc(
+    bytes: &[u8],
+    mut i: usize,
+    delim: &str,
+    strip_tabs: bool,
+    line: &mut u32,
+) -> usize {
+    let len = bytes.len();
+    let delim_bytes = delim.as_bytes();
+    while i < len {
+        let line_start = i;
+        while i < len && bytes[i] != b'\n' {
+            i += 1;
+        }
+        let mut slice = &bytes[line_start..i];
+        if let Some(&b'\r') = slice.last() {
+            slice = &slice[..slice.len() - 1];
+        }
+        if strip_tabs {
+            while let Some(&b'\t') = slice.first() {
+                slice = &slice[1..];
+            }
+        }
+        if i < len && bytes[i] == b'\n' {
+            *line += 1;
+            i += 1;
+        }
+        if slice == delim_bytes {
+            return i;
+        }
+    }
+    len
 }
