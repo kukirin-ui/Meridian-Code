@@ -10,6 +10,10 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 CODE=${MF_CODE_REPO:-kukirin-ui/Meridian-Code}; CODE_BRANCH=${MF_CODE_BRANCH:-integration-audited}
 REL=${MF_RELEASE_REPO:-kukirin-ui/meridian-releases}; SITE=${MF_SITE_REPO:-kukirin-ui/meridian-site}
 for c in git gh python3 node; do command -v "$c" >/dev/null 2>&1 || { echo "public-update: $c is missing." >&2; exit 1; }; done
+# the counts read the pages with the checks' own tools (acorn ..). The fresh copy below has none, so it uses this folder's
+export MERIDIAN_NODE_MODULES=${MERIDIAN_NODE_MODULES:-$ROOT/tools/node_modules}
+[ -d "$MERIDIAN_NODE_MODULES/acorn" ] || { command -v npm >/dev/null 2>&1 && npm ci --silent --no-audit --no-fund --prefix "$ROOT/tools" </dev/null >/dev/null 2>&1; }
+[ -d "$MERIDIAN_NODE_MODULES/acorn" ] || { echo "public-update: the page tools are missing. Run: npm ci --prefix tools" >&2; exit 1; }
 TAG=${1:-$(gh api "repos/$REL/releases/latest" --jq .tag_name)}
 [ -n "$TAG" ] || { echo "public-update: no release was found in $REL." >&2; exit 1; }
 T=$(mktemp -d) || exit 1

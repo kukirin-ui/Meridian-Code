@@ -147,7 +147,7 @@ public final class ParallelPhone {
         if (!confirm.ask("termux.open", "Open in Termux?", cmd)) return "{\"ok\":false,\"error\":\"cancelled\"}";
         return termux.openInTermux(cmd);
     }
-    /* The Auto feed without Core (docs/audit/APPS-REVIEW.md, "Parallel without Core"): the owner just tapped Start, and
+    /* The Auto feed without Core (docs/history/reviews/APPS-REVIEW.md, "Parallel without Core"): the owner just tapped Start, and
        this asks natively whether its fixed Sandbox job shapes may run without a tap, for at most 10 hours or until it
        stops. A page can call it, but only the owner's Allow makes a grant; nothing the page passes can make one. */
     @JavascriptInterface public String beginRun() {

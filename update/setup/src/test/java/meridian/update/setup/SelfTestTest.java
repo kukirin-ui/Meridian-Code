@@ -169,7 +169,7 @@ public class SelfTestTest {
         assertFalse(SelfTest.interrupted(new ArrayList<>()));
     }
 
-    /* GROK-TASKS-8 finding 3 (docs/audit/SELFTEST-SECURITY.md): evidence went into the report raw. It is masked now. */
+    /* GROK-TASKS-8 finding 3 (docs/history/reviews/SELFTEST-SECURITY.md): evidence went into the report raw. It is masked now. */
     @Test public void evidenceIsMaskedBeforeItReachesTheReport() {
         final String secret = "sk-live-abc123secretkey456xyz";
         Phone p = new Phone() {

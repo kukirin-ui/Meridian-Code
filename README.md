@@ -191,7 +191,7 @@ If you are reading the code for the first time, these five stations show how Mer
 Meridian is organized into 164 stations (each a folder with `station.json`, `CONTEXT.md`, `RULES.md`, and tests):
 `kernel/`, `library/`, `fixer/`, `agent/`, `core/`, `engine/`, `ports/`, `bus/`, `phone/`, `hardware/`, `front/`, `fetch/`, `cloud/`, `peer/`, `care/`, `voice/`, `lang/`, `lab/`, `media/`, `update/`, `native/`, `third/`, `tools/`, `docs/`, `reports/`.
 
-Generated station list: [docs/INVENTORY.md](docs/INVENTORY.md). Ownership rules: [docs/OWNERSHIP.md](docs/OWNERSHIP.md) and [RULES.md](RULES.md). Known weaknesses and open findings: [docs/audit/PUBLIC-READY.md](docs/audit/PUBLIC-READY.md).
+Generated station list: [docs/INVENTORY.md](docs/INVENTORY.md). Ownership rules: [docs/OWNERSHIP.md](docs/OWNERSHIP.md) and [RULES.md](RULES.md). Known weaknesses and open findings: [docs/history/reviews/PUBLIC-READY.md](docs/history/reviews/PUBLIC-READY.md).
 
 </details>
 
@@ -211,7 +211,7 @@ Generated station list: [docs/INVENTORY.md](docs/INVENTORY.md). Ownership rules:
 **Where the project stands (history & state for developers and agents):**
 - Tagged release history: [CHANGELOG.md](CHANGELOG.md)
 - Repository status snapshot: [docs/REPOSITORY_STATUS.md](docs/REPOSITORY_STATUS.md)
-- Latest audit run and open findings: [docs/audit/PUBLIC-READY.md](docs/audit/PUBLIC-READY.md)
+- Latest audit run and open findings: [docs/history/reviews/PUBLIC-READY.md](docs/history/reviews/PUBLIC-READY.md)
 - Full 164-station inventory & capability map: [docs/INVENTORY.md](docs/INVENTORY.md), [CAPABILITIES.md](CAPABILITIES.md), [COMMANDS.md](COMMANDS.md)
 
 ---

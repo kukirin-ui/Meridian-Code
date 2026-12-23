@@ -14,7 +14,7 @@ A station gets:
     TASK.md        the open work, while the station is not built
     run            start it (exit 3 = not built yet)
     check          start | ready | alive: three separate answers (exit 3 = not built yet)
-    conf/ data/ log/
+    conf/ data/ log/ come when a station has something to put there; an empty folder is not kept
 
 An area gets AGENTS.md (how to work in it), RULES.md (what holds for all its stations) and ROADMAP.md (where it goes).
 """
@@ -84,9 +84,6 @@ def task_md(area, sid, m):
 
 def station_files(area, sid, m, d):
     made = []
-    for sub in ("conf", "data", "log"):
-        os.makedirs(os.path.join(d, sub), exist_ok=True)
-        if write_new(os.path.join(d, sub, ".keep"), ""): pass
     if write_new(os.path.join(d, "CONTEXT.md"), "# %s\n\n%s\n\n- Kind: %s · state: %s · after: %s\n" % (m.get("name", sid), m.get("purpose", ""), m.get("kind"), m.get("state"), ", ".join(m.get("after", [])) or "-")): made.append("CONTEXT.md")
     if write_new(os.path.join(d, "RULES.md"), rules_md(area, sid, m, d)): made.append("RULES.md")
     if m.get("state") != "built" and write_new(os.path.join(d, "TASK.md"), task_md(area, sid, m)): made.append("TASK.md")

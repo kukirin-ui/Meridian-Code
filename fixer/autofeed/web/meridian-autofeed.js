@@ -795,7 +795,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   /* Parallel without Core runs the Sandbox through its own Termux bridge, which asks before every job. When the owner
      starts the feed, Parallel's native layer asks once whether its fixed Sandbox job shapes may run without a tap (at most
      10 hours); stopping ends that grant. With Core, Core's own job path runs them and nothing is asked here.
-     (front/shell NativeConfirm.beginRun; docs/audit/APPS-REVIEW.md) */
+     (front/shell NativeConfirm.beginRun; docs/history/reviews/APPS-REVIEW.md) */
   function nativeRun(on) {
     try {
       var P = W.MeridianPhone, core = W.MeridianWork && typeof MeridianWork.available === "function" && String(MeridianWork.available()) === "1";

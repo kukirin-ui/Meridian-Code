@@ -147,26 +147,70 @@
     return out.join("\n\n");
   }
   /* ---------------------------------------------------------------- the answers */
-  /* arithmetic by its own small grammar: nothing in it is run as code */
-  var CONST = { pi: Math.PI, e: Math.E };
-  var FN = { sqrt: Math.sqrt, abs: Math.abs, round: Math.round, floor: Math.floor, ceil: Math.ceil, min: Math.min, max: Math.max, ln: Math.log, log10: function (x) { return Math.log(x) / Math.LN10; }, sin: Math.sin, cos: Math.cos, tan: Math.tan };
+  /* arithmetic by its own small grammar: nothing in it is run as code. Numbers are fractions of whole numbers of any length, so
+     + - * / % and whole powers are exact (a model's own sums fail as the numbers grow: AI-rithmetic, arXiv 2602.10416); a
+     root, a logarithm or an angle is worked out to 15 digits, and then the answer says about */
+  var CONST = { pi: Math.PI, e: Math.E }, B0 = BigInt(0), B1 = BigInt(1), B2 = BigInt(2), B5 = BigInt(5), B10 = BigInt(10), LONG = 4000;
+  function big(x) { return x < B0 ? -x : x; }
+  function frac(n, d) { if (d < B0) { n = -n; d = -d; } var a = big(n), b = d, t; while (b) { t = a % b; a = b; b = t; } a = a || B1; n /= a; d /= a; if (big(n).toString().length + d.toString().length > LONG) throw new Error("the number is too long"); return { n: n, d: d }; }
+  function near(x) { if (!isFinite(x)) throw new Error("it has no finite result"); var v = read(Number(x.toPrecision(15)).toString()); v.about = true; return v; }
+  function read(t) {   /* "12.5e-3" as a fraction */
+    var m = /^(-?)(\d*)\.?(\d*)(?:e([+-]?\d+))?$/i.exec(t), e = Number(m[4] || 0) - m[3].length; if (Math.abs(e) > LONG) throw new Error("the number is too long");
+    var n = BigInt(m[2] + m[3] || "0"), p = B10 ** BigInt(Math.abs(e)); if (m[1]) n = -n; return e < 0 ? frac(n, p) : frac(n * p, B1);
+  }
+  function real(v) { var k = Math.max(0, big(v.n).toString().length - 300, v.d.toString().length - 300), p = B10 ** BigInt(k); return Number(v.n / p) / Number(v.d / p) || (v.n === B0 ? 0 : Number(v.n * (B10 ** BigInt(30)) / v.d) / 1e30); }
+  function floor(v) { var q = v.n / v.d; return v.n < B0 && q * v.d !== v.n ? q - B1 : q; }
+  /* as a decimal: whole when it ends, else 20 digits and about */
+  function show(v) {
+    var d = v.d, k = 0, s = v.n < B0 ? "-" : "", n = big(v.n); if (d === B1) return s + n;
+    var two = 0, five = 0; while (d % B2 === B0) { d /= B2; two++; } while (d % B5 === B0) { d /= B5; five++; }
+    k = Math.max(two, five); var ends = d === B1 && k <= 60;
+    if (!ends) { var lead = n.toString().length - v.d.toString().length; k = Math.max(0, 20 - Math.max(lead, 0) + Math.max(0, -lead)); v.about = true; }
+    var p = B10 ** BigInt(k), q = ends ? n * p / v.d : (n * p * B2 + v.d) / (v.d * B2), t = q.toString().padStart(k + 1, "0");
+    t = k ? t.slice(0, -k) + "." + t.slice(-k) : t; return s + (k ? t.replace(/\.?0+$/, "") : t);
+  }
+  var FN = {
+    sqrt: function (a) { var r = near(Math.sqrt(real(a))), q = frac(r.n * r.n, r.d * r.d); return q.n === a.n && q.d === a.d ? { n: r.n, d: r.d, about: a.about } : r; },
+    abs: function (a) { return { n: big(a.n), d: a.d, about: a.about }; }, floor: function (a) { return frac(floor(a), B1); }, ceil: function (a) { return frac(-floor({ n: -a.n, d: a.d }), B1); },
+    round: function (a) { var f = floor({ n: big(a.n) * B2 + a.d, d: a.d * B2 }); return frac(a.n < B0 ? -f : f, B1); },   /* a half goes away from nothing, as people round */
+    min: function () { return [].slice.call(arguments).reduce(function (x, y) { return y.n * x.d < x.n * y.d ? y : x; }); }, max: function () { return [].slice.call(arguments).reduce(function (x, y) { return y.n * x.d > x.n * y.d ? y : x; }); }
+  };
+  [["ln", Math.log], ["log10", function (x) { return Math.log10 ? Math.log10(x) : Math.log(x) / Math.LN10; }], ["sin", Math.sin], ["cos", Math.cos], ["tan", Math.tan]].forEach(function (f) { FN[f[0]] = function (a) { return near(f[1](real(a))); }; });
   function calculate(text) {
     var s = String(text).toLowerCase().replace(/×/g, "*").replace(/÷/g, "/").replace(/\*\*/g, "^").replace(/(\d)[ _](?=\d{3}\b)/g, "$1"), at = 0, deep = 0;
+    function mark(v, a, b) { if (a.about || b && b.about) v.about = true; return v; }
+    function add(a, b) { return mark(frac(a.n * b.d + b.n * a.d, a.d * b.d), a, b); }
+    function neg(a) { return { n: -a.n, d: a.d, about: a.about }; }
     function skip() { while (/\s/.test(s.charAt(at))) at++; }
     function eat(c) { skip(); if (s.charAt(at) !== c) return false; at++; return true; }
-    function sum() { var v = product(); for (;;) { if (eat("+")) v += product(); else if (eat("-")) v -= product(); else return v; } }
-    function product() { var v = sign(); for (;;) { if (eat("*")) v *= sign(); else if (eat("/")) { var d = sign(); if (d === 0) throw new Error("a division by zero"); v /= d; } else if (eat("%")) v %= sign(); else return v; } }
-    function sign() { if (eat("-")) return -sign(); if (eat("+")) return sign(); return power(); }
-    function power() { var v = atom(); return eat("^") ? Math.pow(v, sign()) : v; }   /* -2^2 is -4, 2^3^2 is 2^9 */
+    function sum() { var v = product(); for (;;) { if (eat("+")) v = add(v, product()); else if (eat("-")) v = add(v, neg(product())); else return v; } }
+    function product() {
+      var v = sign(), b, q;
+      for (;;) {
+        if (eat("*")) { b = sign(); v = mark(frac(v.n * b.n, v.d * b.d), v, b); }
+        else if (eat("/")) { b = sign(); if (b.n === B0) throw new Error("a division by zero"); v = mark(frac(v.n * b.d, v.d * b.n), v, b); }
+        else if (eat("%")) { b = sign(); if (b.n === B0) throw new Error("a division by zero"); q = (v.n * b.d) / (v.d * b.n); v = mark(add(v, neg(frac(b.n * q, b.d))), v, b); }
+        else return v;
+      }
+    }
+    function sign() { if (eat("-")) return neg(sign()); if (eat("+")) return sign(); return power(); }
+    function power() {
+      var v = atom(), b, k; if (!eat("^")) return v;
+      b = sign();   /* -2^2 is -4, 2^3^2 is 2^9 */
+      if (b.d !== B1) return near(Math.pow(real(v), real(b)));
+      if (big(b.n) * BigInt(big(v.n).toString().length + v.d.toString().length) > BigInt(4 * LONG)) throw new Error("the number is too long");
+      if (v.n === B0 && b.n < B0) throw new Error("a division by zero");
+      k = big(b.n); return mark(b.n < B0 ? frac(v.d ** k, v.n ** k) : frac(v.n ** k, v.d ** k), v, b);
+    }
     function atom() {
       if (++deep > 200) throw new Error("it is nested too deep");
       skip();
       try {
         if (eat("(")) { var v = sum(); if (!eat(")")) throw new Error("a bracket is not closed"); return v; }
-        var n = /^(\d+(\.\d+)?|\.\d+)(e[+-]?\d+)?/.exec(s.slice(at)); if (n) { at += n[0].length; return Number(n[0]); }
+        var n = /^(\d+(\.\d+)?|\.\d+)(e[+-]?\d+)?/.exec(s.slice(at)); if (n) { at += n[0].length; return read(n[0]); }
         var w = /^[a-z][a-z0-9]*/.exec(s.slice(at)); if (!w) throw new Error(at < s.length ? "\"" + s.charAt(at) + "\" is not part of arithmetic" : "it ends too early");
         at += w[0].length;
-        if (Object.prototype.hasOwnProperty.call(CONST, w[0])) return CONST[w[0]];
+        if (Object.prototype.hasOwnProperty.call(CONST, w[0])) return near(CONST[w[0]]);
         if (!Object.prototype.hasOwnProperty.call(FN, w[0]) || !eat("(")) throw new Error("\"" + w[0] + "\" is not known here");
         var a = [sum()]; while (eat(",")) a.push(sum());
         if (!eat(")")) throw new Error("a bracket is not closed");
@@ -175,8 +219,9 @@
     }
     var v = sum(); skip();
     if (at < s.length) throw new Error("\"" + s.slice(at, at + 12) + "\" is not part of arithmetic");
-    if (!isFinite(v)) throw new Error("it has no finite result");
-    return Number(v.toPrecision(15));
+    var t = v.about ? show(frac(v.n, v.d)) : show(v);   /* show says about itself when the decimals do not end */
+    if (v.about && /\.\d{16,}$/.test(t)) t = String(Number(Number(t).toPrecision(15)));
+    return { text: t, exact: !v.about, value: Number(t) };
   }
   function kind(call) { var c = call && (call.function || call); return c && validateCall(call).ok ? ACTIONS.indexOf(c.name) >= 0 ? "action" : "answer" : ""; }
   /* a call in a few words: "Look up: llama.cpp news" */
@@ -344,7 +389,7 @@
         return ask("phone", "do", { do: a.action, app: a.app || "", text: a.text || "" }, 60).then(function (r) { return r.verdict === "done" || r.verdict === "sent" ? phone(r.out && r.out.text || "Done.", a.action) : no("Not done: " + (r.out && r.out.text || r.why)); });
       },
       system_health: function () { return ask("assurance", "health", {}, 12).then(function (r) { return r.out && r.out.text ? phone(r.out.text, r.verdict) : no("Meridian's health could not be read: " + r.why); }); },
-      calculate: function (a) { try { var v = calculate(a.expression); return Promise.resolve(phone(a.expression.trim() + " = " + v, String(v))); } catch (e) { return Promise.resolve(no("It cannot be worked out: " + e.message + ".")); } }
+      calculate: function (a) { try { var v = calculate(a.expression); return Promise.resolve(phone(a.expression.trim() + (v.exact ? " = " : " is about ") + v.text, (v.exact ? "" : "about ") + v.text)); } catch (e) { return Promise.resolve(no("It cannot be worked out: " + e.message + ".")); } }
     };
     function run(call) {
       var c = call && (call.function || call), v = validateCall(call);

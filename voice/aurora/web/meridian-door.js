@@ -300,7 +300,7 @@
 
   /* ---- 1 and 2: what needs no guessing. Only small talk and plain questions stay Chat's without meaning being asked:
      people on a phone name the thing ("python thing that…", "one page site…") as often as they use a verb, so a verb list
-     is a hint (wantsWork), never a gate (docs/audit/ROUTER-REVIEW.md 1). */
+     is a hint (wantsWork), never a gate (docs/history/reviews/ROUTER-REVIEW.md 1). */
   /* a word's edges are any letter's, not only ASCII's, so "što piše" and "želim" count (ROUTER-REVIEW 13) */
   var WORK = /(?<![\p{L}\p{N}_])(make|create|build|write|code|program|generate|fix|repair|refactor|test|debug|change|add|draw|render|paint|design|animate|summari[sz]e|sum up|tl;?dr|read|fetch|scrape|extract|convert|port|need|want|set up|setup|sort|zip|install|run|compile|automate|napravi|napiši|napisi|izradi|kreiraj|isprogramiraj|programiraj|popravi|testiraj|nacrtaj|animiraj|dodaj|promijeni|složi|slozi|instaliraj|pokreni|sažmi|sazmi|pročitaj|procitaj|izvuci|prevedi|treba mi|trebam|hoću|hocu|želim|zelim)(?![\p{L}\p{N}_])/iu;
   var SMALL = /^(hi|hello|hey|yo|thanks( a lot| so much| again)?|thank you( so much| very much)?|thx|ty|ok|okay|ok cool|okay cool|got it|sounds good|no problem|np|lol|haha+|hehe+|cool|nice|great|bye|good (morning|night|evening|afternoon)|how are you|bok|hej|hvala|hvala ti|pozdrav|dobro jutro|dobar dan|dobra večer|laku noć|može|moze|super|kako si|hvala puno|hvala lijepa|fala)( aurora)?[\s!.?,]*$/i;

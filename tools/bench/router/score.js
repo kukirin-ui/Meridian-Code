@@ -15,7 +15,7 @@
    --embed-url http://127.0.0.1:8084 points the door's "embed" job at a running embedding server (the phone's 8084,
    Qwen3-Embedding) instead of Core, so meaning is measured for real; the model job is not reachable that way, so an
    unsure request keeps its closest meaning. --sweep then scores every threshold and margin pair (each request is
-   embedded once) and prints the best, for MeridianDoor.tune (docs/audit/ROUTER-REVIEW.md 8).
+   embedded once) and prints the best, for MeridianDoor.tune (docs/history/reviews/ROUTER-REVIEW.md 8).
 
    On the phone the router reaches Core's embedding model (8084, reranker 8085) and a chat model; here the page's
    stand-in browser has whatever the router falls back to without them. */

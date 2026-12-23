@@ -89,7 +89,7 @@ function toolsFor(lm) {
 /* A model nobody tested gets a short check of its own, once, after its first answer: three questions that each need one tool
    with exact arguments, with the whole list before it. All three right, and it has the tools from the next message on. */
 const TOOL_CHECK = [
-  ["Work this out exactly: 3817 * 46", function (n, a) { return n === "calculate" && MeridianTools.calculate(a.expression) === 175582; }],
+  ["Work this out exactly: 3817 * 46", function (n, a) { return n === "calculate" && MeridianTools.calculate(a.expression).text === "175582"; }],
   ["How warm is my phone right now?", function (n, a) { return n === "phone_status" && /^(temperature|all)$/.test(a.what); }],
   ["Check in the library what a LoRA adapter is.", function (n, a) { return n === "look_up" && /lora/i.test(a.question); }]
 ];

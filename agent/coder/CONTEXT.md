@@ -19,6 +19,8 @@ changes a project folder in Termux the way a coding agent does.
    change. It is the judge: the model may not edit it, one changed by a command is put back, finish runs it before the
    check, and the run removes it at the end (coder.py's undo of turn 0, so the owner's Undo never touches it). With no
    check, a reproduction that passes after the change is the proof for a card; the card keeps its text.
+1b2. Diagnosis: when a check fails, the Fixer reads the failure (repair.diagnose: no model, nothing changed) and its kind, cause
+   and what to do stand under the output the model reads, once per failure.
 1c. Learned fixes: when something fails now, the family's fix engine (fixer/template-repair through the page as
    "repair": Core's templates and the Rust rules mined from proven cards; the page's copy without Core) offers rewrites
    of the suspect files. One Allow for the batch; each is written, judged by the reproduction and the check, and put

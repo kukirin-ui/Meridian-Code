@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 import meridian.kernel.json.Json;
 
 /**
- * The family's one native confirm (docs/audit/APPS-REVIEW.md): the only place that decides ALLOW, DENY or CONFIRM for
+ * The family's one native confirm (docs/history/reviews/APPS-REVIEW.md): the only place that decides ALLOW, DENY or CONFIRM for
  * what a page asks the native layer to do, and the only place that keeps what the owner allowed.
  * <p>
  * Plain Java, so the JVM tests run this class itself. Android shows the question through an {@link Asker} (ConfirmDialog

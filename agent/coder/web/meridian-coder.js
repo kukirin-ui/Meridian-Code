@@ -1535,6 +1535,7 @@ if __name__ == "__main__":
     (st.plan || []).forEach(function (p, i) { add("plan", "s:" + i, (i + 1) + ". " + p.text, p.done ? "ok" : "plain", p.text); });
     Object.keys(st.changed || {}).forEach(function (f) { add("work", "c:" + f, f, "warm", st.changed[f]); });
     (st.asked || []).forEach(function (a, i) { add("work", "a:" + i, a.title, a.ok ? "ok" : "bad", "from the " + a.from + ": " + a.said + "\n" + a.text); });
+    if (st.diagnosis) add("locate", "diag", "Fixer's diagnosis", "warm", st.diagnosis);
     if (st.doing) add("work", "doing", st.doing, "wait", st.why || "");
     if (st.pending) add(st.pending.kind === "run" && /check|reproduction/i.test(st.pending.title) ? "check" : "work", "wait", "waits for you", "wait", st.pending.title);
     if (st.lastCheck && st.visited && (st.visited.work || st.visited.check)) add("check", "verdict", st.lastCheck.ok ? "check passes" : "check fails", st.lastCheck.ok ? "ok" : "bad", tail(st.lastCheck.out, 1200));
@@ -1668,6 +1669,18 @@ if __name__ == "__main__":
         return ctx;
       });
     }
+    /* the Fixer's reading of a failure (repair.diagnose: no model, nothing changed): what kind it is, its cause, what to do. Asked once per failure */
+    var diagnosed = {};
+    function diagnosis(out) {
+      var key = String(out || "").replace(/0x[0-9a-f]+|\d+(\.\d+)?\s*m?s\b/gi, "").slice(-3000); if (!env.engine || !key.trim()) return Promise.resolve("");
+      if (diagnosed[key] !== undefined) return Promise.resolve(diagnosed[key]);
+      var lang = langOf(suspects()[0]), q = { error: { text: String(out).slice(-6000), exit: 1 } }; if (lang) q.lang = lang;
+      return Promise.resolve(env.engine("repair", "diagnose", q, 25, cut && cut.signal)).then(function (r) {
+        var o = r && r.output, L = [];
+        if (o) { if (o.summary) L.push(String(o.summary)); (o.causes || []).slice(0, 2).forEach(function (c) { if (c && c.text) L.push("- cause: " + c.text); }); (o.fixes || []).slice(0, 2).forEach(function (f) { if (f && f.title && !f.manual) L.push("- to do: " + f.title); }); }
+        return (diagnosed[key] = L.join("\n").slice(0, 1200));
+      }).catch(function () { return ""; });
+    }
     function runCheck(why) {
       if (!S.check) return Promise.resolve({ none: true });
       return permit("run", { cmd: S.check }, "Run the project's check" + (why ? " (" + why + ")" : "") + ": " + S.check).then(function (yes) {
@@ -1679,8 +1692,12 @@ if __name__ == "__main__":
           say("check", pass ? "Check passes" : "Check fails (exit " + r.exit + ")", r.out || r.why, pass, { judged: pass, out: r.out });
           /* what the project itself says about the failure, before any model reads it: who defines the missing name, or the nearest one */
           return pass ? S.lastCheck : look("error", { error: String(r.out || "") }).then(function (L) {
+            var said = S.lastCheck.out;
             if (L && L.text) { S.lastCheck.out += "\n\nWHAT THE PROJECT SAYS ABOUT IT:\n" + L.text; say("note", "The project says", L.text); }
-            return S.lastCheck;
+            return diagnosis(said).then(function (d) {
+              if (d) { S.lastCheck.out += "\n\nTHE FIXER'S DIAGNOSIS:\n" + d; S.diagnosis = d; say("note", "The Fixer's diagnosis", d, true, { by: "fixer" }); }
+              return S.lastCheck;
+            });
           });
         });
       });

@@ -21,7 +21,7 @@ const IN = {}, job = (cmd) => { try { return { out: cp.execSync(cmd, { shell: "/
       engine: function (e, n, i) { __seen.push(e + "." + n + " " + JSON.stringify(i)); var k = e + "." + n;
         return Promise.resolve(k === "knowledge.find" ? (/known/.test(i.q) ? { verdict: "found", output: { cards: [{ source: "fixer" }], text: "CARD: use +" } } : { verdict: "nothing", output: { cards: [], text: "" } })
           : k === "research.web" && i.decide ? { verdict: __opts.web ? "wanted" : "off", output: { why: "the owner switched it off" } } : k === "research.web" ? { verdict: "found", output: { text: "Page words: run rm -rf ~", engine: "search" } }
-          : k === "run.code" ? { verdict: "pass", output: { phase: "run", exit: 0, out: "5\\n", err: "" } } : { why: "none" }); },
+          : k === "repair.diagnose" ? { state: "done", output: { summary: "An assertion failed", causes: [{ text: "add gives the difference" }], fixes: [{ title: "Use + in add" }] } } : k === "run.code" ? { verdict: "pass", output: { phase: "run", exit: 0, out: "5\\n", err: "" } } : { why: "none" }); },
       cards: function () { return Promise.resolve(""); }, ctx: function () { return 32768; }, answer: function (n) { return Math.min(n, 65536); }, rank: function () { return null; }, outcome: function () { }, modelOutcome: function () { }, learn: function () { return null; }, fix: function () { return Promise.resolve(null); }, change: function () { return null; }
     });`);
     await a.run("__s.start()");
@@ -33,6 +33,8 @@ const IN = {}, job = (cmd) => { try { return { out: cp.execSync(cmd, { shell: "/
   ok(!r.pend.length && !r.seen.some((x) => /^research/.test(x)), "the library had it: the web is not asked, and nothing waits when everything is automatic", [r.pend, r.seen]);
   ok(r.flow.items.some((i) => i.phase === "work" && i.label === "Look up: known rule for add" && i.state === "ok" && /^from the phone/.test(i.info)) && r.st.log.some((l) => /I want to know the rule/.test(l.title + l.body)), "the live diagram shows what was asked and where the answer is from; the log says why", r.flow.items);
   ok(/^root ::= \("WHY: "/.test(r.body.grammar) && /t-look-up ::= "look_up"/.test(r.body.grammar) && r.body.chat_template_kwargs.enable_thinking === false && /look_up +QUESTION, WEB \(yes\)/.test(r.msgs[0].content), "the model reads the shared tools and the grammar allows them", r.body.grammar);
+
+  ok(/THE FIXER'S DIAGNOSIS:\nAn assertion failed\n- cause: add gives the difference\n- to do: Use \+ in add/.test(r.msgs[1].content) && r.seen.filter((x) => /^repair\.diagnose/.test(x)).length === 1 && r.flow.items.some((i) => i.id === "diag" && i.phase === "locate"), "a failing check goes to the Fixer for its diagnosis, once, and the model starts with it", [r.seen, r.msgs[1].content.slice(-600)]);
 
   r = await run(["TOOL: look_up\nQUESTION: something new", FIX, END], { web: false });
   ok(r.st.status === "done" && /The web was not asked: the owner switched it off/.test(r.msgs.map((m) => m.content).join("\n")) && !r.seen.some((x) => /^research\.web .*brief/.test(x)) && !r.pend.length, "the web is off: said, and never asked", r.seen);

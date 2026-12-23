@@ -428,11 +428,11 @@ The repository is station-oriented. At the audited inventory snapshot on `integr
 
 **Generated sources of truth:**
 - `docs/INVENTORY.md` — exact station list, state, evidence and dependencies;
-- `docs/CODE_CLASSIFICATION.md` — tracked-file and artifact-role classification;
+- `docs/history/CODE_CLASSIFICATION.md` — tracked-file and artifact-role classification;
 - `docs/OWNERSHIP.md` — capability owner, contract, consumers, side effects and tests;
 - `docs/JS_COUPLING.md` — page dependencies;
 - `docs/ATLAS.md` and generated registries — station map and generated indexes;
-- `docs/REPOSITORY_STATUS.md`, `docs/REPOSITORY_AUDIT.md` and dated `docs/audits/` — status and audit evidence.
+- `docs/REPOSITORY_STATUS.md`, `docs/REPOSITORY_AUDIT.md` and dated `docs/history/audits/` — status and audit evidence.
 
 Never manually edit generated inventory/registry documents. Update their source metadata and run the generators.
 
@@ -790,12 +790,12 @@ This file is the top-level map. The detailed truth lives in the following source
 - `RULES.md` — system construction principles.
 - `docs/OWNERSHIP.md` — one owner per capability and its public contract.
 - `docs/INVENTORY.md` — generated station inventory and evidence.
-- `docs/CODE_CLASSIFICATION.md` — complete tracked-file classification.
+- `docs/history/CODE_CLASSIFICATION.md` — complete tracked-file classification.
 - `docs/JS_COUPLING.md` — frontend dependency graph.
 - `docs/REPOSITORY_STATUS.md` and `docs/REPOSITORY_AUDIT.md` — current repository snapshot and audit.
 - `docs/process/END_TO_END_FUNCTION_TRACE.md` — mandatory function/dependency trace.
 - Each area's `CONTEXT.md` and each station's `CONTEXT.md`, `RULES.md`, `station.json` and tests.
-- Dated reports under `docs/audits/` — historical evidence, always read with their branch/SHA scope.
+- Dated reports under `docs/history/audits/` — historical evidence, always read with their branch/SHA scope.
 
 **Final rule:** Meridian is the complete five-app family and all of its shared capability domains. Never reduce it to Core and Engine alone; never treat Core, Engine or Phone as substitutes for the rest of the system. Keep the whole product in view, preserve one owner per capability, and trace every change from source to every affected consumer.
 

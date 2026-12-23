@@ -69,9 +69,13 @@ async function turn(plan, before) {
   k = await check(good, "MeridianJobs.http = (function (h) { var n = 0; return function (q, o) { o.onStart = o.onStart || function () {}; if (++n === 2) busy = true; return h(q, o); }; })(MeridianJobs.http);"); ok(k[0] === null && !k[1], "the owner writes meanwhile: his message goes first, the check comes later", k);
   k = await check([], "busy = false; ModelLab.toolScore = function () { return { s10: 20 }; };"); ok(k[0] === null && !k[1] && !a.ctx.__sent.length, "Model Lab's own test counts more than the short check", k);
   /* arithmetic */
-  const calc = (e) => { try { return a.run("MeridianTools.calculate(" + JSON.stringify(e) + ")"); } catch (x) { return "! " + x.message; } };
+  const calc = (e) => { try { return a.run("MeridianTools.calculate(" + JSON.stringify(e) + ").value"); } catch (x) { return "! " + x.message; } };
   for (const [e, v] of [["2+3*4", 14], ["-2^2", -4], ["2^3^2", 512], ["(1 500 + 0.1) - 1500", 0.1], ["0.1+0.2", 0.3], ["sqrt(2)^2", 2], ["max(3, 7, 5) % 4", 3], ["1.5e3/3", 500], ["10-4-3", 3], ["log10(1000)", 3]]) ok(Math.abs(calc(e) - v) < 1e-9, e + " = " + v, calc(e));
-  for (const e of ["1/0", "alert(1)", "constructor", "2+", "(1", "1 2", "a.b", "[1]", ""]) ok(/^! /.test(String(calc(e))), "\"" + e + "\" is refused, and nothing is run as code", calc(e));
+  const word = (e) => JSON.parse(a.run("JSON.stringify(MeridianTools.calculate(" + JSON.stringify(e) + "))"));
+  let sum = true; for (let k = 0; k < 60; k++) { const n = () => (7n ** BigInt(20 + k) + BigInt(k * k)).toString(), x = n(), y = (3n ** BigInt(90 + k)).toString(), r = word(x + " + " + y), m = word(x + " * " + y); sum = sum && r.exact && r.text === (BigInt(x) + BigInt(y)).toString() && m.text === (BigInt(x) * BigInt(y)).toString(); }
+  ok(sum && word("0.1+0.2").text === "0.3" && word("2/3*3").text === "2" && word("1e21+1").text === "1000000000000000000001", "whole numbers and decimals of any length are exact, to the last digit");
+  ok(word("1/3").exact === false && word("sqrt(2)").exact === false && word("sqrt(16)").exact === true && word("1/8").text === "0.125", "an answer that is cut says so (about), one that ends is exact", [word("1/3"), word("sqrt(16)")]);
+  for (const e of ["10^5000", "9^9^9", "1e9999", "1/0", "alert(1)", "constructor", "2+", "(1", "1 2", "a.b", "[1]", ""]) ok(/^! /.test(String(calc(e))), "\"" + e + "\" is refused, and nothing is run as code", calc(e));
   ok(/on this phone/.test(a.run("madeWith({ tools: [{ name: 'look_up', ok: true, from: 'phone', said: '1 card' }] })")) && /with the web/.test(a.run("madeWith({ tools: [{ name: 'look_up', ok: true, from: 'web', said: 'x<b>' }] })")) && !/x<b>/.test(a.run("madeWith({ tools: [{ name: 'look_up', ok: true, from: 'web', said: 'x<b>' }] })")), "under the answer it says what was used, and whether the web was");
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("FAIL " + (e && e.stack || e)); process.exit(1); });

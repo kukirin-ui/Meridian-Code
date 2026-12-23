@@ -12,7 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Self-Test: Meridian checks its own apps on the phone, the way a person would, without a PC (docs/audit/SELFTEST-RECON.md).
+ * Self-Test: Meridian checks its own apps on the phone, the way a person would, without a PC (docs/history/reviews/SELFTEST-RECON.md).
  * A scenario is a fixed list of steps. Each step does one thing (open an app, find a control, tap it, type, read a port,
  * wait for an answer) and states what must be true after it. The result of each step is PASS, FAIL or BLOCKED, with its
  * time. The model never drives: only after a step has FAILED may an Advisor (Core's model) be asked why, and its answer is
@@ -1050,7 +1050,7 @@ public final class SelfTest {
         }
     }
     /** evidence leaves Core in a file a person can share: every secret the family's rules know is masked first
-        (docs/audit/SELFTEST-SECURITY.md finding 3) */
+        (docs/history/reviews/SELFTEST-SECURITY.md finding 3) */
     private void note(String step, String what, String text) {
         String t = meridian.core.secrets.SecretScan.mask(text);
         evidence.add(step + ": " + what + "\n" + indent(t)); sink.evidence(d.now(), step, what, t);

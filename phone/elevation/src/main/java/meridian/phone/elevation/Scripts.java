@@ -350,7 +350,7 @@ final class Scripts {
         add("mode.restore", null, 0, WS_SNAP + "[ -s \"$SNAP\" ] || { echo OFF; exit 0; }; FAIL=0\n"
             + "while IFS='|' read -r p op bucket; do case \"$p\" in ''|\\#*) continue;; esac; cmd appops set \"$p\" RUN_ANY_IN_BACKGROUND \"$op\" >/dev/null 2>&1 || FAIL=1; am set-standby-bucket \"$p\" \"$bucket\" >/dev/null 2>&1 || FAIL=1; done < \"$SNAP\"\n"
             + "if [ \"$FAIL\" -ne 0 ]; then echo RESTORE_PARTIAL; exit 1; fi; rm -f \"$SNAP\"; echo OFF\n");
-        /* Self-Test (Core only, docs/audit/SELFTEST-RECON.md): what a person does on the screen, one fixed entry each.
+        /* Self-Test (Core only, docs/history/reviews/SELFTEST-RECON.md): what a person does on the screen, one fixed entry each.
            Taps and swipes are whole numbers; text is printable ASCII with no quote, backslash, backtick or dollar sign
            (input text reads %s as a space); a key is a number or a KEYCODE_ name. The dump is written under the helper's
            HOME, printed and removed; a screenshot stays a file in Download/Meridian under a selftest- name. */
@@ -363,7 +363,7 @@ final class Scripts {
             + "uiautomator dump \"$f\" >/dev/null 2>&1 && cat \"$f\"; r=$?; rm -f \"$f\"; exit $r\n");
         add("qa.shot", null, 0, "d=/sdcard/Download/Meridian; mkdir -p \"$d\" && screencap -p \"$d/$1.png\" && echo \"SAVED $d/$1.png\"\n",
             new Arg("NAME", Pattern.compile("selftest-[0-9]{8}-[0-9]{4,6}-[a-z0-9-]{1,40}")));
-        /* only the family's own apps: Self-Test's Recovery never stops a system or other app (docs/audit/SELFTEST-SECURITY.md 4) */
+        /* only the family's own apps: Self-Test's Recovery never stops a system or other app (docs/history/reviews/SELFTEST-SECURITY.md 4) */
         add("qa.stop", null, 0, "am force-stop \"$1\" && echo \"STOPPED $1\"\n", new Arg("PKG", Pattern.compile("com\\.meridian(\\.[a-z][a-z0-9_]{0,40}){1,3}")));
         add("qa.log", null, 0, "p=$(pidof \"$1\" 2>/dev/null | awk '{print $1}')\n"
             + "if [ -n \"$p\" ]; then logcat -d -t 400 --pid=\"$p\" 2>/dev/null; else logcat -d -t 2000 2>/dev/null | grep -F \"$1\" | tail -n 200; fi; true\n", new Arg("PKG", PKG));

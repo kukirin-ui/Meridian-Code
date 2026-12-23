@@ -470,7 +470,7 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   st = await C.session({ root: ROOT, task: "fix add", mode: "all", learned: false, samples: 0 }, e).start();
   ok(!e.asked.some((a) => /^You fix code/.test(a.body.messages[0].content)) && st.status === "done", "samples: 0 asks for none");
 
-  /* 13 the second Claude's review (docs/audit/CODER-REVIEW.md), each finding as a test */
+  /* 13 the second Claude's review (docs/history/reviews/CODER-REVIEW.md), each finding as a test */
   /* 0 the check's own files are part of the judge: no learned fix, no patch, no model edit (unless the task is about tests) */
   const realRepair = globalThis.MeridianRepair.candidates;
   fresh(); fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "# calc\nCheck: python3 checker.py\n");

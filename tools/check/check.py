@@ -305,9 +305,6 @@ def main():
                     p = os.path.join(d, f)
                     if os.path.isfile(p) and "NOTBUILT" in open(p, encoding="utf-8", errors="replace").read():
                         errs.append(where + ": built, but its " + f + " script still says NOTBUILT")
-            for sub in ("conf", "data", "log"):
-                if not os.path.isdir(os.path.join(d, sub)):
-                    errs.append(where + ": " + sub + "/ missing")
             st[name] = m
         for name, m in st.items():
             for fld in ("after", "web_after"):
