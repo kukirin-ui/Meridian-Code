@@ -82,6 +82,21 @@ public class TermuxWireTest {
         assertEquals(0, sh(line, "true").code);
     }
 
+    @Test public void aHeldJobStandsStillAndGoesOn() throws Exception {
+        TermuxWire line = open(); java.nio.file.Path f = java.nio.file.Files.createTempFile("held", "");
+        int[] id = { -1 };
+        Thread t = new Thread(() -> { try { line.run("(while :; do echo x >> '" + f + "'; sleep 0.02; done) & wait", 0, 50, new TermuxStream.Listener() {
+            public void pid(int p) { id[0] = p; } public void text(String s) { } }); } catch (Exception e) { throw new IllegalStateException(e); } });
+        t.start();
+        for (int i = 0; i < 100 && (id[0] < 0 || java.nio.file.Files.size(f) == 0); i++) Thread.sleep(20);
+        assertTrue(line.hold(id[0], true)); Thread.sleep(200);
+        long at = java.nio.file.Files.size(f); Thread.sleep(300);
+        assertEquals("nothing of it runs", at, java.nio.file.Files.size(f));
+        assertTrue(line.hold(id[0], false)); Thread.sleep(300);
+        assertTrue("it goes on", java.nio.file.Files.size(f) > at);
+        line.stop(id[0]); t.join(5000); assertFalse(t.isAlive());
+    }
+
     @Test public void aLimitEndsItAndSaysSo() throws Exception {
         TermuxWire.Result r = open().run("echo begun; sleep 60", 300, 50, null);
         assertTrue(r.late); assertFalse(r.stopped); assertTrue(r.text, r.text.startsWith("begun\n"));

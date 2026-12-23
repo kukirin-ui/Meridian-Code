@@ -30,6 +30,8 @@ const DRAIN: Duration = Duration::from_millis(200);
 
 struct Job {
     pid: i32,
+    /// it stands still: nothing of it runs, and its time limit does not either
+    held: AtomicBool,
     ended: AtomicBool,
     why: AtomicU8,
     gone: Condvar,
@@ -62,6 +64,47 @@ fn signal(pid: i32, sig: i32) {
     unsafe { libc::kill(-pid, sig) };
 }
 
+/// A command and everything under it, whatever group or session a child made for itself (nohup, timeout).
+fn tree(root: i32) -> Vec<i32> {
+    let mut kin: Vec<(i32, i32)> = vec![];
+    for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+        let Some(pid) = e.file_name().to_str().and_then(|n| n.parse::<i32>().ok()) else { continue };
+        // "pid (name) state ppid ...": the name may hold anything, so what follows its last bracket is read
+        let Ok(s) = std::fs::read_to_string(e.path().join("stat")) else { continue };
+        if let Some(up) = s.rsplit_once(')').and_then(|(_, t)| t.split_whitespace().nth(1)?.parse().ok()) {
+            kin.push((pid, up));
+        }
+    }
+    let mut out = vec![root];
+    let mut i = 0;
+    while i < out.len() {
+        out.extend(kin.iter().filter(|k| k.1 == out[i]).map(|k| k.0).collect::<Vec<_>>());
+        i += 1;
+    }
+    out
+}
+
+/// Stops a job where it is, or lets it go on. Parents stop first, and the tree is read again until nothing new is in it.
+fn hold(job: &Job, on: bool) {
+    let _g = job.lock.lock().unwrap_or_else(|e| e.into_inner());
+    if job.ended.load(Ordering::SeqCst) || job.held.swap(on, Ordering::SeqCst) == on {
+        return;
+    }
+    let mut seen: Vec<i32> = vec![];
+    loop {
+        let new: Vec<i32> = tree(job.pid).into_iter().filter(|p| !seen.contains(p)).collect();
+        for p in &new {
+            // SAFETY: kill(2) has no memory effects; the processes are this job's own
+            unsafe { libc::kill(*p, if on { libc::SIGSTOP } else { libc::SIGCONT }) };
+        }
+        if new.is_empty() {
+            break;
+        }
+        seen.extend(new);
+    }
+    job.gone.notify_all();
+}
+
 /// Ends a command and everything it started in its group: TERM, and KILL when it does not listen.
 fn stop(job: &Arc<Job>, why: u8) {
     if job.why.compare_exchange(0, why, Ordering::SeqCst, Ordering::SeqCst).is_err() {
@@ -74,6 +117,13 @@ fn stop(job: &Arc<Job>, why: u8) {
             return;
         }
         signal(job.pid, libc::SIGTERM);
+        if job.held.swap(false, Ordering::SeqCst) {
+            // a job that stands still hears nothing until it goes on
+            for p in tree(job.pid) {
+                // SAFETY: as in hold()
+                unsafe { libc::kill(p, libc::SIGCONT) };
+            }
+        }
         let (_g, _) = job.gone.wait_timeout_while(g, GRACE, |_| !job.ended.load(Ordering::SeqCst)).unwrap_or_else(|e| e.into_inner());
         if !job.ended.load(Ordering::SeqCst) {
             signal(job.pid, libc::SIGKILL);
@@ -160,7 +210,14 @@ fn start(line: &Arc<Line>, id: u32, o: Order) {
         Ok(x) => x,
         Err(e) => return line.say(frame::REFUSED, id, format!("{}: {e}", o.argv[0]).as_bytes()),
     };
-    let job = Arc::new(Job { pid: kid.id() as i32, ended: AtomicBool::new(false), why: AtomicU8::new(0), gone: Condvar::new(), lock: Mutex::new(()) });
+    let job = Arc::new(Job {
+        pid: kid.id() as i32,
+        held: AtomicBool::new(false),
+        ended: AtomicBool::new(false),
+        why: AtomicU8::new(0),
+        gone: Condvar::new(),
+        lock: Mutex::new(()),
+    });
     line.jobs().insert(id, job.clone());
     line.say(frame::STARTED, id, &kid.id().to_le_bytes());
     if let Some(r) = joined {
@@ -177,9 +234,18 @@ fn start(line: &Arc<Line>, id: u32, o: Order) {
     if o.limit_ms > 0 {
         let (job, limit) = (job.clone(), Duration::from_millis(u64::from(o.limit_ms)));
         thread::spawn(move || {
-            let g = job.lock.lock().unwrap_or_else(|e| e.into_inner());
-            let (g, _) = job.gone.wait_timeout_while(g, limit, |_| !job.ended.load(Ordering::SeqCst)).unwrap_or_else(|e| e.into_inner());
-            let over = !job.ended.load(Ordering::SeqCst);
+            let mut g = job.lock.lock().unwrap_or_else(|e| e.into_inner());
+            let (mut left, ended) = (limit, || job.ended.load(Ordering::SeqCst));
+            while !ended() && !left.is_zero() {
+                if job.held.load(Ordering::SeqCst) {
+                    g = job.gone.wait(g).unwrap_or_else(|e| e.into_inner());
+                } else {
+                    let t = Instant::now();
+                    g = job.gone.wait_timeout(g, left).unwrap_or_else(|e| e.into_inner()).0;
+                    left = left.saturating_sub(t.elapsed());
+                }
+            }
+            let over = !ended();
             drop(g);
             if over {
                 stop(&job, 2);
@@ -234,6 +300,8 @@ fn main() -> ExitCode {
     let _ = s.set_read_timeout(Some(IDLE));
     listen(&line, s);
     /* the line is gone, or Core said goodbye: what still runs ends by itself, unheard */
+    let held: Vec<Arc<Job>> = line.jobs().values().cloned().collect();
+    held.iter().for_each(|j| hold(j, false)); // nobody is left to say when: a held job goes on
     let mut g = line.jobs();
     while !g.is_empty() {
         g = line.left.wait(g).unwrap_or_else(|e| e.into_inner());
@@ -269,6 +337,12 @@ fn listen(line: &Arc<Line>, mut s: TcpStream) {
                 let j = line.jobs().get(&f.job).cloned();
                 if let Some(j) = j {
                     stop(&j, 1);
+                }
+            }
+            frame::HOLD | frame::GO => {
+                let j = line.jobs().get(&f.job).cloned();
+                if let Some(j) = j {
+                    hold(&j, f.kind == frame::HOLD);
                 }
             }
             frame::PING => line.say(frame::PONG, f.job, &f.body),

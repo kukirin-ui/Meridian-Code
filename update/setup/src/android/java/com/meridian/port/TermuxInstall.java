@@ -144,6 +144,7 @@ public final class TermuxInstall {
             meridian.hardware.memoryguard.Governor.Need.of(64, 0).net(true), true, 0L, why);
         if (lease == 0L) return fail(step("Termux install", "failed", ""), "Governor held back download: " + why[0]);
         try {
+        com.meridian.core.mem.CoreGovernor.works(lease);
         PackageManager pm = c.getPackageManager();
         String abi = Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "";
         File dir = new File(c.getCacheDir(), "termux"); dir.mkdirs();

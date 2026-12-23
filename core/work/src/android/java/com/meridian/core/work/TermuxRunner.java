@@ -243,6 +243,12 @@ final class TermuxRunner {
         return out;
     }
 
+    /** a job on the open line stands still, or goes on; false when it is not on the line (then it cannot be paused) */
+    static boolean hold(String key, boolean on) {
+        OnWire w = ON.get(key);
+        return w != null && w.w.hold(w.id, on);
+    }
+
     /** stops a streaming job in Termux (its pid and its children) */
     static void cancel(Context c, String key) {
         OnWire on = ON.get(key);

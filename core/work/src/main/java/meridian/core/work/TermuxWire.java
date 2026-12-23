@@ -33,7 +33,7 @@ public final class TermuxWire implements Closeable {
     /** native/wire/src/frame.rs VERSION: another number is another wire, and it is not used */
     static final int VERSION = 1;
     private static final int MAX = 4 * 1024 * 1024;
-    private static final int START = 1, STOP = 2, PING = 3, QUIT = 4, HELLO = 10, STARTED = 11, OUT = 12, ERR = 13, EXIT = 14, REFUSED = 15, PONG = 16;
+    private static final int START = 1, STOP = 2, PING = 3, QUIT = 4, HOLD = 5, GO = 6, HELLO = 10, STARTED = 11, OUT = 12, ERR = 13, EXIT = 14, REFUSED = 15, PONG = 16;
     /** what is kept of an output that comes apart: what Termux itself gives back at most */
     private static final int APART = 100000;
     /** a line not heard for this long is asked before a job is trusted to it */
@@ -207,6 +207,12 @@ public final class TermuxWire implements Closeable {
     /** Ends a running command with everything it started (its run() returns with stopped set). */
     public void stop(int id) {
         try { send(STOP, id, new byte[0]); } catch (IOException e) { close(); }
+    }
+
+    /** A running command stands still with everything it started (on), or goes on where it was; false when the line is gone.
+     *  Its time limit stands still with it, and a wire that loses Core lets it go on by itself. */
+    public boolean hold(int id, boolean on) {
+        try { send(on ? HOLD : GO, id, new byte[0]); return true; } catch (IOException e) { close(); return false; }
     }
 
     /** Lets the wire go: it leaves Termux as soon as what runs there has ended. */

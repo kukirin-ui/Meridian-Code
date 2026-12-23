@@ -195,3 +195,66 @@ fn a_script_finds_the_project_reader_that_lies_beside_the_wire() {
     assert_eq!(ask(&me), format!("[{}][{}]\n", dir.join("libmeridian_scan.so").display(), me.display()));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// a file that grows while the job's grandchild runs, even one that made a session of its own
+fn grows(f: &std::path::Path) -> bool {
+    let n = || std::fs::metadata(f).map_or(0, |m| m.len());
+    let a = n();
+    std::thread::sleep(Duration::from_millis(250));
+    n() > a
+}
+const BUSY: &str = "F=%F%; setsid sh -c 'while :; do echo x >> '$F'; sleep 0.02; done' & wait";
+
+fn held(name: &str) -> (Core, std::path::PathBuf) {
+    let f = std::env::temp_dir().join(format!("wire-hold-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_file(&f);
+    let mut c = Core::new();
+    c.go(1, &BUSY.replace("%F%", f.to_str().unwrap()), true, 0);
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(grows(&f), "it runs");
+    frame::write(&mut c.w, frame::HOLD, 1, &[]).unwrap();
+    std::thread::sleep(Duration::from_millis(150));
+    assert!(!grows(&f), "a held job stands still, with everything it started");
+    (c, f)
+}
+fn sweep(f: &std::path::Path) {
+    let _ = Command::new("pkill").args(["-KILL", "-f", f.to_str().unwrap()]).status();
+    let _ = std::fs::remove_file(f);
+}
+
+#[test]
+fn a_held_job_stands_still_and_goes_on_where_it_was() {
+    let (mut c, f) = held("go");
+    frame::write(&mut c.w, frame::GO, 1, &[]).unwrap();
+    std::thread::sleep(Duration::from_millis(150));
+    assert!(grows(&f), "it goes on");
+    sweep(&f);
+}
+
+#[test]
+fn a_held_job_goes_on_when_core_is_gone() {
+    let (c, f) = held("gone");
+    c.w.shutdown(std::net::Shutdown::Both).unwrap();
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(grows(&f), "a Core that died must not leave it frozen for ever");
+    sweep(&f);
+}
+
+#[test]
+fn a_held_job_can_be_stopped_and_its_limit_waits_with_it() {
+    let mut c = Core::new();
+    c.go(1, "sleep 30", true, 0);
+    c.go(2, "sleep 0.5; echo done", true, 900);
+    std::thread::sleep(Duration::from_millis(100));
+    for id in [1, 2] {
+        frame::write(&mut c.w, frame::HOLD, id, &[]).unwrap();
+    }
+    std::thread::sleep(Duration::from_millis(1200));
+    frame::write(&mut c.w, frame::GO, 2, &[]).unwrap();
+    let (o, _, e, _) = c.end(2);
+    assert_eq!((o.as_str(), e.why), ("done\n", 0), "the time it stood still is not its own");
+    frame::write(&mut c.w, frame::STOP, 1, &[]).unwrap();
+    let (_, _, e, took) = c.end(1);
+    assert_eq!(e.why, 1);
+    assert!(took < Duration::from_millis(1200), "it ends at once, not by force after the grace: {took:?}");
+}

@@ -67,7 +67,24 @@ public final class CoreGovernor {
     private static volatile String trend = "";
     private static long lastOthersAt;
     /** acts on leases the Governor decided to pause (e.g. CoreApp stops an idle model port via stop-port); return false if busy so nothing is killed half-way */
-    public interface PauseHandler { boolean pause(Context c, Governor.Lease lease); }
+    public interface PauseHandler {
+        boolean pause(Context c, Governor.Lease lease);
+        /** the lease has its share again: let the job go on where it was */
+        void resume(Context c, Governor.Lease lease);
+    }
+    /* Core's own jobs that look at goOn() between two pieces of work: a pause is theirs to keep */
+    private static final java.util.Set<Long> OWN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final ThreadLocal<Long> MINE = new ThreadLocal<>();
+    /** this thread does the work of the lease and asks goOn() between two pieces of it (until release()) */
+    public static void works(long lease) { if (lease > 0) { MINE.set(lease); OWN.add(lease); } }
+    /** true when this thread's job is paused now */
+    public static boolean paused() { Long id = MINE.get(); return id != null && G.isPaused(id); }
+    /** waits while this thread's job is paused; true when it did wait (an open connection may be gone by then) */
+    public static boolean goOn() throws InterruptedException {
+        if (!paused()) return false;
+        synchronized (OWN) { while (paused()) OWN.wait(2000); }
+        return true;
+    }
     private static volatile PauseHandler pauseHandler;
     public static void setPauseHandler(PauseHandler h) { pauseHandler = h; }
     public static String trend() { return trend; }
@@ -96,6 +113,7 @@ public final class CoreGovernor {
         long now = System.currentTimeMillis();
         Governor.Answer a = G.askReplacing(job, rank, need, pausable, leaving, 0, now);
         applyPauses(c, a.pause, now);
+        applyResumes(c);
         com.meridian.core.pulse.CoreBoard.poke(c, "hardware/memory-guard");
         return a;
     }
@@ -106,6 +124,7 @@ public final class CoreGovernor {
         long now = System.currentTimeMillis();
         Governor.Answer a = tryOnly ? G.tryAcquire(job, rank, need, pausable, maxMs, now) : G.ask(job, rank, need, pausable, maxMs, now);
         applyPauses(c, a.pause, now);
+        applyResumes(c);
         com.meridian.core.pulse.CoreBoard.poke(c, "hardware/memory-guard");
         return a;
     }
@@ -125,7 +144,9 @@ public final class CoreGovernor {
     /** the job is done; returns the waiting jobs that now run */
     public static List<Governor.Lease> release(Context c, long id) {
         readPhone(c);
+        OWN.remove(id); if (Long.valueOf(id).equals(MINE.get())) MINE.remove();
         List<Governor.Lease> l = G.release(id, System.currentTimeMillis());
+        applyResumes(c);
         com.meridian.core.pulse.CoreBoard.poke(c, "hardware/memory-guard");
         return l;
     }
@@ -134,6 +155,7 @@ public final class CoreGovernor {
     public static Map<String, Object> state(Context c) {
         readPhone(c);
         G.tick(System.currentTimeMillis());
+        applyResumes(c);
         return G.toMap();
     }
 
@@ -149,15 +171,25 @@ public final class CoreGovernor {
         } else if (!G.tick(now).isEmpty()) {
             com.meridian.core.pulse.CoreBoard.poke(c, "hardware/memory-guard");
         }
+        applyResumes(c);
         return shed;
+    }
+
+    /** what was paused and has its share again goes on */
+    private static void applyResumes(Context c) {
+        PauseHandler h = pauseHandler;
+        for (Governor.Lease l : G.takeResumed()) {
+            if (OWN.contains(l.id)) synchronized (OWN) { OWN.notifyAll(); }
+            else if (h != null) try { h.resume(c, l); } catch (Throwable t) { android.util.Log.w("core.governor", "resume handler failed for " + l.job, t); }
+        }
     }
 
     private static void applyPauses(Context c, List<Governor.Lease> paused, long now) {
         PauseHandler h = pauseHandler;
         if (h == null || paused == null || paused.isEmpty()) return;
         for (Governor.Lease l : paused) {
-            boolean stopped = false;
-            try { stopped = h.pause(c, l); }
+            boolean stopped = OWN.contains(l.id);
+            if (!stopped) try { stopped = h.pause(c, l); }
             catch (Throwable t) { android.util.Log.w("core.governor", "pause handler failed for " + l.job, t); }
             if (!stopped) G.keepRunning(l.id, now);
         }

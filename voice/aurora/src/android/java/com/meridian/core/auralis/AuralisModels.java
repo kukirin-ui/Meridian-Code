@@ -117,7 +117,7 @@ public final class AuralisModels {
         busy = p.id; progress = 0f; last = null; publish(c);
         try {
             new Thread(() -> {
-                try { fetch(c, p); last = p.title + ": ready"; }
+                try { com.meridian.core.mem.CoreGovernor.works(lease); fetch(c, p); last = p.title + ": ready"; }
                 catch (Throwable t) { last = p.title + ": not downloaded (" + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()) + ")"; }
                 finally {
                     com.meridian.core.mem.CoreGovernor.release(c, lease);
@@ -222,6 +222,7 @@ public final class AuralisModels {
                 while (n < f.size) {
                     int r = input.read(buf, 0, (int) Math.min(buf.length, f.size - n)); if (r <= 0) break;
                     md.update(buf, 0, r); out.write(buf, 0, r); n += r; at.accept(n);
+                    com.meridian.core.mem.CoreGovernor.goOn();
                 }
             }
             StringBuilder hex = new StringBuilder(); for (byte b : md.digest()) hex.append(String.format("%02x", b));

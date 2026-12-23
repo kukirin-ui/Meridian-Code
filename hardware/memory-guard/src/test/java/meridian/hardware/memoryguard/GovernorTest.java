@@ -546,4 +546,24 @@ public class GovernorTest {
         Governor b = phone(); b.ask("an APK", Rank.BUILD, Need.of(512, 2), false, 0, 1);
         assertTrue("a build is never stopped half-way: the test waits", b.tryAcquire("a speed test", Rank.BUILD, Need.of(0, 0).alone(), false, 0, 2).why.contains("needs the phone to itself"));
     }
+
+    @Test public void aPausedJobIsLetGoOnOnceWhenItsShareIsBack() {
+        Governor g = phone(); Governor.Lease dl = g.ask("termux-download:chat:7", Rank.DOWNLOAD, Need.of(3000, 0), true, 0, 1).lease;
+        g.ask("port 8080", Rank.MODEL, Need.of(9000, 0), false, 0, 2);
+        Governor.Answer big = g.ask("port 8081", Rank.MODEL, Need.of(7000, 0), false, 0, 3);
+        assertTrue(g.isPaused(dl.id)); assertTrue("nothing goes on while it is paused", g.takeResumed().isEmpty());
+        /* the share comes back through a call that says nothing about it: an ask that is not granted gives its place back */
+        g.tryAcquire("too much", Rank.UPKEEP, Need.of(16000, 0), true, 0, 4); assertTrue(g.takeResumed().isEmpty());
+        g.release(big.lease.id, 5);
+        assertFalse(g.isPaused(dl.id));
+        assertEquals("the caller hears it once", List.of(dl), g.takeResumed()); assertTrue(g.takeResumed().isEmpty());
+    }
+
+    @Test public void aJobThatCouldNotBePausedOrIsOverIsNotResumed() {
+        Governor g = phone(); Governor.Lease dl = g.ask("dl", Rank.DOWNLOAD, Need.of(3000, 0), true, 0, 1).lease;
+        g.ask("a", Rank.MODEL, Need.of(9000, 0), false, 0, 2); Governor.Answer b = g.ask("b", Rank.MODEL, Need.of(7000, 0), false, 0, 3);
+        g.keepRunning(dl.id, 4); g.release(b.lease.id, 5); assertTrue("it never stood still", g.takeResumed().isEmpty());
+        Governor.Answer c = g.ask("c", Rank.MODEL, Need.of(7000, 0), false, 0, 6); assertTrue(g.isPaused(dl.id));
+        g.release(c.lease.id, 7); g.release(dl.id, 8); assertTrue("it is over", g.takeResumed().isEmpty());
+    }
 }

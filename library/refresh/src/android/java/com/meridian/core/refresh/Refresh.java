@@ -52,7 +52,7 @@ public final class Refresh {
             meridian.hardware.memoryguard.Governor.Need.of(64, 1), true, 0L, govWhy);
         if (lease == 0L) return obj("ok", false, "deferred", true, "why", "Governor held back refresh: " + govWhy[0]);
         running = true;
-        try { return runNow(c, why, force); }
+        try { com.meridian.core.mem.CoreGovernor.works(lease); return runNow(c, why, force); }
         finally {
             com.meridian.core.mem.CoreGovernor.release(c, lease);
             running = false;
@@ -80,6 +80,7 @@ public final class Refresh {
             SharedPreferences.Editor ed = sp.edit();
             Set<String> ids = new HashSet<>();
             for (Card k : cards) {
+                com.meridian.core.mem.CoreGovernor.goOn();
                 if (!SecretScan.scan(k.title + "\n" + k.body).isEmpty()) { refused++; if (before.contains(k.id)) ids.add(k.id); continue; }   /* never stored with a secret in it */
                 String p = RefreshCards.print(k);
                 ids.add(k.id);

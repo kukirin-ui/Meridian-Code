@@ -25,3 +25,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :hardware:memory-guard:test (MemTopTest)
 5. When Samsung RAM Plus is enabled and valid active swap readings exist, system pressure uses physical plus virtual capacity; physical share remains separately reported. When disabled or unknown, physical RAM alone is used. Swap is never counted twice.
    Checked by: gradle :hardware:memory-guard:test (MemRulesTest percentIsChecked); Core telemetry review.
+6. A pause is a real one: a Termux job stands still with every process it started and goes on where it was when its share is back; Core's own jobs wait at goOn(); an idle model port is stopped. What cannot be paused now keeps its share and is said to run.
+   Checked by: GovernorTest (aPausedJobIsLetGoOnOnceWhenItsShareIsBack, aJobThatCouldNotBePausedOrIsOverIsNotResumed), TermuxWireTest.aHeldJobStandsStillAndGoesOn, native/wire tests/line.rs (also when Core dies, and the time limit)

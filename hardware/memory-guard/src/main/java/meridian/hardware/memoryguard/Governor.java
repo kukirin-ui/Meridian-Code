@@ -304,7 +304,19 @@ public final class Governor {
         return new Answer(Kind.QUEUED, gap, l, List.of());
     }
 
-    private void grant(Lease l, long now) { l.granted = now; l.paused = false; l.waitWhy = ""; }
+    private void grant(Lease l, long now) { if (l.paused) resumed.add(l); l.granted = now; l.paused = false; l.waitWhy = ""; }
+
+    /* paused jobs that have their share again, until the caller has let them go on; whatever call gave it to them */
+    private final List<Lease> resumed = new ArrayList<>();
+    /** the paused jobs that may go on now, each once: the caller lets them run again */
+    public synchronized List<Lease> takeResumed() {
+        List<Lease> out = new ArrayList<>();
+        for (Lease l : resumed) if (l.holding() && leases.contains(l)) out.add(l);
+        resumed.clear();
+        return out;
+    }
+    /** true while this job's share is taken from it: it should not work now */
+    public synchronized boolean isPaused(long id) { for (Lease x : leases) if (x.id == id) return x.paused; return false; }
 
     /** waiting and paused jobs, by rank then age; each that fits now is granted */
     private List<Lease> retry(long now) {

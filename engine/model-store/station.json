@@ -14,7 +14,8 @@
   "kernel/clock",
   "kernel/page",
   "kernel/text",
-  "phone/net-switch"
+  "phone/net-switch",
+  "phone/termux-jobs"
  ],
  "runs": "on-demand",
  "every_min": 0,

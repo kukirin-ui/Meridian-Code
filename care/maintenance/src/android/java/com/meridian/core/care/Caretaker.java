@@ -105,6 +105,7 @@ public class Caretaker extends JobService {
             return obj("ok", true, "deferred", true, "why", govWhy[0]);
         }
         try {
+        com.meridian.core.mem.CoreGovernor.works(lease);
         SharedPreferences sp = c.getSharedPreferences(STORE, Context.MODE_PRIVATE);
         Rhythm rh = rhythm(sp);
         observe(c, sp, rh);
@@ -161,6 +162,7 @@ public class Caretaker extends JobService {
             String[] why = new String[1];
             CareRun.Step step = CareRun.step(t, load, arm, m, manual, suspended, allowFiles, System.currentTimeMillis() - t0, why);
             if (step == CareRun.Step.NOT_NEEDED) continue;
+            if (com.meridian.core.mem.CoreGovernor.paused()) { skipped.add(obj("task", t.name, "why", "the Governor paused upkeep; it is done next time")); continue; }
             if (step == CareRun.Step.SKIP) { skipped.add(obj("task", t.name, "why", why[0])); continue; }
             if (step == CareRun.Step.WAIT_FOR_OWNER) { pending.add(obj("task", t.name, "what", t.what)); continue; }
             /* Constitution C4: file upkeep is consequential; it runs only with a complete, permitted proof, verified after */

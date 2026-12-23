@@ -12,6 +12,9 @@ pub const START: u8 = 1;
 pub const STOP: u8 = 2;
 pub const PING: u8 = 3;
 pub const QUIT: u8 = 4;
+/// the Governor pauses a job (everything it started stops where it is), and lets it go on
+pub const HOLD: u8 = 5;
+pub const GO: u8 = 6;
 /* the wire to Core */
 pub const HELLO: u8 = 10;
 pub const STARTED: u8 = 11;

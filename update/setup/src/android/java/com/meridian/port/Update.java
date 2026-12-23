@@ -125,6 +125,7 @@ public final class Update {
                 return;
             }
             try {
+                com.meridian.core.mem.CoreGovernor.works(lease);
                 JSONArray want = new JSONObject(json).getJSONArray("apps");
                 for (int i = 0; i < want.length(); i++) {
                     String id = want.getString(i), pkg = pkgOf(id), name = "meridian-" + id + ".apk";
@@ -173,13 +174,16 @@ public final class Update {
         int code = c.getResponseCode();
         if (code == 200) have = 0; else if (code != 206) throw new Exception("HTTP " + code);
         InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(f, have > 0);
-        byte[] b = new byte[1 << 16]; int n; long done = have, last = 0;
+        byte[] b = new byte[1 << 16]; int n; long done = have, last = 0; boolean again = false;
         try {
             while ((n = in.read(b)) > 0) {
                 o.write(b, 0, n); done += n;
                 if (done - last > (1 << 20)) { last = done; if (p != null) p.at(done, size); }
+                again = com.meridian.core.mem.CoreGovernor.goOn();   /* paused: the server did not wait, so a new connection goes on from here */
+                if (again) break;
             }
         } finally { o.close(); in.close(); c.disconnect(); }
+        if (again && done != size) { fetch(ctx, url, f, size, p); return; }
         if (p != null) p.at(done, size);
     }
 

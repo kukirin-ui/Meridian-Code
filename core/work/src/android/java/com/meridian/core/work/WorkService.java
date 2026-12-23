@@ -845,10 +845,17 @@ public class WorkService extends Service {
     }
 
     /* ---------------------------------------------------------------- Termux jobs */
+    /** a Termux job's name at the Governor: this, its kind, and the job's own key (app:id) */
+    private static final String JOB = "termux-";
+    /** the Governor pauses a Termux job (on) or lets it go on; false: not one, or it cannot be paused now */
+    public static boolean holdJob(String name, boolean on) {
+        int at = name == null || !name.startsWith(JOB) ? -1 : name.indexOf(':');
+        return at > 0 && TermuxRunner.hold(name.substring(at + 1), on);
+    }
     private long acquireTermuxLease(String app, String id, TermuxJobClass.Kind cls, String[] whyOut) {
         JobGate g = JOB_GATE;
         if (cls == null || !cls.needsGovernor() || g == null) return -1L;
-        return g.acquire(this, "termux-" + cls.govKind + ":" + app + ":" + id, cls.govKind,
+        return g.acquire(this, JOB + cls.govKind + ":" + app + ":" + id, cls.govKind,
             cls.ramMb, cls.bigCores, cls.net, cls.mobileDataOk, cls.pausable, 0L, whyOut);
     }
 

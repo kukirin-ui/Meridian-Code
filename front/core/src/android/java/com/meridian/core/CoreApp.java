@@ -193,13 +193,19 @@ public final class CoreApp extends Application {
                 com.meridian.core.mem.CoreGovernor.release(c, leaseId);
             }
         };
-        /* when the Governor decides to pause a pausable model lease (memory pressure, sustained HEAT, or preemption), act through CorePorts.stopIfIdle -> stop-port */
-        com.meridian.core.mem.CoreGovernor.setPauseHandler((c, lease) -> {
-            if (lease == null || lease.job == null || !lease.job.startsWith("port ")) return false;
-            try {
-                int port = Integer.parseInt(lease.job.substring(5).trim());
-                return com.meridian.core.work.CorePorts.stopIfIdle(c, port);
-            } catch (NumberFormatException e) { return false; }
+        /* a pause the Governor decides (memory, heat, a job that ranks higher) is a real one: a model's port that is idle is
+           stopped (it starts again when it is asked), a job in Termux stands still with everything it started and goes on
+           where it was; Core's own jobs wait by themselves (CoreGovernor.goOn) */
+        com.meridian.core.mem.CoreGovernor.setPauseHandler(new com.meridian.core.mem.CoreGovernor.PauseHandler() {
+            @Override public boolean pause(Context c, meridian.hardware.memoryguard.Governor.Lease lease) {
+                if (lease == null || lease.job == null) return false;
+                if (!lease.job.startsWith("port ")) return com.meridian.core.work.WorkService.holdJob(lease.job, true);
+                try { return com.meridian.core.work.CorePorts.stopIfIdle(c, Integer.parseInt(lease.job.substring(5).trim())); }
+                catch (NumberFormatException e) { return false; }
+            }
+            @Override public void resume(Context c, meridian.hardware.memoryguard.Governor.Lease lease) {
+                if (!lease.job.startsWith("port ")) com.meridian.core.work.WorkService.holdJob(lease.job, false);
+            }
         });
         /* what must always run is brought back when it dies (care/supervisor, OTP rules) */
         com.meridian.core.supervisor.CoreSupervisor.start(app);

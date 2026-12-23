@@ -20,10 +20,13 @@ function hfDir() { return String(X.mesh.dir || TERMUX_MODELS).replace(/\/+$/, ""
 function hfCmd(f) {   /* the same download, to run by hand in Termux */
   return "mkdir -p " + sq(hfDir()) + " && cd " + sq(hfDir()) + " && " + hfParts(f.path).map(function (p) { return "curl -L --fail -C - " + hfAuth() + "-o " + sq(p.replace(/^.*\//, "")) + " " + sq(hfUrl(f.repo, p)); }).join(" && ");
 }
-function hfScript(f) {
-  const lines = hfParts(f.path).map(function (p) { const n = p.replace(/^.*\//, ""); return "curl -L --fail -C - " + hfAuth() + "-o " + sq(n + ".part") + " " + sq(hfUrl(f.repo, p)) + " && mv " + sq(n + ".part") + " " + sq(n) + " || { echo FAIL " + sq(n) + "; exit 1; }"; });
+/* the download goes on where it was when its connection breaks (a pause by the Governor, a change of network): 60 tries, 5 s
+   apart; what the server refuses (curl's 22, 416 aside) is not tried again. stay: the job that starts it stays while it
+   runs, so the Governor knows a download runs and can really pause it, with everything under it */
+function hfScript(f, stay) {
+  const lines = hfParts(f.path).map(function (p) { const n = p.replace(/^.*\//, ""); return "n=0; until curl -L --fail -C - " + hfAuth() + "-o " + sq(n + ".part") + " " + sq(hfUrl(f.repo, p)) + "; do c=$?; n=$((n+1)); { [ $c = 22 ] || [ $n -ge 60 ]; } && { echo FAIL " + sq(n) + "; exit 1; }; sleep 5; done; mv " + sq(n + ".part") + " " + sq(n); });
   return "mkdir -p " + sq(hfDir()) + " ~/.meridian\ncat > ~/.meridian/hf-dl.sh <<'MFEOF'\ncd " + sq(hfDir()) + " || exit 1\n" + lines.join("\n") + "\necho DONE\nMFEOF\n"
-    + "nohup sh ~/.meridian/hf-dl.sh > ~/.meridian/hf-dl.log 2>&1 &\necho STARTED";
+    + "setsid nohup sh ~/.meridian/hf-dl.sh > ~/.meridian/hf-dl.log 2>&1 &\nP=$!; echo $P > ~/.meridian/hf-dl.pid; echo STARTED" + (stay ? "; while kill -0 $P 2>/dev/null; do sleep 2; done" : "");
 }
 /* how much of a download has come: every part's file, finished or still .part, against the size Hugging Face gave */
 function hfSizeCmd(d) {
@@ -52,13 +55,13 @@ function hfFinish(ok, words) {
 }
 function hfCheck() {
   const d = X.mesh.hfdl; if (!d) { hfFinish(false, "Forgotten"); return; }
-  MeridianEngines.script("tail -c 400 ~/.meridian/hf-dl.log 2>/dev/null | tr '\\r' '\\n' | grep -v '^\\s*$' | tail -n 2; " + hfSizeCmd(d), 30, { from: "models" }).then(function (r) {
+  MeridianEngines.script("tail -c 400 ~/.meridian/hf-dl.log 2>/dev/null | tr '\\r' '\\n' | grep -v '^\\s*$' | tail -n 2; grep -qs '^State:.*T' /proc/$(cat ~/.meridian/hf-dl.pid 2>/dev/null)/status && echo HELD; " + hfSizeCmd(d), 30, { from: "models" }).then(function (r) {
     const out = String(r.out || ""), size = Number((out.match(/SIZE (\d+)/) || [])[1] || 0), log = out.replace(/SIZE \d+\s*$/, "").trim();
     let done = "";
     if (/\bDONE\b/.test(log)) { X.mesh.hfdl = null; const path = hfDir() + "/" + d.file; if (!meshModels().some(function (m) { return meshPath(m.file) === path; })) chatFire("model-file", { path: path, mmproj: "", bytes: d.bytes }); done = "Downloaded and added: " + d.name; hfFinish(true, done); }
     else if (/\bFAIL\b/.test(log)) { d.msg = "The download stopped: " + log.split("\n").pop().slice(0, 120); hfFinish(false, d.msg); }
     else {
-      d.got = size; d.msg = "Downloading: " + hfWords(size, d.bytes);
+      d.got = size; d.msg = (/\bHELD\b/.test(log) ? "Paused by Core until the phone has room again: " : "Downloading: ") + hfWords(size, d.bytes);
       if (hfRun) hfRun.progress(hfStep, hfWords(size, d.bytes), d.bytes ? Math.min(1, size / d.bytes) : null);
     }
     saveX(); paint(); if (done) toast(done);
@@ -122,7 +125,9 @@ function wireHf() {
   document.querySelectorAll("[data-hfget]").forEach(function (b) { b.onclick = function () {
     const f = hfUi.files[Number(b.getAttribute("data-hfget"))]; if (!f || X.mesh.hfdl) return;
     const off = window.MeridianOffline ? MeridianOffline("https://huggingface.co/") : ""; if (off) { toast(off); return; }
-    MeridianEngines.script(hfScript(f), 30, { from: "models", kind: "download" }).then(function (r) {
+    /* with Core the job stays as long as the download; its answer comes at once only when it was not started */
+    const stay = !!(window.MeridianJobs && MeridianJobs.available()), job = MeridianEngines.script(hfScript(f, stay), stay ? 21000 : 30, { from: "models", kind: "download", quiet: stay });
+    (stay ? Promise.race([job, new Promise(function (ok) { setTimeout(function () { ok({ out: "STARTED" }); }, 2500); })]) : job).then(function (r) {
       if (!/STARTED/.test(String(r.out || ""))) { toast(String(r.out || "Termux did not start the download").split("\n")[0]); return; }
       X.mesh.hfdl = { name: f.name, file: String(f.path).replace(/^.*\//, ""), parts: hfParts(f.path).map(function (p) { return p.replace(/^.*\//, ""); }), bytes: f.bytes || 0, msg: "" }; saveX();
       hfWatch();
