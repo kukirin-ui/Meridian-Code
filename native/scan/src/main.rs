@@ -19,7 +19,7 @@ fn run_cli() -> Value {
     let Some(op) = std::env::args().nth(1) else {
         return json!({
             "ok": false,
-            "why": "usage: meridian-scan <index|map|find|search|uses|impact|around>"
+            "why": "usage: meridian-scan <index|map|find|search|uses|impact|around|edges>"
         });
     };
 

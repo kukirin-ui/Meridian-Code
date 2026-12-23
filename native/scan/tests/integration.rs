@@ -759,3 +759,32 @@ export function renderMetric(x, y) {
         assert!(it["code"].as_str().unwrap().trim_end().ends_with('}'), "cut mid-function: {it}");
     }
 }
+
+#[test]
+fn edges_file_and_folder_levels_with_focus_and_max() {
+    let tmp = TempDir::new("edges");
+    tmp.write("core/net.js", "export function sendPacket(p) { return p; }\n");
+    tmp.write("ui/panel.js", "import { sendPacket } from \"../core/net.js\";\nexport function showPanel() { return sendPacket(1); }\n");
+    tmp.write("app/main.js", "import { showPanel } from \"../ui/panel.js\";\nexport function bootApp() { return showPanel(); }\n");
+
+    clear_cache(&tmp.path);
+
+    // File level
+    let ef = scan::run("edges", &json!({ "root": tmp.root_str(), "level": "file" }));
+    assert_eq!(ef["ok"], true, "edges file: {ef}");
+    assert_eq!(ef["level"], "file");
+    let edges = ef["edges"].as_array().unwrap();
+    assert!(edges.iter().any(|e| e["from"] == "ui/panel.js" && e["to"] == "core/net.js"));
+    assert!(edges.iter().any(|e| e["from"] == "app/main.js" && e["to"] == "ui/panel.js"));
+
+    // Folder level with focus and max=1
+    let ed = scan::run(
+        "edges",
+        &json!({ "root": tmp.root_str(), "level": "folder", "focus": "ui", "max": 1 }),
+    );
+    assert_eq!(ed["ok"], true, "edges folder: {ed}");
+    assert_eq!(ed["level"], "folder");
+    assert_eq!(ed["edges"].as_array().unwrap().len(), 1);
+    assert_eq!(ed["truncated"], true);
+    assert!(ed["total"].as_u64().unwrap() >= 2);
+}

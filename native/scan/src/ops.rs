@@ -28,8 +28,9 @@ pub fn dispatch(op: &str, args: &Value) -> Result<Value, String> {
         "uses" => op_uses(args),
         "impact" => op_impact(args),
         "around" => crate::around::op_around(args),
+        "edges" => op_edges(args),
         other => Err(format!(
-            "unknown operation '{other}'; expected index, map, find, search, uses, impact, or around"
+            "unknown operation '{other}'; expected index, map, find, search, uses, impact, around, or edges"
         )),
     }
 }
@@ -701,6 +702,199 @@ fn op_impact(args: &Value) -> Result<Value, String> {
         "direct": direct_json,
         "transitive": trans_json,
         "tests": tests_json,
+    }))
+}
+
+
+// ---------------- 7. edges ----------------
+
+fn op_edges(args: &Value) -> Result<Value, String> {
+    let root = get_root(args)?;
+    let level = args
+        .get("level")
+        .and_then(|v| v.as_str())
+        .unwrap_or("file")
+        .trim()
+        .to_ascii_lowercase();
+    if level != "file" && level != "folder" {
+        return Err(format!(
+            "invalid level '{level}'; expected 'file' or 'folder'"
+        ));
+    }
+
+    let focus = string_or_array(args.get("focus"));
+    let max_edges = args
+        .get("max")
+        .and_then(|v| v.as_u64())
+        .map(|n| n as usize)
+        .unwrap_or(200)
+        .clamp(1, 10_000);
+
+    let (index, _) = load_or_refresh(&root)?;
+    let graph = UseGraph::build(&index);
+
+    let node_key = |path: &str| -> String {
+        if level == "folder" {
+            let dir = crate::path::folder_of(path);
+            if dir.is_empty() {
+                ".".to_string()
+            } else {
+                dir.to_string()
+            }
+        } else {
+            path.to_string()
+        }
+    };
+
+    #[derive(Default)]
+    struct NodeAgg {
+        files: usize,
+        lines: u64,
+        defs: usize,
+    }
+    let mut node_stats: HashMap<String, NodeAgg> = HashMap::new();
+    for f in &index.files {
+        if f.lang.is_none() {
+            continue;
+        }
+        let k = node_key(&f.path);
+        let st = node_stats.entry(k).or_default();
+        st.files += 1;
+        st.lines += u64::from(f.lines);
+        st.defs += f.defs.len();
+    }
+
+    #[derive(Default)]
+    struct EdgeAgg {
+        weight: f64,
+        imports: usize,
+        uses: usize,
+    }
+
+    let mut agg: HashMap<(String, String), EdgeAgg> = HashMap::new();
+    for (u, edges) in graph.out_edges.iter().enumerate() {
+        let from_k = node_key(&index.files[u].path);
+        for &(v, w) in edges {
+            let to_k = node_key(&index.files[v].path);
+            if from_k == to_k {
+                continue;
+            }
+            let is_imp = graph.import_targets[u].contains(&v);
+            let e = agg.entry((from_k.clone(), to_k)).or_default();
+            e.weight += w;
+            if is_imp {
+                e.imports += 1;
+                if w > 3.01 {
+                    e.uses += 1;
+                }
+            } else {
+                e.uses += 1;
+            }
+        }
+    }
+
+    let focus_lower: Vec<String> = focus
+        .iter()
+        .map(|s| s.trim().trim_start_matches("./").to_ascii_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    let matches_focus = |id: &str| -> bool {
+        if focus_lower.is_empty() {
+            return false;
+        }
+        let low = id.to_ascii_lowercase();
+        focus_lower
+            .iter()
+            .any(|q| low == *q || low.contains(q.as_str()) || q.starts_with(&format!("{low}/")))
+    };
+
+    struct EdgeRow {
+        from: String,
+        to: String,
+        weight: f64,
+        rank_score: f64,
+        imports: usize,
+        uses: usize,
+    }
+
+    let mut rows: Vec<EdgeRow> = agg
+        .into_iter()
+        .map(|((from, to), e)| {
+            let focus_boost = if matches_focus(&from) || matches_focus(&to) {
+                100.0
+            } else {
+                1.0
+            };
+            EdgeRow {
+                from,
+                to,
+                weight: e.weight,
+                rank_score: e.weight * focus_boost,
+                imports: e.imports,
+                uses: e.uses,
+            }
+        })
+        .collect();
+
+    rows.sort_by(|a, b| {
+        b.rank_score
+            .partial_cmp(&a.rank_score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.from.cmp(&b.from))
+            .then_with(|| a.to.cmp(&b.to))
+    });
+
+    let total = rows.len();
+    let truncated = total > max_edges;
+    rows.truncate(max_edges);
+
+    let mut active_nodes: HashSet<String> = HashSet::new();
+    let edges_json: Vec<Value> = rows
+        .into_iter()
+        .map(|r| {
+            active_nodes.insert(r.from.clone());
+            active_nodes.insert(r.to.clone());
+            let mut kinds = Vec::new();
+            if r.imports > 0 {
+                kinds.push("import");
+            }
+            if r.uses > 0 {
+                kinds.push("use");
+            }
+            json!({
+                "from": r.from,
+                "to": r.to,
+                "weight": (r.weight * 100.0).round() / 100.0,
+                "imports": r.imports,
+                "uses": r.uses,
+                "kinds": kinds,
+            })
+        })
+        .collect();
+
+    let mut node_ids: Vec<String> = active_nodes.into_iter().collect();
+    node_ids.sort();
+    let nodes_json: Vec<Value> = node_ids
+        .into_iter()
+        .map(|id| {
+            let st = node_stats.get(&id);
+            json!({
+                "id": id,
+                "files": st.map_or(0, |s| s.files),
+                "lines": st.map_or(0, |s| s.lines),
+                "defs": st.map_or(0, |s| s.defs),
+            })
+        })
+        .collect();
+
+    Ok(json!({
+        "ok": true,
+        "level": level,
+        "nodes": nodes_json,
+        "edges": edges_json,
+        "total": total,
+        "truncated": truncated,
     }))
 }
 
