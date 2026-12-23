@@ -129,6 +129,11 @@ fn start(line: &Arc<Line>, id: u32, o: Order) {
     }
     if let Ok(me) = env::current_exe() {
         c.env("MERIDIAN_WIRE", me); // a script finds the runner (prove.rs) by this, and knows by it that there is one
+        // the project reader (native/scan) lies beside this program in Core's library folder
+        let scan = std::path::Path::new(me).with_file_name("libmeridian_scan.so");
+        if scan.is_file() {
+            c.env("MERIDIAN_SCAN", scan);
+        }
     }
     for e in &o.env {
         if let Some((k, v)) = e.split_once('=') {

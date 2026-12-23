@@ -30,6 +30,20 @@
    "probe": ""
   },
   {
+   "id": "agent/look",
+   "name": "Project reader",
+   "kind": "script",
+   "state": "built",
+   "home": "parallel",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Reads a project folder whole, without a model: its map, who defines and who uses a name, what depends on a file, and what the project says about an error. One reader (native/scan, Rust) for the Coder, the Fixer, the Debugger, Android Lab and Media.",
+   "depends": [],
+   "category": "processor",
+   "probe": ""
+  },
+  {
    "id": "agent/rescue",
    "name": "Rescue",
    "kind": "service",

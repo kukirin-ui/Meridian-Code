@@ -1,0 +1,20 @@
+# Project reader
+
+- Kind: script · state: built · after: - · web after: kernel/page
+
+What a project folder says about itself, without a model. One reader for every engine: `build.look`.
+
+- **The reader** is `native/scan` (Rust, written by the Grok agent). Core carries it (`libmeridian_scan.so`); it runs in Termux,
+  where the project is, and keeps an index in `~/.meridian/cache/agent-coder/scan`, so a second look reads only what changed.
+  No limit on the number of files; what it skips it names.
+- **map, find, search, uses, impact** are the reader's own answers.
+- **error** starts from an error text: the places it names, put into the project's own paths, and for each missing name who
+  defines it, or the nearest name there is. It is one Termux job. It reads the words of Python, JavaScript, Java, Kotlin, C, C++,
+  Rust, Lua and Ruby errors.
+- **Who asks:** the Coder (its map, the tool `uses`, and every failing check), the Fixer (its model seats get it beside the
+  debugger's view, also when the program does not build), Diagnose (as the first cause, when the command ran in a project) and
+  Android Lab (as measured findings; without a folder it reads the project that is open in the Coder).
+- **Without a model** all of this is shown as it is. With one, the model reads it before it writes anything.
+- **Not here:** a Core without the reader, or without the open line to Termux, answers not-here; the Coder then uses its own
+  small map (80 files). The folder has to be inside Termux's home or the shared storage, and is never the whole of either.
+- **Not yet:** the Debugger's page and Media's diagram of a project wait for the reader's ops `around` and `edges`.

@@ -409,7 +409,16 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
       (vars.length ? "Variables there: " + vars.join(", ") : "No local variables there.") + (stack.length ? "\nCall stack (innermost first): " + stack.join(" < ") : "");
   }
   var MDTOOL = { pdb: "pdb", node: "node inspect", lldb: "lldb", gdb: "gdb" };
+  /* what a model seat gets beside the code: the project's own facts about the error (build.look: who defines the missing name, or the
+     nearest one; needs the case's folder, c.root), then what a debugger run saw. Both come without a model, and Diagnose shows them too */
+  function projectSays(c, errText) {
+    if (!c.root || !MeridianEngines.has("build", "look")) return Promise.resolve("");
+    return MeridianEngines.ask("build", "look", { op: "error", root: c.root, error: String(errText || c.error && c.error.text || "") }, { from: "fixer" }).then(function (r) { return r.verdict === "found" && r.output.text ? "The project's own files say:\n" + r.output.text : ""; });
+  }
   function debugView(c, files, errText) {
+    return Promise.all([projectSays(c, errText), noBuild(c) ? "" : debugRun(c, files, errText)]).then(function (x) { return x.filter(Boolean).join("\n\n"); });
+  }
+  function debugRun(c, files, errText) {
     var MD = W.MeridianDebug, all = textsFor(c, files);
     if (!MeridianEngines.has("run", "script") || all.some(function (f) { return !safeCasePath(f.path); })) return Promise.resolve("");
     var id = ("v" + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6)).slice(0, 10), dir = HOME + "/meridian-sandbox/dbg/" + id;
@@ -710,11 +719,11 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var pre = t.off ? "Parallel's helper off" : "templates ✗" + (part && part.chain ? " (part: " + part.chain.join("+") + ")" : "");
     /* the debugger is a tool of its own: it runs whether models exist or not, and what it found is shown */
     var errText = String((mc.error && mc.error.text) || "");
-    var dbg = t.off ? Promise.resolve("") : noBuild(mc) ? (emit("try", { id: c.id, stage: "debugger", note: "The program does not build: no debugger run; the compiler's message is the finding" }), Promise.resolve(""))
+    var dbg = t.off ? Promise.resolve("") : noBuild(mc) ? (emit("try", { id: c.id, stage: "debugger", note: "The program does not build: no debugger run; the compiler's message is the finding, with what the project's files say" }), debugView(mc, null, errText))
       : (emit("try", { id: c.id, stage: "debugger", note: "The debugger runs the program and reads the real values where it fails" }), debugView(mc, null, errText));
     return dbg.then(function (view) {
       emit("trace", { n: n, id: c.id, lines: view ? view.split("\n").length : 0, stage: "debugger", view: view });
-      if (!t.off) pre += " · debugger " + (view ? "ran" : noBuild(mc) ? "skipped (does not build)" : "found nothing");
+      if (!t.off) pre += " · debugger " + (noBuild(mc) ? "skipped (does not build)" : view ? "ran" : "found nothing");
       /* 3.0.00: the Core Reasoner, no model: the three likeliest causes and the check that tells them apart. The models get it
          with the debugger's view; a case nobody fixes ends with it instead of a bare "Not fixed" */
       var rs = t.off ? null : reasonFor(mc, t, errText), rt = reasonText(rs);
@@ -951,7 +960,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var lang = String(i.lang || EXT[(/\.(\w+)$/.exec(files[0].path) || [])[1]] || ""), o = OWN[lang], run = i.run && i.run.cmd ? i.run : null;
     if (!run && o && files.length === 1) run = { build: o.build.split(o.path).join(files[0].path), cmd: o.cmd.split(o.path).join(files[0].path), memMB: o.memMB };
     var given = i.expect != null && String(i.expect) !== "", paths = files.map(function (f) { return f.path; });
-    var c = { id: "ask-" + Date.now().toString(36) + "-" + (++fixing), lang: lang, files: files, run: run, expect: given ? String(i.expect) : "", faults: [], from: String(i.from || "") };
+    var c = { root: String(i.root || ""), id: "ask-" + Date.now().toString(36) + "-" + (++fixing), lang: lang, files: files, run: run, expect: given ? String(i.expect) : "", faults: [], from: String(i.from || "") };
     if (!given) c.pass = "exit";
     if (Array.isArray(i.editable)) { c.editable = i.editable.map(String); c.locked = paths.filter(function (p) { return c.editable.indexOf(p) < 0; }); }
     if (Array.isArray(i.locked)) { c.locked = (c.locked || []).concat(i.locked.map(String)); if (!c.editable) c.editable = paths.filter(function (p) { return c.locked.indexOf(p) < 0; }); }
@@ -1017,7 +1026,8 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
       var snap = D.snapshot({ cmd: cmd, cwd: i.cwd || "", out: err.text + (err.exit != null ? "\nexit " + err.exit : ""), exitKnown: err.exit != null }), cls = D.classify(snap), plan = D.planChecks(snap, cls);
       /* the checks only read, each has its own time limit; they run when the asker wants them */
       var probe = i.checks === true && MeridianEngines.has("run", "script") ? shell(D.probeScript(snap, plan), 60).then(function (r) { return D.parseProbe(r.out); }, function () { return null; }) : Promise.resolve(undefined);
-      return probe.then(function (p) {
+      return Promise.all([probe, projectSays({ root: String(i.root || i.cwd || "") }, err.text)]).then(function (got) {
+        var p = got[0];
         if (p !== undefined) D.applyEvidence(snap, p);
         var checks = p === undefined ? [] : D.judgeChecks(plan, p, snap), an = D.analyse(snap, cls, checks), causes = an.finding.causes, where = [], tries = [], kind = MR && MR.errClass ? MR.errClass(err) : "";
         if (c && MR) {
@@ -1028,10 +1038,10 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
         }
         var out = { verdict: causes.some(function (x) { return x.confirmed; }) && checks.length ? "confirmed" : v ? "fails" : "", summary: snap.keyLine, kind: kind, family: cls.primary, lang: c ? c.lang : "", where: where, causes: causes.map(function (x) { return { text: x.text, confidence: x.confidence, confirmed: x.confirmed === true && checks.length > 0, stated: !!x.stated, evidence: x.evidence }; }),
           fixes: an.fixes.map(function (f) { return { title: f.title, level: f.level, cmd: f.cmd || "", changes: f.changes || "", why: f.why || "", risk: f.risk || "", verify: f.verify || "", undo: f.undo || "", manual: !!f.manual }; }), tries: tries,
-          checks: checks.map(function (k) { return { label: k.label, result: k.result, note: k.note }; }), missing: snap.missing.slice(0, 12), used: [], by: "parallel" };
+          checks: checks.map(function (k) { return { label: k.label, result: k.result, note: k.note }; }), missing: snap.missing.slice(0, 12), project: got[1], used: [], by: "parallel" };
         out.evidence = [v ? "the Sandbox ran " + c.run.cmd : "", checks.length ? checks.filter(function (k) { return k.result !== "unknown"; }).length + " of " + checks.length + " read-only checks answered" : ""].filter(Boolean).join("; ") || "read from the error" + (c ? " and the code" : "") + "; nothing was run";
         if (!i.deep || !c || !helperOn() || ctx.signal && ctx.signal.aborted) return out;
-        return (noBuild(c) ? Promise.resolve("") : debugView(c, null, err.text)).then(function (view) { out.view = view; var rs = reasonFor(c, null, err.text); out.reason = reasonText(rs); if (view) out.evidence += "; the debugger read the real values"; return out; });
+        return debugView(c, null, err.text).then(function (view) { out.view = view; var rs = reasonFor(c, null, err.text); out.reason = reasonText(rs); if (view) out.evidence += "; the debugger read the real values"; return out; });
       });
     });
   }

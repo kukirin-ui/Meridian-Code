@@ -1,5 +1,6 @@
 ask assurance.health
 ask assurance.selftest
+ask build.look
 ask build.program
 ask build.project
 ask knowledge.brief
@@ -1381,6 +1382,7 @@ capability Coder: Coder fix cards
 capability Coder: Fails first
 capability Coder: Forge
 capability Coder: Proven cards
+capability Coder: Reads the whole project
 capability Coder: Rescue
 capability Coder: Reverse engineering
 capability Coder: Undo
@@ -4123,6 +4125,9 @@ page parallel MeridianLibrary.search
 page parallel MeridianLibrary.stats
 page parallel MeridianLinks.open
 page parallel MeridianLinks.row
+page parallel MeridianLook._apart
+page parallel MeridianLook._names
+page parallel MeridianLook._places
 page parallel MeridianMBD.applyTree
 page parallel MeridianMBD.canonical
 page parallel MeridianMBD.entropy

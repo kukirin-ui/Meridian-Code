@@ -74,6 +74,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 ## Coder
 
 - **Work on a project**: Edits a project folder in Termux like a coding agent: it gathers, plans, edits and checks. (`agent/coder`)
+- **Reads the whole project**: Without a model, for a project of any size: a map, who defines and who uses a name, what a change touches, and what your own files say about an error. The Coder, the Fixer, Diagnose and Android Lab all read through it. (`agent/look`, `agent/coder`, `fixer/autofeed`, `lab/android`)
 - **Fails first**: Makes a small program that shows the problem before changing anything, and that program judges the change. (`agent/coder`)
 - **Asks before it acts**: Every edit and command waits for your yes unless you allow more, and Stop really stops the work in Termux. (`agent/coder`, `fixer/sandbox`)
 - **Undo**: Every change can be put back, one at a time or all at once. (`agent/coder`)

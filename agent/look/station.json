@@ -1,0 +1,17 @@
+{
+ "station": 1,
+ "area": "agent",
+ "id": "look",
+ "name": "Project reader",
+ "kind": "script",
+ "state": "built",
+ "purpose": "Reads a project folder whole, without a model: its map, who defines and who uses a name, what depends on a file, and what the project says about an error. One reader (native/scan, Rust) for the Coder, the Fixer, the Debugger, Android Lab and Media.",
+ "after": [],
+ "web_after": [
+  "kernel/page"
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Reads a project folder whole, without a model: its map, who defines and who uses a name, what depends on a file, and what the project says about an error. One reader (native/scan, Rust) for the Coder, the Fixer, the Debugger, Android Lab and Media."
+}

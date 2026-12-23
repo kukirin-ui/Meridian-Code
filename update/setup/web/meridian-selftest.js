@@ -149,6 +149,7 @@
     "run.script": [{ script: "echo four; exit 3", quiet: true }, function (r) { var o = r.output; return o && o.state === "ran" && o.code === 3 && /^four/.test(o.out) ? "" : o && o.why || r.why || "Termux did not give the script's own output and exit code"; }],
     "run.tools": [{ fresh: true }, function (r) { var o = r.output; return o && o.langs && typeof o.langs.python === "boolean" ? "" : r.why || "it did not say what Termux can run programs with"; }],
     "run.code": [{ lang: "python", files: [{ path: "main.py", text: "print(2 + 2)\n" }], cmd: "python3 main.py", expect: "4\n" }, function (r) { return r.verdict === "pass" ? "" : (r.output && r.output.why || r.why || "the Sandbox did not print 4"); }],
+    "build.look": [{ op: "error", error: "all is well" }, function (r) { return r.verdict === "nothing" ? "" : r.why || "it found something in a text that names nothing"; }],
     "repair.diagnose": [{ error: "NameError: name 'totl' is not defined" }, function (r) { return r.output && typeof r.output.summary === "string" && r.output.summary ? "" : "it gave no summary"; }],
     /* benchmark: nothing is learned from it; the template finds the wrong name, so no model is asked */
     "repair.fix": [{ files: [{ path: "main.py", text: "total = 4\nprint(totl)\n" }], run: { cmd: "python3 main.py" }, lang: "python", expect: "4\n", benchmark: true }, function (r) { return r.verdict === "pass" && r.output && /print\(total\)/.test(((r.output.files || [])[0] || {}).text) ? "" : r.output && r.output.why || r.why || "it did not repair one misspelt name"; }],

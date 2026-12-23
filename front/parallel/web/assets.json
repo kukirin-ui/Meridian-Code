@@ -43,6 +43,7 @@
   "meridian-media.js": "media/stage/web/meridian-media.js",
   "meridian-render.js": "media/render/web/meridian-render.js",
   "meridian-diagram.js": "media/diagram/web/meridian-diagram.js",
+  "meridian-look.js": "agent/look/web/meridian-look.js",
   "meridian-coder.js": "agent/coder/web/meridian-coder.js",
   "meridian-diag-bridge.js": "fixer/flow/web/meridian-diag-bridge.js",
   "meridian-android-map.js": "lab/lab/web/meridian-android-map.js",

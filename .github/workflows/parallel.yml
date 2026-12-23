@@ -5,6 +5,7 @@ on:
     # written by tools/gen/ci_paths.py from the stations this app's build reads; do not edit by hand
     paths:
       - 'agent/coder/**'
+      - 'agent/look/**'
       - 'bus/link/**'
       - 'bus/organism/**'
       - 'bus/ports/**'

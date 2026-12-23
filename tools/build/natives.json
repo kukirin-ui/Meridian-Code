@@ -25,7 +25,8 @@
     "station": "kernel/rust",
     "script": "native/build.sh",
     "lib": "libmeridian_jni.so",
-    "wire": "libmeridian_wire.so"
+    "wire": "libmeridian_wire.so",
+    "scan": "libmeridian_scan.so"
   },
   "maven": {
     "androidx.annotation:annotation-jvm:1.9.1": {

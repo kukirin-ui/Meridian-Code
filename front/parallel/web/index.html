@@ -1041,6 +1041,7 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 <script src="meridian-render.js"></script>
 <script src="meridian-media.js"></script>
 <script src="meridian-diagram.js"></script>
+<script src="meridian-look.js"></script>
 <script src="meridian-coder.js"></script>
 <script src="meridian-labs-library.js"></script>
 <script src="meridian-android-map.js"></script>
@@ -7934,7 +7935,9 @@ familyRunCheck();
     var checks = MD.planChecks(snap, cls, extra), script = MD.probeScript(snap, checks), finished = false;
     dg.phase = "collecting"; dg.rec = { snapshot: snap, cls: { primary: cls.primary, contributing: cls.contributing }, checks: [], finding: null, fixes: [], verdict: null, cases: [], pending: checks.map(function (c) { return c.label; }) };
     dg.replay = false; dg.unlocked = {}; dg.ask = ""; dgPaint();
-    var mine = dg.rec, looked = known(fixQuery({ cmd: snap.cmd, out: snap.out }), "small");   /* asked beside the checks, so it costs the report no time */
+    var mine = dg.rec, looked = known(fixQuery({ cmd: snap.cmd, out: snap.out }), "small");
+    /* the project's own files, when the command ran in one: who defines the missing name, or the nearest one there is */
+    var own = snap.out && inp.cwd ? MeridianEngines.ask("build", "look", { op: "error", root: inp.cwd, error: snap.out }, { from: "diagnose" }) : Promise.resolve({});   /* asked beside the checks, so it costs the report no time */
     function finish(out) {
       if (finished) return; finished = true;
       var probe = out == null ? null : MD.parseProbe(out); if (probe && !probe.ended && !Object.keys(probe.sections).length) probe = null;
@@ -7942,8 +7945,10 @@ familyRunCheck();
       var judged = MD.judgeChecks(checks, probe, snap), full = MD.classify(snap);
       var legacy = dgLegacy(snap.cmd, snap.out), res = MD.analyse(snap, full, judged, extra);
       if (legacy && !res.fixes.some(function (f) { return f.level !== "inspect" && !f.manual; })) res = MD.analyse(snap, full, judged, { maps: extra.maps, legacy: legacy });
-      looked.then(function (k) {
+      Promise.all([looked, own]).then(function (g) {
+        var k = g[0], o = g[1].output;
         if (dg.rec !== mine) return;   /* another diagnosis was opened meanwhile */
+        if (o && o.text) res.finding.causes.unshift({ id: "project", family: full.primary, text: o.text, confidence: "high", confirmed: true, evidence: ["The project's files, read now."] });
         dg.rec = { snapshot: snap, cls: { primary: full.primary, contributing: full.contributing }, checks: judged, finding: res.finding, fixes: res.fixes.map(function (f) { f.status = ""; f.tail = ""; return f; }), verdict: null, cases: [],
           recipe: k.cards.length ? { id: k.cards[0].id, title: k.cards[0].title } : null };
         dg.phase = ""; MD.history.save(localStorage, dg.rec);

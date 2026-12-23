@@ -2816,8 +2816,12 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       if (run) add("measured", "Last recorded " + run.kind + ": " + run.status + (run.why ? ". " + run.why : ""), { at: run.at });
     }
     workCase(id, { known: false });
+    /* the project itself: the one the asker names, else the one open in the Coder */
+    var own = log.trim() || input.root ? ctx.ask("build", "look", { op: "error", root: String(input.root || ""), error: log || text }) : Promise.resolve({});
     var link = /https:\/\/[^\s"'<>()]+/.exec(String(input.url || text)), R = link && W.MeridianEngines.has("research", "read") ? ctx.ask("research", "read", { url: link[0].replace(/[.,;:!?]+$/, ""), chars: 4000 }) : Promise.resolve(null);
-    return R.then(function (r) {
+    return Promise.all([R, own]).then(function (g) {
+      var r = g[0], pr = g[1].output;
+      if (pr && pr.text) { used.push("project reader"); pr.text.split("\n").forEach(function (l) { add("measured", l, { what: "project" }); }); }
       var o = r && r.output, q = [c.mission.goal].concat(facts.slice(0, 2).map(function (f) { return f.text; }), findings.filter(function (f) { return f.level === "error"; }).slice(0, 2).map(function (f) { return f.text; })).join(" ").slice(0, 600);
       if (r) { if (o && o.text) { used.push(o.url); add("given", "Read " + (o.title || o.url) + (o.date ? " (" + o.date + ")" : "") + ": " + o.text.replace(/\s+/g, " ").slice(0, 220), { what: "page", url: o.url }); } else notes.push("The link was not read: " + (o && o.note || r.why)); }
       return ctx.ask("knowledge", "find", { q: q, task: true, room: "small", app: "parallel", career: 3 });

@@ -1,7 +1,7 @@
 # agent
 
 <!-- INVENTORY-BEGIN (tools/gen/genstations.py writes this block) -->
-4 stations: 4 built. The full list with evidence is in docs/INVENTORY.md.
+5 stations: 5 built. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
 The Coder and Chat's agent.
@@ -12,5 +12,6 @@ The Coder and Chat's agent.
 
 - [`actions`](actions/CONTEXT.md) (service, built): What Chat does on the owner's word: Termux commands, file jobs, builds and NullCloud commands, each held for a yes and logged.
 - [`coder`](coder/CONTEXT.md) (service, built): Parallel's Coder page: Write new (Code on request) and Work on a project, an agent that edits a project folder in Termux the way a coding agent does: the system gathers and checks by itself (no model), a program that sh…
+- [`look`](look/CONTEXT.md) (script, built): Reads a project folder whole, without a model: its map, who defines and who uses a name, what depends on a file, and what the project says about an error.
 - [`rescue`](rescue/CONTEXT.md) (service, built): When the answering model fails a job, a stronger teacher model is asked to rescue it; the rescue is logged as a lesson.
 - [`turn`](turn/CONTEXT.md) (service, built): a model's turn with tools (Chat's agent): turn.

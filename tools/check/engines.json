@@ -53,6 +53,7 @@
    "page": {"app": "parallel", "go": "coder", "label": "Parallel, Coder"},
    "parts": {
     "Work on a project": ["agent/coder"],
+     "Read a project": ["agent/look"],
     "Write new, Forge": ["fixer/code"]
    }
   },

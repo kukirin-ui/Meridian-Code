@@ -479,6 +479,16 @@
      ]
     },
     {
+     "name": "Reads the whole project",
+     "what": "Without a model, for a project of any size: a map, who defines and who uses a name, what a change touches, and what your own files say about an error. The Coder, the Fixer, Diagnose and Android Lab all read through it.",
+     "stations": [
+      "agent/look",
+      "agent/coder",
+      "fixer/autofeed",
+      "lab/android"
+     ]
+    },
+    {
      "name": "Fails first",
      "what": "Makes a small program that shows the problem before changing anything, and that program judges the change.",
      "stations": [

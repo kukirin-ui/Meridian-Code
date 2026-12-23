@@ -1,0 +1,4 @@
+#!/bin/sh
+# look run
+echo "LIBRARY look: used inside the system, nothing to run alone"
+exit 0

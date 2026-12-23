@@ -71,7 +71,7 @@
   /* the installed copy is named by a hash of this text: any change to it is installed again on the next run */
   function hash(t) { var h = 5381, i; for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(16); }
   var CARD_CHARS = 3000;   /* the library's room in the task text */
-  var TOOLS = ["map", "list", "read", "search", "find", "locate", "inspect", "decompile", "edit", "write", "run", "check", "tick", "ask", "finish"];
+  var TOOLS = ["map", "list", "read", "search", "find", "uses", "locate", "inspect", "decompile", "edit", "write", "run", "check", "tick", "ask", "finish"];
   var SCRIPT = String.raw`#!/usr/bin/env python3
 # coder.py: the Coder's hands in Termux (agent/coder). One call, one JSON answer on stdout.
 #   python3 coder.py OP B64JSON     OP: notes map sources list read raw search find edit write undo run syntax locate
@@ -1347,6 +1347,7 @@ if __name__ == "__main__":
     "read    PATH, FROM, TO      lines of a file, numbered (at most 200 at once)",
     "search  TEXT, PATH          where a text is (case ignored)",
     "find    WORDS               the files these words point at",
+    "uses    NAME                where a function, class or variable is defined and every place that uses it",
     "locate                      run each test alone: the lines the failing tests run most, ranked (Ochiai)",
     "inspect PATH                what a compiled file is (program, library, APK, JAR, DEX): libraries, functions, text inside",
     "decompile PATH, FUNCTION    an APK, JAR or DEX back to Java sources in decompiled/<name>/ (jadx); or one function",
@@ -1588,7 +1589,7 @@ if __name__ == "__main__":
     function changed() { try { onChange(S); } catch (e) { } }
     function phase(x) { S.phase = x; S.visited[x] = true; }
     /* the run in the family's steps sheet (MeridianSteps): every line of the log is one of its steps */
-    var steps = null, STEP_KIND = { read: "file", edit: "file", write: "file", undo: "file", list: "file", map: "search", search: "search", find: "search", locate: "search",
+    var steps = null, STEP_KIND = { read: "file", edit: "file", write: "file", undo: "file", list: "file", map: "search", search: "search", find: "search", uses: "search", locate: "search",
       run: "tool", check: "check", repro: "check", review: "check", tick: "note", plan: "note", ask: "note", finish: "check", end: "check", note: "note" };
     /* more: what the diagram of the run draws besides the words (front/steps): diff, judged, undone, cards, by */
     function say(kind, title, body, ok, more) {
@@ -1651,6 +1652,17 @@ if __name__ == "__main__":
       });
     }
 
+    /* the project reader (build.look, agent/look): null when this Core has none, so coder.py answers as far as it can */
+    function look(name, q) {
+      var E = W.MeridianEngines; if (!E || !E.has || !E.has("build", "look")) return Promise.resolve(null);
+      return E.ask("build", "look", Object.assign({ op: name, root: S.root }, q), { from: "coder", signal: opts.signal }).then(function (r) { return r.verdict === "found" ? r.output : null; });
+    }
+    function usesText(L) {
+      if (!L) return "nothing in the project defines or uses it (or this Core has no project reader: search finds the text)";
+      var d = L.definitions || [], u = L.uses || [];
+      return (d.length ? "defined:\n" + d.slice(0, 8).map(function (x) { return "  " + x.file + ":" + x.line + ": " + String(x.sig || "").trim().slice(0, 160); }).join("\n") : "not defined in this project") + "\nused in " + u.length + " places:\n"
+        + u.slice(0, 30).map(function (x) { return "  " + x.file + ":" + x.line + ": " + String(x.text || "").trim().slice(0, 140); }).join("\n") + (u.length > 30 ? "\n  ... " + (u.length - 30) + " more" : "");
+    }
     function gather() {
       S.status = "gathering"; phase("gather"); say("step", "Gathering: notes, map, files, cards");
       var words = (S.task.toLowerCase().match(/[a-z_][a-z0-9_]{2,}/g) || []).filter(function (w) { return ["the", "and", "for", "that", "with", "this", "from", "make", "fix", "when", "into", "should", "so", "it", "returns"].indexOf(w) < 0; });
@@ -1661,13 +1673,16 @@ if __name__ == "__main__":
           W.MeridianCodeEngine ? op("sources", {}, 90000).catch(function () { return { ok: false }; }) : Promise.resolve({ ok: false }),
           op("compiled", {}, 60000).catch(function () { return { ok: false }; })]);
       }).then(function (got) {
+        /* the whole project, however big (build.look); coder.py's own map holds 80 files and stays for a Core without the reader */
+        return look("map", { focus: got[1].ok ? got[1].files.slice(0, 5) : [], budget: 5000 }).then(function (L) { return got.concat([L]); });
+      }).then(function (got) {
         var map = got[0].ok ? got[0].map : "", files = got[1].ok ? got[1].files : [], kn = got[2] || "", cards = String(typeof kn === "string" ? kn : kn.text || "").slice(0, CARD_CHARS);
         S.cardIds = cards && kn.used || [];
         S.map = map; S.files = files.slice(0, 8); S.cards = !!cards;
         say("gather", "Gathered", (S.notes.file ? "notes: " + S.notes.file + (S.check ? " · check: " + S.check : "") + "\n" : "no notes file (MERIDIAN.md)\n") + "files the task points at: " + (files.join(", ") || "none") + (cards ? "\ncards: found" : "\ncards: none"));
         var ctx = "TASK: " + S.task + "\n\nPROJECT FOLDER: " + S.root;
         if (S.notes.text) ctx += "\n\nPROJECT NOTES (" + S.notes.file + "):\n" + S.notes.text;
-        var rm = rankedMap(map, got[3] && got[3].ok ? got[3].files : null, files, 5000);
+        var rm = got[5] ? { ranked: true, text: got[5].map } : rankedMap(map, got[3] && got[3].ok ? got[3].files : null, files, 5000);
         S.mapRanked = rm.ranked;
         ctx += "\n\nMAP" + (rm.ranked ? " (most used first: PageRank over who uses whose names, toward the files the task points at)" : "") + ":\n" + rm.text;
         if (files.length) ctx += "\n\nFILES THE TASK POINTS AT: " + files.join(", ");
@@ -1687,7 +1702,11 @@ if __name__ == "__main__":
           var pass = r.ok && r.exit === 0;
           S.lastCheck = { ok: pass, exit: r.exit, out: r.out || r.why || "" }; if (pass) S.dirty = false; if (S.turns.length) S.judged = pass; if (!pass && !S.firstFail) S.firstFail = String(r.out || r.why || "").slice(-2000);
           say("check", pass ? "Check passes" : "Check fails (exit " + r.exit + ")", r.out || r.why, pass, { judged: pass, out: r.out });
-          return S.lastCheck;
+          /* what the project itself says about the failure, before any model reads it: who defines the missing name, or the nearest one */
+          return pass ? S.lastCheck : look("error", { error: String(r.out || "") }).then(function (L) {
+            if (L && L.text) { S.lastCheck.out += "\n\nWHAT THE PROJECT SAYS ABOUT IT:\n" + L.text; say("note", "The project says", L.text); }
+            return S.lastCheck;
+          });
         });
       });
     }
@@ -2038,7 +2057,8 @@ if __name__ == "__main__":
 
     function act(call) {
       var t = call.tool, a = call.args;
-      if (t === "map") return op("map", {}).then(function (r) { return r.ok ? r.map : r.why; });
+      if (t === "map") return look("map", { focus: S.files || [], budget: 6000 }).then(function (L) { return L ? L.map : op("map", {}).then(function (r) { return r.ok ? r.map : r.why; }); });
+      if (t === "uses") return look("uses", { name: String(a.name || a.text || "") }).then(usesText);
       if (t === "list") return op("list", { path: a.path || ".", depth: Number(a.depth) || 2 }).then(function (r) { return r.ok ? r.list : r.why; });
       if (t === "read") {
         /* SWE-agent's viewer: a window (100 lines for a small model's context, 200 for a large one), what lies above and

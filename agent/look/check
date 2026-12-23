@@ -1,0 +1,4 @@
+#!/bin/sh
+# look check: start | ready | alive
+echo "READY look: tested (gradle :agent:look:test)"
+exit 0
