@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.0.9 (unknown)
+
+- **A local model that uses tools.** A model on your phone can now search your library, run a small program, work out exact sums, read the phone's state, repair code, read a project, draw a picture or a diagram, and go on with what it learned. The phone is asked first; the web only when the library has nothing, and only when you switched it on.
+- **See every step while it works.** Each tool shows live under the answer, marked phone or web. One tap opens the diagram of the whole turn.
+- **A Coder that asks for help.** While it works on a project it can look something up, try a small program outside your project, and get the Fixer's diagnosis when a check fails. It tells you why it wants to run a command, and after it read a web page its commands wait for you.
+- **The Coder and the Fixer know your whole project.** One fast reader finds where a name is defined, who uses it and what a change can break, also in large projects.
+- **Edits that find their place.** A change goes in even when the model did not copy the old lines exactly, and only what it changes is written.
+- **Hard questions go to a stronger model.** Each message is weighed first. An easy one gets the small quick model, a hard one the bigger one, and an empty answer goes on to the next.
+- **One AutoTune.** Every place that looks for faster settings now asks the same engine. It measures, repeats the winner, and keeps a setting only when it is really faster.
+- **Pause means pause.** When the phone gets too hot or low on battery, long work stops where it is and goes on from there later.
+- **Repair and Build work with Parallel closed.** Another app can ask for them, and you still allow each change in a notification.
+- **Aurora's models look after themselves.** Core downloads and checks what she needs.
+- **Exact sums at any length.** Long numbers are right to the last digit.
+
 ## 4.0.8 (2026-12-22)
 
 - **One search for the whole family.** Chat, Aurora, the Coder, Media and NullCloud now ask the same library the same way, in English or Croatian; the Coder, Media and Aurora in Parallel and Core search by meaning too.
