@@ -18,6 +18,8 @@ public final class TermuxJobClass {
 
     public enum Kind {
         BUILD("build", 512, 2, false, false, false),
+        /** a model being measured: the phone to itself (Governor Need.alone) */
+        TEST("test", 0, 0, false, false, false),
         DOWNLOAD("download", 128, 0, true, true, true),
         INDEX("index", 256, 1, false, false, true),
         UPKEEP("upkeep", 64, 1, false, false, true),

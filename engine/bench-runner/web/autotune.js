@@ -280,7 +280,7 @@ MeridianPage.provide("bench.autotune", function () { return window.MeridianAutoT
   function job(sc, polls, live, cmd) {
     var w = (typeof wakeWrite === "function" ? wakeWrite() : "") + sc;
     /* 3.0.32 a test runs detached so the live window can read it while it runs; its command line shows in the window's terminal */
-    return live && MeridianPage.need("chat.live") ? MeridianPage.need("chat.live").run(w, { max: Math.round((polls || 1200) / 2), cmd: cmd }) : MeridianEngines.script(w, (polls || 1200) / 2, { from: "models", run: "autotune" });
+    return live && MeridianPage.need("chat.live") ? MeridianPage.need("chat.live").run(w, { max: Math.round((polls || 1200) / 2), cmd: cmd }) : MeridianEngines.script(w, (polls || 1200) / 2, { from: "models", run: "autotune", kind: "test" });
   }
   function sideOf(s) { return s.backend === "cpu" ? "CPU" : s.backend === "hybrid" ? "CPU+GPU" : "GPU"; }
   function stopped(repaint) { if (!ST.stop) return false; ST.run = false; ST.cur = -1; say("Stopped. Nothing was changed by this run.", repaint); return true; }

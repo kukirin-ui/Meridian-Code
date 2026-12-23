@@ -33,6 +33,7 @@ public final class Governor {
     /** who pauses first when room is needed: the lowest rank, then the newest grant; one order for preemption in place() and for shed() */
     private static final Comparator<Lease> PAUSE_ORDER = Comparator.comparingInt((Lease x) -> -x.rank.ordinal()).thenComparingLong(x -> -x.granted);
 
+    static final String MEASURING = "a model is being measured and has the phone to itself; this can start when the test ends";
     /** a job's rank: lower is more important. The owner's own action first, upkeep last */
     public enum Rank {
         OWNER_NOW("what you are doing right now"), AURORA("Aurora listening or speaking"), MODEL("a model answering"),
@@ -44,13 +45,17 @@ public final class Governor {
 
     /** what a job needs while it runs */
     public static final class Need {
-        public long ramMb; public int bigCores; public boolean gpu, mic, net, mobileDataOk;
+        public long ramMb; public int bigCores; public boolean gpu, mic, net, mobileDataOk, alone;
         public static Need of(long ramMb, int bigCores) { Need n = new Need(); n.ramMb = Math.max(0, ramMb); n.bigCores = Math.max(0, bigCores); return n; }
         public Need gpu() { gpu = true; return this; }
         public Need mic() { mic = true; return this; }
+        /** a measurement: anything heavy beside it would change its numbers, so nothing heavy starts until it ends; what the
+         *  owner does and Aurora's voice still go on. The models that run are stopped by the test's own script */
+        public Need alone() { alone = true; return this; }
         public Need net(boolean mobileDataOk) { net = true; this.mobileDataOk = mobileDataOk; return this; }
         String words() {
             List<String> w = new ArrayList<>();
+            if (alone) w.add("the phone to itself");
             if (ramMb > 0) w.add(gb(ramMb) + " RAM");
             if (bigCores > 0) w.add(bigCores + " big core" + (bigCores == 1 ? "" : "s"));
             if (gpu) w.add("the GPU");
@@ -195,6 +200,7 @@ public final class Governor {
         boolean freesItself = phone.memState == MemRules.State.CRITICAL && !leaving.isEmpty() && phone.tempC < CRITICAL_C;
         String hold = freesItself ? null : holdBack(l);
         if (hold != null) return new Answer(Kind.REFUSED, hold, l, List.of());
+        for (Lease x : leases) if (x.holding() && x.need.alone) return new Answer(Kind.REFUSED, MEASURING, l, List.of());
         for (Lease x : leases) if (x.holding() && x.pausable && !without.contains(x) && x.rank.ordinal() > rank.ordinal()) candidates.add(x);
         candidates.sort(PAUSE_ORDER);
         for (Lease x : candidates) {
@@ -344,6 +350,8 @@ public final class Governor {
         for (Lease x : leases) {
             if (x == l || !x.holding() || without.contains(x)) continue;
             ram += x.need.ramMb; cores += x.need.bigCores;
+            if (x.need.alone && l.rank.ordinal() >= Rank.MODEL.ordinal()) return MEASURING;
+            if (l.need.alone && (x.need.alone || x.rank.ordinal() >= Rank.BUILD.ordinal())) return "a test needs the phone to itself, and " + x.rank.words + " is running";
             if (x.need.gpu) gpu = x;
             if (x.need.mic) mic = x;
         }

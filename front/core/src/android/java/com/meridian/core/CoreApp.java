@@ -178,12 +178,13 @@ public final class CoreApp extends Application {
         com.meridian.core.work.WorkService.JOB_GATE = new com.meridian.core.work.WorkService.JobGate() {
             @Override public long acquire(Context c, String job, String kind, long ramMb, int bigCores, boolean net, boolean mobileDataOk, boolean pausable, long maxMs, String[] whyOut) {
                 meridian.hardware.memoryguard.Governor.Rank rank =
-                    "build".equals(kind) ? meridian.hardware.memoryguard.Governor.Rank.BUILD
+                    "build".equals(kind) || "test".equals(kind) ? meridian.hardware.memoryguard.Governor.Rank.BUILD
                     : "download".equals(kind) ? meridian.hardware.memoryguard.Governor.Rank.DOWNLOAD
                     : "index".equals(kind) ? meridian.hardware.memoryguard.Governor.Rank.INDEX
                     : meridian.hardware.memoryguard.Governor.Rank.UPKEEP;
                 meridian.hardware.memoryguard.Governor.Need need = meridian.hardware.memoryguard.Governor.Need.of(ramMb, bigCores);
                 if (net) need.net(mobileDataOk);
+                if ("test".equals(kind)) need.alone();
                 return com.meridian.core.mem.CoreGovernor.acquire(c, job, rank, need, pausable, maxMs, whyOut);
             }
             @Override public void release(Context c, long leaseId) {

@@ -14,6 +14,8 @@ Governor decides which heavy job gets the phone.
   the microphone have one holder; a job that does not fit pauses lower-ranked jobs that can pause, never a build
   half-way; from 45 °C heavy work waits, from 52 °C models too; a low battery holds back heavy work and downloads; a
   network job waits for Wi-Fi unless mobile data is allowed. Answers: granted, queued (why), refused (why).
+  A model test (Termux job kind `test`: Speed test, AutoTune, the live window) has the phone to itself: indexing steps aside, and
+  no model, build or download starts until it ends; the owner's own action and Aurora's voice still go on.
 - `CoreGovernor` (Android) reads memory, battery, network, `MemoryGovernor`'s level (`NORMAL`/`LOW`/`CRITICAL`) and the
   `HEAT` shift detector when it decides; `Governor.shed()` pauses idle pausable leases (such as secondary model ports
   where `Residency.idle > 0`, stopped through `CorePorts.stopIfIdle` -> `engine/stop-port`) while sparing busy or

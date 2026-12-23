@@ -88,12 +88,20 @@ MeridianPage.provide("chat.live", function () { return window.MeridianLive; });
       + 'echo ' + b64(script) + ' | base64 -d > run.sh\necho ' + b64(go) + ' | base64 -d > go.sh\n'
       + 'setsid nohup sh go.sh > /dev/null 2>&1 < /dev/null &\necho STARTED';
     if (opt.cmd) termPush("$ " + opt.cmd);
-    return W.termuxRun(start, 40).then(function (r) {
+    /* with Core the job that starts the test stays until it ends, as a "test" for the Governor: the phone is the test's own,
+       and no model, download or indexing starts beside it. Without Core only one command runs at a time, so it cannot stay */
+    var hold = null, held = null;
+    if (W.MeridianJobs && MeridianJobs.available()) {
+      hold = MeridianEngines.script(start + '\nsleep 1; while [ -s pid ] && kill -0 "$(cat pid)" 2>/dev/null; do sleep 1; done', (opt.max || 330) + 60, { from: "models", quiet: true, kind: "test" }).then(function (r) { held = r; return r; });
+    }
+    return (hold ? Promise.race([hold, new Promise(function (ok) { setTimeout(function () { ok({ out: "STARTED" }); }, 1500); })]) : W.termuxRun(start, 40)).then(function (r) {
       if (!r || !/STARTED/.test(r.out || "")) return { ok: false, out: r && /BUSY/.test(r.out || "") ? "Another benchmark is still running in Termux." : String((r && r.out) || "Termux did not start the test") };
       var no = 0, out = [], t0 = Date.now(), max = (opt.max || 330) * 1000, me = RUN = { stop: "" };
       return new Promise(function (resolve) {
-        var finish = function (r) { if (RUN === me) RUN = null; paint(); resolve(r); };
+        /* the Governor's share is free before the caller goes on (it starts the model again) */
+        var finish = function (r) { if (RUN === me) RUN = null; paint(); if (!hold || held) { resolve(r); return; } Promise.race([hold, new Promise(function (ok) { setTimeout(ok, 4000); })]).then(function () { resolve(r); }); };
         var step = function () {
+          if (held && !/STARTED/.test(held.out || "")) { finish({ ok: false, out: String(held.out || held.why || "Termux did not start the test") }); return; }
           if (me.stop) { lastStopped = true; quick(KILL).then(function () { finish({ ok: false, stopped: true, out: out.join("\n") + "\n" + me.stop }); }); return; }
           if (Date.now() - t0 > max) { quick(KILL).then(function () { finish({ ok: false, out: out.join("\n") + "\nTimed out" }); }); return; }
           quick("cd " + LIVE + " 2>/dev/null || { echo NONE; exit 0; }\ncat state 2>/dev/null || echo NONE\necho ---OUT\nsed -n '" + (no + 1) + ",$p' out 2>/dev/null\necho ---END").then(function (r) {

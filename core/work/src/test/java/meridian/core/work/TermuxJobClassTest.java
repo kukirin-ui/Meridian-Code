@@ -13,6 +13,8 @@ public class TermuxJobClassTest {
         assertEquals(TermuxJobClass.Kind.INDEX, TermuxJobClass.fromExtra("index"));
         assertEquals(TermuxJobClass.Kind.UPKEEP, TermuxJobClass.fromExtra("upkeep"));
         assertEquals(TermuxJobClass.Kind.LIGHT, TermuxJobClass.fromExtra("light"));
+        assertEquals(TermuxJobClass.Kind.TEST, TermuxJobClass.fromExtra("test"));
+        assertTrue(TermuxJobClass.Kind.TEST.needsGovernor() && !TermuxJobClass.Kind.TEST.pausable);
     }
 
     @Test public void defaultsMissingBlankOrUnknownExtraToLight() {

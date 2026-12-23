@@ -528,4 +528,22 @@ public class GovernorTest {
         assertEquals(List.of(upkeep.lease), model.pause);
         assertTrue(build.lease.holding());
     }
+
+    @Test public void aModelTestHasThePhoneToItself() {
+        Governor g = phone();
+        g.ask("port 8080", Rank.MODEL, Need.of(3000, 0), false, 0, 1);   /* the test's own script stops it */
+        Governor.Lease idx = g.ask("the search index", Rank.INDEX, Need.of(256, 1), true, 0, 2).lease;
+        Governor.Answer t = g.tryAcquire("a speed test", Rank.BUILD, Need.of(0, 0).alone(), false, 0, 3);
+        assertEquals(Kind.GRANTED, t.kind); assertEquals("indexing steps aside", List.of(idx), t.pause);
+        for (Rank r : new Rank[]{Rank.MODEL, Rank.BUILD, Rank.DOWNLOAD, Rank.UPKEEP}) {
+            Governor.Answer a = g.tryAcquire("x", r, Need.of(1, 0), true, 0, 4);
+            assertEquals(r.words, Kind.QUEUED, a.kind); assertTrue(a.why, a.why.contains("being measured"));
+        }
+        assertEquals(Kind.REFUSED, g.askReplacing("port 8081", Rank.MODEL, Need.of(100, 0), true, List.of("port 8080"), 0, 5).kind);
+        assertEquals("Aurora still hears the owner", Kind.GRANTED, g.tryAcquire("the microphone", Rank.AURORA, Need.of(50, 0).mic(), true, 0, 6).kind);
+        g.release(t.lease.id, 7);
+        assertEquals("the test is over", Kind.GRANTED, g.tryAcquire("a file", Rank.DOWNLOAD, Need.of(1, 0), true, 0, 8).kind);
+        Governor b = phone(); b.ask("an APK", Rank.BUILD, Need.of(512, 2), false, 0, 1);
+        assertTrue("a build is never stopped half-way: the test waits", b.tryAcquire("a speed test", Rank.BUILD, Need.of(0, 0).alone(), false, 0, 2).why.contains("needs the phone to itself"));
+    }
 }
