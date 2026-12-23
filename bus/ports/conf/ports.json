@@ -16,7 +16,9 @@
   "repair.diagnose": "parallel",
   "repair.fix": "parallel",
   "build.project": "parallel",
-  "build.program": "parallel"
+  "build.program": "parallel",
+  "run.code": "parallel",
+  "build.look": "parallel"
  },
  "ports": {
   "cap.now": {

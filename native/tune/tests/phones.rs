@@ -34,61 +34,45 @@ impl Opt {
 /// tokens per second: reading (ub, fa) or writing, at a depth
 type Truth = fn(ngl: u32, mask: u64, t: u32, ub: u32, fa: bool, depth: u32, reads: bool, sme: &str, bin: &str) -> f64;
 
-/// an S26-like phone: core 9 at 3.8 GHz, 6-8 at 3.26, 0-5 at 2.76; the GPU reads fast, but with flash attention and a long
-/// chat in it 8 times slower; writing on the GPU is best with 3 threads on 6-8
+/// the owner's S26, after his own tables (github.com/kukirin-ui/s26-llamacpp-tuning, RESULTS.md 1 to 7): on the CPU cores
+/// 6-9 with 4 threads read 464 and write 120.5 t/s, 6-8 with 3 threads 279 and 107.5; the GPU reads 2200 and writes 109
+/// with either; with a long chat flash attention writes faster there and reads about 8 times slower
 #[allow(clippy::too_many_arguments)]
 fn s26(ngl: u32, mask: u64, t: u32, ub: u32, fa: bool, depth: u32, reads: bool, sme: &str, _bin: &str) -> f64 {
-    let clock = |i: u32| {
-        if i == 9 {
-            3.8
-        } else if i >= 6 {
-            3.26
-        } else {
-            2.76
-        }
-    };
     let ids: Vec<u32> = (0..10).filter(|i| mask == 0 || mask >> i & 1 == 1).collect();
-    // threads beyond the cores wait for each other; the slowest core sets the pace
-    let used: Vec<f64> = ids.iter().rev().take(t as usize).map(|i| clock(*i)).collect();
-    let slow = used.iter().copied().fold(9.0, f64::min);
-    let work = slow * used.len() as f64;
+    // with fewer threads than cores the fastest cores do the work; threads beyond the cores wait for each other
+    let used: Vec<u32> = ids.iter().rev().take(t as usize).copied().collect();
     let over = if t as usize > ids.len() { 0.4 } else { 1.0 };
-    let cpu_read = work * 6.0 * over * if sme == "off" { 0.7 } else { 1.0 } * if fa { 1.1 } else { 1.0 };
-    let cpu_write = (work * 1.1).min(9.5) * over * if t > 6 { 0.55 } else { 1.0 };
-    let deep = if depth > 0 { 0.8 } else { 1.0 };
+    let (big, small) = (used.iter().filter(|i| **i >= 6).count() as f64, used.iter().filter(|i| **i < 6).count() as f64);
+    let prime = used.contains(&9);
+    let cpu_read = (big * 93.0 * if prime { 1.249 } else { 1.0 } + small * 25.0) * over * if sme == "off" { 0.7 } else { 1.0 };
+    let cpu_write = 107.5 * (big / 3.0).min(1.0) * if prime && big > 3.0 { 1.121 } else { 1.0 } * over * if small > 0.0 { 0.6 } else { 1.0 };
+    let gpu = match (reads, depth > 0, fa) {
+        (true, false, _) => 2200.0,
+        (true, true, true) => 147.0,
+        (true, true, false) => 1118.0,
+        (false, false, _) => 109.4,
+        (false, true, true) => 90.0,
+        (false, true, false) => 72.0,
+    } * if !reads && t < 3 { 0.9 } else { 1.0 }
+        * if reads && ub < 128 && !fa { 0.9 } else { 1.0 }
+        * over.max(0.8);
+    let cpu = if reads { cpu_read * if depth > 0 { 0.4 } else { 1.0 } } else { cpu_write * if depth > 0 { 0.4 } else { 1.0 } };
     if ngl == 0 {
-        return deep * if reads { cpu_read * (ub as f64 / 512.0).min(1.0).powf(0.15) } else { cpu_write };
-    }
-    let trap = if fa && depth > 0 { 0.125 } else { 1.0 };
-    let small = match ub {
-        64 => 0.92,
-        128 => 1.0,
-        256 => 0.97,
-        _ => 0.8,
-    };
-    let gpu = if reads {
-        900.0 * small * trap
+        cpu
+    } else if ngl >= 30 {
+        gpu
     } else {
-        24.0 * match t {
-            1 => 0.8,
-            2 => 0.95,
-            3 => 1.0,
-            _ => 0.93,
-        } * if mask & 1 << 9 != 0 { 0.95 } else { 1.0 }
-            * if trap < 1.0 { 0.9 } else { 1.0 }
-    };
-    if ngl >= 30 {
-        return deep * gpu;
+        let share = ngl as f64 / 30.0;
+        1.0 / (share / gpu + (1.0 - share) / cpu)
     }
-    let share = ngl as f64 / 30.0;
-    deep * if reads { 1.0 / (share / gpu + (1.0 - share) / cpu_read) } else { 1.0 / (share / gpu + (1.0 - share) / cpu_write) }
 }
 
 fn phone() -> Value {
     json!({"cpus": (0..10).map(|i| json!({"id": i, "max": if i == 9 { 3800000 } else if i >= 6 { 3260000 } else { 2760000 }})).collect::<Vec<_>>(), "sme": true, "gpu": true, "xclipse": true, "bins": []})
 }
 fn ask(now: Value) -> Map<String, Value> {
-    json!({"goal": "all", "phone": phone(), "model": {"layers": 30, "file": "/m/Qwen3.5-4B-Q4_K_M.gguf"}, "now": now, "runs": {}}).as_object().unwrap().clone()
+    json!({"goal": "all", "phone": phone(), "chip": "s5e9965 | Samsung Xclipse 960", "model": {"layers": 30, "file": "/m/Qwen3.5-4B-Q4_K_M.gguf"}, "now": now, "runs": {}}).as_object().unwrap().clone()
 }
 
 struct Lab {
@@ -219,6 +203,26 @@ fn finds_the_best_setup_and_stays_out_of_the_flash_attention_trap() {
 }
 
 #[test]
+fn finds_what_the_owner_measured_on_his_phone() {
+    for seed in 0..40 {
+        // a build without a GPU: cores 6-9 with 4 threads, as in his table 3
+        let mut a = ask(json!({"backend": "cpu", "threads": 3, "cores": "6-8"}));
+        a["phone"]["gpu"] = json!(false);
+        let r = Lab::new(0.03, seed).go(a);
+        let s = &r["best"]["set"];
+        assert_eq!((r["verdict"].as_str(), s["cores"].as_str(), s["threads"].as_u64()), (Some("faster"), Some("6-9"), Some(4)), "seed {seed}: {s}");
+        // with the GPU the two are alike, and his own choice is taken
+        let r = Lab::new(0.003, seed).go(ask(json!({"backend": "cpu", "threads": 3, "cores": "6-8"})));
+        let s = &r["best"]["set"];
+        assert_eq!(
+            (s["backend"].as_str(), s["fa"].as_str(), s["cores"].as_str(), s["threads"].as_u64()),
+            (Some("gpu"), Some("off"), Some("6-9"), Some(4)),
+            "seed {seed}: {s}"
+        );
+    }
+}
+
+#[test]
 fn measures_far_more_than_it_loads() {
     let mut l = Lab::new(0.01, 3);
     l.go(ask(json!({"backend": "gpu", "threads": 4})));
@@ -229,7 +233,7 @@ fn measures_far_more_than_it_loads() {
 #[test]
 fn never_changes_good_settings_for_noise() {
     // the owner already has the best: whatever the noise says, a change would be a lie
-    let now = json!({"backend": "gpu", "threads": 3, "cores": "6-8", "ub": 128, "fa": "off"});
+    let now = json!({"backend": "gpu", "threads": 4, "cores": "6-9", "ub": 128, "fa": "off"});
     let mut changed = 0;
     for seed in 0..200 {
         let r = Lab::new(0.05, seed).go(ask(now.clone()));
@@ -277,8 +281,8 @@ fn reading_and_writing_get_their_own_threads() {
     a.insert("goal".into(), json!("threads"));
     let r = Lab::new(0.0, 1).go(a);
     let s = &r["best"]["set"];
-    // writing falls off beyond 6 threads, reading goes on
-    assert_eq!((s["threads"].as_u64(), s["tb"].as_u64()), (Some(3), Some(10)), "{s}");
+    // the small cores help reading and hold up writing
+    assert_eq!((s["threads"].as_u64(), s["tb"].as_u64()), (Some(4), Some(10)), "{s}");
 }
 
 #[test]
@@ -322,7 +326,7 @@ fn turbo_starts_on_the_cores_that_are_fast_not_on_all_of_them() {
         (r["threads"].as_u64().unwrap(), r["cores"].as_str().unwrap().to_string(), r["from"].as_str().unwrap().to_string())
     };
     assert_eq!(go("x", Value::Null), (4, "6-9".into(), "the phone's big cores".into()));
-    assert_eq!(go("chip", json!("s5e9965 s5e9965 erd9965 samsung | Samsung Xclipse 960")), (3, "6-8".into(), "published for this chip".into()));
+    assert_eq!(go("chip", json!("s5e9965 s5e9965 erd9965 samsung | Samsung Xclipse 960")), (4, "6-9".into(), "published for this chip".into()));
     assert_eq!(go("known", json!([{"set": {"threads": "2", "cores": "8-9"}}])), (2, "8-9".into(), "measured on this phone".into()));
 }
 

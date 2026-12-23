@@ -13,7 +13,7 @@ import meridian.engine.portpreset.Preset;
  * Aurora's Turbo: her model port on the cores that are fastest for a model on this phone, every layer on the GPU and the
  * largest context Core's one Fit allows, up to 65,536 (engine/fit Room). The cores come from the optimizer (native/tune,
  * op start): measured here, else published for the chip, else the big ones. All cores at once is not faster: on the S26
- * they write 21.9 tokens a second, three threads on cores 6-8 with the GPU 47. Off puts back exactly what the preset had before. Only Core restarts the port (WorkService,
+ * cores 6-9 with four threads are the fastest (github.com/kukirin-ui/s26-llamacpp-tuning), the small ones only wait. Off puts back exactly what the preset had before. Only Core restarts the port (WorkService,
  * kind "turbo"); this class only decides, from the port's own preset and model file (PortFit.factsScript), and writes
  * the Termux lines that change the preset through engine/port-preset's change.sh, so every step is kept and undoable.
  * When the memory does not allow it, or the Fit cannot tell, it says so and changes nothing.

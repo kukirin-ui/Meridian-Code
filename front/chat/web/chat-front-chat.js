@@ -45,6 +45,23 @@ function offlineReady() {
 /* M3 the small line under a model's answer: llama.cpp's own writing speed and where it was made ("18 t/s · offline");
    an answer without its own timing shows only where it was made. When the measured record says which model does this kind
    of job, its sentence stands there too ("Qwen3.5-4B: 14 of 18 chat jobs passed") */
+/* what a model's tools did for an answer, as a chain: where each step looked (this phone, or the web), what came of it.
+   While it works the chain grows and the step that runs is lit; a tap opens the whole turn as its live diagram */
+function trail(steps) {
+  return steps.map(function (t) {
+    return '<div class="x-tn ' + (t.ok == null ? "run" : t.ok ? "ok" : "bad") + '"><i></i><b>' + esc(t.title) + '</b>' + (t.from ? '<em class="' + t.from + '">' + (t.from === "web" ? "web" : "phone") + '</em>' : "") + (t.said ? '<span>' + esc(t.said) + '</span>' : "") + '</div>';
+  }).join("");
+}
+function liveTrail() {
+  const S = MeridianPage.need("steps.sheet"), r = S && S.runs().filter(function (x) { return x.engine === "Chat" && !x.end; })[0]; if (!r) return "";
+  const t = r.steps.filter(function (s) { return s.lane === "Tools"; }).map(function (s) { const m = /^(web|phone): ([\s\S]*)$/.exec(s.detail || ""); return { title: s.title, ok: s.end ? s.ok !== false : null, from: m ? m[1] : "", said: m ? m[2] : "" }; });
+  return t.length ? trail(t) : "";
+}
+function madeWith(m) {
+  if (!m || !(m.tools || []).length) return "";
+  const web = m.tools.some(function (t) { return t.from === "web"; });
+  return '<details class="x-made-with"><summary>' + m.tools.length + (m.tools.length === 1 ? " step" : " steps") + (web ? " · with the web" : " · on this phone") + '</summary><div class="x-trail">' + trail(m.tools.map(function (t) { const n = String(t.name || "tool").replace(/_/g, " "); return { title: n.charAt(0).toUpperCase() + n.slice(1), ok: t.ok !== false, from: t.from, said: t.said }; })) + '</div></details>';
+}
 function speedLine(m) {
   if (!m || (!m.net && !(m.tps > 0))) return "";
   return '<div class="x-speed">' + [m.tps > 0 ? (Math.round(m.tps * 10) / 10) + " t/s" : "", m.net === "offline" ? "offline" : m.net === "online" ? "online" : "", m.chosen ? esc(m.chosen) : ""].filter(Boolean).join(" · ") + '</div>';
@@ -281,13 +298,13 @@ function renderRoom() {
       h += '<div class="x-ai"><div class="x-who"><span class="x-dot"></span>' + esc(m.seat || seatName(cfg.activeSeat)) + '</div><div class="x-body">' + md(m.showEn && m.en ? m.en : m.content) + '</div>' + mediaBlock(m) + (m.en ? '<div class="x-meta"><button type="button" class="x-chip p" data-xorig="' + i + '"><i></i>' + (m.showEn ? "Show the translation" : "Translated by Core · Show original") + '</button></div>' : '') + doctorBtn(m, i) + openBtns(m) + cmdBtns(m)
         + ((m.aurora || []).length ? '<details class="x-aur"><summary>Aurora checked: ' + esc(m.aurora.map(function (a) { return a.what; }).join(", ")) + '</summary><div>' + m.aurora.map(function (a) { return esc(a.text); }).join("<br>") + '</div></details>' : '')
         + ((m.mesh || m.route || (m.skills || []).length || (m.web || []).length || (m.recipes || []).length) ? '<div class="x-meta">' + (window.ChatMind ? ChatMind.chips(m, i) : '') + (m.mesh ? '<span class="x-chip p"><i></i>' + esc(m.mesh) + '</span>' : '') + (m.recipes || []).map(function (id) { const r = LIB.items.find(function (x) { return x.id === id; }); return '<span class="x-chip p"><i></i>Recipe ' + esc(id + (r ? " " + r.title : "")) + '</span>'; }).join("") + (m.skills || []).map(function (id) { const c = (window.SKILL_CARDS || {})[id] || (/^L-/.test(id) ? learnedAll().find(function (x) { return x.id === id; }) : null); return '<span class="x-chip s"><i></i>' + esc(id + (c ? " " + c.title : "")) + '</span>'; }).join("") + (m.web || []).map(function (w, i) { return '<button type="button" class="x-chip f" data-xurl="' + esc(w.u) + '"><i></i>[' + (i + 1) + '] ' + esc(String(w.t || w.u).slice(0, 40)) + '</button>'; }).join("") + '</div>' : '')
-        + speedLine(m) + copyBtn(i, "") + '</div>';
+        + madeWith(m) + speedLine(m) + copyBtn(i, "") + '</div>';
     }
   });
   if (busy && live) {
     h += '<div class="x-ai"><div class="x-who"><span class="x-dot live"></span>' + esc(live.seat || seatName(cfg.activeSeat)) + '</div>'
-      + '<div class="x-status" id="xstatus"><span class="x-pulse"></span><span id="xstatustext">' + esc(live.status || "Thinking…") + '</span><em id="xtimer"></em></div>'
-      + '<div class="x-steps" id="xsteps">' + stepsHtml() + '</div><div class="x-body" id="livebubble">' + esc(visibleText(live.text)) + '</div></div>';
+      + '<div class="x-status" id="xstatus" role="button" tabindex="0" aria-label="Show how this answer comes to be, live"><span class="x-pulse"></span><span id="xstatustext">' + esc(live.status || "Thinking…") + '</span><em id="xtimer"></em></div>'
+      + '<div class="x-steps" id="xsteps">' + stepsHtml() + '</div><div class="x-trail" id="xtrail">' + liveTrail() + '</div><div class="x-body" id="livebubble">' + esc(visibleText(live.text)) + '</div></div>';
   }
   h += '</div>';
   /* A picture sits large, with a round remove. A zip or a document stays a chip. */
@@ -322,6 +339,7 @@ function paintLive() {
   if (el && live) el.innerHTML = md(visibleText(live.text)) || '<span class="x-caret"></span>';
   const st = document.getElementById("xstatustext"); if (st && live) st.textContent = live.status || "Thinking…";
   const sp = document.getElementById("xsteps"); if (sp) sp.innerHTML = stepsHtml();
+  const tr = document.getElementById("xtrail"), th = tr ? liveTrail() : ""; if (tr && tr.__h !== th) { tr.__h = th; tr.innerHTML = th; }
   const msgs = document.getElementById("msgs"); if (msgs) msgs.scrollTop = msgs.scrollHeight;
 }
 /* ---------- shell: glass header, no bottom bar, drawer ---------- */
@@ -699,6 +717,7 @@ function bind() {
   if(ta) ta.oninput=()=>{ draft=ta.value; };
   if(send) send.onclick=()=>{ haptic(); doSend(); };   /* J7 a light tap on Send (Android's touch-feedback setting and Chat's own decide) */
   const stop=document.getElementById("stop");
+  const xst = document.getElementById("xstatus"); if (xst) xst.onclick = function () { const S = MeridianPage.need("steps.sheet"), r = S && S.runs().filter(function (x) { return x.engine === "Chat"; })[0]; if (r) S.diagram(r.id); };
   if(stop) stop.onclick=()=>{ if(!busy) return; userStop = true; try { if (typeof cancelPageFetches === "function") cancelPageFetches(); else MeridianPhone.cancelFetches(); } catch (e) {} if(live && live.id) cancelTurn(live.id); if(live) { live.status="Stopping…"; paintLive(); } else toast("Stopping after the current preparation step…"); };
   const provSel=document.getElementById("cfg-prov");
   if(provSel) provSel.onchange=()=>{

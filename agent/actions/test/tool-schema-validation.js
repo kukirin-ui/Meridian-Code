@@ -30,7 +30,7 @@ const invalid = [
 invalid.forEach(c => check(!T.validate(c).ok, 'reject invalid ' + c.name + ' args ' + c.arguments));
 check(T.toBlocks(invalid).length === 0, 'invalid calls are never converted into executable blocks');
 check(T.validate({ name: 'run_command', arguments: { command: 'x' } }).ok, 'accept object args');
-check(window.MeridianSchemaRuntime.contractNames().length === 3, 'contracts registered for every tool');
+check(window.MeridianSchemaRuntime.contractNames().length === T.names.length && T.names.length === 14, 'contracts registered for every tool');
 check(window.MeridianSchemaRuntime.validateOutput('tool.run_command.v1', '```termux\necho ok\n```').ok, 'tool block output passes contract');
 check(!window.MeridianSchemaRuntime.validateOutput('tool.run_command.v1', { block: true }).ok, 'tool output rejects non-string payload');
 check(!window.MeridianSchemaRuntime.validateOutput('tool.run_command.v1', 'x'.repeat(2097153)).ok, 'tool output rejects oversized payload');

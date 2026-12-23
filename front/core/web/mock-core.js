@@ -225,7 +225,7 @@
     else if (method === "ports.start") r = { ok: true, id: "boot-" + a.port + "-1", note: "Core starts " + a.port + " if it fits in RAM" };
     else if (method === "turbo") { mockTurbo.id = "turbo-" + (++mockTurbo.n); mockTurbo.job = a.job || ""; if (!a.job) mockTurbo.on = !!a.on; r = { ok: true, id: mockTurbo.id }; }
     else if (method === "ports.result" && String(a.id).indexOf("turbo-") === 0) r = mockTurbo.job === "state" ? { state: "done", kind: "turbo", text: mockTurbo.on ? "on 8080" : "off" }
-      : { state: "done", kind: "turbo", text: mockTurbo.on ? "Turbo is on. Port 8080: 3 threads on cores 6-8, all layers on the GPU, context 32768 (was 4 threads, cores 6-9, 40 GPU layers, context 8192). Port 8080 answered again after 74 s." : "Turbo is off: port 8080 runs with its own preset again." };
+      : { state: "done", kind: "turbo", text: mockTurbo.on ? "Turbo is on. Port 8080: 4 threads on cores 6-9, all layers on the GPU, context 32768 (was 4 threads, cores 6-9, 40 GPU layers, context 8192). Port 8080 answered again after 74 s." : "Turbo is off: port 8080 runs with its own preset again." };
     else if (method === "ports.result") r = { ok: true, state: "waiting" };
     else if (method === "tlm.phone") r = mockTlm();
     else if (method === "mode.state") r = { ok: true, out: mockMeridianMode ? "ACTIVE\n" : "OFF\n" };

@@ -262,6 +262,8 @@
     /* c: { can("engine.ask") -> bool, send(engine, ask, input, ctx) -> Promise of the reply }; one carrier, bus/ports' */
     carry: function (c) { if (carrier || !c || typeof c.can !== "function" || typeof c.send !== "function") throw new Error("MeridianEngines.carry: one carrier, with can and send"); carrier = c; },
     has: function (engine, name) { return !!fns[key(engine, name)]; },
+    /* here, or in an app Core can hand the ask to */
+    reach: function (engine, name) { var k = key(engine, name); return !!fns[k] || !!(carrier && carrier.can(k)); },
     listen: function (fn) { if (typeof fn !== "function") throw new Error("MeridianEngines.listen: a function"); ears = ears.concat([fn]); return function () { ears = ears.filter(function (x) { return x !== fn; }); }; },
     stop: function (run) { (live[run] || []).slice().forEach(function (f) { f(); }); }
   });

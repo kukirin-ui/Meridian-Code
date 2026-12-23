@@ -28,14 +28,24 @@
       "rule:the source's -ngl 40 is every layer of the 16-layer LFM2.5 1.2B it measured, so all layers on the GPU (alen_s26)"
      ],
      "threads": [
-      "3",
-      "src:alen_s26"
+      "4",
+      "src:s26_tuning"
      ],
      "cpumask": [
-      "0x1C0",
-      "src:alen_s26"
+      "0x3C0",
+      "src:s26_tuning"
      ],
-     "note": "Measured on LFM2.5 1.2B Q8_0 (not Qwen3.5): all layers on Vulkan with 3 threads on cores 6-8 (-C 0x1C0) ~932 t/s prompt, 47 t/s generation; -ngl 99 -t 2 45-48 t/s; all 10 cores on the CPU 21.9 t/s. A bigger model differs, so it is only one candidate in the test.",
+     "note": "Measured on this phone (RESULTS.md, Q8_0): on the CPU cores 6-9 with 4 threads read 464.6 and write 120.5 t/s, cores 6-8 with 3 threads 279.1 and 107.5. On the GPU both write 109 t/s and read alike (2187 and 2376, inside the phone's 10 % of heat). With a 4K chat the GPU without flash attention reads 734 t/s, the CPU 100.",
+     "cpu": {
+      "threads": [
+       "4",
+       "src:s26_tuning"
+      ],
+      "cpumask": [
+       "0x3C0",
+       "src:s26_tuning"
+      ]
+     },
      "fa": [
       "off",
       "src:s26_tuning"

@@ -399,7 +399,12 @@ impl Planner {
         // reading and writing share the cores, so a core group is worth its best of both
         let turn = |x: &Cell| x.speed.turn();
         let best = c.iter().map(turn).fold(f64::INFINITY, f64::min);
-        let ok = c.iter().filter(|x| x.speed.ran() && turn(x) <= best * (1.0 + SAME)).min_by_key(|x| (x.set.threads, x.set.cores.len()));
+        // between equals: the cores published for this chip (measured with more care than one run here), then the fewest
+        let chip = self.published.as_ref().map(|p| (p.1.cores.clone(), p.1.threads));
+        let ok = c
+            .iter()
+            .filter(|x| x.speed.ran() && turn(x) <= best * (1.0 + SAME))
+            .min_by_key(|x| (chip.as_ref() != Some(&(x.set.cores.clone(), x.set.threads)), x.set.threads, x.set.cores.len()));
         if let Some(x) = ok {
             s.threads = x.set.threads;
             s.cores = x.set.cores.clone();

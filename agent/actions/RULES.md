@@ -17,3 +17,9 @@ What this station must always and never do, and what checks each rule.
 
 1. A tool call is checked against its schema before it runs; a wrong call is refused with the reason  
    Checked by: node tools/check/test_stations.js agent/actions (tool-schema-validation.js)
+2. The phone comes first: a model's look_up searches this phone's library, and the web is asked only when the library has nothing or the model has read its answer to that question, and only by the owner's switches. Each answer says where it is from  
+   Checked by: engine/answer/test/toolturntest.js
+3. After words from a page or a file are in a turn, nothing that acts on the phone starts by itself  
+   Checked by: engine/answer/test/toolturntest.js
+4. A tool that changes something is a block with its holds, never run by the tool list itself; arithmetic is read by its own grammar and never run as code  
+   Checked by: agent/actions/test/tool-schema-validation.js, engine/answer/test/toolturntest.js

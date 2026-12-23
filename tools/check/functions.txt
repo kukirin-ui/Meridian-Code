@@ -1815,6 +1815,7 @@ page chat MeridianEngines.code
 page chat MeridianEngines.has
 page chat MeridianEngines.listen
 page chat MeridianEngines.model
+page chat MeridianEngines.reach
 page chat MeridianEngines.script
 page chat MeridianEngines.stop
 page chat MeridianExec.confirm
@@ -2259,7 +2260,10 @@ page chat MeridianTheme.preview
 page chat MeridianTheme.probe
 page chat MeridianTheme.publish
 page chat MeridianTheme.readable
+page chat MeridianTools.calculate
+page chat MeridianTools.kind
 page chat MeridianTools.list
+page chat MeridianTools.session
 page chat MeridianTools.toBlocks
 page chat MeridianTools.validate
 page chat MeridianVoice.busy
@@ -2456,6 +2460,7 @@ page core MeridianEngines.code
 page core MeridianEngines.has
 page core MeridianEngines.listen
 page core MeridianEngines.model
+page core MeridianEngines.reach
 page core MeridianEngines.script
 page core MeridianEngines.stop
 page core MeridianJobs.app
@@ -2788,6 +2793,7 @@ page gaming MeridianEngines.code
 page gaming MeridianEngines.has
 page gaming MeridianEngines.listen
 page gaming MeridianEngines.model
+page gaming MeridianEngines.reach
 page gaming MeridianEngines.script
 page gaming MeridianEngines.stop
 page gaming MeridianExec.confirm
@@ -3248,6 +3254,7 @@ page nullcloud MeridianEngines.code
 page nullcloud MeridianEngines.has
 page nullcloud MeridianEngines.listen
 page nullcloud MeridianEngines.model
+page nullcloud MeridianEngines.reach
 page nullcloud MeridianEngines.script
 page nullcloud MeridianEngines.stop
 page nullcloud MeridianExec.confirm
@@ -3958,6 +3965,7 @@ page parallel MeridianEngines.code
 page parallel MeridianEngines.has
 page parallel MeridianEngines.listen
 page parallel MeridianEngines.model
+page parallel MeridianEngines.reach
 page parallel MeridianEngines.script
 page parallel MeridianEngines.stop
 page parallel MeridianErrorFacts.isProjectPath

@@ -71,6 +71,7 @@ public final class Ports {
     };
     /** the engines' asks another app may send through Core (AskDesk): ask, the app that has the engine (core: Core itself). */
     public static final String[][] ASKS = {
+        { "build.look", "parallel" },
         { "build.program", "parallel" },
         { "build.project", "parallel" },
         { "knowledge.find", "core" },
@@ -78,6 +79,7 @@ public final class Ports {
         { "knowledge.outcome", "core" },
         { "repair.diagnose", "parallel" },
         { "repair.fix", "parallel" },
+        { "run.code", "parallel" },
     };
     /** the first server of this role, or -1. chat is the lowest numbered seat. */
     public static int model(String role) {

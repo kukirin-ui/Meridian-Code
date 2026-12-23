@@ -409,6 +409,8 @@ async function startTurn(history, seat) {
   if (isLocal) {
     r = await MeridianEngines.ask("models", "answer", { messages: messages, model: turnModel, base: base, name: who ? who.name : "", route: turnRoute, slot: curRole, chat: view.id }, { from: "chat", run: "chat-answer" });
     if (r.verdict === "not-here") { base = r.output.base; sent = r.output.messages; }   /* Core takes no work now: the app's own agent sends it */
+    /* what the model's tools brought into the turn: words from a page or a file stop anything that would act by itself; a picture is shown with the answer */
+    else if (r.output && r.output.tools) { if (r.output.taint) { meTainted = true; const cv = curChat(); if (cv) cv.untrusted = true; } if (r.output.media && !turnMedia) turnMedia = r.output.media; }
   }
   if (!r || r.verdict === "not-here") r = await MeridianEngines.ask("models", "online", { seat: { mode: mode, provider: provider, model: who && who.model || "" }, local: isLocal, base: base, messages: sent, quality: quick ? "fast" : "", steps: quick ? 3 : 0,
     onStart: function (id) { live = { id: id, text: "", status: "Starting…", seat: who ? who.name : seatName(cfg.activeSeat) }; paint(); } }, { from: "chat", run: "chat-answer" });
@@ -835,7 +837,7 @@ async function sendMessage() {
     c.messages.push(aMsg);
     if (enReply) c.messages[c.messages.length - 1].en = enReply;
     /* M3 under the answer: llama.cpp's own speed when the phone answered ("offline"), or "online" for a cloud model */
-    if (!failed) { const lm = c.messages[c.messages.length - 1], lres = window.__lastRes; lm.net = window.__turnLocal ? "offline" : "online"; if (window.__turnLocal && lres && Number(lres.tps) > 0) lm.tps = Math.round(Number(lres.tps) * 10) / 10; if (window.__turnLocal && lres && lres.chosen) lm.chosen = String(lres.chosen).slice(0, 200); }
+    if (!failed) { const lm = c.messages[c.messages.length - 1], lres = window.__lastRes; lm.net = window.__turnLocal ? "offline" : "online"; if (window.__turnLocal && lres && Number(lres.tps) > 0) lm.tps = Math.round(Number(lres.tps) * 10) / 10; if (window.__turnLocal && lres && lres.chosen) lm.chosen = String(lres.chosen).slice(0, 200); if (window.__turnLocal && lres && lres.tools && lres.tools.length) { lm.tools = lres.tools.slice(0, 12); lm.web2 = !!lres.web; if (lres.web) lm.fromFetch = true; } }
     if (i === 0 && ctx.web && ctx.noCard && !outBlock && !failed && !userStop && !heat) MeridianEngines.ask("research", "keep", { question: askText, answer: enReply || shownReply, sources: ctx.sources, engine: ctx.engine, q: ctx.query, model: seat.name }, { from: "chat" });
     c.updated = Date.now(); saveChats(chats); paint();
     if (i === 0 && !failed && !outBlock && !userStop && !heat && !turnUntrusted && !loopTainted) {

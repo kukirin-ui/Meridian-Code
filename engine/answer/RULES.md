@@ -23,3 +23,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: engine/answer/test/answertest.js
 4. A stronger model that fails never replaces an answer that is already here  
    Checked by: front/chat/test/livetest.js
+5. A model that asks for tools gets their answers in the same turn, at most six rounds and four calls each; every call is a step of the turn's run, so the live diagram shows it. A call that is wrong goes back to the model with what is wrong  
+   Checked by: test/toolturntest.js
+6. Only a model that was measured gets tools: Model Lab's test, else three questions of its own after its first answer, which wait while the owner writes  
+   Checked by: test/toolturntest.js

@@ -710,7 +710,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   t.c.coreView("aurora"); await wait(); t.c.coreView("aurora");
   ok(/<h3>Turbo/.test(t.html()) && /data-au-turbo="on"/.test(t.html()) && /up to 65,536/.test(t.html()) && /1 to 4 minutes/.test(t.html()), "Core › Aurora has the Turbo switch and says what it does and how long a restart takes");
   t.c.click("data-au-turbo", "on"); await wait();
-  ok(/Turbo is on\. Port 8080: 3 threads on cores 6-8, all layers on the GPU, context 32768/.test(t.html()), "On: Core's answer says what it set and how long the restart took", (t.html().match(/Turbo is[^<]{0,120}/) || [""])[0]);
+  ok(/Turbo is on\. Port 8080: 4 threads on cores 6-9, all layers on the GPU, context 32768/.test(t.html()), "On: Core's answer says what it set and how long the restart took", (t.html().match(/Turbo is[^<]{0,120}/) || [""])[0]);
   t.c.click("data-au-turbo", "off"); await wait();
   ok(/Turbo is off: port 8080 runs with its own preset again/.test(t.html()), "Off: the port's own preset again");
   const ad = page("?mock=1&ready=1&audl=1");

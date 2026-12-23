@@ -18,7 +18,7 @@ a.ctx.__core = (m, js) => {
 function speed(o, t, mask, ub, fa, d, reads) {
   const gpu = Number(o["-ngl"]) >= 30, cores = mask ? mask.toString(2).replace(/0/g, "").length : 10, over = t > cores ? 0.4 : 1;
   if (!gpu) return (reads ? 15 * t : Math.min(3 * t, 9) * (t > 6 ? 0.5 : 1)) * over * (d ? 0.8 : 1);
-  return (reads ? 900 * (ub > 256 ? 0.8 : 1) * (fa && d ? 0.125 : 1) : 24 * (t === 3 ? 1.1 : 1) * (mask === 0x1c0 ? 1.1 : 1)) * (d ? 0.8 : 1) * over;
+  return (reads ? 900 * (ub > 256 ? 0.8 : 1) * (fa && d ? 0.125 : 1) : 24 * (t === 4 ? 1.1 : 1) * (mask === 0x3c0 ? 1.1 : 1)) * (d ? 0.8 : 1) * over;
 }
 function bench(line) {
   const w = line.trim().split(/\s+/), o = {}; for (let i = 0; i < w.length; i += 2) o[w[i]] = w[i + 1];
@@ -55,17 +55,17 @@ const run = (code) => { a.ctx.__p = null; a.run("window.__p = Promise.resolve(" 
   await run("MeridianAutoTune.start(M, false, function () {})");
   let msg = a.run("MeridianAutoTune.state().msg"), c = JSON.parse(a.run("JSON.stringify(X.autotune.cands.m1)"));
   ok(/^Done/.test(msg) && c.list[0].set.backend === "gpu" && c.list[0].set.fa === "off", "the GPU without flash attention wins (with it, a long chat reads 8 times slower)", msg + JSON.stringify(c.list[0].set));
-  ok(String(c.list[0].set.cores) === "6-8" && c.list[0].set.threads === 3, "and on the three cores that serve it best", JSON.stringify(c.list[0].set));
+  ok(String(c.list[0].set.cores) === "6-9" && c.list[0].set.threads === 4, "and on the four cores that serve it best", JSON.stringify(c.list[0].set));
   ok(S.benches <= 14 && S.rows >= 5 * S.benches, "one load measures many settings", S.benches + " loads, " + S.rows + " measurements");
   ok(a.run("M.tune.backend") === "cpu", "with Let me choose, nothing is applied by itself");
   const cards = JSON.parse(a.run("JSON.stringify(__cards)"));
-  ok(cards.length >= 2 && cards.every((x) => x.method === "llama-bench" && x.ok && x.pp > 0) && cards.some((x) => x.cores === "6-8" && x.ngl === "99"), "the confirmed setups are Core's build cards", JSON.stringify(cards[0]));
+  ok(cards.length >= 2 && cards.every((x) => x.method === "llama-bench" && x.ok && x.pp > 0) && cards.some((x) => x.cores === "6-9" && x.ngl === "99"), "the confirmed setups are Core's build cards", JSON.stringify(cards[0]));
   const html = a.run("MeridianAutoTune.card(M)");
   ok(/id="atpick"/.test(html) && /id="attbl"/.test(html) && /Exynos 2600/.test(html) && !/undefined|NaN/.test(html), "the card shows the table, the choices and the chip", (html.match(/.{60}(undefined|NaN).{60}/) || [""])[0]);
 
   S.room = { ctx: 16384, ctk: "f16" };
   a.run("MeridianAutoTune.use(M, X.autotune.cands.m1.list[0], function () {})");
-  ok(a.run("M.tune.backend + M.tune.threads + M.tune.cores + M.tune.fa + M.tune.ctx") === "gpu36-8off16384", "Use this writes the setup, with the context the memory has room for", a.run("JSON.stringify(M.tune)"));
+  ok(a.run("M.tune.backend + M.tune.threads + M.tune.cores + M.tune.fa + M.tune.ctx") === "gpu46-9off16384", "Use this writes the setup, with the context the memory has room for", a.run("JSON.stringify(M.tune)"));
   ok(S.asked.length === 1 && S.asked[0].lower === false && S.asked[0].freeBytes > 8e9 && S.asked[0].gpuShare === 1, "Core is asked with the new settings; the cache is not lowered with flash attention off", JSON.stringify(S.asked[0]));
   a.run("MeridianAutoTune.undo(M, function () {})");
   ok(a.run("JSON.stringify(M.tune)").includes('"backend":"cpu"') && !a.run("M.tune.ctx"), "Undo puts the owner's own settings back", a.run("JSON.stringify(M.tune)"));
@@ -103,7 +103,7 @@ const run = (code) => { a.ctx.__p = null; a.run("window.__p = Promise.resolve(" 
   ok(/Termux did not finish/.test(a.run("MeridianAutoTune.state().msg")) && a.run("Object.keys(X.autotune.open.m1.runs).length") === 3 && a.run("JSON.stringify(M.tune)") === was, "Termux closed in the middle: what was measured is kept, a cut off run is not a result", a.run("MeridianAutoTune.state().msg"));
 
   /* ---- the same engine: speed test, thread sweep, search model */
-  a.run("M.tune = { backend: 'gpu', threads: '3', cores: '6-8', fa: 'off' }"); S.benches = 0;
+  a.run("M.tune = { backend: 'gpu', threads: '4', cores: '6-9', fa: 'off' }"); S.benches = 0;
   await run("benchRun(M)");
   const b = JSON.parse(a.run("JSON.stringify(M.benchRuns[0])"));
   ok(S.benches === 1 && b.tg > 28 && b.pp > 700 && b.mode === "gpu" && b.pp2 > 0, "the speed test measures the settings now, in one run, as Auto-tweak does", JSON.stringify(b));
