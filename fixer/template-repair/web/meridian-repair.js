@@ -727,6 +727,12 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     function put(t, d, c) { var x = replaceLine("off-by-one", d, F, n, t, c); if (x) out.push(x); }
     var rm = / ([+-]) 1(?![\w.])/g;
     while ((k = rm.exec(m))) put(s.slice(0, k.index) + s.slice(k.index + 4), "`" + k[1] + " 1` removed");
+    /* the last one is at length - 1: xs[len(xs)], xs[xs.length], v[v.size()], v[v.len()] */
+    var end = /\[(len\([\w.]+\)|[\w.]+\.(?:length|size\(\)|len\(\)|length\(\)))\]/g;
+    while ((k = end.exec(m))) put(s.slice(0, k.index + 1) + s.substr(k.index + 1, k[1].length) + " - 1" + s.slice(k.index + 1 + k[1].length), "the last one is at `" + k[1] + " - 1`", 0.6);
+    /* Python's range stops before its end */
+    var rg = /\brange\((?:[^(),]+,\s*)?([A-Za-z_][\w.]*|len\([\w.]+\))\)/g;
+    if (lang === "python") while ((k = rg.exec(m))) { var re = k.index + k[0].length - 1; put(s.slice(0, re) + " + 1" + s.slice(re), "range includes `" + k[1] + "`", 0.9); put(s.slice(0, re) + " - 1" + s.slice(re), "range stops one sooner", 1.2); }
     var ix = /\[([A-Za-z_]\w*)\]/g;
     while ((k = ix.exec(m))) { var id = k[1], at = k.index + 1; put(s.slice(0, at) + id + " + 1" + s.slice(at + id.length), "index `" + id + "` + 1", 1.1); put(s.slice(0, at) + id + " - 1" + s.slice(at + id.length), "index `" + id + "` - 1", 1.2); }
     var lit = /(^|[^\w.$#])(\d+)(?![\w.])/g;
@@ -780,6 +786,28 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
         if (c) out.push(c);
       }
     }
+    return out;
+  }
+  /* a library's call used for its near twin; the error or the None in the output says which */
+  function twinPatterns(ctx) {
+    var out = [], t = String(ctx.text || ""), py = ctx.lang === "python", js = ctx.lang === "javascript" || ctx.lang === "typescript";
+    if (!py && !js) return out;
+    var asText = /'(?:str|bytes)' object has no attribute 'read'/.test(t), asFile = /must be str, bytes or bytearray, not \w*(?:IO|Reader)\w*/.test(t), key = /\bKeyError\b/.test(t);
+    ctx.prog.forEach(function (F) { F.L.forEach(function (L, i) {
+      var m = mask(L, ctx.lang), k;
+      function put(p, d, n, c) { var x = replaceLine(p, d, F, i + 1, n, c); if (x) out.push(x); }
+      if (py && asText) put("type", "`load` reads a file; a text goes to `loads`", L.replace(/\b(json|pickle|marshal|tomllib|toml)\.load\(/g, "$1.loads("), 0.4);
+      if (py && asFile) put("type", "`loads` reads a text; a file goes to `load`", L.replace(/\b(json|pickle|marshal|tomllib|toml)\.loads\(/g, "$1.load("), 0.4);
+      /* sort() and reverse() change the list and give None: as a value, their twins are meant */
+      if (py && !/^\s*[\w.]+\.(?:sort|reverse)\(.*\)\s*$/.test(m)) {
+        if ((k = /([A-Za-z_][\w.]*)\.sort\(/.exec(m))) put("return", "`" + k[1] + ".sort()` gives None; `sorted` gives the list", L.slice(0, k.index) + "sorted(" + k[1] + (/^\s*\)/.test(m.slice(k.index + k[0].length)) ? "" : ", ") + L.slice(k.index + k[0].length), 0.5);
+        if ((k = /([A-Za-z_][\w.]*)\.reverse\(\)/.exec(m))) put("return", "`" + k[1] + ".reverse()` gives None; `reversed` gives the list", L.slice(0, k.index) + "list(reversed(" + k[1] + "))" + L.slice(k.index + k[0].length), 0.5);
+      }
+      /* JavaScript sorts numbers as words unless it is told how */
+      if (js && /\.sort\(\)/.test(m)) put("args", "numbers are sorted as numbers", L.replace(/\.sort\(\)/, ".sort((a, b) => a - b)"), 0.9);
+      /* a key that is not there: get() gives None instead of ending the program */
+      if (py && key) { var at = /([A-Za-z_][\w.]*)\[((?:"[^"]*"|'[^']*'|[A-Za-z_]\w*))\](?!\s*(?:[-+*\/%|&^]|\/\/|\*\*)?=(?!=))/g; while ((k = at.exec(L))) put("null-guard", "`" + k[1] + ".get(" + k[2] + ")` for a key that may not be there", L.slice(0, k.index) + k[1] + ".get(" + k[2] + ")" + L.slice(k.index + k[0].length), 0.9); }
+    }); });
     return out;
   }
   /* a conversion call that changes what a value is: drop it */
@@ -986,7 +1014,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     if (W.MeridianStruct && caseLike.cards) { var pm = proposeMined(caseLike.cards); if (pm) ctx.proposed = pm; }
     tier0 = tier0.concat(javaImports(ctx), namePatterns(ctx), importPatterns(ctx), textNumberPatterns(ctx));
     if (isSyntax(text) || (error && /build/.test(String(error.phase || "")))) tier0 = tier0.concat(syntaxPatterns(ctx));
-    tier0 = tier0.concat(nullPatterns(ctx), typePatterns(ctx), lonePatterns(ctx));
+    tier0 = tier0.concat(twinPatterns(ctx), nullPatterns(ctx), typePatterns(ctx), lonePatterns(ctx));
     if (isDiff(error) || /\b(0 rows|empty|EOF|no such file)/i.test(text)) tier0 = tier0.concat(closePatterns(ctx));
     /* generic templates, ordered by how suspicious the line is, then by pattern cost */
     var gen = [], doneFn = {}, cls = errClass(error);
