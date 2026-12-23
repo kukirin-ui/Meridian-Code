@@ -1,0 +1,501 @@
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use serde_json::{json, Value};
+
+static COUNTER: AtomicU64 = AtomicU64::new(1);
+
+struct TempDir {
+    path: PathBuf,
+}
+
+impl TempDir {
+    fn new(label: &str) -> Self {
+        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "meridian-scan-test-{}-{}-{}",
+            label,
+            std::process::id(),
+            id
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("create temp dir");
+        Self { path: dir }
+    }
+
+    fn write(&self, rel: &str, content: &str) {
+        let full = self.path.join(rel);
+        if let Some(p) = full.parent() {
+            fs::create_dir_all(p).expect("mkdir");
+        }
+        fs::write(&full, content).expect("write file");
+    }
+
+    fn write_bytes(&self, rel: &str, bytes: &[u8]) {
+        let full = self.path.join(rel);
+        if let Some(p) = full.parent() {
+            fs::create_dir_all(p).expect("mkdir");
+        }
+        fs::write(&full, bytes).expect("write bytes");
+    }
+
+    fn root_str(&self) -> String {
+        self.path.to_string_lossy().into_owned()
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        if let Ok(canon) = fs::canonicalize(&self.path) {
+            let _ = fs::remove_file(scan::cache::cache_path_for(&canon));
+        }
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
+fn clear_cache(dir: &Path) {
+    if let Ok(canon) = fs::canonicalize(dir) {
+        let _ = fs::remove_file(scan::cache::cache_path_for(&canon));
+    }
+}
+
+#[test]
+fn all_twelve_languages_and_no_string_or_comment_leaks() {
+    let tmp = TempDir::new("langs");
+
+    tmp.write(
+        "app.py",
+        r#"# def ghost_py_comment(): pass
+import helper_mod
+MAX_RETRIES = 3
+def compute_score(x):
+    s = "def ghost_py_string(): return ghost_use"
+    return x + MAX_RETRIES
+class ScoreRunner:
+    pass
+"#,
+    );
+    tmp.write(
+        "web.js",
+        r#"// function ghost_js_comment() {}
+import { renderView } from "./ui.ts";
+export function startApp() {
+  const txt = "function ghost_js_string() {}";
+  return renderView(txt);
+}
+const obj = {
+  maybeMethod: function() { return 1; }
+};
+"#,
+    );
+    tmp.write(
+        "ui.ts",
+        r#"/* interface GhostTsComment {} */
+export interface ViewProps { title: string; }
+export const renderView = (p: ViewProps): string => {
+  return p.title;
+};
+"#,
+    );
+    tmp.write(
+        "Main.java",
+        r#"import com.demo.Util;
+public class MainApp {
+    public void launchApp() {
+        String s = "class GhostJava {}";
+    }
+}
+"#,
+    );
+    tmp.write(
+        "Engine.kt",
+        r#"/* outer /* fun ghostKotlinNested() {} */ still comment */
+import com.demo.MainApp
+class KotlinEngine {
+    fun runEngine() {
+        val msg = "fun ghostKotlinStr() {}"
+    }
+}
+"#,
+    );
+    tmp.write(
+        "core.c",
+        r#"#include "core.h"
+int proto_only(int x);
+int add_numbers(int a, int b) {
+    /* int ghost_c_fn() { return 0; } */
+    return a + b;
+}
+"#,
+    );
+    tmp.write(
+        "vec.cpp",
+        r#"#include "core.h"
+namespace math {
+struct Vec2 { float x; float y; };
+float dot_product(Vec2 a, Vec2 b) {
+    const char* s = R"raw(struct GhostCpp {};)raw";
+    return a.x * b.x + a.y * b.y;
+}
+}
+"#,
+    );
+    tmp.write(
+        "lib.rs",
+        r##"/* outer /* fn ghost_rust_nested() {} */ */
+use std::io;
+pub struct ScannerConfig { pub threads: usize }
+pub fn run_scanner() -> usize {
+    let s = r#"fn ghost_rust_raw() {}"#;
+    s.len()
+}
+"##,
+    );
+    tmp.write(
+        "srv.go",
+        r#"package main
+import "fmt"
+type Server struct{}
+func (s *Server) HandleReq() {
+    _ = `func ghostGoRaw() {}`
+    fmt.Println("ok")
+}
+"#,
+    );
+    tmp.write(
+        "deploy.sh",
+        r#"#!/bin/bash
+# function ghost_sh() { echo no; }
+source ./env.sh
+function deploy_release() {
+    echo "function ghost_sh_str() {}"
+}
+"#,
+    );
+    tmp.write(
+        "mod.lua",
+        r#"--[[
+function ghost_lua_block() end
+]]
+local M = require("core")
+function M.init_lua()
+    return "function ghost_lua_str() end"
+end
+helper_lua = function() return 1 end
+"#,
+    );
+    tmp.write(
+        "worker.rb",
+        r#"=begin
+def ghost_ruby_block
+end
+=end
+require "json"
+class RubyWorker
+  attr_accessor :job_name
+  def perform_job
+    "def ghost_ruby_str; end"
+  end
+end
+"#,
+    );
+
+    clear_cache(&tmp.path);
+    let idx = scan::run("index", &json!({ "root": tmp.root_str() }));
+    assert_eq!(idx["ok"], true, "index failed: {idx}");
+    assert_eq!(idx["code_files"], 12);
+    assert!(idx["definitions"].as_u64().unwrap() >= 18);
+
+    // Ensure no ghost definitions or uses from comments/strings leaked
+    for ghost in [
+        "ghost_py_comment",
+        "ghost_py_string",
+        "ghost_use",
+        "ghost_js_comment",
+        "ghost_js_string",
+        "GhostTsComment",
+        "GhostJava",
+        "ghostKotlinNested",
+        "ghostKotlinStr",
+        "ghost_c_fn",
+        "GhostCpp",
+        "ghost_rust_nested",
+        "ghost_rust_raw",
+        "ghostGoRaw",
+        "ghost_sh",
+        "ghost_sh_str",
+        "ghost_lua_block",
+        "ghost_lua_str",
+        "ghost_ruby_block",
+        "ghost_ruby_str",
+    ] {
+        let u = scan::run("uses", &json!({ "root": tmp.root_str(), "name": ghost }));
+        assert_eq!(u["ok"], true);
+        assert_eq!(u["definitions"].as_array().unwrap().len(), 0, "leaked def: {ghost}");
+        assert_eq!(u["uses"].as_array().unwrap().len(), 0, "leaked use: {ghost}");
+    }
+
+    // Verify uncertain definitions are marked sure: false
+    for unsure_name in ["proto_only", "maybeMethod", "MAX_RETRIES", "helper_lua", "job_name"] {
+        let u = scan::run("uses", &json!({ "root": tmp.root_str(), "name": unsure_name }));
+        let defs = u["definitions"].as_array().unwrap();
+        assert!(!defs.is_empty(), "expected definition for {unsure_name}");
+        assert_eq!(defs[0]["sure"], false, "expected sure:false for {unsure_name}");
+    }
+
+    // Verify confident definitions are marked sure: true
+    for sure_name in ["compute_score", "startApp", "renderView", "run_scanner", "HandleReq", "perform_job"] {
+        let u = scan::run("uses", &json!({ "root": tmp.root_str(), "name": sure_name }));
+        let defs = u["definitions"].as_array().unwrap();
+        assert!(!defs.is_empty(), "expected definition for {sure_name}");
+        assert_eq!(defs[0]["sure"], true, "expected sure:true for {sure_name}");
+    }
+}
+
+#[test]
+fn map_find_search_uses_impact() {
+    let tmp = TempDir::new("ops");
+    tmp.write(
+        "src/parser.js",
+        r#"export function parseTokenStream(input) {
+  return input.split(" ");
+}
+export function helperUnused() { return 0; }
+"#,
+    );
+    tmp.write(
+        "src/engine.js",
+        r#"import { parseTokenStream } from "./parser.js";
+export function runQueryEngine(q) {
+  return parseTokenStream(q);
+}
+"#,
+    );
+    tmp.write(
+        "src/cli.js",
+        r#"import { runQueryEngine } from "./engine.js";
+export function mainEntry() {
+  return runQueryEngine("hello");
+}
+"#,
+    );
+    tmp.write(
+        "tests/engine.test.js",
+        r#"import { runQueryEngine } from "../src/engine.js";
+function testEngine() {
+  return runQueryEngine("test");
+}
+"#,
+    );
+
+    clear_cache(&tmp.path);
+
+    // 1. map with focus
+    let m = scan::run(
+        "map",
+        &json!({ "root": tmp.root_str(), "focus": "src/parser.js", "budget": 4000 }),
+    );
+    assert_eq!(m["ok"], true);
+    let map_str = m["map"].as_str().unwrap();
+    assert!(map_str.starts_with("src/parser.js"), "expected focused file first:\n{map_str}");
+    assert!(map_str.contains("parseTokenStream"));
+
+    // 2. find with camelCase & snake_case splitting
+    let f = scan::run(
+        "find",
+        &json!({ "root": tmp.root_str(), "words": "token_stream", "k": 5 }),
+    );
+    assert_eq!(f["ok"], true);
+    let results = f["results"].as_array().unwrap();
+    assert!(!results.is_empty());
+    assert_eq!(results[0]["name"], "parseTokenStream");
+    assert!(results[0]["score"].as_f64().unwrap() > 0.0);
+    assert!(!results[0]["reason"].as_str().unwrap().is_empty());
+
+    // 3. search literal & regex with 1-line context
+    let s1 = scan::run(
+        "search",
+        &json!({ "root": tmp.root_str(), "pattern": "runQueryEngine", "regex": false, "max": 10 }),
+    );
+    assert_eq!(s1["ok"], true);
+    let matches = s1["matches"].as_array().unwrap();
+    assert!(matches.len() >= 3);
+    assert!(matches.iter().any(|m| m["before"].is_string() || m["after"].is_string()));
+
+    let s2 = scan::run(
+        "search",
+        &json!({ "root": tmp.root_str(), "pattern": "^export\\s+function\\s+[a-z]+Query", "regex": true, "path": "src" }),
+    );
+    assert_eq!(s2["ok"], true);
+    let m2 = s2["matches"].as_array().unwrap();
+    assert_eq!(m2.len(), 1);
+    assert_eq!(m2[0]["file"], "src/engine.js");
+    assert_eq!(m2[0]["line"], 2);
+
+    // 4. uses
+    let u = scan::run("uses", &json!({ "root": tmp.root_str(), "name": "parseTokenStream" }));
+    assert_eq!(u["ok"], true);
+    assert_eq!(u["definitions"].as_array().unwrap().len(), 1);
+    assert_eq!(u["definitions"][0]["file"], "src/parser.js");
+    let uses = u["uses"].as_array().unwrap();
+    assert!(uses.iter().any(|x| x["file"] == "src/engine.js"));
+
+    // 5. impact (direct + transitive + tests)
+    let imp = scan::run(
+        "impact",
+        &json!({ "root": tmp.root_str(), "files": ["src/parser.js"] }),
+    );
+    assert_eq!(imp["ok"], true);
+    let direct = imp["direct"].as_array().unwrap();
+    let trans = imp["transitive"].as_array().unwrap();
+    let tests = imp["tests"].as_array().unwrap();
+    assert!(direct.iter().any(|x| x["file"] == "src/engine.js"), "direct: {imp}");
+    assert!(trans.iter().any(|x| x["file"] == "src/cli.js"), "transitive: {imp}");
+    assert!(tests.iter().any(|x| x["file"] == "tests/engine.test.js"), "tests: {imp}");
+}
+
+#[test]
+fn incremental_refresh_and_corrupt_cache_recovery() {
+    let tmp = TempDir::new("cache");
+    tmp.write("a.py", "def alpha():\n    return 1\n");
+    tmp.write("b.py", "def beta():\n    return 2\n");
+    clear_cache(&tmp.path);
+
+    let r1 = scan::run("index", &json!({ "root": tmp.root_str() }));
+    assert_eq!(r1["ok"], true);
+    assert_eq!(r1["refreshed"], 2);
+    assert_eq!(r1["rebuilt"], true);
+
+    // Second run: nothing changed -> 0 refreshed, 2 cached
+    let r2 = scan::run("index", &json!({ "root": tmp.root_str() }));
+    assert_eq!(r2["ok"], true);
+    assert_eq!(r2["refreshed"], 0);
+    assert_eq!(r2["cached"], 2);
+    assert_eq!(r2["rebuilt"], false);
+
+    // Modify one file -> only 1 refreshed
+    tmp.write("b.py", "def beta():\n    return 222\ndef gamma():\n    return 3\n");
+    let r3 = scan::run("index", &json!({ "root": tmp.root_str() }));
+    assert_eq!(r3["ok"], true);
+    assert_eq!(r3["refreshed"], 1);
+    assert_eq!(r3["cached"], 1);
+    assert_eq!(r3["definitions"], 3);
+
+    // Corrupt the cache file -> automatically rebuilt, never trusted or panicked
+    let canon = fs::canonicalize(&tmp.path).unwrap();
+    let cpath = scan::cache::cache_path_for(&canon);
+    fs::write(&cpath, b"{corrupt truncated json!!!").unwrap();
+
+    let r4 = scan::run("index", &json!({ "root": tmp.root_str() }));
+    assert_eq!(r4["ok"], true);
+    assert_eq!(r4["rebuilt"], true);
+    assert_eq!(r4["files"], 2);
+    assert_eq!(r4["definitions"], 3);
+}
+
+#[test]
+fn skips_binary_oversized_gitignore_skip_dirs_and_symlink_escapes() {
+    let tmp = TempDir::new("filters");
+    let outside = TempDir::new("outside");
+    outside.write("secret.py", "def secret_outside(): pass\n");
+
+    tmp.write(".gitignore", "*.log\nignored_dir/\n!keep.log\n");
+    tmp.write("good.py", "def good_fn(): pass\n");
+    tmp.write("drop.log", "should be ignored\n");
+    tmp.write("keep.log", "negated gitignore kept\n");
+    tmp.write("ignored_dir/skip.py", "def ignored_fn(): pass\n");
+    tmp.write("node_modules/pkg/index.js", "function skipped_nm() {}\n");
+    tmp.write("target/debug/out.rs", "fn skipped_target() {}\n");
+    tmp.write_bytes("blob.bin", &[0x7f, b'E', b'L', b'F', 0, 1, 2, 3]);
+
+    // > 4 MB text file
+    let big = vec![b'a'; 4 * 1024 * 1024 + 128];
+    tmp.write_bytes("huge.txt", &big);
+
+    // Symlink escaping root
+    #[cfg(unix)]
+    {
+        let link_path = tmp.path.join("escape.py");
+        std::os::unix::fs::symlink(outside.path.join("secret.py"), &link_path).unwrap();
+    }
+
+    clear_cache(&tmp.path);
+    let idx = scan::run("index", &json!({ "root": tmp.root_str() }));
+    assert_eq!(idx["ok"], true, "index: {idx}");
+
+    // Skipped list must report both blob.bin and huge.txt
+    let skipped = idx["skipped"].as_array().unwrap();
+    assert!(
+        skipped.iter().any(|s| s["path"] == "blob.bin" && s["why"].as_str().unwrap().contains("binary")),
+        "expected blob.bin in skipped: {skipped:?}"
+    );
+    assert!(
+        skipped.iter().any(|s| s["path"] == "huge.txt" && s["why"].as_str().unwrap().contains("4 MB")),
+        "expected huge.txt in skipped: {skipped:?}"
+    );
+
+    // Verify skipped dirs, gitignored files, and escaped symlink are NOT indexed
+    for absent in ["secret_outside", "ignored_fn", "skipped_nm", "skipped_target"] {
+        let u = scan::run("uses", &json!({ "root": tmp.root_str(), "name": absent }));
+        assert_eq!(u["definitions"].as_array().unwrap().len(), 0, "{absent} should not be indexed");
+    }
+
+    // Verify keep.log (negated gitignore) IS searchable, drop.log is NOT
+    let s = scan::run("search", &json!({ "root": tmp.root_str(), "pattern": "negated gitignore" }));
+    assert_eq!(s["matches"].as_array().unwrap().len(), 1);
+    let s_drop = scan::run("search", &json!({ "root": tmp.root_str(), "pattern": "should be ignored" }));
+    assert_eq!(s_drop["matches"].as_array().unwrap().len(), 0);
+
+    // Path traversal rejection
+    let esc = scan::run(
+        "search",
+        &json!({ "root": tmp.root_str(), "pattern": "x", "path": "../outside" }),
+    );
+    assert_eq!(esc["ok"], false);
+    assert!(esc["why"].as_str().unwrap().contains("outside"));
+
+    #[cfg(unix)]
+    {
+        let sym_esc = scan::run(
+            "impact",
+            &json!({ "root": tmp.root_str(), "files": ["escape.py"] }),
+        );
+        assert_eq!(sym_esc["ok"], false);
+        assert!(sym_esc["why"].as_str().unwrap().contains("outside"));
+    }
+}
+
+#[test]
+fn cli_never_panics_on_bad_input() {
+    let bin = env!("CARGO_BIN_EXE_meridian-scan");
+
+    // Bad JSON
+    let mut child = Command::new(bin)
+        .arg("index")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("spawn meridian-scan");
+    child.stdin.as_mut().unwrap().write_all(b"{not json").unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success());
+    let v: Value = serde_json::from_slice(&out.stdout).expect("valid json output");
+    assert_eq!(v["ok"], false);
+
+    // Unknown op
+    let mut child2 = Command::new(bin)
+        .arg("bogus_op")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("spawn meridian-scan");
+    child2.stdin.as_mut().unwrap().write_all(b"{}").unwrap();
+    let out2 = child2.wait_with_output().unwrap();
+    assert!(out2.status.success());
+    let v2: Value = serde_json::from_slice(&out2.stdout).expect("valid json output");
+    assert_eq!(v2["ok"], false);
+    assert!(v2["why"].as_str().unwrap().contains("unknown operation"));
+}
