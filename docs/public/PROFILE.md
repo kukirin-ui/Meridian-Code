@@ -4,7 +4,7 @@ The text for the repository's GitHub settings (the gear beside "About" on the re
 
 ## About
 
-Meridian Family 4.0.8: rootless on-device Android Lab (AVF Linux VM & on-phone builds), sandbox-verified Fixer, deterministic Media Engine, and optional local AI. Java, Rust and page code (GPLv3)
+Meridian Family 4.0.9: rootless on-device Android Lab (AVF Linux VM & on-phone builds), sandbox-verified Fixer, deterministic Media Engine, and optional local AI. Java, Rust and page code (GPLv3)
 
 (168 characters; the limit is 350.)
 
