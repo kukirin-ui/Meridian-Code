@@ -1593,7 +1593,7 @@ const MAX_BLOCKS = 40;
 const MAX_OUT = 24000;
 /* the Console shows Termux's output as it came; only the closing "exit N" line is taken off (the exit code has its own chip) */
 function rawOut(out) {
-  return String(out || "").replace(/\r/g, "").replace(/\n?exit -?\d+\s*$/, "").replace(/\s+$/, "");
+  return String(out || "").replace(/\r/g, "").replace(/\n?exit -?\d+\s*$/, "").trimEnd();
 }
 function clipOut(text) {
   const s = String(text || "");

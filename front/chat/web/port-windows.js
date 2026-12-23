@@ -328,7 +328,7 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
   }
   function termText(port) {
     var log = S.log && S.log[port], sh = S.out[port] || [];
-    return (log ? "── llama-server · " + logPath(port).replace("$HOME", "~") + " ──\n" + (log.trim() ? log.replace(/\s+$/, "") : "(the log is empty)") + "\n" : "── reading the log… (Termux reads it when it is free) ──\n")
+    return (log ? "── llama-server · " + logPath(port).replace("$HOME", "~") + " ──\n" + (log.trim() ? log.trimEnd() : "(the log is empty)") + "\n" : "── reading the log… (Termux reads it when it is free) ──\n")
       + "── this port's shell ──\n" + sh.join("\n");
   }
   function paintTerm(port) {
@@ -435,7 +435,7 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     waitPoll().then(function () { quiet(); return termuxRun(sc, 240); }).then(function (r) {
       S.cmd = 0; var out = String(r.out || ""), rc = (out.match(/@@RC (\d+)/) || [])[1], cwd = (out.match(/@@CWD (.*)/) || [])[1];
       if (cwd) w.cwd = cwd.trim();
-      var body = out.replace(/\n?@@RC \d+\n@@CWD .*\n?$/, "").replace(/\s+$/, "");
+      var body = out.replace(/\n?@@RC \d+\n@@CWD .*\n?$/, "").trimEnd();
       if (!r.ok && !body) body = "(no answer in 2 minutes; the job was stopped. Long jobs: end the command with &)";
       if (body) say(port, body); if (rc && rc !== "0") say(port, "[exit " + rc + "]");
       redrawAll(true);

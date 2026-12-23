@@ -1,7 +1,8 @@
 /* a long text must not hold the page: every expression of Chat's turn, the lesson reader, the Fixer, and every file repaired for
-   slow expressions, taken from the source, on long runs of one thing. The time may grow with the text, never with its square or
-   worse: a reply of 8,000 blank lines once stopped Chat for seconds. A slow phone is slow for the short text too, so the two are
-   compared.
+   slow expressions, taken from the source, on long runs of one thing: a reply of 8,000 blank lines once stopped Chat for
+   seconds. Four times the text may take sixteen times as long (its square) only while that is still short, 400 ms; faster
+   growth, or more time, is a fault. Until 2026-12-23 the limit stood exactly at the square, so the same expression passed on
+   one machine and failed on the phone. A slow phone is slow for the short text too, so the two are compared.
    node agent/turn/test/longtexttest.js */
 "use strict";
 const fs = require("fs"), path = require("path"), ROOT = path.resolve(__dirname, "../../..");
@@ -65,7 +66,7 @@ for (const f of FILES) {
         const a0 = process.cpuUsage().user; x.test(long[i]); const ms0 = (process.cpuUsage().user - a0) / 1000;
         if (ms0 <= 45) continue;
         const a = took(x, short[i]), b = took(x, long[i]);
-        if (b > Math.max(a, 3) * 16) { ok(false, f + ":" + s.slice(0, o.start).split("\n").length + " " + JSON.stringify(short[i].slice(0, 6)) + " " + a.toFixed(1) + " ms, four times as long " + b.toFixed(1) + " ms: " + o.regex.pattern.slice(0, 80)); break; }
+        if (b > Math.max(a, 3) * 24 || b > 400) { ok(false, f + ":" + s.slice(0, o.start).split("\n").length + " " + JSON.stringify(short[i].slice(0, 6)) + " " + a.toFixed(1) + " ms, four times as long " + b.toFixed(1) + " ms: " + o.regex.pattern.slice(0, 80)); break; }
       }
     }
     for (const k in o) if (k !== "regex") walk(o[k]);

@@ -1263,7 +1263,7 @@ async function sendMessage() {
         if (halt() || loopTainted) break;
       }
       if (!loopTainted && !toolCap && Object.keys(toolRan).length >= 3 && safeTermux(reply).some(function (c) { return !toolRan[c]; })) toolCap = true;
-      if (toolCap && !userStop && !heat) reply = String(reply).replace(/\s+$/, "") + "\n\n_Three commands already ran in this turn. Anything still in a command block waits for a tap._";
+      if (toolCap && !userStop && !heat) reply = String(reply).trimEnd() + "\n\n_Three commands already ran in this turn. Anything still in a command block waits for a tap._";
     }
     live = null;
     const outBlock = contentBlocked(reply); if (outBlock) reply = outBlock;

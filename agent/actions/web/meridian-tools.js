@@ -54,7 +54,7 @@
     return a && typeof a === "object" ? a : null;
   }
   /* a fence cannot hold its own closing backticks; such content is refused rather than broken */
-  function clean(s) { s = String(s == null ? "" : s); return /```/.test(s) ? null : s.replace(/\s+$/, ""); }
+  function clean(s) { s = String(s == null ? "" : s); return /```/.test(s) ? null : s.trimEnd(); }
   function toBlocks(calls) {
     var out = [];
     (Array.isArray(calls) ? calls : []).forEach(function (t) {

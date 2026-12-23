@@ -280,7 +280,7 @@
   function mindmap(raw) {
     var B = book("tree"), up = [], n = 0;
     raw.forEach(function (r) {
-      var s = r.raw.replace(/\s+$/, "").replace(/\t/g, "    "), ind = s.length - s.trimStart().length; s = s.trim();
+      var s = r.raw.trimEnd().replace(/\t/g, "    "), ind = s.length - s.trimStart().length; s = s.trim();
       if (/^::icon\(/.test(s) || /^:::/.test(s)) return;
       var m = /^([^\s\[({)]*(?:\s+[^\s\[({)]+)*)?\s*(\(\(|\(-|\)\)|\)|\(|\[|\{\{)?([\s\S]*?)(\)\)|-\)|\(\(|\(|\)|\]|\}\})?$/.exec(s), label = m && m[2] && m[4] ? m[3] : s;
       while (up.length && up[up.length - 1].ind >= ind) up.pop();

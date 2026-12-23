@@ -23,7 +23,7 @@ MeridianPage.provide("chat.live", function () { return window.MeridianLive; });
   var S = blank(), el = null, raf = 0, inflight = false, tick = 0, sens = null;
   function blank() { return { open: false, min: false, title: "", model: "", mode: "bench", t0: 0, end: 0, msg: "", now: null, cur: null, res: [], cpu: [], max: [], gpu: [], gpuBusy: null, temp: [], mem: null, cool: null, tok: null, term: [] }; }
   /* 3.0.32 the small terminal: the command of each test and what it printed, in words a person reads */
-  function termPush(l) { l = String(l == null ? "" : l).replace(/\s+$/, ""); if (!l) return; S.term.push(l.slice(0, 180)); if (S.term.length > 40) S.term.shift(); }
+  function termPush(l) { l = String(l == null ? "" : l).trimEnd(); if (!l) return; S.term.push(l.slice(0, 180)); if (S.term.length > 40) S.term.shift(); }
   function termLine(l) {
     if (l.charAt(0) === "{") { try { var j = JSON.parse(l), d = Number(j.n_depth) || 0, pp = Number(j.n_prompt) > 0; return (pp ? "pp" + j.n_prompt : "tg" + j.n_gen) + (d ? " @d" + d : "") + "  " + (Number(j.avg_ts) || 0).toFixed(pp ? 0 : 1) + " t/s" + (j.stddev_ts ? " ± " + Number(j.stddev_ts).toFixed(1) : ""); } catch (x) { return l; } }
     var f = l.split("|");

@@ -52,7 +52,7 @@ function scanModels(folder) {
        it missing */
     /* 2.6.58: only a scan that ran to its end (SCAN_END) may call a model missing: a cut or empty answer from Termux
        (no storage permission yet, a killed job) used to mark every model missing at once */
-    const complete = /(^|\n)SCAN_END\s*$/.test(String(r.out || "").replace(/\s+$/, "") + "\n");
+    const complete = /(^|\n)SCAN_END\s*$/.test(String(r.out || "").trimEnd() + "\n");
     if (!folder && r.ok && complete) meshModels().forEach(function (m) {
       const at = meshPath(m.file);
       if (list.some(function (f) { return f.path === at; })) { m.missing = false; return; }

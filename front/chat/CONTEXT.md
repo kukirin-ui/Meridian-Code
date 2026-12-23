@@ -21,8 +21,8 @@ Proofs of the move (true at commit 763ffad, when the page was moved and nothing 
 - python3 tools/build/assemble_chat.py <dir> --compare <clean-meridian>:
   every one of the 51 files the old page loads is the same, byte for byte.
 
-Not moved yet: Chat's Android shell (smali) and its build workflow. The old build's assembler is tools/build/assemble_chat.py
-(below).
+Chat's Android shell is Java since the move (front/chat/src/android, front/shell); no Smali file is in the repository or in a
+build, and tools/check/check.py refuses one. The page is put together by tools/build/assemble_chat.py (below).
 
 Since the move the page is changed one duplicate at a time (the duplicate list kept during the move, removed on 2026-12-14). After each change:
 node tools/check_chatjs_load.js <clean-meridian> <functions meant to be gone>: the old page and the page now load the

@@ -131,7 +131,7 @@
   function parse(text) {
     var t = { read: false, cmds: {}, libs: {}, pkgs: {}, verify: {}, depth: null, linker: "", cut: false, ended: false, notes: [] };
     String(text || "").replace(/\r/g, "").split("\n").forEach(function (raw) {
-      var line = raw.replace(/\s+$/, ""), m = /^@@T-([A-Z]+)(?: (.*))?$/.exec(line);
+      var line = raw.trimEnd(), m = /^@@T-([A-Z]+)(?: (.*))?$/.exec(line);
       if (!m) return;
       var k = m[1], rest = m[2] || "", parts = rest.split(" ");
       t.read = true;

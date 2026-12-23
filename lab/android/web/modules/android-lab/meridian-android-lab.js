@@ -1097,7 +1097,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     var paths = diffPaths(diff);
     if (!paths.ok) return "";
     return "command -v patch >/dev/null 2>&1 || { echo TOOL_NOT_FOUND; exit 127; }\n"
-      + "cat > .lab-candidate.diff << '" + mark + "'\n" + diff.replace(/\s+$/, "") + "\n" + mark + "\n"
+      + "cat > .lab-candidate.diff << '" + mark + "'\n" + diff.trimEnd() + "\n" + mark + "\n"
       + "patch --forward -p1 < .lab-candidate.diff\n";
   }
   function resetScript(wsid) {

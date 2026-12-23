@@ -154,7 +154,7 @@
   function restore(c) { var o = ORIG[c.id]; if (!o) return; c.body = o.body; c.asked = o.asked; c.qa = o.qa.slice(); c.status = o.status; delete c.edited; delete c.corrected; }
   function setField(body, name, value) {
     var rx = new RegExp("^- \\*\\*" + name + ":\\*\\*.*$", "m"), ln = "- **" + name + ":** " + value;
-    return rx.test(body) ? body.replace(rx, function () { return ln; }) : String(body || "").replace(/\s*$/, "") + "\n" + ln;
+    return rx.test(body) ? body.replace(rx, function () { return ln; }) : String(body || "").trimEnd() + "\n" + ln;
   }
   /* cards a Sandbox-proven fix used, from the Mind's arms: {id: {n, mean}} */
   function provenRuns() {

@@ -121,7 +121,7 @@
   function day(t) { return new Date(t).toISOString().slice(0, 16).replace("T", " "); }
   function not(url, why) { return { ok: false, text: "", title: "", url: url || "", date: "", readAt: "", type: "", cut: false, from: "", note: why, verdict: "not-read", evidence: why, used: [] }; }
   /* the kept copy, when the page cannot be had now, else the reason */
-  function orKept(url, chars, why) { var k = kept(url); return k ? answer(k, chars, "kept", why.replace(/\s*$/, "") + " This is the copy read on " + day(k.at) + " UTC.") : not(url, why + " No copy of it is kept on this phone."); }
+  function orKept(url, chars, why) { var k = kept(url); return k ? answer(k, chars, "kept", why.trimEnd() + " This is the copy read on " + day(k.at) + " UTC.") : not(url, why + " No copy of it is kept on this phone."); }
 
   function read(input, ctx) {
     var chars = Math.max(200, Math.min(KEEP_CHARS, Number(input.chars) > 0 ? Number(input.chars) : 20000)), f = input.file;

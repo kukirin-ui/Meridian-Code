@@ -373,6 +373,7 @@ def main():
     for dp, dn, fn in os.walk(ROOT):
         if "/.git/" in dp or "/build/" in dp or "/node_modules/" in dp: continue
         for f in fn:
+            if f.endswith((".smali", ".dex")): errs.append("Smali or compiled code: " + os.path.join(dp, f) + " (the family is Rust, Java and page code; write it in one of them)")
             if not f.endswith((".java", ".sh", ".js", ".py")): continue
             path = os.path.join(dp, f)
             try:

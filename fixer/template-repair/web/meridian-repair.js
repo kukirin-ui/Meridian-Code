@@ -483,11 +483,11 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     if (EF && EF.L[ex[2] - 1] != null) {
       var et = EF.L[ex[2] - 1], col = Math.min(et.length, Math.max(0, ex[3] - 1));
       push(cand("syntax", "added '" + ex[4] + "' where the compiler expects it (line " + ex[2] + ")", EF, Number(ex[2]), 1, [et.slice(0, col) + ex[4] + et.slice(col)]), -1);
-      if (col >= et.replace(/\s+$/, "").length - 1 && ex[2] > 1) { var pt = EF.L[ex[2] - 2]; push(cand("syntax", "added '" + ex[4] + "' at the end of line " + (ex[2] - 1), EF, ex[2] - 1, 1, [pt.replace(/\s+$/, "") + ex[4]]), -0.5); }
+      if (col >= et.trimEnd().length - 1 && ex[2] > 1) { var pt = EF.L[ex[2] - 2]; push(cand("syntax", "added '" + ex[4] + "' at the end of line " + (ex[2] - 1), EF, ex[2] - 1, 1, [pt.trimEnd() + ex[4]]), -0.5); }
     }
     ctx.prog.forEach(function (F) {
       F.L.forEach(function (t, i) {
-        var m = mask(t, lang), body = m.replace(/\s+$/, ""), raw = t.replace(/\s+$/, ""), r = rank(F, i);
+        var m = mask(t, lang), body = m.trimEnd(), raw = t.trimEnd(), r = rank(F, i);
         if (blank(t)) return;
         var opens = count(m, "(") - count(m, ")"), sq = count(m, "[") - count(m, "]");
         /* a header that lost its terminator */
@@ -650,7 +650,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       push(start, i);
     }
     return out;
-    function push(a, b) { var s = m.slice(a, b), l = s.length - s.replace(/^\s+/, "").length, r = s.length - s.replace(/\s+$/, "").length; if (b - a - l - r > 0 && out.every(function (o) { return o.at !== a + l; })) out.push({ at: a + l, len: b - a - l - r }); }
+    function push(a, b) { var s = m.slice(a, b), l = s.length - s.replace(/^\s+/, "").length, r = s.length - s.trimEnd().length; if (b - a - l - r > 0 && out.every(function (o) { return o.at !== a + l; })) out.push({ at: a + l, len: b - a - l - r }); }
   }
 
   /* ---------- generic mutations on ranked lines (TBar's fix templates) ---------- */

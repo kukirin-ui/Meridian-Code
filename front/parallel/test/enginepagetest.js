@@ -8,7 +8,7 @@ const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "engine-page-")); let fails =
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x).slice(0, 900) : "")); if (!c) fails++; };
 const store = new Map(), rows = {}, jobs = [], asked = [], said = []; let seq = 0, may = "1", yes = true, script = () => "";
 const el = () => ({ style: {}, dataset: {}, classList: { add() { }, remove() { }, toggle() { } }, setAttribute() { }, appendChild() { }, addEventListener() { }, querySelector: () => null, querySelectorAll: () => [] });
-const w = { console, URL, TextEncoder, TextDecoder, AbortController, crypto: globalThis.crypto, btoa, atob, performance, queueMicrotask, clearTimeout, setTimeout: (f, ms) => setTimeout(f, (ms || 0) / 12),   /* the page's beat, faster */
+const w = { console, URL, TextEncoder, TextDecoder, AbortController, crypto: globalThis.crypto, btoa, atob, performance, queueMicrotask, clearTimeout, setTimeout: (f, ms) => setTimeout(f, ms > 2000 ? ms : (ms || 0) / 12),   /* the page's beat, faster; a time limit stays what it is: a phone needs it */
   localStorage: { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) }, navigator: { userAgent: "test", language: "en" }, location: { href: "https://appassets.androidplatform.net/www/engine.html", search: "", hash: "" },
   document: { readyState: "complete", hidden: false, documentElement: el(), body: el(), head: el(), addEventListener() { }, removeEventListener() { }, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: el },
   addEventListener() { }, removeEventListener() { }, dispatchEvent() { }, fetch: () => Promise.reject(new Error("no network here")) };
@@ -28,7 +28,7 @@ w.MeridianEngineHost = { can: () => may, drop() { }, ask: (id, kind, title, text
 const order = [...html.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g)].map((m) => m[1] || { inline: m[2] });
 vm.createContext(w);
 const ask = async (engine, name, input, seconds) => { const id = "a" + (++seq); put("port.cmd.ask.parallel", "k" + id, { kind: "ask", id, body: JSON.stringify({ engine, ask: name, input, from: "chat", run: "r", seconds: seconds || 60 }) }, "core");
-  for (const t = Date.now(); Date.now() - t < 25000;) { const o = rows["port.cmd.ask.core"] || {}; for (const k in o) { const d = JSON.parse(o[k]).data; if (d.id === id) { delete o[k]; return JSON.parse(d.body); } } await new Promise((r) => setTimeout(r, 10)); } return null; };
+  for (const t = Date.now(); Date.now() - t < 60000;) { const o = rows["port.cmd.ask.core"] || {}; for (const k in o) { const d = JSON.parse(o[k]).data; if (d.id === id) { delete o[k]; return JSON.parse(d.body); } } await new Promise((r) => setTimeout(r, 10)); } return null; };
 (async () => {
   for (const f of order) vm.runInContext(f.inline !== undefined ? f.inline : fs.readFileSync(path.join(K.root, www[f]), "utf8"), w, { filename: f.inline !== undefined ? "inline" : f });
   const asks = w.MeridianBus.ports().asks, mine = Object.keys(asks).filter((k) => asks[k] === "parallel");
