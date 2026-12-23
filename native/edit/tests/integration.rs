@@ -539,7 +539,7 @@ fn a_slip_in_the_search_never_reaches_the_file() {
 fn check_false_leaves_the_syntax_to_the_asker() {
     let p = TempProj::new("nocheck");
     p.write("a.sh", "f() {\n  echo one\n}\n");
-    let mut q = json!({ "root": p.root_str(), "edits": [{ "path": "a.sh", "search": "  echo one", "replace": "  case $1 in a) echo one;; esac" }] });
+    let mut q = json!({ "root": p.root_str(), "edits": [{ "path": "a.sh", "search": "  echo one", "replace": "  echo \"one" }] });
     assert_eq!(run_edit("apply", q.clone())["ok"], false);
     q["check"] = json!(false);
     assert_eq!(run_edit("apply", q)["ok"], true);

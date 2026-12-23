@@ -57,11 +57,11 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
 
     let mut brackets: Vec<OpenBracket> = Vec::new();
     let mut issues: Vec<CheckIssue> = Vec::new();
-    // For JS/TS template strings: tracks bracket stack depth at each open `${`.
-    let mut template_brace_depths: Vec<usize> = Vec::new();
+    // For JS/TS `...` and Kotlin "..." templates: tracks (bracket stack depth, closing quote) at each open `${`.
+    let mut template_brace_depths: Vec<(usize, u8, usize)> = Vec::new();
     let mut prev_tok = PrevToken::ExprStart;
-    // For shell: count nested `case ... esac` blocks so `pat)` arms are not flagged.
-    let mut shell_case_depth = 0usize;
+    // For shell: track bracket depth at each nested `case ... esac` so `pat)` arms at that depth are not flagged.
+    let mut shell_case_depths: Vec<usize> = Vec::new();
     // For shell heredocs queued on the current line: (delimiter, strip_tabs).
     let mut pending_heredocs: Vec<(String, bool)> = Vec::new();
 
@@ -362,9 +362,11 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
             continue;
         }
 
-        // Rust raw string: r#"..."# or br#"..."#
-        if lang == Lang::Rust && (c == b'r' || (c == b'b' && i + 1 < n && b[i + 1] == b'r')) {
-            let start = if c == b'b' { i + 2 } else { i + 1 };
+        // Rust raw string: r#"..."#, br#"..."#, or cr#"..."#
+        if lang == Lang::Rust
+            && (c == b'r' || ((c == b'b' || c == b'c') && i + 1 < n && b[i + 1] == b'r'))
+        {
+            let start = if c == b'b' || c == b'c' { i + 2 } else { i + 1 };
             let mut j = start;
             while j < n && b[j] == b'#' {
                 j += 1;
@@ -465,6 +467,10 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                     continue;
                 }
                 if b[i] == quote && i + 2 < n && b[i + 1] == quote && b[i + 2] == quote {
+                    if lang == Lang::Kotlin && i + 3 < n && b[i + 3] == b'"' {
+                        advance_one(&mut i, &mut line, &mut col);
+                        continue;
+                    }
                     advance_one(&mut i, &mut line, &mut col);
                     advance_one(&mut i, &mut line, &mut col);
                     advance_one(&mut i, &mut line, &mut col);
@@ -508,11 +514,14 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                 }
             } else {
                 // JS/TS template string with ${ ... } interpolation.
-                let res = scan_js_template_body(
+                let res = scan_template_body(
                     b,
                     &mut i,
                     &mut line,
                     &mut col,
+                    b'`',
+                    true,
+                    1,
                     &mut brackets,
                     &mut template_brace_depths,
                 );
@@ -528,13 +537,37 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
             continue;
         }
 
-        // Double-quoted strings.
+        // Double-quoted strings (Rust allows multi-line; Kotlin supports ${...} and $$"..." interpolation).
         if c == b'"' {
             let start_ln = line;
             let start_cl = col;
+            let kotlin_dollars = if lang == Lang::Kotlin {
+                let mut k = i;
+                while k > 0 && b[k - 1] == b'$' {
+                    k -= 1;
+                }
+                (i - k).max(1)
+            } else {
+                1
+            };
             advance_one(&mut i, &mut line, &mut col);
-            let multiline_ok = matches!(lang, Lang::Shell | Lang::Ruby);
-            if !skip_escaped_string(b, &mut i, &mut line, &mut col, b'"', multiline_ok) {
+            let closed = if lang == Lang::Kotlin {
+                scan_template_body(
+                    b,
+                    &mut i,
+                    &mut line,
+                    &mut col,
+                    b'"',
+                    false,
+                    kotlin_dollars,
+                    &mut brackets,
+                    &mut template_brace_depths,
+                )
+            } else {
+                let multiline_ok = matches!(lang, Lang::Shell | Lang::Ruby | Lang::Rust);
+                skip_escaped_string(b, &mut i, &mut line, &mut col, b'"', multiline_ok)
+            };
+            if !closed {
                 issues.push(CheckIssue {
                     line: start_ln,
                     col: start_cl,
@@ -637,35 +670,48 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                 let close_cl = col;
                 advance_one(&mut i, &mut line, &mut col);
 
-                // Resume JS/TS template string when closing the `{` of `${ ... }`.
+                // Resume JS/TS or Kotlin template string when closing the `{` of `${ ... }`.
                 if close == '}'
-                    && matches!(lang, Lang::JavaScript | Lang::TypeScript)
+                    && matches!(lang, Lang::JavaScript | Lang::TypeScript | Lang::Kotlin)
                     && template_brace_depths
                         .last()
-                        .is_some_and(|&d| d == brackets.len())
+                        .is_some_and(|&(d, _, _)| d == brackets.len())
                 {
                     brackets.pop();
-                    template_brace_depths.pop();
-                    if !scan_js_template_body(
+                    let (_, quote, dollar_count) = template_brace_depths.pop().unwrap();
+                    let multiline_ok = quote == b'`';
+                    if !scan_template_body(
                         b,
                         &mut i,
                         &mut line,
                         &mut col,
+                        quote,
+                        multiline_ok,
+                        dollar_count,
                         &mut brackets,
                         &mut template_brace_depths,
                     ) {
                         issues.push(CheckIssue {
                             line: close_ln,
                             col: close_cl,
-                            why: "unclosed template string `".to_string(),
+                            why: if quote == b'`' {
+                                "unclosed template string `".to_string()
+                            } else {
+                                "unclosed double-quoted string".to_string()
+                            },
                         });
                     }
                     prev_tok = PrevToken::ExprEnd;
                     continue;
                 }
 
-                // In shell, `pat)` inside `case ... esac` is not an unmatched paren.
-                if lang == Lang::Shell && close == ')' && shell_case_depth > 0 && brackets.is_empty() {
+                // In shell, `pat)` at the enclosing `case ... esac` bracket depth is a pattern terminator.
+                if lang == Lang::Shell
+                    && close == ')'
+                    && shell_case_depths
+                        .last()
+                        .is_some_and(|&d| d == brackets.len())
+                {
                     prev_tok = PrevToken::ExprStart;
                     continue;
                 }
@@ -710,10 +756,12 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
             }
             let word = &src[start..i];
             if lang == Lang::Shell {
-                if word == "case" {
-                    shell_case_depth += 1;
-                } else if word == "esac" {
-                    shell_case_depth = shell_case_depth.saturating_sub(1);
+                let is_cmd_word = start == 0
+                    || !matches!(b[start - 1], b'-' | b'/' | b'.' | b'$' | b'=');
+                if is_cmd_word && word == "case" {
+                    shell_case_depths.push(brackets.len());
+                } else if is_cmd_word && word == "esac" {
+                    shell_case_depths.pop();
                 }
             }
             prev_tok = if matches!(
@@ -811,15 +859,19 @@ fn skip_escaped_string(
     false
 }
 
-/// Scans the body of a JS/TS template string starting right after ` or after resuming from `}`.
-/// Returns true if closed by ` or paused cleanly at `${`.
-fn scan_js_template_body(
+/// Scans the body of an interpolated string (JS/TS `...` or Kotlin "...") starting after the
+/// opening quote or after resuming from `}`. Returns true if closed by `quote` or paused at `${`.
+#[allow(clippy::too_many_arguments)]
+fn scan_template_body(
     b: &[u8],
     i: &mut usize,
     line: &mut usize,
     col: &mut usize,
+    quote: u8,
+    multiline_ok: bool,
+    dollar_count: usize,
     brackets: &mut Vec<OpenBracket>,
-    template_brace_depths: &mut Vec<usize>,
+    template_brace_depths: &mut Vec<(usize, u8, usize)>,
 ) -> bool {
     let n = b.len();
     while *i < n {
@@ -838,25 +890,31 @@ fn scan_js_template_body(
             *i += 1;
             return false;
         }
-        if ch == b'`' {
+        if ch == quote {
             *i += 1;
             *col += 1;
             return true;
         }
-        if ch == b'$' && *i + 1 < n && b[*i + 1] == b'{' {
-            let open_ln = *line;
-            let open_cl = *col + 1;
-            *i += 2;
-            *col += 2;
-            brackets.push(OpenBracket {
-                ch: '{',
-                line: open_ln,
-                col: open_cl,
-            });
-            template_brace_depths.push(brackets.len());
-            return true;
+        if ch == b'$' && *i + dollar_count < n && b[*i + dollar_count] == b'{' {
+            let all_dollars = (0..dollar_count).all(|k| b[*i + k] == b'$');
+            if all_dollars {
+                let open_ln = *line;
+                let open_cl = *col + dollar_count;
+                *i += dollar_count + 1;
+                *col += dollar_count + 1;
+                brackets.push(OpenBracket {
+                    ch: '{',
+                    line: open_ln,
+                    col: open_cl,
+                });
+                template_brace_depths.push((brackets.len(), quote, dollar_count));
+                return true;
+            }
         }
         if ch == b'\n' {
+            if !multiline_ok {
+                return false;
+            }
             *line += 1;
             *col = 1;
         } else {
