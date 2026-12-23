@@ -122,8 +122,8 @@ def rust_core(app, stations, out, libdir):
     import subprocess
     built = os.path.join(out, "rust-build")
     subprocess.check_call(["sh", os.path.join(ROOT, rc["script"]), built, "arm64-v8a"])
-    # Core alone talks to Termux, so only Core carries the programs that run there: the open line's other end (native/wire) and the project reader (native/scan)
-    for lib in [rc["lib"]] + ([rc["wire"], rc["scan"]] if app == "core" else []):
+    # Core alone talks to Termux, so only Core carries the programs that run there: the open line's other end (native/wire) the project reader (native/scan) and the editor (native/edit)
+    for lib in [rc["lib"]] + ([rc["wire"], rc["scan"], rc["edit"]] if app == "core" else []):
         shutil.copyfile(os.path.join(built, "arm64-v8a", lib), os.path.join(libdir, lib))
         print("native %s" % lib)
 
@@ -239,7 +239,7 @@ def main():
     if any(os.path.isfile(os.path.join(libdir, n)) for n in ("libmeridian_lang.so", "libmeridian_spake2.so")):
         cxx_runtime(libdir)
     if app == "core":
-        need = ["libmeridian_lang.so", "libmeridian_spake2.so", "libmeridian_jni.so", "libmeridian_wire.so", "libmeridian_scan.so", "libsherpa-onnx-jni.so", "libonnxruntime.so"]
+        need = ["libmeridian_lang.so", "libmeridian_spake2.so", "libmeridian_jni.so", "libmeridian_wire.so", "libmeridian_scan.so", "libmeridian_edit.so", "libsherpa-onnx-jni.so", "libonnxruntime.so"]
         missing = [n for n in need if not os.path.isfile(os.path.join(libdir, n))]
         if missing: sys.exit("core APK is missing " + ", ".join(missing))
 

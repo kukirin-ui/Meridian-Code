@@ -522,13 +522,33 @@ def reindent(old, new, found):
     if a == b: return new
     return "\n".join((a + l[len(b):] if l.startswith(b) else l) if l.strip() else l for l in new.split("\n"))
 
+def by_editor(name, t, search, repl):
+    """native/edit (Core carries it; the open line to Termux names it): it also finds a place the model did not copy exactly, and
+       writes only what the edit changes, never the model's slips -> the new text, or None without it. It gets a copy of the
+       file; Undo and the language's own syntax check stay here."""
+    b = os.environ.get("MERIDIAN_EDIT") or ""
+    if not os.access(b, os.X_OK): return None
+    with tempfile.TemporaryDirectory(prefix="mcode-") as d:
+        p = os.path.join(d, name)
+        with open(p, "wb") as f: f.write(t.encode("utf-8"))
+        try:
+            r = subprocess.run([b, "apply"], input=json.dumps({"root": d, "edits": [{"path": name, "search": search, "replace": repl}], "check": False}), capture_output=True, text=True, timeout=20, env=dict(os.environ, HOME=d))
+            g = json.loads(r.stdout)
+        except (OSError, ValueError, subprocess.SubprocessError): return None
+        if not g.get("ok"):
+            near = "".join("\n--- lines %s to %s ---\n%s" % (n.get("start_line"), n.get("end_line"), str(n.get("text"))[:1500]) for n in (g.get("nearest") or [])[:2])
+            fail(str(g.get("why") or "the edit was refused") + (". The file has:" + near if near else ""))
+        return text_of(p)
+
 def op_edit(a):
     root = root_of(a); full = inside(root, a.get("path")); search = str(a.get("search") or ""); repl = str(a.get("replace") or "")
     if not os.path.isfile(full): fail("no such file: " + str(a.get("path")) + " (write makes a new file)")
-    t = text_of(full); at = find_once(t, search)
-    if isinstance(at, str): fail(at)
-    s, e = at; found = t[s:e]
-    new = t[:s] + (repl if found == search else reindent(search, repl, found)) + t[e:]
+    t = text_of(full); new = by_editor(os.path.basename(full), t, search, repl)
+    if new is None:   # a Core without the editor, or no open line to Termux
+        at = find_once(t, search)
+        if isinstance(at, str): fail(at)
+        s, e = at; found = t[s:e]
+        new = t[:s] + (repl if found == search else reindent(search, repl, found)) + t[e:]
     if new == t: fail("SEARCH and REPLACE are the same: nothing would change")
     d = diff(t, new, rel(root, full))
     if a.get("dry"): out({"ok": True, "dry": True, "path": rel(root, full), "diff": d})

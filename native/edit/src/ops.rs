@@ -142,11 +142,12 @@ fn op_apply(args: &Value) -> Result<Value, String> {
         }
     }
 
-    // Run post-edit lexer check on every touched file.
+    // Run post-edit lexer check on every touched file; `check: false` leaves that to an asker with the language's own tool.
+    let judge = args.get("check").and_then(Value::as_bool) != Some(false);
     for full in &order {
         let st = &states[full];
         let post_check = check_source(&st.full, &st.cur_text);
-        if st.old_whole && !post_check.whole {
+        if judge && st.old_whole && !post_check.whole {
             let first = &post_check.issues[0];
             let why = format!(
                 "refused: edit breaks '{}' at line {} col {} ({})",

@@ -514,3 +514,33 @@ fn refuses_exact_duplicate_and_returns_nearest() {
     let nearest = res["nearest"].as_array().unwrap();
     assert_eq!(nearest.len(), 2);
 }
+
+#[test]
+fn a_slip_in_the_search_never_reaches_the_file() {
+    let p = TempProj::new("slip");
+    let file = "fn start(port: u16) {\n    let limit = 50;\n    lock();\n    open(port, limit);\n    say(\"ready\");\n    done();\n}\n";
+    p.write("a.rs", file);
+    let go = |search: &str, replace: &str| run_edit("apply", json!({ "root": p.root_str(), "edits": [{ "path": "a.rs", "search": search, "replace": replace }] }));
+    // 57 for 50, and lock() left out; the wish is another word
+    let r = go(
+        "    let limit = 57;\n    open(port, limit);\n    say(\"ready\");\n    done();\n}",
+        "    let limit = 57;\n    open(port, limit);\n    say(\"open\");\n    done();\n}",
+    );
+    assert_eq!((r["ok"].as_bool(), r["files"][0]["how"].as_str()), (Some(true), Some("fuzzy")), "{r}");
+    assert_eq!(p.read("a.rs"), file.replace("ready", "open"));
+    // the wish is that very number: refused, with what the file really has
+    let r = go("    let limit = 57;\n    lock();\n    open(port, limit);", "    let limit = 60;\n    lock();\n    open(port, limit);");
+    assert_eq!(r["ok"], false, "{r}");
+    assert!(r["why"].as_str().unwrap().contains("where the file has \"let limit = 50;\""), "{r}");
+    assert_eq!(p.read("a.rs"), file.replace("ready", "open"));
+}
+
+#[test]
+fn check_false_leaves_the_syntax_to_the_asker() {
+    let p = TempProj::new("nocheck");
+    p.write("a.sh", "f() {\n  echo one\n}\n");
+    let mut q = json!({ "root": p.root_str(), "edits": [{ "path": "a.sh", "search": "  echo one", "replace": "  case $1 in a) echo one;; esac" }] });
+    assert_eq!(run_edit("apply", q.clone())["ok"], false);
+    q["check"] = json!(false);
+    assert_eq!(run_edit("apply", q)["ok"], true);
+}

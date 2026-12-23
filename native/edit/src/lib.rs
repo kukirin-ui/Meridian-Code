@@ -5,6 +5,7 @@
 pub mod check;
 pub mod diff;
 pub mod matcher;
+pub mod merge;
 pub mod ops;
 pub mod patch;
 pub mod path;

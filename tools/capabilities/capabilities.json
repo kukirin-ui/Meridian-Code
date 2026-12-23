@@ -479,6 +479,13 @@
      ]
     },
     {
+     "name": "Safe edits",
+     "what": "A small model's change goes in even when it did not copy your code exactly, and only the change itself: a number or a line it got wrong stays as it was in your file. What is unclear is refused.",
+     "stations": [
+      "agent/coder"
+     ]
+    },
+    {
      "name": "Reads the whole project",
      "what": "Without a model, for a project of any size: a map, who defines and who uses a name, what a change touches, and what your own files say about an error. The Coder, the Fixer, Diagnose, the Debugger, Android Lab and Media's diagrams all read through it.",
      "stations": [

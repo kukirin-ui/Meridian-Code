@@ -125,3 +125,8 @@ first). Only files inside the project folder: the owner's own apps, or ones he m
 Another engine or app asks for a run with build.project (projectAsk in web/meridian-coder.js). It is the page's own run, with its Allow, Stop
 and Undo; an asker cannot switch Allow off for the owner's folders, and an ask of another app always waits for the owner. The
 overnight feed's scratch copies (~/meridian-sandbox/coder/) keep "all". Test: test/projectasktest.js.
+
+**Edits** go in through `native/edit` (Rust, written by the Grok agent; Core carries it). It finds the place also when the model
+did not copy it exactly, and writes only what the edit changes: a number or a line the model got wrong stays as the file has it.
+What it cannot decide it refuses, with the file's own lines, so the model can correct itself. The language's own tool judges the
+syntax and Undo stays the Coder's. Without the editor (an older Core) the old rule stands: exact, or indentation ignored.

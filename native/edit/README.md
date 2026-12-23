@@ -7,7 +7,7 @@ Safe, atomic search/replace and unified-diff patch engine for Meridian's Coder.
 `meridian-edit OP` reads one JSON object from stdin and writes one JSON object to stdout. It never panics.
 
 Operations:
-- `apply`: `{ root, edits: [{ path, search, replace }] | patch: "<unified diff>", dry }`
+- `apply`: `{ root, edits: [{ path, search, replace }] | patch: "<unified diff>", dry, check }` (`check: false`: the asker judges the syntax with the language's own tool)
 - `check`: `{ root, files }`
 - `undo`: `{ root, id }`
 
@@ -24,6 +24,17 @@ Operations:
 
 When an edit is refused, `apply` returns a one-sentence `why` and up to three `nearest` places with line numbers, similarity, and text.
 
+## Only what the edit changes
+
+A block found by `blank` or `fuzzy` was not copied exactly, so the search text holds slips: a wrong number, a line left out, a
+line that was never there. `replace` holds the same slips. `merge.rs` therefore merges three texts (search, replace, the
+file): a line both have in common stays as the file has it, a line the search left out stays, and only the difference goes in.
+Where the change touches a slip, words decide; where they cannot, the edit is refused with the file's own line.
+
+Measured on blocks of 5 to 16 lines from this repository, 720 edits a run, 6 runs (a changed word and indentation, two words,
+a changed number, a dropped line, an extra line, another case; half add a line, half change one): 4190 landed right, 130 were
+refused, 0 landed in a wrong place, 0 wrote a slip into the file. Before the merge every one of these wrote its slip.
+
 ## Safety
 
 - Every path is canonicalized and checked to stay inside `root`, including through symlinks.
@@ -39,3 +50,7 @@ When an edit is refused, `apply` returns a one-sentence `why` and up to three `n
 - **`agent/coder/web/meridian-coder.js`** (`find_once`, `reindent`, `op_edit`): strict single-match refusal on ambiguity, indentation transfer from the matched region onto `replace`, dry-run unified diff output, and post-edit syntax rollback semantics.
 - **Aider (`aider/coders/editblock_coder.py`)**: the ordered match cascade (`perfect_or_whitespace`), common leading-indentation shift (`replace_part_with_missing_leading_whitespace`), `...` ellipsis anchors that preserve untouched middle lines (`try_dotdotdots`), and sliding-window similarity fallback (`replace_most_similar_chunk` / `replace_closest_edit_distance`) tightened with a strict 0.90 floor and second-best margin.
 - **OpenAI Codex (`codex-rs/apply-patch/src/seek_sequence.rs` and `apply_patch`)**: multi-pass line matching from exact -> trailing-whitespace strip -> trimmed lines, unified diff hunk parsing (`@@` blocks with context/`-`/`+` lines), and defensive bounds checks on pattern length.
+
+## Known limits of `check`
+
+It calls 10 of this repository's 1500 good files broken: `case x)` in shell, and strings over several lines in Rust.

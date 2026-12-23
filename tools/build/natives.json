@@ -26,7 +26,8 @@
     "script": "native/build.sh",
     "lib": "libmeridian_jni.so",
     "wire": "libmeridian_wire.so",
-    "scan": "libmeridian_scan.so"
+    "scan": "libmeridian_scan.so",
+    "edit": "libmeridian_edit.so"
   },
   "maven": {
     "androidx.annotation:annotation-jvm:1.9.1": {

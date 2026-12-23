@@ -364,9 +364,10 @@ pub fn apply_single_edit(
                 if hits.len() == 1 {
                     let (start_idx, end_idx, tw, delta) = hits[0];
                     let (region_tabs, region_width) = detect_region_indent(&fl, start_idx, end_idx);
-                    let repl =
-                        reindent_lines(&r_lines, tw, delta, region_tabs, region_width, fl.eol);
-                    let new_text = fl.replace_line_span(start_idx, end_idx, &repl);
+                    let repl = merged(rel_path, &fl, (start_idx, end_idx), (&s_lines, &r_lines), |l| {
+                        reindent_lines(l, tw, delta, region_tabs, region_width, "\n")
+                    })?;
+                    let new_text = fl.replace_line_span(repl.0, repl.1, &repl.2);
                     return Ok(MatchSuccess {
                         how: "blank",
                         similarity: 0.96,
@@ -424,8 +425,10 @@ pub fn apply_single_edit(
             let end_idx = best.end_line - 1;
             let (tw, delta) = estimate_indent_delta(&fl, start_idx, end_idx, &s_lines);
             let (region_tabs, region_width) = detect_region_indent(&fl, start_idx, end_idx);
-            let repl = reindent_lines(&r_lines, tw, delta, region_tabs, region_width, fl.eol);
-            let new_text = fl.replace_line_span(start_idx, end_idx, &repl);
+            let repl = merged(rel_path, &fl, (start_idx, end_idx), (&s_lines, &r_lines), |l| {
+                reindent_lines(l, tw, delta, region_tabs, region_width, "\n")
+            })?;
+            let new_text = fl.replace_line_span(repl.0, repl.1, &repl.2);
             return Ok(MatchSuccess {
                 how: "fuzzy",
                 similarity: round4(best.similarity),
@@ -594,6 +597,38 @@ fn constant_indent_shift(
     None
 }
 
+/// The block that was found but not copied exactly, with only what the edit changes changed (merge.rs).
+fn merged(
+    rel_path: &str,
+    fl: &FileLines<'_>,
+    (start, end): (usize, usize),
+    (search, replace): (&[&str], &[&str]),
+    indent: impl Fn(&[&str]) -> String,
+) -> Result<(usize, usize, String), MatchFailure> {
+    // a few lines more on each side: the nearest block can begin or end one line off, and what is not touched stays
+    let (start, end) = (start.saturating_sub(4), (end + 4).min(fl.lines.len() - 1));
+    let file: Vec<&str> = fl.lines[start..=end].iter().map(|l| l.content).collect();
+    let own = |l: &[&str]| -> Vec<String> {
+        if l.is_empty() {
+            Vec::new()
+        } else {
+            indent(l).split('\n').map(str::to_string).collect()
+        }
+    };
+    crate::merge::merge(&file, &own(search), &own(replace), line_similarity)
+        .map(|l| (start, end, l.join(fl.eol)))
+        .map_err(|why| MatchFailure {
+            why: format!("refused: in '{rel_path}' {why}; copy the lines as they are"),
+            nearest: vec![Nearest {
+                path: rel_path.to_string(),
+                start_line: start + 1,
+                end_line: end + 1,
+                similarity: round4(block_similarity(&file, search)),
+                text: truncate_snippet(&fl.span_text(start, end), 40, 4000),
+            }],
+        })
+}
+
 fn detect_region_indent(fl: &FileLines<'_>, start: usize, end: usize) -> (bool, usize) {
     let mut tabs = 0usize;
     let mut spaces = 0usize;
@@ -622,6 +657,16 @@ fn estimate_indent_delta(
     s_lines: &[&str],
 ) -> (usize, i32) {
     let tw = fl.indent_width;
+    // what most of the lines that are the same say; one line at the margin (a comment) decides nothing
+    let mut votes: HashMap<i32, usize> = HashMap::new();
+    for l in s_lines.iter().filter(|l| l.trim().len() > 3) {
+        if let Some(f) = fl.lines[start..=end].iter().find(|f| f.content.trim() == l.trim()) {
+            *votes.entry(indent_cols(f.content, tw) as i32 - indent_cols(l, tw) as i32).or_default() += 1;
+        }
+    }
+    if let Some((&delta, _)) = votes.iter().max_by_key(|&(d, n)| (*n, -d.abs())) {
+        return (tw, delta);
+    }
     let f_min = fl.lines[start..=end]
         .iter()
         .filter(|l| !l.content.trim().is_empty())

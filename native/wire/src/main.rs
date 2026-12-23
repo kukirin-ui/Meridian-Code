@@ -128,12 +128,14 @@ fn start(line: &Arc<Line>, id: u32, o: Order) {
         c.current_dir(&o.cwd);
     }
     if let Ok(me) = env::current_exe() {
-        // the project reader (native/scan) lies beside this program in Core's library folder
-        let scan = me.with_file_name("libmeridian_scan.so");
-        c.env("MERIDIAN_WIRE", me); // a script finds the runner (prove.rs) by this, and knows by it that there is one
-        if scan.is_file() {
-            c.env("MERIDIAN_SCAN", scan);
+        // the project reader (native/scan) and the editor (native/edit) lie beside this program in Core's library folder
+        for (name, lib) in [("MERIDIAN_SCAN", "libmeridian_scan.so"), ("MERIDIAN_EDIT", "libmeridian_edit.so")] {
+            let p = me.with_file_name(lib);
+            if p.is_file() {
+                c.env(name, p);
+            }
         }
+        c.env("MERIDIAN_WIRE", me); // a script finds the runner (prove.rs) by this, and knows by it that there is one
     }
     for e in &o.env {
         if let Some((k, v)) = e.split_once('=') {

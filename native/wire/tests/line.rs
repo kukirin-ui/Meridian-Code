@@ -187,7 +187,7 @@ fn a_script_finds_the_project_reader_that_lies_beside_the_wire() {
     std::fs::copy(env!("CARGO_BIN_EXE_meridian-wire"), &me).unwrap();
     let ask = |me: &std::path::Path| {
         let mut c = Core::of(me);
-        c.go(1, "echo \"[$MERIDIAN_SCAN][$MERIDIAN_WIRE]\"", false, 0);
+        c.go(1, "echo \"[$MERIDIAN_SCAN$MERIDIAN_EDIT][$MERIDIAN_WIRE]\"", false, 0);
         c.end(1).0
     };
     assert_eq!(ask(&me), format!("[][{}]\n", me.display()));

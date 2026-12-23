@@ -93,7 +93,7 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   ok(/CHECK NOW \(before your changes\): fails/.test(msgs[1].content), "the check ran before any change, and failed");
   ok(st.plan.length === 3 && st.plan[1].done && !st.plan[0].done, "the plan is the task list; tick marks a step", st.plan);
   ok(/outside the project folder: \.\.\/\.\.\/secret\.txt/.test(all) && !/not for the model/.test(all), "nothing outside the project folder is read");
-  ok(/edit refused: the SEARCH text is not in the file/.test(all), "an edit that matches nothing is refused, with the reason");
+  ok(/edit refused: (the SEARCH text is not in the file|refused: search text not found)/.test(all), "an edit that matches nothing is refused, with the reason");
   ok(/the edit was put back: it breaks the file's syntax: line \d+/.test(all) && fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a * b"), "an edit that breaks the syntax is put back by itself");
   ok(st.turns.length === 1 && /-    return a - b\n\+    return a \+ b/.test(st.changed["calc.py"]), "the fix kept its indentation (matched with indentation ignored) and is one undoable change", st.changed["calc.py"]);
   ok(st.lastCheck && st.lastCheck.ok && /PASS/.test(st.lastCheck.out), "finish ran the check after the last change: it passes");
