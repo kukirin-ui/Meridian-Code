@@ -171,7 +171,12 @@ public class GateServerTest {
         String[][] tools = { { "pkg", "echo 'E: Failed to fetch Packages.bz2  File has unexpected size'; exit 100" },
             { "apt-get", "echo \"$*\" >> " + d + "/apt; for a in \"$@\"; do case \"$a\" in Dir::Etc::sourcelist=*) cat \"${a#*=}\" >> " + d + "/apt ;; install) printf '" + cf + "' > " + bin + "/cloudflared; chmod +x " + bin + "/cloudflared ;; esac; done" } };
         for (String[] t : tools) { java.nio.file.Files.write(bin.resolve(t[0]), ("#!/bin/sh\n" + t[1] + "\n").getBytes(StandardCharsets.UTF_8)); assertTrue(bin.resolve(t[0]).toFile().setExecutable(true)); }
-        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.key())); b.environment().put("PATH", bin + ":" + System.getenv("PATH")); b.environment().put("PREFIX", d.toString()); b.redirectErrorStream(true);
+        /* a phone that has cloudflared would open a real tunnel here: only the tools the script needs are on its path */
+        for (String t : "sh curl mktemp rm sleep grep sed cut head tail cat chmod".split(" ")) for (String dir : System.getenv("PATH").split(":")) {
+            java.nio.file.Path real = java.nio.file.Paths.get(dir, t);
+            if (java.nio.file.Files.isExecutable(real)) { java.nio.file.Files.createSymbolicLink(bin.resolve(t), real); break; }
+        }
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.key())); b.environment().put("PATH", bin.toString()); b.environment().put("PREFIX", d.toString()); b.redirectErrorStream(true);
         Process p = b.start(); for (int i = 0; i < 100 && g.address().isEmpty() && g.isOpen(); i++) Thread.sleep(100);
         assertEquals(g.why(), BASE + "/mcp", g.address());
         String apt = new String(java.nio.file.Files.readAllBytes(d.resolve("apt")), StandardCharsets.UTF_8);
