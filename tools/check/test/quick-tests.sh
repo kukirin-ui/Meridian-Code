@@ -27,6 +27,7 @@ go quick || bad "the first run passes"
 grep -q "ALL PASSED" "$T/out" || bad "without a long run behind it, quick runs the long one"
 grep -q "3 station test files" "$T/out" || bad "the long one runs every page test"
 grep -q test_check.py "$T/log" || bad "the long one runs the checker's own test"
+head -n 1 "$T/log" | grep -q "gradle -q rustHost" || bad "the native runner is built before the page tests use it"
 # what the phone measured: two of the three are slow
 sed 's/\(slow[a-z]*\.js  (\)[0-9.]*/\142.0/' "$L/pages.log" > "$T/p"; mv "$T/p" "$L/pages.log"
 

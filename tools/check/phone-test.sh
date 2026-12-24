@@ -82,6 +82,9 @@ if [ ! -d "$ROOT/tools/node_modules/acorn" ] || [ "$ROOT/tools/package-lock.json
   echo "installing the page checks' tools (npm ci --prefix tools)"
   npm ci --prefix "$ROOT/tools" --no-audit --no-fund >/dev/null 2>&1 || { echo "npm could not install them: check the internet, then run this again." >&2; exit 1; }
 fi
+# the page tests run programs through the native runner: this commit's, not the one the last run left behind
+host() { [ -z "$ONLY" ] || [ "$ONLY" = pages ] || return 0; (cd "$ROOT" && gradle -q rustHost) > "$LOGS/host.log" 2>&1 < /dev/null || { echo "The native runner did not build: see $LOGS/host.log"; tail -n 8 "$LOGS/host.log"; exit 1; }; }
+host
 if [ -n "$QUICK" ]; then
   part checks quick_checks
   part pages node tools/check/test_stations.js --quick "$LOGS/pages.log" "$BASE"
