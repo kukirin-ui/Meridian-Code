@@ -6,6 +6,8 @@
 - **Diagnose asks better questions.** A check that this phone cannot make (no permission, a missing tool) is no longer counted as proof of anything, and no repair is offered while two checks contradict each other.
 - **The Fixer keeps what works.** A change that only moves the error is no longer taken for progress, a program's own broken test gets repaired, and a file that was already proven is not written over.
 - **Your secrets have one guard.** One list of what a key or a password looks like now covers logs, the audit, training traces and what goes to a model, in every app.
+- **Online access is stricter.** The Allow question names the exact path, link or value, a key goes only to the service it belongs to, and nothing leaves the phone while the internet switch is off, whatever the address looks like.
+- **Updates check who signed them.** The certificate of a new version is compared before it is offered, an older version is refused, and Termux itself, which holds the models, is never offered for removal.
 - **Undo gives back exactly what was there.** A recipe saves before it changes anything; when it cannot save, it does not start. A Forge product that could not be saved whole leaves no half-written folder.
 - **Auto feed no longer spins.** Without a language that has its tools it ends and says so, and while Termux is away it waits.
 - **An outside audit, start to finish.** Two other AIs read the code in nine parts. Every finding was checked in the code, and what was real got a repair and a test.

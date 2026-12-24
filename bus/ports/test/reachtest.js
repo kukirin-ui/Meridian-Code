@@ -49,7 +49,7 @@ function home(from, m) { if (asked[m.id] && from === "parallel") done(m.id, JSON
   crossed = ""; r = await chat.MeridianEngines.ask("repair", "fix", { files: [{ path: "a", text: "x".repeat(210000) }] });
   ok(r.state === "refused" && /too large/.test(r.why) && crossed === "", "too large: said, and not sent", r.why);
   r = await chat.MeridianEngines.ask("run", "job", {}); ok(r.state === "refused" && crossed === "", "an ask that is not in Core's table stays here", r);
-  r = await chat.MeridianEngines.ask("repair", "fix", { files: [{ path: "a", text: "Bearer\tabcdefghijkl" }] });
+  r = await chat.MeridianEngines.ask("repair", "fix", { files: [{ path: "a", text: "Bearer\tabcdef9hijkl" }] });
   ok(r.state === "refused" && /could not be set aside/.test(r.why), "a file whose secret cannot be put back is not sent", r);
   open = false; r = await chat.MeridianEngines.ask("repair", "fix", { files: [] }); ok(r.state === "refused" && /^Parallel does this, and it is not open/.test(r.why), "a closed app: one plain sentence", r); open = true;
   /* the side with the engine */
