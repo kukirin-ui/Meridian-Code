@@ -22,4 +22,9 @@ public final class CrashFileTest {
         assertFalse("another end", CrashFile.told(1798066548523L, 1798066553900L));
         assertFalse("no file with a stack", CrashFile.told(0, 1798066548541L));
     }
+
+    @Test public void androidsTidyingIsNoCrash() {
+        assertTrue("as the S26 said it", CrashFile.tidied("[ISOLATED NOT NEEDED] isolated not needed"));
+        assertFalse(CrashFile.tidied("crash")); assertFalse(CrashFile.tidied(null));
+    }
 }

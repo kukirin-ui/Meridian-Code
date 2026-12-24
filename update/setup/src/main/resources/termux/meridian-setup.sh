@@ -614,6 +614,13 @@ PY
   merge_built
 }
 
+# With no mirror chosen, pkg takes one of all by chance each time, and one that is half copied installs nothing (seen on a
+# Galaxy S26). Termux's own default is chosen then, as termux-change-repo would; a choice the owner made stays.
+one_mirror() {
+  local t="$PREFIX/etc/termux"
+  if [ ! -e "$t/chosen_mirrors" ] && [ -f "$t/mirrors/default" ]; then ln -sfn "$t/mirrors/default" "$t/chosen_mirrors"; fi
+}
+
 step 1 "Termux packages: model runtime, Python, Node.js and Termux:API"
 # llama-cpp stays installed: a phone that cannot run the ready-built engine uses that package.
 # Compiling (clang, cmake, ninja, the Vulkan and OpenCL headers) is not installed here.
@@ -622,7 +629,9 @@ else
   PKGS="${PKG_ORDER[*]} termux-api"
   MISSING=""; for p in $PKGS; do dpkg -s "$p" >/dev/null 2>&1 || MISSING="$MISSING $p"; done
   if [ -n "$MISSING" ]; then
-    pkg update -y >/dev/null 2>&1 || true
+    one_mirror
+    # --check-mirror: for six hours pkg otherwise keeps the server it had, also a broken one and after another was chosen
+    pkg --check-mirror update -y >/dev/null 2>&1 || true
     pkg install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold $MISSING 2>&1 | tail -n 3 || fail "packages did not install:$MISSING (check Termux's internet, then Continue)"
   fi
   for c in llama-server python3 node npm curl git unzip rsync openssl; do need "$c" || fail "$c is still missing after installing"; done

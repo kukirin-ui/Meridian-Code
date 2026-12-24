@@ -159,7 +159,7 @@ public final class Crash {
                     long at = x.getTimestamp(); if (at <= seen) continue;
                     if (at > newest) newest = at;
                     String why = reason(x.getReason());
-                    if (why == null) continue;                                    /* a normal end */
+                    if (why == null || CrashFile.tidied(x.getDescription())) continue;                                    /* a normal end */
                     boolean shown = x.getImportance() <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_PERCEPTIBLE;
                     boolean crash = x.getReason() == ApplicationExitInfo.REASON_CRASH;
                     if (!shown && !crash && x.getReason() != ApplicationExitInfo.REASON_CRASH_NATIVE && x.getReason() != ApplicationExitInfo.REASON_ANR) continue;

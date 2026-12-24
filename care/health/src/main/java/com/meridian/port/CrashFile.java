@@ -15,6 +15,9 @@ public final class CrashFile {
     /** Android notes a crash a moment after the app wrote its own file: is this end the one that file, with its stack, is about? */
     public static boolean told(long stackAt, long endAt) { return stackAt > 0 && endAt >= stackAt - 1000 && endAt - stackAt < 5000; }
 
+    /** Android's own tidying: a page's helper process nobody needs any more. It is no crash and gets no record */
+    public static boolean tidied(CharSequence android) { return android != null && android.toString().contains("isolated not needed"); }
+
     /** Android's reason, then the stack. A thrown exception's stack includes its message. */
     public static String text(Throwable e, String reason) {
         StringWriter s = new StringWriter();

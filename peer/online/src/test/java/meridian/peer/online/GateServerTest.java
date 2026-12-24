@@ -163,6 +163,22 @@ public class GateServerTest {
         assertEquals("The tunnel ended: failed to request quick Tunnel: lookup api.trycloudflare.com on [::1]:53: read: connection refused", g.why());
     }
 
+    /** what pkg did on the S26: a mirror by chance, half copied. The package then comes from Termux's default server */
+    @Test public void aBrokenMirrorDoesNotKeepTheTunnelAway() throws Exception {
+        java.nio.file.Path d = java.nio.file.Files.createTempDirectory("tunnel"), bin = java.nio.file.Files.createDirectory(d.resolve("bin")), m = java.nio.file.Files.createDirectories(d.resolve("etc/termux/mirrors"));
+        java.nio.file.Files.write(m.resolve("default"), "WEIGHT=1\nMAIN=\"https://main.example/termux-main\"\n".getBytes(StandardCharsets.UTF_8));
+        String cf = "#!/bin/sh\\necho https://calm-river.trycloudflare.com >&2\\nexec sleep 60\\n";
+        String[][] tools = { { "pkg", "echo 'E: Failed to fetch Packages.bz2  File has unexpected size'; exit 100" },
+            { "apt-get", "echo \"$*\" >> " + d + "/apt; for a in \"$@\"; do case \"$a\" in Dir::Etc::sourcelist=*) cat \"${a#*=}\" >> " + d + "/apt ;; install) printf '" + cf + "' > " + bin + "/cloudflared; chmod +x " + bin + "/cloudflared ;; esac; done" } };
+        for (String[] t : tools) { java.nio.file.Files.write(bin.resolve(t[0]), ("#!/bin/sh\n" + t[1] + "\n").getBytes(StandardCharsets.UTF_8)); assertTrue(bin.resolve(t[0]).toFile().setExecutable(true)); }
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.key())); b.environment().put("PATH", bin + ":" + System.getenv("PATH")); b.environment().put("PREFIX", d.toString()); b.redirectErrorStream(true);
+        Process p = b.start(); for (int i = 0; i < 100 && g.address().isEmpty() && g.isOpen(); i++) Thread.sleep(100);
+        assertEquals(g.why(), BASE + "/mcp", g.address());
+        String apt = new String(java.nio.file.Files.readAllBytes(d.resolve("apt")), StandardCharsets.UTF_8);
+        assertTrue(apt, apt.contains("deb https://main.example/termux-main stable main") && apt.contains("List-Cleanup=0"));
+        g.close(); assertTrue(p.waitFor(20, TimeUnit.SECONDS));
+    }
+
     @Test public void requestsThatCanBeReadInTwoWaysAreRefused() throws Exception {
         script("address", BASE, g.key()); String h = "GET / HTTP/1.1\r\nHost: " + HOST + "\r\n";
         assertTrue(raw(h + "\r\n").startsWith("HTTP/1.1 200"));

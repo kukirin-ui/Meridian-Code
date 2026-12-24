@@ -35,4 +35,18 @@ public class SetupToolsSecurityTest {
         assertTrue("jesc escapes quotes and newlines", sh.contains("s=${s//\\\\/\\\\\\\\}") && sh.contains("s=${s//\\\"/\\\\\\\"}"));
         assertTrue("tools version goes through jesc", sh.contains("jesc \"$tv\""));
     }
+
+    /** the real function in a real bash: Termux's default when nothing is chosen, never over the owner's choice */
+    @Test
+    public void setupChoosesOneMirrorAndKeepsTheOwners() throws Exception {
+        String sh = read("update/setup/src/main/resources/termux/meridian-setup.sh");
+        int a = sh.indexOf("one_mirror() {"), b = sh.indexOf("\n}\n", a); assertTrue(a > 0 && b > a);
+        assertTrue("before anything is installed", sh.indexOf("    one_mirror\n") < sh.indexOf("    pkg --check-mirror update -y") && sh.indexOf("    one_mirror\n") > b);
+        Path p = Files.createTempDirectory("prefix"), m = Files.createDirectories(p.resolve("etc/termux/mirrors/europe")).getParent(), chosen = p.resolve("etc/termux/chosen_mirrors");
+        Files.writeString(m.resolve("default"), "MAIN=x\n");
+        ProcessBuilder r = new ProcessBuilder("bash", "-c", sh.substring(a, b + 3) + "one_mirror"); r.environment().put("PREFIX", p.toString());
+        assertEquals(0, r.start().waitFor()); assertEquals(m.resolve("default").toRealPath(), chosen.toRealPath());
+        Files.delete(chosen); Files.createSymbolicLink(chosen, m.resolve("europe"));
+        assertEquals(0, r.start().waitFor()); assertEquals(m.resolve("europe").toRealPath(), chosen.toRealPath());
+    }
 }
