@@ -7,7 +7,7 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 NOTES=${1:?usage: sh tools/update-website.sh RELEASE_NOTES VERSION}
 VERSION=${2:?usage: sh tools/update-website.sh RELEASE_NOTES VERSION [TAG]}
 . "$ROOT/tools/release-meta.sh"
-TAG=${3:-$(mf_tag "$VERSION")}   # the release's tag (release.sh passes it; else from MF_CHANNEL, stable by default)
+TAG=${3:-$(mf_tag "$VERSION")}   # the release's tag (release.sh passes it; else the version's)
 SITE_REPO=${MF_SITE_REPO:-kukirin-ui/meridian-site}
 SITE_BRANCH=${MF_SITE_BRANCH:-main}
 RELEASE_REPO=${MF_RELEASE_REPO:-kukirin-ui/meridian-releases}
@@ -55,9 +55,9 @@ python3 - "$TMP/releases.json" "$NOTES" "$VERSION" "$TAG" "$ROOT/docs/highlights
 import json, os, re, sys
 from datetime import datetime, timezone
 src, notes, version, tag, hdir, out = sys.argv[1:]
-def ver(t): return re.sub(r"-beta$", "", t[1:] if t.startswith("v") else t)
+def ver(t): return t[1:] if t.startswith("v") else t
 rels = [{"tag": r["tag_name"], "version": ver(r["tag_name"]), "date": r.get("published_at") or "", "body": r.get("body") or ""}
-        for r in json.load(open(src, encoding="utf-8")) if r.get("tag_name", "").startswith("v") and not r.get("draft")]
+        for r in json.load(open(src, encoding="utf-8")) if re.fullmatch(r"v\d+(\.\d+)+", r.get("tag_name", "")) and not r.get("draft")]
 rels = [r for r in rels if r["tag"] != tag]
 # newest published first: GitHub lists releases by their tag commit's date, so 3.0.1.4 (tagged on an older commit) came
 # after 3.0.10 and fell off the page

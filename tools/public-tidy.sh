@@ -11,7 +11,7 @@ gh auth status >/dev/null 2>&1 || { echo "gh is not logged in: gh auth login" >&
 n=0; same=0; bad=0
 for f in "$ROOT"/docs/release-notes/*.md; do
   tag=$(basename "$f" .md)
-  now=$(gh release view "$tag" --repo "$REPO" --json body -q .body 2>/dev/null || true)
+  now=$(gh release view "$tag" --repo "$REPO" --json body -q .body 2>/dev/null) || continue   # only the releases that are still up
   if [ "$(printf %s "$now" | tr -d '\r')" = "$(cat "$f" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')" ]; then same=$((same+1)); continue; fi
   if gh release edit "$tag" --repo "$REPO" --notes-file "$f" >/dev/null 2>&1; then n=$((n+1)); else bad=$((bad+1)); echo "not changed: $tag" >&2; fi
 done

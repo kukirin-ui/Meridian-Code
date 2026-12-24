@@ -15,7 +15,7 @@ import base64, hashlib, html, json, os, re, subprocess, sys, tempfile
 from datetime import datetime
 
 
-def ver(tag): return re.sub(r"-beta$", "", tag[1:] if tag.startswith("v") else tag)
+def ver(tag): return tag[1:] if tag.startswith("v") else tag
 
 
 def sid(version): return "v" + re.sub(r"[^0-9A-Za-z]", "", version)
@@ -30,7 +30,7 @@ def inline(t): return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(t))
 
 
 def main(src, out):
-    rels = [r for r in json.load(open(src, encoding="utf-8")) if r.get("tag_name", "").startswith("v") and not r.get("draft")]
+    rels = [r for r in json.load(open(src, encoding="utf-8")) if re.fullmatch(r"v\d+(\.\d+)+", r.get("tag_name", "")) and not r.get("draft")]
     rels.sort(key=lambda r: r.get("published_at") or "", reverse=True)
     hist = os.path.join(out, "history"); os.makedirs(hist, exist_ok=True)
     index, keep = [], {"index.json"}
@@ -42,7 +42,7 @@ def main(src, out):
         except ValueError: when = ""
         lead = re.match(r"\*\*(.+?)\*\*", items[0]); lead = (lead.group(1) if lead else items[0]).rstrip(".,:;")
         index.append({"id": i, "version": v, "title": "", "line": ".".join(v.split(".")[:2]), "date": when,
-                      "channel": "beta" if r.get("prerelease") or r["tag_name"].endswith("-beta") else "stable", "lead": lead})
+                      "channel": "stable", "lead": lead})
         page = ("<h3>What's new</h3>\n<ul class=\"dots\">" + "".join("<li><span>" + inline(t) + "</span></li>" for t in items) + "</ul>\n"
                 + '<p class="dl"><a href="https://github.com/kukirin-ui/meridian-releases/releases/tag/' + html.escape(r["tag_name"]) + '" rel="noopener">'
                 + html.escape(r["tag_name"]) + " on GitHub</a></p>")

@@ -2,9 +2,7 @@
  {
   "version": "3.0.18",
   "id": "v3018",
-  "tag": "",
   "date": "2026-12-01",
-  "channel": "prepared",
   "notes": [
    {
     "group": "",
@@ -126,9 +124,7 @@
  {
   "version": "3.0.17",
   "id": "v3017",
-  "tag": "",
   "date": "2026-12-01",
-  "channel": "prepared",
   "notes": [
    {
     "group": "",
@@ -196,9 +192,7 @@
  {
   "version": "3.0.16",
   "id": "v3016",
-  "tag": "",
   "date": "2026-12-01",
-  "channel": "prepared",
   "notes": [
    {
     "group": "",
@@ -242,9 +236,7 @@
  {
   "version": "3.0.15",
   "id": "v3015",
-  "tag": "",
   "date": "2026-11-30",
-  "channel": "prepared",
   "notes": [
    {
     "group": "",
@@ -306,9 +298,7 @@
  {
   "version": "3.0.1.4",
   "id": "v3014",
-  "tag": "v3.0.1.4",
   "date": "2026-11-30",
-  "channel": "stable",
   "notes": [
    {
     "group": "",
@@ -358,9 +348,7 @@
  {
   "version": "3.0.13",
   "id": "v3013",
-  "tag": "v3.0.13",
   "date": "2026-11-30",
-  "channel": "stable",
   "notes": [
    {
     "group": "",
@@ -404,9 +392,7 @@
  {
   "version": "3.0.12",
   "id": "v3012",
-  "tag": "v3.0.12",
   "date": "2026-11-29",
-  "channel": "stable",
   "notes": [
    {
     "group": "",
@@ -468,9 +454,7 @@
  {
   "version": "3.0.11",
   "id": "v3011",
-  "tag": "v3.0.11",
   "date": "2026-11-29",
-  "channel": "stable",
   "notes": [
    {
     "group": "",
@@ -532,9 +516,7 @@
  {
   "version": "3.0.10",
   "id": "v3010",
-  "tag": "v3.0.10",
   "date": "2026-11-28",
-  "channel": "stable",
   "notes": [
    {
     "group": "",
@@ -592,9 +574,7 @@
  {
   "version": "3.0.00",
   "id": "v3000",
-  "tag": "v3.0.00",
   "date": "2026-11-24",
-  "channel": "stable",
   "notes": [
    {
     "group": "New in this build",
@@ -916,9 +896,7 @@
  {
   "version": "2.6.58",
   "id": "v2658",
-  "tag": "v2.6.58-beta",
   "date": "2026-11-20",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -1385,9 +1363,7 @@
  {
   "version": "2.6.57",
   "id": "v2657",
-  "tag": "v2.6.57-beta",
   "date": "2026-11-20",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -1670,9 +1646,7 @@
  {
   "version": "2.6.56",
   "id": "v2656",
-  "tag": "",
   "date": "2026-11-20",
-  "channel": "internal",
   "notes": [],
   "site": [],
   "site_date": "",
@@ -1716,9 +1690,7 @@
  {
   "version": "2.6.55",
   "id": "v2655",
-  "tag": "v2.6.55-beta",
   "date": "2026-11-20",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -1836,9 +1808,7 @@
  {
   "version": "2.6.54",
   "id": "v2654",
-  "tag": "v2.6.54-beta",
   "date": "2026-11-19",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -1939,9 +1909,7 @@
  {
   "version": "2.6.53",
   "id": "v2653",
-  "tag": "",
   "date": "2026-11-20",
-  "channel": "internal",
   "notes": [],
   "site": [],
   "site_date": "",
@@ -1955,9 +1923,7 @@
  {
   "version": "2.6.52",
   "id": "v2652",
-  "tag": "",
   "date": "2026-11-20",
-  "channel": "internal",
   "notes": [],
   "site": [],
   "site_date": "",
@@ -1971,9 +1937,7 @@
  {
   "version": "2.6.51",
   "id": "v2651",
-  "tag": "",
   "date": "2026-11-20",
-  "channel": "internal",
   "notes": [],
   "site": [],
   "site_date": "",
@@ -1987,9 +1951,7 @@
  {
   "version": "2.6.50",
   "id": "v2650",
-  "tag": "",
   "date": "2026-11-20",
-  "channel": "internal",
   "notes": [],
   "site": [],
   "site_date": "",
@@ -2003,9 +1965,7 @@
  {
   "version": "2.6.49",
   "id": "v2649",
-  "tag": "",
   "date": "2026-11-20",
-  "channel": "internal",
   "notes": [],
   "site": [],
   "site_date": "",
@@ -2019,9 +1979,7 @@
  {
   "version": "2.6.48",
   "id": "v2648",
-  "tag": "",
   "date": "2026-11-20",
-  "channel": "internal",
   "notes": [],
   "site": [],
   "site_date": "",
@@ -2035,9 +1993,7 @@
  {
   "version": "2.6.47",
   "id": "v2647",
-  "tag": "",
   "date": "2026-11-20",
-  "channel": "internal",
   "notes": [],
   "site": [],
   "site_date": "",
@@ -2051,9 +2007,7 @@
  {
   "version": "2.6.46",
   "id": "v2646",
-  "tag": "",
   "date": "2026-11-20",
-  "channel": "internal",
   "notes": [],
   "site": [],
   "site_date": "",
@@ -2067,9 +2021,7 @@
  {
   "version": "2.6.45",
   "id": "v2645",
-  "tag": "",
   "date": "2026-11-20",
-  "channel": "internal",
   "notes": [],
   "site": [],
   "site_date": "",
@@ -2083,9 +2035,7 @@
  {
   "version": "2.6.44",
   "id": "v2644",
-  "tag": "v2.6.44-beta",
   "date": "2026-11-19",
-  "channel": "beta",
   "notes": [],
   "site": [
    "Counts how often the model returns thinking only, how often it returns code, and how often that code is applied.",
@@ -2100,9 +2050,7 @@
  {
   "version": "2.6.43",
   "id": "v2643",
-  "tag": "v2.6.43-beta",
   "date": "2026-11-19",
-  "channel": "beta",
   "notes": [],
   "site": [
    "Model name is scanned for type and size. Reasoning models get a thinking prompt when the preset is on.",
@@ -2118,9 +2066,7 @@
  {
   "version": "2.6.42",
   "id": "v2642",
-  "tag": "v2.6.42-beta",
   "date": "2026-11-19",
-  "channel": "beta",
   "notes": [],
   "site": [
    "Thinking-only replies are scanned for code. If found, it is applied. If not, the reasoning is passed to the next seat."
@@ -2134,9 +2080,7 @@
  {
   "version": "2.6.41",
   "id": "v2641",
-  "tag": "v2.6.41-beta",
   "date": "2026-11-19",
-  "channel": "beta",
   "notes": [],
   "site": [
    "Replies longer than 4000 characters with no code block are rejected before apply.",
@@ -2151,9 +2095,7 @@
  {
   "version": "2.6.40",
   "id": "v2640",
-  "tag": "v2.6.40-beta",
   "date": "2026-11-19",
-  "channel": "beta",
   "notes": [],
   "site": [
    "Zero telemetry. Core, Sandbox, cards and ranking stay on the phone.",
@@ -2169,9 +2111,7 @@
  {
   "version": "2.6.39",
   "id": "v2639",
-  "tag": "v2.6.39-beta",
   "date": "2026-11-19",
-  "channel": "beta",
   "notes": [],
   "site": [
    "Model replies that contain placeholders or instructions instead of code are rejected before they are applied."
@@ -2185,9 +2125,7 @@
  {
   "version": "2.6.38",
   "id": "v2638",
-  "tag": "v2.6.38-beta",
   "date": "2026-11-19",
-  "channel": "beta",
   "notes": [],
   "site": [
    "Fixed a syntax error in the Diagnose fixer that prevented Auto feed from starting."
@@ -2201,9 +2139,7 @@
  {
   "version": "2.6.37",
   "id": "v2637",
-  "tag": "v2.6.37-beta",
   "date": "2026-11-19",
-  "channel": "beta",
   "notes": [],
   "site": [
    "Ochiai ranking is applied automatically in localization when coverage data is present.",
@@ -2219,9 +2155,7 @@
  {
   "version": "2.6.36",
   "id": "v2636",
-  "tag": "v2.6.36-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [],
   "site": [
    "Full model-free structural retrieval restored: TF-IDF, BM25, PATH abstraction, detailed mining.",
@@ -2236,9 +2170,7 @@
  {
   "version": "2.6.35",
   "id": "v2635",
-  "tag": "v2.6.35-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [],
   "site": [
    "Top-3 similar Core cards are passed into the fixer prompt as examples.",
@@ -2254,9 +2186,7 @@
  {
   "version": "2.6.34",
   "id": "v2634",
-  "tag": "v2.6.34-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [],
   "site": [
    "Model-free structural retrieval (TF-IDF + abstraction + BM25) ranks proven Core cards for template choice and top-3 seat context.",
@@ -2272,9 +2202,7 @@
  {
   "version": "2.6.33",
   "id": "v2633",
-  "tag": "v2.6.33-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [],
   "site": [
    "The models get 4 minutes per case, every seat together, so one slow case no longer holds the others back. Seat 1 stops early when its answers change nothing.",
@@ -2290,9 +2218,7 @@
  {
   "version": "2.6.32",
   "id": "v2632",
-  "tag": "v2.6.32-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [],
   "site": [
    "The fix templates and the debugger work on their own, with or without a model. With no model set up, Parallel still runs them and says plainly that no model was there to try more.",
@@ -2307,9 +2233,7 @@
  {
   "version": "2.6.31",
   "id": "v2631",
-  "tag": "v2.6.31-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2332,9 +2256,7 @@
  {
   "version": "2.6.30",
   "id": "v2630",
-  "tag": "v2.6.30-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2355,9 +2277,7 @@
  {
   "version": "2.6.29",
   "id": "v2629",
-  "tag": "v2.6.29-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2378,9 +2298,7 @@
  {
   "version": "2.6.28",
   "id": "v2628",
-  "tag": "v2.6.28-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2400,9 +2318,7 @@
  {
   "version": "2.6.27",
   "id": "v2627",
-  "tag": "v2.6.27-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2433,9 +2349,7 @@
  {
   "version": "2.6.26",
   "id": "v2626",
-  "tag": "",
   "date": "",
-  "channel": "",
   "notes": [],
   "site": [
    "Fix templates now use the proven cards in Meridian Core. A card whose wrong line has the same shape as a line in the new case (numbers aside) has its change tried first, so a bug the library has seen before is often fixed on the first attempt.",
@@ -2450,9 +2364,7 @@
  {
   "version": "2.6.25",
   "id": "v2625",
-  "tag": "",
   "date": "",
-  "channel": "",
   "notes": [],
   "site": [
    "Fix templates now measure how close a wrong output is to the right one: matching words, and numbers by how near they are. Fixing one of two bugs moves the output closer, the search sees it as progress and builds the second fix on top, instead of throwing the half-fix away."
@@ -2466,9 +2378,7 @@
  {
   "version": "2.6.24",
   "id": "v2624",
-  "tag": "v2.6.24-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2489,9 +2399,7 @@
  {
   "version": "2.6.23",
   "id": "v2623",
-  "tag": "v2.6.23-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2512,9 +2420,7 @@
  {
   "version": "2.6.22",
   "id": "v2622",
-  "tag": "v2.6.22-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2536,9 +2442,7 @@
  {
   "version": "2.6.21",
   "id": "v2621",
-  "tag": "v2.6.21-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2560,9 +2464,7 @@
  {
   "version": "2.6.20",
   "id": "v2620",
-  "tag": "v2.6.20-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2584,9 +2486,7 @@
  {
   "version": "2.6.19",
   "id": "v2619",
-  "tag": "v2.6.19-beta",
   "date": "2026-11-18",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2608,9 +2508,7 @@
  {
   "version": "2.6.18",
   "id": "v2618",
-  "tag": "v2.6.18-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2637,9 +2535,7 @@
  {
   "version": "2.6.17",
   "id": "v2617",
-  "tag": "v2.6.17-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2664,9 +2560,7 @@
  {
   "version": "2.6.16",
   "id": "v2616",
-  "tag": "",
   "date": "",
-  "channel": "",
   "notes": [],
   "site": [
    "Gaming's dashboard has gradient rings with an icon in each (storage, network, CPU, GPU, RAM, battery), stat tiles with icons and live clock graphs that fade into the card."
@@ -2680,9 +2574,7 @@
  {
   "version": "2.6.15",
   "id": "v2615",
-  "tag": "v2.6.15-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2702,9 +2594,7 @@
  {
   "version": "2.6.14",
   "id": "v2614",
-  "tag": "v2.6.14-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2726,9 +2616,7 @@
  {
   "version": "2.6.13",
   "id": "v2613",
-  "tag": "v2.6.13-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2751,9 +2639,7 @@
  {
   "version": "2.6.12",
   "id": "v2612",
-  "tag": "v2.6.12-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2773,9 +2659,7 @@
  {
   "version": "2.6.11",
   "id": "v2611",
-  "tag": "v2.6.11-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2797,9 +2681,7 @@
  {
   "version": "2.6.10",
   "id": "v2610",
-  "tag": "v2.6.10-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2822,9 +2704,7 @@
  {
   "version": "2.6.9",
   "id": "v269",
-  "tag": "v2.6.9-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2844,9 +2724,7 @@
  {
   "version": "2.6.8",
   "id": "v268",
-  "tag": "v2.6.8-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2868,9 +2746,7 @@
  {
   "version": "2.6.7",
   "id": "v267",
-  "tag": "v2.6.7-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2909,9 +2785,7 @@
  {
   "version": "2.6.6",
   "id": "v266",
-  "tag": "v2.6.6-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -2950,9 +2824,7 @@
  {
   "version": "2.6.5",
   "id": "v265",
-  "tag": "v2.6.5-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -3016,9 +2888,7 @@
  {
   "version": "2.6.4",
   "id": "v264",
-  "tag": "v2.6.4-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -3137,9 +3007,7 @@
  {
   "version": "2.6.3",
   "id": "v263",
-  "tag": "v2.6.3-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -3255,9 +3123,7 @@
  {
   "version": "2.6.2",
   "id": "v262",
-  "tag": "",
   "date": "",
-  "channel": "",
   "notes": [],
   "site": [
    "**Phone** in Chat's menu is now one page: the phone and its chip by the names Android reports, every temperature sensor (read through Core), memory, the model that answers and all of its llama.cpp settings with sliders. **Fit check** opens from there.",
@@ -3276,9 +3142,7 @@
  {
   "version": "2.6.1",
   "id": "v261",
-  "tag": "v2.6.1-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -3380,9 +3244,7 @@
  {
   "version": "2.6.0",
   "id": "v260",
-  "tag": "v2.6.0-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -3469,9 +3331,7 @@
  {
   "version": "2.5.9",
   "id": "v259",
-  "tag": "v2.5.9-beta",
   "date": "2026-11-17",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -3541,9 +3401,7 @@
  {
   "version": "2.5.8",
   "id": "v258",
-  "tag": "v2.5.8-beta",
   "date": "2026-11-16",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -3566,9 +3424,7 @@
  {
   "version": "2.5.7",
   "id": "v257",
-  "tag": "v2.5.7-beta",
   "date": "2026-11-16",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -3597,9 +3453,7 @@
  {
   "version": "2.5.6",
   "id": "v256",
-  "tag": "v2.5.6-beta",
   "date": "2026-11-16",
-  "channel": "beta",
   "notes": [
    {
     "group": "",
@@ -3626,9 +3480,7 @@
  {
   "version": "2.5.5",
   "id": "v255",
-  "tag": "v2.5.5-beta",
   "date": "2026-11-16",
-  "channel": "beta",
   "notes": [],
   "site": [
    "**Core › Settings › Knowledge** shows the learned cards the apps share and how many are verified on this phone.",
@@ -3644,9 +3496,7 @@
  {
   "version": "2.5.4",
   "id": "v254",
-  "tag": "v2.5.4-beta",
   "date": "2026-11-16",
-  "channel": "beta",
   "notes": [],
   "site": [
    "Parallel's Diagnose can read how a failing program is built on your phone: its package, the libraries it loads, its dependencies and whether their files are intact. Read-only, and shown before it runs.",
@@ -3663,9 +3513,7 @@
  {
   "version": "2.5.3",
   "id": "v253",
-  "tag": "v2.5.3-beta",
   "date": "2026-11-16",
-  "channel": "beta",
   "notes": [],
   "site": [
    "Paste code into Diagnose and it is checked, never run: Python, JavaScript, C, C++, shell, SQL, JSON, YAML and .env.",
@@ -3681,9 +3529,7 @@
  {
   "version": "2.5.2",
   "id": "v252",
-  "tag": "v2.5.2-beta",
   "date": "2026-11-16",
-  "channel": "beta",
   "notes": [],
   "site": [],
   "site_date": "",
@@ -3699,9 +3545,7 @@
  {
   "version": "2.5.1",
   "id": "v251",
-  "tag": "v2.5.1-beta",
   "date": "2026-11-15",
-  "channel": "beta",
   "notes": [],
   "site": [],
   "site_date": "",
@@ -3713,9 +3557,7 @@
  {
   "version": "2.5.0",
   "id": "v250",
-  "tag": "",
   "date": "2026-11-13",
-  "channel": "internal",
   "notes": [],
   "site": [],
   "site_date": "",

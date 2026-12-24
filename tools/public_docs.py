@@ -67,8 +67,10 @@ def release():
 def family_versions():
     """every version the family had: only these are taken for ours (Alpine Linux 3.25.0 is not)"""
     v = {f[:-3] for f in os.listdir(os.path.join(ROOT, "docs", "highlights")) if f.endswith(".md")}
-    v |= {re.sub(r"^v|-beta$", "", f[:-3]) for f in os.listdir(os.path.join(ROOT, "docs", "release-notes")) if f.endswith(".md")}
+    v |= {f[1:-3] for f in os.listdir(os.path.join(ROOT, "docs", "release-notes")) if f.endswith(".md")}
     v |= set(re.findall(r"\d+\.\d+\.\d+", read(os.path.join(ROOT, "CHANGELOG.md"))))
+    # the builds before 3.0 (their notes are in git's history)
+    v |= {"2.5.%d" % n for n in range(1, 10)} | {"2.6.%d" % n for n in range(59)}
     # a version whose release had no notes of its own lies between two that had
     v |= {"4.0.%d" % n for n in range(int(release()["version"].split(".")[2]) + 1 if release()["version"].startswith("4.0.") else 100)}
     return {x for x in v if re.fullmatch(r"\d+\.\d+\.\d+", x)}
@@ -149,7 +151,7 @@ def fetch(tag):
     if p.returncode:
         raise SystemExit("public_docs: release %s could not be read: %s" % (tag, p.stderr.strip()[-300:]))
     d = json.loads(p.stdout)
-    r = {"version": re.sub(r"^v|-beta$", "", d["tag_name"]), "tag": d["tag_name"], "date": (d.get("published_at") or "")[:10], "apks": {}}
+    r = {"version": re.sub(r"^v", "", d["tag_name"]), "tag": d["tag_name"], "date": (d.get("published_at") or "")[:10], "apks": {}}
     for x in d["assets"]:
         m = re.fullmatch(r"meridian-(\w+)\.apk", x["name"])
         if m:

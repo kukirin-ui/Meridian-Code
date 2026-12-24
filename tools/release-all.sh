@@ -1,6 +1,6 @@
 #!/bin/sh
 # Termux: the whole Meridian release with one yes.
-#   sh tools/release-all.sh            the five CI builds of this exact commit (MF_CHANNEL=beta for a pre-release)
+#   sh tools/release-all.sh            the five CI builds of this exact commit
 #   sh tools/release-all.sh phone      builds the five on this phone first, in Termux (tools/build/phone-build.sh, the
 #                                      kit from tools/build/phone-kit.sh), then releases them
 #   sh tools/release-all.sh zip        the newest meridian-apks-*.zip in the phone's Download folder (or give the .zip itself)
@@ -88,7 +88,6 @@ APPS="core chat gaming parallel nullcloud"   # Core first: the order the install
 SIGNED="${MF_DEST:-$HOME/storage/downloads}"   # where tools/sign-app.sh writes the signed APKs
 [ -n "$VNAME" ] || fail "front/core/conf/version.properties has no versionName."
 . "$ROOT/tools/release-meta.sh"
-CHANNEL=$(mf_channel) || fail "MF_CHANNEL is stable or beta."
 TAG=$(mf_tag "$VNAME")
 KEY=${MF_KEY:-$HOME/meridian-keys/meridian-family.p12}
 [ -s "$KEY" ] || fail "The family key is not at $KEY (python3 tools/new-family-key.py makes one; MF_KEY=… points elsewhere)."
@@ -104,6 +103,10 @@ if [ -n "$LOCAL" ]; then
   for S in SHA256SUMS.txt SHA256SUMS; do
     [ ! -f "$LOCAL/$S" ] || (cd "$LOCAL" && sha256sum -c --quiet "$S") || fail "An APK in $LOCAL does not match its $S."
   done
+  # the file name is only a name: each APK must say itself that it is this app and this version, before it is signed
+  set --
+  for app in $APPS; do set -- "$@" "$app=$LOCAL/meridian-$app-$VNAME-unsigned.apk"; done
+  python3 "$ROOT/tools/check/apkid.py" "$@" || fail "Nothing was signed. Build this version again: sh tools/build/phone-build.sh"
 fi
 
 BRANCH=$(git branch --show-current)
@@ -113,7 +116,7 @@ SHA=$(git rev-parse HEAD)
 
 cat <<SUMMARY
 
-MERIDIAN RELEASE $VNAME ($CHANNEL, tag $TAG)
+MERIDIAN RELEASE $VNAME (tag $TAG)
 Source: $(git remote get-url origin) @ $BRANCH $SHA
 After your one yes:
   1. $( [ -n "$LOCAL" ] && echo "takes the five unsigned APKs in $LOCAL" || echo "waits for the five CI builds of this commit and downloads them" )

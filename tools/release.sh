@@ -7,7 +7,7 @@
 # already published keeps its notes (a bug-fix build has nothing new to say).
 # What it does, in order, and it stops at the first problem:
 #   1. takes exactly five files, Download/meridian-<app>-<version>.apk (what tools/sign-app.sh writes), and nothing else
-#   2. checks every APK's signature (APK Signature Scheme v2) and that all five are signed by the same certificate
+#   2. checks that every APK is the app and the version its name says (tools/check/apkid.py), and its signature (APK Signature Scheme v2) and that all five are signed by the same certificate
 #   3. compares that certificate with tools/family-cert.sha256 (the public fingerprint, kept in the repo); the first
 #      time, it shows the fingerprint, asks you to confirm it, and writes the file (commit it afterwards)
 #   4. copies them under fixed names (meridian-core.apk, ...) and writes SHA256SUMS.txt and the release notes
@@ -35,8 +35,7 @@ for app in core chat gaming parallel nullcloud; do
   VNAME=$v
 done
 . "$ROOT/tools/release-meta.sh"   # the release name and notes heading, shared with update-website.sh
-mf_channel >/dev/null || exit 1
-TAG=$(mf_tag "$VNAME"); TITLE=$(mf_title "$VNAME"); FLAGS=$(mf_release_flags)
+TAG=$(mf_tag "$VNAME"); TITLE=$(mf_title "$VNAME"); FLAGS="--latest"
 SRC="${MF_DEST:-$HOME/storage/downloads}"
 PIN="$ROOT/tools/family-cert.sha256"
 command -v gh >/dev/null 2>&1 || { echo "The GitHub CLI is missing: pkg install gh, then gh auth login" >&2; exit 1; }
@@ -60,7 +59,11 @@ for app in core chat gaming parallel nullcloud; do
   cp "$f" "$STAGE/meridian-$app.apk"
 done
 
-# 2. signatures, and one certificate for all five
+# 2. each APK says itself which app and which version it is (a file can carry any name), then the signatures, and one certificate
+#    for all five
+set --
+for app in core chat gaming parallel nullcloud; do set -- "$@" "$app=$STAGE/meridian-$app.apk"; done
+python3 "$ROOT/tools/check/apkid.py" "$@" || { echo "Nothing was published." >&2; exit 1; }
 FP=$(python3 - "$ROOT/tools" "$STAGE" <<'EOF'
 import sys, os
 sys.path.insert(0, sys.argv[1])
