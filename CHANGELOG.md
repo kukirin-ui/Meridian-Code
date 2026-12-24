@@ -6,6 +6,7 @@
 - **Buttons answer at once.** Every drawing asked Core for the internet switch and waited without a limit, and Chat opened its saved key in the phone's secure chip each time. Both answers are now kept ready.
 - **The living background steps back.** It holds still for a moment when you press, and takes fewer frames by itself on a phone that cannot keep up.
 - **Downloads are never silent.** When Core fetches Aurora's voice or hearing, a notification shows what comes, how many MB of how many, and how it ended.
+- **Downloaded once is downloaded once.** An update keeps Aurora's voice. A Core that was removed and installed again now waits for the copy Termux kept, instead of fetching 435 MB again.
 
 ## 4.1.1 (2026-12-24)
 

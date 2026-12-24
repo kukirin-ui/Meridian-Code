@@ -33,6 +33,7 @@ import meridian.bus.ports.Ports;
 import meridian.checks.health.SelfCheck;
 import meridian.phone.termuxjobs.PageJob;
 import meridian.update.setup.Inventory;
+import meridian.update.setup.KeptFirst;
 
 /**
  * Meridian's setup: everything the suite needs, by itself, on Core's first start, with one line for each part saying why.
@@ -155,6 +156,27 @@ public final class MeridianSetup {
         }, "meridian-setup").start();
     }
 
+    /** Aurora's missing models from the internet; false when the setup stops here */
+    private static boolean fetchAurora(Context c) throws Exception {
+        String wait = auroraWaits(c);
+        if (wait != null) { set(c, "aurora", "needs", wait, null); return true; }
+        for (AuralisModels.Pack p : AuralisModels.PACKS) {
+            if (AuralisModels.ready(c, p)) continue;
+            set(c, "aurora", "running", p.title, null);
+            String no = AuralisModels.download(c, p.id);
+            if (no != null) { set(c, "aurora", "failed", no, null); return false; }
+            while (true) {
+                Thread.sleep(700);
+                JSONObject s = AuralisModels.state(c).optJSONObject(p.id);
+                set(c, "aurora", "running", p.title, s == null ? null : s.optDouble("progress", 0.0));
+                if (s == null || !s.optBoolean("busy")) break;
+            }
+            if (!AuralisModels.ready(c, p)) { set(c, "aurora", "failed", AuralisModels.state(c).optString("last"), null); return false; }
+        }
+        set(c, "aurora", "done");
+        return true;
+    }
+
     /** returns true when ownership of the governor lease and running flag has been handed off to packages.submit */
     static boolean run(Context c, long lease) throws Exception {
         for (String[] s : STEPS) synchronized (state) { step(s[0]); }
@@ -164,27 +186,10 @@ public final class MeridianSetup {
         List<AuralisModels.Pack> packs = AuralisModels.PACKS;
         if (linked(c)) bringBack(c);
         boolean all = true; for (AuralisModels.Pack p : packs) all &= AuralisModels.ready(c, p);
+        boolean later = KeptFirst.from(all, has(c, "com.termux"), linked(c)) == KeptFirst.WAIT;
         if (all) set(c, "aurora", "done");
-        else {
-            String wait = auroraWaits(c);
-            if (wait != null) set(c, "aurora", "needs", wait, null);
-            else {
-                for (AuralisModels.Pack p : packs) {
-                    if (AuralisModels.ready(c, p)) continue;
-                    set(c, "aurora", "running", p.title, null);
-                    String no = AuralisModels.download(c, p.id);
-                    if (no != null) { set(c, "aurora", "failed", no, null); return false; }
-                    while (true) {
-                        Thread.sleep(700);
-                        JSONObject s = AuralisModels.state(c).optJSONObject(p.id);
-                        set(c, "aurora", "running", p.title, s == null ? null : s.optDouble("progress", 0.0));
-                        if (s == null || !s.optBoolean("busy")) break;
-                    }
-                    if (!AuralisModels.ready(c, p)) { set(c, "aurora", "failed", AuralisModels.state(c).optString("last"), null); return false; }
-                }
-                set(c, "aurora", "done");
-            }
-        }
+        else if (later) set(c, "aurora", "waiting", "Termux may still have her voice from before. Core asks it first, once Termux takes Core's commands (below).", null);
+        else if (!fetchAurora(c)) return false;
         /* 2 the translator: optional (Meridian speaks English); only when the owner adds it in Settings */
         if (Lang.pack(c).ready()) set(c, "translator", "done");
         else if (!prefs(c).getBoolean("wantTranslator", false)) set(c, "translator", "optional");
@@ -209,6 +214,7 @@ public final class MeridianSetup {
         set(c, "termux", "done");
         /* Termux answers now: what it kept of Aurora comes back, and what Core has goes there */
         if (!all && bringBack(c)) set(c, "aurora", "done");
+        else if (later && !fetchAurora(c)) return false;
         keepCopy(c);
         /* 4 Termux's part: look first, and run the script only when something is not already ok */
         set(c, "termuxsetup", "running", "looking at what Termux already has", null);
@@ -250,7 +256,9 @@ public final class MeridianSetup {
         if (!AuralisKeep.enabled(c) || !AURORA.compareAndSet(false, true)) return;
         Thread t = new Thread(() -> {
             try {
-                if (!allReady(c) && !(linked(c) && bringBack(c)) && auroraWaits(c) == null)
+                KeptFirst from = KeptFirst.from(allReady(c), has(c, "com.termux"), linked(c));
+                if (from == KeptFirst.WAIT) return;   /* Core's setup page says so; her page's Download button does not wait */
+                if (from != KeptFirst.NOTHING && !(from == KeptFirst.TERMUX && bringBack(c)) && auroraWaits(c) == null)
                     for (AuralisModels.Pack p : AuralisModels.PACKS) {
                         if (AuralisModels.ready(c, p)) continue;
                         if (AuralisModels.download(c, p.id) != null) break;   /* the Governor or the owner says not now: the next start tries again */
