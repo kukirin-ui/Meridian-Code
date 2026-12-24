@@ -110,6 +110,12 @@ def inside(root, p):
 
 def rel(root, full): return os.path.relpath(full, root)
 
+def utf8_or_fail(full):
+    """a file in another encoding would come back with a mark in place of each of its own letters: it is not touched"""
+    with open(full, "rb") as f: b = f.read()
+    try: b.decode("utf-8")
+    except UnicodeDecodeError: fail(os.path.basename(full) + " is not UTF-8 text: changing it here would destroy its letters. Convert it first (iconv)")
+
 def text_of(full):
     with open(full, "rb") as f: b = f.read()
     if b"\0" in b[:4096]: fail("not a text file: " + os.path.basename(full))
@@ -524,7 +530,7 @@ def reindent(old, new, found):
     if a == b: return new
     return "\n".join((a + l[len(b):] if l.startswith(b) else l) if l.strip() else l for l in new.split("\n"))
 
-def by_editor(name, t, search, repl):
+def by_editor(name, t, search, repl, notes=None):
     """native/edit (Core carries it; the open line to Termux names it): it also finds a place the model did not copy exactly, and
        writes only what the edit changes, never the model's slips -> the new text, or None without it. It gets a copy of the
        file; Undo and the language's own syntax check stay here."""
@@ -540,19 +546,20 @@ def by_editor(name, t, search, repl):
         if not g.get("ok"):
             near = "".join("\n--- lines %s to %s ---\n%s" % (n.get("start_line"), n.get("end_line"), str(n.get("text"))[:1500]) for n in (g.get("nearest") or [])[:2])
             fail(str(g.get("why") or "the edit was refused") + (". The file has:" + near if near else ""))
+        if notes is not None: notes += [str(x)[:300] for f in g.get("files") or [] for x in f.get("notes") or []][:8]
         return text_of(p)
 
 def op_edit(a):
     root = root_of(a); full = inside(root, a.get("path")); search = str(a.get("search") or ""); repl = str(a.get("replace") or "")
     if not os.path.isfile(full): fail("no such file: " + str(a.get("path")) + " (write makes a new file)")
-    t = text_of(full); new = by_editor(os.path.basename(full), t, search, repl)
+    utf8_or_fail(full); notes = []; t = text_of(full); new = by_editor(os.path.basename(full), t, search, repl, notes)
     if new is None:   # a Core without the editor, or no open line to Termux
         at = find_once(t, search)
         if isinstance(at, str): fail(at)
         s, e = at; found = t[s:e]
         new = t[:s] + (repl if found == search else reindent(search, repl, found)) + t[e:]
     if new == t: fail("SEARCH and REPLACE are the same: nothing would change")
-    d = diff(t, new, rel(root, full))
+    d = diff(t, new, rel(root, full)) + "".join("\n# " + x for x in notes)   # the owner's question shows it: a line went that was only alike
     if a.get("dry"): out({"ok": True, "dry": True, "path": rel(root, full), "diff": d})
     keep(root, full, a.get("turn"), a.get("sid"))
     with open(full, "w", encoding="utf-8") as f: f.write(new)

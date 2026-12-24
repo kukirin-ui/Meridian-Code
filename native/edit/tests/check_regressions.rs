@@ -8,11 +8,7 @@ static COUNTER: AtomicU64 = AtomicU64::new(1);
 
 fn check_one(ext: &str, src: &str) -> Value {
     let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let dir: PathBuf = std::env::temp_dir().join(format!(
-        "meridian-edit-reg-{}-{}",
-        std::process::id(),
-        id
-    ));
+    let dir: PathBuf = std::env::temp_dir().join(format!("meridian-edit-reg-{}-{}", std::process::id(), id));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let name = format!("sample.{ext}");

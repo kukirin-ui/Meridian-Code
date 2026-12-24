@@ -21,18 +21,10 @@ pub struct CheckResult {
 /// Checks whether brackets, strings, and comments are properly closed for `path`.
 pub fn check_source(path: &Path, src: &str) -> CheckResult {
     let Some(lang) = Lang::from_path(path) else {
-        return CheckResult {
-            lang: "unknown",
-            whole: true,
-            issues: Vec::new(),
-        };
+        return CheckResult { lang: "unknown", whole: true, issues: Vec::new() };
     };
     let issues = check_lang(lang, src);
-    CheckResult {
-        lang: lang.as_str(),
-        whole: issues.is_empty(),
-        issues,
-    }
+    CheckResult { lang: lang.as_str(), whole: issues.is_empty(), issues }
 }
 
 #[derive(Clone, Copy)]
@@ -93,11 +85,7 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                         }
                         let raw_line = &src[line_start..i];
                         let trimmed_cr = raw_line.strip_suffix('\r').unwrap_or(raw_line);
-                        let candidate = if strip_tabs {
-                            trimmed_cr.trim_start_matches('\t')
-                        } else {
-                            trimmed_cr
-                        };
+                        let candidate = if strip_tabs { trimmed_cr.trim_start_matches('\t') } else { trimmed_cr };
                         if i < n && b[i] == b'\n' {
                             i += 1;
                             line += 1;
@@ -109,11 +97,7 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                         }
                     }
                     if !closed {
-                        issues.push(CheckIssue {
-                            line: start_ln,
-                            col: 1,
-                            why: format!("unclosed heredoc '{delim}'"),
-                        });
+                        issues.push(CheckIssue { line: start_ln, col: 1, why: format!("unclosed heredoc '{delim}'") });
                     }
                 }
             }
@@ -127,19 +111,12 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
         }
 
         // Ruby =begin ... =end block comment at column 1.
-        if lang == Lang::Ruby
-            && col == 1
-            && src[i..].starts_with("=begin")
-            && (i + 6 == n || b[i + 6].is_ascii_whitespace())
-        {
+        if lang == Lang::Ruby && col == 1 && b[i..].starts_with(b"=begin") && (i + 6 == n || b[i + 6].is_ascii_whitespace()) {
             let start_ln = line;
             let start_cl = col;
             let mut closed = false;
             while i < n {
-                if col == 1
-                    && src[i..].starts_with("=end")
-                    && (i + 4 == n || b[i + 4].is_ascii_whitespace())
-                {
+                if col == 1 && b[i..].starts_with(b"=end") && (i + 4 == n || b[i + 4].is_ascii_whitespace()) {
                     while i < n && b[i] != b'\n' {
                         advance_one(&mut i, &mut line, &mut col);
                     }
@@ -149,27 +126,14 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                 advance_one(&mut i, &mut line, &mut col);
             }
             if !closed {
-                issues.push(CheckIssue {
-                    line: start_ln,
-                    col: start_cl,
-                    why: "unclosed =begin block comment".to_string(),
-                });
+                issues.push(CheckIssue { line: start_ln, col: start_cl, why: "unclosed =begin block comment".to_string() });
             }
             continue;
         }
 
         // Line comments: //
-        if matches!(
-            lang,
-            Lang::JavaScript
-                | Lang::TypeScript
-                | Lang::Java
-                | Lang::Kotlin
-                | Lang::C
-                | Lang::Cpp
-                | Lang::Rust
-                | Lang::Go
-        ) && c == b'/'
+        if matches!(lang, Lang::JavaScript | Lang::TypeScript | Lang::Java | Lang::Kotlin | Lang::C | Lang::Cpp | Lang::Rust | Lang::Go)
+            && c == b'/'
             && i + 1 < n
             && b[i + 1] == b'/'
         {
@@ -180,17 +144,8 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
         }
 
         // Block comments: /* ... */ (nested in Rust & Kotlin)
-        if matches!(
-            lang,
-            Lang::JavaScript
-                | Lang::TypeScript
-                | Lang::Java
-                | Lang::Kotlin
-                | Lang::C
-                | Lang::Cpp
-                | Lang::Rust
-                | Lang::Go
-        ) && c == b'/'
+        if matches!(lang, Lang::JavaScript | Lang::TypeScript | Lang::Java | Lang::Kotlin | Lang::C | Lang::Cpp | Lang::Rust | Lang::Go)
+            && c == b'/'
             && i + 1 < n
             && b[i + 1] == b'*'
         {
@@ -214,26 +169,15 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                 }
             }
             if depth > 0 {
-                issues.push(CheckIssue {
-                    line: start_ln,
-                    col: start_cl,
-                    why: "unclosed block comment /*".to_string(),
-                });
+                issues.push(CheckIssue { line: start_ln, col: start_cl, why: "unclosed block comment /*".to_string() });
             }
             continue;
         }
 
         // Hash line comments: Python, Ruby, Shell.
         if matches!(lang, Lang::Python | Lang::Ruby | Lang::Shell) && c == b'#' {
-            let is_comment = if lang == Lang::Shell {
-                i == 0
-                    || matches!(
-                        b[i - 1],
-                        b' ' | b'\t' | b'\n' | b'\r' | b';' | b'|' | b'&' | b'(' | b')'
-                    )
-            } else {
-                true
-            };
+            let is_comment =
+                if lang == Lang::Shell { i == 0 || matches!(b[i - 1], b' ' | b'\t' | b'\n' | b'\r' | b';' | b'|' | b'&' | b'(' | b')') } else { true };
             if is_comment {
                 while i < n && b[i] != b'\n' {
                     advance_one(&mut i, &mut line, &mut col);
@@ -253,11 +197,7 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                     advance_one(&mut i, &mut line, &mut col);
                 }
                 if !skip_lua_long_bracket(b, &mut i, &mut line, &mut col, eqs) {
-                    issues.push(CheckIssue {
-                        line: start_ln,
-                        col: start_cl,
-                        why: "unclosed Lua block comment".to_string(),
-                    });
+                    issues.push(CheckIssue { line: start_ln, col: start_cl, why: "unclosed Lua block comment".to_string() });
                 }
             } else {
                 while i < n && b[i] != b'\n' {
@@ -276,19 +216,16 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                     advance_one(&mut i, &mut line, &mut col);
                 }
                 if !skip_lua_long_bracket(b, &mut i, &mut line, &mut col, eqs) {
-                    issues.push(CheckIssue {
-                        line: start_ln,
-                        col: start_cl,
-                        why: "unclosed Lua long string".to_string(),
-                    });
+                    issues.push(CheckIssue { line: start_ln, col: start_cl, why: "unclosed Lua long string".to_string() });
                 }
                 prev_tok = PrevToken::ExprEnd;
                 continue;
             }
         }
 
-        // Shell heredoc detection: <<[-] ['"]?DELIM['"]?
-        if lang == Lang::Shell && c == b'<' && i + 1 < n && b[i + 1] == b'<' {
+        // Shell heredoc detection: <<[-] ['"]?DELIM['"]? (not bit-shift inside (( ... )))
+        let in_arith = brackets.windows(2).any(|w| w[0].ch == '(' && w[1].ch == '(' && w[0].line == w[1].line && w[0].col + 1 == w[1].col);
+        if lang == Lang::Shell && !in_arith && c == b'<' && i + 1 < n && b[i + 1] == b'<' {
             // Skip <<< (here-string)
             if i + 2 < n && b[i + 2] == b'<' {
                 advance_one(&mut i, &mut line, &mut col);
@@ -352,20 +289,14 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
             advance_one(&mut i, &mut line, &mut col);
             advance_one(&mut i, &mut line, &mut col);
             if !skip_escaped_string(b, &mut i, &mut line, &mut col, b'\'', true) {
-                issues.push(CheckIssue {
-                    line: start_ln,
-                    col: start_cl,
-                    why: "unclosed $'...' string".to_string(),
-                });
+                issues.push(CheckIssue { line: start_ln, col: start_cl, why: "unclosed $'...' string".to_string() });
             }
             prev_tok = PrevToken::ExprEnd;
             continue;
         }
 
         // Rust raw string: r#"..."#, br#"..."#, or cr#"..."#
-        if lang == Lang::Rust
-            && (c == b'r' || ((c == b'b' || c == b'c') && i + 1 < n && b[i + 1] == b'r'))
-        {
+        if lang == Lang::Rust && (c == b'r' || ((c == b'b' || c == b'c') && i + 1 < n && b[i + 1] == b'r')) {
             let start = if c == b'b' || c == b'c' { i + 2 } else { i + 1 };
             let mut j = start;
             while j < n && b[j] == b'#' {
@@ -398,11 +329,7 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                     advance_one(&mut i, &mut line, &mut col);
                 }
                 if !closed {
-                    issues.push(CheckIssue {
-                        line: start_ln,
-                        col: start_cl,
-                        why: "unclosed Rust raw string".to_string(),
-                    });
+                    issues.push(CheckIssue { line: start_ln, col: start_cl, why: "unclosed Rust raw string".to_string() });
                 }
                 prev_tok = PrevToken::ExprEnd;
                 continue;
@@ -425,7 +352,7 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                 }
                 let mut closed = false;
                 while i < n {
-                    if src[i..].starts_with(&end_seq) {
+                    if b[i..].starts_with(end_seq.as_bytes()) {
                         for _ in 0..end_seq.len() {
                             advance_one(&mut i, &mut line, &mut col);
                         }
@@ -435,11 +362,7 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                     advance_one(&mut i, &mut line, &mut col);
                 }
                 if !closed {
-                    issues.push(CheckIssue {
-                        line: start_ln,
-                        col: start_cl,
-                        why: "unclosed C++ raw string".to_string(),
-                    });
+                    issues.push(CheckIssue { line: start_ln, col: start_cl, why: "unclosed C++ raw string".to_string() });
                 }
                 prev_tok = PrevToken::ExprEnd;
                 continue;
@@ -480,11 +403,7 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                 advance_one(&mut i, &mut line, &mut col);
             }
             if !closed {
-                issues.push(CheckIssue {
-                    line: start_ln,
-                    col: start_cl,
-                    why: "unclosed triple-quoted string".to_string(),
-                });
+                issues.push(CheckIssue { line: start_ln, col: start_cl, why: "unclosed triple-quoted string".to_string() });
             }
             prev_tok = PrevToken::ExprEnd;
             continue;
@@ -506,31 +425,13 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                     advance_one(&mut i, &mut line, &mut col);
                 }
                 if !closed {
-                    issues.push(CheckIssue {
-                        line: start_ln,
-                        col: start_cl,
-                        why: "unclosed backtick raw string".to_string(),
-                    });
+                    issues.push(CheckIssue { line: start_ln, col: start_cl, why: "unclosed backtick raw string".to_string() });
                 }
             } else {
                 // JS/TS template string with ${ ... } interpolation.
-                let res = scan_template_body(
-                    b,
-                    &mut i,
-                    &mut line,
-                    &mut col,
-                    b'`',
-                    true,
-                    1,
-                    &mut brackets,
-                    &mut template_brace_depths,
-                );
+                let res = scan_template_body(b, &mut i, &mut line, &mut col, b'`', true, 1, &mut brackets, &mut template_brace_depths);
                 if !res {
-                    issues.push(CheckIssue {
-                        line: start_ln,
-                        col: start_cl,
-                        why: "unclosed template string `".to_string(),
-                    });
+                    issues.push(CheckIssue { line: start_ln, col: start_cl, why: "unclosed template string `".to_string() });
                 }
             }
             prev_tok = PrevToken::ExprEnd;
@@ -552,27 +453,13 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
             };
             advance_one(&mut i, &mut line, &mut col);
             let closed = if lang == Lang::Kotlin {
-                scan_template_body(
-                    b,
-                    &mut i,
-                    &mut line,
-                    &mut col,
-                    b'"',
-                    false,
-                    kotlin_dollars,
-                    &mut brackets,
-                    &mut template_brace_depths,
-                )
+                scan_template_body(b, &mut i, &mut line, &mut col, b'"', false, kotlin_dollars, &mut brackets, &mut template_brace_depths)
             } else {
                 let multiline_ok = matches!(lang, Lang::Shell | Lang::Ruby | Lang::Rust);
                 skip_escaped_string(b, &mut i, &mut line, &mut col, b'"', multiline_ok)
             };
             if !closed {
-                issues.push(CheckIssue {
-                    line: start_ln,
-                    col: start_cl,
-                    why: "unclosed double-quoted string".to_string(),
-                });
+                issues.push(CheckIssue { line: start_ln, col: start_cl, why: "unclosed double-quoted string".to_string() });
             }
             prev_tok = PrevToken::ExprEnd;
             continue;
@@ -608,20 +495,12 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                     advance_one(&mut i, &mut line, &mut col);
                 }
                 if !closed {
-                    issues.push(CheckIssue {
-                        line: start_ln,
-                        col: start_cl,
-                        why: "unclosed single-quoted string".to_string(),
-                    });
+                    issues.push(CheckIssue { line: start_ln, col: start_cl, why: "unclosed single-quoted string".to_string() });
                 }
             } else {
                 let multiline_ok = matches!(lang, Lang::Ruby);
                 if !skip_escaped_string(b, &mut i, &mut line, &mut col, b'\'', multiline_ok) {
-                    issues.push(CheckIssue {
-                        line: start_ln,
-                        col: start_cl,
-                        why: "unclosed single-quoted string".to_string(),
-                    });
+                    issues.push(CheckIssue { line: start_ln, col: start_cl, why: "unclosed single-quoted string".to_string() });
                 }
             }
             prev_tok = PrevToken::ExprEnd;
@@ -655,11 +534,7 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
         // Brackets: (, [, {, ), ], }
         match c {
             b'(' | b'[' | b'{' => {
-                brackets.push(OpenBracket {
-                    ch: c as char,
-                    line,
-                    col,
-                });
+                brackets.push(OpenBracket { ch: c as char, line, col });
                 advance_one(&mut i, &mut line, &mut col);
                 prev_tok = PrevToken::ExprStart;
                 continue;
@@ -673,32 +548,16 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                 // Resume JS/TS or Kotlin template string when closing the `{` of `${ ... }`.
                 if close == '}'
                     && matches!(lang, Lang::JavaScript | Lang::TypeScript | Lang::Kotlin)
-                    && template_brace_depths
-                        .last()
-                        .is_some_and(|&(d, _, _)| d == brackets.len())
+                    && template_brace_depths.last().is_some_and(|&(d, _, _)| d == brackets.len())
                 {
                     brackets.pop();
                     let (_, quote, dollar_count) = template_brace_depths.pop().unwrap();
                     let multiline_ok = quote == b'`';
-                    if !scan_template_body(
-                        b,
-                        &mut i,
-                        &mut line,
-                        &mut col,
-                        quote,
-                        multiline_ok,
-                        dollar_count,
-                        &mut brackets,
-                        &mut template_brace_depths,
-                    ) {
+                    if !scan_template_body(b, &mut i, &mut line, &mut col, quote, multiline_ok, dollar_count, &mut brackets, &mut template_brace_depths) {
                         issues.push(CheckIssue {
                             line: close_ln,
                             col: close_cl,
-                            why: if quote == b'`' {
-                                "unclosed template string `".to_string()
-                            } else {
-                                "unclosed double-quoted string".to_string()
-                            },
+                            why: if quote == b'`' { "unclosed template string `".to_string() } else { "unclosed double-quoted string".to_string() },
                         });
                     }
                     prev_tok = PrevToken::ExprEnd;
@@ -706,12 +565,7 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                 }
 
                 // In shell, `pat)` at the enclosing `case ... esac` bracket depth is a pattern terminator.
-                if lang == Lang::Shell
-                    && close == ')'
-                    && shell_case_depths
-                        .last()
-                        .is_some_and(|&d| d == brackets.len())
-                {
+                if lang == Lang::Shell && close == ')' && shell_case_depths.last().is_some_and(|&d| d == brackets.len()) {
                     prev_tok = PrevToken::ExprStart;
                     continue;
                 }
@@ -728,18 +582,11 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
                         issues.push(CheckIssue {
                             line: close_ln,
                             col: close_cl,
-                            why: format!(
-                                "mismatched closing '{close}' for '{}' opened at line {}",
-                                open.ch, open.line
-                            ),
+                            why: format!("mismatched closing '{close}' for '{}' opened at line {}", open.ch, open.line),
                         });
                     }
                     None => {
-                        issues.push(CheckIssue {
-                            line: close_ln,
-                            col: close_cl,
-                            why: format!("unexpected closing '{close}'"),
-                        });
+                        issues.push(CheckIssue { line: close_ln, col: close_cl, why: format!("unexpected closing '{close}'") });
                     }
                 }
                 prev_tok = PrevToken::ExprEnd;
@@ -756,8 +603,7 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
             }
             let word = &src[start..i];
             if lang == Lang::Shell {
-                let is_cmd_word = start == 0
-                    || !matches!(b[start - 1], b'-' | b'/' | b'.' | b'$' | b'=');
+                let is_cmd_word = start == 0 || !matches!(b[start - 1], b'-' | b'/' | b'.' | b'$' | b'=');
                 if is_cmd_word && word == "case" {
                     shell_case_depths.push(brackets.len());
                 } else if is_cmd_word && word == "esac" {
@@ -766,20 +612,7 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
             }
             prev_tok = if matches!(
                 word,
-                "return"
-                    | "typeof"
-                    | "void"
-                    | "delete"
-                    | "in"
-                    | "of"
-                    | "instanceof"
-                    | "new"
-                    | "case"
-                    | "throw"
-                    | "yield"
-                    | "await"
-                    | "else"
-                    | "do"
+                "return" | "typeof" | "void" | "delete" | "in" | "of" | "instanceof" | "new" | "case" | "throw" | "yield" | "await" | "else" | "do"
             ) {
                 PrevToken::ExprStart
             } else {
@@ -803,24 +636,13 @@ fn check_lang(lang: Lang, src: &str) -> Vec<CheckIssue> {
     }
 
     for open in brackets {
-        issues.push(CheckIssue {
-            line: open.line,
-            col: open.col,
-            why: format!("unclosed '{}'", open.ch),
-        });
+        issues.push(CheckIssue { line: open.line, col: open.col, why: format!("unclosed '{}'", open.ch) });
     }
 
     issues
 }
 
-fn skip_escaped_string(
-    b: &[u8],
-    i: &mut usize,
-    line: &mut usize,
-    col: &mut usize,
-    quote: u8,
-    multiline_ok: bool,
-) -> bool {
+fn skip_escaped_string(b: &[u8], i: &mut usize, line: &mut usize, col: &mut usize, quote: u8, multiline_ok: bool) -> bool {
     let n = b.len();
     while *i < n {
         let ch = b[*i];
@@ -902,11 +724,7 @@ fn scan_template_body(
                 let open_cl = *col + dollar_count;
                 *i += dollar_count + 1;
                 *col += dollar_count + 1;
-                brackets.push(OpenBracket {
-                    ch: '{',
-                    line: open_ln,
-                    col: open_cl,
-                });
+                brackets.push(OpenBracket { ch: '{', line: open_ln, col: open_cl });
                 template_brace_depths.push((brackets.len(), quote, dollar_count));
                 return true;
             }
@@ -996,13 +814,7 @@ fn lua_long_bracket_open(b: &[u8], start: usize) -> Option<usize> {
     }
 }
 
-fn skip_lua_long_bracket(
-    b: &[u8],
-    i: &mut usize,
-    line: &mut usize,
-    col: &mut usize,
-    eqs: usize,
-) -> bool {
+fn skip_lua_long_bracket(b: &[u8], i: &mut usize, line: &mut usize, col: &mut usize, eqs: usize) -> bool {
     let n = b.len();
     while *i < n {
         if b[*i] == b']' {

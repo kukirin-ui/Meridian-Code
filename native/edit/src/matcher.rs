@@ -18,6 +18,7 @@ pub struct MatchSuccess {
     pub start_line: usize, // 1-based
     pub end_line: usize,   // 1-based inclusive
     pub new_text: String,
+    pub notes: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -30,6 +31,7 @@ struct FileLine<'a> {
     start: usize,
     content_end: usize,
     content: &'a str,
+    eol: &'static str,
 }
 
 struct FileLines<'a> {
@@ -51,45 +53,27 @@ impl<'a> FileLines<'a> {
         let mut i = 0usize;
         while i < bytes.len() {
             if bytes[i] == b'\n' {
-                let content_end = if i > start && bytes[i - 1] == b'\r' {
+                let (content_end, line_eol) = if i > start && bytes[i - 1] == b'\r' {
                     crlf_count += 1;
-                    i - 1
+                    (i - 1, "\r\n")
                 } else {
                     lf_count += 1;
-                    i
+                    (i, "\n")
                 };
-                lines.push(FileLine {
-                    start,
-                    content_end,
-                    content: &text[start..content_end],
-                });
+                lines.push(FileLine { start, content_end, content: &text[start..content_end], eol: line_eol });
                 start = i + 1;
             }
             i += 1;
         }
         if start < bytes.len() || lines.is_empty() {
-            let content_end = if bytes.len() > start && bytes[bytes.len() - 1] == b'\r' {
-                bytes.len() - 1
-            } else {
-                bytes.len()
-            };
-            lines.push(FileLine {
-                start,
-                content_end,
-                content: &text[start..content_end],
-            });
+            let content_end = if bytes.len() > start && bytes[bytes.len() - 1] == b'\r' { bytes.len() - 1 } else { bytes.len() };
+            lines.push(FileLine { start, content_end, content: &text[start..content_end], eol: "" });
         }
 
         let eol = if crlf_count > lf_count { "\r\n" } else { "\n" };
         let (uses_tabs, indent_width) = detect_file_indent(&lines);
 
-        Self {
-            text,
-            lines,
-            eol,
-            uses_tabs,
-            indent_width,
-        }
+        Self { text, lines, eol, uses_tabs, indent_width }
     }
 
     fn line_for_byte(&self, byte_pos: usize) -> usize {
@@ -115,6 +99,27 @@ impl<'a> FileLines<'a> {
         out.push_str(replacement);
         out.push_str(&self.text[e..]);
         out
+    }
+
+    fn delete_line_span(&self, start_idx: usize, end_idx: usize) -> String {
+        let s = self.lines[start_idx].start;
+        let after_eol = self.lines[end_idx].content_end + self.lines[end_idx].eol.len();
+        if after_eol <= self.text.len() && !self.lines[end_idx].eol.is_empty() {
+            let mut out = String::with_capacity(self.text.len());
+            out.push_str(&self.text[..s]);
+            out.push_str(&self.text[after_eol..]);
+            out
+        } else if start_idx > 0 {
+            let prev_end = self.lines[start_idx - 1].content_end;
+            let e = self.lines[end_idx].content_end;
+            let mut out = String::with_capacity(self.text.len());
+            out.push_str(&self.text[..prev_end]);
+            out.push_str(&self.text[e..]);
+            out
+        } else {
+            let e = self.lines[end_idx].content_end;
+            self.text[e..].to_string()
+        }
     }
 }
 
@@ -146,19 +151,12 @@ fn detect_file_indent(lines: &[FileLine<'_>]) -> (bool, usize) {
     }
 
     let uses_tabs = tab_lines > space_lines;
-    let indent_width = space_diffs
-        .into_iter()
-        .max_by_key(|&(_, c)| c)
-        .map(|(w, _)| w)
-        .unwrap_or(4);
+    let indent_width = space_diffs.into_iter().max_by_key(|&(_, c)| c).map(|(w, _)| w).unwrap_or(4);
     (uses_tabs, indent_width)
 }
 
 fn split_logical_lines(s: &str) -> Vec<&str> {
-    let mut out: Vec<&str> = s
-        .split('\n')
-        .map(|l| l.strip_suffix('\r').unwrap_or(l))
-        .collect();
+    let mut out: Vec<&str> = s.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).collect();
     if s.ends_with('\n') && out.last().is_some_and(|l| l.is_empty()) {
         out.pop();
     }
@@ -187,27 +185,16 @@ fn truncate_snippet(s: &str, max_lines: usize, max_chars: usize) -> String {
 }
 
 /// Attempts to locate `search` in `file_text` using the 6-step cascade and produce `new_text`.
-pub fn apply_single_edit(
-    rel_path: &str,
-    file_text: &str,
-    search: &str,
-    replace: &str,
-) -> Result<MatchSuccess, MatchFailure> {
+pub fn apply_single_edit(rel_path: &str, file_text: &str, search: &str, replace: &str) -> Result<MatchSuccess, MatchFailure> {
     if search.is_empty() {
-        return Err(MatchFailure {
-            why: format!("search text is empty for '{rel_path}'"),
-            nearest: Vec::new(),
-        });
+        return Err(MatchFailure { why: format!("search text is empty for '{rel_path}'"), nearest: Vec::new() });
     }
 
     let fl = FileLines::parse(file_text);
 
     // Step 1: exact substring match.
     {
-        let hits: Vec<(usize, usize)> = file_text
-            .match_indices(search)
-            .map(|(s, m)| (s, s + m.len()))
-            .collect();
+        let hits: Vec<(usize, usize)> = file_text.match_indices(search).map(|(s, m)| (s, s + m.len())).collect();
         if hits.len() == 1 {
             let (s, e) = hits[0];
             let start_line = fl.line_for_byte(s);
@@ -217,13 +204,7 @@ pub fn apply_single_edit(
             new_text.push_str(&file_text[..s]);
             new_text.push_str(&normalized_replace);
             new_text.push_str(&file_text[e..]);
-            return Ok(MatchSuccess {
-                how: "exact",
-                similarity: 1.0,
-                start_line,
-                end_line,
-                new_text,
-            });
+            return Ok(MatchSuccess { how: "exact", similarity: 1.0, start_line, end_line, new_text, notes: Vec::new() });
         }
         if hits.len() > 1 {
             let nearest = hits
@@ -232,21 +213,11 @@ pub fn apply_single_edit(
                 .map(|&(s, e)| {
                     let sl = fl.line_for_byte(s);
                     let el = fl.line_for_byte(e.saturating_sub(1).max(s));
-                    Nearest {
-                        path: rel_path.to_string(),
-                        start_line: sl,
-                        end_line: el,
-                        similarity: 1.0,
-                        text: truncate_snippet(&file_text[s..e], 15, 1000),
-                    }
+                    Nearest { path: rel_path.to_string(), start_line: sl, end_line: el, similarity: 1.0, text: truncate_snippet(&file_text[s..e], 15, 1000) }
                 })
                 .collect();
             return Err(MatchFailure {
-                why: format!(
-                    "search text matched {} places in '{}'; add surrounding lines to make it unique",
-                    hits.len(),
-                    rel_path
-                ),
+                why: format!("search text matched {} places in '{}'; add surrounding lines to make it unique", hits.len(), rel_path),
                 nearest,
             });
         }
@@ -255,10 +226,7 @@ pub fn apply_single_edit(
     let s_lines = split_logical_lines(search);
     let r_lines = split_logical_lines(replace);
     if s_lines.is_empty() {
-        return Err(MatchFailure {
-            why: format!("search text is empty for '{rel_path}'"),
-            nearest: Vec::new(),
-        });
+        return Err(MatchFailure { why: format!("search text is empty for '{rel_path}'"), nearest: Vec::new() });
     }
 
     // Step 2: trailing spaces and line endings (CRLF preserved).
@@ -268,9 +236,7 @@ pub fn apply_single_edit(
         for i in 0..=(fl.lines.len() - m) {
             let mut ok = true;
             for j in 0..m {
-                if fl.lines[i + j].content.trim_end_matches([' ', '\t'])
-                    != s_lines[j].trim_end_matches([' ', '\t'])
-                {
+                if fl.lines[i + j].content.trim_end_matches([' ', '\t']) != s_lines[j].trim_end_matches([' ', '\t']) {
                     ok = false;
                     break;
                 }
@@ -283,13 +249,7 @@ pub fn apply_single_edit(
             let i = hits[0];
             let repl = r_lines.join(fl.eol);
             let new_text = fl.replace_line_span(i, i + m - 1, &repl);
-            return Ok(MatchSuccess {
-                how: "trailing",
-                similarity: 1.0,
-                start_line: i + 1,
-                end_line: i + m,
-                new_text,
-            });
+            return Ok(MatchSuccess { how: "trailing", similarity: 1.0, start_line: i + 1, end_line: i + m, new_text, notes: Vec::new() });
         }
         if hits.len() > 1 {
             return Err(ambiguous_line_error(rel_path, &fl, &hits, m, 1.0));
@@ -310,13 +270,7 @@ pub fn apply_single_edit(
             let (region_tabs, region_width) = detect_region_indent(&fl, i, i + m - 1);
             let repl = reindent_lines(&r_lines, tw, delta, region_tabs, region_width, fl.eol);
             let new_text = fl.replace_line_span(i, i + m - 1, &repl);
-            return Ok(MatchSuccess {
-                how: "indent",
-                similarity: 0.98,
-                start_line: i + 1,
-                end_line: i + m,
-                new_text,
-            });
+            return Ok(MatchSuccess { how: "indent", similarity: 0.98, start_line: i + 1, end_line: i + m, new_text, notes: Vec::new() });
         }
         if hits.len() > 1 {
             let starts: Vec<usize> = hits.iter().map(|h| h.0).collect();
@@ -326,19 +280,9 @@ pub fn apply_single_edit(
 
     // Step 4: blank lines more or fewer.
     {
-        let s_ne: Vec<&str> = s_lines
-            .iter()
-            .copied()
-            .filter(|l| !l.trim().is_empty())
-            .collect();
+        let s_ne: Vec<&str> = s_lines.iter().copied().filter(|l| !l.trim().is_empty()).collect();
         if !s_ne.is_empty() {
-            let f_ne: Vec<usize> = fl
-                .lines
-                .iter()
-                .enumerate()
-                .filter(|(_, l)| !l.content.trim().is_empty())
-                .map(|(idx, _)| idx)
-                .collect();
+            let f_ne: Vec<usize> = fl.lines.iter().enumerate().filter(|(_, l)| !l.content.trim().is_empty()).map(|(idx, _)| idx).collect();
             if s_ne.len() <= f_ne.len() {
                 let mut hits: Vec<(usize, usize, usize, i32)> = Vec::new(); // (start, end, tw, delta)
                 for p in 0..=(f_ne.len() - s_ne.len()) {
@@ -352,29 +296,17 @@ pub fn apply_single_edit(
                     if !trim_ok {
                         continue;
                     }
-                    let matched_file_lines: Vec<&str> = (0..s_ne.len())
-                        .map(|k| fl.lines[f_ne[p + k]].content)
-                        .collect();
-                    if let Some((tw, delta)) =
-                        constant_indent_shift(&matched_file_lines, &s_ne, fl.indent_width)
-                    {
+                    let matched_file_lines: Vec<&str> = (0..s_ne.len()).map(|k| fl.lines[f_ne[p + k]].content).collect();
+                    if let Some((tw, delta)) = constant_indent_shift(&matched_file_lines, &s_ne, fl.indent_width) {
                         hits.push((f_ne[p], f_ne[p + s_ne.len() - 1], tw, delta));
                     }
                 }
                 if hits.len() == 1 {
                     let (start_idx, end_idx, tw, delta) = hits[0];
                     let (region_tabs, region_width) = detect_region_indent(&fl, start_idx, end_idx);
-                    let repl = merged(rel_path, &fl, (start_idx, end_idx), (&s_lines, &r_lines), |l| {
-                        reindent_lines(l, tw, delta, region_tabs, region_width, "\n")
-                    })?;
-                    let new_text = fl.replace_line_span(repl.0, repl.1, &repl.2);
-                    return Ok(MatchSuccess {
-                        how: "blank",
-                        similarity: 0.96,
-                        start_line: start_idx + 1,
-                        end_line: end_idx + 1,
-                        new_text,
-                    });
+                    let (new_text, notes) =
+                        merged(rel_path, &fl, (start_idx, end_idx), (&s_lines, &r_lines), |l| reindent_lines(l, tw, delta, region_tabs, region_width, "\n"))?;
+                    return Ok(MatchSuccess { how: "blank", similarity: 0.96, start_line: start_idx + 1, end_line: end_idx + 1, new_text, notes });
                 }
                 if hits.len() > 1 {
                     let nearest = hits
@@ -412,10 +344,7 @@ pub fn apply_single_edit(
 
     // Step 6: fuzzy nearest block by line similarity.
     let candidates = find_fuzzy_candidates(rel_path, &fl, &s_lines);
-    let search_non_ws: usize = s_lines
-        .iter()
-        .map(|l| l.bytes().filter(|b| !b.is_ascii_whitespace()).count())
-        .sum();
+    let search_non_ws: usize = s_lines.iter().map(|l| l.bytes().filter(|b| !b.is_ascii_whitespace()).count()).sum();
 
     if let Some(best) = candidates.first() {
         let second_sim = candidates.get(1).map(|c| c.similarity).unwrap_or(0.0);
@@ -425,73 +354,38 @@ pub fn apply_single_edit(
             let end_idx = best.end_line - 1;
             let (tw, delta) = estimate_indent_delta(&fl, start_idx, end_idx, &s_lines);
             let (region_tabs, region_width) = detect_region_indent(&fl, start_idx, end_idx);
-            let repl = merged(rel_path, &fl, (start_idx, end_idx), (&s_lines, &r_lines), |l| {
-                reindent_lines(l, tw, delta, region_tabs, region_width, "\n")
-            })?;
-            let new_text = fl.replace_line_span(repl.0, repl.1, &repl.2);
+            let (new_text, notes) =
+                merged(rel_path, &fl, (start_idx, end_idx), (&s_lines, &r_lines), |l| reindent_lines(l, tw, delta, region_tabs, region_width, "\n"))?;
             return Ok(MatchSuccess {
                 how: "fuzzy",
                 similarity: round4(best.similarity),
                 start_line: best.start_line,
                 end_line: best.end_line,
                 new_text,
+                notes,
             });
         }
 
         let why = if best.similarity >= 0.90 && !clear_margin {
-            format!(
-                "refused: two places in '{}' are nearly equally close ({:.2} vs {:.2}); add more context",
-                rel_path, best.similarity, second_sim
-            )
+            format!("refused: two places in '{}' are nearly equally close ({:.2} vs {:.2}); add more context", rel_path, best.similarity, second_sim)
         } else if search_non_ws < 15 && best.similarity >= 0.90 {
-            format!(
-                "refused: search block in '{}' is too short for fuzzy matching; match it exactly or add more lines",
-                rel_path
-            )
+            format!("refused: search block in '{}' is too short for fuzzy matching; match it exactly or add more lines", rel_path)
         } else {
-            format!(
-                "refused: search text not found in '{}' (best similarity {:.2} is below 0.90)",
-                rel_path, best.similarity
-            )
+            format!("refused: search text not found in '{}' (best similarity {:.2} is below 0.90)", rel_path, best.similarity)
         };
-        return Err(MatchFailure {
-            why,
-            nearest: candidates.into_iter().take(3).collect(),
-        });
+        return Err(MatchFailure { why, nearest: candidates.into_iter().take(3).collect() });
     }
 
-    Err(MatchFailure {
-        why: format!("refused: search text not found in '{rel_path}'"),
-        nearest: Vec::new(),
-    })
+    Err(MatchFailure { why: format!("refused: search text not found in '{rel_path}'"), nearest: Vec::new() })
 }
 
-fn ambiguous_line_error(
-    rel_path: &str,
-    fl: &FileLines<'_>,
-    starts: &[usize],
-    len: usize,
-    sim: f64,
-) -> MatchFailure {
+fn ambiguous_line_error(rel_path: &str, fl: &FileLines<'_>, starts: &[usize], len: usize, sim: f64) -> MatchFailure {
     let nearest = starts
         .iter()
         .take(3)
-        .map(|&i| Nearest {
-            path: rel_path.to_string(),
-            start_line: i + 1,
-            end_line: i + len,
-            similarity: sim,
-            text: fl.span_text(i, i + len - 1),
-        })
+        .map(|&i| Nearest { path: rel_path.to_string(), start_line: i + 1, end_line: i + len, similarity: sim, text: fl.span_text(i, i + len - 1) })
         .collect();
-    MatchFailure {
-        why: format!(
-            "search text matched {} places in '{}'; add surrounding lines to make it unique",
-            starts.len(),
-            rel_path
-        ),
-        nearest,
-    }
+    MatchFailure { why: format!("search text matched {} places in '{}'; add surrounding lines to make it unique", starts.len(), rel_path), nearest }
 }
 
 fn normalize_eol(s: &str, eol: &str) -> String {
@@ -538,27 +432,17 @@ fn indent_cols(line: &str, tab_width: usize) -> usize {
     cols
 }
 
-fn match_common_indent(
-    fl: &FileLines<'_>,
-    start: usize,
-    s_lines: &[&str],
-) -> Option<(usize, i32)> {
+fn match_common_indent(fl: &FileLines<'_>, start: usize, s_lines: &[&str]) -> Option<(usize, i32)> {
     for (j, s_line) in s_lines.iter().enumerate() {
         if fl.lines[start + j].content.trim() != s_line.trim() {
             return None;
         }
     }
-    let f_slice: Vec<&str> = (0..s_lines.len())
-        .map(|j| fl.lines[start + j].content)
-        .collect();
+    let f_slice: Vec<&str> = (0..s_lines.len()).map(|j| fl.lines[start + j].content).collect();
     constant_indent_shift(&f_slice, s_lines, fl.indent_width)
 }
 
-fn constant_indent_shift(
-    file_lines: &[&str],
-    search_lines: &[&str],
-    preferred_tw: usize,
-) -> Option<(usize, i32)> {
+fn constant_indent_shift(file_lines: &[&str], search_lines: &[&str], preferred_tw: usize) -> Option<(usize, i32)> {
     let mut widths = [preferred_tw, 4, 2, 8];
     // Deduplicate while preserving order.
     let mut tried = [0usize; 4];
@@ -604,9 +488,10 @@ fn merged(
     (start, end): (usize, usize),
     (search, replace): (&[&str], &[&str]),
     indent: impl Fn(&[&str]) -> String,
-) -> Result<(usize, usize, String), MatchFailure> {
+) -> Result<(String, Vec<String>), MatchFailure> {
     // a few lines more on each side: the nearest block can begin or end one line off, and what is not touched stays
-    let (start, end) = (start.saturating_sub(4), (end + 4).min(fl.lines.len() - 1));
+    let last_idx = fl.lines.len().saturating_sub(1);
+    let (start, end) = (start.saturating_sub(4), (end + 4).min(last_idx));
     let file: Vec<&str> = fl.lines[start..=end].iter().map(|l| l.content).collect();
     let own = |l: &[&str]| -> Vec<String> {
         if l.is_empty() {
@@ -615,18 +500,54 @@ fn merged(
             indent(l).split('\n').map(str::to_string).collect()
         }
     };
-    crate::merge::merge(&file, &own(search), &own(replace), line_similarity)
-        .map(|l| (start, end, l.join(fl.eol)))
-        .map_err(|why| MatchFailure {
-            why: format!("refused: in '{rel_path}' {why}; copy the lines as they are"),
-            nearest: vec![Nearest {
-                path: rel_path.to_string(),
-                start_line: start + 1,
-                end_line: end + 1,
-                similarity: round4(block_similarity(&file, search)),
-                text: truncate_snippet(&fl.span_text(start, end), 40, 4000),
-            }],
-        })
+    let out = crate::merge::merge_with_notes(&file, &own(search), &own(replace), line_similarity).map_err(|why| MatchFailure {
+        why: format!("refused: in '{rel_path}' {why}; copy the lines as they are"),
+        nearest: vec![Nearest {
+            path: rel_path.to_string(),
+            start_line: start + 1,
+            end_line: end + 1,
+            similarity: round4(block_similarity(&file, search)),
+            text: truncate_snippet(&fl.span_text(start, end), 40, 4000),
+        }],
+    })?;
+
+    // Trim untouched prefix and suffix lines so surrounding lines stay byte-for-byte (preserving mixed EOLs).
+    let mut prefix = 0usize;
+    while prefix < file.len() && prefix < out.lines.len() && file[prefix] == out.lines[prefix].as_str() {
+        prefix += 1;
+    }
+    let mut suffix = 0usize;
+    while suffix < (file.len() - prefix)
+        && suffix < (out.lines.len() - prefix)
+        && file[file.len() - 1 - suffix] == out.lines[out.lines.len() - 1 - suffix].as_str()
+    {
+        suffix += 1;
+    }
+
+    let new_text = if prefix + suffix == file.len() && prefix + suffix == out.lines.len() {
+        fl.text.to_string()
+    } else if prefix + suffix == out.lines.len() {
+        fl.delete_line_span(start + prefix, end - suffix)
+    } else {
+        let edit_start = start + prefix;
+        let mid = &out.lines[prefix..out.lines.len() - suffix];
+        // the line below says how lines end here; after the last line, the line above does
+        let near = fl.lines.get(edit_start).map(|l| l.eol).filter(|e| !e.is_empty());
+        let local_eol = near.or_else(|| edit_start.checked_sub(1).map(|i| fl.lines[i].eol).filter(|e| !e.is_empty())).unwrap_or(fl.eol);
+        if prefix + suffix == file.len() {
+            // nothing goes, lines only come in: before edit_start, or after the file's last line
+            let new = mid.join(local_eol);
+            match fl.lines.get(edit_start) {
+                Some(l) => format!("{}{new}{local_eol}{}", &fl.text[..l.start], &fl.text[l.start..]),
+                None if fl.lines[last_idx].eol.is_empty() => format!("{}{local_eol}{new}", fl.text),
+                None => format!("{}{new}{local_eol}", fl.text),
+            }
+        } else {
+            fl.replace_line_span(edit_start, end - suffix, &mid.join(local_eol))
+        }
+    };
+
+    Ok((new_text, out.notes))
 }
 
 fn detect_region_indent(fl: &FileLines<'_>, start: usize, end: usize) -> (bool, usize) {
@@ -642,20 +563,11 @@ fn detect_region_indent(fl: &FileLines<'_>, start: usize, end: usize) -> (bool, 
             spaces += 1;
         }
     }
-    let uses_tabs = if tabs == 0 && spaces == 0 {
-        fl.uses_tabs
-    } else {
-        tabs > spaces
-    };
+    let uses_tabs = if tabs == 0 && spaces == 0 { fl.uses_tabs } else { tabs > spaces };
     (uses_tabs, fl.indent_width)
 }
 
-fn estimate_indent_delta(
-    fl: &FileLines<'_>,
-    start: usize,
-    end: usize,
-    s_lines: &[&str],
-) -> (usize, i32) {
+fn estimate_indent_delta(fl: &FileLines<'_>, start: usize, end: usize, s_lines: &[&str]) -> (usize, i32) {
     let tw = fl.indent_width;
     // what most of the lines that are the same say; one line at the margin (a comment) decides nothing
     let mut votes: HashMap<i32, usize> = HashMap::new();
@@ -667,29 +579,12 @@ fn estimate_indent_delta(
     if let Some((&delta, _)) = votes.iter().max_by_key(|&(d, n)| (*n, -d.abs())) {
         return (tw, delta);
     }
-    let f_min = fl.lines[start..=end]
-        .iter()
-        .filter(|l| !l.content.trim().is_empty())
-        .map(|l| indent_cols(l.content, tw))
-        .min()
-        .unwrap_or(0) as i32;
-    let s_min = s_lines
-        .iter()
-        .filter(|l| !l.trim().is_empty())
-        .map(|l| indent_cols(l, tw))
-        .min()
-        .unwrap_or(0) as i32;
+    let f_min = fl.lines[start..=end].iter().filter(|l| !l.content.trim().is_empty()).map(|l| indent_cols(l.content, tw)).min().unwrap_or(0) as i32;
+    let s_min = s_lines.iter().filter(|l| !l.trim().is_empty()).map(|l| indent_cols(l, tw)).min().unwrap_or(0) as i32;
     (tw, f_min - s_min)
 }
 
-fn reindent_lines(
-    r_lines: &[&str],
-    tw: usize,
-    delta_cols: i32,
-    uses_tabs: bool,
-    indent_width: usize,
-    eol: &str,
-) -> String {
+fn reindent_lines(r_lines: &[&str], tw: usize, delta_cols: i32, uses_tabs: bool, indent_width: usize, eol: &str) -> String {
     let tab_unit = indent_width.max(1);
     let mut out_lines: Vec<String> = Vec::with_capacity(r_lines.len());
     for &line in r_lines {
@@ -728,12 +623,7 @@ enum EllipsisOutcome {
     None,
 }
 
-fn match_ellipsis(
-    rel_path: &str,
-    fl: &FileLines<'_>,
-    s_lines: &[&str],
-    r_lines: &[&str],
-) -> EllipsisOutcome {
+fn match_ellipsis(rel_path: &str, fl: &FileLines<'_>, s_lines: &[&str], r_lines: &[&str]) -> EllipsisOutcome {
     let s_parts = split_on_ellipsis(s_lines);
     if s_parts.len() < 2 || s_parts.iter().any(|p| p.is_empty()) {
         return EllipsisOutcome::None;
@@ -757,10 +647,34 @@ fn match_ellipsis(
         anchor_hits.push(hits);
     }
 
-    // Enumerate ordered chains (capped at 4 to detect ambiguity quickly).
+    // Precompute latest feasible start line at each anchor depth to prune impossible branches in O(hits).
+    let mut max_start: Vec<usize> = vec![0; anchor_hits.len()];
+    if let Some(last) = anchor_hits.last().and_then(|v| v.last()) {
+        max_start[anchor_hits.len() - 1] = last.0;
+    } else {
+        return EllipsisOutcome::None;
+    }
+    for d in (0..anchor_hits.len() - 1).rev() {
+        let next_max = max_start[d + 1];
+        match anchor_hits[d].iter().rev().find(|h| h.1 < next_max) {
+            Some(h) => max_start[d] = h.0,
+            None => return EllipsisOutcome::None,
+        }
+    }
+
+    // Enumerate ordered chains (capped at 4 and bounded in backtracking steps).
+    const MAX_CHAIN_STEPS: usize = 50_000;
     let mut chains: Vec<Vec<(usize, usize, usize, i32)>> = Vec::new();
     let mut cur: Vec<(usize, usize, usize, i32)> = Vec::new();
-    collect_chains(&anchor_hits, 0, 0, &mut cur, &mut chains, 4);
+    let mut steps = 0usize;
+    collect_chains(&anchor_hits, &max_start, 0, 0, &mut cur, &mut chains, 4, &mut steps, MAX_CHAIN_STEPS);
+    // one chain found before the steps ran out is not the only one there is
+    if steps >= MAX_CHAIN_STEPS && chains.len() < 2 {
+        return EllipsisOutcome::Ambiguous(MatchFailure {
+            why: format!("refused: ellipsis search in '{}' has too many candidate combinations; add more specific context around '...'", rel_path),
+            nearest: Vec::new(),
+        });
+    }
 
     if chains.is_empty() {
         return EllipsisOutcome::None;
@@ -772,20 +686,11 @@ fn match_ellipsis(
             .map(|ch| {
                 let s = ch.first().unwrap().0;
                 let e = ch.last().unwrap().1;
-                Nearest {
-                    path: rel_path.to_string(),
-                    start_line: s + 1,
-                    end_line: e + 1,
-                    similarity: 0.95,
-                    text: fl.span_text(s, e),
-                }
+                Nearest { path: rel_path.to_string(), start_line: s + 1, end_line: e + 1, similarity: 0.95, text: fl.span_text(s, e) }
             })
             .collect();
         return EllipsisOutcome::Ambiguous(MatchFailure {
-            why: format!(
-                "ellipsis search matched multiple places in '{}'; add more context around '...'",
-                rel_path
-            ),
+            why: format!("ellipsis search matched multiple places in '{}'; add more context around '...'", rel_path),
             nearest,
         });
     }
@@ -795,38 +700,49 @@ fn match_ellipsis(
     let last_end = chain[chain.len() - 1].1;
 
     let r_parts = split_on_ellipsis(r_lines);
-    let new_text = if r_parts.len() == s_parts.len() {
-        // Splice untouched file sections between consecutive anchors.
-        let mut built = String::with_capacity(fl.text.len());
-        built.push_str(&fl.text[..fl.lines[first_start].start]);
-        for idx in 0..chain.len() {
-            let (as_, ae, tw, delta) = chain[idx];
-            let (region_tabs, region_width) = detect_region_indent(fl, as_, ae);
-            let chunk = reindent_lines(&r_parts[idx], tw, delta, region_tabs, region_width, fl.eol);
-            built.push_str(&chunk);
-            if idx + 1 < chain.len() {
-                let next_start = chain[idx + 1].0;
-                // Keep everything between end of this anchor and start of next anchor verbatim.
-                let gap_start = fl.lines[ae].content_end;
-                let gap_end = fl.lines[next_start].start;
-                built.push_str(&fl.text[gap_start..gap_end]);
-            }
+    if r_parts.len() != s_parts.len() {
+        return EllipsisOutcome::Ambiguous(MatchFailure {
+            why: format!(
+                "refused: '...' count in search ({}) does not match replace ({}) in '{}'; refusing to overwrite skipped lines",
+                s_parts.len() - 1,
+                r_parts.len() - 1,
+                rel_path
+            ),
+            nearest: vec![Nearest {
+                path: rel_path.to_string(),
+                start_line: first_start + 1,
+                end_line: last_end + 1,
+                similarity: 0.95,
+                text: fl.span_text(first_start, last_end),
+            }],
+        });
+    }
+
+    // Splice untouched file sections between consecutive anchors.
+    let mut built = String::with_capacity(fl.text.len());
+    built.push_str(&fl.text[..fl.lines[first_start].start]);
+    for idx in 0..chain.len() {
+        let (as_, ae, tw, delta) = chain[idx];
+        let (region_tabs, region_width) = detect_region_indent(fl, as_, ae);
+        let chunk = reindent_lines(&r_parts[idx], tw, delta, region_tabs, region_width, fl.eol);
+        built.push_str(&chunk);
+        if idx + 1 < chain.len() {
+            let next_start = chain[idx + 1].0;
+            // Keep everything between end of this anchor and start of next anchor verbatim.
+            let gap_start = fl.lines[ae].content_end;
+            let gap_end = fl.lines[next_start].start;
+            built.push_str(&fl.text[gap_start..gap_end]);
         }
-        built.push_str(&fl.text[fl.lines[last_end].content_end..]);
-        built
-    } else {
-        let (_, _, tw, delta) = chain[0];
-        let (region_tabs, region_width) = detect_region_indent(fl, first_start, last_end);
-        let repl = reindent_lines(r_lines, tw, delta, region_tabs, region_width, fl.eol);
-        fl.replace_line_span(first_start, last_end, &repl)
-    };
+    }
+    built.push_str(&fl.text[fl.lines[last_end].content_end..]);
 
     EllipsisOutcome::Matched(MatchSuccess {
         how: "ellipsis",
         similarity: 0.95,
         start_line: first_start + 1,
         end_line: last_end + 1,
-        new_text,
+        new_text: built,
+        notes: Vec::new(),
     })
 }
 
@@ -842,39 +758,46 @@ fn split_on_ellipsis<'a>(lines: &[&'a str]) -> Vec<Vec<&'a str>> {
     parts
 }
 
+#[allow(clippy::too_many_arguments)]
 fn collect_chains(
     anchor_hits: &[Vec<(usize, usize, usize, i32)>],
+    max_start: &[usize],
     depth: usize,
     min_start: usize,
     cur: &mut Vec<(usize, usize, usize, i32)>,
     out: &mut Vec<Vec<(usize, usize, usize, i32)>>,
     limit: usize,
+    steps: &mut usize,
+    max_steps: usize,
 ) {
-    if out.len() >= limit {
+    if out.len() >= limit || *steps >= max_steps {
         return;
     }
+    *steps += 1;
     if depth == anchor_hits.len() {
         out.push(cur.clone());
         return;
     }
-    for &hit in &anchor_hits[depth] {
-        if hit.0 >= min_start {
-            cur.push(hit);
-            collect_chains(anchor_hits, depth + 1, hit.1 + 1, cur, out, limit);
-            cur.pop();
-            if out.len() >= limit {
-                return;
-            }
+    if min_start > max_start[depth] {
+        return;
+    }
+    let hits = &anchor_hits[depth];
+    let first_idx = hits.partition_point(|h| h.0 < min_start);
+    for &hit in &hits[first_idx..] {
+        if hit.0 > max_start[depth] {
+            break;
+        }
+        cur.push(hit);
+        collect_chains(anchor_hits, max_start, depth + 1, hit.1 + 1, cur, out, limit, steps, max_steps);
+        cur.pop();
+        if out.len() >= limit || *steps >= max_steps {
+            return;
         }
     }
 }
 
 /// Fast candidate generation + line/char alignment similarity for Step 6 and top-3 refusal hints.
-fn find_fuzzy_candidates(
-    rel_path: &str,
-    fl: &FileLines<'_>,
-    s_lines: &[&str],
-) -> Vec<Nearest> {
+fn find_fuzzy_candidates(rel_path: &str, fl: &FileLines<'_>, s_lines: &[&str]) -> Vec<Nearest> {
     let n = fl.lines.len();
     let m = s_lines.len();
     if n == 0 || m == 0 {
@@ -999,11 +922,7 @@ fn find_fuzzy_candidates(
         }
     }
 
-    scored.sort_by(|a, b| {
-        b.2.partial_cmp(&a.2)
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| a.0.cmp(&b.0))
-    });
+    scored.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal).then_with(|| a.0.cmp(&b.0)));
 
     // Keep top non-overlapping candidates (overlapping > 40% with an already picked window is merged).
     let mut picked: Vec<Nearest> = Vec::new();
@@ -1023,13 +942,7 @@ fn find_fuzzy_candidates(
         if overlaps {
             continue;
         }
-        picked.push(Nearest {
-            path: rel_path.to_string(),
-            start_line: s + 1,
-            end_line: e + 1,
-            similarity: round4(sim),
-            text: fl.span_text(s, e),
-        });
+        picked.push(Nearest { path: rel_path.to_string(), start_line: s + 1, end_line: e + 1, similarity: round4(sim), text: fl.span_text(s, e) });
         if picked.len() >= 5 {
             break;
         }
@@ -1045,8 +958,7 @@ fn block_similarity(a: &[&str], b: &[&str]) -> f64 {
         return 0.0;
     }
 
-    let total_weight: usize = a.iter().map(|s| s.len().max(1)).sum::<usize>()
-        + b.iter().map(|s| s.len().max(1)).sum::<usize>();
+    let total_weight: usize = a.iter().map(|s| s.len().max(1)).sum::<usize>() + b.iter().map(|s| s.len().max(1)).sum::<usize>();
     if total_weight == 0 {
         return 1.0;
     }
@@ -1131,11 +1043,7 @@ fn line_similarity(a: &str, b: &str) -> f64 {
         let mut cur = vec![0u16; bm.len() + 1];
         for &ca in am {
             for (j, &cb) in bm.iter().enumerate() {
-                cur[j + 1] = if ca == cb {
-                    prev[j] + 1
-                } else {
-                    prev[j + 1].max(cur[j])
-                };
+                cur[j + 1] = if ca == cb { prev[j] + 1 } else { prev[j + 1].max(cur[j]) };
             }
             std::mem::swap(&mut prev, &mut cur);
         }

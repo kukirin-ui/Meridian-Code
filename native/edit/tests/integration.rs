@@ -15,12 +15,7 @@ struct TempProj {
 impl TempProj {
     fn new(tag: &str) -> Self {
         let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
-            "meridian-edit-test-{}-{}-{}",
-            tag,
-            std::process::id(),
-            id
-        ));
+        let dir = std::env::temp_dir().join(format!("meridian-edit-test-{}-{}-{}", tag, std::process::id(), id));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         Self { dir }
@@ -57,10 +52,7 @@ fn run_edit(op: &str, args: Value) -> Value {
 #[test]
 fn step1_exact_match() {
     let p = TempProj::new("exact");
-    p.write(
-        "app.py",
-        "def greet(name):\n    msg = 'hello ' + name\n    return msg\n",
-    );
+    p.write("app.py", "def greet(name):\n    msg = 'hello ' + name\n    return msg\n");
 
     let res = run_edit(
         "apply",
@@ -85,10 +77,7 @@ fn step1_exact_match() {
 #[test]
 fn step2_trailing_spaces_and_crlf_preserved() {
     let p = TempProj::new("trailing");
-    p.write(
-        "win.js",
-        "function calc(x) {\r\n    const y = x + 1;   \r\n    return y;\r\n}\r\n",
-    );
+    p.write("win.js", "function calc(x) {\r\n    const y = x + 1;   \r\n    return y;\r\n}\r\n");
 
     let res = run_edit(
         "apply",
@@ -105,19 +94,13 @@ fn step2_trailing_spaces_and_crlf_preserved() {
     assert_eq!(res["ok"], true, "res: {res}");
     assert_eq!(res["files"][0]["how"], "trailing");
     let after = p.read("win.js");
-    assert_eq!(
-        after,
-        "function calc(x) {\r\n    const y = x + 2;\r\n    return y;\r\n}\r\n"
-    );
+    assert_eq!(after, "function calc(x) {\r\n    const y = x + 2;\r\n    return y;\r\n}\r\n");
 }
 
 #[test]
 fn step3_common_indentation_shift_and_tabs_for_spaces() {
     let p = TempProj::new("indent");
-    p.write(
-        "mod.rs",
-        "pub fn outer() {\n    if true {\n        let total = 10;\n        let bonus = 5;\n        println!(\"{}\", total + bonus);\n    }\n}\n",
-    );
+    p.write("mod.rs", "pub fn outer() {\n    if true {\n        let total = 10;\n        let bonus = 5;\n        println!(\"{}\", total + bonus);\n    }\n}\n");
 
     let res = run_edit(
         "apply",
@@ -141,10 +124,7 @@ fn step3_common_indentation_shift_and_tabs_for_spaces() {
 #[test]
 fn step4_blank_lines_more_or_fewer() {
     let p = TempProj::new("blank");
-    p.write(
-        "calc.py",
-        "def compute(a, b):\n    x = a * 2\n\n    y = b * 3\n\n    return x + y\n",
-    );
+    p.write("calc.py", "def compute(a, b):\n    x = a * 2\n\n    y = b * 3\n\n    return x + y\n");
 
     let res = run_edit(
         "apply",
@@ -262,10 +242,7 @@ fn unified_diff_patch_multi_hunk_and_new_file() {
     );
 
     assert_eq!(res["ok"], true, "res: {res}");
-    assert_eq!(
-        p.read("a.txt"),
-        "line1\nline2_updated\nline3\nline4\nline5_updated\nline6\n"
-    );
+    assert_eq!(p.read("a.txt"), "line1\nline2_updated\nline3\nline4\nline5_updated\nline6\n");
     assert_eq!(p.read("sub/new.txt"), "hello\nworld\n");
 }
 
@@ -462,18 +439,8 @@ fn cli_never_panics_on_bad_json_or_unknown_op() {
     let bin = env!("CARGO_BIN_EXE_meridian-edit");
 
     let run_bin = |args: &[&str], stdin_data: &str| -> Value {
-        let mut child = Command::new(bin)
-            .args(args)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let _ = child
-            .stdin
-            .as_mut()
-            .unwrap()
-            .write_all(stdin_data.as_bytes());
+        let mut child = Command::new(bin).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        let _ = child.stdin.as_mut().unwrap().write_all(stdin_data.as_bytes());
         let out = child.wait_with_output().unwrap();
         assert!(out.status.success(), "CLI should exit cleanly without panic");
         serde_json::from_slice(&out.stdout).expect("CLI must emit valid JSON")
@@ -492,10 +459,7 @@ fn cli_never_panics_on_bad_json_or_unknown_op() {
 #[test]
 fn refuses_exact_duplicate_and_returns_nearest() {
     let p = TempProj::new("exact_dup");
-    p.write(
-        "dup.py",
-        "def a():\n    return 42\n\ndef b():\n    return 42\n",
-    );
+    p.write("dup.py", "def a():\n    return 42\n\ndef b():\n    return 42\n");
 
     let res = run_edit(
         "apply",
@@ -520,7 +484,8 @@ fn a_slip_in_the_search_never_reaches_the_file() {
     let p = TempProj::new("slip");
     let file = "fn start(port: u16) {\n    let limit = 50;\n    lock();\n    open(port, limit);\n    say(\"ready\");\n    done();\n}\n";
     p.write("a.rs", file);
-    let go = |search: &str, replace: &str| run_edit("apply", json!({ "root": p.root_str(), "edits": [{ "path": "a.rs", "search": search, "replace": replace }] }));
+    let go =
+        |search: &str, replace: &str| run_edit("apply", json!({ "root": p.root_str(), "edits": [{ "path": "a.rs", "search": search, "replace": replace }] }));
     // 57 for 50, and lock() left out; the wish is another word
     let r = go(
         "    let limit = 57;\n    open(port, limit);\n    say(\"ready\");\n    done();\n}",

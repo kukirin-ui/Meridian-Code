@@ -7,11 +7,32 @@ pub fn unified_diff(rel_path: &str, old: &str, new: &str) -> String {
     }
     let old_lines: Vec<&str> = split_lines_no_eol(old);
     let new_lines: Vec<&str> = split_lines_no_eol(new);
+    let old_has_nl = old.ends_with('\n');
+    let new_has_nl = new.ends_with('\n');
 
     let ops = diff_lines(&old_lines, &new_lines);
     let hunks = build_hunks(&ops, 3);
     if hunks.is_empty() {
-        return String::new();
+        let mut out = format!("--- a/{rel_path}\n+++ b/{rel_path}\n");
+        if let Some(&last) = old_lines.last() {
+            let n = old_lines.len();
+            out.push_str(&format!("@@ -{n},1 +{n},1 @@\n"));
+            out.push('-');
+            out.push_str(last);
+            out.push('\n');
+            if !old_has_nl {
+                out.push_str("\\ No newline at end of file\n");
+            }
+            out.push('+');
+            out.push_str(last);
+            out.push('\n');
+            if !new_has_nl {
+                out.push_str("\\ No newline at end of file\n");
+            }
+        } else {
+            out.push_str("@@ -0,0 +0,0 @@\n");
+        }
+        return out;
     }
 
     let mut out = String::new();
@@ -59,25 +80,32 @@ pub fn unified_diff(rel_path: &str, old: &str, new: &str) -> String {
         if new_count == 0 && new_start > 0 {
             new_start -= 1;
         }
-        out.push_str(&format!(
-            "@@ -{old_start},{old_count} +{new_start},{new_count} @@\n"
-        ));
+        out.push_str(&format!("@@ -{old_start},{old_count} +{new_start},{new_count} @@\n"));
         for &op in &ops[hunk.start..hunk.end] {
             match op {
-                DiffOp::Equal(oi, _) => {
+                DiffOp::Equal(oi, ni) => {
                     out.push(' ');
                     out.push_str(old_lines[oi]);
                     out.push('\n');
+                    if oi + 1 == old_lines.len() && ni + 1 == new_lines.len() && !old_has_nl && !new_has_nl {
+                        out.push_str("\\ No newline at end of file\n");
+                    }
                 }
                 DiffOp::Delete(oi, _) => {
                     out.push('-');
                     out.push_str(old_lines[oi]);
                     out.push('\n');
+                    if oi + 1 == old_lines.len() && !old_has_nl {
+                        out.push_str("\\ No newline at end of file\n");
+                    }
                 }
                 DiffOp::Insert(_, ni) => {
                     out.push('+');
                     out.push_str(new_lines[ni]);
                     out.push('\n');
+                    if ni + 1 == new_lines.len() && !new_has_nl {
+                        out.push_str("\\ No newline at end of file\n");
+                    }
                 }
             }
         }
@@ -89,10 +117,7 @@ fn split_lines_no_eol(text: &str) -> Vec<&str> {
     if text.is_empty() {
         return Vec::new();
     }
-    let mut lines: Vec<&str> = text
-        .split('\n')
-        .map(|l| l.strip_suffix('\r').unwrap_or(l))
-        .collect();
+    let mut lines: Vec<&str> = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).collect();
     if text.ends_with('\n') && lines.last().is_some_and(|l| l.is_empty()) {
         lines.pop();
     }
@@ -121,9 +146,7 @@ fn diff_lines(a: &[&str], b: &[&str]) -> Vec<DiffOp> {
     }
 
     let mut suffix = 0usize;
-    while suffix < (min_len - prefix)
-        && a[a.len() - 1 - suffix] == b[b.len() - 1 - suffix]
-    {
+    while suffix < (min_len - prefix) && a[a.len() - 1 - suffix] == b[b.len() - 1 - suffix] {
         suffix += 1;
     }
 
@@ -142,11 +165,8 @@ fn diff_lines(a: &[&str], b: &[&str]) -> Vec<DiffOp> {
         let stride = n + 1;
         for i in (0..m).rev() {
             for j in (0..n).rev() {
-                dp[i * stride + j] = if a_mid[i] == b_mid[j] {
-                    dp[(i + 1) * stride + (j + 1)] + 1
-                } else {
-                    dp[(i + 1) * stride + j].max(dp[i * stride + (j + 1)])
-                };
+                dp[i * stride + j] =
+                    if a_mid[i] == b_mid[j] { dp[(i + 1) * stride + (j + 1)] + 1 } else { dp[(i + 1) * stride + j].max(dp[i * stride + (j + 1)]) };
             }
         }
         let mut i = 0usize;

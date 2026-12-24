@@ -6,17 +6,35 @@
 //! have in common stays as the file has it, a line the search left out stays, and only the difference between search and
 //! replace goes in. Where that difference touches a slip, words decide; where they cannot, the edit is refused.
 
+const MAX_DP_CELLS: usize = 250_000;
+
+#[derive(Clone, Debug)]
+pub struct MergeOutput {
+    pub lines: Vec<String>,
+    pub notes: Vec<String>,
+}
+
 /// `search` and `replace` already in the file's indentation. The lines for the file's block, or why it cannot be said.
 pub fn merge(file: &[&str], search: &[String], replace: &[String], alike: impl Fn(&str, &str) -> f64) -> Result<Vec<String>, String> {
+    merge_with_notes(file, search, replace, alike).map(|o| o.lines)
+}
+
+/// Same as `merge`, also returning notes when a line is removed via a similar (non-exact) match.
+pub fn merge_with_notes(file: &[&str], search: &[String], replace: &[String], alike: impl Fn(&str, &str) -> f64) -> Result<MergeOutput, String> {
+    if file.len().saturating_mul(search.len()) > MAX_DP_CELLS || search.len().saturating_mul(replace.len()) > MAX_DP_CELLS {
+        return exact_only_merge(file, search, replace);
+    }
+
     let at = align(file, search, alike);
     let (s, r) = (search, replace);
     let mut out: Vec<String> = Vec::new();
+    let mut notes: Vec<String> = Vec::new();
     let mut cursor = 0usize; // the file's lines before it are written
     let (mut i, mut j) = (0usize, 0usize);
     let common = lcs(s.len(), r.len(), |a, b| s[a].trim() == r[b].trim());
     for (ki, kj) in common.into_iter().chain([(s.len(), r.len())]) {
         if ki > i || kj > j {
-            change(file, &at, &s[i..ki], i, &r[j..kj], &mut out, &mut cursor, next_line(&at, ki, file.len()))?;
+            change(file, &at, &s[i..ki], i, &r[j..kj], &mut out, &mut notes, &mut cursor, next_line(&at, ki, file.len()))?;
         }
         if ki < s.len() {
             if let Some(f) = at[ki] {
@@ -29,11 +47,44 @@ pub fn merge(file: &[&str], search: &[String], replace: &[String], alike: impl F
         (i, j) = (ki + 1, kj + 1);
     }
     out.extend(file[cursor.min(file.len())..].iter().map(|l| l.to_string()));
-    Ok(out)
+    Ok(MergeOutput { lines: out, notes })
+}
+
+fn exact_only_merge(file: &[&str], search: &[String], replace: &[String]) -> Result<MergeOutput, String> {
+    if search.is_empty() || search.len() > file.len() {
+        return Err("the block is too large to merge safely without an exact match".to_string());
+    }
+    let mut found: Option<usize> = None;
+    for pos in 0..=(file.len() - search.len()) {
+        if (0..search.len()).all(|k| file[pos + k] == search[k].as_str()) {
+            if found.is_some() {
+                return Err("the block is too large to merge safely and matched more than once".to_string());
+            }
+            found = Some(pos);
+        }
+    }
+    let Some(pos) = found else {
+        return Err("the block is too large to merge safely without an exact match".to_string());
+    };
+    let mut out: Vec<String> = Vec::with_capacity(file.len() - search.len() + replace.len());
+    out.extend(file[..pos].iter().map(|l| l.to_string()));
+    out.extend(replace.iter().cloned());
+    out.extend(file[pos + search.len()..].iter().map(|l| l.to_string()));
+    Ok(MergeOutput { lines: out, notes: Vec::new() })
 }
 
 #[allow(clippy::too_many_arguments)]
-fn change(file: &[&str], at: &[Option<usize>], gone: &[String], first: usize, come: &[String], out: &mut Vec<String>, cursor: &mut usize, next: usize) -> Result<(), String> {
+fn change(
+    file: &[&str],
+    at: &[Option<usize>],
+    gone: &[String],
+    first: usize,
+    come: &[String],
+    out: &mut Vec<String>,
+    notes: &mut Vec<String>,
+    cursor: &mut usize,
+    next: usize,
+) -> Result<(), String> {
     let here: Vec<(usize, usize)> = (0..gone.len()).filter_map(|k| at[first + k].map(|f| (k, f))).collect();
     // nobody can change a line that is not there; taking it away is done already
     if let Some(k) = (0..gone.len()).find(|&k| !come.is_empty() && at[first + k].is_none() && !gone[k].trim().is_empty()) {
@@ -73,7 +124,14 @@ fn change(file: &[&str], at: &[Option<usize>], gone: &[String], first: usize, co
                 }
             }
         }
-        _ => out.extend(come.iter().cloned()),
+        Some(_) => {
+            for &(k, f) in &here {
+                if gone[k].trim() != file[f].trim() {
+                    notes.push(format!("removed file line {} matched by similarity to search line {}", cut(file[f]), cut(&gone[k])));
+                }
+            }
+        }
+        None => out.extend(come.iter().cloned()),
     }
     *cursor = to + 1;
     Ok(())
@@ -151,6 +209,9 @@ fn align(file: &[&str], search: &[String], alike: impl Fn(&str, &str) -> f64) ->
 
 /// the longest run of pairs that are the same, in order
 fn lcs(n: usize, m: usize, same: impl Fn(usize, usize) -> bool) -> Vec<(usize, usize)> {
+    if n.saturating_mul(m) > 400_000 {
+        return Vec::new();
+    }
     let mut len = vec![vec![0u32; m + 1]; n + 1];
     for i in (0..n).rev() {
         for j in (0..m).rev() {
@@ -173,7 +234,15 @@ fn lcs(n: usize, m: usize, same: impl Fn(usize, usize) -> bool) -> Vec<(usize, u
 }
 
 fn tokens(s: &str) -> Vec<&str> {
-    let kind = |c: char| if c.is_alphanumeric() || c == '_' { 0 } else if c.is_whitespace() { 1 } else { 2 };
+    let kind = |c: char| {
+        if c.is_alphanumeric() || c == '_' {
+            0
+        } else if c.is_whitespace() {
+            1
+        } else {
+            2
+        }
+    };
     let (mut out, mut from, mut last) = (Vec::new(), 0, 9);
     for (i, c) in s.char_indices() {
         let k = kind(c);

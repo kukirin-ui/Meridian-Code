@@ -27,8 +27,7 @@ pub fn canonical_root(raw: &str) -> Result<PathBuf, String> {
         return Err("missing root path".to_string());
     }
     let expanded = expand_tilde(trimmed);
-    let canon = fs::canonicalize(&expanded)
-        .map_err(|e| format!("cannot resolve root '{}': {e}", trimmed))?;
+    let canon = fs::canonicalize(&expanded).map_err(|e| format!("cannot resolve root '{}': {e}", trimmed))?;
     if !canon.is_dir() {
         return Err(format!("root is not a directory: {}", trimmed));
     }
@@ -38,9 +37,7 @@ pub fn canonical_root(raw: &str) -> Result<PathBuf, String> {
 /// Returns true if any component of the path is `.git` (case-insensitive).
 pub fn has_git_component(path: &Path) -> bool {
     path.components().any(|c| match c {
-        Component::Normal(name) => name
-            .to_str()
-            .is_some_and(|s| s.eq_ignore_ascii_case(".git")),
+        Component::Normal(name) => name.to_str().is_some_and(|s| s.eq_ignore_ascii_case(".git")),
         _ => false,
     })
 }
@@ -58,15 +55,10 @@ pub fn safe_inside(root: &Path, raw: &str, allow_missing: bool) -> Result<PathBu
         return Err(format!("refused: .git paths are not allowed ({trimmed})"));
     }
 
-    let joined = if rel_or_abs.is_absolute() {
-        rel_or_abs
-    } else {
-        root.join(&rel_or_abs)
-    };
+    let joined = if rel_or_abs.is_absolute() { rel_or_abs } else { root.join(&rel_or_abs) };
 
     if joined.exists() || joined.symlink_metadata().is_ok() {
-        let canon = fs::canonicalize(&joined)
-            .map_err(|e| format!("cannot resolve path '{trimmed}': {e}"))?;
+        let canon = fs::canonicalize(&joined).map_err(|e| format!("cannot resolve path '{trimmed}': {e}"))?;
         if !canon.starts_with(root) {
             return Err(format!("refused: path escapes root ({trimmed})"));
         }
@@ -85,17 +77,13 @@ pub fn safe_inside(root: &Path, raw: &str, allow_missing: bool) -> Result<PathBu
     let mut cur = joined.as_path();
     loop {
         if cur.exists() {
-            let canon_ancestor = fs::canonicalize(cur)
-                .map_err(|e| format!("cannot resolve parent for '{trimmed}': {e}"))?;
+            let canon_ancestor = fs::canonicalize(cur).map_err(|e| format!("cannot resolve parent for '{trimmed}': {e}"))?;
             if !canon_ancestor.starts_with(root) {
                 return Err(format!("refused: path escapes root ({trimmed})"));
             }
             let mut out = canon_ancestor;
             for part in missing_parts.into_iter().rev() {
-                if part
-                    .to_str()
-                    .is_some_and(|s| s.eq_ignore_ascii_case(".git"))
-                {
+                if part.to_str().is_some_and(|s| s.eq_ignore_ascii_case(".git")) {
                     return Err(format!("refused: .git paths are not allowed ({trimmed})"));
                 }
                 out.push(part);
@@ -140,8 +128,7 @@ fn safe_inside_normalized(root: &Path, norm: &Path, raw: &str) -> Result<PathBuf
         };
         cur = parent;
     }
-    let canon = fs::canonicalize(cur)
-        .map_err(|e| format!("cannot resolve parent for '{raw}': {e}"))?;
+    let canon = fs::canonicalize(cur).map_err(|e| format!("cannot resolve parent for '{raw}': {e}"))?;
     if !canon.starts_with(root) {
         return Err(format!("refused: path escapes root ({raw})"));
     }
@@ -193,19 +180,12 @@ pub fn read_checked_text(full: &Path, rel: &str) -> Result<(String, Vec<u8>), St
         return Err(format!("path is not a regular file: {rel}"));
     }
     if meta.len() > MAX_FILE_BYTES {
-        return Err(format!(
-            "refused: '{rel}' is {} bytes, over the 4 MB limit",
-            meta.len()
-        ));
+        return Err(format!("refused: '{rel}' is {} bytes, over the 4 MB limit", meta.len()));
     }
     let bytes = fs::read(full).map_err(|e| format!("cannot read '{rel}': {e}"))?;
     if bytes.len() as u64 > MAX_FILE_BYTES {
-        return Err(format!(
-            "refused: '{rel}' is {} bytes, over the 4 MB limit",
-            bytes.len()
-        ));
+        return Err(format!("refused: '{rel}' is {} bytes, over the 4 MB limit", bytes.len()));
     }
-    let text = String::from_utf8(bytes.clone())
-        .map_err(|_| format!("refused: '{rel}' is not valid UTF-8 text"))?;
+    let text = String::from_utf8(bytes.clone()).map_err(|_| format!("refused: '{rel}' is not valid UTF-8 text"))?;
     Ok((text, bytes))
 }
