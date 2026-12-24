@@ -6,7 +6,7 @@ const path = require("path"), fs = require("fs"), os = require("os"), vm = requi
 const www = JSON.parse(fs.readFileSync(path.join(K.root, "front/parallel/web/assets.json"), "utf8")).www, html = fs.readFileSync(path.join(K.root, www["engine.html"]), "utf8");
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "engine-page-")); let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x).slice(0, 900) : "")); if (!c) fails++; };
-const store = new Map(), rows = {}, jobs = [], asked = [], said = []; let seq = 0, may = "1", yes = true, script = () => "";
+const store = new Map(), rows = {}, jobs = [], sent = [], asked = [], said = []; let seq = 0, may = "1", yes = true, script = () => "";
 const el = () => ({ style: {}, dataset: {}, classList: { add() { }, remove() { }, toggle() { } }, setAttribute() { }, appendChild() { }, addEventListener() { }, querySelector: () => null, querySelectorAll: () => [] });
 const w = { console, URL, TextEncoder, TextDecoder, AbortController, crypto: globalThis.crypto, btoa, atob, performance, queueMicrotask, clearTimeout, setTimeout: (f, ms) => setTimeout(f, ms > 2000 ? ms : (ms || 0) / 12),   /* the page's beat, faster; a time limit stays what it is: a phone needs it */
   localStorage: { getItem: (k) => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) }, navigator: { userAgent: "test", language: "en" }, location: { href: "https://appassets.androidplatform.net/www/engine.html", search: "", hash: "" },
@@ -19,7 +19,7 @@ w.MeridianData = { available: () => "1", get: (n, k) => (rows[n] || {})[k] || ""
   pub: (p, j) => { put("port." + p, "v", JSON.parse(j), "parallel"); return JSON.stringify({ ok: true, seq }); }, send: (p, j) => { put("port." + p, "k" + (++seq), JSON.parse(j), "parallel"); return JSON.stringify({ ok: true, seq }); }, log: () => "{\"ok\":true}",
   take: (p, k) => { if (k) delete (rows["port." + p] || {})[k]; else delete rows["port." + p]; return "{\"ok\":true}"; }, lib: () => "{\"ok\":false,\"why\":\"test\"}", mind: () => "{\"ok\":false,\"why\":\"test\"}", call: () => "", mirrorIndex: () => "", mirrorSection: () => "", lang: () => "" };
 w.MeridianWork = { available: () => "1", app: () => "parallel", lease: () => "ok", cancel: () => "ok", start: (kind, id, json) => {
-  const r = JSON.parse(json), done = (d) => put("port.tlm.work.parallel", id, d, "core"); jobs.push(kind);
+  const r = JSON.parse(json), done = (d) => put("port.tlm.work.parallel", id, d, "core"); jobs.push(kind); sent.push(String(json));
   if (kind === "termux") { put("port.tlm.work.parallel", id, { state: "running" }, "core"); const c = cp.spawn("bash", ["-c", r.script], { env: Object.assign({}, process.env, { HOME }) }); let o = "", e = ""; c.stdout.on("data", (x) => { o += x; }); c.stderr.on("data", (x) => { e += x; }); c.on("close", (code) => done({ state: "done", text: o, err: e, code, ms: 1 })); }   /* as Core's TermuxDone: the output, the error and the code apart */
   else if (r.job) { const t = JSON.parse(r.body || "{}").messages.map((m) => m.content).join("\n"); said.push(r.job); setTimeout(() => done({ state: "done", code: 200, text: JSON.stringify({ choices: [{ message: { content: script(r.job, t) } }] }), route: { port: 8080, job: r.job } }), 0); }
   else setTimeout(() => done({ state: "error", err: "no " + kind + " here", code: 0 }), 0);
@@ -52,8 +52,9 @@ const ask = async (engine, name, input, seconds, from) => { const id = "a" + (++
   r = await T("draw_diagram", { title: "Work", mermaid: "flowchart TD\n A[Read the file] --> B[Fix it]\n B --> C[Check it]" }); ok(r && r.output && r.output.ok && /Fix it/.test(r.output.text) && Buffer.from(r.output.png, "base64").slice(1, 4).toString() === "PNG", "a diagram is drawn from its text without a model, and the picture comes with it", r);
   r = await T("make_picture", { description: "a blue disc" }); ok(r && r.output && /not made: .{10,}/i.test(r.output.text), "a picture that no model answered for says so", r);
   for (const [t, a] of [["phone_status", { what: "memory" }], ["system_health", {}]]) { r = await T(t, a); ok(r && r.state === "done" && /Meridian Core/.test(r.output.text), t + " without Core's readings says what is missing", r); }
-  const before = jobs.length; r = await T("run_command", { command: "echo hi" }); ok(r && r.state !== "done" && /has not allowed/.test(r.why) && jobs.length === before, "without the owner's Allow nothing runs", r);
-  r = await T("run_command", { command: "echo hi; exit 3" }, true); ok(r && r.output.ok === false && /hi[\s\S]*exit 3/.test(r.output.text), "with it the command runs, and its exit code comes back", r);
+  r = await T("run_command", { command: "echo not-allowed-7" }); await new Promise((x) => setTimeout(x, 300)); ok(r && r.state !== "done" && /has not allowed/.test(r.why) && !sent.some((x) => x.includes("not-allowed-7")),   /* this command, not a count: a reading before it may still ask Termux something of its own */
+     "without the owner's Allow nothing runs", r);
+  r = await T("run_command", { command: "echo hi; exit 3" }, true); ok(sent.some((x) => x.includes("echo hi; exit 3")) && r && r.output.ok === false && /hi[\s\S]*exit 3/.test(r.output.text), "with it the command runs, and its exit code comes back", r);
   r = await T("run_command", { nothing: 1 }, true); ok(r && r.output.ok === false && /Not run/.test(r.output.text), "a call without what the tool needs is refused with the reason", r);
   const OUT = HOME + "/outside.py"; fs.writeFileSync(OUT, "print(1)\n"); r = await T("write_file", { path: "~/outside.py", content: "print(2)\n" }, true);
   ok(r && r.output.ok && fs.readFileSync(OUT, "utf8") === "print(2)\n", "a file is written through the family's checked way", r);
