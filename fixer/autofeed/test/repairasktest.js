@@ -35,6 +35,13 @@ const BUG = "import sys\n\ndef total(xs):\n    s = 0\n    for x in xs:\n        
   r = await ask("diagnose", { cmd: "cmake ..", error: { text: "bash: cmake: command not found", exit: 127 } }); ok(r.output.family !== "unknown" && r.output.causes.length && r.output.fixes.some((f) => f.cmd) && r.output.causes.every((c) => !c.confirmed), "a command's error: its family, its causes, the steps to take; nothing is called confirmed without a check", r.output);
   r = await ask("diagnose", { files: [{ path: "main.py", text: "print(1)\n" }] }); ok(r.verdict === "passes", "a program that runs has no failure to explain", r);
   r = await ask("diagnose", {}); ok(r.state === "failed" && /Give the error text/.test(r.why), "nothing given: said", r);
+  /* the audit of 24.12.: a bash case's own command went into Termux as it was, past the Sandbox */
+  const job = MeridianSandbox.job, sent = []; MeridianSandbox.job = (cmd, ms, x) => { sent.push(cmd); return Promise.resolve({ out: "+3: echo 1", code: 0 }); };
+  const SH = "#!/bin/bash\nx=1\necho $x\nexit 3\n", E3 = { text: "exit 3", exit: 3 };
+  for (const cmd of ["bash main.sh; touch pwned", "bash main.sh $(touch pwned)", "bash -c 'touch pwned'", "bash main.sh | touch pwned", "bash other.sh"]) { sent.length = 0; await ask("diagnose", { lang: "bash", files: [{ path: "main.sh", text: SH }], run: { cmd }, error: E3, deep: true }); ok(!sent.some((x) => /bash -x/.test(x)), "no trace is made of: " + cmd, sent.map((x) => x.slice(-160))); }
+  sent.length = 0; r = await ask("diagnose", { lang: "bash", files: [{ path: "main.sh", text: SH }], run: { cmd: "bash ./main.sh a-1 b=2" }, error: E3, deep: true });
+  ok(sent.some((x) => /bash -x -- 'main\.sh' a-1 b=2 2>&1/.test(x)), "a plain bash case still gets its trace", [r.why, sent.map((x) => x.slice(-160))]);
+  MeridianSandbox.job = job;
   /* Self-Test's own question (update/setup): repaired by a template, and nothing is learned from it */
   require(K.web("meridian-selftest.js")); const q = MeridianSelfTest.probes["repair.fix"], had = kept.length;
   r = await ask("fix", q[0]); ok(q[1](r) === "" && r.output.by === "template" && kept.length === had, "Self-Test's question is answered and leaves nothing in the library", [r, kept.slice(had)]);

@@ -320,9 +320,9 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   function safeCasePath(p) {
     if (typeof p !== "string" || !p) return false;
     if (p.charAt(0) === "/" || p.charAt(0) === "~") return false;
-    if (/["'`$\n\r\0\\]/.test(p) || /\.\./.test(p)) return false;
+    if (/["'`$\n\r\0\\]/.test(p) ) return false;
     var parts = p.split("/");
-    for (var i = 0; i < parts.length; i++) if (!parts[i] || parts[i] === "." || parts[i] === "..") return false;
+    for (var i = 0; i < parts.length; i++) if (!parts[i] || parts[i].charAt(0) === "-" || parts[i] === "." || parts[i] === "..") return false;
     return true;
   }
   function coderFix(r, n, c) {
@@ -425,8 +425,11 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var put = all.map(function (f) { return 'mkdir -p "$(dirname "' + f.path + '")" && printf %s \'' + b64(f.text) + '\' | base64 -d > "' + f.path + '"'; }).join("\n");
     var head = 'DBGD="' + dir + '"; trap \'rm -rf "$DBGD"\' EXIT; mkdir -p "$DBGD" && cd "$DBGD" || exit 3\n' + put + "\n";
     if (c.lang === "bash") {
-      var m = String((c.run && c.run.cmd) || "").match(/^(?:ba)?sh\s+(\S+)(.*)$/); if (!m) return Promise.resolve("");
-      return shell(head + "PS4='+${LINENO}: ' timeout 30 bash -x " + m[1] + m[2] + " 2>&1 >/dev/null | tail -n 60", 60).then(function (r) {
+      /* only "bash FILE plain words": the case's command runs in the Sandbox; here only its trace is read, and nothing else may ride along */
+      var m = String((c.run && c.run.cmd) || "").match(/^\s*(?:ba)?sh\s+(\S+)((?:[ \t]+[\w@%+=:,.\/-]+)*)\s*$/);
+      var script = m ? m[1].replace(/^\.\//, "") : "";
+      if (!safeCasePath(script) || !all.some(function (f) { return f.path === script; })) return Promise.resolve("");
+      return shell(head + "PS4='+${LINENO}: ' timeout 30 bash -x -- '" + script + "'" + m[2] + " 2>&1 >/dev/null | tail -n 60", 60).then(function (r) {
         var t = String(r.out || "").split("\n").filter(function (l) { return /^\++(\d+: | )/.test(l); }).slice(-40);
         return t.length ? "bash -x, each command with its real values (the last " + t.length + "):\n" + t.join("\n") : "";
       }, function () { return ""; });
@@ -728,7 +731,10 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
          with the debugger's view; a case nobody fixes ends with it instead of a bare "Not fixed" */
       var rs = t.off ? null : reasonFor(mc, t, errText), rt = reasonText(rs);
       if (rs) { pre += rs.off ? " · Reasoner off" : " · Reasoner " + rs.status; emit("try", { id: c.id, stage: "reasoner", note: rt || "The Reasoner had nothing to add" }); }
-      var learnRs = function (v) { if (!c.benchmark && rs && !rs.off && rs.top && rs.top.length && v && !v.error && !v.skipped) W.MeridianMind.reasonLearn({ family: familyOf(mc), strategy: rs.top[0].strategy, ok: !!v.pass, evidence: "sandbox" }); };
+      var learnRs = function (v) { if (!c.benchmark && rs && !rs.off && rs.top && rs.top.length && v && !v.error && !v.skipped) {
+        /* what is learned from a verdict never takes the verdict away */
+        try { if (W.MeridianMind && typeof W.MeridianMind.reasonLearn === "function") Promise.resolve(W.MeridianMind.reasonLearn({ family: familyOf(mc), strategy: rs.top[0].strategy, ok: !!v.pass, evidence: "sandbox" })).then(null, function () { }); } catch (e) { }
+      } };
       var R = seats();
       if (!R.fixer && !R.helper && !R.judge) {
         var finding = view || (noBuild(mc) ? errText.split("\n").filter(function (l) { return l.trim(); }).slice(-3).join("\n") : "");

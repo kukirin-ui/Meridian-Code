@@ -730,6 +730,8 @@
                 .then(function (fx) { if (fx.files.length) files = merge(files, fx.files); return check(); });
             }
             if (build) { end(s2, "FAIL", "The tests or the stub still do not build after " + repairs + " repairs.", errText(r)); return quit("The tests could not be made to run."); }
+            /* an error the stub gave back is a check of a kind (None has no .items()); a name or a module the test itself lacks is a test that never checks */
+            if (tf && /\b(NameError|UnboundLocalError|ImportError|ModuleNotFoundError|SyntaxError|IndentationError|TabError|ReferenceError)\b|is not defined/.test(tf.why + " " + errText(r))) { end(s2, "FAIL", "The tests still stop before their first check after " + repairs + " repairs: " + tf.why + ".", errText(r)); return quit("The tests could not be made to run."); }
             locked = files.filter(function (f) { return c.isTest.test(f.path); });
             var n = locked.reduce(function (k, f) { return k + CE.checks(f.text); }, 0);
             end(s2, "PASS", "About " + n + " checks; they run and fail on the stub (exit " + r.exit + "), so they check something. Locked." + (tf ? " They stop with an error on the stub rather than at a check." : ""), errText(r));
@@ -1037,7 +1039,7 @@
       report.model = noModel ? "none (no model reachable)" : report.model;
       return contract(prompt, lang, null).then(function (kn) {
         knE = kn; ctx.kn = kn.text; report.contracts.push({ part: "", cards: kn.used });
-        return engineRun(ctx, lines <= oneGo ? null : function (spec) { return parts(prompt + (spec ? "\n\nSpecification:\n" + spec : ""), true); });
+        return engineRun(ctx, lines <= oneGo || noModel ? null : function (spec) { return parts(prompt + (spec ? "\n\nSpecification:\n" + spec : ""), true); });
       }).then(function (res) {
         proven = proven.concat(res.proven || []); proven.forEach(function (p) { p.cards = p.cards || knE.used; });
         var files = res.files || [], cards = res.ok ? cardsOf(lang, proven, files) : [];
@@ -1110,9 +1112,15 @@
           if (!a.ok) return fin(false, files, "Part " + plan[k].path + ": " + a.err);
           var got = filesOf(a.text), validation = got.length ? "" : "No valid files were returned.";
           if (validation) return fin(false, files, "Part " + plan[k].path + ": " + validation + " " + preview(a.text));
+          /* a part brings its own file, its tests and new helpers; a file an earlier part has already proved stays as it is */
+          var had = files.map(function (f) { return f.path; }), isT = L[lang].isTest;
+          got = got.filter(function (f) { return isT.test(f.path) || f.path === plan[k].path || had.indexOf(f.path) < 0; });
+          gotPaths = got.map(function (f) { return f.path; });
           var combined = merge(files, got), combinedValidation = validateFiles(combined, lang, k < plan.length - 1);
           if (combinedValidation) return fin(false, files, "Part " + plan[k].path + ": " + combinedValidation);
-          return prove(lang, combined, via, prompt, plan[k].path, emit, st, files.map(function (f) { return f.path; }).filter(function (p) { return L[lang].isTest.test(p); })).then(function (r) {
+          return prove(lang, combined, via, prompt, plan[k].path, emit, st,
+            /* held: the tests earlier parts proved and this part did not write anew (most languages have one test file, so it does) */
+            had.filter(function (p) { return isT.test(p) && gotPaths.indexOf(p) < 0; })).then(function (r) {
             lockInfo(plan[k].path, r); report.parts[k].testsLockedAt = r.tests.lockedAt; r.proven.forEach(function (p) { p.cards = kn.used; }); tellCards(lang, kn.used, r);
             report.attempts = report.attempts.concat(r.attempts); proven = proven.concat(r.proven); report.parts[k].ok = r.ok;
             files = r.files;
@@ -1162,7 +1170,7 @@
       try { var lg = (r && r.report && r.report.lang) || (o && o.lang) || "", fl = r && r.report && r.report.failures || [];
         if (lg) MeridianEngines.ask("models", "outcome", { slot: codeSlotOf(lg), pass: !!(r && r.ok), by: "parallel code", why: fl.length ? String(fl[fl.length - 1]) : "" }, { from: "code" }); } catch (x) { }
       return r;
-    }, function (e) { writeActive = false; if (st) st.end(false, String(e && e.message || e)); throw e; });
+    }, function (e) { writeActive = false; liveFn = null; if (st) st.end(false, String(e && e.message || e)); throw e; });
   }
   function cancel() { stopped = true; MeridianEngines.stop(runId); Object.keys(live).forEach(function (id) { try { if (live[id] === "cloud") MeridianPage.need("parallel.cloud").cancel(id); else MeridianWork.cancel(id); } catch (e) { } }); }
 
@@ -1181,7 +1189,13 @@
      no card. mode is prove's mode (cmd, rounds, goal). */
   function runCode(lang, files, prompt, mode) {
     if (!L[lang] || !files || !files.length) return Promise.resolve({ ok: false, why: "nothing to run", files: [], attempts: 0, saved: "", by: "" });
-    return prove(lang, files, "local", String(prompt || ""), String(files[0].path || "main"), function () {}, { cands: 1 }, [], mode || null).then(function (r) {
+    /* a run of its own: it does not begin beside another one, and an earlier Stop is not its Stop */
+    if (writeActive) return Promise.resolve({ ok: false, why: "Another program is being written or run now. Wait for it to end, or stop it first.", files: [], attempts: 0, saved: "", by: "" });
+    writeActive = true; stopped = false; runId = "code-" + Date.now().toString(36);
+    var free = function () { writeActive = false; };
+    var ran = Promise.resolve().then(function () { return prove(lang, files, "local", String(prompt || ""), String(files[0].path || "main"), function () {}, { cands: 1 }, [], mode || null); });
+    ran.then(free, free);
+    return ran.then(function (r) {
       r = r || {};
       var last = (r.attempts || []).slice(-1)[0] || {};
       var why = r.ok ? "" : String(r.note || last.err || last.out || "it failed").replace(/\s+/g, " ").trim().slice(0, 400);
@@ -1207,7 +1221,8 @@
     if (i.lang && !L[i.lang]) throw new Error("Code on request does not write " + String(i.lang).slice(0, 20) + ". It writes " + Object.keys(L).join(", "));
     if (i.whole === true && !F) throw new Error("The Forge is not in this app");
     if (writeActive || F && F.running()) throw new Error("Another program is being written now. Wait for it to end, or stop it first");
-    if (ctx.signal) ctx.signal.addEventListener("abort", function () { if (F) F.stop(); else cancel(); });
+    if (ctx.signal && ctx.signal.aborted) throw new Error("Stopped before it began");
+    if (ctx.signal) ctx.signal.addEventListener("abort", function () { if (F) F.stop(); else cancel(); }, { once: true });
     if (F) return F.run({ prompt: prompt, lang: i.lang || "", size: Number(i.lines) || 0, via: i.via || "" }).then(function (r) {
       if (!r.product && !r.build) throw new Error(r.why || "The Forge did not start");
       return { verdict: r.ok ? "pass" : "fail", files: r.product ? r.product.files : [], note: r.why, report: Object.assign({}, r, { product: undefined }), evidence: r.build ? r.build.rounds + " Sandbox runs" : "", used: r.knowledge ? r.knowledge.used.map(function (x) { return x.id; }) : [] };
