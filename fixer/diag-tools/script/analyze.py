@@ -224,9 +224,19 @@ def run_cmd(cmd, cwd, timeout, env, stdin_data=None):
         res["rc"] = proc.returncode
     except subprocess.TimeoutExpired:
         kill_tree(proc)
-        out, err = proc.communicate()
+        try:
+            out, err = proc.communicate(timeout=5)
+        except subprocess.TimeoutExpired as exc:
+            # A child that left the group still holds the pipes: take what came, do not wait for it.
+            out, err = exc.stdout or b"", exc.stderr or b""
+            for pipe in (proc.stdin, proc.stdout, proc.stderr):
+                try:
+                    if pipe:
+                        pipe.close()
+                except OSError:
+                    pass
         res["status"] = "timeout"
-        res["rc"] = proc.returncode
+        res["rc"] = proc.poll()
     res["out"] = out.decode("utf-8", "replace")
     res["err"] = err.decode("utf-8", "replace")
     return res
@@ -395,7 +405,7 @@ class Project:
             return None
         if not first.startswith(b"#!"):
             return None
-        if re.search(rb"\b(ba|da|k|z)?sh\b", first):
+        if re.search(rb"\b(ba|da|k)?sh\b", first):
             return "shell"
         if b"python" in first:
             return "python"
@@ -503,9 +513,14 @@ class Context:
     def finish_tool(self, tool_id, source, lang, covers, diags, status,
                     files, started, note=""):
         """Add diagnostics, a probe per covered component that stayed clean,
-        and the bookkeeping record."""
+        and the bookkeeping record. Only "ok" gives probes: "partial" (some
+        files were not looked at) and "error" (the tool failed) say nothing
+        about the files that gave no message."""
         for d in diags:
             self.add(d)
+        if status == "ok" and self.project.truncated:
+            status = "partial"
+            note = (note + "; " if note else "") + "the project has more files than are read"
         if status == "ok":
             hit = {d["component"] for d in diags}
             for comp in covers:
@@ -638,11 +653,13 @@ def run_c_family(ctx):
                 d, fatal = parse_gcc_style(text, proj, lang, source)
                 if fatal:
                     aborted = True
-                if not d and r["rc"] not in (0, None):
-                    if not ctx.report_toolchain(source, text, lang):
-                        d = [make_obs(source, "code.%s.syntax" % lang, "error",
-                                      "compiler failed: " + clip(text, 200),
-                                      proj.rel(f), evidence=text)]
+                if r["rc"] not in (0, None) and not any(x["severity"] == "error" for x in d):
+                    if ctx.report_toolchain(source, text, lang):
+                        aborted = True
+                    else:
+                        d.append(make_obs(source, "code.%s.syntax" % lang, "error",
+                                          "compiler failed: " + clip(text, 200),
+                                          proj.rel(f), evidence=text))
                 diags += d
             note = "fatal error stopped at least one file early" if aborted else ""
             if skip_note:
@@ -664,7 +681,7 @@ def run_c_family(ctx):
         started = time.time()
         deadline = started + ctx.timeout
         outdir = tempfile.mkdtemp(prefix="analyze-", dir=ctx.tmpdir)
-        diags, status, done = [], "ok", 0
+        diags, status, done, unread = [], "ok", 0, 0
         for idx, f in enumerate(analysis_files):
             if time.time() > deadline:
                 status = "timeout"
@@ -679,11 +696,19 @@ def run_c_family(ctx):
             done += 1
             d, fatal = parse_gcc_style(r["err"], proj, lang, source, "lint")
             # Compile errors are already reported by the syntax pass; keep
-            # only analyser findings (warnings with a checker code).
+            # only analyser findings (warnings with a checker code). A file
+            # that does not compile was not analysed: not a clean one.
+            if r["rc"] not in (0, None) or fatal or any(x["severity"] == "error" for x in d):
+                unread += 1
             diags += [x for x in d if x["severity"] == "warning" and x["code"]
                       and not x["code"].startswith("-W")]
+        if unread:
+            skip_note = (skip_note + "; " if skip_note else "") + \
+                "%d file(s) do not compile, so they were not analysed" % unread
+            if status == "ok":
+                status = "partial"
         ctx.finish_tool("clang-analyze", source, lang, ["memory"], diags,
-                        status, done, started, skip_note)
+                        status, done - unread, started, skip_note)
 
 
 # ---------------------------------------------------------------------------
@@ -720,8 +745,12 @@ for path in req["files"]:
     except Exception:
         continue
     guarded = set()
+    CATCH = {"ImportError", "ModuleNotFoundError", "Exception", "BaseException"}
+    def catches(h):
+        kinds = h.type.elts if isinstance(h.type, ast.Tuple) else [h.type]
+        return any(k is None or getattr(k, "id", getattr(k, "attr", "")) in CATCH for k in kinds)
     for node in ast.walk(tree):
-        if isinstance(node, ast.Try):
+        if isinstance(node, ast.Try) and any(catches(h) for h in node.handlers):
             for sub in node.body:
                 for n in ast.walk(sub):
                     guarded.add(id(n))
@@ -789,6 +818,13 @@ def run_python(ctx):
                 except ValueError:
                     status = "error"
             syn, imp = [], []
+            if status == "ok" and r["rc"] not in (0, None):
+                status = "error"
+            unread = [proj.rel(i["file"]) for i in results if i["kind"] == "read"]
+            if unread and status == "ok":
+                status = "partial"
+            unread_note = "%d file(s) could not be read: %s" % (len(unread), ", ".join(map(str, unread[:3]))) if unread else ""
+            broken = any(i["kind"] == "syntax" for i in results)
             for item in results:
                 rel = proj.rel(item["file"])
                 if item["kind"] == "syntax":
@@ -811,10 +847,12 @@ def run_python(ctx):
                                                               item["module"])))
             if do_compile:
                 ctx.finish_tool("py-compile", "compiler:python3", "python",
-                                ["syntax"], syn, status, len(files), started)
+                                ["syntax"], syn, status, len(files) - len(unread), started, unread_note)
             if do_imports:
                 ctx.finish_tool("py-imports", "import-check:python3", "python",
-                                ["import"], imp, status, len(files), started,
+                                ["import"], imp, "partial" if broken and status == "ok" else status,
+                                len(files) - len(unread), started,
+                                (unread_note + "; " if unread_note else "") +
                                 "files with syntax errors are not import-checked")
 
     if ctx.wanted("ruff"):
@@ -827,6 +865,8 @@ def run_python(ctx):
                          "--output-format=json", "--exit-zero"] + files,
                         proj.folder, ctx.timeout, ctx.env)
             diags, status = [], r["status"]
+            if status == "ok" and r["rc"] not in (0, 1):
+                status = "error"
             if status == "ok":
                 try:
                     items = json.loads(r["out"] or "[]")
@@ -897,6 +937,10 @@ def extract_js_imports(src):
     tokens = []
     i, line, prev = 0, 1, None
     n = len(src)
+    parens = []     # for every open "(": does a statement head (if, while ...) own it
+    # after these words a "/" starts a regular expression, not a division
+    before_value = {"return", "typeof", "case", "in", "of", "delete", "void", "throw", "new",
+                    "instanceof", "do", "else", "yield", "await"}
 
     def add(kind, value, ln):
         nonlocal prev
@@ -918,7 +962,7 @@ def extract_js_imports(src):
                 if src[i + 1] == "\n": line += 1
                 i += 2
                 continue
-            if c == "\n": line += 1
+            if c == "\n": break   # not closed on its line: broken source, go on after it
             raw.append(c); i += 1
         value = "".join(raw)
         # Module paths rarely use escapes; decode common JS string escapes safely.
@@ -927,17 +971,19 @@ def extract_js_imports(src):
                     .replace("\\r", "\r").replace("\\t", "\t"))
         return value
 
-    def skip_template():
+    def skip_template(depth):
+        """`text ${ code } text`: the code between is lexed like any other."""
         nonlocal i, line
         i += 1
-        depth = 0
         while i < n:
             c = src[i]
             if c == "\\" and i + 1 < n:
                 if src[i + 1] == "\n": line += 1
                 i += 2; continue
-            if c == "`" and depth == 0:
+            if c == "`":
                 i += 1; return
+            if c == "$" and i + 1 < n and src[i + 1] == "{" and depth < 50:
+                i += 2; add("punct", "{", line); lex(depth + 1); continue
             if c == "\n": line += 1
             i += 1
 
@@ -958,39 +1004,56 @@ def extract_js_imports(src):
             if c == "\n": line += 1
             i += 1
 
-    while i < n:
-        c = src[i]
-        if c in " \t\r\f": i += 1; continue
-        if c == "\n": line += 1; i += 1; continue
-        if c == "/" and i + 1 < n and src[i + 1] == "/":
-            i += 2
-            while i < n and src[i] != "\n": i += 1
-            continue
-        if c == "/" and i + 1 < n and src[i + 1] == "*":
-            i += 2
-            while i < n:
-                if src[i] == "*" and i + 1 < n and src[i + 1] == "/": i += 2; break
-                if src[i] == "\n": line += 1
-                i += 1
-            continue
-        if c in ("'", '"'):
-            ln = line; value = skip_string(c); add("string", value, ln); continue
-        if c == "`": skip_template(); continue
-        if c == "/":
-            prev_can_end = prev and (prev[0] in ("identifier", "string", "number") or prev[1] in ("]", ")", "}", "++", "--"))
-            if not prev_can_end: skip_regex(); continue
-        if c.isalpha() or c in "_$":
-            ln = line; start = i; i += 1
-            while i < n and (src[i].isalnum() or src[i] in "_$"): i += 1
-            add("identifier", src[start:i], ln); continue
-        if c.isdigit():
-            ln = line; start = i; i += 1
-            while i < n and (src[i].isalnum() or src[i] in "._"): i += 1
-            add("number", src[start:i], ln); continue
-        # Multi-character punctuators matter only for regex/division context.
-        ln = line
-        punct = next((x for x in ("=>", "?.", "&&", "||", "??", "++", "--", "...", "==", "===", "!=", "!==") if src.startswith(x, i)), c)
-        i += len(punct); add("punct", punct, ln)
+    def lex(depth):
+        nonlocal i, line, prev
+        braces = 0
+        while i < n:
+            c = src[i]
+            if c in " \t\r\f": i += 1; continue
+            if c == "\n": line += 1; i += 1; continue
+            if c == "/" and i + 1 < n and src[i + 1] == "/":
+                i += 2
+                while i < n and src[i] != "\n": i += 1
+                continue
+            if c == "/" and i + 1 < n and src[i + 1] == "*":
+                i += 2
+                while i < n:
+                    if src[i] == "*" and i + 1 < n and src[i + 1] == "/": i += 2; break
+                    if src[i] == "\n": line += 1
+                    i += 1
+                continue
+            if c in ("'", '"'):
+                ln = line; value = skip_string(c); add("string", value, ln); continue
+            if c == "`": ln = line; skip_template(depth); add("template", "", ln); continue
+            if c == "/":
+                word = prev and prev[0] == "identifier" and prev[1] in before_value and \
+                    not (len(tokens) > 1 and tokens[-2][1] in (".", "?."))
+                prev_can_end = prev and not word and (prev[0] in ("identifier", "string", "number", "template") or
+                                                      prev[1] in ("]", ")", "}", "++", "--"))
+                if not prev_can_end: skip_regex(); continue
+            if c.isalpha() or c in "_$":
+                ln = line; start = i; i += 1
+                while i < n and (src[i].isalnum() or src[i] in "_$"): i += 1
+                add("identifier", src[start:i], ln); continue
+            if c.isdigit():
+                ln = line; start = i; i += 1
+                while i < n and (src[i].isalnum() or src[i] in "._"): i += 1
+                add("number", src[start:i], ln); continue
+            # Multi-character punctuators matter only for regex/division context.
+            ln = line
+            punct = next((x for x in ("=>", "?.", "&&", "||", "??", "++", "--", "...", "===", "!==", "==", "!=") if src.startswith(x, i)), c)
+            i += len(punct)
+            if punct == "(":
+                parens.append(bool(prev) and prev[0] == "identifier" and prev[1] in ("if", "while", "for", "with"))
+            elif punct == ")" and parens and parens.pop():
+                add("punct", ")", ln); prev = ("punct", "", ln); continue   # if (x) /re/.test(y)
+            elif punct == "{": braces += 1
+            elif punct == "}":
+                if depth and braces == 0: add("punct", "}", ln); return
+                braces -= 1
+            add("punct", punct, ln)
+
+    lex(0)
 
     found = []
     seen = set()
@@ -1100,12 +1163,15 @@ def run_js(ctx):
             continue
         started = time.time()
         builtins = node_builtins(ctx)
-        diags = []
+        diags, unread = [], 0
         for f in files:
             try:
+                if os.path.getsize(f) > MAX_FILE_BYTES:
+                    unread += 1   # read up to the limit, never called clean
                 with open(f, encoding="utf-8", errors="replace") as fh:
                     src = fh.read(MAX_FILE_BYTES)
             except OSError:
+                unread += 1
                 continue
             for spec, line in extract_js_imports(src):
                 bare = spec[5:] if spec.startswith("node:") else spec
@@ -1124,7 +1190,8 @@ def run_js(ctx):
                     rel, line, None, "MODULE_NOT_FOUND",
                     "%s:%d: module %s" % (rel, line, spec)))
         ctx.finish_tool("js-imports", "resolver:node-imports", lang, ["import"],
-                        diags, "ok", len(files), started)
+                        diags, "partial" if unread else "ok", len(files) - unread, started,
+                        "%d file(s) could not be read whole" % unread if unread else "")
 
     if ts_files and ctx.wanted("tsc"):
         tsc = ctx.which("tsc")
@@ -1150,10 +1217,14 @@ def run_js(ctx):
                 diags.append(make_obs("compiler:tsc", "code.ts.%s" % comp,
                                       m.group(4), msg, proj.rel(m.group(1)),
                                       m.group(2), m.group(3), code, line))
-            ctx.report_toolchain("compiler:tsc", r["err"], "ts")
+            status, note = r["status"], ""
+            if status == "ok" and (ctx.report_toolchain("compiler:tsc", r["err"], "ts") or
+                                   r["rc"] not in (0, None) and not any(d["severity"] == "error" for d in diags)):
+                # a wrong option, no memory, no input: a failure without one placed error is not a clean project
+                status, note = "error", "tsc failed (exit %s): %s" % (r["rc"], clip((r["out"] + r["err"]).strip(), 200))
             ctx.finish_tool("tsc", "compiler:tsc", "ts",
-                            ["syntax", "type", "import"], diags, r["status"],
-                            len(ts_files), started)
+                            ["syntax", "type", "import"], diags, status,
+                            len(ts_files), started, note)
 
     if (js_files or ts_files) and ctx.wanted("eslint"):
         eslint = ctx.which("eslint")
@@ -1187,6 +1258,9 @@ def run_js(ctx):
                     "--rule", "valid-typeof:error"]
         r = run_cmd(cmd + targets, proj.folder, ctx.timeout, ctx.env)
         diags, status = [], r["status"]
+        if status == "ok" and (r["rc"] not in (0, 1) or not r["out"].strip()):
+            status = "error"
+        checked = set()
         if status == "ok":
             try:
                 reports = json.loads(r["out"] or "[]")
@@ -1195,6 +1269,9 @@ def run_js(ctx):
             for rep in reports:
                 rel = proj.rel(rep.get("filePath"))
                 lang = lang_of_path(rep.get("filePath", "")) or "js"
+                if any(str(m.get("message", "")).startswith("File ignored") for m in rep.get("messages", [])):
+                    continue   # the project's own ignore list, not an error in the file
+                checked.add(os.path.realpath(rep.get("filePath") or ""))
                 for msg in rep.get("messages", []):
                     code = msg.get("ruleId")
                     fatal = msg.get("fatal") or code is None
@@ -1207,9 +1284,12 @@ def run_js(ctx):
                                           "%s:%s: %s" % (rel, msg.get("line"),
                                                          msg.get("message", ""))))
         note = "" if status == "ok" else clip(r["err"] or r["out"], 200)
-        ctx.finish_tool("eslint", "lint:eslint", "js", ["lint"],
+        js_done = [f for f in js_files if os.path.realpath(f) in checked]
+        if status == "ok" and len(js_done) < len(js_files):
+            status, note = "partial", "%d of %d js file(s) were checked" % (len(js_done), len(js_files))
+        ctx.finish_tool("eslint", "lint:eslint", "js", ["lint"] if js_done else [],
                         [d for d in diags if d["component"].startswith("code.js")],
-                        status, len(targets), started, note)
+                        status, len(checked) if status in ("ok", "partial") else len(targets), started, note)
         if has_cfg and ts_files:
             for d in diags:
                 if d["component"].startswith("code.ts"):
@@ -1276,7 +1356,9 @@ def run_shell(ctx):
         r = run_cmd([sc, "-f", "json1", "-x"] + files, proj.folder,
                     ctx.timeout, ctx.env)
         diags, status = [], r["status"]
-        if status == "ok":
+        if status == "ok" and r["rc"] not in (0, 1):
+            status = "error"   # 2: a file could not be read, 3 and 4: called wrongly
+        if status in ("ok", "error"):
             try:
                 data = json.loads(r["out"] or "{}")
             except ValueError:
@@ -1324,7 +1406,10 @@ def run_go(ctx):
         for f in files:
             by_dir.setdefault(os.path.dirname(f), []).append(f)
         jobs = [(d, fl) for d, fl in sorted(by_dir.items())[:10]]
-    diags, status = [], "ok"
+    seen_dirs = [d for d, _ in jobs]
+    beyond = [f for f in files if not any(
+        f.startswith(d + os.sep) if mod_dirs else os.path.dirname(f) == d for d in seen_dirs)]
+    diags, status, note = [], "ok", ""
     for cwd, targets in jobs:
         if time.time() > deadline:
             status = "timeout"
@@ -1336,6 +1421,7 @@ def run_go(ctx):
             break
         text = r["err"] + r["out"]
         lines = text.splitlines()
+        before = len(diags)
         for i, ln in enumerate(lines):
             m = GO_LINE_RE.match(ln.strip())
             if m:
@@ -1352,13 +1438,17 @@ def run_go(ctx):
                            r"missing go.sum entry|module lookup disabled)", ln):
                 diags.append(make_obs("lint:go-vet", "code.go.import", "error",
                                       ln.strip(), None, evidence="\n".join(lines[i:i + 2])))
-        if r["rc"] not in (0, None) and not diags:
-            if not ctx.report_toolchain("lint:go-vet", text, "go"):
+        if r["rc"] not in (0, None) and len(diags) == before:
+            if ctx.report_toolchain("lint:go-vet", text, "go"):
+                status = "error"
+            else:
                 diags.append(make_obs("lint:go-vet", "code.go.type", "error",
                                       "go vet failed: " + clip(text, 200),
                                       evidence=text))
+    if beyond and status == "ok":
+        status, note = "partial", "%d file(s) in other folders or outside a module were not checked" % len(beyond)
     ctx.finish_tool("go-vet", "lint:go-vet", "go", ["syntax", "type", "import", "lint"],
-                    diags, status, len(files), started)
+                    diags, status, len(files) - len(beyond), started, note)
 
 
 # ---------------------------------------------------------------------------
@@ -1368,7 +1458,14 @@ def run_go(ctx):
 def copy_tree(src, dst):
     def ignore(d, names):
         return [n for n in names if n in ("target", ".git", "node_modules")]
-    shutil.copytree(src, dst, ignore=ignore, symlinks=True)
+
+    def take(a, b, **_):
+        # models, archives and other big files are only pointed at: a copy of them can fill the phone
+        if os.path.isfile(a) and not os.path.islink(a) and os.path.getsize(a) > MAX_FILE_BYTES:
+            os.symlink(os.path.realpath(a), b)
+            return b
+        return shutil.copy2(a, b, follow_symlinks=False)
+    shutil.copytree(src, dst, ignore=ignore, symlinks=True, copy_function=take)
 
 
 def run_rust(ctx):
@@ -1448,7 +1545,7 @@ def run_rust(ctx):
                 comp = classify("rust", text, code, "type")
                 if comp in ("lint", "security"):
                     comp = "type"
-            got += 1
+            got += level == "error"
             diags.append(make_obs("compiler:cargo", "code.rust.%s" % comp, level,
                                   text, proj.rel(absf) if absf else None,
                                   primary.get("line_start"),
@@ -1456,7 +1553,9 @@ def run_rust(ctx):
                                   m.get("rendered") or text))
         if r["rc"] not in (0, None) and not got:
             err = r["err"]
-            if not ctx.report_toolchain("compiler:cargo", err, "rust"):
+            if ctx.report_toolchain("compiler:cargo", err, "rust"):
+                status = "error"
+            else:
                 comp = "import" if re.search(r"(no matching package|failed to "
                                              r"(?:get|load|select)|offline|"
                                              r"lock file)", err) else "type"
@@ -1465,8 +1564,13 @@ def run_rust(ctx):
                                       clip(err.strip().splitlines()[-1]
                                            if err.strip() else "", 200),
                                       evidence=err[-EVIDENCE_MAX:]))
+    done_roots = [os.path.join(proj.folder, d) if d else proj.folder for d in roots[:3]]
+    beyond = [f for f in files if not any(f.startswith(d + os.sep) for d in done_roots)]
+    note = "%d file(s) outside the first crates were not checked" % len(beyond) if beyond else ""
+    if beyond and status == "ok":
+        status = "partial"
     ctx.finish_tool("cargo-check", "compiler:cargo", "rust",
-                    ["syntax", "type", "import"], diags, status, len(files), started)
+                    ["syntax", "type", "import"], diags, status, len(files) - len(beyond), started, note)
 
 
 # ---------------------------------------------------------------------------
@@ -1477,7 +1581,7 @@ JAVAC_RE = re.compile(r"^(?P<file>.+?\.java):(?P<line>\d+): (?P<sev>error|warnin
 
 
 ANDROID_JAVA_IMPORT_RE = re.compile(
-    r"^\s*import\s+(?:android|androidx|org\.json)\.", re.M)
+    r"^\s*import\s+(?:android|androidx)\.", re.M)
 
 
 def has_android_java_import(files):
@@ -1528,10 +1632,14 @@ def run_java(ctx):
         diags.append(make_obs("compiler:javac", "code.java.%s" % comp, sev, msg,
                               proj.rel(m.group("file")), m.group("line"), None,
                               None, "\n".join(lines[i:i + 3])))
-    ctx.report_toolchain("compiler:javac", r["err"], "java")
+    status, note = r["status"], "missing third-party jars show up as import errors"
+    if status == "ok" and (ctx.report_toolchain("compiler:javac", r["err"], "java") or
+                           r["rc"] not in (0, None) and not any(d["severity"] == "error" for d in diags)):
+        status, note = "error", "javac failed (exit %s): %s" % (r["rc"], clip(r["err"].strip(), 200))
+    elif status == "ok" and len(files) > 500:
+        status, note = "partial", "only the first 500 of %d files were compiled" % len(files)
     ctx.finish_tool("javac", "compiler:javac", "java", ["syntax", "type", "import"],
-                    diags, r["status"], len(files), started,
-                    "missing third-party jars show up as import errors")
+                    diags, status, min(len(files), 500), started, note)
 
 
 # ---------------------------------------------------------------------------
@@ -1574,12 +1682,17 @@ def run_semgrep(ctx):
     r = run_cmd([sg, "scan", "--config", rules, "--metrics=off", "--json",
                  "--disable-version-check", "--quiet", proj.folder],
                 proj.folder, ctx.timeout, ctx.env)
-    diags, status = [], r["status"]
+    diags, status, troubles = [], r["status"], []
     if status == "ok":
         try:
             data = json.loads(r["out"] or "{}")
         except ValueError:
             data, status = {}, "error"
+        troubles = [str(e.get("message") or e.get("type") or e) for e in data.get("errors") or [] if isinstance(e, dict)]
+        if status == "ok" and r["rc"] not in (0, 1):
+            status = "error"
+        elif status == "ok" and troubles:
+            status = "partial"   # a rule or a file it could not read: what it did not report is not clean
         for res in data.get("results", []):
             path = res.get("path", "")
             lang = lang_of_path(path) or "other"
@@ -1605,7 +1718,7 @@ def run_semgrep(ctx):
                                    % (os.path.basename(rules), lang)))
     ctx.record("semgrep", "semgrep", langs, status,
                sum(len(proj.files[x]) for x in langs), time.time() - started_t,
-               "rules: %s" % rules)
+               "rules: %s" % rules + ("; semgrep could not read everything: " + clip("; ".join(troubles), 200) if troubles else ""))
 
 
 # ---------------------------------------------------------------------------
@@ -1938,6 +2051,9 @@ def run_lsp(cmd, root, files, timeout, env, quiet=2.0, init_options=None,
             quiet_ok = last is not None and time.time() - last >= quiet
             if wait_quiescent and client.quiescent is False:
                 continue
+            # some servers send nothing for a clean file: do not wait out the whole time for them, and do not call it clean either
+            if not all_in and last is not None and time.time() - last >= quiet * 8:
+                break
             if all_in and (quiet_ok or not opened) and \
                     time.time() - opened_at >= min(quiet, 0.5):
                 break
@@ -2044,6 +2160,7 @@ def run_lsp_servers(ctx):
             files += proj.files[lang]
         if skipped_files:
             files = [f for f in files if f not in skipped_files]
+        all_n = len(files)
         files = files[:ctx.args.lsp_max_files]
         source = "lsp:%s" % sid
         started = time.time()
@@ -2083,6 +2200,9 @@ def run_lsp_servers(ctx):
         status = res["status"]
         if toolchain and status == "ok":
             status = "error"
+        if status == "ok" and res["opened"] < all_n:
+            status = "partial"
+            res["note"] = (res["note"] + " %d of %d files were opened" % (res["opened"], all_n)).strip()
         for d in diags:
             ctx.add(d)
         if status == "ok":

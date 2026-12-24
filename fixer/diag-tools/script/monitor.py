@@ -127,6 +127,7 @@ TOMB_PID_RE = re.compile(r"pid: (?P<pid>\d+), tid: \d+, name: .*?>>> (?P<proc>\S
 FRAME_NATIVE_RE = re.compile(r"^\s*#\d+\s+pc\s+\S+\s+.*")
 ANR_RE = re.compile(r"ANR in (?P<pkg>[\w.:$-]+)")
 PROCESS_RE = re.compile(r"Process: (?P<pkg>[\w.:$-]+), PID: (?P<pid>\d+)")
+JAVA_MORE_RE = re.compile(r"^(at |Caused by:|Suppressed:|Process: |\.\.\. \d+ (more|common))|^[A-Za-z_$][\w$]*(\.[\w$]+)+(:|$)")
 EXC_RE = re.compile(r"^(?P<cls>[A-Za-z_$][\w$]*(?:\.[\w$]+)+)(?::\s?(?P<msg>.*))?$")
 
 
@@ -152,15 +153,16 @@ def logcat_ts(date, tstr, now=None):
     if not date or not tstr:
         return None
     now = now or time.time()
-    year = datetime.fromtimestamp(now).year
-    try:
-        dt = datetime.strptime("%d-%s %s" % (year, date, tstr.split(".")[0]), "%Y-%m-%d %H:%M:%S")
-    except ValueError:
-        return None
-    ts = time.mktime(dt.timetuple())
-    if ts > now + 86400:  # log from last year (e.g. December log read in January)
-        ts = time.mktime(dt.replace(year=year - 1).timetuple())
-    return int(ts)
+    this = datetime.fromtimestamp(now).year
+    for year in (this, this - 1):   # a December log read in January is last year's
+        try:
+            dt = datetime.strptime("%d-%s %s" % (year, date, tstr.split(".")[0]), "%Y-%m-%d %H:%M:%S")
+        except ValueError:          # 29 February exists in one of them at most
+            continue
+        ts = time.mktime(dt.timetuple())
+        if ts <= now + 86400:
+            return int(ts)
+    return None
 
 
 def parse_crashes(text, now=None):
@@ -171,11 +173,9 @@ def parse_crashes(text, now=None):
     """
     crashes = []
     java_open = {}      # pid -> record still collecting AndroidRuntime lines
-    anr_open = None     # last ANR record (collect PID/Reason lines that follow)
-    anr_lines_left = 0
+    anr_open = {}       # writer pid -> [ANR record, its tag, lines of that writer still read for PID/Reason]
     native_by_pid = {}  # pid -> native record
-    tomb_cur = None     # native record currently receiving DEBUG lines
-    in_backtrace = False
+    tombs = {}          # writer pid -> [native record receiving its DEBUG lines, inside "backtrace:"]
 
     for raw in text.splitlines():
         ln = parse_logcat_line(raw)
@@ -192,8 +192,8 @@ def parse_crashes(text, now=None):
             continue
         rec = java_open.get(pid)
         if rec is not None and (tag == "AndroidRuntime" or ln["tag"] is None):
-            if ln["tag"] is None and not stripped:
-                java_open.pop(pid, None)
+            if ln["tag"] is None and (not stripped or rec["exception"] and not JAVA_MORE_RE.match(stripped)):
+                java_open.pop(pid, None)    # a saved text without tags: something else begins here
             elif stripped:
                 rec["evidence"].append(raw)
                 pm = PROCESS_RE.search(stripped)
@@ -218,21 +218,25 @@ def parse_crashes(text, now=None):
         # ---- ANR -------------------------------------------------------------
         am = ANR_RE.search(msg)
         if am:
-            anr_open = {"type": "anr", "package": am.group("pkg").split(":")[0],
-                        "exception": "ANR", "message": "", "frames": [], "cause": None,
-                        "pid": None, "ts": ts, "evidence": [raw]}
-            crashes.append(anr_open)
-            anr_lines_left = 12
+            arec = {"type": "anr", "package": am.group("pkg").split(":")[0],
+                    "exception": "ANR", "message": "", "frames": [], "cause": None,
+                    "pid": None, "ts": ts, "evidence": [raw]}
+            crashes.append(arec)
+            anr_open[pid] = [arec, tag, 12]
             continue
-        if anr_open is not None and anr_lines_left > 0:
-            anr_lines_left -= 1
+        # only the lines of the process and tag that reported it: a busy phone writes dozens of others in between
+        if pid in anr_open and anr_open[pid][1] == tag:
+            arec = anr_open[pid][0]
+            anr_open[pid][2] -= 1
             if stripped.startswith("PID:"):
-                anr_open["pid"] = int(re.sub(r"\D", "", stripped) or 0) or None
-                anr_open["evidence"].append(raw)
+                arec["pid"] = int(re.sub(r"\D", "", stripped) or 0) or None
+                arec["evidence"].append(raw)
             elif stripped.startswith("Reason:"):
-                anr_open["message"] = stripped[len("Reason:"):].strip()
-                anr_open["evidence"].append(raw)
-                anr_lines_left = 0
+                arec["message"] = stripped[len("Reason:"):].strip()
+                arec["evidence"].append(raw)
+                anr_open[pid][2] = 0
+            if anr_open[pid][2] <= 0:
+                del anr_open[pid]
 
         # ---- Native crash: Fatal signal ---------------------------------------
         fm = FATAL_SIGNAL_RE.search(msg)
@@ -250,32 +254,34 @@ def parse_crashes(text, now=None):
         tm = TOMB_PID_RE.search(msg)
         if tm:
             tpid = int(tm.group("pid"))
-            tomb_cur = native_by_pid.get(tpid)
-            if tomb_cur is None:
-                tomb_cur = {"type": "native", "package": tm.group("proc"),
-                            "exception": "native crash", "message": stripped, "frames": [],
-                            "cause": None, "pid": tpid, "ts": ts, "evidence": []}
-                crashes.append(tomb_cur)
-                native_by_pid[tpid] = tomb_cur
-            tomb_cur["package"] = tm.group("proc")  # ">>> pkg <<<" is the most reliable name
-            tomb_cur["evidence"].append(raw)
-            in_backtrace = False
+            cur = native_by_pid.get(tpid)
+            if cur is None:
+                cur = {"type": "native", "package": tm.group("proc"),
+                       "exception": "native crash", "message": stripped, "frames": [],
+                       "cause": None, "pid": tpid, "ts": ts, "evidence": []}
+                crashes.append(cur)
+                native_by_pid[tpid] = cur
+            cur["package"] = tm.group("proc")  # ">>> pkg <<<" is the most reliable name
+            cur["evidence"].append(raw)
+            tombs[pid] = [cur, False]
             continue
-        if stripped.startswith("signal ") and tomb_cur is not None and tomb_cur["exception"] == "native crash":
+        if pid not in tombs:
+            continue
+        cur, in_backtrace = tombs[pid]
+        if stripped.startswith("signal ") and cur["exception"] == "native crash":
             sm = re.match(r"signal (\d+) \((\w+)\)", stripped)
             if sm:
-                tomb_cur["exception"] = "%s (signal %s)" % (sm.group(2), sm.group(1))
-                tomb_cur["message"] = stripped
+                cur["exception"] = "%s (signal %s)" % (sm.group(2), sm.group(1))
+                cur["message"] = stripped
         if stripped == "backtrace:":
-            in_backtrace = tomb_cur is not None
-            continue
-        if in_backtrace and tomb_cur is not None:
+            tombs[pid][1] = True
+        elif in_backtrace:
             if FRAME_NATIVE_RE.match(msg):
-                if len(tomb_cur["frames"]) < MAX_FRAMES:
-                    tomb_cur["frames"].append(re.sub(r"\s+", " ", stripped))
-                    tomb_cur["evidence"].append(raw)
+                if len(cur["frames"]) < MAX_FRAMES:
+                    cur["frames"].append(re.sub(r"\s+", " ", stripped))
+                    cur["evidence"].append(raw)
             elif stripped:
-                in_backtrace = False
+                tombs[pid][1] = False
 
     for c in crashes:
         c["package"] = c["package"] or "unknown"

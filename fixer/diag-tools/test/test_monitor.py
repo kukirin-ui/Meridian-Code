@@ -447,5 +447,40 @@ class CliTests(unittest.TestCase):
             self.assertNotIn("import " + bad, src)
 
 
+class InterleavedLogTest(unittest.TestCase):
+    """A busy phone: other processes write between the lines of one crash."""
+
+    def line(self, pid, tag, msg, sec=1):
+        return "12-01 10:00:%02d.000 %5d %5d E %s: %s" % (sec, pid, pid, tag, msg)
+
+    def test_anr_reason_after_many_other_lines(self):
+        L = [self.line(1000, "ActivityManager", "ANR in com.a.b (com.a.b/.Main)")]
+        L += [self.line(2000 + i, "Other", "noise") for i in range(40)]
+        L += [self.line(3000, "Thing", "PID: 9"), self.line(1000, "Zygote", "Reason: not this one"),
+              self.line(1000, "ActivityManager", "PID: 4321"), self.line(1000, "ActivityManager", "Reason: Input dispatching timed out")]
+        c = M.parse_crashes("\n".join(L))
+        self.assertEqual((len(c), c[0]["pid"], c[0]["message"]), (1, 4321, "Input dispatching timed out"))
+
+    def test_two_tombstones_at_once(self):
+        def tomb(w, pid, app):
+            return [self.line(w, "DEBUG", "pid: %d, tid: %d, name: x  >>> %s <<<" % (pid, pid, app)),
+                    self.line(w, "DEBUG", "signal 11 (SIGSEGV), code 1"), self.line(w, "DEBUG", "backtrace:"),
+                    self.line(w, "DEBUG", "      #00 pc 0001  /lib/%s.so (f+1)" % app), self.line(w, "DEBUG", "      #01 pc 0002  /lib/%s.so (g+1)" % app)]
+        a, b = tomb(10, 100, "com.one"), tomb(20, 200, "com.two")
+        c = M.parse_crashes("\n".join(x for pair in zip(a, b) for x in pair))
+        self.assertEqual([(x["package"], x["exception"], len(x["frames"])) for x in c],
+                         [("com.one", "SIGSEGV (signal 11)", 2), ("com.two", "SIGSEGV (signal 11)", 2)])
+        self.assertTrue(all("com.one" in f for f in c[0]["frames"]))
+
+    def test_text_without_tags_ends_where_something_else_begins(self):
+        c = M.parse_crashes("FATAL EXCEPTION: main\nProcess: com.a, PID: 7\njava.lang.IllegalStateException: x\nat com.a.B.c(B.java:1)\nStarting the server\nat com.other.D.e(D.java:2)\n")
+        self.assertEqual((c[0]["package"], c[0]["frames"]), ("com.a", ["com.a.B.c(B.java:1)"]))
+
+    def test_the_29th_of_february(self):
+        now = time.mktime((2028, 1, 5, 0, 0, 0, 0, 0, -1))
+        self.assertIsNone(M.logcat_ts("02-29", "10:00:00.0", now))
+        self.assertEqual(time.localtime(M.logcat_ts("12-31", "10:00:00.0", now)).tm_year, 2027)
+
+
 if __name__ == "__main__":
     unittest.main()

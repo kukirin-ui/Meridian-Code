@@ -769,6 +769,8 @@
       if (!o || typeof o !== "object") { ignored.push("an observation that is not an object"); return null; }
       if (typeof o.component !== "string" || !o.component) { ignored.push("an observation without a component"); return null; }
       if (typeof o.ok !== "boolean") { ignored.push("an observation on " + o.component + " without ok:true/false"); return null; }
+      /* the phone monitor's "not checked" (no permission, no such tool) comes as ok:true: it saw nothing working */
+      if (String(o.code || "").toLowerCase() === "unavailable") { ignored.push(o.component + ": not checked (" + String(o.message || "no reading").slice(0, 120) + ")"); return null; }
       var comp = model.ensure(o.component).id;
       var sev = String(o.severity || "").toLowerCase(), source = String(o.source || "?");
       var weak = isWeak(source);

@@ -70,6 +70,9 @@ bad.forEach((id) => {
 { const s = M.session({ nodeBudget: 3 }); s.observe({ source: "old:x", component: "proc.python", kind: "process", ok: false, severity: "error" }); s.observe({ source: "old:y", component: "proc.git", kind: "process", ok: false, severity: "error" });
   ok(s.status().complete === false && /Search was bounded/.test(s.explain()), "a search that stopped early among the weak reports says so", s.status()); }
 
+{ const s = M.session(); s.observe({ source: "monitor:resource", component: "resource.memory", kind: "resource", ok: true, severity: "info", code: "unavailable", message: "/proc/meminfo unreadable; memory not checked" });
+  ok(!/Shown to be working/.test(s.explain()) && /resource\.memory: not checked/.test(s.explain()), "\"memory not checked\" is not \"memory is fine\"", s.explain()); }
+
 /* 4. the dependency tree, read by its own script from a small made-up Termux */
 const P = path.join(tmp, "usr"), put = (f, t) => { fs.mkdirSync(path.dirname(path.join(P, f)), { recursive: true }); fs.writeFileSync(path.join(P, f), t, { mode: 0o755 }); };
 ["lib/libplain.so", "lib/libicuuc.so.77", "lib/app/libown.so", "opt/jdk/libjvm.so", "lib/libhand.so"].forEach((f) => put(f, "ELF"));

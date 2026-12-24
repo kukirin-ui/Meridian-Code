@@ -740,5 +740,132 @@ class AndroidBuildContextTest(unittest.TestCase):
                         and d["severity"] == "error"], res["observations"])
 
 
+class FailedToolIsNotCleanTest(unittest.TestCase):
+    """A tool that breaks, skips a file or is called wrongly must never read as "no problems found". Every tool here is a
+    stand-in that fails the way the real one does, so the answers are the same on every computer and phone."""
+
+    def run_fake(self, files, tool, script, only, others=None):
+        tmp = tempfile.mkdtemp(prefix="diag-fail-")
+        old = os.environ["PATH"]
+        try:
+            proj, bindir = os.path.join(tmp, "p"), os.path.join(tmp, "bin")
+            for rel, text in files.items():
+                write(proj, rel, text)
+            for name, body in dict(others or {}, **{tool: script}).items():
+                write(bindir, name, "#!%s\nimport sys, os, json\n%s\n" % (sys.executable, textwrap.dedent(body)), 0o755)
+            os.environ["PATH"] = bindir + os.pathsep + "/usr/bin" + os.pathsep + "/bin"
+            res = analyze.analyze(proj, timeout=20, only=[only])
+        finally:
+            os.environ["PATH"] = old
+            shutil.rmtree(tmp, ignore_errors=True)
+        det = [d for d in res["tool_details"] if d["tool"] == only]
+        clean = [o["component"] for o in res["observations"] if o["ok"]]
+        return res, det[0]["status"] if det else None, clean
+
+    def test_clang_analyze_of_code_that_does_not_compile(self):
+        fake = "sys.stderr.write(sys.argv[-1] + \":1:1: fatal error: 'x.h' file not found\\n\"); sys.exit(1)"
+        _, st, clean = self.run_fake({"a.c": "#include \"x.h\"\n"}, "clang", fake, "clang-analyze")
+        self.assertEqual((st, clean), ("partial", []))
+
+    def test_tsc_wrong_option(self):
+        fake = "print(\"error TS5023: Unknown compiler option '--x'.\"); sys.exit(1)"
+        res, st, clean = self.run_fake({"a.ts": "let a = 1;\n"}, "tsc", fake, "tsc")
+        self.assertEqual((st, clean), ("error", []))
+
+    def test_javac_out_of_memory(self):
+        fake = "sys.stderr.write('There is insufficient memory for the Java Runtime Environment to continue.'); sys.exit(1)"
+        _, st, clean = self.run_fake({"A.java": "class A {}\n"}, "javac", fake, "javac")
+        self.assertEqual((st, clean), ("error", []))
+
+    def test_org_json_is_not_android(self):
+        _, st, clean = self.run_fake({"A.java": "import org.json.JSONObject;\nclass A {}\n"}, "javac", "sys.exit(0)", "javac")
+        self.assertEqual(st, "ok")
+        self.assertIn("code.java.syntax", clean)
+
+    def test_semgrep_rule_it_cannot_read(self):
+        fake = "print(json.dumps({'results': [], 'errors': [{'level': 'error', 'message': 'Invalid rule schema'}]}))"
+        _, st, clean = self.run_fake({"a.py": "x = 1\n", ".semgrep.yml": "rules: []\n"}, "semgrep", fake, "semgrep")
+        self.assertEqual((st, clean), ("partial", []))
+
+    def test_go_vet_fails_in_the_second_module(self):
+        fake = """
+            if os.getcwd().endswith("/a"):
+                sys.stderr.write("./a.go:1:1: self-assignment of x\\n")
+            else:
+                sys.stderr.write("internal error: package without types\\n")
+            sys.exit(1)"""
+        res, _, clean = self.run_fake({"a/go.mod": "module a\n", "a/a.go": "package a\n", "b/go.mod": "module b\n", "b/b.go": "package b\n"}, "go", fake, "go-vet")
+        self.assertTrue(by(res, source="lint:go-vet", component="code.go.type"), res["observations"])
+        self.assertNotIn("code.go.type", clean)
+
+    def test_go_files_outside_every_module(self):
+        _, st, clean = self.run_fake({"a/go.mod": "module a\n", "a/a.go": "package a\n", "loose/b.go": "package b\n"}, "go", "sys.exit(0)", "go-vet")
+        self.assertEqual((st, clean), ("partial", []))
+
+    def test_cargo_warning_does_not_hide_the_failure(self):
+        fake = """
+            print(json.dumps({"reason": "compiler-message", "message": {"level": "warning", "message": "unused variable", "spans": [{"file_name": "src/main.rs", "line_start": 1, "column_start": 1, "is_primary": True}]}}))
+            sys.stderr.write("error: failed to run custom build command for `x`\\n"); sys.exit(101)"""
+        res, _, clean = self.run_fake({"Cargo.toml": "[package]\nname='x'\n", "src/main.rs": "fn main() {}\n"}, "cargo", fake, "cargo-check")
+        self.assertTrue([o for o in res["observations"] if o["severity"] == "error" and "cargo check failed" in o["message"]], res["observations"])
+
+    def test_eslint_without_a_report_and_with_no_js(self):
+        fail = "sys.stderr.write('Oops! Something went wrong!'); sys.exit(2)"
+        _, st, clean = self.run_fake({"a.js": "var x;\n", "eslint.config.js": "x\n"}, "eslint", fail, "eslint")
+        self.assertEqual((st, clean), ("error", []))
+        empty = "print(json.dumps([{'filePath': a, 'messages': []} for a in sys.argv if a.endswith('.ts')]))"
+        _, st, clean = self.run_fake({"a.ts": "let x;\n", ".eslintrc": "{}\n"}, "eslint", empty, "eslint")
+        self.assertNotIn("code.js.lint", clean)
+        ignored = "print(json.dumps([{'filePath': a, 'messages': [{'severity': 1, 'ruleId': None, 'message': 'File ignored because of a matching ignore pattern.'}]} for a in sys.argv if a.endswith('.js') and 'config' not in a]))"
+        res, st, clean = self.run_fake({"a.js": "var x;\n"}, "eslint", ignored, "eslint")
+        self.assertEqual((st, clean), ("partial", []))
+        self.assertFalse([o for o in res["observations"] if o["component"] == "code.js.syntax"])
+
+    def test_shellcheck_that_could_not_read_a_file(self):
+        _, st, clean = self.run_fake({"a.sh": "echo hi\n"}, "shellcheck", "print('{\"comments\": []}'); sys.exit(2)", "shellcheck")
+        self.assertEqual((st, clean), ("error", []))
+
+    def test_only_an_import_that_is_caught_is_optional(self):
+        code = "try:\n    import nope_one\nexcept ValueError:\n    pass\ntry:\n    import nope_two\nexcept (ImportError, OSError):\n    pass\n"
+        res, _, _ = self.run_fake({"a.py": code}, "zz", "pass", "py-imports", {"python3": "os.execv(%r, [%r] + sys.argv[1:])" % (sys.executable, sys.executable)})
+        sev = {o["line"]: o["severity"] for o in by(res, component="code.python.import")}
+        self.assertEqual(sev, {2: "error", 6: "warning"})
+
+    def test_a_child_that_keeps_the_pipe_does_not_hang_the_run(self):
+        started = time.time()
+        r = analyze.run_cmd([sys.executable, "-c", "import subprocess, sys, time; subprocess.Popen(['sleep', '25'], start_new_session=True); print('x', flush=True); time.sleep(60)"], "/", 1, dict(os.environ))
+        self.assertEqual(r["status"], "timeout")
+        self.assertLess(time.time() - started, 15)
+
+    def test_big_files_are_not_copied(self):
+        tmp = tempfile.mkdtemp(prefix="diag-copy-")
+        try:
+            write(tmp, "a/src/main.rs", "fn main() {}\n")
+            with open(os.path.join(tmp, "a/model.gguf"), "wb") as fh:
+                fh.truncate(analyze.MAX_FILE_BYTES + 1)
+            analyze.copy_tree(os.path.join(tmp, "a"), os.path.join(tmp, "b"))
+            self.assertTrue(os.path.islink(os.path.join(tmp, "b/model.gguf")))
+            self.assertFalse(os.path.islink(os.path.join(tmp, "b/src/main.rs")))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class JSLexerTest(unittest.TestCase):
+    def specs(self, src):
+        return [s for s, _ in analyze.extract_js_imports(src)]
+
+    def test_nested_templates(self):
+        self.assertEqual(self.specs("const s = `a ${`b ${x ? `c` : '}'}`} d`;\nimport y from './y';"), ["./y"])
+        self.assertEqual(self.specs("const s = `import a from './no'`; const o = {f() { return `${ {a: 1}.a }` }};\nrequire('./yes')"), ["./yes"])
+
+    def test_regex_after_a_word_and_after_a_condition(self):
+        self.assertEqual(self.specs("function f(s) { return /['\"]/.test(s) }\nrequire('./a')"), ["./a"])
+        self.assertEqual(self.specs("if (x) /[`'\"]/.test(y);\nrequire('./b')"), ["./b"])
+        self.assertEqual(self.specs("var q = o.in / 2; var w = (a + b) / 2; require('./c') / 1"), ["./c"])
+
+    def test_a_string_left_open_ends_with_its_line(self):
+        self.assertEqual(self.specs("var a = 'open\nrequire('./d')"), ["./d"])
+
+
 if __name__ == "__main__":
     unittest.main()
