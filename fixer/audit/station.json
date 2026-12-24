@@ -7,6 +7,9 @@
  "state": "built",
  "purpose": "Every fix attempt kept with its evidence, so a replay shows what was tried and why.",
  "after": [],
+ "web_after": [
+  "kernel/page"
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

@@ -903,9 +903,7 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "A failure to a snapshot: what ran, what it printed, how it ended, facts about the phone; secrets removed, what is missing listed.",
-   "depends": [
-    "core/secrets"
-   ],
+   "depends": [],
    "category": "processor",
    "probe": ""
   },
@@ -3368,10 +3366,6 @@
   [
    "fixer/error-facts",
    "kernel/jscompat"
-  ],
-  [
-   "fixer/evidence",
-   "core/secrets"
   ],
   [
    "fixer/families",

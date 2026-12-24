@@ -2,7 +2,7 @@
 
 Every fix attempt kept with its evidence, so a replay shows what was tried and why.
 
-- Kind: store · state: built · after: -
+- Kind: store · state: built · after: - · web after: kernel/page
 
 ## What the old code does
 
