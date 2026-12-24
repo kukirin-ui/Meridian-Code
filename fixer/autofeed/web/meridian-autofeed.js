@@ -26,7 +26,7 @@
    Sandbox failed) are read from the library before the ladder and written to it after; Core decides what it keeps (a fix
    for the same change retires its lessons). The template ranking stays on the phone (meridian-repair.js says why).
    The card says which step made it: tools.repair = "template:<pattern>" or "model:<model>".
-   Up to two cycles run side by side (the Sandbox runs up to 4 sessions at once, 1 without Meridian Core, and queues the
+   Up to three cycles run side by side (the Sandbox runs up to 4 sessions at once, 1 without Meridian Core, and queues the
    rest); the models take one case at a time. A card is written only for a fix verify() passed: stdout byte-for-byte the
    clean program's, exit 0.
    API (window.MeridianAutoFeed): start({ langs, size, files, faults, intervalS, cycles }), stop(), status(), on(event, fn)
@@ -120,10 +120,12 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     if (ev === "verdict") { r.end(!!d.pass, (d.pass ? "Fixed: the Sandbox passed it" : "Not fixed") + (d.steps ? ". " + d.steps : "")); delete stepRuns[id]; delete stepInto[id]; return; }
     (stepInto[id] = stepInto[id] || stepsInto(r))(ev, d);
   }
+  /* a case that ended without a verdict (stopped, an error of the Sandbox): its card closes too */
+  function stepsOff(id, why) { var r = stepRuns[id]; if (!r) return; delete stepRuns[id]; delete stepInto[id]; try { r.end(false, String(why).slice(0, 200)); } catch (e) { } }
   /* one ladder's steps on a work-steps run, with what its diagram draws (front/steps): the stage, who wrote the patch, its
      change, the cards it was made with, and the Sandbox's own word on it. A patch is a step that runs until it is judged. */
   function stepsInto(r) {
-    var patch = "", seat = { template: "Templates", fixer: "Fixer", helper: "Helper", judge: "Judge" };
+    var patch = "", seat = { template: "Templates", fixer: "Fixer", helper: "Helper", judge: "Judge", coder: "Coder" };
     return function (ev, d) {
       if (ev === "try") r.note(d.pattern ? "Template: " + String(d.desc || d.pattern).slice(0, 80) : String(d.stage || "try") + (d.note ? ": " + String(d.note).slice(0, 80) : ""), d.diff || d.note || "", d.pattern ? !!d.pass : true, d.pattern ? "tool" : "note",
         d.pattern ? { lane: "Templates", judged: typeof d.pass === "boolean" ? d.pass : undefined, undone: d.pass === false } : null);
@@ -202,7 +204,12 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   }
 
   /* ---------- one cycle ---------- */
-  function sleep(ms, r) { return new Promise(function (res) { var t = setTimeout(res, ms); r.wake.push(function () { clearTimeout(t); res(); }); }); }
+  function sleep(ms, r) {
+    return new Promise(function (res) {
+      var end = function () { clearTimeout(t); r.wake = r.wake.filter(function (f) { return f !== end; }); res(); }, t = setTimeout(end, ms);
+      r.wake.push(end);
+    });
+  }
   function pickSize(o, n) { return Array.isArray(o.size) ? o.size[(n - 1) % o.size.length] : o.size; }
   /* 2.6.20: no repeats. A case's shape (language, fault kinds, the broken program with its numbers masked) is remembered
      across runs; a case seen before is made again with another seed, and after 4 repeats at one size the next size up is
@@ -232,7 +239,8 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
       return W.MeridianGen.make({ lang: lang, size: sz, files: o.files, faults: o.faults, seed: seed, weights: weights }).then(function (cs) {
         if (!cs || !cs.id) throw new Error("The generator returned no case.");
         var key = shapeOf(cs);
-        if (seenSet().indexOf(key) < 0 || !r.on) { remember(key); if (at !== start) cs.grown = SIZES[start]; return cs; }
+        if (!r.on) throw { stopped: true };   /* stopped meanwhile: it was never fed, so it is not seen */
+        if (seenSet().indexOf(key) < 0) { remember(key); if (at !== start) cs.grown = SIZES[start]; return cs; }
         if (++dupes >= 4 && at < SIZES.length - 1 && at - start < 3) { at++; dupes = 0; }
         else if (dupes >= 4) { remember(key); return cs; }   /* nothing new left even 3 sizes up: take it */
         return once();
@@ -242,8 +250,13 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   }
   function cycle(r, n) {
     var o = r.opts, live = o.langs.filter(function (l) { return !r.skip || !r.skip[l]; }), size = pickSize(o, n), c = null, fix = null, stage = "make", tTries = 0;
+    r.rest = 0;
+    if (!live.length) {   /* every language of this run was left out: nothing can be made any more */
+      if (r.on) { r.on = false; r.nolang = true; r.wake.slice().forEach(function (f) { f(); }); emit("error", { n: n, stage: "make", message: "None of the chosen languages has its tools in Termux: the run ends." }); }
+      return Promise.resolve();
+    }
     /* 2.6.31: the languages and fault kinds the ladder finds hard come more often, mastered ones less (steer()) */
-    var st = steer(live.length ? live : o.langs), lang = pickWeighted(live.length ? live : o.langs, function (l) { return st.langs[l]; }, Math.random);
+    var st = steer(live), lang = pickWeighted(live, function (l) { return st.langs[l]; }, Math.random);
     return makeFresh(r, n, lang, size, st.kinds[lang] || null)
       .then(function (cs) {
         c = cs; bump("cases", lang); tally(c, "cases"); emit("case", { n: n, id: c.id, lang: c.lang, size: c.size, grownFrom: c.grown || 0, faults: (c.faults || []).length, error: c.error });
@@ -261,9 +274,13 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
           /* the last rung (start({ coder: true })): what the ladder did not fix goes to the Coder, the whole agent */
           if (!o.coder || !m.v || m.v.pass || m.v.error || !r.on) return m.v;
           stage = "coder";
-          return withModels(r, c, function () { return coderFix(r, n, c); }).then(function (cf) {
+          return withModels(r, c, function () { return coderFix(r, n, c, t.best); }).then(function (cf) {
             if (!cf) return m.v;
             if (cf.v.pass) { fix = cf.fix; return cf.v; }
+            if (cf.v.error) {   /* it could not work or not be judged: that is no verdict on the Coder */
+              emit("error", { n: n, id: c.id, stage: "coder", message: cf.v.error });
+              if (fix) fix.steps = (fix.steps || "") + " · Coder could not run"; return m.v;
+            }
             if (fix) fix.steps = (fix.steps || "") + " · Coder ✗"; m.v.diff = (m.v.diff || "Not fixed.") + "\nThe Coder did not fix it either: " + cf.fix.note;
             return m.v;
           });
@@ -288,9 +305,10 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
           var via = fix.by === "template" ? "template:" + fix.pattern : "model:" + (fix.model || "unknown"); c.steps = fix.steps || "";
           return makeCard(c, fix.files, res[1], via).then(function (card) {
             if (!card) { emit("verdict", verdict); return; }
-            card.case = c.id; addXp(card.skills);
+            card.case = c.id;
             return keepIt({ fix: card, evidence: "the Sandbox ran it: the output is the clean program's", cards: c.cards }).then(function (k) {
               var p = k.output || {}; verdict.card = p.id; verdict.merged = !!p.merged; verdict.stored = k.state === "done";
+              if (verdict.stored) addXp(card.skills);   /* a skill grows from what was really kept */
               /* this phone already learned from this fix: the card is not seeded into its ranking again */
               if (p.id && W.MeridianRepair && W.MeridianRepair.counted) W.MeridianRepair.counted(p.id);
               if (k.state !== "done") emit("error", { n: n, id: c.id, stage: "library", message: "The proven fix is kept in proven/ only: " + k.why });
@@ -300,7 +318,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
         });
       })
       .catch(function (e) {
-        if (e && e.stopped) return;
+        if (e && e.stopped) { if (c) stepsOff(c.id, "Stopped"); return; }
         /* 2.6.22: a language without its tools (TypeScript without tsc) is left out for the rest of the run, not retried */
         if (stage === "make" && /needs tsc|not installed|tools are not/i.test(String(e && e.message || e))) {
           r.skip = r.skip || {}; r.skip[lang] = 1;
@@ -309,6 +327,8 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
         }
         bump("errors", lang);
         emit("error", { n: n, id: c && c.id, stage: (e && e.stage) || stage, message: String(e && e.message || e) });
+        if (c) stepsOff(c.id, String(e && e.message || e));
+        if (e && e.outage) r.rest = 30000;   /* Termux is away: do not ask again at once */
       });
   }
   /* ---------- the Coder as the last rung (start({ coder: true })) ----------
@@ -325,10 +345,12 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     for (var i = 0; i < parts.length; i++) if (!parts[i] || parts[i].charAt(0) === "-" || parts[i] === "." || parts[i] === "..") return false;
     return true;
   }
-  function coderFix(r, n, c) {
+  function coderFix(r, n, c, best) {
     var rn = c.run || {};
     if (!MeridianEngines.has("build", "project") || !MeridianEngines.has("run", "script") || !rn.cmd) return Promise.resolve(null);
     var files = (c.files || []).map(function (f) { return { path: String(f && f.path != null ? f.path : ""), text: String(f && f.broken != null ? f.broken : (f && f.text) || "") }; });
+    /* the templates fixed a part of it: the Coder goes on from there, not from the start */
+    (best && Array.isArray(best.files) ? best.files : []).forEach(function (b) { files.forEach(function (f) { if (b && b.path === f.path) f.text = String(b.text); }); });
     var bad = files.filter(function (f) { return !safeCasePath(f.path); })[0];
     if (bad) {
       emit("try", { id: c.id, stage: "coder", note: "Refused overnight case with unsafe file path: " + bad.path });
@@ -344,23 +366,30 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
       .map(function (f) { return 'mkdir -p "$(dirname "' + f.path + '")" && printf %s \'' + b64(f.text) + '\' | base64 -d > "' + f.path + '"'; }).join("\n");
     var gone = function () { return shell('rm -rf "' + dir + '"', 20).catch(function () { }); };
     emit("try", { id: c.id, stage: "coder", note: "The ladder did not fix it: the Coder works on it as a project (" + rel + ")" });
-    return shell('mkdir -p "' + dir + '" && cd "' + dir + '" || exit 3\n' + put, 30).then(function () {
+    return shell('mkdir -p "' + dir + '" && cd "' + dir + '" || exit 3\n' + put, 30).then(function (j) {
+      if (j.code) throw new Error("the project folder could not be written (exit " + j.code + ")");
       var task = "This " + c.lang + " program does not do what it should: it must print exactly what .meridian-expected holds and exit 0." + (c.error && c.error.text ? " Now it fails with:\n" + String(c.error.text).slice(0, 800) : "") + "\nFix the program; never change .meridian-expected or .meridian-check.sh.";
       var ac = new AbortController(), tick = W.MeridianClock.every(2, function () { if (!r.on) ac.abort(); }, { name: "fixer.coder-stop", hidden: true });
-      return MeridianEngines.ask("build", "project", { root: "~/" + rel, task: task, mode: "all", keep: false }, { from: "fixer", signal: ac.signal }).then(function (a) {
-        tick.stop(); if (!a.output) throw new Error(a.why);
+      return MeridianEngines.ask("build", "project", { root: "~/" + rel, task: task, mode: "all", keep: false }, { from: "fixer", signal: ac.signal }).then(function (a) { tick.stop(); return a; }, function (e) { tick.stop(); throw e; }).then(function (a) {
+        if (!r.on) throw { stopped: true };
+        if (!a.output) throw new Error(a.why);
         var st = a.output;
-        var read = files.map(function (f) { return 'printf "@@F %s\\n" "' + f.path + '"; base64 -w0 "' + f.path + '" 2>/dev/null; echo'; }).join("\n");
+        var read = files.map(function (f) { return 'printf "@@F %s\\n" "' + f.path + '"; [ -f "' + f.path + '" ] && printf "=%s\\n" "$(base64 -w0 "' + f.path + '")"'; }).join("\n");
         return shell('cd "' + dir + '" || exit 3\n' + read, 30).then(function (j) {
           var got = {}, cur = null;
-          String(j && j.out || "").split("\n").forEach(function (l) { var m = /^@@F (.+)$/.exec(l); if (m) { cur = m[1]; return; } if (cur != null && l.trim()) { try { got[cur] = decodeURIComponent(escape(atob(l.trim()))); } catch (e) { } cur = null; } });
+          String(j && j.out || "").split("\n").forEach(function (l) { var m = /^@@F (.+)$/.exec(l); if (m) { cur = m[1]; return; } if (cur != null && l.charAt(0) === "=") { try { got[cur] = decodeURIComponent(escape(atob(l.slice(1).trim()))); } catch (e) { } cur = null; } });
           var fixed = files.map(function (f) { return { path: f.path, text: got.hasOwnProperty(f.path) ? got[f.path] : f.text }; });
           var note = st && st.note ? String(st.note).slice(0, 300) : "the Coder ended";
           if (!fixed.some(function (f, i) { return f.text !== files[i].text; })) return { fix: { changed: false, by: "coder", model: "coder", note: note, steps: "Coder: no change" }, v: { pass: false, diff: "The Coder changed nothing: " + note } };
-          return prove(c, fixed).then(function (v) { return { fix: { changed: true, by: "coder", model: "coder", files: fixed, note: note, steps: "Coder (" + (st.endedIn || "") + ", " + st.changes + " changes)" }, v: v }; });
+          emit("fix", { n: n, id: c.id, changed: true, note: note, by: "coder", model: "coder", diff: diffOf(c.files || [], fixed) });
+          return prove(c, fixed).then(function (v) { emit("judged", { n: n, id: c.id, by: "coder", pass: !!v.pass, error: v.error || "", out: v.pass ? "" : String(v.diff || v.err || "").slice(0, 4000) }); return { fix: { changed: true, by: "coder", model: "coder", files: fixed, note: note, steps: "Coder (" + (st.endedIn || "") + ", " + st.changes + " changes)" }, v: v }; });
         });
-      }).catch(function (e) { return { fix: { changed: false, by: "coder", model: "coder", note: String(e && e.message || e), steps: "Coder: error" }, v: { pass: false, diff: "The Coder could not run: " + String(e && e.message || e) } }; });
-    }).then(function (res) { return gone().then(function () { return res; }); }, function (e) { return gone().then(function () { return null; }); });
+      });
+    }).catch(function (e) {
+      if (e && e.stopped) return gone().then(function () { throw e; });
+      var why = "The Coder could not run: " + String(e && e.message || e);
+      return { fix: { changed: false, by: "coder", model: "coder", note: why, steps: "Coder: error" }, v: { pass: false, error: why, diff: why } };
+    }).then(function (res) { return gone().then(function () { return res; }); });
   }
 
   /* ---------- the debugger's view (2.6.13) ----------
@@ -372,7 +401,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   var HOME = "/data/data/com.termux/files/home", dbgTools = {};
   function b64(t) { return btoa(unescape(encodeURIComponent(String(t)))); }
   function mainOf(c) {
-    var cmd = String((c.run && c.run.cmd) || ""), m = cmd.match(/(?:python3?|node)\s+(\S+\.(?:py|m?js|cjs))/), fs = c.files || [];
+    var cmd = String((c.run && c.run.cmd) || ""), m = cmd.match(/(?:python3?|node)\s+(?:-(?:[XWr]|-require|-import)\s+\S+\s+|-[\w-]+(?:=\S+)?\s+)*(\S+\.(?:py|m?js|cjs))/), fs = c.files || [];
     if (m) return m[1];
     var src = fs.filter(function (f) { return /\.(c|cc|cpp|cxx)$/.test(f.path); });
     return src.length === 1 ? src[0].path : "";
@@ -526,7 +555,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var runOne = function (fx, by, view) {
       fx = fx || {};
       fx.by = by;
-      emit("fix", { n: n, id: c.id, changed: !!fx.changed, note: fx.note, slice: fx.slice, model: fx.model, by: by, cards: fx.cards, diff: fx.changed && Array.isArray(fx.files) ? diffOf(c.files || [], fx.files) : "" });
+      emit("fix", { n: n, id: c.id, changed: !!fx.changed, note: fx.note, slice: fx.slice, model: fx.model, by: by, cards: fx.cards, diff: fx.changed && Array.isArray(fx.files) ? diffOf(c.asGiven || c.files || [], fx.files) : "" });
       var word = function (v) { emit("judged", { n: n, id: c.id, by: by, pass: !!v.pass, error: v.error || "", out: v.pass ? "" : String(v.diff || v.err || "").slice(0, 4000) }); };
       if (fx.repeat) repeats++;
       if (!fx.changed) { var nv = { pass: false, diff: "No fix: " + (fx.note || "Diagnose changed nothing."), skipped: true }; trace(fx, nv, by); return Promise.resolve(nv); }
@@ -564,7 +593,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
       return " (wrong output)";
     };
     var done = function (fx, v, word, tries) {
-      steps.push(word + (tries > 1 ? " ×" + tries : "") + (v.pass ? " ✓" : " ✗" + why(fx, v)));
+      steps.push(word + (fx && fx.pattern ? " + template " + fx.pattern : "") + (tries > 1 ? " ×" + tries : "") + (v.pass ? " ✓" : " ✗" + why(fx, v)));
       /* Calibration learns only from the Sandbox verdict, never from the model's confidence or its own claims. */
       try {
         var D = W.MeridianDiag, MI = D && D.fix && D.fix.modelIntelligence;
@@ -651,9 +680,10 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
       var mc = Object.assign({}, c, { files: c.files.map(function (f) { return Object.assign({}, f, { broken: byPath.hasOwnProperty(f.path) ? byPath[f.path] : f.broken }); }),
                                       error: Object.assign({ tool: "diff", exit: v.exit, text: v.diff || v.err || "" }, v.phase === "build" ? { phase: "build" } : {}) });
       emit("try", { id: c.id, stage: "fixer", note: "The templates refine model seat 1's patch" });
-      return Promise.resolve(M.repair(mc, { budget: REFINE_RUNS, lessons: lessons, stop: function () { return !r.on; } })).then(function (res) {
+      return Promise.resolve(M.repair(mc, { budget: REFINE_RUNS, lessons: lessons, locked: c.locked, stop: function () { return !r.on; } })).then(function (res) {
         if (!res || !res.ok) return null;
         var both = Object.assign({}, fx, { files: res.files, by: "fixer", pattern: res.pattern, note: (fx.note || "") + " The templates finished it: " + res.desc + "." });
+        emit("fix", { n: n, id: c.id, changed: true, note: both.note, by: "template", pattern: res.pattern, judged: true, diff: diffOf(c.asGiven || c.files || [], res.files || []) });
         return { fx: both, v: { pass: true, diff: "", ms: res.ms } };   /* repair() returns only what the Sandbox passed */
       }, function () { return null; });
     };
@@ -699,7 +729,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     return knowledge(c).then(function (k) {
       if (!M || typeof M.repair !== "function") return { fix: null, tries: 0, lessons: k.lessons };
       /* 2.6.26: Core's proven cards for this kind of error go with the templates (replayed first, and they seed the ranking) */
-      return Promise.resolve(M.repair(c, { cards: k.cards, lessons: k.lessons, stop: function () { return !r.on; }, onTry: function (t) { emit("try", Object.assign({ id: c.id }, t, { cycle: n })); } })).then(function (res) {
+      return Promise.resolve(M.repair(c, { cards: k.cards, lessons: k.lessons, locked: c.locked, stop: function () { return !r.on; }, onTry: function (t) { emit("try", Object.assign({ id: c.id }, t, { cycle: n })); } })).then(function (res) {
         if (!res || !res.ok) { if (res && res.error) emit("error", { n: n, id: c.id, stage: "repair", message: res.error }); return { fix: null, tries: res && res.tries || 0, best: res && res.best || null, lessons: k.lessons }; }
         if (!Array.isArray(res.files) || !res.files.length) { emit("error", { n: n, id: c.id, stage: "repair", message: "Template repair reported success but returned no files array; ignored." }); return { fix: null, tries: res.tries || 0, best: res.best || null, lessons: k.lessons }; }
         return { tries: res.tries, lessons: k.lessons, fix: { files: res.files, changed: true, by: "template", pattern: res.pattern, model: "", tries: res.tries,
@@ -716,7 +746,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var part = t.best, mc = c;
     if (part && Array.isArray(part.files) && part.files.length && part.error) {
       var byPath = {}; part.files.forEach(function (f) { if (f && f.path != null) byPath[f.path] = f.text; });
-      mc = Object.assign({}, c, { error: part.error, files: c.files.map(function (f) { return Object.assign({}, f, { broken: byPath.hasOwnProperty(f.path) ? byPath[f.path] : f.broken }); }) });
+      mc = Object.assign({}, c, { asGiven: c.files, error: part.error, files: c.files.map(function (f) { return Object.assign({}, f, { broken: byPath.hasOwnProperty(f.path) ? byPath[f.path] : f.broken }); }) });
       emit("try", { id: c.id, stage: "part", note: "Templates fixed part of it (" + part.chain.join(" + ") + "): the models get the rest" });
     }
     var pre = t.off ? "Parallel's helper off" : "templates ✗" + (part && part.chain ? " (part: " + part.chain.join("+") + ")" : "");
@@ -764,7 +794,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     return cycle(r, n).then(function () {
       r.done++;
       if (!r.on || (r.opts.cycles > 0 && r.started >= r.opts.cycles)) return;
-      return sleep(r.opts.intervalS * 1000, r).then(function () { return careWait(r); }).then(function () { return worker(r); });
+      return sleep(Math.max(r.opts.intervalS * 1000, r.rest || 0), r).then(function () { return careWait(r); }).then(function () { return worker(r); });
     });
   }
 
@@ -791,7 +821,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var r = run = { on: true, opts: o, started: 0, done: 0, wake: [], since: Date.now() };
     var lim = W.MeridianJobs && !W.MeridianJobs.available() ? 1 : WORKERS, k = Math.max(1, Math.min(lim, o.cycles || WORKERS)), ws = [];   /* without Core Termux runs one job at a time */
     for (var i = 0; i < k; i++) ws.push(worker(r));
-    Promise.all(ws).then(function () { if (run === r) { r.on = false; nativeRun(false); } emit("idle", { reason: r.stopped ? "stopped" : "finished", cycles: r.done }); }, function (e) {
+    Promise.all(ws).then(function () { if (run === r) { r.on = false; nativeRun(false); } emit("idle", { reason: r.stopped ? "stopped" : r.nolang ? "nolang" : "finished", cycles: r.done }); }, function (e) {
       if (run === r) { r.on = false; nativeRun(false); }
       emit("error", { stage: "worker", message: String(e && e.message || e || "AutoFeed worker failed") });
       emit("idle", { reason: r.stopped ? "stopped" : "error", cycles: r.done });
@@ -819,7 +849,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   function status() {
     var s = load();
     return { running: !!(run && run.on), started: run ? run.started : 0, done: run ? run.done : 0, since: run ? run.since : null, opts: run ? run.opts : null,
-             counters: { cases: s.cases, fixed: s.fixed, byTemplate: s.byTemplate, byModel: s.byModel, byModelReader: s.byModelReader, byModelPlain: s.byModelPlain, failed: s.failed, errors: s.errors, byLang: s.byLang }, failures: s.failures.slice(0, 10) };
+             counters: { cases: s.cases, fixed: s.fixed, byTemplate: s.byTemplate, byModel: s.byModel, byFixer: s.byFixer || 0, byHelper: s.byHelper || 0, byJudge: s.byJudge || 0, byCoder: s.byCoder || 0, failed: s.failed, errors: s.errors, byLang: s.byLang }, failures: s.failures.slice(0, 10) };
   }
 
   /* ---------- your own code (2.6.30) ----------
@@ -920,8 +950,9 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var off = on("try", function (e) { if (e && e.id === c.id) trace.steps.push({ stage: e.stage || (e.pattern ? "template" : "step"), note: String(e.note || e.desc || "").slice(0, 200), pass: e.pass, pattern: e.pattern }); });
     var off2 = on("fix", function (e) { if (e && e.id === c.id) trace.steps.push({ stage: "fix", by: e.by, pattern: e.pattern, note: String(e.note || "").slice(0, 200) }); });
     if (typeof o.stop === "function") { var tick = W.MeridianClock.every(1, function () { if (o.stop()) { r.on = false; r.wake.splice(0).forEach(function (f) { f(); }); tick.stop(); } }, { name: "fixer.stop", hidden: true }); }
-    if (o.signal) o.signal.addEventListener("abort", function () { r.on = false; r.wake.splice(0).forEach(function (f) { f(); }); });
-    function done(x) { off(); off2(); if (tick && tick.stop) tick.stop(); return x; }
+    var quit = function () { r.on = false; r.wake.splice(0).forEach(function (f) { f(); }); };
+    if (o.signal) { if (o.signal.aborted) quit(); else o.signal.addEventListener("abort", quit); }
+    function done(x) { off(); off2(); if (o.signal) o.signal.removeEventListener("abort", quit); if (tick && tick.stop) tick.stop(); return x; }
     var helper = helperOn();
     var start = helper ? templates(r, 1, c) : (trace.steps.push({ stage: "helper", note: "Parallel's helper is off in Core: templates, debugger and Reasoner skipped" }), knowledge(c).then(function (k) { return { fix: null, tries: 0, lessons: k.lessons, off: true }; }));
     return start.then(function (t) {
@@ -963,13 +994,13 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var files = (i.files || []).map(function (f) { return { path: String(f && f.path || ""), broken: String(f && (f.text != null ? f.text : f.broken) || "") }; });
     if (!files.length) return null;
     var bad = files.filter(function (f) { return !safeCasePath(f.path); })[0]; if (bad) throw new Error("The file name \"" + bad.path.slice(0, 80) + "\" cannot be used: a path inside the program, without quotes or \"..\"");
-    var lang = String(i.lang || EXT[(/\.(\w+)$/.exec(files[0].path) || [])[1]] || ""), o = OWN[lang], run = i.run && i.run.cmd ? i.run : null;
+    var lang = String(i.lang || EXT[((/\.(\w+)$/.exec(files[0].path) || [])[1] || "").toLowerCase()] || ""), o = OWN[lang], run = i.run && i.run.cmd ? i.run : null;
     if (!run && o && files.length === 1) run = { build: o.build.split(o.path).join(files[0].path), cmd: o.cmd.split(o.path).join(files[0].path), memMB: o.memMB };
     var given = i.expect != null && String(i.expect) !== "", paths = files.map(function (f) { return f.path; });
-    var c = { root: String(i.root || ""), id: "ask-" + Date.now().toString(36) + "-" + (++fixing), lang: lang, files: files, run: run, expect: given ? String(i.expect) : "", faults: [], from: String(i.from || "") };
+    var c = { root: String(i.root || ""), id: "ask-" + Date.now().toString(36) + "-" + (++fixing), lang: lang, files: files, run: run, expect: given ? String(i.expect).replace(/\r\n?/g, "\n") : "", faults: [], from: String(i.from || "") };
     if (!given) c.pass = "exit";
     if (Array.isArray(i.editable)) { c.editable = i.editable.map(String); c.locked = paths.filter(function (p) { return c.editable.indexOf(p) < 0; }); }
-    if (Array.isArray(i.locked)) { c.locked = (c.locked || []).concat(i.locked.map(String)); if (!c.editable) c.editable = paths.filter(function (p) { return c.locked.indexOf(p) < 0; }); }
+    if (Array.isArray(i.locked)) { c.locked = (c.locked || []).concat(i.locked.map(String)); c.editable = (c.editable || paths).filter(function (p) { return c.locked.indexOf(p) < 0; }); }   /* named in both: locked */
     if (errText(i.error).trim()) c.error = Object.assign({ tool: "run", exit: 1 }, typeof i.error === "object" ? i.error : {}, { text: errText(i.error) });
     return c;
   }
@@ -1006,6 +1037,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
       var texts = c.files.map(function (f) { return { path: f.path, text: f.broken }; });
       if (v && v.pass) { end(true, "It works as it is"); return { verdict: "pass", already: true, files: texts, changed: [], diff: "", steps: "", trail: [], by: "", note: "It works as it is: nothing was changed.", evidence: "the Sandbox ran " + c.run.cmd + " and it passed", used: [] }; }
       if (!c.run || !c.run.cmd) throw new Error("Say how to run it: run.cmd");
+      if (Number(i.templates) > 0 && !(W.MeridianRepair && typeof W.MeridianRepair.repair === "function")) throw new Error("The fix templates (meridian-repair.js) are not in this app");
       if (Number(i.templates) > 0) return W.MeridianRepair.repair(c, { budget: Number(i.templates), locked: c.locked, stop: function () { return !!(ctx.signal && ctx.signal.aborted); } }).then(function (t) {
         var all = texts.map(function (x) { return (t.ok ? t.files : []).filter(function (f) { return f.path === x.path; })[0] || x; }), why = t.ok ? "" : String(t.error || t.diff || "No template fixed it.");
         end(t.ok, t.ok ? "Fixed: the Sandbox passed it" : why.split("\n")[0]);
@@ -1064,7 +1096,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
                          reset: function () { save({}); return status(); },
                          runOwn: runOwn, stepsInto: stepsInto, stopOwn: stopOwn, ownLangs: function () { return Object.keys(OWN); },
                          steer: function () { return steer(W.MeridianGen && W.MeridianGen.langs ? W.MeridianGen.langs() : []); },
-                         _card: makeCard, _debugView: debugView, _signature: signature,
+                         _card: makeCard, _mainOf: mainOf, _caseOf: caseOf, _debugView: debugView, _signature: signature,
                          /* the ladder after the templates (debugger, then the model seats) for one case, outside a run (tests): { fix, v } */
                          _ladder: function (c, lessons) { var r = { on: true, wake: [] }; return afterTemplates(r, 1, c, { fix: null, lessons: lessons || [] }); } };
 })(typeof window !== "undefined" ? window : globalThis);

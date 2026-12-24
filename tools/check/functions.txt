@@ -3713,9 +3713,11 @@ page parallel MeridianAurora.tour
 page parallel MeridianAurora.turbo
 page parallel MeridianAurora.turboSet
 page parallel MeridianAutoFeed._card
+page parallel MeridianAutoFeed._caseOf
 page parallel MeridianAutoFeed._coderFix
 page parallel MeridianAutoFeed._debugView
 page parallel MeridianAutoFeed._ladder
+page parallel MeridianAutoFeed._mainOf
 page parallel MeridianAutoFeed._signature
 page parallel MeridianAutoFeed.fixCase
 page parallel MeridianAutoFeed.on
@@ -4035,6 +4037,7 @@ page parallel MeridianFrame.mark
 page parallel MeridianFrame.on
 page parallel MeridianFrame.refresh
 page parallel MeridianGen._build
+page parallel MeridianGen._quoted
 page parallel MeridianGen.langs
 page parallel MeridianGen.load
 page parallel MeridianGen.make

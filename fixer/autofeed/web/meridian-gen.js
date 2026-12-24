@@ -33,7 +33,7 @@
     wrong_operator: "wrong operator", wrong_return: "wrong return value", resource_leak: "resource not closed",
     overflow: "integer overflow"
   };
-  var data = {}, tsMode = null, installed = null;
+  var data = {}, tsMode = null, tsAt = 0, KEEP_MS = 600000;   /* what is installed is asked again after 10 minutes: a tool may have come since */
 
   /* ---------- seeded randomness: same seed, same program, same faults ---------- */
   function rngOf(seed) {
@@ -58,6 +58,7 @@
       var x = new XMLHttpRequest();
       x.open("GET", "gen/" + lang + ".json");
       x.onload = function () {
+        if (x.status >= 400) return bad(new Error("gen/" + lang + ".json could not be read (HTTP " + x.status + ")"));   /* a file:// page has status 0 */
         try { ok(data[lang] = JSON.parse(x.responseText)); } catch (e) { bad(new Error("gen/" + lang + ".json is not valid JSON: " + e.message)); }
       };
       x.onerror = function () { bad(new Error("gen/" + lang + ".json could not be read")); };
@@ -91,7 +92,7 @@
     return { test: vals.T, suffix: suf, lines: lines, sites: sites };
   }
 
-  function srcName(L, i) { return i === 0 ? L.names.main : fill(L.names.mod, { x: "bc"[i - 1] }); }
+  function srcName(L, i) { return i === 0 ? L.names.main : fill(L.names.mod, { x: "bc"[i - 1] }); }   /* at most 3 files */
   function modName(L, i) { return srcName(L, i).replace(/\.\w+$/, ""); }
 
   /* below MULTI_MIN lines: one snippet of exactly this size tier, as a one-file program */
@@ -175,6 +176,19 @@
   /* ---------- fault candidates ---------- */
   function balanced(t) { return (t.match(/\(/g) || []).length === (t.match(/\)/g) || []).length; }
 
+  /* is this place inside a string or a comment of its line? Escaped quotes and the apostrophe of a comment (don't) do not count */
+  var HASH = { python: 1, bash: 1, ruby: 1 };
+  function quoted(t, at, lang) {
+    for (var i = 0, q = ""; i < at; i++) {
+      var ch = t[i];
+      if (q) { if (ch === "\\") i++; else if (ch === q) q = ""; continue; }
+      if (ch === "#" && HASH[lang] && (i === 0 || /[\s;]/.test(t[i - 1])) || ch === "/" && t[i + 1] === "/" && !HASH[lang] && lang !== "lua" || ch === "-" && t[i + 1] === "-" && lang === "lua" && !/\w/.test(t[i + 2] || "")) return true;
+      if (ch === "'" && lang === "rust" && !/^'(\\.[^']*|[^\\'])'/.test(t.slice(i))) continue;   /* a lifetime */
+      if (ch === "\"" || ch === "'" || ch === "`") q = ch;
+    }
+    return !!q;
+  }
+
   function candidates(L, prog) {
     var all = prog.sites.slice();
     (L.rx || []).forEach(function (r) {
@@ -196,7 +210,7 @@
         var re = /[A-Za-z_]\w*/g, m;
         while ((m = re.exec(t))) {
           var u = m[0].lastIndexOf("_");
-          if (u < 1 || !suf[m[0].slice(u)] || (t.slice(0, m.index).match(/["']/g) || []).length % 2) continue;
+          if (u < 1 || !suf[m[0].slice(u)] || quoted(t, m.index, L.lang)) continue;
           if (!names[m[0]]) { names[m[0]] = 1; continue; }   /* first sight is the definition */
           order.push({ F: F, i: i, at: m.index, name: m[0] });
         }
@@ -264,24 +278,41 @@
 
   /* TypeScript: tsc when installed (type errors are real build errors), else node's own type stripping (22.6+) */
   function probeTs() {
-    if (tsMode) return Promise.resolve(tsMode);
+    if (tsMode && Date.now() - tsAt < KEEP_MS) return Promise.resolve(tsMode);
     var cmd = "if command -v tsc >/dev/null 2>&1; then echo \"tsc $(tsc --version 2>&1)\"; fi; echo \"node $(node --version 2>&1)\"";
-    return sandboxRun({ lang: "typescript", files: [], build: "", cmd: cmd, timeoutS: 30, memMB: 512 }).then(function (r) {
+    var keep = function (m) { tsMode = m; tsAt = Date.now(); return m; };
+    return answered({ lang: "typescript", files: [], build: "", cmd: cmd, timeoutS: 30, memMB: 512 }).then(function (r) {
       var out = r.out || "", t = out.match(/^tsc .*?(\d+\.\d+(\.\d+)?)/m), n = out.match(/^node v(\d+)\.(\d+)/m);
-      if (t) return (tsMode = { via: "tsc", note: "TypeScript compiled with tsc " + t[1] + ", run with node" });
+      if (t) return keep({ via: "tsc", note: "TypeScript compiled with tsc " + t[1] + ", run with node" });
       if (n && (+n[1] > 22 || (+n[1] === 22 && +n[2] >= 6)))
-        return (tsMode = { via: "strip", note: "tsc not installed: node v" + n[1] + "." + n[2] + " runs the .ts files with --experimental-strip-types (types are not checked)" });
+        return keep({ via: "strip", note: "tsc not installed: node v" + n[1] + "." + n[2] + " runs the .ts files with --experimental-strip-types (types are not checked)" });
+      if (r.timedOut) throw outage("the check for tsc and node took longer than 30 s");
       throw new Error("TypeScript needs tsc (npm install -g typescript) or node 22.6 or newer");
     });
   }
 
+  /* the Sandbox keeps its own answer for 10 minutes; before a language is given up, it looks again */
   function checkTools(lang) {
-    return (installed ? Promise.resolve(installed) : W.MeridianEngines.ask("run", "tools", {}, { from: "fixer" }).then(function (r) { return r.output ? (installed = r.output.langs) : {}; })).then(function (m) {
+    var ask = function (q) { return W.MeridianEngines.ask("run", "tools", q, { from: "fixer" }).then(function (r) { return r.output ? r.output.langs : {}; }); };
+    return ask({}).then(function (m) { return m[lang] === false ? ask({ fresh: true }) : m; }).then(function (m) {
       if (m[lang] === false) throw new Error("The " + lang + " tools are not installed in Termux");
     });
   }
 
-  function fails(r, expect) { return !r.ok || r.timedOut || r.out !== expect; }
+  /* The Sandbox could not run it at all (Termux gone, a job refused): this says nothing about the program. One more try, then
+     the case ends with an error that is no verdict (e.outage). A program that printed more than is kept did run. */
+  function outage(why) { var e = new Error("The Sandbox gave no answer: " + String(why || "no reason given").slice(0, 300)); e.outage = true; return e; }
+  function lost(r) { return !r || !!r.error || !!r.unsure && !r.cut; }
+  function answered(o) {
+    return sandboxRun(o).then(function (r) { return lost(r) ? sandboxRun(o) : r; }).then(function (r) {
+      if (!lost(r)) return r;
+      if (r && /not installed in Termux/.test(String(r.error || r.why || ""))) throw new Error(String(r.error || r.why));
+      throw outage(r && (r.error || r.why));
+    });
+  }
+  /* a real failure that can be compared: an output that was cut could never be verified */
+  function fails(r, expect) { return !r.cut && (!r.ok || r.timedOut || r.out !== expect); }
+  function bytes(t) { return unescape(encodeURIComponent(t)).length; }
 
   /* the broken copy's real result: the tool's own error text, or for a run that only printed something else, where it differs */
   function errorOf(L, r, expect) {
@@ -309,12 +340,11 @@
     var L, prog, run, expect, rng = rngOf(lang + ":" + size + ":" + nfiles + ":" + nf + ":" + seed);
     var limits = function () {
       var base = 30 + Math.ceil(size / 40);
-      if (["c","cpp","rust","go"].indexOf(lang) >= 0) base += 45;   /* compile on phone */
-      return { timeoutS: base, memMB: L.memMB || 512 };
+      return { timeoutS: base, buildTimeoutS: base + 45, memMB: L.memMB || 512 };
     };
     var exec = function (faults) {
       var o = limits();
-      return sandboxRun({ lang: lang, files: texts(prog, faults), build: run.build, cmd: run.cmd, timeoutS: o.timeoutS, memMB: o.memMB });
+      return answered({ lang: lang, files: texts(prog, faults), build: run.build, cmd: run.cmd, timeoutS: o.timeoutS, buildTimeoutS: o.buildTimeoutS, memMB: o.memMB });
     };
     return checkTools(lang).then(function () { return load(lang); }).then(function (d) {
       L = d; return lang === "typescript" ? probeTs() : null;
@@ -333,7 +363,7 @@
       /* The clean run is the baseline for fault verification; do not return it before selecting faults. */
       expect = String(clean.out || "");
       /* the Sandbox keeps at most 22,000 bytes of stdout: a program that prints more could never be verified */
-      if (expect.length > 16000) throw new Error("generator bug: the clean " + lang + " program printed " + expect.length + " bytes (limit 16000)");
+      if (clean.cut || bytes(expect) > 16000) throw new Error("generator bug: the clean " + lang + " program printed " + bytes(expect) + " bytes (limit 16000)");
       return pickFaults();
     }).then(function (res) {
       var byPath = {}; prog.files.forEach(function (F) { byPath[F.path] = F; });
@@ -374,13 +404,17 @@
         for (i = 0; i < ks.length; i++) { u -= w[ks[i]] > 0 ? w[ks[i]] : 0.65; if (u < 0) return ks[i]; }
         return ks[ks.length - 1];
       }
+      /* only what was tried and changed nothing counts; choosing the next fault is no try */
+      function again(chosen) {
+        if (++tries >= 12) throw new Error("no fault changed the " + lang + " program's result after 12 tries");
+        return next(chosen);
+      }
       function drop(c) { pool = pool.filter(function (x) { return x !== c; }); }
       function next(chosen) {
-        if (++tries > 12) throw new Error("no fault changed the " + lang + " program's result after 12 tries");
         if (chosen.length === nf) {
           return exec(chosen).then(function (r) {
             if (fails(r, expect)) return { faults: chosen, run: r };
-            chosen.forEach(drop); return next([]);
+            chosen.forEach(drop); return again([]);
           });
         }
         var c = choose(chosen);
@@ -390,7 +424,7 @@
         if (nf === 1 || certain.indexOf(c.kind) >= 0) return next(chosen.concat([c]));
         return exec([c]).then(function (r) {
           if (fails(r, expect)) return next(chosen.concat([c]));
-          drop(c); return next(chosen);
+          drop(c); return again(chosen);
         });
       }
       return next([]);
@@ -403,7 +437,8 @@
     sizes: function () { return SIZES.slice(); },
     /* for the build or a test page: give a language's data directly instead of reading gen/<lang>.json */
     load: function (lang, obj) { data[lang] = obj; },
-    _build: function (L, size, files, seed) { return build(L, size, files, rngOf(seed)); }
+    _build: function (L, size, files, seed) { return build(L, size, Math.max(1, Math.min(3, +files || 1)), rngOf(seed)); },
+    _quoted: quoted
   };
   W.MeridianGen = Gen;
   if (typeof module !== "undefined" && module.exports) module.exports = Gen;
