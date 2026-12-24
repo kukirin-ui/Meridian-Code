@@ -44,12 +44,12 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   var KEYWORDS = toSet("if else elif elsif elseif for while do done fi then end return break continue def class function func fn let const var local " +
     "int long char void double float unsigned signed static struct enum typedef include import from as in is not and or true false True False None nil null " +
     "undefined new delete this self super sizeof case switch default try catch except finally raise throw with yield pub mut use mod impl match loop " +
-    "package go defer range map chan type interface select echo printf print puts require module begin unless until when then esac auto bool string std");
+    "package go defer range map chan type interface select echo printf print puts require module begin unless until when then esac auto bool string std constructor");
   var JVM_KEYWORDS = toSet("public private protected final abstract native synchronized transient volatile strictfp extends implements record throws instanceof boolean byte short assert fun val object companion open override internal sealed data suspend inline reified lateinit by where out infix operator tailrec expect actual typealias");
   function keyword(name, lang) { return !!KEYWORDS[name] || (lang === "java" || lang === "kotlin") && !!JVM_KEYWORDS[name]; }
 
   /* ---------- small text helpers ---------- */
-  function toSet(s) { var o = {}; s.split(/\s+/).forEach(function (k) { if (k) o[k] = 1; }); return o; }
+  function toSet(s) { var o = Object.create(null); s.split(/\s+/).forEach(function (k) { if (k) o[k] = 1; }); return o; }
   function esc(s) { return String(s).replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&"); }
   function indentOf(s) { return /^[ \t]*/.exec(s)[0]; }
   function blank(s) { return !String(s).trim(); }
@@ -68,7 +68,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   }
   /* closest names to `bad`, at most `k`, within a distance that grows with the name's length */
   function nearest(bad, pool, k) {
-    var lim = Math.max(2, Math.ceil(bad.length / 3)), seen = {}, out = [];
+    var lim = Math.max(2, Math.ceil(bad.length / 3)), seen = Object.create(null), out = [];
     pool.forEach(function (p) {
       if (!p || p === bad || seen[p]) return; seen[p] = 1;
       var d = dist(bad.toLowerCase(), p.toLowerCase());
@@ -100,11 +100,13 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       if (c === "#" && (f === "py" || f === "rb" || f === "sh") && !(f === "sh" && /[\w${]/.test(line[i - 1] || "")) && !(f === "sh" && line[i + 1] === "{")) { out += line.slice(i).replace(/./g, " "); break; }
       if (c === "/" && line[i + 1] === "/" && f === "brace") { out += line.slice(i).replace(/./g, " "); break; }
       if (c === "-" && line[i + 1] === "-" && f === "lua") { out += line.slice(i).replace(/./g, " "); break; }
-      if (c === "\"" || c === "`" && f === "brace" || (c === "'" && !(lang === "rust" && /\w/.test(line[i + 2] || "") && line[i + 2] !== "'"))) { q = c; out += c; continue; }
+      if (c === "\"" || c === "`" && f === "brace" || (c === "'" && (lang !== "rust" || rustChar(line, i)))) { q = c; out += c; continue; }
       out += c;
     }
     return out;
   }
+  /* in Rust a ' opens a character only when it closes right after one ('a', '\\n', a sign of two units); else it is a lifetime (<'a>, &'a str) */
+  function rustChar(line, i) { return line[i + 1] === "\\" || line[i + 2] === "'" || /[\ud800-\udbff]/.test(line[i + 1] || "") && line[i + 3] === "'"; }
   function idsIn(text, lang) { var m = String(text).match(/[A-Za-z_][A-Za-z0-9_]*/g) || []; return m.filter(function (x) { return !keyword(x, lang); }); }
   function count(s, ch) { var n = 0; for (var i = 0; i < s.length; i++) if (s[i] === ch) n++; return n; }
 
@@ -179,7 +181,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     /(?:^|[\s(\[])((?:\.{0,2}\/)?[\w.\/-]+\.(?:c|h|cc|cpp|cxx|hpp|go|rs|js|mjs|cjs|ts|lua|rb|py|sh|java|kt|kts)):(\d+)/gm   /* gcc/clang/go/node/lua/ruby/panics */
   ];
   function locations(text, prog) {
-    var out = [], seen = {};
+    var out = [], seen = Object.create(null);
     LOC.forEach(function (re) {
       re.lastIndex = 0; var m;
       while ((m = re.exec(text))) {
@@ -196,7 +198,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   }
   var NAME_RX = [
     /name '(\w+)' is not defined/, /undeclared (?:function|identifier) '(\w+)'/, /'(\w+)' was not declared/, /implicit declaration of function '(\w+)'/,
-    /\b(\w+) is not defined/, /(?<![\w.])\b(?:[\w.]+\.)?(\w+) is not a function/, /(?:^|: )([\w-]+): command not found/m, /undefined: (\w+)/,
+    /\b(\w+) is not defined/, /(?<!\w)(\w+) is not a function/, /(?:^|: )([\w-]+): command not found/m, /undefined: (\w+)/,
     /cannot find (?:function|value|type|macro|struct|trait)(?: `[\w:]*::)? `?(\w+)`/, /no method named `(\w+)`/, /has no attribute '(\w+)'/,
     /undefined (?:local variable or )?method [`'](\w+[?!]?)'/, /\((?:global|field|method|upvalue|local) '(\w+)'\)/, /Cannot find name '(\w+)'/,
     /unknown type name '(\w+)'/, /no member named '(\w+)'/, /Property '(\w+)' does not exist/, /uninitialized constant (\w+)/, /identifier "(\w+)" is undefined/,
@@ -243,7 +245,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   function addW(map, file, line, w) { var k = file + ":" + line; if (!map[k] || map[k].w < w) map[k] = { file: file, line: line, w: w }; }
   function localize(caseLike, error, prog) {
     prog = prog || progOf(caseLike);
-    var text = String((error && error.text) || ""), lang = caseLike.lang, map = {};
+    var text = String((error && error.text) || ""), lang = caseLike.lang, map = Object.create(null);
     locations(text, prog).forEach(function (h, i) { addW(map, h.file, h.line, 100 - 8 * Math.min(i, 8)); });
     namesIn(text).forEach(function (n) {
       var re = new RegExp("(^|[^\\w$])" + esc(n) + "(?![\\w$])");
@@ -337,7 +339,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   /* backward slice: lines that assign the ids (and the conditions around them), the return lines of the functions they
      call, and those functions' bodies at a lower weight */
   function slice(prog, F0, line0, ids0, w0, lang, map) {
-    var queue = [{ F: F0, line: line0, ids: ids0, w: w0, d: 0 }], seen = {}, steps = 0;
+    var queue = [{ F: F0, line: line0, ids: ids0, w: w0, d: 0 }], seen = Object.create(null), steps = 0;
     while (queue.length && steps++ < 300) {
       var q = queue.shift(), key = q.F.path + ":" + q.line + ":" + q.ids.join(",");
       if (seen[key] || q.w < 3) continue; seen[key] = 1;
@@ -446,7 +448,8 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     ctx.prog.forEach(function (F) {
       F.L.forEach(function (L, i) {
         if (/^\s*(#|\/\/)/.test(L)) return;
-        var q = L.replace(/(["'])(-?\d+(?:\.\d+)?)\1(?=\s*[-+*\/%)\],;]|\s*$)/g, "$2");
+        /* only a string of its own: '5' inside a longer text, or in a comment, is that text's */
+        var qm = mask(L, ctx.lang), q = L.replace(/(["'])(-?\d+(?:\.\d+)?)\1(?=\s*[-+*\/%)\],;]|\s*$)/g, function (all, mark, num, at) { return qm.charAt(at) === mark && qm.charAt(at + all.length - 1) === mark ? num : all; });
         if (q !== L) { var c = replaceLine("type", "a number written as text loses its quotes", F, i + 1, q, 0.8); if (c) out.push(c); }
         if (mixed) {
           var g = L.replace(/((?:["'][^"']*["']|\])\s*(?:\[[^\]]*\])?\s*\+\s*)(-?\d+(?:\.\d+)?)(?![\w.])/g, '$1"$2"');
@@ -489,7 +492,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       F.L.forEach(function (t, i) {
         var at = t.indexOf(bad), key = bad;
         if (at < 0 && base !== bad) { at = t.indexOf(base); key = base; }
-        if (at < 0 || !/\b(import|include|require|require_relative|source|use|from|mod|load)\b|^\s*\./.test(t)) return;
+        if (at < 0 || !/\b(import|include|require|require_relative|source|use|from|mod|load)\b|^\s*\./.test(mask(t, ctx.lang))) return;   /* the word itself, not one in a text or a comment */
         names.forEach(function (good) {
           if (good === key) return;
           var g = key === base && good.indexOf("/") >= 0 && base !== bad ? good.replace(/^.*\//, "") : good;
@@ -699,6 +702,14 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       (SWAP[op] || []).forEach(function (to) { var c = replaceLine("operator", "`" + op + "` changed to `" + to + "`", F, n, s.slice(0, at) + to + s.slice(at + op.length)); if (c) out.push(c); });
       re.lastIndex = k.index + k[0].length - 1;
     }
+    /* the same operators written without blanks: a<b, x+1, i-1. In a language with <T> a tight < or > may be a type. */
+    if (lang !== "bash" && !/^\s*(\/\*|\*|#)/.test(s)) {
+      var tight = /(?<=[\w)\]])(?<!\d[eE])(===|!==|==|!=|<=|>=|&&|\|\||<|>|\+|-|\*)(?=[\w(])/g;
+      while ((k = tight.exec(m))) {
+        if ((k[1] === "<" || k[1] === ">") && /^(cpp|rust|java|kotlin|typescript)$/.test(lang)) continue;
+        (SWAP[k[1]] || []).forEach(function (to) { var c = replaceLine("operator", "`" + k[1] + "` changed to `" + to + "`", F, n, s.slice(0, k.index) + to + s.slice(k.index + k[1].length)); if (c) out.push(c); });
+      }
+    }
     if (lang === "bash") { var b = / (!?=) /.exec(m); if (b && /\[/.test(m)) { var to = b[1] === "=" ? "!=" : "="; var c = replaceLine("operator", "`" + b[1] + "` changed to `" + to + "`", F, n, s.slice(0, b.index + 1) + to + s.slice(b.index + 1 + b[1].length)); if (c) out.push(c); } }
     /* operands of a non-commutative operator swapped */
     var ow = /(?<![\w.\[\]])([\w.\[\]]+) ([-\/]) ([\w.\[\]]+)/g;
@@ -830,7 +841,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   /* a name used exactly once that is one typo away from a name used often: almost always a misspelling (bash and
      Python create the misspelled variable silently, so there is no error to name it) */
   function lonePatterns(ctx) {
-    var cnt = {}, where = {}, out = [];
+    var cnt = Object.create(null), where = Object.create(null), out = [];
     ctx.prog.forEach(function (F) { F.L.forEach(function (t, i) { idsIn(mask(t, ctx.lang), ctx.lang).forEach(function (x) { cnt[x] = (cnt[x] || 0) + 1; where[x] = { F: F, i: i }; }); }); });
     var many = Object.keys(cnt).filter(function (x) { return cnt[x] >= 2 && x.length >= 3; });
     Object.keys(cnt).forEach(function (x) {
@@ -893,9 +904,9 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   /* ---------- one change, in one form for templates, models, cards and lessons ---------- */
   /* the changed region of the first file that changed: common lines cut from both ends */
   function change(before, after) {
-    var byPath = {}; (after || []).forEach(function (f) { byPath[f.path] = String(f.text); });
+    var byPath = Object.create(null); (after || []).forEach(function (f) { byPath[f.path] = String(f.text); });
     for (var i = 0; i < (before || []).length; i++) {
-      var f = before[i], t = String(f.text != null ? f.text : f.broken || ""), a = t.split("\n"), b = (byPath.hasOwnProperty(f.path) ? byPath[f.path] : t).split("\n");
+      var f = before[i], t = String(f.text != null ? f.text : f.broken || ""), a = t.split("\n"), b = (f.path in byPath ? byPath[f.path] : t).split("\n");
       var s = 0; while (s < a.length && s < b.length && a[s] === b[s]) s++;
       if (s === a.length && s === b.length) continue;
       var ea = a.length - 1, eb = b.length - 1; while (ea >= s && eb >= s && a[ea] === b[eb]) { ea--; eb--; }
@@ -908,9 +919,10 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     var w = n(wrong), f = n(fixed);
     return w === f ? "" : w + "\u0001" + f;   /* "": nothing that counts changed (spacing inside a line, blank lines) */
   }
+  /* a lesson that only put lines in does not say where: the same line may be right in another place, so it blocks nothing */
   function lessonKeys(lessons, lang) {
-    var out = {};
-    (lessons || []).forEach(function (l) { if (l && l.kind === "lesson" && l.lang === lang && l.tried != null) { var k = changeKey(l.wrong || "", l.tried); if (k) out[k] = 1; } });
+    var out = Object.create(null);
+    (lessons || []).forEach(function (l) { if (l && l.kind === "lesson" && l.lang === lang && l.tried != null) { var k = l.wrong ? changeKey(l.wrong, l.tried) : ""; if (k) out[k] = 1; } });
     return out;
   }
 
@@ -1007,7 +1019,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       var d = W.MeridianData;
       if (!d || typeof d.call !== "function") return null;
       var req = JSON.stringify({ "case": caseLike, error: error || {}, priors: priors() });
-      if (req.length > 900000) return null;
+      if (req.length > 300000 && unescape(encodeURIComponent(req)).length > 900000) return null;   /* bytes, as the bridge counts them */
       var o = JSON.parse(d.call("fixer.candidates", req) || "null");
       return o && o.ok === true && Array.isArray(o.candidates) ? o.candidates : null;
     } catch (e) { return null; }
@@ -1017,18 +1029,17 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     if (viaCore) return viaCore;
     var prog = progOf(caseLike), lang = caseLike.lang, text = String((error && error.text) || ""), failed = lessonKeys(caseLike.lessons, lang);
     if (!FAM[lang] || !prog.length) return [];
-    var ranked = localize(caseLike, error, prog), byFile = {};
+    var ranked = localize(caseLike, error, prog), byFile = Object.create(null);
     prog.forEach(function (F) { byFile[F.path] = F; });
     var ctx = { lang: lang, prog: prog, text: text, ranked: ranked, first: locations(text, prog)[0] || null,
                 file: function (p) { return byFile[p]; }, top: function (k) { return ranked.filter(function (h) { return h.w > 1; }).slice(0, k); } };
     var tier0 = replayPatterns(ctx, caseLike.cards);
-    if (W.MeridianStruct && caseLike.cards) { var pm = proposeMined(caseLike.cards); if (pm) ctx.proposed = pm; }
     tier0 = tier0.concat(javaImports(ctx), namePatterns(ctx), importPatterns(ctx), textNumberPatterns(ctx));
     if (isSyntax(text) || (error && /build/.test(String(error.phase || "")))) tier0 = tier0.concat(syntaxPatterns(ctx));
     tier0 = tier0.concat(twinPatterns(ctx), nullPatterns(ctx), typePatterns(ctx), lonePatterns(ctx));
     if (isDiff(error) || /\b(0 rows|empty|EOF|no such file)/i.test(text)) tier0 = tier0.concat(closePatterns(ctx));
     /* generic templates, ordered by how suspicious the line is, then by pattern cost */
-    var gen = [], doneFn = {}, cls = errClass(error);
+    var gen = [], doneFn = Object.create(null), cls = errClass(error);
     ranked.slice(0, 160).forEach(function (h) {
       var F = byFile[h.file], sc = scopeOf(F, h.line, lang), w = h.w;
       if (!doneFn[F.path + sc.a] && !sc.top) { doneFn[F.path + sc.a] = 1; donorPatterns(ctx, F, sc).forEach(function (c) { c._s = w * 1.3 / c.cost; gen.push(c); }); }
@@ -1043,7 +1054,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       line.sort(function (a, b) { return b._s - a._s; }).forEach(function (c, k) { c._s = c._s / (1 + 0.35 * k); gen.push(c); });
     });
     gen.sort(function (a, b) { return b._s - a._s; });
-    var seen = {}, out = [];
+    var seen = Object.create(null), out = [];
     tier0.concat(gen).forEach(function (c) {
       if (!c || out.length >= MAX_CANDS) return;
       var F = byFile[c.file]; if (F && failed[changeKey(F.L.slice(c.line - 1, c.line - 1 + c.del).join("\n"), c.ins.join("\n"))]) return;   /* Core: it failed before */
@@ -1080,14 +1091,15 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     return { pass: !!v.pass, cls: cls, prefix: cls === 0 ? 0 : k, sim: cls === 0 || k >= a.length ? 0 : lineSim(a[k], b[k]) };
   }
   /* real progress from s to t: more of the expected output, or a build error gone, or the same failure at a later line
-     (loc: where each error points). Never: a crash or hang that became a wrong output with no more correct lines. */
-  function progress(s, t, sLoc, tLoc, editLine) {
+     (loc: where each error points; moved: the lines the change itself put in above it, which are no progress). Never: a crash or hang that became a wrong output with no more correct lines. */
+  function progress(s, t, sLoc, tLoc, editLine, moved) {
     if (t.pass) return true;
     if (t.prefix > s.prefix) return true;
     if (t.prefix < s.prefix) return false;
     if (s.cls === 0 && t.cls > 0) return true;
-    return t.cls === s.cls && t.cls < 2 && !!(sLoc && tLoc && sLoc.file === tLoc.file && tLoc.line > sLoc.line && tLoc.line !== editLine);
+    return t.cls === s.cls && t.cls < 2 && !!(sLoc && tLoc && sLoc.file === tLoc.file && tLoc.line - (tLoc.line > editLine ? moved || 0 : 0) > sLoc.line && tLoc.line !== editLine);
   }
+  function linesOf(files, path) { return files.reduce(function (n, f) { return f.path === path ? String(f.text).split("\n").length : n; }, 0); }
   /* the order of equal progress: further output, then a later kind of failure, then a nearer first differing line */
   function better(t, s) { return !s || t.prefix - s.prefix || t.cls - s.cls || t.sim - s.sim; }
   /* 2.6.25: how close a wrong line is. Words that match count 1, a number counts by how near it is
@@ -1100,7 +1112,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       var p = ta[j], q = tb[j];
       if (q == null) continue;
       if (p === q) m += 1;
-      else if (num.test(p) && num.test(q)) { var u = Number(p), w = Number(q); m += 0.5 * (1 - Math.min(1, Math.abs(u - w) / Math.max(Math.abs(u), Math.abs(w), 1))); }
+      else if (num.test(p) && num.test(q)) { var u = Number(p), w = Number(q); if (isFinite(u) && isFinite(w)) m += 0.5 * (1 - Math.min(1, Math.abs(u - w) / Math.max(Math.abs(u), Math.abs(w), 1))); }
     }
     return 0.9 * m / Math.max(ta.length, tb.length);
   }
@@ -1109,16 +1121,16 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   /* one run of a case with these files (null: as it is), by the run engine (run.code): { pass, diff, exit, out, err, ms,
      timedOut, phase, unsure, error }. pass "exit" in the case: exit 0 is the pass, else stdout must be expect, byte for byte */
   function check(caseObj, files, o) {
-    var c = caseObj || {}, rn = c.run || {}, by = {};
+    var c = caseObj || {}, rn = c.run || {}, by = Object.create(null);
     (files || []).forEach(function (f) { if (f && f.path != null) by[String(f.path)] = String(f.text == null ? "" : f.text); });
-    return W.MeridianEngines.code({ lang: c.lang, files: (c.files || []).map(function (f) { return { path: f.path, text: by.hasOwnProperty(f.path) ? by[f.path] : String(f.broken == null ? "" : f.broken) }; }),
+    return W.MeridianEngines.code({ lang: c.lang, files: (c.files || []).map(function (f) { return { path: f.path, text: f.path in by ? by[f.path] : String(f.broken == null ? "" : f.broken) }; }),
       build: rn.build, cmd: rn.cmd, expect: c.pass === "exit" ? null : String(c.expect == null ? "" : c.expect), limit: rn.timeoutS, buildLimit: rn.buildTimeoutS, memMB: rn.memMB }, { from: "fixer", signal: o && o.signal })
       .then(function (r) { r.diff = r.pass ? "" : r.why; return r; });
   }
   /* many versions of a case at once: [{ n, pass, diff, .. as check }] in order; one that was still running when another passed
      is not among them. An engine that takes no tries is asked for each */
   function checkMany(caseObj, list, o) {
-    var c = caseObj || {}, rn = c.run || {}, start = (c.files || []).map(function (f) { return { path: f.path, text: String(f.broken == null ? "" : f.broken) }; }), was = {};
+    var c = caseObj || {}, rn = c.run || {}, start = (c.files || []).map(function (f) { return { path: f.path, text: String(f.broken == null ? "" : f.broken) }; }), was = Object.create(null);
     if (list.length < 2) return check(c, list[0], o).then(function (v) { v.n = 0; return [v]; });
     start.forEach(function (f) { was[f.path] = f.text; });
     return W.MeridianEngines.code({ lang: c.lang, files: start, tries: list.map(function (files) { return files.filter(function (f) { return f.text !== was[f.path]; }); }),
@@ -1138,9 +1150,9 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     if (opts.cards && opts.cards.length) seedFromCards(opts.cards);
     var expect = String(caseObj.expect == null ? "" : caseObj.expect);
     var start = (caseObj.files || []).map(function (f) { return { path: f.path, text: String(f.broken == null ? "" : f.broken) }; });
-    var tries = 0, seen = {}, win = null, fatal = null, frontier = [], best = null;   /* best: the furthest real progress of a failed run */
+    var tries = 0, seen = Object.create(null), win = null, fatal = null, frontier = [], best = null;   /* best: the furthest real progress of a failed run */
     seen[start.map(function (f) { return f.text; }).join("\u0000")] = 1;
-    var locked = Array.isArray(opts.locked) ? opts.locked.map(String) : [], startText = {};
+    var locked = Array.isArray(opts.locked) ? opts.locked.map(String) : [], startText = Object.create(null);
     start.forEach(function (f) { startText[f.path] = f.text; });
 
     function explore(st, depth, cap) {
@@ -1158,18 +1170,18 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
         var last = found.length && depth < DEPTH ? Math.floor(budget * 0.6) : budget, k = Math.min(TOGETHER, list.length - idx, last - tries, cap - used);
         if (win || fatal || stopped() || k < 1) return Promise.resolve(found);
         var part = list.slice(idx, idx + k), first = tries; idx += k; tries += k; used += k;
-        return checkMany(caseObj, part.map(function (c) { return c.files; })).then(function (vs) { if (vs.some(function (v) { return v.pass; })) tries = first + vs[vs.length - 1].n + 1; vs.forEach(function (v) { hear(part[v.n], v, first + v.n + 1); }); },
+        return checkMany(caseObj, part.map(function (c) { return c.files; })).then(function (vs) { if (vs.some(function (v) { return v.pass; })) tries = first + 1 + vs.reduce(function (n, v) { return Math.max(n, v.n); }, 0); vs.forEach(function (v) { if (!fatal) hear(part[v.n], v, first + v.n + 1); }); },
           function (e) { fatal = String(e && e.message || e); }).then(pump);
       }
       function hear(c, v, n) {
         if (v && v.error) { fatal = v.error; return; }
         var sc = reach(v, expect), err = sc.pass ? null : errorFrom(v, expect), loc = err ? firstLoc(err, progOf({ files: c.files })) : null;
-        var prog = progress(st.s, sc, st.loc, loc, c.line);
+        var prog = progress(st.s, sc, st.loc, loc, c.line, loc && loc.file === c.file ? linesOf(c.files, c.file) - linesOf(st.files, c.file) : 0);
         learn(caseObj.lang, errClass(st.error), c.pattern, v.pass ? 1 : prog ? 0.5 : 0);
         onTry({ n: n, of: budget, depth: depth, pattern: c.pattern, desc: c.desc, file: c.file, line: c.line, pass: !!v.pass, progress: prog && !v.pass, diff: v.diff || "", ms: v.ms || 0 });
-        if (v.pass) { if (!win) win = { files: c.files, pattern: st.chain.concat([c.pattern]).join("+"), desc: st.chain.concat([c.desc]).join("; "), depth: depth }; return; }
+        if (v.pass) { if (!win) win = { files: c.files, pattern: st.chain.concat([c.pattern]).join("+"), desc: (st.descs || []).concat([c.desc]).join("; "), depth: depth }; return; }
         if (!prog) return;
-        var at = { files: c.files, error: err, s: sc, loc: loc, chain: st.chain.concat([c.pattern]), descs: c.desc };
+        var at = { files: c.files, error: err, s: sc, loc: loc, chain: st.chain.concat([c.pattern]), descs: (st.descs || []).concat([c.desc]) };
         if (better(sc, best && best.s) > 0) best = at;
         if (depth < DEPTH) found.push(at);
       }
@@ -1193,7 +1205,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       tries++;
       if (v && v.error) { fatal = v.error; return; }
       if (v.pass) { fatal = "The broken program already passes; nothing to repair."; return; }
-      var err = Object.assign({}, caseObj.error || errorFrom(v, expect), { out: v.out, phase: v.phase });
+      var err = Object.assign({}, typeof caseObj.error === "string" && caseObj.error ? { text: caseObj.error } : caseObj.error || errorFrom(v, expect), { out: v.out, phase: v.phase });
       frontier = [{ files: start, error: err, s: reach(v, expect), loc: firstLoc(err, progOf({ files: start })), chain: [] }];
       return level(1);
     }, function (e) { fatal = String(e && e.message || e); }).then(function () {

@@ -35,7 +35,7 @@ public final class TemplateRepair {
 
     /** how far a run got: pass; cls 0 does not build or parse, 1 crash or hang, 2 ran to its end, 3 passed; prefix; sim */
     public static final class Reach { public final boolean pass; public final int cls, prefix; public final double sim; Reach(boolean p, int c, int x, double s) { pass = p; cls = c; prefix = x; sim = s; } }
-    static final class State { List<Map<String, Object>> files; Map<String, Object> error; Reach s; ErrorFacts.Loc loc; List<String> chain; String descs; }
+    static final class State { List<Map<String, Object>> files; Map<String, Object> error; Reach s; ErrorFacts.Loc loc; List<String> chain; List<String> descs = new ArrayList<>(); }
 
     public static int budgetFor(Map<String, Object> c) {
         int lines = 0;
@@ -70,13 +70,16 @@ public final class TemplateRepair {
     }
 
     /** real progress from s to t (loc: where each error points; never a crash that only became a wrong output) */
-    public static boolean progress(Reach s, Reach t, ErrorFacts.Loc sLoc, ErrorFacts.Loc tLoc, int editLine) {
+    public static boolean progress(Reach s, Reach t, ErrorFacts.Loc sLoc, ErrorFacts.Loc tLoc, int editLine) { return progress(s, t, sLoc, tLoc, editLine, 0); }
+    /** moved: the lines the change itself put in above the later place, which are no progress */
+    public static boolean progress(Reach s, Reach t, ErrorFacts.Loc sLoc, ErrorFacts.Loc tLoc, int editLine, int moved) {
         if (t.pass) return true;
         if (t.prefix > s.prefix) return true;
         if (t.prefix < s.prefix) return false;
         if (s.cls == 0 && t.cls > 0) return true;
-        return t.cls == s.cls && t.cls < 2 && sLoc != null && tLoc != null && sLoc.file.equals(tLoc.file) && tLoc.line > sLoc.line && tLoc.line != editLine;
+        return t.cls == s.cls && t.cls < 2 && sLoc != null && tLoc != null && sLoc.file.equals(tLoc.file) && tLoc.line - (tLoc.line > editLine ? moved : 0) > sLoc.line && tLoc.line != editLine;
     }
+    static int linesOf(List<Map<String, Object>> files, String path) { int n = 0; for (Map<String, Object> f : files) if (path.equals(Js.string(f.get("path")))) n = Js.string(f.get("text")).split("\n", -1).length; return n; }
     /** the order of equal progress: further output, a later kind of failure, a nearer first differing line */
     static double better(Reach t, Reach s) {
         if (s == null) return 1;
@@ -94,7 +97,7 @@ public final class TemplateRepair {
             String p = ta.get(j), q = j < tb.size() ? tb.get(j) : null;
             if (q == null) continue;
             if (p.equals(q)) m += 1;
-            else if (NUM.matcher(p).find() && NUM.matcher(q).find()) { double u = Double.parseDouble(p), w = Double.parseDouble(q); m += 0.5 * (1 - Math.min(1, Math.abs(u - w) / Math.max(Math.max(Math.abs(u), Math.abs(w)), 1))); }
+            else if (NUM.matcher(p).find() && NUM.matcher(q).find()) { double u = Double.parseDouble(p), w = Double.parseDouble(q); if (!Double.isInfinite(u) && !Double.isInfinite(w)) m += 0.5 * (1 - Math.min(1, Math.abs(u - w) / Math.max(Math.max(Math.abs(u), Math.abs(w)), 1))); }
         }
         return 0.9 * m / Math.max(ta.size(), tb.size());
     }
@@ -111,7 +114,7 @@ public final class TemplateRepair {
     public TemplateRepair(Map<String, Object> caseObj, Map<String, Object> opts, Sandbox sandbox, Priors priors, OnTry onTry, java.util.function.BooleanSupplier stop) {
         this.caseObj = caseObj; this.S = sandbox; this.priors = priors; this.onTry = onTry == null ? t -> { } : onTry; this.stopped = stop == null ? () -> false : stop;
         Object b = opts == null ? null : opts.get("budget");
-        this.budget = Math.max(1, b instanceof Double && (Double) b != 0 ? ((Double) b).intValue() : budgetFor(caseObj));
+        this.budget = Math.max(1, b instanceof Number && ((Number) b).doubleValue() != 0 ? ((Number) b).intValue() : budgetFor(caseObj));
         this.cards = opts != null && opts.get("cards") instanceof List ? list(opts.get("cards")) : null;
         this.lessons = opts != null && opts.get("lessons") instanceof List ? list(opts.get("lessons")) : null;
         if (opts != null) for (Object l : list(opts.get("locked"))) locked.add(Js.string(l));
@@ -132,7 +135,7 @@ public final class TemplateRepair {
         if (v != null && truthy(v.get("error"))) fatal = Js.string(v.get("error"));
         else if (truthy(v.get("pass"))) fatal = "The broken program already passes; nothing to repair.";
         else {
-            Map<String, Object> err = new LinkedHashMap<>(caseObj.get("error") instanceof Map ? obj(caseObj.get("error")) : errorFrom(v, expect));
+            Map<String, Object> err = new LinkedHashMap<>(caseObj.get("error") instanceof Map ? obj(caseObj.get("error")) : caseObj.get("error") instanceof String && truthy(caseObj.get("error")) ? java.util.Collections.<String, Object>singletonMap("text", caseObj.get("error")) : errorFrom(v, expect));
             err.put("out", v.get("out")); err.put("phase", v.get("phase"));
             State st = new State(); st.files = start; st.error = err; st.s = reach(v, expect); st.loc = firstLoc(err, start); st.chain = new ArrayList<>();
             frontier.add(st);
@@ -184,7 +187,7 @@ public final class TemplateRepair {
         Reach sc = reach(v, expect);
         Map<String, Object> err = sc.pass ? null : errorFrom(v, expect);
         ErrorFacts.Loc loc = err != null ? firstLoc(err, c.files) : null;
-        boolean prog = progress(st.s, sc, st.loc, loc, c.line);
+        boolean prog = progress(st.s, sc, st.loc, loc, c.line, loc != null && loc.file.equals(c.file) ? linesOf(c.files, c.file) - linesOf(st.files, c.file) : 0);
         boolean pass = truthy(v.get("pass"));
         priors.learn(lang, ErrorFacts.errClass(st.error), c.pattern, pass ? 1 : prog ? 0.5 : 0);
         Map<String, Object> t = new LinkedHashMap<>();
@@ -194,13 +197,13 @@ public final class TemplateRepair {
         if (pass) {
             if (win == null) {
                 List<String> ch = new ArrayList<>(st.chain); ch.add(c.pattern);
-                List<String> ds = new ArrayList<>(st.chain); ds.add(c.desc);          /* as the old code: the chain's patterns, then this desc */
+                List<String> ds = new ArrayList<>(st.descs); ds.add(c.desc);
                 win = new LinkedHashMap<>(); win.put("files", c.files); win.put("pattern", String.join("+", ch)); win.put("desc", String.join("; ", ds)); win.put("depth", (double) depth);
             }
             return;
         }
         if (!prog) return;
-        State at = new State(); at.files = c.files; at.error = err; at.s = sc; at.loc = loc; at.chain = new ArrayList<>(st.chain); at.chain.add(c.pattern); at.descs = c.desc;
+        State at = new State(); at.files = c.files; at.error = err; at.s = sc; at.loc = loc; at.chain = new ArrayList<>(st.chain); at.chain.add(c.pattern); at.descs = new ArrayList<>(st.descs); at.descs.add(c.desc);
         if (better(sc, best == null ? null : best.s) > 0) best = at;
         if (depth < DEPTH) found.add(at);
     }
@@ -230,6 +233,6 @@ public final class TemplateRepair {
     static List<Object> list(Object v) { return v instanceof List ? (List<Object>) v : new ArrayList<Object>(); }
     @SuppressWarnings("unchecked")
     static Map<String, Object> obj(Object v) { return v instanceof Map ? (Map<String, Object>) v : new LinkedHashMap<String, Object>(); }
-    static boolean zero(Object v) { return v instanceof Double && (Double) v == 0; }
-    static boolean truthy(Object v) { return v != null && !Boolean.FALSE.equals(v) && !"".equals(v) && !(v instanceof Double && ((Double) v == 0 || ((Double) v).isNaN())); }
+    static boolean zero(Object v) { return v instanceof Number && ((Number) v).doubleValue() == 0; }
+    static boolean truthy(Object v) { return v != null && !Boolean.FALSE.equals(v) && !"".equals(v) && !(v instanceof Number && (((Number) v).doubleValue() == 0 || Double.isNaN(((Number) v).doubleValue()))); }
 }

@@ -1607,5 +1607,163 @@
       "text": "Main.java:3: error: ')' expected\n    System.out.println(1 + 2;\n                            ^",
       "phase": "build"
     }
+  },
+  {
+    "id": "b-tight-py",
+    "lang": "python",
+    "files": [
+      {
+        "path": "main.py",
+        "text": "def f(a, b):\n    if a<b:\n        return a+1\n    return xs[a-1]*2 if a else 1e-5\nprint(f(1,2))\n"
+      }
+    ],
+    "expect": "1\n",
+    "error": {
+      "tool": "run",
+      "exit": 1.0,
+      "text": "exit 0, but stdout differs from the expected output at line 1\nexpected: 3\ngot:      2"
+    }
+  },
+  {
+    "id": "b-tight-js",
+    "lang": "javascript",
+    "files": [
+      {
+        "path": "main.js",
+        "text": "function f(i,n){\n  while(i<n&&i!==3){i+=1;}\n  return i>=n||(i)-1;\n}\nconsole.log(f(0,5));\n"
+      }
+    ],
+    "expect": "1\n",
+    "error": {
+      "tool": "run",
+      "exit": 1.0,
+      "text": "exit 0, but stdout differs from the expected output at line 1\nexpected: 4\ngot:      3"
+    }
+  },
+  {
+    "id": "b-tight-cpp",
+    "lang": "cpp",
+    "files": [
+      {
+        "path": "main.cpp",
+        "text": "#include <vector>\nint f(std::vector<int> v){\n  int s=0;\n  for(int i=0;i<=3;i++) s=s+v[i]-1;\n  return s;\n}\n"
+      }
+    ],
+    "expect": "1\n",
+    "error": {
+      "tool": "run",
+      "exit": 1.0,
+      "text": "exit 0, but stdout differs from the expected output at line 1\nexpected: 4\ngot:      3"
+    }
+  },
+  {
+    "id": "b-life",
+    "lang": "rust",
+    "files": [
+      {
+        "path": "src/main.rs",
+        "text": "fn pick<'a>(x: &'a str, y: &'a str) -> &'a str {\n    if x.len() < y.len() { x } else { y } // it's 'a\n}\nfn main() { let c = 'x'; let d = '\\n'; let e = 'é'; println!(\"{}\", pick(\"a\", \"bb\")); }\n"
+      }
+    ],
+    "expect": "1\n",
+    "error": {
+      "tool": "run",
+      "exit": 1.0,
+      "text": "exit 0, but stdout differs from the expected output at line 1\nexpected: bb\ngot:      a"
+    }
+  },
+  {
+    "id": "b-names",
+    "lang": "javascript",
+    "files": [
+      {
+        "path": "main.js",
+        "text": "class A {\n  constructor(size) { this.size = size; }\n  toString() { return 'A' + this.size; }\n}\nconst hasOwnProperty = 1, valueOf = 2;\nconsole.log(String(new A(valueOf + hasOwnProperty)), toStrin);\n"
+      }
+    ],
+    "expect": "1\n",
+    "error": {
+      "tool": "run",
+      "exit": 1.0,
+      "text": "main.js:6\nReferenceError: toStrin is not defined\n    at main.js:6:60"
+    }
+  },
+  {
+    "id": "b-quoted",
+    "lang": "python",
+    "files": [
+      {
+        "path": "main.py",
+        "text": "msg = \"take '5', then '6'\"  # '7'\nn = '5'\nprint(n + 1, msg)\n"
+      }
+    ],
+    "expect": "1\n",
+    "error": {
+      "tool": "run",
+      "exit": 1.0,
+      "text": "  File \"main.py\", line 3, in <module>\n    print(n + 1, msg)\nTypeError: can only concatenate str (not \"int\") to str"
+    }
+  },
+  {
+    "id": "b-import",
+    "lang": "python",
+    "files": [
+      {
+        "path": "main.py",
+        "text": "print(\"import jsn from text\")  # import jsn\nimport jsn\nprint(jsn.dumps(1))\n"
+      }
+    ],
+    "expect": "1\n",
+    "error": {
+      "tool": "run",
+      "exit": 1.0,
+      "text": "  File \"main.py\", line 2, in <module>\n    import jsn\nModuleNotFoundError: No module named 'jsn'"
+    }
+  },
+  {
+    "id": "b-lesson",
+    "lang": "python",
+    "files": [
+      {
+        "path": "main.py",
+        "text": "import sys\ndef total(xs):\n    s = 0\n    for x in xs:\n        s = s + x\n    return ss\nprint(total([1]))\n"
+      }
+    ],
+    "expect": "1\n",
+    "error": {
+      "tool": "run",
+      "exit": 1.0,
+      "text": "  File \"main.py\", line 6, in total\n    return ss\nNameError: name 'ss' is not defined"
+    },
+    "lessons": [
+      {
+        "kind": "lesson",
+        "lang": "python",
+        "wrong": "    return ss",
+        "tried": "    return s"
+      },
+      {
+        "kind": "lesson",
+        "lang": "python",
+        "wrong": "",
+        "tried": "    pass"
+      }
+    ]
+  },
+  {
+    "id": "b-method-after-call",
+    "lang": "javascript",
+    "files": [
+      {
+        "path": "main.js",
+        "text": "console.log(\"meridian\".slice(1, 5).toUppercase() + 55);\n"
+      }
+    ],
+    "expect": "ERID55\n",
+    "error": {
+      "tool": "node",
+      "exit": 1.0,
+      "text": "/tmp/x/main.js:1\nTypeError: \"meridian\".slice(...).toUppercase is not a function\n    at Object.<anonymous> (/tmp/x/main.js:1:36)"
+    }
   }
 ]

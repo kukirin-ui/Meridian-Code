@@ -79,4 +79,10 @@ public class SecretScanTest {
         assertFalse(out, out.contains("MIIEow"));
         assertEquals("", SecretScan.mask(null));
     }
+
+    /** a long text without blanks took seconds on the page: one rule read it from every letter anew */
+    @Test(timeout = 3000) public void aLongTextIsReadOnce() {
+        for (String t : new String[] { "r", "a.b-c+", "api_key_", "token ", "eyJabcdefghijk.", "Cookie: " }) SecretScan.mask(t.repeat(200000 / t.length()));
+        assertFalse(SecretScan.mask("git+https://user:hunter2pass@example.org/x").contains("hunter2pass"));
+    }
 }

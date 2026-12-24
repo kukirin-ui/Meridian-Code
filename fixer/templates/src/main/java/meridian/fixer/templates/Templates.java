@@ -109,7 +109,10 @@ public final class Templates {
         for (File F : ctx.prog) for (int i = 0; i < F.L.size(); i++) {
             String L = F.L.get(i);
             if (COMMENT.matcher(L).find()) continue;
-            String q = Js.replace(QUOTED_NUM, L, "$2", true);
+            /* only a string of its own: '5' inside a longer text, or in a comment, is that text's */
+            String qm = Program.mask(L, ctx.lang); Matcher qk = QUOTED_NUM.matcher(L); StringBuffer qb = new StringBuffer();
+            while (qk.find()) { char mark = qk.group(1).charAt(0); qk.appendReplacement(qb, Matcher.quoteReplacement(qm.charAt(qk.start()) == mark && qm.charAt(qk.end() - 1) == mark ? qk.group(2) : qk.group())); }
+            String q = qk.appendTail(qb).toString();
             if (!q.equals(L)) add(out, replaceLine("type", "a number written as text loses its quotes", F, i + 1, q, 0.8));
             if (mixed) { String g = Js.replace(JOINED_NUM, L, "$1\"$2\"", true); if (!g.equals(L)) add(out, replaceLine("type", "the number joined to a string becomes text", F, i + 1, g, 0.85)); }
             if (concat && HAS_JOIN.matcher(L).find()) {
@@ -166,7 +169,7 @@ public final class Templates {
         for (File F : ctx.prog) for (int i = 0; i < F.L.size(); i++) {
             String t = F.L.get(i); int at = t.indexOf(bad); String key = bad;
             if (at < 0 && !base.equals(bad)) { at = t.indexOf(base); key = base; }
-            if (at < 0 || !IMPORT_LINE.matcher(t).find()) continue;
+            if (at < 0 || !IMPORT_LINE.matcher(Program.mask(t, ctx.lang)).find()) continue;   /* the word itself, not one in a text or a comment */
             for (String good : names) {
                 if (good.equals(key)) continue;
                 String g = key.equals(base) && good.indexOf("/") >= 0 && !base.equals(bad) ? Js.replace(DIR, good, "", false) : good;
@@ -405,6 +408,7 @@ public final class Templates {
     }
     private static final Pattern OPS = Js.re(" (===|!==|==|!=|~=|<=|>=|&&|\\|\\||\\+=|-=|<|>|\\+|-|\\*|\\/|and|or|-eq|-ne|-lt|-le|-gt|-ge) "), SH_TEST_OP = Js.re("^-(eq|ne|lt|le|gt|ge)$"),
         SH_EQ = Js.re(" (!?=) "), BRACKET = Js.re("\\["), OPERANDS = Js.re("([\\w.\\[\\]]+) ([-\\/]) ([\\w.\\[\\]]+)"), DIGITS = Js.re("^\\d+$");
+    private static final Pattern NO_CODE = Js.re("^\\s*(\\/\\*|\\*|#)"), TIGHT_OPS = Js.re("(?<=[\\w)\\]])(?<!\\d[eE])(===|!==|==|!=|<=|>=|&&|\\|\\||<|>|\\+|-|\\*)(?=[\\w(])");
     static List<Cand> operatorPatterns(File F, int n, String lang) {
         String s = F.L.get(n - 1), m = Program.mask(s, lang); List<Cand> out = new ArrayList<>();
         Matcher k = OPS.matcher(m); int from = 0;
@@ -415,6 +419,14 @@ public final class Templates {
             if (("and".equals(op) || "or".equals(op)) && !("python".equals(lang) || "lua".equals(lang) || "ruby".equals(lang))) continue;
             for (String to : SWAP.getOrDefault(op, new String[0])) add(out, replaceLine("operator", "`" + op + "` changed to `" + to + "`", F, n, slice(s, 0, at) + to + slice(s, at + op.length()), 0));
             from = k.end() - 1;
+        }
+        /* the same operators written without blanks: a<b, x+1, i-1. In a language with <T> a tight < or > may be a type. */
+        if (!"bash".equals(lang) && !NO_CODE.matcher(s).find()) {
+            Matcher t = TIGHT_OPS.matcher(m); boolean types = "cpp".equals(lang) || "rust".equals(lang) || "java".equals(lang) || "kotlin".equals(lang) || "typescript".equals(lang);
+            while (t.find()) {
+                String op = t.group(1); if (types && ("<".equals(op) || ">".equals(op))) continue;
+                for (String to : SWAP.getOrDefault(op, new String[0])) add(out, replaceLine("operator", "`" + op + "` changed to `" + to + "`", F, n, slice(s, 0, t.start()) + to + slice(s, t.start() + op.length()), 0));
+            }
         }
         if ("bash".equals(lang)) { Matcher b = SH_EQ.matcher(m); if (b.find() && BRACKET.matcher(m).find()) { String to = "=".equals(b.group(1)) ? "!=" : "="; add(out, replaceLine("operator", "`" + b.group(1) + "` changed to `" + to + "`", F, n, slice(s, 0, b.start() + 1) + to + slice(s, b.start() + 1 + b.group(1).length()), 0)); } }
         Matcher ow = OPERANDS.matcher(m);
@@ -688,7 +700,7 @@ public final class Templates {
         Set<String> out = new HashSet<>();
         if (lessons != null) for (Object o : lessons) {
             if (!(o instanceof Map)) continue; Map<String, Object> l = (Map<String, Object>) o;
-            if ("lesson".equals(l.get("kind")) && lang.equals(l.get("lang")) && l.get("tried") != null) { String k = changeKey(truthy(l.get("wrong")) ? Js.string(l.get("wrong")) : "", Js.string(l.get("tried"))); if (!k.isEmpty()) out.add(k); }
+            if ("lesson".equals(l.get("kind")) && lang.equals(l.get("lang")) && l.get("tried") != null) { String k = truthy(l.get("wrong")) ? changeKey(Js.string(l.get("wrong")), Js.string(l.get("tried"))) : "";   /* lines only put in do not say where: they block nothing */ if (!k.isEmpty()) out.add(k); }
         }
         return out;
     }
@@ -782,5 +794,5 @@ public final class Templates {
         return res;
     }
 
-    static boolean truthy(Object v) { return v != null && !Boolean.FALSE.equals(v) && !"".equals(v) && !(v instanceof Double && ((Double) v == 0 || ((Double) v).isNaN())); }
+    static boolean truthy(Object v) { return v != null && !Boolean.FALSE.equals(v) && !"".equals(v) && !(v instanceof Number && (((Number) v).doubleValue() == 0 || Double.isNaN(((Number) v).doubleValue()))); }
 }

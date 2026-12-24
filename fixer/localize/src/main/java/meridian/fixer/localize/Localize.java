@@ -48,7 +48,7 @@ public final class Localize {
         List<Sbfl.Location> ranked = new ArrayList<>(map.values());
         ranked.sort((a, b) -> { if (b.w - a.w != 0) return b.w - a.w < 0 ? -1 : 1; int c = a.file.compareTo(b.file); return c != 0 ? (c < 0 ? -1 : 1) : a.line - b.line; });
         if (coverage != null) {
-            double tf = coverage.get("totalFailed") instanceof Double ? (Double) coverage.get("totalFailed") : 0;
+            double tf = coverage.get("totalFailed") instanceof Number ? ((Number) coverage.get("totalFailed")).doubleValue() : 0;
             if (tf != 0) ranked = Sbfl.rerank(ranked, ints(coverage.get("failed")), ints(coverage.get("passed")), (int) tf);
         }
         return ranked;
@@ -56,7 +56,7 @@ public final class Localize {
     @SuppressWarnings("unchecked")
     static Map<String, Integer> ints(Object o) {
         Map<String, Integer> m = new LinkedHashMap<>();
-        if (o instanceof Map) for (Map.Entry<String, Object> e : ((Map<String, Object>) o).entrySet()) if (e.getValue() instanceof Double) m.put(e.getKey(), ((Double) e.getValue()).intValue());
+        if (o instanceof Map) for (Map.Entry<String, Object> e : ((Map<String, Object>) o).entrySet()) if (e.getValue() instanceof Number) m.put(e.getKey(), ((Number) e.getValue()).intValue());
         return m;
     }
 
@@ -138,7 +138,7 @@ public final class Localize {
         Matcher a = re.matcher(want), b = re.matcher(got);
         if (!a.find() || !b.find()) return all;
         List<String> ids = new ArrayList<>();
-        for (int i = 1; i <= a.groupCount(); i++) if (!java.util.Objects.equals(a.group(i), b.group(i))) for (String x : Program.idsIn(f.exprs.get(i - 1))) if (!ids.contains(x)) ids.add(x);
+        for (int i = 1; i <= a.groupCount(); i++) if (!java.util.Objects.equals(a.group(i), b.group(i))) for (String x : Program.idsIn(f.exprs.get(i - 1), lang)) if (!ids.contains(x)) ids.add(x);
         return ids.isEmpty() ? all : ids;
     }
 

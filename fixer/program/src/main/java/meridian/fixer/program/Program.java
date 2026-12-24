@@ -59,9 +59,8 @@ public final class Program {
     public static final Set<String> KEYWORDS = new HashSet<>(Arrays.asList(("if else elif elsif elseif for while do done fi then end return break continue def class function func fn let const var local "
         + "int long char void double float unsigned signed static struct enum typedef include import from as in is not and or true false True False None nil null "
         + "undefined new delete this self super sizeof case switch default try catch except finally raise throw with yield pub mut use mod impl match loop "
-        + "package go defer range map chan type interface select echo printf print puts require module begin unless until when then esac auto bool string std "
-        /* the old keyword set was a plain JavaScript object, so the names every object has counted as keywords too */
-        + "constructor hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString valueOf __proto__ __defineGetter__ __defineSetter__ __lookupGetter__ __lookupSetter__").split("\\s+")));
+        + "package go defer range map chan type interface select echo printf print puts require module begin unless until when then esac auto bool string std constructor "
+        ).split("\\s+")));
     /** Java's and Kotlin's own keywords: keywords only in a Java or Kotlin program. In the other languages they are ordinary
      *  names (Python's open(), data, object), so the shared set above stays the old one and the repair answers stay the same */
     public static final Set<String> JVM_KEYWORDS = new HashSet<>(Arrays.asList(("public private protected final abstract native synchronized transient volatile strictfp extends implements record throws instanceof boolean byte short assert fun val object companion open override internal sealed data suspend inline reified lateinit by where out infix operator tailrec expect actual typealias").split("\\s+")));
@@ -76,7 +75,11 @@ public final class Program {
     public static boolean blank(String s) { return s == null || Js.trim(s).isEmpty(); }
     public static int count(String s, char ch) { int n = 0; for (int i = 0; i < s.length(); i++) if (s.charAt(i) == ch) n++; return n; }
 
-    private static final Pattern SH_HASH_PREV = Js.re("[\\w${]"), RUST_CH = Js.re("\\w"), ANY = Js.re(".");
+    private static final Pattern SH_HASH_PREV = Js.re("[\\w${]"), ANY = Js.re(".");
+    /** in Rust a ' opens a character only when it closes right after one ('a', '\\n', a sign of two units); else it is a lifetime (<'a>, &'a str) */
+    private static boolean rustChar(String s, int i) {
+        return i + 1 < s.length() && s.charAt(i + 1) == '\\' || i + 2 < s.length() && s.charAt(i + 2) == '\'' || i + 3 < s.length() && Character.isHighSurrogate(s.charAt(i + 1)) && s.charAt(i + 3) == '\'';
+    }
     /** string literals and comments blanked (same length); bash double-quoted text is kept (it holds code) */
     public static String mask(String line, String lang) {
         String f = FAM.get(lang); StringBuilder out = new StringBuilder(); Character q = null;
@@ -100,8 +103,7 @@ public final class Program {
             if (c == '#' && ("py".equals(f) || "rb".equals(f) || "sh".equals(f)) && !("sh".equals(f) && SH_HASH_PREV.matcher(prev).find()) && !("sh".equals(f) && "{".equals(next))) { out.append(Js.replace(ANY, line.substring(i), " ", true)); break; }
             if (c == '/' && "/".equals(next) && "brace".equals(f)) { out.append(Js.replace(ANY, line.substring(i), " ", true)); break; }
             if (c == '-' && "-".equals(next) && "lua".equals(f)) { out.append(Js.replace(ANY, line.substring(i), " ", true)); break; }
-            String i2 = i + 2 < line.length() ? String.valueOf(line.charAt(i + 2)) : "";
-            if (c == '"' || c == '`' && "brace".equals(f) || (c == '\'' && !("rust".equals(lang) && RUST_CH.matcher(i2).find() && !"'".equals(i2)))) { q = c; out.append(c); continue; }
+            if (c == '"' || c == '`' && "brace".equals(f) || (c == '\'' && (!"rust".equals(lang) || rustChar(line, i)))) { q = c; out.append(c); continue; }
             out.append(c);
         }
         return out.toString();

@@ -37,7 +37,7 @@ MeridianPage.provide("secrets", function () { return window.MeridianSecrets; });
     ["npm", "\\bnpm_[A-Za-z0-9]{36}", "", "<SECRET>"],
     ["telegram", "\\b[0-9]{8,10}:AA[A-Za-z0-9_-]{33}", "", "<SECRET>"],
     ["jwt", "\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "", "<SECRET>"],
-    ["url-password", "([a-z][a-z0-9+.-]*://)[^/\\s:@]+:[^/\\s@]+@", "i", "$1<SECRET>@"],
+    ["url-password", "\\b([a-z][a-z0-9+.-]{0,30}://)[^/\\s:@]{1,200}:[^/\\s@]{1,500}@", "i", "$1<SECRET>@"],
     ["authorization", "\\b(Authorization[\"']?\\s*[:=]\\s*[\"']?(Bearer|Basic|Token|Digest)\\s+)[^\"'\\s<]{4,}", "i", "$1<SECRET>"],
     ["auth-header", "\\b(Bearer|Basic|Token)\\s+([A-Za-z0-9._~+/=-]{5,}[0-9][A-Za-z0-9._~+/=-]*|[A-Za-z0-9._~+/=-]*[0-9][A-Za-z0-9._~+/=-]{5,}|[A-Za-z0-9._~+/=-]{20,})", "i", "$1 <SECRET>"],
     ["cookie", "\\b((Set-)?Cookie:[ \\t]*)[^\\s\"'][^\\r\\n\"']*", "i", "$1<SECRET>"],
