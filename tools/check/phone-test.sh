@@ -29,7 +29,7 @@ ONLY=${1:-}; QUICK=""; [ "$ONLY" != quick ] || { QUICK=yes; ONLY=""; }
 # the commit under test; empty when the tree has changes of its own (then nothing is remembered)
 HEAD=""; [ -n "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ] || HEAD=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)
 case "$ONLY" in ""|checks|pages|gradle|kit) ;; *) echo "phone-test.sh: unknown part $ONLY (quick, checks, pages, gradle or kit)" >&2; exit 2 ;; esac
-FAILED=""
+FAILED=""; : > "$LOGS/failed.txt"
 # the quick one stands on the last long one that passed here: its commit must be behind this one, and its page times known
 BASE=""
 if [ -n "$QUICK" ]; then
@@ -46,7 +46,7 @@ part() {
   name=$1; shift
   [ -z "$ONLY" ] || [ "$ONLY" = "$name" ] || return 0
   # a part that passed on this very commit is not run again (a part asked for by name always runs)
-  if [ -z "$ONLY" ] && [ -n "$HEAD" ] && [ "$(cat "$LOGS/$name.passed" 2>/dev/null)" = "$HEAD" ]; then printf '%-7s ok    (passed on this commit before)\n' "$name"; return 0; fi
+  if [ -z "$ONLY" ] && [ -n "$HEAD" ] && cat "$LOGS/$name.passed" ${QUICK:+"$LOGS/$name-quick.passed"} 2>/dev/null | grep -qx "$HEAD"; then printf '%-7s ok    (passed on this commit before)\n' "$name"; return 0; fi
   # the quick run keeps its own logs: the long run's page times stay
   part=$name; [ -z "$QUICK" ] || name="$name-quick"
   echo "== $part (live below; the whole log: $LOGS/$name.log)"
@@ -61,7 +61,7 @@ part() {
     printf '%-7s ' "$name"
     echo "FAIL  ($(( $(date +%s) - t0 )) s) see $LOGS/$name.log"
     # what failed, by name; the last lines when nothing says so
-    { grep -E '^FAIL |^MISSED| FAILED$|^error:|^[0-9/ ]*MISSED' "$LOGS/$name.log" || tail -n 8 "$LOGS/$name.log"; } | head -n 40 | sed 's/^/        /'
+    { grep -E '^FAIL |^MISSED| FAILED$|^error:|^[0-9/ ]*MISSED' "$LOGS/$name.log" || tail -n 8 "$LOGS/$name.log"; } | cut -c 1-300 | head -n 40 | sed 's/^/        /' | tee -a "$LOGS/failed.txt"
     FAILED="$FAILED $name"
   fi
 }
@@ -94,7 +94,8 @@ kit() { sh tools/build/test/phone-kit-licence.sh && sh tools/build/test/release-
 part kit kit
 
 echo
-if [ -n "$FAILED" ]; then echo "FAILED:$FAILED"; exit 1; fi
+# by name once more: the parts after it have long moved it off the phone's screen
+if [ -n "$FAILED" ]; then echo "FAILED:$FAILED"; cat "$LOGS/failed.txt"; exit 1; fi
 # what was tested, for tools/release-all.sh: only a run of all four parts on a committed tree counts
 if [ -n "$QUICK" ]; then [ -z "$HEAD" ] || echo "$HEAD" > "$LOGS/passed-quick"; echo "QUICK TESTS PASSED"; exit 0; fi
 if [ -z "$ONLY" ] && [ -n "$HEAD" ]; then echo "$HEAD" > "$LOGS/passed"; fi

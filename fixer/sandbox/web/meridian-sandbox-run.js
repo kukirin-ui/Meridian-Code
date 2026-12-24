@@ -7,7 +7,7 @@
 (function (W) {
   "use strict";
   if (W.MeridianSandboxRun) return;
-  var VERSION = 3;   /* 3.0.20: run.sh probes Java, Kotlin, Perl and PHP too */
+  var VERSION = 4;   /* 4: the process limit is above what Termux already runs; 3: run.sh probes Java, Kotlin, Perl and PHP too */
     var TEXT = [
     "#!/bin/sh",
     "# meridian-sandbox " + VERSION,
@@ -89,10 +89,14 @@
     "cd \"$D/src\" || exit 3",
     "# One phase in a subshell, so its limits do not touch this script. -d is the data limit (KB): unlike -v it does not",
     "# break Node or Go, which reserve big address ranges they never use. -f is in 512-byte blocks under dash (64 MB).",
-    "# -u (bash) or -p (dash) caps processes and threads; Termux counts all of its own processes against it.",
+    "# -u (bash) or -p (dash) caps processes and threads, and the kernel counts every one of Termux's against it, not only this",
+    "# program's: with a build or a model running, 256 was used up before the program started (fork: Try again). So the limit is",
+    "# what runs now and that many more.",
+    "running() { set -- /proc/[0-9]*/task/[0-9]*; echo $#; }",
     "phase() {",
+    "  N=$(( $(running) + $5 ))",
     "  ( ulimit -c 0 2>/dev/null; ulimit -d $(( $3 * 1024 )) 2>/dev/null; ulimit -t $4 2>/dev/null; ulimit -f 131072 2>/dev/null",
-    "    ulimit -u $5 2>/dev/null || ulimit -p $5 2>/dev/null",
+    "    ulimit -u $N 2>/dev/null || ulimit -p $N 2>/dev/null",
     "    exec timeout -k 3 \"$2\" sh -c \"$1\" </dev/null )",
     "}",
     "emit() {",

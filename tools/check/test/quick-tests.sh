@@ -52,4 +52,7 @@ grep -q test_check.py "$T/log" || bad "the broken copies run when the checker ch
 change a/one/test/fasttest.js 'process.exit(1);'
 ! go quick || bad "a failing test fails the quick run"
 [ "$(cat "$L/passed-quick")" != "$(g rev-parse HEAD)" ] || bad "a failed quick run leaves no mark"
+[ "$(tail -n 5 "$T/out" | grep -c fasttest.js)" -ge 1 ] || bad "what failed is named at the very end"
+! go quick || bad "it still fails"
+! grep -q "gradle test" "$T/log" || bad "a part that passed on this commit is not run again"
 echo "quick tests ok"

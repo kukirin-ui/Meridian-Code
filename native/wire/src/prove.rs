@@ -13,6 +13,7 @@ use quick::{b64, cores};
 use serde_json::{json, Value};
 use std::fs;
 use std::io::{Read, Write};
+use std::os::unix::fs::MetadataExt;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -201,7 +202,18 @@ fn plain_line(line: &str) -> Option<Vec<&str>> {
     (same && !w.is_empty() && !w[0].contains('=')).then_some(w)
 }
 
+/// How many threads this user already has. RLIMIT_NPROC counts all of them, not only the new program's, so a limit of 256
+/// was used up on a phone where Termux ran a build or a model, and the program could not start (fork: Try again).
+fn running() -> u64 {
+    // SAFETY: getuid(2) takes nothing and cannot fail
+    let me = unsafe { libc::getuid() };
+    let Ok(all) = fs::read_dir("/proc") else { return 0 };
+    let mine = all.flatten().filter(|e| e.file_name().as_encoded_bytes().first().is_some_and(u8::is_ascii_digit) && e.metadata().is_ok_and(|m| m.uid() == me));
+    mine.map(|e| fs::read_dir(e.path().join("task")).map_or(1, |t| t.count() as u64)).sum()
+}
+
 fn begin(mut c: Command, dir: &Path, mem_mb: u64, cpu_s: u64, procs: u64) -> std::io::Result<(Child, Instant)> {
+    let procs = running() + procs;
     c.current_dir(dir.join("src")).env("TMPDIR", dir.join("tmp"));
     c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0);
     // SAFETY: only setrlimit and prctl run between fork and exec, both async-signal-safe
@@ -411,4 +423,28 @@ pub fn main() -> i32 {
     }
     println!("__MSB{}_DONE__", o.key);
     0
+}
+
+#[cfg(test)]
+mod room {
+    #[test]
+    fn the_limit_starts_above_what_already_runs() {
+        let before = super::running();
+        assert!(before >= 1);
+        let (go, stop) = std::sync::mpsc::channel::<()>();
+        let stop = std::sync::Arc::new(std::sync::Mutex::new(stop));
+        let held = stop.lock().unwrap();
+        let kids: Vec<_> = (0..50)
+            .map(|_| {
+                let s = stop.clone();
+                std::thread::spawn(move || drop(s.lock().map(|_| ())))
+            })
+            .collect();
+        assert!(super::running() >= 50, "every thread counts");
+        drop(held);
+        drop(go);
+        for k in kids {
+            k.join().unwrap();
+        }
+    }
 }

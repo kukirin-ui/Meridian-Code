@@ -103,7 +103,7 @@ startBtn.f();
     /* 3.0.32 programs run in a sandbox (Parallel's run.sh when installed, else a wiped folder with limits); Meridian full is
        there for Code and Math and equals Meridian when no helper or judge runs */
     const sb = cmds.filter((c) => /run mlab/.test(c));
-    ok(sb.length > 0 && sb.every((c) => /# meridian-sandbox 3/.test(Buffer.from((c.match(/printf %s '([^']+)' \| base64 -d > "\$S\.\$\$"/) || [])[1] || "", "base64").toString()) && /sh "\$S" run mlab\w+ \w+ 0 20 512/.test(c)), "Code and Math programs always run in the Meridian Sandbox; Chat installs its run.sh when Termux lacks it", sb.length + " runs");
+    ok(sb.length > 0 && sb.every((c) => new RegExp("^# meridian-sandbox " + /VERSION = (\d+)/.exec(fs.readFileSync(__K.web("meridian-sandbox-run.js"), "utf8"))[1] + "$", "m").test(Buffer.from((c.match(/printf %s '([^']+)' \| base64 -d > "\$S\.\$\$"/) || [])[1] || "", "base64").toString()) && /sh "\$S" run mlab\w+ \w+ 0 20 512/.test(c)), "Code and Math programs always run in the Meridian Sandbox; Chat installs its run.sh when Termux lacks it", sb.length + " runs");
     ok(c.code.full === 100 && c.math.full === 100 && x.full === 100 && /Meridian full: 100/.test(rep) && /no helper or judge was running/.test(rep) && /programs in Meridian Sandbox/.test(rep), "Meridian full: a third number for Code and Math, the report says which seats ran and where the programs ran", JSON.stringify(c.code));
   }
   console.log(fails ? fails + " failed" : "all ok");
