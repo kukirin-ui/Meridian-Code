@@ -5430,7 +5430,7 @@ function planPreflight() {
   if (!MDg || !planSteps.length) return;
   if (busy) { toast("Another command is still running in the Console."); return; }
   const need = planNeeds(), checks = [];
-  checks.push({ id: "pf.space", label: "Free storage in Termux", cmd: "df -k \"$HOME\" | awk 'NR==2{print $4}'", judge: function (r) { const kb = Number((r.out.match(/\d+/) || [0])[0]); return kb ? { result: kb > 512000 ? "pass" : "fail", note: (kb / 1048576).toFixed(1) + " GB free" + (kb > 512000 ? "" : ": under 0.5 GB, installs may stop half way") } : null; } });
+  checks.push({ id: "pf.space", label: "Free storage in Termux", cmd: "df -Pk \"$HOME\" | awk 'NR==2{print $4}'", judge: function (r) { const kb = Number((r.out.match(/\d+/) || [0])[0]); return kb ? { result: kb > 512000 ? "pass" : "fail", note: (kb / 1048576).toFixed(1) + " GB free" + (kb > 512000 ? "" : ": under 0.5 GB, installs may stop half way") } : null; } });
   if (need.net) checks.push({ id: "pf.net", label: "The package servers answer", cmd: "curl -sI -m 6 https://packages.termux.dev >/dev/null 2>&1 && echo up || { ping -c 1 -W 3 1.1.1.1 >/dev/null 2>&1 && echo ip-only || echo down; }", timeout: 10, judge: function (r) { const o = r.out.trim(); return o === "up" ? { result: "pass", note: "" } : o === "ip-only" ? { result: "fail", note: "internet works but names do not resolve (DNS) or the server is blocked" } : o === "down" ? { result: "fail", note: "no internet from Termux" } : null; } });
   if (need.shared) checks.push({ id: "pf.shared", label: "Shared storage is linked (~/storage)", cmd: "[ -d \"$HOME/storage/shared\" ] && echo yes || echo no", judge: function (r) { return /yes/.test(r.out) ? { result: "pass", note: "" } : /no/.test(r.out) ? { result: "fail", note: "run termux-setup-storage once and allow the prompt" } : null; } });
   need.tools.forEach(function (w, k) { checks.push({ id: "pf.tool." + k, label: "'" + w + "' is installed", cmd: "command -v " + w + " >/dev/null 2>&1 && echo yes || echo no", judge: function (r) { return /yes/.test(r.out) ? { result: "pass", note: "" } : /no/.test(r.out) ? { result: "fail", note: "no step of this plan installs it" } : null; } }); });
@@ -8636,6 +8636,7 @@ familyRunCheck();
       var entry = { id: id, title: pr.title || id, again: kind === "recheck", ok: null, note: "" };
       if (out == null || rc == null) entry.note = why || "no exit status came back; nothing was recorded";
       else if (rc === 124) entry.note = "timed out after 30 s; nothing was recorded";
+      else if (rc === 77 || rc === 126 || rc === 127) entry.note = "it could not be measured on this phone (" + (rc === 77 ? "the tool gave no answer that counts" : "a tool it needs is missing") + "); nothing was recorded";
       else if (edited) entry.note = "the command was edited, so its result (exit " + rc + ") was not recorded for this check";
       else { entry.ok = rc === 0; entry.note = rc === 0 ? "passed" : "failed (exit " + rc + ")"; mbRecord(rec, id, rc === 0); if (kind === "recheck") { rec.rechecks = rec.rechecks.filter(function (x) { return x !== id; }); try { mbLearnOutcome(rec, id, rc === 0); } catch (e) { } } }
       rec.checks.push(entry);

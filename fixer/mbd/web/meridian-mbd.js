@@ -238,6 +238,8 @@
        default      the tested components and all their ancestors;
        "exercised"  only what the check exercises (exercised edges): used by integrity checks, which do not load libraries;
        exact:true   only the tested components. */
+  /* A check has three answers: exit 0 it holds, another exit it does not, and 77 (as 124, 126 and 127) it could not be measured: a tool that is
+     not there, a permission Android refuses. That last one is never evidence (Diagnose records nothing for it). */
   var DEFAULT_PROBES = [
     { id: "check.termux.app", label: "CHECK", tests: ["termux.app"], cost: 1,
       title: "Termux prefix is in place", command: "test -n \"$PREFIX\" && test -d \"$PREFIX/bin\"" },
@@ -262,14 +264,14 @@
     /* network: a lookup (needs a reachable resolver), a TCP connect to a literal IP (no DNS involved), the route table */
     { id: "check.net.dns", label: "CHECK", tests: ["net.dns"], cost: 2,
       title: "a host name resolves",
-      command: "getent hosts github.com >/dev/null 2>&1 || { ping -c1 -W3 github.com >/dev/null 2>&1; test $? -ne 2; }" },
+      command: "getent hosts github.com >/dev/null 2>&1 && exit 0; if ! command -v ping >/dev/null; then command -v getent >/dev/null && exit 1; exit 77; fi; e=$(ping -c1 -W3 github.com 2>&1); [ $? -le 1 ] && exit 0; printf '%s' \"$e\" | grep -qiE 'unknown host|not known|no address|name resolution|bad address' && exit 1; exit 77" },
     { id: "check.net.host", label: "CHECK", tests: ["net.dns", "net.reach"], cost: 2,
       title: "a host name resolves and answers", command: "ping -c1 -W3 github.com >/dev/null 2>&1" },
     { id: "check.net.ip", label: "CHECK", tests: ["net.reach"], cost: 1,
-      title: "a TCP connection to a literal IP works (no DNS needed)", command: "timeout 3 bash -c '</dev/tcp/1.1.1.1/443'" },
+      title: "a TCP connection to a literal IP works (no DNS needed)", command: "timeout 3 bash -c '</dev/tcp/1.1.1.1/443' 2>/dev/null || exit 1" },
     { id: "check.android.net", label: "CHECK", tests: ["android.net"], cost: 2,
       title: "Android has a network with a default route (Wi-Fi, mobile data or VPN)",
-      command: "ip route show table all 2>/dev/null | grep -q '^default '" },
+      command: "r=$(ip route show table all 2>&1); printf '%s\\n' \"$r\" | grep -q '^default ' && exit 0; [ -n \"$r\" ] || exit 77; printf '%s' \"$r\" | grep -qiE 'denied|not permitted|cannot|not found' && exit 77; exit 1" },
     { id: "check.hw.cpu", label: "CHECK", tests: ["hw.cpu"], exact: true, cost: 1,
       title: "the CPU reports the dot-product (ARMv8.2 asimddp) or AVX2 feature common llama.cpp builds use",
       command: "grep -qwE 'asimddp|avx2' /proc/cpuinfo" },
@@ -277,11 +279,11 @@
     { id: "check.resource.memory", label: "CHECK", tests: ["resource.memory"], cost: 1,
       title: "at least 512 MB memory available", command: "awk '/MemAvailable/{exit !($2>524288)}' /proc/meminfo" },
     { id: "check.resource.storage", label: "CHECK", tests: ["resource.storage"], cost: 1,
-      title: "at least 1 GB free in $HOME", command: "test \"$(df -k \"$HOME\" | awk 'NR==2{print $4}')\" -gt 1048576" },
+      title: "at least 1 GB free in $HOME", command: "a=$(df -Pk \"$HOME\" 2>/dev/null | awk 'NR==2{print $4}'); [ -n \"$a\" ] || exit 77; [ \"$a\" -gt 1048576 ]" },
     { id: "check.pkg.resolv-conf", label: "CHECK", tests: ["pkg.resolv-conf"], exact: true, cost: 1,
       title: "Termux's own resolver config has a nameserver", command: "grep -qE '^[[:space:]]*nameserver[[:space:]]+[0-9a-fA-F:.]+' \"$PREFIX/etc/resolv.conf\"" },
     { id: "check.engine.llama", label: "CHECK", tests: ["engine.llama"], cost: 2,
-      title: "local llama server answers /health", command: "curl -s --max-time 3 http://127.0.0.1:8080/health >/dev/null" }
+      title: "local llama server answers /health", command: "curl -sf --max-time 3 http://127.0.0.1:8080/health >/dev/null" }
   ];
 
   /* Probe templates: instantiated for every matching component in the model that no catalogue probe already tests
@@ -455,6 +457,10 @@
     }
     src += match.slice(last).replace(/[.*+?^$()|[\]\\]/g, "\\$&");
     return { re: new RegExp("^" + src + "$"), names: names };
+  }
+  /* what a component's name puts into a command: a plain package or program name, a port that exists; anything else makes no command */
+  function plainVars(vars) {
+    return Object.keys(vars).every(function (k) { return k === "n" ? /^[1-9]\d{0,4}$/.test(vars[k]) && Number(vars[k]) < 65536 : /^[A-Za-z0-9][A-Za-z0-9._+-]{0,79}$/.test(vars[k]); });
   }
   function fill(str, vars) { return String(str).replace(/\{([a-zA-Z_]+)\}/g, function (_, n) { return vars[n] != null ? vars[n] : ""; }); }
 
@@ -630,7 +636,9 @@
       if (!x || x.missing || !NAME.test(c)) return;
       if (x.pkg && NAME.test(x.pkg)) maps.cmdpkg[c] = x.pkg;
       /* the libraries it really links that a package owns (system libraries such as libc.so are Android's, not packages) */
-      maps.cmdlibs[c] = (x.libs || []).filter(function (so) { var l = tree.libs[so]; return l && l.pkg; });
+      /* with neither readelf nor objdump nothing was read about its libraries: the built-in list stays. A missing library whose owner dpkg
+         does not know keeps the owner the built-in map knows. */
+      if (tree.linker || (x.libs || []).length) maps.cmdlibs[c] = (x.libs || []).filter(function (so) { var l = tree.libs[so]; return l && (l.pkg || l.missing && mapLookup(maps.libpkg, String(so).replace(/^.*\//, "").replace(/\.so(\.[0-9.]+)?$/, "")) != null); });
       info.cmds.push(c);
     });
     Object.keys(tree.pkgs || {}).forEach(function (p) {
@@ -678,6 +686,7 @@
           var m = probeTpl[i].re.exec(id), t = probeTpl[i].t;
           if (!m || (t.skipTools && c.tool) || c.origin === "unknown") continue;
           var vars = {}; probeTpl[i].names.forEach(function (n, k) { vars[n] = m[k + 1]; });
+          if (!plainVars(vars)) continue;
           /* when: instantiate only if the key is in a map (e.g. only known servers get a "running" check) */
           if (t.when && !Object.prototype.hasOwnProperty.call((sd.maps || {})[t.when.map] || {}, fill(t.when.key, vars))) continue;
           addProbe({ id: fill(t.id, vars), title: fill(t.title || t.id, vars), command: fill(t.command, vars), cost: t.cost,
@@ -707,7 +716,7 @@
     var androidSources = toSet(sd.androidSources || []);
     /* a file in the user's data (an absolute path outside Termux's own prefix and Android's system folders): where a
        project can sit. Dependencies installed inside the project (node_modules ...) count: they sit where the project sits. */
-    function userDataFile(f) { return typeof f === "string" && /^\//.test(f) && !/\/files\/usr\/|^\/usr\/|^\/system\/|^\/apex\/|^\/proc\//.test(f); }
+    function userDataFile(f) { return typeof f === "string" && /^\//.test(f) && !/\/files\/usr\/|^\/(usr|system|apex|proc|vendor|etc)\/|(^|\/)\.\.(\/|$)/.test(f); }
     function launcherFile(f) { return typeof f === "string" && !!launcherFiles[f.replace(/^.*\//, "")]; }
     var locationWeight = cfg.locationWeight != null ? cfg.locationWeight : sd.locationWeight != null ? sd.locationWeight : 1;
 
@@ -722,7 +731,7 @@
     function inProjectScope(f, ev) {
       if (!projectFile(f)) return false;
       if (/(^|\/)\.\.(\/|$)/.test(f)) return false;
-      if (systemPaths.some(function (part) { return f.indexOf(part) === 0 || f.indexOf(part) >= 0; })) return false;
+      if (systemPaths.some(function (part) { return f.indexOf(part) === 0; })) return false;   /* a project may well have an etc/ or a vendor/ of its own */
       if (ev && typeof ev === "object") {
         if (ev.inProject === false) return false;
         var root = typeof ev.projectRoot === "string" ? ev.projectRoot : (typeof cfg.projectRoot === "string" ? cfg.projectRoot : "");
@@ -787,6 +796,7 @@
             var pk = mapLookup(maps.cmdpkg, pname);
             sc = sc.concat(model.conflictScope("pkg." + (typeof pk === "string" && pk ? pk : pname)));
           }
+          sc = sc.filter(function (c) { return c.indexOf("resource.") !== 0; });   /* no memory is ever freed into a missing instruction */
           if (!sc.length) sc = model.conflictScope(comp);
         } else {
           sc = model.conflictScope(comp, androidSources[source] ? "termux" : null);
@@ -896,18 +906,22 @@
       var located = [];
       live.forEach(function (r) { if (!r.ok && !r.informational && !r.weak && r.located) located.push(r.located); });
       var ds = candSets.map(function (s) {
-        var w = 1;
-        for (var i = 0; i < s.length; i++) { var p = model.comps[s[i]].p; w *= p / (1 - p); }
-        for (i = 0; i < located.length; i++) if (s.indexOf(located[i]) >= 0) w *= locationWeight;
+        var w = 0;   /* in logarithms: hundreds of located failures would overflow a plain product */
+        for (var i = 0; i < s.length; i++) { var p = model.comps[s[i]].p; w += Math.log(p / (1 - p)); }
+        for (i = 0; i < located.length; i++) if (s.indexOf(located[i]) >= 0) w += Math.log(locationWeight);
         var ss = toSet(s);
-        for (i = 0; i < soft.length; i++) w *= intersects(soft[i].set, ss) ? weakR : 1 - weakR;
+        for (i = 0; i < soft.length; i++) w += Math.log(intersects(soft[i].set, ss) ? weakR : 1 - weakR);
         return { abnormal: s.slice(), w: w };
       });
+      var most = ds.reduce(function (a, d) { return Math.max(a, d.w); }, -Infinity);
+      ds.forEach(function (d) { d.w = most > -Infinity ? Math.exp(d.w - most) : 0; });
       var tot = ds.reduce(function (a, d) { return a + d.w; }, 0);
       ds.forEach(function (d) { d.p = tot > 0 ? d.w / tot : 0; });
-      ds.sort(function (a, b) { return b.p - a.p || a.abnormal.length - b.abnormal.length || cmpStr(setKey(a.abnormal), setKey(b.abnormal)); });
+      ds.forEach(function (d) { d.k = Math.round(d.p * 1e12); });   /* equal but for the last digits is equal: the same order on every processor */
+      ds.sort(function (a, b) { return b.k - a.k || a.abnormal.length - b.abnormal.length || cmpStr(setKey(a.abnormal), setKey(b.abnormal)); });
       cache = { ds: ds, conflicts: conflicts, minimal: hs.conflicts, hs: hs, normals: normals, normalWhy: normalWhy,
-                contradictions: contradictions, live: live, probeList: pr, soft: soft };
+                contradictions: contradictions, live: live, probeList: pr, soft: soft,
+                bounded: !hs.complete ? hs : hsAll && !hsAll.complete ? hsAll : null };
       return cache;
     }
 
@@ -980,11 +994,19 @@
       return out;
     }
 
+    /* the opposite: a check of this very component that passed (a program that merely ran is not one) */
+    function passedBy(id) {
+      var st = compute(), out = [];
+      st.probeList.forEach(function (r) { if (r.ok && r.probe.tests.length === 1 && r.probe.tests[0] === id) out.push("check " + r.probe.id + " passed"); });
+      st.live.forEach(function (r) { if (r.ok && !r.weak && r.kind === "probe" && r.component === id) out.push(r.source + " probe passed"); });
+      return out;
+    }
+
     function findRepair(id) {
       for (var i = 0; i < repairs.length; i++) if (repairs[i] && repairs[i].component && model.canonical(repairs[i].component) === id) return { r: repairs[i], vars: {} };
       for (i = 0; i < repairTpl.length; i++) {
         var m = repairTpl[i].re.exec(id);
-        if (m) { var vars = {}; repairTpl[i].names.forEach(function (n, k) { vars[n] = m[k + 1]; }); return { r: repairTpl[i].r, vars: vars }; }
+        if (m) { var vars = {}; repairTpl[i].names.forEach(function (n, k) { vars[n] = m[k + 1]; }); if (plainVars(vars)) return { r: repairTpl[i].r, vars: vars }; }
       }
       return null;
     }
@@ -1003,6 +1025,8 @@
         /* gate 3: a check must have directly confirmed it; a symptom alone is never enough */
         var conf = confirmedBy(comps[i]);
         if (!conf.length) continue;
+        /* gate 4: another check of this very part passed: that contradiction is settled first, not repaired over */
+        if (passedBy(comps[i]).length) continue;
         var f = findRepair(comps[i]);
         if (!f) continue;
         return {
@@ -1043,20 +1067,22 @@
       } else L.push("No failing evidence, so no conflicts: everything is assumed to work.");
       st.contradictions.forEach(function (c) { L.push("Contradiction: " + c + "."); });
       if (st.hs.empty) L.push("A failure cannot be explained by any component.");
-      if (st.ds.length && st.ds[0].abnormal.length) {
+      if (st.ds.length && (st.ds[0].abnormal.length || st.ds.length > 1)) {   /* "nothing is broken" may lead over what a text only suggests */
         L.push("Diagnoses (minimal sets of faulty components, with probability from the priors):");
-        st.ds.slice(0, 6).forEach(function (d) { L.push("  - " + d.abnormal.join(" + ") + "  p=" + fmtP(d.p)); });
+        st.ds.slice(0, 6).forEach(function (d) { L.push("  - " + (d.abnormal.join(" + ") || "nothing here is broken") + "  p=" + fmtP(d.p)); });
         if (st.ds.length > 6) L.push("  - ... " + (st.ds.length - 6) + " more");
       } else if (st.conflicts.length && !st.ds.length) {
         L.push("No diagnosis with at most " + opt.maxCard + " faulty components was found.");
       }
-      if (!st.hs.complete) L.push("Search was bounded (" + (st.hs.budgetExhausted ? "node budget reached" : "at most " + opt.maxCard + " faults per diagnosis") + "); larger diagnoses were not explored.");
+      if (st.bounded) L.push("Search was bounded (" + (st.bounded.budgetExhausted ? "node budget reached" : "at most " + opt.maxCard + " faults per diagnosis") + "); larger diagnoses were not explored.");
       var np = nextProbe();
       if (np) L.push("Next check: " + np.probe.title + " -> " + np.probe.command + ". " + np.why);
       var rp = repair();
       if (rp) L.push("Repair (confidence " + fmtP(rp.confidence) + "): " + rp.component + ": " + rp.steps.map(function (s) { return s.text + (s.command ? " [" + s.command + "]" : ""); }).join(" "));
       else if (st.ds.length && st.ds[0].abnormal.length) {
         if (st.ds[0].p < opt.repairThreshold) L.push("No repair yet: the top diagnosis has p=" + fmtP(st.ds[0].p) + ", below the " + fmtP(opt.repairThreshold) + " needed.");
+        else if (st.ds[0].abnormal.some(function (c) { return confirmedBy(c).length && passedBy(c).length; }))
+          L.push("No repair yet: one check says " + st.ds[0].abnormal.filter(function (c) { return confirmedBy(c).length && passedBy(c).length; }).join(" + ") + " is broken and another says it works. Run them again first.");
         else L.push("No repair yet: no check has directly confirmed " + st.ds[0].abnormal.join(" + ") + " (a symptom alone is not enough), or no repair is known for it.");
       }
       model.notes.forEach(function (n) { L.push("Note: " + n + "."); });
@@ -1073,7 +1099,7 @@
       canonical: function (id) { return model.canonical(id); },
       probes: function () { instantiateProbes(); return Object.keys(probeById).sort(cmpStr).map(function (k) { return clone(probeById[k]); }); },
       components: function () { return model.order.slice(); },
-      status: function () { var st = compute(); return { complete: st.hs.complete, nodes: st.hs.nodes, contradictions: st.contradictions.slice() }; }
+      status: function () { var st = compute(); return { complete: !st.bounded, nodes: st.hs.nodes, contradictions: st.contradictions.slice() }; }
     };
     return api;
   }

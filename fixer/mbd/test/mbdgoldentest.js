@@ -3,6 +3,8 @@
    300 hitting-set searches, 47 canonical ids and 5 library lookups. The golden was the Java port's parity file; the
    Java copy is gone, the page engine is the one.   node tools/check/test_stations.js fixer/mbd */
 "use strict";
+/* node fixer/mbd/test/mbdgoldentest.js --write   records the answers anew after a deliberate change: read the difference in git */
+const WRITE = process.argv.includes("--write");
 const fs = require("fs"), path = require("path");
 const M = require("../web/meridian-mbd.js");
 const g = JSON.parse(fs.readFileSync(path.join(__dirname, "golden-mbd.json"), "utf8"));
@@ -45,6 +47,7 @@ g.sessions.forEach((rec, si) => {
     if (step.observe) s.observe(step.observe);
     else if (step.net) { const obs = M.observationsFromAndroidNet(step.net); same(at + " net", step.obs, obs); s.observe(obs); }
     else s.recordProbe(step.probe, step.pass);
+    if (WRITE) rec.states[k] = JSON.parse(JSON.stringify(snap(s)));
     same(at, rec.states[k], snap(s));
     states++;
   });
@@ -58,5 +61,6 @@ g.hs.forEach((h) => {
 });
 g.canon.forEach((p) => { if (M.canonical(p[0]) !== p[1]) fail("canonical " + p[0], "want " + p[1] + ", got " + M.canonical(p[0])); });
 g.lib.forEach((p) => { if (M.libPackage(p[0]) !== p[1]) fail("lib " + p[0], "want " + p[1] + ", got " + M.libPackage(p[0])); });
+if (WRITE) fs.writeFileSync(path.join(__dirname, "golden-mbd.json"), JSON.stringify(g));
 console.log(fails ? fails + " failed" : "all passed: " + states + " states, " + g.hs.length + " hitting-set searches, " + g.canon.length + " ids, " + g.lib.length + " libraries");
 process.exit(fails ? 1 : 0);
