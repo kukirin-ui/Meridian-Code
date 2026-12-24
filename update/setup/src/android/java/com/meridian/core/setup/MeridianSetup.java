@@ -63,7 +63,7 @@ public final class MeridianSetup {
         new meridian.update.setup.PackageJobCoordinator(j -> publishPackageState());
     static final String[][] STEPS = {
         { "aurora", "Aurora: voice, ears and wake word", "She speaks, hears you and wakes on her name, on the phone, with the internet off." },
-        { "translator", "The Croatian translator (optional)", "The models think in English. Add this only if you want to write to them in Croatian." },
+        { "translator", "The Croatian translator (optional)", "The models think in English. To write to them in Croatian, tell Aurora: turn on the translator." },
         { "termux", "Termux", "It runs the models and Parallel's sandbox (where code is built and tested)." },
         { "termuxsetup", "Termux's part", "The model server, Python, Node.js and the compiler; the 0.6B embedding model and search by meaning." } };
 
@@ -107,7 +107,7 @@ public final class MeridianSetup {
     static boolean netOk(Context c) { return SettingsApi.netAllowed(c, "https://github.com/"); }
     /** null: downloads may start; else what they wait for ("mobile": one tap on mobile data) */
     static String canDownload(Context c) {
-        if (!netOk(c)) return "Core's internet is off (Settings › Internet)";
+        if (!netOk(c)) return "Core's internet is off: Core › Health switches it on, or ask Aurora";
         if (metered(c) && !prefs(c).getBoolean("mobileOk", false)) return "mobile";
         return null;
     }
@@ -115,7 +115,7 @@ public final class MeridianSetup {
     /** Aurora's models (435 MB) come on mobile data too (the owner, 2026-12-23); only abroad they wait for a tap, because there
      *  the data may cost. A phone whose network does not say counts as at home. */
     static String auroraWaits(Context c) {
-        if (!netOk(c)) return "Core's internet is off (Settings › Internet)";
+        if (!netOk(c)) return "Core's internet is off: Core › Health switches it on, or ask Aurora";
         return roaming(c) && !prefs(c).getBoolean("mobileOk", false) ? "mobile" : null;
     }
     private static boolean roaming(Context c) {
@@ -190,16 +190,16 @@ public final class MeridianSetup {
         if (all) set(c, "aurora", "done");
         else if (later) set(c, "aurora", "waiting", "Termux may still have her voice from before. Core asks it first, once Termux takes Core's commands (below).", null);
         else if (!fetchAurora(c)) return false;
-        /* 2 the translator: optional (Meridian speaks English); only when the owner adds it in Settings */
+        /* 2 the translator: only while the owner has it switched on (Aurora does that); one download, lang/translate's own */
         if (Lang.pack(c).ready()) set(c, "translator", "done");
-        else if (!prefs(c).getBoolean("wantTranslator", false)) set(c, "translator", "optional");
+        else if (!Lang.on(c)) set(c, "translator", "optional");
         else {
             String wait = canDownload(c);
             if (wait != null) set(c, "translator", "needs", wait, null);
             else {
-                set(c, "translator", "running", null, 0.0);
-                try { Lang.pack(c).download((d, t) -> { if (d % (1 << 20) < 65536) set(c, "translator", "running", null, (double) d / t); }); set(c, "translator", "done"); }
-                catch (Exception e) { set(c, "translator", "failed", e.getMessage(), null); }   /* optional: the rest goes on */
+                Lang.prepare(c);
+                while (Lang.downloading()) { set(c, "translator", "running", null, Lang.progress()); Thread.sleep(700); }
+                if (Lang.pack(c).ready()) set(c, "translator", "done"); else set(c, "translator", "failed", Lang.failed(), null);   /* optional: the rest goes on */
             }
         }
         /* 3 Termux: only the first thing that is missing, then the inventory */
@@ -227,7 +227,7 @@ public final class MeridianSetup {
         boolean heavy = model == null || !"ok".equals(model.state);
         if (!heavy) for (Inventory.Item i : inv.items) if (i.id != null && i.id.startsWith("bin:") && !"ok".equals(i.state)) heavy = true;
         if (heavy) { String wait = canDownload(c); if (wait != null) { set(c, "termuxsetup", "needs", wait, null); return false; } }
-        else if (!netOk(c)) { set(c, "termuxsetup", "needs", "Core's internet is off (Settings › Internet)", null); return false; }
+        else if (!netOk(c)) { set(c, "termuxsetup", "needs", "Core's internet is off: Core › Health switches it on, or ask Aurora", null); return false; }
         set(c, "termuxsetup", "running", "starting in Termux", null);
         packages.submit("setup", "Termux setup", () -> {
             try {
@@ -467,7 +467,7 @@ public final class MeridianSetup {
     public static JSONObject installTools(final Context c) {
         JSONObject out = new JSONObject();
         try {
-            String wait = netOk(c) ? null : "Core's internet is off (Settings › Internet)";
+            String wait = netOk(c) ? null : "Core's internet is off: Core › Health switches it on, or ask Aurora";
             if (wait != null) return out.put("ok", false).put("why", wait);
             if (!has(c, "com.termux") || !permitted(c)) return out.put("ok", false).put("why", "Termux first: run setup");
             synchronized (state) {
@@ -502,9 +502,6 @@ public final class MeridianSetup {
             return out.put("ok", true).put("queued", job.state.equals("queued"));
         } catch (Exception e) { try { return out.put("ok", false).put("why", String.valueOf(e.getMessage())); } catch (Exception x) { return out; } }
     }
-
-    /** Settings › Meridian setup › Add the Croatian translator (optional) */
-    public static void wantTranslator(Context c) { prefs(c).edit().putBoolean("wantTranslator", true).apply(); tick(c, false); }
 
     static String haveOf(String text) {
         StringBuilder b = new StringBuilder("|");

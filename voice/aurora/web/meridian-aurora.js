@@ -764,11 +764,52 @@
     var d = e.detail || {}; if (!enabled() || !d.said) return;
     say(d.said, d.result === "PASS" ? [C("Okay", close, true)] : [C("How is Health?", function () { tellHealth(); }, true), C("Okay", close)]);
   });
+  /* the family's switches that have no button (core/settings Switches): the internet for the family and for Core, each app's
+     helper, the Translator. She tells what is off and what waits because of it, and changes one only on your yes. */
+  function switches(op, args) {
+    try {
+      if (core()) return J(MeridianCore.call("aurora", JSON.stringify({ op: op, args: args || {} })));
+      var d = data(); return d && typeof d.auralis === "function" ? J(d.auralis(op, JSON.stringify(args || {}))) : null;
+    } catch (e) { return null; }
+  }
+  var APPS_RE = "(core|chat|parallel|gaming|nullcloud)";
+  function switchIntent(raw) {
+    var low = String(raw || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\u0111/g, "d").replace(/[.!?]+$/, "").replace(/^(please|can you|molim( te)?|mozes li)\s+/, "").trim();
+    if (/^(what(?:'s| is)? (?:switched |turned )?off|which switches are off|show (?:me )?the switches|(?:sta|sto) je (?:iskljuceno|ugaseno))( in meridian| u meridianu)?$/.test(low)) return { list: true };
+    var m = low.match(/^(?:(?:turn|switch) (on|off)|(enable|disable|ukljuci|upali|iskljuci|ugasi))\s+(.+)$/) || low.match(/^(?:turn|switch)()()\s+(.+)\s+(on|off)$/);
+    if (!m) return null;
+    var word = m[1] || m[2] || m[4], on = /^(on|enable|ukljuci|upali)$/.test(word), t = m[3].replace(/^(the|meridian'?s|my)\s+/, "").trim(), h;
+    if (/^(translator|translation|croatian translator|prevoditelj\w*|prevodenje|prijevod\w*)$/.test(t)) return { what: "translator", on: on };
+    if (/^(internet for (the )?(meridian|(whole )?family|all( the)? apps)|(whole )?family'?s internet|internet za (meridian|sve( aplikacije)?|(cijelu )?obitelj))$/.test(t)) return { what: "internet", on: on };
+    if (/^(internet for core|core'?s internet|internet (za|u) core)$/.test(t)) return { what: "core-internet", on: on };
+    h = t.match(new RegExp("^" + APPS_RE + "(?:'?s)? helper$")) || t.match(new RegExp("^(?:helper|pomocnik\\w*) (?:za|for|in|u) " + APPS_RE + "$"));
+    return h ? { what: "helper-" + h[1], on: on } : null;
+  }
+  function listSwitches() {
+    var r = switches("switches"), off = r && r.ok ? r.list.filter(function (x) { return !x.on; }) : null;
+    if (!off) return say("I can't read the switches: Meridian Core does not answer" + (r && r.why ? " (" + r.why + ")" : "") + ".");
+    if (!off.length) return say("Nothing is switched off.");
+    say(off.map(function (x) { return x.words; }).join(" "), off.slice(0, 3).map(function (x, i) { return C("Switch on: " + x.name.replace(/^The /, ""), function () { turnSwitch(x.id, true); }, i === 0); }).concat([C("Leave it", close)]));
+  }
+  function turnSwitch(what, on) {
+    var r = switches("switch", { what: what, on: on });
+    if (!r || !r.ok) return say("Not changed: " + ((r && r.why) || "Meridian Core does not answer") + ".");
+    say(r.words + (what === "translator" && on ? " Core brings the Croatian pack by itself, about 30 MB, once. Write with \u010d, \u0107, \u0161, \u0111 and \u017e: without them it misreads words. It can get a detail wrong, so for code and numbers look at the English original too." : ""), [C("Okay", close, true)]);
+  }
+  function askSwitch(q) {
+    var r = switches("switches"), x = r && r.ok ? r.list.filter(function (y) { return y.id === q.what; })[0] : null;
+    if (!x) return say("I can't read the switches: Meridian Core does not answer.");
+    if (x.on === q.on) return say(x.words);
+    if (q.on) return turnSwitch(q.what, true);
+    say(x.name + " is on now. Shall I switch it off?", [C("Switch it off", function () { turnSwitch(q.what, false); }, true), C("Leave it on", close)]);
+  }
   /* how the system is (assurance.health): what is late, off or failed and the one thing to do about it */
   function tellHealth() {
     W.MeridianEngines.ask("assurance", "health", {}, { from: "aurora" }).then(function (r) {
       if (!r.output) return say("I can't read Health: " + r.why + ".");
       if (r.verdict === "healthy") return say("Yes, all good" + you() + ". " + (r.output.off.length ? r.output.text : "Nothing needs you right now."));
+      var sw = r.output.todo && /^board:care\/maintenance:(.+)$/.exec(r.output.todo.id);
+      if (sw) return say(r.output.text, [C("Switch it on", function () { turnSwitch(sw[1], true); }, true), C("Leave it off", close)]);
       say(r.output.text, r.verdict === "unreadable" ? [] : [C("Show me", function () { showHealth(); }, true), C("Okay", close)]);
     });
   }
@@ -785,6 +826,8 @@
     /* Aurora-orchestrated Self-Test: runs before partFor() and name-prompt so explicit self-test commands always reach the planner */
     var sti = selfTestIntent(text);
     if (sti) { if (s.asking === "name") { s.asking = ""; save(s); } if (sti.kind === "stop") stopSelfTest(); else if (sti.kind === "status") reportSelfTest(); else askSelfTest(sti); return true; }
+    var swi = switchIntent(text);
+    if (swi) { if (s.asking === "name") { s.asking = ""; save(s); } if (swi.list) listSwitches(); else askSwitch(swi); return true; }
     /* your name, when she asked for it */
     if (s.asking === "name") {
       var m = low.match(/^(my name is|i'?m|i am|call me|it'?s|name'?s)\s+(.+)$/), n = setName(m ? text.slice(text.length - m[2].length) : text.split(/\s+/).slice(0, 3).join(" "));

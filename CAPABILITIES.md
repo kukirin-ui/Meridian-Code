@@ -17,7 +17,7 @@ is stale or a station named here is missing or not built. Proof on the phone com
 - **History**: Every trust decision and every change on the Board is kept in a sealed, chained ledger and a journal on the phone. (`core/ledger`)
 - **Shell rights without root**: Core pairs once with the phone's own wireless debugging and starts a helper with shell rights for the family's fixed scripts. (`phone/elevation`)
 - **Secrets**: Online provider keys are stored encrypted, and one set of secret rules keeps keys out of what is learned and backed up. (`core/secrets`)
-- **Translator**: Croatian to English and back on the phone, with code and commands kept out; nothing it translates is stored. (`lang/translate`)
+- **Translator**: Croatian to English and back on the phone, with code and commands kept out; nothing it translates is stored. It comes switched off: tell Aurora to turn on the translator, and Core fetches its pack (about 30 MB, once). It can get a detail wrong. (`lang/translate`)
 - **Phone to phone**: Two Cores can pair over the local network, and a model job this phone cannot answer can run on the other one (both opt-in). (`peer/mesh`)
 - **Native confirmations**: A tap opens a 10-minute window for its scope only (ports, elevation, setup, Termux jobs, file writes); the same request is asked once and the window can be revoked. (`front/shell`)
 - **Parallel run grant**: When you start the Auto feed without Core, one native question grants its fixed Sandbox job shapes for up to 10 hours or until Stop. (`front/shell`, `fixer/sandbox`)

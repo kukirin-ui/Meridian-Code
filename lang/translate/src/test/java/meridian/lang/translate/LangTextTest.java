@@ -91,4 +91,11 @@ public class LangTextTest {
         assertTrue(String.join(" ", parts).contains("Drugi odlomak."));
         assertEquals(new ArrayList<String>(), LangText.chunks("", 100));
     }
+
+    /** Tried on the engine's own Croatian model: "Zasto ... rusi" came out as "the program is russated" */
+    @Test public void croatianWithoutItsMarksIsNotForTheEngine() {
+        for (String t : new String[] { "Zasto mi se program rusi kad otvorim praznu datoteku?", "daj mi napravi sta sam reko jucer, al bez onog zadnjeg dijela", "ne radi mi internet na mobitelu kad sam vani a kod kuce radi normalno pa ne znam u cemu je problem" })
+            assertTrue(t, LangText.looksCroatian(t) && LangText.unmarked(t));
+        for (String t : new String[] { "Zašto mi se program ruši?", "Popravi ovaj kod, lista je prazna.", "Koliko je sati?" }) assertFalse(t, LangText.unmarked(t));
+    }
 }

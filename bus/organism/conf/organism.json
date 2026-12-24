@@ -169,10 +169,11 @@
     "library/learn-export",
     "care/health",
     "update/setup",
-    "hardware/memory-guard"
+    "hardware/memory-guard",
+    "core/settings"
    ],
    "category": "power",
-   "probe": ""
+   "probe": "com.meridian.core.care.SwitchProbe"
   },
   {
    "id": "care/pulse",
@@ -2902,6 +2903,10 @@
   [
    "care/maintenance",
    "hardware/memory-guard"
+  ],
+  [
+   "care/maintenance",
+   "core/settings"
   ],
   [
    "care/pulse",

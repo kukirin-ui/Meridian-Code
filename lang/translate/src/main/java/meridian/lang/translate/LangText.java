@@ -155,6 +155,18 @@ public final class LangText {
         return hr > en && hr >= 2;
     }
 
+    /** Croatian words that lose a letter when they are typed without marks: the engine reads them as other words */
+    static final Pattern UNMARKED = Pattern.compile("(?iu)\\b(zasto|sto|sta|moze\\w*|hocu|hoces|hoce|necu|neces|nece|ces|cu|ce|cemo|jos|vec|vise|gresk\\w*|zelim|zelis|kljuc\\w*|koristis|napisi|ucitaj\\w*|(uk|isk)ljuci\\w*|obrisi|prikazi|nadi|pronadi|tocno|znaci|cemu|rusi|trazi\\w*|rijec\\w*|covjek\\w*|nista|nesto|sljedec\\w*|jucer|mreza|mrezu|slozi|drzi)\\b");
+
+    /**
+     * Croatian typed without č ć š đ ž ("zasto se rusi"). Tried on Mozilla's own Croatian model on 2026-12-24: with the marks
+     * the sentence came out right, without them it came out as nonsense, so such a text goes to the model as it was written.
+     */
+    public static boolean unmarked(String text) {
+        String t = protect(text).text.replaceAll(OPEN + "\\d+" + CLOSE, " ");
+        return !HR_LETTERS.matcher(t).find() && (UNMARKED.matcher(t).find() || t.replaceAll("[^\\p{L}]", "").length() >= 60);
+    }
+
     static int count(Pattern p, String t) { Matcher m = p.matcher(t); int n = 0; while (m.find()) n++; return n; }
 
     /* ---------------------------------------------------------------- parts for the engine */

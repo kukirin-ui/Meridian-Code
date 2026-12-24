@@ -52,8 +52,8 @@ data was down, or a switch is off: each app has its own in Settings › Internet
 
 ## The Croatian translator cannot be downloaded
 <!-- covers: setup:translator -->
-Its source (Mozilla's old model repository) was closed. It is optional: Meridian works in English without it. A new source
-comes with an update; nothing to do now.
+The pack (about 30 MB) comes from Mozilla's storage once, while the Translator is on. The step says what failed: usually there
+was no internet, or a VPN or Private DNS was in the way. Core tries again when it starts. It is optional: Meridian works without it.
 
 ## Setup stopped half-way, or a download arrived damaged
 <!-- covers: setup:step, checksum, setup -->

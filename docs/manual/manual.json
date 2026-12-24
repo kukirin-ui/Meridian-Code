@@ -98,6 +98,18 @@
    "url": "meridian:manual/core#core-s-helper-and-routing"
   },
   {
+   "id": "meridian-man-core-the-switches-without-a-button",
+   "title": "Meridian Core: The switches without a button",
+   "body": "The internet for the whole family, the internet for Core, each app's helper and the Translator have no button on a screen. Core watches them: when one is off, Core › Health says which one and what waits because of it, and Switch it on again turns it back on. Core never does that by itself. You can also tell Aurora in any app: \"turn on the translator\", \"turn off the gaming helper\", \"internet for the family on\", or ask \"what is switched off\". She asks before she switches one off.",
+   "url": "meridian:manual/core#the-switches-without-a-button"
+  },
+  {
+   "id": "meridian-man-core-the-translator",
+   "title": "Meridian Core: The Translator",
+   "body": "It turns your Croatian into English for a local model and the answer back into Croatian, on the phone. It comes switched off; tell Aurora \"turn on the translator\" and Core fetches the Croatian pack once (about 30 MB). Write with č, ć, š, đ and ž: a text without them goes to the model as you wrote it, because the translator would misread it. It is a small model and can get a detail wrong, even a \"not\", so for code and numbers read the English original as well.",
+   "url": "meridian:manual/core#the-translator"
+  },
+  {
    "id": "meridian-man-core-online-access-for-an-agent",
    "title": "Meridian Core: Online access for an agent",
    "body": "Core › System › Online lets an online agent that speaks MCP (Claude, ChatGPT or another) use Meridian's tools over the internet. It is off until you switch it on, it shuts by itself after the hours you chose, and each start has a new address. A new agent waits for your Allow with a number that both sides show. Reading is free; anything that runs or changes asks you every time and names exactly what it is. This is the opposite direction of an online model: here an agent outside uses your phone's tools. Online models inside Chat stay switched off.",
@@ -286,7 +298,7 @@
   {
    "id": "meridian-man-troubleshooting-the-croatian-translator-ca-89c5ebc6",
    "title": "Meridian troubleshooting: The Croatian translator cannot be downloaded",
-   "body": "Its source (Mozilla's old model repository) was closed. It is optional: Meridian works in English without it. A new source comes with an update; nothing to do now.",
+   "body": "The pack (about 30 MB) comes from Mozilla's storage once, while the Translator is on. The step says what failed: usually there was no internet, or a VPN or Private DNS was in the way. Core tries again when it starts. It is optional: Meridian works without it.",
    "url": "meridian:manual/troubleshooting#the-croatian-translator-cannot-be-downloaded"
   },
   {
@@ -874,7 +886,7 @@
   {
    "id": "meridian-man-station-care-maintenance",
    "title": "Maintenance (care/maintenance)",
-   "body": "# Maintenance the system looking after itself: maintenance. - Kind: service · state: built · after: kernel/care, kernel/rhythm, kernel/json, library/mind, library/episodes, care/pulse, core/constitution, core/work, bus/ports, care/survival, library/learn-export, care/health, update/setup, hardware/memory-guard",
+   "body": "# Maintenance The system looking after itself: what is wrong now, the repairs, the roster, the upkeep and the switches. - Kind: service · state: built · after: kernel/care, kernel/rhythm, kernel/json, library/mind, library/episodes, care/pulse, core/constitution, core/work, bus/ports, care/survival, library/learn-export, care/health, update/setup, hardware/memory-guard, core/settings ## The switches without a button The internet for the family and for Core, each app's helper and the Translator have no button on a screen (core/settings Switches). `SwitchProbe` tells the Board which are on and what waits while one is off, so Health lists it with one repair, Switch it on again, and Aurora says it and changes it when the owner asks. Core never switches one by itself. A Board finding's repair (`board:<station>:<part>`) runs the repair that its fact names.",
    "url": "meridian:station/care/maintenance"
   },
   {

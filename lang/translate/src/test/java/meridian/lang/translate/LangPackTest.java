@@ -52,6 +52,6 @@ public class LangPackTest {
         String dns = LangPack.explain("https://media.githubusercontent.com/media/x", new java.net.UnknownHostException("media.githubusercontent.com"));
         assertTrue(dns, dns.startsWith("media.githubusercontent.com could not be found") && dns.contains("Private DNS") && dns.contains("no www"));
         assertTrue(LangPack.explain("https://github.com/a", new java.net.SocketTimeoutException()).contains("did not answer"));
-        assertTrue(LangPack.MIRROR.startsWith("https://github.com/kukirin-ui/meridian-releases/releases/download/"));
+        for (String[] f : LangPack.FILES) assertTrue(LangPack.stored(f[0], f[1]).matches("https://storage\\.googleapis\\.com/moz-fx-translations-data[^ ]*/models/(hr-en|en-hr)/[^/]+/exported/" + java.util.regex.Pattern.quote(f[1]) + "\\.gz"));
     }
 }

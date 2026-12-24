@@ -10,6 +10,8 @@
 - **Updates check who signed them.** The certificate of a new version is compared before it is offered, an older version is refused, and Termux itself, which holds the models, is never offered for removal.
 - **Undo gives back exactly what was there.** A recipe saves before it changes anything; when it cannot save, it does not start. A Forge product that could not be saved whole leaves no half-written folder.
 - **Auto feed no longer spins.** Without a language that has its tools it ends and says so, and while Termux is away it waits.
+- **Core watches the switches you do not see.** When the internet or an app's helper is off, Health says which one and what waits because of it, and one tap switches it on. Aurora knows them too: ask her what is switched off.
+- **The Translator can be used again.** Tell Aurora to turn on the translator: its Croatian pack now comes from Mozilla's own storage, because the old address had stopped working.
 - **An outside audit, start to finish.** Two other AIs read the code in nine parts. Every finding was checked in the code, and what was real got a repair and a test.
 
 ## 4.1.2 (2026-12-24)

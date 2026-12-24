@@ -258,9 +258,10 @@ public final class Maintenance {
                 ledger("maint.repair", by, id, o.name(), Recovery.record(req, id, "-", approval, o, tries(c, id), SelfCheck.MAX_AUTO_PER_DAY, "outside the policy: mode, suspension or the daily bound"));
                 return r.put("ok", false).put("outcome", o.name()).put("why", "Core may not repair this by itself now");
             }
-            if (id.startsWith("beat:") || id.startsWith("err:")) {
+            if (id.startsWith("beat:") || id.startsWith("err:") || id.startsWith("board:")) {
                 String fix;
                 if (id.startsWith("beat:")) fix = BEAT_REPAIR.getOrDefault(id.substring(5), "");
+                else if (id.startsWith("board:")) fix = SelfCheck.boardRepair(com.meridian.core.pulse.CoreBoard.facts(c), id);
                 else { fix = ""; for (Catalogue.Rule x : Catalogue.RULES) if (id.equals("err:" + x.key) && x.fix != null) fix = x.fix; }
                 if (fix.isEmpty()) return r.put("ok", false).put("why", id.startsWith("beat:") ? "This part has no repair of its own; Aurora has the answer" : "Core has no repair for this; see where to tap");
                 JSONObject inner = repair(c, fix, by);
@@ -299,6 +300,11 @@ public final class Maintenance {
                 else { prefs(c).edit().putString("searchWhy", w == null ? "" : w).apply(); note = w == null ? "search answers again (a real search came back)" : w; }
                 if (w != null && w.startsWith(SelfCheck.STILL_LOADING)) searchLoading = true;
             }
+            else if (id.startsWith("switch:")) {
+                String why = com.meridian.core.settings.SettingsApi.turn(c, id.substring(7), true, by);
+                if (why != null) return r.put("ok", false).put("why", why);
+                note = "switched on";
+            }
             else if ("crash".equals(id)) { seeCrashes(c); note = "marked as seen"; }
             else if ("index:setup".equals(id)) { MeridianSetup.tick(c, false); note = "setup continues"; }
             else if (id.startsWith("index:")) {
@@ -309,6 +315,7 @@ public final class Maintenance {
             else return r.put("ok", false).put("why", "Core has no repair for this; see where to tap");
             Boolean still = Boolean.FALSE;
             if (id.startsWith("setup:")) still = !note.startsWith("done");
+            else if (id.startsWith("switch:")) still = !meridian.core.settings.Switches.on(com.meridian.core.settings.SettingsApi.state(c), id.substring(7));
             else if ("termuxagain".equals(id) || "setup".equals(id) || id.startsWith("inv:") || id.startsWith("index:") || searchLoading
                 || "termux-missing".equals(id) || "termuxapi".equals(id) || "notify".equals(id)) still = null;   /* started (the owner confirms in Android); the next look decides */
             else for (Finding f : look(c)) if (f.id.equals(id)) still = Boolean.TRUE;

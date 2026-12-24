@@ -527,7 +527,7 @@
     var games = []; try { games = (W.gpApps() || []).filter(function (a) { return a.game; }); } catch (e) { }
     var f = forecast(), h = '<div class="ghhero"><small>Smart gaming</small><h2>The least power that still holds the game.</h2><p>Measured per game, on this chip. Nothing changes until you tap Play.</p></div>';
     if (!W.coreUp || !W.coreUp()) h += '<p class="ghwarn">Needs Meridian Core (paired once). Core records the sessions and restores everything when a game closes.</p>';
-    if (!tunerOn()) h += '<p class="ghwarn">Gaming\'s helper is off (Core › Settings › Helpers): sessions are recorded and shown, nothing is judged, suggested or reported. Your heat limits still apply.</p>';
+    if (!tunerOn()) h += '<p class="ghwarn">Gaming\'s helper is off (tell Aurora: turn on the gaming helper): sessions are recorded and shown, nothing is judged, suggested or reported. Your heat limits still apply.</p>';
     h += '<article class="ghcard"><div class="ghhead"><b>Cores, live</b><small>load and clock, every 2 s</small></div>' + coreMap() + '</article>';
     h += '<article class="ghcard' + (f.hot ? " hot" : "") + '"><div class="ghhead"><b>Thermal trend estimate</b></div><p class="ghfc" id="ghfc">' + E(f.text) + '</p></article>';
     h += '<div class="ghtiles"><button type="button" data-gh-sub="fp"><b>Silicon Fingerprint</b><small>' + (S.fp ? "measured " + new Date(S.fp.at).toLocaleDateString() : "not measured yet") + '</small></button><button type="button" data-gh-sub="lists"><b>Task lists</b><small>' + S.never.length + ' never · ' + S.ask.length + ' ask</small></button></div>';

@@ -24,6 +24,7 @@ import com.meridian.core.peer.PeerApi;
 import com.meridian.core.reasoner.ReasonApi;
 import com.meridian.core.refresh.Refresh;
 import com.meridian.core.refresh.RefreshReceiver;
+import com.meridian.core.pulse.CoreBoard;
 import com.meridian.core.settings.SettingsApi;
 import com.meridian.core.setup.MeridianSetup;
 import com.meridian.core.survival.Survival;
@@ -86,6 +87,7 @@ public final class CoreApp extends Application {
         step("Survival.install", () -> Survival.install(app));                     /* the Mind's write gate (storage, recovery) */
         step("ConstitutionApi.install", () -> ConstitutionApi.install(app));
         step("SettingsApi.install", () -> SettingsApi.install(app));
+        step("Switches.board", () -> SettingsApi.onChange(x -> CoreBoard.poke(app, "care/maintenance")));   /* a switch changed: Health and Aurora know at once */
         step("CoreVpn.state", () -> CoreVpn.onChange(on -> SettingsApi.setHardOffline(app, on)));
         step("ReasonApi.install", () -> ReasonApi.install(app));
         step("EpisodesApi.install", () -> EpisodesApi.install(app));

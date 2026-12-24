@@ -8,8 +8,11 @@ import com.meridian.core.mind.MindApi;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 import meridian.core.settings.Suite;
+import meridian.core.settings.Switches;
 import meridian.kernel.json.Json;
 
 /**
@@ -44,6 +47,35 @@ public final class SettingsApi {
         }
     }
 
+    /** Stores and publishes the owner's change, records it, and tells whoever keeps something in step with it. */
+    private static void save(Context app, Suite.State s, String who, String what) {
+        s.at = System.currentTimeMillis();
+        String json = Suite.json(s);
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("v", json).apply();
+        MindApi.recorder().record("suite.set", who, "suite", what, "the owner's change");
+        FamilyDataProvider.publish(app, "prm.suite", json);
+        for (Consumer<Suite.State> f : CHANGED) try { f.accept(s); } catch (RuntimeException e) { android.util.Log.w("core.settings", "a listener did not take the change", e); }
+    }
+
+    private static final List<Consumer<Suite.State>> CHANGED = new CopyOnWriteArrayList<>();
+    /** f hears every change of the settings after it is stored */
+    public static void onChange(Consumer<Suite.State> f) { CHANGED.add(f); }
+
+    /** One switch by its name (Switches), on the owner's word: null when done, else why not. */
+    public static String turn(Context context, String id, boolean on, String who) {
+        synchronized (SettingsApi.class) {
+            Context app = context.getApplicationContext();
+            Suite.State s = state(app);
+            String why = Switches.set(s, id, on);
+            if (why != null) return why;
+            if (Switches.on(state(app), id) == on) return null;
+            String blocked = MindApi.writeGate("mind.suite", who, 64);
+            if (blocked != null) return blocked;
+            save(app, s, who, id + (on ? " on" : " off"));
+            return null;
+        }
+    }
+
     public static void install(final Context app) {
         FamilyDataProvider.publish(app, "prm.suite", Suite.json(state(app)));
         MindApi.addWrite("mind.suite", (c, in, who) -> {
@@ -58,13 +90,7 @@ public final class SettingsApi {
                 }
                 List<String> what = new ArrayList<>(), errs = Suite.change(s, set, who, what);
                 if (!errs.isEmpty()) throw new IllegalArgumentException(String.join("; ", errs));
-                if (!what.isEmpty()) {
-                    s.at = System.currentTimeMillis();
-                    String json = Suite.json(s);
-                    app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("v", json).apply();
-                    MindApi.recorder().record("suite.set", who, "suite", String.join(", ", what), "the owner's change");
-                    FamilyDataProvider.publish(app, "prm.suite", json);
-                }
+                if (!what.isEmpty()) save(app, s, who, String.join(", ", what));
             }
             @SuppressWarnings("unchecked") Map<String, Object> out = (Map<String, Object>) Json.parse(Suite.json(s));
             out.put("ok", true);

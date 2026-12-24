@@ -21,8 +21,7 @@ import meridian.kernel.json.Json;
  * The Croatian pack of Core's Translator: Mozilla's "tiny" Croatian <-> English models from
  * github.com/mozilla/firefox-translations-models (MPL-2.0), pinned to one commit and to the SHA-256 of every file, so
  * Core takes exactly these bytes or nothing. About 30 MB to download, about 45 MB on the phone, in Core's own files.
- * The files are Git LFS objects: GitHub's LFS API gives the download address, media.githubusercontent.com is the second
- * way, the owner's releases the third. Each file is checked (size and SHA-256 of the .gz) before it is unpacked; a pair is
+ * Mozilla's storage has the files; GitHub's LFS API is the second way. Each file is checked (size and SHA-256 of the .gz) before it is unpacked; a pair is
  * "ready" only when all its files are, and a marker file says so. The old Core LangPack, without Android in it.
  */
 public final class LangPack {
@@ -86,7 +85,7 @@ public final class LangPack {
                 File out = new File(d, f[1]), tmp = new File(d, f[1] + ".gz.part");
                 long size = Long.parseLong(f[3]);
                 try {
-                    fetch("models/tiny/" + pair + "/" + f[1] + ".gz", f[2], size, tmp, before, total, progress);
+                    fetch(stored(pair, f[1]), f[2], size, tmp, before, total, progress);
                     unpack(tmp, out);
                 } finally {
                     tmp.delete();
@@ -97,20 +96,23 @@ public final class LangPack {
         }
     }
 
-    /** 3.0.32 a copy of the same files (same names, same .gz bytes) in the owner's releases; the SHA-256 decides either way */
-    static final String MIRROR = "https://github.com/kukirin-ui/meridian-releases/releases/download/langpack-tiny-hr/";
+    /** Mozilla's own storage for the models of Firefox Translations, where the same files are now (checked on 2026-12-24:
+     *  the repository's media address answers 404) */
+    static final String STORE = "https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/models/";
+    static final Map<String, String> STORED = Map.of("hren", "hr-en/spring-2024_eIcYjCedS26HE07kVyt5Qw/exported/", "enhr", "en-hr/spring-2024_NcLX56D4SuSpByVVfuAHJQ/exported/");
+    static String stored(String pair, String file) { return STORE + STORED.get(pair) + file + ".gz"; }
 
-    /** 3.0.32 every source in turn (GitHub's LFS address, media.githubusercontent.com, the mirror); the error says which
+    /** 3.0.32 both sources in turn (Mozilla's storage, then GitHub's LFS address); the error says which
      *  failed and why in words: a host that cannot be found is the phone's DNS, Private DNS or a VPN, not a wrong address */
-    void fetch(String path, String sha, long size, File to, long before, long total, Progress progress) throws Exception {
-        java.util.List<String> srcs = new java.util.ArrayList<String>();
-        try { String h = lfsHref(sha, size); if (h != null) srcs.add(h); } catch (Exception ignored) { /* the next ways below */ }
-        srcs.add("https://media.githubusercontent.com/media/" + REPO + "/" + COMMIT + "/" + path);
-        srcs.add(MIRROR + path.substring(path.lastIndexOf('/') + 1));
+    void fetch(String url, String sha, long size, File to, long before, long total, Progress progress) throws Exception {
         StringBuilder why = new StringBuilder();
-        for (String href : srcs) {
-            try { fetchOne(href, sha, size, to, before, total, progress); return; }
-            catch (Exception e) { if (why.length() > 0) why.append("; "); why.append(explain(href, e)); }
+        for (String href : new String[] { url, "https://github.com/" + REPO }) {
+            try {
+                String from = href.equals(url) ? url : lfsHref(sha, size);
+                if (from == null) throw new Exception("it has no address for the file");
+                fetchOne(from, sha, size, to, before, total, progress);
+                return;
+            } catch (Exception e) { if (why.length() > 0) why.append("; "); why.append(explain(href, e)); }
         }
         throw new Exception("the Croatian pack could not be downloaded: " + why);
     }
@@ -123,7 +125,7 @@ public final class LangPack {
         return host + ": " + e.getMessage();
     }
     void fetchOne(String href, String sha, long size, File to, long before, long total, Progress progress) throws Exception {
-        if (!net.test(href)) throw new Exception("the internet is off for Core (Core › Settings › Internet)");
+        if (!net.test(href)) throw new Exception("the internet is off for Core: Core › Health switches it on, or ask Aurora");
         HttpURLConnection c = (HttpURLConnection) new URL(href).openConnection();
         c.setConnectTimeout(20000);
         c.setReadTimeout(60000);

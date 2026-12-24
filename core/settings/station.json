@@ -14,7 +14,7 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Changed in any app (Chat › Tweaks › Heat Guard, Core's settings); Core stores it and publishes prm.suite.",
+ "manual": "Chat › Tweaks changes the heat limits. The internet for the family and for Core, each app's helper and the Translator have no button: Core watches them, Health says which is off, and Aurora switches one on or off when you ask.",
  "android": {
   "maven": [
    "androidx.annotation:annotation:1.9.1"

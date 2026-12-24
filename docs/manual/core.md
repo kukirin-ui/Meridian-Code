@@ -73,6 +73,18 @@ The helper runs with ADB shell rights (or root) and answers Core's calls only. T
 per process and the phone's state, and does what Android does not let an app do. Core routes every model job from the table
 built from the ports and the jobs, and writes each route (job, port, every server tried and why) so a slow or missing answer can be traced.
 
+## The switches without a button
+The internet for the whole family, the internet for Core, each app's helper and the Translator have no button on a screen.
+Core watches them: when one is off, Core › Health says which one and what waits because of it, and Switch it on again turns it
+back on. Core never does that by itself. You can also tell Aurora in any app: "turn on the translator", "turn off the gaming
+helper", "internet for the family on", or ask "what is switched off". She asks before she switches one off.
+
+## The Translator
+It turns your Croatian into English for a local model and the answer back into Croatian, on the phone. It comes switched off;
+tell Aurora "turn on the translator" and Core fetches the Croatian pack once (about 30 MB). Write with č, ć, š, đ and ž: a
+text without them goes to the model as you wrote it, because the translator would misread it. It is a small model and can get
+a detail wrong, even a "not", so for code and numbers read the English original as well.
+
 ## Online access for an agent
 Core › System › Online lets an online agent that speaks MCP (Claude, ChatGPT or another) use Meridian's tools over the
 internet. It is off until you switch it on, it shuts by itself after the hours you chose, and each start has a new address.

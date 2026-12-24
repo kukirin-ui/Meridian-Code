@@ -44,7 +44,7 @@ public final class Catalogue {
         new Rule("chatmodel", "(connection refused|failed to connect|couldn't connect)[^\\n]{0,80}(" + CHAT + ")|(" + CHAT + ")[^\\n]{0,80}(connection refused|failed to connect)",
             null, "Chat's model server was not running.", "Open Chat: it starts its model server by itself"),
         new Rule("offline", "could not resolve host|temporary failure in name resolution|network is unreachable|UnknownHostException|no address associated with hostname",
-            null, "There was no internet when something needed it.", "Check Wi-Fi or mobile data, and Settings › Internet in Core"),
+            null, "There was no internet when something needed it.", "Check Wi-Fi or mobile data; when a Meridian switch is off, Core › Health says so and switches it on"),
         new Rule("memory", "OutOfMemoryError|out of memory|low memory|lowmemorykiller|LOW_MEMORY|failed to allocate",
             null, "Android ran out of memory and stopped it.", "Close other heavy apps (games, the camera) before long model work; it is not a fault in the data"),
     };

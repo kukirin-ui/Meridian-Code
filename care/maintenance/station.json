@@ -20,10 +20,12 @@
   "library/learn-export",
   "care/health",
   "update/setup",
-  "hardware/memory-guard"
+  "hardware/memory-guard",
+  "core/settings"
  ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "The Caretaker: Core's upkeep, scored in the moment; files only with the owner's yes."
+ "manual": "The Caretaker: Core's upkeep, scored in the moment; files only with the owner's yes.",
+ "probe": "com.meridian.core.care.SwitchProbe"
 }

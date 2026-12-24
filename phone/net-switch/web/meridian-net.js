@@ -69,7 +69,7 @@ MeridianPage.provide("net.offline", function () { return window.MeridianOffline;
     var s = state();
     if (s.hard) return "Offline: Meridian Core hard offline is active; family apps and Termux internet traffic are blocked.";
     if (s.online) return "";
-    return s.app ? "Offline: the internet is switched off for the whole family in Meridian Core." : "Offline: the internet is switched off for this app (Settings › Internet).";
+    return s.app ? "Offline: the internet is switched off for the whole family. Core › Health switches it on, or ask Aurora." : "Offline: the internet is switched off for this app (Settings › Internet).";
   }
   W.MeridianOffline = offline;
   W.MeridianNetState = function () { at = 0; return state(); };

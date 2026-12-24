@@ -8,6 +8,7 @@ import android.os.Bundle;
 
 import com.meridian.core.data.FamilyDataProvider;
 import com.meridian.core.pulse.CoreBoard;
+import com.meridian.core.settings.SettingsApi;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -30,7 +31,7 @@ import meridian.voice.aurora.EarsKeep;
  * ops: state · preview {text, blend, speed} · learn {word} · learnstop · learnplay {id} · keep {word, ipa} · soundsof {how}
  *      · wake {on, high} · say {text} · hush · bargein {on} · voicechanged · start · stop · resume · models · download {id}
  *      · unmodel {id} · learning {on} · ptt {down} · profile · proposals · approve {key,value} · rollback {revision} · reset
- *      · ledger {last}
+ *      · ledger {last} · switches (the family's switches without a button) · switch {what, on}
  * The old Auralis.kt.
  */
 public final class Auralis {
@@ -97,6 +98,13 @@ public final class Auralis {
                     try { c.startForegroundService(new Intent(c, AuralisService.class)); CoreBoard.poke(c, "voice/aurora"); return ok(); } catch (Throwable t) { return no("Android refused: " + t.getClass().getSimpleName()); }
                 case "stop": { AuralisService s = AuralisService.self; if (s != null) s.stopAll(); else AuralisKeep.setWanted(c, false); CoreBoard.poke(c, "voice/aurora"); return ok(); }
                 case "resume": { if (!"core".equals(app)) return no("only in Core (apps send Core's PendingIntent)"); String act = AuralisKeep.resume(c, true, "page").name(); CoreBoard.poke(c, "voice/aurora"); return ok().put("act", act); }
+                /* the family's switches that have no button (core/settings Switches): she reads them, and changes one when the owner said so */
+                case "switches": return ok().put("list", new JSONArray(meridian.kernel.json.Json.json(meridian.core.settings.Switches.list(SettingsApi.state(c)))));
+                case "switch": {
+                    if (!a.has("on")) return no("on or off?");
+                    String id = a.optString("what"), why = SettingsApi.turn(c, id, a.optBoolean("on"), app);
+                    return why != null ? no(why) : ok().put("words", meridian.core.settings.Switches.words(SettingsApi.state(c), id));
+                }
                 case "models": return ok().put("models", AuralisModels.state(c));
                 case "say": { String t = a.optString("text").trim(); if (t.length() > 4000) t = t.substring(0, 4000); return t.isEmpty() ? no("nothing to say") : res(AuralisVoice.say(c, t)); }
                 case "hush": AuralisVoice.hush(); return ok();

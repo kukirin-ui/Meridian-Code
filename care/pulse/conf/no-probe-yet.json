@@ -9,7 +9,6 @@
   "bus/organism",
   "bus/ports",
   "care/health",
-  "care/maintenance",
   "cloud/complete",
   "cloud/platforms",
   "core/reasoner",

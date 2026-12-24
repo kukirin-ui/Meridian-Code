@@ -132,7 +132,7 @@ public final class NativeConfirm {
         if ("core.elevation".equals(scope)) return "Allow Core elevation?";
         if ("core.care".equals(scope)) return "Allow Core care changes?";
         if ("core.data".equals(scope)) return "Allow theme publish?";
-        if ("core.voice".equals(scope)) return "Allow Aurora voice changes?";
+        if ("core.voice".equals(scope)) return "Allow Aurora's change?";
         if ("core.selftest".equals(scope)) return "Allow Core self-test?";
         if ("core.online".equals(scope)) return "Online access";
         return "Allow Core action?";
@@ -144,7 +144,7 @@ public final class NativeConfirm {
         if ("core.elevation".equals(scope)) return "Connect the helper or change Workstation mode (" + m + ").";
         if ("core.care".equals(scope)) return "Run maintenance, repairs or care/network settings (" + m + ").";
         if ("core.data".equals(scope)) return "Publish the suite theme to Meridian apps (" + m + ").";
-        if ("core.voice".equals(scope)) return "Download, remove, approve or reset Aurora voice models (" + m + ").";
+        if ("core.voice".equals(scope)) return m.endsWith("op=switch") ? "Switch a part of Meridian on or off, as you told Aurora." : "Download, remove, approve or reset Aurora voice models (" + m + ").";
         if ("core.selftest".equals(scope)) return "Run Core self-test diagnostics (" + m + ").";
         if ("online.on".equals(m)) return "Open the gate, so that an agent outside this phone can sign in and use Meridian's tools?";
         if ("online.allow".equals(m)) return "Allow what an agent outside this phone asks for?";
@@ -370,7 +370,7 @@ public final class NativeConfirm {
         c("data.pub", "core.data", need(oneOf("port", "prm.theme")), need(str("v", 2, 65536, null)));
         m("aurora", need(oneOf("op", "permit", "power", "state", "start", "stop", "resume", "models", "say", "hush", "preview", "learn", "learnstop",
             "learnplay", "keep", "soundsof", "wake", "bargein", "voicechanged", "download", "unmodel", "learning", "ptt", "profile", "proposals",
-            "approve", "rollback", "reset", "ledger")), obj("args")).confirmWhen.put("op", set("download", "unmodel", "approve", "rollback", "reset"));
+            "approve", "rollback", "reset", "ledger", "switches", "switch")), obj("args")).confirmWhen.put("op", set("download", "unmodel", "approve", "rollback", "reset", "switch"));
         CORE.get("aurora").confirmScope = "core.voice";
     }
     static Set<String> set(String... v) { return new LinkedHashSet<>(Arrays.asList(v)); }

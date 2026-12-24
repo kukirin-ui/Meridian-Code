@@ -272,15 +272,25 @@ public final class SelfCheck {
      *  Board's facts of these are not said a second time. Each moves off this list when Health reads only the Board. */
     public static final Set<String> READ_HERE = Set.of("update/setup", "care/survival");   /* survival: Health's storage, recovery and degraded findings */
 
+    /** the repair a Board finding names, or "" */
+    public static String boardRepair(List<meridian.checks.pulse.Fact> board, String id) {
+        for (meridian.checks.pulse.Fact x : board) if (id.equals("board:" + x.id)) return x.repair;
+        return "";
+    }
+
+    /** what a repair's button says; every switch has the same one */
+    static String fixText(String repair) { return repair.startsWith("switch:") ? "Switch it on again" : FIX_TEXT.get(repair); }
+
     /** the Board's facts that need a look: a problem, or something only the owner can do. One finding each; a repair
      *  already listed (or a station Health reads itself) is not said twice. Only the owner's turn is level 2. */
     public static List<Finding> boardFindings(List<meridian.checks.pulse.Fact> board, Set<String> said) {
         List<Finding> out = new ArrayList<>();
         if (board == null) return out;
         for (meridian.checks.pulse.Fact x : board) {
-            if (READ_HERE.contains(x.owner) || !(x.needsYou || x.state.problem())) continue;
+            boolean off = x.state == meridian.checks.pulse.Fact.State.OFF && !x.repair.isEmpty();   /* a switch that is off and can be switched on */
+            if (READ_HERE.contains(x.owner) || !(x.needsYou || x.state.problem() || off)) continue;
             if (!x.repair.isEmpty() && said.contains(x.repair)) continue;
-            String fix = x.repair.isEmpty() ? null : FIX_TEXT.get(x.repair);
+            String fix = x.repair.isEmpty() ? null : fixText(x.repair);
             String why = x.evidence.isEmpty() ? "" : "Seen: " + x.evidence + ".";
             out.add(new Finding("board:" + x.id, x.needsYou || x.state == meridian.checks.pulse.Fact.State.FAILED ? 2 : 1, x.words, why, fix, false,
                 fix == null ? (x.needsYou ? "Only you can do this" : "Ask Aurora about " + x.owner) : null));

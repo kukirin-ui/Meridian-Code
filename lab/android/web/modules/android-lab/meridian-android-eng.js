@@ -163,7 +163,7 @@
     { id: "testing", name: "Testing and Regression", areas: [], kinds: [], checks: ["plan", "classify-run"], tools: [], ask: "test regression",
       limits: "Selects and runs only the checks whose tools are present; a skipped check is listed with its reason." }
   ];
-  /* Parallel's helper switch (Core › Settings › Helpers, prm.suite): null when unknown (no Core), else true or false */
+  /* Parallel's helper switch (prm.suite): null when unknown (no Core), else true or false */
   function helperSwitch() {
     try { var B = W.MeridianBus, e = B && typeof B.read === "function" ? B.read("prm.suite") : null, h = e && e.data && e.data.helpers; return h && typeof h.parallel === "boolean" ? h.parallel : null; } catch (x) { return null; }
   }
@@ -189,7 +189,7 @@
     var out = HELPERS.filter(function (h) { return picked[h.id]; }).map(function (h) {
       return { id: h.id, name: h.name, why: why[h.id], checks: h.checks.slice(), tools: h.tools.slice(), ask: h.ask, limits: h.limits, off: sw === false };
     });
-    return { ok: true, helpers: out, switch: sw, note: sw === false ? "Parallel's helper is off (Core › Settings › Helpers): the Android helpers step aside. The checks and runs the owner asks for still work." : "" };
+    return { ok: true, helpers: out, switch: sw, note: sw === false ? "Parallel's helper is off (tell Aurora: turn on the parallel helper): the Android helpers step aside. The checks and runs the owner asks for still work." : "" };
   }
 
   /* ---------------------------------------------------------------- 3. leases: one task edits a path at a time */
@@ -1334,7 +1334,7 @@
     var t = getTask(id); if (!t) return Promise.resolve({ ok: false, why: "No such task." });
     var fixer = o.fixer || (MeridianPage.need("diag") && typeof MeridianPage.need("diag").fixCase === "function" ? function (c, opt) { return MeridianPage.need("diag").fixCase(c, opt); } : null);
     if (!fixer) return Promise.resolve({ ok: false, why: "Parallel's Fixer (MeridianDiag.fixCase) is not on this page. No change was made.", code: "FIXER_MISSING" });
-    var sw = helperSwitch(); if (sw === false && !o.owner) return Promise.resolve({ ok: false, why: "Parallel's helper is off (Core › Settings › Helpers): the Fixer is not asked on its own. The owner can still ask it.", code: "HELPER_OFF" });
+    var sw = helperSwitch(); if (sw === false && !o.owner) return Promise.resolve({ ok: false, why: "Parallel's helper is off (tell Aurora: turn on the parallel helper): the Fixer is not asked on its own. The owner can still ask it.", code: "HELPER_OFF" });
     var lastRun = t.runs.slice(-1)[0], lastCheck = t.checks.slice(-1)[0];
     var failure = lastRun && lastRun.status === "FAIL" ? lastRun : null, staticFail = lastCheck && lastCheck.rev === t.rev && lastCheck.status === "FAIL" ? lastCheck : null;
     if (!failure && !staticFail) return Promise.resolve({ ok: false, why: "There is no failure to repair yet: run the checks or a build first.", code: "NO_FAILURE" });

@@ -1,5 +1,5 @@
 /* MERIDIAN_LANG  meridian-lang.js (3.0.00, shared): the apps' side of Core · Translator.
-   The family's own models speak English only. With Core's Translator on (Core › Settings › Helpers) an app can:
+   The family's own models speak English only. With Core's Translator on (tell Aurora: turn on the translator) an app can:
      MeridianLang.forModel(text)          -> Promise<{ text, from, ok, why? }>  the owner's message in English for a model
      MeridianLang.forOwner(text, from)    -> Promise<{ text, ok, why? }>        the model's English back in the owner's language
      MeridianLang.translate(text, to)     -> Promise<{ ok, text, engine, why? }> to: "en" or "hr"
@@ -67,8 +67,9 @@
   function detect(text) { var r = call("detect", { text: String(text || "") }); return r && r.ok ? r.lang : "en"; }
 
   function forModel(text) {
-    var from = detect(text);
-    if (from === "en") return Promise.resolve({ ok: true, text: String(text || ""), from: "en" });
+    var d = call("detect", { text: String(text || "") }), from = d && d.ok ? d.lang : "en";
+    /* Croatian typed without č ć š đ ž is misread by the engine (LangText.unmarked): the model gets it as it was written */
+    if (from === "en" || d.unmarked) return Promise.resolve({ ok: true, text: String(text || ""), from: "en" });
     return translate(text, "en", from).then(function (r) { r.from = from; return r; });
   }
   function forOwner(text, from) {

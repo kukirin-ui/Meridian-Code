@@ -19,13 +19,13 @@ import meridian.lang.translate.LangPack;
 import meridian.lang.translate.LangText;
 
 /**
- * Core's Translator, a model-free helper (switch: Core › Settings › Helpers, "translator", off until the owner turns it on).
+ * Core's Translator, a model-free helper (off until the owner tells Aurora to turn it on; core/settings Switches).
  * The family's models speak English only; this turns the owner's Croatian into English before a model reads it and the
  * model's English back into Croatian after.
  *   1. the glossary (resource lang/glossary.tsv): fixed phrases, exact, the same every time
  *   2. LangText.protect: code, commands, paths, URLs, flags, card ids never reach the engine
  *   3. Mozilla's Bergamot engine, on this phone, in Core's own ":lang" process (LangProvider); the Croatian pack (LangPack)
- *      is downloaded once on the owner's tap, through Core's internet switches
+ *      is downloaded once, when the owner switches the Translator on, through Core's internet switches
  *   4. LangText.restore: a placeholder the engine lost makes the answer ok:false with the original text
  * No Google service and no account; the text never leaves the phone; nothing it translates is stored.
  *
@@ -43,7 +43,18 @@ public final class Lang {
     private static volatile long done = 0, total = 0;
     private static volatile String failed = "";
 
-    public static void install(final Context app) { FamilyDataProvider.extend("lang.", (ctx, method, x, caller) -> handle(app, method, x, caller)); }
+    public static void install(final Context app) {
+        FamilyDataProvider.extend("lang.", (ctx, method, x, caller) -> handle(app, method, x, caller));
+        SettingsApi.onChange(s -> keep(app));
+        keep(app);
+    }
+
+    /** the pack comes by itself while the Translator is on; one that did not arrive is asked for again at Core's next start */
+    static void keep(Context c) { if (on(c) && !pack(c).ready()) prepare(c); }
+    public static boolean downloading() { return downloading != null; }
+    public static double progress() { return total > 0 ? (double) done / total : 0; }
+    /** why the last download failed, or "" */
+    public static String failed() { return failed; }
 
     public static LangPack pack(Context c) { return new LangPack(new File(c.getFilesDir(), "lang"), url -> SettingsApi.netAllowed(c, url)); }
     private static Map<String, Object> obj(Object... kv) { Map<String, Object> o = new LinkedHashMap<>(); for (int i = 0; i < kv.length; i += 2) o.put((String) kv[i], kv[i + 1]); return o; }
@@ -60,7 +71,7 @@ public final class Lang {
                 case "lang.status": r = status(ctx); break;
                 case "lang.prepare": r = prepare(ctx); break;
                 case "lang.translate": r = translate(ctx, in); break;
-                case "lang.detect": r = obj("ok", true, "lang", LangText.looksCroatian(str(in, "text", "")) ? "hr" : "en"); break;
+                case "lang.detect": { String t = str(in, "text", ""); boolean hr = LangText.looksCroatian(t); r = obj("ok", true, "lang", hr ? "hr" : "en", "unmarked", hr && LangText.unmarked(t)); break; }
                 default: throw new IllegalArgumentException("unknown Translator method " + method);
             }
         } catch (Throwable t) { r = obj("ok", false, "why", String.valueOf(t.getMessage())); }
@@ -69,7 +80,7 @@ public final class Lang {
     }
 
     static String str(Map<String, Object> m, String k, String d) { Object v = m.get(k); return v instanceof String ? (String) v : d; }
-    static boolean on(Context ctx) { return SettingsApi.state(ctx).helperOn(HELPER); }
+    public static boolean on(Context ctx) { return SettingsApi.state(ctx).helperOn(HELPER); }
 
     static LangText.Glossary glossary() {
         LangText.Glossary g = glossary;
@@ -96,10 +107,10 @@ public final class Lang {
         return o;
     }
 
-    static Map<String, Object> prepare(final Context ctx) {
-        if (!on(ctx)) return obj("ok", false, "why", "Core's Translator is off (Core › Settings › Helpers)");
+    public static Map<String, Object> prepare(final Context ctx) {
+        if (!on(ctx)) return obj("ok", false, "why", "Core's Translator is off. Tell Aurora: turn on the translator");
         if (!SettingsApi.netAllowed(ctx, "https://github.com/"))
-            return obj("ok", false, "why", "the internet is off for Core (Core › Settings › Internet); the pack is about 30 MB, downloaded once");
+            return obj("ok", false, "why", "the internet is off for Core: Core › Health switches it on, or ask Aurora. The pack is about 30 MB, downloaded once");
         synchronized (Lang.class) {
             if (pack(ctx).ready()) return obj("ok", true, "pack", "ready");
             if (downloading != null) return obj("ok", true, "pack", "downloading");
@@ -127,14 +138,14 @@ public final class Lang {
     static Map<String, Object> translate(Context ctx, Map<String, Object> in) throws Exception {
         String text = str(in, "text", ""), to = str(in, "to", "en");
         if (!"en".equals(to) && !"hr".equals(to)) throw new IllegalArgumentException("to must be en or hr");
-        if (!on(ctx)) return obj("ok", false, "text", text, "why", "Core's Translator is off (Core › Settings › Helpers)");
+        if (!on(ctx)) return obj("ok", false, "text", text, "why", "Core's Translator is off. Tell Aurora: turn on the translator");
         if (text.trim().isEmpty()) return obj("ok", true, "text", text, "engine", "same", "kept", 0.0);
         String from = str(in, "from", "");
         if (from.isEmpty()) from = LangText.looksCroatian(text) ? "hr" : "en";
         if (from.equals(to)) return obj("ok", true, "text", text, "engine", "same", "kept", 0.0);
         String fixed = glossary().exact(text, to);
         if (fixed != null) return obj("ok", true, "text", fixed, "engine", "glossary", "kept", 0.0);
-        if (!"ready".equals(packState(ctx))) return obj("ok", false, "text", text, "why", "the Croatian pack is not on this phone yet (Core › Settings › Helpers › Translator › Download)");
+        if (!"ready".equals(packState(ctx))) return obj("ok", false, "text", text, "why", "the Croatian pack is not on this phone yet: Core downloads it by itself while the Translator is on and there is internet");
         LangText.Protected p = LangText.protect(text);
         StringBuilder out = new StringBuilder();
         String pair = LangPack.pair(from, to);

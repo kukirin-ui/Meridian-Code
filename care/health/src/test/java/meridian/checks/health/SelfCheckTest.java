@@ -236,6 +236,20 @@ public class SelfCheckTest {
         for (SelfCheck.Finding f : got) if (f.id.endsWith(":manual")) assertEquals("a failure is level 2", 2, f.level);
     }
 
+    /** a switch that is off is worth a look with a button that switches it on; one that is off as it comes is not */
+    @Test public void aSwitchThatIsOffIsAFindingWithItsOwnRepair() {
+        meridian.checks.pulse.Board b = new meridian.checks.pulse.Board(); meridian.checks.pulse.Fact.State off = meridian.checks.pulse.Fact.State.OFF;
+        b.report("care/maintenance", List.of(meridian.checks.pulse.Fact.draft("internet", off, "The internet is off.").repair("switch:internet"),
+            meridian.checks.pulse.Fact.draft("translator", off, "The Translator is off.")), 1, 0);
+        b.report("voice/aurora", List.of(meridian.checks.pulse.Fact.missing("ears", "Aurora's ears are not on the phone yet.").repair("setup")), 1, 0);
+        List<SelfCheck.Finding> got = SelfCheck.boardFindings(b.all(), new java.util.HashSet<>());
+        assertEquals(2, got.size());
+        for (SelfCheck.Finding f : got) if (f.id.endsWith(":internet")) { assertEquals(1, f.level); assertEquals("Switch it on again", f.fix); assertFalse("never by Core itself", f.auto); }
+        assertEquals("switch:internet", SelfCheck.boardRepair(b.all(), "board:care/maintenance:internet"));
+        assertEquals("setup", SelfCheck.boardRepair(b.all(), "board:voice/aurora:ears"));
+        assertEquals("", SelfCheck.boardRepair(b.all(), "board:none:x"));
+    }
+
     @Test public void anEngineThatDoesNotAnswerIsAnEntryUntilItAnswersOrDaysPass() {
         long now = 1_800_000_000_000L;
         java.util.List<SelfCheck.EngineDown> down = List.of(new SelfCheck.EngineDown("knowledge.find", "chat", "no answer in 10 s", now - 1000, 1),

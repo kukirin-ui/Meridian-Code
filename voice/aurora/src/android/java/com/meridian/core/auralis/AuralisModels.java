@@ -129,7 +129,7 @@ public final class AuralisModels {
         final Pack p = byId(id);
         if (p == null) return "no such model";
         if (busy != null) return "a download is already running";
-        if (!SettingsApi.netAllowed(c, p.hf)) return "the internet is off for Core (Core › Settings › Internet)";
+        if (!SettingsApi.netAllowed(c, p.hf)) return "the internet is off for Core: Core › Health switches it on, or ask Aurora";
         String[] why = new String[1];
         final long lease = com.meridian.core.mem.CoreGovernor.acquire(c, "aurora-model:" + p.id,
             meridian.hardware.memoryguard.Governor.Rank.DOWNLOAD,

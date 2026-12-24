@@ -93,7 +93,7 @@
     },
     {
      "name": "Translator",
-     "what": "Croatian to English and back on the phone, with code and commands kept out; nothing it translates is stored.",
+     "what": "Croatian to English and back on the phone, with code and commands kept out; nothing it translates is stored. It comes switched off: tell Aurora to turn on the translator, and Core fetches its pack (about 30 MB, once). It can get a detail wrong.",
      "stations": [
       "lang/translate"
      ]
