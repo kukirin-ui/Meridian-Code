@@ -48,15 +48,15 @@ public final class Classifier {
                 if (!m.find()) continue;
                 List<String> groups = new ArrayList<>();
                 for (int g = 1; g <= m.groupCount(); g++) groups.add(m.group(g) == null ? "" : m.group(g));
-                String line = m.group().split("\n", 2)[0].trim();
+                String line = m.group().trim().split("\n", 2)[0].trim();
                 if (line.length() > 200) line = line.substring(0, 200);
                 score += s.weight; found.add(new Match(s.onCommand ? "context" : s.kind, line, groups));
             }
             if (score > 0) hits.add(new Hit(fam, score, found));
         }
-        hits.sort((a, b) -> b.score - a.score);
+        hits.sort((a, b) -> Integer.compare(b.score, a.score));
         boolean rootHit = false;
-        for (Hit h : hits) if (h.family.layer == Family.Layer.ROOT) { rootHit = true; break; }
+        for (Hit h : hits) if (h.family.layer == Family.Layer.ROOT && h.saidInOutput()) { rootHit = true; break; }
         Hit primary = null;
         for (Hit h : hits) if (h.family.layer == Family.Layer.SURFACE && (h.saidInOutput() || !rootHit)) { primary = h; break; }
         if (primary == null && !hits.isEmpty()) primary = hits.get(0);

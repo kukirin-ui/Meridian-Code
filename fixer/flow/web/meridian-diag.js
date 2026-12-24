@@ -36,7 +36,10 @@ MeridianPage.provide("diag", function () { return window.MeridianDiag; });
   function safePath(p) { return !!p && p.length < 300 && !/[\n\r\0]/.test(p); }
   function num(s) { var n = parseInt(String(s || "").replace(/[^\d-]/g, ""), 10); return isNaN(n) ? null : n; }
   function mb(kb) { return kb == null ? "?" : kb >= 1048576 ? (kb / 1048576).toFixed(1) + " GB" : Math.round(kb / 1024) + " MB"; }
-  function first(cmd) { return (String(cmd || "").trim().replace(/^(?:sudo|time|nice|nohup|env(?:\s+\w+=\S+)*)\s+/, "").split(/\s+/)[0] || "").replace(/^.*\//, ""); }
+  function first(cmd) {
+    var c = String(cmd || "").trim(), was;
+    do { was = c; c = c.replace(/^(?:(?:sudo|time|nohup|env|command|exec|nice(?:\s+-n?\s*-?\d+)?|timeout(?:\s+-\S+)*\s+\d\S*)\s+|\w+=\S*\s+)(?=\S)/, ""); } while (c !== was);   /* sudo env FOO=1 python: one after the other */
+    return (c.split(/\s+/)[0] || "").replace(/^.*\//, ""); }
   /* a shell keyword (if, for, while…) is not a program: never "check that 'if' is installed" */
   function toolOk(t) { return /^[A-Za-z0-9._+-]{1,40}$/.test(t || "") && !/^(?:if|then|else|elif|fi|for|while|until|do|done|case|esac|function|select|time|coproc|in)$/.test(t); }
 
@@ -52,9 +55,10 @@ MeridianPage.provide("diag", function () { return window.MeridianDiag; });
 
   /* ---------- reading the error: the earliest relevant failure, and what cascaded from it ---------- */
   var ERR_LINE = /\b(?:error|fatal|failed|failure|cannot|can't|couldn't|denied|not found|no such|undefined reference|exception|killed|segmentation fault|aborted|unable to|refused|timed out|not permitted|unresolved|invalid|unknown|panic)\b|^E: |Traceback \(most recent call last\)/i;
+  var NOT_ERROR = /^\s*(?:warning|note|info)\b|^\s*\[(?:info|debug|warn(?:ing)?|trace)\]|^\s*debug:|^\W*(?:\w+\W+){0,4}(?:0|no) (?:errors?|failed|failures?)\b(?!.*\b[1-9]\d* (?:errors?|failed|failures?)\b)/i;
   function readError(out) {
     var lines = bodyOf(out).split("\n"), firstIx = -1, later = 0, key = "";
-    for (var i = 0; i < lines.length; i++) { if (ERR_LINE.test(lines[i]) && !/^\s*(?:warning|note|info)\b/i.test(lines[i])) { if (firstIx < 0) firstIx = i; else later++; } }
+    for (var i = 0; i < lines.length; i++) { if (ERR_LINE.test(lines[i]) && !NOT_ERROR.test(lines[i])) { if (firstIx < 0) firstIx = i; else later++; } }
     /* a Python traceback: the cause is the exception line that closes the first traceback, not "Traceback" itself */
     var tb = -1; for (i = 0; i < lines.length; i++) if (/^Traceback \(most recent call last\)/.test(lines[i])) { tb = i; break; }
     if (tb >= 0) { for (i = tb + 1; i < lines.length; i++) if (lines[i].trim() && !/^\s/.test(lines[i]) && !/^Traceback|^During handling|^The above exception/.test(lines[i])) { key = lines[i].trim(); break; } }
@@ -65,14 +69,17 @@ MeridianPage.provide("diag", function () { return window.MeridianDiag; });
     if (!key) { for (i = lines.length - 1; i >= 0; i--) if (lines[i].trim() && !/^Node\.js v\d/.test(lines[i].trim())) { key = lines[i].trim(); break; } }
     return { firstLine: firstIx >= 0 ? lines[firstIx].trim() : "", keyLine: key.slice(0, 400), cascade: later };
   }
-  var SIGNALS = { 2: "SIGINT", 4: "SIGILL", 6: "SIGABRT", 7: "SIGBUS", 9: "SIGKILL", 11: "SIGSEGV", 13: "SIGPIPE", 15: "SIGTERM" };
+  var SIGNALS = { 2: "SIGINT", 3: "SIGQUIT", 4: "SIGILL", 5: "SIGTRAP", 6: "SIGABRT", 7: "SIGBUS", 8: "SIGFPE", 9: "SIGKILL", 11: "SIGSEGV", 13: "SIGPIPE", 14: "SIGALRM", 15: "SIGTERM", 31: "SIGSYS" };
+  /* a shell's own word for it: alone at a line's start, or after "bash: line 3: 1234 " and the like; not inside a sentence */
+  function says(body, what) { return new RegExp("^(?:[^\\n]{0,200}?(?::|\\d)\\s+)?" + what + "\\b(?:\\s*(?:\\(|$)|\\s{2,})", "m").test(body); }
   function signalOf(code, body) {
     if (code != null && code > 128 && SIGNALS[code - 128]) return SIGNALS[code - 128];
+    if (code === 0) return null;   /* it ended well: the words are its own output */
     if (/(^|\n)Killed\s*$/.test(body)) return "SIGKILL";
-    if (/Segmentation fault/.test(body)) return "SIGSEGV";
+    if (says(body, "Segmentation fault")) return "SIGSEGV";
     if (/(^|\n)Aborted/.test(body)) return "SIGABRT";
-    if (/Illegal instruction/.test(body)) return "SIGILL";
-    if (/Bus error/.test(body)) return "SIGBUS";
+    if (says(body, "Illegal instruction")) return "SIGILL";
+    if (says(body, "Bus error")) return "SIGBUS";
     return null;
   }
 
@@ -189,7 +196,7 @@ MeridianPage.provide("diag", function () { return window.MeridianDiag; });
     hits.sort(function (a, b) { return b.score - a.score; });
     /* the surface family leads (it is what the user was doing), unless it is known only from the command line (the "context"
        hint, for example "the command runs llama.cpp") while a root family matched the error text itself */
-    var said = function (h) { return h.found.some(function (f) { return f.kind !== "context"; }); }, rootHit = hits.some(function (h) { return h.layer !== "surface"; });
+    var said = function (h) { return h.found.some(function (f) { return f.kind !== "context"; }); }, rootHit = hits.some(function (h) { return h.layer !== "surface" && said(h); });
     var surface = hits.filter(function (h) { return h.layer === "surface" && (said(h) || !rootHit); })[0], primary = surface || hits[0] || null;
     return { primary: primary ? primary.id : "unknown", contributing: hits.filter(function (h) { return h !== primary; }).map(function (h) { return h.id; }).slice(0, 3), hits: hits };
   }

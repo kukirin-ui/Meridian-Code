@@ -30,9 +30,9 @@ public final class Fingerprint {
        versions (before the numbers in them become <N>), commit-like hex without 0x, and backtick or curly quotes */
     /* the whole "dir/sub/file.c:12:5:" (relative or absolute), so the directory part does not stay behind as a path and
        split one failure by where the file lives */
-    private static final Pattern POSITION = Pattern.compile("(?:[~.]?/)?(?:[\\w.@+-]+/)*[\\w.@+-]+\\.\\w+:\\d+(?::\\d+)?:?");
+    private static final Pattern POSITION = Pattern.compile("(?:[~.]?/)?(?:[\\w.@+-]+/)*(?:[\\w.@+-]+\\.\\w+|\\w*[Mm]akefile|Dockerfile|Rakefile|Gemfile):\\d+(?::\\d+)?:?");
     private static final Pattern VERSION = Pattern.compile("\\bv?\\d+(?:\\.\\d+){1,3}\\b");
-    private static final Pattern HASH = Pattern.compile("\\b[0-9a-f]{7,40}\\b");
+    private static final Pattern HASH = Pattern.compile("\\b(?=[0-9a-fA-F]*\\d)(?:[0-9a-f]{7,40}|[0-9A-F]{7,40})\\b");
     private static final Pattern OTHER_QUOTES = Pattern.compile("`[^`\\n]{0,200}`|\u2018[^\u2019\\n]{0,200}\u2019");
     private static final Pattern SPACE = Pattern.compile("\\s+");
 
@@ -58,7 +58,7 @@ public final class Fingerprint {
         String basis;
         parts.add("tool:" + (tool == null ? "" : tool));
         List<String> frames = new ArrayList<>();
-        if (ownFrames != null) for (String f : ownFrames) if (f != null && !f.trim().isEmpty()) frames.add(f.replaceAll(":\\d+", "").trim());
+        if (ownFrames != null) for (String f : ownFrames) if (f != null && !f.trim().isEmpty()) frames.add(f.replaceAll(":\\d+(?=:|$)", "").trim());
         if (!frames.isEmpty()) {
             basis = "stack";
             parts.add("type:" + (errorType == null ? "" : errorType));
@@ -71,6 +71,7 @@ public final class Fingerprint {
             basis = "message";
             parts.add("message:" + normalize(message));
         }
+        for (int i = 0; i < parts.size(); i++) parts.set(i, parts.get(i).replace('\n', ' '));        /* the line end is what stands between two parts */
         return new Result(sha256(String.join("\n", parts)).substring(0, 16), basis, parts);
     }
 

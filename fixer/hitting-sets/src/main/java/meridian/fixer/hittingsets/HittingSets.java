@@ -29,8 +29,10 @@ public final class HittingSets {
 
     static final String SEP = "\u0001";
     static String key(List<String> a) { return String.join(SEP, a); }
+    /** the same, as an identity: with the count and each length, so an empty name, or one with SEP in it, is not another set */
+    static String same(List<String> a) { StringBuilder b = new StringBuilder(); b.append(a.size()); for (String x : a) b.append(SEP).append(x.length()).append(SEP).append(x); return b.toString(); }
 
-    public static List<String> uniqSorted(Collection<String> a) { return new ArrayList<>(new TreeSet<>(a)); }
+    public static List<String> uniqSorted(Collection<String> a) { TreeSet<String> t = new TreeSet<>(); if (a != null) for (String x : a) if (x != null) t.add(x); return new ArrayList<>(t); }
 
     /** every element of a is in b; both sorted */
     public static boolean subset(List<String> a, List<String> b) {
@@ -47,7 +49,7 @@ public final class HittingSets {
 
     public static List<List<String>> minimiseConflicts(List<? extends Collection<String>> conflicts) {
         List<List<String>> cs = new ArrayList<>(); Set<String> seen = new HashSet<>();
-        for (Collection<String> c0 : conflicts) { List<String> c = uniqSorted(c0); if (seen.add(key(c))) cs.add(c); }
+        for (Collection<String> c0 : conflicts) { List<String> c = uniqSorted(c0); if (seen.add(same(c))) cs.add(c); }
         cs.sort(HittingSets::order);
         List<List<String>> out = new ArrayList<>();
         for (List<String> c : cs) {
@@ -65,7 +67,7 @@ public final class HittingSets {
         if (C.isEmpty()) { res.sets.add(new ArrayList<String>()); res.nodes = 1; return res; }
         List<List<String>> found = new ArrayList<>(), queue = new ArrayList<>();
         queue.add(new ArrayList<String>());
-        Set<String> generated = new HashSet<>(); generated.add("");
+        Set<String> generated = new HashSet<>(); generated.add(same(new ArrayList<>()));
         for (int qi = 0; qi < queue.size(); ) {
             List<String> H = queue.get(qi++);
             res.nodes++;
@@ -80,7 +82,7 @@ public final class HittingSets {
             if (H.size() >= maxCard) { res.cardLimited = true; res.complete = false; continue; }
             for (String e : label) {
                 List<String> H2 = new ArrayList<>(H); H2.add(e); H2.sort(null);
-                if (generated.add(key(H2))) queue.add(H2);
+                if (generated.add(same(H2))) queue.add(H2);
             }
         }
         /* safety filter: only minimal sets (breadth first and closing already guarantee it) */
@@ -96,8 +98,8 @@ public final class HittingSets {
     /** Shannon entropy in bits of weights normalised to sum 1 (0 when they sum to nothing) */
     public static double entropy(List<Double> ps) {
         double t = 0, h = 0;
-        for (double p : ps) t += p;
-        if (t <= 0) return 0;
+        for (double p : ps) if (p > 0) t += p;
+        if (!(t > 0) || Double.isInfinite(t)) return 0;
         for (double p : ps) if (p > 0) { double q = p / t; h -= q * (StrictMath.log(q) / StrictMath.log(2)); }
         return h;
     }

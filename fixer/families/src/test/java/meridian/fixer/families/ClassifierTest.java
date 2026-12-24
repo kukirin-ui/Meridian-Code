@@ -41,4 +41,12 @@ public class ClassifierTest {
     @Test public void nothingKnownIsUnknown() {
         assertEquals(Classifier.UNKNOWN, families().classify(Snapshot.builder("PH-3", "t").cmd("foo").out("weird\nexit 1").build()).primary);
     }
+
+    /** a root family known only from the command line does not push the surface aside (the audit of 24.12.) */
+    @Test public void aRootKnownOnlyFromTheCommandDoesNotCount() {
+        Classifier c = new Classifier().register(new Family("run", Family.Layer.SURFACE, java.util.Arrays.asList(new Family.Sign("llama", 1, "context", true))))
+            .register(new Family("space", Family.Layer.ROOT, java.util.Arrays.asList(new Family.Sign("llama", 5, "context", true))));
+        assertEquals("run", c.classify(meridian.fixer.evidence.Snapshot.builder("a", "t").cmd("llama-cli x").out("nothing").build()).primary);
+        try { new Family("abc", null, null); fail(); } catch (IllegalArgumentException e) { }
+    }
 }

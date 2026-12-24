@@ -117,6 +117,8 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       return { path: String(f.path), L: t.split("\n") };
     });
   }
+  /* a line of a file with its texts and comments blanked, kept: the search below asks for the same lines many times */
+  function code(F, i, lang) { var M = F.M || (F.M = []); return M[i] !== undefined ? M[i] : (M[i] = mask(F.L[i] || "", lang)); }
   function fileOf(prog, p) {
     p = String(p || "").replace(/^\.\//, "");
     for (var i = 0; i < prog.length; i++) if (prog[i].path === p) return prog[i];
@@ -315,9 +317,11 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     }
   }
   function splitArgs(s) {
-    var out = [], depth = 0, cur = "";
+    var out = [], depth = 0, cur = "", q = "";
     for (var i = 0; i < s.length; i++) {
       var c = s[i];
+      if (q) { cur += c; if (c === "\\" && i + 1 < s.length) cur += s[++i]; else if (c === q) q = ""; continue; }   /* a comma in a text parts nothing */
+      if (c === "\"" || c === "'" && s.indexOf("'", i + 1) > 0) { q = c; cur += c; continue; }
       if ("([{".indexOf(c) >= 0) depth++;
       else if (")]}".indexOf(c) >= 0) { if (depth === 0) break; depth--; }
       if (c === "," && depth === 0) { out.push(cur.trim()); cur = ""; continue; }
@@ -326,14 +330,25 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     if (cur.trim()) out.push(cur.trim());
     return out;
   }
+  /* what stands between the pieces of a print in the line it printed, each as short as it can be; null when it is not that line.
+     Read once from left to right: a regular expression with ten (.*?) can try for minutes on one long line that does not fit */
+  function between(pieces, line) {
+    if (line.slice(0, pieces[0].length) !== pieces[0]) return null;
+    var out = [], at = pieces[0].length, last = pieces.length - 1;
+    for (var i = 1; i <= last; i++) {
+      var to = i < last ? line.indexOf(pieces[i], at) : line.length - pieces[i].length;
+      if (to < at || line.slice(to, to + pieces[i].length) !== pieces[i]) return null;
+      out.push(line.slice(at, to)); at = to + pieces[i].length;
+    }
+    return at === line.length ? out : null;
+  }
   function changedIds(line, lang, want, got) {
     var f = fmtOf(line, lang), all = idsIn(mask(line, lang), lang).filter(function (x) { return !PRINT.test(x); });
     if (!f.exprs.length) return all;
-    var re; try { re = new RegExp("^" + f.pieces.map(function (p) { return esc(p.replace(/\\n$/, "").replace(/\\t/g, "\t")); }).join("(.*?)") + "$"); } catch (e) { return all; }
-    var a = re.exec(want), b = re.exec(got);
+    var ps = f.pieces.map(function (p) { return p.replace(/\\n$/, "").replace(/\\t/g, "\t"); }), a = between(ps, want), b = between(ps, got);
     if (!a || !b) return all;
     var ids = [];
-    for (var i = 1; i < a.length; i++) if (a[i] !== b[i]) idsIn(f.exprs[i - 1]).forEach(function (x) { if (ids.indexOf(x) < 0) ids.push(x); });
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) idsIn(f.exprs[i], lang).forEach(function (x) { if (ids.indexOf(x) < 0) ids.push(x); });
     return ids.length ? ids : all;
   }
   /* backward slice: lines that assign the ids (and the conditions around them), the return lines of the functions they
@@ -353,14 +368,14 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
         var branch = /^\s*(\}\s*)?(if|elif|elsif|elseif|else|while|for|until|unless|case|switch)\b/.test(tu);
         if (iu < ind) { ind = iu; if (branch) queue.push({ F: q.F, line: u + 1, ids: idsIn(mask(tu, lang), lang), w: q.w * 0.85, d: q.d + 1 }); }
         /* an earlier guard that can leave the function also decides whether this line runs */
-        else if (branch && iu === ind && guardExits(q.F.L, u, lang)) queue.push({ F: q.F, line: u + 1, ids: idsIn(mask(tu, lang), lang), w: q.w * 0.8, d: q.d + 1 });
+        else if (branch && iu === ind && guardExits(q.F, u, lang)) queue.push({ F: q.F, line: u + 1, ids: idsIn(mask(tu, lang), lang), w: q.w * 0.8, d: q.d + 1 });
       }
       q.ids.forEach(function (id) {
         var re = assignRe(id, lang), local = false;
-        for (var i = sc.a - 1; i < sc.b; i++) if (i !== q.line - 1 && re.test(q.F.L[i])) { local = true; queue.push({ F: q.F, line: i + 1, ids: idsIn(mask(q.F.L[i], lang), lang), w: q.w * 0.85, d: q.d + 1 }); }
+        for (var i = sc.a - 1; i < sc.b; i++) if (i !== q.line - 1 && re.test(code(q.F, i, lang))) { local = true; queue.push({ F: q.F, line: i + 1, ids: idsIn(mask(q.F.L[i], lang), lang), w: q.w * 0.85, d: q.d + 1 }); }
         /* a global or an object field is set elsewhere: follow its assignments in the whole program */
         if (!local || isGlobal(prog, id, lang)) prog.forEach(function (G) {
-          G.L.forEach(function (t, j) { if ((G !== q.F || j < sc.a - 1 || j >= sc.b) && re.test(t)) queue.push({ F: G, line: j + 1, ids: idsIn(mask(t, lang), lang), w: q.w * 0.6, d: q.d + 1 }); });
+          G.L.forEach(function (t, j) { if ((G !== q.F || j < sc.a - 1 || j >= sc.b) && re.test(code(G, j, lang))) queue.push({ F: G, line: j + 1, ids: idsIn(mask(t, lang), lang), w: q.w * 0.6, d: q.d + 1 }); });
         });
       });
       callsIn(mask(t, lang), lang).forEach(function (name) {
@@ -374,16 +389,16 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       });
     }
   }
-  function guardExits(L, u, lang) {
-    var ind = indentOf(L[u]).length;
-    if (/\b(return|break|continue|exit)\b/.test(L[u])) return true;
+  function guardExits(F, u, lang) {
+    var L = F.L, ind = indentOf(L[u]).length;
+    if (/\b(return|break|continue|exit)\b/.test(code(F, u, lang))) return true;
     for (var j = u + 1; j < L.length && j < u + 12; j++) { if (blank(L[j])) continue; if (indentOf(L[j]).length <= ind) return false; if (/^\s*(return|break|continue|exit)\b/.test(L[j])) return true; }
     return false;
   }
   /* assigned at top level, outside every function */
   function isGlobal(prog, id, lang) {
     var re = assignRe(id, lang);
-    return prog.some(function (F) { return F.L.some(function (t, i) { return re.test(t) && scopeOf(F, i + 1, lang).top; }); });
+    return prog.some(function (F) { return F.L.some(function (t, i) { return re.test(code(F, i, lang)) && scopeOf(F, i + 1, lang).top; }); });
   }
   function callees(hit, prog, lang, w, map, depth) {
     if (depth <= 0 || w < 3) return;

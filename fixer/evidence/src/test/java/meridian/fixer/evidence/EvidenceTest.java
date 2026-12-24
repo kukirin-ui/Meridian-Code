@@ -69,4 +69,19 @@ public class EvidenceTest {
         assertTrue(p.missing().stream().anyMatch(m -> m.startsWith("exit status")));
         assertTrue(p.missing().stream().anyMatch(m -> m.startsWith("command")));
     }
+
+    /** the audit of 24.12. */
+    @Test public void whatTheAuditFound() {
+        Snapshot s = Snapshot.builder("a", "t").cmd("sudo env FOO=1 nice -n 5 timeout 30 /usr/bin/python x.py").out("x\nexit 999999999999").build();
+        assertNull("no status is that long, and nothing throws", s.exit()); assertEquals("python", s.tool());
+        Snapshot own = Snapshot.builder("a", "t").exitKnown(false).out("my script says\nexit 1").build();
+        assertNull(own.exit()); assertTrue("pasted text stays whole", own.body().endsWith("exit 1"));
+        assertEquals("SIGFPE", ErrorReader.signalOf(136, "")); assertEquals("SIGSYS", ErrorReader.signalOf(159, ""));
+        assertEquals("SIGSEGV", ErrorReader.signalOf(null, "bash: line 3:  1234 Segmentation fault      (core dumped) ./app")); assertEquals("SIGSEGV", ErrorReader.signalOf(1, "Segmentation fault"));
+        assertNull(ErrorReader.signalOf(1, "how to fix a Segmentation fault in C")); assertNull(ErrorReader.signalOf(0, "Segmentation fault"));
+        assertEquals("main.c:3: error: x", ErrorReader.read("[INFO] error handling on\nBuild: 0 errors\nmain.c:3: error: x").firstLine);
+        assertEquals("0 passed, 2 failed", ErrorReader.read("0 passed, 2 failed").firstLine);
+        StringBuilder b = new StringBuilder(); for (int i = 0; i < 4000; i++) b.append("line ").append(i).append("\n");
+        assertTrue(Snapshot.builder("a", "t").out(b.toString()).build().body().startsWith("line "));
+    }
 }

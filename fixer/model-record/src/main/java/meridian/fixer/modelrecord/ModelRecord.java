@@ -1,6 +1,7 @@
 package meridian.fixer.modelrecord;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -50,7 +51,7 @@ public final class ModelRecord {
         n = n.length() > 100 ? n.substring(0, 100) : n;
         return n.isEmpty() ? "unknown" : n;
     }
-    public static String key(String role, String name) { return (role == null || role.isEmpty() ? "fixer" : role) + "|" + modelName(name); }
+    public static String key(String role, String name) { return line(role) + "|" + modelName(name); }
     private static String line(String role) { return "fixer".equals(role) || "helper".equals(role) || "judge".equals(role) ? role : "fixer"; }
 
     public Row record(Outcome o) {
@@ -64,12 +65,14 @@ public final class ModelRecord {
         m.lastAt = clock.getAsLong(); m.lastOutcome = o.passed ? "sandbox-pass" : "sandbox-fail";
         double t = Double.isNaN(o.tries) || o.tries == 0 ? 1 : o.tries;
         m.lastTries = (int) Math.max(1, Math.min(100, Math.floor(t + 0.5)));
-        if (rows.size() > KEEP) {
-            List<String> keys = new ArrayList<>(rows.keySet());
-            keys.sort((a, b) -> Long.compare(rows.get(a).lastAt, rows.get(b).lastAt));   /* stable: the same age keeps its order */
-            for (String old : keys.subList(0, keys.size() - KEEP)) rows.remove(old);
-        }
+        trim();
         return m;
+    }
+    private void trim() {
+        if (rows.size() <= KEEP) return;
+        List<String> keys = new ArrayList<>(rows.keySet());
+        keys.sort((a, b) -> Long.compare(rows.get(a).lastAt, rows.get(b).lastAt));   /* stable: the same age keeps its order */
+        for (String old : keys.subList(0, keys.size() - KEEP)) rows.remove(old);
     }
 
     /** every row, most reliable first, then the most tried */
@@ -86,7 +89,8 @@ public final class ModelRecord {
     }
     /** fileTexts: each file's text; error: what the run printed; build: whether it has a build step */
     public static Complexity complexity(List<String> fileTexts, String error, boolean build) {
-        int lines = 0; for (String t : fileTexts) lines += t.split("\n", -1).length;
+        if (fileTexts == null) fileTexts = Collections.emptyList();
+        int lines = 0; for (String t : fileTexts) if (t != null) lines += t.split("\n", -1).length;
         int n = fileTexts.size(), e = error == null ? 0 : error.length();
         int score = (n > 1 ? 2 : 0) + (lines > 300 ? 2 : lines > 100 ? 1 : 0) + (e > 1200 ? 1 : 0) + (build ? 1 : 0);
         return new Complexity(score, score >= 4 ? "high" : score >= 2 ? "medium" : "low", n, lines, e);
@@ -108,13 +112,15 @@ public final class ModelRecord {
         ModelRecord rec = new ModelRecord(clock);
         if (o != null) for (Map.Entry<String, Object> e : o.entrySet()) {
             if (!(e.getValue() instanceof Map)) continue; Map<String, Object> r = (Map<String, Object>) e.getValue();
-            Row m = new Row(Js.string(r.get("role")), Js.string(r.get("model")));
+            Row m = new Row(line(r.get("role") == null ? "" : Js.string(r.get("role"))), modelName(r.get("model") == null ? "" : Js.string(r.get("model"))));
             m.attempts = num(r.get("attempts")); m.passed = num(r.get("passed")); m.failed = num(r.get("failed")); m.changed = num(r.get("changed"));
+            m.passed = Math.min(m.passed, m.attempts); m.failed = Math.min(m.failed, m.attempts - m.passed); m.changed = Math.min(m.changed, m.attempts);
             m.lastAt = (long) numD(r.get("lastAt")); m.lastOutcome = r.get("lastOutcome") == null ? "" : Js.string(r.get("lastOutcome")); m.lastTries = num(r.get("lastTries"));
-            rec.rows.put(e.getKey(), m);
+            rec.rows.put(m.role + "|" + m.model, m);
         }
+        rec.trim();
         return rec;
     }
     private static double numD(Object o) { return o instanceof Number ? ((Number) o).doubleValue() : 0; }
-    private static int num(Object o) { return (int) numD(o); }
+    private static int num(Object o) { return (int) Math.max(0, numD(o)); }
 }

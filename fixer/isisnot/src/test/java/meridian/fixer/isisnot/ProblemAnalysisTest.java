@@ -21,4 +21,12 @@ public class ProblemAnalysisTest {
         assertFalse(t.explainsAll);
         assertEquals(2, t.unexplained.size());
     }
+
+    /** what is not known is no distinction, and with nothing to compare there is none (the audit of 24.12.) */
+    @Test public void unknownIsNoDistinction() {
+        assertEquals("[]", new ProblemAnalysis().failed(c("build", "vulkan")).distinctions().toString());
+        assertEquals("[]", new ProblemAnalysis().failed(c("build", "vulkan")).passed(c("port", "1")).distinctions().toString());
+        assertEquals("[]", new ProblemAnalysis().failed(null).passed(null).failed(new ProblemAnalysis.Case(null)).distinctions().toString());
+        assertTrue(new ProblemAnalysis().mostProbable(null).isEmpty());
+    }
 }

@@ -113,9 +113,11 @@ public final class Localize {
         return f;
     }
     static List<String> splitArgs(String s) {
-        List<String> out = new ArrayList<>(); int depth = 0; StringBuilder cur = new StringBuilder();
+        List<String> out = new ArrayList<>(); int depth = 0; StringBuilder cur = new StringBuilder(); char q = 0;
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
+            if (q != 0) { cur.append(c); if (c == '\\' && i + 1 < s.length()) cur.append(s.charAt(++i)); else if (c == q) q = 0; continue; }   /* a comma in a text parts nothing */
+            if (c == '"' || c == '\'' && s.indexOf('\'', i + 1) > 0) { q = c; cur.append(c); continue; }
             if ("([{".indexOf(c) >= 0) depth++;
             else if (")]}".indexOf(c) >= 0) { if (depth == 0) break; depth--; }
             if (c == ',' && depth == 0) { out.add(Js.trim(cur.toString())); cur.setLength(0); continue; }
@@ -126,19 +128,27 @@ public final class Localize {
     }
 
     private static final Pattern LIT_NL = Js.re("\\\\n$"), LIT_TAB = Js.re("\\\\t");
+    /** what stands between the pieces of a print in the line it printed, each as short as it can be; null when it is not that line.
+     *  Read once from left to right: a regular expression with ten (.*?) can try for minutes on one long line that does not fit */
+    static List<String> between(List<String> pieces, String line) {
+        if (!line.startsWith(pieces.get(0))) return null;
+        List<String> out = new ArrayList<>(); int at = pieces.get(0).length(), last = pieces.size() - 1;
+        for (int i = 1; i <= last; i++) {
+            String p = pieces.get(i); int to = i < last ? line.indexOf(p, at) : line.length() - p.length();
+            if (to < at || !line.startsWith(p, to)) return null;
+            out.add(line.substring(at, to)); at = to + p.length();
+        }
+        return at == line.length() ? out : null;
+    }
     static List<String> changedIds(String line, String lang, String want, String got) {
         Fmt f = fmtOf(line, lang);
         List<String> all = new ArrayList<>(); for (String x : Program.idsIn(Program.mask(line, lang), lang)) if (!Program.PRINT.matcher(x).find()) all.add(x);
         if (f.exprs.isEmpty()) return all;
-        StringBuilder src = new StringBuilder("^");
-        for (int i = 0; i < f.pieces.size(); i++) { if (i > 0) src.append("(.*?)"); src.append(Program.esc(Js.replace(LIT_TAB, Js.replace(LIT_NL, f.pieces.get(i), "", false), "\t", true))); }
-        src.append("$");
-        Pattern re;
-        try { re = Js.re(src.toString()); } catch (RuntimeException e) { return all; }
-        Matcher a = re.matcher(want), b = re.matcher(got);
-        if (!a.find() || !b.find()) return all;
+        List<String> ps = new ArrayList<>(); for (String p : f.pieces) ps.add(Js.replace(LIT_TAB, Js.replace(LIT_NL, p, "", false), "\t", true));
+        List<String> a = between(ps, want), b = between(ps, got);
+        if (a == null || b == null) return all;
         List<String> ids = new ArrayList<>();
-        for (int i = 1; i <= a.groupCount(); i++) if (!java.util.Objects.equals(a.group(i), b.group(i))) for (String x : Program.idsIn(f.exprs.get(i - 1), lang)) if (!ids.contains(x)) ids.add(x);
+        for (int i = 0; i < a.size(); i++) if (!a.get(i).equals(b.get(i))) for (String x : Program.idsIn(f.exprs.get(i), lang)) if (!ids.contains(x)) ids.add(x);
         return ids.isEmpty() ? all : ids;
     }
 
@@ -157,14 +167,14 @@ public final class Localize {
                 String tu = q.F.L.get(u); if (Program.blank(tu)) continue;
                 int iu = Program.indentOf(tu).length(); boolean branch = BRANCH.matcher(tu).find();
                 if (iu < ind) { ind = iu; if (branch) queue.add(new Q(q.F, u + 1, Program.idsIn(Program.mask(tu, lang), lang), q.w * 0.85, q.d + 1)); }
-                else if (branch && iu == ind && guardExits(q.F.L, u)) queue.add(new Q(q.F, u + 1, Program.idsIn(Program.mask(tu, lang), lang), q.w * 0.8, q.d + 1));
+                else if (branch && iu == ind && guardExits(q.F, u, lang)) queue.add(new Q(q.F, u + 1, Program.idsIn(Program.mask(tu, lang), lang), q.w * 0.8, q.d + 1));
             }
             for (String id : q.ids) {
                 Pattern re = assignRe(id); boolean local = false;
-                for (int i = sc.a - 1; i < sc.b; i++) if (i != q.line - 1 && re.matcher(q.F.L.get(i)).find()) { local = true; queue.add(new Q(q.F, i + 1, Program.idsIn(Program.mask(q.F.L.get(i), lang), lang), q.w * 0.85, q.d + 1)); }
+                for (int i = sc.a - 1; i < sc.b; i++) if (i != q.line - 1 && re.matcher(q.F.code(i, lang)).find()) { local = true; queue.add(new Q(q.F, i + 1, Program.idsIn(Program.mask(q.F.L.get(i), lang), lang), q.w * 0.85, q.d + 1)); }
                 if (!local || isGlobal(prog, id, lang)) for (File G : prog) for (int j = 0; j < G.L.size(); j++) {
                     String tj = G.L.get(j);
-                    if ((G != q.F || j < sc.a - 1 || j >= sc.b) && re.matcher(tj).find()) queue.add(new Q(G, j + 1, Program.idsIn(Program.mask(tj, lang), lang), q.w * 0.6, q.d + 1));
+                    if ((G != q.F || j < sc.a - 1 || j >= sc.b) && re.matcher(G.code(j, lang)).find()) queue.add(new Q(G, j + 1, Program.idsIn(Program.mask(tj, lang), lang), q.w * 0.6, q.d + 1));
                 }
             }
             for (String name : callsIn(Program.mask(t, lang), lang)) {
@@ -181,15 +191,15 @@ public final class Localize {
     }
 
     private static final Pattern EXITS = Js.re("\\b(return|break|continue|exit)\\b"), EXITS_HEAD = Js.re("^\\s*(return|break|continue|exit)\\b");
-    static boolean guardExits(List<String> L, int u) {
-        int ind = Program.indentOf(L.get(u)).length();
-        if (EXITS.matcher(L.get(u)).find()) return true;
+    static boolean guardExits(File F, int u, String lang) {
+        List<String> L = F.L; int ind = Program.indentOf(L.get(u)).length();
+        if (EXITS.matcher(F.code(u, lang)).find()) return true;
         for (int j = u + 1; j < L.size() && j < u + 12; j++) { if (Program.blank(L.get(j))) continue; if (Program.indentOf(L.get(j)).length() <= ind) return false; if (EXITS_HEAD.matcher(L.get(j)).find()) return true; }
         return false;
     }
     static boolean isGlobal(List<File> prog, String id, String lang) {
         Pattern re = assignRe(id);
-        for (File F : prog) for (int i = 0; i < F.L.size(); i++) if (re.matcher(F.L.get(i)).find() && Program.scopeOf(F, i + 1, lang).top) return true;
+        for (File F : prog) for (int i = 0; i < F.L.size(); i++) if (re.matcher(F.code(i, lang)).find() && Program.scopeOf(F, i + 1, lang).top) return true;
         return false;
     }
     static void callees(File HF, Fn fn, List<File> prog, String lang, double w, Map<String, Sbfl.Location> map, int depth) {

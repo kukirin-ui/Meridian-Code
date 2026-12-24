@@ -31,6 +31,7 @@ public final class Family {
 
     public Family(String id, Layer layer, List<Sign> signs) {
         if (id == null || !id.matches("[a-z][a-z0-9.-]{1,40}")) throw new IllegalArgumentException("family id: lower case, 2-41 characters: " + id);
+        if (layer == null) throw new IllegalArgumentException("a family says whether it is SURFACE or ROOT: " + id);
         this.id = id; this.layer = layer;
         this.signs = signs == null ? Collections.emptyList()
                 : Collections.unmodifiableList(new ArrayList<>(signs));

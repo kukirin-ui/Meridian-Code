@@ -20,7 +20,7 @@ public final class ProblemAnalysis {
     /** one observed case: its values per dimension (e.g. "tool" -> "cmake", "device" -> "S26", "build" -> "vulkan") */
     public static final class Case {
         public final Map<String, String> values;
-        public Case(Map<String, String> values) { this.values = Collections.unmodifiableMap(new LinkedHashMap<>(values)); }
+        public Case(Map<String, String> values) { this.values = Collections.unmodifiableMap(values == null ? new LinkedHashMap<String, String>() : new LinkedHashMap<>(values)); }
         public String get(String dim) { return values.get(dim); }
     }
 
@@ -41,16 +41,17 @@ public final class ProblemAnalysis {
 
     private final List<Case> is = new ArrayList<>(), isNot = new ArrayList<>();
 
-    public ProblemAnalysis failed(Case c) { is.add(c); return this; }
-    public ProblemAnalysis passed(Case c) { isNot.add(c); return this; }
+    public ProblemAnalysis failed(Case c) { if (c != null) is.add(c); return this; }
+    public ProblemAnalysis passed(Case c) { if (c != null) isNot.add(c); return this; }
 
     /**
      * Distinctions: values common to every IS case and absent from every IS NOT case. "It is different" is no
-     * distinction; only a concrete value counts, so the search for changes has something to look at.
+     * distinction; only a concrete value counts, so the search for changes has something to look at. With nothing that passed
+     * there is nothing to compare with, and a passing case that does not say its value may have had the same one: neither makes a distinction.
      */
     public List<Distinction> distinctions() {
         List<Distinction> out = new ArrayList<>();
-        if (is.isEmpty()) return out;
+        if (is.isEmpty() || isNot.isEmpty()) return out;
         Set<String> dims = new LinkedHashSet<>();
         for (Case c : is) dims.addAll(c.values.keySet());
         for (String d : dims) {
@@ -58,7 +59,7 @@ public final class ProblemAnalysis {
             if (v == null) continue;
             boolean allIs = true, noneNot = true;
             for (Case c : is) if (!v.equals(c.get(d))) { allIs = false; break; }
-            for (Case c : isNot) if (v.equals(c.get(d))) { noneNot = false; break; }
+            for (Case c : isNot) if (c.get(d) == null || v.equals(c.get(d))) { noneNot = false; break; }
             if (allIs && noneNot) out.add(new Distinction(d, v));
         }
         return out;
@@ -75,7 +76,7 @@ public final class ProblemAnalysis {
     /** the causes that explain everything, in the order given */
     public List<String> mostProbable(List<Candidate> candidates) {
         List<String> out = new ArrayList<>();
-        for (Candidate c : candidates) if (test(c).explainsAll) out.add(c.name());
+        if (candidates != null) for (Candidate c : candidates) if (c != null && test(c).explainsAll) out.add(c.name());
         return out;
     }
 }

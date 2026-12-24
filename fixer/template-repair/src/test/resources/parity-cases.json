@@ -1765,5 +1765,53 @@
       "exit": 1.0,
       "text": "/tmp/x/main.js:1\nTypeError: \"meridian\".slice(...).toUppercase is not a function\n    at Object.<anonymous> (/tmp/x/main.js:1:36)"
     }
+  },
+  {
+    "id": "c-comment-assign",
+    "lang": "python",
+    "files": [
+      {
+        "path": "main.py",
+        "text": "# total = 0\nrate = 2  # total = rate\ndef f(xs):\n    total = 1\n    for x in xs:\n        if x < 0:  # return here\n            x = 0\n        total += x * rate\n    return total\nprint(f'sum {f([1, 2])}')\n"
+      }
+    ],
+    "expect": "sum 6\n",
+    "error": {
+      "tool": "diff",
+      "exit": 0.0,
+      "text": "exit 0, but stdout differs from the expected output at line 1\nexpected: sum 6\ngot:      sum 7"
+    }
+  },
+  {
+    "id": "c-args-quoted",
+    "lang": "c",
+    "files": [
+      {
+        "path": "main.c",
+        "text": "#include <stdio.h>\nint main(void) {\n  int a = 3, b = 4;\n  a = a + 1;\n  printf(\"%s %d %d\\n\", \"x, y\", a, b);\n  return 0;\n}\n"
+      }
+    ],
+    "expect": "x, y 3 4\n",
+    "error": {
+      "tool": "diff",
+      "exit": 0.0,
+      "text": "exit 0, but stdout differs from the expected output at line 1\nexpected: x, y 3 4\ngot:      x, y 4 4"
+    }
+  },
+  {
+    "id": "c-many-parts",
+    "lang": "python",
+    "files": [
+      {
+        "path": "main.py",
+        "text": "a = 1\nb = 2\nprint(f\"{a},{b},{a},{b},{a},{b},{a},{b},{a},{b}!\")\n"
+      }
+    ],
+    "expect": "1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,\n",
+    "error": {
+      "tool": "diff",
+      "exit": 0.0,
+      "text": "exit 0, but stdout differs from the expected output at line 1\nexpected: 1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,\ngot:      1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,1,3,"
+    }
   }
 ]

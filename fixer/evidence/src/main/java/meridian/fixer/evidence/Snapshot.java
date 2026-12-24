@@ -25,7 +25,7 @@ public final class Snapshot {
 
     private Snapshot(Builder b, String out, Integer exit, ErrorReader.Reading r, String signal) {
         this.id = b.id; this.at = b.at; this.cmd = Redactor.redact(b.cmd == null ? "" : b.cmd.trim()); this.cwd = Redactor.redact(b.cwd == null ? "" : b.cwd);
-        this.out = out.length() > OUT_KEEP ? out.substring(out.length() - OUT_KEEP) : out;
+        this.out = tail(out);
         this.exit = exit; this.signal = signal; this.keyLine = r.keyLine; this.firstLine = r.firstLine; this.cascade = r.cascade;
         this.facts = Collections.unmodifiableMap(new LinkedHashMap<>(b.facts));
         List<String> m = new ArrayList<>();
@@ -36,6 +36,13 @@ public final class Snapshot {
         this.missing = Collections.unmodifiableList(m);
     }
 
+    /** the end of a long output, from the start of a line (never from inside a sign of two units) */
+    private static String tail(String t) {
+        if (t.length() <= OUT_KEEP) return t;
+        String end = t.substring(t.length() - OUT_KEEP); int line = end.indexOf('\n');
+        if (line >= 0 && line < 2000) return end.substring(line + 1);
+        return Character.isLowSurrogate(end.charAt(0)) ? end.substring(1) : end;
+    }
     public String id() { return id; }
     public String at() { return at; }
     public String cmd() { return cmd; }
@@ -51,11 +58,13 @@ public final class Snapshot {
     public List<String> missing() { return missing; }
     /** the program the command ran, without sudo/time/nice/nohup/env in front and without its folder */
     public String tool() {
-        String c = cmd.replaceFirst("^(?:sudo|time|nice|nohup|env(?:\\s+\\w+=\\S+)*)\\s+", "");
+        String c = cmd, was;
+        do { was = c; c = FRONT.matcher(c).replaceFirst(""); } while (!c.equals(was));        /* sudo env FOO=1 python: one after the other */
         String w = c.isEmpty() ? "" : c.split("\\s+")[0];
         return w.replaceFirst("^.*/", "");
     }
 
+    private static final Pattern FRONT = Pattern.compile("^(?:(?:sudo|time|nohup|env|command|exec|nice(?:\\s+-n?\\s*-?\\d+)?|timeout(?:\\s+-\\S+)*\\s+\\d\\S*)\\s+|\\w+=\\S*\\s+)(?=\\S)");
     public static Builder builder(String id, String at) { return new Builder(id, at); }
 
     public static final class Builder {
@@ -84,8 +93,9 @@ public final class Snapshot {
             text = EVAL_LINE.matcher(text).replaceAll("$1: ");
             Integer code = null;
             Matcher m = EXIT.matcher("\n" + text);
-            if (m.find()) { if (exitKnown) code = Integer.valueOf(m.group(1)); }
-            String body = text.replaceFirst("(?:^|\\n)exit -?\\d+[ \\t]*$", "");
+            String body = text;
+            /* only the line the runner itself put there: in pasted text "exit 1" is the owner's own, and no status is that long */
+            if (m.find() && exitKnown && m.group(1).length() <= 6) { code = Integer.valueOf(m.group(1)); body = text.replaceFirst("(?:^|\\n)exit -?\\d+[ \\t]*$", ""); }
             return new Snapshot(this, body, code, ErrorReader.read(body), ErrorReader.signalOf(code, body));
         }
     }

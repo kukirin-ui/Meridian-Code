@@ -37,4 +37,13 @@ public class FingerprintTest {
     @Test public void normalizeRemovesParameters() {
         assertEquals("cannot open <p> version <ver> at <h>, <n> bytes", Fingerprint.normalize("Cannot open /data/x/y.so version 3.10.2 at 0x7ffd12, 4096 bytes"));
     }
+
+    /** the audit of 24.12.: words of a to f are words, a hash may be upper case, a Makefile has lines, a frame may have a number in its name */
+    @Test public void whatTheAuditFound() {
+        assertEquals("the defaced affable page", Fingerprint.normalize("the defaced affable page"));
+        assertEquals(Fingerprint.normalize("commit 1a2b3c4d5e"), Fingerprint.normalize("commit 9F8E7D6C5B"));
+        assertEquals(Fingerprint.normalize("Makefile:14: *** missing separator"), Fingerprint.normalize("Makefile:88: *** missing separator"));
+        assertNotEquals(Fingerprint.of("a", java.util.Arrays.asList("x.c:12:op:2b"), "", "").id, Fingerprint.of("a", java.util.Arrays.asList("x.c:12:opb"), "", "").id);
+        assertNotEquals(Fingerprint.of("a", java.util.Arrays.asList("f", "g"), "", "").id, Fingerprint.of("a", java.util.Arrays.asList("f\nframe:g"), "", "").id);
+    }
 }

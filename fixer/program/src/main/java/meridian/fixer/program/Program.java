@@ -24,6 +24,9 @@ public final class Program {
         public final String path; public final List<String> L;
         public File(String path, List<String> lines) { this.path = path; this.L = java.util.Collections.unmodifiableList(new ArrayList<>(lines == null ? java.util.Collections.emptyList() : lines)); }
         List<Fn> fns;
+        private String[] masked;
+        /** a line with its texts and comments blanked, kept: the search for a failure asks for the same lines many times */
+        public String code(int i, String lang) { if (masked == null) masked = new String[L.size()]; return masked[i] != null ? masked[i] : (masked[i] = mask(L.get(i), lang)); }
     }
     /** a function: name and its first and last line (1-based); top = the whole file as one scope */
     public static final class Fn {
@@ -36,7 +39,7 @@ public final class Program {
         String[] f = { "python", "py", "ruby", "rb", "lua", "lua", "bash", "sh", "c", "brace", "cpp", "brace", "javascript", "brace", "typescript", "brace", "go", "brace", "rust", "brace", "java", "brace", "kotlin", "brace" };
         for (int i = 0; i < f.length; i += 2) FAM.put(f[i], f[i + 1]);
     }
-    /** Source language by file extension; unknown extensions stay unknown instead of guessing. */
+    /** Source language by file extension; an extension not listed is given back as it is (never guessed to be another language). */
     public static final Map<String, String> EXT_LANG = new HashMap<>();
     static {
         String[][] extensions = {

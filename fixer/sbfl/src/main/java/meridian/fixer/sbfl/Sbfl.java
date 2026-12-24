@@ -16,7 +16,8 @@ public final class Sbfl {
     private Sbfl() { }
 
     public static double ochiai(int lineFailed, int linePassed, int totalFailed) {
-        if (totalFailed == 0 || lineFailed == 0) return 0;
+        if (totalFailed <= 0 || lineFailed <= 0) return 0;
+        lineFailed = Math.min(lineFailed, totalFailed); linePassed = Math.max(0, linePassed);        /* counts that cannot be are read as the nearest that can */
         return Js.toFixed(lineFailed / Math.sqrt((double) totalFailed * (lineFailed + linePassed)), 4);
     }
 

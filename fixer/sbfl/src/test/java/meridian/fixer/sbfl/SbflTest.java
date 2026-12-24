@@ -20,4 +20,9 @@ public class SbflTest {
         List<Sbfl.Location> same = Arrays.asList(new Sbfl.Location("a.py", 3, 1));
         assertSame(same, Sbfl.rerank(same, failed, passed, 0));
     }
+
+    @Test public void countsThatCannotBe() {
+        assertEquals(0, Sbfl.ochiai(-1, 2, 3), 0); assertEquals(0, Sbfl.ochiai(1, 2, -3), 0);
+        assertTrue(Sbfl.ochiai(9, 0, 3) <= 1); assertTrue(Sbfl.ochiai(1, -5, 3) > 0);
+    }
 }

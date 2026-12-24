@@ -7,7 +7,7 @@
     /* One lexer pass is essential: a second identifier pass must never rewrite the
        placeholder labels (<STR>, <PATH>, <NUM>, <VAR>) produced by an earlier pass. */
     return String(t || "").replace(
-      /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`)|((?:\/|~\/)[^\s,;)\]}]+)|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/g,
+      /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`)|((?:~|\.{1,2})?\/[A-Za-z0-9_.~+@-]*[A-Za-z_~][^\s,;)\]}]*)|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/g,
       function (match, quoted, path, number, identifier) {
         if (quoted) return " <STR> ";
         if (path) return " <PATH> ";
@@ -17,7 +17,8 @@
       }
     ).replace(/\s+/g, " ").trim();
   }
-  function toks(s) { return String(s || "").toLowerCase().match(/[a-z_][a-z0-9_]*|<[^>]+>|\d+(?:\.\d+)?|[^\s]/g) || []; }
+  /* <...> is one sign only when nothing but a name is in it (<STR>, <stdio.h>): a < b && c > d is a comparison */
+  function toks(s) { return String(s || "").toLowerCase().match(/[a-z_][a-z0-9_]*|<[a-z0-9_:.\/]+>|\d+(?:\.\d+)?|[^\s]/g) || []; }
   function counts(ts) { var o = Object.create(null); ts.forEach(function (t) { o[t] = (o[t] || 0) + 1; }); return o; }
   function normText(c) { return [c && c.wrong, c && c.fixed, c && c.error].filter(Boolean).join("\n"); }
   function corpusStats(docs) {
@@ -50,17 +51,19 @@
     return { score: +(SHAPE_WEIGHT * shape + TFIDF_WEIGHT * c + BM25_WEIGHT * bmn).toFixed(6), shape: shape, tfidf: +c.toFixed(6), bm25: +bm.toFixed(6) };
   }
   function similarity(a, b) { var stats = corpusStats([String(a || ""), String(b || "")]); return scorePair(a, b, stats).score; }
+  /* many templates begin alike: FNV-1a over the whole one tells them apart (native/retrieval has the same) */
+  function mark(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ("0000000" + h.toString(16)).slice(-8); }
   function mineTemplates(cards) {
     var core = viaCore("fixer.mineTemplates", { cards: cards || [] }), g = Object.create(null);
     if (core && Array.isArray(core.templates)) {
       var mined = core.templates.map(function (t) { return { id: t.id, template: t.template, covered: t.covered, confidence: t.confidence, kind: "mined" }; });
-      try { if (window.MeridianBus && MeridianBus.beat) MeridianBus.beat("parallel.mining", true, 0, mined.length + " templates from " + (cards || []).length + " cards (Core)"); } catch (e) { }
+      try { if (W.MeridianBus && W.MeridianBus.beat) W.MeridianBus.beat("parallel.mining", true, 0, mined.length + " templates from " + (cards || []).length + " cards (Core)"); } catch (e) { }
       return mined;
     }
     (cards || []).forEach(function (c) { if (!c || c.wrong == null || c.fixed == null || c.proven !== true) return; var k = abstract(c.wrong) + "=>" + abstract(c.fixed); (g[k] = g[k] || []).push(c); });
-    var out = []; Object.keys(g).forEach(function (k) { if (g[k].length >= 2) out.push({ id: "tmpl-" + k.slice(0, 32).replace(/[^a-zA-Z0-9]/g, ""), template: k, covered: g[k].map(function (c) { return c.id; }), confidence: Math.min(0.95, 0.55 + 0.08 * g[k].length), kind: "mined" }); });
+    var out = []; Object.keys(g).forEach(function (k) { if (g[k].length >= 2) out.push({ id: "tmpl-" + k.slice(0, 32).replace(/[^a-zA-Z0-9]/g, "") + "-" + mark(k), template: k, covered: g[k].map(function (c) { return c.id; }), confidence: Math.min(0.95, 0.55 + 0.08 * g[k].length), kind: "mined" }); });
     /* 3.0.32 the pulse (organism node parallel.mining): how many templates the proven fixes gave */
-    try { if (window.MeridianBus && MeridianBus.beat) MeridianBus.beat("parallel.mining", true, 0, out.length + " templates from " + (cards || []).length + " cards"); } catch (e) { }
+    try { if (W.MeridianBus && W.MeridianBus.beat) W.MeridianBus.beat("parallel.mining", true, 0, out.length + " templates from " + (cards || []).length + " cards"); } catch (e) { }
     return out;
   }
   function ochiai(lineFailed, linePassed, totalFailed) { if (!totalFailed || !lineFailed) return 0; return +(lineFailed / Math.sqrt(totalFailed * (lineFailed + (linePassed || 0)))).toFixed(4); }
@@ -69,16 +72,16 @@
      reached (an app on its own) or the cards are too many for one call. */
   function viaCore(method, args) {
     try {
-      var d = (typeof window !== "undefined" && window.MeridianData) || null;
+      var d = W.MeridianData || null;
       if (!d || typeof d.call !== "function") return null;
       var req = JSON.stringify(args);
-      if (req.length > 900000) return null;
+      if (req.length > 300000 && unescape(encodeURIComponent(req)).length > 900000) return null;   /* bytes, as the bridge counts them */
       var o = JSON.parse(d.call(method, req) || "null");
       return o && o.ok === true ? o : null;
     } catch (e) { return null; }
   }
   function fromCore(o, cards) {
-    return o && Array.isArray(o.ranked) ? o.ranked.map(function (r) { return { card: cards[r.i], score: r.score, evidence: { shape: r.shape, tfidf: r.tfidf, bm25: r.bm25 } }; }) : null;
+    return o && Array.isArray(o.ranked) ? o.ranked.filter(function (r) { return r && cards[r.i]; }).map(function (r) { return { card: cards[r.i], score: r.score, evidence: { shape: r.shape, tfidf: r.tfidf, bm25: r.bm25 } }; }) : null;
   }
   function rankCards(query, cards) {
     var core = fromCore(viaCore("fixer.rankCards", { query: String(query || ""), cards: cards || [] }), cards || []);

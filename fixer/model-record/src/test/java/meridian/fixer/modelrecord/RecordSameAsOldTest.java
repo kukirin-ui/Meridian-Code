@@ -1,6 +1,7 @@
 package meridian.fixer.modelrecord;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -66,5 +67,16 @@ public class RecordSameAsOldTest {
             assertEquals("task " + i, ((Number) w.get("files")).intValue(), c.files); assertEquals("task " + i, ((Number) w.get("lines")).intValue(), c.lines);
             assertEquals("task " + i, ((Number) w.get("errorChars")).intValue(), c.errorChars);
         }
+    }
+
+    /** a kept record that is damaged or too long comes back as one that can be (the audit of 24.12.) */
+    @Test public void aDamagedRecordIsReadAsOneThatCanBe() {
+        java.util.Map<String, Object> o = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < 100; i++) { java.util.Map<String, Object> r = new java.util.LinkedHashMap<>(); r.put("role", i == 99 ? "nobody" : "fixer"); r.put("model", "m" + i); r.put("attempts", -2.0); r.put("passed", 7.0); r.put("lastAt", (double) i); o.put("wrong-key-" + i, r); }
+        ModelRecord m = ModelRecord.fromJson(o, () -> 1000L);
+        assertEquals(ModelRecord.KEEP, m.rows().size());
+        for (ModelRecord.Row r : m.rows()) { assertTrue(r.reliability() >= 0 && r.reliability() <= 1); assertEquals("fixer", r.role); }
+        assertEquals("low", ModelRecord.complexity(null, null, false).level);
+        assertEquals(ModelRecord.key("nobody", "chat:X"), ModelRecord.key("fixer", "x"));
     }
 }

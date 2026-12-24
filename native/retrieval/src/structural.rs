@@ -79,15 +79,22 @@ fn lex_at(t: &[u16], i: usize) -> Option<(Slot, usize)> {
             return Some((Slot::Str, i + 1 + k + 1));
         }
     }
-    // a path: / or ~/ and then one or more units that are no space and none of , ; ) ] }
+    // a path: / or ~/ ./ ../ and a name with a letter in it (x /2 is a division), to a space or one of , ; ) ] }
+    let at = |k: usize, ch: u8| k < t.len() && t[k] == ch as u16;
     let start = if c == b'/' as u16 {
         Some(i + 1)
-    } else if c == b'~' as u16 && i + 1 < t.len() && t[i + 1] == b'/' as u16 {
+    } else if (c == b'~' as u16 || c == b'.' as u16) && at(i + 1, b'/') {
         Some(i + 2)
+    } else if c == b'.' as u16 && at(i + 1, b'.') && at(i + 2, b'/') {
+        Some(i + 3)
     } else {
         None
     };
-    if let Some(s) = start {
+    let named = |s: usize| {
+        let name = |u: u16| word(u) || matches!(u, 0x2E | 0x7E | 0x2B | 0x40 | 0x2D);
+        t[s..].iter().take_while(|&&u| name(u)).any(|&u| word(u) && !digit(u) || u == b'~' as u16)
+    };
+    if let Some(s) = start.filter(|&s| named(s)) {
         let mut j = s;
         while j < t.len() && !space(t[j]) && !matches!(t[j], 0x2C | 0x3B | 0x29 | 0x5D | 0x7D) {
             j += 1;
@@ -190,7 +197,9 @@ pub fn toks(s: &str) -> Vec<Tok> {
         }
         if c == b'<' as u16 {
             if let Some(k) = t[i + 1..].iter().position(|&x| x == b'>' as u16) {
-                if k >= 1 {
+                // one sign only when nothing but a name is in it: a < b && c > d is a comparison
+                let name = |u: u16| is_lower(u) || digit(u) || matches!(u, 0x5F | 0x3A | 0x2E | 0x2F);
+                if k >= 1 && t[i + 1..i + 1 + k].iter().all(|&u| name(u)) {
                     out.push(t[i..i + 1 + k + 1].to_vec());
                     i = i + 1 + k + 1;
                     continue;
@@ -499,6 +508,11 @@ pub struct Template {
 }
 
 /// proven fixes whose wrong and fixed text have the same shape, two or more, are one template
+/// FNV-1a over a whole template: many begin alike (the page's meridian-struct.js has the same)
+fn mark(t: &[u16]) -> u32 {
+    t.iter().fold(0x811c_9dc5, |h: u32, &u| (h ^ u as u32).wrapping_mul(0x0100_0193))
+}
+
 pub fn mine_templates(cards: &[Value]) -> Vec<Template> {
     let mut order: Vec<String> = Vec::new();
     let mut groups: HashMap<String, Vec<Value>> = HashMap::new();
@@ -524,7 +538,7 @@ pub fn mine_templates(cards: &[Value]) -> Vec<Template> {
         }
         let head: Vec<u16> = ku.iter().take(32).copied().collect();
         let id: String = String::from_utf16_lossy(&head).chars().filter(|c| c.is_ascii_alphanumeric()).collect();
-        out.push(Template { id: format!("tmpl-{id}"), template: k, covered: ids.clone(), confidence: f64::min(0.95, 0.55 + 0.08 * ids.len() as f64) });
+        out.push(Template { id: format!("tmpl-{id}-{:08x}", mark(&ku)), template: k, covered: ids.clone(), confidence: f64::min(0.95, 0.55 + 0.08 * ids.len() as f64) });
     }
     out
 }
