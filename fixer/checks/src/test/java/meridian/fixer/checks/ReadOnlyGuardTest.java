@@ -129,6 +129,26 @@ public class ReadOnlyGuardTest {
         assertEquals("[]", wrong.toString());
     }
 
+    /** the outside audit of 24.12.2026, and what reading the guard against bash showed beside it */
+    @Test public void theFourthRound() {
+        String[] bad = { "echo x > /dev/null.txt", "echo x > /dev/null-evil", "echo x >/dev/null/../x", "echo x >&1x", "echo x > \"/dev/null\"x",
+            "sed -f/tmp/evil.sed f", "sed -nf /tmp/e f", "sed -rf/tmp/e f", "sed -ni p f", "sed -Ei 's/a/b/' f", "sed 'wout.txt' f", "sed '1w/tmp/out' f", "sed '1!w x' f", "sed -n -e p -e 'w x' f", "sed 's/a/b/;s/c/d/w x' f", "sed 's/a/b/ge' f", "sed '/x/e' f", "sed -n '$!{w x\n}' f", "sed 's|a|b|w /x' f", "sed --in-pl p f", "sed --expression='w x' f", "sed 'y/a/b/w' f",
+            "awk -f/tmp/evil.awk 1", "awk -E/tmp/evil.awk", "awk -e '{print}' -e 'system(\"id\")'", "awk --source 'BEGIN{}' f", "awk '/\"/{print > \"f\"}' x", "awk '{print > $1}' f", "awk '{ \"id\" | getline x }' f", "awk -vx=1 'BEGIN{system(x)}'", "awk -F: -i inplace '1' f",
+            "sort -uo out in", "sort -uT/tmp f", "sort --outp=x f", "logcat -df /tmp/out", "logcat -dc", "logcat --clear", "dmesg -Tc", "dmesg -HC", "dmesg --clear", "date -us 2020-01-01", "date 010100002020", "date --set=x", "ss -K", "ss -tK", "ss -D f", "nm --plugin x.so a", "printf -v PATH x", "git diff --outp=x",
+            "echo 'x=1'; echo $((x))", "echo x=1; echo $((x))", "x=$((1))foo; echo $((x))", "echo $((x)); x=1", "if false; then x=1; fi; echo $((x))", "false && x=1; echo $((x))", "x=1; x=a; echo $((x))",
+            /* found beside the audit */
+            "find . {-delete,x}", "find . -del\\\nete", "echo $'\\'' ; rm x ; echo ''", "echo \\\" >f ; echo \"a\"", "echo \"a\nls \" ; rm x ; echo \"\nls \"", "x='a[$(id)]'; echo ${!x}", "x='$(id)'; echo ${x@P}", "y='a[$(id)]'; echo ${x:y}", "y='a[$(id)]'; echo ${x[y]}", "test -v 'a[$(id)]'", "for PATH in /evil; do ls; done", "find *", "sort -- $(rm x)", "ls # x\nrm y", "echo a#b; rm x" };
+        java.util.List<String> wrong = new java.util.ArrayList<>();
+        for (String b : bad) if (ReadOnlyGuard.readOnly(b)) wrong.add("passed: " + b);
+        String[] good = { "echo \"a #b\"", "ls # don't `stop`", "echo x > /dev/null 2>&1; ls", "echo x >/dev/null; ls", "sed -n '1,5p' f", "sed -E 's/(a|b)/x/g; /^#/d; $!N' f", "sed -ne '/a b/,/c/p' f", "sed 's/w/e/g' f", "sed 's,w x,e,' f", "sed -n '/w x/{s/a/b/;p}' f",
+            "awk -F: '{print $1}' f", "awk '$5 > 100 {print \"a > b | c\"}' f", "awk -v n=3 'NR==n || /x|y/ {print; exit}' f", "awk '{s+=$1} END {print s/2}' f", "sort -t, -k2n -u f", "sort -rn", "logcat -d -v time -t 100", "logcat -d --pid=12", "dmesg -T -l err", "date +%s", "date -u -d @5 +%F", "date -Iseconds", "ss -tlnp",
+            "x=1; echo $((x + 2))", "i=0\nwhile [ $i -lt 3 ]; do i=$((i+1)); echo $i; done", "x=\"a\nb\"; echo \"$x\"", "echo ${x:0:5} ${x:-1} ${a[0]} ${#x} ${x%/*}", "ls \\\n -la", "echo {1..3}", "find . -name '*.py' -print" };
+        for (String g : good) if (!ReadOnlyGuard.readOnly(g)) wrong.add("refused: " + g);
+        assertTrue(wrong.toString(), wrong.isEmpty());
+        Check broken = new Check("c.break", "f", "x", "", (out, rc) -> { throw new IllegalStateException("x"); });
+        assertEquals(Check.Result.UNKNOWN, broken.ran("", 0).result);
+    }
+
     @Test public void aMissingJudgeVerdictIsUnknownNotACrashOrPass() {
         Check nullVerdict = new Check("c.null", "f", "null verdict", "", (out, rc) -> null);
         Check.Verdict nullResult = new Check.Verdict(null, "ignored");

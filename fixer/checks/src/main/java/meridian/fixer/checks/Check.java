@@ -31,7 +31,9 @@ public final class Check {
 
     /** the outcome of a check that ran */
     public Outcome ran(String out, Integer rc) {
-        Verdict v = judge.judge(out == null ? "" : out, rc);
+        Verdict v;
+        try { v = judge.judge(out == null ? "" : out, rc); }
+        catch (RuntimeException e) { return new Outcome(this, Result.UNKNOWN, out == null ? "" : out, rc, "the check's judge broke off: " + e); }
         if (v == null || v.result == null) {
             return new Outcome(this, Result.UNKNOWN, out == null ? "" : out, rc, "check judge returned no verdict");
         }
