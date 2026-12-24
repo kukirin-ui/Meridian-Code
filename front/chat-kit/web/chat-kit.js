@@ -3,7 +3,7 @@
    hands in the function that draws the page, paintWith), and the small page tools (toast, haptic, icons, the status line).
    It needs nothing above the kernel; it loads before every station's part of the page. */
 
-/* Core's work for Chat: the tlm.work.chat port, one entry per job id (docs/ports.json) */
+/* Core's work for Chat: the tlm.work.chat port, one entry per job id (bus/ports/conf/ports.json) */
 
 /* ---------- 3.0.00 Teacher: the online seat teaches the local adapters (Instructions › Teacher) ----------
    1. On failure (on with Teacher): a Me-mode command or file check of a fixer-shell or code-* turn failed. The teacher

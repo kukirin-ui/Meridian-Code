@@ -955,7 +955,7 @@
     });
   }
   /* a question: a card that answers it, and Chat's model when it runs here (with the screen and the cards); otherwise said plainly */
-  /* 3.0.32 a part of Meridian (docs/ports.json "organism"): what it does, from the table, and how it is now, from its pulse in
+  /* 3.0.32 a part of Meridian (bus/organism/conf/organism.json): what it does, from the table, and how it is now, from its pulse in
      Health; no model needed and nothing guessed. null when the question names no part. */
   function ago(ms) { var m = Math.round(ms / 60000); return m < 2 ? "just now" : m < 120 ? m + " minutes ago" : m < 2880 ? Math.round(m / 60) + " hours ago" : Math.round(m / 1440) + " days ago"; }
   function partFor(q) {

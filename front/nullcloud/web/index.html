@@ -615,7 +615,7 @@ MeridianPage.provide("app.state", function () { return state; });
 /* NullCloud v16. Offline reading assistant.
    Standalone: NullCloud runs its own model (llama-server on 127.0.0.1:8083 in Termux).
    Family (3.0.30): NullCloud sends each reading to Meridian Core as a job ("read", Studio's writing "write"); Core's ModelGate
-   takes Chat's main model on 8080, else the first free of 8081, 8082 and NullCloud's own 8083 (docs/ports.json models).
+   takes Chat's main model on 8080, else the first free of 8081, 8082 and NullCloud's own 8083 (engine/router/conf/jobs.json and ports/).
    With no model free it reads without one: the page's key sentences, and a card of 3-5 questions and answers with its
    source and how it was made, which Core checks before it keeps it.
    Pages are fetched by the phone, read by the phone and answered by a model on the phone. */
@@ -808,20 +808,20 @@ function enrichBrain(b) {
 }
 function readBrain() {
   if (!NC) return null;
-  try { const e = window.MeridianBus && MeridianBus.read("prm.engine"); if (e && e.data && e.data.url) return enrichBrain(e.data); } catch (e) {}   /* Chat's engine: the prm.engine port (docs/ports.json) */
+  try { const e = window.MeridianBus && MeridianBus.read("prm.engine"); if (e && e.data && e.data.url) return enrichBrain(e.data); } catch (e) {}   /* Chat's engine: the prm.engine port (bus/ports/conf/ports.json) */
   /* 3.0.30: only through Core (Chat's provider and a guess from port 8080 are gone: apps talk through Core) */
   return null;
 }
 function isFamily() { return cfg.mode !== "solo" && !!state.brain; }
 function endpoint() {
-  /* NullCloud's own model server (docs/ports.json models: 8083, last in NullCloud's order) */
+  /* NullCloud's own model server (engine/router/conf/jobs.json and ports/: 8083, last in NullCloud's order) */
   return "http://127.0.0.1:8083/v1";
 }
 function serverRoot() { return endpoint().replace(/\/v1$/, ""); }
 
 /* ---------- 3.0.30: where a model call goes ----------
    With Meridian Core (mode Auto): every call is a job ("read", Studio's writing "write"); Core's ModelGate takes Chat's main
-   model on 8080, else the first free of 8081, 8082 and NullCloud's own 8083 (docs/ports.json models). NullCloud never names a
+   model on 8080, else the first free of 8081, 8082 and NullCloud's own 8083 (engine/router/conf/jobs.json and ports/). NullCloud never names a
    port to Core and never probes Chat's servers itself. No model free: the reading goes on without one (readNoModel).
    Without Core (or mode Always standalone): only NullCloud's own server on 8083, asked directly.
    One route per reading (state.route), so the parts of a long page all go the same way. */
@@ -1051,7 +1051,7 @@ function checkEngine() {
   if (before !== state.engine && (state.view === "home" || state.view === "tools")) render();
 }
 function shq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
-/* NullCloud owns port 8083 (docs/ports.json models). Starts and stops target only a llama-server whose command line
+/* NullCloud owns port 8083 (engine/router/conf/jobs.json and ports/). Starts and stops target only a llama-server whose command line
    contains --port 8083 (or the old 8087 of 3.0.20 and earlier); Chat's 8080/8081/8082 model processes are left untouched.
    The job waits for /health and answers READY, or FAIL with the end of the log. */
 /* kill (optional): custom shell line to stop the previous NullCloud server on 8083. */

@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# engine/port-preset: change a port's preset on the phone by its port number, and take any change back. Core › Boot
+# engine/port-preset: change a port's preset on the phone by its port number, and take any change back. Core › Models
 # runs this, so every change can be undone from the app. The key itself is changed by set.sh (one way for every port).
 #   change.sh PORT KEY VALUE   KEY is MODEL, CTX, THREADS, CORES, NGL or ARGS (ROLE, PORT and BUILD are what the port is: fixed)
 #   change.sh PORT --undo      the preset as it was before the last change (each change keeps the one before it)

@@ -881,7 +881,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   await waitFor(() => /Termux is not installed\./.test(h.html()));
   const hh = h.html();
   ok(/Termux is not installed\.[\s\S]{0,800}data-termux-install="1"[^>]*>Set up Termux/.test(hh), "Termux missing: Set up Termux, the same one tap as Setup's");
-  ok(/Seat 2 \(8081\): seat2\.gguf is not on the phone\.[^<]*Where: Core › Boot › Model ports: pick a model that is on the phone, or download it again\./.test(hh), "a finding with no repair says where to do it");
+  ok(/Seat 2 \(8081\): seat2\.gguf is not on the phone\.[^<]*Where: Core › Models › Model ports: pick a model that is on the phone, or download it again\./.test(hh), "a finding with no repair says where to do it");
   ok(/Core may not show notifications\.[\s\S]{0,600}data-repair="notify"/.test(hh) && /Downloads source code\. git is not installed; Qwen3-Embedding/.test(hh), "notifications have a Repair; setup names what is missing");
   const pm = page("?mock=1", function (c) {
     const origStart = c.MeridianCore.start;

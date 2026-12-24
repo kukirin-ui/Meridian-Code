@@ -51,7 +51,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
   function vibe(ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 8); } catch (e) { } }
   /* 3.0.00: across the family. Each app's Deck tells Core its pages (deck.pages); a page of another app is opened with a
      request on that app's own port (cmd.<app>, kind "deck-go"); a question goes to Chat the same way (kind "ask"). No new
-     port: cmd.<app> is every app's request port (docs/ports.json). 3.0.12: no wake: the tap that asked opens the app itself
+     port: cmd.<app> is every app's request port (bus/ports/conf/ports.json). 3.0.12: no wake: the tap that asked opens the app itself
      (openApp), and the app takes the request when it is in front (takeGo, askInbox); Core no longer opens it a second time. */
   function coreData() { try { var d = W.MeridianData; return d && typeof d.put === "function" && String(d.available()) === "1" ? d : null; } catch (e) { return null; } }
   function request(app, msg) {

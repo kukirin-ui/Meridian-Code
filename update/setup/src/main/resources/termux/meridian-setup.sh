@@ -529,7 +529,7 @@ install_ports() {
       b=$(sed -n "s/^BUILD='\([^']*\)'.*/\1/p" "$src" | head -n 1)
       if [ "$b" = litert ]; then mkdir -p "$M/ports/$port/dispatch" "$M/ports/$port/cache"; fi
       if [ ! -f "$M/ports/$port/preset.env" ]; then cp "$src" "$M/ports/$port/preset.env" || { rm -rf "$tmp"; return 1; }; fi
-      # the shipped preset, kept beside the phone's own: Core › Boot › "Back to the shipped preset" (port-preset/script/change.sh)
+      # the shipped preset, kept beside the phone's own: Core › Models › "Back to the shipped preset" (port-preset/script/change.sh)
       cp -f "$src" "$M/ports/$port/preset.shipped" || { rm -rf "$tmp"; return 1; }
     done < "$tmp/presets"
   fi

@@ -8,7 +8,7 @@
      app()                            this app's name as Core sees it
      http(spec, o) -> Promise         spec: { url } for a fixed address (https, or a page on this phone),
                                             or { job, path } for a model request: Core's ModelGate picks the model server
-                                            for the job (docs/ports.json "jobs"); the app never names a model port;
+                                            for the job (bus/ports/conf/ports.json "jobs"); the app never names a model port;
                                       plus body (object, string or null = GET), headers (object), stream (bool)
                                       o: { timeoutMs (default 15 min), onProgress(record), onStart(id), onEnd(id),
                                            pick (a model job's port, as models.choose decided it; used while it can still take it),

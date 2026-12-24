@@ -400,7 +400,9 @@ public final class RouterTest {
                 String at = "call " + calls;
                 if (op.equals("resolve")) {
                     Router.Route rt = R.resolve(job, (String) c.get("app"), (Boolean) c.get("verified"), probe, (Boolean) c.get("nobreaker") ? null : br, now);
-                    assertEquals(at, num(c.get("port")), rt.port); assertEquals(at, c.get("hold"), rt.hold); assertEquals(at, c.get("why"), rt.why);
+                    assertEquals(at, num(c.get("port")), rt.port); assertEquals(at, c.get("hold"), rt.hold); 
+                    /* the recorded answer names docs/ports.json, a file that is gone: the message now names the one that is read */
+                    assertEquals(at, String.valueOf(c.get("why")).replace("(docs/ports.json models)", "(engine/router/conf/jobs.json)"), String.valueOf(rt.why));
                     assertEquals(at, c.get("tried"), new ArrayList<Object>(rt.tried)); assertEquals(at, c.get("rjob"), rt.job);
                 } else if (op.equals("after")) {
                     List<String> tried = new ArrayList<>();

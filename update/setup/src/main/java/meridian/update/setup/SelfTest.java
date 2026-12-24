@@ -952,7 +952,7 @@ public final class SelfTest {
         Answer a = d.core("find.exam");
         if (!a.ok()) return fail("the search could not be measured: " + tail(a.err, 200));
         long right = num(field(a.out, "RIGHT"), -1), words = num(field(a.out, "WORDS"), -1), asked = num(field(a.out, "ASKED"), 0), none = num(field(a.out, "FALSE"), 0);
-        if ("0".equals(field(a.out, "MEANING"))) return blocked("the words alone gave the right card for " + words + " of " + asked + " questions; the search by meaning did not answer. To unblock: Core › Boot › Search by meaning, start it, then run again.");
+        if ("0".equals(field(a.out, "MEANING"))) return blocked("the words alone gave the right card for " + words + " of " + asked + " questions; the search by meaning did not answer. To unblock: Core › Models › Search by meaning, start it, then run again.");
         String said = "the right card for " + right + " of " + asked + " questions (the words alone " + words + "), a card for " + none + " questions no card answers; the reranker read " + field(a.out, "READ")
             + "; bars near " + field(a.out, "NEAR") + ", yes " + field(a.out, "YES") + ". " + tail(field(a.out, "REPORT"), 900);
         return right >= words && none <= 2 ? ok(said) : fail(said);

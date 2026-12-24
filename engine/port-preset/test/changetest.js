@@ -1,4 +1,4 @@
-/* change.sh: a port's preset changed by port number from Core › Boot, and every change taken back: undo step by step,
+/* change.sh: a port's preset changed by port number from Core › Models, and every change taken back: undo step by step,
    back to the shipped preset, a model that is not on the phone or a preset that would be wrong changes nothing.
    node engine/port-preset/test/changetest.js */
 "use strict";

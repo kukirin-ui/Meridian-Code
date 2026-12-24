@@ -8,7 +8,7 @@ PC, Clients, Docs, Privacy and About.
 <!-- covers: pages -->
 
 ## Bonding with Termux
-Install F-Droid, then Termux from F-Droid (not Play). Come back and press Connect. If Android says permission denied, it is
+Install Termux from GitHub (Core › System › Setup does it for you) or F-Droid, not Google Play. Come back and press Connect. If Android says permission denied, it is
 asking for the Termux command permission: allow "Run commands in Termux" for the app.
 
 ## Plan and Build

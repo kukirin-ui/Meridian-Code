@@ -41,7 +41,7 @@ function brainSync() {
   if (s === brainLast) return;
   brainLast = s;
   try { MeridianBrain.put(JSON.stringify(o)); } catch (e) {}
-  try { if (window.MeridianBus) MeridianBus.publish("prm.engine", o); } catch (e) {}   /* the prm.engine port (docs/ports.json): Chat owns the engine, NullCloud uses it */
+  try { if (window.MeridianBus) MeridianBus.publish("prm.engine", o); } catch (e) {}   /* the prm.engine port (bus/ports/conf/ports.json): Chat owns the engine, NullCloud uses it */
 }
 /* the engine's parts say when its state changed (chatFire("engine")); Core and NullCloud hear it from here */
 chatOn("engine", brainSync);

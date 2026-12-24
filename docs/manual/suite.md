@@ -10,7 +10,8 @@ Meridian Family is five Android apps that work together on one phone, offline: M
 NullCloud. Core is the owner: it keeps the family's knowledge, routes every model job, watches the phone's health and memory,
 and repairs what it safely can. Chat runs the local language models. Gaming monitors and tunes the phone. Parallel puts Termux
 to work (commands, builds, the debugger, Labs). NullCloud reads any web page or file the way you need it. Aurora is the
-assistant in every app: she guides, answers and opens pages. Nothing is sent to a server; there are no accounts.
+assistant in every app: she guides, answers and opens pages. There is no Meridian server and no account; something leaves the
+phone only when you ask for it: a web search, a page, a download, or online access while you have it switched on.
 
 ## How the apps talk to each other
 Every app reaches Core through its bridges (MeridianData and the ports of MeridianBus). Knowledge, fixes, lessons, results and
@@ -18,18 +19,18 @@ episodes are written to Core and read from Core; no app keeps its own knowledge 
 which app sent a request from a PendingIntent Android signs, so one app cannot pretend to be another.
 
 ## Models and ports
-One table (docs/ports.json) declares every model server. Chat owns 8080 (main), 8081 (helper: classify and help) and 8082
+One table in Core declares every model server. Chat owns 8080 (main), 8081 (helper: classify and help) and 8082
 (judge: format and judge). NullCloud owns 8083, normally empty. An app asks for a job, never a port; Core's ModelGate picks
 the server. Seat jobs (chat and fix on 8080, helper and classify on 8081, judge and format on 8082) wait for their one server.
 Chain jobs (read, write, aurora) take the first server that is up and free, in the order 8080, 8081, 8082, 8083; a failed
 server is skipped for 60 seconds. With no server free the job ends "no-model" and the app goes on without a model: NullCloud
-still reads, and Aurora answers from the cards and this manual. Online models are off: Chat refuses every online request.
+still reads, and Aurora answers from the cards and this manual. Online models are switched off in this release: Chat refuses every request to one.
 
 ## Termux and Core's helper
-Models, search by meaning, Parallel's sandbox and builds run in Termux (from F-Droid, not Google Play) with Termux:API.
-Core needs Android's permission "Run commands in Termux" (Settings › Termux › Connect Termux, once). Core's helper is a
+Models, search by meaning, Parallel's sandbox and builds run in Termux (from GitHub or F-Droid, not Google Play) with Termux:API.
+Core needs Android's permission "Run commands in Termux" (Core › System › Termux › Connect Termux, once). Core's helper is a
 process that runs with ADB shell rights (or root): it lets Core read Android's own facts (memory per process, the app in front,
-battery and heat) and do what an ordinary app cannot. Settings › Helpers, internet & heat limits in Core shows it.
+battery and heat) and do what an ordinary app cannot. Core › System › Security pairs it.
 
 ## Memory: how Meridian is protected
 Core's memory guard samples the phone every 30 seconds (every 5 when memory is tight). Its states: normal, low (phone below
@@ -45,7 +46,7 @@ fast, episodes, outcomes and the Trust Ledger (every change, with who and why). 
 in the app; the truth is in Core. Cards are never deleted, only retired (restorable).
 
 ## Updates and releases
-The five apps are updated together, one release for all. Each release has a version name (3.0.30) and a versionCode that
+The five apps are updated together, one release for all. Each release has a version name (such as 4.1.3) and a versionCode that
 always goes up (a bug-fix build keeps the name and raises the code). On every update Core puts the release notes and this
 manual into its Mind (Refresh), runs Maintenance and the roster again, and writes one Trust Ledger line. An app on another
 release than Core shows up in Health as "out of step with Core": update the family together.
@@ -56,6 +57,6 @@ recorder lists every time an app stopped or Android ended its page: when, Androi
 then and who held the memory. Health in Core collects the same into one list with what Repair does.
 
 ## Privacy
-Zero servers and accounts. Termux runs on this phone. Usage access is used only to know which app is in front and which apps
+No Meridian servers and no accounts. Termux runs on this phone. Usage access is used only to know which app is in front and which apps
 ran lately (Gaming's Isolate, Core's routing). Keys for online providers stay encrypted on the phone (online use is off).
 Support mail goes only when you send it yourself.

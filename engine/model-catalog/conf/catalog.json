@@ -1,5 +1,5 @@
 {
- "_doc": "Models Core › Boot offers for download, each pinned by size and SHA-256 (Hugging Face X-Linked-Size and X-Linked-ETag from a HEAD of the file, not the CDN path id). Checked again 2026-12-12: every pin still matches. kind gguf goes to llama.cpp ports, litertlm to LiteRT-LM ports; role must match the port's. Download and use downloads the file, checks it, sets it as the port's MODEL (undoable) and starts the port. Any other model: Boot opens Hugging Face; the file is downloaded into ~/models and used from there.",
+ "_doc": "Models Core › Models offers for download, each pinned by size and SHA-256 (Hugging Face X-Linked-Size and X-Linked-ETag from a HEAD of the file, not the CDN path id). Checked again 2026-12-12: every pin still matches. kind gguf goes to llama.cpp ports, litertlm to LiteRT-LM ports; role must match the port's. Download and use downloads the file, checks it, sets it as the port's MODEL (undoable) and starts the port. Any other model: Boot opens Hugging Face; the file is downloaded into ~/models and used from there.",
  "models": [
   {
    "id": "gemma-4-e2b-litert",

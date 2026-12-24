@@ -110,7 +110,7 @@
     if (md) {
       h += '<p class="vs-sub">Understanding what you say</p>';
       if (md.busy) h += '<div class="vs-meter"><i style="width:' + Math.round((md.progress || 0) * 100) + '%"></i></div><p class="vs-note small">Downloading, ' + Math.round((md.progress || 0) * 100) + '% of about ' + md.mb + ' MB. Only while Core\'s internet is on.</p>';
-      else if (!md.ready) h += '<p class="vs-note small">Core\'s setup brings it by itself (about ' + md.mb + ' MB, once; Settings › Meridian setup). Then it works with the internet off, and nothing you say leaves the phone.</p>'
+      else if (!md.ready) h += '<p class="vs-note small">Core\'s setup brings it by itself (about ' + md.mb + ' MB, once; Core › System › Setup). Then it works with the internet off, and nothing you say leaves the phone.</p>'
         + (core() ? '<div class="vs-row"><button type="button" class="vs-go2" data-vs-model="download">Download</button></div>' : "");
       else h += '<p class="vs-note small">' + ({ ready: "On the phone and ready.", loading: "Loading…", failed: "Could not start: " + esc(er.why || "unknown"), missing: "Files missing." }[er.status] || "On the phone. It starts when listening starts.") + '</p>'
         + (core() ? '<div class="vs-row"><button type="button" class="vs-x2" data-vs-model="unmodel">' + (S.unAsk ? "Tap again to remove it" : "Remove it (" + md.mb + " MB)") + '</button></div>' : "");
@@ -130,7 +130,7 @@
     if (mv) {
       h += '<p class="vs-sub">Her voice in Core</p>';
       if (mv.busy) h += '<div class="vs-meter"><i style="width:' + Math.round((mv.progress || 0) * 100) + '%"></i></div><p class="vs-note small">Downloading, ' + Math.round((mv.progress || 0) * 100) + '% of about ' + mv.mb + ' MB.</p>';
-      else if (!mv.ready) h += '<p class="vs-note small">Core\'s setup brings her voice by itself (about ' + mv.mb + ' MB, once; Settings › Meridian setup).</p>'
+      else if (!mv.ready) h += '<p class="vs-note small">Core\'s setup brings her voice by itself (about ' + mv.mb + ' MB, once; Core › System › Setup).</p>'
         + (core() ? '<div class="vs-row"><button type="button" class="vs-go2" data-vs-vmodel="download">Download her voice</button></div>' : "");
       else h += '<p class="vs-note small">' + (vs.speaking ? "Speaking now." : "On the phone: she speaks from Core.") + (vs.why ? " Last problem: " + esc(vs.why) : "") + '</p>'
         + '<div class="vs-row"><button type="button" data-vs-hear="1">Hear her</button>' + (core() ? '<button type="button" data-vs-barge="1">' + (vs.bargeIn === false ? "Speaking over her: ignored" : "Speaking over her: stops her") + '</button><button type="button" class="vs-x2" data-vs-vmodel="unmodel">' + (S.unAskV ? "Tap again to remove" : "Remove (" + mv.mb + " MB)") + '</button>' : "") + '</div>'

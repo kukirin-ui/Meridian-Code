@@ -12,7 +12,7 @@ Include:
 
 In scope: the five apps (Core, Chat, Gaming, Parallel, NullCloud), Core's local services, and the scripts in this repository.
 
-Local models, local files and local checks stay on the device. Something leaves the phone only through what the owner switches on: a web search or a page he asks for, an online model with his own key, a download, and online access for an outside agent.
+Local models, local files and local checks stay on the device. Something leaves the phone only through what the owner switches on: a web search or a page he asks for, a download, and online access for an outside agent. Online models are switched off in this release: Chat refuses every request to one.
 
 ## On-device security boundaries
 

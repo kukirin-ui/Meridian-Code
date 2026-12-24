@@ -13,7 +13,7 @@ Knowledge Tree).
 model-context's SameAsOldEngineTest: the old meridian-knowledge.js answered 1347 questions over the real pack (titles,
 problems, verified questions, symptoms, Croatian, multi-part questions, card ids, greetings, edge cases). words, query,
 index, search, pack and model-context give the same cards in the same order, scores to 1e-9, the same helper, the same task
-decision and the same model text for five model sizes. tools/golden-knowledge.js makes the golden file again.
+decision and the same model text for five model sizes. The tool that made the golden file went with the old engine, so the file is fixed.
 The Java search is about 4 times faster than the old one on the same questions.
 
 ## Found in the old code

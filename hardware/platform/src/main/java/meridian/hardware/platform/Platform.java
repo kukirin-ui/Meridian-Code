@@ -233,7 +233,7 @@ public final class Platform {
             String src = String.valueOf(r.get("src")), k = String.valueOf(r.get("k")), v = String.valueOf(r.get("v"));
             r.put("verification", "measured".equals(src) ? "verified" : "derived".equals(src) ? "inferred" : "none".equals(src) ? "" : "observed");
             if (!r.containsKey("at")) r.put("at", at);
-            if ("shell".equals(r.get("need"))) r.put("limitation", "Needs wireless debugging (Core › Security) to be read.");
+            if ("shell".equals(r.get("need"))) r.put("limitation", "Needs wireless debugging (Core › System › Security) to be read.");
             String cap = null, lim = null;
             if (sec.equals("cpu") && k.equals("AI features") && !v.isEmpty()) {
                 cap = v.contains("i8mm") ? "llama.cpp's CPU kernels can use int8 matrix instructions (i8mm)." : v.contains("asimddp") ? "llama.cpp's CPU kernels can use dot-product instructions." : null;

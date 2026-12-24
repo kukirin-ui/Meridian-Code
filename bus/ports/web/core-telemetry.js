@@ -1,4 +1,4 @@
-/* MERIDIAN_TELEMETRY  core-telemetry.js: the phone's live readings from Meridian Core (port tlm.phone, docs/ports.json).
+/* MERIDIAN_TELEMETRY  core-telemetry.js: the phone's live readings from Meridian Core (port tlm.phone, bus/ports/conf/ports.json).
    Core is the one reader for the suite: an app that shows readings asks Core (WorkService kind "phone", a 30 s lease renewed
    every 10 s while the page is visible) and reads what Core publishes. No app reads the sensors itself while this works.
      MeridianTelemetry.want(true|false, who)  ask Core to read while a page with readings is open; who (default "page") lets

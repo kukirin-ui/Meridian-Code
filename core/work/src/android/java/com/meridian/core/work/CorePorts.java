@@ -127,7 +127,7 @@ public final class CorePorts {
         boolean ok = WorkService.PORT_USE.stopIfIdle(port, WorkService.PROBE, () -> { WorkService.WakeGate g = WorkService.GATE; if (g != null) g.ended(c, port); }, () -> {
             try {
                 String last = lastLine(sh(c, "sh " + ENG + "/stop-port/script/stop.sh\" " + port, null));
-                if (!last.equals("STOPPED " + port) && !last.equals("NONE " + port)) { why[0] = "Port " + port + " did not stop. Stop it in Core › Boot."; return false; }
+                if (!last.equals("STOPPED " + port) && !last.equals("NONE " + port)) { why[0] = "Port " + port + " did not stop. Stop it in Core › Models."; return false; }
                 WorkService.WakeGate g = WorkService.GATE; if (g != null) g.ended(c, port);
                 return true;
             } catch (Exception e) { why[0] = "Port " + port + " was not stopped: " + e.getMessage(); return false; }

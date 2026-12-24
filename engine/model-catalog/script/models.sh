@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# engine/model-catalog: the model files on the phone (~/models), for Core › Boot. Nothing here deletes at once: a
+# engine/model-catalog: the model files on the phone (~/models), for Core › Models. Nothing here deletes at once: a
 # removed file goes to ~/models/.trash and comes back with restore; only "empty" deletes, and Core asks before it.
 #   models.sh list            FILE <name> <bytes> <ports using it, comma separated or ->
 #                             PART <name> <bytes>   (a download that stopped; it resumes next time)

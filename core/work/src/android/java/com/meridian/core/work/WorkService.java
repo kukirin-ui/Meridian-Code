@@ -781,7 +781,7 @@ public class WorkService extends Service {
                 Wake.State st = Wake.step(h, seen, g.cancelled, System.currentTimeMillis() - t0);
                 if (st == Wake.State.WAIT) continue;
                 tried.add(Wake.note(port, st));
-                if (mine) startEnded(port, st == Wake.State.STARTED || st == Wake.State.CANCELLED ? "" : "Port " + port + (st == Wake.State.NEVER ? " did not start. Start it in Core › Boot to see why." : " was still loading its model after " + meridian.engine.residency.Residency.WAKE_MS / 1000 + " s."));
+                if (mine) startEnded(port, st == Wake.State.STARTED || st == Wake.State.CANCELLED ? "" : "Port " + port + (st == Wake.State.NEVER ? " did not start. Start it in Core › Models to see why." : " was still loading its model after " + meridian.engine.residency.Residency.WAKE_MS / 1000 + " s."));
                 return st == Wake.State.STARTED;
             }
             return false;
@@ -822,7 +822,7 @@ public class WorkService extends Service {
                 }
                 if (!onPorts.isEmpty()) { put(this, app, id, "done", "turbo", "Turbo is already on (port " + onPorts.get(0) + ").", 0, "", System.currentTimeMillis() - t0); end(app, id); return; }
                 Router.Route r = decide("aurora", app, true, 0, false, 0, 0, t0, null);
-                if (r.none()) { fail(app, id, "Aurora's model is not running now, so Turbo has no port to change. Start it in Core › Boot, then turn Turbo on."); return; }
+                if (r.none()) { fail(app, id, "Aurora's model is not running now, so Turbo has no port to change. Start it in Core › Models, then turn Turbo on."); return; }
                 int port = r.port;
                 TermuxRunner.Streamed f = TermuxRunner.stream(this, null, PortFit.factsScript(port), null, 30000);
                 if (f.err.length() > 0) { fail(app, id, "Core could not read port " + port + "'s preset in Termux: " + f.err); return; }

@@ -11,7 +11,7 @@ The `core/` area contains the shared services owned by Meridian Core. It is one 
 Each station and what it does is in the generated list under Stations below. `hub` was merged into
 `front/core` and stays only as migration evidence, not as a separately built runtime station.
 
-The stations are connected through their declared `after` dependencies and the app composition root. `front/core/CoreApp.java` installs the runtime APIs; `front/core/CoreActivity.java` exposes the page bridge. The app's full dependency closure is defined by `front/core/station.json`, not by the list of folders under this area.
+The stations are connected through their declared `after` dependencies and the app composition root. `front/core/src/android/java/com/meridian/core/CoreApp.java` installs the runtime APIs; `CoreActivity.java` beside it exposes the page bridge. The app's full dependency closure is defined by `front/core/station.json`, not by the list of folders under this area.
 
 ## Build and checks
 

@@ -171,7 +171,7 @@ public final class SelfCheck {
             String port = row[0].substring("portmodel:".length());
             out.add(new Finding("portmodel:" + port, 2, "A model port has no model: " + port + ".",
                 (row.length > 2 && row[2] != null ? row[2] + " " : "") + "Jobs for this port go to another seat or wait until it has one.", null, false,
-                "Core › Boot › Model ports: pick a model that is on the phone, or download it again"));
+                "Core › Models › Model ports: pick a model that is on the phone, or download it again"));
         }
         /* 5 search by meaning, only once Termux's part is set up, only when starting it failed */
         if (termuxReady && !f.searchWhy.isEmpty() && !f.searchUp)
@@ -183,7 +183,7 @@ public final class SelfCheck {
         if (f.searchUp && !f.indexFix.isEmpty()) {
             String id = "index:" + f.indexFix, fix = FIX_TEXT.get(id);
             out.add(new Finding(id, 1, "The search index needs a fix.", f.indexProblem + " Plain word search works meanwhile.", fix,
-                fix != null && !"index:fresh".equals(id), fix == null ? "Core › Boot › Models: empty the trash, then look again" : null));
+                fix != null && !"index:fresh".equals(id), fix == null ? "Core › Models: empty the trash, then look again" : null));
         }
         /* 6 Termux itself, Termux:API and Termux's run permission */
         if (!f.termuxInstalled)
@@ -198,7 +198,7 @@ public final class SelfCheck {
         if (f.termuxInstalled && f.termuxPermitted && f.termuxApi && !f.externalApps)
             out.add(new Finding("external", 2, "Termux is not accepting commands from other apps.",
                 "Termux ignores other apps until allow-external-apps is on. Core reads that from the job's answer.", null, false,
-                "Settings › Meridian setup › the line to copy into Termux"));
+                "Core › System › Setup › the line to copy into Termux"));
         /* 7 apps that stopped, not seen yet */
         long newest = 0; int n = 0; String first = null;
         for (Crash c : f.crashes) {
@@ -240,7 +240,7 @@ public final class SelfCheck {
         if (!f.folders.isEmpty())
             out.add(new Finding("folders", 1, f.folders.size() == 1 ? "One thing in Meridian's folder is out of place." : f.folders.size() + " things in Meridian's folder are out of place.",
                 String.join("; ", f.folders.subList(0, Math.min(5, f.folders.size()))) + (f.folders.size() > 5 ? "; ..." : "") + ". Nothing is moved or deleted without you.",
-                null, false, "Settings › Health › Folders"));
+                null, false, "Core › Health"));
         /* the pulse, with its real repair; a repair already listed is not said twice */
         out.addAll(engineFindings(f.engines, f.now));
         Set<String> said = new HashSet<>();

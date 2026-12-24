@@ -25,7 +25,7 @@ top cards for a query
 
 - search-index-endpoint (found): The search server in front of the index: cosine first, then the reranker orders the best 30. The function; the port itself is the search station under ports/.
 
-## A changed embedding model (Core › Boot)
+## A changed embedding model (Core › Models)
 
 vector-search-server.py reads which model the embedding port runs (/v1/models, every 10 s) and compares it with the
 index's header. Another model: /search answers 503 {"rebuilding": true, "index_model", "embedding_model"}, /health says
@@ -36,7 +36,7 @@ use the keyword search (meridian-knowledge falls back when the remote search fai
 model's prefixes: EmbeddingGemma "task: search result | query: " and "title: none | text: "; Qwen3 Embedding an
 instruction on the question and nothing on the cards (so existing Qwen3 indexes stay valid).
 
-## Seeing and fixing a build (Core › Boot › Search index)
+## Seeing and fixing a build (Core › Models › Search index)
 
 One build at a time on purpose: two builders would write the same .building file, and the one embedding port answers
 one batch at a time, so a second build gives no speed and doubles RAM and CPU. /health carries "build": running (the

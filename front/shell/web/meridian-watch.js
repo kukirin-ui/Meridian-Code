@@ -10,7 +10,7 @@
         NC.termuxJob / NC.termux + window.ncJob          (NullCloud)
       A caller can keep one command quiet (the live window's own reads): MeridianWatch.quiet() right before it starts
       (it covers a command started in the same moment, not a later retry).
-      Family setting m-prefs.termwin: "off" turns the windows off in every app (Core › Settings).
+      Family setting m-prefs.termwin: "off" turns the windows off in every app.
    2. The status. What started, stopped or failed anywhere in the family, as it happens: MeridianWatch.say(what, level)
       writes the family's event log (evr.log); every app shows a new warning or error from any app for a few seconds at the
       top. A run that ends on the work-steps sheet (front/steps) is written there too, failed runs as errors.
@@ -200,7 +200,7 @@ MeridianPage.provide("shell.watch", function () { return window.MeridianWatch; }
       + (events.length ? '<ol class="mw-log">' + events.slice().reverse().slice(0, 40).map(function (e) {
         var t = new Date(e.at); return '<li class="' + esc(e.level) + '"><span>' + ("0" + t.getHours()).slice(-2) + ":" + ("0" + t.getMinutes()).slice(-2) + '</span><b>' + esc(NAMES[e.from] || e.from) + '</b>' + esc(e.what) + '</li>';
       }).join("") + '</ol>' : '<p class="mw-none">Nothing has happened yet since this app opened.</p>')
-      + '<p class="mw-foot">Termux windows: <button type="button" data-mwwin="1">' + (winOn() ? "On" : "Off") + '</button> in every app (also in Core › Settings)</p>';
+      + '<p class="mw-foot">Termux windows: <button type="button" data-mwwin="1">' + (winOn() ? "On" : "Off") + '</button> in every app</p>';
   }
   function logClick(t) { if (t.closest && t.closest("[data-mwwin]")) { setWin(!winOn()); return true; } return false; }
   /* 3.0.33 a page with its own header (Core) puts the status dot there instead of on the left edge, over its cards */

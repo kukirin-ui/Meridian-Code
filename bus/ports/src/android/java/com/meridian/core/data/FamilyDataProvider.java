@@ -36,7 +36,7 @@ import meridian.bus.ports.PortRules;
  *                                      row comes back to be merged.
  * Row times only grow (tick()), so "since" never misses a row written in the same millisecond.
  * Each change notifies content://com.meridian.core.data/<namespace>, so an open app sees it at once (no polling).
- * Ports (suite plan, Phase B): namespaces "port.<name>" are the family's typed ports, declared in docs/ports.json and checked
+ * Ports (suite plan, Phase B): namespaces "port.<name>" are the family's typed ports, declared in bus/ports/conf/ports.json and checked
  * by PortRules before every write. Plain put/del/putif/add/clear on them is refused; they take:
  *   pub  {v}  -> {ok, seq} | {err}   tlm and prm ports, the owner only: replaces the value
  *   pub  {k,v} -> {ok, seq} | {err}  keyed ports (one entry per job id), the owner only: replaces entry k; newest 100 kept

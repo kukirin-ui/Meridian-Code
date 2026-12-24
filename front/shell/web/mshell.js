@@ -38,7 +38,7 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
     if (a.id === "core" && dataUp()) return true;
     try { return !!(window.MeridianPhone && MeridianPhone.appInstalled && MeridianPhone.appInstalled(a.pkg)); } catch (e) { return false; }
   }
-  /* the tlm.app.<app> port (docs/ports.json): each app says it is here, only it may say so */
+  /* the tlm.app.<app> port (bus/ports/conf/ports.json): each app says it is here, only it may say so */
   function checkedIn(a) { try { return !!(window.MeridianBus && MeridianBus.read("tlm.app." + a.id)); } catch (e) { return false; } }
   /* "missing" | "installed" | "connected" */
   function status(k) {

@@ -34,6 +34,9 @@ ok(rc(net, { ip: "echo 'default via 10.0.0.1 dev wlan0'" }) === 0, "a default ro
 ok(rc(net, { ip: "echo 'local 127.0.0.1 dev lo'" }) === 1, "routes, but no default one: no network");
 ok(rc(net, { ip: "echo 'Cannot bind netlink socket: Permission denied' >&2; exit 1" }) === 77, "Android refuses the question: not known (this was \"no network\")");
 ok(rc(net, {}) === 77, "no ip tool: not known");
+/* Termux's bash answers a missing program in its own words (command_not_found_handle), without "not found" */
+const bashrc = path.join(tmp, "bashrc"); fs.writeFileSync(bashrc, "command_not_found_handle() { echo \"The program $1 is not installed. Install it by executing: pkg install iproute2\" >&2; return 127; }\n");
+ok(sh(cmd[net], {}, { BASH_ENV: bashrc }).status === 77, "no ip tool, said in Termux's words: not known");
 const space = "check.resource.storage";
 ok(rc(space, { df: "[ \"$1\" = -Pk ] || { printf 'Filesystem 1K-blocks\\n/dev/block/a-very-long-name\\n 9 9 9 9\\n'; exit; }; printf 'Filesystem 1024-blocks Used Available\\n/dev/x 9 9 5000000 1%% /data\\n'" }) === 0, "a long device name does not hide the free space");
 ok(rc(space, {}) === 77, "no df: not known");

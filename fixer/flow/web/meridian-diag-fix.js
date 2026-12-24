@@ -662,7 +662,7 @@
      and never reaches the answer. */
   /* a request's deadline: ASK_MS, or less when the case's own deadline (p.deadline, the ladder's time budget) is nearer */
   function until(p) { return Math.min(Date.now() + ASK_MS, p.deadline || Infinity); }
-  /* 3.0.30: each line is a job of Core's routing table (docs/ports.json models): 1 fix, 2 helper, 3 judge. Core picks the
+  /* 3.0.30: each line is a job of Core's routing table (engine/router/conf/jobs.json and ports/): 1 fix, 2 helper, 3 judge. Core picks the
      server; this file never names a port in a request (the line management below still starts and stops Chat's servers) */
   var LINE_JOB = { fixer: "fix", helper: "helper", judge: "judge" };
   /* the model's text, or the same rejection the old poll raised (down, late, dropped, a cut-off HTTP answer) */
@@ -719,7 +719,7 @@
   /* ---------- the model lines (3.0.37: the Framework) ----------
      Chat runs each line on its own llama-server (1 fixer: 8081 with its adapters, 2 helper: the main model 8080, 3 judge 8082) and writes how it starts each
      one to ~/.meridian/ports/<port>/start.sh. Core starts a line: a job that finds its server down gets it started by Core
-     (docs/ports.json models, keep and idle), and line(role) asks Core for it at once (a "wake" job). Core keeps this line
+     (engine/router/conf/jobs.json and ports/, keep and idle), and line(role) asks Core for it at once (a "wake" job). Core keeps this line
      if it already answers; else, only when the phone lacks the real RAM its model needs, it stops the other on-demand
      servers first, then starts it with Chat's script. Nothing is kept here: every call looks at what really runs. done()
      puts line 1 back when the ladder moved past it, so Chat's own model answers again. A line that cannot load (Chat never

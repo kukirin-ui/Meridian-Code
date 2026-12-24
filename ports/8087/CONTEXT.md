@@ -33,4 +33,4 @@ A small chat model in Google's LiteRT-LM format (.litertlm) on the NPU, the GPU 
 ## Routing
 
 - It is the last port of the long-writing, reading, Aurora and media chains (engine/router/conf/jobs.json): it answers only when
-  it runs and the ports before it do not. Nothing starts it on its own: Core › Boot › Start (the Fit decides first).
+  it runs and the ports before it do not. Nothing starts it on its own: Core › Models › Start (the Fit decides first).

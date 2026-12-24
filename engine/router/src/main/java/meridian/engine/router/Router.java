@@ -174,7 +174,7 @@ public final class Router {
     public Route resolve(String jobName, String app, boolean verified, Probe probe, Breaker breaker, long now, Choice choice) {
         List<String> tried = new ArrayList<>();
         Table.Job j = table.job(jobName);
-        if (j == null) return new Route(jobName, 0, false, "unknown job \"" + jobName + "\" (docs/ports.json models)", tried);
+        if (j == null) return new Route(jobName, 0, false, "unknown job \"" + jobName + "\" (engine/router/conf/jobs.json)", tried);
         boolean chat = verified && "chat".equals(app);
         /* the breaker is for chains (skip a failed server, take the next); a seat has no next, so it is looked at every
            time: a seat that was down a moment ago and was just started answers at once */

@@ -1,4 +1,4 @@
-/* models.sh: the model files on the phone for Core › Boot, which port uses which, and a removal that can be taken back
+/* models.sh: the model files on the phone for Core › Models, which port uses which, and a removal that can be taken back
    (trash, restore); only "empty" deletes. A file a port uses cannot be removed.   node engine/model-catalog/test/modelstest.js */
 "use strict";
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");

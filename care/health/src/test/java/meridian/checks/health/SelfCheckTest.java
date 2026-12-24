@@ -176,7 +176,7 @@ public class SelfCheckTest {
         assertEquals("A model port has no model: 8081.", out.get(0).title);
         assertTrue(out.get(0).why.startsWith("Seat 2 (8081): MiniCPM.gguf is not on the phone. "));
         assertNull("only the owner can put it back", out.get(0).fix);
-        assertTrue(out.get(0).where.contains("Core › Boot › Model ports"));
+        assertTrue(out.get(0).where.contains("Core › Models › Model ports"));
     }
 
     @Test public void notificationsOffIsSaid() {

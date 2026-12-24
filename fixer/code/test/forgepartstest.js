@@ -57,7 +57,7 @@ function lint(lang, files, tools) {   /* -> the number after COMPILE_ERRORS */
 
   /* ---- Save, into a real folder ---- */
   const home = path.join(tmp, "home"); fs.mkdirSync(home); fs.mkdirSync(path.join(home, "forge")); fs.writeFileSync(path.join(home, "forge", "mine.txt"), "keep");
-  const real = (c) => { const r = cp.spawnSync("sh", ["-c", c], { encoding: "utf8", env: { PATH: process.env.PATH, HOME: home } }); return Promise.resolve({ ok: true, out: r.stdout + r.stderr, code: r.status }); };
+  const real = (c) => { const r = cp.spawnSync("sh", ["-c", c], { encoding: "utf8", env: { PATH: process.env.PATH, HOME: home, TMPDIR: path.join(tmp, "no-such-folder") } }); return Promise.resolve({ ok: true, out: r.stdout + r.stderr, code: r.status }); };
   const prod = (files) => ({ ok: true, product: { name: "calc", bytes: 1, files } }), left = () => fs.readdirSync(path.join(home, "forge")).filter((x) => x !== "mine.txt");
   script = real;
   for (const p of ["../out.txt", "/etc/x", "a/../../b", "$(id)", "a/./b"]) { const r = await F.save(prod([{ path: p, text: "x" }])); ok(!r.ok && /leave the product/.test(r.why) && left().length === 0, "not saved: " + p, r); }

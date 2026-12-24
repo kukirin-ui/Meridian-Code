@@ -10,7 +10,7 @@ The GPU build's port: a small model on the GPU.
 
 ## Where it is today
 
-- docs/ports.json (models.servers.8083)
+- the model server table (ports/8083/conf/port.json)
 
 
 ## What the code really does

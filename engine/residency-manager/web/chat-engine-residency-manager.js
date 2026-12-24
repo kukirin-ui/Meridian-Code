@@ -1,6 +1,6 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
-/* ---------- 3.0.37 the Framework (Tweaks › Framework; docs/ports.json models: keep, idle, processes) ----------
+/* ---------- 3.0.37 the Framework (Tweaks › Framework; engine/router/conf/jobs.json and ports/: keep, idle, processes) ----------
    Each Chat port is kept always (never sleeps), on demand (Core starts it when a job needs it; it sleeps after its idle
    minutes) or by hand (only the owner starts and stops it). The table gives the defaults; the owner's choice is X.framework
    and reaches Core in prm.engine "framework". Chat writes how each port starts (~/.meridian/ports/<port>/start.sh, the exact

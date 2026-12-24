@@ -5,7 +5,7 @@ Picks the world for each job by the table, health and load; apps never pick a po
 - Kind: service · state: built · after: kernel/json, library/model-context, library/learn-gate, engine/speed-predictor, engine/fit, care/pulse, kernel/rust · web after: stop-port, front/chat-kit, kernel/page
 
 src/main/java/meridian/engine/router/:
-- Table.java: reads conf/models.json (docs/ports.json "models") and refuses a wrong table with the old generator's rules.
+- Table.java: reads the table built from conf/jobs.json and the ports (ports/*/conf/port.json) and refuses a wrong table with the old generator's rules.
 - Router.java: the old Core ModelGate. resolve(job, app, verified, probe, breaker, now) -> port, hold, why, tried;
   after() for the next server of a chain; heldPort/chatPorts for sharing Chat's servers; busy/health from llama-server's
   /health and /slots; next() for a held job.

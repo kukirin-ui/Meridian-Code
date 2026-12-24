@@ -1352,7 +1352,7 @@
    "owner": "core",
    "keyed": true,
    "maxBytes": 4096,
-   "desc": "3.0.32: the pulse of Core's own nodes (docs/plans/living-meridian.md step 2). One entry per organism node (the key is the node id from \"organism\"): when it last ran, whether it ended well, how long it took, a short note, and its last error with its time; off when the owner switched it off. Written only when ok or the error changes, or at most every 10 minutes (Beat.mark). Core judges every node against its cadence (Beat.judge) for Health and the graph on its page.",
+   "desc": "3.0.32: the pulse of Core's own nodes. One entry per organism node (the key is the node id from \"organism\"): when it last ran, whether it ended well, how long it took, a short note, and its last error with its time; off when the owner switched it off. Written only when ok or the error changes, or at most every 10 minutes (Beat.mark). Core judges every node against its cadence (Beat.judge) for Health and the graph on its page.",
    "schema": {
     "type": "object",
     "required": [

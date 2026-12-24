@@ -1,7 +1,7 @@
 /* MERIDIAN_BUS  meridian-bus.js: the family's port bus (F Prime pattern), in every app (inlined, pinned per app).
 
    Apps never talk to each other directly. A port is a named, typed channel kept in Meridian Core's data provider
-   (content://com.meridian.core.data, namespace "port.<name>"), declared once in docs/ports.json:
+   (content://com.meridian.core.data, namespace "port.<name>"), declared once in bus/ports/conf/ports.json:
      tlm  live reading      MeridianBus.publish (owner only)      MeridianBus.subscribe / read (anyone)
      prm  setting           MeridianBus.publish (owner only)      MeridianBus.subscribe / read (anyone)
      cmd  request to an app MeridianBus.send (any family app)     MeridianBus.inbox / take (that app)
@@ -63,7 +63,7 @@
   /* null when allowed, else why not (the same rules Core applies) */
   function check(op, name, value) {
     var p = port(name);
-    if (!p) return "undeclared port " + name + " (add it to docs/ports.json)";
+    if (!p) return "undeclared port " + name + " (add it to bus/ports/conf/ports.json)";
     if (op === "pub") { if (p.type !== "tlm" && p.type !== "prm") return name + " is a " + p.type + " port"; if (p.owner !== ME) return ME + " does not own " + name + " (owner: " + p.owner + ")"; if (p.keyed) return name + " is keyed: only its owner's native side writes it"; }
     if (op === "send" && p.type !== "cmd") return name + " is not a cmd port";
     if (op === "send" && value && value.kind === "qa" && ME !== "core") return "only Core sends qa to an app";   /* Self-Test's page hook; Core checks it too */
@@ -134,7 +134,7 @@
     send: function (name, value) { return write("send", name, value); },
     log: function (what, level) { return write("log", "evr.log", { what: String(what).slice(0, 200), level: level || "info" }); },
     record: function (name, value) { return write("log", name, value); },   /* 3.0.00: any evr port (evr.outcome, evr.adapter) */
-    /* 3.0.32 the pulse of one of this app's nodes (docs/ports.json "organism", docs/plans/living-meridian.md): it ran, ended
+    /* 3.0.32 the pulse of one of this app's nodes (bus/organism/conf/organism.json): it ran, ended
        well or not (err: why), took ms. Appended to evr.beat only when ok or the error changes, or at most every 10 minutes;
        Core takes the newest per node, and only from the app the node lives in. */
     beat: function (id, ok, ms, note, err) {
@@ -147,7 +147,7 @@
       if (r && r.ok !== false) beats[id] = { ok: !!ok, err: e, at: now, lastErr: ok ? (last && last.lastErr) || "" : e, lastErrAt: ok ? (last && last.lastErrAt) || 0 : now };
       return r;
     },
-    /* the organism (docs/ports.json): its nodes and declared edges, the same table Core's Organism.java is generated from */
+    /* the organism (bus/ports/conf/ports.json): its nodes and declared edges, the same table Core's Organism.java is generated from */
     organism: function () { return TOPOLOGY.organism || { nodes: [], edges: [] }; },
     take: function (name, key) { return write("take", name, key); },   /* key from inbox(); none: all entries */
     /* 3.0.00 Wake: work for another app, through Core. The message goes to cmd.<app> with wake: true and Core opens that app
@@ -160,7 +160,7 @@
     },
     coreWakes: function () { return coreWakes(); },
     read: read, inbox: inbox, subscribe: subscribe,
-    /* 3.0.30: the model servers and jobs (docs/ports.json "models"); Core's ModelGate routes from the same table */
+    /* 3.0.30: the model servers and jobs (engine/router/conf/jobs.json and ports/); Core's ModelGate routes from the same table */
     models: function () { return TOPOLOGY.models || null; },
     model: model, named: named,
     check: check, ports: function () { return TOPOLOGY; }, me: function () { return ME; },

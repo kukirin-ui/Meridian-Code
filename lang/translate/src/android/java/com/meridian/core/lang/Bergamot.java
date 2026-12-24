@@ -2,7 +2,7 @@ package com.meridian.core.lang;
 
 /**
  * 3.0.00: the native engine of Core · Translator (libmeridian_lang.so: Mozilla's Bergamot, the engine inside Firefox
- * Translations; built by tools/translator/build.sh). Used only in Core's ":lang" process, by LangProvider, so a fault in
+ * Translations; built by lang/translate/src/android/cpp/build.sh). Used only in Core's ":lang" process, by LangProvider, so a fault in
  * the engine ends that process and never Core itself. arm64-v8a phones only.
  */
 final class Bergamot {

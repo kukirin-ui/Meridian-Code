@@ -1379,8 +1379,8 @@ capability Chat: Agent with tools
 capability Chat: Attachments
 capability Chat: Chat with a local model
 capability Chat: Link badge
+capability Chat: Local models only
 capability Chat: NPU model
-capability Chat: Online models, opt-in
 capability Chat: Shared look
 capability Coder: Asks before it acts
 capability Coder: Coder fix cards

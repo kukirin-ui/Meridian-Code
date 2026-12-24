@@ -191,7 +191,7 @@ public final class Data {
             return o.toString();
         } catch (Throwable e) { return ""; }
     }
-    /* Ports (docs/ports.json): Core checks every write (PortRules) and answers {"ok":true,"seq":n} or {"ok":false,"why":..} */
+    /* Ports (bus/ports/conf/ports.json): Core checks every write (PortRules) and answers {"ok":true,"seq":n} or {"ok":false,"why":..} */
     @JavascriptInterface public String pub(String port, String json) { return portAnswer(call("pub", "port." + port, null, json)); }
     @JavascriptInterface public String send(String port, String json) { return portAnswer(call("send", "port." + port, null, json)); }
     @JavascriptInterface public String log(String port, String json) { return portAnswer(call("log", "port." + port, null, json)); }

@@ -2916,7 +2916,7 @@ function gpSave(list) {
   }
   return core ? true : (localSaved || nativeSaved);
 }
-/* Gaming's prm.games port: the profiles Core applies while it watches (docs/ports.json). */
+/* Gaming's prm.games port: the profiles Core applies while it watches (bus/ports/conf/ports.json). */
 function gpPublish(list) {
   if (!window.MeridianBus) return false;
   try {

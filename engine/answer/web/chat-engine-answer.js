@@ -22,7 +22,7 @@ const TPL_RX = /roles must alternate|system role|system message|raise_exception|
 /* 3.0.00 a maths or logic problem in words (numbers and a question of quantity, or "solve", "prove") thinks too: model cards
    recommend thinking mode for reasoning tasks, and a word problem is where a small model guesses without it */
 const THINK_MATH_RX = /\b(solve|prove|equation|probability|how many|how much|how long|how far|average|ratio|percent(age)?|riješi|dokaži|jednadžb|vjerojatnost|koliko|prosjek|omjer|postot)/i;
-/* Seat 2 is Seat 1's backup (docs/ports.json model chain), and Core decides which one answers
+/* Seat 2 is Seat 1's backup (the chain in engine/router/conf/jobs.json), and Core decides which one answers
    (engine/router, DUPLICATES.md C1): Chat asks Core where the turn goes (models.choose), builds the request for that
    port's model (its adapters, sampling and thinking) and sends it there. When the answer fails, Chat asks again: a Seat 1
    that does not take the connection is down for Core's probe and cooled by its breaker, so Core answers Seat 2, and the

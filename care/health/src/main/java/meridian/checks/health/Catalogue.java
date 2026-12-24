@@ -40,7 +40,7 @@ public final class Catalogue {
         new Rule("checksum", "sha-?256 (mismatch|does not match|failed)|checksum (mismatch|failed)|wrong size|failed its check",
             "setup", "A download arrived damaged.", null),
         new Rule("termuxperm", "RUN_COMMAND|allow-external-apps|com\\.termux[^\\n]{0,60}permission|Permission Denial[^\\n]{0,80}termux",
-            null, "Core was not allowed to run a Termux command.", "Settings › Termux › Connect Termux (once)"),
+            null, "Core was not allowed to run a Termux command.", "Core › System › Termux › Connect Termux (once)"),
         new Rule("chatmodel", "(connection refused|failed to connect|couldn't connect)[^\\n]{0,80}(" + CHAT + ")|(" + CHAT + ")[^\\n]{0,80}(connection refused|failed to connect)",
             null, "Chat's model server was not running.", "Open Chat: it starts its model server by itself"),
         new Rule("offline", "could not resolve host|temporary failure in name resolution|network is unreachable|UnknownHostException|no address associated with hostname",

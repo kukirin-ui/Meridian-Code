@@ -1,6 +1,6 @@
 # Core · Translator native library (libmeridian_lang.so): Mozilla's Bergamot inference engine from mozilla/translations
-# (inference/, pinned in tools/translator/build.sh) plus meridian_lang.cpp, the three JNI calls Core uses.
-# Built by tools/translator/build.sh: in CI for Android arm64-v8a with the NDK, or on a PC for a local check.
+# (inference/, pinned in lang/translate/src/android/cpp/build.sh) plus meridian_lang.cpp, the three JNI calls Core uses.
+# Built by lang/translate/src/android/cpp/build.sh: in CI for Android arm64-v8a with the NDK, or on a PC for a local check.
 cmake_minimum_required(VERSION 3.16)
 project(meridian_lang CXX C)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)   # the engine's static libraries go into one shared library

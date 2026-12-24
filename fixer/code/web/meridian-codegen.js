@@ -116,7 +116,7 @@
   /* one request through Core's work service; resolves { ok, text, code, err, ms } */
   /* 3.0.00: the code adapter for this language (code-py, code-c ...); a language without one gets worker-shell's base */
   function codeSlotOf(lang) { return W.MeridianSlots.code(lang) || "worker-shell"; }
-  /* 3.0.30: a model request names a job (docs/ports.json models: fix, helper, judge); Core's ModelGate picks the server.
+  /* 3.0.30: a model request names a job (engine/router/conf/jobs.json and ports/: fix, helper, judge); Core's ModelGate picks the server.
      The answer is { ok, text, code, err, ms, route }; err "no-model: ..." = no server for this job now. */
   function jobCall(job, path, body, watch) {
     return MeridianEngines.model(job, body, 900, { from: "code", run: runId, path: path, prefix: "cg", onProgress: watch && watch.onProgress });

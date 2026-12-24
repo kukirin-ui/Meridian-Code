@@ -115,7 +115,7 @@
   }
   try { if (W.MeridianBus) MeridianBus.subscribe("prm.suite", function () { var s = suite(); if (s) suiteFns.slice().forEach(function (f) { try { f(s); } catch (e) { } }); }); } catch (e) { }
 
-  /* 3.0.15 the check-in (docs/ports.json tlm.app.{app}); PortRules in Core lets only this app write it */
+  /* 3.0.15 the check-in (bus/ports/conf/ports.json tlm.app.{app}); PortRules in Core lets only this app write it */
   var lastCheck = 0, CHECK_EVERY = 60000;
   function checkIn(force) {
     var app = String(W.MERIDIAN_APP || "");

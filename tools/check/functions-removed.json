@@ -29,5 +29,6 @@
  "page chat MeridianAutoTune.kvFor": "fitRoom -> engine.room (engine/fit Room and the one Fit), the same answer Turbo gets",
  "page chat MeridianSearchModel.readBench": "engine.tune, op read, through MeridianAutoTune.optimize (goal read)",
  "page parallel MeridianCoder.parse": "MeridianTools.form().parse (agent/actions), through MeridianCoder.form",
- "page parallel MeridianCoder.grammar": "MeridianTools.form().grammar (agent/actions), through MeridianCoder.form"
+ "page parallel MeridianCoder.grammar": "MeridianTools.form().grammar (agent/actions), through MeridianCoder.form",
+ "capability Chat: Online models, opt-in": "the owner switched online models off (OnlinePolicy ONLINE_OFF); the entry now says so: Chat: Local models only"
 }

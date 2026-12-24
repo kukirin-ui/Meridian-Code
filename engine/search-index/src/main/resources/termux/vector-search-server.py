@@ -2,7 +2,7 @@
 """Local semantic-search HTTP bridge: keeps int8 vectors in memory and proxies query embeddings.
 
 The index follows the embedding model. Each index says which model built it; when the embedding port runs another model
-(Core › Boot changed it), a search answers 503 {"rebuilding": true} instead of comparing one model's question with
+(Core › Models changed it), a search answers 503 {"rebuilding": true} instead of comparing one model's question with
 another model's cards, a rebuild for the new model starts in the background (build_vectors.py, one at a time), and the
 finished index is loaded by itself (its file is replaced in one step, and this server watches its time stamp).
 A question is written the way the index's model wants (build_vectors.prompts)."""
@@ -355,7 +355,7 @@ class Handler(BaseHTTPRequestHandler):
         except urllib.error.URLError as e: self.send_json(503,{"error":"embedding service unavailable", "detail":str(e)[:160]})
         except Exception as e: self.send_json(500,{"error":"search failed", "detail":str(e)[:160]})
     def rebuild(self):
-        """Core › Boot's fixes: go on where the build stopped, or start it over ({"fresh": true}); for the port's model"""
+        """Core › Models's fixes: go on where the build stopped, or start it over ({"fresh": true}); for the port's model"""
         if not INDEX: return self.send_json(503, {"error": "index not loaded"})
         try: body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", "0") or 0), 1024)) or b"{}")
         except Exception: body = {}

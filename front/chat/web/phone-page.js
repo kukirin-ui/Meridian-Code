@@ -314,7 +314,7 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
   }
 
   /* ---------- 3.0.37 Framework: which port is kept, started or put to sleep, and which processes use them ----------
-     docs/ports.json models (keep, idle, processes) gives the defaults; the owner's choice goes to Core in prm.engine. */
+     engine/router/conf/jobs.json and ports/ (keep, idle, processes) gives the defaults; the owner's choice goes to Core in prm.engine. */
   var KEEP = [["always", "Always"], ["demand", "On demand"], ["manual", "By hand"]];
   function portName(p) { var x = window.MeridianPorts ? MeridianPorts.syncExtra().find(function (y) { return y.port === p; }) : null; return x ? x.t : String(p); }
   function serverRole(p) { var t = fwTable(), s = t && t.servers && t.servers[String(p)]; return s ? s.role : ""; }

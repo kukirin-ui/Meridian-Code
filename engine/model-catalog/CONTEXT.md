@@ -23,7 +23,7 @@ model records
 
 ## On the phone (script/models.sh) and the catalog (conf/catalog.json)
 
-- script/models.sh lists ~/models for Core › Boot: each .gguf and .litertlm with its size and the ports whose preset
+- script/models.sh lists ~/models for Core › Models: each .gguf and .litertlm with its size and the ports whose preset
   names it, stopped downloads (*.part), the trash, and each port's own preset (model, context, undo steps). Remove moves
   a file to ~/models/.trash (refused while a port uses it), restore brings it back, only empty deletes.
 - conf/catalog.json: the models Boot offers, each pinned by size and SHA-256 (Hugging Face's Git LFS ids), with its kind

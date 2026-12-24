@@ -551,7 +551,7 @@
     if (b.problem) h += '<div class="u-note">' + esc(b.problem) + "</div>";
     var acts = '<button type="button" class="tw-b" data-srch="look">Look again</button>';
     if (b.fix && FIX[b.fix]) acts += '<button type="button" class="tw-b pri" data-srch-fix="' + b.fix + '">' + FIX[b.fix] + "</button>";
-    else if (b.fix === "space") h += '<div class="u-note">Free space: Boot › Models › empty the trash, then Look again.</div>';
+    else if (b.fix === "space") h += '<div class="u-note">Free space: Models › empty the trash, then Look again.</div>';
     else if (b.fix === "setup") h += '<div class="u-note">Run Setup once: it puts the knowledge pack in place.</div>';
     if (!b.running && b.fix !== "fresh") acts += '<button type="button" class="tw-b" data-srch-fix="fresh">' + (srch.arm === "fresh" ? "Tap again: build from zero" : "Start over") + "</button>";
     if (r.log && r.log.length) acts += '<button type="button" class="tw-b" data-srch="log">' + (srch.log ? "Hide log" : "Show log") + "</button>";

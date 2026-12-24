@@ -271,7 +271,7 @@
       title: "a TCP connection to a literal IP works (no DNS needed)", command: "timeout 3 bash -c '</dev/tcp/1.1.1.1/443' 2>/dev/null || exit 1" },
     { id: "check.android.net", label: "CHECK", tests: ["android.net"], cost: 2,
       title: "Android has a network with a default route (Wi-Fi, mobile data or VPN)",
-      command: "r=$(ip route show table all 2>&1); printf '%s\\n' \"$r\" | grep -q '^default ' && exit 0; [ -n \"$r\" ] || exit 77; printf '%s' \"$r\" | grep -qiE 'denied|not permitted|cannot|not found' && exit 77; exit 1" },
+      command: "command -v ip >/dev/null || exit 77; r=$(ip route show table all 2>&1); printf '%s\\n' \"$r\" | grep -q '^default ' && exit 0; [ -n \"$r\" ] || exit 77; printf '%s' \"$r\" | grep -qiE 'denied|not permitted|cannot|not found' && exit 77; exit 1" },
     { id: "check.hw.cpu", label: "CHECK", tests: ["hw.cpu"], exact: true, cost: 1,
       title: "the CPU reports the dot-product (ARMv8.2 asimddp) or AVX2 feature common llama.cpp builds use",
       command: "grep -qwE 'asimddp|avx2' /proc/cpuinfo" },

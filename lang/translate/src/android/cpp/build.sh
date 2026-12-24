@@ -1,9 +1,9 @@
 #!/bin/sh
 # Builds libmeridian_lang.so, Core · Translator's engine (Mozilla's Bergamot, the one inside Firefox Translations).
-#   sh tools/translator/build.sh <out-dir>            Android arm64-v8a, with the NDK in $ANDROID_NDK (CI does this), or
+#   sh lang/translate/src/android/cpp/build.sh <out-dir>            Android arm64-v8a, with the NDK in $ANDROID_NDK (CI does this), or
 #                                                    on the phone with MERIDIAN_TOOLCHAIN=termux: Termux's clang and
 #                                                    tools/build/termux-android.cmake (tools/build/phone-kit.sh)
-#   sh tools/translator/build.sh <out-dir> host       this computer, to check the code compiles and links
+#   sh lang/translate/src/android/cpp/build.sh <out-dir> host       this computer, to check the code compiles and links
 # The engine source is mozilla/translations (inference/) at the commit below, fetched once into $TRANSLATOR_SRC.
 # Change the commit only together with a check that the Croatian models in LangPack.java still load (models v1.0).
 set -e

@@ -1,5 +1,5 @@
 """The search index follows the embedding model (run by reindextest.js; python3 only, no network but 127.0.0.1).
-A stand-in embedding server answers /v1/models and /v1/embeddings for a model that the test switches, as Core › Boot
+A stand-in embedding server answers /v1/models and /v1/embeddings for a model that the test switches, as Core › Models
 would by changing the embedding port's model."""
 import json, os, socket, subprocess, sys, tempfile, threading, time, urllib.request, urllib.error, fcntl, shutil, hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -92,7 +92,7 @@ code_, fix_res = search("alpha beta", "fix")
 ok(code_ == 200 and fix_res["results"] and fix_res["results"][0]["id"] == "c0" and fix_res["results"][0]["kind"] == "fix",
    "a typed fix search keeps recipe cards separate", fix_res)
 
-MODEL.update(name="/data/models/embeddinggemma-300M-Q8_0.gguf", dim=12)   # Core › Boot changed the embedding model
+MODEL.update(name="/data/models/embeddinggemma-300M-Q8_0.gguf", dim=12)   # Core › Models changed the embedding model
 time.sleep(0.8)
 code_, res = search("alpha beta")
 ok(code_ == 503 and res.get("rebuilding") and res.get("index_model") == "Qwen3-Embedding-0.6B-Q8_0.gguf" and res.get("embedding_model") == "embeddinggemma-300M-Q8_0.gguf",

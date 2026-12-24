@@ -911,8 +911,8 @@
      ]
     },
     {
-     "name": "Online models, opt-in",
-     "what": "Online models are used only when you set them up and the internet switch allows it.",
+     "name": "Local models only",
+     "what": "Chat answers with the models on this phone. Online models are switched off in this release: every request to one is refused, and a saved key stays unused.",
      "stations": [
       "cloud/platforms",
       "cloud/complete",

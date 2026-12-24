@@ -112,7 +112,7 @@ public final class PortStarts {
                 if ("NO_MEMORY_READING".equals(rest)) return at + " was not started: the free memory could not be read. Open Core once, then try again.";
                 return at + " was not started: Core cannot tell how much memory its model needs (" + rest.toLowerCase(Locale.ROOT).replace('_', ' ') + "), and it does not guess.";
             case "NOWAKE": return at + " has no settings on this phone yet. Choose its model in Chat › Tweaks › Ports.";
-            case "MISSING": return "The model of port " + port + " is not on the phone (" + rest.substring(rest.lastIndexOf('/') + 1) + "). Download it in Core › Boot, or choose another one.";
+            case "MISSING": return "The model of port " + port + " is not on the phone (" + rest.substring(rest.lastIndexOf('/') + 1) + "). Download it in Core › Models, or choose another one.";
             case "BADPRESET": return at + " was not started: its setting " + rest + " is not valid. Set it again in Chat › Tweaks › Ports.";
             case "BADFLAG": return at + " was not started: its llama.cpp build does not know the option " + rest + ". Take the option out, or build llama.cpp again.";
             case "NOBUILD": return at + " has no engine of its own on this phone yet. Build it in Chat › Tweaks › Ports.";

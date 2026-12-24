@@ -17,7 +17,7 @@
   if (/[?&]health=startup(?:&|$)/.test(location.search)) items = [
     item("termux-missing", 2, "Termux is not installed.", "Models, search and Parallel's sandbox all run in Termux, so they wait until it is there.", "Set up Termux: Core downloads Termux and Termux:API from Termux's GitHub, checks them, and Android asks you to confirm each install", false, "Core › Setup › Set up Termux"),
     item("setup", 2, "Setup is not finished (2 items)", "Downloads source code. git is not installed; Qwen3-Embedding-0.6B-Q8_0.gguf is not on the phone. The steps are listed in Setup.", "Continue setup", true, "setup"),
-    item("portmodel:8081", 2, "A model port has no model: 8081.", "Seat 2 (8081): seat2.gguf is not on the phone. Jobs for this port go to another seat or wait until it has one.", null, false, "Core › Boot › Model ports: pick a model that is on the phone, or download it again"),
+    item("portmodel:8081", 2, "A model port has no model: 8081.", "Seat 2 (8081): seat2.gguf is not on the phone. Jobs for this port go to another seat or wait until it has one.", null, false, "Core › Models › Model ports: pick a model that is on the phone, or download it again"),
     item("notify", 1, "Core may not show notifications.", "Long work (the Coder, the Fixer, the Lab, Media) and Core's repairs tell you their progress in a notification; without it you see it only in the app.", "Open Android's notification settings for Core, where you allow them", false, "Android Settings › Apps › Meridian Core › Notifications")
   ];
   /* online access as OnlineApi answers it: on brings an address, then an agent that asks to come in, then its first question */

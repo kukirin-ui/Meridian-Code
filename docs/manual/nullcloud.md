@@ -13,4 +13,5 @@ the family trusts it.
 ## When a page reads wrong
 Tools shows the phone NullCloud detected; if it is wrong, "Not right? Enter your phone" lets you type the phone's name and
 save it. "Or choose a file" reads a file instead of a page; Advanced has the rest. If a
-page needs the internet and there is none, NullCloud says so; check Wi-Fi or mobile data and Core's Settings › Internet.
+page needs the internet and there is none, NullCloud says so; check Wi-Fi or mobile data, this app's
+own switch in Settings › Internet, and hard offline in Core › System › Network.

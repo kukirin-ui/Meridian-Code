@@ -606,7 +606,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
       batch += tail;
     });
     flush();
-    jobs.push("cd " + dir + " || exit 4; v=\"${TMPDIR:-/tmp}/forge-verify.$$\"; sha256sum -c MANIFEST.sha256 > \"$v\" 2>&1; e=$?; tail -n 200 \"$v\"; rm -f \"$v\"; echo VERIFY_EXIT $e");
+    jobs.push("cd " + dir + " || exit 4; v=$(sha256sum -c MANIFEST.sha256 2>&1); e=$?; printf '%s\\n' \"$v\" | tail -n 200; echo VERIFY_EXIT $e");
     var k = 0, outs = [], made = false;
     /* it stopped in the middle: the proof is closed as failed, and the half-written folder, which this save made itself, goes again */
     function broke(why) {

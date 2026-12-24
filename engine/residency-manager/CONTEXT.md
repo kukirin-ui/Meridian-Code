@@ -19,7 +19,7 @@ src/main/java/meridian/engine/residency/:
   /slots (a slot at work, or a new id_task). Until 2026-12-22 a separate watcher (Sleep.java, idle-watch.sh) counted
   "POST /" lines in the log; no start launched it any more, and llama-server no longer logs its requests.
 - wakeScript(..., fresh): the owner changed the port's preset, so a server that answers with something else is replaced;
-  without fresh a server that answers is left alone. Chat's load and Core › Boot's change use fresh.
+  without fresh a server that answers is left alone. Chat's load and Core › Models's change use fresh.
 
 Changes from the old code, each on purpose:
 1. Chat had its own copy of the idle rule (an idle of 999 became 720 there, while Core fell back to the table). Now one
