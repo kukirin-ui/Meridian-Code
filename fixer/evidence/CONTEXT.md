@@ -2,7 +2,7 @@
 
 A failure to a snapshot: what ran, what it printed, how it ended, facts about the phone; secrets removed, what is missing listed.
 
-- Kind: converter · state: built · after: -
+- Kind: converter · state: built · after: core/secrets
 
 ## The code
 

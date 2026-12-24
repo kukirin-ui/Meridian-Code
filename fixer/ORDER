@@ -3,7 +3,7 @@ audit                              built     -
 autofeed                           built     -
 code                               built     -
 diag-tools                         built     -
-evidence                           built     -
+evidence                           built     core/secrets
 families                           built     evidence
 checks                             built     families, bus/ports
 fingerprint                        built     evidence, kernel/text
