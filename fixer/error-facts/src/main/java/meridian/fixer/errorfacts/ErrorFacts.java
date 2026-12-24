@@ -52,7 +52,7 @@ public final class ErrorFacts {
         Js.re("\\b(\\w+) is not defined"), Js.re("\\b(?:[\\w.]+\\.)?(\\w+) is not a function"), Js.re("(?:^|: )([\\w-]+): command not found", Js.M), Js.re("undefined: (\\w+)"),
         Js.re("cannot find (?:function|value|type|macro|struct|trait)(?: `[\\w:]*::)? `?(\\w+)`"), Js.re("no method named `(\\w+)`"), Js.re("has no attribute '(\\w+)'"),
         Js.re("undefined (?:local variable or )?method [`'](\\w+[?!]?)'"), Js.re("\\((?:global|field|method|upvalue|local) '(\\w+)'\\)"), Js.re("Cannot find name '(\\w+)'"),
-        Js.re("unknown type name '(\\w+)'"), Js.re("no member named '(\\w+)'"), Js.re("Property '(\\w+)' does not exist"), Js.re("uninitialized constant (\\w+)"), Js.re("identifier \"(\\w+)\" is undefined"), Js.re("symbol:\\s*(?:class|variable|method|package)\\s+([A-Za-z_$][\\w$]*)"), Js.re("Unresolved reference:?\\s+([A-Za-z_$][\\w$]*)")
+        Js.re("unknown type name '(\\w+)'"), Js.re("no member named '(\\w+)'"), Js.re("Property '(\\w+)' does not exist"), Js.re("uninitialized constant (\\w+)"), Js.re("identifier \"(\\w+)\" is undefined"), Js.re("symbol:\\s*(?:class|variable|method|package)\\s+([A-Za-z_$][\\w$]*)"), Js.re("[Uu]nresolved reference:?\\s+([A-Za-z_$][\\w$]*)"), Js.re("\\b([A-Za-z_]\\w*): unbound variable"), Js.re("['‘](\\w+)['’] undeclared")
     };
     public static List<String> namesIn(String text) {
         List<String> out = new ArrayList<>();
@@ -135,5 +135,5 @@ public final class ErrorFacts {
     }
 
     public static String text(Map<String, Object> error) { return error == null || !truthy(error.get("text")) ? "" : Js.string(error.get("text")); }
-    static boolean truthy(Object v) { return v != null && !Boolean.FALSE.equals(v) && !"".equals(v) && !(v instanceof Double && ((Double) v == 0 || ((Double) v).isNaN())); }
+    static boolean truthy(Object v) { return v != null && !Boolean.FALSE.equals(v) && !"".equals(v) && !(v instanceof Number && (((Number) v).doubleValue() == 0 || Double.isNaN(((Number) v).doubleValue()))); }
 }

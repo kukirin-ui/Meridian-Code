@@ -34,4 +34,12 @@ public class ErrorFactsLanguageTest {
         assertTrue(ErrorFacts.isSyntax("Main.java:8: error: reached end of file while parsing"));
         assertTrue(ErrorFacts.isSyntax("Worker.kt:8: error: Expecting a top level declaration"));
     }
+
+    /** what the page's engine read and this one did not (Grok's part A), and a number that is no Double */
+    @Test public void aShellGccAndKotlinNameTheUnknown() {
+        org.junit.Assert.assertEquals(java.util.Arrays.asList("totl"), ErrorFacts.namesIn("main.sh: line 3: totl: unbound variable"));
+        org.junit.Assert.assertEquals(java.util.Arrays.asList("coutn"), ErrorFacts.namesIn("main.c:3:5: error: \u2018coutn\u2019 undeclared (first use in this function)"));
+        org.junit.Assert.assertEquals(java.util.Arrays.asList("lenght"), ErrorFacts.namesIn("Main.kt:3:5: error: unresolved reference: lenght"));
+        org.junit.Assert.assertEquals("", ErrorFacts.text(java.util.Collections.singletonMap("text", (Object) Integer.valueOf(0))));
+    }
 }

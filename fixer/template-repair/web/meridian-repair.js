@@ -45,6 +45,8 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     "int long char void double float unsigned signed static struct enum typedef include import from as in is not and or true false True False None nil null " +
     "undefined new delete this self super sizeof case switch default try catch except finally raise throw with yield pub mut use mod impl match loop " +
     "package go defer range map chan type interface select echo printf print puts require module begin unless until when then esac auto bool string std");
+  var JVM_KEYWORDS = toSet("public private protected final abstract native synchronized transient volatile strictfp extends implements record throws instanceof boolean byte short assert fun val object companion open override internal sealed data suspend inline reified lateinit by where out infix operator tailrec expect actual typealias");
+  function keyword(name, lang) { return !!KEYWORDS[name] || (lang === "java" || lang === "kotlin") && !!JVM_KEYWORDS[name]; }
 
   /* ---------- small text helpers ---------- */
   function toSet(s) { var o = {}; s.split(/\s+/).forEach(function (k) { if (k) o[k] = 1; }); return o; }
@@ -82,19 +84,28 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     for (i = 0; i < line.length; i++) {
       c = line[i];
       if (q) {
-        if (c === "\\" && !(f === "sh" && q === "'")) { out += "\u0001\u0001"; i++; continue; }   /* bash '...' has no escapes */
+        if (f === "sh" && q === "\"") {
+          if (c === "\\" && i + 1 < line.length) { out += c + line[++i]; continue; }
+          if (c === q) { q = null; out += c; } else out += c;
+          continue;
+        }
+        if (c === "\\" && !(f === "sh" && q === "'")) {
+          if (i + 1 < line.length) { out += "\u0001\u0001"; i++; }
+          else out += "\u0001";
+          continue;
+        }   /* bash '...' has no escapes */
         if (c === q) { q = null; out += c; } else out += "\u0001";
         continue;
       }
       if (c === "#" && (f === "py" || f === "rb" || f === "sh") && !(f === "sh" && /[\w${]/.test(line[i - 1] || "")) && !(f === "sh" && line[i + 1] === "{")) { out += line.slice(i).replace(/./g, " "); break; }
       if (c === "/" && line[i + 1] === "/" && f === "brace") { out += line.slice(i).replace(/./g, " "); break; }
       if (c === "-" && line[i + 1] === "-" && f === "lua") { out += line.slice(i).replace(/./g, " "); break; }
-      if ((c === "\"" && f !== "sh") || c === "`" && f === "brace" || (c === "'" && !(lang === "rust" && /\w/.test(line[i + 2] || "") && line[i + 2] !== "'"))) { q = c; out += c; continue; }
+      if (c === "\"" || c === "`" && f === "brace" || (c === "'" && !(lang === "rust" && /\w/.test(line[i + 2] || "") && line[i + 2] !== "'"))) { q = c; out += c; continue; }
       out += c;
     }
     return out;
   }
-  function idsIn(text) { var m = String(text).match(/[A-Za-z_][A-Za-z0-9_]*/g) || []; return m.filter(function (x) { return !KEYWORDS[x]; }); }
+  function idsIn(text, lang) { var m = String(text).match(/[A-Za-z_][A-Za-z0-9_]*/g) || []; return m.filter(function (x) { return !keyword(x, lang); }); }
   function count(s, ch) { var n = 0; for (var i = 0; i < s.length; i++) if (s[i] === ch) n++; return n; }
 
   /* ---------- the program ---------- */
@@ -125,7 +136,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     for (var i = 0; i < L.length; i++) {
       var m = re.exec(L[i]); if (!m) continue;
       var name = null; for (var g = 2; g < m.length; g += 2) if (m[g]) { name = m[g]; break; }
-      if (!name || KEYWORDS[name] && name !== "main") continue;
+      if (!name || keyword(name, lang) && name !== "main") continue;
       var end = endOf(L, i, fam);
       if (end > i || fam === "py") out.push({ name: name, a: i + 1, b: end + 1 });
     }
@@ -165,7 +176,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     /-->\s*([^\s:]+):(\d+):\d+/g,                                          /* rustc */
     /(?<![\w.\/-])([\w.\/-]+\.(?:ts|tsx))\((\d+),\d+\)/g,                               /* tsc */
     /(?<![\w.\/-])([\w.\/-]+\.(?:sh|bash)): line (\d+)/g,                               /* bash */
-    /(?:^|[\s(\[])((?:\.{0,2}\/)?[\w.\/-]+\.(?:c|h|cc|cpp|cxx|hpp|go|rs|js|mjs|cjs|ts|lua|rb|py|sh)):(\d+)/gm   /* gcc/clang/go/node/lua/ruby/panics */
+    /(?:^|[\s(\[])((?:\.{0,2}\/)?[\w.\/-]+\.(?:c|h|cc|cpp|cxx|hpp|go|rs|js|mjs|cjs|ts|lua|rb|py|sh|java|kt|kts)):(\d+)/gm   /* gcc/clang/go/node/lua/ruby/panics */
   ];
   function locations(text, prog) {
     var out = [], seen = {};
@@ -314,7 +325,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     return out;
   }
   function changedIds(line, lang, want, got) {
-    var f = fmtOf(line, lang), all = idsIn(mask(line, lang)).filter(function (x) { return !PRINT.test(x); });
+    var f = fmtOf(line, lang), all = idsIn(mask(line, lang), lang).filter(function (x) { return !PRINT.test(x); });
     if (!f.exprs.length) return all;
     var re; try { re = new RegExp("^" + f.pieces.map(function (p) { return esc(p.replace(/\\n$/, "").replace(/\\t/g, "\t")); }).join("(.*?)") + "$"); } catch (e) { return all; }
     var a = re.exec(want), b = re.exec(got);
@@ -338,16 +349,16 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
         var tu = q.F.L[u]; if (blank(tu)) continue;
         var iu = indentOf(tu).length;
         var branch = /^\s*(\}\s*)?(if|elif|elsif|elseif|else|while|for|until|unless|case|switch)\b/.test(tu);
-        if (iu < ind) { ind = iu; if (branch) queue.push({ F: q.F, line: u + 1, ids: idsIn(mask(tu, lang)), w: q.w * 0.85, d: q.d + 1 }); }
+        if (iu < ind) { ind = iu; if (branch) queue.push({ F: q.F, line: u + 1, ids: idsIn(mask(tu, lang), lang), w: q.w * 0.85, d: q.d + 1 }); }
         /* an earlier guard that can leave the function also decides whether this line runs */
-        else if (branch && iu === ind && guardExits(q.F.L, u, lang)) queue.push({ F: q.F, line: u + 1, ids: idsIn(mask(tu, lang)), w: q.w * 0.8, d: q.d + 1 });
+        else if (branch && iu === ind && guardExits(q.F.L, u, lang)) queue.push({ F: q.F, line: u + 1, ids: idsIn(mask(tu, lang), lang), w: q.w * 0.8, d: q.d + 1 });
       }
       q.ids.forEach(function (id) {
         var re = assignRe(id, lang), local = false;
-        for (var i = sc.a - 1; i < sc.b; i++) if (i !== q.line - 1 && re.test(q.F.L[i])) { local = true; queue.push({ F: q.F, line: i + 1, ids: idsIn(mask(q.F.L[i], lang)), w: q.w * 0.85, d: q.d + 1 }); }
+        for (var i = sc.a - 1; i < sc.b; i++) if (i !== q.line - 1 && re.test(q.F.L[i])) { local = true; queue.push({ F: q.F, line: i + 1, ids: idsIn(mask(q.F.L[i], lang), lang), w: q.w * 0.85, d: q.d + 1 }); }
         /* a global or an object field is set elsewhere: follow its assignments in the whole program */
         if (!local || isGlobal(prog, id, lang)) prog.forEach(function (G) {
-          G.L.forEach(function (t, j) { if ((G !== q.F || j < sc.a - 1 || j >= sc.b) && re.test(t)) queue.push({ F: G, line: j + 1, ids: idsIn(mask(t, lang)), w: q.w * 0.6, d: q.d + 1 }); });
+          G.L.forEach(function (t, j) { if ((G !== q.F || j < sc.a - 1 || j >= sc.b) && re.test(t)) queue.push({ F: G, line: j + 1, ids: idsIn(mask(t, lang), lang), w: q.w * 0.6, d: q.d + 1 }); });
         });
       });
       callsIn(mask(t, lang), lang).forEach(function (name) {
@@ -355,7 +366,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
         for (var i = hit.fn.a; i <= hit.fn.b; i++) {
           var tl = hit.F.L[i - 1];
           if (!blank(tl)) addW(map, hit.F.path, i, q.w * 0.35);
-          if (/^\s*return\b/.test(tl)) queue.push({ F: hit.F, line: i, ids: idsIn(mask(tl.replace(/^\s*return\b/, ""), lang)), w: q.w * 0.75, d: q.d + 1 });
+          if (/^\s*return\b/.test(tl)) queue.push({ F: hit.F, line: i, ids: idsIn(mask(tl.replace(/^\s*return\b/, ""), lang), lang), w: q.w * 0.75, d: q.d + 1 });
         }
         callees(hit, prog, lang, q.w * 0.25, map, 2);   /* helpers of helpers (and bash, which returns through globals) */
       });
@@ -382,7 +393,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   }
   function callsIn(t, lang) {
     var out = [], re = lang === "bash" ? /(?:^|[;&|(]\s*|\$\(\s*|\bthen\s+|\bdo\s+|\bif\s+|!\s+)([A-Za-z_][\w-]*)/g : /\b([A-Za-z_]\w*)\s*\(/g, m;
-    while ((m = re.exec(t))) if (!KEYWORDS[m[1]] && out.indexOf(m[1]) < 0) out.push(m[1]);
+    while ((m = re.exec(t))) if (!keyword(m[1], lang) && out.indexOf(m[1]) < 0) out.push(m[1]);
     return out;
   }
   function assignRe(id, lang) {
@@ -409,7 +420,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     var out = [], text = ctx.text, prog = ctx.prog, sugg = suggestions(text);
     namesIn(text).forEach(function (bad) {
       var pool = [];
-      prog.forEach(function (F) { F.L.forEach(function (t, i) { idsIn(mask(t, ctx.lang)).forEach(function (x) { pool.push(x); }); }); });
+      prog.forEach(function (F) { F.L.forEach(function (t, i) { idsIn(mask(t, ctx.lang), ctx.lang).forEach(function (x) { pool.push(x); }); }); });
       (BUILTINS[ctx.lang] || []).forEach(function (x) { pool.push(x); });   /* 2.6.29: toUppercase -> toUpperCase, revers -> reverse */
       var pick = sugg.filter(function (s) { return s !== bad; }).concat(nearest(bad, pool, 3)).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 4);
       var re = new RegExp("(^|[^\\w" + (ctx.lang === "bash" ? "" : "$") + "])" + esc(bad) + "(?![\\w$])", "g");   /* in a shell the $ before a name is not a part of it */
@@ -748,7 +759,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     function put(t, d, c) { var x = replaceLine("return", d, F, n, t, c); if (x) out.push(x); }
     var flip = { "true": "false", "false": "true", True: "False", False: "True", "0": "1", "1": "0" };
     if ((k = /^(\s*return\s+)(true|false|True|False|0|1)\b/.exec(m))) put(s.slice(0, k[1].length) + flip[k[2]] + s.slice(k[0].length), "returns " + flip[k[2]] + " instead of " + k[2]);
-    var locals = []; for (var i = scope.a; i <= scope.b; i++) idsIn(mask(F.L[i - 1] || "", lang)).forEach(function (x) { if (locals.indexOf(x) < 0) locals.push(x); });
+    var locals = []; for (var i = scope.a; i <= scope.b; i++) idsIn(mask(F.L[i - 1] || "", lang), lang).forEach(function (x) { if (locals.indexOf(x) < 0) locals.push(x); });
     if ((k = /^(\s*return\s+)([A-Za-z_]\w*)\s*;?\s*$/.exec(m))) {
       var v = k[2];
       locals.filter(function (x) { return x !== v && !/^[A-Z_]+$/.test(x); }).map(function (x) { return { x: x, d: dist(x, v) / Math.max(x.length, v.length) }; })
@@ -763,10 +774,10 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   /* 2.6.31: a call whose arguments are in the wrong order (gcd(a % b, b) for gcd(b, a % b)): every pair of top-level
      arguments swapped, for calls of 2 or 3 arguments. A call to the function the line is in (recursion) comes first. */
   function argsPatterns(F, n, lang, scope) {
-    var s = F.L[n - 1], m = mask(s, lang), out = [], re = /(?<!\w)(?<!\w\.)([A-Za-z_][\w.]*)\s*\(/g, k;
+    var s = F.L[n - 1], m = mask(s, lang), out = [], re = /(?<!\w)([A-Za-z_][\w.]*)\s*\(/g, k;
     while ((k = re.exec(m))) {
       var name = k[1], open = k.index + k[0].length - 1;
-      if (KEYWORDS[name] || PRINT.test(name)) continue;
+      if (keyword(name, lang) || PRINT.test(name)) continue;
       var depth = 0, cut = [open], i = open;
       for (; i < m.length; i++) {
         var ch = m[i];
@@ -820,13 +831,13 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
      Python create the misspelled variable silently, so there is no error to name it) */
   function lonePatterns(ctx) {
     var cnt = {}, where = {}, out = [];
-    ctx.prog.forEach(function (F) { F.L.forEach(function (t, i) { idsIn(mask(t, ctx.lang)).forEach(function (x) { cnt[x] = (cnt[x] || 0) + 1; where[x] = { F: F, i: i }; }); }); });
+    ctx.prog.forEach(function (F) { F.L.forEach(function (t, i) { idsIn(mask(t, ctx.lang), ctx.lang).forEach(function (x) { cnt[x] = (cnt[x] || 0) + 1; where[x] = { F: F, i: i }; }); }); });
     var many = Object.keys(cnt).filter(function (x) { return cnt[x] >= 2 && x.length >= 3; });
     Object.keys(cnt).forEach(function (x) {
       if (cnt[x] !== 1 || x.length < 4) return;
       var near = many.filter(function (y) { return Math.abs(y.length - x.length) <= 1 && dist(x, y) === 1; });
       if (near.length !== 1) return;
-      var w = where[x], t = w.F.L[w.i], re = new RegExp("(^|[^\\w$])" + esc(x) + "(?![\\w$])");
+      var w = where[x], t = w.F.L[w.i], re = new RegExp("(^|[^\\w" + (ctx.lang === "bash" ? "" : "$") + "])" + esc(x) + "(?![\\w$])");
       var c = replaceLine("undefined-name", "`" + x + "` (used once) renamed to `" + near[0] + "`", w.F, w.i + 1, t.replace(re, "$1" + near[0]));
       if (c) out.push(c);
     });

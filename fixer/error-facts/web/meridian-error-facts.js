@@ -54,7 +54,7 @@
     }
     if (/(^|\/)\.\.(\/|$)/.test(f)) return false;
     for (var j = 0; j < SYSTEM_PATHS.length; j++) {
-      if (f.indexOf(SYSTEM_PATHS[j]) === 0 || f.indexOf(SYSTEM_PATHS[j]) >= 0) return false;
+      if (f.indexOf(SYSTEM_PATHS[j]) === 0) return false;   /* a project may well have an etc/ or a vendor/ of its own */
     }
     if (typeof projectRoot === "string" && projectRoot.trim()) {
       var nr = normSlashes(projectRoot.trim()).replace(/\/+$/, "");

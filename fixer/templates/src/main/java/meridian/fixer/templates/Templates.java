@@ -87,7 +87,7 @@ public final class Templates {
             pick0.addAll(Program.nearest(bad, pool, 3));
             List<String> pick = new ArrayList<>(); for (String x : pick0) if (!pick.contains(x)) pick.add(x);
             pick = pick.subList(0, Math.min(4, pick.size()));
-            Pattern re = Js.re("(^|[^\\w$])" + Program.esc(bad) + "(?![\\w$])");
+            Pattern re = Js.re("(^|[^\\w" + ("bash".equals(ctx.lang) ? "" : "$") + "])" + Program.esc(bad) + "(?![\\w$])");
             for (String good : pick) for (File F : ctx.prog) {
                 List<String> L = new ArrayList<>(); List<Integer> ch = new ArrayList<>();
                 for (int i = 0; i < F.L.size(); i++) { String t = Js.replace(re, F.L.get(i), "$1" + good, true); L.add(t); if (!t.equals(F.L.get(i))) ch.add(i); }
@@ -121,6 +121,37 @@ public final class Templates {
     }
     static void add(List<Cand> out, Cand c) { if (c != null) out.add(c); }
 
+    private static final Map<String, String> JAVA_HOME = new LinkedHashMap<>();
+    static {
+        JAVA_HOME.put("java.util", "List ArrayList LinkedList Map HashMap TreeMap LinkedHashMap Set HashSet TreeSet LinkedHashSet Collection Collections Arrays Deque ArrayDeque Queue PriorityQueue Iterator Scanner Random Optional Objects Comparator StringJoiner UUID Locale");
+        JAVA_HOME.put("java.util.function", "Function BiFunction Supplier Consumer Predicate UnaryOperator BinaryOperator");
+        JAVA_HOME.put("java.util.stream", "Collectors Stream IntStream");
+        JAVA_HOME.put("java.io", "File IOException BufferedReader InputStreamReader InputStream OutputStream PrintWriter FileReader FileWriter");
+        JAVA_HOME.put("java.nio.file", "Files Path Paths");
+        JAVA_HOME.put("java.math", "BigInteger BigDecimal");
+        JAVA_HOME.put("java.time", "LocalDate LocalDateTime Instant Duration");
+        JAVA_HOME.put("java.util.concurrent", "ExecutorService Executors ConcurrentHashMap TimeUnit CompletableFuture");
+        JAVA_HOME.put("java.util.regex", "Pattern Matcher");
+    }
+    private static final Pattern JAVA_SYM = Js.re("([\\w\\/.-]+\\.java):\\d+: error: cannot find symbol[\\s\\S]{0,300}?symbol:\\s+(?:class|variable) (\\w+)"), PKG_LINE = Js.re("^\\s*package\\s");
+    static List<Cand> javaImports(Ctx ctx) {
+        List<Cand> out = new ArrayList<>(); if (!"java".equals(ctx.lang)) return out;
+        Map<String, List<String>> by = new LinkedHashMap<>(); Matcher m = JAVA_SYM.matcher(ctx.text);
+        while (m.find()) for (Map.Entry<String, String> e : JAVA_HOME.entrySet()) {
+            if ((" " + e.getValue() + " ").indexOf(" " + m.group(2) + " ") >= 0) {
+                List<String> l = by.computeIfAbsent(m.group(1), k -> new ArrayList<>());
+                String t = "import " + e.getKey() + "." + m.group(2) + ";";
+                if (!l.contains(t)) l.add(t);
+            }
+        }
+        for (Map.Entry<String, List<String>> e : by.entrySet()) {
+            File F = Program.fileOf(ctx.prog, e.getKey()); if (F == null) continue;
+            int at = 0; for (int i = 0; i < F.L.size(); i++) if (PKG_LINE.matcher(F.L.get(i)).find()) at = i + 1;
+            out.add(cand("missing-import", "added " + String.join(" ", e.getValue()), F, at + 1, 0, new ArrayList<>(e.getValue()), 0.5));
+        }
+        return out;
+    }
+
     private static final Pattern DIR = Js.re("^.*\\/"), EXT = Js.re("\\.\\w+$"), SEP = Js.re("(::|\\/)"), IMPORT_LINE = Js.re("\\b(import|include|require|require_relative|source|use|from|mod|load)\\b|^\\s*\\.");
     static List<Cand> importPatterns(Ctx ctx) {
         String bad = ErrorFacts.missingModule(ctx.text); if (bad == null) return new ArrayList<>();
@@ -150,8 +181,19 @@ public final class Templates {
         THEN_HEAD = Js.re("^\\s*then\\b"), SH_LOOP = Js.re("^\\s*(for|while|until)\\s"), DO = Js.re("\\bdo\\b"), DO_HEAD = Js.re("^\\s*do\\b"), ONE_LINER = Js.re("^\\s*(?:\\S.*;\\s*)?(if|elif|for|while|until)\\s[^;]*;"),
         IF_ELIF = Js.re("if|elif"), LUA_IF = Js.re("^\\s*(if|elseif)\\b"), LUA_LOOP = Js.re("^\\s*(for|while)\\b"), TERM = Js.re("(\\s*(?:[;{:]|\\)\\s*\\{|\\bthen|\\bdo)?\\s*)$"),
         SEMI_END = Js.re("[\\w)\\]\"'`]$"), COMMENT_LINE = Js.re("^\\s*(#|\\/\\/|\\*|\\/\\*)"), BLOCK_HEAD = Js.re("^\\s*(if|for|while|else|switch|do|fn|func|function|class|struct|enum|impl|pub)\\b.*[^;]$"), OPEN_END = Js.re("[{(,]$");
+    private static final Pattern JAVAC_EXPECTED = Js.re("([\\w\\/.-]+\\.java):(\\d+): error: '([;)\\]}{(])' expected");
     static List<Cand> syntaxPatterns(Ctx ctx) {
         List<Cand> out = new ArrayList<>(); String lang = ctx.lang, fam = Program.FAM.get(lang); ErrorFacts.Loc near = ctx.first;
+        if ("java".equals(lang)) {
+            Matcher je = JAVAC_EXPECTED.matcher(ctx.text);
+            if (je.find()) {
+                File JF = Program.fileOf(ctx.prog, je.group(1)); int jln = Integer.parseInt(je.group(2));
+                if (JF != null && jln - 1 >= 0 && jln - 1 < JF.L.size()) {
+                    String jt = Js.replace(TRAIL, JF.L.get(jln - 1), "", false);
+                    push(out, cand("syntax", "added '" + je.group(3) + "' at the end of line " + jln, JF, jln, 1, Arrays.asList(jt + je.group(3)), 0), -1);
+                }
+            }
+        }
         Matcher ex = EXPECTED_AT.matcher(ctx.text); boolean exf = ex.find();
         if (!exf) { ex = EXPECTED_TS.matcher(ctx.text); exf = ex.find(); }
         File EF = exf ? Program.fileOf(ctx.prog, ex.group(1)) : null;
@@ -422,9 +464,19 @@ public final class Templates {
     }
 
     private static final Pattern PLUS_ONE = Js.re(" ([+-]) 1(?![\\w.])"), INDEX_ID = Js.re("\\[([A-Za-z_]\\w*)\\]"), LITERAL = Js.re("(^|[^\\w.$#])(\\d+)(?![\\w.])");
+    private static final Pattern END_LEN = Js.re("\\[(len\\([\\w.]+\\)|[\\w.]+\\.(?:length|size\\(\\)|len\\(\\)|length\\(\\)))\\]"),
+        PY_RANGE = Js.re("\\brange\\((?:[^(),]+,\\s*)?([A-Za-z_][\\w.]*|len\\([\\w.]+\\))\\)");
     static List<Cand> offByOnePatterns(File F, int n, String lang) {
         String s = F.L.get(n - 1), m = Program.mask(s, lang); List<Cand> out = new ArrayList<>(); Matcher k;
         k = PLUS_ONE.matcher(m); while (k.find()) add(out, replaceLine("off-by-one", "`" + k.group(1) + " 1` removed", F, n, slice(s, 0, k.start()) + slice(s, k.start() + 4), 0));
+        k = END_LEN.matcher(m);
+        while (k.find()) add(out, replaceLine("off-by-one", "the last one is at `" + k.group(1) + " - 1`", F, n, slice(s, 0, k.start() + 1) + substr(s, k.start() + 1, k.group(1).length()) + " - 1" + slice(s, k.start() + 1 + k.group(1).length()), 0.6));
+        if ("python".equals(lang)) {
+            k = PY_RANGE.matcher(m);
+            while (k.find()) { int re = k.end() - 1;
+                add(out, replaceLine("off-by-one", "range includes `" + k.group(1) + "`", F, n, slice(s, 0, re) + " + 1" + slice(s, re), 0.9));
+                add(out, replaceLine("off-by-one", "range stops one sooner", F, n, slice(s, 0, re) + " - 1" + slice(s, re), 1.2)); }
+        }
         k = INDEX_ID.matcher(m);
         while (k.find()) { String id = k.group(1); int at = k.start() + 1;
             add(out, replaceLine("off-by-one", "index `" + id + "` + 1", F, n, slice(s, 0, at) + id + " + 1" + slice(s, at + id.length()), 1.1));
@@ -460,7 +512,7 @@ public final class Templates {
         return out;
     }
 
-    private static final Pattern CALL_NAME = Js.re("([A-Za-z_][\\w.]*)\\s*\\("), LEAD = Js.re("^\\s*");
+    private static final Pattern CALL_NAME = Js.re("(?<!\\w)([A-Za-z_][\\w.]*)\\s*\\("), LEAD = Js.re("^\\s*");
     static List<Cand> argsPatterns(File F, int n, String lang, Fn scope) {
         String s = F.L.get(n - 1), m = Program.mask(s, lang); List<Cand> out = new ArrayList<>(); Matcher k = CALL_NAME.matcher(m);
         while (k.find()) {
@@ -489,6 +541,39 @@ public final class Templates {
     }
     static String lead(String x) { Matcher m = LEAD.matcher(x); m.find(); return m.group(); }
 
+    private static final Pattern TWIN_TEXT = Js.re("'(?:str|bytes)' object has no attribute 'read'"),
+        TWIN_FILE = Js.re("must be str, bytes or bytearray, not \\w*(?:IO|Reader)\\w*"),
+        TWIN_KEY = Js.re("\\bKeyError\\b"),
+        TWIN_LOAD = Js.re("\\b(json|pickle|marshal|tomllib|toml)\\.load\\("),
+        TWIN_LOADS = Js.re("\\b(json|pickle|marshal|tomllib|toml)\\.loads\\("),
+        TWIN_STMT_SR = Js.re("^\\s*[\\w.]+\\.(?:sort|reverse)\\(.*\\)\\s*$"),
+        TWIN_SORT = Js.re("([A-Za-z_][\\w.]*)\\.sort\\("),
+        TWIN_CLOSE_P = Js.re("^\\s*\\)"),
+        TWIN_REV = Js.re("([A-Za-z_][\\w.]*)\\.reverse\\(\\)"),
+        TWIN_JS_SORT = Js.re("\\.sort\\(\\)"),
+        TWIN_DICT_KEY = Js.re("([A-Za-z_][\\w.]*)\\[((?:\"[^\"]*\"|'[^']*'|[A-Za-z_]\\w*))\\](?!\\s*(?:[-+*\\/%|&^]|\\/\\/|\\*\\*)?=(?!=))");
+    static List<Cand> twinPatterns(Ctx ctx) {
+        List<Cand> out = new ArrayList<>(); String t = ctx.text;
+        boolean py = "python".equals(ctx.lang), js = "javascript".equals(ctx.lang) || "typescript".equals(ctx.lang);
+        if (!py && !js) return out;
+        boolean asText = TWIN_TEXT.matcher(t).find(), asFile = TWIN_FILE.matcher(t).find(), key = TWIN_KEY.matcher(t).find();
+        for (File F : ctx.prog) for (int i = 0; i < F.L.size(); i++) {
+            String L = F.L.get(i), m = Program.mask(L, ctx.lang); Matcher k;
+            if (py && asText) add(out, replaceLine("type", "`load` reads a file; a text goes to `loads`", F, i + 1, Js.replace(TWIN_LOAD, L, "$1.loads(", true), 0.4));
+            if (py && asFile) add(out, replaceLine("type", "`loads` reads a text; a file goes to `load`", F, i + 1, Js.replace(TWIN_LOADS, L, "$1.load(", true), 0.4));
+            if (py && !TWIN_STMT_SR.matcher(m).find()) {
+                if ((k = TWIN_SORT.matcher(m)).find()) add(out, replaceLine("return", "`" + k.group(1) + ".sort()` gives None; `sorted` gives the list", F, i + 1, slice(L, 0, k.start()) + "sorted(" + k.group(1) + (TWIN_CLOSE_P.matcher(slice(m, k.end())).find() ? "" : ", ") + slice(L, k.end()), 0.5));
+                if ((k = TWIN_REV.matcher(m)).find()) add(out, replaceLine("return", "`" + k.group(1) + ".reverse()` gives None; `reversed` gives the list", F, i + 1, slice(L, 0, k.start()) + "list(reversed(" + k.group(1) + "))" + slice(L, k.end()), 0.5));
+            }
+            if (js && TWIN_JS_SORT.matcher(m).find()) add(out, replaceLine("args", "numbers are sorted as numbers", F, i + 1, Js.replace(TWIN_JS_SORT, L, ".sort((a, b) => a - b)", false), 0.9));
+            if (py && key) {
+                k = TWIN_DICT_KEY.matcher(L);
+                while (k.find()) add(out, replaceLine("null-guard", "`" + k.group(1) + ".get(" + k.group(2) + ")` for a key that may not be there", F, i + 1, slice(L, 0, k.start()) + k.group(1) + ".get(" + k.group(2) + ")" + slice(L, k.end()), 0.9));
+            }
+        }
+        return out;
+    }
+
     private static final Pattern CONVERSION = Js.re("\\b(String|Number|parseInt|parseFloat|str|int|float|tostring|tonumber|Integer|Float)\\(([^()]*)\\)");
     static List<Cand> unwrapPatterns(File F, int n, String lang) {
         String s = F.L.get(n - 1), m = Program.mask(s, lang); List<Cand> out = new ArrayList<>(); Matcher k = CONVERSION.matcher(m);
@@ -505,7 +590,7 @@ public final class Templates {
             List<String> near = new ArrayList<>(); for (String y : many) if (Math.abs(y.length() - x.length()) <= 1 && Program.dist(x, y) == 1) near.add(y);
             if (near.size() != 1) continue;
             File WF = (File) where.get(x)[0]; int wi = (Integer) where.get(x)[1]; String t = WF.L.get(wi);
-            add(out, replaceLine("undefined-name", "`" + x + "` (used once) renamed to `" + near.get(0) + "`", WF, wi + 1, Js.replace(Js.re("(^|[^\\w$])" + Program.esc(x) + "(?![\\w$])"), t, "$1" + near.get(0), false), 0));
+            add(out, replaceLine("undefined-name", "`" + x + "` (used once) renamed to `" + near.get(0) + "`", WF, wi + 1, Js.replace(Js.re("(^|[^\\w" + ("bash".equals(ctx.lang) ? "" : "$") + "])" + Program.esc(x) + "(?![\\w$])"), t, "$1" + near.get(0), false), 0));
         }
         return new ArrayList<>(out.subList(0, Math.min(4, out.size())));
     }
@@ -663,9 +748,9 @@ public final class Templates {
         for (File F : prog) ctx.byFile.put(F.path, F);
         List<ErrorFacts.Loc> ls = ErrorFacts.locations(text, prog); ctx.first = ls.isEmpty() ? null : ls.get(0);
         List<Cand> tier0 = new ArrayList<>(replayPatterns(ctx, caseLike.get("cards") instanceof List ? (List<Object>) caseLike.get("cards") : null));
-        tier0.addAll(namePatterns(ctx)); tier0.addAll(importPatterns(ctx)); tier0.addAll(textNumberPatterns(ctx));
+        tier0.addAll(javaImports(ctx)); tier0.addAll(namePatterns(ctx)); tier0.addAll(importPatterns(ctx)); tier0.addAll(textNumberPatterns(ctx));
         if (ErrorFacts.isSyntax(text) || (error != null && BUILD.matcher(truthy(error.get("phase")) ? Js.string(error.get("phase")) : "").find())) tier0.addAll(syntaxPatterns(ctx));
-        tier0.addAll(nullPatterns(ctx)); tier0.addAll(typePatterns(ctx)); tier0.addAll(lonePatterns(ctx));
+        tier0.addAll(twinPatterns(ctx)); tier0.addAll(nullPatterns(ctx)); tier0.addAll(typePatterns(ctx)); tier0.addAll(lonePatterns(ctx));
         if (ErrorFacts.isDiff(error) || CLOSE_HINT.matcher(text).find()) tier0.addAll(closePatterns(ctx));
         List<Cand> gen = new ArrayList<>(); Set<String> doneFn = new HashSet<>(); String cls = ErrorFacts.errClass(error);
         for (Sbfl.Location h : ctx.ranked.subList(0, Math.min(160, ctx.ranked.size()))) {

@@ -207,7 +207,7 @@ public final class TemplateRepair {
     /* ------------------------------------------------------------------ skills */
     static final Map<String, String> SK_LANG = new HashMap<>(), SK_CLS = new HashMap<>(), SK_PAT = new HashMap<>();
     static {
-        String[] l = { "python", "L-11", "c", "L-12", "cpp", "L-12", "javascript", "L-13", "typescript", "L-13", "rust", "L-14", "go", "L-14", "bash", "L-05", "lua", "L-10", "ruby", "L-10" };
+        String[] l = { "python", "L-11", "c", "L-12", "cpp", "L-12", "javascript", "L-13", "typescript", "L-13", "rust", "L-14", "go", "L-14", "bash", "L-05", "lua", "L-10", "ruby", "L-10", "java", "L-25", "kotlin", "L-25" };
         for (int i = 0; i < l.length; i += 2) SK_LANG.put(l[i], l[i + 1]);
         String[] c = { "diff", "L-16", "crash", "L-17", "import", "L-07", "type", "L-22", "timeout", "L-20" };
         for (int i = 0; i < c.length; i += 2) SK_CLS.put(c[i], c[i + 1]);

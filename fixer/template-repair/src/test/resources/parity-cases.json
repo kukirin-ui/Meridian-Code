@@ -1,0 +1,1611 @@
+[
+  {
+    "id": "py-1-strings-hash",
+    "lang": "python",
+    "files": [
+      {
+        "path": "main.py",
+        "text": "def greet(name):\n    s = \"hello # not a comment\"\n    t = 'quote \" # inside'\n    return s + t + name\nprint(greet(\"a\"))"
+      }
+    ],
+    "error": {
+      "tool": "python",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "hello"
+  },
+  {
+    "id": "py-2-trailing-bs",
+    "lang": "python",
+    "files": [
+      {
+        "path": "main.py",
+        "text": "def raw_tail():\n    s = \"abc\\\n    return s\nprint(raw_tail())"
+      }
+    ],
+    "error": {
+      "tool": "python",
+      "exit": 1,
+      "text": "SyntaxError: unterminated string literal",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "py-3-comments",
+    "lang": "python",
+    "files": [
+      {
+        "path": "main.py",
+        "text": "# top comment with a < b and foo(1, 2)\ndef calc(x, y):\n    # another comment\n    return x + y # inline\nprint(calc(1, 2))"
+      }
+    ],
+    "error": {
+      "tool": "python",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "5"
+  },
+  {
+    "id": "py-4-inserted-syntax",
+    "lang": "python",
+    "files": [
+      {
+        "path": "main.py",
+        "text": "def add(a, b)\n    return a + b\nprint(add(2, 3))"
+      }
+    ],
+    "error": {
+      "tool": "python",
+      "exit": 1,
+      "text": "  File \"main.py\", line 1\n    def add(a, b)\n                ^\nSyntaxError: expected ':'",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "py-5-generics-typing",
+    "lang": "python",
+    "files": [
+      {
+        "path": "main.py",
+        "text": "from typing import List, TypeVar\nT = TypeVar('T')\ndef first(xs: List[T]) -> T:\n    return xs[len(xs)]\nprint(first([1, 2, 3]))"
+      }
+    ],
+    "error": {
+      "tool": "python",
+      "exit": 1,
+      "text": "Traceback (most recent call last):\n  File \"main.py\", line 4, in first\nIndexError: list index out of range",
+      "phase": "run"
+    }
+  },
+  {
+    "id": "py-6-range-offbyone",
+    "lang": "python",
+    "files": [
+      {
+        "path": "main.py",
+        "text": "def total(n):\n    s = 0\n    for i in range(n):\n        s += i\n    return s\nprint(total(10))"
+      }
+    ],
+    "error": {
+      "tool": "python",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "55"
+  },
+  {
+    "id": "py-7-twins",
+    "lang": "python",
+    "files": [
+      {
+        "path": "main.py",
+        "text": "import json\nRAW = '{\"port\": 8080}'\ncfg = json.load(RAW)\nscores = [3, 1, 2]\nbest = scores.sort()\nprint(cfg['port'], best)"
+      }
+    ],
+    "error": {
+      "tool": "python",
+      "exit": 1,
+      "text": "AttributeError: 'str' object has no attribute 'read'\nKeyError: 'port'",
+      "phase": "run"
+    }
+  },
+  {
+    "id": "py-8-chained-args",
+    "lang": "python",
+    "files": [
+      {
+        "path": "main.py",
+        "text": "def pair(a, b):\n    return a - b\ndef run():\n    return make(1, 2).pair(10, 3)\nprint(run())"
+      }
+    ],
+    "error": {
+      "tool": "python",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "7"
+  },
+  {
+    "id": "js-1-strings-hash",
+    "lang": "javascript",
+    "files": [
+      {
+        "path": "main.js",
+        "text": "function greet(name) {\n  const s = \"hello # // not comment\";\n  const t = `tpl # \"quote\"`;\n  return s + t + name;\n}\nconsole.log(greet(\"x\"));"
+      }
+    ],
+    "error": {
+      "tool": "javascript",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "ok"
+  },
+  {
+    "id": "js-2-trailing-bs",
+    "lang": "javascript",
+    "files": [
+      {
+        "path": "main.js",
+        "text": "function tail() {\n  const s = \"abc\\\n  return s;\n}\nconsole.log(tail());"
+      }
+    ],
+    "error": {
+      "tool": "javascript",
+      "exit": 1,
+      "text": "SyntaxError: Invalid or unexpected token",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "js-3-comments",
+    "lang": "javascript",
+    "files": [
+      {
+        "path": "main.js",
+        "text": "// comment with x + 1 and foo(a, b)\nfunction add(a, b) {\n  return a + b; // end\n}\nconsole.log(add(1, 2));"
+      }
+    ],
+    "error": {
+      "tool": "javascript",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "4"
+  },
+  {
+    "id": "js-4-inserted-closer",
+    "lang": "javascript",
+    "files": [
+      {
+        "path": "main.js",
+        "text": "function add(a, b) {\n  return a + b;\nconsole.log(add(1, 2));"
+      }
+    ],
+    "error": {
+      "tool": "javascript",
+      "exit": 1,
+      "text": "main.js:3\nSyntaxError: Unexpected end of input",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "js-5-len-offbyone",
+    "lang": "javascript",
+    "files": [
+      {
+        "path": "main.js",
+        "text": "function last(xs) {\n  return xs[xs.length];\n}\nconsole.log(last([1, 2, 3]));"
+      }
+    ],
+    "error": {
+      "tool": "javascript",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "3"
+  },
+  {
+    "id": "js-6-twin-sort",
+    "lang": "javascript",
+    "files": [
+      {
+        "path": "main.js",
+        "text": "function ordered(xs) {\n  return xs.sort().join(\" \");\n}\nconsole.log(ordered([10, 2, 1]));"
+      }
+    ],
+    "error": {
+      "tool": "javascript",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "1 2 10"
+  },
+  {
+    "id": "js-7-chained-args",
+    "lang": "javascript",
+    "files": [
+      {
+        "path": "main.js",
+        "text": "function sub(a, b) {\n  return a - b;\n}\nconsole.log(wrap(1, 2).sub(3, 10));"
+      }
+    ],
+    "error": {
+      "tool": "javascript",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "7"
+  },
+  {
+    "id": "js-8-typo-name",
+    "lang": "javascript",
+    "files": [
+      {
+        "path": "main.js",
+        "text": "const total = 6;\nconsole.log(totl);"
+      }
+    ],
+    "error": {
+      "tool": "javascript",
+      "exit": 1,
+      "text": "ReferenceError: totl is not defined\n    at main.js:2:13",
+      "phase": "run"
+    }
+  },
+  {
+    "id": "ts-1-strings-hash",
+    "lang": "typescript",
+    "files": [
+      {
+        "path": "main.ts",
+        "text": "function greet(name: string): string {\n  const s = \"hello # // quote \\\"\";\n  return s + name;\n}\nconsole.log(greet(\"a\"));"
+      }
+    ],
+    "error": {
+      "tool": "typescript",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "ok"
+  },
+  {
+    "id": "ts-2-trailing-bs",
+    "lang": "typescript",
+    "files": [
+      {
+        "path": "main.ts",
+        "text": "function tail(): string {\n  const s = \"abc\\\n  return s;\n}"
+      }
+    ],
+    "error": {
+      "tool": "typescript",
+      "exit": 1,
+      "text": "main.ts(2,13): error TS1002: Unterminated string literal.",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "ts-3-comments",
+    "lang": "typescript",
+    "files": [
+      {
+        "path": "main.ts",
+        "text": "// comment with a < b\nfunction sum(a: number, b: number): number {\n  return a + b;\n}\nconsole.log(sum(2, 3));"
+      }
+    ],
+    "error": {
+      "tool": "typescript",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "6"
+  },
+  {
+    "id": "ts-4-inserted-semi",
+    "lang": "typescript",
+    "files": [
+      {
+        "path": "main.ts",
+        "text": "function pick(a: number): number {\n  const x = a + 1\n  return x;\n}"
+      }
+    ],
+    "error": {
+      "tool": "typescript",
+      "exit": 1,
+      "text": "main.ts(2,18): error TS1005: ';' expected.",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "ts-5-generics",
+    "lang": "typescript",
+    "files": [
+      {
+        "path": "main.ts",
+        "text": "function first<T>(xs: T[]): T {\n  return xs[xs.length];\n}\nconsole.log(first<number>([1, 2, 3]));"
+      }
+    ],
+    "error": {
+      "tool": "typescript",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "3"
+  },
+  {
+    "id": "ts-6-twin-sort",
+    "lang": "typescript",
+    "files": [
+      {
+        "path": "main.ts",
+        "text": "function ordered(xs: number[]): string {\n  return xs.sort().join(\",\");\n}\nconsole.log(ordered([10, 2, 1]));"
+      }
+    ],
+    "error": {
+      "tool": "typescript",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "1,2,10"
+  },
+  {
+    "id": "ts-7-chained-args",
+    "lang": "typescript",
+    "files": [
+      {
+        "path": "main.ts",
+        "text": "function pick(a: number, b: number): number {\n  return a - b;\n}\nconsole.log(box(1, 2).pick(2, 9));"
+      }
+    ],
+    "error": {
+      "tool": "typescript",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "7"
+  },
+  {
+    "id": "ts-8-typo-name",
+    "lang": "typescript",
+    "files": [
+      {
+        "path": "main.ts",
+        "text": "const total: number = 6;\nconsole.log(totl);"
+      }
+    ],
+    "error": {
+      "tool": "typescript",
+      "exit": 1,
+      "text": "main.ts(2,13): error TS2304: Cannot find name 'totl'.",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "sh-1-dquote-hash",
+    "lang": "bash",
+    "files": [
+      {
+        "path": "main.sh",
+        "text": "msg=\"color #ff0000 and $total\"\necho \"$msg # still quoted\" # real comment"
+      }
+    ],
+    "error": {
+      "tool": "bash",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "color #ff0000"
+  },
+  {
+    "id": "sh-2-trailing-bs",
+    "lang": "bash",
+    "files": [
+      {
+        "path": "main.sh",
+        "text": "x=\"abc\\\necho \"$x\""
+      }
+    ],
+    "error": {
+      "tool": "bash",
+      "exit": 1,
+      "text": "main.sh: line 1: unexpected EOF while looking for matching '\"'",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "sh-3-comments",
+    "lang": "bash",
+    "files": [
+      {
+        "path": "main.sh",
+        "text": "# shell comment with $foo and a -lt b\ncompute() {\n  echo $(( $1 + $2 )) # inline\n}\ncompute 2 3"
+      }
+    ],
+    "error": {
+      "tool": "bash",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "6"
+  },
+  {
+    "id": "sh-4-inserted-fi",
+    "lang": "bash",
+    "files": [
+      {
+        "path": "main.sh",
+        "text": "x=1\nif [ $x -eq 1 ]; then\n  echo ok"
+      }
+    ],
+    "error": {
+      "tool": "bash",
+      "exit": 1,
+      "text": "main.sh: line 3: syntax error: unexpected end of file",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "sh-5-dollar-var-err",
+    "lang": "bash",
+    "files": [
+      {
+        "path": "main.sh",
+        "text": "set -u\ntotal=6\necho $totl"
+      }
+    ],
+    "error": {
+      "tool": "bash",
+      "exit": 1,
+      "text": "main.sh: line 3: totl: command not found",
+      "phase": "run"
+    }
+  },
+  {
+    "id": "sh-6-dollar-var-lone",
+    "lang": "bash",
+    "files": [
+      {
+        "path": "main.sh",
+        "text": "total=6\ntotal=$((total + 1))\necho \"$totl\""
+      }
+    ],
+    "error": {
+      "tool": "bash",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "7"
+  },
+  {
+    "id": "sh-7-dquote-arith",
+    "lang": "bash",
+    "files": [
+      {
+        "path": "main.sh",
+        "text": "a=10\nb=3\necho \"val #1: $((a + b))\""
+      }
+    ],
+    "error": {
+      "tool": "bash",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "val #1: 7"
+  },
+  {
+    "id": "sh-8-squote-no-esc",
+    "lang": "bash",
+    "files": [
+      {
+        "path": "main.sh",
+        "text": "echo 'keep \\ and # literal'\nval=5\necho $val"
+      }
+    ],
+    "error": {
+      "tool": "bash",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "6"
+  },
+  {
+    "id": "c-1-strings-hash",
+    "lang": "c",
+    "files": [
+      {
+        "path": "main.c",
+        "text": "#include <stdio.h>\nint main(void) {\n  const char *s = \"a # // b \\\"c\\\"\";\n  printf(\"%s\\n\", s);\n  return 0;\n}"
+      }
+    ],
+    "error": {
+      "tool": "c",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "ok"
+  },
+  {
+    "id": "c-2-trailing-bs",
+    "lang": "c",
+    "files": [
+      {
+        "path": "main.c",
+        "text": "#include <stdio.h>\nint main(void) {\n  const char *s = \"abc\\\n  return 0;\n}"
+      }
+    ],
+    "error": {
+      "tool": "c",
+      "exit": 1,
+      "text": "main.c:3:19: error: missing terminating \" character",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "c-3-comments",
+    "lang": "c",
+    "files": [
+      {
+        "path": "main.c",
+        "text": "// comment a < b\nint add(int a, int b) {\n  return a + b; // sum\n}\nint main(void) { printf(\"%d\\n\", add(1, 2)); return 0; }"
+      }
+    ],
+    "error": {
+      "tool": "c",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "4"
+  },
+  {
+    "id": "c-4-inserted-semi",
+    "lang": "c",
+    "files": [
+      {
+        "path": "main.c",
+        "text": "#include <stdio.h>\nint main(void) {\n  int x = 6\n  printf(\"%d\\n\", x);\n  return 0;\n}"
+      }
+    ],
+    "error": {
+      "tool": "c",
+      "exit": 1,
+      "text": "main.c:3:12: error: expected ';' before 'printf'",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "c-5-char-quotes",
+    "lang": "c",
+    "files": [
+      {
+        "path": "main.c",
+        "text": "#include <stdio.h>\nint main(void) {\n  char c = 'a';\n  printf(\"%c\\n\", c);\n  return 0;\n}"
+      }
+    ],
+    "error": {
+      "tool": "c",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "b"
+  },
+  {
+    "id": "c-6-typo-name",
+    "lang": "c",
+    "files": [
+      {
+        "path": "main.c",
+        "text": "#include <stdio.h>\nint main(void) {\n  int total = 6;\n  printf(\"%d\\n\", totl);\n  return 0;\n}"
+      }
+    ],
+    "error": {
+      "tool": "c",
+      "exit": 1,
+      "text": "main.c:4:18: error: use of undeclared identifier 'totl'",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "c-7-args-swap",
+    "lang": "c",
+    "files": [
+      {
+        "path": "main.c",
+        "text": "#include <stdio.h>\nint sub(int a, int b) { return a - b; }\nint main(void) {\n  printf(\"%d\\n\", sub(3, 10));\n  return 0;\n}"
+      }
+    ],
+    "error": {
+      "tool": "c",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "7"
+  },
+  {
+    "id": "c-8-offbyone",
+    "lang": "c",
+    "files": [
+      {
+        "path": "main.c",
+        "text": "#include <stdio.h>\nint main(void) {\n  int xs[3] = {1, 2, 3};\n  int i = 0;\n  printf(\"%d\\n\", xs[i]);\n  return 0;\n}"
+      }
+    ],
+    "error": {
+      "tool": "c",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "2"
+  },
+  {
+    "id": "cpp-1-strings-hash",
+    "lang": "cpp",
+    "files": [
+      {
+        "path": "main.cpp",
+        "text": "#include <iostream>\nint main() {\n  const char *s = \"# // \\\"q\\\"\";\n  std::cout << s << std::endl;\n}"
+      }
+    ],
+    "error": {
+      "tool": "cpp",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "ok"
+  },
+  {
+    "id": "cpp-2-trailing-bs",
+    "lang": "cpp",
+    "files": [
+      {
+        "path": "main.cpp",
+        "text": "#include <iostream>\nint main() {\n  const char *s = \"abc\\\n  return 0;\n}"
+      }
+    ],
+    "error": {
+      "tool": "cpp",
+      "exit": 1,
+      "text": "main.cpp:3:19: error: missing terminating \" character",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "cpp-3-comments",
+    "lang": "cpp",
+    "files": [
+      {
+        "path": "main.cpp",
+        "text": "// comment with v[v.size()]\nint add(int a, int b) {\n  return a + b;\n}\nint main() { return add(1, 2); }"
+      }
+    ],
+    "error": {
+      "tool": "cpp",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "4"
+  },
+  {
+    "id": "cpp-4-inserted-semi",
+    "lang": "cpp",
+    "files": [
+      {
+        "path": "main.cpp",
+        "text": "#include <iostream>\nint main() {\n  int n = 6\n  std::cout << n << std::endl;\n}"
+      }
+    ],
+    "error": {
+      "tool": "cpp",
+      "exit": 1,
+      "text": "main.cpp:3:12: error: expected ';' before 'std'",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "cpp-5-generics-template",
+    "lang": "cpp",
+    "files": [
+      {
+        "path": "main.cpp",
+        "text": "#include <vector>\n#include <iostream>\ntemplate<typename T>\nT last(const std::vector<T>& v) {\n  return v[v.size()];\n}\nint main() { std::vector<int> v = {1,2,3}; std::cout << last(v); }"
+      }
+    ],
+    "error": {
+      "tool": "cpp",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "3"
+  },
+  {
+    "id": "cpp-6-typo-name",
+    "lang": "cpp",
+    "files": [
+      {
+        "path": "main.cpp",
+        "text": "#include <iostream>\nint main() {\n  int total = 6;\n  std::cout << totl << std::endl;\n}"
+      }
+    ],
+    "error": {
+      "tool": "cpp",
+      "exit": 1,
+      "text": "main.cpp:4:16: error: 'totl' was not declared in this scope",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "cpp-7-chained-args",
+    "lang": "cpp",
+    "files": [
+      {
+        "path": "main.cpp",
+        "text": "#include <iostream>\nint main() {\n  int r = make(1, 2).sub(3, 10);\n  std::cout << r << std::endl;\n}"
+      }
+    ],
+    "error": {
+      "tool": "cpp",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "7"
+  },
+  {
+    "id": "cpp-8-char-quote",
+    "lang": "cpp",
+    "files": [
+      {
+        "path": "main.cpp",
+        "text": "#include <iostream>\nint main() {\n  char c = 'x';\n  std::cout << c << std::endl;\n}"
+      }
+    ],
+    "error": {
+      "tool": "cpp",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "y"
+  },
+  {
+    "id": "go-1-strings-hash",
+    "lang": "go",
+    "files": [
+      {
+        "path": "main.go",
+        "text": "package main\nimport \"fmt\"\nfunc main() {\n  s := \"# // \\\"q\\\"\"\n  r := `raw # //`\n  fmt.Println(s, r)\n}"
+      }
+    ],
+    "error": {
+      "tool": "go",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "ok"
+  },
+  {
+    "id": "go-2-trailing-bs",
+    "lang": "go",
+    "files": [
+      {
+        "path": "main.go",
+        "text": "package main\nfunc main() {\n  s := \"abc\\\n}"
+      }
+    ],
+    "error": {
+      "tool": "go",
+      "exit": 1,
+      "text": "main.go:3:8: string literal not terminated",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "go-3-comments",
+    "lang": "go",
+    "files": [
+      {
+        "path": "main.go",
+        "text": "package main\n// comment with a + b\nfunc add(a int, b int) int {\n  return a + b\n}"
+      }
+    ],
+    "error": {
+      "tool": "go",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "5"
+  },
+  {
+    "id": "go-4-inserted-brace",
+    "lang": "go",
+    "files": [
+      {
+        "path": "main.go",
+        "text": "package main\nimport \"fmt\"\nfunc main() {\n  fmt.Println(1)"
+      }
+    ],
+    "error": {
+      "tool": "go",
+      "exit": 1,
+      "text": "main.go:4:17: syntax error: unexpected EOF, expected '}'",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "go-5-generics",
+    "lang": "go",
+    "files": [
+      {
+        "path": "main.go",
+        "text": "package main\nimport \"fmt\"\nfunc pick[T any](xs []T) T {\n  return xs[0]\n}\nfunc main() { fmt.Println(pick([]int{1, 2})) }"
+      }
+    ],
+    "error": {
+      "tool": "go",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "2"
+  },
+  {
+    "id": "go-6-typo-name",
+    "lang": "go",
+    "files": [
+      {
+        "path": "main.go",
+        "text": "package main\nimport \"fmt\"\nfunc main() {\n  total := 6\n  fmt.Println(totl)\n}"
+      }
+    ],
+    "error": {
+      "tool": "go",
+      "exit": 1,
+      "text": "main.go:5:15: undefined: totl",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "go-7-chained-args",
+    "lang": "go",
+    "files": [
+      {
+        "path": "main.go",
+        "text": "package main\nimport \"fmt\"\nfunc sub(a, b int) int { return a - b }\nfunc main() { fmt.Println(mk(1, 2).sub(3, 10)) }"
+      }
+    ],
+    "error": {
+      "tool": "go",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "7"
+  },
+  {
+    "id": "go-8-rune-quote",
+    "lang": "go",
+    "files": [
+      {
+        "path": "main.go",
+        "text": "package main\nimport \"fmt\"\nfunc main() {\n  ch := 'a'\n  fmt.Println(ch)\n}"
+      }
+    ],
+    "error": {
+      "tool": "go",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "98"
+  },
+  {
+    "id": "rs-1-strings-hash",
+    "lang": "rust",
+    "files": [
+      {
+        "path": "main.rs",
+        "text": "fn main() {\n    let s = \"# // \\\"q\\\"\";\n    println!(\"{}\", s);\n}"
+      }
+    ],
+    "error": {
+      "tool": "rust",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "ok"
+  },
+  {
+    "id": "rs-2-trailing-bs",
+    "lang": "rust",
+    "files": [
+      {
+        "path": "main.rs",
+        "text": "fn main() {\n    let s = \"abc\\\n}"
+      }
+    ],
+    "error": {
+      "tool": "rust",
+      "exit": 1,
+      "text": "error: unterminated double quote string\n --> main.rs:2:13",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "rs-3-comments",
+    "lang": "rust",
+    "files": [
+      {
+        "path": "main.rs",
+        "text": "// comment with v[v.len()]\nfn add(a: i32, b: i32) -> i32 {\n    a + b\n}\nfn main() { println!(\"{}\", add(1, 2)); }"
+      }
+    ],
+    "error": {
+      "tool": "rust",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "4"
+  },
+  {
+    "id": "rs-4-inserted-semi",
+    "lang": "rust",
+    "files": [
+      {
+        "path": "main.rs",
+        "text": "fn main() {\n    let x = 6\n    println!(\"{}\", x);\n}"
+      }
+    ],
+    "error": {
+      "tool": "rust",
+      "exit": 1,
+      "text": "main.rs:2:14: error: expected ';'",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "rs-5-generics-len",
+    "lang": "rust",
+    "files": [
+      {
+        "path": "main.rs",
+        "text": "pub fn last<T: Copy>(v: &[T]) -> T {\n    v[v.len()]\n}\nfn main() { println!(\"{}\", last(&[1, 2, 3])); }"
+      }
+    ],
+    "error": {
+      "tool": "rust",
+      "exit": 1,
+      "text": "thread 'main' panicked at main.rs:2:5: index out of bounds",
+      "phase": "run"
+    }
+  },
+  {
+    "id": "rs-6-lifetimes",
+    "lang": "rust",
+    "files": [
+      {
+        "path": "main.rs",
+        "text": "fn first<'a>(s: &'a str, fallback: &'a str) -> &'a str {\n    let ch = 'z';\n    if s.is_empty() { fallback } else { s }\n}\nfn main() { println!(\"{}\", first(\"hi\", \"lo\")); }"
+      }
+    ],
+    "error": {
+      "tool": "rust",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "lo"
+  },
+  {
+    "id": "rs-7-chained-num-args",
+    "lang": "rust",
+    "files": [
+      {
+        "path": "main.rs",
+        "text": "fn main() {\n    let x = 10.clamp(5, 1);\n    let y = 0i32.clamp(5, 1);\n    println!(\"{} {}\", x, y);\n}"
+      }
+    ],
+    "error": {
+      "tool": "rust",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "5 1"
+  },
+  {
+    "id": "rs-8-typo-name",
+    "lang": "rust",
+    "files": [
+      {
+        "path": "main.rs",
+        "text": "fn main() {\n    let total = 6;\n    println!(\"{}\", totl);\n}"
+      }
+    ],
+    "error": {
+      "tool": "rust",
+      "exit": 1,
+      "text": "error[E0425]: cannot find value `totl` in this scope\n --> main.rs:3:20",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "lua-1-strings-hash",
+    "lang": "lua",
+    "files": [
+      {
+        "path": "main.lua",
+        "text": "local s = \"hello # -- not comment\"\nlocal t = 'quote \" -- inside'\nprint(s .. t)"
+      }
+    ],
+    "error": {
+      "tool": "lua",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "ok"
+  },
+  {
+    "id": "lua-2-trailing-bs",
+    "lang": "lua",
+    "files": [
+      {
+        "path": "main.lua",
+        "text": "local s = \"abc\\\nprint(s)"
+      }
+    ],
+    "error": {
+      "tool": "lua",
+      "exit": 1,
+      "text": "lua: main.lua:1: unfinished string near '<eof>'",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "lua-3-comments",
+    "lang": "lua",
+    "files": [
+      {
+        "path": "main.lua",
+        "text": "-- comment with a + b\nlocal function add(a, b)\n  return a + b -- inline\nend\nprint(add(1, 2))"
+      }
+    ],
+    "error": {
+      "tool": "lua",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "4"
+  },
+  {
+    "id": "lua-4-inserted-end",
+    "lang": "lua",
+    "files": [
+      {
+        "path": "main.lua",
+        "text": "local function add(a, b)\n  return a + b\nprint(add(1, 2))"
+      }
+    ],
+    "error": {
+      "tool": "lua",
+      "exit": 1,
+      "text": "lua: main.lua:3: 'end' expected (to close 'function' at line 1) near '<eof>'",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "lua-5-method-fn",
+    "lang": "lua",
+    "files": [
+      {
+        "path": "main.lua",
+        "text": "local M = {}\nfunction M:sub(a, b)\n  return a - b\nend\nprint(M:sub(3, 10))"
+      }
+    ],
+    "error": {
+      "tool": "lua",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "7"
+  },
+  {
+    "id": "lua-6-typo-name",
+    "lang": "lua",
+    "files": [
+      {
+        "path": "main.lua",
+        "text": "local total = 6\nprint(totl + 0)"
+      }
+    ],
+    "error": {
+      "tool": "lua",
+      "exit": 1,
+      "text": "lua: main.lua:2: attempt to perform arithmetic on a nil value (global 'totl')",
+      "phase": "run"
+    }
+  },
+  {
+    "id": "lua-7-chained-args",
+    "lang": "lua",
+    "files": [
+      {
+        "path": "main.lua",
+        "text": "local function run()\n  return mk(1, 2).pick(3, 10)\nend\nprint(run())"
+      }
+    ],
+    "error": {
+      "tool": "lua",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "7"
+  },
+  {
+    "id": "lua-8-offbyone",
+    "lang": "lua",
+    "files": [
+      {
+        "path": "main.lua",
+        "text": "local xs = {10, 20, 30}\nlocal i = 1\nprint(xs[i])"
+      }
+    ],
+    "error": {
+      "tool": "lua",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "20"
+  },
+  {
+    "id": "rb-1-strings-hash",
+    "lang": "ruby",
+    "files": [
+      {
+        "path": "main.rb",
+        "text": "def greet(name)\n  s = \"hello # not comment\"\n  t = 'quote \" # inside'\n  s + t + name\nend\nputs greet(\"x\")"
+      }
+    ],
+    "error": {
+      "tool": "ruby",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "ok"
+  },
+  {
+    "id": "rb-2-trailing-bs",
+    "lang": "ruby",
+    "files": [
+      {
+        "path": "main.rb",
+        "text": "s = \"abc\\\nputs s"
+      }
+    ],
+    "error": {
+      "tool": "ruby",
+      "exit": 1,
+      "text": "main.rb:1: unterminated string meets end of file",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "rb-3-comments",
+    "lang": "ruby",
+    "files": [
+      {
+        "path": "main.rb",
+        "text": "# ruby comment a < b\ndef add(a, b)\n  a + b # inline\nend\nputs add(1, 2)"
+      }
+    ],
+    "error": {
+      "tool": "ruby",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "4"
+  },
+  {
+    "id": "rb-4-inserted-end",
+    "lang": "ruby",
+    "files": [
+      {
+        "path": "main.rb",
+        "text": "def add(a, b)\n  a + b\nputs add(1, 2)"
+      }
+    ],
+    "error": {
+      "tool": "ruby",
+      "exit": 1,
+      "text": "main.rb:3: syntax error, unexpected end-of-input, expecting `end'",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "rb-5-self-fn",
+    "lang": "ruby",
+    "files": [
+      {
+        "path": "main.rb",
+        "text": "def self.pick(a, b)\n  a - b\nend\nputs self.pick(3, 10)"
+      }
+    ],
+    "error": {
+      "tool": "ruby",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "7"
+  },
+  {
+    "id": "rb-6-typo-name",
+    "lang": "ruby",
+    "files": [
+      {
+        "path": "main.rb",
+        "text": "total = 6\nputs totl"
+      }
+    ],
+    "error": {
+      "tool": "ruby",
+      "exit": 1,
+      "text": "main.rb:2:in `<main>': undefined local variable or method `totl' for main:Object (NameError)",
+      "phase": "run"
+    }
+  },
+  {
+    "id": "rb-7-chained-num-args",
+    "lang": "ruby",
+    "files": [
+      {
+        "path": "main.rb",
+        "text": "puts 10.clamp(5, 1)"
+      }
+    ],
+    "error": {
+      "tool": "ruby",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "5"
+  },
+  {
+    "id": "rb-8-offbyone",
+    "lang": "ruby",
+    "files": [
+      {
+        "path": "main.rb",
+        "text": "xs = [1, 2, 3]\nputs xs[xs.length]"
+      }
+    ],
+    "error": {
+      "tool": "ruby",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "3"
+  },
+  {
+    "id": "java-1-strings-hash",
+    "lang": "java",
+    "files": [
+      {
+        "path": "Main.java",
+        "text": "public class Main {\n  public static void main(String[] a) {\n    String s = \"# // \\\"q\\\"\";\n    System.out.println(s);\n  }\n}"
+      }
+    ],
+    "error": {
+      "tool": "java",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "ok"
+  },
+  {
+    "id": "java-2-trailing-bs",
+    "lang": "java",
+    "files": [
+      {
+        "path": "Main.java",
+        "text": "public class Main {\n  public static void main(String[] a) {\n    String s = \"abc\\\n  }\n}"
+      }
+    ],
+    "error": {
+      "tool": "java",
+      "exit": 1,
+      "text": "Main.java:3: error: unclosed string literal",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "java-3-comments",
+    "lang": "java",
+    "files": [
+      {
+        "path": "Main.java",
+        "text": "public class Main {\n  // comment with private final boolean\n  public static int add(int a, int b) {\n    return a + b;\n  }\n}"
+      }
+    ],
+    "error": {
+      "tool": "java",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "4"
+  },
+  {
+    "id": "java-4-javac-semi",
+    "lang": "java",
+    "files": [
+      {
+        "path": "Main.java",
+        "text": "public class Main {\n  public static void main(String[] a) {\n    int n = 6\n    System.out.println(n);\n  }\n}"
+      }
+    ],
+    "error": {
+      "tool": "java",
+      "exit": 1,
+      "text": "Main.java:3: error: ';' expected\n    int n = 6\n             ^",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "java-5-java-imports",
+    "lang": "java",
+    "files": [
+      {
+        "path": "Main.java",
+        "text": "public class Main {\n  public static void main(String[] a) {\n    List<Integer> xs = new ArrayList<>();\n    xs.add(6);\n    System.out.println(xs.get(0));\n  }\n}"
+      }
+    ],
+    "error": {
+      "tool": "java",
+      "exit": 1,
+      "text": "Main.java:3: error: cannot find symbol\n  symbol:   class List\nMain.java:3: error: cannot find symbol\n  symbol:   class ArrayList",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "java-6-generics-methods-kw",
+    "lang": "java",
+    "files": [
+      {
+        "path": "Main.java",
+        "text": "public class Main {\n  private static final int helper(List<String> xs, boolean flag) {\n    return xs[xs.length];\n  }\n  public static void main(String[] a) {\n    System.out.println(helper(null, true));\n  }\n}"
+      }
+    ],
+    "error": {
+      "tool": "java",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "1"
+  },
+  {
+    "id": "java-7-chained-args",
+    "lang": "java",
+    "files": [
+      {
+        "path": "Main.java",
+        "text": "public class Main {\n  public static int sub(int a, int b) { return a - b; }\n  public static void main(String[] a) {\n    System.out.println(make(1, 2).sub(3, 10));\n  }\n}"
+      }
+    ],
+    "error": {
+      "tool": "java",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "7"
+  },
+  {
+    "id": "java-8-typo-name",
+    "lang": "java",
+    "files": [
+      {
+        "path": "Main.java",
+        "text": "public class Main {\n  public static void main(String[] a) {\n    int total = 6;\n    System.out.println(totl);\n  }\n}"
+      }
+    ],
+    "error": {
+      "tool": "java",
+      "exit": 1,
+      "text": "Main.java:4: error: cannot find symbol\n  symbol:   variable totl",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "kt-1-strings-hash",
+    "lang": "kotlin",
+    "files": [
+      {
+        "path": "Main.kt",
+        "text": "fun main() {\n  val s = \"# // \\\"q\\\"\"\n  println(s)\n}"
+      }
+    ],
+    "error": {
+      "tool": "kotlin",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "ok"
+  },
+  {
+    "id": "kt-2-trailing-bs",
+    "lang": "kotlin",
+    "files": [
+      {
+        "path": "Main.kt",
+        "text": "fun main() {\n  val s = \"abc\\\n}"
+      }
+    ],
+    "error": {
+      "tool": "kotlin",
+      "exit": 1,
+      "text": "Main.kt:2:11: error: expecting '\"'",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "kt-3-comments",
+    "lang": "kotlin",
+    "files": [
+      {
+        "path": "Main.kt",
+        "text": "// comment with override suspend fun\nfun add(a: Int, b: Int): Int {\n  return a + b\n}\nfun main() { println(add(1, 2)) }"
+      }
+    ],
+    "error": {
+      "tool": "kotlin",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "4"
+  },
+  {
+    "id": "kt-4-inserted-brace",
+    "lang": "kotlin",
+    "files": [
+      {
+        "path": "Main.kt",
+        "text": "fun add(a: Int, b: Int): Int {\n  return a + b\nfun main() { println(add(1, 2)) }"
+      }
+    ],
+    "error": {
+      "tool": "kotlin",
+      "exit": 1,
+      "text": "Main.kt:3:1: error: expecting '}'",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "kt-5-generics-receivers",
+    "lang": "kotlin",
+    "files": [
+      {
+        "path": "Main.kt",
+        "text": "public suspend fun <T> List<T>.pickFirst(a: Int, b: Int): Int {\n  return a - b\n}\noverride fun main() {\n  println(listOf(1).pickFirst(3, 10))\n}"
+      }
+    ],
+    "error": {
+      "tool": "kotlin",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "7"
+  },
+  {
+    "id": "kt-6-jvm-keywords",
+    "lang": "kotlin",
+    "files": [
+      {
+        "path": "Main.kt",
+        "text": "data class Box(val v: Int)\nprivate inline fun readBox(b: Box): Int {\n  return b.v\n}\nfun main() { println(readBox(Box(5))) }"
+      }
+    ],
+    "error": {
+      "tool": "kotlin",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "6"
+  },
+  {
+    "id": "kt-7-chained-num-args",
+    "lang": "kotlin",
+    "files": [
+      {
+        "path": "Main.kt",
+        "text": "fun main() {\n  val x = 10.coerceIn(5, 1)\n  println(x)\n}"
+      }
+    ],
+    "error": {
+      "tool": "kotlin",
+      "exit": 0,
+      "text": "wrong output",
+      "phase": "diff"
+    },
+    "expect": "5"
+  },
+  {
+    "id": "kt-8-typo-name",
+    "lang": "kotlin",
+    "files": [
+      {
+        "path": "Main.kt",
+        "text": "fun main() {\n  val total = 6\n  println(totl)\n}"
+      }
+    ],
+    "error": {
+      "tool": "kotlin",
+      "exit": 1,
+      "text": "Main.kt:3:11: error: Unresolved reference: totl",
+      "phase": "build"
+    }
+  },
+  {
+    "id": "java-9-javac-paren",
+    "lang": "java",
+    "files": [
+      {
+        "path": "Main.java",
+        "text": "public class Main {\n  public static void main(String[] a) {\n    System.out.println(1 + 2;\n  }\n}"
+      }
+    ],
+    "error": {
+      "tool": "java",
+      "exit": 1,
+      "text": "Main.java:3: error: ')' expected\n    System.out.println(1 + 2;\n                            ^",
+      "phase": "build"
+    }
+  }
+]

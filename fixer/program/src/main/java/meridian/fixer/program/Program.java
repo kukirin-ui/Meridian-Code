@@ -137,7 +137,7 @@ public final class Program {
         FN_HEAD.put("rb", Js.re("^(\\s*)def\\s+(?:self\\.)?(\\w+[?!]?)"));
         FN_HEAD.put("lua", Js.re("^(\\s*)(?:local\\s+)?function\\s+(?:[\\w.:]*[.:])?(\\w+)\\s*\\(|^(\\s*)(?:local\\s+)?(\\w+)\\s*=\\s*function\\b"));
         FN_HEAD.put("sh", Js.re("^(\\s*)(?:function\\s+)?([A-Za-z_][\\w-]*)\\s*\\(\\s*\\)\\s*\\{?\\s*$|^(\\s*)function\\s+([A-Za-z_][\\w-]*)\\s*\\{?\\s*$"));
-        FN_HEAD.put("brace", Js.re("^(\\s*)(?:export\\s+)?(?:async\\s+)?function\\s*\\*?\\s*(\\w+)\\s*\\(|^(\\s*)(?:pub(?:\\([^)]*\\))?\\s+)?(?:async\\s+)?(?:unsafe\\s+)?(?:fn|fun)\\s+(\\w+)|^(\\s*)func\\s+(?:\\([^)]*\\)\\s*)?(\\w+)\\s*[\\[(]|^()[A-Za-z_][\\w\\s\\*&:<>,]*?[\\s\\*&](\\w+)\\s*\\([^;]*\\)\\s*(?:const\\s*)?\\{?\\s*$|^(\\s+)(?:static\\s+|async\\s+)?(\\w+)\\s*\\([^;]*\\)\\s*\\{\\s*$"));
+        FN_HEAD.put("brace", Js.re("^(\\s*)(?:export\\s+)?(?:async\\s+)?function\\s*\\*?\\s*(\\w+)\\s*\\(|^(\\s*)(?:pub(?:\\([^)]*\\))?\\s+)?(?:async\\s+)?(?:unsafe\\s+)?fn\\s+(\\w+)|^(\\s*)func\\s+(?:\\([^)]*\\)\\s*)?(\\w+)\\s*[\\[(]|^()[A-Za-z_][\\w\\s\\*&:<>,]*?[\\s\\*&](\\w+)\\s*\\([^;]*\\)\\s*(?:const\\s*)?\\{?\\s*$|^(\\s+)(?:static\\s+|async\\s+)?(\\w+)\\s*\\([^;]*\\)\\s*\\{\\s*$|^(\\s*)(?:(?:public|private|protected|static|final|synchronized|abstract)\\s+)+[\\w<>\\[\\],.? ]*?\\s(\\w+)\\s*\\(|^(\\s*)(?:(?:public|private|internal|protected|override|suspend|inline|open)\\s+)*fun\\s+(?:<[^>]*>\\s*)?(?:[\\w.<>?]+\\.)?(\\w+)\\s*\\("));
     }
 
     /** the functions of a file (none for a script without any: callers use the whole file) */
