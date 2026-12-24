@@ -18,9 +18,10 @@ function world(jobImpl) {
   return { W, T: W.MeridianTrace, files, jobs };
 }
 function fake(cmd, files) {
-  const m = cmd.match(/printf '%s' '([A-Za-z0-9+/=]*)' \| base64 -d >> "([^"]+)"/);
-  if (!m) return Promise.resolve({ out: 'bad command', code: 1 });
-  files[m[2]] = (files[m[2]] || '') + Buffer.from(m[1], 'base64').toString('utf8');
+  const m = cmd.match(/printf '%s' '([A-Za-z0-9+/=]*)' \| base64 -d (>>?) "([^"]+)"/), j = cmd.match(/-eq (\d+) \] && cat "([^"]+)" >> "([^"]+)"/);
+  if (m) files[m[3]] = Buffer.concat([m[2] === '>' ? Buffer.alloc(0) : files[m[3]] || Buffer.alloc(0), Buffer.from(m[1], 'base64')]);
+  else if (j) { if ((files[j[2]] || '').length !== Number(j[1])) return Promise.resolve({ out: '', code: 1 }); files[j[3]] = (files[j[3]] || '') + files[j[2]].toString('utf8'); delete files[j[2]]; }
+  else return Promise.resolve({ out: 'bad command', code: 1 });
   return Promise.resolve({ out: 'TRACE_OK\n', code: 0 });
 }
 const P = { system: 'You fix bugs in programs.', user: 'The program fails.\nKEY = "sk-abcdefghijklmnopqrstuv"\npassword=hunter2secret', maxTokens: 512 };
@@ -76,6 +77,28 @@ const FX = (T, extra) => Object.assign({ changed: true, model: 'fixer:qwen3.5-2b
   r = await w.T.flush();
   ok(!r.ok && w.T.stats().queued === 1 && w.T.stats().lost === 0 && /Termux did not write/.test(w.T.stats().lastError), 'a failed write keeps the queue and says why');
   ok(/Last problem/.test(w.T.html()) && /Write now/.test(w.T.html()), 'the panel shows the problem and a Write now button');
+
+  // 4b. The audit of 24.12.: a half written piece, a record that comes while the queue is on its way, a secret on a cut, no filter.
+  let n = 0; w = world((cmd, files) => (++n === 2 ? Promise.resolve({ out: '', code: 1 }) : fake(cmd, files)));
+  w.T.set(true); const two = FX(w.T); two.trace.reply = 'z'.repeat(50000); w.T.record(C, two, { pass: true }, 'fixer', '');
+  r = await w.T.flush(); ok(!r.ok && !Object.keys(w.files).some(f => /\/traces-/.test(f)), 'a piece that fails leaves nothing in the day\'s file', Object.keys(w.files).join(' '));
+  r = await w.T.flush();
+  const whole = Object.keys(w.files).filter(f => /\/traces-/.test(f)).map(f => w.files[f]).join('').trim().split('\n');
+  ok(r.ok && whole.length === 1 && JSON.parse(whole[0]).reply.length === 50000, 'and the next try writes it once, whole', String(whole.length));
+  let let_go = null; w = world((cmd, files) => new Promise(res => { let_go = () => res(fake(cmd, files)); if (let_go.now) let_go(); }));
+  w.T.set(true); w.T.record(Object.assign({}, C, { id: 'first' }), FX(w.T), { pass: true }, 'fixer', '');
+  const writing = w.T.flush();
+  for (let i = 0; i < 14; i++) { const x = FX(w.T); x.trace.reply = 'q'.repeat(60000); x.trace.user = 'r'.repeat(60000); w.T.record(Object.assign({}, C, { id: 'later-' + i }), x, { pass: true }, 'fixer', ''); }
+  for (let i = 0; i < 40; i++) { if (let_go) let_go(); await new Promise(res => setTimeout(res, 2)); }
+  r = await writing;
+  const left = JSON.parse(w.W.localStorage.data['md-trace-queue']).map(l => JSON.parse(l).case);
+  ok(r.ok && w.T.stats().lost > 0 && left[left.length - 1] === 'later-13' && left.length + w.T.stats().lost + r.written === 15, 'what came while the queue was being written is not cut off by mistake', JSON.stringify({ left, lost: w.T.stats().lost, written: r.written }));
+  w = world(); w.T.set(true);
+  const key = 'sk-' + 'abcdefghij'.repeat(4), at = 'x'.repeat(590) + ' ' + key;
+  w.T.record({ id: 'token=supersecret77', family: 'password=supersecret88' }, FX(w.T, { note: at, model: key }), { pass: false, diff: 'x'.repeat(1990) + ' ' + key }, 'fixer', at.slice(400));
+  ok(!/sk-abc|supersecret/.test(w.W.localStorage.data['md-trace-queue']), 'a secret on a cut, in a name or in the reason is masked too', w.W.localStorage.data['md-trace-queue'].slice(-700));
+  vm.runInContext('MeridianPage = { need() { return null; }, provide() { } }', w.W);
+  ok(w.T.record(C, FX(w.T), { pass: true }, 'fixer', '') === false && /secret filter/.test(w.T.stats().lastError), 'without the secret filter nothing is kept, and that is said');
 
   // 5. diag-fix attaches the trace to each attempt only while traces are on.
   const D = {}, W2 = { MeridianDiag: D, MeridianBus: { read: () => null }, MeridianWork: { available: () => '' }, MeridianData: {},

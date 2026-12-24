@@ -407,6 +407,7 @@ async function main() {
   /* ---------- 15. fail closed without the sanitizer ---------- */
   {
     const { w: w3 } = makeWindow({ noSecrets: true });
+    w3.MeridianSecrets = undefined;   /* the kit's page carries it, as every app's does */
     const E3 = w3.MeridianAndroidEng;
     const c = E3.tasks.create({ title: "x", files: [goodDts] });
     ok(c.ok === false && /sanitizer/.test(c.why), "15 without meridian-secrets.js no task starts (nothing is kept unmasked)");

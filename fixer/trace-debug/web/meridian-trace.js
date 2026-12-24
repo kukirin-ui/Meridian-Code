@@ -31,26 +31,10 @@
   function set(v) { var s = ls(); try { if (s) s.setItem(KEY, v ? "on" : "off"); } catch (e) { } return on(); }
 
   /* ---------- secrets out ---------- */
-  var SECRETS = [
-    /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
-    /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/g,
-    /\bhf_[A-Za-z0-9]{20,}/g,
-    /\bgh[pousr]_[A-Za-z0-9]{20,}/g,
-    /\bgithub_pat_[A-Za-z0-9_]{20,}/g,
-    /\bAKIA[0-9A-Z]{16}\b/g,
-    /\bAIza[0-9A-Za-z_-]{30,}/g,
-    /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
-    /\bgsk_[A-Za-z0-9]{20,}/g,
-    /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g
-  ];
-  var ASSIGN = /((?:api[_-]?key|access[_-]?token|auth[_-]?token|secret|password|passwd|bearer)["']?\s*[:=]\s*["']?|Bearer\s+)([^"'\s,;]{6,})/gi;
-  /* 3.0.1.4: the family's one sanitizer (shared/web/meridian-secrets.js) when it is loaded; this list stays as the fallback */
+  /* the family's one sanitizer (core/secrets). There is no second list here: without it nothing is recorded, and that is said. */
   function mask(t) {
-    try { var S = MeridianPage.need("secrets"); if (S && typeof S.count === "function") return S.count(t); } catch (e) { }
-    var s = String(t == null ? "" : t), n = 0;
-    SECRETS.forEach(function (re) { s = s.replace(re, function () { n++; return "<SECRET>"; }); });
-    s = s.replace(ASSIGN, function (m, a, b) { if (b === "<SECRET>") return m; n++; return a + "<SECRET>"; });
-    return { text: s, masked: n };
+    var S = null; try { S = MeridianPage.need("secrets"); } catch (e) { }
+    return S && typeof S.count === "function" ? S.count(t) : null;
   }
   function cap(t) {
     var s = String(t == null ? "" : t);
@@ -95,25 +79,28 @@
   function record(c, fx, v, by, why) {
     if (!on() || !fx || !fx.trace) return false;
     c = c || {}; var t = fx.trace, st = stats(), n = 0;
-    function m(x) { var r = mask(x); n += r.masked; return cap(r.text); }
+    if (!mask("")) { st.lost++; st.lastError = "The secret filter is not loaded, so the trace was not kept."; saveStats(st); return false; }
+    /* first masked, then cut: a cut through a secret leaves a half no rule knows */
+    function m(x, max) { var r = mask(x); n += r.masked; return max ? r.text.slice(0, max) : cap(r.text); }
     var out = outcome(fx, v), rec = {
       v: 1, at: new Date().toISOString(), app: "parallel", source: "autofeed",
-      case: String(c.id || "").slice(0, 120), lang: t.lang || String(c.lang || ""), family: String(c.family || c.kind || "").slice(0, 60),
-      role: String(fx.role || by || "fixer"), line: by === "helper" ? 2 : by === "judge" ? 3 : 1,
-      model: String(fx.model || "").slice(0, 120), temperature: isFinite(t.temperature) ? t.temperature : null,
+      case: m(c.id || "", 120), lang: m(t.lang || c.lang || "", 40), family: m(c.family || c.kind || "", 60),
+      role: m(fx.role || by || "fixer", 40), line: by === "helper" ? 2 : by === "judge" ? 3 : 1,
+      model: m(fx.model || "", 120), temperature: isFinite(t.temperature) ? t.temperature : null,
       form: t.form, preset: t.preset, think: t.think, maxTokens: t.maxTokens, cards: t.cards,
       system: m(t.system), user: m(t.user), reply: m(t.reply),
-      changed: !!fx.changed, repeat: !!fx.repeat, note: m(String(fx.note || "").slice(0, 600)),
+      changed: !!fx.changed, repeat: !!fx.repeat, note: m(fx.note || "", 600),
       verdict: { outcome: out, pass: !!(v && v.pass), phase: v && v.phase || "", exit: v && v.exit != null ? Number(v.exit) : null,
-                 ms: v && v.ms != null ? Number(v.ms) : null, why: String(why || "").replace(/^\s*\(|\)\s*$/g, "").slice(0, 200),
-                 diff: m(String(v && (v.diff || v.err) || "").slice(0, 2000)) },
+                 ms: v && v.ms != null ? Number(v.ms) : null, why: m(String(why || "").replace(/^\s*\(|\)\s*$/g, ""), 200),
+                 diff: m(v && (v.diff || v.err) || "", 2000) },
       masked: n
     };
     var line = JSON.stringify(rec), q = readJ(QUEUE, []);
     st.recorded++; st.masked += n; st.byOutcome[out] = (st.byOutcome[out] || 0) + 1;
     q.push(line);
     var bytes = q.reduce(function (s, x) { return s + x.length; }, 0);
-    while (bytes > QUEUE_MAX_BYTES && q.length > 1) { bytes -= q.shift().length; st.lost++; st.lastError = "Termux did not take the traces in time; the oldest were lost."; }
+    /* the first ones may be on their way to Termux: flush() takes exactly those off the front when they are written */
+    while (bytes > QUEUE_MAX_BYTES && q.length > going + 1) { bytes -= q.splice(going, 1)[0].length; st.lost++; st.lastError = "Termux did not take the traces in time; the oldest were lost."; }
     if (!writeJ(QUEUE, q)) { st.lost++; st.lastError = "The phone's page storage is full; one trace was lost."; }
     saveStats(st);
     if (q.length >= FLUSH_AT) flush();
@@ -126,32 +113,36 @@
     if (typeof Buffer !== "undefined") return Buffer.from(s, "utf8").toString("base64");
     throw new Error("no base64 encoder");
   }
-  var busy = null;
+  function bytesOf(b) { return b.length / 4 * 3 - (/==$/.test(b) ? 2 : /=$/.test(b) ? 1 : 0); }
+  var busy = null, going = 0;   /* how many of the queue's first records are being written */
   function flush() {
     if (busy) return busy;
     var q = readJ(QUEUE, []);
     if (!q.length) return Promise.resolve({ ok: true, written: 0 });
     if (!W.MeridianEngines || !W.MeridianEngines.has("run", "script")) return Promise.resolve({ ok: false, why: "Termux is not linked; the traces wait in the queue." });
-    var take = q.slice(), data = b64(take.join("\n") + "\n"), file = "$HOME/meridian-train/traces-" + day() + ".jsonl", parts = [];
+    var take = q.slice(), data = b64(take.join("\n") + "\n"), name = "traces-" + day() + ".jsonl", dir = "$HOME/meridian-train", parts = [];
     for (var i = 0; i < data.length; i += CHUNK) parts.push(data.slice(i, i + CHUNK));
-    var k = 0;
+    /* the pieces go to a file of their own, and only the whole of it to the day's file: a piece that fails leaves nothing half there,
+       and the next try starts it anew */
+    var k = 0, part = dir + "/.part-" + name;
     function next() {
-      if (k >= parts.length) return Promise.resolve(true);
-      var cmd = "mkdir -p \"$HOME/meridian-train\" && printf '%s' '" + parts[k] + "' | base64 -d >> \"" + file + "\" && echo TRACE_OK";
+      if (k > parts.length) return Promise.resolve(true);
+      var cmd = k < parts.length ? "mkdir -p \"" + dir + "\" && printf '%s' '" + parts[k] + "' | base64 -d " + (k ? ">>" : ">") + " \"" + part + "\" && echo TRACE_OK"
+        : "[ \"$(wc -c < \"" + part + "\")\" -eq " + bytesOf(data) + " ] && cat \"" + part + "\" >> \"" + dir + "/" + name + "\" && rm -f \"" + part + "\" && echo TRACE_OK";
       return W.MeridianEngines.script(cmd, 30, { from: "fixer", quiet: true }).then(function (r) {
         if (!/TRACE_OK/.test(String(r && r.out || ""))) throw new Error("Termux did not write the traces: " + String(r && r.out || "").trim().slice(-160));
         k++; return next();
       });
     }
+    going = take.length;
     busy = next().then(function () {
       var now = readJ(QUEUE, []), st = stats();
       writeJ(QUEUE, now.slice(take.length));   /* records added while writing stay queued */
-      st.written += take.length; st.lastFile = "~/meridian-train/traces-" + day() + ".jsonl"; st.lastError = "";
-      saveStats(st); busy = null; return { ok: true, written: take.length, file: st.lastFile };
+      st.written += take.length; st.lastFile = "~/meridian-train/" + name; st.lastError = "";
+      saveStats(st); busy = null; going = 0; return { ok: true, written: take.length, file: st.lastFile };
     }, function (e) {
       var st = stats(); st.lastError = String(e && e.message || e).slice(0, 200);
-      /* a piece that was half written leaves a partial line; the dataset builder skips lines that are not JSON */
-      saveStats(st); busy = null; return { ok: false, why: st.lastError };
+      saveStats(st); busy = null; going = 0; return { ok: false, why: st.lastError };
     });
     return busy;
   }
@@ -171,5 +162,5 @@
       + '</div>';
   }
 
-  W.MeridianTrace = { on: on, set: set, capture: capture, record: record, flush: flush, stats: stats, html: html, outcome: outcome, mask: function (t) { return mask(t).text; } };
+  W.MeridianTrace = { on: on, set: set, capture: capture, record: record, flush: flush, stats: stats, html: html, outcome: outcome, mask: function (t) { var r = mask(t); return r ? r.text : ""; } };
 })(typeof window !== "undefined" ? window : globalThis);

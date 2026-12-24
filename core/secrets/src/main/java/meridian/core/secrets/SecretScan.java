@@ -21,6 +21,11 @@ public final class SecretScan {
             COMPILED[i] = Pattern.compile(SecretRules.RULES[i][1], "i".equals(SecretRules.RULES[i][2]) ? Pattern.CASE_INSENSITIVE : 0);
     }
 
+    private static final Pattern NAME = Pattern.compile(SecretRules.NAME, Pattern.CASE_INSENSITIVE);
+
+    /** does a variable's or a field's name say it holds a secret (the same words the page goes by) */
+    public static boolean secretName(String name) { return name != null && NAME.matcher(name).matches(); }
+
     private static final Pattern KEY_BLOCK = Pattern.compile(SecretRules.KEY_BEGIN + "[\\s\\S]*?(" + SecretRules.KEY_END + "|$)");
 
     /** s with every secret the family's rules know replaced by <SECRET> (the same rules the page masks with); for text that

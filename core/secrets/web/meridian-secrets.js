@@ -38,15 +38,18 @@ MeridianPage.provide("secrets", function () { return window.MeridianSecrets; });
     ["telegram", "\\b[0-9]{8,10}:AA[A-Za-z0-9_-]{33}", "", "<SECRET>"],
     ["jwt", "\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "", "<SECRET>"],
     ["url-password", "([a-z][a-z0-9+.-]*://)[^/\\s:@]+:[^/\\s@]+@", "i", "$1<SECRET>@"],
-    ["auth-header", "\\b(Bearer|Basic|Token)\\s+[A-Za-z0-9._~+/=-]{6,}", "i", "$1 <SECRET>"],
+    ["authorization", "\\b(Authorization[\"']?\\s*[:=]\\s*[\"']?(Bearer|Basic|Token|Digest)\\s+)[^\"'\\s<]{4,}", "i", "$1<SECRET>"],
+    ["auth-header", "\\b(Bearer|Basic|Token)\\s+([A-Za-z0-9._~+/=-]{5,}[0-9][A-Za-z0-9._~+/=-]*|[A-Za-z0-9._~+/=-]*[0-9][A-Za-z0-9._~+/=-]{5,}|[A-Za-z0-9._~+/=-]{20,})", "i", "$1 <SECRET>"],
     ["cookie", "\\b((Set-)?Cookie:[ \\t]*)[^\\s\"'][^\\r\\n\"']*", "i", "$1<SECRET>"],
-    ["assignment", "\\b([A-Za-z0-9_]*(api[_-]?key|token|secret|password|passwd|credential|auth))\\b([\"']?\\s*[:=]\\s*[\"']?)([^\"'\\s,;<]{6,})", "i", "$1$3<SECRET>"]
+    ["quoted", "\\b([A-Za-z0-9_]*(api[_-]?key|access[_-]?key|private[_-]?key|secret[_-]?key|encryption[_-]?key|token|secret|password|passwd|passphrase|_pwd|credential|auth))\\b([\"']?\\s*[:=]\\s*)(\"([^\"\\\\<]|\\\\.){6,}\"|'[^'<]{6,}')", "i", "$1$3\"<SECRET>\""],
+    ["assignment", "\\b([A-Za-z0-9_]*(api[_-]?key|access[_-]?key|private[_-]?key|secret[_-]?key|encryption[_-]?key|token|secret|password|passwd|passphrase|_pwd|credential|auth))\\b([\"']?\\s*[:=]\\s*[\"']?)([^\"'\\s,;<]{6,})", "i", "$1$3<SECRET>"]
   ];
   var KEY_BEGIN = "-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----", KEY_END = "-----END [A-Z ]*PRIVATE KEY( BLOCK)?-----";
+  /* a variable's or a field's name that says it holds a secret */
+  var NAME = new RegExp("^(?!(OLD)?PWD$)(?!.*TOKENI[ZS])(?!.*(^|_)(MAX|MIN|N|NUM|INPUT|OUTPUT|TOTAL|NEW|COMPLETION|PROMPT|CACHED|REASONING)_?TOKENS)(.*(SECRET|PASSW|PASSPHRASE|CREDENTIAL|TOKEN).*|.*KEYS?|(.*[_-])?(KEYS?|PASS|PWD|AUTH(ORI[ZS]ATION|_?HEADER)?|COOKIES?|CREDS?|SESSION(_?ID|_?KEY)?|PRIVATE|HMAC|JWT|WEBHOOK)([_-].*)?)$", "i");
   /*SECRETS-END*/
   var KEY_RE = new RegExp(KEY_BEGIN + "[\\s\\S]*?(" + KEY_END + "|$)", "g");
   var COMPILED = RULES.map(function (r) { return { id: r[0], re: new RegExp(r[1], "g" + r[2]), rep: r[3] }; });
-  var NAME = /(KEY|TOKEN|SECRET|PASS|AUTH|COOKIE|CRED|SESSION|PRIVATE)/i;
 
   function count(t) {
     var s = String(t == null ? "" : t), n = 0;
@@ -55,7 +58,7 @@ MeridianPage.provide("secrets", function () { return window.MeridianSecrets; });
       r.re.lastIndex = 0;
       s = s.replace(r.re, function () {
         var a = arguments, whole = a[0];
-        if (whole.indexOf(M) >= 0 && r.id === "assignment" && a[4] === M) return whole;
+        if (whole.indexOf(M) >= 0 && (r.id === "assignment" || r.id === "quoted") && a[4].indexOf(M) >= 0) return whole;
         n++;
         return r.rep.replace(/\$(\d)/g, function (_, d) { var v = a[Number(d)]; return v == null ? "" : v; });
       });

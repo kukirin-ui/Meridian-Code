@@ -194,7 +194,7 @@ MeridianPage.provide("debug", function () { return window.MeridianDebug; });
   }
   /* Names declared in JavaScript source: parameters, const/let/var, catch, class methods. */
   function jsNames(source) {
-    var lines = String(source || "").split(/\r?\n/).slice(0, 4000), seen = {}, out = [];
+    var lines = String(source || "").split(/\r?\n/).slice(0, 4000), seen = Object.create(null), out = [];
     function add(n) { n = n.trim().replace(/^\.\.\./, "").replace(/(?<!\s)\s*=.*$/, ""); if (/^[A-Za-z_$][\w$]*$/.test(n) && !seen[n]) { seen[n] = 1; out.push(n); } }
     lines.forEach(function (l) {
       var m, re;

@@ -23,7 +23,15 @@ public class SecretScanTest {
         assertFalse("never the value", all.contains(GH) || all.contains(SK));
         assertTrue(String.join(",", SecretScan.scan("-----BEGIN OPENSSH PRIVATE KEY-----\nabc")).contains("private-key x1"));
         assertTrue(String.join(",", SecretScan.scan("https://user:hunter2pass@example.org/x")).contains("url-password"));
-        assertEquals(16, SecretRules.RULES.length);
+        assertEquals(18, SecretRules.RULES.length);
+        /* what people and programs say about a token is no token */
+        for (String said : new String[] { "Access token expired or revoked", "No credentials or token expired.", "a basic understanding of tokens", "Personal Access Token lacking permissions" }) assertEquals(said, SecretScan.mask(said));
+        assertEquals("Authorization: Basic <SECRET>", SecretScan.mask("Authorization: Basic abcdef"));
+        /* a value in quotes goes whole, with its blanks and its escaped quotes; the names of a cloud's keys count too */
+        assertEquals("password: \"<SECRET>\" x", SecretScan.mask("password: \"two \\\" words\" x"));
+        assertFalse(SecretScan.mask("AWS_SECRET_ACCESS_KEY=abcd/efgh+ij").contains("efgh"));
+        for (String n : new String[] { "GROQ_API_KEY", "apiKey", "DB_PWD", "my-token", "SESSION_ID", "Authorization", "client_secret" }) assertTrue(n, SecretScan.secretName(n));
+        for (String n : new String[] { "KEYBOARD", "AUTHOR", "PWD", "OLDPWD", "max_tokens", "promptTokens", "TOKENIZERS_PARALLELISM", "bypass", "", null }) assertFalse(String.valueOf(n), SecretScan.secretName(n));
     }
 
     @Test public void maskedTextAndPlainWordsAreClean() {

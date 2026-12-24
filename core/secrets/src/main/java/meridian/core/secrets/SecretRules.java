@@ -5,6 +5,8 @@ public final class SecretRules {
     private SecretRules() { }
 
     public static final String MARK = "<SECRET>", KEY_BEGIN = "-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----", KEY_END = "-----END [A-Z ]*PRIVATE KEY( BLOCK)?-----";
+    /** a variable's or a field's name that says it holds a secret (any case) */
+    public static final String NAME = "^(?!(OLD)?PWD$)(?!.*TOKENI[ZS])(?!.*(^|_)(MAX|MIN|N|NUM|INPUT|OUTPUT|TOTAL|NEW|COMPLETION|PROMPT|CACHED|REASONING)_?TOKENS)(.*(SECRET|PASSW|PASSPHRASE|CREDENTIAL|TOKEN).*|.*KEYS?|(.*[_-])?(KEYS?|PASS|PWD|AUTH(ORI[ZS]ATION|_?HEADER)?|COOKIES?|CREDS?|SESSION(_?ID|_?KEY)?|PRIVATE|HMAC|JWT|WEBHOOK)([_-].*)?)$";
     /** id, source, flags ("i" or ""), replacement with $n groups */
     public static final String[][] RULES = {
         { "github", "\\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})", "", "<SECRET>" },
@@ -20,8 +22,10 @@ public final class SecretRules {
         { "telegram", "\\b[0-9]{8,10}:AA[A-Za-z0-9_-]{33}", "", "<SECRET>" },
         { "jwt", "\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "", "<SECRET>" },
         { "url-password", "([a-z][a-z0-9+.-]*://)[^/\\s:@]+:[^/\\s@]+@", "i", "$1<SECRET>@" },
-        { "auth-header", "\\b(Bearer|Basic|Token)\\s+[A-Za-z0-9._~+/=-]{6,}", "i", "$1 <SECRET>" },
+        { "authorization", "\\b(Authorization[\"']?\\s*[:=]\\s*[\"']?(Bearer|Basic|Token|Digest)\\s+)[^\"'\\s<]{4,}", "i", "$1<SECRET>" },
+        { "auth-header", "\\b(Bearer|Basic|Token)\\s+([A-Za-z0-9._~+/=-]{5,}[0-9][A-Za-z0-9._~+/=-]*|[A-Za-z0-9._~+/=-]*[0-9][A-Za-z0-9._~+/=-]{5,}|[A-Za-z0-9._~+/=-]{20,})", "i", "$1 <SECRET>" },
         { "cookie", "\\b((Set-)?Cookie:[ \\t]*)[^\\s\"'][^\\r\\n\"']*", "i", "$1<SECRET>" },
-        { "assignment", "\\b([A-Za-z0-9_]*(api[_-]?key|token|secret|password|passwd|credential|auth))\\b([\"']?\\s*[:=]\\s*[\"']?)([^\"'\\s,;<]{6,})", "i", "$1$3<SECRET>" }
+        { "quoted", "\\b([A-Za-z0-9_]*(api[_-]?key|access[_-]?key|private[_-]?key|secret[_-]?key|encryption[_-]?key|token|secret|password|passwd|passphrase|_pwd|credential|auth))\\b([\"']?\\s*[:=]\\s*)(\"([^\"\\\\<]|\\\\.){6,}\"|'[^'<]{6,}')", "i", "$1$3\"<SECRET>\"" },
+        { "assignment", "\\b([A-Za-z0-9_]*(api[_-]?key|access[_-]?key|private[_-]?key|secret[_-]?key|encryption[_-]?key|token|secret|password|passwd|passphrase|_pwd|credential|auth))\\b([\"']?\\s*[:=]\\s*[\"']?)([^\"'\\s,;<]{6,})", "i", "$1$3<SECRET>" }
     };
 }

@@ -134,16 +134,11 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     }
     return H.map(function (n) { return ("00000000" + n.toString(16)).slice(-8); }).join("");
   }
-  /* 3.0.1.4: the family's one sanitizer (shared/web/meridian-secrets.js) first, when the page has it; the e-mail and
-     key rules here stay (Android Lab also hides e-mail addresses) */
+  /* the family's one sanitizer (core/secrets), and Android Lab also hides e-mail addresses; without the sanitizer nothing is passed on */
   function redactString(s) {
-    var S = W && W.MeridianSecrets;
-    try { if (S && typeof S.mask === "function") s = S.mask(s); } catch (e) { }
-    return String(s == null ? "" : s)
-      .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[redacted-key]")
-      .replace(/(?<![A-Za-z0-9._%+-])\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[redacted-email]")
-      .replace(/\b(bearer\s+)[a-z0-9\-._~+/]+=*/gi, "$1[redacted]")
-      .replace(/\b(?:sk|ghp|github_pat)_[A-Za-z0-9_]+/g, "[redacted-token]");
+    var S = null; try { S = MeridianPage.need("secrets"); } catch (e) { }
+    if (!S) return "[not shown: the secret filter is not loaded]";
+    return S.mask(s).replace(/(?<![A-Za-z0-9._%+-])\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[redacted-email]");
   }
   function redact(v) {
     if (typeof v === "string") return redactString(v);

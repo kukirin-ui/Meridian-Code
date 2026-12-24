@@ -43,6 +43,7 @@ function web(name) {
    for it (MeridianPage.need("diag")). So each capability whose CAPS line says "was the global X" is handed in here as X
    read at the moment it is asked for: the test's stand-in, or the real module once it has loaded and handed itself in.
    The wiring itself (who hands what in) is checked by tools/check/jsdeps.py and every page's start-up (tools/check/pageload.js). */
+/* and the family's one secret filter, which every app's page carries (core/secrets): a part that keeps or sends text will not work without it */
 const PAGE = fs.readFileSync(path.join(ROOT, "kernel", "page", "web", "meridian-page.js"), "utf8") + `
 ;(function () {
   var W = typeof window !== "undefined" ? window : globalThis, P = W.MeridianPage;
@@ -80,7 +81,8 @@ const PAGE = fs.readFileSync(path.join(ROOT, "kernel", "page", "web", "meridian-
   W.MeridianEngines.answer("run", "tools", function () { var b = box(); return Promise.all([b.installed ? b.installed() : {}, b.tools ? b.tools() : {}]).then(function (x) { return { verdict: "read", langs: x[0] || {}, versions: x[1] || {} }; }); });
   W.MeridianEngines.answer("run", "keep", function (q) { var b = box(); return Promise.resolve(b.keep ? b.keep(q["case"], q.files, q.model) : { ok: true, path: "" }).then(function (r) { r = r || {}; return { verdict: r.ok ? "kept" : "", path: r.path || "", episode: r.episode || "", trust: r.core || "", core: r.core || "", why: r.error || "" }; }); });
 })();
-`;
+(function (MeridianPage) {
+` + fs.readFileSync(path.join(ROOT, "core", "secrets", "web", "meridian-secrets.js"), "utf8") + "\n})((typeof window !== \"undefined\" ? window : globalThis).MeridianPage);\n";
 if (!globalThis.MeridianPage) (new Function(PAGE))();
 /* Core's one read-only guard (fixer/checks ReadOnlyGuard, Java), for a test of a page that asks Core "fixer.readonly":
    K.readOnly(["ls -la", "rm x"]) -> [true, false]. Compiled once per run into a temporary folder; one java run judges the list. */

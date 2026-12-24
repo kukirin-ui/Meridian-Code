@@ -19,8 +19,8 @@ BEGIN, END = "/*SECRETS-BEGIN (tools/gen/gensecrets.py, do not edit)*/", "/*SECR
 def js_block(t):
     rows = ",\n".join("    " + json.dumps([r["id"], r["re"], r["flags"], r["rep"]]) for r in t["rules"])
     return (BEGIN + "\n  var M = %s;\n  /* id, source, JS flags (\"i\" for case-insensitive; \"g\" always added), replacement with $n groups */\n"
-            "  var RULES = [\n%s\n  ];\n  var KEY_BEGIN = %s, KEY_END = %s;\n  " + END) % (
-        json.dumps(t["mark"]), rows, json.dumps(t["key_begin"]), json.dumps(t["key_end"]))
+            "  var RULES = [\n%s\n  ];\n  var KEY_BEGIN = %s, KEY_END = %s;\n  /* a variable's or a field's name that says it holds a secret */\n  var NAME = new RegExp(%s, \"i\");\n  " + END) % (
+        json.dumps(t["mark"]), rows, json.dumps(t["key_begin"]), json.dumps(t["key_end"]), json.dumps(t["name"]))
 
 
 def jstr(s):
@@ -36,12 +36,14 @@ public final class SecretRules {
     private SecretRules() { }
 
     public static final String MARK = %s, KEY_BEGIN = %s, KEY_END = %s;
+    /** a variable's or a field's name that says it holds a secret (any case) */
+    public static final String NAME = %s;
     /** id, source, flags ("i" or ""), replacement with $n groups */
     public static final String[][] RULES = {
 %s
     };
 }
-""" % (jstr(t["mark"]), jstr(t["key_begin"]), jstr(t["key_end"]), rows)
+""" % (jstr(t["mark"]), jstr(t["key_begin"]), jstr(t["key_end"]), jstr(t["name"]), rows)
 
 
 def main():

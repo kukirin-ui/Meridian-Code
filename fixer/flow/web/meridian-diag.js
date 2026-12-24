@@ -41,19 +41,13 @@ MeridianPage.provide("diag", function () { return window.MeridianDiag; });
   function toolOk(t) { return /^[A-Za-z0-9._+-]{1,40}$/.test(t || "") && !/^(?:if|then|else|elif|fi|for|while|until|do|done|case|esac|function|select|time|coproc|in)$/.test(t); }
 
   /* ---------- redaction: a snapshot never keeps a secret ---------- */
-  var SECRET_NAME = /KEY|TOKEN|SECRET|PASS|CREDENTIAL|AUTH|COOKIE|SESSION/i;
-  var SECRET_PAT = [
-    [/\bgsk_[A-Za-z0-9]{16,}/g, "[redacted]"], [/\bsk-[A-Za-z0-9_-]{16,}/g, "[redacted]"], [/\b[sr]k_(?:live|test)_[A-Za-z0-9]{10,}/g, "[redacted]"], [/\bgh[pousr]_[A-Za-z0-9]{16,}/g, "[redacted]"],
-    [/\bgithub_pat_[A-Za-z0-9_]{16,}/g, "[redacted]"], [/\bAIza[0-9A-Za-z_-]{24,}/g, "[redacted]"], [/\bhf_[A-Za-z0-9]{16,}/g, "[redacted]"],
-    [/\bxox[baprs]-[A-Za-z0-9-]{10,}/g, "[redacted]"], [/(Bearer\s+)[A-Za-z0-9._~+\/-]{12,}=*/gi, "$1[redacted]"],
-    [/(:\/\/[^\/\s:@]+:)[^@\s\/]+(@)/g, "$1[redacted]$2"], [/((?:api[_-]?key|token|password|passwd|secret)["']?\s*[:=]\s*["']?)[^\s"'&]{6,}/gi, "$1[redacted]"],
-    [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[redacted private key]"]
-  ];
+  /* the family's one sanitizer (core/secrets) knows the shapes and the names; here only a shell's NAME=value is read, however short it is */
   function redact(t) {
+    var S = null; try { S = MeridianPage.need("secrets"); } catch (e) { }
+    if (!S) return "[not shown: the secret filter is not loaded]";
     t = String(t == null ? "" : t);
-    t = t.replace(/^((?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=)(.+)$/gm, function (a, pre, name) { return SECRET_NAME.test(name) ? pre + "[redacted]" : a; });
-    SECRET_PAT.forEach(function (p) { t = t.replace(p[0], p[1]); });
-    return t;
+    t = t.replace(/(^|[^A-Za-z0-9_])((?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=)((?:"(?:\\[\s\S]|[^"\\])*"|'[^']*'|\\[\s\S]|[^\s;&|"'\\])+)/gm, function (a, before, pre, name) { return S.secretName(name) ? before + pre + S.MARK : a; });
+    return S.mask(t);
   }
 
   /* ---------- reading the error: the earliest relevant failure, and what cascaded from it ---------- */

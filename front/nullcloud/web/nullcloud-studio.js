@@ -264,17 +264,12 @@
 
   /* ---------------------------------------------------------------- what never leaves for Core: secrets and personal contacts
      Public pages still carry them by accident (a pasted key, a contact block). Replaced with a marker, never sent. */
-  var SECRET = [
-    [/\b(sk|pk|rk)[-_](live|test|proj)?[-_]?[A-Za-z0-9]{16,}\b/g, "[key removed]"],
-    [/\bAKIA[0-9A-Z]{16}\b/g, "[key removed]"],
-    [/\bgh[pousr]_[A-Za-z0-9]{30,}\b/g, "[token removed]"],
-    [/\bxox[abpr]-[A-Za-z0-9-]{10,}\b/g, "[token removed]"],
-    [/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "[token removed]"],
-    [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[private key removed]"],
+  var CONTACT = [
     [/(?<![A-Za-z0-9._%+-])\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[email removed]"],
     [/(?:\+|00)\d{1,3}[\s.-]?\(?\d{1,4}\)?(?:[\s.-]?\d{2,4}){2,4}/g, "[phone removed]"]
   ];
-  function scrub(t) { var s = String(t || ""); SECRET.forEach(function (r) { s = s.replace(r[0], r[1]); }); return s; }
+  /* the shapes of a secret are the family's one list (core/secrets); without it no text goes on */
+  function scrub(t) { var S = null; try { S = MeridianPage.need("secrets"); } catch (e) { } if (!S) return ""; var s = S.mask(String(t || "")); CONTACT.forEach(function (r) { s = s.replace(r[0], r[1]); }); return s; }
 
   /* ---------------------------------------------------------------- storing: Core's Mind, or the research list alone */
   function keep(page, url, topic, factSeen) {

@@ -4,6 +4,18 @@ import static org.junit.Assert.*;
 import org.junit.Test;
 
 public class EvidenceTest {
+    /** the audit of 24.12.: what got past the old list of its own, and what it hid for nothing */
+    @Test public void theFamilysListIsAsked() {
+        String[] in = { "AKIAIOSFODNN7EXAMPLE", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abcdefghijklmnop", "Authorization: Basic dXNlcjpwYXNzd29yZA==",
+            "-----BEGIN PGP PRIVATE KEY BLOCK-----\nxyz\n-----END PGP PRIVATE KEY BLOCK-----", "PASS=\"abc\\\"defghi\"", "DB_PWD=abc", "PASS='a b c'", "AWS_SECRET_ACCESS_KEY=abc/def+ghi",
+            "aws_secret_access_key: abcdefghij", "password: \"two words here\"", "PASS=ab\\ cd" };
+        String[] gone = { "AKIAIOSFODNN7EXAMPLE", "abcdefghijklmnop", "dXNlcjpwYXNzd29yZA", "xyz", "defghi", "=abc", "b c", "def+ghi", "abcdefghij", "words here", "cd" };
+        for (int i = 0; i < in.length; i++) assertFalse(in[i] + " -> " + Redactor.redact(in[i]), Redactor.redact(in[i]).contains(gone[i]));
+        for (String kept : new String[] { "KEYBOARD=hr", "AUTHOR=alen", "BYPASS=1", "COMPASS=north", "PWD=/home/x", "OLDPWD=/tmp", "TOKENIZERS_PARALLELISM=false", "MAX_TOKENS=512", "n_tokens=4096" })
+            assertEquals(kept, Redactor.redact(kept));
+        assertEquals("", Redactor.redact("API_KEY", ""));
+    }
+
     @Test public void secretsNeverStay() {
         String t = Redactor.redact("export GROQ_API_KEY=gsk_abcdefghijklmnop1234\nPATH=/usr/bin\ncurl -H 'Authorization: Bearer abcdefghijklmnopqrstuvwxyz'\nhttps://user:hunter2pass@host/x\ntoken: \"supersecret99\"");
         assertFalse(t.contains("gsk_abcdefghijklmnop1234"));
@@ -14,7 +26,7 @@ public class EvidenceTest {
         String inline = Redactor.redact("env MY_SESSION_ID=session-value-123 command");
         assertFalse(inline.contains("session-value-123"));
         assertTrue(inline.contains("command"));
-        assertEquals("[redacted]", Redactor.redact("SESSION_ID", "session-value-123"));
+        assertEquals("<SECRET>", Redactor.redact("SESSION_ID", "session-value-123"));
         Snapshot snapshot = Snapshot.builder("PH-SECRET", "t")
             .cmd("env MY_SESSION_ID=session-value-123 command")
             .cwd("/tmp/COOKIE=private-cookie-value")
@@ -22,7 +34,7 @@ public class EvidenceTest {
             .build();
         assertFalse(snapshot.cmd().contains("session-value-123"));
         assertFalse(snapshot.cwd().contains("private-cookie-value"));
-        assertEquals("[redacted]", snapshot.facts().get("API_TOKEN"));
+        assertEquals("<SECRET>", snapshot.facts().get("API_TOKEN"));
         Snapshot prose = Snapshot.builder("PH-PROSE", "t").out("the process reported exit 2").missing("API_TOKEN=plain-token-value").build();
         assertNull(prose.exit());
         assertEquals("the process reported exit 2", prose.body());
