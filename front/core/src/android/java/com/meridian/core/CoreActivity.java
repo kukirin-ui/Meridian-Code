@@ -431,7 +431,7 @@ public class CoreActivity extends Activity {
                 case "termux.connect": return MeridianSetup.connectionCheck(c).toString();
                 case "setup.removeOld": return MeridianSetup.removeOld(c, a.optString("path")).toString();
                 case "setup.permit": runOnUiThread(() -> requestPermissions(new String[] { "com.termux.permission.RUN_COMMAND" }, 41)); return "{\"ok\":true}";
-                case "setup.run": MeridianSetup.tick(c, a.optBoolean("mobile", false)); return MeridianSetup.stateJson(c).toString();
+                case "setup.run": MeridianSetup.tick(c, false); return MeridianSetup.stateJson(c).toString();
                 case "setup.mobile": MeridianSetup.tick(c, true); return MeridianSetup.stateJson(c).toString();
                 case "setup.answer": MeridianSetup.answer(c, a.optString("id"), a.optBoolean("yes", true)); return "{\"ok\":true}";
                 case "setup.tools": return MeridianSetup.installTools(c).toString();
@@ -650,13 +650,34 @@ public class CoreActivity extends Activity {
             });
         }
 
+        /** the call the owner allowed, null when not. Setup on mobile data: his answer picks the network (setup.mobile: now; setup.run:
+         *  it does what needs no download and waits for Wi-Fi) */
+        private String allowed(String method, String argsJson) {
+            if (confirm == null) return null;
+            if ("setup.run".equals(method)) {
+                String cost = MeridianSetup.mobileAsk(CoreActivity.this);
+                if (cost != null) switch (confirm.passCoreOnMobile(method, argsJson, cost)) {
+                    case YES: case YES_WINDOW: return "setup.mobile";
+                    case WAIT: return method;
+                    default: return null;
+                }
+            }
+            String what = com.meridian.core.online.OnlineApi.asks(method, argsJson);
+            if (what == null || what.isEmpty())
+                if ("setup.tools".equals(method) || ("setup.answer".equals(method) && !argsJson.contains("\"yes\":false"))) {
+                    String note = MeridianSetup.mobileNote(CoreActivity.this);
+                    if (!note.isEmpty()) { String given = NativeConfirm.values(argsJson); what = given.isEmpty() ? note : given + "\n\n" + note; }
+                }
+            return confirm.passCore(method, argsJson, what) ? method : null;
+        }
+
         @JavascriptInterface public String call(String method, String argsJson) {
             if (closing()) return no("Core is closing");
             NativeConfirm.Verdict v = bridgeVerdict(method, argsJson);
             if (v.decision == NativeConfirm.Decision.DENY) return no(v.why);
             if (isLong(method)) return no(method + " runs with start");
-            if (confirm == null || !confirm.passCore(method, argsJson, com.meridian.core.online.OnlineApi.asks(method, argsJson))) return no("cancelled");
-            return answer(method, argsJson);
+            String go = allowed(method, argsJson);
+            return go == null ? no("cancelled") : answer(go, argsJson);
         }
 
         @JavascriptInterface public void start(final String method, final String argsJson, final String cb) {
@@ -664,9 +685,10 @@ public class CoreActivity extends Activity {
             if (!validBridgeCallback(cb)) return;
             NativeConfirm.Verdict v = bridgeVerdict(method, argsJson);
             if (v.decision == NativeConfirm.Decision.DENY) { deliver(cb, no(v.why)); return; }
-            if (confirm == null || !confirm.passCore(method, argsJson, com.meridian.core.online.OnlineApi.asks(method, argsJson))) { deliver(cb, no("cancelled")); return; }
+            final String go = allowed(method, argsJson);
+            if (go == null) { deliver(cb, no("cancelled")); return; }
             Runnable job = () -> {
-                final String out = answer(method, argsJson);
+                final String out = answer(go, argsJson);
                 deliver(cb, out);
             };
             try {

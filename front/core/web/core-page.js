@@ -135,7 +135,7 @@
   function followSetup() {
     follow("Setup", "Set up what Meridian needs", function () {
       var s = call("setup.state", {}) || {}, list = s.steps || [], bad = list.filter(function (x) { return x && x.state === "failed"; });
-      return { running: stepRunning(s) || setupStarting, ok: !bad.length && !s.error, summary: s.error || (bad.length ? bad[0].title + ": " + (bad[0].detail || "failed") : s.ready ? "Everything is installed" : ""),
+      return { running: stepRunning(s) || setupStarting, ok: !bad.length && !s.error, summary: s.error || (bad.length ? bad[0].title + ": " + (bad[0].detail || "failed") : s.ready ? "Everything is installed" : list.some(function (x) { return x && x.state === "needs" && x.detail === "mobile"; }) ? "Waiting for Wi-Fi. It goes on by itself there, or tap Download on mobile data." : ""),
         steps: list.map(function (x) { return x && { id: x.id, title: x.title || x.id, state: x.state === "done" || x.state === "ok" ? "done" : x.state, words: x.detail || "", part: x.progress == null ? null : Number(x.progress) / 100 }; }) };
     });
   }
@@ -1059,7 +1059,7 @@
     });
     var mobileWait = needsSteps.some(function (st) { return st.detail === "mobile"; });
     if (mobileWait) {
-      h += TW().stat("Setup is waiting for Wi-Fi. Tap below to download on mobile data.", "warn");
+      h += TW().stat("Setup is waiting for Wi-Fi and goes on by itself there. Tap below to download on mobile data now.", "warn");
       h += TW().acts(goBtn("setup.mobile", "Download on mobile data", true));
     }
     needsSteps.forEach(function (st) {
@@ -1366,6 +1366,7 @@
         var failed = lines.filter(function (it) { return it && it.state === "bad"; }).length;
         return "Setup finished: " + installed + " installed, " + failed + " failed.";
       }
+      if (setupStepsByState(r, "needs").some(function (st) { return st.detail === "mobile"; })) return "Waiting for Wi-Fi.";
       return "Setup started.";
     }
     if (r.note) return String(r.note);

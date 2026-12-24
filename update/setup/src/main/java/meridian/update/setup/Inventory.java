@@ -90,6 +90,16 @@ public final class Inventory {
         return !o.has(k) || o.isNull(k) ? null : o.getString(k);
     }
 
+    /**
+     * The look as one Termux job: want in a file of its own, then the script with --check. It was handed over as
+     * set -- --check <(cat ...), and bash closes such a pipe when the next command starts: the script then read no want, and
+     * the inventory had no models, no servers and no cards, so setup never knew the search model was on the phone.
+     */
+    public static String checkJob(String want, String script) {
+        return "MERIDIAN_LOOK=$(mktemp \"${TMPDIR:-${PREFIX:-}/tmp}/meridian-want.XXXXXX\") || exit 1\ntrap 'rm -f \"$MERIDIAN_LOOK\"' EXIT\n"
+            + "cat > \"$MERIDIAN_LOOK\" <<'MERIDIAN_WANT'\n" + want + "MERIDIAN_WANT\nset -- --check \"$MERIDIAN_LOOK\"\n" + script;
+    }
+
     /** the last line of a setup run, which is the inventory */
     public static Inventory fromOutput(String text) {
         String last = "";

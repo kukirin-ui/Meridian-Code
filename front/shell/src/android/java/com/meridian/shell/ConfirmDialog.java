@@ -22,7 +22,10 @@ public final class ConfirmDialog implements NativeConfirm.Asker {
     /** the app's one NativeConfirm, asking through this dialog */
     public static NativeConfirm on(Activity act) { return new NativeConfirm(new ConfirmDialog(act), android.os.SystemClock::elapsedRealtime); }
 
-    @Override public NativeConfirm.Answer ask(String title, String message, boolean offerWindow) {
+    @Override public NativeConfirm.Answer ask(String title, String message, boolean offerWindow) { return show(title, message, offerWindow, false); }
+    @Override public NativeConfirm.Answer askMobile(String title, String message) { return show(title, message, false, true); }
+
+    private NativeConfirm.Answer show(String title, String message, boolean offerWindow, boolean mobile) {
         final NativeConfirm.Answer[] got = { NativeConfirm.Answer.NO };
         final CountDownLatch latch = new CountDownLatch(1);
         final java.util.concurrent.atomic.AtomicBoolean over = new java.util.concurrent.atomic.AtomicBoolean();
@@ -32,9 +35,10 @@ public final class ConfirmDialog implements NativeConfirm.Asker {
             if (box != null) box.setText("Allow this kind for 10 minutes");
             AlertDialog.Builder b = new AlertDialog.Builder(act).setTitle(title).setMessage(message)
                 .setNegativeButton("Cancel", (d, w) -> latch.countDown())
-                .setPositiveButton("Allow", (d, w) -> { got[0] = box != null && box.isChecked() ? NativeConfirm.Answer.YES_WINDOW : NativeConfirm.Answer.YES; latch.countDown(); })
+                .setPositiveButton(mobile ? "Use mobile data" : "Allow", (d, w) -> { got[0] = box != null && box.isChecked() ? NativeConfirm.Answer.YES_WINDOW : NativeConfirm.Answer.YES; latch.countDown(); })
                 .setOnDismissListener(d -> latch.countDown());
             if (box != null) b.setView(box);
+            if (mobile) b.setNeutralButton("Wait for Wi-Fi", (d, w) -> { got[0] = NativeConfirm.Answer.WAIT; latch.countDown(); });
             try { open = b.create(); open.show(); }
             catch (RuntimeException e) { android.util.Log.w("front.shell", "the question could not be shown", e); latch.countDown(); }
         });

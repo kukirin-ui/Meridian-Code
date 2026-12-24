@@ -40,8 +40,8 @@ import meridian.kernel.json.Json;
  */
 public final class NativeConfirm {
     public enum Decision { ALLOW, DENY, CONFIRM }
-    /** what the owner answered: no (or no answer in time), yes once, yes and keep it open for 10 minutes */
-    public enum Answer { NO, YES, YES_WINDOW }
+    /** what the owner answered: no (or no answer in time), yes once, yes and keep it open for 10 minutes, yes but wait for Wi-Fi */
+    public enum Answer { NO, YES, YES_WINDOW, WAIT }
 
     /** A decision, the scope a confirm and its window belong to, and why. */
     public static final class Verdict {
@@ -55,7 +55,11 @@ public final class NativeConfirm {
     static Verdict confirm(String scope, String why) { return new Verdict(Decision.CONFIRM, scope, why); }
 
     /** Shows one question and waits for the owner. offerWindow: the dialog offers "for 10 minutes". No answer in time: NO. */
-    public interface Asker { Answer ask(String title, String message, boolean offerWindow); }
+    public interface Asker {
+        Answer ask(String title, String message, boolean offerWindow);
+        /** a download on mobile data: YES (use it), WAIT (for Wi-Fi) or NO. An Asker without that question never says yes to the data */
+        default Answer askMobile(String title, String message) { return ask(title, message, false) == Answer.NO ? Answer.NO : Answer.WAIT; }
+    }
     public interface Clock { long now(); }
 
     public static final long WINDOW_MS = 10 * 60_000L, RUN_MAX_MS = 10 * 3_600_000L;
@@ -105,8 +109,17 @@ public final class NativeConfirm {
         if (what == null || what.isEmpty()) what = values(argsJson);
         return pass(v, coreTitle(v.scope), what == null || what.isEmpty() ? m : m + "\n\n" + what, !"core.online".equals(v.scope));
     }
+    /** the same gate for a call that would download on mobile data: one question asks both, whether and on which network. It is
+     *  asked each time (an open 10-minute window is not a yes to the data) and opens no window */
+    public Answer passCoreOnMobile(String method, String argsJson, String cost) {
+        Verdict v = coreBridge(method, argsJson);
+        if (v == null || v.decision == Decision.DENY) return Answer.NO;
+        dialog.lock();
+        try { return asker.askMobile(coreTitle(v.scope), coreMessage(v.scope, method) + "\n\n" + cost); }
+        finally { dialog.unlock(); }
+    }
     /** what the call was given (a path, a link, a value), so that the owner allows this one and not any of its kind */
-    static String values(String json) {
+    public static String values(String json) {
         if (json == null || json.trim().isEmpty()) return "";
         try {
             Object o = Json.parse(json); if (!(o instanceof Map)) return "";

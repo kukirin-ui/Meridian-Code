@@ -278,7 +278,10 @@ inventory_line() {
 }
 
 if [ "${1:-}" = "--check" ]; then
-  [ -n "${2:-}" ] && load_want "$2"
+  if [ -n "${2:-}" ]; then
+    [ -r "$2" ] || { echo "Core's list of parts could not be read"; exit 1; }   # without it every model and server would be missing from the answer
+    load_want "$2"
+  fi
   inventory_line
   exit 0
 fi

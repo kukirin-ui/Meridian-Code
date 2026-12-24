@@ -583,6 +583,25 @@ public class InventoryTest {
         } finally { delete(tmp); }
     }
 
+    /** the job exactly as Core sends it: the owner's search model, a link in ~/models, is found, and the servers are looked at */
+    @Test public void theLookAsCoreSendsItReadsItsWant() throws Exception {
+        Path tmp = Files.createTempDirectory("setup-look");
+        try {
+            Path home = tmp.resolve("home"), bin = tmp.resolve("bin"), real = tmp.resolve("real.gguf"), t = tmp.resolve("t");
+            Files.createDirectories(home.resolve("models")); Files.createDirectories(bin); Files.createDirectories(t); Files.writeString(real, "a model");
+            Files.createSymbolicLink(home.resolve("models/m.gguf"), real);
+            StringBuilder sha = new StringBuilder(); for (byte b : java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(real))) sha.append(String.format("%02x", b));
+            Path job = tmp.resolve("job.sh");
+            Files.writeString(job, Inventory.checkJob("bundle 4\nmodel embedding m.gguf " + sha + " 7\nbin 8084 r\nsearch 10 8086\n", Files.readString(Path.of(SCRIPT))));
+            String out = run(home, bin, List.of("bash", job.toString()), null, null, Map.of("TMPDIR", t.toString()));
+            assertEquals(out, 0, lastCode);
+            Inventory inv = Inventory.fromOutput(out);
+            assertNotNull(out, inv.item("model:embedding")); assertEquals("ok", inv.item("model:embedding").state);
+            assertEquals("missing", inv.item("bin:8084").state); assertEquals(Integer.valueOf(10), inv.item("search:index").of);
+            try (var left = Files.list(t)) { assertEquals("the list is removed", 0, left.count()); }
+        } finally { delete(tmp); }
+    }
+
     @Test public void aWeakCpuUsesTermuxPackageAndACapableCpuUsesThePrebuilt() throws Exception {
         Path tmp = Files.createTempDirectory("setup-cpu");
         try {

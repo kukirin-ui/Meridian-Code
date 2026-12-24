@@ -34,6 +34,7 @@ import meridian.checks.health.SelfCheck;
 import meridian.phone.termuxjobs.PageJob;
 import meridian.update.setup.Inventory;
 import meridian.update.setup.KeptFirst;
+import meridian.update.setup.MobileData;
 
 /**
  * Meridian's setup: everything the suite needs, by itself, on Core's first start, with one line for each part saying why.
@@ -44,7 +45,7 @@ import meridian.update.setup.KeptFirst;
  *   3 Termux                            an app    it runs the models and Parallel's sandbox
  *   4 Termux's part: packages, search tools, the 0.6B embedding model, the search index (termux/meridian-setup.sh)
  * Presets are asked about once; installed or not is read from the phone's files (self-heal), never remembered. Downloads
- * start on Wi-Fi by themselves; on mobile data they wait for one tap; Core's internet switch is respected. State for the
+ * start on Wi-Fi by themselves; on mobile data they wait for one tap, each time, or for Wi-Fi (whenOnWifi); Core's internet switch is respected. State for the
  * pages: Core data setup/state. The old MeridianSetup.kt, in Java.
  */
 public final class MeridianSetup {
@@ -54,6 +55,7 @@ public final class MeridianSetup {
     /** bump when what Termux installs changes: Termux's part runs again after the update */
     static final int VERSION = 4;
     static volatile boolean running;
+    static final MobileData mobile = new MobileData();
     static volatile Inventory last;
     /** when Termux's --check gave the last inventory (0: not since Core started) */
     static volatile long lastAt;
@@ -108,7 +110,7 @@ public final class MeridianSetup {
     /** null: downloads may start; else what they wait for ("mobile": one tap on mobile data) */
     static String canDownload(Context c) {
         if (!netOk(c)) return "Core's internet is off: Core › Health switches it on, or ask Aurora";
-        if (metered(c) && !prefs(c).getBoolean("mobileOk", false)) return "mobile";
+        if (mobile.waits(metered(c))) return MobileData.WAITS;
         return null;
     }
 
@@ -116,7 +118,57 @@ public final class MeridianSetup {
      *  the data may cost. A phone whose network does not say counts as at home. */
     static String auroraWaits(Context c) {
         if (!netOk(c)) return "Core's internet is off: Core › Health switches it on, or ask Aurora";
-        return roaming(c) && !prefs(c).getBoolean("mobileOk", false) ? "mobile" : null;
+        return mobile.waits(roaming(c)) ? MobileData.WAITS : null;
+    }
+    private static boolean onMobile(Context c) {
+        try { return c.getSystemService(ConnectivityManager.class).getActiveNetwork() != null && netOk(c) && mobile.waits(metered(c)); } catch (RuntimeException e) { return false; }
+    }
+    /** what to ask the owner before setup downloads on mobile data; null: nothing to ask (Wi-Fi, no network, all of it is here) */
+    public static String mobileAsk(Context c) {
+        Inventory seen = last;
+        if (!onMobile(c) || (seen != null && seen.ready(String.valueOf(VERSION)) && allReady(c))) return null;
+        long aurora = 0, model = 0;
+        for (AuralisModels.Pack p : AuralisModels.PACKS) if (!AuralisModels.ready(c, p)) aurora += p.bytes();
+        if (seen == null) return MobileData.question(null, roaming(c));
+        Inventory.Item emb = seen.item("model:embedding"); JSONArray files = manifest(c).optJSONArray("embedding");
+        if (emb != null && !"ok".equals(emb.state) && files != null)
+            for (int i = 0; i < files.length(); i++) { JSONObject f = files.optJSONObject(i); if (f != null) model += f.optLong("size"); }
+        boolean engines = false; for (Inventory.Item i : seen.items) engines |= i.id.startsWith("bin:") && !"ok".equals(i.state);
+        Map<String, Long> parts = new LinkedHashMap<>();
+        if (model > 0) parts.put("The search model (Qwen3-Embedding 0.6B)", model);
+        if (aurora > 0) parts.put("Aurora's voice and ears", aurora);
+        if (seen.download != null && seen.download > 0) parts.put("Termux packages", seen.download);
+        if (engines) parts.put("Model servers", 0L);
+        return MobileData.question(parts, roaming(c));
+    }
+    /** one line for the other downloads of this page, whose Allow says nothing about the network; "" on Wi-Fi */
+    public static String mobileNote(Context c) { return onMobile(c) ? "This downloads on mobile data now." : ""; }
+
+    private static ConnectivityManager.NetworkCallback wifi;
+    /** setup stopped for Wi-Fi: it goes on by itself when the phone is on a network that does not count (while Core runs; Core's
+     *  start looks again anyway) */
+    private static synchronized void whenOnWifi(final Context c) {
+        if (wifi != null) return;
+        wifi = new ConnectivityManager.NetworkCallback() {
+            @Override public void onCapabilitiesChanged(android.net.Network n, android.net.NetworkCapabilities caps) {
+                if (caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)) { stopWaiting(c); tick(c, false); }
+            }
+        };
+        try { c.getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(wifi); }
+        catch (RuntimeException e) { wifi = null; android.util.Log.w("MeridianSetup", "Wi-Fi is not watched", e); }
+    }
+    private static synchronized void stopWaiting(Context c) {
+        if (wifi == null) return;
+        try { c.getSystemService(ConnectivityManager.class).unregisterNetworkCallback(wifi); } catch (RuntimeException ignored) { }
+        wifi = null;
+    }
+    /** a run is over, however it ended */
+    private static void over(Context c) {
+        java.util.List<String> needs = new java.util.ArrayList<>();
+        synchronized (state) { try { for (String[] s : STEPS) { JSONObject st = step(s[0]); if ("needs".equals(st.optString("state"))) needs.add(st.optString("detail")); } } catch (Exception ignored) { } }
+        mobile.ended(needs);
+        synchronized (MeridianSetup.class) { running = false; }
+        if (needs.contains(MobileData.WAITS)) whenOnWifi(c); else stopWaiting(c);
     }
     private static boolean roaming(Context c) {
         try {
@@ -126,22 +178,21 @@ public final class MeridianSetup {
         } catch (RuntimeException e) { return false; }
     }
 
-    /** go on with what is left (Core's start, the page's Continue); mobile: the owner tapped "Download now" */
-    public static void tick(Context c0, boolean mobile) {
+    /** go on with what is left (Core's start, the page's Continue); onMobile: the owner said yes to mobile data, for this setup */
+    public static void tick(Context c0, boolean onMobile) {
         final Context c = c0.getApplicationContext();
-        if (mobile) prefs(c).edit().putBoolean("mobileOk", true).apply();
+        if (onMobile) mobile.allow();
         synchronized (MeridianSetup.class) { if (running) return; running = true; }
         synchronized (state) { state.remove("error"); }
         new Thread(() -> {
             String[] why = new String[1];
-            boolean mob = prefs(c).getBoolean("mobileOk", false);
             long lease = com.meridian.core.mem.CoreGovernor.acquire(c, "meridian-setup",
                 meridian.hardware.memoryguard.Governor.Rank.DOWNLOAD,
-                meridian.hardware.memoryguard.Governor.Need.of(64, 0).net(mob), true, 0L, why);
+                meridian.hardware.memoryguard.Governor.Need.of(64, 0).net(true), true, 0L, why);
             if (lease == 0L) {
                 synchronized (state) { try { state.put("error", "Governor held back setup: " + why[0]); } catch (Exception ignored) { } }
                 publish(c);
-                synchronized (MeridianSetup.class) { running = false; }
+                over(c);
                 return;
             }
             boolean handedOff = false;
@@ -150,7 +201,7 @@ public final class MeridianSetup {
             finally {
                 if (!handedOff) {
                     com.meridian.core.mem.CoreGovernor.release(c, lease);
-                    synchronized (MeridianSetup.class) { running = false; }
+                    over(c);
                 }
             }
         }, "meridian-setup").start();
@@ -222,12 +273,8 @@ public final class MeridianSetup {
         try { inv = lookTermux(c); }
         catch (Exception e) { set(c, "termuxsetup", "failed", e.getMessage() == null ? "Termux did not answer" : e.getMessage(), null); return false; }
         if (inv.ready(String.valueOf(VERSION))) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); look(c); return false; }
-        /* a missing embedding model or a missing engine is a large download; what is left after those is small */
-        Inventory.Item model = inv.item("model:embedding");
-        boolean heavy = model == null || !"ok".equals(model.state);
-        if (!heavy) for (Inventory.Item i : inv.items) if (i.id != null && i.id.startsWith("bin:") && !"ok".equals(i.state)) heavy = true;
-        if (heavy) { String wait = canDownload(c); if (wait != null) { set(c, "termuxsetup", "needs", wait, null); return false; } }
-        else if (!netOk(c)) { set(c, "termuxsetup", "needs", "Core's internet is off: Core › Health switches it on, or ask Aurora", null); return false; }
+        /* small or large, nothing is downloaded on mobile data without the owner's yes */
+        String wait = canDownload(c); if (wait != null) { set(c, "termuxsetup", "needs", wait, null); return false; }
         set(c, "termuxsetup", "running", "starting in Termux", null);
         packages.submit("setup", "Termux setup", () -> {
             try {
@@ -238,7 +285,7 @@ public final class MeridianSetup {
                 packages.finished(packages.active(), false, t.getMessage());
             } finally {
                 com.meridian.core.mem.CoreGovernor.release(c, lease);
-                synchronized (MeridianSetup.class) { running = false; }
+                over(c);
             }
         });
         return true;
@@ -366,7 +413,7 @@ public final class MeridianSetup {
         String script = resource(c, "meridian-setup.sh");
         if (script == null) return null;
         String want = Inventory.want(manifest(c).toString(), VERSION, recipes(c), engines(c));
-        return "set -- --check <(cat <<'MERIDIAN_WANT'\n" + want + "MERIDIAN_WANT\n)\n" + script;
+        return Inventory.checkJob(want, script);
     }
 
     /** run --check, keep the inventory, and publish the steps. The script changes nothing. */

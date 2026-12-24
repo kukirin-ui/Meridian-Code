@@ -46,8 +46,9 @@ ADB pairing under Core › System › Security does not grant Termux command acc
 
 ## A download waits for Wi-Fi, or Core's internet is off
 <!-- covers: setup:mobile, setup:offline, offline -->
-Models download by themselves on Wi-Fi. On mobile data, Core › System › Setup shows a "Download on mobile data" button so setup can
-continue without Wi-Fi. "No internet when something needed it" means Wi-Fi or mobile
+Models download by themselves on Wi-Fi. On mobile data, Setup asks each time and says how much there is to download: Use mobile
+data starts it now, Wait for Wi-Fi goes on by itself when the phone is on Wi-Fi. While it waits, Core › System › Setup has a
+"Download on mobile data" button. "No internet when something needed it" means Wi-Fi or mobile
 data was down, or a switch is off: each app has its own in Settings › Internet, and hard offline is in Core › System › Network.
 
 ## The Croatian translator cannot be downloaded

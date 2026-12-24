@@ -324,6 +324,16 @@ public class NativeConfirmTest {
 
     /* ------------------------------------------------------------------ Core one-confirm-per-user-action (TASK2 step 3) */
 
+    /** setup on mobile data: one question, asked each time; another call's 10-minute window or a plain Allow is no yes to the data */
+    @Test public void mobileDataIsAskedEachTimeAndPlainAllowMeansWait() {
+        Owner o = new Owner(); o.answer = Answer.YES_WINDOW; NativeConfirm nc = new NativeConfirm(o, new Clock());
+        assertTrue(nc.passCore("setup.run", "{}")); assertTrue(nc.windowOpen("core.setup"));
+        assertEquals(Answer.WAIT, nc.passCoreOnMobile("setup.run", "{}", "You are on mobile data. To download: about 648 MB."));
+        assertEquals(2, o.asked.size()); assertTrue(o.asked.get(1).contains("about 648 MB")); assertTrue(o.asked.get(1).endsWith("|false"));
+        o.answer = Answer.NO; assertEquals(Answer.NO, nc.passCoreOnMobile("setup.run", "{}", "x"));
+        assertEquals("a refused call is never asked about", Answer.NO, nc.passCoreOnMobile("setup.nothing", "{}", "x")); assertEquals(3, o.asked.size());
+    }
+
     @Test public void coreOneAllowCoversOnlyTheCallItWasAskedFor() throws Exception {
         Owner o = new Owner(); Clock t = new Clock(); NativeConfirm nc = new NativeConfirm(o, t);
         o.answer = Answer.YES;   /* plain Allow, without ticking the 10-minute box */
