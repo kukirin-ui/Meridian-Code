@@ -306,6 +306,7 @@
      she was. Not on the tour: there your tap is the step she asked for. The page is watched only while her card shows. */
   function show(on) {
     on = !!on && !!box;
+    if (on && !box.classList.contains("on")) void box.offsetWidth;   /* a window made this very moment has no look to come from: it jumped in instead of fading */
     if (box) box.classList.toggle("on", on);
     /* 3.0.16 render bleed: while her window shows, the glass under it stops sampling the page (html.mau-open: no
        backdrop-filter). On the phone the WebView re-rastered the cards' blur around her new layer from a stale picture and
@@ -1172,7 +1173,7 @@
   });
   /* 3.0.11: only Core checks (its data is in its own process, no waiting on another app); the other apps no longer ask
      Core every 20 s (that could freeze their screen while Core was busy), and only when the screen is idle */
-  function idle(f) { if (W.requestIdleCallback) requestIdleCallback(f, { timeout: 5000 }); else setTimeout(f, 0); }
+  function idle(f, most) { if (W.requestIdleCallback) requestIdleCallback(f, { timeout: most || 5000 }); else setTimeout(f, 0); }
   /* 3.0.12: at start her button and one look (first meeting, a tour going on); then nothing until you tap her or say her name */
   /* 3.0.32 Aurora speaks in every app, not only in Core: what she says is in Core's shared state (aurora/state "told"), so
      a thing said in one app is not said again in another for 6 hours; Gaming's benchmark offer works again (its own page) */
@@ -1183,7 +1184,7 @@
   function start() {
     if (!enabled()) { off(); return; }
     if (started) return; started = true;
-    button(); setTimeout(function () { if (enabled()) { layout(); meet(); } }, core() ? 2500 : 1800);
+    button(); setTimeout(function () { if (enabled()) { layout(); meet(); } }, 400);
     timer = W.MeridianClock && W.MeridianClock.every ? W.MeridianClock.every(core() ? 60 : 90, function () { if (enabled()) idle(notice); else off(); }, { name: "voice.aurora" }) : 0;
   }
   function off() {
@@ -1194,8 +1195,9 @@
     box = btn = ring = null;
   }
   D.addEventListener("visibilitychange", function () { if (D.hidden) return; dataAt = 0; if (enabled()) start(); else off(); });
-  /* 3.0.12: she starts once the page has drawn its first frame and is idle: nothing of hers asks Core before the screen shows */
-  function afterPaint(f) { if (W.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(function () { idle(f); }, 0); }); else idle(f); }
+  /* 3.0.12: she starts once the page has drawn its first frame and is idle, or 0.6 s later on a page that never is (a living background
+     keeps it busy, and she came after up to 7 seconds): nothing of hers asks Core before the screen shows */
+  function afterPaint(f) { if (W.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(function () { idle(f, 600); }, 0); }); else idle(f, 600); }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", function () { afterPaint(start); }); else afterPaint(start);
 
   W.MeridianAurora = { enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })].concat(verbChips())); },

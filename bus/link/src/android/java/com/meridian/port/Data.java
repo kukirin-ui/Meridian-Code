@@ -26,6 +26,7 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 
+import meridian.bus.link.Answered;
 import meridian.bus.link.BoundedCalls;
 import java.util.concurrent.TimeoutException;
 
@@ -82,13 +83,19 @@ public final class Data {
     /* Core's own work behind a call (the library, Mind, Translator, Auralis): a longer deadline, a lane of its own */
     private static final Lane WORK = new Lane("meridian-core-work", 3000, 10000);
 
+    /** the page asks this before every reading, dozens of times for one drawing: any answer just now is the answer */
+    private static final Answered CORE = new Answered();
+
     private Bundle call(String method, String ns, String k, String v) { return call(method, ns, k, v, null); }
     private Bundle call(String method, String ns, String k, String v, String t) {
         Bundle x = new Bundle();
         if (k != null) x.putString("k", k);
         if (v != null) x.putString("v", v);
         if (t != null) x.putString("t", t);
-        return (method.indexOf('.') > 0 ? WORK : DATA).ask(ctx, method, ns, x);
+        if (method.indexOf('.') > 0) return WORK.ask(ctx, method, ns, x);   /* a slow library says nothing about Core's readings */
+        Bundle b = DATA.ask(ctx, method, ns, x);
+        CORE.heard(b != null, SystemClock.uptimeMillis());
+        return b;
     }
     /** the same call without a deadline of its own, for langAsync, which bounds it with LANG_MS on LANG_CALL */
     private Bundle callWaiting(String method, String ns, String v) {
@@ -97,7 +104,7 @@ public final class Data {
         try { return ctx.getContentResolver().call(BASE, method, ns, x); } catch (Throwable e) { return null; }
     }
 
-    @JavascriptInterface public String available() { Bundle b = call("get", "meta", "ping", null); return b != null ? "1" : "0"; }
+    @JavascriptInterface public String available() { return CORE.there(SystemClock.uptimeMillis(), () -> call("get", "meta", "ping", null) != null) ? "1" : "0"; }
     @JavascriptInterface public String get(String ns, String k) { Bundle b = call("get", ns, k, null); return b == null || b.getString("v") == null ? "" : b.getString("v"); }
     @JavascriptInterface public String put(String ns, String k, String v) { return call("put", ns, k, v) != null ? "ok" : ""; }
     @JavascriptInterface public String del(String ns, String k) { return call("del", ns, k, null) != null ? "ok" : ""; }
