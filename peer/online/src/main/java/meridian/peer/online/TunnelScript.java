@@ -27,6 +27,6 @@ public final class TunnelScript {
             "  [ -n \"$A\" ] || A=$(grep -oE 'https://[a-z0-9-]+\\.trycloudflare\\.com' \"$D/log\" | grep -v '^https://api\\.' | head -n 1)",
             "  if [ -n \"$A\" ]; then say address \"$A\" || fin; sleep 5; else say alive || fin; sleep 1; fi",
             "done",
-            "C=; fin \"The tunnel ended: $(grep -E 'ERR|error' \"$D/log\" | tail -n 1 | cut -c 1-150)\"");
+            "C=; fin \"The tunnel ended: $(grep -iE 'ERR|fail|refused' \"$D/log\" | tail -n 1 | sed 's/^[0-9TZ:.-]* *//' | cut -c 1-180)\"");
     }
 }

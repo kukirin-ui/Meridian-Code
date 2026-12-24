@@ -53,6 +53,7 @@ public final class Crash {
                     o.put("stack", stack(e));
                     o.put("saved", Download.text(c, CrashFile.name(app(c), at), CrashFile.text(e, why)));
                     write(new File(c.getFilesDir(), FILE), o.toString());
+                    if (o.optBoolean("saved")) c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("stackAt", at).commit();   /* now: the process ends */
                 } catch (Throwable ignored) { android.util.Log.w("care.health", "the crash was not saved", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
                 if (prev != null) prev.uncaughtException(t, e);   /* Android ends the app as it always does */
             }
@@ -192,7 +193,7 @@ public final class Crash {
 
     /** one Download file for this crash time; Core not taking the record yet must not write it again on the next start */
     private static void once(Context c, SharedPreferences p, String app, long at, String reason, String stack) {
-        if (at <= 0) return;
+        if (at <= 0 || stack.isEmpty() && CrashFile.told(p.getLong("stackAt", 0), at)) return;   /* its file, with the stack, is there: a second one without it would hide it */
         String key = "f" + at;
         if (p.getBoolean(key, false)) return;
         if (Download.text(c, CrashFile.name(app, at), CrashFile.text(reason, stack))) p.edit().putBoolean(key, true).apply();

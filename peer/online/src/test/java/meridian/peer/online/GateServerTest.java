@@ -153,6 +153,16 @@ public class GateServerTest {
         assertFalse("the tunnel is stopped: the gate shuts", g.isOpen()); q.waitFor(5, TimeUnit.SECONDS);
     }
 
+    /** cloudflared prints this one without its ERR mark, so the owner heard only that the tunnel ended (seen on Termux: cloudflared issue 793) */
+    @Test public void theOwnerHearsWhyTheTunnelCouldNotOpen() throws Exception {
+        java.nio.file.Path bin = java.nio.file.Files.createTempDirectory("tunnel"), cf = bin.resolve("cloudflared");
+        java.nio.file.Files.write(cf, "#!/bin/sh\necho '2026-12-24T00:10:00Z INF Requesting new quick Tunnel on trycloudflare.com...' >&2\necho 'failed to request quick Tunnel: lookup api.trycloudflare.com on [::1]:53: read: connection refused' >&2\nexit 1\n".getBytes(StandardCharsets.UTF_8));
+        assertTrue(cf.toFile().setExecutable(true));
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.key())); b.environment().put("PATH", bin + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
+        assertTrue(b.start().waitFor(20, TimeUnit.SECONDS)); for (int i = 0; i < 50 && g.isOpen(); i++) Thread.sleep(100);
+        assertEquals("The tunnel ended: failed to request quick Tunnel: lookup api.trycloudflare.com on [::1]:53: read: connection refused", g.why());
+    }
+
     @Test public void requestsThatCanBeReadInTwoWaysAreRefused() throws Exception {
         script("address", BASE, g.key()); String h = "GET / HTTP/1.1\r\nHost: " + HOST + "\r\n";
         assertTrue(raw(h + "\r\n").startsWith("HTTP/1.1 200"));

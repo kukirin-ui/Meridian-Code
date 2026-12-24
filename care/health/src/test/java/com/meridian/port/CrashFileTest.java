@@ -1,6 +1,7 @@
 package com.meridian.port;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -14,5 +15,11 @@ public final class CrashFileTest {
         assertTrue(text, text.startsWith("Android: crashed in its Java code\n\n"));
         assertTrue(text, text.contains("IllegalStateException: Meridian Core closed because this app has a bug"));
         assertTrue(text, text.contains("CrashFileTest.aThrownExceptionIsTheCrashFile"));
+    }
+
+    @Test public void androidsOwnNoteOfACrashDoesNotHideTheFileWithTheStack() {
+        assertTrue("18 ms later, as on the phone", CrashFile.told(1798066548523L, 1798066548541L));
+        assertFalse("another end", CrashFile.told(1798066548523L, 1798066553900L));
+        assertFalse("no file with a stack", CrashFile.told(0, 1798066548541L));
     }
 }

@@ -482,8 +482,13 @@ public class WorkService extends Service {
         Gate g = GATES.get(key);
         if (g != null) { g.cancelled = true; synchronized (g) { g.notifyAll(); } }
         HttpURLConnection c = LIVE.remove(key);
-        if (c != null) try { c.disconnect(); } catch (Throwable ignored) { }
-        TermuxRunner.cancel(this, key);
+        /* this is the main thread, where Android allows no network: closing a connection and telling Termux are. A thread of its
+           own, not the pool: a stop must not wait behind the jobs it stops */
+        final Context app0 = getApplicationContext();
+        new Thread(() -> {
+            if (c != null) try { c.disconnect(); } catch (RuntimeException e) { Log.w("MeridianWork", "the connection was gone already", e); }
+            TermuxRunner.cancel(app0, key);
+        }, "core.cancel").start();
         releaseTermuxLease(this, key);
     }
 

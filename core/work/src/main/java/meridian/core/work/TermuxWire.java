@@ -83,6 +83,7 @@ public final class TermuxWire implements Closeable {
     private final Map<Integer, Job> jobs = new ConcurrentHashMap<>();
     private final AtomicInteger seq = new AtomicInteger();
     private final Object pong = new Object();
+    private final java.util.concurrent.ExecutorService orders = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "termux-orders"); t.setDaemon(true); return t; });
     private volatile long heard = System.nanoTime();
     private volatile boolean alive = true;
     /** the wire's process in Termux */ public final int pid;
@@ -204,15 +205,15 @@ public final class TermuxWire implements Closeable {
     }
     private static boolean due(long last, int gapMs) { return last == 0 || System.nanoTime() - last >= gapMs * 1000000L; }
 
-    /** Ends a running command with everything it started (its run() returns with stopped set). */
-    public void stop(int id) {
-        try { send(STOP, id, new byte[0]); } catch (IOException e) { close(); }
-    }
+    /** Ends a running command with everything it started (its run() returns with stopped set). It does not wait for the line,
+     *  and nothing is written on the calling thread: Android ends an app that uses the network on its main thread, and
+     *  that is where the service hears a cancel. */
+    public void stop(int id) { later(STOP, id); }
 
     /** A running command stands still with everything it started (on), or goes on where it was; false when the line is gone.
-     *  Its time limit stands still with it, and a wire that loses Core lets it go on by itself. */
+     *  Its time limit stands still with it, and a wire that loses Core lets it go on by itself. As stop(), from any thread. */
     public boolean hold(int id, boolean on) {
-        try { send(on ? HOLD : GO, id, new byte[0]); return true; } catch (IOException e) { close(); return false; }
+        return later(on ? HOLD : GO, id);
     }
 
     /** Lets the wire go: it leaves Termux as soon as what runs there has ended. */
@@ -226,6 +227,13 @@ public final class TermuxWire implements Closeable {
         final int kind, job; final byte[] b;
         Frame(int kind, int job, byte[] b) { this.kind = kind; this.job = job; this.b = b; }
         ByteBuffer body() { return ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN); }
+    }
+
+    /** short orders in their order, written by a thread of their own; false when the line is gone */
+    private boolean later(int kind, int job) {
+        if (!alive) return false;
+        try { orders.execute(() -> { try { send(kind, job, new byte[0]); } catch (IOException e) { close(); } }); return true; }
+        catch (java.util.concurrent.RejectedExecutionException e) { return false; }   /* gone() came first */
     }
 
     private void send(int kind, int job, byte[] body) throws IOException {
@@ -323,7 +331,7 @@ public final class TermuxWire implements Closeable {
     }
 
     private void gone() {
-        alive = false; shut(so);
+        alive = false; shut(so); orders.shutdown();
         synchronized (pong) { pong.notifyAll(); }
         for (Job j : jobs.values()) synchronized (j) {
             if (j.done) continue;

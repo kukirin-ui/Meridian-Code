@@ -55,6 +55,27 @@ public class TermuxWireTest {
         line.close(); assertFalse(line.tell("true"));
     }
 
+    /** Core's service hears a cancel on its main thread: a stop never writes there, so it cannot be held up by the line either.
+     *  Android ended Core for it (4.1.0: NetworkOnMainThreadException when the online access was shut). */
+    @Test public void aStopAndAHoldNeverWriteOnTheCallersThread() throws Exception {
+        java.util.concurrent.CountDownLatch full = new java.util.concurrent.CountDownLatch(1);
+        AtomicReference<Socket> deaf = new AtomicReference<>();
+        TermuxWire line = TermuxWire.open((port, token) -> {   /* a wire that says hello and then reads nothing */
+            try {
+                Socket s = new Socket("127.0.0.1", port); deaf.set(s);
+                java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(17).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                b.putInt(13).put((byte) 10 /* HELLO */).putInt(0).putInt(TermuxWire.VERSION).putInt(1);
+                s.getOutputStream().write((token + "\n").getBytes("US-ASCII")); s.getOutputStream().write(b.array()); return null;
+            } catch (IOException e) { return e.toString(); }
+        }, 5000);
+        char[] big = new char[32 << 20]; java.util.Arrays.fill(big, 'x');
+        Thread fill = new Thread(() -> { full.countDown(); line.tell(new String(big)); }); fill.setDaemon(true); fill.start();
+        full.await(); Thread.sleep(500); assertTrue("the line is full", fill.isAlive());
+        Thread main = new Thread(() -> { line.stop(1); line.hold(1, true); }); main.setDaemon(true); main.start(); main.join(3000);
+        assertFalse("a stop waits for the line", main.isAlive());
+        deaf.get().close();
+    }
+
     @Test public void manyJobsShareTheLineAndNoneGetsAnothersOutput() throws Exception {
         TermuxWire line = open();
         List<Thread> ts = new ArrayList<>(); AtomicReference<String> bad = new AtomicReference<>();
