@@ -45,10 +45,10 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
     { id: "product", name: "Assemble the product" },
     { id: "learn", name: "Teach the suite" }
   ];
-  var NAME = { python: "Python", c: "C", cpp: "C++", javascript: "JavaScript", typescript: "TypeScript", bash: "Bash", go: "Go", rust: "Rust", lua: "Lua", ruby: "Ruby" };
-  var PKG = { python: "pkg install -y python", c: "pkg install -y clang", cpp: "pkg install -y clang", javascript: "pkg install -y nodejs",
-    typescript: "pkg install -y nodejs && npm install -g typescript", bash: "pkg install -y bash", go: "pkg install -y golang", rust: "pkg install -y rust",
-    lua: "pkg install -y lua54", ruby: "pkg install -y ruby" };
+  var NAME = { python: "Python", c: "C", cpp: "C++", javascript: "JavaScript", typescript: "TypeScript", bash: "Bash", go: "Go", rust: "Rust", lua: "Lua", ruby: "Ruby", java: "Java", kotlin: "Kotlin", perl: "Perl", php: "PHP", web: "web page" };
+  /* which package a language needs, and which toolchain runs it: the code engine's table */
+  function pkgOf(lang) { var E = W.MeridianCodeEngine; return E ? E.install(lang) : ""; }
+  function runsOn(lang) { var E = W.MeridianCodeEngine; return E ? E.runsOn(lang) : lang; }
 
   /* the kinds of product the Forge knows how to shape; size is a starting estimate the owner can change, never a cap */
   var KINDS = [
@@ -86,7 +86,8 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
 
   function now() { return Date.now(); }
   function toks(s) { return String(s || "").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []; }
-  function slug(s) { return toks(s).slice(0, 5).join("-").replace(/[^a-z0-9-]/g, "").slice(0, 40) || "product"; }
+  function plain(s) { return String(s || "").replace(/đ/g, "d").replace(/Đ/g, "D").normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }   /* šah -> sah */
+  function slug(s) { return toks(plain(s)).slice(0, 5).join("-").replace(/[^a-z0-9-]/g, "").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 40).replace(/-$/, "") || "product"; }
   function clip(s, n) { s = String(s == null ? "" : s); return s.length > n ? s.slice(0, n) + "…" : s; }
   function jsonOf(text) {
     var t = String(text || ""), a = t.indexOf("{"), b = t.lastIndexOf("}");
@@ -102,12 +103,12 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
     if (e && e.url) out.push({ id: "main", job: "fix", url: e.url, name: e.name || "main" });
     if (e && e.helper && e.helper.url) out.push({ id: "helper", job: "helper", url: e.helper.url, name: e.helper.name || "helper" });
     if (e && e.judge && e.judge.url) out.push({ id: "judge", job: "judge", url: e.judge.url, name: e.judge.name || "judge" });
-    return out;
+    return out.filter(function (s, i) { return !out.slice(0, i).some(function (o) { return o.url === s.url && o.name === s.name; }); });   /* one model in two seats is one voice */
   }
   function askK(what, input, seconds) { return MeridianEngines.ask("knowledge", what, input, { from: "forge", seconds: seconds }); }
   function armMean(key) {
     var M = MM(), m = M && M.mirror ? M.mirror() : null, best = null;
-    ((m && m.arms) || []).forEach(function (a) { if (String(a.key).indexOf(key) === 0) best = a; });
+    ((m && m.arms) || []).forEach(function (a) { var k = String(a.key); if (k === key || k.indexOf(key) === 0 && !/[\w+#]/.test(k.charAt(key.length))) best = a;   /* program:c is not program:cpp */ });
     return best ? best.mean : 0.5;
   }
 
@@ -120,8 +121,9 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
 
   /** the language: the owner's choice; else the kind's languages that are installed, ranked by how Forge builds went here */
   function chooseLang(kind, asked, installed) {
-    if (asked && NAME[asked]) return { lang: asked, why: "chosen by you" };
-    var ok = kind.langs.filter(function (l) { return installed[l]; });
+    if (asked && !NAME[asked]) return { lang: asked, why: "chosen by you", unknown: true };   /* never quietly another one */
+    if (asked) return { lang: asked, why: "chosen by you" };
+    var ok = kind.langs.filter(function (l) { return installed[runsOn(l)]; });
     if (!ok.length) return { lang: kind.langs[0], why: "none of " + kind.langs.map(function (l) { return NAME[l]; }).join(", ") + " is installed; " + NAME[kind.langs[0]] + " fits a " + kind.label + " best", missing: true };
     var ranked = ok.map(function (l, i) { return { l: l, s: armMean("parallel:forge:build|" + kind.id + ":" + l) - i * 0.04 }; }).sort(function (a, b) { return b.s - a.s; });
     var top = ranked[0];
@@ -251,36 +253,46 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
     });
     });
   }
-  function overlap(a, b) { var x = toks(a), y = toks(b); if (!x.length || !y.length) return 0; var n = x.filter(function (w) { return y.indexOf(w) >= 0; }).length; return n / Math.min(x.length, y.length); }
+  function overlap(a, b) { var x = toks(a), y = toks(b); if (!x.length || !y.length) return 0; x = x.filter(function (w, i) { return x.indexOf(w) === i; }); y = y.filter(function (w, i) { return y.indexOf(w) === i; });
+    var n = x.filter(function (w) { return y.indexOf(w) >= 0; }).length; return n / Math.max(3, Math.min(x.length, y.length)); }   /* one shared word ("error") is no agreement */
 
   /* ---------------------------------------------------------------- clean */
 
+  /* every checker ends with COMPILE_ERRORS <n>: the errors it named, at least 1 when it failed. A checker that failed is never "0 errors" */
+  function counted(cmd) { return "o=$(" + cmd + " 2>&1); e=$?; [ -z \"$o\" ] || printf '%s\\n' \"$o\"; n=0; if [ $e -ne 0 ]; then n=$(printf '%s\\n' \"$o\" | grep -ciE '(^|[^a-z])error'); [ \"$n\" -gt 0 ] || n=1; fi; echo COMPILE_ERRORS $n"; }
+  function each(ext, cmd, more) { return "find . -name '*." + ext + "' -not -path './node_modules/*' > .meridian-files; n=0; while IFS= read -r f; do " + cmd + " || n=$((n+1)); done < .meridian-files; " + (more || "") + "echo COMPILE_ERRORS $n"; }
   var LINT = {
     python: "python3 - <<'PY'\nimport py_compile,glob,sys\nbad=0\nfor f in glob.glob('**/*.py',recursive=True):\n  try: py_compile.compile(f,doraise=True)\n  except Exception as e: print(e); bad+=1\nprint('COMPILE_ERRORS',bad)\nPY\npython3 -m pyflakes . 2>&1 | grep -v 'No module named' || true",
-    javascript: "n=0; for f in $(find . -name '*.js' -not -path './node_modules/*'); do node --check \"$f\" || n=$((n+1)); done; echo COMPILE_ERRORS $n",
-    typescript: "tsc --noEmit --strict --target es2020 --module commonjs $(find . -name '*.ts') 2>&1; echo COMPILE_ERRORS $?",
-    c: "cc -std=c11 -Wall -Wextra -fsyntax-only $(find . -name '*.c') 2>&1; echo COMPILE_ERRORS $?",
-    cpp: "c++ -std=c++17 -Wall -Wextra -fsyntax-only $(find . -name '*.cpp') 2>&1; echo COMPILE_ERRORS $?",
-    go: "gofmt -l . | sed 's/$/: not gofmt-formatted/'; go vet ./... 2>&1; echo COMPILE_ERRORS 0",
-    rust: "(cargo clippy --offline -q 2>&1 || cargo check --offline -q 2>&1); echo COMPILE_ERRORS $?",
-    lua: "L=$(command -v luac5.4 || command -v luac5.3 || command -v luac); n=0; if [ -n \"$L\" ]; then for f in $(find . -name '*.lua'); do \"$L\" -p \"$f\" || n=$((n+1)); done; else echo 'luac not installed'; fi; echo COMPILE_ERRORS $n",
-    ruby: "n=0; for f in $(find . -name '*.rb'); do ruby -wc \"$f\" >/dev/null || n=$((n+1)); done; echo COMPILE_ERRORS $n",
-    bash: "n=0; for f in $(find . -name '*.sh'); do bash -n \"$f\" || n=$((n+1)); done; command -v shellcheck >/dev/null && shellcheck $(find . -name '*.sh') || true; echo COMPILE_ERRORS $n"
+    javascript: each("js", "node --check \"$f\""),
+    typescript: counted("tsc --noEmit --strict --target es2020 --module commonjs $(find . -name '*.ts' -not -path './node_modules/*')"),
+    c: counted("cc -std=c11 -Wall -Wextra -fsyntax-only $(find . -name '*.c')"),
+    cpp: counted("c++ -std=c++17 -Wall -Wextra -fsyntax-only $(find . -name '*.cpp')"),
+    go: "gofmt -l . | sed 's/$/: not gofmt-formatted/'; " + counted("go vet ./..."),
+    rust: counted("if cargo clippy --version >/dev/null 2>&1; then cargo clippy --offline -q; else cargo check --offline -q; fi"),
+    lua: "L=$(command -v luac5.4 || command -v luac5.3 || command -v luac); if [ -z \"$L\" ]; then echo 'luac not installed'; echo COMPILE_ERRORS 0; else " + each("lua", "\"$L\" -p \"$f\"") + "; fi",
+    ruby: each("rb", "ruby -wc \"$f\" >/dev/null"),
+    bash: each("sh", "bash -n \"$f\"", "command -v shellcheck >/dev/null && shellcheck $(cat .meridian-files); "),
+    java: counted("javac -Xlint:all -d .meridian-out $(find . -name '*.java')"),
+    kotlin: counted("kotlinc $(find . -name '*.kt') -d .meridian-out.jar"),
+    perl: each("pl", "perl -wc \"$f\""),
+    php: each("php", "php -l \"$f\" >/dev/null")
   };
+  LINT.web = LINT.javascript;
 
   function clean(ctx, lang, files) {
     var st = ctx.stage("clean");
     if (!LINT[lang]) { st.status = "skipped"; st.detail = "no checker for " + NAME[lang]; ctx.emit(); return Promise.resolve(null); }
     st.detail = "running " + NAME[lang] + "'s checkers in the Sandbox"; ctx.emit();
-    return MeridianEngines.code({ lang: lang, files: files, cmd: LINT[lang], limit: 180, memMB: 768 }, { from: "forge" }).then(function (r) {
+    return MeridianEngines.code({ lang: runsOn(lang), files: files, cmd: LINT[lang], limit: 240, memMB: 768 }, { from: "forge" }).then(function (r) {
       if (r.error) throw new Error(r.error);
       var text = String(r.out || "") + "\n" + String(r.err || ""), m = text.match(/COMPILE_ERRORS (\d+)/), errors = m ? Number(m[1]) : 0;
+      if (!m) throw new Error(r.timedOut ? "they took longer than 4 minutes" : "they ended without a result (exit " + r.exit + ")");
       var warns = text.split("\n").filter(function (l) { return /(?<![\w./-])[\w./-]+:\d+(:\d+)?:/.test(l) && !/COMPILE_ERRORS/.test(l); });
       var res = { errors: errors, warnings: warns.length, sample: warns.slice(0, 12), unavailable: /not installed|No module named/.test(text) ? "a checker is not installed" : "" };
       st.evidence.push(errors ? errors + " compile errors" : "compiles cleanly", warns.length + " warnings" + (res.unavailable ? " (" + res.unavailable + ")" : ""));
       st.status = errors ? "fail" : warns.length ? "warn" : "ok"; st.detail = (errors ? errors + " errors, " : "") + warns.length + " warnings"; ctx.emit();
       return res;
-    }, function (e) { st.status = "warn"; st.detail = "the checkers did not run: " + e; ctx.emit(); return null; });
+    }).catch(function (e) { st.status = "warn"; st.detail = "the checkers did not run: " + String(e && e.message || e); ctx.emit(); return null; });
   }
 
   /* ---------------------------------------------------------------- security */
@@ -293,18 +305,23 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
     { id: "code-injection", sev: "high", langs: ["python"], rx: /\b(eval|exec)\s*\(/, what: "eval/exec of data", fix: "parse the data (ast.literal_eval, json) instead of running it" },
     { id: "unsafe-deserialize", sev: "medium", langs: ["python"], rx: /\bpickle\.loads?\s*\(|\byaml\.load\s*\((?![^)]*SafeLoader)/, what: "deserializing untrusted data into objects", fix: "use json, or yaml.safe_load" },
     { id: "temp-race", sev: "medium", langs: ["python"], rx: /\btempfile\.mktemp\s*\(/, what: "a temporary file name that another process can take first", fix: "tempfile.mkstemp or NamedTemporaryFile" },
-    { id: "code-injection", sev: "high", langs: ["javascript", "typescript"], rx: /\beval\s*\(|\bnew\s+Function\s*\(/, what: "eval of data", fix: "parse the data (JSON.parse) instead of running it" },
-    { id: "shell-injection", sev: "high", langs: ["javascript", "typescript"], rx: /child_process[\s\S]{0,40}\bexec(Sync)?\s*\(|\bexec(Sync)?\s*\(\s*`/, what: "a shell command built from strings", fix: "execFile/spawn with an argument list" },
-    { id: "html-injection", sev: "medium", langs: ["javascript", "typescript"], rx: /\.innerHTML\s*=(?!\s*["'`]\s*["'`])/, what: "HTML built from data", fix: "textContent, or escape before inserting" },
+    { id: "code-injection", sev: "high", langs: ["javascript", "typescript", "web"], rx: /\beval\s*\(|\bnew\s+Function\s*\(/, what: "eval of data", fix: "parse the data (JSON.parse) instead of running it" },
+    { id: "shell-injection", sev: "high", langs: ["javascript", "typescript", "web"], rx: /child_process[\s\S]{0,40}\bexec(Sync)?\s*\(|\bexec(Sync)?\s*\(\s*`/, also: { when: /\bchild_process\b/, rx: /(?:^|[^.\w])exec(?:Sync)?\s*\(|\b(?:cp|child_?process|childProcess|proc)\.exec(?:Sync)?\s*\(/i }, what: "a shell command built from strings", fix: "execFile/spawn with an argument list" },
+    { id: "html-injection", sev: "medium", langs: ["javascript", "typescript", "web"], rx: /\.innerHTML\s*=(?!\s*["'`]\s*["'`])/, what: "HTML built from data", fix: "textContent, or escape before inserting" },
     { id: "unbounded-copy", sev: "high", langs: ["c", "cpp"], rx: /\bgets\s*\(|\bscanf\s*\(\s*"%s/, what: "input read without a size limit (buffer overflow)", fix: "fgets with the buffer size; %Ns in scanf" },
     { id: "unsafe-string", sev: "medium", langs: ["c", "cpp"], rx: /\b(strcpy|strcat|sprintf|vsprintf)\s*\(/, what: "string functions without a size limit", fix: "snprintf, strncpy with explicit termination, or std::string" },
     { id: "shell-injection", sev: "high", langs: ["c", "cpp"], rx: /\b(system|popen)\s*\(/, what: "a shell command from the program", fix: "execv/posix_spawn with an argument list" },
     { id: "shell-injection", sev: "high", langs: ["go"], rx: /exec\.Command\(\s*"(sh|bash)"\s*,\s*"-c"/, what: "a shell command built from strings", fix: "exec.Command with the program and its arguments" },
-    { id: "unsafe-block", sev: "info", langs: ["rust"], rx: /\bunsafe\s*\{/, what: "an unsafe block", fix: "keep it minimal and document why it is sound" },
+    { id: "unsafe-block", sev: "info", langs: ["rust"], rx: /\bunsafe\s*(\{|fn\b|impl\b|trait\b|extern\b)/, what: "unsafe code", fix: "keep it minimal and document why it is sound" },
     { id: "code-injection", sev: "high", langs: ["bash"], rx: /\beval\s+["$]/, what: "eval of data", fix: "avoid eval; use arrays for arguments" },
     { id: "dangerous-delete", sev: "high", langs: ["bash"], rx: /\brm\s+-[a-z]*r[a-z]*f?\s+["']?\$\{?\w+\}?\/?["']?(\s|$)/, what: "a recursive delete of a path held in a variable (empty variable = wrong folder)", fix: "check the variable is set and inside the project: ${VAR:?} and a prefix test" },
     { id: "pipe-to-shell", sev: "high", langs: ["bash"], rx: /\b(curl|wget)\b[^|]*\|\s*(ba)?sh\b/, what: "a downloaded script run directly", fix: "download, check its hash, then run" },
     { id: "code-injection", sev: "high", langs: ["ruby", "lua"], rx: /\b(eval|loadstring|os\.execute|`[^`]*#\{)/, what: "code or commands built from data", fix: "avoid evaluating data; pass arguments as a list" },
+    { id: "code-injection", sev: "high", langs: ["php"], rx: /\b(eval|shell_exec|passthru|popen|proc_open|system)\s*\(|(?<![>:\w])exec\s*\(/, what: "code or commands run from the page", fix: "avoid them; escapeshellarg on every argument where a command is needed" },
+    { id: "html-injection", sev: "medium", langs: ["php"], rx: /\becho\b[^;]*\$_(GET|POST|REQUEST|COOKIE)/, what: "input printed into the page as it came", fix: "htmlspecialchars" },
+    { id: "shell-injection", sev: "high", langs: ["perl"], rx: /\beval\s+["$]|\b(system|exec)\s*\(?\s*"[^"]*\$|`[^`]*\$/, what: "code or commands built from data", fix: "system with a list of arguments; no eval of strings" },
+    { id: "shell-injection", sev: "high", langs: ["java", "kotlin"], rx: /\.exec\s*\(\s*(?:"[^"]*"\s*\+|"[^"]*\$|\w+\s*\+)/, what: "a command built from strings", fix: "ProcessBuilder with a list of arguments" },
+    { id: "unsafe-deserialize", sev: "medium", langs: ["java", "kotlin"], rx: /\bObjectInputStream\s*\(/, what: "deserializing untrusted data into objects", fix: "a data format such as JSON" },
     { id: "weak-hash", sev: "low", rx: /\b(md5|sha1)\b/i, what: "MD5/SHA-1 (fine for change detection, not for security)", fix: "SHA-256 or better where it protects something" },
     { id: "plaintext", sev: "low", rx: /["']http:\/\/(?!127\.0\.0\.1|localhost)[^"']+["']/, what: "a plaintext http:// address", fix: "https://" }
   ];
@@ -312,11 +329,12 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
   function security(ctx, lang, files) {
     var st = ctx.stage("security"), found = [];
     files.forEach(function (f) {
-      String(f.text).split("\n").forEach(function (line, i) {
-        if (line.length > 4000) return;
-        RULES.forEach(function (r) {
-          if (r.langs && r.langs.indexOf(lang) < 0) return;
-          if (r.rx.test(line)) found.push({ file: f.path, line: i + 1, rule: r.id, severity: r.sev, what: r.what, fix: r.fix, code: clip(line.trim(), 160) });
+      var on = RULES.filter(function (r) { return !r.langs || r.langs.indexOf(lang) >= 0; }), whole = String(f.text), also = on.filter(function (r) { return r.also && r.also.when.test(whole); });
+      whole.split("\n").forEach(function (line, i) {
+        /* a minified file is one long line: it is read in pieces that overlap, never skipped */
+        var bits = []; for (var at = 0; at === 0 || at < line.length; at += 3600) bits.push(line.slice(at, at + 4000));
+        on.forEach(function (r) {
+          if (bits.some(function (b) { return r.rx.test(b) || also.indexOf(r) >= 0 && r.also.rx.test(b); })) found.push({ file: f.path, line: i + 1, rule: r.id, severity: r.sev, what: r.what, fix: r.fix, code: clip(line.trim(), 160) });
         });
       });
     });
@@ -376,7 +394,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
     var all = files.concat(docs);
     var manifest = all.map(function (f) { return sha256(f.text) + "  " + f.path; }).join("\n") + "\n";
     all.push({ path: "MANIFEST.sha256", text: manifest });
-    var lines = files.reduce(function (n, f) { return n + String(f.text).split("\n").length; }, 0), bytes = all.reduce(function (n, f) { return n + f.text.length; }, 0);
+    var lines = files.reduce(function (n, f) { return n + String(f.text).split("\n").length; }, 0), bytes = all.reduce(function (n, f) { return n + unescape(encodeURIComponent(f.text)).length; }, 0);
     st.detail = all.length + " files, " + lines + " lines of code, " + Math.round(bytes / 1024) + " KB"; st.status = "ok";
     st.evidence.push("README.md, FORGE.json and MANIFEST.sha256 (" + (all.length - 1) + " hashes) written");
     ctx.emit();
@@ -393,7 +411,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
       if (s.id === "learn" || (s.status !== "ok" && s.status !== "warn" && s.status !== "fail")) return;
       n++; told.push(askK("outcome", { action: "forge:" + s.id, ctx: c.slice(0, 64), reward: s.status === "ok" ? 1 : s.status === "warn" ? 0.6 : 0, evidence: String(s.detail || "").slice(0, 200) }).then(function (x) { if (x.state === "done") kept++; }));
     });
-    if (ok && r.architecture && r.architecture.parts) {
+    if (ok && r.architecture && r.architecture.parts && !(r.security && r.security.high)) {   /* a product with a high finding is no recipe to repeat */
       var body = "Kind: " + r.kind + ". Language: " + NAME[r.lang] + ". Built and proven by the Forge (" + (r.build ? r.build.rounds : "?") + " Sandbox rounds).\n"
         + "Parts in build order:\n" + r.architecture.parts.map(function (p) { return "- " + p.path + ": " + p.what; }).join("\n")
         + "\nRequirements: " + (ctx.spec.features || []).join("; ");
@@ -446,6 +464,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
       report.system = { installed: inst };
       var lc = chooseLang(kind, opts.lang, inst), lang = lc.lang;
       report.lang = lang; report.langWhy = lc.why;
+      if (lc.unknown) { sp.status = "fail"; sp.detail = "The Forge does not know the language \"" + clip(lang, 40) + "\". It writes: " + Object.keys(NAME).join(", ") + "."; ctx.emit(); return done(false, sp.detail); }
       var size = Math.max(1, Math.round(Number(opts.size) || kind.size));
       report.size = size;
       sp.evidence.push("kind: " + kind.label, "language: " + lc.why, "size: about " + size + " lines" + (opts.size ? " (yours)" : " (the kind's estimate; no cap)"));
@@ -483,8 +502,8 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
           var M = MM(), h = M ? M.health() : { state: "OFFLINE" }, ss = seats();
           var mem = null; try { var p = W.MeridianBus && MeridianBus.read("tlm.phone"); mem = p && p.data && p.data.memAvail ? Math.round(p.data.memAvail / 1048576 * 10) / 10 : null; } catch (e) { }
           report.system.tools = tv; report.system.health = h.state; report.system.seats = ss.map(function (s) { return s.id + " " + s.name; }); report.system.memGB = mem;
-          sy.evidence.push(NAME[lang] + ": " + (inst[lang] ? (tv[lang] || "installed") : "NOT installed"), "Core: " + h.state, "model slots: " + (ss.length ? ss.map(function (s) { return s.id; }).join(", ") : "none") + (via === "online" ? " (+ online)" : ""), mem != null ? "free memory " + mem + " GB" : "free memory unknown (Core reads it while a page asks)");
-          if (!inst[lang]) { sy.status = "fail"; sy.detail = NAME[lang] + " is not installed. Install: " + PKG[lang]; report.install = PKG[lang]; ctx.emit(); return done(false, sy.detail); }
+          sy.evidence.push(NAME[lang] + ": " + (inst[runsOn(lang)] ? (tv[lang] || "installed") : "NOT installed"), "Core: " + h.state, "model slots: " + (ss.length ? ss.map(function (s) { return s.id; }).join(", ") : "none") + (via === "online" ? " (+ online)" : ""), mem != null ? "free memory " + mem + " GB" : "free memory unknown (Core reads it while a page asks)");
+          if (!inst[runsOn(lang)]) { sy.status = "fail"; sy.detail = NAME[lang] + " is not installed. Install: " + pkgOf(lang); report.install = pkgOf(lang); ctx.emit(); return done(false, sy.detail); }
           if (h.state === "RECOVERY") { sy.status = "fail"; sy.detail = "Core is in Recovery: it takes no writes now"; ctx.emit(); return done(false, sy.detail); }
           if (!via) { sy.status = "fail"; sy.detail = "writing a program needs a model: load one in Chat (it is shared through Core) or set up an online model in Chat"; ctx.emit(); return done(false, sy.detail); }
           sy.status = "ok"; sy.detail = NAME[lang] + " " + (tv[lang] || "") + " · Core " + h.state.toLowerCase() + " · " + (via === "online" ? "online model" : ss.length + " model slot" + (ss.length > 1 ? "s" : "")); ctx.emit();
@@ -516,7 +535,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
             report.diagnosis = pn;
             if (pn.agreed) {
               ctx.stage("diagnosis").detail = "agreed cause tried in one more full build";
-              report.stages.forEach(function (s) { if (s.id === "build") { s.status = "running"; s.t0 = now(); s.ms = 0; s.evidence.push("second build with the agreed diagnosis"); } });
+              report.stages.forEach(function (s) { if (s.id === "build" || s.id === "architecture") { s.status = "running"; s.t0 = now(); s.ms = 0; s.evidence.push(s.id === "build" ? "second build with the agreed diagnosis" : "planned again for the second build"); } });
               ctx.emit();
               return buildLine(ctx, lang, size, via, K, pn.agreed.cause + " (" + pn.agreed.file + ":" + pn.agreed.line + "). Suggested fix: " + pn.agreed.fix);
             }
@@ -551,7 +570,9 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
    */
   function save(rep) {
     var M = MM();
-    if (!rep || !rep.product) return Promise.resolve({ ok: false, why: "Nothing to save." });
+    if (!rep || !rep.product || !Array.isArray(rep.product.files) || !rep.product.files.length) return Promise.resolve({ ok: false, why: "Nothing to save." });
+    var unsafe = rep.product.files.filter(function (f) { return !/^[\w][\w.+ -]*(\/[\w.][\w.+ -]*)*$/.test(String(f && f.path)) || /(^|\/)\.\.?(\/|$)/.test(f.path); })[0];
+    if (unsafe || !/^[a-z0-9][a-z0-9-]*$/.test(String(rep.product.name))) return Promise.resolve({ ok: false, why: "Not saved: the file name " + JSON.stringify(unsafe ? unsafe.path : rep.product.name) + " would leave the product's folder." });
     var d = new Date(), pad = function (x) { return (x < 10 ? "0" : "") + x; };   /* the phone's local time, as the owner reads it */
     var p = rep.product, folder = "forge/" + p.name + "-" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes());
     var dir = "$HOME/" + folder;
@@ -580,27 +601,37 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
         if (batch.length + piece.length > 90000) flush();
         batch += piece;
       }
-      var tail = "base64 -d " + q(f.path + ".b64") + " > " + q(f.path) + " && rm " + q(f.path + ".b64") + "; ";
+      var tail = "base64 -d " + q(f.path + ".b64") + " > " + q(f.path) + " || exit 5; rm " + q(f.path + ".b64") + "; ";   /* "a && b" would not stop a script under set -e */
       if (batch.length + tail.length > 90000) flush();
       batch += tail;
     });
     flush();
     jobs.push("cd " + dir + " || exit 4; v=\"${TMPDIR:-/tmp}/forge-verify.$$\"; sha256sum -c MANIFEST.sha256 > \"$v\" 2>&1; e=$?; tail -n 200 \"$v\"; rm -f \"$v\"; echo VERIFY_EXIT $e");
-    var k = 0, outs = [];
+    var k = 0, outs = [], made = false;
+    /* it stopped in the middle: the proof is closed as failed, and the half-written folder, which this save made itself, goes again */
+    function broke(why) {
+      if (M && pr.id) M.verify(pr.id, false, clip(why, 400));
+      var res = { ok: false, why: why, proof: pr.id || "" };
+      if (!made) return res;
+      return MeridianEngines.script("rm -rf -- \"" + dir + "\" && echo GONE", 60, { from: "forge", quiet: true }).then(function (r) { return !!r.ok && /GONE/.test(r.out); }, function () { return false; })
+        .then(function (gone) { res.why += gone ? ". The half-written folder was removed" : ". An unfinished folder is left: ~/" + folder; if (!gone) res.folder = "~/" + folder; return res; });
+    }
     function next() {
       if (k >= jobs.length) {
         var v = outs[outs.length - 1] || "", okAll = /VERIFY_EXIT 0/.test(v) && !/FAILED/.test(v);
-        if (M && pr.id) M.verify(pr.id, okAll, okAll ? "sha256sum -c: every file OK in ~/" + folder : "sha256sum -c did not pass: " + clip(v, 400));
-        return { ok: okAll, folder: "~/" + folder, proof: pr.id || "", verify: clip(v, 2000) };
+        if (!okAll) return broke("sha256sum -c did not pass: " + clip(v, 400));
+        if (M && pr.id) M.verify(pr.id, true, "sha256sum -c: every file OK in ~/" + folder);
+        return { ok: true, folder: "~/" + folder, proof: pr.id || "", verify: clip(v, 2000) };
       }
       var cmd = jobs[k++];
       return MeridianEngines.script(cmd, 180, { from: "forge", quiet: true }).then(function (r) {
-        if (!r.ok) return { ok: false, why: "Termux did not take step " + k + " of " + jobs.length + ": " + r.why, folder: k > 1 ? "~/" + folder : "" };
+        if (!r.ok) return broke("Termux did not take step " + k + " of " + jobs.length + ": " + r.why);
         outs.push(String(r.out || ""));
-        if (k === 1 && /EXISTS/.test(r.out)) return { ok: false, why: "~/" + folder + " already exists; nothing was written" };
-        if (r.code && k < jobs.length) return { ok: false, why: "writing stopped at step " + k + " of " + jobs.length + ": " + clip(r.out, 300), folder: "~/" + folder };
+        if (k === 1 && /EXISTS/.test(r.out)) return broke("~/" + folder + " already exists; nothing was written");
+        if (r.code && k < jobs.length) return broke("writing stopped at step " + k + " of " + jobs.length + ": " + clip(r.out, 300));
+        if (k === 1) made = /MADE/.test(r.out);
         return next();
-      });
+      }, function (e) { return broke("Termux did not take step " + k + " of " + jobs.length + ": " + String(e && e.message || e)); });
     }
     return next();
   }
@@ -610,7 +641,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
     running: function () { return running; }, last: function () { return last; },
     stop: function () { stopped = true; var C = CG(); if (C) C.cancel(); },
     /* for tests: the model-free parts */
-    _kindOf: kindOf, _security: function (lang, files) { var r = { stage: function () { return { evidence: [] }; }, emit: function () { } }; return security(r, lang, files); }, _sha256: sha256, _offensive: function (s) { return OFFENSIVE.test(s); }, _coverage: coverage,
+    _kindOf: kindOf, _slug: slug, _overlap: overlap, _seats: seats, _armMean: armMean, _lint: LINT, _clean: clean, _chooseLang: chooseLang, _security: function (lang, files) { var r = { stage: function () { return { evidence: [] }; }, emit: function () { } }; return security(r, lang, files); }, _sha256: sha256, _offensive: function (s) { return OFFENSIVE.test(s); }, _coverage: coverage,
     _learn: function (report, spec, builtOk) {
       var ctx = { report: report, spec: spec || {}, emit: function () {}, stage: function (id) {
         var s = (report.stages || []).filter(function (x) { return x.id === id; })[0];

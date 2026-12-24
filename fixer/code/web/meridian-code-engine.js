@@ -94,9 +94,10 @@
         edge: "test_edge.py", isTest: /(^|\/)test_[\w-]*\.py$/, anchors: anchors,
         strict: "P=" + P + "\nT=\"py_compile, warnings as errors\"\n"
           + "if command -v ruff >/dev/null 2>&1; then T=\"$T, ruff (E9, F)\"; elif python3 -c 'import pyflakes' 2>/dev/null; then T=\"$T, pyflakes\"; else T=\"$T (ruff and pyflakes are not installed)\"; fi\n"
-          + "echo \"MERIDIAN-TOOLS: $T\"\npython3 -m py_compile *.py || exit 1\n"
+          + "echo \"MERIDIAN-TOOLS: $T\"\npython3 -m py_compile $P || exit 1\n"
           + "if command -v ruff >/dev/null 2>&1; then ruff check --no-cache --select E9,F $P || exit 1; elif python3 -c 'import pyflakes' 2>/dev/null; then python3 -m pyflakes $P || exit 1; fi\n"
-          + "for t in test_*.py; do python3 -W error \"$t\" || exit 1; done\n",
+          /* a warning counts where the program raises it, by its modules: the locked tests cannot be changed, so theirs do not */
+          + "W=; for f in $P; do W=\"$W -W error:::${f%.py}\"; done\nfor t in test_*.py; do python3 $W \"$t\" || exit 1; done\n",
         strictLabel: "py_compile, ruff or pyflakes, warnings as errors, then the tests",
         cov: "python3 meridian_cov.py || exit 1\n", covFiles: ["meridian_cov.py"]
       };
@@ -200,7 +201,7 @@
     php: function () {
       var P = progOf("php", ["test.php", "test_edge.php"]), anchors = "php test.php || exit 1\n[ ! -f test_edge.php ] || php test_edge.php || exit 1\n";
       return { edge: "test_edge.php", isTest: /(^|\/)test(_edge)?\.php$/, anchors: anchors,
-        strict: "echo \"MERIDIAN-TOOLS: php -l, notices and warnings as errors\"\nfor f in " + P + "; do php -l \"$f\" >/dev/null || exit 1; done\nphp -d error_reporting=-1 -d display_errors=stderr -r 'set_error_handler(function ($n, $s, $f, $l) { fwrite(STDERR, \"$f:$l: $s\\n\"); exit(1); }); require \"test.php\";' || exit 1\n[ ! -f test_edge.php ] || php test_edge.php || exit 1\n",
+        strict: "echo \"MERIDIAN-TOOLS: php -l, notices and warnings as errors\"\nfor f in " + P + "; do php -l \"$f\" >/dev/null || exit 1; done\nphp -d error_reporting=-1 -d display_errors=stderr -r 'set_error_handler(function ($n, $s, $f, $l) { if (!(error_reporting() & $n)) return false; fwrite(STDERR, \"$f:$l: $s\\n\"); exit(1); }); require \"test.php\";' || exit 1\n[ ! -f test_edge.php ] || php test_edge.php || exit 1\n",
         strictLabel: "php -l and every notice or warning as an error, then the tests", cov: anchors + "echo \"MERIDIAN-COV-BLOCKED no coverage reader for PHP in the Sandbox (Xdebug/PCOV are not part of it)\"\n" };
     },
     bash: function () {
@@ -277,7 +278,7 @@
     "    if (prog.indexOf(rel) >= 0) (runs[rel] = runs[rel] || []).push(s.functions);",
     "  }",
     "}",
-    "function blockEnd(src, at) { let d = 0; for (let i = src.indexOf('{', at); i >= 0 && i < src.length; i++) { if (src[i] === '{') d++; else if (src[i] === '}' && --d === 0) return i + 1; } return src.length; }",
+    String(blockEnd),
     "for (const rel of prog) {",
     "  const src = fs.readFileSync(rel, 'utf8'), seen = new Uint8Array(src.length), skip = new Uint8Array(src.length);",
     "  for (const fns of runs[rel] || []) {",
@@ -287,7 +288,7 @@
     "    all.forEach(r => { for (let i = r.s; i < r.e && i < src.length; i++) cnt[i] = r.c; if (r.main) for (let i = r.s; i < r.e && i < src.length; i++) skip[i] = 1; });",
     "    for (let i = 0; i < src.length; i++) if (cnt[i] > 0) seen[i] = 1;",
     "  }",
-    "  if (process.env.MCOV_WEB) { const m = /if\\s*\\(\\s*typeof\\s+document\\s*!==?\\s*['\"]undefined['\"]\\s*\\)/.exec(src); if (m) { const e = blockEnd(src, m.index); for (let i = m.index; i < e; i++) skip[i] = 1; } }",
+    "  if (process.env.MCOV_WEB) { const re = /if\\s*\\(\\s*typeof\\s+document\\s*!==?\\s*['\"]undefined['\"]\\s*\\)/g; let m; while ((m = re.exec(src))) { const e = blockEnd(src, m.index); for (let i = m.index; i < e; i++) skip[i] = 1; re.lastIndex = Math.max(e, re.lastIndex); } }",
     "  let pos = 0, total = 0, cov = 0; const missed = [];",
     "  src.split('\\n').forEach((line, n) => {",
     "    const code = line.replace(/\\/\\/.*$/, '').trim(), start = pos; pos += line.length + 1;",
@@ -303,7 +304,18 @@
   var HELPERS = { "meridian_cov.py": PY_COV, "meridian_cov.js": JS_COV };
 
   /* ---------- reading the output ---------- */
-  function blockEnd(src, at) { var d = 0; for (var i = src.indexOf("{", at); i >= 0 && i < src.length; i++) { if (src[i] === "{") d++; else if (src[i] === "}" && --d === 0) return i + 1; } return src.length; }
+  /* where the block that opens after "at" ends; a brace in a string or a comment is none. The coverage helper carries the same function */
+  function blockEnd(src, at) {
+    for (var d = 0, i = src.indexOf("{", at), q = ""; i >= 0 && i < src.length; i++) {
+      var c = src[i], n = src[i + 1];
+      if (q) { if (c === "\\" && q !== "//" && q !== "/*") i++; else if (q === "//" ? c === "\n" : q === "/*" ? c === "*" && n === "/" : c === q || c === "\n" && q !== "`") { if (q === "/*") i++; q = ""; } continue; }
+      if (c === "/" && (n === "/" || n === "*")) { q = c + n; i++; }
+      else if (c === "\"" || c === "'" || c === "`") q = c;
+      else if (c === "{") d++;
+      else if (c === "}" && --d === 0) return i + 1;
+    }
+    return src.length;
+  }
   function lineAt(src, off) { return src.slice(0, off).split("\n").length; }
   /* Go: the cover profile ("file:l1.c1,l2.c2 statements count"); func main does not count */
   function goCov(out, files) {
@@ -313,10 +325,16 @@
       var m = /^func main\(\)/m.exec(f.text || ""); if (!m) return;
       skip[f.path] = [lineAt(f.text, m.index), lineAt(f.text, blockEnd(f.text, m.index) - 1)];
     });
+    /* the profile says "app/cmd/main.go"; two files called util.go in two folders are two files */
+    var named = {}, nameOf = function (p) {
+      if (named[p]) return named[p];
+      var hit = (files || []).map(function (f) { return f.path; }).filter(function (x) { return p === x || p.slice(-x.length - 1) === "/" + x; }).sort(function (a, b) { return b.length - a.length; })[0];
+      return named[p] = hit || p.replace(/^.*\//, "");
+    };
     var per = {};
     out.slice(at).split("\n").forEach(function (l) {
-      var m = l.match(/^(?:[^\s:]*\/)?([\w.-]+\.go):(\d+)\.\d+,(\d+)\.\d+ (\d+) (\d+)$/); if (!m || /_test\.go$/.test(m[1])) return;
-      var f = m[1], a = +m[2], b = +m[3], n = +m[4], c = +m[5], s = skip[f];
+      var m = l.match(/^([^\s:]+\.go):(\d+)\.\d+,(\d+)\.\d+ (\d+) (\d+)$/); if (!m || /_test\.go$/.test(m[1])) return;
+      var f = nameOf(m[1]), a = +m[2], b = +m[3], n = +m[4], c = +m[5], s = skip[f];
       if (s && a >= s[0] && b <= s[1]) return;
       var p = per[f] = per[f] || { file: f, covered: 0, total: 0, missed: [], seen: {} };
       var key = a + "," + b; if (p.seen[key]) { if (c > 0 && !p.seen[key].c) { p.seen[key].c = true; p.covered += p.seen[key].n; } return; }
@@ -360,7 +378,7 @@
   }
   /* a rough count of the checks in a test file, for the report and to see that rewritten tests did not lose checks */
   function checks(text) {
-    var m = String(text || "").match(/\bassert\w*\s*[\(!]|\bassert\s|\bexpect\s*\(|\bt\.(Error|Fatal)f?\s*\(|\bif\s*\(?.*\)?\s*\{?\s*(fail|return 1|throw|t\.Error|exit 1)|\bcheck\s*\(|\bCHECK\s*\(|\brefute\w*\s*\(/g);
+    var m = String(text || "").replace(/^\s*(#(?!define|\[)|\/\/|--|\/?\*).*$/gm, "").match(/\bassert\w*\s*[\(!]|\bassert\s|\bexpect\s*\(|\bt\.(Error|Fatal)f?\s*\(|\bif\s*\(?.*\)?\s*\{?\s*(fail|return 1|throw|t\.Error|exit 1)|\bcheck\s*\(|\bCHECK\s*\(|\brefute\w*\s*\(/g);
     return m ? m.length : 0;
   }
 
@@ -382,7 +400,16 @@
     [/ \* (?!=)/, " / ", "* -> /"], [/ && /, " || ", "&& -> ||"], [/ \|\| /, " && ", "|| -> &&"], [/ and /, " or ", "and -> or"], [/ or /, " and ", "or -> and"],
     [/\bTrue\b/, "False", "True -> False"], [/\bFalse\b/, "True", "False -> True"], [/\btrue\b/, "false", "true -> false"], [/\bfalse\b/, "true", "false -> true"]
   ];
-  function inQuotes(line, at) { var q = 0, d = 0; for (var i = 0; i < at; i++) { if (line[i] === "'" ) q ^= 1; else if (line[i] === '"') d ^= 1; } return q || d; }
+  /* is this place of the line inside a string? An escaped quote ends none, an apostrophe inside "..." opens none, nor does a Rust lifetime ('a) */
+  function inQuotes(line, at) {
+    for (var i = 0, q = ""; i < at; i++) {
+      var c = line[i];
+      if (q) { if (c === "\\") i++; else if (c === q) q = ""; }
+      else if (c === "'" && /[&<]/.test(line[i - 1] || "") && /^'[a-z_]\w*(?!\w*')/.test(line.slice(i))) continue;   /* &'a str, <'a> */
+      else if (c === "\"" || c === "'" || c === "`") q = c;
+    }
+    return !!q;
+  }
   function codeLine(l) { var t = l.trim(); return t && !/^(#|\/\/|\/\*|\*|import |from |#include|using |package |require|use |--)/.test(t) && !/^["'`]/.test(t); }
   /* lines no test can reach, left out as in coverage: main() and the __main__ guard, C/C++ code under #ifndef TESTING, the
      require.main line, func main, a web page's DOM wiring */
@@ -418,13 +445,15 @@
     extra.push({ path: "mut/anchors.sh", text: P.anchors });
     var tce = (lang === "c" || lang === "cpp") ? (lang === "cpp" ? "c++ -std=c++17" : "cc -std=c11") + " -O2 -DTESTING -S -o" : "";
     var bad = "SyntaxError|IndentationError|: error:|error\\[E[0-9]+\\]|error TS[0-9]+|undefined reference|cannot find symbol|Parse error|syntax error";
-    var cmd = "n=" + picked.length + "; k=1\nwhile [ $k -le $n ]; do\n"
+    /* what a build left behind is not copied for each mutant; cargo builds them all into one target folder */
+    var LEFT = ["mut", "mrun", "mlog", "target", "covo", "so", "out", "sout", "corpus", "node_modules", ".git", "test_bin", "edge_bin", "fuzz_bin"].map(function (x) { return " -e " + x; }).join("");
+    var cmd = "export CARGO_TARGET_DIR=\"$PWD/target\"; n=" + picked.length + "; k=1\nwhile [ $k -le $n ]; do\n"
       + "  rm -rf mrun && mkdir mrun || exit 3\n"
-      + "  for f in $(ls -A | grep -v -x -e mut -e mrun -e mlog); do cp -R \"$f\" mrun/; done\n"
+      + "  ls -A | grep -v -x" + LEFT + " | while IFS= read -r f; do cp -R \"$f\" mrun/ || exit 3; done || exit 3\n"
       + "  cp -R mut/$k/. mrun/ || exit 3\n"
-      + (tce ? "  mf=$(cd mut/$k && ls); if " + tce + " mo.s \"$mf\" 2>/dev/null && " + tce + " mm.s \"mrun/$mf\" 2>/dev/null && cmp -s mo.s mm.s; then rm -f mo.s mm.s; echo \"MERIDIAN-MUT $k equivalent\"; k=$((k + 1)); continue; fi; rm -f mo.s mm.s\n" : "")
+      + (tce ? "  mf=$(cd mut/$k && find . -type f | head -n 1); if " + tce + " mo.s \"$mf\" 2>/dev/null && " + tce + " mm.s \"mrun/$mf\" 2>/dev/null && cmp -s mo.s mm.s; then rm -f mo.s mm.s; echo \"MERIDIAN-MUT $k equivalent\"; k=$((k + 1)); continue; fi; rm -f mo.s mm.s\n" : "")
       + "  ( cd mrun && timeout " + MUT_S + " sh ../mut/anchors.sh ) > mlog 2>&1; rc=$?\n"
-      + "  if grep -qE '" + bad + "' mlog; then st=invalid; elif [ $rc -eq 0 ]; then st=survived; else st=killed; fi\n"
+      + "  if [ $rc -eq 0 ]; then st=survived; elif grep -qE '" + bad + "' mlog; then st=invalid; else st=killed; fi\n"
       + "  echo \"MERIDIAN-MUT $k $st\"; k=$((k + 1))\ndone\nrm -rf mrun mlog\n";
     return { mutants: picked, extra: extra, cmd: cmd, timeoutS: Math.min(600, picked.length * MUT_S + 60) };
   }
@@ -460,12 +489,11 @@
     jvm: /^\s*(?:(?:public|private|protected|internal|static|final|abstract|open|override|data|sealed|suspend)\s+)*(?:fun|class|interface|object|enum\s+class|val|var)\s+([A-Za-z_]\w*)|^\s*(?:(?:public|private|protected|static|final|abstract)\s+)+[\w<>\[\],\s]+\s+([A-Za-z_]\w*)\s*\(/
   };
   var DEF_OF = { typescript: "javascript", web: "javascript", cpp: "c", kotlin: "jvm", java: "jvm" };
+  /* strings and comments in one pass, whichever begins first: the apostrophe in "// don't" opens no string, the "//" in "http://" no comment */
   function stripCode(lang, t) {
-    t = String(t).replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g, '""');
-    if (lang === "python" || lang === "ruby" || lang === "bash") t = t.replace(/#[^\n]*/g, "");
-    else if (lang === "lua") t = t.replace(/--[^\n]*/g, "");
-    else t = t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-    return t;
+    var ch = lang === "rust" ? "'(?:[^'\\\\\\n]|\\\\[^\\n]*?)'" : "'(?:[^'\\\\\\n]|\\\\.)*'";
+    var com = lang === "python" || lang === "ruby" || lang === "bash" || lang === "perl" ? "#[^\\n]*" : lang === "lua" ? "--[^\\n]*" : (lang === "php" ? "#[^\\n]*|" : "") + "\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*";
+    return String(t).replace(new RegExp("(\"(?:[^\"\\\\\\n]|\\\\.)*\"|" + ch + "|`(?:[^`\\\\]|\\\\.)*`)|" + com, "g"), function (m, str) { return str ? '""' : " "; });
   }
   function repoMap(lang, files, o) {
     o = o || {}; var rx = DEF[DEF_OF[lang] || lang] || DEF.javascript, focus = o.focus || [], budget = o.budget || 4000;
@@ -481,8 +509,7 @@
     });
     var edges = {};
     src.forEach(function (f) {
-      var toks = stripCode(lang, f.text).match(/[A-Za-z_$][\w$]*/g) || [], own = {};
-      String(f.text).split("\n").forEach(function (l) { var m = rx.exec(l); if (m) { var nm = m.slice(1).filter(Boolean)[0]; if (nm) own[nm] = (own[nm] || 0) + 1; } });
+      var toks = stripCode(lang, f.text).match(/[A-Za-z_$][\w$]*/g) || [];
       var count = {}; toks.forEach(function (t) { count[t] = (count[t] || 0) + 1; });
       Object.keys(count).forEach(function (t) {
         (defs[t] || []).forEach(function (to) {
@@ -548,8 +575,11 @@
         p.helpers = (p.covFiles || []).map(function (n) { return { path: n, text: HELPERS[n] }; });
         return p;
       },
+      /* the one command that installs a language's tools in Termux ("" for one that is only planned), and the language Termux is asked about (a web page's tests run in Node) */
+      install: function (lang) { var c = CONTRACT[lang]; if (!c || c.status === "planned") return ""; return "pkg install -y " + c.pkg.replace(/ \+ typescript \(npm\)$/, "") + (lang === "typescript" ? " && npm install -g typescript" : ""); },
+      runsOn: function (lang) { return lang === "web" ? "javascript" : lang; },
       contract: function () { return JSON.parse(JSON.stringify(CONTRACT)); }, repoMap: repoMap, MUT_MIN: MUT_MIN, MUT_FLOOR: MUT_FLOOR, MUT_VALID: MUT_VALID, MUT_MAX: MUT_MAX, mutate: mutate, mutationScore: mutationScore,
-      coverage: coverage, tools: tools, fuzzState: fuzzState, missedText: missedText, checks: checks, helper: function (n) { return HELPERS[n] || ""; }
+      coverage: coverage, tools: tools, fuzzState: fuzzState, missedText: missedText, checks: checks, _inQuotes: inQuotes, _stripCode: stripCode, _blockEnd: blockEnd, helper: function (n) { return HELPERS[n] || ""; }
     };
   }
 })();

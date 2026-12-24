@@ -6,7 +6,7 @@
               Sandbox, its fix rounds), each told the interfaces and the public code of the programs it needs.
    4. Together run_all.sh, written by the model for the project folder, runs the programs together in the Sandbox and must
               print PROJECT OK; one fix round on the script when it does not. Said plainly when it still does not.
-   5. Save    everything in ~/meridian-builds/project-<name>/ (one folder per program, the owner's files, run_all.sh).
+   5. Save    everything in ~/meridian-builds/project-<name>-<date>/ (one folder per program, the owner's files, run_all.sh).
    window.MeridianProject: pane() -> html, wire(root), state(), parsePlan(text), order(plan), promptFor(plan, p, done),
    plan(), start(), stop(). The owner's own files go in as they are (path and text), never changed by the model. */
 (function (W) {
@@ -14,7 +14,7 @@
   if (W.MeridianProject) return;
   var D = document, MAXP = 8, NAME_RX = /^[a-z][a-z0-9_-]{1,30}$/;
   var S = fresh();
-  function fresh() { return { step: "idle", prompt: "", own: [], plan: null, err: "", cur: -1, res: {}, integ: null, live: null, t0: 0, stop: false, via: "", saved: "", inst: null, dropAsk: -1 }; }
+  function fresh() { return { step: "idle", prompt: "", own: [], plan: null, err: "", cur: -1, res: {}, integ: null, live: null, t0: 0, stop: false, via: "", saved: "", inst: null, dropAsk: -1, ownPath: "", ownText: "" }; }
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function CG() { return W.MeridianCodegen || null; }
   function say(m) { try { if (MeridianPage.need("app.toast")) MeridianPage.need("app.toast")(m); } catch (e) { } }
@@ -36,12 +36,15 @@
     if (a < 0 || b <= a) return { err: "The model did not answer with a plan." };
     try { o = JSON.parse(t.slice(a, b + 1)); } catch (e) { return { err: "The plan was not readable JSON." }; }
     var langs = (CG() && CG().langs()) || ["python"], seen = {};
+    var nameOf = function (raw) {   /* the naming rule, the same for a program and for a link to it */
+      var n = String(raw == null ? "" : raw).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+      return (/^[a-z]/.test(n) ? n : "p-" + n).slice(0, 31).replace(/-+$/, "");
+    };
     var ps = (Array.isArray(o.programs) ? o.programs : []).slice(0, MAXP).map(function (p) {
-      var n = String(p && p.name || "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 31);
-      if (!/^[a-z]/.test(n)) n = "p-" + n;
+      p = p || {}; var n = nameOf(p.name);
       if (seen[n]) return null; seen[n] = 1;   /* the same name twice is a slip of the plan: the first one stays */
       return { name: n, lang: langs.indexOf(String(p.lang || "").toLowerCase()) >= 0 ? String(p.lang).toLowerCase() : "python", lines: Math.max(20, Math.min(2000, Math.round(Number(p.lines) || 150))),
-        role: String(p.role || "").slice(0, 600), iface: String(p.interface || p.iface || "").slice(0, 900), needs: (Array.isArray(p.needs) ? p.needs : []).map(function (x) { return String(x).toLowerCase(); }) };
+        role: String(p.role || "").slice(0, 600), iface: String(p.interface || p.iface || "").slice(0, 900), needs: (Array.isArray(p.needs) ? p.needs : []).map(nameOf) };
     }).filter(function (p) { return p && NAME_RX.test(p.name) && p.role; });
     if (!ps.length) return { err: "The plan had no programs." };
     var names = ps.map(function (p) { return p.name; });
@@ -64,34 +67,32 @@
     return out;
   }
   /* 3.0.32 a language Termux lacks is offered for install (Termux's packages, as Code on request's contract names them) */
-  var PKG = { python: "python", c: "clang", cpp: "clang", javascript: "nodejs", typescript: "nodejs", bash: "bash", go: "golang", rust: "rust", lua: "lua54",
-    ruby: "ruby", java: "openjdk-21", kotlin: "openjdk-21 kotlin", perl: "perl", php: "php" };
-  function installCmd(lang) {
-    var pk = PKG[lang]; try { var k = W.MeridianCodeEngine && MeridianCodeEngine.contract()[lang]; if (k && /^[a-z0-9 .+-]+$/.test(k.pkg || "")) pk = k.pkg; } catch (e) { }
-    if (!pk) return "";
-    return "pkg install -y " + pk + (lang === "typescript" ? " && npm install -g typescript" : "") + " 2>&1 | tail -n 4; echo INSTALL_EXIT $?";
-  }
+  function eng() { return W.MeridianCodeEngine || null; }
+  function installCmd(lang) { var c = eng() ? eng().install(lang) : ""; return c ? "{ " + c + "; } 2>&1 | tail -n 4" : ""; }
+  /* does Termux have it: true, false, or null when that is not known yet */
+  function has(lang) { var k = eng() ? eng().runsOn(lang) : lang; return S.inst && typeof S.inst[k] === "boolean" ? S.inst[k] : null; }
   function install(lang) {
     var cmd = installCmd(lang); if (!cmd) { say("This language cannot be installed from here."); return; }
     S.installing = lang; S.instOut = ""; paint();
-    MeridianEngines.script(cmd, 900, { from: "code" }).then(function (r) { S.instOut = r.out; return MeridianEngines.ask("run", "tools", { fresh: true }, { from: "code" }); }).then(function (a) {
+    MeridianEngines.script(cmd, 900, { from: "code" }).then(function (r) { S.instOut = String(r.out || r.why || ""); return MeridianEngines.ask("run", "tools", { fresh: true }, { from: "code" }); }).then(function (a) {
         var o = a.output ? a.output.langs : {};
-        S.inst = o; var okd = o && o[lang];
+        S.inst = o; var okd = has(lang) === true;
         S.installing = ""; S.err = okd ? "" : lang + " is still not installed: " + (S.instOut.split("\n").filter(Boolean).slice(-2).join(" ") || "Termux gave no answer");
         try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say(okd ? lang + " installed in Termux" : lang + " did not install", okd ? "info" : "warn"); } catch (x) { }
         paint();
-      });
+      }).catch(function (e) { S.installing = ""; S.err = lang + " could not be installed: " + String(e && e.message || e); paint(); });
   }
   function problems(plan) {
-    var P = [], inst = S.inst;
+    var P = [];
     if (!plan || !plan.programs.length) return [{ text: "The plan has no programs.", block: true }];
     if (plan.programs.length > MAXP) P.push({ text: "More than " + MAXP + " programs: drop some.", block: true });
     plan.programs.forEach(function (p, k) {
       if (!NAME_RX.test(p.name)) P.push({ k: k, text: p.name + ": the name breaks the naming rule.", block: true });
       if (p.lines < 20 || p.lines > 2000) P.push({ k: k, text: p.name + ": size must be 20 to 2000 lines.", block: true });
-      if (inst && inst[p.lang] === false) P.push({ k: k, text: p.name + ": " + p.lang + " is not installed in Termux, so it cannot be tested. Install it here, or pick an installed language.", block: true, lang: p.lang });
+      if (has(p.lang) === false) P.push({ k: k, text: p.name + ": " + p.lang + " is not installed in Termux, so it cannot be tested. Install it here, or pick an installed language.", block: true, lang: p.lang });
       if (!String(p.iface || "").trim()) P.push({ k: k, text: p.name + ": no interface (what it reads, writes or prints); the programs that use it will guess.", block: false });
     });
+    plan.programs.forEach(function (p, k) { if (S.own.some(function (f) { return f.path.split("/")[0] === p.name; })) P.push({ k: k, text: p.name + ": one of your own files has the same name as its folder. Remove that file or plan again.", block: true }); });
     cycles(plan).forEach(function (c) { P.push({ text: "A loop: " + c.join(" → ") + ". Drop one of these links (× next to it).", block: true }); });
     return P;
   }
@@ -116,7 +117,10 @@
       if (!q) return;
       L.push("It uses " + q.name + " (" + q.lang + "): " + q.role + "\nInterface of " + q.name + ": " + q.iface);
       if (r && r.files && r.files.length) {
-        var main = r.files.filter(function (f) { return !/(^|\/)test/.test(f.path); })[0];
+        /* the program's own main file; a page is its script, not its style sheet */
+        var L0 = CG() && CG().layout ? CG().layout(q.lang) : null;
+        var code = r.files.filter(function (f) { return !(L0 && L0.isTest && L0.isTest.test(f.path)) && !/(^|\/)test/.test(f.path); });
+        var main = code.filter(function (f) { return L0 && f.path === L0.main; })[0] || code[0];
         if (main) L.push("The code of " + q.name + "/" + main.path + " (first lines):\n" + String(main.text).split("\n").slice(0, 60).join("\n"));
       }
     });
@@ -181,16 +185,19 @@
     scriptAsk(null).then(function (a) {
       if (!a.ok) return { ok: false, out: a.err || "No script." };
       var sc = fence(a.text);
+      if (S.stop) return { ok: false, out: "Stopped.", script: sc };
       return runAll(sc).then(function (r) {
         r.script = sc; if (r.ok || S.stop) return r;
-        return scriptAsk({ script: sc, out: r.out, exit: r.exit }).then(function (a2) { if (!a2.ok) return r; var sc2 = fence(a2.text); return runAll(sc2).then(function (r2) { r2.script = sc2; r2.fixed = true; return r2; }); });
+        return scriptAsk({ script: sc, out: r.out, exit: r.exit }).then(function (a2) { if (!a2.ok || S.stop) return r; var sc2 = fence(a2.text); return runAll(sc2).then(function (r2) { r2.script = sc2; r2.fixed = true; return r2; }); });
       });
-    }).then(function (r) { S.integ = r; S.step = "done"; S.live = null; paint(); });
+    }).catch(function (e) { return { ok: false, out: "It could not be run together: " + String(e && e.message || e) }; }).then(function (r) { S.integ = r; S.step = "done"; S.live = null; paint(); });
   }
   function save() {
     var Sv = W.MeridianCodegenSave; if (!Sv || !W.MeridianPhone) { say("Saving needs Termux."); return; }
-    var name = "meridian-builds/project-" + (S.plan.programs[0] ? S.plan.programs.map(function (p) { return p.name; }).join("-").slice(0, 40) : Date.now());
-    Sv.save(allFiles(S.integ && S.integ.script || ""), name, W.MeridianPhone).then(function (s) { S.saved = s.folder; paint(); say("Saved in ~/" + s.folder); }, function (e) { say(String(e && e.message || e)); });
+    /* a new folder every time: what was saved before, and changed since, is never written over */
+    var d = new Date(), pad = function (x) { return (x < 10 ? "0" : "") + x; }, stamp = "-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes());
+    var name = "meridian-builds/project-" + (S.plan.programs[0] ? S.plan.programs.map(function (p) { return p.name; }).join("-").slice(0, 40) : "") + stamp;
+    Sv.save(allFiles(S.integ && S.integ.script || ""), name, W.MeridianPhone).then(function (s) { S.saved = s.shown; paint(); say("Saved in " + s.shown); }, function (e) { say(String(e && e.message || e)); });
   }
   function stop() { S.stop = true; try { if (CG()) CG().cancel(); } catch (e) { } }
 
@@ -204,18 +211,18 @@
       + '<div class="cgln">' + cell("programs", ok + " / " + (S.plan ? S.plan.programs.length : 0)) + cell("tokens/s", v.tps ? (Math.round(v.tps * 10) / 10).toFixed(1) : "–") + cell("lines", String(lines.length)) + cell("tokens", String(v.tokens || 0)) + '</div>'
       + '<pre class="cgcode">' + (code ? E(lines.slice(-28).join("\n")) : '<span class="cgwait">' + E(v.name || "Waiting for the model…") + '</span>') + '<i class="cgcur"></i></pre></div>';
   }
-  function progRow(p, k) {
+  function progRow(p, k, all) {
     var r = S.res[p.name], st = r ? (r.ok ? "ok" : "er") : S.step === "writing" && S.cur === k ? "now" : "un";
-    var editable = S.step === "plan", inst = S.inst, probs = editable ? problems(S.plan).filter(function (x) { return x.k === k; }) : [];
+    var editable = S.step === "plan", probs = editable ? all.filter(function (x) { return x.k === k; }) : [];
     return '<li class="pj-p ' + st + '"><i>' + (st === "ok" ? "✓" : st === "er" ? "✗" : st === "now" ? "…" : String(k + 1)) + '</i><div><b>' + E(p.name) + '</b>'
-      + (editable ? '<span class="pj-ed"><label>Language<select data-pjlang="' + k + '">' + (CG() ? CG().langs() : [p.lang]).map(function (l) { var no = inst && inst[l] === false; return '<option value="' + E(l) + '"' + (l === p.lang ? " selected" : "") + '>' + E(l + (no ? " (not installed)" : "")) + '</option>'; }).join("") + '</select></label>'
+      + (editable ? '<span class="pj-ed"><label>Language<select data-pjlang="' + k + '">' + (CG() ? CG().langs() : [p.lang]).map(function (l) { var no = has(l) === false; return '<option value="' + E(l) + '"' + (l === p.lang ? " selected" : "") + '>' + E(l + (no ? " (not installed)" : "")) + '</option>'; }).join("") + '</select></label>'
         + '<label>Size<input data-pjlines="' + k + '" type="number" min="20" max="2000" value="' + p.lines + '" aria-label="lines"> lines</label>'
         + '<button type="button" class="ghost mbsmall' + (S.dropAsk === k ? " pj-sure" : "") + '" data-pjdrop="' + k + '">' + (S.dropAsk === k ? "Tap again to drop " + E(p.name) : "Drop") + '</button></span>'
         : '<small>' + E(p.lang + " · ~" + p.lines + " lines") + (r && r.report ? " · " + E(r.ok ? "its tests pass" : (r.report.failures || []).length ? "its tests fail" : r.report.note || "not working") : "") + '</small>')
       + '<p>' + E(p.role) + '</p><p class="pj-if"><b>Interface:</b> ' + E(p.iface || "none given") + '</p>'
       + (p.needs.length ? '<p class="pj-if"><b>Uses:</b> ' + p.needs.map(function (n) { return E(n) + (editable ? '<button type="button" class="pj-x" data-pjneed="' + k + '|' + E(n) + '" aria-label="' + E(p.name + " no longer uses " + n) + '">×</button>' : ""); }).join(" ") + '</p>' : "")
       + probs.map(function (x) { return '<p class="pj-prob' + (x.block ? " block" : "") + '">' + E(x.text)
-        + (x.lang && installCmd(x.lang) ? '<br><button type="button" class="ghost mbsmall" data-pjinst="' + E(x.lang) + '"' + (S.installing ? " disabled" : "") + '>' + (S.installing === x.lang ? "Installing " + E(x.lang) + "… (a few minutes)" : "Install " + E(x.lang)) + '</button><code class="pj-cmd">' + E(installCmd(x.lang).split(" 2>&1")[0]) + '</code>' : "") + '</p>'; }).join("")
+        + (x.lang && installCmd(x.lang) ? '<br><button type="button" class="ghost mbsmall" data-pjinst="' + E(x.lang) + '"' + (S.installing ? " disabled" : "") + '>' + (S.installing === x.lang ? "Installing " + E(x.lang) + "… (a few minutes)" : "Install " + E(x.lang)) + '</button><code class="pj-cmd">' + E(eng().install(x.lang)) + '</code>' : "") + '</p>'; }).join("")
       + (r && (r.files || []).length ? '<details><summary>' + E(r.files.length + " files") + '</summary>' + r.files.map(function (f) { return '<details><summary>' + E(f.path) + '</summary><pre>' + E(f.text) + '</pre></details>'; }).join("") + '</details>' : "")
       + '</div></li>';
   }
@@ -224,18 +231,19 @@
     if (!c) return '<p class="pmfine">Projects need meridian-codegen.js.</p>';
     var h = '<div class="pj" id="pjpane"><p class="pmfine">Several programs that work together. The model plans them first and you confirm; then they are written one by one, each tested on its own in the Sandbox, and at the end run together.</p>'
       + '<textarea id="pjprompt" autocomplete="off" spellcheck="false"' + (busy ? " disabled" : "") + ' placeholder="e.g. a sensor logger in C that writes CSV, a Python script that summarises the CSV, and a bash script that runs both every minute">' + E(S.prompt) + '</textarea>'
-      + '<details class="pj-own"' + (S.own.length ? " open" : "") + '><summary>Your own files · ' + S.own.length + '</summary>'
+      + '<details class="pj-own"' + (S.own.length || S.ownPath || S.ownText ? " open" : "") + '><summary>Your own files · ' + S.own.length + '</summary>'
       + S.own.map(function (f, k) { return '<div class="pj-of"><code>' + E(f.path) + '</code><small>' + String(f.text).split("\n").length + ' lines</small><button type="button" class="ghost mbsmall" data-pjownrm="' + k + '"' + (busy ? " disabled" : "") + '>Remove</button></div>'; }).join("")
-      + '<input id="pjownpath" placeholder="path in the project, e.g. data/config.json" autocapitalize="off"><textarea id="pjowntext" placeholder="paste the file" spellcheck="false"></textarea><button type="button" class="ghost" data-pjownadd="1"' + (busy ? " disabled" : "") + '>Add the file</button></details>'
+      + '<input id="pjownpath" placeholder="path in the project, e.g. data/config.json" autocapitalize="off" value="' + E(S.ownPath) + '"><textarea id="pjowntext" placeholder="paste the file" spellcheck="false">' + E(S.ownText) + '</textarea><button type="button" class="ghost" data-pjownadd="1"' + (busy ? " disabled" : "") + '>Add the file</button></details>'
       + '<div class="gnseg" role="group"><button type="button" data-pjvia="local" class="' + (v === "local" ? "on" : "") + '"' + (s.local ? "" : " disabled") + '>Local · ' + E(s.local ? s.local.name : "none") + '</button>'
       + '<button type="button" data-pjvia="online" class="' + (v === "online" ? "on" : "") + '"' + (s.online ? "" : " disabled") + '>Online · ' + E(s.online ? s.online.name : "none") + '</button></div>';
     if (S.err) h += '<p class="gnnote">' + E(S.err) + '</p>';
     if (S.step === "idle" || S.step === "planning") h += '<div class="gnfoot"><button class="btn" type="button" data-pjplan="1"' + (busy || !v ? " disabled" : "") + '>' + (S.step === "planning" ? "Planning…" : "Plan the project") + '</button></div>';
     if (S.plan) {
+      var pb = S.step === "plan" ? problems(S.plan) : [];   /* once for the whole plan, not once a row */
       h += '<div class="dgsec"><h3>' + (S.step === "plan" ? "The plan · check it before anything is written" : "The project") + '</h3>' + (S.plan.goal ? '<p class="gnnote">' + E(S.plan.goal) + '</p>' : "")
-        + '<ol class="pj-list">' + S.plan.programs.map(progRow).join("") + '</ol>' + (S.plan.together ? '<p class="pj-if"><b>Together:</b> ' + E(S.plan.together) + '</p>' : "") + '</div>';
+        + '<ol class="pj-list">' + S.plan.programs.map(function (p, k) { return progRow(p, k, pb); }).join("") + '</ol>' + (S.plan.together ? '<p class="pj-if"><b>Together:</b> ' + E(S.plan.together) + '</p>' : "") + '</div>';
       if (S.step === "plan") {
-        var pb = problems(S.plan), blk = pb.filter(function (x) { return x.block; }), gen = pb.filter(function (x) { return x.k == null; });
+        var blk = pb.filter(function (x) { return x.block; }), gen = pb.filter(function (x) { return x.k == null; });
         h += '<p class="pj-if"><b>Writing order:</b> ' + E(order(S.plan).map(function (p) { return p.name; }).join(" → ")) + '</p>'
           + gen.map(function (x) { return '<p class="pj-prob' + (x.block ? " block" : "") + '">' + E(x.text) + '</p>'; }).join("")
           + '<details class="pj-rules"><summary>The rules (' + RULES.length + ')</summary><ol>' + RULES.map(function (r) { return '<li>' + E(r) + '</li>'; }).join("") + '</ol>'
@@ -246,13 +254,19 @@
     if (busy && S.step !== "planning") h += '<div id="pjlive">' + liveHtml() + '</div><div class="gnfoot"><button class="ghost" type="button" data-pjstop="1">Stop</button></div>';
     if (S.integ) h += '<div class="dgsec"><h3>Together</h3><p class="dgst ' + (S.integ.ok ? "ok" : "er") + '">' + E(S.integ.ok ? "The programs work together: run_all.sh printed PROJECT OK" + (S.integ.fixed ? " (after one fix of the script)" : "") + "." : "Not proven together yet.") + '</p>'
       + (S.integ.out ? '<details' + (S.integ.ok ? "" : " open") + '><summary>output</summary><pre>' + E(S.integ.out) + '</pre></details>' : "") + (S.integ.script ? '<details><summary>run_all.sh</summary><pre>' + E(S.integ.script) + '</pre></details>' : "") + '</div>';
-    if (S.step === "done") h += '<div class="gnfoot"><button class="btn" type="button" data-pjsave="1">' + (S.saved ? "Saved in ~/" + E(S.saved) : "Save the project to Termux") + '</button><button class="ghost" type="button" data-pjnew="1">New project</button></div>';
+    if (S.step === "done") h += '<div class="gnfoot"><button class="btn" type="button" data-pjsave="1">' + (S.saved ? "Saved in " + E(S.saved) : "Save the project to Termux") + '</button><button class="ghost" type="button" data-pjnew="1">New project</button></div>';
     return h + '</div>';
   }
-  function paint() { var el = D.getElementById("pjpane"); if (!el) return; var t = D.createElement("div"); t.innerHTML = pane(); el.replaceWith(t.firstChild); }
+  /* a repaint comes at any moment (an answer from Termux, a timer): what is being typed and where the cursor stands stay */
+  function paint() {
+    var el = D.getElementById("pjpane"); if (!el) return;
+    var a = D.activeElement, id = a && a.id && el.contains(a) ? a.id : "", from = 0, to = 0; try { from = a.selectionStart; to = a.selectionEnd; } catch (e) { }
+    var t = D.createElement("div"); t.innerHTML = pane(); el.replaceWith(t.firstChild);
+    var b = id ? D.getElementById(id) : null; if (b && b.focus) { b.focus(); try { b.setSelectionRange(from, to); } catch (e) { } }
+  }
   var lt = 0;
   function livePaint() { if (lt) return; lt = setTimeout(function () { lt = 0; var el = D.getElementById("pjlive"); if (el) { el.innerHTML = liveHtml(); var pre = el.querySelector(".cgcode"); if (pre) pre.scrollTop = pre.scrollHeight; } }, 250); }
-  D.addEventListener("input", function (ev) { var t = ev.target; if (t && t.id === "pjprompt") S.prompt = t.value; });
+  D.addEventListener("input", function (ev) { var t = ev.target; if (!t) return; if (t.id === "pjprompt") S.prompt = t.value; else if (t.id === "pjownpath") S.ownPath = t.value; else if (t.id === "pjowntext") S.ownText = t.value; });
   D.addEventListener("change", function (ev) {
     var t = ev.target; if (!t || !S.plan) return;
     if (t.hasAttribute("data-pjlang")) { S.plan.programs[Number(t.getAttribute("data-pjlang"))].lang = t.value; paint(); }
@@ -275,9 +289,14 @@
     else if (b.hasAttribute("data-pjdrop")) { S.dropAsk = -1; var k = Number(b.getAttribute("data-pjdrop")), gone = S.plan.programs[k].name; S.plan.programs.splice(k, 1); S.plan.programs.forEach(function (p) { p.needs = p.needs.filter(function (n) { return n !== gone; }); }); if (!S.plan.programs.length) { S.plan = null; S.step = "idle"; } paint(); }
     else if (b.hasAttribute("data-pjownadd")) {
       var pth = String((D.getElementById("pjownpath") || {}).value || "").trim().replace(/^\/+/, ""), txt = String((D.getElementById("pjowntext") || {}).value || "");
-      if (!/^[\w.-]+(\/[\w.-]+)*$/.test(pth) || /(^|\/)\.\.(\/|$)/.test(pth)) { say("Give the file a path inside the project, like data/config.json"); return; }
+      if (!/^[\w.-]+(\/[\w.-]+)*$/.test(pth) || /(^|\/)\.\.?(\/|$)/.test(pth)) { say("Give the file a path inside the project, like data/config.json"); return; }
       if (!txt) { say("Paste the file's text first"); return; }
-      S.own = S.own.filter(function (f) { return f.path !== pth; }).concat([{ path: pth, text: txt.slice(0, 200000) }]); paint();
+      /* what Save would refuse at the end is refused now, before minutes of building */
+      var nx = S.own.filter(function (f) { return f.path !== pth; }).concat([{ path: pth, text: txt }]), top = pth.split("/")[0];
+      if (pth === "run_all.sh") { say("run_all.sh is written by the project itself: give the file another name"); return; }
+      if (S.plan && S.plan.programs.some(function (p) { return p.name === top; })) { say(top + "/ is the folder of a program: put the file somewhere else"); return; }
+      try { if (W.MeridianCodegenSave) W.MeridianCodegenSave.validate(nx, "x"); } catch (e) { say(String(e.message || e)); return; }
+      S.own = nx; S.ownPath = ""; S.ownText = ""; paint();
     }
     else if (b.hasAttribute("data-pjownrm")) { S.own.splice(Number(b.getAttribute("data-pjownrm")), 1); paint(); }
   });

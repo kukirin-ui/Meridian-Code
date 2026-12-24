@@ -30,6 +30,7 @@ const w = {
 w.window = w;
 vm.createContext(w);
 vm.runInContext(__K.page, w);
+vm.runInContext(fs.readFileSync(__K.web("meridian-code-engine.js"), "utf8"), w, { filename: "meridian-code-engine.js" });
 vm.runInContext(fs.readFileSync(__K.web("meridian-project.js"), "utf8"), w, { filename: "meridian-project.js" });
 const P = w.MeridianProject;
 
@@ -38,6 +39,8 @@ ok(!!bad.err, "an answer that is not a plan is refused", JSON.stringify(bad));
 const pl = P.parsePlan(JSON.stringify(PLAN));
 ok(pl.programs.length === 3 && pl.programs.map((p) => p.name).join() === "runner,summary,logger", "the plan keeps three programs: names made safe, the duplicate dropped", pl.programs.map((p) => p.name).join());
 ok(pl.programs[2].lang === "c" && pl.programs.every((p) => p.needs.every((n) => ["logger", "summary"].includes(n))), "languages and needs are checked against what exists");
+{ const long = "1" + "a".repeat(40), r = P.parsePlan(JSON.stringify({ programs: [{ name: long, lang: "python", lines: 40, role: "x", interface: "i", needs: [] }, { name: "User", lang: "python", lines: 40, role: "y", interface: "i", needs: [long] }] }));
+  ok(r.programs.length === 2 && r.programs[0].name.length <= 31 && r.programs[1].needs[0] === r.programs[0].name, "a long name that starts with a digit is made to fit, and the link to it follows (the program vanished before)", JSON.stringify(r)); }
 ok(P.order(pl).map((p) => p.name).join() === "logger,summary,runner", "written in the order the needs give: logger, summary, runner");
 /* 3.0.32 the stricter plan: the rules, a loop, a language Termux lacks; each blocks Write until fixed */
 {
@@ -51,7 +54,7 @@ ok(P.order(pl).map((p) => p.name).join() === "logger,summary,runner", "written i
   ok(/The rules \(9\)/.test(h) && /Writing order:/.test(h) && /Fix 1 problem first/.test(h) && /disabled>Fix/.test(h) && /data-pjneed="0\|beta"/.test(h), "the plan shows its rules and writing order; Write is held with the count of problems; each link can be dropped", (h.match(/Fix \d+ problems? first/) || [""])[0]);
   P._set({ plan: pl, step: "plan" }); const h2 = P.pane();
   ok(/data-pjinst="c"/.test(h2) && /Install c/.test(h2) && /pkg install -y clang/.test(h2), "a missing language is offered for install, with the exact command", (h2.match(/<code class="pj-cmd">[^<]*/) || [""])[0]);
-  ok(P.installCmd("typescript") === "pkg install -y nodejs && npm install -g typescript 2>&1 | tail -n 4; echo INSTALL_EXIT $?" && P.installCmd("cobol") === "", "TypeScript also gets its compiler from npm; an unknown language gets no command");
+  ok(P.installCmd("typescript") === "{ pkg install -y nodejs && npm install -g typescript; } 2>&1 | tail -n 4" && P.installCmd("cobol") === "", "TypeScript also gets its compiler from npm; an unknown language gets no command");
   const jobs = w.__jobs = []; w.MeridianSandbox.job = (cmd) => { jobs.push(cmd); return Promise.resolve({ out: "Setting up clang\nINSTALL_EXIT 0\n", code: 0 }); };
   w.MeridianSandbox.installed = () => Promise.resolve({ python: true, c: /clang/.test(jobs.join()), bash: true, javascript: true });
   P.install("c");
@@ -62,7 +65,7 @@ P._set({ prompt: "a sensor logger, a summary and a runner", own: [{ path: "data/
 P.plan();
 setTimeout(() => {
   const S = P.state();
-  ok(/^pkg install -y clang/.test(w.__jobs[0] || "") && S.inst && S.inst.c === true && !S.installing, "Install runs Termux's package install, then checks again: c is there", w.__jobs[0]);
+  ok(/^\{ pkg install -y clang; \}/.test(w.__jobs[0] || "") && S.inst && S.inst.c === true && !S.installing, "Install runs Termux's package install, then checks again: c is there", w.__jobs[0]);
   ok(S.step === "plan" && S.plan.programs.length === 3 && writes.length === 0, "planning stops at the plan: nothing is written before the owner confirms");
   ok(/data\/config\.json/.test(asks[0][1].content), "the owner's own files are given to the planner");
   P.start();

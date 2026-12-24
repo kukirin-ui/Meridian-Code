@@ -10218,7 +10218,7 @@ familyRunCheck();
         return mfConfirm("Save " + generated.length + " files to " + folder + "? Existing files with the same names will be overwritten.", { ok: "Save files", danger: true }).then(function (ok) {
           if (!ok) return;
           return Saver.save(generated, folder, MeridianPhone).then(function (result) {
-            say("Saved " + result.files.length + " files to " + result.folder + ".");
+            say("Saved " + result.files.length + " files to " + (result.shown || result.folder) + ".");
           }, function (err) {
             say((err && err.partial ? "Partial save: " + (err.written || []).length + " files written. " : "Save failed: ") + String(err && err.message || err));
           });

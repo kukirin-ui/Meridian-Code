@@ -176,7 +176,7 @@
   }
   function parse(r, model) {
     if (!r.ok) return { ok: false, err: r.err || "The model did not answer.", model: model, code: r.code || 0 };
-    if (/^\s*data:/.test(r.text || "")) {   /* 3.0.32 a streamed answer */
+    if (/^\s*(?:(?::|event:|id:|retry:)[^\n]*\n\s*)*data:/.test(r.text || "")) {   /* 3.0.32 a streamed answer; it can begin with a comment (": keep-alive") */
       var sj = sseJoin(r.text), st = String(sj.text || "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "");
       var stps = sj.timings && sj.timings.predicted_per_second ? Number(sj.timings.predicted_per_second) : (sj.n && r.ms > 0 ? sj.n / (r.ms / 1000) : 0);
       return st.trim() ? { ok: true, text: st, tps: stps, tokens: sj.n, model: model } : { ok: false, err: "The model's answer was empty.", model: model };
@@ -212,6 +212,8 @@
 
   /* ---------- reading the model's files ---------- */
   function safePath(p) { return /^[\w][\w.\/-]{0,120}$/.test(p) && p.split("/").indexOf("..") < 0; }
+  /* these are built with "*.ext" in the project's own folder: a source file in a sub-folder would silently not be part of the program */
+  function flatOK(path, lang) { var c = L[lang]; return !(c.build && c.build.indexOf("*." + c.ext) >= 0) || path.indexOf("/") < 0; }
   /* partial: a part of a program in parts that is not the last; the entry file comes with the last part */
   function validateFiles(files, lang, partial) {
     if (!Array.isArray(files) || !files.length) return "No files were returned.";
@@ -220,6 +222,7 @@
       var f = files[i], path = String(f && f.path || ""), body = String(f && f.text || "");
       if (!safePath(path)) return "Unsafe or invalid file path: " + path;
       if (seen[path]) return "Duplicate file path: " + path;
+      if (!flatOK(path, lang)) return "The build takes the files of the project folder itself, not of a sub-folder: " + path;
       seen[path] = true;
       total += body.length;
       if (L[lang].isTest.test(path)) tests++;
@@ -248,7 +251,7 @@
     var c = L[lang];
     return "You write complete, working " + lang + " programs and their tests for Termux on Android (no root, no network, no input from the user).\n"
       + "Programs are deterministic: no clock, no randomness without a fixed seed, no network, no reading stdin.\n"
-      + "Layout: " + c.rule + "\nThe test command is: " + (c.build ? c.build + " && " : "") + c.cmd + "\n"
+      + "Layout: " + c.rule + (flatOK("a/b", lang) ? "" : " Every file is in the project folder itself: no sub-folders.") + "\nThe test command is: " + (c.build ? c.build + " && " : "") + c.cmd + "\n"
       + "Write every file in full, each as:\n### FILE: <path>\n```" + lang + "\n<the whole file>\n```\nNo text between files except a one-line note at the end.";
   }
   function writePrompt(prompt, lang, lines) {
@@ -299,7 +302,7 @@
       if (!m) return;
       var path = m[1], count = Number(m[2]), what = m[3].trim();
       if (!safePath(path) || path.split("/").some(function (x) { return !x || x === "." || x === ".."; }) ||
-          !planExtensionOK(path, lang) || L[lang].isTest.test(path) || seen[path] || !isFinite(count) || count < 1 || !what) { invalid = true; return; }
+          !planExtensionOK(path, lang) || !flatOK(path, lang) || L[lang].isTest.test(path) || seen[path] || !isFinite(count) || count < 1 || !what) { invalid = true; return; }
       seen[path] = true;
       parts.push({ path: path, requestedLines: Math.max(20, Math.min(ONE_GO, count)), lines: 0, what: what.slice(0, 300) });
     });
@@ -318,6 +321,14 @@
     if (parts.reduce(function (n, p) { return n + p.lines; }, 0) > total) return [];
     parts.forEach(function (p) { delete p.requestedLines; });
     return parts;
+  }
+
+  /* a review may change the order of the parts, nothing else: the same parts, each once, the entry file last */
+  function reordered(plan, p2, main) {
+    var by = {}, out = []; plan.forEach(function (p) { by[p.path] = p; });
+    (Array.isArray(p2) ? p2 : []).forEach(function (p) { var x = p && by[p.path]; if (x) { out.push(x); delete by[p.path]; } });
+    if (out.length !== plan.length || p2.length !== plan.length) return plan;
+    return out.filter(function (p) { return p.path !== main; }).concat(out.filter(function (p) { return p.path === main; }));
   }
 
   /* ---------- the Sandbox and Diagnose ---------- */
@@ -430,7 +441,7 @@
      run, so a slow model drops to one candidate everywhere. held: test files an earlier part already proved; they are
      never repaired (a new failure in them comes from the new part). -> { ok, files, attempts, proven, tests: { lockedAt, repairs } } */
   function prove(lang, files, via, prompt, part, emit, st, held, mode) {
-    var attempts = [], proven = [], tests = { lockedAt: 0, repairs: 0 }, isT = isTestOf(lang, mode), rounds = (mode && mode.rounds) || MAX_ROUNDS;
+    var attempts = [], proven = [], dry = 0, tests = { lockedAt: 0, repairs: 0 }, isT = isTestOf(lang, mode), rounds = (mode && mode.rounds) || MAX_ROUNDS;
     function out(ok, cur, extra) { return Object.assign({ ok: ok, files: cur, attempts: attempts, proven: proven, tests: tests }, extra || {}); }
     function runOnce(cur, n, cand) {
       emit({ step: "sandbox", round: n, part: part, candidate: cand });
@@ -473,7 +484,7 @@
       emit({ step: tf ? "fix-tests" : "fix", round: n, part: part });
       function tryOne(feedback) {
         var t0 = Date.now();
-        return fix(lang, cur, r, via, prompt, { editable: editable, goal: goal, sample: k, feedback: feedback, mode: mode }).then(function (fx) {
+        return fix(lang, cur, r, via, prompt, { editable: editable, goal: goal, sample: Math.min(2, k + dry), feedback: feedback, mode: mode }).then(function (fx) {
           if (Date.now() - t0 > SLOW_FIX_MS) st.cands = 1;
           k++; a.fixedBy = fx.by + (tf ? " (test repair " + tests.repairs + " of " + TEST_REPAIRS + ")" : ""); if (fx.route) a.route = fx.route;
           if (fx.reader) a.reader = fx.reader;   /* { name, ms, kind, summary, used, why } of Diagnose's reader step */
@@ -490,8 +501,10 @@
       }
       return tryOne(null).then(function () {
         addNote(a, notes.join(" ").trim());
-        /* no usable reply at all: the round is used up, the same failure is tried again */
-        if (!best) return step(n + 1, cur, run, prevFail);
+        /* no usable reply at all: the round is used up. Asked again the same way it would answer the same, so the next one is asked
+           differently (the next sample); after two such rounds in a row nothing new is to be expected */
+        if (!best) { if (++dry >= 3) return out(false, cur, { note: "No usable fix came back " + dry + " times in a row." }); return step(n + 1, cur, run, prevFail); }
+        dry = 0;
         return step(n + 1, best.files, best.run, tf ? null : { files: cur, error: errText(r) });
       });
     }
@@ -652,10 +665,11 @@
         : "assert main." + u.call + " == " + u.res + ", " + JSON.stringify(u.line) + "\n");
     }).join("\n") + "print('OK')\n";
     else {
-      var jsv = function (v) { return v.replace(/^True$/, "true").replace(/^False$/, "false").replace(/^None$/, "null"); };
+      /* Python's words for a value, anywhere outside a string: [True, None] too */
+      var jsv = function (v) { return String(v).replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:True|False|None)\b/g, function (x) { return { True: "true", False: "false", None: "null" }[x] || x; }); };
       var imp = lang === "typescript" ? "import * as m from './main';\ndeclare const require: any;\nconst assert = require('assert');\n" : "const assert = require('assert');\nconst m = require('./" + c.main.replace(/\.js$/, "") + "');\n";
       body = imp + "\n" + used.map(function (u) {
-        return "// spec example: " + u.line + "\n" + (u.err ? "assert.throws(() => m." + u.call + ");\n" : "assert.deepStrictEqual(m." + u.call + ", " + jsv(u.res) + ", " + JSON.stringify(u.line) + ");\n");
+        return "// spec example: " + u.line + "\n" + (u.err ? "assert.throws(() => m." + jsv(u.call) + ");\n" : "assert.deepStrictEqual(m." + jsv(u.call) + ", " + jsv(u.res) + ", " + JSON.stringify(u.line) + ");\n");
       }).join("") + "console.log('OK');\n";
     }
     return { file: { path: c.test, text: body }, used: used.length, kept: kept.length };
@@ -1091,7 +1105,7 @@
       if (!m.ok) return fin(false, [], m.err);
       var plan = planOf(m.text, lang, lines);
       if (!plan.length) return fin(false, [], "The model did not list the parts in the asked form.");
-      if (typeof o.reviewPlan === "function") return Promise.resolve(o.reviewPlan(plan)).then(function (p2) { return build(Array.isArray(p2) && p2.length ? p2 : plan); }, function () { return build(plan); });
+      if (typeof o.reviewPlan === "function") return Promise.resolve(o.reviewPlan(plan)).then(function (p2) { return build(reordered(plan, p2, L[lang].main)); }, function () { return build(plan); });
       return build(plan);
     });
     function build(plan) {
@@ -1236,7 +1250,7 @@
   }
   MeridianEngines.answer("build", "program", programAsk);
 
-  W.MeridianCodegen = { _stagesFlow: stagesFlow, write: write, runCode: runCode, sseJoin: sseJoin, estimate: estimate, sources: sources, cancel: cancel, langs: function () { return Object.keys(L); },
+  W.MeridianCodegen = { _stagesFlow: stagesFlow, _judge: { parse: parse, reordered: reordered, validateFiles: validateFiles, examplesToTests: examplesToTests }, write: write, runCode: runCode, sseJoin: sseJoin, estimate: estimate, sources: sources, cancel: cancel, langs: function () { return Object.keys(L); },
     validateFiles: validateFiles, parseFiles: filesOf, parsePlan: planOf, ask: ask, askJob: askJob, engine: engine, layout: function (lang) { return L[lang] || null; }, extraFiles: function (lang) { return (EXTRA_FILES[lang] || []).slice(); },
     limits: { oneGo: ONE_GO, max: MAX_LINES, rounds: MAX_ROUNDS, tokPerLine: TOK_PER_LINE, answer: ANSWER } };
 })();
