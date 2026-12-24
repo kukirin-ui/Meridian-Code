@@ -250,7 +250,7 @@ public final class Update {
         ResumableFetch.fetch(
             url, releaseKey, f, size,
             new ResumableFetch.NetCheck() { public void check(String u) throws Exception { Net.check(ctx, u); } },
-            new ResumableFetch.GovernorPause() { public boolean paused() { return com.meridian.core.mem.CoreGovernor.goOn(); } },
+            new ResumableFetch.GovernorPause() { public boolean paused() throws InterruptedException { return com.meridian.core.mem.CoreGovernor.goOn(); } },
             p == null ? null : new ResumableFetch.Progress() { public void at(long done, long total) { p.at(done, total); } },
             new ResumableFetch.HttpTransport() {
                 public ResumableFetch.Response open(String u, long rangeFrom) throws Exception {
