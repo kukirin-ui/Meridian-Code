@@ -11,4 +11,5 @@ the release and signing scripts the owner runs from Termux.
 - `gen/`: the generators: stations, ports, registry, manuals, inventory, CI paths and the rest; check.py says which to run.
 - `runner/`: `meridian-runner-setup_v1.ps1` sets up a GitHub Actions runner on a Windows laptop; not used on the phone.
 - At this level: the release and signing scripts (`release-all.sh` signs, publishes and updates the website in one run),
-  and a few one-off importers and audit tools.
+  `site-languages.sh`, which it runs first, lists what the website has no translation for, and a few one-off importers
+  and audit tools.

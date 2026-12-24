@@ -114,6 +114,9 @@ git fetch -q origin "$BRANCH" || fail "Could not fetch origin/$BRANCH."
 SHA=$(git rev-parse HEAD)
 [ "$(git rev-parse "refs/remotes/origin/$BRANCH" 2>/dev/null || true)" = "$SHA" ] || fail "This commit is not pushed (origin/$BRANCH differs). Push it first."
 
+# what of this version's What's new the website cannot show in its other languages yet: said before the question, stops nothing
+echo; sh "$ROOT/tools/site-languages.sh" "$VNAME" || true
+
 cat <<SUMMARY
 
 MERIDIAN RELEASE $VNAME (tag $TAG)
