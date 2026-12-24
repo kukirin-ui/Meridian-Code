@@ -246,6 +246,9 @@ pub fn token(state: &mut Value, req: &Req, now: i64, random: &str, base: &str) -
             if client != text(&c, "client") || text(&f, "redirect_uri") != text(&c, "redirect") || !verifier_fits {
                 return oauth_error(400, "invalid_grant", "the code belongs to another request");
             }
+            if part(state, "grants").len() >= GRANTS {
+                return oauth_error(400, "invalid_grant", "too many agents are in"); /* others came in while this one waited */
+            }
             let id = secret(random, "grant")[..16].to_string();
             part(state, "grants").insert(
                 id,

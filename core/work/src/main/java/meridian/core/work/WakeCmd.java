@@ -45,6 +45,10 @@ public final class WakeCmd {
         return app != null && !"core".equals(app) && openedByCore && !inFront;
     }
 
+    /** is the app on the screen, by the package seen there last; null (Android did not say) counts as yes: an app the owner may be
+     *  looking at is never closed on a guess */
+    public static boolean mayBeInFront(String pkg, String seen) { return seen == null || seen.equals(pkg); }
+
     /** "am start" reports a failure in its output even with exit 0 */
     public static boolean started(int code, String out, String err) {
         String o = (out == null ? "" : out) + "\n" + (err == null ? "" : err);

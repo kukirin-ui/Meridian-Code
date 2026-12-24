@@ -86,11 +86,10 @@ public final class Secrets {
 
     /** getProviderKey: its slot; "custom" with an empty slot falls back to the first slot */
     public String providerKey(String p) {
-        String k = get(slotFor(p));
-        if ((k == null || k.isEmpty()) && "custom".equals(p)) k = get(KEY_API);
+        String k = get(slotFor(p));   /* no other slot stands in: a server of the owner's own got OpenRouter's key */
         return k == null ? "" : k;
     }
-    public boolean hasProviderKey(String p) { return has(slotFor(p)) || "custom".equals(p) && has(KEY_API); }
+    public boolean hasProviderKey(String p) { return has(slotFor(p)); }
     public void putProviderKey(String p, String k) throws Exception { put(slotFor(p), k == null ? "" : k.trim()); }
 
     /* ---------------------------------------------------------------- the page's calls (Deck), their answers word for word */

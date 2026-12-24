@@ -483,10 +483,11 @@ public final class MeridianSetup {
                         SetupReporter.note(c, "the Coder's tools: pkg install " + TOOLS);
                         JSONObject d = jobDoc(c, "setup-tools-", "pkg install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold " + TOOLS + " 2>&1 | tail -n 5; for t in " + TOOLS + "; do dpkg -s $t >/dev/null 2>&1 && echo \"HAVE $t\" || echo \"MISSING $t\"; done", 1_200_000, true, meridian.core.work.TermuxJobClass.Kind.DOWNLOAD);
                         String text = d == null ? "" : d.optString("text");
-                        SetupReporter.note(c, "the Coder's tools: " + (text.contains("MISSING") ? "not all installed" : "installed"));
+                        java.util.List<String> left = Inventory.missing(TOOLS, text); String words = left.isEmpty() ? "installed" : "not installed: " + String.join(", ", left);
+                        SetupReporter.note(c, "the Coder's tools: " + words);
                         try { lookTermux(c); } catch (Exception ignored) { }
-                        synchronized (state) { state.remove("toolsRun"); if (text.contains("MISSING")) state.put("toolsError", text.substring(Math.max(0, text.length() - 400))); else state.remove("toolsError"); }
-                        packages.finished(packages.active(), !text.contains("MISSING"), text.contains("MISSING") ? "not all installed" : "installed");
+                        synchronized (state) { state.remove("toolsRun"); if (!left.isEmpty()) state.put("toolsError", text.isEmpty() ? "Termux did not answer; " + words : text.substring(Math.max(0, text.length() - 400))); else state.remove("toolsError"); }
+                        packages.finished(packages.active(), left.isEmpty(), words);
                     } catch (Exception e) {
                         synchronized (state) { state.remove("toolsRun"); try { state.put("toolsError", String.valueOf(e.getMessage())); } catch (Exception ignored) { } }
                         packages.finished(packages.active(), false, e.getMessage());
@@ -551,6 +552,7 @@ public final class MeridianSetup {
         if (yes) { prefs(c).edit().putString("busyPreset", preset).apply(); packages.submit("preset-" + preset, "Installing preset", () -> {
             try { termuxSetup(c, preset); packages.finished(packages.active(), true, "done"); }
             catch (Exception e) { android.util.Log.w("MeridianSetup", "preset", e); packages.finished(packages.active(), false, e.getMessage()); }
+            finally { prefs(c).edit().remove("busyPreset").apply(); }   /* however it ended: a preset never stays "installing" */
         }); }
         else { synchronized (state) { try { state.put("presets", presetsJson(c)); } catch (Exception ignored) { } } publish(c); }
     }
@@ -627,8 +629,8 @@ public final class MeridianSetup {
             if (preset == null) set(c, "termuxsetup", "running", detail, prog);
             else { synchronized (state) { state.put("presetRun", new JSONObject().put("id", preset).put("detail", detail == null ? "" : detail).put("progress", prog == null ? JSONObject.NULL : prog)); } publish(c); }
             if ("running".equals(d.optString("state"))) continue;
-            prefs(c).edit().putString("have", haveOf(text)).remove("busyPreset").apply();
-            boolean ok = text.contains("SETUP_DONE");
+            boolean ok = text.contains("SETUP_DONE"); String have = haveOf(text);
+            if (ok || have.length() > 1) prefs(c).edit().putString("have", have).apply();   /* it stopped before it looked: what is known stands */
             if (preset == null) {
                 if (ok) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); }
                 else set(c, "termuxsetup", "failed", failed != null ? failed : !d.optString("err").isEmpty() ? d.optString("err") : "Termux stopped; Continue tries again where it stopped", null);
@@ -636,6 +638,9 @@ public final class MeridianSetup {
             synchronized (state) { state.put("presets", presetsJson(c)); state.remove("presetRun"); if (preset != null && !ok) state.put("presetError", failed == null ? "stopped" : failed); }
             publish(c); return;
         }
+        synchronized (state) { state.remove("presetRun"); }
+        if (preset == null) set(c, "termuxsetup", "failed", "Termux did not finish in 6 hours; Continue goes on where it stopped", null);
+        throw new IllegalStateException("Termux did not finish in 6 hours");
     }
 
     /** First-install diagnostics: install the bundled, bounded collector in Termux and export a local report. */
@@ -685,7 +690,7 @@ public final class MeridianSetup {
                 for (meridian.checks.pulse.Fact f : fs) {
                     if (f.id.equals("update/setup:inventory")) { if (f.state != meridian.checks.pulse.Fact.State.OK) return null; seen = true; continue; }
                     String part = f.part();
-                    if (part.equals("termux") || part.equals("termux-api") || part.equals("permission") || part.equals("external") || part.equals("check")) continue;
+                    if (part.equals("termux") || part.equals("termux-api") || part.equals("permission") || part.equals("external") || part.equals("check") || part.equals(Inventory.RUNS.replace(':', '.'))) continue;
                     all &= f.state == meridian.checks.pulse.Fact.State.OK;
                 }
                 return seen ? (all ? "done" : "waiting") : null;

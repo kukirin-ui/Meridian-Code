@@ -153,7 +153,7 @@ final class GameWatch {
                     resumeAfterRestore = false;
                     on = true;
                     state(true, "", false);
-                    me.post(tick);
+                    me.postDelayed(tick, POLL_MS);
                     return;
                 }
                 state(false, "", false); finishStop(); return;
@@ -170,7 +170,7 @@ final class GameWatch {
                 resumeAfterRestore = false;
                 on = true;
                 state(true, "", false);
-                me.post(tick);
+                me.postDelayed(tick, POLL_MS);   /* the same game is still in front: a profile that failed is not tried without a pause */
                 return;
             }
             state(false, "", false);
@@ -334,7 +334,7 @@ final class GameWatch {
                 for (int port : g.pausePorts()) if (!"0".equals(WorkService.quickGet("http://127.0.0.1:" + port + "/health")[0])) WorkService.PAUSED.add(port);
                 TermuxRunner.Streamed moved = TermuxRunner.stream(s, null, tx, null, 3000);
                 if (moved.code != 0 || moved.err.length() > 0) {
-                    WorkService.PAUSED.removeAll(java.util.Arrays.asList(Integer.valueOf(8080), Integer.valueOf(8081), Integer.valueOf(8082)));
+                    for (int port : g.pausePorts()) WorkService.PAUSED.remove(Integer.valueOf(port));
                     WorkService.put(s, "gaming", "watch-" + System.currentTimeMillis(), "error", "watch", "Chat model posture could not be applied; retrying.", moved.code, moved.err, 0);
                     return false;
                 }

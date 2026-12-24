@@ -47,11 +47,7 @@ public final class Net {
         if (url == null) return false;
         String u = url.trim().toLowerCase(Locale.ROOT);
         if (u.startsWith("file:") || u.startsWith("data:") || u.startsWith("blob:") || u.startsWith("content:") || u.startsWith("about:") || u.startsWith("javascript:")) return true;
-        int at = u.indexOf("://"); if (at >= 0) u = u.substring(at + 3);
-        int slash = u.indexOf('/'); if (slash >= 0) u = u.substring(0, slash);
-        int cred = u.lastIndexOf('@'); if (cred >= 0) u = u.substring(cred + 1);
-        String host = u.startsWith("[") ? u.substring(1, Math.max(1, u.indexOf(']'))) : (u.indexOf(':') >= 0 ? u.substring(0, u.indexOf(':')) : u);
-        return VpnRoutePolicy.localHost(host);
+        return VpnRoutePolicy.localHost(VpnRoutePolicy.hostOf(u));
     }
 
     public static boolean appOn(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", true); }

@@ -59,11 +59,16 @@ public final class OnlineApi {
             Map<String, Object> q = new LinkedHashMap<>(); q.put("tool", tool); q.put("args", args); q.put("client", client); q.put("visit", visit); q.put("allowed", true);   /* GateServer asks before it comes here */
             return engine("aurora.tool", q, 1500);
         }
+        /* Core's desk hides what looks like a key before any engine gets it, so the owner would allow one text and another would run */
+        @Override public String unfit(Map<String, Object> args) {
+            for (Object v : args.values()) if (v instanceof String && !meridian.core.secrets.SecretScan.mask((String) v).equals(v)) return "Nothing was done: something in it looks like a password or a key, and Meridian does not pass those on. Send it without the value, for example read from a file or a variable.";
+            return "";
+        }
         @Override public Boolean allow(String client, String tool, String what, long ms) throws InterruptedException { return OnlineApi.allow(client, tool, what, ms); }
         @Override public void ask(Map<String, Object> q) {
             String id = String.valueOf(q.get("id")); long n = q.get("number") instanceof Number ? ((Number) q.get("number")).longValue() : 0;
             UI.post(() -> come.show(id, false, "Let " + q.get("name") + " use Meridian? Number " + n,
-                "Allow only when the sign-in page shows " + n + ". Answers go to " + q.get("host") + ".\nIt can read this phone's library, state and the open project. Anything that runs or changes asks you each time.", (i, yes, t) -> { GateServer g = gate; if (g != null) g.consent(i, yes); }));
+                "Allow only when the sign-in page shows " + n + ". Answers go to " + q.get("host") + ".\nIt can read this phone's library, state and the open project. Anything that runs or changes asks you each time.", (i, yes, t) -> new Thread(() -> { GateServer g = gate; if (g != null) g.consent(i, yes); }, "online-consent").start()));
         }
         @Override public String mustShut() { return netOk() ? null : "The internet is switched off for Meridian."; }
         @Override public void changed() { if (gate != null && !gate.isOpen()) ended(); }
@@ -73,7 +78,8 @@ public final class OnlineApi {
     /** one ask to Parallel's engines, as Core */
     @SuppressWarnings("unchecked") private static Map<String, Object> engine(String what, Map<String, Object> input, int seconds) {
         Map<String, Object> q = new LinkedHashMap<>(); int dot = what.indexOf('.'); q.put("engine", what.substring(0, dot)); q.put("ask", what.substring(dot + 1)); q.put("input", input); q.put("seconds", (double) seconds); q.put("run", "online");
-        GateServer g = gate; Object r = Json.parse(AskLine.DESK.answer("core", Json.json(q), () -> g == null || !g.isOpen()));
+        GateServer g = gate; Thread me = Thread.currentThread();   /* interrupted: the owner sent this agent out */
+        Object r = Json.parse(AskLine.answer("core", Json.json(q), () -> g == null || !g.isOpen() || me.isInterrupted()));
         Map<String, Object> m = r instanceof Map ? (Map<String, Object>) r : new LinkedHashMap<>();
         if (!"done".equals(m.get("state")) || !(m.get("output") instanceof Map)) throw new IllegalStateException(m.get("why") == null || String.valueOf(m.get("why")).isEmpty() ? "Parallel gave no answer" : String.valueOf(m.get("why")));
         return (Map<String, Object>) m.get("output");
@@ -90,6 +96,17 @@ public final class OnlineApi {
             finally { open = null; waits = null; UI.post(act::drop); }
         }
     }
+    /** for Core's own confirm: what exactly is allowed by this call of the page, "" for every other method */
+    public static String asks(String method, String json) {
+        if (!"online.allow".equals(method)) return "";
+        try {
+            String id = String.valueOf(((Map<?, ?>) Json.parse(json)).get("id")); Map<String, Object> q = open;
+            if (q != null && id.equals(q.get("id"))) return q.get("client") + ": " + String.valueOf(q.get("tool")).replace('_', ' ') + "\n\n" + q.get("text");
+            GateServer g = gate; Object l = g == null ? null : g.status().get("waiting");
+            if (l instanceof List) for (Object x : (List<?>) l) { Map<?, ?> w = (Map<?, ?>) x; if (id.equals(w.get("id"))) return "Let " + w.get("name") + " use Meridian? Number " + Math.round(((Number) w.get("number")).doubleValue()) + ". Answers go to " + w.get("host") + "."; }
+        } catch (RuntimeException e) { Log.w(TAG, "the question was not read", e); }
+        return "That question is over.";
+    }
     private static boolean answer(String id, boolean yes) {
         Map<String, Object> q = open; CountDownLatch w = waits;
         if (q != null && w != null && id.equals(q.get("id"))) { said = yes; w.countDown(); UI.post(act::drop); return true; }
@@ -105,7 +122,7 @@ public final class OnlineApi {
         catch (IOException e) { Log.w(TAG, "no port", e); return "Core could not open a port on this phone: " + e.getMessage(); }
         last = ""; job = JOB + System.currentTimeMillis();
         try {
-            app.startForegroundService(new Intent(WorkService.ACTION).setClass(app, WorkService.class).putExtra("kind", "termux").putExtra("app", "core").putExtra("id", job).putExtra("script", TunnelScript.text(g.port(), g.key()))
+            app.startForegroundService(new Intent(WorkService.ACTION).setClass(app, WorkService.class).putExtra("kind", "termux").putExtra("app", "core").putExtra("id", job).putExtra("script", TunnelScript.text(g.port(), g.scriptPort(), g.key()))
                 .putExtra(meridian.core.work.TermuxJobClass.EXTRA, meridian.core.work.TermuxJobClass.Kind.LIGHT.govKind));
         } catch (RuntimeException e) { Log.w(TAG, "the tunnel's job did not start", e); g.close(); gate = null; return "Termux did not take the tunnel: " + e.getMessage(); }
         g.warm();

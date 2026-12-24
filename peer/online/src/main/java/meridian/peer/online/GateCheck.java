@@ -26,13 +26,13 @@ public final class GateCheck {
             @Override public void changed() { }
         };
         String call = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}", out = "Cf-Ray: 1\r\n", key;
-        List<String> lost = new ArrayList<>(); int held = 0, port;
+        List<String> lost = new ArrayList<>(); int held = 0, port, own;
         try (GateServer g = new GateServer(none, () -> System.nanoTime() / 1_000_000, 60_000)) {
-            port = g.port(); key = "X-Gate-Key: " + g.key() + "\r\n";
+            port = g.port(); own = g.scriptPort(); key = "X-Gate-Key: " + g.key() + "\r\n";
             String[][] rules = {
-                { "a program without the key cannot name the address", ask(port, "/.core/address", "https://a.example.com", ""), " 404 " },
-                { "the key does not work from outside", ask(port, "/.core/address", "https://a.example.com", out + key), " 404 " },
-                { "the tunnel's own script can", ask(port, "/.core/address", "https://a.example.com", key), " 200 " },
+                { "a program without the key cannot name the address", ask(own, "/.core/address", "https://a.example.com", ""), " 404 " },
+                { "the key does not work from outside", ask(own, "/.core/address", "https://a.example.com", out + key), " 404 " },
+                { "the tunnel's own script can", ask(own, "/.core/address", "https://a.example.com", key), " 200 " },
                 { "nobody without a sign-in gets the tools", ask(port, "/mcp", call, out + "Content-Type: application/json\r\n"), " 401 " },
                 { "nobody with a made-up one does", ask(port, "/mcp", call, out + "Content-Type: application/json\r\nAuthorization: Bearer " + g.key() + "\r\n"), " 401 " } };
             for (String[] r : rules) if (r[1].contains(r[2])) held++; else lost.add(r[0]);

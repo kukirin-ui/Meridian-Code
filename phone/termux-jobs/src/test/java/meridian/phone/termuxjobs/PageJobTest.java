@@ -176,6 +176,8 @@ public final class PageJobTest {
         assertTrue(j.owns("lab-kit", lab));
         assertTrue(j.stopped(lab, "lab-kit"));
         assertFalse(j.owns("lab-kit", lab));
+        assertTrue("its page still hears how it ended", j.mayRead("lab-kit", lab)); assertFalse(j.mayRead("parallel", lab));
+        j.begin("parallel"); assertFalse("until the next job", j.mayRead("lab-kit", lab));
     }
 
     @Test public void aLaterGenerationCannotBeStoppedByAStaleOwnerHandle() {

@@ -46,6 +46,8 @@ public final class SelfTest {
         String port(int port);
         /** the chat model Core would start on 8080, "" when none is installed */
         String chatModel();
+        /** the phone's home screen (its launcher's package), "" when unknown: where the run itself goes, so not a sign that the owner left */
+        default String homeApp() { return ""; }
         long now();
         void sleep(long ms);
         /**
@@ -534,7 +536,7 @@ public final class SelfTest {
                 String pkg = field(top.out, "PKG");
                 if (!pkg.isEmpty()) {
                     if (pkg.startsWith("com.meridian.")) afterSelfHome = false;
-                    else if (!(afterSelfHome && "launch".equals(upcomingKind))) {
+                    else if (!(afterSelfHome && ("launch".equals(upcomingKind) || pkg.equals(d.homeApp())))) {   /* the home screen it went to itself */
                         userTookOver = true;
                         stoppedReason = "user switched to " + pkg;
                         return stoppedReason;

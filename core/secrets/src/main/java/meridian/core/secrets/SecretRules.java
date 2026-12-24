@@ -4,7 +4,7 @@ package meridian.core.secrets;
 public final class SecretRules {
     private SecretRules() { }
 
-    public static final String MARK = "<SECRET>", KEY_BEGIN = "-----BEGIN [A-Z ]*PRIVATE KEY-----", KEY_END = "-----END [A-Z ]*PRIVATE KEY-----";
+    public static final String MARK = "<SECRET>", KEY_BEGIN = "-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----", KEY_END = "-----END [A-Z ]*PRIVATE KEY( BLOCK)?-----";
     /** id, source, flags ("i" or ""), replacement with $n groups */
     public static final String[][] RULES = {
         { "github", "\\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})", "", "<SECRET>" },
@@ -21,7 +21,7 @@ public final class SecretRules {
         { "jwt", "\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "", "<SECRET>" },
         { "url-password", "([a-z][a-z0-9+.-]*://)[^/\\s:@]+:[^/\\s@]+@", "i", "$1<SECRET>@" },
         { "auth-header", "\\b(Bearer|Basic|Token)\\s+[A-Za-z0-9._~+/=-]{6,}", "i", "$1 <SECRET>" },
-        { "cookie", "\\b((Set-)?Cookie:\\s*)[^\\s;]+", "i", "$1<SECRET>" },
+        { "cookie", "\\b((Set-)?Cookie:[ \\t]*)[^\\s\"'][^\\r\\n\"']*", "i", "$1<SECRET>" },
         { "assignment", "\\b([A-Za-z0-9_]*(api[_-]?key|token|secret|password|passwd|credential|auth))\\b([\"']?\\s*[:=]\\s*[\"']?)([^\"'\\s,;<]{6,})", "i", "$1$3<SECRET>" }
     };
 }

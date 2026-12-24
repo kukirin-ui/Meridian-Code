@@ -48,5 +48,9 @@ ok(J.words(JSON.stringify({ choices: [{ message: { content: "<think>hm</think>\n
   const sr = await sp, took = Date.now() - t0;
   ok(sr.code === 0 && /^hi/.test(sr.out) && took < 400, "a script's end is heard at once", { sr, took });
   ok(ears.length === before, "and nobody listens on after it", ears.length);
+  /* what Core refused, or somebody stopped, did not end well: exit 0 there called a job that never ran a success */
+  const ends = {}; for (const [state, code] of [["error", 0], ["cancelled", 0], ["error", 7], ["done", 3]]) {
+    const p = J.script("echo x", 5000); recs[started[started.length - 1].id] = { state, code, text: "", err: "Core is busy" }; ends[state + code] = (await p).code; }
+  ok(ends.error0 === 1 && ends.cancelled0 === 130 && ends.error7 === 7 && ends.done3 === 3, "a refused or stopped script is never exit 0", ends);
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })();

@@ -197,6 +197,24 @@ fn at_most_three_wait_and_their_numbers_differ() {
     assert!(p.ask(&c, BACK, CHALLENGE)["headers"]["Location"].as_str().unwrap().contains("temporarily_unavailable"));
 }
 
+/// three were let in while seven were there: only one more fits
+#[test]
+fn no_more_agents_than_the_limit_come_in_together() {
+    let mut p = Phone::new();
+    for _ in 0..7 {
+        p.come_in();
+    }
+    let c = p.register(BACK);
+    let ids: Vec<String> = (0..3).map(|_| p.ask(&c, BACK, CHALLENGE)["ask"]["id"].as_str().unwrap().to_string()).collect();
+    let mut got = vec![];
+    for id in ids {
+        p.op(json!({"op": "consent", "id": id, "allow": true}));
+        let w = p.http("GET", &format!("/authorize/wait?id={id}"), json!({}), "");
+        got.push(p.token(&c, &code(&w), VERIFIER, BACK)["status"].as_i64().unwrap());
+    }
+    assert_eq!(got, [200, 400, 400]);
+}
+
 #[test]
 fn answers_go_only_to_the_address_the_agent_registered() {
     let mut p = Phone::new();

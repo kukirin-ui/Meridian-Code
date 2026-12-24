@@ -52,6 +52,8 @@ public final class GateServer implements Closeable {
         Map<String, Object> use(String tool, Map<String, Object> args, String client, String visit) throws Exception;
         /** the owner's yes to one call; null when he did not answer in time. It blocks. */
         Boolean allow(String client, String tool, String what, long ms) throws InterruptedException;
+        /** why this call cannot run as it was sent, or "": the owner must never allow one thing and get another */
+        default String unfit(Map<String, Object> args) { return ""; }
         /** an agent wants to come in: { id, name, host, number }. The owner's answer comes back through consent() */
         void ask(Map<String, Object> question);
         /** why the gate has to shut now (the owner's internet switch is off), or null; asked every few seconds */
@@ -62,10 +64,14 @@ public final class GateServer implements Closeable {
 
     private final Hands hands; private final LongSupplier now;   /* milliseconds */
     private final SecureRandom random = new SecureRandom();
-    private final ServerSocket socket; private final String key;
+    private final ServerSocket socket, own; private final String key;   /* own: the tunnel's script only, so that nobody outside can keep it out */
+    /** a request that is not whole after this long is dropped; a limit for each read alone let one sign every ten seconds hold a place for hours */
+    static volatile int readMs = 20_000;
     private final ExecutorService doors = new ThreadPoolExecutor(1, AT_ONCE, 20, TimeUnit.SECONDS, new SynchronousQueue<>(), r -> thread(r, "gate"));
+    private final ExecutorService script = Executors.newFixedThreadPool(2, r -> thread(r, "gate-script"));
     private final ExecutorService works = Executors.newFixedThreadPool(WORKS, r -> thread(r, "gate-work"));
     private final Map<String, Work> tickets = new ConcurrentHashMap<>();
+    private final java.util.Set<String> sentOut = ConcurrentHashMap.newKeySet();   /* grants the owner took back */
     private final long until; private volatile long heard; private volatile boolean open = true; private volatile String base = "", why = "";
     private String state = "{}";   /* the gate's memory, under this */
     private volatile List<Object> known = new ArrayList<>(); private long knownAt = Long.MIN_VALUE; private final Object reading = new Object();
@@ -78,13 +84,15 @@ public final class GateServer implements Closeable {
         this.hands = hands; this.now = nowMs; until = nowMs.getAsLong() + forMs; heard = nowMs.getAsLong();
         byte[] k = new byte[24]; random.nextBytes(k); key = hex(k);
         socket = new ServerSocket(0, 32, InetAddress.getByName("127.0.0.1"));
-        thread(this::listen, "gate-door").start();
+        try { own = new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1")); } catch (IOException e) { socket.close(); throw e; }
+        thread(() -> listen(socket, doors, false), "gate-door").start(); thread(() -> listen(own, script, true), "gate-script-door").start();
         thread(this::watch, "gate-watch").start();
     }
     private static Thread thread(Runnable r, String name) { Thread t = new Thread(r, name); t.setDaemon(true); return t; }
 
     public int port() { return socket.getLocalPort(); }
-    /** only for the tunnel's own script */
+    /** only for the tunnel's own script: where it speaks, and its key */
+    public int scriptPort() { return own.getLocalPort(); }
     public String key() { return key; }
     public String address() { return base.isEmpty() ? "" : base + "/mcp"; }
     public boolean isOpen() { return open; }
@@ -103,13 +111,18 @@ public final class GateServer implements Closeable {
     public String toolsWhy() { return toolsWhy; }
     /** the owner's answer to ask() */
     public boolean consent(String id, boolean allow) { Map<String, Object> q = new LinkedHashMap<>(); q.put("id", id); q.put("allow", allow); boolean ok = Boolean.TRUE.equals(rust("consent", q).get("ok")); hands.changed(); return ok; }
-    public boolean revoke(String visit) { Map<String, Object> q = new LinkedHashMap<>(); q.put("grant", visit); boolean ok = Boolean.TRUE.equals(rust("revoke", q).get("ok")); hands.changed(); return ok; }
+    /** what it already asked for ends too: its open question is taken back, and nothing of it starts any more */
+    public boolean revoke(String visit) {
+        Map<String, Object> q = new LinkedHashMap<>(); q.put("grant", visit); boolean ok = Boolean.TRUE.equals(rust("revoke", q).get("ok"));
+        if (ok) { sentOut.add(visit); for (Work w : tickets.values()) if (w.visit.equals(visit)) w.f.cancel(true); }
+        hands.changed(); return ok;
+    }
 
     @Override public void close() { shut(""); }
     private void shut(String reason) {
         synchronized (this) { if (!open) return; open = false; why = reason; state = "{}"; base = ""; }
-        try { socket.close(); } catch (IOException e) { /* it is shut either way */ }
-        doors.shutdownNow(); works.shutdownNow(); tickets.clear();
+        for (ServerSocket x : new ServerSocket[] { socket, own }) try { x.close(); } catch (IOException e) { /* it is shut either way */ }
+        doors.shutdownNow(); script.shutdown(); works.shutdownNow(); tickets.clear();
         hands.changed();
     }
     private void watch() {
@@ -132,23 +145,31 @@ public final class GateServer implements Closeable {
     }
 
     /* ---------- HTTP ---------- */
-    private void listen() {
+    private void listen(ServerSocket at, ExecutorService by, boolean mine) {
         while (open) {
             Socket s;
-            try { s = socket.accept(); } catch (IOException e) { return; }
-            try { doors.execute(() -> serve(s)); }
+            try { s = at.accept(); } catch (IOException e) { return; }
+            try { by.execute(() -> serve(s, mine)); }
             catch (RejectedExecutionException e) { try (Socket x = s) { send(x.getOutputStream(), 503, new LinkedHashMap<>(), "Busy."); } catch (IOException gone) { /* it went first */ } }
         }
     }
-    private void serve(Socket s) {
+    /** the whole request within one limit, however slowly it drips */
+    private static final class Timed extends java.io.FilterInputStream {
+        private final Socket s; private final long end = System.nanoTime() + readMs * 1_000_000L;
+        Timed(Socket s) throws IOException { super(s.getInputStream()); this.s = s; }
+        private void left() throws IOException { long ms = (end - System.nanoTime()) / 1_000_000; if (ms <= 0) throw new java.net.SocketTimeoutException("too slow"); s.setSoTimeout((int) ms); }
+        @Override public int read() throws IOException { left(); return super.read(); }
+        @Override public int read(byte[] b, int off, int len) throws IOException { left(); return super.read(b, off, len); }
+    }
+    private void serve(Socket s, boolean mine) {
         try (Socket x = s) {
-            x.setSoTimeout(15_000); x.setTcpNoDelay(true);
+            x.setTcpNoDelay(true);
             Map<String, Object> q; OutputStream out = x.getOutputStream();
-            try { q = read(new BufferedInputStream(x.getInputStream())); }
+            try { q = read(new BufferedInputStream(new Timed(x))); }
             catch (Refused e) { send(out, e.status, new LinkedHashMap<>(), e.getMessage()); return; }
             if (q == null) return;
             Map<String, Object> r;
-            try { r = String.valueOf(q.get("target")).startsWith("/.core/") ? tunnel(q) : answer(q); }
+            try { r = mine ? tunnel(q) : answer(q); }
             catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
             catch (RuntimeException e) { r = new LinkedHashMap<>(); r.put("status", 500.0); r.put("body", "The gate failed."); }
             send(out, (int) number(r.get("status")), map(r.get("headers")), String.valueOf(r.getOrDefault("body", "")));
@@ -210,7 +231,7 @@ public final class GateServer implements Closeable {
     private Map<String, Object> tunnel(Map<String, Object> q) {
         Map<String, Object> r = new LinkedHashMap<>(), h = map(q.get("headers")); String given = String.valueOf(h.getOrDefault("x-gate-key", ""));
         /* what comes through the tunnel carries Cloudflare's own headers: it never speaks for the script, whatever key it brings */
-        boolean outside = h.containsKey("cf-ray") || h.containsKey("cf-connecting-ip") || h.containsKey("x-forwarded-for");
+        boolean outside = !String.valueOf(q.get("target")).startsWith("/.core/") || h.containsKey("cf-ray") || h.containsKey("cf-connecting-ip") || h.containsKey("x-forwarded-for");
         if (outside || !MessageDigest.isEqual(given.getBytes(StandardCharsets.UTF_8), key.getBytes(StandardCharsets.UTF_8))) { r.put("status", 404.0); r.put("body", "Nothing here."); return r; }
         heard = now.getAsLong(); String what = String.valueOf(q.get("target")).substring(7), body = String.valueOf(q.get("body")).trim();
         r.put("status", 200.0); r.put("body", "ok");
@@ -238,6 +259,7 @@ public final class GateServer implements Closeable {
             Map<String, Object> done = call(String.valueOf(r.get("tool")), map(r.get("args")), String.valueOf(r.get("client")), String.valueOf(r.get("grant")));
             List<Object> content = new ArrayList<>(); Map<String, Object> t = new LinkedHashMap<>(); t.put("type", "text"); t.put("text", String.valueOf(done.getOrDefault("text", ""))); content.add(t);
             String png = String.valueOf(done.getOrDefault("png", ""));
+            if (!png.isEmpty() && png.length() >= 140_000) t.put("text", t.get("text") + "\n(The picture itself is too big to send here.)");
             if (!png.isEmpty() && png.length() < 140_000) { Map<String, Object> i = new LinkedHashMap<>(); i.put("type", "image"); i.put("data", png); i.put("mimeType", "image/png"); content.add(i); }
             a.put("content", content); a.put("failed", !Boolean.TRUE.equals(done.get("ok")));
             hands.changed();
@@ -272,23 +294,27 @@ public final class GateServer implements Closeable {
         if (!there) return said(false, "This phone does not offer " + tool.substring(0, Math.min(60, tool.length())) + ". List the tools again.");
         tickets.values().removeIf(w -> w.f.isDone() && now.getAsLong() - w.at > KEEP_MS);
         if (tickets.values().stream().filter(w -> !w.f.isDone()).count() >= WORKS) return said(false, "This phone already works on " + WORKS + " things. Wait for one of them.");
+        if (!reads) { String no = hands.unfit(args); if (!no.isEmpty()) return said(false, no); }
         final boolean ask = !reads; byte[] n = new byte[9]; random.nextBytes(n); String ticket = hex(n);
         Work w;
         try {
             w = new Work(visit, works.submit(() -> {
+                stays(visit);
                 if (ask) {
                     Boolean yes = hands.allow(client, tool, Asked.words(args), 10 * 60_000);
                     if (yes == null) return said(false, "The owner did not answer on the phone, so nothing was done. Ask him, then try again.");
                     if (!yes) return said(false, "The owner said no. Nothing was done. Do not try the same again without asking him.");
                 }
+                stays(visit);
                 try { return hands.use(tool, args, client, visit); }
                 catch (InterruptedException e) { throw e; }
                 catch (Exception e) { return said(false, tool + " failed: " + plain(e)); }
             }), now.getAsLong());
         } catch (RejectedExecutionException e) { return said(false, "The owner switched the access off."); }
-        tickets.put(ticket, w);
+        tickets.put(ticket, w); if (sentOut.contains(visit)) w.f.cancel(true);
         return result(ticket, w);
     }
+    private void stays(String visit) throws InterruptedException { if (sentOut.contains(visit)) throw new InterruptedException("the owner sent it out"); }
     private Map<String, Object> result(String ticket, Work w) throws InterruptedException {
         try { Map<String, Object> r = w.f.get(WAIT_MS, TimeUnit.MILLISECONDS); tickets.remove(ticket); return r; }
         catch (TimeoutException e) { return said(true, "Not finished yet (it may be waiting for the owner's Allow on the phone). Call wait_for with ticket " + ticket + "."); }

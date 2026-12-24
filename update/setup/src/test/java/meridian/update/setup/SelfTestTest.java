@@ -566,6 +566,21 @@ public class SelfTestTest {
         assertFalse("Self-Test must NOT press HOME when user switched to another app", f.ops.contains("qa.key KEYCODE_HOME"));
     }
 
+    /** between two parts the run goes to the home screen itself: seeing it there is not the owner leaving */
+    @Test public void theHomeScreenItWentToIsNotTheOwnerLeaving() {
+        Family f = new Family() {
+            boolean home = false;
+            @Override public String homeApp() { return "com.sec.android.app.launcher"; }
+            @Override public SelfTest.Answer op(String name, String... a) {
+                if ("qa.key".equals(name)) home = "KEYCODE_HOME".equals(a[0]) || home; else if ("app.launch".equals(name)) home = false;
+                if ("qa.top".equals(name)) return new SelfTest.Answer(0, home ? "PKG=com.sec.android.app.launcher\n" : "PKG=com.meridian.core\n", "");
+                return super.op(name, a);
+            }
+        };
+        String report = new SelfTest(f, new Kept(), null).run(SelfTest.Size.FULL, "", "");
+        assertTrue(f.ops.contains("qa.key KEYCODE_HOME")); assertFalse(report, report.contains("user switched to"));
+    }
+
     /** Stop interrupts the run's thread (SelfTestRun.stop). The undo waits for its own work, so it must run un-interrupted. */
     @Test public void theSearchIsMeasuredAndMayNotBeWorseThanItsWords() {
         Family f = new Family(); SelfTest st = new SelfTest(f, new Kept(), null); st.run(SelfTest.Size.FULL, "");

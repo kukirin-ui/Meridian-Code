@@ -8,6 +8,7 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,12 +27,14 @@ public class GateServerTest {
     final AtomicLong skip = new AtomicLong(); final List<Map<String, Object>> questions = new ArrayList<>(); final List<String> used = new ArrayList<>(), allowed = new ArrayList<>();
     volatile java.util.concurrent.CountDownLatch starting = null; volatile String off = null; Boolean yes = true; CountDownLatch slow = null; GateServer g;
 
+    volatile CountDownLatch asking;
     static Map<String, Object> tool(String name, boolean reads) { return GateServer.map(Json.parse("{\"name\":\"" + name + "\",\"description\":\"d\",\"inputSchema\":{\"type\":\"object\"},\"annotations\":{\"readOnlyHint\":" + reads + "}}")); }
     @Before public void open() throws Exception {
         g = new GateServer(new GateServer.Hands() {
             @Override public List<Object> tools() throws Exception { if (starting != null) starting.await(); return new ArrayList<>(Arrays.asList(tool("look_up", true), tool("run_code", false))); }
             @Override public Map<String, Object> use(String t, Map<String, Object> a, String client, String visit) throws Exception { if (slow != null) slow.await(); used.add(t + a); return GateServer.said(true, "did " + t + " č"); }
-            @Override public Boolean allow(String client, String t, String what, long ms) { allowed.add(client + "|" + t + "|" + what); return yes; }
+            @Override public Boolean allow(String client, String t, String what, long ms) throws InterruptedException { synchronized (allowed) { allowed.add(client + "|" + t + "|" + what); } if (asking != null) asking.await(); return yes; }
+            @Override public String unfit(Map<String, Object> a) { return "KEY".equals(a.get("code")) ? "it holds a key" : ""; }
             @Override public void ask(Map<String, Object> q) { questions.add(q); }
             @Override public String mustShut() { return off; }
             @Override public void changed() { }
@@ -39,8 +42,9 @@ public class GateServerTest {
     }
     @After public void shut() { g.close(); }
 
-    String raw(String text) throws Exception {
-        try (Socket s = new Socket("127.0.0.1", g.port())) {
+    String raw(String text) throws Exception { return raw(g.port(), text); }
+    static String raw(int port, String text) throws Exception {
+        try (Socket s = new Socket("127.0.0.1", port)) {
             s.setSoTimeout(20_000); OutputStream o = s.getOutputStream(); o.write(text.getBytes(StandardCharsets.UTF_8)); o.flush(); s.shutdownOutput();
             InputStream in = s.getInputStream(); return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
@@ -49,7 +53,7 @@ public class GateServerTest {
         StringBuilder h = new StringBuilder(method + " " + target + " HTTP/1.1\r\nHost: " + HOST + "\r\nCf-Ray: 1\r\n"); for (String x : headers) h.append(x).append("\r\n");
         return raw(h + "Content-Length: " + body.getBytes(StandardCharsets.UTF_8).length + "\r\n\r\n" + body);
     }
-    String script(String what, String body, String key) throws Exception { return raw("POST /.core/" + what + " HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gate-Key: " + key + "\r\nContent-Length: " + body.length() + "\r\n\r\n" + body); }
+    String script(String what, String body, String key) throws Exception { return raw(g.scriptPort(), "POST /.core/" + what + " HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gate-Key: " + key + "\r\nContent-Length: " + body.length() + "\r\n\r\n" + body); }
     static Map<String, Object> json(String r) { return GateServer.map(Json.parse(r.substring(r.indexOf("\r\n\r\n") + 4))); }
     static String location(String r) { int i = r.indexOf("Location: "); assertTrue(r, i > 0); return r.substring(i + 10, r.indexOf("\r\n", i)); }
 
@@ -96,7 +100,8 @@ public class GateServerTest {
 
     @Test public void theTunnelsScriptIsKnownByItsKeyAndNeverFromOutside() throws Exception {
         assertTrue(script("address", BASE, "wrong").startsWith("HTTP/1.1 404"));
-        assertTrue("through the tunnel, even with the key", raw("POST /.core/end HTTP/1.1\r\nHost: " + HOST + "\r\nCf-Ray: 1\r\nX-Gate-Key: " + g.key() + "\r\nContent-Length: 0\r\n\r\n").startsWith("HTTP/1.1 404"));
+        assertTrue("through the tunnel, even with the key", raw(g.scriptPort(), "POST /.core/end HTTP/1.1\r\nHost: " + HOST + "\r\nCf-Ray: 1\r\nX-Gate-Key: " + g.key() + "\r\nContent-Length: 0\r\n\r\n").startsWith("HTTP/1.1 404"));
+        assertTrue("where agents come in nobody speaks for the script", raw("POST /.core/address HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gate-Key: " + g.key() + "\r\nContent-Length: 21\r\n\r\nhttps://a.example.com").startsWith("HTTP/1.1 503"));
         assertTrue(g.isOpen() && g.address().isEmpty());
         assertTrue(script("address", "https://a.b/../x", g.key()).startsWith("HTTP/1.1 400"));
         String t = comeIn(); assertEquals(BASE + "/mcp", g.address());
@@ -139,7 +144,7 @@ public class GateServerTest {
         java.nio.file.Path d = java.nio.file.Files.createTempDirectory("tunnel"), bin = java.nio.file.Files.createDirectory(d.resolve("bin")), cf = bin.resolve("cloudflared");
         java.nio.file.Files.write(cf, ("#!/bin/sh\necho \"$*\" > " + d + "/args\necho \"$HOME\" >> " + d + "/args\necho 'INF Requesting new quick Tunnel on trycloudflare.com...' >&2\necho 'see https://api.trycloudflare.com/tunnel' >&2\nsleep 1\necho '|  https://calm-river.trycloudflare.com  |' >&2\nexec sleep 60\n").getBytes(StandardCharsets.UTF_8));
         assertTrue(cf.toFile().setExecutable(true));
-        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.key())); b.environment().put("PATH", bin + ":" + System.getenv("PATH")); b.environment().put("HOME", d.toString()); b.redirectErrorStream(true);
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.scriptPort(), g.key())); b.environment().put("PATH", bin + ":" + System.getenv("PATH")); b.environment().put("HOME", d.toString()); b.redirectErrorStream(true);
         Process p = b.start();
         for (int i = 0; i < 100 && g.address().isEmpty(); i++) Thread.sleep(100);
         assertEquals(BASE + "/mcp", g.address());
@@ -147,7 +152,7 @@ public class GateServerTest {
         assertTrue(args.get(0), args.get(0).contains("--url http://127.0.0.1:" + g.port())); assertNotEquals("a settings file of the owner's own tunnel is not in its way", d.toString(), args.get(1));
         g.close(); assertTrue("the gate is shut: the tunnel ends by itself", p.waitFor(20, TimeUnit.SECONDS));
         /* and the other way round */
-        open(); ProcessBuilder c = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.key())); c.environment().putAll(b.environment()); c.redirectErrorStream(true); Process q = c.start();
+        open(); ProcessBuilder c = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.scriptPort(), g.key())); c.environment().putAll(b.environment()); c.redirectErrorStream(true); Process q = c.start();
         for (int i = 0; i < 100 && g.address().isEmpty(); i++) Thread.sleep(100);
         q.destroy(); for (int i = 0; i < 100 && g.isOpen(); i++) Thread.sleep(100);
         assertFalse("the tunnel is stopped: the gate shuts", g.isOpen()); q.waitFor(5, TimeUnit.SECONDS);
@@ -158,7 +163,7 @@ public class GateServerTest {
         java.nio.file.Path bin = java.nio.file.Files.createTempDirectory("tunnel"), cf = bin.resolve("cloudflared");
         java.nio.file.Files.write(cf, "#!/bin/sh\necho '2026-12-24T00:10:00Z INF Requesting new quick Tunnel on trycloudflare.com...' >&2\necho 'failed to request quick Tunnel: lookup api.trycloudflare.com on [::1]:53: read: connection refused' >&2\nexit 1\n".getBytes(StandardCharsets.UTF_8));
         assertTrue(cf.toFile().setExecutable(true));
-        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.key())); b.environment().put("PATH", bin + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.scriptPort(), g.key())); b.environment().put("PATH", bin + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
         assertTrue(b.start().waitFor(20, TimeUnit.SECONDS)); for (int i = 0; i < 50 && g.isOpen(); i++) Thread.sleep(100);
         assertEquals("The tunnel ended: failed to request quick Tunnel: lookup api.trycloudflare.com on [::1]:53: read: connection refused", g.why());
     }
@@ -176,7 +181,7 @@ public class GateServerTest {
             java.nio.file.Path real = java.nio.file.Paths.get(dir, t);
             if (java.nio.file.Files.isExecutable(real)) { java.nio.file.Files.createSymbolicLink(bin.resolve(t), real); break; }
         }
-        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.key())); b.environment().put("PATH", bin.toString()); b.environment().put("PREFIX", d.toString()); b.redirectErrorStream(true);
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.scriptPort(), g.key())); b.environment().put("PATH", bin.toString()); b.environment().put("PREFIX", d.toString()); b.redirectErrorStream(true);
         Process p = b.start(); for (int i = 0; i < 100 && g.address().isEmpty() && g.isOpen(); i++) Thread.sleep(100);
         assertEquals(g.why(), BASE + "/mcp", g.address());
         String apt = new String(java.nio.file.Files.readAllBytes(d.resolve("apt")), StandardCharsets.UTF_8);
@@ -200,5 +205,44 @@ public class GateServerTest {
         Thread.sleep(300); slow.countDown(); x.join(TimeUnit.SECONDS.toMillis(10));
         assertEquals("did look_up č", text(made));
         assertTrue(text(use(t, "wait_for", "{\"ticket\":\"000000000000000000\"}")).startsWith("There is no such ticket"));
+    }
+
+    /** a stranger who only has the address: every place taken by requests that drip. The tunnel's script still gets through, and the places come free */
+    @Test(timeout = 25_000) public void slowStrangersDoNotShutTheGate() throws Exception {
+        String t = comeIn(); GateServer.readMs = 1500; List<Socket> held = new ArrayList<>();
+        try {
+            for (int i = 0; i < GateServer.AT_ONCE; i++) { Socket s = new Socket("127.0.0.1", g.port()); s.getOutputStream().write('G'); held.add(s); }
+            Thread.sleep(200); assertTrue("all places are taken", http("GET", "/", "").startsWith("HTTP/1.1 503"));
+            assertTrue(script("alive", "", g.key()).startsWith("HTTP/1.1 200"));
+            for (int i = 0; i < 12; i++) { for (Socket s : held) try { s.getOutputStream().write('E'); } catch (java.io.IOException dropped) { assertTrue(i > 4); } Thread.sleep(200); }
+            assertEquals("did look_up č", text(use(t, "look_up", "{}")));
+        } finally { GateServer.readMs = 20_000; for (Socket s : held) s.close(); }
+    }
+
+    /** the owner sends an agent out while its question is open and another waits: neither is asked or done any more */
+    @Test(timeout = 25_000) public void whoIsSentOutDoesNothingMore() throws Exception {
+        String t = comeIn(); asking = new CountDownLatch(1); List<String> said = Collections.synchronizedList(new ArrayList<>()); List<Thread> two = new ArrayList<>();
+        for (int i = 0; i < 2; i++) { String code = "x" + i; Thread x = new Thread(() -> { try { said.add(text(use(t, "run_code", "{\"code\":\"" + code + "\"}"))); } catch (Exception e) { said.add(String.valueOf(e)); } }); x.start(); two.add(x); }
+        for (int i = 0; i < 50 && allowed.isEmpty(); i++) Thread.sleep(50);
+        assertTrue(g.revoke(String.valueOf(GateServer.map(((List<?>) g.status().get("agents")).get(0)).get("grant"))));
+        for (Thread x : two) x.join(8000);
+        int asked = allowed.size(); asking.countDown(); Thread.sleep(500);
+        assertTrue("nothing was run: " + used, used.isEmpty()); assertEquals("nobody is asked again", asked, allowed.size()); assertEquals(Arrays.asList("It was stopped.", "It was stopped."), said);
+    }
+
+    @Test public void whatWouldBeChangedOnItsWayIsNotAsked() throws Exception {
+        String t = comeIn(); assertEquals("it holds a key", text(use(t, "run_code", "{\"code\":\"KEY\"}"))); assertTrue(allowed.isEmpty() && used.isEmpty());
+    }
+
+    @Test public void aNameThatTurnsTheLineIsShownAsItsNumber() { assertEquals("a[U+202E]b: v", Asked.words(java.util.Collections.singletonMap("a\u202eb", (Object) "v"))); }
+
+    /** a text that begins with @ is a text: curl would have sent the file of that name */
+    @Test public void theScriptSendsItsWordsAndNoFile() throws Exception {
+        java.nio.file.Path bin = java.nio.file.Files.createTempDirectory("tunnel"), cf = bin.resolve("cloudflared");
+        java.nio.file.Files.write(cf, "#!/bin/sh\necho '@/etc/hostname refused' >&2\nexit 1\n".getBytes(StandardCharsets.UTF_8)); assertTrue(cf.toFile().setExecutable(true));
+        String text = TunnelScript.text(g.port(), g.scriptPort(), g.key()); assertFalse(text.contains("--data-binary"));
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", text); b.environment().put("PATH", bin + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
+        assertTrue(b.start().waitFor(20, TimeUnit.SECONDS)); for (int i = 0; i < 50 && g.isOpen(); i++) Thread.sleep(100);
+        assertEquals("The tunnel ended: @/etc/hostname refused", g.why());
     }
 }

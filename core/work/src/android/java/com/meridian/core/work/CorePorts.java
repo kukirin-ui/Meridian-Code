@@ -266,8 +266,8 @@ public final class CorePorts {
             + "B=$(basename \"$M\")\n"
             + "[ -n \"$B\" ] || exit 0\n"
             + "python3 \"$HOME/.meridian/bin/build_vectors.py\" --url \"http://127.0.0.1:" + port + "\" --model \"$B\"\n";
-        TermuxRunner.fire(c, script, null);
-        return " · the search index is being built again";
+        if (TermuxRunner.fire(c, script, null) != null) { if (lease > 0L) gate.release(c, lease); return " · the search index was not built again: Termux did not take the command"; }
+        return " · the search index is being built again";   /* its share ends by itself (maxMs): nobody waits for the end */
     }
 
     private static String preset(Context c, int port, String args, boolean modelMayChange) throws Exception {
@@ -415,6 +415,6 @@ public final class CorePorts {
         try {
             JSONObject r = local(sp, "/rebuild", "fresh".equals(fix) ? "{\"fresh\":true}" : "{}");
             return r.put("ok", r.optBoolean("ok")).toString();
-        } catch (Exception e) { return no("the search port " + sp + " does not answer: start it in Boot").toString(); }
+        } catch (Exception e) { if (lease > 0L) gate.release(c, lease); return no("the search port " + sp + " does not answer: start it in Boot").toString(); }
     }
 }

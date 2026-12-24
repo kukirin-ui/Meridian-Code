@@ -11,9 +11,9 @@
   var T = W.MeridianTools, visits = {}, ROOM = 24000, KEEP = 12;
   function mayAsk(ctx, reads) { if (ctx.far ? ctx.from !== "core" : !reads) throw new Error("Only Meridian Core hands work of an outside agent on."); }
   function visit(id, ctx) {
-    var v = visits[id]; if (!v) { var ids = Object.keys(visits); if (ids.length >= KEEP) delete visits[ids[0]]; v = visits[id] = { ask: null }; v.s = T.session({ room: ROOM, again: true, away: true, ask: function (e, a, i, s) { return v.ask(e, a, i, s); } }); }
-    v.ask = function (e, a, i, s) { return W.MeridianEngines.ask(e, a, i, { from: "outside", seconds: Math.max(1, Math.min(s || 60, ctx.left())), signal: ctx.signal }); };
-    return v.s;
+    var v = visits[id]; if (!v) { var ids = Object.keys(visits); if (ids.length >= KEEP) delete visits[ids[0]]; v = visits[id] = {}; }
+    /* one session a call, with this visit's memory: two calls at once each keep their own time and their own Stop */
+    return T.session({ room: ROOM, again: true, away: true, memory: v, ask: function (e, a, i, s) { return W.MeridianEngines.ask(e, a, i, { from: "outside", seconds: Math.max(1, Math.min(s || 60, ctx.left())), signal: ctx.signal }); } });
   }
   function shell(cmd, ctx, seconds) {
     return W.MeridianEngines.ask("run", "script", { script: cmd, kind: "outside" }, { from: "outside", seconds: Math.max(1, Math.min(seconds, ctx.left())), signal: ctx.signal }).then(function (r) {
@@ -40,7 +40,7 @@
     if (!T.reads(call.name) && i.allowed !== true) throw new Error("The owner has not allowed this call.");
     return (ACT[call.name] ? ACT[call.name](call.arguments, ctx) : visit(String(i.visit || ""), ctx).run(call)).then(function (r) {
       var png = r.media && r.media.png ? String(r.media.png).replace(/^data:image\/png;base64,/, "") : "";
-      return { verdict: r.ok ? "done" : "failed", ok: !!r.ok, text: String(r.text || ""), from: r.from || "phone", png: png.length < 140000 ? png : "" };
+      return { verdict: r.ok ? "done" : "failed", ok: !!r.ok, text: String(r.text || ""), from: r.from || "phone", png: png };
     });
   });
 })(window);

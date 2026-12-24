@@ -130,7 +130,7 @@ public final class Links {
 
     /** Chat's open(): the sites it opens (a host or any of its subdomains), from the old shell's list */
     public static final String[] CHAT_SITES = {
-        "github.com", "wikipedia.org", "discord.com", "f-droid.org", ".", "gitlab.com", "codeberg.org", "developer.android.com",
+        "github.com", "wikipedia.org", "discord.com", "f-droid.org", "gitlab.com", "codeberg.org", "developer.android.com",
         "source.android.com", "kernel.org", "man7.org", "python.org", "nodejs.org", "npmjs.com", "pypi.org", "stackoverflow.com",
         "reddit.com", "news.ycombinator.com", "khronos.org", "gnu.org", "play.google.com", "termux.dev", "rust-lang.org", "crates.io",
         "go.dev", "mozilla.org", "archlinux.org", "debian.org", "cmake.org", "ffmpeg.org", "sqlite.org", "huggingface.co",
@@ -153,7 +153,7 @@ public final class Links {
     public static boolean hostListed(String url, String[] sites) {
         if (!allowOpen(url) || url == null) return false;
         String s = url.trim();
-        if (s.startsWith("mailto:kalyx.solutions@proton.me")) return true;
+        if (s.matches("(?i)mailto:kalyx\\.solutions@proton\\.me(\\?(subject|body)=[^&]*(&(subject|body)=[^&]*)*)?")) return true;   /* nobody else among the receivers */
         if (!s.startsWith("https://")) return false;
         String host;
         try { host = java.net.URI.create(s).getHost(); } catch (Exception e) { return false; }

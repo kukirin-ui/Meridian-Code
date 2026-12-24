@@ -29,7 +29,7 @@ ASK_CALL = re.compile(r'MeridianEngines\.(ask|answer|has)\(\s*"([^"]*)",\s*"([^"
 SCRIPT_CALL = re.compile(r'MeridianEngines\.(script|model)\(')   # run.script and run.model in their short form (kernel/page)
 CTX_CALL = re.compile(r'ctx\.(ask)\(\s*"([^"]*)",\s*"([^"]*)"')
 
-# Core's Java hands an ask to the app that has the engine (AskLine.DESK, peer/online OnlineApi): engine("aurora.tools", ...)
+# Core's Java hands an ask to the app that has the engine (AskLine.DESK or AskLine.answer, peer/online OnlineApi): engine("aurora.tools", ...)
 JAVA_ASK = re.compile(r'\bengine\("([a-z]+)\.([a-z-]+)",')
 
 # Aurora's plan (voice/aurora meridian-plan.js) asks the engines by its table: each row "engine.ask": { what: ... } is one she asks
@@ -122,7 +122,7 @@ def collect():
             link(s, x)
         for p in glob.glob(os.path.join(ROOT, s, "src", "android", "java", "**", "*.java"), recursive=True):
             java = open(p, encoding="utf-8").read()
-            for e, a in JAVA_ASK.findall(java) if "AskLine.DESK" in java else []:
+            for e, a in JAVA_ASK.findall(java) if "AskLine.DESK" in java or "AskLine.answer(" in java else []:
                 if (e, a) in asks:
                     connected.add((e, a))
                 else:

@@ -655,7 +655,7 @@ public class CoreActivity extends Activity {
             NativeConfirm.Verdict v = bridgeVerdict(method, argsJson);
             if (v.decision == NativeConfirm.Decision.DENY) return no(v.why);
             if (isLong(method)) return no(method + " runs with start");
-            if (confirm == null || !confirm.passCore(method, argsJson)) return no("cancelled");
+            if (confirm == null || !confirm.passCore(method, argsJson, com.meridian.core.online.OnlineApi.asks(method, argsJson))) return no("cancelled");
             return answer(method, argsJson);
         }
 
@@ -664,7 +664,7 @@ public class CoreActivity extends Activity {
             if (!validBridgeCallback(cb)) return;
             NativeConfirm.Verdict v = bridgeVerdict(method, argsJson);
             if (v.decision == NativeConfirm.Decision.DENY) { deliver(cb, no(v.why)); return; }
-            if (confirm == null || !confirm.passCore(method, argsJson)) { deliver(cb, no("cancelled")); return; }
+            if (confirm == null || !confirm.passCore(method, argsJson, com.meridian.core.online.OnlineApi.asks(method, argsJson))) { deliver(cb, no("cancelled")); return; }
             Runnable job = () -> {
                 final String out = answer(method, argsJson);
                 deliver(cb, out);

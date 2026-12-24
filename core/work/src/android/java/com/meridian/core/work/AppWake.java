@@ -63,7 +63,8 @@ public final class AppWake {
         new Thread(() -> {
             try {
                 Thread.sleep(WakeCmd.RELEASE_AFTER_MS);
-                boolean front = pkg != null && pkg.equals(Front.app(ac));
+                boolean front = WakeCmd.mayBeInFront(pkg, Front.app(ac));
+                if (front) openedByCore.remove(app);   /* the owner uses it now: from here on it is his */
                 if (!WakeCmd.mayClose(app, Boolean.TRUE.equals(openedByCore.get(app)), front)) return;
                 String cmd = WakeCmd.close(pkg);
                 Elev.Result r = cmd == null ? null : Elev.run(ac, cmd);

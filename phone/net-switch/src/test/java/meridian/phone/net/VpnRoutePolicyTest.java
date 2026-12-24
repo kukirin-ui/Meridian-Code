@@ -24,6 +24,14 @@ public final class VpnRoutePolicyTest {
         assertRange("::1", "128");
     }
 
+    /** the address part ends at / ? # and \\; what stands behind it never makes a site this phone */
+    @Test public void anAddressBehindTheHostIsNotTheHost() {
+        for (String u : new String[] { "https://example.com?@127.0.0.1", "https://example.com#@127.0.0.1", "https://example.com:443?x=@localhost", "https://example.com\\@127.0.0.1", "https://localhost@example.com/" })
+            assertFalse(u, VpnRoutePolicy.localHost(VpnRoutePolicy.hostOf(u)));
+        for (String u : new String[] { "http://127.0.0.1:8080/health?x=@y", "http://me:pw@localhost:1/", "http://[::1]:8080/", "127.0.0.1:8080" })
+            assertTrue(u, VpnRoutePolicy.localHost(VpnRoutePolicy.hostOf(u)));
+    }
+
     @Test public void localHostMatchesTheVpnExclusionAndPageGatePolicy() {
         for (String host : new String[] { "localhost", "appassets.androidplatform.net", "printer.local",
                 "10.1.2.3", "172.20.1.2", "192.168.1.2", "169.254.1.2", "127.0.0.1",

@@ -67,7 +67,7 @@ ok(pendingStart >= 0 && resumeStart > pendingStart,
   "a Start request during pending restoration is remembered instead of being discarded");
 const emptyOwner = watchRestoreBlock.indexOf("if (saved.length() == 0)");
 const resumeBranch = watchRestoreBlock.indexOf("if (resumeAfterRestore)", emptyOwner);
-const resumeTick = watchRestoreBlock.indexOf("me.post(tick);", resumeBranch);
+const resumeTick = watchRestoreBlock.indexOf("me.postDelayed(tick, POLL_MS);", resumeBranch);
 const finishAfterRestore = watchRestoreBlock.indexOf("finishStop();", resumeBranch);
 ok(emptyOwner >= 0 && resumeBranch > emptyOwner && resumeTick > resumeBranch && finishAfterRestore > resumeTick,
   "a restart resumes watching after restore even when there was no active profile snapshot");

@@ -94,7 +94,7 @@ public final class TermuxBridge {
     @JavascriptInterface public String jobStatusOwned(String owner, String rawId) {
         int generation;
         try { generation = Integer.parseInt(rawId); } catch (Exception e) { return "{\"done\":true,\"out\":\"invalid job id\",\"code\":1}"; }
-        if (!JOB.owns(owner, generation)) return "{\"done\":true,\"out\":\"This page no longer owns that Termux job.\",\"code\":1}";
+        if (!JOB.mayRead(owner, generation)) return "{\"done\":true,\"out\":\"This page no longer owns that Termux job.\",\"code\":1}";
         try { return JOB.status(); } catch (Exception e) { return "{\"done\":true,\"out\":\"status error\",\"code\":1}"; }
     }
 
@@ -193,8 +193,7 @@ public final class TermuxBridge {
         if (!installed()) return PageJob.RUN_MISSING;
         String no = PageJob.refuse(cmd);
         if (no != null) return no.concat("\nexit 1");
-        if (JOB.busy) return PageJob.RUN_BUSY;
-        JOB.busy = true;
+        synchronized (JOB.lock) { JOB.releaseIfReady(); if (JOB.busy) return PageJob.RUN_BUSY; JOB.busy = true; }
         try { run(cmd); return JOB.waitOut(25000); } finally { JOB.busy = false; }
     }
 

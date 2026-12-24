@@ -4,6 +4,17 @@ package meridian.phone.net;
 public final class VpnRoutePolicy {
     private VpnRoutePolicy() { }
 
+    /** the host a URL goes to, "" when that is not clear. The address part ends at the first / ? # or \ (WHATWG URL, 4.4): read
+     *  further, "https://example.com?@127.0.0.1" passed as this phone and went out with the internet switched off. */
+    public static String hostOf(String url) {
+        String u = url == null ? "" : url.trim();
+        int at = u.indexOf("://"); if (at >= 0) u = u.substring(at + 3);
+        for (int i = 0; i < u.length(); i++) if ("/?#\\".indexOf(u.charAt(i)) >= 0) { u = u.substring(0, i); break; }
+        int cred = u.lastIndexOf('@'); if (cred >= 0) u = u.substring(cred + 1);
+        if (u.startsWith("[")) { int end = u.indexOf(']'); return end < 0 ? "" : u.substring(1, end); }
+        int port = u.indexOf(':'); return port >= 0 ? u.substring(0, port) : u;
+    }
+
     /** Hostnames and literal addresses that remain local when the family internet gate is off. */
     public static boolean localHost(String host) {
         if (host == null) return false;

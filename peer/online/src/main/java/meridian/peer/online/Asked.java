@@ -11,7 +11,7 @@ public final class Asked {
         StringBuilder s = new StringBuilder();
         for (Map.Entry<String, Object> e : args.entrySet()) {
             String v = String.valueOf(e.getValue()); if (s.length() > 0) s.append('\n');
-            s.append(e.getKey()).append(v.indexOf('\n') >= 0 ? ":\n" : ": "); plain(s, v);
+            plain(s, e.getKey()); s.append(v.indexOf('\n') >= 0 ? ":\n" : ": "); plain(s, v);
         }
         return s.toString();
     }

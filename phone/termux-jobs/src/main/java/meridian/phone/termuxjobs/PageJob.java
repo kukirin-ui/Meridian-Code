@@ -87,6 +87,12 @@ public final class PageJob {
         synchronized (lock) { return validOwner(owner) && this.owner.equals(owner) && gen == generation; }
     }
 
+    /** owns, or the job this page had until it was stopped or never started: its last words are still for this page, until the next job */
+    public boolean mayRead(String owner, int generation) {
+        synchronized (lock) { return validOwner(owner) && this.owner.equals(owner) && (gen == generation || done && ended == generation && gen == generation + 1); }
+    }
+    private int ended = -1;
+
     /** the job ends with this text and code (a refusal before the start) */
     public void end(String text, int c) { synchronized (lock) { out = text; code = c; done = true; lock.notifyAll(); } }
 
@@ -102,7 +108,7 @@ public final class PageJob {
     public boolean timeout(int g) {
         synchronized (lock) {
             if (g != gen || done || started) return false;
-            out = "Termux blocked Parallel: the command never started. Tap Fix Termux connection, then run this again."; code = 1; done = true; gen++; lock.notifyAll();
+            out = "Termux blocked Parallel: the command never started. Tap Fix Termux connection, then run this again."; code = 1; done = true; ended = gen++; lock.notifyAll();
             return true;
         }
     }
@@ -140,7 +146,7 @@ public final class PageJob {
     public boolean stopped(int g, String owner) {
         synchronized (lock) {
             if (g != gen || done || !validOwner(owner) || !this.owner.equals(owner)) return false;
-            out = out + "\n[stopped by you]"; code = 130; done = true; stoppedAtMs = System.currentTimeMillis(); gen++; lock.notifyAll(); return true;
+            out = out + "\n[stopped by you]"; code = 130; done = true; stoppedAtMs = System.currentTimeMillis(); ended = gen++; lock.notifyAll(); return true;
         }
     }
 

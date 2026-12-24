@@ -160,7 +160,7 @@
     poll: function (h) {
       var r = record(app(), h.id);
       if (!r || r.state === "running") return JSON.stringify({ done: false, out: r ? String(r.text || "") : "" });
-      return JSON.stringify({ done: true, out: out(r), code: r.code });
+      return JSON.stringify({ done: true, out: out(r), code: r.state === "done" ? r.code : r.state === "cancelled" ? 130 : r.code > 0 ? r.code : 1 });   /* refused or stopped is never exit 0 */
     },
     cancel: function (h) { try { if (h && h.id) work().cancel(h.id); } catch (e) { } }
   };

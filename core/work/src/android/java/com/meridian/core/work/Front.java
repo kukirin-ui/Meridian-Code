@@ -9,14 +9,19 @@ import android.content.Context;
 public final class Front {
     private Front() { }
 
-    public static String app(Context c) {
+    private static String seen; private static long at;
+
+    /** the app that came to the front last. Android tells only changes: an app that stays there says nothing, so what was seen
+     *  before stands (asked for the last seconds alone, an app open for longer looked closed). null: nothing seen, or not allowed */
+    public static synchronized String app(Context c) {
         try {
             UsageStatsManager u = (UsageStatsManager) c.getSystemService(Context.USAGE_STATS_SERVICE);
             long now = System.currentTimeMillis();
-            UsageEvents ev = u.queryEvents(now - 15000, now);
+            UsageEvents ev = u.queryEvents(at == 0 || at > now ? now - 6 * 3_600_000L : at - 15_000, now);   /* events may come a little late */
             UsageEvents.Event e = new UsageEvents.Event();
-            String last = null;
+            String last = seen;
             while (ev.hasNextEvent()) { ev.getNextEvent(e); if (e.getEventType() == UsageEvents.Event.ACTIVITY_RESUMED) last = e.getPackageName(); }
+            seen = last; if (last != null) at = now;
             return last;
         } catch (Throwable t) { return null; }
     }

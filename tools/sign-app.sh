@@ -18,7 +18,7 @@ VNAME=$(sed -n 's/^versionName=//p' "$VFILE")
 DEST="${MF_DEST:-$HOME/storage/downloads}"
 ART="meridian-$APP"
 [ -f "$KEY" ] || { echo "Key not found: $KEY" >&2; exit 1; }
-TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"; stty echo 2>/dev/null || true' EXIT; trap 'exit 130' INT TERM
 case "${1:-}" in
   *.apk) IN="$1" ;;
   *) (cd "$ROOT" && gh run download ${1:+"$1"} --name "$ART" --dir "$TMP") || { echo "gh could not download $ART (is the build finished?)" >&2; exit 1; }

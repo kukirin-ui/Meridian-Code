@@ -75,15 +75,17 @@ public final class NativeConfirm {
      * the owner taps Allow now. Requests that arrive together wait for one another: the second sees the window the first
      * opened instead of asking again.
      */
-    public boolean pass(Verdict v, String title, String message) {
+    public boolean pass(Verdict v, String title, String message) { return pass(v, title, message, true); }
+    /** window false: each call is asked about, and the question offers no 10 minutes */
+    private boolean pass(Verdict v, String title, String message, boolean window) {
         if (v == null || v.decision == Decision.DENY) return false;
         if (v.decision == Decision.ALLOW) return true;
-        if (windowOpen(v.scope)) return true;
+        if (window && windowOpen(v.scope)) return true;
         dialog.lock();
         try {
-            if (windowOpen(v.scope)) return true;
-            Answer a = asker.ask(title, message, true);
-            if (a == Answer.YES_WINDOW) synchronized (this) { windows.put(v.scope, clock.now() + WINDOW_MS); }
+            if (window && windowOpen(v.scope)) return true;
+            Answer a = asker.ask(title, message, window);
+            if (window && a == Answer.YES_WINDOW) synchronized (this) { windows.put(v.scope, clock.now() + WINDOW_MS); }
             return a == Answer.YES || a == Answer.YES_WINDOW;
         } finally { dialog.unlock(); }
     }
@@ -94,9 +96,13 @@ public final class NativeConfirm {
      * call; only the owner's ticked 10-minute box ({@link #WINDOW_MS}) lets later calls in the same scope pass without
      * asking. A plain Allow opens no window: page script cannot ride on a tap to make other calls in the scope.
      */
-    public boolean passCore(String method, String argsJson) {
+    public boolean passCore(String method, String argsJson) { return passCore(method, argsJson, ""); }
+    /** what: the words of the thing itself, which only Core knows (what an outside agent wants); "" when the method says it all.
+     *  Online access never opens a window: ten minutes would let page script allow whatever the agent sends next */
+    public boolean passCore(String method, String argsJson, String what) {
         Verdict v = coreBridge(method, argsJson);
-        return pass(v, coreTitle(v.scope), coreMessage(v.scope, method));
+        String m = coreMessage(v.scope, method);
+        return pass(v, coreTitle(v.scope), what == null || what.isEmpty() ? m : m + "\n\n" + what, !"core.online".equals(v.scope));
     }
     public static String coreTitle(String scope) {
         if ("core.setup".equals(scope)) return "Allow Core setup?";
@@ -106,6 +112,7 @@ public final class NativeConfirm {
         if ("core.data".equals(scope)) return "Allow theme publish?";
         if ("core.voice".equals(scope)) return "Allow Aurora voice changes?";
         if ("core.selftest".equals(scope)) return "Allow Core self-test?";
+        if ("core.online".equals(scope)) return "Online access";
         return "Allow Core action?";
     }
     public static String coreMessage(String scope, String method) {
@@ -117,6 +124,8 @@ public final class NativeConfirm {
         if ("core.data".equals(scope)) return "Publish the suite theme to Meridian apps (" + m + ").";
         if ("core.voice".equals(scope)) return "Download, remove, approve or reset Aurora voice models (" + m + ").";
         if ("core.selftest".equals(scope)) return "Run Core self-test diagnostics (" + m + ").";
+        if ("online.on".equals(m)) return "Open the gate, so that an agent outside this phone can sign in and use Meridian's tools?";
+        if ("online.allow".equals(m)) return "Allow what an agent outside this phone asks for?";
         return m;
     }
     /** a confirm in one scope (the older call: Deck's and the apps' own) */
@@ -155,14 +164,18 @@ public final class NativeConfirm {
     static final String B64 = "[A-Za-z0-9+/=]*", ID = "[A-Za-z0-9_-]{1,64}";
     /** the Sandbox's and the overnight Coder's own job shapes (fixer/sandbox meridian-sandbox.js, agent/coder,
      *  fixer/autofeed coderFix): every line must be one of these, nothing else */
+    /** one file of a Coder project: the folder made is the file's own, and the path is relative, so it stays under the folder of
+     *  the cd before it (job() asks for that line); an absolute path wrote over run.sh or ~/.bashrc without a question */
+    private static final Pattern PUT = Pattern.compile("mkdir -p \"\\$\\(dirname \"([A-Za-z0-9_.-][A-Za-z0-9_./-]{0,199})\"\\)\" && printf %s '" + B64 + "' \\| base64 -d > \"\\1\"");
+    private static final Pattern CODER_CD = Pattern.compile("mkdir -p \"(" + H + "/meridian-sandbox/coder/" + ID + ")\" && cd \"\\1\" \\|\\| exit 3");
     static final List<Pattern> RUN_LINES = Arrays.asList(
         Pattern.compile("d=\"" + H + "/meridian-sandbox/gen/run-" + ID + "/in\""),
         Pattern.compile("mkdir -p \"\\$d\" \\|\\| exit 3"),
         Pattern.compile("(?:printf %s '" + B64 + "' > \"\\$d/\\d{1,4}\\.path\" && : > \"\\$d/\\d{1,4}\\.data\"(?: && )?)?(?:printf %s '" + B64 + "' >> \"\\$d/\\d{1,4}\\.data\")?(?: \\|\\| exit 3)?"),
         Pattern.compile("echo __MSB[A-Za-z0-9]{1,40}_UP\\d{1,4}__"),
         Pattern.compile("sh \"" + H + "/\\.meridian/sandbox/run\\.sh\"(?: [A-Za-z0-9_.=-]{1,80}){0,12}(?: 2>/dev/null)?(?:; rm -rf \"" + H + "/meridian-sandbox/gen/run-" + ID + "\")?"),
-        Pattern.compile("mkdir -p \"" + H + "/meridian-sandbox/coder/" + ID + "\" && cd \"" + H + "/meridian-sandbox/coder/" + ID + "\" \\|\\| exit 3"),
-        Pattern.compile("mkdir -p \"\\$\\(dirname \"[A-Za-z0-9_./-]{1,200}\"\\)\" && printf %s '" + B64 + "' \\| base64 -d > \"[A-Za-z0-9_./-]{1,200}\""),
+        CODER_CD,
+        PUT,
         Pattern.compile("rm -rf \"" + H + "/meridian-sandbox/coder/" + ID + "\""),
         Pattern.compile("cat ~/\\.meridian/cache/agent-coder/version 2>/dev/null; test -f ~/\\.meridian/cache/agent-coder/coder\\.py && echo HAVE"),
         Pattern.compile("python3 ~/\\.meridian/cache/agent-coder/coder\\.py [a-z]{2,12} '" + B64 + "' 2>&1"));
@@ -179,6 +192,7 @@ public final class NativeConfirm {
            answered (2026-12-21). Only this exact line passes; anything around it is judged as below. */
         if (CONNECTION_CHECK.equals(cmd.trim())) return allow("the connection check");
         if (!runOn()) return confirm("termux.job", "no granted run");
+        boolean inProject = false;
         for (String line : cmd.split("\n")) {
             String l = line.trim();
             if (l.isEmpty()) continue;
@@ -187,6 +201,8 @@ public final class NativeConfirm {
             if (!known) return confirm("termux.job", "a line outside the run's shapes");
             if (l.startsWith("python3 ~/.meridian/cache/agent-coder/coder.py ") && !coderOwnProject(l)) return confirm("termux.job", "a Coder call outside ~/meridian-sandbox/coder");
             if (l.contains("..")) return confirm("termux.job", "a path with ..");
+            if (CODER_CD.matcher(l).matches()) inProject = true;
+            if (!inProject && PUT.matcher(l).matches()) return confirm("termux.job", "a file outside a Coder project");
         }
         return allow("inside the granted run's shapes");
     }

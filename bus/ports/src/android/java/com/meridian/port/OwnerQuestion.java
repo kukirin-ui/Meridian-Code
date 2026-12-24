@@ -38,7 +38,7 @@ public final class OwnerQuestion {
     public void show(String id, boolean answer, String title, String text, Said said) {
         NotificationManager n = notes(); if (n == null) { said.said(id, false, ""); return; }
         listen(); channel(n); open = id; to = said;
-        String cut = text.length() > SHOWN ? text.substring(0, SHOWN) + "\n… " + (text.length() - SHOWN) + " more characters. Don't allow, and open the app to see it whole." : text;
+        String cut = text.length() > SHOWN ? text.substring(0, SHOWN) + "\n… " + (text.length() - SHOWN) + " more characters. Tap to open the app: there it stands whole, with Allow under it." : text;
         Notification.Builder b = new Notification.Builder(c, channel).setSmallIcon(c.getApplicationInfo().icon).setContentTitle(title)
             .setContentText(text.isEmpty() ? waiting : text.split("\n", 2)[0]).setStyle(new Notification.BigTextStyle().bigText(cut))
             .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PRIVATE).setOngoing(true);
@@ -46,9 +46,11 @@ public final class OwnerQuestion {
             Notification.Action.Builder a = new Notification.Action.Builder(null, "Answer", tap(id, "answer", 3, true)).addRemoteInput(new RemoteInput.Builder("text").setLabel("Your answer").build());
             b.addAction(locked(a).build());
         } else {
-            b.addAction(locked(new Notification.Action.Builder(null, "Allow", tap(id, "yes", 1, false))).build());
+            if (text.length() <= SHOWN) b.addAction(locked(new Notification.Action.Builder(null, "Allow", tap(id, "yes", 1, false))).build());
             b.addAction(new Notification.Action.Builder(null, "Don't allow", tap(id, "no", 2, false)).build());
         }
+        Intent app = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+        if (app != null) b.setContentIntent(PendingIntent.getActivity(c, note * 10 + 5, app, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         b.setDeleteIntent(tap(id, "no", 4, false));
         try { n.notify(note, b.build()); } catch (RuntimeException e) { Log.w("MeridianOwner", "the question could not be shown", e); end(id, false, ""); }
     }

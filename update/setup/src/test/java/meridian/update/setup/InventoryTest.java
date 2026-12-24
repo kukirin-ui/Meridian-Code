@@ -149,6 +149,8 @@ public class InventoryTest {
         List<Inventory.Step> steps = inv.steps();
         assertEquals(inv.items.size(), steps.size());
         assertTrue(inv.ready("4"));
+        String asleep = sample().replaceAll("(\"id\":\"search:up\",\"state\":\")ok", "$1down"); assertFalse(asleep.equals(sample()));
+        assertTrue("a search server that sleeps is nothing to install", Inventory.parse(asleep).ready("4"));
         assertFalse("an older bundle is not this Core", inv.ready("2"));
         assertEquals(List.of(), inv.needs());
         Inventory.Step llama = step(steps, "pkg:llama-cpp");
@@ -793,5 +795,13 @@ public class InventoryTest {
     static void delete(Path p) throws Exception {
         if (!Files.exists(p)) return;
         try (var w = Files.walk(p)) { w.sorted(Comparator.reverseOrder()).forEach(x -> { try { Files.deleteIfExists(x); } catch (Exception ignored) { } }); }
+    }
+
+    /** no answer from Termux is not "installed" */
+    @Test public void whatPkgDidNotSayIsMissing() {
+        assertEquals(java.util.Arrays.asList("a", "b"), Inventory.missing("a b", ""));
+        assertEquals(java.util.Arrays.asList("b"), Inventory.missing("a b", "x\nHAVE a\nMISSING b\n"));
+        assertTrue(Inventory.missing("a b", "HAVE a\r\nHAVE b\n").isEmpty());
+        assertEquals("clang-tidy is not clang", java.util.Arrays.asList("clang"), Inventory.missing("clang", "HAVE clang-tidy\n"));
     }
 }

@@ -45,7 +45,7 @@ public final class SecretsTest {
         assertTrue(s.hasProviderKeyFor("openrouter"));
         assertEquals("fail", s.saveProviderKey("anthropic", "x")); assertFalse(s.hasProviderKeyFor("anthropic"));
         assertEquals("saved", s.saveProviderKey("groq", " gk ")); assertEquals("gk", s.providerKey("groq"));
-        assertTrue("custom falls back to the first slot", s.hasProviderKeyFor("custom"));
+        assertFalse("OpenRouter's key never goes to a server of the owner's own", s.hasProviderKeyFor("custom")); assertEquals("", s.providerKey("custom"));
         assertEquals("cleared", s.saveProviderKey("groq", "")); assertFalse(m.m.containsKey("api_key_blob.groq"));
         assertEquals("cleared", s.saveApiKey(null)); assertFalse(s.hasProviderKeyFor("custom"));
         m.m.put("api_key_blob", "not a blob"); assertEquals("", s.apiKey());

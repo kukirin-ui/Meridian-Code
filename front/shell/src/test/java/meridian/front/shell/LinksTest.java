@@ -51,10 +51,12 @@ public final class LinksTest {
         assertTrue(Links.chatOpens("https://huggingface.co/Qwen"));
         assertTrue(Links.chatOpens("mailto:kalyx.solutions@proton.me?subject=x"));
         assertFalse(Links.chatOpens("mailto:someone@else.com"));
+        for (String more : new String[] { ".evil.com", ",evil@x.com", "?bcc=evil@x.com", "?subject=x&cc=evil@x.com" }) assertFalse(more, Links.chatOpens("mailto:kalyx.solutions@proton.me" + more));
+        assertFalse(Links.chatOpens("https://./"));
         assertFalse(Links.chatOpens("https://evilgithub.com/"));
         assertFalse(Links.chatOpens("https://github.com.evil.io/"));
         assertFalse(Links.chatOpens("http://github.com/"));
         assertFalse(Links.chatOpens("intent://github.com"));
-        assertEquals(109, Links.CHAT_SITES.length);
+        assertEquals(108, Links.CHAT_SITES.length);
     }
 }

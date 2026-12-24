@@ -39,5 +39,5 @@ assert.strictEqual(state.hard, false, "an observed native inactive state takes p
 assert.strictEqual(state.online, true);
 assert(native.includes('NetMasterPolicy.online(app, family, hardOffline)') &&
   native.includes('.put("hard", hard)'), "the native network gate and bridge state include Core's hard-offline state");
-assert(native.includes("VpnRoutePolicy.localHost(host)"), "native and VPN route policy share one local-host classifier");
+assert(native.includes("VpnRoutePolicy.localHost(VpnRoutePolicy.hostOf(u))"), "native and VPN route policy share one local-host classifier");
 console.log("all passed");

@@ -632,7 +632,10 @@ else
     one_mirror
     # --check-mirror: for six hours pkg otherwise keeps the server it had, also a broken one and after another was chosen
     pkg --check-mirror update -y >/dev/null 2>&1 || true
-    pkg install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold $MISSING 2>&1 | tail -n 3 || fail "packages did not install:$MISSING (check Termux's internet, then Continue)"
+    pkg install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold $MISSING 2>&1 | tail -n 3
+    # asked of dpkg itself: the pipe's end is tail's, which is always well
+    LEFT=""; for p in $MISSING; do dpkg -s "$p" >/dev/null 2>&1 || LEFT="$LEFT $p"; done
+    [ -z "$LEFT" ] || fail "packages did not install:$LEFT (check Termux's internet, then Continue)"
   fi
   for c in llama-server python3 node npm curl git unzip rsync openssl; do need "$c" || fail "$c is still missing after installing"; done
   echo "OK packages"

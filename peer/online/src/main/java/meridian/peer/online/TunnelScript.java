@@ -10,11 +10,12 @@ package meridian.peer.online;
 public final class TunnelScript {
     private TunnelScript() { }
 
-    public static String text(int port, String key) {
-        if (port < 1 || port > 65535 || !key.matches("[0-9a-f]{16,96}")) throw new IllegalArgumentException("port or key");
+    /** port: where the gate serves agents; script: where it hears this script, and only it */
+    public static String text(int port, int script, String key) {
+        if (port < 1 || port > 65535 || script < 1 || script > 65535 || !key.matches("[0-9a-f]{16,96}")) throw new IllegalArgumentException("port or key");
         return String.join("\n",
-            "P=" + port + "; K=" + key,
-            "say() { curl -s -m 5 -o /dev/null -X POST -H \"X-Gate-Key: $K\" --data-binary \"$2\" \"http://127.0.0.1:$P/.core/$1\"; }",
+            "P=" + port + "; Q=" + script + "; K=" + key,
+            "say() { curl -s -m 5 -o /dev/null -X POST -H \"X-Gate-Key: $K\" --data-raw \"$2\" \"http://127.0.0.1:$Q/.core/$1\"; }",
             "C=; D=$(mktemp -d) || exit 1",
             "fin() { trap - EXIT INT TERM HUP; [ -z \"$C\" ] || kill \"$C\" 2>/dev/null; rm -rf \"$D\"; say end \"$1\"; exit 0; }",
             "trap 'fin \"The tunnel ended.\"' EXIT INT TERM HUP",

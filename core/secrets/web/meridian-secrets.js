@@ -39,10 +39,10 @@ MeridianPage.provide("secrets", function () { return window.MeridianSecrets; });
     ["jwt", "\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "", "<SECRET>"],
     ["url-password", "([a-z][a-z0-9+.-]*://)[^/\\s:@]+:[^/\\s@]+@", "i", "$1<SECRET>@"],
     ["auth-header", "\\b(Bearer|Basic|Token)\\s+[A-Za-z0-9._~+/=-]{6,}", "i", "$1 <SECRET>"],
-    ["cookie", "\\b((Set-)?Cookie:\\s*)[^\\s;]+", "i", "$1<SECRET>"],
+    ["cookie", "\\b((Set-)?Cookie:[ \\t]*)[^\\s\"'][^\\r\\n\"']*", "i", "$1<SECRET>"],
     ["assignment", "\\b([A-Za-z0-9_]*(api[_-]?key|token|secret|password|passwd|credential|auth))\\b([\"']?\\s*[:=]\\s*[\"']?)([^\"'\\s,;<]{6,})", "i", "$1$3<SECRET>"]
   ];
-  var KEY_BEGIN = "-----BEGIN [A-Z ]*PRIVATE KEY-----", KEY_END = "-----END [A-Z ]*PRIVATE KEY-----";
+  var KEY_BEGIN = "-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----", KEY_END = "-----END [A-Z ]*PRIVATE KEY( BLOCK)?-----";
   /*SECRETS-END*/
   var KEY_RE = new RegExp(KEY_BEGIN + "[\\s\\S]*?(" + KEY_END + "|$)", "g");
   var COMPILED = RULES.map(function (r) { return { id: r[0], re: new RegExp(r[1], "g" + r[2]), rep: r[3] }; });

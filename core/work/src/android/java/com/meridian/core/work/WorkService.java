@@ -379,6 +379,7 @@ public class WorkService extends Service {
                     if (lp > 0) PORT_USE.acquire(jobKey, lp);
                     c = (HttpURLConnection) new URL(url).openConnection();
                     LIVE.put(jobKey, c);
+                    if (cancellationRequested(jobKey)) { LIVE.remove(jobKey); break; }   /* stopped while it waited, before there was a connection to close */
                     c.setConnectTimeout(8000); c.setReadTimeout(900000);
                     final boolean get = body == null || body.isEmpty();   /* no body = GET (e.g. llama-server /lora-adapters) */
                     if (get) c.setRequestMethod("GET");
@@ -738,7 +739,7 @@ public class WorkService extends Service {
         if (f.err.length() > 0) return null;
         PhoneReader.lease(this, "wake", true, null);
         JSONObject ph = PhoneReader.latest();
-        long avail = ph == null ? -1 : ph.optLong("memAvail", -1) / 1024;
+        long avail = ph == null ? -1 : ph.optLong("memAvail", -1024) / 1024;
         Fit.Result fit = PortFit.fit(f.text, avail, new Fit.Policy());
         meridian.engine.residency.Residency res = Topology.residency(this);
         Set<Integer> busy = answering();
@@ -763,8 +764,8 @@ public class WorkService extends Service {
     /** starts one server once (a second job for it waits for the same start) and waits until it answers; false when it did
      *  not (no preset, no memory: it stays down; or the wait ran out or the job was cancelled) */
     private boolean wakeWait(String app, String id, int port, String eng, List<String> tried) {
-        long t0 = System.currentTimeMillis();
-        if (WAKE.claim(port, t0)) {
+        long t0 = System.currentTimeMillis(); final boolean mine = WAKE.claim(port, t0);   /* false: another job started it, and only that one ends the start */
+        if (mine) {
             starts(this).begin(port);
             String script = wakeScript(port, eng, false);
             String e = script == null ? "its preset could not be read in Termux" : TermuxRunner.fire(this, script, null);
@@ -780,11 +781,11 @@ public class WorkService extends Service {
                 Wake.State st = Wake.step(h, seen, g.cancelled, System.currentTimeMillis() - t0);
                 if (st == Wake.State.WAIT) continue;
                 tried.add(Wake.note(port, st));
-                startEnded(port, st == Wake.State.STARTED || st == Wake.State.CANCELLED ? "" : "Port " + port + (st == Wake.State.NEVER ? " did not start. Start it in Core › Boot to see why." : " was still loading its model after " + meridian.engine.residency.Residency.WAKE_MS / 1000 + " s."));
+                if (mine) startEnded(port, st == Wake.State.STARTED || st == Wake.State.CANCELLED ? "" : "Port " + port + (st == Wake.State.NEVER ? " did not start. Start it in Core › Boot to see why." : " was still loading its model after " + meridian.engine.residency.Residency.WAKE_MS / 1000 + " s."));
                 return st == Wake.State.STARTED;
             }
             return false;
-        } finally { GATES.remove(key); WAKE.done(port); }
+        } finally { GATES.remove(key); if (mine) WAKE.done(port); }
     }
 
     /**
@@ -828,7 +829,7 @@ public class WorkService extends Service {
                 PhoneReader.lease(this, "turbo", true, null);
                 JSONObject ph = PhoneReader.latest();
                 for (int i = 0; ph == null && i < 16; i++) { Thread.sleep(500); ph = PhoneReader.latest(); }   /* the first reading takes a moment */
-                long avail = ph == null ? -1 : ph.optLong("memAvail", -1) / 1024;
+                long avail = ph == null ? -1 : ph.optLong("memAvail", -1024) / 1024;
                 Turbo.Cores cores = PhoneCores.forModel(PortFit.model(f.text));
                 Turbo.Plan plan = Turbo.on(f.text, avail, cores, true, new Fit.Policy());
                 if (!plan.ok) { fail(app, id, plan.why); return; }

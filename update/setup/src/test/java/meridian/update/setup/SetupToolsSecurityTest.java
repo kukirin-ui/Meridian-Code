@@ -49,4 +49,18 @@ public class SetupToolsSecurityTest {
         Files.delete(chosen); Files.createSymbolicLink(chosen, m.resolve("europe"));
         assertEquals(0, r.start().waitFor()); assertEquals(m.resolve("europe").toRealPath(), chosen.toRealPath());
     }
+
+    /** pkg's output goes through tail, whose end is always well: what is there is asked of dpkg */
+    @Test public void aFailedInstallIsNotCalledOk() throws Exception {
+        String sh; try (java.io.InputStream in = SetupToolsSecurityTest.class.getResourceAsStream("/termux/meridian-setup.sh")) { sh = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
+        int a = sh.indexOf("  PKGS=\"${PKG_ORDER[*]}"), b = sh.indexOf("  for c in llama-server", a); assertTrue(a > 0 && b > a);
+        for (String left : new String[] { "libpopt", "" }) {
+            String head = "PKG_ORDER=(python libpopt); HAVE=' python '; one_mirror() { :; }; fail() { echo \"FAILED $*\"; exit 1; }\n"
+                + "dpkg() { case \"$HAVE\" in *\" $2 \"*) return 0;; esac; return 1; }\n"
+                + "pkg() { [ \"$2\" = update ] && return 0; HAVE=\" python libpopt termux-api \"; echo done; " + (left.isEmpty() ? "" : "HAVE=' python termux-api '; echo 'E: no'; return 100; ") + "}\n";
+            Process p = new ProcessBuilder("bash", "-c", "shopt -s lastpipe; " + head + sh.substring(a, b).replace("pkg install -y", "pkg install -y >/dev/null; pkg install -y") + "echo GOOD").redirectErrorStream(true).start();
+            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); p.waitFor();
+            if (left.isEmpty()) assertTrue(out, out.endsWith("GOOD\n")); else assertTrue(out, out.contains("FAILED packages did not install: libpopt") && !out.contains("GOOD"));
+        }
+    }
 }

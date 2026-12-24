@@ -55,6 +55,13 @@ public class SecretScanTest {
     }
 
     /* mask: the same rules replace the values, so a text that leaves Core (Self-Test's report) carries none */
+    /** every pair of a cookie is a secret, not only the first; and what is masked stays as it is when it is masked again */
+    @Test public void aWholeCookieAndAPgpKeyAreMasked() {
+        String c = SecretScan.mask("GET /\r\nCookie: a=1; session=abcdef; csrf=xyz\r\nHost: x");
+        assertEquals("GET /\r\nCookie: <SECRET>\r\nHost: x", c); assertEquals(c, SecretScan.mask(c)); assertEquals("'Cookie: ", SecretScan.mask("'Cookie: "));
+        assertEquals("<SECRET>\nend", SecretScan.mask("-----BEGIN PGP PRIVATE KEY BLOCK-----\nabc\n-----END PGP PRIVATE KEY BLOCK-----\nend"));
+    }
+
     @Test public void maskReplacesEveryKnownSecretAndKeepsTheRest() {
         String in = "E chromium: Authorization: Bearer abcdef123456 at https://user:pw123@host/x; api_key=QWERTY987654 " + SK
             + "\n-----BEGIN RSA PRIVATE KEY-----\nMIIEow\n-----END RSA PRIVATE KEY-----\nplain words stay";

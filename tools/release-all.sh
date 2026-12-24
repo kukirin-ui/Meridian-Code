@@ -126,13 +126,13 @@ SUMMARY
 printf '\nType yes to release %s: ' "$VNAME"
 IFS= read -r OK
 [ "$OK" = yes ] || { echo "Nothing was started."; exit 0; }
-if [ -z "${MF_KEY_PASS:-}" ]; then printf "Key password: "; stty -echo 2>/dev/null || true; IFS= read -r MF_KEY_PASS; stty echo 2>/dev/null || true; echo; fi
+if [ -z "${MF_KEY_PASS:-}" ]; then printf "Key password: "; trap 'stty echo 2>/dev/null || true' EXIT; trap 'exit 130' INT TERM; stty -echo 2>/dev/null || true; IFS= read -r MF_KEY_PASS; stty echo 2>/dev/null || true; echo; fi
 MF_KEY=$KEY
-export MF_KEY MF_KEY_PASS MF_RELEASE_APPROVED=yes MF_RELEASE_REPO="$RELEASE_REPO" MF_SITE_REPO="$SITE_REPO"
+export MF_KEY MF_RELEASE_APPROVED=yes MF_RELEASE_REPO="$RELEASE_REPO" MF_SITE_REPO="$SITE_REPO"
 
 printf '\n[1/3] %s -> signed on the phone\n' "$( [ -n "$LOCAL" ] && echo "the APKs in $LOCAL" || echo "CI builds of $SHA" )"
 for app in $APPS; do
-  if [ -n "$LOCAL" ]; then sh "$ROOT/tools/sign-app.sh" "$app" "$LOCAL/meridian-$app-$VNAME-unsigned.apk"; continue; fi
+  if [ -n "$LOCAL" ]; then MF_KEY_PASS="$MF_KEY_PASS" sh "$ROOT/tools/sign-app.sh" "$app" "$LOCAL/meridian-$app-$VNAME-unsigned.apk"; continue; fi
   RUN=""; n=0
   while [ -z "$RUN" ]; do
     RES=$(gh run list --workflow "$app.yml" --commit "$SHA" --json databaseId,status,conclusion --jq '.[0] | "\(.databaseId) \(.status) \(.conclusion)"' 2>/dev/null || true)
@@ -143,8 +143,9 @@ for app in $APPS; do
       *) n=$((n+1)); [ "$n" -le 90 ] || fail "The $app build of this commit did not finish in 30 minutes."; [ "$n" -eq 1 ] && echo "Waiting for the $app build…"; sleep 20 ;;
     esac
   done
-  sh "$ROOT/tools/sign-app.sh" "$app" "$RUN"
+  MF_KEY_PASS="$MF_KEY_PASS" sh "$ROOT/tools/sign-app.sh" "$app" "$RUN"
 done
+unset MF_KEY_PASS   # only signing needs it: not the network programs after it
 # Android 15/16 16 KB pages: every 64-bit .so in the five signed APKs must have 16 KB PT_LOAD alignment and sit
 # uncompressed at a 16 KB offset inside the APK; nothing is published when one does not
 set --
@@ -159,7 +160,8 @@ if command -v termux-open >/dev/null 2>&1; then
   # an app already at this build's versionCode is skipped
   for app in $APPS; do
     want=$(sed -n 's/^versionCode=//p' "$ROOT/front/$app/conf/version.properties")
-    have=$(cmd package list packages --show-versioncode "com.meridian.$app" 2>/dev/null | sed -n "s/^package:com\.meridian\.$app versionCode://p")
+    pkg="com.meridian.$app"; [ "$app" != gaming ] || pkg=com.meridian.shell.gaming
+    have=$(cmd package list packages --show-versioncode "$pkg" 2>/dev/null | sed -n "s/^package:$pkg versionCode://p")
     if [ -n "$want" ] && [ "$have" = "$want" ]; then echo "$app: already installed ($want)"; continue; fi
     termux-open "$SIGNED/meridian-$app-$VNAME.apk" || { echo "Open $SIGNED/meridian-$app-$VNAME.apk yourself to install it." >&2; continue; }
     printf '%s: tap Install, wait until it is installed, then press Enter here ' "$app"; IFS= read -r _

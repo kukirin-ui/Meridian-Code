@@ -33,4 +33,9 @@ public class WakeCmdTest {
         assertFalse(WakeCmd.started(0, "Error: Activity not started, unable to resolve Intent", ""));
         assertFalse(WakeCmd.started(255, "", "Security exception"));
     }
+
+    @Test public void anAppIsNotClosedOnAGuess() {
+        assertTrue("Android said nothing", WakeCmd.mayBeInFront("com.meridian.chat", null)); assertTrue(WakeCmd.mayBeInFront("com.meridian.chat", "com.meridian.chat"));
+        assertFalse(WakeCmd.mayBeInFront("com.meridian.chat", "com.meridian.parallel"));
+    }
 }

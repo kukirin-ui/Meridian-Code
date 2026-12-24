@@ -162,8 +162,16 @@ public final class Inventory {
     /** nothing to install: this bundle is the one installed, and every item is ok */
     public boolean ready(String wantBundle) {
         if (wantBundle == null || !wantBundle.equals(bundle) || items.isEmpty()) return false;
-        for (Item i : items) if (!"ok".equals(i.state)) return false;
+        for (Item i : items) if (!"ok".equals(i.state) && !RUNS.equals(i.id)) return false;
         return true;
+    }
+    /** whether the search server answers at this moment: it sleeps after a restart, and that is nothing setup has to install */
+    public static final String RUNS = "search:up";
+    /** pkg install's own list at the end of a job ("HAVE name", "MISSING name"): what of names is not there. No answer: all of it */
+    public static List<String> missing(String names, String said) {
+        List<String> out = new ArrayList<>(), lines = java.util.Arrays.asList((said == null ? "" : said).split("\\r?\\n"));
+        for (String n : names.trim().split(" +")) if (!lines.contains("HAVE " + n)) out.add(n);
+        return out;
     }
 
     /**

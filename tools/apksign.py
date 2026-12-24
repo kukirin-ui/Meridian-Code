@@ -146,7 +146,8 @@ def verify_v2(path):
         p += 8 + ln
     assert v2, 'no v2 block'
     def rd(b, o): n = struct.unpack_from('<I', b, o)[0]; return b[o + 4:o + 4 + n], o + 4 + n
-    signers, _ = rd(v2, 0); signer, _ = rd(signers, 0)
+    signers, _ = rd(v2, 0); signer, end = rd(signers, 0)
+    assert end == len(signers), 'more than one signer'
     signed, o = rd(signer, 0); sigs, o = rd(signer, o); pub, o = rd(signer, o)
     digs, so = rd(signed, 0); certs, so = rd(signed, so)
     pk = serialization.load_der_public_key(pub)
@@ -163,8 +164,11 @@ def verify_v2(path):
         assert calc == dmap[algo], 'content digest mismatch'
         ok = True
     assert ok, 'no supported signature'
-    c1, _ = rd(certs, 0)
-    return x509.load_der_x509_certificate(c1)
+    c1, _ = rd(certs, 0); cert = x509.load_der_x509_certificate(c1)
+    # Android refuses such an APK (APK Signature Scheme v2, verification step 5); here it passed as the family's with anybody's key
+    spki = cert.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    assert spki == pub, "the certificate is not the signer's"
+    return cert
 
 def load_key(path, pw):
     raw = open(path, 'rb').read()

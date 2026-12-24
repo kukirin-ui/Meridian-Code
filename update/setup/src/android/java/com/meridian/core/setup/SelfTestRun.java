@@ -187,6 +187,10 @@ public final class SelfTestRun {
                 } catch (Exception ignored) { }
                 return "";
             }
+            @Override public String homeApp() {
+                android.content.pm.ResolveInfo r = c.getPackageManager().resolveActivity(new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+                return r == null || r.activityInfo == null ? "" : r.activityInfo.packageName;
+            }
             public String chatModel() {
                 try {
                     JSONObject m = new JSONObject(CorePorts.models(c));

@@ -196,7 +196,7 @@
     var M = MeridianPage.need("secrets"); if (!M) return s;
     if (s && name && M.secretName(name)) { kept.push(s); return "<SECRET-" + kept.length + ">"; }   /* a field called password, token ... */
     var m = M.mask(s); if (m === s) return s;
-    var key = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g, own = [];
+    var key = /-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY( BLOCK)?-----|$)/g, own = [];
     function put(x) { own.push(x); return "<SECRET-" + (kept.length + own.length) + ">"; }
     var t = s.replace(key, put), parts = M.mask(t).split("<SECRET>"), at = 0, out = "", fits = t.indexOf(parts[0]) === 0;
     if (fits) { out = parts[0]; at = parts[0].length; }
