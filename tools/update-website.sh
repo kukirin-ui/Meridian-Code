@@ -48,7 +48,7 @@ PYFETCH
 base64 -d "$CONTENT" > "$TMP/whatsnew.html"
 BLOB_SHA=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sha"])' "$META")
 
-# The page keeps exactly the newest three releases (tools/whatsnew.py): each with its highlights (docs/highlights/<version>.md
+# The page keeps exactly the newest three releases (tools/whatsnew.py): each with its first three highlights (docs/highlights/<version>.md
 # when written, else from its notes), nothing else; older releases are in Documentation: Release history.
 gh api "repos/$RELEASE_REPO/releases?per_page=100" > "$TMP/releases.json"
 python3 - "$TMP/releases.json" "$NOTES" "$VERSION" "$TAG" "$ROOT/docs/highlights" "$TMP/rels.json" <<'PYRELS'

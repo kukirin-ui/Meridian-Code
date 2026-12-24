@@ -9,8 +9,10 @@ version that was never published is not listed.
     python3 tools/site_history.py RELEASES.json OUTDIR                    RELEASES.json is GitHub's release list
     python3 tools/site_history.py --publish OUTDIR REPO BRANCH MESSAGE    write OUTDIR/history/ to the site repository
 
-OUTDIR/history/ gets index.json and the versions' files. Publishing writes only files that differ, the index last (a
-version's file is up before the list names it), and removes the site's history files of versions no longer listed."""
+OUTDIR/history/ gets index.json and the versions' files. Publishing adds them to what the site already has: a version that
+is on the site stays there for good, also when its release is gone from GitHub (only the newest three releases stay there,
+tools/release.sh; from 4.0.6 to 4.1.3 every older version left the website with them). It writes only files that differ, the
+index last (a version's file is up before the list names it), and never removes one."""
 import base64, hashlib, html, json, os, re, subprocess, sys, tempfile
 from datetime import datetime
 
@@ -43,9 +45,7 @@ def main(src, out):
         lead = re.match(r"\*\*(.+?)\*\*", items[0]); lead = (lead.group(1) if lead else items[0]).rstrip(".,:;")
         index.append({"id": i, "version": v, "title": "", "line": ".".join(v.split(".")[:2]), "date": when,
                       "channel": "stable", "lead": lead})
-        page = ("<h3>What's new</h3>\n<ul class=\"dots\">" + "".join("<li><span>" + inline(t) + "</span></li>" for t in items) + "</ul>\n"
-                + '<p class="dl"><a href="https://github.com/kukirin-ui/meridian-releases/releases/tag/' + html.escape(r["tag_name"]) + '" rel="noopener">'
-                + html.escape(r["tag_name"]) + " on GitHub</a></p>")
+        page = ("<h3>What's new</h3>\n<ul class=\"dots\">" + "".join("<li><span>" + inline(t) + "</span></li>" for t in items) + "</ul>")   # no link to the release: it goes when the release does
         json.dump({"version": v, "html": page}, open(os.path.join(hist, i + ".json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
         keep.add(i + ".json")
     json.dump({"schema": "meridian.history.v1", "versions": index}, open(os.path.join(hist, "index.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
@@ -63,8 +63,18 @@ def gh(*a):
     return json.loads(r.stdout or "null")
 
 
+def merged(new, old):
+    """the index with this run's versions first and every version the site already lists after them, in its order"""
+    ids = {v["id"] for v in new["versions"]}
+    return dict(new, versions=new["versions"] + [v for v in old.get("versions", []) if v["id"] not in ids])
+
+
 def publish(out, repo, branch, message):
     have = {t["path"]: t["sha"] for t in gh("repos/%s/git/trees/%s?recursive=1" % (repo, branch)).get("tree", []) if t.get("type") == "blob"}
+    if "history/index.json" in have:   # read, or stop: never put a short list over the site's long one
+        old = json.loads(base64.b64decode(gh("repos/%s/git/blobs/%s" % (repo, have["history/index.json"]))["content"]))
+        path = os.path.join(out, "history", "index.json"); both = merged(json.load(open(path, encoding="utf-8")), old)
+        json.dump(both, open(path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     files = sorted("history/" + f for f in os.listdir(os.path.join(out, "history")) if f != "index.json") + ["history/index.json"]
     n = 0
     for rel in files:
@@ -76,9 +86,7 @@ def publish(out, repo, branch, message):
         try: gh("-X", "PUT", "repos/%s/contents/%s" % (repo, rel), "--input", tmp)
         finally: os.remove(tmp)
         n += 1
-    gone = [p for p in have if p.startswith("history/") and p.endswith(".json") and p not in files]
-    for rel in gone: gh("-X", "DELETE", "repos/%s/contents/%s" % (repo, rel), "-f", "message=" + message, "-f", "sha=" + have[rel], "-f", "branch=" + branch)
-    print("site history: %d file(s) written, %d removed, %d already there" % (n, len(gone), len(files) - n))
+    print("site history: %d file(s) written, %d already there" % (n, len(files) - n))
 
 
 if __name__ == "__main__":

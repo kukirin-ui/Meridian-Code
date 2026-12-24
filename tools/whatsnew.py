@@ -6,7 +6,8 @@
 RELEASES.json: [{"tag", "version", "date", "body", "highlights"?}, ...], newest first (the release notes as published in
 meridian-releases).
 
-The rule (3.0.1.4, permanent): What's New shows exactly the newest three published releases, as short highlights. When a
+The rule (3.0.1.4, permanent): What's New shows exactly the newest three published releases, each with its first three
+highlights (put the most important first in docs/highlights/<version>.md); all of them are in the Release history. When a
 new release comes in, the oldest of the three drops off by itself, and it is never lost: every release, those three
 included, is in Documentation > Release history (history.html, filled by tools/site_history.py), a page of its
 own that loads its list and each version lazily. What's New links there; nothing of the history is put on this page, the
@@ -22,7 +23,7 @@ from datetime import datetime
 from html import escape
 
 KEEP = 3
-HIGHLIGHTS = 10
+HIGHLIGHTS = 3
 COMMIT = re.compile(r"^(feat|fix|perf|chore|test|tests|docs|refactor|build|ci|style|cleanup|polish)(\([^)]*\))?!?:\s*(.+)$", re.I)
 DEV = {"chore", "test", "tests", "docs", "refactor", "build", "ci", "style", "cleanup"}
 
@@ -87,7 +88,7 @@ def release(rel, latest):
         h += [f"        <li><span>{html(t)}</span></li>" for t in hl]
         h.append("      </ul>")
     # only what is new for the people who use the apps: never a full change list, never bug fixes (3.0.40 rule)
-    h.append(f'      <p class="wn-dl"><a href="https://github.com/kukirin-ui/meridian-releases/releases/tag/{escape(rel["tag"])}" target="_blank" rel="noopener">Download {escape(version)} and its checksums</a></p>')
+    h.append(f'      <p class="wn-dl"><a href="history.html#{sid}">Everything new in {escape(version)}</a> · <a href="https://github.com/kukirin-ui/meridian-releases/releases/tag/{escape(rel["tag"])}" target="_blank" rel="noopener">Download {escape(version)} and its checksums</a></p>')
     h.append("    </section>")
     return sid, version, "\n".join(h)
 

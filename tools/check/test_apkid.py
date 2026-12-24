@@ -63,5 +63,24 @@ class OneKindOfRelease(unittest.TestCase):
         site_history.main(src, d); got = json.load(open(os.path.join(d, "history", "index.json")))["versions"]
         self.assertEqual([x["version"] for x in got], ["3.0.1.4", "4.1.2"])
 
+    def test_the_history_keeps_versions_whose_release_is_gone(self):
+        """GitHub keeps three releases, the website every version: publishing adds and never removes"""
+        import base64
+        d = tempfile.mkdtemp(); src = os.path.join(d, "r.json"); calls = []
+        json.dump([{"tag_name": "v4.1.4", "body": "## What's new\n\n- **New.** x\n", "published_at": "2026-12-25T00:00:00Z"}], open(src, "w"))
+        site_history.main(src, d)
+        old = base64.b64encode(json.dumps({"versions": [{"id": "v413", "version": "4.1.3"}, {"id": "v255", "version": "2.5.5"}]}).encode()).decode()
+        def gh(*a):
+            calls.append(a)
+            if "git/trees" in a[0]: return {"tree": [{"path": "history/" + f, "sha": f, "type": "blob"} for f in ("index.json", "v413.json", "v255.json")]}
+            return {"content": old} if "git/blobs" in a[0] else None
+        real, site_history.gh = site_history.gh, gh
+        try: site_history.publish(d, "o/r", "main", "m")
+        finally: site_history.gh = real
+        got = json.load(open(os.path.join(d, "history", "index.json")))["versions"]
+        self.assertEqual([x["version"] for x in got], ["4.1.4", "4.1.3", "2.5.5"])
+        self.assertFalse([c for c in calls if "DELETE" in c])
+        self.assertEqual([c[2] for c in calls if "PUT" in c], ["repos/o/r/contents/history/v414.json", "repos/o/r/contents/history/index.json"])
+
 
 unittest.main()
