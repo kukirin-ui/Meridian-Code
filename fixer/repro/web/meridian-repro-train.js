@@ -363,6 +363,7 @@ MeridianPage.provide("repro.train", function () { return window.MeridianReproTra
         desc = "The failure went away after the phone's environment changed (no recipe was linked). Changed: " + changes.join("; ");
         ref = before.hash + " -> " + after.hash;
       }
+      if (diff.length > 12000) return { ok: false, id: ev.id, eligible: true, why: ["The repair's diff is longer than 12,000 characters. Cut, it would teach a repair that does not work."] };
       if (!diff) return { ok: false, id: ev.id, eligible: true, why: ["The repair has no diff (the recipe has no steps and the recorded environment did not change)."] };
       var raw = {
         schema: SCHEMA_ID, record_id: "", card_id: ev.card, problem_id: ev.id, title: String(ev.title || ev.cmds[0]).slice(0, 120), language: langOf(ev.files.map(function (x) { return x.path; })),
@@ -370,7 +371,7 @@ MeridianPage.provide("repro.train", function () { return window.MeridianReproTra
         failure: { signature: String(f.sig).slice(0, 400), exit_code: f.code, error: (W.MeridianRepro && MeridianRepro.errorLine ? MeridianRepro.errorLine(f.out) : String(f.out).trim().split("\n").pop()).slice(0, 400) || String(f.sig).slice(0, 400),
           output_tail: String(f.out).slice(-4000), recorded_by: f.via === "sandbox" ? "sandbox" : "termux", env_hash: String(f.env) },
         input: { commands: ev.cmds.map(String), expect: "fail", minimized: !!ev.minimized, files: ev.files.map(function (x, i) { return { path: x.path, text: String(x.text), sha256: hs[i] }; }) },
-        repair: { kind: kind, ref: String(ref).slice(0, 300), description: String(desc).slice(0, 4000), diff: diff.slice(0, 12000) },
+        repair: { kind: kind, ref: String(ref).slice(0, 300), description: String(desc).slice(0, 4000), diff: diff },
         verification: { protocol: p.protocol, sandbox_passes: 3, termux_passes: 1, failure_gone: String(p.was || f.sig).slice(0, 400),
           runs: p.runs.map(function (r) { return { via: r.via, state: r.state, exit_code: r.code, ms: Math.max(0, Math.round(Number(r.ms) || 0)) }; }) },
         environment: { before: before, after: after },

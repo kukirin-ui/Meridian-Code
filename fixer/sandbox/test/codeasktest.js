@@ -40,6 +40,8 @@ const py = (text, more) => Object.assign({ lang: "python", files: [{ path: "main
   ok(r.verdict === "fail" && r.output.timedOut && /Timed out/.test(r.output.why), "past its limit it is stopped: fail", r);
   r = await P.ask(py("", { cmd: "nosuchlang main.py" }));
   ok(r.state === "done" && r.verdict === "" && /nosuchlang is not installed/.test(r.output.why) && r.evidence === null, "a language that is not there says nothing about the code", r);
+  r = await P.ask(py("", { cmd: "FOO=1 nosuchlang main.py" }));
+  ok(r.verdict === "" && /nosuchlang is not installed/.test(r.output.why), "also behind a variable of the command", r);
   r = await P.ask(py("print('a' * 40000)", { expect: "b" }));
   ok(r.verdict === "" && /cannot be compared/.test(r.output.why), "an output the Sandbox cut is no verdict", r);
   /* Stop: the run and one that still waits in line */

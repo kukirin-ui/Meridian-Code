@@ -38,5 +38,13 @@ const settle = (p) => Promise.race([p.then((r) => ({ r }), (e) => ({ e: String(e
   T.tick(); T.finish(); T.tick();
   got = (await p).r || {};
   check(got.out === "ok\n" && got.code === 0 && T.cancelled.length === 0, "without Stop a job ends as before", JSON.stringify(got));
+  /* two sessions that leave the line in the same moment give back what each of them took, not twice the second one's memory */
+  T = makeWindow(); T.w.MeridianFixAudit = { event: () => Promise.resolve({ ok: true }), record: () => Promise.resolve({ ok: true }) };
+  T.w.MeridianPage.provide("parallel.core", () => () => true);
+  const S = T.w.MeridianSandbox, held = []; let most = 0;
+  S.setLimit(1);
+  for (const mb of [100, 512, 1536]) held.push(S._session(() => { most = Math.max(most, S.memory().reservedMB); return new Promise((r) => setTimeout(r, 20)); }, mb));
+  S.setLimit(3); await Promise.all(held); await new Promise((r) => setTimeout(r, 5));
+  check(most === 2148 && S.memory().reservedMB === 0, "two that waited begin at once: the memory they reserved is free again, to the megabyte", JSON.stringify([most, S.memory().reservedMB]));
   console.log(failures ? failures + " failed" : "all passed"); process.exit(failures ? 1 : 0);
 })().catch((e) => { console.error(e && e.stack || e); process.exit(1); });

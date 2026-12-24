@@ -62,6 +62,15 @@ R.use({ termux: (script, cb) => setTimeout(() => {
   const mini = after && (after.minimized || after.mini || {});
   const lines = JSON.stringify(mini);
   ok(m && /y = 0|x \/ y/.test(lines) && !/print\('start'\)/.test(lines), "ddmin keeps the lines the failure needs and drops the rest", lines.slice(0, 300));
+  /* files that did not get there are not told as a small case */
+  const small = path.join(HOME, "meridian-repro", b.id, "minimal"), had = JSON.stringify(R.get(b.id).minimized); fs.renameSync(small, small + "-1"); fs.writeFileSync(small, "");
+  const m2 = await R.minimize(b.id); ok(m2.ok === false && /did not reach Termux/.test(m2.why) && JSON.stringify(R.get(b.id).minimized) === had, "a small case whose files were not written is not kept", JSON.stringify(m2));
+  fs.rmSync(small); fs.renameSync(small + "-1", small);
+  /* a log the mask could not be put on is not packed */
+  const bin = path.join(HOME, "bin"), sed = cp.execSync("command -v sed", { encoding: "utf8" }).trim(), PATH = process.env.PATH; fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, "sed"), "#!/bin/sh\ncase \" $* \" in *' -i '*) exit 4;; esac\nexec " + sed + " \"$@\"\n", { mode: 0o755 }); process.env.PATH = bin + ":" + PATH;
+  const ex0 = await R.export(b.id); process.env.PATH = PATH;
+  ok(ex0.ok === false && /hide the secrets|secret mask/.test(ex0.why) && !fs.readdirSync(path.join(HOME, "meridian-repro")).some((f) => /\.tar\.gz$/.test(f)), "a package whose log could not be masked is not made", JSON.stringify(ex0));
   /* the likely cause: the model gets what the Knowledge engine finds for the failure, once, and the problem says how much */
   let asked = "";
   globalThis.MeridianCodegen = { ask: (msgs) => { asked = msgs[1].content; return Promise.resolve({ ok: true, text: "The divisor is zero.", model: "stand-in" }); } };

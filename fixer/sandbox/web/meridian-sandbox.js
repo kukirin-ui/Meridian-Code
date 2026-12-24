@@ -132,13 +132,16 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
   }
   function pump() {
     queue = queue.filter(function (t) { if (!t.gone()) return true; t.reject(new Error(STOPPED)); return false; });
-    while (queue.length && running < limit() && fits(queue[0])) {
-      var t = queue.shift(), mem = t.memMB; running++; reserved += mem;
-      var done = function () { running--; reserved -= mem; pump(); };
-      Promise.resolve().then(t.fn).then(t.resolve, t.reject).then(done, done);
-    }
+    while (queue.length && running < limit() && fits(queue[0])) begin(queue.shift());
     /* waiting for memory: asked again every 3 s (a reading changes without a session ending) */
     if (queue.length && running < limit() && !retry) retry = setTimeout(function () { retry = 0; pump(); }, 3000);
+  }
+  /* each session gives back exactly what it took: two begun in one turn of the loop above shared one variable, and both gave
+     back the second one's memory */
+  function begin(t) {
+    running++; reserved += t.memMB;
+    function done() { running--; reserved -= t.memMB; pump(); }
+    Promise.resolve().then(t.fn).then(t.resolve, t.reject).then(done, done);
   }
   function session(fn, memMB, cancelled) {
     var gone = function () { try { return typeof cancelled === "function" && !!cancelled(); } catch (e) { return false; } };
@@ -348,8 +351,8 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
 
   /* fixed files for every file of the case: what the fix returned, else the broken text (a fix may skip unchanged files) */
   function caseFiles(caseObj, fixedFiles) {
-    var byPath = {}; (fixedFiles || []).forEach(function (f) { if (f && f.path != null) byPath[String(f.path)] = String(f.text == null ? "" : f.text); });
-    return (caseObj.files || []).map(function (f) { return { path: f.path, text: byPath.hasOwnProperty(f.path) ? byPath[f.path] : String(f.broken == null ? "" : f.broken) }; });
+    var byPath = Object.create(null); (fixedFiles || []).forEach(function (f) { if (f && f.path != null) byPath[String(f.path)] = String(f.text == null ? "" : f.text); });
+    return (caseObj.files || []).map(function (f) { return { path: f.path, text: f.path in byPath ? byPath[f.path] : String(f.broken == null ? "" : f.broken) }; });
   }
   function shortDiff(want, got) {
     var a = String(want).split("\n"), b = String(got).split("\n"), n = Math.max(a.length, b.length);
@@ -472,7 +475,7 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
      the verdict is what the run showed, and "" when it showed nothing about the code: no Termux, a language that is not
      installed (sh's 126 and 127), a stdout longer than the Sandbox keeps. Stop and the end of the asker's time stop it in Termux. */
   function missing(r, o) {
-    var tool = String((r.phase === "build" ? o.build : o.cmd) || "").trim().split(/\s+/)[0];
+    var tool = String((r.phase === "build" ? o.build : o.cmd) || "").trim().replace(/^(?:[A-Za-z_]\w*=\S*\s+)+/, "").split(/\s+/)[0];
     return (r.exit === 127 || r.exit === 126) && tool && new RegExp("(^|\\W)" + tool.replace(/[^\w]/g, "\\$&") + ".*(not found|inaccessible|[Pp]ermission denied)").test(String(r.err || "")) ? tool : "";
   }
   if (W.MeridianEngines) W.MeridianEngines.answer("run", "code", function (q, ctx) {

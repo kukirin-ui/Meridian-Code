@@ -43,21 +43,23 @@
     return { w: W0, h: H0, bg: BG, frames: 1, ops: ops };
   }
 
+  /* a word of the task: from its beginning ("card" is in "cards", not in "discard"); a short one whole ("red" is not in "redirect") */
+  function has(s, w) { var i = -1; while ((i = s.indexOf(w, i + 1)) >= 0) if (!/[\p{L}\p{N}]/u.test(s.charAt(i - 1)) && (w.length > 3 || !/[\p{L}\p{N}]/u.test(s.charAt(i + w.length)))) return true; return false; }
   function parse(kind, ask) {
     var s = String(ask || "").toLowerCase(), key = "copper", k;
-    for (k in COLOURS) if (s.indexOf(k) >= 0) key = k;
+    for (k in COLOURS) if (has(s, k)) key = k;
     var shape = "circle";
     if (kind === "scene3d" || /\bbox\b|\bcube\b|\b3d\b/.test(s)) shape = "box";
     else if (kind === "audio" || /\bsine\b|\btone\b|\bbeep\b|\bwave\b/.test(s)) shape = "wave";
     else if (/\bsquare\b|\brect\b/.test(s)) shape = "rect";
     else if (kind === "graphics" && !/\b(circle|disc|disk|dot|ball)\b/.test(s)) shape = "rect";   /* a circle that is asked for by name stays one */
     var hz = 440, m = s.match(/(\d{2,4})\s*hz/);
-    if (s.indexOf("low") >= 0) hz = 220;
-    if (s.indexOf("high") >= 0) hz = 880;
+    if (has(s, "low")) hz = 220;
+    if (has(s, "high")) hz = 880;
     if (m) hz = Math.max(40, Math.min(4000, Number(m[1])));
     var known = ["red", "green", "blue", "white", "copper", "circle", "disk", "ball", "square", "rect", "box", "cube", "3d", "sine", "tone", "beep", "wave", "low", "high", "hz", "spin"];
     var used = !String(ask || "").trim();
-    known.forEach(function (w) { if (s.indexOf(w) >= 0) used = true; });
+    known.forEach(function (w) { if (has(s, w)) used = true; });
     return { kind: kind, ask: String(ask || ""), shape: shape, colour: COLOURS[key], colourName: key, hz: hz, partial: String(ask || "").trim() && !used };
   }
 
@@ -209,7 +211,7 @@
     var s = String(ask || "").toLowerCase(), best = "", score = 0, i, id;
     function hit(words, id) {
       var n = 0, w;
-      for (w = 0; w < words.length; w++) if (words[w] && s.indexOf(words[w]) >= 0) n += words[w].indexOf(" ") >= 0 ? 2 : 1;
+      for (w = 0; w < words.length; w++) if (words[w] && has(s, words[w])) n += words[w].indexOf(" ") >= 0 ? 2 : 1;
       if (n > score) { score = n; best = id; }
     }
     for (i = 0; i < HINTS.length; i++) hit(HINTS[i][0].split(" "), HINTS[i][1]);
@@ -290,12 +292,12 @@
     }, function () { return end(false, "No model answered."); });
   }
   var SVG_CHECK = "var fs=require(\"fs\");var t=fs.readFileSync(\"pic.svg\",\"utf8\");"
-    + "function bad(s){if(!/^(\\s*<\\?xml[^>]*>\\s*)?<svg[\\s>]/i.test(s))return 1;if(/<script|foreignObject|javascript:|on[a-z]+\\s*=/i.test(s))return 1;return (s.match(/<svg/gi)||[]).length!==1;}"
+    + "function bad(s){if(!/^(\\s*<\\?xml[^>]*>\\s*)?<svg[\\s>]/i.test(s))return 1;if(/<script|foreignObject|javascript:|\\bon[a-z]+\\s*=/i.test(s))return 1;return (s.match(/<svg/gi)||[]).length!==1;}"
     + "if(bad(t)){console.log(\"FAIL\");process.exit(1);}console.log(\"OK\");\n";
   function classify(code) {
     var t = String(code || "").trim();
     if (!t) return "";
-    if (/^(?:\s*<\?xml[^>]*>\s*)?<svg[\s>]/i.test(t)) return /<script|foreignObject|javascript:|on[a-z]+\s*=/i.test(t) || (t.match(/<svg/gi) || []).length !== 1 ? "svg-bad" : "svg";
+    if (/^(?:\s*<\?xml[^>]*>\s*)?<svg[\s>]/i.test(t)) return /<script|foreignObject|javascript:|\bon[a-z]+\s*=/i.test(t) || (t.match(/<svg/gi) || []).length !== 1 ? "svg-bad" : "svg";
     if (/^(?:function |const |let |var |class |import |export )\b/m.test(t) || /=>/.test(t)) return "javascript";
     return "";
   }
@@ -371,7 +373,7 @@
     if (!scene || (!scene.scene && !scene.bad)) return null;
     var bad = sceneTrouble(scene);
     if (bad) return { pass: false, evidence: "the renderer refused the scene: " + bad };
-    var k = against(task, scene.scene, W.MeridianRender.render(scene.scene));
+    var k = against(task, scene.scene, painting(scene));
     if (!k.ok) return { pass: false, evidence: "the scene is not what was asked: " + k.why };
     return { pass: true, evidence: "the renderer painted the scene" + (k.checked.length ? " and it holds " + k.checked.join(", ") : "") };
   }
@@ -396,11 +398,13 @@
     return R.sceneOf(text);
   }
   /* what keeps a scene from painting as given: refused outright, painted nothing, or ops skipped (the renderer's words) */
+  /* a scene is painted once and looked at as often as needed: its check, its verdict and the picture itself painted it four times */
+  function painting(w) { if (w.of !== w.scene) { w.of = w.scene; w.painted = W.MeridianRender.render(w.scene); } return w.painted; }
   function sceneTrouble(w) {
     if (!w || w.missing) return "";
     if (w.bad) return w.why || "the scene is not a JSON object the renderer reads";
     if (!w.scene) return "";
-    var p = W.MeridianRender.render(w.scene);
+    var p = painting(w);
     if (!p.ok) return p.why || "the renderer painted nothing";
     var m = /Skipped: [^.]*\./.exec(String(p.note || ""));
     return m ? m[0] : "";
@@ -478,11 +482,11 @@
         final = { verdict: "not-made", evidence: "No model gave a picture that could be painted." };
         if (shown) { drawn.code = shown; drawn.note = "The code is the model's" + (c.by ? ", after the repair" : "") + ". " + drawn.note; }
         if (c.ok && c.kind === "svg" && classify(shown) === "svg") { drawn.svg = /\sxmlns\s*=/.test(shown.slice(0, shown.indexOf(">") + 1)) ? shown : shown.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"'); drawn.note = "The picture is the checked SVG. " + drawn.note; final = { verdict: "passed", evidence: "One SVG, no script" + (c.here ? ", read on this page." : ", checked in the Sandbox.") }; }
-        var sceneWrap = (ans.ok && takeScene(ans.text)) || takeScene(String(ask || ""));
+        var given = ans.ok ? takeScene(ans.text) : null, sceneWrap = given || takeScene(String(ask || ""));
         /* the renderer is the model's tool: what it could not paint goes back to the model once, in the renderer's own
            words, and the second scene is used only if it paints cleanly (the Fixer's way: say why, repair, check again) */
         var trouble = sceneTrouble(sceneWrap);
-        var first = ans.ok ? verdictOf(c, takeScene(ans.text), ask) : null;
+        var first = ans.ok ? verdictOf(c, given, ask) : null;
         tellModel(ans.route, first, hooks); tellCards(got.cards, kind, first, hooks);
         var again = ans.ok && trouble ? (function () {
           wk.tell(88, "The renderer said: " + trouble + " Asking the model once more with those words. " + (hooks.model ? "The caller is answering." : "Tool: run.model, job media."));
@@ -502,7 +506,7 @@
         return again.then(function (sceneWrap) {
           if (stopped()) return stoppedResult(got.cards);
           if (sceneWrap && sceneWrap.scene) {
-            var painted = W.MeridianRender.render(sceneWrap.scene);
+            var painted = painting(sceneWrap);
             if (painted.ok) {
               drawn.png = painted.png; drawn.frames = painted.frames; drawn.wav = painted.wav || ""; drawn.rendered = true; drawn.svg = ""; drawn.vector = painted.svg || ""; drawn.scene = sceneWrap.scene;
               if (painted.hz) drawn.hz = painted.hz;
@@ -729,7 +733,7 @@
       }
       var raf = W.requestAnimationFrame || function (fn) { return setTimeout(function () { fn(Date.now()); }, 16); };
       function frame(now) {
-        timer = 0;
+        timer = 0; if (img.isConnected === false) return;   /* the picture is not on the page any more */
         if (!last) last = now;
         else if (now - last >= gap) { last = now; f = (f + 1) % r.frames.length; img.src = "data:image/png;base64," + r.frames[f]; }
         timer = raf(frame);
@@ -756,7 +760,7 @@
       var w = Math.max(8, Math.min(edge, img.naturalWidth || img.width || 8)), h = Math.max(8, Math.min(edge, img.naturalHeight || img.height || 8));
       var c = document.createElement("canvas"); c.width = w; c.height = h;
       var g = c.getContext && c.getContext("2d");
-      if (!g) { done(null); return; }
+      if (!g) { if (own) { try { (W.URL || W.webkitURL).revokeObjectURL(url); } catch (e3) { } } done(null); return; }
       g.drawImage(img, 0, 0, w, h);
       if (own) { try { (W.URL || W.webkitURL).revokeObjectURL(url); } catch (e1) { } }
       var d = g.getImageData(0, 0, w, h).data;
@@ -908,6 +912,7 @@
     if (play) play.onclick = function () {
       var r = box.__media, AC = W.AudioContext || W.webkitAudioContext;
       if (!r || !r.ok) { show(box, make("audio", (box.querySelector("[data-media-ask]") || {}).value || "")); r = box.__media; }
+      if (!r) { say("There is no sound to play."); return; }
       if (box.__join && ((r.frames && r.frames.length > 1) || r.videoUrl)) { show(box, r); return; }
       if (r.wav && typeof W.Audio === "function") { try { var alone = new W.Audio("data:audio/wav;base64," + r.wav); alone.play(); return; } catch (e0) { } }
       try {

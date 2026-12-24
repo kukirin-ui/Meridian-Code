@@ -79,6 +79,8 @@ ok(/Open photograph: 20x10, average colour 200,10,10/.test(M.photoLine({ w: 20, 
 
 const sk = M.skillFor("the composite must match the light");
 ok(sk && sk.id === "G-17" && /^Photo editing/.test(sk.title), "a picture question picks the photo card", sk && sk.id);
+ok(M.skillFor("start the dark discard") === null, "a hint inside another word is not that word", M.skillFor("start the dark discard"));
+ok(M.skillFor("nice logos").id === M.skillFor("a logo").id, "its other forms still are");
 ok(M.skillFor("red circle") === null, "a plain mark is not forced onto a graphics card");
 ok(M.skillFor("the sound should sit with the picture").id === "G-27", "sound, grade and captions use the video card, which already covers them");
 ok(M.skillFor("what is a hologram") === null && M.skillFor("what is a hologram", { unknown: true }).id === "G-36", "a question with no named card uses G-36");

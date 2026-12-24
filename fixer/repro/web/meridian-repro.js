@@ -174,7 +174,7 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
       var data = b64(f.text), dst = fp(dir, f.path), tmp = fp(dir, f.path + ".b64");
       cur += "mkdir -p \"$(dirname " + dst + ")\"; : > " + tmp + "\n";
       for (var at = 0; at < data.length; at += CHUNK) { cur += "printf %s " + sq(data.slice(at, at + CHUNK)) + " >> " + tmp + "\n"; if (cur.length > CHUNK) flush(); }
-      cur += "base64 -d " + tmp + " > " + dst + " && rm " + tmp + "\n";
+      cur += "base64 -d " + tmp + " > " + dst + " && rm " + tmp + " || exit 1\n";   /* no __OK then: a file that is not there was told as written */
     });
     flush();
     return jobs.reduce(function (p, j) { return p.then(function (ok) { return ok ? termux(j + "\necho __OK").then(function (o) { return o != null && o.indexOf("__OK") >= 0; }) : false; }); }, Promise.resolve(true));
@@ -409,7 +409,8 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
   }
   /* what Core answered to a proof outcome: { ok, trust (Core's word, "" when it gave none), queued, at } */
   function coreSaid(b, r) {
-    if (!b || !b.proven) return;
+    /* Core's answer took a while: it goes onto the problem as it is now, and only when this is still its proof */
+    var at = b && b.proven && b.proven.at; b = b && get(b.id); if (!at || !b || !b.proven || b.proven.at !== at) return;
     b.proven.core = { ok: !!(r && r.ok), trust: r && r.ok && typeof r.trust === "string" ? r.trust : "", queued: !!(r && r.queued), at: Date.now() };
     put(b);
   }
@@ -550,7 +551,7 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
           /* the trust Core gave the card for this proof, as Core said it (never set here): a training export needs it */
           coreSaid(cur, core);
           tell("“" + cur.title + "” proven: " + PROOF_RUNS + " Sandbox runs and 1 Termux run pass");
-          return { ok: true, proven: true, runs: runs, bundle: cur, core: core };
+          return { ok: true, proven: true, runs: runs, bundle: get(cur.id) || cur, core: core };
         });
       });
     });
@@ -616,8 +617,9 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
         if (d && d.refused) return { ok: false, refused: true, why: d.why, runs: runs };
         var min = best, stopped = halted();   /* stopped or not, the smallest set that still failed */
         var res = build(min).filter(function (f) { return f.text.length || min.some(function (u) { return fs[u.f].path === f.path; }); });
-        return writeFiles(ROOT + "/" + b.id + "/minimal", res).then(function () {
-          var cur = get(b.id) || b;
+        return writeFiles(ROOT + "/" + b.id + "/minimal", res).then(function (there) {
+          var cur = get(b.id);
+          if (!there || !cur) return { ok: false, why: cur ? "The small case was found, but its files did not reach Termux. Try again." : "The problem was removed meanwhile.", runs: runs };
           cur.minimized = { lines: min.length, paths: res.map(function (f) { return f.path; }), runs: runs, stopped: stopped, unresolved: unresolved, ms: Date.now() - t0, excerpt: clean(res.map(function (f) { return "--- " + f.path + "\n" + f.text; }).join("\n")).slice(0, 2000), at: Date.now() };
           put(cur); toMind(cur);
           return { ok: true, lines: min.length, of: units.length, runs: runs, files: res, stopped: stopped, unresolved: unresolved, why: stops[b.id] === "runner" ? "Stopped: " + UNRESOLVED_MAX + " tries in a row did not finish (the runner, not the failure)." : "", ms: Date.now() - t0 };
@@ -764,7 +766,7 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
        that hold a secret instead of hiding it. No working sed: no export (fail closed). */
     return manifest(b).then(function () {
       return termux(maskSh() + "[ -n \"$M\" ] || { echo __NOMASK; exit 0; }\ncd \"" + ROOT + "\" || exit 0\n"
-        + "for f in " + sq(rid) + "/logs/*.log; do [ -f \"$f\" ] && sed -E -i -f \"$M\" \"$f\"; done\n"
+        + "for f in " + sq(rid) + "/logs/*.log; do [ -f \"$f\" ] || continue; sed -E -i -f \"$M\" \"$f\" || { echo __NOMASK; exit 0; }; done\n"
         + "find " + sq(rid + "/files") + " " + sq(rid + "/minimal") + " -type f 2>/dev/null | while IFS= read -r f; do sed -E -f \"$M\" \"$f\" | cmp -s - \"$f\" || echo \"__SEC=${f#*/}\"; done\n"
         + "if [ -d \"$HOME/storage/downloads\" ]; then o=\"$HOME/storage/downloads/" + name + "\"; else o=\"" + ROOT + "/" + name + "\"; fi\n"
         + "tar czf \"$o\" --exclude='work-*' " + sq(rid) + " && gzip -t \"$o\" && echo \"__AT=$o\" && echo \"__B=$(wc -c < \"$o\" | tr -d ' ')\" && echo \"__H=$(sha256sum \"$o\" | cut -c1-64)\""
