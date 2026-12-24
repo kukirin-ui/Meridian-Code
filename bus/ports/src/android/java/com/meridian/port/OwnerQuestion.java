@@ -88,6 +88,6 @@ public final class OwnerQuestion {
             }
         };
         IntentFilter f = new IntentFilter(action);
-        if (Build.VERSION.SDK_INT >= 33) c.registerReceiver(taps, f, Context.RECEIVER_NOT_EXPORTED); else c.registerReceiver(taps, f);
+        if (Build.VERSION.SDK_INT >= 33) c.registerReceiver(taps, f, Context.RECEIVER_NOT_EXPORTED); else c.registerReceiver(taps, f, "com.meridian.permission.FAMILY_PREFS", null);   /* older Androids know no "not exported": only the family's own */
     }
 }

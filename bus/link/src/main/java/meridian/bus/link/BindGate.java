@@ -63,7 +63,7 @@ public final class BindGate<B> {
     }
 
     /** ServiceConnection.onServiceConnected. */
-    public void connected(B b) {
+    public synchronized void connected(B b) {
         binder = b;
         ready.countDown();
     }

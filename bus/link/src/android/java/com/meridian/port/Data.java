@@ -146,6 +146,7 @@ public final class Data {
     /* what a page asks by itself every few seconds: never worth a stop; a late answer is the last one again */
     private static final Lane GLANCE = new Lane("meridian-core-glance", 200, 5000);
     private static volatile String auralisState = "";
+    private static volatile long auralisAt;
 
     /** the page asks this before every reading, dozens of times for one drawing: any answer just now is the answer */
     private static final Answered CORE = new Answered();
@@ -165,7 +166,9 @@ public final class Data {
     private Bundle callWaiting(String method, String ns, String v) {
         Bundle x = new Bundle();
         if (v != null) x.putString("v", v);
-        try { return ctx.getContentResolver().call(BASE, method, ns, x); } catch (Throwable e) { return null; }
+        /* unstable: with a stable one Android ends this app too when Core ends during the call */
+        try (ContentProviderClient c = ctx.getContentResolver().acquireUnstableContentProviderClient(BASE)) { return c == null ? null : c.call(method, ns, x); }
+        catch (RemoteException | RuntimeException e) { Log.w("bus.link", "Core gave no translation", e); return null; }
     }
 
     @JavascriptInterface public String available() { return CORE.there(SystemClock.uptimeMillis(), () -> call("get", "meta", "ping", null) != null) ? "1" : "0"; }
@@ -302,7 +305,8 @@ public final class Data {
         if ("state".equals(op)) {
             Bundle x = new Bundle(); x.putString("v", json == null ? "{}" : json);
             Bundle s = GLANCE.ask(ctx, "auralis.state", "auralis", x);
-            if (s != null) auralisState = s.getString("v") == null ? "" : s.getString("v");
+            if (s != null) { auralisState = s.getString("v") == null ? "" : s.getString("v"); auralisAt = SystemClock.uptimeMillis(); }
+            else if (SystemClock.uptimeMillis() - auralisAt > 30_000) auralisState = "";   /* Core has been silent too long: its last word is not the state any more */
             return auralisState;
         }
         Bundle b = call("auralis." + op, "auralis", null, json == null ? "{}" : json);
@@ -513,11 +517,15 @@ public final class Data {
 
     @JavascriptInterface
     public String watch(final String ns) {
+        if (ns == null || !ns.matches("[A-Za-z0-9._-]{1,64}")) return "";
         synchronized (watched) { if (!watched.add(ns)) return "ok"; }
         try {
-            ctx.getContentResolver().registerContentObserver(Uri.parse("content://com.meridian.core.data/" + ns), false,
+            /* it knows its page only weakly and goes when the page went: held firmly, every screen that was made anew kept the old one in memory */
+            final WeakReference<WebView> to = new WeakReference<WebView>(web); final android.content.ContentResolver cr = ctx.getContentResolver();
+            cr.registerContentObserver(Uri.parse("content://com.meridian.core.data/" + ns), false,
                 new ContentObserver(new Handler(Looper.getMainLooper())) {
                     @Override public void onChange(boolean self) {
+                        WebView web = to.get(); if (web == null) { cr.unregisterContentObserver(this); return; }
                         try { web.evaluateJavascript("window.__meridianData&&window.__meridianData(" + Port.quote(ns) + ")", null); } catch (Throwable t) { }
                     }
                 });

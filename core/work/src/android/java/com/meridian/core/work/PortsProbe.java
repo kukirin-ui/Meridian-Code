@@ -48,7 +48,7 @@ public final class PortsProbe implements Probe {
                     if (n[0] == 0 || n[1] == 0) continue;
                     java.util.List<String> d = new java.util.ArrayList<>();
                     for (meridian.fixer.isisnot.ProblemAnalysis.Distinction x : e.getValue().distinctions()) d.add(x.toString());
-                    if (!d.isEmpty()) why.put(Integer.parseInt(e.getKey()), "the " + n[1] + " measured runs that failed all had " + String.join(", ", d) + "; none of the " + n[0] + " that worked did");
+                    if (!d.isEmpty() && e.getKey().matches("\\d{1,5}")) why.put(Integer.parseInt(e.getKey()), "the " + n[1] + " measured runs that failed all had " + String.join(", ", d) + "; none of the " + n[0] + " that worked did");
                 }
             } catch (Throwable t) { android.util.Log.w("core.ports", "the measured runs were not compared", t); }
         }

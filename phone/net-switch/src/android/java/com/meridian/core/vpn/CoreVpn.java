@@ -93,7 +93,9 @@ public class CoreVpn extends VpnService {
         }
     }
 
-    private void open() {
+    private void open() { synchronized (CoreVpn.class) { opened(); } }
+    private void opened() {
+        if (tun != null) return;
         try {
             Builder b = new Builder();
             b.setSession("Meridian hard offline");
@@ -132,7 +134,7 @@ public class CoreVpn extends VpnService {
         }
     }
 
-    private static void close() {
+    private static synchronized void close() {
         ParcelFileDescriptor t = tun; tun = null;
         if (t != null) try { t.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
     }

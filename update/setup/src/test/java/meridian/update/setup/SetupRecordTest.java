@@ -62,6 +62,13 @@ public class SetupRecordTest {
         assertFalse(SetupRecord.finished(s));
         s.put("termux", "needs"); s.put("translator", "optional"); s.put("termuxsetup", "failed");
         assertTrue(SetupRecord.finished(s));
+        s.put("later", "waiting"); assertTrue("it waits for the owner: now he wants the report", SetupRecord.finished(s));
+        s.put("later", "running"); assertFalse(SetupRecord.finished(s));
+    }
+
+    @Test public void aNoteIsNoProblem() throws Exception {
+        SetupRecord r = new SetupRecord(Files.createTempDirectory("rec")); r.begin(0, "h"); r.note(5, "the Coder's tools: installed");
+        assertTrue(r.report(), r.report().contains("Problems\n  none\n") && r.report().contains("Notes\n  at 0:00: the Coder's tools: installed"));
     }
 
     @Test public void aBigFileKeepsItsNewestHalfAndTheRunsStart() throws Exception {

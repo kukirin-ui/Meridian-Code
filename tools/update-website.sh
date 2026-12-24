@@ -151,4 +151,7 @@ PYHOMEPUT
 else
   echo "WARNING: could not read the home page; its New in button was not updated." >&2
 fi
+# the list of pages with the day of this release, for the search engines; it never stops a release
+if python3 "$ROOT/tools/whatsnew.py" --sitemap "$TMP/rels.json" > "$TMP/sitemap.xml" && git_put sitemap.xml "$TMP/sitemap.xml" "Meridian $VERSION: the list of pages"; then echo "sitemap.xml updated"
+else echo "WARNING: sitemap.xml was not updated." >&2; fi
 echo "GitHub Pages will deploy the pushed main-branch change automatically."

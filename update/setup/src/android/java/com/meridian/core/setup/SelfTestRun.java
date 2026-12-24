@@ -332,7 +332,7 @@ public final class SelfTestRun {
         try {
             String q = "A self-test step of an Android app failed. Step: " + step + ". Expected: " + expect + ".\nThe app's last log lines:\n"
                 + log + "\nThe screen's accessibility dump (end):\n" + dump + "\nIn one or two sentences, the most likely reason. Say if you are unsure.";
-            JSONObject body = new JSONObject().put("max_tokens", 160).put("temperature", 0)
+            JSONObject body = new JSONObject().put("max_tokens", 160).put("temperature", 0).put("chat_template_kwargs", new JSONObject().put("enable_thinking", false))
                 .put("messages", new JSONArray().put(new JSONObject().put("role", "user").put("content", q)));
             h = (HttpURLConnection) new URL("http://127.0.0.1:8080/v1/chat/completions").openConnection();
             h.setConnectTimeout(3000); h.setReadTimeout(60000); h.setDoOutput(true); h.setRequestProperty("Content-Type", "application/json");
@@ -342,7 +342,7 @@ public final class SelfTestRun {
             try (InputStream in = h.getInputStream()) { byte[] b = new byte[8192]; int n; while ((n = in.read(b)) > 0 && got.size() < 1 << 20) got.write(b, 0, n); }
             JSONObject j = new JSONObject(new String(got.toByteArray(), StandardCharsets.UTF_8));
             String text = j.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "");
-            return text.replaceAll("(?s)<think>.*?</think>", "").trim();
+            return text.replaceAll("(?s)<think>.*?(</think>|$)", "").trim();
         } catch (Exception e) {
             return "";
         } finally { if (h != null) h.disconnect(); }

@@ -20,24 +20,27 @@ public final class ConfirmDialog implements NativeConfirm.Asker {
     public ConfirmDialog(Activity act) { this.act = act; }
 
     /** the app's one NativeConfirm, asking through this dialog */
-    public static NativeConfirm on(Activity act) { return new NativeConfirm(new ConfirmDialog(act), System::currentTimeMillis); }
+    public static NativeConfirm on(Activity act) { return new NativeConfirm(new ConfirmDialog(act), android.os.SystemClock::elapsedRealtime); }
 
     @Override public NativeConfirm.Answer ask(String title, String message, boolean offerWindow) {
         final NativeConfirm.Answer[] got = { NativeConfirm.Answer.NO };
         final CountDownLatch latch = new CountDownLatch(1);
+        final java.util.concurrent.atomic.AtomicBoolean over = new java.util.concurrent.atomic.AtomicBoolean();
         act.runOnUiThread(() -> {
+            if (over.get() || act.isFinishing() || act.isDestroyed()) { latch.countDown(); return; }   /* already answered No: a late question would only confuse */
             final CheckBox box = offerWindow ? new CheckBox(act) : null;
             if (box != null) box.setText("Allow this kind for 10 minutes");
             AlertDialog.Builder b = new AlertDialog.Builder(act).setTitle(title).setMessage(message)
                 .setNegativeButton("Cancel", (d, w) -> latch.countDown())
                 .setPositiveButton("Allow", (d, w) -> { got[0] = box != null && box.isChecked() ? NativeConfirm.Answer.YES_WINDOW : NativeConfirm.Answer.YES; latch.countDown(); })
-                .setOnCancelListener(d -> latch.countDown());
+                .setOnDismissListener(d -> latch.countDown());
             if (box != null) b.setView(box);
-            open = b.create();
-            open.show();
+            try { open = b.create(); open.show(); }
+            catch (RuntimeException e) { android.util.Log.w("front.shell", "the question could not be shown", e); latch.countDown(); }
         });
         try {
             if (!latch.await(WAIT_S, TimeUnit.SECONDS)) {
+                over.set(true);
                 act.runOnUiThread(() -> { if (open != null) open.dismiss(); });
                 return NativeConfirm.Answer.NO;
             }

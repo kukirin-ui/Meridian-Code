@@ -145,7 +145,30 @@ def home(page, rel):
     page = re.sub(r'<a class="newstrip" href="[^"]*"><b>New in [^<]*</b><span>([^<]*)</span>',
                   lambda m: f'<a class="newstrip" href="whatsnew.html"><b>New in {escape(version)}</b><span>{escape(lead) if lead else m.group(1)}</span>', page, count=1)
     page = re.sub(r'(content="Meridian Family )\d+(?:\.\d+)+', lambda m: m.group(1) + version, page)   # 3.0.1.4 has four parts
-    return page
+    return known(page, version, (rel.get("date") or "")[:10])
+
+
+SITE = "https://kukirin-ui.github.io/meridian-site/"
+PAGES = ["", "whatsnew.html", "docs.html", "explore.html", "showcase.html", "history.html", "about.html", "licenses.html", "world.html"]
+
+
+def known(page, version, date):
+    """the version in a form a search engine reads (schema.org SoftwareApplication), its address, and where the list of pages is:
+    without them each one kept the number it once read in the text"""
+    app = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Meridian Family", "url": SITE, "softwareVersion": version,
+           "operatingSystem": "Android", "applicationCategory": "DeveloperApplication", "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+           "downloadUrl": "https://github.com/kukirin-ui/meridian-releases/releases/latest", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+           "author": {"@type": "Person", "name": "Alen Požun"}}
+    if date: app["dateModified"] = date
+    block = ('<!--release--><link rel="canonical" href="%s"><link rel="sitemap" type="application/xml" href="sitemap.xml">'
+             '<script type="application/ld+json">%s</script><!--/release-->' % (SITE, json.dumps(app, ensure_ascii=False).replace("<", "\\u003c")))
+    if "<!--release-->" in page: return re.sub(r"<!--release-->.*?<!--/release-->", lambda m: block, page, count=1, flags=re.S)
+    return page.replace("</head>", block + "\n</head>", 1)
+
+
+def sitemap(date):
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + "".join("  <url><loc>%s%s</loc>%s</url>\n" % (SITE, p, "<lastmod>%s</lastmod>" % date if p in ("", "whatsnew.html") else "") for p in PAGES) + "</urlset>\n")
 
 
 def full_screen(page):
@@ -159,6 +182,8 @@ if __name__ == "__main__":
         text = full_screen(home(whole(open(path, encoding="utf-8").read()), rels[0]))   # read first, then write
         open(path, "w", encoding="utf-8").write(text)
         print("home: New in %s" % rels[0]["version"]); sys.exit(0)
+    if sys.argv[1] == "--sitemap":   # whatsnew.py --sitemap RELEASES.json > sitemap.xml
+        sys.stdout.write(sitemap((json.load(open(sys.argv[2], encoding="utf-8"))[0].get("date") or "")[:10])); sys.exit(0)
     if sys.argv[1] == "--screen":   # whatsnew.py --screen PAGE...: only the full-screen background
         for path in sys.argv[2:]:
             text = full_screen(whole(open(path, encoding="utf-8").read()))   # read first, then write

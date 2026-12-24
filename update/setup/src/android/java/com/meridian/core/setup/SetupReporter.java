@@ -71,7 +71,7 @@ public final class SetupReporter {
     static void job(Context c, String id, JSONObject d, long waitMs) {
         try {
             if (d == null || d.length() == 0) rec(c).note(System.currentTimeMillis(), "Termux job " + id + " gave no answer in " + (waitMs / 1000) + " s");
-            else rec(c).job(System.currentTimeMillis(), id, d.optInt("exit", d.optInt("code", -1)), d.optString("text"), d.optString("err"));
+            else rec(c).job(System.currentTimeMillis(), id, d.optInt("exit", d.optInt("code", -1)), meridian.core.secrets.SecretScan.mask(d.optString("text")), meridian.core.secrets.SecretScan.mask(d.optString("err")));
         } catch (Throwable ignored) { }
     }
     static void note(Context c, String text) { try { rec(c).note(System.currentTimeMillis(), text); } catch (Throwable ignored) { } }
@@ -129,10 +129,10 @@ public final class SetupReporter {
             try { b.append(inv.summary(Inventory.plain(MeridianSetup.resource(c, "packages.json")))); } catch (Throwable t) { b.append("(could not be read: ").append(t.getClass().getSimpleName()).append(")\n"); }
         }
         b.append("Model ports answering now:");
-        for (int p = 8080; p <= 8085; p++) {
+        for (int p = 8080; p <= 8086; p++) {
             boolean up = false;
             try (java.net.Socket s = new java.net.Socket()) { s.connect(new java.net.InetSocketAddress("127.0.0.1", p), 300); up = true; } catch (Throwable ignored) { }
-            b.append(' ').append(p).append(up ? " up" : " down").append(p < 8085 ? "," : "\n");
+            b.append(' ').append(p).append(up ? " up" : " down").append(p < 8086 ? "," : "\n");
         }
         b.append("(A port is down until Core starts it for a job: that is normal right after setup.)\n");
         return b.toString();

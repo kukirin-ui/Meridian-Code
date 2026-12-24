@@ -17,7 +17,8 @@ public final class Elev {
 
     public static final class Result { public int code = -1; public String out = "", err = ""; public boolean ok; }
 
-    private static IBinder bind(Context c) {
+    private static synchronized IBinder bind(Context any) {   /* one at a time: each call without a helper left a connection behind */
+        final Context c = any.getApplicationContext() != null ? any.getApplicationContext() : any;
         IBinder b = binder;
         if (b != null && b.isBinderAlive()) return b;
         final CountDownLatch l = new CountDownLatch(1);
@@ -25,13 +26,18 @@ public final class Elev {
         ServiceConnection sc = new ServiceConnection() {
             public void onServiceConnected(ComponentName n, IBinder x) { got[0] = x; binder = x; l.countDown(); }
             public void onServiceDisconnected(ComponentName n) { binder = null; }
+            @Override public void onBindingDied(ComponentName n) { binder = null; gone(c, this); }
+            @Override public void onNullBinding(ComponentName n) { gone(c, this); l.countDown(); }
         };
         try {
-            if (!c.bindService(new Intent("com.meridian.core.elevation.BIND").setPackage(c.getPackageName()), sc, Context.BIND_AUTO_CREATE)) return null;
-            l.await(3000, TimeUnit.MILLISECONDS);
-        } catch (Throwable t) { return null; }
+            if (!c.bindService(new Intent("com.meridian.core.elevation.BIND").setPackage(c.getPackageName()), sc, Context.BIND_AUTO_CREATE)) { gone(c, sc); return null; }
+            if (!l.await(3000, TimeUnit.MILLISECONDS)) { gone(c, sc); return null; }
+        } catch (InterruptedException e) { Thread.currentThread().interrupt(); gone(c, sc); return null; }
+        catch (RuntimeException e) { android.util.Log.w("core.work", "the helper was not bound", e); return null; }
         return got[0];
     }
+
+    private static void gone(Context c, ServiceConnection sc) { try { c.unbindService(sc); } catch (IllegalArgumentException e) { android.util.Log.w("core.work", "it was let go already", e); } }
 
     /** 3.0.30 for Core's other packages (the Memory Governor): the helper's output, or null when it is not running or the
      *  command failed. Blocks while the helper works: never on the main thread. */
@@ -48,7 +54,7 @@ public final class Elev {
         try {
             d.writeInterfaceToken(DESC); d.writeString(cmd); b.transact(2, d, p, 0); p.readException();
             if (p.readInt() == 0) { r.err = "no result"; return r; }
-            r.code = p.readInt(); r.out = p.readString(); r.err = p.readString(); r.ok = true;
+            r.code = p.readInt(); String o = p.readString(), e = p.readString(); r.out = o == null ? "" : o; r.err = e == null ? "" : e; r.ok = true;
         } catch (Throwable t) { r.err = String.valueOf(t); } finally { d.recycle(); p.recycle(); }
         return r;
     }

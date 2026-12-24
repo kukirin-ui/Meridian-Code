@@ -49,6 +49,7 @@ public final class SecretsTest {
         assertEquals("cleared", s.saveProviderKey("groq", "")); assertFalse(m.m.containsKey("api_key_blob.groq"));
         assertEquals("cleared", s.saveApiKey(null)); assertFalse(s.hasProviderKeyFor("custom"));
         m.m.put("api_key_blob", "not a blob"); assertEquals("", s.apiKey());
+        m.m.put("api_key_blob", java.util.Base64.getEncoder().encodeToString(new byte[] { 0x7f, -1, -1, -9, 1, 2 })); assertEquals("a damaged length asks for no memory", "", s.apiKey());
     }
 
     /** Chat asks at every drawing; the secure chip is asked once for each key, and again only when the key changed */

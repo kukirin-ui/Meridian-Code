@@ -21,7 +21,7 @@ public final class Port {
     private static WeakReference<WebView> web = new WeakReference<WebView>(null);
 
     public static void attach(WebView w) {
-        web = new WeakReference<WebView>(w);
+        if (w.getContext() instanceof android.app.Activity) web = new WeakReference<WebView>(w);   /* a picked file goes to the page on the screen, never to the hidden one of EngineService */
         try { Crash.start(w.getContext()); } catch (Throwable t) { Log.w(TAG, "the crash report could not start", t); }   /* 3.0.00: why the app stopped, shown in the app (see Crash) */
         try { w.addJavascriptInterface(new Port(), "MeridianImport"); } catch (Throwable t) { Log.w(TAG, "window.MeridianImport not attached", t); }
         try { w.addJavascriptInterface(new Data(w), "MeridianData"); } catch (Throwable t) { Log.w(TAG, "window.MeridianData not attached", t); }   /* Core's shared data */

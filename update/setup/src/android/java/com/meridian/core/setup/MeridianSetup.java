@@ -444,7 +444,7 @@ public final class MeridianSetup {
     public static JSONObject removeOld(Context c, String path) {
         JSONObject r = new JSONObject();
         try {
-            if (path == null || path.isEmpty() || path.indexOf('\n') >= 0 || path.indexOf('\r') >= 0) return r.put("ok", false).put("why", "not a leftover");
+            if (path == null || path.isEmpty() || path.indexOf('\n') >= 0 || path.indexOf('\r') >= 0 || (path + "/").contains("/../")) return r.put("ok", false).put("why", "not a leftover");
             Inventory inv = last; boolean listed = false;
             if (inv != null) for (Inventory.Old o : inv.old) if (path.equals(o.path)) listed = true;
             if (!listed) return r.put("ok", false).put("why", "not a leftover");
@@ -590,6 +590,7 @@ public final class MeridianSetup {
         new Thread(() -> {
             try {
                 for (int k = 0; k < 3; k++) try (Socket so = ss.accept()) {
+                    so.setSoTimeout(30_000);
                     StringBuilder line = new StringBuilder(); InputStream in = so.getInputStream();
                     for (int ch; (ch = in.read()) >= 0 && ch != '\n' && line.length() < 64; ) line.append((char) ch);
                     if (tok.equals(line.toString())) { OutputStream o = so.getOutputStream(); o.write(bundle); o.flush(); return; }
@@ -621,7 +622,7 @@ public final class MeridianSetup {
                 if (l.startsWith("FAILED ")) failed = l.substring(7);
                 if (l.startsWith("PROGRESS ")) {
                     String[] p = l.split(" ");
-                    try { prog = Double.parseDouble(p[1]) / Double.parseDouble(p[2]); counted = p[1] + " / " + p[2]; } catch (Exception ignored) { }
+                    try { double of = Double.parseDouble(p[2]); prog = of > 0 ? Double.parseDouble(p[1]) / of : null; counted = p[1] + " / " + p[2]; } catch (Exception ignored) { }
                 }
             }
             String detail = stepLine;

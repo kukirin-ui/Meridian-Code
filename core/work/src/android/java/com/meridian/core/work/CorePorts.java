@@ -275,11 +275,11 @@ public final class CorePorts {
         try { last = lastLine(sh(c, "sh " + ENG + "/port-preset/script/change.sh\" " + port + " " + args, null)); } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
         if (!(last.startsWith("OK ") || last.startsWith("UNDONE ") || last.startsWith("SHIPPED ") || last.startsWith("NOTHING "))) return no(last).toString();
         boolean changed = !last.startsWith("NOTHING ");
-        boolean up = WorkService.PROBE.look(port) == Router.Health.UP;
+        Router.Health is = WorkService.PROBE.look(port); boolean up = is == Router.Health.UP || is == Router.Health.LOADING, busy = is == Router.Health.BUSY;
         boolean embed = changed && modelMayChange && embedding(c, port);
         if (changed && (up || embed)) start(c, port, true);
         String ix = embed ? reindex(c, port) : "";
-        return new JSONObject().put("ok", true).put("note", last + (changed && up ? " · started again with it" : "") + ix).toString();
+        return new JSONObject().put("ok", true).put("note", last + (changed && up ? " · started again with it" : changed && busy && !embed ? " · it is answering somebody now: start it again when it is done" : "") + ix).toString();
     }
 
     /** Fit, the RAM check before a start. No file means on. "off" writes ~/.meridian/fit.off, "on" removes it, anything else reads it. */

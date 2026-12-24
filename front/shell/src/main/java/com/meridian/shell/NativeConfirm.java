@@ -102,7 +102,29 @@ public final class NativeConfirm {
     public boolean passCore(String method, String argsJson, String what) {
         Verdict v = coreBridge(method, argsJson);
         String m = coreMessage(v.scope, method);
+        if (what == null || what.isEmpty()) what = values(argsJson);
         return pass(v, coreTitle(v.scope), what == null || what.isEmpty() ? m : m + "\n\n" + what, !"core.online".equals(v.scope));
+    }
+    /** what the call was given (a path, a link, a value), so that the owner allows this one and not any of its kind */
+    static String values(String json) {
+        if (json == null || json.trim().isEmpty()) return "";
+        try {
+            Object o = Json.parse(json); if (!(o instanceof Map)) return "";
+            StringBuilder b = new StringBuilder();
+            for (Map.Entry<?, ?> e : ((Map<?, ?>) o).entrySet()) {
+                if (e.getValue() == null || "".equals(e.getValue())) continue;
+                String s = e.getValue() instanceof String ? (String) e.getValue() : Json.json(e.getValue());
+                if (b.length() > 0) b.append('\n');
+                b.append(e.getKey()).append(": ").append(plain(s.length() > 600 ? s.substring(0, 600) + "…" : s));
+            }
+            return b.toString();
+        } catch (RuntimeException e) { return ""; }
+    }
+    /** a sign that does not show, or turns the line around, as its number */
+    public static String plain(String s) {
+        StringBuilder b = new StringBuilder();
+        s.codePoints().forEach(c -> { int t = Character.getType(c); if (c != '\n' && c != '\t' && (t == Character.CONTROL || t == Character.FORMAT)) b.append(String.format("[U+%04X]", c)); else b.appendCodePoint(c); });
+        return b.toString();
     }
     public static String coreTitle(String scope) {
         if ("core.setup".equals(scope)) return "Allow Core setup?";
@@ -250,7 +272,7 @@ public final class NativeConfirm {
         p = p.trim();
         if (p.isEmpty() || p.indexOf('\n') >= 0 || p.indexOf(0) >= 0) return false;
         for (String part : p.split("/")) if (part.equals("..") || part.equals(".")) return false;
-        if (p.contains("//")) return false;
+        if (p.contains("//") || !p.matches("(?:\\$HOME)?[^\\p{Cntrl}$`\\\\;&|<>'\"*?(){}]*")) return false;   /* a sign the shell reads is no plain path */
         String abs = p.startsWith("/") ? p : p.replace("$HOME", "/data/data/com.termux/files/home");
         return abs.equals("/data/data/com.termux/files/home/meridian-library")
             || abs.startsWith("/data/data/com.termux/files/home/meridian-library/")

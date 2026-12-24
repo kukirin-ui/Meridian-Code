@@ -160,7 +160,7 @@ final class GameWatch {
             }
             if (!leave(saved)) {
                 state(false, saved, true);
-                WorkService.put(s, "gaming", "watch-restore-" + System.currentTimeMillis(), "error", "watch",
+                WorkService.put(s, "gaming", "watch-restore", "error", "watch",
                     "Profile restore is still pending; the saved owner settings were kept.", 1,
                     "Android refused one or more restore operations. Grant the required access and retry.", 0);
                 me.postDelayed(this, POLL_MS);
@@ -385,13 +385,13 @@ final class GameWatch {
         Elev.Result restored = Elev.run(s, cmd);
         if (!restored.ok || restored.code != 0) {
             state(on, p, true);
-            WorkService.put(s, "gaming", "watch-restore-" + System.currentTimeMillis(), "error", "watch",
+            WorkService.put(s, "gaming", "watch-restore", "error", "watch",
                 "Owner settings were not fully restored; the saved snapshot was retained.", restored.code, restored.err, 0);
             return false;
         }
         if (!resumeModels(modelsRequested)) {
             state(on, p, true);
-            WorkService.put(s, "gaming", "watch-model-restore-" + System.currentTimeMillis(), "error", "watch",
+            WorkService.put(s, "gaming", "watch-model-restore", "error", "watch",
                 "Device settings were restored, but the Termux model posture is still pending.", 1,
                 "Termux did not confirm model resume; the owner snapshot was retained for retry.", 0);
             return false;

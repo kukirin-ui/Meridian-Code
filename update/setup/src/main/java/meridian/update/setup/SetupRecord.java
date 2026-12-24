@@ -86,6 +86,8 @@ public final class SetupRecord {
 
     public static boolean finished(Map<String, String> states) {
         if (states.isEmpty()) return false;
+        /* a step that waits for the owner, and nothing runs: the steps after it do not come by themselves, and just then the report is wanted */
+        if (states.containsValue("needs") && !states.containsValue("running")) return true;
         for (String s : states.values()) { boolean end = false; for (String e : ENDS) if (e.equals(s)) end = true; if (!end) return false; }
         return true;
     }
@@ -108,7 +110,7 @@ public final class SetupRecord {
         b.append("Started ").append(new java.util.Date(t0)).append(", last entry after ").append(took(tEnd - t0)).append("\n\n");
         Map<String, long[]> span = new LinkedHashMap<>();   /* first seen, first running, last change */
         Map<String, String[]> fin = new LinkedHashMap<>();
-        List<String> failures = new ArrayList<>(), jobs = new ArrayList<>();
+        List<String> failures = new ArrayList<>(), notes = new ArrayList<>(), jobs = new ArrayList<>();
         for (String[] p : run) {
             long t = Long.parseLong(p[0]);
             if ("STEP".equals(p[1]) && p.length >= 5) {
@@ -119,7 +121,7 @@ public final class SetupRecord {
             } else if ("JOB".equals(p[1]) && p.length >= 6) {
                 jobs.add(clock(t, t0) + " " + p[2] + " exit " + p[3] + (p[4].isEmpty() ? "" : "\n  out: " + tail(p[4], 600).replace("\n", "\n       ")) + (p[5].isEmpty() ? "" : "\n  err: " + tail(p[5], 400).replace("\n", "\n       ")));
                 if (!"0".equals(p[3])) failures.add("job " + p[2] + " exit " + p[3]);
-            } else if ("NOTE".equals(p[1]) && p.length >= 3) failures.add("note at " + clock(t, t0) + ": " + p[2]);
+            } else if ("NOTE".equals(p[1]) && p.length >= 3) notes.add("at " + clock(t, t0) + ": " + p[2]);
         }
         b.append("Steps\n");
         for (Map.Entry<String, long[]> e : span.entrySet()) {
@@ -130,6 +132,7 @@ public final class SetupRecord {
         }
         b.append("\nProblems\n");
         if (failures.isEmpty()) b.append("  none\n"); else for (String f : failures) b.append("  ").append(f).append('\n');
+        if (!notes.isEmpty()) { b.append("\nNotes\n"); for (String n : notes) b.append("  ").append(n).append('\n'); }
         b.append("\nTermux jobs\n");
         if (jobs.isEmpty()) b.append("  none\n"); else for (String j : jobs) b.append("  ").append(j).append('\n');
         b.append("\nEverything, in order\n");

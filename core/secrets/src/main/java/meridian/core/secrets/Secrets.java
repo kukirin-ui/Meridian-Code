@@ -46,7 +46,8 @@ public final class Secrets {
 
     public static String open(SecretKey key, String blob) throws Exception {
         ByteBuffer b = ByteBuffer.wrap(Base64.getDecoder().decode(blob));
-        byte[] iv = new byte[b.getInt()]; b.get(iv);
+        int n = b.getInt(); if (n < 1 || n > 64 || n > b.remaining()) throw new IllegalArgumentException("a damaged key");   /* a wild length asked for gigabytes */
+        byte[] iv = new byte[n]; b.get(iv);
         byte[] ct = new byte[b.remaining()]; b.get(ct);
         Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, iv));

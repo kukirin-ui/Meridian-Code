@@ -212,6 +212,9 @@ public class CoreAsync {
         if (cmd.length() > MAX_CONFIRM_CHARS || (title != null && title.length() > 160)) {
             reply(id, "{\"ok\":0,\"err\":\"confirmation content is too large\"}"); return;
         }
+        if (cmd.codePoints().anyMatch(c -> c != '\n' && c != '\t' && c != '\r' && (Character.getType(c) == Character.CONTROL || Character.getType(c) == Character.FORMAT))) {
+            reply(id, "{\"ok\":0,\"err\":\"the command holds signs that do not show on the screen, so it is not offered\"}"); return;
+        }
         if (cmd.trim().isEmpty()) { reply(id, "{\"ok\":0,\"err\":\"empty command\"}"); return; }
         final String token;
         synchronized (gate) {

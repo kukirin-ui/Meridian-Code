@@ -107,8 +107,7 @@ public final class TermuxBridge {
         boolean sent = send(intent(PageJob.KILL, true));
         if (!sent) return "none";
         synchronized (JOB.lock) {
-            if (JOB.owns(owner, generation)) JOB.stopped(generation, owner);
-            closeSocket();
+            if (JOB.owns(owner, generation)) { JOB.stopped(generation, owner); closeSocket(); }   /* a newer job keeps its own line */
         }
         return "ok";
     }
@@ -118,7 +117,7 @@ public final class TermuxBridge {
         synchronized (JOB.lock) { if (!JOB.owns("legacy", g) || JOB.done) return "none"; }
         boolean sent = send(intent(PageJob.KILL, true));
         if (!sent) return "none";
-        synchronized (JOB.lock) { JOB.stopped(g, "legacy"); closeSocket(); }
+        synchronized (JOB.lock) { if (JOB.stopped(g, "legacy")) closeSocket(); }
         return "ok";
     }
 
@@ -255,7 +254,8 @@ public final class TermuxBridge {
             Socket s;
             try { s = ss.accept(); } catch (Exception e) { return; }
             try (BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8))) {
-                if (!live.first(r.readLine())) continue;
+                s.setSoTimeout(10_000); boolean ours = live.first(r.readLine()); if (!ours) continue;   /* a stranger who says nothing does not hold the line */
+                s.setSoTimeout(0);
                 if (!"ok".equals(lastKind)) lastKind = "ok";
                 String l;
                 while ((l = r.readLine()) != null) live.line(l, android.os.SystemClock.uptimeMillis());
@@ -377,7 +377,7 @@ public final class TermuxBridge {
             int code = b == null ? -1 : b.containsKey("exitCode") ? b.getInt("exitCode", -1) : b.getInt("exit_code", -1);
             String orig = b == null ? "0" : b.getString("stdout_original_length", "0");
             JOB.result(gen, err, errmsg, stdout, stderr, code, orig);
-            synchronized (JOB.lock) { closeSocket(); }
+            synchronized (JOB.lock) { if (JOB.gen - gen <= 1) closeSocket(); }
         }
     }
 }

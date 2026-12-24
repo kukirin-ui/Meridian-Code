@@ -68,8 +68,8 @@ public class TermuxWireTest {
                 s.getOutputStream().write((token + "\n").getBytes("US-ASCII")); s.getOutputStream().write(b.array()); return null;
             } catch (IOException e) { return e.toString(); }
         }, 5000);
-        char[] big = new char[32 << 20]; java.util.Arrays.fill(big, 'x');
-        Thread fill = new Thread(() -> { full.countDown(); line.tell(new String(big)); }); fill.setDaemon(true); fill.start();
+        char[] big = new char[3 << 20]; java.util.Arrays.fill(big, 'x');
+        Thread fill = new Thread(() -> { full.countDown(); for (int i = 0; i < 12; i++) line.tell(new String(big)); }); fill.setDaemon(true); fill.start();
         full.await(); Thread.sleep(500); assertTrue("the line is full", fill.isAlive());
         Thread main = new Thread(() -> { line.stop(1); line.hold(1, true); }); main.setDaemon(true); main.start(); main.join(3000);
         assertFalse("a stop waits for the line", main.isAlive());
@@ -178,5 +178,10 @@ public class TermuxWireTest {
         java.util.Arrays.sort(t);
         System.out.println("a job on the line: " + t[15] / 1000 + " us");
         assertTrue("median " + t[15] / 1000000 + " ms", t[15] < 400000000L);
+    }
+
+    /** the other end refuses a longer frame and closes the line, with every job on it */
+    @Test public void aCommandTooLongForTheLineIsNotSent() {
+        assertTrue(TermuxWire.tooLong("č".repeat(2_100_000))); assertTrue(!TermuxWire.tooLong("a".repeat(4_000_000)) && !TermuxWire.tooLong("echo"));
     }
 }

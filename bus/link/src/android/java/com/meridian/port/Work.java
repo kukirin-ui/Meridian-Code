@@ -22,7 +22,7 @@ public final class Work {
     Work(WebView w) {
         ctx = w.getContext().getApplicationContext();
         String p = ctx.getPackageName();
-        app = p.endsWith(".gaming") ? "gaming" : p.endsWith(".parallel") ? "parallel" : p.endsWith(".nullcloud") ? "nullcloud" : "chat";
+        app = p.endsWith(".gaming") ? "gaming" : p.endsWith(".parallel") || p.endsWith(".parallel.private") ? "parallel" : p.endsWith(".nullcloud") ? "nullcloud" : "chat";
     }
 
     private Intent intent(String kind, String id) {

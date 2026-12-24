@@ -27,7 +27,7 @@ public final class ShareOut {
     public static String safeName(String name) {
         String n = name == null ? "" : java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").replace('đ', 'd').replace('Đ', 'D');
         n = n.replaceAll("[^A-Za-z0-9 ._-]", "-").replaceAll("^[.\\s-]+", "").trim();
-        if (n.length() > 80) n = n.substring(n.length() - 80);
+        if (n.length() > 80) n = n.substring(n.length() - 80).replaceAll("^[.\\s-]+", "");   /* cut there, it may begin with a dot again, and ShareFiles gives no such name out */
         return n.isEmpty() ? "meridian" : n;
     }
 
@@ -65,11 +65,13 @@ public final class ShareOut {
             if (a.length() == 0) return "Nothing to share.";
             File dir = ShareFiles.dir(act);
             ShareFiles.tidy(dir, System.currentTimeMillis());
-            java.util.ArrayList<Uri> all = new java.util.ArrayList<>(); ClipData clip = null; long sum = 0;
+            java.util.Set<String> used = new java.util.HashSet<>(); java.util.ArrayList<Uri> all = new java.util.ArrayList<>(); ClipData clip = null; long sum = 0;
             for (int k = 0; k < a.length(); k++) {
                 byte[] b = Base64.decode(a.getJSONObject(k).getString("b64"), Base64.DEFAULT);
                 if ((sum += b.length) > MAX) return "The files are larger than 20 MB together.";
                 String n = safeName(a.getJSONObject(k).getString("name"));
+                if (new File(dir, n).exists() && used.contains(n)) n = safeName((k + 1) + "-" + n);
+                used.add(n);
                 try (FileOutputStream o = new FileOutputStream(new File(dir, n))) { o.write(b); }
                 Uri u = Uri.parse("content://" + act.getPackageName() + ShareFiles.SUFFIX + "/" + Uri.encode(n));
                 all.add(u);

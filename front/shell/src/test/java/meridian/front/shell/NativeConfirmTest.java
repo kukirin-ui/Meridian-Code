@@ -56,6 +56,20 @@ public class NativeConfirmTest {
         o.answer = Answer.NO; assertFalse(nc.passCore("online.allow", "{\"id\":\"do-2\"}", "x"));
     }
 
+    /** the question names the very thing: which folder, which link, which value */
+    @Test public void theOwnerReadsWhatTheCallWasGiven() {
+        Owner o = new Owner(); NativeConfirm nc = new NativeConfirm(o, new Clock());
+        nc.passCore("setup.removeOld", "{\"path\":\"/data/data/com.termux/files/home/.meridian/old\u202e.sh\"}"); nc.passCore("ports.change", "{\"port\":8080,\"key\":\"CTX\",\"value\":\"4096\"}");
+        assertTrue(o.asked.get(0), o.asked.get(0).contains("path: /data/data/com.termux/files/home/.meridian/old[U+202E].sh"));
+        assertTrue(o.asked.get(1), o.asked.get(1).contains("key: CTX\nvalue: 4096"));
+    }
+
+    @Test public void aPathWithShellSignsIsNotAnOwnPath() {
+        String h = "/data/data/com.termux/files/home/.meridian/";
+        assertTrue(NativeConfirm.ownPath(h + "a b_č.txt") && NativeConfirm.ownPath("$HOME/.meridian/x"));
+        for (String p : new String[] { h + "a;id", h + "$(id)", h + "`id`", h + "a'b", h + "a\"b", h + "a|b", h + "a&b", h + "a\\b", "$HOME/.meridian/$X" }) assertFalse(p, NativeConfirm.ownPath(p));
+    }
+
     /* ------------------------------------------------------------------ Core's dispatcher */
 
     @Test public void case1AnAllowedMethodWithRightArgumentsIsAllowOrConfirmByItsRule() {

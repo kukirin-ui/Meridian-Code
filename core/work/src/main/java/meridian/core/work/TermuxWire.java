@@ -177,11 +177,12 @@ public final class TermuxWire implements Closeable {
 
     /** Hands a script over and does not wait: false when the line is not known to be good right now (nothing was sent). */
     public boolean tell(String script) {
-        if (!alive || (System.nanoTime() - heard) / 1000000L >= QUIET_MS) return false;
+        if (!alive || (System.nanoTime() - heard) / 1000000L >= QUIET_MS || tooLong(script)) return false;
         try { send(START, seq.incrementAndGet() & 0x7fffffff, order(script, 0, true)); return true; } catch (IOException e) { return false; }
     }
 
     private Result run(String script, int limitMs, int gapMs, TermuxStream.Listener l, boolean apart) throws InterruptedException {
+        if (tooLong(script)) { Result r = new Result(); r.err = "The command is longer than 4 MB, so it was not sent."; r.code = 1; return r; }
         final int id = seq.incrementAndGet() & 0x7fffffff;
         final Job j = new Job(apart);
         jobs.put(id, j);
@@ -203,6 +204,8 @@ public final class TermuxWire implements Closeable {
             }
         } finally { jobs.remove(id); }
     }
+    /** the other end takes no longer frame: it would close the line, and with it every job that runs */
+    static boolean tooLong(String script) { return script.length() > MAX / 4 && script.getBytes(StandardCharsets.UTF_8).length > MAX - 4096; }
     private static boolean due(long last, int gapMs) { return last == 0 || System.nanoTime() - last >= gapMs * 1000000L; }
 
     /** Ends a running command with everything it started (its run() returns with stopped set). It does not wait for the line,
