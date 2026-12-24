@@ -24,4 +24,11 @@ public class ReleasePolicyTest {
         assertTrue(ReleasePolicy.isNewer(5, 4)); assertFalse(ReleasePolicy.isNewer(4, 4)); assertFalse(ReleasePolicy.isNewer(3, 4));
         assertEquals("1.5 MB", ReleasePolicy.formatSize(1_500_000)); assertEquals("999 B", ReleasePolicy.formatSize(999));
     }
+    @Test public void olderVersionCodeIsRefusedInPlainWords() {
+        String refused = ReleasePolicy.checkVersion(40100, true, 40200);
+        assertTrue("lower versionCode must be refused", refused != null && refused.toLowerCase(java.util.Locale.ROOT).contains("older"));
+        assertEquals("equal versionCode is allowed", null, ReleasePolicy.checkVersion(40200, true, 40200));
+        assertEquals("newer versionCode is allowed", null, ReleasePolicy.checkVersion(40300, true, 40200));
+        assertEquals("fresh install when not installed is allowed", null, ReleasePolicy.checkVersion(40100, false, 40200));
+    }
 }

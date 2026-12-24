@@ -63,4 +63,12 @@ public final class ReleasePolicy {
         for (byte b : dig) sb.append(String.format(Locale.US, "%02x", b));
         return sb.toString();
     }
+    /** null when the candidate APK may be installed over the current state, else plain words explaining why an older version was refused */
+    public static String checkVersion(long candidateVersionCode, boolean installed, long installedVersionCode) {
+        if (installed && candidateVersionCode < installedVersionCode) {
+            return "the downloaded file is an older version than the one already installed ("
+                + candidateVersionCode + " < " + installedVersionCode + ")";
+        }
+        return null;
+    }
 }

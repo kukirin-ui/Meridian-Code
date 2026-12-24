@@ -10,8 +10,6 @@ import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Handler;
-import android.os.Looper;
 import android.provider.Settings;
 
 import org.json.JSONArray;
@@ -21,6 +19,7 @@ import java.io.File;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import meridian.update.release.ConfirmGate;
 import meridian.update.setup.TermuxRelease;
 
 /**
@@ -33,9 +32,10 @@ import meridian.update.setup.TermuxRelease;
  *
  * Android's confirm screen: Android does not let an app in the background open a screen, and it closes its own screen when
  * the owner turns on "Allow from this source" from it. In both cases the install waited with nothing on screen (Core timed
- * out after 10 minutes, 2026-12-20). So the screen's intent is kept while the install waits: Core opens it again when it
- * comes back to the front (resumed), and after 15 s the page offers "Open Android's installer" (reopen). A refusal because
- * an add-on from another source holds Termux's shared user is said in plain words, with a button that removes it.
+ * out after 10 minutes, 2026-12-20). Both TermuxInstall and Update share ConfirmGate and Update's confirm helpers so the
+ * waiting screen opens again on return (resumed), and after 15 s the page offers "Open Android's installer" (reopen).
+ * A refusal because an add-on from another source holds Termux's shared user is said in plain words, with a button that
+ * removes conflicting add-ons — never com.termux itself, which holds the owner's models and data.
  */
 public final class TermuxInstall {
     private TermuxInstall() { }
@@ -44,11 +44,7 @@ public final class TermuxInstall {
     private static volatile boolean running;
     private static volatile String result = "";
     private static final JSONArray STEPS = new JSONArray();
-    /* Android's confirm screen for the install that waits now: its intent, whether it was opened, when, and whether Core
-       could install apps at that moment; whether a Core screen is in front; the add-ons the last refusal named */
-    private static volatile Intent confirm;
-    private static volatile boolean confirmShown, allowedWhenShown, front;
-    private static volatile long confirmAt;
+    private static final ConfirmGate<Intent> CONFIRM = new ConfirmGate<Intent>();
     private static volatile java.util.List<String> leftovers = new java.util.ArrayList<>();
 
     /** {running, result, steps: [{title, state, words}], termux, api, canInstall, waiting, offerOpen, remove: [{pkg, name}]} */
@@ -56,12 +52,12 @@ public final class TermuxInstall {
         try {
             PackageManager pm = c.getPackageManager();
             JSONArray remove = new JSONArray();
-            for (String p : leftovers) if (has(pm, p)) remove.put(new JSONObject().put("pkg", p).put("name", TermuxRelease.nameOf(p)));
-            boolean waiting = confirm != null;
+            for (String p : leftovers) if (TermuxRelease.removable(p) && has(pm, p)) remove.put(new JSONObject().put("pkg", p).put("name", TermuxRelease.nameOf(p)));
+            boolean waiting = CONFIRM.isWaiting();
             return new JSONObject().put("ok", true).put("running", running).put("result", result).put("steps", new JSONArray(STEPS.toString()))
                 .put("termux", has(pm, TermuxRelease.APP)).put("api", has(pm, TermuxRelease.API))
-                .put("canInstall", allowed(c)).put("waiting", waiting)
-                .put("offerOpen", waiting && System.currentTimeMillis() - confirmAt >= TermuxRelease.OFFER_OPEN_MS)
+                .put("canInstall", Update.allowed(c)).put("waiting", waiting)
+                .put("offerOpen", CONFIRM.shouldOfferOpen(System.currentTimeMillis()))
                 .put("remove", remove).toString();
         } catch (Throwable t) { return "{\"ok\":false}"; }
     }
@@ -69,16 +65,18 @@ public final class TermuxInstall {
     /** "Open Android's installer": the waiting confirm screen again (the owner still confirms there) */
     public static synchronized String reopen(Context c) {
         try {
-            if (confirm == null) return new JSONObject().put("ok", false).put("why", "Android's installer is not waiting for anything now.").toString();
-            return new JSONObject().put("ok", show(c)).put("why", "Android's installer did not open.").toString();
+            if (!CONFIRM.isWaiting()) return new JSONObject().put("ok", false).put("why", "Android's installer is not waiting for anything now.").toString();
+            return new JSONObject().put("ok", Update.showConfirm(c, CONFIRM)).put("why", "Android's installer did not open.").toString();
         } catch (Throwable t) { return "{\"ok\":false}"; }
     }
 
-    /** removes one of Termux's add-ons from another source: Android's own uninstall screen asks the owner (else the app's page) */
+    /** removes one of Termux's add-ons from another source (never com.termux itself): Android's own uninstall screen asks the owner */
     public static String remove(Context c, String pkg) {
         try {
-            if (TermuxRelease.nameOf(pkg) == null || !has(c.getPackageManager(), pkg))
-                return new JSONObject().put("ok", false).put("why", "That is not an installed Termux part.").toString();
+            if (TermuxRelease.APP.equals(pkg))
+                return new JSONObject().put("ok", false).put("why", "Termux holds your models and data, so Core will not remove it.").toString();
+            if (!TermuxRelease.removable(pkg) || !has(c.getPackageManager(), pkg))
+                return new JSONObject().put("ok", false).put("why", "That is not a removable Termux add-on.").toString();
             Uri u = Uri.parse("package:" + pkg);
             try { c.startActivity(new Intent(Intent.ACTION_DELETE, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
             catch (Throwable noUninstaller) { c.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
@@ -86,27 +84,10 @@ public final class TermuxInstall {
         } catch (Throwable t) { return "{\"ok\":false,\"why\":\"Android did not open its uninstall screen.\"}"; }
     }
 
-    /** Core's screen came to the front (on) or left it: on return, the waiting confirm screen opens again when it must */
+    /** Core's screen came to the front (on) or left it: on return, any waiting confirm screen opens again when it must */
     public static void resumed(final Activity a, boolean on) {
-        front = on;
-        if (!on || confirm == null) return;
-        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() { public void run() {
-            if (front && !a.isFinishing() && TermuxRelease.reopenOnReturn(confirm != null, confirmShown, allowed(a), allowedWhenShown,
-                System.currentTimeMillis() - confirmAt)) show(a);
-        } }, 1200);
-    }
-
-    static boolean allowed(Context c) { return Build.VERSION.SDK_INT < 26 || c.getPackageManager().canRequestPackageInstalls(); }
-
-    /* opens the kept confirm screen; true when Android took it */
-    static synchronized boolean show(Context c) {
-        Intent i = confirm; if (i == null) return false;
-        try {
-            Intent x = new Intent(i); if (!(c instanceof Activity)) x.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            c.startActivity(x);
-            confirmShown = true; confirmAt = System.currentTimeMillis(); allowedWhenShown = allowed(c);
-            return true;
-        } catch (Throwable t) { return false; }
+        Update.resumedConfirm(a, on, CONFIRM);
+        Update.resumed(a, on);
     }
 
     /** starts the install; when Core may not install apps yet, opens Android's switch for that and says so */
@@ -126,7 +107,7 @@ public final class TermuxInstall {
             new Thread(new Runnable() { public void run() {
                 try { result = go(ac); }
                 catch (Throwable t) { result = "failed: " + TermuxRelease.plain(t.getMessage() == null ? t.toString() : t.getMessage()); step("Stopped", "failed", result.substring(8)); }
-                finally { running = false; confirm = null; }
+                finally { running = false; CONFIRM.clear(); }
                 if ("ready".equals(result)) {
                     step("Core's setup goes on", "running", "The Termux permission, Core's helper and the packages.");
                     try { com.meridian.core.setup.MeridianSetup.tick(ac, false); } catch (Throwable ignored) { }
@@ -160,7 +141,7 @@ public final class TermuxInstall {
             final int j = step(what + ": download", "running", TermuxRelease.progressWords(0, a.size));
             File f = new File(dir, pkg + ".apk");
             final long total = a.size;
-            Update.fetch(c, a.url, f, a.size, new Update.Progress() { public void at(long d, long t) { done(j, "running", TermuxRelease.progressWords(d, t > 0 ? t : total)); } });
+            Update.fetch(c, a.url, sha, f, a.size, new Update.Progress() { public void at(long d, long t) { done(j, "running", TermuxRelease.progressWords(d, t > 0 ? t : total)); } });
             if (!meridian.update.release.ReleasePolicy.sha256FileMatches(f, sha)) { f.delete(); return fail(j, "The file does not match the SHA-256 the release publishes, so it was deleted and not installed."); }
             PackageInfo pi = pm.getPackageArchiveInfo(f.getAbsolutePath(), Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES);
             if (pi == null || !pkg.equals(pi.packageName)) { f.delete(); return fail(j, "The file is not " + pkg + ", so it was deleted and not installed."); }
@@ -185,7 +166,7 @@ public final class TermuxInstall {
 
     /** Android's installer for one file; waits for its answer (the confirm screen opens on the way); null when installed */
     static String install(final Context c, File f, final String pkg, final String what) throws Exception {
-        if (!allowed(c)) {
+        if (!Update.allowed(c)) {
             try { c.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + c.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
             catch (Throwable ignored) { }
             return "Core may not install apps right now: turn on \"Allow from this source\" for Meridian Core, come back, and tap Set up Termux again.";
@@ -198,14 +179,14 @@ public final class TermuxInstall {
                 if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                     Intent ask = (Intent) i.getParcelableExtra(Intent.EXTRA_INTENT);
                     if (ask == null) { out[0] = "Android's installer did not open."; latch.countDown(); return; }
-                    confirm = ask; confirmShown = false; confirmAt = System.currentTimeMillis();
-                    /* in the background Android drops the screen without a word: it opens when Core comes back (resumed) */
-                    if (!front || !show(x)) step(what + ": waiting", "running", "Android's installer opens when you come back to Meridian Core.");
+                    if (!CONFIRM.onPending(ask, System.currentTimeMillis(), Update.allowed(x), Update.confirmLauncher(x)))
+                        step(what + ": waiting", "running", "Android's installer opens when you come back to Meridian Core.");
                     return;
                 }
                 String says = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-                String shared = st == PackageInstaller.STATUS_SUCCESS ? null : TermuxRelease.sharedUserWords(what, says, others(x, pkg));
-                if (shared != null) leftovers = others(x, pkg);
+                java.util.List<String> installedOthers = st == PackageInstaller.STATUS_SUCCESS ? null : others(x, pkg);
+                String shared = st == PackageInstaller.STATUS_SUCCESS ? null : TermuxRelease.sharedUserWords(what, says, installedOthers);
+                if (shared != null) leftovers = TermuxRelease.removableLeftovers(installedOthers);
                 out[0] = st == PackageInstaller.STATUS_SUCCESS ? null : shared != null ? shared
                     : st == PackageInstaller.STATUS_FAILURE_ABORTED ? "The install was cancelled. Tap Set up Termux to try again."
                     : "Android did not install it: " + says;
@@ -219,7 +200,7 @@ public final class TermuxInstall {
             Update.session(c, f, pkg, new Intent(action).setPackage(c.getPackageName()));
             if (!latch.await(10, TimeUnit.MINUTES)) return "No answer from Android's installer in 10 minutes. Tap Set up Termux to try again.";
             return out[0];
-        } finally { confirm = null; try { c.unregisterReceiver(r); } catch (Throwable ignored) { } }
+        } finally { CONFIRM.clear(); try { c.unregisterReceiver(r); } catch (Throwable ignored) { } }
     }
 
     /* the Termux packages installed now, apart from pkg */

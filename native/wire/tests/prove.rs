@@ -165,3 +165,71 @@ fn a_path_out_of_the_folder_is_refused() {
         assert!(v.is_empty() && t.contains("refused path"), "{p}: {t}");
     }
 }
+
+#[test]
+fn an_existing_folder_or_symlink_is_never_reused_or_followed() {
+    let h = Home::new("fresh");
+    let gen = h.0.join("meridian-sandbox/gen");
+    let stale_src = gen.join("run-t1-0/src");
+    std::fs::create_dir_all(&stale_src).unwrap();
+    std::fs::write(stale_src.join("stale.txt"), "old-secret").unwrap();
+    let (v, _) = h.go(order(json!({
+        "id": "t1",
+        "files": [{ "path": "main.sh", "text": "[ ! -e stale.txt ] && echo clean || echo dirty" }]
+    })));
+    assert_eq!(text(&v[0]["out"]), "clean\n", "stale files from an old folder were visible");
+
+    let victim = h.0.join("victim");
+    std::fs::create_dir_all(&victim).unwrap();
+    std::fs::write(victim.join("keep.txt"), "untouched").unwrap();
+    std::os::unix::fs::symlink(&victim, gen.join("run-t2-0")).unwrap();
+    let (v, _) = h.go(order(json!({
+        "id": "t2",
+        "files": [{ "path": "main.sh", "text": "echo ok" }]
+    })));
+    assert_eq!(text(&v[0]["out"]), "ok\n");
+    assert!(!victim.join("src").exists() && !victim.join("tmp").exists(), "symlink target was written into");
+    assert_eq!(std::fs::read_to_string(victim.join("keep.txt")).unwrap(), "untouched");
+}
+
+#[test]
+fn a_failed_build_keeps_both_stderr_and_stdout_within_the_cap() {
+    let h = Home::new("buildsplit");
+    let (v, _) = h.go(order(json!({
+        "errCap": 300,
+        "files": [{ "path": "main.sh", "text": "echo ran" }],
+        "build": "echo ERR_HEAD >&2; head -c 5000 /dev/zero | tr '\\0' e >&2; echo >&2; echo ERR_TAIL >&2; echo 'STDOUT_COMPILER_ERROR: line 42'; head -c 5000 /dev/zero | tr '\\0' o; exit 2"
+    })));
+    assert_eq!((&v[0]["phase"], &v[0]["exit"], text(&v[0]["out"]).as_str()), (&json!("build"), &json!(2), ""));
+    let e = text(&v[0]["err"]);
+    assert!(e.len() <= 340, "combined build output exceeded err_cap + 40: {}", e.len());
+    assert!(e.contains("ERR_HEAD"), "stderr lost: {e}");
+    assert!(e.contains("STDOUT_COMPILER_ERROR: line 42"), "stdout lost: {e}");
+}
+
+#[test]
+fn many_tries_with_large_err_cap_stay_under_room() {
+    let h = Home::new("roomcap");
+    let t = json!([{ "path": "main.sh", "text": "head -c 20000 /dev/zero | tr '\\0' x; head -c 20000 /dev/zero | tr '\\0' y >&2" }]);
+    let (v, all) = h.go(order(json!({ "files": t, "tries": vec![t.clone(); 16], "atOnce": 4, "errCap": 10000, "want": "", "judge": true })));
+    assert_eq!(v.len(), 16);
+    assert!(all.len() <= 36_000, "16 tries with errCap=10000 exceeded ROOM: {} bytes", all.len());
+
+    let (v2, all2) = h.go(order(json!({ "id": "t2", "files": t, "tries": vec![t.clone(); 50], "atOnce": 8, "errCap": 2400, "want": "", "judge": true })));
+    assert_eq!(v2.len(), 50);
+    assert!(all2.len() <= 36_000, "50 tries with default errCap=2400 exceeded ROOM: {} bytes", all2.len());
+}
+
+#[test]
+fn a_leader_that_exits_early_still_kills_its_group_and_reports_usage() {
+    let h = Home::new("early");
+    let mark = h.0.join("stray");
+    let (v, _) = h.go(order(json!({
+        "files": [{ "path": "main.sh", "text": format!("(sleep 2; echo x > '{}') & echo done; exit 0", mark.display()) }]
+    })));
+    assert_eq!((&v[0]["exit"], text(&v[0]["out"]).as_str()), (&json!(0), "done\n"));
+    assert!(v[0]["peakKb"].as_u64() > Some(100));
+    std::thread::sleep(Duration::from_millis(2300));
+    assert!(!mark.exists(), "a child in the group survived after the leader exited");
+    assert_eq!(h.left(), 0);
+}

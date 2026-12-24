@@ -45,14 +45,29 @@ struct Line {
 }
 
 impl Line {
-    /// Sends one frame; after the first failure the line counts as gone and nothing is sent any more.
-    fn say(&self, kind: u8, job: u32, body: &[u8]) {
-        let mut g = self.out.lock().unwrap_or_else(|e| e.into_inner());
+    /// Sends one frame; after the first failure the line counts as gone, the socket is shut so listen() ends at once.
+    fn write_locked(g: &mut Option<TcpStream>, kind: u8, job: u32, body: &[u8]) {
         if let Some(s) = g.as_mut() {
             if frame::write(s, kind, job, body).is_err() {
+                let _ = s.shutdown(std::net::Shutdown::Both);
                 *g = None;
             }
         }
+    }
+    fn say(&self, kind: u8, job: u32, body: &[u8]) {
+        let mut g = self.out.lock().unwrap_or_else(|e| e.into_inner());
+        Self::write_locked(&mut g, kind, job, body);
+    }
+    fn say_open(&self, kind: u8, job: u32, body: &[u8], cut: &AtomicBool) {
+        let mut g = self.out.lock().unwrap_or_else(|e| e.into_inner());
+        if !cut.load(Ordering::SeqCst) {
+            Self::write_locked(&mut g, kind, job, body);
+        }
+    }
+    fn exit(&self, job: u32, body: &[u8], cut: &AtomicBool) {
+        let mut g = self.out.lock().unwrap_or_else(|e| e.into_inner());
+        cut.store(true, Ordering::SeqCst);
+        Self::write_locked(&mut g, frame::EXIT, job, body);
     }
     fn jobs(&self) -> std::sync::MutexGuard<'_, HashMap<u32, Arc<Job>>> {
         self.jobs.lock().unwrap_or_else(|e| e.into_inner())
@@ -139,8 +154,8 @@ fn carry(line: Arc<Line>, id: u32, kind: u8, mut from: impl Read + Send + 'stati
             match from.read(&mut b) {
                 Ok(0) => break,
                 Ok(n) => {
-                    if !cut.load(Ordering::SeqCst) {
-                        line.say(kind, id, &b[..n]);
+                    if !cut.load(Ordering::Relaxed) {
+                        line.say_open(kind, id, &b[..n], &cut);
                     }
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
@@ -267,8 +282,7 @@ fn start(line: &Arc<Line>, id: u32, o: Order) {
                 break;
             }
         }
-        cut.store(true, Ordering::SeqCst);
-        line.say(frame::EXIT, id, &End { code, why: job.why.load(Ordering::SeqCst), wall_ms, cpu_ms, peak_kb }.write());
+        line.exit(id, &End { code, why: job.why.load(Ordering::SeqCst), wall_ms, cpu_ms, peak_kb }.write(), &cut);
         line.jobs().remove(&id);
         line.left.notify_all();
         drop(kid);
@@ -349,5 +363,34 @@ fn listen(line: &Arc<Line>, mut s: TcpStream) {
             frame::QUIT => return,
             _ => {} // a newer Core may say more than this wire knows
         }
+    }
+}
+
+#[cfg(test)]
+mod wire_tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    #[test]
+    fn a_broken_write_half_closes_the_read_half_at_once() {
+        let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = l.local_addr().unwrap().port();
+        let s = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
+        let (_core, _) = l.accept().unwrap();
+        let w = s.try_clone().unwrap();
+        w.shutdown(std::net::Shutdown::Write).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let line = Arc::new(Line { out: Mutex::new(Some(w)), jobs: Mutex::new(HashMap::new()), left: Condvar::new() });
+        let l2 = line.clone();
+        let t = thread::spawn(move || listen(&l2, s));
+        thread::sleep(Duration::from_millis(50));
+        let t0 = Instant::now();
+        line.say(frame::PONG, 0, b"broken");
+        let (tx, rx) = channel();
+        thread::spawn(move || {
+            let _ = t.join();
+            let _ = tx.send(());
+        });
+        assert!(rx.recv_timeout(Duration::from_secs(1)).is_ok(), "listen() stayed blocked after write failed ({:?})", t0.elapsed());
     }
 }

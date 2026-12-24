@@ -233,7 +233,7 @@ fn a_held_job_stands_still_and_goes_on_where_it_was() {
 
 #[test]
 fn a_held_job_goes_on_when_core_is_gone() {
-    let (c, f) = held("gone");
+    let (c, f) = held("left");
     c.w.shutdown(std::net::Shutdown::Both).unwrap();
     std::thread::sleep(Duration::from_millis(400));
     assert!(grows(&f), "a Core that died must not leave it frozen for ever");
@@ -257,4 +257,39 @@ fn a_held_job_can_be_stopped_and_its_limit_waits_with_it() {
     let (_, _, e, took) = c.end(1);
     assert_eq!(e.why, 1);
     assert!(took < Duration::from_millis(1200), "it ends at once, not by force after the grace: {took:?}");
+}
+
+#[test]
+fn no_output_arrives_after_exit() {
+    let mut c = Core::new();
+    let jobs = 6u32;
+    for id in 1..=jobs {
+        c.go(id, "timeout 0.3 yes 0123456789abcdef & timeout 0.3 yes 0123456789abcdef >&2 & exit 0", false, 0);
+    }
+    let mut ended = std::collections::HashSet::new();
+    let mut late = Vec::new();
+    while ended.len() < jobs as usize {
+        let f = c.next();
+        match f.kind {
+            frame::EXIT => {
+                ended.insert(f.job);
+            }
+            frame::OUT | frame::ERR if ended.contains(&f.job) => {
+                late.push((f.job, f.kind, f.body.len()));
+            }
+            _ => {}
+        }
+    }
+    frame::write(&mut c.w, frame::PING, 0, b"after").unwrap();
+    loop {
+        let f = c.next();
+        match f.kind {
+            frame::PONG => break,
+            frame::OUT | frame::ERR if ended.contains(&f.job) => {
+                late.push((f.job, f.kind, f.body.len()));
+            }
+            _ => {}
+        }
+    }
+    assert!(late.is_empty(), "frames arrived after EXIT: {late:?}");
 }

@@ -109,4 +109,22 @@ public class TermuxReleaseTest {
         assertTrue("it is on screen and nothing changed: Core coming back after Install must not open it twice", !TermuxRelease.reopenOnReturn(true, true, true, true, 60_000));
         assertTrue("nothing waits", !TermuxRelease.reopenOnReturn(false, false, true, false, 60_000));
     }
+    @Test public void termuxItselfIsNeverOfferedForRemoval() {
+        String says = "INSTALL_FAILED_SHARED_USER_INCOMPATIBLE: Package com.termux.api has no signatures that match those in shared user com.termux; ignoring!";
+        String words = TermuxRelease.sharedUserWords("Termux:API", says, java.util.Arrays.asList("com.termux"));
+        assertTrue("expected refusal words", words != null);
+        assertTrue("must not tell owner to remove Termux: " + words, !words.contains("Remove it") && !words.contains("button below"));
+        assertTrue("must explain Termux holds models: " + words, words.toLowerCase(java.util.Locale.ROOT).contains("models"));
+        assertTrue("must explain add-on must come from same place: " + words, words.toLowerCase(java.util.Locale.ROOT).contains("same place"));
+
+        String mixed = TermuxRelease.sharedUserWords("Termux:API", says, java.util.Arrays.asList("com.termux", "com.termux.boot"));
+        assertTrue("mixed refusal still protects Termux: " + mixed, mixed != null && mixed.toLowerCase(java.util.Locale.ROOT).contains("models"));
+        assertTrue("mixed refusal still names removable add-on: " + mixed, mixed.contains("Termux:Boot") && mixed.contains("button below"));
+
+        assertTrue("com.termux must never be removable", !TermuxRelease.removable("com.termux"));
+        assertTrue("add-ons remain removable", TermuxRelease.removable("com.termux.api") && TermuxRelease.removable("com.termux.boot"));
+        assertTrue("non-Termux apps are never removable", !TermuxRelease.removable("com.android.settings") && !TermuxRelease.removable(null));
+        assertEquals(java.util.Arrays.asList("com.termux.boot", "com.termux.x11"),
+            TermuxRelease.removableLeftovers(java.util.Arrays.asList("com.termux", "com.termux.boot", "com.termux.x11")));
+    }
 }

@@ -105,6 +105,19 @@ public final class TermuxRelease {
         return null;
     }
 
+    /** only Termux add-ons may be offered for removal; com.termux itself holds the owner's models and home directory */
+    public static boolean removable(String pkg) {
+        return pkg != null && !APP.equals(pkg) && nameOf(pkg) != null;
+    }
+
+    /** filter installed Termux packages down to add-ons that may safely be offered for removal (never com.termux) */
+    public static java.util.List<String> removableLeftovers(java.util.List<String> installedOthers) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (installedOthers == null) return out;
+        for (String p : installedOthers) if (removable(p)) out.add(p);
+        return out;
+    }
+
     /**
      * Android's answer when it refused a file because something from another source holds the Termux shared user
      * (INSTALL_FAILED_SHARED_USER_INCOMPATIBLE, or the same app already there with another signature), in plain words;
@@ -113,11 +126,25 @@ public final class TermuxRelease {
     public static String sharedUserWords(String what, String androidSays, java.util.List<String> leftovers) {
         String m = androidSays == null ? "" : androidSays.toUpperCase(Locale.ROOT);
         if (!m.contains("SHARED_USER_INCOMPATIBLE") && !m.contains("SHARED USER") && !m.contains("UPDATE_INCOMPATIBLE")) return null;
+        boolean hasTermux = false;
+        java.util.List<String> addons = new java.util.ArrayList<>();
+        if (leftovers != null) {
+            for (String p : leftovers) {
+                if (APP.equals(p)) hasTermux = true;
+                else if (p != null) addons.add(p);
+            }
+        }
         StringBuilder names = new StringBuilder();
-        int n = leftovers == null ? 0 : leftovers.size();
+        int n = addons.size();
         for (int i = 0; i < n; i++) {
-            String name = nameOf(leftovers.get(i));
-            names.append(i == 0 ? "" : i == n - 1 ? " and " : ", ").append(name == null ? leftovers.get(i) : name);
+            String name = nameOf(addons.get(i));
+            names.append(i == 0 ? "" : i == n - 1 ? " and " : ", ").append(name == null ? addons.get(i) : name);
+        }
+        if (hasTermux) {
+            String base = "Android did not install " + what + ": Termux on this phone comes from another source (for example F-Droid or the Play Store). "
+                + "Termux holds your models and data, so Core will not offer to remove it. Install " + what + " from the same place as your Termux";
+            if (n == 0) return base + ", then tap Set up Termux again.";
+            return base + ". Conflicting add-on" + (n == 1 ? "" : "s") + " (" + names + ") may still be removed with the button below, then tap Set up Termux again.";
         }
         if (n == 0) return "Android did not install " + what + ": an older Termux part from another source (F-Droid or the Play Store) is "
             + "still on this phone, perhaps in Secure Folder or another user. Remove it there, then tap Set up Termux again.";
@@ -152,11 +179,9 @@ public final class TermuxRelease {
      * was open (Android then closes its screen and the install waits with nothing shown). Not within 2 s of opening it.
      */
     public static boolean reopenOnReturn(boolean waiting, boolean shown, boolean allowedNow, boolean allowedWhenShown, long sinceShownMs) {
-        if (!waiting) return false;
-        if (!shown) return true;
-        return allowedNow && !allowedWhenShown && sinceShownMs > 2000;
+        return meridian.update.release.ConfirmGate.reopenOnReturn(waiting, shown, allowedNow, allowedWhenShown, sinceShownMs);
     }
 
     /** the page offers "Open Android's installer" when its screen has waited this long without an answer */
-    public static final long OFFER_OPEN_MS = 15000;
+    public static final long OFFER_OPEN_MS = meridian.update.release.ConfirmGate.OFFER_OPEN_MS;
 }

@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -175,9 +175,32 @@ macro_rules! limit {
     }};
 }
 
-fn kill(group: i32, sig: i32) {
+fn kill(group: i32, sig: i32) -> i32 {
     // SAFETY: kill(2) touches no memory; the group is one this process made with process_group(0)
-    unsafe { libc::kill(-group, sig) };
+    unsafe { libc::kill(-group, sig) }
+}
+
+/// Waits for `pid` to exit without reaping it so the zombie keeps `pid` pinned until its group is killed.
+fn wait_exit_nowait(pid: i32) {
+    // SAFETY: siginfo_t is plain data; zeroed memory is valid and lives through waitid(2)
+    let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
+    loop {
+        let r = unsafe { libc::waitid(libc::P_PID, pid as libc::id_t, &mut info, libc::WEXITED | libc::WNOWAIT) };
+        if r == 0 || std::io::Error::last_os_error().raw_os_error() != Some(libc::EINTR) {
+            return;
+        }
+    }
+}
+
+/// Kills `pid`'s process group while the zombie leader still pins `pid`, then reaps it for exit status and rusage.
+fn reap_group(pid: i32, alive: &Mutex<bool>) -> ((i32, u32, u32), i32) {
+    wait_exit_nowait(pid);
+    let mut g = alive.lock().unwrap_or_else(|e| e.into_inner());
+    let killed = kill(pid, libc::SIGKILL);
+    *g = false;
+    let r = crate::reap(pid);
+    drop(g);
+    (r, killed)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -248,12 +271,20 @@ fn follow((mut kid, t0): (Child, Instant), secs: u64, o: &Order, over: &dyn Fn()
         });
     }
     drop(tx);
+    let alive = Arc::new(Mutex::new(true));
     let (done_tx, done) = channel();
+    let alive_w = alive.clone();
     thread::spawn(move || {
-        let r = crate::reap(pid);
+        let (r, _) = reap_group(pid, &alive_w);
         let _ = done_tx.send((r, Instant::now()));
         drop(kid);
     });
+    let signal_alive = |sig: i32| {
+        let g = alive.lock().unwrap_or_else(|e| e.into_inner());
+        if *g {
+            kill(pid, sig);
+        }
+    };
     let (mut out, mut err) = (Kept::new(o.out_cap, 0), Kept::new(o.err_cap / 3, o.err_cap * 2 / 3));
     let (mut late, mut stopped, mut asked): (bool, bool, Option<Instant>) = (false, false, None);
     let end = t0 + Duration::from_secs(secs);
@@ -266,11 +297,11 @@ fn follow((mut kid, t0): (Child, Instant), secs: u64, o: &Order, over: &dyn Fn()
         if asked.is_none() && (now >= end || out.n + err.n > FLOOD || over()) {
             late = now >= end;
             stopped = !late && over();
-            kill(pid, libc::SIGTERM);
+            signal_alive(libc::SIGTERM);
             asked = Some(now);
         }
         if asked.is_some_and(|t| now >= t + GRACE) || stopped && asked.is_some_and(|t| now >= t + Duration::from_millis(300)) {
-            kill(pid, libc::SIGKILL);
+            signal_alive(libc::SIGKILL);
         }
         let step = Duration::from_millis(if now - t0 < Duration::from_millis(200) { 2 } else { 10 });
         if open {
@@ -284,7 +315,6 @@ fn follow((mut kid, t0): (Child, Instant), secs: u64, o: &Order, over: &dyn Fn()
             break r;
         }
     };
-    kill(pid, libc::SIGKILL); // what it left running in its group goes with it
     let until = Instant::now() + Duration::from_millis(300);
     while let Ok((w, b)) = rx.recv_timeout(until.saturating_duration_since(Instant::now())) {
         if w == 0 {
@@ -309,11 +339,68 @@ fn follow((mut kid, t0): (Child, Instant), secs: u64, o: &Order, over: &dyn Fn()
     })
 }
 
+/// Creates a brand-new empty run folder via atomic mkdir(2); never reuses an old folder or follows a symlink.
+fn fresh_dir(base: &Path, id: &str, n: usize) -> Result<Folder, String> {
+    let pid = std::process::id();
+    for seq in 0u32..1000 {
+        let name = if seq == 0 { format!("run-{id}-{n}") } else { format!("run-{id}-{n}-{pid}-{seq}") };
+        let path = base.join(name);
+        match fs::create_dir(&path) {
+            Ok(()) => return Ok(Folder(path)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Err("could not create a fresh run folder".into())
+}
+
+/// Keeps both stderr and stdout of a failed build within `cap` bytes.
+fn merge_build(err: &mut Vec<u8>, out: &[u8], cap: usize) {
+    if out.is_empty() {
+        err.truncate(cap);
+        return;
+    }
+    if err.is_empty() {
+        err.extend_from_slice(&out[..out.len().min(cap)]);
+        return;
+    }
+    let sep: &[u8] = if err.ends_with(b"\n") { b"" } else { b"\n" };
+    if err.len() + sep.len() + out.len() <= cap {
+        err.extend_from_slice(sep);
+        err.extend_from_slice(out);
+        return;
+    }
+    let avail = cap.saturating_sub(sep.len());
+    let half = avail / 2;
+    let err_keep = if out.len() <= avail - half { avail - out.len() } else { err.len().min(half) };
+    let out_keep = avail.saturating_sub(err_keep);
+    if err.len() > err_keep {
+        let mark = b"\n[...]\n";
+        if err_keep > mark.len() + 8 {
+            let head = (err_keep - mark.len()) / 3;
+            let tail = err_keep - mark.len() - head;
+            let mut shrunk = Vec::with_capacity(err_keep);
+            shrunk.extend_from_slice(&err[..head]);
+            shrunk.extend_from_slice(mark);
+            shrunk.extend_from_slice(&err[err.len() - tail..]);
+            *err = shrunk;
+        } else {
+            err.truncate(err_keep);
+        }
+    }
+    err.extend_from_slice(sep);
+    err.extend_from_slice(&out[..out.len().min(out_keep)]);
+}
+
 /// One try from its files to its answer; None when another try passed meanwhile, or the job was stopped.
-fn attempt(base: &Path, o: &Order, n: usize, room: usize, over: &dyn Fn() -> bool) -> Option<Value> {
-    let f = Folder(base.join(format!("run-{}-{n}", o.id)));
+fn attempt(base: &Path, o: &Order, n: usize, raw_room: Option<usize>, over: &dyn Fn() -> bool) -> Option<Value> {
+    let f = match fresh_dir(base, &o.id, n) {
+        Ok(f) => f,
+        Err(e) => return Some(json!({ "n": n, "error": e })),
+    };
     let write = || -> Result<(), String> {
-        fs::create_dir_all(f.0.join("tmp")).map_err(|e| e.to_string())?;
+        fs::create_dir(f.0.join("tmp")).map_err(|e| e.to_string())?;
+        fs::create_dir(f.0.join("src")).map_err(|e| e.to_string())?;
         let changed: &[(String, String)] = o.tries.get(n).map_or(&[], Vec::as_slice);
         let all = o.files.iter().filter(|(p, _)| !changed.iter().any(|(q, _)| q == p)).chain(changed);
         for (p, t) in all {
@@ -338,18 +425,37 @@ fn attempt(base: &Path, o: &Order, n: usize, room: usize, over: &dyn Fn() -> boo
     if r.stopped {
         return None;
     }
+    let max_err = o.err_cap + 40;
     if which == "build" {
-        r.err.extend_from_slice(&r.out); // a compiler that speaks on its output is heard too
+        let cap = raw_room.map_or(max_err, |raw| max_err.min(raw));
+        merge_build(&mut r.err, &r.out, cap); // a compiler that speaks on its output is heard too
         r.out.clear();
     }
     let whole = r.out_bytes == r.out.len() || which == "build";
     let pass = which == "run" && !r.late && r.exit == 0 && whole && o.want.as_ref().is_none_or(|w| w.as_bytes() == r.out);
     let mut cut = !whole;
-    if r.out.len() > room {
-        r.out.truncate(room);
-        cut = true;
+    if let Some(raw) = raw_room {
+        if which == "run" {
+            if r.out.len() + r.err.len() > raw {
+                let half = raw / 2;
+                let err_keep = if r.out.len() <= raw - half { (raw - r.out.len()).min(max_err) } else { r.err.len().min(half).min(max_err) };
+                let out_keep = raw.saturating_sub(err_keep).min(o.out_cap);
+                if r.out.len() > out_keep {
+                    r.out.truncate(out_keep);
+                    cut = true;
+                }
+                r.err.truncate(err_keep);
+            } else {
+                r.err.truncate(max_err);
+            }
+        }
+    } else {
+        if r.out.len() > o.out_cap {
+            r.out.truncate(o.out_cap);
+            cut = true;
+        }
+        r.err.truncate(max_err);
     }
-    r.err.truncate(o.err_cap + 40);
     Some(json!({ "n": n, "phase": which, "exit": r.exit, "timedOut": r.late, "ms": r.ms, "cpuMs": r.cpu_ms, "peakKb": r.peak_kb,
         "outBytes": r.out_bytes, "errBytes": r.err_bytes, "cut": cut, "pass": pass, "out": b64::encode(&r.out), "err": b64::encode(&r.err) }))
 }
@@ -398,7 +504,14 @@ pub fn main() -> i32 {
     }
     sweep(&base);
     let count = o.tries.len().max(1);
-    let room = if count == 1 { o.out_cap } else { (ROOM / count * 3 / 4).saturating_sub(300 + o.err_cap).max(600).min(o.out_cap) };
+    let room = if count == 1 {
+        None
+    } else {
+        let done_len = 14 + o.key.len();
+        let overhead = 250 + o.key.len();
+        let b64_budget = ROOM.saturating_sub(done_len) / count;
+        Some(b64_budget.saturating_sub(overhead).saturating_sub(8) * 3 / 4)
+    };
     let (next, winner) = (AtomicUsize::new(0), AtomicI32::new(-1));
     let said = Mutex::new(std::io::stdout());
     thread::scope(|s| {
@@ -427,6 +540,22 @@ pub fn main() -> i32 {
 
 #[cfg(test)]
 mod room {
+    #[test]
+    fn group_kill_runs_while_leader_pid_is_still_pinned() {
+        use std::os::unix::process::CommandExt;
+        let kid = std::process::Command::new("true").process_group(0).spawn().unwrap();
+        let pid = kid.id() as i32;
+        let alive = std::sync::Mutex::new(true);
+        let ((code, _cpu_ms, peak_kb), killed) = super::reap_group(pid, &alive);
+        let after = unsafe { libc::kill(-pid, 0) };
+        drop(kid);
+        assert_eq!(killed, 0, "kill(-pid, SIGKILL) should run while zombie still pins pid");
+        assert_eq!(code, 0);
+        assert!(peak_kb > 0, "rusage must still be returned by wait4 after waitid(WNOWAIT)");
+        assert_eq!(after, -1, "leader must be reaped after reap_group");
+        assert!(!*alive.lock().unwrap());
+    }
+
     #[test]
     fn the_limit_starts_above_what_already_runs() {
         let before = super::running();
