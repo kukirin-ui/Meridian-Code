@@ -11,11 +11,14 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.RemoteException;
 import android.os.SystemClock;
+import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import org.json.JSONObject;
 
+import java.lang.ref.WeakReference;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -25,9 +28,11 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import meridian.bus.link.Answered;
 import meridian.bus.link.BoundedCalls;
+import meridian.bus.link.CoreWait;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -45,7 +50,54 @@ public final class Data {
     private final Context ctx;
     private final Set<String> watched = new HashSet<String>();
 
-    Data(WebView w) { web = w; ctx = w.getContext().getApplicationContext(); }
+    Data(WebView w) {
+        web = w; ctx = w.getContext().getApplicationContext();
+        synchronized (PAGES) { PAGES.add(new WeakReference<Data>(this)); }
+        if (!WAIT.awake()) wake(ctx);   /* before the page asks its first question */
+    }
+
+    /* a page never stands still for a Core that is still starting (CoreWait): it is woken here, and the pages are told */
+    private static final CoreWait WAIT = new CoreWait();
+    private static final java.util.ArrayList<WeakReference<Data>> PAGES = new java.util.ArrayList<WeakReference<Data>>();
+    private static final AtomicBoolean WAKING = new AtomicBoolean();
+    private static volatile long restWaking;
+
+    private static void answered() { if (WAIT.answered()) tell(); }
+
+    /** asks Core in the background until it answers (12 s at most, then a rest of 5 s) */
+    private static void wake(final Context ctx) {
+        if (SystemClock.uptimeMillis() < restWaking || !WAKING.compareAndSet(false, true)) return;
+        Thread t = new Thread(() -> {
+            try {
+                Bundle x = new Bundle(); x.putString("k", "ping");
+                for (int i = 0; i < 24; i++) {
+                    Bundle b = null;
+                    try (ContentProviderClient c = ctx.getContentResolver().acquireUnstableContentProviderClient(BASE)) { if (c != null) b = c.call("get", "meta", x); }
+                    catch (RemoteException | RuntimeException e) { Log.w("bus.link", "Core is not awake yet", e); }
+                    if (b != null) { answered(); return; }
+                    SystemClock.sleep(500);
+                }
+                restWaking = SystemClock.uptimeMillis() + 5000;
+            } finally { WAKING.set(false); }
+        }, "meridian-core-wake");
+        t.setDaemon(true); t.start();
+    }
+
+    /** Core is there now: every page reads again what it watches */
+    private static void tell() {
+        synchronized (PAGES) {
+            for (java.util.Iterator<WeakReference<Data>> i = PAGES.iterator(); i.hasNext(); ) {
+                final Data d = i.next().get(); if (d == null) { i.remove(); continue; }
+                final java.util.ArrayList<String> ns; synchronized (d.watched) { ns = new java.util.ArrayList<String>(d.watched); }
+                d.web.post(() -> {
+                    try {
+                        for (String n : ns) d.web.evaluateJavascript("window.__meridianData&&window.__meridianData(" + Port.quote(n) + ")", null);
+                        d.web.evaluateJavascript("window.meridianSignal&&window.meridianSignal()", null);
+                    } catch (RuntimeException e) { Log.w("bus.link", "a closed page was not told that Core is there", e); }
+                });
+            }
+        }
+    }
 
     /** One worker thread for Core calls, a deadline per call, and a rest after a call that missed it. */
     private static final class Lane {
@@ -63,6 +115,9 @@ public final class Data {
         /** Core's answer, or null when Core is not there, failed, or did not answer within the deadline */
         Bundle ask(final Context ctx, final String method, final String ns, final Bundle x) {
             if (SystemClock.uptimeMillis() < restUntil) return null;
+            final long may = WAIT.may(deadlineMs);
+            if (may == 0) { wake(ctx); return null; }
+            final long from = SystemClock.uptimeMillis();
             Future<Bundle> f;
             try {
                 f = worker.submit(new Callable<Bundle>() {
@@ -73,8 +128,14 @@ public final class Data {
                     }
                 });
             } catch (Throwable e) { return null; }
-            try { return f.get(deadlineMs, TimeUnit.MILLISECONDS); }
-            catch (TimeoutException e) { f.cancel(false); restUntil = SystemClock.uptimeMillis() + restMs; return null; }
+            try { Bundle b = f.get(may, TimeUnit.MILLISECONDS); if (b != null) answered(); return b; }
+            catch (TimeoutException e) {
+                f.cancel(false);
+                boolean awake = WAIT.awake();
+                if (awake) restUntil = SystemClock.uptimeMillis() + restMs;   /* a Core that only starts needs no rest from us */
+                if (!awake || this == DATA) { WAIT.missed(SystemClock.uptimeMillis() - from); wake(ctx); }   /* a slow library or voice says nothing about Core itself */
+                return null;
+            }
             catch (Throwable e) { return null; }
         }
     }
@@ -82,6 +143,9 @@ public final class Data {
     private static final Lane DATA = new Lane("meridian-core-data", 300, 5000);
     /* Core's own work behind a call (the library, Mind, Translator, Auralis): a longer deadline, a lane of its own */
     private static final Lane WORK = new Lane("meridian-core-work", 3000, 10000);
+    /* what a page asks by itself every few seconds: never worth a stop; a late answer is the last one again */
+    private static final Lane GLANCE = new Lane("meridian-core-glance", 200, 5000);
+    private static volatile String auralisState = "";
 
     /** the page asks this before every reading, dozens of times for one drawing: any answer just now is the answer */
     private static final Answered CORE = new Answered();
@@ -235,6 +299,12 @@ public final class Data {
 
     @JavascriptInterface public String auralis(String op, String json) {
         if (op == null || !op.matches("[a-z]{1,16}")) return "{\"ok\":false,\"why\":\"unknown Auralis method\"}";
+        if ("state".equals(op)) {
+            Bundle x = new Bundle(); x.putString("v", json == null ? "{}" : json);
+            Bundle s = GLANCE.ask(ctx, "auralis.state", "auralis", x);
+            if (s != null) auralisState = s.getString("v") == null ? "" : s.getString("v");
+            return auralisState;
+        }
         Bundle b = call("auralis." + op, "auralis", null, json == null ? "{}" : json);
         return b == null || b.getString("v") == null ? "" : b.getString("v");
     }

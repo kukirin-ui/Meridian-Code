@@ -19,6 +19,9 @@ import java.util.List;
 import java.util.Map;
 import meridian.bus.link.FamilyPrefsRules;
 import meridian.kernel.json.Json;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicBoolean;
+import meridian.bus.link.BoundedCalls;
 
 /**
  * The family's shared settings, written in Java from the old Chat shell's smali (FamilyPrefs, FamilyPrefs$Link, e, b(2)).
@@ -51,6 +54,8 @@ public final class FamilyPrefs extends ContentProvider {
     /** window.MeridianFamily */
     public static final class Link {
         final Activity activity; final WebView web; final BroadcastReceiver receiver;
+        private static final Object[] LATE = new Object[0];
+        private static final ExecutorService CORE = BoundedCalls.lane("family-prefs", 1, 1, 8);   /* one, so a reading sees the writing before it */
 
         public Link(Activity a, WebView w) {
             activity = a; web = w;
@@ -67,7 +72,15 @@ public final class FamilyPrefs extends ContentProvider {
         public void close() { try { activity.unregisterReceiver(receiver); } catch (Exception e) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
 
         @JavascriptInterface public String get() {
-            Object[] core = row(activity, Uri.parse(FamilyPrefsRules.CORE_PREFS));
+            /* the page stands still while it waits: a Core that is still starting gets 200 ms, then this app's own copy is
+               used and Core's follows when it is there (the page pulls again) */
+            final AtomicBoolean late = new AtomicBoolean();
+            Object[] core = BoundedCalls.call(CORE, () -> { Object[] r = row(activity, Uri.parse(FamilyPrefsRules.CORE_PREFS)); if (r != null && late.get()) pull(); return r; }, 200, LATE, null);
+            if (core == LATE) {
+                late.set(true);
+                SharedPreferences sp = activity.getSharedPreferences("familyprefs", 0);
+                core = new Object[] { sp.getString("json", "{}"), sp.getLong("ts", 0L) };
+            }
             List<Object[]> apps = new ArrayList<>();
             if (core == null) for (String p : FamilyPrefsRules.APPS) apps.add(row(activity, Uri.parse("content://" + p + ".familyprefs/prefs")));
             return FamilyPrefsRules.pick(core, apps);
@@ -82,8 +95,10 @@ public final class FamilyPrefs extends ContentProvider {
             if (FamilyPrefsRules.same(in, FamilyPrefsRules.filter(sp.getString("json", "{}")))) return;
             long now = System.currentTimeMillis(); String text = Json.json(in);
             sp.edit().putString("json", text).putLong("ts", now).apply();
-            try { ContentValues v = new ContentValues(); v.put("json", text); v.put("ts", now); activity.getContentResolver().update(Uri.parse(FamilyPrefsRules.CORE_PREFS), v, null, null); } catch (Exception e) { android.util.Log.w("bus.link", "the row was not saved", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
-            activity.sendBroadcast(new Intent(FamilyPrefsRules.CHANGED).putExtra("from", activity.getPackageName()), FamilyPrefsRules.PERMISSION);
+            BoundedCalls.start(CORE, () -> {
+                try { ContentValues v = new ContentValues(); v.put("json", text); v.put("ts", now); activity.getContentResolver().update(Uri.parse(FamilyPrefsRules.CORE_PREFS), v, null, null); } catch (Exception e) { android.util.Log.w("bus.link", "the row was not saved", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+                activity.sendBroadcast(new Intent(FamilyPrefsRules.CHANGED).putExtra("from", activity.getPackageName()), FamilyPrefsRules.PERMISSION);
+            });
         }
     }
 }

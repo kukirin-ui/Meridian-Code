@@ -260,10 +260,13 @@ MeridianPage.provide("theme.gl", function () { return window.MfxGL; });
     var sc = D.createElement('script'); sc.src = 'img/bg/' + NAME + '.js'; sc.onload = ready;
     (D.head || D.documentElement).appendChild(sc);
   }
+  /* what the phone itself shows: when a third of the frames of 1.5 s come late, the background takes less (first 30 frames a
+     second, then also fewer pixels) until the app is opened again; the glass panels over it are drawn again with its every frame */
+  var easy = 0, seen = 0, late = 0;
   /* the phone's full pixels, up to FHD: the picture stays sharp */
   var rs = null, b1 = null, b2 = null, b3 = null, b4 = null, cw = 0, ch = 0;
   function size() {
-    var w = Math.max(1, innerWidth), h = stableH(), dpr = Math.min(W.devicePixelRatio || 1, 1080 / Math.max(1, Math.min(w, h)));
+    var w = Math.max(1, innerWidth), h = stableH(), dpr = Math.min(W.devicePixelRatio || 1, 1080 / Math.max(1, Math.min(w, h))) * (easy > 1 ? .7 : 1);
     if (cv.parentNode === D.body) cv.style.height = h + 'px';
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     if (cv.width === cw && cv.height === ch) return; cw = cv.width; ch = cv.height;
@@ -383,10 +386,11 @@ MeridianPage.provide("theme.gl", function () { return window.MfxGL; });
   }
   function loop(now) {
     raf = 0; if (!run) return;
-    var fps = Math.min(FPS[prefsNow().l], (PH.conf && PH.conf.maxFps) || 60), dt = last ? Math.min(.1, (now - last) / 1000) : 0;
+    var fps = Math.min(FPS[prefsNow().l], (PH.conf && PH.conf.maxFps) || 60, easy ? 30 : 60), dt = last ? Math.min(.1, (now - last) / 1000) : 0;
     if (!last) loop.due = 0;   /* at most the level's frame rate (High 60, Mid 60, Low 30), and never more than the screen gives */
     if (loop.due && now < loop.due - 2) { raf = requestAnimationFrame(loop); return; }
     loop.due = loop.due && now - loop.due < 50 ? loop.due + 1000 / fps : now + 1000 / fps;
+    if (dt && introDone && easy < 2) { seen++; if (dt > 1.6 / fps) late++; if (seen >= fps * 1.5) { if (late * 3 > seen) { easy++; api.eased = easy; size(); } seen = late = 0; } }
     last = now; frame(dt || 1 / fps); raf = requestAnimationFrame(loop);
   }
   function schedule() {
@@ -396,7 +400,7 @@ MeridianPage.provide("theme.gl", function () { return window.MfxGL; });
     else if (!want && run) { run = false; if (raf) cancelAnimationFrame(raf); raf = 0; }
     if (!want && !D.hidden && api.shown && !scrolling()) { tx = ty = tz = 0; frame(0); }   /* a scroll keeps the frame on screen as it is */
   }
-  /* while you scroll, the background holds its last frame and the phone's GPU and main thread are the
+  /* while you scroll or press, the background holds its last frame and the phone's GPU and main thread are the
      page's alone; it moves again 600 ms after the last scroll. A full-screen shader every frame next to a long page
      being scrolled is what made Parallel stutter (each frame's WebGL copy ran on the page's own thread). The picture
      stays on screen: only its motion waits. */
@@ -416,7 +420,7 @@ MeridianPage.provide("theme.gl", function () { return window.MfxGL; });
     D.addEventListener('visibilitychange', schedule);
     ['scroll', 'wheel', 'touchmove'].forEach(function (ev) { D.addEventListener(ev, quiet, { passive: true, capture: true }); });
     W.addEventListener('storage', function (e) { if (e.key === 'm-prefs') { MM.at = 0; accDirty = true; schedule(); } });
-    D.addEventListener('pointerdown', function () { introDone = true; if (prefsNow().show) api.boost = Math.max(api.boost, NAME === 'gaming' ? 1 : .6); }, { passive: true });   /* a tap skips the entrance */
+    D.addEventListener('pointerdown', function () { introDone = true; if (!prefsNow().show) quiet();   /* the press and the page it opens come first */ if (prefsNow().show) api.boost = Math.max(api.boost, NAME === 'gaming' ? 1 : .6); }, { passive: true });   /* a tap skips the entrance */
     cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); run = false; api.active = false; D.documentElement.classList.remove('mfx-gl', 'mfx-photo'); var f = D.getElementById('mfx-field'); if (f) f.style.display = ''; });
     D.documentElement.classList.add('mfx-gl');
     if (NAME === 'gaming') { readLoad(); W.MeridianClock.every(2, readLoad, { name: "theme.gl-load" }); }

@@ -14,6 +14,11 @@ import java.util.Locale;
 
 import meridian.phone.net.NetMasterPolicy;
 import meridian.phone.net.VpnRoutePolicy;
+import android.os.SystemClock;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import meridian.bus.ports.Kept;
 
 /**
  * 3.0.00: the internet switch of this app (window.MeridianNet in each of the four apps).
@@ -31,8 +36,12 @@ public final class Net {
     private static volatile boolean master = true;
     private static volatile boolean hardOffline;
     private final Context ctx;
+    private final WebView web;
+    /* the page asks at every drawing. It gets the last answer at once; Core is read in the background, and the page is told when
+       it changed. The gates themselves (allowed, check) still ask Core and stay shut when it cannot answer */
+    private static final Kept<Integer> PAGE = new Kept<Integer>(1000, new ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>(1), r -> { Thread t = new Thread(r, "net-state"); t.setDaemon(true); return t; }), SystemClock::elapsedRealtime);
 
-    Net(WebView w) { ctx = w.getContext().getApplicationContext(); }
+    Net(WebView w) { web = w; ctx = w.getContext().getApplicationContext(); }
 
     public static boolean local(String url) {
         if (url == null) return false;
@@ -100,7 +109,12 @@ public final class Net {
 
     /** {app, master, hard, online}: effective network state across all three gates. */
     @JavascriptInterface public String state() {
-        boolean a = appOn(ctx), m = masterOn(ctx), hard = hardOffline;
+        Integer k = PAGE.now(() -> (masterOn(ctx) ? 1 : 0) | (hardOffline ? 2 : 0), n -> {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("seen", n).apply();
+            web.post(() -> { try { web.evaluateJavascript("window.meridianSignal&&window.meridianSignal()", null); } catch (RuntimeException e) { android.util.Log.w("phone.net-switch", "a closed page was not told of the network switch", e); } });
+        });
+        int seen = k != null ? k : ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("seen", 1);   /* the last one known, before the first reading */
+        boolean a = appOn(ctx), m = (seen & 1) != 0, hard = (seen & 2) != 0;
         try { return new JSONObject().put("app", a).put("master", m).put("hard", hard)
             .put("online", NetMasterPolicy.online(a, m, hard)).toString(); }
         catch (Throwable t) { return "{\"app\":" + a + ",\"master\":" + m + ",\"hard\":" + hard +

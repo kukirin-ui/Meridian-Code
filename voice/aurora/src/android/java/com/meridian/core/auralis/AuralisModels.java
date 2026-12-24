@@ -1,6 +1,10 @@
 package com.meridian.core.auralis;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.Context;
+import android.util.Log;
 
 import com.meridian.core.settings.SettingsApi;
 
@@ -101,6 +105,23 @@ public final class AuralisModels {
         return o;
     }
 
+    private static final int NOTE = 7452;
+    /** a download is never silent, whichever app is on the screen: what comes, how much of it, and how it ended */
+    private static void note(Context c, Pack p, String ended) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class); if (nm == null) return;
+        long all = p.bytes() / 1_000_000;
+        try {
+            nm.createNotificationChannel(new NotificationChannel("downloads", "Downloads", NotificationManager.IMPORTANCE_LOW));
+            Notification.Builder b = new Notification.Builder(c, "downloads").setOnlyAlertOnce(true).setContentTitle(ended == null ? "Downloading: " + p.title : "Meridian Core");
+            if (ended == null) b.setSmallIcon(android.R.drawable.stat_sys_download).setOngoing(true).setProgress(100, Math.round(progress * 100), false)
+                .setContentText(Math.round(progress * all) + " of " + all + " MB");
+            else b.setSmallIcon(android.R.drawable.stat_sys_download_done).setAutoCancel(true).setContentText(ended);
+            android.content.Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+            if (open != null) b.setContentIntent(android.app.PendingIntent.getActivity(c, NOTE, open, android.app.PendingIntent.FLAG_IMMUTABLE));
+            nm.notify(NOTE, b.build());
+        } catch (RuntimeException e) { Log.w("Auralis", "the download's notice was not shown", e); }
+    }
+
     static void publish(Context c) { Auralis.put(c, "models", state(c).toString()); }
 
     /** starts the download on its own thread; the answer is at once (follow it in auralis/models); null = started */
@@ -114,14 +135,14 @@ public final class AuralisModels {
             meridian.hardware.memoryguard.Governor.Rank.DOWNLOAD,
             meridian.hardware.memoryguard.Governor.Need.of(64, 0).net(true), true, 0L, why);
         if (lease == 0L) return "Governor held back download: " + why[0];
-        busy = p.id; progress = 0f; last = null; publish(c);
+        busy = p.id; progress = 0f; last = null; publish(c); note(c, p, null);
         try {
             new Thread(() -> {
                 try { com.meridian.core.mem.CoreGovernor.works(lease); fetch(c, p); last = p.title + ": ready"; }
                 catch (Throwable t) { last = p.title + ": not downloaded (" + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()) + ")"; }
                 finally {
                     com.meridian.core.mem.CoreGovernor.release(c, lease);
-                    busy = null; arrived(c);
+                    busy = null; note(c, p, last); arrived(c);
                 }
             }, "auralis-models").start();
         } catch (Throwable t) {
@@ -187,7 +208,7 @@ public final class AuralisModels {
         if (!left.isEmpty()) { List<String> n = new ArrayList<>(); for (F f : left) n.add(f.name); throw new Exception("the archive did not have " + String.join(", ", n)); }
     }
 
-    static void tick(Context c) { long now = System.currentTimeMillis(); if (now - lastTick > 700) { lastTick = now; publish(c); } }
+    static void tick(Context c) { long now = System.currentTimeMillis(); if (now - lastTick > 700) { lastTick = now; publish(c); Pack p = byId(busy); if (p != null) note(c, p, null); } }
 
     static void get(Context c, String url, Body body) throws Exception {
         String u = url;

@@ -50,4 +50,14 @@ public final class SecretsTest {
         assertEquals("cleared", s.saveApiKey(null)); assertFalse(s.hasProviderKeyFor("custom"));
         m.m.put("api_key_blob", "not a blob"); assertEquals("", s.apiKey());
     }
+
+    /** Chat asks at every drawing; the secure chip is asked once for each key, and again only when the key changed */
+    @Test public void aKeyIsOpenedOnceToKnowItIsThere() throws Exception {
+        MapSlots m = new MapSlots(); Secrets s = new Secrets(m, aes()); s.saveProviderKey("custom", "local"); int n = s.openings;
+        for (int i = 0; i < 50; i++) assertTrue(s.hasProviderKeyFor("custom"));
+        assertEquals(n, s.openings); assertTrue(n <= 1);
+        s.saveProviderKey("custom", "other"); assertTrue(s.hasProviderKeyFor("custom")); assertEquals("other", s.providerKey("custom"));
+        s.saveProviderKey("custom", ""); assertFalse(s.hasProviderKeyFor("custom"));
+        m.m.put("api_key_blob.groq", "not a blob"); assertFalse(s.hasProviderKeyFor("groq"));
+    }
 }

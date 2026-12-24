@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.1.2 (2026-12-24)
+
+- **No more black screen at the start.** Chat, Gaming, Parallel and NullCloud stood still until Core was awake, up to seconds after an update. The page now shows at once, Core wakes in the background, and the page fills in when it is there.
+- **Buttons answer at once.** Every drawing asked Core for the internet switch and waited without a limit, and Chat opened its saved key in the phone's secure chip each time. Both answers are now kept ready.
+- **The living background steps back.** It holds still for a moment when you press, and takes fewer frames by itself on a phone that cannot keep up.
+- **Downloads are never silent.** When Core fetches Aurora's voice or hearing, a notification shows what comes, how many MB of how many, and how it ended.
+
 ## 4.1.1 (2026-12-24)
 
 - **Core stays open when Online access ends.** In 4.1.0 Core closed as soon as Online access was shut, or when a job in Termux was stopped. Both now end quietly.

@@ -28,7 +28,7 @@
     var now = Date.now(); if (!force && now - packAt < PACK_LOOK) return false; packAt = now;
     var o = fromCore(); if (!o) return false;
     D = o; W.MERIDIAN_KNOWLEDGE_DATA = D; reindex();
-    if (W.MeridianKnowledge) { W.MeridianKnowledge.version = D.version; W.MeridianKnowledge.prefixApex = D.prefixApex; W.MeridianKnowledge.prefixSmall = prefixFor(APP); }
+    if (W.MeridianKnowledge) { W.MeridianKnowledge.version = D.version; W.MeridianKnowledge.prefixApex = D.prefixApex; small = null; }
     try { W.dispatchEvent(new CustomEvent("meridian-pack", { detail: { version: D.version, cards: D.cards.length } })); } catch (e) { }
     return true;
   }
@@ -115,6 +115,7 @@
   }
   function sizeFor(b, tiny) { var r = packAsk({ op: "size", b: Number(b) || 0, tiny: !!tiny }); return r && r.size ? r.size : ""; }
   function agent(opt) { opt = opt || {}; var r = packAsk({ op: "agent", app: opt.app || APP, size: opt.size || "full" }); return r && typeof r.text === "string" ? r.text : ""; }
+  var small = null;
   function prefixFor(app) { var r = packAsk({ op: "prefix", app: app || APP }); return r && typeof r.text === "string" ? r.text : ""; }
   function isTask(q) { var r = packAsk({ op: "task", q: q || "" }); return !!(r && r.task); }
   function compact(c, maxChars) { var r = packAsk({ op: "compact", card: c || {}, chars: maxChars || 0 }); return r && typeof r.text === "string" ? r.text : ""; }
@@ -448,7 +449,7 @@
   }
   window.MeridianKnowledge = { reindex: reindex, pack: function () { look(true); return { version: D.version, cards: D.cards.length, fromCore: packV !== null }; }, search: search, semanticSearch: semanticSearch, agent: agent, prefixFor: prefixFor, sizeFor: sizeFor, family: FAMILY, familyOf: famOf, compact: compact, card: card, isTask: isTask, stats: stats, label: label, route: route,
     commands: commands, browse: browse, close: close, isOpen: function () { return !!UI; }, helpers: HELPERS, app: APP,
-    setApp: function (a) { APP = a || ""; W.MeridianKnowledge.app = APP; W.MeridianKnowledge.prefixSmall = prefixFor(APP); }, version: D.version, prefixApex: D.prefixApex, prefixSmall: prefixFor(APP) };
+    setApp: function (a) { APP = a || ""; W.MeridianKnowledge.app = APP; small = null; }, version: D.version, prefixApex: D.prefixApex, get prefixSmall() { return small || (small = prefixFor(APP)); } };   /* asked of Core when somebody wants it: it was asked at the page's first line, before anything was on the screen */
   /* the Learn gate asks for one card by id (is a "new" learned card only a copy of one the model was given?) */
   MeridianPage.provide("knowledge.card", function () { return card; });
 })();

@@ -59,4 +59,11 @@ d0 = counter.draws; frames(800);
 ok(counter.draws - d0 > 5, "and moves again once 600 ms have passed", counter.draws - d0);
 fire("touchmove"); d0 = counter.draws; frames(300);
 ok(counter.draws - d0 === 0, "a finger moving the page holds it too", counter.draws - d0);
+frames(800); fire("pointerdown"); d0 = counter.draws; frames(300);
+ok(counter.draws - d0 === 0, "a press has the phone to itself: the background holds while the page answers it", counter.draws - d0);
+/* a phone that cannot keep up: every frame takes 40 ms */
+frames(800); ok(!api.eased, "a phone that keeps up gets every frame", api.eased);
+const slow = (ms) => { const end = now + ms; while (now < end) { now += 40; const due = timers.filter((t) => t.at <= now); timers = timers.filter((t) => t.at > now); due.forEach((t) => t.f()); const r = rafs; rafs = []; r.forEach((f) => f(now)); } };
+slow(5000); ok(api.eased >= 1, "one that does not is asked for less", api.eased);
+d0 = counter.draws; frames(1000); const eased = counter.draws - d0; ok(eased > 5 && eased < moving * 1.3, "about half the frames from then on", eased + " in 1 s, before " + moving + " in half a second");
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);

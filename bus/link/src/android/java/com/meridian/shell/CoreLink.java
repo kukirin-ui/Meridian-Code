@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.webkit.JavascriptInterface;
+import java.util.concurrent.ExecutorService;
+import meridian.bus.link.BoundedCalls;
 
 /** window.MeridianCoreLink, written in Java from the old Chat shell's smali (c, b(0, 1), d): is Core there, paired, running. */
 public final class CoreLink {
@@ -33,6 +35,14 @@ public final class CoreLink {
     @JavascriptInterface public String state(boolean ask) {
         if (!core()) return "missing";
         if (!ask) return "installed";
+        /* 200 ms, then the last one known: the page waits for this */
+        String s = BoundedCalls.call(CORE, () -> last = asked(), 200, "", "");
+        return s.isEmpty() ? last : s;
+    }
+    private static volatile String last = "running";   /* until Core said otherwise: a Core that only starts is no missing Core */
+    private static final ExecutorService CORE = BoundedCalls.lane("core-link", 1, 1, 2);
+
+    private String asked() {
         try (Cursor c = act.getContentResolver().query(STATE, null, null, null, null)) {
             if (c != null && c.moveToFirst()) {
                 if (c.getInt(1) == 1) return "running";

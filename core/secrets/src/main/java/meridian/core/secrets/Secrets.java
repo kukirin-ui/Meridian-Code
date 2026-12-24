@@ -58,6 +58,17 @@ public final class Secrets {
         try { String b = slots.get(slot); return b == null || b.isEmpty() ? "" : open(key, b); } catch (Exception e) { return ""; }
     }
 
+    /* the sealed text of a slot that did open. Chat asks "is there a key" at every drawing, and each opening is a trip to the
+       phone's secure chip: the answer holds as long as the sealed text is the same. The key itself is never kept here */
+    private final java.util.Map<String, String> opened = new java.util.concurrent.ConcurrentHashMap<>();
+    int openings;   /* for the test */
+    boolean has(String slot) {
+        String b = slots.get(slot); if (b == null || b.isEmpty()) return false;
+        if (b.equals(opened.get(slot))) return true;
+        openings++; if (get(slot).isEmpty()) return false;
+        opened.put(slot, b); return true;
+    }
+
     /** putBlob: an empty key removes the slot */
     public void put(String slot, String text) throws Exception {
         if (text == null) text = "";
@@ -66,11 +77,11 @@ public final class Secrets {
     }
 
     public String apiKey() { return get(KEY_API); }
-    public boolean hasApiKey() { return apiKey().length() > 0; }
+    public boolean hasApiKey() { return has(KEY_API); }
     public void putApiKey(String k) throws Exception { put(KEY_API, k); }
 
     public String hfToken() { return get(KEY_HF); }
-    public boolean hasHfToken() { return hfToken().length() > 0; }
+    public boolean hasHfToken() { return has(KEY_HF); }
     public void putHfToken(String k) throws Exception { put(KEY_HF, k == null ? "" : k.trim()); }
 
     /** getProviderKey: its slot; "custom" with an empty slot falls back to the first slot */
@@ -79,7 +90,7 @@ public final class Secrets {
         if ((k == null || k.isEmpty()) && "custom".equals(p)) k = get(KEY_API);
         return k == null ? "" : k;
     }
-    public boolean hasProviderKey(String p) { return !providerKey(p).isEmpty(); }
+    public boolean hasProviderKey(String p) { return has(slotFor(p)) || "custom".equals(p) && has(KEY_API); }
     public void putProviderKey(String p, String k) throws Exception { put(slotFor(p), k == null ? "" : k.trim()); }
 
     /* ---------------------------------------------------------------- the page's calls (Deck), their answers word for word */
