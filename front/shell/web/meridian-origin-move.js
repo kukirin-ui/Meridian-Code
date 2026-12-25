@@ -82,25 +82,6 @@
   }
   function serial(list, f) { return list.reduce(function (p, x, i) { return p.then(function () { return f(x, i); }); }, Promise.resolve()); }
 
-  /* Batch synchronous Java bridge crossings. Keep payloads below 48 KiB and at most 32 entries. */
-  function batched(send) {
-    var pending = [], size = 2;
-    function flush() {
-      if (!pending.length) return;
-      var json = JSON.stringify(pending);
-      pending = []; size = 2;
-      send(json);
-    }
-    function add(kind, store, key, value) {
-      var row = [kind, store, key, value], n = JSON.stringify(row).length + 1;
-      if (pending.length && (pending.length >= 32 || size + n > 48 * 1024)) flush();
-      pending.push(row); size += n;
-      if (pending.length >= 32 || size >= 48 * 1024) flush();
-    }
-    add.flush = flush;
-    return add;
-  }
-
   /* everything this origin holds, in a fixed order, each entry once through send(kind, store, key, value); -> how many */
   function collect(send) {
     var n = 0, ls = W.localStorage, keys = [], i;
@@ -186,11 +167,9 @@
     var mode = B.mode();
     if (mode === "export") {
       B.begin();
-      var put = batched(function (json) { B.putBatch(json); });
-      collect(put).then(function (n) { put.flush(); over(); B.end(n); }, say);
+      collect(function (k, s, key, v) { B.put(k, s, key, v); }).then(function (n) { over(); B.end(n); }, say);
     } else if (mode === "import") {
-      wipe().then(load).then(function () { B.checkBegin(); var check = batched(function (json) { B.checkBatch(json); });
-      return collect(check).then(function (n) { check.flush(); return n; }); }).then(function (n) { over(); B.verify(n); }, say);
+      wipe().then(load).then(function () { B.checkBegin(); return collect(function (k, s, key, v) { B.check(k, s, key, v); }); }).then(function (n) { over(); B.verify(n); }, say);
     } else say("unknown move step " + mode);
   } catch (e) { say(e); }
 })(window);

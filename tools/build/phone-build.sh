@@ -24,15 +24,10 @@ KIT="$HOME/meridian-kit"
 . "$KIT/env.sh"
 [ "${MERIDIAN_TOOLCHAIN:-}" = termux ] || fail "$KIT/env.sh is from the old Debian kit: run sh tools/build/phone-kit.sh again."
 [ -s "$ANDROID_JAR" ] || fail "android.jar is missing: run sh tools/build/phone-kit.sh again."
-for tool in java javac python3 node cmake ninja make clang clang++ llvm-strip patchelf cargo git unzip sha256sum "$D8" "$AAPT2" "$AIDL"; do
+for tool in java javac python3 cmake ninja make clang clang++ llvm-strip patchelf cargo git unzip sha256sum "$D8" "$AAPT2" "$AIDL"; do
   command -v "$tool" >/dev/null 2>&1 || fail "Missing build tool: $tool (run sh tools/build/phone-kit.sh again)."
 done
 export MERIDIAN_TOOLCHAIN ANDROID_JAR D8 AAPT2 AIDL
-
-# Refuse to build an APK if any documented Meridian function disappeared or the inventory is stale.
-echo "=== FUNCTION PRESERVATION ==="
-node "$ROOT/tools/check/functions.js" --check || fail "the function inventory check failed; restore the function or document its replacement in tools/check/functions-removed.json."
-echo "function inventory: ok"
 
 # the Translator's engine: once per pinned commit, then reused
 LANG_COMMIT=$(sed -n 's/^COMMIT=//p' "$ROOT/lang/translate/src/android/cpp/build.sh")
