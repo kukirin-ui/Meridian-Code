@@ -1,5 +1,7 @@
 package meridian.front.shell;
 
+import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -28,8 +30,9 @@ public final class MoveDir implements OriginMove.Staging {
     private static final int UTF16_FORMAT = -2;
     private final File dir, entries, stepFile, journal;
     private int count = -1;
+    private long nextOffset;
     private final List<Long> offsets = new ArrayList<Long>();
-    private RandomAccessFile writer;
+    private DataOutputStream writer;
 
     public MoveDir(File dir) {
         this.dir = dir;
@@ -50,10 +53,7 @@ public final class MoveDir implements OriginMove.Staging {
         }
     }
 
-    /**
-     * IMPORT is the commit boundary: make every staged record durable before the step can say IMPORT.
-     * DONE uses the same boundary in case cleanup after verification is interrupted.
-     */
+    /** IMPORT is the commit boundary: sync every staged record before the step can say IMPORT. */
     @Override public synchronized void step(OriginMove.Step s) {
         if (s == OriginMove.Step.IMPORT || s == OriginMove.Step.DONE) syncJournal();
         write(stepFile, s.name().getBytes(StandardCharsets.UTF_8));
@@ -64,24 +64,35 @@ public final class MoveDir implements OriginMove.Staging {
         File[] all = entries.listFiles();
         if (all != null) for (File f : all) if (!f.delete() && f.exists()) throw new UncheckedIOException(new IOException("cannot delete " + f));
         count = 0;
+        nextOffset = 0;
         offsets.clear();
     }
 
-    /** Append without a per-entry sync. EXPORT is not resumable: only the final IMPORT step commits this journal. */
+    /**
+     * Append to one buffered journal. The journal is not durable yet: EXPORT is deliberately not resumable, so a crash
+     * before step(IMPORT) makes the next start clear it and export the current old-origin data again.
+     */
     @Override public synchronized void add(OriginMove.Entry e) {
         try {
             if (!entries.isDirectory() && !entries.mkdirs() && !entries.isDirectory()) throw new IOException("cannot create " + entries);
             if (writer == null) {
-                writer = new RandomAccessFile(journal, "rw");
-                writer.seek(writer.length());
+                if (count < 0 && journal.isFile()) loadJournalIndex();
+                nextOffset = journal.isFile() ? journal.length() : 0;
+                writer = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(journal, true), 64 * 1024));
             }
-            if (count < 0) loadJournalIndex();
-            offsets.add(writer.getFilePointer());
-            writer.writeInt(UTF16_FORMAT);
-            for (String f : new String[] { e.kind, e.store, e.key, e.value }) {
-                writer.writeInt(f.length());
-                for (int i = 0; i < f.length(); i++) writer.writeChar(f.charAt(i));
+            if (count < 0) count = 0;
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (DataOutputStream record = new DataOutputStream(bytes)) {
+                record.writeInt(UTF16_FORMAT);
+                for (String f : new String[] { e.kind, e.store, e.key, e.value }) {
+                    record.writeInt(f.length());
+                    record.writeChars(f);
+                }
             }
+            byte[] data = bytes.toByteArray();
+            offsets.add(nextOffset);
+            writer.write(data);
+            nextOffset += data.length;
             count = offsets.size();
         } catch (IOException x) {
             throw new UncheckedIOException("cannot append origin-move journal in " + dir, x);
@@ -142,7 +153,7 @@ public final class MoveDir implements OriginMove.Staging {
         String[] f = new String[4];
         for (int k = 0; k < 4; k++) {
             int length = in.readInt();
-            if (length < 0 || length > (in.length() - in.getFilePointer()) / 2) throw new IOException("invalid field length " + length);
+            if (length < 0 || (long) length * 2 > in.length() - in.getFilePointer()) throw new IOException("invalid field length " + length);
             char[] chars = new char[length];
             for (int j = 0; j < length; j++) chars[j] = in.readChar();
             f[k] = new String(chars);
@@ -150,17 +161,28 @@ public final class MoveDir implements OriginMove.Staging {
         return new OriginMove.Entry(f[0], f[1], f[2], f[3]);
     }
 
-    /** Rebuilds the random-access index after a process restart, without loading the values into memory. */
+    /** Rebuilds the random-access index after a process restart, skipping values rather than materializing them. */
     private synchronized void loadJournalIndex() {
         offsets.clear();
         try (RandomAccessFile in = new RandomAccessFile(journal, "r")) {
             while (in.getFilePointer() < in.length()) {
                 offsets.add(in.getFilePointer());
-                readRecord(in);
+                skipRecord(in);
             }
             count = offsets.size();
+            nextOffset = in.length();
         } catch (IOException e) {
             throw new UncheckedIOException("cannot read origin-move journal in " + dir, e);
+        }
+    }
+
+    private static void skipRecord(RandomAccessFile in) throws IOException {
+        if (in.readInt() != UTF16_FORMAT) throw new IOException("unknown origin-move journal record");
+        for (int k = 0; k < 4; k++) {
+            int length = in.readInt();
+            long bytes = (long) length * 2;
+            if (length < 0 || bytes > in.length() - in.getFilePointer()) throw new IOException("invalid field length " + length);
+            in.seek(in.getFilePointer() + bytes);
         }
     }
 
