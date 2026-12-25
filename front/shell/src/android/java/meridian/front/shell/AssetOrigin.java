@@ -39,6 +39,7 @@ import java.util.Collections;
  */
 public final class AssetOrigin {
     private static final String TAG = "MeridianOrigin";
+    private static final String BOOT_TAG = "MeridianBootOrigin";
     private static final String BRIDGE = "MeridianOriginMove";
     private static final String OLD_BASE = "file:///android_asset/www/";
     private static final long STALL_MS = 30_000, TICK_MS = 5_000;
@@ -71,7 +72,15 @@ public final class AssetOrigin {
         w.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         if (move == null) move = new OriginMove(new MoveDir(new File(a.getApplicationContext().getFilesDir(), "origin-move")));
         if (running != null) { running.stop(); running = null; }
-        if (move.settled() == OriginMove.Step.DONE) { open(w); return; }
+        OriginMove.Step before = move.step();
+        OriginMove.Step settled = move.settled();
+        Log.i(BOOT_TAG, "origin_load package=" + a.getPackageName() + " step_before=" + before + " step_after=" + settled);
+        if (settled == OriginMove.Step.DONE) {
+            Log.i(BOOT_TAG, "origin_decision package=" + a.getPackageName() + " action=skip_migration reason=already_done");
+            open(w);
+            return;
+        }
+        Log.i(BOOT_TAG, "origin_decision package=" + a.getPackageName() + " action=run_migration step=" + settled);
         running = new Run(a, w, move);
         running.start();
     }
@@ -114,19 +123,23 @@ public final class AssetOrigin {
             w.addJavascriptInterface(new Bridge(this), BRIDGE);
             touch();
             ui.postDelayed(watch, TICK_MS);
+            Log.i(BOOT_TAG, "origin_run_start package=" + a.getPackageName() + " step=" + move.step());
             show(move.step());
         }
 
         void touch() { last = SystemClock.uptimeMillis(); }
 
         void show(OriginMove.Step s) {
-            w.loadUrl((s == OriginMove.Step.EXPORT ? OLD_BASE : AppAssets.BASE) + PAGE);
+            String url = (s == OriginMove.Step.EXPORT ? OLD_BASE : AppAssets.BASE) + PAGE;
+            Log.i(BOOT_TAG, "origin_page package=" + a.getPackageName() + " step=" + s + " url=" + url);
+            w.loadUrl(url);
         }
 
         void exported(boolean ok) {
             ui.post(() -> {
                 if (over) return;
-                if (!ok) { fallBack("the old storage did not arrive complete"); return; }
+                if (!ok) { Log.w(BOOT_TAG, "origin_export_end package=" + a.getPackageName() + " ok=false"); fallBack("the old storage did not arrive complete"); return; }
+                Log.i(BOOT_TAG, "origin_export_end package=" + a.getPackageName() + " ok=true staged=" + move.count());
                 touch();
                 show(OriginMove.Step.IMPORT);
             });
@@ -135,6 +148,7 @@ public final class AssetOrigin {
         void verified(OriginMove.Result r) {
             ui.post(() -> {
                 if (over) return;
+                Log.i(BOOT_TAG, "origin_verify package=" + a.getPackageName() + " result=" + r);
                 if (!r.ok) { fallBack("the copy did not verify, " + r); return; }
                 stop();
                 Log.i(TAG, "storage moved to " + AppAssets.ORIGIN + ", " + r);
@@ -161,6 +175,7 @@ public final class AssetOrigin {
         /** The move ends here. Already DONE (saved before something after it failed): the app opens on the asset origin,
          *  never on file://, whose storage is no longer the one the app uses. Else the move is abandoned. */
         void fallBack(String why) {
+            Log.w(BOOT_TAG, "origin_fallback package=" + a.getPackageName() + " reason=" + why + " step=" + move.step());
             stop();
             if (move.abandon() == OriginMove.Step.DONE) {
                 Log.w(TAG, "the move was already done (" + why + "); opening " + AppAssets.ORIGIN);
@@ -175,6 +190,8 @@ public final class AssetOrigin {
     /** window.MeridianOriginMove, only on the move page (meridian-origin-move.js). A failure in any call ends the move. */
     public static final class Bridge {
         private final Run run;
+        private int puts, checks;
+        private long putTotalMs, putMaxMs, checkTotalMs, checkMaxMs;
 
         Bridge(Run run) { this.run = run; }
 
@@ -186,12 +203,28 @@ public final class AssetOrigin {
 
         @JavascriptInterface public String mode() { return guard(() -> run.move.step() == OriginMove.Step.EXPORT ? "export" : "import"); }
         @JavascriptInterface public void begin() { guard(() -> { run.move.exportBegin(); return null; }); }
-        @JavascriptInterface public void put(String kind, String store, String key, String value) { guard(() -> { run.move.exported(new OriginMove.Entry(kind, store, key, value)); return null; }); }
+        @JavascriptInterface public void put(String kind, String store, String key, String value) {
+            long started = SystemClock.uptimeMillis();
+            try { guard(() -> { run.move.exported(new OriginMove.Entry(kind, store, key, value)); return null; }); }
+            finally {
+                long ms = SystemClock.uptimeMillis() - started;
+                puts++; putTotalMs += ms; putMaxMs = Math.max(putMaxMs, ms);
+                if (puts == 1 || puts % 16 == 0) Log.i(BOOT_TAG, "origin_put package=" + run.a.getPackageName() + " count=" + puts + " last_ms=" + ms + " total_ms=" + putTotalMs + " max_ms=" + putMaxMs);
+            }
+        }
         @JavascriptInterface public void end(int count) { guard(() -> { run.exported(run.move.exportEnd(count)); return null; }); }
         @JavascriptInterface public int count() { return guard(run.move::count); }
         @JavascriptInterface public String entry(int i) { return guard(() -> run.move.entry(i).json()); }
         @JavascriptInterface public void checkBegin() { guard(() -> { run.move.checkBegin(); return null; }); }
-        @JavascriptInterface public void check(String kind, String store, String key, String value) { guard(() -> { run.move.readBack(new OriginMove.Entry(kind, store, key, value)); return null; }); }
+        @JavascriptInterface public void check(String kind, String store, String key, String value) {
+            long started = SystemClock.uptimeMillis();
+            try { guard(() -> { run.move.readBack(new OriginMove.Entry(kind, store, key, value)); return null; }); }
+            finally {
+                long ms = SystemClock.uptimeMillis() - started;
+                checks++; checkTotalMs += ms; checkMaxMs = Math.max(checkMaxMs, ms);
+                if (checks == 1 || checks % 16 == 0) Log.i(BOOT_TAG, "origin_check package=" + run.a.getPackageName() + " count=" + checks + " last_ms=" + ms + " total_ms=" + checkTotalMs + " max_ms=" + checkMaxMs);
+            }
+        }
         @JavascriptInterface public void verify(int count) { guard(() -> { run.verified(run.move.verify(count)); return null; }); }
         @JavascriptInterface public void fail(String why) { run.failed("the move page: " + why); }
         /** the page is still working (a long IndexedDB read or write between bridge calls) */
