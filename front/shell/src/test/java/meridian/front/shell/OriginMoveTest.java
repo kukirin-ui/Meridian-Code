@@ -343,6 +343,7 @@ public class OriginMoveTest {
         MoveDir d = new MoveDir(dir());
         Entry big = new Entry("idb", "[\"mchat-files\",\"f\"]", "\"big\"", "s" + "\u00e9".repeat(200_000));
         d.add(big);
+        d.step(Step.IMPORT);
         assertEquals(big.hash(), new MoveDir(dir()).get(0).hash());
     }
 }
