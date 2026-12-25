@@ -222,7 +222,7 @@ public final class AssetOrigin {
             });
         }
         private JSONArray batch(String json) {
-            if (json == null || json.length() > 64 * 1024) throw new IllegalArgumentException("origin batch exceeds 64 KiB");
+            if (json == null) throw new IllegalArgumentException("origin batch is missing");
             JSONArray rows = new JSONArray(json);
             if (rows.length() == 0 || rows.length() > 32) throw new IllegalArgumentException("origin batch must contain 1-32 entries");
             return rows;
