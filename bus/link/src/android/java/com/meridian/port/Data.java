@@ -163,8 +163,14 @@ public final class Data {
                     }
                 });
             } catch (Throwable e) { return null; }
-            try { Bundle b = f.get(may, TimeUnit.MILLISECONDS); if (b != null) answered(); return b; }
+            try {
+                Bundle b = f.get(may, TimeUnit.MILLISECONDS);
+                if (this == WORK) Log.i("MeridianBootCore", "work_call method=" + method + " ns=" + ns + " ms=" + (SystemClock.uptimeMillis() - from) + " answered=" + (b != null));
+                if (b != null) answered();
+                return b;
+            }
             catch (TimeoutException e) {
+                if (this == WORK) Log.w("MeridianBootCore", "work_call_timeout method=" + method + " ns=" + ns + " ms=" + (SystemClock.uptimeMillis() - from));
                 f.cancel(false);
                 boolean awake = WAIT.awake();
                 if (awake) restUntil = SystemClock.uptimeMillis() + restMs;   /* a Core that only starts needs no rest from us */

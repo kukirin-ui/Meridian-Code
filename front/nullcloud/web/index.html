@@ -1,6 +1,37 @@
 <!doctype html>
 <html data-family="nullcloud" lang="en" data-theme="oled" data-accent="meridian">
 <head>
+<script>
+/* Temporary startup diagnostics. Remove after the failing startup is identified. */
+(function () {
+  function mark(kind, detail) {
+    try { console.info("[MERIDIAN_BOOT] " + kind + " t=" + Math.round(performance.now()) + " " + (detail || "")); } catch (e) {}
+  }
+  window.__meridianBootMark = mark;
+  mark("document_start", "readyState=" + document.readyState + " url=" + location.href);
+  window.addEventListener("error", function (e) {
+    if (e.target && e.target !== window) mark("resource_error", (e.target.src || e.target.href || e.target.tagName || "resource"));
+    else mark("js_error", (e.message || "error") + " at " + (e.filename || "") + ":" + (e.lineno || 0) + ":" + (e.colno || 0));
+  }, true);
+  window.addEventListener("unhandledrejection", function (e) {
+    var r = e.reason; mark("unhandled_rejection", r && (r.stack || r.message) || String(r));
+  });
+  document.addEventListener("DOMContentLoaded", function () { mark("dom_content_loaded", "readyState=" + document.readyState); });
+  window.addEventListener("load", function () { mark("window_load", "resources=" + performance.getEntriesByType("resource").length); });
+  var seen = false;
+  var observer = new MutationObserver(function () {
+    if (seen) return;
+    var main = document.querySelector("#main, #app");
+    if (main && main.childNodes.length) {
+      seen = true; mark("first_main_mutation", "children=" + main.childNodes.length);
+      requestAnimationFrame(function () { mark("first_main_frame", "children=" + main.childNodes.length); });
+      observer.disconnect();
+    }
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
+
 <script>/* the page's capabilities first: a lower part asks, a higher part hands in (kernel/page) */
 /*#include meridian-page.js#*/
 /*#include meridian-clock.js#*/

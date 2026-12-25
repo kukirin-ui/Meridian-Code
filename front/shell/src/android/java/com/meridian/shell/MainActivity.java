@@ -7,6 +7,7 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.os.Bundle;
 import android.webkit.PermissionRequest;
+import android.webkit.ConsoleMessage;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -14,6 +15,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.util.Log;
 import java.util.ArrayList;
 import java.util.List;
 import meridian.front.shell.AssetOrigin;
@@ -64,6 +66,10 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(true);   /* until the stored data has moved off file:// (AssetOrigin) */ s.setAllowContentAccess(false);
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onConsoleMessage(ConsoleMessage m) {
+                Log.i("MeridianBootWeb", "console " + m.messageLevel() + " " + m.sourceId() + ":" + m.lineNumber() + " " + m.message());
+                return true;
+            }
             /** the page may use the microphone (and nothing else) */
             @Override public void onPermissionRequest(final PermissionRequest r) {
                 runOnUiThread(() -> {
@@ -75,7 +81,26 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebViewClient(new WebViewClient() {
-            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { return com.meridian.port.Crash.recover(v, d); }
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
+                Log.i("MeridianBootWeb", "page_started url=" + url);
+            }
+            @Override public void onPageCommitVisible(WebView v, String url) {
+                Log.i("MeridianBootWeb", "page_commit_visible url=" + url);
+            }
+            @Override public void onPageFinished(WebView v, String url) {
+                Log.i("MeridianBootWeb", "page_finished url=" + url);
+            }
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, android.webkit.WebResourceError e) {
+                if (r != null && r.isForMainFrame()) Log.e("MeridianBootWeb", "main_resource_error code=" + e.getErrorCode() + " description=" + e.getDescription() + " url=" + r.getUrl());
+                else if (r != null) Log.w("MeridianBootWeb", "resource_error code=" + e.getErrorCode() + " description=" + e.getDescription() + " url=" + r.getUrl());
+            }
+            @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
+                if (r != null) Log.w("MeridianBootWeb", "http_error status=" + e.getStatusCode() + " reason=" + e.getReasonPhrase() + " url=" + r.getUrl());
+            }
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                Log.e("MeridianBootWeb", "renderer_gone crashed=" + d.didCrash() + " priority=" + d.rendererPriorityAtExit());
+                return com.meridian.port.Crash.recover(v, d);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return LinkGuard.override(v, r); }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return AssetOrigin.serve(v.getContext(), r); }
         });

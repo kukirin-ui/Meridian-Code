@@ -52,16 +52,23 @@
   function flush() {
     if (flushing) return 0;
     var q = queue(); if (!q.length || !bridge()) return 0;
+    var flushStarted = Date.now(); console.info("[MERIDIAN_BOOT] library_flush_start app=" + ME + " queued=" + q.length);
     flushing = true; var sent = 0;
     try {
       while (q.length) {
+        var putStarted = Date.now();
+        console.info("[MERIDIAN_BOOT] library_put_start app=" + ME + " remaining=" + q.length);
         var r = core("put", q[0]);
+        console.info("[MERIDIAN_BOOT] library_put_end app=" + ME + " ms=" + (Date.now() - putStarted) + " ok=" + !!(r && r.ok));
         if (!r) break;
         if (!r.ok) { try { console.warn("MeridianLibrary: Core refused a waiting card: " + r.why); } catch (e) { } }
         q.shift(); sent++;
       }
       saveQueue(q);
-    } finally { flushing = false; }
+    } finally {
+      flushing = false;
+      console.info("[MERIDIAN_BOOT] library_flush_end app=" + ME + " ms=" + (Date.now() - flushStarted) + " sent=" + sent + " remaining=" + queue().length);
+    }
     return sent;
   }
   function soon() { setTimeout(function () { flush(); migrate(); }, 0); }
@@ -184,11 +191,14 @@
     if (migrated || ME !== "parallel" || !bridge() || !W.MeridianLearn) return;
     var D = W.MeridianData;
     try { if (D.get(MIG_NS, MIG_KEY)) { migrated = true; return; } } catch (e) { return; }
+    var migrateStarted = Date.now();
+    console.info("[MERIDIAN_BOOT] library_migrate_start app=" + ME);
     var list = []; try { list = W.MeridianLearn.all(); } catch (e) { list = []; }
     var cards = list.filter(function (c) { return c && c.tier === "verified" && !c.failed && !c.deleted; }).map(fromLearned).filter(Boolean);
     for (var i = 0; i < cards.length; i++) { cards[i].app = ME; cards[i].at = Date.now(); if (!core("put", cards[i])) return; }   /* Core went away: try again later */
     try { D.put(MIG_NS, MIG_KEY, JSON.stringify({ at: new Date().toISOString(), cards: cards.length })); } catch (e) { }
     migrated = true;
+    console.info("[MERIDIAN_BOOT] library_migrate_end app=" + ME + " ms=" + (Date.now() - migrateStarted) + " cards=" + cards.length);
   }
 
   /* ---------- knowledge.keep: the one way something learned is stored (MeridianEngines, meridian-page.js) ----------
