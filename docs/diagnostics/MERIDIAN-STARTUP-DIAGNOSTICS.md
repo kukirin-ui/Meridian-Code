@@ -1,6 +1,6 @@
 # Meridian startup diagnostics
 
-Temporary diagnostic branch: `debug/startup-instrumentation-20261225`
+Temporary diagnostic branch: `debug/startup-origin-state-20261225`
 Base: `c8319688c5a417c1eaaaa0adf4a4d15cc8b3aa94`
 
 This branch adds instrumentation only. It does not change application decisions, data formats, Core operations, queue ordering, or retry behavior.
