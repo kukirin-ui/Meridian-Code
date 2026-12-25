@@ -212,7 +212,14 @@ public final class AssetOrigin {
                 if (puts == 1 || puts % 16 == 0) Log.i(BOOT_TAG, "origin_put package=" + run.a.getPackageName() + " count=" + puts + " last_ms=" + ms + " total_ms=" + putTotalMs + " max_ms=" + putMaxMs);
             }
         }
-        @JavascriptInterface public void end(int count) { guard(() -> { run.exported(run.move.exportEnd(count)); return null; }); }
+        @JavascriptInterface public void end(int count) {
+            guard(() -> {
+                boolean ok = run.move.exportEnd(count);
+                Log.i(BOOT_TAG, "origin_put_summary package=" + run.a.getPackageName() + " expected=" + count + " calls=" + puts + " total_ms=" + putTotalMs + " max_ms=" + putMaxMs + " ok=" + ok);
+                run.exported(ok);
+                return null;
+            });
+        }
         @JavascriptInterface public int count() { return guard(run.move::count); }
         @JavascriptInterface public String entry(int i) { return guard(() -> run.move.entry(i).json()); }
         @JavascriptInterface public void checkBegin() { guard(() -> { run.move.checkBegin(); return null; }); }
@@ -225,7 +232,13 @@ public final class AssetOrigin {
                 if (checks == 1 || checks % 16 == 0) Log.i(BOOT_TAG, "origin_check package=" + run.a.getPackageName() + " count=" + checks + " last_ms=" + ms + " total_ms=" + checkTotalMs + " max_ms=" + checkMaxMs);
             }
         }
-        @JavascriptInterface public void verify(int count) { guard(() -> { run.verified(run.move.verify(count)); return null; }); }
+        @JavascriptInterface public void verify(int count) {
+            guard(() -> {
+                Log.i(BOOT_TAG, "origin_check_summary package=" + run.a.getPackageName() + " expected=" + count + " calls=" + checks + " total_ms=" + checkTotalMs + " max_ms=" + checkMaxMs);
+                run.verified(run.move.verify(count));
+                return null;
+            });
+        }
         @JavascriptInterface public void fail(String why) { run.failed("the move page: " + why); }
         /** the page is still working (a long IndexedDB read or write between bridge calls) */
         @JavascriptInterface public void alive() { run.touch(); }
