@@ -16,6 +16,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.util.Collections;
+import org.json.JSONArray;
 
 /**
  * The apps' pages on https://appassets.androidplatform.net (AppAssets) and, once, the move of what they stored under
@@ -187,11 +188,45 @@ public final class AssetOrigin {
         @JavascriptInterface public String mode() { return guard(() -> run.move.step() == OriginMove.Step.EXPORT ? "export" : "import"); }
         @JavascriptInterface public void begin() { guard(() -> { run.move.exportBegin(); return null; }); }
         @JavascriptInterface public void put(String kind, String store, String key, String value) { guard(() -> { run.move.exported(new OriginMove.Entry(kind, store, key, value)); return null; }); }
+        /** Batch WebView-to-Binder calls during storage export. */
+        @JavascriptInterface public void putBatch(String json) {
+            guard(() -> {
+                JSONArray rows = batch(json);
+                java.util.List<OriginMove.Entry> entries = new java.util.ArrayList<>(rows.length());
+                for (int i = 0; i < rows.length(); i++) {
+                    JSONArray row = rows.getJSONArray(i);
+                    if (row.length() != 4) throw new IllegalArgumentException("entry " + i + " must have four fields");
+                    entries.add(new OriginMove.Entry(row.getString(0), row.getString(1), row.getString(2), row.getString(3)));
+                }
+                for (OriginMove.Entry entry : entries) run.move.exported(entry);
+                return null;
+            });
+        }
         @JavascriptInterface public void end(int count) { guard(() -> { run.exported(run.move.exportEnd(count)); return null; }); }
         @JavascriptInterface public int count() { return guard(run.move::count); }
         @JavascriptInterface public String entry(int i) { return guard(() -> run.move.entry(i).json()); }
         @JavascriptInterface public void checkBegin() { guard(() -> { run.move.checkBegin(); return null; }); }
         @JavascriptInterface public void check(String kind, String store, String key, String value) { guard(() -> { run.move.readBack(new OriginMove.Entry(kind, store, key, value)); return null; }); }
+        /** Batch WebView-to-Binder calls during read-back verification. */
+        @JavascriptInterface public void checkBatch(String json) {
+            guard(() -> {
+                JSONArray rows = batch(json);
+                java.util.List<OriginMove.Entry> entries = new java.util.ArrayList<>(rows.length());
+                for (int i = 0; i < rows.length(); i++) {
+                    JSONArray row = rows.getJSONArray(i);
+                    if (row.length() != 4) throw new IllegalArgumentException("entry " + i + " must have four fields");
+                    entries.add(new OriginMove.Entry(row.getString(0), row.getString(1), row.getString(2), row.getString(3)));
+                }
+                for (OriginMove.Entry entry : entries) run.move.readBack(entry);
+                return null;
+            });
+        }
+        private JSONArray batch(String json) {
+            if (json == null || json.length() > 64 * 1024) throw new IllegalArgumentException("origin batch exceeds 64 KiB");
+            JSONArray rows = new JSONArray(json);
+            if (rows.length() == 0 || rows.length() > 32) throw new IllegalArgumentException("origin batch must contain 1-32 entries");
+            return rows;
+        }
         @JavascriptInterface public void verify(int count) { guard(() -> { run.verified(run.move.verify(count)); return null; }); }
         @JavascriptInterface public void fail(String why) { run.failed("the move page: " + why); }
         /** the page is still working (a long IndexedDB read or write between bridge calls) */
