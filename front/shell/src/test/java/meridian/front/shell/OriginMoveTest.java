@@ -62,6 +62,19 @@ public class OriginMoveTest {
         assertNotEquals(source.hash(), different.hash());
     }
 
+    @Test public void anExportUsesOneJournalForAllEntriesAndSurvivesARestart() throws IOException {
+        OriginMove m = fresh();
+        m.exportBegin();
+        for (Entry e : SOURCE) m.exported(e);
+        assertTrue(m.exportEnd(SOURCE.size()));
+        String[] files = new File(dir(), "entries").list();
+        assertEquals(1, files == null ? 0 : files.length);
+        assertEquals("records.bin", files[0]);
+        OriginMove again = fresh();
+        assertEquals(SOURCE.size(), again.count());
+        for (int i = 0; i < SOURCE.size(); i++) assertEquals(SOURCE.get(i).hash(), again.entry(i).hash());
+    }
+
     @Test public void stagingStillReadsLegacyUtf8Entries() throws IOException {
         File entries = new File(dir(), "entries");
         assertTrue(entries.mkdirs());
