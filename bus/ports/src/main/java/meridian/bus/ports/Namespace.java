@@ -113,14 +113,15 @@ public final class Namespace {
             sk = bar < 0 ? "" : k.substring(bar + 1);
         }
         List<Object> rows = new ArrayList<>(); boolean more = false; long lt = st; String lk = sk;
+        int held = 0;   /* bytes of the rows taken so far, with their commas: each row is written out once, not the whole answer again for every row */
         for (Map<String, Object> r : db.rows("SELECT k, v, t FROM " + table + " WHERE ns=? AND (t>? OR (t=? AND k>?)) ORDER BY t, k LIMIT " + (SINCE_ROWS + 1), ns, st, st, sk)) {
             if (rows.size() >= SINCE_ROWS) { more = true; break; }
             String ck = String.valueOf(r.get("k")), cv = r.get("v") == null ? null : String.valueOf(r.get("v")); long ct = whole(r.get("t"));
             Map<String, Object> row = new LinkedHashMap<>(); row.put("k", ck); row.put("v", cv); row.put("t", ct);
-            List<Object> candidateRows = new ArrayList<>(rows); candidateRows.add(row);
             Map<String, Object> candidate = new LinkedHashMap<>();
-            candidate.put("rows", candidateRows); candidate.put("next", ct + "|" + ck); candidate.put("more", true);
-            int bytes = Json.json(candidate).getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            candidate.put("rows", new ArrayList<>()); candidate.put("next", ct + "|" + ck); candidate.put("more", true);
+            int own = utf8(Json.json(row)) + (rows.isEmpty() ? 0 : 1);
+            int bytes = utf8(Json.json(candidate)) + held + own;
             if (bytes > SINCE_BUDGET) {
                 if (rows.isEmpty()) {
                     Map<String, Object> refused = new LinkedHashMap<>();
@@ -131,11 +132,13 @@ public final class Namespace {
                 more = true;
                 break;
             }
-            rows.add(row); lt = ct; lk = ck;
+            rows.add(row); held += own; lt = ct; lk = ck;
         }
         Map<String, Object> o = new LinkedHashMap<>(); o.put("rows", rows); o.put("next", lt + "|" + lk); o.put("more", more);
         return Json.json(o);
     }
+
+    private static int utf8(String s) { return s.getBytes(java.nio.charset.StandardCharsets.UTF_8).length; }
 
     /** every value of a namespace (Core's own code: the daily look at the learned cards) */
     public List<String> values(String ns) {

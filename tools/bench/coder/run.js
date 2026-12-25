@@ -36,7 +36,7 @@ function load() {
   /* what Parallel's page has when the Coder runs there: the page registry, the family's Ochiai, fixer/code's repo map
      (the ranked MAP) and fixer/template-repair (the learned fixes tried before a model edits); then the Coder */
   ["kernel/page/web/meridian-page.js", "library/search/web/meridian-struct.js", "fixer/code/web/meridian-code-engine.js",
-    "fixer/template-repair/web/meridian-repair.js", "agent/coder/web/meridian-coder.js"].forEach((f) => require(path.join(REPO, f)));
+    "fixer/template-repair/web/meridian-repair.js", "kernel/model-tools/web/meridian-tools.js", "agent/coder/web/meridian-coder.js"].forEach((f) => require(path.join(REPO, f)));
   return globalThis.MeridianCoder;
 }
 
