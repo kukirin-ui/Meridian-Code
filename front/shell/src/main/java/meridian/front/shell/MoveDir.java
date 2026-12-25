@@ -6,37 +6,40 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
- * OriginMove's staging area in a folder of the app's private files: "step" (the step's name) and entries/00000000,
- * 00000001, ... (one entry each, four length-prefixed UTF-8 fields). Every file is written to a temporary name, synced
- * and renamed, so a crash never leaves a half-written step or a half-written entry that counts.
- * Source: https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/nio/file/Files.html#move(java.nio.file.Path,java.nio.file.Path,java.nio.file.CopyOption...)
- * (ATOMIC_MOVE), https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/io/FileDescriptor.html#sync() and
- * https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/nio/channels/FileChannel.html#force(boolean); the
- * folder's own fsync after a rename: https://man7.org/linux/man-pages/man2/fsync.2.html
+ * OriginMove's staging area in a folder of the app's private files. New exports append all entries to one journal
+ * (entries/records.bin); legacy per-entry files remain readable. Entries are disposable until IMPORT is committed:
+ * a crash during EXPORT is discarded by settled() and exported again. At the EXPORT -> IMPORT boundary the journal
+ * is synced once, then the step is atomically saved. This avoids one file fsync + rename + directory fsync per row.
  */
 public final class MoveDir implements OriginMove.Staging {
     /* Negative marker distinguishes lossless UTF-16 code-unit records from the original length-prefixed UTF-8 format. */
     private static final int UTF16_FORMAT = -2;
-    private final File dir, entries, stepFile;
+    private final File dir, entries, stepFile, journal;
     private int count = -1;
+    private final List<Long> offsets = new ArrayList<Long>();
+    private RandomAccessFile writer;
 
     public MoveDir(File dir) {
         this.dir = dir;
         this.entries = new File(dir, "entries");
         this.stepFile = new File(dir, "step");
+        this.journal = new File(entries, "records.bin");
     }
 
-    /** The saved step; EXPORT when none is saved or it cannot be read (the move then starts over, nothing is lost). */
-    @Override public OriginMove.Step step() {
+    /** The saved step; EXPORT when none is saved or it cannot be read. */
+    @Override public synchronized OriginMove.Step step() {
         if (!stepFile.isFile()) return OriginMove.Step.EXPORT;
         try {
             String s = new String(Files.readAllBytes(stepFile.toPath()), StandardCharsets.UTF_8).trim();
@@ -47,42 +50,70 @@ public final class MoveDir implements OriginMove.Staging {
         }
     }
 
-    @Override public void step(OriginMove.Step s) {
+    /**
+     * IMPORT is the commit boundary: make every staged record durable before the step can say IMPORT.
+     * DONE uses the same boundary in case cleanup after verification is interrupted.
+     */
+    @Override public synchronized void step(OriginMove.Step s) {
+        if (s == OriginMove.Step.IMPORT || s == OriginMove.Step.DONE) syncJournal();
         write(stepFile, s.name().getBytes(StandardCharsets.UTF_8));
     }
 
-    @Override public void clear() {
+    @Override public synchronized void clear() {
+        closeWriter();
         File[] all = entries.listFiles();
         if (all != null) for (File f : all) if (!f.delete() && f.exists()) throw new UncheckedIOException(new IOException("cannot delete " + f));
         count = 0;
+        offsets.clear();
     }
 
-    @Override public void add(OriginMove.Entry e) {
-        int i = count();
-        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-        try (DataOutputStream out = new DataOutputStream(bytes)) {
-            out.writeInt(UTF16_FORMAT);
-            for (String f : new String[] { e.kind, e.store, e.key, e.value }) {
-                out.writeInt(f.length());
-                out.writeChars(f);
+    /** Append without a per-entry sync. EXPORT is not resumable: only the final IMPORT step commits this journal. */
+    @Override public synchronized void add(OriginMove.Entry e) {
+        try {
+            if (!entries.isDirectory() && !entries.mkdirs() && !entries.isDirectory()) throw new IOException("cannot create " + entries);
+            if (writer == null) {
+                writer = new RandomAccessFile(journal, "rw");
+                writer.seek(writer.length());
             }
+            if (count < 0) loadJournalIndex();
+            offsets.add(writer.getFilePointer());
+            writer.writeInt(UTF16_FORMAT);
+            for (String f : new String[] { e.kind, e.store, e.key, e.value }) {
+                writer.writeInt(f.length());
+                for (int i = 0; i < f.length(); i++) writer.writeChar(f.charAt(i));
+            }
+            count = offsets.size();
         } catch (IOException x) {
-            throw new UncheckedIOException(x);
+            throw new UncheckedIOException("cannot append origin-move journal in " + dir, x);
         }
-        write(new File(entries, name(i)), bytes.toByteArray());
-        count = i + 1;
     }
 
-    @Override public int count() {
+    @Override public synchronized int count() {
         if (count < 0) {
-            int n = 0;
-            while (new File(entries, name(n)).isFile()) n++;
-            count = n;
+            if (journal.isFile()) loadJournalIndex();
+            else {
+                int n = 0;
+                while (new File(entries, name(n)).isFile()) n++;
+                count = n;
+            }
         }
         return count;
     }
 
-    @Override public OriginMove.Entry get(int i) {
+    @Override public synchronized OriginMove.Entry get(int i) {
+        if (i < 0 || i >= count()) throw new IndexOutOfBoundsException("no staged entry " + i);
+        if (journal.isFile()) {
+            try (RandomAccessFile in = new RandomAccessFile(journal, "r")) {
+                in.seek(offsets.get(i));
+                return readRecord(in);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+        return getLegacy(i);
+    }
+
+    private OriginMove.Entry getLegacy(int i) {
         try (DataInputStream in = new DataInputStream(new FileInputStream(new File(entries, name(i))))) {
             String[] f = new String[4];
             int first = in.readInt();
@@ -106,6 +137,51 @@ public final class MoveDir implements OriginMove.Staging {
         }
     }
 
+    private static OriginMove.Entry readRecord(RandomAccessFile in) throws IOException {
+        if (in.readInt() != UTF16_FORMAT) throw new IOException("unknown origin-move journal record");
+        String[] f = new String[4];
+        for (int k = 0; k < 4; k++) {
+            int length = in.readInt();
+            if (length < 0 || length > (in.length() - in.getFilePointer()) / 2) throw new IOException("invalid field length " + length);
+            char[] chars = new char[length];
+            for (int j = 0; j < length; j++) chars[j] = in.readChar();
+            f[k] = new String(chars);
+        }
+        return new OriginMove.Entry(f[0], f[1], f[2], f[3]);
+    }
+
+    /** Rebuilds the random-access index after a process restart, without loading the values into memory. */
+    private synchronized void loadJournalIndex() {
+        offsets.clear();
+        try (RandomAccessFile in = new RandomAccessFile(journal, "r")) {
+            while (in.getFilePointer() < in.length()) {
+                offsets.add(in.getFilePointer());
+                readRecord(in);
+            }
+            count = offsets.size();
+        } catch (IOException e) {
+            throw new UncheckedIOException("cannot read origin-move journal in " + dir, e);
+        }
+    }
+
+    private void syncJournal() {
+        closeWriter();
+        if (!journal.isFile()) return;
+        try (FileChannel c = FileChannel.open(journal.toPath(), StandardOpenOption.WRITE)) {
+            c.force(true);
+        } catch (IOException e) {
+            throw new UncheckedIOException("cannot sync origin-move journal in " + dir, e);
+        }
+        syncDir(entries);
+    }
+
+    private void closeWriter() {
+        if (writer == null) return;
+        try { writer.close(); }
+        catch (IOException e) { throw new UncheckedIOException("cannot close origin-move journal in " + dir, e); }
+        finally { writer = null; }
+    }
+
     private static String name(int i) { return String.format(Locale.ROOT, "%08d", i); }
 
     private void write(File target, byte[] data) {
@@ -124,16 +200,13 @@ public final class MoveDir implements OriginMove.Staging {
         syncDir(parent);
     }
 
-    /**
-     * The rename itself lives in the folder: force the folder too, so a power cut after the move keeps it. Linux (and so
-     * Android) opens a folder read-only and fsync()s it; a file system that refuses that still has the file's own sync.
-     */
+    /** The rename itself lives in the folder: force the folder too. */
     static boolean syncDir(File folder) {
         try (FileChannel c = FileChannel.open(folder.toPath(), StandardOpenOption.READ)) {
             c.force(true);
             return true;
         } catch (IOException notSupportedHere) {
-            java.util.logging.Logger.getLogger("front.shell").log(java.util.logging.Level.WARNING, "the folder was not synced", notSupportedHere); /* Logger.warning records it; the file's own sync still holds. https://docs.oracle.com/en/java/javase/17/docs/api/java.logging/java/util/logging/Logger.html#log(java.util.logging.Level,java.lang.String,java.lang.Throwable) */
+            java.util.logging.Logger.getLogger("front.shell").log(java.util.logging.Level.WARNING, "the folder was not synced", notSupportedHere);
             return false;
         }
     }
