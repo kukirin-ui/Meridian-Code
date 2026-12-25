@@ -16,6 +16,18 @@ This branch adds instrumentation only. It does not change application decisions,
 - Parallel/NullCloud/Chat/Gaming all receive the same early document instrumentation.
 - Client-side duration and exact method/namespace for each Core WORK-lane Binder request. These are client-observed IPC wall times, not internal Core handler timings.
 
+## Build the diagnostic APKs
+
+The app workflows expose `workflow_dispatch`. In GitHub Actions, select branch
+`debug/startup-origin-state-20261225` and run the `chat`, `parallel`, and
+`nullcloud` workflows individually. Download each workflow's `meridian-<app>`
+artifact. The artifact includes an unsigned APK and a throwaway-key test APK.
+
+Do not install the throwaway-key APK over an existing production install: its
+signature will not match the family key. Sign the unsigned APK locally with the
+existing family signing workflow on the owner's device, keeping the family key
+private. Do not clear app data or Library storage.
+
 ## Phone capture
 
 Build and install only the three affected apps from this branch using the existing single-app build workflow. Do not run the release script.
