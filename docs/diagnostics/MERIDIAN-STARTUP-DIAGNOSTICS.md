@@ -8,6 +8,8 @@ This branch adds instrumentation only. It does not change application decisions,
 ## Captured evidence
 
 - Android WebView page start, commit-visible, finish, main-frame/resource errors, HTTP errors, renderer loss.
+- `AssetOrigin.load()` decision: migration skipped because the persisted state is `DONE`, or migration started at `EXPORT`/`IMPORT`.
+- Origin migration export/import page transitions, verification result, fallback reason, and cumulative per-entry staging/read-back timings (sampled every 16 entries).
 - JavaScript console messages, including uncaught errors and unhandled promise rejections.
 - First DOM mutation under `#main` / `#app`, and the next animation frame.
 - Library queue flush and each Library put call, with elapsed time and remaining queue count.
@@ -23,7 +25,7 @@ Capture logs with:
 ```sh
 adb logcat -c
 # launch each app once, wait at least 12 seconds
-adb logcat -d -v threadtime -s MeridianBootWeb:I MeridianBootCore:I '*:S' > ~/storage/downloads/meridian-startup-webview.log
+adb logcat -d -v threadtime -s MeridianBootWeb:I MeridianBootCore:I MeridianBootOrigin:I '*:S' > ~/storage/downloads/meridian-startup-webview.log
 ```
 
 Also capture all logs for Core-side correlation:
@@ -41,6 +43,9 @@ Do not clear app data or Library storage. Cold-start each app separately and kee
 - `library_flush_start` without `library_flush_end`: a synchronous Library/Core call is still blocking.
 - `library_put_end ms=...`: exact per-card JS call duration.
 - `MeridianBootCore work_call method=... ns=... ms=...`: client-side duration and exact WORK method/namespace.
+- `MeridianBootOrigin origin_decision ... action=skip_migration`: migration is already DONE; this path cannot explain that app's current startup delay.
+- `MeridianBootOrigin origin_decision ... action=run_migration`: migration is active; `origin_put` and `origin_check` report sampled cumulative storage/verification time.
+- `origin_fallback`: migration failed or stalled and the app returned to the old `file://` page.
 - `renderer_gone` or main-frame resource error: WebView/asset path failure rather than a normal slow render.
 
 The branch does not claim a final root cause. Internal Core handler timing still requires matching Core-side logs or a dedicated Core instrumentation pass.
