@@ -113,6 +113,10 @@ public final class MoveDir implements OriginMove.Staging {
 
     @Override public synchronized OriginMove.Entry get(int i) {
         if (i < 0 || i >= count()) throw new IndexOutOfBoundsException("no staged entry " + i);
+        if (writer != null) {
+            try { writer.flush(); }
+            catch (IOException e) { throw new UncheckedIOException("cannot flush origin-move journal in " + dir, e); }
+        }
         if (journal.isFile()) {
             try (RandomAccessFile in = new RandomAccessFile(journal, "r")) {
                 in.seek(offsets.get(i));
