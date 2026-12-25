@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.1.4 (unknown)
+## 4.1.4 (2026-12-25)
 
 - **The apps open without standing still.** A page that opened asked Core for up to 190 readings one after another and stood until each was answered. They are now fetched together in the background while the page is being read, so a slow Core no longer freezes a half-drawn screen.
 - **No more storage notice at every start.** Chat, Gaming and NullCloud lacked one file for their one-time storage move, waited 30 seconds for nothing and began again at the next start. The move now finishes in a moment, once.

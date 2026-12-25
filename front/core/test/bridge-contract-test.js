@@ -28,7 +28,13 @@ assert(answer.indexOf("validBridgeArgs(argsJson)") < answer.indexOf("new JSONObj
 const bridge = section("    private final class Bridge", "\n}");
 assert(bridge.includes("if (!validBridgeCallback(cb)) return;"), "start must reject invalid callback identifiers");
 assert(bridge.includes("deliver(cb, no(v.why))"), "start must return NativeConfirm's refusal through its callback");
-assert(bridge.includes("confirm.passCore(method, argsJson, com.meridian.core.online.OnlineApi.asks(method, argsJson))"), "a CONFIRM verdict must go through the one native confirm's scoped Core action gate");
+const gate = section("        private String allowed(String method, String argsJson)", "\n        }\n");
+assert(gate.includes("OnlineApi.asks(method, argsJson)") && gate.includes("return confirm.passCore(method, argsJson, what) ? method : null;"), "a CONFIRM verdict must go through the one native confirm's scoped Core action gate");
+assert(gate.includes("if (confirm == null) return null;") && /switch \(confirm\.passCoreOnMobile\(method, argsJson, cost\)\)[\s\S]*default: return null;/.test(gate), "on mobile data the same native confirm asks, and anything but a yes or a wait is a no");
+for (const [name, at] of [["call", "public String call("], ["start", "public void start("]]) {
+  const body = bridge.slice(bridge.indexOf(at)), deny = body.indexOf("Decision.DENY"), ask = body.indexOf("go = allowed(method, argsJson)"), no = body.indexOf("go == null"), run = body.indexOf("answer(go, argsJson)");
+  assert(deny > 0 && deny < ask && ask < no && no < run, name + ": refused calls end first, the owner is asked, and only his yes reaches answer()");
+}
 assert(source.includes("protected void onStop()") && source.includes("confirm.clear()"), "Core must clear NativeConfirm windows when backgrounded");
 assert(bridge.includes("JSONObject.quote(out)"), "callback payload must remain JSON-string escaped");
 assert(source.includes("private boolean closing() { return isFinishing() || isDestroyed(); }"), "the bridge must detect Activity teardown");

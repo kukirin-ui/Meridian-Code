@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Write CHANGELOG.md from docs/highlights/<version>.md.
 
-Newest version first. The date of a section is the date of the commit that added that file.
+Newest version first. The date of a section is the date of the commit that added that file, today for one not committed yet.
     python3 tools/gen/changelog.py           write CHANGELOG.md
     python3 tools/gen/changelog.py --check   fail if CHANGELOG.md is stale
 """
-import os, re, subprocess, sys
+import datetime, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HIGH = os.path.join(ROOT, "docs", "highlights")
@@ -19,7 +19,7 @@ def versions():
         path = os.path.join(HIGH, name)
         date = subprocess.check_output(
             ["git", "log", "-1", "--format=%ad", "--date=short", "--", path],
-            cwd=ROOT, text=True).strip() or "unknown"
+            cwd=ROOT, text=True).strip() or datetime.date.today().isoformat()   # not committed yet: today, as the commit will say
         text = open(path, encoding="utf-8").read().strip()
         out.append((ver, date, text))
     def key(v):
