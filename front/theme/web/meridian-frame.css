@@ -5,7 +5,8 @@
      Chat · CONSOLE       the conversation as a terminal session: a prompt line, messages as ruled entries
      Gaming · HUD         readings in bracketed gauges, a scan line over the window's title
      Parallel · WORKBENCH the work on a clean dark bench, code in ruled boxes
-     NullCloud · VAULT    a double rule round the window, quiet, nothing moving but the light
+     NullCloud · VAULT    quiet, nothing moving but the light
+   The window's edge is one and the same in all four (one thin line, the same corners and place); only its colour is the app's.
    On: html[data-mframe] (meridian-frame.js sets it unless the suite theme says frame "classic"). The app's accent is
    --mf-app; the suite theme's accent (--th-accent) wins over it. html.mf-still stops every light (reduced motion, the app's
    own motion setting off, a page not on screen). Specificity: html[data-mframe][data-mframe][data-mframe]:root body … !important outweighs the glass layer's
@@ -18,6 +19,7 @@ html[data-mframe] {
   --mf-b: var(--th-accent2, color-mix(in srgb, var(--mf-a) 55%, #a78bfa));
   --mf-bg: var(--th-bg, #04060b);
   --mf-panel: var(--th-panel, color-mix(in srgb, var(--mf-bg) 82%, rgba(9, 14, 26, .9)));   /* a theme's own window colour first */
+  --mf-win: color-mix(in srgb, var(--mf-panel) calc(var(--win-a, .85) * 100%), transparent);   /* Settings › Look › Window: Clear … Solid */
   --mf-line: color-mix(in srgb, var(--mf-a) 20%, transparent);
   --mf-line2: color-mix(in srgb, var(--mf-a) 38%, transparent);
   --mf-mut: var(--th-muted, #7b88a1);
@@ -34,6 +36,12 @@ html[data-mframe="hud"] { --mf-app: #ff5a1f; }
 html[data-mframe="workbench"] { --mf-app: #3b9eff; }
 html[data-mframe="vault"] { --mf-app: #22d3a6; }
 
+/* ---------- the ground: Core's, in all four (core-uefi.css #page): dark, with the accent's glow at the top, and it stands
+   still. Showcase brings the moving field back over it; a theme with a ground of its own is stronger (html.mth ×4) ---------- */
+html[data-mframe]:not(.mfx-light) { background: radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, #4fd1ff 16%, transparent), transparent 60%), linear-gradient(#070b14, #04060b) fixed !important; }
+html[data-mframe]:not(.mfx-light) body { background: transparent !important; }
+html[data-mframe][data-mframe]:root:not(.mfx-show) :is(#xbg, #mfx-field, #mfx-veil, .x-bg, .ambient-scan, .ambient-mist) { display: none !important; }
+
 /* ---------- the header: a thin line with a light running along it ---------- */
 html[data-mframe][data-mframe][data-mframe]:root body > header, html[data-mframe][data-mframe][data-mframe]:root body #app > header.x-top {
   background: color-mix(in srgb, var(--mf-bg) 88%, transparent) !important; border-bottom: 1px solid var(--mf-line2) !important; box-shadow: none !important; }
@@ -44,7 +52,7 @@ html[data-mframe][data-mframe][data-mframe]:root body > header :is(.ghost, .icon
   border-radius: var(--mf-r) !important; border: 1px solid var(--mf-line2) !important; background: transparent !important; box-shadow: none !important; }
 
 /* ---------- the window ---------- */
-html[data-mframe][data-mframe][data-mframe]:root body .win { border-radius: var(--mf-r) !important; border: 1px solid var(--mf-line) !important; background: var(--mf-panel) !important; box-shadow: none !important; animation: none !important; overflow: hidden !important; }
+html[data-mframe][data-mframe][data-mframe]:root body .win { border-radius: var(--mf-r) !important; border: 1px solid var(--mf-line) !important; background: var(--mf-win) !important; box-shadow: none !important; animation: none !important; overflow: hidden !important; }
 html[data-mframe][data-mframe][data-mframe]:root body .win > .mf-chase { position: absolute !important; inset: 0 !important; border-radius: inherit !important; padding: 1px !important; pointer-events: none !important; z-index: 4 !important;
   background: conic-gradient(from var(--ml-ang), transparent 0 72%, color-mix(in srgb, var(--mf-a) 85%, #fff) 80%, transparent 88%) !important;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) !important; -webkit-mask-composite: xor !important; mask-composite: exclude !important;
@@ -94,6 +102,14 @@ html[data-mframe="console"][data-mframe][data-mframe]:root body .x-top :is(butto
 html[data-mframe="console"][data-mframe][data-mframe]:root body .x-composer .x-row button { border-radius: var(--mf-r) !important; box-shadow: none !important; }
 html[data-mframe="console"][data-mframe][data-mframe]:root body .x-composer .x-row button:last-child { background: var(--mf-a) !important; color: #05060a !important; }
 
+/* the same window as the other three: Chat's page has no .win, so its main part takes the edge, the ground and the corners */
+html[data-mframe="console"][data-mframe][data-mframe]:root body #main.x-main { left: 8px !important; right: 8px !important; top: calc(68px + env(safe-area-inset-top)) !important; box-sizing: border-box !important;
+  border: 1px solid var(--mf-line) !important; border-radius: var(--mf-r) !important; background: var(--mf-win) !important; }
+html[data-mframe="console"][data-mframe][data-mframe]:root body #main.x-main::before, html[data-mframe="console"][data-mframe][data-mframe]:root body #main.x-main::after {
+  content: "" !important; position: absolute !important; width: 9px !important; height: 9px !important; pointer-events: none !important; z-index: 5 !important; border: 0 solid var(--mf-a) !important; }
+html[data-mframe="console"][data-mframe][data-mframe]:root body #main.x-main::before { top: 0 !important; left: 0 !important; border-top-width: 1px !important; border-left-width: 1px !important; }
+html[data-mframe="console"][data-mframe][data-mframe]:root body #main.x-main::after { bottom: 0 !important; right: 0 !important; border-bottom-width: 1px !important; border-right-width: 1px !important; }
+
 /* ---------- Gaming · HUD ---------- */
 html[data-mframe="hud"][data-mframe][data-mframe]:root body :is(.tile, .plate, .g4card) { background-image: linear-gradient(var(--mf-a), var(--mf-a)), linear-gradient(var(--mf-a), var(--mf-a)), linear-gradient(var(--mf-a), var(--mf-a)), linear-gradient(var(--mf-a), var(--mf-a)) !important;
   background-size: 8px 1px, 1px 8px, 8px 1px, 1px 8px !important; background-position: top left, top left, bottom right, bottom right !important; background-repeat: no-repeat !important; }
@@ -109,7 +125,8 @@ html[data-mframe][data-mframe][data-mframe]:root body .winbody { background-imag
 html[data-mframe="workbench"][data-mframe][data-mframe]:root body .win pre { border-radius: var(--mf-r) !important; border: 1px solid var(--mf-line) !important; }
 
 /* ---------- NullCloud · VAULT ---------- */
-html[data-mframe="vault"][data-mframe][data-mframe]:root body .win { outline: 1px solid var(--mf-line) !important; outline-offset: 3px !important; }
+/* a title block is words, not a box: without a border and a padding of its own, the cards' depth drew a third edge there */
+html[data-mframe="vault"][data-mframe][data-mframe][data-mframe]:root body .nmhero { box-shadow: none !important; background: none !important; }
 html[data-mframe="vault"][data-mframe][data-mframe]:root body .ambient-mist { opacity: .35 !important; }
 
 /* ---------- motion ---------- */

@@ -158,8 +158,10 @@
     });
   }
 
-  var beat = W.MeridianClock.every(5, function () { try { B.alive(); } catch (x) { } }, { name: "shell.origin-move", hidden: true });
-  function over() { beat.stop(); }
+  /* without the clock the move still runs: every call to Java counts as a sign of life too. (Three apps did not carry
+     meridian-clock.js: this line then threw, nobody was told, and the page stood for 30 s at every start) */
+  var beat = W.MeridianClock ? W.MeridianClock.every(5, function () { try { B.alive(); } catch (x) { } }, { name: "shell.origin-move", hidden: true }) : null;
+  function over() { if (beat) beat.stop(); }
   function say(e) { over(); try { B.fail(String(e && e.message || e)); } catch (x) { } }
   try {
     var mode = B.mode();

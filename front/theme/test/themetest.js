@@ -24,9 +24,11 @@ for (const app of ["chat", "gaming", "parallel", "nullcloud", "core"]) {
     ok(J("JSON.parse(localStorage.getItem('m-theme3')).name") === "Core theme", "a published theme is kept for the next start");
     ok(J("MeridianTheme.publish(null).ok") === true && J("PUB[1].reset") === true && J("localStorage.getItem('m-theme3')") === null, "back to Meridian: a reset is published and nothing is kept");
   }
-  /* Chat has the sound and no living background (as the old Chat); Core draws the background in its own 3D menu */
-  const gl = app !== "chat";
-  if (app !== "core") ok(a.run("typeof MfxSound") === "object" && (a.run("typeof MfxGL") === "object") === gl, app + ": the sound engine" + (gl ? " and the living background are" : " is") + " there");
+  /* the four apps have the sound and the calm field (meridian-fx.js), and none carries the old picture (2026-12-25: 1.2 MB and
+     a WebGL scene at every start); Core draws its picture in its own 3D menu */
+  const gl = app === "core";
+  if (app !== "core") ok(!Object.keys(JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../../" + app + "/web/assets.json"), "utf8")).www).some((f) => /^img\/bg\/|^mfx-gl/.test(f)), app + ": no old picture in the app");
+  if (app !== "core") ok(a.run("typeof MfxSound") === "object" && (a.run("typeof MfxGL") === "object") === gl, app + ": the sound engine is there, the old picture is not");
   ok(J("MeridianPage.has('theme.sound')") === (app !== "core" || a.run("typeof MfxSound") === "object") && J("MeridianPage.has('theme.gl')") === (a.run("typeof MfxGL") === "object"), app + ": what the theme loads it hands in to the page's lower parts, and only that");
 }
 /* 2026-12-22 a theme chosen in Core is the theme everywhere: every look Theme Studio offers brings a ground of its own or asks

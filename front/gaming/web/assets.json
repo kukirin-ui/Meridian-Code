@@ -1,5 +1,5 @@
 {
- "_doc": "Gaming's www/. Shared files are pointers to the station that owns them. Nothing here is a second copy of that file. img/bg/gaming.js is loaded by mfx-gl.js (inlined from the include), not by a script tag.",
+ "_doc": "Gaming's www/. Shared files are pointers to the station that owns them. Nothing here is a second copy of that file.",
  "include": {
   "meridian-page.js": "kernel/page/web/meridian-page.js",
   "meridian-clock.js": "kernel/clock/web/meridian-clock.js",
@@ -15,7 +15,6 @@
   "meridian-shell-runtime.js": "front/shell/web/meridian-shell-runtime.js",
   "mclock.js": "hardware/system/web/mclock.js",
   "motion.js": "front/theme/web/motion.js",
-  "mfx-gl.js": "front/theme/web/mfx-gl.js",
   "meridian-report.js": "care/health/web/meridian-report.js",
   "meridian-fx.js": "front/theme/web/meridian-fx.js",
   "mfx-design.js": "front/theme/web/mfx-design.js"
@@ -58,9 +57,12 @@
   "meridian-door.js": "voice/aurora/web/meridian-door.js",
   "meridian-aurora.js": "voice/aurora/web/meridian-aurora.js",
   "meridian-mind.js": "library/mind/web/meridian-mind.js",
-  "img/bg/gaming.js": "front/gaming/web/img/bg/gaming.js",
   "img/meridian-logo.webp": "front/theme/web/img/meridian-logo.webp",
+  "img/apps/chat.webp": "front/theme/web/img/apps/chat.webp",
+  "img/apps/core.webp": "front/theme/web/img/apps/core.webp",
   "img/apps/gaming.webp": "front/theme/web/img/apps/gaming.webp",
+  "img/apps/nullcloud.webp": "front/theme/web/img/apps/nullcloud.webp",
+  "img/apps/parallel.webp": "front/theme/web/img/apps/parallel.webp",
   "img/battery/body-green.png": "front/gaming/web/img/battery/body-green.png",
   "img/battery/body-green@2x.png": "front/gaming/web/img/battery/body-green@2x.png",
   "img/battery/body-amber.png": "front/gaming/web/img/battery/body-amber.png",
@@ -69,6 +71,7 @@
   "img/battery/body-red@2x.png": "front/gaming/web/img/battery/body-red@2x.png",
   "img/battery/bolt.png": "front/gaming/web/img/battery/bolt.png",
   "img/battery/bolt@2x.png": "front/gaming/web/img/battery/bolt@2x.png",
+  "meridian-clock.js": "kernel/clock/web/meridian-clock.js",
   "meridian-origin-move.js": "front/shell/web/meridian-origin-move.js",
   "meridian-origin-move.html": "front/shell/web/meridian-origin-move.html"
  },

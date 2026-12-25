@@ -447,11 +447,14 @@ LAUNCH
 }
 
 build_bins() {
-  local i
+  local i bad=""
   [ "${#CMAKE_PORT[@]}" -eq 0 ] && return 0
   for i in "${!CMAKE_PORT[@]}"; do
-    build_one "${CMAKE_PORT[$i]}" "${CMAKE_SHA[$i]}" "${CMAKE_FLAGS[$i]}" || { echo "FAILED a model server did not build"; return 1; }
+    # one server that did not come stops neither the others nor the rest of the setup; it is named here and asked again next time
+    build_one "${CMAKE_PORT[$i]}" "${CMAKE_SHA[$i]}" "${CMAKE_FLAGS[$i]}" 2>&1 | sed -u 's/^FAILED /NOTE /'
+    [ "${PIPESTATUS[0]}" = 0 ] || bad="$bad ${CMAKE_PORT[$i]}"
   done
+  [ -z "$bad" ] || { echo "NOTE these model servers did not build:$bad. The others are ready; Run setup tries again."; [ "${1:-}" != strict ] || { echo "FAILED a model server did not build:$bad"; return 1; }; }
 }
 
 # installed.json's bins: the recipe checksum and the binary's checksum, from $M/built/<port>
@@ -543,7 +546,7 @@ install_ports() {
 if [ "${1:-}" = "--build" ]; then
   [ -n "${2:-}" ] && load_want "$2"
   mkdir -p "$M"
-  build_bins || exit 1
+  build_bins strict || { merge_built; exit 1; }
   merge_built || exit 1
   exit 0
 fi

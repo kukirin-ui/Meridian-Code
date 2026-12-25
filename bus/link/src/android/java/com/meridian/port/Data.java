@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import meridian.bus.link.Answered;
 import meridian.bus.link.BoundedCalls;
 import meridian.bus.link.CoreWait;
+import meridian.bus.link.RecentReads;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -54,6 +55,40 @@ public final class Data {
         web = w; ctx = w.getContext().getApplicationContext();
         synchronized (PAGES) { PAGES.add(new WeakReference<Data>(this)); }
         if (!WAIT.awake()) wake(ctx);   /* before the page asks its first question */
+        ahead(ctx);
+    }
+
+    /* 2026-12-25 what the page asked at its last start is asked for now, in the background, while the page is still being read:
+       its questions then find their answers here instead of holding it one by one (RecentReads) */
+    private static final RecentReads<Bundle> READS = new RecentReads<Bundle>();
+    private static final String ASKED = "start-reads";
+    private static volatile long aheadAt = Long.MIN_VALUE / 2;
+
+    private static void ahead(final Context ctx) {
+        long now = SystemClock.uptimeMillis();
+        if (now - aheadAt < RecentReads.START_MS) return;
+        aheadAt = now; READS.started(now);
+        Thread t = new Thread(() -> {
+            android.content.SharedPreferences sp = ctx.getSharedPreferences(ASKED, 0);
+            String was = sp.getString("keys", "");
+            try (ContentProviderClient c = ctx.getContentResolver().acquireUnstableContentProviderClient(BASE)) {
+                if (c != null && !was.isEmpty()) {
+                    org.json.JSONArray l = new org.json.JSONArray(was);
+                    for (int i = 0; i < l.length() && SystemClock.uptimeMillis() - now < RecentReads.START_MS; i++) {
+                        String key = l.getString(i); String[] p = RecentReads.parts(key);
+                        if (p == null) continue;
+                        Bundle x = new Bundle(); if (!p[2].isEmpty() || "since".equals(p[0])) x.putString("k", p[2]);
+                        long turn = READS.turn(p[1]);
+                        Bundle b = c.call(p[0], p[1], x);
+                        if (b != null) { READS.heard(key, p[1], b, turn, SystemClock.uptimeMillis()); if (i == 0) answered(); }
+                    }
+                }
+            } catch (RemoteException | RuntimeException | org.json.JSONException e) { Log.w("bus.link", "the start's readings were not asked ahead; the page asks them itself", e); }
+            SystemClock.sleep(Math.max(0, RecentReads.START_MS - (SystemClock.uptimeMillis() - now)));
+            String is = new org.json.JSONArray(READS.asked()).toString();
+            if (!is.equals(was)) sp.edit().putString("keys", is).apply();
+        }, "meridian-core-ahead");
+        t.setDaemon(true); t.start();
     }
 
     /* a page never stands still for a Core that is still starting (CoreWait): it is woken here, and the pages are told */
@@ -158,8 +193,15 @@ public final class Data {
         if (v != null) x.putString("v", v);
         if (t != null) x.putString("t", t);
         if (method.indexOf('.') > 0) return WORK.ask(ctx, method, ns, x);   /* a slow library says nothing about Core's readings */
+        boolean read = "get".equals(method) || "list".equals(method) || "since".equals(method), kept = t == null && RecentReads.kept(method, ns);
+        String key = kept ? RecentReads.key(method, ns, k) : null;
+        if (kept) { Bundle had = READS.now(key, SystemClock.uptimeMillis()); if (had != null) return had; }
+        if (!read) READS.changed(ns);
+        long turn = READS.turn(ns);
         Bundle b = DATA.ask(ctx, method, ns, x);
         CORE.heard(b != null, SystemClock.uptimeMillis());
+        if (kept) READS.heard(key, ns, b, turn, SystemClock.uptimeMillis());
+        else if (!read) READS.changed(ns);
         return b;
     }
     /** the same call without a deadline of its own, for langAsync, which bounds it with LANG_MS on LANG_CALL */
@@ -525,6 +567,7 @@ public final class Data {
             cr.registerContentObserver(Uri.parse("content://com.meridian.core.data/" + ns), false,
                 new ContentObserver(new Handler(Looper.getMainLooper())) {
                     @Override public void onChange(boolean self) {
+                        READS.changed(ns);
                         WebView web = to.get(); if (web == null) { cr.unregisterContentObserver(this); return; }
                         try { web.evaluateJavascript("window.__meridianData&&window.__meridianData(" + Port.quote(ns) + ")", null); } catch (Throwable t) { }
                     }

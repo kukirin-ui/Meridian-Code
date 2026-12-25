@@ -150,7 +150,7 @@ Where a lower part needs a higher one (Chat's windows for the engine's pages, an
 | `store.wireHf` | `engine/model-store` | chat |
 | `system.clock` | `hardware/system` | chat, gaming, parallel |
 | `taskkiller.stopApps` | `hardware/task-killer` | chat, gaming, parallel, parallel/engine.html |
-| `theme.gl` | `front/theme` | core, gaming, nullcloud, parallel |
+| `theme.gl` | `front/theme` | core |
 | `theme.sound` | `front/theme` | chat, core, gaming, nullcloud, parallel |
 
 ## Optional hooks

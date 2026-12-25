@@ -51,7 +51,10 @@ def watch(html):
 
 def check_scripts(html):
     loaded, bad = [], []
-    for page_name, text in [("index.html", html)] + sorted(PAGES.items()):
+    # every page of the app, also one only Java opens (the storage move ran 30 s for nothing at every start of three apps:
+    # its page loads meridian-clock.js, which they did not carry)
+    more = {n: open(os.path.join(out, n), encoding="utf-8").read() for n in www if n.endswith(".html") and n != "index.html" and n not in PAGES}
+    for page_name, text in [("index.html", html)] + sorted({**PAGES, **more}.items()):
         here = [s for s in SCRIPT_SRC.findall(text) if not re.match(r"^[a-z]+:", s)]; loaded += here
         bad += ["%s loads %s, which is not in the app" % (page_name, s) for s in here if not os.path.isfile(os.path.join(out, s))]
     for name in sorted(f for f in os.listdir(out) if f.endswith(".js")):

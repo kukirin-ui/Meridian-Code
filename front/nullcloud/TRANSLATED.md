@@ -50,4 +50,4 @@ These pages are drawn with `MeridianTW` (one screen per section, at most five se
 | Privacy | Privacy |
 
 
-The page points at station files already in Chat's map. NullCloud-only files stay in `front/nullcloud/web`: `index.html`, `nullcloud-studio.js`, `img/bg/nullcloud.js`, `shared.lock.json`.
+The page points at station files already in Chat's map. NullCloud-only files stay in `front/nullcloud/web`: `index.html`, `nullcloud-studio.js`, `shared.lock.json`.

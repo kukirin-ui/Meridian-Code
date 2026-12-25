@@ -434,7 +434,8 @@
       if (col.motion === 'reduce') draw(0);
     }
     function mount() {
-      if (cv || !D.body || MeridianPage.need("app.still") === true) return;   /* an app with a still background: no field, no veil ("entrance": only the entrance is still) */
+      /* the ground is Core's still one (meridian-frame.css); the moving field comes only with Showcase */
+      if (cv || !D.body || MeridianPage.need("app.still") === true || NAME !== 'core' && readPrefs().showcase !== 'on') return;   /* an app with a still background: no field, no veil ("entrance": only the entrance is still) */
       cv = D.createElement('canvas'); cv.id = 'mfx-field'; cv.setAttribute('aria-hidden', 'true');
       var veil = D.createElement('div'); veil.id = 'mfx-veil'; veil.setAttribute('aria-hidden', 'true');
       D.body.insertBefore(veil, D.body.firstChild);
@@ -748,7 +749,7 @@
     var k = b.getAttribute('data-mfam-k'), v = b.getAttribute('data-mfam-v');
     W.mfxSetPref(k, k === 'haptics' || k === 'notices' ? v === 'true' : v);
     lastSeen = ''; adoptExternal();   /* the app takes the new value the same way it takes one from its own controls */
-    if (k === 'showcase') showcase();
+    if (k === 'showcase') { showcase(); if (v === 'on') field.mount(); }
     if (W.MfxGL && W.MfxGL.refresh) W.MfxGL.refresh();
     Array.prototype.forEach.call(D.querySelectorAll('[data-mfam-k="' + k + '"]'), function (x) { var on = x.getAttribute('data-mfam-v') === v; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
   });

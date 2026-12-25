@@ -55,6 +55,7 @@ public final class FamilyPrefs extends ContentProvider {
     public static final class Link {
         final Activity activity; final WebView web; final BroadcastReceiver receiver;
         private static final Object[] LATE = new Object[0];
+        private static final Map<String, Object[]> KNOWN = new java.util.concurrent.ConcurrentHashMap<>();   /* what the other apps answered after the page stopped waiting, for its next pull */
         private static final ExecutorService CORE = BoundedCalls.lane("family-prefs", 1, 1, 8);   /* one, so a reading sees the writing before it */
 
         public Link(Activity a, WebView w) {
@@ -82,7 +83,22 @@ public final class FamilyPrefs extends ContentProvider {
                 core = new Object[] { sp.getString("json", "{}"), sp.getLong("ts", 0L) };
             }
             List<Object[]> apps = new ArrayList<>();
-            if (core == null) for (String p : FamilyPrefsRules.APPS) apps.add(row(activity, Uri.parse("content://" + p + ".familyprefs/prefs")));
+            if (core == null) {
+                /* without Core the other apps are asked, and asking one that is closed starts it: opening one app stood still
+                   until up to four others had started. They get 200 ms together; what comes later follows with a pull */
+                final AtomicBoolean gone = new AtomicBoolean();
+                List<Object[]> got = BoundedCalls.call(CORE, () -> {
+                    List<Object[]> l = new ArrayList<>(); boolean any = false;
+                    for (String p : FamilyPrefsRules.APPS) { Object[] r = KNOWN.get(p); if (r == null) { r = row(activity, Uri.parse("content://" + p + ".familyprefs/prefs")); if (r != null) KNOWN.put(p, r); } l.add(r); any |= r != null; }
+                    if (any && gone.get()) pull();
+                    return l;
+                }, 200, null, null);
+                if (got != null) { apps.addAll(got); KNOWN.clear(); }
+                else {
+                    gone.set(true); SharedPreferences sp = activity.getSharedPreferences("familyprefs", 0);
+                    core = new Object[] { sp.getString("json", "{}"), sp.getLong("ts", 0L) };
+                }
+            }
             return FamilyPrefsRules.pick(core, apps);
         }
 

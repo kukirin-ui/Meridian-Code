@@ -36,7 +36,9 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
   function installed(a) {
     if (a.id === SELF) return true;
     if (a.id === "core" && dataUp()) return true;
-    try { return !!(window.MeridianPhone && MeridianPhone.appInstalled && MeridianPhone.appInstalled(a.pkg)); } catch (e) { return false; }
+    try { if (window.MeridianPhone && MeridianPhone.appInstalled) return !!MeridianPhone.appInstalled(a.pkg); } catch (e) { }
+    /* the shell's own bridge, in every app: NullCloud has no MeridianPhone and called every other app "Not installed" */
+    try { return !!(window.MeridianApps && MeridianApps.installed && MeridianApps.installed(a.pkg)); } catch (e) { return false; }
   }
   /* the tlm.app.<app> port (bus/ports/conf/ports.json): each app says it is here, only it may say so */
   function checkedIn(a) { try { return !!(window.MeridianBus && MeridianBus.read("tlm.app." + a.id)); } catch (e) { return false; } }

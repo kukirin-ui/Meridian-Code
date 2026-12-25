@@ -94,9 +94,10 @@ function bridge(mode, staged) {
   return b;
 }
 function origin() { return { localStorage: storage(), indexedDB: idb() }; }
-async function run(o, b) {
+async function run(o, b, noClock) {
   const ctx = { MeridianOriginMove: b, localStorage: o.localStorage, indexedDB: o.indexedDB, btoa, atob, Blob, File, setTimeout, Promise,
     MeridianClock: { every(s, fn) { fn(); return { stop() { b.stopped++; }, setEvery() { return this; } }; } } };
+  if (noClock) delete ctx.MeridianClock;
   ctx.window = ctx;
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx);
@@ -176,6 +177,9 @@ const bytes = async (b) => [...new Uint8Array(await b.arrayBuffer())].join(",");
   const none = origin(); await run(none, bridge("export"));
   ok(none.indexedDB._dbs.size === 0, "the export never creates a database the old page did not have");
 
+  const bare = await run(old, bridge("export"), true);
+  ok(bare.why === null && bare.ended === ex.ended, "without the clock the move still runs to its end: the page never stands silent", bare.why || bare.ended);
+
   const stray = await run(origin(), bridge("later"));
   ok(/unknown move step/.test(stray.why || ""), "an unknown step is reported as a failure");
 
@@ -188,6 +192,12 @@ const bytes = async (b) => [...new Uint8Array(await b.arrayBuffer())].join(",");
   for (const app of ["chat", "core", "gaming", "parallel", "nullcloud"])
   { const a = JSON.parse(read("front/" + app + "/web/assets.json"));
     ok(a.www["meridian-origin-move.js"] === "front/shell/web/meridian-origin-move.js" && a.www["meridian-origin-move.html"] === "front/shell/web/meridian-origin-move.html" && a.lazy["meridian-origin-move.js"] === "meridian-origin-move.html", app + " ships the move page and its script"); }
+  /* 2026-12-25: Chat, Gaming and NullCloud did not carry meridian-clock.js, so the page stood 30 s at every start and never moved */
+  const loads = [...read("front/shell/web/meridian-origin-move.html").matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+  for (const app of ["chat", "core", "gaming", "parallel", "nullcloud"]) {
+    const w = JSON.parse(read("front/" + app + "/web/assets.json")).www, miss = loads.filter((f) => !w[f]);
+    ok(loads.length === 2 && !miss.length, app + " carries every script the move page loads", miss.join(", "));
+  }
   for (const p of ["front/shell/src/android/java/com/meridian/shell/MainActivity.java", "front/core/src/android/java/com/meridian/core/CoreActivity.java"]) {
     const s = read(p);
     ok(/AssetOrigin\.serve\(/.test(s) && /AssetOrigin\.load\(this, web\)/.test(s) && !/loadUrl\("file:/.test(s), path.basename(p) + " serves the asset origin and loads through AssetOrigin");

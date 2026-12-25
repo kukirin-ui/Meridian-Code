@@ -542,6 +542,7 @@
   "storage-page.js": "engine/model-catalog/web/storage-page.js",
   "tweaks-llama.js": "engine/build-manager/web/tweaks-llama.js",
   "tweaks-pro.js": "engine/build-manager/web/tweaks-pro.js",
+  "meridian-clock.js": "kernel/clock/web/meridian-clock.js",
   "meridian-origin-move.js": "front/shell/web/meridian-origin-move.js",
   "meridian-origin-move.html": "front/shell/web/meridian-origin-move.html"
  },
