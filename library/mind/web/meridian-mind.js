@@ -63,6 +63,7 @@
   var SECS = ["cards", "fixes", "lessons", "learned", "docs", "arms", "trust", "care"], secV = {}, secs = {}, last = 0;
   function mirror() {
     var d = D(); if (!d || typeof d.mirrorIndex !== "function") return null;
+    if (W.MeridianPage && MeridianPage.painted && !MeridianPage.painted()) return cache;   /* not before the first frame */
     var want = announced();
     if (cache && (!want || cache.version >= want)) return cache;
     var ix = null; try { ix = JSON.parse(d.mirrorIndex(String(want)) || "null"); } catch (e) { ix = null; }

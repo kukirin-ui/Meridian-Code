@@ -20,7 +20,7 @@
       packV = v; return o;
     } catch (e) { return null; }
   }
-  var D = W.MERIDIAN_KNOWLEDGE_DATA && Array.isArray(W.MERIDIAN_KNOWLEDGE_DATA.cards) ? W.MERIDIAN_KNOWLEDGE_DATA : (fromCore() || EMPTY);
+  var D = W.MERIDIAN_KNOWLEDGE_DATA && Array.isArray(W.MERIDIAN_KNOWLEDGE_DATA.cards) ? W.MERIDIAN_KNOWLEDGE_DATA : EMPTY;   /* Core's pack comes after the first frame */
   W.MERIDIAN_KNOWLEDGE_DATA = D;
   /* a new pack from Core (Core came up after this app, or Core has a newer pack): take it, build the index again, tell the
      apps (meridian-cards.js applies the owner's edits to it again) */
@@ -450,6 +450,7 @@
   window.MeridianKnowledge = { reindex: reindex, pack: function () { look(true); return { version: D.version, cards: D.cards.length, fromCore: packV !== null }; }, search: search, semanticSearch: semanticSearch, agent: agent, prefixFor: prefixFor, sizeFor: sizeFor, family: FAMILY, familyOf: famOf, compact: compact, card: card, isTask: isTask, stats: stats, label: label, route: route,
     commands: commands, browse: browse, close: close, isOpen: function () { return !!UI; }, helpers: HELPERS, app: APP,
     setApp: function (a) { APP = a || ""; W.MeridianKnowledge.app = APP; small = null; }, version: D.version, prefixApex: D.prefixApex, get prefixSmall() { return small || (small = prefixFor(APP)); } };   /* asked of Core when somebody wants it: it was asked at the page's first line, before anything was on the screen */
+  if (W.MeridianPage && MeridianPage.afterPaint) MeridianPage.afterPaint(function () { look(true); }); else look(true);
   /* the Learn gate asks for one card by id (is a "new" learned card only a copy of one the model was given?) */
   MeridianPage.provide("knowledge.card", function () { return card; });
 })();

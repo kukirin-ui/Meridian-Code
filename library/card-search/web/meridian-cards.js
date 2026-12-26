@@ -282,7 +282,7 @@
 
   /* ---------------------------------------------------------------- start: apply what is already known, then follow changes */
   function start() {
-    apply(true);
+    if (W.MeridianPage && MeridianPage.afterPaint) MeridianPage.afterPaint(function () { apply(true); }); else apply(true);
     /* a new pack from Core's mirror (meridian-knowledge.js): new card objects, so the originals and hidden cards kept for the
        old pack are dropped and the owner's edits are applied to the new one */
     try { W.addEventListener("meridian-pack", function () { ORIG = {}; HIDDEN = {}; lastSig = ""; apply(true); }); } catch (e) { }

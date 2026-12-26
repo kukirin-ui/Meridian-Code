@@ -109,8 +109,21 @@
   };
   var got = {}, before = {};
   function known(cap) { if (!Object.prototype.hasOwnProperty.call(CAPS, cap)) throw new Error("MeridianPage: " + cap + " is not in CAPS"); }
+  /* Draw first, ask Core after: fn runs once the first frame is on the screen (in the order asked). A page that draws no
+     frame (hidden) goes on after a second; a test's stand-in without frames runs fn at once. */
+  var painted = typeof W.requestAnimationFrame !== "function", waiting = [];
+  function drawn() {
+    if (painted) return; painted = true;
+    waiting.splice(0).forEach(function (f) { try { f(); } catch (e) { try { console.error("afterPaint: " + (e && e.message || e)); } catch (x) { } } });
+  }
+  if (!painted) {
+    var armed = function () { W.requestAnimationFrame(function () { W.setTimeout(drawn, 0); }); W.setTimeout(drawn, 1000); };
+    if (W.document && W.document.readyState === "loading") W.document.addEventListener("DOMContentLoaded", armed, { once: true }); else armed();
+  }
   W.MeridianPage = Object.freeze({
     CAPS: CAPS,
+    afterPaint: function (f) { if (painted) f(); else waiting.push(f); },
+    painted: function () { return painted; },
     provide: function (cap, getter) { known(cap); if (typeof getter !== "function") throw new Error("MeridianPage.provide(" + cap + "): a getter"); got[cap] = getter; },
     need: function (cap) { known(cap); var g = got[cap]; return g ? g() : undefined; },
     has: function (cap) { known(cap); return !!got[cap]; },

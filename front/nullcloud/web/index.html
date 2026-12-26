@@ -2151,6 +2151,7 @@ render();   /* the first screen does not wait for the engine probes and Core */
 let engineRead = false;
 function readEngine() { if (engineRead) return; engineRead = true; checkEngine(); readClip(); render(); }
 requestAnimationFrame(function () { setTimeout(readEngine, 0); });
+MeridianPage.afterPaint(function () { render(); });   /* what Core knows, once the first screen is there */
 mFamilyPrefsPull();
 if (cfg.dl) pollDownload();   /* a download the owner started goes on after a restart */
 if (Phone && Phone.ready) try { Phone.ready(); } catch (e) {}

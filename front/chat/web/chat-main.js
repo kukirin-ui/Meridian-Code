@@ -265,3 +265,5 @@ catch (e) { if (window.MeridianBoot) { MeridianBoot.state = "failed"; MeridianBo
 
 /* links from the shared About and Licenses pages open through this app's own bridge */
 document.addEventListener("mfam-open", function (e) { try { MeridianPhone.open(String(e.detail.url)); e.preventDefault(); } catch (er) {} });
+/* what Core knows (the suggestions of an empty room) comes once the first screen is there */
+if (typeof MeridianPage.painted === "function" && !MeridianPage.painted()) MeridianPage.afterPaint(function () { renderRoom(); });
