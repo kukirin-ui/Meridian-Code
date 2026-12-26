@@ -114,6 +114,9 @@ git fetch -q origin "$BRANCH" || fail "Could not fetch origin/$BRANCH."
 SHA=$(git rev-parse HEAD)
 [ "$(git rev-parse "refs/remotes/origin/$BRANCH" 2>/dev/null || true)" = "$SHA" ] || fail "This commit is not pushed (origin/$BRANCH differs). Push it first."
 
+# Core's setup downloads the model engines from GitHub: no release without them
+sh "$ROOT/tools/engines.sh" check || fail "Nothing was signed or published."
+
 # what of this version's What's new the website cannot show in its other languages yet: said before the question, stops nothing
 echo; sh "$ROOT/tools/site-languages.sh" "$VNAME" || true
 
@@ -160,6 +163,7 @@ for app in $APPS; do set -- "$@" "$SIGNED/meridian-$app-$VNAME.apk"; done
 python3 "$ROOT/tools/check/elf16k.py" "$@" || fail "A signed APK is not 16 KB page aligned (tools/check/elf16k.py above): nothing was published."
 
 printf '\n[2/3] Publish -> website\n'
+sh "$ROOT/tools/engines.sh" publish || fail "The model engines are not on GitHub, so the apps were not published either."
 sh "$ROOT/tools/release.sh"
 printf '\n[3/3] Install: Android asks once for each app (Core first); tap Install\n'
 if command -v termux-open >/dev/null 2>&1; then

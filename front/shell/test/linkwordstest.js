@@ -32,6 +32,16 @@ for (const app of ["nullcloud", "chat"]) {
   ok(/Termux <b>off<\/b>/.test(h) && /Core <b>off<\/b>/.test(h) && /Tap to connect Termux/.test(h), app + ": off and off, and a tap connects Termux", h);
 }
 
+/* with Core there its word counts: an app that never asked Termux itself showed "off" beside a Termux that works (S26, 26 December) */
+{
+  const a = K.app("chat"), badge = () => a.run("MeridianFamilyUi.head()");
+  a.run("localStorage.setItem('mshell-termux', 'off');" + core("1"));
+  ok(/Termux <b>off</.test(badge()), "before Core has said anything the app's own measure stands");
+  a.run("MeridianFamilyUi._core({ level: 'shell', termux: true })"); ok(/Termux <b>on</.test(badge()), "Core's jobs run in Termux: on", badge());
+  a.run("MeridianFamilyUi._core({ level: 'shell', termux: false })"); ok(/Termux <b>off</.test(badge()), "Termux refused Core's last job: off");
+  a.run("MeridianFamilyUi._core({ level: 'shell', termux: true });" + core("")); ok(/Termux <b>off</.test(badge()), "without Core the app's own measure counts again");
+}
+
 /* Gaming: its one link is Core's helper */
 const g = K.app("gaming");
 ok(g.run("MeridianCap.has = function (k) { return k === 'shell'; }; gamingLink().sentence") === "Core on", "gaming: Core's helper up reads Core on, with no Termux line");

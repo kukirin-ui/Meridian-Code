@@ -682,7 +682,9 @@ public final class MeridianSetup {
             boolean ok = text.contains("SETUP_DONE"); String have = haveOf(text);
             if (ok || have.length() > 1) prefs(c).edit().putString("have", have).apply();   /* it stopped before it looked: what is known stands */
             if (preset == null) {
-                if (ok) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); }
+                String owed = ok ? Inventory.notBuilt(text) : "";
+                if (!owed.isEmpty()) set(c, "termuxsetup", "failed", owed, null);
+                else if (ok) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); }
                 else set(c, "termuxsetup", "failed", failed != null ? failed : !d.optString("err").isEmpty() ? d.optString("err") : "Termux stopped; Continue tries again where it stopped", null);
             }
             synchronized (state) { state.put("presets", presetsJson(c)); state.remove("presetRun"); if (preset != null && !ok) state.put("presetError", failed == null ? "stopped" : failed); }

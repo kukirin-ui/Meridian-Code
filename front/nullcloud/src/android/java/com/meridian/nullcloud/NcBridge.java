@@ -175,6 +175,20 @@ public final class NcBridge {
 
     static String nz(String s) { return s == null ? "" : s; }
 
+    /** when a link was copied, by the clipboard's description alone: its text is not read, so Android has nothing to tell the
+     *  owner. "" when there is none or Android cannot say (before Android 12, or still working it out) */
+    @JavascriptInterface
+    public String clipLink() {
+        try {
+            ClipboardManager cm = (ClipboardManager) a.getSystemService("clipboard");
+            android.content.ClipDescription d = cm == null || android.os.Build.VERSION.SDK_INT < 31 ? null : cm.getPrimaryClipDescription();
+            if (d == null || d.getClassificationStatus() != android.content.ClipDescription.CLASSIFICATION_COMPLETE) return "";
+            return d.getConfidenceScore(android.view.textclassifier.TextClassifier.TYPE_URL) >= 0.5f ? Long.toString(d.getTimestamp()) : "";
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     @JavascriptInterface
     public String clip() {
         try {

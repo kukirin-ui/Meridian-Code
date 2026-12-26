@@ -269,6 +269,19 @@ public class SelfTestTest {
         assertEquals(SelfTest.Size.QUICK, SelfTest.Size.of(null));
     }
 
+    /** Android has an app in the background asleep: whoever is asked has to have been opened last in its part, in the quick run too */
+    @Test public void anAppIsOpenedBeforeItsPageIsAsked() {
+        java.util.Map<String, String> pkg = java.util.Map.of("chat", "com.meridian.chat", "parallel", "com.meridian.parallel", "nullcloud", "com.meridian.nullcloud", "gaming", "com.meridian.shell.gaming");
+        for (SelfTest.Size size : SelfTest.Size.values()) for (SelfTest.Part p : SelfTest.scenario(size)) {
+            String front = "";
+            for (SelfTest.Step s : p.steps) {
+                if ("launch".equals(s.kind)) front = s.values[0];
+                else if ("recover".equals(s.kind)) front = s.values[1];
+                else if ("ask".equals(s.kind) || "hook".equals(s.kind)) assertEquals(size + " " + s.name + ": its app is in front", pkg.get(s.values[0]), front);
+            }
+        }
+    }
+
     @Test public void aFullRunOnAWorkingPhoneSaysPerAreaWhatWorksAndLeavesThePhoneAsItWas() {
         Family f = new Family(); Kept k = new Kept();
         SelfTest st = new SelfTest(f, k, null);

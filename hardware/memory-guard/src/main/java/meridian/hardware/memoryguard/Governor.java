@@ -26,6 +26,8 @@ import meridian.checks.pulse.Fact;
 public final class Governor {
 
     public static final double RAM_SHARE = 0.85;
+    /** up to this a job is small: {@link #small} */
+    public static final long SMALL_MB = 256;
     public static final double HOT_C = 45.0, COOL_C = HOT_C - 3.0, CRITICAL_C = 52.0;
     public static final int LOW_BATTERY = 15;
     /** cooldown before retrying to shed a pausable lease that could not stop yet (e.g. actively streaming) */
@@ -370,9 +372,17 @@ public final class Governor {
         if (l.need.gpu && gpu != null) return "the GPU is used by " + gpu.job;
         if (l.need.mic && mic != null) return "the microphone is used by " + mic.job;
         long free = budget() - ram;
-        if (l.need.ramMb > free) return "it needs " + gb(l.need.ramMb) + " RAM and " + gb(Math.max(0, free)) + " is free" + (ram > 0 ? " (" + holders() + ")" : " (other apps use the rest)");
+        if (l.need.ramMb > free && !small(l, ram)) return "it needs " + gb(l.need.ramMb) + " RAM and " + gb(Math.max(0, free)) + " is free" + (ram > 0 ? " (" + holders() + ")" : " (other apps use the rest)");
         if (cores + l.need.bigCores > phone.bigCores) return "the big cores are busy (" + holders() + ")";
         return null;
+    }
+
+    /** A small job (a download, an index, a Termux script) may use half of the share kept for Android while Android itself says
+     *  memory is fine: with 2.6 GB free on the S26 the budget said 18 MB, and setup's 128 MB download was refused each time. */
+    private boolean small(Lease l, long ram) {
+        if (l.need.ramMb > SMALL_MB || (phone.memState != null && phone.memState != MemRules.State.NORMAL)) return false;
+        long kept = (long) (phone.ramTotalMb * (1 - RAM_SHARE)), left = phone.ramTotalMb - kept / 2 - Math.max(0, phone.ramUsedByOthersMb) - ram;
+        return l.need.ramMb <= left;
     }
 
     /** a need this phone can never meet */

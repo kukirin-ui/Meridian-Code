@@ -148,7 +148,7 @@
     + "#mau .mau-card{box-sizing:border-box;padding:10px 12px 8px;max-height:40vh;display:flex;flex-direction:column;overflow:hidden}#mau .mau-s{overflow:auto;min-height:0;overscroll-behavior:contain}"
     + "#mau .mau-h{display:flex;align-items:center;gap:8px;margin:0 -12px 8px;padding:0 12px 8px;border-bottom:1px solid var(--au-line)}"
     + "#mau .mau-h b{flex:1;display:flex;flex-direction:column;line-height:1.1;font:600 13px/1.1 var(--au-mono);letter-spacing:.22em;text-transform:uppercase;color:var(--au-a)}"
-    + "#mau .mau-h b small{font:500 9px/1.5 var(--au-mono);letter-spacing:.2em;color:var(--au-mut)}"
+    + "#mau .mau-h b small{white-space:nowrap;font:500 9px/1.5 var(--au-mono);letter-spacing:.04em;color:var(--au-mut)}"
     + "#mau .mau-h .mau-w,#mau .mau-x{width:36px;height:36px;border-radius:var(--au-r);padding:0;border:1px solid var(--au-line2);background:transparent;color:var(--au-fg);font:500 15px/1 var(--au-mono);display:grid;place-items:center;box-shadow:none;position:relative}"
     /* J6: 36 px buttons 12 px apart, each answering within 48 x 48; the touch areas meet and do not overlap */
     + "#mau .mau-h{gap:12px}#mau .mau-h .mau-w:after,#mau .mau-x:after{content:'';position:absolute;left:50%;top:50%;width:48px;height:48px;transform:translate(-50%,-50%)}"
@@ -205,7 +205,9 @@
     box.querySelector(".mau-max").onclick = function () { box.classList.toggle("big"); };
     box.querySelector(".mau-turbo").onclick = function () { turbo(); };
     D.documentElement.appendChild(box);
-    box.querySelector(".mau-x").onclick = function () { close(); };
+    box.addEventListener("focusin", function (e) { if (written(e.target)) bars(true); });
+    box.addEventListener("focusout", function () { bars(false); });
+    box.querySelector(".mau-x").onclick = function () { W.MeridianAurora._x(); };
     /* moved from anywhere on it (one window: her words, the reply buttons, the field and its buttons, the frame): past 7 px
        the finger moves the whole window (transform only) and the click that would end it is swallowed, so nothing in it or
        under it is pressed; less is the tap it was (a button acts, the field takes the keyboard). A finger is followed with
@@ -301,7 +303,7 @@
       say(r.ok ? r.text : "Turbo did not finish: " + (r.err || r.text || "no answer") , [{ t: "Close", bye: true, run: close }]);
     });
   }
-  function close() { clearTimeout(endT); drag = null; if (box) { box.remove(); box = null; } show(false); wait = null; }
+  function close() { clearTimeout(endT); drag = null; kb = 0; bars(false); if (box) { box.remove(); box = null; } show(false); wait = null; }
   /* you tap or scroll the page while she waits: she folds into her button, the page is yours; the button brings her back as
      she was. Not on the tour: there your tap is the step she asked for. The page is watched only while her card shows. */
   function show(on) {
@@ -346,7 +348,20 @@
      lifts the orb; her card keeps clear of the dock */
   function docked() { try { if (btn && MeridianPage.need("shell.deck") && MeridianPage.need("shell.deck").adopt) { if (!btn.closest("#m-dock")) MeridianPage.need("shell.deck").adopt(btn); return !!btn.closest("#m-dock"); } } catch (e) { } return false; }
   D.addEventListener("meridian-dock", function () { if (box) layout(); });
+  /* you write to her: the page behind her stays as it is and only her window goes above the keyboard (front/shell SystemBars;
+     before, Android made the whole page smaller). kb: how much of the page the keyboard covers, in the page's own pixels */
+  var kb = 0;
+  function written(e) { return !!e && /^(INPUT|TEXTAREA)$/.test(e.tagName || ""); }
+  function bars(on) { try { if (W.MeridianBars) MeridianBars.hold(!!on); } catch (e) { } }
+  D.addEventListener("focusin", function (e) { if (written(e.target) && box && !box.contains(e.target)) try { if (W.MeridianBars) MeridianBars.let(); } catch (x) { } });
+  W.meridianKeyboardOver = function (px) {
+    kb = Math.max(0, Number(px) || 0); if (!box) return;
+    var card = box.querySelector(".mau-card"), rest = box.offsetHeight - card.offsetHeight;
+    if (kb) put(card, "maxHeight", Math.max(96, Math.min(Math.round(innerHeight * (box.classList.contains("big") ? 0.7 : 0.4)), innerHeight - kb - 16 - rest)) + "px"); else put(card, "maxHeight", "");
+    if (kb) place(); else layout();
+  };
   function layout() {
+    if (kb) return place();
     if (docked()) {
       if (!box) return;
       var dk = D.getElementById("m-dock"), dr = dk ? dk.getBoundingClientRect() : null, top0 = !!D.querySelector(".mdk-veil");
@@ -438,7 +453,7 @@
     if (x === tx && y === ty) return; tx = x; ty = y;
     box.style.setProperty("--mau-x", x + "px"); box.style.setProperty("--mau-y", y + "px");
   }
-  function inside(x, y, w, h, l, t) { return [Math.max(8 - l, Math.min(innerWidth - 8 - w - l, x)), Math.max(8 - t, Math.min(innerHeight - 8 - h - t, y))]; }
+  function inside(x, y, w, h, l, t) { return [Math.max(8 - l, Math.min(innerWidth - 8 - w - l, x)), Math.max(8 - t, Math.min(innerHeight - kb - 8 - h - t, y))]; }
   function place() {
     if (!box) return raise(0);
     if (drag) return;
@@ -1200,6 +1215,8 @@
   /* ---------------------------------------------------------------- the first meeting */
   /* 3.0.12: in whichever app opens first; on unless turned off in the Voice studio (Core data aurora/intro "off") */
   function intro() { var d = data(); try { return String((d && d.get("aurora", "intro")) || "") !== "off"; } catch (e) { return true; } }
+  /* closing the first meeting is an answer too: she does not start it again at every opening of every app */
+  function met() { var s = load(); if (!s.met) { s.asking = ""; s.met = Date.now(); save(s); } }
   function meet() {
     var s = load(); if (s.met) { if (s.tour && !core()) setTimeout(appTour, 1500); return; }
     if (!intro()) return;
@@ -1243,7 +1260,7 @@
   function afterPaint(f) { if (W.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(function () { idle(f, 600); }, 0); }); else idle(f, 600); }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", function () { afterPaint(start); }); else afterPaint(start);
 
-  W.MeridianAurora = { enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })].concat(verbChips())); },
+  W.MeridianAurora = { _x: function () { met(); close(); }, enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })].concat(verbChips())); },
     close: close, hear: function (t) { return enabled() ? hear(t, true) : false; },   /* a spoken question (the wake word) is a turn too */ say: function (t, c) { if (enabled()) say(t, c); },
     /* Share → Ask Aurora: the shared text in her field, ready to ask about or send; a file goes to Chat instead */
     share: function (t, files) {

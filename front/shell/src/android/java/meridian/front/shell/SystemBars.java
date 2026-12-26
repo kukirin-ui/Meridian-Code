@@ -76,6 +76,30 @@ public final class SystemBars {
         } });
     }
 
+    /** the page's own word on the keyboard, window.MeridianBars; to be called before the page is loaded */
+    public static void bridge(WebView web) { if (web != null) web.addJavascriptInterface(new Bars(web), "MeridianBars"); }
+
+    /** While the owner writes in Aurora's window the page under it keeps its full height, and only her window moves above the
+     *  keyboard: hold(true) before the keyboard comes. hold(false) lets go once the keyboard is gone; let() lets go at once
+     *  (a field of the page itself has the keyboard now). */
+    public static final class Bars {
+        private final WeakReference<WebView> web;
+        Bars(WebView w) { web = new WeakReference<WebView>(w); }
+        @android.webkit.JavascriptInterface public void hold(final boolean on) { set(on, false); }
+        @android.webkit.JavascriptInterface public void let() { set(false, true); }
+        private void set(final boolean on, final boolean now) {
+            final WebView w = web.get();
+            if (w == null) return;
+            w.post(new Runnable() { public void run() {
+                Fit f = fit(w);
+                if (on) f.held = true;
+                f.going = !on;
+                if (!on && (now || f.seen == 0)) f.held = false;
+                f.onGlobalLayout();
+            } });
+        }
+    }
+
     private static Fit fit(WebView web) {
         Fit f = FITS.get(web);
         if (f == null) { f = new Fit(web); FITS.put(web, f); }
@@ -84,7 +108,8 @@ public final class SystemBars {
 
     static final class Fit implements View.OnApplyWindowInsetsListener, ViewTreeObserver.OnGlobalLayoutListener {
         final WeakReference<WebView> web;
-        int keyboardDp = -1;
+        int keyboardDp = -1, overDp = 0, seen = 0;
+        boolean held, going;
 
         Fit(WebView w) { web = new WeakReference<WebView>(w); }
 
@@ -112,12 +137,15 @@ public final class SystemBars {
             /* the bars only: with them hidden the page reaches the top edge; padding for the camera cutout left a black band */
             Insets bars = src.getInsets(WindowInsets.Type.systemBars());
             int ime = src.getInsets(WindowInsets.Type.ime()).bottom;
-            int[] p = PageInset.of(bars.left, bars.top, bars.right, bars.bottom, ime);
+            seen = ime;
+            if (held && going && ime == 0) held = false;
+            int[] p = PageInset.of(bars.left, bars.top, bars.right, bars.bottom, held ? 0 : ime);
             if (v.getPaddingLeft() != p[0] || v.getPaddingTop() != p[1] || v.getPaddingRight() != p[2] || v.getPaddingBottom() != p[3]) v.setPadding(p[0], p[1], p[2], p[3]);
             if (v.getBackground() == null) v.setBackgroundColor(0xFF000000);
             WebView w = web.get();
             if (w != null && (w.getPaddingLeft() != 0 || w.getPaddingTop() != 0 || w.getPaddingRight() != 0 || w.getPaddingBottom() != 0)) w.setPadding(0, 0, 0, 0);
-            tell(w, v, ime);
+            over(w, v, held ? Math.max(0, ime - bars.bottom) : 0);
+            tell(w, v, held ? 0 : ime);
         }
 
         public void onGlobalLayout() {
@@ -134,6 +162,15 @@ public final class SystemBars {
             int kb = h - r.bottom;
             if (kb <= h / 6) kb = 0;
             if (w.getPaddingBottom() != kb) w.setPadding(0, 0, 0, kb);
+        }
+
+        /** how much of the page the keyboard covers while it is held, for the window that is written in */
+        void over(WebView w, View v, int px) {
+            if (w == null || v == null) return;
+            int dp = Math.round(px / v.getResources().getDisplayMetrics().density);
+            if (dp == overDp) return;
+            overDp = dp;
+            w.evaluateJavascript("window.meridianKeyboardOver&&window.meridianKeyboardOver(" + dp + ")", null);
         }
 
         void tell(WebView w, View v, int px) {

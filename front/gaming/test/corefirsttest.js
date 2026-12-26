@@ -50,7 +50,7 @@ ok(p.from === "core-profile" && p.memTotal === 8e9 && p.soc === "Exynos 2600", "
    Gaming then reads nothing itself */
 a.run(`window.__own = 0; window.MeridianPhone = { probe: function () { window.__own++; return "{}"; }, status: function () { window.__own++; return "{}"; } };
   window.MeridianTelemetry.fresh = function () { return { at: 2, memTotal: 12000000, memAvail: 6000000, probe: { memTotal: 12288000000, memFree: 6144000000, zramTotal: 8e9, zramOrig: 2e9, zramComp: 6e8, ramPlus: 8589934592, cpuPct: 21, gpuHz: 845000000 },
-    status: { model: "Galaxy S26", battery: 64, currentMa: -412, chargeMah: 3100, width: 1080, height: 2340, dpi: 450, hz: 120 } }; }; probeAt = 0;`);
+    status: 0, about: { model: "Galaxy S26", battery: 64, currentMa: -412, chargeMah: 3100, width: 1080, height: 2340, dpi: 450, hz: 120 } }; }; probeAt = 0;`);
 p = J("live()"); s = J("phone()");
 ok(a.run("window.__own") === 0, "connected: Gaming reads nothing itself (no MeridianPhone.probe or status call)", a.run("window.__own"));
 ok(p.zramTotal === 8e9 && p.ramPlus === 8589934592 && s.currentMa === -412 && s.chargeMah === 3100 && s.hz === 120 && s.dpi === 450, "RAM Plus, zram, battery current and the display come from Core", JSON.stringify([p, s]));
@@ -58,6 +58,7 @@ ok(p.from === "core" && p.memTotal === 12000000 * 1024, "Core's elevated reading
 const fs = require("fs"), path = require("path");
 const R = (f) => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8");
 ok(/new PhoneRead\(c\)/.test(R("core/work/src/android/java/com/meridian/core/work/PhoneReader.java")) && /j\.put\("probe", new JSONObject\(app\.probe\(\)\)\)/.test(R("core/work/src/android/java/com/meridian/core/work/PhoneReader.java")), "Core publishes PhoneRead's probe and status on tlm.phone, with or without its helper");
+ok(/j\.put\("about", new JSONObject\(app\.status\(\)\)\)/.test(R("core/work/src/android/java/com/meridian/core/work/PhoneReader.java")) && !/j\.put\("status"/.test(R("core/work/src/android/java/com/meridian/core/work/PhoneReader.java")), "its names go out as about: status is the heat level, and the port refuses anything else there");
 ok(/new PhoneRead\(act\)/.test(R("front/gaming/src/android/java/com/meridian/shell/GamingPhone.java")) && !fs.existsSync(path.join(__dirname, "..", "src", "android", "java", "com", "meridian", "shell", "GamingRead.java")), "standalone Gaming uses the same reader (hardware/system PhoneRead); it has none of its own");
 const gamingPage = R("front/gaming/web/index.html");
 ok(/const active = !document\.hidden && \(view === "hardware" \|\| view === "battery"\)/.test(gamingPage), "Gaming requests Core telemetry only while Hardware or Battery is visible");

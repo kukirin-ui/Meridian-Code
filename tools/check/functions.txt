@@ -185,6 +185,7 @@ bridge GamingPhone.sysRead
 bridge GamingPhone.version
 bridge NcBridge.brain
 bridge NcBridge.clip
+bridge NcBridge.clipLink
 bridge NcBridge.device
 bridge NcBridge.dlCancel
 bridge NcBridge.dlStatus
@@ -1609,6 +1610,7 @@ page chat MeridianAdapters.portFor
 page chat MeridianAdapters.slotOf
 page chat MeridianAurora._chips
 page chat MeridianAurora._tap
+page chat MeridianAurora._x
 page chat MeridianAurora.check
 page chat MeridianAurora.close
 page chat MeridianAurora.enabled
@@ -1833,6 +1835,7 @@ page chat MeridianExec.confirm
 page chat MeridianExec.confirmP
 page chat MeridianExec.op
 page chat MeridianExec.opP
+page chat MeridianFamilyUi._core
 page chat MeridianFamilyUi.checkTermux
 page chat MeridianFamilyUi.close
 page chat MeridianFamilyUi.connectTermux
@@ -2347,6 +2350,7 @@ page core CoreThemeStudio.paint
 page core CoreThemeStudio.render
 page core MeridianAurora._chips
 page core MeridianAurora._tap
+page core MeridianAurora._x
 page core MeridianAurora.check
 page core MeridianAurora.close
 page core MeridianAurora.enabled
@@ -2688,6 +2692,7 @@ page core MfxSound.taps
 page core MfxSound.tick
 page gaming MeridianAurora._chips
 page gaming MeridianAurora._tap
+page gaming MeridianAurora._x
 page gaming MeridianAurora.check
 page gaming MeridianAurora.close
 page gaming MeridianAurora.enabled
@@ -2825,6 +2830,7 @@ page gaming MeridianExec.confirm
 page gaming MeridianExec.confirmP
 page gaming MeridianExec.op
 page gaming MeridianExec.opP
+page gaming MeridianFamilyUi._core
 page gaming MeridianFamilyUi.checkTermux
 page gaming MeridianFamilyUi.close
 page gaming MeridianFamilyUi.connectTermux
@@ -3108,6 +3114,7 @@ page nullcloud MeridianAdapters.portFor
 page nullcloud MeridianAdapters.slotOf
 page nullcloud MeridianAurora._chips
 page nullcloud MeridianAurora._tap
+page nullcloud MeridianAurora._x
 page nullcloud MeridianAurora.check
 page nullcloud MeridianAurora.close
 page nullcloud MeridianAurora.enabled
@@ -3282,6 +3289,7 @@ page nullcloud MeridianExec.confirm
 page nullcloud MeridianExec.confirmP
 page nullcloud MeridianExec.op
 page nullcloud MeridianExec.opP
+page nullcloud MeridianFamilyUi._core
 page nullcloud MeridianFamilyUi.checkTermux
 page nullcloud MeridianFamilyUi.close
 page nullcloud MeridianFamilyUi.connectTermux
@@ -3693,6 +3701,7 @@ page parallel MeridianAndroidMap.get
 page parallel MeridianAndroidMap.layers
 page parallel MeridianAurora._chips
 page parallel MeridianAurora._tap
+page parallel MeridianAurora._x
 page parallel MeridianAurora.check
 page parallel MeridianAurora.close
 page parallel MeridianAurora.enabled
@@ -4001,6 +4010,7 @@ page parallel MeridianExec.confirm
 page parallel MeridianExec.confirmP
 page parallel MeridianExec.op
 page parallel MeridianExec.opP
+page parallel MeridianFamilyUi._core
 page parallel MeridianFamilyUi.checkTermux
 page parallel MeridianFamilyUi.close
 page parallel MeridianFamilyUi.connectTermux

@@ -49,6 +49,14 @@ public class PortRulesTest {
         assertNotNull(PortRules.check("log", "cmd.chat", "parallel", "{\"what\":\"x\"}"));
     }
 
+    /** Core's reading of the phone: "status" is the heat level. The names of the phone written over it made the rule refuse every reading */
+    @Test public void coresPhoneReadingPassesWithTheNamesBesideIt() {
+        String names = "{\"model\":\"Galaxy S26\",\"battery\":64}";
+        assertNull(PortRules.check("pub", "tlm.phone", "core", "{\"at\":1,\"zones\":[],\"memTotal\":11631000,\"status\":0,\"about\":" + names + ",\"probe\":{\"cpu\":[]}}"));
+        assertNull("without the helper", PortRules.check("pub", "tlm.phone", "core", "{\"at\":1,\"zones\":[],\"memTotal\":11631000,\"about\":" + names + "}"));
+        assertTrue(PortRules.check("pub", "tlm.phone", "core", "{\"at\":1,\"zones\":[],\"status\":" + names + "}").contains("$.status should be number"));
+    }
+
     @Test public void onlyTheOwnerClearsItsRequests() {
         assertNull(PortRules.check("take", "cmd.gaming", "gaming", null));
         assertTrue(PortRules.check("take", "cmd.gaming", "chat", null).contains("only gaming"));

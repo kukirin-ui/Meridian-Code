@@ -264,6 +264,18 @@ public final class Inventory {
         return m;
     }
 
+    /** What a finished setup still owes: the model servers it could not install, with the reason it gave; "" when all are there.
+     *  The script goes on past them, so its end alone does not say so: "done" stood beside seven servers that were missing. */
+    public static String notBuilt(String text) {
+        String ports = "", why = "";
+        for (String l : (text == null ? "" : text).split("\n")) {
+            l = l.trim();
+            if (l.startsWith("NOTE these model servers did not build:")) { ports = l.substring(l.indexOf(':') + 1).trim(); int dot = ports.indexOf('.'); if (dot >= 0) ports = ports.substring(0, dot).trim(); }
+            else if (l.startsWith("NOTE ") && why.isEmpty()) why = l.substring(5).trim();
+        }
+        return ports.isEmpty() ? "" : "These model servers are not installed: " + ports.replaceAll("\\s+", ", ") + "." + (why.isEmpty() ? "" : " " + why) + " Everything else is.";
+    }
+
     /** The source revision is part of a source recipe, and the package checksum is part of a prebuilt one. */
     static String recipeSha(String text) {
         return recipeSha(text, portForRecipe(text), enginesObject(enginesText()));

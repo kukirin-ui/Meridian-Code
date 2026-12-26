@@ -149,7 +149,7 @@ final class CoreChecks {
     static String start(Context c, int port) throws Exception {
         long t0 = System.currentTimeMillis();
         String id = new JSONObject(CorePorts.start(c, port)).optString("id");
-        String evicted = "";
+        String evicted = ""; int ended = 0;
         while (System.currentTimeMillis() - t0 < START_MS) {
             Thread.sleep(POLL_MS);
             JSONObject r = new JSONObject(CorePorts.result(c, id));
@@ -158,6 +158,8 @@ final class CoreChecks {
             if (!w[0].isEmpty()) return "STATE=refused\nWHY=" + one(w[0]) + "\nEVICTED=" + evicted + "\n";
             if ("UP".equals(health(c, port))) return "STATE=up\nMS=" + (System.currentTimeMillis() - t0) + "\nEVICTED=" + evicted + "\n";
             if ("error".equals(r.optString("state"))) return "STATE=failed\nWHY=" + one(r.optString("err") + " " + r.optString("text")) + "\nEVICTED=" + evicted + "\n";
+            /* the start script has ended and nothing answers: its own last words say why, waiting out START_MS says nothing */
+            if ("done".equals(r.optString("state")) && ++ended >= 3) { String t = one(r.optString("text") + " " + r.optString("err")); return "STATE=failed\nWHY=" + (t.isEmpty() ? "the start script ended without a word" : t.length() > 300 ? t.substring(t.length() - 300) : t) + "\nEVICTED=" + evicted + "\n"; }
         }
         return "STATE=failed\nWHY=it did not answer within " + START_MS / 1000 + " s\nEVICTED=" + evicted + "\n";
     }

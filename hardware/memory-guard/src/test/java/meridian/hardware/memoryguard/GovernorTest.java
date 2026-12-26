@@ -55,6 +55,21 @@ public class GovernorTest {
         assertTrue(a.lease.holding());
     }
 
+    /** S26, 26 December: 11.6 GB, 9 GB in use, Aurora's voice loaded: "it needs 128 MB and 18 MB is free", so setup never ran */
+    @Test public void aSmallJobRunsWhenAndroidHasMemoryAndABigOneStillWaits() {
+        Governor g = new Governor(); Governor.Phone p = new Governor.Phone();
+        p.ramTotalMb = 11631; p.ramUsedByOthersMb = 9518; p.bigCores = 4; p.tempC = 35; p.batteryPct = 80; p.wifi = false; p.mobileData = true;
+        g.phone(p);
+        g.ask("aurora-voice", Rank.OWNER_NOW, Need.of(350, 0), true, 0, 1);
+        assertEquals(Kind.GRANTED, g.ask("setup", Rank.DOWNLOAD, Need.of(128, 0).net(true), true, 0, 2).kind);
+        assertEquals(Kind.GRANTED, g.ask("index", Rank.INDEX, Need.of(256, 1), true, 0, 3).kind);
+        assertEquals("a model is no small job", Kind.QUEUED, g.ask("8080", Rank.MODEL, Need.of(3000, 0), false, 0, 4).kind);
+        g.ask("another", Rank.INDEX, Need.of(256, 1), true, 0, 5);
+        assertEquals("half of Android's share stays Android's", Kind.QUEUED, g.ask("one more", Rank.UPKEEP, Need.of(256, 0), true, 0, 6).kind);
+        p.memState = MemRules.State.LOW; Governor h = new Governor(); h.phone(p);
+        assertEquals("not when Android is short of memory", Kind.QUEUED, h.ask("setup", Rank.DOWNLOAD, Need.of(600, 0).net(true), true, 0, 6).kind);
+    }
+
     @Test public void aJobThatCanNeverFitIsRefusedWithWhy() {
         Governor g = phone();
         Governor.Answer a = g.ask("a 70B model", Rank.MODEL, Need.of(40 * 1024, 2), false, 0, 1);

@@ -1544,7 +1544,7 @@ function homeView() {
     + '<button type="button" class="nmst" data-go="settings"><span class="k">' + E("Mode") + '</span><span class="v"><i class="m"></i>' + E(fam ? "With Chat" : "Standalone") + '</span><small>' + E(fam ? "Uses Meridian Chat's model" : "Uses its own model") + '</small></button>'
     + '</div>';
   var clip = ""; try { clip = state.clip; } catch (e) {}
-  if (clip) h += '<article class="plate nmclip"><p class="sec">' + E("Copied link") + '</p><p class="cliptext">' + E(clip) + '</p>' + actionGrid("quick") + '</article>';
+  if (clip) h += '<article class="plate nmclip"><p class="sec">' + E("Copied link") + '</p><p class="cliptext">' + E("You copied a web link. NullCloud reads it when you tap one of these.") + '</p>' + actionGrid("quick") + '</article>';
   if (!fam && !m) h += '<section class="nmcta"><b>' + E("Set up a model") + '</b><p>' + E("Pick a recommended model for this phone, or a .gguf you already have.") + '</p><button class="btn" type="button" data-go="tools">' + E("Open Model") + '</button></section>';
   h += '<section><p class="nmsec">' + E("Start") + '</p><div class="nmgrid">'
     + '<button type="button" class="nmtile" data-go="read"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 1 0-6l2-2a4 4 0 0 1 6 6l-1 1M14 10a4 4 0 0 1 0 6l-2 2a4 4 0 0 1-6-6l1-1"/></svg><em>' + E("Read a link") + '</em></button>'
@@ -1833,13 +1833,18 @@ function go(view) {
   render();
 }
 
-/* ---------- clipboard: "use the copied link" ---------- */
+/* ---------- clipboard: "use the copied link" ----------
+   Opening the app only asks whether a link was copied and when (NC.clipLink: Android's description of it, not its text). What was
+   copied is read when the owner taps one of the buttons under it, never by itself: it can be a password. */
 function readClip() {
-  if (!NC) return;
-  const c = String(NC.clip() || "").trim();
-  const m = c.match(/https?:\/\/\S+/i);
-  const val = m ? m[0] : "";
-  if (val && val !== localStorage.getItem("nc16-clip-used")) state.clip = val; else state.clip = "";
+  let at = ""; try { at = NC && NC.clipLink ? String(NC.clipLink() || "") : ""; } catch (e) { at = ""; }
+  state.clip = at && at !== localStorage.getItem("nc-clip-used") ? at : "";
+}
+function takeClip() {
+  try { localStorage.setItem("nc-clip-used", state.clip); } catch (e) {}
+  state.clip = "";
+  const m = String(NC && NC.clip() || "").match(/https?:\/\/\S+/i);
+  return m ? m[0] : "";
 }
 function useSource(text, action) {
   state.pdf = null;
@@ -2036,7 +2041,7 @@ document.addEventListener("click", function (ev) {
   if (el.hasAttribute("data-view")) return go(el.getAttribute("data-view"));
   if (el.hasAttribute("data-go")) return go(el.getAttribute("data-go"));
   if (el.hasAttribute("data-run")) { state.action = el.getAttribute("data-run"); return render(); }
-  if (el.hasAttribute("data-quick")) { const c = state.clip; try { localStorage.setItem("nc16-clip-used", c); } catch (e) {} state.clip = ""; return useSource(c, el.getAttribute("data-quick")); }
+  if (el.hasAttribute("data-quick")) { const c = takeClip(); if (!c) { toast("What was copied holds no web link."); return render(); } return useSource(c, el.getAttribute("data-quick")); }
   if (el.hasAttribute("data-lib")) { loadLibrary(); state.openItem = state.library[Number(el.getAttribute("data-lib"))] || null; state.view = "library"; return render(); }
   if (el.hasAttribute("data-dl")) return startDownload(el.getAttribute("data-dl"));
   if (el.hasAttribute("data-usescan")) { const f = (state.scan.list || [])[Number(el.getAttribute("data-usescan"))]; if (f) useModelPath(f.path); return; }

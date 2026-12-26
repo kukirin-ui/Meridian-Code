@@ -5,7 +5,7 @@
 # Inventory.java (LLAMA_REPO, LLAMA_REF); they are not copied into this script.
 # Two ports with the same flags are the same package:
 #   meridian-engine-<gpu|cpu>-<first 12 chars of LLAMA_REF>-android-arm64.tar.gz
-# The archive holds bin/llama-server, lib/*.so, LICENSE-llama.cpp and engine.json.
+# The archive holds bin/llama-server (one file, everything of ours linked in), an empty lib/, LICENSE-llama.cpp and engine.json.
 # Nothing here is uploaded.
 set -eu
 PORT=${1:?port}
@@ -26,9 +26,9 @@ KIND=cpu
 case " $FLAGS " in *" -DGGML_VULKAN=ON "*|*" -DGGML_VULKAN=ON") KIND=gpu ;; esac
 case " $FLAGS " in *" -DGGML_VULKAN=OFF "*) KIND=cpu ;; esac
 # android-28, not 24: the NDK's libvulkan.so stub is in the API 28 sysroot, and every armv8.6-a phone
-# (the only phones that can run this package) is Android 10 or newer. c++_static so the package needs no
-# libc++_shared.so from outside. Shared libraries because each port keeps its own lib/*.so; the owner's
-# measured build was static, and that is a phone-side choice this package format does not use.
+# (the only phones that can run this package) is Android 10 or newer. One static program, as in the owner's measured build:
+# c++_static is only right for one binary (NDK, C++ library support), and nothing has to be found on the phone. Without OpenMP:
+# the NDK's libomp.so is not on a phone, and llama.cpp's own threads do the same work (docs/android.md builds it so too).
 API=28
 NDK=${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}
 if [ -z "$NDK" ]; then
@@ -70,7 +70,22 @@ case " $FLAGS " in
   *" -DGGML_VULKAN=ON "*)
     [ -n "$VULKAN" ] || { echo "FAILED the NDK has no libvulkan.so to link"; exit 1; }
     command -v glslc >/dev/null 2>&1 || { echo "FAILED glslc is required so Vulkan shaders are compiled on this machine"; exit 1; }
-    EXTRA="-DGGML_VULKAN=ON -DVulkan_LIBRARY=$VULKAN -DVulkan_GLSLC_EXECUTABLE=$(command -v glslc)"
+    # the shaders a compiler cannot read are left out without an error, and the phone then runs slower ones for good
+    for t in coopmat integer_dot bfloat16; do
+      glslc -o /dev/null -fshader-stage=compute --target-env=vulkan1.3 "$SRC/ggml/src/ggml-vulkan/vulkan-shaders/feature-tests/$t.comp" >/dev/null 2>&1 \
+        || { echo "FAILED this glslc is too old for $t (the NDK's own is from 2022): take a current shaderc"; exit 1; }
+    done
+    headers() { # NAME COMMIT: Khronos headers, pinned; the NDK has no vulkan.hpp and no SPIR-V headers
+      [ -d "$OUT/src/$1/.git" ] || { git init "$OUT/src/$1" >/dev/null; git -C "$OUT/src/$1" remote add origin "https://github.com/KhronosGroup/$1"; }
+      git -C "$OUT/src/$1" fetch -q --depth 1 origin "$2"; git -C "$OUT/src/$1" checkout -q --detach FETCH_HEAD
+    }
+    headers Vulkan-Headers b32b336a4e540ca06c830c48deee337b6f5bca20
+    headers SPIRV-Headers ce4f29cd5a7b810166292fcf2bb0f7fb9918c60e
+    cmake -S "$OUT/src/SPIRV-Headers" -B "$OUT/build-spirv" -DCMAKE_INSTALL_PREFIX="$OUT/spirv" >/dev/null
+    cmake --install "$OUT/build-spirv" >/dev/null
+    SPIRV=$(CDPATH= cd "$OUT/spirv" && find "$PWD" -name SPIRV-HeadersConfig.cmake -exec dirname {} \; | head -n 1)
+    VKH=$(CDPATH= cd "$OUT/src/Vulkan-Headers/include" && pwd)
+    EXTRA="-DGGML_VULKAN=ON -DVulkan_LIBRARY=$VULKAN -DVulkan_INCLUDE_DIR=$VKH -DSPIRV-Headers_DIR=$SPIRV -DVulkan_GLSLC_EXECUTABLE=$(command -v glslc)"
     ;;
 esac
 case " $FLAGS " in
@@ -98,7 +113,7 @@ esac
 cmake -S "$SRC" -B "$BUILD" -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-$API -DANDROID_STL=c++_static \
-  -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+  -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF \
   -DCMAKE_SHARED_LINKER_FLAGS="$PAGE16" -DCMAKE_EXE_LINKER_FLAGS="$PAGE16" \
   -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
   $EXTRA $FLAGS
@@ -107,9 +122,10 @@ if [ -f "$BUILD/bin/llama-server" ]; then cp -f "$BUILD/bin/llama-server" "$STAG
 elif [ -f "$BUILD/llama-server" ]; then cp -f "$BUILD/llama-server" "$STAGE/bin/llama-server"
 else echo "FAILED llama-server was not produced"; exit 1; fi
 chmod 755 "$STAGE/bin/llama-server"
-find "$BUILD" -type f \( -name '*.so' -o -name '*.so.*' \) | while IFS= read -r f; do
-  cp -f "$f" "$STAGE/lib/$(basename "$f")"
-done
+"$TOOL/bin/llvm-strip" --strip-all "$STAGE/bin/llama-server"
+# only what every phone has: anything else would first be missed on the owner's phone
+BAD=$("$TOOL/bin/llvm-readelf" -d "$STAGE/bin/llama-server" | sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p' | grep -vxE 'lib(c|m|dl|log|android|vulkan|OpenCL)\.so' || true)
+[ -z "$BAD" ] || { echo "FAILED llama-server needs libraries that are not on a phone: $BAD"; exit 1; }
 # engine.json: the pin, the NDK, the flags, and each file's sha256. readelf NEEDED is recorded when readelf exists.
 python3 - "$STAGE" "$LLAMA_REF" "$NDK_REV" "$API" "$FLAGS" <<'PY'
 import hashlib, json, os, subprocess, sys

@@ -74,6 +74,8 @@ final class PhoneReader {
     }
 
     private static PhoneRead app;
+    /** why the last reading was not taken, null when it was; said once */
+    private static String refused;
 
     private static void read(Context c) throws Exception {
         long now = System.currentTimeMillis();
@@ -86,7 +88,9 @@ final class PhoneReader {
         if (j == null) j = new JSONObject().put("at", now);
         if (app == null) app = new PhoneRead(c);
         try { j.put("probe", new JSONObject(app.probe())); } catch (Throwable ignored) { android.util.Log.w("core.work", "a phone reading was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
-        try { j.put("status", new JSONObject(app.status())); } catch (Throwable ignored) { android.util.Log.w("core.work", "a phone reading was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+        /* "about", not "status": that is the phone's heat level, a number. Written over it, the port's own rule refused every reading,
+           so since 13 December no app had any (S26, 26 December: "117 readings in a row failed") */
+        try { j.put("about", new JSONObject(app.status())); } catch (Throwable ignored) { android.util.Log.w("core.work", "a phone reading was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         /* memory in kB, as PhoneTlm writes it, when the helper gave none */
         JSONObject p = j.optJSONObject("probe");
         if (!j.has("memTotal") && p != null && p.optLong("memTotal") > 0) {
@@ -108,7 +112,11 @@ final class PhoneReader {
                 j.put("ramPlusEnabled", j.optLong("ramPlusMB", 0) > 0 && swapTotal > 0 && swapFree >= 0 && swapFree <= swapTotal);
             }
         }
+        if (!j.has("zones")) j.put("zones", new org.json.JSONArray());   /* no helper: no sensors, and the memory still goes out */
         last = j;
-        FamilyDataProvider.publish(c, "tlm.phone", j.toString());
+        android.os.Bundle b = FamilyDataProvider.publish(c, "tlm.phone", j.toString());
+        String no = b == null ? null : b.getString("err");
+        if (no != null && !no.equals(refused)) android.util.Log.w("core.work", "Core's own phone reading was refused: " + no);
+        refused = no;
     }
 }

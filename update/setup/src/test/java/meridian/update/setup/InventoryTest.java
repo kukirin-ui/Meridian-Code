@@ -247,8 +247,8 @@ public class InventoryTest {
         assertTrue(w.contains("pkg vulkan-loader-android\n"));
         for (String gone : new String[] { "clang", "make", "cmake", "ninja", "vulkan-headers", "shaderc", "opencl-headers", "ocl-icd", "clinfo" })
             assertFalse("build tool stays off the always-installed list: " + gone, w.contains("pkg " + gone + "\n"));
-        assertTrue(w.contains("source " + Inventory.LLAMA_REPO + " " + Inventory.LLAMA_REF + "\n"));
-        String gpuRecipe = recipeText(Ports.named("gpu"));
+        assertFalse("nothing is compiled on the phone", w.contains("\nsource "));
+        String gpuRecipe = "source -DGGML_VULKAN=ON";   /* a port may still ask for a source build */
         assertEquals(Inventory.sha256(gpuRecipe + "\\nsource " + Inventory.LLAMA_REPO + " " + Inventory.LLAMA_REF),
             Inventory.recipeSha(gpuRecipe));
         assertNotEquals("a source pin change invalidates source builds", Inventory.sha256(gpuRecipe), Inventory.recipeSha(gpuRecipe));
@@ -260,12 +260,12 @@ public class InventoryTest {
         assertEquals("prebuilt cpu", recipeText(8085));
         assertEquals("prebuilt gpu", recipeText(8080));
         assertEquals("prebuilt gpu", recipeText(8081));
-        assertTrue(recipeText(8083).startsWith("source "));
+        assertEquals("prebuilt gpu", recipeText(8083));
         String sha = Inventory.recipeSha(text);
         assertTrue(w.contains("bin " + cpu + " " + sha + "\n"));
         assertTrue(w.contains("cmake " + cpu + " " + sha + " " + text + " "));
         assertTrue(w.contains("meridian-engine-cpu-" + Inventory.LLAMA_REF.substring(0, 12) + "-android-arm64.tar.gz"));
-        assertTrue(w.contains(" - 0\n"));
+        assertFalse("no engine without its checksum and size", w.contains(" - 0\n"));
         assertTrue(w.contains("bin " + Ports.named("main") + " "));
         assertTrue(w.contains("bin " + Ports.model("embedding") + " "));
         assertTrue(w.contains("search 0 " + Ports.model("search") + "\n"));
@@ -289,7 +289,7 @@ public class InventoryTest {
             for (String p : PORTS) {
                 String portRecipe = Inventory.recipeSha(recipeText(Integer.parseInt(p)));
                 JSONObject entry = new JSONObject().put("recipe", portRecipe).put("file", BIN_SHA);
-                if (recipeText(Integer.parseInt(p)).startsWith("source ")) {
+                if (p.equals(gpu)) {   /* one port with runtime libraries of its own, recorded with it */
                     Path lib = phone.home.resolve(".meridian/ports/" + p + "/lib/libllama.so");
                     Files.createDirectories(lib.getParent()); Files.writeString(lib, "runtime-library-" + p);
                     entry.put("libs", runtimeLibSha(lib.getParent()));
@@ -440,11 +440,25 @@ public class InventoryTest {
         } finally { delete(tmp); }
     }
 
+    /** a setup that went on past an engine it could not install does not end as "done" */
+    @Test public void aSetupThatLeftServersOutSaysWhichAndWhy() {
+        assertEquals("", Inventory.notBuilt("STEP 6/6 Done\nSETUP_DONE\n"));
+        assertEquals("", Inventory.notBuilt(null));
+        assertEquals("These model servers are not installed: 8080, 8084. The ready-built engine did not download. Everything else is.",
+            Inventory.notBuilt("OK packages\nNOTE The ready-built engine did not download.\nNOTE The ready-built engine did not download.\nNOTE these model servers did not build: 8080 8084. The others are ready; Run setup tries again.\nSETUP_DONE\n"));
+    }
+
     /** engines.json's llamaRef is the pin, and ports that share a package share its url, sha256 and size */
     @Test public void everyEngineRefIsThePinAndSharedPackagesMatch() throws Exception {
         JSONObject e = new JSONObject(Files.readString(Path.of("conf/engines.json")));
-        for (String p : new String[] { "8080", "8081", "8082", "8084", "8085" })
-            assertEquals(p, Inventory.LLAMA_REF, e.getJSONObject(p).getString("llamaRef"));
+        for (String p : PORTS) {
+            JSONObject o = e.getJSONObject(p);
+            assertEquals(p, Inventory.LLAMA_REF, o.getString("llamaRef"));
+            /* until 26 December these were empty: setup found no engine, copied Termux's small launcher and said "done" */
+            assertTrue(p + ": the engine's package is made and named by its checksum", o.getString("sha256").matches("[0-9a-f]{64}"));
+            assertTrue(p + ": and its size", o.getLong("bytes") > 1_000_000L);
+        }
+        assertEquals(e.getJSONObject("8080").toString(), e.getJSONObject("8083").toString());
         assertEquals(e.getJSONObject("8080").toString(), e.getJSONObject("8081").toString());
         assertEquals(e.getJSONObject("8082").toString(), e.getJSONObject("8084").toString());
         assertEquals(e.getJSONObject("8082").toString(), e.getJSONObject("8085").toString());

@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.7 (2026-12-26)
+
+- **The models have their engines.** Setup downloads llama.cpp ready-built for the CPU and for the GPU, checks each file and installs it for six ports. Until now the files were never published, and Setup said "done" without them. A release now stops when one is missing.
+- **Core's readings of the phone reach every app again.** Its own rule refused each one since 13 December, so memory, heat and battery stayed empty. Small jobs also no longer wait for memory that Android has free.
+- **Calmer apps.** NullCloud no longer reads your clipboard when it opens, Aurora asks for your name once, and when you write to her only her window moves above the keyboard. Termux shows the same state in every app.
+
 ## 4.1.6 (2026-12-26)
 
 - **An online agent can use the phone, with your Allow.** Over Online access, Claude or another agent can now see Meridian's screens, tap, type, film them, read their logs and time how fast they open. One Allow lasts an hour and covers only Meridian's five apps.

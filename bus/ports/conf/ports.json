@@ -26,7 +26,7 @@
   "cap.now": {
    "type": "tlm",
    "owner": "core",
-   "desc": "What access this phone gives: Core's helper (shell user) and root. Core finds out once when it starts (meridian.phone.elevation HelperMode) and CoreApp.publishCap writes it on every helper state change; every app hides what the phone cannot run. 3.0.00: wake true = this Core opens family apps for their work (cmd wake/release); the apps then never open each other.",
+   "desc": "What access this phone gives: Core's helper (shell user) and root. Core finds out once when it starts (meridian.phone.elevation HelperMode) and CoreApp.publishCap writes it on every helper state change; every app hides what the phone cannot run. 3.0.00: wake true = this Core opens family apps for their work (cmd wake/release); the apps then never open each other. termux: whether Termux ran the last command Core gave it (absent until it was asked once); the apps show it, because Core carries their Termux jobs.",
    "schema": {
     "type": "object",
     "required": [
@@ -50,6 +50,9 @@
       "type": "boolean"
      },
      "wake": {
+      "type": "boolean"
+     },
+     "termux": {
       "type": "boolean"
      }
     }

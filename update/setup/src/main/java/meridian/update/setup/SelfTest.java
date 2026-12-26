@@ -279,7 +279,7 @@ public final class SelfTest {
             ask("chat", "models.serve"), ask("chat", "media.make"), ask("chat", "media.diagram"), ask("chat", "research.read"),
             ask("chat", "knowledge.brief").quick(), ask("chat", "knowledge.reply"), ask("chat", "knowledge.translate"), ask("chat", "repair.doctor").quick(), ask("chat", "research.web").quick(), ask("chat", "research.keep"),
             ask("chat", "models.ready").quick(), ask("chat", "models.answer"), ask("chat", "models.better"), ask("chat", "models.adapter"),
-            new Step("engines.parallel", "launch", "Parallel opens", 0, PARALLEL),
+            new Step("engines.parallel", "launch", "Parallel opens", 0, PARALLEL).quick(),   /* asked in the background Android has it asleep: 70 s a question and no answer */
             ask("parallel", "run.tools"), ask("parallel", "run.code"), ask("parallel", "build.look").quick(), ask("parallel", "aurora.tools").quick(), ask("parallel", "aurora.tool").quick(), ask("parallel", "repair.diagnose"), ask("parallel", "repair.fix")));
         all.add(new Part("Fixer", PARALLEL,
             new Step("fixer.open", "launch", "Parallel opens", 0, PARALLEL).quick(),

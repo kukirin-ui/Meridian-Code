@@ -299,7 +299,7 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
   D.addEventListener("keydown", function (ev) { if ((ev.key === "Enter" || ev.key === " ") && ev.target && ev.target.hasAttribute && ev.target.hasAttribute("data-mshell-logo")) { ev.preventDefault(); open(); } if (ev.key === "Escape") close(); });
   D.addEventListener("visibilitychange", function () { if (!D.hidden) { checkIn(); refresh(); } });
   function fillHeads() { D.querySelectorAll("[data-mshell-head]").forEach(function (el) { if (!el.firstChild) el.innerHTML = head({ settings: el.getAttribute("data-mshell-head") !== "conn" }); }); }
-  function start() { armLogo(); fillHeads(); checkIn(); paintHead(); }
+  function start() { armLogo(); fillHeads(); checkIn(); paintHead(); if (window.MeridianPage && MeridianPage.afterPaint) MeridianPage.afterPaint(watchCore); else watchCore(); }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", start); else start();
   try { new MutationObserver(function () { armLogo(); fillHeads(); }).observe(D.documentElement, { childList: true, subtree: true }); } catch (e) { }
 
@@ -309,7 +309,13 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
      Otherwise the setup line is copied and Termux opens; paste, Enter, and the line brings you back to this app. */
   var TX_KEY = "mshell-termux", txBusy = false, txOverride = "";
   var REFUSED = /allow-external-apps|command permission is off|Termux is not installed/i, ASLEEP = /Termux was asleep/i;
-  function txState() { return txBusy ? "busy" : txStored(); }
+  /* with Core there, Core carries the app's Termux jobs and says whether Termux ran the last one (cap.now); an app that has not
+     asked Termux itself yet would else show "off" beside a Termux that works */
+  var txCore = null;
+  function txFromCore(c) { var v = c && typeof c.termux === "boolean" ? c.termux : null; if (v === txCore) return; txCore = v; paintHead(); }
+  function watchCore() { try { if (window.MeridianBus && SELF !== "gaming") MeridianBus.subscribe("cap.now", txFromCore); } catch (e) { } }
+  function txState() { return txBusy ? "busy" : txCore !== null && coreThere() ? (txCore ? "on" : "off") : txStored(); }
+  function coreThere() { try { return !!window.MeridianWork && MeridianWork.available() === "1"; } catch (e) { return false; } }
   function txStored() { if (txOverride) return txOverride; try { return localStorage.getItem(TX_KEY) === "on" ? "on" : "off"; } catch (e) { return "off"; } }
   function txSet(on) {
     var was = txStored(), now = on ? "on" : "off";
@@ -494,6 +500,6 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
   setTimeout(function () { armTermux(); armNc(); }, 0);
 
   window.MeridianFamilyUi = { shell: true, apps: APPS, self: SELF, open: open, close: close, status: status, head: head, refresh: refresh,
-    linkWords: linkWords, linkHtml: linkHtml, termux: txState, connectTermux: function () { return txConnect(); }, checkTermux: function (say) { return txVerify(say !== false); }, termuxLine: txLine, coreLinksTermux: coreLinks, toast: toast,
+    linkWords: linkWords, linkHtml: linkHtml, termux: txState, connectTermux: function () { return txConnect(); }, checkTermux: function (say) { return txVerify(say !== false); }, termuxLine: txLine, _core: txFromCore, coreLinksTermux: coreLinks, toast: toast,
     plate: function () { return ""; }, rowHtml: function () { return ""; } };
 })();

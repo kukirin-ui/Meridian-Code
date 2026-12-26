@@ -40,8 +40,9 @@ import meridian.kernel.rust.RustCore;
  *                                                      every access ends (nothing of it is ever written down)
  */
 public final class GateServer implements Closeable {
-    /** how long one call may keep an agent waiting: Claude gives up after 240 s */
-    public static final long WAIT_MS = 170_000, SILENT_MS = 90_000, KEEP_MS = 30 * 60_000;
+    /** how long one call may keep an agent waiting before it gets a ticket. The tunnel itself ends an answer that takes about 100 s
+     *  ("Bad Gateway", S26, 26 December: a command that waited for the owner's Allow was lost that way) */
+    public static final long WAIT_MS = 60_000, SILENT_MS = 90_000, KEEP_MS = 30 * 60_000;
     static final int HEAD_MAX = 32 * 1024, BODY_MAX = 1 << 20, AT_ONCE = 12, WORKS = 6;
 
     /** what Core does for the gate */

@@ -144,6 +144,7 @@ public class CoreActivity extends Activity {
         web.addJavascriptInterface(new meridian.front.shell.BackGesture(this, this::pageBack), "MeridianBackState");
         web.addJavascriptInterface(opener, "MeridianOpen");
         web.addJavascriptInterface(new ShareOut(this), "MeridianShareOut");
+        SystemBars.bridge(web);
         web.addJavascriptInterface(new meridian.front.shell.FamilyOpen(this), "MeridianApps");   /* the system map opens the page an engine lives on */
         MemoryGovernor.attachWebView(web);
         AssetOrigin.load(this, web);
@@ -227,11 +228,14 @@ public class CoreActivity extends Activity {
        paste is the least it can be. */
     static final String RUN_COMMAND = "com.termux.permission.RUN_COMMAND";
     private boolean linkAfterPermission;
+    private long askedAt;
+    /** Android's own question; when Android no longer shows it, its page for Core opens (onRequestPermissionsResult) */
+    private void askFor(String permission, int code) { askedAt = android.os.SystemClock.elapsedRealtime(); requestPermissions(new String[] { permission }, code); }
     String linkTermux() {
         try { getPackageManager().getPackageInfo("com.termux", 0); }
         catch (Exception missing) { return "{\"ok\":false,\"why\":\"Termux is not installed: tap Set up Termux first.\"}"; }
         runOnUiThread(() -> {
-            if (checkSelfPermission(RUN_COMMAND) != android.content.pm.PackageManager.PERMISSION_GRANTED) { linkAfterPermission = true; requestPermissions(new String[] { RUN_COMMAND }, 42); return; }
+            if (checkSelfPermission(RUN_COMMAND) != android.content.pm.PackageManager.PERMISSION_GRANTED) { linkAfterPermission = true; askFor(RUN_COMMAND, 42); return; }
             handToTermux();
         });
         return "{\"ok\":true}";
@@ -247,6 +251,16 @@ public class CoreActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
+        boolean no = results.length > 0 && results[0] != android.content.pm.PackageManager.PERMISSION_GRANTED;
+        /* refused twice before: Android answers no at once and shows nothing, so a tap did nothing at all. Its own page for Core
+           is where the owner can still allow it */
+        if (no && android.os.SystemClock.elapsedRealtime() - askedAt < 600) {
+            linkAfterPermission = false;
+            android.widget.Toast.makeText(this, "Android does not ask again: tap Permissions here and allow it.", android.widget.Toast.LENGTH_LONG).show();
+            try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", getPackageName(), null))); }
+            catch (android.content.ActivityNotFoundException e) { android.util.Log.w("MeridianCore", "Android's page for Core did not open", e); }
+            return;
+        }
         if (code == 42 && linkAfterPermission) { linkAfterPermission = false; handToTermux(); }
     }
     /* Termux ran the line and opened Core again: check the link and go on with Setup, and tell the page */
@@ -430,7 +444,7 @@ public class CoreActivity extends Activity {
                 case "setup.check": return MeridianSetup.check(c).toString();
                 case "termux.connect": return MeridianSetup.connectionCheck(c).toString();
                 case "setup.removeOld": return MeridianSetup.removeOld(c, a.optString("path")).toString();
-                case "setup.permit": runOnUiThread(() -> requestPermissions(new String[] { "com.termux.permission.RUN_COMMAND" }, 41)); return "{\"ok\":true}";
+                case "setup.permit": runOnUiThread(() -> askFor(RUN_COMMAND, 41)); return "{\"ok\":true}";
                 case "setup.run": MeridianSetup.tick(c, false); return MeridianSetup.stateJson(c).toString();
                 case "setup.mobile": MeridianSetup.tick(c, true); return MeridianSetup.stateJson(c).toString();
                 case "setup.answer": MeridianSetup.answer(c, a.optString("id"), a.optBoolean("yes", true)); return "{\"ok\":true}";
@@ -550,7 +564,7 @@ public class CoreActivity extends Activity {
                    typed in this page cannot work, Android closes "Pair with device" as soon as Core comes to the front */
                 case "elev.pairStart": {
                     if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                        runOnUiThread(() -> requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 41));
+                        runOnUiThread(() -> askFor(android.Manifest.permission.POST_NOTIFICATIONS, 41));
                         return no("Allow Meridian Core's notifications first: the pairing code is typed there. Then tap Pair again.");
                     }
                     PairNotify.Listener listener = (ok, d) -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.corePaired&&corePaired(" + ok + "," + JSONObject.quote(d) + ")", null); });
@@ -571,7 +585,7 @@ public class CoreActivity extends Activity {
                 case "aurora.state": return com.meridian.core.auralis.Auralis.handle(c, "state", "{}", "core").toString();
                 case "aurora": {
                     String op = a.optString("op");
-                    if ("permit".equals(op)) { runOnUiThread(() -> requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, 45)); return "{\"ok\":true}"; }
+                    if ("permit".equals(op)) { runOnUiThread(() -> askFor(android.Manifest.permission.RECORD_AUDIO, 45)); return "{\"ok\":true}"; }
                     JSONObject args = a.optJSONObject("args");
                     return com.meridian.core.auralis.Auralis.handle(c, op, args == null ? "{}" : args.toString(), "core").toString();
                 }

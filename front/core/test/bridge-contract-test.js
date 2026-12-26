@@ -68,7 +68,9 @@ assert(pairingRoute.includes("pairingListener = listener;") && pairingRoute.incl
 assert(pairingRoute.includes("Keep the callback if Settings could not be opened"), "manual Settings fallback must retain the pairing callback");
 assert(pairingRoute.indexOf("Build.VERSION.SDK_INT >= 33") >= 0, "Android 13+ notification permission must be checked before pairing");
 assert(pairingRoute.indexOf("checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)") >= 0, "pairing must check notification permission before relying on RemoteInput");
-assert(pairingRoute.indexOf("requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }") >= 0, "pairing must request notification permission when missing");
+assert(pairingRoute.indexOf("askFor(android.Manifest.permission.POST_NOTIFICATIONS") >= 0, "pairing must request notification permission when missing");
+const asked = section("    @Override public void onRequestPermissionsResult(", "    /* Termux ran the line");
+assert((source.match(/requestPermissions\(new String/g) || []).length === 1 && asked.includes("ACTION_APPLICATION_DETAILS_SETTINGS"), "a permission Android no longer asks for opens its page: every ask goes through askFor");
 const destroy = section("    @Override protected void onDestroy()", "    /* Back goes to the page first");
 assert(destroy.includes("if (PairNotify.listener == pairingListener) PairNotify.listener = null;"), "destroyed Activity must release only its own pairing listener");
 assert(destroy.includes("WebView doomed = web;") && destroy.includes("web = null;"), "destroy must invalidate the Activity's WebView reference before teardown");

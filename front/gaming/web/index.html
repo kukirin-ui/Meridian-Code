@@ -1087,7 +1087,7 @@ function coreLive(p) {
 }
 function phone() {
   const d = coreReading();
-  if (d && d.status) statusCache = Object.assign({}, d.status);
+  if (d && d.about) statusCache = Object.assign({}, d.about);
   else try { statusCache = JSON.parse(MeridianPhone.status()); } catch (e) {}
   return coreFacts(statusCache);
 }

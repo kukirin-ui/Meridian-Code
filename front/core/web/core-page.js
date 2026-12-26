@@ -151,7 +151,8 @@
   function start(method, args, done, raw) {
     if (!W.MeridianCore || typeof MeridianCore.start !== "function") { done({ ok: false, why: "not connected" }); return; }
     var w = stepOf(method, args), told = done;
-    if (w) done = function (r) { var why = r && (r.why || r.err || r.error); w.end(!!(r && r.ok !== false && !why), r && r.ok !== false && !why ? String(r.note || r.out || "") : String(why || "Core did not answer.")); told(r); };
+    /* a repair that only starts something (setup) comes back UNRESOLVED: it runs, it did not fail */
+    if (w) done = function (r) { var why = r && (r.why || r.err || r.error); if (r && r.ok === false && !why && r.outcome === "UNRESOLVED") { w.end(true, String(r.note || "started")); told(r); return; } w.end(!!(r && r.ok !== false && !why), r && r.ok !== false && !why ? String(r.note || r.out || "") : String(why || "Core did not answer.")); told(r); };
     var name = "meridianCoreCb" + (++cbN);
     W[name] = function (json) { try { delete W[name]; } catch (e) {} if (raw) { done(typeof json === "string" ? json : ""); return; } var o; try { o = JSON.parse(json); } catch (e2) { o = { ok: false, why: String(json) }; } done(o); };
     MeridianCore.start(method, JSON.stringify(args || {}), name);

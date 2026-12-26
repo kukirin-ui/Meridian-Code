@@ -5,7 +5,7 @@ package meridian.bus.ports;
 public final class Ports {
     private Ports() { }
     /** the topology's fingerprint (tools/gen/genports.py topo()): the same string is in meridian-bus.js */
-    public static final String TOPO = "7b6e7729fedf";
+    public static final String TOPO = "438549fb7608";
     public static final String[][] APPS = {
         { "core", "com.meridian.core" },
         { "chat", "com.meridian.chat" },
@@ -15,7 +15,7 @@ public final class Ports {
     };
     /** name, type, owner, schema (JSON), keyed ("1" or ""), maxBytes */
     public static final String[][] ALL = {
-        { "cap.now", "tlm", "core", "{\"properties\":{\"level\":{\"enum\":[\"none\",\"shell\",\"root\"],\"type\":\"string\"},\"root\":{\"type\":\"boolean\"},\"shell\":{\"type\":\"boolean\"},\"wake\":{\"type\":\"boolean\"}},\"required\":[\"level\",\"shell\",\"root\"],\"type\":\"object\"}", "", "65536" },
+        { "cap.now", "tlm", "core", "{\"properties\":{\"level\":{\"enum\":[\"none\",\"shell\",\"root\"],\"type\":\"string\"},\"root\":{\"type\":\"boolean\"},\"shell\":{\"type\":\"boolean\"},\"termux\":{\"type\":\"boolean\"},\"wake\":{\"type\":\"boolean\"}},\"required\":[\"level\",\"shell\",\"root\"],\"type\":\"object\"}", "", "65536" },
         { "cmd.ask.chat", "cmd", "chat", "{\"properties\":{\"body\":{\"maxLength\":200000,\"type\":\"string\"},\"id\":{\"maxLength\":80,\"type\":\"string\"},\"kind\":{\"enum\":[\"ask\",\"ask-stop\",\"ask-answer\"],\"type\":\"string\"}},\"required\":[\"kind\",\"id\"],\"type\":\"object\"}", "", "600000" },
         { "cmd.ask.core", "cmd", "core", "{\"properties\":{\"body\":{\"maxLength\":200000,\"type\":\"string\"},\"id\":{\"maxLength\":80,\"type\":\"string\"},\"kind\":{\"enum\":[\"ask\",\"ask-stop\",\"ask-answer\"],\"type\":\"string\"}},\"required\":[\"kind\",\"id\"],\"type\":\"object\"}", "", "600000" },
         { "cmd.ask.gaming", "cmd", "gaming", "{\"properties\":{\"body\":{\"maxLength\":200000,\"type\":\"string\"},\"id\":{\"maxLength\":80,\"type\":\"string\"},\"kind\":{\"enum\":[\"ask\",\"ask-stop\",\"ask-answer\"],\"type\":\"string\"}},\"required\":[\"kind\",\"id\"],\"type\":\"object\"}", "", "600000" },

@@ -227,6 +227,7 @@ public final class CoreApp extends Application {
            Core starts). Written now and on every helper state change; this is Elevation's one state listener. */
         step("cap.now", () -> {
             com.meridian.core.elevation.Elevation.get(app).setListener((state, detail) -> background("meridian-cap", () -> publishCap(app)));
+            com.meridian.core.work.TermuxDone.changed = () -> background("meridian-cap", () -> publishCap(app));
             background("meridian-cap", () -> publishCap(app));
         });
     }
@@ -238,7 +239,8 @@ public final class CoreApp extends Application {
         boolean shell = e.liveState() == com.meridian.core.elevation.Elevation.STATE_RUNNING;
         boolean root = shell && meridian.phone.elevation.HelperMode.ROOT.equals(e.mode());
         try {
-            JSONObject cap = new JSONObject().put("level", root ? "root" : shell ? "shell" : "none").put("shell", shell).put("root", root);
+            JSONObject cap = new JSONObject().put("level", root ? "root" : shell ? "shell" : "none").put("shell", shell).put("root", root).put("wake", shell);   /* with the helper Core opens an app for its work itself (AppWake) */
+            Boolean tx = com.meridian.core.work.TermuxDone.answers(app); if (tx != null) cap.put("termux", tx.booleanValue());
             android.os.Bundle b = FamilyDataProvider.publish(app, "cap.now", cap.toString());
             if (b != null && b.containsKey("err")) android.util.Log.w("MeridianCore", "cap.now was refused: " + b.getString("err"));
         } catch (org.json.JSONException bad) {

@@ -324,11 +324,20 @@ public final class SelfCheck {
         return null;
     }
 
+    /** What an unknown error tells the owner; "" when nothing he could use: a bare exit code or a word of the command's own output
+     *  (36 times "exit 1" on 26 December), a job the Governor put off, a model that is not running (the port's own finding says so) */
+    static String says(String text) {
+        String t = text == null ? "" : text.trim();
+        if (t.matches("(?i)exit( code)?:? *-?\\d+") || t.length() < 8 && !t.contains(" ")) return "";
+        return t.startsWith("Governor held back ") || t.startsWith("no-model:") ? "" : t;
+    }
+
     static void errors(Facts f, List<Finding> out) {
         Map<String, Integer> count = new LinkedHashMap<>(); Map<String, Err> last = new HashMap<>(); Map<String, Catalogue.Rule> rule = new HashMap<>();
         for (Err e : f.errors) {
             Catalogue.Rule r = Catalogue.match(e.text);
             if (r == null && e.from.endsWith("· stopped")) continue;   /* a crash with no known cause is already item 7 */
+            if (r == null && says(e.text).isEmpty()) continue;
             String key = r != null ? "err:" + r.key : "err:?" + Integer.toHexString(Catalogue.sameAs(e.text).hashCode());
             Long repaired = f.errorRepairedAt.get(key);
             if (!stillShown(e.at, repaired == null ? 0 : repaired)) continue;

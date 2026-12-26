@@ -7,8 +7,8 @@ let fails = 0; const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const rows = {}, pages = {}; let seq = 0, crossed = "", leases = 0, open = true, started = [], cancelled = [];
 const put = (port, k, from, data) => { (rows[port] = rows[port] || {})[k] = JSON.stringify({ seq: ++seq, at: Date.now(), from: from, data: data }); Object.values(pages).forEach((w) => { if (w.__meridianData) w.__meridianData("port." + port); }); };
-function page(app, masker) {
-  const w = { setTimeout, clearTimeout, setInterval, clearInterval, AbortController, Date, Promise, JSON, console, MERIDIAN_APP: app, document: { hidden: false, addEventListener() { } } }; w.window = w; w.globalThis = w;
+function page(app, masker, doc) {
+  const w = { setTimeout, clearTimeout, setInterval, clearInterval, AbortController, Date, Promise, JSON, console, MERIDIAN_APP: app, document: doc || { hidden: false, addEventListener() { } } }; w.window = w; w.globalThis = w;
   w.MeridianData = { available: () => "1", get: (ns, k) => (rows[ns.replace("port.", "")] || {})[k] || "", list: (ns) => JSON.stringify(rows[ns.replace("port.", "")] || {}), watch: () => "ok",
     send: (port, j) => { const m = JSON.parse(j); if (port === "cmd.ask.core") { home(app, m); return '{"ok":true}'; } put(port, String(++seq).padStart(12, "0"), app, m); return '{"ok":true}'; },
     take: (port, k) => { if (k) delete (rows[port] || {})[k]; return '{"ok":true}'; } };
@@ -56,6 +56,12 @@ function home(from, m) { if (asked[m.id] && from === "parallel") done(m.id, JSON
   const n = ctxs.length; put("cmd.ask.parallel", "z1", "chat", { kind: "ask", id: "q1", body: '{"engine":"repair","ask":"fix","input":{"files":[]}}' });
   rows["cmd.ask.parallel"].z2 = JSON.stringify({ seq: 1, at: Date.now() - 60000, from: "core", data: { kind: "ask", id: "q2", body: '{"engine":"repair","ask":"fix","input":{"files":[]}}' } }); par.MeridianReach._take(); await wait(20);
   ok(ctxs.length === n && !Object.keys(rows["cmd.ask.parallel"]).length, "an ask not from Core, and one whose asker is long gone, are cleared and not run");
+  /* an ask that comes while the page is still being read waits until every engine has signed up */
+  { const kept = pages.parallel, ready = [], doc = { hidden: false, readyState: "loading", addEventListener: (e, f) => { if (e === "DOMContentLoaded") ready.push(f); } }, late = page("parallel", true, doc); let ran = 0;
+    put("cmd.ask.parallel", "z3", "core", { kind: "ask", id: "q3", body: '{"engine":"repair","ask":"fix","input":{}}' }); await wait(20);
+    const waits = !!rows["cmd.ask.parallel"].z3; late.MeridianEngines.answer("repair", "fix", () => { ran++; return { verdict: "pass" }; });
+    doc.readyState = "interactive"; ready.forEach((f) => f()); await wait(20);
+    ok(waits && ran === 1 && !rows["cmd.ask.parallel"].z3, "an ask that comes while the page loads is run when its engines are there", { waits, ran }); pages.parallel = kept; }
   /* Core's own page asks through its bridge; without Core one sentence */
   const c = page("core"); c.MeridianCore = { start: (m, j, cb) => { const a = JSON.parse(j); core("core", a.id, a.body, (s) => c[cb](s)); }, call: () => "" };
   r = await c.MeridianEngines.ask("repair", "fix", { files: [{ path: "a", text: "prnt(1)" }] }); ok(r.state === "done" && r.output.files[0].text === "print(1)", "Core's own page asks the same way", r);
