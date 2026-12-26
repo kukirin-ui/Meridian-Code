@@ -4726,6 +4726,17 @@ mFamilyPrefsPull();
     h += '<p class="muted" id="tunenote" role="status"></p></div>';
     return h;
   };
+  /* the clock limits in the list move with the heat, every few seconds: they follow the live reading, as the card above them does */
+  function freshClocks() {
+    if (ADV.cat !== 'cpu') return;
+    livePolicies().forEach(function (p) {
+      var id = policyId(p), of = p.hw ? ' of ' + p.hw + ' MHz' : '';
+      [['cpumax', p.limit], ['cpumin', p.min]].forEach(function (x) {
+        if (!id || !x[1]) return;
+        ['sum-', 'cur-'].forEach(function (k) { var el = $(k + x[0] + id); if (el) el.textContent = x[1] + ' MHz' + of; });
+      });
+    });
+  }
   G4.bindAdvanced = function () {
     var adv = $('g4adv'); if (!adv) return;
     var tog = function (v) { ADV.open = v; adv.classList.toggle('open', v); };
@@ -4736,7 +4747,7 @@ mFamilyPrefsPull();
     if (!ADV.cat) return;
     D.querySelectorAll('[data-g4open]').forEach(function (d) { d.addEventListener('toggle', function () { lsSet('g4-open-' + d.getAttribute('data-g4open'), d.open); }); });
     G4.tele.wantFg = ADV.cat === 'game';
-    var paint = function (r) { var box = $('g4catlive'); if (!box) { G4.tele.unsub(paint); return; } box.innerHTML = catLive(ADV.cat, r); var g = $('g4catg'); if (g) graph(g, ADV.cat === 'gpu' ? G4.tele.hist.gpu : G4.tele.hist.cpu, ADV.cat === 'gpu' ? { max: 100 } : {}); };
+    var paint = function (r) { var box = $('g4catlive'); if (!box) { G4.tele.unsub(paint); return; } box.innerHTML = catLive(ADV.cat, r); freshClocks(); var g = $('g4catg'); if (g) graph(g, ADV.cat === 'gpu' ? G4.tele.hist.gpu : G4.tele.hist.cpu, ADV.cat === 'gpu' ? { max: 100 } : {}); };
     G4.tele.sub(paint); if (!G4.tele.on) G4.tele.start(2000);
   };
 

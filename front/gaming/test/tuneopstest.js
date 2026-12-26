@@ -96,5 +96,7 @@ ok(drop && drop.act.map((o) => o[0]).join(" ") === "tune.sync vm.dropCaches", "D
   for (let i = 0; i < 16; i++) await new Promise((r) => setImmediate(r));
   const fpOps = String(a.run("__ops.join(',')"));
   ok(fpOps.split(",").filter((x) => x === "fp.run").length === 2 && a.run("GHelper.state().fp") == null, "a failed fingerprint run does not start the next thread or save the result", fpOps);
+  /* the limits in the list follow the live reading: they stood still while the heat moved them (S26, 26 December) */
+  ok(/function freshClocks\(\)/.test(src) && /box\.innerHTML = catLive\(ADV\.cat, r\); freshClocks\(\);/.test(src), "the clock limits in the list are painted with every live reading");
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })();

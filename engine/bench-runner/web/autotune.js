@@ -94,7 +94,7 @@ MeridianPage.provide("bench.autotune", function () { return window.MeridianAutoT
   }
   function script(m, r, file) {
     var L = (file || "F=" + sq(meshPath(m.file)) + "\n") + '[ -f "$F" ] || { echo "MISSING $F"; exit 3; }\n' + (m ? llamaEnv(meshTuneFor(m)) : "set -f\n") + binLine(r.bin)
-      + '[ -x "$LB" ] || { echo "NOBENCH"; exit 4; }\n' + (m ? killPort("all") : "") + "pkill -x llama-bench\n";
+      + '[ -x "$LB" ] || { echo "NOBENCH"; exit 4; }\n' + 'taskset -cp 0-$(($(ls -d /sys/devices/system/cpu/cpu[0-9]* | wc -l)-1)) $$ >/dev/null 2>&1\n' /* a measurement may use every core; Core's commands start on the saving ones */ + (m ? killPort("all") : "") + "pkill -x llama-bench\n";
     Object.keys(r.env || {}).forEach(function (k) { if (/^[A-Z0-9_]+$/.test(k) && /^[\w.-]*$/.test(String(r.env[k]))) L += "export " + k + "=" + r.env[k] + "\n"; });
     var args = String(r.args);
     /* --load-mode replaced --no-mmap in llama.cpp; an older llama-bench knows only -mmp */

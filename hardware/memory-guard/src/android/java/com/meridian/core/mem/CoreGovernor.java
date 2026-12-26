@@ -90,6 +90,7 @@ public final class CoreGovernor {
     public static String trend() { return trend; }
     private static synchronized void trend(Context c, Governor.Phone p) {
         long now = System.currentTimeMillis();
+        HEAT.hot(G.hotC());
         int h = HEAT.sample(p.tempC, now);
         if (h != 0) note(c, "heat", (h > 0 ? "The phone has been getting warmer and stays warmer: " : "The phone has cooled down and stays cooler: ") + String.format(java.util.Locale.ROOT, "%.0f °C (it was about %.0f °C)", p.tempC, HEAT.mean()));
         if (now - lastOthersAt < Governor.HeatTracker.SAMPLE_INTERVAL_MS) return;   /* one sample per 15 s at most, however often the Governor is asked */

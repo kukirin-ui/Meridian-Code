@@ -88,6 +88,10 @@ public final class CoreApp extends Application {
         step("ConstitutionApi.install", () -> ConstitutionApi.install(app));
         step("SettingsApi.install", () -> SettingsApi.install(app));
         step("Switches.board", () -> SettingsApi.onChange(x -> CoreBoard.poke(app, "care/maintenance")));   /* a switch changed: Health and Aurora know at once */
+        step("Governor.heatLimit", () -> {   /* the owner's Heat Guard battery limit is the Governor's too: one limit, not two */
+            java.util.function.Consumer<meridian.core.settings.Suite.State> f = s -> com.meridian.core.mem.CoreGovernor.governor().heatLimit(s.heatOn ? s.heat[0] : 0);
+            f.accept(SettingsApi.state(app)); SettingsApi.onChange(f);
+        });
         step("CoreVpn.state", () -> CoreVpn.onChange(on -> SettingsApi.setHardOffline(app, on)));
         step("ReasonApi.install", () -> ReasonApi.install(app));
         step("EpisodesApi.install", () -> EpisodesApi.install(app));

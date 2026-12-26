@@ -25,6 +25,7 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 LOGS="$HOME/.meridian/tests"
 mkdir -p "$LOGS"
 [ -s "$HOME/meridian-kit/env.sh" ] && . "$HOME/meridian-kit/env.sh"
+[ ! -f "$ROOT/tools/build/cores.sh" ] || { . "$ROOT/tools/build/cores.sh"; on_fast_cores; }   # tests are demanding work
 ONLY=${1:-}; QUICK=""; [ "$ONLY" != quick ] || { QUICK=yes; ONLY=""; }
 # the commit under test; empty when the tree has changes of its own (then nothing is remembered)
 HEAD=""; [ -n "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ] || HEAD=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.8 (2026-12-26)
+
+- **Demanding work on the four fastest cores, the rest on the others.** Models, builds and tests get cores 6 to 9 on the S26, and Core's everyday commands stay on the saving cores. The three GPU ports start with 40 layers on the GPU.
+- **Your heat limit is Core's limit too.** With Heat Guard on, Core pauses models at the battery limit you set, up to 55 °C, instead of its own 52. Gaming's list of clock limits now moves with the live reading.
+- **Names fit, and Aurora waits.** Tab names and window titles are no longer cut when Android's text is large, and Aurora does not open over you while you are tapping.
+
 ## 4.1.7 (2026-12-26)
 
 - **The models have their engines.** Setup downloads llama.cpp ready-built for the CPU and for the GPU, checks each file and installs it for six ports. Until now the files were never published, and Setup said "done" without them. A release now stops when one is missing.

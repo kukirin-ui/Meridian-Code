@@ -29,6 +29,7 @@ for tool in java javac python3 cmake ninja make clang clang++ llvm-strip patchel
 done
 export MERIDIAN_TOOLCHAIN ANDROID_JAR D8 AAPT2 AIDL
 
+. "$ROOT/tools/build/cores.sh"; on_fast_cores
 # the Translator's engine: once per pinned commit, then reused
 LANG_COMMIT=$(sed -n 's/^COMMIT=//p' "$ROOT/lang/translate/src/android/cpp/build.sh")
 LANG_CACHE="$HOME/.cache/meridian/lang-termux-$(printf '%s' "$LANG_COMMIT" | cut -c1-12)"
@@ -50,10 +51,19 @@ cd "$ROOT"
 mkdir -p "$OUT"
 OUT=$(CDPATH= cd -- "$OUT" && pwd)
 
+# the battery's temperature before each app, for the owner's eyes only: nothing waits for it (no Termux:API, no line)
+warm() {
+  command -v termux-battery-status >/dev/null 2>&1 || return 0
+  T=$(timeout 8 termux-battery-status 2>/dev/null | sed -n 's/.*"temperature": *\([0-9.]*\).*/\1/p') || return 0
+  [ -z "$T" ] || echo "Battery: $T °C"
+}
+
 for app in $APPS; do
   echo
   echo "========== BUILD $app =========="
+  warm; T0=$(date +%s)
   sh tools/build/build-app.sh "$app" "$OUT" || fail "$app did not build. Existing kit and earlier APKs were not removed."
+  echo "$app: $(( $(date +%s) - T0 )) s"
 done
 
 echo

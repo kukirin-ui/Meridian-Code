@@ -465,6 +465,22 @@ public class GovernorTest {
         assertFalse("second cool cycle must reset again", cycle.active());
     }
 
+    /* the owner set Heat Guard's battery limit to 55 °C (26 December) and Core still stopped models at 52 */
+    @Test public void theOwnersHeatGuardLimitIsTheGovernorsToo() {
+        Governor g = phone(); long now = 1_000_000L;
+        g.heatLimit(55);
+        Governor.Lease model = g.ask("port 8080", Rank.MODEL, Need.of(2048, 0), true, 0, now).lease;
+        g.phone(readings(MemRules.State.NORMAL, 54.0, true));
+        assertEquals("sustained heat over 50 still pauses", 1, g.shed(now).size());
+        g.release(model.id, now);
+        g.phone(readings(MemRules.State.NORMAL, 49.0, true));
+        assertEquals(Governor.Kind.GRANTED, g.ask("port 8080", Rank.MODEL, Need.of(2048, 0), true, 0, now).kind);
+        assertTrue("49 °C is under the owner's limit", g.shed(now).isEmpty());
+        g.heatLimit(65); assertEquals("55 is the end, whatever the slider says", 55.0, g.criticalC(), 0);
+        g.heatLimit(40); assertEquals(40.0, g.criticalC(), 0); assertEquals(40.0, g.hotC(), 0);
+        g.heatLimit(0); assertEquals(Governor.CRITICAL_C, g.criticalC(), 0); assertEquals(Governor.HOT_C, g.hotC(), 0);
+    }
+
     @Test public void tryAcquireReleasesQueuedLeaseWithoutLeaking() {
         Governor g = phone();
         Governor.Phone p = new Governor.Phone();

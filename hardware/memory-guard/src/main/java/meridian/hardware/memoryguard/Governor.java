@@ -29,6 +29,8 @@ public final class Governor {
     /** up to this a job is small: {@link #small} */
     public static final long SMALL_MB = 256;
     public static final double HOT_C = 45.0, COOL_C = HOT_C - 3.0, CRITICAL_C = 52.0;
+    /** however high the owner sets Heat Guard, models pause here at the latest (the battery's own temperature) */
+    public static final double TOP_C = 55.0;
     public static final int LOW_BATTERY = 15;
     /** cooldown before retrying to shed a pausable lease that could not stop yet (e.g. actively streaming) */
     public static final long SHED_COOLDOWN_MS = 60_000L;
@@ -67,6 +69,19 @@ public final class Governor {
         }
     }
 
+    private volatile double hotC = HOT_C, criticalC = CRITICAL_C;
+    /**
+     * The owner's Heat Guard battery limit in °C, 0 while Heat Guard is off. On: models pause at that limit (TOP_C at the
+     * latest) and heavy work 5 °C before it, though never below HOT_C unless the limit itself is lower. Off: HOT_C and CRITICAL_C.
+     */
+    public void heatLimit(double ownerC) {
+        if (!(ownerC > 0)) { hotC = HOT_C; criticalC = CRITICAL_C; return; }
+        criticalC = Math.min(ownerC, TOP_C);
+        hotC = Math.min(criticalC, Math.max(HOT_C, criticalC - 5.0));
+    }
+    public double hotC() { return hotC; }
+    public double criticalC() { return criticalC; }
+
     /** the phone now, as Core reads it */
     public static final class Phone {
         public long ramTotalMb, ramUsedByOthersMb; public int bigCores = 4; public double tempC; public int batteryPct = 100;
@@ -90,6 +105,8 @@ public final class Governor {
         public static final long STALE_MS = 5 * 60_000L;
 
         private final meridian.kernel.detector.Detector detector;
+        private static final double COOL_GAP = HOT_C - COOL_C;
+        private double hot = HOT_C;
         private boolean active;
         private long lastSampleAt = Long.MIN_VALUE;
         private long lastHotAt = Long.MIN_VALUE;
@@ -100,15 +117,17 @@ public final class Governor {
             this.detector = detector == null ? new meridian.kernel.detector.Detector() : detector;
         }
 
+        /** the temperature that counts as hot (Governor.hotC) */
+        public synchronized void hot(double c) { hot = c; }
         /** Feeds a temperature reading at {@code now} (ms). Returns the detector's shift signal (+1 up, -1 down, 0 none). */
         public synchronized int sample(double tempC, long now) {
-            if (tempC > 0 && tempC <= COOL_C) {
+            if (tempC > 0 && tempC <= hot - COOL_GAP) {
                 active = false;
                 missing = 0;
             } else if (active && lastHotAt != Long.MIN_VALUE && now - lastHotAt >= STALE_MS) {
                 active = false;
             }
-            if (tempC >= HOT_C) {
+            if (tempC >= hot) {
                 lastHotAt = now;
                 missing = 0;
             }
@@ -121,10 +140,10 @@ public final class Governor {
             }
             missing = 0;
             int h = detector.add(tempC);
-            if (h > 0 && tempC > COOL_C) {
+            if (h > 0 && tempC > hot - COOL_GAP) {
                 active = true;
                 lastHotAt = now;
-            } else if (h < 0 || tempC <= COOL_C) {
+            } else if (h < 0 || tempC <= hot - COOL_GAP) {
                 active = false;
             }
             return h;
@@ -199,7 +218,7 @@ public final class Governor {
         if (never != null) return new Answer(Kind.REFUSED, never, l, List.of());
         List<Lease> without = new ArrayList<>(), victims = new ArrayList<>(), candidates = new ArrayList<>();
         for (Lease x : leases) if (x.holding() && leaving.contains(x.job)) without.add(x);
-        boolean freesItself = phone.memState == MemRules.State.CRITICAL && !leaving.isEmpty() && phone.tempC < CRITICAL_C;
+        boolean freesItself = phone.memState == MemRules.State.CRITICAL && !leaving.isEmpty() && phone.tempC < criticalC;
         String hold = freesItself ? null : holdBack(l);
         if (hold != null) return new Answer(Kind.REFUSED, hold, l, List.of());
         for (Lease x : leases) if (x.holding() && x.need.alone) return new Answer(Kind.REFUSED, MEASURING, l, List.of());
@@ -234,9 +253,9 @@ public final class Governor {
         MemRules.State ms = p.memState == null ? MemRules.State.NORMAL : p.memState;
         boolean memCritical = ms == MemRules.State.CRITICAL;
         boolean memLow = ms == MemRules.State.LOW;
-        boolean tempCritical = p.tempC >= CRITICAL_C;
-        boolean sustainedHeat = p.tempC >= HOT_C && p.heatShift;
-        boolean hot = p.tempC >= HOT_C;
+        boolean tempCritical = p.tempC >= criticalC;
+        boolean sustainedHeat = p.tempC >= hotC && p.heatShift;
+        boolean hot = p.tempC >= hotC;
         if (!memCritical && !memLow && !tempCritical && !hot) return List.of();
 
         boolean shedModels = memCritical || memLow || tempCritical || sustainedHeat;
@@ -347,10 +366,10 @@ public final class Governor {
             return "memory is critical; it waits until memory frees up";
         if (ms == MemRules.State.LOW && l.rank.heavyDeferrable())
             return "memory is low; heavy work waits until memory frees up";
-        if (p.tempC >= CRITICAL_C && l.rank.ordinal() >= Rank.MODEL.ordinal())
-            return String.format(Locale.ROOT, "the phone is too hot (%.0f °C); it waits until it cools below %.0f °C", p.tempC, CRITICAL_C);
-        if (p.tempC >= HOT_C && l.rank.heavyDeferrable())
-            return String.format(Locale.ROOT, "the phone is hot (%.0f °C); heavy work waits until it cools below %.0f °C", p.tempC, HOT_C);
+        if (p.tempC >= criticalC && l.rank.ordinal() >= Rank.MODEL.ordinal())
+            return String.format(Locale.ROOT, "the phone is too hot (%.0f °C); it waits until it cools below %.0f °C", p.tempC, criticalC);
+        if (p.tempC >= hotC && l.rank.heavyDeferrable())
+            return String.format(Locale.ROOT, "the phone is hot (%.0f °C); heavy work waits until it cools below %.0f °C", p.tempC, hotC);
         if (!p.charging && p.batteryPct < LOW_BATTERY && (l.rank.heavyDeferrable() || l.rank == Rank.DOWNLOAD))
             return "the battery is low (" + p.batteryPct + " %); it waits for the charger";
         if (l.need.net && !p.wifi && !(p.mobileData && l.need.mobileDataOk))
@@ -438,7 +457,7 @@ public final class Governor {
         m.put("leases", ls);
         m.put("ramBudgetMb", budget() >= Long.MAX_VALUE / 8 ? null : budget());
         m.put("memState", (phone.memState == null ? MemRules.State.NORMAL : phone.memState).name()); m.put("heatShift", phone.heatShift);
-        m.put("tempC", phone.tempC); m.put("batteryPct", phone.batteryPct); m.put("charging", phone.charging); m.put("wifi", phone.wifi);
+        m.put("tempC", phone.tempC); m.put("hotC", hotC); m.put("criticalC", criticalC); m.put("batteryPct", phone.batteryPct); m.put("charging", phone.charging); m.put("wifi", phone.wifi);
         return m;
     }
 }

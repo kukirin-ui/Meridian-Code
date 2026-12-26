@@ -20,4 +20,9 @@ const b = K.app("nullcloud", { window: { MeridianData: data } }); b.run(M); b.ru
   ok(true, "the keyboard over her window is taken without an error"); c.run("meridianKeyboardOver(0)"); c.run("MeridianAurora.close()");
   ok(said[said.length - 1] === false, "closing her lets the page go again", said);
 }
+/* she does not open over someone at work (the owner, 26 December) */
+{
+  const src = require("fs").readFileSync(require("path").join(__dirname, "../web/meridian-aurora.js"), "utf8");
+  ok(/function notice\(\) \{\n    if \([^\n]*Date\.now\(\) - touched < 30000\) return;/.test(src) && /addEventListener\("pointerdown", function \(\) \{ touched = Date\.now\(\); \}, true\)/.test(src), "she speaks up only when nothing was touched for 30 s");
+}
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);

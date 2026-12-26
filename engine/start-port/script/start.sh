@@ -214,6 +214,9 @@ while :; do
   sleep 1
 done
 MERIDIAN_HOLD
+# no CORES in the preset means every core: said out loud, because Core's own commands run on the saving ones (TermuxWire.SAVING)
+[ -n "$CORES" ] || CORES="0-$(( $(ls -d /sys/devices/system/cpu/cpu[0-9]* 2>/dev/null | wc -l) - 1 ))"
+case "$CORES" in 0--1|0-0) CORES="";; esac
 TS=""; [ -n "$CORES" ] && command -v taskset >/dev/null 2>&1 && TS="taskset -c $CORES"
 termux-wake-lock 2>/dev/null
 set -f

@@ -1183,8 +1183,12 @@
 
   /* ---------------------------------------------------------------- she speaks up: rarely, once per thing */
   function typing() { var a = D.activeElement; return a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !mine(a); }
+  /* someone at work is not interrupted: she waits until nothing was touched for 30 s (the owner, 26 December: she opened over
+     the control he was about to tap) */
+  var touched = 0;
+  D.addEventListener("pointerdown", function () { touched = Date.now(); }, true);
   function notice() {
-    if (D.hidden || box || typing()) return;
+    if (D.hidden || box || typing() || Date.now() - touched < 30000) return;
     var s = load(); if (!s.met) return;
     var now = Date.now(); if (now - (s.lastNotice || 0) < 3 * 60000) return;
     var tell = function (key, text, cs) { if (s.told[key] && now - s.told[key] < 6 * 3600000) return false; s.told[key] = now; s.lastNotice = now; save(s); say(text, cs); return true; };

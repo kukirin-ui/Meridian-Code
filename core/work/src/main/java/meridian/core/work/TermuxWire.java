@@ -39,9 +39,17 @@ public final class TermuxWire implements Closeable {
     /** a line not heard for this long is asked before a job is trusted to it */
     private static final long QUIET_MS = 20000, PONG_MS = 3000;
 
+    /**
+     * The owner's rule (26 December): demanding work has the phone's four fastest cores, everything else the others. The line,
+     * and so every command that comes over it, runs on the others; what is demanding (a model by its preset's CORES, a
+     * build, a measurement) moves itself. A phone with fewer than six cores, or one that hides their clocks, keeps all of them.
+     */
+    static final String SAVING = "s=$(for c in /sys/devices/system/cpu/cpu[0-9]*; do echo \"$(cat $c/cpufreq/cpuinfo_max_freq 2>/dev/null) ${c##*cpu}\"; done"
+        + " | awk 'NF==2' | sort -k1,1rn -k2,2rn | tail -n +5 | awk '{print $2}' | paste -sd, -); case \"$s\" in *,*) taskset -cp \"$s\" $$ >/dev/null 2>&1;; esac; ";
+
     /** What bash runs in Termux to start the wire ($0 its file, $1 the port, $2 the token). When the file cannot run there,
      *  Core is told at once instead of waiting for a call that never comes. */
-    public static final String BOOT = "\"$0\" \"$1\" \"$2\" || printf '%s\\nno %s\\n' \"$2\" $? | " + TermuxStream.NC + " 127.0.0.1 \"$1\"";
+    public static final String BOOT = SAVING + "\"$0\" \"$1\" \"$2\" || printf '%s\\nno %s\\n' \"$2\" $? | " + TermuxStream.NC + " 127.0.0.1 \"$1\"";
 
     public interface Starter { /** starts the wire in Termux; null when Termux took it, else why not */ String start(int port, String token); }
 

@@ -159,7 +159,7 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
     } catch (e) { return null; }
   }
   function compare(b, c) {
-    var ts = c.cores && SAFE.test(c.cores) ? 'command -v taskset >/dev/null 2>&1 && TS="taskset -c ' + c.cores + '"' : "true";
+    var ts = c.cores && SAFE.test(c.cores) ? 'command -v taskset >/dev/null 2>&1 && TS="taskset -c ' + c.cores + '"' : 'taskset -cp 0-$(($(ls -d /sys/devices/system/cpu/cpu[0-9]* | wc -l)-1)) $$ >/dev/null 2>&1 || true';   /* no cores chosen: every core, not the saving ones Core's commands run on */
     var bench = function (side) { return 'sc() { timeout 300 $TS "$1" -m "$M" -t ' + c.threads + ' -ngl ' + (side === "gpu" ? c.ngl : 0) + ' -p 256 -n 64 -d 0,2048 -r 2 -o jsonl 2>/dev/null | grep "^{" | sed -n \'s/.*"avg_ts": *\\([0-9.]*\\).*/\\1/p\' | tr "\\n" " "; }'; };
     var L = ["set +e", "echo STEP compare", "M=" + q(c.file) + '; OLD="$PREFIX/bin/llama-bench"; NEW="$HOME/.meridian/bin/llama-bench"; TS=""; ' + ts,
       'if [ -f "$M" ] && [ -x "$OLD" ] && [ -x "$NEW" ]; then',
@@ -180,6 +180,8 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
   function script(b, cmp, o) {
     o = o || {};
     var d = home(b.dir), jobs = b.jobs || "$(nproc)", L = [], OUT = o.out || "$HOME/.meridian/bin";
+    /* a build is demanding work: the four fastest cores (tools/build/cores.sh is the same rule); jobs = $(nproc) follows it */
+    L.push("F=$(for c in /sys/devices/system/cpu/cpu[0-9]*; do echo \"$(cat $c/cpufreq/cpuinfo_max_freq 2>/dev/null) ${c##*cpu}\"; done | awk 'NF==2' | sort -k1,1rn -k2,2rn | awk '{ if (NR<=4) l=l (l?\",\":\"\") $2 } END { if (NR>=6) print l }'); [ -z \"$F\" ] || taskset -cp \"$F\" $$ >/dev/null 2>&1 || true");
     L.push("set -e", 'D="' + d + '"; O="$D/' + (o.bdir || "build-meridian") + '"', "echo STEP tools");
     L.push("for p in " + packages(b).join(" ") + '; do dpkg -s "$p" >/dev/null 2>&1 || NEED="$NEED $p"; done');
     L.push('case "$NEED" in *mesa-*) dpkg -s x11-repo >/dev/null 2>&1 || pkg install -y x11-repo;; esac');

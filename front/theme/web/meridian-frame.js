@@ -41,10 +41,34 @@
     if (wanted()) { R.setAttribute("data-mframe", kind()); dress(); } else { R.removeAttribute("data-mframe"); undress(); }
     if (R.classList) R.classList.toggle("mf-still", still());
   }
+  /* a label is never cut: with Android's larger text the tabs' names ("HARDWARE", "SECURITY") and a window's title ran out of
+     their box. All tabs of one bar get the same smaller size, a title first gives up its wide spacing. Measured only when
+     the words or the width change. */
+  function room(e) { var s = W.getComputedStyle(e); return e.clientWidth - (parseFloat(s.paddingLeft) || 0) - (parseFloat(s.paddingRight) || 0); }
+  function wide(e) { var r = D.createRange(); r.selectNodeContents(e); return Math.max(r.getBoundingClientRect().width, e.scrollWidth > e.clientWidth ? e.scrollWidth - e.clientWidth + room(e) : 0); }   /* scrollWidth also counts a mark drawn before the words */
+  function shrink(list, floor) {
+    var f = 1; list.forEach(function (e) { var a = room(e), w = wide(e); if (a > 0 && w > a) f = Math.min(f, a / w); });
+    if (f < 1) { f = Math.max(floor, f * 0.98); list.forEach(function (e) { e.style.setProperty("font-size", (parseFloat(W.getComputedStyle(e).fontSize) * f).toFixed(2) + "px", "important"); }); }
+  }
+  function fit() {
+    if (!D.createRange || !W.getComputedStyle) return;
+    var each = function (box, list, floor, tight) {
+      var key = box.clientWidth + "|" + list.map(function (e) { return e.textContent; }).join("|");
+      if (!box.clientWidth || box.mfFit === key) return;
+      box.mfFit = key;
+      list.forEach(function (e) { e.style.removeProperty("font-size"); if (tight) e.style.removeProperty("letter-spacing"); });
+      if (tight) list.forEach(function (e) { if (wide(e) > room(e)) e.style.setProperty("letter-spacing", ".04em", "important"); });
+      shrink(list, floor);
+    };
+    Array.prototype.forEach.call(D.querySelectorAll("nav.mf-nav"), function (n) { each(n, Array.prototype.slice.call(n.querySelectorAll("button")), 0.6, false); });
+    Array.prototype.forEach.call(D.querySelectorAll(".wintop > b"), function (b) { each(b, [b], 0.7, true); });
+  }
   var queued = 0;
-  function soon() { if (queued) return; queued = 1; (W.requestAnimationFrame || W.setTimeout)(function () { queued = 0; if (R.hasAttribute("data-mframe")) dress(); }); }
+  function soon() { if (queued) return; queued = 1; (W.requestAnimationFrame || W.setTimeout)(function () { queued = 0; if (R.hasAttribute("data-mframe")) dress(); fit(); }); }
   function boot() {
-    refresh();
+    refresh(); fit();
+    if (W.addEventListener) W.addEventListener("resize", soon);
+    try { if (D.fonts && D.fonts.ready) D.fonts.ready.then(function () { Array.prototype.forEach.call(D.querySelectorAll("nav.mf-nav,.wintop > b"), function (e) { e.mfFit = ""; }); soon(); }); } catch (e) { }
     try { if (W.MutationObserver && D.body) new W.MutationObserver(soon).observe(D.body, { childList: true, subtree: true }); } catch (e) { }
     try { if (W.MutationObserver) new W.MutationObserver(function () { if (R.classList) R.classList.toggle("mf-still", still()); }).observe(R, { attributes: true, attributeFilter: ["data-motion"] }); } catch (e) { }
   }

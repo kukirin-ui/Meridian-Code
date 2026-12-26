@@ -44,6 +44,22 @@ public class TermuxWireTest {
         assertTrue("" + r.peakKb, r.peakKb > 100);
     }
 
+    /** Core's everyday commands leave the four fastest cores to demanding work (the S26's own clocks); a small phone keeps all */
+    @Test public void theLineRunsOnTheSavingCores() throws Exception {
+        File d = java.nio.file.Files.createTempDirectory("cpus").toFile();
+        for (int i = 0; i < 10; i++) {
+            File c = new File(d, "cpu" + i + "/cpufreq"); assertTrue(c.mkdirs());
+            java.nio.file.Files.write(new File(c, "cpuinfo_max_freq").toPath(), (i == 9 ? "3801000" : i > 5 ? "3264000" : "2764000").getBytes("US-ASCII"));
+        }
+        assertEquals("5,4,3,2,1,0", saving(d));
+        for (int i = 5; i < 10; i++) { assertTrue(new File(d, "cpu" + i + "/cpufreq/cpuinfo_max_freq").delete()); }
+        assertEquals("five cores that can be read: nothing is moved", "", saving(d));
+    }
+    private static String saving(File cpus) throws Exception {
+        Process p = new ProcessBuilder("bash", "-c", "taskset() { echo \"$2\" >&3; }; exec 3>&1; " + TermuxWire.SAVING.replace("/sys/devices/system/cpu", cpus.getPath())).redirectErrorStream(true).start();
+        String s = new String(p.getInputStream().readAllBytes(), "UTF-8").trim(); p.waitFor(); return s;
+    }
+
     @Test public void apartKeepsTheTwoOutputsAsTheyAreAndTellDoesNotWait() throws Exception {
         TermuxWire line = open();
         TermuxWire.Result r = line.apart("echo out; echo bad >&2; exit 4", null);
