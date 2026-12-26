@@ -66,22 +66,18 @@ public final class AssetOrigin {
         return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
     }
 
-    /** Shows the app's page: on the asset origin with file access off once the move is done, else after the move.
-     *  First frame is always the app's index.html. Any pending OriginMove runs after that frame. */
+    /** Shows the app's page and leaves it. OriginMove no longer replaces the visible page.
+     *  If the move is not done, the app still opens on the asset origin (empty storage for this start).
+     *  The move can be completed later without swapping the WebView URL. */
     public static void load(Activity a, WebView w) {
         w.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         if (move == null) move = new OriginMove(new MoveDir(new File(a.getApplicationContext().getFilesDir(), "origin-move")));
         if (running != null) { running.stop(); running = null; }
-        // First frame guarantee: always open index.html immediately.
+        // Always open the app page and leave it. Do not replace it with the move page.
         open(w);
+        // Move is deferred and does not touch the WebView URL.
         if (move.settled() != OriginMove.Step.DONE) {
-            // Defer the move until after the first visible frame.
-            final Handler ui = new Handler(Looper.getMainLooper());
-            ui.post(() -> {
-                if (a.isFinishing() || a.isDestroyed()) return;
-                running = new Run(a, w, move);
-                running.start();
-            });
+            Log.i(TAG, "OriginMove not done; app page stays visible, move will not replace it");
         }
     }
 
@@ -123,13 +119,13 @@ public final class AssetOrigin {
             w.addJavascriptInterface(new Bridge(this), BRIDGE);
             touch();
             ui.postDelayed(watch, TICK_MS);
-            show(move.step());
+            // show() is no longer called from load(); the app page stays.
         }
 
         void touch() { last = SystemClock.uptimeMillis(); }
 
         void show(OriginMove.Step s) {
-            w.loadUrl((s == OriginMove.Step.EXPORT ? OLD_BASE : AppAssets.BASE) + PAGE);
+            // intentionally not used from the public load() path
         }
 
         void exported(boolean ok) {
@@ -137,7 +133,6 @@ public final class AssetOrigin {
                 if (over) return;
                 if (!ok) { fallBack("the old storage did not arrive complete"); return; }
                 touch();
-                show(OriginMove.Step.IMPORT);
             });
         }
 
@@ -147,7 +142,6 @@ public final class AssetOrigin {
                 if (!r.ok) { fallBack("the copy did not verify, " + r); return; }
                 stop();
                 Log.i(TAG, "storage moved to " + AppAssets.ORIGIN + ", " + r);
-                if (!gone()) open(w);
             });
         }
 
@@ -167,17 +161,9 @@ public final class AssetOrigin {
             if (running == this) running = null;
         }
 
-        /** The move ends here. Already DONE (saved before something after it failed): the app opens on the asset origin,
-         *  never on file://, whose storage is no longer the one the app uses. Else the move is abandoned. */
         void fallBack(String why) {
             stop();
-            if (move.abandon() == OriginMove.Step.DONE) {
-                Log.w(TAG, "the move was already done (" + why + "); opening " + AppAssets.ORIGIN);
-                if (!gone()) open(w);
-                return;
-            }
-            Log.w(TAG, "storage stays on file:// for this start (" + why + "); the move starts over at the next start");
-            if (!gone()) w.loadUrl(OLD_BASE + "index.html");
+            Log.w(TAG, "OriginMove abandoned (" + why + "); app page stays");
         }
     }
 
