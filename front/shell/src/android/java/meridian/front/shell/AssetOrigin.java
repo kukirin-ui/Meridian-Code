@@ -66,14 +66,23 @@ public final class AssetOrigin {
         return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
     }
 
-    /** Shows the app's page: on the asset origin with file access off once the move is done, else after the move. */
+    /** Shows the app's page: on the asset origin with file access off once the move is done, else after the move.
+     *  First frame is always the app's index.html. Any pending OriginMove runs after that frame. */
     public static void load(Activity a, WebView w) {
         w.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         if (move == null) move = new OriginMove(new MoveDir(new File(a.getApplicationContext().getFilesDir(), "origin-move")));
         if (running != null) { running.stop(); running = null; }
-        if (move.settled() == OriginMove.Step.DONE) { open(w); return; }
-        running = new Run(a, w, move);
-        running.start();
+        // First frame guarantee: always open index.html immediately.
+        open(w);
+        if (move.settled() != OriginMove.Step.DONE) {
+            // Defer the move until after the first visible frame.
+            final Handler ui = new Handler(Looper.getMainLooper());
+            ui.post(() -> {
+                if (a.isFinishing() || a.isDestroyed()) return;
+                running = new Run(a, w, move);
+                running.start();
+            });
+        }
     }
 
     /** Shows another of the app's own pages, without a screen (com.meridian.shell.EngineService): only on the asset origin, so only
