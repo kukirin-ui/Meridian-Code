@@ -460,7 +460,7 @@ public class SelfTestTest {
         assertTrue(verdictOf(st, "recovery.gaming"), verdictOf(st, "recovery.gaming").startsWith("PASS: stopped, opened again, the bus answered (0.4 s), its saved state came back (gaming state ok)"));
         int stop = f.ops.indexOf("qa.stop " + SelfTest.GAMING);
         assertTrue(f.ops.toString(), stop > 0 && f.ops.subList(stop, f.ops.size()).contains("app.launch " + SelfTest.GAMING));
-        assertEquals(1, f.ops.stream().filter(o -> o.startsWith("qa.stop")).count());
+        assertEquals(5, f.ops.stream().filter(o -> o.startsWith("qa.stop")).count());   /* four cold starts (Startup) and Recovery */
     }
 
     @Test public void aStateThatDoesNotComeBackIsAFail() {
@@ -670,5 +670,20 @@ public class SelfTestTest {
         assertTrue(st.results().get(1).detail, st.results().get(1).detail.contains("Fetch into the sandbox"));
         assertTrue(st.results().get(3).detail.contains("update the family")); assertTrue(st.results().get(4).detail.contains("did not come back"));
         for (SelfTest.Part q : SelfTest.scenario(SelfTest.Size.QUICK)) assertFalse("only in Full", q.name.equals("Buttons"));
+    }
+
+    @Test public void startupStopsLaunchesAndKeepsTheWholeLogOfEachApp() {
+        Family f = new Family();
+        SelfTest st = new SelfTest(f, new SelfTest.Sink() {
+            @Override public void step(long t, String step, SelfTest.Verdict v, String detail) { }
+            @Override public void evidence(long t, String step, String what, String text) { }
+        }, null);
+        String report = st.run(SelfTest.Size.QUICK, "startup", "");
+        for (String pkg : new String[] { SelfTest.CHAT, SelfTest.PARALLEL, SelfTest.NULLCLOUD, SelfTest.GAMING }) {
+            assertTrue(f.ops.toString(), f.ops.indexOf("qa.stop " + pkg) >= 0 && f.ops.indexOf("qa.stop " + pkg) < f.ops.lastIndexOf("app.launch " + pkg));
+            assertTrue(report, report.contains("full log of " + pkg));
+        }
+        assertEquals(4, st.results().size());
+        assertTrue(report, report.contains("at 2.0 s"));
     }
 }

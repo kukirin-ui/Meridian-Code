@@ -366,7 +366,7 @@ final class Scripts {
         /* only the family's own apps: Self-Test's Recovery never stops a system or other app (docs/history/reviews/SELFTEST-SECURITY.md 4) */
         add("qa.stop", null, 0, "am force-stop \"$1\" && echo \"STOPPED $1\"\n", new Arg("PKG", Pattern.compile("com\\.meridian(\\.[a-z][a-z0-9_]{0,40}){1,3}")));
         add("qa.log", null, 0, "p=$(pidof \"$1\" 2>/dev/null | awk '{print $1}')\n"
-            + "if [ -n \"$p\" ]; then logcat -d -t 400 --pid=\"$p\" 2>/dev/null; else logcat -d -t 2000 2>/dev/null | grep -F \"$1\" | tail -n 200; fi; true\n", new Arg("PKG", PKG));
+            + "if [ -n \"$p\" ]; then logcat -d -t 1500 --pid=\"$p\" 2>/dev/null; echo __SYSTEM; logcat -d -t 4000 2>/dev/null | grep -F \"$1\" | tail -n 100; else logcat -d -t 2000 2>/dev/null | grep -F \"$1\" | tail -n 200; fi; true\n", new Arg("PKG", PKG));
         add("qa.screen", null, 0, "echo \"AWAKE=$(dumpsys power 2>/dev/null | grep -m1 -oE 'mWakefulness=[A-Za-z]+' | cut -d= -f2)\"\n"
             + "echo \"LOCK=$(dumpsys window 2>/dev/null | grep -m1 -oE '(isKeyguardShowing|mShowingLockscreen|mDreamingLockscreen)=(true|false)')\"\n");
         add("qa.top", null, 0, "p=$(dumpsys activity activities 2>/dev/null | grep -m1 -oE '(topResumedActivity|mResumedActivity|ResumedActivity)[^\n]* [A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+' | grep -oE '[A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+' | head -n 1 | cut -d/ -f1)\n"

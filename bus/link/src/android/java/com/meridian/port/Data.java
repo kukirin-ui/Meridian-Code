@@ -192,17 +192,23 @@ public final class Data {
         if (k != null) x.putString("k", k);
         if (v != null) x.putString("v", v);
         if (t != null) x.putString("t", t);
-        if (method.indexOf('.') > 0) return WORK.ask(ctx, method, ns, x);   /* a slow library says nothing about Core's readings */
+        if (method.indexOf('.') > 0) { long from = SystemClock.uptimeMillis(); Bundle w = WORK.ask(ctx, method, ns, x); timed(method, ns, from, w); return w; }   /* a slow library says nothing about Core's readings */
         boolean read = "get".equals(method) || "list".equals(method) || "since".equals(method), kept = t == null && RecentReads.kept(method, ns);
         String key = kept ? RecentReads.key(method, ns, k) : null;
         if (kept) { Bundle had = READS.now(key, SystemClock.uptimeMillis()); if (had != null) return had; }
         if (!read) READS.changed(ns);
         long turn = READS.turn(ns);
+        long from = SystemClock.uptimeMillis();
         Bundle b = DATA.ask(ctx, method, ns, x);
+        timed(method, ns, from, b);
         CORE.heard(b != null, SystemClock.uptimeMillis());
         if (kept) READS.heard(key, ns, b, turn, SystemClock.uptimeMillis());
         else if (!read) READS.changed(ns);
         return b;
+    }
+    /** Self-Test's Startup reads these from the app's log: which call to Core, how long the page waited. Names only, no data. */
+    private static void timed(String method, String ns, long from, Bundle b) {
+        Log.i("MeridianCall", method + " " + ns + " " + (SystemClock.uptimeMillis() - from) + " ms" + (b == null ? " (no answer)" : ""));
     }
     /** the same call without a deadline of its own, for langAsync, which bounds it with LANG_MS on LANG_CALL */
     private Bundle callWaiting(String method, String ns, String v) {

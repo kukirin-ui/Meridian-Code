@@ -244,6 +244,11 @@ public final class SelfTest {
                 new Step("core.governor", "governor", "the Governor's state reads", 0),
                 new Step("core.bus", "bus", "the bus answers a round trip to each installed app (a ping on cmd.<app>, its answer on evr.qa)", 0).quick(),
                 new Step("core.ports", "ports", "Core knows the state of each model port", 0)),
+            new Part("Startup", "com.meridian.core",
+                new Step("start.chat", "startup", "Chat shows its page after a cold start", 0, "Chat", CHAT).quick(),
+                new Step("start.parallel", "startup", "Parallel shows its page after a cold start", 0, "Parallel", PARALLEL).quick(),
+                new Step("start.nullcloud", "startup", "NullCloud shows its page after a cold start", 0, "NullCloud", NULLCLOUD).quick(),
+                new Step("start.gaming", "startup", "Gaming shows its page after a cold start", 0, "Gaming", GAMING).quick()),
             new Part("Ports", "com.meridian.core",
                 new Step("port.8080", "port", "8080's model answers a tiny prompt (started and stopped again the normal way)", 0, "8080").quick(),
                 new Step("port.8081", "port", "8081's model answers (or Fit says it does not fit)", 0, "8081"),
@@ -440,7 +445,9 @@ public final class SelfTest {
     private final List<String> activeCards = new ArrayList<>();
     private final List<Integer> activePorts = new ArrayList<>();
     static final long POLL_MS = 1500;
-    static final int DUMP_KEEP = 4000, LOG_KEEP = 3000;
+    static final int DUMP_KEEP = 4000, LOG_KEEP = 3000, START_LOG_KEEP = 60_000;
+    /** when a cold start is looked at, ms after the launch */
+    static final long[] START_LOOKS = { 2_000, 5_000, 10_000, 15_000 };
 
     public SelfTest(Device d, Sink sink, Advisor advisor) { this.d = d; this.sink = sink; this.advisor = advisor; }
 
@@ -502,7 +509,7 @@ public final class SelfTest {
                     Verdict v = Verdict.valueOf(o[0]);
                     keep(p, s, v, o[1], d.now() - t0);
                     if (v == Verdict.STOPPED) { if (stoppedReason == null) stoppedReason = o[1]; continue; }
-                    if (v == Verdict.FAIL && ALONE.contains(s.kind)) collect(s, p, true);   /* a check that stands alone: the next one still runs */
+                    if (v == Verdict.FAIL && ALONE.contains(s.kind)) { if (!"startup".equals(s.kind)) collect(s, p, true); }   /* startup keeps its own, fuller evidence */   /* a check that stands alone: the next one still runs */
                     else if (v == Verdict.FAIL) {
                         collect(s, p, true);
                         if (p.name.equals("Core")) stop = "not run: the run stopped earlier"; else { skipRest = "not run: an earlier step of " + p.name + " failed"; home(); }
@@ -715,6 +722,7 @@ public final class SelfTest {
             case "findExam": return findExam();
             case "projectMake": return projectMake();
             case "recover": return recover(s.values[0], s.values[1]);
+            case "startup": return startup(s, s.values[0], s.values[1]);
             case "projectCheck": return projectCheck();
             case "projectRemove": return projectRemove();
             case "inventory": return inventory();
@@ -784,6 +792,36 @@ public final class SelfTest {
             if (pauseMs(2000)) return stopped(stoppedReason);
         }
         return fail(app + " did not come back from its walk within " + (maxMs / 60_000L) + " minutes: its page closed or hangs");
+    }
+
+    /** one cold start, recorded whole: the app is force-stopped and launched; at each look a screenshot and what is on
+     *  the screen; then the app's log, kept long whether it passed or not. Looking takes time itself, so each line says when
+     *  the look really began. */
+    private String[] startup(Step s, String app, String pkg) {
+        if ("0".equals(field(d.core("installed", pkg).out, "INSTALLED"))) return skipped(app + " is not installed");
+        Answer stop = d.op("qa.stop", pkg);
+        if (!stop.ok()) return fail("the force-stop did not go through: " + tail(stop.err + " " + stop.out, 200));
+        if (pauseMs(1500)) return stopped(stoppedReason);
+        afterSelfHome = false;
+        long t0 = d.now();
+        Answer open = d.op("app.launch", pkg);
+        if (!open.ok()) return fail(app + " did not open: " + tail(open.err, 200));
+        StringBuilder looks = new StringBuilder();
+        long shown = -1;
+        for (long at : START_LOOKS) {
+            long wait = t0 + at - d.now();
+            if (wait > 0 && pauseMs(wait)) return stopped(stoppedReason);
+            long began = d.now() - t0;
+            Answer shot = d.op("qa.shot", "selftest-" + stamp(started) + "-" + s.name.replace('.', '-') + "-" + at / 1000 + "s");
+            boolean web = false; int items = 0;
+            for (Node n : nodes(dump())) { if (n.cls.endsWith("WebView")) web = true; else if (web && !n.words().isEmpty()) items++; }
+            if (items > 0 && shown < 0) shown = began;
+            looks.append("at ").append(secs(began)).append(": ").append(!web ? "no page on the screen" : items + " items with text inside the page")
+                 .append(shot.ok() ? ", " + shot.out.trim() : ", no screenshot").append('\n');
+        }
+        note(s.name, "cold start", looks.toString());
+        note(s.name, "full log of " + pkg, tail(d.op("qa.log", pkg).out, START_LOG_KEEP));
+        return shown < 0 ? fail(app + " showed no page text within 15 s") : ok("page text first seen at the look " + secs(shown) + " after launch");
     }
 
     /** Recovery: the app's saved state before, a force-stop (qa.stop), the app opened again, the bus answers, the state is back */
@@ -1039,7 +1077,7 @@ public final class SelfTest {
     /** clean-up steps: they run even when their part failed, was blocked or the run stopped, so nothing is left behind */
     static final Set<String> ALWAYS = new LinkedHashSet<>(Arrays.asList("projectRemove"));
     /** checks that stand alone: one blocked or failed does not skip the others of its part (each port, each embedding check) */
-    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("services", "line", "gate", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "findExam", "inventory", "projectRemove", "recover", "asks", "ask", "walk"));
+    static final Set<String> ALONE = new LinkedHashSet<>(Arrays.asList("startup", "services", "line", "gate", "governor", "bus", "ports", "port", "embedSize", "embedNear", "nsCard", "findExam", "inventory", "projectRemove", "recover", "asks", "ask", "walk"));
     static final Set<String> PAGE_STEPS = new LinkedHashSet<>(Arrays.asList("tap", "tapIf", "send", "answer", "wait"));
 
     /** a step's evidence, before anything else changes the screen: the dump, a screenshot, the app's log, then (after a
