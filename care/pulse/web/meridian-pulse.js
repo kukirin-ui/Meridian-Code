@@ -16,6 +16,7 @@
    MeridianPulse.radar(n)       the Radar's items, ranked: closeness to the tree, newness, the phone's own stack
    MeridianPulse.phone()        {hot, temp, ram, battery, at} from Core's telemetry, or null
    MeridianPulse.advice()       the upgrade advisor: what to do next, each with the evidence it rests on
+   MeridianPulse.due()          is there a morning brief waiting (cheap: the Deck asks it for the orb's sun)
    MeridianPulse.morning()      one screen's worth: growth, the Radar's top, the advice, the phone
    Without Core everything answers empty: the apps keep working on their own. No model anywhere here. */
 (function (W) {
@@ -35,7 +36,14 @@
   function day(t) { var d = new Date(t || Date.now()); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
 
   /* ---------------------------------------------------------------- knowledge */
-  function knowledge() {
+  /* what one screen asks for several times in a row (the brief, the advice, the growth) is read once and kept for half a
+     minute; new cards, new news and Core's edits drop it */
+  var HOLD = 30000, held = {};
+  function once(name, make) { var h = held[name], t = Date.now(); if (h && t - h.at < HOLD && t >= h.at) return h.v; var v = make(); held[name] = { at: t, v: v }; return v; }
+  function drop() { held = {}; }
+  try { ["meridian-pack", "meridian-radar"].forEach(function (n) { W.addEventListener(n, drop); }); } catch (e) { }
+  function knowledge() { return once("knowledge", readKnowledge); }
+  function readKnowledge() {
     var K = W.MERIDIAN_KNOWLEDGE_DATA, cs = K && Array.isArray(K.cards) ? K.cards : [];
     if (!cs.length) return null;
     var C = W.MeridianCards, L = W.MeridianLearn, by = {}, qa3 = 0, qaAny = 0, perBranch = {};
@@ -58,7 +66,7 @@
     };
   }
   function snapshot(force) {
-    var k = knowledge(); if (!k) return null;
+    var k = force ? readKnowledge() : knowledge(); if (!k) return null;
     var was = get("pulse.know", k.day);
     if (!force && was && Date.now() - (was.at || 0) < SNAP_EVERY) return was;
     var keep = {}; Object.keys(k).forEach(function (x) { if (x !== "branches") keep[x] = k[x]; });   /* the branches are re-read live; the record keeps the totals */
@@ -130,24 +138,28 @@
 
   /* ---------------------------------------------------------------- the Radar, ranked against the tree */
   var STACK = /\b(llama\.?cpp|gguf|ggml|termux|android|qwen|gemma|llama|mistral|phi|lora|quantiz|vulkan|opencl|adreno|mali|xclipse|exynos|snapdragon|npu|on-device|edge|whisper|sherpa|kotlin|webview)\b/i;
-  function radar(n) {
+  /* How close an item is to the tree is worked out once per item, by NullCloud in the background when it collects it (NcRadar
+     near: {id, cover, score} of the best card). It is only read here: asking Core for it from the page meant one search of the
+     whole library per item, one after another, with the page standing still, at every start and at every drawing of Chat. */
+  function radar(n) { return once("radar", rankRadar).slice(0, n || 40); }
+  function rankRadar() {
     var o = list("radar.item"), MK = W.MeridianKnowledge, C = W.MeridianCards, now = Date.now(), seen = get("radar.meta", "seen") || { at: 0 };
     var items = Object.keys(o).map(function (k) {
       var x = o[k]; if (!x || !x.title || !x.url) return null;
       var rel = 0, branch = null;
       try {
-        var hits = MK && MK.search ? MK.search(x.title + " " + (x.text || ""), { limit: 3 }) || [] : [];
-        if (hits.length) { rel = Math.min(1, (hits[0].cover || hits[0].score / 20 || 0)); branch = C && C.branchOf ? C.branchOf(hits[0].card) : null; }
+        var near = x.near;
+        if (near && near.id) { rel = Math.min(1, near.cover || near.score / 20 || 0); var c = MK && MK.card ? MK.card(near.id) : null; branch = c && C && C.branchOf ? C.branchOf(c) : null; }
       } catch (e) { }
       var age = Math.max(0, now - (x.at || x.seen || now)), fresh = Math.exp(-age / (3 * DAY)), stack = STACK.test(x.title + " " + (x.text || "")) ? 1 : 0;
       return { key: k, title: x.title, url: x.url, src: x.src || "", area: x.area || "", at: x.at || x.seen || 0, text: x.text || "",
         score: 0.45 * rel + 0.35 * fresh + 0.2 * stack, rel: rel, stack: !!stack, fresh: fresh, branch: branch, isNew: (x.seen || 0) > seen.at,
         release: /\/releases?\b|\brelease\b|^v?\d+\.\d+|^b\d{3,}/i.test(x.url + " " + x.title) && /github\.com/.test(x.url) };
     }).filter(Boolean).sort(function (a, b) { return b.score - a.score; });
-    return items.slice(0, n || 40);
+    return items;
   }
   function radarState() { return get("radar.meta", "last") || null; }
-  function radarSeen() { put("radar.meta", "seen", { at: Date.now() }); }
+  function radarSeen() { put("radar.meta", "seen", { at: Date.now() }); drop(); }
 
   /* ---------------------------------------------------------------- the phone, from Core's telemetry */
   function phone() {
@@ -192,6 +204,9 @@
 
   /* the morning brief: one short line per thing that changed overnight, each opening its Pulse page. Shown once a day
      from 05:00 (the Radar has read its sources by then); seen when the Morning page is opened */
+  function waits() { return new Date().getHours() >= 5 && (get("radar.meta", "brief") || {}).day !== day(); }
+  /* is there a brief to show? Before 05:00, or once it was seen today, this is one small read and nothing else */
+  function due() { return waits() && brief().lines.length > 0; }
   function brief() {
     var g = growth(), rd = radar(20).filter(function (r) { return r.isNew; }), ad = advice(), ph = phone(), w = [], lines = [];
     if (g && g.day) {
@@ -204,8 +219,7 @@
     if (ad[0]) lines.push({ kind: "upgrades", tab: "upgrades", text: "Do next: " + ad[0].title + "." });
     if (ph && ph.hot) lines.push({ kind: "phone", tab: "morning", text: "The phone is hot (" + Math.round(ph.temp) + " °C)." });
     else if (ph && ph.tight) lines.push({ kind: "phone", tab: "morning", text: "Memory is nearly full (" + Math.round(ph.ram * 100) + "% used)." });
-    var seen = get("radar.meta", "brief") || {}, h = new Date().getHours();
-    return { day: day(), lines: lines, due: h >= 5 && seen.day !== day() && lines.length > 0 };
+    return { day: day(), lines: lines, due: lines.length > 0 && waits() };
   }
   function briefSeen() { put("radar.meta", "brief", { day: day(), at: Date.now() }); }
 
@@ -221,5 +235,5 @@
   if (W.document && W.document.readyState === "loading") W.document.addEventListener("DOMContentLoaded", start); else start();
 
   W.MeridianPulse = { knowledge: knowledge, snapshot: snapshot, history: history, growth: growth, models: models, TEST: TEST, fold: fold, adapters: adapters,
-    radar: radar, radarState: radarState, radarSeen: radarSeen, phone: phone, advice: advice, morning: morning, brief: brief, briefSeen: briefSeen, day: day };
+    radar: radar, radarState: radarState, radarSeen: radarSeen, phone: phone, advice: advice, morning: morning, brief: brief, due: due, briefSeen: briefSeen, day: day };
 })(window);

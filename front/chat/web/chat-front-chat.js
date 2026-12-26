@@ -95,13 +95,13 @@ function morningHtml() {
 }
 function hostOf(u) { const m = /^[a-z][a-z0-9+.-]*:\/\/([^\/?#:]+)/i.exec(String(u || "")); return m ? m[1].replace(/^www\./, "") : ""; }
 function drawers() {
-  const st = starters();
-  const body = { start: st || '<p class="x-newsnone">Nothing to start yet: load a model first.</p>', status: shortcuts(), morning: morningHtml() };
+  /* only the open drawer is filled: this runs at every drawing of the page (each menu that opens, each tap in it) */
+  const body = { start: function () { return starters() || '<p class="x-newsnone">Nothing to start yet: load a model first.</p>'; }, status: shortcuts, morning: morningHtml };
   return '<div class="x-shelves">' + DRAWERS.map(function (d) {
     const on = openDrawer === d[0];
     return '<section class="x-shelf' + (on ? " open" : "") + '"><button type="button" class="x-shead" data-xshelf="' + d[0] + '" aria-expanded="' + on + '" aria-controls="xd-' + d[0] + '">'
       + '<b>' + esc(d[1]) + '</b><span>' + esc(d[2]) + '</span><i aria-hidden="true">' + (on ? "−" : "+") + '</i></button>'
-      + (on ? '<div class="x-sbody" id="xd-' + d[0] + '">' + body[d[0]] + '</div>' : "") + '</section>';
+      + (on ? '<div class="x-sbody" id="xd-' + d[0] + '">' + body[d[0]]() + '</div>' : "") + '</section>';
   }).join("") + '</div>';
 }
 function newsAsk(x) {

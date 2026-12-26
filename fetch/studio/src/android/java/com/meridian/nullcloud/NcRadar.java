@@ -35,8 +35,8 @@ import java.util.regex.Pattern;
 public final class NcRadar extends JobService {
     static final int JOB = 5301;
     static final Uri CORE = Uri.parse("content://com.meridian.core.data");
-    static final long DAY = 24L * 3600 * 1000, KEEP = 21 * DAY;
-    static final int PER_FEED = 25, READ_MS = 15000;
+    static final long DAY = 24L * 3600 * 1000, KEEP = 7 * DAY;
+    static final int PER_FEED = 25, READ_MS = 15000, MOST = 240;   /* MOST: every app reads the whole list in one call to Core */
 
     /** name, feed, area (the One Knowledge Tree's area the source is about) */
     static final String[][] FEEDS = {
@@ -69,7 +69,7 @@ public final class NcRadar extends JobService {
     @Override
     public boolean onStartJob(final JobParameters p) {
         new Thread(new Runnable() { public void run() {
-            try { if (due(getApplicationContext())) collect(getApplicationContext()); } catch (Throwable ignored) { android.util.Log.w("fetch.studio", "the collection failed", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+            try { if (due(getApplicationContext())) collect(getApplicationContext()); rank(getApplicationContext()); } catch (Throwable ignored) { android.util.Log.w("fetch.studio", "the collection failed", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             jobFinished(p, false);
         } }, "nc-radar").start();
         return true;
@@ -103,10 +103,17 @@ public final class NcRadar extends JobService {
             java.util.Set<String> have = new java.util.HashSet<String>();
             JSONObject old = list(c, "radar.item");
             java.util.Iterator<String> it = old.keys();
+            List<long[]> age = new ArrayList<long[]>(); List<String> keys = new ArrayList<String>();
             while (it.hasNext()) {
                 String k = it.next(); have.add(k);
-                try { if (now - new JSONObject(old.getString(k)).optLong("seen", now) > KEEP) del(c, "radar.item", k); } catch (Throwable ignored) { android.util.Log.w("fetch.studio", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+                long seen = now, at = now;
+                try { JSONObject o = new JSONObject(old.getString(k)); seen = o.optLong("seen", now); at = o.optLong("at", seen); } catch (org.json.JSONException e) { android.util.Log.w("fetch.studio", "a stored item was not JSON", e); }
+                if (now - seen > KEEP || now - at > KEEP) del(c, "radar.item", k);
+                else { age.add(new long[] { at, keys.size() }); keys.add(k); }
             }
+            /* the newest MOST stay */
+            java.util.Collections.sort(age, (x, y) -> Long.compare(y[0], x[0]));
+            for (int i = MOST; i < age.size(); i++) del(c, "radar.item", keys.get((int) age.get(i)[1]));
             for (String[] f : FEEDS) {
                 try {
                     String r = NcNet.quickGet(f[1], READ_MS);
@@ -116,8 +123,9 @@ public final class NcRadar extends JobService {
                     for (String[] item : items(r.substring(bar + 1))) {
                         if (n++ >= PER_FEED) break;
                         String key = key(item[1]);
-                        if (have.contains(key)) continue;
-                        JSONObject o = new JSONObject().put("title", item[0]).put("url", item[1]).put("at", date(item[2], now)).put("text", item[3])
+                        long at = date(item[2], now);
+                        if (have.contains(key) || now - at > KEEP) continue;   /* a feed also lists what is months old: that is no news */
+                        JSONObject o = new JSONObject().put("title", item[0]).put("url", item[1]).put("at", at).put("text", item[3])
                             .put("src", f[0]).put("area", f[2]).put("seen", now);
                         put(c, "radar.item", key, o.toString()); have.add(key); added++;
                     }
@@ -129,6 +137,32 @@ public final class NcRadar extends JobService {
         }
         put(c, "radar.meta", "last", report.toString());
         return report;
+    }
+
+    /**
+     * How close each new item is to the One Knowledge Tree: Core's own search, once per item, here on the collector's thread with
+     * a breath between two. The best card goes into the item (near: {id, cover, score}; {} when no card is close), so no page has
+     * to search for it (meridian-pulse.js radar). Core away: the rest waits for the next run.
+     */
+    static synchronized void rank(Context c) {
+        JSONObject all = list(c, "radar.item");
+        java.util.Iterator<String> it = all.keys();
+        while (it.hasNext()) {
+            String k = it.next();
+            try {
+                JSONObject o = new JSONObject(all.getString(k));
+                if (o.has("near")) continue;
+                Bundle b = call(c, "engine.pack", "engine", null, new JSONObject().put("op", "search").put("q", o.optString("title") + " " + o.optString("text")).toString());
+                String v = b == null ? null : b.getString("v");
+                if (v == null) return;
+                org.json.JSONArray hits = new JSONObject(v).optJSONArray("hits");
+                if (hits == null) return;
+                JSONObject h = hits.optJSONObject(0);
+                put(c, "radar.item", k, o.put("near", h == null ? new JSONObject() : new JSONObject().put("id", h.optString("id")).put("cover", h.optDouble("cover", 0)).put("score", h.optDouble("score", 0))).toString());
+                Thread.sleep(80);
+            } catch (org.json.JSONException e) { android.util.Log.w("fetch.studio", "an item was not ranked", e); }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+        }
     }
 
     /* ---------------------------------------------------------------- the feed, without a parser library */

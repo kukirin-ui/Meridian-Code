@@ -422,7 +422,14 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
   /* the orb looks at most once a minute; opening the Command deck (fresh) always looks now, so it never shows an old answer */
   function briefDue(fresh) {
     var now = Date.now(); if (!fresh && now - bdAt < 60000) return bdVal; bdAt = now;
-    try { bdVal = !!(W.MeridianPulse && MeridianPulse.brief().due); } catch (e) { bdVal = false; }
+    if (fresh) return briefLook();
+    /* the orb never holds a drawing for it: it looks when the page has nothing else to do and paints itself then */
+    var was = bdVal, go = function () { if (briefLook() !== was) pulse(); };
+    if (W.requestIdleCallback) W.requestIdleCallback(go, { timeout: 8000 }); else setTimeout(go, 1500);
+    return bdVal;
+  }
+  function briefLook() {
+    try { var P = W.MeridianPulse; bdVal = !!(P && (P.due ? P.due() : P.brief().due)); } catch (e) { bdVal = false; }
     return bdVal;
   }
   function sheet(title, body) {

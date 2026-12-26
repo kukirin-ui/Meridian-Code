@@ -97,6 +97,8 @@ public final class NcStudio {
             pool.execute(new Runnable() { public void run() {
                 JSONObject r = NcRadar.collect(app);
                 call("ncRadarDone", "radar", r.toString());
+                /* the news shows at once; how close each item is to the library comes after it, on a thread of its own */
+                new Thread(() -> { NcRadar.rank(app); call("ncRadarDone", "radar", r.toString()); }, "nc-radar-rank").start();
             } });
             return "started";
         }

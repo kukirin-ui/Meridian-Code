@@ -741,6 +741,10 @@ public final class Elevation {
         }
     }
 
+    /** Whether Core's own ADB link is open now. Android's Wireless debugging page lists Core as connected only while it is; the
+     *  helper, once started, runs without it. */
+    public boolean linkOpen() { return adbLive(); }
+
     private boolean adbLive() {
         try {
             return manager != null && manager.isConnected();

@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.1.5 (2026-12-26)
+
+- **Chat, Parallel and NullCloud open at once.** At every start these three searched the whole library once for each saved news item, twice over, and stood still until the last one was answered. NullCloud now does that once per item, in the background, when it collects the news.
+- **Chat's menu no longer stutters.** The same search ran each time the menu opened, a page was chosen or the menu closed. Chat now fills only the drawer that is open.
+- **The news list has an end.** It kept 21 days and grew every morning, so each start was slower than the day before. It now keeps seven days, at most 240 items.
+- **Core says what is connected.** Security shows the ADB link and Core's helper on separate lines: the helper keeps running after Android closes the link, and only the link shows in Android's Wireless debugging.
+- **The release script hears your yes.** A space or a capital from the phone's keyboard no longer stops it.
+
 ## 4.1.4 (2026-12-25)
 
 - **The apps open without standing still.** A page that opened asked Core for up to 190 readings one after another and stood until each was answered. They are now fetched together in the background while the page is being read, so a slow Core no longer freezes a half-drawn screen.

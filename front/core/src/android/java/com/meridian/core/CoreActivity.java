@@ -542,7 +542,7 @@ public class CoreActivity extends Activity {
                     com.meridian.core.elevation.Elevation e = com.meridian.core.elevation.Elevation.get(c);
                     int st = e.liveState();
                     String mode = e.mode();   /* phone/elevation HelperMode: chosen once when Core starts */
-                    return new JSONObject().put("ok", true).put("state", st).put("paired", e.paired()).put("usb", e.usbOpen()).put("endpoint", e.endpoint() == null ? "" : e.endpoint())
+                    return new JSONObject().put("ok", true).put("state", st).put("paired", e.paired()).put("usb", e.usbOpen()).put("link", e.linkOpen()).put("endpoint", e.endpoint() == null ? "" : e.endpoint())
                         .put("mode", mode == null ? "checking" : mode)
                         .put("words", st == 2 ? ("root".equals(mode) ? "running: Core reads with root rights (uid 0)" : "running: Core reads with shell rights") : st == 1 ? "connected" : st == 0 ? "paired, not connected" : st == -2 ? "not supported on this phone" : "not paired").toString();
                 }

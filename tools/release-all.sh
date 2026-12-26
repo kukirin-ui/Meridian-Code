@@ -131,7 +131,8 @@ After your one yes:
 SUMMARY
 printf '\nType yes to release %s: ' "$VNAME"
 IFS= read -r OK
-[ "$OK" = yes ] || { echo "Nothing was started."; exit 0; }
+# a phone keyboard adds a space, a capital or an invisible sign; only the letters count
+[ "$(printf %s "$OK" | tr -cd 'A-Za-z' | tr 'A-Z' 'a-z')" = yes ] || { echo "Nothing was started."; exit 0; }
 if [ -z "${MF_KEY_PASS:-}" ]; then printf "Key password: "; trap 'stty echo 2>/dev/null || true' EXIT; trap 'exit 130' INT TERM; stty -echo 2>/dev/null || true; IFS= read -r MF_KEY_PASS; stty echo 2>/dev/null || true; echo; fi
 MF_KEY=$KEY
 export MF_KEY MF_RELEASE_APPROVED=yes MF_RELEASE_REPO="$RELEASE_REPO" MF_SITE_REPO="$SITE_REPO"
