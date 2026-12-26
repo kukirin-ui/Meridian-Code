@@ -1,27 +1,27 @@
 {
- "version": "4.1.7",
- "tag": "v4.1.7",
+ "version": "4.1.8",
+ "tag": "v4.1.8",
  "date": "2026-12-26",
  "apks": {
   "chat": {
-   "size": 58974331,
-   "sha256": "a306080b42f576c60271484a916450ef4e5c5909a7031a0af0d747f07e1b2d42"
+   "size": 58991819,
+   "sha256": "fba84475e22b524499ed6e2eff60a74320d320c1eacaf99af0083c4617b9d592"
   },
   "core": {
-   "size": 68041436,
-   "sha256": "1a3e55315dcc844eb41b5acbdc1cdbc2df6d5b51690c8ba4731acbde1960dd5e"
+   "size": 68043148,
+   "sha256": "c831f946952746d39a3eee773e7b388bb062c48db10a64a8867e52f887b7ac35"
   },
   "gaming": {
-   "size": 56525870,
-   "sha256": "ada616ec7bc2adfdd222c6276be37cdac49413fbf68929665d1b052b8852872b"
+   "size": 56526970,
+   "sha256": "9924587aacda97f28d7c2bec833da82e969f28aabd0c159ade6f48235f2779d7"
   },
   "nullcloud": {
-   "size": 56294153,
-   "sha256": "cc6473282f03d8581bcb6c8ebbe41e914c9039504c7af8902eb0fed5a62c1d45"
+   "size": 56295253,
+   "sha256": "73b6ee8ec67da049551dcfb6ba99175d3696a901bb51c4991fe18581fc48fd3c"
   },
   "parallel": {
-   "size": 60335174,
-   "sha256": "8753a32fd4316c2ace8267261969ef394740b69f62616b6fc78cd202990785df"
+   "size": 60336278,
+   "sha256": "a5695e7a70f0c4cbf813c892735dea72e1d2b8379e96b5adff1446582393d7da"
   }
  }
 }
