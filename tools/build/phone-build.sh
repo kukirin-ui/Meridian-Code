@@ -87,4 +87,5 @@ done
 echo
 cat "$OUT/SHA256SUMS.txt"
 echo "BUILD SUCCESS: $MODE"
+echo "$CORES_WORD"
 echo "Output: $OUT"

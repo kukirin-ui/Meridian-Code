@@ -52,6 +52,13 @@ public class LifecycleWiringTest {
         throw new AssertionError("Unclosed method body for: " + signatureRegex);
     }
 
+    /** A touch without a finger is shown in all five apps, a finger's is not (the owner, 26 December: nobody saw what the agent pressed) */
+    @Test public void aProgramsTouchIsShownInEveryApp() throws IOException {
+        for (String f : new String[] { "front/shell/src/android/java/com/meridian/shell/MainActivity.java", "front/core/src/android/java/com/meridian/core/CoreActivity.java" })
+            assertTrue(f, read(f).contains("dispatchTouchEvent(android.view.MotionEvent e) { meridian.front.shell.TouchPulse.see(this, e); return super.dispatchTouchEvent(e); }"));
+        assertTrue("a real finger draws nothing", read("front/shell/src/android/java/meridian/front/shell/TouchPulse.java").contains("e.getDeviceId() >= 0) return;"));
+    }
+
     @Test
     public void bootAndUpdateRegisterAuroraEarRecoveryInCoreApp() throws IOException {
         String manifest = read("front/core/src/android/AndroidManifest.xml");

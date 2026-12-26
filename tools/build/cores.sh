@@ -7,9 +7,12 @@ fast_cores() {
 }
 on_fast_cores() {
   F=${MERIDIAN_CORES:-$(fast_cores)}
-  [ -n "$F" ] && [ "$F" != all ] || return 0
+  CORES_WORD="Cores: every one"
+  [ "$F" != all ] || { echo "$CORES_WORD (MERIDIAN_CORES=all)"; return 0; }
+  [ -n "$F" ] || { CORES_WORD="Cores: every one (this phone's core clocks could not be read)"; echo "$CORES_WORD"; return 0; }
   if command -v taskset >/dev/null 2>&1 && taskset -cp "$F" $$ >/dev/null 2>&1; then
     MERIDIAN_TEST_JOBS=${MERIDIAN_TEST_JOBS:-4}; export MERIDIAN_TEST_JOBS   # as many page tests at once as before
-    echo "Cores: $F (MERIDIAN_CORES=all for every core)"
-  else echo "Cores: all (they could not be chosen: pkg install util-linux)"; fi
+    CORES_WORD="Cores: $(sed -n 's/^Cpus_allowed_list:[[:space:]]*//p' /proc/$$/status) (MERIDIAN_CORES=all for every core)"   # read back, not assumed
+  else CORES_WORD="Cores: every one (they could not be chosen: pkg install util-linux)"; fi
+  echo "$CORES_WORD"
 }

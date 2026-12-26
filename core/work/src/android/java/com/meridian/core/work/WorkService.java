@@ -875,13 +875,13 @@ public class WorkService extends Service {
             String key = app + ":" + id;
             if (lease > 0L) TERMUX_LEASES.put(key, lease);
             long t0 = System.currentTimeMillis();
-            TermuxRunner.Streamed r = TermuxRunner.apart(WorkService.this, key, script);
+            TermuxRunner.Streamed r = TermuxRunner.apart(WorkService.this, key, TermuxJobClass.onItsCores(jobKind, script));
             if (r != null) {
                 put(WorkService.this, app, id, r.cancelled ? "cancelled" : r.err.length() > 0 ? "error" : "done", "termux", r.text, r.code, r.cancelled ? "" : r.err.length() > 0 ? r.err : r.errText, System.currentTimeMillis() - t0);
                 releaseTermuxLease(WorkService.this, key); end(app, id); return;
             }
             TermuxRunner.allowed(WorkService.this);
-            String e = TermuxRunner.start(WorkService.this, app, id, script);
+            String e = TermuxRunner.start(WorkService.this, app, id, TermuxJobClass.onItsCores(jobKind, script));
             if (e != null) { releaseTermuxLease(WorkService.this, key); fail(app, id, e); }
         });
     }
@@ -893,7 +893,7 @@ public class WorkService extends Service {
             String[] why = new String[1];
             long lease = acquireTermuxLease(app, id, jobKind, why);
             if (lease == 0L) { fail(app, id, "Governor held back Termux job: " + why[0]); return; }
-            try { streamJob(app, id, script); }
+            try { streamJob(app, id, TermuxJobClass.onItsCores(jobKind, script)); }
             finally {
                 JobGate g = JOB_GATE;
                 if (lease > 0L && g != null) g.release(WorkService.this, lease);

@@ -66,6 +66,7 @@ public final class OnlineApi {
 
     private static final class Phone implements GateServer.Hands {
         final PhoneTools own = new PhoneTools(SystemClock::elapsedRealtime);
+        final Trip trip = new Trip(app, () -> { GateServer g = gate; return g != null && g.isOpen(); });
         private volatile List<Object> theirs = new ArrayList<>(); private volatile String without = "";
         private java.util.concurrent.Future<?> reading; private final java.util.concurrent.ExecutorService reader = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "gate-parallel"); t.setDaemon(true); return t; });
 
@@ -83,7 +84,14 @@ public final class OnlineApi {
             if (f != null) try { f.get(26, TimeUnit.SECONDS); } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) { Log.w(TAG, "Parallel's tools come later", e); }
             List<Object> l = new ArrayList<>(PhoneTools.list()); l.addAll(theirs); return l;
         }
+        /** every step is measured (Trip), also one that fails */
         @Override public Map<String, Object> use(String tool, Map<String, Object> args, String client, String visit) throws Exception {
+            if (tool.equals("trip_log")) { String t = trip.text(PhoneTools.num(args, "lines", 200)), b = Boolean.TRUE.equals(args.get("last")) ? Trip.before(app) : t; Map<String, Object> r = new LinkedHashMap<>(); r.put("ok", true); r.put("text", b.isEmpty() ? "No earlier trip is kept." : b); return r; }
+            long t = SystemClock.elapsedRealtime(); trip.awake();
+            try { Map<String, Object> r = does(tool, args, client, visit); boolean ok = !Boolean.FALSE.equals(r.get("ok")); trip.step(tool, args, t, ok, ok ? "" : String.valueOf(r.get("text"))); return r; }
+            catch (Exception e) { trip.step(tool, args, t, false, String.valueOf(e.getMessage())); throw e; }
+        }
+        private Map<String, Object> does(String tool, Map<String, Object> args, String client, String visit) throws Exception {
             if (PhoneTools.has(tool)) return PhoneWork.use(app, work, tool, args, OnlineApi::quiet);
             Map<String, Object> q = new LinkedHashMap<>(); q.put("tool", tool); q.put("args", args); q.put("client", client); q.put("visit", visit); q.put("allowed", true);   /* GateServer asks before it comes here */
             return engine("aurora.tool", q, 1500);

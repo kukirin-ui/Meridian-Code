@@ -373,6 +373,8 @@
 
   /* ---------------------------------------------------------------- EZ mode */
   function caps() { var p = call("platform.profile", {}); return p && p.caps ? p : null; }
+  /* the GPU's heat, or its load on a phone that keeps its heat to itself */
+  function gpuWord(r) { return r && !readingValue(r.gpu) && r.gpuBusy != null ? Number(r.gpuBusy).toFixed(0) + " %" : deg(r && r.gpu); }
   function drawEz() {
     if (!bridge()) return disconnected();
     var info = call("core.info", {}) || {}, prof = caps(), c = prof ? prof.caps : {}, r = call("tlm.phone", {});
@@ -382,11 +384,11 @@
     var h = '<div class="u-grid">';
     h += box("System", kv([["Phone", c.name || c.model || ""], ["SoC", (c.socMaker ? c.socMaker + " " : "") + (c.soc || "")], ["Core", info.version || ""], ["Profile", prof ? prof.level === "shell" ? "full (shell)" : "app level" : "not built"]]), "", "wide");
     h += box("CPU", '<div class="u-big" data-live="cpu">' + esc(deg(r && r.cpu)) + "</div>" + kv([["Cores", c.cores ? c.cores + (cl ? " · " + cl : "") : ""]]) + graph("cpu"), "temperature");
-    h += box("GPU", '<div class="u-big" data-live="gpu">' + esc(deg(r && r.gpu)) + "</div>" + kv([["GPU", c.gpu || ""], ["Vulkan", c.vulkan || ""]]) + graph("gpu"), "temperature");
+    h += box("GPU", '<div class="u-big" data-live="gpu">' + esc(gpuWord(r)) + "</div>" + kv([["GPU", c.gpu || ""], ["Vulkan", c.vulkan || ""]]) + graph("gpu"), r && !readingValue(r.gpu) && r.gpuBusy != null ? "load" : "temperature");
     var mp = memPct(r);
     h += box("Memory", '<div class="u-big"><span data-live="mem">' + (mp == null ? "—" : mp.toFixed(0)) + "</span><small>% used" + (r && r.ramPlusEnabled ? " · with virtual RAM" : "") + "</small></div>" + bar(mp, "mem") + kv([["Physical used", r && r.physicalUsedPct != null ? Number(r.physicalUsedPct).toFixed(1) + " %" : ""], ["RAM", c.ramMb ? Math.round(c.ramMb / 1024) + " GB" : ""]]) + graph("mem"), "");
     var dk = r && r.disk, du = dk && dk.dataTotal ? (dk.dataTotal - dk.dataFree) / dk.dataTotal * 100 : null;
-    h += box("Storage", '<div class="u-big">' + (du == null ? "—" : du.toFixed(0)) + "<small>% used</small></div>" + bar(du) + kv([["Type", c.storage || ""], ["/data free", dk && dk.dataFree ? (dk.dataFree / 1048576).toFixed(1) + " GB" : ""]]), "");
+    h += box("Storage", '<div class="u-big"><span data-live="disk">' + (du == null ? "—" : du.toFixed(0)) + "</span><small>% used</small></div>" + bar(du, "disk") + kv([["Type", c.storage || ""], ["/data free", dk && dk.dataFree ? (dk.dataFree / 1048576).toFixed(1) + " GB" : ""]]), "");
     h += box("Health", '<div><span class="u-dot ' + (hs.needYou ? "bad" : "ok") + '"></span> ' + esc(hs.summary || (healthStatePending ? "Checking health…" : healthStateError || "Checking health…")) + "</div>"
       + TW().acts('<button type="button" class="tw-b" data-go="health">Open Health</button>'), "", "");
     h += box("Battery", '<div class="u-big" data-live="bat">' + esc(deg(r && r.battery)) + "</div>" + kv([["Level", r && r.batt ? r.batt.level + "%" : ""]]) + graph("bat"), "temperature");
@@ -1556,7 +1558,7 @@
       if (v == null || isNaN(v)) return;
       var now = Number(r.at) || Date.now(), values = hist[k], times = histAt[k];
       values.push(Number(v)); times.push(now);
-      while (times.length && (times.length > HMAX || now - times[0] > 60000)) { times.shift(); values.shift(); }
+      while (times.length && (times.length > HMAX || now - times[0] > TAPE + 8000)) { times.shift(); values.shift(); }
     }
     push("cpu", r.cpu); push("gpu", r.gpu); push("bat", r.battery); push("mem", memPct(r)); push("busy", r.gpuBusy);
     push("level", r.batt && r.batt.level);
@@ -1566,49 +1568,106 @@
   function css(name, fb) {
     try { var v = W.getComputedStyle(W.document.documentElement).getPropertyValue(name); return (v && v.trim()) || fb; } catch (e) { return fb; }
   }
-  /* span: the least range the y axis shows, so a steady reading stays a calm line and not a cliff */
+  /* A chart runs like a tape: 30 s wide, always moving, its head a pulsing point at the right edge. It plays a little behind the
+     readings, so the head always glides between two values that are known and never jumps or waits.
+     The curve goes through every reading and never past it (monotone cubic), the scale follows softly, and where nothing was read
+     (the page was away) the line has a gap instead of a straight stroke across it. span: the least range the y axis shows, so
+     a steady reading stays a calm line and not a cliff */
+  var TAPE = 30000, HOLE = 6000;
+  /* how far behind: two gaps between readings, so both neighbours of the part that is drawn are known and the curve is never
+     redrawn under the eye. It changes softly: a late reading slows the tape for a moment, it does not throw it back */
+  function behind(at) {
+    var n = at.length, d = 0, now = Date.now();
+    for (var k = Math.max(1, n - 6); k < n; k++) { var x = at[k] - at[k - 1]; if (x > 0 && x < HOLE) d = Math.max(d, x); }
+    var want = d ? Math.min(4600, Math.max(1500, d * 2.1)) : 1500;
+    if (at.lag == null || now - at.lagAt > HOLE) at.lag = want; else at.lag += (want - at.lag) * (1 - Math.exp(-(now - at.lagAt) / 2500));
+    at.lagAt = now; return at.lag;
+  }
+  /* the slope at each reading: zero at a peak, the gentler of its two sides elsewhere */
+  function slopes(at, v) {
+    var n = v.length, m = [], d = [];
+    for (var k = 0; k < n - 1; k++) d.push((v[k + 1] - v[k]) / Math.max(1, at[k + 1] - at[k]));
+    for (k = 0; k < n; k++) {
+      var a = k && at[k] - at[k - 1] <= HOLE ? d[k - 1] : null, b = k < n - 1 && at[k + 1] - at[k] <= HOLE ? d[k] : null;
+      m.push(a == null || b == null || a * b <= 0 ? 0 : 2 * a * b / (a + b));
+    }
+    return m;
+  }
+  function onCurve(at, v, m, k, t) {
+    var dt = Math.max(1, at[k + 1] - at[k]), u = Math.min(1, Math.max(0, (t - at[k]) / dt)), u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * v[k] + (u3 - 2 * u2 + u) * dt * m[k] + (3 * u2 - 2 * u3) * v[k + 1] + (u3 - u2) * dt * m[k + 1];
+  }
+  /* the points of one line at the moment t: runs of [time, value], cut where nothing was read; the last run ends at t itself */
+  function runsAt(at, v, t) {
+    var m = slopes(at, v), runs = [], run = [], from = t - TAPE, STEP = 250;
+    for (var k = 0; k < v.length; k++) {
+      if (at[k] > t) break;
+      var next = k + 1 < v.length ? at[k + 1] : Infinity;
+      if (next < from) continue;
+      run.push([at[k], v[k]]);
+      if (next - at[k] > HOLE) { if (next === Infinity ? t - at[k] > HOLE : true) { runs.push(run); run = []; } else run.push([t, v[k]]); continue; }
+      for (var q = at[k] + STEP; q < Math.min(next, t); q += STEP) run.push([q, onCurve(at, v, m, k, q)]);
+      if (next > t) run.push([t, onCurve(at, v, m, k, t)]);
+    }
+    if (run.length) runs.push(run);
+    return runs;
+  }
   function lines(cv, series, span) {
     if (!cv || !cv.getContext) return;
-    var dpr = W.devicePixelRatio || 1, w = cv.clientWidth || 300, h = cv.clientHeight || 64;
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var dpr = W.devicePixelRatio || 1, w = cv.clientWidth || 300, h = cv.clientHeight || 64, pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    var all = [], now = Date.now();
-    series.forEach(function (s) { all = all.concat(s.v); });
+    var now = Date.now(), all = [], drawn = [];
+    series.forEach(function (s) {
+      if (!s.v.length || !s.at) return;
+      var t = now - behind(s.at), runs = runsAt(s.at, s.v, t);
+      if (!runs.length && now - s.at[s.at.length - 1] < HOLE) { t = now; runs = [[[now, s.v[s.v.length - 1]]]]; }   /* the very first reading */
+      runs.forEach(function (r) { r.forEach(function (p) { all.push(p[1]); }); });
+      drawn.push({ s: s, runs: runs, t: t });
+    });
+    g.strokeStyle = tint("--u-line", "rgba(110,170,255,.17)"); g.lineWidth = 1;
+    for (var i = 1; i < 4; i++) { var y = Math.round(h * i / 4) + .5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
     if (!all.length) return;
     var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), want = span || 1;
     if (hi - lo < want) { var mid = (hi + lo) / 2; lo = mid - want / 2; hi = mid + want / 2; }
-    var pad = (hi - lo) * .12; lo -= pad; hi += pad;
-    g.strokeStyle = css("--u-line", "rgba(110,170,255,.17)"); g.lineWidth = 1;
-    for (var i = 1; i < 4; i++) { var y = Math.round(h * i / 4) + .5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-    series.forEach(function (s) {
-      if (!s.v.length) return;
-      var points = [];
-      s.v.forEach(function (v, k) {
-        var age = Math.max(0, now - (s.at && s.at[k] != null ? s.at[k] : now - (s.v.length - 1 - k) * 1000));
-        if (age > 60000) return;
-        var value = v;
-        if (k === s.v.length - 1 && k > 0) {
-          var p = Math.min(1, age / 1000), ease = 1 - Math.pow(1 - p, 3);
-          value = s.v[k - 1] + (v - s.v[k - 1]) * ease;
+    var pad = (hi - lo) * .14; lo -= pad; hi += pad;
+    /* the scale glides to where it has to be; a value is never drawn outside meanwhile (clamped below) */
+    var key = cv.getAttribute && cv.getAttribute("data-graph"), sc = scale[key], f = sc ? 1 - Math.exp(-Math.min(1000, now - sc.at) / 260) : 1;
+    if (sc) { lo = sc.lo + (lo - sc.lo) * f; hi = sc.hi + (hi - sc.hi) * f; }
+    scale[key] = { lo: lo, hi: hi, at: now };
+    var R = w - 7, Y = function (v) { return Math.max(3, Math.min(h - 3, h - (v - lo) / (hi - lo) * h)); };
+    drawn.forEach(function (d) {
+      var c = d.s.c, X = function (t) { return R - (d.t - t) / TAPE * R; }, head = null;
+      d.runs.forEach(function (run) {
+        g.beginPath(); run.forEach(function (p, k) { if (k) g.lineTo(X(p[0]), Y(p[1])); else g.moveTo(X(p[0]), Y(p[1])); });
+        g.lineJoin = g.lineCap = "round"; g.strokeStyle = c;
+        g.globalAlpha = .16; g.lineWidth = 7; g.stroke(); g.globalAlpha = 1; g.lineWidth = 1.8; g.stroke();   /* the glow is a wide faint stroke: a blur costs many times more on every frame */
+        if (drawn.length === 1 && run.length > 1) {
+          g.lineTo(X(run[run.length - 1][0]), h); g.lineTo(X(run[0][0]), h); g.closePath();
+          var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, c); gr.addColorStop(1, "transparent");
+          g.globalAlpha = .18; g.fillStyle = gr; g.fill(); g.globalAlpha = 1;
         }
-        points.push({ x: w - age / 60000 * w, y: h - (value - lo) / (hi - lo) * h });
+        head = run[run.length - 1];
       });
-      if (!points.length) return;
-      g.beginPath();
-      points.forEach(function (p, k) { if (k) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); });
-      g.strokeStyle = s.c; g.lineWidth = 1.5; g.shadowColor = s.c; g.shadowBlur = 6; g.stroke(); g.shadowBlur = 0;
-      if (points.length === 1) { g.beginPath(); g.arc(points[0].x, points[0].y, 2, 0, Math.PI * 2); g.fillStyle = s.c; g.fill(); }
-      if (series.length === 1 && points.length > 1) {
-        g.lineTo(points[points.length - 1].x, h); g.lineTo(points[0].x, h); g.closePath();
-        var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, s.c); gr.addColorStop(1, "transparent");
-        g.globalAlpha = .14; g.fillStyle = gr; g.fill(); g.globalAlpha = 1;
-      }
+      if (!head || head[0] < d.t - 50) return;
+      var hx = X(head[0]), hy = Y(head[1]), beat = quiet() ? 0 : now % 1200 / 1200;
+      g.fillStyle = g.strokeStyle = c;
+      if (beat) { g.globalAlpha = .55 * (1 - beat); g.lineWidth = 1.2; g.beginPath(); g.arc(hx, hy, 2.5 + 4.5 * beat, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
+      g.beginPath(); g.arc(hx, hy, 2.4, 0, Math.PI * 2); g.fill();
     });
+  }
+  var scale = {}, tints = {}, tintAt = 0;
+  /* a theme colour, looked up once a second and not on every frame */
+  function tint(name, fb) { var t = Date.now(); if (t - tintAt > 1000) { tints = {}; tintAt = t; } return tints[name] || (tints[name] = css(name, fb)); }
+  /* motion is off: the page's own setting or Android's */
+  function quiet() {
+    try { var r = W.document.documentElement; if (r.classList.contains("u-still") || r.classList.contains("u-nolights") || r.getAttribute("data-motion") === "reduce") return true;
+      return !!(W.matchMedia && W.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; }
   }
   function paint() {
     var D = W.document; if (!D || !D.querySelectorAll) return;
-    var a = css("--u-a", "#4fd1ff"), b = css("--u-b", "#a78bfa"), wn = css("--u-warn", "#ffcf5a");
-    var map = { cpu: [{ v: hist.cpu, at: histAt.cpu, c: a }], gpu: [{ v: hist.gpu, at: histAt.gpu, c: b }],
+    var a = tint("--u-a", "#4fd1ff"), b = tint("--u-b", "#a78bfa"), wn = tint("--u-warn", "#ffcf5a");
+    var map = { cpu: [{ v: hist.cpu, at: histAt.cpu, c: a }], gpu: [hist.gpu.length ? { v: hist.gpu, at: histAt.gpu, c: b } : { v: hist.busy, at: histAt.busy, c: b }],
       bat: [{ v: hist.bat, at: histAt.bat, c: wn }], mem: [{ v: hist.mem, at: histAt.mem, c: a }],
       level: [{ v: hist.level, at: histAt.level, c: wn }], busy: [{ v: hist.busy, at: histAt.busy, c: b }],
       temps: [{ v: hist.cpu, at: histAt.cpu, c: a }, { v: hist.gpu, at: histAt.gpu, c: b }, { v: hist.bat, at: histAt.bat, c: wn }],
@@ -1622,8 +1681,9 @@
     var r = call("tlm.phone", {}); if (!r || !r.at) return;
     take(r);
     var set = function (k, t) { Array.prototype.forEach.call(D.querySelectorAll('[data-live="' + k + '"]'), function (el) { el.textContent = t; }); };
-    set("cpu", deg(r.cpu)); set("gpu", deg(r.gpu)); set("bat", deg(r.battery));
+    set("cpu", deg(r.cpu)); set("gpu", mode === "ez" ? gpuWord(r) : deg(r.gpu)); set("bat", deg(r.battery));
     var mp = memPct(r); if (mp != null) { set("mem", mode === "ez" ? mp.toFixed(0) : mp.toFixed(1) + " %"); Array.prototype.forEach.call(D.querySelectorAll('[data-bar="mem"] i'), function (el) { el.style.width = mp.toFixed(1) + "%"; }); }
+    var dk = r.disk; if (dk && dk.dataTotal) { var du = (dk.dataTotal - dk.dataFree) / dk.dataTotal * 100; set("disk", du.toFixed(0)); Array.prototype.forEach.call(D.querySelectorAll('[data-bar="disk"] i'), function (el) { el.style.width = du.toFixed(1) + "%"; }); }
     if (r.gpuBusy != null) set("busy", r.gpuBusy + " %");
     if (r.batt && readingValue(r.batt.level)) set("level", Number(r.batt.level).toFixed(0) + " %");
     clusters(r).forEach(function (c, i) { set("c" + i, c.cur + " / " + c.max + " MHz"); });
@@ -1643,20 +1703,21 @@
   var chartPaintedAt = 0;
   function chartMotion(t) {
     chartFrame = 0;
-    if (!W.document || W.document.hidden || mode !== "adv" || panel !== "monitor") return;
-    /* about 20 frames a second: the line moves ~17 px a second, so this is as smooth as 60 and costs a third */
+    if (!charts()) return;
+    /* at most 60 frames a second, also on a 120 Hz screen; nothing is drawn while a finger scrolls the page */
     var now = typeof t === "number" ? t : Date.now();
-    if (now - chartPaintedAt >= 50) { chartPaintedAt = now; paint(); }
+    if (now - chartPaintedAt >= 15 && !moving()) { chartPaintedAt = now; paint(); }
     if (typeof W.requestAnimationFrame === "function") chartFrame = W.requestAnimationFrame(chartMotion);
   }
+  /* the pages with charts (EZ and Monitor), in front, and motion is not switched off: then the charts run by themselves */
+  function charts() { return !!W.document && !W.document.hidden && (mode === "ez" || (mode === "adv" && panel === "monitor")) && !quiet(); }
   function startChartMotion() {
-    if (!chartFrame && W.document && !W.document.hidden && mode === "adv" && panel === "monitor"
+    if (!chartFrame && charts()
         && typeof W.requestAnimationFrame === "function") chartFrame = W.requestAnimationFrame(chartMotion);
   }
   function syncLive() {
     if (!clockJob) clockJob = every(1, second, "second");
-    var D = W.document;
-    if (!D || D.hidden || mode !== "adv" || panel !== "monitor") stopChartMotion(); else startChartMotion();
+    if (!charts()) stopChartMotion(); else startChartMotion();
   }
   function startLive() { syncLive(); }
 

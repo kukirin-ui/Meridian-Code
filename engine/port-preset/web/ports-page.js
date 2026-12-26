@@ -19,7 +19,7 @@
   /* role presets: where each seat runs on a 10-core Exynos with an Xclipse GPU (the S26: cores 6-9 are the big
      ones). A preset fills only what the model's own settings leave empty; the start script's CFG line shows the result.
      Keyed by the server's name in the table, so a moved port keeps the same cores. */
-  var CORES = { main: { cores: "6-9", threads: 4 }, helper: { cores: "2-5", threads: 4 }, cpu: { cores: "0-1", threads: 2 }, embedding: { cores: "0-5", threads: 2 }, reranker: { cores: "0-5", threads: 2 } };
+  var CORES = { main: { cores: "6-9", threads: 4 }, helper: { cores: "6-9", threads: 4 }, cpu: { cores: "6-9", threads: 4 }, gpu: { cores: "6-9", threads: 4 }, embedding: { cores: "0-5", threads: 2 }, reranker: { cores: "0-5", threads: 2 } };
   var DEFNAME = { main: "gpu", helper: "gpu", cpu: "cpu", gpu: "gpu", embedding: "cpu", reranker: "cpu" };
   var CARD = {
     main: { t: "Seat 1 · Master", d: "The MoE or any model, in real RAM. Its file is mapped (mmap), never locked, so the experts stay in the file and come in as needed." },

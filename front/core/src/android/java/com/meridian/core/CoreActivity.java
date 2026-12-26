@@ -63,6 +63,8 @@ public class CoreActivity extends Activity {
     private static final int MAX_BRIDGE_ARGS_CHARS = 131_072;
     private static final int MAX_BRIDGE_CALLBACK_CHARS = 64;
     /* Every Activity-owned lane is bounded: a WebView redraw or repeated tap cannot grow an unbounded queue. */
+    /** an agent's or Self-Test's touch is shown on the screen */
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { meridian.front.shell.TouchPulse.see(this, e); return super.dispatchTouchEvent(e); }
     private static ExecutorService lane(String name) {
         java.util.concurrent.ThreadFactory factory = r -> {
             Thread t = new Thread(r, name);

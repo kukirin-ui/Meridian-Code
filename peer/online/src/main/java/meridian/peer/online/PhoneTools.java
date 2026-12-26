@@ -71,6 +71,8 @@ public final class PhoneTools {
         tool("run_command", "Run a shell command on the phone in Termux, as the owner, and get its output. The owner is asked each time and sees all of it.", false, true, need(p("command", "string", "")));
         tool("project_job", "Meridian's own source on this phone (~/Meridian-Code): its state, the newest commits of its branch, its tests, a build of the five apps (unsigned, in ~/mapk). Tests and a build take long and go on by themselves: ask for the result.", false, false,
             need(p("job", "string", "", "state", "pull", "tests", "build", "result")));
+        tool("trip_log", "What Core measured while you use this phone: free memory, the battery's heat, how far the clocks are held, whether Core's helper (ADB) runs, every 5 s, and each of your steps with its time and whether it worked. It starts by itself with your first step.", false, false,
+            p("lines", "integer", "how many of the newest lines, 200 without it"), p("last", "boolean", "the trip before this one"));
         tool("self_test", "Meridian's Self-Test: every app opened and checked as it runs on this phone. While it runs, nothing else may touch the screen.", false, false, need(p("do", "string", "start, state (with the last report) or stop", "start", "state", "stop")), p("size", "string", "", "quick", "full"));
     }
     private static Map<String, Object> p(String name, String type, String what, String... of) {
@@ -138,6 +140,7 @@ public final class PhoneTools {
         switch (tool) {
             case "app_install": case "app_remove": case "open_link": case "run_command": return new Ask(tool.replace('_', ' '), Asked.words(a), "", 0);
             case "switches": return a.get("on") == null ? null : new Ask("turn a switch", Asked.words(a), "", 0);
+            case "trip_log": return null;
             case "app_list": return "all".equals(a.get("which")) ? new Ask("see which apps you have", "The names and versions of all apps that were added to this phone.", "", 0) : null;
             default:
         }

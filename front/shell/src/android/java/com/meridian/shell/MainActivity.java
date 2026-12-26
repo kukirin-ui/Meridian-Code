@@ -134,6 +134,9 @@ public class MainActivity extends Activity {
     /** the page below the status and navigation bars; the keyboard height is still told to the page */
     void window() { SystemBars.attach(this, web); }
 
+    /** an agent's or Self-Test's touch is shown on the screen */
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { meridian.front.shell.TouchPulse.see(this, e); return super.dispatchTouchEvent(e); }
+
     /** Back before Android 13 (Android 13+: BackGesture calls pageBack while the page has somewhere to go back to) */
     @Override public void onBackPressed() {
         if (page == null || !page.alive()) { super.onBackPressed(); return; }

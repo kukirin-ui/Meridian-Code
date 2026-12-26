@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.9 (2026-12-26)
+
+- **You see what the agent presses.** Every tap or swipe that a program makes in Meridian's five apps shows as a bright point with rings, and a swipe leaves its line. Your own finger draws nothing.
+- **Core measures while an agent works.** Free memory, the battery's heat, how far the clocks are held and whether Core's helper runs, every 5 seconds, with each step and its time. What was typed or run is not kept.
+- **Core's charts are alive.** They run smoothly with a pulsing point at their head, show the last 30 seconds, and leave a gap where nothing was read. Every build Core starts also gets the four fastest cores.
+
 ## 4.1.8 (2026-12-26)
 
 - **Demanding work on the four fastest cores, the rest on the others.** Models, builds and tests get cores 6 to 9 on the S26, and Core's everyday commands stay on the saving cores. The three GPU ports start with 40 layers on the GPU.

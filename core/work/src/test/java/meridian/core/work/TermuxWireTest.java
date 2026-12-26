@@ -51,12 +51,15 @@ public class TermuxWireTest {
             File c = new File(d, "cpu" + i + "/cpufreq"); assertTrue(c.mkdirs());
             java.nio.file.Files.write(new File(c, "cpuinfo_max_freq").toPath(), (i == 9 ? "3801000" : i > 5 ? "3264000" : "2764000").getBytes("US-ASCII"));
         }
-        assertEquals("5,4,3,2,1,0", saving(d));
+        assertEquals("5,4,3,2,1,0", saving(d, TermuxWire.SAVING));
+        assertEquals("a build has the four fastest", "9,8,7,6\nran", saving(d, TermuxJobClass.onItsCores(TermuxJobClass.Kind.BUILD, "echo ran")));
+        assertEquals("a measurement has every core", "0-9\nran", saving(d, TermuxJobClass.onItsCores(TermuxJobClass.Kind.TEST, "echo ran")));
+        assertEquals("ran", saving(d, TermuxJobClass.onItsCores(TermuxJobClass.Kind.LIGHT, "echo ran")));
         for (int i = 5; i < 10; i++) { assertTrue(new File(d, "cpu" + i + "/cpufreq/cpuinfo_max_freq").delete()); }
-        assertEquals("five cores that can be read: nothing is moved", "", saving(d));
+        assertEquals("five cores that can be read: nothing is moved", "", saving(d, TermuxWire.SAVING));
     }
-    private static String saving(File cpus) throws Exception {
-        Process p = new ProcessBuilder("bash", "-c", "taskset() { echo \"$2\" >&3; }; exec 3>&1; " + TermuxWire.SAVING.replace("/sys/devices/system/cpu", cpus.getPath())).redirectErrorStream(true).start();
+    private static String saving(File cpus, String script) throws Exception {
+        Process p = new ProcessBuilder("bash", "-c", "taskset() { echo \"$2\" >&3; }; exec 3>&1; " + script.replace("/sys/devices/system/cpu", cpus.getPath())).redirectErrorStream(true).start();
         String s = new String(p.getInputStream().readAllBytes(), "UTF-8").trim(); p.waitFor(); return s;
     }
 

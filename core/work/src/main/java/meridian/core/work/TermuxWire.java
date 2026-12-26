@@ -47,6 +47,12 @@ public final class TermuxWire implements Closeable {
     static final String SAVING = "s=$(for c in /sys/devices/system/cpu/cpu[0-9]*; do echo \"$(cat $c/cpufreq/cpuinfo_max_freq 2>/dev/null) ${c##*cpu}\"; done"
         + " | awk 'NF==2' | sort -k1,1rn -k2,2rn | tail -n +5 | awk '{print $2}' | paste -sd, -); case \"$s\" in *,*) taskset -cp \"$s\" $$ >/dev/null 2>&1;; esac; ";
 
+    /** a demanding job's first line: the four fastest cores (tools/build/cores.sh is the same rule for the phone's own build) */
+    static final String FAST = "s=$(for c in /sys/devices/system/cpu/cpu[0-9]*; do echo \"$(cat $c/cpufreq/cpuinfo_max_freq 2>/dev/null) ${c##*cpu}\"; done"
+        + " | awk 'NF==2' | sort -k1,1rn -k2,2rn | awk '{ if (NR<=4) l=l (l?\",\":\"\") $2 } END { if (NR>=6) print l }'); [ -z \"$s\" ] || taskset -cp \"$s\" $$ >/dev/null 2>&1; unset s\n";
+    /** a measurement's first line: every core, so that the setting it measures decides */
+    static final String EVERY = "taskset -cp 0-$(($(ls -d /sys/devices/system/cpu/cpu[0-9]* | wc -l)-1)) $$ >/dev/null 2>&1\n";
+
     /** What bash runs in Termux to start the wire ($0 its file, $1 the port, $2 the token). When the file cannot run there,
      *  Core is told at once instead of waiting for a call that never comes. */
     public static final String BOOT = SAVING + "\"$0\" \"$1\" \"$2\" || printf '%s\\nno %s\\n' \"$2\" $? | " + TermuxStream.NC + " 127.0.0.1 \"$1\"";

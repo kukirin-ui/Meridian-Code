@@ -46,6 +46,11 @@ public final class TermuxJobClass {
         }
     }
 
+    /** the script on the cores its kind asks for: a build has the four fastest, a measurement every one; the rest stay on the saving cores of Core's line */
+    public static String onItsCores(Kind k, String script) {
+        return (k == Kind.BUILD ? TermuxWire.FAST : k == Kind.TEST ? TermuxWire.EVERY : "") + script;
+    }
+
     /**
      * Maps an explicit caller-supplied {@link #EXTRA} value to a {@link Kind}.
      * Missing, blank, or unrecognized values default to {@link Kind#LIGHT}; script contents are never guessed.

@@ -16,7 +16,7 @@ public class PhoneToolsTest {
     static void ok(String tool, String json) { assertEquals(tool + json, "", PhoneTools.refuse(tool, a(json))); }
 
     @Test public void everyToolIsWholeInMcpsForm() {
-        List<Object> l = PhoneTools.list(); assertEquals(14, l.size());
+        List<Object> l = PhoneTools.list(); assertEquals(15, l.size());
         for (Object o : l) {
             Map<String, Object> x = GateServer.map(o), s = GateServer.map(x.get("inputSchema")), props = GateServer.map(s.get("properties"));
             assertTrue(String.valueOf(x.get("description")).length() > 20); assertEquals("object", s.get("type")); assertEquals(false, s.get("additionalProperties"));
