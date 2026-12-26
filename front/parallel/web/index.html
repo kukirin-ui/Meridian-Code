@@ -5972,7 +5972,7 @@ setTimeout(function () {
 }, 1500);
 const startParams = new URLSearchParams(location.search);
 } catch (e) {}
-document.addEventListener("DOMContentLoaded", function () { if (window.MeridianRepro) MeridianRepro.use(doctorRun()); render(); }, { once: true });   /* every script is loaded by then */
+document.addEventListener("DOMContentLoaded", function () { try { if (window.MeridianRepro) MeridianRepro.use(doctorRun()); } catch (e) { console.error("MeridianRepro: " + (e && e.message || e)); } render(); }, { once: true });   /* every script is loaded by then */
 /* the header mark: this app's own icon (I7) */
 function meridianMark() {
   /* the app's own icon, from the one shared place (front/theme meridian-frame.js MeridianFrame.mark) */

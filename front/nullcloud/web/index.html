@@ -1931,6 +1931,7 @@ function ncDoctorResults() {
 }
 function ncInbox() {
   if (!window.MeridianBus || document.hidden) return;
+  readEngine();   /* a command needs to know the engine */
   ncDoctorResults();
   /* NullCloud's cmd port: take the newest note, leave other kinds for whoever reads them */
   /* a note from Chat, or a request Aurora's front door sent here (route-task, voice/aurora meridian-door.js): filled in, never run */
@@ -2146,9 +2147,10 @@ function onShow() {
 applySkin();
 state.device = detectDevice();
 loadLibrary();
-checkEngine();
-readClip();
-render();
+render();   /* the first screen does not wait for the engine probes and Core */
+let engineRead = false;
+function readEngine() { if (engineRead) return; engineRead = true; checkEngine(); readClip(); render(); }
+requestAnimationFrame(function () { setTimeout(readEngine, 0); });
 mFamilyPrefsPull();
 if (cfg.dl) pollDownload();   /* a download the owner started goes on after a restart */
 if (Phone && Phone.ready) try { Phone.ready(); } catch (e) {}

@@ -46,28 +46,29 @@
     while (q.length && s.length > QCHARS) { q.shift(); s = JSON.stringify(q); }
     try { localStorage.setItem(QKEY, s); } catch (e) { }
   }
-  var flushing = false;
+  /* Sending never holds the page: one card, then GAP ms for the page to draw and answer, then the next one. */
+  var GAP = 50, flushing = false;
   /* send the waiting cards in order; stop at the first one Core does not answer (it is still away). A card Core refused is
-     dropped with a console note: it would be refused again. */
+     dropped with a console note: it would be refused again. The queue is saved after every card, so an app closed halfway
+     does not send the same cards again. */
   function flush() {
-    if (flushing) return 0;
-    var q = queue(); if (!q.length || !bridge()) return 0;
-    flushing = true; var sent = 0;
-    try {
-      while (q.length) {
-        var r = core("put", q[0]);
-        if (!r) break;
-        if (!r.ok) { try { console.warn("MeridianLibrary: Core refused a waiting card: " + r.why); } catch (e) { } }
-        q.shift(); sent++;
-      }
-      saveQueue(q);
-    } finally { flushing = false; }
-    return sent;
+    if (flushing || !bridge()) return;
+    flushing = true; setTimeout(sendNext, 0);
   }
-  function soon() { setTimeout(function () { flush(); migrate(); }, 0); }
-
-  /* ---------- the four operations ---------- */
-  /* the light shape check: Core checks it fully, this only keeps obvious garbage out of the queue */
+  function sendNext() {
+    var more = false;
+    try {
+      var q = queue();
+      if (!q.length) { migrate(); return; }
+      var r = core("put", q[0]);
+      if (!r) return;
+      if (!r.ok) { try { console.warn("MeridianLibrary: Core refused a waiting card: " + r.why); } catch (e) { } }
+      q.shift(); saveQueue(q); more = true;
+    } finally {
+      if (more) setTimeout(sendNext, GAP); else flushing = false;
+    }
+  }
+  function soon() { setTimeout(flush, 0); }
   function shape(card) {
     if (!card || typeof card !== "object" || Array.isArray(card)) return "a card is an object";
     if (!card.lang || typeof card.lang !== "string") return "lang is missing";
@@ -180,15 +181,31 @@
   var migrated = false;
   /* Parallel only: it wrote these cards, and learned cards reach it from every app through Core. The mark lives in Core
      (namespace "library"), so clearing an app's storage or a second app never moves them twice and counts stay true. */
+  /* one card per turn, like the queue; the cards already sent are remembered, so a stopped move goes on where it was */
+  var MKEY = "m-library-moved", migrating = false;
   function migrate() {
-    if (migrated || ME !== "parallel" || !bridge() || !W.MeridianLearn) return;
+    if (migrating || migrated || ME !== "parallel" || !bridge() || !W.MeridianLearn) return;
     var D = W.MeridianData;
     try { if (D.get(MIG_NS, MIG_KEY)) { migrated = true; return; } } catch (e) { return; }
     var list = []; try { list = W.MeridianLearn.all(); } catch (e) { list = []; }
-    var cards = list.filter(function (c) { return c && c.tier === "verified" && !c.failed && !c.deleted; }).map(fromLearned).filter(Boolean);
-    for (var i = 0; i < cards.length; i++) { cards[i].app = ME; cards[i].at = Date.now(); if (!core("put", cards[i])) return; }   /* Core went away: try again later */
-    try { D.put(MIG_NS, MIG_KEY, JSON.stringify({ at: new Date().toISOString(), cards: cards.length })); } catch (e) { }
-    migrated = true;
+    var done = {}; try { done = JSON.parse(localStorage.getItem(MKEY) || "{}") || {}; } catch (e) { done = {}; }
+    var left = list.filter(function (c) { return c && c.tier === "verified" && !c.failed && !c.deleted && !done[c.id]; });
+    var total = Object.keys(done).length;
+    migrating = true;
+    function next() {
+      var c = left.shift();
+      while (c && !fromLearned(c)) c = left.shift();
+      if (!c) {
+        try { D.put(MIG_NS, MIG_KEY, JSON.stringify({ at: new Date().toISOString(), cards: total })); localStorage.removeItem(MKEY); } catch (e) { }
+        migrated = true; migrating = false; return;
+      }
+      var card = fromLearned(c); card.app = ME; card.at = Date.now();
+      if (!core("put", card)) { migrating = false; return; }   /* Core went away: try again later */
+      done[c.id] = 1; total++;
+      try { localStorage.setItem(MKEY, JSON.stringify(done)); } catch (e) { }
+      setTimeout(next, GAP);
+    }
+    next();
   }
 
   /* ---------- knowledge.keep: the one way something learned is stored (MeridianEngines, meridian-page.js) ----------
