@@ -105,7 +105,7 @@ public final class CoreApp extends Application {
             EngineApi.warm();
             com.meridian.core.engine.FindTuner.load(app);   /* the search's bars, as last measured on this phone */
         });                    /* engine.* */
-        step("OnlineApi", () -> { com.meridian.core.online.OnlineApi.install(app); com.meridian.core.setup.SelfTestRun.gate = meridian.peer.online.GateCheck::run; });   /* online.* : the tools for an agent outside, off until the owner switches it on */
+        step("OnlineApi", () -> { com.meridian.core.online.OnlineApi.install(app); com.meridian.core.setup.SelfTestRun.gate = meridian.peer.online.GateCheck::run; com.meridian.core.online.OnlineApi.work = AGENT; });   /* online.* : the tools for an agent outside, off until the owner switches it on */
         step("CoreAsks", () -> CoreAsks.install(app));   /* the engines' asks between the apps (bus/ports AskDesk) */
         FamilyDataProvider.extend("mind.", (ctx, method, x, caller) -> MindApi.handle(app, method, x, caller));
 
@@ -326,4 +326,15 @@ public final class CoreApp extends Application {
         Thread t = new Thread(() -> { try { r.run(); } catch (Throwable e) { android.util.Log.w("MeridianCore", name, e); } }, name);
         t.setDaemon(true); t.start();
     }
+
+    /** what an outside agent's allowed call needs of Setup and Self-Test (peer/online stands below them) */
+    private static final com.meridian.core.online.OnlineApi.Work AGENT = new com.meridian.core.online.OnlineApi.Work() {
+        @Override public org.json.JSONObject termux(Context c, String script, long ms, boolean heavy) throws Exception { return com.meridian.core.setup.MeridianSetup.agentJob(c, script, ms, heavy); }
+        @Override public org.json.JSONObject selfTest(Context c, String what, String size) throws Exception {
+            boolean did = true;
+            if ("start".equals(what)) did = com.meridian.core.setup.SelfTestRun.start(c, meridian.update.setup.SelfTest.Size.of(size), "");
+            else if ("stop".equals(what)) com.meridian.core.setup.SelfTestRun.stop(c);
+            return com.meridian.core.setup.SelfTestRun.state(c).put("ok", did);
+        }
+    };
 }

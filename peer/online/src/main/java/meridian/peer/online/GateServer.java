@@ -33,7 +33,7 @@ import meridian.kernel.rust.RustCore;
  * The bytes of the online gate. It listens on this phone's own address only; the tunnel (cloudflared in Termux) brings requests to
  * it. Who may come in and what MCP says is decided in Rust (native/gate); this class reads HTTP, asks there, and does what the
  * answer names: replies, lists the tools, or runs one.
- *   a tool that changes something or runs a program   waits for the owner's Allow, every time (Hands.allow)
+ *   a tool that changes something or runs a program   waits for the owner's Allow (Hands.asks says when and in which words)
  *   a tool that takes longer than an online agent waits   goes on here; the agent gets a ticket and calls wait_for
  *   the tunnel                                         says its address and that it lives with a key only its script has; when it
  *                                                      is silent for SILENT_MS, or the owner's time is over, the gate shuts and
@@ -54,6 +54,12 @@ public final class GateServer implements Closeable {
         Boolean allow(String client, String tool, String what, long ms) throws InterruptedException;
         /** why this call cannot run as it was sent, or "": the owner must never allow one thing and get another */
         default String unfit(Map<String, Object> args) { return ""; }
+        /** why this call is never done, whatever the owner would say, or "" */
+        default String refuses(String tool, Map<String, Object> args) { return ""; }
+        /** what the owner is asked before this call; null: nothing (it only reads, or he allowed it for a while) */
+        default PhoneTools.Ask asks(String client, String tool, Map<String, Object> args, String visit, boolean reads) { return reads ? null : new PhoneTools.Ask(tool, Asked.words(args), "", 0); }
+        /** his yes to a question that opens something for a while */
+        default void granted(String visit, PhoneTools.Ask q) { }
         /** an agent wants to come in: { id, name, host, number }. The owner's answer comes back through consent() */
         void ask(Map<String, Object> question);
         /** why the gate has to shut now (the owner's internet switch is off), or null; asked every few seconds */
@@ -75,7 +81,7 @@ public final class GateServer implements Closeable {
     private final long until; private volatile long heard; private volatile boolean open = true; private volatile String base = "", why = "";
     private String state = "{}";   /* the gate's memory, under this */
     private volatile List<Object> known = new ArrayList<>(); private long knownAt = Long.MIN_VALUE; private final Object reading = new Object();
-    private volatile String toolsWhy = "";
+    private volatile String toolsWhy = ""; private final Object asking = new Object();   /* one question at a time */
 
     private static final class Work { final String visit; final Future<Map<String, Object>> f; final long at; Work(String visit, Future<Map<String, Object>> f, long at) { this.visit = visit; this.f = f; this.at = at; } }
 
@@ -260,7 +266,7 @@ public final class GateServer implements Closeable {
             List<Object> content = new ArrayList<>(); Map<String, Object> t = new LinkedHashMap<>(); t.put("type", "text"); t.put("text", String.valueOf(done.getOrDefault("text", ""))); content.add(t);
             String png = String.valueOf(done.getOrDefault("png", ""));
             if (!png.isEmpty() && png.length() >= 140_000) t.put("text", t.get("text") + "\n(The picture itself is too big to send here.)");
-            if (!png.isEmpty() && png.length() < 140_000) { Map<String, Object> i = new LinkedHashMap<>(); i.put("type", "image"); i.put("data", png); i.put("mimeType", "image/png"); content.add(i); }
+            if (!png.isEmpty() && png.length() < 140_000) { Map<String, Object> i = new LinkedHashMap<>(); i.put("type", "image"); i.put("data", png); i.put("mimeType", String.valueOf(done.getOrDefault("mime", "image/png"))); content.add(i); }
             a.put("content", content); a.put("failed", !Boolean.TRUE.equals(done.get("ok")));
             hands.changed();
         }
@@ -294,16 +300,21 @@ public final class GateServer implements Closeable {
         if (!there) return said(false, "This phone does not offer " + tool.substring(0, Math.min(60, tool.length())) + ". List the tools again.");
         tickets.values().removeIf(w -> w.f.isDone() && now.getAsLong() - w.at > KEEP_MS);
         if (tickets.values().stream().filter(w -> !w.f.isDone()).count() >= WORKS) return said(false, "This phone already works on " + WORKS + " things. Wait for one of them.");
+        String never = hands.refuses(tool, args); if (!never.isEmpty()) return said(false, never);
         if (!reads) { String no = hands.unfit(args); if (!no.isEmpty()) return said(false, no); }
-        final boolean ask = !reads; byte[] n = new byte[9]; random.nextBytes(n); String ticket = hex(n);
+        final boolean only = reads; byte[] n = new byte[9]; random.nextBytes(n); String ticket = hex(n);
         Work w;
         try {
             w = new Work(visit, works.submit(() -> {
                 stays(visit);
-                if (ask) {
-                    Boolean yes = hands.allow(client, tool, Asked.words(args), 10 * 60_000);
-                    if (yes == null) return said(false, "The owner did not answer on the phone, so nothing was done. Ask him, then try again.");
-                    if (!yes) return said(false, "The owner said no. Nothing was done. Do not try the same again without asking him.");
+                if (hands.asks(client, tool, args, visit, only) != null) synchronized (asking) {
+                    PhoneTools.Ask q = hands.asks(client, tool, args, visit, only);   /* the one before it may have opened this too */
+                    if (q != null) {
+                        stays(visit); Boolean yes = hands.allow(client, q.title, q.text, 10 * 60_000);
+                        if (yes == null) return said(false, "The owner did not answer on the phone, so nothing was done. Ask him, then try again.");
+                        if (!yes) return said(false, "The owner said no. Nothing was done. Do not try the same again without asking him.");
+                        stays(visit); hands.granted(visit, q);
+                    }
                 }
                 stays(visit);
                 try { return hands.use(tool, args, client, visit); }

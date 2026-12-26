@@ -57,7 +57,7 @@
     care: "The Caretaker's last upkeep run.",
     learn: "Training rows exported from verified work.",
     net: "Core's network probe.",
-    online: "Lets an online agent (Claude, ChatGPT or another with MCP) use Meridian's tools over the internet, only while this is on. It reads by itself; anything that runs or changes asks you every time.",
+    online: "Lets an online agent (Claude, ChatGPT or another with MCP) use Meridian's tools over the internet, only while this is on. It reads the library by itself. Before it touches, runs or changes anything it asks you.",
     security: "Wireless debugging gives Core shell rights without root: the full profile and the live readings need it.",
     exit: "The changes waiting to be applied. Save applies all of them; Discard drops them; Defaults sets the look back."
   };
@@ -1314,6 +1314,7 @@
     var s = online || {}, off = onlineBusy ? " disabled" : "", h = "";
     var state = !online ? "Asking Core…" : !s.on ? "Off: nobody can come in" : !s.address ? "Opening the tunnel in Termux…" : "On, for " + Math.floor((s.minutesLeft || 0) / 60) + " h " + Math.floor((s.minutesLeft || 0) % 60) + " min more";
     var top = kv([["Online access", state], ["Tools", !s.on ? "" : s.tools ? s.tools + " ready" : s.toolsWhy ? "not ready" : "being read from Parallel…"], ["Last time", !s.on && s.ended ? s.ended : ""]]);
+    if (s.on && s.without) top += '<div class="u-note">The phone\'s own tools are ready. Parallel\'s are missing: ' + esc(s.without) + ".</div>";
     if (s.on && !s.tools && s.toolsWhy) top += '<div class="u-note">The tools could not be read: ' + esc(s.toolsWhy) + ". Open Parallel once, then switch this off and on.</div>";
     if (online && !s.on) {
       if (s.net === false) top += '<div class="u-note">The internet is switched off for Meridian, so this cannot open.</div>';
@@ -1333,7 +1334,7 @@
       + TW().acts('<button type="button" class="tw-b pri" data-online-copy="1">Copy address</button>'));
     if (s.shut) h += box("", '<div class="u-note">You refused several times, so nobody new may ask until you switch this off and on.</div>');
     h += box("Who is in", (s.agents || []).length ? s.agents.map(function (a) {
-      return kv([["Agent", a.name], ["Answers go to", a.host], ["Calls", String(a.calls)]]) + TW().acts('<button type="button" class="tw-b" data-online-revoke="' + esc(a.grant) + '"' + off + ">Send out</button>");
+      return kv([["Agent", a.name], ["Answers go to", a.host], ["Calls", String(a.calls)], ["Meridian's apps", a.hands ? "may use them for " + a.hands + " min more" : "asks first"]]) + TW().acts('<button type="button" class="tw-b" data-online-revoke="' + esc(a.grant) + '"' + off + ">Send out</button>");
     }).join("") : TW().empty("Nobody", "No agent has come in yet."));
     return h;
   }

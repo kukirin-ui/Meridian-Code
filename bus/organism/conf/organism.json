@@ -2403,14 +2403,16 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Meridian's tools for an agent outside this phone: an MCP server in Core that only this phone reaches, a tunnel the owner switches on and off, sign-in with the owner's yes, and his Allow before anything runs or changes.",
+   "purpose": "Meridian's tools for an agent outside this phone, and the phone itself (its screen, its apps, Termux): an MCP server in Core that only this phone reaches, a tunnel the owner switches on and off, sign-in with the owner's yes, and his Allow before anything is touched, runs or changes.",
    "depends": [
     "kernel/rust",
     "kernel/json",
     "bus/ports",
     "core/settings",
     "core/work",
-    "care/pulse"
+    "care/pulse",
+    "phone/elevation",
+    "core/secrets"
    ],
    "category": "network",
    "probe": "com.meridian.core.online.OnlineProbe"
@@ -4167,6 +4169,14 @@
   [
    "peer/online",
    "care/pulse"
+  ],
+  [
+   "peer/online",
+   "phone/elevation"
+  ],
+  [
+   "peer/online",
+   "core/secrets"
   ],
   [
    "phone/apps",

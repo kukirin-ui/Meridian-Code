@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.1.6 (2026-12-26)
+
+- **An online agent can use the phone, with your Allow.** Over Online access, Claude or another agent can now see Meridian's screens, tap, type, film them, read their logs and time how fast they open. One Allow lasts an hour and covers only Meridian's five apps.
+- **What matters still asks every time.** Installing, removing, commands, links and switches each ask with everything the agent sent. Banks, passwords, messages, mail and Android's settings are never touched.
+- **Only your finger says yes.** Meridian's own questions ignore a tap that a program made, so no agent can allow something for itself.
+- **It works while Parallel does not.** The phone's tools are Core's own, so an agent can look into an app that stands still, run Self-Test, and test and build Meridian's source.
+
 ## 4.1.5 (2026-12-26)
 
 - **Chat, Parallel and NullCloud open at once.** At every start these three searched the whole library once for each saved news item, twice over, and stood still until the last one was answered. NullCloud now does that once per item, in the background, when it collects the news.

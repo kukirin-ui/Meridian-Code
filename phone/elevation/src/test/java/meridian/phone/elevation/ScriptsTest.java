@@ -77,6 +77,21 @@ public class ScriptsTest {
         SAMPLE.put("qa.stop", new String[] { "com.meridian.chat" });
         SAMPLE.put("qa.log", new String[] { "com.meridian.chat" });
         SAMPLE.put("qa.screen", new String[0]);
+        SAMPLE.put("far.tap", new String[] { "family", "540", "1200" });
+        SAMPLE.put("far.swipe", new String[] { "family", "540", "1800", "540", "600", "300" });
+        SAMPLE.put("far.text", new String[] { "com.meridian.chat", "2+2" });
+        SAMPLE.put("far.key", new String[] { "family", "KEYCODE_BACK" });
+        SAMPLE.put("far.dump", new String[] { "family" });
+        SAMPLE.put("far.shot", new String[] { "family" });
+        SAMPLE.put("far.film", new String[] { "family", "30", "chat-menu" });
+        SAMPLE.put("far.cut", new String[0]);
+        SAMPLE.put("far.keep", new String[] { "family", "chat-menu" });
+        SAMPLE.put("far.films", new String[0]);
+        SAMPLE.put("far.open", new String[] { "com.meridian.chat", "fresh" });
+        SAMPLE.put("far.stop", new String[] { "com.meridian.chat" });
+        SAMPLE.put("far.apps", new String[] { "family" });
+        SAMPLE.put("far.remove", new String[] { "org.example.app" });
+        SAMPLE.put("far.link", new String[] { "https://example.org/a?b=c" });
     }
 
     /* Self-Test: every qa.* entry is Core's alone, and each argument is a whole value of its own kind */
@@ -258,5 +273,39 @@ public class ScriptsTest {
             () -> Scripts.command("qa.top", new String[] { "" }, Ops.CORE));
         assertThrows("qa.top must reject multiple args", Ops.Rejected.class,
             () -> Scripts.command("qa.top", new String[] { "a", "b" }, Ops.CORE));
+    }
+
+    /** far.*: run in a real shell with a played Android; the focus decides, not the activity on top */
+    private static String far(String op, String focus, String notes, String... args) throws Exception {
+        Path d = Files.createTempDirectory("far"); String log = d + "/did";
+        String[][] fake = { { "dumpsys", "case \"$1\" in window) echo '  mCurrentFocus=Window{4e3f u0 " + focus + "}';; activity) echo '  topResumedActivity=ActivityRecord{1 u0 com.meridian.chat/com.meridian.shell.MainActivity t9}';; esac" }, { "cmd", "echo '" + notes + "'" }, { "input", "echo \"input $*\" >> " + log },
+            { "pm", "case \"$1\" in list) echo package:org.example.app;; *) echo \"pm $*\" >> " + log + "; echo Success;; esac" }, { "screencap", "echo \"cap\" >> " + log + "; echo png > \"$2\"" } };
+        for (String[] f : fake) { Path x = d.resolve(f[0]); Files.write(x, ("#!/bin/sh\n" + f[1] + "\n").getBytes(StandardCharsets.UTF_8)); x.toFile().setExecutable(true); }
+        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", "sdcard() { :; }; " + Scripts.command(op, args, Ops.CORE).replace("/data/local/tmp /sdcard", d.toString())); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
+        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim(); int e = p.waitFor();
+        return e + "|" + out + "|" + (new File(log).exists() ? new String(Files.readAllBytes(Paths.get(log)), StandardCharsets.UTF_8).trim() : "");
+    }
+    @Test public void anAgentsTouchLandsOnlyOnTheAppItIsFor() throws Exception {
+        String chat = "com.meridian.chat/com.meridian.shell.MainActivity";
+        assertEquals("0|DONE com.meridian.chat|input tap 10 20", far("far.tap", chat, "", "family", "10", "20"));
+        assertEquals("0|DONE com.meridian.chat|input tap 10 20", far("far.tap", chat, "", "com.meridian.chat", "10", "20"));
+        assertEquals("3|FRONT com.meridian.chat|", far("far.tap", chat, "", "com.android.chrome", "10", "20"));
+        assertEquals("3|FRONT com.whatsapp|", far("far.tap", "com.whatsapp/com.whatsapp.Main", "", "family", "10", "20"));
+        assertEquals("the notifications are down over the app", "3|FRONT (NotificationShade)|", far("far.tap", "NotificationShade", "", "family", "10", "20"));
+        assertEquals("another Meridian that is not ours", "3|FRONT com.meridian.evil|", far("far.tap", "com.meridian.evil/x.Y", "", "family", "10", "20"));
+        assertEquals("a list the app opened is the app", "0|DONE com.meridian.chat|input keyevent KEYCODE_BACK", far("far.key", "PopupWindow:4f2a", "", "family", "KEYCODE_BACK"));
+        for (String n : new String[] { "0|com.meridian.core|7461|null|10412", "0|com.meridian.core|7460|null|10412", "0|com.meridian.parallel|7440|null|10413" })
+            assertEquals("a question of Meridian's waits: no finger but the owner's", "4|ASKING|", far("far.tap", chat, n, "family", "10", "20"));
+        assertEquals("0|DONE com.meridian.chat|input tap 10 20", far("far.tap", chat, "0|com.example|7461|null|1", "family", "10", "20"));
+        assertEquals("3|FRONT com.whatsapp|", far("far.shot", "com.whatsapp/x.Y", "", "family"));
+        assertEquals("0|cG5nCg==|cap", far("far.shot", chat, "", "family"));
+    }
+    @Test public void anAgentRemovesOnlyWhatWasAddedAndNeverItsOwnGround() throws Exception {
+        assertEquals("0|Success|pm uninstall org.example.app", far("far.remove", "x/y", "", "org.example.app"));
+        assertEquals("2|NOT_ADDED|", far("far.remove", "x/y", "", "com.android.phone"));
+        assertEquals("3|REFUSED|", far("far.remove", "x/y", "", "com.meridian.core")); assertEquals("3|REFUSED|", far("far.remove", "x/y", "", "com.termux"));
+    }
+    @Test public void onlyCoreHasTheAgentsScripts() {
+        for (String op : Scripts.names()) if (op.startsWith("far.")) for (String who : new String[] { Ops.CHAT, Ops.PARALLEL, Ops.GAMING, "com.meridian.nullcloud" }) assertFalse(op + who, Scripts.allowed(op, who));
     }
 }

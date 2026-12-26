@@ -240,7 +240,7 @@ public class CoreAsync {
         ScrollView box = new ScrollView(ui);
         box.addView(body);
         try {
-            new AlertDialog.Builder(ui)
+            com.meridian.port.OwnFinger.only(new AlertDialog.Builder(ui)
                 .setTitle(title == null || title.trim().isEmpty() ? "Run this command?" : title)
                 .setMessage("Meridian Core's helper runs exactly this, with its rights on this phone. Nothing runs unless you tap Run.")
                 .setView(box)
@@ -253,7 +253,7 @@ public class CoreAsync {
                 })
                 /* Run takes the token first (Android calls the button, then dismisses), so this answers only Cancel and Back */
                 .setOnDismissListener(d -> { if (take(token)) reply(id, DECLINED); })
-                .show();
+                .show());
         } catch (RuntimeException e) {
             Log.w(TAG, "the confirm dialog could not open", e);
             if (take(token)) reply(id, DECLINED);

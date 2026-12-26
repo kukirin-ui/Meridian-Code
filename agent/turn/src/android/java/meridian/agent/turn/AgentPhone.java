@@ -101,10 +101,10 @@ public final class AgentPhone implements AgentTools.Phone, ArtifactBuilder.Pdf {
         final CountDownLatch done = new CountDownLatch(1); final AtomicBoolean ok = new AtomicBoolean(false);
         a.runOnUiThread(() -> {
             try {
-                new AlertDialog.Builder(a).setTitle(title).setMessage(message)
+                com.meridian.port.OwnFinger.only(new AlertDialog.Builder(a).setTitle(title).setMessage(message)
                     .setPositiveButton("Allow", (d, w) -> { ok.set(true); done.countDown(); })
                     .setNegativeButton("Cancel", (d, w) -> done.countDown())
-                    .setOnCancelListener(d -> done.countDown()).show();
+                    .setOnCancelListener(d -> done.countDown()).show());
             } catch (Exception e) { done.countDown(); }
         });
         try { done.await(60, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }

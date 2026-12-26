@@ -318,7 +318,7 @@ phone to phone: knowledge and model tasks shared between Meridian phones
 | station | runs in | state | what it does | waits for |
 |---|---|---|---|---|
 | `peer/mesh` Mesh | Core | built | Phone to phone: two Cores pinned to each other over TLS 1.3 on the local network (opt-in), and a model job this phone cannot answer runs on the paired Core's model (a separate opt-in). | `bus/ports` |
-| `peer/online` Online | Core | built | Meridian's tools for an agent outside this phone: an MCP server in Core that only this phone reaches, a tunnel the owner switches on and off, sign-in with the owner's yes, and his Allow before anything runs or changes. | `kernel/rust`, `kernel/json`, `bus/ports`, `core/settings`, `core/work`, `care/pulse` |
+| `peer/online` Online | Core | built | Meridian's tools for an agent outside this phone, and the phone itself (its screen, its apps, Termux): an MCP server in Core that only this phone reaches, a tunnel the owner switches on and off, sign-in with the owner's yes, and his Allow before anything is touched, runs or changes. | `kernel/rust`, `kernel/json`, `bus/ports`, `core/settings`, `core/work`, `care/pulse`, `phone/elevation`, `core/secrets` |
 
 ## Case and screen
 

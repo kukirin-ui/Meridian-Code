@@ -20,8 +20,11 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import org.json.JSONObject;
+
 import meridian.kernel.json.Json;
 import meridian.peer.online.GateServer;
+import meridian.peer.online.PhoneTools;
 import meridian.peer.online.TunnelScript;
 
 /**
@@ -29,7 +32,8 @@ import meridian.peer.online.TunnelScript;
  * and off again after the hours he chose. Core's page uses online.*: status, on { hours }, off, allow { id }, refuse { id }, revoke { grant }.
  *   who comes in        a notification with the number the sign-in page shows; the page has the same question
  *   what runs or changes   another notification with everything the agent sent; one question at a time, in their order
- *   the tools           Parallel's engines, by Core's desk (AskDesk: aurora.tools, aurora.tool); closed, Parallel starts without its screen
+ *   the tools           the phone itself, from Core (PhoneTools says what may be, PhoneWork does it through Core's helper and Termux),
+ *                       and Parallel's engines, by Core's desk (AskDesk: aurora.tools, aurora.tool); closed, Parallel starts without its screen
  */
 public final class OnlineApi {
     private OnlineApi() { }
@@ -38,7 +42,7 @@ public final class OnlineApi {
     private static final int COME = 7460, DO = 7461;
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static Context app;
-    private static volatile GateServer gate;
+    private static volatile GateServer gate; private static volatile Phone phone;
     private static volatile String job = "", last = "";
     private static OwnerQuestion come, act;
     /** the question about a tool that is open now, for the page: id, client, tool, text; and its answer */
@@ -51,14 +55,44 @@ public final class OnlineApi {
         act = new OwnerQuestion(app, "meridian-online-do", "What an outside agent wants to do", "Asked before anything runs or changes on this phone", DO, "An agent waits for you");
     }
 
+    /** what another station of Core does for the tools: hung in by Core (CoreApp), since they build on this one's users */
+    public interface Work {
+        /** a script in Termux to its end: { text, code, err }, or an empty text and err when it did not run */
+        JSONObject termux(Context c, String script, long ms, boolean heavy) throws Exception;
+        /** Self-Test: start | state | stop */
+        JSONObject selfTest(Context c, String what, String size) throws Exception;
+    }
+    public static volatile Work work;
+
     private static final class Phone implements GateServer.Hands {
-        @Override public List<Object> tools() throws Exception {
-            Object l = engine("aurora.tools", new LinkedHashMap<>(), 25).get("tools"); return l instanceof List ? new ArrayList<>((List<?>) l) : new ArrayList<>();
+        final PhoneTools own = new PhoneTools(SystemClock::elapsedRealtime);
+        private volatile List<Object> theirs = new ArrayList<>(); private volatile String without = "";
+        private java.util.concurrent.Future<?> reading; private final java.util.concurrent.ExecutorService reader = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "gate-parallel"); t.setDaemon(true); return t; });
+
+        /** Core's own tools at once, Parallel's when it answers: a Parallel that stands still must not take the phone's tools with it */
+        @Override public List<Object> tools() throws InterruptedException {
+            java.util.concurrent.Future<?> f;
+            synchronized (reader) {
+                boolean first = reading == null; if (first || reading.isDone()) reading = reader.submit(() -> {
+                    try { Object l = engine("aurora.tools", new LinkedHashMap<>(), 25).get("tools"); theirs = l instanceof List ? new ArrayList<>((List<?>) l) : new ArrayList<>(); without = ""; }
+                    catch (RuntimeException e) { without = String.valueOf(e.getMessage()); }
+                    changed();
+                });
+                f = first ? reading : null;
+            }
+            if (f != null) try { f.get(26, TimeUnit.SECONDS); } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) { Log.w(TAG, "Parallel's tools come later", e); }
+            List<Object> l = new ArrayList<>(PhoneTools.list()); l.addAll(theirs); return l;
         }
         @Override public Map<String, Object> use(String tool, Map<String, Object> args, String client, String visit) throws Exception {
+            if (PhoneTools.has(tool)) return PhoneWork.use(app, work, tool, args, OnlineApi::quiet);
             Map<String, Object> q = new LinkedHashMap<>(); q.put("tool", tool); q.put("args", args); q.put("client", client); q.put("visit", visit); q.put("allowed", true);   /* GateServer asks before it comes here */
             return engine("aurora.tool", q, 1500);
         }
+        @Override public String refuses(String tool, Map<String, Object> args) { return PhoneTools.refuse(tool, args); }
+        @Override public PhoneTools.Ask asks(String client, String tool, Map<String, Object> args, String visit, boolean reads) {
+            return PhoneTools.has(tool) ? own.asks(client, tool, args, visit) : GateServer.Hands.super.asks(client, tool, args, visit, reads);
+        }
+        @Override public void granted(String visit, PhoneTools.Ask q) { own.granted(visit, q); changed(); }
         /* Core's desk hides what looks like a key before any engine gets it, so the owner would allow one text and another would run */
         @Override public String unfit(Map<String, Object> args) {
             for (Object v : args.values()) if (v instanceof String && !meridian.core.secrets.SecretScan.mask((String) v).equals(v)) return "Nothing was done: something in it looks like a password or a key, and Meridian does not pass those on. Send it without the value, for example read from a file or a variable.";
@@ -68,10 +102,18 @@ public final class OnlineApi {
         @Override public void ask(Map<String, Object> q) {
             String id = String.valueOf(q.get("id")); long n = q.get("number") instanceof Number ? ((Number) q.get("number")).longValue() : 0;
             UI.post(() -> come.show(id, false, "Let " + q.get("name") + " use Meridian? Number " + n,
-                "Allow only when the sign-in page shows " + n + ". Answers go to " + q.get("host") + ".\nIt can read this phone's library, state and the open project. Anything that runs or changes asks you each time.", (i, yes, t) -> new Thread(() -> { GateServer g = gate; if (g != null) g.consent(i, yes); }, "online-consent").start()));
+                "Allow only when the sign-in page shows " + n + ". Answers go to " + q.get("host") + ".\nIt can read this phone's library, state and the open project. Before it touches, runs or changes anything it asks you.", (i, yes, t) -> new Thread(() -> { GateServer g = gate; if (g != null) g.consent(i, yes); }, "online-consent").start()));
         }
         @Override public String mustShut() { return netOk() ? null : "The internet is switched off for Meridian."; }
         @Override public void changed() { if (gate != null && !gate.isOpen()) ended(); }
+    }
+    /** runs a touch only while no question of ours is open, and lets none open meanwhile: a question can lie over the app that is touched */
+    static <T> T quiet(java.util.concurrent.Callable<T> touch) throws Exception {
+        synchronized (ONE) {
+            GateServer g = gate; Object w = g == null ? null : g.status().get("waiting");
+            if (w instanceof List && !((List<?>) w).isEmpty()) throw new IllegalStateException("another agent waits for the owner's answer; nothing is touched until he gave it");
+            return touch.call();
+        }
     }
     private static boolean netOk() { return SettingsApi.netAllowed(app, "https://trycloudflare.com/"); }
 
@@ -118,7 +160,7 @@ public final class OnlineApi {
         GateServer g = gate; if (g != null && g.isOpen()) return "";
         if (!netOk()) return "The internet is switched off for Meridian. Switch it on in Settings first.";
         if (!come.can() || !act.can()) return "Core has to be able to ask you: allow notifications for Meridian Core in Android's settings.";
-        try { gate = g = new GateServer(new Phone(), SystemClock::elapsedRealtime, (long) (Math.max(0.25, Math.min(12, hours)) * 3_600_000)); }
+        try { gate = g = new GateServer(phone = new Phone(), SystemClock::elapsedRealtime, (long) (Math.max(0.25, Math.min(12, hours)) * 3_600_000)); }
         catch (IOException e) { Log.w(TAG, "no port", e); return "Core could not open a port on this phone: " + e.getMessage(); }
         last = ""; job = JOB + System.currentTimeMillis();
         try {
@@ -132,7 +174,7 @@ public final class OnlineApi {
     /** shut, by the owner or by itself: nobody waits any more and the tunnel's job ends (its script notices too) */
     private static void ended() {
         GateServer g = gate; if (g != null && !g.why().isEmpty()) last = g.why();
-        gate = null; CountDownLatch w = waits; if (w != null) { said = false; w.countDown(); }
+        gate = null; Phone p = phone; phone = null; if (p != null) p.reader.shutdownNow(); CountDownLatch w = waits; if (w != null) { said = false; w.countDown(); }
         UI.post(() -> { come.drop(); act.drop(); });
         String j = job; job = "";
         if (!j.isEmpty()) try { app.startService(new Intent(WorkService.ACTION).setClass(app, WorkService.class).putExtra("kind", "cancel").putExtra("app", "core").putExtra("id", j)); } catch (RuntimeException e) { Log.w(TAG, "the tunnel's job ends by itself", e); }
@@ -156,12 +198,15 @@ public final class OnlineApi {
                 case "online.on": why = on(in.get("hours") instanceof Number ? ((Number) in.get("hours")).doubleValue() : 2); break;
                 case "online.off": off(); last = ""; break;
                 case "online.allow": case "online.refuse": if (!answer(String.valueOf(in.get("id")), method.endsWith("allow"))) why = "That question is over."; break;
-                case "online.revoke": { GateServer g = gate; if (g == null || !g.revoke(String.valueOf(in.get("grant")))) why = "It is not in any more."; break; }
+                case "online.revoke": { GateServer g = gate; Phone p = phone; if (p != null) p.own.forget(String.valueOf(in.get("grant"))); if (g == null || !g.revoke(String.valueOf(in.get("grant")))) why = "It is not in any more."; break; }
                 case "online.status": break;
                 default: throw new IllegalArgumentException("unknown " + method);
             }
             GateServer g = gate; boolean on = g != null && g.isOpen();
-            if (on) { Map<String, Object> s = g.status(); r.put("agents", s.get("agents")); r.put("waiting", s.get("waiting")); r.put("shut", s.get("shut")); r.put("address", g.address()); r.put("tools", (double) g.toolCount()); r.put("toolsWhy", g.toolsWhy()); r.put("minutesLeft", (double) Math.max(0, (g.until() - SystemClock.elapsedRealtime()) / 60_000)); }
+            if (on) {
+                Map<String, Object> s = g.status(); Phone p = phone; r.put("agents", s.get("agents")); r.put("without", p == null ? "" : p.without);
+                if (p != null && s.get("agents") instanceof List) for (Object a : (List<?>) s.get("agents")) ((Map<String, Object>) a).put("hands", (double) p.own.minutes(String.valueOf(((Map<?, ?>) a).get("grant"))));
+                r.put("waiting", s.get("waiting")); r.put("shut", s.get("shut")); r.put("address", g.address()); r.put("tools", (double) g.toolCount()); r.put("toolsWhy", g.toolsWhy()); r.put("minutesLeft", (double) Math.max(0, (g.until() - SystemClock.elapsedRealtime()) / 60_000)); }
             r.put("ok", why.isEmpty()); r.put("why", why); r.put("on", on); r.put("ended", last); r.put("question", open); r.put("canAsk", come.can() && act.can()); r.put("net", netOk());
         } catch (RuntimeException e) { r.put("ok", false); r.put("why", String.valueOf(e.getMessage())); }
         return Json.json(r);

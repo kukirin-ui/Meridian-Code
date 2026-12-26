@@ -245,4 +245,26 @@ public class GateServerTest {
         assertTrue(b.start().waitFor(20, TimeUnit.SECONDS)); for (int i = 0; i < 50 && g.isOpen(); i++) Thread.sleep(100);
         assertEquals("The tunnel ended: @/etc/hostname refused", g.why());
     }
+
+    @Test public void aYesThatOpensSomethingIsAskedOnceAlsoForTwoCallsAtOnce() throws Exception {
+        g.close(); final PhoneTools own = new PhoneTools(System::currentTimeMillis); final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        g = new GateServer(new GateServer.Hands() {
+            @Override public List<Object> tools() { return PhoneTools.list(); }
+            @Override public Map<String, Object> use(String t, Map<String, Object> a, String client, String visit) { Map<String, Object> r = GateServer.said(true, "seen"); r.put("png", "AAAA"); r.put("mime", "image/jpeg"); return r; }
+            @Override public Boolean allow(String client, String t, String what, long ms) throws InterruptedException { asked.incrementAndGet(); Thread.sleep(200); return true; }
+            @Override public String refuses(String t, Map<String, Object> a) { return PhoneTools.refuse(t, a); }
+            @Override public PhoneTools.Ask asks(String c, String t, Map<String, Object> a, String v, boolean reads) { return own.asks(c, t, a, v); }
+            @Override public void granted(String v, PhoneTools.Ask q) { own.granted(v, q); }
+            @Override public void ask(Map<String, Object> q) { questions.add(q); }
+            @Override public String mustShut() { return null; }
+            @Override public void changed() { }
+        }, System::currentTimeMillis, 3_600_000);
+        String t = comeIn(); final List<String> said = java.util.Collections.synchronizedList(new ArrayList<>()); Thread[] two = new Thread[2];
+        for (int i = 0; i < 2; i++) { two[i] = new Thread(() -> { try { said.add(text(use(t, "phone_look", "{}"))); } catch (Exception e) { said.add(String.valueOf(e)); } }); two[i].start(); }
+        for (Thread x : two) x.join();
+        assertEquals(Arrays.asList("seen", "seen"), said); assertEquals("one question for both", 1, asked.get());
+        Map<String, Object> pic = GateServer.map(((List<?>) use(t, "phone_look", "{}").get("content")).get(1)); assertEquals("image/jpeg", pic.get("mimeType"));
+        assertTrue(text(use(t, "app_open", "{\"app\":\"com.whatsapp\"}")).startsWith("Not done")); assertEquals("what is never done is not even asked", 1, asked.get());
+        use(t, "run_command", "{\"command\":\"ls\"}"); use(t, "run_command", "{\"command\":\"ls\"}"); assertEquals("a command asks each time", 3, asked.get());
+    }
 }

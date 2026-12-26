@@ -56,6 +56,15 @@ final class Scripts {
 
     private static final Map<String, Script> ALL = new LinkedHashMap<>();
 
+    /** FRONT: the package whose window has the focus; "(name)" for a window that is no app's (the shade, the lock screen) */
+    static final String FAR_FRONT = "far_front() {\n"
+        + "  w=$(dumpsys window 2>/dev/null | grep -oE 'mCurrentFocus=Window\\{[^}]*\\}' | tail -n 1); w=${w##* }; w=${w%\\}}\n"
+        + "  case \"$w\" in */*) FRONT=${w%%/*};; PopupWindow*) FRONT=$(dumpsys activity activities 2>/dev/null | grep -m1 -oE '(topResumedActivity|mResumedActivity|ResumedActivity)[^/]* [A-Za-z][A-Za-z0-9_.]*/' | grep -oE '[A-Za-z][A-Za-z0-9_.]*/$'); FRONT=${FRONT%/};; '') FRONT='(nothing)';; *) FRONT=\"($w)\";; esac\n"
+        + "}\n";
+    static final String FAR = FAR_FRONT + "far_front; case \"$1:$FRONT\" in \"$FRONT:$FRONT\"|family:com.meridian.core|family:com.meridian.chat|family:com.meridian.shell.gaming|family:com.meridian.parallel|family:com.meridian.nullcloud) :;; *) echo \"FRONT $FRONT\"; exit 3;; esac\n";
+    /** the numbers of Meridian's own questions among the notifications (OwnerQuestion: peer/online 7460 and 7461, front/shell 7440) */
+    static final Pattern FILM = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,60}");
+    static final String FAR_FREE = "cmd notification list 2>/dev/null | grep -qE '\\|com\\.meridian[a-z.]*\\|(7440|7460|7461)\\|' && { echo ASKING; exit 4; }\n";
     static final String PRELUDE = "for d in /data/local/tmp /sdcard; do if mkdir -p \"$d/.meridian\" 2>/dev/null && [ -w \"$d/.meridian\" ]; then HOME=$d; break; fi; done\n";
     static final String PW_MON = "PV=$(cat /sys/class/power_supply/battery/voltage_now 2>/dev/null); PI=$(cat /sys/class/power_supply/battery/current_now 2>/dev/null)\n"
             + "if [ -z \"$PI\" ]; then for f in /sys/class/power_supply/*/current_now; do x=$(cat $f 2>/dev/null); if [ -n \"$x\" ] && [ \"$x\" != 0 ]; then PI=$x; d=${f%/*}; PV=$(cat $d/voltage_now 2>/dev/null); break; fi; done; fi\n"
@@ -372,6 +381,46 @@ final class Scripts {
         add("qa.top", null, 0, "p=$(dumpsys activity activities 2>/dev/null | grep -m1 -oE '(topResumedActivity|mResumedActivity|ResumedActivity)[^\n]* [A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+' | grep -oE '[A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+' | head -n 1 | cut -d/ -f1)\n"
             + "if [ -z \"$p\" ]; then p=$(dumpsys window 2>/dev/null | grep -m1 -oE 'mCurrentFocus=Window\\{[^}]* [A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+' | grep -oE '[A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+' | head -n 1 | cut -d/ -f1); fi\n"
             + "echo \"PKG=$p\"\n");
+        /* An agent outside the phone (peer/online PhoneTools), Core only. $1 is the app that has to be in front: one package, or
+           "family" for any of the five. The window that has the focus is asked, not the activity: under the notification shade, the
+           lock screen or a permission question the app is still the top activity, but the finger would land on the other. While one
+           of Meridian's own questions stands in the notifications nothing is touched: it can lie over the app. */
+        Arg front = new Arg("APP", Pattern.compile("family|" + PKG.pattern()));
+        add("far.tap", null, 0, FAR + FAR_FREE + "input tap \"$2\" \"$3\" && echo \"DONE $FRONT\"\n", front, new Arg("X", QA_N), new Arg("Y", QA_N));
+        add("far.swipe", null, 0, FAR + FAR_FREE + "input swipe \"$2\" \"$3\" \"$4\" \"$5\" \"$6\" && echo \"DONE $FRONT\"\n", front,
+            new Arg("X1", QA_N), new Arg("Y1", QA_N), new Arg("X2", QA_N), new Arg("Y2", QA_N), new Arg("MS", Pattern.compile("[1-9][0-9]{0,3}")));
+        add("far.text", null, 0, FAR + FAR_FREE + "t=$(printf '%s' \"$2\" | sed 's/ /%s/g'); input text \"$t\" && echo \"DONE $FRONT\"\n", front, new Arg("TEXT", QA_TEXT));
+        add("far.key", null, 0, FAR + FAR_FREE + "input keyevent \"$2\" && echo \"DONE $FRONT\"\n", front, new Arg("KEY", Pattern.compile("KEYCODE_(BACK|HOME|ENTER|DEL)")));
+        add("far.dump", null, 0, FAR + "f=\"$HOME/.meridian/far-dump.xml\"; rm -f \"$f\"\n"
+            + "uiautomator dump \"$f\" >/dev/null 2>&1; r=$?; W=$FRONT; far_front; [ \"$FRONT\" = \"$W\" ] || { rm -f \"$f\"; echo \"FRONT $FRONT\"; exit 3; }; cat \"$f\" 2>/dev/null; rm -f \"$f\"; exit $r\n", front);
+        /* the app in front is asked again after the picture: what came over it in between is not sent out */
+        add("far.shot", null, 0, FAR + "f=\"$HOME/.meridian/far-shot.png\"; rm -f \"$f\"\n"
+            + "screencap -p \"$f\" 2>/dev/null; W=$FRONT; far_front; [ \"$FRONT\" = \"$W\" ] || { rm -f \"$f\"; echo \"FRONT $FRONT\"; exit 3; }\n"
+            + "[ -s \"$f\" ] || { echo NOTHING; exit 1; }; base64 \"$f\"; rm -f \"$f\"\n", front);
+        /* a film of the screen, in the phone's own Movies folder, for the owner. It ends by itself: after its seconds, or as soon as
+           another app, the notifications or the lock screen is in front. screenrecord closes the file on INT, and stops at 180 s
+           (https://developer.android.com/tools/adb#screenrecord). Its watcher keeps no line of this call open. */
+        add("far.film", null, 0, FAR + "d=/sdcard/Movies/Meridian; mkdir -p \"$d\"; o=\"$d/$3.mp4\"; pidof screenrecord >/dev/null 2>&1 && { echo FILMING; exit 5; }\n"
+            + "( A=$1; S=$2; screenrecord --bit-rate 12000000 --time-limit \"$S\" \"$o\" & p=$!; n=0\n"
+            + "  while kill -0 $p 2>/dev/null && [ $n -lt $((S+2)) ]; do sleep 1; n=$((n+1)); far_front\n"
+            + "    case \"$A:$FRONT\" in \"$FRONT:$FRONT\"|family:com.meridian.core|family:com.meridian.chat|family:com.meridian.shell.gaming|family:com.meridian.parallel|family:com.meridian.nullcloud) :;; *) kill -2 $p; break;; esac\n"
+            + "  done; wait $p; am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d \"file://$o\" ) >/dev/null 2>&1 </dev/null &\n"
+            + "echo \"FILM $o\"\n", front, new Arg("SECONDS", Pattern.compile("[5-9]|[1-9][0-9]|1[0-7][0-9]|180")), new Arg("NAME", FILM));
+        add("far.cut", null, 0, "p=$(pidof screenrecord) || { echo 'No film is being made.'; exit 0; }; kill -2 $p; sleep 2; echo STOPPED; ls -l /sdcard/Movies/Meridian | tail -n 1\n");
+        add("far.keep", null, 0, FAR + "d=/sdcard/Pictures/Meridian; mkdir -p \"$d\"; o=\"$d/$2.png\"; screencap -p \"$o\"; W=$FRONT; far_front; [ \"$FRONT\" = \"$W\" ] || { rm -f \"$o\"; echo \"FRONT $FRONT\"; exit 3; }\n"
+            + "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d \"file://$o\" >/dev/null 2>&1; echo \"PICTURE $o\"\n", front, new Arg("NAME", FILM));
+        add("far.films", null, 0, "ls -l /sdcard/Movies/Meridian /sdcard/Pictures/Meridian 2>/dev/null; pidof screenrecord >/dev/null 2>&1 && echo 'A film is being made now.'; true\n");
+        add("far.open", null, 0, "[ \"$2\" = fresh ] && { am force-stop \"$1\"; sleep 1; }\n"
+            + "c=$(cmd package resolve-activity --brief -c android.intent.category.LAUNCHER \"$1\" 2>/dev/null | grep '/' | tail -n 1)\n"
+            + "[ -n \"$c\" ] || { echo \"NOT_INSTALLED\"; exit 2; }; am start -W -n \"$c\" 2>&1\n", new Arg("PKG", PKG), new Arg("HOW", Pattern.compile("fresh|on")));
+        add("far.stop", null, 0, "am force-stop \"$1\" && echo \"STOPPED $1\"\n", new Arg("PKG", PKG));
+        add("far.apps", null, 0, "for p in $(pm list packages -3 2>/dev/null | cut -d: -f2 | sort); do case \"$1:$p\" in all:*|family:com.meridian.*) echo \"$p $(dumpsys package \"$p\" 2>/dev/null | grep -m1 -oE 'versionName=[^ ]+' | cut -d= -f2)\";; esac; done\n",
+            new Arg("WHICH", Pattern.compile("all|family")));
+        /* only what was added to the phone; never the two this connection stands on */
+        add("far.remove", null, 0, "case \"$1\" in com.meridian.core|com.termux*) echo REFUSED; exit 3;; esac\n"
+            + "pm list packages -3 2>/dev/null | grep -qx \"package:$1\" || { echo NOT_ADDED; exit 2; }; pm uninstall \"$1\" 2>&1\n", new Arg("PKG", PKG));
+        add("far.link", null, 0, "am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d \"$1\" 2>&1; sleep 1\n" + FAR_FRONT + "far_front; echo \"FRONT $FRONT\"\n",
+            new Arg("URL", Pattern.compile("https://[A-Za-z0-9.-]{3,200}(:[0-9]{2,5})?(/[A-Za-z0-9_.~:/?#@!&*+,;=%-]{0,1500})?")));
         add("app.launch", null, 0, "c=$(cmd package resolve-activity --brief -c android.intent.category.LAUNCHER \"$1\" 2>/dev/null | grep '/' | tail -n 1)\n"
             + "if [ -n \"$c\" ]; then am start -n \"$c\" >/dev/null 2>&1; else am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p \"$1\" >/dev/null 2>&1; fi; true\n", new Arg("PKG", PKG));
         add("app.background", null, 0, "cmd appops set \"$1\" RUN_ANY_IN_BACKGROUND $2; cmd appops get \"$1\" RUN_ANY_IN_BACKGROUND\n", new Arg("PKG", PKG), new Arg("MODE", Pattern.compile("ignore|allow")));

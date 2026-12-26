@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * The Android side of NativeConfirm (front/shell src/main): it shows the question NativeConfirm asks and returns the
  * owner's answer. No rules here: what is allowed, refused or asked is NativeConfirm's alone. Not a JavascriptInterface,
- * so page script cannot answer it. No answer within 30 s dismisses it and counts as No.
+ * so page script cannot answer it, and neither can a touch a program made (bus/link OwnFinger). No answer within 30 s dismisses it and counts as No.
  */
 public final class ConfirmDialog implements NativeConfirm.Asker {
     static final long WAIT_S = 30;
@@ -39,7 +39,7 @@ public final class ConfirmDialog implements NativeConfirm.Asker {
                 .setOnDismissListener(d -> latch.countDown());
             if (box != null) b.setView(box);
             if (mobile) b.setNeutralButton("Wait for Wi-Fi", (d, w) -> { got[0] = NativeConfirm.Answer.WAIT; latch.countDown(); });
-            try { open = b.create(); open.show(); }
+            try { open = b.create(); open.show(); com.meridian.port.OwnFinger.only(open, box); }
             catch (RuntimeException e) { android.util.Log.w("front.shell", "the question could not be shown", e); latch.countDown(); }
         });
         try {

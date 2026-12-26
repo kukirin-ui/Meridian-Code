@@ -23,7 +23,6 @@
   }
   /* what changes something, after the owner's Allow */
   var ACT = {
-    run_command: function (a, ctx) { return shell(a.command, ctx, 900); },
     write_file: function (a, ctx) { var j = T.fileJob(a.path, a.content); return j ? shell(j.cmd, ctx, 120) : Promise.resolve({ ok: false, text: "The file's text could not be packed." }); },
     build_program: function (a, ctx) {
       return W.MeridianEngines.ask("build", "program", { prompt: a.description, lang: a.language }, { from: "outside", seconds: ctx.left(), signal: ctx.signal }).then(function (r) {
@@ -32,7 +31,7 @@
       });
     }
   };
-  W.MeridianEngines.answer("aurora", "tools", function (i, ctx) { mayAsk(ctx, true); return { verdict: "read", tools: T.mcp() }; });
+  W.MeridianEngines.answer("aurora", "tools", function (i, ctx) { mayAsk(ctx, true); return { verdict: "read", tools: T.mcp().filter(function (t) { return t.name !== "run_command"; }) }   /* a command is Core's own: it also runs while this app stands still */; });
   W.MeridianEngines.answer("aurora", "tool", function (i, ctx) {
     var call = { name: String(i.tool || ""), arguments: i.args && typeof i.args === "object" ? i.args : {} }, v = T.validate(call);
     mayAsk(ctx, T.reads(call.name));

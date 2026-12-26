@@ -372,6 +372,11 @@ public final class MeridianSetup {
         SetupReporter.job(c, id, null, waitMs);
         return new JSONObject();
     }
+    /** one script of an outside agent's allowed call (peer/online), to its end */
+    public static JSONObject agentJob(Context c, String script, long waitMs, boolean heavy) throws Exception {
+        if (!has(c, "com.termux") || !permitted(c)) return new JSONObject().put("err", "Termux is not connected to Core.").put("code", 1);
+        return jobDoc(c, "online-do-", script, waitMs, true, heavy ? meridian.core.work.TermuxJobClass.Kind.BUILD : meridian.core.work.TermuxJobClass.Kind.LIGHT);
+    }
     /** externalApps from the job's answer: off only when Termux said allow-external-apps, on when the job actually ran */
     static void noteExternal(Context c, JSONObject d) {
         if (d == null || d.length() == 0) return;
