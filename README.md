@@ -102,9 +102,9 @@ Meridian is built around three engineering principles, each backed by concrete s
 
 | APK | Size | Role |
 |---|---|---|
-| [meridian-core.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.1.4/meridian-core.apk) | 64.84 MB | Hub, Governor, Trust Ledger, Protected ADB Helper, Self-Test |
+| [meridian-core.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.1.4/meridian-core.apk) | 64.85 MB | Hub, Governor, Trust Ledger, Protected ADB Helper, Self-Test |
 | [meridian-parallel.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.1.4/meridian-parallel.apk) | 57.52 MB | Android Lab (AVF/Builds/Runner), Fixer, Coder, Forge, Media |
-| [meridian-chat.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.1.4/meridian-chat.apk) | 56.22 MB | Local/NPU/API Chat, Tool Agent, Model Lab, Score Cards |
+| [meridian-chat.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.1.4/meridian-chat.apk) | 56.23 MB | Local/NPU/API Chat, Tool Agent, Model Lab, Score Cards |
 | [meridian-gaming.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.1.4/meridian-gaming.apk) | 53.89 MB | Live Telemetry, Thermal Bench, Game Bubble & Profiles |
 | [meridian-nullcloud.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.1.4/meridian-nullcloud.apk) | 53.67 MB | Research Studio, PDF/Web Cache, Morning Radar |
 
@@ -134,11 +134,11 @@ APK SHA-256 checksums (published in `SHA256SUMS.txt` on the [v4.1.4 release page
 
 <!-- sums -->
 ```text
-ef1420410fa789c48a3e43cf6a8217e77199724c44fcdcce06f4b95c998018ec  meridian-core.apk
-b014925db97310e51524102ab0292956d977279696647c49a9f8f0d6bb512d3d  meridian-parallel.apk
-12c36acaab70c6c67dd9d68bf274e085c8bcdfbead6ab49c600a092cad7d577d  meridian-chat.apk
-0c8e5f70ff5d1d05c6a7926aa8e5cc8d02c3ac241d1b4354a7c090ca8d8dc982  meridian-gaming.apk
-19bc348bbc914983bf8d59fa119d5bac2fa1d518dac0b848a4a8166acdf9d190  meridian-nullcloud.apk
+cff2fb5ef4f43c70c669a273a2213061ed7b9b56a03f806c5f24e9d60e8343d4  meridian-core.apk
+734a42192e80f77dc024834748509483adff8af45f05301c93a4a4258d0adf2f  meridian-parallel.apk
+fa17825c1ece29e9a846d70af9ef550e85de3c4eeae1e64feb4a380ef95909ea  meridian-chat.apk
+d19ec8a103851cba83aa33998b4f3be8db6e78b6de060d3ba3417d6aed0a8885  meridian-gaming.apk
+58bcb7ab24312135996cbbb65a87a346565aa655679b4f3e0e8fed519e736570  meridian-nullcloud.apk
 ```
 <!-- /sums -->
 
