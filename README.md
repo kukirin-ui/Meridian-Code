@@ -134,11 +134,11 @@ APK SHA-256 checksums (published in `SHA256SUMS.txt` on the [v4.1.7 release page
 
 <!-- sums -->
 ```text
-4722f98da00cc5e3440457312058c196cb1660436ad04ca432b75813da353872  meridian-core.apk
-f3b6554dd5961b2f56c0f89f3603b3a475f04649be53c7bd3cb9fe09ffe7128c  meridian-parallel.apk
-cdb1047aa12ca10129e05ea2bbd5614939b818bc1ee3f31627f0f473d3f99a67  meridian-chat.apk
-7faa39747e9c15cf4591f564665aa19f43d2d9045cb2c9032498b208c43bad15  meridian-gaming.apk
-09f9f4b066e29a34d908704708de3b56839686902ba595d2ccc30d3f9daf1eac  meridian-nullcloud.apk
+1a3e55315dcc844eb41b5acbdc1cdbc2df6d5b51690c8ba4731acbde1960dd5e  meridian-core.apk
+8753a32fd4316c2ace8267261969ef394740b69f62616b6fc78cd202990785df  meridian-parallel.apk
+a306080b42f576c60271484a916450ef4e5c5909a7031a0af0d747f07e1b2d42  meridian-chat.apk
+ada616ec7bc2adfdd222c6276be37cdac49413fbf68929665d1b052b8852872b  meridian-gaming.apk
+cc6473282f03d8581bcb6c8ebbe41e914c9039504c7af8902eb0fed5a62c1d45  meridian-nullcloud.apk
 ```
 <!-- /sums -->
 
