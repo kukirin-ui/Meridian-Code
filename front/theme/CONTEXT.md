@@ -14,7 +14,9 @@ under the work), NullCloud · VAULT (a double rule round the window). The window
 suite theme carries `frame: "classic"` (Core › Theme › Shape › Window frame); it follows `meridian-theme` events. Its rules
 carry three `[data-mframe]` attributes and `!important` so they outweigh the glass layer (mfx-design.js), and they read the
 theme's `--th-*` variables so a suite theme's colours and radius still apply. The lights stop under `html.mf-still` (the
-app's `data-motion` at reduce/off, or reduced motion asked by the system). NullCloud's Content-Security-Policy now allows
+app's `data-motion` at reduce/off, or reduced motion asked by the system) and with Light off. They are moved, turned and
+faded only (`transform`, `opacity`; meridian-nav.css says how), so the browser's compositor runs them and the page rests; their
+own `opacity` is the one declaration without `!important`, which would beat the animation. NullCloud's Content-Security-Policy now allows
 its own stylesheets (`style-src 'self'`), which also lets its `meridian-tw.css` load.
 
 ## Each app's own mark

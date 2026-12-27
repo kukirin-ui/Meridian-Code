@@ -26,7 +26,7 @@
    Sandbox failed) are read from the library before the ladder and written to it after; Core decides what it keeps (a fix
    for the same change retires its lessons). The template ranking stays on the phone (meridian-repair.js says why).
    The card says which step made it: tools.repair = "template:<pattern>" or "model:<model>".
-   Up to three cycles run side by side (the Sandbox runs up to 4 sessions at once, 1 without Meridian Core, and queues the
+   Up to three cycles run side by side (the Sandbox runs up to 8 sessions at once, 1 without Meridian Core, and queues the
    rest); the models take one case at a time. A card is written only for a fix verify() passed: stdout byte-for-byte the
    clean program's, exit 0.
    API (window.MeridianAutoFeed): start({ langs, size, files, faults, intervalS, cycles }), stop(), status(), on(event, fn)
@@ -729,14 +729,21 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     return knowledge(c).then(function (k) {
       if (!M || typeof M.repair !== "function") return { fix: null, tries: 0, lessons: k.lessons };
       /* 2.6.26: Core's proven cards for this kind of error go with the templates (replayed first, and they seed the ranking) */
-      return Promise.resolve(M.repair(c, { cards: k.cards, lessons: k.lessons, locked: c.locked, stop: function () { return !r.on; }, onTry: function (t) { emit("try", Object.assign({ id: c.id }, t, { cycle: n })); } })).then(function (res) {
+      var o = { cards: k.cards, lessons: k.lessons, locked: c.locked, stop: function () { return !r.on; }, onTry: function (t) { emit("try", Object.assign({ id: c.id }, t, { cycle: n })); }, onStep: function (d) { emit("duel", { id: c.id, duel: d, note: duelSays(d) }); } };
+      /* work for the owner is fought over by two circles (meridian-duel.js); a practice case, whose right answer is known, needs one */
+      return Promise.resolve(r.own && typeof M.duel === "function" ? M.duel(c, o) : M.repair(c, o)).then(function (res) {
         if (!res || !res.ok) { if (res && res.error) emit("error", { n: n, id: c.id, stage: "repair", message: res.error }); return { fix: null, tries: res && res.tries || 0, best: res && res.best || null, lessons: k.lessons }; }
         if (!Array.isArray(res.files) || !res.files.length) { emit("error", { n: n, id: c.id, stage: "repair", message: "Template repair reported success but returned no files array; ignored." }); return { fix: null, tries: res.tries || 0, best: res.best || null, lessons: k.lessons }; }
-        return { tries: res.tries, lessons: k.lessons, fix: { files: res.files, changed: true, by: "template", pattern: res.pattern, model: "", tries: res.tries,
+        return { tries: res.tries, lessons: k.lessons, fix: { files: res.files, changed: true, duel: res.sure ? { sure: res.sure, why: res.why, rounds: res.rounds, ask: res.ask, by: res.by, desc: res.desc, tries: res.tries, ms: res.ms } : null, by: "template", pattern: res.pattern, model: "", tries: res.tries,
                  note: "Fix template " + res.pattern + ": " + res.desc + " (" + res.tries + " Sandbox runs).",
                  verdict: { pass: true, diff: "", ms: res.ms } } };   /* repair() returns only what the Sandbox passed */
       }, function (e) { emit("error", { n: n, id: c.id, stage: "repair", message: String(e && e.message || e) }); return { fix: null, tries: 0, lessons: k.lessons }; });
     });
+  }
+  function duelSays(d) {
+    var who = d.circle === "reader" ? "The reader" : "The prober";
+    return d.at === "claim" ? who + " has a repair: " + d.desc : d.at === "nothing" ? who + " found nothing more" : d.at === "refuted" ? who + "'s repair is out: " + d.why : d.at === "fight" ? "Both repairs get inputs neither has seen"
+      : d.at === "round" ? "Round " + d.n + ": " + d.why : d.at === "fell" ? who + " fell over" + (d.again ? " and is started again" : "; the other one goes on alone") : String(d.why || "");
   }
   /* after the templates: their pass, or the models (one case at a time). When the templates got really further (one of
      two faults fixed, see MeridianRepair's progress), the models get that program and its error, not the original. */
@@ -860,11 +867,18 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
      counters, not kept in proven/ and not made into a card (there is no clean copy of it to keep).
      runOwn({ lang, code, expect, maxLines }, onStep) -> Promise<{ pass, already, ranOnly, first, verdict, fix, stopped }>
      onStep gets the same step objects the generator's listeners get ("try", "fix", "trace", "error", "verdict"). */
-  var OWN = {   /* the generator's own commands for one file (gen/<lang>.json), with the file named */
+  var OWN = {   /* one file, its build and its run, for every language the Sandbox knows; the first four are the generator's own */
     python: { path: "main.py", build: "", cmd: "python3 main.py", tool: "python3", memMB: 512 },
+    javascript: { path: "main.js", build: "", cmd: "node main.js", tool: "node", memMB: 1024 },
     c: { path: "main.c", build: "clang -std=c11 -O0 -o app main.c -lm", cmd: "./app", tool: "app", buildTool: "clang", memMB: 1024 },
     cpp: { path: "main.cpp", build: "clang++ -std=c++17 -O0 -o app main.cpp", cmd: "./app", tool: "app", buildTool: "clang++", memMB: 1536 },
-    javascript: { path: "main.js", build: "", cmd: "node main.js", tool: "node", memMB: 1024 }
+    java: { path: "Main.java", build: "javac Main.java", cmd: "java Main", tool: "java", buildTool: "javac", memMB: 1024 },
+    kotlin: { path: "main.kt", build: "kotlinc main.kt -include-runtime -d app.jar", cmd: "java -jar app.jar", tool: "java", buildTool: "kotlinc", memMB: 2048 },
+    rust: { path: "main.rs", build: "rustc -o app main.rs", cmd: "./app", tool: "app", buildTool: "rustc", memMB: 1536 },
+    go: { path: "main.go", build: "go build -o app main.go", cmd: "./app", tool: "app", buildTool: "go", memMB: 1024 },
+    typescript: { path: "main.ts", build: "tsc --strict --target es2020 --module commonjs main.ts", cmd: "node main.js", tool: "node", buildTool: "tsc", memMB: 1024 },
+    bash: { path: "main.sh", build: "", cmd: "bash main.sh", tool: "bash", memMB: 512 },
+    ruby: { path: "main.rb", build: "", cmd: "ruby main.rb", tool: "ruby", memMB: 512 }
   };
   var own = null, ownFn = null;
   /* the first run's real result in the generator's error shape (meridian-gen.js errorOf) */
@@ -885,7 +899,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var o = OWN[spec.lang];
     if (own && own.on) return Promise.reject(new Error("Your code is already in the Sandbox. Stop it first."));
     if (!MeridianEngines.has("run", "code")) return Promise.reject(new Error("The Sandbox is not in this app."));
-    if (!o) return Promise.reject(new Error("Your own code runs as Python, C, C++ or JavaScript."));
+    if (!o) return Promise.reject(new Error("The Sandbox cannot run this language from one file."));
     var code = String(spec.code == null ? "" : spec.code).replace(/\r\n?/g, "\n");
     if (!code.trim()) return Promise.reject(new Error("Paste the code first."));
     if (!/\n$/.test(code)) code += "\n";
@@ -922,7 +936,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
         var ok = !!v2.pass && !!fix;
         return end({ pass: ok, first: first,
           verdict: { pass: ok, ms: v2.ms, diff: v2.diff || "", by: fix ? fix.by || "model" : "", out: ok ? (v2.out != null ? v2.out : want) : v2.out },
-          fix: fix ? { by: fix.by || "model", pattern: fix.pattern || "", model: fix.model || "", note: fix.note || "", steps: fix.steps || "",
+          fix: fix ? { duel: fix.duel || null, by: fix.by || "model", pattern: fix.pattern || "", model: fix.model || "", note: fix.note || "", steps: fix.steps || "",
                        files: (fix.files || []).map(function (f) { return { path: f.path, text: String(f.text) }; }) } : null });
       });
     }).catch(function (e) {
@@ -1094,7 +1108,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
 
   W.MeridianAutoFeed = { start: start, stop: stop, status: status, on: on, fixCase: fixCase, _coderFix: coderFix, skillXp: function () { var x = skillXp(); return Object.keys(x).map(function (id) { return { id: id, name: skillName(id), fixes: x[id] }; }).sort(function (a, b) { return b.fixes - a.fixes; }); },
                          reset: function () { save({}); return status(); },
-                         runOwn: runOwn, stepsInto: stepsInto, stopOwn: stopOwn, ownLangs: function () { return Object.keys(OWN); },
+                         runOwn: runOwn, stepsInto: stepsInto, stopOwn: stopOwn, ownLangs: function () { return Object.keys(OWN); }, ownRun: function (l) { return OWN[l] || null; },
                          steer: function () { return steer(W.MeridianGen && W.MeridianGen.langs ? W.MeridianGen.langs() : []); },
                          _card: makeCard, _mainOf: mainOf, _caseOf: caseOf, _debugView: debugView, _signature: signature,
                          /* the ladder after the templates (debugger, then the model seats) for one case, outside a run (tests): { fix, v } */

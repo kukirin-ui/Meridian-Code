@@ -29,3 +29,8 @@ local Sandbox, a temporary Termux home).
 repair.fix and repair.diagnose are answered at the end of web/meridian-autofeed.js (their input and output are described there), over fixCase, the
 one ladder. MeridianAutoFeed.fixCase, runOwn and MeridianDiag.fixCase stay for the callers that have not moved. Core answers
 repair.diagnose for a program and its error when Parallel is closed (core/fixer Diagnosis). Test: test/repairasktest.js.
+
+## The Program tab and the school
+
+- `web/meridian-fixer-program.js` the Fixer's first tab: a whole program and what it should print; every bar is one real run (MeridianAutoFeed.runOwn, the duel of fixer/template-repair)
+- `web/meridian-school.js`, `web/meridian-school-tasks.js` 294 small broken programs; a day's portion is repaired again on the charger, and a task that is no longer done gets its reason and goes to the duel. The tasks are read only when the school runs

@@ -47,7 +47,7 @@ const css = () => (head.children.find((c) => c.id === "meridian-steps-css") || {
   ok(/0% \{[^}]*opacity: 0/.test(kf("ml-out-l")) && /100% \{[^}]*opacity: 0/.test(kf("ml-out-l")) && /70% \{ opacity: 1/.test(kf("ml-out-l")), "it grows stronger and is gone before the end, never cut");
   ok(/prefers-reduced-motion[\s\S]*\.mst-pill::before/.test(nav) && /data-mglow="off"\][^{]*\.mst-pill::before/.test(nav), "reduced motion and Light off stop it");
   const theme = fs.readFileSync(path.join(ROOT, "front/theme/web/meridian-theme.js"), "utf8");
-  ok(/animationName !== "ml-out-l" && a\.animationName !== "ml-out-r"/.test(theme), "the theme's clock keeps it in step with every other light in the family");
+  ok(/\/\^ml-\/\.test\(a\.animationName/.test(theme) && /@keyframes ml-out-l /.test(fs.readFileSync(path.join(__dirname, "../../theme/web/meridian-nav.css"), "utf8")), "the theme's clock keeps it in step with every other light in the family");
   const bar = () => body.children.find((c) => /mst-bar/.test(c.className));
   ok(bar() && bar().attrs["aria-valuenow"] === "50" && /scaleX\(0\.500\)/.test(bar().children[0].style.transform), "the thin top bar shows how far the running step is (50 %, from its words)", bar() && JSON.stringify(bar().attrs));
   run.progress(id, "2.1 / 4.2 GB", 0.5);

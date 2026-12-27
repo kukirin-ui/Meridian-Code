@@ -5,7 +5,7 @@
  "name": "Template repair",
  "kind": "service",
  "state": "built",
- "purpose": "The repair loop: each candidate proven or refused by a real Sandbox run, a beam of 2 three levels deep over real progress, a budget of 40 runs (fewer for slow compiles); every run teaches the priors.",
+ "purpose": "The repair loop: each candidate proven or refused by a real Sandbox run, a beam of 2 three levels deep over real progress, a budget of 40 runs (80 for a small script, fewer for slow compiles); every run teaches the priors. For the owner's own programs two circles repair at the same time, the reader by the error and the prober by the program, and a duel on new inputs decides; one expert for each language; a school that repeats its tasks every day.",
  "after": [
   "templates",
   "error-facts",
@@ -25,5 +25,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "The repair loop: each candidate proven or refused by a real Sandbox run, a beam of 2 three levels deep over real progress, a budget of 40 runs (fewer for slow compiles); every run teaches the priors."
+ "manual": "The repair loop: each candidate proven or refused by a real Sandbox run, a beam of 2 three levels deep over real progress, a budget of 40 runs (80 for a small script, fewer for slow compiles); every run teaches the priors. For the owner's own programs two circles repair at the same time, the reader by the error and the prober by the program, and a duel on new inputs decides; one expert for each language; a school that repeats its tasks every day."
 }

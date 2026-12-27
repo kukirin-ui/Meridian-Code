@@ -74,14 +74,19 @@ html:root .mf-more button.on::before { content: ""; position: absolute; left: 0;
    moment: meridian-theme.js sets every ml-run and ml-lap animation's start from the wall clock, so the five apps are in
    step too. Core → Theme Studio → Effects → Light: on (no attribute or anything but "off") or off (html[data-mglow="off"]).
    It never takes a touch and stands still, unseen, with motion off (reduced motion, the app's own setting).
+   A light is drawn once and then only moved, turned and faded (transform, opacity), so the page does no work for it: along a
+   line it is a piece 28% of the line long (ml-run), round a window a lit wedge that turns about the window's middle under a
+   mask that leaves only the edge (ml-lap, meridian-frame.css), and a line that stands still only fades (ml-fade). Only the
+   classic frame's page rim (mfx-design.js: one ::after, nothing inside it to turn) still redraws the angle (ml-rim).
    The older lights are gone: the breathing screen edge, the aurora, Gaming's pulsing lines and tiles, the windows' own
    breathing and sweep, Parallel's scan bar, NullCloud's drifting mist, and the design layer's (mfx-design.js) slow rims,
    breathing header line, pulsing tiles, moving line highlights and the sheen over buttons. */
-@property --ml-x { syntax: "<percentage>"; inherits: false; initial-value: 5%; }
 @property --ml-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 html:root { --ml-p: 6s; --mg-a: var(--th-accent, var(--mf-a, var(--x-a, var(--accent, #48d8ff)))); }
-@keyframes ml-run { 0% { --ml-x: 5%; opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { --ml-x: 95%; opacity: 0; } }
-@keyframes ml-lap { 0% { --ml-ang: 0deg; opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { --ml-ang: 360deg; opacity: 0; } }
+@keyframes ml-run { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { transform: translateX(257.14%); opacity: 0; } }
+@keyframes ml-lap { 0% { transform: rotate(153deg); opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { transform: rotate(513deg); opacity: 0; } }
+@keyframes ml-fade { 0% { opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ml-rim { 0% { --ml-ang: 0deg; opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { --ml-ang: 360deg; opacity: 0; } }
 /* the work light (front/steps: the pill while a run works): from the middle out to both ends, growing stronger, gone before
    the ends; half the period, on the same clock. Moved by transform and opacity only, so it costs no repaint. */
 @keyframes ml-out-l { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: .5; } 70% { opacity: 1; } 100% { transform: translateX(-80%); opacity: 0; } }
@@ -89,8 +94,8 @@ html:root { --ml-p: 6s; --mg-a: var(--th-accent, var(--mf-a, var(--x-a, var(--ac
 
 /* the menu's top edge */
 html:root body nav.mf-nav::before {
-  content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 2px; pointer-events: none; z-index: 1; opacity: 0;
-  background: linear-gradient(90deg, transparent calc(var(--ml-x) - 14%), color-mix(in srgb, var(--mg-a) 60%, #fff) var(--ml-x), transparent calc(var(--ml-x) + 14%));
+  content: ""; position: absolute; left: 0; width: 28%; top: -1px; height: 2px; pointer-events: none; z-index: 1; opacity: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mg-a) 60%, #fff), transparent);
   filter: drop-shadow(0 0 4px var(--mg-a)); animation: ml-run var(--ml-p) linear infinite; }
 
 /* no other moving light anywhere: the pages' own breathing lines, glowing tiles and tabs, the windows' breathing and sweep,
@@ -103,12 +108,12 @@ html[data-family="parallel"]:root body .win::before { display: none !important; 
 
 /* off, and still */
 html[data-mglow="off"]:root body :is(nav.mf-nav, .u-box, .win > .mf-chase)::before, html[data-mglow="off"]:root body :is(.win, .wintop)::after, html[data-mglow="off"]:root body :is(.u-run, .mf-run, .mf-chase),
-html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body :is(nav.mf-nav, .u-box)::before, html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body :is(.win, .wintop)::after,
+html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body :is(nav.mf-nav, .u-box, .win > .mf-chase)::before, html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body :is(.win, .wintop)::after,
 html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body :is(.u-run, .mf-run, .mf-chase) { animation: none !important; opacity: 0 !important; }
-html[data-mglow="off"]:root body .mst-pill::before, html[data-mglow="off"]:root body .mst-pill::after,
-html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body .mst-pill::before, html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body .mst-pill::after { animation: none !important; opacity: 0 !important; }
+html[data-mglow="off"]:root #mau::after, html[data-mglow="off"]:root body .mst-pill::before, html[data-mglow="off"]:root body .mst-pill::after,
+html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) #mau::after, html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body .mst-pill::before, html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body .mst-pill::after { animation: none !important; opacity: 0 !important; }
 @media (prefers-reduced-motion: reduce) {
-  html:root:not([data-motion="full"]) body :is(nav.mf-nav, .u-box)::before, html:root:not([data-motion="full"]) body :is(.win, .wintop)::after, html:root:not([data-motion="full"]) body :is(.u-run, .mf-run, .mf-chase), html:root:not([data-motion="full"]) body .mst-pill::before, html:root:not([data-motion="full"]) body .mst-pill::after { animation: none !important; opacity: 0 !important; } }
+  html:root:not([data-motion="full"]) body :is(nav.mf-nav, .u-box, .win > .mf-chase)::before, html:root:not([data-motion="full"]) body :is(.win, .wintop)::after, html:root:not([data-motion="full"]) body :is(.u-run, .mf-run, .mf-chase), html:root:not([data-motion="full"]) body .mst-pill::before, html:root:not([data-motion="full"]) body .mst-pill::after { animation: none !important; opacity: 0 !important; } }
 
 /* Tabs and steps inside a page: one style for every row of choices (.mf-tabs: a page's tabs, a "what to
    do" pick, chips) and one for every row of numbered stages (.mf-steps), in every app. They take the bottom menu's own

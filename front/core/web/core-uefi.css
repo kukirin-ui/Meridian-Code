@@ -28,8 +28,8 @@ html[data-uefi] #page { height: 100%; display: flex; flex-direction: column; min
 /* ---------- the header: name, clock, readings, mode ---------- */
 .u-hd { position: relative; flex: none; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px 9px; }
 .u-hd::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--u-line2); }
-.u-run { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; z-index: 1; pointer-events: none; opacity: 0;   /* the one light: meridian-nav.css */
-  background: linear-gradient(90deg, transparent calc(var(--ml-x) - 14%), color-mix(in srgb, var(--u-a) 60%, #fff) var(--ml-x), transparent calc(var(--ml-x) + 14%));
+.u-run { position: absolute; left: 0; width: 28%; bottom: 0; height: 1px; z-index: 1; pointer-events: none; opacity: 0;   /* the one light: meridian-nav.css */
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--u-a) 60%, #fff), transparent);
   filter: drop-shadow(0 0 4px var(--u-a)); animation: ml-run var(--ml-p, 6s) linear infinite; }
 .u-brand { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; overflow: hidden; }
 .u-brand b { font: 700 14px/1.1 var(--u-sans); letter-spacing: .2em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -81,7 +81,7 @@ html[data-uefi] .tw3 .tw-page, html[data-uefi] .tw-page { overflow: visible; gap
 .u-box::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; border-radius: 0; padding: 0; pointer-events: none;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--u-a) 85%, #fff), transparent);
   -webkit-mask: none; mask: none;
-  opacity: 0; animation: ml-lap var(--ml-p, 6s) linear infinite; }
+  opacity: 0; animation: ml-fade var(--ml-p, 6s) linear infinite; }
 .u-box > h3 { margin: 0 0 7px; font: 700 10.5px/1 var(--u-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--u-a); display: flex; align-items: center; gap: 6px; }
 .u-box > h3 span { margin-left: auto; color: var(--u-mut); letter-spacing: .04em; font: 10px/1 var(--u-mono); text-transform: none; }
 .u-box::after { content: ""; position: absolute; width: 7px; height: 7px; top: -1px; left: -1px; border-top: 1px solid var(--u-a); border-left: 1px solid var(--u-a); pointer-events: none; }

@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Semaphore;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.UnaryOperator;
@@ -24,11 +23,11 @@ import meridian.kernel.json.Json;
  *      screen (Host), and hands the ask over anew. Only when that cannot be done the reply says what to open
  *   4. a stop and the time limit reach that app (ask-stop); an answer counts only from the app that got the ask
  * The texts are bounded (MAX_CHARS) and masked by the family's one masker both ways: the asking page set its own secrets
- * aside before (meridian-bus.js), this is the second lock. At most AT_ONCE asks wait here; one more is told so.
+ * aside before (meridian-bus.js), this is the second lock. AT_ONCE asks are out at a time; the next ones wait for their turn ({@link Doors}).
  * Plain Java; the ports themselves are Line (src/android AskLine).
  */
 public final class AskDesk {
-    public static final int MAX_CHARS = 200_000, AT_ONCE = 4;
+    public static final int MAX_CHARS = 200_000, AT_ONCE = 8, WAITING = 8, SHARE = 5;
     public static final long TAKE_MS = 5_000, LOOK_MS = 200, MAX_S = 6 * 3600;
     /** how often an ask is handed over anew while the engine page starts: a page drops an ask older than 15 s (meridian-bus.js) */
     public static final int STARTS = 5;
@@ -65,7 +64,7 @@ public final class AskDesk {
     private final Map<String, String> holders = new HashMap<>();
     private final Map<String, Local> locals = new ConcurrentHashMap<>();
     private volatile Host host;
-    private final Semaphore room = new Semaphore(AT_ONCE);
+    private final Doors doors = new Doors();
     /** the asks that are out: our id -> the app that has it; and the answers that came for them */
     private final Map<String, String> out = new ConcurrentHashMap<>();
     private final Map<String, String> came = new ConcurrentHashMap<>();
@@ -104,10 +103,57 @@ public final class AskDesk {
             }
             if ("core".equals(holder)) return reply(run, "failed", null, why.isEmpty() ? "Core cannot do this with what it was given." : why);
             if (holder.equals(app)) return reply(run, "refused", null, name(holder) + " has this engine itself: close and open the app, then ask again.");
-            if (!room.tryAcquire()) return reply(run, "refused", null, "Core already waits for " + AT_ONCE + " answers. Ask again when one is done.");
-            try { return handOver(app, holder, ask, run, input, end, stopped); } finally { room.release(); }
+            int in = doors.enter(app, run, () -> now.getAsLong() >= end, stopped);
+            if (in == Doors.STOPPED) return stop(run);
+            if (in == Doors.FULL) return reply(run, "refused", null, "Core waits for " + AT_ONCE + " answers, and " + WAITING + " more asks stand in line. Ask again when one is done.");
+            if (in == Doors.LATE) return reply(run, "failed", null, "Core was busy with other answers for as long as this one had. Ask again.");
+            try { return handOver(app, holder, ask, run, input, end, stopped); } finally { if (in == Doors.IN) doors.leave(app, run); }
         } catch (InterruptedException e) { Thread.currentThread().interrupt(); return stop(run); }
         catch (RuntimeException e) { return reply(run, "failed", null, plain(e)); }
+    }
+
+    /**
+     * The doors of the desk and who minds them. An ask that finds all doors taken waits for its turn instead of being sent
+     * away. The turns go by arrival, except that one app never holds more than SHARE doors while another app waits, so a busy
+     * Coder does not shut Chat out. An ask made while answering another one (the same run) goes in with it: it would
+     * otherwise wait for a door that only its own answer frees.
+     */
+    static final class Doors {
+        static final int IN = 0, FULL = 1, LATE = 2, STOPPED = 3, GUEST = 4;
+        private int busy;
+        private final Map<String, Integer> apps = new HashMap<>();
+        /** the runs that hold a door: run -> the app that came with it, once for each door */
+        private final java.util.List<String[]> runs = new java.util.ArrayList<>();
+        private final java.util.List<String[]> line = new java.util.ArrayList<>();
+
+        synchronized int enter(String app, String run, BooleanSupplier late, BooleanSupplier stopped) throws InterruptedException {
+            if (!run.isEmpty()) for (String[] h : runs) if (h[0].equals(run) && !h[1].equals(app)) return GUEST;
+            if (line.size() >= WAITING && busy >= AT_ONCE) return FULL;
+            String[] me = { app };
+            line.add(me);
+            try {
+                while (next() != me) {
+                    if (stopped.getAsBoolean()) return STOPPED;
+                    if (late.getAsBoolean()) return LATE;
+                    wait(LOOK_MS);
+                }
+                busy++; apps.merge(app, 1, Integer::sum);
+                runs.add(new String[] { run, app });
+                return IN;
+            } finally { line.remove(me); notifyAll(); }
+        }
+        /** whose turn it is, or null when every door is taken */
+        private String[] next() {
+            if (busy >= AT_ONCE) return null;
+            for (String[] w : line) if (apps.getOrDefault(w[0], 0) < SHARE || line.stream().allMatch(o -> o[0].equals(w[0]))) return w;
+            return null;
+        }
+        synchronized void leave(String app, String run) {
+            for (int i = 0; i < runs.size(); i++) if (runs.get(i)[0].equals(run) && runs.get(i)[1].equals(app)) { runs.remove(i); break; }
+            busy--;
+            if (apps.merge(app, -1, Integer::sum) <= 0) apps.remove(app);
+            notifyAll();
+        }
     }
 
     private String handOver(String app, String holder, String ask, String run, Map<String, Object> input, long end, BooleanSupplier stopped) throws InterruptedException {

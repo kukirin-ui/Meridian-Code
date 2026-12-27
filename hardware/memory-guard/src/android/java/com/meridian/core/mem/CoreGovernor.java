@@ -54,7 +54,7 @@ public final class CoreGovernor {
             p.mobileData = nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
         } catch (Throwable e) { android.util.Log.w("core.governor", "the network was not read", e); }
         p.bigCores = com.meridian.core.work.PhoneCores.big();
-        p.memState = MemoryGovernor.state();
+        p.memState = MemoryGovernor.phoneState();   // the phone's, not Core's own size: that is for Core to slim down
         trend(c, p);
         p.heatShift = HEAT.active();
         G.phone(p);

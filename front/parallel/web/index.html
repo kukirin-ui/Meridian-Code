@@ -784,8 +784,6 @@ html:root body .pmgen input.gnr:focus-visible { outline: none; } html:root body 
 .pmgen .gncode[open] > summary::after { transform: rotate(225deg); }
 .pmgen .gncode .gnpane { padding-top: 8px; }
 .pmgen #gcprompt { width: 100%; box-sizing: border-box; min-height: 76px; padding: 10px 12px; font: 14px/1.45 system-ui, sans-serif; resize: vertical; }
-.pmgen #owncode, .pmgen #ownexp { width: 100%; box-sizing: border-box; min-height: 120px; padding: 10px 12px; font: 12.5px/1.45 ui-monospace, "JetBrains Mono", monospace; resize: vertical; white-space: pre; overflow-wrap: normal; }
-.pmgen #ownexp { min-height: 64px; }
 .pmgen .gnseg { display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 100%; box-sizing: border-box; padding: 7px; border: 1px solid var(--q-frame, var(--line)); border-radius: 20px; align-self: flex-start; }
 .pmgen .gnseg button { all: unset; cursor: pointer; border-radius: 12px; padding: 7px 14px; font: 600 12px/1.2 system-ui, sans-serif; color: var(--muted, #9aa3b5); }
 .pmgen .gnseg button.on { background: var(--accent); color: #05060c; }
@@ -1025,6 +1023,12 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 <script src="meridian-gen.js"></script>
 <script src="meridian-schema-runtime.js"></script>
 <script src="meridian-repair.js"></script>
+<script src="meridian-experts.js"></script>
+<script src="meridian-firstaid.js"></script>
+<script src="meridian-prober.js"></script>
+<script src="meridian-duel.js"></script>
+<script src="meridian-fixer-program.js"></script>
+<script src="meridian-school.js"></script>
 <script src="meridian-trace.js"></script>
 <script src="meridian-autofeed.js"></script>
 <script src="meridian-code-engine.js"></script>
@@ -9567,8 +9571,6 @@ familyRunCheck();
      the current case (seconds since it began) with the error, the fix's changed lines and the Sandbox's answer */
   function lg(kind, text) { var t0 = R.cur ? R.cur.at : Date.now(); String(text || "").split("\n").filter(function (l) { return l.trim(); }).slice(0, 8).forEach(function (l, i) { R.log.push({ k: kind, t: i ? null : (Date.now() - t0) / 1000, x: l.slice(0, 200) }); }); if (R.log.length > 60) R.log = R.log.slice(-60); }
   var CS = { busy: false, est: null, prog: "", res: null, stages: null, live: null };
-  /* 2.6.30: your own code in the Sandbox (MeridianAutoFeed.runOwn); kept in memory only, not saved */
-  var OC = { lang: "python", code: "", exp: "", busy: false, prog: "", res: null, err: "" };
 
   /* ---------- tools installed in Termux (MeridianSandbox.installed) ---------- */
   function loadInstalled(force) {
@@ -9576,7 +9578,7 @@ familyRunCheck();
     if (!S || !S.installed) return;
     if (!force && R.inst && Date.now() - R.instAt < 60000) return;
     R.instAt = Date.now();
-    Promise.resolve(S.installed()).then(function (m) { R.inst = m || {}; ctlPaint(); codePaintLangs(); if (onDiag() && !OC.busy) swap("ownlangs", ownLangs().replace(/^<div[^>]*>|<\/div>$/g, "")); }, function () { R.inst = R.inst || {}; ctlPaint(); });
+    Promise.resolve(S.installed()).then(function (m) { R.inst = m || {}; ctlPaint(); codePaintLangs(); }, function () { R.inst = R.inst || {}; ctlPaint(); });
   }
   function has(l) { return !!(R.inst && R.inst[l === "web" ? "javascript" : l]); }   /* a web app's logic and checks run in Node */
   function chosen() { var L = G.langs.filter(has); return P.on() ? L : L.slice(0, 1); }
@@ -9858,88 +9860,6 @@ familyRunCheck();
   }
 
   /* ---------- html: your own code in the Sandbox (2.6.30) ---------- */
-  function ownLangs() {
-    var A = mod("MeridianAutoFeed"), L = A && A.ownLangs ? A.ownLangs() : [];
-    return '<div class="mf-tabs" role="group" id="ownlangs">' + L.map(function (l) {
-      return langChip(l, OC.lang === l, "data-ownlang", OC.busy);
-    }).join("") + '</div>';
-  }
-  function ownHtml() {
-    var A = mod("MeridianAutoFeed");
-    if (!A || typeof A.runOwn !== "function") return '<p class="pmfine">' + E("Your code in the Sandbox needs meridian-autofeed.js 2.6.30, which is not in this build.") + '</p>';
-    var cap = P.limits().maxLines;
-    return '<div class="gnpane"><p class="pmfine">' + E("Paste your own program and the output it should print. The Sandbox runs it as it is; when the output is not that, the fix templates try first, then the models, the same way as with a practice case. A fix counts only when a real run prints exactly the expected output and exits with 0. Without an expected output the code runs once and you see what it did; nothing is fixed or proven then.") + '</p>'
-      + '<span class="gnsec">' + E("Language") + '</span>' + ownLangs()
-      + '<span class="gnsec">' + E("Code · up to " + cap + " lines · one file") + '</span>'
-      + '<textarea id="owncode" autocomplete="off" autocapitalize="off" spellcheck="false" wrap="off"' + (OC.busy ? " disabled" : "") + '>' + E(OC.code) + '</textarea>'
-      + '<span class="gnsec">' + E("Expected output · exactly what it should print") + '</span>'
-      + '<textarea id="ownexp" autocomplete="off" autocapitalize="off" spellcheck="false" wrap="off"' + (OC.busy ? " disabled" : "") + '>' + E(OC.exp) + '</textarea>'
-      + '<div class="gnfoot"><button class="btn" type="button" data-owngo="1"' + (OC.busy ? " disabled" : "") + '>' + E(OC.busy ? "Working…" : OC.exp.trim() ? "Run and fix" : "Run once") + '</button>'
-      + (OC.busy ? '<button class="ghost" type="button" data-ownstop="1">' + E("Stop") + '</button>' : "") + '</div>'
-      + '<div id="ownout">' + ownOutHtml() + '</div></div>';
-  }
-  function ownRunText(f) {
-    if (!f) return "";
-    return (f.phase === "build" ? "build failed" : f.timedOut ? "timed out" : "exit " + f.exit) + (f.ms ? " · " + (f.ms / 1000).toFixed(1) + " s" : "");
-  }
-  function ownOutHtml() {
-    var h = "";
-    if (OC.prog) h += '<p class="dgwait" role="status">' + E(OC.prog) + '</p>';
-    if (OC.err) h += '<p class="dgst er">' + E(OC.err) + '</p>';
-    var r = OC.res; if (!r) return h;
-    var f = r.first, v = r.verdict || {}, fx = r.fix;
-    var st = r.stopped ? ["un", "Stopped. Nothing was proven."] : r.ranOnly ? ["un", "Ran once. There is no expected output, so nothing was fixed or proven."]
-      : r.already ? ["ok", "It already prints the expected output and exits with 0. Nothing to fix."]
-      : r.pass ? ["ok", "Fixed, proven in the Sandbox: the fixed code printed exactly the expected output and exited with 0."]
-      : ["er", "Not fixed. No fix printed the expected output in the Sandbox."];
-    h += '<div class="dgsec"><h3>' + E("Result") + '</h3><p class="dgst ' + st[0] + '">' + E(st[1]) + '</p>';
-    if (f) h += kv("Your code as it is", ownRunText(f));
-    if (fx) h += kv(r.pass ? "Fixed by" : "Last tried by", fx.by === "template" ? "fix template " + fx.pattern : (fx.model || "model") + (fx.by && fx.by !== "model" ? " (" + fx.by + ")" : ""));
-    if (fx && fx.steps) h += kv("Steps", fx.steps);
-    if (!r.pass && v.diff) h += '<p class="pmfine">' + E(v.diff) + '</p>';
-    h += '</div>';
-    if (f && (f.out || f.err)) h += '<div class="dgsec"><h3>' + E("What your code printed") + '</h3>' + (f.out ? '<pre class="pmfscript">' + E(f.out) + '</pre>' : "")
-      + (f.err ? '<details' + (f.exit !== 0 ? " open" : "") + '><summary>' + E("stderr") + '</summary><pre class="pmferr">' + E(f.err) + '</pre></details>' : "") + '</div>';
-    if (r.pass && !r.already && fx && (fx.files || []).length) h += '<div class="dgsec"><h3>' + E("Fixed code · proven") + '</h3>' + fx.files.map(function (x) {
-        return '<details open><summary>' + E(x.path) + '</summary><pre class="pmfscript">' + E(x.text) + '</pre></details>'; }).join("")
-      + (v.out != null ? '<details><summary>' + E("What the fixed code printed") + '</summary><pre class="pmfscript">' + E(v.out) + '</pre></details>' : "")
-      + '<div class="gnfoot"><button class="ghost" type="button" data-owncopy="1">' + E("Copy fixed code") + '</button></div></div>';
-    else if (!r.pass && fx && fx.note) h += '<div class="dgsec"><h3>' + E("Last attempt (not working)") + '</h3><p class="pmfine">' + E(fx.note) + '</p></div>';
-    return h;
-  }
-  function ownPaint() {
-    if (!onDiag()) return; var d = doc.getElementById("gnown"); if (!d) return;
-    var a = doc.activeElement, keepId = a && (a.id === "owncode" || a.id === "ownexp") ? a.id : "";
-    d.open = true; var t = doc.createElement("div"); t.innerHTML = ownHtml();
-    var old = d.querySelector(".gnpane, p.pmfine"); if (old) old.replaceWith(t.firstChild); else d.appendChild(t.firstChild);
-    if (keepId) { var k = doc.getElementById(keepId); if (k) k.focus(); }
-  }
-  function ownOut() { if (onDiag()) swap("ownout", ownOutHtml()); }
-  function ownGo() {
-    var A = mod("MeridianAutoFeed"); if (!A || !A.runOwn || OC.busy) return;
-    if (!OC.code.trim()) { say("Paste the code first."); var c = doc.getElementById("owncode"); if (c) c.focus(); return; }
-    if (!has(OC.lang)) { say(NAME[OC.lang] + " is not installed in Termux."); return; }
-    OC.busy = true; OC.res = null; OC.err = ""; OC.prog = "The Sandbox runs your code…"; ownPaint();
-    /* the ladder's own steps on the work steps, so the diagram draws this run like every other fix; the model's candidates
-       (the Fixer's own run) are a part of it */
-    var S = W.MeridianSteps, st = S ? S.begin("Fixer", "Your code (" + NAME[OC.lang] + ")") : null;
-    if (st) st.holds("Fixer").onStop(function () { var b = doc.querySelector("[data-ownstop]"); if (b) b.click(); });
-    var into = st && A.stepsInto ? A.stepsInto(st) : null;
-    function ownStep(s) { if (into && s) into(s.event, s); }
-    Promise.resolve().then(function () {
-      return A.runOwn({ lang: OC.lang, code: OC.code, expect: OC.exp, maxLines: P.limits().maxLines }, function (s) {
-        try { ownStep(s); } catch (e) { /* the run itself goes on */ }
-        if (s && s.event === "fix") OC.prog = "Fix written; the Sandbox runs the whole program…";
-        else if (s && s.note) OC.prog = s.note + "…";
-        else if (s && s.event === "try" && s.n) OC.prog = "Trying fix templates · " + s.n + " of " + (s.of || "?") + " Sandbox runs…";
-        ownOut();
-      });
-    }).then(function (res) {
-      if (st) st.end(!!(res && (res.pass || res.ranOnly)), !res ? "No answer" : res.stopped ? "Stopped" : res.ranOnly ? "It ran. No expected output was given, so nothing was judged." : res.already ? "It was right already: the Sandbox passed it as it is" : res.pass ? "Fixed: the Sandbox passed it" : "Not fixed: " + String(res.verdict && res.verdict.diff || "the output is not the expected one").split("\n")[0]);
-      OC.busy = false; OC.prog = ""; OC.res = res; ownPaint(); },
-      function (e) { if (st) st.end(false, String(e && e.message || e)); OC.busy = false; OC.prog = ""; OC.res = null; OC.err = String(e && e.message || e); ownPaint(); });
-  }
-
   /* 3.0.17: what to generate. The four makers were stacked on one page; now you pick one and only it shows */
   /* 3.0.18 Code on request is no longer one of the kinds: it has its own card, always shown first (codeCard) */
   try { if (localStorage.getItem("pm-gen-kind") === "code") localStorage.setItem("pm-gen-kind", "feed"); } catch (e) { }
@@ -9966,7 +9886,6 @@ familyRunCheck();
       + '<button type="button" class="gnsw" role="switch" data-genfeed="1" aria-checked="' + on + '"' + (A ? "" : ' aria-disabled="true"') + '><i></i><span>' + E("Auto feed") + '</span></button></div>'
       + '<p class="pmfine">' + E(A ? "Writes programs with known faults, lets the Fixer repair them and keeps every fix the Sandbox proves as a card. Nothing to approve: each case runs in its own Sandbox folder." : "The Auto feed module (meridian-autofeed.js) is not in this build.") + '</p>'
       + '<div class="gnbody"><div class="gnpane" id="genctl">' + ctlHtml() + '</div><div class="gnpane" id="genlive">' + liveHtml() + '</div></div>'
-      + '<details class="gncode" id="gnown"' + (OC.busy || OC.res || OC.err ? " open" : "") + '><summary>' + E("Your code in the Sandbox") + '</summary>' + ownHtml() + '</details>'
       + (W.MeridianTrace ? '<details class="gncode" id="gntraced"><summary>' + E("Training traces") + '</summary><div id="gntracebox">' + W.MeridianTrace.html() + '</div></details>' : "") + '</section>';
   }
   /* The Generator's options (what to generate, levels, languages, sliders, Auto feed) sit on the Fixer page, under the Fixer's
@@ -10198,15 +10117,7 @@ familyRunCheck();
     else if (b.hasAttribute("data-gccancel")) { CS.est = null; codeOut(); }
     else if (b.hasAttribute("data-gcusespec")) { C.spec = String((CS.res && CS.res.report && CS.res.report.spec) || ""); save(); codePaint(); var sp = doc.getElementById("gcspec"); if (sp) { sp.closest("details").open = true; sp.focus(); } }
     else if (b.hasAttribute("data-gcstop")) { var CG = mod("MeridianCodegen"); if (CG) CG.cancel(); CS.prog = "Stopping…"; codeOut(); }
-    else if (b.hasAttribute("data-ownlang")) { OC.lang = b.getAttribute("data-ownlang"); swap("ownlangs", ownLangs().replace(/^<div[^>]*>|<\/div>$/g, "")); }
-    else if (b.hasAttribute("data-owngo")) ownGo();
     else if (b.hasAttribute("data-trace")) { var MT = W.MeridianTrace; if (MT) { var tbox = function () { var el = doc.getElementById("gntracebox"); if (el) el.innerHTML = MT.html(); }; if (b.getAttribute("data-trace") === "toggle") { MT.set(!MT.on()); tbox(); } else { MT.flush().then(tbox); tbox(); } } }
-    else if (b.hasAttribute("data-ownstop")) { var AO = mod("MeridianAutoFeed"); if (AO && AO.stopOwn) AO.stopOwn(); OC.prog = "Stopping after the step that runs now…"; ownOut(); }
-    else if (b.hasAttribute("data-owncopy")) {
-      var ofs = OC.res && OC.res.fix && OC.res.fix.files || [], otx = ofs.map(function (f) { return f.text; }).join("\n");
-      try { MeridianPhone.copy(otx); } catch (e) { try { navigator.clipboard.writeText(otx); } catch (x) { } }
-      say("Fixed code copied.");
-    }
     else if (b.hasAttribute("data-gcsave")) {
       var Saver = mod("MeridianCodegenSave"), generated = CS.res && CS.res.files || [];
       if (!CS.res || !CS.res.ok) { say("Only Sandbox-proven output can be saved as a working project."); return; }
@@ -10234,11 +10145,6 @@ familyRunCheck();
     if (t.id === "gcprompt") { C.prompt = t.value; save(); return; }
     if (t.id === "gcspec") { C.spec = t.value; save(); return; }
     if (t.id === "gclines") { C.lines = t.value; save(); return; }
-    if (t.id === "owncode" || t.id === "ownexp") {
-      if (t.id === "owncode") OC.code = t.value; else OC.exp = t.value;
-      var og = doc.querySelector("[data-owngo]"); if (og && !OC.busy) og.textContent = OC.exp.trim() ? "Run and fix" : "Run once";
-      return;
-    }
     var k = t.getAttribute && t.getAttribute("data-gens"); if (!k) return;
     var v = Number(t.value), max = Number(t.max) || 1;
     if (k === "gnsize" || k === "gcsize") { var cap = SIZES.filter(function (s) { return s <= P.limits().maxLines; }).length - 1; if (v > cap) { v = cap; t.value = String(v); } }
@@ -10419,7 +10325,8 @@ familyRunCheck();
 })();
 </script>
 <script id="parallel-fixer-tabs-js">
-/* meridian-fixer-tabs.js: the Fixer page's three tabs (Parallel). Fix is the Fixer itself (diagnosePage: the error, the
+/* meridian-fixer-tabs.js: the Fixer page's tabs (Parallel). Program takes a whole program and repairs it (fixer/autofeed,
+   meridian-fixer-program.js); Error is the Fixer itself (diagnosePage: the error, the
    report, then Practice and generate); Reproduce and Recipes are fixer/repro's pages (ParallelLab), moved here from Labs
    and from Tools because they are repair tools: a failure kept as a package that runs again, and what worked turned into
    a recipe. MeridianPage.need("parallel.fixerTab")(tab) shows one of them from anywhere (the Forge's "Kept in Repro
@@ -10428,22 +10335,25 @@ familyRunCheck();
   "use strict";
   var D = W.document, KEY = "pm-fix-tab";
   var TABS = [
-    ["fix", "Fix", "Paste an error, a command or a file: the Fixer finds the cause and proves each repair in the Sandbox before it is offered."],
+    ["program", "Program", ""],
+    ["fix", "Error", "Paste an error, a command or a file: the Fixer finds the cause and proves each repair in the Sandbox before it is offered."],
     ["repro", "Reproduce", "Keep a failure as a package that runs again: its files, its exact commands, what came out. Then make it smaller and prove the fix."],
     ["recipes", "Recipes", "Turn what worked once into a recipe safe to run again: every step sorted, with its undo, checked before it runs."]
   ];
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function cur() { try { var t = W.localStorage.getItem(KEY); return TABS.some(function (x) { return x[0] === t; }) ? t : "fix"; } catch (e) { return "fix"; } }
+  function cur() { try { var t = W.localStorage.getItem(KEY); return TABS.some(function (x) { return x[0] === t; }) ? t : "program"; } catch (e) { return "program"; } }
   function set(t) { try { W.localStorage.setItem(KEY, t); } catch (e) { } }
   var base = W.diagnosePage;
   W.diagnosePage = function () {
     var c = cur(), t = TABS.filter(function (x) { return x[0] === c; })[0], inner;
-    if (c === "fix") inner = base ? base.apply(this, arguments) : "";
+    var P = c === "program" ? MeridianPage.need("fixer.program") : null;
+    if (P) { inner = P.html(); setTimeout(P.bind, 0); }
+    else if (c === "fix" || c === "program") inner = base ? base.apply(this, arguments) : "";
     else if (!W.ParallelLab) inner = '<article class="pmcard"><b>Not in this build</b><p class="pmfine">The Fixer\'s ' + E(t[1]) + ' page (meridian-lab.js) did not load. Nothing was run.</p></article>';
     else { try { var st = W.ParallelLab.state(); if (st) st.page = c; } catch (e) { } inner = c === "repro" ? W.ParallelLab.reproHtml() : W.ParallelLab.recipesHtml(); setTimeout(function () { try { W.ParallelLab.bind(); } catch (e) { } }, 0); }
     return '<div class="stack fxwrap"><div class="lbx-tabs mf-tabs fxtabs" role="tablist">'
       + TABS.map(function (x) { return '<button type="button" role="tab" data-fxtab="' + x[0] + '" aria-selected="' + (x[0] === c) + '"' + (x[0] === c ? ' class="on"' : "") + '>' + E(x[1]) + '</button>'; }).join("")
-      + '</div>' + (c === "fix" ? "" : '<p class="pmfine fxabout">' + E(t[2]) + '</p>') + inner + '</div>';
+      + '</div>' + (!t[2] || c === "fix" ? "" : '<p class="pmfine fxabout">' + E(t[2]) + '</p>') + inner + '</div>';
   };
   function open(tab) {
     if (TABS.some(function (x) { return x[0] === tab; })) set(tab);

@@ -1039,9 +1039,29 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       return o && o.ok === true && Array.isArray(o.candidates) ? o.candidates : null;
     } catch (e) { return null; }
   }
-  function candidates(caseLike, error) {
-    var viaCore = coreCandidates(caseLike, error);
-    if (viaCore) return viaCore;
+  /* circle: nothing (all of it), "reader" (what the error says, then the patterns) or "prober" (every part of the program
+     turned over, see meridian-prober.js, without a look at first aid). The two circles are the two sides of a duel. */
+  function candidates(caseLike, error, circle) {
+    var first = circle === "prober" ? aid(API.probe, caseLike, error) : aid(API.firstAid, caseLike, error), own = circle === "prober" ? [] : coreCandidates(caseLike, error) || ownCandidates(caseLike, error);
+    return ahead(first, own.concat(circle ? [] : aid(API.probe, caseLike, error)));
+  }
+  /* first aid (meridian-firstaid.js) before the patterns, here and with Core's list alike; the same program is not tried twice */
+  function ahead(first, rest) { var seen = Object.create(null); return first.concat(rest).filter(function (c) { var k = c.files.map(function (f) { return f.text; }).join("\u0000"); if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, MAX_CANDS); }
+  function aid(from, caseLike, error) {
+    if (typeof from !== "function") return [];
+    try {
+      var prog = progOf(caseLike), lang = caseLike.lang, text = String((error && error.text) || ""), failed = lessonKeys(caseLike.lessons, lang), byFile = Object.create(null); if (!FAM[lang] || !prog.length) return [];
+      prog.forEach(function (F) { byFile[F.path] = F; });
+      var d = isDiff(error), dm = /\nexpected: ([^\n]*)[\s\S]*?\ngot: +([^\n]*)/.exec(text), want = null, got = null;
+      if (d) { want = dm ? dm[1] : String(caseLike.expect || "").split("\n")[0]; got = dm ? dm[2] : ""; if (got === "(end of output)") got = ""; }
+      else if (caseLike.expect != null) want = String(caseLike.expect).split("\n").filter(Boolean).pop();   /* the line it did not reach, as far as anyone can say */
+      var ctx = { lang: lang, prog: prog, text: text, diff: d, want: want, got: got, slow: !!(error && (error.exit === 124 || /^timed out|Timed out/i.test(text))), first: locations(text, prog)[0] || null, file: function (p) { return byFile[p] || null; } };
+      if (from === API.probe) ctx.ranked = localize(caseLike, error || {}, prog);
+      return from(ctx).filter(function (c) { var F = byFile[c.file]; return F && !failed[changeKey(F.L.slice(c.line - 1, c.line - 1 + c.del).join("\n"), c.ins.join("\n"))]; })
+        .map(function (c) { return { file: c.file, line: c.line, desc: c.desc, pattern: c.pattern, files: applyEdit(prog, c) }; });
+    } catch (e) { try { console.warn("this circle gave nothing: " + (e && e.stack || e)); } catch (x) { } return []; }
+  }
+  function ownCandidates(caseLike, error) {
     var prog = progOf(caseLike), lang = caseLike.lang, text = String((error && error.text) || ""), failed = lessonKeys(caseLike.lessons, lang);
     if (!FAM[lang] || !prog.length) return [];
     var ranked = localize(caseLike, error, prog), byFile = Object.create(null);
@@ -1085,7 +1105,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     var lines = (c.files || []).reduce(function (n, f) { return n + String(f.broken || f.text || "").split("\n").length; }, 0), lang = c.lang;
     if (lang === "cpp" || lang === "rust" || lang === "go") return lines >= 5000 ? 8 : lines >= 2500 ? 14 : lines >= 1000 ? 24 : BUDGET;
     if (lang === "c" || lang === "typescript") return lines >= 5000 ? 20 : lines >= 2500 ? 30 : BUDGET;
-    return BUDGET;
+    return lines <= 60 && /^(python|javascript|bash|ruby|lua|perl|php)$/.test(lang) ? 2 * BUDGET : BUDGET;   /* a small script runs in a blink */
   }
   /* the error a verify result shows, in the generator's shape, with the full stdout for the next localization */
   function errorFrom(v, expect) {
@@ -1162,16 +1182,18 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     if (!W.MeridianEngines.has("run", "code")) return Promise.resolve({ ok: false, files: null, tries: 0, pattern: "", error: "The Sandbox is not in this app." });
     var budget = Math.max(1, Number(opts.budget) || budgetFor(caseObj)), onTry = typeof opts.onTry === "function" ? opts.onTry : function () { };
     var stopped = typeof opts.stop === "function" ? opts.stop : function () { return false; };
+    var deep = Number(opts.depth) || DEPTH, own = caseObj.run && caseObj.run.timeoutS;
     if (opts.cards && opts.cards.length) seedFromCards(opts.cards);
     var expect = String(caseObj.expect == null ? "" : caseObj.expect);
     var start = (caseObj.files || []).map(function (f) { return { path: f.path, text: String(f.broken == null ? "" : f.broken) }; });
     var tries = 0, seen = Object.create(null), win = null, fatal = null, frontier = [], best = null;   /* best: the furthest real progress of a failed run */
     seen[start.map(function (f) { return f.text; }).join("\u0000")] = 1;
+    (opts.not || []).forEach(function (files) { seen[files.map(function (f) { return f.text; }).join("\u0000")] = 1; });   /* what the other side of a duel already has */
     var locked = Array.isArray(opts.locked) ? opts.locked.map(String) : [], startText = Object.create(null);
     start.forEach(function (f) { startText[f.path] = f.text; });
 
     function explore(st, depth, cap) {
-      var list = candidates({ lang: caseObj.lang, files: st.files, expect: expect, cards: opts.cards, lessons: opts.lessons }, st.error).filter(function (c) {
+      var list = candidates({ lang: caseObj.lang, files: st.files, expect: expect, cards: opts.cards, lessons: opts.lessons }, st.error, opts.circle).filter(function (c) {
         var k = c.files.map(function (f) { return f.text; }).join("\u0000"); if (seen[k]) return false; seen[k] = 1;
         /* 3.0.20 opts.locked: a candidate that changes a locked file (a locked test) is never run */
         if (locked.length && c.files.some(function (f) { return locked.indexOf(f.path) >= 0 && f.text !== startText[f.path]; })) return false;
@@ -1182,10 +1204,12 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       function pump() {
         /* a level keeps going after it finds progress (the real fix may be further down its list), but once it has some
            it leaves 40% of the budget to the next level */
-        var last = found.length && depth < DEPTH ? Math.floor(budget * 0.6) : budget, k = Math.min(TOGETHER, list.length - idx, last - tries, cap - used);
+        var last = found.length && depth < deep ? Math.floor(budget * 0.6) : budget, k = Math.min(TOGETHER, list.length - idx, last - tries, cap - used);
         if (win || fatal || stopped() || k < 1) return Promise.resolve(found);
         var part = list.slice(idx, idx + k), first = tries; idx += k; tries += k; used += k;
-        return checkMany(caseObj, part.map(function (c) { return c.files; })).then(function (vs) { if (vs.some(function (v) { return v.pass; })) tries = first + 1 + vs.reduce(function (n, v) { return Math.max(n, v.n); }, 0); vs.forEach(function (v) { if (!fatal) hear(part[v.n], v, first + v.n + 1); }); },
+        /* opts.limit: seconds a version may take, once it is known what the right program needs */
+        var lim = typeof opts.limit === "function" ? opts.limit() : 0, cs = lim && (!own || lim < own) ? Object.assign({}, caseObj, { run: Object.assign({}, caseObj.run, { timeoutS: lim }) }) : caseObj;
+        return checkMany(cs, part.map(function (c) { return c.files; })).then(function (vs) { if (vs.some(function (v) { return v.pass; })) tries = first + 1 + vs.reduce(function (n, v) { return Math.max(n, v.n); }, 0); vs.forEach(function (v) { if (!fatal) hear(part[v.n], v, first + v.n + 1); }); },
           function (e) { fatal = String(e && e.message || e); }).then(pump);
       }
       function hear(c, v, n) {
@@ -1198,11 +1222,11 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
         if (!prog) return;
         var at = { files: c.files, error: err, s: sc, loc: loc, chain: st.chain.concat([c.pattern]), descs: (st.descs || []).concat([c.desc]) };
         if (better(sc, best && best.s) > 0) best = at;
-        if (depth < DEPTH) found.push(at);
+        if (depth < deep) found.push(at);
       }
     }
     function level(depth) {
-      if (win || fatal || stopped() || tries >= budget || !frontier.length || depth > DEPTH) return Promise.resolve();
+      if (win || fatal || stopped() || tries >= budget || !frontier.length || depth > deep) return Promise.resolve();
       var next = [], i = 0;
       function one() {
         if (i >= frontier.length || win || fatal) return Promise.resolve();
@@ -1279,7 +1303,8 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     return results.every(function (r) { return r && r.pass; });
   }
   var API = { candidates: candidates, repair: repair, check: check, checkMany: checkMany, localize: localize, budgetFor: budgetFor, learned: learned, skillsFor: skillsFor, errClass: errClass,
-              change: change, changeKey: changeKey, lessonKeys: lessonKeys, counted: counted, _errorFrom: errorFrom };
+              change: change, changeKey: changeKey, lessonKeys: lessonKeys, counted: counted, _errorFrom: errorFrom,
+              _kit: { dist: dist, keyword: keyword, localize: localize, mask: mask, scopeOf: scopeOf, esc: esc, cand: cand, nearest: nearest, isSyntax: isSyntax } };
   if (W.MeridianStruct) {
     API.similarity = W.MeridianStruct.similarity;
     API.mineTemplates = W.MeridianStruct.mineTemplates;

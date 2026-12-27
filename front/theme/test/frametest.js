@@ -72,7 +72,7 @@ const css = fs.readFileSync(K.web("meridian-frame.css"), "utf8");
 const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").match(/[^{}]+\{[^{}]*\}/g) || [];
 const el2 = rules.filter((r) => /:root body/.test(r.split("{")[0]) && !/mf-still/.test(r.split("{")[0]));
 ok(el2.length > 20 && el2.every((r) => /\[data-mframe[^\]]*\]\[data-mframe\]\[data-mframe\]:root body/.test(r.split("{")[0])), "every frame rule carries three attributes: more than the glass layer's html.mfx-q:root body");
-ok(el2.every((r) => r.split("{")[1].split(";").filter((d) => d.trim() && d.trim() !== "}").every((d) => /!important/.test(d))), "and every declaration is !important, as the glass layer's are");
+ok(el2.every((r) => r.split("{")[1].split(";").filter((d) => d.trim() && d.trim() !== "}").every((d) => /!important/.test(d) || (/^\s*opacity: 0$/.test(d) && /animation: ml-/.test(r)))), "and every declaration is !important, as the glass layer's are, but a moving light's own opacity: there it would beat the animation");
 ok(!/\.mth/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")) && ["--th-accent", "--th-accent2", "--th-bg", "--th-muted", "--th-r"].every((v) => css.indexOf("var(" + v) >= 0), "the suite theme reaches the frame through its variables (accent, second accent, background, muted text, radius) and its own rules stay untouched");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

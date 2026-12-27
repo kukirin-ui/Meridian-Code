@@ -137,9 +137,14 @@ public final class MemoryGovernor {
         return o;
     }
 
+    /** What the phone's memory itself says: what a model may take is decided by this. Core being big, or Android asking Core to
+     *  trim while it is in the background, is Core's own matter: with 65 % free it must not hold a model back. */
+    public static synchronized State phoneState() { return valid ? systemState : MemRules.effective(false, State.NORMAL, State.NORMAL, trimState); }
+
     /** RAM Plus uses the active swap pool as virtual capacity; physical and combined shares remain separately visible. */
     public static String describe() {
-        String s = effective.name() + (valid ? ", RAM " + String.format(Locale.US, "%.1f", physicalAvailPct) + "% free" + (virtualEnabled ? " · with virtual RAM " + String.format(Locale.US, "%.1f", availPct) + "%" : "") + ", Core " + pssMb + " MB" : ", readings not valid");
+        State phone = phoneState();
+        String s = phone.name() + (effective != phone ? " (Core itself: " + effective.name() + ")" : "") + (valid ? ", RAM " + String.format(Locale.US, "%.1f", physicalAvailPct) + "% free" + (virtualEnabled ? " · with virtual RAM " + String.format(Locale.US, "%.1f", availPct) + "%" : "") + ", Core " + pssMb + " MB" : ", readings not valid");
         if (valid && swapTotalMb > 0 && swapFreeMb >= 0 && swapFreeMb <= swapTotalMb) s += ", swap " + (swapTotalMb - swapFreeMb) + " of " + swapTotalMb + " MB used";
         return s;
     }

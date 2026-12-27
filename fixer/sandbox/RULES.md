@@ -17,5 +17,7 @@ What this station must always and never do, and what checks each rule.
 
 1. The Sandbox refuses to run without the audit service and records the start before it runs  
    Checked by: node tools/check/test_stations.js fixer/sandbox (sandboxauditcontracttest.js)
-2. Sessions wait until their memory fits the budget (85 % of free real RAM, RAM Plus only when switched on)  
+2. Eight places in four pairs by language; no language waits behind another's queue, and no more programs work at once than there are fast cores  
+   Checked by: sandboxpairstest.js
+3. Sessions wait until their memory fits the budget (85 % of free real RAM, RAM Plus only when switched on)  
    Checked by: tools/check/test_pages.js (Sandbox memory)

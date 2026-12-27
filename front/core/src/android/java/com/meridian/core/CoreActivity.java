@@ -78,7 +78,7 @@ public class CoreActivity extends Activity {
     /* UI bridge jobs must never queue behind upkeep: keepSearch may wait up to four minutes for Termux. */
     private final ExecutorService work = lane("meridian-core-page");
     /* an engine's ask can wait for another app for as long as its work takes: threads of its own, at most as many as the desk lets wait */
-    private final ExecutorService asks = new ThreadPoolExecutor(0, meridian.bus.ports.AskDesk.AT_ONCE, 30L, TimeUnit.SECONDS, new java.util.concurrent.SynchronousQueue<Runnable>(),
+    private final ExecutorService asks = new ThreadPoolExecutor(0, meridian.bus.ports.AskDesk.AT_ONCE + meridian.bus.ports.AskDesk.WAITING, 30L, TimeUnit.SECONDS, new java.util.concurrent.SynchronousQueue<Runnable>(),
         r -> { Thread t = new Thread(r, "meridian-core-asks"); t.setDaemon(true); return t; }, new ThreadPoolExecutor.AbortPolicy());
     private static final java.util.Set<String> ASKS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final ExecutorService maintenance = lane("meridian-core-maintenance");

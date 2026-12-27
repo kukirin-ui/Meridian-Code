@@ -17,3 +17,9 @@ What this station must always and never do, and what checks each rule.
 
 1. Gives the same localization, error class, budget, candidates (whole programs), tries and learned priors as the old meridian-repair.js on 108 real programs.  
    Checked by: gradle :fixer:template-repair:test (RepairSameAsOldTest)
+2. A repair counts only when the program ran and printed what it should; a duel's winner also has to give every known answer on a new input. What nothing decides is handed to the owner, never guessed.  
+   Checked by: node tools/check/test_stations.js fixer/template-repair (dueltest.js)
+3. An expert or a circle that falls over does not stop the others.  
+   Checked by: dueltest.js
+4. The school stays above 90 %, with no repair that is right only for its own run.  
+   Checked by: dueltest.js (a sample), node tools/bench/fixer/run.js (all of it)

@@ -1,8 +1,15 @@
 /* Meridian Sandbox: runs generated programs in Termux for the generator, Diagnose and Code on request.
    No native bridge of its own: every step is a quiet job through Parallel's existing job runner in index.html
    (jobOpen / jobPoll / jobCancel). With Meridian Core that runner gives one Core job per command (MeridianWork termux), so
-   up to LIMIT (4) sessions run side by side; without Core it is Parallel's one Termux slot, so only one session runs at a
-   time. The rest wait in order.
+   up to LIMIT (8) sessions run side by side; without Core it is Parallel's one Termux slot, so only one session runs at a
+   time.
+
+   The eight are four pairs, each with its own trade (PAIRS): scripts, the JVM, Rust and Go, C and C++. Two places belong to
+   a pair; an empty one is lent to another language until its own work comes. So one Java build does not wait behind ten
+   Python runs, and the other way round. How much really runs is ROOM, the phone's four fast cores: a program that is built
+   first counts 1, a script half, a session that runs several versions together counts each of them.
+   The JVM pair starts javac and kotlinc from a picture of themselves already loaded (class data sharing, made on the first
+   build and kept in ~/.meridian/sandbox): measured on 27 December 2026, javac 1.8 s -> 0.55 s, kotlinc 9.4 s -> 4.3 s.
 
    Memory (memory()): the budget is 85% of the phone's free real RAM now (Core's reading, MeridianTelemetry). Free RAM
    already leaves out what is in use, so a model loaded on 8080 counts against it and a model not loaded does not. With
@@ -53,7 +60,9 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
   "use strict";
 
   var SR = W.MeridianSandboxRun, VERSION = SR.VERSION;
-  var LIMIT = 4;                 /* sessions at once (2.6.13: 4, so templates, the debugger and model wakes do not queue); without Core the runner itself allows only 1 */
+  var LIMIT = 8;                 /* sessions at once, two for each pair; without Core the runner itself allows only 1 */
+  var ROOM = 4;                  /* programs that really work at once: the fast cores */
+  var PAIRS = { scripts: "python javascript typescript bash lua ruby perl php", jvm: "java kotlin", native: "rust go", c: "c cpp" }, PLACES = 2;
   var CHUNK = 60000;             /* characters of base64 per upload job, well under the runner's 100 000 */
   var OUT_CAP = 22000;           /* stdout bytes kept: base64 of it plus stderr must stay under Core's 40 000 */
   var ERR_CAP = 2400;            /* stderr bytes kept (head and tail) */
@@ -121,7 +130,9 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
   }
 
   /* ---------- sessions: at most LIMIT at once (1 without Core), and only while their memory fits; the rest wait in order ---------- */
-  var running = 0, queue = [], cap = LIMIT, retry = 0;
+  var running = 0, queue = [], cap = LIMIT, retry = 0, load = 0, held = { scripts: 0, jvm: 0, native: 0, c: 0 };
+  function pairOf(lang) { for (var k in PAIRS) if ((" " + PAIRS[k] + " ").indexOf(" " + lang + " ") >= 0) return k; return "scripts"; }
+  function weight(lang) { return pairOf(lang) === "scripts" && lang !== "typescript" ? 0.5 : 1; }
   function limit() { return Math.min(cap, coreOn() ? LIMIT : 1); }
   /* free memory already leaves out the sessions running, but a reading is up to a few seconds old: their memMB stays
      reserved, so two sessions started together do not count the same free RAM twice */
@@ -130,22 +141,32 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
     var m = memory();
     return m.budgetMB == null || t.memMB <= m.budgetMB - reserved;
   }
+  /* the first in the queue that may start now. A pair that has a place left goes before one that already sits on borrowed ones,
+     and the core it waits for is kept free for it */
+  function nextUp() {
+    var due = queue.some(function (t) { return held[t.pair] < PLACES; });
+    for (var i = 0; i < queue.length; i++) {
+      var t = queue[i]; if (due && held[t.pair] >= PLACES) continue;
+      return (!running || load + t.load <= ROOM) && fits(t) ? i : -1;
+    }
+    return -1;
+  }
   function pump() {
     queue = queue.filter(function (t) { if (!t.gone()) return true; t.reject(new Error(STOPPED)); return false; });
-    while (queue.length && running < limit() && fits(queue[0])) begin(queue.shift());
+    for (var i; queue.length && running < limit() && (i = nextUp()) >= 0;) begin(queue.splice(i, 1)[0]);
     /* waiting for memory: asked again every 3 s (a reading changes without a session ending) */
     if (queue.length && running < limit() && !retry) retry = setTimeout(function () { retry = 0; pump(); }, 3000);
   }
   /* each session gives back exactly what it took: two begun in one turn of the loop above shared one variable, and both gave
      back the second one's memory */
   function begin(t) {
-    running++; reserved += t.memMB;
-    function done() { running--; reserved -= t.memMB; pump(); }
+    running++; reserved += t.memMB; load += t.load; held[t.pair]++;
+    function done() { running--; reserved -= t.memMB; load -= t.load; held[t.pair]--; pump(); }
     Promise.resolve().then(t.fn).then(t.resolve, t.reject).then(done, done);
   }
-  function session(fn, memMB, cancelled) {
+  function session(fn, memMB, cancelled, lang, width) {
     var gone = function () { try { return typeof cancelled === "function" && !!cancelled(); } catch (e) { return false; } };
-    return new Promise(function (resolve, reject) { queue.push({ fn: fn, memMB: memMB || 512, resolve: resolve, reject: reject, gone: gone }); pump(); });
+    return new Promise(function (resolve, reject) { queue.push({ fn: fn, pair: pairOf(lang), load: Math.min(ROOM, weight(lang) * (width || 1)), memMB: memMB || 512, resolve: resolve, reject: reject, gone: gone }); pump(); });
   }
   /* the ceiling one session runs under: the whole budget now (never below what it asked for); without a reading, what it asked */
   function ceiling(memMB) { var m = memory(); return m.budgetMB == null ? memMB : Math.max(memMB, Math.min(m.budgetMB, 65536)); }
@@ -256,6 +277,17 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
   }
   function onWire() { return coreOn() && (!wireOff || Date.now() - wireOff > WIRE_REST); }
 
+  /* the JVM pair's trade: the compiler starts from its own picture. The first build makes it (a new Java makes a new one, by its
+     name); a Java that cannot make one is remembered (.no) and simply builds. Only a plain javac or kotlinc line is touched */
+  function quickStart(lang, build) {
+    var m = pairOf(lang) === "jvm" && /^(javac|kotlinc)(\s[^|&;<>`$()"'\n]*)$/.exec(build); if (!m) return build;
+    var j = m[1] === "javac" ? "-J" : "", on = [j + "-XX:TieredStopAtLevel=1", j + "-XX:+UseSerialGC", j + "-Xlog:disable"].join(" ");
+    var go = function (pic) { return j ? "javac " + pic + on + m[2] : 'JAVA_OPTS="-Xmx1g ' + pic.replace(/"/g, "") + on + '" kotlinc' + m[2]; };
+    return 'd="$HOME/.meridian/sandbox"; mkdir -p "$d"; a="$d/' + m[1] + '-$(ls -Lid "$(command -v ' + m[1] + ')" | tr -dc 0-9 | cut -c1-12).jsa"\n' +
+      'if [ -s "$a" ]; then ' + go(j + '-XX:SharedArchiveFile="$a" ') + '; exit; fi\nif [ ! -e "$a.no" ]; then\n' +
+      go(j + '-XX:ArchiveClassesAtExit="$a.$$" ') + ' 2> "$a.$$.err"; r=$?\nif [ -s "$a.$$" ]; then mv "$a.$$" "$a"; cat "$a.$$.err" >&2; rm -f "$a.$$.err"; exit $r; fi\nrm -f "$a.$$" "$a.$$.err"; : > "$a.no"\nfi\n' + go("");
+  }
+
   /* ---------- public API ---------- */
   function run(o) {
     o = o || {};
@@ -263,7 +295,7 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
     if (LANGS.indexOf(o.lang) < 0) return Promise.resolve(fail("Unknown language: " + o.lang));
     var nf = normFiles(o.files); if (nf.error) return Promise.resolve(fail(nf.error));
     var cmd = String(o.cmd || "").trim(); if (!cmd) return Promise.resolve(fail("No run command."));
-    var build = String(o.build || "").trim(), lines = lineCount(nf.files), dt = timeouts(o.lang, lines);
+    var build = quickStart(o.lang, String(o.build || "").trim()), lines = lineCount(nf.files), dt = timeouts(o.lang, lines);
     var rt = clampInt(o.timeoutS, 1, 600, dt.run), bt = clampInt(o.buildTimeoutS, 5, 1200, dt.build);
     var mem = clampInt(o.memMB, 32, 4096, 512);   /* what the session expects to use: it waits until this much is free */
     var auditId = "sandbox-" + Date.now().toString(36) + "-" + randomKey().slice(0, 8);
@@ -287,7 +319,7 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
             p.ok = p.phase === "run" && p.exit === 0 && !p.timedOut;
             return p;
           }, function (e) { wipe(id); return fail(e && e.message || e, Date.now() - t0); }); }
-      }, mem, o.cancelled).then(function (result) { return result; }, function (e) { return fail(e && e.message || e, Date.now() - t0); })
+      }, mem, o.cancelled, o.lang).then(function (result) { return result; }, function (e) { return fail(e && e.message || e, Date.now() - t0); })
         .then(function (result) {
           return sha256Hex(result.error || result.err || "").catch(function () { return ""; }).then(function (errorHash) {
             return auditEvent({ kind: "sandbox-finish", runId: auditId, language: o.lang, ok: !!result.ok, phase: result.phase || "unknown",
@@ -302,7 +334,6 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
   }
 
   /* many versions of one program: over the open line in one job, else each by run(), two at a time, until one passes */
-  var TOGETHER = 3;
   function runTries(o) {
     o = o || {};
     var tries = Array.isArray(o.tries) ? o.tries : [], byExit = o.expect == null, want = byExit ? null : String(o.expect), nf = normFiles(o.files), stop = o.cancelled;
@@ -317,9 +348,9 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
       function lane() { if (next >= sets.length || broken || win(got) >= 0 || (typeof stop === "function" && stop())) return Promise.resolve(); return one(next++).then(function (r) { if (r.error) broken = r.error; else got.push(r); return lane(); }); }
       return Promise.all([lane(), lane()]).then(function () { got.sort(function (a, b) { return a.n - b.n; }); return { tried: got, winner: win(got), error: broken }; });
     }
-    var cmd = String(o.cmd || "").trim(), build = String(o.build || "").trim(), t0 = Date.now(), dt = timeouts(o.lang, lineCount(nf.files));
+    var cmd = String(o.cmd || "").trim(), build = quickStart(o.lang, String(o.build || "").trim()), t0 = Date.now(), dt = timeouts(o.lang, lineCount(nf.files));
     if (!onWire() || LANGS.indexOf(o.lang) < 0 || !cmd) return each();
-    var rt = clampInt(o.timeoutS, 1, 600, dt.run), bt = clampInt(o.buildTimeoutS, 5, 1200, dt.build), mem = clampInt(o.memMB, 32, 4096, 512), width = Math.min(TOGETHER, sets.length);
+    var rt = clampInt(o.timeoutS, 1, 600, dt.run), bt = clampInt(o.buildTimeoutS, 5, 1200, dt.build), mem = clampInt(o.memMB, 32, 4096, 512), width = Math.min(pairOf(o.lang) === "scripts" ? 4 : 2, sets.length);   /* half the room, so that the other side of a duel has the other half */
     var auditId = "sandbox-" + Date.now().toString(36) + "-" + randomKey().slice(0, 8), end = {};
     return Promise.all([sha256Hex(cmd), build ? sha256Hex(build) : ""]).then(function (h) {
       return auditEvent({ kind: "sandbox-start", runId: auditId, language: o.lang, fileCount: nf.files.length, tries: sets.length, lines: lineCount(nf.files), hasBuild: !!build, commandHash: h[0], buildHash: h[1], timeoutS: rt, buildTimeoutS: bt, memMB: mem });
@@ -329,7 +360,7 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
         var lim = ceiling(mem);
         return prove(newId(), randomKey(), { files: nf.files, tries: sets, build: build, cmd: cmd, buildS: bt, runS: rt, memMB: lim, buildMemMB: Math.max(lim, BUILD_MEM[o.lang] || 768), outCap: OUT_CAP, errCap: 900, want: want, judge: true, atOnce: width },
           (Math.ceil(sets.length / width) * (bt + rt) + 90) * 1000, stop);
-      }, mem * width, stop).then(function (got) {
+      }, mem * width, stop, o.lang, width).then(function (got) {
         end = got || [];
         if (!got) return each();
         var bad = got.filter(function (r) { return r.error; })[0]; if (bad) return none(bad.error);

@@ -40,6 +40,7 @@
     "app.still": ["app", "the app asked for no motion (was the global MFX_STILL)"],
     "app.toast": ["app", "show a short message: toast(text) (was the global toast)"],
     "app.view": ["app", "the app's current screen (was the global view)"],
+    "fixer.program": ["fixer/autofeed", "the Fixer's Program tab: { html(), bind(), busy(), guess(code), put({ code, expect, lang }) }"],
     "autofeed": ["fixer/autofeed", "Auto feed (was the global MeridianAutoFeed)"],
     "coder": ["agent/coder", "the Coder: a session on a project folder (MeridianCoder.session), for the overnight feed"],
     "bench.autotune": ["engine/bench-runner", "Auto-tweak (was the global MeridianAutoTune)"],
