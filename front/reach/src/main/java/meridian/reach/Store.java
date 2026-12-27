@@ -16,6 +16,8 @@ public final class Store {
         }
     }
 
+    public static final int JOURNAL_KEEP = 10000;
+    public static final int JOURNAL_DAYS = 90;
     private final Db db;
     private final Clock clock;
     private final Object lock = new Object();
@@ -59,16 +61,23 @@ public final class Store {
     }
 
     public void journal(String caller, String host, long up, long down, String result) {
+        writeJournal(caller, host, up, down, result, JOURNAL_KEEP, JOURNAL_DAYS * Name.DAY_MS);
+    }
+
+    /** keep and ageMs are the bound. The public journal() uses 10,000 lines or 90 days. */
+    void writeJournal(String caller, String host, long up, long down, String result, int keep, long ageMs) {
         if (host.indexOf('/') >= 0 || host.indexOf('?') >= 0 || host.indexOf(' ') >= 0)
             throw new IllegalArgumentException("The journal keeps the host, not the address.");
         synchronized (lock) {
             db.exec("INSERT INTO journal(at,caller,host,up_bytes,down_bytes,result) VALUES(?,?,?,?,?,?)",
                 Long.valueOf(clock.now()), caller, host, Long.valueOf(up), Long.valueOf(down), result);
+            db.exec("DELETE FROM journal WHERE at < ?", Long.valueOf(clock.now() - ageMs));
+            db.exec("DELETE FROM journal WHERE id NOT IN (SELECT id FROM journal ORDER BY id DESC LIMIT " + keep + ")");
         }
     }
     public List<JournalRow> journal() {
         synchronized (lock) {
-            List<Object[]> rows = db.query("SELECT at,caller,host,up_bytes,down_bytes,result FROM journal ORDER BY id DESC");
+            List<Object[]> rows = db.query("SELECT at,caller,host,up_bytes,down_bytes,result FROM journal ORDER BY id DESC LIMIT 20");
             List<JournalRow> out = new ArrayList<JournalRow>();
             for (int i = 0; i < rows.size(); i++) {
                 Object[] r = rows.get(i);
@@ -76,6 +85,9 @@ public final class Store {
             }
             return out;
         }
+    }
+    int journalCount() {
+        synchronized (lock) { return (int) num(db.query("SELECT COUNT(*) FROM journal").get(0)[0]); }
     }
     public int clearJournal() {
         synchronized (lock) {

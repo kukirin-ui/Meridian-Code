@@ -40,6 +40,12 @@ The answer goes to `cmd.ask.core` as `kind: "ask-answer"`, same id. The body is 
 
 `contentRef` is a `content://` URI with a one-time read grant. Bytes do not ride in the JSON. Body limit here is 48 KB, under Core's ask cap.
 
+## The network switch, and Core's standby
+
+AGENTS.md names the switches `netMaster` and `netHard`. The value Core actually stores on `prm.suite` is `net.master` and `net.hard`. Reach reads those. A valid suite with no `net.master` means on, which is how the family reads it. `net.hard` true always means off. No suite, or one that cannot be read, means no connection, and the screen says it is waiting for Core's switch.
+
+Core from 4.2.4 keeps a stand-in at `content://com.meridian.core.standby` (`StandbyProvider`, same signature permission, plain data and ports only) so an app is answered while Core's own process restarts. Reach asks `content://com.meridian.core.data` first. Only when that provider does not answer (no bundle, or the call throws) does it ask the standby. A refusal from Core is an answer and is not sent there again. See `StandbyProvider.java` and `bus/link` `Data.java` on `integration-audited` once that stand-in is in the tree. This checkout of `integration-audited` (`db2a4b2`) does not contain `StandbyProvider.java` yet.
+
 While M3–M5 are absent, fetch, put, share and query return `state: "failed"` and `why: "Not built yet."` A caller switched off, or a service set to never, returns `state: "refused"` instead.
 
 ## Lists that still name five apps

@@ -7,14 +7,18 @@ import java.util.Map;
 /**
  * The only door to the network. A caller who was not allowed does not get as far as the transport,
  * and neither does a phone the owner set offline. The journal records the host, never the query.
+ * Only https is accepted here. A failed connection is a sentence, and it counts.
  */
 public final class Net {
     public static final int BREAK_AFTER = 3;
     public static final long BREAK_MS = 30000L;
 
     public static final class Response {
-        public final int code; public final byte[] body; public final String retryAfter;
-        public Response(int code, byte[] body, String retryAfter) { this.code = code; this.body = body; this.retryAfter = retryAfter; }
+        public final int code; public final byte[] body; public final String retryAfter, why;
+        public Response(int code, byte[] body, String retryAfter) { this(code, body, retryAfter, null); }
+        public Response(int code, byte[] body, String retryAfter, String why) {
+            this.code = code; this.body = body; this.retryAfter = retryAfter; this.why = why;
+        }
     }
     public interface Transport {
         Response exchange(String method, String url, byte[] body, int deadlineMs);
@@ -31,10 +35,12 @@ public final class Net {
 
     public Net(Store store, Clock clock) { this.store = store; this.clock = clock; }
 
-    public Result call(String caller, String service, String method, String url, byte[] body, Transport transport, boolean master, boolean hard) {
+    public Result call(String caller, String service, String method, String url, byte[] body, Transport transport, boolean master, boolean hard, boolean coreHere) {
+        if (!https(url)) return new Result(false, 0, "Reach only uses https.", "");
         String host = hostOf(url);
         String who = caller == null || caller.length() == 0 ? "reach" : caller;
         if (!store.appNet() || !master || hard) return new Result(false, 0, "Offline by your choice", host);
+        if (!"reach".equals(who) && !coreHere) return new Result(false, 0, "Core is away, so Reach opens nothing for another app.", host);
         if (!"reach".equals(who)) {
             if (!store.callerAllowed(who)) return new Result(false, 0, "You turned " + who + " off.", host);
             String rule = store.grant(who, service);
@@ -48,21 +54,29 @@ public final class Net {
             long ms = retryMs(res.retryAfter);
             if (ms >= 0) { clock.sleep(ms); res = once(method, url, body, transport, who, host); }
         }
-        if (res.code >= 500 && res.code <= 599) {
-            int n = (fails.containsKey(host) ? fails.get(host).intValue() : 0) + 1;
-            fails.put(host, Integer.valueOf(n));
-            if (n >= BREAK_AFTER) openUntil.put(host, Long.valueOf(clock.now() + BREAK_MS));
-        } else if (res.code >= 200 && res.code < 300) {
-            fails.remove(host); openUntil.remove(host);
+        if (failed(res) || (res.code >= 500 && res.code <= 599)) noteFail(host);
+        else if (res.code >= 200 && res.code < 300 && (res.why == null || res.why.length() == 0)) { fails.remove(host); openUntil.remove(host); }
+        if (failed(res)) {
+            String why = res.why == null || res.why.length() == 0 ? "The connection failed." : res.why;
+            return new Result(false, res.code, why, host);
         }
         return new Result(true, res.code, "", host);
+    }
+
+    private static boolean failed(Response res) { return res.code == 0 || (res.why != null && res.why.length() > 0); }
+
+    private void noteFail(String host) {
+        int n = (fails.containsKey(host) ? fails.get(host).intValue() : 0) + 1;
+        fails.put(host, Integer.valueOf(n));
+        if (n >= BREAK_AFTER) openUntil.put(host, Long.valueOf(clock.now() + BREAK_MS));
     }
 
     private Response once(String method, String url, byte[] body, Transport transport, String who, String host) {
         Response res = transport.exchange(method, url, body, 10000);
         int down = res.body == null ? 0 : res.body.length;
         int up = body == null ? 0 : body.length;
-        store.journal(who, host, up, down, String.valueOf(res.code));
+        String result = res.why != null && res.why.length() > 0 ? res.why : String.valueOf(res.code);
+        store.journal(who, host, up, down, result);
         return res;
     }
 
@@ -76,9 +90,11 @@ public final class Net {
         return sec * 1000L;
     }
 
+    public static boolean https(String url) { return url != null && url.regionMatches(true, 0, "https://", 0, 8); }
+
     /** Host only. A user or a password in the address is refused, so it cannot land in the journal. */
     public static String hostOf(String url) {
-        if (url == null) throw new IllegalArgumentException("Reach was given no address.");
+        if (!https(url)) throw new IllegalArgumentException("Reach only uses https.");
         int scheme = url.indexOf("://");
         if (scheme <= 0) throw new IllegalArgumentException("Reach was given an address it cannot use.");
         String rest = url.substring(scheme + 3);

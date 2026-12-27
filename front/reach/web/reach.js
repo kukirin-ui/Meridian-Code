@@ -38,8 +38,10 @@
     var journal = state.journal || [];
     if (journal.length && state.screen !== "self") {
       app.appendChild(el("h2", "", "Journal"));
+      if (state.journalNote) app.appendChild(el("p", "journal", state.journalNote));
       for (var j = 0; j < journal.length; j++) {
-        app.appendChild(el("p", "journal", journal[j].caller + " · " + journal[j].host + " · " + journal[j].up + " up · " + journal[j].down + " down · " + journal[j].result));
+        var line = journal[j];
+        app.appendChild(el("p", "journal", (line.when || "") + " · " + (line.caller || "") + " · " + (line.host || "") + " · " + (line.up == null ? 0 : line.up) + " up · " + (line.down == null ? 0 : line.down) + " down · " + (line.result || "")));
       }
     }
     var actions = state.actions || [];
@@ -74,5 +76,6 @@
     try { paint(JSON.parse(raw)); }
     catch (e2) { paint({ title: M.TITLE, lead: "Reach could not read its page.", rows: [], actions: [] }); }
   }
+  window.reachRefresh = function () { ask("state", "{}"); };
   document.addEventListener("DOMContentLoaded", function () { ask("state", "{}"); });
 })();

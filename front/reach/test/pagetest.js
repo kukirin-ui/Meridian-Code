@@ -25,6 +25,13 @@ const lines = model.lines({
   journal: [], self: [], actions: [{ id: "self", label: "Self-Test" }]
 });
 ok(lines.indexOf("Offline by your choice") >= 0 && lines.indexOf("Accounts Sign-in is not built yet.") >= 0, "the page shows the real sentence");
+const noted = model.lines({
+  screen: "home", title: "Reach", journalNote: "The last 20 lines. Reach keeps 10,000 lines, or 90 days.",
+  journal: [{ when: "2026-12-27 21:09", caller: "chat", host: "example.com", up: 3, down: 9, result: "200" }],
+  rows: [], self: [], actions: []
+});
+ok(noted.join("\n").indexOf("2026-12-27 21:09") >= 0 && noted.join("\n").indexOf("chat") >= 0 && noted.join("\n").indexOf("example.com") >= 0 && noted.join("\n").indexOf("3") >= 0 && noted.join("\n").indexOf("9") >= 0 && noted.join("\n").indexOf("200") >= 0, "the journal shows time, caller, host, bytes and result");
+ok(noted.join("\n").indexOf("10,000 lines") >= 0, "the screen says how long the journal is kept");
 ok(lines.join("\n").indexOf("alice@") < 0, "the page does not invent an account");
 const alone = model.offlinePage();
 ok(alone.lead.indexOf("only runs inside") >= 0 && alone.rows.length === 0, "without the bridge the page says so");

@@ -3,14 +3,15 @@ package meridian.reach;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.os.Build;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The phone's copy of Reach's database. Opened directly so Android's helper does not stamp user_version
- * before Schema.migrate can see an empty file. The platform SQLite is enough until a later milestone needs FTS5.
+ * The phone's copy of Reach's database. WAL is turned on through the framework, not with execSQL,
+ * because a PRAGMA that returns a row throws on older Android and leaves the framework in rollback mode.
  */
 public final class AndroidDb implements Db {
     private final SQLiteDatabase writer;
@@ -18,12 +19,49 @@ public final class AndroidDb implements Db {
     public AndroidDb(Context ctx) {
         File file = ctx.getApplicationContext().getDatabasePath("reach.db");
         File dir = file.getParentFile();
-        if (dir != null) dir.mkdirs();
-        writer = SQLiteDatabase.openOrCreateDatabase(file, null);
-        exec("PRAGMA journal_mode=WAL");
-        exec("PRAGMA synchronous=NORMAL");
-        exec("PRAGMA busy_timeout=5000");
-        exec("PRAGMA foreign_keys=ON");
+        if (dir != null && !dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Reach could not create its database folder.");
+        SQLiteDatabase opened = null;
+        try {
+            opened = open(file);
+            read(opened, "PRAGMA foreign_keys=ON");
+            read(opened, "PRAGMA busy_timeout=5000");
+            String mode = one(opened, "PRAGMA journal_mode");
+            if (mode == null || !"wal".equalsIgnoreCase(mode)) throw new IllegalStateException("The database did not open in WAL mode.");
+            writer = opened;
+        } catch (RuntimeException e) {
+            if (opened != null) opened.close();
+            throw e;
+        }
+    }
+
+    private static SQLiteDatabase open(File file) {
+        if (Build.VERSION.SDK_INT >= 35) {
+            SQLiteDatabase.OpenParams params = new SQLiteDatabase.OpenParams.Builder()
+                .addOpenFlags(SQLiteDatabase.CREATE_IF_NECESSARY)
+                .setJournalMode("WAL")
+                .setSynchronousMode("NORMAL")
+                .build();
+            return SQLiteDatabase.openDatabase(file, params);
+        }
+        int flags = SQLiteDatabase.CREATE_IF_NECESSARY | SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING;
+        SQLiteDatabase db = SQLiteDatabase.openDatabase(file.getPath(), null, flags);
+        if (!db.enableWriteAheadLogging()) {
+            db.close();
+            throw new IllegalStateException("This Android did not turn on WAL.");
+        }
+        return db;
+    }
+
+    private static void read(SQLiteDatabase db, String sql) {
+        Cursor c = db.rawQuery(sql, null);
+        try { if (c.moveToFirst()) c.getString(0); }
+        finally { c.close(); }
+    }
+
+    private static String one(SQLiteDatabase db, String sql) {
+        Cursor c = db.rawQuery(sql, null);
+        try { return c.moveToFirst() ? c.getString(0) : null; }
+        finally { c.close(); }
     }
 
     @Override public void exec(String sql, Object... args) {

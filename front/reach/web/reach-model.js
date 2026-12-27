@@ -17,7 +17,11 @@
     var rows = state.rows || [];
     for (var i = 0; i < rows.length; i++) out.push((rows[i].name || "") + " " + (rows[i].words || ""));
     var journal = state.journal || [];
-    for (var j = 0; j < journal.length; j++) out.push(journal[j].caller + " " + journal[j].host + " " + journal[j].result);
+    if (state.journalNote) out.push(state.journalNote);
+    for (var j = 0; j < journal.length; j++) {
+      var line = journal[j];
+      out.push((line.when || "") + " " + (line.caller || "") + " " + (line.host || "") + " " + (line.up == null ? "" : line.up) + " " + (line.down == null ? "" : line.down) + " " + (line.result || ""));
+    }
     if (state.screen === "self") {
       var self = state.self || [];
       for (var s = 0; s < self.length; s++) out.push(self[s]);

@@ -1,10 +1,14 @@
 package meridian.reach;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 import meridian.kernel.json.Json;
 
-/** The slice of Core's port rules Reach and fake-core both enforce. The family provider keeps the rest. */
+/**
+ * The slice of Core's port rules Reach and fake-core both enforce.
+ * evr.log matches bus/ports/conf/ports.json: an object, what required, level one of info, warn, error.
+ */
 public final class PortGate {
     private PortGate() { }
 
@@ -17,6 +21,27 @@ public final class PortGate {
             if (!(o instanceof Map) || !"reach".equals(String.valueOf(((Map<?, ?>) o).get("app"))))
                 return "The check-in must name Reach.";
         } catch (RuntimeException e) { return "The check-in could not be read."; }
+        return null;
+    }
+
+    /** Null when a log write matches evr.log. Any other port, or a value without what, is refused. */
+    public static String log(String app, String port, String json) {
+        if (app == null) return "not a family app";
+        if (!"evr.log".equals(port)) return (port == null ? "" : port) + " is not an evr port";
+        if (json == null) return "no value";
+        if (json.getBytes(StandardCharsets.UTF_8).length > 65536) return "value over 65536 bytes";
+        Object o;
+        try { o = Json.parse(json); }
+        catch (RuntimeException e) { return "not JSON"; }
+        if (!(o instanceof Map)) return "evr.log should be an object";
+        Map<?, ?> m = (Map<?, ?>) o;
+        Object what = m.get("what");
+        if (!(what instanceof String)) return "$.what is missing";
+        if (((String) what).length() > 200) return "$.what is longer than 200";
+        if (m.containsKey("level")) {
+            Object level = m.get("level");
+            if (!"info".equals(level) && !"warn".equals(level) && !"error".equals(level)) return "$.level is not one of info, warn, error";
+        }
         return null;
     }
 

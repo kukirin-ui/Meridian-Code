@@ -50,6 +50,9 @@ public final class FakeProvider extends ContentProvider {
             return out;
         }
         if ("log".equals(method)) {
+            String port = ns.startsWith("port.") ? ns.substring(5) : ns;
+            String why = PortGate.log(app, port, extra.getString("v"));
+            if (why != null) { out.putString("err", why); return out; }
             write(d, ns, String.valueOf(System.currentTimeMillis()), extra.getString("v"));
             out.putBoolean("ok", true);
             return out;
