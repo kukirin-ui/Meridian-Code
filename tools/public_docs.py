@@ -12,7 +12,7 @@ out). Now nothing of it is written by hand:
     python3 tools/public_docs.py --check            README.md and docs/public agree (tools/check/check.py runs this)
     python3 tools/public_docs.py --write            puts them right here
     python3 tools/public_docs.py --release v4.0.8   reads that release from GitHub into docs/public/release.json
-    python3 tools/public_docs.py --releases DIR     the clone of meridian-releases: its README
+    python3 tools/public_docs.py --releases DIR     the clone of meridian-releases (the old place): its README
     python3 tools/public_docs.py --site DIR         the clone of meridian-site: its pages
     python3 tools/public_docs.py --about            prints each repository's description, one "repo<TAB>text" a line
 
@@ -22,7 +22,22 @@ import html, json, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(ROOT, "docs", "public")
-RELEASES = "kukirin-ui/meridian-releases"
+RELEASES = "kukirin-ui/Meridian-Code"
+# the releases' old place (until 4.2.3). Its engines and models stay there, for the apps that download them from it
+MOVED = re.compile(r"kukirin-ui/meridian-releases(?!/releases/(?:download|tag)/(?:engines|own-models|14Qwen))")
+MOVED_README = """# Meridian Family: the releases have moved
+
+**Everything is in one place now: [kukirin-ui/Meridian-Code](https://github.com/kukirin-ui/Meridian-Code)**
+
+- [Download the newest release](https://github.com/kukirin-ui/Meridian-Code/releases/latest) (five signed APKs and `SHA256SUMS.txt`)
+- [Report a problem](https://github.com/kukirin-ui/Meridian-Code/issues)
+- [The website](https://kukirin-ui.github.io/meridian-site/)
+
+Nothing new is published here after 4.2.3. If you have an older version, update once from within the app: 4.2.3 already looks in
+the new place. The certificate is the same, so your data stays.
+
+The model engines and Meridian's own models stay here, because apps that are already installed download them from this address.
+"""
 APPS = ["core", "parallel", "chat", "gaming", "nullcloud"]
 WORDS = json.load(open(os.path.join(PUB, "words.json"), encoding="utf-8"))
 # the pages that tell the history: old versions are right there
@@ -110,10 +125,11 @@ def sizes(t, r):
 
 
 def readme(t, f, r, ours):
-    return block(sizes(numbers(t, f, r["version"], ours), r), "sums", sums(r))
+    return MOVED.sub(RELEASES, block(sizes(numbers(t, f, r["version"], ours), r), "sums", sums(r)))
 
 
 def releases_readme(t, f, r, ours):
+    if tuple(int(x) for x in r["version"].split(".")) >= (4, 2, 3): return MOVED_README
     new = [l.rstrip() for l in read(os.path.join(ROOT, "docs", "highlights", r["version"] + ".md")).splitlines() if l.startswith("- ")]
     return block(readme(t, f, r, ours), "new", "\n".join(new))
 
@@ -125,6 +141,7 @@ def profile(f, r):
 
 def page(t, name, f, r, ours):
     """a page of the website. Scripts and pictures are left alone; only the words a reader or a search engine sees change"""
+    t = MOVED.sub(RELEASES, t)
     if name in HISTORY:
         return t
     parts = re.split(r"(<style[\s\S]*?</style>|<script(?![^>]*ld\+json)[\s\S]*?</script>|data:[a-z/+\-]+;base64,[A-Za-z0-9+/=]+|https?://[^\s\"'<>]+)", t)

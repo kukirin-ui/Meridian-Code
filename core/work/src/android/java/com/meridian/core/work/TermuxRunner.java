@@ -140,6 +140,17 @@ final class TermuxRunner {
         } catch (Throwable t) { return String.format(REFUSED, t.getMessage()); }
     }
 
+    /** a window of Termux that shows something to the owner; look: it is the one he sees when he opens Termux. Termux itself is not
+     *  opened. null when Termux took it */
+    static String window(Context c, String name, String script, boolean look) {
+        try {
+            allowed(c);
+            c.startService(intent(new String[] { "-c", script }).putExtra("com.termux.RUN_COMMAND_BACKGROUND", false).putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", look ? "2" : "3")
+                .putExtra("com.termux.RUN_COMMAND_SHELL_NAME", name).putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", name));
+            return null;
+        } catch (Throwable t) { return String.format(REFUSED, t.getMessage()); }
+    }
+
     /** RUN_COMMAND with no answer; null when Termux took it */
     static String fire(Context c, String script, String[] extra) {
         TermuxWire w = wire;

@@ -341,6 +341,8 @@
     /* a folder of the owner's: ~/, /sdcard/, /storage/, or ./name/… ; "./app" alone only beside a work verb ("explain ./configure" is a question; ROUTER-REVIEW 4) */
     if (/(^|\s)(~\/|\/sdcard\/|\/storage\/emulated\/)\S+|(^|\s)\.\/[\w.-]+\/\S*/.test(t) || (/(^|\s)\.\/[\w.-]+/.test(t) && WORK.test(t))) return { route: "coder", why: "it names a project folder" };
     if (pastedError(t)) return { route: "fixer", why: "it holds code with its error" };
+    /* "draw a diagram of how wifi works" holds a question's words and still asks for a drawing */
+    if (/^\s*(please\s+|molim te\s+)?(draw|sketch|nacrtaj|skiciraj)\b[\s\S]*\b(diagram|dijagram|flow ?chart|mind ?map)/i.test(t)) return { route: "media", why: "it asks for a drawing" };
     /* a link is NullCloud's only when the rest asks to read it; a link given as a reference goes with the request (ROUTER-REVIEW 3) */
     LINK.lastIndex = 0;
     if (LINK.test(t)) { LINK.lastIndex = 0; var rest = noLinks(t); if (WEBASK.test(rest) || (rest.match(/[\p{L}\p{N}]{2,}/gu) || []).length < 3) return { route: "web", why: "it asks to read a page" }; }

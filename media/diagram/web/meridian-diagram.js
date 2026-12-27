@@ -21,7 +21,7 @@
 (function (W) {
   "use strict";
   if (W.MeridianDiagram) return;
-  var TYPES = ["architecture", "workflow", "sequence", "timeline", "waterfall", "tree", "dataflow", "lifecycle", "erd", "class", "ladder", "engines"];
+  var TYPES = ["architecture", "workflow", "sequence", "timeline", "waterfall", "tree", "dataflow", "lifecycle", "erd", "class", "ladder"];
   var NW = 112, NH = 36, MAXW = 200, LH = 15, F = 12;
 
   /* the width a text needs at a size: one table, no page measured, so the same facts land in the same places everywhere */
@@ -483,36 +483,6 @@
     return { nodes: nodes, edges: edges, skipped: [], width: X * 2 + W0 };
   }
 
-  /* the engines: two in a row with a street between them where every path runs, so a path never crosses a box. The street
-     has as many lanes as there are engines that ask, each one's lines in its own lane. */
-  function grid(ir) {
-    var CW = 164, X = 8, list = ir.entities || [], from = {}, lanes = 0, top = [], cells = [], nodes = [], at = {}, y = 10;
-    (ir.relations || []).forEach(function (r) { if (from[r.from] == null) from[r.from] = lanes++; });
-    var LANE = lanes > 6 ? 5 : 7, street = Math.max(28, 14 + lanes * LANE);
-    list.forEach(function (e) { (e.wide ? top : cells).push(e); });
-    function put(e, x, w) {
-      var lines = wrap(e.label, w - 22, 13, 2).map(function (l) { return { s: l, size: 13, bold: true, lh: 17 }; });
-      (e.sub || []).forEach(function (q) { wrap(q.s, w - 22, F, q.max || 2).forEach(function (l) { lines.push({ s: l, size: F, tone: q.tone || "muted", lh: 15 }); }); });
-      var n = { id: e.id, label: String(e.label), x: x, y: y, w: w, h: 14 + lines.reduce(function (m, l) { return m + l.lh; }, 0), state: e.state || "", lines: lines, band: true };
-      if (e.off) n.off = true;
-      at[e.id] = n; nodes.push(n); return n;
-    }
-    top.forEach(function (e) { y += put(e, X, CW * 2 + street).h + 14; });
-    for (var i = 0; i < cells.length; i += 2) {
-      var a = put(cells[i], X, CW), b = cells[i + 1] ? put(cells[i + 1], X + CW + street, CW) : null, h = Math.max(a.h, b ? b.h : 0);
-      a.h = h; if (b) b.h = h; y += h + 12;
-    }
-    var used = {}, edges = [];
-    (ir.relations || []).forEach(function (r) {
-      var p = at[r.from], q = at[r.to]; if (!p || !q || p === q) return;
-      var lane = X + CW + 7 + from[r.from] * LANE + LANE / 2;
-      function door(n, k) { used[n.id] = used[n.id] || 0; var o = 12 + (used[n.id]++ % 6) * 8; return [n.x > lane ? n.x : n.x + n.w, Math.min(n.y + n.h - 6, n.y + o)]; }
-      var s1 = door(p), s2 = door(q);
-      edges.push(edge(r, [s1, [lane, s1[1]], [lane, s2[1]], s2]));
-    });
-    return { nodes: nodes, edges: edges, skipped: [], width: X * 2 + CW * 2 + street };
-  }
-
   function layout(ir) {
     var c = check(ir);
     if (!c.ok) return null;
@@ -525,7 +495,6 @@
     if (ir.kind === "lifecycle") return lifecycle(ir);
     if (ir.kind === "erd") return erd(ir);
     if (ir.kind === "ladder") return ladder(ir);
-    if (ir.kind === "engines") return grid(ir);
     if (ir.kind === "class") return onlyKinds(ir, ["extends", "implements"]);
     return architecture(ir);
   }

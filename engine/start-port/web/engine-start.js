@@ -17,8 +17,49 @@
     var bad = out.match(/^(BADPRESET|BADFLAG|NOBUILD|BADMODEL|ARCH_UNKNOWN|SLOW|FAIL|NOFIT|TIGHT|UNKNOWN|NOWAKE|NOCORE)( .*)?$/m);
     return Object.assign({}, res, { out: out, ok: /^READY/m.test(out), end: bad ? bad[0] : "", why: res.why || (res.ok === false && res.err) || "" });
   }
+  /* why a start did not happen, in a sentence a person can act on. The start's own words (TIGHT 5484 5711) are for the engines;
+     one place words them for every page (Core's PortStarts.words says the same). "": no reason known here */
+  function gb(mb) { return (Number(mb) / 1024).toFixed(1) + " GB"; }
+  function why(port, name, out) {
+    var m = String(out || "").match(/^(NOFIT|TIGHT|UNKNOWN|NOWAKE|MISSING|BADPRESET|BADFLAG|NOBUILD|ARCH_UNKNOWN|BADMODEL|SLOW|FAIL|NOCORE)(?: ([^\n]*))?$/m);
+    if (!m) return "";
+    var rest = String(m[2] || "").trim(), w = rest.split(" "), busy = (rest.match(/BUSY=([\d,]+)/) || [])[1] || "";
+    var room = busy ? " Port " + busy.split(",").join(", ") + " is answering now and was left alone: try again when it is done." : " Stop another model or close some apps, then try again.";
+    if (m[1] === "NOFIT") return /^the Governor:/.test(rest) ? name + " was not started: Core's Governor says " + rest.slice(13).trim().replace(/\.$/, "") + "." : name + " needs " + (w[0] ? gb(w[0]) : "more memory") + (w[1] ? " and " + gb(w[1]) + " is free." : ".") + room;
+    if (m[1] === "TIGHT") return name + " needs " + gb(w[0]) + " of the " + gb(w[1]) + " that is free, and the phone would have too little left." + room;
+    if (m[1] === "UNKNOWN") return rest === "NO_MEMORY_READING" ? "The free memory could not be read. Open Core once, then try again." : "Core cannot tell how much memory " + name + " needs, and it does not guess.";
+    if (m[1] === "NOWAKE") return "Port " + port + " has no settings yet. Choose its model in Models › Ports.";
+    if (m[1] === "MISSING") return name + ": the file is not on the phone.";
+    if (m[1] === "BADPRESET") return "The setting " + rest + " of port " + port + " is not valid. Set it again in Models › llama.cpp.";
+    if (m[1] === "BADFLAG") return "This port's llama.cpp does not know the option " + rest + ". Take it out, or build llama.cpp again.";
+    if (m[1] === "NOBUILD") return "Port " + port + " runs only its own build, and it is not ready yet: llama.cpp › " + port + " › Build › Build now.";
+    if (m[1] === "ARCH_UNKNOWN") return name + ": this port's llama.cpp does not know its architecture, " + (w[0] || "?") + ". Build › GPU or CPU build › Build now.";
+    if (m[1] === "BADMODEL") return name + " cannot do this port's job (" + rest.replace(/^\d+ /, "") + "), so it was stopped again.";
+    if (m[1] === "SLOW") return name + " is still loading after its time limit. Look again in a minute.";
+    if (m[1] === "NOCORE") return rest || "Port " + port + " needs Meridian Core: install or open it, then start again.";
+    return name + " ended while it was loading. This port's window shows its log.";
+  }
   var STANDALONE_PORT = 8080;   /* Chat's own model */
+  /* A model the free memory is short for: what other apps hold moves to the phone's virtual RAM (nothing is closed), as much as
+     is missing, and the start is asked once more. The Fit then measures again, so it still never starts one that does not fit. */
+  var MARGIN = 640, REACH = 3072;   /* MB beside the model: what the Fit and the Governor keep, and a little; more than REACH short is not worth the wait */
+  /* what is missing, from the Fit's words (TIGHT 5484 5711) or the Governor's (it needs 5.4 GB RAM and 4.8 GB is free (other apps
+     use the rest)); null when it is about something else: heat, the battery, a model of our own that holds the memory */
+  function short(out) {
+    var m = String(out || "").match(/^(?:NOFIT|TIGHT) (\d+) (\d+)/m); if (m) return { need: Number(m[1]), free: Number(m[2]) };
+    m = String(out || "").match(/^NOFIT the Governor: it needs ([\d.]+) (GB|MB) RAM and ([\d.]+) (GB|MB) is free \(other apps/m);
+    return m ? { need: Math.ceil(m[1] * (m[2] === "GB" ? 1024 : 1)) + 52, free: Math.floor(m[3] * (m[4] === "GB" ? 1024 : 1)) } : null;
+  }
   function start(port, preset, maxSec) {
+    return startOnce(port, preset, maxSec).then(function (r) {
+      var m = short(r.out), S = W.MeridianStopApps;
+      if (!m || !S || !S.move) return r;
+      var want = m.need + MARGIN;
+      if (want - m.free > REACH) return r;
+      return S.move(want).then(function (v) { return v && v.ok && v.n && v.after > v.before ? startOnce(port, preset, maxSec) : r; }, function () { return r; });
+    });
+  }
+  function startOnce(port, preset, maxSec) {
     port = Number(port);
     var J = W.MeridianJobs;
     if (J && J.available()) {
@@ -41,5 +82,5 @@
       : "Without Meridian Core, Chat starts only its own model on " + STANDALONE_PORT + ". Port " + port + " needs Meridian Core: install or open it, then start again.";
     return Promise.resolve(lines({ ok: false, out: "NOCORE " + why, why: why }));
   }
-  W.MeridianEngine = Object.assign(W.MeridianEngine || {}, { start: start, writePreset: writePreset });
+  W.MeridianEngine = Object.assign(W.MeridianEngine || {}, { start: start, writePreset: writePreset, why: why });
 })(window);

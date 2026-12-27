@@ -8,37 +8,39 @@ The other family apps remain separate Android apps; Core coordinates them rather
 
 ## Core's screens
 Core has two views, switched at the top: EZ Mode (one screen of boxes: the phone, processor, graphics, memory, storage,
-health, battery, Aurora) and Advanced Mode with the tabs. Main has Overview, Look (this screen's style, scale and moving
-lights) and About. Device has Platform (what this phone is), Monitor (live readings) and Governor (who holds memory, graphics
-and the microphone). Models has the model ports: start, stop, change or download a model. Health has Health, Board and
-Survival. Knowledge shows the Mind and the fix library. Apps shows whether the family is in step. Theme has Theme Studio, one
-theme for all five apps. Voice has Aurora. System has Termux, Setup, Self-Test, Upkeep, Learning, Network, Online and Security.
-A change of look waits for Save & Exit; Aurora's switches act at once.
+health, battery, Aurora) and Advanced Mode with eight categories. Above both stand your apps: Chat, Parallel, Gaming and NullCloud,
+each with what it does now (Ready, Working, Open it once, Needs update, Not installed); a tap opens it, the arrow shows more.
+Main has Overview and Everything (every page of Core, also the ones for specialists: About, Network, Upkeep, Board, Survival,
+Learning). Device has Platform, Monitor and Governor. Models has one line for each model port with Start or Stop; open a line for its
+details, and "Models on the phone" for the files. Health has Health, Self-Test and Eye. Knowledge shows the Mind and the fix library.
+Assistants has Aurora, Claude, Online access, What it did and Found. Look has the theme of all five apps and this screen. Setup has
+Setup, Termux and Security. A change of look waits for Save & Exit; Aurora's switches act at once.
 <!-- covers: settings -->
 
 ## Health and Maintenance
-Health is Core's one list of what needs you (level 2) and what is worth a look (level 1); the top line says "All good.
-Nothing needs you." when the list is empty. Each item says what happened and what Repair does. Maintenance runs in two modes:
-Read (it only looks) and Write (it may do safe repairs by itself, at most 3 tries a day, never while suspended). Repairs
+Health says how many things need you and shows only those, one line each; open a line for what happened and what Repair does. What
+Core can repair it repairs by itself (at most 3 tries a day each, never while suspended, never your files) and shows under "Core is on
+it". Small notes stay out of sight: one line counts them, and Aurora knows them all when you ask. "Core repairs by itself" can be
+switched off: then it only tells you. "Not needed" on a model port without a model hides it until its ports change. Repairs
 Core knows: storage (compact the knowledge), deepcheck (check the knowledge database and the Trust Ledger), search (start
 search by meaning again), termuxagain (run Termux's part of setup again) and setup (continue setup, download a damaged model
 again). An error no rule matches is shown as "Core does not know this error yet", never guessed at.
 
 ## Termux connection and Meridian setup
-Core › System › Termux has Connect Termux / Reconnect Termux. Core verifies the connection by sending a bounded
+Core › Setup › Termux has Connect Termux / Reconnect Termux. Core verifies the connection by sending a bounded
 `echo MERIDIAN_OK` job through its existing `RUN_COMMAND` worker and waits for Termux's result. The page shows CONNECTED,
 CONNECTING, DISCONNECTED or NOT CHECKED, plus the last check time and a reason when the command cannot run. An installed
 Termux app is not treated as connected: Core also needs Termux:API and Android's Run commands in Termux permission. If the
 permission is missing, allow it in Android's app permissions and retry. If Termux refuses external app commands, enable
 `allow-external-apps` in Termux and reconnect. This is a command handshake, not a persistent socket; ADB wireless debugging
-under Core › System › Security is a separate connection.
+under Core › Setup › Security is a separate connection.
 
 On a new phone Core sets everything up without the repository: it hands Termux the search tools, the knowledge cards and the
 setup script over a one-off local channel. Tapping "Run setup" (or "Install everything missing") runs the full setup
 end-to-end and shows a live status line and progress bar while each step runs, plus any step error or wait reason. If setup
 waits on mobile data, tap "Download on mobile data" on the Setup screen.
 
-Manual install order on Core › System › Setup (if installing item by item instead of Run setup):
+Manual install order on Core › Setup (if installing item by item instead of Run setup):
 - Step 1 (Required): Termux and Termux:API (from GitHub releases via Set up Termux or F-Droid), Android's "Run commands in
   Termux" permission, and allow-external-apps in Termux.
 - Step 2 (Required): Packages in Termux (llama-cpp, python, nodejs, npm, curl, git, unzip, rsync, openssl, vulkan-loader-android,
@@ -59,7 +61,7 @@ from where it left off.
 ## Mind and the Caretaker
 Core's Mind holds the cards, the index, the mirror, episodes and the Trust Ledger. The Caretaker does the upkeep: it
 compacts the knowledge, checks it (the deep check usually runs while the phone charges) and publishes the state for Health.
-Core › System › Upkeep shows the last run, and Run upkeep runs it now; Core › Health has the full check.
+Core › Health › Upkeep shows the last run, and Run upkeep runs it now; Core › Health has the full check.
 
 ## Constitution and Survival Mode
 The Meridian Constitution ships inside Core read-only: the rules every app, learner and model obeys, each with what enforces
@@ -86,7 +88,7 @@ text without them goes to the model as you wrote it, because the translator woul
 a detail wrong, even a "not", so for code and numbers read the English original as well.
 
 ## Online access for an agent
-Core › System › Online lets an online agent that speaks MCP (Claude, ChatGPT or another) use Meridian's tools over the
+Core › Assistants › Online access lets an online agent that speaks MCP (Claude, ChatGPT or another) use Meridian's tools over the
 internet. It is off until you switch it on, it shuts by itself after the hours you chose, and each start has a new address.
 A new agent waits for your Allow with a number that both sides show. Reading is free; anything that runs or changes asks you
 every time and names exactly what it is. This is the opposite direction of an online model: here an agent outside uses your

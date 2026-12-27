@@ -16,7 +16,7 @@ public class PhoneToolsTest {
     static void ok(String tool, String json) { assertEquals(tool + json, "", PhoneTools.refuse(tool, a(json))); }
 
     @Test public void everyToolIsWholeInMcpsForm() {
-        List<Object> l = PhoneTools.list(); assertEquals(16, l.size());
+        List<Object> l = PhoneTools.list(); assertEquals(17, l.size());
         for (Object o : l) {
             Map<String, Object> x = GateServer.map(o), s = GateServer.map(x.get("inputSchema")), props = GateServer.map(s.get("properties"));
             assertTrue(String.valueOf(x.get("description")).length() > 20); assertEquals("object", s.get("type")); assertEquals(false, s.get("additionalProperties"));
@@ -37,6 +37,18 @@ public class PhoneToolsTest {
         assertEquals("com.anthropic.claude", PhoneTools.chat(a("{\"chat\":\"claude\"}"))); ok("back_to_chat", "{\"chat\":\"claude\"}"); no("back_to_chat", "{}"); no("back_to_chat", "{\"chat\":\"com.android.settings\"}");
         p.granted("v1", p.asks("Claude", "phone_look", a("{}"), "v1")); assertNull("part of the hour", p.asks("Claude", "back_to_chat", a("{\"chat\":\"claude\"}"), "v1"));
         assertNotNull("looking into the chat is another app, asked by its name", p.asks("Claude", "phone_look", a("{\"app\":\"com.anthropic.claude\"}"), "v1"));
+    }
+    @Test public void theOwnerMayGiveMeridiansAppsUntilTheAccessEndsAndNothingElse() {
+        PhoneTools.Ask q = p.asks("Claude", "phone_look", a("{}"), "v1"); assertTrue(q.longer()); p.granted("v1", q, 8 * 3_600_000L); assertEquals(480, p.minutes("v1"));
+        t.addAndGet(7 * 3_600_000L); assertNull(p.asks("Claude", "phone_touch", a("{\"do\":\"key\",\"key\":\"back\"}"), "v1")); assertNotNull("a command still asks", p.asks("Claude", "run_command", a("{\"command\":\"ls\"}"), "v1"));
+        t.addAndGet(3_600_001L); assertNotNull(p.asks("Claude", "phone_look", a("{}"), "v1"));
+        PhoneTools.Ask other = p.asks("Claude", "phone_look", a("{\"app\":\"com.android.chrome\"}"), "v1"); assertFalse(other.longer()); p.granted("v1", other, 8 * 3_600_000L); t.addAndGet(PhoneTools.APP_MS); assertNotNull("another app keeps its ten minutes", p.asks("Claude", "phone_look", a("{\"app\":\"com.android.chrome\"}"), "v1"));
+        p.granted("v1", q, 8 * 3_600_000L); p.forget("v1"); assertNotNull("sent out", p.asks("Claude", "phone_look", a("{}"), "v1"));
+    }
+    @Test public void anAgentMayWriteToTheOwnerButNotDressItUpAsAnAllow() {
+        ok("tell_owner", "{\"kind\":\"news\",\"text\":\"Gotovo.\"}"); ok("tell_owner", "{\"kind\":\"question\",\"text\":\"Koji prvi?\",\"a\":\"MiniCPM\",\"b\":\"Qwen 4B\"}");
+        no("tell_owner", "{\"kind\":\"news\",\"text\":\" \"}"); no("tell_owner", "{\"kind\":\"alarm\",\"text\":\"x\"}"); no("tell_owner", "{\"kind\":\"question\",\"text\":\"x\",\"a\":\"Allow\"}"); no("tell_owner", "{\"kind\":\"question\",\"text\":\"x\",\"b\":\"a very long answer that fits no button\"}");
+        assertNull("words are not asked", p.asks("Claude", "tell_owner", a("{\"kind\":\"news\",\"text\":\"x\"}"), "v1")); assertNotNull("and open nothing", p.asks("Claude", "phone_look", a("{}"), "v1"));
     }
     @Test public void whatChangesThePhoneIsAskedEveryTime() {
         p.granted("v1", p.asks("Claude", "phone_look", a("{}"), "v1"));

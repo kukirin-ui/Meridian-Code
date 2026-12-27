@@ -577,7 +577,7 @@
     var p = W.MeridianRender.render(scene);
     if (!p.ok) return notMade(p.why || "The renderer painted nothing.");
     var skipped = /Skipped: [^.]*\./.exec(p.note || ""), k = against(task, scene, p);
-    return handOver({ kind: kind, png: p.png, frames: p.frames, vector: p.svg, wav: p.wav, hz: p.hz, code: p.code, note: p.note, scene: scene,
+    return handOver({ kind: kind, png: p.png, frames: p.frames, fps: p.fps, wide: p.w, vector: p.svg, wav: p.wav, hz: p.hz, code: p.code, note: p.note, scene: scene,
       verdict: skipped || !k.ok ? "failed" : k.checked.length ? "passed" : "painted", evidence: skipped ? skipped[0] : !k.ok ? k.why : k.checked.length ? "Found in the picture: " + k.checked.join(", ") + "." : "Painted as the scene says; the request names nothing the checker can look for." }, input);
   }
   function openData(f) {
@@ -642,11 +642,12 @@
     if (!A || typeof A.record !== "function" || !W.localStorage) return;
     try { A.record({ kind: "media", ok: !!(drawn && (drawn.rendered || drawn.ok)), sound: !!(drawn && drawn.wav), frames: drawn && drawn.frames ? drawn.frames.length : 0 }); } catch (e) { }
   }
+  /* ready scenes, painted here on the tap: at the size they are shown, moving at the pace they name */
   var DEMOS = [
-    { name: "Disc", kind: "image", scene: { w: 96, h: 96, bg: [12, 12, 14], ops: [{ op: "disc", x: 48, y: 48, r: 28, fill: [220, 60, 50] }] } },
-    { name: "Move + tone", kind: "video", scene: { w: 96, h: 48, frames: 8, bg: [8, 8, 10], ops: [{ op: "disc", x: [12, 84], y: 24, r: 8, fill: [244, 239, 232] }], audio: { seconds: 0.8, tracks: [{ wave: "sine", hz: 220, gain: 0.4 }] } } },
-    { name: "Cube", kind: "scene3d", scene: { w: 96, h: 96, frames: 6, bg: [12, 12, 14], ops: [{ op: "box3d", fill: [224, 138, 60], spin: [0, 1.2] }] } },
-    { name: "Title", kind: "graphic", scene: { w: 160, h: 48, bg: [16, 14, 12], ops: [{ op: "text", x: 8, y: 18, text: "MEDIA", fill: [244, 239, 232] }] } }
+    { name: "Disc", kind: "image", scene: { w: 480, h: 480, ops: [{ op: "grad", from: [26, 34, 54], to: [7, 9, 15] }, { op: "disc", x: 240, y: 240, r: 150, fill: [228, 74, 62] }, { op: "disc", x: 196, y: 188, r: 34, fill: [246, 142, 124] }] } },
+    { name: "Move + tone", kind: "video", scene: { w: 320, h: 180, frames: 24, fps: 24, ops: [{ op: "grad", from: [20, 30, 48], to: [7, 9, 15] }, { op: "rect", x: 24, y: 128, w: 272, h: 3, fill: [70, 92, 128] }, { op: "disc", x: [48, 272], y: 104, r: 22, fill: [96, 208, 255] }], audio: { seconds: 1, tracks: [{ wave: "sine", hz: 220, gain: 0.4 }] } } },
+    { name: "Cube", kind: "scene3d", scene: { w: 300, h: 300, frames: 32, fps: 16, ops: [{ op: "grad", from: [26, 34, 54], to: [7, 9, 15] }, { op: "box3d", fill: [240, 140, 56], spin: [0, 0.96875] }] } },
+    { name: "Title", kind: "graphic", scene: { w: 480, h: 160, ops: [{ op: "grad", from: [26, 34, 54], to: [7, 9, 15] }, { op: "rect", x: 32, y: 44, w: 4, h: 72, fill: [96, 208, 255] }, { op: "text", x: 56, y: 46, size: 52, text: "MERIDIAN", fill: [244, 239, 232] }] } }
   ];
   function colourOf(bytes, step) {
     var rs = 0, gs = 0, bs = 0, n = 0, i;
@@ -667,19 +668,20 @@
   var sent = "";
   function prefill(text) { sent = String(text || "").slice(0, 4000); }
   function html() {
-    var h = '<article class="plate stack" id="mediastage"><b>Media</b><p class="muted">Tap a ready picture, or write the task. Ask is a question about what is open.</p>';
+    /* the picture first: what the page makes stands on top, what is asked for right under it, how it was made on a tap
+       (the owner, 27 December: no endless scrolling). Until 4.2.3 the stage stood under every button */
+    var h = '<article class="plate stack" id="mediastage">';
+    h += '<div data-media-stage style="min-height:200px;background:var(--field,rgba(127,127,127,.12));border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden"><span class="muted">Tap a ready picture, or write what you want.</span></div>';
+    h += '<div data-media-frames style="display:flex;gap:4px;overflow:auto"></div>';
+    h += '<i class="phbar" data-media-bar style="height:4px;border-radius:2px;background:rgba(127,127,127,.25);overflow:hidden;display:block;margin:8px 0"><b data-media-pct style="display:block;height:100%;width:0%;background:currentColor;opacity:.6"></b></i>';
     h += '<div class="tools" data-media-demos>' + DEMOS.map(function (d) { return '<button type="button" class="ghost" data-media-demo="' + d.name + '">' + d.name + "</button>"; }).join("") + "</div>";
     h += '<div class="tools">' + KINDS.map(function (k) { return '<button type="button" class="ghost" data-media-kind="' + k + '" aria-pressed="' + (k === kindNow) + '">' + NAMES[k] + "</button>"; }).join("") + "</div>";
-    h += '<textarea data-media-ask rows="3" placeholder="red circle, a spinning box, 220 Hz, or the task they gave you" aria-label="The task">' + String(sent || task).replace(/&/g, "&amp;").replace(/</g, "&lt;") + '</textarea>';
+    h += '<textarea data-media-ask rows="2" placeholder="red circle, a spinning box, 220 Hz, or the task they gave you" aria-label="The task">' + String(sent || task).replace(/&/g, "&amp;").replace(/</g, "&lt;") + '</textarea>';
     h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Solve</button><button type="button" class="ghost" data-media-stop="1" hidden>Stop</button><button type="button" class="ghost" data-media-play="1">Play the tone</button><button type="button" class="ghost" data-media-join="1" aria-pressed="false">With sound</button><button type="button" class="ghost" data-media-diagram="1">Diagram</button><label class="ghost">Open<input data-media-file type="file" accept="image/*,video/*,audio/wav,.obj" style="position:absolute;width:1px;height:1px;opacity:0"></label></div>';
-    h += '<textarea data-media-q rows="2" placeholder="Ask about the picture, the light, the edit" aria-label="A question"></textarea>';
-    h += '<div class="tools"><button type="button" class="ghost" data-media-question="1">Ask</button></div><p data-media-answer></p>';
-    h += '<i class="phbar" data-media-bar style="height:4px;border-radius:2px;background:rgba(127,127,127,.25);overflow:hidden;display:block;margin:8px 0"><b data-media-pct style="display:block;height:100%;width:0%;background:currentColor;opacity:.6"></b></i>';
-    h += '<p class="muted" data-media-work style="white-space:pre-wrap"></p>';
-    h += '<ol data-media-steps></ol>';
-    h += '<div data-media-stage style="min-height:180px;background:var(--field,rgba(127,127,127,.12));border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden"></div>';
-    h += '<div data-media-frames style="display:flex;gap:4px;overflow:auto"></div>';
-    h += '<pre data-media-code style="white-space:pre-wrap"></pre><p class="muted" data-media-note></p></article>';
+    h += '<p class="muted" data-media-note></p>';
+    h += '<details class="mediaq"><summary>Ask about this picture</summary><textarea data-media-q rows="2" placeholder="Ask about the picture, the light, the edit" aria-label="A question"></textarea>';
+    h += '<div class="tools"><button type="button" class="ghost" data-media-question="1">Ask</button></div></details><p data-media-answer></p>';
+    h += '<details class="mediahow"><summary>How it was made</summary><p class="muted" data-media-work style="white-space:pre-wrap"></p><ol data-media-steps></ol><pre data-media-code style="white-space:pre-wrap"></pre></details></article>';
     return h;
   }
   function showWork(root, log) {
@@ -716,18 +718,18 @@
       pic.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(r.svg); stage.innerHTML = ""; stage.appendChild(pic); return;
     }
     if (!r.png) { stage.textContent = ""; return; }
-    var img = document.createElement("img"); img.alt = r.kind; img.style.width = "240px"; img.style.height = "auto"; img.style.imageRendering = r.photo ? "auto" : "pixelated";
+    var img = document.createElement("img"); img.alt = r.kind; img.style.width = (r.wide || r.w) >= 200 || r.photo ? "100%" : "240px"; img.style.maxWidth = (r.photo ? 1024 : Math.max(240, r.wide || r.w || 0)) + "px"; img.style.height = "auto"; img.style.imageRendering = r.photo || (r.wide || r.w) >= 200 ? "auto" : "pixelated";   /* a small one keeps its pixels, a full one is smooth */
     img.src = "data:image/png;base64," + r.png; stage.innerHTML = ""; stage.appendChild(img);
     var strip = root.querySelector("[data-media-frames]");
     if (strip) {
       strip.textContent = "";
       if (r.frames && r.frames.length > 1) r.frames.forEach(function (fr, i) {
-        var thumb = document.createElement("img"); thumb.alt = "frame " + (i + 1); thumb.width = 48; thumb.height = 48; thumb.style.imageRendering = "pixelated";
+        var thumb = document.createElement("img"); thumb.alt = "frame " + (i + 1); thumb.width = 48; thumb.height = 48; thumb.style.imageRendering = (r.wide || r.w) >= 200 ? "auto" : "pixelated"; thumb.style.objectFit = "contain"; thumb.style.flex = "none";
         thumb.src = "data:image/png;base64," + fr; strip.appendChild(thumb);
       });
     }
     if (r.frames && r.frames.length > 1) {
-      var f = 0, gap = 180, last = 0;
+      var f = 0, gap = r.fps > 0 ? 1000 / r.fps : 180, last = 0;
       if (root.__join && r.wav && typeof W.Audio === "function") {
         try { clip = new W.Audio("data:audio/wav;base64," + r.wav); clip.play(); if (clip.duration && isFinite(clip.duration)) gap = Math.max(40, (clip.duration * 1000) / r.frames.length); } catch (e2) { }
       }

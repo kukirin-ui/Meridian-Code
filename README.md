@@ -6,7 +6,7 @@
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 [![Platform: Android 11+](https://img.shields.io/badge/platform-Android%2011%2B-3DDC84)](https://kukirin-ui.github.io/meridian-site/)
-[![Release: v4.2.2](https://img.shields.io/badge/release-v4.2.2-1F6FEB)](https://github.com/kukirin-ui/meridian-releases/releases/latest)
+[![Release: v4.2.2](https://img.shields.io/badge/release-v4.2.2-1F6FEB)](https://github.com/kukirin-ui/Meridian-Code/releases/latest)
 [![Offline-first](https://img.shields.io/badge/offline-first-555)](phone/net-switch/)
 
 <a href="https://www.producthunt.com/posts/meridian-family?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-meridian-family" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1373199&theme=dark" alt="Meridian Family on Product Hunt" width="250" height="54" /></a>
@@ -23,8 +23,8 @@ Each of the five apps can work independently. Install **Meridian Core** first to
 
 ### Download & Project Resources
 
-- **[GitHub Releases](https://github.com/kukirin-ui/meridian-releases/releases/latest)**: Latest signed APKs (v4.2.2) and `SHA256SUMS.txt`
-- **[Issue Tracker](https://github.com/kukirin-ui/meridian-releases/issues)**: Bug reports and feature requests
+- **[GitHub Releases](https://github.com/kukirin-ui/Meridian-Code/releases/latest)**: Latest signed APKs (v4.2.2) and `SHA256SUMS.txt`
+- **[Issue Tracker](https://github.com/kukirin-ui/Meridian-Code/issues)**: Bug reports and feature requests
 - **[Project Site](https://kukirin-ui.github.io/meridian-site/)**: Documentation, interactive showcase, and release history
 - **[XDA Developer Thread](https://xdaforums.com/t/app-11-gplv3-meridian-family-4-0-5-on-device-android-lab-avf-vm-on-phone-builds-sandbox-fixer-media-engine-rootless-workbench.4813857/)**: Community discussion and technical Q&A
 
@@ -102,11 +102,11 @@ Meridian is built around three engineering principles, each backed by concrete s
 
 | APK | Size | Role |
 |---|---|---|
-| [meridian-core.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.2.2/meridian-core.apk) | 64.95 MB | Hub, Governor, Trust Ledger, Protected ADB Helper, Self-Test |
-| [meridian-parallel.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.2.2/meridian-parallel.apk) | 57.80 MB | Android Lab (AVF/Builds/Runner), Fixer, Coder, Forge, Media |
-| [meridian-chat.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.2.2/meridian-chat.apk) | 56.27 MB | Local/NPU/API Chat, Tool Agent, Model Lab, Score Cards |
-| [meridian-gaming.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.2.2/meridian-gaming.apk) | 53.92 MB | Live Telemetry, Thermal Bench, Game Bubble & Profiles |
-| [meridian-nullcloud.apk](https://github.com/kukirin-ui/meridian-releases/releases/download/v4.2.2/meridian-nullcloud.apk) | 53.71 MB | Research Studio, PDF/Web Cache, Morning Radar |
+| [meridian-core.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.2/meridian-core.apk) | 64.95 MB | Hub, Governor, Trust Ledger, Protected ADB Helper, Self-Test |
+| [meridian-parallel.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.2/meridian-parallel.apk) | 57.80 MB | Android Lab (AVF/Builds/Runner), Fixer, Coder, Forge, Media |
+| [meridian-chat.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.2/meridian-chat.apk) | 56.27 MB | Local/NPU/API Chat, Tool Agent, Model Lab, Score Cards |
+| [meridian-gaming.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.2/meridian-gaming.apk) | 53.92 MB | Live Telemetry, Thermal Bench, Game Bubble & Profiles |
+| [meridian-nullcloud.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.2/meridian-nullcloud.apk) | 53.71 MB | Research Studio, PDF/Web Cache, Morning Radar |
 
 </details>
 
@@ -130,7 +130,7 @@ Certificate SHA-256:
 18:58:EA:52:80:F2:7D:41:68:1B:73:DC:32:D7:AF:CD:69:39:21:DE:E2:97:B8:A3:8B:23:98:89:10:95:FA:B7
 ```
 
-APK SHA-256 checksums (published in `SHA256SUMS.txt` on the [v4.2.2 release page](https://github.com/kukirin-ui/meridian-releases/releases/tag/v4.2.2)):
+APK SHA-256 checksums (published in `SHA256SUMS.txt` on the [v4.2.2 release page](https://github.com/kukirin-ui/Meridian-Code/releases/tag/v4.2.2)):
 
 <!-- sums -->
 ```text
@@ -178,7 +178,7 @@ cd ~/Meridian-Code && sh tools/build/phone-build.sh     # all five apps, unsigne
 Every other command (model servers, release, benches, checks) is in [COMMANDS.md](COMMANDS.md), one line each.
 
 <details>
-<summary><strong>Start Here & Repository Map (165 Stations)</strong></summary>
+<summary><strong>Start Here & Repository Map (166 Stations)</strong></summary>
 
 If you are reading the code for the first time, these five stations show how Meridian works. Each has a `CONTEXT.md` and its tests run with Node alone (`node tools/check/test_stations.js <station>`):
 
@@ -186,9 +186,9 @@ If you are reading the code for the first time, these five stations show how Mer
 - [`fixer/autofeed`](fixer/autofeed): the overnight loop. Breaks code on purpose, tries to repair it, and keeps only what the Sandbox proves.
 - [`agent/coder`](agent/coder): the Coder. Plans, edits, runs the project's own check, turns a proven fix into a reusable card, and reads compiled programs (radare2, jadx).
 - [`library/career`](library/career): knowledge with sources. A claim is marked SOURCE only with a link, read date, and supporting passage; everything else is UNVERIFIED.
-- [`tools/check`](tools/check): the rules that keep 165 stations in order. `python3 tools/check/check.py --check` must say `stations ok` before anything is pushed.
+- [`tools/check`](tools/check): the rules that keep 166 stations in order. `python3 tools/check/check.py --check` must say `stations ok` before anything is pushed.
 
-Meridian is organized into 165 stations (each a folder with `station.json`, `CONTEXT.md`, `RULES.md`, and tests):
+Meridian is organized into 166 stations (each a folder with `station.json`, `CONTEXT.md`, `RULES.md`, and tests):
 `kernel/`, `library/`, `fixer/`, `agent/`, `core/`, `engine/`, `ports/`, `bus/`, `phone/`, `hardware/`, `front/`, `fetch/`, `cloud/`, `peer/`, `care/`, `voice/`, `lang/`, `lab/`, `media/`, `update/`, `native/`, `third/`, `tools/`, `docs/`, `reports/`.
 
 Generated station list: [docs/INVENTORY.md](docs/INVENTORY.md). Ownership rules: [docs/OWNERSHIP.md](docs/OWNERSHIP.md) and [RULES.md](RULES.md). Findings of the 20 December 2026 audit: [docs/history/reviews/PUBLIC-READY.md](docs/history/reviews/PUBLIC-READY.md).
@@ -212,7 +212,7 @@ Generated station list: [docs/INVENTORY.md](docs/INVENTORY.md). Ownership rules:
 - Tagged release history: [CHANGELOG.md](CHANGELOG.md)
 - Earlier audits, reviews and working notes: [docs/history](docs/history/README.md)
 - Pre-publication audit of 20 December 2026 (most findings fixed since): [docs/history/reviews/PUBLIC-READY.md](docs/history/reviews/PUBLIC-READY.md)
-- Full 165-station inventory & capability map: [docs/INVENTORY.md](docs/INVENTORY.md), [CAPABILITIES.md](CAPABILITIES.md), [COMMANDS.md](COMMANDS.md)
+- Full 166-station inventory & capability map: [docs/INVENTORY.md](docs/INVENTORY.md), [CAPABILITIES.md](CAPABILITIES.md), [COMMANDS.md](COMMANDS.md)
 
 ---
 
@@ -227,7 +227,7 @@ Generated station list: [docs/INVENTORY.md](docs/INVENTORY.md). Ownership rules:
 Meridian includes **Report a problem** inside each application's Settings. It prepares the app name, version, and relevant device facts for your review before submission.
 
 You can also:
-- Open an issue on the [GitHub Issue Tracker](https://github.com/kukirin-ui/meridian-releases/issues).
+- Open an issue on the [GitHub Issue Tracker](https://github.com/kukirin-ui/Meridian-Code/issues).
 - Post in the [XDA Developer Thread](https://xdaforums.com/t/app-11-gplv3-meridian-family-4-0-5-on-device-android-lab-avf-vm-on-phone-builds-sandbox-fixer-media-engine-rootless-workbench.4813857/) with your Android version and relevant logs.
 
 Please include reproduction steps and relevant logs whenever possible.

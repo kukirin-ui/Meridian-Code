@@ -39,12 +39,14 @@ public final class OnlineApi {
     private OnlineApi() { }
 
     private static final String TAG = "MeridianOnline", JOB = "online-tunnel-";
-    private static final int COME = 7460, DO = 7461;
+    private static final int COME = 7460, DO = 7461, ASKS = 7462, SAYS = 7463;   /* while one of the first three stands, nothing is touched (phone/elevation far.*) */
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static Context app;
     private static volatile GateServer gate; private static volatile Phone phone;
     private static volatile String job = "", last = "";
-    private static OwnerQuestion come, act;
+    private static OwnerQuestion come, act, asks, says;
+    /** the newest words of an agent to the owner, for the page: id, client, text, at, question, a, b, and answer once he gave it */
+    private static volatile Map<String, Object> letter; private static volatile CountDownLatch letterWaits; private static volatile String letterSaid; private static long letterAt = -60_000; private static final Object TELL = new Object();
     /** the question about a tool that is open now, for the page: id, client, tool, text; and its answer */
     private static volatile Map<String, Object> open; private static volatile Boolean said; private static volatile CountDownLatch waits;
     private static final Object ONE = new Object();   /* one question about a tool at a time */
@@ -53,6 +55,34 @@ public final class OnlineApi {
         app = c.getApplicationContext() != null ? c.getApplicationContext() : c;
         come = new OwnerQuestion(app, "meridian-online", "Agents from outside", "An online agent wants to use Meridian's tools", COME, "An agent wants to come in");
         act = new OwnerQuestion(app, "meridian-online-do", "What an outside agent wants to do", "Asked before anything runs or changes on this phone", DO, "An agent waits for you");
+        asks = new OwnerQuestion(app, "meridian-online-asks", "Questions of an outside agent", "It needs you to decide something", ASKS, "An agent has a question");
+        says = new OwnerQuestion(app, "meridian-online-says", "Messages of an outside agent", "It tells you what it did or found", SAYS, "An agent wrote to you");
+    }
+    /** an agent's words to the owner, over whatever he is using. A question waits for him, at most 20 minutes */
+    private static Map<String, Object> tell(String client, Map<String, Object> a) throws InterruptedException {
+        final CountDownLatch w = new CountDownLatch(1); final Map<String, Object> m = new LinkedHashMap<>(); final boolean q = "question".equals(a.get("kind"));
+        synchronized (TELL) {
+            if (letterWaits != null) return GateServer.said(false, "Not shown: your question is still open. Wait for its answer.");
+            long now = SystemClock.elapsedRealtime(); if (now - letterAt < 10_000) return GateServer.said(false, "Not shown: ten seconds between two messages.");
+            OwnerQuestion o = q ? asks : says; if (!o.can()) return GateServer.said(false, "Not shown: the owner switched these messages off.");
+            GateServer g = gate; if (g == null || !g.isOpen()) return GateServer.said(false, "The access is closed.");
+            letterAt = now; String id = "say-" + SystemClock.elapsedRealtimeNanos(), text = PhoneTools.str(a, "text").trim(); List<String> offers = new ArrayList<>();
+            for (String k : new String[] { "a", "b" }) if (q && a.get(k) != null) offers.add(PhoneTools.str(a, k).trim());
+            m.put("id", id); m.put("client", client); m.put("text", text); m.put("at", (double) System.currentTimeMillis()); m.put("question", q); m.put("offers", new ArrayList<Object>(offers));
+            letterSaid = null; letterWaits = q ? w : null; letter = m;
+            String chat = PhoneTools.chatOf(client); Intent goes = chat.isEmpty() ? null : app.getPackageManager().getLaunchIntentForPackage(chat); if (goes == null) goes = app.getPackageManager().getLaunchIntentForPackage(app.getPackageName());
+            final Intent to = goes; UI.post(() -> o.tell(id, client + (q ? " asks you" : " says"), text, q, offers, to, (i, yes, t) -> { if (q) heard(i, t); }));
+        }
+        if (!q) return GateServer.said(true, "Shown on the phone.");
+        try {   /* outside the lock: whoever writes meanwhile hears that a question is open */
+            boolean in = w.await(20, TimeUnit.MINUTES); String t = letterSaid;
+            if (!in) return GateServer.said(false, "The owner did not answer in 20 minutes.");
+            return t == null || t.isEmpty() ? GateServer.said(false, "The owner closed it without an answer. Do not ask the same again; go on with what needs no answer.") : GateServer.said(true, "The owner answers: " + t);
+        } finally { Map<String, Object> d = new LinkedHashMap<>(m); d.put("answer", letterSaid == null ? "" : letterSaid); d.put("over", true); letter = d; letterWaits = null; UI.post(asks::drop); }
+    }
+    private static boolean heard(String id, String t) {
+        Map<String, Object> m = letter; CountDownLatch w = letterWaits; if (m == null || w == null || !id.equals(m.get("id"))) return false;
+        letterSaid = t == null ? "" : t.length() > 2000 ? t.substring(0, 2000) : t; w.countDown(); return true;
     }
 
     /** what another station of Core does for the tools: hung in by Core (CoreApp), since they build on this one's users */
@@ -67,6 +97,14 @@ public final class OnlineApi {
     private static final class Phone implements GateServer.Hands {
         final PhoneTools own = new PhoneTools(SystemClock::elapsedRealtime);
         final Trip trip = new Trip(app, () -> { GateServer g = gate; return g != null && g.isOpen(); });
+        /** what runs for an agent now: who, which tool, since when */
+        final java.util.concurrent.CopyOnWriteArrayList<Object[]> doing = new java.util.concurrent.CopyOnWriteArrayList<>();
+        private volatile boolean watched;
+        /** the owner sees in Termux what an agent does there: one window for each online access (peer/online LiveLog) */
+        synchronized String watch(String client, boolean again) {
+            if (watched && !again) return ""; watched = true;
+            String no = WorkService.termuxWindow(app, client, meridian.peer.online.LiveLog.watch(client)); if (no != null) Log.w(TAG, no); return no == null ? "" : no;
+        }
         private volatile List<Object> theirs = new ArrayList<>(); private volatile String without = "";
         private java.util.concurrent.Future<?> reading; private final java.util.concurrent.ExecutorService reader = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "gate-parallel"); t.setDaemon(true); return t; });
 
@@ -87,12 +125,14 @@ public final class OnlineApi {
         /** every step is measured (Trip), also one that fails */
         @Override public Map<String, Object> use(String tool, Map<String, Object> args, String client, String visit) throws Exception {
             if (tool.equals("trip_log")) { String t = trip.text(PhoneTools.num(args, "lines", 200)), b = Boolean.TRUE.equals(args.get("last")) ? Trip.before(app) : t; Map<String, Object> r = new LinkedHashMap<>(); r.put("ok", true); r.put("text", b.isEmpty() ? "No earlier trip is kept." : b); return r; }
-            long t = SystemClock.elapsedRealtime(); trip.awake();
+            long t = SystemClock.elapsedRealtime(); trip.awake(); Object[] me = { client, tool, System.currentTimeMillis() }; doing.add(me);
             try { Map<String, Object> r = does(tool, args, client, visit); boolean ok = !Boolean.FALSE.equals(r.get("ok")); trip.step(client, tool, args, t, ok, ok ? "" : String.valueOf(r.get("text"))); return r; }
             catch (Exception e) { trip.step(client, tool, args, t, false, String.valueOf(e.getMessage())); throw e; }
+            finally { doing.remove(me); }
         }
         private Map<String, Object> does(String tool, Map<String, Object> args, String client, String visit) throws Exception {
-            if (PhoneTools.has(tool)) return PhoneWork.use(app, work, tool, args, OnlineApi::quiet);
+            if (tool.equals("tell_owner")) return tell(client, args);
+            if (PhoneTools.has(tool)) { if (tool.equals("run_command")) watch(client, false); return PhoneWork.use(app, work, tool, args, OnlineApi::quiet, client); }
             Map<String, Object> q = new LinkedHashMap<>(); q.put("tool", tool); q.put("args", args); q.put("client", client); q.put("visit", visit); q.put("allowed", true);   /* GateServer asks before it comes here */
             return engine("aurora.tool", q, 1500);
         }
@@ -100,7 +140,7 @@ public final class OnlineApi {
         @Override public PhoneTools.Ask asks(String client, String tool, Map<String, Object> args, String visit, boolean reads) {
             return PhoneTools.has(tool) ? own.asks(client, tool, args, visit) : GateServer.Hands.super.asks(client, tool, args, visit, reads);
         }
-        @Override public void granted(String visit, PhoneTools.Ask q) { own.granted(visit, q); changed(); }
+        @Override public void granted(String visit, PhoneTools.Ask q) { GateServer g = gate; boolean all = longer; longer = false; own.granted(visit, q, all && g != null ? g.until() - SystemClock.elapsedRealtime() : 0); changed(); }
         /* Core's desk hides what looks like a key before any engine gets it, so the owner would allow one text and another would run */
         @Override public String unfit(Map<String, Object> args) {
             for (Object v : args.values()) if (v instanceof String && !meridian.core.secrets.SecretScan.mask((String) v).equals(v)) return "Nothing was done: something in it looks like a password or a key, and Meridian does not pass those on. Send it without the value, for example read from a file or a variable.";
@@ -135,14 +175,17 @@ public final class OnlineApi {
         return (Map<String, Object>) m.get("output");
     }
 
+    /** the owner's second yes for Meridian's own apps: until the access ends (its hours are over, or he switches it off or sends the agent out) */
+    static final String LONGER = "Until Online ends";
+    private static volatile boolean longer;
     private static Boolean allow(String client, String tool, String what, long ms) throws InterruptedException {
         synchronized (ONE) {
             GateServer g = gate; if (g == null || !g.isOpen()) return false;
             String id = "do-" + SystemClock.elapsedRealtimeNanos(); CountDownLatch w = new CountDownLatch(1);
-            Map<String, Object> q = new LinkedHashMap<>(); q.put("id", id); q.put("client", client); q.put("tool", tool); q.put("text", what);
+            Map<String, Object> q = new LinkedHashMap<>(); q.put("id", id); q.put("client", client); q.put("tool", tool); q.put("text", what); final boolean hands = tool.startsWith("use Meridian's apps"); q.put("longer", false); longer = false;
             said = null; waits = w; open = q;
-            UI.post(() -> act.show(id, false, client + ": " + tool.replace('_', ' '), what, (i, yes, t) -> answer(i, yes)));
-            try { w.await(ms, TimeUnit.MILLISECONDS); return said; }
+            UI.post(() -> act.show(id, false, client + ": " + tool.replace('_', ' '), what, hands ? LONGER : "", (i, yes, t) -> { if (yes && LONGER.equals(t)) q.put("longer", true); answer(i, yes); }));
+            try { w.await(ms, TimeUnit.MILLISECONDS); longer = hands && Boolean.TRUE.equals(said) && Boolean.TRUE.equals(q.get("longer")); return said; }
             finally { open = null; waits = null; UI.post(act::drop); }
         }
     }
@@ -182,8 +225,8 @@ public final class OnlineApi {
     /** shut, by the owner or by itself: nobody waits any more and the tunnel's job ends (its script notices too) */
     private static void ended() {
         GateServer g = gate; if (g != null && !g.why().isEmpty()) last = g.why();
-        gate = null; Phone p = phone; phone = null; if (p != null) p.reader.shutdownNow(); CountDownLatch w = waits; if (w != null) { said = false; w.countDown(); }
-        UI.post(() -> { come.drop(); act.drop(); });
+        gate = null; Phone p = phone; phone = null; if (p != null) p.reader.shutdownNow(); CountDownLatch w = waits; if (w != null) { said = false; w.countDown(); } CountDownLatch l = letterWaits; if (l != null) l.countDown();
+        UI.post(() -> { come.drop(); act.drop(); asks.drop(); });
         String j = job; job = "";
         if (!j.isEmpty()) try { app.startService(new Intent(WorkService.ACTION).setClass(app, WorkService.class).putExtra("kind", "cancel").putExtra("app", "core").putExtra("id", j)); } catch (RuntimeException e) { Log.w(TAG, "the tunnel's job ends by itself", e); }
     }
@@ -207,6 +250,12 @@ public final class OnlineApi {
                 case "online.off": off(); last = ""; break;
                 case "online.allow": case "online.refuse": if (!answer(String.valueOf(in.get("id")), method.endsWith("allow"))) why = "That question is over."; break;
                 case "online.revoke": { GateServer g = gate; Phone p = phone; if (p != null) p.own.forget(String.valueOf(in.get("grant"))); if (g == null || !g.revoke(String.valueOf(in.get("grant")))) why = "It is not in any more."; break; }
+                case "online.answer": if (!heard(String.valueOf(in.get("id")), String.valueOf(in.get("text")))) why = "That question is over."; break;
+                case "online.watch": {
+                    Phone p = phone; Intent t = app.getPackageManager().getLaunchIntentForPackage("com.termux");
+                    why = p == null ? "Online access is off." : t == null ? "Termux is not on this phone." : p.watched ? "" : p.watch("Agent", false);
+                    if (why.isEmpty()) app.startActivity(t.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); break;
+                }
                 case "online.status": break;
                 case "online.trip": {
                     Phone p = phone; Map<String, Object> now = p == null ? null : p.trip.data(); boolean live = now != null && ((Number) now.get("steps")).intValue() > 0;
@@ -218,8 +267,9 @@ public final class OnlineApi {
             if (on) {
                 Map<String, Object> s = g.status(); Phone p = phone; r.put("agents", s.get("agents")); r.put("without", p == null ? "" : p.without);
                 if (p != null && s.get("agents") instanceof List) for (Object a : (List<?>) s.get("agents")) ((Map<String, Object>) a).put("hands", (double) p.own.minutes(String.valueOf(((Map<?, ?>) a).get("grant"))));
-                r.put("waiting", s.get("waiting")); r.put("shut", s.get("shut")); r.put("address", g.address()); r.put("tools", (double) g.toolCount()); r.put("toolsWhy", g.toolsWhy()); r.put("minutesLeft", (double) Math.max(0, (g.until() - SystemClock.elapsedRealtime()) / 60_000)); }
-            r.put("ok", why.isEmpty()); r.put("why", why); r.put("on", on); r.put("ended", last); r.put("question", open); r.put("canAsk", come.can() && act.can()); r.put("net", netOk());
+                List<Object> now = new ArrayList<>(); if (p != null) for (Object[] d : p.doing) { Map<String, Object> x = new LinkedHashMap<>(); x.put("who", d[0]); x.put("tool", d[1]); x.put("at", ((Long) d[2]).doubleValue()); now.add(x); }
+                r.put("now", now); r.put("waiting", s.get("waiting")); r.put("shut", s.get("shut")); r.put("address", g.address()); r.put("tools", (double) g.toolCount()); r.put("toolsWhy", g.toolsWhy()); r.put("minutesLeft", (double) Math.max(0, (g.until() - SystemClock.elapsedRealtime()) / 60_000)); }
+            r.put("ok", why.isEmpty()); r.put("why", why); r.put("on", on); r.put("ended", last); r.put("letter", letter); r.put("question", open); r.put("canAsk", come.can() && act.can()); r.put("net", netOk());
         } catch (RuntimeException e) { r.put("ok", false); r.put("why", String.valueOf(e.getMessage())); }
         return Json.json(r);
     }

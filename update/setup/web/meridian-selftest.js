@@ -60,7 +60,7 @@
   function startFar(q, ctx) {
     var d = data(), P = W.MeridianPhone, id = APP + "-" + Date.now().toString(36);
     if (!d || typeof d.put !== "function") return Promise.resolve({ ok: false, why: "Meridian Core is not here. Install or open Core" });
-    if (!P || typeof P.openApp !== "function") return Promise.resolve({ ok: false, why: "this page cannot open Core; start it in Core, System, Self-Test" });
+    if (!P || typeof P.openApp !== "function") return Promise.resolve({ ok: false, why: "this page cannot open Core; start it in Core, Health, Self-Test" });
     d.put(NS, "ask", JSON.stringify({ id: id, size: q.size, scope: q.scope, app: APP, at: Date.now() }));
     P.openApp("com.meridian.core");
     var t0 = Date.now();
@@ -68,7 +68,7 @@
       var a = J(d.get(NS, "answer"));
       if (a && a.id === id) return a.ok ? { ok: true } : { ok: false, why: String(a.why || "").replace(/\.$/, ""), declined: /You chose/.test(a.why) };
       if (ctx.signal && ctx.signal.aborted) return Promise.resolve({ ok: false, why: "stopped" });
-      if (Date.now() - t0 > ASK_MS) return { ok: false, why: "Core did not ask you. Open Core, System, Self-Test and start it there" };
+      if (Date.now() - t0 > ASK_MS) return { ok: false, why: "Core did not ask you. Open Core, Health, Self-Test and start it there" };
       return later(700).then(look);
     })();
   }

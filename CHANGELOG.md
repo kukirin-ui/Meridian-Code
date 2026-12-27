@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.3 (2026-12-27)
+
+- **It keeps itself in order.** Core repairs by itself what it can and shows only what needs you, one line each. Your apps stand on top with what each does now, and every list is a drawer.
+- **You see the work travel.** When something takes time, its way opens by itself: where it is, what each place gave and what failed, also for several works at once. A new Guide asks what you want to get done and leads you there.
+- **Faster and lighter.** Answers appear while the model writes them, and only the app you look at works: the others rest and give their memory back.
+
 ## 4.2.2 (2026-12-27)
 
 - **Models start again, each on its own port.** Core refused every model because the answer about it was cut on its way. Chat now takes Core's arrangement: MiniCPM on 8080, the 4B with all 14 adapters on 8081. When memory is short it takes a smaller one and says why.

@@ -115,7 +115,7 @@ public class SelfCheckTest {
         assertTrue(out.get(11).why, out.get(11).why.contains("Termux ended the job without a result"));
         assertEquals("the caretaker's lateness is already said by its own finding (care)", 0, ids(out).stream().filter(x -> x.equals("beat:core.caretaker")).count());
         int need = 0, worth = 0; for (SelfCheck.Finding x : out) if (x.level >= 2) need++; else worth++;
-        assertEquals("storage, setup, search, the 8081 port, the Termux trip, a failing pulse", "6 things need you.", SelfCheck.summary(need, worth));
+        assertEquals("storage, setup, search, the 8081 port, the Termux trip, a failing pulse", "6 things need you. 8 more are worth a look.", SelfCheck.summary(need, worth));
     }
 
     @Test public void portsNotStartedAreNotProblems() {
@@ -250,17 +250,26 @@ public class SelfCheckTest {
         assertEquals("", SelfCheck.boardRepair(b.all(), "board:none:x"));
     }
 
+    /** what Core can repair is Core's, what only the owner can do is his, and the rest stays out of his sight (27 December) */
+    @Test public void eachFindingIsForSomebody() {
+        SelfCheck.Finding setup = new SelfCheck.Finding("setup", 2, "t", "w", "fix", true, "setup"), port = new SelfCheck.Finding("portmodel:8085", 2, "t", "w", null, false, "x"),
+            crash = new SelfCheck.Finding("crash", 1, "t", "w", "Mark as seen", false, null), odd = new SelfCheck.Finding("err:?1", 1, "t", "w", null, false, null), off = new SelfCheck.Finding("board:x:internet", 1, "t", "", "Switch it on again", false, null);
+        assertEquals("core", SelfCheck.who(setup, true, false)); assertEquals("Core tried and it stayed", "you", SelfCheck.who(setup, false, false)); assertEquals("core", SelfCheck.who(setup, false, true));
+        assertEquals("you", SelfCheck.who(port, false, false)); for (SelfCheck.Finding f : List.of(crash, odd, off)) assertEquals(f.id, "info", SelfCheck.who(f, false, false));
+        assertTrue("a job told to stop is no fault", SelfCheck.notAFault(143, "setup-1")); assertTrue("nor is an agent's own command", SelfCheck.notAFault(2, "online-do-17")); assertFalse(SelfCheck.notAFault(1, "setup-1"));
+    }
+
     @Test public void anEngineThatDoesNotAnswerIsAnEntryUntilItAnswersOrDaysPass() {
         long now = 1_800_000_000_000L;
         java.util.List<SelfCheck.EngineDown> down = List.of(new SelfCheck.EngineDown("knowledge.find", "chat", "no answer in 10 s", now - 1000, 1),
-            new SelfCheck.EngineDown("knowledge.find", "parallel", "no answer in 10 s", now - 5000, 2), new SelfCheck.EngineDown("run.job", "chat", "no answer in 9 s", now - 4 * SelfCheck.DAY, 9));
+            new SelfCheck.EngineDown("knowledge.find", "parallel", "no answer in 10 s", now - 5000, 2), new SelfCheck.EngineDown("knowledge.near", "chat", "no answer in 10 s", now - 9000, 1), new SelfCheck.EngineDown("run.job", "chat", "no answer in 9 s", now - 4 * SelfCheck.DAY, 9));
         List<SelfCheck.Finding> got = SelfCheck.engineFindings(down, now);
         assertEquals(1, got.size());
-        SelfCheck.Finding x = got.get(0);
-        assertEquals("engine:knowledge.find", x.id); assertEquals(2, x.level);
+        SelfCheck.Finding x = got.get(0); assertTrue("one card for one engine, with every ask: " + x.why, x.why.contains("knowledge.find, knowledge.near"));
+        assertEquals("engine:knowledge", x.id); assertEquals("a note: the owner has nothing to repair", 1, x.level); assertEquals("info", SelfCheck.who(x, false, false));
         assertEquals("The Knowledge engine did not answer in Chat and Parallel.", x.title);
-        assertTrue(x.why, x.why.contains("no answer in 10 s (3 times)")); assertTrue(x.where, x.where.contains("Self-Test"));
+        assertTrue(x.why, x.why.contains("no answer in 10 s (4 times)")); assertTrue(x.where, x.where.contains("Self-Test"));
         SelfCheck.Facts f = new SelfCheck.Facts(); f.now = now; f.engines = down;
-        assertTrue(SelfCheck.look(f).stream().anyMatch(k -> k.id.equals("engine:knowledge.find")));
+        assertTrue(SelfCheck.look(f).stream().anyMatch(k -> k.id.equals("engine:knowledge")));
     }
 }

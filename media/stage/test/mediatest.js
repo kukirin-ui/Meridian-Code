@@ -70,9 +70,9 @@ ok(pickerPage.includes('accept="image/*,video/*,audio/wav,.obj"') && !pickerPage
 
 const disc = M.ready()[0];
 const ready = globalThis.MeridianRender.render(disc.scene);
-ok(ready.ok && pixels(ready.png).at(48, 48)[0] > 180, "the ready disc is red in the centre");
+ok(ready.ok && pixels(ready.png).at(disc.scene.w / 2, disc.scene.h / 2)[0] > 180, "the ready disc is red in the centre");
 const tone = M.ready()[1];
-ok(tone.scene.audio && tone.scene.frames === 8, "the ready move has frames and a tone");
+ok(tone.scene.audio && tone.scene.frames > 8 && tone.scene.fps >= 12, "the ready move has frames and a tone");
 const reds = new Uint8Array([200, 10, 10, 255, 200, 10, 10, 255]);
 ok(M.colourOf(reds, 1).join(",") === "200,10,10", "a photograph's average colour is read");
 ok(/Open photograph: 20x10, average colour 200,10,10/.test(M.photoLine({ w: 20, h: 10, avg: [200, 10, 10] })), "Ask is told about the open photograph");

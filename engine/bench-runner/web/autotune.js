@@ -158,7 +158,7 @@ MeridianPage.provide("bench.autotune", function () { return window.MeridianAutoT
           /* Stop ends the whole search, and the run it cut off is no result: it is measured again when the search goes on */
           if (!res || stopped() || (res.stopped && !res.crashed)) return quit({ stopped: true });
           /* neither is a Termux that did not answer; what was measured so far is kept */
-          if (res.ok === false && !res.crashed) return quit({ why: "Termux did not finish the test: " + (String(res.out || "").trim().split("\n").pop().slice(0, 160) || "no answer") + ". Nothing was changed; start it again to go on from here." });
+          if (res.ok === false && !res.crashed) return quit({ why: "Termux did not finish the test: " + (String(res.out || "").replace(/\n?exit \d+\s*$/, "").trim().split("\n").pop().slice(0, 160) || "no answer") + ". Nothing was changed; start it again to go on from here." });
           return capNow(d).then(function (cap) {
             last = String(res.out || "");
             var g = engineAsk("engine.tune", { op: "read", out: last }) || { rows: [], err: "" }, err = res.crashed ? "Crashed: " + String(res.crashed).slice(0, 140) : g.err;

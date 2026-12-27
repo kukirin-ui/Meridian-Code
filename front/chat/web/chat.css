@@ -501,6 +501,7 @@ details.pg-d[open]>summary::after{transform:rotate(-135deg);margin-bottom:-2px}
 .tp-bad{color:var(--th-warn,#fbbf24);font-size:12.5px;margin:4px 0}
 .tp-pr{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--x-line)}.tp-pr small{display:block;color:var(--x-mut);font-size:11.5px}
 .tp-save{display:flex;gap:8px;margin-top:8px}.tp-save input{flex:1}
+.x-how{margin-top:4px;font-size:12px}.x-how summary{cursor:pointer;list-style:none;opacity:.55;padding:6px 0;display:inline-block}.x-how summary::before{content:"+ "}.x-how[open] summary::before{content:"\2212 "}
 .x-aur{margin-top:8px;font-size:12px;opacity:.7}.x-aur summary{cursor:pointer;list-style:none;color:#c9a8ff}.x-aur summary::before{content:"✧ "}.x-aur div{margin-top:4px;line-height:1.45}
 
 /* 3.0.32 where a model runs: CPU / GPU and which llama.cpp */
@@ -563,7 +564,7 @@ details.pg-grp details.pg-grp{background:rgba(255,255,255,.02)}
 .pw-card .pw-b,.pw-win .pw-b,#pw-sheet .pw-b{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:0 12px;border:1px solid var(--x-line);border-radius:3px;background:rgba(255,255,255,.04);color:var(--x-fg);font-weight:600;font-size:12.5px;line-height:1;font-family:inherit;white-space:nowrap}
 .pw-b.pri{border-color:color-mix(in srgb,var(--x-a) 70%,transparent)!important;background:linear-gradient(135deg,color-mix(in srgb,var(--x-a) 42%,transparent),color-mix(in srgb,var(--x-b) 20%,transparent))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 4px 14px -4px color-mix(in srgb,var(--x-a) 60%,transparent)}
 .pw-b.bad{color:var(--th-bad,#ffb0bc)!important;border-color:rgba(255,107,129,.45)!important}
-.pw-b.sm{min-height:26px!important;padding:0 8px!important;font-size:11.5px!important}
+.pw-b.sm{min-height:32px!important;padding:0 8px!important;font-size:11.5px!important}
 .pw-b.wide{flex:2}
 .pw-b:disabled{opacity:.4;cursor:default}
 .pw-b.ic svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -709,3 +710,15 @@ html[data-theme="light"] .x-shead i{color:var(--accent,#5b38d6)}
 /* a Mermaid block drawn in an answer (media/diagram's picture); its source stays under it */
 .x-mmd{padding-bottom:4px}.x-mmd .mdg-in{margin:6px 8px}.x-mmd details{margin:0 10px 6px;font-size:12.5px}.x-mmd summary{min-height:32px;line-height:32px;color:var(--x-mut)}
 .x-mmdwhy{margin:0;padding:6px 12px 10px;font-size:12.5px;color:var(--x-mut)}
+/* the message box (the owner, 27 December: "too large, and a huge button to send"): the words get the width, the buttons stand
+   back. Each button is met in 44 px (its :after), however small it looks */
+html:root body .x-composer.x-pillbox{padding:4px 5px!important;border-radius:20px}
+.x-composer.x-pillbox .x-row{gap:3px!important;padding:0!important;align-items:flex-end}
+.x-composer.x-pillbox .x-row:before,.x-composer.x-pillbox:before{display:none!important}
+.x-composer.x-pillbox #xplus,.x-composer.x-pillbox #xmic,.x-composer.x-pillbox #send,.x-composer.x-pillbox #stop{width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;flex:0 0 32px!important;padding:0!important;margin:0!important}
+.x-composer.x-pillbox #xplus,.x-composer.x-pillbox #xmic{border-color:transparent!important;background:transparent!important;box-shadow:none!important}
+.x-composer.x-pillbox #send,.x-composer.x-pillbox #stop{box-shadow:0 2px 8px rgba(110,110,255,.28)!important}
+.x-composer.x-pillbox :is(#xplus,#xmic,#send,#stop) svg{width:17px;height:17px}
+.x-composer.x-pillbox :is(#xplus,#xmic,#send,#stop):after{content:"";position:absolute;left:50%;top:50%;width:36px;height:44px;transform:translate(-50%,-50%)}
+.x-composer.x-pillbox .x-field{flex:1 1 auto!important;min-width:0!important;min-height:32px!important}
+.x-composer.x-pillbox #draft{min-height:32px!important;max-height:116px;padding:6px 4px!important;margin:0!important;font-size:14px!important;line-height:20px!important}

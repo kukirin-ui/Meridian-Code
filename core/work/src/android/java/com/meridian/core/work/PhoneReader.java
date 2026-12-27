@@ -96,6 +96,12 @@ final class PhoneReader {
         if (!j.has("memTotal") && p != null && p.optLong("memTotal") > 0) {
             j.put("memTotal", p.optLong("memTotal") / 1024); j.put("memAvail", p.optLong("memFree") / 1024);
         }
+        /* storage in kB: Android's own numbers when df through the helper gave no /data row (S26, 27 December: "—" on EZ Mode) */
+        JSONObject dk = j.optJSONObject("disk");
+        if ((dk == null || dk.optLong("dataTotal") <= 0) && p != null && p.optLong("diskTotal") > 0) {
+            if (dk == null) j.put("disk", dk = new JSONObject());
+            dk.put("dataTotal", p.optLong("diskTotal") / 1024); dk.put("dataFree", p.optLong("diskFree") / 1024);
+        }
         /* Keep the same memory percentages available even when the elevated helper is not paired. */
         if (!j.has("physicalAvailPct")) {
             long total = j.optLong("memTotal", -1), available = j.optLong("memAvail", -1);

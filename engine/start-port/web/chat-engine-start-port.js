@@ -6,11 +6,13 @@
 /* ---------- 2.4.5: old built-in entries, real context, prompt fit, errors ---------- */
 /* ids of the three models that 2.1-2.4 put in the list by themselves; dropped when their file is not on the phone */
 
-/* Free RAM before a model loads: Core's helper asks Android to drop background apps (hardware/task-killer, MeridianStopApps). */
+/* Free RAM before a model loads: Core's helper asks Android to drop background apps (hardware/task-killer, MeridianStopApps).
+   The start waits for it (12 s at most): the Fit reads the free memory next, and read before the apps were gone it refused a
+   model that would have fitted (S26, 27 December: 230 MB short). */
 function meshFreeRam() {
-  if (!meshTune().freeRam || !window.MeridianStopApps || !MeridianCap.has("shell")) return false;
-  MeridianStopApps.run({ how: "kill", running: false, what: "Free RAM" });
-  return true;
+  if (!meshTune().freeRam || !window.MeridianStopApps || !MeridianCap.has("shell")) return Promise.resolve(false);
+  return Promise.race([MeridianStopApps.run({ how: "kill", running: false, what: "Free RAM" }).then(function (r) { return !!(r && r.ok); }, function () { return false; }),
+    new Promise(function (res) { setTimeout(function () { res(false); }, 12000); })]);
 }
 
 function fwTable() { try { return (window.MeridianBus && MeridianBus.models && MeridianBus.models()) || null; } catch (e) { return null; } }
@@ -74,8 +76,7 @@ function slotKeep() {
 function meshLoadNow(m) {
   return slotKeep().then(function () { return new Promise(function (resolve) {
     if (live) { live.status = "Freeing RAM, then loading " + m.name + "…"; paint(); }
-    meshFreeRam();
-    MeridianEngine.start(MAIN_PORT, MeridianPreset.forModel(MAIN_PORT, m), 900).then(function (res) {
+    meshFreeRam().then(function () { return MeridianEngine.start(MAIN_PORT, MeridianPreset.forModel(MAIN_PORT, m), 900); }).then(function (res) {
       if (res.why) { resolve({ ok: false, msg: res.why }); return; }
       const out = String(res.out || "");
       if (/READY/.test(out)) { if (/STANDALONE/.test(out)) watchSay(m.name + " started by Chat itself: Meridian Core is not running, so no memory check ran first", "warn"); m.loraIds = null; const li = out.match(/LORA_IDS (\[.*\])/); if (li) { try { const ids = {}; JSON.parse(li[1]).forEach(function (a) { if (a && a.path != null) ids[a.path] = a.id; }); m.loraIds = Object.keys(ids).length ? ids : null; } catch (e) { } }
@@ -97,7 +98,7 @@ function meshLoadNow(m) {
         const why = f[1] ? "needs about " + gb(f[1]) + " GB and " + gb(f[2]) + " GB is free" : f[3] || "does not fit into the free memory";
         watchSay(m.name + " did not start: " + why, "warn"); resolve({ ok: false, nofit: true, msg: m.name + (f[3] ? ": " : " ") + why + "." });
       }
-      else { watchSay(m.name + " did not start", "error"); if (MeridianPage.need("catalog.moe")) MeridianPage.need("catalog.moe").failed(m.id); resolve({ ok: false, msg: m.name + " did not start." + "\n```\n" + (out || "(no answer from the start script)").slice(-1500) + "\n```" }); }
+      else { watchSay(m.name + " did not start", "error"); if (MeridianPage.need("catalog.moe")) MeridianPage.need("catalog.moe").failed(m.id); resolve({ ok: false, msg: MeridianEngine.why(MAIN_PORT, m.name, out) || m.name + " did not start." + "\n```\n" + (out || "(no answer from the start script)").slice(-1500) + "\n```" }); }
     });
   }); });
 }
@@ -108,8 +109,8 @@ function roleStart(r) {
   const hold = typeof meshBusy === "function" ? meshBusy() : "";
   if (hold) return Promise.resolve({ ok: false, msg: hold });
   if (typeof roleBusy !== "undefined" && roleBusy) return Promise.resolve({ ok: false, msg: "Another model is starting." });
-  roleBusy = r; meshFreeRam();
-  return quietFirst().then(function () {
+  roleBusy = r;
+  return meshFreeRam().then(quietFirst).then(function () {
     const again = typeof meshBusy === "function" ? meshBusy() : "";
     if (again) return { ok: false, msg: again, held: true };
     return MeridianEngine.start(ROLES[r].port, MeridianPreset.forModel(ROLES[r].port, m));
@@ -127,7 +128,7 @@ function roleStart(r) {
     }
     if (startKilled(out)) { p.up[r] = ""; p.nctx[r] = 0; }
     if (/MISSING/.test(out)) { m.missing = true; p.note = m.name + ": the file is not on the phone."; }
-    else p.note = m.name + " did not start as " + ROLES[r].title + ". " + (out.split("\n").filter(Boolean).slice(-2).join(" ").slice(0, 200) || res.out || "");
+    else p.note = MeridianEngine.why(ROLES[r].port, m.name, out) || m.name + " did not start as " + ROLES[r].title + ". " + (out.replace(/\n?exit \d+\s*$/, "").split("\n").filter(Boolean).slice(-2).join(" ").slice(0, 200) || res.out || "");
     saveX(); chatFire("engine");
     return { ok: false, msg: p.note };
   }, function () {

@@ -17,6 +17,8 @@
 <script>
 /*#include meridian-bus.js#*/
 /*#include meridian-watch.js#*/
+/*#include meridian-eye.js#*/
+/*#include meridian-rest.js#*/
 </script>
 <script>
 /*#include meridian-priv.js#*/
@@ -242,11 +244,12 @@
 /* 3.0.00: the Studio */
 .ncstudio input, .ncstudio textarea, .ncstudio select { width: 100%; box-sizing: border-box; }
 .ncsq { margin: 10px 0; }
-.ncsgo { grid-template-columns: repeat(3, 1fr); }
+.ncsgo { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ncsgo .nmtile { min-height: 48px; }
 .studiolog { max-height: 40vh; overflow: auto; font: 12px/1.45 ui-monospace, monospace; opacity: .85; margin-top: 8px; }
 .studiolog:empty { display: none; }
 </style>
 <script src="meridian-schema-runtime.js"></script>
+<script src="meridian-route.js"></script>
 <script src="meridian-steps.js"></script>
 <script src="meridian-render.js"></script>
 <script src="meridian-diagram.js"></script>
@@ -278,6 +281,7 @@
 <script src="meridian-deck.js"></script>
 <script src="meridian-enginemap.js"></script>
 <script src="meridian-sysmap.js"></script>
+<script src="meridian-guide.js"></script>
 <script src="meridian-qa.js"></script>
 <script src="nullcloud-qa.js"></script>
 <script src="meridian-mem.js"></script>
@@ -1730,7 +1734,7 @@ function toolsView() {
         '<button class="ghost' + (cfg.mode === "solo" ? " on" : "") + '" type="button" data-cmode="solo">' + esc(t("modeSolo")) + '</button></div></article>' +
       (isFamily() ? fam : "") + solo +
       (window.MeridianFamilyUi ? window.MeridianFamilyUi.plate(SELF_PKG) : "") +
-      '<article class="plate"><p class="sec">System map</p><p class="muted">Every engine of Meridian, which ones this app has, and what works now.</p><button class="ghost" type="button" data-sysmap="1">Open the system map</button></article>' +
+      '<article class="plate"><p class="sec">Help</p><p class="muted">How to use it, and what Meridian does now.</p><button class="ghost" type="button" data-guide="start">Guide</button> <button class="ghost" type="button" data-sysmap="1">What it does</button></article>' +
     '</div>');
 }
 function seg(key, opts) {

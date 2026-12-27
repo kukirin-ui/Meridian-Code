@@ -1,6 +1,6 @@
-/* The system map: the same eleven engines in every app, from the repository's own tables; an ask lights the way between two
-   engines, a failed one says why, work in the other apps is Core's record, a part nobody looked at is not known, and every
-   engine's button leads to a page that exists.   node tools/check/test_stations.js front/shell */
+/* What Meridian does (the system map): a list a person reads, the same eleven things in every app; an ask says who asked whom about
+   what and how it ended, work in the other apps is Core's record, a part nobody looked at is never called fine, and every
+   button leads to a page that exists.   node tools/check/test_stations.js front/shell */
 "use strict";
 const fs = require("fs"), path = require("path");
 const K = require("../../../tools/check/testkit.js");
@@ -11,17 +11,13 @@ const APPS = ["chat", "core", "gaming", "nullcloud", "parallel"], app = {};
 APPS.forEach((a) => { app[a] = K.app(a); });
 const names = Object.keys(map.engines);
 for (const a of APPS) {
-  const p = JSON.parse(app[a].run("JSON.stringify(MeridianSystemMap.picture())")), es = p.entities.filter((e) => e.id !== "app");
-  ok(es.map((e) => e.id).join() === names.join() && app[a].run("MeridianDiagram.check(MeridianSystemMap.picture()).ok"), a + ": every engine is on the map, and no other", es.map((e) => e.id));
-  const lay = JSON.parse(app[a].run("JSON.stringify(MeridianDiagram.layout(MeridianSystemMap.picture()))"));
-  ok(lay.width <= 412 / (11 / 12) && lay.nodes.every((n, i) => lay.nodes.every((m, j) => i >= j || n.x + n.w <= m.x || m.x + m.w <= n.x || n.y + n.h <= m.y || m.y + m.h <= n.y)), a + ": it fits a phone with letters of 11 px, and no box covers another", lay.width);
-  ok(/data-sysmap|homeTile\("sysmap"/.test(fs.readFileSync(path.join(ROOT, "front", a, "web", { chat: "chat-front-chat.js", core: "core-page.js" }[a] || "index.html"), "utf8")), a + ": its own page has a way to the map");
+  const r = JSON.parse(app[a].run("JSON.stringify(MeridianSystemMap.rows())")), h = app[a].run("MeridianSystemMap.html()");
+  ok(r.map((x) => x.id).sort().join() === names.slice().sort().join() && r.every((x) => x.title !== x.id && x.good && x.title.length < 28), a + ": everything Meridian can do is on the list, in plain words", r.map((x) => x.title));
+  ok((h.match(/data-msm-row=/g) || []).length === names.length && !/undefined|\[object/.test(h), a + ": one line each");
+  ok(/data-sysmap|homeTile\("sysmap"/.test(fs.readFileSync(path.join(ROOT, "front", a, "web", { chat: "chat-front-chat.js", core: "core-page.js" }[a] || "index.html"), "utf8")), a + ": its own page has a way to it");
 }
-const g = JSON.parse(app.gaming.run("JSON.stringify(MeridianSystemMap.picture())")).entities.find((e) => e.id === "lab"), pl = JSON.parse(app.parallel.run("JSON.stringify(MeridianSystemMap.picture())")).entities.find((e) => e.id === "lab");
-ok(g.off && !pl.off && /in Parallel/.test(g.sub[0].s), "an engine with no part in this app is drawn as that, with where it is", g.sub);
-const know = JSON.parse(app.gaming.run("JSON.stringify(MeridianSystemMap.picture())")).entities;
-ok(/not known/.test(know[0].sub[0].s) && /not known/.test(know[0].sub[1].s), "without Core the map says what is not known, and invents nothing", know[0].sub);
-ok(/not known/.test(know[1].detail.html) && !/>ok</.test(know[1].detail.html), "a part nobody looked at is not known, never fine");
+const alone = JSON.parse(app.gaming.run("JSON.stringify(MeridianSystemMap.rows())"));
+ok(alone.every((x) => x.dot !== "ok") && /Core does not answer/.test(app.gaming.run("MeridianSystemMap.html()")), "without Core it says once that nothing is known, and calls nothing ready", alone.map((x) => x.word));
 
 /* the page an engine lives on is a screen its app has */
 for (const n of names) {
@@ -35,14 +31,15 @@ ok(app.core.run("MeridianShortcut.go('nosuch')") === false, "a screen an app doe
   c.run("window.MeridianData = { available: function () { return '1'; }, get: function (n) { return n === 'board' ? JSON.stringify({ facts: [{ id: 'engine/router:p', owner: 'engine/router', state: 'degraded', words: 'Port 8081 has no model' }] }) : ''; }, list: function (n) { return n === 'port.tlm.work.parallel' ? JSON.stringify({ j: JSON.stringify({ data: { state: 'running', kind: 'http', route: { job: 'fixer', port: 8080 } } }), k: JSON.stringify({ data: { state: 'done', kind: 'termux' } }) }) : '{}'; } };"
     + "MeridianEngines.answer('knowledge', 'find', function () { return new Promise(function (r) { window.__go = r; }); }); MeridianEngines.answer('knowledge', 'choose', function () { throw new Error('the store is locked'); });"
     + "window.__p = MeridianEngines.ask('knowledge', 'find', { q: 'private words' }, { from: 'fixer' }); MeridianSystemMap.refresh();");
-  let p = JSON.parse(c.run("JSON.stringify(MeridianSystemMap.picture())")), rel = (a, b) => p.relations.find((r) => r.from === a && r.to === b), ent = (i) => p.entities.find((e) => e.id === i);
-  ok(rel("repair", "knowledge").state === "running" && ent("knowledge").state === "running" && /answers: find/.test(ent("knowledge").sub[1].s), "while an ask runs, the way it took and the engine it reached are lit", [rel("repair", "knowledge"), ent("knowledge").sub]);
-  ok(/Parallel: model for fixer on 8080/.test(ent("app").sub[1].s) && ent("models").state === "running" && ent("run").state === "", "work in another app is what Core records as running, and only that", ent("app").sub);
-  ok(/degraded/.test(ent("models").detail.html) && /Port 8081 has no model/.test(ent("models").detail.html), "a part's state is what Core's Board says, in its words");
-  c.run("window.__go({})"); await new Promise((r) => setTimeout(r, 30));
-  c.run("window.__q = MeridianEngines.ask('knowledge', 'choose', {}, { from: 'coder' })"); await new Promise((r) => setTimeout(r, 30));
-  p = JSON.parse(c.run("JSON.stringify(MeridianSystemMap.picture())"));
-  ok(rel("repair", "knowledge").state === "done" && rel("build", "knowledge").state === "failed" && ent("knowledge").state === "failed" && /the store is locked/.test(ent("knowledge").detail.html), "an ask that ended leaves its way green or red, and a failed one says why", [rel("repair", "knowledge"), rel("build", "knowledge")]);
-  ok(!/private words/.test(JSON.stringify(p)) && !/private words/.test(c.run("JSON.stringify(MeridianSystemMap.asks())")), "nothing of what was asked is on the map");
+  const read = () => ({ now: JSON.parse(c.run("JSON.stringify(MeridianSystemMap.now())")), row: (id) => JSON.parse(c.run("JSON.stringify(MeridianSystemMap.rows())")).find((x) => x.id === id), html: (id) => c.run("MeridianSystemMap.show(" + JSON.stringify(id) + "), MeridianSystemMap.html()") });
+  let r = read(), ask = r.now.find((x) => x.to === "Knows and remembers");
+  ok(ask && ask.on && ask.from === "Repairs code" && /what the library knows about a question/.test(ask.what) && r.row("knowledge").word === "Working", "while an ask runs it says who asks whom, and about what", r.now);
+  ok(r.now.some((x) => x.on && x.from === "Parallel" && /fixer on port 8080/.test(x.what)) && r.row("models").word === "Working" && r.row("run").word !== "Working", "work in another app is what Core records as running, and only that", r.now);
+  ok(/Port 8081 has no model/.test(r.html("models")), "a part that is out says why, in the Board's words");
+  c.run("window.__go({})"); await new Promise((f) => setTimeout(f, 30));
+  c.run("window.__q = MeridianEngines.ask('knowledge', 'choose', {}, { from: 'coder' })"); await new Promise((f) => setTimeout(f, 30));
+  r = read();
+  ok(r.now.some((x) => !x.on && !x.bad && x.from === "Repairs code" && / ?m?s$/.test(x.end)) && r.now.some((x) => x.bad && x.from === "Writes programs" && /the store is locked/.test(x.end)) && r.row("knowledge").word === "Failed last time", "an ask that ended says how long it took, a failed one why", r.now);
+  ok(!/private words/.test(JSON.stringify(r.now) + r.html("knowledge")) && !/private words/.test(c.run("JSON.stringify(MeridianSystemMap.asks())")), "nothing of what was asked is on it");
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })();

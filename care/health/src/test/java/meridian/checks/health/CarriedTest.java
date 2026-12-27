@@ -48,7 +48,7 @@ public class CarriedTest {
         assertFalse("suspended autonomy stops it", SelfCheck.autoAllowed(SelfCheck.WRITE, true, true, 0));
         assertFalse("only safe repairs", SelfCheck.autoAllowed(SelfCheck.WRITE, false, false, 0));
         assertEquals("All good. Nothing needs you.", SelfCheck.summary(0, 0));
-        assertEquals("One thing needs you.", SelfCheck.summary(1, 3));
+        assertEquals("One thing needs you. 3 more are worth a look.", SelfCheck.summary(1, 3));
         assertEquals("All works. 2 things are worth a look.", SelfCheck.summary(0, 2));
     }
 

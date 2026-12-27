@@ -112,7 +112,7 @@
     if (S.text != null) h += '<pre class="x-pre st-pre">' + W.esc(S.text) + '</pre>';
     return h;
   }
-  function act(sh, done) { run(sh, 120).then(function (r) { var o = String(r.out || "").trim(); if (/^ERR/m.test(o) || !r.ok) W.toast(o.split("\n").pop() || "It did not work"); else if (done) W.toast(done); list(); }); }
+  function act(sh, done) { run(sh, 120).then(function (r) { var o = String(r.out || "").trim(); if (/^ERR/m.test(o) || !r.ok) W.toast(o.replace(/\n?exit \d+\s*$/, "").trim().split("\n").pop() || "It did not work"); else if (done) W.toast(done); list(); }); }
 
   function wire() {
     var $ = function (id) { return document.getElementById(id); }, on = function (id, f) { var e = $(id); if (e) e.onclick = f; };

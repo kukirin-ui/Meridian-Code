@@ -257,6 +257,9 @@
   /* knowledge.brief: who the model is and what it has here, sized for it; method: the long way of working (for a big model) */
   MeridianEngines.answer("knowledge", "brief", function (i) {
     var size = i.size === "mini" || i.size === "small" ? i.size : "full", t = agent({ app: i.app || APP, size: size });
+    /* what he said he is (the guide's "What are you?"): the answer fits his work */
+    var is = ""; try { is = String(W.MeridianData && W.MeridianData.get("aurora", "worksAs") || "").replace(/[^\p{L}\p{N} \/-]/gu, "").slice(0, 60); } catch (e) { is = ""; }
+    if (t && is && is !== "null") t += "\nThe user said he is: " + is + ". Pick examples and words that fit; do not mention it.";
     return { verdict: t ? "found" : "nothing", text: t || "You are Meridian, the user's assistant on this phone. Reply in the language of the user's last message (Croatian or English).", method: i.method === true ? String(W.APEX_PROMPT || "") : "" };
   });
   /* Search-index is a higher engine station: the library receives its implementation through the declared page capability. */

@@ -127,4 +127,13 @@ public final class FitTest {
         }
         assertTrue(same + " " + guessed + " " + notMoe, same > 500 && guessed > 500 && notMoe > 500);
     }
+
+    /** the S26 on 27 December: 5,484 MB needed, 5,530 free, 12.8 GB of virtual RAM free: it ran. Refused until 4.2.3 */
+    @Test public void theOtherAppsMoveIntoVirtualRam() {
+        assertEquals(1024, Fit.margin(1024, -1)); assertEquals("a little virtual RAM is no room", 1024, Fit.margin(1024, 3000));
+        assertEquals(256, Fit.margin(1024, 12837)); assertEquals("the owner's smaller margin stays", 100, Fit.margin(100, 12837));
+        assertEquals(Fit.Status.TIGHT, Fit.status(5484, Fit.margin(1024, -1), 0, 5760)); assertEquals(Fit.Status.FIT, Fit.status(5484, Fit.margin(1024, 12837), 0, 5760));
+        assertEquals("never the model itself", Fit.Status.NO_FIT, Fit.status(5484, Fit.margin(1024, 16000), 0, 5000));
+        assertEquals(256, new Fit.Policy().virtual(12837).marginMb);
+    }
 }

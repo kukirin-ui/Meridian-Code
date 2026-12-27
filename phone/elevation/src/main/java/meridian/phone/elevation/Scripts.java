@@ -62,9 +62,9 @@ final class Scripts {
         + "  case \"$w\" in */*) FRONT=${w%%/*};; PopupWindow*) FRONT=$(dumpsys activity activities 2>/dev/null | grep -m1 -oE '(topResumedActivity|mResumedActivity|ResumedActivity)[^/]* [A-Za-z][A-Za-z0-9_.]*/' | grep -oE '[A-Za-z][A-Za-z0-9_.]*/$'); FRONT=${FRONT%/};; '') FRONT='(nothing)';; *) FRONT=\"($w)\";; esac\n"
         + "}\n";
     static final String FAR = FAR_FRONT + "far_front; case \"$1:$FRONT\" in \"$FRONT:$FRONT\"|family:com.meridian.core|family:com.meridian.chat|family:com.meridian.shell.gaming|family:com.meridian.parallel|family:com.meridian.nullcloud) :;; *) echo \"FRONT $FRONT\"; exit 3;; esac\n";
-    /** the numbers of Meridian's own questions among the notifications (OwnerQuestion: peer/online 7460 and 7461, front/shell 7440) */
+    /** the numbers of Meridian's own questions among the notifications (OwnerQuestion: peer/online 7460, 7461 and 7462, front/shell 7440) */
     static final Pattern FILM = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,60}");
-    static final String FAR_FREE = "cmd notification list 2>/dev/null | grep -qE '\\|com\\.meridian[a-z.]*\\|(7440|7460|7461)\\|' && { echo ASKING; exit 4; }\n";
+    static final String FAR_FREE = "cmd notification list 2>/dev/null | grep -qE '\\|com\\.meridian[a-z.]*\\|(7440|7460|7461|7462)\\|' && { echo ASKING; exit 4; }\n";
     static final String PRELUDE = "for d in /data/local/tmp /sdcard; do if mkdir -p \"$d/.meridian\" 2>/dev/null && [ -w \"$d/.meridian\" ]; then HOME=$d; break; fi; done\n";
     static final String PW_MON = "PV=$(cat /sys/class/power_supply/battery/voltage_now 2>/dev/null); PI=$(cat /sys/class/power_supply/battery/current_now 2>/dev/null)\n"
             + "if [ -z \"$PI\" ]; then for f in /sys/class/power_supply/*/current_now; do x=$(cat $f 2>/dev/null); if [ -n \"$x\" ] && [ \"$x\" != 0 ]; then PI=$x; d=${f%/*}; PV=$(cat $d/voltage_now 2>/dev/null); break; fi; done; fi\n"
@@ -374,8 +374,9 @@ final class Scripts {
             new Arg("NAME", Pattern.compile("selftest-[0-9]{8}-[0-9]{4,6}-[a-z0-9-]{1,40}")));
         /* only the family's own apps: Self-Test's Recovery never stops a system or other app (docs/history/reviews/SELFTEST-SECURITY.md 4) */
         add("qa.stop", null, 0, "am force-stop \"$1\" && echo \"STOPPED $1\"\n", new Arg("PKG", Pattern.compile("com\\.meridian(\\.[a-z][a-z0-9_]{0,40}){1,3}")));
-        add("qa.log", null, 0, "p=$(pidof \"$1\" 2>/dev/null | awk '{print $1}')\n"
-            + "if [ -n \"$p\" ]; then logcat -d -t 1500 --pid=\"$p\" 2>/dev/null; echo __SYSTEM; logcat -d -t 4000 2>/dev/null | grep -F \"$1\" | tail -n 100; else logcat -d -t 2000 2>/dev/null | grep -F \"$1\" | tail -n 200; fi; true\n", new Arg("PKG", PKG));
+        add("qa.log", null, 0, "quiet() { grep -vE ' (ConnectivityManager|NetworkSecurityConfig|InsetsController|ViewRootImpl|BLASTBufferQueue|SurfaceComposerClient|InputMethodManager|WindowOnBackDispatcher)[^:]*:'; }\n"   /* Android's own chatter filled every line of it */
+            + "p=$(pidof \"$1\" 2>/dev/null | awk '{print $1}')\n"
+            + "if [ -n \"$p\" ]; then logcat -d -t 4000 --pid=\"$p\" 2>/dev/null | quiet | tail -n 1500; echo __SYSTEM; logcat -d -t 4000 2>/dev/null | grep -F \"$1\" | tail -n 100; else logcat -d -t 2000 2>/dev/null | grep -F \"$1\" | tail -n 200; fi; true\n", new Arg("PKG", PKG));
         add("qa.screen", null, 0, "echo \"AWAKE=$(dumpsys power 2>/dev/null | grep -m1 -oE 'mWakefulness=[A-Za-z]+' | cut -d= -f2)\"\n"
             + "echo \"LOCK=$(dumpsys window 2>/dev/null | grep -m1 -oE '(isKeyguardShowing|mShowingLockscreen|mDreamingLockscreen)=(true|false)')\"\n");
         add("qa.top", null, 0, "p=$(dumpsys activity activities 2>/dev/null | grep -m1 -oE '(topResumedActivity|mResumedActivity|ResumedActivity)[^\n]* [A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+' | grep -oE '[A-Za-z][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+' | head -n 1 | cut -d/ -f1)\n"
@@ -433,6 +434,24 @@ final class Scripts {
             + "  case \"$STOPOK\" in *\" $p \"*) if [ \"$HOW\" = kill ]; then am kill \"$p\" 2>/dev/null && N=$((N+1)); else am force-stop \"$p\" 2>/dev/null && N=$((N+1)); fi;; esac\n"
             + "done\n"
             + "echo \"STOPPED $N\"\n", new Arg("HOW", Pattern.compile("kill|force-stop")), new Arg("RUNNING", Pattern.compile("0|1")), new Arg("GMS", Pattern.compile("0|1")), new Arg("EXTRAS", Pattern.compile("0|1")));
+        /* Room for a model without closing anything: Android itself moves what other apps hold in RAM into the phone's virtual RAM
+           ("am compact full PROCESS", source.android.com/docs/core/perf/cached-apps-freezer). The largest first, until UNTIL MB
+           are free, for at most 14 s; never the app in front, the keyboard, Core or Termux (the models live there).
+           Its answer is what was measured, not what was asked: MOVED apps, free before, free after, moved (MB). */
+        add("ram.move", null, 0, "M=\"${MERIDIAN_MEMINFO:-/proc/meminfo}\"; mb() { awk -v k=\"$1:\" '$1 == k { print int($2 / 1024) }' \"$M\"; }\n"
+            + "B=$(mb MemAvailable); S=$(mb SwapFree); N=0; E=$(( $(date +%s) + 14 ))\n"
+            + "[ \"${S:-0}\" -lt 1024 ] && { echo \"MOVED 0 $B $B 0\"; echo \"NOSWAP\"; exit 0; }\n"
+            + "F=$(dumpsys activity activities 2>/dev/null | grep -m 1 -E 'topResumedActivity|mResumedActivity' | grep -oE '[A-Za-z0-9_.]+/' | head -n 1 | tr -d /)\n"
+            + "K=$(settings get secure default_input_method 2>/dev/null | cut -d/ -f1)\n"
+            + "for p in $(ps -A -o RSS,NAME 2>/dev/null | sort -rn | awk '$1 > 40000 && $2 ~ /^[A-Za-z][A-Za-z0-9_]*[.][A-Za-z0-9_.]+(:[A-Za-z0-9_.]+)?$/ { print $2 }' | head -n 48); do\n"
+            + "  case \"${p%%:*}\" in \"$F\"|\"$K\"|com.termux*|com.meridian.core|com.android.systemui) continue;; esac\n"
+            + "  [ \"$(mb MemAvailable)\" -ge \"$1\" ] && break\n"
+            + "  [ \"$(date +%s)\" -ge \"$E\" ] && break\n"
+            + "  am compact full \"$p\" >/dev/null 2>&1 && N=$((N+1))\n"
+            + "done\n"
+            + "[ \"$N\" -gt 0 ] && sleep 1\n"
+            + "V=$((S - $(mb SwapFree))); [ \"$V\" -lt 0 ] && V=0\n"
+            + "echo \"MOVED $N $B $(mb MemAvailable) $V\"\n", new Arg("UNTIL", Pattern.compile("\\d{3,6}")));
         add("doctor.netState", null, 0, "echo \"AIRPLANE=$(settings get global airplane_mode_on)\"\n"
             + "echo \"WIFI=$(settings get global wifi_on)\"\n"
             + "echo \"DATA=$(settings get global mobile_data)\"\n"
@@ -562,7 +581,7 @@ final class Scripts {
         if (op.startsWith("tune.")) return Ops.GAMING.equals(caller) || Ops.PARALLEL.equals(caller);
         if (op.startsWith("mode.")) return Ops.CORE.equals(caller);
         /* Release RAM: Chat's Phone page and Free RAM before a model, Parallel's Doctor, Gaming; Core keeps what is never stopped */
-        if ("apps.stop".equals(op)) return Ops.CHAT.equals(caller) || Ops.PARALLEL.equals(caller) || Ops.GAMING.equals(caller);
+        if ("apps.stop".equals(op) || "ram.move".equals(op)) return Ops.CHAT.equals(caller) || Ops.PARALLEL.equals(caller) || Ops.GAMING.equals(caller);
         if (op.startsWith("doctor.") || "pm.install".equals(op)
                 || "logs.collect".equals(op) || "vm.grant".equals(op) || "vm.revoke".equals(op)) return Ops.PARALLEL.equals(caller);
         if (op.startsWith("iso.") || op.startsWith("rec.") || op.startsWith("fp.")

@@ -352,6 +352,7 @@
     box.querySelector(".mau-t").innerHTML = esc(text) + (opt.note ? "<small>" + esc(opt.note) + "</small>" : "");
     box.querySelector(".mau-c").innerHTML = chips.map(function (c, i) { return '<button type="button" data-i="' + i + '"' + (c.go ? ' class="go"' : "") + ">" + (CHIPICON[c.t] || "") + esc(c.t) + "</button>"; }).join("");
     /* "Let me think…" is a wait, not a turn of the conversation: it is not kept for her model */
+    if (tells && !opt.think) { if (Date.now() > tells.until) tells = null; else try { tells.to(text); } catch (e) { tells = null; } }
     if (!opt.think) { history.push({ r: "aurora", t: text }); if (history.length > 12) history.splice(0, history.length - 12); }
     publishTalk();
     layout();
@@ -661,7 +662,7 @@
         spot(null);
         var next = ["chat", "gaming", "parallel", "nullcloud"].filter(function (a) { return a !== APP && !load().shown["app." + a]; })[0];
         if (!next) { mark("apps"); return finish(); }
-        say(ABOUT[next] + " Shall we open " + NAMES[next] + "? I continue there.", [C("Open " + NAMES[next], function () { var s = load(); s.tour = true; save(s); openApp(next); }, true), C("Later", function () { pause(); })]);
+        say(ABOUT[next] + " Shall we open " + NAMES[next] + "? I continue there.", [C("Open " + NAMES[next], function () { var s = load(); s.tour = true; s.sent = next; s.sentAt = Date.now(); save(s); openApp(next); }, true), C("Later", function () { pause(); })]);
       } }
   ];
   /* in an app other than Core: the app in one line, then its pages, each explained by its own words once you are there */
@@ -703,6 +704,8 @@
     say(t, sc.controls.length ? [C("What should I do first?", function () { suggest(); }, true)] : []);
   }
   /* what to do next: what is not done yet, here first */
+  /* front/shell meridian-guide.js: what he wants to get done, how the apps work, and what she understands */
+  function guide(tab) { var G = null; try { G = MeridianPage.need("shell.guide"); } catch (e) { G = null; } if (!G || !G.open(tab)) return false; close(); return true; }
   function suggest() {
     var s = load(), m = core() ? missingSetup(setup()) : [], h = health() || {}, wc = waitingCards();
     if (m.length) return say("Finish the setup first: " + m[0].title + ". " + m[0].why, [C("Show me", function () { step(true); }, true)]);
@@ -851,6 +854,20 @@
       say(r.output.text, r.verdict === "unreadable" ? [] : [C("Show me", function () { showHealth(); }, true), C("Okay", close)]);
     });
   }
+  /* what is hers also when it is written in Chat: work and ways that her rules know for certain (no model is asked). Chat hands
+     it over instead of only talking about it (the owner, 27 December: "who may do things, and take me there") */
+  var WAY = /^(?:please |molim te |hajde |ajde )?(?:open|go to|take me to|bring me to|show me where|where (?:is|are|do i find)|otvori|odvedi me (?:u|na|do)|vodi me (?:u|na|do)|idi (?:u|na)|gdje (?:je|su|se nalazi)|pokazi gdje)\b/i,
+    PLACE = /\b(core|chat|gaming|parallel|nullcloud|aurora|fixer|coder|media|labs?|console|konzol\w*|sandbox|health|zdravlj\w*|setup|self-?test|settings|postavk\w*|models?|model\w*|ports?|port\w*|monitor|governor|theme|tem[aeu]|library|knjiznic\w*|online|security|network|mrez\w*|upkeep|files|datotek\w*|battery|baterij\w*|hardware|tools|alat\w*)\b/i;
+  function hers(raw) {
+    var t = String(raw || "").trim(), p = t.normalize ? t.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : t; if (!enabled() || !t || t.length > 160 || /[\n`]/.test(t)) return "";
+    if (/^(hey\s+|ok\s+)?aurora\b[\s,:]+\S/i.test(t)) return "you called her";
+    if (selfTestIntent(t)) return "Self-Test"; if (switchIntent(t)) return "a switch";
+    try { var d = W.MeridianPlan && MeridianPlan.direct(t); if (d && !MeridianPlan.check(d, t)) return MeridianPlan.say(d) || "the phone"; } catch (e) { }
+    return WAY.test(p) && PLACE.test(p) && p.split(/\s+/).length <= 9 ? "the way there" : "";
+  }
+  /* she does it, and everything she says about it for the next minutes is told to the one who handed it over */
+  var tells = null;
+  function take(raw, tell) { tells = { to: tell, until: Date.now() + 5 * 60000 }; return hear(raw, true); }
   function hear(raw, typed) {
     if (utter) cutSpeech();
     var text = String(raw || "").replace(/^\s*(hey\s+|ok\s+)?aurora[\s,.:!]*/i, "").trim(), low = text.toLowerCase().replace(/[.!?]+$/, "");
@@ -919,6 +936,7 @@
     }
     if (RX.repeat.test(low)) { var last = history.filter(function (x) { return x.r === "aurora"; }).pop(); if (last) say(last.t, chips); return true; }
     if (RX.what.test(low)) { explain(); return true; }
+    if (/^(guide|manual|help|your commands|commands|what can (i|you) (say|do)( to you)?|vodic|vodič|prirucnik|priručnik|pomoc|pomoć|komande|naredbe|(sto|što|sta|šta) (sve )?(znas|znaš|mozes|možeš)( raditi)?)$/.test(low) && guide(/guide|manual|help|vodi|priru|pomo/.test(low) ? "start" : "say")) return true;
     if (RX.first.test(low)) { suggest(); return true; }
     if (RX.ok.test(low)) { tellHealth(); return true; }
     if (RX.news.test(low)) {
@@ -1248,7 +1266,11 @@
   function reading() { return !!(W.MeridianWhatsNew && W.MeridianWhatsNew.open !== false && Date.now() - bornAt < 600000); }
   var bornAt = Date.now();
   function meet(asked) {
-    var s = load(); if (s.met) { if (s.tour && !core()) setTimeout(function go() { if (reading()) setTimeout(go, 1500); else appTour(); }, 2200); return; }
+    var s = load(); if (s.met) {
+      /* the tour goes on by itself only in the app he was just sent to by it; a page opened for work is not interrupted (S26, 27 December: "Tap Ports." in the middle of putting a model on a port) */
+      if (s.tour && !core() && s.sent === APP && Date.now() - (s.sentAt || 0) < 90000) setTimeout(function go() { if (reading()) setTimeout(go, 1500); else { var q = load(); q.sent = ""; save(q); appTour(); } }, 2200);
+      return;
+    }
     if (!intro()) return;
     if (!asked && reading()) { setTimeout(function () { if (enabled()) meet(); }, 1500); return; }
     var n = name();
@@ -1291,7 +1313,7 @@
   function afterPaint(f) { if (W.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(function () { idle(f, 600); }, 0); }); else idle(f, 600); }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", function () { afterPaint(start); }); else afterPaint(start);
 
-  W.MeridianAurora = { _x: function () { met(); close(); }, enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(true); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })].concat(verbChips())); },
+  W.MeridianAurora = { _x: function () { met(); close(); }, enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(true); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("Guide", function () { guide("start"); }), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })].concat(verbChips())); },
     close: close, hear: function (t) { return enabled() ? hear(t, true) : false; },   /* a spoken question (the wake word) is a turn too */ say: function (t, c) { if (enabled()) say(t, c); },
     /* Share → Ask Aurora: the shared text in her field, ready to ask about or send; a file goes to Chat instead */
     share: function (t, files) {
@@ -1301,7 +1323,7 @@
       var inp = box && box.querySelector("input"); if (inp) inp.value = String(t || "").slice(0, 4000);
     },
     turbo: function () { if (enabled()) turbo(); }, turboSet: function (on) { if (enabled()) turboSet(!!on); },
-    tour: function () { if (enabled()) step(true); }, state: load, screen: screen, check: function () { if (enabled()) notice(); }, facts: facts, talk: talkNow, hold: function () { cutSpeech(); } };
+    tour: function () { if (enabled()) step(true); }, state: load, screen: screen, check: function () { if (enabled()) notice(); }, facts: facts, hers: hers, take: take, talk: talkNow, hold: function () { cutSpeech(); } };
   /* test hook only (voice/aurora/test/chiptest.js): the page harness draws no chips, so a test reads her chips (their
      labels, in order) and taps one by its label as the owner would; nothing else reads or changes them */
   W.MeridianAurora._chips = function () { return chips.map(function (c) { return c.t; }); };

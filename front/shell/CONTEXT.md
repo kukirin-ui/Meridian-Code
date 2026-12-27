@@ -69,12 +69,21 @@ only then, so at the first screen Android shows its own back-to-home preview.
 - `meridian-deck.js` guards `setField` (blocks `type="password"`, secret/token/key fields, and `RISKY`-labeled inputs), `press` / `goPage` / `takeGo` (blocks cross-app `deck-go` from clicking `RISKY` controls), expands `RISKY` across English and Croatian mutating verbs while keeping navigation/read labels unblocked, and passes `{ noAsk: true }` in `heardWatch` when `MeridianAurora` is absent.
 - Regression coverage: `node tools/check/test_stations.js front/shell` (`deckriskytest.js`).
 
-## The system map
+## The guide
+
+`web/meridian-guide.js` (any button with `data-guide`, and Aurora's words "guide", "commands", "vodič", "komande") asks first: what do you
+want to get done, and what are you (the Career Library's professions and a few everyday ones). A goal is a way of steps on the real
+pages, also across the apps; its place is kept in Core's shared data (`aurora/way`), what the owner said he is in `aurora/work` and
+`aurora/worksAs`, which library/pack gives to the models. `test/guidetest.js` holds the content against the pages, the Career Library
+and Aurora's own rules: nothing in it may be promised and missing.
+
+## What Meridian does (the system map)
 
 `web/meridian-sysmap.js` (any button with `data-sysmap`: the work steps' foot, Chat's drawer, Core's Overview, Gaming's and
-Parallel's Tools, NullCloud's Model page) draws the engines with media/diagram's kind `engines`. The facts come from
+Parallel's Tools, NullCloud's Model page) is a list a person reads: what goes on now (who asked whom, about what, how it ended)
+and the eleven things Meridian can do, each with one word how it stands. The facts come from
 `web/meridian-enginemap.js`, written by `tools/gen/enginemap.py` from tools/check/engines.json, the ASKS table, each app's
 assets.json and the registry; `tools/check/check.py` fails while it is stale. The live part: every ask on the page
 (`MeridianEngines.listen`: its names, times and reason, never its words), the runs on the work steps, `tlm.work.<app>` for the
-other apps and Core's Board for each part. What nobody looked at is "not known". An engine's `page` in engines.json is the app
+other apps and Core's Board for each part. What nobody looked at is "not checked yet". An engine's `page` in engines.json is the app
 and the screen (a name in that app's `MeridianShortcut.ready` table); `FamilyOpen` (window.MeridianApps) opens it in another app.

@@ -57,7 +57,7 @@ function page(search, beforePage, main) {
   c.MeridianTheme = Object.assign({}, engine(), { publish(t) { const d = t ? Object.assign({}, t, { v: 1 }) : { v: 1, name: "Meridian", reset: true }; return JSON.parse(c.MeridianData.pub("prm.theme", JSON.stringify(d))); }, preview() { } });
   for (const f of ["meridian-clock.js", "meridian-tw.js", "meridian-looks.js", "theme-presets.js", "meridian-icons.js", "mock-core.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
   if (typeof beforePage === "function") beforePage(c);
-  for (const f of ["core-theme-studio.js", "core-models.js", "core-claude.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
+  for (const f of ["core-theme-studio.js", "core-models.js", "core-claude.js", "core-fold.js", "core-apps.js", "core-health.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
   /* a click on the first button whose attribute matches, as the page's own delegated handler sees it */
   c.click = function (attr, val) {
     const re = new RegExp("<button[^>]*" + attr + '="' + (val || '[^"]*') + '"[^>]*>');
@@ -80,7 +80,8 @@ const p = page("?mock=1&ready=1");
 /* the header's memory reads the words Core's MemoryGovernor writes; the mock had a form of its own, so the phone showed "MEM —" */
 { const gov = fs.readFileSync(K.root + "/hardware/memory-guard/src/android/java/com/meridian/core/mem/MemoryGovernor.java", "utf8"), words = 'RAM " + String.format(Locale.US, "%.1f", physicalAvailPct) + "% free"';
   const q = page("?mock=1&ready=1"); q.c.coreMode("adv");
-  ok(gov.includes(words) && />MEM 80%</.test(q.html()), "the header shows the memory in use", (q.html().match(/MEM[^<]*/) || [])[0]); }
+  const said = (q.html().match(/data-live="hmem">([^<]*)/) || [])[1], live = q.c.MeridianCore.call("tlm.phone", "{}"), pct = JSON.parse(live).memUsedPct;
+  ok(gov.includes(words) && /^MEM \d+%$/.test(said) && (pct == null || Math.abs(Number(said.match(/\d+/)[0]) - pct) <= 3), "the header shows the memory in use, the same number as the tiles", said + " / " + pct); }
 ok(/EZ Mode/.test(p.html()) && /class="u-box/.test(p.html()), "a finished setup opens EZ Mode, one screen of boxes");
 ok(/Galaxy S26/.test(p.html()) && /Samsung Xclipse 960/.test(p.html()) && /UFS 4\.1/.test(p.html()), "EZ Mode shows the phone from Core's profile");
 ok(/Engineering playbooks/.test(p.html()) && /2 observed by a Sandbox drill/.test(p.html()), "the playbook box is back, with what Core holds");
@@ -89,11 +90,11 @@ ok((p.html().match(/class="tw-page"/g) || []).length === 1, "one page body");
 
 p.c.coreView("platform");
 ok(/Advanced Mode/.test(p.html()) && !/data-tab-ui="exit"/.test(p.html()) && /data-key="exit"><kbd>F10<\/kbd>Save &amp; Exit/.test(p.html()), "Advanced Mode: the tabs across the top have no Save & Exit; it is only the footer key (F10)");
-ok(["main", "device", "models", "health", "knowledge", "apps", "theme", "voice", "claude", "system"].every((id) => p.html().indexOf('data-tab-ui="' + id + '"') >= 0) && (p.html().match(/data-tab-ui="/g) || []).length === 10, "the ten grouped categories are the tabs");
+ok(["main", "device", "models", "health", "knowledge", "assistants", "style", "setup"].every((id) => p.html().indexOf('data-tab-ui="' + id + '"') >= 0) && (p.html().match(/data-tab-ui="/g) || []).length === 8, "the eight grouped categories are the tabs");
 { const e = page("?mock=1&ready=1"); e.c.coreMode("adv"); e.c.coreView("exit");
   ok(!/role="tab"[^>]*class="on"/.test(e.html()) && /<b>Save &amp; Exit\.<\/b>/.test(e.html()), "on the Save & Exit page no category is lit and the footer names it"); }
 { const sy = page("?mock=1&ready=1"); sy.c.coreMode("adv"); sy.c.coreView("security");
-  ok(/data-tab-ui="system"[^>]*class="on"/.test(sy.html()), "Security is inside the System category, which is lit");
+  ok(/data-tab-ui="setup"[^>]*class="on"/.test(sy.html()), "Security is inside the Setup category, which is lit");
   sy.c.coreView("termux");
   ok(/Termux connection/.test(sy.html()) && /data-termux-install="1"/.test(sy.html()) && /Checked with a real command in Termux/.test(sy.html()), "System > Termux draws its connection state, setup action and verification contract"); }
 ok(/data-platsec="identity"/.test(p.html()) && /Device Identity/.test(p.html()) && /2\/3/.test(p.html()), "the Platform tab lists the profile's sections with how much is known");
@@ -299,10 +300,12 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   /* Boot's port state is async; assert the controls only after the bridge callback redraws the page. */
   p.c.coreView("boot");
   /* Port state is requested through the asynchronous bridge. Wait for the returned state before asserting its controls. */
-  await waitFor(() => /data-port-start="8081"/.test(p.html()));
-  ok(/8080 · main/.test(p.html()) && /2 of 4 answer now/.test(p.html()) && /20 min idle/.test(p.html()) && /data-port-start="8081"/.test(p.html()), "Boot: every model port, how it starts and whether it answers; a down one can be started");
-  p.c.click("data-port-start", "8081");
-  ok(/Core starts 8081 if it fits in RAM/.test(p.html()), "Start goes through Core's wake job (RAM first)");
+  await waitFor(() => /data-port-start="8087"/.test(p.html()));
+  ok(/8080 · main/.test(p.html()) && !/20 min idle/.test(p.html()), "Boot: one line a port; the rest is in its drawer");
+  p.c.click("data-fold", "p:8080"); p.c.click("data-fold", "p:8087");
+  ok(/8080 · main/.test(p.html()) && /2 of 4 answer now/.test(p.html()) && /20 min idle/.test(p.html()) && /data-port-start="8087"/.test(p.html()), "Boot: every model port, how it starts and whether it answers; a down one can be started");
+  p.c.click("data-port-start", "8087");
+  ok(/Core starts 8087 if it fits in RAM/.test(p.html()), "Start goes through Core's wake job (RAM first)");
   p.c.click("data-port-stop", "8080");
   ok(/Tap again to stop/.test(p.html()), "Stop asks for a second tap");
   p.c.coreView("boot");
@@ -359,9 +362,9 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
       return originalStart.call(this, method, args, cb);
     };
     rosterAsync.c.coreView("apps");
-    const loading = /Checking family apps/.test(rosterAsync.html());
-    const loaded = await waitFor(() => /in step/.test(rosterAsync.html()));
-    ok(loading && loaded && started.includes("roster"), "Apps renders a checking state, then its family roster from the asynchronous bridge");
+    const loading = /start\("roster"/.test(src) && !/call\("roster"/.test(src);   /* the row of apps reads it from the first draw on */
+    const loaded = await waitFor(() => /The Coder writes a page/.test(rosterAsync.html()));
+    ok(loading && loaded, "Apps shows the family roster from the asynchronous bridge");
   }
 
   /* Elevation state is returned asynchronously; wait for its callback result, not an assumed device speed. */
@@ -388,8 +391,8 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   /* Health loads asynchronously; stage and discard its mode only after the callback paints the controls. */
   {
     const healthMode = page("?mock=1&ready=1");
-    healthMode.c.coreView("health"); await wait(); healthMode.c.click("data-mode", "write");
-    ok(/Mode changes to write on Save/.test(healthMode.html()), "the health mode waits for Save & Exit too");
+    healthMode.c.coreView("health"); await wait(); healthMode.c.click("data-mode", "read");
+    ok(/It only tells you[\s\S]*This changes on Save/.test(healthMode.html()), "the health mode waits for Save & Exit too");
     healthMode.c.coreView("exit"); healthMode.c.click("data-discard", "1");
     ok(!/u-pend/.test(healthMode.html()) && /Discarded/.test(healthMode.html()), "Discard drops it");
   }
@@ -420,7 +423,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
 }
 {
   const retry = page("?mock=1&ready=1");
-  retry.c.coreView("health"); await wait(); retry.c.click("data-mode", "write"); retry.c.coreView("exit");
+  retry.c.coreView("health"); await wait(); retry.c.click("data-mode", "read"); retry.c.coreView("exit");
   const original = retry.c.MeridianCore.call;
   let healthModeAttempts = 0;
   retry.c.MeridianCore.call = function (method, args) {
@@ -451,8 +454,8 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/data-tab-ui="models"[^>]*class="on"/.test(nav.html()), "arrow keys outside editors continue category navigation");
   nav.c.key("ArrowRight", { tagName: "BUTTON", getAttribute(name) { return name === "role" ? "tab" : null; }, hasAttribute(name) { return name === "data-tab-ui"; } });
   ok(nav.focused() === "health", "keyboard category navigation restores focus to the selected tab");
-  nav.c.click("data-tab-ui", "apps");
-  ok(nav.focused() === "apps", "activating a category tab restores focus after redraw");
+  nav.c.click("data-tab-ui", "setup");
+  ok(nav.focused() === "setup", "activating a category tab restores focus after redraw");
   nav.c.key("F7");
   ok(/EZ Mode/.test(nav.html()) && !/role="tablist"/.test(nav.html()), "F7 switches from Advanced to EZ Mode");
   nav.c.key("F7");
@@ -632,7 +635,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   /* "not read" names its reason: Termux lists the model files (not adb), so a Termux that does not answer is what to look at */
   const n = page("?mock=1&ready=1"), o2 = n.c.MeridianCore.start;
   n.c.MeridianCore.start = function (method, args, cb) { if (method !== "ports.models") return o2.call(this, method, args, cb); setTimeout(function () { n.c[cb](JSON.stringify({ ok: false, why: "Termux did not answer" })); }, 5); };
-  n.c.coreView("boot"); await wait(300); n.c.coreView("boot");
+  n.c.coreView("boot"); await wait(300); n.c.coreView("boot"); n.c.click("data-fold", "p:8080");
   ok(/not read: Termux did not answer/.test(n.html()), "Boot says why a port's model was not read");
 })();
 
@@ -688,10 +691,15 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   cl.c.coreView("claudefound"); ok((cl.html().match(/<li class="ok"/g) || []).length === F.filter((f) => f[0]).length && F.every((f) => !f[0] || logs.indexOf("## " + f[0] + " ") >= 0), "Found: every repair names a version of the changelog");
   cl.c.click("data-claude-open", "1"); ok((cl.html().match(/<li class="wait"/g) || []).length === F.filter((f) => !f[0]).length, "and what is still open is said too");
   ok(/Claude is in/.test(cl.c.CoreClaude.link({ on: true, agents: [{ grant: "g", name: "Claude", host: "claude.ai", calls: 3, hands: 41 }] })) && /for 41 min more/.test(cl.c.CoreClaude.link({ on: true, agents: [{ grant: "g", name: "Claude", host: "claude.ai", calls: 3, hands: 41 }] })) && /Claude is not in/.test(cl.c.CoreClaude.link({ on: true, agents: [{ name: "Other", host: "x" }] })), "connected: how long it may use the apps; another agent is not called Claude");
+  const le = page("?mock=1&ready=1&letter=1"), leStart = le.c.MeridianCore.start, sentAns = []; le.c.MeridianCore.start = function (m, a, cb) { if (m === "online.answer") sentAns.push(JSON.parse(a)); return leStart.call(this, m, a, cb); };
+  le.c.coreMode("adv"); le.c.coreView("claudelink"); await late(900);
+  ok(/Claude asks you/.test(le.html()) && /data-tell-say="MiniCPM"/.test(le.html()) && /data-tell-text/.test(le.html()), "Claude's question stands on its page with the answers to tap and a field to write");
+  le.c.click("data-tell-say", "Qwen 4B"); await late(900);
+  ok(sentAns.length === 1 && sentAns[0].id === "say-1" && sentAns[0].text === "Qwen 4B" && /You answered: Qwen 4B/.test(le.html()) && !/data-tell=/.test(le.html()), "a tapped answer goes to it once and the question closes", JSON.stringify(sentAns));
   const none = page("?mock=1&ready=1&trip=none"); none.c.coreMode("adv"); none.c.coreView("claudedid"); await late(900); ok(/Nothing yet/.test(none.html()), "no visit: nothing is made up");
   const m = page("?mock=1&ready=1");
-  m.c.coreView("boot"); await wait(); m.c.coreView("boot");
-  ok(/Model \(on the phone\)/.test(m.html()) && /Models on the phone/.test(m.html()) && /data-mdl-pick="8087"/.test(m.html()), "Boot: each port's own model, and the model folder", (m.html().match(/8087 · litert[\s\S]{0,900}/) || [""])[0]);
+  m.c.coreView("boot"); await wait(); m.c.coreView("boot"); m.c.click("data-fold", "p:8087"); m.c.click("data-fold", "m:files");
+  ok(/Model on the phone/.test(m.html()) && /Models on the phone/.test(m.html()) && /data-mdl-pick="8087"/.test(m.html()), "Boot: each port's own model, and the model folder", (m.html().match(/8087 · litert[\s\S]{0,900}/) || [""])[0]);
   m.c.click("data-mdl-pick", "8087");
   const pk = m.html();
   ok(/data-mdl-use="Qwen3-0\.6B\.litertlm"/.test(pk) && !/data-mdl-use="old-test\.gguf"/.test(pk), "the chooser offers only this port's kind of file (.litertlm here)");
@@ -715,7 +723,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   m.c.click("data-mdl-empty", "1"); await wait(); await wait();
   ok(/EMPTIED 1/.test(m.html()) && !/data-mdl-restore/.test(m.html()), "only then is it deleted");
   ok(/data-ports="fit"/.test(m.html()) && /Fit: on/.test(m.html()), "Fit starts on");
-  m.c.click("data-mdl-pick", "8084");
+  m.c.click("data-fold", "p:8084"); m.c.click("data-mdl-pick", "8084");
   ok(/data-mdl-get="qwen3-embedding-0\.6b"/.test(m.html()) && /builds the search index again/.test(m.html()), "the embedding port says a new model builds the search index again");
   m.c.click("data-mdl-get", "qwen3-embedding-0.6b"); await wait(); await wait();
   ok(/search index is being built again/.test(m.html()), "changing the embedding model rebuilds the search index");
@@ -889,11 +897,13 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
      there is no repair (care/health SelfCheck) */
   const h = page("?mock=1&health=startup");
   h.c.coreView("health");
-  await waitFor(() => /Termux is not installed\./.test(h.html()));
+  await waitFor(() => /Termux is not installed/.test(h.html()));
+  ok(!/data-leave=/.test(h.html()), "Health: one line for each problem, closed");
+  ["h:termux-missing", "h:setup", "h:portmodel:8081", "h:notify"].forEach((x) => { if (h.html().indexOf('data-fold="' + x + '"') < 0) h.c.click("data-fold", "h:notes"); h.c.click("data-fold", x); });
   const hh = h.html();
-  ok(/Termux is not installed\.[\s\S]{0,800}data-termux-install="1"[^>]*>Set up Termux/.test(hh), "Termux missing: Set up Termux, the same one tap as Setup's");
-  ok(/Seat 2 \(8081\): seat2\.gguf is not on the phone\.[^<]*Where: Core › Models › Model ports: pick a model that is on the phone, or download it again\./.test(hh), "a finding with no repair says where to do it");
-  ok(/Core may not show notifications\.[\s\S]{0,600}data-repair="notify"/.test(hh) && /Downloads source code\. git is not installed; Qwen3-Embedding/.test(hh), "notifications have a Repair; setup names what is missing");
+  ok(/Termux is not installed<[\s\S]{0,800}data-termux-install="1"[^>]*>Set up</.test(hh), "Termux missing: Set up Termux, the same one tap as Setup's");
+  ok(/Seat 2 \(8081\): seat2\.gguf is not on the phone\.[\s\S]{0,160}<b>Where:<\/b> Core › Models › Model ports: pick a model that is on the phone, or download it again\./.test(hh), "a finding with no repair says where to do it");
+  ok(/Core may not show notifications<[\s\S]{0,600}data-repair="notify"/.test(hh) && /Downloads source code\. git is not installed; Qwen3-Embedding/.test(hh), "notifications have a Repair; setup names what is missing");
   const pm = page("?mock=1", function (c) {
     const origStart = c.MeridianCore.start;
     c.MeridianCore.start = function (m, a, cb) {
@@ -950,7 +960,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     stIdle.c.coreMode("adv");
     stIdle.c.coreView("selftest");
     const idleHtml = stIdle.html();
-    ok(/data-tab-ui="system"[^>]*class="on"/.test(idleHtml), "Self-Test is inside the System category, which is lit");
+    ok(/data-tab-ui="health"[^>]*class="on"/.test(idleHtml), "Self-Test is inside the Health category, which is lit");
     ok(/data-selftest="quick"/.test(idleHtml) && /data-selftest="full"/.test(idleHtml), "System > Self-Test renders Quick and Full buttons");
     ok(/Download\/Meridian\/selftest-/.test(idleHtml) && /files\/selftest\/report\.txt/.test(idleHtml), "System > Self-Test shows where the report is saved");
     const origCall = stIdle.c.MeridianCore.call, origStart = stIdle.c.MeridianCore.start;

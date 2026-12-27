@@ -3,7 +3,7 @@
    It paints only the operations the scene names. Anything else is skipped and said.
    The same scene is the same picture. No clock, no network, no model.
      MeridianRender.sceneOf(text) -> { scene } or { bad, why } or null
-     MeridianRender.render(scene) -> { ok, png, frames, svg, wav, hz, code, note, why } */
+     MeridianRender.render(scene) -> { ok, w, h, fps (0: not named), png, frames, svg, wav, hz, code, note, why } */
 (function (W) {
   "use strict";
   if (W.MeridianRender) return;
@@ -206,17 +206,22 @@
     var x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1;
     return [x / l, y / l, z / l];
   }
-  function shade(col, nrm) {
-    var L = [0.3, 0.8, 0.4], ll = Math.sqrt(L[0] * L[0] + L[1] * L[1] + L[2] * L[2]);
-    var d = nrm[0] * L[0] / ll + nrm[1] * L[1] / ll + nrm[2] * L[2] / ll; if (d < 0) d = 0;
-    var k = 0.35 + 0.65 * d;
-    return [col[0] * k | 0, col[1] * k | 0, col[2] * k | 0];
+  /* the light stands still in the room, above and in front on the left; the solid turns under it. Its own normal is turned with
+     it (before, the light turned along and the side one looks at stayed dark), the sides away from the light keep a cool share */
+  var LIGHT = [-0.4, 0.62, -0.675], PITCH = 0.46;
+  function turned(x, y, z, yaw) {
+    var c = Math.cos(yaw), s = Math.sin(yaw), xr = x * c + z * s, zr = -x * s + z * c, a = Math.cos(PITCH), b = Math.sin(PITCH);
+    return [xr, y * a + zr * b, -y * b + zr * a];
   }
-  function project(x, y, z, yaw, w, h) {
-    var c = Math.cos(yaw), s = Math.sin(yaw), xr = x * c + z * s, zr = -x * s + z * c, zc = zr + 3.4;
-    if (zc < 0.25) zc = 0.25;
-    var f = (Math.min(w, h) * 0.28) / zc;
-    return { x: w / 2 + xr * f, y: h / 2 - y * f, z: zc };
+  function shade(col, nrm, yaw) {
+    var n = turned(nrm[0], nrm[1], nrm[2], yaw || 0), d = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]), k = 0.4 + 0.72 * d, cool = (1 - d) * 14;
+    return [Math.min(255, col[0] * k) | 0, Math.min(255, col[1] * k + cool * 0.4) | 0, Math.min(255, col[2] * k + cool) | 0];
+  }
+  /* size: how far the solid reaches from its middle; it fills the picture and never leaves it, also when it turns */
+  function project(x, y, z, yaw, w, h, size) {
+    var p = turned(x, y, z, yaw), far = 2.6 * size, f = Math.min(w, h) * 0.46 * Math.sqrt(far * far - size * size) / size / far * far, zc = p[2] + far;
+    if (zc < 0.25 * size) zc = 0.25 * size;
+    return { x: w / 2 + p[0] * f / zc, y: h / 2 - p[1] * f / zc, z: zc };
   }
   function tri(px, zb, w, h, a, b, c, col) {
     var minX = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x))), maxX = Math.min(w - 1, Math.ceil(Math.max(a.x, b.x, c.x)));
@@ -233,14 +238,15 @@
       zb[i] = z; var p = i * 4; px[p] = col[0]; px[p + 1] = col[1]; px[p + 2] = col[2]; px[p + 3] = 255;
     }
   }
-  function faces(px, zb, w, h, verts, idx, col, yaw) {
+  function reach(verts) { var m = 0; verts.forEach(function (v) { if (v) m = Math.max(m, Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 0); }); return m || 1; }
+  function faces(px, zb, w, h, verts, idx, col, yaw, size) {
     var i, f, a, b, c, nrm, sh;
     for (i = 0; i < idx.length; i++) {
       f = idx[i]; if (!verts[f[0]] || !verts[f[1]] || !verts[f[2]]) continue;
-      nrm = norm(verts[f[0]], verts[f[1]], verts[f[2]]); sh = shade(col, nrm);
-      a = project(verts[f[0]][0], verts[f[0]][1], verts[f[0]][2], yaw, w, h);
-      b = project(verts[f[1]][0], verts[f[1]][1], verts[f[1]][2], yaw, w, h);
-      c = project(verts[f[2]][0], verts[f[2]][1], verts[f[2]][2], yaw, w, h);
+      nrm = norm(verts[f[0]], verts[f[1]], verts[f[2]]); sh = shade(col, nrm, yaw);
+      a = project(verts[f[0]][0], verts[f[0]][1], verts[f[0]][2], yaw, w, h, size);
+      b = project(verts[f[1]][0], verts[f[1]][1], verts[f[1]][2], yaw, w, h, size);
+      c = project(verts[f[2]][0], verts[f[2]][1], verts[f[2]][2], yaw, w, h, size);
       tri(px, zb, w, h, a, b, c, sh);
     }
   }
@@ -312,9 +318,19 @@
     text(px, w, h, x, y, s, c, Math.round(size / 12));
     return "fallback";
   }
+  /* all solids of a scene, drawn together at up to twice the size and laid over the picture with soft edges */
+  function solids(px, w, h, list) {
+    var k = w * h <= 512 * 512 ? 2 : 1, W2 = w * k, H2 = h * k, big = u8(W2 * H2 * 4), zb = new Float32Array(W2 * H2), size = 0, x, y, i, a, b, p, q, n = k * k, r, g, bl, c;
+    zb.fill(1e9); list.forEach(function (o) { size = Math.max(size, reach(o.verts)); }); list.forEach(function (o) { faces(big, zb, W2, H2, o.verts, o.idx, o.col, o.yaw, size); });
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      r = g = bl = c = 0;
+      for (b = 0; b < k; b++) for (a = 0; a < k; a++) { q = ((y * k + b) * W2 + x * k + a) * 4; if (big[q + 3]) { r += big[q]; g += big[q + 1]; bl += big[q + 2]; c++; } }
+      if (!c) continue; p = (y * w + x) * 4; i = n - c;
+      px[p] = (r + px[p] * i) / n; px[p + 1] = (g + px[p + 1] * i) / n; px[p + 2] = (bl + px[p + 2] * i) / n; px[p + 3] = 255;
+    }
+  }
   function paint(scene, w, h, bg, ops, t, skipped, letter) {
-    var px = u8(w * h * 4), zb = new Float64Array(w * h), i;
-    for (i = 0; i < zb.length; i++) zb[i] = 1e9;
+    var px = u8(w * h * 4), i, three = [];
     fill(px, bg);
     if (scene.photo && scene.photo.rgba) underlay(px, w, h, scene.photo);
     for (i = 0; i < ops.length; i++) {
@@ -331,7 +347,9 @@
         var yaw = num(o.spin, t); if (yaw == null) yaw = 0;
         var verts = name === "box3d" ? CUBE : o.verts, idx = name === "box3d" ? CUBE_F : o.faces;
         if (!verts || !idx) { skipped.push(name); continue; }
-        faces(px, zb, w, h, verts, idx, col, yaw * 6.283185); continue;
+        three.push({ verts: verts, idx: idx, col: col, yaw: yaw * 6.283185 });
+        if (!ops.slice(i + 1).some(function (n) { return n && (n.op === "box3d" || n.op === "mesh"); })) solids(px, w, h, three);
+        continue;
       }
       if (!col) { skipped.push(name); continue; }
       if (name === "disc") { var cx = num(o.x, t), cy = num(o.y, t), r = num(o.r, t); if (cx == null || cy == null || r == null) { skipped.push("disc"); continue; } disc(px, w, h, cx, cy, r, col); }
@@ -458,7 +476,7 @@
     if (letter.how === "fallback") note += " Letters were drawn with the built-in capitals (no page canvas).";
     if (photo) note += " The photograph is underneath.";
     var code = "/* scene " + w + "x" + h + (framesN > 1 ? ", " + framesN + " frames" : "") + (sound ? ", " + sound.hz + " Hz wav" : "") + " */\n" + JSON.stringify(scene);
-    return { ok: true, png: frames[0], frames: frames, svg: svgOf(scene, w, h, bg, ops), wav: sound ? sound.b64 : "", hz: sound ? sound.hz : 0, code: code, note: note, why: "" };
+    return { ok: true, w: w, h: h, fps: clamp(scene.fps, 0, 30, 0), png: frames[0], frames: frames, svg: svgOf(scene, w, h, bg, ops), wav: sound ? sound.b64 : "", hz: sound ? sound.hz : 0, code: code, note: note, why: "" };
   }
   function bytesOf(b64) {
     var s = W.atob(String(b64 || "")), a = u8(s.length), i;

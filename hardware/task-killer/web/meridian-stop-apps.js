@@ -8,6 +8,8 @@
        opts.gms      true: keep Google Play services, the Play Store and GSF; false: they may be stopped too
        opts.extras   true: also the preinstalled extras (Bixby, Samsung Health, YouTube, ...)
        opts.what     the word for the message ("Focus", "Release RAM")
+     MeridianStopApps.move(mb) -> Promise<{ ok, n, before, after, moved, msg }>   nothing is closed: what other apps hold in RAM
+                     moves into the phone's virtual RAM (Core's ram.move) until mb MB are free; the numbers are MB, measured
      MeridianStopApps.op(opts) -> ["apps.stop", [how, running, gms, extras]]   the operation run() sends
    Never stopped: Meridian's apps, Termux, the keyboard in use, the home screen, and the system parts Core keeps. */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
@@ -42,5 +44,19 @@ MeridianPage.provide("taskkiller.stopApps", function () { return window.Meridian
       });
     });
   }
-  W.MeridianStopApps = { run: run, op: op };
+  function move(mb) {
+    return new Promise(function (resolve) {
+      var cap = false; try { cap = W.MeridianCap && MeridianCap.has("shell"); } catch (e) { }
+      if (!cap || !W.MeridianExec) { resolve({ ok: false, n: 0, moved: 0, msg: "Moving apps to virtual RAM needs Meridian Core running (open Core, start the helper)." }); return; }
+      MeridianExec.op("ram.move", [String(Math.max(100, Math.min(999999, Math.round(Number(mb) || 0))))], function (r) {
+        var out = String((r && r.out) || ""), m = out.match(/^MOVED (\d+) (\d+) (\d+) (\d+)$/m);
+        if (!m) { resolve({ ok: false, n: 0, moved: 0, msg: "Core did not move anything" + (r && r.why ? ": " + r.why : ".") }); return; }
+        if (/^NOSWAP$/m.test(out)) { resolve({ ok: false, n: 0, before: Number(m[2]), after: Number(m[3]), moved: 0, msg: "This phone has no virtual RAM free (Android settings › RAM Plus)." }); return; }
+        var n = Number(m[1]);
+        resolve({ ok: true, n: n, before: Number(m[2]), after: Number(m[3]), moved: Number(m[4]),
+          msg: n ? "Moved " + n + " app" + (n === 1 ? "" : "s") + " to virtual RAM · " + gb(Number(m[3]) * 1024) + " free" : gb(Number(m[3]) * 1024) + " free" });
+      });
+    });
+  }
+  W.MeridianStopApps = { run: run, op: op, move: move };
 })(window);

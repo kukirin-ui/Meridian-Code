@@ -40,3 +40,6 @@ What this station must always and never do, and what checks each rule.
    the pill, in a notification or in the family's log, and only the last few are kept. An engine that is asked is a step of
    the one run that works, never with what was asked.  
    Checked by: node tools/check/test_stations.js front/steps (laddertest.js)
+10. The way of a run (meridian-route.js) opens by itself when a wait begins, never over somebody who types, shows only the places the run
+   has been to and what each gave, gives every other running work its line, and folds at a touch elsewhere.  
+   Checked by: node tools/check/test_stations.js front/steps (routetest.js)

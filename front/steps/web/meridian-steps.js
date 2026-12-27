@@ -339,6 +339,7 @@
     if (styled || !D) return; styled = true;
     var s = D.createElement("style"); s.id = "meridian-steps-css"; s.textContent = CSS; (D.head || D.documentElement).appendChild(s);
   }
+  var META = { icon: function (k) { return icon(k); }, word: function (k) { return KWORD[k] || k; }, secs: function (ms) { return secs(ms); }, stays: stays };
   function newest() { return runs[0] || null; }
   function showPill() {
     var loud = runs.filter(function (x) { return !x.quiet; }), r = loud.filter(live)[0] || loud[0];
@@ -362,12 +363,30 @@
     barEl.setAttribute("aria-label", live.s.title + ": " + (live.s.live || pct + " %"));
     if (barFill) barFill.style.transform = "scaleX(" + live.s.frac.toFixed(3) + ")";
   }
+  /* the pill never lies on something a finger wants: it stands at the first height, from the top, with no control under it
+     (at a fixed one it covered Core's categories; found by the Eye, 27 December) */
+  function clear() {
+    if (!pillEl || !pillEl.getBoundingClientRect || !D.elementsFromPoint) return;
+    var r = pillEl.getBoundingClientRect(), base = 74; if (!r.width) return;
+    function free(top) {
+      for (var i = 0; i <= 4; i++) for (var j = 0; j < 2; j++) {
+        var l = D.elementsFromPoint(r.left + 3 + (r.width - 6) * i / 4, top + 3 + (r.height - 6) * j);
+        for (var k = 0; k < l.length; k++) if (l[k] !== pillEl && !pillEl.contains(l[k]) && l[k].closest && l[k].closest("button,a[href],input,textarea,select,[role=tab],[role=button]")) return false;
+      }
+      return true;
+    }
+    if (free(r.top)) return;
+    for (var t = base; t < W.innerHeight * 0.45; t += 14) if (free(t)) { pillEl.style.top = t + "px"; return; }
+    pillEl.style.top = "";
+  }
+  /* another page may have put a control where the pill stands */
+  if (D && D.addEventListener) D.addEventListener("click", function () { if (pillEl && W.setTimeout) W.setTimeout(clear, 400); }, true);
   function paint() {
     paintT = 0;
     if (!D || !D.body) return;
     style();
-    var r = showPill();
-    if (r && !sheetEl) {
+    var r = showPill(), way = W.MeridianRoute && !dgView ? W.MeridianRoute.show(sheetEl ? null : r, META, runs.filter(function (x) { return !x.quiet && x !== r && !x.parent && live(x); })) : false;   /* a wait opens the work's way by itself */
+    if (r && !sheetEl && !way) {
       if (!pillEl) {
         pillEl = D.createElement("div"); pillEl.className = "mst mst-pill"; pillEl.setAttribute("role", "button"); pillEl.setAttribute("aria-label", "Open the work steps");
         pillEl.addEventListener("click", function () { feel(""); open(pillEl.getAttribute("data-run")); });
@@ -377,7 +396,7 @@
       pillEl.className = "mst mst-pill " + st.replace(/\s+/g, "-");
       pillEl.setAttribute("data-run", r.id);
       var says = st === "working" && last ? esc(last.title) + (last.live && !last.end ? " · <i>" + esc(last.live) + "</i>" : "") : esc(st + " · " + r.steps.length + (r.steps.length === 1 ? " step" : " steps"));
-      pillEl.innerHTML = '<i class="mst-dot"></i><b>' + esc(r.engine) + "</b><span>" + says + "</span>";
+      pillEl.innerHTML = '<i class="mst-dot"></i><b>' + esc(r.engine) + "</b><span>" + says + "</span>"; clear();
     } else if (pillEl) { pillEl.remove(); pillEl = null; }
     paintBar();
     if (dgView && byId(dgRun)) dgView.update();
@@ -396,7 +415,7 @@
     var working = runs.some(live);
     if (working && !tick) tick = W.MeridianClock.every(1, changed, { name: "steps.live" });
     else if (!working && tick && !sheetEl) { tick.stop(); tick = 0; }
-    if (!working && pillEl && !tick) setTimeout(changed, (r && r.end ? stays(r) : LINGER) + 50);
+    if (!working && (pillEl || way) && !tick) setTimeout(changed, (r && r.end ? stays(r) : LINGER) + 50);
   }
   function changed() { if (!paintT && D) paintT = (W.requestAnimationFrame || function (f) { return setTimeout(f, 16); })(paint); }
 
@@ -409,7 +428,7 @@
       sheetEl = D.createElement("div"); sheetEl.className = "mst mst-sheet"; sheetEl.setAttribute("role", "dialog"); sheetEl.setAttribute("aria-label", "Work steps");
       sheetEl.innerHTML = '<div class="mst-grip"></div><div class="mst-top"><button type="button" class="mst-x" aria-label="Close">×</button><h3></h3><button type="button" class="mst-diagram" data-mst-share="1">Share</button><button type="button" class="mst-diagram" data-mst-diagram="1">Diagram</button></div>'
         + '<div class="mst-runs"></div><div class="mst-title"></div><div class="mst-flow" hidden aria-label="The run, live: its steps as a molecule"></div><p class="mst-dnote"></p><div class="mst-body"></div>'
-        + '<div class="mst-foot"><button type="button" class="mst-diagram" data-mst-diagram="1">Diagram of this run</button><button type="button" class="mst-diagram" data-sysmap="1">System map</button></div>';
+        + '<div class="mst-foot"><button type="button" class="mst-diagram" data-mst-diagram="1">Diagram of this run</button><button type="button" class="mst-diagram" data-sysmap="1">What Meridian does</button></div>';
       if (!W.MeridianPage || !W.MeridianPage.need || !W.MeridianPage.need("shell.sysmap")) { var mb = sheetEl.querySelector("[data-sysmap]"); if (mb && mb.remove) mb.remove(); }
       sheetEl._veil = veil;
       veil.addEventListener("click", close);
@@ -476,7 +495,7 @@
   /* handed down to the engines and MeridianJobs under "steps.sheet" (kernel/page CAPS): they sit below the front */
   W.MeridianSteps = { flowSpec: function (id) { return flowSpec(id ? byId(id) : newest()); }, begin: begin, work: work, current: current, runs: function () { return runs.map(copy); }, open: open, close: close, forget: forget, diagram: function (id) { return diagram(id || (newest() || {}).id); }, isOpen: function () { return !!sheetEl; },
     listen: function (fn) { if (typeof fn === "function") listeners.push(fn); }, extra: function (part) { extraPart = part && typeof part === "object" ? part : null; changed(); },
-    html: function (r) { return html(r); }, text: function (r, t) { return text(r, t); }, stop: stopNewest, notice: function (r) { return noticeOf(r || runs[0] || null); }, KINDS: KINDS.slice() };
+    html: function (r) { return html(r); }, text: function (r, t) { return text(r, t); }, stop: stopNewest, notice: function (r) { return noticeOf(r || runs[0] || null); }, KINDS: KINDS.slice(), repaint: changed, meta: META };
   if (W.MeridianPage) W.MeridianPage.provide("steps.sheet", function () { return W.MeridianSteps; });
   if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianSteps;
 })(typeof window !== "undefined" ? window : globalThis);

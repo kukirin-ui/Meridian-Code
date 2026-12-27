@@ -12,7 +12,7 @@
    documents and passages come from Core's full-text search when the route needs them. Each line carries its trust label, so
    the model weighs a tested fix above a guess. Duplicates of what the prompt already holds are left out.
 
-   window.ChatMind: route(text), context(text, route, budgetChars, already), chips(message, index), correct(index, intent),
+   window.ChatMind: route(text), context(text, route, budgetChars, already), chips(message, index), ask(message, index), correct(index, intent),
    INTENTS, LABEL. */
 (function () {
   "use strict";
@@ -126,10 +126,13 @@
     if (!m || !m.route) return "";
     var r = m.route;
     var h = '<button type="button" class="x-chip p" data-xroute="' + i + '" title="Tap if Chat understood this message wrong"><i></i>' + esc(LABEL[r.intent] || r.intent) + (r.corrected ? " ✓" : " · " + Math.round((r.conf || 0) * 100) + "%") + (r.plan && r.plan.slots ? " · suggested models " + esc(r.plan.slots) : "") + '</button>';
-    (m.mind || []).slice(0, 6).forEach(function (u) { h += '<span class="x-chip s"><i></i>' + esc("[" + String(u.trust || "").slice(0, 4) + "] " + String(u.title).slice(0, 40)) + '</span>'; });
-    if (m.kanswer && !m.kanswerDone) h += '<button type="button" class="x-chip p" data-xkmodel="' + i + '"><i></i>Ask a model</button>';
+    (m.mind || []).slice(0, 6).forEach(function (u) { h += '<span class="x-chip s"><i></i>' + esc(String(u.title).slice(0, 60) + trust(u.trust)) + '</span>'; });
     return h;
   }
+  /* how sure the library is of a card, in words (the card's own: VERIFIED, SOURCED, UNVERIFIED) */
+  function trust(t) { t = String(t || ""); return /^VERIF/.test(t) ? " · checked" : /^SOURC/.test(t) ? " · from a source" : t ? " · not checked" : ""; }
+  /** The library answered by itself: a model can be asked too. An action, so it stands in the open. */
+  function ask(m, i) { return m && m.kanswer && !m.kanswerDone ? '<button type="button" class="x-chip p" data-xkmodel="' + i + '"><i></i>Ask a model</button>' : ""; }
 
   /**
    * You said the route was wrong: learn it (three times the weight of a seed example) and tell Core, so the suite knows how
@@ -200,6 +203,6 @@
     return x.length > 0 && n / x.length >= 0.6;
   }
 
-  W.ChatMind = { calc: calc, route: route, chips: chips, correct: correct, settled: settled, features: features, INTENTS: INTENTS, LABEL: LABEL, PLAN: PLAN, reset: function () { M = fresh(); save(); },
+  W.ChatMind = { calc: calc, route: route, chips: chips, ask: ask, correct: correct, settled: settled, features: features, INTENTS: INTENTS, LABEL: LABEL, PLAN: PLAN, reset: function () { M = fresh(); save(); },
     answerFromKnowledge: answerFromKnowledge, knowledgeResult: knowledgeResult, sameQuestion: sameQuestion };
 })();

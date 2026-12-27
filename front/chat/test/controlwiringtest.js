@@ -31,6 +31,8 @@ const source = fs.readFileSync(path.join(root, "front/chat/web/chat-front-chat.j
 const emitted = new Set([...source.matchAll(/data-([a-z][a-z0-9-]*)=/g)].map(m => m[1]));
 /* system map button is bound globally in front/shell/web/meridian-sysmap.js */
 [...fs.readFileSync(path.join(root, "front/shell/web/meridian-sysmap.js"), "utf8").matchAll(/closest\("\[data-([a-z][a-z0-9-]*)\]"\)/g)].forEach(m => runtimeBound.add(m[1]));
+/* and the guide's in meridian-guide.js */
+[...fs.readFileSync(path.join(root, "front/shell/web/meridian-guide.js"), "utf8").matchAll(/closest\("\[data-([a-z][a-z0-9-]*)\]"\)/g)].forEach(m => runtimeBound.add(m[1]));
 
 const missing = [...emitted].filter(name => !runtimeBound.has(name));
 ok(emitted.size >= 25, "Chat emits its expected conversation and settings control set", String(emitted.size));

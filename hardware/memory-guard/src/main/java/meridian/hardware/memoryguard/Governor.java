@@ -84,7 +84,9 @@ public final class Governor {
 
     /** the phone now, as Core reads it */
     public static final class Phone {
-        public long ramTotalMb, ramUsedByOthersMb; public int bigCores = 4; public double tempC; public int batteryPct = 100;
+        public long ramTotalMb, ramUsedByOthersMb;
+        /** virtual RAM that is free, MiB; -1 not read */ public long swapFreeMb = -1;
+        public int bigCores = 4; public double tempC; public int batteryPct = 100;
         public boolean charging, wifi = true, mobileData;
         /** MemoryGovernor's current pressure state (NORMAL, LOW, CRITICAL) */
         public MemRules.State memState = MemRules.State.NORMAL;
@@ -412,9 +414,13 @@ public final class Governor {
         return null;
     }
 
+    /* what is left to Android: its share, or 256 MB when the other apps can move into virtual RAM (the same measure as engine/fit
+       Fit.margin). Until 4.2.3 1.7 GB of the S26 stood aside always, and a 4B in Q8 could never be started from the app */
+    private long kept() { long share = (long) (phone.ramTotalMb * (1 - RAM_SHARE)); return phone.swapFreeMb >= 4096 && phone.memState != MemRules.State.CRITICAL ? Math.min(share, 256) : share; }
+
     private long budget() {
         if (phone.ramTotalMb <= 0) return Long.MAX_VALUE / 4;
-        return Math.max(0, (long) (phone.ramTotalMb * RAM_SHARE) - Math.max(0, phone.ramUsedByOthersMb));
+        return Math.max(0, phone.ramTotalMb - kept() - Math.max(0, phone.ramUsedByOthersMb));
     }
 
     private String holders() {

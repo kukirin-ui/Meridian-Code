@@ -52,7 +52,10 @@ public final class EngineHost implements AskDesk.Host {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Map<String, Held> held = new HashMap<>();
 
-    public EngineHost(Context c) { ctx = c.getApplicationContext(); }
+    private static volatile EngineHost me;
+    public EngineHost(Context c) { ctx = c.getApplicationContext(); me = this; }
+    /** its engines are used now by an ask of another app */
+    static boolean busy(String app) { EngineHost h = me; if (h == null) return false; synchronized (h) { Held x = h.held.get(app); return x != null && x.uses > 0; } }
 
     @Override public synchronized boolean join(String app) {
         Held h = held.get(app); if (h == null) return false;

@@ -418,8 +418,9 @@ public final class Mind {
         return n;
     }
 
-    /** FTS5 merges its index segments; the write-ahead log is folded back into the database */
-    public void optimize() { db.exec("INSERT INTO text_fts(text_fts) VALUES('optimize')"); db.rows("PRAGMA wal_checkpoint(TRUNCATE)"); }
+    /** FTS5 merges its index segments; SQLite looks again at how its tables are filled, so it goes on choosing the short way through them
+     *  (https://sqlite.org/lang_analyze.html: PRAGMA optimize, with a limit on what it reads); the write-ahead log is folded back */
+    public void optimize() { db.exec("INSERT INTO text_fts(text_fts) VALUES('optimize')"); db.rows("PRAGMA analysis_limit=400"); db.exec("PRAGMA optimize"); db.rows("PRAGMA wal_checkpoint(TRUNCATE)"); }
 
     /** the database gives back the pages it no longer uses */
     public void vacuum() { db.exec("VACUUM"); }

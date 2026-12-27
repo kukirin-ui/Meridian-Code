@@ -17,6 +17,8 @@
 <script>
 /*#include meridian-bus.js#*/
 /*#include meridian-watch.js#*/
+/*#include meridian-eye.js#*/
+/*#include meridian-rest.js#*/
 </script>
 <script>
 /*#include meridian-priv.js#*/
@@ -984,6 +986,7 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 #goal.pmneed { border-color: var(--pm-warn) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--pm-warn) 30%, transparent) !important; animation: pmneed .4s ease; }
 @media (prefers-reduced-motion: reduce) { #goal.pmneed { animation: none; } }
 </style>
+<script src="meridian-route.js"></script>
 <script src="meridian-steps.js"></script>
 <script src="meridian-jobs.js"></script>
 <script src="meridian-knowledge.js" data-app="parallel"></script>
@@ -1073,6 +1076,7 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 <script src="meridian-deck.js"></script>
 <script src="meridian-enginemap.js"></script>
 <script src="meridian-sysmap.js"></script>
+<script src="meridian-guide.js"></script>
 <script src="meridian-qa.js"></script>
 <script src="parallel-qa.js"></script>
 <script src="meridian-mem.js"></script>
@@ -2786,6 +2790,11 @@ function mark(name) {
   const n = String(name || "").toLowerCase();
   if (n === "go") return '<svg class="mark" viewBox="0 0 24 24"><path d="M4 12h14M13 7l5 5-5 5"/></svg>';
   const hit = [
+    ["fixer", '<path d="M3 12h4l2-6 4 12 2-6h6"/>'],
+    ["coder", '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/>'],
+    ["media", '<path d="M4 5h16v14H4zM8 13l2.500-3 2 2.500L16 9l3 4"/>'],
+    ["labs", '<path d="M9 3h6M10 3v6l-5.500 9.500A1.600 1.600 0 0 0 5.900 21h12.200a1.600 1.600 0 0 0 1.400-2.500L14 9V3M7.500 15h9"/>'],
+    ["debugger", '<path d="M12 5a4 4 0 0 1 4 4v5a4 4 0 0 1-8 0V9a4 4 0 0 1 4-4zM3 13h5M16 13h5M5 6l3 3M19 6l-3 3M5 20l3-3M19 20l-3-3"/>'],
     ["sysmap", '<path d="M4 4h6v5H4zM14 4h6v5h-6zM9 15h6v5H9zM7 9v3h10V9M12 12v3"/>'],
     ["f-droid", '<path d="M12 4v10M8 10l4 4 4-4M6 19h12"/>'],
     ["llama", '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/>'],
@@ -3851,8 +3860,8 @@ function toolsPage() {
     + '<p class="sec work">' + esc(t("work")) + '</p>' + '<p class="deskhint">' + esc(t("termuxWorkD")) + '</p><div class="grid">'
     + homeTile("go", "files", "Files", t("files"))
     + homeTile("go", "console", "Console", t("console"))
-    + homeTile("go", "debug", "repair", "Debugger")
-    + homeTile("go", "labs", "repair", "Labs")
+    + homeTile("go", "debug", "Debugger", "Debugger")
+    + homeTile("go", "labs", "Labs", "Labs")
     + tile("pc", "Debian", t("linuxPc"))
     + '</div><div class="bend"></div><p class="sec mach">' + esc(t("parAgent")) + '</p>' + '<p class="deskhint">' + esc(t("parAgentD")) + '</p><div class="grid">'
     + tile("desk", "uptime", t("deskName"))
@@ -3860,7 +3869,8 @@ function toolsPage() {
     + tile("extensions", "package", t("parExtensions"))
     + tile("phone", "memory", t("phoneName"))
     + tile("doctor", "repair", t("doctorName"))
-    + homeTile("sysmap", "1", "sysmap", "System map")
+    + homeTile("guide", "start", "Commands", "Guide")
+    + homeTile("sysmap", "1", "sysmap", "What it does")
 
     + homeTile("pblab", "open", "repair", "Playbook Lab")   /* 3.0.16: the engineering playbooks' Sandbox check, watched (meridian-playbooks.js) */
     + '</div><div class="bend"></div><p class="sec lib">' + esc(t("library")) + '</p>' + '<p class="deskhint">' + esc(t("termuxLibD")) + '</p><div class="grid">'
@@ -7510,13 +7520,13 @@ familyRunCheck();
       }
       h += '</div><div class="pmcol">';
       h += '<section><p class="pmsec">' + E(tt("start")) + '</p><div class="grid pmgrid4">'
-        + homeTile("go", "diagnose", "repair", t("navDiag"))
+        + homeTile("go", "diagnose", "Fixer", t("navDiag"))
         + homeTile("go", "plan", "readout", t("navPlan"))
         + homeTile("go", "console", "Console", t("console"))
         + homeTile("go", "files", "Files", t("files"))
-        + homeTile("go", "labs", "repair", t("navLabs"))
-        + homeTile("go", "coder", "repair", t("navCoder"))
-        + homeTile("go", "media", "repair", t("navMedia"))
+        + homeTile("go", "labs", "Labs", t("navLabs"))
+        + homeTile("go", "coder", "Coder", t("navCoder"))
+        + homeTile("go", "media", "Media", t("navMedia"))
         + '</div></section>';
       h += '<section><p class="pmsec">' + E(tt("automate")) + '</p><div class="grid pmgrid3">'
         + homeTile("more", "desk", "uptime", t("deskName"))

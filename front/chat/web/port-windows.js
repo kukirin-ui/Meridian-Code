@@ -66,6 +66,7 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     saveX();
     if (/NOBUILD/.test(out)) return { ok: false, msg: "Port " + port + " runs only its own build, and it is not ready yet: llama.cpp › " + port + " › Build › Build now." };
     if (/ARCH_UNKNOWN/.test(out)) { var a = out.match(/ARCH_UNKNOWN (\S+)/) || []; return { ok: false, msg: m.name + ": this port's llama-server does not know its architecture, " + (a[1] || "?") + ". Build › GPU or CPU build › Build now." }; }
+    var why = MeridianEngine.why(port, m.name, out); if (why) return { ok: false, msg: why };
     return { ok: false, msg: m.name + " did not start on " + port + ".\n" + (out || "(no answer from Termux)").slice(-1200) };
   }
   function semStart(port) {
@@ -107,9 +108,20 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     return pmap("portUp")[port] === m.id;
   }
   function stOf(port) { var st = MP() ? MP().st() : {}; return st[port] || null; }
+  /* how long it has been loading, on the card and in the window; it counts by itself while something loads */
+  function secs(port) { var t = S.since && S.since[port]; return t ? " " + Math.max(0, Math.round((Date.now() - t) / 1000)) + " s" : ""; }
+  function word(port, st) { return st.k === "busy" ? '<span data-pwsec="' + port + '">' + e(st.t) + '</span>' : e(st.t); }
+  function count() {
+    if (S.counting) return;
+    S.counting = W.MeridianClock.every(1, function () {
+      var on = Object.keys(S.since || {}).filter(function (k) { return S.since[k] && S.busy[k]; });
+      if (!on.length) { S.counting.stop(); S.counting = null; return; }
+      on.forEach(function (k) { Array.prototype.forEach.call(D.querySelectorAll('[data-pwsec="' + k + '"]'), function (el) { el.textContent = S.busy[k] + secs(k); }); });
+    }, { name: "chat.port-seconds" });
+  }
   function state(port) {
     var b = S.busy[port], m = modelOf(port), s = stOf(port);
-    if (b) return { k: "busy", t: b };
+    if (b) return { k: "busy", t: b + secs(port), stop: b.indexOf("loading") === 0 };
     if (isSearch(port)) return s && s.pid ? { k: "up", t: "running · pid " + s.pid } : { k: "off", t: "Core starts it" };
     if (!m) return { k: "none", t: "no model" };
     if (m.missing) return { k: "bad", t: "file not found" };
@@ -162,38 +174,60 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     if (S.busy[port]) return;
     var hold = mustWait("start"); if (hold) { toast(hold); return; }
     if (s && s !== "fixer" && !isSem(port) && !roleModel(s)) { toast(m.name + " already runs on " + MAIN_PORT + ". Give " + port + " another model."); return; }
-    S.busy[port] = "loading " + m.name + "…"; say(port, "▶ load " + m.name + " on " + port); redrawAll(); paintCards();
+    S.busy[port] = "loading"; S.since = S.since || {}; S.since[port] = Date.now(); S.turn = S.turn || {}; var turn = S.turn[port] = (S.turn[port] || 0) + 1;
+    say(port, "▶ load " + m.name + " on " + port); count(); redrawAll(); paintCards();
     waitPoll().then(function () {
       if (isSem(port)) return semStart(port);
       if (s === "fixer") { var hold = meshBusy() || meshStarting(); if (hold) return Promise.resolve({ ok: false, msg: hold }); return meshLoad(m); }
       return s ? roleStart(s) : extraStart(port, m);
     }).then(function (r) {
-      r = r || {}; S.busy[port] = "";
-      say(port, r.ok ? "✓ " + m.name + " runs on " + port + (r.note ? "\n  note: " + r.note : "") : "✗ " + String(r.msg || "did not start"));
+      r = r || {};
+      if (S.turn[port] !== turn) return;   /* it was stopped meanwhile: the stop says how that ended */
+      var took = secs(port); S.busy[port] = ""; S.since[port] = 0;
+      say(port, r.ok ? "✓ " + m.name + " runs on " + port + " after" + took + (r.note ? "\n  note: " + r.note : "") : "✗ " + String(r.msg || "did not start"));
       if (!r.ok) toast(String(r.msg || "").split("\n")[0]);
       refreshStatus(); paint(); redrawAll();
     });
   }
   function stop(port) {
     port = Number(port); var s = seatOf(port), p = pipeState();
-    if (S.busy[port]) return;
+    if (S.busy[port] && S.busy[port].indexOf("loading") !== 0) return;
+    if (S.busy[port]) { S.turn[port]++; S.since[port] = 0; if (s === "fixer") { if (typeof loadBusy !== "undefined") loadBusy = ""; } else if (s && typeof roleBusy !== "undefined" && roleBusy === s) roleBusy = ""; }
     S.busy[port] = "stopping…"; say(port, "■ stop " + port); redrawAll(); paintCards();
     waitPoll().then(function () { return termuxRun(killPort(port), 40); }).then(function (r) {
       S.busy[port] = "";
       var g = portStopResult(port, r && r.out);
       if (g.gone) {
-        if (s === "fixer") X.mesh.loaded = "";
-        else if (s) { p.up[s] = ""; p.nctx[s] = 0; if (typeof brainSync === "function") brainSync(); }
-        else delete pmap("portUp")[port];
+        forget(port, p); if (s && s !== "fixer" && typeof brainSync === "function") brainSync();
         saveX();
       }
       say(port, g.gone ? "✓ nothing runs on " + port + " now" : "✗ " + (g.line || "Termux did not answer"));
       refreshStatus(); paint(); redrawAll();
     });
   }
+  /* The phone's own reading wins over what Chat wrote down: a port with no server on it is off, whatever a start or a stop
+     said (S26, 27 December: "running" stood on a stopped model). Only for a claim that is the same as before the reading
+     began, and never while something starts. */
+  function claims() { var c = {}; list().forEach(function (x) { if (!isSearch(x.port) && upOf(x.port)) c[x.port] = (modelOf(x.port) || {}).id; }); return c; }
+  function believe(was) {
+    if (!was || (typeof meshStarting === "function" && meshStarting()) || (typeof roleBusy !== "undefined" && roleBusy)) return;
+    var st = MP().st() || {}, now = claims(), p = pipeState(), n = 0;
+    Object.keys(was).forEach(function (port) {
+      if (S.busy[port] || now[port] !== was[port] || !st[port] || st[port].pid) return;
+      forget(Number(port), p); n++;
+    });
+    if (n) { saveX(); if (typeof brainSync === "function") brainSync(); }
+  }
+  function forget(port, p) {
+    var s = seatOf(port);
+    if (s === "fixer") { X.mesh.loaded = ""; X.mesh.phase = "stopped"; }
+    else if (s) { p.up[s] = ""; p.nctx[s] = 0; }
+    else delete pmap("portUp")[port];
+  }
   function refreshStatus(cb) {
     if (!MP() || !termuxFree()) { if (cb) cb(); return; }
-    waitPoll().then(function () { quiet(); return termuxRun(MP().statusScript(), 20); }).then(function (r) { MP().take(r && r.out); paintCards(); redrawAll(true); if (cb) cb(); });
+    var was = null;
+    waitPoll().then(function () { was = claims(); quiet(); return termuxRun(MP().statusScript(), 20); }).then(function (r) { MP().take(r && r.out); if (/^TIME\|/m.test(String(r && r.out || ""))) believe(was); paintCards(); redrawAll(true); if (cb) cb(); });
   }
 
   /* ---------------------------------------------------------------- Tweaks › Ports: the cards */
@@ -212,11 +246,11 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     var meta = [m ? qOf(m) : "", v ? presetShort(v) : "", m && upOf(x.port) ? speed(x.port) : ""].filter(Boolean);
     var here = typeof workPort === "function" && workPort() === x.port;
     return '<div class="pw-card s-' + st.k + (here ? " pt-here" : "") + '" data-pwopen="' + x.port + '" data-ptport="' + x.port + '" role="button" tabindex="0" aria-label="Open port ' + x.port + '">'
-      + '<div class="pw-ch"><b class="pw-num">' + x.port + '</b><span class="pw-role">' + e(short(x)) + '</span><span class="pw-st"><i></i>' + e(st.t) + '</span></div>'
+      + '<div class="pw-ch"><b class="pw-num">' + x.port + '</b><span class="pw-role">' + e(short(x)) + '</span><span class="pw-st"><i></i>' + word(x.port, st) + '</span></div>'
       + '<div class="pw-model">' + (search ? "Qwen3-Embedding · Core starts it with the search" : m ? e(m.name) : '<em>no model · Load picks one</em>') + '</div>'
       + (meta.length ? '<div class="pw-meta">' + meta.map(function (t) { return '<span>' + e(t) + '</span>'; }).join("") + '</div>' : '')
       + '<div class="pw-cb"><button type="button" class="pw-b pri" data-pwload="' + x.port + '"' + (st.k === "busy" ? " disabled" : "") + '>' + (search ? "Settings" : upOf(x.port) ? "Reload" : "Load") + '</button>'
-      + (!search ? '<button type="button" class="pw-b" data-pwstop="' + x.port + '"' + (st.k === "busy" ? " disabled" : "") + '>Stop</button>' : '')
+      + (!search ? '<button type="button" class="pw-b" data-pwstop="' + x.port + '"' + (st.k === "busy" && !st.stop ? " disabled" : "") + '>Stop</button>' : '')
       + '<span class="pw-sp"></span><button type="button" class="pw-b ic" data-pwopen="' + x.port + '" aria-label="Open port ' + x.port + '">' + ICON.open + '<span>Open</span></button></div></div>';
   }
   function cards(o) {
@@ -230,11 +264,18 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     return '<div class="pw-card mini s-' + st.k + (here ? " pt-here" : "") + '" data-pwopen="' + x.port + '" data-ptport="' + x.port + '" role="button" tabindex="0" aria-label="Open port ' + x.port + '">'
       + '<div class="pw-ch"><b class="pw-num">' + x.port + '</b><span class="pw-role">' + e(short(x)) + '</span></div>'
       + '<div class="pw-model">' + (search ? "Qwen3-Embedding" : m ? e(m.name) : '<em>no model</em>') + '</div>'
-      + '<div class="pw-st"><i></i>' + e(st.t.replace(/ · pid \d+/, "")) + (v && !search ? ' · ' + e(presetShort(v).replace(" build", "")) : '') + '</div>'
+      + '<div class="pw-st"><i></i>' + (st.k === "busy" ? word(x.port, st) : e(st.t.replace(/ · pid \d+/, ""))) + (v && !search && st.k !== "busy" ? ' · ' + e(presetShort(v).replace(" build", "")) : '') + '</div>'
       + '<div class="pw-cb"><button type="button" class="pw-b pri sm" data-pwload="' + x.port + '"' + (st.k === "busy" ? " disabled" : "") + '>' + (search ? "Settings" : upOf(x.port) ? "Reload" : "Load") + '</button>'
-      + (!search ? '<button type="button" class="pw-b sm" data-pwstop="' + x.port + '"' + (st.k === "busy" ? " disabled" : "") + '>Stop</button>' : '') + '</div></div>';
+      + (!search ? '<button type="button" class="pw-b sm" data-pwstop="' + x.port + '"' + (st.k === "busy" && !st.stop ? " disabled" : "") + '>Stop</button>' : '') + '</div></div>';
   }
-  function paintCards() { var el = D.getElementById("pwcards"); if (el) el.outerHTML = cards({ mini: S.mini }); }
+  /* The ports are read every few seconds while a window is open. What reads the same is left as it is: drawn again, its lights
+     and its opening move start anew, and the owner sees the page blink (S26, 27 December). */
+  function paintCards() {
+    var el = D.getElementById("pwcards"); if (!el) return;
+    var h = cards({ mini: S.mini }), same = h.replace(/(data-pwsec="\d+">[^<]*?)\d+ s</g, "$1<");
+    if (el.__pw === same || (el.__pw == null && S.cardsHtml === same)) { el.__pw = same; return; }
+    el.outerHTML = h; el = D.getElementById("pwcards"); if (el) el.__pw = same; S.cardsHtml = same;
+  }
   function tweaksOpen() { return typeof xsheet !== "undefined" && xsheet === "phone"; }
   /* the port buttons on a model row: tap a port to put this model there (again to take it off) */
   function numButtons(m, i) {
@@ -290,9 +331,11 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     var x = info(w.port), st = state(w.port);
     el.className = "pw-win s-" + st.k;
     el.style.cssText = "left:" + w.x + "px;top:" + w.y + "px;width:" + w.w + "px;height:" + w.h + "px;z-index:" + w.z;
-    el.innerHTML = '<header class="pw-bar" data-pwdrag="' + w.port + '"><span class="pw-grip" aria-hidden="true"></span><i class="pw-led"></i><b>' + w.port + '</b><span class="pw-bt">' + e(short(x)) + '</span><span class="pw-sp"></span>'
+    var html = '<header class="pw-bar" data-pwdrag="' + w.port + '"><span class="pw-grip" aria-hidden="true"></span><i class="pw-led"></i><b>' + w.port + '</b><span class="pw-bt">' + e(short(x)) + '</span><span class="pw-sp"></span>'
       + '<button type="button" class="pw-wb" data-pwmin="' + w.port + '" aria-label="Shrink port ' + w.port + '">–</button><button type="button" class="pw-wb" data-pwx="' + w.port + '" aria-label="Close port ' + w.port + '">×</button></header>'
       + '<div class="pw-in">' + page(w) + '</div><span class="pw-rs" data-pwrs="' + w.port + '" aria-hidden="true"></span>';
+    if (el.__pw === html) { paintTerm(w.port); return; }   /* the same window: at most its log has a new line */
+    el.__pw = html; el.innerHTML = html; paintTerm(w.port);
     var ni = el.querySelector("[data-pwin]"); if (ni) { ni.value = keep; if (had) { try { ni.focus(); } catch (x2) { } } }
     var nt = el.querySelector("[data-pwterm]"); if (nt) nt.scrollTop = atEnd ? nt.scrollHeight : top;
   }
@@ -309,7 +352,7 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
   function tray() {
     var t = D.getElementById("pw-tray") || (layer(), D.getElementById("pw-tray")); if (!t) return;
     var mins = S.wins.filter(function (w) { return w.min; });
-    t.innerHTML = mins.map(function (w) { var st = state(w.port); return '<button type="button" class="pw-chip s-' + st.k + '" data-pwopen="' + w.port + '"><i></i><b>' + w.port + '</b><small>' + e(st.t) + '</small></button>'; }).join("");
+    t.innerHTML = mins.map(function (w) { var st = state(w.port); return '<button type="button" class="pw-chip s-' + st.k + '" data-pwopen="' + w.port + '"><i></i><b>' + w.port + '</b><small>' + word(w.port, st) + '</small></button>'; }).join("");
     var comp = D.querySelector(".x-composer"), r = comp && comp.getBoundingClientRect && comp.getBoundingClientRect();
     t.style.bottom = (r && r.height && r.top > 0 ? Math.max(10, (W.innerHeight || 0) - r.top + 8) : 12) + "px";
   }
@@ -334,17 +377,17 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
   }
   function paintTerm(port) {
     var el = D.querySelector('.pw-win[data-pw="' + port + '"] [data-pwterm]'); if (!el) return;
-    var atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 30; el.textContent = termText(port); if (atEnd) el.scrollTop = el.scrollHeight;
+    var atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 30, t = termText(port); if (el.textContent === t) return; el.textContent = t; if (atEnd) el.scrollTop = el.scrollHeight;
   }
   function homePage(w) {
     var m = modelOf(w.port), st = state(w.port), s = stOf(w.port), v = presetOf(w.port), search = isSearch(w.port);
     var line = [search ? "search model" : m ? m.name : "no model", st.t, v ? presetShort(v) + (s && s.bin && s.bin !== "package" ? " " + s.bin.replace(/^version: /, "") : "") : ""].filter(Boolean).join(" · ");
     return '<div class="pw-sub">' + e(line) + '</div>'
-      + '<pre class="pw-term" data-pwterm="' + w.port + '">' + e(termText(w.port)) + '</pre>'
+      + '<pre class="pw-term" data-pwterm="' + w.port + '"></pre>'   /* its words come from paintTerm: a new line of the log is no new window */
       + '<form class="pw-cmd" data-pwform="' + w.port + '"><span class="pw-ps">' + w.port + ' $</span><input data-pwin="' + w.port + '" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="send" placeholder="' + (S.cmd ? "a command is running…" : "command in this port's folder") + '"><button type="submit" class="pw-go" aria-label="Run">' + ICON.run + '</button></form>'
       + (w.hist.length ? '<div class="pw-hist">' + w.hist.slice(-3).reverse().map(function (c) { return '<button type="button" data-pwhist="' + w.port + '" data-c="' + e(c) + '">' + e(c) + '</button>'; }).join("") + '</div>' : '')
       + '<div class="pw-acts">' + (search ? '<button type="button" class="pw-b pri" data-pwload="' + w.port + '">Its settings</button>'
-        : '<button type="button" class="pw-b pri" data-pwload="' + w.port + '"' + (S.busy[w.port] ? " disabled" : "") + '>' + (upOf(w.port) ? "Reload" : "Load") + '</button><button type="button" class="pw-b" data-pwstop="' + w.port + '"' + (S.busy[w.port] ? " disabled" : "") + '>Stop</button>')
+        : '<button type="button" class="pw-b pri" data-pwload="' + w.port + '"' + (S.busy[w.port] ? " disabled" : "") + '>' + (upOf(w.port) ? "Reload" : "Load") + '</button><button type="button" class="pw-b" data-pwstop="' + w.port + '"' + (S.busy[w.port] && !state(w.port).stop ? " disabled" : "") + '>Stop</button>')
       + '<span class="pw-sp"></span><button type="button" class="pw-b" data-pwclear="' + w.port + '">Clear</button></div>'
       + '<div class="pw-nav">' + [["model", "Model"], ["build", "Build"], ["test", "Test"], ["state", "State"]].map(function (p) {
         return '<button type="button" data-pwpage="' + w.port + '|' + p[0] + '">' + ICON[p[0]] + '<span>' + p[1] + '</span></button>'; }).join("") + '</div>';
@@ -521,7 +564,7 @@ echo "DIMS $(echo "$R" | grep -o '"embedding":\[[^]]*\]' | head -n 1 | tr ',' '
     S.log = S.log || {}; S.blog = S.blog || {};
     Object.keys(parsed.logs).forEach(function (port) { S.log[port] = parsed.logs[port]; });
     Object.keys(parsed.builds).forEach(function (port) { S.blog[port] = parsed.builds[port].replace(/^RUNNING (\d+)( waiting)?/, function (_, t, wt) { return "building" + (wt ? ", waiting for another build" : "") + " · started " + new Date(Number(t) * 1000).toLocaleTimeString(); }).replace(/^EXIT 0 (\d+)/, "done").replace(/^EXIT (\d+) \d+/, "failed (exit $1)"); });
-    if (parsed.hasStatus && MP()) MP().take(parsed.status);
+    if (parsed.hasStatus && MP()) { MP().take(parsed.status); believe(S.was); }
     S.wins.forEach(function (w) {
       if (w.min) return;
       if (w.page === "home") paintTerm(w.port);
@@ -539,7 +582,7 @@ echo "DIMS $(echo "$R" | grep -o '"embedding":\[[^]]*\]' | head -n 1 | tr ',' '
     var sc = pollScript(); if (!sc) return;
     quiet(); var j = jobStart(sc, true);
     if (!j.id) return;
-    S.inflight = true; var n = 0;
+    S.inflight = true; S.was = claims(); var n = 0;
     /* A read already started must finish and clear inflight even if the page hides, or the next poll stays blocked. 300 ms × 30 was about 9 s. */
     var t = W.MeridianClock.every(1, function () {
       n++; var st = jobStatusOf(j.id);
@@ -676,7 +719,7 @@ echo "DIMS $(echo "$R" | grep -o '"embedding":\[[^]]*\]' | head -n 1 | tr ',' '
   D.addEventListener("pointerup", endDrag, true); D.addEventListener("pointercancel", endDrag, true);
   W.addEventListener("resize", function () { S.wins.forEach(clampWin); redrawAll(true); });
 
-  W.MeridianPortWin = { say: say, cards: cards, tile: tile, isSem: isSem, semRows: semRows, semPreset: semPreset, semCfg: semCfg, rerankScript: rerankScript, rerankVerdict: rerankVerdict, embedScript: embedScript, embedVerdict: embedVerdict, numButtons: numButtons, extraModels: extraModels, open: open, close: closeWin, load: load, stop: stop, modelOf: modelOf, state: state, seatOf: seatOf,
+  W.MeridianPortWin = { say: say, refresh: refreshStatus, cards: cards, tile: tile, isSem: isSem, semRows: semRows, semPreset: semPreset, semCfg: semCfg, rerankScript: rerankScript, rerankVerdict: rerankVerdict, embedScript: embedScript, embedVerdict: embedVerdict, numButtons: numButtons, extraModels: extraModels, open: open, close: closeWin, load: load, stop: stop, modelOf: modelOf, state: state, seatOf: seatOf,
     polling: function () { return S.inflight; }, wins: function () { return S.wins.map(function (w) { return { port: w.port, page: w.page, min: w.min, x: w.x, y: w.y, w: w.w, h: w.h }; }); },
     shellScript: shellScript, pollScript: pollScript, take: take, askScript: askScript, propsScript: propsScript, logPath: logPath, newPort: newSheet };
 })(window);

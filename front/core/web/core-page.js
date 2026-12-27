@@ -24,34 +24,37 @@
   function every(seconds, fn, name) { return W.MeridianClock.every(seconds, fn, { name: "core." + name }); }
   function stopJob(j) { if (j && typeof j.stop === "function") j.stop(); return 0; }
 
-  /* the Advanced tabs: id, label, its sub-tabs ([id, label]); the first sub-tab is where the tab opens */
+  /* the Advanced categories: id, label, their pages ([id, label, deep]); the first page is where the category opens. deep: the
+     page is for a specialist and for Aurora, who reads it anyway; it stands only in Everything, not in the row of pages */
   var TABS = [
-    ["main", "Main", [["main", "Overview"], ["look", "Look"], ["about", "About"]]],
-    ["device", "Device", [["platform", "Platform"], ["monitor", "Monitor"], ["governor", "Governor"]]],
+    ["main", "Main", [["main", "Overview"], ["map", "Everything"], ["about", "About", 1]]],
+    ["device", "Device", [["platform", "Platform"], ["monitor", "Monitor"], ["governor", "Governor"], ["net", "Network", 1]]],
     ["models", "Models", [["boot", "Model ports"]]],
-    ["health", "Health", [["health", "Health"], ["board", "Board"], ["survival", "Survival"]]],
-    ["knowledge", "Knowledge", [["knowledge", "Knowledge"]]],
-    ["apps", "Apps", [["apps", "Apps"]]],
-    ["theme", "Theme", [["theme", "Suite theme"]]],
-    ["voice", "Voice", [["aurora", "Aurora"]]],
-    ["claude", "Claude", [["claudelink", "Connection"], ["claudedid", "What it did"], ["claudefound", "Found"]]],
-    ["system", "System", [["termux", "Termux"], ["setup", "Setup"], ["selftest", "Self-Test"], ["care", "Upkeep"], ["learn", "Learning"], ["net", "Network"], ["online", "Online"], ["security", "Security"]]]
+    ["health", "Health", [["health", "Health"], ["selftest", "Self-Test"], ["eye", "Eye"], ["care", "Upkeep", 1], ["board", "Board", 1], ["survival", "Survival", 1]]],
+    ["knowledge", "Knowledge", [["knowledge", "Knowledge"], ["learn", "Learning", 1]]],
+    ["assistants", "Assistants", [["aurora", "Aurora"], ["claudelink", "Claude"], ["online", "Online access"], ["claudedid", "What it did"], ["claudefound", "Found"]]],
+    ["style", "Look", [["theme", "Suite theme"], ["look", "This screen"]]],
+    ["setup", "Setup", [["setup", "Setup"], ["termux", "Termux"], ["security", "Security"]]]
   ];
+  /* names other apps and Aurora still use for a category that was divided */
+  var WAS = { system: "setup", voice: "aurora", claude: "claudelink", apps: "apps", theme: "theme" };
   var HELP = {
     main: "The phone and Core at a glance, and the engineering playbooks Parallel keeps.",
+    map: "Every page of Core on one screen. Tap one to open it.",
     look: "How this screen looks. Every change waits for Save & Exit.",
     about: "Core's version, uptime and memory, as Core reports them.",
     platform: "The Hardware Capability Profile: what this phone is and can do, built once by Core. Each row says where its value came from.",
     monitor: "Live readings from Core (every second while Monitor is visible). They are not stored here.",
     governor: "Who holds the phone's RAM, GPU and microphone, and why any heavy job waits.",
-    boot: "The model servers Core routes to, in port order: how each starts, whether it answers, and what runs there. Start checks RAM first, unless Fit is off.",
-    health: "What Core found, and what it can repair. Read mode only reports; Write mode lets Core repair.",
+    boot: "Which model runs on which port. Tap a line for its details.",
+    health: "What waits for you. Core repairs the rest by itself.",
     board: "Live facts from Core's station probes. Look again runs the probes now.",
     survival: "Core's state from what it can check, and which writes the Mind takes now.",
+    eye: "What the five apps saw wrong on their own pages, what they repaired, and what they measured before and after.",
     knowledge: "What Core knows: the Mind's records by kind and trust, what upkeep would find, and the fixes the apps proved.",
     theme: "One theme for the whole suite: start from a look, then change colours, effects, shape, type, icons, background or one app's parts. Core's own screen keeps this UEFI look. It changes on Save & Exit.",
     aurora: "Aurora, the voice of all five apps. The master switch turns her off everywhere at once: the microphone is released and nothing listens. Her switches act at once.",
-    apps: "The family apps Core has seen, and whether they are in step with this Core.",
+    apps: "Meridian's other apps: what each does now and whether it fits this Core.",
     termux: "Termux integration and its installation checks, handled through Core's existing Termux setup bridge.",
     setup: "What this phone needs for Meridian, and what Core installs.",
     selftest: "Whole-family Self-Test (Quick ~5 min or Full ~50 min), started directly from Core without Termux.",
@@ -61,7 +64,7 @@
     claudelink: "Claude, the agent Meridian is built with: whether it is connected to this phone now.",
     claudedid: "Every step an agent took on this phone in its last visit, as Core measured it. What was typed or run is not kept.",
     claudefound: "Faults Claude saw while using Meridian on a phone, and the version that repaired each.",
-    online: "Lets an online agent (Claude, ChatGPT or another with MCP) use Meridian's tools over the internet, only while this is on. It reads the library by itself. Before it touches, runs or changes anything it asks you.",
+    online: "Lets Claude or another agent work on this phone while it is on. It asks before it touches, runs or changes anything.",
     security: "Wireless debugging gives Core shell rights without root: the full profile and the live readings need it.",
     exit: "The changes waiting to be applied. Save applies all of them; Discard drops them; Defaults sets the look back."
   };
@@ -194,7 +197,7 @@
   }
   function esc(t) { return TW().esc(t); }
   function disconnected() { return TW().empty("Not connected", "This preview has no Android bridge. Open the installed Meridian Core app to use its native methods; ?mock=1 is for the stand-in preview."); }
-  function tabOf(id) { for (var i = 0; i < TABS.length; i++) for (var j = 0; j < TABS[i][2].length; j++) if (TABS[i][2][j][0] === id) return TABS[i]; return TABS[0]; }
+  function tabOf(id) { for (var i = 0; i < TABS.length; i++) for (var j = 0; j < TABS[i][2].length; j++) if (TABS[i][2][j][0] === id) return TABS[i]; return null; }
   function box(title, inner, aside, cls) { return '<div class="u-box' + (cls ? " " + cls : "") + '">' + (title ? "<h3>" + esc(title) + (aside ? "<span>" + esc(aside) + "</span>" : "") + "</h3>" : "") + inner + "</div>"; }
   function kv(pairs) { return '<dl class="u-kv">' + pairs.filter(function (p) { return p[1] !== "" && p[1] != null; }).map(function (p) { return "<dt>" + esc(p[0]) + "</dt><dd" + (p[2] ? ' data-live="' + p[2] + '"' : "") + ">" + esc(p[1]) + "</dd>"; }).join("") + "</dl>"; }
   function bar(pct, live) { pct = Math.max(0, Math.min(100, Number(pct) || 0)); return '<div class="u-bar"' + (live ? ' data-bar="' + live + '"' : "") + '><i style="width:' + pct.toFixed(1) + '%"></i></div>'; }
@@ -214,6 +217,10 @@
     if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
     return (n / 1048576).toFixed(1) + " MB";
   }
+  /* one number for one thing: the header says what the tiles and Monitor say as long as a live reading is there; Core's own
+     line (without virtual RAM) and Android's last broadcast only before it (S26: 70% above 80%, 22° above 34.3°) */
+  function headMem(info) { var p = memPct(lastR); return p == null ? memText(info) : "MEM " + p.toFixed(0) + "%"; }
+  function headBat(info) { return lastR && readingValue(lastR.battery) ? "BAT " + Math.round(Number(lastR.battery)) + "°" : batText(info); }
   function memText(info) {
     var s = info && info.memory ? String(info.memory) : "";
     var m = s.match(/\bRAM ([\d.]+)% free/);   /* MemoryGovernor.describe's words; "" before its first reading */
@@ -367,11 +374,11 @@
       rosterStateAt = Date.now();
       if (r && r.apps && typeof r.apps === "object") { rosterState = r; rosterStateError = ""; }
       else { rosterStateError = (r && r.why) || "Core did not return the family roster"; }
-      if (panel === "apps") draw();
+      paintApps(); if (panel === "apps") draw();
     });
   }
   function currentRosterState() {
-    if (!rosterStatePending && Date.now() - rosterStateAt > 30000) requestRosterState();
+    if (!rosterStatePending && Date.now() - rosterStateAt > 10000) requestRosterState();
     return rosterState;
   }
 
@@ -393,9 +400,9 @@
     h += box("Memory", '<div class="u-big"><span data-live="mem">' + (mp == null ? "—" : mp.toFixed(0)) + "</span><small>% used" + (r && r.ramPlusEnabled ? " · with virtual RAM" : "") + "</small></div>" + bar(mp, "mem") + kv([["Physical used", r && r.physicalUsedPct != null ? Number(r.physicalUsedPct).toFixed(1) + " %" : ""], ["RAM", c.ramMb ? Math.round(c.ramMb / 1024) + " GB" : ""]]) + graph("mem"), "");
     var dk = r && r.disk, du = dk && dk.dataTotal ? (dk.dataTotal - dk.dataFree) / dk.dataTotal * 100 : null;
     h += box("Storage", '<div class="u-big"><span data-live="disk">' + (du == null ? "—" : du.toFixed(0)) + "</span><small>% used</small></div>" + bar(du, "disk") + kv([["Type", c.storage || ""], ["/data free", dk && dk.dataFree ? (dk.dataFree / 1048576).toFixed(1) + " GB" : ""]]), "");
-    h += box("Health", '<div><span class="u-dot ' + (hs.needYou ? "bad" : "ok") + '"></span> ' + esc(hs.summary || (healthStatePending ? "Checking health…" : healthStateError || "Checking health…")) + "</div>"
+    h += box("Health", '<div><span class="u-dot ' + (hs.needYou ? "bad" : "ok") + '"></span> ' + esc(hs.summary || healthStateError || (healthStateAt ? "Core gave no summary. Open Health." : "Checking health…")) + "</div>"
       + TW().acts('<button type="button" class="tw-b" data-go="health">Open Health</button>'), "", "");
-    h += box("Battery", '<div class="u-big" data-live="bat">' + esc(deg(r && r.battery)) + "</div>" + kv([["Level", r && r.batt ? r.batt.level + "%" : ""]]) + graph("bat"), "temperature");
+    h += box("Battery", '<div class="u-big" data-live="bat">' + esc(deg(r && r.battery)) + "</div>" + kv([["Level", r && r.batt ? r.batt.level + " %" : "", "level"]]) + graph("bat"), "temperature");
     h += box("Wireless debugging", '<div><span class="u-dot ' + (el.state === 2 ? "ok" : el.paired ? "warn" : "") + '"></span> ' + esc(el.words || "unknown") + "</div>"
       + TW().acts('<button type="button" class="tw-b" data-go="security">Security</button>'), "", "wide");
     var aus = currentAuroraState() || {};
@@ -421,9 +428,14 @@
     var h = box("This phone", kv([["Name", c.name || ""], ["Model", c.model || ""], ["SoC", c.soc || ""], ["CPU", c.cores ? c.cores + " cores" : ""], ["GPU", c.gpu || ""], ["Vulkan", c.vulkan || ""], ["RAM", c.ramMb ? c.ramMb + " MB" : ""], ["Storage", c.storage || ""]]) + (prof && prof.caps ? "" : '<div class="u-note">Core has not built the profile yet.</div>'), prof && prof.level ? prof.level + " level" : "");
     h += box("Core", kv([["Version", info.version || ""], ["Up", info.upMs ? Math.round(info.upMs / 60000) + " min" : ""], ["Memory", info.memory || ""]]));
     h += playbookBox();
-    h += box("System map", '<div class="u-note">Every engine of Meridian, which of its parts run in Core, and what works now.</div>' + TW().acts('<button type="button" class="tw-b pri" data-sysmap="1">Open the system map</button>'), "", "wide");
+    h += box("Help", '<div class="u-note">What you want to do, how each app works and what Aurora understands. And what Meridian does right now.</div>' + TW().acts('<button type="button" class="tw-b pri" data-guide="start">Guide</button><button type="button" class="tw-b" data-sysmap="1">What it does</button>'), "", "wide");
     if (note) h += TW().pre(note);
     return h;
+  }
+  function drawMap() {
+    return box("Everything in Core", '<div class="u-map">' + TABS.map(function (t) {
+      return "<section><b>" + esc(t[1]) + "</b><div>" + t[2].filter(function (p) { return p[0] !== "map"; }).map(function (p) { return '<button type="button" data-go="' + p[0] + '">' + esc(p[1]) + "</button>"; }).join("") + "</div></section>";
+    }).join("") + "</div>");
   }
   function drawLook() {
     var h = TW().title("Style") + TW().seg(STYLES, eff("style"), "data-look-style");
@@ -619,18 +631,19 @@
     /* Fit is read once per look: a failed read leaves fitOn null, so re-asking on every draw redrew the page in a loop and reset its scroll */
     if (fitOn === null && !fitAsk) { fitAsk = true; start("ports.fit", {}, function (r) { if (r && r.ok) fitOn = !!r.on; if (panel === "boot") draw(); }); }
     var fitWord = fitOn === null ? "?" : fitOn ? "on" : "off";
-    var ram = fitOn === false ? "Fit is off: Start does not check RAM." : "Start goes through Core's wake job: it checks the model fits in RAM before anything starts.";
+    var ram = fitOn === false ? "Fit is off: Start does not check RAM." : "Start looks first whether the model fits in memory.";
     var h = box("Model ports", '<div class="u-note">' + up + " of " + s.ports.length + " answer now. " + ram + "</div>"
       + TW().acts('<button type="button" class="tw-b" data-ports="refresh">Look again</button><button type="button" class="tw-b" data-ports="deep">Read processes</button><button type="button" class="tw-b" data-ports="fit">Fit: ' + fitWord + "</button>"), deep ? "processes read" : "");
     s.ports.forEach(function (p) {
       var d = dm[p.port], hl = p.health || "DOWN", cls = hl === "UP" ? "ok" : hl === "DOWN" ? "" : "warn";
-      var rows = [["State", hl + (p.paused ? " · paused for a game" : "")], ["Starts", KEEP[p.keep] || p.keep], ["Sleeps after", p.idle ? p.idle + " min idle" : ""],
-        ["Model (shipped preset)", p.model || ""], ["Build", p.build || ""], ["Context (preset)", p.ctx || ""], ["Owner", p.owner || ""]];
+      var has = CM ? CM.now(p) : null;   /* the file its preset on the phone names; null: not read yet */
+      var rows = [["State", (hl === "UP" ? "answers" : hl === "DOWN" ? "sleeps" : hl.toLowerCase()) + (p.paused ? ", paused for a game" : "")], ["Starts", KEEP[p.keep] || p.keep], ["Sleeps after", p.idle ? p.idle + " min idle" : ""],
+        ["Model it came with", has && has === p.model ? "" : p.model || ""], ["Build", p.build || ""], ["Context", p.ctx || ""]];
       if (p.build === "litert") rows.push(["Backends", litertBackends()]);
       if (CM) rows = rows.concat(CM.rows(p));
       if (d) rows.push(["Running", d.pid > 0 ? "pid " + d.pid + " · ctx " + d.ctx + " · " + d.anonMb + " MB RAM" + (d.model ? " · " + d.model : "") : d.foreign ? "another program holds the port" : "nothing"]);
-      var acts = hl === "DOWN" ? '<button type="button" class="tw-b pri" data-port-start="' + p.port + '">Start</button>' : "";
-      if (hl !== "DOWN") acts += '<button type="button" class="tw-b" data-port-stop="' + p.port + '">' + (stopArm === p.port ? "Tap again to stop" : "Stop") + "</button>";
+      var acts = "", on = hl === "DOWN" ? '<button type="button" class="tw-b pri" data-port-start="' + p.port + '">Start</button>' : '<button type="button" class="tw-b" data-port-stop="' + p.port + '">' + (stopArm === p.port ? "Tap again to stop" : "Stop") + "</button>";
+      if (hl === "DOWN" && CM && CM.gone(p)) on = '<button type="button" class="tw-b" data-mdl-pick="' + p.port + '">Choose</button>';
       if (p.pinned) {
         acts += '<button type="button" class="tw-b" data-port-fetch="' + p.port + '"' + (fetchingPort === p.port || !!progress[p.port] ? " disabled" : "") + '>' + (fetchingPort === p.port || !!progress[p.port] ? "Downloading…" : "Download model") + "</button>";
         if (progress[p.port]) {
@@ -639,8 +652,10 @@
         }
       }
       if (CM) acts += CM.acts(p);
-      h += box(p.port + " · " + (p.name || p.role), '<div class="u-note"><span class="u-dot ' + cls + '"></span> ' + esc(p.what || "") + "</div>" + kv(rows) + TW().acts(acts), p.role || "");
-      if (CM) h += CM.panel(p);
+      /* one line a port: its number, what runs there and the one button; the rest is in its drawer */
+      var picks = CM ? CM.panel(p) : "";
+      h += W.CoreFold.row({ id: "p:" + p.port, dot: cls, title: p.port + " · " + (p.name || p.role), aside: progress[p.port] ? "downloading" : CM && CM.gone(p) ? "no model" : String(has || p.model || "").replace(/\.(gguf|litertlm)$/i, "").replace(/-Q\d.*$/i, ""),
+        act: on, open: !!progress[p.port], body: "<p>" + esc(p.what || "") + "</p>" + kv(rows) + TW().acts(acts) }) + picks;
     });
     if (CM) h += CM.storage();
     h += searchBox();
@@ -808,26 +823,6 @@
   }
 
   /* ---------------------------------------------------------------- Health, Apps, Setup (as before, in the frame) */
-  function healthRow(it, parked) {
-    var why = it.why || "";
-    var fix = it.fix == null ? "" : String(it.fix);
-    var sentence = why;
-    if (fix && sentence.indexOf(fix) < 0) sentence = sentence ? sentence + " " + fix : fix;
-    /* no repair of its own: it says where the owner does it (SelfCheck's "where") */
-    if (!fix && it.where && it.where !== "setup") sentence = (sentence ? sentence + " " : "") + "Where: " + it.where + ".";
-    var acts = "";
-    /* the start-up check's own one-tap fixes (care/health SelfCheck): Termux's install with its steps, and Android's own
-       permission prompt; each asks the owner in Android first */
-    if (!parked && (it.id === "termux-missing" || it.id === "termuxapi")) acts += '<button type="button" class="tw-b pri" data-termux-install="1">Set up Termux</button>';
-    else if (!parked && it.id === "termuxperm") acts += '<button type="button" class="tw-b pri" data-permit="1">Allow</button>';
-    else if (!parked && it.fix != null) acts += '<button type="button" class="tw-b pri" data-repair="' + esc(it.id) + '">Repair</button>';
-    if (!parked && it.where === "setup") acts += '<button type="button" class="tw-b" data-go="setup">Setup</button>';
-    if (!parked) acts += '<button type="button" class="tw-b" data-leave="' + esc(it.id) + '">Leave it</button>';
-    var h = TW().finding(it.title || it.id, sentence, acts);
-    if (it.busy) h += TW().stat("working · " + (it.busy.step || ""), "busy");
-    if (it.last && it.last.outcome) h += TW().stat(it.last.outcome + (it.last.note ? " · " + it.last.note : ""), outcomeKind(it.last.outcome));
-    return h;
-  }
   function requestGovState() {
     if (govStatePending) return;
     govStatePending = true;
@@ -895,35 +890,37 @@
   function drawHealth() {
     var s = currentHealthState();
     if (!s) return TW().empty(healthStatePending ? "Checking health" : "Health unavailable", healthStateError || "Core is collecting the health, database, and Termux search state.");
-    var h = TW().stat(s.summary || "");
-    h += TW().acts(goBtn("diagnostics.run", "Run full check & export log", true) + '<button type="button" class="tw-b" data-health-refresh="1">Refresh</button>');
-    var m = pend.hasOwnProperty("health.mode") ? pend["health.mode"] : s.mode;
-    h += TW().seg([["read", "Read"], ["write", "Write"]], m, "data-mode");
-    if (pend.hasOwnProperty("health.mode")) h += '<div class="u-note">Mode changes to ' + esc(m) + " on Save &amp; Exit.</div>";
-    var items = s.items || [];
-    if (!items.length) h += TW().empty("Nothing in the list", "");
-    items.forEach(function (it) { h += healthRow(it, false); });
-    var left = s.left || [];
-    if (left.length) {
-      h += TW().title("Left for a day");
-      left.forEach(function (it) { h += healthRow(it, true); });
-    }
+    var staged = pend.hasOwnProperty("health.mode");
+    var h = W.CoreHealth.page(s, { mode: staged ? pend["health.mode"] : s.mode, staged: staged, startBtn: goBtn });
     if (note) h += TW().pre(note);
     return h;
   }
+  /* what the Eye (care/eye) of each app wrote into the family's shared data */
+  var eyeOpen = false;
+  function eyeAll() {
+    var d = W.MeridianData, out = [], apps = {}, o = {}; try { o = JSON.parse(d && d.list("eye") || "{}"); } catch (e) { o = {}; }
+    Object.keys(o).forEach(function (a) { var r = null; try { r = JSON.parse(o[a]); } catch (e) { } if (!r) return; apps[a] = r; (r.list || []).forEach(function (x) { out.push(Object.assign({ app: a }, x)); }); });
+    return { apps: apps, list: out.sort(function (a, b) { return b.at - a.at; }) };
+  }
+  function drawEye() {
+    var e = eyeAll(), done = e.list.filter(function (x) { return x.how === "repaired"; }), left = e.list.filter(function (x) { return x.how !== "repaired"; }), l = eyeOpen ? left : done, names = Object.keys(e.apps);
+    if (!names.length) return TW().empty("Nothing seen yet", "Each app looks at its own page when it has come to rest. Open one and use it for a moment.");
+    var slow = names.reduce(function (m, a) { return Math.max(m, Number(e.apps[a].cost) || 0); }, 0);
+    return box("The Eye", kv([["Apps that looked", names.map(name).join(", ")], ["Slowest look", slow + " ms"]])
+      + TW().acts('<button type="button" class="tw-b' + (eyeOpen ? "" : " pri") + '" data-eye-open="0" aria-pressed="' + !eyeOpen + '">Repaired ' + done.length + '</button><button type="button" class="tw-b' + (eyeOpen ? " pri" : "") + '" data-eye-open="1" aria-pressed="' + eyeOpen + '">Still open ' + left.length + "</button>")
+      + '<ul class="u-steps">' + l.slice(0, 12).map(function (x) {
+        return '<li class="' + (x.how === "repaired" ? "ok" : "wait") + '"><b>' + esc(x.words || x.kind) + "</b><span>" + esc(name(x.app)) + "</span><i>" + esc(x.why + " Before: " + x.was + "." + (x.after ? " After: " + x.after + (/\.$/.test(x.after) ? "" : ".") : "")) + "</i></li>";
+      }).join("") + "</ul>" + (l.length ? "" : '<div class="u-note">' + (eyeOpen ? "Nothing is open." : "Nothing had to be repaired.") + "</div>"));
+  }
+  function name(a) { return { core: "Core", chat: "Chat", gaming: "Gaming", parallel: "Parallel", nullcloud: "NullCloud" }[a] || a; }
   function drawApps() {
     if (!bridge()) return disconnected();
-    var s = currentRosterState();
-    if (!s) return TW().empty(rosterStatePending ? "Checking family apps" : "Apps unavailable", rosterStateError || "Core is checking installed apps and their shared check-ins.");
-    var apps = s.apps || {}, names = Object.keys(apps);
-    if (!names.length) return TW().empty("No apps", "Core has not seen the family yet.");
-    return names.map(function (id) {
-      var a = apps[id] || {};
-      var on = a.status === "in step";
-      var dot = '<span class="tw-dot' + (on ? " up" : "") + '"></span>';
-      var ver = a.version ? '<span class="tw-note">' + esc(a.version) + "</span>" : "";
-      return TW().row(id, [a.status, a.why].filter(Boolean).join(" · "), dot + ver);
-    }).join("");
+    return W.CoreApps.page(currentRosterState(), rosterStateError);
+  }
+  /* the apps under the header, changed in place: they are looked at every ten seconds, and the page is not drawn again for them */
+  function paintApps() {
+    var el = W.document && W.document.getElementById ? W.document.getElementById("core-apps") : null; if (!el) return;
+    var h = W.CoreApps.rail(rosterState); if (el.__was !== h) { el.__was = h; el.innerHTML = h; }
   }
   /* Package IDs are the single source for the Setup drawer grouping; unknown packages stay visible in Other. */
   var PKG_DRAWERS = [
@@ -1302,12 +1299,15 @@
   }
 
   /* the gate for an agent outside this phone (peer/online, Core's OnlineApi). The page asks for its state every two seconds while it is on screen */
-  var trip = null, claudeAll = false, claudeOpen = false, onlineFor = "";   /* Core's Claude category (core-claude.js) draws from the same state */
+  var trip = null, claudeAll = false, claudeOpen = false, onlineFor = "", tellDraft = "";   /* Core's Claude category (core-claude.js) draws from the same state */
   var online = null, onlineSeen = "", onlineNote = "", onlineBusy = false, onlineTimer = 0, onlineHours = 2;
   function onlineTook(r, say) {
     onlineBusy = false; if (!r || r.on === undefined) r = { ok: false, why: r && r.why || "Core did not answer.", on: false, net: true, canAsk: true };
     var seen = JSON.stringify(r); if (say) onlineNote = r.ok === false ? r.why : ""; online = r;
-    if ((panel === "online" || panel === "claudelink") && (say || seen !== onlineSeen)) { onlineSeen = seen; draw(); }
+    if ((panel === "online" || panel === "claudelink") && (say || seen !== onlineSeen)) {
+      var at = W.document && W.document.activeElement; if (!say && at && at.hasAttribute && at.hasAttribute("data-tell-text")) return;   /* he writes his answer: nothing is drawn under his finger */
+      onlineSeen = seen; draw();
+    }
   }
   function onlineSoon() { if (onlineTimer && onlineFor === panel) return; onlineFor = panel; W.setTimeout(onlineLook, 0); }   /* another page of these: its state is asked at once */
   function onlineLook() {
@@ -1323,7 +1323,7 @@
     if (!bridge()) return disconnected();
     if (panel === "claudefound") return W.CoreClaude.found(claudeOpen);
     onlineSoon();
-    return panel === "claudedid" ? W.CoreClaude.did(trip, claudeAll) : W.CoreClaude.link(online) + (onlineNote ? TW().pre(onlineNote) : "");
+    return panel === "claudedid" ? W.CoreClaude.did(trip, claudeAll) : W.CoreClaude.link(online, tellDraft) + (onlineNote ? TW().pre(onlineNote) : "");
   }
   function drawOnline() {
     if (!bridge()) return disconnected();
@@ -1349,6 +1349,9 @@
     });
     if (s.address) h += box("Address for the agent", TW().pre(s.address) + '<div class="u-note">Add it in the agent as a custom connector (MCP) and choose OAuth sign-in. It is new each time you switch on.</div>'
       + TW().acts('<button type="button" class="tw-b pri" data-online-copy="1">Copy address</button>'));
+    var works = (s.now || [])[0];
+    h += box("In Termux", '<div class="u-note">' + esc(works ? works.who + ": " + W.CoreClaude.word(works.tool).toLowerCase() + ", for " + Math.max(1, Math.round((Date.now() - works.at) / 1000)) + " s" : "Nothing runs for an agent now.") + "</div>"
+      + TW().acts('<button type="button" class="tw-b" data-online-watch="1"' + off + ">Watch it live</button>"));
     if (s.shut) h += box("", '<div class="u-note">You refused several times, so nobody new may ask until you switch this off and on.</div>');
     h += box("Who is in", (s.agents || []).length ? s.agents.map(function (a) {
       return kv([["Agent", a.name], ["Answers go to", a.host], ["Calls", String(a.calls)], ["Meridian's apps", a.hands ? "may use them for " + a.hands + " min more" : "asks first"]]) + TW().acts('<button type="button" class="tw-b" data-online-revoke="' + esc(a.grant) + '"' + off + ">Send out</button>");
@@ -1468,6 +1471,7 @@
   function body() {
     if (mode === "ez") return drawEz();
     if (panel === "main") return drawMain();
+    if (panel === "map") return drawMap();
     if (panel === "look") return drawLook();
     if (panel === "about") return drawValues("core.info");
     if (panel === "platform") return drawPlatform();
@@ -1477,6 +1481,7 @@
     if (panel === "health") return drawHealth();
     if (panel === "board") return drawBoard();
     if (panel === "survival") return drawValues("survival");
+    if (panel === "eye") return drawEye();
     if (panel === "apps") return drawApps();
     if (panel === "knowledge") return drawKnowledge();
     if (panel === "theme") return drawTheme();
@@ -1503,18 +1508,20 @@
     var h = '<header class="u-hd"><i class="u-run"></i><div class="u-brand"><b>' + esc("Meridian Core") + " <i>UEFI</i></b><span>"
       + esc((info.version ? "v" + info.version + " · " : "") + (mode === "ez" ? "EZ Mode" : "Advanced Mode")) + "</span></div>"
       + '<div class="u-side">' + (n ? '<button type="button" class="u-pend" data-go="exit">● ' + n + "</button>" : "")
-      + '<div class="u-chips"><span class="pg-t">' + esc(memText(info)) + '</span><span class="pg-t">' + esc(batText(info)) + "</span></div>"
+      + '<div class="u-chips"><span class="pg-t" data-live="hmem">' + esc(headMem(info)) + '</span><span class="pg-t" data-live="hbat">' + esc(headBat(info)) + "</span></div>"
       + '<div class="u-clock" data-live="clock">' + clockHtml() + "</div>"
       + '<div class="u-mode"><button type="button" data-mode-ui="ez" class="' + (mode === "ez" ? "on" : "") + '">EZ</button><button type="button" data-mode-ui="adv" class="' + (mode === "adv" ? "on" : "") + '">ADV</button></div></div></header>';
-    var t = panel === "exit" ? null : tabOf(panel);   /* Save & Exit is the footer key (F10) and the pending count, not a tab: no tab is lit on it and it has no sub-tabs */
+    h += '<nav class="u-apps" id="core-apps" aria-label="Meridian\'s apps">' + W.CoreApps.rail(bridge() ? currentRosterState() : null) + "</nav>";
+    var t = tabOf(panel), alone = panel === "apps" ? "Apps" : "Save & Exit";   /* these two are no category's page: no tab is lit on them */
     if (mode === "adv") {
       h += '<nav class="u-tabs" role="tablist" aria-label="Core">' + TABS.map(function (x) { return '<button type="button" id="core-tab-' + x[0] + '" role="tab" data-tab-ui="' + x[0] + '" tabindex="' + (x === t ? "0" : "-1") + '" aria-controls="core-panel" class="' + (x === t ? "on" : "") + '" aria-selected="' + (x === t) + '">' + esc(x[1]) + "</button>"; }).join("") + "</nav>";
     }
-    var panelAttrs = mode === "adv" ? ' id="core-panel" role="tabpanel" tabindex="0"' + (t ? ' aria-labelledby="core-tab-' + t[0] + '"' : ' aria-label="Save & Exit"') : "";
+    var panelAttrs = mode === "adv" ? ' id="core-panel" role="tabpanel" tabindex="0"' + (t ? ' aria-labelledby="core-tab-' + t[0] + '"' : ' aria-label="' + esc(alone) + '"') : "";
     h += '<main class="u-main"' + panelAttrs + '>';
-    if (mode === "adv" && t && t[2].length > 1) h += TW().tabs(t[2], panel, "data-tab");
+    var pages = t ? t[2].filter(function (p) { return !p[2] || p[0] === panel; }) : [];
+    if (mode === "adv" && pages.length > 1) h += TW().tabs(pages, panel, "data-tab");
     h += '<div class="tw-page">' + inner + "</div></main>";
-    var help = mode === "ez" ? "<b>EZ Mode.</b> The phone and Core on one screen. Advanced Mode has every setting and table." : "<b>" + esc(t ? t[1] : "Save & Exit") + ".</b> " + esc(HELP[panel] || "");
+    var help = mode === "ez" ? "<b>EZ Mode.</b> The phone and Core on one screen. Advanced Mode has every setting and table." : "<b>" + esc(t ? t[1] : alone) + ".</b> " + esc(HELP[panel] || "");
     /* what the last tap answered stands where the eye is, on every panel; it used to stand under the page's last card, or nowhere */
     h += '<footer class="u-ft">' + (note ? '<div class="u-help u-said" role="status">' + esc(String(note).slice(0, 400)) + '</div>' : '<div class="u-help">' + help + '</div>') + '<div class="u-keys">'
       + '<button type="button" data-key="back"><kbd>◀</kbd>Back</button>'
@@ -1556,13 +1563,14 @@
     if (panel === "theme" && W.CoreThemeStudio) W.CoreThemeStudio.paint(root, studio);
     if (focusCategoryAfterDraw) {
       focusCategoryAfterDraw = false;
-      var activeTab = root.querySelector ? root.querySelector('[data-tab-ui="' + tabOf(panel)[0] + '"]') : null;
+      var activeTab = root.querySelector ? root.querySelector('[data-tab-ui="' + (tabOf(panel) || [""])[0] + '"]') : null;
       if (activeTab && typeof activeTab.focus === "function") activeTab.focus();
     }
   }
   /* Theme Studio's sliders and colours: a slider updates its number as it moves and redraws when let go */
   function onInput(ev) {
     var e = ev.target;
+    if (e && e.hasAttribute && e.hasAttribute("data-tell-text")) { tellDraft = e.value; return; }
     if (panel !== "theme" || !W.CoreThemeStudio || !e || !e.getAttribute || !e.closest || !e.closest("[data-ts-root]")) return;
     if (ev.type === "input" && !e.hasAttribute("data-ts-rng")) return;
     studioDraft();
@@ -1703,6 +1711,7 @@
     set("cpu", deg(r.cpu)); set("gpu", mode === "ez" ? gpuWord(r) : deg(r.gpu)); set("bat", deg(r.battery));
     var mp = memPct(r); if (mp != null) { set("mem", mode === "ez" ? mp.toFixed(0) : mp.toFixed(1) + " %"); Array.prototype.forEach.call(D.querySelectorAll('[data-bar="mem"] i'), function (el) { el.style.width = mp.toFixed(1) + "%"; }); }
     var dk = r.disk; if (dk && dk.dataTotal) { var du = (dk.dataTotal - dk.dataFree) / dk.dataTotal * 100; set("disk", du.toFixed(0)); Array.prototype.forEach.call(D.querySelectorAll('[data-bar="disk"] i'), function (el) { el.style.width = du.toFixed(1) + "%"; }); }
+    if (mp != null) set("hmem", headMem()); if (readingValue(r.battery)) set("hbat", headBat());
     if (r.gpuBusy != null) set("busy", r.gpuBusy + " %");
     if (r.batt && readingValue(r.batt.level)) set("level", Number(r.batt.level).toFixed(0) + " %");
     clusters(r).forEach(function (c, i) { set("c" + i, c.cur + " / " + c.max + " MHz"); });
@@ -1713,6 +1722,7 @@
   function second() {
     var D = W.document; if (!D || moving()) return;   /* a finger or a scroll owns the page; the clock waits with the redraw */
     var ck = D.querySelector('[data-live="clock"]'); if (ck) ck.innerHTML = clockHtml();
+    if (bridge()) currentRosterState();
     live();
   }
   function stopChartMotion() {
@@ -1838,6 +1848,8 @@
     var at = function (n) { return b.getAttribute(n); };
     if (b.hasAttribute("data-mode-ui")) { mode = at("data-mode-ui"); note = ""; draw(); return; }
     if (b.hasAttribute("data-tab-ui")) { var t = TABS.filter(function (x) { return x[0] === at("data-tab-ui"); })[0]; if (t) { focusCategoryAfterDraw = true; show(t[2][0][0]); } return; }
+    if (W.CoreFold.click(b)) { draw(); return; }
+    var went = W.CoreApps.click(b); if (went) { note = went.note; if (went.page) { var said1 = note; show(went.page); note = said1; } if (note) draw(); return; }
     if (b.hasAttribute("data-tab")) { show(at("data-tab")); return; }
     if (b.hasAttribute("data-go")) { show(at("data-go")); return; }
     if (b.hasAttribute("data-au-studio")) { if (W.MeridianVoiceStudio && W.MeridianVoiceStudio.open) W.MeridianVoiceStudio.open(); return; }
@@ -2000,11 +2012,17 @@
     if (b.hasAttribute("data-gov-refresh")) { govState = null; govStateAt = 0; govStateError = ""; requestGovState(); draw(); return; }
     if (b.hasAttribute("data-board-refresh")) { boardState = null; boardStateAt = 0; boardStateError = ""; requestBoardState(true); draw(); return; }
     if (b.hasAttribute("data-net-refresh")) { netProbeState = null; netProbeError = ""; requestNetProbe(); draw(); return; }
+    if (b.hasAttribute("data-tell")) {
+      var words = b.hasAttribute("data-tell-say") ? at("data-tell-say") : tellDraft.trim(); if (!words) { note = "Write an answer first, or tap one."; draw(); return; }
+      tellDraft = ""; onlineDo("online.answer", { id: at("data-tell"), text: words }); return;
+    }
+    if (b.hasAttribute("data-eye-open")) { eyeOpen = at("data-eye-open") === "1"; draw(); return; }
     if (b.hasAttribute("data-claude-all")) { claudeAll = !claudeAll; draw(); return; }
     if (b.hasAttribute("data-claude-open")) { claudeOpen = at("data-claude-open") === "1"; draw(); return; }
     if (b.hasAttribute("data-online-hours")) { onlineHours = Number(at("data-online-hours")) || 2; draw(); return; }
     if (b.hasAttribute("data-online-on")) { onlineDo("online.on", { hours: onlineHours }); return; }
     if (b.hasAttribute("data-online-off")) { onlineBusy = false; onlineDo("online.off", {}); return; }
+    if (b.hasAttribute("data-online-watch")) { onlineDo("online.watch", {}); return; }
     if (b.hasAttribute("data-online-allow")) { onlineDo("online.allow", { id: at("data-online-allow") }); return; }
     if (b.hasAttribute("data-online-refuse")) { onlineDo("online.refuse", { id: at("data-online-refuse") }); return; }
     if (b.hasAttribute("data-online-revoke")) { onlineDo("online.revoke", { grant: at("data-online-revoke") }); return; }
@@ -2183,7 +2201,7 @@
           || (role === "tab" && !topLevelTab)) return;
       if (ev.preventDefault) ev.preventDefault();
       var focusedTab = topLevelTab;
-      var i = TABS.indexOf(tabOf(panel));
+      var i = Math.max(0, TABS.indexOf(tabOf(panel)));
       if (ev.key === "ArrowRight") {
         if (focusedTab) focusCategoryAfterDraw = true;
         show(TABS[(i + 1) % TABS.length][2][0][0]);
@@ -2265,8 +2283,18 @@
     drawNow();
     startLive();
   }
+  /* the numbers the Eye may hold against the phone: what stands on the page, and a reading of its own */
+  (function () {
+    var E = W.MeridianEye; if (!E || !E.truth) return;
+    function on(k) { return function () { var el = W.document.querySelector('[data-live="' + k + '"]'), m = el && /-?\d+(\.\d+)?/.exec(el.textContent); return m ? Number(m[0]) : null; }; }
+    function now(f) { return function () { var r = call("tlm.phone", {}); return r && r.at ? f(r) : null; }; }
+    E.truth("Memory in the header", on("hmem"), now(memPct), 4, draw); E.truth("Battery's heat in the header", on("hbat"), now(function (r) { return readingValue(r.battery) ? r.battery : null; }), 1.5, draw);
+    E.truth("Battery's level", on("level"), now(function (r) { return r.batt && readingValue(r.batt.level) ? r.batt.level : null; }), 1, draw);
+    E.truth("Storage in use", on("disk"), now(function (r) { return r.disk && r.disk.dataTotal ? (r.disk.dataTotal - r.disk.dataFree) / r.disk.dataTotal * 100 : null; }), 1.5, draw);
+  })();
   /* Allowlisted panel navigation for cross-app cmd.core deck-go requests (never executes arbitrary clicks). */
   var DECK_PANELS = {};
+  Object.keys(WAS).forEach(function (k) { DECK_PANELS[k] = WAS[k]; });
   TABS.forEach(function (t) {
     DECK_PANELS[t[0].toLowerCase()] = t[2][0][0];
     DECK_PANELS[t[1].toLowerCase()] = t[2][0][0];

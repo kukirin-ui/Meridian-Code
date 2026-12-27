@@ -140,6 +140,13 @@ public final class Namespace {
 
     private static int utf8(String s) { return s.getBytes(java.nio.charset.StandardCharsets.UTF_8).length; }
 
+    /** every entry of a namespace: key and value (Core's own code) */
+    public Map<String, String> entries(String ns) {
+        Map<String, String> out = new java.util.LinkedHashMap<>();
+        for (Map<String, Object> r : db.rows("SELECT k, v FROM " + table + " WHERE ns=?", ns)) if (r.get("v") != null) out.put(String.valueOf(r.get("k")), String.valueOf(r.get("v")));
+        return out;
+    }
+
     /** every value of a namespace (Core's own code: the daily look at the learned cards) */
     public List<String> values(String ns) {
         List<String> out = new ArrayList<>();

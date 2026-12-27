@@ -2,7 +2,7 @@
    - Aurora plans scoped/unscoped self-test in Core without auto-starting (respects NativeConfirm core.selftest)
    - Tapping "Start Self-Test" invokes MeridianCore.start("selftest.start", { size, scope }, cb)
    - Aurora summarizes selftest.state deterministically without overriding FAIL to PASS
-   - Core › System › Self-Test renders "Run with Aurora" button alongside Quick/Full
+   - Core › Health › Self-Test renders "Run with Aurora" button alongside Quick/Full
    - Auralis.java pokes CoreBoard("voice/aurora") on state transitions
    node voice/aurora/test/selftest_orchestration_test.js */
 "use strict";
@@ -78,7 +78,7 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
   ok(/FAIL/.test(lastReply) && !/\bPASS\b/.test(lastReply),
     "self-test status summarizes deterministic FAIL without overriding to PASS", lastReply);
 
-  /* 5. Core › System › Self-Test renders Run with Aurora button alongside Quick/Full */
+  /* 5. Core › Health › Self-Test renders Run with Aurora button alongside Quick/Full */
   const pageNode = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] };
   const origDoc = core.ctx.document;
   core.ctx.document = new Proxy(origDoc, {

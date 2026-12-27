@@ -24,8 +24,11 @@ function slotCall(lm, action, chatId) {
    The script's own line is the result. STOPPED and NONE mean nothing is left. A wrapper must not print STOPPED itself. */
 function killPort(port) { return 'sh "$HOME/.meridian/engine/stop-port/script/stop.sh" ' + (port === "all" ? "all" : Number(port)) + '\n'; }
 function portStopResult(port, out) {
-  const line = String(out || "").trim().split("\n").filter(Boolean).pop() || "";
-  const id = port === "all" ? "all" : String(Number(port));
+  /* the script's own word, wherever it stands: Termux's "exit 0" comes after it, and read as the result it left a stopped
+     model on the screen as running (S26, 27 December) */
+  const id = port === "all" ? "all" : String(Number(port)), said = String(out || "").split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
+  const mine = said.filter(function (l) { return new RegExp("^(STOPPED|NONE|STILL) " + id + "$").test(l) || l === "BADPORT"; }).pop();
+  const line = mine || said.filter(function (l) { return !/^exit \d+$/.test(l); }).pop() || "";
   return { line: line, gone: line === "STOPPED " + id || line === "NONE " + id };
 }
 function roleStop(r) {

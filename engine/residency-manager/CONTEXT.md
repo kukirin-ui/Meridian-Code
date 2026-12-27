@@ -28,7 +28,7 @@ Changes from the old code, each on purpose:
 3. The wake no longer judges memory itself (2026-12-08). The old rule, 1.2 x the file + 400 MB for every model, refused
    a mapped MoE that runs (the owner's 8080 on 2026-12-07), and it counted RAM Plus as room. Now the wake takes the one
    Fit (engine/fit): the same answer the screen shows; it starts only on FIT (TIGHT when the owner allows it), never on
-   UNKNOWN, and RAM Plus is not counted. The interim 3,072 MB cap for a mapped MoE is gone with the old rule.
+   UNKNOWN; free virtual RAM makes the margin smaller (engine/fit), never the need. The interim 3,072 MB cap for a mapped MoE is gone with the old rule.
 4. The reranker's idle minutes used to be copied from the search index's settings in Chat; that belongs to search-index and is not here.
 
 golden/run.sh records the old Residency's answers (with ModelGate, ModelRoles, WorkUrls, PortRules, Ports, unchanged).

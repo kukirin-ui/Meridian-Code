@@ -333,7 +333,7 @@ public final class GateServer implements Closeable {
         catch (java.util.concurrent.ExecutionException | java.util.concurrent.CancellationException e) { tickets.remove(ticket); return said(false, "It was stopped."); }
     }
 
-    static Map<String, Object> said(boolean ok, String text) { Map<String, Object> r = new LinkedHashMap<>(); r.put("ok", ok); r.put("text", text); return r; }
+    public static Map<String, Object> said(boolean ok, String text) { Map<String, Object> r = new LinkedHashMap<>(); r.put("ok", ok); r.put("text", text); return r; }
     private static String plain(Exception e) { String m = e.getMessage(); return m == null || m.isEmpty() ? "no reason given" : m.substring(0, Math.min(300, m.length())); }
     private static double number(Object o) { return o instanceof Number ? ((Number) o).doubleValue() : 500; }
     private static String hex(byte[] b) { StringBuilder s = new StringBuilder(); for (byte x : b) s.append(Character.forDigit(x >> 4 & 15, 16)).append(Character.forDigit(x & 15, 16)); return s.toString(); }

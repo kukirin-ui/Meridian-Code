@@ -142,6 +142,8 @@ public class CoreActivity extends Activity {
         Page page = new Page(this, web);
         opener = new Opener(page);
         notice = new RunNotice(this, page);
+        rest = new meridian.front.shell.Rest(this, web, false, this::working);
+        rest.elsewhere(getIntent());
         web.addJavascriptInterface(notice, "MeridianRunNotice");
         web.addJavascriptInterface(new meridian.front.shell.BackGesture(this, this::pageBack), "MeridianBackState");
         web.addJavascriptInterface(opener, "MeridianOpen");
@@ -276,6 +278,7 @@ public class CoreActivity extends Activity {
 
     /* a page not on screen draws nothing: its lights, graphs and timers stop (a game in front, the screen off) */
     @Override protected void onPause() {
+        if (rest != null) rest.paused();
         if (notice != null) notice.shown(false);
         com.meridian.port.TermuxInstall.resumed(this, false);
         if (web != null) { web.onPause(); web.pauseTimers(); }
@@ -291,6 +294,7 @@ public class CoreActivity extends Activity {
         super.onResume();
         if (web != null) { web.onResume(); web.resumeTimers(); }
         if (notice != null) notice.shown(true);
+        if (rest != null) rest.resumed();
         if (web != null) SystemBars.attach(this, web);
         queueMaintenance();   /* at most every 5 minutes, by its own rule */
         selfTestFromApp();
@@ -370,7 +374,17 @@ public class CoreActivity extends Activity {
         if (has && web != null) SystemBars.attach(this, web);
     }
 
+    /* only the app in front works; Core's services go on without this screen */
+    private meridian.front.shell.Rest rest;
+    /** what this screen is in the middle of ("" when nothing): a job of one of its lanes, or an engine another app is asked for */
+    private String working() {
+        for (ExecutorService e : new ExecutorService[] { work, asks, maintenance, healthState, elevationState, setupState, portState, knowledgeState, packState, auroraState, rosterState })
+            if (((ThreadPoolExecutor) e).getActiveCount() > 0) return "Core is still working for its page";
+        return pairingListener != null && PairNotify.listener == pairingListener ? "the link to Android is being made" : "";
+    }
+
     @Override protected void onDestroy() {
+        if (rest != null) rest.close();
         if (confirm != null) confirm.clear();
         if (PairNotify.listener == pairingListener) PairNotify.listener = null;
         pairingListener = null;
@@ -476,7 +490,7 @@ public class CoreActivity extends Activity {
                 case "learn.run": return json(LearnExport.run(c));
                 case "survival": return json(Survival.publish(c));
                 case "net.probe": return json(CoreVpn.probe());
-                case "online.status": case "online.trip": case "online.on": case "online.off": case "online.allow": case "online.refuse": case "online.revoke": return com.meridian.core.online.OnlineApi.page(method, a.toString());
+                case "online.status": case "online.watch": case "online.trip": case "online.answer": case "online.on": case "online.off": case "online.allow": case "online.refuse": case "online.revoke": return com.meridian.core.online.OnlineApi.page(method, a.toString());
                 case "net.hard.state": {
                     boolean running = CoreVpn.running();
                     return new JSONObject().put("ok", true).put("running", running)
@@ -654,7 +668,7 @@ public class CoreActivity extends Activity {
     private boolean closing() { return isFinishing() || isDestroyed(); }
 
     static boolean isLong(String m) { return "ask.run".equals(m) || "gov.state".equals(m) || "board.state".equals(m) || "mode.state".equals(m) || "mode.list".equals(m) || "mode.apply".equals(m) || "mode.restore".equals(m) || "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m) || "selftest.start".equals(m)
-        || "termux.connect".equals(m) || "net.probe".equals(m) || "online.status".equals(m) || "online.trip".equals(m) || "online.on".equals(m) || "online.off".equals(m) || "online.allow".equals(m) || "online.refuse".equals(m) || "online.revoke".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m) || "knowledge.state".equals(m) || "playbooks.state".equals(m) || "aurora.state".equals(m) || "roster".equals(m) || "knowledge.pack".equals(m); }
+        || "termux.connect".equals(m) || "net.probe".equals(m) || "online.status".equals(m) || "online.trip".equals(m) || "online.watch".equals(m) || "online.answer".equals(m) || "online.on".equals(m) || "online.off".equals(m) || "online.allow".equals(m) || "online.refuse".equals(m) || "online.revoke".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m) || "knowledge.state".equals(m) || "playbooks.state".equals(m) || "aurora.state".equals(m) || "roster".equals(m) || "knowledge.pack".equals(m); }
 
     private final class Bridge {
         private void deliver(final String cb, final String out) {

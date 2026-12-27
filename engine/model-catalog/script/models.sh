@@ -14,14 +14,22 @@ set -u
 M="${MERIDIAN_MODELS:-$HOME/models}"; T="$M/.trash"; P="$HOME/.meridian/ports"
 act=${1:-list}; name=${2:-}
 okname() { case "$1" in ''|.*|*/*|*[!A-Za-z0-9._-]*) return 1;; *.gguf|*.litertlm) return 0;; *) return 1;; esac; }
-users() {   # the ports whose preset names this file
-  u=""
+# "port file" for every model and adapter a preset names. The folder is compared by where it really is: ~/models is often a
+# link (to ~/Meridian-Code/models), and by its other name MiniCPM on 8080 was "not used by a port", with Remove beside it
+used() {
+  R=$(readlink -f "$M" 2>/dev/null || echo "$M")
   for f in "$P"/*/preset.env; do
-    [ -f "$f" ] || continue
-    m=$(sed -n "s/^MODEL='\(.*\)'$/\1/p" "$f" | head -n 1)
-    [ "$m" = "$M/$1" ] || [ "$m" = "$HOME/models/$1" ] && u="$u${u:+,}$(basename "$(dirname "$f")")"
+    [ -f "$f" ] || continue; p=$(basename "$(dirname "$f")"); last=""
+    sed -n -e "s/^MODEL='\(.*\)'$/\1/p" -e "s/^LORA='\(.*\)'$/\1/p" "$f" | tr ',' '\n' | while IFS= read -r x; do
+      x=${x%%:*}; [ -n "$x" ] || continue; d=${x%/*}
+      [ "$d" = "$last" ] || { last=$d; case "$d" in "$M"|"$R"|"$HOME/models") in=1;; *) [ "$(readlink -f "$d" 2>/dev/null)" = "$R" ] && in=1 || in=0;; esac; }
+      [ "$in" = 1 ] && echo "$p ${x##*/}"
+    done
   done
-  echo "${u:--}"
+}
+USED=$(used)
+users() {   # the ports whose preset names this file, as its model or as an adapter
+  u=$(printf '%s\n' "$USED" | awk -v n="$1" '$2 == n && !s[$1]++ { printf "%s%s", c, $1; c = "," }'); echo "${u:--}"
 }
 size() { wc -c < "$1" | tr -d ' '; }
 case "$act" in

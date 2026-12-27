@@ -1,0 +1,4 @@
+#!/bin/sh
+# eye check
+echo "READY eye: tested in CI (node tools/check/test_stations.js care/eye)"
+exit 0

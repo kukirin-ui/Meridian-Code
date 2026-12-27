@@ -186,6 +186,7 @@ function seatsAsk() {
   }, function () { return []; });
 }
 chatOn("scanned", seatsAsk);
+chatOn("words", paintLive);   /* the model writes: its words so far (engine/answer) */
 setTimeout(seatsAsk, 1800);
 
 /* ---------- v21 mesh: several local models, one answers per question ---------- */
@@ -279,3 +280,6 @@ catch (e) { if (window.MeridianBoot) { MeridianBoot.state = "failed"; MeridianBo
 document.addEventListener("mfam-open", function (e) { try { MeridianPhone.open(String(e.detail.url)); e.preventDefault(); } catch (er) {} });
 /* what Core knows (the suggestions of an empty room) comes once the first screen is there */
 if (typeof MeridianPage.painted === "function" && !MeridianPage.painted()) MeridianPage.afterPaint(function () { renderRoom(); });
+
+/* front/shell meridian-rest.js: Chat may not rest while it answers or listens */
+if (window.MeridianRest) MeridianRest.hold(function () { return busy ? "an answer is on its way" : listening ? "it is listening" : ""; });

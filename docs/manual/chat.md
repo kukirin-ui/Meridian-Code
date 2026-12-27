@@ -11,7 +11,7 @@ The menu on the left has these groups. Models: Tweaks (the models on this phone,
 and tests per model) and Online (BYOK), which is switched off in this release. Workspace: Projects, Instructions, Memory,
 Files, Storage (Termux's own files), Adapters and the Prompt library. Connectors: GitHub, Hugging Face and Web search; public
 repositories and public models work without a token. Plugins: Recipes, the Recipe pack, the Shared library (what the family
-learned) and Skills. App: Phone cluster, System map and About. The gear at the top opens Settings. The + button beside the
+learned) and Skills. App: Phone cluster, Guide, What it does and About. The gear at the top opens Settings. The + button beside the
 message adds an image, a file or .zip, something From Files, a Prompt, or searches the web.
 <!-- covers: sheets -->
 

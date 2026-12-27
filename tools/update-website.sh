@@ -1,6 +1,6 @@
 #!/bin/sh
 # Update the public Meridian site's What's New page from the exact release notes.
-# The release itself remains hosted in meridian-releases; this commits the matching
+# The release itself is on Meridian-Code; this commits the matching
 # version entry to meridian-site so GitHub Pages redeploys the website automatically.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -10,7 +10,7 @@ VERSION=${2:?usage: sh tools/update-website.sh RELEASE_NOTES VERSION [TAG]}
 TAG=${3:-$(mf_tag "$VERSION")}   # the release's tag (release.sh passes it; else the version's)
 SITE_REPO=${MF_SITE_REPO:-kukirin-ui/meridian-site}
 SITE_BRANCH=${MF_SITE_BRANCH:-main}
-RELEASE_REPO=${MF_RELEASE_REPO:-kukirin-ui/meridian-releases}
+RELEASE_REPO=${MF_RELEASE_REPO:-kukirin-ui/Meridian-Code}
 PAGE=whatsnew.html
 command -v gh >/dev/null 2>&1 || { echo "GitHub CLI required for website update." >&2; exit 1; }
 command -v base64 >/dev/null 2>&1 || { echo "base64 required for website update." >&2; exit 1; }

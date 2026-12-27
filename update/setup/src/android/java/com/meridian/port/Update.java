@@ -54,7 +54,7 @@ import meridian.update.release.ResumableFetch;
  * Nothing installs that is not signed by the family's key: a changed or swapped APK is refused before Android sees it.
  */
 public final class Update {
-    static final String API = "https://api.github.com/repos/kukirin-ui/meridian-releases/releases/latest";
+    static final String API = "https://api.github.com/repos/kukirin-ui/Meridian-Code/releases/latest";
     static final String[][] APPS = { { "core", "com.meridian.core" }, { "chat", "com.meridian.chat" }, { "gaming", "com.meridian.shell.gaming" },
         { "parallel", "com.meridian.parallel" }, { "nullcloud", "com.meridian.nullcloud" } };
     static final String ACTION = "com.meridian.port.UPDATE_INSTALLED";

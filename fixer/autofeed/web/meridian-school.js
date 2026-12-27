@@ -16,7 +16,12 @@
 
   /* today's tasks: first what went wrong last time, then what was not asked for the longest */
   function day(tasks, s, langs, n) {
-    return tasks.filter(function (t) { return !langs || langs[t.lang]; }).map(function (t, i) { var l = s.last[t.id]; return { t: t, k: !l ? 1 : l.r !== "ok" ? 0 : 2 + l.at / 1e13, i: i }; }).sort(function (a, b) { return a.k - b.k || a.i - b.i; }).slice(0, n || PORTION).map(function (x) { return x.t; });
+    var list = tasks.filter(function (t) { return !langs || langs[t.lang]; }).map(function (t, i) { var l = s.last[t.id]; return { t: t, k: !l ? 1 : l.r !== "ok" ? 0 : 2 + l.at / 1e13, i: i }; }).sort(function (a, b) { return a.k - b.k || a.i - b.i; }).map(function (x) { return x.t; });
+    /* every language gets its turn in a day: with the list in its own order the first days were Python only */
+    var bad = 0; while (bad < list.length && s.last[list[bad].id] && s.last[list[bad].id].r !== "ok") bad++;
+    var by = {}, order = [], out = list.slice(0, bad); list.slice(bad).forEach(function (t) { if (!by[t.lang]) { by[t.lang] = []; order.push(t.lang); } by[t.lang].push(t); });
+    for (var i = 0, more = true; more; i++) { more = false; order.forEach(function (l) { if (by[l][i]) { out.push(by[l][i]); more = true; } }); }
+    return out.slice(0, n || PORTION);
   }
   function tasks() {
     if (W.MeridianSchoolTasks) return Promise.resolve(W.MeridianSchoolTasks);
@@ -41,14 +46,17 @@
 
   function run(o) {
     o = o || {}; if (on) return Promise.resolve(null); on = true; halt = false;
-    var s = load(), ver = version(), d = { d: today(), v: ver, asked: 0, ok: 0, wrong: 0, changed: [], ms: 0 }, t0 = Date.now(), tools = {};
+    var s = load(), ver = version(), d = { d: today(), v: ver, asked: 0, ok: 0, wrong: 0, changed: [], ms: 0, no: {}, left: 0 }, t0 = Date.now(), tools = {};
     now = { n: 0, of: 0, id: "" }; paint();
     return Promise.all([tasks(), W.MeridianEngines.ask("run", "tools", {}, { from: "fixer" }).then(function (r) { return r.output || r; }, function () { return {}; })]).then(function (x) {
-      tools = x[1].versions || {}; var list = day(x[0], s, x[1].langs, o.all ? x[0].length : o.count); now.of = list.length;
+      tools = x[1].versions || {}; var list = day(x[0], s, x[1].langs, o.all ? x[0].length : o.count);
+      /* what this phone has no tool for is said, not left out in silence */
+      if (x[1].langs) x[0].forEach(function (t) { if (!x[1].langs[t.lang]) d.no[t.lang] = (d.no[t.lang] || 0) + 1; });
+      now.of = list.length;
       return list.reduce(function (p, t) { return p.then(function () {
         if (halt) return; now.n++; now.id = t.id; now.lang = t.lang; paint();
         return one(t).then(function (r) {
-          if (r.r === "skip" || halt) return; var was = s.last[t.id], tool = String(tools[t.lang] || tools[{ python: "python3", javascript: "node", c: "clang", cpp: "clang", java: "javac", rust: "rustc", typescript: "tsc" }[t.lang]] || "");
+          if (halt) return; if (r.r === "skip") { d.left++; return; } var was = s.last[t.id], tool = String(tools[t.lang] || tools[{ python: "python3", javascript: "node", c: "clang", cpp: "clang", java: "javac", rust: "rustc", typescript: "tsc" }[t.lang]] || "");
           d.asked++; if (r.r === "ok") d.ok++; if (r.r === "wrong") d.wrong++; s.last[t.id] = { r: r.r, by: r.by || "", v: ver, t: tool, at: Date.now() };
           if (was && was.r === "ok" && r.r !== "ok") return one(t, "duel").then(function (z) { var c = { id: t.id, lang: t.lang, why: reason(was, ver, tool), duel: z.r === "ok" }; d.changed.push(c); if (z.r === "ok") s.last[t.id].duel = 1;
             try { if (W.MeridianBus && W.MeridianBus.beat) W.MeridianBus.beat("parallel.fixer", false, 0, "school: " + t.id + " no longer repaired; " + c.why); } catch (e) { } });
@@ -57,12 +65,19 @@
       .then(function (r) { on = false; now = null; paint(); return r; });
   }
   function known(s) { var k = Object.keys(s.last), ok = k.filter(function (i) { return s.last[i].r === "ok"; }).length; return { n: k.length, ok: ok }; }
+  var NAMES = { python: "Python", javascript: "JavaScript", typescript: "TypeScript", c: "C", cpp: "C++", java: "Java", kotlin: "Kotlin", rust: "Rust", go: "Go", bash: "Bash", sh: "Shell", shell: "Shell", lua: "Lua", ruby: "Ruby", php: "PHP", perl: "Perl" };
+  function untried(l) {
+    var no = l && l.no || {}, k = Object.keys(no), n = k.reduce(function (a, x) { return a + no[x]; }, 0), h = "";
+    if (n) h += n + (n === 1 ? " task was" : " tasks were") + " not tried: this phone has no tools for " + k.map(function (x) { return (NAMES[x] || x) + " (" + no[x] + ")"; }).join(", ") + ".";
+    if (l && l.left) h += (h ? " " : "") + l.left + (n ? " more" : l.left === 1 ? " task" : " tasks") + " could not be run.";
+    return h ? '<p class="no">' + E(h) + "</p>" : "";
+  }
   function html() {
     var s = load(), k = known(s), l = s.days[s.days.length - 1], c = l && l.changed || [];
     return '<section class="fsch"><header><b>School</b><span>' + (k.n ? k.ok + " of " + k.n + " tasks done right" : "Not been yet") + '</span></header>'
       + '<div class="fschdays">' + s.days.slice(-14).map(function (x) { var p = x.asked ? x.ok / x.asked : 0; return '<i style="height:' + Math.max(3, Math.round(p * 34)) + 'px"' + (x.changed && x.changed.length ? ' class="ch"' : "") + ' title="' + E(x.d + ": " + x.ok + " of " + x.asked) + '"></i>'; }).join("") + '</div>'
       + (on ? '<p role="status">Task ' + now.n + (now.of ? " of " + now.of : "") + (now.lang ? " · " + E(now.lang) : "") + '</p>' : '<p>' + (l ? E(l.d) + ": " + l.ok + " of " + l.asked + (l.wrong ? ", " + l.wrong + " right only for its own run" : "") + "." : "Every day on the charger it repeats a part of its tasks, and says why when it can no longer do one.") + '</p>')
-      + c.map(function (x) { return '<p class="ch"><b>' + E(x.id) + '</b> ' + E(x.why) + ". " + (x.duel ? "The duel still repairs it." : "The duel cannot repair it either.") + '</p>'; }).join("")
+      + (on ? "" : untried(l)) + c.map(function (x) { return '<p class="ch"><b>' + E(x.id) + '</b> ' + E(x.why) + ". " + (x.duel ? "The duel still repairs it." : "The duel cannot repair it either.") + '</p>'; }).join("")
       + '<footer>' + (on ? '<button type="button" class="ghost" data-sch="stop">Stop</button>' : '<button type="button" class="ghost" data-sch="day">Today\'s tasks</button><button type="button" class="ghost" data-sch="all">All of them</button>') + '</footer></section>';
   }
   function paint() { var el = D && D.getElementById("fpschool"); if (el) el.innerHTML = html(); }

@@ -127,6 +127,20 @@
    "probe": ""
   },
   {
+   "id": "care/eye",
+   "name": "Eye",
+   "kind": "rule",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "An app looks at its own page as it is drawn, repairs what a rule of style can repair, measures again and keeps the repair only when the fault is gone. What it did is kept with the numbers before and after.",
+   "depends": [],
+   "category": "power",
+   "probe": ""
+  },
+  {
    "id": "care/health",
    "name": "Self-check",
    "kind": "service",

@@ -33,6 +33,7 @@ public class ScriptsTest {
         SAMPLE.put("mode.apply", new String[] { "" });
         for (String n : new String[] { "doctor.netState", "doctor.termuxKeepState", "doctor.heatState", "doctor.batteryState", "doctor.coreState", "doctor.permState", "doctor.wifiCycle", "doctor.dataCycle", "doctor.forgetWifi", "doctor.wifiOn", "doctor.dataOn", "doctor.airplaneOff", "doctor.airplaneCycle", "doctor.pdnsAuto", "doctor.pdnsRestore", "doctor.proxyClear", "doctor.portal", "doctor.phantomOff", "doctor.termuxKeep", "doctor.heatCool", "doctor.heatNormal", "doctor.saverOn", "doctor.permRunCommand" }) SAMPLE.put(n, none);
         SAMPLE.put("apps.stop", new String[] { "kill", "0", "1", "0" });
+        SAMPLE.put("ram.move", new String[] { "6500" });
         SAMPLE.put("qa.top", new String[0]);
         SAMPLE.put("sf.timestats", new String[0]);
         SAMPLE.put("sf.timestats.enable", new String[0]);
@@ -201,6 +202,29 @@ public class ScriptsTest {
         }
     }
 
+    /* room for a model: other apps' memory moves to virtual RAM, only as much as is missing, and what was measured is said */
+    static String move(String until, long avail, long swap) throws Exception {
+        Path d = Files.createTempDirectory("ram"); String log = d + "/log", mem = d + "/mem";
+        Files.write(Paths.get(mem), ("MemAvailable: " + avail * 1024 + " kB\nSwapFree: " + swap * 1024 + " kB\n").getBytes(StandardCharsets.UTF_8));
+        String[][] fake = { { "dumpsys", "echo '  topResumedActivity=ActivityRecord{1 u0 com.meridian.chat/com.meridian.shell.MainActivity t9}'" }, { "settings", "echo com.samsung.android.honeyboard/.Ime" }, { "sleep", ":" },
+            { "ps", "printf '%s\\n' 'RSS NAME' '900000 com.big.app' '800000 com.meridian.chat' '700000 com.samsung.android.honeyboard' '600000 com.meridian.core' '500000 com.termux' '400000 com.mid.app:web' '300000 /data/x/llama-server' '200000 system_server' '100000 com.small.app' '900 com.tiny.app'" },
+            { "am", "echo \"$*\" >> " + log + "; awk '/^MemAvailable/ {print $1, $2 + 300*1024, $3} /^SwapFree/ {print $1, $2 - 400*1024, $3}' " + mem + " > " + mem + ".n && mv " + mem + ".n " + mem } };
+        for (String[] f : fake) { Path x = d.resolve(f[0]); Files.write(x, ("#!/bin/sh\n" + f[1] + "\n").getBytes(StandardCharsets.UTF_8)); x.toFile().setExecutable(true); }
+        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", Scripts.command("ram.move", new String[] { until }, Ops.CHAT)); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.environment().put("MERIDIAN_MEMINFO", mem); b.redirectErrorStream(true);
+        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim(); p.waitFor();
+        return out + "|" + (new File(log).exists() ? new String(Files.readAllBytes(Paths.get(log)), StandardCharsets.UTF_8).trim().replace("\n", ",") : "");
+    }
+    @Test public void otherAppsMakeRoomInVirtualRam() throws Exception {
+        assumeTrue(new File("/bin/sh").canExecute());
+        assertEquals("one is enough", "MOVED 1 5000 5300 400|compact full com.big.app", move("5200", 5000, 9000));
+        assertEquals("the app in front, the keyboard, Core and Termux stay", "MOVED 3 5000 5900 1200|compact full com.big.app,compact full com.mid.app:web,compact full com.small.app", move("99999", 5000, 9000));
+        assertEquals("room already", "MOVED 0 7000 7000 0|", move("6500", 7000, 9000));
+        assertEquals("no virtual RAM: nothing is touched", "MOVED 0 5000 5000 0\nNOSWAP|", move("6500", 5000, 200));
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("ram.move", new String[] { "6500", "x" }, Ops.CHAT));
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("ram.move", new String[] { "1; reboot" }, Ops.CHAT));
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("ram.move", new String[] { "6500" }, "com.meridian.nullcloud"));
+    }
+
     /* extra injection and system-package cases for qa.* */
     @Test public void selfTestRejectsUnicodeLookalikesAndLongValues() {
         for (String bad : new String[] { "１", "\u2212", "\u2018hi\u2019", "a\u0000b", new String(new char[300]).replace('\0', 'x') })
@@ -294,8 +318,9 @@ public class ScriptsTest {
         assertEquals("the notifications are down over the app", "3|FRONT (NotificationShade)|", far("far.tap", "NotificationShade", "", "family", "10", "20"));
         assertEquals("another Meridian that is not ours", "3|FRONT com.meridian.evil|", far("far.tap", "com.meridian.evil/x.Y", "", "family", "10", "20"));
         assertEquals("a list the app opened is the app", "0|DONE com.meridian.chat|input keyevent KEYCODE_BACK", far("far.key", "PopupWindow:4f2a", "", "family", "KEYCODE_BACK"));
-        for (String n : new String[] { "0|com.meridian.core|7461|null|10412", "0|com.meridian.core|7460|null|10412", "0|com.meridian.parallel|7440|null|10413" })
+        for (String n : new String[] { "0|com.meridian.core|7461|null|10412", "0|com.meridian.core|7460|null|10412", "0|com.meridian.core|7462|null|10412", "0|com.meridian.parallel|7440|null|10413" })
             assertEquals("a question of Meridian's waits: no finger but the owner's", "4|ASKING|", far("far.tap", chat, n, "family", "10", "20"));
+        assertEquals("news that is only to be read stops nothing", "0|DONE com.meridian.chat|input tap 10 20", far("far.tap", chat, "0|com.meridian.core|7463|null|10412", "family", "10", "20"));
         assertEquals("0|DONE com.meridian.chat|input tap 10 20", far("far.tap", chat, "0|com.example|7461|null|1", "family", "10", "20"));
         assertEquals("3|FRONT com.whatsapp|", far("far.shot", "com.whatsapp/x.Y", "", "family"));
         assertEquals("0|cG5nCg==|cap", far("far.shot", chat, "", "family"));

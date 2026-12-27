@@ -148,6 +148,7 @@ public final class Ask {
         q.model = m; q.run = r;
         q.gpuShare = a.get("gpuShare") instanceof Number ? num(a.get("gpuShare")) : 0;
         q.cpuMoe = Boolean.TRUE.equals(a.get("cpuMoe"));
+        if (num(a.get("virtualFreeBytes")) > 0) q.policy.virtual((long) (num(a.get("virtualFreeBytes")) / 1048576));
         q.availMb = num(a.get("freeBytes")) > 0 ? (long) (num(a.get("freeBytes")) / 1048576) : -1;
         return q;
     }

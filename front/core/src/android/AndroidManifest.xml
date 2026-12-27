@@ -35,6 +35,11 @@
         <package android:name="com.meridian.chat.private"/>
         <package android:name="com.meridian.nullcloud"/>
         <package android:name="com.termux"/>
+        <!-- the chat apps an outside agent talks in: a tap on its message opens the one it is from (peer/online tell_owner) -->
+        <package android:name="com.anthropic.claude"/>
+        <package android:name="com.openai.chatgpt"/>
+        <package android:name="com.google.android.apps.bard"/>
+        <package android:name="ai.x.grok"/>
     </queries>
 
     <application android:localeConfig="@xml/locales_config" android:enableOnBackInvokedCallback="true"

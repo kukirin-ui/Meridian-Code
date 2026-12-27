@@ -6,7 +6,7 @@ Meridian's tools for an agent outside this phone: an MCP server in Core that onl
 
 ## How it works
 
-- `OnlineApi` (Core, Android) is the switch: Core › System › Online calls online.on, online.off, online.allow, online.refuse,
+- `OnlineApi` (Core, Android) is the switch: Core › Assistants › Online access calls online.on, online.off, online.allow, online.refuse,
   online.revoke and online.status through Core's own page bridge (front/shell NativeConfirm confirms opening and allowing).
 - `GateServer` reads HTTP on 127.0.0.1 only and asks native/gate (Rust) who may come in: OAuth 2.1 with a number the owner compares,
   and MCP in both of its forms. The state lives in memory and ends with the gate.

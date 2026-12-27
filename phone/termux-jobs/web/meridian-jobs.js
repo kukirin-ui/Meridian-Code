@@ -9,7 +9,9 @@
      http(spec, o) -> Promise         spec: { url } for a fixed address (https, or a page on this phone),
                                             or { job, path } for a model request: Core's ModelGate picks the model server
                                             for the job (bus/ports/conf/ports.json "jobs"); the app never names a model port;
-                                      plus body (object, string or null = GET), headers (object), stream (bool)
+                                      plus body (object, string or null = GET), headers (object), stream (bool),
+                                      fold (bool: a chat answer whose words show in onProgress(record).text while they come; it
+                                      still ends as the one whole answer. An older Core ignores it: then there are no words before the end)
                                       o: { timeoutMs (default 15 min), onProgress(record), onStart(id), onEnd(id),
                                            pick (a model job's port, as models.choose decided it; used while it can still take it),
                                            prefix (job id prefix), id (the caller's own job id, kept in its records),
@@ -22,6 +24,7 @@
      wait(id, o)                      wait on a job this app started earlier (one that outlived its page: Chat reopened while
                                       Core still answers): the same answer as http; o: { timeoutMs, onProgress }
      cancel(id)
+     running()                        how many of this page's jobs Core works on now (front/shell meridian-rest.js: not a time to rest)
      ANSWER, cap(n)                   the ceiling on a model's answer: 65536 tokens. cap(n) asks for n, at most that;
                                       no n means the ceiling (the model stops when its answer is done, nothing is padded)
      prep(script), out(record)        what every Termux script gets before it starts, and a finished record as the Console's text
@@ -60,6 +63,7 @@
     else req.url = String(spec.url || "");
     if (spec.headers) req.headers = typeof spec.headers === "string" ? spec.headers : JSON.stringify(spec.headers);
     if (spec.stream) req.stream = true;
+    if (spec.fold) req.fold = true;
     return run("http", req, o);
   }
   /* any of Core's work kinds: "http", "termux" ({ script }), "wake" ({ job: a job name or a port }); the same record and
@@ -82,6 +86,7 @@
       });
     });
   }
+  function running() { return Object.keys(live).length; }
   /* the one wait on a Core job: its record in tlm.work.<app> until it ends or the limit passes (then it is cancelled) */
   function follow(a, id, t0, o, end) {
     var done = false, tick = 0, unsub = null, limit = o.timeoutMs || 900000;
@@ -233,6 +238,6 @@
       onStart: function (x) { id = x; if (q.onStart) q.onStart(x); } }).then(function (r) { return Object.assign({}, r, { words: r.ok ? J.words(r.text) : "" }); });
   });
 
-  W.MeridianJobs = { available: available, app: app, http: http, run: run, wait: wait, model: model, cancel: cancel, ANSWER: ANSWER, cap: cap, words: words, prep: prep, out: out, quiet: quiet, channel: channel, script: script, heed: heed };
+  W.MeridianJobs = { running: running, available: available, app: app, http: http, run: run, wait: wait, model: model, cancel: cancel, ANSWER: ANSWER, cap: cap, words: words, prep: prep, out: out, quiet: quiet, channel: channel, script: script, heed: heed };
   if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianJobs;
 })(typeof window !== "undefined" ? window : globalThis);

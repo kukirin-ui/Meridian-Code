@@ -60,7 +60,7 @@ function hfCheck() {
     const out = String(r.out || ""), size = Number((out.match(/SIZE (\d+)/) || [])[1] || 0), log = out.replace(/SIZE \d+\s*$/, "").trim();
     let done = "";
     if (/\bDONE\b/.test(log)) { X.mesh.hfdl = null; const path = hfDir() + "/" + d.file; if (!meshModels().some(function (m) { return meshPath(m.file) === path; })) chatFire("model-file", { path: path, mmproj: "", bytes: d.bytes }); done = "Downloaded and added: " + d.name; hfFinish(true, done); }
-    else if (/\bFAIL\b/.test(log)) { d.msg = "The download stopped: " + log.split("\n").pop().slice(0, 120); hfFinish(false, d.msg); }
+    else if (/\bFAIL\b/.test(log)) { d.msg = "The download stopped: " + log.replace(/\n?exit \d+\s*$/, "").trim().split("\n").pop().slice(0, 120); hfFinish(false, d.msg); }
     else {
       d.got = size; d.msg = (/\bHELD\b/.test(log) ? "Paused by Core until the phone has room again: " : "Downloading: ") + hfWords(size, d.bytes);
       if (hfRun) hfRun.progress(hfStep, hfWords(size, d.bytes), d.bytes ? Math.min(1, size / d.bytes) : null);

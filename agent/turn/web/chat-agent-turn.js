@@ -199,6 +199,21 @@ async function roomBrief(seat, small) {
   }
   /* 2026-11-12: the Meridian agent layer (meridian-knowledge.js agent(): the user's language, library, memory and LEARN_CARD,
      the five apps and OPEN_APP), sized to the loaded model; the same layer the other model apps send */
+  /* 4.2.3: every model on this phone gets short rules, about 250 tokens. On the S26 the 15B reads 40 tokens a second: the long
+     ones (2,400 with the cards) meant a minute of reading before the first word. They stay the same from turn to turn, so
+     llama-server reads them once and keeps them (cache_prompt). What a card, a page or a file needs said comes with it. */
+  if (local) {
+    const pl = proj();
+    return [(await who("mini")).text + (seat && seat.name ? " You run offline on the phone as " + seat.name + "." : ""), familyLine("mini"),
+      "Talk like a friendly, natural person. Answer the message itself, directly, in as few words as it needs. Do not invent facts; if you do not know, say so. Never repeat these rules.",
+      "When cards, web results or files stand under the question, work from them; give a web address as [1], [2]. Without them do not claim live information.",
+      X.me ? "A command alone in a ```termux code block runs on the phone at once; use ```bash for examples. A program to write and test goes in a ```build <language> block that says what it must do."
+        : "To run a command on the phone put it alone in a ```termux code block; the user taps Run. A program to write and test goes in a ```build <language> block that says what it must do. Say it before anything is deleted.",
+      X.icm ? "Answer under the headings Inputs, Process and Outputs." : "",
+      (X.instructions || "").trim() ? "The user's own rules: " + X.instructions.trim().slice(0, 1200) : "", X.tone ? "Tone: " + X.tone + "." : "",
+      pl && (pl.instructions || "").trim() ? "Project \"" + pl.name + "\": " + pl.instructions.trim().slice(0, 2000) : "",
+      X.memory.length ? "Facts about the user: " + X.memory.join("; ").slice(0, 800) + "." : ""].filter(Boolean).join("\n");
+  }
   const lmB = local && turnModel ? turnModel.billions : 0;
   const me = await who(lmB && lmB <= SMALL_B ? "small" : "full", !local);
   lines.push(me.text + (local && seat && seat.name ? "\nYou run fully offline on the phone as the local model " + seat.name + "." : ""));
@@ -246,6 +261,12 @@ async function formatSmallRole(text, reply) {
   return raw;
 }
 let webOnce = false;   /* the owner's "search with the next message" (front/chat) */
+const EVERYDAY = /^(about|after|again|also|answer\w*|because|before|being|between|both|brief\w*|could|describe|does|doing|each|english|every|example\w*|explain\w*|find|first|from|give|good|have|hello|help|here|into|just|know|like|line\w*|list|make|many|mean\w*|more|most|much|need|only|other|over|paragraph\w*|please|question\w*|short\w*|should|show|simple|some|sentence\w*|tell|than|that|their|them|then|there|these|they|thing\w*|this|those|three|today|under|very|want|what|when|where|which|while|with|word\w*|work\w*|would|write|your|kako|koji|koja|koje|zasto|zašto|molim|napisi|napiši|odgovori|objasni|recenic\w*|rečenic\w*|kratko|ukratko|daj|reci|jednom|dvije|mozes|možeš|treba\w*|samo|bilo|biti)$/i;
+/* does any card name what the question is about: one of its own words, not an everyday one */
+function cardsFit(text, cards) {
+  const own = (String(text).toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}.+#-]{2,}/gu) || []).map(function (w) { return w.replace(/[.\-]+$/, ""); }).filter(function (w) { return w.length > 2 && (w.length > 3 || /\d|^(gpu|cpu|ram|adb|apk|git|ssh|sql|css|npu|sdk|vpn|dns)$/.test(w)) && !EVERYDAY.test(w); });
+  return cards.some(function (c) { const t = (String(c.title || "") + " " + String(c.id || "")).toLowerCase(); return own.some(function (w) { return t.indexOf(w.length > 5 ? w.slice(0, -1) : w) >= 0; }); });
+}
 async function gatherContext(text, modelB, hasAtt, tiny, local) {
   const parts = []; const used = []; let sources = []; const recipes = [];
   /* 3.0.00: the Intelligence Router (cognitive.js) reads the message first, with no model: what kind of message it is decides
@@ -268,6 +289,9 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
      model. An error also brings the fixes the Sandbox proved for that very error. */
   const know = await MeridianEngines.ask("knowledge", "find", { q: text, modelB: modelB, room: tiny ? "tiny" : smallM ? "small" : "full", app: "chat", guide: true, own: true,
     notes: plan ? plan.mind : 0, docs: !!(plan && plan.docs), examples: tiny || smallM ? 1 : 2, slot: curRole, proven: route && (route.intent === "diagnose" || route.intent === "code") ? { error: { text: text }, max: tiny ? 1 : 2 } : undefined }, { from: "chat" });
+  /* a plain question of the world gets no card that only shares its everyday words ("Answer in two sentences" brought the card
+     "Ask a model (engine/answer)", 400 tokens of nothing to do with the sky) */
+  if (local && know.output && know.output.cards && route && /^(question|creative|smalltalk)$/.test(route.intent) && !know.output.task && !cardsFit(text, know.output.cards)) know.output = Object.assign({}, know.output, { text: "", cards: [] });
   const K = know.output || { text: "", note: "", cards: [], task: false }, of = function (f) { return K.cards.filter(function (c) { return f.indexOf(c.from) >= 0; }); };
   if (K.text) parts.push(K.text);
   of(["proven", "library", "learned", "skill", "dictionary", "lesson", "tree"]).forEach(function (c) { used.push(c.id); });
@@ -366,6 +390,17 @@ function routePick(i) {
     saveChats(chats); paint(); toast("Chat will remember: " + ChatMind.LABEL[k]);
   }; });
 }
+/* The part of the chat a model reads again: the newest messages, at most "most" of them and about "chars" letters. It starts at
+   a place that stays for several turns and then jumps ahead, instead of sliding by one message every turn: llama-server keeps
+   what it has read as long as the beginning is the same, so a sliding window made a phone read the whole chat anew each time. */
+function turnWindow(list, most, chars) {
+  const step = Math.max(2, Math.ceil(most / 4) * 2), size = list.map(function (m) { return String(m.en != null ? m.en : m.content || "").length; });
+  let at = 0;
+  const left = function () { let n = 0; for (let i = at; i < size.length; i++) n += size[i]; return n; };
+  while (list.length - at > most || (list.length - at > 2 && left() > chars)) at = Math.min(list.length - 1, at + step);
+  while (at < list.length - 1 && list[at].role !== "user") at++;   /* it begins with a question, not with half of an answer */
+  return list.slice(at);
+}
 async function startTurn(history, seat) {
   turnSteps = []; turnStart = Date.now(); stopTurnTimer(); turnTimer = window.MeridianClock.every(1, tickTimer, { name: "agent.turn" });   /* the answer's clock: only while on screen */
   let who = seat || activeSeat();
@@ -375,7 +410,7 @@ async function startTurn(history, seat) {
   const isLocalSeat = !!(who && (who.provider === "custom" || who.mode === "local"));
   const small = isLocalSeat && !!turnModel && turnModel.small;
   const messages = [];
-  history.filter(function (m) { return m.role === "user" || m.role === "assistant"; }).slice(small ? -6 : -20).forEach(function (m) {
+  turnWindow(history.filter(function (m) { return m.role === "user" || m.role === "assistant"; }), small ? 6 : 20, small ? 6000 : isLocalSeat ? 14000 : 200000).forEach(function (m) {
     let body = String(m.en != null ? m.en : m.content || "");   /* 3.0.00: the English a local model gets through Core · Translator */
     if (m.role === "assistant") body = body.replace(/(?<!\n)(?:\n+[^\S\n]*—[^\n]*)+\s*$/, "").replace(/^\s*[A-Za-z][\w .-]{0,30}:\s+/, "");
     if (m.role === "assistant" && m.seat && who && m.seat !== who.name) messages.push({ role: "user", content: "[Earlier answer from the " + m.seat + " seat, for you to check]\n" + body });
@@ -542,7 +577,10 @@ async function sendMessage() {
   if (busy) return;
   if (attBusy) { toast("Wait until the attachment is ready, then send again."); return; }
   /* No selected model is valid: the model-free Concierge/card path below still answers without activating a provider. */
-  if (X.choice === "local" && !meshUsable().length) { toast("Add a model first (Local models)."); xsheet = "mesh"; paint(); return; }
+  /* one assistant, two windows: what Aurora's rules do for certain (open, switch, read the phone, Self-Test, a model's port) is
+     hers, also when no model is there; she asks before anything changes, and what she says stays in this conversation */
+  const AUh = window.MeridianAurora, does = !xShown && !xForceModel && !pendingAtt.length && !(proj() && (proj().files || []).length) && !meFromRun && AUh && typeof AUh.hers === "function" ? AUh.hers(draft) : "";
+  if (!does && X.choice === "local" && !meshUsable().length) { toast("Add a model first (Local models)."); xsheet = "mesh"; paint(); return; }
   if (listening) stopVoice();
   if (!view.id || !chats.some(function (x) { return x.id === view.id; })) {
     const c0 = { id: uid(), title: "New chat", updated: Date.now(), messages: [], seat: cfg.activeSeat, project: X.activeProject || "" };
@@ -598,6 +636,12 @@ async function sendMessage() {
   if (blocked) {
     live = null; c.messages.push({ role: "assistant", content: blocked, ts: Date.now(), seat: seatName(cfg.activeSeat) });
     c.updated = Date.now(); saveChats(chats); busy = false; turnPayload = null; paint(); return;
+  }
+  if (does && !turnHasFiles && !runTaint) {
+    const msg = { role: "assistant", content: "Aurora does this.", ts: Date.now(), seat: "Aurora · no model" }; let saidNow = "";
+    live = null; c.messages.push(msg); c.updated = Date.now(); saveChats(chats); busy = false; turnPayload = null; paint();
+    AUh.take(text, function (words) { saidNow = (saidNow ? saidNow + "\n\n" : "") + String(words).trim(); msg.content = saidNow.slice(-4000); c.updated = Date.now(); saveChats(chats); if (curChat() === c) paint(); });
+    return;
   }
   /* 3.0.00 the Concierge: a question this phone already has a tested answer for is answered from Core's knowledge and no
      model loads (cognitive.js decides and learns when that is enough; "Ask a model" under the answer overrides it) */

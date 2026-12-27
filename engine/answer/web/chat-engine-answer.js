@@ -208,8 +208,16 @@ function coreAnswerOnce(req, who, cfg, lm) {
     }
     /* coreWaits stays, so Stop still cancels this id and a job that finished while Chat was closed is not added twice.
        MeridianJobs is the only wait on it. */
-    MeridianJobs.http({ url: base + "/chat/completions", body: body }, {
+    MeridianJobs.http({ url: base + "/chat/completions", body: body, fold: true }, {
       prefix: "a", timeoutMs: 900000,
+      /* the words as the model writes them */
+      onProgress: function (rec) {
+        if (settled || !live || live.id !== id) return;
+        const t = String(rec.text || "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "");
+        if (!t.trim() || t === live.text) return;
+        if (!live.text) live.status = "Writing…";
+        live.text = t; chatFire("words");
+      },
       onStart: function (newId) {
         id = newId;
         corePending(corePending().concat([{ id: id, chat: req.chat || "", model: (lm && lm.name) || req.model || "Local model", ts: Date.now() }]).slice(-20));

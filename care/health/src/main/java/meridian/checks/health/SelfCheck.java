@@ -167,10 +167,12 @@ public final class SelfCheck {
                 (what.isEmpty() ? "" : String.join("; ", what.subList(0, Math.min(4, what.size()))) + (what.size() > 4 ? "; and " + (what.size() - 4) + " more" : "") + ". ")
                     + "The steps are listed in Setup.", "Continue setup", true, "setup"));
         /* 4b a model a port should run is not on the phone: the owner chose it, so only the owner can put it back */
-        for (String[] row : portModels) {
-            String port = row[0].substring("portmodel:".length());
-            out.add(new Finding("portmodel:" + port, 2, "A model port has no model: " + port + ".",
-                (row.length > 2 && row[2] != null ? row[2] + " " : "") + "Jobs for this port go to another seat or wait until it has one.", null, false,
+        if (!portModels.isEmpty()) {   /* one thing to do, one card, however many ports it is about */
+            List<String> ports = new ArrayList<>(); StringBuilder says = new StringBuilder();
+            for (String[] row : portModels) { ports.add(row[0].substring("portmodel:".length())); if (row.length > 2 && row[2] != null) says.append(row[2]).append(' '); }
+            boolean one = ports.size() == 1;
+            out.add(new Finding("portmodel:" + String.join("+", ports), 2, (one ? "A model port has no model: " : ports.size() + " model ports have no model: ") + String.join(", ", ports) + ".",
+                says + "Jobs for " + (one ? "this port go to another seat or wait until it has one." : "these ports go to another seat or wait until they have one."), null, false,
                 "Core › Models › Model ports: pick a model that is on the phone, or download it again"));
         }
         /* 5 search by meaning, only once Termux's part is set up, only when starting it failed */
@@ -198,7 +200,7 @@ public final class SelfCheck {
         if (f.termuxInstalled && f.termuxPermitted && f.termuxApi && !f.externalApps)
             out.add(new Finding("external", 2, "Termux is not accepting commands from other apps.",
                 "Termux ignores other apps until allow-external-apps is on. Core reads that from the job's answer.", null, false,
-                "Core › System › Setup › the line to copy into Termux"));
+                "Core › Setup › the line to copy into Termux"));
         /* 7 apps that stopped, not seen yet */
         long newest = 0; int n = 0; String first = null;
         for (Crash c : f.crashes) {
@@ -252,18 +254,18 @@ public final class SelfCheck {
 
     static final long ENGINE_DAYS = 3 * DAY;
 
-    /** one finding for each ask that did not answer in the last days, however many apps saw it; from three times on it needs the owner */
+    /** one finding for each engine that did not answer in the last days, however many of its asks and apps saw it. A note: it ends by itself and the owner has nothing to repair */
     public static List<Finding> engineFindings(List<EngineDown> down, long now) {
         Map<String, List<EngineDown>> by = new java.util.TreeMap<>();
-        for (EngineDown d : down) if (d.ask.indexOf('.') > 0 && now - d.at <= ENGINE_DAYS) by.computeIfAbsent(d.ask, k -> new ArrayList<>()).add(d);
+        for (EngineDown d : down) if (d.ask.indexOf('.') > 0 && now - d.at <= ENGINE_DAYS) by.computeIfAbsent(d.ask.substring(0, d.ask.indexOf('.')), k -> new ArrayList<>()).add(d);
         List<Finding> out = new ArrayList<>();
         for (Map.Entry<String, List<EngineDown>> e : by.entrySet()) {
-            Set<String> apps = new java.util.TreeSet<>(); int times = 0; EngineDown last = e.getValue().get(0);
-            for (EngineDown d : e.getValue()) { apps.add(name(d.app)); times += Math.max(1, d.times); if (d.at > last.at) last = d; }
-            String engine = e.getKey().substring(0, e.getKey().indexOf('.')), nice = Character.toUpperCase(engine.charAt(0)) + engine.substring(1);
-            out.add(new Finding("engine:" + e.getKey(), times >= 3 ? 2 : 1, "The " + nice + " engine did not answer in " + String.join(" and ", apps) + ".",
-                "Asked for " + e.getKey() + ": " + last.why.replaceAll("[.\\s]+$", "") + (times > 1 ? " (" + times + " times)" : "") + ". This goes away by itself when it answers again.", null, false,
-                "Core \u203a System \u203a Self-Test, Quick: it asks every engine and names what is disconnected"));
+            Set<String> apps = new java.util.TreeSet<>(), asks = new java.util.TreeSet<>(); int times = 0; EngineDown last = e.getValue().get(0);
+            for (EngineDown d : e.getValue()) { apps.add(name(d.app)); asks.add(d.ask); times += Math.max(1, d.times); if (d.at > last.at) last = d; }
+            String engine = e.getKey(), nice = Character.toUpperCase(engine.charAt(0)) + engine.substring(1);
+            out.add(new Finding("engine:" + e.getKey(), 1, "The " + nice + " engine did not answer in " + String.join(" and ", apps) + ".",
+                "Asked for " + String.join(", ", asks) + ": " + last.why.replaceAll("[.\\s]+$", "") + (times > 1 ? " (" + times + " times)" : "") + ". This goes away by itself when it answers again.", null, false,
+                "Core \u203a Health \u203a Self-Test, Quick: it asks every engine and names what is disconnected"));
         }
         return out;
     }
@@ -292,7 +294,7 @@ public final class SelfCheck {
             if (!x.repair.isEmpty() && said.contains(x.repair)) continue;
             String fix = x.repair.isEmpty() ? null : fixText(x.repair);
             String why = x.evidence.isEmpty() ? "" : "Seen: " + x.evidence + ".";
-            out.add(new Finding("board:" + x.id, x.needsYou || x.state == meridian.checks.pulse.Fact.State.FAILED ? 2 : 1, x.words, why, fix, false,
+            out.add(new Finding("board:" + x.id, x.needsYou || x.state == meridian.checks.pulse.Fact.State.FAILED ? 2 : 1, x.words, why, fix, fix != null && BY_ITSELF.contains(x.repair),
                 fix == null ? (x.needsYou ? "Only you can do this" : "Ask Aurora about " + x.owner) : null));
         }
         return out;
@@ -323,6 +325,10 @@ public final class SelfCheck {
             line, null, null, null, null);
         return null;
     }
+
+    /** a job that ended with a code and still is no fault of Meridian: it was told to stop (Ctrl-C, SIGTERM), or it was an
+     *  outside agent's own command (update/setup MeridianSetup.agentJob), whose answer the agent has */
+    public static boolean notAFault(int code, String id) { return code == 130 || code == 143 || String.valueOf(id).startsWith("online-"); }
 
     /** What an unknown error tells the owner; "" when nothing he could use: a bare exit code or a word of the command's own output
      *  (36 times "exit 1" on 26 December), a job the Governor put off, a model that is not running (the port's own finding says so) */
@@ -381,6 +387,17 @@ public final class SelfCheck {
 
     /* ---------------------------------------------------------------- the rules */
 
+    /** repairs that ask nobody, delete nothing of the owner's and download nothing without the question Setup itself asks */
+    static final Set<String> BY_ITSELF = Set.of("storage", "deepcheck", "care", "search", "termuxagain", "setup");
+
+    /** who a finding is for: "core" (it repairs it now or on its next look), "you" (only the owner can, or Core tried and it
+     *  stayed), "info" (nothing to do: it stays out of sight, and Aurora knows it) */
+    public static String who(Finding f, boolean autoNow, boolean busy) {
+        if (busy || autoNow) return "core";
+        boolean repairs = f.fix != null && !"crash".equals(f.id) && !f.id.startsWith("board:") && !f.id.startsWith("beat:");
+        return f.level >= 2 || repairs ? "you" : "info";
+    }
+
     /** may Core repair this by itself now? only in read-write, never suspended, only safe repairs, at most 3 a day */
     public static boolean autoAllowed(String mode, boolean suspended, boolean safe, int triesToday) {
         return WRITE.equals(mode) && !suspended && safe && triesToday < MAX_AUTO_PER_DAY;
@@ -389,8 +406,9 @@ public final class SelfCheck {
     /** the one line at the top */
     public static String summary(int needYou, int worthALook) {
         if (needYou == 0 && worthALook == 0) return "All good. Nothing needs you.";
+        String more = worthALook == 0 ? "" : " " + (worthALook == 1 ? "One more is" : worthALook + " more are") + " worth a look.";   /* what is said is what is listed */
         if (needYou == 0) return worthALook == 1 ? "All works. One thing is worth a look." : "All works. " + worthALook + " things are worth a look.";
-        return needYou == 1 ? "One thing needs you." : needYou + " things need you.";
+        return (needYou == 1 ? "One thing needs you." : needYou + " things need you.") + more;
     }
 
     /** an error is shown when it came after the last repair of that same error */

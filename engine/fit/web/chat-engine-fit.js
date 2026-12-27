@@ -68,7 +68,9 @@ function fitQuestion(m, ctx, ctk, tu, free) {
     mtp: m && typeof m.mtp === "number" ? m.mtp : null, meta: meta,
     ctx: ctx, ctk: ctk || "f16", spec: sp, mmapOff: mmapOff, mlockOn: mlockOn, bytesPerToken: per, draft: draft,
     /* the part of the layers on the GPU, whose buffers are real RAM; a MoE's experts stay mapped (start-port's --cpu-moe) */
-    gpuShare: ngl <= 0 ? 0 : !L || ngl >= L ? 1 : ngl / L, cpuMoe: moe && ngl > 0 && (nc >= 0 ? nc >= L : !(advOk(tu, "moe") && tu.adv.moe === "off")), freeBytes: free || 0
+    gpuShare: ngl <= 0 ? 0 : !L || ngl >= L ? 1 : ngl / L, cpuMoe: moe && ngl > 0 && (nc >= 0 ? nc >= L : !(advOk(tu, "moe") && tu.adv.moe === "off")), freeBytes: free || 0,
+    /* the virtual RAM that is free now: other apps move there, so less has to stay free beside the model (engine/fit Policy.virtual) */
+    virtualFreeBytes: free ? (readPhone().swapFree || 0) * 1024 : 0
   };
 }
 /* the RAM a run needs and, when free (bytes) is given, the one Fit's word on it: FIT, TIGHT, NO_FIT or UNKNOWN (engine.memory) */

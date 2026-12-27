@@ -104,7 +104,7 @@
    "purpose": "Whether the system is healthy, set up and up to date, and the record of what it did.",
    "page": {"app": "core", "go": "health", "label": "Core, Health"},
    "parts": {
-    "Health": ["care/health", "care/pulse", "care/supervisor", "care/survival", "care/maintenance", "care/walk"],
+    "Health": ["care/health", "care/pulse", "care/supervisor", "care/survival", "care/maintenance", "care/walk", "care/eye"],
     "Setup, updates, Self-Test": ["update/setup", "update/release"],
     "Record": ["core/ledger", "bus/organism"]
    }

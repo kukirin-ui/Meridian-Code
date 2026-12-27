@@ -18,6 +18,8 @@
 /*#include meridian-bus.js#*/
 /*#include meridian-secrets.js#*/
 /*#include meridian-watch.js#*/
+/*#include meridian-eye.js#*/
+/*#include meridian-rest.js#*/
 </script>
 <script>
 /*#include meridian-priv.js#*/
@@ -776,6 +778,7 @@ html:root body .ftab small { display: block; opacity: .65; font-size: .72rem; li
 </nav>
 <div id="sheet" role="dialog" aria-label="Details" class="sheet" hidden></div>
 <script src="meridian-schema-runtime.js"></script>
+<script src="meridian-route.js"></script>
 <script src="meridian-steps.js"></script>
 <script src="meridian-render.js"></script>
 <script src="meridian-diagram.js"></script>
@@ -794,6 +797,7 @@ html:root body .ftab small { display: block; opacity: .65; font-size: .72rem; li
 <script src="meridian-deck.js"></script>
 <script src="meridian-enginemap.js"></script>
 <script src="meridian-sysmap.js"></script>
+<script src="meridian-guide.js"></script>
 <script src="meridian-qa.js"></script>
 <script src="gaming-qa.js"></script>
 <script src="meridian-mem.js"></script>
@@ -2683,6 +2687,7 @@ function guide(text) {
 }
 // Line icons for the Tools grid and the Documentation rows.
 const MARKS = {
+  guide: '<path d="M4 5c3-1 6-1 8 1v13c-2-2-5-2-8-1zM20 5c-3-1-6-1-8 1v13c2-2 5-2 8-1z"/>',
   sysmap: '<path d="M4 4h6v5H4zM14 4h6v5h-6zM9 15h6v5H9zM7 9v3h10V9M12 12v3"/>',
   helper: '<path d="M4 18l4-6 3 3 5-8 4 5"/><circle cx="16" cy="7" r="1.6"/>',
   setup: '<path d="M12 3l2.2 4.4 4.8.6-3.5 3.3.9 4.7L12 13.8 7.6 16l.9-4.7L5 8l4.8-.6z"/>',
@@ -3698,7 +3703,8 @@ function toolsPage() {
     + '<button class="ico" type="button" data-more="killer">' + mark("killer") + '<em>' + esc(t("titleKiller")) + '</em></button>'
     + '<button class="ico" type="button" data-more="profiles">' + mark("profiles") + '<em>' + esc(t("gpTitle")) + '</em></button>'
     + '<button class="ico" type="button" data-more="bench">' + mark("bench") + '<em>' + esc(t("bnTitle")) + '</em></button>'
-    + '<button class="ico" type="button" data-sysmap="1">' + mark("sysmap") + '<em>System map</em></button>'
+    + '<button class="ico" type="button" data-sysmap="1">' + mark("sysmap") + '<em>What it does</em></button>'
+    + '<button class="ico" type="button" data-guide="start">' + mark("guide") + '<em>Guide</em></button>'
     + '</div><div class="bend"></div><p class="sec lib">' + esc(t("library")) + '</p>' + '<p class="deskhint">' + esc(t("toolsLibD")) + '</p><div class="grid">'
     + '<button class="ico" type="button" data-more="links">' + mark("Links") + '<em>' + esc(t("links")) + '</em></button>'
     + '<button class="ico" type="button" data-more="parallel">' + mark("parallel") + '<em>Parallel</em></button>'

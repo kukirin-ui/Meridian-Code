@@ -395,6 +395,9 @@ MeridianPage.provide("theme.gl", function () { return window.MfxGL; });
   }
   function schedule() {
     if (!mounted) return;
+    /* the lights start when the page stands. Drawing a full screen between the page's own files made Core's 45 files wait for a
+       frame each (27 December: 3.2 s to a page that is ready in 0.2 s) */
+    if (D.readyState !== 'complete') { if (!schedule.asked) { schedule.asked = true; W.addEventListener('load', function () { setTimeout(schedule, 0); }); } return; }
     var want = !D.hidden && api.shown && prefsNow().v !== 'off' && !api.hold && !scrolling();   /* 3.0.16 hold: CRITICAL memory (meridian-mem.js) keeps the last still frame */
     if (want && !run) { run = true; last = 0; if (!raf) raf = requestAnimationFrame(loop); }
     else if (!want && run) { run = false; if (raf) cancelAnimationFrame(raf); raf = 0; }

@@ -1,0 +1,4 @@
+#!/bin/sh
+# eye run
+echo "LIBRARY eye: every app loads it; it looks when a page has come to rest"
+exit 0

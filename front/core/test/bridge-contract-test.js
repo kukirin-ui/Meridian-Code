@@ -162,7 +162,7 @@ assert(detachedAuth && pairingConnection.includes("if (" + detachedAuth[1] + " !
 
 
 /* Every literal page call/start must have a native route; every start target must be classified long-running. */
-const corePageFiles = ["core-page.js", "core-models.js", "core-claude.js", "core-theme-studio.js", "mock-core.js"];
+const corePageFiles = ["core-page.js", "core-models.js", "core-claude.js", "core-fold.js", "core-apps.js", "core-health.js", "core-theme-studio.js", "mock-core.js"];
 const directCalls = new Set();
 const directStarts = new Set();
 for (const file of corePageFiles) {

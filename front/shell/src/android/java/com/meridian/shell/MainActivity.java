@@ -20,6 +20,7 @@ import meridian.front.shell.AssetOrigin;
 import meridian.front.shell.BackGesture;
 import meridian.front.shell.LinkGuard;
 import meridian.front.shell.Opener;
+import meridian.front.shell.Rest;
 import meridian.front.shell.RunNotice;
 import meridian.front.shell.ShareOut;
 import meridian.front.shell.Page;
@@ -39,6 +40,7 @@ public class MainActivity extends Activity {
     public FamilyPrefs.Link family;
     public Opener opener;
     public RunNotice notice;
+    Rest rest;   /* only the app in front works */
     ShellApp app;
     boolean front;   /* on the screen now */
     ConnectivityManager.NetworkCallback net;
@@ -95,6 +97,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new BackGesture(this, this::pageBack), "MeridianBackState");
         notice = new RunNotice(this, page);
         web.addJavascriptInterface(notice, "MeridianRunNotice");
+        rest = new Rest(this, web, true, () -> com.meridian.port.Lease.held() ? "Core keeps it for a long task" : EngineService.needed() ? "another app waits for it" : "");
+        rest.elsewhere(getIntent());
         app = findApp();
         if (app != null) app.attach(this, web);
         com.meridian.port.Port.attach(web);
@@ -102,6 +106,7 @@ public class MainActivity extends Activity {
         AssetOrigin.load(this, web);
         EngineService.screen(this, web);
         setContentView(web);
+        rest.show();
         web.requestFocus();
         window();
         try {
@@ -159,11 +164,13 @@ public class MainActivity extends Activity {
         if (family != null) family.pull();
         window();
         if (notice != null) notice.shown(true);
+        if (rest != null) rest.resumed();
         if (app != null) app.resume(this, web);
     }
 
     @Override protected void onPause() {
         front = false;
+        if (rest != null) rest.paused();
         if (notice != null) notice.shown(false);
         if (app != null) app.pause(this, web);
         if (!com.meridian.port.Lease.held() && !EngineService.needed() && web != null) web.onPause();
@@ -175,6 +182,7 @@ public class MainActivity extends Activity {
         if (page != null) page.close();
         if (family != null) family.close();
         if (notice != null) notice.close();
+        if (rest != null) rest.close();
         try { if (net != null) ((ConnectivityManager) getSystemService("connectivity")).unregisterNetworkCallback(net); } catch (Exception e) { }
         if (app != null) app.destroy(this, web);
         WebView doomed = web;

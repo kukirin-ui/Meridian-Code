@@ -9,8 +9,8 @@ The one Fit: does a model, with these settings, fit this phone now? One answer f
 src/main/java/meridian/engine/memory/:
 - Fit.java: the answer. Counts real RAM only (what llama.cpp allocates: GPU-copied weights, KV, recurrent state, work
   buffers, speculative); weights mapped from the file are reported, not counted. Budget: MemAvailable now, or the
-  owner's cap when lower. Margin 1,024 MiB by default (llama.cpp's own --fit keeps the same free per device). RAM Plus
-  is never counted. UNKNOWN when the header, the size, a GPU MoE's shared part or the memory reading is missing.
+  owner's cap when lower. Margin 1,024 MiB by default (llama.cpp's own --fit keeps the same free per device). With
+  4 GB of virtual RAM free the margin is 256 MiB (the other apps move there); the need itself is never put there. UNKNOWN when the header, the size, a GPU MoE's shared part or the memory reading is missing.
 - Memory.java: estimate(model, run) (the old Chat fitEstimate), resident(model, run, gpuShare, cpuMoe), shared() and
   expertShare(): a MoE's part outside its experts from the header's shape (layers x experts x 3 x width x expert width,
   as Chat's MoE card counted it), else from the bytes a token reads, else not known (NaN).

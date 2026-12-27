@@ -357,17 +357,15 @@ public class InventoryTest {
             + "const Q=[];function flush(){for(let i=0;i<20&&Q.length;i++)Q.splice(0).forEach(function(f){f();});}"
             + "c.window=c;c.globalThis=c;vm.createContext(c);"
             + "function load(rel){vm.runInContext(fs.readFileSync(path.join(root,rel),'utf8'),c,{filename:rel});}"
-            + "load('kernel/clock/web/meridian-clock.js');load('front/theme/web/meridian-tw.js');load('front/core/web/mock-core.js');load('front/core/web/core-page.js');"
+            + "load('kernel/clock/web/meridian-clock.js');load('front/theme/web/meridian-tw.js');load('front/core/web/mock-core.js');load('front/core/web/core-fold.js');load('front/core/web/core-apps.js');load('front/core/web/core-health.js');load('front/core/web/core-page.js');"
             + "flush();function html(){return pageEl.innerHTML;}"
             + "function need(s){if(html().indexOf(s)<0){console.error('missing '+s+'\\n'+html().slice(0,500));process.exit(2);}}"
             + "function ban(s){if(html().indexOf(s)>=0){console.error('banned '+s);process.exit(3);}}"
             + "need('Meridian Core');need('MEM 80%');need('BAT 31\\u00b0');need('Termux');need('Packages');need('Models');need('Ports');need('Search');need('Files from older Meridian versions');need('Run setup');need('Look again');need('tw-opt');need('cpu build');ban('class=\"card\"');ban('<article');"
-            + "const views={health:['tw-stat','tw-seg','Leave it','Survival','FAIL','tw-find','>Repair<','Trust Ledger again before'],apps:['tw-dot up','in step'],survival:['Details','state'],care:['Run upkeep','Details'],learn:['Export','Details'],net:['Hard offline','Network probe','Run again'],about:['4.0.0','Details']};"
+            + "const views={health:['u-verdict','data-fold=','role=\"switch\"','>Repair<','Trust Ledger again before'],apps:['u-dot ok','The Coder writes a page'],survival:['Details','state'],care:['Run upkeep','Details'],learn:['Export','Details'],net:['Hard offline','Network probe','Run again'],about:['4.0.0','Details']};"
             + "Object.keys(views).forEach(function(id){c.coreView(id);flush();views[id].forEach(need);ban('class=\"card\"');if((html().match(/class=\"tw-page\"/g)||[]).length!==1)process.exit(4);});"
             + "c.coreView('health');flush();"
-            + "var h=html();var i=h.indexOf('class=\"tw-find\"');var s=h.indexOf('<span>',i);var a=h.indexOf('class=\"tw-acts\"',s);"
-            + "if(!(i>=0&&s>i&&a>s)){console.error('finding order');process.exit(6);}"
-            + "if(/<button[^>]*>[^<]*Trust Ledger/.test(h)){console.error('fix text is a button');process.exit(5);}";
+            + "if(/<button[^>]*>[^<]*Trust Ledger/.test(html())){console.error('fix text is a button');process.exit(5);}";
         ProcessBuilder pb = new ProcessBuilder("node", "-e", js);
         pb.redirectErrorStream(true);
         Process p = pb.start();

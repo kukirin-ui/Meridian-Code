@@ -61,7 +61,7 @@ public final class Maintenance {
     static { BEAT_REPAIR.put("core.search", "search"); BEAT_REPAIR.put("core.caretaker", "care"); BEAT_REPAIR.put("core.deepcheck", "deepcheck"); }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(STORE, Context.MODE_PRIVATE); }
-    public static String mode(Context c) { return SelfCheck.WRITE.equals(prefs(c).getString("mode", SelfCheck.READ)) ? SelfCheck.WRITE : SelfCheck.READ; }
+    public static String mode(Context c) { return SelfCheck.READ.equals(prefs(c).getString("mode", SelfCheck.WRITE)) ? SelfCheck.READ : SelfCheck.WRITE; }   /* what Core can repair it repairs, unless the owner said to ask first */
     public static void setMode(Context c, String m) {
         String to = SelfCheck.WRITE.equals(m) ? SelfCheck.WRITE : SelfCheck.READ;
         prefs(c).edit().putString("mode", to).apply();
@@ -161,11 +161,13 @@ public final class Maintenance {
         long since = System.currentTimeMillis() - DAY;
         for (String[] a : Ports.APPS) {
             String app = a[0];
-            for (String env : FamilyDataProvider.values(c, "port.tlm.work." + app)) {
+            for (Map.Entry<String, String> job : FamilyDataProvider.entries(c, "port.tlm.work." + app).entrySet()) {
+                String env = job.getValue();
                 try {
                     JSONObject e = new JSONObject(env), d = e.optJSONObject("data"); if (d == null) continue;
                     long at = d.optLong("at", e.optLong("at")); if (at <= since) continue;
                     String s = d.optString("state"), text = d.optString("err") + "\n" + d.optString("text");
+                    if (SelfCheck.notAFault(d.optInt("code"), job.getKey())) continue;
                     boolean failed = "error".equals(s) || "timeout".equals(s) || ("done".equals(s) && d.optInt("code") != 0);
                     if (failed) all.add(new SelfCheck.Err(SelfCheck.name(app) + " · " + d.optString("kind", "job"), at, "timeout".equals(s) && text.trim().isEmpty() ? "timed out" : text));
                 } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
@@ -214,7 +216,7 @@ public final class Maintenance {
                 Boolean h = helpers == null || !helpers.has(app) ? null : helpers.optBoolean(app, true);
                 Roster.Verdict v = Roster.judge(f, coreCode, Ports.TOPO, h, now);
                 apps.put(app, new JSONObject().put("status", v.status.name()).put("synced", v.synced()).put("why", v.why.length() > 290 ? v.why.substring(0, 290) : v.why)
-                    .put("seen", v.seen).put("version", f.versionName).put("mods", new JSONArray(Roster.modules(f.checkin))).put("miss", new JSONArray(Roster.missing(f.checkin))));
+                    .put("works", com.meridian.core.work.WorkService.worksFor(app)).put("seen", v.seen).put("version", f.versionName).put("mods", new JSONArray(Roster.modules(f.checkin))).put("miss", new JSONArray(Roster.missing(f.checkin))));
                 String was = sp.getString("roster:" + app, "");
                 if (!was.equals(v.status.name())) { sp.edit().putString("roster:" + app, v.status.name()).apply(); ledger("roster.status", "core", app, (was.isEmpty() ? "?" : was) + "->" + v.status.name(), v.why); }
             }
@@ -337,7 +339,7 @@ public final class Maintenance {
 
     /** "Leave it": hidden until it changes or a day passes; written to the ledger like a repair */
     public static void leave(Context c, String id) {
-        prefs(c).edit().putLong("left:" + id, System.currentTimeMillis()).apply();
+        prefs(c).edit().putLong("left:" + id, id.startsWith("portmodel:") ? Long.MAX_VALUE / 2 : System.currentTimeMillis()).apply();   /* a port the owner does not want stays out until other ports are meant */
         if ("crash".equals(id)) seeCrashes(c);
         ledger("maint.leave", "owner", id, "left as it is", "Leave it on Core's page");
         publish(c);
@@ -379,9 +381,10 @@ public final class Maintenance {
                 String last = prefs(c).getString("last:" + f.id, null); if (last != null) j.put("last", new JSONObject(last));
                 int t = tries(c, f.id);
                 JSONObject b = BUSY.get(f.id); if (b != null) j.put("busy", new JSONObject(b.toString()));
-                j.put("triesToday", t).put("autoNow", SelfCheck.autoAllowed(m, sus, f.auto && f.fix != null, t));
+                boolean self = SelfCheck.autoAllowed(m, sus, f.auto && f.fix != null, t); String who = SelfCheck.who(f, self, b != null);
+                j.put("triesToday", t).put("autoNow", self).put("who", who);
                 if (System.currentTimeMillis() - prefs(c).getLong("left:" + f.id, 0) < DAY) { left.put(j); continue; }
-                if (f.level >= 2) need++; else worth++;
+                if (who.equals("you")) need++; else if (who.equals("info")) worth++;
                 items.put(j);
             }
             JSONObject busy = new JSONObject();

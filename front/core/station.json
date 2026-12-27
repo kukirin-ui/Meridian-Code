@@ -46,6 +46,7 @@
   "engine/proven-settings"
  ],
  "web_after": [
+  "care/eye",
   "steps",
   "kernel/clock",
   "kernel/page",

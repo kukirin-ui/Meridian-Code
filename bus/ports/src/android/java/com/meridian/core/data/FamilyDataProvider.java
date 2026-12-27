@@ -202,6 +202,12 @@ public class FamilyDataProvider extends ContentProvider {
         return (o != null && o.owns(ns) ? o.store(c) : plain(c)).values(ns);
     }
 
+    /** Every entry of a namespace, by its key (Core's own code). */
+    public static java.util.Map<String, String> entries(Context c, String ns) {
+        Owner o = owner;
+        return (o != null && o.owns(ns) ? o.store(c) : plain(c)).entries(ns);
+    }
+
     /** The API itself. The provider checks the family permission first; Core's own page (HubData) calls it directly, as Core. */
     public static Bundle handle(Context ctx, String method, String ns, Bundle x) { return handle(ctx, method, ns, x, "core"); }
 

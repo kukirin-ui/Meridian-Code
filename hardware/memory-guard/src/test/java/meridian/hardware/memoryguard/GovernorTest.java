@@ -597,4 +597,13 @@ public class GovernorTest {
         Governor.Answer c = g.ask("c", Rank.MODEL, Need.of(7000, 0), false, 0, 6); assertTrue(g.isPaused(dl.id));
         g.release(c.lease.id, 7); g.release(dl.id, 8); assertTrue("it is over", g.takeResumed().isEmpty());
     }
+
+    /** the S26 on 27 December: a 4B in Q8 needs 5,484 MB; with 6.4 GB free the Governor said 4.7 */
+    @Test public void withVirtualRamLessStandsAside() {
+        Governor g = new Governor(); Governor.Phone p = new Governor.Phone();
+        p.ramTotalMb = 11674; p.ramUsedByOthersMb = 11674 - 5900; p.bigCores = 4; p.tempC = 37; p.batteryPct = 80; p.wifi = true;
+        g.phone(p); assertEquals(Kind.QUEUED, g.ask("port 8081", Rank.MODEL, Need.of(5484, 0), false, 0, 1).kind);
+        g = new Governor(); p.swapFreeMb = 13000; g.phone(p); assertEquals(Kind.GRANTED, g.ask("port 8081", Rank.MODEL, Need.of(5484, 0), false, 0, 1).kind);
+        g = new Governor(); p.memState = MemRules.State.CRITICAL; g.phone(p); assertEquals("not when Android itself is short", Kind.QUEUED, g.ask("port 8081", Rank.MODEL, Need.of(5484, 0), false, 0, 1).kind);
+    }
 }

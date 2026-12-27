@@ -326,7 +326,7 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
   /* the family's one link line, from the app's own bridge (phone/termux-jobs PageJob.linkLine: allow-external-apps, then
      Termux opens this app again); the page keeps no copy of it */
   function txLine() { try { return String((window.MeridianPhone && MeridianPhone.linkLine && MeridianPhone.linkLine()) || ""); } catch (e) { return ""; } }
-  /* with Core on the phone, Core links Termux for the whole family (Core › System › Termux): an app does not hand its own
+  /* with Core on the phone, Core links Termux for the whole family (Core › Setup › Termux): an app does not hand its own
      line to Termux then, it opens Core */
   function coreLinks() { return SELF !== "" && status("core") !== "missing"; }
   function toast(msg) {

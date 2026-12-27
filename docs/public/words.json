@@ -2,7 +2,7 @@
  "_doc": "The words the family says about itself in public, once. tools/public_docs.py puts them, the facts (counted from the code) and the newest release (docs/public/release.json) into README.md, the releases README, the website and the three repositories' descriptions. {name} is a fact: version, stations, cards, languages, families, fixes, adapters, areas.",
  "about": {
   "kukirin-ui/Meridian-Code": "Meridian Family {version}: rootless on-device Android Lab (AVF Linux VM & on-phone builds), sandbox-verified Fixer, deterministic Media Engine, and optional local AI. Java, Rust and page code (GPLv3)",
-  "kukirin-ui/meridian-releases": "Meridian Family {version}: signed APKs & SHA-256 checksums (On-Device Android Lab, Sandbox Fixer, Media Engine, Coder & Rootless Workbench)",
+  "kukirin-ui/meridian-releases": "Moved to kukirin-ui/Meridian-Code: the releases of Meridian Family are there. Here stay the model engines and models that older versions download.",
   "kukirin-ui/meridian-site": "Meridian Family {version}, the official site: rootless on-device Android Lab (AVF Linux VM & on-phone builds), Sandbox Fixer, Media Engine, Coder & local AI (GPLv3)"
  },
  "homepage": "https://kukirin-ui.github.io/meridian-site/",

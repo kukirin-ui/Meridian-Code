@@ -11,7 +11,7 @@
   function cpuNow() { var d = W.MeridianTelemetry ? MeridianTelemetry.now() : null; return d && d.cpu != null ? d.cpu : null; }
   function read(out, err) {
     out = String(out || ""); var m = out.match(RES);
-    if (!m) { var last = out.trim().split("\n").pop() || err || "no answer from Termux"; return { ok: false, why: last, out: out }; }
+    if (!m) { var last = out.replace(/\n?exit \d+\s*$/, "").trim().split("\n").pop() || err || "no answer from Termux"; return { ok: false, why: last, out: out }; }
     return { ok: true, pp: +m[2], tg: +m[3], anonMb: +m[4], fileMb: +m[5], temp: cpuNow(), promptN: +(m[6] || 0), peakMb: +(m[7] || 0), draft: +(m[8] || 0), accepted: +(m[9] || 0), out: out };
   }
   /* every run, worked or not, becomes the Mind's build card (BuildCard, method "server": this is the serving path, with

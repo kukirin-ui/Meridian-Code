@@ -132,7 +132,7 @@
     },
     {
      "name": "Online access for an agent",
-     "what": "Core › System › Online: while it is on, an online agent (Claude, ChatGPT or another with MCP) can use Meridian's tools through a tunnel with a new address each time. The owner lets each agent in by a number, reading is free, and anything that runs or changes waits for his Allow. It shuts by itself after the hours he chose or when the internet switch goes off.",
+     "what": "Core › Assistants › Online access: while it is on, an online agent (Claude, ChatGPT or another with MCP) can use Meridian's tools through a tunnel with a new address each time. The owner lets each agent in by a number, reading is free, and anything that runs or changes waits for his Allow. It shuts by itself after the hours he chose or when the internet switch goes off.",
      "stations": [
       "peer/online"
      ]
@@ -611,11 +611,25 @@
      ]
     },
     {
-     "name": "The system map",
-     "what": "One live picture in every app of Meridian's eleven engines: which parts this app has, what runs in Core, who asks whom, what works now and why an ask failed; a tap shows an engine's parts with their state and opens the page it lives on.",
+     "name": "What Meridian does",
+     "what": "One readable list in every app: what goes on now, who asked whom and what came of it, and the eleven things Meridian can do with one word how each stands; a tap says what is out and why and opens its page.",
+     "stations": [
+      "front/shell"
+     ]
+    },
+    {
+     "name": "The guide",
+     "what": "Asks what you want to get done and what you are (from the Career Library), leads you there step by step across the apps, explains each app and lists what Aurora understands; a tap says it.",
      "stations": [
       "front/shell",
-      "media/diagram"
+      "library/career"
+     ]
+    },
+    {
+     "name": "The way of the work",
+     "what": "When something takes time, its way opens by itself: where the work is, what each place gave, what failed, and every other work that goes on.",
+     "stations": [
+      "front/steps"
      ]
     },
     {
@@ -807,7 +821,7 @@
     },
     {
      "name": "Self-Test",
-     "what": "Meridian checks the whole family or a scoped subset of parts by itself, Quick (about 5 minutes) or Full (about 50; every button of the five apps is tapped once too, in practice), started from Core › System › Self-Test or orchestrated through Aurora behind Core's confirmation dialog without Termux: Core's services and the bus, every model port (started and stopped again the normal way, with load time, speed and free RAM), the embedding port, the Library, Chat, the Fixer, the Coder, Labs (including MeridianAndroidLab.selfCheck), Media, Aurora's front door, NullCloud offline, Gaming's live readings, an app's recovery after a force-stop, and setup. The report starts with one screen per area (PASS, FAIL, BLOCKED and the slowest steps), keeps the evidence of each failure with secrets masked, says what the run made and removed, and pauses while the battery is low or the phone hot; deterministic checks decide PASS/FAIL/BLOCKED and a model may only suggest why a step failed.",
+     "what": "Meridian checks the whole family or a scoped subset of parts by itself, Quick (about 5 minutes) or Full (about 50; every button of the five apps is tapped once too, in practice), started from Core › Health › Self-Test or orchestrated through Aurora behind Core's confirmation dialog without Termux: Core's services and the bus, every model port (started and stopped again the normal way, with load time, speed and free RAM), the embedding port, the Library, Chat, the Fixer, the Coder, Labs (including MeridianAndroidLab.selfCheck), Media, Aurora's front door, NullCloud offline, Gaming's live readings, an app's recovery after a force-stop, and setup. The report starts with one screen per area (PASS, FAIL, BLOCKED and the slowest steps), keeps the evidence of each failure with secrets masked, says what the run made and removed, and pauses while the battery is low or the phone hot; deterministic checks decide PASS/FAIL/BLOCKED and a model may only suggest why a step failed.",
      "stations": [
       "update/setup",
       "phone/elevation",

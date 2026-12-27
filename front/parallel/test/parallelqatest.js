@@ -14,7 +14,7 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
   ok(["fixer.diagnose", "fixer.template", "coder.fix", "labs.phone", "labs.avf", "labs.selfcheck", "media.disc", "media.colour", "ping"].every((n) => names.includes(n)), "Parallel registers its fixed checks", names.join(","));
 
   let r = await run("media.disc");
-  ok(r.ok && /Disc painted \(96x96, .* KB PNG\) and the picture check passed; no model/.test(r.said), "media.disc: the ready picture paints and passes the picture check", JSON.stringify(r));
+  ok(r.ok && /Disc painted \(480x480, .* KB PNG\) and the picture check passed; no model/.test(r.said), "media.disc: the ready picture paints and passes the picture check", JSON.stringify(r));
   r = await run("media.colour");
   ok(r.ok && /fails "a green disc" as expected \(colour green is named but not painted\)/.test(r.said), "media.colour: a named colour passes, a missing one fails (both expected)", JSON.stringify(r));
 

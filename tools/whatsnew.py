@@ -4,7 +4,7 @@
     python3 tools/whatsnew.py PAGE RELEASES.json     PAGE is changed in place
 
 RELEASES.json: [{"tag", "version", "date", "body", "highlights"?}, ...], newest first (the release notes as published in
-meridian-releases).
+Meridian-Code).
 
 The rule (3.0.1.4, permanent): What's New shows exactly the newest three published releases, each with its first three
 highlights (put the most important first in docs/highlights/<version>.md); all of them are in the Release history. When a
@@ -88,7 +88,7 @@ def release(rel, latest):
         h += [f"        <li><span>{html(t)}</span></li>" for t in hl]
         h.append("      </ul>")
     # only what is new for the people who use the apps: never a full change list, never bug fixes (3.0.40 rule)
-    h.append(f'      <p class="wn-dl"><a href="history.html#{sid}">Everything new in {escape(version)}</a> · <a href="https://github.com/kukirin-ui/meridian-releases/releases/tag/{escape(rel["tag"])}" target="_blank" rel="noopener">Download {escape(version)} and its checksums</a></p>')
+    h.append(f'      <p class="wn-dl"><a href="history.html#{sid}">Everything new in {escape(version)}</a> · <a href="https://github.com/kukirin-ui/Meridian-Code/releases/tag/{escape(rel["tag"])}" target="_blank" rel="noopener">Download {escape(version)} and its checksums</a></p>')
     h.append("    </section>")
     return sid, version, "\n".join(h)
 
@@ -110,7 +110,7 @@ def build(page, rels):
     first = body.find('    <section class="doc')
     if first < 0: raise SystemExit("whatsnew: no release sections found")
     older = ('    <p class="wn-older"><a href="history.html">Every earlier release is in Documentation: Release history</a>'
-             ' · <a href="https://github.com/kukirin-ui/meridian-releases/releases" target="_blank" rel="noopener">downloads on GitHub</a></p>\n')
+             ' · <a href="https://github.com/kukirin-ui/Meridian-Code/releases" target="_blank" rel="noopener">downloads on GitHub</a></p>\n')
     body = body[:first].rstrip() + "\n\n" + "\n\n".join(p[2] for p in parts) + "\n\n" + older
     page = page[:main_open] + body + page[main_close:]
     # the version tabs: the releases on the page
@@ -119,7 +119,7 @@ def build(page, rels):
     # the first line says which release is the latest (3.0.11: also once it has its class, or it stayed on the first one)
     latest = rels[0]["version"]
     page = re.sub(r'(?s)(<header class="hero">.*?<h1>What\'s new</h1>\s*)<p(?: class="wn-latestline")?>.*?</p>',
-                  lambda m: m.group(1) + f'<p class="wn-latestline">Latest: <b>Meridian Family {escape(latest)}</b>. All five apps are updated together and signed by one certificate. <a href="https://github.com/kukirin-ui/meridian-releases/releases/latest" target="_blank" rel="noopener">Download the latest release</a>.</p>',
+                  lambda m: m.group(1) + f'<p class="wn-latestline">Latest: <b>Meridian Family {escape(latest)}</b>. All five apps are updated together and signed by one certificate. <a href="https://github.com/kukirin-ui/Meridian-Code/releases/latest" target="_blank" rel="noopener">Download the latest release</a>.</p>',
                   page, count=1)
     # a release shows as soon as it starts to come into view (a long one could never be 8% visible on a phone)
     page = page.replace("{ threshold: .08 }", "{ threshold: 0, rootMargin: \"0px 0px -10% 0px\" }")
@@ -158,7 +158,7 @@ def known(page, version, date):
     without them each one kept the number it once read in the text"""
     app = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Meridian Family", "url": SITE, "softwareVersion": version,
            "operatingSystem": "Android", "applicationCategory": "DeveloperApplication", "license": "https://www.gnu.org/licenses/gpl-3.0.html",
-           "downloadUrl": "https://github.com/kukirin-ui/meridian-releases/releases/latest", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+           "downloadUrl": "https://github.com/kukirin-ui/Meridian-Code/releases/latest", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
            "author": {"@type": "Person", "name": "Alen Požun"}}
     if date: app["dateModified"] = date
     block = ('<!--release--><link rel="canonical" href="%s"><link rel="sitemap" type="application/xml" href="sitemap.xml">'

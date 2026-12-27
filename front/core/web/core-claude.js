@@ -3,29 +3,35 @@
      - Connection: is Claude in now, and for how long may it use the apps (Core's online.status)
      - What it did: every step of the last visit with its time and how it ended (online.trip; what was typed is not kept)
      - Found: faults of Meridian that Claude saw on the phone, and the version that repaired each
-     CoreClaude.link(s) / did(t, all) / found(open) -> html     s = online.status, t = online.trip
+     CoreClaude.link(s, draft) / did(t, all) / found(open) -> html     s = online.status, t = online.trip
      CoreClaude.isClaude(name)                                  by the name the agent signed in with */
 (function (W) {
   "use strict";
   if (W.CoreClaude) return;
   /* version, what the owner saw, what it was. "" = still open. A line gets its version in the same change that repairs it. */
   var FOUND = [
+    ["4.2.3", "A model in use was called unused", "MiniCPM on 8080 stood as \"not used by a port\" with Remove beside it: the folder has two names."],
+    ["4.2.3", "An agent's own commands counted as faults", "Health listed them as errors. Now only Meridian's own faults are there."],
+    ["4.2.3", "Chat blinked while a port's window was open", "Each reading drew the window again, also when nothing had changed."],
+    ["4.2.3", "\"Draw a diagram of how…\" was only answered", "It was taken for a question. Now it is drawn."],
+    ["4.2.3", "Buttons too low for a finger", "Core's tabs were 16 px high at 70%. The Eye found it."],
+    ["4.2.3", "Health showed one fault as several cards", "One engine or one missing model is one card, and the number above counts them all."],
+    ["4.2.3", "Old values in EZ Mode", "The header follows the live reading, and storage is read without the helper too."],
+    ["4.2.3", "The school did not say what it skipped", "It names the languages this phone has no tools for."],
+    ["4.2.3", "Media's cube was small and dark", "The light turned with it. Now it stands still and the cube fills the picture."],
+    ["4.2.3", "The work pill covered Core's tabs", "It stands where no button is under it."],
     ["4.2.2", "No model started", "The file's facts reached Core without their beginning, so every model was refused."],
     ["4.2.2", "Setup did nothing on mobile data", "Its question was missing from Core's list of allowed questions."],
     ["4.2.2", "The microphone stayed on", "One tap kept listening. Now a tap is one sentence."],
     ["4.2.2", "\"Memory critical\" with 61% free", "Core showed its own memory as if it were the phone's."],
-    ["4.2.2", "What's new and Aurora opened on top of each other", "Aurora now waits until it is closed."],
-    ["4.2.2", "Aurora covered the page", "She shrinks to her buttons and the field while you work."],
-    ["4.2.2", "Answers of buttons were easy to miss", "They now stand in Core's footer."],
-    ["", "Health shows one fault as several cards", "And the number above them does not match."],
-    ["", "Some values in EZ Mode are old", "Battery, storage and memory do not follow the live readings."],
-    ["", "The school does not say what it skipped", "41 tasks were not tried because their tools are missing."],
-    ["", "Media's first picture is small and dark", ""],
-    ["", "Gaming shows the GPU at 0%", "Without a reading it should show a gap."],
-    ["", "Other apps' notifications show in pictures", "A picture for an agent should leave them out."]
+    ["4.2.2", "Aurora covered the page", "She waits for What's new, and shrinks while you work."],
+    ["", "Gaming shows the GPU at 0%", "Not checked yet whether that is a real reading."],
+    ["", "Other apps' notifications show in pictures", "A picture for an agent should leave them out."],
+    ["", "Setup and the theme page are long", "They need about three screens at 85%."],
+    ["", "MiniCPM writes slower than on 6 December", "Then the phone had 8.9 GB free for it, now 4.6 to 7."]
   ];
   var WORDS = { phone_look: "Looked at the screen", phone_touch: "Touched the screen", phone_record: "Filmed the screen", phone_status: "Read the phone's state", phone_action: "Did a phone action", app_open: "Opened an app", app_stop: "Stopped an app", app_log: "Read an app's log",
-    app_list: "Listed the apps", app_install: "Installed an app", app_remove: "Removed an app", run_command: "Ran a command", run_code: "Ran a program", self_test: "Ran Self-Test", system_health: "Read Health", switches: "Used the switches", back_to_chat: "Brought you back to the chat",
+    app_list: "Listed the apps", app_install: "Installed an app", app_remove: "Removed an app", run_command: "Ran a command", run_code: "Ran a program", self_test: "Ran Self-Test", system_health: "Read Health", switches: "Used the switches", back_to_chat: "Brought you back to the chat", tell_owner: "Wrote to you",
     open_link: "Opened a link", fix_code: "Used the Fixer", write_file: "Wrote a file", look_up: "Searched the library", project_job: "Worked in the project", wait_for: "Waited" };
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function box(title, inner, aside) { return '<div class="u-box"><h3>' + esc(title) + (aside ? "<span>" + esc(aside) + "</span>" : "") + "</h3>" + inner + "</div>"; }
@@ -42,7 +48,16 @@
   function long(ms) { ms = Number(ms) || 0; return ms < 1000 ? Math.round(ms) + " ms" : ms < 60000 ? (ms / 1000).toFixed(1) + " s" : Math.floor(ms / 60000) + " min " + Math.round(ms % 60000 / 1000) + " s"; }
   function when(at) { var d = new Date(Number(at)), p = function (n) { return (n < 10 ? "0" : "") + n; }; return Number(at) > 0 ? p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()) : ""; }
 
-  function link(s) {
+  /* the newest words of an agent (tell_owner), with the same answers as in its small window */
+  function letter(m, draft) {
+    if (!m) return "";
+    var who = String(m.client || "An agent"), h = '<p class="u-duo">' + esc(m.text) + "</p>";
+    if (m.over) h += note(m.answer ? "You answered: " + m.answer : "Closed without an answer.");
+    else if (m.question) h += '<input class="u-say" data-tell-text="1" type="text" maxlength="2000" autocomplete="off" aria-label="Your answer" placeholder="Your answer" value="' + esc(draft || "") + '">'
+      + acts((m.offers || []).map(function (o) { return btn('data-tell="' + esc(m.id) + '" data-tell-say="' + esc(o) + '"', o); }).join("") + btn('data-tell="' + esc(m.id) + '"', "Send", true));
+    return box(who + (m.question && !m.over ? " asks you" : " wrote"), h, when(m.at));
+  }
+  function link(s, draft) {
     if (!s) return box("Claude", kv([["Connection", "Asking Core…"]]));
     var mine = s.on ? (s.agents || []).filter(function (a) { return isClaude(a.name); }) : [], h;
     if (mine.length) h = mine.map(function (a) {
@@ -50,10 +65,10 @@
         + acts(btn('data-go="claudedid"', "What it did", true) + btn('data-online-revoke="' + esc(a.grant) + '"', "Send out"));
     }).join("");
     else h = kv([["Connection", s.on ? "Online access is on, Claude is not in" : "Claude is not connected"]])
-      + note(s.on ? "Add the address from Online as a custom connector in Claude, then allow the number it shows." : "Switch on Online access and give Claude the address. It is new each time.")
-      + acts(btn('data-go="online"', "Open Online", true));
+      + note(s.on ? "Add the address from Online access as a custom connector in Claude, then allow the number it shows." : "Switch on Online access and give Claude the address. It is new each time.")
+      + acts(btn('data-go="online"', "Open Online access", true));
     if (s.question || (s.waiting || []).length) h += note("Something waits for your answer.") + acts(btn('data-go="online"', "See the question", true));
-    return box("Claude", h, mine.length ? "connected" : "")
+    return letter(s.letter, draft) + box("Claude", h, mine.length ? "connected" : "")
       + box("Built by two", '<p class="u-duo"><b>Alen Požun</b> decides what Meridian is and how it feels.<br><b>Claude</b> writes, measures and repairs it with him.</p>' + note("Claude is made by Anthropic. Meridian is not an Anthropic product."));
   }
 
@@ -75,5 +90,5 @@
     return box("Found on the phone", '<div class="tw-acts">' + btn('data-claude-open="0" aria-pressed="' + !open + '"', "Repaired " + done.length, !open) + btn('data-claude-open="1" aria-pressed="' + !!open + '"', "Still open " + left.length, !!open) + "</div>"
       + '<ul class="u-steps">' + l.map(function (f) { return row(f[0] ? true : null, f[1], f[0], f[2]); }).join("") + "</ul>");
   }
-  W.CoreClaude = { link: link, did: did, found: found, isClaude: isClaude, FOUND: FOUND };
+  W.CoreClaude = { word: function (t) { return WORDS[t] || String(t).replace(/_/g, " "); }, link: link, letter: letter, did: did, found: found, isClaude: isClaude, FOUND: FOUND };
 })(typeof window === "undefined" ? globalThis : window);

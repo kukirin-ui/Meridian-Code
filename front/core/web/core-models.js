@@ -39,12 +39,16 @@
 
   function rows(p) {
     var pr = preset(p), prog = S.models && S.models.progress ? S.models.progress[String(p.port)] : null, live = S.busy[p.port];
-    var r = [["Model (on the phone)", pr ? (pr.model || "none") + (pr.ctx ? " · ctx " + pr.ctx : "") : S.reading ? "reading…" : S.models && S.models.why ? "not read: " + String(S.models.why).slice(0, 140) : "not read"]];   /* the reason, when Core has one: it is Termux that lists the files, not adb */
+    var r = [["Model on the phone", pr ? (pr.model || "none") + (pr.ctx ? " · ctx " + pr.ctx : "") : S.reading ? "reading…" : S.models && S.models.why ? "not read: " + String(S.models.why).slice(0, 140) : "not read"]];   /* the reason, when Core has one: it is Termux that lists the files, not adb */
     if (pr && pr.undo) r.push(["Changes kept", pr.undo + " (Undo goes back one at a time)"]);
     if (live) r.push(["Downloading", live]);
     else if (prog) r.push(["Downloading", prog]);
     return r;
   }
+  /* the file the port's preset on the phone names, "" when none, null when it was not read yet */
+  function now(p) { var pr = preset(p); return pr ? String(pr.model || "").replace(/^-$/, "") : null; }
+  /* read, and that file is not on the phone */
+  function gone(p) { var n = now(p); return n != null && !!(S.models && S.models.ok) && !(S.models.files || []).some(function (f) { return f.name === n; }); }
   function acts(p) {
     var pr = preset(p);
     return btn('data-mdl-pick="' + p.port + '"', S.pick === p.port ? "Close the models" : "Change model")
@@ -80,11 +84,18 @@
     if (!m) return "";
     if (!m.ok) return '<div class="u-box"><h3>Models on the phone</h3><div class="u-note">Not read: ' + esc(m.why) + "</div></div>";
     var total = 0; (m.files || []).forEach(function (f) { total += f.size; });
-    var h = '<div class="u-box"><h3>Models on the phone<span>' + gb(total) + " in ~/models</span></h3>";
-    h += (m.files || []).map(function (f) {
-      return '<div class="tw-opt"><div class="tw-l"><b>' + esc(f.name) + "</b><span>" + gb(f.size) + (f.users.length ? " · used by " + f.users.join(", ") : " · not used by a port") + "</span></div>"
-        + (f.users.length ? "" : btn('data-mdl-trash="' + esc(f.name) + '"', "Remove")) + "</div>";
-    }).join("") || '<div class="u-note">No model files yet.</div>';
+    /* an adapter (Base.name.lora.gguf) stands in its model's own drawer: fourteen lines of one model hid the models */
+    var files = m.files || [], ada = files.filter(function (f) { return /\.lora\.gguf$/i.test(f.name); }), big = files.filter(function (f) { return ada.indexOf(f) < 0; }), told = [];
+    function base(f) { return f.name.replace(/(\.[a-z0-9-]+)?\.lora\.gguf$/i, "").toLowerCase(); }
+    function use(f) { return f.users.length ? "on " + f.users.join(", ") : "not used"; }
+    function line(f, name) { return '<div class="tw-opt"><div class="tw-l"><b>' + esc(name) + "</b><span>" + gb(f.size) + " · " + use(f) + "</span></div>" + (f.users.length ? "" : btn('data-mdl-trash="' + esc(f.name) + '"', "Remove")) + "</div>"; }
+    var h = big.map(function (f) {
+      var mine = ada.filter(function (a) { return f.name.toLowerCase().indexOf(base(a)) === 0; }); told = told.concat(mine);
+      if (!mine.length) return line(f, f.name.replace(/\.gguf$/i, ""));
+      var sum = mine.reduce(function (n, a) { return n + a.size; }, 0);
+      return line(f, f.name.replace(/\.gguf$/i, "")) + W.CoreFold.row({ id: "m:" + f.name, dot: mine.every(function (a) { return a.users.length; }) ? "ok" : "", title: mine.length + (mine.length === 1 ? " adapter" : " adapters"), aside: gb(sum),
+        body: mine.map(function (a) { return line(a, a.name.slice(base(a).length + 1).replace(/\.lora\.gguf$/i, "")); }).join("") });
+    }).join("") + ada.filter(function (a) { return told.indexOf(a) < 0; }).map(function (a) { return line(a, a.name.replace(/\.gguf$/i, "")); }).join("") || '<div class="u-note">No model files yet.</div>';
     (m.parts || []).forEach(function (f) { h += '<div class="tw-opt"><div class="tw-l"><b>' + esc(f.name) + "</b><span>stopped download, " + gb(f.size) + " so far: it continues next time</span></div>" + btn('data-mdl-cancel="' + esc(f.name) + '"', "Drop it") + "</div>"; });
     if ((m.trash || []).length) {
       var tt = 0; m.trash.forEach(function (f) { tt += f.size; });
@@ -92,7 +103,7 @@
       m.trash.forEach(function (f) { h += '<div class="tw-opt"><div class="tw-l"><b>' + esc(f.name) + "</b><span>" + gb(f.size) + "</span></div>" + btn('data-mdl-restore="' + esc(f.name) + '"', "Restore") + "</div>"; });
       h += '<div class="tw-acts">' + btn('data-mdl-empty="1"', S.arm === "empty" ? "Tap again: delete " + gb(tt) + " for good" : "Empty the trash") + "</div>";
     }
-    return h + "</div>";
+    return W.CoreFold.row({ id: "m:files", dot: "ok", title: "Models on the phone", aside: big.length + (big.length === 1 ? " model" : " models") + " · " + gb(total), body: h });
   }
 
   function poll(ctx) {
@@ -150,5 +161,5 @@
     return false;
   }
 
-  W.CoreModels = { load: load, rows: rows, acts: acts, panel: panel, storage: storage, click: click, _s: S };
+  W.CoreModels = { now: now, gone: gone, load: load, rows: rows, acts: acts, panel: panel, storage: storage, click: click, _s: S };
 })(typeof window === "undefined" ? globalThis : window);

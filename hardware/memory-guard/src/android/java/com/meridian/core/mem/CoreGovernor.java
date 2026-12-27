@@ -35,6 +35,7 @@ public final class CoreGovernor {
             ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo(); am.getMemoryInfo(mi);
             p.ramTotalMb = mi.totalMem >> 20;
             p.ramUsedByOthersMb = Math.max(0, ((mi.totalMem - mi.availMem) >> 20) - G.holdingRamMb());
+            p.swapFreeMb = MemoryGovernor.swapFree();
         } catch (Throwable e) { android.util.Log.w("core.governor", "memory was not read", e); }
         try {
             Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));

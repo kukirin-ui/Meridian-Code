@@ -94,6 +94,8 @@ public final class MemoryGovernor {
         if (l != null) { final State s = effective; final String r = reason; MAIN.post(() -> { try { l.onMemoryState(s, s, "sync:" + r); } catch (Throwable t) { Log.w(TAG, "listener sync failed", t); } }); }
     }
 
+    /** the virtual RAM that is free, MiB; -1 when it was not read */
+    static long swapFree() { return swapTotalMb > 0 ? swapFreeMb : -1; }
     public static void onTrimMemory(int level) {
         State signal = MemRules.trimSignal(level);
         synchronized (MemoryGovernor.class) {

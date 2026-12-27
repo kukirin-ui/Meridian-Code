@@ -275,7 +275,7 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
         + '<div class="tw-nums">' + (PWi ? PWi.numButtons(m, i) : "") + '<button type="button" class="tw-x" data-pgrm="' + i + '" aria-label="Remove ' + esc(m.name) + ' from the list">×</button></div></div>';
     }).join("") + (!ms.length ? '<p class="tw-note">No model in the list yet. Find models looks for .gguf files on this phone.</p>' : '') + '</div>';
     var sc = X.mesh.scan || {};
-    h += '<div class="tw-foot"><div class="tw-acts"><button type="button" class="tw-b" id="xmscan"' + (sc.busy ? " disabled" : "") + '>' + (sc.busy ? "Looking…" : "Find models") + '</button>'
+    h += '<div class="tw-foot"><div class="tw-acts"><button type="button" class="tw-b" id="xfreeram">Release RAM</button><button type="button" class="tw-b" id="xmscan"' + (sc.busy ? " disabled" : "") + '>' + (sc.busy ? "Looking…" : "Find models") + '</button>'
       + (found.length ? '<button type="button" class="tw-b pri" data-pgfp="found">' + found.length + ' found</button>' : '')
       + '<button type="button" class="tw-b" id="pgfit">Fit check</button>'
       + (f ? '<button type="button" class="tw-b" data-xmbench="' + X.mesh.models.indexOf(f) + '"' + (benchBusy ? " disabled" : "") + '>' + (benchBusy === f.id ? "Testing…" : "Speed test") + '</button>' : '')

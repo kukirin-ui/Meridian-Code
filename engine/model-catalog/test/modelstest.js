@@ -33,5 +33,15 @@ r = run("empty");
 ok(r.out === "EMPTIED 1" && !run("list").lines.some((x) => /^TRASH /.test(x)), "only empty deletes, and only what is in the trash");
 ok(run("cancel", "big.gguf").out === "CANCELLED big.gguf" && !fs.existsSync(path.join(M, "big.gguf.part")), "a stopped download can be dropped");
 ok(run("trash", "../x.gguf").out === "NOFILE ../x.gguf" && run("trash", "notes.txt").out === "NOFILE notes.txt" && run("restore", "a/b.gguf").out === "NOFILE a/b.gguf", "only a plain model file name, never a path");
+/* the owner's phone, 27 December: ~/models is a link, the presets name the real folder, and an adapter belongs to its port too */
+{
+  const h2 = fs.mkdtempSync(path.join(require("os").tmpdir(), "models-")), real = path.join(h2, "Meridian-Code", "models"); fs.mkdirSync(real, { recursive: true }); fs.symlinkSync(real, path.join(h2, "models"));
+  ["big.gguf", "four.gguf", "four.chat.lora.gguf", "four.net.lora.gguf", "free.gguf"].forEach((f) => fs.writeFileSync(path.join(real, f), "x"));
+  [["8080", real + "/big.gguf", ""], ["8081", path.join(h2, "models", "four.gguf"), real + "/four.chat.lora.gguf," + path.join(h2, "models") + "/four.net.lora.gguf"]].forEach((p) => { const d = path.join(h2, ".meridian/ports", p[0]); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, "preset.env"), "MODEL='" + p[1] + "'\nLORA='" + p[2] + "'\n"); });
+  const go = (...a) => cp.spawnSync("sh", [path.join(ROOT, "engine/model-catalog/script/models.sh"), ...a], { encoding: "utf8", env: Object.assign({}, process.env, { HOME: h2 }) }).stdout.trim();
+  const l = go("list").split("\n"), of = (f) => ((l.find((x) => x.indexOf("FILE " + f + " ") === 0) || "").split(" ")[3]);
+  ok(of("big.gguf") === "8080" && of("four.gguf") === "8081" && of("four.chat.lora.gguf") === "8081" && of("four.net.lora.gguf") === "8081" && of("free.gguf") === "-", "a model named by the folder's other name is used by its port, and so are its adapters", l);
+  ok(/^INUSE big\.gguf 8080$/.test(go("trash", "big.gguf")) && /^INUSE four\.chat\.lora\.gguf 8081$/.test(go("trash", "four.chat.lora.gguf")), "and neither can be removed while the port uses it");
+}
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

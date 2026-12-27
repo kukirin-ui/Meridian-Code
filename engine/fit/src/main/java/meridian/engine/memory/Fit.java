@@ -34,7 +34,14 @@ public final class Fit {
         /** MiB kept free beyond the need */ public long marginMb = 1024;
         /** the owner's cap on what a model may take, MiB; 0 none */ public long capMb;
         /** a TIGHT fit may start */ public boolean allowTight;
+        /** the margin with this much virtual RAM free (MiB, -1 not read) */ public Policy virtual(long swapFreeMb) { marginMb = margin(marginMb, swapFreeMb); return this; }
     }
+
+    /* The model itself always has to fit into real RAM. The margin is room for the other apps, and Android moves those into the
+       virtual RAM when there is some: measured on the S26 on 27 December 2026, Qwen3.5-4B Q8 with its 14 adapters needs 5,484
+       MB, was started with 5,530 free and answered at 11 tokens a second, while 600 MB of other apps went to virtual RAM. */
+    static final long VIRTUAL_MB = 4096, MARGIN_VIRTUAL_MB = 256;
+    public static long margin(long marginMb, long swapFreeMb) { return swapFreeMb >= VIRTUAL_MB ? Math.min(marginMb, MARGIN_VIRTUAL_MB) : marginMb; }
 
     /** What the question is about. */
     public static final class Request {

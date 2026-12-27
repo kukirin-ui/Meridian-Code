@@ -152,7 +152,7 @@ public final class SelfTestRun {
             }
             listener(c, startedAt);
             try { run(c, actual, actualScope); }
-            catch (Throwable e) { android.util.Log.w("selftest", "the run threw", e); tell(c, false, "BLOCKED", "Self-Test broke off: " + e.getClass().getSimpleName() + ". What it recorded is in Core, System, Self-Test.", ""); }
+            catch (Throwable e) { android.util.Log.w("selftest", "the run threw", e); tell(c, false, "BLOCKED", "Self-Test broke off: " + e.getClass().getSimpleName() + ". What it recorded is in Core, Health, Self-Test.", ""); }
             finally { com.meridian.core.mem.CoreGovernor.release(c, lease); currentSize = null; currentScope = ""; currentStep = ""; startedAt = 0L; worker = null; STOP.set(false); RUNNING.set(false); cancelNotify(c); }
         }, "meridian-selftest");
         worker = t;

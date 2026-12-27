@@ -58,7 +58,7 @@ MeridianPage.provide("search.model", function () { return window.MeridianSearchM
       ST.msg = /^OFF /m.test(o) ? "Off. Search by meaning stopped; Core leaves it off until you turn it on here."
         : /^READY /m.test(o) ? "Running with your settings: " + c.threads + " threads on cores " + c.cores + ", context " + c.ctx + (c.ngl ? ", " + c.ngl + " GPU layers" : ", CPU") + "."
         : /^UNRESOLVED/m.test(o) ? "Started, still loading. Check again in a minute."
-        : "It did not start: " + ((o.match(/^(FAILED|KILLED) (.*)$/m) || [])[2] || o.split("\n").filter(Boolean).pop() || "no answer from Termux");
+        : "It did not start: " + ((o.match(/^(FAILED|KILLED) (.*)$/m) || [])[2] || o.replace(/\n?exit \d+\s*$/, "").split("\n").filter(Boolean).pop() || "no answer from Termux");
       if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say("Search model: " + ST.msg.split(".")[0], /^(Running|Off)/.test(ST.msg) ? "info" : "warn");
       repaint();
     }).catch(function (err) {

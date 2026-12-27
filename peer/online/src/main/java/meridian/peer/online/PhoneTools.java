@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
  * <li>Any other app: one Allow for that app, for APP_MS. Banks, wallets, passwords, messages, mail, calls, health, Android's
  *     settings and its install and permission screens: never. They are known by the package's name, so the owner still reads
  *     the name before he allows an app.</li>
+ * <li>Words to the owner (tell_owner): never asked, shown with the agent's name, one at a time, ten seconds apart.</li>
  * <li>Installing, removing, a switch, a link, a command: asked every time, with everything the agent sent.</li>
  * </ul>
  */
@@ -32,9 +33,12 @@ public final class PhoneTools {
     static { String[] n = { "core", "chat", "gaming", "parallel", "nullcloud" }; for (int i = 0; i < n.length; i++) SHORT.put(n[i], FAMILY.get(i)); }
     static final Pattern PKG = Pattern.compile("[a-zA-Z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+){1,8}"), APK = Pattern.compile("/(?:storage/emulated/0|sdcard)(?:/[A-Za-z0-9_.()@+ -]{1,128}){1,8}\\.apk"),
         NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,60}"), TEXT = Pattern.compile("[A-Za-z0-9 _+\\-*/=().,:;<>!?#%@&\\[\\]{}^~|]{1,200}"), URL = Pattern.compile("https://[A-Za-z0-9.-]{3,200}(?::\\d{2,5})?(?:/[A-Za-z0-9_.~:/?#@!&*+,;=%-]{0,1500})?");
+    private static final Pattern ALLOW = Pattern.compile("(?i)allow|dopusti|dozvoli");
     private static final Map<String, String> CHATS = new LinkedHashMap<>();
     static { CHATS.put("claude", "com.anthropic.claude"); CHATS.put("chatgpt", "com.openai.chatgpt"); CHATS.put("gemini", "com.google.android.apps.bard"); CHATS.put("grok", "ai.x.grok"); }
     /** the package of the chat app an agent brings the owner back to, or "" */
+    /** the app an agent of this name talks in, "" when it is not known */
+    public static String chatOf(String client) { String c = client == null ? "" : client.toLowerCase(java.util.Locale.ROOT); for (Map.Entry<String, String> e : CHATS.entrySet()) if (c.contains(e.getKey())) return e.getValue(); return ""; }
     public static String chat(Map<String, Object> a) { return CHATS.getOrDefault(str(a, "chat"), ""); }
     /** apps that are never looked at or touched, whatever is allowed: by a part of the package's name */
     private static final Pattern NEVER = Pattern.compile("(bank|banka|banking|zaba|\\bpbz|erste|raiffeisen|\\botp|\\bhpb|aircash|keks|revolut|paypal|transferwise|\\bwise|\\bn26|monzo|payment|\\bpay\\b|samsungpay|\\.spay|wallet|crypto|binance|coinbase|kraken|metamask|ledger"
@@ -47,6 +51,8 @@ public final class PhoneTools {
     /** a question for the owner before a call, and what his yes opens ("" for this one call only) */
     public static final class Ask {
         public final String title, text, scope; public final long forMs;
+        /** the owner may also give this one for as long as the access is open, with a button of its own */
+        public boolean longer() { return scope.equals(HANDS); }
         Ask(String title, String text, String scope, long forMs) { this.title = title; this.text = text; this.scope = scope; this.forMs = forMs; }
     }
 
@@ -67,6 +73,8 @@ public final class PhoneTools {
         tool("app_open", "Open an app and say how long Android took to start it.", false, false, need(p("app", "string", APP)), p("fresh", "boolean", "stop it first, so that it starts from nothing (a cold start)"));
         tool("back_to_chat", "Open the chat app in which the owner talks to you, so that he sees what you wrote. Use it when you are done with his phone, or need an answer from him, after you have written it. It only opens the app: nothing there is looked at or touched.", false, false,
             need(p("chat", "string", "the app you are in", "claude", "chatgpt", "gemini", "grok")));
+        tool("tell_owner", "Write to the owner in a small window over whatever he is using on this phone. news: something is done or found, and you go on at once. question: you need him to decide, and you get his answer, tapped or written (it can take a while; while it is open nothing can be touched). His answer is words, not an Allow: what has to be allowed is still asked by Meridian. Write short, in his language, and only when it is worth interrupting him.", false, false,
+            need(p("kind", "string", "", "news", "question")), need(p("text", "string", "up to 400 characters")), p("a", "string", "question: a short answer he can tap, up to 24 characters"), p("b", "string", "a second one"));
         tool("app_stop", "Stop an app as Android's Force stop does: what it was doing ends.", false, false, need(p("app", "string", APP)));
         tool("app_log", "The newest lines of the log of one of Meridian's apps (crashes, calls to Core with their time as MeridianCall).", false, false, need(p("app", "string", "core, chat, gaming, parallel or nullcloud")), p("find", "string", "only lines with this text"));
         tool("app_list", "The installed apps with their versions: Meridian's own, or all that were added to the phone.", false, false, p("which", "string", "", "meridian", "all"));
@@ -123,6 +131,14 @@ public final class PhoneTools {
                 if (d.equals("key") && str(a, "key").isEmpty()) return "Not done: which key?";
                 break;
             }
+            case "tell_owner": {
+                String said = str(a, "text").trim(); if (said.isEmpty() || said.length() > 400) return "Not done: 1 to 400 characters.";
+                for (String k : new String[] { "a", "b" }) if (a.get(k) != null) {
+                    String offer = str(a, k).trim(); if (offer.isEmpty() || offer.length() > 24) return "Not done: an answer to tap is 1 to 24 characters.";
+                    if (ALLOW.matcher(offer).find()) return "Not done: no answer may look like Meridian's own Allow.";
+                }
+                break;
+            }
             case "phone_look": if (has(a, "w") != has(a, "h") || has(a, "w") && (num(a, "w", 0) < 40 || num(a, "h", 0) < 40)) return "Not done: a part needs its width and height, 40 or more."; break;
             case "phone_record":
                 if ((str(a, "do").equals("film") || str(a, "do").equals("picture")) && !NAME.matcher(str(a, "name")).matches()) return "Not done: give it a name of letters, digits, - and _.";
@@ -146,16 +162,17 @@ public final class PhoneTools {
         switch (tool) {
             case "app_install": case "app_remove": case "open_link": case "run_command": return new Ask(tool.replace('_', ' '), Asked.words(a), "", 0);
             case "switches": return a.get("on") == null ? null : new Ask("turn a switch", Asked.words(a), "", 0);
-            case "trip_log": return null;
+            case "trip_log": case "tell_owner": return null;   /* it only shows words, and Meridian says whose they are */
             case "app_list": return "all".equals(a.get("which")) ? new Ask("see which apps you have", "The names and versions of all apps that were added to this phone.", "", 0) : null;
             default:
         }
         if (family(app)) return open(visit, HANDS) ? null : new Ask("use Meridian's apps for 60 minutes",
-            "For the next 60 minutes it may open, look at, touch, film and stop Meridian's five apps and read their logs, start Self-Test, test and build Meridian's own source, and bring you back to its chat, without asking again. "
-            + "Whatever your finger can do in those apps, it can do too.\nIt cannot answer Meridian's own questions: those take your finger. Installing, removing, commands and other apps still ask every time.\nTake it back any time: Core, System, Online, Send out.", HANDS, HANDS_MS);
+            "For the next 60 minutes (or, with the longer button, until Online ends) it may open, look at, touch, film and stop Meridian's five apps and read their logs, start Self-Test, test and build Meridian's own source, and bring you back to its chat, without asking again. "
+            + "Whatever your finger can do in those apps, it can do too.\nIt cannot answer Meridian's own questions: those take your finger. Installing, removing, commands and other apps still ask every time.\nTake it back any time: Core, Assistants, Online access, Send out.", HANDS, HANDS_MS);
         return open(visit, app) ? null : new Ask("use " + app + " for 10 minutes", "For the next 10 minutes it may open, look at and touch this one app:\n" + app + "\nIt sees and can do there whatever you can, also with the accounts you are signed in to.", app, APP_MS);
     }
     /** the owner said yes to a question that opens something for a while */
+    public void granted(String visit, Ask q, long forMs) { if (q.longer()) until.put(visit + " " + q.scope, now.getAsLong() + Math.max(q.forMs, forMs)); else granted(visit, q); }
     public void granted(String visit, Ask q) { if (!q.scope.isEmpty()) until.put(visit + " " + q.scope, now.getAsLong() + q.forMs); }
     public boolean open(String visit, String scope) { Long u = until.get(visit + " " + scope); return u != null && now.getAsLong() < u; }
     /** minutes one agent may still use Meridian's apps, 0 when it may not */

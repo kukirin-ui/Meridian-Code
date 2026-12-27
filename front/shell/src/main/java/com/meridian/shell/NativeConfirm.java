@@ -357,7 +357,7 @@ public final class NativeConfirm {
         c("net.hard.enable", "core.care"); c("net.hard.disable", "core.care");
         /* the gate for an agent outside the phone (peer/online): opening it and letting something through is confirmed; closing and refusing never wait */
         c("online.on", "core.online", need(num("hours", 1, 12))); c("online.allow", "core.online", need(str("id", 1, 80, IDS)));
-        m("online.status"); m("online.trip"); m("online.off"); m("online.refuse", need(str("id", 1, 80, IDS))); m("online.revoke", need(str("grant", 1, 80, IDS)));
+        m("online.status"); m("online.trip"); m("online.answer", need(str("id", 1, 80, IDS)), need(str("text", 1, 2000, null))); m("online.off"); m("online.refuse", need(str("id", 1, 80, IDS))); m("online.revoke", need(str("grant", 1, 80, IDS)));
         /* Termux install: these only open Android's own screens, which ask the owner themselves (like setup.permit): the waiting
            install screen again, and Android's uninstall screen for a Termux add-on from another source */
         m("termux.install.reopen");

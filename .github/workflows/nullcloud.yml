@@ -7,6 +7,7 @@ on:
       - 'bus/link/**'
       - 'bus/organism/**'
       - 'bus/ports/**'
+      - 'care/eye/**'
       - 'care/health/**'
       - 'care/pulse/**'
       - 'care/survival/**'

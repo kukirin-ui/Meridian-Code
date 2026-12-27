@@ -28,9 +28,9 @@ still reads, and Aurora answers from the cards and this manual. Online models ar
 
 ## Termux and Core's helper
 Models, search by meaning, Parallel's sandbox and builds run in Termux (from GitHub or F-Droid, not Google Play) with Termux:API.
-Core needs Android's permission "Run commands in Termux" (Core › System › Termux › Connect Termux, once). Core's helper is a
+Core needs Android's permission "Run commands in Termux" (Core › Setup › Termux › Connect Termux, once). Core's helper is a
 process that runs with ADB shell rights (or root): it lets Core read Android's own facts (memory per process, the app in front,
-battery and heat) and do what an ordinary app cannot. Core › System › Security pairs it.
+battery and heat) and do what an ordinary app cannot. Core › Setup › Security pairs it.
 
 ## Memory: how Meridian is protected
 Core's memory guard samples the phone every 30 seconds (every 5 when memory is tight). Its states: normal, low (phone below

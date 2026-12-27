@@ -108,7 +108,7 @@ public class HealthSameAsOldTest {
             Map<String, Object> c = map(o);
             assertEquals(c.get("auto"), SelfCheck.autoAllowed(s(c.get("mode")), (Boolean) c.get("sus"), (Boolean) c.get("safe"), (int) n(c.get("tries"))));
         }
-        for (Object o : list(g.get("summary"))) { Map<String, Object> c = map(o); assertEquals(c.get("out"), SelfCheck.summary((int) n(c.get("need")), (int) n(c.get("worth")))); }
+        for (Object o : list(g.get("summary"))) { Map<String, Object> c = map(o); { String now = SelfCheck.summary((int) n(c.get("need")), (int) n(c.get("worth"))); assertTrue("the old words first; since 4.2.3 what is worth a look is counted too: " + now, now.startsWith(String.valueOf(c.get("out")))); } }
         for (Object o : list(g.get("shown"))) { Map<String, Object> c = map(o); assertEquals(c.get("out"), SelfCheck.stillShown(n(c.get("e")), n(c.get("r")))); }
         for (Map.Entry<String, Object> e : map(g.get("fix")).entrySet()) assertEquals(e.getKey(), e.getValue(), SelfCheck.FIX_TEXT.get(e.getKey()));
     }

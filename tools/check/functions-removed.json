@@ -56,5 +56,16 @@
  "page parallel MfxGL.schedule": "the calm field of meridian-fx.js draws the background, as in Chat; the old picture is only in Core's 3D menu",
  "page parallel MfxGL.show": "the calm field of meridian-fx.js draws the background, as in Chat; the old picture is only in Core's 3D menu",
  "button parallel id=owncode": "the Fixer's Program tab (fixer/autofeed, meridian-fixer-program.js): the same fields, first on the page, every language of the Sandbox",
- "button parallel id=ownexp": "the Fixer's Program tab (fixer/autofeed, meridian-fixer-program.js): the same fields, first on the page, every language of the Sandbox"
+ "button parallel id=ownexp": "the Fixer's Program tab (fixer/autofeed, meridian-fixer-program.js): the same fields, first on the page, every language of the Sandbox",
+ "page chat MeridianSystemMap.engines": "MeridianSystemMap.rows: the same eleven engines as lines with one word each",
+ "page chat MeridianSystemMap.picture": "MeridianSystemMap.now and rows: a list a person reads instead of a drawing nobody could (the owner, 27 December)",
+ "page core MeridianSystemMap.engines": "MeridianSystemMap.rows: the same eleven engines as lines with one word each",
+ "page core MeridianSystemMap.picture": "MeridianSystemMap.now and rows: a list a person reads instead of a drawing nobody could (the owner, 27 December)",
+ "page gaming MeridianSystemMap.engines": "MeridianSystemMap.rows: the same eleven engines as lines with one word each",
+ "page gaming MeridianSystemMap.picture": "MeridianSystemMap.now and rows: a list a person reads instead of a drawing nobody could (the owner, 27 December)",
+ "page nullcloud MeridianSystemMap.engines": "MeridianSystemMap.rows: the same eleven engines as lines with one word each",
+ "page nullcloud MeridianSystemMap.picture": "MeridianSystemMap.now and rows: a list a person reads instead of a drawing nobody could (the owner, 27 December)",
+ "page parallel MeridianSystemMap.engines": "MeridianSystemMap.rows: the same eleven engines as lines with one word each",
+ "page parallel MeridianSystemMap.picture": "MeridianSystemMap.now and rows: a list a person reads instead of a drawing nobody could (the owner, 27 December)",
+ "capability Media: The system map": "capability \"What Meridian does\": the same facts as a readable list"
 }

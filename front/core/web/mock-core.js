@@ -2,7 +2,7 @@
 (function (W) {
   "use strict";
   if (!/[?&]mock=1(?:&|$)/.test(location.search)) return;
-  var mode = "read";
+  var mode = "write";
   var seq = 0;
   function item(id, level, title, why, fix, auto, where) {
     return { id: id, level: level, title: title, why: why, fix: fix, auto: auto, where: where, triesToday: 0, autoNow: false };
@@ -26,6 +26,7 @@
     var g = mockDoor, why = "";
     if (op === "trip") return { ok: true, live: false, trip: qv("trip") === "none" ? null : { ms: 754000, steps: 8, failed: 1, memLow: 2310, hotFirst: 23, hotMost: 39.4, held: 0.62, helperGone: 0, list: ["back_to_chat", "phone_touch", "run_command", "phone_look", "app_open", "phone_look", "app_log", "phone_status"].map(function (t, i) { return { at: 1798370000000 - i * 9000, who: "Claude", tool: t, what: t === "phone_touch" ? "do=tap x=219 y=640" : "", ms: 180 + i * 260, ok: i !== 2, why: i === 2 ? "Termux did not finish" : "" }; }) } };
     if (op === "on") { g = mockDoor = { on: true, address: "", agents: [], waiting: [], question: null, ended: "", looks: 0 }; }
+    else if (op === "answer") { if (g.letter && g.letter.id === a.id && !g.letter.over) g.letter = Object.assign({}, g.letter, { over: true, answer: a.text }); else why = "That question is over."; }
     else if (op === "off") mockDoor = g = { on: false, address: "", agents: [], waiting: [], question: null, ended: "" };
     else if (op === "allow" || op === "refuse") {
       if (g.question && g.question.id === a.id) g.question = null;
@@ -33,7 +34,7 @@
       else why = "That question is over.";
     } else if (op === "revoke") g.agents = [];
     else if (g.on && !g.address && ++g.looks > 1) { g.address = "https://sample-address.trycloudflare.com/mcp"; g.waiting = [{ id: "w1", name: "Claude", host: "claude.ai", number: 427 }]; }
-    return { ok: !why, why: why, on: g.on, address: g.address, agents: g.agents, waiting: g.waiting, question: g.question, shut: false, tools: g.on && g.looks > 1 ? 14 : 0, toolsWhy: "", minutesLeft: 119, ended: g.ended, canAsk: true, net: true };
+    return { ok: !why, why: why, on: g.on, address: g.address, agents: g.agents, waiting: g.waiting, question: g.question, shut: false, tools: g.on && g.looks > 1 ? 14 : 0, toolsWhy: "", minutesLeft: 119, ended: g.ended, letter: g.letter || (qv("letter") === "1" ? g.letter = { id: "say-1", client: "Claude", text: "Oba modela rade. Koji da stavim prvi u snimku?", at: 1798370000000, question: true, offers: ["MiniCPM", "Qwen 4B"] } : null), canAsk: true, net: true };
   }
   var left = [];
   var last = {};
@@ -158,10 +159,10 @@
     } else if (method === "roster") r = {
       at: Date.now(), topo: "sample", core: { version: "4.0.0" },
       apps: {
-        chat: { status: "in step", synced: true, why: "", seen: Date.now(), version: "4.0.0", mods: [], miss: [] },
-        gaming: { status: "not seen", synced: false, why: "not installed in this mock", seen: 0, version: "", mods: [], miss: ["package"] },
-        parallel: { status: "not seen", synced: false, why: "", seen: 0, version: "", mods: [], miss: [] },
-        nullcloud: { status: "not seen", synced: false, why: "", seen: 0, version: "", mods: [], miss: [] }
+        chat: { status: "IDLE", synced: true, why: "synchronized", works: "", seen: Date.now(), version: "4.0.0", mods: [], miss: [] },
+        gaming: { status: "MISSING", synced: false, why: "not installed", works: "", seen: 0, version: "", mods: [], miss: [] },
+        parallel: { status: "IDLE", synced: true, why: "synchronized", works: "The Coder writes a page", seen: Date.now(), version: "4.0.0", mods: [], miss: [] },
+        nullcloud: { status: "REGISTERED", synced: false, why: "installed; it has not checked in with Core yet (open it once)", works: "", seen: 0, version: "4.0.0", mods: [], miss: [] }
       }
     };
     else if (method === "termux.install") { mockTx.n = 0; r = { ok: true }; }

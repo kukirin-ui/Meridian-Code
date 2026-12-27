@@ -1,0 +1,17 @@
+{
+ "station": 1,
+ "area": "care",
+ "id": "eye",
+ "name": "Eye",
+ "kind": "rule",
+ "state": "built",
+ "purpose": "An app looks at its own page as it is drawn, repairs what a rule of style can repair, measures again and keeps the repair only when the fault is gone. What it did is kept with the numbers before and after.",
+ "after": [],
+ "web_after": [
+  "kernel/clock"
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Eye: when a page has come to rest, the app looks for words that are cut, controls that are covered or too small, waiting that does not end, and numbers that are not the measured ones. It repairs what it may and shows in Core, Health, Eye what it was before and after."
+}

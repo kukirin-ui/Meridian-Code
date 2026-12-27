@@ -12,10 +12,11 @@
 #      time, it shows the fingerprint, asks you to confirm it, and writes the file (commit it afterwards)
 #   4. copies them under fixed names (meridian-core.apk, ...) and writes SHA256SUMS.txt and the release notes
 #   5. shows everything and asks "Publish?" before anything leaves the phone
-#   6. publishes on meridian-releases (the apps' updater, the website and "Get the whole family" read it), then the same
-#      release (tag, notes, the same verified files) on the code's own repository, Meridian-Code, so it shows beside the
-#      code; a problem there is reported and never undoes the published release (MF_MIRROR_REPO= empty: no copy)
-#   7. keeps only the 3 newest releases in each of the two repositories (the owner's rule); the one just published stays
+#   6. publishes on the code's own repository, Meridian-Code: one place for the code, the releases and the reports (the
+#      owner, 27 December). The tag stands on the commit the apps were built from. 4.2.3 goes to the old place,
+#      meridian-releases, once more: the apps before it look for a newer version only there, and find with it the one that
+#      looks here. After that nothing new goes there; its engines and models stay, older apps download them from it.
+#   7. keeps only the 3 newest releases (the owner's rule); the one just published stays
 # The key and its password are not read, not needed and never touched. Only the five APKs and the checksum file are uploaded.
 # Needs: gh (logged in), python3 with python-cryptography (the same as sign-all.sh).
 set -e
@@ -25,8 +26,8 @@ if [ "${MF_RELEASE_APPROVED:-}" != "yes" ]; then
   [ -t 0 ] || { echo "Interactive terminal required; refusing non-interactive publish." >&2; exit 1; }
 fi
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-REPO="${MF_RELEASE_REPO:-kukirin-ui/meridian-releases}"
-MIRROR_REPO="${MF_MIRROR_REPO-kukirin-ui/Meridian-Code}"
+REPO="${MF_RELEASE_REPO:-kukirin-ui/Meridian-Code}"
+BRIDGE="4.2.3"   # the last version the old place gets
 VNAME=""
 for app in core chat gaming parallel nullcloud; do
   v=$(sed -n 's/^versionName=//p' "$ROOT/front/$app/conf/version.properties" 2>/dev/null)
@@ -34,6 +35,8 @@ for app in core chat gaming parallel nullcloud; do
   [ -z "$VNAME" ] || [ "$v" = "$VNAME" ] || { echo "The apps are not on one version ($app is $v, the others $VNAME). A release ships all five together." >&2; exit 1; }
   VNAME=$v
 done
+if [ "$VNAME" = "$BRIDGE" ]; then MIRROR_REPO="${MF_MIRROR_REPO-kukirin-ui/meridian-releases}"; else MIRROR_REPO="${MF_MIRROR_REPO-}"; fi
+SRC_SHA=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)
 . "$ROOT/tools/release-meta.sh"   # the release name and notes heading, shared with update-website.sh
 TAG=$(mf_tag "$VNAME"); TITLE=$(mf_title "$VNAME"); FLAGS="--latest"
 SRC="${MF_DEST:-$HOME/storage/downloads}"
@@ -150,7 +153,7 @@ if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
   echo "$TAG already exists; preserving it and repairing missing/failed assets."
   gh release edit "$TAG" --repo "$REPO" --title "$TITLE" --notes-file "$NOTES" $FLAGS
 else
-  gh release create "$TAG" --repo "$REPO" --title "$TITLE" --notes-file "$NOTES" $FLAGS
+  gh release create "$TAG" --repo "$REPO" --title "$TITLE" --notes-file "$NOTES" ${SRC_SHA:+--target "$SRC_SHA"} $FLAGS
 fi
 
 # 3.0.00: an asset counts as published only when it is THIS file: GitHub's sha256 digest (or, where GitHub gives none,
@@ -208,16 +211,15 @@ ASSETS=$(gh api "repos/$REPO/releases/tags/$TAG" --jq '[.assets[].name] | sort |
 for app in core chat gaming parallel nullcloud; do
   case " $ASSETS " in *" meridian-$app.apk "*) : ;; *) echo "Release verification failed: meridian-$app.apk is missing from $TAG." >&2; exit 1 ;; esac
 done
-# 6. The same release on the code's own repository (Meridian-Code): the same tag, notes and verified files, the tag on the
-# commit these apps were built from. In a subshell: whatever fails here is reported and leaves the published release be.
-SRC_SHA=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)
+# 6. The bridge: the same release once more on the old place, for the apps that look only there. In a subshell: whatever
+# fails here is reported and leaves the published release be.
 if [ -n "$MIRROR_REPO" ] && [ "$MIRROR_REPO" != "$REPO" ]; then
   if ( R="$MIRROR_REPO"
        if gh release view "$TAG" --repo "$R" >/dev/null 2>&1; then gh release edit "$TAG" --repo "$R" --title "$TITLE" --notes-file "$NOTES" $FLAGS
-       else gh release create "$TAG" --repo "$R" --title "$TITLE" --notes-file "$NOTES" ${SRC_SHA:+--target "$SRC_SHA"} $FLAGS; fi
+       else gh release create "$TAG" --repo "$R" --title "$TITLE" --notes-file "$NOTES" $FLAGS; fi
        for app in core chat gaming parallel nullcloud; do upload_asset "$STAGE/meridian-$app.apk"; done
        upload_asset "$STAGE/SHA256SUMS.txt" ); then
-    echo "Also on the code's repository: https://github.com/$MIRROR_REPO/releases/tag/$TAG"
+    echo "Also on the old place, for the apps before $BRIDGE: https://github.com/$MIRROR_REPO/releases/tag/$TAG"
   else
     echo "The copy on $MIRROR_REPO did not finish (the lines above say why); the release on $REPO is published. Run tools/release.sh again to finish it." >&2
   fi
@@ -256,6 +258,6 @@ while [ "$n" -lt 36 ]; do
 done
 [ "$DEPLOYED" = yes ] || { echo "Release published and website source committed, but live Pages deployment did not show $VNAME within 3 minutes. Check Actions in $SITE_REPO." >&2; exit 1; }
 curl -fsSL "$SITE_URL/explore.html?release=$VNAME" -o "$SITE_HTML" || { echo "Release published and What's New deployed, but Explore page verification failed." >&2; exit 1; }
-grep -q 'kukirin-ui/meridian-releases' "$SITE_HTML" || { echo "Live Explore page does not reference meridian-releases." >&2; exit 1; }
+grep -qF "\"$REPO\"" "$SITE_HTML" || echo "The website's Explore page does not read $REPO yet (Pages may still be publishing it): sh tools/public-update.sh $TAG puts it right." >&2
 echo "Website deployed and verified: $SITE_URL (What's New includes $VNAME; download cards use latest release)."
 echo "Stable downloads: https://github.com/$REPO/releases/latest/download/meridian-core.apk (and chat, gaming, parallel, nullcloud)."

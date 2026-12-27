@@ -27,10 +27,10 @@ final class PhoneWork {
     private static final int PICTURE_MAX = 138_000, ROOM = 60_000;
     interface Quiet { <T> T run(Callable<T> touch) throws Exception; }
 
-    static Map<String, Object> use(Context c, OnlineApi.Work w, String tool, Map<String, Object> a, Quiet quiet) throws Exception {
+    static Map<String, Object> use(Context c, OnlineApi.Work w, String tool, Map<String, Object> a, Quiet quiet, String client) throws Exception {
         String app = PhoneTools.pkg(a), front = app.isEmpty() ? "family" : app;
         switch (tool) {
-            case "run_command": return termux(c, w, PhoneTools.str(a, "command"), 15 * 60_000L, false);
+            case "run_command": return termux(c, w, meridian.peer.online.LiveLog.wrap(client, PhoneTools.str(a, "command")), 15 * 60_000L, false);
             case "project_job": return project(c, w, PhoneTools.str(a, "job"));
             case "self_test": {
                 JSONObject o = need(w).selfTest(c, PhoneTools.str(a, "do"), "full".equals(a.get("size")) ? "full" : "quick");
@@ -45,7 +45,7 @@ final class PhoneWork {
             }
             default:
         }
-        if (Elevation.get(c).liveState() != Elevation.STATE_RUNNING) return said(false, "Core's helper does not run, so the screen and the apps cannot be reached. The owner starts it in Core, System, Security, Reconnect.");
+        if (Elevation.get(c).liveState() != Elevation.STATE_RUNNING) return said(false, "Core's helper does not run, so the screen and the apps cannot be reached. The owner starts it in Core, Setup, Security, Reconnect.");
         if (busy(c, w) && !tool.equals("app_list") && !tool.equals("app_log")) return said(false, "Self-Test is using the screen now. Wait for it (self_test state) or stop it.");
         switch (tool) {
             case "phone_look": return look(c, front, a);

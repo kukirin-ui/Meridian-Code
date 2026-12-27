@@ -1,6 +1,6 @@
 #!/bin/sh
 # tools/public-update.sh [TAG]: after a release, everything public says the same: this repository's README, the README of
-# meridian-releases, the website's pages and the three repositories' descriptions (tools/public_docs.py has the rules; the
+# meridian-releases (the old place of the releases: it says where they are now), the website's pages and the three repositories' descriptions (tools/public_docs.py has the rules; the
 # words are in docs/public/words.json). tools/release.sh runs it; by hand it is safe to run again at any time: what is right
 # already is left alone, and one part that fails does not stop the others.
 #   TAG   the release to name; without it GitHub's latest
@@ -8,14 +8,14 @@
 set -u
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 CODE=${MF_CODE_REPO:-kukirin-ui/Meridian-Code}; CODE_BRANCH=${MF_CODE_BRANCH:-integration-audited}
-REL=${MF_RELEASE_REPO:-kukirin-ui/meridian-releases}; SITE=${MF_SITE_REPO:-kukirin-ui/meridian-site}
+REL=${MF_OLD_REPO:-kukirin-ui/meridian-releases}; SITE=${MF_SITE_REPO:-kukirin-ui/meridian-site}
 for c in git gh python3 node; do command -v "$c" >/dev/null 2>&1 || { echo "public-update: $c is missing." >&2; exit 1; }; done
 # the counts read the pages with the checks' own tools (acorn ..). The fresh copy below has none, so it uses this folder's
 export MERIDIAN_NODE_MODULES=${MERIDIAN_NODE_MODULES:-$ROOT/tools/node_modules}
 [ -d "$MERIDIAN_NODE_MODULES/acorn" ] || { command -v npm >/dev/null 2>&1 && npm ci --silent --no-audit --no-fund --prefix "$ROOT/tools" </dev/null >/dev/null 2>&1; }
 [ -d "$MERIDIAN_NODE_MODULES/acorn" ] || { echo "public-update: the page tools are missing. Run: npm ci --prefix tools" >&2; exit 1; }
-TAG=${1:-$(gh api "repos/$REL/releases/latest" --jq .tag_name)}
-[ -n "$TAG" ] || { echo "public-update: no release was found in $REL." >&2; exit 1; }
+TAG=${1:-$(gh api "repos/$CODE/releases/latest" --jq .tag_name)}
+[ -n "$TAG" ] || { echo "public-update: no release was found in $CODE." >&2; exit 1; }
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
 GN=$(gh api user --jq '.name // .login' 2>/dev/null || git -C "$ROOT" config user.name 2>/dev/null)

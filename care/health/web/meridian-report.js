@@ -1,13 +1,13 @@
 /* Report a problem: the same form in all five apps (Settings).
    The app writes the report; the person reads all of it, then posts it on GitHub with their own account
-   (kukirin-ui/meridian-releases, public) or sends it by email. Nothing leaves the phone by itself: both
+   (kukirin-ui/Meridian-Code, public) or sends it by email. Nothing leaves the phone by itself: both
    buttons are plain links, opened only by the person's tap (NavGuard: https and mailto, main frame, gesture).
    No token, no account data, no email address of the person is read.
    MeridianReport.button()  the Settings row        MeridianReport.open()  the form */
 (function (W, D) {
   'use strict';
   if (W.MeridianReport) return;
-  var REPO = 'https://github.com/kukirin-ui/meridian-releases';
+  var REPO = 'https://github.com/kukirin-ui/Meridian-Code';
   var MAIL = 'kalyx.solutions@proton.me';
   var MAX_URL = 7000;   /* GitHub refuses very long new-issue links; the text is cut with a note */
   var APPS = { www: 'Chat', www_gaming: 'Gaming', www_parallel: 'Parallel', www_nullcloud: 'NullCloud', hub: 'Core' };

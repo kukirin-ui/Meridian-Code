@@ -38,6 +38,7 @@ import meridian.core.work.TermuxCancellation;
 import meridian.core.work.TermuxStream;
 import meridian.core.work.TermuxJobClass;
 import meridian.core.work.WorkJob;
+import meridian.core.work.StreamFold;
 import meridian.core.work.WorkRecord;
 import meridian.engine.memory.Fit;
 import meridian.engine.residency.PortFit;
@@ -148,7 +149,7 @@ public class WorkService extends Service {
         if ("phone".equals(kind)) { PhoneReader.lease(this, app, in.getBooleanExtra("on", true), this::doneLater); done(); return continuation(); }
         if ("lease".equals(kind)) { Leases.lease(this, app, in.getBooleanExtra("on", false), str(in, "why"), this::doneLater); done(); return continuation(); }
         if (app.length() == 0 || id.length() == 0) { done(); return continuation(); }
-        if ("http".equals(kind)) http(app, verified, id, str(in, "url"), str(in, "job"), str(in, "path"), str(in, "body"), str(in, "headers"), in.getBooleanExtra("stream", false), num(in, "pick"));
+        if ("http".equals(kind)) http(app, verified, id, str(in, "url"), str(in, "job"), str(in, "path"), str(in, "body"), str(in, "headers"), in.getBooleanExtra("stream", false), in.getBooleanExtra("fold", false), num(in, "pick"));
         else if ("shell".equals(kind)) shell(app, id, str(in, "cmd"));
         else if ("termux".equals(kind)) { TermuxJobClass.Kind jobKind = TermuxJobClass.fromExtra(str(in, TermuxJobClass.EXTRA)); if (in.getBooleanExtra("stream", false)) termuxStream(app, id, str(in, "script"), jobKind); else termux(app, id, str(in, "script"), jobKind); }
         else if ("wake".equals(kind)) wake(app, id, str(in, "job"), in.getBooleanExtra("on", false));
@@ -185,6 +186,18 @@ public class WorkService extends Service {
             android.os.Bundle r = FamilyDataProvider.publish(c, "tlm.work." + app, id, WorkRecord.json(state, kind, text, code, err, ms, at, gate, route));
             if (r.getString("err") != null) FamilyDataProvider.publish(c, "tlm.work." + app, id, WorkRecord.refused(kind, code, ms, at, r.getString("err")));
         } catch (Throwable ignored) { }
+    }
+
+    /** a window in Termux that shows the owner what goes on there; while he works in Termux himself, his own window stays in front */
+    public static String termuxWindow(Context c, String name, String script) {
+        return TermuxRunner.window(c.getApplicationContext(), name, script, !"com.termux".equals(Front.app(c)));
+    }
+
+    /** what Core keeps this app at work for, "" when nothing: a long task it asked for, a job of its own, or its engines for another app */
+    public static String worksFor(String app) {
+        Object[] t = Leases.TASKS.get(app); if (t != null) return String.valueOf(t[1]).isEmpty() ? "A long task goes on" : String.valueOf(t[1]);
+        for (Map.Entry<String, String> e : RUNNING.entrySet()) if (e.getKey().startsWith(app + ":")) return e.getValue();
+        return EngineHost.busy(app) ? "Its engines work for another app" : "";
     }
 
     private void begin(String app, String id, String what) { RUNNING.put(app + ":" + id, what); TermuxCancellation.begin(app + ":" + id); foreground(what); }
@@ -301,7 +314,7 @@ public class WorkService extends Service {
      * moves to the next server when the chosen one fails before answering; a job with no server left ends "error" with
      * err "no-model: why" and its route, so the caller can go on without a model.
      */
-    private void http(final String app, final boolean verified, final String id, final String url0, final String job, final String path, final String body, final String headers, final boolean stream, final int pick) {
+    private void http(final String app, final boolean verified, final String id, final String url0, final String job, final String path, final String body, final String headers, final boolean stream, final boolean fold, final int pick) {
         final Router router = Topology.router(this);
         final boolean routed = job.length() > 0;
         if (routed && !Router.safePath(path)) { put(this, app, id, "error", "http", "", 0, "Core refused the path of this model request.", 0); return; }
@@ -369,6 +382,8 @@ public class WorkService extends Service {
                 return;
             }
             final String jobKey = app + ":" + id;
+            /* "fold": the words show while they come, and the job still ends with the one whole answer (StreamFold) */
+            final String folded = fold && !stream && body != null && !body.isEmpty() ? StreamFold.asked(body) : null;
             StringBuilder sb = new StringBuilder();
             int code = 0; String err = ""; boolean woke = false;
             while (true) {
@@ -385,23 +400,37 @@ public class WorkService extends Service {
                     if (get) c.setRequestMethod("GET");
                     else { c.setRequestMethod("POST"); c.setDoOutput(true); }
                     c.setRequestProperty("Content-Type", "application/json");
-                    if (stream) c.setRequestProperty("Accept", "text/event-stream");
+                    if (stream || folded != null) c.setRequestProperty("Accept", "text/event-stream");
                     if (headers.length() > 0) {
                         JSONObject h = new JSONObject(headers);
                         for (Iterator<String> it = h.keys(); it.hasNext(); ) { String k = it.next(); c.setRequestProperty(k, h.optString(k)); }
                     }
-                    if (!get) { OutputStream os = c.getOutputStream(); os.write(body.getBytes("UTF-8")); os.close(); }
+                    if (!get) { OutputStream os = c.getOutputStream(); os.write((folded != null ? folded : body).getBytes("UTF-8")); os.close(); }
                     code = c.getResponseCode();
                     InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
                     if (is != null) {
                         Reader rd = new InputStreamReader(is, "UTF-8");
                         char[] buf = new char[8192]; int n; long last = 0;
+                        StreamFold words = folded != null && code < 400 ? new StreamFold() : null;
+                        boolean fresh = false;
                         while ((n = rd.read(buf)) > 0) {
+                            if (words != null) {
+                                fresh |= words.feed(buf, n);
+                                long now = System.currentTimeMillis();
+                                if (fresh && now - last > 200) { last = now; fresh = false; put(WorkService.this, app, id, "running", "http", words.words(), code, "", now - t0, null, route); }
+                                continue;
+                            }
                             if (WorkRecord.append(sb, buf, n)) { err = WorkRecord.TRUNCATED; break; }
                             long now = System.currentTimeMillis();
                             if (stream && now - last > 250) { last = now; put(WorkService.this, app, id, "running", "http", sb.toString(), code, "", now - t0, null, route); }
                         }
                         rd.close();
+                        if (words != null) {
+                            boolean whole = words.ended();
+                            if (words.error().length() > 0) { code = 500; sb.append(words.error()); }
+                            else if (!whole) err = "the model server ended in the middle of its answer";
+                            else sb.append(words.whole());
+                        }
                     }
                 } catch (Throwable t) { err = t.getClass().getSimpleName() + ": " + t.getMessage(); }
                 finally { if (c != null) try { c.disconnect(); } catch (Throwable ignored) { } PORT_USE.release(jobKey); }
@@ -740,7 +769,7 @@ public class WorkService extends Service {
         PhoneReader.lease(this, "wake", true, null);
         JSONObject ph = PhoneReader.latest();
         long avail = ph == null ? -1 : ph.optLong("memAvail", -1024) / 1024;
-        Fit.Result fit = PortFit.fit(f.text, avail, new Fit.Policy());
+        Fit.Result fit = PortFit.fit(f.text, avail, new Fit.Policy().virtual(ph == null ? -1 : ph.optLong("swapFree", -1024) / 1024));
         meridian.engine.residency.Residency res = Topology.residency(this);
         Set<Integer> busy = answering();
         WakeGate g = GATE;
@@ -831,7 +860,7 @@ public class WorkService extends Service {
                 for (int i = 0; ph == null && i < 16; i++) { Thread.sleep(500); ph = PhoneReader.latest(); }   /* the first reading takes a moment */
                 long avail = ph == null ? -1 : ph.optLong("memAvail", -1024) / 1024;
                 Turbo.Cores cores = PhoneCores.forModel(PortFit.model(f.text));
-                Turbo.Plan plan = Turbo.on(f.text, avail, cores, true, new Fit.Policy());
+                Turbo.Plan plan = Turbo.on(f.text, avail, cores, true, new Fit.Policy().virtual(ph == null ? -1 : ph.optLong("swapFree", -1024) / 1024));
                 if (!plan.ok) { fail(app, id, plan.why); return; }
                 put(this, app, id, "running", "turbo", "Restarting port " + port + " with Turbo: this takes 1 to 4 minutes. " + plan.words(), 0, "", System.currentTimeMillis() - t0);
                 TermuxRunner.Streamed set = TermuxRunner.stream(this, null, Turbo.onScript(plan), null, 30000);

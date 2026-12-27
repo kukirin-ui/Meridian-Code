@@ -43,9 +43,15 @@ const poly = R.render({ w: 48, h: 48, bg: [0, 0, 0], ops: [{ op: "poly", pts: [[
 const ppx = pixels(poly.png);
 ok(ppx.at(24, 24)[1] > 140 && ppx.at(2, 2)[1] === 0, "a polygon fills its inside only");
 
-const solid = R.render({ w: 64, h: 64, bg: [0, 0, 0], frames: 2, ops: [{ op: "box3d", fill: [224, 138, 60], spin: [0, 0.25] }] });
+const solid = R.render({ w: 64, h: 64, bg: [0, 0, 0], frames: 2, ops: [{ op: "box3d", fill: [224, 138, 60], spin: [0, 0.1] }] });
 const s0 = pixels(solid.frames[0]), s1 = pixels(solid.frames[1]);
 ok(s0.at(32, 32)[0] > 40 && solid.frames[0] !== solid.frames[1], "a lit solid is painted, and a turn changes the frame", s0.at(32, 32).join(","));
+{ /* the light stands still: a cube turned by a quarter looks the same again. It fills the picture and stays inside it, however large its numbers are */
+  const q = R.render({ w: 64, h: 64, bg: [0, 0, 0], frames: 2, ops: [{ op: "box3d", fill: [224, 138, 60], spin: [0, 0.25] }] }); ok(q.frames[0] === q.frames[1], "a quarter turn of a cube under a light that stands still");
+  const V = [[-90, -90, -90], [90, -90, -90], [90, 90, -90], [-90, 90, -90], [-90, -90, 90], [90, -90, 90], [90, 90, 90], [-90, 90, 90]], F = [[4, 5, 6], [4, 6, 7], [1, 0, 3], [1, 3, 2], [0, 4, 7], [0, 7, 3], [5, 1, 2], [5, 2, 6], [3, 7, 6], [3, 6, 2], [0, 1, 5], [0, 5, 4]];
+  const m = R.render({ w: 128, h: 128, bg: [0, 0, 0], frames: 9, fps: 12, ops: [{ op: "mesh", verts: V, faces: F, fill: [224, 138, 60], spin: [0, 0.2] }] }); let least = 1, edge = 0;
+  m.frames.forEach((f) => { const p = pixels(f); let n = 0; for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) if (p.at(x, y)[0] > 0) { n++; if (!x || !y || x === 127 || y === 127) edge++; } least = Math.min(least, n / 16384); });
+  ok(least > 0.25 && edge === 0 && m.fps === 12 && m.w === 128, "a solid of any size fills at least a quarter of the picture and never leaves it", least + " " + edge); }
 
 const depth = R.render({ w: 48, h: 48, bg: [0, 0, 0], ops: [
   { op: "mesh", fill: [0, 0, 220], verts: [[-2, -2, 2], [2, -2, 2], [2, 2, 2], [-2, 2, 2]], faces: [[0, 1, 2], [0, 2, 3]] },

@@ -63,6 +63,18 @@ function madeWith(m) {
   const web = m.tools.some(function (t) { return t.from === "web"; });
   return '<details class="x-made-with"><summary>' + m.tools.length + (m.tools.length === 1 ? " step" : " steps") + (web ? " · with the web" : " · on this phone") + '</summary><div class="x-trail">' + trail(m.tools.map(function (t) { const n = String(t.name || "tool").replace(/_/g, " "); return { title: n.charAt(0).toUpperCase() + n.slice(1), ok: t.ok !== false, from: t.from, said: t.said }; })) + '</div></details>';
 }
+/* what the reader can use stays in the open: the web pages an answer stands on, and asking a model too */
+function sourcesOf(m, i) {
+  const h = (window.ChatMind && ChatMind.ask ? ChatMind.ask(m, i) : "") + (m.web || []).map(function (w, k) { return '<button type="button" class="x-chip f" data-xurl="' + esc(w.u) + '"><i></i>[' + (k + 1) + '] ' + esc(String(w.t || w.u).slice(0, 40)) + '</button>'; }).join("");
+  return h ? '<div class="x-meta">' + h + '</div>' : "";
+}
+/* how Chat came to the answer (the route, the model's line, the cards it read) opens on a tap: it is not part of the answer */
+function howLine(m, i) {
+  const h = (window.ChatMind ? ChatMind.chips(m, i) : "") + (m.mesh ? '<span class="x-chip p"><i></i>' + esc(m.mesh) + '</span>' : "")
+    + (m.recipes || []).map(function (id) { const r = LIB.items.find(function (x) { return x.id === id; }); return '<span class="x-chip p"><i></i>Recipe ' + esc(id + (r ? " " + r.title : "")) + '</span>'; }).join("")
+    + (m.skills || []).map(function (id) { const c = (window.SKILL_CARDS || {})[id] || (/^L-/.test(id) ? learnedAll().find(function (x) { return x.id === id; }) : null); return '<span class="x-chip s"><i></i>' + esc(id + (c ? " " + c.title : "")) + '</span>'; }).join("");
+  return h ? '<details class="x-how"><summary>How this answer was made</summary><div class="x-meta">' + h + '</div></details>' : "";
+}
 function speedLine(m) {
   if (!m || (!m.net && !(m.tps > 0))) return "";
   return '<div class="x-speed">' + [m.tps > 0 ? (Math.round(m.tps * 10) / 10) + " t/s" : "", m.net === "offline" ? "offline" : m.net === "online" ? "online" : "", m.chosen ? esc(m.chosen) : ""].filter(Boolean).join(" · ") + '</div>';
@@ -298,8 +310,7 @@ function renderRoom() {
     } else {
       h += '<div class="x-ai"><div class="x-who"><span class="x-dot"></span>' + esc(m.seat || seatName(cfg.activeSeat)) + '</div><div class="x-body">' + md(m.showEn && m.en ? m.en : m.content) + '</div>' + mediaBlock(m) + (m.en ? '<div class="x-meta"><button type="button" class="x-chip p" data-xorig="' + i + '"><i></i>' + (m.showEn ? "Show the translation" : "Translated by Core · Show original") + '</button></div>' : '') + doctorBtn(m, i) + openBtns(m) + cmdBtns(m)
         + ((m.aurora || []).length ? '<details class="x-aur"><summary>Aurora checked: ' + esc(m.aurora.map(function (a) { return a.what; }).join(", ")) + '</summary><div>' + m.aurora.map(function (a) { return esc(a.text); }).join("<br>") + '</div></details>' : '')
-        + ((m.mesh || m.route || (m.skills || []).length || (m.web || []).length || (m.recipes || []).length) ? '<div class="x-meta">' + (window.ChatMind ? ChatMind.chips(m, i) : '') + (m.mesh ? '<span class="x-chip p"><i></i>' + esc(m.mesh) + '</span>' : '') + (m.recipes || []).map(function (id) { const r = LIB.items.find(function (x) { return x.id === id; }); return '<span class="x-chip p"><i></i>Recipe ' + esc(id + (r ? " " + r.title : "")) + '</span>'; }).join("") + (m.skills || []).map(function (id) { const c = (window.SKILL_CARDS || {})[id] || (/^L-/.test(id) ? learnedAll().find(function (x) { return x.id === id; }) : null); return '<span class="x-chip s"><i></i>' + esc(id + (c ? " " + c.title : "")) + '</span>'; }).join("") + (m.web || []).map(function (w, i) { return '<button type="button" class="x-chip f" data-xurl="' + esc(w.u) + '"><i></i>[' + (i + 1) + '] ' + esc(String(w.t || w.u).slice(0, 40)) + '</button>'; }).join("") + '</div>' : '')
-        + madeWith(m) + speedLine(m) + copyBtn(i, "") + '</div>';
+        + sourcesOf(m, i) + madeWith(m) + speedLine(m) + howLine(m, i) + copyBtn(i, "") + '</div>';
     }
   });
   if (busy && live) {
@@ -401,7 +412,8 @@ function drawerHtml() {
     }).join("")
     + '<p class="x-sec">App</p>'
     + (window.MeridianClusterSwitch ? it("cluster", "chip", "Phone cluster", "") : "")   /* 2.6.58: back (7b582ed dropped it with the CPU clusters, but this is the multi-phone cluster) */
-    + '<button type="button" class="x-it" data-sysmap="1">' + svg("chip") + '<span>System map</span></button>'
+    + '<button type="button" class="x-it" data-guide="start">' + svg("doc") + '<span>Guide</span></button>'
+    + '<button type="button" class="x-it" data-sysmap="1">' + svg("chip") + '<span>What it does</span></button>'
     + it("about", "doc", "About", "")   /* Settings: one entry, the gear in the family header (Phase C) */
     + '</aside>';
 }
@@ -948,5 +960,5 @@ function bind() {
   // skills
   document.querySelectorAll("[data-xskill]").forEach(function (c) { c.onchange = function () { X.skills[c.getAttribute("data-xskill")] = c.checked; saveX(); }; });
   // composer: autosize, Enter is a new line (phone keyboards)
-  if (ta) { const fit = function () { ta.style.height = "auto"; ta.style.height = Math.min(160, ta.scrollHeight) + "px"; }; ta.addEventListener("input", fit); fit(); }
+  if (ta) { const fit = function () { ta.style.height = "auto"; ta.style.height = Math.min(116, ta.scrollHeight) + "px"; }; ta.addEventListener("input", fit); fit(); }
 }
