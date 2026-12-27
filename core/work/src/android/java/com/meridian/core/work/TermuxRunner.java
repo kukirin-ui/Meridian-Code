@@ -74,7 +74,8 @@ final class TermuxRunner {
     }
 
     /** One job over the line; null when there is no line. apart: its two outputs come back by themselves (text, errText). */
-    private static Streamed overWire(Context c, String key, String script, TermuxStream.Listener l, int acceptMs, boolean apart) {
+    private static final int TAIL = 0, APART = 1, WHOLE = 2;
+    private static Streamed overWire(Context c, String key, String script, TermuxStream.Listener l, int acceptMs, int kind) {
         Streamed out = new Streamed();
         try {
             for (int go = 0; go < 2; go++) {
@@ -88,7 +89,7 @@ final class TermuxRunner {
                     public void text(String s) { if (l != null) l.text(s); }
                 };
                 TermuxWire.Result r;
-                try { r = apart ? w.apart(script, hear) : w.run(script, 0, 100, hear); }
+                try { r = kind == APART ? w.apart(script, hear) : kind == WHOLE ? w.whole(script) : w.run(script, 0, 100, hear); }
                 finally { if (key != null) ON.remove(key); }
                 if (r.unsent && go == 0) continue;   /* the line went before Termux had the job: once more, on a new one */
                 out.code = r.code; out.text = r.text; out.errText = r.errText; out.err = r.err; out.cancelled = r.stopped;
@@ -106,7 +107,7 @@ final class TermuxRunner {
         if (WorkService.cancellationRequested(key)) { Streamed s = new Streamed(); s.cancelled = true; return s; }
         TermuxWire w = wire;
         if (w == null || !w.ready()) return null;
-        return overWire(c, key, script, null, 30000, true);
+        return overWire(c, key, script, null, 30000, APART);
     }
 
     /** Termux's run permission for Core: granted through Core's own helper when missing (worker thread only) */
@@ -162,8 +163,14 @@ final class TermuxRunner {
     static Streamed stream(Context c, String key, String script, TermuxStream.Listener l, int acceptMs) {
         Streamed out = new Streamed();
         if (key != null && WorkService.cancellationRequested(key)) { out.cancelled = true; return out; }
-        Streamed over = overWire(c, key, script, l, acceptMs, false);
-        return over != null ? over : byItself(c, key, script, l, acceptMs);
+        Streamed over = overWire(c, key, script, l, acceptMs, TAIL);
+        return over != null ? over : byItself(c, key, script, l, acceptMs, TermuxStream.CAP);
+    }
+
+    /** a job of Core's own whose output Core reads: all of it (TermuxStream.WHOLE), where stream() keeps only the end */
+    static Streamed whole(Context c, String script, int acceptMs) {
+        Streamed over = overWire(c, null, script, null, acceptMs, WHOLE);
+        return over != null ? over : byItself(c, null, script, null, acceptMs, TermuxStream.WHOLE);
     }
 
     /** What a command costs, measured now: the middle of ten on the open line, and one that goes to Termux by itself. */
@@ -171,19 +178,19 @@ final class TermuxRunner {
         final int N = 10; long[] t = new long[N]; String why = "";
         for (int i = -1; i < N && why.isEmpty(); i++) {   /* the first one may have to start the line and is not counted */
             long a = System.nanoTime();
-            Streamed s = overWire(c, null, "true", null, 30000, false);
+            Streamed s = overWire(c, null, "true", null, 30000, TAIL);
             if (s == null) why = wireState(); else if (!s.err.isEmpty()) why = s.err;
             if (i >= 0) t[i] = System.nanoTime() - a;
         }
         java.util.Arrays.sort(t);
         long a = System.nanoTime();
-        Streamed s = byItself(c, null, "true", null, 30000);
+        Streamed s = byItself(c, null, "true", null, 30000, TermuxStream.CAP);
         long alone = System.nanoTime() - a;
         return "LINE_US=" + (why.isEmpty() ? t[N / 2] / 1000 : 0) + "\nALONE_US=" + (s.err.isEmpty() ? alone / 1000 : 0) + "\nWHY=" + (why.isEmpty() ? s.err : why).replace('\n', ' ') + "\n";
     }
 
     /** the way without the line: this one command through RUN_COMMAND, its output over a socket of its own */
-    private static Streamed byItself(Context c, String key, String script, TermuxStream.Listener l, int acceptMs) {
+    private static Streamed byItself(Context c, String key, String script, TermuxStream.Listener l, int acceptMs, int cap) {
         Streamed out = new Streamed();
         ServerSocket ss; String token;
         try {
@@ -229,7 +236,7 @@ final class TermuxRunner {
                     if (l != null) l.pid(pid);
                 }
                 public void text(String s) { if (l != null) l.text(s); }
-            });
+            }, cap);
             out.code = r.code; out.text = r.text;
             out.cancelled = key != null && (WorkService.cancellationRequested(key) || hadPid[0] && !PIDS.containsKey(key));
         } catch (java.net.SocketTimeoutException t) {

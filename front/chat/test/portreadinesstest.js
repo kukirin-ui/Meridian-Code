@@ -17,10 +17,13 @@ function run(choice, stateK, hasModel) {
   );
 }
 
-const rOff = run("local", "off", true);
-ok(rOff && rOff.indexOf("not running") >= 0, "port down explains", rOff);
-const rNone = run("local", "none", false);
-ok(rNone && rNone.indexOf("No model") >= 0, "no model explains", rNone);
+/* a server that is off is started by the turn itself (engine/answer): nothing is held back while a model is on the phone */
+const models = (l) => a.run("X.mesh.on = true; X.mesh.models = " + JSON.stringify(l) + ";");
+models([{ id: "a", name: "A", file: "/m/a.gguf", on: true, params: 1 }]);
+ok(run("local", "off", true) === null, "a port that is off holds nothing back: the turn starts it", run("local", "off", true));
+ok(run("local", "none", false) === null, "a port without a model neither, when the list has one", run("local", "none", false));
+models([{ id: "a", name: "A", file: "/m/a.gguf", on: true, params: 1, missing: true }]);
+ok(/Find models/.test(run("local", "none", false) || ""), "with no model on the phone it says where to find one", run("local", "none", false));
 const rBusy = run("local", "busy", true);
 ok(rBusy && rBusy.indexOf("loading") >= 0, "loading explains", rBusy);
 ok(run("local", "up", true) === null, "ready returns null");

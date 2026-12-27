@@ -20,7 +20,8 @@ function applyChrome(){
    so Chat still answers */
 
 /* Port readiness for the composer and send path. Reuses MeridianPortWin.state / modelOf already observed by the page.
-   No second poller. Returns a user-facing reason string when a local turn cannot start, or null when ready (or online). */
+   No second poller. Returns a user-facing reason string when a local turn cannot start, or null when it can (or online). A
+   server that is off is no reason: the turn picks a model of the list and Core starts it (engine/answer, models.ready). */
 function portBlockReason() {
   if (typeof X === "undefined" || X.choice !== "local") return null;
   const PW = window.MeridianPage && MeridianPage.need ? MeridianPage.need("chat.portwin") : (window.MeridianPortWin || null);
@@ -28,9 +29,9 @@ function portBlockReason() {
   const st = PW.state(MAIN_PORT) || {};
   const m = typeof PW.modelOf === "function" ? PW.modelOf(MAIN_PORT) : null;
   if (st.k === "busy") return "The model is still loading. Wait for it to finish, then send.";
-  if (st.k === "none" || !m) return "No model is loaded. Open Core's Models area (or Local models) and load one.";
-  if (st.k === "off" || st.k === "bad") return "The model service is not running. Start the port from Core / Setup, then try again.";
-  return null; // up or other ready states
+  if (st.k === "up" && m) return null;
+  if (typeof meshModels === "function" && meshModels().some(function (x) { return x && !x.missing; })) return null;
+  return "There is no model in the list yet. Models › Find models looks for the ones on this phone.";
 }
 MeridianPage.provide("chat.portblock", function () { return portBlockReason; });
 

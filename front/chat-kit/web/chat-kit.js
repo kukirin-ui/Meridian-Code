@@ -89,6 +89,24 @@ function pipeState() {
 function pipeModel(id) { return id ? meshModels().find(function (m) { return m.id === id; }) || null : null; }
 /* the fixer: the one picked, else the model chosen to answer (locked), else the one loaded */
 function fixerModel() { const p = pipeState(); return pipeModel(p.fixer) || pipeModel(X.mesh.lock) || pipeModel(X.mesh.loaded) || null; }
+/* Which model stands on which port is Meridian's own arrangement (ports/<port>/conf/preset.env; Core says it: models.state). A
+   seat the owner gave no model takes that one when its file is on the phone, also in another quant (a 4B in Q8 where the preset
+   names Q4); a seat he emptied stays empty. ports: Core's list. Returns what was put where. */
+function modelBase(file) { return String(file || "").replace(/^.*\//, "").replace(/\.gguf$/i, "").replace(/[-_.](I?Q\d[A-Z0-9_]*|UD-.*|B?F16|F32|fp16)$/i, "").toLowerCase(); }
+function seatsFromCore(ports) {
+  const p = pipeState(), none = p.none || {}, put = [];
+  [["fixer", rolePort("main")], ["helper", rolePort("helper")], ["judge", rolePort("judge")]].forEach(function (s) {
+    const row = (ports || []).find(function (r) { return Number(r.port) === s[1]; }), name = String(row && row.model || "").replace(/^.*\//, "");
+    if (!name || none[s[0]] || pipeModel(p[s[0]]) || s[0] === "fixer" && pipeModel(X.mesh.lock)) return;
+    const all = meshModels().filter(function (m) { return !m.missing; });
+    const m = all.find(function (x) { return String(x.file || "").replace(/^.*\//, "") === name; }) || all.find(function (x) { return modelBase(x.file) === modelBase(name); });
+    if (!m) return;
+    p[s[0]] = m.id; if (s[0] === "fixer") X.mesh.lock = m.id;
+    put.push({ port: s[1], model: m.name });
+  });
+  if (put.length) saveX();
+  return put;
+}
 /* a helper or judge: picked, its file there, and not the fixer itself (the fixer looks again on its own then) */
 function roleModel(r) { const m = pipeModel(pipeState()[r]), f = fixerModel(), spec = ROLES[r]; return m && !m.missing && spec && !(f && f.id === m.id) ? m : null; }
 /* Termux's home folder: models live in ~/models unless the person picks another folder */

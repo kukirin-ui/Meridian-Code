@@ -47,6 +47,8 @@
   var D = W.document || null;
   var KINDS = ["model", "tool", "check", "file", "search", "core", "note"];
   var MAX_RUNS = 12, MAX_STEPS = 400, LINGER = 30000, STALE = 10 * 60000;
+  /* how long the pill still stands after the end: a glance for a good one, longer for one that failed (the sheet keeps them all) */
+  function stays(r) { return r.ok === false ? 12000 : 4000; }
   var listeners = [], extraPart = null;
   function tell(what, r) { listeners.slice().forEach(function (f) { try { f(what, r ? copy(r) : null); } catch (e) { } }); }
   var barEl = null, barFill = null;
@@ -289,7 +291,7 @@
   var CSS = ".mst{--st-a:var(--u-a,var(--mf-a,var(--th-accent,#4fd1ff)));--st-bg:var(--u-bg,var(--mf-bg,var(--th-bg,#04060b)));--st-fg:var(--u-fg,var(--th-text,#d6e2f2));"
     + "--st-mut:var(--u-mut,var(--mf-mut,var(--th-muted,#7b88a1)));--st-line:var(--u-line,var(--mf-line,rgba(110,170,255,.17)));--st-line2:var(--u-line2,var(--mf-line2,rgba(110,170,255,.32)));"
     + "--st-bad:var(--u-bad,var(--mf-bad,#ff6b6b));--st-ok:var(--u-ok,var(--mf-ok,#5ee6a8));font-family:inherit;color:var(--st-fg)}"
-    + ".mst-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:2147482500;display:flex;align-items:center;gap:8px;max-width:86vw;padding:8px 14px;border-radius:999px;overflow:hidden;"
+    + ".mst-pill{position:fixed;left:50%;transform:translateX(-50%);top:calc(74px + env(safe-area-inset-top,0px));z-index:2147480900;display:flex;align-items:center;gap:8px;max-width:86vw;padding:8px 14px;border-radius:999px;overflow:hidden;"
     + "background:color-mix(in srgb,var(--st-bg) 88%,transparent);border:1px solid var(--st-line2);box-shadow:0 6px 24px rgba(0,0,0,.45);backdrop-filter:blur(10px);font-size:13px;cursor:pointer;-webkit-tap-highlight-color:transparent}"
     + ".mst-pill b{font-weight:600}.mst-pill span{color:var(--st-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
     + ".mst-dot{width:8px;height:8px;border-radius:50%;background:var(--st-a);flex:none;display:inline-block}"
@@ -340,7 +342,7 @@
   function newest() { return runs[0] || null; }
   function showPill() {
     var loud = runs.filter(function (x) { return !x.quiet; }), r = loud.filter(live)[0] || loud[0];
-    return r && (live(r) || (r.end && now() - r.end < LINGER) || (!r.end && !live(r) && now() - r.last < STALE + LINGER)) ? r : null;
+    return r && (live(r) || (r.end && now() - r.end < stays(r)) || (!r.end && !live(r) && now() - r.last < STALE + LINGER)) ? r : null;
   }
   /* the thin bar along the top of the app while a running step says how far it is (a download, an install): what is
      going on and how much is done, visible on every page, in every app (owner, 2026-12-21). It moves by transform only. */
@@ -394,7 +396,7 @@
     var working = runs.some(live);
     if (working && !tick) tick = W.MeridianClock.every(1, changed, { name: "steps.live" });
     else if (!working && tick && !sheetEl) { tick.stop(); tick = 0; }
-    if (!working && pillEl && !tick) setTimeout(changed, LINGER + 50);
+    if (!working && pillEl && !tick) setTimeout(changed, (r && r.end ? stays(r) : LINGER) + 50);
   }
   function changed() { if (!paintT && D) paintT = (W.requestAnimationFrame || function (f) { return setTimeout(f, 16); })(paint); }
 

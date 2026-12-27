@@ -88,8 +88,8 @@ public final class OnlineApi {
         @Override public Map<String, Object> use(String tool, Map<String, Object> args, String client, String visit) throws Exception {
             if (tool.equals("trip_log")) { String t = trip.text(PhoneTools.num(args, "lines", 200)), b = Boolean.TRUE.equals(args.get("last")) ? Trip.before(app) : t; Map<String, Object> r = new LinkedHashMap<>(); r.put("ok", true); r.put("text", b.isEmpty() ? "No earlier trip is kept." : b); return r; }
             long t = SystemClock.elapsedRealtime(); trip.awake();
-            try { Map<String, Object> r = does(tool, args, client, visit); boolean ok = !Boolean.FALSE.equals(r.get("ok")); trip.step(tool, args, t, ok, ok ? "" : String.valueOf(r.get("text"))); return r; }
-            catch (Exception e) { trip.step(tool, args, t, false, String.valueOf(e.getMessage())); throw e; }
+            try { Map<String, Object> r = does(tool, args, client, visit); boolean ok = !Boolean.FALSE.equals(r.get("ok")); trip.step(client, tool, args, t, ok, ok ? "" : String.valueOf(r.get("text"))); return r; }
+            catch (Exception e) { trip.step(client, tool, args, t, false, String.valueOf(e.getMessage())); throw e; }
         }
         private Map<String, Object> does(String tool, Map<String, Object> args, String client, String visit) throws Exception {
             if (PhoneTools.has(tool)) return PhoneWork.use(app, work, tool, args, OnlineApi::quiet);
@@ -208,6 +208,10 @@ public final class OnlineApi {
                 case "online.allow": case "online.refuse": if (!answer(String.valueOf(in.get("id")), method.endsWith("allow"))) why = "That question is over."; break;
                 case "online.revoke": { GateServer g = gate; Phone p = phone; if (p != null) p.own.forget(String.valueOf(in.get("grant"))); if (g == null || !g.revoke(String.valueOf(in.get("grant")))) why = "It is not in any more."; break; }
                 case "online.status": break;
+                case "online.trip": {
+                    Phone p = phone; Map<String, Object> now = p == null ? null : p.trip.data(); boolean live = now != null && ((Number) now.get("steps")).intValue() > 0;
+                    r.put("ok", true); r.put("live", live); r.put("trip", live ? now : Trip.dataBefore(app)); return Json.json(r);
+                }
                 default: throw new IllegalArgumentException("unknown " + method);
             }
             GateServer g = gate; boolean on = g != null && g.isOpen();

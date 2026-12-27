@@ -42,10 +42,21 @@
      Her own voice is stopped first (while she speaks Core takes what it hears for her echo and drops it). Starting from an
      app: Core's PendingIntent when you had listening on (no screen), else Core's invisible start screen (it asks for the
      microphone the first time). Every outcome reaches cb: (text, null) heard; ("", why) not. */
+  /* mine: the ears were off before this tap. A tap on the microphone is one sentence, so they go off again with it; what the
+     owner started himself (Core, the Voice studio) stays on */
+  var mine = false;
+  function earsOff(late) {
+    if (!mine) return; mine = false; core("stop"); cv.at = 0;
+    if (late) setTimeout(function again(n) {   /* Android's question for the microphone may still be open: a yes to it now is not a yes to listening on */
+      if (n > 60 || listening || waiting) return;
+      cv.at = 0; if (state().on) { core("stop"); cv.at = 0; return; }
+      setTimeout(again, 1000, n + 1);
+    }, 1000, 0);
+  }
   var since = 0, lcb = null, ltimer = 0, lpoll = 0, lmax = 0;
   function emit(st) { try { document.dispatchEvent(new CustomEvent("meridian-voice", { detail: { state: st } })); } catch (e) { } }
   function finish(text, err) {
-    clearTimeout(ltimer); clearTimeout(lpoll); clearTimeout(lmax); listening = false; waiting = false;
+    clearTimeout(ltimer); clearTimeout(lpoll); clearTimeout(lmax); listening = false; waiting = false; earsOff(false);
     var f = lcb; lcb = null; emit("idle"); if (f) f(text || "", err || null);
   }
   function startEars() {
@@ -71,15 +82,16 @@
     if (!listening) {
       if (waiting) return "thinking";
       try { core("hush"); } catch (e) { }   /* her voice stops: what you say now is yours, not her echo */
+      cv.at = 0; var was = state(); mine = !was.on && !was.wanted;
       var why = startEars();
-      if (why) { cb("", why); return "idle"; }
+      if (why) { mine = false; cb("", why); return "idle"; }
       listening = true; since = Date.now(); lcb = cb; lmaxAt = 0;
       /* hold to talk once Core's ears are on (just started, they need a moment; the first time Android asks for the microphone) */
       (function down(n) {
         if (!listening) return;
         var p = core("ptt", { down: true });
         if (p && p.ok) return;
-        if (n >= 40) { core("ptt", { down: false }); return finish("", "Core's ears did not start: open Meridian Core, allow the microphone and tap again"); }
+        if (n >= 40) { core("ptt", { down: false }); earsOff(true); return finish("", "Core's ears did not start: open Meridian Core, allow the microphone and tap again"); }
         setTimeout(function () { down(n + 1); }, 250);
       })(0);
       lmax = setTimeout(function () { if (listening) release(); }, 20000);   /* at most 20 s, then as if you tapped */

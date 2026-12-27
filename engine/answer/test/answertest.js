@@ -31,7 +31,12 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
   fresh("NEED = 4; X.mesh.lock = 's';"); r = await ask("ready", { text: "design a scheduler" }); ok(r.output.model.name === "Small" && !r.output.model.canStep, "the owner's own choice stands", r);
   fresh("NEED = 3; BAD = { m: { ok: false, msg: 'Middle did not start.' } };"); r = await ask("ready", { text: "write a parser in rust" });
   ok(r.verdict === "ready" && r.output.model.name === "Big" && r.output.failed.join() === "Middle", "one that does not start hands over to the next, and that is said", r);
-  fresh("NEED = 4; BAD = { b: { ok: false, msg: 'Big did not start.' } };"); r = await ask("ready", { text: "design a scheduler" }); ok(r.verdict === "failed" && /did not start/.test(r.output.why), "nothing left: failed, with the reason", r);
+  fresh("NEED = 4; BAD = { b: { ok: false, msg: 'Big did not start.' } };"); r = await ask("ready", { text: "design a scheduler" }); ok(r.verdict === "ready" && r.output.model.name === "Middle" && r.output.failed.join() === "Big", "the biggest does not start: the next smaller one answers, and that is said", r);
+  fresh("NEED = 4; ['b', 'm', 's'].forEach(function (i) { BAD[i] = { ok: false, msg: 'Big did not start.' }; }); X.mesh.loaded = '';"); r = await ask("ready", { text: "design a scheduler" }); ok(r.verdict === "failed" && /did not start/.test(r.output.why), "nothing left: failed, with the reason", r);
+  fresh("NEED = 4; X.mesh.loaded = ''; X.mesh.models[0].bytes = 5e8; X.mesh.models[1].bytes = 4e9; X.mesh.models[2].bytes = 8e9; BAD = { b: { ok: false, nofit: true, msg: 'Big needs about 8.0 GB and 3.0 GB is free.' } };"); r = await ask("ready", { text: "design a scheduler" });
+  ok(r.verdict === "ready" && r.output.model.name === "Middle" && J("LOADS").join() === "b,m" && r.output.failed.join() === "Big", "one that does not fit into the free memory: the next smaller one answers", [r, J("LOADS")]);
+  fresh("X.mesh.loaded = ''; X.mesh.lock = 'b'; BAD = { b: { ok: false, nofit: true, msg: 'no room' }, m: { ok: false, nofit: true, msg: 'no room' } };"); r = await ask("ready", { text: "hi" }); ok(r.output.model.name === "Small" && J("LOADS").join() === "b,m,s", "down to the one that fits, also from the owner's own choice", [r, J("LOADS")]);
+  fresh("X.mesh.models.forEach(function (m) { delete m.bytes; });");
   fresh(); r = await ask("ready", { look: true }); ok(r.output.model.name === "Small" && !J("WEIGHED").length, "look only says what is loaded", r);
 
   fresh(); const M = (await ask("ready", { text: "what is a kernel module?" })).output.model;

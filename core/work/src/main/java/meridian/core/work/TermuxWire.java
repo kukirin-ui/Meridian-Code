@@ -83,12 +83,12 @@ public final class TermuxWire implements Closeable {
 
     private static final class Job {
         final StringBuilder out = new StringBuilder(), errs = new StringBuilder();
-        final boolean apart;
+        final boolean apart; final int cap;
         final CharsetDecoder[] dec = { decoder(), decoder() };
         final byte[][] rest = { new byte[0], new byte[0] };
         final Result res = new Result();
         int pid; boolean changed, done, started;
-        Job(boolean apart) { this.apart = apart; }
+        Job(boolean apart, int cap) { this.apart = apart; this.cap = cap; }
     }
 
     private final Socket so;
@@ -183,11 +183,14 @@ public final class TermuxWire implements Closeable {
     /** Runs one bash script to its end, on the calling thread. listener: the wire's number of the job for stop() (as its
      *  pid), and its output while it runs: the first piece at once, then at most every gapMs. limitMs 0: no limit. */
     public Result run(String script, int limitMs, int gapMs, TermuxStream.Listener l) throws InterruptedException {
-        return run(script, limitMs, gapMs, l, false);
+        return run(script, limitMs, gapMs, l, false, TermuxStream.CAP);
     }
 
+    /** one script whose output Core reads itself: up to TermuxStream.WHOLE characters of it are kept, not only its end */
+    public Result whole(String script) throws InterruptedException { return run(script, 0, Integer.MAX_VALUE, null, false, TermuxStream.WHOLE); }
+
     /** one script whose output and error output come back apart, whole, when it ends; l hears only the number for stop() */
-    public Result apart(String script, TermuxStream.Listener l) throws InterruptedException { return run(script, 0, Integer.MAX_VALUE, l, true); }
+    public Result apart(String script, TermuxStream.Listener l) throws InterruptedException { return run(script, 0, Integer.MAX_VALUE, l, true, APART); }
 
     /** Hands a script over and does not wait: false when the line is not known to be good right now (nothing was sent). */
     public boolean tell(String script) {
@@ -195,10 +198,10 @@ public final class TermuxWire implements Closeable {
         try { send(START, seq.incrementAndGet() & 0x7fffffff, order(script, 0, true)); return true; } catch (IOException e) { return false; }
     }
 
-    private Result run(String script, int limitMs, int gapMs, TermuxStream.Listener l, boolean apart) throws InterruptedException {
+    private Result run(String script, int limitMs, int gapMs, TermuxStream.Listener l, boolean apart, int cap) throws InterruptedException {
         if (tooLong(script)) { Result r = new Result(); r.err = "The command is longer than 4 MB, so it was not sent."; r.code = 1; return r; }
         final int id = seq.incrementAndGet() & 0x7fffffff;
-        final Job j = new Job(apart);
+        final Job j = new Job(apart, cap);
         jobs.put(id, j);
         try {
             try { send(START, id, order(script, limitMs, !apart)); }
@@ -209,7 +212,7 @@ public final class TermuxWire implements Closeable {
                 synchronized (j) {
                     while (!j.done && !(j.started && !told) && !(!apart && j.changed && due(last, gapMs))) j.wait(!apart && j.changed ? Math.max(1, gapMs - (System.nanoTime() - last) / 1000000L) : 0);
                     done = j.done;
-                    if (!done && !apart && j.changed && due(last, gapMs)) { now = TermuxStream.tail(j.out); j.changed = false; last = System.nanoTime(); }
+                    if (!done && !apart && j.changed && due(last, gapMs)) { now = TermuxStream.tail(j.out, j.cap); j.changed = false; last = System.nanoTime(); }
                 }
                 if (l != null && !told && j.started) l.pid(id);
                 if (j.started) told = true;
@@ -318,7 +321,7 @@ public final class TermuxWire implements Closeable {
                     r.code = b.getInt(); int why = b.get(); r.stopped = why == 1; r.late = why == 2;
                     r.wallMs = b.getInt(); r.cpuMs = b.getInt(); r.peakKb = b.getInt();
                     if (j.apart) { r.text = j.out.toString(); r.errText = j.errs.toString(); }
-                    else { j.out.append("\nexit ").append(r.code).append('\n'); r.text = TermuxStream.tail(j.out); }
+                    else { j.out.append("\nexit ").append(r.code).append('\n'); r.text = TermuxStream.tail(j.out, j.cap); }
                     j.done = true; break;
                 case REFUSED: j.res.err = "Termux could not start it: " + new String(f.b, StandardCharsets.UTF_8); j.done = true; break;
                 default: return;
@@ -338,7 +341,7 @@ public final class TermuxWire implements Closeable {
         j.rest[which] = new byte[from.remaining()]; from.get(j.rest[which]);
         to.flip();
         if (!to.hasRemaining()) return;
-        StringBuilder t = j.apart && which == 1 ? j.errs : j.out; int cap = j.apart ? APART : TermuxStream.CAP;
+        StringBuilder t = j.apart && which == 1 ? j.errs : j.out; int cap = j.cap;
         t.append(to);
         if (t.length() > cap * 2) t.delete(0, t.length() - cap - 1);   // one over: the text says it was trimmed
         j.changed = true;
@@ -353,7 +356,7 @@ public final class TermuxWire implements Closeable {
         for (Job j : jobs.values()) synchronized (j) {
             if (j.done) continue;
             j.res.unsent = !j.started;
-            j.res.text = TermuxStream.tail(j.out);
+            j.res.text = TermuxStream.tail(j.out, j.cap);
             j.res.err = j.started ? "The line to Termux ended while this ran. Android may have stopped Termux; open it, then try again." : "The line to Termux is closed.";
             j.done = true; j.notifyAll();
         }

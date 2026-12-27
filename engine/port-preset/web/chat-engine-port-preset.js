@@ -14,6 +14,8 @@
    work its code and shell slots are the recent ones; when only Chat is, Chat's. A slot a turn needs but the server does
    not have is swapped in when the model is idle (adapterSwapLater), never in the middle of an answer. */
 const ADAPTER_MAX = 4;
+/* all of them together this small are all loaded (Meridian's own 14 are about half a GB): no slot is ever missing */
+const ADAPTER_ROOM = 800e6;
 /* the base part of an adapter file: <base>.<slot>.lora.gguf -> <base> */
 function adapterOwner(file) { return String(file || "").replace(/^.*\//, "").replace(/\.[a-z][a-z-]*\.lora\.gguf$/i, ""); }
 /* the adapters found by the last full scan for this base, in a fixed order (the order the server gets them) */
@@ -71,6 +73,7 @@ function readPhone() {
 function adapterBaseKey(file) { return String(file || "").replace(/^.*\//, "").replace(/\.gguf$/i, "").replace(/[-_.](i?q\d[\w]*|f16|bf16|f32)$/i, "").toLowerCase().replace(/^[a-z0-9-]+_(?=[a-z])/, "").replace(/[-_.]mtp$/, ""); }
 function meshAdapterSet(m) {
   const all = meshAdapters(m); if (all.length <= ADAPTER_MAX) return all;
+  const size = all.reduce(function (n, a) { return n + (Number(a.bytes) || Infinity); }, 0); if (size <= ADAPTER_ROOM) return all;
   const rec = adapterRecency(), pin = m && m.adPin ? m.adPin : "";
   const rank = function (a) { return a.slot === pin ? 3e15 : a.slot === "chat" ? 2e15 : (rec[a.slot] || 0); };
   return all.slice().sort(function (a, b) { return rank(b) - rank(a); }).slice(0, ADAPTER_MAX).sort(function (a, b) { return a.file < b.file ? -1 : 1; });

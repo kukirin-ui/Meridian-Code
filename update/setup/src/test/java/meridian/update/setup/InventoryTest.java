@@ -837,4 +837,15 @@ public class InventoryTest {
         assertTrue(Inventory.missing("a b", "HAVE a\r\nHAVE b\n").isEmpty());
         assertEquals("clang-tidy is not clang", java.util.Arrays.asList("clang"), Inventory.missing("clang", "HAVE clang-tidy\n"));
     }
+
+    /** what "Use mobile data" is about to cost: ports that share a package fetch it once, LiteRT-LM's wheel beside them */
+    @org.junit.Test public void theServersSayWhatTheyDownload() throws Exception {
+        java.nio.file.Path f = null;
+        for (java.nio.file.Path d = java.nio.file.Paths.get("").toAbsolutePath(); d != null && f == null; d = d.getParent()) { java.nio.file.Path x = d.resolve("update/setup/conf/engines.json"); if (java.nio.file.Files.isRegularFile(x)) f = x; }
+        String e = java.nio.file.Files.readString(f); org.json.JSONObject o = new org.json.JSONObject(e);
+        long gpu = o.getJSONObject("8080").getLong("bytes"), cpu = o.getJSONObject("8084").getLong("bytes");
+        org.junit.Assert.assertEquals(gpu + cpu + Inventory.LITERT_BYTES, Inventory.serverBytes(e, java.util.Arrays.asList("8080", "8081", "8082", "8083", "8084", "8085", "8087")));
+        org.junit.Assert.assertEquals(cpu, Inventory.serverBytes(e, java.util.Arrays.asList("8084")));
+        org.junit.Assert.assertEquals(0, Inventory.serverBytes(e, new java.util.ArrayList<>()));
+    }
 }

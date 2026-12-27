@@ -1,6 +1,7 @@
 package meridian.peer.online;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -14,6 +15,8 @@ import java.util.Map;
 public final class TripLog {
     /** a reading every 5 s for three hours, and the steps between them; then the oldest lines go, never the sums */
     static final int MOST = 4000;
+    /** the newest steps Core's own page shows */
+    static final int SHOWN = 100;
 
     /** one reading; a value below 0 was not read */
     public static final class Reading {
@@ -23,7 +26,7 @@ public final class TripLog {
     private final List<String> lines = new ArrayList<>();
     private int dropped, readings, steps, failed, helperGone; private long first = -1, last;
     private long memLow = Long.MAX_VALUE, memHigh = -1; private double hotFirst = -1, hotLast = -1, hotMost = -1, heldMost = -1; private int pctFirst = -1, pctLast = -1, thermalMost = -1; private boolean helperWas = true;
-    private final List<Object[]> slow = new ArrayList<>();
+    private final List<Object[]> slow = new ArrayList<>(); private final List<Object> done = new ArrayList<>();
 
     /** at: ms since the trip began */
     public synchronized void read(long at, Reading r) {
@@ -38,11 +41,26 @@ public final class TripLog {
     }
 
     /** one step of the agent and how it ended */
-    public synchronized void step(long at, String tool, Map<String, Object> args, long ms, boolean ok, String why) {
+    public synchronized void step(long at, String tool, Map<String, Object> args, long ms, boolean ok, String why) { step(at, 0, "", tool, args, ms, ok, why); }
+    /** clock: the time of day it began (ms since 1970), who: the agent's name */
+    public synchronized void step(long at, long clock, String who, String tool, Map<String, Object> args, long ms, boolean ok, String why) {
         seen(at); steps++; if (!ok) failed++;
         String w = words(tool, args); slow.add(new Object[] { ms, w }); slow.sort((a, b) -> Long.compare((Long) b[0], (Long) a[0])); if (slow.size() > 5) slow.remove(5);
         String y = why == null ? "" : why.replaceAll("\\s+", " ").trim();
-        add(at, "STEP   " + w + " | " + ms + " ms" + (ok ? "" : " | FAILED" + (y.isEmpty() ? "" : ": " + (y.length() > 160 ? y.substring(0, 160) + "…" : y))));
+        Map<String, Object> d = new LinkedHashMap<>(); d.put("at", (double) clock); d.put("who", who); d.put("tool", tool); d.put("what", w.length() > tool.length() ? w.substring(tool.length()).trim() : ""); d.put("ms", (double) ms); d.put("ok", ok); d.put("why", cut(y));
+        done.add(d); if (done.size() > SHOWN) done.remove(0);
+        add(at, "STEP   " + w + " | " + ms + " ms" + (ok ? "" : " | FAILED" + (y.isEmpty() ? "" : ": " + cut(y))));
+    }
+    private static String cut(String y) { return y.length() > 160 ? y.substring(0, 160) + "…" : y; }
+
+    /** for Core's own page: the sums as values (what was not read is left out) and the newest steps, newest first */
+    public synchronized Map<String, Object> data() {
+        Map<String, Object> m = new LinkedHashMap<>(); m.put("ms", (double) (first < 0 ? 0 : last - first)); m.put("steps", (double) steps); m.put("failed", (double) failed);
+        if (memHigh >= 0) m.put("memLow", (double) memLow);
+        if (hotMost >= 0) { m.put("hotFirst", hotFirst); m.put("hotMost", hotMost); }
+        if (heldMost >= 0) m.put("held", heldMost);
+        if (readings > 0) m.put("helperGone", (double) helperGone);
+        List<Object> l = new ArrayList<>(done); java.util.Collections.reverse(l); m.put("list", l); return m;
     }
 
     static String words(String tool, Map<String, Object> a) {

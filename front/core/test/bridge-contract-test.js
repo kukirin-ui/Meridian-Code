@@ -35,6 +35,14 @@ for (const [name, at] of [["call", "public String call("], ["start", "public voi
   const body = bridge.slice(bridge.indexOf(at)), deny = body.indexOf("Decision.DENY"), ask = body.indexOf("go = allowed(method, argsJson)"), no = body.indexOf("go == null"), run = body.indexOf("answer(go, argsJson)");
   assert(deny > 0 && deny < ask && ask < no && no < run, name + ": refused calls end first, the owner is asked, and only his yes reaches answer()");
 }
+/* what a yes turns into is asked of the gate once more (answer()): "Use mobile data" became setup.mobile, which the gate did
+   not know, so setup never ran on mobile data (S26, 4.2.0). Every method the page starts or a yes answers with is in its table */
+const table = fs.readFileSync(path.resolve(__dirname, "../../shell/src/main/java/com/meridian/shell/NativeConfirm.java"), "utf8");
+const page = fs.readFileSync(path.resolve(__dirname, "../web/core-page.js"), "utf8");
+const known = (m) => table.includes('"' + m + '"');
+const wanted = new Set([...gate.matchAll(/return "([a-z]+\.[A-Za-z]+)";/g), ...page.matchAll(/goBtn\("([a-z]+\.[A-Za-z]+)"/g), ...page.matchAll(/data-start="([a-z]+\.[A-Za-z]+)"/g), ...page.matchAll(/\bstart\("([a-z]+\.[A-Za-z]+)"/g)].map((x) => x[1]));
+assert(wanted.has("setup.mobile") && wanted.size > 5, "the methods are read from the page and the gate");
+for (const m of wanted) assert(known(m), "Core's gate does not know " + m + ", which its own page or a yes uses");
 assert(source.includes("protected void onStop()") && source.includes("confirm.clear()"), "Core must clear NativeConfirm windows when backgrounded");
 assert(bridge.includes("JSONObject.quote(out)"), "callback payload must remain JSON-string escaped");
 assert(source.includes("private boolean closing() { return isFinishing() || isDestroyed(); }"), "the bridge must detect Activity teardown");
@@ -154,7 +162,7 @@ assert(detachedAuth && pairingConnection.includes("if (" + detachedAuth[1] + " !
 
 
 /* Every literal page call/start must have a native route; every start target must be classified long-running. */
-const corePageFiles = ["core-page.js", "core-models.js", "core-theme-studio.js", "mock-core.js"];
+const corePageFiles = ["core-page.js", "core-models.js", "core-claude.js", "core-theme-studio.js", "mock-core.js"];
 const directCalls = new Set();
 const directStarts = new Set();
 for (const file of corePageFiles) {

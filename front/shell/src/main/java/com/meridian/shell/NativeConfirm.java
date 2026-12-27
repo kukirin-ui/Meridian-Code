@@ -357,7 +357,7 @@ public final class NativeConfirm {
         c("net.hard.enable", "core.care"); c("net.hard.disable", "core.care");
         /* the gate for an agent outside the phone (peer/online): opening it and letting something through is confirmed; closing and refusing never wait */
         c("online.on", "core.online", need(num("hours", 1, 12))); c("online.allow", "core.online", need(str("id", 1, 80, IDS)));
-        m("online.status"); m("online.off"); m("online.refuse", need(str("id", 1, 80, IDS))); m("online.revoke", need(str("grant", 1, 80, IDS)));
+        m("online.status"); m("online.trip"); m("online.off"); m("online.refuse", need(str("id", 1, 80, IDS))); m("online.revoke", need(str("grant", 1, 80, IDS)));
         /* Termux install: these only open Android's own screens, which ask the owner themselves (like setup.permit): the waiting
            install screen again, and Android's uninstall screen for a Termux add-on from another source */
         m("termux.install.reopen");
@@ -365,7 +365,7 @@ public final class NativeConfirm {
         m("termux.link");
         m("termux.install.remove", need(oneOf("pkg", "com.termux", "com.termux.api", "com.termux.boot", "com.termux.widget", "com.termux.styling",
             "com.termux.tasker", "com.termux.window", "com.termux.x11")));
-        c("setup.run", "core.setup"); c("setup.tools", "core.setup"); c("termux.install", "core.setup"); c("platform.rebuild", "core.setup");
+        c("setup.run", "core.setup"); c("setup.mobile", "core.setup"); c("setup.tools", "core.setup"); c("termux.install", "core.setup"); c("platform.rebuild", "core.setup");
         c("setup.removeOld", "core.setup", need(str("path", 1, 500, "[^\\n\\x00]*")));
         c("setup.answer", "core.setup", need(bool("yes")), str("id", 0, 80, "[A-Za-z0-9_.:-]*"));
         c("selftest.start", "core.selftest", need(oneOf("size", "quick", "full")), str("scope", 0, 120, "[a-zA-Z0-9_, -]*"));

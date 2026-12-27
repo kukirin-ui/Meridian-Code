@@ -57,7 +57,7 @@ function page(search, beforePage, main) {
   c.MeridianTheme = Object.assign({}, engine(), { publish(t) { const d = t ? Object.assign({}, t, { v: 1 }) : { v: 1, name: "Meridian", reset: true }; return JSON.parse(c.MeridianData.pub("prm.theme", JSON.stringify(d))); }, preview() { } });
   for (const f of ["meridian-clock.js", "meridian-tw.js", "meridian-looks.js", "theme-presets.js", "meridian-icons.js", "mock-core.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
   if (typeof beforePage === "function") beforePage(c);
-  for (const f of ["core-theme-studio.js", "core-models.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
+  for (const f of ["core-theme-studio.js", "core-models.js", "core-claude.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
   /* a click on the first button whose attribute matches, as the page's own delegated handler sees it */
   c.click = function (attr, val) {
     const re = new RegExp("<button[^>]*" + attr + '="' + (val || '[^"]*') + '"[^>]*>');
@@ -89,7 +89,7 @@ ok((p.html().match(/class="tw-page"/g) || []).length === 1, "one page body");
 
 p.c.coreView("platform");
 ok(/Advanced Mode/.test(p.html()) && !/data-tab-ui="exit"/.test(p.html()) && /data-key="exit"><kbd>F10<\/kbd>Save &amp; Exit/.test(p.html()), "Advanced Mode: the tabs across the top have no Save & Exit; it is only the footer key (F10)");
-ok(["main", "device", "models", "health", "knowledge", "apps", "theme", "voice", "system"].every((id) => p.html().indexOf('data-tab-ui="' + id + '"') >= 0) && (p.html().match(/data-tab-ui="/g) || []).length === 9, "the nine grouped categories are the tabs");
+ok(["main", "device", "models", "health", "knowledge", "apps", "theme", "voice", "claude", "system"].every((id) => p.html().indexOf('data-tab-ui="' + id + '"') >= 0) && (p.html().match(/data-tab-ui="/g) || []).length === 10, "the ten grouped categories are the tabs");
 { const e = page("?mock=1&ready=1"); e.c.coreMode("adv"); e.c.coreView("exit");
   ok(!/role="tab"[^>]*class="on"/.test(e.html()) && /<b>Save &amp; Exit\.<\/b>/.test(e.html()), "on the Save & Exit page no category is lit and the footer names it"); }
 { const sy = page("?mock=1&ready=1"); sy.c.coreMode("adv"); sy.c.coreView("security");
@@ -678,6 +678,17 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(told.indexOf("online.off{}") >= 0 && /Off: nobody can come in/.test(on.html()), "Switch off shuts it");
   on.c.coreView("net"); const asks = told.length; await late(2600);
   ok(told.length <= asks + 1, "nothing asks for its state while another page is open");
+  /* Core's Claude category: the state and the steps Core gives, and faults that name a real version */
+  const cl = page("?mock=1&ready=1"); cl.c.coreMode("adv"); cl.c.coreView("claudelink"); await late(900);
+  ok(/Claude is not connected/.test(cl.html()) && /data-go="online"/.test(cl.html()) && /not an Anthropic product/.test(cl.html()), "Claude: not connected, and the way to connect");
+  cl.c.coreView("claudedid"); await late(900);
+  ok(/8, 1 failed/.test(cl.html()) && /Ran a command/.test(cl.html()) && /Termux did not finish/.test(cl.html()) && /tap at 219, 640/.test(cl.html()) && (cl.html().match(/<li class="/g) || []).length === 6, "What it did: Core's sums, the newest six steps, and why one failed");
+  cl.c.click("data-claude-all", "1"); ok((cl.html().match(/<li class="/g) || []).length === 8, "and all of them on a tap");
+  const logs = fs.readFileSync(require("path").join(__dirname, "../../../CHANGELOG.md"), "utf8"), F = cl.c.CoreClaude.FOUND;
+  cl.c.coreView("claudefound"); ok((cl.html().match(/<li class="ok"/g) || []).length === F.filter((f) => f[0]).length && F.every((f) => !f[0] || logs.indexOf("## " + f[0] + " ") >= 0), "Found: every repair names a version of the changelog");
+  cl.c.click("data-claude-open", "1"); ok((cl.html().match(/<li class="wait"/g) || []).length === F.filter((f) => !f[0]).length, "and what is still open is said too");
+  ok(/Claude is in/.test(cl.c.CoreClaude.link({ on: true, agents: [{ grant: "g", name: "Claude", host: "claude.ai", calls: 3, hands: 41 }] })) && /for 41 min more/.test(cl.c.CoreClaude.link({ on: true, agents: [{ grant: "g", name: "Claude", host: "claude.ai", calls: 3, hands: 41 }] })) && /Claude is not in/.test(cl.c.CoreClaude.link({ on: true, agents: [{ name: "Other", host: "x" }] })), "connected: how long it may use the apps; another agent is not called Claude");
+  const none = page("?mock=1&ready=1&trip=none"); none.c.coreMode("adv"); none.c.coreView("claudedid"); await late(900); ok(/Nothing yet/.test(none.html()), "no visit: nothing is made up");
   const m = page("?mock=1&ready=1");
   m.c.coreView("boot"); await wait(); m.c.coreView("boot");
   ok(/Model \(on the phone\)/.test(m.html()) && /Models on the phone/.test(m.html()) && /data-mdl-pick="8087"/.test(m.html()), "Boot: each port's own model, and the model folder", (m.html().match(/8087 · litert[\s\S]{0,900}/) || [""])[0]);

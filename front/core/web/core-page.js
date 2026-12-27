@@ -34,6 +34,7 @@
     ["apps", "Apps", [["apps", "Apps"]]],
     ["theme", "Theme", [["theme", "Suite theme"]]],
     ["voice", "Voice", [["aurora", "Aurora"]]],
+    ["claude", "Claude", [["claudelink", "Connection"], ["claudedid", "What it did"], ["claudefound", "Found"]]],
     ["system", "System", [["termux", "Termux"], ["setup", "Setup"], ["selftest", "Self-Test"], ["care", "Upkeep"], ["learn", "Learning"], ["net", "Network"], ["online", "Online"], ["security", "Security"]]]
   ];
   var HELP = {
@@ -57,6 +58,9 @@
     care: "The Caretaker's last upkeep run.",
     learn: "Training rows exported from verified work.",
     net: "Core's network probe.",
+    claudelink: "Claude, the agent Meridian is built with: whether it is connected to this phone now.",
+    claudedid: "Every step an agent took on this phone in its last visit, as Core measured it. What was typed or run is not kept.",
+    claudefound: "Faults Claude saw while using Meridian on a phone, and the version that repaired each.",
     online: "Lets an online agent (Claude, ChatGPT or another with MCP) use Meridian's tools over the internet, only while this is on. It reads the library by itself. Before it touches, runs or changes anything it asks you.",
     security: "Wireless debugging gives Core shell rights without root: the full profile and the live readings need it.",
     exit: "The changes waiting to be applied. Save applies all of them; Discard drops them; Defaults sets the look back."
@@ -1298,22 +1302,32 @@
   }
 
   /* the gate for an agent outside this phone (peer/online, Core's OnlineApi). The page asks for its state every two seconds while it is on screen */
+  var trip = null, claudeAll = false, claudeOpen = false, onlineFor = "";   /* Core's Claude category (core-claude.js) draws from the same state */
   var online = null, onlineSeen = "", onlineNote = "", onlineBusy = false, onlineTimer = 0, onlineHours = 2;
   function onlineTook(r, say) {
     onlineBusy = false; if (!r || r.on === undefined) r = { ok: false, why: r && r.why || "Core did not answer.", on: false, net: true, canAsk: true };
     var seen = JSON.stringify(r); if (say) onlineNote = r.ok === false ? r.why : ""; online = r;
-    if (panel === "online" && (say || seen !== onlineSeen)) { onlineSeen = seen; draw(); }
+    if ((panel === "online" || panel === "claudelink") && (say || seen !== onlineSeen)) { onlineSeen = seen; draw(); }
   }
+  function onlineSoon() { if (onlineTimer && onlineFor === panel) return; onlineFor = panel; W.setTimeout(onlineLook, 0); }   /* another page of these: its state is asked at once */
   function onlineLook() {
     if (onlineTimer) W.clearTimeout(onlineTimer); onlineTimer = 0;
-    if (panel !== "online" || mode !== "adv") return;
+    var did = panel === "claudedid"; if ((panel !== "online" && panel !== "claudelink" && !did) || mode !== "adv") return;
     onlineTimer = W.setTimeout(onlineLook, 2000);
-    if (!onlineBusy && !(W.document && W.document.hidden)) start("online.status", {}, function (r) { onlineTook(r, false); });
+    if (W.document && W.document.hidden) return;
+    if (did) { start("online.trip", {}, function (r) { r = r || { ok: false, why: "no answer" }; var same = JSON.stringify(r) === JSON.stringify(trip); trip = r; if (!same && panel === "claudedid") draw(); }); return; }
+    if (!onlineBusy) start("online.status", {}, function (r) { onlineTook(r, false); });
   }
   function onlineDo(method, args) { if (onlineBusy) return; onlineBusy = true; onlineNote = ""; start(method, args, function (r) { onlineTook(r, true); }); draw(); }
+  function drawClaude() {
+    if (!bridge()) return disconnected();
+    if (panel === "claudefound") return W.CoreClaude.found(claudeOpen);
+    onlineSoon();
+    return panel === "claudedid" ? W.CoreClaude.did(trip, claudeAll) : W.CoreClaude.link(online) + (onlineNote ? TW().pre(onlineNote) : "");
+  }
   function drawOnline() {
     if (!bridge()) return disconnected();
-    if (!onlineTimer) W.setTimeout(onlineLook, 0);
+    onlineSoon();
     var s = online || {}, off = onlineBusy ? " disabled" : "", h = "";
     var state = !online ? "Asking Core…" : !s.on ? "Off: nobody can come in" : !s.address ? "Opening the tunnel in Termux…" : "On, for " + Math.floor((s.minutesLeft || 0) / 60) + " h " + Math.floor((s.minutesLeft || 0) % 60) + " min more";
     var top = kv([["Online access", state], ["Tools", !s.on ? "" : s.tools ? s.tools + " ready" : s.toolsWhy ? "not ready" : "being read from Parallel…"], ["Last time", !s.on && s.ended ? s.ended : ""]]);
@@ -1474,6 +1488,7 @@
     if (panel === "learn") return drawValues("learn.state", "learn.run");
     if (panel === "net") return drawNetwork();
     if (panel === "online") return drawOnline();
+    if (panel.indexOf("claude") === 0) return drawClaude();
     if (panel === "security") return drawSecurity();
     if (panel === "exit") return drawExit();
     return disconnected();
@@ -1500,7 +1515,8 @@
     if (mode === "adv" && t && t[2].length > 1) h += TW().tabs(t[2], panel, "data-tab");
     h += '<div class="tw-page">' + inner + "</div></main>";
     var help = mode === "ez" ? "<b>EZ Mode.</b> The phone and Core on one screen. Advanced Mode has every setting and table." : "<b>" + esc(t ? t[1] : "Save & Exit") + ".</b> " + esc(HELP[panel] || "");
-    h += '<footer class="u-ft"><div class="u-help">' + help + '</div><div class="u-keys">'
+    /* what the last tap answered stands where the eye is, on every panel; it used to stand under the page's last card, or nowhere */
+    h += '<footer class="u-ft">' + (note ? '<div class="u-help u-said" role="status">' + esc(String(note).slice(0, 400)) + '</div>' : '<div class="u-help">' + help + '</div>') + '<div class="u-keys">'
       + '<button type="button" data-key="back"><kbd>◀</kbd>Back</button>'
       + '<button type="button" data-key="mode"><kbd>F7</kbd>' + (mode === "ez" ? "Advanced" : "EZ Mode") + "</button>"
       + '<button type="button" data-key="exit"><kbd>F10</kbd>Save &amp; Exit</button></div></footer>';
@@ -1532,6 +1548,9 @@
     if (newMain && y) newMain.scrollTop = y;
     scrollWanted = newMain && y && newMain.scrollTop < y - 1 ? y : 0;
     if (newTabs && x) newTabs.scrollLeft = x;
+    /* another panel: its category comes into sight in the strip, also when a button or Aurora opened it */
+    var lit = !keep && newTabs ? root.querySelector(".u-tabs button.on") : null;
+    if (lit && (lit.offsetLeft < newTabs.scrollLeft || lit.offsetLeft + lit.offsetWidth > newTabs.scrollLeft + newTabs.clientWidth)) newTabs.scrollLeft = Math.max(0, lit.offsetLeft - (newTabs.clientWidth - lit.offsetWidth) / 2);
     paint();
     syncLive();
     if (panel === "theme" && W.CoreThemeStudio) W.CoreThemeStudio.paint(root, studio);
@@ -1981,6 +2000,8 @@
     if (b.hasAttribute("data-gov-refresh")) { govState = null; govStateAt = 0; govStateError = ""; requestGovState(); draw(); return; }
     if (b.hasAttribute("data-board-refresh")) { boardState = null; boardStateAt = 0; boardStateError = ""; requestBoardState(true); draw(); return; }
     if (b.hasAttribute("data-net-refresh")) { netProbeState = null; netProbeError = ""; requestNetProbe(); draw(); return; }
+    if (b.hasAttribute("data-claude-all")) { claudeAll = !claudeAll; draw(); return; }
+    if (b.hasAttribute("data-claude-open")) { claudeOpen = at("data-claude-open") === "1"; draw(); return; }
     if (b.hasAttribute("data-online-hours")) { onlineHours = Number(at("data-online-hours")) || 2; draw(); return; }
     if (b.hasAttribute("data-online-on")) { onlineDo("online.on", { hours: onlineHours }); return; }
     if (b.hasAttribute("data-online-off")) { onlineBusy = false; onlineDo("online.off", {}); return; }

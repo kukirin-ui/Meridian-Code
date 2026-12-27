@@ -24,7 +24,7 @@ public final class PortHealthTest {
         assumeTrue(Programs.has("python3", "curl", "pgrep"));
         home = Files.createTempDirectory("healthhome"); fake = Files.createDirectories(home.resolve("fake"));
         bin = home.resolve("llama-server"); Files.copy(Paths.get("../start-port/src/test/resources/fake-llama-server"), bin); bin.toFile().setExecutable(true);
-        a = 20000 + (int) (Math.random() * 20000); b = a + 1;
+        a = twoFree(); b = a + 1;
         serve(a, "/m/Qwen3.5-4B-Q4_K_M.gguf"); serve(b, "/m/other.gguf");
     }
     @After public void tearDown() throws Exception {
@@ -32,11 +32,19 @@ public final class PortHealthTest {
         Path pids = fake.resolve("pids");
         if (Files.exists(pids)) for (String l : Files.readAllLines(pids)) if (!l.isBlank()) ProcessHandle.of(Long.parseLong(l.trim())).ifPresent(ProcessHandle::destroyForcibly);
     }
+    /** the first of two ports side by side that nothing holds: a port picked blindly can belong to a test that runs beside this one */
+    static int twoFree() throws Exception {
+        for (int i = 0; i < 200; i++) {
+            int p = 20000 + (int) (Math.random() * 12000);
+            try (java.net.ServerSocket x = new java.net.ServerSocket(p); java.net.ServerSocket y = new java.net.ServerSocket(p + 1)) { if (x.isBound() && y.isBound()) return p; } catch (java.io.IOException taken) { /* the next pair */ }
+        }
+        throw new AssertionError("no two free ports side by side");
+    }
     void serve(int port, String model) throws Exception {
         ProcessBuilder pb = new ProcessBuilder(bin.toString(), "-m", model, "-c", "4096", "--host", "127.0.0.1", "--port", String.valueOf(port));
         pb.environment().put("HOME", home.toString()); pb.redirectErrorStream(true).redirectOutput(home.resolve("log" + port).toFile()); pb.start();
         for (int i = 0; i < 100; i++) { if (run("curl -s -m 1 http://127.0.0.1:" + port + "/health").contains("ok")) return; Thread.sleep(100); }
-        fail("the stand-in did not start");
+        fail("the stand-in did not start: " + Files.readString(home.resolve("log" + port)));
     }
     String run(String cmd) throws Exception {
         ProcessBuilder pb = new ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true); pb.environment().put("HOME", home.toString()); pb.environment().put("MERIDIAN_ENGINE", Paths.get("..").toAbsolutePath().normalize().toString());

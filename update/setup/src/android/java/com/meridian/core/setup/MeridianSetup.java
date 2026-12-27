@@ -133,12 +133,12 @@ public final class MeridianSetup {
         Inventory.Item emb = seen.item("model:embedding"); JSONArray files = manifest(c).optJSONArray("embedding");
         if (emb != null && !"ok".equals(emb.state) && files != null)
             for (int i = 0; i < files.length(); i++) { JSONObject f = files.optJSONObject(i); if (f != null) model += f.optLong("size"); }
-        boolean engines = false; for (Inventory.Item i : seen.items) engines |= i.id.startsWith("bin:") && !"ok".equals(i.state);
+        java.util.List<String> servers = new java.util.ArrayList<>(); for (Inventory.Item i : seen.items) if (i.id.startsWith("bin:") && !"ok".equals(i.state)) servers.add(i.id.substring(4));
         Map<String, Long> parts = new LinkedHashMap<>();
         if (model > 0) parts.put("The search model (Qwen3-Embedding 0.6B)", model);
         if (aurora > 0) parts.put("Aurora's voice and ears", aurora);
         if (seen.download != null && seen.download > 0) parts.put("Termux packages", seen.download);
-        if (engines) parts.put("Model servers", 0L);
+        if (!servers.isEmpty()) parts.put("Model servers", Inventory.serverBytes(engines(c), servers));
         return MobileData.question(parts, roaming(c));
     }
     /** one line for the other downloads of this page, whose Allow says nothing about the network; "" on Wi-Fi */

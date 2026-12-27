@@ -46,6 +46,16 @@ function page(core) {
   await new Promise((res) => setTimeout(res, 700));
   ok(out && out[0] === "open gaming" && out[1] === null, "the sentence said after the tap reaches the caller when Core ends the turn", JSON.stringify(out));
   ok(p.w.document.events.includes("listening") && p.w.document.events.includes("idle"), "the button hears listening, then idle");
+  /* the ears go off again with the sentence when the tap itself turned them on (seen on a phone: one tap, and she listened
+     for a quarter of an hour), and stay on when the owner had them on */
+  for (const [name, start, stops] of [["off before the tap", { on: false, wanted: false }, true], ["on before the tap", { on: true, wanted: true }, false], ["wanted, ended by Android", { on: false, wanted: true }, false]]) {
+    const ear = Object.assign({ models: {} }, start); heardNow = null;
+    p = page({ answer: (op) => { if (op === "stop") { ear.on = false; ear.wanted = false; } return op === "state" ? ear : { ok: true }; }, heard: () => heardNow });
+    p.w.MeridianData.auralisListen = () => { ear.on = true; ear.wanted = true; };
+    p.V.listen(() => {}); heardNow = { final: true, at: Date.now() + 10, text: "open gaming", addressed: true };
+    await new Promise((res) => setTimeout(res, 500));
+    ok(p.calls.some((c) => c[0] === "stop") === stops && ear.on === !stops, "the ears " + (stops ? "go off again" : "stay on") + " after the sentence: " + name, JSON.stringify(ear));
+  }
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e && e.stack || e); process.exit(1); });

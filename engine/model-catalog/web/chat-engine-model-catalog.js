@@ -60,7 +60,7 @@ function scanModels(folder) {
       if (moved) { m.file = moved.path; m.missing = false; if (X.mesh.loaded === m.id) X.mesh.loaded = ""; }
       else m.missing = true;
     });
-    saveX(); paint();
+    saveX(); paint(); chatFire("scanned");
   });
 }
 function addModel(path, mmproj, bytes) {

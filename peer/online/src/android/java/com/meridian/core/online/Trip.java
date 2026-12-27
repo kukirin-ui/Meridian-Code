@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 
+import meridian.kernel.json.Json;
 import meridian.peer.online.TripLog;
 
 /** The measuring while an agent is at work (TripLog): begins with its first step, one reading every 5 s, rests when it has been
@@ -25,10 +26,12 @@ import meridian.peer.online.TripLog;
 final class Trip {
     private static final long EVERY = 5000, STILL = 5 * 60_000L;
     private final Context c; private final BooleanSupplier open; private final TripLog log = new TripLog(); private final long t0 = SystemClock.elapsedRealtime();
-    private volatile long used; private Thread reader;
+    private volatile long used; private volatile boolean fresh; private Thread reader;
     Trip(Context c, BooleanSupplier open) { this.c = c; this.open = open; }
 
-    void step(String tool, Map<String, Object> args, long began, boolean ok, String why) { log.step(began - t0, tool, args, SystemClock.elapsedRealtime() - began, ok, why); }
+    void step(String client, String tool, Map<String, Object> args, long began, boolean ok, String why) {
+        long ms = SystemClock.elapsedRealtime() - began; log.step(began - t0, System.currentTimeMillis() - ms, client, tool, args, ms, ok, why); fresh = true;
+    }
     /** an agent does something now: readings run */
     synchronized void awake() {
         used = SystemClock.elapsedRealtime();
@@ -36,6 +39,7 @@ final class Trip {
         reader = new Thread(() -> {
             while (open.getAsBoolean() && SystemClock.elapsedRealtime() - used < STILL) {
                 try { log.read(SystemClock.elapsedRealtime() - t0, read()); } catch (RuntimeException e) { Log.w("MeridianOnline", "a reading was missed", e); }
+                if (fresh) { fresh = false; keep(); }   /* an update of Core ends it at once: what was done is already in the file */
                 try { Thread.sleep(EVERY); } catch (InterruptedException e) { break; }
             }
             keep();
@@ -43,9 +47,15 @@ final class Trip {
     }
     String text(int most) { return log.text(most); }
 
+    Map<String, Object> data() { return log.data(); }
+
     private static File file(Context c) { return new File(c.getFilesDir(), "online-last-trip.txt"); }
-    private void keep() { try { Files.write(file(c).toPath(), log.text(2000).getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { Log.w("MeridianOnline", "the trip was not kept", e); } }
+    private static File steps(Context c) { return new File(c.getFilesDir(), "online-last-trip.json"); }
+    private void keep() { try { Files.write(file(c).toPath(), log.text(2000).getBytes(StandardCharsets.UTF_8)); Files.write(steps(c).toPath(), Json.json(log.data()).getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { Log.w("MeridianOnline", "the trip was not kept", e); } }
     static String before(Context c) { try { return file(c).isFile() ? new String(Files.readAllBytes(file(c).toPath()), StandardCharsets.UTF_8) : ""; } catch (IOException e) { return ""; } }
+
+    /** the last visit's sums and steps, null when none is kept */
+    static Object dataBefore(Context c) { try { return steps(c).isFile() ? Json.parse(new String(Files.readAllBytes(steps(c).toPath()), StandardCharsets.UTF_8)) : null; } catch (IOException | RuntimeException e) { Log.w("MeridianOnline", "the last trip was not read", e); return null; } }
 
     private TripLog.Reading read() {
         TripLog.Reading r = new TripLog.Reading();

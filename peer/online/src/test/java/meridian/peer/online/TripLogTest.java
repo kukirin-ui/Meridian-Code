@@ -23,6 +23,16 @@ public class TripLogTest {
         assertTrue(t, t.contains("went off 1 time; on now")); assertTrue(t, t.contains("STEP   phone_touch do=tap x=219 | 320 ms")); assertTrue(t, t.contains("FAILED: Termux did not finish"));
         assertFalse("what was typed or run is not kept", t.contains("secret")); assertTrue(t.indexOf("60000 ms") < t.indexOf("320 ms"));
     }
+    @Test public void coresPageGetsTheSumsAndTheNewestStepsFirst() {
+        TripLog l = new TripLog(); assertFalse("what was not read is left out", l.data().containsKey("hotMost"));
+        l.read(0, r(3000, 33.0, true, 0)); l.read(5000, r(1500, 36.5, true, 0.49));
+        Map<String, Object> run = new LinkedHashMap<>(); run.put("command", "echo secret"); l.step(6000, 1000, "Claude", "run_command", run, 60, false, "no"); l.step(7000, 2000, "Claude", "app_list", new LinkedHashMap<>(), 5, true, "");
+        Map<String, Object> d = l.data(); java.util.List<?> s = (java.util.List<?>) d.get("list");
+        assertEquals(2.0, d.get("steps")); assertEquals(1.0, d.get("failed")); assertEquals(1500.0, d.get("memLow")); assertEquals(36.5, d.get("hotMost")); assertEquals(7000.0, d.get("ms"));
+        assertEquals("app_list", ((Map<?, ?>) s.get(0)).get("tool")); assertEquals("", ((Map<?, ?>) s.get(0)).get("what")); assertEquals("Claude", ((Map<?, ?>) s.get(1)).get("who")); assertEquals("no", ((Map<?, ?>) s.get(1)).get("why"));
+        assertFalse("what was run is not kept", d.toString().contains("secret"));
+        for (int i = 0; i < 300; i++) l.step(8000 + i, 3000, "Claude", "app_list", new LinkedHashMap<>(), 5, true, ""); assertEquals(TripLog.SHOWN, ((java.util.List<?>) l.data().get("list")).size()); assertEquals(302.0, l.data().get("steps"));
+    }
     @Test public void aLongTripKeepsItsSums() {
         TripLog l = new TripLog(); l.read(0, r(500, 50, true, 0)); for (int i = 1; i < TripLog.MOST + 50; i++) l.read(i * 5000L, r(3000, 34, true, 0));
         String t = l.text(5); assertTrue(t, t.contains("Free memory: 500 to 3000 MB")); assertTrue(t, t.contains("50.0 °C at most")); assertTrue(t, t.contains((TripLog.MOST + 45) + " older lines left out"));

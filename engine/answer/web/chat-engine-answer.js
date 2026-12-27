@@ -300,6 +300,11 @@ function facts(m, why, need, old) {
     { id: m.id, name: m.name, billions: Number(paramsOf(m)) || 0, small: smallModel(m), need: need, level: need || meshLevel(m), why: old ? old.why.split(" · ")[0] + " · " + path.join(" → ") : why, path: path, canStep: auto });
 }
 function saying(status, name) { live = { id: "", text: "", status: status, seat: name }; paint(); }
+/* the largest model below this one whose file is on the phone: for one that does not fit into the free memory */
+function meshSmaller(cur, tried) {
+  const size = function (m) { return Number(m.bytes) || (Number(paramsOf(m)) || 0) * 6e8; };
+  return meshUsable().filter(function (m) { return m.id !== cur.id && tried.indexOf(m.id) < 0 && size(m) < size(cur); }).sort(function (a, b) { return size(b) - size(a); })[0] || null;
+}
 /* the next stronger model whose file is on the phone, loaded: { m, ok, msg }, or null when there is none */
 async function loadStronger(cur, path) {
   let nx = meshNext(cur), lr = null;
@@ -350,7 +355,7 @@ MeridianEngines.answer("models", "ready", async function (i, ctx) {
     const lr = await meshLoad(p.m);
     if (lr.ok || userStop) break;
     tried.push(p.m.id); if (!lr.missing) failed.push(p.m.name);
-    const up = lr.missing ? null : meshNext(p.m, tried), alt = lr.missing ? meshRoute(w.need, tried, w.weak) : up ? { m: up, why: p.why, need: p.need } : null;
+    const up = lr.missing || lr.nofit ? null : meshNext(p.m, tried), lower = lr.missing || up ? null : meshSmaller(p.m, tried), alt = lr.missing ? meshRoute(w.need, tried, w.weak) : up || lower ? { m: up || lower, why: p.why, need: p.need } : null;
     if (!alt) return { verdict: "failed", slot: slot, model: facts(p.m, p.why, p.need), why: String(lr.msg || "It did not start."), failed: failed.filter(function (x) { return x !== p.m.name; }) };
     p = alt;
   }

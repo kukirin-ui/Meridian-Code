@@ -20,6 +20,8 @@ public final class TermuxStream {
 
     /** the most output kept: older output is dropped first, and the record says so */
     public static final int CAP = 40000;
+    /** for what Core reads itself and must have whole (a model file's header is 65536 characters): beyond it the job failed */
+    public static final int WHOLE = 200000;
     /** Android's own netcat; a test passes the one it has */
     public static final String NC = "/system/bin/toybox nc";
 
@@ -60,7 +62,8 @@ public final class TermuxStream {
     private static final Pattern EXIT = Pattern.compile("\nexit (\\d+)\\s*$");
 
     /** reads the job to its end */
-    public static Result read(BufferedReader rd, Listener l) throws IOException {
+    public static Result read(BufferedReader rd, Listener l) throws IOException { return read(rd, l, CAP); }
+    public static Result read(BufferedReader rd, Listener l, int cap) throws IOException {
         Result res = new Result();
         StringBuilder sb = new StringBuilder();
         String first = rd.readLine();
@@ -69,17 +72,18 @@ public final class TermuxStream {
         char[] buf = new char[8192]; int n; long last = 0;
         while ((n = rd.read(buf)) > 0) {
             sb.append(buf, 0, n);
-            if (sb.length() > CAP * 2) sb.delete(0, sb.length() - CAP);
+            if (sb.length() > cap * 2) sb.delete(0, sb.length() - cap);
             long now = System.currentTimeMillis();
             if (l != null && now - last > 250) { last = now; l.text(tail(sb)); }
         }
         Matcher m = EXIT.matcher(sb);
         if (m.find()) res.code = Integer.parseInt(m.group(1));
-        res.text = tail(sb);
+        res.text = tail(sb, cap);
         return res;
     }
 
-    public static String tail(CharSequence sb) {
-        return sb.length() <= CAP ? sb.toString() : "[earlier output trimmed]\n" + sb.subSequence(sb.length() - CAP, sb.length());
+    public static String tail(CharSequence sb) { return tail(sb, CAP); }
+    public static String tail(CharSequence sb, int cap) {
+        return sb.length() <= cap ? sb.toString() : "[earlier output trimmed]\n" + sb.subSequence(sb.length() - cap, sb.length());
     }
 }

@@ -6,7 +6,10 @@
   "use strict";
   if (W.MeridianWhatsNew) return;
   var KEY = "meridian.whatsnew.seen";
+  /* read once is read in all five apps: the version is kept in Core's shared data too */
+  function shared(v) { try { var d = W.MeridianData; if (!d) return null; if (v) { d.put("aurora", "whatsnew", v); return v; } return String(d.get("aurora", "whatsnew") || "") || null; } catch (e) { return null; } }
   function store() { try { return W.localStorage || null; } catch (e) { return null; } }
+  /* open: true while the card lies over the page, null until it is known whether it will (Aurora waits for both) */
   /* what to do with the card: null nothing, "" remember the version without showing, else the card to show */
   function decide(card, seen) {
     if (!card || !card.version) return null;
@@ -31,18 +34,18 @@
       D.head.appendChild(st);
     }
     var box = D.createElement("div"); box.id = "mwn"; box.innerHTML = html(card);
-    D.body.appendChild(box);
-    box.querySelector(".mwn-x").addEventListener("click", function () { box.remove(); });
+    D.body.appendChild(box); W.MeridianWhatsNew.open = true;
+    box.querySelector(".mwn-x").addEventListener("click", function () { box.remove(); W.MeridianWhatsNew.open = false; shared(card.version); });
   }
   function start() {
-    if (typeof W.fetch !== "function") return;
+    if (typeof W.fetch !== "function") { W.MeridianWhatsNew.open = false; return; }
     W.fetch("whatsnew.json").then(function (r) { return r && r.ok ? r.json() : null; }).then(function (card) {
       var ls = store(), seen = null; try { seen = ls ? ls.getItem(KEY) : null; } catch (e) { }
       var d = decide(card, seen); if (d === null) return;
       try { if (ls) ls.setItem(KEY, card.version); } catch (e) { }
-      if (d) show(d);
-    }).catch(function () { });
+      if (d && shared() !== card.version) show(d);
+    }).catch(function () { }).then(function () { if (W.MeridianWhatsNew.open === null) W.MeridianWhatsNew.open = false; });
   }
-  W.MeridianWhatsNew = { decide: decide, html: html, start: start };
+  W.MeridianWhatsNew = { decide: decide, html: html, start: start, open: null };
   if (W.document && W.document.readyState === "complete") setTimeout(start, 1500); else if (W.addEventListener) W.addEventListener("load", function () { setTimeout(start, 1500); });
 })(typeof window !== "undefined" ? window : globalThis);

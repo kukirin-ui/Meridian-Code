@@ -14,6 +14,14 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 KEEP = 3
 
 
+def short(t, room=240):
+    """whole sentences only, as many as fit: a line cut in the middle of a word says nothing"""
+    if len(t) <= room:
+        return t
+    ends = [m.end() for m in re.finditer(r"[.!?](?=\s)", t) if m.end() <= room]
+    return t[:ends[-1]] if ends else t[:room].rsplit(" ", 1)[0] + "…"
+
+
 def lines(md):
     out = []
     for l in md.splitlines():
@@ -21,7 +29,7 @@ def lines(md):
             continue
         t = re.sub(r"\*\*([^*]+)\*\*", r"\1", l[2:]).replace("`", "").strip()
         if t:
-            out.append(t[:240])
+            out.append(short(t))
         if len(out) == KEEP:
             break
     return out

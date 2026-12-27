@@ -735,7 +735,7 @@ public class WorkService extends Service {
     /** the start script for one port: its Fit made now from its own preset and model file (engine/residency PortFit), with
      *  the free memory Core read last; null when Termux did not answer */
     private String wakeScript(int port, String eng, boolean fresh) {
-        TermuxRunner.Streamed f = TermuxRunner.stream(this, null, PortFit.factsScript(port), null, 30000);
+        TermuxRunner.Streamed f = TermuxRunner.whole(this, PortFit.factsScript(port), 30000);
         if (f.err.length() > 0) return null;
         PhoneReader.lease(this, "wake", true, null);
         JSONObject ph = PhoneReader.latest();
@@ -824,7 +824,7 @@ public class WorkService extends Service {
                 Router.Route r = decide("aurora", app, true, 0, false, 0, 0, t0, null);
                 if (r.none()) { fail(app, id, "Aurora's model is not running now, so Turbo has no port to change. Start it in Core › Models, then turn Turbo on."); return; }
                 int port = r.port;
-                TermuxRunner.Streamed f = TermuxRunner.stream(this, null, PortFit.factsScript(port), null, 30000);
+                TermuxRunner.Streamed f = TermuxRunner.whole(this, PortFit.factsScript(port), 30000);
                 if (f.err.length() > 0) { fail(app, id, "Core could not read port " + port + "'s preset in Termux: " + f.err); return; }
                 PhoneReader.lease(this, "turbo", true, null);
                 JSONObject ph = PhoneReader.latest();

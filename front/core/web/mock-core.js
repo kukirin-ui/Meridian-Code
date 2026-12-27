@@ -24,6 +24,7 @@
   var mockDoor = { on: false, address: "", agents: [], waiting: [], question: null, ended: "" };
   function mockOnline(op, a) {
     var g = mockDoor, why = "";
+    if (op === "trip") return { ok: true, live: false, trip: qv("trip") === "none" ? null : { ms: 754000, steps: 8, failed: 1, memLow: 2310, hotFirst: 23, hotMost: 39.4, held: 0.62, helperGone: 0, list: ["back_to_chat", "phone_touch", "run_command", "phone_look", "app_open", "phone_look", "app_log", "phone_status"].map(function (t, i) { return { at: 1798370000000 - i * 9000, who: "Claude", tool: t, what: t === "phone_touch" ? "do=tap x=219 y=640" : "", ms: 180 + i * 260, ok: i !== 2, why: i === 2 ? "Termux did not finish" : "" }; }) } };
     if (op === "on") { g = mockDoor = { on: true, address: "", agents: [], waiting: [], question: null, ended: "", looks: 0 }; }
     else if (op === "off") mockDoor = g = { on: false, address: "", agents: [], waiting: [], question: null, ended: "" };
     else if (op === "allow" || op === "refuse") {

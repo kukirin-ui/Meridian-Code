@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.2 (2026-12-27)
+
+- **Models start again, each on its own port.** Core refused every model because the answer about it was cut on its way. Chat now takes Core's arrangement: MiniCPM on 8080, the 4B with all 14 adapters on 8081. When memory is short it takes a smaller one and says why.
+- **Claude has its own place in Core.** See whether it is connected, every step it took on your phone with its time, and what it found and repaired. Only what Core measured is shown.
+- **Aurora makes room, and Setup works on mobile data.** Touch the page and her window shrinks to its buttons and the field. One tap on the microphone is one sentence, then it is off.
+
 ## 4.2.0 (2026-12-27)
 
 - **The Fixer takes a whole program.** Paste it on the new Program tab and write what it should print. Two circles look for a repair, each in its own way; then both get inputs neither has seen, and the one that answers right stays. When nothing says who is right, you are asked. Every bar on the screen is one real run.

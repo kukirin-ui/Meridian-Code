@@ -176,6 +176,18 @@ setTimeout(doctorResults, 800);
 document.addEventListener("visibilitychange", coreSweep);
 setTimeout(coreSweep, 400);
 
+/* the models stand where Core's arrangement puts them (chat-kit, seatsFromCore): asked once Core answers, and after Find models */
+function seatsAsk() {
+  if (!window.MeridianEngines || !X.mesh || !(X.mesh.models || []).length) return Promise.resolve([]);
+  return MeridianEngines.ask("models", "state", {}).then(function (r) {
+    const put = seatsFromCore(r && r.output && r.output.ports);
+    if (put.length && !busy) paint();
+    return put;
+  }, function () { return []; });
+}
+chatOn("scanned", seatsAsk);
+setTimeout(seatsAsk, 1800);
+
 /* ---------- v21 mesh: several local models, one answers per question ---------- */
 const MESH_TAGS = ["chat", "fast", "vision", "code", "reasoning", "croatian", "writing"];
 const LEVEL_NAMES = { 1: "1 · quick (hi, thanks)", 2: "2 · simple questions", 3: "3 · code and explanations", 4: "4 · hardest tasks" };

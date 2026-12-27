@@ -150,7 +150,7 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
     /* 2.6.58: a model shown as 1 only because it is loaded (fixerModel's fallback) is not chosen yet: a tap on its 1 chooses it
        (before, the tap "cleared" a choice that did not exist and the router kept sending to another model) */
     if (n === 1 && cur === 1 && p.fixer !== m.id && X.mesh.lock !== m.id) cur = 0;
-    else if (cur === 1) { p.fixer = ""; X.mesh.lock = ""; } else if (cur === 2) p.helper = ""; else if (cur === 3) p.judge = "";
+    else if (cur === 1) { p.fixer = ""; X.mesh.lock = ""; (p.none = p.none || {}).fixer = true; } else if (cur === 2) p.helper = ""; else if (cur === 3) p.judge = "";
     if (n && n !== cur) {
       if (n === 1) { p.fixer = m.id; setChoice("local"); X.mesh.lock = m.id; }
       else p[n === 2 ? "helper" : "judge"] = m.id;

@@ -92,6 +92,11 @@ function meshLoadNow(m) {
       else if (/MISSING/.test(out)) { m.missing = true; saveX(); resolve({ ok: false, missing: true, msg: m.name + (": the file is not on the phone (" + meshPath(m.file) + "). Fix the path in Models, or remove it.") }); }
       else if (/^NOCORE/m.test(out)) { const why = String(res.why || "").trim() || "Meridian Core starts the model servers: install or open Meridian Core, then load the model again."; watchSay(m.name + " did not start", "error"); resolve({ ok: false, msg: m.name + " did not start. " + why }); }
       else if (/ARCH_UNKNOWN/.test(out)) { const a = out.match(/ARCH_UNKNOWN (\S+) ?(\S*)/) || []; resolve({ ok: false, msg: m.name + ": the llama.cpp that would run it (" + (a[2] || "llama-server") + ") does not know its architecture, " + (a[1] || "?") + ". In Tweaks › Ports give this port a build preset (GPU or CPU build) and press Build now: a build from today's llama.cpp knows it." }); }
+      else if (/^(NOFIT|TIGHT)\b/m.test(out)) {   /* Core's Fit: said in words, and the turn takes a smaller one */
+        const f = out.match(/^(?:NOFIT|TIGHT) (?:(\d+) (\d+)|the Governor: ([^\n]*))/m) || [], gb = function (mb) { return (Number(mb) / 1024).toFixed(1); };
+        const why = f[1] ? "needs about " + gb(f[1]) + " GB and " + gb(f[2]) + " GB is free" : f[3] || "does not fit into the free memory";
+        watchSay(m.name + " did not start: " + why, "warn"); resolve({ ok: false, nofit: true, msg: m.name + (f[3] ? ": " : " ") + why + "." });
+      }
       else { watchSay(m.name + " did not start", "error"); if (MeridianPage.need("catalog.moe")) MeridianPage.need("catalog.moe").failed(m.id); resolve({ ok: false, msg: m.name + " did not start." + "\n```\n" + (out || "(no answer from the start script)").slice(-1500) + "\n```" }); }
     });
   }); });

@@ -101,7 +101,7 @@ public class NativeConfirmTest {
             assertEquals(m, Decision.CONFIRM, core(m, "{\"port\":8082}"));
         assertEquals(Decision.CONFIRM, core("ports.change", "{\"port\":8080,\"key\":\"CTX\",\"value\":\"4096\"}"));
         assertEquals(Decision.CONFIRM, core("ports.files", "{\"op\":\"trash\",\"name\":\"a.gguf\"}"));
-        for (String m : new String[] { "elev.pairStart", "elev.reconnect", "elev.usb", "mode.restore", "setup.run", "setup.tools", "termux.install",
+        for (String m : new String[] { "elev.pairStart", "elev.reconnect", "elev.usb", "mode.restore", "setup.run", "setup.mobile", "setup.tools", "termux.install",
                 "platform.rebuild", "care.run", "learn.run", "playbooks.check", "net.hard.enable", "net.hard.disable" })
             assertEquals(m, Decision.CONFIRM, core(m, "{}"));
         assertEquals(Decision.CONFIRM, core("data.pub", "{\"port\":\"prm.theme\",\"v\":\"{}\"}"));

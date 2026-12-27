@@ -159,6 +159,26 @@ public class TermuxWireTest {
         assertTrue(t.startsWith("[earlier output trimmed]\n") && t.endsWith("xEND\n\nexit 0\n") && t.length() < TermuxStream.CAP + 40);
     }
 
+    /** What a model needs is read from its preset and the head of its file. Only the end of the output was kept, so the preset was
+     *  gone for every real model and none of them started (S26, 4.2.0: UNKNOWN NO_FIT_ASKED). A file of a real size, over the
+     *  real line, and the way without the line. */
+    @Test public void whatAModelNeedsComesWholeOverTheLine() throws Exception {
+        java.nio.file.Path home = java.nio.file.Files.createTempDirectory("fit"), model = home.resolve("Big-Q4_K_M.gguf"), port = home.resolve(".meridian/ports/8080");
+        byte[] b = new byte[600000]; new java.util.Random(4).nextBytes(b); b[0] = 'G'; b[1] = 'G'; b[2] = 'U'; b[3] = 'F';
+        java.nio.file.Files.write(model, b); java.nio.file.Files.createDirectories(port);
+        java.nio.file.Files.writeString(port.resolve("preset.env"), "ROLE='chat'\nPORT='8080'\nMODEL='" + model + "'\nCTX='4096'\nNGL='40'\nARGS='-np 1'\nLORA=''\nSPEC=''\n");
+        String facts = "HOME=" + home + "\n" + meridian.engine.residency.PortFit.factsScript(8080);
+        String text = open().whole(facts).text;
+        assertEquals(model.toString(), meridian.engine.residency.PortFit.model(text));
+        assertEquals(600000, meridian.engine.residency.PortFit.request(text, 6000, null).model.bytes, 0);
+        String head = java.util.Base64.getEncoder().encodeToString(java.util.Arrays.copyOf(b, meridian.engine.gguf.Gguf.HEAD_BYTES));
+        assertTrue("the whole header", text.contains("B64 " + head + "\n"));
+        assertFalse(text.contains("trimmed"));
+        assertEquals("only the end is kept of any other job", "", meridian.engine.residency.PortFit.model(sh(w, facts).text));
+        java.io.BufferedReader alone = new java.io.BufferedReader(new java.io.StringReader("pid 7\n" + text));
+        assertEquals(model.toString(), meridian.engine.residency.PortFit.model(TermuxStream.read(alone, null, TermuxStream.WHOLE).text));
+    }
+
     @Test public void aWireThatDiesEndsItsJobsWithTheReasonAndNothingRunsTwice() throws Exception {
         TermuxWire line = open();
         TermuxWire.Result r = line.run("echo begun; sleep 3", 0, 50, new TermuxStream.Listener() {

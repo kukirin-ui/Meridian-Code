@@ -174,6 +174,10 @@
     + "#mau.big .mau-card{max-height:70vh}"
     + "#mau .mau-in .mau-mic.on{color:var(--u-bad,#ff6b7d);border-color:var(--u-bad,#ff6b7d);box-shadow:0 0 0 4px color-mix(in srgb,var(--u-bad,#ff6b7d) 18%,transparent)}#mau .mau-in .mau-mic.busy{opacity:.6}"
     + "#mau.small .mau-in{visibility:hidden;height:0;padding:0;border:0;overflow:hidden}#mau.small .mau-card{padding:9px 12px 7px}#mau.top{bottom:auto;top:calc(12px + env(safe-area-inset-top))}"
+    /* at work beside her: only her buttons and the field, one line each; her words come back when she has something to say */
+    + "#mau.mini .mau-s,#mau.mini .mau-h small{display:none}#mau.mini .mau-card{padding:5px 8px 0 12px}#mau.mini .mau-h{margin:0;padding:0 0 5px;border-bottom:0;gap:10px}"
+    + "#mau.mini .mau-in{padding:0 8px 7px;border-top:0}#mau.mini .mau-h .mau-w,#mau.mini .mau-x{height:32px}#mau.mini .mau-h .mau-w:after,#mau.mini .mau-x:after{height:42px}"
+    + "#mau.mini.think .mau-av{animation:mauav 1.1s ease-in-out infinite}"
     + "#mau-ring{position:fixed;z-index:2147482550;pointer-events:none;border-radius:var(--au-r);box-shadow:0 0 0 2px var(--au-a),0 0 0 9999px rgba(4,5,12,.42),0 0 22px 4px color-mix(in srgb,var(--au-a) 50%,transparent);transition:all .25s ease}"
     + "#mau-ring.pulse{animation:maur 1.6s ease-in-out infinite}@keyframes maur{50%{box-shadow:0 0 0 3px var(--au-a),0 0 0 9999px rgba(4,5,12,.42),0 0 30px 8px color-mix(in srgb,var(--au-a) 70%,transparent)}}"
     + "";
@@ -202,7 +206,8 @@
       + '<div class="mau-in"><button type="button" class="mau-mic" aria-label="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>'
       + '<input type="text" placeholder="Talk to me…" aria-label="Talk to Aurora" enterkeyhint="send"><button type="button" class="mau-go" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 4l18 8-18 8 4-8z"/></svg></button></div>';
     box.querySelector(".mau-min").onclick = function () { show(false); };   /* she waits, as she was; her button brings her back */
-    box.querySelector(".mau-max").onclick = function () { box.classList.toggle("big"); };
+    box.querySelector(".mau-max").onclick = function () { if (box.classList.contains("mini")) mini(false); else { box.classList.toggle("big"); layout(); } };
+    box.querySelector(".mau-h").addEventListener("click", function (e) { if (box.classList.contains("mini") && !(e.target.closest && e.target.closest("button"))) mini(false); });
     box.querySelector(".mau-turbo").onclick = function () { turbo(); };
     D.documentElement.appendChild(box);
     box.addEventListener("focusin", function (e) { if (written(e.target)) bars(true); });
@@ -304,8 +309,24 @@
     });
   }
   function close() { clearTimeout(endT); drag = null; kb = 0; bars(false); if (box) { box.remove(); box = null; } show(false); wait = null; }
-  /* you tap or scroll the page while she waits: she folds into her button, the page is yours; the button brings her back as
-     she was. Not on the tour: there your tap is the step she asked for. The page is watched only while her card shows. */
+  /* you tap or scroll the page while she waits: her window shrinks to its buttons and the field, the page is yours, and you can
+     write to her at once; – folds her into her button, × ends it. Not on the tour: there your tap is the step she asked for.
+     The page is watched only while her whole card shows. */
+  function mini(on) {
+    if (!box || box.classList.contains("mini") === !!on) return;
+    clearTimeout(endT); box.classList.toggle("mini", !!on); if (on) { box.classList.remove("big"); spot(null); } else box.classList.remove("think");
+    layout();
+  }
+  /* small, in her own place, she stands above the page's own field at its foot (Chat's message box), never over it */
+  function clearOf() {
+    var top = innerHeight;
+    D.querySelectorAll("textarea,input:not([type]),input[type=text],input[type=search]").forEach(function (e) {
+      if (mine(e) || !shown(e)) return;
+      var r = (e.closest(".x-composer,form") || e).getBoundingClientRect();
+      if (r.bottom > innerHeight - 170 && r.top > innerHeight * 0.4 && r.top < top) top = r.top;
+    });
+    return top < innerHeight ? Math.round(innerHeight - top + 10) : 0;
+  }
   function show(on) {
     on = !!on && !!box;
     if (on && !box.classList.contains("on")) void box.offsetWidth;   /* a window made this very moment has no look to come from: it jumped in instead of fading */
@@ -321,10 +342,11 @@
     D[f]("pointerdown", fold, true);
     ["touchmove", "wheel"].forEach(function (ev) { D[f](ev, fold, { passive: true, capture: true }); });   /* your scroll, not the page scrolling itself */
   }
-  function fold(e) { if (box && !touring && !wait && !(e && e.target && e.target.closest && mine(e.target))) show(false); }
+  function fold(e) { if (box && !touring && !wait && !(e && e.target && e.target.closest && mine(e.target))) mini(true); }
   /* what she says: on her card, with the replies she understands as buttons, and out loud when her voice is on the phone */
   function say(text, cs, opt) {
     opt = opt || {}; panel(); show(true);
+    if (box.classList.contains("mini")) { if (opt.think) box.classList.add("think"); else { box.classList.remove("mini"); box.classList.remove("think"); } }   /* small while she thinks, whole for what she says */
     chips = cs || [];
     if (reroute && !opt.think && !opt.aside) { var rr = reroute; reroute = null; if (Date.now() - rr.at < 120000) chips = chips.concat([C("That was for…", function () { elsewhere(rr.text, "chat", false); })]); }
     box.querySelector(".mau-t").innerHTML = esc(text) + (opt.note ? "<small>" + esc(opt.note) + "</small>" : "");
@@ -369,7 +391,8 @@
       /* the dock open: her card sits above it, so both stay in view on a narrow phone; closed: clear of its tab */
       var opn = !!dr && !dk.classList.contains("shut");
       put(box, "right", (opn ? 12 : 26) + "px");
-      put(box, "bottom", opn && !top0 ? Math.max(84, Math.round(innerHeight - dr.top + 10)) + "px" : "");
+      var low = box.classList.contains("mini") && !pos ? clearOf() : 0, foot = opn && !top0 ? Math.max(84, Math.round(innerHeight - dr.top + 10)) : 0;
+      put(box, "bottom", Math.max(low, foot) ? Math.max(low, foot, 84) + "px" : "");
       /* 3.0.30 over the open deck her card sits under the sheet: it is only as tall as the room down to the open dock (with
          a wider font it was 22 px taller and covered the orb); her words scroll. Where you put her it keeps its height */
       var dsh = top0 && !pos ? D.querySelector(".mdk-veil .mdk-sheet") : null, dsr = dsh && dsh.getBoundingClientRect();
@@ -1221,9 +1244,13 @@
   function intro() { var d = data(); try { return String((d && d.get("aurora", "intro")) || "") !== "off"; } catch (e) { return true; } }
   /* closing the first meeting is an answer too: she does not start it again at every opening of every app */
   function met() { var s = load(); if (!s.met) { s.asking = ""; s.met = Date.now(); save(s); } }
-  function meet() {
-    var s = load(); if (s.met) { if (s.tour && !core()) setTimeout(appTour, 1500); return; }
+  /* the owner reads something that lies over the page (What's new): she waits until it is closed, so nothing lies over her */
+  function reading() { return !!(W.MeridianWhatsNew && W.MeridianWhatsNew.open !== false && Date.now() - bornAt < 600000); }
+  var bornAt = Date.now();
+  function meet(asked) {
+    var s = load(); if (s.met) { if (s.tour && !core()) setTimeout(function go() { if (reading()) setTimeout(go, 1500); else appTour(); }, 2200); return; }
     if (!intro()) return;
+    if (!asked && reading()) { setTimeout(function () { if (enabled()) meet(); }, 1500); return; }
     var n = name();
     if (n) { s.met = Date.now(); save(s); return say("Hi " + n + ", I'm Aurora, the Meridian Intelligence assistant. Shall I show you around, or would you rather explore on your own?", [C("Show me around", function () { step(true); }, true), C("I'll explore myself", function () { alone(); })]); }
     s.asking = "name"; save(s);
@@ -1264,7 +1291,7 @@
   function afterPaint(f) { if (W.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(function () { idle(f, 600); }, 0); }); else idle(f, 600); }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", function () { afterPaint(start); }); else afterPaint(start);
 
-  W.MeridianAurora = { _x: function () { met(); close(); }, enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })].concat(verbChips())); },
+  W.MeridianAurora = { _x: function () { met(); close(); }, enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(true); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })].concat(verbChips())); },
     close: close, hear: function (t) { return enabled() ? hear(t, true) : false; },   /* a spoken question (the wake word) is a turn too */ say: function (t, c) { if (enabled()) say(t, c); },
     /* Share → Ask Aurora: the shared text in her field, ready to ask about or send; a file goes to Chat instead */
     share: function (t, files) {

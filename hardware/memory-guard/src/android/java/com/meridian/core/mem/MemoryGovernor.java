@@ -126,7 +126,7 @@ public final class MemoryGovernor {
     public static synchronized Map<String, Object> forRecord() {
         String by = effective == State.NORMAL ? "normal" : trimState == effective ? "android" : systemState == effective ? "phone" : "core";
         Map<String, Object> o = snapshot(reason);
-        o.put("by", by); o.put("lowPct", MemRules.LOW_THRESHOLD); o.put("criticalPct", MemRules.CRITICAL_THRESHOLD);
+        o.put("state", effective.name()); o.put("by", by); o.put("lowPct", MemRules.LOW_THRESHOLD); o.put("criticalPct", MemRules.CRITICAL_THRESHOLD);
         o.put("coreLowMB", (double) MemRules.APP_PSS_LOW_MB); o.put("coreCriticalMB", (double) MemRules.APP_PSS_CRITICAL_MB);
         MemTop.Top t = top;
         if (t != null && !t.procs.isEmpty()) {
@@ -241,6 +241,8 @@ public final class MemoryGovernor {
         if (!valid) beat(false, "no readings", "Core cannot read the phone's memory (" + failed + " readings in a row failed)");
     }
 
+    /** the phone's state the family was told last */
+    private static volatile State told = State.NORMAL;
     private static void evaluate(String why) {
         boolean changed = false; State prev = State.NORMAL, now;
         synchronized (MemoryGovernor.class) {
@@ -250,7 +252,8 @@ public final class MemoryGovernor {
                 : systemState == now ? "phone memory low (" + String.format(Locale.US, "%.1f", availPct) + "% free)" : "Core uses " + pssMb + " MB";
             if (now != effective) { prev = effective; effective = now; changed = true; }
         }
-        if (!changed) return;
+        State phone = phoneState(); boolean tell = phone != told; told = phone;
+        if (!changed) { if (tell) publish(reason); return; }   /* the phone's own state changed under Core's: the family hears that too */
         Log.i(TAG, "memory " + prev + " -> " + now + ": " + reason);
         if (now != State.NORMAL) readTop();
         publish(reason);
@@ -265,7 +268,8 @@ public final class MemoryGovernor {
 
     private static Map<String, Object> snapshot(String why) {
         Map<String, Object> o = new LinkedHashMap<>();
-        o.put("state", effective.name()); o.put("at", (double) System.currentTimeMillis());
+        /* what the family sees and drops its caches for is the phone's memory; Core being big is Core's own matter (pssMB says it) */
+        o.put("state", phoneState().name()); o.put("at", (double) System.currentTimeMillis());
         o.put("availPct", valid ? Math.round(availPct * 10.0) / 10.0 : -1.0);
         o.put("physicalAvailPct", valid ? Math.round(physicalAvailPct * 10.0) / 10.0 : -1.0);
         o.put("virtualEnabled", valid && virtualEnabled);

@@ -315,6 +315,18 @@ public final class Inventory {
         return "";
     }
 
+    /** LiteRT-LM's Android wheel (its port has no package of ours), as PyPI gives it for 0.20.1 */
+    static final long LITERT_BYTES = 7_900_000L;
+    /** what the ready-built servers of these ports take to download: ports that share a package fetch it once */
+    public static long serverBytes(String enginesJson, java.util.Collection<String> ports) {
+        JSONObject e = enginesObject(enginesJson); java.util.Set<String> seen = new java.util.HashSet<>(); long all = 0;
+        for (String p : ports) {
+            JSONObject o = e.optJSONObject(p);
+            if (o == null) all += LITERT_BYTES; else if (seen.add(o.optString("sha256"))) all += o.optLong("bytes");
+        }
+        return all;
+    }
+
     static JSONObject enginesObject(String json) {
         if (json == null || json.isBlank()) return new JSONObject();
         try { return new JSONObject(json); }
