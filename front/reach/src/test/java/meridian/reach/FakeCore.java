@@ -17,13 +17,14 @@ public final class FakeCore implements CoreBus {
     public boolean installed = true;
     public boolean up = true;
     public long blockMs = 0;
+    public long upDelayMs = 0;
     public final Map<String, String> ports = new HashMap<String, String>();
     public final List<Post> posts = new ArrayList<Post>();
     public final Set<String> once = new HashSet<String>();
 
-    @Override public boolean installed() { block(); return installed; }
-    @Override public boolean up() { block(); return installed && up; }
-    @Override public String read(String port) { block(); return up() ? ports.get(port) : null; }
+    @Override public boolean installed() { return installed; }
+    @Override public boolean up() { delayUp(); block(); return installed && up; }
+    @Override public String read(String port) { block(); return installed && up ? ports.get(port) : null; }
     @Override public String publish(String port, String json) {
         if (!up()) return "Core is not answering.";
         String why = PortGate.pub("reach", port, json);
@@ -43,6 +44,15 @@ public final class FakeCore implements CoreBus {
         posts.add(new Post(method, namespace, value));
         if ("pub".equals(method)) ports.put(port, value);
         return null;
+    }
+
+    private boolean delayedUp;
+
+    private void delayUp() {
+        if (upDelayMs <= 0 || delayedUp) return;
+        delayedUp = true;
+        try { Thread.sleep(upDelayMs); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
 
     private void block() {

@@ -34,6 +34,20 @@ public final class Session {
     public Store store() { return store; }
     public Net net() { return net; }
 
+    private final Object lookLock = new Object();
+
+    /** Package manager only. Quick, and asked before any provider, so a slow Core is not called "missing". */
+    public void noteInstalled() {
+        boolean inst = bus.installed();
+        synchronized (lookLock) {
+            installed = inst;
+            asked = true;
+            if (!inst) { up = false; lookDone = true; late = false; }
+        }
+    }
+
+    public boolean installedNow() { return installed; }
+
     /** Talks to Core. Call it only from the look thread. The page does not call this. */
     public void look() {
         long t0 = System.nanoTime();
@@ -53,27 +67,36 @@ public final class Session {
             } else if (inst || store.seenCore()) {
                 if (!store.hasOp("checkin")) store.enqueue("checkin", checkIn(false));
             }
-            installed = inst;
-            up = alive;
-            late = false;
+            synchronized (lookLock) {
+                installed = inst;
+                up = alive;
+                late = false;
+                coreMs = (System.nanoTime() - t0) / 1000000L;
+                asked = true;
+                lookDone = true;
+            }
         } catch (RuntimeException e) {
-            installed = false;
-            up = false;
-            late = false;
+            synchronized (lookLock) {
+                installed = false;
+                up = false;
+                late = false;
+                asked = true;
+                lookDone = true;
+                coreMs = (System.nanoTime() - t0) / 1000000L;
+            }
             store.setting("last_error", "Core could not be read. " + (e.getMessage() == null ? "" : e.getMessage()));
         }
-        coreMs = (System.nanoTime() - t0) / 1000000L;
-        asked = true;
-        lookDone = true;
     }
 
-    /** The look did not finish. A later look() may still replace this. */
+    /** The look did not finish. It does not decide that Core is missing. */
     public void markLate() {
-        if (lookDone) return;
-        late = true;
-        asked = true;
-        up = false;
-        coreMs = CoreLook.DEADLINE_MS;
+        synchronized (lookLock) {
+            if (lookDone) return;
+            late = true;
+            asked = true;
+            up = false;
+            coreMs = CoreLook.DEADLINE_MS;
+        }
     }
 
     public int open() { look(); return flush(); }
@@ -119,7 +142,7 @@ public final class Session {
             return document("home", "");
         }
         if ("openCore".equals(method)) {
-            if (!asked) return needDoc("");
+            if (!asked || starting()) return document("home", "");
             if (!installed) return needDoc(Name.CORE_RELEASES);
             return document("home", Name.CORE_PKG);
         }
@@ -128,7 +151,22 @@ public final class Session {
 
     public String ask(String caller, String body) { return new Asks(store, reachOnline()).answer(caller, body); }
 
-    private boolean showNeed() { return !store.seenCore() && (!asked || !installed); }
+    private boolean showNeed() { return asked && !installed; }
+    private boolean starting() { return !lookDone && (!asked || installed); }
+
+    private String lead() {
+        if (starting()) return "Core is starting.";
+        if (up) return "";
+        if (installed) return "Core is away. What you see was saved on this phone.";
+        return "";
+    }
+
+    private String coreWords() {
+        if (starting()) return "Core is starting.";
+        if (up) return "Here.";
+        if (!installed) return "Not installed.";
+        return "Away. " + age();
+    }
 
     private boolean readOn(String args) {
         try {
@@ -208,10 +246,10 @@ public final class Session {
         doc.put("screen", "self".equals(screenName) ? "self" : "home");
         doc.put("title", Name.TITLE);
         doc.put("banner", banner);
-        doc.put("lead", up ? "" : "Core is away. What you see was saved on this phone.");
+        doc.put("lead", lead());
         doc.put("launch", launch == null ? "" : launch);
         List<Object> rows = new ArrayList<Object>();
-        rows.add(row(up ? "ok" : "bad", "Core", up ? "Here." : "Away. " + age()));
+        rows.add(row(up ? "ok" : (starting() ? "warn" : "bad"), "Core", coreWords()));
         rows.add(row(on ? "ok" : "warn", "Network", netWords));
         rows.add(row("dim", "Accounts", "Sign-in is not built yet."));
         rows.add(row(store.queue() == 0 ? "ok" : "warn", "Queue", store.queue() + " waiting."));
@@ -237,7 +275,7 @@ public final class Session {
         Map<String, Object> doc = new LinkedHashMap<String, Object>();
         doc.put("screen", "need");
         doc.put("title", Name.TITLE);
-        String lead = !asked ? "Reach is still looking for Core." : "Meridian Core is not installed. Reach is one part of Meridian, and it cannot run without it.";
+        String lead = "Meridian Core is not installed. Reach is one part of Meridian, and it cannot run without it.";
         doc.put("banner", "");
         doc.put("lead", lead);
         doc.put("rows", new ArrayList<Object>());
@@ -294,8 +332,7 @@ public final class Session {
         } catch (RuntimeException e) {
             lines.add("Failed. The database did not open. " + (e.getMessage() == null ? "" : e.getMessage()));
         }
-        if (!asked) lines.add("Failed. Core has not been asked yet.");
-        else if (late) lines.add("Failed. Core did not answer within " + CoreLook.DEADLINE_MS + " ms.");
+        if (!asked || starting()) lines.add("Core is starting.");
         else if (!installed) lines.add("Failed. Core is not installed. Asked in " + coreMs + " ms.");
         else if (!up) lines.add("Failed. Core is not answering. Asked in " + coreMs + " ms.");
         else lines.add("Passed. Core answered in " + coreMs + " ms.");

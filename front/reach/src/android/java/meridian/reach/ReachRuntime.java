@@ -30,15 +30,19 @@ public final class ReachRuntime {
         return session.call(pageUrl, method, args);
     }
 
-    /** Runs the look on its own thread and tells the page when it has an answer, including a miss. */
+    private final LookLane lane = new LookLane();
+
+    /** One look. A second request while it runs is remembered once. The page hears the deadline and the late answer. */
     public void lookAsync(final Runnable changed) {
         if (session == null) return;
-        Thread t = new Thread(new Runnable() { public void run() {
-            boolean done = CoreLook.finish(new Runnable() { public void run() { session.look(); } }, CoreLook.DEADLINE_MS);
-            if (!done) session.markLate();
+        session.noteInstalled();
+        if (!session.installedNow()) {
             if (changed != null) changed.run();
-        } }, "reach-core");
-        t.setDaemon(true);
-        t.start();
+            return;
+        }
+        lane.request(new Runnable() { public void run() { session.look(); } },
+            new Runnable() { public void run() { session.markLate(); if (changed != null) changed.run(); } },
+            new Runnable() { public void run() { if (changed != null) changed.run(); } },
+            CoreLook.DEADLINE_MS);
     }
 }

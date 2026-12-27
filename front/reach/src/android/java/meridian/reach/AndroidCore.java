@@ -1,12 +1,13 @@
 package meridian.reach;
 
+import android.content.ContentProviderClient;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 
-/** Core's provider, then the standby provider when Core's own one does not answer. A refusal is an answer. */
+/** Core's provider, then the stand-in. Each call has its own deadline. A dying provider does not take Reach with it. */
 public final class AndroidCore implements CoreBus {
     private final Context ctx;
     private final ContentResolver cr;
@@ -45,19 +46,29 @@ public final class AndroidCore implements CoreBus {
         return hit.err;
     }
 
-    /** Primary, then standby. err is set only when a provider answered and refused. */
-    private Hit call(String method, String ns, Bundle extra) {
-        Hit first = once(Name.CORE_URI, method, ns, extra);
-        if (first.answered) return first;
-        return once(Name.STANDBY_URI, method, ns, extra);
+    /** The order lives in ProviderOrder. An unstable client so a dying Core is a miss, not a crash. */
+    private Hit call(final String method, final String ns, final Bundle extra) {
+        ProviderOrder.Answer answer = ProviderOrder.choose(
+            new ProviderOrder.Call() { public ProviderOrder.Answer ask() { return asAnswer(once(Name.CORE_URI, method, ns, extra)); } },
+            new ProviderOrder.Call() { public ProviderOrder.Answer ask() { return asAnswer(once(Name.STANDBY_URI, method, ns, extra)); } },
+            ProviderOrder.EACH_MS);
+        return new Hit(answer.answered, answer.err, answer.value);
+    }
+
+    private static ProviderOrder.Answer asAnswer(Hit hit) {
+        return new ProviderOrder.Answer(hit.answered, hit.err, hit.value, "");
     }
 
     private Hit once(String uri, String method, String ns, Bundle extra) {
+        ContentProviderClient client = null;
         try {
-            Bundle out = cr.call(Uri.parse(uri), method, ns, extra);
+            client = cr.acquireUnstableContentProviderClient(Uri.parse(uri));
+            if (client == null) return Hit.none();
+            Bundle out = client.call(method, ns, extra);
             if (out == null) return Hit.none();
             return new Hit(true, out.getString("err"), out.getString("v"));
         } catch (Exception e) { return Hit.none(); }
+        finally { if (client != null) client.close(); }
     }
 
     private static Bundle bundle(String k, String v) { Bundle b = new Bundle(); b.putString(k, v); return b; }

@@ -16,7 +16,7 @@ import android.webkit.WebViewClient;
 public final class ReachActivity extends Activity {
     private WebView web;
     private ReachBridge bridge;
-    private ReachRuntime runtime;
+    private volatile ReachRuntime runtime;
     private final Rest rest = new Rest();
     private Handler handler;
     private final Runnable freePage = new Runnable() { public void run() { if (rest.due(System.currentTimeMillis())) dropPage(); } };
