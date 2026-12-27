@@ -10,6 +10,11 @@
   if (W.CoreClaude) return;
   /* version, what the owner saw, what it was. "" = still open. A line gets its version in the same change that repairs it. */
   var FOUND = [
+    ["4.2.4", "There was no search by meaning, and Setup could not end", "What Core hands Termux lacked the Knowledge Tree since 18 December, so the index was never made and Setup began again each time."],
+    ["4.2.4", "The cards' vectors took a phone over an hour", "32 at once also ran into their time limit. Now they come with Core, and a phone makes only those of new cards."],
+    ["4.2.4", "Engines that are there were called out of date", "Setup wrote them down only at its very end. Now it does so when each one is installed."],
+    ["4.2.4", "Setup waited for Wi-Fi with nothing to download", "It asks about the internet only when something of it comes from there, and Health says so."],
+    ["4.2.4", "Termux kept the cards of an older Core", "Core now tells by the archive's checksum whether Termux has this one's."],
     ["4.2.3", "A model in use was called unused", "MiniCPM on 8080 stood as \"not used by a port\" with Remove beside it: the folder has two names."],
     ["4.2.3", "An agent's own commands counted as faults", "Health listed them as errors. Now only Meridian's own faults are there."],
     ["4.2.3", "Chat blinked while a port's window was open", "Each reading drew the window again, also when nothing had changed."],

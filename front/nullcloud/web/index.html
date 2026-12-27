@@ -663,7 +663,7 @@ const I18N = {
     p3t: "Your reads", p3: "The Library stays in this app on this phone. Save file writes a copy only when you tap it.",
     p4t: "Meridian Core", p4: "With Core, model calls and links shared from other Meridian apps pass through Core's shared data on this phone. Nothing leaves the phone.",
     p5t: "Support mail", p5: "Support mail is manual. The message holds only what you write.",
-    famMode: "Family", soloMode: "Standalone", ready: "Model ready", loading: "Model loading…", off: "No model", start: "Start model", stop: "Stop model",
+    famMode: "Family", soloMode: "Its own model", ready: "Model ready", loading: "Model loading…", off: "No model", start: "Start model", stop: "Stop model",
     homeIntro: "Copy a link, open NullCloud, pick what you want. The model runs on this phone; nothing goes to a cloud AI.",
     copied: "Copied link", useCopied: "Use the copied link", pasteOwn: "Or paste a link or text",
     readSomething: "Read something", recent: "Recent", noModel: "No model yet", setupModel: "Set up a model",
@@ -684,7 +684,7 @@ const I18N = {
     engineHave: "llama.cpp is already installed in Termux. Nothing to install.", engineChecking: "Checking what Termux already has…", engineMissing: "Installing only what is missing:",
     findModels: "Find models on this phone", findingModels: "Looking…", foundNone: "No .gguf files found in Termux ~/models, Download or Documents.", useThis: "Use", inUse: "In use", orPick: "Or choose a file",
     installEngine: "Install engine", advanced: "Advanced", threads: "Threads", gpu: "GPU layers", ctx: "Context", auto: "Auto",
-    modeLabel: "Mode", modeAuto: "Auto: Core picks Chat's models first, then NullCloud's own; with none free it reads without a model", modeSolo: "Always standalone",
+    modeLabel: "Mode", modeAuto: "Auto: Core picks Chat's models first, then NullCloud's own; with none free it reads without a model", modeSolo: "Always its own model",
     routeOwn: "NullCloud's own model (8083)", routeChat: "Chat's {role} ({port})", routeCore: "Meridian Core picks the model (Chat's first)", routeNone: "No model was free: read without one", routeHeld: "Chat is using its {role} ({port}). Meridian Core asked you on the phone: Allow now or Deny. It also goes on its own as soon as the model is free.",
     routeFree: "Chat's model is free. Reading…", routeAllowed: "Allowed. Reading with Chat's model…", routeDenied: "Not allowed: Chat keeps its model.",
     e_noRoute: "No model is running. Load one in Meridian Chat, or start NullCloud's own model.", noModelRead: "No model was free, so this is the page's own key sentences (no model). A card with its questions and answers went to Meridian Core to check.", noModelReadNoCore: "No model was free, so this is the page's own key sentences (no model).",
@@ -1545,7 +1545,7 @@ function homeView() {
   h += '<section class="nmhero"><p class="nmkick">' + E("Offline reader") + '</p><h2>' + E("Any page, the way you need it.") + '</h2><p class="nmlead">' + E("A link, a PDF or pasted text becomes a summary, key points, steps or answers. The model runs on this phone.") + '</p></section>';
   h += '<div class="nmstat">'
     + '<button type="button" class="nmst' + (ready ? "" : " warn") + '" data-go="tools"><span class="k">' + E("Model") + '</span><span class="v"><i></i>' + E(ready ? "Ready" : eng === "off" ? "Not running" : "Loading") + '</span><small>' + E(modelName) + '</small></button>'
-    + '<button type="button" class="nmst" data-go="settings"><span class="k">' + E("Mode") + '</span><span class="v"><i class="m"></i>' + E(fam ? "With Chat" : "Standalone") + '</span><small>' + E(fam ? "Uses Meridian Chat's model" : "Uses its own model") + '</small></button>'
+    + '<button type="button" class="nmst" data-go="settings"><span class="k">' + E("Mode") + '</span><span class="v"><i class="m"></i>' + E(fam ? "With Chat" : "Its own model") + '</span><small>' + E(fam ? "Uses Meridian Chat's model" : "Uses its own model") + '</small></button>'
     + '</div>';
   var clip = ""; try { clip = state.clip; } catch (e) {}
   if (clip) h += '<article class="plate nmclip"><p class="sec">' + E("Copied link") + '</p><p class="cliptext">' + E("You copied a web link. NullCloud reads it when you tap one of these.") + '</p>' + actionGrid("quick") + '</article>';

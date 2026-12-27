@@ -124,6 +124,9 @@ public final class Maintenance {
         for (String v : FamilyDataProvider.values(c, "crash")) try { JSONObject r = new JSONObject(v); crashes.add(new SelfCheck.Crash(r.optString("app"), r.optLong("at"), r.optString("what"))); } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         f.crashes = crashes; f.crashSeen = crashSeen(c);
         f.errors = recentErrors(c);
+        String stood = FamilyDataProvider.read(c, meridian.bus.ports.Standby.NS, "last");
+        if (stood != null) try { JSONObject s = new JSONObject(stood); f.standbyAt = s.optLong("at"); f.standbySays = meridian.bus.ports.Standby.says(s.optLong("ms"), s.optInt("reads"), s.optInt("writes")); }
+        catch (org.json.JSONException e) { android.util.Log.w("care.maintenance", "the stand-in's record was not JSON", e); }
         Map<String, Long> rep = new HashMap<>();
         for (Map.Entry<String, ?> e : prefs(c).getAll().entrySet()) if (e.getKey().startsWith("errSeen:") && e.getValue() instanceof Long) rep.put(e.getKey().substring(8), (Long) e.getValue());
         f.errorRepairedAt = rep;

@@ -3033,7 +3033,7 @@ function profilesPage() {
   html += '<label class="muted"><input id="gpauto" type="checkbox"' + (gpAutoOn() ? " checked" : "") + '> Auto-add new games (a game you install gets a profile by itself)</label>';
   html += '<div class="kv"><span>' + esc(t("gpWatch")) + '</span><b>' + esc(st.watch ? t("on") : t("off")) + '</b></div>';
   if (st.active) html += '<div class="kv"><span>' + esc(t("gpActive")) + '</span><b>' + esc(st.active) + '</b></div>';
-  if (st.overlap) html += '<p class="muted">Both Core and the standalone watcher are present. Stop watching to restore the previous owner settings before enabling one owner again.</p>';
+  if (st.overlap) html += '<p class="muted">Core and a watcher in this app are both present. Stop watching to restore the previous owner settings before enabling one owner again.</p>';
   if (st.pendingRestore) html += '<p class="muted">Restoring the previous owner settings. Wait for this to clear before starting another watcher.</p>';
   html += '<p class="muted">' + esc(st.core ? "Meridian Core checks the app in front every 5 seconds, also while Gaming is closed." : t("gpInterval")) + '</p><div class="tools">';
   const watchPending = st.pendingRestore && !st.watch;

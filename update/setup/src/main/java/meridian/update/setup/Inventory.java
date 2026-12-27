@@ -172,8 +172,17 @@ public final class Inventory {
     /** nothing to install: this bundle is the one installed, and every item is ok */
     public boolean ready(String wantBundle) {
         if (wantBundle == null || !wantBundle.equals(bundle) || items.isEmpty()) return false;
-        for (Item i : items) if (!"ok".equals(i.state) && !RUNS.equals(i.id)) return false;
+        for (Item i : items) if (!"ok".equals(i.state) && !RUNS.equals(i.id) && !String.valueOf(i.id).startsWith("portmodel:")) return false;
         return true;
+    }   /* a port's model is the owner's choice: its absence is his to know (care/health), and no setup brings it */
+    /** what this setup would fetch from the internet; false: all of it is here, so it needs no Wi-Fi and asks nothing.
+     *  The search index and the engine scripts are made on the phone. */
+    public boolean downloads() {
+        for (Item i : items) {
+            if ("ok".equals(i.state) || "optional".equals(i.state) || i.id == null) continue;
+            if (i.id.startsWith("pkg:") || "termux:api".equals(i.id) || i.id.startsWith("model:") || i.id.startsWith("bin:")) return true;
+        }
+        return false;
     }
     /** whether the search server answers at this moment: it sleeps after a restart, and that is nothing setup has to install */
     public static final String RUNS = "search:up";
@@ -190,17 +199,17 @@ public final class Inventory {
      * A port whose build recipe is on disk (`ports/PORT/conf/build.env`, or `../../ports` from this station) names that
      * recipe's checksum on its bin line and the recipe itself on a cmake line. The setup script holds neither.
      */
-    public static String want(String manifestJson, int bundle) {
+    public static String want(String manifestJson, String bundle) {
         return want(manifestJson, bundle, recipesFromDisk(), enginesText());
     }
 
     /** the same list, with each port's build recipe (the text of its build.env) supplied by the caller */
-    public static String want(String manifestJson, int bundle, Map<String, String> recipes) {
+    public static String want(String manifestJson, String bundle, Map<String, String> recipes) {
         return want(manifestJson, bundle, recipes, enginesText());
     }
 
     /** the same list; enginesJson is update/setup/conf/engines.json (on the phone, the asset of that file) */
-    public static String want(String manifestJson, int bundle, Map<String, String> recipes, String enginesJson) {
+    public static String want(String manifestJson, String bundle, Map<String, String> recipes, String enginesJson) {
         JSONObject engines = enginesObject(enginesJson);
         StringBuilder b = new StringBuilder();
         b.append("bundle ").append(bundle).append('\n');
@@ -373,7 +382,7 @@ public final class Inventory {
         if (id.startsWith("portmodel:")) {
             String port = id.substring(10), file = i.file == null || i.file.isEmpty() ? "its model" : i.file.replaceAll(".*/", "");
             String who = buildName(port).replaceFirst("^The (.*) build$", "$1").replaceFirst("^A model server$", "Port");
-            return who + " (" + port + "): " + file + ("ok".equals(i.state) ? " is on the phone." : " is not on the phone.");
+            return who + " (" + port + "): " + file + ("ok".equals(i.state) ? " is on the phone." : "optional".equals(i.state) ? " can be downloaded; Meridian works without it." : " is not on the phone.");
         }
         if ("search:up".equals(id)) return "ok".equals(i.state) ? "Search answers." : "Search does not answer.";
         if ("engine:cpu".equals(id)) return "This phone's CPU cannot run the ready-built engine, so setup used Termux's llama-server instead.";

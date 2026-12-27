@@ -115,6 +115,8 @@
         if (here.length || not.length) { v.family = here; v.familyMissing = not; s.push("of Meridian's own: " + (here.join(", ") || "none") + (not.length ? "; not installed: " + not.join(", ") : "")); }
       } else {
         var r = J(W.MeridianCore && typeof W.MeridianCore.call === "function" ? W.MeridianCore.call("roster", "{}") : null), as = r && r.apps;
+        /* the hidden page the engines run in has no Core page's calls; the updater is in every page and asks Android itself */
+        if (!as) { try { r = J(W.MeridianUpdate && typeof W.MeridianUpdate.versions === "function" ? W.MeridianUpdate.versions() : null); as = r && r.apps; } catch (e) { as = null; } }
         if (as) { Object.keys(as).forEach(function (k) { (as[k].version ? here : not).push(k.charAt(0).toUpperCase() + k.slice(1)); }); v.family = here; v.familyMissing = not; s.push("of Meridian's own: " + (here.join(", ") || "none") + (not.length ? "; not installed: " + not.join(", ") : "")); }
       }
       if (!s.length) miss.push("the installed apps");

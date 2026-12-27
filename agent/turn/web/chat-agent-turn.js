@@ -362,7 +362,7 @@ function calcCheck(reply, ctx) {
 function coreSays() {
   if (!window.MeridianMind) return "not here";
   let hl = null; try { hl = MeridianMind.health(); } catch (e) { hl = null; }
-  if (!hl || hl.state === "OFFLINE") return "standalone · not running";
+  if (!hl || hl.state === "OFFLINE") return "away · it comes back by itself";
   let m = null; try { m = MeridianMind.mirror(); } catch (e) { m = null; }
   const n = m ? [].concat(m.cards || [], m.fixes || [], m.lessons || [], m.learned || []).length : 0;
   return (hl.state === "ONLINE" ? "online" : String(hl.state || "").replace("_", " ").toLowerCase()) + (n ? " · " + n + " known" : "");

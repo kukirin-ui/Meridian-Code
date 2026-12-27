@@ -34,7 +34,7 @@ public class MobileDataTest {
         String tick = src.substring(src.indexOf("public static void tick("), src.indexOf("private static boolean fetchAurora"));
         assertTrue(tick.contains("Need.of(64, 0).net(true)"));
         String part4 = src.substring(src.indexOf("/* 4 Termux's part"), src.indexOf("packages.submit(\"setup\""));
-        assertTrue("nothing is downloaded before canDownload", part4.contains("String wait = canDownload(c); if (wait != null)"));
+        assertTrue("nothing is downloaded before canDownload", part4.contains("String wait = inv.downloads() ? canDownload(c) : null; if (wait != null)"));
         assertFalse("no yes that lasts for good", src.contains("putBoolean(\"mobileOk\""));
     }
 }

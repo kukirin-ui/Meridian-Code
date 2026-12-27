@@ -26,6 +26,7 @@ import java.util.regex.Pattern;
  * </ul>
  */
 public final class PhoneTools {
+    public static final String NO_WORDS = "No words were found on the screen.";
     public static final long HANDS_MS = 60 * 60_000L, APP_MS = 10 * 60_000L;
     static final String HANDS = "meridian";
     public static final List<String> FAMILY = Arrays.asList("com.meridian.core", "com.meridian.chat", "com.meridian.shell.gaming", "com.meridian.parallel", "com.meridian.nullcloud");
@@ -192,7 +193,7 @@ public final class PhoneTools {
             t = t.replaceAll("\\s+", " ").trim(); if (t.length() > 160) t = t.substring(0, 160) + "…";
             out.append((l + r) / 2).append(',').append((o + u) / 2).append(tap ? "  [tap] " : "  ").append(t).append('\n'); n++;
         }
-        return n == 0 ? "No words were found on the screen." : out.toString();
+        return n == 0 ? NO_WORDS : out.toString();
     }
     private static String attr(String node, String name) {
         int i = node.indexOf(" " + name + "=\""); if (i < 0) return ""; i += name.length() + 3; int j = node.indexOf('"', i); if (j < 0) return "";

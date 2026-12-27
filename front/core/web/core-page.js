@@ -1016,7 +1016,7 @@
     for (var i = 0; i < steps.length; i++) if (steps[i] && steps[i].state === wanted) out.push(steps[i]);
     return out;
   }
-  function pkgMark(st, job) { return st === "ok" ? "installed" : st === "bad" ? "failed" : job ? "installing" : st === "old" ? "to update" : "to install"; }
+  function pkgMark(st, job) { return st === "ok" ? "installed" : st === "bad" ? "failed" : job ? "installing" : st === "old" ? "to update" : st === "optional" ? "optional" : "to install"; }
   function drawSetup() {
     var s = call("setup.state", {});
     if (!s || (!s.lines && !s.gate)) {

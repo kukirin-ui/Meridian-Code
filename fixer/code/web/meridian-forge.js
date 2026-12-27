@@ -405,7 +405,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
 
   function learn(ctx, ok) {
     var st = ctx.stage("learn"), M = MM(), r = ctx.report, n = 0, kept = 0;
-    if (!M) { st.status = "skipped"; st.detail = "standalone: no Core to learn into"; ctx.emit(); return Promise.resolve(); }
+    if (!M) { st.status = "skipped"; st.detail = "Core is away: nothing to learn into now"; ctx.emit(); return Promise.resolve(); }
     var c = r.kind + ":" + r.lang, told = [];
     r.stages.forEach(function (s) {
       if (s.id === "learn" || (s.status !== "ok" && s.status !== "warn" && s.status !== "fail")) return;
@@ -492,7 +492,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
         return knowledge(prompt, kind, ctx.spec, lang).then(function (K) {
         report.knowledge = K;
         kn.status = K.core ? "ok" : "skipped";
-        kn.detail = K.core ? K.used.length + " records from Core's Mind (" + (Object.keys(K.byTrust).map(function (t) { return K.byTrust[t] + " " + t.toLowerCase(); }).join(", ") || "none relevant yet") + ")" : "standalone: no Core";
+        kn.detail = K.core ? K.used.length + " records from Core's Mind (" + (Object.keys(K.byTrust).map(function (t) { return K.byTrust[t] + " " + t.toLowerCase(); }).join(", ") || "none relevant yet") + ")" : "no Core";
         ctx.emit();
 
         /* system */

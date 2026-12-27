@@ -60,6 +60,7 @@ public final class SetupLook {
             case "missing": return Fact.State.MISSING;
             case "old": return Fact.State.OLD;
             case "bad": case "down": return Fact.State.FAILED;
+            case "optional": return Fact.State.OFF;   /* offered, not missing */
             case "partial": return Fact.State.DEGRADED;
             default: return Fact.State.UNKNOWN;
         }

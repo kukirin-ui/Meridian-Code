@@ -152,23 +152,77 @@ def encode_row(card_id, q, scale):
     return card_id + "\t" + format(scale, ".9g") + "\t" + base64.b64encode(q).decode("ascii")
 
 
+def doc_text(card, prefix=""):
+    """what the embedding model reads of a card"""
+    return prefix + card["title"] + "\n" + card["problem"] + "\n" + card["body"][:600]
+
+
+def key(text):
+    return hashlib.sha256(text.encode("utf-8")).digest()[:8]
+
+
+# Vectors already made, so that no phone makes them again: a card's vector depends on the model and on the card's own
+# text only. cards-seed.bin comes with Core (tools/gen/card_seed.py), cards-own.bin is what this phone made. One line of JSON
+# ({"model", "dim", "n"}), then n rows: 8 bytes of the text's SHA-256, the scale (float32), dim signed bytes.
+OWN = Path.home() / ".meridian" / "cards-own.bin"
+
+
+def seed_files():
+    return [ROOT / "cards-seed.bin", OWN]
+
+
+def read_seed(path, model):
+    """{key: (scale, bytes)} of one such file; {} when it is another model's, absent or cut off"""
+    try:
+        raw = Path(path).read_bytes()
+        at = raw.index(b"\n") + 1
+        h = json.loads(raw[:at]); dim, n = int(h["dim"]), int(h["n"])
+        if os.path.basename(str(h["model"])).lower() != os.path.basename(str(model)).lower() or dim < 1 or len(raw) != at + n * (12 + dim): return {}
+        out = {}
+        for i in range(n):
+            p = at + i * (12 + dim); scale = struct.unpack("<f", raw[p + 8:p + 12])[0]
+            if math.isfinite(scale) and scale > 0: out[raw[p:p + 8]] = (scale, raw[p + 12:p + 12 + dim])
+        return out
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def write_seed(path, model, rows):
+    """rows: {key: (scale, bytes)}; replaced in one step"""
+    if not rows: return
+    dim = len(next(iter(rows.values()))[1]); tmp = Path(str(path) + ".new")
+    with open(tmp, "wb") as f:
+        f.write(json.dumps({"model": os.path.basename(str(model)), "dim": dim, "n": len(rows)}, separators=(",", ":")).encode() + b"\n")
+        for k in sorted(rows): f.write(k + struct.pack("<f", rows[k][0]) + rows[k][1])
+    os.replace(tmp, path)
+
+
+def index_path(pack):
+    return Path.home() / ".meridian" / ("cards-" + pack + ".vec")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ep = port_num("EP", "EMBED_PORT")
     ap.add_argument("--url", default=("http://127.0.0.1:%d" % ep) if ep else None, help="embedding server base URL")
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--output", default="", help="defaults to ~/.meridian/cards-<packhash>.vec")
-    ap.add_argument("--batch", type=int, default=32)
-    ap.add_argument("--timeout", type=int, default=60)
+    # 32 cards took a phone's two cores 51 s, and the limit was 60: a warm phone never finished one
+    ap.add_argument("--batch", type=int, default=8)
+    ap.add_argument("--timeout", type=int, default=240)
+    ap.add_argument("--ready", action="store_true", help="only say (exit 0) whether these cards have their index")
     ap.add_argument("--resume", action="store_true")
     args = ap.parse_args()
+    if args.ready:
+        cards = load_cards(); there = index_path(pack_hash(cards)).is_file()
+        print("READY" if there else "MISSING", len(cards)); return 0 if there else 3
     if not args.url:
         ap.error("the embedding port is not set")
     if args.batch < 1 or args.batch > 32:
         ap.error("batch size must be 1..32")
     cards = load_cards()
     pack = pack_hash(cards)
-    out = Path(os.path.expanduser(args.output)) if args.output else Path.home() / ".meridian" / ("cards-" + pack + ".vec")
+    out = Path(os.path.expanduser(args.output)) if args.output else index_path(pack)
     out.parent.mkdir(parents=True, exist_ok=True)
     # one builder at a time: a second one (Core after a model change, the search server noticing it) leaves it be
     lock = open(out.with_suffix(out.suffix + ".lock"), "w")
@@ -206,13 +260,21 @@ def main():
                         done[p[0]] = line
         except Exception:
             done = {}
+    keys = {c["id"]: key(doc_text(c, doc_prefix)) for c in cards}
     if len(done) != len(cards):
+        known = {}
+        for f in seed_files(): known.update(read_seed(f, args.model))
+        for c in cards:
+            row = known.get(keys[c["id"]])
+            if row is None or c["id"] in done or (dim_seen and len(row[1]) != dim_seen): continue
+            dim_seen = len(row[1]); done[c["id"]] = encode_row(c["id"], row[1], row[0])
+        print(f"INDEXED {len(done)} / {len(cards)}", flush=True)
         if not done:
             tmp.write_text(json.dumps({"model": args.model, "dim": 0, "n": len(cards), "pack": pack}) + "\n", encoding="utf-8")
         pending = [c for c in cards if c["id"] not in done]
         for start in range(0, len(pending), args.batch):
             batch = pending[start:start + args.batch]
-            texts = [doc_prefix + c["title"] + "\n" + c["problem"] + "\n" + c["body"][:600] for c in batch]
+            texts = [doc_text(c, doc_prefix) for c in batch]
             vectors = request_embeddings(args.url, texts, args.model, args.timeout)
             if not vectors: continue
             dim = len(vectors[0])
@@ -238,7 +300,18 @@ def main():
     # Atomic replacement preserves any previous finished index until this point.
     tmp.replace(out)
     progress.unlink(missing_ok=True)
+    own = {}
+    for c in cards:
+        p = done[c["id"]].split("\t"); own[keys[c["id"]]] = (float(p[1]), base64.b64decode(p[2]))
+    write_seed(OWN, args.model, own)
+    # the indexes of older cards: nothing reads them any more, their vectors stand in cards-own.bin
+    if not args.output:
+        for f in out.parent.glob("cards-*.vec*"):
+            if not f.name.startswith(out.name): f.unlink(missing_ok=True)
     print(f"DONE {len(cards)} cards; dimension {dim}; pack {pack}; {out}")
 
 if __name__ == "__main__":
-    sys.exit(main() or 0)
+    try: sys.exit(main() or 0)
+    except (RuntimeError, OSError, ValueError) as e:
+        # setup reads the lines that begin with ERROR: a Python trace told nobody why there was no search by meaning
+        print("ERROR " + str(e), flush=True); sys.exit(1)

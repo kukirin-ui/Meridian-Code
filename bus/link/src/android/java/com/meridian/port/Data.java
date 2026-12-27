@@ -102,6 +102,7 @@ public final class Data {
     /** asks Core in the background until it answers (12 s at most, then a rest of 5 s) */
     private static void wake(final Context ctx) {
         if (SystemClock.uptimeMillis() < restWaking || !WAKING.compareAndSet(false, true)) return;
+        warmSpare(ctx);
         Thread t = new Thread(() -> {
             try {
                 Bundle x = new Bundle(); x.putString("k", "ping");
@@ -200,11 +201,36 @@ public final class Data {
         long turn = READS.turn(ns);
         long from = SystemClock.uptimeMillis();
         Bundle b = DATA.ask(ctx, method, ns, x);
+        if (b == null) b = spare(method, ns, x);
         timed(method, ns, from, b);
         CORE.heard(b != null, SystemClock.uptimeMillis());
         if (kept) READS.heard(key, ns, b, turn, SystemClock.uptimeMillis());
         else if (!read) READS.changed(ns);
         return b;
+    }
+    /* Core's stand-in (bus/ports StandbyProvider): a small process that is up in a moment and works on the same shared data while
+       Core's own starts or hangs. It is woken together with Core; until it has answered once a page does not wait for it. */
+    private static final Uri SPARE = Uri.parse("content://com.meridian.core.standby");
+    private static volatile boolean spareUp;
+    private static final long SPARE_MS = 400;
+    private static final ExecutorService SPARE_LANE = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-standby"); t.setDaemon(true); return t; });
+
+    private static void warmSpare(final Context ctx) {
+        SPARE_LANE.execute(() -> {
+            try (ContentProviderClient c = ctx.getContentResolver().acquireUnstableContentProviderClient(SPARE)) { spareUp = c != null && c.call("warm", null, null) != null; }
+            catch (RemoteException | RuntimeException e) { spareUp = false; Log.w("bus.link", "Core's stand-in is not up", e); }
+        });
+    }
+    private Bundle spare(final String method, final String ns, final Bundle x) {
+        if (!spareUp) return null;
+        Future<Bundle> f = SPARE_LANE.submit(() -> {
+            try (ContentProviderClient c = ctx.getContentResolver().acquireUnstableContentProviderClient(SPARE)) { return c == null ? null : c.call(method, ns, x); }
+            catch (RemoteException | RuntimeException e) { spareUp = false; return null; }
+        });
+        try { return f.get(SPARE_MS, TimeUnit.MILLISECONDS); }
+        catch (TimeoutException e) { spareUp = false; return null; }   /* a change that is already on its way is still kept */
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); return null; }
+        catch (java.util.concurrent.ExecutionException e) { return null; }
     }
     /** Self-Test's Startup reads these from the app's log: which call to Core, how long the page waited. Names only, no data. */
     private static void timed(String method, String ns, long from, Bundle b) {

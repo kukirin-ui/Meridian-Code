@@ -25,7 +25,7 @@
     if (!a) return ["", "Checking"];
     if (a.status === "MISSING") return ["", "Not installed"];
     if (a.works) return ["run", "Working"];
-    if (a.status === "REGISTERED") return ["warn", "Open it once"];
+    if (a.status === "REGISTERED") return /^updated after/.test(a.why || "") ? ["ok", "Updated"] : ["warn", "Open it once"];   /* it works; it was only not opened since */
     if (a.status === "STALE") return ["warn", /release .* while Core/.test(a.why || "") ? "Needs update" : "Open it once"];
     if (a.status === "DEGRADED") return ["bad", "Needs a look"];
     if (a.status === "ACTIVE") return ["ok", "Open"];

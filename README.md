@@ -19,7 +19,7 @@ Meridian turns an Android 11+ phone into an engineering workbench. Boot an Alpin
 
 Meridian is not built around one AI model. It is built around engineering tools, reproducible workflows, evidence, and controlled execution.
 
-Each of the five apps can work independently. Install **Meridian Core** first to connect the family through a shared resource governor, sealed trust ledger, protected rootless shell helper, and persistent Termux job runner. Long-running jobs continue independently of an app's foreground UI, with Core managing their lifecycle.
+**Meridian Core** is required; the other apps are your choice. Install Core first: it connects the family through a shared resource governor, sealed trust ledger, protected rootless shell helper, and persistent Termux job runner. Long-running jobs continue independently of an app's foreground UI, with Core managing their lifecycle.
 
 ### Download & Project Resources
 

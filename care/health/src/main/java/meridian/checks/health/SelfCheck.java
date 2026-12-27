@@ -104,6 +104,8 @@ public final class SelfCheck {
          *  start-embedding, space, setup); empty when the index is fine or a build is running */
         public String indexProblem = "", indexFix = "";
         public List<Crash> crashes = List.of(); public long crashSeen;
+        /** when Core's stand-in last carried the shared data while Core was away, and its sentence (bus/ports Standby) */
+        public String standbySays = ""; public long standbyAt;
         public List<Err> errors = List.of(); public Map<String, Long> errorRepairedAt = Map.of();
         public List<AppState> roster = List.of();
         public List<Node> pulse = List.of();
@@ -147,11 +149,13 @@ public final class SelfCheck {
         boolean termuxReady = false;
         int open = 0;
         List<String> what = new ArrayList<>();
+        boolean wifi = false;
         for (SetupStep s : f.setup) {
             if ("termuxsetup".equals(s.id) && "done".equals(s.state)) termuxReady = true;
             if ("done".equals(s.state) || "running".equals(s.state) || "optional".equals(s.state)) continue;
             if ("permission".equals(s.detail) || "external".equals(s.detail)) continue;
             if ("termux".equals(s.id) && ("termux".equals(s.detail) || "termuxapi".equals(s.detail))) continue;   /* their own findings below */
+            if ("mobile".equals(s.detail)) wifi = true;   /* update/setup MobileData.WAITS */
             open++; if (!s.title.isEmpty()) what.add(s.title);
         }
         List<String[]> portModels = new ArrayList<>();
@@ -163,9 +167,9 @@ public final class SelfCheck {
             open++; if (row.length > 2 && row[2] != null && !row[2].isEmpty()) what.add(row[2].replaceAll("\\.$", ""));
         }
         if (open > 0)
-            out.add(new Finding("setup", 2, "Setup is not finished (" + open + (open == 1 ? " item)" : " items)"),
+            out.add(new Finding("setup", 2, wifi ? "Setup waits for Wi-Fi (" + open + (open == 1 ? " item)" : " items)") : "Setup is not finished (" + open + (open == 1 ? " item)" : " items)"),
                 (what.isEmpty() ? "" : String.join("; ", what.subList(0, Math.min(4, what.size()))) + (what.size() > 4 ? "; and " + (what.size() - 4) + " more" : "") + ". ")
-                    + "The steps are listed in Setup.", "Continue setup", true, "setup"));
+                    + (wifi ? "It goes on by itself on Wi-Fi; Setup can also download it on mobile data." : "The steps are listed in Setup."), "Continue setup", true, "setup"));
         /* 4b a model a port should run is not on the phone: the owner chose it, so only the owner can put it back */
         if (!portModels.isEmpty()) {   /* one thing to do, one card, however many ports it is about */
             List<String> ports = new ArrayList<>(); StringBuilder says = new StringBuilder();
@@ -212,6 +216,7 @@ public final class SelfCheck {
                 "Android's own reason is kept in that app's Flight recorder (the orb › Flight recorder). Tell me if it happens again.", "Mark as seen", false, null));
         /* 8 the day's errors through the catalogue; the same error repeated shows once */
         errors(f, out);
+        stoodIn(f, out);
         /* 9 the roster */
         for (AppState a : f.roster) {
             if ("STALE".equals(a.status))
@@ -334,8 +339,14 @@ public final class SelfCheck {
      *  (36 times "exit 1" on 26 December), a job the Governor put off, a model that is not running (the port's own finding says so) */
     static String says(String text) {
         String t = text == null ? "" : text.trim();
-        if (t.matches("(?i)exit( code)?:? *-?\\d+") || t.length() < 8 && !t.contains(" ")) return "";
+        if (t.matches("(?i)([a-z0-9_-]+: *)?exit( code)?:? *-?\\d+") || t.length() < 8 && !t.contains(" ")) return "";
         return t.startsWith("Governor held back ") || t.startsWith("no-model:") ? "" : t;
+    }
+
+    /** Core's own process ended and came back in the last day: nothing to do, but it is said (bus/ports Standby) */
+    static void stoodIn(Facts f, List<Finding> out) {
+        if (f.standbySays.isEmpty() || f.now - f.standbyAt > 86_400_000L || f.standbyAt > f.now) return;
+        out.add(new Finding("standby", 1, "Core restarted once and nothing was lost", f.standbySays, null, false, null));
     }
 
     static void errors(Facts f, List<Finding> out) {
@@ -360,7 +371,9 @@ public final class SelfCheck {
                 out.add(new Finding(key, r.fix != null ? 2 : 1, r.plain + times, "Seen in " + e.from + ": " + Catalogue.gist(e.text),
                     r.fix == null ? null : FIX_TEXT.get(r.fix), r.fix != null, r.where));
             } else {
-                out.add(new Finding(key, 1, "An error Core does not know yet" + times + ".", "Seen in " + e.from + ": " + Catalogue.gist(e.text)
+                String what = Catalogue.gist(e.text).replaceAll("\\s+", " ").trim(), app = e.from.replaceAll(" ·.*", "");
+                /* the card says what happened itself: three cards with the same "does not know yet" told nobody anything */
+                out.add(new Finding(key, 1, app + ": " + (what.length() > 70 ? what.substring(0, 69) + "…" : what.replaceAll("[.]+$", "")) + times + ".", "Core has no repair for this yet. Seen in " + e.from + ": " + Catalogue.gist(e.text)
                     + " Core will not guess at a repair. If it keeps coming back, copy it to the owner so a rule can be added.", null, false, "Leave it, or copy the text from the Flight recorder"));
             }
         }

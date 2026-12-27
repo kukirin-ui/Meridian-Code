@@ -47,7 +47,7 @@ function report(extra) {
     + "window.MeridianMind = null;\n"
     + "return MeridianForge._learn(" + JSON.stringify(report()) + ", {}, true).then(function (st) { return { status: st.status, detail: st.detail }; });\n"
     + "})()");
-  ok(none && none.status === "skipped" && /no Core/.test(none.detail),
+  ok(none && none.status === "skipped" && /Core is away/.test(none.detail),
     "without Core the stage says there is nothing to learn into", JSON.stringify(none));
 
   console.log(fails ? fails + " failed" : "all passed");

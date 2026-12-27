@@ -69,6 +69,10 @@
       "from": "engine/search-index/src/main/resources/termux/install-embedding-search.sh"
     },
     {
+      "path": "knowledge/pack/cards-seed.bin",
+      "from": "engine/search-index/conf/cards-seed.bin"
+    },
+    {
       "path": "knowledge/pack/scripts/start-vector-search-server.sh",
       "from": "ports/8086/src/main/resources/termux/start-vector-search-server.sh"
     },
@@ -159,6 +163,13 @@
     {
       "path": "engine/learn-merge/conf/secret-rules.json",
       "from": "core/secrets/conf/secret-rules.json"
+    },
+    {
+      "path": "library/tree-link/web/skill-trees.js",
+      "from": "library/tree-link/web/skill-trees.js"
+    },
+    {
+      "tree": "library/tree-link/web/skills-workspace"
     }
   ]
 }

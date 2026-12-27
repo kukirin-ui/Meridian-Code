@@ -140,6 +140,8 @@ if isinstance(e, str):
 else:
     sys.stdout.write((e.get("recipe") or "") + "\t" + (e.get("file") or "") + "\t" + (e.get("libs") or ""))
 ') || rec=""
+  # setup stopped before its end, so installed.json does not name this server: what its own install wrote does
+  [ -n "$rec" ] || rec=$(awk 'NR == 1 && NF >= 2 { printf "%s\t%s\t%s", $1, $2, ($3 == "none" ? "" : $3) }' "$M/built/$port" 2>/dev/null) || rec=""
   IFS=$'\t' read -r recipe file libsha <<EOF_REC
 $rec
 EOF_REC
@@ -235,7 +237,8 @@ inventory_line() {
     [ -f "$pf" ] || continue
     pm=$(sed -n "s/^MODEL='\([^']*\)'.*/\1/p" "$pf" | head -n 1); [ -n "$pm" ] || continue
     pp=$(basename "$(dirname "$pf")")
-    if [ -s "$pm" ]; then state=ok; else state=missing; fi
+    # the model Core named when it made the port, never downloaded: an offer, nothing that is missing
+    if [ -s "$pm" ]; then state=ok; elif [ "$pm" = "$(sed -n "s/^MODEL='\([^']*\)'.*/\1/p" "$(dirname "$pf")/preset.shipped" 2>/dev/null | head -n 1)" ]; then state=optional; else state=missing; fi
     items+=("{\"id\":\"portmodel:$(jesc "$pp")\",\"state\":\"$state\",\"file\":\"$(jesc "$pm")\"}")
   done
   local old_json="[" first=1 o list
@@ -593,7 +596,9 @@ for f in rows:
 PY
 }
 index_done() {
-  local f
+  local f b="$M/repo/knowledge/pack/build_vectors.py"
+  # asked of the builder itself: an index of older cards is not this one
+  if [ -f "$b" ]; then MERIDIAN_REPO="$M/repo" python3 "$b" --ready >/dev/null 2>&1; return $?; fi
   for f in "$M"/cards-*.vec.progress.json; do [ -f "$f" ] && return 1; done
   for f in "$M"/cards-*.vec; do [ -f "$f" ] && return 0; done
   return 1
@@ -647,6 +652,7 @@ else
   echo "OK packages"
 fi
 build_bins || exit 1
+merge_built || true   # known from now on, also when a later step stops
 
 step 2 "Meridian's search tools and knowledge cards, from Core"
 # before tools_ok deletes the bundle: the engine and the presets have to land even when search is already installed
@@ -686,17 +692,19 @@ step 5 "Search by meaning: reading every card once (it continues where it stoppe
 if index_done; then echo "OK index"
 else
   # one line at a time: a pipe through grep holds the count until the build ends, so Core never saw it move
+  rm -f "$M/logs/index-why"
   "$M/bin/meridian-embedding" build 2>&1 | while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in
       INDEXED\ *)
         rest=${line#INDEXED }
         echo "PROGRESS ${rest%% /*} ${rest##*/ }"
         ;;
-      ERROR*|Incomplete*|DONE*) echo "$line" ;;
+      ERROR*) echo "$line"; printf "%s" "${line#ERROR }" | cut -c1-160 > "$M/logs/index-why" ;;
+      Incomplete*|DONE*) echo "$line" ;;
     esac
   done
-  code=${PIPESTATUS[0]}
-  [ "$code" = 0 ] && index_done || fail "the search index did not finish"
+  code=${PIPESTATUS[0]}; WHY=$(cat "$M/logs/index-why" 2>/dev/null) || WHY=""
+  [ "$code" = 0 ] && index_done || fail "the search index did not finish${WHY:+: $WHY}"
   echo "OK index"
 fi
 

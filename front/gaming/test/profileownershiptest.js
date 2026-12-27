@@ -106,7 +106,7 @@ ok(/hasUsageAccess\(String packageName\)/.test(phone) && /hasUsageAccess\(act\.g
 ok(/o\.put\("pendingRestore", ProfileWatchService\.pendingRestore\(act\)\)/.test(phone) && /o\.put\("usageAccess", hasUsageAccess\(act\.getPackageName\(\)\)\)/.test(phone) && /o\.put\("coreUsageAccess", hasUsageAccess\("com\.meridian\.core"\)\)/.test(phone),
   "the bridge exposes restore state and both possible watcher owners' permissions");
 ok(/Settings\.ACTION_USAGE_ACCESS_SETTINGS/.test(phone), "the Usage Access action opens Android's Usage Access settings");
-ok(/Retry after restore/.test(ui) && /Both Core and the standalone watcher are present/.test(ui) && /Core Usage Access is granted/.test(ui),
+ok(/Retry after restore/.test(ui) && /Core and a watcher in this app are both present/.test(ui) && /Core Usage Access is granted/.test(ui),
   "Game Profiles explains pending restore, overlap and local fallback");
 ok(/"gpPermUsage":"Allow Usage Access to Meridian Gaming"/.test(ui) && /"gpPermCoreUsage":"Allow Usage Access to Meridian Core"/.test(ui),
   "Game Profiles has explicit translations for both Usage Access owners");

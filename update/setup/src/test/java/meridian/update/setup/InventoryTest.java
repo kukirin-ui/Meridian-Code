@@ -227,6 +227,11 @@ public class InventoryTest {
             assertEquals("missing", gone.item("portmodel:8081").state);
             assertEquals(model.toString(), gone.item("portmodel:8081").file);
             assertTrue(step(gone.steps(), "portmodel:8081").words, step(gone.steps(), "portmodel:8081").words.endsWith("(8081): seat2.gguf is not on the phone."));
+            Files.writeString(pd.resolve("preset.shipped"), "MODEL='" + model + "'\n");
+            Inventory offered = Inventory.fromOutput(phone.check());
+            assertEquals("Core named it, the owner never downloaded it: an offer", "optional", offered.item("portmodel:8081").state);
+            assertFalse(offered.downloads());
+            assertFalse(offered.needs().contains("portmodel:8081"));
             Files.writeString(model, "GGUF");
             assertEquals("ok", Inventory.fromOutput(phone.check()).item("portmodel:8081").state);
             Files.writeString(pd.resolve("preset.env"), "ROLE='chat'\nPORT='8081'\nMODEL=''\n");
@@ -235,7 +240,7 @@ public class InventoryTest {
     }
 
     @Test public void theWantFileIsWhatThisCoreBrings() throws Exception {
-        String w = Inventory.want("{\"embedding\":[{\"name\":\"m.gguf\",\"sha\":\"abc\",\"size\":11}]}", 4);
+        String w = Inventory.want("{\"embedding\":[{\"name\":\"m.gguf\",\"sha\":\"abc\",\"size\":11}]}", "4");
         assertTrue(w.startsWith("bundle 4\n"));
         assertTrue(w.contains("pkg llama-cpp\n"));
         assertTrue(w.contains("pkg git\n"));
@@ -382,7 +387,7 @@ public class InventoryTest {
             stub.toFile().setExecutable(true);
             Files.writeString(bin.resolve("curl"), "#!/bin/sh\nexit 1\n");
             bin.resolve("curl").toFile().setExecutable(true);
-            String w = Inventory.want("{}", 4);
+            String w = Inventory.want("{}", "4");
             Files.writeString(want, w);
             String built = run(home, bin, List.of("bash", SCRIPT, "--build", want.toString()), stub, log);
             assertEquals(built, 0, lastCode);

@@ -102,6 +102,7 @@ on:
       - 'library/refresh/**'
       - 'library/search/**'
       - 'library/test-db/**'
+      - 'library/tree-link/**'
       - 'library/words/**'
       - 'media/diagram/**'
       - 'media/render/**'

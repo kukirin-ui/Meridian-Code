@@ -38,6 +38,8 @@ const page = (app) => { const a = K.app(app, { window: { setTimeout, clearTimeou
   ok(r.verdict === "failed" && /helper/.test(r.output.text), "no helper: said, nothing sent", JSON.stringify(r));
   p.run("window.MeridianTelemetry.now = function () { return { memAvail: 1000000 }; }; window.MeridianTelemetry.next = function (f) { f({ memAvail: 2000000 }); }");
   helper("STOPPED 7\n"); r = await p.ask("phone", "do", { do: "free-memory" });
+  const own = await p.run('(async () => { const P = window.MeridianPhone, C = window.MeridianCore; try { window.MeridianPhone = null; window.MeridianCore = null; window.MeridianUpdate = { versions: () => JSON.stringify({ apps: { core: { version: "4.2.3" }, chat: {} } }) }; return JSON.stringify(await window.MeridianEngines.ask("phone", "read", { what: "apps" })); } finally { window.MeridianPhone = P; window.MeridianCore = C; } })()').catch((e) => String(e));
+  ok(/of Meridian's own: Core; not installed: Chat/i.test(own), "a page without the shell's bridge asks Android through the updater", own);
   ok(r.verdict === "done" && /Released 7 apps/.test(r.output.text) && p.run("window.__ops[0][0] + window.__ops[0][1].join()") === "apps.stopkill,0,1,0", "memory is freed by the family's one way to stop apps", JSON.stringify(r));
   r = await p.ask("phone", "do", { do: "internet" });
   ok(r.state === "failed" && /needs on/.test(r.why), "an action without what it needs is refused, not guessed", r.why);

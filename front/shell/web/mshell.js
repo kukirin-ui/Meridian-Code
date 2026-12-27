@@ -5,7 +5,9 @@
      does that by itself when it starts and Core is there); for Core itself, Connected = its helper is running.
    - Top-right, every app: the settings button and the link badge: 'Termux on|off|...' and 'Core on|off', each with its dot
      (linkWords, the one place that names them). One tap connects or checks Termux; the drawer has each app's state.
-   - The apps are standalone: no family list on any page and no "built in" text; the drawer is the only place.
+   - Meridian Core is required (the owner, 27 December): an app opened on a phone without it shows one page that gets Core
+     (coreGate). Core that only restarts is not that: the app goes on with what it has until Core answers (bus/link).
+   - No family list on any page and no "built in" text; the drawer is the only place.
    window.MeridianFamilyUi: open(), close(), status(pkg), head(), plate() / rowHtml() (empty: the old lists are gone). */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
 MeridianPage.provide("shell.familyui", function () { return window.MeridianFamilyUi; });
@@ -101,7 +103,9 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
       ".mshell-upd b{font-size:14px;font-weight:650}.mshell-upd p{margin:0;font-size:12px;line-height:1.4;opacity:.8}",
       ".mshell-upl{display:flex;flex-wrap:wrap;gap:6px}.mshell-upl span{font-size:11.5px;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.06)}.mshell-upl span.go{background:color-mix(in srgb,var(--accent,#48d8ff) 22%,transparent)}",
       ".mshell-upbar{height:4px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}.mshell-upbar i{display:block;height:100%;background:var(--accent,#48d8ff);transition:width .3s}",
-      ".mshell-upd .mshell-btn.go{background:var(--accent,#48d8ff);color:#04121a;border-color:transparent;font-weight:650}",
+      "#mshell-gate{position:fixed;inset:0;z-index:2147482000;display:grid;place-items:center;padding:24px;background:#04060B}",
+      "#mshell-gate>div{display:grid;justify-items:center;gap:12px;max-width:340px;text-align:center}#mshell-gate .mshell-ico{width:72px;height:72px;border-radius:18px}#mshell-gate b{font-size:19px;font-weight:650}#mshell-gate p{margin:0;font-size:14px;line-height:1.45;opacity:.85;width:100%}#mshell-gate .mshell-upbar{display:block;margin-top:12px}",
+      "#mshell-gate .mshell-btn.go,.mshell-upd .mshell-btn.go{background:var(--accent,#48d8ff);color:#04121a;border-color:transparent;font-weight:650}",
       "[data-mshell-logo][data-mshell-upd]{position:relative}[data-mshell-logo][data-mshell-upd]::after{content:\"\";position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:50%;background:var(--accent,#48d8ff);box-shadow:0 0 8px var(--accent,#48d8ff)}"
     ].join("\n");
     D.head.appendChild(st);
@@ -140,7 +144,7 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
     if (v) v.classList.remove("open"); if (d) d.classList.remove("open");
     setTimeout(function () { if (v) v.remove(); if (d) d.remove(); }, 220);
   }
-  function refresh() { var d = D.getElementById("mshell-drawer"); if (d) d.innerHTML = drawerHtml(); paintHead(); }
+  function refresh() { var d = D.getElementById("mshell-drawer"); if (d) d.innerHTML = drawerHtml(); paintHead(); coreGate(); }
 
   /* ---- 3.0.00: the whole family from the public release, from inside any app (Update.java does the network and checks).
      Missing apps and older versions in one list, one tap to get them all. Each APK is checked before Android sees it: its
@@ -187,9 +191,26 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
     var pl = plan(), any = !!(pl && pl.some(function (x) { return x.go && !x.missing; }));   /* an app you have is behind the release */
     D.querySelectorAll("[data-mshell-logo]").forEach(function (el) { if (any) el.setAttribute("data-mshell-upd", ""); else el.removeAttribute("data-mshell-upd"); });
   }
-  function updAll() {
+  /* Core is not on the phone: one page instead of an app that half works. It asks Android itself (Update.versions), so a Core
+     that is only asleep or restarting never brings it up, and it leaves by itself once Core is installed. */
+  function coreMissing() { if (!SELF || !upd()) return false; var v = vers(), c = v && v.apps && v.apps.core; return !!c && c.installed === false; }
+  function coreGate() {
+    var g = D.getElementById("mshell-gate"), need = coreMissing();
+    if (!need) { if (g) { g.remove(); U.msg = ""; } return; }
+    css();
+    if (!g) { g = D.createElement("div"); g.id = "mshell-gate"; g.setAttribute("role", "dialog"); g.setAttribute("aria-modal", "true"); g.setAttribute("aria-label", "Meridian Core is needed"); D.body.appendChild(g); if (!U.rel) updCheck(true); }
+    var me = (app(SELF) || {}).name || "This app", a = U.rel && U.rel.ok && U.rel.assets["meridian-core.apk"], p = U.prog.core, bad = U.res.core && !U.res.core.ok, say, btn = "";
+    if (U.busy === "download") say = "Downloading and checking: " + mb((p || {}).done || 0) + " of " + mb((a || {}).size || 0) + '.<span class="mshell-upbar"><i style="width:' + Math.round(100 * ((p || {}).done || 0) / ((a || {}).size || 1)) + '%"></i></span>';
+    else if (U.busy === "install") say = "Android asks you to install it. Come back here when it is done.";
+    else if (a) { say = bad || U.msg ? esc(U.msg || U.res.core.msg) : "It comes from the same place as this app and is checked before it is installed."; btn = "Get Meridian Core · " + mb(a.size); }
+    else if (U.checking || !U.rel) say = "Looking for it…";
+    else { say = esc(U.rel.err || "The release could not be read.") + " Check the internet."; btn = "Try again"; }
+    g.innerHTML = '<div><img class="mshell-ico" src="img/apps/core.webp" alt=""><b>Meridian Core first</b><p>' + esc(me) + " works through Meridian Core: it holds the phone's link, the models and the library that all Meridian apps share.</p><p>" + say + "</p>"
+      + (btn ? '<button type="button" class="mshell-btn go" data-mshell-act="' + (a ? "ucore" : "ucheck") + '">' + esc(btn) + "</button>" : "") + "</div>";
+  }
+  function updAll(only) {
     var u = upd(), pl = plan(); if (!u || !pl || U.busy) return;
-    var ids = pl.filter(function (x) { return x.go; }).map(function (x) { return x.id; }); if (!ids.length) return;
+    var ids = pl.filter(function (x) { return x.go && (!only || x.id === only); }).map(function (x) { return x.id; }); if (!ids.length) return;
     U.busy = "download"; U.prog = {}; U.res = {}; U.msg = ""; refresh();
     var r = ""; try { r = String(u.download(JSON.stringify({ apps: ids }))); } catch (e) { r = "error"; }
     if (r !== "ok") { U.busy = ""; U.msg = "The download could not start."; refresh(); }
@@ -216,8 +237,8 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
   }
   window.__meridianUpdate = function (kind, raw) {
     var j = {}; try { j = JSON.parse(raw); } catch (e) { }
-    if (kind === "check") { U.checking = false; U.rel = j; U.at = Date.now(); try { localStorage.setItem(UPD_KEY, JSON.stringify({ at: U.at })); } catch (e) { } logoDot(); if (!U.quiet) refresh(); else { var d = D.getElementById("mshell-drawer"); if (d) refresh(); } }
-    else if (kind === "progress") { U.prog[j.app] = j; var d2 = D.getElementById("mshell-drawer"); if (d2) refresh(); }
+    if (kind === "check") { U.checking = false; U.rel = j; U.at = Date.now(); try { localStorage.setItem(UPD_KEY, JSON.stringify({ at: U.at })); } catch (e) { } logoDot(); if (!U.quiet) refresh(); else { var d = D.getElementById("mshell-drawer"); if (d) refresh(); else coreGate(); } }
+    else if (kind === "progress") { U.prog[j.app] = j; var d2 = D.getElementById("mshell-drawer"); if (d2) refresh(); else coreGate(); }
     else if (kind === "downloaded") {
       var bad = Object.keys(j.errs || {});
       bad.forEach(function (id) { U.res[id] = { ok: false, msg: j.errs[id] }; });
@@ -228,6 +249,7 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
     else if (kind === "done") { U.busy = ""; if (!U.msg) U.msg = "Done. Open each new app once so it connects to Core."; refresh(); logoDot(); }
   };
   /* quietly, a few seconds after the app starts, at most every 6 hours: the dot on the logo when a newer release is out */
+  setTimeout(coreGate, 700);
   setTimeout(function () { var last = 0; try { last = (JSON.parse(localStorage.getItem(UPD_KEY) || "{}") || {}).at || 0; } catch (e) { } if (Date.now() - last > 21600000) updCheck(true); }, 5000);
   function openPkg(pkg) { try { if (window.MeridianPhone && MeridianPhone.openApp) MeridianPhone.openApp(pkg); } catch (e) { } }
 
@@ -283,6 +305,7 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
       var k = a.getAttribute("data-mshell-act");
       if (k === "open") openPkg(a.getAttribute("data-mshell-pkg"));
       else if (k === "uall") updAll();
+      else if (k === "ucore") updAll("core");
       else if (k === "ucheck") { U.rel = null; U.at = 0; updCheck(false); }
       else if (k === "connect") { checkIn(); if (status(SELF) === "connected" && status("core") === "connected") refresh(); else if (status("core") === "missing") refresh(); else openPkg("com.meridian.core"); }
       return;

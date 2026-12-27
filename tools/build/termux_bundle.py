@@ -8,7 +8,7 @@
 The archive keeps the paths the setup script already unpacks (knowledge/pack, shared/web). Each file is read from the
 station that owns it. Nothing is copied into a second place in the tree.
 """
-import io, json, os, sys, tarfile, tempfile, zipfile
+import gzip, io, json, os, sys, tarfile, tempfile, zipfile
 
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SPEC = os.path.join(HERE, "update", "setup", "conf", "termux-bundle.json")
@@ -27,6 +27,20 @@ def load():
         names.append(name)
         if not os.path.isfile(os.path.join(HERE, src)):
             sys.exit("termux bundle: missing %s" % src)
+    # {"tree": folder}: every file of that folder, under its own path
+    flat = []
+    for row in archive:
+        if "tree" not in row:
+            flat.append(row); continue
+        top = os.path.join(HERE, row["tree"]); before = len(flat)
+        for d, dirs, files in os.walk(top):
+            dirs.sort()
+            for f in sorted(files):
+                rel = os.path.relpath(os.path.join(d, f), HERE).replace(os.sep, "/")
+                flat.append({"path": rel, "from": rel})
+        if len(flat) == before:
+            sys.exit("termux bundle: no files in %s" % row["tree"])
+    archive = flat
     for row in archive:
         path, src = row.get("path"), row.get("from")
         if not path or not src or path in paths or path.startswith("/") or ".." in path.split("/"):
@@ -44,7 +58,8 @@ def write(dest):
         data = open(os.path.join(HERE, row["from"]), "rb").read()
         open(os.path.join(dest, row["name"]), "wb").write(data)
     bundle = os.path.join(dest, spec["bundle"])
-    with tarfile.open(bundle, "w:gz") as tar:
+    # no time stamp in it: the same files are the same archive, and Core tells by its checksum whether Termux has it
+    with open(bundle, "wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz, tarfile.open(fileobj=gz, mode="w") as tar:
         for row in archive:
             src = os.path.join(HERE, row["from"])
             info = tar.gettarinfo(src, arcname=row["path"])

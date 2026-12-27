@@ -55,6 +55,7 @@ public final class CoreApp extends Application {
 
     @Override protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
+        if (standby()) return;   /* the stand-in has none of Core's parts: that is why it is up in a moment */
         com.meridian.port.Crash.start(this);   /* a crash from here on is written down and shown at the next start */
         watchdog(this);
         wire(this);
@@ -70,14 +71,24 @@ public final class CoreApp extends Application {
         return c != null ? c : this;
     }
 
+    /** this process is ":standby" (bus/ports StandbyProvider), not Core itself */
+    private static boolean standby() {
+        if (android.os.Build.VERSION.SDK_INT >= 28) return Application.getProcessName().endsWith(":standby");
+        try (java.io.FileInputStream in = new java.io.FileInputStream("/proc/self/cmdline")) {
+            byte[] b = new byte[256]; int n = in.read(b); return n > 0 && new String(b, 0, n, java.nio.charset.StandardCharsets.UTF_8).trim().endsWith(":standby");
+        } catch (java.io.IOException e) { return false; }
+    }
+
     @Override public void onCreate() {
         super.onCreate();
+        if (standby()) return;
         step("MemoryGovernor.init", () -> MemoryGovernor.init(this));
         step("Caretaker.schedule", () -> Caretaker.schedule(this));
     }
 
     @Override public void onTrimMemory(int level) {
         super.onTrimMemory(level);
+        if (standby()) return;
         MemoryGovernor.onTrimMemory(level);
     }
 

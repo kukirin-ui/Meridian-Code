@@ -22,6 +22,13 @@ public class SelfCheckTest {
     }
     static List<String> ids(List<SelfCheck.Finding> l) { List<String> o = new ArrayList<>(); for (SelfCheck.Finding x : l) o.add(x.id); return o; }
 
+    @Test public void aRestartOfCoreIsANoteAndEndsAfterADay() {
+        SelfCheck.Facts f = new SelfCheck.Facts(); f.now = 200_000_000L; f.standbyAt = f.now - 1000; f.standbySays = "Core was away for 1.8 s.";
+        java.util.List<SelfCheck.Finding> out = new java.util.ArrayList<>(); SelfCheck.stoodIn(f, out);
+        assertEquals(1, out.size()); assertEquals("info", SelfCheck.who(out.get(0), false, false));
+        out.clear(); f.standbyAt = f.now - 90_000_000L; SelfCheck.stoodIn(f, out); assertTrue(out.isEmpty());
+    }
+
     @Test public void eachTermuxGapIsItsOwnStep() {
         SelfCheck.TermuxStep missing = SelfCheck.termuxStep(false, false, false, false, "L");
         assertEquals("termux", missing.id);

@@ -104,7 +104,13 @@ final class PhoneWork {
         if (!what.equals("picture")) {
             ElevationResult d = Elevation.get(c).runOp(CORE, "far.dump", new String[] { front });
             if (!d.isOk()) return what.equals("words") ? why(d) : r;
-            r.put("text", (r.get("text") + "\n" + SecretScan.mask(PhoneTools.words(d.stdout))).trim());
+            String words = PhoneTools.words(d.stdout);
+            /* a page that is just being drawn has no words for Android yet (seen on every second look right after a tap) */
+            for (int i = 0; i < 2 && words.startsWith(PhoneTools.NO_WORDS); i++) {
+                try { Thread.sleep(500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+                d = Elevation.get(c).runOp(CORE, "far.dump", new String[] { front }); if (!d.isOk()) break; words = PhoneTools.words(d.stdout);
+            }
+            r.put("text", (r.get("text") + "\n" + SecretScan.mask(words)).trim());
         }
         return r;
     }

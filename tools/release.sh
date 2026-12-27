@@ -111,7 +111,7 @@ NOTES="$STAGE/notes.md"
   if [ -n "$NEW" ]; then echo "## What's new"; echo; echo "$NEW"; echo; fi
   echo "## Install"
   echo
-  echo "Install **Meridian Core** first: the other four link through it, and each one also works alone."
+  echo "Install **Meridian Core** first: the other apps work through it."
   echo "Android asks once to allow installing from your browser."
   echo
   echo "All five are signed with the same certificate:"

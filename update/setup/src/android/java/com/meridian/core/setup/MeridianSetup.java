@@ -53,7 +53,24 @@ public final class MeridianSetup {
 
     static final String NS = "setup";
     /** bump when what Termux installs changes: Termux's part runs again after the update */
-    static final int VERSION = 4;
+    static final int VERSION = 5;   /* 5: the search index can be made again (the Knowledge Tree is in the bundle) */
+    private static volatile String bundleIs;
+    /** what this Core hands Termux: the version and the archive's own checksum, so new cards or scripts reach Termux with an
+     *  update by themselves. With the number alone Termux kept the cards of the Core it was first set up from. */
+    static String bundle(Context c) {
+        String b = bundleIs;
+        if (b == null) {
+            b = String.valueOf(VERSION);
+            try (InputStream in = c.getAssets().open("termux/meridian-termux.tgz")) {
+                java.security.MessageDigest d = java.security.MessageDigest.getInstance("SHA-256"); byte[] buf = new byte[1 << 16];
+                for (int n; (n = in.read(buf)) > 0; ) d.update(buf, 0, n);
+                StringBuilder h = new StringBuilder(); byte[] x = d.digest(); for (int i = 0; i < 4; i++) h.append(String.format("%02x", x[i]));
+                b += "-" + h;
+            } catch (Exception e) { android.util.Log.w("MeridianSetup", "the bundle's checksum", e); }
+            bundleIs = b;
+        }
+        return b;
+    }
     static volatile boolean running;
     static final MobileData mobile = new MobileData();
     static volatile Inventory last;
@@ -126,7 +143,8 @@ public final class MeridianSetup {
     /** what to ask the owner before setup downloads on mobile data; null: nothing to ask (Wi-Fi, no network, all of it is here) */
     public static String mobileAsk(Context c) {
         Inventory seen = last;
-        if (!onMobile(c) || (seen != null && seen.ready(String.valueOf(VERSION)) && allReady(c))) return null;
+        if (!onMobile(c) || (seen != null && seen.ready(bundle(c)) && allReady(c))) return null;
+        if (seen != null && !seen.downloads() && allReady(c)) return null;   /* nothing of it comes from the internet */
         long aurora = 0, model = 0;
         for (AuralisModels.Pack p : AuralisModels.PACKS) if (!AuralisModels.ready(c, p)) aurora += p.bytes();
         if (seen == null) return MobileData.question(null, roaming(c));
@@ -272,9 +290,9 @@ public final class MeridianSetup {
         Inventory inv;
         try { inv = lookTermux(c); }
         catch (Exception e) { set(c, "termuxsetup", "failed", e.getMessage() == null ? "Termux did not answer" : e.getMessage(), null); return false; }
-        if (inv.ready(String.valueOf(VERSION))) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); look(c); return false; }
+        if (inv.ready(bundle(c))) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); look(c); return false; }
         /* small or large, nothing is downloaded on mobile data without the owner's yes */
-        String wait = canDownload(c); if (wait != null) { set(c, "termuxsetup", "needs", wait, null); return false; }
+        String wait = inv.downloads() ? canDownload(c) : null; if (wait != null) { set(c, "termuxsetup", "needs", wait, null); return false; }
         set(c, "termuxsetup", "running", "starting in Termux", null);
         packages.submit("setup", "Termux setup", () -> {
             try {
@@ -417,7 +435,7 @@ public final class MeridianSetup {
     static String checkBody(Context c) {
         String script = resource(c, "meridian-setup.sh");
         if (script == null) return null;
-        String want = Inventory.want(manifest(c).toString(), VERSION, recipes(c), engines(c));
+        String want = Inventory.want(manifest(c).toString(), bundle(c), recipes(c), engines(c));
         return Inventory.checkJob(want, script);
     }
 
@@ -438,7 +456,7 @@ public final class MeridianSetup {
                 for (Inventory.Step s : inv.steps(Inventory.plain(resource(c, "packages.json")))) lines.put(new JSONObject().put("id", s.id).put("state", s.state).put("words", s.words));
                 state.put("download", inv.download == null ? JSONObject.NULL : inv.download);
                 for (Inventory.Old o : inv.old) old.put(new JSONObject().put("path", o.path).put("what", o.what).put("bytes", o.bytes));
-                state.put("lines", lines).put("old", old).put("bundle", inv.bundle == null ? JSONObject.NULL : inv.bundle).put("ready", inv.ready(String.valueOf(VERSION)));
+                state.put("lines", lines).put("old", old).put("bundle", inv.bundle == null ? JSONObject.NULL : inv.bundle).put("ready", inv.ready(bundle(c)));
                 JSONArray tools = new JSONArray();
                 for (Inventory.Step s : inv.toolSteps(Inventory.plain(resource(c, "packages.json")))) tools.put(new JSONObject().put("id", s.id).put("state", s.state).put("words", s.words));
                 if (inv.toolsChecked) state.put("tools", tools); else state.remove("tools");
@@ -617,7 +635,7 @@ public final class MeridianSetup {
         String release = m.optString("release");
         JSONArray e2 = new JSONArray();
         for (int i = 0; i < emb.length(); i++) { JSONObject f = emb.getJSONObject(i); e2.put(new JSONObject().put("name", f.optString("name")).put("url", f.optString("url", release + f.optString("name"))).put("sha", f.optString("sha")).put("size", f.optLong("size"))); }
-        JSONObject man = new JSONObject().put("embedding", e2).put("bundle", String.valueOf(VERSION));
+        JSONObject man = new JSONObject().put("embedding", e2).put("bundle", bundle(c));
         JSONArray ps = m.optJSONArray("presets");
         if (preset != null && ps != null) for (int i = 0; i < ps.length(); i++) {
             JSONObject p = ps.getJSONObject(i); if (!preset.equals(p.optString("id"))) continue;
@@ -630,7 +648,7 @@ public final class MeridianSetup {
         try (InputStream in = c.getAssets().open("termux/meridian-termux.tgz")) { ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[1 << 16]; for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n); bundle = b.toByteArray(); }
         String script = resource(c, "meridian-setup.sh");
         if (script == null) { set(c, "termuxsetup", "failed", "Core's setup script is missing from this build", null); return; }
-        String want = Inventory.want(m.toString(), VERSION, recipes(c), engines(c));
+        String want = Inventory.want(m.toString(), bundle(c), recipes(c), engines(c));
         final ServerSocket ss = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")); ss.setSoTimeout(15 * 60 * 1000);
         byte[] tb = new byte[16]; new SecureRandom().nextBytes(tb);
         StringBuilder th = new StringBuilder(); for (byte b : tb) th.append(String.format("%02x", b));
