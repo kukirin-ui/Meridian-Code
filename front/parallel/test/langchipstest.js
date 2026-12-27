@@ -26,6 +26,6 @@ const langs = (h, id) => { const m = h.match(new RegExp('<div (?:id="' + id + '"
   ok(!/gnchip|gninst/.test(page), "no pill chips and no styles of their own are left on Parallel's page");
   const css = fs.readFileSync(path.join(__dirname, "../../../front/theme/web/meridian-nav.css"), "utf8");
   ok(/\.mf-tabs > \.mf-miss \{[^}]*border-style: dashed/.test(css), "the dashed edge comes from the family's sheet");
-  ok((page.match(/class="mf-tab mf-miss"/g) || []).length === 1 && (page.match(/return langChip\(/g) || []).length === 2, "one langChip draws every language row (the Generator's and Code's, and the Auto feed's own)");
+  ok((page.match(/class="mf-tab mf-miss"/g) || []).length === 1 && (page.match(/return langChip\(/g) || []).length === 1, "one langChip draws every language row (the Generator's and Code's)");
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })();

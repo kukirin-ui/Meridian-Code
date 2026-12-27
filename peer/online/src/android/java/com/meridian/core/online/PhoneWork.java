@@ -69,6 +69,7 @@ final class PhoneWork {
                 long t = android.os.SystemClock.elapsedRealtime(); Map<String, Object> r = op(c, "far.open", app, Boolean.TRUE.equals(a.get("fresh")) ? "fresh" : "on");
                 r.put("text", r.get("text") + "\n(TotalTime is Android's: until the app's first frame, in ms. The whole call took " + (android.os.SystemClock.elapsedRealtime() - t) + " ms. What the page itself still loads shows in phone_look.)"); return r;
             }
+            case "back_to_chat": return op(c, "far.open", PhoneTools.chat(a), "on");
             case "app_stop": return op(c, "far.stop", app);
             case "app_log": {
                 Map<String, Object> r = op(c, "qa.log", app); String f = PhoneTools.str(a, "find"), t = String.valueOf(r.get("text"));

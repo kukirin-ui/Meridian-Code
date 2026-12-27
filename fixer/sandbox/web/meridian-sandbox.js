@@ -8,8 +8,9 @@
    a pair; an empty one is lent to another language until its own work comes. So one Java build does not wait behind ten
    Python runs, and the other way round. How much really runs is ROOM, the phone's four fast cores: a program that is built
    first counts 1, a script half, a session that runs several versions together counts each of them.
-   The JVM pair starts javac and kotlinc from a picture of themselves already loaded (class data sharing, made on the first
-   build and kept in ~/.meridian/sandbox): measured on 27 December 2026, javac 1.8 s -> 0.55 s, kotlinc 9.4 s -> 4.3 s.
+   The JVM pair starts javac from a picture of itself already loaded (class data sharing, made at the first build and kept in
+   ~/.meridian/sandbox) and both compilers without the slow optimizer. Measured on 27 December 2026 with a Java that has no
+   picture of its own, as Termux's: javac 0.75 s -> 0.30 s, kotlinc 4.2 s -> 3.3 s.
 
    Memory (memory()): the budget is 85% of the phone's free real RAM now (Core's reading, MeridianTelemetry). Free RAM
    already leaves out what is in use, so a model loaded on 8080 counts against it and a model not loaded does not. With
@@ -277,15 +278,22 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
   }
   function onWire() { return coreOn() && (!wireOff || Date.now() - wireOff > WIRE_REST); }
 
-  /* the JVM pair's trade: the compiler starts from its own picture. The first build makes it (a new Java makes a new one, by its
-     name); a Java that cannot make one is remembered (.no) and simply builds. Only a plain javac or kotlinc line is touched */
+  /* the JVM pair's trade: both compilers start with the quick compiler alone, and javac from its own picture. Termux's Java comes
+     without any picture (it is built on another machine), so javac's is made from nothing: the first program that builds says
+     which classes javac needs, and Java writes them out. A new Java makes a new one, by its number; one that cannot is
+     remembered (.no) and simply builds. Only a plain javac or kotlinc line is touched */
   function quickStart(lang, build) {
     var m = pairOf(lang) === "jvm" && /^(javac|kotlinc)(\s[^|&;<>`$()"'\n]*)$/.exec(build); if (!m) return build;
-    var j = m[1] === "javac" ? "-J" : "", on = [j + "-XX:TieredStopAtLevel=1", j + "-XX:+UseSerialGC", j + "-Xlog:disable"].join(" ");
-    var go = function (pic) { return j ? "javac " + pic + on + m[2] : 'JAVA_OPTS="-Xmx1g ' + pic.replace(/"/g, "") + on + '" kotlinc' + m[2]; };
-    return 'd="$HOME/.meridian/sandbox"; mkdir -p "$d"; a="$d/' + m[1] + '-$(ls -Lid "$(command -v ' + m[1] + ')" | tr -dc 0-9 | cut -c1-12).jsa"\n' +
-      'if [ -s "$a" ]; then ' + go(j + '-XX:SharedArchiveFile="$a" ') + '; exit; fi\nif [ ! -e "$a.no" ]; then\n' +
-      go(j + '-XX:ArchiveClassesAtExit="$a.$$" ') + ' 2> "$a.$$.err"; r=$?\nif [ -s "$a.$$" ]; then mv "$a.$$" "$a"; cat "$a.$$.err" >&2; rm -f "$a.$$.err"; exit $r; fi\nrm -f "$a.$$" "$a.$$.err"; : > "$a.no"\nfi\n' + go("");
+    var on = "-XX:TieredStopAtLevel=1 -XX:+UseSerialGC";
+    if (m[1] === "kotlinc") return 'JAVA_OPTS="-Xmx1g ' + on + '" kotlinc' + m[2];
+    var quick = "-J" + on.replace(" ", " -J") + " -J-Xlog:disable" + m[2];
+    return ['j=$(readlink -f "$(command -v javac)"); d="$HOME/.meridian/sandbox"; mkdir -p "$d"; a="$d/javac-$(ls -Lid "$j" | tr -dc 0-9 | cut -c1-12).jsa"',
+      'if [ -s "$a" ]; then javac -J-XX:SharedArchiveFile="$a" ' + quick + '; exit; fi',
+      'if [ -e "$a.no" ]; then javac ' + quick + '; exit; fi',
+      'javac -J-XX:DumpLoadedClassList="$a.$$.l" ' + quick + '; r=$?',
+      'if [ $r = 0 ]; then "${j%/*}/java" -Xshare:dump -XX:SharedClassListFile="$a.$$.l" -XX:SharedArchiveFile="$a.$$" -XX:+UseSerialGC -Xlog:disable --module jdk.compiler/com.sun.tools.javac.Main > /dev/null 2>&1',
+      'if [ -s "$a.$$" ]; then mv -f "$a.$$" "$a"; else : > "$a.no"; fi; fi',
+      'rm -f "$a.$$" "$a.$$.l"; exit $r'].join("\n");
   }
 
   /* ---------- public API ---------- */

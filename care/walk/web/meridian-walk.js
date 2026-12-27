@@ -59,7 +59,7 @@
     MeridianData: /^(available|get|getString|list|length|log|lang|mirrorIndex|mirrorSection|since|auralis|portAnswer|matches)$/,
     MeridianCoreLink: /^(core|state)$/, MeridianNet: /^(state|appOn|masterOn)$/, MeridianWork: /^(available|app)$/, MeridianVm: /^(probe|report|status|phase|max)$/,
     MeridianUpdate: /^versions$/, MeridianGames: /^games$/, MeridianCloud: /^seat$/, MeridianBrain: /^installed$/, MeridianOpen: /^allowed$/, MeridianApps: /^(installed|allowed)$/, MeridianStudio: /^(radar|cache)$/,
-    MeridianBackState: /^(can|set)$/, MeridianShare: /^ready$/, MeridianShareOut: /^$/, MeridianAsync: /^$/, MeridianFamily: /^(get|row)$/,
+    MeridianBackState: /^(can|set)$/, MeridianShare: /^ready$/, MeridianBars: /^$/, MeridianShareOut: /^$/, MeridianAsync: /^$/, MeridianFamily: /^(get|row)$/,
     NC: /^(health|device|installed|getPref|dlStatus)$/,
     MeridianPhone: /^(appId|version|installed|appInstalled|installedApps|networkName|signalBars|batteryTemp|termuxLinked|sysRead|deviceFacts|networkPosture|hasApiKey|hasProviderKey|hasProviderKeyFor|now|ready|profilesLoad|profilesStatus|hostListed|getPref|qrMatrix|speedStatus|benchNativeStatus|jobStatus|jobStatusOwned|meshVoiceList|netEvidence|loadPlatforms|meshConfig|ownPath|loadDownloads|killerList|termuxBattery|active|vpnActive)$/
   };

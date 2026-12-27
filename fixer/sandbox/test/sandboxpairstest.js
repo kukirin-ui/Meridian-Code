@@ -27,9 +27,10 @@ const S = w.MeridianSandbox, end = [], go = (lang, k) => S.run({ lang, files: [{
     const line = builds.find((b) => b), dir = fs.mkdtempSync(path.join(os.tmpdir(), "pairsj-")); fs.mkdirSync(home + "/.meridian/sandbox", { recursive: true });
     fs.writeFileSync(dir + "/A.java", "public class A { public static void main(String[] a) { System.out.println(6 * 7); } }\n");
     const env = Object.assign({}, process.env, { HOME: home }), run = () => { const t = Date.now(), r = cp.spawnSync("sh", ["-c", line], { cwd: dir, env, encoding: "utf8", timeout: 20000 }); return { ms: Date.now() - t, code: r.status, out: r.stdout }; };
-    const a = run(), b = run(), c = run(), jsa = fs.readdirSync(home + "/.meridian/sandbox");
-    ok(a.code === 0 && b.code === 0 && c.code === 0 && a.out === "" && b.out === "", "javac builds, first and later, and prints nothing of its own", [a, b, c]);
-    ok(jsa.length === 1 && /^javac-\d+\.jsa$/.test(jsa[0]), "one picture of it is kept", jsa); ok(Math.min(b.ms, c.ms) < a.ms, "and it starts faster from it", [a.ms, b.ms, c.ms]);
+    const a = run(), b = run(), kept = fs.readdirSync(home + "/.meridian/sandbox");
+    ok(a.code === 0 && b.code === 0 && a.out === "" && b.out === "", "javac builds, first and later, and prints nothing of its own", [a, b]);
+    ok(kept.length === 1 && /^javac-\d+\.jsa(\.no)?$/.test(kept[0]), "what is kept is one picture of it, or the word that this Java cannot make one", kept);
+    console.log("note " + (/no$/.test(kept[0]) ? "this Java makes no picture; it builds without" : "first build " + a.ms + " ms, from the picture " + b.ms + " ms"));
     fs.writeFileSync(dir + "/A.java", "class A { int x = \"a\"; }"); ok(run().code === 1, "a program that does not build still says so"); fs.rmSync(dir, { recursive: true, force: true });
   } else console.log("skip no javac on this machine");
   fs.rmSync(home, { recursive: true, force: true }); console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);

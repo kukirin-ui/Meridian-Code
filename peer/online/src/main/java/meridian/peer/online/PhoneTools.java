@@ -32,6 +32,10 @@ public final class PhoneTools {
     static { String[] n = { "core", "chat", "gaming", "parallel", "nullcloud" }; for (int i = 0; i < n.length; i++) SHORT.put(n[i], FAMILY.get(i)); }
     static final Pattern PKG = Pattern.compile("[a-zA-Z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+){1,8}"), APK = Pattern.compile("/(?:storage/emulated/0|sdcard)(?:/[A-Za-z0-9_.()@+ -]{1,128}){1,8}\\.apk"),
         NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,60}"), TEXT = Pattern.compile("[A-Za-z0-9 _+\\-*/=().,:;<>!?#%@&\\[\\]{}^~|]{1,200}"), URL = Pattern.compile("https://[A-Za-z0-9.-]{3,200}(?::\\d{2,5})?(?:/[A-Za-z0-9_.~:/?#@!&*+,;=%-]{0,1500})?");
+    private static final Map<String, String> CHATS = new LinkedHashMap<>();
+    static { CHATS.put("claude", "com.anthropic.claude"); CHATS.put("chatgpt", "com.openai.chatgpt"); CHATS.put("gemini", "com.google.android.apps.bard"); CHATS.put("grok", "ai.x.grok"); }
+    /** the package of the chat app an agent brings the owner back to, or "" */
+    public static String chat(Map<String, Object> a) { return CHATS.getOrDefault(str(a, "chat"), ""); }
     /** apps that are never looked at or touched, whatever is allowed: by a part of the package's name */
     private static final Pattern NEVER = Pattern.compile("(bank|banka|banking|zaba|\\bpbz|erste|raiffeisen|\\botp|\\bhpb|aircash|keks|revolut|paypal|transferwise|\\bwise|\\bn26|monzo|payment|\\bpay\\b|samsungpay|\\.spay|wallet|crypto|binance|coinbase|kraken|metamask|ledger"
         + "|authenticator|authy|\\b2fa|password|passkey|bitwarden|lastpass|keepass|dashlane|proton|whatsapp|telegram|signal|viber|facebook\\.orca|messenger|messaging|\\.mms|\\.sms|dialer|incallui|\\.contacts|\\.gm\\b|gmail|\\bmail|email|outlook"
@@ -61,6 +65,8 @@ public final class PhoneTools {
         tool("phone_record", "Make a film or a full-size picture of the screen, for the owner to use. It stays on his phone (Movies/Meridian, Pictures/Meridian) and is not sent to you. A film ends by itself when another app comes in front.", false, false,
             need(p("do", "string", "film, stop, picture, or list what is there", "film", "stop", "picture", "list")), p("name", "string", "the file's name: letters, digits, - and _"), p("seconds", "integer", "how long the film is, 5 to 180"), p("app", "string", APP));
         tool("app_open", "Open an app and say how long Android took to start it.", false, false, need(p("app", "string", APP)), p("fresh", "boolean", "stop it first, so that it starts from nothing (a cold start)"));
+        tool("back_to_chat", "Open the chat app in which the owner talks to you, so that he sees what you wrote. Use it when you are done with his phone, or need an answer from him, after you have written it. It only opens the app: nothing there is looked at or touched.", false, false,
+            need(p("chat", "string", "the app you are in", "claude", "chatgpt", "gemini", "grok")));
         tool("app_stop", "Stop an app as Android's Force stop does: what it was doing ends.", false, false, need(p("app", "string", APP)));
         tool("app_log", "The newest lines of the log of one of Meridian's apps (crashes, calls to Core with their time as MeridianCall).", false, false, need(p("app", "string", "core, chat, gaming, parallel or nullcloud")), p("find", "string", "only lines with this text"));
         tool("app_list", "The installed apps with their versions: Meridian's own, or all that were added to the phone.", false, false, p("which", "string", "", "meridian", "all"));
@@ -145,7 +151,7 @@ public final class PhoneTools {
             default:
         }
         if (family(app)) return open(visit, HANDS) ? null : new Ask("use Meridian's apps for 60 minutes",
-            "For the next 60 minutes it may open, look at, touch, film and stop Meridian's five apps and read their logs, start Self-Test, and test and build Meridian's own source, without asking again. "
+            "For the next 60 minutes it may open, look at, touch, film and stop Meridian's five apps and read their logs, start Self-Test, test and build Meridian's own source, and bring you back to its chat, without asking again. "
             + "Whatever your finger can do in those apps, it can do too.\nIt cannot answer Meridian's own questions: those take your finger. Installing, removing, commands and other apps still ask every time.\nTake it back any time: Core, System, Online, Send out.", HANDS, HANDS_MS);
         return open(visit, app) ? null : new Ask("use " + app + " for 10 minutes", "For the next 10 minutes it may open, look at and touch this one app:\n" + app + "\nIt sees and can do there whatever you can, also with the accounts you are signed in to.", app, APP_MS);
     }

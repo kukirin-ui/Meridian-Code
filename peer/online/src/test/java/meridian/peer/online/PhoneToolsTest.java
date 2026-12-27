@@ -16,7 +16,7 @@ public class PhoneToolsTest {
     static void ok(String tool, String json) { assertEquals(tool + json, "", PhoneTools.refuse(tool, a(json))); }
 
     @Test public void everyToolIsWholeInMcpsForm() {
-        List<Object> l = PhoneTools.list(); assertEquals(15, l.size());
+        List<Object> l = PhoneTools.list(); assertEquals(16, l.size());
         for (Object o : l) {
             Map<String, Object> x = GateServer.map(o), s = GateServer.map(x.get("inputSchema")), props = GateServer.map(s.get("properties"));
             assertTrue(String.valueOf(x.get("description")).length() > 20); assertEquals("object", s.get("type")); assertEquals(false, s.get("additionalProperties"));
@@ -32,6 +32,11 @@ public class PhoneToolsTest {
         assertNotNull("another agent asks for itself", p.asks("Other", "phone_look", a("{}"), "v2")); assertEquals(60, p.minutes("v1")); assertEquals(0, p.minutes("v2"));
         t.addAndGet(PhoneTools.HANDS_MS); assertNotNull("the hour is over", p.asks("Claude", "phone_look", a("{}"), "v1"));
         p.granted("v1", q); p.forget("v1"); assertNotNull("taken back", p.asks("Claude", "phone_look", a("{}"), "v1"));
+    }
+    @Test public void theOwnerIsBroughtBackToHisChatAndNothingIsDoneThere() {
+        assertEquals("com.anthropic.claude", PhoneTools.chat(a("{\"chat\":\"claude\"}"))); ok("back_to_chat", "{\"chat\":\"claude\"}"); no("back_to_chat", "{}"); no("back_to_chat", "{\"chat\":\"com.android.settings\"}");
+        p.granted("v1", p.asks("Claude", "phone_look", a("{}"), "v1")); assertNull("part of the hour", p.asks("Claude", "back_to_chat", a("{\"chat\":\"claude\"}"), "v1"));
+        assertNotNull("looking into the chat is another app, asked by its name", p.asks("Claude", "phone_look", a("{\"app\":\"com.anthropic.claude\"}"), "v1"));
     }
     @Test public void whatChangesThePhoneIsAskedEveryTime() {
         p.granted("v1", p.asks("Claude", "phone_look", a("{}"), "v1"));
