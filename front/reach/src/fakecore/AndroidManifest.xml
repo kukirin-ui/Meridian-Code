@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.meridian.core">
+    <permission android:name="com.meridian.permission.FAMILY_PREFS" android:protectionLevel="signature"/>
+    <uses-permission android:name="com.meridian.permission.FAMILY_PREFS"/>
+    <application android:allowBackup="false" android:debuggable="true" android:icon="@drawable/ic_launcher" android:label="Fake Core" android:theme="@style/Meridian">
+        <provider android:authorities="com.meridian.core.data" android:exported="true" android:name="meridian.reach.fake.FakeProvider" android:readPermission="com.meridian.permission.FAMILY_PREFS" android:writePermission="com.meridian.permission.FAMILY_PREFS"/>
+    </application>
+</manifest>

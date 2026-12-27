@@ -1,0 +1,29 @@
+/* Reach's page. One dark ground, one accent, one light that travels. No remote font. */
+html[data-uefi] {
+  --bg: #04060b; --fg: #d6e2f2; --mut: #7b88a1; --dim: #4c566b;
+  --line: rgba(110, 170, 255, .28); --a: #4fd1ff; --ok: #5ee6a8; --warn: #ffcf5a; --bad: #ff6b7d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.35 system-ui, sans-serif; }
+body { min-height: 100vh; display: flex; flex-direction: column; }
+.hd { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; min-height: 48px; }
+.brand { display: flex; align-items: center; gap: 8px; letter-spacing: .08em; }
+.brand b { font-weight: 650; }
+#status { color: var(--mut); font-size: 13px; }
+.rail { height: 2px; background: linear-gradient(90deg, transparent, var(--a), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: travel 2.8s linear infinite; }
+@keyframes travel { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@media (prefers-reduced-motion: reduce) { .rail { animation: none; background-position: 30% 0; } }
+main { padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 8px; }
+.lead, .banner { margin: 0; }
+.banner { color: var(--warn); }
+.row, button { min-height: 48px; }
+.row { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
+.row .name { flex: none; }
+.row .words { flex: 1; color: var(--mut); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); flex: none; }
+.dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+button { background: transparent; color: var(--a); border: 1px solid var(--line); border-radius: 2px; padding: 0 14px; font: inherit; }
+button.block { width: 100%; }
+.journal { color: var(--mut); font-size: 14px; margin: 0; }
+h2 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--mut); font-weight: 650; margin: 8px 0 0; }

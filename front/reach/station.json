@@ -1,0 +1,14 @@
+{
+ "station": 1,
+ "area": "front",
+ "id": "reach",
+ "name": "Reach",
+ "kind": "app",
+ "state": "proposed",
+ "purpose": "Meridian Reach is the family's door to the network. Milestone 1 is the skeleton: the page, the database, the offline gate and fake-core. Sign-in, files, share, databases, sync and automations are not built.",
+ "after": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Meridian Reach keeps accounts, files and sync for the other apps, and only when the owner allows it."
+}

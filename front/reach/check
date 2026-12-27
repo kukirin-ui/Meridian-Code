@@ -1,0 +1,26 @@
+#!/bin/sh
+# Reach checks: the JVM tests and the page tests. No phone, no Android SDK.
+set -eu
+REACH=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH= cd -- "$REACH/../.." && pwd)
+CACHE=${MERIDIAN_CACHE:-"$HOME/.cache/meridian"}
+JAR="$CACHE/sqlite-jdbc-3.47.2.0.jar"
+WANT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sqlite-jdbc"]["sha256"])' "$REACH/conf/deps.json")
+URL=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sqlite-jdbc"]["url"])' "$REACH/conf/deps.json")
+have() { [ -f "$JAR" ] && [ "$(sha256sum "$JAR" | awk '{print $1}')" = "$WANT" ]; }
+if ! have; then
+  mkdir -p "$CACHE"
+  curl -fsSL -o "$JAR.part" "$URL"
+  got=$(sha256sum "$JAR.part" | awk '{print $1}')
+  [ "$got" = "$WANT" ] || { echo "sqlite-jdbc hash mismatch" >&2; exit 1; }
+  mv "$JAR.part" "$JAR"
+fi
+W=$(mktemp -d)
+trap 'rm -rf "$W"' EXIT
+find "$REACH/src/main/java" "$REACH/src/test/java" -name '*.java' > "$W/src.txt"
+echo "$ROOT/kernel/json/src/main/java/meridian/kernel/json/Json.java" >> "$W/src.txt"
+javac -encoding UTF-8 --release 11 -nowarn -cp "$JAR" -d "$W/cls" @"$W/src.txt"
+java -cp "$W/cls:$JAR" meridian.reach.Run
+node "$REACH/test/pagetest.js"
+node "$REACH/test/scantest.js"
+echo "reach check: passed"

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Reach runs on the phone. This builds the debug APK when the Android tools are present.
+set -eu
+REACH=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec sh "$REACH/script/build.sh" "$@"
