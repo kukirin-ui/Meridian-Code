@@ -301,6 +301,13 @@ section("output", async () => {
   await F.until(() => F.done, 10000);
   ok(s2.view.status === "stopped" && /printed more than/.test(s2.view.note), "[9] a session whose log passes its size limit is ended and says why", s2.view.status + " " + s2.view.note);
   await clean(F, "log limit");
+  /* the same, with the answer to Continue arriving after the word that the session is over: a busy phone does that */
+  for (const last of ["DONE", "RUNNING"]) {
+    const s3 = session("flood.py"), say = (w, x) => "__MD_" + w + "__:" + s3.key + (x == null ? "" : ":" + x) + "\n";
+    D.readSession(s3, say("READY")); D.action(s3, "start", {}); const n3 = Object.keys(s3.pending)[0];
+    D.readSession(s3, say("READY") + say("FLOOD") + say("STOPPED")); D.readAnswer(s3, say("BEGIN", n3) + "line 1\n" + say(last, n3));
+    ok(s3.view.status === "stopped" && /printed more than/.test(s3.view.note), "[9] an answer that comes after the end (" + last + ") does not open the session again", s3.view.status + " " + s3.view.note);
+  }
   L = await start("odd.py", [{ line: 8 }]);
   await L.act("continue");
   ok(v(L).status === "paused" && v(L).line === 8, "[10] unicode, colour codes and a 50 000-character line do not disturb the debugger", where(L));

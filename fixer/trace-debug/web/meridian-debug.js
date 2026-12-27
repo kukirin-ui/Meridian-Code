@@ -816,6 +816,10 @@ MeridianPage.provide("debug", function () { return window.MeridianDebug; });
       else if (word === "REAL" && okFile(rest) && !(s.lang === "python" && /;;|,/.test(rest))) s.real = rest;
     }
     if (state === "partial") { readSession(s, text); return { state: state, n: n }; }
+    /* a live session that is already over does not pause or run again: the answer that was on its way when it ended may still
+       show the program's output and its last place, but why the session ended stays */
+    var over = s.over && !s.snapshot ? { status: v.status, note: v.note } : null;
+    function keepEnd() { if (over && (v.status === "paused" || v.status === "running")) { v.status = over.status; v.note = over.note; } }
     var p = s.pending[n] || null;
     if (state === "notready") {
       var all = lines.slice(begin + 1, endAt).join("\n");
@@ -834,6 +838,7 @@ MeridianPage.provide("debug", function () { return window.MeridianDebug; });
       v.status = "running";
       /* the answer's first lines were lost on the way, and with them the place to resume from: the step is given up */
       if (p && p.at == null) { delete s.pending[n]; v.status = "paused"; v.note = "The program printed too much for the step's answer to arrive whole. Press Refresh."; state = "done"; }
+      keepEnd();
       readSession(s, lines.slice(endAt + 1).join("\n"));
       return { state: state, n: n };
     }
@@ -889,6 +894,7 @@ MeridianPage.provide("debug", function () { return window.MeridianDebug; });
         s.ended = v.status === "failed" && s.snapshot ? true : s.ended;
       } else { v.status = "paused"; v.note = "The debugger's answer did not arrive whole. Press Refresh to ask where the program is."; }
     } else if (out.warn) v.note = out.warn;
+    keepEnd();
     if (p) delete s.pending[n];
     if (s.refused && s.refused.length) { v.note = (v.note ? v.note + " " : "") + s.refused.join(" "); s.refused = null; }
     readSession(s, lines.slice(endAt + 1).join("\n"));
