@@ -154,7 +154,8 @@
   "meridian-bus.js": "bus/ports/web/meridian-bus.js"
  },
  "lazy": {
-  "meridian-origin-move.js": "meridian-origin-move.html"
+  "meridian-origin-move.js": "meridian-origin-move.html",
+  "meridian-school-tasks.js": "meridian-school.js"
  },
  "pages": [
   "engine.html"
