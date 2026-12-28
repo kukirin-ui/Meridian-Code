@@ -17,3 +17,5 @@ What this station must always and never do, and what checks each rule.
 
 1. Gives the same ranked suspicious lines as the old meridian-repair.js on the same 108 programs.  
    Checked by: gradle :fixer:template-repair:test (RepairSameAsOldTest)
+2. The line an error names is first, a line with an unknown name is next, a wrong output points at the print and what it uses, and coverage raises a line only the failures ran.  
+   Checked by: gradle :fixer:localize:test (LocalizeTest)
