@@ -9,13 +9,14 @@ import android.os.Build;
 import android.os.ParcelFileDescriptor;
 
 import java.io.File;
+import meridian.fetch.pdf.Pages;
 import java.util.List;
 
 /** PDF text on the phone, with Android's own PDF reader (text needs Android 15 or newer). */
 final class NcPdf {
-    static final int MAX_PAGES = 120;
-    static final int MAX_CHARS = 400000;
-    static final long MAX_BYTES = 100L * 1024 * 1024;
+    static final int MAX_PAGES = Pages.MAX_PAGES;
+    static final int MAX_CHARS = Pages.MAX_CHARS;
+    static final long MAX_BYTES = Pages.MAX_BYTES;
 
     static final class Result {
         String text = "";
@@ -46,8 +47,8 @@ final class NcPdf {
 
     static Result extract(Context ctx, Uri u, File f) {
         Result r = new Result();
-        if (Build.VERSION.SDK_INT < 35) {
-            r.error = "Reading PDF text needs Android 15 or newer. Copy the text and paste it instead.";
+        if (Pages.tooOld(Build.VERSION.SDK_INT) != null) {
+            r.error = Pages.tooOld(Build.VERSION.SDK_INT);
             return r;
         }
         ParcelFileDescriptor fd = null;
@@ -58,16 +59,17 @@ final class NcPdf {
             fd = f != null ? ParcelFileDescriptor.open(f, 0x10000000) : ctx.getContentResolver().openFileDescriptor(u, "r");
             if (fd == null) throw new java.io.IOException("No PDF file descriptor.");
             long bytes = fd.getStatSize();
-            if (bytes > MAX_BYTES) {
+            if (Pages.tooBig(bytes) != null) {
                 r.truncated = true;
-                r.error = "This PDF exceeds the 100 MB import limit.";
+                r.error = Pages.tooBig(bytes);
                 return r;
             }
             pr = new PdfRenderer(fd);
             int n = pr.getPageCount();
             r.pages = n;
-            int last = Math.min(n, MAX_PAGES);
-            for (int i = 0; i < last && !cut; i++) {
+            int[] order = Pages.order(n);
+            for (int k = 0; k < order.length && !cut; k++) {
+                int i = order[k];
                 if (sb.length() >= MAX_CHARS) { cut = true; break; }
                 PdfRenderer.Page pg = pr.openPage(i);
                 try {
@@ -94,7 +96,7 @@ final class NcPdf {
             r.text = sb.length() > MAX_CHARS ? sb.substring(0, MAX_CHARS) : sb.toString();
             if (sb.length() > MAX_CHARS) cut = true;
             r.truncated = cut;
-            if (!r.truncated && r.text.trim().length() < 20) r.error = "This PDF has no readable text (it may be scanned images).";
+            if (!r.truncated && Pages.scan(r.text, false) != null) r.error = Pages.scan(r.text, r.truncated);
         } catch (Throwable t) {
             String partial = sb.length() > MAX_CHARS ? sb.substring(0, MAX_CHARS) : sb.toString();
             if (partial.trim().length() >= 20) {
