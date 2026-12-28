@@ -48,7 +48,7 @@
   }
   /* the app's name: its work bridge says it, else the bus (the same name: the page's own app) */
   function app() {
-    try { var M = work(); if (M && M.app) { var a = String(M.app()); if (a) return a; } } catch (e) { }
+    try { var M = work(); if (M && M.app) { var a = String(M.app()); if (a) return a; } } catch (e) { /* the bridge may fail: the bus name is next */ }
     try { return W.MeridianBus && MeridianBus.me ? String(MeridianBus.me() || "") : ""; } catch (e) { return ""; }
   }
   /* the family's work steps (front/steps hands them down under "steps.sheet"); none on a page without them */
@@ -79,9 +79,9 @@
       /* the run that is working on this page (MeridianSteps) gets this call as one of its steps; o.steps: false keeps it out */
       var st = null, sid = "";
       try { st = o.steps === false ? null : o.steps || (sheet() ? sheet().current() : null); if (st) sid = st.step(req.job ? "model" : "core", stepTitle(kind, req), ""); } catch (e) { st = null; }
-      if (o.onStart) { try { o.onStart(id); } catch (e) { } }
+      if (o.onStart) { try { o.onStart(id); } catch (e) { /* a start hook must not stop the job */ } }
       follow(a, id, t0, o, function (r) {
-        if (st) { try { st.done(sid, r.ok, stepWords(r)); } catch (e) { } }
+        if (st) { try { st.done(sid, r.ok, stepWords(r)); } catch (e) { /* the step sheet must not hide the answer */ } }
         resolve(r);
       });
     });
@@ -92,22 +92,22 @@
     var done = false, tick = 0, unsub = null, limit = o.timeoutMs || 900000;
     live[id] = true;
     function finish(r) {
-      if (done) return; done = true; delete live[id]; if (tick && tick.stop) tick.stop(); if (unsub) { try { unsub(); } catch (e) { } }
-      if (o.onEnd) { try { o.onEnd(id); } catch (e) { } }
+      if (done) return; done = true; delete live[id]; if (tick && tick.stop) tick.stop(); if (unsub) { try { unsub(); } catch (e) { /* leaving the bus must not stop the answer */ } }
+      if (o.onEnd) { try { o.onEnd(id); } catch (e) { /* an end hook must not stop the answer */ } }
       end(r);
     }
     function check() {
       if (done) return;
       var r = record(a, id);
-      if (r && r.state === "running") { if (o.onProgress) { try { o.onProgress(r); } catch (e) { } } }
+      if (r && r.state === "running") { if (o.onProgress) { try { o.onProgress(r); } catch (e) { /* a progress hook must not stop the wait */ } } }
       else if (r) {
         finish({ ok: r.state === "done" && !(r.code >= 400), text: String(r.text || ""), code: r.code || 0, ms: r.ms || (Date.now() - t0),
                  err: r.state === "cancelled" ? "Stopped." : String(r.err || (r.code >= 400 ? "HTTP " + r.code : "")), route: r.route || null });
         return;
       }
-      if (Date.now() - t0 > limit) { try { work().cancel(id); } catch (e) { } finish({ ok: false, text: "", code: 0, err: "No answer in " + Math.round(limit / 1000) + " s.", ms: Date.now() - t0, route: null }); }
+      if (Date.now() - t0 > limit) { try { work().cancel(id); } catch (e) { /* cancel may fail: the wait still ends */ } finish({ ok: false, text: "", code: 0, err: "No answer in " + Math.round(limit / 1000) + " s.", ms: Date.now() - t0, route: null }); }
     }
-    try { unsub = MeridianBus.subscribe("tlm.work." + a, check); } catch (e) { }
+    try { unsub = MeridianBus.subscribe("tlm.work." + a, check); } catch (e) { /* no bus notices: the clock still looks */ }
     tick = W.MeridianClock.every(1, check, { name: "phone.job", hidden: true });   /* change notices can be missed while the WebView sleeps */
     check();
   }
@@ -136,7 +136,7 @@
   var ANSWER = W.MeridianEngines ? W.MeridianEngines.ANSWER : 65536, cap = W.MeridianEngines ? W.MeridianEngines.cap : function (n) { return Math.min(Number(n) || ANSWER, ANSWER); };   /* the kernel's (node tools load this file alone) */
   function words(raw) {
     var t = String(raw == null ? "" : raw);
-    try { var j = JSON.parse(t), m = (((j.choices || [])[0] || {}).message) || {}; t = String(m.content != null ? m.content : j.content != null ? j.content : t); } catch (e) { }
+    try { var j = JSON.parse(t), m = (((j.choices || [])[0] || {}).message) || {}; t = String(m.content != null ? m.content : j.content != null ? j.content : t); } catch (e) { /* not JSON: the text stays as it is */ }
     return t.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^[\s\S]*<\/think>/, "").trim();
   }
   /* What every script gets before it starts:
@@ -167,7 +167,7 @@
       if (!r || r.state === "running") return JSON.stringify({ done: false, out: r ? String(r.text || "") : "" });
       return JSON.stringify({ done: true, out: out(r), code: r.state === "done" ? r.code : r.state === "cancelled" ? 130 : r.code > 0 ? r.code : 1 });   /* refused or stopped is never exit 0 */
     },
-    cancel: function (h) { try { if (h && h.id) work().cancel(h.id); } catch (e) { } }
+    cancel: function (h) { try { if (h && h.id) work().cancel(h.id); } catch (e) { /* already gone: nothing to cancel */ } }
   };
   /* ---------- one quiet script, whole ----------
      Through the page's own runner when it has one (Parallel's Console: jobOpen, jobPoll, jobCancel), else through Core. Resolves
@@ -188,7 +188,7 @@
       var h = channel(); if (!h) { reject(new Error("Meridian Core is needed to reach Termux from here: install or open Core.")); return; }
       var t0 = Date.now(), handle = null, timer = 0, started = 0, unsub = null, soon = 0, ended = false;
       function isCancelled() { try { return typeof cancelled === "function" && !!cancelled(); } catch (e) { return false; } }
-      function over(f, x) { if (ended) return; ended = true; if (timer && timer.stop) timer.stop(); clearTimeout(soon); if (unsub) { try { unsub(); } catch (e) { } } f(x); }
+      function over(f, x) { if (ended) return; ended = true; if (timer && timer.stop) timer.stop(); clearTimeout(soon); if (unsub) { try { unsub(); } catch (e) { /* leaving the bus must not drop the end */ } } f(x); }
       /* Core says when the job's record changes; a runner without Core says nothing, so it is looked at quickly at first and
          then more and more seldom. The clock's second stays as the net under both (a notice can be missed while the page sleeps) */
       function watch() {
@@ -209,7 +209,7 @@
         var st = null; try { st = JSON.parse(h.poll(handle)); } catch (e) { st = null; }
         if (st && st.done) { over(resolve, { out: String(st.out || "").replace(/\r/g, ""), code: Number(st.code) }); return; }
         var no = isCancelled() ? STOPPED : Date.now() - started > maxMs ? LATE : "";
-        if (no) { try { h.cancel(handle); } catch (e) { } over(reject, new Error(no)); }
+        if (no) { try { h.cancel(handle); } catch (e) { /* stopping the script may fail: the error still goes */ } over(reject, new Error(no)); }
       }
     });
   }
@@ -220,7 +220,7 @@
       return { verdict: "ran", state: "ran", code: r.code, out: r.out, why: "", evidence: "Termux ran it, exit " + r.code };
     }, function (e) { var m = String(e && e.message || e), st = m === STOPPED ? "stopped" : m === LATE ? "late" : "refused"; return { verdict: st, state: st, code: null, out: "", why: m }; });
   });
-  function cancel(id) { try { if (live[id]) work().cancel(id); } catch (e) { } }
+  function cancel(id) { try { if (live[id]) work().cancel(id); } catch (e) { /* cancel may miss: the page still marks it stopped */ } }
 
   /* run.job: another engine's way to a job (its steps are the asker's business, so the sheet is left out). An asker that
      stops, or whose time is over, stops the job in Core too: nothing goes on that nobody waits for */
