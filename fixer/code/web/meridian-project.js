@@ -17,7 +17,7 @@
   function fresh() { return { step: "idle", prompt: "", own: [], plan: null, err: "", cur: -1, res: {}, integ: null, live: null, t0: 0, stop: false, via: "", saved: "", inst: null, dropAsk: -1, ownPath: "", ownText: "" }; }
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function CG() { return W.MeridianCodegen || null; }
-  function say(m) { try { if (MeridianPage.need("app.toast")) MeridianPage.need("app.toast")(m); } catch (e) { } }
+  function say(m) { try { if (MeridianPage.need("app.toast")) MeridianPage.need("app.toast")(m); } catch (e) { /* no toast: the project still changes */ } }
   function via() { var c = CG(), s = c ? c.sources() : {}; return S.via === "online" && s.online ? "online" : s.local ? "local" : s.online ? "online" : ""; }
   function fence(t) { var m = String(t || "").match(/```[\w+-]*\n([\s\S]*?)```/); return m ? m[1] : String(t || ""); }
 
@@ -78,7 +78,7 @@
         var o = a.output ? a.output.langs : {};
         S.inst = o; var okd = has(lang) === true;
         S.installing = ""; S.err = okd ? "" : lang + " is still not installed: " + (S.instOut.split("\n").filter(Boolean).slice(-2).join(" ") || "Termux gave no answer");
-        try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say(okd ? lang + " installed in Termux" : lang + " did not install", okd ? "info" : "warn"); } catch (x) { }
+        try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say(okd ? lang + " installed in Termux" : lang + " did not install", okd ? "info" : "warn"); } catch (e) { /* the status line may miss an install */ }
         paint();
       }).catch(function (e) { S.installing = ""; S.err = lang + " could not be installed: " + String(e && e.message || e); paint(); });
   }
@@ -199,7 +199,7 @@
     var name = "meridian-builds/project-" + (S.plan.programs[0] ? S.plan.programs.map(function (p) { return p.name; }).join("-").slice(0, 40) : "") + stamp;
     Sv.save(allFiles(S.integ && S.integ.script || ""), name, W.MeridianPhone).then(function (s) { S.saved = s.shown; paint(); say("Saved in " + s.shown); }, function (e) { say(String(e && e.message || e)); });
   }
-  function stop() { S.stop = true; try { if (CG()) CG().cancel(); } catch (e) { } }
+  function stop() { S.stop = true; try { if (CG()) CG().cancel(); } catch (e) { /* cancel may miss: the project is still marked stopped */ } }
 
   /* ---------------------------------------------------------------- the pane */
   function liveHtml() {
@@ -260,9 +260,9 @@
   /* a repaint comes at any moment (an answer from Termux, a timer): what is being typed and where the cursor stands stay */
   function paint() {
     var el = D.getElementById("pjpane"); if (!el) return;
-    var a = D.activeElement, id = a && a.id && el.contains(a) ? a.id : "", from = 0, to = 0; try { from = a.selectionStart; to = a.selectionEnd; } catch (e) { }
+    var a = D.activeElement, id = a && a.id && el.contains(a) ? a.id : "", from = 0, to = 0; try { from = a.selectionStart; to = a.selectionEnd; } catch (e) { /* a field may have no caret: the pane still redraws */ }
     var t = D.createElement("div"); t.innerHTML = pane(); el.replaceWith(t.firstChild);
-    var b = id ? D.getElementById(id) : null; if (b && b.focus) { b.focus(); try { b.setSelectionRange(from, to); } catch (e) { } }
+    var b = id ? D.getElementById(id) : null; if (b && b.focus) { b.focus(); try { b.setSelectionRange(from, to); } catch (e) { /* the caret may not return: the pane is still new */ } }
   }
   var lt = 0;
   function livePaint() { if (lt) return; lt = setTimeout(function () { lt = 0; var el = D.getElementById("pjlive"); if (el) { el.innerHTML = liveHtml(); var pre = el.querySelector(".cgcode"); if (pre) pre.scrollTop = pre.scrollHeight; } }, 250); }

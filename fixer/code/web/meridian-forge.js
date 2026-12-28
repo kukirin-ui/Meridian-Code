@@ -439,7 +439,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
       stage: function (id) { var s = report.stages.filter(function (x) { return x.id === id; })[0]; if (s && !s.t0) { s.t0 = now(); s.status = "running"; } return s; },
       emit: function () {
         report.stages.forEach(function (s) { if (s.t0 && s.status !== "running" && !s.ms) s.ms = now() - s.t0; });
-        last = report; if (typeof onUpdate === "function") { try { onUpdate(report); } catch (e) { } }
+        last = report; if (typeof onUpdate === "function") { try { onUpdate(report); } catch (e) { /* a progress hook must not stop the forge */ } }
       }
     };
     function done(ok, why) {
@@ -500,7 +500,7 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
         return MeridianEngines.ask("run", "tools", {}, { from: "forge" }).then(function (tl) {
           var tv = tl.output ? tl.output.versions : {};
           var M = MM(), h = M ? M.health() : { state: "OFFLINE" }, ss = seats();
-          var mem = null; try { var p = W.MeridianBus && MeridianBus.read("tlm.phone"); mem = p && p.data && p.data.memAvail ? Math.round(p.data.memAvail / 1048576 * 10) / 10 : null; } catch (e) { }
+          var mem = null; try { var p = W.MeridianBus && MeridianBus.read("tlm.phone"); mem = p && p.data && p.data.memAvail ? Math.round(p.data.memAvail / 1048576 * 10) / 10 : null; } catch (e) { /* the memory reading may be missing: the forge goes on */ }
           report.system.tools = tv; report.system.health = h.state; report.system.seats = ss.map(function (s) { return s.id + " " + s.name; }); report.system.memGB = mem;
           sy.evidence.push(NAME[lang] + ": " + (inst[runsOn(lang)] ? (tv[lang] || "installed") : "NOT installed"), "Core: " + h.state, "model slots: " + (ss.length ? ss.map(function (s) { return s.id; }).join(", ") : "none") + (via === "online" ? " (+ online)" : ""), mem != null ? "free memory " + mem + " GB" : "free memory unknown (Core reads it while a page asks)");
           if (!inst[runsOn(lang)]) { sy.status = "fail"; sy.detail = NAME[lang] + " is not installed. Install: " + pkgOf(lang); report.install = pkgOf(lang); ctx.emit(); return done(false, sy.detail); }

@@ -98,7 +98,7 @@
 
   /* ---------- the model ---------- */
   function engine() {   /* Chat's engine (prm.engine): { url, name, ctx, tune } or null */
-    try { var e = W.MeridianBus && MeridianBus.read("prm.engine"); if (e && e.data && e.data.url) return e.data; } catch (x) { }
+    try { var e = W.MeridianBus && MeridianBus.read("prm.engine"); if (e && e.data && e.data.url) return e.data; } catch (x) { /* the engine port may be unreadable: none is used */ }
     return null;
   }
   function platform() {   /* 3.0.00: Chat's online seat { name, model }, asked through Chat (meridian-cloud.js), or null */
@@ -123,13 +123,13 @@
   }
   /* 3.0.32 the live screen: what the model writes as it writes it (local engine, streamed), with its speed */
   var liveFn = null, liveCtx = {};
-  function live1(x) { if (!liveFn) return; try { liveFn(Object.assign({}, liveCtx, x)); } catch (e) { } }
+  function live1(x) { if (!liveFn) return; try { liveFn(Object.assign({}, liveCtx, x)); } catch (e) { /* a live hook must not stop the write */ } }
   /* a streamed answer (server-sent events): the text so far, how many pieces, and llama.cpp's timings at the end */
   function sseJoin(raw) {
     var out = "", n = 0, tm = null;
     String(raw || "").split("\n").forEach(function (l) {
       if (l.indexOf("data:") !== 0) return; var d = l.slice(5).trim(); if (!d || d === "[DONE]") return;
-      try { var j = JSON.parse(d), c = ((j.choices || [])[0] || {}); var piece = (c.delta && c.delta.content) || (c.message && c.message.content) || c.text || ""; if (piece) { out += piece; n++; } if (j.timings) tm = j.timings; } catch (e) { }
+      try { var j = JSON.parse(d), c = ((j.choices || [])[0] || {}); var piece = (c.delta && c.delta.content) || (c.message && c.message.content) || c.text || ""; if (piece) { out += piece; n++; } if (j.timings) tm = j.timings; } catch (e) { /* a bad stream line is skipped */ }
     });
     return { text: out, n: n, timings: tm };
   }
@@ -189,7 +189,7 @@
       return text.trim() ? { ok: true, text: text, tps: tps, model: model } : { ok: false, err: "The model's answer was empty.", model: model };
     } catch (e) { return { ok: false, err: "The answer was not readable.", model: model }; }
   }
-  function remember(tps, model) { try { localStorage.setItem(SPEED_KEY, JSON.stringify({ tps: Math.round(tps * 10) / 10, model: model, at: Date.now() })); } catch (e) { } }
+  function remember(tps, model) { try { localStorage.setItem(SPEED_KEY, JSON.stringify({ tps: Math.round(tps * 10) / 10, model: model, at: Date.now() })); } catch (e) { /* the measured speed may not be stored */ } }
 
   /* ---------- speed and the time estimate for a local model ---------- */
   /* tok/s from: Chat's speed test if Chat shares it in prm.engine, then the last Code run with the same model, then a short
@@ -198,7 +198,7 @@
     var e = engine(); if (!e) return Promise.resolve({ tps: 0, source: "" });
     var t = e.tune || {}, n = Number(t.tg || e.tg || (e.bench && e.bench.tg)) || 0;
     if (n > 0) return Promise.resolve({ tps: n, source: "Chat's speed test" });
-    try { var s = JSON.parse(localStorage.getItem(SPEED_KEY) || "null"); if (s && s.tps > 0 && s.model === (e.name || "Chat's model")) return Promise.resolve({ tps: s.tps, source: "measured on an earlier Code run" }); } catch (x) { }
+    try { var s = JSON.parse(localStorage.getItem(SPEED_KEY) || "null"); if (s && s.tps > 0 && s.model === (e.name || "Chat's model")) return Promise.resolve({ tps: s.tps, source: "measured on an earlier Code run" }); } catch (e) { /* a stored speed may be unreadable: measure again */ }
     return ask([{ role: "user", content: "Write the numbers 1 to 60 separated by spaces." }], { via: "local", maxTokens: 96 })
       .then(function (a) { return a.ok && a.tps ? { tps: a.tps, source: "a short test just now" } : { tps: 0, source: "", err: a.err }; });
   }
@@ -996,7 +996,7 @@
   }
   function writeWith(prompt, o, ex) {
     liveFn = typeof o.onLive === "function" ? o.onLive : null; liveCtx = {};
-    var lang = L[o.lang] ? o.lang : "python", lines = capLines(o.maxLines), emit = typeof o.onProgress === "function" ? function (x) { if (x && x.step && x.step !== "stage" && x.step !== "stage-done") liveCtx = { step: x.step, part: x.part || "", k: x.k, of: x.of, round: x.round || 0 }; try { o.onProgress(x); } catch (e) { } } : function () { };
+    var lang = L[o.lang] ? o.lang : "python", lines = capLines(o.maxLines), emit = typeof o.onProgress === "function" ? function (x) { if (x && x.step && x.step !== "stage" && x.step !== "stage-done") liveCtx = { step: x.step, part: x.part || "", k: x.k, of: x.of, round: x.round || 0 }; try { o.onProgress(x); } catch (e) { /* a progress hook must not stop the write */ } } : function () { };
     var src = sources(), via = o.via === "online" ? "online" : o.via === "local" ? "local" : src.local ? "local" : "online";
     /* contracts: [{ part, cards: [{ id, version, src }] }], the router cards each part was written with (one-go: part "") */
     var report = { lang: lang, lines: lines, via: via, model: via === "online" ? (src.online || {}).name : (src.local || {}).name, parts: [], attempts: [], failures: [], cards: [], contracts: [], tests: [], episodes: [], note: "" };
@@ -1030,7 +1030,7 @@
       });
       plugged = true;
     }
-    function unplug(x) { if (plugged) { try { DF.setModel(null); } catch (e) { } plugged = false; } return x; }
+    function unplug(x) { if (plugged) { try { DF.setModel(null); } catch (e) { /* the model plug may not come out: the write ends */ } plugged = false; } return x; }
     function lockInfo(part, r) { report.tests.push({ part: part, lockedAt: r.tests ? r.tests.lockedAt : 0, repairs: r.tests ? r.tests.repairs : 0 }); }
     function done(r, files) {
       var cards = r.ok ? cardsOf(lang, proven, files) : [];
@@ -1162,7 +1162,7 @@
       /* the molecule in the steps sheet: the engine's stages as the chain (stagesFlow) */
       var mol = stagesFlow(); if (st.flow) st.flow(mol.spec);
       o = Object.assign({}, o || {}, { onProgress: function (x) {
-        try { if (x) mol.on(x); } catch (e) { }
+        try { if (x) mol.on(x); } catch (e) { /* the step chain must not stop the write */ }
         try {
           if (x && x.step === "stage") stage[x.stage] = st.step("check", x.name || x.stage, "");
           else if (x && x.step === "stage-done") st.done(stage[x.stage], x.status === "PASS", x.status);
@@ -1170,7 +1170,7 @@
             if (run) st.done(run, true);
             run = st.step(x.step === "sandbox" ? "tool" : x.step === "plan" ? "note" : "file", { write: "Write", sandbox: "Sandbox", fix: "Fix", "fix-tests": "Fix the tests", plan: "Plan" }[x.step] + (x.part ? ": " + x.part : "") + (x.round ? " (round " + x.round + ")" : ""), "");
           } else if (x && x.step === "result" && run) { var a = x.attempt || {}; st.done(run, !!a.ok, (a.ok ? "Passed" : a.timedOut ? "Timed out" : "Exit " + a.exit) + " in " + Math.round((a.ms || 0) / 100) / 10 + " s." + (!a.ok && (a.err || a.out) ? "\n" + String(a.err || a.out).slice(-600) : "")); run = ""; }
-        } catch (e) { }
+        } catch (e) { /* the step sheet must not stop the write */ }
         if (typeof user === "function") user(x);
       } });
     }
@@ -1179,14 +1179,14 @@
     catch (e) { writeActive = false; liveFn = null; if (st) st.end(false, String(e && e.message || e)); throw e; }
     return Promise.resolve(result).then(stored).then(function (r) {
       writeActive = false; liveFn = null;
-      if (st) { try { st.end(!!(r && r.ok), (r && r.report && r.report.note) || (r && r.ok ? "Done: the checks passed." : "Not done.")); } catch (x) { } }
+      if (st) { try { st.end(!!(r && r.ok), (r && r.report && r.report.note) || (r && r.ok ? "Done: the checks passed." : "Not done.")); } catch (x) { /* the run card may not close: the result returns */ } }
       /* 3.0.00: how the language's adapter did on this task (the Adapters page in Chat) */
       try { var lg = (r && r.report && r.report.lang) || (o && o.lang) || "", fl = r && r.report && r.report.failures || [];
-        if (lg) MeridianEngines.ask("models", "outcome", { slot: codeSlotOf(lg), pass: !!(r && r.ok), by: "parallel code", why: fl.length ? String(fl[fl.length - 1]) : "" }, { from: "code" }); } catch (x) { }
+        if (lg) MeridianEngines.ask("models", "outcome", { slot: codeSlotOf(lg), pass: !!(r && r.ok), by: "parallel code", why: fl.length ? String(fl[fl.length - 1]) : "" }, { from: "code" }); } catch (x) { /* the adapter score may not be kept: the result returns */ }
       return r;
     }, function (e) { writeActive = false; liveFn = null; if (st) st.end(false, String(e && e.message || e)); throw e; });
   }
-  function cancel() { stopped = true; MeridianEngines.stop(runId); Object.keys(live).forEach(function (id) { try { if (live[id] === "cloud") MeridianPage.need("parallel.cloud").cancel(id); else MeridianWork.cancel(id); } catch (e) { } }); }
+  function cancel() { stopped = true; MeridianEngines.stop(runId); Object.keys(live).forEach(function (id) { try { if (live[id] === "cloud") MeridianPage.need("parallel.cloud").cancel(id); else MeridianWork.cancel(id); } catch (e) { /* a cancel may miss: the run is still marked stopped */ } }); }
 
   /* 3.0.30: one model by job (fix = Chat's main model, helper, judge), the same way through Core as ask(). The Forge's
      diagnosis panel and plan review and Recipes use it; Core's ModelGate picks the server and holds the request while it is
