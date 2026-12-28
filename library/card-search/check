@@ -1,4 +1,4 @@
 #!/bin/sh
 # card-search check
-echo "READY card-search: tested in CI (cargo test --locked in native/, gradle :kernel:rust:test)"
+echo "READY card-search: tested in CI (cargo test --locked in native/, gradle :kernel:rust:test, node tools/check/test_stations.js library/card-search)"
 exit 0

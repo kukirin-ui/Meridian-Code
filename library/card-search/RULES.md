@@ -17,3 +17,5 @@ What this station must always and never do, and what checks each rule.
 
 1. Queries carry no search syntax; a signature hit outranks a code hit.  
    Checked by: cargo test --locked in native/ (retrieval card_search tests and tests/parity.rs); gradle :kernel:rust:test (RustCoreTest theFixLibrarysWordsCarryNoSearchSyntax)
+2. An edit needs a few words and a web link. The old answer is kept as Was. A link alone is not PROVEN; the owner's test is. Hide takes the card out and unhide puts it back. The same correction twice is one edit. A page that says it is verified, and one that does not is not. A title word finds the card when the engine is away.  
+   Checked by: node tools/check/test_stations.js library/card-search (cardstest.js)
