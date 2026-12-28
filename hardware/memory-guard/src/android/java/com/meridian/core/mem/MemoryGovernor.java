@@ -61,7 +61,7 @@ public final class MemoryGovernor {
     private static volatile Listener listener;
     private static volatile WeakReference<WebView> webRef;
     private static volatile State effective = State.NORMAL, systemState = State.NORMAL, processState = State.NORMAL, trimState = State.NORMAL;
-    private static volatile long trimUntil, availMb = -1, totalMb = -1, swapFreeMb = -1, swapTotalMb = -1, pssMb = -1, topAt, lastBeat;
+    private static volatile long trimUntil, availMb = -1, totalMb = -1, swapFreeMb = -1, swapTotalMb = -1, pssMb = -1, topAt, lastBeat, gpuPoolMb;
     private static volatile int healthy, failed;
     private static volatile boolean valid, published, topReading;
     private static volatile String reason = "startup", source = "unavailable";
@@ -93,6 +93,9 @@ public final class MemoryGovernor {
         listener = l;
         if (l != null) { final State s = effective; final String r = reason; MAIN.post(() -> { try { l.onMemoryState(s, s, "sync:" + r); } catch (Throwable t) { Log.w(TAG, "listener sync failed", t); } }); }
     }
+
+    /** what the graphics driver keeps ready for the next model, MiB: free, but Android's own reading leaves it out (PhoneTlm) */
+    public static long gpuPool() { return Math.max(0, gpuPoolMb); }
 
     /** the virtual RAM that is free, MiB; -1 when it was not read */
     static long swapFree() { return swapTotalMb > 0 ? swapFreeMb : -1; }
@@ -210,6 +213,7 @@ public final class MemoryGovernor {
             double combined = r.optDouble("availPct", -1);
             boolean virtual = r.optBoolean("ramPlusEnabled", false) && combined >= 0;
             if (physical < 0 || combined < 0 || totalKb <= 0 || availKb < 0) return false;
+            gpuPoolMb = Math.max(0, r.optLong("gpuPool", 0)) / 1024;
             reading(combined, physical, availKb / 1024, totalKb / 1024,
                 swapTotalKb >= 0 && swapFreeKb >= 0 ? swapFreeKb / 1024 : -1,
                 swapTotalKb >= 0 && swapFreeKb >= 0 ? swapTotalKb / 1024 : -1,

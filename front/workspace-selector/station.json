@@ -10,7 +10,8 @@
  "web_after": [
   "bus/ports",
   "engine/port-preset",
-  "chat-kit"
+  "chat-kit",
+  "kernel/page"
  ],
  "runs": "on-demand",
  "every_min": 0,

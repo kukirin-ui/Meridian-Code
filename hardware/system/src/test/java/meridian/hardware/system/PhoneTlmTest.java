@@ -1,6 +1,7 @@
 package meridian.hardware.system;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -23,6 +24,13 @@ public final class PhoneTlmTest {
         assertTrue(j, j.contains("\"cpu\":49.3") && j.contains("\"gpu\":44.1") && j.contains("\"battery\":34.0") && j.contains("\"memAvail\":4200000")
             && j.contains("\"net\":{\"rxBytes\":3000,\"txBytes\":1000,\"rxPackets\":30,\"txPackets\":10}"));
         // the old test also checked the value against Core's port rules (PortRules, "pub tlm.phone"): back when bus/ports is moved
+    }
+    /* S26, 28 December: 2.3 GB stayed with the graphics driver after a model ended, and a model that fits was refused */
+    @Test public void whatTheGraphicsDriverKeepsReadyIsFree() {
+        String j = PhoneTlm.json(OUT.replace("MemAvailable:    4200000 kB\n", "MemAvailable:    3102488 kB\nGpuFreePagePool: 2365032 kB\n"), 1);
+        assertTrue(j, j.contains("\"memAvail\":5467520") && j.contains("\"gpuPool\":2365032"));
+        assertTrue(PhoneTlm.json(OUT.replace("MemAvailable:    4200000 kB\n", "MemAvailable:    11000000 kB\nGPUReclaim: 2365032 kB\n"), 1).contains("\"memAvail\":11800000,"));
+        assertFalse(PhoneTlm.json(OUT, 1).contains("gpuPool"));
     }
     @Test public void everyReadingTheAppsUsedToTakeThemselves() {
         String out = OUT.replace("MemAvailable:    4200000 kB\n", "MemAvailable:    4200000 kB\nSwapTotal:   8000000 kB\nSwapFree:   7000000 kB\n")

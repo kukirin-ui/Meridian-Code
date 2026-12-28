@@ -12,7 +12,8 @@ const page = (a) => read("front/" + a + "/web/index.html") + fs.readdirSync(path
 for (const a of APPS) {
   ok(/data-guide=|homeTile\("guide"/.test(page(a)), a + ": its own page opens the guide");
   const h = ["start", "how", "say"].map((t) => app[a].run("MeridianGuide.html(" + JSON.stringify(t) + ")"));
-  ok(h.every((x) => !/undefined|\[object/.test(x)) && /What do you want to get done\?/.test(h[0]) && /you are here/.test(h[1]), a + ": its three pages");
+  if (a === "core") ok(h.every((x) => !/undefined|\[object/.test(x)) && /What do you want to get done\?/.test(h[0]) && /you are here/.test(h[1]), a + ": its three pages");
+  else ok(h.every((x) => !/undefined|\[object/.test(x)) && /What you can do here/.test(h[0]) && /data-g-core/.test(h[0]) && !/What are you\?|How it works</.test(h[0]) && (h[0].match(/data-g-goal/g) || []).length <= 4 && (h[0].match(/data-g-goal/g) || []).length >= 1, a + ": its guide is about this app only, and leads to the whole one in Core", h[0].slice(0, 400));
 }
 const G = JSON.parse(app.parallel.run("JSON.stringify({ g: MeridianGuide.GOALS, w: MeridianGuide.WHO, s: MeridianGuide.SAY, h: MeridianGuide.HOW })")), ids = G.g.map((g) => g.id);
 G.g.forEach((g) => g.s.forEach((s) => { if (s[1]) ok(page(s[0]).indexOf(s[1]) >= 0, g.t + ": " + s[0] + " has \"" + s[1] + "\""); }));

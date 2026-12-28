@@ -173,14 +173,13 @@ function openNewChat(){
   if(ta){ try{ ta.focus(); }catch(e){} }
 }
 function portChip() {
-  const P = (window.MeridianPorts && MeridianPorts.syncExtra && MeridianPorts.syncExtra()) || (window.MeridianPorts && MeridianPorts.PORTS) || []; if (!P.length) return "";
-  const w = workPort(), short = function (x) { return x.t.replace(/^Seat \d+ · /, "").replace(/ and backup$/, ""); };
-  /* the header shows only the port number, so the Termux and Core status beside it keep their room; the full name
-     ("8080 · Master") is in the picker a tap opens and in the chip's title */
-  const cur = P.find(function (x) { return x.port === w; }) || P[0], full = cur.port + " · " + short(cur);
+  /* only ports whose model can talk, each with its model's name; the one picked here answers (front/workspace-selector) */
+  const P = askPorts(), w = workPort(); if (!P.length) return "";
+  const cur = P.find(function (x) { return x.port === w; }) || P[0], name = function (x) { return x.m ? x.m.name : "no model yet"; };
+  const full = cur.port + " · " + name(cur);
   return '<span class="x-port" title="' + esc(full) + '">' + cur.port
-    + '<select class="x-port-pick" id="xport" aria-label="' + esc("The port I work in: " + full) + '">' + P.map(function (x) {
-    return '<option value="' + x.port + '"' + (x.port === cur.port ? " selected" : "") + '>' + x.port + ' · ' + esc(short(x)) + '</option>'; }).join("") + '</select></span>';
+    + '<select class="x-port-pick" id="xport" aria-label="' + esc("Who answers: " + full) + '">' + P.map(function (x) {
+    return '<option value="' + x.port + '"' + (x.port === cur.port ? " selected" : "") + (x.m ? "" : " disabled") + '>' + esc(name(x)) + ' · ' + x.port + '</option>'; }).join("") + '</select></span>';
 }
 function roomTitle(){
   const c = chats.find(function(x){ return x.id===view.id; });
@@ -234,7 +233,7 @@ function uiSnap(root){
   const f = document.activeElement;
   if(f && f!==document.body && root.contains(f)){ const k=uiKey(f); if(k) s.focus={ k:k, a:f.selectionStart, b:f.selectionEnd }; }
   const m = document.getElementById("msgs");
-  if(m) s.msgs = { top:m.scrollTop, bottom: m.scrollHeight - m.scrollTop - m.clientHeight < 60 };
+  if(m) s.msgs = { top:m.scrollTop, follow: followAnswer, bottom: m.scrollHeight - m.scrollTop - m.clientHeight < 60 };
   return s;
 }
 function uiRestore(root, s){
@@ -249,7 +248,7 @@ function uiRestore(root, s){
   s.boxes.forEach(function(b){ const el=boxFind(b[0], root); if(el) el.scrollTop=b[1]; });
   const m = document.getElementById("msgs");
   const chatNow = (typeof view==="object" && view) ? view.id : null;
-  if(m){ if(!s.msgs || s.msgs.bottom || chatNow!==paintedChat) m.scrollTop = m.scrollHeight; else m.scrollTop = s.msgs.top; }
+  if(m){ if(!s.msgs || s.msgs.bottom || s.msgs.follow || chatNow!==paintedChat) m.scrollTop = m.scrollHeight; else m.scrollTop = s.msgs.top; }
   paintedChat = chatNow;
   if(s.win[0] || s.win[1]) scrollTo(s.win[0], s.win[1]);
   if(s.focus){ let el=null; try{ el=root.querySelector(s.focus.k); }catch(e){} if(el && el.focus){ try{ el.focus({preventScroll:true}); if(s.focus.a!=null && el.setSelectionRange && /^(text|search|url|tel|password|)$/.test(el.type||"")) el.setSelectionRange(s.focus.a, s.focus.b); }catch(e){} } }
@@ -345,6 +344,11 @@ function renderRoom() {
 function stepsHtml() {
   return turnSteps.map(function (s, i) { return '<span class="' + (i === turnSteps.length - 1 ? "on" : "") + '">' + esc(s) + '</span>'; }).join("");
 }
+/* The view goes with the answer from the moment a message is sent until the owner scrolls up himself; back at the end it goes
+   along again. (S26, 28 December: a message sent from higher up stayed under the edge, and so did its answer.) */
+var followAnswer = false;
+function follow(on) { followAnswer = !!on; const m = document.getElementById("msgs"); if (m && on) m.scrollTop = m.scrollHeight; }
+document.addEventListener("touchmove", function (e) { const m = e.target && e.target.closest && e.target.closest("#msgs"); if (m) setTimeout(function () { followAnswer = busy && m.scrollHeight - m.scrollTop - m.clientHeight < 60; }, 60); }, { passive: true });
 function paintLive() {
   if (live && live.status && turnSteps[turnSteps.length - 1] !== live.status) { turnSteps.push(live.status); if (turnSteps.length > 6) turnSteps.shift(); }
   const el = document.getElementById("livebubble");
@@ -352,7 +356,7 @@ function paintLive() {
   const st = document.getElementById("xstatustext"); if (st && live) st.textContent = live.status || "Thinking…";
   const sp = document.getElementById("xsteps"); if (sp) sp.innerHTML = stepsHtml();
   const tr = document.getElementById("xtrail"), th = tr ? liveTrail() : ""; if (tr && tr.__h !== th) { tr.__h = th; tr.innerHTML = th; }
-  const msgs = document.getElementById("msgs"); if (msgs) msgs.scrollTop = msgs.scrollHeight;
+  const msgs = document.getElementById("msgs"); if (msgs && followAnswer) msgs.scrollTop = msgs.scrollHeight;
 }
 /* ---------- shell: glass header, no bottom bar, drawer ---------- */
 function renderShell() {

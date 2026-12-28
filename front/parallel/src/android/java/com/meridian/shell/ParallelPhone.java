@@ -410,7 +410,7 @@ public final class ParallelPhone {
                 String[] p = line.trim().split("\\s+");
                 long n = p.length > 1 ? Long.parseLong(p[1].replaceAll("[^0-9]", "")) : 0;
                 if (line.startsWith("MemTotal:")) v[0] = n;
-                else if (line.startsWith("MemAvailable:")) v[1] = n;
+                else if (line.startsWith("MemAvailable:") || line.startsWith("GpuFreePagePool:") || line.startsWith("GPUReclaim:")) v[1] += n;   // PhoneTlm says why
             }
         } catch (Exception e) { }
         return v;

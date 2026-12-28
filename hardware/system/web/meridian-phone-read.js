@@ -130,9 +130,13 @@
     var what = String(input.what || "all").toLowerCase(), want = what === "all" ? WHAT : [what];
     if (what !== "all" && WHAT.indexOf(what) < 0) throw new Error("the phone has no reading called " + what.slice(0, 40) + "; it has " + WHAT.join(", "));
     /* the installed apps are Android's list, not a sensor: no reading is waited for */
-    return (what === "apps" ? Promise.resolve({ d: null, why: "" }) : reading(ctx)).then(function (r) {
-      var v = {}, miss = [], s = [];
+    /* memory asked for alone: also who holds it (the task-killer station's reading; it takes a second or two, so not with "all") */
+    var S = what === "memory" && W.MeridianStopApps && W.MeridianStopApps.holders ? W.MeridianStopApps : null;
+    var held = S ? Promise.race([S.holders(), new Promise(function (d) { setTimeout(function () { d([]); }, 15000); })]) : Promise.resolve([]);
+    return Promise.all([what === "apps" ? { d: null, why: "" } : reading(ctx), held]).then(function (a) {
+      var r = a[0], v = {}, miss = [], s = [];
       want.forEach(function (p) { var t = PART[p](r.d || {}, v, miss); if (t) s.push(t); });
+      if (a[1].length) { v.held = a[1].map(function (x) { return { app: x.app, mb: x.mb }; }); s.push("most of it is held by " + S.held(a[1], 6)); }
       var text = s.map(function (t) { return t.charAt(0).toUpperCase() + t.slice(1) + "."; }).join(" ");
       if (miss.length) text += (text ? " " : "") + "I could not read " + (miss.length > 1 ? miss.slice(0, -1).join(", ") + " and " + miss[miss.length - 1] : miss[0]) + (r.why ? ": " + r.why : "") + ".";
       return { verdict: !s.length ? "unreadable" : miss.length ? "partly" : "read", text: text, values: v, missing: miss, at: r.d && r.d.at || 0,

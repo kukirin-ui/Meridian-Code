@@ -841,7 +841,7 @@ const I18N = {
 en: {
 navHome:"Home",navHardware:"Hardware",navSystem:"System",navBattery:"Battery",navSecurity:"Security",disconnect:"Disconnect",allowTermux:"Allow Termux",noTermux:"No Termux",
 settingsAria:"Settings",run:"Run",
-machine:"Machine",library:"Library",links:"Links",setup:"Setup",titleSetup:"Setup",titleHardware:"Hardware",titleSystem:"System",titleBattery:"Battery",titleSecurity:"Security",titleSettings:"Settings",titleLinks:"Links",titleAbout:"About",titleSupport:"Support",titleHome:"Dashboard",contactSupport:"Contact Support",systemStrained:"System strained",systemOptimal:"System optimal",cpu:"CPU",gpu:"GPU",ram:"RAM",battery:"Battery",heat:"Bat. Temp.",voltage:"Voltage",ramFree:"RAM free",memory:"Memory",virtual:"Virtual",deviceCare:"Device care",settings:"Settings",about:"About",liveClocks:"Live clocks",hold:"Hold",live:"Live",storage:"Storage",network:"Network",testSpeed:"Test network speed",testing:"Testing…",noRamPlus:"No RAM Plus",usedOf:" used · ",reading:"Reading…",
+machine:"Machine",library:"Library",links:"Links",setup:"Setup",titleSetup:"Setup",titleHardware:"Hardware",titleSystem:"System",titleBattery:"Battery",titleSecurity:"Security",titleSettings:"Settings",titleLinks:"Links",titleAbout:"About",titleSupport:"Support",titleHome:"Dashboard",contactSupport:"Contact Support",systemStrained:"System strained",systemOptimal:"System optimal",cpu:"CPU",gpu:"GPU",ram:"RAM",battery:"Battery",heat:"Bat. Temp.",voltage:"Voltage",ramFree:"RAM free",memory:"Memory",virtual:"Virtual RAM",freeOf:"%s free",deviceCare:"Device care",settings:"Settings",about:"About",liveClocks:"Live clocks",hold:"Hold",live:"Live",storage:"Storage",network:"Network",testSpeed:"Test network speed",testing:"Testing…",noRamPlus:"No RAM Plus",usedOf:" used · ",reading:"Reading…",
 look:"Look",theme:"Theme",themeSystem:"System",themeDark:"Dark",themeLight:"Light",themeOled:"OLED",accent:"Accent",feel:"Feel",refresh:"Refresh",refreshSaver:"Battery-saver 2s",refreshNormal:"Normal 1s",refreshLive:"Live 250ms",haptics:"Haptics",on:"On",off:"Off",motion:"Motion",motionSystem:"System",motionOff:"Off",motionOn:"On",motionTestOn:"Motion is on — this bar just faded in.",motionTestOff:"Motion is off: the background stands still.",language:"Language",shortcuts:"Keyboard shortcuts",
 shareReport:"Share hardware report",shortcutsTitle:"Shortcuts",shortcutsBody:"Works from any page. Typing in a field still types.",shortcutTab:"Jump to a tab",shortcutList:"This list",close:"Close",
 back:"Back",carrierUnknown:"—",mainNav:"Main"
@@ -1439,7 +1439,7 @@ function homePage() {
   const v = virtPool(p);
   html += '<div class="pair">';
   html += '<article class="tile"><div class="k">' + gi("MEM") + esc(t("memory")) + '</div><b data-k="Memory">' + esc(memPct) + '</b><span data-s="Memory">' + gb((p.memTotal || 0) - (p.memFree || 0)) + t("usedOf") + gb(p.memTotal) + '</span>' + bar(memPct) + '</article>';
-  html += '<article class="tile virt"><div class="k">' + gi("LAYERS") + esc(t("virtual")) + '</div><b data-k="SensSwap">' + (v.total ? gb(v.total) : "—") + '</b><span class="fit" data-s="SensSwap">' + (v.total ? gb(v.free) + " " + t("ramFree").toLowerCase() : t("noRamPlus")) + '</span></article>';
+  html += '<article class="tile virt"><div class="k">' + gi("LAYERS") + esc(t("virtual")) + '</div><b data-k="SensSwap">' + (v.total ? gb(v.total) : "—") + '</b><span class="fit" data-s="SensSwap">' + (v.total ? t("freeOf").replace("%s", gb(v.free)) : t("noRamPlus")) + '</span></article>';
   html += '</div>';
   html += '<article class="plate freq"><div class="freqhead"><div><div class="k">' + gi("PULSE") + esc(t("liveClocks")) + '</div><p class="muted" id="freqnote">' + esc(t("reading")) + '</p></div><button class="ghost" id="hold" type="button">' + esc(held ? t("live") : t("hold")) + '</button></div><div class="k">' + esc(t("cpu")) + '</div><b id="cpuhz">—</b><svg id="spark" class="spark" viewBox="0 0 300 64" preserveAspectRatio="none"><defs><linearGradient id="gfc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".34"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs><path id="sparkfill" fill="url(#gfc)" stroke="none"></path><path id="sparkline" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path></svg><div class="k">' + esc(t("gpu")) + '</div><b id="gpupct">—</b><svg id="gspark" class="spark" viewBox="0 0 300 64" preserveAspectRatio="none"><defs><linearGradient id="gfg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent2)" stop-opacity=".30"/><stop offset="1" stop-color="var(--accent2)" stop-opacity="0"/></linearGradient></defs><path id="gsparkfill" fill="url(#gfg)" stroke="none"></path><path id="gsparkline" fill="none" stroke="var(--accent2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path></svg></article>';
   html += '<article class="plate">';
@@ -1565,7 +1565,7 @@ function paintMeters() {
   const memUsed = document.querySelector("[data-s='Memory']");
   if (memUsed) memUsed.textContent = gb((p.memTotal || 0) - (p.memFree || 0)) + t("usedOf") + gb(p.memTotal);
   const swapSub = document.querySelector("[data-s='SensSwap']");
-  if (swapSub) swapSub.textContent = v.total ? gb(v.free) + " " + t("ramFree").toLowerCase() : t("noRamPlus");
+  if (swapSub) swapSub.textContent = v.total ? t("freeOf").replace("%s", gb(v.free)) : t("noRamPlus");
 }
 /* 2.6.58: temperatures come from Meridian Core (tlm.phone, core-telemetry.js), the suite's one reader; Gaming asks for them
    only while the Hardware or Battery page is open */
@@ -3973,9 +3973,6 @@ function applyPref(key, raw, fromFamily) {   /* fromFamily: a change that came f
   applySkin();
   if (key === "refresh") startRefresh();
   render();
-  if (!fromFamily && FAMILY_SYNC_KEYS.indexOf(key) >= 0 && window.MeridianFamily) {
-    try { MeridianFamily.put(JSON.stringify(familySharedSnapshot())); } catch (e) {}
-  }
 }
 function showCheat(on) {
   const el = document.getElementById("cheat");
@@ -4369,24 +4366,7 @@ function tickClock() {
 }
 tickClock();
 setInterval(function () { if (!document.hidden) tickClock(); }, 2000);
-/* Family settings sync: shared keys follow the newest change in any Meridian app; accent stays per app. */
-const FAMILY_SYNC_KEYS = ["theme", "lang", "motion", "haptics", "notices", "refresh"];
-function familySharedSnapshot() {
-  const o = {};
-  FAMILY_SYNC_KEYS.forEach(function (k) { if (prefs[k] !== undefined) o[k] = prefs[k]; });
-  return o;
-}
-window.mFamilyPrefsPull = function () {
-  if (!window.MeridianFamily) return;
-  let s = null;
-  try { s = JSON.parse(MeridianFamily.get() || "null"); } catch (e) { s = null; }
-  if (!s) return;
-  FAMILY_SYNC_KEYS.forEach(function (k) {
-    if (s[k] === undefined || prefs[k] === undefined || String(prefs[k]) === String(s[k])) return;
-    applyPref(k, typeof s[k] === "boolean" ? String(s[k]) : s[k], true);
-  });
-};
-mFamilyPrefsPull();
+mFamilyPrefsPull();   /* the look and feel all five apps share (front/theme meridian-fx.js) */
 </script>
 <script>window.__FAM_APP="gaming";</script>
 <script id="meridian-shell-v14-js">

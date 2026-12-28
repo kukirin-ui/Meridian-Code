@@ -1,5 +1,7 @@
-/* MERIDIAN_GUIDE  meridian-guide.js: how to use Meridian, the same in all five apps. It asks first (what are you, what do you
-   want to get done) and then leads there one step at a time, on the real pages; it is not a text about them.
+/* MERIDIAN_GUIDE  meridian-guide.js: how to use Meridian. In Core it is about all of it: it asks first (what are you, what do you
+   want to get done) and then leads there one step at a time, on the real pages; it is not a text about them. In another app
+   it is about that app alone: what can be done there and how it works, with one button to the whole guide in Core. (The
+   owner, 28 December, before a list of everything Meridian does: "why is this in Gaming?")
 
      Start    who you are (the Career Library's professions and a few everyday ones) puts the goals in order and gives three
               first questions; a goal is a way of two or three steps, each with a button that goes to its page or tries it.
@@ -68,6 +70,9 @@ MeridianPage.provide("shell.guide", function () { return window.MeridianGuide; }
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function who() { var w = get("work"); return WHO.filter(function (x) { return x[0] === w; })[0] || null; }
   function goal(id) { return GOALS.filter(function (g) { return g.id === id; })[0] || null; }
+  /* what an app's own guide offers: the ways that lead through it, and one that belongs to it although it is only a sentence */
+  var ALSO = { gaming: ["slow"], chat: ["keep"] };
+  function ownGoals() { return GOALS.filter(function (g) { return g.s.some(function (s) { return s[0] === APP; }) || (ALSO[APP] || []).indexOf(g.id) >= 0; }); }
   function goals() { var w = who(), first = w ? w[2] : []; return first.map(goal).concat(GOALS.filter(function (g) { return first.indexOf(g.id) < 0; })); }
 
   var tab = "start", el = null, bar = null, chosen = "", styled = false;
@@ -90,6 +95,8 @@ MeridianPage.provide("shell.guide", function () { return window.MeridianGuide; }
     var g = goal(chosen), w = who();
     if (g) return '<button type="button" class="mgd-back" data-g-goal="">‹ All goals</button><h3>' + esc(g.t) + '</h3><ol class="mgd-steps">' + g.s.map(function (s) {
       return "<li><b>" + esc(s[3] != null ? "Say it to Aurora" : NAME[s[0]] + (s[1] && s[1] !== NAME[s[0]] ? " › " + s[1] : "")) + "</b><small>" + esc(s[2]) + "</small></li>"; }).join("") + '</ol><button type="button" class="mgd-go" data-g-way="' + g.id + '">Take me there</button>';
+    if (APP !== "core") return '<h3>What you can do here</h3><div class="mgd-goals">' + ownGoals().map(function (x) { return '<button type="button" data-g-goal="' + x.id + '">' + esc(x.t) + "</button>"; }).join("") + "</div>"
+      + "<h3>How " + NAME[APP] + " works</h3>" + own(HOW.filter(function (h) { return h[0] === APP; })[0]) + '<button type="button" class="mgd-line" data-g-core="1"><span><b>All of Meridian</b><small>The whole guide, in Core</small></span><em>›</em></button>';
     var first = w ? w[2] : [];
     return '<h3>What do you want to get done?</h3><div class="mgd-goals">' + goals().map(function (x) { return '<button type="button" data-g-goal="' + x.id + '"' + (first.indexOf(x.id) >= 0 ? ' class="first"' : "") + ">" + esc(x.t) + "</button>"; }).join("") + "</div>"
       + '<h3>What are you?</h3><div class="mgd-who">' + WHO.map(function (x) { return '<button type="button" data-g-who="' + x[0] + '" aria-pressed="' + (w === x) + '"' + (w === x ? ' class="on"' : "") + ">" + esc(x[1]) + "</button>"; }).join("") + "</div>"
@@ -97,10 +104,12 @@ MeridianPage.provide("shell.guide", function () { return window.MeridianGuide; }
   }
   function line(say, hr, what) { return '<button type="button" class="mgd-line" data-g-say="' + esc(say) + '"><span><b>' + esc(say.trim() + (/ $/.test(say) ? " …" : "")) + "</b>" + (what || hr ? "<small>" + esc([what, hr && hr.trim()].filter(Boolean).join(" · ")) + "</small>" : "") + "</span><em>›</em></button>"; }
   function say() { return "<p>Tap one to say it, or say it aloud. Croatian works where it stands below.</p>" + SAY.map(function (g) { return "<h3>" + esc(g[0]) + "</h3>" + g[1].map(function (x) { return line(x[0], x[1], x[2]); }).join(""); }).join(""); }
+  function own(h) { return "<p>" + esc(h[1]) + "</p><ul style=\"margin:0 0 10px;padding-left:18px\">" + h[2].map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + "</ul>"; }
   function how() {
     return HOW.slice().sort(function (a, b) { return (b[0] === APP) - (a[0] === APP); }).map(function (h) { return '<div class="mgd-app"><h3>' + NAME[h[0]] + (h[0] === APP ? " (you are here)" : "") + "</h3>" + esc(h[1]) + "<ul>" + h[2].map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + "</ul></div>"; }).join("");
   }
   function html() {
+    if (APP !== "core") return '<div class="mgd-top"><h2>' + (tab === "say" ? "What Aurora understands" : NAME[APP]) + '</h2><button type="button" class="mgd-x" data-g-close="1" aria-label="Close">×</button></div><div class="mgd-body">' + (tab === "say" ? say() : start()) + "</div>";
     return '<div class="mgd-top"><h2>Guide</h2><button type="button" class="mgd-x" data-g-close="1" aria-label="Close">×</button></div><div class="mgd-tabs" role="tablist">'
       + [["start", "Start"], ["how", "How it works"], ["say", "Say it"]].map(function (t) { return '<button type="button" role="tab" data-g-tab="' + t[0] + '" aria-selected="' + (tab === t[0]) + '"' + (tab === t[0] ? ' class="on"' : "") + ">" + t[1] + "</button>"; }).join("")
       + '</div><div class="mgd-body">' + (tab === "say" ? say() : tab === "how" ? how() : start()) + "</div>";
@@ -123,6 +132,7 @@ MeridianPage.provide("shell.guide", function () { return window.MeridianGuide; }
     var b = ev.target && ev.target.closest ? ev.target.closest("button") : null; if (!b) return;
     var at = function (n) { return b.getAttribute(n); };
     if (b.hasAttribute("data-g-close")) return close();
+    if (b.hasAttribute("data-g-core")) { close(); try { W.MeridianApps.open(PKG.core, "guide"); } catch (e) { } return; }
     if (b.hasAttribute("data-g-tab")) { tab = at("data-g-tab"); chosen = ""; return draw(); }
     if (b.hasAttribute("data-g-who")) { var on = who(), id = at("data-g-who"), x = WHO.filter(function (w) { return w[0] === id; })[0]; put("work", on === x ? "" : id); put("worksAs", on === x ? "" : x[1]); return draw(); }
     if (b.hasAttribute("data-g-goal")) { chosen = at("data-g-goal"); return draw(); }

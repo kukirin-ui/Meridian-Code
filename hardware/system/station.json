@@ -13,6 +13,7 @@
  ],
  "web_after": [
   "bus/ports",
+  "task-killer",
   "kernel/page",
   "phone/net-switch"
  ],

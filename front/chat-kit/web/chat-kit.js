@@ -152,13 +152,10 @@ function meshBusy() {
   return (m ? m.name : "A model") + " is being removed. Wait until that finishes.";
 }
 function loadPrefs(){ try{ return Object.assign({}, defaultPrefs, JSON.parse(localStorage.getItem(PREFS_KEY)||"{}")); }catch(e){ return Object.assign({}, defaultPrefs); } }
-function savePrefs(p, fromFamily){
+var vpnTold = null;
+function savePrefs(p){
   try{ localStorage.setItem(PREFS_KEY, JSON.stringify(p)); }catch(e){}
-  if (fromFamily || !window.MeridianFamily) return;   /* shared keys follow the newest change; accent stays per app */
-  const o = {};
-  FAMILY_SYNC_KEYS.forEach(function (k) { if (p[k] !== undefined) o[k] = p[k]; });
-  o.vpnOnly = !!cfg.vpnOnly;   // shared with Meridian Core
-  try { MeridianFamily.put(JSON.stringify(o)); } catch (e) {}
+  if (vpnTold !== !!cfg.vpnOnly && window.mfxFamilyPut) { vpnTold = !!cfg.vpnOnly; mfxFamilyPut({ vpnOnly: vpnTold }); }   /* shared with Meridian Core */
 }
 function loadCfg(){ let c; try{ c = Object.assign({}, defaultCfg, JSON.parse(localStorage.getItem(CFG_KEY)||"{}")); }catch(e){ c = Object.assign({}, defaultCfg); }
   if (c.provider && RETIRED_PROV[c.provider]) c.provider = RETIRED_PROV[c.provider];
@@ -197,7 +194,6 @@ function watchSay(what, level) { try { if (MeridianPage.need("shell.watch")) Mer
    Meridian is free software under the GNU GPL-3.0-or-later (LICENSE). */
 const BUILD = { private: false, appName: "Meridian Chat", pkg: "com.meridian.chat" };
 const PREFS_KEY = "m-prefs";
-const FAMILY_SYNC_KEYS = ["theme", "lang", "motion", "haptics", "notices", "refresh"];   /* family settings sync (Core first, else peers) */
 const CFG_KEY = "m-chat-cfg";
 const CHAT_KEY = "m-chat-threads";
 const defaultPrefs = { theme:"oled", accent:"meridian", refresh:"normal", haptics:true, motion:"system", lang:"en", notices:true };

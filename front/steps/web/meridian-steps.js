@@ -91,7 +91,31 @@
     return JSON.stringify({ engine: r.engine, title: r.title, step: last ? (last.title || last.kind) : "", done: r.steps.filter(function (s) { return !!s.end; }).length,
       total: r.total || 0, ended: !!r.end, ok: r.ok === true, summary: r.summary || "", stop: !r.end && typeof stops[r.id] === "function" });
   }
+  /* Work goes on when the owner leaves the app (a message, another app): while a run works, Core keeps this app awake (the
+     lease: bus/link Lease.java; Android neither freezes it nor is its page paused). Asked as the run begins, renewed every
+     minute, let go when the last one ends. Before, only the Auto feed asked, and the Coder, the Fixer and Media stood still
+     about ten seconds after the app was left. */
+  var leased = 0, leaseBeat = null;
+  function feed() {   /* Parallel's Auto feed between two cases */
+    try { var A = W.MeridianPage && W.MeridianPage.need("autofeed"), s = A && A.status && A.status(); return s && s.running ? { engine: "Auto feed", title: "case " + ((s.done || 0) + 1) } : null; } catch (e) { return null; }
+  }
+  /* again: say it anew, although it was said a moment ago; -> is there work of this app's own */
+  function keepOn(again) {
+    if (again === true) leased = 0;
+    var K = W.MeridianWork, r = runs.filter(live)[0] || feed(); if (!K || typeof K.lease !== "function" || W.MERIDIAN_APP === "core") return false;
+    if (r) {
+      if (now() - leased < 45000) return true;
+      leased = now(); try { K.lease(true, r.engine + (r.title ? ": " + r.title.slice(0, 60) : "")); } catch (e) { }
+      if (!leaseBeat && W.MeridianClock) leaseBeat = W.MeridianClock.every(60, keepOn, { name: "steps.lease", hidden: true });
+      return true;
+    }
+    if (leaseBeat) { leaseBeat.stop(); leaseBeat = null; }
+    /* not while the bus works for another app: the app has one lease */
+    if (leased) { leased = 0; if (!(W.MeridianBus && W.MeridianBus.reaching && W.MeridianBus.reaching())) try { K.lease(false, ""); } catch (e) { } }
+    return false;
+  }
   function notice() {
+    keepOn();
     var N = W.MeridianRunNotice; if (!N || typeof N.run !== "function") return;
     try { N.run(noticeOf(runs.filter(function (r) { return !r.quiet; })[0] || null)); } catch (e) { }
   }
@@ -493,7 +517,7 @@
     return true;
   }
   /* handed down to the engines and MeridianJobs under "steps.sheet" (kernel/page CAPS): they sit below the front */
-  W.MeridianSteps = { flowSpec: function (id) { return flowSpec(id ? byId(id) : newest()); }, begin: begin, work: work, current: current, runs: function () { return runs.map(copy); }, open: open, close: close, forget: forget, diagram: function (id) { return diagram(id || (newest() || {}).id); }, isOpen: function () { return !!sheetEl; },
+  W.MeridianSteps = { keepOn: keepOn, flowSpec: function (id) { return flowSpec(id ? byId(id) : newest()); }, begin: begin, work: work, current: current, runs: function () { return runs.map(copy); }, open: open, close: close, forget: forget, diagram: function (id) { return diagram(id || (newest() || {}).id); }, isOpen: function () { return !!sheetEl; },
     listen: function (fn) { if (typeof fn === "function") listeners.push(fn); }, extra: function (part) { extraPart = part && typeof part === "object" ? part : null; changed(); },
     html: function (r) { return html(r); }, text: function (r, t) { return text(r, t); }, stop: stopNewest, notice: function (r) { return noticeOf(r || runs[0] || null); }, KINDS: KINDS.slice(), repaint: changed, meta: META };
   if (W.MeridianPage) W.MeridianPage.provide("steps.sheet", function () { return W.MeridianSteps; });

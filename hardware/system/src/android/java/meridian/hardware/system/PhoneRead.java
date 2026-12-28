@@ -488,7 +488,7 @@ public final class PhoneRead {
                 String[] p = line.trim().split("\\s+");
                 long n = p.length > 1 ? GamingBench.leadingLong(p[1]) : 0;
                 if (line.startsWith("MemTotal:")) v[0] = n;
-                else if (line.startsWith("MemAvailable:")) v[1] = n;
+                else if (line.startsWith("MemAvailable:") || line.startsWith("GpuFreePagePool:") || line.startsWith("GPUReclaim:")) v[1] += n;   // PhoneTlm says why
                 else if (line.startsWith("SwapTotal:")) v[2] = n;
                 else if (line.startsWith("SwapFree:")) v[3] = n;
                 else if (line.startsWith("Cached:")) v[4] = n;

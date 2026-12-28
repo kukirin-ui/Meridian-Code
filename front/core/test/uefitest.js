@@ -80,16 +80,16 @@ const p = page("?mock=1&ready=1");
 /* the header's memory reads the words Core's MemoryGovernor writes; the mock had a form of its own, so the phone showed "MEM —" */
 { const gov = fs.readFileSync(K.root + "/hardware/memory-guard/src/android/java/com/meridian/core/mem/MemoryGovernor.java", "utf8"), words = 'RAM " + String.format(Locale.US, "%.1f", physicalAvailPct) + "% free"';
   const q = page("?mock=1&ready=1"); q.c.coreMode("adv");
-  const said = (q.html().match(/data-live="hmem">([^<]*)/) || [])[1], live = q.c.MeridianCore.call("tlm.phone", "{}"), pct = JSON.parse(live).memUsedPct;
+  const said = (q.html().match(/data-live="hmem">([^<]*)/) || [])[1], live = q.c.MeridianCore.call("tlm.phone", "{}"), pct = JSON.parse(live).physicalUsedPct;
   ok(gov.includes(words) && /^MEM \d+%$/.test(said) && (pct == null || Math.abs(Number(said.match(/\d+/)[0]) - pct) <= 3), "the header shows the memory in use, the same number as the tiles", said + " / " + pct); }
 ok(/EZ Mode/.test(p.html()) && /class="u-box/.test(p.html()), "a finished setup opens EZ Mode, one screen of boxes");
 ok(/Galaxy S26/.test(p.html()) && /Samsung Xclipse 960/.test(p.html()) && /UFS 4\.1/.test(p.html()), "EZ Mode shows the phone from Core's profile");
-ok(/Engineering playbooks/.test(p.html()) && /2 observed by a Sandbox drill/.test(p.html()), "the playbook box is back, with what Core holds");
+ok(/What do you want to do\?/.test(p.html()) && p.html().indexOf('data-guide="start"') < p.html().indexOf("Galaxy S26") && !/Engineering playbooks/.test(p.html()), "EZ Mode begins with the Guide; the workshop's playbooks stand only in Main");
 ok(p.attrs["data-uefi-style"] === "neon" && p.props["--z"] === "0.85", "dark (neon) at 85 % by default", JSON.stringify([p.attrs, p.props]));
 ok((p.html().match(/class="tw-page"/g) || []).length === 1, "one page body");
 
 p.c.coreView("platform");
-ok(/Advanced Mode/.test(p.html()) && !/data-tab-ui="exit"/.test(p.html()) && /data-key="exit"><kbd>F10<\/kbd>Save &amp; Exit/.test(p.html()), "Advanced Mode: the tabs across the top have no Save & Exit; it is only the footer key (F10)");
+ok(/data-tab-ui="main"/.test(p.html()) && !/data-tab-ui="exit"/.test(p.html()) && /data-key="exit"><kbd>F10<\/kbd>Save &amp; Exit/.test(p.html()), "Advanced Mode: the tabs across the top have no Save & Exit; it is only the footer key (F10)");
 ok(["main", "device", "models", "health", "knowledge", "assistants", "style", "setup"].every((id) => p.html().indexOf('data-tab-ui="' + id + '"') >= 0) && (p.html().match(/data-tab-ui="/g) || []).length === 8, "the eight grouped categories are the tabs");
 { const e = page("?mock=1&ready=1"); e.c.coreMode("adv"); e.c.coreView("exit");
   ok(!/role="tab"[^>]*class="on"/.test(e.html()) && /<b>Save &amp; Exit\.<\/b>/.test(e.html()), "on the Save & Exit page no category is lit and the footer names it"); }
@@ -121,11 +121,13 @@ p.c.click("data-save", "1");
 ok(JSON.parse(p.store["meridian-core-uefi"]).style === "amber" && JSON.parse(p.store["meridian-core-uefi"]).scale === 80 && !/u-pend/.test(p.html()), "Save keeps them");
 
 
-p.c.coreView("main"); p.c.click("data-pb", "check");
+p.c.coreView("main");
+ok(/Engineering playbooks/.test(p.html()) && /2 observed by a Sandbox drill/.test(p.html()), "Main shows the playbooks Core holds");
+p.c.click("data-pb", "check");
 ok(/Sent to Parallel/.test(p.html()), "the playbook check goes to Parallel");
 p.c.coreView("monitor");
 ok(/CPU temperature<span>°C/.test(p.html()) && /<dt>Now<\/dt><dd data-live="cpu">(3[7-9]|4[0-5])\.\d °C/.test(p.html()) && /GPU temperature/.test(p.html())
-  && /CPU clocks/.test(p.html()) && /Physical used/.test(p.html())
+  && /CPU clocks/.test(p.html()) && /Virtual RAM/.test(p.html()) && !/Physical used|with virtual RAM/.test(p.html())
   && /Memory used/.test(p.html()) && /Battery temperature/.test(p.html()) && /Battery level/.test(p.html())
   && /data-graph="cpu"/.test(p.html()) && /data-graph="level"/.test(p.html()),
   "Monitor draws only available readings as separate charts with units and the latest value");
@@ -228,6 +230,19 @@ p.c.click("data-save", "1");
 const th = JSON.parse(p.c.MeridianCore.call("theme.current", "{}"));
 ok(th && th.name === "Dracula" && th.v === 1, "Save publishes it for the suite (prm.theme)", JSON.stringify(th));
 p.c.coreView("theme");
+/* the owner, 28 December: Everything had an Overview that opened the Overview beside it, and About said the same as Overview.
+   On every page: no button leads to the page that is open, no two buttons of one page have the same words and the same way,
+   and every page can be reached by the row of pages and its More */
+{ const q = page("?mock=1&ready=1"); q.c.coreMode("adv");
+  const cats = [...q.html().matchAll(/data-tab-ui="([a-z]+)"/g)].map((m) => m[1]), seen = {}, bad = [];
+  const look = (id) => {
+    const h = q.html(), body = h.slice(h.indexOf('class="tw-page"')), ways = [...body.matchAll(/<button[^>]*data-go="([a-z]+)"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1] + " " + m[2].replace(/<[^>]+>/g, "").trim());
+    ways.forEach((w, i) => { if (w.split(" ")[0] === id) bad.push(id + ": " + w + " opens the page that is open"); if (ways.indexOf(w) !== i) bad.push(id + ": twice " + w); });
+    seen[id] = 1; };
+  cats.forEach((c) => { q.c.click("data-tab-ui", c); const more = /data-tab="more:/.test(q.html()); if (more) q.c.click("data-tab", "more:" + c);
+    const row = [...q.html().matchAll(/data-tab="([a-z]+)"/g)].map((m) => m[1]); if (more && row.length < 2) bad.push(c + ": More shows nothing"); if (!row.length) look(c); row.forEach((id) => { q.c.click("data-tab", id); look(id); }); });
+  ok(!bad.length, "no button opens the page that is already open, and none stands there twice", bad);
+  ok(["net", "care", "board", "survival", "learn", "claudefound", "security"].every((id) => seen[id]) && !/data-(go|tab)="(map|about)"/.test(q.html()), "every page is reached by its category's row and More; Everything and About are gone", Object.keys(seen)); }
 ok(/Theme Studio/.test(p.html()) && /data-ts-tab="colors"/.test(p.html()) && /data-ts-tab="share"/.test(p.html()) && /Readable/.test(p.html()), "Theme Studio: the editors' tabs, a preview card and the contrast check", p.html().slice(-900));
 p.c.click("data-ts-tab", "colors");
 ok(/From one colour/.test(p.html()) && /data-ts-col="colors\.accent2"/.test(p.html()) && /data-ts-col="colors\.bad"/.test(p.html()), "Colours: one-colour palette and the nine colours");
@@ -381,9 +396,14 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     /* "while Workstation mode is on" is also in the messaging note: wait for the apply result itself */
     await waitFor(() => /Previous settings are saved for restore/.test(mm.html()));
     ok(/data-mode-off="1"/.test(mm.html()), "turning Workstation mode on exposes its reversible restore action");
+    ok(/data-mode-auto="1"/.test(mm.html()) && /only Meridian and the basics run/.test(mm.html()), "Workstation mode can go on by itself, and says what stays on");
+    const auto = () => /data-mode-auto="1" aria-pressed="true"/.test(mm.html()), was = auto();
+    mm.c.click("data-mode-auto", "1"); await waitFor(() => auto() !== was);
+    ok(!was && auto(), "the switch goes on and stays on");
     mm.c.click("data-mode-off", "1");
     await waitFor(() => /Previous app settings restored/.test(mm.html()));
     ok(/data-mode-on="1"/.test(mm.html()), "turning Workstation mode off restores and returns to the off state");
+    ok(!auto(), "and it does not come back by itself a minute later");
   }
   a.c.click("data-usb");
   ok(/Allow USB debugging\?/.test(a.html()), "Connect over USB says what Android will ask");

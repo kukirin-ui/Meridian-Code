@@ -44,7 +44,7 @@ public final class PhoneTlm {
         StringBuilder b = new StringBuilder();
         b.append("dumpsys thermalservice 2>/dev/null | sed -n '/Current temperatures from HAL/,/Current cooling devices/p'\n");
         b.append("echo \"TS|$(dumpsys thermalservice 2>/dev/null | grep -m1 -i 'Thermal Status' | grep -oE '[0-9]+' | head -n 1)\"\n");
-        b.append("echo MEM; grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo\n");
+        b.append("echo MEM; grep -E '^(MemTotal|MemAvailable|GpuFreePagePool|GPUReclaim|SwapTotal|SwapFree):' /proc/meminfo\n");
         b.append("echo RAMPLUS; settings get global ram_expand_size 2>/dev/null; settings get global zram_size 2>/dev/null\n");
         b.append("echo BATT; dumpsys battery 2>/dev/null | grep -E '^  (level|status|health|temperature):'\n");
         b.append(CLOCKS).append('\n');
@@ -56,7 +56,7 @@ public final class PhoneTlm {
     }
 
     private static final Pattern T = Pattern.compile("mValue=(-?[\\d.]+), mType=(-?\\d+), mName=([^,}]+)");
-    private static final Pattern M = Pattern.compile("^(MemTotal|MemAvailable|SwapTotal|SwapFree):\\s+(\\d+)", Pattern.MULTILINE);
+    private static final Pattern M = Pattern.compile("^(MemTotal|MemAvailable|GpuFreePagePool|GPUReclaim|SwapTotal|SwapFree):\\s+(\\d+)", Pattern.MULTILINE);
     private static final Pattern B = Pattern.compile("^  (level|status|health|temperature):\\s*(-?\\d+)", Pattern.MULTILINE);
 
     private static final Pattern NOT_THE_PHONE = Pattern.compile("usb|charg|chg|pa_therm|bcl", Pattern.CASE_INSENSITIVE);
@@ -124,6 +124,14 @@ public final class PhoneTlm {
         if (heat > -999) sb.append(",\"heat\":").append(heat);
         String ts = row(out, "TS|");
         if (ts != null && ts.matches("\\d+")) sb.append(",\"status\":").append(ts);
+        /* What the graphics driver keeps ready after a model on the GPU ended is not in MemAvailable, yet the kernel takes it back
+           the moment somebody needs it (Samsung: GpuFreePagePool, 2.4 GB on the S26 on 28 December; mainline: GPUReclaim,
+           patchwork.kernel.org/series/1254046). It is free memory, so it is counted as such in the one place that reads it. */
+        long pool = mem.getOrDefault("GpuFreePagePool", 0L) + mem.getOrDefault("GPUReclaim", 0L);
+        if (pool > 0 && mem.containsKey("MemAvailable") && mem.containsKey("MemTotal")) {
+            mem.put("MemAvailable", Math.min(mem.get("MemTotal"), mem.get("MemAvailable") + pool));
+            sb.append(",\"gpuPool\":").append(pool);
+        }
         String[][] names = { { "MemTotal", "memTotal" }, { "MemAvailable", "memAvail" }, { "SwapTotal", "swapTotal" }, { "SwapFree", "swapFree" } };
         for (String[] n : names) if (mem.containsKey(n[0])) sb.append(",\"").append(n[1]).append("\":").append(mem.get(n[0]));
         if (ramPlusMb >= 0) sb.append(",\"ramPlusMB\":").append(ramPlusMb);

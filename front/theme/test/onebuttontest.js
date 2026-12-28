@@ -8,7 +8,9 @@ const css = fs.readFileSync(path.join(__dirname, "../web/meridian-frame.css"), "
 const block = css.slice(at).replace(/\/\*[\s\S]*?\*\//g, "");
 ok(at > 0, "the block is there");
 for (const k of [".pw-b", ".tw-b", ".x-btn", ".ghbtn", ".ghgo"]) ok(new RegExp("\\" + k + "\\b[^{]*\\{[^}]*font-size: 13px !important[^}]*font-weight: 600 !important[^}]*text-transform: none !important").test(block), k + " has the family's letters");
-ok(/\.pri\)[^{]*\{[^}]*linear-gradient[^}]*color: #0b0d14/.test(block), "the main button is light with dark words, in each app's own colour");
+const nav = fs.readFileSync(path.join(__dirname, "../web/meridian-nav.css"), "utf8"), main = nav.slice(nav.indexOf("the main button of a page, in all five apps"));
+ok(/\.tw-b\.pri, \.pw-b\.pri, \.btn:not\(/.test(main) && /color-mix\(in srgb, var\(--mb\) 1\d%/.test(main) && /box-shadow: none !important/.test(main), "the main button is dark with a thin edge in the app's colour and does not shine (the owner, 28 December)");
+for (const a of ["chat", "core", "gaming", "parallel", "nullcloud"]) ok(/meridian-nav\.css/.test(fs.readFileSync(path.join(ROOT, "front", a, "web/index.html"), "utf8")), a + " has it");
 ok(/:active \{ transform: translateY\(1px\)/.test(block), "pressed, it sinks");
 /* the frame is on every app's page */
 for (const a of ["chat", "core", "gaming", "parallel", "nullcloud"]) {

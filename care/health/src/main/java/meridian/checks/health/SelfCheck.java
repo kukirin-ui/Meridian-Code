@@ -286,7 +286,7 @@ public final class SelfCheck {
     }
 
     /** what a repair's button says; every switch has the same one */
-    static String fixText(String repair) { return repair.startsWith("switch:") ? "Switch it on again" : FIX_TEXT.get(repair); }
+    static String fixText(String repair) { return repair.startsWith("switch:") ? "Switch it on again" : repair.matches("port:\\d{4,5}") ? "Start port " + repair.substring(5) + " again and watch whether it stays" : FIX_TEXT.get(repair); }
 
     /** the Board's facts that need a look: a problem, or something only the owner can do. One finding each; a repair
      *  already listed (or a station Health reads itself) is not said twice. Only the owner's turn is level 2. */
@@ -299,7 +299,7 @@ public final class SelfCheck {
             if (!x.repair.isEmpty() && said.contains(x.repair)) continue;
             String fix = x.repair.isEmpty() ? null : fixText(x.repair);
             String why = x.evidence.isEmpty() ? "" : "Seen: " + x.evidence + ".";
-            out.add(new Finding("board:" + x.id, x.needsYou || x.state == meridian.checks.pulse.Fact.State.FAILED ? 2 : 1, x.words, why, fix, fix != null && BY_ITSELF.contains(x.repair),
+            out.add(new Finding("board:" + x.id, x.needsYou || x.state == meridian.checks.pulse.Fact.State.FAILED ? 2 : 1, x.words, why, fix, fix != null && (BY_ITSELF.contains(x.repair) || x.repair.startsWith("port:")),
                 fix == null ? (x.needsYou ? "Only you can do this" : "Ask Aurora about " + x.owner) : null));
         }
         return out;
@@ -391,7 +391,7 @@ public final class SelfCheck {
     /** the finding for one judged station of the pulse: LATE and NEVER are worth a look, FAILING needs the owner */
     public static List<Finding> beatFindings(Node n, Set<String> said) {
         List<Finding> out = new ArrayList<>();
-        if (n == null || n.say == null) return out;
+        if (n == null || n.say == null || n.id.startsWith("supervisor.")) return out;   /* the Supervisor's parts are on the Board, by name and with a repair */
         if (!n.repair.isEmpty() && said.contains(n.repair)) return out;
         String fix = n.repair.isEmpty() ? null : FIX_TEXT.get(n.repair);
         out.add(new Finding("beat:" + n.id, n.state == Pulse.State.FAILING ? 2 : 1, n.say, n.manual, fix, false, fix == null ? "Ask Aurora about " + n.name : null));

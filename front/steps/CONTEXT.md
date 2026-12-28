@@ -1,6 +1,6 @@
 # Work steps
 
-- Kind: ui · state: built · after: - · web after: kernel/clock, kernel/page, media/diagram
+- Kind: ui · state: built · after: - · web after: bus/ports, kernel/clock, kernel/page, media/diagram
 
 One sheet for the whole family that shows what an engine is doing, step by step, while it does it.
 

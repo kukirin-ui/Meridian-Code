@@ -73,7 +73,7 @@ fi
 if [ "$WAS" = "$(cat "$PRE")" ] && health $EP && embeds; then echo "OK embedding already answers"
 else
   case "$SAME" in UP*) ;; *)
-    AVAIL_KB="$(awk '/MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null)"; [ -n "$AVAIL_KB" ] || AVAIL_KB=0
+    AVAIL_KB="$(awk '/^(MemAvailable|GpuFreePagePool|GPUReclaim):/ {n += $2} END {print n + 0}' /proc/meminfo 2>/dev/null)"; [ -n "$AVAIL_KB" ] || AVAIL_KB=0
     [ "$AVAIL_KB" -ge "${MERIDIAN_SEARCH_FREE_KB:-1048576}" ] || { echo "LOW_RAM available_kb=$AVAIL_KB required_kb=1048576"; fail "too little free memory"; };;
   esac
   t0=$(date +%s); OUT="$L/search-start.out"

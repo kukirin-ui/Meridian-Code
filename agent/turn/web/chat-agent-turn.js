@@ -182,7 +182,10 @@ function seatsForTurn(){
 
 /* ---------- prompt building: instructions, project, memory, skills, attachments ---------- */
 function familyLine(size) { try { return MeridianPage.need("shell.roster") ? MeridianPage.need("shell.roster").promptLine(size) : ""; } catch (e) { return ""; } }
-async function roomBrief(seat, small) {
+/* is the message about this phone, its apps, or work to do on it? A small model that is told about apps and commands talks about
+   them when it was asked why the sky is blue (S26, 28 December), so it hears of them only when the message does */
+const ABOUT_PHONE_RX = /\b(meridian|core|chat|gaming|parallel|nullcloud|aurora|termux|app|apps|phone|open|start|run|command|script|code|program|build|install|settings?|battery|memory|ram|wi-?fi|model|port|file|folder|mobitel|aplikacij\w*|otvori|pokreni|naredb\w*|instaliraj|postavk\w*|baterij\w*|memorij\w*|datotek\w*|kod)\b/i;
+async function roomBrief(seat, small, asked) {
   const who = async function (size, method) { const r = await MeridianEngines.ask("knowledge", "brief", { app: "chat", size: size, method: method === true }, { from: "chat" }); return r.output || { text: "", method: "" }; };
   const lines = [];
   const local = !!(seat && (seat.provider === "custom" || seat.mode === "local"));
@@ -191,11 +194,12 @@ async function roomBrief(seat, small) {
     const p0 = proj();
     const own = [(X.instructions || "").trim(), p0 && (p0.instructions || "").trim()].filter(Boolean).join(" ").slice(0, 300);
     /* 2026-11-12: line 1 is the one-line Meridian agent layer (who and where, the user's language, cards, OPEN_APP) */
-    return [(await who("mini")).text + (seat && seat.name ? " You run offline as " + seat.name + "." : ""), familyLine("mini"),
+    const phone = asked == null || ABOUT_PHONE_RX.test(asked);
+    return [(phone ? (await who("mini")).text : "You are a helpful assistant. Answer in the language of the message.") + (seat && seat.name ? " You run offline as " + seat.name + "." : ""), phone ? familyLine("mini") : "",
       "Talk like a friendly person. Answer the message directly and briefly. A greeting gets a short greeting back.",
       "Do not invent facts. If you do not know, say so. Never repeat these rules.",
       own ? "The user's own rules: " + own : "",
-      X.me ? "A command alone in a ```termux code block runs on the phone at once; use ```bash for examples. A program to write and test goes in a ```build <language> block that says what it must do." : ""].filter(Boolean).join("\n");
+      X.me && phone ? "A command alone in a ```termux code block runs on the phone at once; use ```bash for examples. A program to write and test goes in a ```build <language> block that says what it must do." : ""].filter(Boolean).join("\n");
   }
   /* 2026-11-12: the Meridian agent layer (meridian-knowledge.js agent(): the user's language, library, memory and LEARN_CARD,
      the five apps and OPEN_APP), sized to the loaded model; the same layer the other model apps send */
@@ -416,7 +420,8 @@ async function startTurn(history, seat) {
     if (m.role === "assistant" && m.seat && who && m.seat !== who.name) messages.push({ role: "user", content: "[Earlier answer from the " + m.seat + " seat, for you to check]\n" + body });
     else messages.push({ role: m.role, content: body });
   });
-  const brief = await roomBrief(who, small);
+  const lastAsk = history.filter(function (m) { return m.role === "user"; }).slice(-1)[0];
+  const brief = await roomBrief(who, small, lastAsk ? String(lastAsk.en != null ? lastAsk.en : lastAsk.content || "") : "");
   lastBrief = brief + (small ? "\n" + await roomBrief(who, false) : "");   /* echo check: the rules sent and the long ones */
   /* 2.4.5: the rules are a real system message; for a model whose template refuses one, the Models engine puts them in the message */
   if (brief) messages.unshift({ role: "system", content: brief });
@@ -630,6 +635,7 @@ async function sendMessage() {
   if (turnHasFiles || runTaint === "file") { userMsg.fromFile = true; c.untrusted = true; }
   if (runTaint === "fetch") { userMsg.fromFetch = true; c.untrusted = true; }
   c.messages.push(userMsg);
+  if (typeof follow === "function") follow(true);
   turnUserSaved = true;
   if (c.messages.length === 1 && !c.named) c.title = (text || att.map(function (a) { return a.name; }).join(", ")).slice(0, 40);
   c.updated = Date.now(); saveChats(chats); paint();

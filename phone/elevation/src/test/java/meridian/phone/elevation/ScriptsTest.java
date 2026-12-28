@@ -34,6 +34,8 @@ public class ScriptsTest {
         for (String n : new String[] { "doctor.netState", "doctor.termuxKeepState", "doctor.heatState", "doctor.batteryState", "doctor.coreState", "doctor.permState", "doctor.wifiCycle", "doctor.dataCycle", "doctor.forgetWifi", "doctor.wifiOn", "doctor.dataOn", "doctor.airplaneOff", "doctor.airplaneCycle", "doctor.pdnsAuto", "doctor.pdnsRestore", "doctor.proxyClear", "doctor.portal", "doctor.phantomOff", "doctor.termuxKeep", "doctor.heatCool", "doctor.heatNormal", "doctor.saverOn", "doctor.permRunCommand" }) SAMPLE.put(n, none);
         SAMPLE.put("apps.stop", new String[] { "kill", "0", "1", "0" });
         SAMPLE.put("ram.move", new String[] { "6500" });
+        SAMPLE.put("mem.top", none);
+        SAMPLE.put("mode.keep", new String[] { "" });
         SAMPLE.put("qa.top", new String[0]);
         SAMPLE.put("sf.timestats", new String[0]);
         SAMPLE.put("sf.timestats.enable", new String[0]);
@@ -223,6 +225,33 @@ public class ScriptsTest {
         assertThrows(Ops.Rejected.class, () -> Scripts.command("ram.move", new String[] { "6500", "x" }, Ops.CHAT));
         assertThrows(Ops.Rejected.class, () -> Scripts.command("ram.move", new String[] { "1; reboot" }, Ops.CHAT));
         assertThrows(Ops.Rejected.class, () -> Scripts.command("ram.move", new String[] { "6500" }, "com.meridian.nullcloud"));
+    }
+
+    /* the owner's rule: while Meridian works, only Meridian and the basics run, and it stays that way */
+    @Test public void whatWasOpenedLaterIsStoppedAgain() throws Exception {
+        assumeTrue(new File("/bin/sh").canExecute());
+        Path d = Files.createTempDirectory("keep"); Path core = Files.createDirectories(d.resolve("home/.meridian/core")); String log = d + "/log";
+        Files.write(core.resolve("workstation-mode.tsv"), "# Workstation mode snapshot v1\ncom.a.shop|default|10\ncom.b.music|default|10\ncom.c.front|default|10\ncom.d.asleep|default|10\ncom.anthropic.claude|default|10\n".getBytes(StandardCharsets.UTF_8));
+        String[][] fake = { { "dumpsys", "case \"$*\" in *media_session*) printf '  package=com.b.music\\n  state=PlaybackState {state=PLAYING(3), position=1}\\n  package=com.a.shop\\n  state=PlaybackState {state=PAUSED(2)}\\n';; *) echo '  topResumedActivity=ActivityRecord{1 u0 com.c.front/.Main t9}';; esac" },
+            { "ps", "printf '%s\\n' NAME com.a.shop com.a.shop:push com.b.music com.c.front com.anthropic.claude com.whatsapp" }, { "am", "echo \"$*\" >> " + log } };
+        for (String[] f : fake) { Path x = d.resolve(f[0]); Files.write(x, ("#!/bin/sh\n" + f[1] + "\n").getBytes(StandardCharsets.UTF_8)); x.toFile().setExecutable(true); }
+        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", Scripts.command("mode.keep", new String[] { "com.anthropic.claude" }, Ops.CORE).replace("for d in /data/local/tmp /sdcard", "for d in " + d + "/home")); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
+        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim(); p.waitFor();
+        assertEquals("KEPT 1 com.a.shop", out);
+        assertEquals("force-stop com.a.shop", new String(Files.readAllBytes(Paths.get(log)), StandardCharsets.UTF_8).trim());
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("mode.keep", new String[] { "" }, Ops.CHAT));
+    }
+
+    /* who holds the memory: one app's processes added up, small ones left out, only the PSS section read, no name that is not a name */
+    @Test public void whoHoldsTheMemoryIsNamed() throws Exception {
+        assumeTrue(new File("/bin/sh").canExecute());
+        Path d = Files.createTempDirectory("top"); Path x = d.resolve("dumpsys");
+        Files.write(x, ("#!/bin/sh\ncat <<'E'\nTotal RSS by process:\n  9,000,000K: com.wrong (pid 1)\n\nTotal PSS by process:\n    512,000K: com.big.app (pid 11 / activities)\n    307,200K: com.big.app:web (pid 12)\n    900,000K: system (pid 13)\n    204,800K: $(reboot) (pid 14)\n    61,000K: com.small (pid 15)\n\nTotal PSS by OOM adjustment:\n  8,000,000K: Native\nE\n").getBytes(StandardCharsets.UTF_8));
+        x.toFile().setExecutable(true);
+        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", Scripts.command("mem.top", new String[0], "com.meridian.nullcloud")); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
+        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim(); p.waitFor();
+        assertEquals("HELD 878 system\nHELD 800 com.big.app", out);
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("mem.top", new String[] { "x" }, Ops.CHAT));
     }
 
     /* extra injection and system-package cases for qa.* */

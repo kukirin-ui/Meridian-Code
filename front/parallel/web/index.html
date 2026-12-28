@@ -4181,9 +4181,6 @@ function applyPref(key, raw, fromFamily) {   /* fromFamily: a change that came f
   else savePref(store[key], String(prefs[key]));
   applySkin();
   render();
-  if (!fromFamily && FAMILY_SYNC_KEYS.indexOf(key) >= 0 && window.MeridianFamily) {
-    try { MeridianFamily.put(JSON.stringify(familySharedSnapshot())); } catch (e) {}
-  }
 }
 function showCheat(on) {
   const el = document.getElementById("cheat");
@@ -6058,24 +6055,7 @@ function tickClock() {
 }
 tickClock();
 setInterval(function () { if (!document.hidden) tickClock(); }, 2000);
-/* Family settings sync: shared keys follow the newest change in any Meridian app; accent stays per app. */
-const FAMILY_SYNC_KEYS = ["theme", "lang", "motion", "haptics", "notices", "refresh"];
-function familySharedSnapshot() {
-  const o = {};
-  FAMILY_SYNC_KEYS.forEach(function (k) { if (prefs[k] !== undefined) o[k] = prefs[k]; });
-  return o;
-}
-window.mFamilyPrefsPull = function () {
-  if (!window.MeridianFamily) return;
-  let s = null;
-  try { s = JSON.parse(MeridianFamily.get() || "null"); } catch (e) { s = null; }
-  if (!s) return;
-  FAMILY_SYNC_KEYS.forEach(function (k) {
-    if (s[k] === undefined || prefs[k] === undefined || String(prefs[k]) === String(s[k])) return;
-    applyPref(k, typeof s[k] === "boolean" ? String(s[k]) : s[k], true);
-  });
-};
-mFamilyPrefsPull();
+mFamilyPrefsPull();   /* the look and feel all five apps share (front/theme meridian-fx.js) */
 /* Run requests from other Meridian family apps: preview first, run only after Run, then answer the caller. */
 window.familyRunCheck = function () {
   if (!window.MeridianFamilyRun) return;

@@ -8,7 +8,7 @@ import java.util.Locale;
  *
  * What counts is real RAM: what llama.cpp allocates (anonymous memory, which Android counts and ends Termux for). Weights
  * mapped from the file stay in the page cache, which Android can drop and read again: they are reported, not counted.
- * The budget is MemAvailable now, or less when the owner sets a cap. RAM Plus (swap) is never counted: memory that can
+ * The budget is what is free now (MemAvailable and what the graphics driver keeps ready, see PhoneTlm), or less when the owner sets a cap. RAM Plus (swap) is never counted: memory that can
  * only be had by pushing other apps out is not memory a model can rely on.
  *
  * The prompt cache (llama-server --cache-ram) is not part of the need: it starts empty and fills only with use, and a need
@@ -34,7 +34,8 @@ public final class Fit {
         /** MiB kept free beyond the need */ public long marginMb = 1024;
         /** the owner's cap on what a model may take, MiB; 0 none */ public long capMb;
         /** a TIGHT fit may start */ public boolean allowTight;
-        /** the margin with this much virtual RAM free (MiB, -1 not read) */ public Policy virtual(long swapFreeMb) { marginMb = margin(marginMb, swapFreeMb); return this; }
+        /** the margin with this much virtual RAM free (MiB, -1 not read) */ public Policy virtual(long swapFreeMb) { moves = swapFreeMb >= VIRTUAL_MB; marginMb = margin(marginMb, swapFreeMb); return this; }
+        /** Android has virtual RAM to move other apps into: the margin becomes {@link #overshoot} */ public boolean moves;
     }
 
     /* The model itself always has to fit into real RAM. The margin is room for the other apps, and Android moves those into the
@@ -42,6 +43,13 @@ public final class Fit {
        MB, was started with 5,530 free and answered at 11 tokens a second, while 600 MB of other apps went to virtual RAM. */
     static final long VIRTUAL_MB = 4096, MARGIN_VIRTUAL_MB = 256;
     public static long margin(long marginMb, long swapFreeMb) { return swapFreeMb >= VIRTUAL_MB ? Math.min(marginMb, MARGIN_VIRTUAL_MB) : marginMb; }
+
+    /* Measured on the S26 on 28 December 2026: the same model is reckoned at 5,484 MB and took 4,726 (five starts, 3,290 to 3,805
+       MB available, all of them answered), because llama.cpp needs less for its work buffers than the estimate, and what other
+       apps hold moves on by itself. So with virtual RAM free a need may pass the free memory by 14 %, 768 MB at most; a small
+       model gets little of it, and without virtual RAM nothing changes. */
+    static final double OVER = 0.14; static final long OVER_MB = 768;
+    static long overshoot(long needMb) { return -Math.min(OVER_MB, Math.round(Math.max(0, needMb) * OVER)); }
 
     /** What the question is about. */
     public static final class Request {
@@ -93,7 +101,7 @@ public final class Fit {
     public static Status status(long needMb, long marginMb, long capMb, long availMb) {
         if (needMb < 0 || availMb < 0) return Status.UNKNOWN;
         long budget = capMb > 0 ? Math.min(capMb, availMb) : availMb;
-        if (needMb + Math.max(0, marginMb) <= budget) return Status.FIT;
+        if (needMb + marginMb <= budget) return Status.FIT;
         if (needMb <= budget) return Status.TIGHT;
         return Status.NO_FIT;
     }
@@ -119,13 +127,14 @@ public final class Fit {
 
         double need = inRam + e.kv + e.rec + e.work + e.spec;
         long needMb = (long) Math.ceil(need / MIB);
+        if (p.moves) { Policy o = p; p = new Policy(); p.capMb = o.capMb; p.allowTight = o.allowTight; p.moves = true; p.marginMb = Math.min(o.marginMb, overshoot(needMb)); }
         if (q.availMb < 0)
             return new Result(Status.UNKNOWN, "NO_MEMORY_READING", String.format(Locale.ROOT, "needs about %d MB of real RAM; what is free was not read", needMb),
                 inRam, mapped, e.kv, e.rec, e.work, e.spec, q.availMb, budget, p, q.cacheMb);
         Status s = status(needMb, p.marginMb, p.capMb, q.availMb);
         String of = p.capMb > 0 && p.capMb < q.availMb ? "the " + p.capMb + " MB cap" : q.availMb + " MB free";
         String why, reason;
-        if (s == Status.FIT) { reason = "FIT_WITH_MARGIN"; why = String.format(Locale.ROOT, "fits: about %d MB of real RAM of %s, %d MB to spare", needMb, of, budget - needMb); }
+        if (s == Status.FIT) { reason = "FIT_WITH_MARGIN"; why = String.format(Locale.ROOT, "fits: about %d MB of real RAM of %s, %d MB to spare", needMb, of, Math.max(0, budget - needMb)); }
         else if (s == Status.TIGHT) { reason = "INSIDE_MARGIN"; why = String.format(Locale.ROOT, "tight: about %d MB of real RAM of %s leaves less than the %d MB margin", needMb, of, p.marginMb); }
         else { reason = "OVER_BUDGET"; why = String.format(Locale.ROOT, "does not fit: about %d MB of real RAM, %s", needMb, of); }
         if (mapped > 0) why += String.format(Locale.ROOT, " (%.1f GB more stays mapped from the file)", mapped / 1e9);

@@ -1,0 +1,136 @@
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-types.h b/ggml/src/ggml-vulkan/ggml-vulkan-types.h
+index 14e8139..e12d189 100644
+--- a/ggml/src/ggml-vulkan/ggml-vulkan-types.h
++++ b/ggml/src/ggml-vulkan/ggml-vulkan-types.h
+@@ -749,6 +749,12 @@ struct vk_device_struct {
+     // runs with no lock held, so different pipelines can compile in parallel.
+     // Lock order is device->mutex -> compile_mutex, never the reverse.
+     std::mutex compile_mutex;
++
++    // compiled pipelines kept on disk between runs (GGML_VK_PIPELINE_CACHE_DIR); null: not asked for
++    vk::PipelineCache pipeline_cache {};
++    std::string pipeline_cache_file;
++    std::mutex pipeline_cache_mutex;
++    size_t pipeline_cache_size {};
+     std::condition_variable compile_cv;
+ 
+     uint32_t debug_cmdbuf_idx {};
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+index 65be21f..820b5cd 100644
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -642,6 +642,80 @@ static void ggml_vk_init_iq_grids(vk_device & device) {
+     ggml_vk_buffer_write(device->iq_grid_buf, 0, grids.get(), sizeof(vk_iq_grids));
+ }
+ 
++// The driver compiles every shader again in each new process unless it is given its own result back. With
++// GGML_VK_PIPELINE_CACHE_DIR set, that result is kept there, one file per GPU and driver. Data of another driver
++// is ignored by vkCreatePipelineCache, and a file that cannot be read or written only means compiling as before.
++static void ggml_vk_open_pipeline_cache(vk_device& device) {
++    const char * dir = getenv("GGML_VK_PIPELINE_CACHE_DIR");
++    if (!dir || !*dir) {
++        return;
++    }
++    char id[64];
++    snprintf(id, sizeof(id), "/vk-%08x-%08x-%08x-", device->properties.vendorID, device->properties.deviceID, device->properties.driverVersion);
++    std::string file = std::string(dir) + id;
++    for (uint8_t b : device->properties.pipelineCacheUUID) {
++        char x[3];
++        snprintf(x, sizeof(x), "%02x", b);
++        file += x;
++    }
++    file += ".bin";
++
++    std::vector<char> data;
++    if (FILE * f = fopen(file.c_str(), "rb")) {
++        fseek(f, 0, SEEK_END);
++        const long n = ftell(f);
++        fseek(f, 0, SEEK_SET);
++        if (n > 32 && n < 256l * 1024 * 1024) {
++            data.resize(n);
++            if (fread(data.data(), 1, n, f) != (size_t) n) {
++                data.clear();
++            }
++        }
++        fclose(f);
++    }
++    for (int i = 0; i < 2 && !device->pipeline_cache; i++) {
++        try {
++            device->pipeline_cache = device->device.createPipelineCache(vk::PipelineCacheCreateInfo({}, i == 0 ? data.size() : 0, i == 0 ? data.data() : nullptr));
++        } catch (const vk::SystemError&) {
++            data.clear();
++        }
++    }
++    if (device->pipeline_cache) {
++        device->pipeline_cache_file = file;
++        device->pipeline_cache_size = data.size();
++    }
++}
++
++// after a pipeline was made: write the file when it grew (a new name first, so a stopped process leaves no half file)
++static void ggml_vk_save_pipeline_cache(vk_device& device) {
++    if (!device->pipeline_cache) {
++        return;
++    }
++    std::lock_guard<std::mutex> guard(device->pipeline_cache_mutex);
++    try {
++        size_t n = 0;
++        if (device->device.getPipelineCacheData(device->pipeline_cache, &n, nullptr) != vk::Result::eSuccess || n <= device->pipeline_cache_size) {
++            return;
++        }
++        std::vector<uint8_t> data(n);
++        if (device->device.getPipelineCacheData(device->pipeline_cache, &n, data.data()) != vk::Result::eSuccess) {
++            return;
++        }
++        const std::string part = device->pipeline_cache_file + "." + std::to_string((unsigned long long) (uintptr_t) device.get()) + ".part";
++        FILE * f = fopen(part.c_str(), "wb");
++        if (!f) {
++            return;
++        }
++        const bool ok = fwrite(data.data(), 1, n, f) == n;
++        if (fclose(f) == 0 && ok && rename(part.c_str(), device->pipeline_cache_file.c_str()) == 0) {
++            device->pipeline_cache_size = n;
++        } else {
++            remove(part.c_str());
++        }
++    } catch (const vk::SystemError&) {
++    }
++}
++
+ static void ggml_vk_create_pipeline_func(vk_device& device, vk_pipeline& pipeline, size_t spv_size, const void* spv_data, const std::string entrypoint,
+                                          uint32_t parameter_count, std::array<uint32_t, 3> wg_denoms, std::vector<uint32_t> specialization_constants,
+                                          bool disable_robustness, bool require_full_subgroups, uint32_t required_subgroup_size) {
+@@ -842,7 +916,7 @@ static void ggml_vk_create_pipeline_func(vk_device& device, vk_pipeline& pipelin
+ #endif
+ 
+     try {
+-        pipeline->pipeline = device->device.createComputePipeline(VK_NULL_HANDLE, compute_pipeline_create_info).value;
++        pipeline->pipeline = device->device.createComputePipeline(device->pipeline_cache, compute_pipeline_create_info).value;
+     } catch (const vk::SystemError& e) {
+         std::cerr << "ggml_vulkan: compute pipeline creation failed for " << pipeline->name << ": " << e.what() << std::endl;
+         throw;
+@@ -4969,6 +5043,7 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+                                      task.entrypoint, task.parameter_count, task.wg_denoms,
+                                      task.specialization_constants, task.disable_robustness,
+                                      task.require_full_subgroups, task.required_subgroup_size);
++        ggml_vk_save_pipeline_cache(device);
+     }
+ 
+     // Another thread may be compiling the pipeline we need; block on it here.
+@@ -5908,6 +5983,7 @@ vk_device ggml_vk_get_device(size_t idx) {
+             .setPEnabledExtensionNames(device_extensions);
+         device_create_info.setPNext(&device_features2);
+         device->device = device->physical_device.createDevice(device_create_info);
++        ggml_vk_open_pipeline_cache(device);
+ 
+         if (device->device_fault) {
+             device->pfn_vkGetDeviceFaultInfoEXT = (PFN_vkGetDeviceFaultInfoEXT)
+@@ -19041,6 +19117,8 @@ vk_device_struct::~vk_device_struct() {
+     }
+     all_pipelines.clear();
+ 
++    if (pipeline_cache) device.destroyPipelineCache(pipeline_cache);
++
+     device.destroyDescriptorSetLayout(dsl);
+ 
+     device.destroy();

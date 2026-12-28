@@ -257,6 +257,7 @@
 
   /* ---------- the app that has the engine ---------- */
   var running = {}, PORT = "cmd.ask." + ME;
+  B.reaching = function () { return Object.keys(running).length; };   /* asks of other apps this one works on now */
   function back(id, r) {
     var body = JSON.stringify(r);
     if (body.length > MAX) body = JSON.stringify(no("The answer is too large to go between apps (" + Math.ceil(body.length / 1000) + " thousand characters, at most " + MAX / 1000 + "). Do it in the app that has the engine."));
@@ -266,13 +267,21 @@
     })(1);
   }
   /* while it works for another app this one says so to Core every 45 s, so Android lets it finish in the background; a lease
-     that is not said again ends by itself, so nothing here ends one the feed or the Coder holds */
+     that is not said again ends by itself */
   var held = null;
   function hold() { try { if (W.MeridianWork && W.MeridianWork.lease) W.MeridianWork.lease(true, "An answer for another Meridian app"); } catch (e) { } }
   function holding() {
     var n = Object.keys(running).length;
     if (n && !held) { hold(); held = W.MeridianClock.every(45, hold, { name: "bus.reach-lease", hidden: true }); }
-    else if (!n && held) { held.stop(); held = null; }
+    else if (!n && held) {
+      held.stop(); held = null;
+      /* the answer is given: said at once, or Core shows this app at work until the lease runs out by itself, minutes after its
+         last answer (S26, 28 December). A run of the app's own keeps it (front/steps keepOn says so again) */
+      setTimeout(function () {
+        if (held) return; var S = null, own = false; try { S = W.MeridianPage ? W.MeridianPage.need("steps.sheet") : null; own = !!(S && S.keepOn && S.keepOn(true)); } catch (e) { }
+        if (!own) try { if (W.MeridianWork && W.MeridianWork.lease) W.MeridianWork.lease(false, ""); } catch (e) { }
+      }, 1500);
+    }
   }
   var aside = false;   /* the app's screen is open now and takes what comes; this page only finishes what it has (front/parallel engine.html) */
   /* the engines sign up one file after another while the page is read: an ask taken before the last one is there would be told

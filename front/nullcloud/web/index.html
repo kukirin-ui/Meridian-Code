@@ -2062,7 +2062,6 @@ document.addEventListener("click", function (ev) {
     let v = el.getAttribute("data-val");
     if (v === "true" || v === "false") v = v === "true";
     prefs[k] = v; savePrefs(); applySkin();
-    if (FAMILY_SYNC_KEYS.indexOf(k) >= 0) familyPush();
     return render();
   }
   if (el.hasAttribute("data-fam-pkg")) { if (Phone) Phone.openApp(el.getAttribute("data-fam-pkg")); return; }
@@ -2124,29 +2123,6 @@ document.addEventListener("input", function (ev) {
   }
 });
 
-/* Family settings sync: shared keys follow the newest change in any Meridian app; accent stays per app. */
-const FAMILY_SYNC_KEYS = ["theme", "lang", "motion", "haptics", "notices", "refresh"];
-function familyPush() {
-  if (!window.MeridianFamily) return;
-  const o = {};
-  FAMILY_SYNC_KEYS.forEach(function (k) { if (prefs[k] !== undefined) o[k] = prefs[k]; });
-  try { MeridianFamily.put(JSON.stringify(o)); } catch (e) {}
-}
-window.mFamilyPrefsPull = function () {
-  if (!window.MeridianFamily) return;
-  let s = null;
-  try { s = JSON.parse(MeridianFamily.get() || "null"); } catch (e) { s = null; }
-  if (!s) return;
-  let changed = false;
-  FAMILY_SYNC_KEYS.forEach(function (k) {
-    if (s[k] === undefined || prefs[k] === undefined || String(prefs[k]) === String(s[k])) return;
-    if (k === "lang" && !LANGS.some(function (l) { return l[0] === s[k]; })) return;
-    if (k === "theme" && THEMES.indexOf(s[k]) < 0) return;
-    prefs[k] = s[k];
-    changed = true;
-  });
-  if (changed) { savePrefs(); applySkin(); render(); }
-};
 
 function onShow() {
   checkEngine();

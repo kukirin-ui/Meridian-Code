@@ -52,6 +52,13 @@ public final class WakeShellTest {
         q.model.bytes = Math.max(1, needMb * 1048576.0 - rest - 1);
         Fit.Result r = Fit.evaluate(q); assertEquals(needMb, r.needMb); return r;
     }
+    /** the same with virtual RAM free, as WorkService asks it */
+    static Fit.Result moves(long needMb, long availMb) {
+        Fit.Request q = new Fit.Request(); q.policy.virtual(12000); q.model = new Memory.Model(); q.model.meta = new Gguf.Meta(); q.model.meta.layers = 1; q.model.params = 1;
+        q.run = new Memory.Run(); q.run.ctx = 0; q.run.spec = "off"; q.gpuShare = 1; q.availMb = availMb; q.model.bytes = 1;
+        double rest = Fit.evaluate(q).need - 1; q.model.bytes = Math.max(1, needMb * 1048576.0 - rest - 1);
+        Fit.Result r = Fit.evaluate(q); assertEquals(needMb, r.needMb); assertEquals(Fit.Status.FIT, r.status); return r;
+    }
     /** Qwen3-30B-A3B Q4_K_M as its header says */
     static Memory.Model qwen30() {
         Gguf.Meta g = new Gguf.Meta(); g.layers = 48; g.nEmb = 2048; g.nHead = 32; g.nKv = 4; g.kDim = 128; g.vDim = 128; g.experts = 128; g.expertsUsed = 8; g.expFfn = 768; g.vocab = 151936;
@@ -70,6 +77,13 @@ public final class WakeShellTest {
     }
     String started() { return "STARTED " + home + "/.meridian/ports/" + port + "/preset.env\n"; }
 
+    /* S26, 28 December: 3.0 GB available and 2.3 GB kept by the graphics driver; the model is reckoned at 5,484 MB, took 4,726 and ran */
+    @Test public void whatTheGraphicsDriverKeepsReadyCountsAsFree() throws Exception {
+        Files.writeString(home.resolve("meminfo"), "MemTotal:       11800000 kB\nMemAvailable:    3102488 kB\nGpuTotal: 334192 kB\nGpuFreePagePool: 2365032 kB\n");
+        Fit.Result f = moves(5484, 5339); String out = wake(f);
+        assertTrue(out, out.contains(started()));
+        meminfo(3029, 0); out = wake(f); assertTrue(out, out.contains("NOFIT 5484 3029"));
+    }
     @Test public void theMoeTheOldRuleRefusedStarts() throws Exception {
         Fit.Request q = new Fit.Request(); q.model = qwen30(); q.run = new Memory.Run(); q.run.ctx = 8192; q.run.spec = "off";
         q.gpuShare = 1; q.cpuMoe = true; q.availMb = 6087;

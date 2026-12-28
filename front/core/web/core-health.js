@@ -27,12 +27,17 @@
   }
   function line(it, dot, parked) {
     var body = it.why ? "<p>" + esc(it.why) + "</p>" : "", l = it.last;
-    if (it.fix) body += "<p><b>What it does:</b> " + esc(bare(it.fix)) + ".</p>";
-    else if (it.where && it.where !== "setup") body += "<p><b>Where:</b> " + esc(bare(it.where)) + ".</p>";
+    if (it.fix) body += "<p><b>Repair does:</b> " + esc(bare(it.fix)) + ".</p>";
+    else if (it.where && it.where !== "setup" && !/^Ask Aurora/.test(it.where)) body += "<p><b>Where:</b> " + esc(bare(it.where)) + ".</p>";
     if (l && l.note) body += "<p><b>Last try:</b> " + esc(bare(l.note)) + ".</p>";
-    if (!parked) body += '<div class="tw-acts">' + (it.where === "setup" ? btn('data-go="setup"', "Open Setup") : "") + btn('data-leave="' + esc(it.id) + '"', /^portmodel:/.test(it.id) ? "Not needed" : "Hide for a day") + "</div>";
+    /* what a finding offers: see the record itself, ask her with one tap (nothing to copy by hand), put it away */
+    var ev = seen[it.id];
+    if (ev) body += '<div class="u-ev" data-ev="' + esc(it.id) + '">' + (ev.busy ? '<p role="status">Reading what happened…</p>' : "<pre>" + esc(ev.text) + "</pre>" + '<div class="tw-acts">' + btn('data-ev-copy="' + esc(it.id) + '"', ev.copied ? "Copied" : "Copy") + "</div>") + "</div>";
+    if (!parked) body += '<div class="tw-acts">' + btn('data-ev-open="' + esc(it.id) + '"', ev && !ev.busy ? "Close the record" : "Investigate") + btn('data-ev-ask="' + esc(it.id) + '"', "Ask Aurora") + (it.where === "setup" ? btn('data-go="setup"', "Open Setup") : "") + btn('data-leave="' + esc(it.id) + '"', /^portmodel:/.test(it.id) ? "Not needed" : "Hide for a day") + "</div>";
     return W.CoreFold.row({ id: "h:" + it.id, dot: dot, title: bare(it.title || it.id), aside: it.busy ? bare(it.busy.step) || "working" : "", act: parked ? "" : main(it), body: body });
   }
+  /* the records the owner opened: id -> { busy, text, copied } */
+  var seen = {};
   function part(title, list, dot) { return list.length ? '<div class="tw-t">' + esc(title) + "</div>" + list.map(function (it) { return line(it, dot); }).join("") : ""; }
   function page(s, o) {
     var g = sort(s), left = s.left || [], self = o.mode === "write", n = g.you.length, notes = g.info.length + left.length;
@@ -47,5 +52,5 @@
     if (o.staged) h += '<div class="u-note">This changes on Save &amp; Exit.</div>';
     return h + '<div class="tw-acts">' + o.startBtn("diagnostics.run", "Save a full report") + "</div>";
   }
-  W.CoreHealth = { page: page, sort: sort };
+  W.CoreHealth = { page: page, sort: sort, record: function (id, v) { if (v === null) delete seen[id]; else if (v) seen[id] = v; return seen[id]; } };
 })(typeof window === "undefined" ? globalThis : window);

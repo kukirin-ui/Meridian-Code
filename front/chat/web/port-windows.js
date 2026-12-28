@@ -127,8 +127,12 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     if (m.missing) return { k: "bad", t: "file not found" };
     if (upOf(port)) return { k: "up", t: "running" + (s && s.pid ? " · pid " + s.pid : "") };
     if (s && s.pid) return { k: "up", t: "a server runs here · pid " + s.pid };
+    var f = S.fail && S.fail[port];   /* why the last start did not happen stays on the card until the next start, a stop or another model */
+    if (f && f.id === m.id) return { k: "bad", t: "did not start", why: f.why };
     return { k: "off", t: "off" };
   }
+  /* the first sentence of the reason: what the card has room for; the window's log keeps all of it */
+  function whyShort(msg) { var t = String(msg || "").split("\n")[0].trim(), m = t.match(/^.*?[a-z)%"][.](?= [A-Z])/); t = m ? m[0] : t; return t.length > 130 ? t.slice(0, 127).replace(/\s+\S*$/, "") + "…" : t; }
   function qOf(m) { return ((String(m && m.file || "").match(/(I?Q\d_[A-Z0-9_]+|Q\d_\d|F16|BF16|F32)/i) || [])[1] || "").toUpperCase(); }
   function speed(port) {
     var m = modelOf(port), q = pmap("portSpeed")[port];
@@ -174,6 +178,7 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     if (S.busy[port]) return;
     var hold = mustWait("start"); if (hold) { toast(hold); return; }
     if (s && s !== "fixer" && !isSem(port) && !roleModel(s)) { toast(m.name + " already runs on " + MAIN_PORT + ". Give " + port + " another model."); return; }
+    if (S.fail) delete S.fail[port];
     S.busy[port] = "loading"; S.since = S.since || {}; S.since[port] = Date.now(); S.turn = S.turn || {}; var turn = S.turn[port] = (S.turn[port] || 0) + 1;
     say(port, "▶ load " + m.name + " on " + port); count(); redrawAll(); paintCards();
     waitPoll().then(function () {
@@ -185,14 +190,24 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
       if (S.turn[port] !== turn) return;   /* it was stopped meanwhile: the stop says how that ended */
       var took = secs(port); S.busy[port] = ""; S.since[port] = 0;
       say(port, r.ok ? "✓ " + m.name + " runs on " + port + " after" + took + (r.note ? "\n  note: " + r.note : "") : "✗ " + String(r.msg || "did not start"));
-      if (!r.ok) toast(String(r.msg || "").split("\n")[0]);
+      if (!r.ok) { S.fail = S.fail || {}; S.fail[port] = { id: m.id, why: whyShort(r.msg) || "It ended without a word. This port's window shows its log." }; toast(String(r.msg || "").split("\n")[0]); if (r.nofit || / GB is free|free memory/.test(String(r.msg))) nameHolders(port, S.fail[port]); }
       refreshStatus(); paint(); redrawAll();
+    });
+  }
+  /* too little memory: the card also names who holds it, so the owner knows what to close */
+  function nameHolders(port, f) {
+    var K = W.MeridianStopApps; if (!K || !K.holders) return;
+    K.holders().then(function (l) {
+      l = l.filter(function (x) { return !/^com\.meridian|^system$|systemui|surfaceflinger|launcher|honeyboard|^com\.google\.android\.gms/.test(x.name); });
+      if (!l.length || !S.fail || S.fail[port] !== f) return;
+      f.why += " Largest now: " + K.held(l, 2) + "."; say(port, "  who holds the memory: " + K.held(l, 6)); redrawAll(); paintCards();
     });
   }
   function stop(port) {
     port = Number(port); var s = seatOf(port), p = pipeState();
     if (S.busy[port] && S.busy[port].indexOf("loading") !== 0) return;
     if (S.busy[port]) { S.turn[port]++; S.since[port] = 0; if (s === "fixer") { if (typeof loadBusy !== "undefined") loadBusy = ""; } else if (s && typeof roleBusy !== "undefined" && roleBusy === s) roleBusy = ""; }
+    if (S.fail) delete S.fail[port];
     S.busy[port] = "stopping…"; say(port, "■ stop " + port); redrawAll(); paintCards();
     waitPoll().then(function () { return termuxRun(killPort(port), 40); }).then(function (r) {
       S.busy[port] = "";
@@ -241,6 +256,15 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
     run: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'
   };
+  /* only the buttons that do something now: a port without a model asks for one, a port that is off has nothing to stop */
+  function actions(port, st, m, search, sm) {
+    var b = function (cls, attr, word, off) { return '<button type="button" class="pw-b' + cls + sm + '" ' + attr + '="' + port + '"' + (off ? " disabled" : "") + '>' + word + '</button>'; };
+    if (search) return b("", "data-pwload", "Settings");
+    if (!m) return b("", "data-pwload", "Choose model");
+    if (st.k === "busy") return b("", "data-pwstop", "Stop", !st.stop);
+    if (st.k === "up") return b("", "data-pwload", "Reload") + b("", "data-pwstop", "Stop");
+    return b(" pri", "data-pwload", st.why ? "Try again" : "Load", !!m.missing);
+  }
   function card(x) {
     var st = state(x.port), m = modelOf(x.port), v = presetOf(x.port), search = isSearch(x.port);
     var meta = [m ? qOf(m) : "", v ? presetShort(v) : "", m && upOf(x.port) ? speed(x.port) : ""].filter(Boolean);
@@ -249,8 +273,8 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
       + '<div class="pw-ch"><b class="pw-num">' + x.port + '</b><span class="pw-role">' + e(short(x)) + '</span><span class="pw-st"><i></i>' + word(x.port, st) + '</span></div>'
       + '<div class="pw-model">' + (search ? "Qwen3-Embedding · Core starts it with the search" : m ? e(m.name) : '<em>no model · Load picks one</em>') + '</div>'
       + (meta.length ? '<div class="pw-meta">' + meta.map(function (t) { return '<span>' + e(t) + '</span>'; }).join("") + '</div>' : '')
-      + '<div class="pw-cb"><button type="button" class="pw-b pri" data-pwload="' + x.port + '"' + (st.k === "busy" ? " disabled" : "") + '>' + (search ? "Settings" : upOf(x.port) ? "Reload" : "Load") + '</button>'
-      + (!search ? '<button type="button" class="pw-b" data-pwstop="' + x.port + '"' + (st.k === "busy" && !st.stop ? " disabled" : "") + '>Stop</button>' : '')
+      + (st.why ? '<div class="pw-why">' + e(st.why) + '</div>' : '')
+      + '<div class="pw-cb">' + actions(x.port, st, m, search, "") 
       + '<span class="pw-sp"></span><button type="button" class="pw-b ic" data-pwopen="' + x.port + '" aria-label="Open port ' + x.port + '">' + ICON.open + '<span>Open</span></button></div></div>';
   }
   function cards(o) {
@@ -265,8 +289,8 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
       + '<div class="pw-ch"><b class="pw-num">' + x.port + '</b><span class="pw-role">' + e(short(x)) + '</span></div>'
       + '<div class="pw-model">' + (search ? "Qwen3-Embedding" : m ? e(m.name) : '<em>no model</em>') + '</div>'
       + '<div class="pw-st"><i></i>' + (st.k === "busy" ? word(x.port, st) : e(st.t.replace(/ · pid \d+/, ""))) + (v && !search && st.k !== "busy" ? ' · ' + e(presetShort(v).replace(" build", "")) : '') + '</div>'
-      + '<div class="pw-cb"><button type="button" class="pw-b pri sm" data-pwload="' + x.port + '"' + (st.k === "busy" ? " disabled" : "") + '>' + (search ? "Settings" : upOf(x.port) ? "Reload" : "Load") + '</button>'
-      + (!search ? '<button type="button" class="pw-b sm" data-pwstop="' + x.port + '"' + (st.k === "busy" && !st.stop ? " disabled" : "") + '>Stop</button>' : '') + '</div></div>';
+      + (st.why ? '<div class="pw-why">' + e(st.why) + '</div>' : '')
+      + '<div class="pw-cb">' + actions(x.port, st, m, search, " sm") + '</div></div>';
   }
   /* The ports are read every few seconds while a window is open. What reads the same is left as it is: drawn again, its lights
      and its opening move start anew, and the owner sees the page blink (S26, 27 December). */
@@ -719,7 +743,7 @@ echo "DIMS $(echo "$R" | grep -o '"embedding":\[[^]]*\]' | head -n 1 | tr ',' '
   D.addEventListener("pointerup", endDrag, true); D.addEventListener("pointercancel", endDrag, true);
   W.addEventListener("resize", function () { S.wins.forEach(clampWin); redrawAll(true); });
 
-  W.MeridianPortWin = { say: say, refresh: refreshStatus, cards: cards, tile: tile, isSem: isSem, semRows: semRows, semPreset: semPreset, semCfg: semCfg, rerankScript: rerankScript, rerankVerdict: rerankVerdict, embedScript: embedScript, embedVerdict: embedVerdict, numButtons: numButtons, extraModels: extraModels, open: open, close: closeWin, load: load, stop: stop, modelOf: modelOf, state: state, seatOf: seatOf,
+  W.MeridianPortWin = { say: say, refresh: refreshStatus, cards: cards, tile: tile, isSem: isSem, semRows: semRows, semPreset: semPreset, semCfg: semCfg, rerankScript: rerankScript, rerankVerdict: rerankVerdict, embedScript: embedScript, embedVerdict: embedVerdict, numButtons: numButtons, extraModels: extraModels, open: open, close: closeWin, load: load, stop: stop, modelOf: modelOf, start: function (port) { var m = modelOf(port); return m ? extraStart(Number(port), m) : Promise.resolve({ ok: false, msg: "Port " + port + " has no model." }); }, state: state, seatOf: seatOf,
     polling: function () { return S.inflight; }, wins: function () { return S.wins.map(function (w) { return { port: w.port, page: w.page, min: w.min, x: w.x, y: w.y, w: w.w, h: w.h }; }); },
     shellScript: shellScript, pollScript: pollScript, take: take, askScript: askScript, propsScript: propsScript, logPath: logPath, newPort: newSheet };
 })(window);

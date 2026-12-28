@@ -31,7 +31,7 @@ function md(text) {
       const runnable = /^(termux|bash|sh|shell|zsh)$/i.test(lang);
       return '<div class="x-code"><div class="x-codeh"><span>' + esc(lang || "code") + '</span><span class="x-mini">' + (runnable ? '<button type="button" class="x-copy run" data-xrun="' + esc(code.trim()) + '">Run</button>' : '') + '<button type="button" class="x-copy" data-copy="' + esc(code) + '">Copy</button></span></div><pre>' + esc(code.replace(/\n$/, "")) + '</pre>' + (mmd && mmd.why ? '<p class="x-mmdwhy">Shown as text: ' + esc(mmd.why) + '</p>' : "") + '</div>';
     }
-    return esc(p).replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/^### (.*)$/gm, "<h4>$1</h4>").replace(/^## (.*)$/gm, "<h3>$1</h3>")
+    return esc(p).replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/^_([^\n]+)_$/gm, '<span class="x-note">$1</span>').replace(/(^|[\s(])\*([^*\s][^*\n]*?)\*(?=[\s).,;:!?]|$)/gm, "$1<i>$2</i>").replace(/^### (.*)$/gm, "<h4>$1</h4>").replace(/^## (.*)$/gm, "<h3>$1</h3>")
       .replace(/^[-*] (.*)$/gm, "<li>$1</li>").replace(/\n/g, "<br>");
   }).join("");
 }

@@ -97,7 +97,7 @@
 
     /* tab bar: a floating bar with the pages' travelling light; every tab sits centred inside it. The owner's scheme
        (N, 2026-12-13): rounded a little and raised (the theme's radius, 8 px by default), the current tab a dark ground
-       with a glowing line at its start, standing highest (front/theme meridian-nav.css has the same look outside this mode) */
+       standing highest (front/theme meridian-nav.css has the same look outside this mode) */
     Q + 'nav[aria-label="Main"]{box-sizing:border-box;background:var(--q-bar)!important;-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);border-radius:calc(var(--th-r,8px) + 4px)!important;padding:2px!important;gap:4px!important;align-items:stretch!important;isolation:isolate;box-shadow:0 18px 50px -14px var(--q-bar-sh),inset 0 1px 0 var(--q-shine)!important}',
     Q + 'nav[aria-label="Main"] button{box-sizing:border-box;flex:1 1 0;min-width:0;height:auto!important;min-height:0!important;margin:0!important;align-self:stretch;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid color-mix(in srgb,' + A + ' 24%,transparent)!important;background:transparent!important;border-radius:var(--th-r,8px)!important;color:var(--q-mut)!important;box-shadow:none!important;transition:color .25s,background .35s;position:relative}',
     '@media (max-width:719px) and (orientation:portrait){html.mfx-q:root body nav[aria-label="Main"]{gap:3px!important;padding:2px!important}html.mfx-q:root body nav[aria-label="Main"] button{font-size:10px!important;letter-spacing:-.01em;padding-left:0!important;padding-right:0!important;overflow:visible!important}}',
@@ -105,7 +105,6 @@
     LIGHT('nav[aria-label="Main"] button.on') + '{color:#141826!important}',
     Q + 'nav[aria-label="Main"] button.on svg{filter:drop-shadow(0 0 6px ' + A + ')}',
     Q + 'nav[aria-label="Main"] button::before{display:none!important}',
-    Q + 'nav[aria-label="Main"] button.on::before{display:block!important;content:"";position:absolute;left:0;top:0;width:3px;height:70%;border-radius:0 2px 2px 0;transform:none;background:' + A + ';box-shadow:0 0 10px ' + A + ',0 0 18px ' + A + '}',
 
     /* Meridian Glass: every window is the same glass over the living scene */
     all(GLASS.panel) + ',' + chat(GLASS.chat) + '{background:var(--g-fill)!important;-webkit-backdrop-filter:var(--g-blur)!important;backdrop-filter:var(--g-blur)!important;' +

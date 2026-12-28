@@ -4,7 +4,7 @@
 # The port's flags live only in ports/<port>/conf/engine.env. The repository and the commit are read from
 # Inventory.java (LLAMA_REPO, LLAMA_REF); they are not copied into this script.
 # Two ports with the same flags are the same package:
-#   meridian-engine-<gpu|cpu>-<first 12 chars of LLAMA_REF>-android-arm64.tar.gz
+#   meridian-engine-<gpu|cpu>-<first 12 chars of LLAMA_REF>-<first 6 of the patches' sha256>-android-arm64.tar.gz
 # The archive holds bin/llama-server (one file, everything of ours linked in), an empty lib/, LICENSE-llama.cpp and engine.json.
 # Nothing here is uploaded.
 set -eu
@@ -46,7 +46,7 @@ for c in "$TOOL/sysroot/usr/lib/aarch64-linux-android/$API/libvulkan.so" "$TOOL/
   [ -f "$c" ] && VULKAN=$c && break
 done
 NDK_REV=$(sed -n 's/^Pkg.Revision *= *//p' "$NDK/source.properties" 2>/dev/null | head -n 1 || true)
-SHORT=$(printf '%s' "$LLAMA_REF" | cut -c1-12)
+SHORT=$(printf '%s' "$LLAMA_REF" | cut -c1-12)-$(cat "$ROOT"/tools/build/engine/patches/*.patch | sha256sum | cut -c1-6)
 mkdir -p "$OUT"
 STAGE="$OUT/stage-$KIND"
 BUILD="$OUT/build-$KIND"
@@ -62,6 +62,12 @@ git -C "$SRC" fetch --depth 1 origin "$LLAMA_REF"
 git -C "$SRC" checkout --detach FETCH_HEAD
 HAVE=$(git -C "$SRC" rev-parse HEAD)
 [ "$HAVE" = "$LLAMA_REF" ] || { echo "FAILED llama.cpp is $HAVE, not $LLAMA_REF"; exit 1; }
+# ours on top of the pinned commit (patches/*.patch): the source is set back first, so a patch is never applied twice
+git -C "$SRC" reset -q --hard "$LLAMA_REF"
+for p in "$ROOT"/tools/build/engine/patches/*.patch; do
+  [ -f "$p" ] || continue
+  git -C "$SRC" apply "$p" || { echo "FAILED $(basename "$p") does not fit llama.cpp $LLAMA_REF"; exit 1; }
+done
 cp -f "$SRC/LICENSE" "$STAGE/LICENSE-llama.cpp"
 EXTRA=""
 # Android 15+ 16 KB pages: every .so and executable this script links (the OpenCL loader and llama-server)

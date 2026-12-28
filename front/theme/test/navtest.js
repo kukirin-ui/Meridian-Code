@@ -1,5 +1,5 @@
 /* N the family's one bottom menu (meridian-nav.css): every app loads it and draws its tabs with it, in the owner's look
-   (2026-12-13: rounded a little and raised, the current tab with a dark ground and a glowing line at its start), and the
+   (2026-12-13: rounded a little and raised, the current tab with a dark ground and its icon in the accent), and the
    living glow round the screen that Theme Studio's Glow picks. node tools/check/test_stations.js front/theme */
 "use strict";
 const fs = require("fs"), path = require("path");
@@ -11,7 +11,8 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
 const css = read("front/theme/web/meridian-nav.css");
 ok(/nav\.mf-nav button \{[^}]*border-radius: var\(--th-r, 8px\)/.test(css) && /body nav\.mf-nav button \{[^}]*border-radius: var\(--mf-r\)/.test(read("front/theme/web/meridian-frame.css")), "the tabs are rounded a little (the theme's radius, 8 px by default), never pills");
 ok(/nav\.mf-nav button\.on \{[^}]*rgba\(0, 0, 0, \.45\)/.test(css), "the current tab has a dark ground");
-ok(/nav\.mf-nav button\.on::before \{[^}]*width: 3px; height: 70%/.test(css), "the current tab has the glowing line at its start, 70 % tall");
+const every = css + read("front/theme/web/meridian-frame.css") + fs.readFileSync(path.join(__dirname, "..", "web", "mfx-design.js"), "utf8");
+ok(!/button\.on::(before|after)\s*\{[^}]*width: ?3px/.test(every) && !/\.mf-more button\.on::before/.test(every), "no line of its own on the current tab, in any app (the owner, 28 December)");
 ok(/min-height: 48px/.test(css), "every tab is at least 48 dp tall");
 ok(!/#[0-9a-f]{3,6}\b(?![^;]*var\()/i.test(css.replace(/var\([^;]*\)/g, "")), "colours only from the theme (a hex only as a fallback inside var())");
 const frame = read("front/theme/web/meridian-frame.css");
@@ -26,7 +27,7 @@ ok(["ml-run", "ml-lap", "ml-fade", "ml-rim"].every((n) => new RegExp("@keyframes
   ok(!/(\.mf-run|\.mf-chase::before) \{[^}]*pointer-events: none !important; opacity: 0 !important[^}]*animation: ml-/.test(frame) && !/opacity: 0 !important; animation: ml-/.test(frame), "no !important on the opacity of a framed window's lights: it beats the animation, and they stayed unseen");
   ok(/html:is\(\.mf-still, \[data-mglow="off"\]\)\[data-mframe\]/.test(frame) && /html\[data-mglow="off"\]:root #mau::after/.test(css), "Light off also ends the framed windows' lights and Aurora's"); }
 ok(/html:root:root:root \{ animation: none !important; \}/.test(css) && /body :is\(\.win, nav button, \.ico, \.meridian-pulse svg, \.bend, \.copyrule, \.ambient-scan, \.x-orb\),/.test(css) && /\.ambient-mist\)::after \{ animation: none !important; \}/.test(css), "the older lights are switched off in every app (window breathing, Gaming's pulse, Parallel's scan, NullCloud's mist)");
-ok(/html\[data-mglow="off"\]:root/.test(css) && /\.mf-still, \.u-still, \.u-nolights, \[data-motion="reduce"\]/.test(css), "off, and still with motion off");
+ok(/html\[data-mglow="off"\]:root/.test(css) && /\.mf-still, \.u-still, \.u-nolights, \[data-mlights="off"\]/.test(css), "off, and still when the owner switches Moving lights off");
 { const mfx = read("front/theme/web/mfx-design.js");
   ok(!/@keyframes/.test(mfx) && (mfx.match(/animation:ml-(run|rim) var\(--ml-p,6s\) linear infinite/g) || []).length === 2 && /html\.mfx-q\[data-mframe\]:root body \.win::after\{display:none!important\}/.test(mfx), "the design layer has no light of its own: its page rim and header line are the one light, and a framed window shows only the frame's"); }
 const th = read("front/theme/web/meridian-theme.js"), studio = read("front/core/web/core-theme-studio.js");

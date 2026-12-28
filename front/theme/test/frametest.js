@@ -61,7 +61,7 @@ theme.t = { name: "X", frame: "uefi" }; g.fire("meridian-theme");
 ok(g.html.getAttribute("data-mframe") === "hud" && g.win.children.filter((e) => has(e, "mf-chase")).length === 1, "and \"uefi\" puts it back, once");
 ok(!g.html.classList.contains("mf-still"), "the lights move by default");
 const still = page("parallel", { t: null }, "reduce");
-ok(still.html.classList.contains("mf-still"), "the app's motion setting at reduce stops the lights");
+ok(!still.html.classList.contains("mf-still"), "Motion Off stops tilt and moving grounds, not the one light: it is the same in every app");
 
 /* the theme keeps the frame choice; only known values */
 const a = K.app("chat");

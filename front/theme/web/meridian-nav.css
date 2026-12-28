@@ -1,6 +1,6 @@
 /* MERIDIAN_NAV  meridian-nav.css: the one bottom menu of all five apps (N), and the living glow round the screen. Markup:
      <nav class="mf-nav" aria-label="Main"><button type="button" data-view="home" aria-label="Home"><svg …/>Home</button> …</nav>
-   The owner's scheme (2026-12-13): rounded a little and raised; the current tab has a dark ground and a short glowing line at
+   The owner's scheme (2026-12-13): rounded a little and raised; the current tab has a dark ground and its icon in the accent, no line
    its start (top to about 70% of its height). A row of 4 to 5 tabs at the bottom, above Android's navigation bar; on a
    wide or sideways screen the row becomes a rail on the left. "More" (.mf-more) is a quick pick that opens above the row.
    Colours only from the theme (--mf-*, --th-*), with each app's own names (--accent, --header, --muted, --frame-c) first.
@@ -26,15 +26,11 @@ html:root nav.mf-nav button {
 html:root nav.mf-nav button svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 html:root nav.mf-nav button span, html:root nav.mf-nav button em { font-size: inherit; font-style: normal; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html:root nav.mf-nav button:focus-visible { outline: none; border-color: var(--fg, var(--mf-fg, #eef1f8)); }
-/* the current tab: a dark ground and the glowing line at its start */
+/* the current tab: a dark ground and its icon and name in the accent; no line of its own (the owner, 28 December: it shows well
+   enough without one) */
 html:root nav.mf-nav button.on {
   color: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff)));
   background: linear-gradient(var(--th-sunk, rgba(0, 0, 0, .45)), var(--th-sunk, rgba(0, 0, 0, .45))), var(--header, var(--mf-panel, var(--th-panel, #0e121c)));
-}
-html:root nav.mf-nav button.on::before {
-  content: ""; position: absolute; left: 0; top: 0; width: 3px; height: 70%; border-radius: 0 2px 2px 0; transform: none;
-  background: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff)));
-  box-shadow: 0 0 10px var(--accent, var(--mf-a, var(--th-accent, #4fd1ff)));
 }
 html:root body.ime nav.mf-nav, html:root body.kbopen nav.mf-nav { visibility: hidden; }
 
@@ -53,7 +49,6 @@ html:root .mf-more button {
 }
 html:root .mf-more button svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 html:root .mf-more button.on { color: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff))); background: var(--th-sunk, rgba(0, 0, 0, .35)); }
-html:root .mf-more button.on::before { content: ""; position: absolute; left: 0; top: 0; width: 3px; height: 70%; background: currentColor; box-shadow: 0 0 10px currentColor; }
 
 /* a wide or sideways screen: the row becomes a rail on the left. An app whose page has no room for a rail keeps the row:
    .mf-row (a fixed row, as in Chat) or .mf-flow (the row is part of the page's own column, as in Core). */
@@ -96,7 +91,7 @@ html:root { --ml-p: 6s; --mg-a: var(--th-accent, var(--mf-a, var(--x-a, var(--ac
 html:root body nav.mf-nav::before {
   content: ""; position: absolute; left: 0; width: 28%; top: -1px; height: 2px; pointer-events: none; z-index: 1; opacity: 0;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mg-a) 60%, #fff), transparent);
-  filter: drop-shadow(0 0 4px var(--mg-a)); animation: ml-run var(--ml-p) linear infinite; }
+  filter: drop-shadow(0 0 4px var(--mg-a)); animation: ml-run var(--ml-p) linear infinite !important; }
 
 /* no other moving light anywhere: the pages' own breathing lines, glowing tiles and tabs, the windows' breathing and sweep,
    Parallel's scan bar, NullCloud's mist (the selectors are raised above the pages' own "motion full" rules) */
@@ -107,13 +102,13 @@ html:root:root:root body :is(.rowline, .desktools, details.linkfold > summary, .
 html[data-family="parallel"]:root body .win::before { display: none !important; }
 
 /* off, and still */
-html[data-mglow="off"]:root body :is(nav.mf-nav, .u-box, .win > .mf-chase)::before, html[data-mglow="off"]:root body :is(.win, .wintop)::after, html[data-mglow="off"]:root body :is(.u-run, .mf-run, .mf-chase),
-html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body :is(nav.mf-nav, .u-box, .win > .mf-chase)::before, html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body :is(.win, .wintop)::after,
-html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body :is(.u-run, .mf-run, .mf-chase) { animation: none !important; opacity: 0 !important; }
+html[data-mglow="off"]:root body :is(nav.mf-nav, .u-box, :is(.win, .x-main) > .mf-chase)::before, html[data-mglow="off"]:root body :is(.win, .wintop)::after, html[data-mglow="off"]:root body :is(.u-run, .mf-run, .mf-chase),
+html:root:is(.mf-still, .u-still, .u-nolights, [data-mlights="off"]) body :is(nav.mf-nav, .u-box, :is(.win, .x-main) > .mf-chase)::before, html:root:is(.mf-still, .u-still, .u-nolights, [data-mlights="off"]) body :is(.win, .wintop)::after,
+html:root:is(.mf-still, .u-still, .u-nolights, [data-mlights="off"]) body :is(.u-run, .mf-run, .mf-chase) { animation: none !important; opacity: 0 !important; }
 html[data-mglow="off"]:root #mau::after, html[data-mglow="off"]:root body .mst-pill::before, html[data-mglow="off"]:root body .mst-pill::after,
-html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) #mau::after, html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body .mst-pill::before, html:root:is(.mf-still, .u-still, .u-nolights, [data-motion="reduce"]) body .mst-pill::after { animation: none !important; opacity: 0 !important; }
+html:root:is(.mf-still, .u-still, .u-nolights, [data-mlights="off"]) #mau::after, html:root:is(.mf-still, .u-still, .u-nolights, [data-mlights="off"]) body .mst-pill::before, html:root:is(.mf-still, .u-still, .u-nolights, [data-mlights="off"]) body .mst-pill::after { animation: none !important; opacity: 0 !important; }
 @media (prefers-reduced-motion: reduce) {
-  html:root:not([data-motion="full"]) body :is(nav.mf-nav, .u-box, .win > .mf-chase)::before, html:root:not([data-motion="full"]) body :is(.win, .wintop)::after, html:root:not([data-motion="full"]) body :is(.u-run, .mf-run, .mf-chase), html:root:not([data-motion="full"]) body .mst-pill::before, html:root:not([data-motion="full"]) body .mst-pill::after { animation: none !important; opacity: 0 !important; } }
+  html:root:not([data-motion="full"]) body :is(nav.mf-nav, .u-box, :is(.win, .x-main) > .mf-chase)::before, html:root:not([data-motion="full"]) body :is(.win, .wintop)::after, html:root:not([data-motion="full"]) body :is(.u-run, .mf-run, .mf-chase), html:root:not([data-motion="full"]) body .mst-pill::before, html:root:not([data-motion="full"]) body .mst-pill::after { animation: none !important; opacity: 0 !important; } }
 
 /* Tabs and steps inside a page: one style for every row of choices (.mf-tabs: a page's tabs, a "what to
    do" pick, chips) and one for every row of numbered stages (.mf-steps), in every app. They take the bottom menu's own
@@ -181,3 +176,14 @@ html:root .mf-steps > li.now > span:first-child { color: var(--accent, var(--mf-
 html:root .mf-steps > li.now > small { color: var(--fg, var(--mf-fg, #eef1f8)); }
 html:root .mf-steps > li.now.no::before { background: var(--pm-er, var(--er, #ff6b6b)); box-shadow: 0 0 10px var(--pm-er, var(--er, #ff6b6b)); }
 html:root .mf-steps > li.now.no > span:first-child { color: var(--pm-er, var(--er, #ff6b6b)); }
+
+/* ---------- the main button of a page, in all five apps (the owner, 28 December: the full light blue one "goes through my eyes")
+   A dark ground with a breath of the app's own colour, a thin edge and light words. Nothing shines. One rule, here only (#nothing is no element: it lends the rule the
+   weight of an id, so no app's own sheet has to be asked). */
+html:root:root:root:root:root body :is(#nothing, .tw-b.pri, .pw-b.pri, .btn:not(.ghost, .danger, .bad, .stop), button.primary, a.primary, .x-btn:not(.ghost), .x-send:not(.stop), .mshell-go, .ghgo),
+html:root:root:root:root:root .mgd .mgd-go, html:root:root:root:root:root #mau .mau-c button.go, html:root:root:root:root:root #mau .mau-go {
+  --mb: var(--u-a, var(--mfx-a, var(--accent, var(--mf-a, var(--th-accent, #4fd1ff)))));
+  background: color-mix(in srgb, var(--mb) 17%, var(--u-panel, var(--mf-panel, var(--th-panel, #10141f)))) !important;
+  color: var(--u-fg, var(--fg, var(--mf-fg, var(--th-text, #eef1f8)))) !important; text-shadow: none !important; font-weight: 600 !important;
+  border: 1px solid color-mix(in srgb, var(--mb) 46%, transparent) !important; box-shadow: none !important; }
+html:root:root:root:root:root body :is(#nothing, .x-send:not(.stop), .btn:not(.ghost), button.primary) svg, html:root:root:root:root:root #mau :is(.mau-go, .mau-c button.go) svg { color: inherit !important; stroke: currentColor; }

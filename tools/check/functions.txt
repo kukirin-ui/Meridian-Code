@@ -1549,7 +1549,9 @@ core-call elev.pairStart
 core-call elev.reconnect
 core-call elev.state
 core-call elev.usb
+core-call family.look
 core-call gov.state
+core-call health.evidence
 core-call health.leave
 core-call health.mode
 core-call health.repair
@@ -1558,13 +1560,18 @@ core-call knowledge.export
 core-call knowledge.learned
 core-call knowledge.pack
 core-call knowledge.state
+core-call kv.get
+core-call kv.put
 core-call learn.run
 core-call learn.state
 core-call mirror.index
 core-call mode.apply
+core-call mode.auto
 core-call mode.list
 core-call mode.restore
 core-call mode.state
+core-call model.start
+core-call model.stop
 core-call net.hard.disable
 core-call net.hard.enable
 core-call net.hard.state
@@ -1637,10 +1644,12 @@ page chat MeridianAdapters.slotOf
 page chat MeridianAurora._chips
 page chat MeridianAurora._tap
 page chat MeridianAurora._x
+page chat MeridianAurora.asked
 page chat MeridianAurora.check
 page chat MeridianAurora.close
 page chat MeridianAurora.enabled
 page chat MeridianAurora.facts
+page chat MeridianAurora.finding
 page chat MeridianAurora.hear
 page chat MeridianAurora.hers
 page chat MeridianAurora.hold
@@ -1684,6 +1693,7 @@ page chat MeridianBus.named
 page chat MeridianBus.organism
 page chat MeridianBus.ports
 page chat MeridianBus.publish
+page chat MeridianBus.reaching
 page chat MeridianBus.read
 page chat MeridianBus.record
 page chat MeridianBus.send
@@ -2121,6 +2131,7 @@ page chat MeridianPortWin.semCfg
 page chat MeridianPortWin.semPreset
 page chat MeridianPortWin.semRows
 page chat MeridianPortWin.shellScript
+page chat MeridianPortWin.start
 page chat MeridianPortWin.state
 page chat MeridianPortWin.stop
 page chat MeridianPortWin.take
@@ -2278,6 +2289,7 @@ page chat MeridianSteps.flowSpec
 page chat MeridianSteps.forget
 page chat MeridianSteps.html
 page chat MeridianSteps.isOpen
+page chat MeridianSteps.keepOn
 page chat MeridianSteps.listen
 page chat MeridianSteps.notice
 page chat MeridianSteps.open
@@ -2286,6 +2298,8 @@ page chat MeridianSteps.runs
 page chat MeridianSteps.stop
 page chat MeridianSteps.text
 page chat MeridianSteps.work
+page chat MeridianStopApps.held
+page chat MeridianStopApps.holders
 page chat MeridianStopApps.move
 page chat MeridianStopApps.op
 page chat MeridianStopApps.run
@@ -2409,6 +2423,7 @@ page core CoreClaude.word
 page core CoreFold.click
 page core CoreFold.row
 page core CoreHealth.page
+page core CoreHealth.record
 page core CoreHealth.sort
 page core CoreModels.acts
 page core CoreModels.click
@@ -2426,10 +2441,12 @@ page core CoreThemeStudio.render
 page core MeridianAurora._chips
 page core MeridianAurora._tap
 page core MeridianAurora._x
+page core MeridianAurora.asked
 page core MeridianAurora.check
 page core MeridianAurora.close
 page core MeridianAurora.enabled
 page core MeridianAurora.facts
+page core MeridianAurora.finding
 page core MeridianAurora.hear
 page core MeridianAurora.hers
 page core MeridianAurora.hold
@@ -2455,6 +2472,7 @@ page core MeridianBus.named
 page core MeridianBus.organism
 page core MeridianBus.ports
 page core MeridianBus.publish
+page core MeridianBus.reaching
 page core MeridianBus.read
 page core MeridianBus.record
 page core MeridianBus.send
@@ -2701,6 +2719,7 @@ page core MeridianSteps.flowSpec
 page core MeridianSteps.forget
 page core MeridianSteps.html
 page core MeridianSteps.isOpen
+page core MeridianSteps.keepOn
 page core MeridianSteps.listen
 page core MeridianSteps.notice
 page core MeridianSteps.open
@@ -2798,10 +2817,12 @@ page core MfxSound.tick
 page gaming MeridianAurora._chips
 page gaming MeridianAurora._tap
 page gaming MeridianAurora._x
+page gaming MeridianAurora.asked
 page gaming MeridianAurora.check
 page gaming MeridianAurora.close
 page gaming MeridianAurora.enabled
 page gaming MeridianAurora.facts
+page gaming MeridianAurora.finding
 page gaming MeridianAurora.hear
 page gaming MeridianAurora.hers
 page gaming MeridianAurora.hold
@@ -2827,6 +2848,7 @@ page gaming MeridianBus.named
 page gaming MeridianBus.organism
 page gaming MeridianBus.ports
 page gaming MeridianBus.publish
+page gaming MeridianBus.reaching
 page gaming MeridianBus.read
 page gaming MeridianBus.record
 page gaming MeridianBus.send
@@ -3139,6 +3161,7 @@ page gaming MeridianSteps.flowSpec
 page gaming MeridianSteps.forget
 page gaming MeridianSteps.html
 page gaming MeridianSteps.isOpen
+page gaming MeridianSteps.keepOn
 page gaming MeridianSteps.listen
 page gaming MeridianSteps.notice
 page gaming MeridianSteps.open
@@ -3147,6 +3170,8 @@ page gaming MeridianSteps.runs
 page gaming MeridianSteps.stop
 page gaming MeridianSteps.text
 page gaming MeridianSteps.work
+page gaming MeridianStopApps.held
+page gaming MeridianStopApps.holders
 page gaming MeridianStopApps.move
 page gaming MeridianStopApps.op
 page gaming MeridianStopApps.run
@@ -3251,10 +3276,12 @@ page nullcloud MeridianAdapters.slotOf
 page nullcloud MeridianAurora._chips
 page nullcloud MeridianAurora._tap
 page nullcloud MeridianAurora._x
+page nullcloud MeridianAurora.asked
 page nullcloud MeridianAurora.check
 page nullcloud MeridianAurora.close
 page nullcloud MeridianAurora.enabled
 page nullcloud MeridianAurora.facts
+page nullcloud MeridianAurora.finding
 page nullcloud MeridianAurora.hear
 page nullcloud MeridianAurora.hers
 page nullcloud MeridianAurora.hold
@@ -3280,6 +3307,7 @@ page nullcloud MeridianBus.named
 page nullcloud MeridianBus.organism
 page nullcloud MeridianBus.ports
 page nullcloud MeridianBus.publish
+page nullcloud MeridianBus.reaching
 page nullcloud MeridianBus.read
 page nullcloud MeridianBus.record
 page nullcloud MeridianBus.send
@@ -3709,6 +3737,7 @@ page nullcloud MeridianSteps.flowSpec
 page nullcloud MeridianSteps.forget
 page nullcloud MeridianSteps.html
 page nullcloud MeridianSteps.isOpen
+page nullcloud MeridianSteps.keepOn
 page nullcloud MeridianSteps.listen
 page nullcloud MeridianSteps.notice
 page nullcloud MeridianSteps.open
@@ -3868,10 +3897,12 @@ page parallel MeridianAndroidMap.layers
 page parallel MeridianAurora._chips
 page parallel MeridianAurora._tap
 page parallel MeridianAurora._x
+page parallel MeridianAurora.asked
 page parallel MeridianAurora.check
 page parallel MeridianAurora.close
 page parallel MeridianAurora.enabled
 page parallel MeridianAurora.facts
+page parallel MeridianAurora.finding
 page parallel MeridianAurora.hear
 page parallel MeridianAurora.hers
 page parallel MeridianAurora.hold
@@ -3917,6 +3948,7 @@ page parallel MeridianBus.named
 page parallel MeridianBus.organism
 page parallel MeridianBus.ports
 page parallel MeridianBus.publish
+page parallel MeridianBus.reaching
 page parallel MeridianBus.read
 page parallel MeridianBus.record
 page parallel MeridianBus.send
@@ -4694,6 +4726,7 @@ page parallel MeridianSteps.flowSpec
 page parallel MeridianSteps.forget
 page parallel MeridianSteps.html
 page parallel MeridianSteps.isOpen
+page parallel MeridianSteps.keepOn
 page parallel MeridianSteps.listen
 page parallel MeridianSteps.notice
 page parallel MeridianSteps.open
@@ -4702,6 +4735,8 @@ page parallel MeridianSteps.runs
 page parallel MeridianSteps.stop
 page parallel MeridianSteps.text
 page parallel MeridianSteps.work
+page parallel MeridianStopApps.held
+page parallel MeridianStopApps.holders
 page parallel MeridianStopApps.move
 page parallel MeridianStopApps.op
 page parallel MeridianStopApps.run

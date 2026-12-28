@@ -13,6 +13,18 @@ require(path.join(__dirname, "..", "..", "..", "kernel", "page", "web", "meridia
 globalThis.MeridianPage.provide("app.toast", () => (m) => toasts.push(m));
 require(path.join(__dirname, "..", "web", "meridian-steps.js"));
 const S = globalThis.MeridianSteps;
+/* S26, 28 December: the Coder, the Fixer and Media stood still about ten seconds after the app was left: only the Auto feed kept
+   the app awake */
+const lease = []; let beat = null, stoppedBeat = 0; globalThis.MeridianWork = { lease: (on, why) => lease.push([on, why]) };
+const clock0 = globalThis.MeridianClock; globalThis.MeridianClock = { every: (s, f, o) => { if (o && o.name === "steps.lease") { ok(s === 60 && o.hidden === true, "renewed every minute, also while the app is hidden", [s, o]); beat = f; } return { stop() { if (o && o.name === "steps.lease") stoppedBeat++; } }; } };
+{
+  const c = S.begin("Coder", "a word counter"), m = S.begin("Media", "a poster");
+  ok(lease.length === 1 && lease[0][0] === true && lease[0][1] === "Coder: a word counter" || /^(Coder|Media): /.test(lease[0][1]) && lease.length === 1, "work begins: Core keeps the app awake and says for what", lease);
+  c.end(true, "done"); ok(lease.length === 1, "one of two ends: it stays awake", lease);
+  globalThis.MeridianBus = { reaching: () => 1 }; m.end(true, "done"); ok(lease.length === 1 && stoppedBeat === 1, "while another app waits for this one the lease is left alone", lease);
+  globalThis.MeridianBus = null; const n1 = S.begin("Fixer", "exit 1"); n1.end(true, "done"); ok(lease.length === 3 && lease[2][0] === false, "the last one ends: let go", lease);
+}
+globalThis.MeridianClock = clock0; delete globalThis.MeridianWork; asked.length = 0; toasts.length = 0; delete store["meridian.steps.asked"];
 let stopped = 0;
 const r = S.begin("Coder", "add a --json option");
 ok(asked.length === 1 && /So you can follow long work after you leave the app, Meridian asks to show notifications\./.test(toasts.join()), "the first run asks once, after one sentence why", toasts);

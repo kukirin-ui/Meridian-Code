@@ -227,6 +227,7 @@ public final class CoreApp extends Application {
         });
         /* what must always run is brought back when it dies (care/supervisor, OTP rules) */
         com.meridian.core.supervisor.CoreSupervisor.start(app);
+        step("OnlyMeridian", () -> OnlyMeridian.start(app));   /* while Meridian is used, only Meridian and the basics run */
         /* every change on the Board is a line in the Journal: what it was, what it is, in which build */
         com.meridian.core.pulse.CoreBoard.onChanges((c, changes) -> {
             for (meridian.checks.pulse.Board.Change x : changes)

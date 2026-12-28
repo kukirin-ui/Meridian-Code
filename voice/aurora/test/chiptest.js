@@ -1,6 +1,6 @@
 /* Aurora's chips, seen (steps 3 and 4), in Parallel's real page through her test hook (_chips, _tap):
    the verb chips under her greeting however she was opened, a verb chip then a text going where the chip says, and the
-   "That was for…" chip: once under her answer when the door kept a request for Chat by a guess, never after a rule
+   "Give it to another part…" chip: once under her answer when the door kept a request for Chat by a guess, never after a rule
    (small talk), listing the engines without Chat, and a pick learned and sent.   node voice/aurora/test/chiptest.js */
 "use strict";
 const K = require("../../../tools/check/testkit.js");
@@ -42,25 +42,25 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   a.run("MeridianAurora._tap('Send it')");
   ok(J("__door.went").some((w) => w[0] === "media" && w[1] === "a lighthouse in a storm"), "a verb chip then a text goes where the chip says (Draw: Media)", J("__door.went"));
 
-  /* step 4: "That was for…" under her answer when the door kept it for Chat by a guess */
+  /* step 4: "Give it to another part…" under her answer when the door kept it for Chat by a guess */
   a.run("__door.next = { route: 'chat', by: 'embed', score: 0.41, margin: 0.01 }");
   a.run("MeridianAurora.hear('my garden looks strange this week', true)");
   await wait(60);
   c = J("MeridianAurora._chips()");
-  ok(c.filter((x) => x === "That was for…").length === 1, "kept for Chat by a guess: the chip is under her answer, once", c);
+  ok(c.filter((x) => x === "Give it to another part…").length === 1, "kept for Chat by a guess: the chip is under her answer, once", c);
   /* only on that answer: the next thing she says has none */
   a.run("MeridianAurora.say('Anything else?', [])");
-  ok(J("MeridianAurora._chips()").indexOf("That was for…") < 0, "and nowhere later");
+  ok(J("MeridianAurora._chips()").indexOf("Give it to another part…") < 0, "and nowhere later");
   /* by a rule (small talk): no chip */
   a.run("__door.next = { route: 'chat', by: 'rule', why: 'small talk' }");
   a.run("MeridianAurora.hear('my cat says hello to you', true)");
   await wait(60);
-  ok(J("MeridianAurora._chips()").indexOf("That was for…") < 0, "kept for Chat by a rule: no chip", J("MeridianAurora._chips()"));
+  ok(J("MeridianAurora._chips()").indexOf("Give it to another part…") < 0, "kept for Chat by a rule: no chip", J("MeridianAurora._chips()"));
   /* tapping it: the engines without Chat; a pick is learned and sent */
   a.run("__door.next = { route: 'chat', by: 'words', why: 'a guess' }");
   a.run("MeridianAurora.hear('one page site for a pizza place', true)");
   await wait(60);
-  ok(J("MeridianAurora._tap('That was for…')"), "the chip is tapped");
+  ok(J("MeridianAurora._tap('Give it to another part…')"), "the chip is tapped");
   c = J("MeridianAurora._chips()");
   const names = J("Object.keys(MeridianDoor.ROUTES).filter(function (k) { return k !== 'chat'; }).map(function (k) { return MeridianDoor.ROUTES[k].name; })");
   ok(c.length === names.length && names.every((n) => c.indexOf(n) >= 0) && c.indexOf(J("MeridianDoor.ROUTES.chat.name")) < 0, "it lists every engine but Chat", c);

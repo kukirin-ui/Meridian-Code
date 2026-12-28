@@ -107,6 +107,11 @@ public final class Residency {
      */
     public String wakeScript(int port, String engineJson, Fit.Result fit, boolean fresh) { return wakeScript(port, engineJson, fit, fresh, java.util.Set.of()); }
 
+    /** A model whose file stays mapped (a MoE's experts) starts in little memory, but every page that finds no room is read from
+     *  the storage again: 0.2 tokens a second beside another model, 9.6 alone (S26). So the others make room for most of the
+     *  file too, not only for the need. 0: the need is all there is. */
+    static long room(Fit.Result f) { return f.weightsMapped > 2e9 ? f.needMb + Math.round(0.6 * f.weightsMapped / 1048576) : 0; }
+
     /** every declared server's port */
     public java.util.List<Integer> ports() { java.util.List<Integer> out = new java.util.ArrayList<>(); for (Table.Server s : table.servers) out.add(s.port); return out; }
 
@@ -134,13 +139,13 @@ public final class Residency {
             + "[ -f \"$HOME/.meridian/fit.off\" ] && { echo FITOFF; sh \"$E/start-port/script/start.sh\" \"$P\"; exit 0; }\n";
         if (fit == null || fit.needMb < 0) return head + "echo \"UNKNOWN " + (fit == null ? "NO_FIT_ASKED" : fit.reason) + "\"\n";
         return head
-            + "NEED=" + fit.needMb + "; MARGIN=" + fit.marginMb + "; CAP=" + fit.capMb + "; TIGHT=" + (fit.allowTight ? 1 : 0) + "\n"
-            + "free_mb() { awk '/^MemAvailable:/ {print int($2 / 1024)}' \"$MI\"; }\n"
+            + "NEED=" + fit.needMb + "; MARGIN=" + fit.marginMb + "; CAP=" + fit.capMb + "; TIGHT=" + (fit.allowTight ? 1 : 0) + "; ROOM=" + room(fit) + "\n"
+            + "free_mb() { awk '/^MemAvailable:/ {a = 1} /^(MemAvailable|GpuFreePagePool|GPUReclaim):/ {s += $2} END {if (a) print int(s / 1024)}' \"$MI\"; }\n"   // with what the graphics driver keeps ready (FREE in Fit.java)
             + "FREE=$(free_mb); D=$(sh \"$E/fit/script/decide.sh\" \"$NEED\" \"$MARGIN\" \"$CAP\" \"${FREE:--1}\")\n"
             + (fresh ? "[ \"$D\" = FIT ] || case \"$(sh \"$E/stop-port/script/stop.sh\" " + port + ")\" in STOPPED*) sleep 2; FREE=$(free_mb); D=$(sh \"$E/fit/script/decide.sh\" \"$NEED\" \"$MARGIN\" \"$CAP\" \"${FREE:--1}\");; esac\n" : "")
             /* one at a time, each through its own stop (engine/stop-port waits until the server is gone), and only until it fits */
             + "for P2 in " + (stop.length() > 0 ? stop : "none") + "; do\n"
-            + "  case \"$P2 $D\" in none*|*\" FIT\") break;; esac\n"
+            + "  [ \"$P2\" = none ] && break; [ \"$D\" = FIT ] && [ \"$FREE\" -ge \"$ROOM\" ] && break\n"
             + "  S=$(sh \"$E/stop-port/script/stop.sh\" \"$P2\" 2>/dev/null | tail -n 1)\n"
             + "  case \"$S\" in STOPPED*) echo \"$S\"; sleep 2; FREE=$(free_mb); D=$(sh \"$E/fit/script/decide.sh\" \"$NEED\" \"$MARGIN\" \"$CAP\" \"${FREE:--1}\");; esac\n"
             + "done\n"

@@ -20,6 +20,7 @@
   "start-port",
   "stop-port",
   "front/chat-kit",
+  "front/workspace-selector",
   "kernel/model-tools",
   "kernel/page",
   "kernel/text",

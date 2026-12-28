@@ -19,9 +19,9 @@
     return true;
   }
   function still() {
-    var m = R.getAttribute("data-motion");
+    var m = R.getAttribute("data-motion");   /* "full": moves although Android asks for less motion */
     var sys = false; try { sys = !!(W.matchMedia && W.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { }
-    return m === "reduce" || m === "off" || (m === "system" && sys) || sys;
+    return R.getAttribute("data-mlights") === "off" || sys && m !== "full";
   }
   function el(tag, cls, text) { var e = D.createElement(tag); e.className = cls; if (text) e.textContent = text; e.setAttribute("aria-hidden", "true"); return e; }
   function dress() {
@@ -32,6 +32,8 @@
       var top = w.querySelector(":scope > .wintop");
       if (top && !top.querySelector(".mf-tag")) top.appendChild(el("span", "mf-tag", tag));
     });
+    /* Chat's page has no .win: its main part is the window, and gets the same light round its edge */
+    var m = D.querySelector("#main.x-main"); if (m && !m.querySelector(":scope > .mf-chase")) m.appendChild(el("div", "mf-chase"));
     var h = D.querySelector("body > header, #app > header.x-top");
     if (h && !h.querySelector(":scope > .mf-run")) { if (W.getComputedStyle && W.getComputedStyle(h).position === "static") h.style.position = "relative"; h.appendChild(el("i", "mf-run")); }
   }
@@ -70,7 +72,7 @@
     if (W.addEventListener) W.addEventListener("resize", soon);
     try { if (D.fonts && D.fonts.ready) D.fonts.ready.then(function () { Array.prototype.forEach.call(D.querySelectorAll("nav.mf-nav,.wintop > b"), function (e) { e.mfFit = ""; }); soon(); }); } catch (e) { }
     try { if (W.MutationObserver && D.body) new W.MutationObserver(soon).observe(D.body, { childList: true, subtree: true }); } catch (e) { }
-    try { if (W.MutationObserver) new W.MutationObserver(function () { if (R.classList) R.classList.toggle("mf-still", still()); }).observe(R, { attributes: true, attributeFilter: ["data-motion"] }); } catch (e) { }
+    try { if (W.MutationObserver) new W.MutationObserver(function () { if (R.classList) R.classList.toggle("mf-still", still()); }).observe(R, { attributes: true, attributeFilter: ["data-motion", "data-mlights"] }); } catch (e) { }
   }
   if (W.addEventListener) W.addEventListener("meridian-theme", refresh);
   /* I7 the app's own mark in its header, the one place for all apps: its icon, img/apps/<app>.webp (the family's icons

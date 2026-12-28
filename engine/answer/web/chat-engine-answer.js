@@ -332,6 +332,14 @@ async function line2Up(l2, status) {
   const rs = await roleStart("helper");
   return { ok: !!(rs && rs.ok) && pipeState().up.helper === l2.id, msg: String((rs && rs.msg) || "") };
 }
+/* the picked port's own server: the helper's and the judge's ports are seats, every other port starts through its window */
+async function ownUp(own) {
+  const W = MeridianPage.need("chat.portwin"), on = function () { return own.role ? pipeState().up[own.role] === own.m.id : ((X.portUp || {})[own.port] === own.m.id); };
+  if (on()) return { ok: true };
+  saying("Starting " + own.m.name + " on " + own.port + "…", own.m.name);
+  const r = own.role ? await roleStart(own.role) : W && W.start ? await W.start(own.port) : { ok: false, msg: "Port " + own.port + " cannot be started from here." };
+  return { ok: !!(r && r.ok) && on(), msg: String((r && r.msg) || "").split("\n")[0] };
+}
 /* How hard a message is, 1 (talk) to 4 (hard thinking), and how each model did on this phone's judged messages like it. Core works it
    out before any model is asked (Rust, native/learning difficulty: 26 of 30 new questions right, the expression before it 19). A
    model that had to give way on two or more such messages, and more often than not, is not asked again for this one. */
@@ -346,9 +354,22 @@ MeridianEngines.answer("models", "ready", async function (i, ctx) {
   if (i.look) return { verdict: now ? "ready" : "none", slot: slot, model: now ? facts(now, "same model", 0) : null };
   const w = i.keep ? { need: 2, why: [], weak: [] } : await weigh(i, text, ctx);
   let p = i.keep && now ? { m: now, why: "same model", need: 0 } : meshRoute(w.need, [], w.weak);
+  /* the port the owner picked in the corner answers, whatever the router thinks; when it cannot start, that is said and no
+     other model takes its place */
+  const own = i.keep || typeof askPort !== "function" ? null : askPort();
+  if (own && own.role !== "fixer") {
+    const up = await ownUp(own);
+    if (up.ok) return { verdict: "ready", slot: slot, model: Object.assign(facts(own.m, "your choice · " + own.port, w.need), { line: 2, port: own.port, own: true, line1: "", canStep: false }), used: [own.m.name] };
+    return userStop ? { verdict: "none", slot: slot, model: null } : { verdict: "failed", slot: slot, model: facts(own.m, "your choice · " + own.port, w.need), why: up.msg || "It did not start.", failed: [] };
+  }
+  if (own) p = { m: own.m, why: "your choice", need: w.need };
   if (!p) return { verdict: "none", slot: slot, model: null };
+  /* the model that runs already answers instead of a second one being loaded beside it (two of them do not fit into a phone) */
+  const run2 = own || i.keep || i.images || X.mesh.loaded === p.m.id || w.need > 3 ? null : roleModel("helper");
+  if (run2 && pipeState().up.helper === run2.id && !w.weak.includes(run2.name))
+    return { verdict: "ready", slot: slot, model: Object.assign(facts(run2, "already running", w.need), { line: 2, port: ROLES.helper.port, line1: "" }), used: [run2.name] };
   /* a hard message goes to the bigger of the two lines, an easy one to the smaller (line2For) */
-  const l2 = i.keep ? null : i.images ? null : line2For(p, w.need, !!i.files, w.weak);
+  const l2 = i.keep || own ? null : i.images ? null : line2For(p, w.need, !!i.files, w.weak);
   if (l2) {
     const up = await line2Up(l2, "Starting line 2 (" + l2.name + ") for this harder question…"), need = w.need;
     if (up.ok) return { verdict: "ready", slot: slot, model: Object.assign(facts(l2, "line 2 · " + (paramsOf(l2) > paramsOf(p.m) ? (jobName(need) || "harder").toLowerCase() : "quick"), need), { line: 2, line1: p.m.id }), used: [l2.name] };
@@ -363,11 +384,12 @@ MeridianEngines.answer("models", "ready", async function (i, ctx) {
     const lr = await meshLoad(p.m);
     if (lr.ok || userStop) break;
     tried.push(p.m.id); if (!lr.missing) failed.push(p.m.name);
+    if (own) return { verdict: "failed", slot: slot, model: facts(p.m, p.why, p.need), why: String(lr.msg || "It did not start."), failed: [] };
     const up = lr.missing || lr.nofit ? null : meshNext(p.m, tried), lower = lr.missing || up ? null : meshSmaller(p.m, tried), alt = lr.missing ? meshRoute(w.need, tried, w.weak) : up || lower ? { m: up || lower, why: p.why, need: p.need } : null;
     if (!alt) return { verdict: "failed", slot: slot, model: facts(p.m, p.why, p.need), why: String(lr.msg || "It did not start."), failed: failed.filter(function (x) { return x !== p.m.name; }) };
     p = alt;
   }
-  return { verdict: "ready", slot: slot, model: facts(p.m, p.why, p.need), failed: failed, used: [p.m.name] };
+  return { verdict: "ready", slot: slot, model: own ? Object.assign(facts(p.m, p.why, p.need), { own: true, canStep: false }) : facts(p.m, p.why, p.need), failed: failed, used: [p.m.name] };
 });
 
 /* ---------- models.better ----------
@@ -388,7 +410,8 @@ async function afterError(M, m, er) {
   if (UNREACHED_RX.test(er) && !M.again) {
     watchSay(m.name + " stopped answering (Android may have closed it); starting it again", "warn");
     let lr;
-    if (M.line === 2) { pipeState().up.helper = ""; lr = await line2Up(m, "Starting " + m.name + "…"); } else { saying("Starting " + m.name + "…", m.name); lr = await meshLoad(m); }
+    if (M.own && M.line === 2) { const o = askPorts().find(function (x) { return x.port === M.port; }); if (o && o.role) pipeState().up[o.role] = ""; else if (X.portUp) delete X.portUp[M.port]; lr = o && o.m ? await ownUp(o) : { ok: false, msg: "Port " + M.port + " has no model now." }; }
+    else if (M.line === 2) { pipeState().up.helper = ""; lr = await line2Up(m, "Starting " + m.name + "…"); } else { saying("Starting " + m.name + "…", m.name); lr = await meshLoad(m); }
     return lr.ok ? same({ again: true }) : failed(String(lr.msg || "It did not start again."));
   }
   if (M.tries >= LAST_RETRY) return failed(m.name + " could not answer: " + errShort(er) + ".");
@@ -401,7 +424,7 @@ async function afterError(M, m, er) {
     saveX();
   }
   const have = cx && cx.nctx ? cx.nctx : meshTuneFor(m).ctx;
-  if (X.mesh.lock === m.id) {   /* the owner chose this model: no other one takes over, but its context may grow once */
+  if (X.mesh.lock === m.id || M.own) {   /* the owner chose this model: no other one takes over, but its context may grow once */
     const cap = Math.min(131072, (m.meta && m.meta.trainCtx) || 32768), want = cx ? Math.ceil(Math.min(cap, Math.max(have * 2, (cx.prompt || 0) * 1.5)) / 1024) * 1024 : 0;
     if (cx && !M.grown && want > have) {
       m.tune = Object.assign({}, m.tune || {}, { ctx: want }); saveX();
@@ -421,7 +444,7 @@ async function afterAnswer(M, m, reply, question) {
   const enough = function (note) { return { verdict: "enough", model: M, note: note || "" }; };
   /* the one judge of every app (engine.judge, native/learning answer): it says only that this is no answer, never that one is right */
   const j = engineAsk("engine.judge", { question: question || "", reply: noRules(reply), need: M.need || 0 });
-  if (j ? !j.weak : noRules(reply)) return enough();
+  if (M.own || (j ? !j.weak : noRules(reply))) return enough();   /* the owner picked who answers: nobody else takes over */
   const none = j ? j.why : "gave no answer";
   /* the small line 2 took an easy message and was not sure: line 1 answers, it is loaded already */
   const l1 = M.line === 2 ? modelBy(M.line1) : null;
@@ -462,7 +485,7 @@ MeridianEngines.answer("models", "answer", async function (i, ctx) {
     if (fu && typeof fu.content === "string") fu.content = sys + "\n\n" + fu.content;
     else if (fu && Array.isArray(fu.content) && fu.content[0] && fu.content[0].type === "text") fu.content[0].text = sys + "\n\n" + fu.content[0].text;
   }
-  const base = line === 2 ? "http://127.0.0.1:" + ROLES.helper.port + "/v1" : String(i.base || "http://127.0.0.1:" + MAIN_PORT + "/v1");
+  const base = line === 2 ? "http://127.0.0.1:" + (M.port || ROLES.helper.port) + "/v1" : String(i.base || "http://127.0.0.1:" + MAIN_PORT + "/v1");
   if (!(window.MeridianWork && window.MeridianData && MeridianWork.available() === "1")) return { verdict: "not-here", messages: messages, base: base };
   if (ctx.signal) ctx.signal.addEventListener("abort", function () { Object.keys(coreWaits).forEach(coreCancel); });
   const req = { baseUrl: base, model: i.name || "local", messages: messages, noBackup: i.noBackup === true, line: line, chat: i.chat, route: i.route, slot: i.slot, signal: ctx.signal }, who = { name: i.name || (lm && lm.name) || "Local model" };

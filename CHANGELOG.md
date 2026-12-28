@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.5 (2026-12-28)
+
+- **Models wake in seconds.** Your phone keeps what its graphics chip prepared, instead of preparing it again at every start: on a Galaxy S26 the small model answers after 0.8 seconds instead of 4 to 8, and Qwen 4B with its 14 adapters after 7 instead of 11.
+- **Work goes on when you leave.** The Coder, the Fixer and Media keep working while you write a message in another app, and Workstation mode keeps the phone clear for Meridian as long as you use it.
+- **Health shows what happened.** Every item has Investigate, with the real record to read and copy, and Ask Aurora, who opens with it. She remembers your last questions and knows your name in all five apps, which now share one look and one light.
+
 ## 4.2.4 (2026-12-27)
 
 - **Search by meaning works again, and at once.** Setup ends now on every phone, and the vectors of Meridian's cards come with Core: no hour of heat to make them.

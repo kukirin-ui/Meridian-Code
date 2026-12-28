@@ -29,8 +29,4 @@ public final class FamilyPrefsRulesTest {
         assertEquals("", FamilyPrefsRules.pick(null, Arrays.<Object[]>asList(new Object[][] { null })));
     }
 
-    @Test public void anUnchangedWriteIsNotMade() {
-        assertTrue(FamilyPrefsRules.same(FamilyPrefsRules.filter("{\"haptics\":true,\"lang\":\"hr\"}"), FamilyPrefsRules.filter("{\"lang\":\"hr\",\"haptics\":true}")));
-        assertFalse(FamilyPrefsRules.same(FamilyPrefsRules.filter("{\"haptics\":true}"), FamilyPrefsRules.filter("{\"haptics\":false}")));
-    }
 }

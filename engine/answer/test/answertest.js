@@ -39,6 +39,18 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
   fresh("X.mesh.models.forEach(function (m) { delete m.bytes; });");
   fresh(); r = await ask("ready", { look: true }); ok(r.output.model.name === "Small" && !J("WEIGHED").length, "look only says what is loaded", r);
 
+  /* S26, 28 December: 8081 stood in the corner and ran, yet 8080's 15B model was loaded beside it and answered */
+  const seats = "pipeState().fixer = 'b'; pipeState().helper = 'm'; X.mesh.lock = 'b'; X.mesh.loaded = ''; var ROLED = []; roleStart = function (r) { ROLED.push(r); if (BAD.role) return Promise.resolve(BAD.role); pipeState().up[r] = pipeState()[r]; return Promise.resolve({ ok: true }); }; pipeState().up.helper = '';";
+  fresh(seats + "X.workPort = ROLES.helper.port;"); r = await ask("ready", { text: "why is the sky blue?" });
+  ok(r.verdict === "ready" && r.output.model.name === "Middle" && r.output.model.port === a.run("ROLES.helper.port") && !J("LOADS").length && J("ROLED").join() === "helper", "the picked port's model answers, it is started if it has to be, and nothing else is", [r, J("LOADS")]);
+  const own = r.output.model; r = await ask("better", { model: own, reply: "I do not know.", question: "why?" }); ok(r.verdict === "enough" && !J("LOADS").length, "and no other model takes over from the one that was picked", r);
+  fresh(seats + "X.workPort = ROLES.helper.port; BAD.role = { ok: false, msg: 'Middle needs 5.4 GB and 3.9 GB is free.' };"); r = await ask("ready", { text: "why?" });
+  ok(r.verdict === "failed" && /5\.4 GB/.test(r.output.why) && !J("LOADS").length, "it does not start: that is said, no other model is loaded instead", r);
+  fresh(seats + "X.workPort = MAIN_PORT; pipeState().up.helper = 'm';"); r = await ask("ready", { text: "why?" }); ok(r.output.model.name === "Big" && J("LOADS").join() === "b", "the main port picked: its model", r);
+  fresh(seats + "X.workPort = 0; pipeState().up.helper = 'm';"); r = await ask("ready", { text: "why is the sky blue?" });
+  ok(r.output.model.name === "Middle" && r.output.model.why === "already running" && !J("LOADS").length, "nothing picked: the model that runs answers, no second one is loaded beside it", r);
+  fresh("X.workPort = 0; pipeState().fixer = pipeState().helper = ''; pipeState().up.helper = '';");
+
   fresh(); const M = (await ask("ready", { text: "what is a kernel module?" })).output.model;
   r = await ask("better", { model: M, reply: "A kernel module is a piece of code that is loaded into the kernel.", question: "what is a kernel module?" });
   ok(r.verdict === "enough" && !J("LOADS").length && !J("KEPT").length, "a good answer stays", r);

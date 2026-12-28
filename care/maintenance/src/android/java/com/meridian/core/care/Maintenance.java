@@ -252,6 +252,28 @@ public final class Maintenance {
         try { return repairOnce(c, id, by); } finally { BUSY.remove(id); publish(c); }
     }
 
+    /** Investigate: what Core has written down about one finding, as it stands: the finding, Core's decisions about it, and for a
+        port what runs there now and the end of its own log. Read only; nothing is explained away and nothing is guessed. */
+    public static JSONObject evidence(Context c, String id) throws Exception {
+        StringBuilder t = new StringBuilder(); Finding hit = null;
+        for (Finding f : look(c)) if (f.id.equals(id)) hit = f;
+        if (hit != null) { t.append(hit.title).append('\n'); if (hit.why != null && !hit.why.isEmpty()) t.append(hit.why).append('\n'); }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\b(80[0-9]{2})\\b").matcher(id + " " + (hit == null ? "" : hit.title));
+        int port = m.find() ? Integer.parseInt(m.group(1)) : 0;
+        String about = port > 0 ? "port:" + port : id.replaceFirst("^(board|beat|err|setup|inv):", "").replaceFirst(".*[/:]", "");
+        Object lines = com.meridian.core.ledger.CoreJournal.find(c, "", false, about, 12).get("lines");
+        t.append("\n# Core's own decisions, newest first (").append(about).append(")\n");
+        java.text.SimpleDateFormat day = new java.text.SimpleDateFormat("dd.MM. HH:mm:ss", java.util.Locale.ROOT); int n = 0;
+        if (lines instanceof List) for (Object o : (List<?>) lines) if (o instanceof Map) {
+            Map<?, ?> e = (Map<?, ?>) o; Object at = e.get("at"), w = e.get("words"), d = e.get("detail");
+            t.append(at instanceof Number ? day.format(new java.util.Date(((Number) at).longValue())) + "  " : "").append(w == null ? "" : w).append(d == null || String.valueOf(d).isEmpty() ? "" : "  " + d).append('\n'); n++;
+        }
+        if (n == 0) t.append("none\n");
+        if (port > 0) t.append("\n# Port ").append(port).append(" on the phone now\n").append(com.meridian.core.work.CorePorts.evidence(c, port)).append('\n');
+        String s = t.toString().trim(); if (s.length() > 12000) s = s.substring(0, 12000);
+        return new JSONObject().put("ok", true).put("id", id).put("port", port).put("text", s);
+    }
+
     private static JSONObject repairOnce(Context c, String id, String by) {
         JSONObject r = new JSONObject();
         String req = "m-" + Long.toString(System.currentTimeMillis(), 36);
@@ -310,6 +332,11 @@ public final class Maintenance {
                 if (why != null) return r.put("ok", false).put("why", why);
                 note = "switched on";
             }
+            else if (id.matches("port:\\d{4,5}")) {
+                String why = com.meridian.core.supervisor.CoreSupervisor.again(c, Integer.parseInt(id.substring(5)));
+                if (why != null) return r.put("ok", false).put("why", why);
+                note = "port " + id.substring(5) + " is started again";
+            }
             else if ("crash".equals(id)) { seeCrashes(c); note = "marked as seen"; }
             else if ("index:setup".equals(id)) { MeridianSetup.tick(c, false); note = "setup continues"; }
             else if (id.startsWith("index:")) {
@@ -322,7 +349,7 @@ public final class Maintenance {
             if (id.startsWith("setup:")) still = !note.startsWith("done");
             else if (id.startsWith("switch:")) still = !meridian.core.settings.Switches.on(com.meridian.core.settings.SettingsApi.state(c), id.substring(7));
             else if ("termuxagain".equals(id) || "setup".equals(id) || id.startsWith("inv:") || id.startsWith("index:") || searchLoading
-                || "termux-missing".equals(id) || "termuxapi".equals(id) || "notify".equals(id)) still = null;   /* started (the owner confirms in Android); the next look decides */
+                || "termux-missing".equals(id) || "termuxapi".equals(id) || "notify".equals(id) || id.startsWith("port:")) still = null;   /* started (the owner confirms in Android); the next look decides */
             else for (Finding f : look(c)) if (f.id.equals(id)) still = Boolean.TRUE;
             Recovery.Outcome o = Recovery.of(true, false, false, true, still);
             boolean ok = o == Recovery.Outcome.PASS;

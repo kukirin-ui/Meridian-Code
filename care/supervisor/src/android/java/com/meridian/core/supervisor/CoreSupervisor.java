@@ -27,7 +27,8 @@ public final class CoreSupervisor {
     private CoreSupervisor() { }
 
     static final long EVERY_S = 20, PERIOD_MS = 10 * 60_000L;
-    static final int INTENSITY = 3;
+    static final int INTENSITY = 3, MISSES = 3;
+    private static final Map<String, Integer> MISSED = new java.util.HashMap<>();
     private static volatile Supervisor sup;
     private static volatile List<String> children = new ArrayList<>();
     private static final ScheduledExecutorService LANE = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, "meridian-supervisor"); t.setDaemon(true); return t; });
@@ -64,7 +65,11 @@ public final class CoreSupervisor {
         for (String id : children) {
             JSONObject p = ps.get(id);
             boolean down = p == null || "DOWN".equals(p.optString("health"));
-            if (down && !p.optBoolean("paused") && sup.state(id) == Supervisor.State.RUNNING) later(c, sup.exited(id, false, "stopped answering"));
+            if (!down) { MISSED.remove(id); sup.seen(id); continue; }
+            if (p != null && p.optBoolean("paused") || sup.state(id) != Supervisor.State.RUNNING) continue;
+            /* one late answer is not a death: a phone that is busy with a model answers late. Three looks in a row, a minute, are */
+            int n = MISSED.merge(id, 1, Integer::sum);
+            if (n >= MISSES) { MISSED.remove(id); later(c, sup.exited(id, false, id.replace("port:", "port ") + " gave no answer for a minute")); }
         }
         com.meridian.core.pulse.CoreBoard.poke(c, "care/supervisor");
     }
@@ -96,6 +101,16 @@ public final class CoreSupervisor {
         return (event, subject, decision, reason) -> com.meridian.core.ledger.CoreJournal.write(c,
             decision.contains("gave up") || decision.contains("given up") ? meridian.core.ledger.Journal.FAILURE : meridian.core.ledger.Journal.NOTE,
             "supervisor " + subject, null, decision, decision + ": " + reason, null);
+    }
+
+    /** the owner (or Core) taps Repair: its history is forgotten and it is started again. null: done, else why not */
+    public static synchronized String again(Context c, int port) {
+        String id = "port:" + port;
+        if (sup == null || !children.contains(id)) return "Core does not keep port " + port + " running by itself";
+        MISSED.remove(id); sup.reset(id);
+        for (Supervisor.Decision d : sup.startAll()) later(c, d);
+        com.meridian.core.pulse.CoreBoard.poke(c, "care/supervisor");
+        return sup.state(id) == Supervisor.State.RUNNING ? null : "it did not start";
     }
 
     /** each child and its state, for the probe */

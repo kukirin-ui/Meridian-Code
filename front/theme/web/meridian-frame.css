@@ -53,13 +53,13 @@ html[data-mframe][data-mframe][data-mframe]:root body > header :is(.ghost, .icon
 
 /* ---------- the window ---------- */
 html[data-mframe][data-mframe][data-mframe]:root body .win { border-radius: var(--mf-r) !important; border: 1px solid var(--mf-line) !important; background: var(--mf-win) !important; box-shadow: none !important; animation: none !important; overflow: hidden !important; }
-html[data-mframe][data-mframe][data-mframe]:root body .win > .mf-chase { position: absolute !important; inset: 0 !important; border-radius: inherit !important; padding: 1px !important; pointer-events: none !important; z-index: 4 !important;
+html[data-mframe][data-mframe][data-mframe]:root body :is(.win, .x-main) > .mf-chase { position: absolute !important; inset: 0 !important; border-radius: inherit !important; padding: 1px !important; pointer-events: none !important; z-index: 4 !important;
   overflow: hidden !important; container-type: size !important;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) !important; -webkit-mask-composite: xor !important; mask-composite: exclude !important; }
 /* the light itself: a lit wedge of 58 degrees in a square that reaches from the window's middle to its corner, turning about
    the middle (meridian-nav.css). Its opacity carries no !important, here and in the header's light: that beats an animation,
    and the light stayed unseen. The first width is for a WebView that does not know hypot() or container units */
-html[data-mframe][data-mframe][data-mframe]:root body .win > .mf-chase::before { content: "" !important; position: absolute !important; left: 50% !important; top: 50% !important;
+html[data-mframe][data-mframe][data-mframe]:root body :is(.win, .x-main) > .mf-chase::before { content: "" !important; position: absolute !important; left: 50% !important; top: 50% !important;
   width: 71vmax !important; width: calc(hypot(50cqw, 50cqh) + 2px) !important; aspect-ratio: 1 !important; transform-origin: 0 0 !important;
   background: conic-gradient(at 0 0, transparent 29.5%, color-mix(in srgb, var(--mf-a) 85%, #fff) 37.5%, transparent 45.5%) !important;
   opacity: 0; animation: ml-lap var(--ml-p, 6s) linear infinite !important; }
@@ -90,9 +90,9 @@ html[data-mframe][data-mframe][data-mframe]:root body nav { gap: 0 !important; p
 html[data-mframe][data-mframe][data-mframe]:root body nav button { border: 0 !important; border-right: 1px solid var(--mf-line) !important; border-radius: 0 !important; background: transparent !important; animation: none !important; height: auto !important; min-height: 0 !important; align-self: stretch !important; margin: 0 !important;
   font: 600 10px/1.1 var(--mf-mono) !important; letter-spacing: .08em !important; text-transform: uppercase !important; color: var(--mf-mut) !important; }
 html[data-mframe][data-mframe][data-mframe]:root body nav button:last-child { border-right: 0 !important; }
-/* N: the current tab, as everywhere in the family's menu (front/theme meridian-nav.css): a dark ground and a glowing line at its start */
+/* N: the current tab, as everywhere in the family's menu (front/theme meridian-nav.css): a dark ground, the icon in the accent, no line */
 html[data-mframe][data-mframe][data-mframe]:root body nav button.on { color: var(--th-text, #eef1f8) !important; background: var(--th-sunk, rgba(0, 0, 0, .45)) !important; }
-html[data-mframe][data-mframe][data-mframe]:root body nav button.on::after { content: "" !important; position: absolute !important; left: 0 !important; right: auto !important; top: 0 !important; width: 3px !important; height: 70% !important; background: var(--mf-a) !important; box-shadow: 0 0 10px var(--mf-a) !important; border-radius: 0 !important; }
+html[data-mframe][data-mframe][data-mframe]:root body nav button.on::after { content: none !important; display: none !important; }
 html[data-mframe][data-mframe][data-mframe]:root body nav button svg { color: inherit !important; }
 html[data-mframe][data-mframe][data-mframe]:root body nav button.on svg { color: var(--mf-a) !important; }
 
@@ -135,8 +135,8 @@ html[data-mframe="vault"][data-mframe][data-mframe][data-mframe]:root body .nmhe
 html[data-mframe="vault"][data-mframe][data-mframe]:root body .ambient-mist { opacity: .35 !important; }
 
 /* ---------- motion ---------- */
-html:is(.mf-still, [data-mglow="off"])[data-mframe][data-mframe][data-mframe]:root body .win > .mf-chase::before, html:is(.mf-still, [data-mglow="off"])[data-mframe][data-mframe][data-mframe]:root body .mf-run { animation: none !important; opacity: 0 !important; }
-@media (prefers-reduced-motion: reduce) { html[data-mframe][data-mframe][data-mframe][data-mframe]:root body .win > .mf-chase::before, html[data-mframe][data-mframe][data-mframe][data-mframe]:root body .mf-run { animation: none !important; opacity: 0 !important; } }
+html:is(.mf-still, [data-mglow="off"])[data-mframe][data-mframe][data-mframe]:root body :is(.win, .x-main) > .mf-chase::before, html:is(.mf-still, [data-mglow="off"])[data-mframe][data-mframe][data-mframe]:root body .mf-run { animation: none !important; opacity: 0 !important; }
+@media (prefers-reduced-motion: reduce) { html[data-mframe][data-mframe][data-mframe][data-mframe]:root body :is(.win, .x-main) > .mf-chase::before, html[data-mframe][data-mframe][data-mframe][data-mframe]:root body .mf-run { animation: none !important; opacity: 0 !important; } }
 
 /* ---------- depth (2026-12-13): a little 3D, rounded a little, never pills ----------
    Cards, plates and buttons stand off the page: a lit top edge, a darker bottom edge and a soft shadow under them; pressed,
@@ -149,7 +149,7 @@ html[data-mframe][data-mframe][data-mframe]:root body :is(.plate, .tile, .card, 
   transform: translateY(1px) !important; box-shadow: var(--mf-press) !important; }
 html[data-mframe][data-mframe][data-mframe]:root body :is(.x-composer) { box-shadow: var(--mf-press), 0 10px 24px -14px rgba(0, 0, 0, .9) !important; }
 
-/* the menu: a raised bar, its tabs rounded a little; the open tab stands highest, with its dark ground and the glowing line */
+/* the menu: a raised bar, its tabs rounded a little; the open tab stands highest, with its dark ground */
 html[data-mframe][data-mframe][data-mframe]:root body nav.mf-nav { border-radius: calc(var(--mf-r) + 4px) !important; padding: 1px !important; gap: 3px !important; box-shadow: var(--mf-lift) !important; background-image: var(--mf-face) !important; }
 html[data-mframe][data-mframe][data-mframe]:root body nav.mf-nav button { border-right: 0 !important; border-radius: var(--mf-r) !important; overflow: hidden !important; }
 html[data-mframe][data-mframe][data-mframe]:root body nav.mf-nav button.on { box-shadow: var(--mf-lift-hi) !important; }
@@ -163,13 +163,11 @@ html[data-mframe][data-mframe][data-mframe]:root body :is(p.sec, .nmsec, .pmsec,
     linear-gradient(180deg, color-mix(in srgb, var(--mf-a) 22%, transparent), transparent) top left / 100% 9px no-repeat !important; }
 
 /* ---------- one button in all five apps (the owner, 27 December: "in another app he should feel he already knows where he is") ----------
-   The words are 600 13px in the app's own letters, never capitals; the corner is the family's; the main one is full and light
-   with dark words, as in Core (front/core core-uefi.css, .tw-b). Pressed, each one sinks. test/onebuttontest.js holds them together */
+   The words are 600 13px in the app's own letters, never capitals; the corner is the family's; the main one is
+   in meridian-nav.css, which Core has too. Pressed, each one sinks. test/onebuttontest.js holds them together */
 html[data-mframe] :where(button, input, select, textarea) { font-family: inherit; }
 html[data-mframe][data-mframe][data-mframe]:root body :is(.pw-b, .tw-b, .x-btn, .ghbtn, .ghgo) {
   border-radius: var(--mf-r) !important; font-family: inherit !important; font-size: 13px !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; min-height: 34px !important; box-shadow: var(--mf-lift) !important; }
-html[data-mframe][data-mframe][data-mframe]:root body :is(.pw-b, .tw-b):is(.pri), html[data-mframe][data-mframe][data-mframe]:root body .x-btn:not(.ghost) {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--mfx-a, var(--th-accent, #48d8ff)) 72%, #fff), var(--mfx-a, var(--th-accent, #48d8ff))) !important; color: #0b0d14 !important; border-color: transparent !important; font-weight: 700 !important; }
 html[data-mframe][data-mframe][data-mframe]:root body :is(.pw-b, .tw-b, .x-btn, .ghbtn, .ghgo):active { transform: translateY(1px) !important; box-shadow: var(--mf-press) !important; }
 html[data-mframe][data-mframe][data-mframe]:root body :is(.pw-card, .pw-win, .tw-seg, .tw-seg button, .tw-find, .tw-opt, .tw-stat) { border-radius: var(--mf-r) !important; }
 /* six tabs fit without shrinking the words under 8.5 px: the letters stand closer instead */

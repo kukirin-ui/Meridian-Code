@@ -145,7 +145,9 @@
     /* held by a finger: a layer of its own, opaque, with a plain shadow and no moving light, so the WebView only moves it */
     + "#mau.drag{will-change:transform;background:var(--au-bg);box-shadow:0 10px 24px rgba(0,0,0,.5)}#mau.drag::after{display:none}"
     + "#mau,#mau *{touch-action:none}#mau{cursor:grab}#mau .mau-card{user-select:none;-webkit-user-select:none}#mau button,#mau input{cursor:auto}"
-    + "#mau .mau-card{box-sizing:border-box;padding:10px 12px 8px;max-height:40vh;display:flex;flex-direction:column;overflow:hidden}#mau .mau-s{overflow:auto;min-height:0;overscroll-behavior:contain}"
+    + "#mau .mau-card{box-sizing:border-box;padding:10px 12px 8px;max-height:54vh;display:flex;flex-direction:column;overflow:hidden}#mau .mau-s{overflow:auto;min-height:44px;flex:0 1 auto;overscroll-behavior:contain}"
+    /* her buttons stand under the words that scroll and are always whole; with the keyboard open they are one row to push aside */
+    + "#mau .mau-c{flex:0 0 auto;max-height:32vh;overflow:auto}#mau.kb .mau-c{flex-wrap:nowrap;overflow:auto hidden;scrollbar-width:none}#mau.kb .mau-c button{flex:none}#mau.kb .mau-verbs{display:contents!important}#mau.mini .mau-c{display:none}"
     + "#mau .mau-h{display:flex;align-items:center;gap:8px;margin:0 -12px 8px;padding:0 12px 8px;border-bottom:1px solid var(--au-line)}"
     + "#mau .mau-h b{flex:1;display:flex;flex-direction:column;line-height:1.1;font:600 13px/1.1 var(--au-mono);letter-spacing:.22em;text-transform:uppercase;color:var(--au-a)}"
     + "#mau .mau-h b small{white-space:nowrap;font:500 9px/1.5 var(--au-mono);letter-spacing:.04em;color:var(--au-mut)}"
@@ -202,12 +204,12 @@
     if (still()) box.classList.add("still");
     box.innerHTML = '<div class="mau-card"><div class="mau-h"><i class="mau-av">' + LOTUS + '</i><b>Aurora<small>— MI ASSISTANT —</small></b>'
       + '<button type="button" class="mau-w mau-turbo" aria-label="Turbo">⚡</button><button type="button" class="mau-w mau-min" aria-label="Minimize">–</button><button type="button" class="mau-w mau-max" aria-label="Taller">□</button><button type="button" class="mau-x" aria-label="Close">×</button></div>'
-      + '<div class="mau-s"><div class="mau-row"><i class="mau-orb">' + LOTUS + '</i><div class="mau-t" aria-live="polite"></div></div><div class="mau-c"></div></div></div>'
+      + '<div class="mau-s"><div class="mau-row"><i class="mau-orb">' + LOTUS + '</i><div class="mau-t" aria-live="polite"></div></div></div><div class="mau-c"></div></div>'
       + '<div class="mau-in"><button type="button" class="mau-mic" aria-label="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>'
       + '<input type="text" placeholder="Talk to me…" aria-label="Talk to Aurora" enterkeyhint="send"><button type="button" class="mau-go" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 4l18 8-18 8 4-8z"/></svg></button></div>';
     box.querySelector(".mau-min").onclick = function () { show(false); };   /* she waits, as she was; her button brings her back */
     box.querySelector(".mau-max").onclick = function () { if (box.classList.contains("mini")) mini(false); else { box.classList.toggle("big"); layout(); } };
-    box.querySelector(".mau-h").addEventListener("click", function (e) { if (box.classList.contains("mini") && !(e.target.closest && e.target.closest("button"))) mini(false); });
+    box.querySelector(".mau-h").addEventListener("click", function (e) { if (box && box.classList.contains("mini") && !(e.target.closest && e.target.closest("button"))) mini(false); });
     box.querySelector(".mau-turbo").onclick = function () { turbo(); };
     D.documentElement.appendChild(box);
     box.addEventListener("focusin", function (e) { if (written(e.target)) bars(true); });
@@ -260,9 +262,13 @@
     pos = placed();
     box.querySelector(".mau-c").onclick = function (e) { var b = e.target.closest("button[data-i]"); if (b) { var c = chips[+b.getAttribute("data-i")]; if (c) { if (c.say !== false) { history.push({ r: "user", t: c.t }); publishTalk(); } c.run(); } } };
     var inp = box.querySelector("input");
-    var send = function () { var v = inp.value.trim(); if (!v) return; inp.value = ""; hear(v, true); };
+    var send = function () { var v = inp.value.trim(); if (!v) return; inp.value = ""; back = 0; hear(v, true); };
     box.querySelector(".mau-go").onclick = send;
-    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); send(); } });
+    var back = 0;
+    inp.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); send(); }
+      else if (e.key === "ArrowUp" || e.key === "ArrowDown") { var l = asked(); back = Math.max(0, Math.min(l.length, back + (e.key === "ArrowUp" ? 1 : -1))); inp.value = back ? l[back - 1] : ""; e.preventDefault(); }   /* as in a terminal */
+    });
     inp.addEventListener("input", function () { clearTimeout(endT); });   /* you write back: she does not close on you */
     /* 3.0.15: the microphone shows that it listens (and that it is writing down what you said); you speak and pause, or
        tap it again; what went wrong is said in Core's own words (the microphone not allowed, Core's ears not started) */
@@ -348,7 +354,7 @@
     opt = opt || {}; panel(); show(true);
     if (box.classList.contains("mini")) { if (opt.think) box.classList.add("think"); else { box.classList.remove("mini"); box.classList.remove("think"); } }   /* small while she thinks, whole for what she says */
     chips = cs || [];
-    if (reroute && !opt.think && !opt.aside) { var rr = reroute; reroute = null; if (Date.now() - rr.at < 120000) chips = chips.concat([C("That was for…", function () { elsewhere(rr.text, "chat", false); })]); }
+    if (reroute && !opt.think && !opt.aside) { var rr = reroute; reroute = null; if (Date.now() - rr.at < 120000) chips = chips.concat([C("Give it to another part…", function () { elsewhere(rr.text, "chat", false); })]); }
     box.querySelector(".mau-t").innerHTML = esc(text) + (opt.note ? "<small>" + esc(opt.note) + "</small>" : "");
     box.querySelector(".mau-c").innerHTML = chips.map(function (c, i) { return '<button type="button" data-i="' + i + '"' + (c.go ? ' class="go"' : "") + ">" + (CHIPICON[c.t] || "") + esc(c.t) + "</button>"; }).join("");
     /* "Let me think…" is a wait, not a turn of the conversation: it is not kept for her model */
@@ -378,9 +384,9 @@
   function bars(on) { try { if (W.MeridianBars) MeridianBars.hold(!!on); } catch (e) { } }
   D.addEventListener("focusin", function (e) { if (written(e.target) && box && !box.contains(e.target)) try { if (W.MeridianBars) MeridianBars.let(); } catch (x) { } });
   W.meridianKeyboardOver = function (px) {
-    kb = Math.max(0, Number(px) || 0); if (!box) return;
+    kb = Math.max(0, Number(px) || 0); if (!box) return; box.classList.toggle("kb", !!kb);
     var card = box.querySelector(".mau-card"), rest = box.offsetHeight - card.offsetHeight;
-    if (kb) put(card, "maxHeight", Math.max(96, Math.min(Math.round(innerHeight * (box.classList.contains("big") ? 0.7 : 0.4)), innerHeight - kb - 16 - rest)) + "px"); else put(card, "maxHeight", "");
+    if (kb) put(card, "maxHeight", Math.max(96, Math.min(Math.round(innerHeight * (box.classList.contains("big") ? 0.7 : 0.54)), innerHeight - kb - 16 - rest)) + "px"); else put(card, "maxHeight", "");
     if (kb) place(); else layout();
   };
   function layout() {
@@ -715,6 +721,63 @@
     if (next) return say("Next I'd show you " + ({ "core.orb": "the orb", "core.find": "how to find a card", "core.health": "Health", "core.voice": "the Voice studio", apps: "the other apps", "core.setup": "the setup" }[next.id] || "the next part") + ".", [C("Go", function () { step(true); }, true)]);
     say("Everything is set up and you have seen the main parts. Ask me anything, or tell me what you want to do.");
   }
+  /* what you asked her, newest first, in every app and after a restart (Core data aurora/asked) */
+  function asked() { var d = data(), l = null; try { l = J(d && d.get("aurora", "asked")); } catch (e) { } return Array.isArray(l) ? l : []; }
+  function keepAsked(t) {
+    if (!t || load().asking) return; var l = [t.slice(0, 300)].concat(asked().filter(function (x) { return x !== t; })).slice(0, 30), d = data();
+    try { if (d && d.put) d.put("aurora", "asked", JSON.stringify(l)); } catch (e) { }
+  }
+  function earlier() {
+    var l = asked().slice(0, 8); if (!l.length) return say("You have not asked me anything yet.");
+    say("Your last questions and commands. Tap one: it goes into the field, and you send it.", l.map(function (t) { return C(t.length > 44 ? t.slice(0, 43) + "…" : t, function () { fill(t); }); }), { aside: true, quiet: true, stay: true });
+  }
+  function fill(t) { var i = box && box.querySelector("input"); if (i) { i.value = t; i.focus(); } }
+  /* the talk goes on where it was: closed, another app, a restart; for half a day */
+  function goOn() {
+    if (history.length) return; var s = null, d = data(); try { s = J(d && d.get("aurora", "talk")); } catch (e) { }
+    if (s && s.turns && Date.now() - s.at < 12 * 3600000) history = s.turns.slice(-12).map(function (h) { return { r: h.r === "aurora" ? "aurora" : "user", t: String(h.t || "") }; });
+  }
+  /* one finding of Health, in her words and with its real buttons: what is wrong, what Core tried, Repair, the record itself */
+  function foundIn(low) {
+    var l = (health() || {}).items || [], n = (low.match(/\b80\d\d\b/) || [])[0], hit = null;
+    l.forEach(function (it) {
+      if (hit || !it || !it.id) return; var hay = (it.id + " " + it.title).toLowerCase();
+      if (n && hay.indexOf(n) >= 0 || low.length > 11 && (hay.indexOf(low) >= 0 || low.indexOf(String(it.title || "").toLowerCase().replace(/\.$/, "")) >= 0) || /^[a-z]+\/[a-z-]+$/.test(low.replace(/^care supervisor$/, "care/supervisor")) && hay.indexOf(low.replace(" ", "/")) >= 0) hit = it;
+    });
+    return hit;
+  }
+  function askCore(method, args, then) {
+    var M = W.MeridianCore; if (!M || typeof M.start !== "function") return then(null);
+    var cb = "__mauCore" + (++coreN); W[cb] = function (o) { try { delete W[cb]; } catch (e) { W[cb] = undefined; } then(typeof o === "string" ? J(o) : o); };
+    try { M.start(method, JSON.stringify(args), cb); } catch (e) { then(null); }
+  }
+  var coreN = 0;
+  function finding(it) {
+    var t = String(it.title || it.id).replace(/\.$/, "") + "." + (it.why ? " " + it.why : "") + (it.last && it.last.note ? " Last try: " + String(it.last.note).replace(/\.$/, "") + "." : ""), cs = [];
+    history.push({ r: "user", t: "Health: " + String(it.title || it.id) });
+    if (core() && it.fix) cs.push(C("Repair", function () { say("On it: " + it.fix + ".", [], { quiet: true, stay: true, think: true }); askCore("health.repair", { id: it.id }, function (r) { say(r && r.ok ? "Done: " + (r.note || "repaired") + ". I look again in a moment." : "It did not work: " + ((r && (r.why || r.note)) || "no answer") + ".", [C("Investigate", function () { record(it); }, true), C("Okay", close)]); }); }, true));
+    if (core()) cs.push(C("Investigate", function () { record(it); }, !it.fix));
+    else cs.push(C("Open it in Core", function () { openApp("core"); }, true));
+    say(t, cs.concat([C("Okay", close)]), { note: "From Core's own record." });
+  }
+  function record(it) {
+    say("Reading what happened…", [], { quiet: true, stay: true, think: true });
+    askCore("health.evidence", { id: it.id }, function (r) {
+      var x = r && r.ok ? r.text : "The record could not be read: " + ((r && r.why) || "no answer") + ".";
+      say(x, [C("Copy", function () { copy(x); }, true)].concat(it.fix ? [C("Repair", function () { finding(it); })] : []).concat([C("Okay", close)]), { quiet: true, stay: true, note: "Read now, word for word." });
+    });
+  }
+  function copy(x) { var done = function (ok) { say(ok ? "Copied." : "It could not be copied here.", [C("Okay", close, true)], { aside: true, quiet: true }); }; try { navigator.clipboard.writeText(x).then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); } }
+  function portNow(n) {
+    var tell = function (p) {
+      if (!p) return say("Meridian has no port " + n + ".", [C("Okay", close, true)]);
+      var up = /^(UP|BUSY|loaded)$/.test(p.health || p.state || "");
+      say("Port " + n + (p.what ? ", " + String(p.what).replace(/\.$/, "") : p.role ? " (" + p.role + ")" : "") + ": " + (up ? "it answers now" + (p.health === "BUSY" ? " and is working" : "") : "it does not answer now") + "." + (p.model ? " Model: " + p.model + "." : "") + (p.why && !up ? " " + p.why : ""),
+        core() ? [C("Investigate", function () { record({ id: "port:" + n, title: "Port " + n }); }, true), C("Okay", close)] : [C("Okay", close, true)], { note: "Asked just now, not a model." });
+    };
+    if (core()) return askCore("ports.state", {}, function (r) { tell(((r && r.ports) || []).filter(function (p) { return Number(p.port) === n; })[0]); });
+    W.MeridianEngines.ask("models", "state", { port: n }, { from: "aurora" }).then(function (r) { tell(((r.output && r.output.ports) || [])[0]); }, function () { tell(null); });
+  }
   function showHealth() {
     if (core()) { openSettings("health"); setTimeout(function () { var l = D.querySelector("#page .tw-find, #page .u-box") || D.getElementById("page"); if (l) spot(l); }, 400); say("Here: each item says what happened and what Repair does.", [C("Okay", close, true)]); }
     else { say("Health is in Core. Shall I open it?", [C("Open Core", function () { openApp("core"); }, true)]); }
@@ -871,7 +934,7 @@
   function hear(raw, typed) {
     if (utter) cutSpeech();
     var text = String(raw || "").replace(/^\s*(hey\s+|ok\s+)?aurora[\s,.:!]*/i, "").trim(), low = text.toLowerCase().replace(/[.!?]+$/, "");
-    if (typed) { history.push({ r: "user", t: text }); publishTalk(); }
+    if (typed) { history.push({ r: "user", t: text }); publishTalk(); keepAsked(text); }
     var s = load();
     var R = W.MeridianRoom || null;
     /* her name only: she listens */
@@ -898,6 +961,18 @@
       return true;
     }
     if (/\b(call me|my name is)\s+\S/.test(low)) { var nn = setName(text.replace(/^.*?\b(call me|my name is)\s+/i, "")); say("Okay, " + nn + "."); return true; }
+    /* what was asked before */
+    if (/^(my last (questions?|commands?)|what did i (ask|say)( you)?( last)?|history|(moje )?zadnj[eai] (komand[eaiu]|naredb[eaiu]|pitanj[ea])|sto sam (te )?(pitao|rekao)|povijest)$/.test(low.replace(/š/g, "s").replace(/[?]/g, "").trim())) { earlier(); return true; }
+    /* a finding of Health, or a port, by its number or its words: answered from Core's record, no model is asked */
+    var hf = foundIn(low); if (hf) { finding(hf); return true; }
+    var pn = low.match(/^(?:(?:what|how|why|sto|što|zasto|zašto|kako)\b.{0,40}?)?\b(?:port\s*)?(80\d\d)\b.{0,24}$/); if (pn) { portNow(Number(pn[1])); return true; }
+    /* the owner's own name: she knows it, no model is asked */
+    if (/^(so )?(do you (know|remember) )?(what('?s| is) my name|who am i|my name)( again)?$|^(a )?(znas li |sjecas li se )?kako se (ja )?zovem$|^(tko|ko) sam ja$/.test(low.replace(/š/g, "s").replace(/[čć]/g, "c").replace(/\s*[?,]+\s*/g, " ").trim())) {
+      var me = name(), hr = /zovem|sam ja/.test(low);
+      if (me) say(hr ? "Zoveš se " + me + "." : "Your name is " + me + ".");
+      else { s.asking = "name"; save(s); say(hr ? "Još mi nisi rekao. Kako se zoveš?" : "You haven't told me yet. What's your name?"); }
+      return true;
+    }
     if (RX.alone.test(low)) { alone(); return true; }
     /* what you know: "remember that …" becomes a card from you (the third level, next to tested and the models' unchecked
        ones); every app's model sees it as your experience. It is a card like any other: you can correct it in Find a card. */
@@ -994,7 +1069,7 @@
         var vb = [].slice.call(cbox.querySelectorAll("button[data-i]")).filter(function (b) { var c = chips[+b.getAttribute("data-i")]; return c && c.verb; });
         if (!vb.length) return;
         var row = D.createElement("div"); row.className = "mau-verbs";
-        row.style.cssText = "display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;width:100%;flex:1 0 100%;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch";
+        row.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;width:100%;flex:1 0 100%";
         vb.forEach(function (b) { b.style.flex = "none"; row.appendChild(b); });
         cbox.appendChild(row);
       } catch (e) { }
@@ -1012,7 +1087,7 @@
   }
   function elsewhere(text, not, chatToo) {
     var Rt = W.MeridianDoor;
-    say("Where should it go?", Object.keys(Rt.ROUTES).filter(function (k) { return k !== not && (chatToo || k !== "chat"); }).map(function (k) {
+    say("Which part should take \u201c" + (text.length > 60 ? text.slice(0, 59) + "…" : text) + "\u201d?", Object.keys(Rt.ROUTES).filter(function (k) { return k !== not && (chatToo || k !== "chat"); }).map(function (k) {
       return C(Rt.ROUTES[k].name, function () { Rt.learn(text, k); if (k === "chat") answer(text); else sendTo(text, k); });
     }));
   }
@@ -1187,7 +1262,7 @@
         if (/^no answer in \d+ s\.?$/i.test(err)) return done(null, "Chat's model is busy");
         if (/^no-model:|refused|connect|Failed to connect|ECONNREFUSED/i.test(err)) return done(null, "no model is running");
         if (err === "Meridian Core did not take the request.") return done(null, "Core did not take it");
-        if (/Core is needed/.test(err)) return done(null, "no Core here");
+        if (/Core is needed/.test(err)) return done(null, core() ? "Core is still starting" : "Meridian Core did not answer");
         return done(null, err.slice(0, 80) || "no model is running");
       }
       var txt = r.words;
@@ -1313,7 +1388,8 @@
   function afterPaint(f) { if (W.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(function () { idle(f, 600); }, 0); }); else idle(f, 600); }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", function () { afterPaint(start); }); else afterPaint(start);
 
-  W.MeridianAurora = { _x: function () { met(); close(); }, enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(true); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("Guide", function () { guide("start"); }), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })].concat(verbChips())); },
+  W.MeridianAurora = { _x: function () { met(); close(); }, enabled: enabled, finding: function (it) { if (enabled() && it) finding(it); }, asked: asked,
+    open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(true); goOn(); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("Earlier…", function () { earlier(); }), C("Guide", function () { guide("start"); }), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })].concat(verbChips())); },
     close: close, hear: function (t) { return enabled() ? hear(t, true) : false; },   /* a spoken question (the wake word) is a turn too */ say: function (t, c) { if (enabled()) say(t, c); },
     /* Share → Ask Aurora: the shared text in her field, ready to ask about or send; a file goes to Chat instead */
     share: function (t, files) {

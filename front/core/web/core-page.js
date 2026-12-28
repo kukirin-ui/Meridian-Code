@@ -18,16 +18,17 @@
   var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", rosterState = null, rosterStateAt = 0, rosterStatePending = false, rosterStateError = "", netProbeState = null, netProbePending = false, netProbeError = "", hardVpnState = null, hardVpnNote = "", hardVpnPolls = 0, meridianModeState = "", meridianModeApps = [], meridianModeBusy = false, meridianModeChecked = false, meridianModeNote = "", govState = null, govStateAt = 0, govStatePending = false, govStateError = "", boardState = null, boardStateAt = 0, boardStatePending = false, boardStateError = "", selfTestStarting = false, selfTestWatch = 0, selfTestNote = "";
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [], level: [] };
-  var histAt = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [], level: [] }, HMAX = 60, lastR = null;
+  var histAt = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [], level: [] }, HMAX = 240, lastR = null;
   var clockJob = null, chartFrame = 0;
   /* every repeating job of this page rides the one clock of the page (kernel/clock): one beat a second, on the second */
   function every(seconds, fn, name) { return W.MeridianClock.every(seconds, fn, { name: "core." + name }); }
   function stopJob(j) { if (j && typeof j.stop === "function") j.stop(); return 0; }
 
   /* the Advanced categories: id, label, their pages ([id, label, deep]); the first page is where the category opens. deep: the
-     page is for a specialist and for Aurora, who reads it anyway; it stands only in Everything, not in the row of pages */
+     page is for a specialist and for Aurora, who reads it anyway; it stands under More at the end of the row of pages */
+  var moreOf = "";
   var TABS = [
-    ["main", "Main", [["main", "Overview"], ["map", "Everything"], ["about", "About", 1]]],
+    ["main", "Main", [["main", "Overview"]]],
     ["device", "Device", [["platform", "Platform"], ["monitor", "Monitor"], ["governor", "Governor"], ["net", "Network", 1]]],
     ["models", "Models", [["boot", "Model ports"]]],
     ["health", "Health", [["health", "Health"], ["selftest", "Self-Test"], ["eye", "Eye"], ["care", "Upkeep", 1], ["board", "Board", 1], ["survival", "Survival", 1]]],
@@ -40,9 +41,7 @@
   var WAS = { system: "setup", voice: "aurora", claude: "claudelink", apps: "apps", theme: "theme" };
   var HELP = {
     main: "The phone and Core at a glance, and the engineering playbooks Parallel keeps.",
-    map: "Every page of Core on one screen. Tap one to open it.",
     look: "How this screen looks. Every change waits for Save & Exit.",
-    about: "Core's version, uptime and memory, as Core reports them.",
     platform: "The Hardware Capability Profile: what this phone is and can do, built once by Core. Each row says where its value came from.",
     monitor: "Live readings from Core (every second while Monitor is visible). They are not stored here.",
     governor: "Who holds the phone's RAM, GPU and microphone, and why any heavy job waits.",
@@ -74,6 +73,11 @@
     return { style: o.style || DEF.style, scale: Number(o.scale) || DEF.scale, motion: o.motion || DEF.motion, lights: o.lights || DEF.lights };
   }
   function saveLook() { try { W.localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch (e) { } }
+  /* the moving light is one setting for all five apps: Core keeps it (core/settings FamilyPrefs), and this page shows that one */
+  function familyLights(v) {
+    var r = call("family.look", v ? { lights: v } : {}), l = r && r.ok ? r.lights : ""; if (l !== "on" && l !== "off" || l === look.lights) return;
+    look.lights = l; saveLook(); applyLook();
+  }
   function eff(k) { return pend.hasOwnProperty("look." + k) ? pend["look." + k] : look[k]; }
   function applyLook() {
     var R = W.document && W.document.documentElement;
@@ -218,7 +222,7 @@
     return (n / 1048576).toFixed(1) + " MB";
   }
   /* one number for one thing: the header says what the tiles and Monitor say as long as a live reading is there; Core's own
-     line (without virtual RAM) and Android's last broadcast only before it (S26: 70% above 80%, 22° above 34.3°) */
+     line and Android's last broadcast only before it (S26: 70% above 80%, 22° above 34.3°) */
   function headMem(info) { var p = memPct(lastR); return p == null ? memText(info) : "MEM " + p.toFixed(0) + "%"; }
   function headBat(info) { return lastR && readingValue(lastR.battery) ? "BAT " + Math.round(Number(lastR.battery)) + "°" : batText(info); }
   function memText(info) {
@@ -231,7 +235,15 @@
     return "BAT " + Math.round(Number(info.battery) / 10) + "°";
   }
   function deg(v) { return v == null || v <= -999 ? "—" : Number(v).toFixed(1) + " °C"; }
-  function memPct(r) { return r && r.memUsedPct != null && isFinite(Number(r.memUsedPct)) ? Number(r.memUsedPct) : null; }
+  /* memory is one number everywhere: the RAM that is really there (what a model has to fit in). Virtual RAM has a line of its
+     own; mixed into one, the same screen said 35 % and 71 % (the owner, 28 December) */
+  function memPct(r) { var v = r && (r.physicalUsedPct != null ? r.physicalUsedPct : r.memUsedPct); return v != null && isFinite(Number(v)) ? Number(v) : null; }
+  /* the Governor's line (MemoryGovernor.describe) in words that end on the screen: "31 % · enough" */
+  function freeWords(info) {
+    var s = String(info && info.memory || ""), m = s.match(/\bRAM ([\d.]+)% free/), st = (s.match(/^[A-Z]+/) || [""])[0];
+    return m ? Math.round(Number(m[1])) + " % · " + (st === "NORMAL" ? "enough" : st === "LOW" ? "getting tight" : "too little") : "";
+  }
+  function virtualRam(r) { return r && r.swapTotal ? ((r.swapTotal - r.swapFree) / 1048576).toFixed(1) + " of " + (r.swapTotal / 1048576).toFixed(1) + " GB used" : ""; }
   /* the clock rows of a reading: one current MHz per CPU cluster (C|path|cpus|cur|max|hw|min|capacity) */
   function clusters(r) {
     var out = []; String(r && r.clk || "").split("\n").forEach(function (l) { var f = l.split("|"); if (f[0] === "C" && f.length >= 5) out.push({ cpus: f[2], cur: Math.round((Number(f[3]) || 0) / 1000), max: Math.round((Number(f[5] || f[4]) || 0) / 1000) }); });
@@ -392,12 +404,13 @@
     if (r && r.at) take(r); else r = lastR;
     var hs = currentHealthState() || {}, el = currentElevationState() || {};
     var cl = (c.clusters || []).map(function (x) { return x.n + "×" + (x.maxMHz ? (x.maxMHz / 1000).toFixed(2) + " GHz" : "?"); }).join(" + ");
-    var h = '<div class="u-grid">';
+    /* first of all: what you want to do. The playbooks are Parallel's workshop and stand in Advanced Mode, Main */
+    var h = '<div class="u-box u-verdict u-lead"><div><b>What do you want to do?</b><span>The Guide leads you there step by step, in all five apps.</span></div><button type="button" class="tw-b pri" data-guide="start">Guide</button></div><div class="u-grid">';
     h += box("System", kv([["Phone", c.name || c.model || ""], ["SoC", (c.socMaker ? c.socMaker + " " : "") + (c.soc || "")], ["Core", info.version || ""], ["Profile", prof ? prof.level === "shell" ? "full (shell)" : "app level" : "not built"]]), "", "wide");
     h += box("CPU", '<div class="u-big" data-live="cpu">' + esc(deg(r && r.cpu)) + "</div>" + kv([["Cores", c.cores ? c.cores + (cl ? " · " + cl : "") : ""]]) + graph("cpu"), "temperature");
     h += box("GPU", '<div class="u-big" data-live="gpu">' + esc(gpuWord(r)) + "</div>" + kv([["GPU", c.gpu || ""], ["Vulkan", c.vulkan || ""]]) + graph("gpu"), r && !readingValue(r.gpu) && r.gpuBusy != null ? "load" : "temperature");
     var mp = memPct(r);
-    h += box("Memory", '<div class="u-big"><span data-live="mem">' + (mp == null ? "—" : mp.toFixed(0)) + "</span><small>% used" + (r && r.ramPlusEnabled ? " · with virtual RAM" : "") + "</small></div>" + bar(mp, "mem") + kv([["Physical used", r && r.physicalUsedPct != null ? Number(r.physicalUsedPct).toFixed(1) + " %" : ""], ["RAM", c.ramMb ? Math.round(c.ramMb / 1024) + " GB" : ""]]) + graph("mem"), "");
+    h += box("Memory", '<div class="u-big"><span data-live="mem">' + (mp == null ? "—" : mp.toFixed(0)) + "</span><small>% used</small></div>" + bar(mp, "mem") + kv([["RAM", c.ramMb ? Math.round(c.ramMb / 1024) + " GB" : ""], ["Virtual RAM", virtualRam(r)]]) + graph("mem"), "");
     var dk = r && r.disk, du = dk && dk.dataTotal ? (dk.dataTotal - dk.dataFree) / dk.dataTotal * 100 : null;
     h += box("Storage", '<div class="u-big"><span data-live="disk">' + (du == null ? "—" : du.toFixed(0)) + "</span><small>% used</small></div>" + bar(du, "disk") + kv([["Type", c.storage || ""], ["/data free", dk && dk.dataFree ? (dk.dataFree / 1048576).toFixed(1) + " GB" : ""]]), "");
     h += box("Health", '<div><span class="u-dot ' + (hs.needYou ? "bad" : "ok") + '"></span> ' + esc(hs.summary || healthStateError || (healthStateAt ? "Core gave no summary. Open Health." : "Checking health…")) + "</div>"
@@ -408,7 +421,6 @@
     var aus = currentAuroraState() || {};
     h += box("Aurora", '<div><span class="u-dot ' + (aus.enabled === false ? "" : aus.on ? "ok" : "warn") + '"></span> ' + esc(aus.enabled === false ? "off in all five apps" : aus.on ? "listening" : "on, not listening") + "</div>"
       + TW().acts('<button type="button" class="tw-b" data-go="aurora">Aurora</button>'), "", "wide");
-    h += playbookBox();
     h += "</div>";
     return h;
   }
@@ -426,21 +438,16 @@
     if (!bridge()) return disconnected();
     var prof = call("platform.profile", {}), c = prof && prof.caps ? prof.caps : {}, info = call("core.info", {}) || {};
     var h = box("This phone", kv([["Name", c.name || ""], ["Model", c.model || ""], ["SoC", c.soc || ""], ["CPU", c.cores ? c.cores + " cores" : ""], ["GPU", c.gpu || ""], ["Vulkan", c.vulkan || ""], ["RAM", c.ramMb ? c.ramMb + " MB" : ""], ["Storage", c.storage || ""]]) + (prof && prof.caps ? "" : '<div class="u-note">Core has not built the profile yet.</div>'), prof && prof.level ? prof.level + " level" : "");
-    h += box("Core", kv([["Version", info.version || ""], ["Up", info.upMs ? Math.round(info.upMs / 60000) + " min" : ""], ["Memory", info.memory || ""]]));
+    h += box("Core", kv([["Version", info.version || ""], ["Up", info.upMs ? Math.round(info.upMs / 60000) + " min" : ""], ["Free memory", freeWords(info)], ["Core itself uses", (String(info.memory || "").match(/Core (\d+ MB)/) || [])[1] || ""]]));
     h += playbookBox();
     h += box("Help", '<div class="u-note">What you want to do, how each app works and what Aurora understands. And what Meridian does right now.</div>' + TW().acts('<button type="button" class="tw-b pri" data-guide="start">Guide</button><button type="button" class="tw-b" data-sysmap="1">What it does</button>'), "", "wide");
     if (note) h += TW().pre(note);
     return h;
   }
-  function drawMap() {
-    return box("Everything in Core", '<div class="u-map">' + TABS.map(function (t) {
-      return "<section><b>" + esc(t[1]) + "</b><div>" + t[2].filter(function (p) { return p[0] !== "map"; }).map(function (p) { return '<button type="button" data-go="' + p[0] + '">' + esc(p[1]) + "</button>"; }).join("") + "</div></section>";
-    }).join("") + "</div>");
-  }
   function drawLook() {
     var h = TW().title("Style") + TW().seg(STYLES, eff("style"), "data-look-style");
     h += TW().title("Scale", eff("scale") + " %") + TW().seg([[70, "70%"], [80, "80%"], [85, "85%"], [90, "90%"], [100, "100%"]], eff("scale"), "data-look-scale");
-    h += TW().title("Moving lights") + TW().seg([["on", "On"], ["off", "Off"]], eff("lights"), "data-look-lights");
+    h += TW().title("Moving lights", "all five apps") + TW().seg([["on", "On"], ["off", "Off"]], eff("lights"), "data-look-lights");
     h += TW().title("When they move") + TW().seg([["auto", "Auto"], ["on", "Always"], ["off", "Never"]], eff("motion"), "data-look-motion");
     h += '<div class="u-note">Auto stops them when the phone is hot, throttling, or low on battery and not charging, and when the system asks for less motion.</div>';
     return h;
@@ -515,20 +522,22 @@
     var mem = latest("mem", r ? memPct(r) : null), bat = latest("bat", r && r.battery);
     var level = latest("level", r && r.batt ? r.batt.level : null);
     /* each chart: its title, its unit, and the value now in a live line (it changes every second with the chart) */
+    function tapeCtl(key, title) {
+      var n = tapeOf(key), i = SPEEDS.indexOf(n);
+      return '<div class="u-tape"><button type="button" class="tw-b" data-tape="' + key + '" data-faster="0" aria-label="' + esc(title) + ': slower, show more time"' + (i === SPEEDS.length - 1 ? " disabled" : "") + '>−</button><span data-tape-is="' + key + '">' + (n < 60 ? n + " s" : n / 60 + " min") + '</span><button type="button" class="tw-b" data-tape="' + key + '" data-faster="1" aria-label="' + esc(title) + ': faster, show less time"' + (i ? "" : " disabled") + ">+</button></div>";
+    }
     function chart(title, unit, key, liveKey, value, rows) {
-      return box(title, kv([["Now", value, liveKey]].concat(rows || [])) + graph(key, true), unit);
+      return box(title, kv([["Now", value, liveKey]].concat(rows || [])) + graph(key, true) + tapeCtl(key, title), unit);
     }
     if (readingValue(cpu)) h += chart("CPU temperature", "°C", "cpu", "cpu", deg(cpu), [["Thermal status", r && r.status != null ? String(r.status) : ""]]);
     if (readingValue(gpu)) h += chart("GPU temperature", "°C", "gpu", "gpu", deg(gpu));
     if (r) {
       var cl = clusters(r);
-      if (cl.length) h += box("CPU clocks", kv(cl.map(function (c, i) { return ["cpus " + c.cpus, c.cur + " / " + c.max + " MHz", "c" + i]; })) + graph("clk", true), "MHz");
+      if (cl.length) h += box("CPU clocks", kv(cl.map(function (c, i) { return ["cpus " + c.cpus, c.cur + " / " + c.max + " MHz", "c" + i]; })) + graph("clk", true) + tapeCtl("clk", "CPU clocks"), "MHz");
     }
     if (readingValue(mem)) h += chart("Memory used", "%", "mem", "mem", Number(mem).toFixed(1) + " %", [
-      ["Counted with", r && r.ramPlusEnabled ? "virtual RAM (RAM Plus)" : ""],
-      ["Physical used", r && r.physicalUsedPct != null ? Number(r.physicalUsedPct).toFixed(1) + " %" : ""],
       ["Available", r && r.memAvail ? Math.round(r.memAvail / 1024) + " MB" : ""],
-      ["Swap free", r && r.swapTotal ? Math.round(r.swapFree / 1024) + " / " + Math.round(r.swapTotal / 1024) + " MB" : ""]]);
+      ["Virtual RAM", virtualRam(r)]]);
     if (r && r.gpuBusy != null) h += chart("GPU load", "%", "busy", "busy", r.gpuBusy + " %");
     if (readingValue(bat)) h += chart("Battery temperature", "°C", "bat", "bat", deg(bat));
     if (readingValue(level)) h += chart("Battery level", "%", "level", "level", Number(level).toFixed(0) + " %");
@@ -1405,13 +1414,23 @@
     });
   }
   /* reading the mode's state is not an action: a tap on Turn on / Turn off is never swallowed by a refresh (its own flag) */
-  var meridianModeChecking = false;
+  var meridianModeChecking = false, meridianModeAuto = false, meridianModeLast = "", meridianModeAsk = 0;
+  /* by itself or not: read ({}), or set; an answer to an older question never undoes a newer choice */
+  function modeAuto(q) {
+    var n = ++meridianModeAsk;
+    start("mode.auto", q, function (r) {
+      if (n !== meridianModeAsk) return;
+      if (r && r.ok) { meridianModeAuto = !!r.on; meridianModeLast = String(r.last || ""); } else if ("on" in q) { meridianModeAuto = !q.on; meridianModeNote = (r && r.why) || "That was not saved."; }
+      if (panel === "security") draw();
+    });
+  }
   function requestMeridianMode() {
     if (meridianModeChecking || meridianModeChecked) return;
     meridianModeChecking = true;
     start("mode.state", {}, function (r) {
       meridianModeState = r && r.ok ? String(r.out || "").trim() : "unavailable";
       if (r && r.why) meridianModeNote = r.why;
+      modeAuto({});
       start("mode.list", {}, function (apps) {
         meridianModeChecking = false;
         meridianModeChecked = true;
@@ -1430,7 +1449,7 @@
       + '<div class="u-note">No Wi-Fi, or no pairing code: turn on USB debugging in Developer options, connect the phone to a computer once and run <b>adb tcpip 5555</b> (it lasts until the phone restarts), unplug, then tap Connect over USB. The first time Android asks "Allow USB debugging?": tick Always allow.</div>'
       + TW().acts('<button type="button" class="tw-b pri" data-pair="1">Pair</button><button type="button" class="tw-b" data-usb="1">Connect over USB</button><button type="button" class="tw-b" data-reconnect="1">Reconnect</button><button type="button" class="tw-b" data-elev-refresh="1">Refresh state</button>')
       + (pairNote ? '<div class="u-note">' + esc(pairNote) + "</div>" : ""), e.state === 2 ? "running" : "");
-    var mm = '<div class="u-note">Workstation mode stops the apps running in the background once (your own apps and the preinstalled Samsung and Google apps that run on their own), then Android keeps them asleep while you work. Google Play services stay on, so notifications keep working. Core saves the previous AppOps and standby-bucket settings so Turn off can restore them, including after a reboot.</div>';
+    var mm = '<div class="u-note">While Meridian is used, only Meridian and the basics run: keyboard, phone, alarms, home screen, a VPN. Workstation mode stops the other apps, Android keeps them asleep, and what is opened and left again is stopped about once a minute; never the app in front or one that plays sound. Google Play services stay on. Core saves the previous AppOps and standby-bucket settings so Turn off can restore them, including after a reboot.</div>';
     if (e.state !== 2) {
       mm += '<div class="u-note">Pair Core with Wireless debugging first. Workstation mode is unavailable until the shell helper is connected.</div>'
         + TW().acts('<button type="button" class="tw-b" data-pair="1">Pair Core</button>');
@@ -1449,6 +1468,8 @@
         mm += '<div class="u-note">Apps that are never touched: phone and dialer, default SMS, alarms and clocks, active VPN, keyboard, launcher, accessibility services, Termux and all Meridian apps.</div>'
           + TW().acts('<button type="button" class="tw-b pri" data-mode-on="1"' + (meridianModeBusy ? " disabled" : "") + '>Turn on Workstation mode</button>');
       }
+      mm += TW().row("By itself", "On whenever Meridian is used; a quarter of an hour later everything is put back.", '<button type="button" class="tw-b' + (meridianModeAuto ? " pri" : "") + '" data-mode-auto="1" aria-pressed="' + meridianModeAuto + '">' + (meridianModeAuto ? "On" : "Off") + "</button>");
+      if (meridianModeLast) mm += '<div class="u-note">' + esc(meridianModeLast) + "</div>";
       if (meridianModeNote) mm += TW().pre(meridianModeNote);
     }
     h += box("Workstation mode", mm, meridianModeState === "ACTIVE" ? "running" : "");
@@ -1471,9 +1492,7 @@
   function body() {
     if (mode === "ez") return drawEz();
     if (panel === "main") return drawMain();
-    if (panel === "map") return drawMap();
     if (panel === "look") return drawLook();
-    if (panel === "about") return drawValues("core.info");
     if (panel === "platform") return drawPlatform();
     if (panel === "monitor") return drawMonitor();
     if (panel === "governor") return drawGovernor();
@@ -1496,7 +1515,7 @@
     if (panel.indexOf("claude") === 0) return drawClaude();
     if (panel === "security") return drawSecurity();
     if (panel === "exit") return drawExit();
-    return disconnected();
+    return drawMain();   /* a page that is no more (Everything, About): Main has what stood there */
   }
   function clockHtml() {
     var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; };
@@ -1506,7 +1525,7 @@
     var info = call("core.info", {}) || {};
     var n = Object.keys(pend).length;
     var h = '<header class="u-hd"><i class="u-run"></i><div class="u-brand"><b>' + esc("Meridian Core") + " <i>UEFI</i></b><span>"
-      + esc((info.version ? "v" + info.version + " · " : "") + (mode === "ez" ? "EZ Mode" : "Advanced Mode")) + "</span></div>"
+      + esc(info.version ? "v" + info.version : "") + "</span></div>"
       + '<div class="u-side">' + (n ? '<button type="button" class="u-pend" data-go="exit">● ' + n + "</button>" : "")
       + '<div class="u-chips"><span class="pg-t" data-live="hmem">' + esc(headMem(info)) + '</span><span class="pg-t" data-live="hbat">' + esc(headBat(info)) + "</span></div>"
       + '<div class="u-clock" data-live="clock">' + clockHtml() + "</div>"
@@ -1518,7 +1537,8 @@
     }
     var panelAttrs = mode === "adv" ? ' id="core-panel" role="tabpanel" tabindex="0"' + (t ? ' aria-labelledby="core-tab-' + t[0] + '"' : ' aria-label="' + esc(alone) + '"') : "";
     h += '<main class="u-main"' + panelAttrs + '>';
-    var pages = t ? t[2].filter(function (p) { return !p[2] || p[0] === panel; }) : [];
+    var pages = t ? t[2].filter(function (p) { return !p[2] || p[0] === panel || moreOf === t[0]; }) : [];
+    if (t && pages.length < t[2].length) pages = pages.concat([["more:" + t[0], "More ›"]]);
     if (mode === "adv" && pages.length > 1) h += TW().tabs(pages, panel, "data-tab");
     h += '<div class="tw-page">' + inner + "</div></main>";
     var help = mode === "ez" ? "<b>EZ Mode.</b> The phone and Core on one screen. Advanced Mode has every setting and table." : "<b>" + esc(t ? t[1] : alone) + ".</b> " + esc(HELP[panel] || "");
@@ -1585,7 +1605,7 @@
       if (v == null || isNaN(v)) return;
       var now = Number(r.at) || Date.now(), values = hist[k], times = histAt[k];
       values.push(Number(v)); times.push(now);
-      while (times.length && (times.length > HMAX || now - times[0] > TAPE + 8000)) { times.shift(); values.shift(); }
+      while (times.length && (times.length > HMAX || now - times[0] > SPEEDS[SPEEDS.length - 1] * 1000 + 8000)) { times.shift(); values.shift(); }
     }
     push("cpu", r.cpu); push("gpu", r.gpu); push("bat", r.battery); push("mem", memPct(r)); push("busy", r.gpuBusy);
     push("level", r.batt && r.batt.level);
@@ -1601,6 +1621,14 @@
      (the page was away) the line has a gap instead of a straight stroke across it. span: the least range the y axis shows, so
      a steady reading stays a calm line and not a cliff */
   var TAPE = 30000, HOLE = 6000;
+  /* how much time one chart shows: − slower (more of it), + faster (less of it), each chart its own (the owner, 28 December) */
+  var SPEEDS = [10, 15, 30, 60, 120], tapes = {};
+  try { tapes = JSON.parse(W.localStorage.getItem("core.chart.tape") || "{}") || {}; } catch (e) { tapes = {}; }
+  function tapeOf(key) { var v = Number(tapes[key]); return SPEEDS.indexOf(v) >= 0 ? v : 30; }
+  function tapeStep(key, faster) {
+    var i = SPEEDS.indexOf(tapeOf(key)) + (faster ? -1 : 1); if (i < 0 || i >= SPEEDS.length) return tapeOf(key);
+    tapes[key] = SPEEDS[i]; try { W.localStorage.setItem("core.chart.tape", JSON.stringify(tapes)); } catch (e) { } return SPEEDS[i];
+  }
   /* how far behind: two gaps between readings, so both neighbours of the part that is drawn are known and the curve is never
      redrawn under the eye. It changes softly: a late reading slows the tape for a moment, it does not throw it back */
   function behind(at) {
@@ -1625,8 +1653,8 @@
     return (2 * u3 - 3 * u2 + 1) * v[k] + (u3 - 2 * u2 + u) * dt * m[k] + (3 * u2 - 2 * u3) * v[k + 1] + (u3 - u2) * dt * m[k + 1];
   }
   /* the points of one line at the moment t: runs of [time, value], cut where nothing was read; the last run ends at t itself */
-  function runsAt(at, v, t) {
-    var m = slopes(at, v), runs = [], run = [], from = t - TAPE, STEP = 250;
+  function runsAt(at, v, t, wide) {
+    var m = slopes(at, v), runs = [], run = [], from = t - (wide || TAPE), STEP = 250;
     for (var k = 0; k < v.length; k++) {
       if (at[k] > t) break;
       var next = k + 1 < v.length ? at[k + 1] : Infinity;
@@ -1639,18 +1667,28 @@
     if (run.length) runs.push(run);
     return runs;
   }
+  /* where nothing was read the line is thin and dashed from the last value to the next one: it says that a reading was late, and
+     the chart has no hole (a late reading left the right third of every chart empty; S26, 28 December) */
+  function bridges(at, v, t, wide) {
+    var out = [];
+    for (var k = 0; k < v.length && at[k] <= t; k++) {
+      var next = k + 1 < v.length ? at[k + 1] : Infinity; if (next < t - (wide || TAPE) || (next === Infinity ? t : next) - at[k] <= HOLE) continue;
+      out.push([[at[k], v[k]], next > t ? [t, next === Infinity ? v[k] : v[k] + (v[k + 1] - v[k]) * (t - at[k]) / (next - at[k])] : [next, v[k + 1]]]);
+    }
+    return out;
+  }
   function lines(cv, series, span) {
     if (!cv || !cv.getContext) return;
     var dpr = W.devicePixelRatio || 1, w = cv.clientWidth || 300, h = cv.clientHeight || 64, pw = Math.round(w * dpr), ph = Math.round(h * dpr);
     if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    var now = Date.now(), all = [], drawn = [];
+    var now = Date.now(), all = [], drawn = [], wide = tapeOf(cv.getAttribute && cv.getAttribute("data-graph")) * 1000;
     series.forEach(function (s) {
       if (!s.v.length || !s.at) return;
-      var t = now - behind(s.at), runs = runsAt(s.at, s.v, t);
+      var t = now - behind(s.at), runs = runsAt(s.at, s.v, t, wide);
       if (!runs.length && now - s.at[s.at.length - 1] < HOLE) { t = now; runs = [[[now, s.v[s.v.length - 1]]]]; }   /* the very first reading */
       runs.forEach(function (r) { r.forEach(function (p) { all.push(p[1]); }); });
-      drawn.push({ s: s, runs: runs, t: t });
+      drawn.push({ s: s, runs: runs, t: t, late: bridges(s.at, s.v, t, wide) });
     });
     g.strokeStyle = tint("--u-line", "rgba(110,170,255,.17)"); g.lineWidth = 1;
     for (var i = 1; i < 4; i++) { var y = Math.round(h * i / 4) + .5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
@@ -1664,7 +1702,11 @@
     scale[key] = { lo: lo, hi: hi, at: now };
     var R = w - 7, Y = function (v) { return Math.max(3, Math.min(h - 3, h - (v - lo) / (hi - lo) * h)); };
     drawn.forEach(function (d) {
-      var c = d.s.c, X = function (t) { return R - (d.t - t) / TAPE * R; }, head = null;
+      var c = d.s.c, X = function (t) { return R - (d.t - t) / wide * R; }, head = null;
+      if (g.setLineDash) d.late.forEach(function (b) {
+        g.beginPath(); g.moveTo(X(b[0][0]), Y(b[0][1])); g.lineTo(X(b[1][0]), Y(b[1][1]));
+        g.strokeStyle = c; g.lineWidth = 1.4; g.globalAlpha = .5; g.setLineDash([3, 5]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; if (b[1][0] >= d.t) head = b[1];
+      });
       d.runs.forEach(function (run) {
         g.beginPath(); run.forEach(function (p, k) { if (k) g.lineTo(X(p[0]), Y(p[1])); else g.moveTo(X(p[0]), Y(p[1])); });
         g.lineJoin = g.lineCap = "round"; g.strokeStyle = c;
@@ -1674,7 +1716,7 @@
           var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, c); gr.addColorStop(1, "transparent");
           g.globalAlpha = .18; g.fillStyle = gr; g.fill(); g.globalAlpha = 1;
         }
-        head = run[run.length - 1];
+        if (!head || run[run.length - 1][0] > head[0]) head = run[run.length - 1];
       });
       if (!head || head[0] < d.t - 50) return;
       var hx = X(head[0]), hy = Y(head[1]), beat = quiet() ? 0 : now % 1200 / 1200;
@@ -1720,7 +1762,10 @@
   /* the header's clock and the live readings: one job on the page's clock, every second. It reads Core only while
      something on screen shows readings (EZ, Monitor); the header's clock and MEM/BAT need no read of their own. */
   function second() {
-    var D = W.document; if (!D || moving()) return;   /* a finger or a scroll owns the page; the clock waits with the redraw */
+    var D = W.document; if (!D) return;
+    /* while a finger moves the page nothing on it is written anew, but the reading goes on: it had stopped too, and every chart
+       had a hole as long as the scroll (the owner found it, 28 December) */
+    if (moving()) { if (charts() && bridge()) { var r = call("tlm.phone", {}); if (r && r.at) take(r); } return; }
     var ck = D.querySelector('[data-live="clock"]'); if (ck) ck.innerHTML = clockHtml();
     if (bridge()) currentRosterState();
     live();
@@ -1733,9 +1778,10 @@
   function chartMotion(t) {
     chartFrame = 0;
     if (!charts()) return;
-    /* at most 60 frames a second, also on a 120 Hz screen; nothing is drawn while a finger scrolls the page */
+    /* at most 60 frames a second, also on a 120 Hz screen; 30 while a finger scrolls the page: the chart goes on, and the scroll
+       keeps the time it needs */
     var now = typeof t === "number" ? t : Date.now();
-    if (now - chartPaintedAt >= 15 && !moving()) { chartPaintedAt = now; paint(); }
+    if (now - chartPaintedAt >= (moving() ? 30 : 15)) { chartPaintedAt = now; paint(); }
     if (typeof W.requestAnimationFrame === "function") chartFrame = W.requestAnimationFrame(chartMotion);
   }
   /* the pages with charts (EZ and Monitor), in front, and motion is not switched off: then the charts run by themselves */
@@ -1850,6 +1896,7 @@
     if (b.hasAttribute("data-tab-ui")) { var t = TABS.filter(function (x) { return x[0] === at("data-tab-ui"); })[0]; if (t) { focusCategoryAfterDraw = true; show(t[2][0][0]); } return; }
     if (W.CoreFold.click(b)) { draw(); return; }
     var went = W.CoreApps.click(b); if (went) { note = went.note; if (went.page) { var said1 = note; show(went.page); note = said1; } if (note) draw(); return; }
+    if (b.hasAttribute("data-tab") && at("data-tab").indexOf("more:") === 0) { moreOf = at("data-tab").slice(5); draw(); return; }
     if (b.hasAttribute("data-tab")) { show(at("data-tab")); return; }
     if (b.hasAttribute("data-go")) { show(at("data-go")); return; }
     if (b.hasAttribute("data-au-studio")) { if (W.MeridianVoiceStudio && W.MeridianVoiceStudio.open) W.MeridianVoiceStudio.open(); return; }
@@ -1875,6 +1922,7 @@
       else if (k === "back") window.meridianBack();
       return;
     }
+    if (b.hasAttribute("data-tape")) { tapeStep(at("data-tape"), at("data-faster") === "1"); draw(); paint(); return; }
     if (b.hasAttribute("data-look-style")) { stage("look.style", at("data-look-style")); return; }
     if (b.hasAttribute("data-look-scale")) { stage("look.scale", Number(at("data-look-scale"))); return; }
     if (b.hasAttribute("data-look-lights")) { stage("look.lights", at("data-look-lights")); return; }
@@ -1921,7 +1969,7 @@
         }
       });
       pend = remaining;
-      if (savedLook) saveLook();
+      if (savedLook) { saveLook(); if (pending.hasOwnProperty("look.lights")) familyLights(look.lights); }
       applyLook();
       note = failures.length ? (Object.keys(pending).length > Object.keys(remaining).length ? "Other changes were saved. " : "") + failures.join(" ") : "Saved.";
       draw(); return;
@@ -2044,6 +2092,7 @@
       var selectedMessages = [], msgNodes = W.document.querySelectorAll ? W.document.querySelectorAll('[data-mode-msg]') : [];
       Array.prototype.forEach.call(msgNodes, function (n) { if (n.checked) selectedMessages.push(n.getAttribute("data-mode-msg")); });
       meridianModeBusy = true; meridianModeNote = "Applying Workstation mode…"; draw();
+      if (meridianModeAuto) modeAuto({ on: true, messaging: selectedMessages.join(",") });
       start("mode.apply", { messaging: selectedMessages.join(",") }, function (r) {
         meridianModeBusy = false;
         meridianModeState = r && r.ok && /ACTIVE/.test(r.out || "") ? "ACTIVE" : "unavailable";
@@ -2053,9 +2102,15 @@
       });
       return;
     }
+    if (b.hasAttribute("data-mode-auto")) {
+      meridianModeAuto = !meridianModeAuto; draw();
+      modeAuto({ on: meridianModeAuto });
+      return;
+    }
     if (b.hasAttribute("data-mode-off")) {
       if (meridianModeBusy) return;
       meridianModeBusy = true; meridianModeNote = "Restoring the previous app settings…"; draw();
+      if (meridianModeAuto) { meridianModeAuto = false; modeAuto({ on: false }); }   /* off means off, not off for a minute */
       start("mode.restore", {}, function (r) {
         meridianModeBusy = false;
         meridianModeState = r && r.ok && /OFF/.test(r.out || "") ? "OFF" : "ACTIVE";
@@ -2065,7 +2120,17 @@
       return;
     }
     if (b.hasAttribute("data-elev-refresh")) { elevationState = null; elevationStateAt = 0; meridianModeChecked = false; requestElevationState(); requestMeridianMode(); draw(); return; }
-    if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
+    if (b.hasAttribute("data-leave")) { var lv = call("health.leave", { id: at("data-leave") }); note = lv && lv.ok ? "Hidden for a day." : "It was not hidden: " + ((lv && lv.why) || "no answer") + "."; healthState = null; healthStateAt = 0; requestHealthState(); draw(); return; }
+    if (b.hasAttribute("data-ev-open")) {
+      var ei = at("data-ev-open"), H = W.CoreHealth; if (H.record(ei)) { H.record(ei, null); draw(); return; }
+      H.record(ei, { busy: true }); draw();
+      start("health.evidence", { id: ei }, function (r) { H.record(ei, { text: r && r.ok ? r.text : "The record could not be read: " + ((r && r.why) || "no answer") }); draw(); }); return;
+    }
+    if (b.hasAttribute("data-ev-copy")) { var ec = at("data-ev-copy"), er = W.CoreHealth.record(ec); if (er) copyText(er.text, function (ok) { er.copied = ok !== false; if (ok === false) note = "It could not be copied."; draw(); }); return; }
+    if (b.hasAttribute("data-ev-ask")) {
+      var ea = at("data-ev-ask"), it = ((currentHealthState() || {}).items || []).filter(function (x) { return x.id === ea; })[0];
+      if (it && W.MeridianAurora && W.MeridianAurora.finding) W.MeridianAurora.finding(it); else note = "Aurora is switched off (Assistants, Aurora)."; draw(); return;
+    }
     if (b.hasAttribute("data-remove")) {
       if (setupCheckBusy) return;
       var removePath = at("data-remove");
@@ -2268,7 +2333,7 @@
     dataShim();
     var first = firstPanel(call("setup.state", {}));
     if (first === "setup") { mode = "adv"; panel = "setup"; } else { mode = "ez"; panel = "main"; }
-    applyLook();
+    applyLook(); familyLights();
     if (W.document.addEventListener) { W.document.addEventListener("click", onClick); W.document.addEventListener("keydown", onKey); W.document.addEventListener("input", onInput); W.document.addEventListener("change", onInput);
       /* a finger that moves the page, or a wheel, is the owner choosing a new place: the place a short panel could not hold
          (scrollWanted) is forgotten, or the next redraw pulled the page back down to it (Theme Studio, 2026-12-20) */
@@ -2278,7 +2343,7 @@
       W.document.addEventListener("wheel", function () { scrollWanted = 0; }, { passive: true });
       W.document.addEventListener("touchend", up, { passive: true }); W.document.addEventListener("touchcancel", up, { passive: true });
       W.document.addEventListener("scroll", function () { scrollAt = Date.now(); }, true);
-      W.document.addEventListener("visibilitychange", syncLive);
+      W.document.addEventListener("visibilitychange", function () { syncLive(); if (!W.document.hidden) familyLights(); });
     }
     drawNow();
     startLive();
@@ -2319,6 +2384,7 @@
     health: function () { W.coreView("health"); },
     knowledge: function () { W.coreView("knowledge"); },
     models: function () { W.coreView("boot"); },
+    guide: function () { var G = null; try { G = MeridianPage.need("shell.guide"); } catch (e) { G = null; } if (G) G.open("start"); },
     aurora: function () {
       if (W.MeridianAurora && typeof W.MeridianAurora.open === "function" && (!W.MeridianAurora.enabled || W.MeridianAurora.enabled())) W.MeridianAurora.open();
       else W.coreView("aurora");

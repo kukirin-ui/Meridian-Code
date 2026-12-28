@@ -7,8 +7,8 @@ import meridian.kernel.json.Json;
 
 /**
  * The family's shared settings, as the old Chat shell kept them (smali FamilyPrefs.a, FamilyPrefs$Link.get and put):
- * only seven keys pass, each a true/false or a word of at most 24 characters; the newest copy among Core and the family
- * apps wins; a write that changes nothing is not made.
+ * only the shared keys pass, each a true/false or a word of at most 24 characters; the newest copy among Core and the family
+ * apps wins.
  */
 public final class FamilyPrefsRules {
     private FamilyPrefsRules() { }
@@ -21,13 +21,6 @@ public final class FamilyPrefsRules {
 
     /** a: what passes of a settings text, in the old key order; nothing on a text that is not an object */
     public static Map<String, Object> filter(String json) { return FamilyPrefsShape.filter(json); }
-
-    /** put: the same keys with the same values (as text) as what is kept already */
-    public static boolean same(Map<String, Object> in, Map<String, Object> kept) {
-        if (in.size() != kept.size()) return false;
-        for (Map.Entry<String, Object> e : in.entrySet()) if (!String.valueOf(e.getValue()).equals(String.valueOf(kept.get(e.getKey())))) return false;
-        return true;
-    }
 
     /** get: Core's copy, else the newest app copy; the page gets the filtered settings with _ts, or "" */
     public static String pick(Object[] core, List<Object[]> apps) {

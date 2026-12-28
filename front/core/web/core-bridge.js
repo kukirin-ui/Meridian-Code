@@ -50,9 +50,15 @@
       var st2 = parse(auralis("state", "{}"));
       return st2 && st2.heard ? JSON.stringify(st2.heard) : "";
     }
+    /* the family's own values: the owner's name told to Aurora in any app, her talk, Chat's last turns, Core's work records.
+       Core's page kept its own copy of these up to 4.2.4, so in Core she did not know his name (S26, 28 December) */
+    if (shared(ns, key)) { var w = callCore("kv.get", { ns: ns, k: key }); if (/^\{"ok":false\b/.test(w)) w = "";   /* a refusal is no value */
+      if (w || ns !== "auralis" && ns !== "aurora") return w; }
     try { var v = localStorage.getItem(storeKey(ns, key)); return v == null ? "" : v; } catch (e) { return ""; }
   }
+  function shared(ns, key) { return ns === "port.tlm.work.core" || ns === "auralis" && key === "name" || (ns === "aurora" || ns === "chat") && key === "talk" || ns === "aurora" && key === "asked"; }
   function put(ns, key, val) {
+    if (shared(ns, key) && ns !== "chat") callCore("kv.put", { ns: ns, k: key, v: String(val == null ? "" : val) });
     try { localStorage.setItem(storeKey(ns, key), String(val == null ? "" : val)); return "1"; } catch (e) { return "0"; }
   }
   function list(ns) {
@@ -73,6 +79,19 @@
     }
     return JSON.stringify({ ok: false, why: "Core handles Core actions directly" });
   }
+  /* Core's work service for Core's own page, as the apps have it (bus/link Work.java), and only what Aurora needs here: a
+     model's answer, or which model would give it, by the name of a job */
+  if (hasCore() && !W.MeridianWork) W.MeridianWork = {
+    app: function () { return "core"; },
+    available: function () { return hasCore() ? "1" : "0"; },
+    start: function (kind, id, json) {
+      var q = parse(json) || {};
+      if (kind === "http" && q.job && !q.url) return callCore("model.start", { id: String(id), job: String(q.job), path: String(q.path || ""), body: String(q.body || ""), pick: String(q.pick || "") }) === "ok" ? "ok" : "no";
+      if (kind === "route" && q.job) return callCore("model.start", { id: String(id), job: String(q.job), pick: String(q.pick || ""), route: true, text: String(q.text || "").slice(0, 8000) }) === "ok" ? "ok" : "no";
+      return "Core does this itself.";
+    },
+    cancel: function (id) { return callCore("model.stop", { id: String(id) }); }
+  };
   W.MeridianData = {
     available: function () { return hasCore() ? "1" : "0"; },
     auralis: auralis,

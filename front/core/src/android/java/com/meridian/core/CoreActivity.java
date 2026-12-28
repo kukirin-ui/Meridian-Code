@@ -453,6 +453,7 @@ public class CoreActivity extends Activity {
                 case "gov.state": return meridian.kernel.json.Json.json(com.meridian.core.mem.CoreGovernor.state(c));
                 case "board.state": return meridian.kernel.json.Json.json(com.meridian.core.pulse.CoreBoard.state(c, a.optString("owner", "").isEmpty() ? null : a.optString("owner"), a.optBoolean("force", false)));
                 case "health.repair": return Maintenance.repair(c, a.optString("id"), "owner").toString();
+                case "health.evidence": return Maintenance.evidence(c, a.optString("id")).toString();
                 case "health.leave": Maintenance.leave(c, a.optString("id")); return "{\"ok\":true}";
                 case "health.mode": Maintenance.setMode(c, a.optString("mode")); return "{\"ok\":true}";
                 case "roster": return Maintenance.roster(c).toString();
@@ -555,6 +556,15 @@ public class CoreActivity extends Activity {
                     }
                     return new JSONObject().put("ok", true).put("apps", apps).toString();
                 }
+                case "family.look": {   /* the look all five apps share: read it, or change the moving light for all of them */
+                    com.meridian.core.settings.FamilyPrefs fp = new com.meridian.core.settings.FamilyPrefs(c);
+                    if (a.has("lights")) fp.put(new JSONObject().put("lights", "off".equals(a.optString("lights")) ? "off" : "on").toString(), System.currentTimeMillis());
+                    return new JSONObject().put("ok", true).put("lights", new JSONObject(fp.json()).optString("lights", "on")).toString();
+                }
+                case "mode.auto": {   /* by itself whenever Meridian is used: read it, or set it with on */
+                    if (a.has("on")) OnlyMeridian.byItself(c, a.optBoolean("on"), a.has("messaging") ? a.optString("messaging", "") : null);
+                    return new JSONObject().put("ok", true).put("on", OnlyMeridian.byItself(c)).put("last", OnlyMeridian.last()).toString();
+                }
                 case "mode.state":
                 case "mode.apply":
                 case "mode.restore": {
@@ -605,6 +615,18 @@ public class CoreActivity extends Activity {
                     JSONObject args = a.optJSONObject("args");
                     return com.meridian.core.auralis.Auralis.handle(c, op, args == null ? "{}" : args.toString(), "core").toString();
                 }
+                /* what the family shares with Aurora, for Core's own page: the owner's name, her talk, Chat's last turns, and the
+                   record of a model answer Core's page asked for (NativeConfirm names each) */
+                case "kv.get": case "kv.put": {
+                    android.os.Bundle x = new android.os.Bundle(); x.putString("k", a.optString("k"));
+                    if ("kv.put".equals(method)) x.putString("v", a.optString("v"));
+                    android.os.Bundle r = com.meridian.core.data.FamilyDataProvider.own(c, method.substring(3), a.optString("ns"), x);
+                    String v = r == null ? null : r.getString("v");
+                    return "kv.get".equals(method) ? (v == null ? "" : v) : r != null && r.getString("err") == null ? "1" : "0";
+                }
+                /* a model's answer or which model would give it, for Aurora on Core's own page: a job, never an address */
+                case "model.start": return com.meridian.core.work.CorePorts.model(c, a.optString("id"), a.optString("job"), a.optString("path"), a.optString("body"), a.optString("pick"), a.optBoolean("route"), a.optString("text"));
+                case "model.stop": return com.meridian.core.work.CorePorts.stopModel(c, a.optString("id"));
                 /* the suite's theme (prm.theme): Core's page is its only publisher (front/theme meridian-theme.js publishes through data.pub) */
                 /* J10 the wallpaper's accent (Android 12+'s dynamic colour), for Theme Studio's "From my wallpaper" */
                 case "wallpaper.colour": {
@@ -667,7 +689,7 @@ public class CoreActivity extends Activity {
 
     private boolean closing() { return isFinishing() || isDestroyed(); }
 
-    static boolean isLong(String m) { return "ask.run".equals(m) || "gov.state".equals(m) || "board.state".equals(m) || "mode.state".equals(m) || "mode.list".equals(m) || "mode.apply".equals(m) || "mode.restore".equals(m) || "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m) || "selftest.start".equals(m)
+    static boolean isLong(String m) { return "ask.run".equals(m) || "gov.state".equals(m) || "board.state".equals(m) || "mode.state".equals(m) || "mode.list".equals(m) || "health.evidence".equals(m) || "mode.apply".equals(m) || "mode.auto".equals(m) || "mode.restore".equals(m) || "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m) || "selftest.start".equals(m)
         || "termux.connect".equals(m) || "net.probe".equals(m) || "online.status".equals(m) || "online.trip".equals(m) || "online.watch".equals(m) || "online.answer".equals(m) || "online.on".equals(m) || "online.off".equals(m) || "online.allow".equals(m) || "online.refuse".equals(m) || "online.revoke".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m) || "knowledge.state".equals(m) || "playbooks.state".equals(m) || "aurora.state".equals(m) || "roster".equals(m) || "knowledge.pack".equals(m); }
 
     private final class Bridge {

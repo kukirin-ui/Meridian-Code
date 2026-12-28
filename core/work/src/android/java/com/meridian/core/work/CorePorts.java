@@ -76,6 +76,16 @@ public final class CorePorts {
         return new JSONObject().put("ok", true).put("ports", out).toString();
     }
 
+    /** what is on a port now, read in Termux: its process and since when, whether it answers, and the end of its own log. Blocks up to 20 s */
+    public static String evidence(Context c, int port) {
+        String p = String.valueOf(port);
+        String cmd = "P=" + p + "; ps -A -o pid,etime,rss,args 2>/dev/null | grep -- \"--port $P\" | grep -v 'grep\\|meridian-hold' | cut -c1-200 | sed 's/^/process: /' | head -n 3; "
+            + "R=$(curl -s -m 5 -w ' in %{time_total} s' http://127.0.0.1:$P/health 2>/dev/null | cut -c1-300); echo \"answer: ${R:-none in 5 s}\"; "
+            + "for L in \"$HOME/.meridian/ports/$P/server.log\" $([ $P = 8086 ] && echo \"$HOME/.meridian/logs/vector-search-server.log\"); do [ -f \"$L\" ] && { echo \"log: $L, $(wc -c < \"$L\") bytes\"; tail -n 14 \"$L\" | cut -c1-220; }; done; true";
+        TermuxRunner.Streamed s = TermuxRunner.stream(c, null, cmd, null, 20000);
+        return s.text == null || s.text.trim().isEmpty() ? "Termux did not answer: " + s.err : s.text.trim();
+    }
+
     /** starts one port through Core's wake job (its Fit decides first); the result lands on tlm.work.core under the id */
     public static String start(Context c, int port) throws Exception { return start(c, port, false); }
     /** fresh: its preset was just changed, so a server that runs something else is replaced */
@@ -84,6 +94,20 @@ public final class CorePorts {
         Intent i = new Intent(c, WorkService.class).setAction(WorkService.ACTION).putExtra("kind", "wake").putExtra("app", "core").putExtra("id", id).putExtra("job", String.valueOf(port)).putExtra("on", fresh);
         if (android.os.Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
         return new JSONObject().put("ok", true).put("id", id).put("note", "Core starts " + port + " if it fits in RAM").toString();
+    }
+
+    /** Aurora on Core's own page asks a model: the same work job as an app's (MeridianWork http or route), always by a job's name.
+        Its record is read like any other: tlm.work.core, by id */
+    public static String model(Context c, String id, String job, String path, String body, String pick, boolean route, String text) {
+        Intent i = new Intent(c, WorkService.class).setAction(WorkService.ACTION).putExtra("kind", route ? "route" : "http").putExtra("app", "core").putExtra("id", id)
+            .putExtra("job", job).putExtra("path", path.isEmpty() ? "/v1/chat/completions" : path).putExtra("body", body).putExtra("pick", pick).putExtra("text", text).putExtra("chars", String.valueOf(text.length()));
+        if (android.os.Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+        return "ok";
+    }
+    public static String stopModel(Context c, String id) {
+        Intent i = new Intent(c, WorkService.class).setAction(WorkService.ACTION).putExtra("kind", "cancel").putExtra("app", "core").putExtra("id", id);
+        if (android.os.Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+        return "ok";
     }
 
     /** Aurora's Turbo from Core's page: a "turbo" work job (on, off, or job "state"); the page follows it with result(id) */

@@ -80,10 +80,29 @@
     }
   };
   var readPrefsStable = readPrefs();
-  /* the old cross-app pull (MeridianFamily provider) could bring back a stale value: one store now, so it is off */
-  try {
-    Object.defineProperty(W, 'mFamilyPrefsPull', { configurable: true, get: function () { return function () { }; }, set: function () { } });
-  } catch (e) { }
+  /* One look and feel in all five apps: what the owner changes in one goes to Core's copy (only what he changed), and every app
+     takes the newest when it is opened, comes back, or another app says something changed (FamilyPrefs Link: pull). This is
+     the only place that reads or writes it. It had been switched off since the five apps were one: each kept its own, so
+     Gaming stood still with Motion Off while the others moved (S26, 28 December). The accent stays each app's own. */
+  var FAM = ['theme', 'lang', 'motion', 'haptics', 'notices', 'refresh', 'lights', 'level', 'showcase'];
+  function famNorm(k, v) { return k === 'motion' ? (v === false || v === 'false' ? 'system' : normMotion(v)) : k === 'haptics' || k === 'notices' ? v === true || v === 'true' || v === '1' : String(v); }
+  function famShared(p) { var o = {}; FAM.forEach(function (k) { if (p[k] !== undefined) o[k] = famNorm(k, p[k]); }); return o; }
+  function famPut(o) { var L = W.MeridianFamily; if (!L || typeof L.put !== 'function' || !Object.keys(o).length) return; try { L.put(JSON.stringify(o)); } catch (e) { } }
+  function famPull() {
+    var L = W.MeridianFamily, s = null; if (!L || typeof L.get !== 'function') return;
+    try { s = JSON.parse(L.get() || 'null'); } catch (e) { s = null; } if (!s) return;
+    var p = readPrefs(), ch = false;
+    FAM.forEach(function (k) { if (s[k] === undefined) return; var v = famNorm(k, s[k]); if (p[k] !== undefined && String(famNorm(k, p[k])) === String(v)) return; p[k] = v; ch = true; });
+    if (ch) { p._t = Date.now(); lsSet('m-prefs', JSON.stringify(p)); legacyOut(p); readPrefsStable = p; famSeen = famShared(p); adoptExternal(); lightsNow(p); }
+    try { W.dispatchEvent(new CustomEvent('meridian-family', { detail: s })); } catch (e) { }   /* what is not look and feel (vpnOnly) */
+  }
+  var famSeen = famShared(readPrefs());
+  function famPush() { var now = famShared(readPrefs()), o = {}; Object.keys(now).forEach(function (k) { if (String(now[k]) !== String(famSeen[k])) o[k] = now[k]; }); famSeen = now; famPut(o); }
+  W.mfxFamilyPut = famPut;
+  W.mFamilyPrefsPull = famPull;
+  /* the one light: its own switch. Motion is about tilt and moving backgrounds; it no longer puts the light out */
+  function lightsNow(p) { if (R && R.setAttribute) R.setAttribute('data-mlights', (p || readPrefs()).lights === 'off' ? 'off' : 'on'); }
+  lightsNow();
   W.mfxPrefs = function () { return readPrefs(); };
   W.mfxSetPref = function (k, v) { var p = readPrefs(); p[k] = v; localStorage.setItem('m-prefs', JSON.stringify(p)); };
 
@@ -129,7 +148,7 @@
     } catch (e) { }
     look();
   }
-  function prefsChanged() { lastSeen = JSON.stringify(pick(readPrefs())); setTimeout(look, 0); }
+  function prefsChanged() { lastSeen = JSON.stringify(pick(readPrefs())); famPush(); lightsNow(); setTimeout(look, 0); }
   W.addEventListener('storage', function (e) { if (e.key === 'm-prefs' || LEGACY[e.key]) adoptExternal(); if (e.key === 'mfx-state') beat(true); });
 
   /* ================= 2. look (no forced accent, no forced text colours) ================= */
@@ -548,7 +567,7 @@
   D.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('[data-mfx-level]') : null; if (!b) return;
     var v = b.getAttribute('data-mfx-level');
-    try { var o = JSON.parse(lsGet('m-prefs') || '{}') || {}; o.level = v; o._t = Date.now(); lsSet('m-prefs', JSON.stringify(o)); } catch (er) { }
+    try { var o = JSON.parse(lsGet('m-prefs') || '{}') || {}; o.level = v; o._t = Date.now(); lsSet('m-prefs', JSON.stringify(o)); famPush(); } catch (er) { }
     try { if (typeof MeridianPage.need("app.prefs") !== 'undefined' && MeridianPage.need("app.prefs")) MeridianPage.need("app.prefs").level = v; } catch (er) { }
     Array.prototype.forEach.call(D.querySelectorAll('[data-mfx-level]'), function (x) { x.classList.toggle('on', x.getAttribute('data-mfx-level') === v); });
     if (W.MfxGL && W.MfxGL.refresh) W.MfxGL.refresh();
@@ -564,7 +583,7 @@
     '.mfam-range{display:flex;align-items:center;gap:10px;font-size:12px}.mfam-range>span{opacity:.75}.mfam-about{display:grid;gap:10px}.mfam-about p{margin:0;line-height:1.5}#mfam-lic{position:fixed;inset:0;z-index:2147483000;overflow:auto;padding:18px 18px 40px;background:rgb(8 9 20 / .98);color:#eef1f8;font-size:14px;line-height:1.5}html.mfx-light #mfam-lic{background:rgb(246 247 252 / .98);color:#141826}#mfam-lic p{margin:8px 0}.mfam-lich{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}.mfam-lich>b{font-size:18px}.mfam-lich>button{min-height:40px;padding:0 16px;border-radius:999px;font:inherit;cursor:pointer}#mfam-lic summary{cursor:pointer;padding:10px 0;font-weight:600}#mfam-lic pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,monospace;margin:0 0 10px;opacity:.9}.mfam-range>input{flex:1 1 auto;min-width:0;height:40px;margin:0;accent-color:var(--mfx-a,var(--accent,#48d8ff))}';
   var FAM_SW = { meridian: 'conic-gradient(from 210deg,#48d8ff,#b45cff,#48d8ff)' };
   var FAM_TXT = {
-    en: { look: 'Look', feel: 'Feel', theme: 'Theme', colour: 'Colour', language: 'Language', motion: 'Motion', level: 'Motion level', showcase: 'Showcase', windowRow: 'Window', clear: 'Clear', solid: 'Solid', haptics: 'Haptics', notices: 'Notices',
+    en: { look: 'Look', feel: 'Feel', theme: 'Theme', colour: 'Colour', language: 'Language', motion: 'Motion', lights: 'Moving lights', level: 'Motion level', showcase: 'Showcase', windowRow: 'Window', clear: 'Clear', solid: 'Solid', haptics: 'Haptics', notices: 'Notices',
       system: 'System', dark: 'Dark', light: 'Light', oled: 'OLED', on: 'On', off: 'Off', high: 'High', mid: 'Mid', low: 'Low',
       noticesNote: 'Messages on this phone only. Meridian sends no push notifications.',
       showcaseNote: 'On shows the full picture with every effect. Off keeps a calm window behind the text.',
@@ -576,6 +595,7 @@
     if (k === 'motion') return normMotion(p.motion);
     if (k === 'lang') return 'en';
     if (k === 'showcase') return p.showcase === 'on' ? 'on' : 'off';
+    if (k === 'lights') return p.lights === 'off' ? 'off' : 'on';
     if (k === 'haptics' || k === 'notices') return p[k] === false || p[k] === 'false' || p[k] === '0' ? 'false' : 'true';
     return '';
   }
@@ -617,6 +637,7 @@
         + famLine(T.windowRow, '', famRange(T));
       var feel = TW.title(T.feel)
         + famLine(T.motion, '', famSeg('motion', [['system', T.system], ['full', T.on], ['reduce', T.off]], p, T.motion))
+        + famLine(T.lights, '', famSeg('lights', [['on', T.on], ['off', T.off]], p, T.lights))
         + famLine(T.level, '', W.MfxLevel.html())
         + famLine(T.showcase, T.showcaseNote, famSeg('showcase', [['off', T.off], ['on', T.on]], p, T.showcase))
         + famLine(T.haptics, '', famSeg('haptics', [['true', T.on], ['false', T.off]], p, T.haptics))
@@ -637,6 +658,7 @@
           famRow(T.windowRow, famRange(T)) +
         '</section><section class="mfam-g"><b>' + T.feel + '</b>' +
           famRow(T.motion, famSeg('motion', [['system', T.system], ['full', T.on], ['reduce', T.off]], p, T.motion)) +
+          famRow(T.lights, famSeg('lights', [['on', T.on], ['off', T.off]], p, T.lights)) +
           famRow(T.level, W.MfxLevel.html()) +
           famRow(T.showcase, famSeg('showcase', [['off', T.off], ['on', T.on]], p, T.showcase) + '<p class="mfam-note">' + T.showcaseNote + '</p>') +
           famRow(T.haptics, famSeg('haptics', [['true', T.on], ['false', T.off]], p, T.haptics)) +

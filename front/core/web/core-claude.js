@@ -10,6 +10,12 @@
   if (W.CoreClaude) return;
   /* version, what the owner saw, what it was. "" = still open. A line gets its version in the same change that repairs it. */
   var FOUND = [
+    ["4.2.5", "Health called a port dead that ran and answered", "Three late answers while the phone was busy, and Core never looked again. Now a minute of silence counts, and a port that answers is no longer on the list."],
+    ["4.2.5", "Every start of a model prepared the graphics chip anew", "4 to 5 seconds each time, on every phone: llama.cpp gave the driver no place to keep its work. Now it is kept on the phone."],
+    ["4.2.5", "Models were refused although they fit", "2.3 GB that the graphics driver holds and gives back at once were not counted as free."],
+    ["4.2.5", "Aurora did not know your name in Core", "Core's page kept a copy of its own and had no way to a model. It now shares both with the other apps."],
+    ["4.2.5", "The Coder, the Fixer and Media stopped when you left", "Only the Auto feed asked Core to keep its app awake. Now every long work does."],
+    ["4.2.5", "Memory was 35 % and 71 % on one screen", "One counted virtual RAM. Now the real RAM is the number, and virtual RAM has its own line."],
     ["4.2.4", "There was no search by meaning, and Setup could not end", "What Core hands Termux lacked the Knowledge Tree since 18 December, so the index was never made and Setup began again each time."],
     ["4.2.4", "The cards' vectors took a phone over an hour", "32 at once also ran into their time limit. Now they come with Core, and a phone makes only those of new cards."],
     ["4.2.4", "Engines that are there were called out of date", "Setup wrote them down only at its very end. Now it does so when each one is installed."],

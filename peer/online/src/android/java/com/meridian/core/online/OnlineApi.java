@@ -51,6 +51,9 @@ public final class OnlineApi {
     private static volatile Map<String, Object> open; private static volatile Boolean said; private static volatile CountDownLatch waits;
     private static final Object ONE = new Object();   /* one question about a tool at a time */
 
+    /** Online is switched on: an agent works on this phone, and the owner talks to it in its app */
+    public static boolean on() { return gate != null; }
+
     public static synchronized void install(Context c) {
         app = c.getApplicationContext() != null ? c.getApplicationContext() : c;
         come = new OwnerQuestion(app, "meridian-online", "Agents from outside", "An online agent wants to use Meridian's tools", COME, "An agent wants to come in");

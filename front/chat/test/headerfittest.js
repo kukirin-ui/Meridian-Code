@@ -11,8 +11,10 @@ const a = K.app("chat");
 let h = String(a.run("portChip()"));
 const vis = h.replace(/<select[\s\S]*<\/select>/, "").replace(/<[^>]+>/g, "");
 ok(/^\d{4}$/.test(vis.trim()), "the chip shows only the port number", vis);
-ok(/<option value="8080"[^>]*>8080 · [A-Z]/.test(h) && /title="8080 · [A-Z]/.test(h), "the full name is in the picker and the chip's title", h.slice(0, 300));
-ok(/id="xport"/.test(h) && /aria-label="The port I work in: 8080 · /.test(h), "the picker keeps its id and says the full name to TalkBack");
+a.run("X.mesh.models = [{ id: 'q', name: 'Qwen3.5-4B', file: 'q.gguf' }]; pipeState().fixer = 'q'; X.workPort = 0;"); h = String(a.run("portChip()"));
+ok(/<option value="8080"[^>]*>Qwen3\.5-4B · 8080</.test(h) && /title="8080 · Qwen3\.5-4B"/.test(h), "the picker says which model answers on which port", h.slice(0, 300));
+ok(/id="xport"/.test(h) && /aria-label="Who answers: 8080 · Qwen3\.5-4B"/.test(h), "the picker keeps its id and says the full name to TalkBack");
+ok(!/>[^<]*8084</.test(h) && !/>[^<]*8085</.test(h) && /<option value="8081"[^>]*disabled/.test(h), "no embedding or reranking port to talk to, and a port without a model cannot be picked", h);
 /* Tweaks' own wiring (PhonePage.wire) with stand-in tab buttons: the tap must not call scrollIntoView, which also
    scrolls the app frame sideways when the tab row is wider than the screen */
 a.run("window.__siv = 0; window.__btns = ['models', 'guard'].map(function (k) { return { k: k, getAttribute: function (n) { return n === 'data-pgsec' ? k : null; }, scrollIntoView: function () { window.__siv++; } }; });"

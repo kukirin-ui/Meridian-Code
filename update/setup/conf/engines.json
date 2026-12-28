@@ -1,15 +1,15 @@
 {
   "about": "Where setup downloads each port's ready-built engine. tools/build/engine/build-engine.sh makes the packages, tools/engines.sh puts them on GitHub with a release and checks them; a test and the release stop when one is missing. Ports that share a package share the url, sha256 and bytes.",
   "8080": {
-    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-gpu-9aeaa889c6f6-android-arm64.tar.gz",
-    "sha256": "03699e00e3ba7818bb16a6886b905ddd806799bbfd257c88b1ab00461a042219",
-    "bytes": 19885116,
+    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-gpu-9aeaa889c6f6-7e8ca7-android-arm64.tar.gz",
+    "sha256": "c5361bdba189d077f60ed6e91c4be92217b3406454e426d1d7855105c55998f9",
+    "bytes": 19887769,
     "llamaRef": "9aeaa889c6f6b1bb8073a4788c76b139de9229eb"
   },
   "8081": {
-    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-gpu-9aeaa889c6f6-android-arm64.tar.gz",
-    "sha256": "03699e00e3ba7818bb16a6886b905ddd806799bbfd257c88b1ab00461a042219",
-    "bytes": 19885116,
+    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-gpu-9aeaa889c6f6-7e8ca7-android-arm64.tar.gz",
+    "sha256": "c5361bdba189d077f60ed6e91c4be92217b3406454e426d1d7855105c55998f9",
+    "bytes": 19887769,
     "llamaRef": "9aeaa889c6f6b1bb8073a4788c76b139de9229eb"
   },
   "8082": {
@@ -19,9 +19,9 @@
     "llamaRef": "9aeaa889c6f6b1bb8073a4788c76b139de9229eb"
   },
   "8083": {
-    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-gpu-9aeaa889c6f6-android-arm64.tar.gz",
-    "sha256": "03699e00e3ba7818bb16a6886b905ddd806799bbfd257c88b1ab00461a042219",
-    "bytes": 19885116,
+    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-gpu-9aeaa889c6f6-7e8ca7-android-arm64.tar.gz",
+    "sha256": "c5361bdba189d077f60ed6e91c4be92217b3406454e426d1d7855105c55998f9",
+    "bytes": 19887769,
     "llamaRef": "9aeaa889c6f6b1bb8073a4788c76b139de9229eb"
   },
   "8084": {

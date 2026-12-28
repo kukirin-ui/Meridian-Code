@@ -87,6 +87,18 @@ public class SupervisorTest {
         assertTrue(sup.startAll().isEmpty()); assertEquals(State.RUNNING, sup.state("w"));
     }
 
+    /** S26, 28 December: port 8086 had run for 81 minutes and answered, and stood as "gave up" for good */
+    @Test public void aChildSeenAtWorkIsNoLongerGivenUp() {
+        Supervisor sup = make(Strategy.ONE_FOR_ONE, new Child("p", Restart.PERMANENT, 1, 60_000));
+        sup.startAll();
+        assertFalse("a running child needs no news", sup.seen("p"));
+        sup.apply(sup.exited("p", false, "late"));
+        assertEquals(Outcome.GAVE_UP, sup.exited("p", false, "late").outcome);
+        assertTrue(sup.seen("p")); assertEquals(State.RUNNING, sup.state("p"));
+        assertEquals("its history is forgotten: the next death is a first one", Outcome.RESTART, sup.exited("p", false, "killed").outcome);
+        assertFalse("a name nobody keeps", sup.seen("stranger"));
+    }
+
     @Test public void everyStartAndEveryEndIsABeat() {
         List<String> beats = new ArrayList<>();
         Supervisor sup = new Supervisor(Strategy.ONE_FOR_ONE, List.of(new Child("w", Restart.PERMANENT, 1, 60_000)), starter, recorder,

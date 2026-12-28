@@ -133,7 +133,7 @@ final class Scripts {
             + "for z in /sys/class/thermal/thermal_zone*; do ty=$(cat $z/type 2>/dev/null); case \"$ty\" in *gpu*|*GPU*|*g3d*|*G3D*) echo \"TEMP=$(cat $z/temp 2>/dev/null)\"; break;; esac; done\n", new Arg("DIR", SYS), new Arg("CUR", NODE), new Arg("MIN", NODE), new Arg("MAX", NODE), new Arg("GOV", NODE));
         add("tune.tele", null, 0, "echo \"@STAT\"; head -n 14 /proc/stat\n"
             + "for c in /sys/devices/system/cpu/cpu[0-9]*; do n=${c##*cpu}; echo \"F $n $(cat $c/cpufreq/scaling_cur_freq 2>/dev/null || echo 0) $(cat $c/cpufreq/cpuinfo_max_freq 2>/dev/null || echo 0) $(cat $c/online 2>/dev/null || echo 1)\"; done\n"
-            + "grep -E \"^(MemTotal|MemAvailable|SwapTotal|SwapFree):\" /proc/meminfo\n"
+            + "grep -E \"^(MemTotal|MemAvailable|GpuFreePagePool|GPUReclaim|SwapTotal|SwapFree):\" /proc/meminfo\n"
             + "g=/sys/kernel/gpu; [ -d $g ] || g=/sys/class/kgsl/kgsl-3d0\n"
             + "for f in gpu_busy gpu_utilization utilization gpu_load load gpu_busy_percentage gpubusy; do if [ -r $g/$f ]; then echo \"GB $(head -n1 $g/$f 2>/dev/null)\"; break; fi; done\n"
             + "echo \"GV $(cat $g/gpu_governor 2>/dev/null || cat $g/devfreq/governor 2>/dev/null)\"\n"
@@ -209,7 +209,7 @@ final class Scripts {
             + "setsid sh $G/guard.sh $G $1 $2 $3 $4 >/dev/null 2>&1 </dev/null &\n"
             + "echo $! > $G/pid\n"
             + "sleep 1; if kill -0 $(cat $G/pid) 2>/dev/null; then echo \"NOW=on\"; else echo \"NOW=off\"; echo \"MERIDIAN_REFUSED heat-guard\"; fi\n", new Arg("CPU", Pattern.compile("3[0-9]|[4-9][0-9]|10[0-9]|110")), new Arg("GPU", Pattern.compile("3[0-9]|[4-9][0-9]|10[0-9]|110")), new Arg("BAT", Pattern.compile("3[0-9]|[4-8][0-9]|9[0-5]")), new Arg("ACT", Pattern.compile("fixed|gentle|cool")));
-        add("tune.freeram", null, 0, "mem(){ a=$(grep MemAvailable: /proc/meminfo | awk '{print $2}'); s=$(grep SwapFree: /proc/meminfo | awk '{print $2}'); echo \"$((a/1024)) MB available, swap free $((s/1024)) MB\"; }\n"
+        add("tune.freeram", null, 0, "mem(){ a=$(awk '/^(MemAvailable|GpuFreePagePool|GPUReclaim):/ {n += $2} END {print n + 0}' /proc/meminfo); s=$(grep SwapFree: /proc/meminfo | awk '{print $2}'); echo \"$((a/1024)) MB available, swap free $((s/1024)) MB\"; }\n"
             + "echo \"Before: $(mem)\"\n"
             + "K=$(settings get secure default_input_method 2>/dev/null | cut -d/ -f1); for p in $(pm list packages -3 2>/dev/null | cut -d: -f2); do case \"$p\" in com.meridian.*|com.termux*|\"$K\") ;; *) am kill \"$p\" 2>/dev/null;; esac; done >/dev/null 2>&1; sleep 1\n"
             + "echo \"After: $(mem)\"\n"
@@ -284,13 +284,13 @@ final class Scripts {
         add("game.mode.reset", null, 0, "cmd game reset \"$1\"; cmd game mode standard \"$1\"\n", new Arg("PKG", PKG));
         add("iso.run", new Arg("PKG", PKG), 64, "G=$1; X=$2; shift 2; KEEPX=\"$*\"\n"
             + ISO_LISTS
-            + "B=$(grep MemAvailable /proc/meminfo | awk '{print $2}'); echo \"MEMB $B\"\n"
+            + "B=$(awk '/^(MemAvailable|GpuFreePagePool|GPUReclaim):/ {n += $2} END {print n + 0}' /proc/meminfo); echo \"MEMB $B\"\n"
             + "for p in $(ps -A -o NAME 2>/dev/null | grep -E \"^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+\" | sed \"s/:.*//\" | sort -u); do\n"
             + "  case \"$p\" in *clock*|*alarm*) continue;; esac\n"
             + "  case \"$KEEP\" in *\" $p \"*) continue;; esac\n"
             + "  case \"$STOPOK\" in *\" $p \"*) am force-stop \"$p\" 2>/dev/null && echo \"STOP $p\";; esac\n"
             + "done\n"
-            + "sleep 3; A=$(grep MemAvailable /proc/meminfo | awk '{print $2}'); echo \"MEMA $A\"\n", new Arg("GMS", Pattern.compile("0|1")), new Arg("EXTRAS", Pattern.compile("0|1")));
+            + "sleep 3; A=$(awk '/^(MemAvailable|GpuFreePagePool|GPUReclaim):/ {n += $2} END {print n + 0}' /proc/meminfo); echo \"MEMA $A\"\n", new Arg("GMS", Pattern.compile("0|1")), new Arg("EXTRAS", Pattern.compile("0|1")));
         add("iso.watch", new Arg("PKG", PKG), 64, "cat > /data/local/tmp/meridian-isolate.sh <<'MERIDIAN_EOS'\n"
             + "G=$1; X=$2; shift 2; T=\" $* \"; KEEPX=\"$*\"; miss=0\n"
             + "while :; do\n"
@@ -326,7 +326,7 @@ final class Scripts {
            the never-touch list excepted) is stopped once and kept from running in the background (appops
            RUN_ANY_IN_BACKGROUND ignore, standby bucket restricted) until it is switched off. Before anything changes, each
            app's previous appops value and bucket go to the snapshot; Off (mode.restore) puts them back and only then drops
-           the snapshot. No timer: Android keeps them asleep. Messaging apps only when the owner picked them ($1, commas):
+           the snapshot. Android keeps them asleep; what is opened later is stopped again by mode.keep. Messaging apps only when the owner picked them ($1, commas):
            their notifications stop while the mode is on. The Google services are kept: without them other apps' notifications stop. */
         add("mode.state", null, 0, WS_SNAP + "if [ -s \"$SNAP\" ]; then echo ACTIVE; else echo OFF; fi\n");
         add("mode.list", null, 0, "pm list packages -3 2>/dev/null | cut -d: -f2 | grep -Ei '" + MSG_RE + "' | while read p; do [ -n \"$p\" ] && echo \"MSG|$p\"; done\n");
@@ -356,6 +356,20 @@ final class Scripts {
             + "done < \"$SNAP\"\n"
             + "if [ \"$FAIL\" -ne 0 ]; then RFAIL=0; while IFS='|' read -r p op bucket; do case \"$p\" in ''|\\#*) continue;; esac; cmd appops set \"$p\" RUN_ANY_IN_BACKGROUND \"$op\" >/dev/null 2>&1 || RFAIL=1; am set-standby-bucket \"$p\" \"$bucket\" >/dev/null 2>&1 || RFAIL=1; done < \"$SNAP\"; if [ \"$RFAIL\" -ne 0 ]; then echo APPLY_PARTIAL; exit 1; fi; rm -f \"$SNAP\"; echo APPLY_FAILED; exit 1; fi\n"
             + "echo \"ACTIVE $N\"\n", new Arg("MESSAGING", Pattern.compile("([A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+,?)*")));
+        /* While the mode is on and Meridian is used, Core calls this about once a minute: an app on the snapshot that runs again
+           (opened and left, or woken by another one) is stopped again. Never the app in front, one that plays sound now, or one
+           in $1 (the app Online is used from). KEPT how many were stopped, then their names. */
+        add("mode.keep", null, 0, WS_SNAP + "[ -s \"$SNAP\" ] || { echo OFF; exit 0; }\n"
+            + "F=$(dumpsys activity activities 2>/dev/null | grep -m 1 -E 'topResumedActivity|mResumedActivity' | grep -oE '[A-Za-z0-9_.]+/' | head -n 1 | tr -d /)\n"
+            + "[ -n \"$F\" ] || { echo \"KEPT 0\"; exit 0; }\n"
+            + "PLAY=\" $(dumpsys media_session 2>/dev/null | awk '/package=/ { sub(/.*package=/, \"\"); p = $1 } /state=PlaybackState/ && /state=(PLAYING|3)[(,]/ { print p }' | tr '\\n' ' ') \"\n"
+            + "RUN=\" $(ps -A -o NAME 2>/dev/null | sed 's/:.*//' | sort -u | tr '\\n' ' ') \"; N=0; S=\"\"\n"
+            + "while IFS='|' read -r p op bucket; do case \"$p\" in ''|\\#*|\"$F\") continue;; esac\n"
+            + "  case \"$RUN\" in *\" $p \"*) :;; *) continue;; esac\n"
+            + "  case \"$PLAY,$1,\" in *\" $p \"*|*\",$p,\"*) continue;; esac\n"
+            + "  am force-stop \"$p\" >/dev/null 2>&1 </dev/null && { N=$((N+1)); S=\"$S $p\"; }\n"
+            + "done < \"$SNAP\"\n"
+            + "echo \"KEPT $N$S\"\n", new Arg("KEEP", Pattern.compile("([A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+,?)*")));
         add("mode.restore", null, 0, WS_SNAP + "[ -s \"$SNAP\" ] || { echo OFF; exit 0; }; FAIL=0\n"
             + "while IFS='|' read -r p op bucket; do case \"$p\" in ''|\\#*) continue;; esac; cmd appops set \"$p\" RUN_ANY_IN_BACKGROUND \"$op\" >/dev/null 2>&1 || FAIL=1; am set-standby-bucket \"$p\" \"$bucket\" >/dev/null 2>&1 || FAIL=1; done < \"$SNAP\"\n"
             + "if [ \"$FAIL\" -ne 0 ]; then echo RESTORE_PARTIAL; exit 1; fi; rm -f \"$SNAP\"; echo OFF\n");
@@ -438,7 +452,7 @@ final class Scripts {
            ("am compact full PROCESS", source.android.com/docs/core/perf/cached-apps-freezer). The largest first, until UNTIL MB
            are free, for at most 14 s; never the app in front, the keyboard, Core or Termux (the models live there).
            Its answer is what was measured, not what was asked: MOVED apps, free before, free after, moved (MB). */
-        add("ram.move", null, 0, "M=\"${MERIDIAN_MEMINFO:-/proc/meminfo}\"; mb() { awk -v k=\"$1:\" '$1 == k { print int($2 / 1024) }' \"$M\"; }\n"
+        add("ram.move", null, 0, "M=\"${MERIDIAN_MEMINFO:-/proc/meminfo}\"; mb() { awk -v k=\"$1:\" '$1 == k { n += $2; f = 1 } k == \"MemAvailable:\" && /^(GpuFreePagePool|GPUReclaim):/ { n += $2 } END { if (f) print int(n / 1024) }' \"$M\"; }\n"
             + "B=$(mb MemAvailable); S=$(mb SwapFree); N=0; E=$(( $(date +%s) + 14 ))\n"
             + "[ \"${S:-0}\" -lt 1024 ] && { echo \"MOVED 0 $B $B 0\"; echo \"NOSWAP\"; exit 0; }\n"
             + "F=$(dumpsys activity activities 2>/dev/null | grep -m 1 -E 'topResumedActivity|mResumedActivity' | grep -oE '[A-Za-z0-9_.]+/' | head -n 1 | tr -d /)\n"
@@ -452,6 +466,11 @@ final class Scripts {
             + "[ \"$N\" -gt 0 ] && sleep 1\n"
             + "V=$((S - $(mb SwapFree))); [ \"$V\" -lt 0 ] && V=0\n"
             + "echo \"MOVED $N $B $(mb MemAvailable) $V\"\n", new Arg("UNTIL", Pattern.compile("\\d{3,6}")));
+        /* Who holds the memory now: every process of 60 MB and more, the parts of one app added up, the largest first.
+           PSS from Android's own list; it takes a second or two. HELD MB NAME, at most 12 lines. Reads only. */
+        add("mem.top", null, 0, "dumpsys -t 12 meminfo 2>/dev/null | awk '/^Total PSS by process:/ { on = 1; next } on && /^[ \t]*$/ { exit }"
+            + " on && $1 ~ /K:$/ { k = $1; gsub(/[^0-9]/, \"\", k); n = $2; sub(/:.*/, \"\", n); if (n ~ /^[A-Za-z0-9_.@\\/-]+$/) t[n] += k }"
+            + " END { for (n in t) if (t[n] >= 61440) print \"HELD\", int(t[n] / 1024), n }' | sort -k 2 -n -r | head -n 12\n");
         add("doctor.netState", null, 0, "echo \"AIRPLANE=$(settings get global airplane_mode_on)\"\n"
             + "echo \"WIFI=$(settings get global wifi_on)\"\n"
             + "echo \"DATA=$(settings get global mobile_data)\"\n"
@@ -577,7 +596,7 @@ final class Scripts {
         if (Ops.CORE.equals(caller)) return true;
         if (op == null || caller == null) return false;
         if (op.startsWith("qa.")) return false;   /* Self-Test taps the screen: Core only */
-        if ("tune.probe".equals(op) || "gpu.info".equals(op)) return true;
+        if ("tune.probe".equals(op) || "gpu.info".equals(op) || "mem.top".equals(op)) return true;
         if (op.startsWith("tune.")) return Ops.GAMING.equals(caller) || Ops.PARALLEL.equals(caller);
         if (op.startsWith("mode.")) return Ops.CORE.equals(caller);
         /* Release RAM: Chat's Phone page and Free RAM before a model, Parallel's Doctor, Gaming; Core keeps what is never stopped */

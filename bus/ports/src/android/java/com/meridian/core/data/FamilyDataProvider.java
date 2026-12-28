@@ -225,6 +225,9 @@ public class FamilyDataProvider extends ContentProvider {
         try { Object d = new JSONObject(env).opt("data"); return d == null || d == JSONObject.NULL ? null : d.toString(); } catch (Throwable t) { return null; }
     }
 
+    /** Core's own page reads or writes a shared value, as Core */
+    public static Bundle own(Context ctx, String method, String ns, Bundle x) { return handle(ctx, method, ns, x, "core"); }
+
     /** app: the calling family app ("chat"), from the package Android reports; null when it is not one. */
     static Bundle handle(Context ctx, String method, String ns, Bundle x, String app) {
         if (method != null) {

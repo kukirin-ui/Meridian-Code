@@ -5,14 +5,14 @@
 const K = require("../../../tools/check/testkit.js"), fs = require("fs"), vm = require("vm");
 let fails = 0; const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x).slice(0, 500) : "")); if (!c) fails++; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const rows = {}, pages = {}; let seq = 0, crossed = "", leases = 0, open = true, started = [], cancelled = [];
+const rows = {}, pages = {}; let seq = 0, crossed = "", leases = 0, leaseOn = null, open = true, started = [], cancelled = [];
 const put = (port, k, from, data) => { (rows[port] = rows[port] || {})[k] = JSON.stringify({ seq: ++seq, at: Date.now(), from: from, data: data }); Object.values(pages).forEach((w) => { if (w.__meridianData) w.__meridianData("port." + port); }); };
 function page(app, masker, doc) {
   const w = { setTimeout, clearTimeout, setInterval, clearInterval, AbortController, Date, Promise, JSON, console, MERIDIAN_APP: app, document: doc || { hidden: false, addEventListener() { } } }; w.window = w; w.globalThis = w;
   w.MeridianData = { available: () => "1", get: (ns, k) => (rows[ns.replace("port.", "")] || {})[k] || "", list: (ns) => JSON.stringify(rows[ns.replace("port.", "")] || {}), watch: () => "ok",
     send: (port, j) => { const m = JSON.parse(j); if (port === "cmd.ask.core") { home(app, m); return '{"ok":true}'; } put(port, String(++seq).padStart(12, "0"), app, m); return '{"ok":true}'; },
     take: (port, k) => { if (k) delete (rows[port] || {})[k]; return '{"ok":true}'; } };
-  if (app !== "core") w.MeridianWork = { available: () => "1", start: (kind, id, j) => { started.push(kind); core(app, id, JSON.parse(j).body); return "ok"; }, cancel: (id) => { cancelled.push(id); Object.keys(asked).forEach((a) => { if (asked[a].id === id) put("cmd.ask.parallel", "x" + seq, "core", { kind: "ask-stop", id: a }); }); put("tlm.work." + app, id, "core", { state: "cancelled" }); return "ok"; }, lease: () => { leases++; return "ok"; } };
+  if (app !== "core") w.MeridianWork = { available: () => "1", start: (kind, id, j) => { started.push(kind); core(app, id, JSON.parse(j).body); return "ok"; }, cancel: (id) => { cancelled.push(id); Object.keys(asked).forEach((a) => { if (asked[a].id === id) put("cmd.ask.parallel", "x" + seq, "core", { kind: "ask-stop", id: a }); }); put("tlm.work." + app, id, "core", { state: "cancelled" }); return "ok"; }, lease: (on) => { leases++; leaseOn = on; return "ok"; } };
   vm.createContext(w); ["meridian-page.js", "meridian-clock.js"].concat(masker === false ? [] : ["meridian-secrets.js"], "meridian-bus.js").forEach((f) => vm.runInContext(fs.readFileSync(K.web(f), "utf8"), w));
   return (pages[app] = w);
 }
@@ -44,6 +44,7 @@ function home(from, m) { if (asked[m.id] && from === "parallel") done(m.id, JSON
   ok(r.state === "failed" && r.why === "there are no files to fix" && r.output === null, "the other engine's own reason comes home", r);
   const ac = new AbortController(), p = chat.MeridianEngines.ask("repair", "fix", { slow: 1 }, { signal: ac.signal }); await wait(60); ac.abort();
   r = await p; await wait(30); ok(r.state === "stopped" && stopped === 1 && cancelled.length === 1, "a stop reaches the engine in the other app", { r, stopped });
+  await wait(1700); ok(leaseOn === false, "a moment after the last answer the app says that it is done: Core does not show it at work for minutes");
   r = await chat.MeridianEngines.ask("repair", "fix", { slow: 1 }, { seconds: 1 }); await wait(30);
   ok(r.state === "failed" && /no answer in 1 s/.test(r.why) && stopped === 2, "the time limit holds and ends the work over there", { r, stopped });
   crossed = ""; r = await chat.MeridianEngines.ask("repair", "fix", { files: [{ path: "a", text: "x".repeat(210000) }] });

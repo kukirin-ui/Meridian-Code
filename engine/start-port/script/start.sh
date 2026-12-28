@@ -30,6 +30,10 @@ D="${MERIDIAN_PORTS:-$HOME/.meridian/ports}/$PORT"; mkdir -p "$D"; L="$D/server.
 BIN="$D/bin/llama-server"; [ "$BUILD" = litert ] && BIN="$D/bin/litert-server"
 [ -x "$BIN" ] || { echo "NOBUILD $PORT"; exit 5; }
 [ -f "$D/env" ] && . "$D/env"
+# The graphics driver compiles its programs once and keeps them on disk: without this it does so again at every start (S26, 28
+# December: 4.3 of the 13 seconds of a 4B). The first name is our llama.cpp's (tools/build/engine/patches), the second is
+# read by the open Mesa drivers.
+VC="${MERIDIAN_VKCACHE:-$HOME/.meridian/cache/vulkan}"; mkdir -p "$VC" 2>/dev/null && export GGML_VK_PIPELINE_CACHE_DIR="$VC" MESA_SHADER_CACHE_DIR="$VC/mesa"
 # Source builds carry only their own shared libraries in ../lib. Package builds resolve Termux libraries normally.
 if [ -d "$D/lib" ]; then
   export LD_LIBRARY_PATH="$D/lib:$D/bin:${LD_LIBRARY_PATH:-}"
@@ -61,6 +65,9 @@ fi
 # --cache-ram, read 2026-12-22), more than a phone has beside the model, and the Fit cannot see it. A preset that names no
 # size gets the size Chat's own presets carry (engine/port-preset preset-from-page.js): 2048, a MoE 256
 CR=""; if [ "$ROLE" = chat ]; then case " $ARGS " in *" --cache-ram "*|*" -cram "*) ;; *) CR="--cache-ram 2048"; [ -n "$MOEF" ] && CR="--cache-ram 256";; esac; fi
+# how much goes on the graphics chip stands in the preset, and Meridian's Fit has looked before: llama.cpp's own search for it
+# (--fit, on by default) only makes the start a second longer (S26, 28 December)
+FT=""; if [ "$ROLE" = chat ] && [ -n "$NGL" ]; then case " $ARGS " in *" -fit "*|*" --fit "*) ;; *) grep -qaF -- "--fit" "$BIN" 2>/dev/null && FT="-fit off";; esac; fi
 # chats kept on disk (--slot-save-path in ARGS): llama-server refuses a folder that is not there, so it is made first; the
 # oldest files go when together they pass the owner's size (MB in its file "cap", 2048 when it says nothing)
 SP=$(printf '%s' " $ARGS " | sed -n 's/.* --slot-save-path \(\/[^ ]*\) .*/\1/p')
@@ -68,7 +75,7 @@ if [ -n "$SP" ] && [ "$ASK" != same ]; then
   mkdir -p "$SP" && chmod 700 "$SP"; CAP=$(cat "$SP/cap" 2>/dev/null); case "$CAP" in ''|*[!0-9]*) CAP=2048;; esac
   T=0; ls -1t "$SP" 2>/dev/null | grep '\.bin$' | while read -r F; do T=$((T + $(stat -c %s "$SP/$F" 2>/dev/null || echo 0) / 1024)); [ "$T" -gt $((CAP * 1024)) ] && rm -f "$SP/$F"; done
 fi
-X=$(set -f; echo -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $LF $SF $CR $ARGS --host 127.0.0.1 --port "$PORT")
+X=$(set -f; echo -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $LF $SF $CR $FT $ARGS --host 127.0.0.1 --port "$PORT")
 fi
 
 # A server this script starts is the child of one meridian-hold for this port. The holder is the parent.
@@ -240,7 +247,7 @@ stop_child() {
   kill -TERM "$HP" 2>/dev/null
   wait "$HP" 2>/dev/null
 }
-i=0
+i=0; q=0
 while [ $i -lt "$WAIT" ]; do
   if curl -s -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"'; then
     N=$(curl -s -m 3 "http://127.0.0.1:$PORT/props" 2>/dev/null | grep -o '"n_ctx":[0-9]*' | head -n 1 | grep -o '[0-9]*$')
@@ -265,7 +272,8 @@ while [ $i -lt "$WAIT" ]; do
     echo "READY $PORT ${N:-?}"; exit 0
   fi
   same "$S" || break
-  sleep 1; i=$((i+1))
+  # a model that is up in two seconds is not found out after three: a quarter of a second at a time
+  sleep 0.25; q=$((q+1)); [ "$q" -lt 4 ] || { q=0; i=$((i+1)); }
 done
 same "$S" && { echo "SLOW $PORT"; exit 2; }
 B=$(grep -m1 -oE "invalid argument: [^ ]+|handling argument .[^ ]+|unknown argument: [^ ]+" "$L" | grep -oE -- "-[-A-Za-z0-9]+" | tail -n 1)

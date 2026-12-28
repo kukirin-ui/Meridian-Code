@@ -307,7 +307,7 @@
   if (W.MutationObserver) new MutationObserver(function (list) {
     for (var i = 0; i < list.length; i++) if (list[i].addedNodes && list[i].addedNodes.length) { if (mlDue) { clearTimeout(mlDue); } mlSync(); return; }
     mlSoon();
-  }).observe(R, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "data-mglow", "data-mframe", "data-motion"] });
+  }).observe(R, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "data-mglow", "data-mframe", "data-motion", "data-mlights"] });
   D.addEventListener("visibilitychange", function () { if (!D.hidden) mlSoon(); });
   mlSoon();
   D.addEventListener("pointerdown", fxPress, true);

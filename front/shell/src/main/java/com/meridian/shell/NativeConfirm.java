@@ -345,13 +345,22 @@ public final class NativeConfirm {
         /* an engine's ask from Core's own page, and its stop: Core's desk judges it, and whatever it leads to asks the owner itself */
         m("ask.run", need(str("id", 1, 80, IDS)), need(str("body", 2, 120_000, null))); m("ask.stop", need(str("id", 1, 80, IDS)));
         m("ports.result", need(str("id", 1, 80, IDS)));
+        /* Aurora on Core's own page: the few shared values she needs, and a model's answer by the name of a job (no address, no port) */
+        m("kv.get", need(oneOf("ns", "auralis", "aurora", "chat", "port.tlm.work.core")), need(str("k", 1, 80, IDS)));
+        m("kv.put", need(oneOf("ns", "auralis", "aurora")), need(oneOf("k", "name", "talk", "asked")), need(str("v", 0, 20_000, null)));
+        m("model.start", need(str("id", 1, 80, IDS)), need(oneOf("job", "aurora", "chat")), oneOf("path", "", "/v1/chat/completions"), str("body", 0, 200_000, null), str("pick", 0, 5, "[0-9]*"), bool("route"), str("text", 0, 8_000, null));
+        m("model.stop", need(str("id", 1, 80, IDS)));
         m("selftest.page", str("id", 0, 80, "[A-Za-z0-9_.:-]*"), bool("ok"), str("said", 0, 4000, null));   /* Self-Test's question to Core's own page, and its answer */
         m("knowledge.learned", oneOf("kind", "", "card", "skill", "ctx", "doc"), num("offset", 0, 100000000), num("limit", 1, 200));
         m("knowledge.export");   /* writes only Download/Meridian/meridian-learned.md, Core's own file */
         m("ports.browse", need(str("url", 1, 2000, "https://huggingface\\.co/\\S*")));
         /* changing Core: a confirm, each group its own window */
-        c("health.repair", "core.care", need(str("id", 1, 80, IDS)));
-        c("health.leave", "core.care", need(str("id", 1, 80, IDS)));
+        /* a finding of the Board is named by its station ("board:care/supervisor:port-8086"): without the slash its Repair and
+           its Hide were refused here and nothing happened on the screen */
+        String FOUND = "[A-Za-z0-9_./:-]{1,120}";
+        c("health.repair", "core.care", need(str("id", 1, 120, FOUND)));
+        c("health.leave", "core.care", need(str("id", 1, 120, FOUND)));
+        m("health.evidence", need(str("id", 1, 120, FOUND)));
         c("health.mode", "core.care", need(str("mode", 1, 40, "[a-z-]{1,40}")));
         c("care.run", "core.care"); c("learn.run", "core.care"); c("playbooks.check", "core.care");
         c("net.hard.enable", "core.care"); c("net.hard.disable", "core.care");
@@ -379,6 +388,9 @@ public final class NativeConfirm {
         m("turbo", bool("on"), str("job", 0, 40, "[a-z.-]*"));
         CORE.get("turbo").confirmUnless.put("job", set("state")); CORE.get("turbo").confirmScope = "core.ports";
         c("elev.pairStart", "core.elevation"); c("elev.reconnect", "core.elevation"); c("elev.usb", "core.elevation");
+        m("family.look", str("lights", 0, 3, "[a-z]*"));
+        m("mode.auto", bool("on"), str("messaging", 0, 2000, "[A-Za-z0-9._,]*")).confirmWhen.put("on", set("true"));
+        CORE.get("mode.auto").confirmScope = "core.elevation";
         c("mode.apply", "core.elevation", str("messaging", 0, 2000, "[A-Za-z0-9._,]*")); c("mode.restore", "core.elevation");
         c("data.pub", "core.data", need(oneOf("port", "prm.theme")), need(str("v", 2, 65536, null)));
         m("aurora", need(oneOf("op", "permit", "power", "state", "start", "stop", "resume", "models", "say", "hush", "preview", "learn", "learnstop",

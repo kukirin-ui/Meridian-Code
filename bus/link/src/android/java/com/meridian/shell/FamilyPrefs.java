@@ -108,9 +108,11 @@ public final class FamilyPrefs extends ContentProvider {
             Map<String, Object> in = FamilyPrefsRules.filter(json);
             if (in.isEmpty()) return;
             SharedPreferences sp = activity.getSharedPreferences("familyprefs", 0);
-            if (FamilyPrefsRules.same(in, FamilyPrefsRules.filter(sp.getString("json", "{}")))) return;
+            /* the page sends what the owner just changed, nothing else: Core keeps the rest (FamilyPrefs.put merges), and so does
+               this app's own copy */
             long now = System.currentTimeMillis(); String text = Json.json(in);
-            sp.edit().putString("json", text).putLong("ts", now).apply();
+            Map<String, Object> kept = FamilyPrefsRules.filter(sp.getString("json", "{}")); kept.putAll(in);
+            sp.edit().putString("json", Json.json(kept)).putLong("ts", now).apply();
             BoundedCalls.start(CORE, () -> {
                 try { ContentValues v = new ContentValues(); v.put("json", text); v.put("ts", now); activity.getContentResolver().update(Uri.parse(FamilyPrefsRules.CORE_PREFS), v, null, null); } catch (Exception e) { android.util.Log.w("bus.link", "the row was not saved", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
                 activity.sendBroadcast(new Intent(FamilyPrefsRules.CHANGED).putExtra("from", activity.getPackageName()), FamilyPrefsRules.PERMISSION);

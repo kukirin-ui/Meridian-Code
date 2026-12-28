@@ -6,14 +6,14 @@ import java.util.Map;
 import meridian.kernel.json.Json;
 
 /**
- * The family's shared settings, in one place: the seven keys, the defaults Core stores when it has none, and which
+ * The family's shared settings, in one place: the keys, the defaults Core stores when it has none, and which
  * values may pass between apps (a boolean, or a word of at most 24 characters). Core's FamilyPrefs and the apps'
  * FamilyPrefsRules both call this. They do not keep a second list.
  */
 public final class FamilyPrefsShape {
     private FamilyPrefsShape() { }
 
-    public static final String[] KEYS = { "theme", "lang", "motion", "haptics", "notices", "refresh", "vpnOnly" };
+    public static final String[] KEYS = { "theme", "lang", "motion", "haptics", "notices", "refresh", "vpnOnly", "lights", "level", "showcase" };
     /** a shared string longer than this does not pass */
     public static final int MAX_TEXT = 24;
     public static final String AUTHORITY = "com.meridian.core.familyprefs";
@@ -26,7 +26,8 @@ public final class FamilyPrefsShape {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("theme", "dark");
         m.put("lang", "en");
-        m.put("motion", Boolean.FALSE);
+        m.put("motion", "system");
+        m.put("lights", "on");
         m.put("haptics", Boolean.TRUE);
         m.put("notices", Boolean.TRUE);
         m.put("refresh", "auto");

@@ -9,6 +9,7 @@
   }
   var items = [
     item("ledger", 2, "Check the knowledge database and the Trust Ledger again before anything else is written", "The apps' writes wait until that check passes, so a damaged card cannot spread into the other apps on this phone.", "Check the knowledge database and the Trust Ledger again", true, null),
+    item("board:care/supervisor:port-8086", 2, "Port 8086 did not stay up", "Seen: Core started it 3 times in 10 minutes and stopped trying.", "Start port 8086 again and watch whether it stays", true, null),
     item("search", 1, "Search by meaning is off", "The embedding server on this phone is not answering.", "Start it", false, null),
     item("theme", 2, "Theme was not published", "prm.theme has no envelope yet.", null, false, "Open Chat once so it publishes the theme.")
   ];
@@ -39,7 +40,7 @@
   var left = [];
   var last = {};
   var busy = {};
-  var mockFit = true, mockMeridianMode = false;
+  var mockFit = true, mockMeridianMode = false, mockModeAuto = false, mockLights = "on";
   function health() {
     var need = 0, look = 0;
     items.forEach(function (it) { if (it.level === 1) need++; else look++; });
@@ -148,6 +149,7 @@
     var a = {}; try { a = JSON.parse(argsJson || "{}") || {}; } catch (e) { a = {}; }
     var r;
     if (method === "health.state") r = health();
+    else if (method === "health.evidence") r = { ok: true, id: a.id, port: 0, text: "Sample record of " + a.id + "\n\n# Core's own decisions, newest first\n28.12. 02:51:07  the Supervisor stopped trying  no answer\n28.12. 02:48:12  restarted  no answer\n\n# Port 8086 on the phone now\nprocess: 21877 01:21:40 119000 python vector-search-server.py --port 8086\nanswer: {\"ready\":true,\"vectors\":3544} in 0.004 s" };
     else if (method === "gov.state") r = { ramBudgetMb: 6144, tempC: 33.5, batteryPct: 84, charging: false, wifi: true, leases: [{ id: "1", job: "model:8080", rank: "interactive", needs: "4.2 GB RAM, GPU", state: "running" }, { id: "2", job: "caretaker", rank: "background", needs: "512 MB RAM", state: "waiting", why: "interactive model holds the GPU" }] };
     else if (method === "board.state") r = { facts: [{ owner: "hardware/memory-guard", part: "share", state: "ok", words: "1 heavy job runs, 1 wait.", have: "4.2 GB of 6.0 GB RAM" }, { owner: "core/ports", part: "8080", state: "ok", words: "Port 8080 is up.", have: "MiniCPM5-15B" }], forced: !!a.force };
     else if (method === "health.leave") {
@@ -246,6 +248,8 @@
     else if (method === "ports.result") r = { ok: true, state: "waiting" };
     else if (method === "tlm.phone") r = mockTlm();
     else if (method === "mode.state") r = { ok: true, out: mockMeridianMode ? "ACTIVE\n" : "OFF\n" };
+    else if (method === "family.look") { if (a && a.lights) mockLights = a.lights; r = { ok: true, lights: mockLights || "on" }; }
+    else if (method === "mode.auto") { if (a && "on" in a) mockModeAuto = !!a.on; r = { ok: true, on: !!mockModeAuto, last: "" }; }
     else if (method === "mode.list") r = { ok: true, apps: [{ pkg: "com.whatsapp", label: "WhatsApp" }] };
     else if (method === "mode.apply") { mockMeridianMode = true; r = { ok: true, out: "ACTIVE\n" }; }
     else if (method === "mode.restore") { mockMeridianMode = false; r = { ok: true, out: "OFF\n" }; }
@@ -303,6 +307,7 @@
       var r;
       if (method === "elev.state" || method === "gov.state" || method === "board.state" || /^(mode|online)\./.test(method)) r = JSON.parse(call(method, argsJson));
       else if (method === "health.state") r = health();
+      else if (method === "health.evidence") r = JSON.parse(call(method, argsJson));
       /* ?termux=refuses: Termux as it comes, refusing commands from apps (MeridianSetup.connectionCheck's answer then) */
       /* ?termux=installed: Termux and Termux:API installed and linked; the connection check answers connected */
       else if (method === "termux.connect" && qv("termux") === "installed") r = { ok: true, connected: true };

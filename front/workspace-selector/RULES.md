@@ -15,5 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-1. The port worked in is the one picked while it is a port, else the main model's port; it never changes where requests go  
+1. The port worked in is the one picked while it is a port, else the main model's port; the model on a port the owner picked answers, and no other one instead of it  
    Checked by: node tools/check/test_stations.js front/workspace-selector (workporttest.js)

@@ -38,20 +38,8 @@ if(cfg.model && !cfg.models[cfg.provider]) cfg.models[cfg.provider]=cfg.model;
 
 let paintedChat = null, paintedSheet;
 
-window.mFamilyPrefsPull = function () {
-  if (!window.MeridianFamily) return;
-  let s = null;
-  try { s = JSON.parse(MeridianFamily.get() || "null"); } catch (e) { s = null; }
-  if (!s) return;
-  let changed = false;
-  FAMILY_SYNC_KEYS.forEach(function (k) {
-    if (s[k] === undefined || String(prefs[k]) === String(s[k])) return;
-    prefs[k] = s[k];
-    changed = true;
-  });
-  if (typeof s.vpnOnly === "boolean" && s.vpnOnly !== !!cfg.vpnOnly) { cfg.vpnOnly = s.vpnOnly; saveCfg(cfg); changed = true; }
-  if (changed) { savePrefs(prefs, true); applyChrome(); paint(); }
-};
+/* the look and feel all five apps share: front/theme meridian-fx.js. This one switch is Chat's, not a look */
+window.addEventListener("meridian-family", function (e) { const s = e.detail || {}; if (typeof s.vpnOnly === "boolean" && s.vpnOnly !== !!cfg.vpnOnly) { cfg.vpnOnly = vpnTold = s.vpnOnly; saveCfg(cfg); paint(); } });
 
 const X_FRESH = (function () { try { return !localStorage.getItem(X_KEY); } catch (e) { return false; } })();   /* a new install: nothing saved yet */
 if (!X.v19) { X.v19 = true; X.skills = { code: true, graphics: true, understanding: true, revenue: true }; X.web = X.web || "auto"; X.icm = false; try { localStorage.setItem(X_KEY, JSON.stringify(X)); } catch (e) {} }

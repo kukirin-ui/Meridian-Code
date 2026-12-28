@@ -1895,20 +1895,8 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
   if (D.body) watchBack(); else D.addEventListener("DOMContentLoaded", watchBack);
 
   /* ---------------------------------------------------------------- start */
-  /* 3.0.00: a task lease. Only Core works in the background; while Parallel's Auto feed runs, Core keeps Parallel working when
-     you leave it (MeridianWork.lease; Core's notification says so). Renewed every minute while it runs (Core drops a lease
-     not renewed for three minutes), let go when it stops. The Auto feed itself is not touched: its public status is read. */
-  var leased = false, leaseAt = 0;
-  function leaseWatch() {
-    var A = MeridianPage.need("autofeed"), K = W.MeridianWork, st = null;
-    if (!A || !A.status || !K || !K.lease) return;
-    try { st = A.status(); } catch (e) { return; }
-    var on = !!(st && st.running), now = Date.now();
-    if (on && (!leased || now - leaseAt > 55000)) {
-      var n = st.opts && (st.opts.cycles || st.opts.count) || 0;
-      try { K.lease(true, "Auto feed, case " + ((st.done || 0) + 1) + (n ? " of " + n : "")); leased = true; leaseAt = now; } catch (e) { }
-    } else if (!on && leased) { try { K.lease(false, ""); } catch (e) { } leased = false; }
-  }
+  /* the Auto feed keeps the app awake like every other run (front/steps keepOn) */
+  function leaseWatch() { try { if (W.MeridianSteps && W.MeridianSteps.keepOn) W.MeridianSteps.keepOn(); } catch (e) { } }
   /* 3.0.00 Auralis: what you say to Aurora, as Core's ears heard it (auralis/heard). The page in front shows it live and runs
      the final text as a command; pages in the back ignore it, and nothing said before the page came to the front is run. */
   var heardId = null, heardCap = null;

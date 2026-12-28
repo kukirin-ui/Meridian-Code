@@ -141,6 +141,15 @@ public final class Supervisor {
         return null;
     }
 
+    /** the child was seen at work although it stands as stopped or given up: it runs. Given up was final before, also for a child
+     *  that had never ended and only answered late (S26, 28 December: port 8086, up for 81 minutes) */
+    public synchronized boolean seen(String id) {
+        State s = state.get(id);
+        if (s != State.STOPPED && s != State.GIVEN_UP) return false;
+        if (s == State.GIVEN_UP) restarts.get(id).clear();
+        started(id, "answers again"); return true;
+    }
+
     /** after a fix: forgets a child's restarts and lets it be started again (by startAll) */
     public synchronized void reset(String id) {
         if (!byId.containsKey(id)) throw new IllegalArgumentException("not a child: " + id);
