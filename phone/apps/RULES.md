@@ -18,4 +18,6 @@ What this station must always and never do, and what checks each rule.
 1. Android code compiled into Chat, Gaming, NullCloud and Parallel  
    Checked by: CI: those apps' builds
 2. openScreen opens only Meridian's own apps (com.meridian.*), at meridian://open/<a short screen name>.  
-   Checked by: node tools/check/test_stations.js front/chat (starterstest.js)
+   Checked by: gradle :phone:apps:test (GateTest.aScreenOpensOnlyAMeridianAppAtAShortName) and node tools/check/test_stations.js front/chat (starterstest.js)
+3. An empty name is not an installed app. Developer options are not the whole of Settings. A link opens only as http or https.  
+   Checked by: gradle :phone:apps:test (GateTest)
