@@ -3,7 +3,7 @@
  "area": "kernel",
  "id": "bandit",
  "name": "Bandit",
- "kind": "service",
+ "kind": "rule",
  "state": "built",
  "purpose": "Which action to try: one Beta-Bernoulli arm per action and context, with forgetting; Thompson sampling chooses, the mean ranks.",
  "after": [],

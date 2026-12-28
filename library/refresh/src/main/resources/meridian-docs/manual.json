@@ -1384,7 +1384,7 @@
   {
    "id": "meridian-man-station-kernel-bandit",
    "title": "Bandit (kernel/bandit)",
-   "body": "# Bandit Which action to try: one Beta-Bernoulli arm per action and context, with forgetting; Thompson sampling chooses, the mean ranks. - Kind: service · state: built · after: - ## The code Taken from Core's Kernel.java (Arm, gamma (Marsaglia-Tsang), Ranker (lines 61-136)), bodies unchanged; only the nesting is gone. Core's KernelTest cases are its test. ## The math - update: alpha = lambda*alpha + r, beta = lambda*beta + (1-r), floor 1e-3 - mean = alpha / (alpha + beta); sample = X/(X+Y), X ~ Gamma(alpha), Y ~ Gamma(beta)",
+   "body": "# Bandit Which action to try: one Beta-Bernoulli arm per action and context, with forgetting; Thompson sampling chooses, the mean ranks. - Kind: rule · state: built · after: - It only updates arm counts and draws a sample. It keeps no file, no socket and nothing of the phone, so nothing here can break. ## The code Taken from Core's Kernel.java (Arm, gamma (Marsaglia-Tsang), Ranker (lines 61-136)), bodies unchanged; only the nesting is gone. Core's KernelTest cases are its test. ## The math - update: alpha = lambda*alpha + r, beta = lambda*beta + (1-r), floor 1e-3 - mean = alpha / (alpha + beta); sample = X/(X+Y), X ~ Gamma(alpha), Y ~ Gamma(beta)",
    "url": "meridian:station/kernel/bandit"
   },
   {
@@ -1408,7 +1408,7 @@
   {
    "id": "meridian-man-station-kernel-detector",
    "title": "Detector (kernel/detector)",
-   "body": "# Detector Has a metric moved: EWMA baseline plus two-sided CUSUM; ignores spikes, signals a sustained shift once. - Kind: service · state: built · after: - ## The code Taken from Core's Kernel.java (Detector (lines 140-173)), bodies unchanged; only the nesting is gone. Core's KernelTest cases are its test. ## The math - z = (x - mean) / sd; up = max(0, up + z - k); down = max(0, down - z - k); signal when > h (k 0.5, h 5, warmup 20) - mean += alpha*d; var = (1-alpha)*(var + alpha*d^2) (alpha 0.05)",
+   "body": "# Detector Has a metric moved: EWMA baseline plus two-sided CUSUM; ignores spikes, signals a sustained shift once. - Kind: rule · state: built · after: - It only updates a mean and a sum and says up or down. It keeps no file, no socket and nothing of the phone, so nothing here can break. ## The code Taken from Core's Kernel.java (Detector (lines 140-173)), bodies unchanged; only the nesting is gone. Core's KernelTest cases are its test. ## The math - z = (x - mean) / sd; up = max(0, up + z - k); down = max(0, down - z - k); signal when > h (k 0.5, h 5, warmup 20) - mean += alpha*d; var = (1-alpha)*(var + alpha*d^2) (alpha 0.05)",
    "url": "meridian:station/kernel/detector"
   },
   {
@@ -1456,7 +1456,7 @@
   {
    "id": "meridian-man-station-kernel-rhythm",
    "title": "Rhythm (kernel/rhythm)",
-   "body": "# Rhythm The phone's week learned in 168 hourly bins of use and charging; the rest window for upkeep. - Kind: service · state: built · after: - ## The code Taken from Core's Kernel.java (Rhythm (lines 270-312)), bodies unchanged; only the nesting is gone. Core's KernelTest cases are its test. ## The math - bin = keep*bin + (1-keep)*observed (keep 0.8); quiet = (1 - use)*(0.4 + 0.6*charge); window 2-6 h, score = mean quiet * (1 + 0.04*len)",
+   "body": "# Rhythm The phone's week learned in 168 hourly bins of use and charging; the rest window for upkeep. - Kind: rule · state: built · after: - It only updates 168 hourly numbers and names a quiet window. It keeps no file, no socket and nothing of the phone, so nothing here can break. ## The code Taken from Core's Kernel.java (Rhythm (lines 270-312)), bodies unchanged; only the nesting is gone. Core's KernelTest cases are its test. ## The math - bin = keep*bin + (1-keep)*observed (keep 0.8); quiet = (1 - use)*(0.4 + 0.6*charge); window 2-6 h, score = mean quiet * (1 + 0.04*len)",
    "url": "meridian:station/kernel/rhythm"
   },
   {
@@ -1492,7 +1492,7 @@
   {
    "id": "meridian-man-station-kernel-unify",
    "title": "Unify (kernel/unify)",
-   "body": "# Unify Anti-unification: two concrete fixes that worked become one rule with holes, kept only when the regression guard accepts it. - Kind: service · state: built · after: kernel/rust ## The code Taken from Core's Kernel.java (Unify (lines 446-511)), bodies unchanged; only the nesting is gone. Core's KernelTest cases are its test. ## The math - LCS alignment of two token lists; each differing run is one hole; accept: specificity >= min, matches every source, no counter-example ## In the Rust core (2026-12-19) The same algorithm runs in Meridian's Rust core (`native/learning/src/unify.rs`, this station's test case kept there), where Core uses it on the phone: rules mined from proven fixes with a hole map (each fixed-side hole filled by one wrong-side hole, as Getafix does), held by a regression guard over every proven line of the language, then applied to a failing program's lines (Rust ops `unifyRules`, `unifyFix`; Core: `fixer.rules`, and first among `fixer.candidates`). The Java copy was removed on 2026-12-19 (the owner: one implementation); the Rust core is the one.",
+   "body": "# Unify Anti-unification: two concrete fixes that worked become one rule with holes, kept only when the regression guard accepts it. - Kind: converter · state: built · after: kernel/rust Two token lists go in and one pattern comes out. The rules it makes are kept by Core, not here. It keeps no file of its own, so nothing here can break. ## The code Taken from Core's Kernel.java (Unify (lines 446-511)), bodies unchanged; only the nesting is gone. Core's KernelTest cases are its test. ## The math - LCS alignment of two token lists; each differing run is one hole; accept: specificity >= min, matches every source, no counter-example ## In the Rust core (2026-12-19) The same algorithm runs in Meridian's Rust core (`native/learning/src/unify.rs`, this station's test case kept there), where Core uses it on the phone: rules mined from proven fixes with a hole map (each fixed-side hole filled by one wrong-side hole, as Getafix does), held by a regression guard over every proven line of the language, then applied to a failing program's lines (Rust ops `unifyRules`, `unifyFix`; Core: `fixer.rules`, and first among `fixer.candidates`). The Java copy was removed on 2026-12-19 (the owner: one implementation); the Rust core is the one.",
    "url": "meridian:station/kernel/unify"
   },
   {

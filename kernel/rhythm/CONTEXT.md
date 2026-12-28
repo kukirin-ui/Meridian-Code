@@ -2,7 +2,8 @@
 
 The phone's week learned in 168 hourly bins of use and charging; the rest window for upkeep.
 
-- Kind: service · state: built · after: -
+- Kind: rule · state: built · after: -
+  It only updates 168 hourly numbers and names a quiet window. It keeps no file, no socket and nothing of the phone, so nothing here can break.
 
 ## The code
 

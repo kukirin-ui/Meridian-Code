@@ -2,7 +2,8 @@
 
 Anti-unification: two concrete fixes that worked become one rule with holes, kept only when the regression guard accepts it.
 
-- Kind: service · state: built · after: kernel/rust
+- Kind: converter · state: built · after: kernel/rust
+  Two token lists go in and one pattern comes out. The rules it makes are kept by Core, not here. It keeps no file of its own, so nothing here can break.
 
 ## The code
 

@@ -1616,7 +1616,7 @@
   {
    "id": "kernel/bandit",
    "name": "Bandit",
-   "kind": "service",
+   "kind": "rule",
    "state": "built",
    "home": "core",
    "runs": "on-demand",
@@ -1674,7 +1674,7 @@
   {
    "id": "kernel/detector",
    "name": "Detector",
-   "kind": "service",
+   "kind": "rule",
    "state": "built",
    "home": "core",
    "runs": "on-demand",
@@ -1786,7 +1786,7 @@
   {
    "id": "kernel/rhythm",
    "name": "Rhythm",
-   "kind": "service",
+   "kind": "rule",
    "state": "built",
    "home": "core",
    "runs": "on-demand",
@@ -1870,7 +1870,7 @@
   {
    "id": "kernel/unify",
    "name": "Unify",
-   "kind": "service",
+   "kind": "converter",
    "state": "built",
    "home": "core",
    "runs": "on-demand",

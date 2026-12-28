@@ -3,7 +3,7 @@
  "area": "kernel",
  "id": "detector",
  "name": "Detector",
- "kind": "service",
+ "kind": "rule",
  "state": "built",
  "purpose": "Has a metric moved: EWMA baseline plus two-sided CUSUM; ignores spikes, signals a sustained shift once.",
  "after": [],
