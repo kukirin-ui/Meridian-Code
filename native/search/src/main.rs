@@ -242,7 +242,8 @@ impl Server {
             "model": model,
             "embedding_model": self.model_name,
             "rebuilding": rebuilding,
-            "build": build
+            "build": build,
+            "engine": "rust"
         })
     }
 

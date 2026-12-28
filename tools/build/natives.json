@@ -27,7 +27,8 @@
     "lib": "libmeridian_jni.so",
     "wire": "libmeridian_wire.so",
     "scan": "libmeridian_scan.so",
-    "edit": "libmeridian_edit.so"
+    "edit": "libmeridian_edit.so",
+    "search": "libmeridian_search.so"
   },
   "maven": {
     "androidx.annotation:annotation-jvm:1.9.1": {

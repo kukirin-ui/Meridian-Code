@@ -338,7 +338,7 @@ class Handler(BaseHTTPRequestHandler):
         # new cards came with an update and have no index yet: it is made now, by itself
         if INDEX and not INDEX.rows and embed_ok: EMBEDDER.rebuild(EMBEDDER.model())
         self.send_json(200,{"ready": bool(INDEX and INDEX.rows and embed_ok and not st), "index": bool(INDEX and INDEX.rows), "embedding":embed_ok, "rerank": RERANK.up(), "rerank_flat": RERANK.flat, "dim":INDEX.dim if INDEX else 0, "count":len(INDEX.ids) if INDEX else 0, "pack":INDEX.pack_hash if INDEX else "",
-            "model": INDEX.model if INDEX else "", "embedding_model": EMBEDDER.name, "rebuilding": bool(st), "build": build_state(INDEX, st, embed_ok)})
+            "model": INDEX.model if INDEX else "", "embedding_model": EMBEDDER.name, "rebuilding": bool(st), "build": build_state(INDEX, st, embed_ok), "engine": "python"})
     def do_POST(self):
         if self.path == "/rebuild": return self.rebuild()
         if self.path != "/search": return self.send_json(404,{"error":"not found"})

@@ -178,6 +178,11 @@ def check_rust(n, method, path, status, body, note, homes):
         text = text.replace(str(folder), "$HOME")
     have = json.loads(path_out.read_text(encoding="utf-8"))
     same = have["status"] == status and have["method"] == method and have["path"] == path and norm_same(text, have["body"])
+    if path == "/health":
+        try:
+            same = same and json.loads(text).get("engine") == "rust"
+        except Exception:
+            same = False
     detail = ""
     if not same:
         detail = " status %s body %s" % (status, text[:300])
