@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 
 import com.sun.net.httpserver.HttpServer;
 import java.io.File;
+import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -72,5 +73,59 @@ public final class HfClientTest {
         assertEquals("_.hidden.gguf", HfClient.fileName("a/.hidden.gguf")); assertEquals("a_b.gguf", HfClient.fileName("x/a b.gguf"));
         assertEquals("a%20b/c%2Bd.gguf", HfClient.encodePath("a b/c+d.gguf"));
         assertFalse(HfClient.ggufPath("a/../b.gguf")); assertFalse(HfClient.ggufPath("/a.gguf")); assertTrue(HfClient.ggufPath("a/B.GGUF"));
+    }
+
+    /** A dropped line, a body that changes, a server that ignores a range, a refused resume, and a body over 8 MiB. */
+    @Test public void aServerThatDropsChangesIgnoresRangeOrSendsTooMuch() throws Exception {
+        HfClient.TEST_HTTP = true;
+        HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        int[] flip = new int[1];
+        String[] range = new String[1];
+        s.createContext("/drop", x -> {
+            x.sendResponseHeaders(200, 40);
+            x.getResponseBody().write("hello".getBytes(StandardCharsets.UTF_8));
+            x.close();
+        });
+        s.createContext("/flip", x -> {
+            byte[] b = (flip[0]++ == 0 ? "aaaa" : "bbbb").getBytes(StandardCharsets.UTF_8);
+            x.sendResponseHeaders(200, b.length);
+            x.getResponseBody().write(b);
+            x.close();
+        });
+        s.createContext("/range", x -> {
+            range[0] = x.getRequestHeaders().getFirst("Range");
+            byte[] b = "FULLBODY".getBytes(StandardCharsets.UTF_8);
+            x.sendResponseHeaders(200, b.length);
+            x.getResponseBody().write(b);
+            x.close();
+        });
+        s.createContext("/refuse", x -> { x.sendResponseHeaders(416, -1); x.close(); });
+        s.createContext("/huge", x -> {
+            int n = 0x800000 + 1;
+            x.sendResponseHeaders(200, n);
+            byte[] b = new byte[65536];
+            java.io.OutputStream o = x.getResponseBody();
+            int left = n;
+            while (left > 0) { int w = Math.min(b.length, left); o.write(b, 0, w); left -= w; }
+            x.close();
+        });
+        s.start();
+        String base = "http://127.0.0.1:" + s.getAddress().getPort();
+        try {
+            String drop = HfClient.get(base + "/drop", "");
+            assertEquals("hello", drop);
+            assertTrue(drop.length() < 40);
+            assertEquals("aaaa", HfClient.get(base + "/flip", ""));
+            assertEquals("bbbb", HfClient.get(base + "/flip", ""));
+            HttpURLConnection c = HfClient.open(4, base + "/range", "", "GET");
+            try (java.io.InputStream in = c.getInputStream()) {
+                assertEquals("bytes=4-", range[0]);
+                assertEquals("FULLBODY", new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            } finally { c.disconnect(); }
+            try { HfClient.open(4, base + "/refuse", "", "GET"); fail(); }
+            catch (java.io.IOException e) { assertEquals("Server refused resume; delete the partial file and retry", e.getMessage()); }
+            try { HfClient.get(base + "/huge", ""); fail(); }
+            catch (java.io.IOException e) { assertEquals("Response too large", e.getMessage()); }
+        } finally { s.stop(0); HfClient.TEST_HTTP = false; }
     }
 }
