@@ -57,7 +57,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     s.kinds = s.kinds && typeof s.kinds === "object" ? s.kinds : {};
     return s;
   }
-  function save(s) { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) { } }
+  function save(s) { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) { /* no storage: the feed's place is not kept */ } }
   function bump(field, lang, extra) {
     var s = load(); s[field]++;
     var b = s.byLang[lang] = s.byLang[lang] || { cases: 0, fixed: 0, failed: 0, errors: 0 }; b[field] = (b[field] || 0) + 1;
@@ -115,13 +115,13 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   function stepsOn(ev, d) {
     var Sh = W.MeridianPage && W.MeridianPage.need ? W.MeridianPage.need("steps.sheet") : null, id = d && d.id ? String(d.id) : "";
     if (!Sh || !id || /^own-/.test(id)) return;
-    if (ev === "case") { if (stepRuns[id]) try { stepRuns[id].end(false, "a new case took its place"); } catch (e) { } stepRuns[id] = Sh.begin("Auto feed", "Case " + id + (d.lang ? " (" + d.lang + ")" : "")); if (stepRuns[id].holds) stepRuns[id].holds("Fixer"); delete stepInto[id]; return; }
+    if (ev === "case") { if (stepRuns[id]) try { stepRuns[id].end(false, "a new case took its place"); } catch (e) { /* the old card may not close: the new case still starts */ } stepRuns[id] = Sh.begin("Auto feed", "Case " + id + (d.lang ? " (" + d.lang + ")" : "")); if (stepRuns[id].holds) stepRuns[id].holds("Fixer"); delete stepInto[id]; return; }
     var r = stepRuns[id]; if (!r) return;
     if (ev === "verdict") { r.end(!!d.pass, (d.pass ? "Fixed: the Sandbox passed it" : "Not fixed") + (d.steps ? ". " + d.steps : "")); delete stepRuns[id]; delete stepInto[id]; return; }
     (stepInto[id] = stepInto[id] || stepsInto(r))(ev, d);
   }
   /* a case that ended without a verdict (stopped, an error of the Sandbox): its card closes too */
-  function stepsOff(id, why) { var r = stepRuns[id]; if (!r) return; delete stepRuns[id]; delete stepInto[id]; try { r.end(false, String(why).slice(0, 200)); } catch (e) { } }
+  function stepsOff(id, why) { var r = stepRuns[id]; if (!r) return; delete stepRuns[id]; delete stepInto[id]; try { r.end(false, String(why).slice(0, 200)); } catch (e) { /* the card may not close: the case is still forgotten */ } }
   /* one ladder's steps on a work-steps run, with what its diagram draws (front/steps): the stage, who wrote the patch, its
      change, the cards it was made with, and the Sandbox's own word on it. A patch is a step that runs until it is judged. */
   function stepsInto(r) {
@@ -145,22 +145,22 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   }
   function emit(ev, data) {
     data = Object.assign({ event: ev, at: Date.now() }, data || {});
-    try { stepsOn(ev, data); } catch (e) { }
+    try { stepsOn(ev, data); } catch (e) { /* the step card must not stop the event */ }
     /* 2.6.30: the steps of your own code go to its own listener, not to the generator's counters and live view */
-    if (/^own-/.test(String(data.id || ""))) { if (ownFn) try { ownFn(data); } catch (e) { } return; }
-    (listeners[ev] || []).slice().forEach(function (fn) { try { fn(data); } catch (e) { } });
-    try { if (W.document && W.CustomEvent) W.document.dispatchEvent(new W.CustomEvent("meridian-autofeed", { detail: data })); } catch (e) { }
+    if (/^own-/.test(String(data.id || ""))) { if (ownFn) try { ownFn(data); } catch (e) { /* your own listener must not stop the event */ } return; }
+    (listeners[ev] || []).slice().forEach(function (fn) { try { fn(data); } catch (e) { /* one listener must not stop the others */ } });
+    try { if (W.document && W.CustomEvent) W.document.dispatchEvent(new W.CustomEvent("meridian-autofeed", { detail: data })); } catch (e) { /* no page event: the listeners already ran */ }
   }
 
   /* ---------- the card ---------- */
   /* 2.6.27: a skill id with its title from the skill tree (skill-trees.js), and how many proven fixes each skill holds */
   function skillName(id) {
-    try { var T = typeof SKILL_TREES !== "undefined" ? SKILL_TREES : W.SKILL_TREES; for (var k in T) { var hit = (T[k].skills || []).filter(function (x) { return x.id === id; })[0]; if (hit) return id + " " + hit.title; } } catch (e) { }
+    try { var T = typeof SKILL_TREES !== "undefined" ? SKILL_TREES : W.SKILL_TREES; for (var k in T) { var hit = (T[k].skills || []).filter(function (x) { return x.id === id; })[0]; if (hit) return id + " " + hit.title; } } catch (e) { /* no skill tree: the id is the name */ }
     return id;
   }
   var XP_KEY = "meridian-skill-xp";
   function skillXp() { try { return JSON.parse(localStorage.getItem(XP_KEY) || "{}") || {}; } catch (e) { return {}; } }
-  function addXp(ids) { var x = skillXp(); (ids || []).forEach(function (id) { x[id] = (x[id] || 0) + 1; }); try { localStorage.setItem(XP_KEY, JSON.stringify(x)); } catch (e) { } }
+  function addXp(ids) { var x = skillXp(); (ids || []).forEach(function (id) { x[id] = (x[id] || 0) + 1; }); try { localStorage.setItem(XP_KEY, JSON.stringify(x)); } catch (e) { /* no storage: the skill count stays for this page */ } }
   /* error signature: the key line with what changes from case to case taken out (numbers, paths, quoted names) */
   function signature(c) {
     var t = String((c.error && c.error.text) || ""), key = "";
@@ -174,7 +174,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
       if (W.crypto && W.crypto.subtle && W.TextEncoder) return W.crypto.subtle.digest("SHA-256", new W.TextEncoder().encode(s)).then(function (buf) {
         return "sha256:" + Array.prototype.map.call(new Uint8Array(buf), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
       });
-    } catch (e) { }
+    } catch (e) { /* no WebCrypto: a short hash is used instead */ }
     var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }   /* no WebCrypto: FNV-1a */
     return Promise.resolve("fnv1a:" + ("0000000" + h.toString(16)).slice(-8));
   }
@@ -230,7 +230,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   }
   function remember(k) {
     var s = seenSet(); s.push(k); if (s.length > SEEN_MAX) s.splice(0, s.length - SEEN_MAX);
-    try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch (e) { }
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch (e) { /* no storage: a repeated case may be shown again */ }
   }
   function makeFresh(r, n, lang, size, weights) {
     var o = r.opts, start = SIZES.indexOf(size), at = start, dupes = 0, k = 0;
@@ -364,7 +364,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var notes = "# A generated " + c.lang + " program from the overnight feed\nIt must print exactly what .meridian-expected holds and exit 0.\nCheck: sh .meridian-check.sh\n";
     var put = files.concat([{ path: ".meridian-expected", text: String(c.expect == null ? "" : c.expect) }, { path: ".meridian-check.sh", text: check }, { path: "MERIDIAN.md", text: notes }])
       .map(function (f) { return 'mkdir -p "$(dirname "' + f.path + '")" && printf %s \'' + b64(f.text) + '\' | base64 -d > "' + f.path + '"'; }).join("\n");
-    var gone = function () { return shell('rm -rf "' + dir + '"', 20).catch(function () { }); };
+    var gone = function () { return shell('rm -rf "' + dir + '"', 20).catch(function () { /* the folder may already be gone */ }); };
     emit("try", { id: c.id, stage: "coder", note: "The ladder did not fix it: the Coder works on it as a project (" + rel + ")" });
     return shell('mkdir -p "' + dir + '" && cd "' + dir + '" || exit 3\n' + put, 30).then(function (j) {
       if (j.code) throw new Error("the project folder could not be written (exit " + j.code + ")");
@@ -377,7 +377,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
         var read = files.map(function (f) { return 'printf "@@F %s\\n" "' + f.path + '"; [ -f "' + f.path + '" ] && printf "=%s\\n" "$(base64 -w0 "' + f.path + '")"'; }).join("\n");
         return shell('cd "' + dir + '" || exit 3\n' + read, 30).then(function (j) {
           var got = {}, cur = null;
-          String(j && j.out || "").split("\n").forEach(function (l) { var m = /^@@F (.+)$/.exec(l); if (m) { cur = m[1]; return; } if (cur != null && l.charAt(0) === "=") { try { got[cur] = decodeURIComponent(escape(atob(l.slice(1).trim()))); } catch (e) { } cur = null; } });
+          String(j && j.out || "").split("\n").forEach(function (l) { var m = /^@@F (.+)$/.exec(l); if (m) { cur = m[1]; return; } if (cur != null && l.charAt(0) === "=") { try { got[cur] = decodeURIComponent(escape(atob(l.slice(1).trim()))); } catch (e) { /* a bad file line is skipped */ } cur = null; } });
           var fixed = files.map(function (f) { return { path: f.path, text: got.hasOwnProperty(f.path) ? got[f.path] : f.text }; });
           var note = st && st.note ? String(st.note).slice(0, 300) : "the Coder ended";
           if (!fixed.some(function (f, i) { return f.text !== files[i].text; })) return { fix: { changed: false, by: "coder", model: "coder", note: note, steps: "Coder: no change" }, v: { pass: false, diff: "The Coder changed nothing: " + note } };
@@ -412,7 +412,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
   function textsFor(c, files) { return (c.files || []).map(function (f) { var g = (files || []).filter(function (x) { return x.path === f.path; })[0]; return { path: f.path, text: g ? String(g.text) : String(f.broken || "") }; }); }
   function lineFor(c, all, main, errText) {
     var D = W.MeridianDiag, L = (all.filter(function (f) { return f.path === main; })[0] || { text: "" }).text.split("\n");
-    try { var at = D && D.fix && D.fix.locate ? D.fix.locate(errText, all).filter(function (x) { return x.file === main; })[0] : null; if (at && at.line >= 1 && at.line <= L.length) return at.line; } catch (e) { }
+    try { var at = D && D.fix && D.fix.locate ? D.fix.locate(errText, all).filter(function (x) { return x.file === main; })[0] : null; if (at && at.line >= 1 && at.line <= L.length) return at.line; } catch (e) { /* the locator may fail: the line is unknown */ }
     var b = String((c.files || []).filter(function (f) { return f.path === main; }).map(function (f) { return f.broken; })[0] || "").split("\n"), k = 0;
     while (k < L.length && k < b.length && L[k] === b[k]) k++;
     if (k < L.length && k !== b.length) return k + 1;
@@ -547,7 +547,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var late = function () { return Date.now() > deadline - SEAT_MIN_MS; };
     var outOfTime = "the models' " + Math.round(CASE_MS / 60000) + " minutes for this case ran out";
     /* 3.0.00: the owner's opt-in training trace gets the Sandbox's verdict for each model attempt (meridian-trace.js) */
-    var trace = function (fx, v, by) { try { if (!c.benchmark && W.MeridianTrace && fx && fx.trace) W.MeridianTrace.record(c, fx, v, by, why(fx, v)); } catch (e) { } };
+    var trace = function (fx, v, by) { try { if (!c.benchmark && W.MeridianTrace && fx && fx.trace) W.MeridianTrace.record(c, fx, v, by, why(fx, v)); } catch (e) { /* the trace may not be kept: the verdict stands */ } };
     /* every verdict on a model's patch also teaches how to ask this model (MeridianDiag.fix.modelIntelligence.wayOutcome) */
     var tryOne = function (fx, by, view) {
       return runOne(fx, by, view).then(function (v) { try { W.MeridianDiag.fix.modelIntelligence.wayOutcome(fx, v); } catch (e) { /* no model part here: templates only */ } return v; });
@@ -770,7 +770,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
       if (rs) { pre += rs.off ? " · Reasoner off" : " · Reasoner " + rs.status; emit("try", { id: c.id, stage: "reasoner", note: rt || "The Reasoner had nothing to add" }); }
       var learnRs = function (v) { if (!c.benchmark && rs && !rs.off && rs.top && rs.top.length && v && !v.error && !v.skipped) {
         /* what is learned from a verdict never takes the verdict away */
-        try { if (W.MeridianMind && typeof W.MeridianMind.reasonLearn === "function") Promise.resolve(W.MeridianMind.reasonLearn({ family: familyOf(mc), strategy: rs.top[0].strategy, ok: !!v.pass, evidence: "sandbox" })).then(null, function () { }); } catch (e) { }
+        try { if (W.MeridianMind && typeof W.MeridianMind.reasonLearn === "function") Promise.resolve(W.MeridianMind.reasonLearn({ family: familyOf(mc), strategy: rs.top[0].strategy, ok: !!v.pass, evidence: "sandbox" })).then(null, function () { }); } catch (e) { /* a lesson must not take the verdict away */ }
       } };
       var R = seats();
       if (!R.fixer && !R.helper && !R.judge) {
@@ -845,7 +845,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
       if (!P || core) return;
       if (on && typeof P.beginRun === "function") P.beginRun();
       else if (!on && typeof P.endRun === "function") P.endRun();
-    } catch (e) { }
+    } catch (e) { /* the one-tap grant may fail: the feed still runs */ }
   }
   function stop() {
     if (!run || !run.on) return status();
@@ -959,7 +959,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var c = Object.assign({ id: "fx-" + Date.now().toString(36) + "-" + (++fixing), expect: "", faults: [] }, caseObj || {}), r = { on: true, wake: [], opts: { intervalS: 0, cycles: 1 }, own: true };
     if (o.careerContext === "off" || o.careerContext === "on") c.careerContext = o.careerContext;
     c.benchmark = o.benchmark === true;
-    var mirror = ""; try { var mm = W.MeridianMind && MeridianMind.mirror && MeridianMind.mirror(); mirror = mm && mm.version != null ? String(mm.version) : ""; } catch (e) { }
+    var mirror = ""; try { var mm = W.MeridianMind && MeridianMind.mirror && MeridianMind.mirror(); mirror = mm && mm.version != null ? String(mm.version) : ""; } catch (e) { /* no mirror: the case still runs */ }
     var R = seats(), trace = { from: String(c.from || o.from || ""), input: inputHash(c), mirror: mirror, helper: helperOn(), seats: { fixer: !!R.fixer, helper: !!R.helper, judge: !!R.judge }, steps: [] };
     var off = on("try", function (e) { if (e && e.id === c.id) trace.steps.push({ stage: e.stage || (e.pattern ? "template" : "step"), note: String(e.note || e.desc || "").slice(0, 200), pass: e.pass, pattern: e.pattern }); });
     var off2 = on("fix", function (e) { if (e && e.id === c.id) trace.steps.push({ stage: "fix", by: e.by, pattern: e.pattern, note: String(e.note || "").slice(0, 200) }); });
@@ -976,7 +976,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
           fix: pass ? { files: (fx.files || []).map(function (f) { return { path: f.path, text: String(f.text) }; }), by: fx.by || "model", pattern: fx.pattern || "", model: fx.model || "", note: fx.note || "", steps: fx.steps || "", cards: fx.cards || [] } : null, steps: fx && fx.steps || "", note: fx && fx.note || "" };
         trace.steps.push({ stage: "verdict", pass: pass, by: pass ? res.fix.by : "", note: pass ? (res.fix.pattern || res.fix.model || "") : String(res.diff).split("\n")[0].slice(0, 200) });
         /* 3.0.32 the pulse (organism node parallel.fixer): the Fixer worked; a case it could not fix is not a fault of the Fixer */
-        try { if (!c.benchmark && W.MeridianBus && MeridianBus.beat) MeridianBus.beat("parallel.fixer", true, 0, pass ? "fixed (" + (res.fix.by || "model") + ")" : "no fix found"); } catch (e) { }
+        try { if (!c.benchmark && W.MeridianBus && MeridianBus.beat) MeridianBus.beat("parallel.fixer", true, 0, pass ? "fixed (" + (res.fix.by || "model") + ")" : "no fix found"); } catch (e) { /* the pulse may not hear: the verdict stands */ }
         /* every decision goes to Core: the route and its verdict are one episode of the Fixer's work */
         try {
           if (!c.benchmark) {
@@ -985,7 +985,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
               reply: JSON.stringify({ route: trace, fix: res.fix ? { by: res.fix.by, pattern: res.fix.pattern, model: res.fix.model } : null }).slice(0, 6000),
               model: res.fix ? (res.fix.by === "template" ? "template:" + res.fix.pattern : res.fix.model || "model") : "none", reward: pass ? 1 : 0, evidence: pass ? "sandbox: verify passed" : "sandbox: not fixed" } });
           }
-        } catch (e) { }
+        } catch (e) { /* the episode may not be kept: the verdict returns */ }
         return done(res);
       });
     }, function (e) { done(null); throw e; }).catch(function (e) { if (e && e.stopped) return done({ pass: false, stopped: true, fix: null, diff: "Stopped.", trace: trace }); done(null); throw e; });
@@ -1046,7 +1046,7 @@ MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; }
     var c = caseOf(i); if (!c) throw new Error("There are no files to fix. For an error text alone ask repair.diagnose");
     var Sh = MeridianPage.need("steps.sheet"), st = null;
     try { st = Sh ? Sh.begin("Repair", "Fix " + c.files[0].path + (ctx.from ? " (for " + ctx.from + ")" : "")) : null; if (st) { stepRuns[c.id] = st; if (st.holds) st.holds("Fixer"); if (st.onStop) st.onStop(function () { MeridianEngines.stop(ctx.run); }); } } catch (e) { st = null; }
-    function end(ok, note) { delete stepRuns[c.id]; delete stepInto[c.id]; if (st) try { st.end(ok, note); } catch (e) { } }
+    function end(ok, note) { delete stepRuns[c.id]; delete stepInto[c.id]; if (st) try { st.end(ok, note); } catch (e) { /* the card may not close: the repair is still done */ } }
     return (c.error ? Promise.resolve(null) : runFirst(c)).then(function (v) {
       var texts = c.files.map(function (f) { return { path: f.path, text: f.broken }; });
       if (v && v.pass) { end(true, "It works as it is"); return { verdict: "pass", already: true, files: texts, changed: [], diff: "", steps: "", trail: [], by: "", note: "It works as it is: nothing was changed.", evidence: "the Sandbox ran " + c.run.cmd + " and it passed", used: [] }; }

@@ -8,9 +8,9 @@
   var D = W.document, KEY = "fx-program";
   var NAME = { python: "Python", javascript: "JavaScript", typescript: "TypeScript", java: "Java", kotlin: "Kotlin", c: "C", cpp: "C++", rust: "Rust", go: "Go", bash: "Shell", ruby: "Ruby" };
   var S = { code: "", exp: "", lang: "", busy: false, stopping: false, note: "", err: "", res: null, side: fresh(), rounds: [], big: false, chosen: -1, t0: 0, ms: 0 };
-  try { var old = JSON.parse(W.localStorage.getItem(KEY) || "null"); if (old) { S.code = String(old.code || ""); S.exp = String(old.exp || ""); S.lang = NAME[old.lang] ? old.lang : ""; } } catch (e) { }
+  try { var old = JSON.parse(W.localStorage.getItem(KEY) || "null"); if (old) { S.code = String(old.code || ""); S.exp = String(old.exp || ""); S.lang = NAME[old.lang] ? old.lang : ""; } } catch (e) { /* a saved program may be unreadable: start empty */ }
   function fresh() { return { reader: { runs: [], says: "", state: "" }, prober: { runs: [], says: "", state: "" } }; }
-  function keep() { try { W.localStorage.setItem(KEY, JSON.stringify({ code: S.code.slice(0, 200000), exp: S.exp.slice(0, 50000), lang: S.lang })); } catch (e) { } }
+  function keep() { try { W.localStorage.setItem(KEY, JSON.stringify({ code: S.code.slice(0, 200000), exp: S.exp.slice(0, 50000), lang: S.lang })); } catch (e) { /* no storage: the program stays for this page */ } }
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function feed() { return W.MeridianAutoFeed; }
 
@@ -92,7 +92,7 @@
     var l = lang(); if (!l) { S.res = null; S.err = "Choose the language first: the program does not say which one it is."; show(true); return; }
     S.busy = true; S.stopping = false; S.res = null; S.err = ""; S.side = fresh(); S.rounds = []; S.chosen = -1; S.note = "The Sandbox runs it as it is"; S.ran = S.code; S.t0 = Date.now(); show(true);
     var M = W.MeridianPage.need("steps.sheet"), st = M ? M.begin("Fixer", "A " + NAME[l] + " program") : null; if (st) st.holds("Fixer").onStop(stop); var into = st && A.stepsInto ? A.stepsInto(st) : null;
-    A.runOwn({ lang: l, code: S.code, expect: S.exp }, function (s) { try { if (into) into(s.event, s); } catch (e) { } hear(s); }).then(function (r) {
+    A.runOwn({ lang: l, code: S.code, expect: S.exp }, function (s) { try { if (into) into(s.event, s); } catch (e) { /* the live view must not stop the run */ } hear(s); }).then(function (r) {
       S.res = r; S.rounds = r.fix && r.fix.duel && r.fix.duel.rounds || []; S.note = ""; if (st) st.end(!!(r.pass || r.ranOnly), r.stopped ? "Stopped" : r.already ? "It works as it is" : r.ranOnly ? "It ran once" : r.pass ? "Fixed: the Sandbox passed it" : "Not fixed");
     }, function (e) { S.err = String(e && e.message || e); if (st) st.end(false, S.err); }).then(function () { S.busy = false; S.stopping = false; S.ms = Date.now() - S.t0; show(true); });
   }
