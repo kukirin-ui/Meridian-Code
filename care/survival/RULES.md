@@ -16,10 +16,12 @@ What this station must always and never do, and what checks each rule.
 ## Its own
 
 1. Core's state (ONLINE, DEGRADED, STORAGE_CRITICAL, RECOVERY) comes only from what it can check, with the reason.  
-   Checked by: gradle :kernel:health:test (HealthTest survivalStates)
+   Checked by: gradle :care:survival:test (ModeTest allFourStatesAndEveryChangeBetweenThem); gradle :kernel:health:test (HealthTest survivalStates)
 2. In STORAGE_CRITICAL only small writes pass; in RECOVERY no write passes.  
-   Checked by: gradle :kernel:health:test (HealthTest survivalStates)
-3. Each change of state is sealed in the Trust Ledger.  
+   Checked by: gradle :care:survival:test (ModeTest aSmallWriteStillFitsWhenStorageIsCriticalAndNoneFitsInRecovery)
+3. Exactly at the storage floor the state stays online; a size that was not read is not a full disk; a clock set back does not change the state.  
+   Checked by: gradle :care:survival:test (ModeTest exactlyAtTheFloorIsOnlineAndOneByteUnderIsCritical, anUnreadableSizeIsNotAFullDisk, aClockSetBackDoesNotChangeTheState)
+4. Each change of state is sealed in the Trust Ledger.  
    Checked by: gradle :core:ledger:test (LedgerTest)
-4. Core's page shows the state and its details.  
+5. Core's page shows the state and its details.  
    Checked by: gradle :update:setup:test (InventoryTest corePageRendersEverySectionInTheScheme)
