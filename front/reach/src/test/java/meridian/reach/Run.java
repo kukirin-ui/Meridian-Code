@@ -17,6 +17,7 @@ public final class Run {
             BridgeTest.all();
             RepairTest.all();
             M12Test.all();
+            StartsTest.all();
         } catch (Throwable t) {
             fail++;
             System.out.println("FAIL runner threw");

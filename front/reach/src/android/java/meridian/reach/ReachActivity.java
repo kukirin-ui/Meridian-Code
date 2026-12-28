@@ -75,6 +75,7 @@ public final class ReachActivity extends Activity {
 
     @Override protected void onStop() {
         rest.left(System.currentTimeMillis());
+        if (runtime != null) runtime.stopLooks();
         handler.removeCallbacks(freePage);
         handler.postDelayed(freePage, Rest.FREE_MS);
         super.onStop();

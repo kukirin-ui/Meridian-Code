@@ -27,3 +27,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: `meridian.reach.BridgeTest`.
 8. The database is versioned, a pinned blob is not evicted, and quick_check runs at most once a day while charging.
    Checked by: `meridian.reach.SchemaTest`.
+9. While Core is starting, the screen says so and looks again after 1, 2, 4 and 8 seconds. Away, with Look again, comes only after the fifth look. Not installed is said only when the package manager says so. Leaving stops the looking. One look runs at a time.
+   Checked by: `meridian.reach.StartsTest`.

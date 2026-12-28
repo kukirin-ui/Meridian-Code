@@ -48,6 +48,19 @@ public final class Session {
 
     public boolean installedNow() { return installed; }
 
+    /** True when the last look found Core answering. */
+    public boolean here() { synchronized (lookLock) { return up; } }
+
+    /** Another look is still coming. The screen keeps saying Core is starting. */
+    public void stillStarting() {
+        synchronized (lookLock) {
+            if (up) return;
+            lookDone = false;
+            late = false;
+            asked = true;
+        }
+    }
+
     /** Talks to Core. Call it only from the look thread. The page does not call this. */
     public void look() {
         long t0 = System.nanoTime();
@@ -77,7 +90,6 @@ public final class Session {
             }
         } catch (RuntimeException e) {
             synchronized (lookLock) {
-                installed = false;
                 up = false;
                 late = false;
                 asked = true;
@@ -145,6 +157,11 @@ public final class Session {
             if (!asked || starting()) return document("home", "");
             if (!installed) return needDoc(Name.CORE_RELEASES);
             return document("home", Name.CORE_PKG);
+        }
+        if ("again".equals(method)) {
+            stillStarting();
+            if (showNeed()) return needDoc("");
+            return document("home", "");
         }
         return BridgeGate.err("Reach does not do that.");
     }
@@ -262,6 +279,7 @@ public final class Session {
         List<Object> actions = new ArrayList<Object>();
         if ("self".equals(screenName)) actions.add(action("back", "Back"));
         else {
+            if (asked && installed && !up && !starting()) actions.add(action("again", "Look again"));
             actions.add(action("self", "Self-Test"));
             actions.add(action("clearJournal", "Delete journal"));
             actions.add(action("net", store.appNet() ? "Turn network off" : "Turn network on"));
