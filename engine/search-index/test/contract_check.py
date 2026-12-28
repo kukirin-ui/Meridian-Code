@@ -95,10 +95,9 @@ def layout(tmp):
     (root / "library" / "tree-link" / "web" / "skill-trees.js").write_text("const SKILL_TREES = " + json.dumps(manifest) + ";\n", encoding="utf-8")
     return home, root, code
 
-def start_server(code, env, port, tmp):
-    return subprocess.Popen(
-        [sys.executable, str(code / "vector-search-server.py"), "--port", str(port)],
-        env=env, cwd=str(tmp), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+def start_server(code, env, port, tmp, program=None):
+    cmd = [program, "--port", str(port)] if program else [sys.executable, str(code / "vector-search-server.py"), "--port", str(port)]
+    return subprocess.Popen(cmd, env=env, cwd=str(tmp), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
 
 def wait_up(port, seconds=8):
     end = time.time() + seconds
@@ -151,10 +150,65 @@ def keep(n, method, path, status, body, note, homes):
     have = path_out.read_text(encoding="utf-8")
     ok(have == raw, "answer %02d matches the kept file" % n, note if have == raw else note + " kept differs")
 
+def norm_same(got, kept):
+    """scores within 6 decimals; the engine name is the only extra field"""
+    if got == kept:
+        return True
+    try:
+        g, k = json.loads(got), json.loads(kept)
+    except Exception:
+        return False
+    def walk(a, b):
+        if isinstance(a, dict) and isinstance(b, dict):
+            ka, kb = set(a) - {"engine"}, set(b) - {"engine"}
+            return ka == kb and all(walk(a[x], b[x]) for x in ka)
+        if isinstance(a, list) and isinstance(b, list):
+            return len(a) == len(b) and all(walk(x, y) for x, y in zip(a, b))
+        if isinstance(a, bool) or isinstance(b, bool):
+            return a is b
+        if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
+            return round(float(a), 6) == round(float(b), 6)
+        return a == b
+    return walk(g, k)
+
+def check_rust(n, method, path, status, body, note, homes):
+    path_out = OUT / ("%02d.json" % n)
+    text = body.decode("utf-8", "replace")
+    for folder in homes:
+        text = text.replace(str(folder), "$HOME")
+    have = json.loads(path_out.read_text(encoding="utf-8"))
+    same = have["status"] == status and have["method"] == method and have["path"] == path and norm_same(text, have["body"])
+    detail = ""
+    if not same:
+        detail = " status %s body %s" % (status, text[:300])
+    ok(same, "rust answer %02d matches the kept file" % n, note if same else note + detail)
+
 def main():
+    import tempfile
+    program = os.environ.get("MERIDIAN_SEARCH_BIN", "")
+    if not program:
+        program = str(HERE.parents[2] / "native/target/debug/meridian-search")
+    run(None)
+    if not os.path.isfile(program) or not os.access(program, os.X_OK):
+        ok(False, "the rust search program was built", program)
+        print("%d failed" % fails)
+        return 1
+    run(program)
+    print("%d failed" % fails)
+    return 1 if fails else 0
+
+def run(program):
     import tempfile
     tmp = Path(tempfile.mkdtemp(prefix="contract-"))
     emb = rank = srv = None
+    who = "rust" if program else "python"
+    FLAG.slow = False
+    FLAG.model = "/data/models/Qwen3-Embedding-0.6B-Q8_0.gguf"
+    def record(n, method, path, status, raw, note, homes):
+        if program:
+            check_rust(n, method, path, status, raw, note, homes)
+        else:
+            keep(n, method, path, status, raw, note, homes)
     try:
         home, root, code = layout(tmp)
         ep, rp, sp = free(), free(), free()
@@ -164,8 +218,8 @@ def main():
         threading.Thread(target=rank.serve_forever, daemon=True).start()
         env = dict(os.environ, HOME=str(home), EP=str(ep), SP=str(sp), RP=str(rp), MERIDIAN_REPO=str(root), MERIDIAN_EMBED_RECHECK="0.2")
         built = subprocess.run([sys.executable, str(code / "build_vectors.py"), "--url", "http://127.0.0.1:%d" % ep, "--model", FLAG.model], env=env, cwd=str(tmp), capture_output=True, text=True, timeout=30)
-        ok(built.returncode == 0, "the small index was built", built.stdout + built.stderr)
-        srv = start_server(code, env, sp, tmp)
+        ok(built.returncode == 0, who + " the small index was built", built.stdout + built.stderr)
+        srv = start_server(code, env, sp, tmp, program)
         wait_up(sp)
         huge = "word " * 2000
         fat = b'{"query":"' + b"q" * 9000 + b'"}'
@@ -229,7 +283,7 @@ def main():
             n += 1
             method, path, body, headers, note = step[1:]
             status, raw = call(sp, method, path, body, headers)
-            keep(n, method, path, status, raw, note, [home])
+            record(n, method, path, status, raw, note, [home])
         ok(n == 34, "thirty-four requests on the live index", n)
         stop(srv); srv = None
         if held is not None:
@@ -240,28 +294,28 @@ def main():
         dead = free()
         away_port = free()
         env_away = dict(env, EP=str(dead), SP=str(away_port))
-        srv = start_server(code, env_away, away_port, tmp)
+        srv = start_server(code, env_away, away_port, tmp, program)
         wait_up(away_port)
         for n, method, path, body, headers, note in (
             (35, "GET", "/health", None, None, "embedding port away"),
             (36, "POST", "/search", json.dumps({"query": "alpha beta"}), js, "search while the embedding port is away"),
         ):
             status, raw = call(away_port, method, path, body, headers)
-            keep(n, method, path, status, raw, note, [home])
+            record(n, method, path, status, raw, note, [home])
         stop(srv); srv = None
 
         home2 = tmp / "home-missing"
         (home2 / ".meridian").mkdir(parents=True)
         missing_port = free()
         env_miss = dict(env, HOME=str(home2), SP=str(missing_port), EP=str(ep))
-        srv = start_server(code, env_miss, missing_port, tmp)
+        srv = start_server(code, env_miss, missing_port, tmp, program)
         wait_up(missing_port)
         for n, method, path, body, headers, note in (
             (37, "GET", "/health", None, None, "index missing"),
             (38, "POST", "/search", json.dumps({"query": "alpha beta"}), js, "search while the index is missing"),
         ):
             status, raw = call(missing_port, method, path, body, headers)
-            keep(n, method, path, status, raw, note, [home, home2])
+            record(n, method, path, status, raw, note, [home, home2])
         stop(srv); srv = None
 
         src_vec = next((home / ".meridian").glob("cards-*.vec"))
@@ -272,14 +326,14 @@ def main():
         cut.write_bytes(data[: max(20, len(data) // 2)])
         cut_port = free()
         env_cut = dict(env, HOME=str(home3), SP=str(cut_port), EP=str(ep))
-        srv = start_server(code, env_cut, cut_port, tmp)
+        srv = start_server(code, env_cut, cut_port, tmp, program)
         wait_up(cut_port)
         for n, method, path, body, headers, note in (
             (39, "GET", "/health", None, None, "index cut in the middle"),
             (40, "POST", "/search", json.dumps({"query": "alpha beta"}), js, "search while the index is cut"),
         ):
             status, raw = call(cut_port, method, path, body, headers)
-            keep(n, method, path, status, raw, note, [home, home3])
+            record(n, method, path, status, raw, note, [home, home3])
         files = sorted(p.name for p in OUT.glob("*.json"))
         ok(files == ["%02d.json" % i for i in range(1, 41)], "forty answers are kept", files)
     finally:
@@ -287,8 +341,6 @@ def main():
         if emb: emb.shutdown()
         if rank: rank.shutdown()
         shutil.rmtree(tmp, ignore_errors=True)
-    print("%d failed" % fails)
-    return 1 if fails else 0
 
 if __name__ == "__main__":
     try:
