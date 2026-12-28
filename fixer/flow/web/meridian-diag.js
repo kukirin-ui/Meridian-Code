@@ -46,7 +46,7 @@ MeridianPage.provide("diag", function () { return window.MeridianDiag; });
   /* ---------- redaction: a snapshot never keeps a secret ---------- */
   /* the family's one sanitizer (core/secrets) knows the shapes and the names; here only a shell's NAME=value is read, however short it is */
   function redact(t) {
-    var S = null; try { S = MeridianPage.need("secrets"); } catch (e) { }
+    var S = null; try { S = MeridianPage.need("secrets"); } catch (e) { /* no secret filter: the text is not shown */ }
     if (!S) return "[not shown: the secret filter is not loaded]";
     t = String(t == null ? "" : t);
     t = t.replace(/(^|[^A-Za-z0-9_])((?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=)((?:"(?:\\[\s\S]|[^"\\])*"|'[^']*'|\\[\s\S]|[^\s;&|"'\\])+)/gm, function (a, before, pre, name) { return S.secretName(name) ? before + pre + S.MARK : a; });
@@ -85,8 +85,8 @@ MeridianPage.provide("diag", function () { return window.MeridianDiag; });
 
   /* ---------- snapshot ---------- */
   function newId(store) {
-    var n = 0; try { n = Number(store.getItem("md-diag-seq") || 0) || 0; } catch (e) { }
-    n++; try { store.setItem("md-diag-seq", String(n)); } catch (e) { }
+    var n = 0; try { n = Number(store.getItem("md-diag-seq") || 0) || 0; } catch (e) { /* no stored count: this id starts at one */ }
+    n++; try { store.setItem("md-diag-seq", String(n)); } catch (e) { /* the next id may not be stored */ }
     return "PH-" + ("000" + n).slice(-4);
   }
   /* in: { cmd, out, cwd, exitKnown } ; exitKnown=false means the text was pasted without an exit status */
@@ -174,7 +174,7 @@ MeridianPage.provide("diag", function () { return window.MeridianDiag; });
     if (!known && !explicitPath && !shellBuiltin) return "";
     if (/^[a-z]+(?:\s+[a-z]+){2,}[.!?]$/i.test(t) && !explicitPath) return "";
     /* an error message pasted as a command: the classifier knows it (this used D., a name nothing defined, so the check never ran) */
-    try { if (classify(snapshot({ cmd: "", out: t, exitKnown: false }, { getItem: function () { return 0; }, setItem: function () {} })).primary !== "unknown") return ""; } catch (e) {}
+    try { if (classify(snapshot({ cmd: "", out: t, exitKnown: false }, { getItem: function () { return 0; }, setItem: function () {} })).primary !== "unknown") return ""; } catch (e) { /* the classifier may fail: the line stays a command */ }
     return t.replace(/\n/g, " ");
   }
   /* ---------- classification ---------- */
