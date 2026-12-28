@@ -17,3 +17,5 @@ What this station must always and never do, and what checks each rule.
 
 1. Gives the same candidates, in the same order, and the same learned priors (success and failure counts) as the old repair loop.  
    Checked by: gradle :fixer:template-repair:test (RepairSameAsOldTest sameAnswers)
+2. Each fix pattern applies on the line it is for and stays quiet when that line is not there.  
+   Checked by: gradle :fixer:templates:test (TemplatesTest)
