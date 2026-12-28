@@ -13,6 +13,7 @@ import android.telephony.TelephonyManager;
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.net.InetAddress;
+import meridian.hardware.network.Judge;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -34,11 +35,11 @@ public final class NetRead {
             Network n = cm == null ? null : cm.getActiveNetwork();
             NetworkCapabilities caps = (cm != null && n != null) ? cm.getNetworkCapabilities(n) : null;
             if (caps != null) {
-                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) kind = "wifi";
-                else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) kind = "cell";
-                else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) kind = "ethernet";
-                else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) kind = "vpn";
-                else kind = "none";
+                kind = Judge.transport(
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN));
                 if (Build.VERSION.SDK_INT >= 29) {
                     int sig = caps.getSignalStrength();
                     if (sig != Integer.MIN_VALUE) level = bars(sig);
@@ -94,12 +95,12 @@ public final class NetRead {
                     Network n = cm.getActiveNetwork();
                     if (n != null) caps = cm.getNetworkCapabilities(n);
                 }
-                if (caps != null) {
-                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(5)) kind = "wifi";
-                    else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) kind = "cell";
-                    else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) kind = "ethernet";
-                    else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) kind = "vpn";
-                }
+                if (caps != null) kind = Judge.nameKind(
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+                    caps.hasTransport(5),
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN));
             } catch (Exception e) { kind = ""; }
             try {
                 TelephonyManager tm = (TelephonyManager) ctx.getSystemService("phone");
@@ -175,7 +176,7 @@ public final class NetRead {
                 if (!"0A".equalsIgnoreCase(p[3])) continue;
                 int colon = p[1].indexOf(':');
                 if (colon <= 0) continue;
-                String ip = v6 ? "" : hexIp(p[1].substring(0, colon));
+                String ip = v6 ? "" : Judge.hexIp(p[1].substring(0, colon));
                 if (!v6 && ip.length() == 0) continue;
                 int port = Integer.parseInt(p[1].substring(colon + 1), 16);
                 if (port <= 0 || port > 0xffff) continue;
@@ -184,22 +185,8 @@ public final class NetRead {
         } catch (Exception e) { /* A missing /proc node, or a line that is not a port number, ends this file; sockets already collected stay. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/io/FileReader.html https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Integer.html#parseInt(java.lang.String,int) */ } finally { try { if (r != null) r.close(); } catch (Exception e) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
     }
 
-    /** MainActivity.s. Eight little-endian hex digits, or "". */
-    static String hexIp(String h) {
-        if (h == null || h.length() != 8) return "";
-        try {
-            long v = Long.parseLong(h, 16);
-            return (v & 0xff) + "." + ((v >> 8) & 0xff) + "." + ((v >> 16) & 0xff) + "." + ((v >> 24) & 0xff);
-        } catch (Exception e) { return ""; }
-    }
+    static String hexIp(String h) { return Judge.hexIp(h); }
 
     /** 0..4 stays a bar count. Anything else is a dBm: -55/-67/-80/-90. */
-    static int bars(int sig) {
-        if (sig >= 0 && sig <= 4) return sig;
-        if (sig >= -55) return 4;
-        if (sig >= -67) return 3;
-        if (sig >= -80) return 2;
-        if (sig >= -90) return 1;
-        return 0;
-    }
+    static int bars(int sig) { return Judge.bars(sig); }
 }
