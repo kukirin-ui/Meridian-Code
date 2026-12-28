@@ -1,0 +1,8 @@
+{
+  "n": 9,
+  "note": "good also",
+  "method": "POST",
+  "path": "/search",
+  "status": 200,
+  "body": "{\"results\":[{\"id\":\"c1\",\"kind\":\"fix\",\"cosine\":0.9999999998917454,\"rerank\":1.0},{\"id\":\"skill:S-01\",\"kind\":\"skill\",\"cosine\":0.10045479588783691,\"rerank\":0.8},{\"id\":\"c0\",\"kind\":\"fix\",\"cosine\":0.4999999999458727,\"rerank\":0.6}]}"
+}

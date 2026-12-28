@@ -1,0 +1,8 @@
+{
+  "n": 37,
+  "note": "index missing",
+  "method": "GET",
+  "path": "/health",
+  "status": 200,
+  "body": "{\"ready\":false,\"index\":false,\"embedding\":true,\"rerank\":true,\"rerank_flat\":false,\"dim\":0,\"count\":0,\"pack\":\"464306af53e3f870ca2cb191166dc6222b811003cb0e557be21b81bf7d527743\",\"model\":\"\",\"embedding_model\":\"Qwen3-Embedding-0.6B-Q8_0.gguf\",\"rebuilding\":false,\"build\":{\"running\":false,\"done\":0,\"total\":0,\"model\":\"\",\"problem\":\"\",\"fix\":\"\"}}"
+}

@@ -1,0 +1,8 @@
+{
+  "n": 38,
+  "note": "search while the index is missing",
+  "method": "POST",
+  "path": "/search",
+  "status": 503,
+  "body": "{\"error\":\"index not loaded\"}"
+}

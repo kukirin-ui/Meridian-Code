@@ -1,0 +1,8 @@
+{
+  "n": 33,
+  "note": "health while rebuilding",
+  "method": "GET",
+  "path": "/health",
+  "status": 200,
+  "body": "{\"ready\":false,\"index\":true,\"embedding\":true,\"rerank\":true,\"rerank_flat\":false,\"dim\":16,\"count\":4,\"pack\":\"464306af53e3f870ca2cb191166dc6222b811003cb0e557be21b81bf7d527743\",\"model\":\"Qwen3-Embedding-0.6B-Q8_0.gguf\",\"embedding_model\":\"embeddinggemma-300M-Q8_0.gguf\",\"rebuilding\":true,\"build\":{\"running\":true,\"done\":0,\"total\":0,\"model\":\"\",\"problem\":\"\",\"fix\":\"\"}}"
+}

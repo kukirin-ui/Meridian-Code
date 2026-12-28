@@ -1,0 +1,8 @@
+{
+  "n": 16,
+  "note": "wrong JSON",
+  "method": "POST",
+  "path": "/search",
+  "status": 500,
+  "body": "{\"error\":\"search failed\",\"detail\":\"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\"}"
+}

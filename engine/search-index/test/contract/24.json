@@ -1,0 +1,8 @@
+{
+  "n": 24,
+  "note": "good search with a rare word",
+  "method": "POST",
+  "path": "/search",
+  "status": 200,
+  "body": "{\"results\":[]}"
+}

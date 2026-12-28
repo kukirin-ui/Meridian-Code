@@ -1,0 +1,8 @@
+{
+  "n": 34,
+  "note": "rebuild after the model changed",
+  "method": "POST",
+  "path": "/rebuild",
+  "status": 200,
+  "body": "{\"ok\":true,\"started\":false,\"model\":\"embeddinggemma-300M-Q8_0.gguf\",\"note\":\"the index already belongs to embeddinggemma-300M-Q8_0.gguf\"}"
+}
