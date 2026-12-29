@@ -11,7 +11,6 @@
   "gguf-reader",
   "port-preset",
   "front/chat-kit",
-  "front/workspace-selector",
   "hardware/cpu-clusters",
   "kernel/page"
  ],

@@ -45,6 +45,16 @@ public final class PhoneTlmTest {
             && j.contains("\"disk\":{\"dataTotal\":240000000,\"dataFree\":61000000,\"sharedTotal\":240000000,\"sharedFree\":60500000}")
             && j.contains("\"gpuBusy\":37.0") && !j.contains("\"props\"") && !j.contains("\"features\""));
     }
+    /** until 29 December 2026 only Samsung's file for the graphics load was asked for, and a service without live values gave no heat at all */
+    @Test public void otherPhonesAreReadAsWell() throws Exception {
+        String c = PhoneTlm.cmd();
+        for (String f : new String[] { "/sys/kernel/gpu/gpu_busy", "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage", "/sys/kernel/ged/hal/gpu_utilization", "/sys/class/misc/mali0/device/utilization" }) assertTrue(f, c.contains(f));
+        java.nio.file.Path bin = java.nio.file.Files.createTempDirectory("dump"), d = bin.resolve("dumpsys");
+        java.nio.file.Files.writeString(d, "#!/bin/sh\n[ \"$1\" = thermalservice ] && printf 'Thermal Status: 1\\nCached temperatures:\\n\\tTemperature{mValue=41.5, mType=0, mName=CPU0, mStatus=0}\\nCurrent temperatures from HAL:\\nCurrent cooling devices from HAL:\\n'\n"); d.toFile().setExecutable(true);
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", c).redirectErrorStream(false); b.environment().put("PATH", bin + ":" + System.getenv("PATH"));
+        Process p = b.redirectError(ProcessBuilder.Redirect.DISCARD).start(); String out = new String(p.getInputStream().readAllBytes(), "UTF-8"); p.waitFor();
+        String j = PhoneTlm.json(out, 1); assertTrue(j, j.contains("\"cpu\":41.5") && j.contains("\"status\":1"));
+    }
     @Test public void thePhonesTemperatureIsItsSkinAndNeverTheCharger() {
         java.util.Map<String, double[]> z = new java.util.LinkedHashMap<>();
         assertTrue(PhoneTlm.heat(z) == -999);

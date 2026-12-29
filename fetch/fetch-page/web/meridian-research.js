@@ -33,7 +33,9 @@
       return N[e.toLowerCase()] !== undefined ? N[e.toLowerCase()] : m;
     });
   }
-  function plain(html) {
+  /* what is written on a page: the one reader (meridian-reader.js) */
+  function written(html, url) { return W.MeridianReader && typeof W.DOMParser === "function" ? W.MeridianReader.read(html, url).text : plain(html); }
+  function plain(html) {   /* a title, and a page where there is no document to read it with (a test, a worker) */
     return entities(String(html || "").replace(/<!--[\s\S]*?-->/g, " ").replace(/<(title|script|style|noscript|svg|nav|footer|header|form|iframe|template|aside)\b[\s\S]*?<\/\1\s*>/gi, " ")
       .replace(/<(br|hr|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article|\/pre|\/blockquote)\b[^>]*>/gi, "\n").replace(/<[^<>]+>/g, " "))
       .replace(/[ \t\f\v\r\u00a0]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -103,7 +105,7 @@
     if (t === "That page is not text.") return { status: 0, url: url, error: "It is not a web page. NullCloud reads PDFs: open the link there." };
     if (!t || t === "That page could not be read.") return { status: 0, url: url, error: "The page did not answer, or its address is not a public https one." };
     if (t === "The page was empty.") return { status: 200, url: url, text: "" };
-    return { status: 200, url: url, text: t, truncated: t.length >= 4000 };
+    return /<(?:!doctype|html|head|body|p|div|br|a|h[1-6]|table|ul)\b/i.test(t.slice(0, 20000)) ? { status: 200, url: url, html: t } : { status: 200, url: url, text: t };
   }
   /* a page with one address: no fragment (it is not sent), a public https one */
   function clean(url) { try { var u = new URL(String(url || "").trim()); if (u.protocol !== "https:" || u.username || u.password) return ""; u.hash = ""; return u.toString(); } catch (e) { return ""; } }
@@ -131,10 +133,10 @@
       if (!t.trim()) return not("", name + " has no text in it.");
       if (/\u0000/.test(t.slice(0, 4000))) return not("", name + " is not a text file.");
       var web = /\.html?$/i.test(name) || /^\s*<(!doctype html|html)\b/i.test(t);
-      return answer({ url: "", title: web && titleOf(t) || name, text: web ? plain(t) : t.trim(), date: web ? dateOf(t) : "", at: Date.now(), type: "file" }, chars, "file", "Read from " + name + ".");
+      return answer({ url: "", title: web && titleOf(t) || name, text: web ? written(t, "") : t.trim(), date: web ? dateOf(t) : "", at: Date.now(), type: "file" }, chars, "file", "Read from " + name + ".");
     }
     var url = clean(input.url);
-    if (input.html) return answer({ url: url, title: titleOf(input.html) || url, text: plain(input.html), date: dateOf(input.html), at: Date.now(), type: "page" }, chars, "file", "Read from the page's own text.");
+    if (input.html) return answer({ url: url, title: titleOf(input.html) || url, text: written(input.html, url), date: dateOf(input.html), at: Date.now(), type: "page" }, chars, "file", "Read from the page's own text.");
     if (!url) return not(String(input.url || ""), /^http:/i.test(String(input.url || "")) ? "Only https links are read. Try the same address with https." : "That is not a link to a page. Give one that starts with https://.");
     var had = kept(url);
     if (had && !input.fresh && Date.now() - had.at < HOUR) return answer(had, chars, "kept", "Read " + day(had.at) + " UTC, less than an hour ago.");
@@ -151,7 +153,7 @@
         var status = Number(r.status) || 0, pdf = r.kind === "pdf" || /pdf/.test(r.type || "");
         if (status >= 400) return orKept(url, chars, status === 404 || status === 410 ? "The page is not there any more (HTTP " + status + ")." : "The site answered HTTP " + status + ".");
         if (status < 200 || r.error && !(r.text || r.html)) return orKept(url, chars, "The page was not read: " + String(r.error || "the site did not answer").replace(/\.?\s*$/, "."));
-        var html = r.html || "", body = html ? plain(html) : String(r.text || "").trim();
+        var html = r.html || "", body = html ? written(html, r.url || url) : String(r.text || "").trim();
         if (!body) return orKept(url, chars, pdf ? "The PDF has no text in it (it may be scanned pages)." : "The page has no text of its own (it may be built by scripts).");
         var p = { asked: url, url: r.url || url, title: titleOf(html) || url, text: body.slice(0, KEEP_CHARS), date: dateOf(html), at: Date.now(), type: pdf ? "pdf" : "page", cut: !!r.truncated || body.length > KEEP_CHARS };
         store(p);

@@ -81,7 +81,15 @@
       "99",
       "rule:full offload, as measured on Xclipse 940 (xclipse_ub)"
      ],
-     "note": "SoC id s5e9955 from a public Xclipse 950 driver probe; no public llama-bench thread sweep found, so threads, mask and ubatch come from the sweep."
+     "note": "SoC id s5e9955 from a public Xclipse 950 driver probe; no public llama-bench thread sweep found, so threads, mask and ubatch come from the sweep.",
+     "cpumask": [
+      "0x3FC",
+      "rule:the big cores of this chip (1 Cortex-X925 + 7 Cortex-A725)"
+     ],
+     "threads": [
+      "6",
+      "rule:one for each big core that the chip can feed (1 Cortex-X925 + 7 Cortex-A725)"
+     ]
     },
     {
      "id": "exynos2400",
@@ -104,7 +112,11 @@
       "src:xclipse_ub"
      ],
      "ubUntil": 10829,
-     "note": "Vulkan 17 t/s vs CPU 8 t/s (gemma 2B Q6_K). On builds before b10829 an ubatch of 128 or more drops prompt speed from ~436 to ~10 t/s on the 32 KiB shared-memory Xclipse 940: ubatch 64 there; newer builds keep the default."
+     "note": "Vulkan 17 t/s vs CPU 8 t/s (gemma 2B Q6_K). On builds before b10829 an ubatch of 128 or more drops prompt speed from ~436 to ~10 t/s on the 32 KiB shared-memory Xclipse 940: ubatch 64 there; newer builds keep the default.",
+     "cpumask": [
+      "0x3F0",
+      "rule:the big cores of this chip (1 Cortex-X4 + 5 Cortex-A720)"
+     ]
     },
     {
      "id": "sd8elite",
@@ -166,7 +178,11 @@
       "f16",
       "src:s24u"
      ],
-     "note": "Generic OpenCL was slower than the CPU on an S24 Ultra (prompt -33%, generation -67%); its CPU screen used 6 threads, batch 512 / ubatch 256, f16 KV."
+     "note": "Generic OpenCL was slower than the CPU on an S24 Ultra (prompt -33%, generation -67%); its CPU screen used 6 threads, batch 512 / ubatch 256, f16 KV.",
+     "cpumask": [
+      "0xFC",
+      "rule:the big cores of this chip (1 Cortex-X4 + 5 Cortex-A720)"
+     ]
     },
     {
      "id": "sd8gen2",
@@ -184,7 +200,11 @@
       "off",
       "src:sd778_8g2"
      ],
-     "note": "OnePlus 11: CPU -t 4 45 t/s prompt, 13.8 t/s generation (Qwen2.5-3B Q4_K_M); OpenCL slower at every -ngl; FA with offload was a loss."
+     "note": "OnePlus 11: CPU -t 4 45 t/s prompt, 13.8 t/s generation (Qwen2.5-3B Q4_K_M); OpenCL slower at every -ngl; FA with offload was a loss.",
+     "cpumask": [
+      "0xF8",
+      "rule:the big cores of this chip (1 Cortex-X3 + 2 Cortex-A715 + 2 Cortex-A710)"
+     ]
     },
     {
      "id": "sd778",
@@ -236,7 +256,15 @@
        "src:d9400_vk"
       ]
      },
-     "note": "Vulkan 36 t/s vs CPU 2.95 t/s (Qwen3.5-0.8B Q4_K_M); the Vulkan scoreboard notes prompt is faster with cooperative matrix off."
+     "note": "Vulkan 36 t/s vs CPU 2.95 t/s (Qwen3.5-0.8B Q4_K_M); the Vulkan scoreboard notes prompt is faster with cooperative matrix off.",
+     "cpumask": [
+      "0xF0",
+      "rule:the big cores of this chip (1 Cortex-X925 + 3 Cortex-X4)"
+     ],
+     "threads": [
+      "4",
+      "rule:one for each big core that the chip can feed (1 Cortex-X925 + 3 Cortex-X4)"
+     ]
     },
     {
      "id": "d9300",
@@ -250,7 +278,253 @@
       "99",
       "src:d9300_vk"
      ],
-     "note": "Vendor Vulkan in Termux without root: full offload 67.8 t/s generation vs CPU 3.1 t/s (Qwen2.5-0.5B Q4_K_M)."
+     "note": "Vendor Vulkan in Termux without root: full offload 67.8 t/s generation vs CPU 3.1 t/s (Qwen2.5-0.5B Q4_K_M).",
+     "cpumask": [
+      "0xF0",
+      "rule:the big cores of this chip (4 Cortex-X4)"
+     ],
+     "threads": [
+      "4",
+      "rule:one for each big core that the chip can feed (4 Cortex-X4)"
+     ]
+    },
+    {
+     "id": "sd865",
+     "name": "Snapdragon 865 / 870 (Adreno 650)",
+     "match": "sm8250|adreno.{0,12}650",
+     "threads": [
+      "4",
+      "rule:one for each big core (1 Cortex-A77 prime + 3 Cortex-A77)"
+     ],
+     "cpumask": [
+      "0xF0",
+      "rule:the big cores of this chip (1 Cortex-A77 prime + 3 Cortex-A77)"
+     ],
+     "note": "The big cores and one thread for each: 1 Cortex-A77 prime + 3 Cortex-A77. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "sd888",
+     "name": "Snapdragon 888 (Adreno 660)",
+     "match": "sm8350|adreno.{0,12}660",
+     "threads": [
+      "4",
+      "rule:one for each big core (1 Cortex-X1 + 3 Cortex-A78)"
+     ],
+     "cpumask": [
+      "0xF0",
+      "rule:the big cores of this chip (1 Cortex-X1 + 3 Cortex-A78)"
+     ],
+     "note": "The big cores and one thread for each: 1 Cortex-X1 + 3 Cortex-A78. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "sd8gen1",
+     "name": "Snapdragon 8 Gen 1 / 8+ Gen 1 (Adreno 730)",
+     "match": "sm8450|sm8475|adreno.{0,12}730",
+     "threads": [
+      "4",
+      "rule:one for each big core (1 Cortex-X2 + 3 Cortex-A710)"
+     ],
+     "cpumask": [
+      "0xF0",
+      "rule:the big cores of this chip (1 Cortex-X2 + 3 Cortex-A710)"
+     ],
+     "note": "The big cores and one thread for each: 1 Cortex-X2 + 3 Cortex-A710. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "sd8sgen3",
+     "name": "Snapdragon 8s Gen 3 (Adreno 735)",
+     "match": "sm8635|adreno.{0,12}735",
+     "threads": [
+      "5",
+      "rule:one for each big core (1 Cortex-X4 + 4 Cortex-A720)"
+     ],
+     "cpumask": [
+      "0xF8",
+      "rule:the big cores of this chip (1 Cortex-X4 + 4 Cortex-A720)"
+     ],
+     "note": "The big cores and one thread for each: 1 Cortex-X4 + 4 Cortex-A720. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "sd8elite5",
+     "name": "Snapdragon 8 Elite Gen 5 (Adreno 840)",
+     "match": "sm8850|adreno.{0,12}840",
+     "threads": [
+      "6",
+      "rule:one for each big core (8 Oryon cores, no small ones; two are left to the system)"
+     ],
+     "cpumask": [
+      "0xFC",
+      "rule:the big cores of this chip (8 Oryon cores, no small ones; two are left to the system)"
+     ],
+     "note": "The big cores and one thread for each: 8 Oryon cores, no small ones; two are left to the system. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "sd7gen3",
+     "name": "Snapdragon 7 Gen 3 (Adreno 720)",
+     "match": "sm7550|adreno.{0,12}720",
+     "threads": [
+      "4",
+      "rule:one for each big core (4 Cortex-A715)"
+     ],
+     "cpumask": [
+      "0xF0",
+      "rule:the big cores of this chip (4 Cortex-A715)"
+     ],
+     "note": "The big cores and one thread for each: 4 Cortex-A715. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "sd7plusgen3",
+     "name": "Snapdragon 7+ Gen 3 (Adreno 732)",
+     "match": "sm7675|adreno.{0,12}732",
+     "threads": [
+      "5",
+      "rule:one for each big core (1 Cortex-X4 + 4 Cortex-A720)"
+     ],
+     "cpumask": [
+      "0xF8",
+      "rule:the big cores of this chip (1 Cortex-X4 + 4 Cortex-A720)"
+     ],
+     "note": "The big cores and one thread for each: 1 Cortex-X4 + 4 Cortex-A720. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "sd7gen4",
+     "name": "Snapdragon 7 Gen 4 (Adreno 722)",
+     "match": "sm7750|adreno.{0,12}722",
+     "threads": [
+      "5",
+      "rule:one for each big core (5 Cortex-A720)"
+     ],
+     "cpumask": [
+      "0xF8",
+      "rule:the big cores of this chip (5 Cortex-A720)"
+     ],
+     "note": "The big cores and one thread for each: 5 Cortex-A720. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "tensorg2",
+     "name": "Tensor G2",
+     "match": "gs201|tensor g2",
+     "threads": [
+      "4",
+      "rule:one for each big core (2 Cortex-X1 + 2 Cortex-A78)"
+     ],
+     "cpumask": [
+      "0xF0",
+      "rule:the big cores of this chip (2 Cortex-X1 + 2 Cortex-A78)"
+     ],
+     "note": "The big cores and one thread for each: 2 Cortex-X1 + 2 Cortex-A78. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "tensorg3",
+     "name": "Tensor G3",
+     "match": "zuma\\b|gs301|tensor g3",
+     "threads": [
+      "5",
+      "rule:one for each big core (1 Cortex-X3 + 4 Cortex-A715)"
+     ],
+     "cpumask": [
+      "0x1F0",
+      "rule:the big cores of this chip (1 Cortex-X3 + 4 Cortex-A715)"
+     ],
+     "note": "The big cores and one thread for each: 1 Cortex-X3 + 4 Cortex-A715. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "tensorg4",
+     "name": "Tensor G4",
+     "match": "zumapro|zuma pro|gs401|tensor g4",
+     "threads": [
+      "4",
+      "rule:one for each big core (1 Cortex-X4 + 3 Cortex-A720)"
+     ],
+     "cpumask": [
+      "0xF0",
+      "rule:the big cores of this chip (1 Cortex-X4 + 3 Cortex-A720)"
+     ],
+     "note": "The big cores and one thread for each: 1 Cortex-X4 + 3 Cortex-A720. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "tensorg5",
+     "name": "Tensor G5",
+     "match": "laguna|tensor g5",
+     "threads": [
+      "6",
+      "rule:one for each big core (1 Cortex-X4 + 5 Cortex-A725)"
+     ],
+     "cpumask": [
+      "0xFC",
+      "rule:the big cores of this chip (1 Cortex-X4 + 5 Cortex-A725)"
+     ],
+     "note": "The big cores and one thread for each: 1 Cortex-X4 + 5 Cortex-A725. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "exynos2200",
+     "name": "Exynos 2200 (Xclipse 920)",
+     "match": "s5e9925|xclipse 920|exynos ?2200",
+     "threads": [
+      "4",
+      "rule:one for each big core (1 Cortex-X2 + 3 Cortex-A710)"
+     ],
+     "cpumask": [
+      "0xF0",
+      "rule:the big cores of this chip (1 Cortex-X2 + 3 Cortex-A710)"
+     ],
+     "note": "The big cores and one thread for each: 1 Cortex-X2 + 3 Cortex-A710. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "d8300",
+     "name": "Dimensity 8300",
+     "match": "mt6897",
+     "threads": [
+      "4",
+      "rule:one for each big core (4 Cortex-A715)"
+     ],
+     "cpumask": [
+      "0xF0",
+      "rule:the big cores of this chip (4 Cortex-A715)"
+     ],
+     "note": "The big cores and one thread for each: 4 Cortex-A715. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "d8400",
+     "name": "Dimensity 8400",
+     "match": "mt6899",
+     "threads": [
+      "4",
+      "rule:one for each big core (the 4 fast ones of 8 Cortex-A725)"
+     ],
+     "cpumask": [
+      "0xF0",
+      "rule:the big cores of this chip (the 4 fast ones of 8 Cortex-A725)"
+     ],
+     "note": "The big cores and one thread for each: the 4 fast ones of 8 Cortex-A725. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "d9200",
+     "name": "Dimensity 9200",
+     "match": "mt6985",
+     "threads": [
+      "4",
+      "rule:one for each big core (1 Cortex-X3 + 3 Cortex-A715)"
+     ],
+     "cpumask": [
+      "0xF0",
+      "rule:the big cores of this chip (1 Cortex-X3 + 3 Cortex-A715)"
+     ],
+     "note": "The big cores and one thread for each: 1 Cortex-X3 + 3 Cortex-A715. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
+    },
+    {
+     "id": "d9500",
+     "name": "Dimensity 9500",
+     "match": "mt6993",
+     "threads": [
+      "4",
+      "rule:one for each big core (1 C1-Ultra + 3 C1-Premium)"
+     ],
+     "cpumask": [
+      "0xF0",
+      "rule:the big cores of this chip (1 C1-Ultra + 3 C1-Premium)"
+     ],
+     "note": "The big cores and one thread for each: 1 C1-Ultra + 3 C1-Premium. No one has published a test of the graphics chip for it that could be taken over, so Auto-tweak measures that on the phone."
     }
    ]
   };

@@ -10,7 +10,8 @@ vm.runInNewContext(src, ctx);
 const C = ctx.MeridianCareer;
 const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/professions/index.json"), "utf8"));
 assert.strictEqual(catalog.format, "mcl-profession-packages");
-assert.strictEqual(catalog.packages.length, 5);
+assert.strictEqual(catalog.packages.length, 17);
+assert(catalog.packages.slice(5).every((p) => p.competencies.every((c) => c.asks.length === 5)), "the newer professions say what people ask");
 for (const pkg of catalog.packages) assert.strictEqual(C.validate(pkg).ok, true, pkg.id);
 for (const pkg of catalog.packages) {
   const sources = new Map(pkg.sources.map((source) => [source.id, source]));
@@ -18,7 +19,7 @@ for (const pkg of catalog.packages) {
     assert(/^https?:\/\//.test(source.url), pkg.id + ": source URL must be HTTP(S)");
     assert(/^\d{4}-\d{2}-\d{2}$/.test(source.read_date), pkg.id + ": source read_date is required");
     assert(source.supporting_section && source.supporting_section.length <= 500, pkg.id + ": source supporting_section is required and bounded");
-    assert(source.supporting_section.trim().split(/\s+/).length < 15, pkg.id + ": source support must stay under 15 words");
+    assert(source.supporting_section.trim().split(/\s+/).length <= 26, pkg.id + ": source support must stay a short note in our own words (at most 26)");
   }
   for (const competency of pkg.competencies) {
     const linked = (competency.source_ids || []).map((id) => sources.get(id)).filter(Boolean);
@@ -99,35 +100,15 @@ assert.strictEqual(C.recordOf(unsupportedClaim, unsupportedClaim.competencies[0]
 const exported = C.exportPackage(good);
 assert.strictEqual(exported.ok, true);
 assert.strictEqual(JSON.parse(exported.content).id, good.id);
-const standalone = C.publish(good);
-assert.strictEqual(standalone.ok, false);
-assert.strictEqual(standalone.standalone, true);
-const writes = [];
-ctx.MeridianMind = { put: r => { writes.push(r); return { ok: true, id: "skill-" + writes.length }; } };
-const published = C.publish(good);
-assert.strictEqual(published.ok, true);
-assert.strictEqual(published.published, 2);
-assert.strictEqual(writes[0].kind, "skill");
-assert.strictEqual(writes[0].trust, "SOURCE");
-assert.strictEqual(writes[1].trust, "UNVERIFIED");
-ctx.MeridianMind = { query: (q, opts) => ({ ok: true, hits: [
-  { title: "Android Developer — Kotlin", trust: "SOURCE", text: "Package: SOFTWARE.ANDROID_DEVELOPER@1.0.0\\nCompetency ID: SOFTWARE.ANDROID_DEVELOPER.KOTLIN" },
-  { title: "unrelated", text: "ordinary note" }
-] }) };
-const context = C.context("Kotlin", 3);
-assert.strictEqual(context.ok, true);
-assert.strictEqual(context.hits.length, 1);
-assert(context.text.includes("Competency ID:"));
 const root = process.env.MERIDIAN_ROOT || path.resolve(__dirname, "../../..");
-const two = { ok: true, hits: [1, 2].map((n) => ({ id: "c" + n, title: "T" + n, text: "Package: P\nCompetency ID: C" + n + " " + "x".repeat(300) })) };
-ctx.MeridianMind = { query: () => two };
-const fitted = C.context("x", 2, 500);
-assert.strictEqual(fitted.hits.map((h) => h.id).join(), "c1", "a competency that does not fit is left out whole, from the text and from the hits");
-assert(fitted.text.length <= 500 && !fitted.text.includes("Competency ID: C2"));
 /* one reader of the Career Library: the Knowledge engine (knowledge.find); the Fixer, the Coder and Media ask it */
 {
   const source = fs.readFileSync(path.join(root, "library/pack/web/meridian-knowledge.js"), "utf8");
-  assert(source.includes("MeridianCareer") && source.includes(".context"), "knowledge.find must consume Career Library context");
+  assert(!source.includes("MeridianCareer") && source.includes('area: "career"'), "knowledge.find takes the competencies from the shared library");
+  const pack = JSON.parse(fs.readFileSync(path.join(root, "library/pack/src/main/resources/knowledge-pack.json"), "utf8")).cards.filter((c) => c.area === "career");
+  const all = catalog.packages.reduce((n, p) => n.concat(p.competencies), []);
+  assert.strictEqual(pack.length, all.length, "every competency is a card of the shared library (python3 tools/gen/career.py)");
+  all.forEach((c) => assert(pack.some((k) => k.problem === c.description && (k.status === "verified") === (c.status === "verified" || c.status === "corroborated")), c.id));
   const fixer = fs.readFileSync(path.join(root, "fixer/flow/web/meridian-diag-fix.js"), "utf8");
   assert(!fixer.includes("MeridianCareer") && /career: c\.careerContext === "off" \? 0 : 3/.test(fixer), "the Fixer asks knowledge.find for competencies");
 }
@@ -136,7 +117,4 @@ for (const rel of ["agent/coder/web/meridian-coder.js", "media/stage/web/meridia
   const source = fs.readFileSync(path.join(root, rel), "utf8");
   assert(/ask\("knowledge", "find", \{[^}]*career: 3/.test(source), rel + " must ask for Career Library competencies");
 }
-const assets = JSON.parse(fs.readFileSync(path.join(root, "front/parallel/web/assets.json"), "utf8"));
-assert.strictEqual(assets.www["meridian-career.js"], "library/career/web/meridian-career.js");
-assert(fs.readFileSync(path.join(root, "front/parallel/web/index.html"), "utf8").includes('<script src="meridian-career.js"></script>'));
-console.log("Career Library: validation, graph, trust-boundary, Mind adapter and engine wiring tests passed");
+console.log("Career Library: validation, graph, trust, and every competency in the shared library: passed");

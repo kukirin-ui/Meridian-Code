@@ -36,6 +36,12 @@ public class MemTopTest {
         assertEquals(2, t.procs.size());
         assertEquals("system", t.procs.get(0).name);
     }
+    /** as other phones print it (published 2026, wave 8 A2) */
+    @Test public void theOtherWayOfWritingTheListIsReadToo() {
+        MemTop.Top t = MemTop.parse("Total PSS by process:\n   Total  (   PSS   SwapPss ) kB\n   768908 (  746037   22871 ) kB: com.example.one (pid 18147 / activities)\n   134975 (  116664   18311 ) kB: system (pid 2753)\n\n", 8);
+        assertEquals(2, t.procs.size()); assertEquals(750, t.procs.get(0).mb); assertEquals(18147, t.procs.get(0).pid); assertEquals("system", t.procs.get(1).name);
+        assertEquals(68, MemTop.parse("Total PSS by process:\n    69632 kB: com.example.two (pid 7)\n", 8).procs.get(0).mb);
+    }
     @Test public void nothingReadableIsNothing() {
         assertEquals("", MemTop.parse(null, 8).kind);
         assertTrue(MemTop.parse("garbage\nmore", 8).procs.isEmpty());

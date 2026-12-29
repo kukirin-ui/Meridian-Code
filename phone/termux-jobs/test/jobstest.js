@@ -42,6 +42,13 @@ ok(J.words(JSON.stringify({ choices: [{ message: { content: "<think>hm</think>\n
   ok(wr.ok && wr.text === "later" && wr.ms === 9000 && started.length === 1, "wait follows a job started earlier, without starting another", wr);
   const none = await J.wait("a-none");
   ok(!none.ok && /no record/.test(none.err), "wait on a job Core never had says so", none);
+  /* Heat Guard: a job that waits for the phone to cool has no time limit, and its step says why */
+  recs["a-hot"] = { state: "running", text: "", ms: 0, gate: { port: 0, state: "hot", role: "", why: "Paused by Heat Guard: the phone is at 55 °C. It goes on by itself at 40 °C." } };
+  ok(/55 °C/.test(J.hot(recs["a-hot"])) && J.hot({ state: "running" }) === "" && J.hot(null) === "", "hot() is Core's own sentence");
+  const hotP = J.wait("a-hot", { timeoutMs: 1200 });
+  setTimeout(() => { recs["a-hot"] = { state: "done", code: 200, text: "cool", ms: 2500 }; }, 2500);
+  const hr = await hotP;
+  ok(hr.ok && hr.text === "cool", "a job outlives its limit while it cools", hr);
   /* a script's end is heard the moment Core says it, not at the next second; and nobody listens on after it */
   const before = ears.length, t0 = Date.now(), sp = J.script("echo hi", 5000);
   setTimeout(() => { const id = started[started.length - 1].id; recs[id] = { state: "done", code: 0, text: "hi\n\nexit 0\n" }; ears.slice().forEach((f) => f()); }, 40);

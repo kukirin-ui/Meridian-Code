@@ -91,6 +91,7 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
     { k: "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT", t: "No integer dot product", d: "1: for drivers that mis-handle it.", rx: /^[01]$/ },
     { k: "GGML_KLEIDIAI_SME", t: "SME2 thread cap (KleidiAI)", d: "Empty: auto-detect (best). 0: off. N: SME2 on at most N threads (also per model).", rx: /^\d$/ },
     { k: "GGML_VK_DISABLE_GDN_CHUNKED", t: "No chunked GDN (Qwen3.5 on Vulkan)", d: "1: the older path for Qwen3.5's linear-attention layers; the new one needs GPU matrix cores. Test both on your GPU.", rx: /^[01]$/ },
+    { k: "GGML_MOE_PREFETCH", t: "Reading experts from the file", d: "For a mixture of experts larger than the memory on llama.cpp. 0: left to Android. 1: exactly the chosen experts. 2: those in memory are worked out meanwhile. Empty: 2.", rx: /^[0-2]$/ },
     { k: "OCL_VENDOR", t: "OpenCL from the phone's driver", d: "1: llama.cpp's OpenCL uses /vendor/lib64 (Adreno).", rx: /^[01]$/ }
   ];
 

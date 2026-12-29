@@ -465,20 +465,38 @@ public class GovernorTest {
         assertFalse("second cool cycle must reset again", cycle.active());
     }
 
-    /* the owner set Heat Guard's battery limit to 55 °C (26 December) and Core still stopped models at 52 */
-    @Test public void theOwnersHeatGuardLimitIsTheGovernorsToo() {
-        Governor g = phone(); long now = 1_000_000L;
-        g.heatLimit(55);
+    /* the owner set Heat Guard's battery limit to 55 °C (26 December) and Core still stopped models at 52; since the 28th
+       Heat Guard is the only rule about heat while it is on */
+    @Test public void theOwnersHeatGuardIsTheOnlyRuleAboutHeat() {
+        Governor g = phone(); long now = 1_000_000L, min = 60_000L;
+        Heat h = new Heat(); h.rule(true, 55, 40, 5 * min, java.util.Collections.singletonMap("jobs", 48)); g.heat(h);
         Governor.Lease model = g.ask("port 8080", Rank.MODEL, Need.of(2048, 0), true, 0, now).lease;
-        g.phone(readings(MemRules.State.NORMAL, 54.0, true));
-        assertEquals("sustained heat over 50 still pauses", 1, g.shed(now).size());
-        g.release(model.id, now);
-        g.phone(readings(MemRules.State.NORMAL, 49.0, true));
-        assertEquals(Governor.Kind.GRANTED, g.ask("port 8080", Rank.MODEL, Need.of(2048, 0), true, 0, now).kind);
-        assertTrue("49 °C is under the owner's limit", g.shed(now).isEmpty());
-        g.heatLimit(65); assertEquals("55 is the end, whatever the slider says", 55.0, g.criticalC(), 0);
-        g.heatLimit(40); assertEquals(40.0, g.criticalC(), 0); assertEquals(40.0, g.hotC(), 0);
-        g.heatLimit(0); assertEquals(Governor.CRITICAL_C, g.criticalC(), 0); assertEquals(Governor.HOT_C, g.hotC(), 0);
+        Governor.Lease index = g.ask("index", Rank.INDEX, Need.of(256, 1), true, 0, now).lease;
+        g.phone(readings(MemRules.State.NORMAL, 54.0, true)); h.sample(54, now);
+        assertTrue("54 for a moment stops nothing", g.shed(now).isEmpty());
+        h.sample(54, now + 5 * min);
+        java.util.List<Governor.Lease> s = g.shed(now + 5 * min);
+        assertEquals("only the work with its own limit of 48", 1, s.size()); assertEquals(index.id, s.get(0).id); assertTrue(s.get(0).waitWhy.contains("Heat Guard"));
+        g.phone(readings(MemRules.State.NORMAL, 55.0, true)); h.sample(55, now + 6 * min); h.sample(55, now + 11 * min);
+        s = g.shed(now + 11 * min); assertEquals(1, s.size()); assertEquals(model.id, s.get(0).id);
+        assertEquals(Governor.Kind.QUEUED, g.ask("port 8081", Rank.MODEL, Need.of(100, 0), true, 0, now + 11 * min).kind);
+        assertEquals("what the owner does himself never waits for heat", Governor.Kind.GRANTED, g.ask("tap", Rank.OWNER_NOW, Need.of(10, 0), false, 0, now + 11 * min).kind);
+        g.phone(readings(MemRules.State.NORMAL, 40.0, false)); h.sample(40, now + 20 * min);
+        assertFalse("cool again: it goes on by itself", g.tick(now + 20 * min).isEmpty());
+        h.rule(false, 55, 40, 5 * min, null); g.phone(readings(MemRules.State.NORMAL, 53.0, true));
+        assertFalse("off: the built-in 52 °C holds", g.shed(now + 21 * min).isEmpty());
+    }
+
+    @Test public void aBuildStandsStillForHeatAndAMeasurementEndsFirst() {
+        Governor g = phone(); long now = 1_000_000L;
+        Heat h = new Heat(); h.rule(true, 55, 40, 0, null); g.heat(h);
+        Governor.Lease build = g.ask("termux-build:x:1", Rank.BUILD, Need.of(512, 2), false, 0, now).lease;
+        g.phone(readings(MemRules.State.NORMAL, 56.0, true)); h.sample(56, now);
+        java.util.List<Governor.Lease> s = g.shed(now); assertEquals(1, s.size()); assertEquals(build.id, s.get(0).id);
+        Governor t = phone(); Heat k = new Heat(); k.rule(true, 55, 40, 0, null); t.heat(k);
+        t.ask("termux-test:x:1", Rank.BUILD, Need.of(0, 0).alone(), false, 0, now);
+        t.phone(readings(MemRules.State.NORMAL, 56.0, true)); k.sample(56, now);
+        assertTrue(t.shed(now).isEmpty());
     }
 
     @Test public void tryAcquireReleasesQueuedLeaseWithoutLeaking() {

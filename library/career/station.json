@@ -5,11 +5,9 @@
  "name": "Career Library",
  "kind": "script",
  "state": "built",
- "purpose": "Portable profession and competency packages, source-aware validation, prerequisite graph checks, and optional publication through the existing Mind skill contract.",
+ "purpose": "Portable profession and competency packages, checked for sources and order; every competency is also a card of the shared library, so every app finds it.",
  "after": [],
- "web_after": [
-  "mind"
- ],
+ "web_after": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

@@ -74,6 +74,7 @@ final class Scripts {
             + "n=0; for c in /sys/class/thermal/cooling_device*; do s=$(cat $c/cur_state 2>/dev/null); [ \"${s:-0}\" -gt 0 ] 2>/dev/null && n=$((n+1)); done; echo \"THR=$n\"\n";
     static final String PROF_FN = "MD=/data/local/tmp/.meridian; mkdir -p $MD 2>/dev/null\n"
             + "p_perf(){ cmd thermalservice override-status 0; cmd power set-fixed-performance-mode-enabled false; cmd power set-adaptive-power-saver-enabled false 2>/dev/null; settings put global low_power 0; settings put global sem_enhanced_cpu_responsiveness 1; settings put global restricted_device_performance 0,0; settings put global sem_power_mode_limited_cpu_enabled 0; settings put secure game_auto_temperature_control 0; echo false > $MD/fixperf; }\n"
+            + "p_free(){ p_perf; settings put global sem_enhanced_cpu_responsiveness 0; am force-stop com.samsung.android.game.gos; cmd package suspend com.samsung.android.game.gos >/dev/null 2>&1; }\n"
             + "p_gentle(){ cmd power set-fixed-performance-mode-enabled false; settings put global sem_enhanced_cpu_responsiveness 0; settings put global sem_power_mode_limited_cpu_enabled 1; settings put global restricted_device_performance 1,1; settings put global low_power 1; cmd thermalservice override-status 1; echo false > $MD/fixperf; }\n"
             + "p_cool(){ cmd power set-fixed-performance-mode-enabled false; settings put global sem_enhanced_cpu_responsiveness 0; settings put global sem_power_mode_limited_cpu_enabled 1; settings put global restricted_device_performance 1,1; settings put global low_power 1; cmd thermalservice override-status 3; echo false > $MD/fixperf; }\n"
             + "p_normal(){ cmd thermalservice reset; cmd power set-fixed-performance-mode-enabled false; settings put global sem_enhanced_cpu_responsiveness 0; settings put global sem_power_mode_limited_cpu_enabled 0; settings put global restricted_device_performance 0,0; settings put global low_power 0; settings put secure game_auto_temperature_control 1; cmd package unsuspend com.samsung.android.game.gos >/dev/null 2>&1; echo false > $MD/fixperf; }\n"
@@ -81,7 +82,11 @@ final class Scripts {
             + "p_fixed(){ cmd power set-fixed-performance-mode-enabled true; echo true > $MD/fixperf; }\n"
             + "snap(){ for p in /sys/devices/system/cpu/cpufreq/policy*; do v=$(cat $p/scaling_max_freq 2>/dev/null); printf \"%s %s MHz, \" \"${p##*/}\" \"$(( ${v:-0} / 1000 ))\"; done; g=$(cat /sys/kernel/gpu/gpu_max_clock 2>/dev/null); printf \"GPU %s MHz\" \"$(( ${g:-0} / 1000 ))\"; }\n";
     static final String HG_STOP = "G=$MD/heatguard; mkdir -p $G\n"
-            + "if [ -f $G/pid ]; then kill $(cat $G/pid) 2>/dev/null; rm -f $G/pid; fi\n";
+            + "if [ -f $G/pid ]; then grep -qa guard.sh /proc/$(cat $G/pid)/cmdline 2>/dev/null && kill $(cat $G/pid) 2>/dev/null; rm -f $G/pid; fi\n";   /* after a restart the number may be another program's */
+    /* Android keeps the thermal override and the fixed performance mode in the memory of its system process, so a restart of the phone, or
+       of Android alone after a crash, forgets them; the heat guard is a program and ends too. ALIVE says which life of the system the
+       owner's choice was applied in */
+    static final String ALIVE = "MD=/data/local/tmp/.meridian; mkdir -p $MD 2>/dev/null; alive(){ echo \"$(cat /proc/sys/kernel/random/boot_id 2>/dev/null) $(pidof system_server)\"; }\n";
     static final String SETTING = "case \"$1\" in enhcpu) NS=global; K=sem_enhanced_cpu_responsiveness; DEF=0;; gametemp) NS=secure; K=game_auto_temperature_control; DEF=1;; esac\n";
     static final String BENCH_READ = "if [ -f /data/local/tmp/.meridian/refresh-orig ]; then echo \"NOW=on\"; else echo \"NOW=off\"; fi; echo \"peak $(settings get system peak_refresh_rate) Hz, min $(settings get system min_refresh_rate) Hz\"\n";
     static final String BENCH_OFF = "mkdir -p /data/local/tmp/.meridian\n"
@@ -144,14 +149,24 @@ final class Scripts {
         add("tune.profile.now", null, 0, "echo \"NOW=$(cat /data/local/tmp/.meridian/profile 2>/dev/null || echo normal)\"\n");
         add("tune.profile", null, 0, PROF_FN
             + "B=$(snap)\n"
+            + ALIVE
             + "p_$1 >/dev/null 2>&1\n"
-            + "echo $1 > $MD/profile\n"
+            + "echo $1 > $MD/profile; rm -f $MD/therm; alive > $MD/alive\n"
             + "sleep 5\n"
             + "A=$(snap)\n"
             + "echo \"Before: $B\"\n"
             + "echo \"After:  $A\"\n"
             + "[ \"$A\" = \"$B\" ] && echo \"SAME\"\n"
-            + "echo \"NOW=$1\"\n", new Arg("V", Pattern.compile("normal|model|perf|gentle|cool")));
+            + "echo \"NOW=$1\"\n", new Arg("V", Pattern.compile("normal|model|perf|free|gentle|cool")));
+        /* what the last restart took away, put back as the owner had it. Says nothing changed when the system is still the one it was applied in */
+        add("tune.again", null, 0, PROF_FN + ALIVE
+            + "S=$(alive); [ \"$S\" = \"$(cat $MD/alive 2>/dev/null)\" ] && { echo SAME; exit 0; }\n"
+            + "echo \"$S\" > $MD/alive; D=\"\"; P=$(cat $MD/profile 2>/dev/null); X=$(cat $MD/fixperf 2>/dev/null); T=$(cat $MD/therm 2>/dev/null); G=$MD/heatguard\n"
+            + "case \"$P\" in perf|free|model|gentle|cool) p_$P >/dev/null 2>&1; D=\"$D profile=$P\";; esac\n"
+            + "[ \"$X\" = true ] && [ \"$P\" != model ] && { p_fixed >/dev/null 2>&1; D=\"$D fixed=on\"; }\n"
+            + "case \"$T\" in [0-4]) cmd thermalservice override-status $T >/dev/null 2>&1; D=\"$D thermal=$T\";; esac\n"
+            + "if [ -f $G/pid ] && [ -f $G/guard.sh ] && [ -s $G/limits ] && ! grep -qa guard.sh /proc/$(cat $G/pid)/cmdline 2>/dev/null; then setsid sh $G/guard.sh $G $(cat $G/limits) >/dev/null 2>&1 </dev/null & echo $! > $G/pid; D=\"$D guard=on\"; fi\n"
+            + "echo \"AGAIN=${D# }\"\n");
         add("tune.loadtest", null, 0, "d=$1; cd /sys/devices/system/cpu/cpufreq\n"
             + "pkill -f meridian-burn 2>/dev/null\n"
             + "echo \"FIX=$(cat /data/local/tmp/.meridian/fixperf 2>/dev/null)\"\n"
@@ -167,16 +182,16 @@ final class Scripts {
             + "echo \"NOW=done\"\n", new Arg("SEC", Pattern.compile("10|20|30")));
         add("tune.loadstop", null, 0, "pkill -f meridian-burn 2>/dev/null; echo \"NOW=done\"\n");
         add("tune.fixperf.now", null, 0, "echo \"NOW=$(cat /data/local/tmp/.meridian/fixperf 2>/dev/null || echo false)\"\n");
-        add("tune.fixperf", null, 0, "cmd power set-fixed-performance-mode-enabled $1 && { mkdir -p /data/local/tmp/.meridian 2>/dev/null; echo $1 > /data/local/tmp/.meridian/fixperf 2>/dev/null; echo \"NOW=$1\"; }\n", new Arg("V", Pattern.compile("true|false")));
+        add("tune.fixperf", null, 0, ALIVE + "cmd power set-fixed-performance-mode-enabled $1 && { mkdir -p /data/local/tmp/.meridian 2>/dev/null; echo $1 > /data/local/tmp/.meridian/fixperf 2>/dev/null; alive > $MD/alive; echo \"NOW=$1\"; }\n", new Arg("V", Pattern.compile("true|false")));
         add("tune.setting.now", null, 0, SETTING
             + "v=$(settings get $NS $K 2>/dev/null); [ -z \"$v\" ] || [ \"$v\" = null ] && v=$DEF; echo \"NOW=$v\"\n", new Arg("KEY", Pattern.compile("enhcpu|gametemp")));
         add("tune.setting", null, 0, SETTING
             + "settings put $NS $K $2 >/dev/null 2>&1\n"
             + "v=$(settings get $NS $K 2>/dev/null); echo \"NOW=$v\"\n", new Arg("KEY", Pattern.compile("enhcpu|gametemp")), new Arg("V", Pattern.compile("0|1")));
         add("tune.therm.now", null, 0, "echo \"NOW=$(dumpsys thermalservice 2>/dev/null | grep -m1 \"Thermal Status:\" | sed \"s/.*: *//\")\"\n");
-        add("tune.therm", null, 0, "cmd thermalservice override-status $1\n"
+        add("tune.therm", null, 0, ALIVE + "cmd thermalservice override-status $1 && { echo $1 > $MD/therm; alive > $MD/alive; }\n"
             + "echo \"NOW=$(dumpsys thermalservice 2>/dev/null | grep -m1 \"Thermal Status:\" | sed \"s/.*: *//\")\"\n", new Arg("V", Pattern.compile("[0-4]")));
-        add("tune.therm.reset", null, 0, "cmd thermalservice reset\n"
+        add("tune.therm.reset", null, 0, "cmd thermalservice reset; rm -f /data/local/tmp/.meridian/therm\n"
             + "echo \"NOW=$(dumpsys thermalservice 2>/dev/null | grep -m1 \"Thermal Status:\" | sed \"s/.*: *//\")\"\n");
         add("tune.heatguard.now", null, 0, "G=/data/local/tmp/.meridian/heatguard; if [ -f $G/pid ] && kill -0 $(cat $G/pid) 2>/dev/null; then echo \"NOW=on\"; else echo \"NOW=off\"; fi; echo \"LIMITS=$(cat $G/limits 2>/dev/null)\"; cat $G/status 2>/dev/null\n");
         add("tune.heatguard.off", null, 0, PROF_FN
@@ -231,6 +246,12 @@ final class Scripts {
         add("tune.gos.now", null, 0, "echo \"NOW=$(dumpsys package com.samsung.android.game.gos 2>/dev/null | grep -m1 -o \"suspended=[a-z]*\" | cut -d= -f2)\"\n");
         add("tune.gos", null, 0, "if [ \"$1\" = true ]; then cmd package suspend com.samsung.android.game.gos >/dev/null 2>&1; else cmd package unsuspend com.samsung.android.game.gos >/dev/null 2>&1; fi\n"
             + "echo \"NOW=$(dumpsys package com.samsung.android.game.gos 2>/dev/null | grep -m1 -o \"suspended=[a-z]*\" | cut -d= -f2)\"\n", new Arg("V", Pattern.compile("true|false")));
+        /* Samsung's own heat service. On the S26 the allowed clock fell from 2880 to 1824 MHz within 12 seconds (28 December); that this service did
+           it is likely, not proven, and on a Snapdragon tablet with One UI 8 it was running again within a minute after "off". So the page always
+           shows the state read now. The chip's own protection in the kernel is not touched */
+        add("tune.siop.now", null, 0, "if pm list packages -d 2>/dev/null | grep -q com.sec.android.sdhms; then echo \"NOW=off\"; elif pm list packages 2>/dev/null | grep -q com.sec.android.sdhms; then echo \"NOW=on\"; else echo \"NOW=none\"; fi\n");
+        add("tune.siop", null, 0, "if [ \"$1\" = off ]; then pm disable-user --user 0 com.sec.android.sdhms >/dev/null 2>&1; am force-stop com.sec.android.sdhms >/dev/null 2>&1; else pm enable com.sec.android.sdhms >/dev/null 2>&1; fi\n"
+            + "if pm list packages -d 2>/dev/null | grep -q com.sec.android.sdhms; then echo \"NOW=off\"; else echo \"NOW=on\"; fi\n", new Arg("V", Pattern.compile("on|off")));
         add("tune.samstop", null, 0, "for k in com.samsung.android.game.gos com.sec.android.sdhms com.samsung.android.game.gametools; do am force-stop $k >/dev/null 2>&1; done\n"
             + "echo \"NOW=done\"\n"
             + "echo \"still running: $(pidof com.samsung.android.game.gos com.sec.android.sdhms com.samsung.android.game.gametools 2>/dev/null)\"\n");
@@ -247,12 +268,12 @@ final class Scripts {
         add("tune.clocks", null, 0, "for p in /sys/devices/system/cpu/cpufreq/policy*; do [ -d $p ] || continue; echo \"P|$p|$(cat $p/scaling_available_frequencies 2>/dev/null)|$(cat $p/scaling_available_governors 2>/dev/null)|$(cat $p/scaling_min_freq 2>/dev/null)|$(cat $p/cpuinfo_max_freq 2>/dev/null)\"; done\n"
             + "echo \"S|$(cat /sys/kernel/gpu/gpu_freq_table 2>/dev/null)\"\n"
             + "d=$(ls -d /sys/class/devfreq/*gpu* /sys/devices/platform/*.sgpu/devfreq/* /sys/class/kgsl/kgsl-3d0/devfreq 2>/dev/null | head -n 1); [ -n \"$d\" ] && echo \"D|$d|$(cat $d/available_frequencies 2>/dev/null)|$(cat $d/available_governors 2>/dev/null)\"\n");
-        add("tune.resetAll", null, 0, "cmd thermalservice reset >/dev/null 2>&1\n"
+        add("tune.resetAll", null, 0, "cmd thermalservice reset >/dev/null 2>&1; rm -f /data/local/tmp/.meridian/therm\n"
             + "cmd power set-mode 0 >/dev/null 2>&1\n"
             + "cmd power set-fixed-performance-mode-enabled false >/dev/null 2>&1; echo false > /data/local/tmp/.meridian/fixperf 2>/dev/null\n"
             + "settings put global sem_enhanced_cpu_responsiveness 0 >/dev/null 2>&1\n"
             + "settings put secure game_auto_temperature_control 1 >/dev/null 2>&1\n"
-            + "cmd package unsuspend com.samsung.android.game.gos >/dev/null 2>&1\n"
+            + "cmd package unsuspend com.samsung.android.game.gos >/dev/null 2>&1; pm enable com.sec.android.sdhms >/dev/null 2>&1\n"
             + "{\n"
             + BENCH_OFF
             + "} >/dev/null 2>&1\n"

@@ -145,12 +145,19 @@
       clk: "C|/sys/devices/system/cpu/cpufreq/policy0|0 1 2 3 4 5|" + Math.round(1200000 + 800000 * Math.abs(Math.sin(t / 5))) + "|2750000|2750000|400000|512\nC|/sys/devices/system/cpu/cpufreq/policy6|6 7 8|" + Math.round(1500000 + 900000 * Math.abs(Math.sin(t / 8))) + "|3250000|3250000|600000|870\nC|/sys/devices/system/cpu/cpufreq/policy9|9|" + Math.round(2000000 + 1200000 * Math.abs(Math.sin(t / 11))) + "|3800000|3800000|700000|1024\n" };
   }
   var mockPb = [["pb-evidence-first-debugging", "Evidence-first debugging", "OBSERVED"], ["pb-test-first-repair", "Test-first repair", "OBSERVED"], ["pb-regression-guard", "Regression guard", "SOURCE"]];
+  var heatRule = { on: true, limit: 55, cool: 40, waitMin: 5, own: { media: 48 } };
   function call(method, argsJson) {
     var a = {}; try { a = JSON.parse(argsJson || "{}") || {}; } catch (e) { a = {}; }
     var r;
     if (method === "health.state") r = health();
     else if (method === "health.evidence") r = { ok: true, id: a.id, port: 0, text: "Sample record of " + a.id + "\n\n# Core's own decisions, newest first\n28.12. 02:51:07  the Supervisor stopped trying  no answer\n28.12. 02:48:12  restarted  no answer\n\n# Port 8086 on the phone now\nprocess: 21877 01:21:40 119000 python vector-search-server.py --port 8086\nanswer: {\"ready\":true,\"vectors\":3544} in 0.004 s" };
     else if (method === "gov.state") r = { ramBudgetMb: 6144, tempC: 33.5, batteryPct: 84, charging: false, wifi: true, leases: [{ id: "1", job: "model:8080", rank: "interactive", needs: "4.2 GB RAM, GPU", state: "running" }, { id: "2", job: "caretaker", rank: "background", needs: "512 MB RAM", state: "waiting", why: "interactive model holds the GPU" }] };
+    else if (method === "heat.state" || method === "heat.set") {
+      if (a.on != null) heatRule.on = a.on; if (a.limit) heatRule.limit = a.limit; if (a.cool) heatRule.cool = Math.min(a.cool, heatRule.limit - 2); if (a.wait != null) heatRule.waitMin = a.wait;
+      if (a.work) { if (a.own) heatRule.own[a.work] = a.own; else delete heatRule.own[a.work]; }
+      r = { on: heatRule.on, now: 37.4, limit: heatRule.limit, cool: heatRule.cool, waitMin: heatRule.waitMin, top: 60, work: [["models", "Models that answer"], ["coder", "Coder"], ["fixer", "Fixer"], ["media", "Media"], ["tests", "Benchmarks and speed tests"], ["jobs", "Builds and indexing"]]
+        .map(function (w) { var l = heatRule.own[w[0]] || heatRule.limit; return { id: w[0], name: w[1], limit: l, own: !!heatRule.own[w[0]], held: heatRule.on && 37.4 >= l }; }) };
+    }
     else if (method === "board.state") r = { facts: [{ owner: "hardware/memory-guard", part: "share", state: "ok", words: "1 heavy job runs, 1 wait.", have: "4.2 GB of 6.0 GB RAM" }, { owner: "core/ports", part: "8080", state: "ok", words: "Port 8080 is up.", have: "MiniCPM5-15B" }], forced: !!a.force };
     else if (method === "health.leave") {
       items = items.filter(function (it) { if (it.id === a.id) { left.push(it); return false; } return true; });
@@ -305,7 +312,7 @@
     setTimeout(function () {
       delete busy[id];
       var r;
-      if (method === "elev.state" || method === "gov.state" || method === "board.state" || /^(mode|online)\./.test(method)) r = JSON.parse(call(method, argsJson));
+      if (method === "elev.state" || method === "gov.state" || method === "board.state" || /^(mode|online|heat)\./.test(method)) r = JSON.parse(call(method, argsJson));
       else if (method === "health.state") r = health();
       else if (method === "health.evidence") r = JSON.parse(call(method, argsJson));
       /* ?termux=refuses: Termux as it comes, refusing commands from apps (MeridianSetup.connectionCheck's answer then) */

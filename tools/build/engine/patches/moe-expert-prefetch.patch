@@ -1,0 +1,147 @@
+diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
+index 2dcb345..07724bf 100644
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -1690,6 +1690,110 @@ static void ggml_compute_forward_mul_mat_id_scale(
+     }
+ }
+ 
++#if defined(__linux__)
++#include <sys/mman.h>
++// GGML_MOE_PREFETCH=1: the experts of a mixture stay in the mapped model file, and memory holds only a part of them.
++// Left to page faults, each missing page also reads the megabytes around it (experts nobody asked for), and they push
++// out the ones that were in use. Here the kernel is told what is needed: no read-around for these tensors, and before
++// a layer is worked out, exactly the experts it chose. All threads ask together (one alone reaches a quarter of the
++// speed of the phone's storage, most of its time goes into finding free pages), and the layer's other expert tensors
++// (gate, up, down share one choice) are asked for with the first, so they are read while it is computed. The experts that
++// are in memory already are worked out first (mincore), so the threads do not stand still while the others are read.
++#define GGML_MOE_MAX_TENSORS 1024
++#define GGML_MOE_MAX_SHARED  8
++#define GGML_MOE_MAX_EXPERTS 1024
++#define GGML_MOE_MAX_PAGES   4096
++static struct {
++    int  on;     // -1: not looked at yet
++    long page;
++    int  n_seen;
++    const char * data[GGML_MOE_MAX_TENSORS];   // read-around is off for these
++    int  first[GGML_MOE_MAX_TENSORS];          // the first tensor that used the same choice of experts, learned as they run
++    int  cur_first;                            // the layer that runs now
++    const struct ggml_tensor * cur_ids;
++    // this call's work, set by thread 0 before the barrier
++    int  n_ask;
++    const char * ask[GGML_MOE_MAX_SHARED];
++    size_t stride[GGML_MOE_MAX_TENSORS];
++    size_t ask_stride[GGML_MOE_MAX_SHARED];
++    int  n_order;                              // -1: in the order of their numbers
++    atomic_int next;
++    int  order[GGML_MOE_MAX_EXPERTS];          // the order the chosen experts are worked out in
++    unsigned char seen[GGML_MOE_MAX_PAGES];
++} moe_pf = { .on = -1 };
++
++// thread 0: the chosen experts, those that are read in completely before the ones that are not. Returns how many
++static int ggml_moe_order(const struct ggml_tensor * src0, const int64_t * counts, int n_as) {
++    if (moe_pf.on < 1 || !src0->data || n_as > GGML_MOE_MAX_EXPERTS) { return -1; }
++    const uintptr_t page = (uintptr_t) moe_pf.page;
++    int n = 0, late[GGML_MOE_MAX_EXPERTS], n_late = 0;
++    for (int a = 0; a < n_as; a++) {
++        if (counts[a] == 0) { continue; }
++        const uintptr_t beg = ((uintptr_t) src0->data + a * src0->nb[2]) / page * page;
++        const uintptr_t end = (uintptr_t) src0->data + (a + 1) * src0->nb[2];
++        const size_t pages = (end - beg + page - 1) / page;
++        bool here = true;
++        if (pages <= GGML_MOE_MAX_PAGES && mincore((void *) beg, end - beg, moe_pf.seen) == 0) {
++            for (size_t i = 0; i < pages && here; i++) { here = moe_pf.seen[i] & 1; }
++        }
++        if (here) { moe_pf.order[n++] = a; } else { late[n_late++] = a; }
++    }
++    for (int i = 0; i < n_late; i++) { moe_pf.order[n++] = late[i]; }
++    return n;
++}
++
++static void ggml_moe_prefetch_plan(const struct ggml_tensor * src0, const struct ggml_tensor * ids) {
++    moe_pf.n_ask = 0;
++    atomic_store_explicit(&moe_pf.next, 0, memory_order_relaxed);
++    if (moe_pf.on < 0) {
++        const char * e = getenv("GGML_MOE_PREFETCH");
++        moe_pf.page = sysconf(_SC_PAGESIZE);
++        moe_pf.on   = e && *e >= '1' && *e <= '9' && moe_pf.page > 0 ? *e - '0' : 0;
++    }
++    if (moe_pf.on < 1 || !src0->data) { return; }
++
++    int k = 0;
++    while (k < moe_pf.n_seen && moe_pf.data[k] != (const char *) src0->data) { k++; }
++    const bool fresh = k == moe_pf.n_seen;
++    if (k == GGML_MOE_MAX_TENSORS) { return; }
++    if (fresh) {
++        const uintptr_t page = (uintptr_t) moe_pf.page;
++        const uintptr_t beg = ((uintptr_t) src0->data + page - 1) / page * page;
++        const uintptr_t end = ((uintptr_t) src0->data + ggml_nbytes(src0)) / page * page;
++        if (end > beg) { madvise((void *) beg, end - beg, MADV_RANDOM); }
++        moe_pf.data[k]   = (const char *) src0->data;
++        moe_pf.stride[k] = src0->nb[2];
++        moe_pf.n_seen++;
++    }
++    const bool begins = ids != moe_pf.cur_ids;   // another choice of experts: the next layer
++    if (begins) { moe_pf.cur_ids = ids; moe_pf.cur_first = k; }
++    if (fresh) { moe_pf.first[k] = moe_pf.cur_first; }
++    if (!begins && !fresh) { return; }           // asked for with the first tensor of this layer
++    if (fresh) {
++        moe_pf.ask[0] = moe_pf.data[k]; moe_pf.ask_stride[0] = moe_pf.stride[k]; moe_pf.n_ask = 1;
++        return;
++    }
++    for (int i = 0; i < moe_pf.n_seen && moe_pf.n_ask < GGML_MOE_MAX_SHARED; i++) {
++        if (moe_pf.first[i] != k) { continue; }
++        moe_pf.ask[moe_pf.n_ask] = moe_pf.data[i];
++        moe_pf.ask_stride[moe_pf.n_ask++] = moe_pf.stride[i];
++    }
++}
++
++static void ggml_moe_prefetch_run(const int64_t * counts, int n_as) {
++    const int n = moe_pf.n_ask * n_as;
++    if (n == 0) { return; }
++    const uintptr_t page = (uintptr_t) moe_pf.page;
++    for (int i; (i = atomic_fetch_add_explicit(&moe_pf.next, 1, memory_order_relaxed)) < n; ) {
++        const int t = i / n_as, a = i % n_as;
++        if (counts[a] == 0) { continue; }
++        const uintptr_t beg = ((uintptr_t) moe_pf.ask[t] + a * moe_pf.ask_stride[t]) / page * page;
++        const uintptr_t end = (uintptr_t) moe_pf.ask[t] + (a + 1) * moe_pf.ask_stride[t];
++        madvise((void *) beg, end - beg, MADV_WILLNEED);
++    }
++}
++#endif
++
+ static void ggml_compute_forward_mul_mat_id(
+         const struct ggml_compute_params * params,
+               struct ggml_tensor * dst) {
+@@ -1809,6 +1913,10 @@ static void ggml_compute_forward_mul_mat_id(
+                 matrix_row_counts[i02] += 1;
+             }
+         }
++#if defined(__linux__)
++        ggml_moe_prefetch_plan(src0, ids);
++        moe_pf.n_order = moe_pf.on > 1 ? ggml_moe_order(src0, matrix_row_counts, n_as) : -1;
++#endif
+     }
+ 
+     // reset current_chunk
+@@ -1819,7 +1927,19 @@ static void ggml_compute_forward_mul_mat_id(
+ 
+     ggml_barrier(params->threadpool);
+ 
+-    for (int cur_a = 0; cur_a < n_as; ++cur_a) {
++#if defined(__linux__)
++    ggml_moe_prefetch_run(matrix_row_counts, n_as);
++    const int n_order = moe_pf.n_order;
++#else
++    const int n_order = -1;
++#endif
++
++    for (int i_a = 0; i_a < (n_order < 0 ? n_as : n_order); ++i_a) {
++#if defined(__linux__)
++        const int cur_a = n_order < 0 ? i_a : moe_pf.order[i_a];
++#else
++        const int cur_a = i_a;
++#endif
+         const int64_t cne1 = matrix_row_counts[cur_a];
+ 
+         if (cne1 == 0) {

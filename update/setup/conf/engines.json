@@ -1,39 +1,39 @@
 {
   "about": "Where setup downloads each port's ready-built engine. tools/build/engine/build-engine.sh makes the packages, tools/engines.sh puts them on GitHub with a release and checks them; a test and the release stop when one is missing. Ports that share a package share the url, sha256 and bytes.",
   "8080": {
-    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-gpu-9aeaa889c6f6-7e8ca7-android-arm64.tar.gz",
-    "sha256": "c5361bdba189d077f60ed6e91c4be92217b3406454e426d1d7855105c55998f9",
-    "bytes": 19887769,
-    "llamaRef": "9aeaa889c6f6b1bb8073a4788c76b139de9229eb"
+    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-moe-4502d8ede301-dd058f-android-arm64.tar.gz",
+    "sha256": "16ab9dce9b538496e060cdb51b8b1cd5ae200cdc826181e044313b137dc49c8b",
+    "bytes": 19557658,
+    "llamaRef": "4502d8ede3013217de369d95cf4f34457e0fab95"
   },
   "8081": {
-    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-gpu-9aeaa889c6f6-7e8ca7-android-arm64.tar.gz",
-    "sha256": "c5361bdba189d077f60ed6e91c4be92217b3406454e426d1d7855105c55998f9",
-    "bytes": 19887769,
+    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-gpu-9aeaa889c6f6-87d987-android-arm64.tar.gz",
+    "sha256": "c6d04e94f8094013c08c41f313d5a7df24e6d30432aef6dc4e6bd0e5083326ac",
+    "bytes": 19887708,
     "llamaRef": "9aeaa889c6f6b1bb8073a4788c76b139de9229eb"
   },
   "8082": {
-    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-cpu-9aeaa889c6f6-android-arm64.tar.gz",
-    "sha256": "ea249da4c0da7bf82d8b35b624bb5164a44a4adaad41eec7ae1033cba6c1c581",
-    "bytes": 8591227,
+    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-cpu-9aeaa889c6f6-87d987-android-arm64.tar.gz",
+    "sha256": "e2425044bd05858debab0905d20480434bdb6ce8e0d9fe0bf6279345902abf4c",
+    "bytes": 8591987,
     "llamaRef": "9aeaa889c6f6b1bb8073a4788c76b139de9229eb"
   },
   "8083": {
-    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-gpu-9aeaa889c6f6-7e8ca7-android-arm64.tar.gz",
-    "sha256": "c5361bdba189d077f60ed6e91c4be92217b3406454e426d1d7855105c55998f9",
-    "bytes": 19887769,
+    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-gpu-9aeaa889c6f6-87d987-android-arm64.tar.gz",
+    "sha256": "c6d04e94f8094013c08c41f313d5a7df24e6d30432aef6dc4e6bd0e5083326ac",
+    "bytes": 19887708,
     "llamaRef": "9aeaa889c6f6b1bb8073a4788c76b139de9229eb"
   },
   "8084": {
-    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-cpu-9aeaa889c6f6-android-arm64.tar.gz",
-    "sha256": "ea249da4c0da7bf82d8b35b624bb5164a44a4adaad41eec7ae1033cba6c1c581",
-    "bytes": 8591227,
+    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-cpu-9aeaa889c6f6-87d987-android-arm64.tar.gz",
+    "sha256": "e2425044bd05858debab0905d20480434bdb6ce8e0d9fe0bf6279345902abf4c",
+    "bytes": 8591987,
     "llamaRef": "9aeaa889c6f6b1bb8073a4788c76b139de9229eb"
   },
   "8085": {
-    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-cpu-9aeaa889c6f6-android-arm64.tar.gz",
-    "sha256": "ea249da4c0da7bf82d8b35b624bb5164a44a4adaad41eec7ae1033cba6c1c581",
-    "bytes": 8591227,
+    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-cpu-9aeaa889c6f6-87d987-android-arm64.tar.gz",
+    "sha256": "e2425044bd05858debab0905d20480434bdb6ce8e0d9fe0bf6279345902abf4c",
+    "bytes": 8591987,
     "llamaRef": "9aeaa889c6f6b1bb8073a4788c76b139de9229eb"
   }
 }

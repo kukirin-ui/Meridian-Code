@@ -18,7 +18,7 @@ def versions():
         ver = name[:-3]
         path = os.path.join(HIGH, name)
         date = subprocess.check_output(
-            ["git", "log", "-1", "--format=%ad", "--date=short", "--", path],
+            ["git", "log", "-1", "--diff-filter=A", "--format=%ad", "--date=short", "--", path],
             cwd=ROOT, text=True).strip() or datetime.date.today().isoformat()   # not committed yet: today, as the commit will say
         text = open(path, encoding="utf-8").read().strip()
         out.append((ver, date, text))

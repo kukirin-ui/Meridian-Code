@@ -31,6 +31,10 @@ public final class Fingerprint {
     /* the whole "dir/sub/file.c:12:5:" (relative or absolute), so the directory part does not stay behind as a path and
        split one failure by where the file lives */
     private static final Pattern POSITION = Pattern.compile("(?:[~.]?/)?(?:[\\w.@+-]+/)*(?:[\\w.@+-]+\\.\\w+|\\w*[Mm]akefile|Dockerfile|Rakefile|Gemfile):\\d+(?::\\d+)?:?");
+    /** the same on Windows: C:\\Users\\me\\main.c:12:5 */
+    private static final Pattern DRIVE = Pattern.compile("\\b[A-Za-z]:(?:\\\\[^\\\\:\\s\"']+)+\\.\\w+:\\d+(?::\\d+)?:?");
+    private static final Pattern STAMP = Pattern.compile("\\b\\d{4}-\\d\\d-\\d\\d[Tt ]\\d\\d:\\d\\d(?::\\d\\d(?:[.,]\\d+)?)?(?:[Zz]|[+-]\\d\\d:?\\d\\d)?");
+    private static final Pattern UUID = Pattern.compile("\\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\b");
     private static final Pattern VERSION = Pattern.compile("\\bv?\\d+(?:\\.\\d+){1,3}\\b");
     private static final Pattern HASH = Pattern.compile("\\b(?=[0-9a-fA-F]*\\d)(?:[0-9a-f]{7,40}|[0-9A-F]{7,40})\\b");
     private static final Pattern OTHER_QUOTES = Pattern.compile("`[^`\\n]{0,200}`|\u2018[^\u2019\\n]{0,200}\u2019");
@@ -40,6 +44,7 @@ public final class Fingerprint {
     public static String normalize(String message) {
         if (message == null) return "";
         String t = OTHER_QUOTES.matcher(message).replaceAll("<S>");
+        t = UUID.matcher(STAMP.matcher(DRIVE.matcher(t).replaceAll("<at>")).replaceAll("<time>")).replaceAll("<H>");
         t = POSITION.matcher(t).replaceAll("<at>");
         t = VERSION.matcher(t).replaceAll("<ver>");
         t = HASH.matcher(t).replaceAll("<H>");

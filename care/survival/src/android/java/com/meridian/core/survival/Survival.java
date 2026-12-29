@@ -19,7 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import meridian.kernel.health.Health;
+import meridian.care.survival.Mode;
 import meridian.kernel.health.State;
 import meridian.kernel.json.Json;
 import meridian.kernel.tasks.Tasks;
@@ -46,7 +46,7 @@ public final class Survival {
         MindApi.gate(new MindApi.Gate() {
             @Override public String write(String method, String caller, int bytes) {
                 State s = state;
-                return Health.writeAllowed(s, bytes) ? null : "Survival Mode " + s.name() + ": Core is not taking this write now";
+                return Mode.writeAllowed(s, bytes) ? null : "Survival Mode " + s.name() + ": Core is not taking this write now";
             }
             @Override public boolean storageCritical() { return state == State.STORAGE_CRITICAL; }
         });
@@ -62,7 +62,7 @@ public final class Survival {
             long free = 0, total = 0;
             try { StatFs fs = new StatFs(c.getFilesDir().getAbsolutePath()); free = fs.getAvailableBytes(); total = fs.getTotalBytes(); } catch (Throwable t) { android.util.Log.w("care.survival", "free space was not read", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             List<String> reasons = new ArrayList<>();
-            State s = Health.state(dbOk, ledgerOk, MirrorApi.ok(), free, total, reasons);
+            State s = Mode.from(dbOk, ledgerOk, MirrorApi.ok(), free, total, reasons);
             if (s != state) MindApi.recorder().record("health.state", "core", "Survival Mode", state.name() + "->" + s.name(), String.join("; ", reasons));
             state = s;
             Map<String, Object> con = new LinkedHashMap<>();

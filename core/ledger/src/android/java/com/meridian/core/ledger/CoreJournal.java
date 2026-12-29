@@ -77,6 +77,9 @@ public final class CoreJournal {
         });
     }
 
+    /** the newest lines themselves, for Core's own parts. Not on the main thread. */
+    public static List<Journal.Entry> lines(Context c, int limit) { return journal(c).find(null, false, null, limit); }
+
     /** the page's journal.find: { kind, thisBuild, text, limit } -> { ok, build, lines, counts }. Not on the main thread. */
     public static Map<String, Object> find(Context c, String kind, boolean thisBuild, String text, int limit) {
         Journal j = journal(c);

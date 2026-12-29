@@ -1,4 +1,4 @@
 #!/bin/sh
 # survival check: start | ready | alive
-echo "READY survival: tested (covered by core/ledger, kernel/health, update/setup)"
+echo "READY survival: tested in CI (gradle :care:survival:test)"
 exit 0

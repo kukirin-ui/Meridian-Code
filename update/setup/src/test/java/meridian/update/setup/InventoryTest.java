@@ -263,13 +263,13 @@ public class InventoryTest {
         assertEquals("prebuilt cpu", recipeText(8082));
         assertEquals("prebuilt cpu", recipeText(8084));
         assertEquals("prebuilt cpu", recipeText(8085));
-        assertEquals("prebuilt gpu", recipeText(8080));
+        assertEquals("prebuilt moe", recipeText(8080));
         assertEquals("prebuilt gpu", recipeText(8081));
         assertEquals("prebuilt gpu", recipeText(8083));
         String sha = Inventory.recipeSha(text);
         assertTrue(w.contains("bin " + cpu + " " + sha + "\n"));
         assertTrue(w.contains("cmake " + cpu + " " + sha + " " + text + " "));
-        assertTrue(w.contains("meridian-engine-cpu-" + Inventory.LLAMA_REF.substring(0, 12) + "-android-arm64.tar.gz"));
+        assertTrue(w.matches("(?s).*meridian-engine-cpu-" + Inventory.LLAMA_REF.substring(0, 12) + "-[0-9a-f]{6}-android-arm64\\.tar\\.gz.*"));
         assertFalse("no engine without its checksum and size", w.contains(" - 0\n"));
         assertTrue(w.contains("bin " + Ports.named("main") + " "));
         assertTrue(w.contains("bin " + Ports.model("embedding") + " "));
@@ -324,6 +324,26 @@ public class InventoryTest {
         } finally { delete(tmp); }
     }
 
+    /** a server put in after the last whole setup: installed.json still speaks of the one before, its own record of the new one */
+    @Test public void aServerThatCameAfterTheLastSetupIsJudgedByItsOwnRecord() throws Exception {
+        Path tmp = Files.createTempDirectory("setup-later");
+        try {
+            Phone phone = finished(tmp); String cpu = String.valueOf(Ports.named("cpu")), r = Inventory.recipeSha(recipeText(Ports.named("cpu")));
+            JSONObject bins = new JSONObject();
+            for (String p : PORTS) bins.put(p, new JSONObject().put("recipe", p.equals(cpu) ? "0".repeat(64) : Inventory.recipeSha(recipeText(Integer.parseInt(p)))).put("file", p.equals(cpu) ? "1".repeat(64) : BIN_SHA));
+            Files.writeString(phone.home.resolve(".meridian/installed.json"), new JSONObject().put("bundle", "4").put("models", new org.json.JSONArray()).put("at", 1).put("bins", bins).toString());
+            String w = Files.readString(phone.want);
+            for (String p : PORTS) w = w.replace("bin " + p + " " + BIN_SHA + "\n", "bin " + p + " " + Inventory.recipeSha(recipeText(Integer.parseInt(p))) + "\n");
+            Files.writeString(phone.want, w);
+            Path own = phone.home.resolve(".meridian/built/" + cpu); Files.deleteIfExists(own);
+            assertEquals("without its own record the old one counts", "old", Inventory.fromOutput(phone.check()).item("bin:" + cpu).state);
+            Files.createDirectories(own.getParent()); Files.writeString(own, r + " " + BIN_SHA + " none\n");
+            assertEquals("ok", Inventory.fromOutput(phone.check()).item("bin:" + cpu).state);
+            Files.writeString(own, r + " " + "2".repeat(64) + " none\n");
+            assertEquals("a record of another file does not count", "old", Inventory.fromOutput(phone.check()).item("bin:" + cpu).state);
+        } finally { delete(tmp); }
+    }
+
     @Test public void aFreshInstallOpensSetupAndAFinishedSetupOpensEzMode() throws Exception {
         Path page = Path.of("../../front/core/web/core-page.js");
         Path mock = Path.of("../../front/core/web/mock-core.js");
@@ -333,7 +353,7 @@ public class InventoryTest {
         }
         String js = "const fs=require('fs'),vm=require('vm');"
             + "function load(file,extra){const c=Object.assign({console},extra||{});c.window=c;c.globalThis=c;vm.createContext(c);vm.runInContext(fs.readFileSync(file,'utf8'),c);return c;}"
-            + "const page=load(" + org.json.JSONObject.quote(page.toAbsolutePath().toString()) + ");"
+            + "const page=load(" + org.json.JSONObject.quote(page.toAbsolutePath().toString()) + ",{MeridianClock:{every(){return function(){};}}});"
             + "const fp=page.firstPanel;"
             + "if(fp(null)!=='setup'||fp({ready:false})!=='setup'||fp({})!=='setup') process.exit(2);"
             + "if(fp({ready:true})!=='main') process.exit(3);"
@@ -456,17 +476,18 @@ public class InventoryTest {
         JSONObject e = new JSONObject(Files.readString(Path.of("conf/engines.json")));
         for (String p : PORTS) {
             JSONObject o = e.getJSONObject(p);
-            assertEquals(p, Inventory.LLAMA_REF, o.getString("llamaRef"));
+            String env = Files.readString(Path.of("../../ports/" + p + "/conf/engine.env")), own = env.replaceAll("(?s).*\nREF=([0-9a-f]{40})\n.*", "$1");
+            assertEquals(p, own.matches("[0-9a-f]{40}") ? own : Inventory.LLAMA_REF, o.getString("llamaRef"));
             /* until 26 December these were empty: setup found no engine, copied Termux's small launcher and said "done" */
             assertTrue(p + ": the engine's package is made and named by its checksum", o.getString("sha256").matches("[0-9a-f]{64}"));
             assertTrue(p + ": and its size", o.getLong("bytes") > 1_000_000L);
         }
-        assertEquals(e.getJSONObject("8080").toString(), e.getJSONObject("8083").toString());
-        assertEquals(e.getJSONObject("8080").toString(), e.getJSONObject("8081").toString());
+        assertEquals(e.getJSONObject("8081").toString(), e.getJSONObject("8083").toString());
+        assertTrue("the reasoning model has the engine for large mixtures", e.getJSONObject("8080").getString("url").contains("meridian-engine-moe-"));
         assertEquals(e.getJSONObject("8082").toString(), e.getJSONObject("8084").toString());
         assertEquals(e.getJSONObject("8082").toString(), e.getJSONObject("8085").toString());
-        assertNotEquals(e.getJSONObject("8080").getString("url"), e.getJSONObject("8082").getString("url"));
-        assertEquals(Inventory.recipeSha(recipeText(8080)), Inventory.recipeSha(recipeText(8081)));
+        assertNotEquals(e.getJSONObject("8081").getString("url"), e.getJSONObject("8082").getString("url"));
+        assertNotEquals(Inventory.recipeSha(recipeText(8080)), Inventory.recipeSha(recipeText(8082)));
         assertEquals(Inventory.recipeSha(recipeText(8082)), Inventory.recipeSha(recipeText(8084)));
         assertEquals(Inventory.recipeSha(recipeText(8082)), Inventory.recipeSha(recipeText(8085)));
     }
@@ -846,8 +867,8 @@ public class InventoryTest {
         java.nio.file.Path f = null;
         for (java.nio.file.Path d = java.nio.file.Paths.get("").toAbsolutePath(); d != null && f == null; d = d.getParent()) { java.nio.file.Path x = d.resolve("update/setup/conf/engines.json"); if (java.nio.file.Files.isRegularFile(x)) f = x; }
         String e = java.nio.file.Files.readString(f); org.json.JSONObject o = new org.json.JSONObject(e);
-        long gpu = o.getJSONObject("8080").getLong("bytes"), cpu = o.getJSONObject("8084").getLong("bytes");
-        org.junit.Assert.assertEquals(gpu + cpu + Inventory.LITERT_BYTES, Inventory.serverBytes(e, java.util.Arrays.asList("8080", "8081", "8082", "8083", "8084", "8085", "8087")));
+        long gpu = o.getJSONObject("8081").getLong("bytes"), cpu = o.getJSONObject("8084").getLong("bytes");
+        org.junit.Assert.assertEquals(o.getJSONObject("8080").getLong("bytes") + gpu + cpu + Inventory.LITERT_BYTES, Inventory.serverBytes(e, java.util.Arrays.asList("8080", "8081", "8082", "8083", "8084", "8085", "8087")));
         org.junit.Assert.assertEquals(cpu, Inventory.serverBytes(e, java.util.Arrays.asList("8084")));
         org.junit.Assert.assertEquals(0, Inventory.serverBytes(e, new java.util.ArrayList<>()));
     }

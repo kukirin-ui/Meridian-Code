@@ -13,15 +13,32 @@
 
 ![Meridian Fixer and Coder](docs/media/01-fixer-and-coder.jpg)
 
-Every week, another local LLM chat wrapper appears. That is not what Meridian is.
+**What it is.** Five free Android apps that turn a phone into a workbench: talk to language models that run on the phone itself, find and repair faults in code, build Android apps, read and keep what is on the web, and see and set what the hardware does. Everything runs on the phone through Termux. No account, no root, no PC.
 
-Meridian turns an Android 11+ phone into an engineering workbench. Boot an Alpine Linux virtual machine through Android's Virtualization Framework (AVF). Compile Android applications directly on your phone using Termux, without Debian or the Android NDK. Verify 16 KB native library alignment. Explore Android internals, including HALs, SELinux, drivers, and kernel behavior. Diagnose and repair software defects inside a real Termux test environment. Generate deterministic 2D/3D graphics, SVG, WAV audio, and source-driven architecture diagrams.
+**For whom.** People who develop for Android or tinker with it, who want language models without a cloud, or who want to know what their phone is really doing.
 
-Meridian is not built around one AI model. It is built around engineering tools, reproducible workflows, evidence, and controlled execution.
+**What to install.** Meridian Core first: it sets up Termux, keeps the models, the knowledge and the running jobs, and the other apps need it. Then add the ones you want.
 
-**Meridian Core** is required; the other apps are your choice. Install Core first: it connects the family through a shared resource governor, sealed trust ledger, protected rootless shell helper, and persistent Termux job runner. Long-running jobs continue independently of an app's foreground UI, with Core managing their lifecycle.
+**Why trust it.** All of the source is here. A repair is kept only after it ran in a sandbox and passed, every saved fact says where it comes from, and Core keeps a log on the phone that shows if anyone changed it afterwards. It is tested on one phone, a Galaxy S26; on others something may not work, and we want to hear about it.
 
-### Download & Project Resources
+### The Five APKs (v4.2.5)
+
+| APK | Size | Role |
+|---|---|---|
+| [meridian-core.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.5/meridian-core.apk) | 68.40 MB | **Install this first.** Setup, models, knowledge, running jobs, health |
+| [meridian-parallel.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.5/meridian-parallel.apk) | 57.93 MB | Android Lab (AVF/Builds/Runner), Fixer, Coder, Forge, Media |
+| [meridian-chat.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.5/meridian-chat.apk) | 56.41 MB | Models on the phone, Tool Agent, Model Lab, Score Cards |
+| [meridian-gaming.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.5/meridian-gaming.apk) | 54.04 MB | Live Telemetry, Thermal Bench, Game Bubble & Profiles |
+| [meridian-nullcloud.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.5/meridian-nullcloud.apk) | 53.82 MB | Research Studio, PDF/Web Cache, Morning Radar |
+
+### First steps
+
+- Android 11 or newer (no root required).
+- Install **meridian-core.apk** first, then whichever of the other four apps you want.
+- Core's Setup installs Termux and Termux:API verified against upstream SHA-256 release checksums and connects Termux in one tap.
+- Enable Wireless Debugging once during initial pairing if you want rootless shell helper features (Game profiles, AVF permission grants, dumpsys, task controls).
+
+### Links
 
 - **[GitHub Releases](https://github.com/kukirin-ui/Meridian-Code/releases/latest)**: Latest signed APKs (v4.2.5) and `SHA256SUMS.txt`
 - **[Issue Tracker](https://github.com/kukirin-ui/Meridian-Code/issues)**: Bug reports and feature requests
@@ -77,11 +94,11 @@ No blurry diffusion outputs. Media is a deterministic scene renderer and code-dr
 
 ## 5. Core, Rootless Elevation, Gaming, NullCloud & Optional Local AI
 
-- **Resource Governor, Knowledge & Unified Self-Check (Core)**: Arbitrates RAM, CPU cores, GPU, mic, and network across heavy jobs (throttling or holding work on high heat or low battery). Every knowledge record carries an evidence tier (`UNVERIFIED`, `INFERRED`, `SOURCE`, `OBSERVED`, `VERIFIED`) in a chained ledger, with a **Core > Knowledge** browser and exporter for everything learned. Includes a unified, Aurora-orchestrated **Self-Check** writing PASS/FAIL/BLOCKED reports to `Download/Meridian`.
+- **Resource Governor, Knowledge & Unified Self-Check (Core)**: Arbitrates RAM, CPU cores, GPU, mic, and network across heavy jobs (throttling or holding work on high heat or low battery). Every knowledge record carries an evidence tier (`UNVERIFIED`, `INFERRED`, `SOURCE`, `OBSERVED`, `VERIFIED`) in a log on the phone that shows any later change, with a **Core > Knowledge** browser and exporter for everything learned. Includes a unified, Aurora-orchestrated **Self-Check** writing PASS/FAIL/BLOCKED reports to `Download/Meridian`.
 - **Protected Rootless Wireless Debugging Elevation (Core)**: Pairs once over Android 11+ Wireless Debugging via SPAKE2 (BoringSSL `libmeridian_spake2.so`) and starts a shell-user helper on a local socket protected by a per-session token and signature permission (`com.meridian.permission.ELEVATION`). Debugging ports close once the helper is running, caller UID identity is strictly verified, and every supported elevation call is logged. This is a rootless, permission-controlled mechanism; it does not grant Android root access or bypass the OS security model.
 - **Meridian Gaming (Hardware Telemetry & Game Profiles)**: Live CPU cluster, GPU, battery, memory, thermal, and network telemetry collected through Core; thermal-cutoff CPU/GPU/memory benchmarks; Game Bubble FPS overlay; per-game profiles (DND, game mode, FPS caps, downscaling, refresh rate, model pause/restore); safe task killer protecting Termux, Core, launchers, keyboards, and System UI; and a built-in network speed test.
 - **Meridian NullCloud (Research Studio)**: A local-first research environment for public web sources. Fetches public HTTPS pages and PDFs gated by a master internet switch, caches pages in parts, extracts PDF text using Android's native reader, runs a daily Morning Radar feed, and stores learned knowledge cards only when supported verbatim by two independent sources. Optional; not required for the other Meridian apps.
-- **Meridian Chat, Aurora & Hardened Command Deck (Optional Local AI and Voice)**: Supports local GGUF models through `llama.cpp` in Termux, and LiteRT-LM models using available NPU/GPU/CPU acceleration (local models only: online providers are switched off in this release), backed by ~3,500 built-in knowledge cards, an optional offline Croatian/English translator, and an opt-in local LAN phone-to-phone model mesh. **Aurora** and **Voice Studio** are wired directly into Core as well as across the five apps; Aurora routes and pre-fills requests for Android Lab, Fixer, Media, Coder, or NullCloud without automatically executing them. Command Deck automation blocks password, secret, and risky controls (including cross-app `deck-go`), while file writes, renames, and deletes require explicit native confirmation (`NativeConfirm`).
+- **Meridian Chat, Aurora & Hardened Command Deck (Optional Local AI and Voice)**: Supports local GGUF models through `llama.cpp` in Termux, and LiteRT-LM models using available NPU/GPU/CPU acceleration (local models only: online providers are switched off in this release), backed by ~4,500 built-in knowledge cards, an optional offline Croatian/English translator, and an opt-in local LAN phone-to-phone model mesh. **Aurora** and **Voice Studio** are wired directly into Core as well as across the five apps; Aurora routes and pre-fills requests for Android Lab, Fixer, Media, Coder, or NullCloud without automatically executing them. Command Deck automation blocks password, secret, and risky controls (including cross-app `deck-go`), while file writes, renames, and deletes require explicit native confirmation (`NativeConfirm`).
 
 ---
 
@@ -96,29 +113,6 @@ Meridian is built around three engineering principles, each backed by concrete s
 ---
 
 ## Release Details (v4.2.5)
-
-<details>
-<summary><strong>The Five APKs (v4.2.5)</strong></summary>
-
-| APK | Size | Role |
-|---|---|---|
-| [meridian-core.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.5/meridian-core.apk) | 68.40 MB | Hub, Governor, Trust Ledger, Protected ADB Helper, Self-Test |
-| [meridian-parallel.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.5/meridian-parallel.apk) | 57.93 MB | Android Lab (AVF/Builds/Runner), Fixer, Coder, Forge, Media |
-| [meridian-chat.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.5/meridian-chat.apk) | 56.41 MB | Local/NPU/API Chat, Tool Agent, Model Lab, Score Cards |
-| [meridian-gaming.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.5/meridian-gaming.apk) | 54.04 MB | Live Telemetry, Thermal Bench, Game Bubble & Profiles |
-| [meridian-nullcloud.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.5/meridian-nullcloud.apk) | 53.82 MB | Research Studio, PDF/Web Cache, Morning Radar |
-
-</details>
-
-<details>
-<summary><strong>Requirements & One-Tap Termux Setup</strong></summary>
-
-- Android 11 or newer (no root required).
-- Install **meridian-core.apk** first, then whichever of the other four apps you want.
-- Core's Setup installs Termux and Termux:API verified against upstream SHA-256 release checksums and connects Termux in one tap.
-- Enable Wireless Debugging once during initial pairing if you want rootless shell helper features (Game profiles, AVF permission grants, dumpsys, task controls).
-
-</details>
 
 <details>
 <summary><strong>Signing Certificate & SHA-256 Checksums (v4.2.5)</strong></summary>

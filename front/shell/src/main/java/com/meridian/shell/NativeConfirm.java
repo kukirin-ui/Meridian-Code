@@ -335,7 +335,7 @@ public final class NativeConfirm {
     static {
         Arg port = need(num("port", 1024, 65535));
         /* reading: state Core already has, or a fixed read-only check whose command is Core's, never the page's */
-        for (String r : new String[] { "health.state", "gov.state", "roster", "setup.state", "setup.check", "termux.connect", "selftest.state", "selftest.stop",
+        for (String r : new String[] { "health.state", "gov.state", "heat.state", "roster", "setup.state", "setup.check", "termux.connect", "selftest.state", "selftest.stop",
                 "setup.permit", "termux.install.state", "diagnostics.run", "care.last", "learn.state", "survival", "net.probe",
                 "net.hard.state", "platform.profile", "platform.ensure", "playbooks.state", "knowledge.state", "knowledge.pack",
                 "ports.state", "ports.models", "ports.catalog", "ports.progress", "search.state", "ports.deep", "mode.list",
@@ -362,6 +362,8 @@ public final class NativeConfirm {
         c("health.leave", "core.care", need(str("id", 1, 120, FOUND)));
         m("health.evidence", need(str("id", 1, 120, FOUND)));
         c("health.mode", "core.care", need(str("mode", 1, 40, "[a-z-]{1,40}")));
+        /* Heat Guard's own limits, kept inside its ranges by core/settings: the same change Chat's page may make */
+        m("heat.set", bool("on"), num("limit", 30, 60), num("cool", 25, 58), num("wait", 0, 15), oneOf("work", "models", "coder", "fixer", "media", "tests", "jobs"), num("own", 0, 60));
         c("care.run", "core.care"); c("learn.run", "core.care"); c("playbooks.check", "core.care");
         c("net.hard.enable", "core.care"); c("net.hard.disable", "core.care");
         /* the gate for an agent outside the phone (peer/online): opening it and letting something through is confirmed; closing and refusing never wait */

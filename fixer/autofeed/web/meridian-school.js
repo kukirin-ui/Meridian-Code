@@ -8,8 +8,8 @@
 (function (W) {
   "use strict";
   var D = W.document, KEY = "fx-school", PORTION = 24, on = false, halt = false, now = null;
-  function load() { var s = null; try { s = JSON.parse(W.localStorage.getItem(KEY) || "null"); } catch (e) { } s = s && typeof s === "object" ? s : {}; s.last = s.last || {}; s.days = Array.isArray(s.days) ? s.days : []; return s; }
-  function save(s) { s.days = s.days.slice(-30); try { W.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { } }
+  function load() { var s = null; try { s = JSON.parse(W.localStorage.getItem(KEY) || "null"); } catch (e) { /* a saved school day may be unreadable: start empty */ } s = s && typeof s === "object" ? s : {}; s.last = s.last || {}; s.days = Array.isArray(s.days) ? s.days : []; return s; }
+  function save(s) { s.days = s.days.slice(-30); try { W.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* no storage: today's school stays for this page */ } }
   function today() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   function version() { try { return String(W.MeridianPhone.version()); } catch (e) { return ""; } }
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -59,7 +59,7 @@
           if (halt) return; if (r.r === "skip") { d.left++; return; } var was = s.last[t.id], tool = String(tools[t.lang] || tools[{ python: "python3", javascript: "node", c: "clang", cpp: "clang", java: "javac", rust: "rustc", typescript: "tsc" }[t.lang]] || "");
           d.asked++; if (r.r === "ok") d.ok++; if (r.r === "wrong") d.wrong++; s.last[t.id] = { r: r.r, by: r.by || "", v: ver, t: tool, at: Date.now() };
           if (was && was.r === "ok" && r.r !== "ok") return one(t, "duel").then(function (z) { var c = { id: t.id, lang: t.lang, why: reason(was, ver, tool), duel: z.r === "ok" }; d.changed.push(c); if (z.r === "ok") s.last[t.id].duel = 1;
-            try { if (W.MeridianBus && W.MeridianBus.beat) W.MeridianBus.beat("parallel.fixer", false, 0, "school: " + t.id + " no longer repaired; " + c.why); } catch (e) { } });
+            try { if (W.MeridianBus && W.MeridianBus.beat) W.MeridianBus.beat("parallel.fixer", false, 0, "school: " + t.id + " no longer repaired; " + c.why); } catch (e) { /* the pulse may not hear a lesson was lost */ } });
         }); }).then(function () { save(s); }); }, Promise.resolve());
     }).then(function () { d.ms = Date.now() - t0; if (d.asked) { s.days = s.days.filter(function (x) { return x.d !== d.d || x.asked > d.asked && !o.all; }).concat([d]); save(s); } return d; }, function (e) { d.why = String(e && e.message || e); return d; })
       .then(function (r) { on = false; now = null; paint(); return r; });

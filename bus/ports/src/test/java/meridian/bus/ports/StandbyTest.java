@@ -13,6 +13,12 @@ public class StandbyTest {
         assertFalse(Standby.may("get", null));
         assertTrue(Standby.reads("since")); assertFalse(Standby.reads("add"));
     }
+    @Test public void coreIsWokenThreeTimesInTenMinutesAndThenLeftAlone() {
+        java.util.ArrayDeque<Long> past = new java.util.ArrayDeque<>();
+        for (int i = 0; i < 3; i++) assertTrue(Standby.mayWake(past, 1000L + i * 1000));
+        assertFalse(Standby.mayWake(past, 5000)); assertFalse(Standby.mayWake(past, 600_999));
+        assertTrue("ten minutes after the first", Standby.mayWake(past, 601_001));
+    }
     @Test public void itSaysWhatItDidInOneSentence() {
         assertEquals("{\"at\":5,\"ms\":1840,\"reads\":14,\"writes\":1}", Standby.record(5, 1840, 14, 1));
         assertEquals("Core was away for 1.8 s and came back by itself. Its stand-in answered the apps meanwhile (14 readings, 1 change kept).", Standby.says(1840, 14, 1));

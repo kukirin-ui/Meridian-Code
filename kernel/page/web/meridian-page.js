@@ -47,6 +47,8 @@
     "bench.modellab": ["engine/bench-runner", "Model Lab (was the global ModelLab)"],
     "bench.specVerdict": ["engine/bench-runner", "a speculative-decoding test's verdict as text (was the global specVerdict)"],
     "build.tweakspro": ["engine/build-manager", "Tweaks > Build (was the global TweaksPro)"],
+    "build.enginesknown": ["engine/build-manager", "Every engine there is, and which switches it stands for"],
+    "chat.workport": ["front/workspace-selector", "The port the owner works with now"],
     "catalog.moe": ["engine/model-catalog", "the MoE master (was the global MeridianMoE)"],
     "chat.live": ["front/chat", "the live window of a benchmark (was the global MeridianLive)"],
     "chat.phonefocus": ["front/chat", "quiet the phone before a model loads (was the global PhoneFocus)"],
@@ -63,6 +65,7 @@
     "knowledge.card": ["library/pack", "one knowledge card by id: card(id) (was read through the global MeridianKnowledge)"],
     "learn.io": ["library/learn-gate", "where a learned card's own file is written: { makeDir, writeFile } (Chat's file bridge)"],
     "learn.trainAll": ["library/learn-export", "what was learned, as training rows (was the global trainAll)"],
+    "page.read": ["fetch/fetch-page", "what is written on a web page: the one reader of all apps"],
     "net.offline": ["phone/net-switch", "the internet switch (was the global MeridianOffline)"],
     "parallel.cloud": ["front/parallel", "Parallel's online model, through Chat (was the global FamilyCloud)"],
     "parallel.cmdHistory": ["front/parallel", "the Console's command history (was the global cmdHistory)"],
@@ -155,7 +158,7 @@
    verdict  what a check found (never a model's opinion): the engine puts it in its output as "verdict"; else ""
    evidence what the verdict rests on;  used  the cards, models and tools that took part (ids)
    ctx      { run, signal, left() seconds, ask(engine, ask, input) } : an engine that needs another asks through ctx.ask, so
-            the run id and the time that is left go along; no one can give more time than it has
+            the run id and the time that is left go along (stand(ms) moves every limit: the phone cools and nothing may work); no one can give more time than it has
    far      an ask this page cannot answer goes to Core when a carrier was handed in (carry; bus/ports) and Core's table lets
             that ask travel: Core answers it or gives it to the open app that has the engine. The reply has the same form, Stop
             and the time limit reach the other side. In the engine that answers, ctx.far says the ask came from another app
@@ -213,6 +216,9 @@
     r = r && typeof r === "object" ? r : {};
     return { run: run, state: state, verdict: String(r.verdict || ""), output: state === "done" ? r : null, evidence: r.evidence || null, used: Array.isArray(r.used) ? r.used : [], why: why || "" };
   }
+  /* time that must not count: while the phone cools (Heat Guard) every running ask's limit moves on by as much */
+  var clocks = [];
+  function stand(ms) { ms = Number(ms) || 0; if (ms > 0) clocks.slice().forEach(function (f) { f(ms); }); }
   function ask(engine, name, input, o) {
     var k = key(engine, name), fn = fns[k]; o = o || {};
     var run = String(o.run || (o.from || "page") + "-" + Date.now().toString(36) + "-" + (++seq));
@@ -225,7 +231,7 @@
     return new Promise(function (resolve) {
       var ac = typeof AbortController === "function" ? new AbortController() : null, over = false, timer = 0;
       function finish(state, r, why) {
-        if (over) return; over = true; clearTimeout(timer);
+        if (over) return; over = true; clearTimeout(timer); clocks.splice(clocks.indexOf(later), 1);
         live[run] = (live[run] || []).filter(function (x) { return x !== stop; }); if (!live[run].length) delete live[run];
         if (o.signal && o.signal.removeEventListener) o.signal.removeEventListener("abort", stop);
         if (state !== "done" && ac) ac.abort();
@@ -235,7 +241,9 @@
       function stop() { finish("stopped", null, "stopped"); }
       (live[run] = live[run] || []).push(stop);
       if (o.signal && o.signal.addEventListener) o.signal.addEventListener("abort", stop);
-      timer = setTimeout(function () { finish("failed", null, "no answer in " + seconds + " s"); }, seconds * 1000);
+      function later(ms) { end += ms; }
+      clocks.push(later);
+      (function wait(ms) { timer = setTimeout(function () { var more = end - Date.now(); if (more > 20) wait(more); else finish("failed", null, "no answer in " + seconds + " s"); }, ms); })(seconds * 1000);
       function home(r) {   /* what another app answered: its own state and reason, in this run */
         if (!r || !r.__far) { finish("done", r); return; }
         var f = r.__far, ok = f.state === "done" && f.output && typeof f.output === "object", st = ok || f.state === "stopped" || f.state === "refused" ? f.state : "failed";
@@ -253,7 +261,7 @@
   W.MeridianEngines = Object.freeze({
     ASKS: ASKS, ANSWER: ANSWER, cap: cap,
     answer: function (engine, name, fn) { var k = key(engine, name); if (typeof fn !== "function") throw new Error("MeridianEngines.answer(" + k + "): a function"); fns[k] = fn; },
-    ask: ask,
+    ask: ask, stand: stand,
     script: function (script, seconds, o) {
       o = o || {};
       return ask("run", "script", { script: script, quiet: o.quiet === true, kind: o.kind }, { from: o.from, run: o.run, signal: o.signal, seconds: Math.max(1, Number(seconds) || 200) + 3 }).then(function (r) {

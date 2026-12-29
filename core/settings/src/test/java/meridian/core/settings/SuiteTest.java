@@ -31,7 +31,7 @@ public class SuiteTest {
         assertEquals(58, s.safe[1]);
         /* a value outside the range is kept inside it */
         assertNull(Suite.limit(s, "heat", "batt", 200));
-        assertEquals(65, s.heat[0]);
+        assertEquals(60, s.heat[0]);
         assertNotNull(Suite.limit(s, "heat", "modem", 50));
         assertNotNull(Suite.limit(s, "heat", "cpu", Double.NaN));
 
@@ -66,6 +66,21 @@ public class SuiteTest {
         assertFalse(Suite.netAllowed(s, "https://huggingface.co/"));
         assertTrue(Suite.netAllowed(s, "http://127.0.0.1:8080/health"));
     }
+
+    /* Heat Guard for all heavy work: the minutes, and a limit of its own for one kind of work */
+    @Test public void aWorkWithItsOwnLimit() {
+        Suite.State s = new Suite.State(); java.util.List<String> what = new java.util.ArrayList<>();
+        assertEquals(5, s.holdMin);
+        java.util.Map<String, Object> set = java.util.Map.of("heat", java.util.Map.of("on", true, "batt", 55.0, "holdMin", 7.0), "safe", java.util.Map.of("batt", 40.0), "own", java.util.Map.of("media", 48.0));
+        assertTrue(Suite.change(s, set, "core", what).isEmpty());
+        Suite.State t = Suite.read(Suite.json(s));
+        assertTrue(t.heatOn && t.heat[0] == 55 && t.safe[0] == 40 && t.holdMin == 7 && t.own.equals(java.util.Map.of("media", 48)));
+        assertTrue(Suite.change(t, java.util.Map.of("own", java.util.Map.of("media", 0.0)), "core", what).isEmpty() && t.own.isEmpty());
+        assertEquals("60 is the end", 60, limited(65)); assertEquals(1, Suite.change(t, java.util.Map.of("own", java.util.Map.of("games", 40.0)), "core", what).size());
+        assertEquals(1, Suite.change(t, java.util.Map.of("own", java.util.Map.of("media", "hot")), "core", what).size());
+        assertEquals("a record from before has the default", 5, Suite.read("{\"heat\":{\"on\":true,\"batt\":55}}").holdMin);
+    }
+    private static int limited(double v) { Suite.State s = new Suite.State(); Suite.limit(s, "heat", "batt", v); return s.heat[0]; }
 
     @Test public void anAppsChange() {
         Suite.State s = new Suite.State();

@@ -105,6 +105,16 @@ public final class ResidencyTest {
         assertTrue(w.claim(8081, Residency.WAKE_MS + 2));
     }
 
+    /** S26, 28 December: this sentence stood in Chat as the model's answer, and the model was ready a moment later */
+    @Test
+    public void aModelThatStillLoadsIsWaitedForAndIsNoAnswer() {
+        assertTrue(Wake.loading(503, "{\"error\":{\"message\":\"Loading model\",\"type\":\"unavailable_error\",\"code\":503}}"));
+        assertFalse("a full server is another thing", Wake.loading(503, "{\"status\":\"no slot available\"}"));
+        assertFalse("a real answer that speaks of it", Wake.loading(200, "Loading model weights takes time."));
+        assertFalse(Wake.loading(0, null));
+        assertTrue("the wait does not cost more than the start itself", Wake.LOOK_MS <= 500);
+    }
+
     @Test
     public void waitingForAStartedServer() {
         assertEquals(Wake.State.STARTED, Wake.step(Router.Health.UP, false, false, 1500));

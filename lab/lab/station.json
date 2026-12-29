@@ -13,6 +13,7 @@
   "hardware/platform",
   "kernel/clock",
   "kernel/page",
+  "kernel/text",
   "android",
   "vm",
   "library/card-search",

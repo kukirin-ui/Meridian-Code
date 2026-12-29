@@ -30,7 +30,7 @@
      that failed has still answered: its output comes back whatever its exit code. null: Termux gave no answer. These reads are
      not steps of the run that is on the page. The scripts carry their own time limits (tmo); the wait here is only the last one */
   var LAB_OUT_MAX = 512000, LAB_WAIT = 900000;
-  function tidyOut(o) { o = String(o == null ? "" : o).replace(/\u001b\[[0-9;]*[A-Za-z]/g, ""); return o.length > LAB_OUT_MAX ? o.slice(-LAB_OUT_MAX) : o; }
+  function tidyOut(o) { o = MeridianText.screen(o); return o.length > LAB_OUT_MAX ? o.slice(-LAB_OUT_MAX) : o; }
   function ownRunner(sh, ms, res) {
     var open = MeridianPage.need("parallel.jobOpen"), poll = MeridianPage.need("parallel.jobPoll"), h = null, t0 = Date.now();
     try { h = typeof open === "function" && typeof poll === "function" ? open(sh) : null; } catch (e) { h = null; }

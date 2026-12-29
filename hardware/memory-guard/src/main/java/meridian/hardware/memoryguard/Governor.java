@@ -29,8 +29,6 @@ public final class Governor {
     /** up to this a job is small: {@link #small} */
     public static final long SMALL_MB = 256;
     public static final double HOT_C = 45.0, COOL_C = HOT_C - 3.0, CRITICAL_C = 52.0;
-    /** however high the owner sets Heat Guard, models pause here at the latest (the battery's own temperature) */
-    public static final double TOP_C = 55.0;
     public static final int LOW_BATTERY = 15;
     /** cooldown before retrying to shed a pausable lease that could not stop yet (e.g. actively streaming) */
     public static final long SHED_COOLDOWN_MS = 60_000L;
@@ -71,13 +69,17 @@ public final class Governor {
 
     private volatile double hotC = HOT_C, criticalC = CRITICAL_C;
     /**
-     * The owner's Heat Guard battery limit in °C, 0 while Heat Guard is off. On: models pause at that limit (TOP_C at the
-     * latest) and heavy work 5 °C before it, though never below HOT_C unless the limit itself is lower. Off: HOT_C and CRITICAL_C.
+     * The owner's Heat Guard ({@link Heat}), null: none. While it is on it is the only rule about heat; while it is off, or
+     * there is none, HOT_C and CRITICAL_C hold as they always did.
      */
-    public void heatLimit(double ownerC) {
-        if (!(ownerC > 0)) { hotC = HOT_C; criticalC = CRITICAL_C; return; }
-        criticalC = Math.min(ownerC, TOP_C);
-        hotC = Math.min(criticalC, Math.max(HOT_C, criticalC - 5.0));
+    private volatile Heat heat;
+    public void heat(Heat h) { heat = h; }
+    private boolean guarded() { Heat h = heat; return h != null && h.on(); }
+    /** Heat Guard's sentence when it holds this rank, else null */
+    private String heatHolds(Rank r, Need need) {
+        Heat h = heat; if (h == null || r.ordinal() < Rank.MODEL.ordinal() || r == Rank.GAME) return null;
+        String w = h.why(r == Rank.MODEL ? Heat.Work.MODELS : need != null && need.alone ? Heat.Work.TESTS : Heat.Work.JOBS);
+        return w.isEmpty() ? null : w;
     }
     public double hotC() { return hotC; }
     public double criticalC() { return criticalC; }
@@ -220,7 +222,7 @@ public final class Governor {
         if (never != null) return new Answer(Kind.REFUSED, never, l, List.of());
         List<Lease> without = new ArrayList<>(), victims = new ArrayList<>(), candidates = new ArrayList<>();
         for (Lease x : leases) if (x.holding() && leaving.contains(x.job)) without.add(x);
-        boolean freesItself = phone.memState == MemRules.State.CRITICAL && !leaving.isEmpty() && phone.tempC < criticalC;
+        boolean freesItself = phone.memState == MemRules.State.CRITICAL && !leaving.isEmpty() && (guarded() ? heatHolds(rank, need) == null : phone.tempC < criticalC);
         String hold = freesItself ? null : holdBack(l);
         if (hold != null) return new Answer(Kind.REFUSED, hold, l, List.of());
         for (Lease x : leases) if (x.holding() && x.need.alone) return new Answer(Kind.REFUSED, MEASURING, l, List.of());
@@ -255,10 +257,11 @@ public final class Governor {
         MemRules.State ms = p.memState == null ? MemRules.State.NORMAL : p.memState;
         boolean memCritical = ms == MemRules.State.CRITICAL;
         boolean memLow = ms == MemRules.State.LOW;
-        boolean tempCritical = p.tempC >= criticalC;
-        boolean sustainedHeat = p.tempC >= hotC && p.heatShift;
-        boolean hot = p.tempC >= hotC;
-        if (!memCritical && !memLow && !tempCritical && !hot) return List.of();
+        boolean guarded = guarded();   /* the owner's Heat Guard decides about heat, work by work, below */
+        boolean tempCritical = !guarded && p.tempC >= criticalC;
+        boolean sustainedHeat = !guarded && p.tempC >= hotC && p.heatShift;
+        boolean hot = !guarded && p.tempC >= hotC;
+        if (!guarded && !memCritical && !memLow && !tempCritical && !hot) return List.of();
 
         boolean shedModels = memCritical || memLow || tempCritical || sustainedHeat;
         String why = memCritical ? "paused: memory is critical"
@@ -269,15 +272,16 @@ public final class Governor {
 
         List<Lease> candidates = new ArrayList<>();
         for (Lease x : leases) {
-            if (!x.holding() || !x.pausable) continue;
+            /* a build stands still for heat although it never makes room for others; a measurement ends first, its number would be wrong */
+            if (!x.holding() || !x.pausable && !(x.rank == Rank.BUILD && !x.need.alone && heatHolds(x.rank, x.need) != null)) continue;
             if (x.shedRetryAfter > now) continue;
             boolean eligible = (shedModels && x.rank.ordinal() >= Rank.MODEL.ordinal())
-                || (!shedModels && x.rank.heavyDeferrable());
+                || (!shedModels && hot && x.rank.heavyDeferrable()) || heatHolds(x.rank, x.need) != null;
             if (eligible) candidates.add(x);
         }
         if (candidates.isEmpty()) return List.of();
         candidates.sort(PAUSE_ORDER);
-        for (Lease v : candidates) { v.paused = true; v.waitWhy = why; }
+        for (Lease v : candidates) { String h = heatHolds(v.rank, v.need); v.paused = true; v.waitWhy = h != null ? h : why; }
         return candidates;
     }
 
@@ -368,9 +372,11 @@ public final class Governor {
             return "memory is critical; it waits until memory frees up";
         if (ms == MemRules.State.LOW && l.rank.heavyDeferrable())
             return "memory is low; heavy work waits until memory frees up";
-        if (p.tempC >= criticalC && l.rank.ordinal() >= Rank.MODEL.ordinal())
+        String heatWhy = heatHolds(l.rank, l.need);
+        if (heatWhy != null) return heatWhy;
+        if (!guarded() && p.tempC >= criticalC && l.rank.ordinal() >= Rank.MODEL.ordinal())
             return String.format(Locale.ROOT, "the phone is too hot (%.0f °C); it waits until it cools below %.0f °C", p.tempC, criticalC);
-        if (p.tempC >= hotC && l.rank.heavyDeferrable())
+        if (!guarded() && p.tempC >= hotC && l.rank.heavyDeferrable())
             return String.format(Locale.ROOT, "the phone is hot (%.0f °C); heavy work waits until it cools below %.0f °C", p.tempC, hotC);
         if (!p.charging && p.batteryPct < LOW_BATTERY && (l.rank.heavyDeferrable() || l.rank == Rank.DOWNLOAD))
             return "the battery is low (" + p.batteryPct + " %); it waits for the charger";

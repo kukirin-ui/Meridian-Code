@@ -33,12 +33,25 @@ public final class SecretScan {
     public static String mask(String s) {
         if (s == null || s.isEmpty()) return s == null ? "" : s;
         String out = KEY_BLOCK.matcher(s).replaceAll(java.util.regex.Matcher.quoteReplacement(SecretRules.MARK));
-        for (int i = 0; i < COMPILED.length; i++) out = COMPILED[i].matcher(out).replaceAll(SecretRules.RULES[i][3]);
-        return out;
+        out = Hidden.cut(out, Hidden.glued(out, COMPILED)); out = known(Hidden.cut(out, Hidden.broken(out, COMPILED)));
+        return Hidden.cut(out, Hidden.coded(out));
+    }
+    private static String known(String s) {
+        for (int i = 0; i < COMPILED.length; i++) s = COMPILED[i].matcher(s).replaceAll(SecretRules.RULES[i][3]);
+        return s;
     }
 
     /** the kinds of secret in s as "rule xN", never the values; empty when there is none (a masked <SECRET> is none) */
     public static List<String> scan(String s) {
+        List<String> out = plain(s);
+        if (s == null || s.isEmpty()) return out;
+        /* broken over two lines, glued from two strings, in base64: what the rules above leave standing */
+        String left = KEY_BLOCK.matcher(s).replaceAll(java.util.regex.Matcher.quoteReplacement(SecretRules.MARK)); int n = Hidden.glued(left, COMPILED).size() + Hidden.broken(left, COMPILED).size() + Hidden.coded(known(left)).size();
+        if (n > 0) out.add("hidden x" + n);
+        return out;
+    }
+    /** what stands in the open */
+    static List<String> plain(String s) {
         List<String> out = new ArrayList<>();
         if (s == null || s.isEmpty()) return out;
         int k = count(KEY.matcher(s));

@@ -38,6 +38,7 @@ Built into the apps from upstream source or packages (not stored here)
 
 Downloaded on the phone only when the owner says yes (not stored here)
 - llama.cpp (model servers) - MIT
+- ik_llama.cpp (the model server of port 8080) - MIT
 - Firefox Translations models, Croatian and English - MPL-2.0
 - Kokoro-82M, Streaming Zipformer, keyword spotter (k2-fsa) - Apache-2.0; Silero VAD - MIT
 - Qwen3-Embedding-0.6B, Qwen3.5-4B (Alibaba Qwen) - Apache-2.0

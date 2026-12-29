@@ -160,6 +160,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         front = true;
+        com.meridian.port.NearTermux.screen(this, true);   /* a model that starts now gets the phone's fast cores */
         if (web != null) web.onResume();
         if (family != null) family.pull();
         window();
@@ -176,6 +177,8 @@ public class MainActivity extends Activity {
         if (!com.meridian.port.Lease.held() && !EngineService.needed() && web != null) web.onPause();
         super.onPause();
     }
+
+    @Override protected void onStop() { com.meridian.port.NearTermux.screen(this, false); super.onStop(); }
 
     @Override protected void onDestroy() {
         EngineService.screenClosed(this);

@@ -112,7 +112,14 @@ fi
 BRANCH=$(git branch --show-current)
 git fetch -q origin "$BRANCH" || fail "Could not fetch origin/$BRANCH."
 SHA=$(git rev-parse HEAD)
-[ "$(git rev-parse "refs/remotes/origin/$BRANCH" 2>/dev/null || true)" = "$SHA" ] || fail "This commit is not pushed (origin/$BRANCH differs). Push it first."
+# a commit that is only on this phone is pushed with the one yes (4.2.5 stopped here after the whole build); one that does not
+# stand on what GitHub has is never forced. CI's own builds need it there already
+PUSH=""
+if [ "$(git rev-parse "refs/remotes/origin/$BRANCH" 2>/dev/null || true)" != "$SHA" ]; then
+  git merge-base --is-ancestor "refs/remotes/origin/$BRANCH" "$SHA" 2>/dev/null || fail "GitHub has commits this phone does not have (origin/$BRANCH). Nothing was changed. Get them first: git pull --rebase"
+  [ -n "$LOCAL" ] || fail "This commit is not pushed (origin/$BRANCH differs). Push it first."
+  PUSH=yes
+fi
 
 # Core's setup downloads the model engines from GitHub: no release without them
 sh "$ROOT/tools/engines.sh" check || fail "Nothing was signed or published."
@@ -124,7 +131,7 @@ cat <<SUMMARY
 
 MERIDIAN RELEASE $VNAME (tag $TAG)
 Source: $(git remote get-url origin) @ $BRANCH $SHA
-After your one yes:
+After your one yes:$( [ -z "$PUSH" ] || printf '\n  0. pushes this commit to GitHub (%s)' "$BRANCH" )
   1. $( [ -n "$LOCAL" ] && echo "takes the five unsigned APKs in $LOCAL" || echo "waits for the five CI builds of this commit and downloads them" )
   2. signs all five on this phone with the family key (the password is asked once)
   3. checks the five for 16 KB page alignment (tools/check/elf16k.py) and their signatures against the pinned family certificate
@@ -140,6 +147,7 @@ if [ -z "${MF_KEY_PASS:-}" ]; then printf "Key password: "; trap 'stty echo 2>/d
 MF_KEY=$KEY
 export MF_KEY MF_RELEASE_APPROVED=yes MF_RELEASE_REPO="$RELEASE_REPO" MF_SITE_REPO="$SITE_REPO"
 
+[ -z "$PUSH" ] || git push origin "$SHA:refs/heads/$BRANCH" || fail "GitHub did not take the commit. Nothing was signed or published."
 printf '\n[1/3] %s -> signed on the phone\n' "$( [ -n "$LOCAL" ] && echo "the APKs in $LOCAL" || echo "CI builds of $SHA" )"
 for app in $APPS; do
   if [ -n "$LOCAL" ]; then MF_KEY_PASS="$MF_KEY_PASS" sh "$ROOT/tools/sign-app.sh" "$app" "$LOCAL/meridian-$app-$VNAME-unsigned.apk"; continue; fi

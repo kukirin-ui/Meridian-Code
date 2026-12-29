@@ -25,6 +25,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const tShort0 = Date.now(); r = await E.ask("knowledge", "find", {}, { seconds: 0.05 }); const dtShort = Date.now() - tShort0;
   const tLong0 = Date.now(); const rLong = await E.ask("knowledge", "find", {}, { seconds: 0.35 }); const dtLong = Date.now() - tLong0;
   ok(r.state === "failed" && /no answer in 0.05 s/.test(r.why) && rLong.state === "failed" && /no answer in 0.35 s/.test(rLong.why) && dtShort < dtLong && aborted, "past its time: failed, and the engine is told to stop", { r, dtShort, dtLong });
+  /* Heat Guard: the time while the phone cools does not count */
+  E.answer("knowledge", "find", () => new Promise((res) => setTimeout(() => res({ cooled: true }), 250)));
+  const pc = E.ask("knowledge", "find", {}, { seconds: 0.1 }); E.stand(400); r = await pc;
+  ok(r.state === "done" && r.output.cooled, "time that stands still is given back to a running ask", r);
   /* find asks outcome: the same run, and only the time that is left */
   E = page(); let inner = null, innerStopped = false;
   E.answer("knowledge", "outcome", (i, ctx) => { inner = { run: ctx.run, left: ctx.left(), from: ctx.from }; return new Promise(() => { ctx.signal.addEventListener("abort", () => { innerStopped = true; }); }); });

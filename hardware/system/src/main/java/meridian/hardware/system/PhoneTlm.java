@@ -36,14 +36,18 @@ public final class PhoneTlm {
         "[ -n \"$gt\" ] && echo \"GT|$gt|$(cat $gt 2>/dev/null | tr '\\n' ' ' | head -c 600)\"",
         "for p in /sys/devices/system/cpu/cpufreq/policy*; do [ -d $p ] || continue; r=$(cat $p/related_cpus 2>/dev/null); f=${r%% *}; echo \"C|$p|$r|$(cat $p/scaling_cur_freq 2>/dev/null)|$(cat $p/scaling_max_freq 2>/dev/null)|$(cat $p/cpuinfo_max_freq 2>/dev/null)|$(cat $p/scaling_min_freq 2>/dev/null)|$(cat /sys/devices/system/cpu/cpu$f/cpu_capacity 2>/dev/null)\"; done",
         "echo \"P|$(grep -E \"^(processor|CPU part)\" /proc/cpuinfo 2>/dev/null | tr -d \" \\t\" | tr \"\\n\" \" \")\"",
-        "for f in gpu_busy gpu_utilization; do [ -r /sys/kernel/gpu/$f ] && echo \"GB|$(head -c 40 /sys/kernel/gpu/$f 2>/dev/null)\" && break; done");
+        // Samsung, Qualcomm, MediaTek, Tensor and other Mali kernels: each has its own file, the first number in it is the share in percent
+        "for f in /sys/kernel/gpu/gpu_busy /sys/kernel/gpu/gpu_utilization /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage /sys/kernel/ged/hal/gpu_utilization /sys/class/misc/mali0/device/utilization /sys/kernel/gpu/gpu_load; do"
+            + " [ -r $f ] && g=$(head -c 40 $f 2>/dev/null) && [ -n \"$g\" ] && echo \"GB|$g\" && break; done");
 
     /** the helper's command: Android's thermal service (live HAL readings and the throttling status), memory and swap,
      *  the battery service, network bytes, the clocks */
     public static String cmd() {
         StringBuilder b = new StringBuilder();
-        b.append("dumpsys thermalservice 2>/dev/null | sed -n '/Current temperatures from HAL/,/Current cooling devices/p'\n");
-        b.append("echo \"TS|$(dumpsys thermalservice 2>/dev/null | grep -m1 -i 'Thermal Status' | grep -oE '[0-9]+' | head -n 1)\"\n");
+        // the live values; a phone whose service has none now still tells the last ones it kept
+        b.append("th=$(dumpsys thermalservice 2>/dev/null); tl=$(echo \"$th\" | sed -n '/Current temperatures from HAL/,/Current cooling devices/p')\n");
+        b.append("case \"$tl\" in *mValue=*) echo \"$tl\";; *) echo \"$th\" | grep 'Temperature{mValue=';; esac\n");
+        b.append("echo \"TS|$(echo \"$th\" | grep -m1 -i 'Thermal Status' | grep -oE '[0-9]+' | head -n 1)\"\n");
         b.append("echo MEM; grep -E '^(MemTotal|MemAvailable|GpuFreePagePool|GPUReclaim|SwapTotal|SwapFree):' /proc/meminfo\n");
         b.append("echo RAMPLUS; settings get global ram_expand_size 2>/dev/null; settings get global zram_size 2>/dev/null\n");
         b.append("echo BATT; dumpsys battery 2>/dev/null | grep -E '^  (level|status|health|temperature):'\n");

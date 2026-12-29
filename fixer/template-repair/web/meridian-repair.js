@@ -180,8 +180,19 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     /-->\s*([^\s:]+):(\d+):\d+/g,                                          /* rustc */
     /(?<![\w.\/-])([\w.\/-]+\.(?:ts|tsx))\((\d+),\d+\)/g,                               /* tsc */
     /(?<![\w.\/-])([\w.\/-]+\.(?:sh|bash)): line (\d+)/g,                               /* bash */
+    /(?:Build|Settings) file '([^'\n]+)' line: (\d+)/g,                                /* gradle */
+    /Invalid (package\.json):[^\n]*?\(line (\d+) column/g,                             /* npm */
     /(?:^|[\s(\[])((?:\.{0,2}\/)?[\w.\/-]+\.(?:c|h|cc|cpp|cxx|hpp|go|rs|js|mjs|cjs|ts|lua|rb|py|sh|java|kt|kts)):(\d+)/gm   /* gcc/clang/go/node/lua/ruby/panics */
   ];
+  /* compilers in a UTF-8 terminal write ‘name’ (gcc), the patterns here say 'name' */
+  function plain(text) { return String(text == null ? "" : text).replace(/[‘’]/g, "'"); }
+  /* the place at this point of the text belongs to a warning: its own line says so, or (rustc) the line above the arrow */
+  function warned(text, at) {
+    while (at < text.length && /\s/.test(text.charAt(at))) at++;
+    var a = text.lastIndexOf("\n", Math.max(0, at - 1)) + 1, e = text.indexOf("\n", at), line = text.slice(a, e < 0 ? text.length : e);
+    if (line.indexOf("-->") >= 0) { var b = a < 2 ? 0 : text.lastIndexOf("\n", a - 2) + 1; return text.slice(b, Math.max(b, a - 1)).indexOf("warning") === 0; }
+    return line.indexOf(": warning:") >= 0;
+  }
   function locations(text, prog) {
     var out = [], seen = Object.create(null);
     LOC.forEach(function (re) {
@@ -190,21 +201,26 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
         var F = fileOf(prog, m[1]), n = Number(m[2]);
         if (!F || !(n >= 1) || n > F.L.length + 1) continue;
         n = Math.min(n, F.L.length);
-        var k = F.path + ":" + n; if (seen[k]) continue; seen[k] = 1;
-        out.push({ file: F.path, line: n, at: m.index });
+        var k = F.path + ":" + n;
+        if (seen[k]) { if (warned(text, seen[k].at) && !warned(text, m.index)) seen[k].at = m.index; continue; }   /* a warning and an error about the same line: the error counts */
+        out.push(seen[k] = { file: F.path, line: n, at: m.index });
       }
     });
     out.sort(function (a, b) { return a.at - b.at; });
     if (/Traceback \(most recent call last\)/.test(text)) out.reverse();   /* Python lists the failing frame last */
+    /* a compiler prints its warnings first; what stopped it is the error, so a warning's place comes after every error's */
+    else if (/(?:^|: )(?:fatal )?error(?:\[\w+\])?:/m.test(text)) { var bad = out.filter(function (o) { return !warned(text, o.at); }); out = bad.concat(out.filter(function (o) { return bad.indexOf(o) < 0; })); }
     return out;
   }
   var NAME_RX = [
-    /name '(\w+)' is not defined/, /undeclared (?:function|identifier) '(\w+)'/, /'(\w+)' was not declared/, /implicit declaration of function '(\w+)'/,
-    /\b(\w+) is not defined/, /(?<!\w)(\w+) is not a function/, /(?:^|: )([\w-]+): command not found/m, /undefined: (\w+)/,
-    /cannot find (?:function|value|type|macro|struct|trait)(?: `[\w:]*::)? `?(\w+)`/, /no method named `(\w+)`/, /has no attribute '(\w+)'/,
-    /undefined (?:local variable or )?method [`'](\w+[?!]?)'/, /\((?:global|field|method|upvalue|local) '(\w+)'\)/, /Cannot find name '(\w+)'/,
-    /unknown type name '(\w+)'/, /no member named '(\w+)'/, /Property '(\w+)' does not exist/, /uninitialized constant (\w+)/, /identifier "(\w+)" is undefined/,
-    /\b([A-Za-z_]\w*): unbound variable/, /cannot find symbol[\s\S]{0,300}?symbol:\s+(?:variable|method|class) (\w+)/, /['‘](\w+)['’] undeclared/, /[Uu]nresolved reference:? '?(\w+)/
+    /undefined reference to [`'](\w+)'/, /no field `(\w+)`/, /(?:undeclared crate or module|unlinked crate|undeclared type) `(\w+)`/, /Could not find method (\w+)\(/,
+    /unknown property '(\w+)'/, /Task '(\w+)' not found/, /name '(\w+)' is not defined/, /undeclared (?:function|identifier) '(\w+)'/,
+    /'(\w+)' was not declared/, /implicit declaration of function '(\w+)'/, /\b(\w+) is not defined/, /\b(?:[\w.]+\.)?(\w+) is not a function/,
+    /(?:^|: )([\w-]+): command not found/m, /undefined: (\w+)/, /cannot find (?:function|value|type|macro|struct|trait)(?: `[\w:]*::)? `?(\w+)`/, /no method named `(\w+)`/,
+    /has no attribute '(\w+)'/, /undefined (?:local variable or )?method [`'](\w+[?!]?)'/, /\((?:global|field|method|upvalue|local) '(\w+)'\)/, /Cannot find name '(\w+)'/,
+    /unknown type name '(\w+)'/, /no member named '(\w+)'/, /Property '(\w+)' does not exist/, /uninitialized constant (\w+)/,
+    /identifier "(\w+)" is undefined/, /symbol:\s*(?:class|variable|method|package)\s+([A-Za-z_$][\w$]*)/, /[Uu]nresolved reference:?\s+([A-Za-z_$][\w$]*)/, /\b([A-Za-z_]\w*): unbound variable/,
+    /['‘](\w+)['’] undeclared/
   ];
   var BUILTINS = {
     javascript: "toUpperCase toLowerCase slice substring split join reverse replace replaceAll includes indexOf trim padStart padEnd repeat charAt charCodeAt startsWith endsWith map filter reduce forEach push pop shift unshift sort concat toFixed parseInt parseFloat length log".split(" "),
@@ -213,22 +229,26 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   };
   BUILTINS.typescript = BUILTINS.javascript;
   function namesIn(text) {
-    var out = [];
-    NAME_RX.forEach(function (re) { var m = re.exec(text); if (m && out.indexOf(m[1]) < 0 && !KEYWORDS[m[1]]) out.push(m[1]); });
-    return out;
+    var out = [], more = []; text = plain(text);   /* the first name of each kind comes first; the compiler often names several more */
+    NAME_RX.forEach(function (re) {
+      var g = new RegExp(re.source, re.flags.indexOf("g") < 0 ? re.flags + "g" : re.flags), m, first = true;
+      while ((m = g.exec(text))) { if (!KEYWORDS[m[1]]) (first ? out : more).push(m[1]); first = false; }
+    });
+    return out.concat(more).filter(function (n, i, l) { return l.indexOf(n) === i; });
   }
   /* what the compiler itself suggests is the cheapest candidate there is */
   function suggestions(text) {
-    var out = [], re = /[Dd]id you mean:? ['`‘]?(\w+)['`’]?|similar name exists: `(\w+)`|Did you mean\?\s+(\w+)/g, m;
+    text = plain(text); var out = [], re = /[Dd]id you mean:? ['`‘]?(\w+)['`’]?|similar name exists: `(\w+)`|Did you mean\?\s+(\w+)/g, m;
     while ((m = re.exec(text))) { var s = m[1] || m[2] || m[3]; if (s && out.indexOf(s) < 0) out.push(s); }
     return out;
   }
   var MOD_RX = [
     /No module named '([\w.]+)'/, /'([\w.\/+-]+)' file not found/, /fatal error: ([\w.\/+-]+): No such file or directory/, /Cannot find module '([^']+)'/,
-    /line \d+: ([^:\n]+): No such file or directory/, /module '([\w.\/]+)' not found/, /cannot load such file -- ([\w.\/]+)/,
-    /package ([\w.\/]+) is not in (?:GOROOT|std)/, /cannot find package "([^"]+)"/, /unresolved import `([\w:]+)`/, /file not found for module `(\w+)`/
+    /line \d+: ([^:\n]+): No such file or directory/, /module '([\w.\/]+)' not found/, /cannot load such file -- ([\w.\/]+)/, /package ([\w.\/]+) is not in (?:GOROOT|std)/,
+    /cannot find package "([^"]+)"/, /unresolved import `([\w:]+)`/, /file not found for module `(\w+)`/, /package ([\w.]+) does not exist/,
+    /Unresolved reference: ([A-Za-z_][\w.]*)/
   ];
-  function missingModule(text) { for (var i = 0; i < MOD_RX.length; i++) { var m = MOD_RX[i].exec(text); if (m) return m[1]; } return null; }
+  function missingModule(text) { text = plain(text); for (var i = 0; i < MOD_RX.length; i++) { var m = MOD_RX[i].exec(text); if (m) return m[1]; } return null; }
   var STD = {
     python: "sys os re math json collections itertools functools string io random heapq bisect typing dataclasses copy operator statistics struct array textwrap fractions decimal",
     c: "stdio.h stdlib.h string.h math.h stdint.h stdbool.h ctype.h limits.h assert.h stddef.h errno.h inttypes.h",
@@ -240,7 +260,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   };
   STD.typescript = STD.javascript;
   function isSyntax(text) {
-    return /SyntaxError|syntax error|IndentationError|[Ee]xpected [`'"]?[;:)\]}]|expected (?:one of|expression|declaration|statement)|Unexpected (?:token|end|identifier|string|number)|unexpected end of file|end of input|'(?:end|then|do|\)|\]|\})' expected|unexpected end-of-input|expecting (?:end|'\)')|unclosed delimiter|was never closed|missing \) after|missing terminating|unterminated|EOF while|unmatched/.test(text);
+    return /SyntaxError|syntax error|IndentationError|[Ee]xpected [`'"]?[,;:)\]}]|'[;:,(){}\[\]]' expected|expected (?:one of|expression|declaration|statement)|Unexpected (?:token|end|identifier|string|number)|unexpected end of file|end of input|'(?:end|then|do|\)|\]|\})' expected|unexpected end-of-input|expecting (?:end|'\)')|unclosed delimiter|was never closed|missing \) after|missing terminating|unterminated|EOF while|unmatched|reached end of file while parsing|class, interface, enum, or record expected|Expecting a top level declaration|Expecting .+/.test(plain(text));   /* the same as fixer/error-facts */
   }
 
   /* ---------- localization ---------- */
@@ -957,13 +977,13 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   }
   function savePriors() { try { if (W.localStorage) W.localStorage.setItem(PRI_KEY, JSON.stringify(priors())); } catch (e) { } }
   function errClass(error) {
-    var t = String((error && error.text) || "");
+    var t = plain((error && error.text) || "");
     if (isDiff(error)) return "diff";
     if (isSyntax(t)) return "syntax";
     if (/timed out/i.test(t)) return "timeout";
-    if (/not defined|undeclared|was not declared|cannot find symbol|NameError|ReferenceError|undefined (reference|variable|name)/i.test(t)) return "name";
-    if (/ModuleNotFound|No module|cannot find module|No such file|import|include/i.test(t)) return "import";
-    if (/TypeError|type mismatch|incompatible|invalid operands|cannot convert/i.test(t)) return "type";
+    if (/not defined|undeclared|was not declared|cannot find symbol|Unresolved reference|NameError|ReferenceError|undefined (reference|variable|name)/i.test(t)) return "name";
+    if (/ModuleNotFound|No module|cannot find module|No such file|import|include|package [\w.\/]+ is not in (?:GOROOT|std)/i.test(t)) return "import";
+    if (/TypeError|type mismatch|incompatible|invalid operands|cannot convert|makes (?:pointer|integer) from/i.test(t)) return "type";
     return "crash";
   }
   function patBase(p) { return String(p || "").split(/[+:(]/)[0]; }
@@ -1043,9 +1063,23 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
      turned over, see meridian-prober.js, without a look at first aid). The two circles are the two sides of a duel. */
   function candidates(caseLike, error, circle) {
     var first = circle === "prober" ? aid(API.probe, caseLike, error) : aid(API.firstAid, caseLike, error), own = circle === "prober" ? [] : coreCandidates(caseLike, error) || ownCandidates(caseLike, error);
-    return ahead(first, own.concat(circle ? [] : aid(API.probe, caseLike, error)));
+    var forms = circle === "prober" ? [] : aid(API.forms, caseLike, error), loose = forms.loose || [];
+    if (loose.length && (isSyntax(String((error && error.text) || "")) || error && /build/.test(String(error.phase || "")))) { own = own.concat(loose); loose = []; }
+    if (loose.length) { var mixed = [], w = Object.create(null); localize(caseLike, error || {}).forEach(function (h) { w[h.file + ":" + h.line] = h.w; }); loose = loose.map(function (c, n) { return { c: c, n: n, w: w[c.file + ":" + c.line] || 0 }; }).sort(function (a, b) { return b.w - a.w || a.n - b.n; }).map(function (x) { return x.c; });
+       for (var i = 0; i < Math.max(own.length, loose.length); i++) { if (i < loose.length) mixed.push(loose[i]); if (i < own.length) mixed.push(own[i]); } own = mixed; }   /* forms that right programs have too: in turn with the patterns */
+    var was = Object.create(null); (caseLike.files || []).forEach(function (f) { was[f.path] = String(f.broken == null ? f.text || "" : f.broken).split("\n"); });
+    return ahead(forms.concat(first), own.concat(circle ? [] : aid(API.probe, caseLike, error)).filter(function (c) { return !senseless(c, was[c.file]); }));
   }
-  /* first aid (meridian-firstaid.js) before the patterns, here and with Core's list alike; the same program is not tried twice */
+  /* changes that can only fail, so no run is spent on them: a loop that reads turned round, a minus beside a text, a name cut out of the middle of a type */
+  function senseless(c, old) {
+    var f = c.files.filter(function (x) { return x.path === c.file; })[0]; if (!f || !old) return false; var a = old[c.line - 1] || "", b = f.text.split("\n")[c.line - 1] || "";
+    if (/\bfor !\(|\bwhile ! ?(?:\(|(?:IFS=\S* )?read\b)/.test(b) && !/\bfor !\(|\bwhile !/.test(a) && /range|read|scanf|getline|cin|Scan|each| in /.test(a)) return true;
+    if (/\bwhile\b.*(?:readLine|scanf|fgets|getline|\bcin\b|\bread\b|\.Scan\()/.test(a) && /^(?:operator|invert)/.test(c.pattern)) return true;
+    if (/["'`)] - |- ["'`]/.test(b) && /["'`] \+ |\+ ["'`]/.test(a) && a.replace(/\+/g, "-") === b.replace(/\+/g, "-") && (b.match(/["'`] - |- ["'`]/g) || []).length > (a.match(/["'`] - |- ["'`]/g) || []).length) return true;
+    if (/^args/.test(c.pattern) && /[(,]\s*(?:const )?[\w:.]+>+[&*\s,)]/.test(b) && !/[(,]\s*(?:const )?[\w:.]+>+[&*\s,)]/.test(a)) return true;
+    return false;
+  }
+  /* the forms of a whole program (meridian-forms.js) and first aid (meridian-firstaid.js) before the patterns, here and with Core's list alike; the same program is not tried twice */
   function ahead(first, rest) { var seen = Object.create(null); return first.concat(rest).filter(function (c) { var k = c.files.map(function (f) { return f.text; }).join("\u0000"); if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, MAX_CANDS); }
   function aid(from, caseLike, error) {
     if (typeof from !== "function") return [];
@@ -1057,9 +1091,10 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
       else if (caseLike.expect != null) want = String(caseLike.expect).split("\n").filter(Boolean).pop();   /* the line it did not reach, as far as anyone can say */
       var ctx = { lang: lang, prog: prog, text: text, diff: d, want: want, got: got, slow: !!(error && (error.exit === 124 || /^timed out|Timed out/i.test(text))), first: locations(text, prog)[0] || null, file: function (p) { return byFile[p] || null; } };
       if (from === API.probe) ctx.ranked = localize(caseLike, error || {}, prog);
-      return from(ctx).filter(function (c) { var F = byFile[c.file]; return F && !failed[changeKey(F.L.slice(c.line - 1, c.line - 1 + c.del).join("\n"), c.ins.join("\n"))]; })
-        .map(function (c) { return { file: c.file, line: c.line, desc: c.desc, pattern: c.pattern, files: applyEdit(prog, c) }; });
+      var got2 = from(ctx), done = fit(got2); if (got2.loose) done.loose = fit(got2.loose); return done;
     } catch (e) { try { console.warn("this circle gave nothing: " + (e && e.stack || e)); } catch (x) { } return []; }
+    function fit(list) { return list.filter(function (c) { var F = byFile[c.file]; return F && !failed[changeKey(F.L.slice(c.line - 1, c.line - 1 + c.del).join("\n"), c.ins.join("\n"))]; })
+        .map(function (c) { return { file: c.file, line: c.line, desc: c.desc, pattern: c.pattern, files: applyEdit(prog, c) }; }); }
   }
   function ownCandidates(caseLike, error) {
     var prog = progOf(caseLike), lang = caseLike.lang, text = String((error && error.text) || ""), failed = lessonKeys(caseLike.lessons, lang);
@@ -1302,7 +1337,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
     if (!results || !results.length) return true;
     return results.every(function (r) { return r && r.pass; });
   }
-  var API = { candidates: candidates, repair: repair, check: check, checkMany: checkMany, localize: localize, budgetFor: budgetFor, learned: learned, skillsFor: skillsFor, errClass: errClass,
+  var API = { read: { locations: locations, namesIn: namesIn, suggestions: suggestions, missingModule: missingModule }, candidates: candidates, repair: repair, check: check, checkMany: checkMany, localize: localize, budgetFor: budgetFor, learned: learned, skillsFor: skillsFor, errClass: errClass,
               change: change, changeKey: changeKey, lessonKeys: lessonKeys, counted: counted, _errorFrom: errorFrom,
               _kit: { dist: dist, keyword: keyword, localize: localize, mask: mask, scopeOf: scopeOf, esc: esc, cand: cand, nearest: nearest, isSyntax: isSyntax } };
   if (W.MeridianStruct) {

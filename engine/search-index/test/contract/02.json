@@ -1,0 +1,8 @@
+{
+  "n": 2,
+  "note": "good build log",
+  "method": "GET",
+  "path": "/buildlog",
+  "status": 200,
+  "body": "{\"lines\":[],\"log\":\"$HOME/.meridian/index-build.log\"}"
+}

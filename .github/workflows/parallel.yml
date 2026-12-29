@@ -89,7 +89,6 @@ on:
       - 'lab/vm/**'
       - 'lang/translate/**'
       - 'library/card-search/**'
-      - 'library/career/**'
       - 'library/heal/**'
       - 'library/index/**'
       - 'library/learn-gate/**'

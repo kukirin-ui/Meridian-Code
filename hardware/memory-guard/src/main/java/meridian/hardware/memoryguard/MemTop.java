@@ -26,7 +26,8 @@ public final class MemTop {
         Top(String kind, List<Proc> procs) { this.kind = kind; this.procs = procs; }
     }
 
-    private static final Pattern LINE = Pattern.compile("^\\s*([\\d,]+)K:\\s+(\\S+)\\s+\\(pid\\s+(\\d+)");
+    /* "430,112K: name (pid 1", and as other phones write it: "768908 (  746037   22871 ) kB: name (pid 1", "430112 kB: name (pid 1" */
+    private static final Pattern LINE = Pattern.compile("^\\s*([\\d,]+)(?:\\s*\\([\\d,\\s]+\\))?\\s*[kK]B?:\\s+(\\S+)\\s+\\(pid\\s+(\\d+)");
 
     /** the n biggest processes of the PSS section (else RSS); kind "" and no processes when nothing could be read */
     public static Top parse(String dump, int n) {

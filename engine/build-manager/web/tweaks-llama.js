@@ -17,10 +17,10 @@
   function MP() { return W.MeridianPorts; }
   function PW() { return MeridianPage.need("chat.portwin"); }
   function ports() { return MP() ? MP().syncExtra() : [{ port: MAIN_PORT, t: "Seat 1 · Master" }]; }
-  function port() { var p = Number(X.llamaPort); return ports().some(function (x) { return x.port === p; }) ? p : (typeof workPort === "function" ? workPort() : MAIN_PORT); }
+  function port() { var p = Number(X.llamaPort); return ports().some(function (x) { return x.port === p; }) ? p : (MeridianPage.need("chat.workport") || function () { return MAIN_PORT; })(); }
   function isSearch(p) { var x = ports().find(function (y) { return y.port === p; }); return !!(x && (x.role === "embed" || x.role === "embedding")); }
   function modelOf(p) { return PW() ? PW().modelOf(p) : null; }
-  function seg() { var s = X.llamaSeg; return ["run", "build", "drivers", "presets"].indexOf(s) >= 0 ? s : "run"; }
+  function seg() { var s = X.llamaSeg; return ["run", "build", "drivers", "presets", "phones"].indexOf(s) >= 0 ? s : "run"; }
   function flashed(k) { return L.flash.k === k && Date.now() - L.flash.at < 1800; }
   function flash(k) { L.flash = { k: k, at: Date.now() }; var el = D.querySelector('.tw-opt[data-twk="' + k + '"]'); if (el) { el.classList.remove("saved"); void el.offsetWidth; el.classList.add("saved"); } }
 
@@ -158,7 +158,7 @@
     var M = MP(), T = TP(); if (!M || !T) return "";
     var v = M.profile(p), s = (M.st() || {})[p] || {}, b = T.cfg(), pr = T.problems(b);
     var h = title("Port " + p + "'s llama.cpp", M.label(v))
-      + '<div class="tw-seg">' + M.PROFILES.map(function (x) { return '<button type="button" class="' + (x[0] === v ? "on" : "") + '" data-pwpre="' + p + '|' + x[0] + '">' + e({ gpu: "GPU", cpu: "CPU", mine: "Mine", package: "Package" }[x[0]]) + '</button>'; }).join("") + '</div>'
+      + '<div class="tw-seg">' + M.PROFILES.map(function (x) { return '<button type="button" class="' + (x[0] === v ? "on" : "") + '" data-pwpre="' + p + '|' + x[0] + '">' + e({ gpu: "GPU", cpu: "CPU", moe: "MoE", mine: "Mine", package: "Package" }[x[0]]) + '</button>'; }).join("") + '</div>'
       + '<div class="tw-stat' + (s.bstate === "failed" ? " bad" : s.bstate === "building" ? " busy" : "") + '">' + e(M.bline(p, s)) + '</div>'
       + '<div class="tw-acts">' + (v !== "package" ? '<button type="button" class="tw-b pri" data-pwbld="' + p + '|now"' + (s.bstate === "building" || (v === "mine" && pr.length) ? " disabled" : "") + '>Build now</button><button type="button" class="tw-b" data-pwbld="' + p + '|re"' + (s.bstate === "building" || (v === "mine" && pr.length) ? " disabled" : "") + '>Rebuild</button>' : '')
       + '<button type="button" class="tw-b" data-pwpage="' + p + '|build">Live log</button></div>';
@@ -166,7 +166,7 @@
     MINE.forEach(function (x) { var it = bItem(x[0]); if (it) h += opt("b." + x[0], x[1], x[2], bCtrl(it, b, x[3])); });
     pr.forEach(function (x) { h += '<p class="tw-note bad">' + e(x) + '</p>'; });
     var n = 0; T.cats.forEach(function (c) { n += c.items.length; });
-    h += '<div class="tw-foot">' + fpBtn("cmake", "Every build switch", n + " · " + T.cats.length + " groups") + '</div>';
+    h += '<div class="tw-foot">' + fpBtn("cmake", "Every build switch", n + " · " + T.cats.length + " groups") + (W.MeridianEnginesKnown ? fpBtn("engines", "Every engine", W.MeridianEnginesKnown.list().length + " known") : "") + '</div>';
     return h;
   }
   function cmakePanel() {
@@ -176,10 +176,16 @@
     return panel("Every build switch", "Mine · saved for the next build", T.cats.map(function (x) { return [x.id, x.t.replace(/ and .*| \(.*\)/, "")]; }), c.id, body);
   }
 
+  function enginesPanel() {
+    var K = W.MeridianEnginesKnown, g = K.GROUPS.some(function (x) { return x[0] === L.g; }) ? L.g : "here";
+    return panel("Every engine", "What runs models on a phone", K.GROUPS, K.state.q ? "" : g, K.body(g));
+  }
+
   /* ---------------------------------------------------------------- Drivers: what the backends read at start */
   var ENV = { GGML_VK_PREFER_HOST_MEMORY: ["Shared CPU-GPU memory", "Buffers in memory both can see; often faster on phones."], GGML_VK_DISABLE_F16: ["No half-precision shaders", "Only for a driver that computes them wrong."],
     GGML_VK_DISABLE_COOPMAT: ["No GPU matrix extension", "For a driver whose matrix cores are slow or wrong."], GGML_VK_DISABLE_INTEGER_DOT_PRODUCT: ["No integer dot product", "For a driver that mis-handles it."],
     GGML_VK_DISABLE_GDN_CHUNKED: ["Qwen3.5 linear layers, old path", "The new path needs GPU matrix cores; the old one runs everywhere."], OCL_VENDOR: ["OpenCL from the phone", "Adreno's own OpenCL driver from /vendor."],
+    GGML_MOE_PREFETCH: ["Reading experts ahead, 0 to 2", "For a mixture of experts larger than the memory, on llama.cpp. Empty is 2."],
     GGML_VK_VISIBLE_DEVICES: ["Vulkan devices", "Which GPUs llama.cpp sees, like 0."], GGML_KLEIDIAI_SME: ["SME2 threads, all ports", "Empty lets llama.cpp decide; 0 is off."] };
   function driversPage(p) {
     var M = MP(), T = TP(); if (!T) return "";
@@ -225,9 +231,9 @@
     var p = port(), m = isSearch(p) ? null : modelOf(p), sg = seg(), st = PW() ? PW().state(p) : { t: "" };
     var head = '<div class="tw-ph"><div class="tw-who"><b>' + e(isSearch(p) ? "Qwen3-Embedding" : m ? m.name : PW() && PW().isSem(p) ? "No file yet" : "No model") + '</b><span>port ' + p + ' · ' + e(st.t) + '</span></div>'
       + '<div class="tw-pick" role="radiogroup" aria-label="Port">' + ports().map(function (x) { return '<button type="button" role="radio" aria-checked="' + (x.port === p) + '" class="' + (x.port === p ? "on" : "") + '" data-tlport="' + x.port + '">' + x.port + '</button>'; }).join("") + '</div></div>'
-      + '<div class="tw-tabs">' + [["run", "Run"], ["build", "Build"], ["drivers", "Drivers"], ["presets", "Presets"]].map(function (x) { return '<button type="button" class="' + (x[0] === sg ? "on" : "") + '" data-tlseg="' + x[0] + '">' + x[1] + '</button>'; }).join("") + '</div>';
-    var body = sg === "build" ? buildPage(p) : sg === "drivers" ? driversPage(p) : sg === "presets" ? presetsPage(p) : runPage(p);
-    var fp = L.fp === "cmake" ? cmakePanel() : L.fp === "share" ? sharePanel() : "";
+      + '<div class="tw-tabs">' + [["run", "Run"], ["build", "Build"], ["drivers", "Drivers"], ["presets", "Presets"], ["phones", "Phones"]].map(function (x) { return '<button type="button" class="' + (x[0] === sg ? "on" : "") + '" data-tlseg="' + x[0] + '">' + x[1] + '</button>'; }).join("") + '</div>';
+    var body = sg === "build" ? buildPage(p) : sg === "drivers" ? driversPage(p) : sg === "presets" ? presetsPage(p) : sg === "phones" && W.MeridianPhones ? W.MeridianPhones.page(m) : runPage(p);
+    var fp = L.fp === "cmake" ? cmakePanel() : L.fp === "share" ? sharePanel() : L.fp === "engines" && W.MeridianEnginesKnown ? enginesPanel() : "";
     return '<div class="tw-page tw-llama">' + head + '<div class="tw-body">' + body + '</div>' + fp + '</div>';
   }
   function repaint() { paint(); }
@@ -296,6 +302,9 @@
   on("click", "[data-twdel]", function (t) { var T = TP(), i = Number(t.getAttribute("data-twdel")), pr = T.saved()[i]; if (!pr) return; mfConfirm("Delete the preset \"" + pr.name + "\"?", { ok: "Delete", danger: true }).then(function (ok) { if (!ok) return; T.saved().splice(i, 1); saveX(); L.presMsg = "Deleted."; paint(); }); });
   on("click", "[data-twcopy]", function () { var t = D.getElementById("twjson"); try { navigator.clipboard.writeText(t.value); } catch (x) { } toast("Copied"); });
   on("click", "[data-twimport]", function () { var T = TP(), o = null; try { o = JSON.parse(D.getElementById("twjson").value); } catch (x) { o = null; } var pr = T.clean(o); if (!pr) { toast("That is not a preset"); return; } T.saved().push(pr); saveX(); L.presMsg = "Imported \"" + pr.name + "\". Load it to use it."; L.fp = ""; paint(); });
+
+  if (W.MeridianEnginesKnown) W.MeridianEnginesKnown.wire(paint);
+  if (W.MeridianPhones) W.MeridianPhones.wire(function () { return modelOf(port()); }, paint);
 
   W.MeridianLlama = { page: page, wire: wire, port: port, ESS: ESS, BASIC: BASIC, SAMP: SAMP, open: function (p, s) { if (p) X.llamaPort = Number(p); if (s) X.llamaSeg = s; L.fp = ""; }, fastPick: function (id, g) { L.fp = id || ""; L.g = g || ""; } };
 })(window);

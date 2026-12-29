@@ -1,0 +1,8 @@
+{
+  "n": 17,
+  "note": "empty body",
+  "method": "POST",
+  "path": "/search",
+  "status": 400,
+  "body": "{\"error\":\"bad request size\"}"
+}

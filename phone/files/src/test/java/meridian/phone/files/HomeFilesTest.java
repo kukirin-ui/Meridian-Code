@@ -23,7 +23,9 @@ public final class HomeFilesTest {
     @Test public void onlyPathsInsideTheHome() {
         assertEquals("\"$HOME\"", HomeFiles.path("$HOME"));
         assertEquals("\"$HOME\"/'a b/c'", HomeFiles.path(" $HOME/a b/c "));
-        assertEquals("'/data/data/com.termux/files/home/x'", HomeFiles.path("/data/data/com.termux/files/home/x"));
+        assertEquals("\"$HOME\"/'x'", HomeFiles.path("/data/data/com.termux/files/home/x"));
+        for (String home : new String[] { "$HOME/", "$HOME//", "$HOME/.", "$HOME/./", HomeFiles.HOME, HomeFiles.HOME + "/", " $HOME/ " }) assertEquals(home, "\"$HOME\"", HomeFiles.path(home));
+        for (String bad : new String[] { "$HOME/\n", "$HOME/\0", "$HOME/\r", "$HOME/a\tb" }) assertNull(HomeFiles.path(bad));
         for (String bad : new String[] { null, "", "/sdcard/x", "$HOME/../x", "a\nb", "relative", "/data/data/com.termux/files/homeX", "$HOMEX" })
             assertNull(bad, HomeFiles.path(bad));
     }
@@ -50,5 +52,32 @@ public final class HomeFilesTest {
         assertTrue(Files.exists(home.resolve("d/g.txt")));
         assertEquals("0", bash(HomeFiles.remove(HomeFiles.path("$HOME/d/g.txt")), home)[1]);
         assertTrue(!Files.exists(home.resolve("d/g.txt")));
+    }
+
+    /* 28 December: "$HOME/" was not known as the home, and removing it ran rm -rf on everything the owner has in Termux */
+    @Test public void theHomeIsNeverRemovedOrRenamed() throws Exception {
+        assumeTrue(Programs.has("bash"));
+        Path home = Files.createTempDirectory("fhome"); Files.writeString(home.resolve("keep"), "x");
+        for (String p : new String[] { "$HOME", "$HOME/", "$HOME//", "$HOME/.", HomeFiles.HOME, HomeFiles.HOME + "/" }) {
+            assertEquals("1", bash(HomeFiles.remove(HomeFiles.path(p)), home)[1]);
+            assertEquals("1", bash(HomeFiles.rename(HomeFiles.path(p), HomeFiles.path("$HOME/moved")), home)[1]);
+        }
+        assertTrue(Files.exists(home.resolve("keep")));
+    }
+
+    @Test public void aLinkOutOfTheHomeChangesNothingThere() throws Exception {
+        assumeTrue(Programs.has("bash"));
+        Path home = Files.createTempDirectory("fhome"), out = Files.createTempDirectory("fout"); Files.writeString(out.resolve("secret.txt"), "s"); Files.writeString(home.resolve("a"), "a");
+        Files.createSymbolicLink(home.resolve("link"), out); Files.createSymbolicLink(home.resolve("dangling"), out.resolve("new.txt")); Files.createSymbolicLink(home.resolve("self"), home); Files.createDirectory(home.resolve("in"));
+        Files.createSymbolicLink(home.resolve("near"), home.resolve("in"));
+        for (String c : new String[] { HomeFiles.writeFile(HomeFiles.path("$HOME/link/w"), "t"), HomeFiles.writeFile(HomeFiles.path("$HOME/dangling"), "t"), HomeFiles.remove(HomeFiles.path("$HOME/link/secret.txt")),
+                HomeFiles.makeDir(HomeFiles.path("$HOME/link/d")), HomeFiles.rename(HomeFiles.path("$HOME/a"), HomeFiles.path("$HOME/link/a")), HomeFiles.rename(HomeFiles.path("$HOME/a"), HomeFiles.path("$HOME/link")) }) {
+            String[] r = bash(c, home); assertEquals(c + r[0], "1", r[1]); assertTrue(r[0], r[0].contains("outside the Termux home"));
+        }
+        assertEquals(1, out.toFile().list().length); assertTrue(Files.exists(home.resolve("a")));
+        assertEquals("a link inside the home still works", "0", bash(HomeFiles.writeFile(HomeFiles.path("$HOME/near/w"), "t"), home)[1]); assertTrue(Files.exists(home.resolve("in/w")));
+        assertEquals("the link goes, what it leads to stays", "0", bash(HomeFiles.remove(HomeFiles.path("$HOME/self/")), home)[1]);
+        assertEquals("0", bash(HomeFiles.remove(HomeFiles.path("$HOME/link/")), home)[1]);
+        assertTrue(Files.exists(home.resolve("a")) && Files.exists(out.resolve("secret.txt")) && !Files.exists(home.resolve("link")));
     }
 }

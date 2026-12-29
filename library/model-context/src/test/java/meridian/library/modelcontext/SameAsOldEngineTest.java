@@ -21,7 +21,7 @@ import meridian.library.search.Search;
 
 /**
  * The search's recorded answers: 1347 questions (card titles, problems, verified questions, symptoms, Croatian, multi-part,
- * ids, greetings, edge cases) over the real 3559-card pack, in golden-meridian-knowledge.jsonl: the cards, their order and
+ * ids, greetings, edge cases) over the real 4541-card pack, in golden-meridian-knowledge.jsonl: the cards, their order and
  * scores (to 1e-9), the helper, the task decision and the model text (SHA-256) for five model sizes. The first record was the
  * old page engine's. A difference is a bug here, or an improvement: that one has to be argued with FindBenchTest's numbers,
  * then the record is made again:
@@ -29,6 +29,8 @@ import meridian.library.search.Search;
  * 2026-12-21: Croatian through 771 word starts (was 116), and a card without the question's rarest word counts half (it was
  * dropped). Of the questions here that are one card's own title, problem or verified question, 1191 of 1300 had that card first
  * before and 1190 have it now; what it gained is on questions in a person's own words (FindBenchTest).
+ * 2026-12-28: the record was made again after 288 cards from Meridian's own history (cat "history") and 395 of the usual mistakes in ten
+ * languages, each with a wrong and a right program (cat "pattern"), came into the pack.
  */
 public class SameAsOldEngineTest {
     static Search search; static ModelContext mc;

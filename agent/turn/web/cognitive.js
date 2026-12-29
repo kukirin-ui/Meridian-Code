@@ -78,11 +78,11 @@
   }
   function model() {
     if (M) return M;
-    try { var s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.v === 1 && s.docs) M = s; } catch (e) { }
+    try { var s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.v === 1 && s.docs) M = s; } catch (e) { /* stored notes may be unreadable: start empty */ }
     if (!M) { M = fresh(); save(); }
     return M;
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) { } }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) { /* no storage: the lesson stays for this page only */ } }
 
   /** {intent, conf, plan, alt}: the most likely intent, its posterior, the plan, and the runner-up. */
   function route(text) {
@@ -147,12 +147,12 @@
     try {
       outcome({ action: "route:" + from, ctx: "router", reward: 0, evidence: "user correction" });
       outcome({ action: "route:" + to, ctx: "router", reward: 1, evidence: "user correction" });
-    } catch (e) { }
+    } catch (e) { /* Core may not record it: the route is still learned */ }
   }
 
   /** A route nobody corrected by the next message counts as half a confirmation (no evidence: it never raises trust). */
   function settled(r) {
-    try { if (r && r.intent && !r.corrected) outcome({ action: "route:" + r.intent, ctx: "router", reward: 0.75 }); } catch (e) { }
+    try { if (r && r.intent && !r.corrected) outcome({ action: "route:" + r.intent, ctx: "router", reward: 0.75 }); } catch (e) { /* Core may not record a quiet confirmation */ }
   }
 
   /* ---------- 3.0.00 the Concierge: when no model is needed ----------
@@ -193,7 +193,7 @@
   /** what the owner did after a knowledge answer: 1 moved on, 0 asked a model or asked again */
   function knowledgeResult(key, reward) {
     if (!key) return;
-    try { outcome({ action: "kanswer", ctx: key, reward: reward }); } catch (e) { }
+    try { outcome({ action: "kanswer", ctx: key, reward: reward }); } catch (e) { /* Core may not record the answer: the card stays */ }
   }
   /** the same question again (most of its words): the knowledge answer did not answer it */
   function sameQuestion(a, b) {

@@ -3,7 +3,7 @@
  "area": "kernel",
  "id": "rhythm",
  "name": "Rhythm",
- "kind": "service",
+ "kind": "rule",
  "state": "built",
  "purpose": "The phone's week learned in 168 hourly bins of use and charging; the rest window for upkeep.",
  "after": [],

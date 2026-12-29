@@ -138,7 +138,7 @@ async function webSearch(q) {
   }
   return last;
 }
-/* Chat's reader for research.read (meridian-research.js): cancellable, off the page's thread, 4000 characters a page */
+/* Chat's reader for research.read (meridian-research.js): cancellable, off the page's thread, the page whole */
 MeridianResearch.via(function (url, signal) { return bridgeFetch("meshReadPageAsync", [url], signal).then(function (t) { return MeridianResearch.asText(url, t); }); });
 async function readPage(url) {
   const r = await MeridianEngines.ask("research", "read", { url: url, chars: 2200 }, { from: "chat-web" });

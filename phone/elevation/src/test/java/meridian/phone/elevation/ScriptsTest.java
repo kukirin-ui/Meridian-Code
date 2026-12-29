@@ -25,9 +25,9 @@ public class ScriptsTest {
     static final Map<String, String[]> SAMPLE = new HashMap<>();
     static {
         String[] none = new String[0];
-        for (String n : new String[] { "tune.mon", "tune.thr", "tune.freqs", "tune.top", "tune.battery", "tune.profile.now", "tune.loadstop",
+        for (String n : new String[] { "tune.mon", "tune.thr", "tune.freqs", "tune.top", "tune.battery", "tune.profile.now", "tune.again", "tune.loadstop",
             "tune.fixperf.now", "tune.therm.now", "tune.therm.reset", "tune.heatguard.now", "tune.heatguard.off", "tune.freeram", "tune.sync",
-            "tune.power.now", "tune.bench.now", "tune.restrict.now", "tune.gos.now", "tune.samstop", "tune.phantom.now", "tune.resetAll",
+            "tune.power.now", "tune.bench.now", "tune.restrict.now", "tune.gos.now", "tune.siop.now", "tune.samstop", "tune.phantom.now", "tune.resetAll",
             "disp.refresh.now", "disp.refresh.reset", "disp.anim.now", "disp.res.now", "game.mode.now", "iso.stop", "rec.list", "rec.pid",
             "fp.policies", "tune.keep.now", "tune.prime.now", "tune.clocks", "mode.state", "mode.list", "mode.restore" }) SAMPLE.put(n, none);
         SAMPLE.put("mode.apply", new String[] { "" });
@@ -57,6 +57,7 @@ public class ScriptsTest {
         SAMPLE.put("tune.power", new String[] { "1" });
         SAMPLE.put("tune.bench", new String[] { "on" });
         SAMPLE.put("tune.restrict", new String[] { "0,0" });
+        SAMPLE.put("tune.siop", new String[] { "off" });
         SAMPLE.put("tune.gos", new String[] { "false" });
         SAMPLE.put("tune.phantom", new String[] { "off" });
         SAMPLE.put("disp.refresh", new String[] { "90" });
@@ -326,6 +327,39 @@ public class ScriptsTest {
             () -> Scripts.command("qa.top", new String[] { "" }, Ops.CORE));
         assertThrows("qa.top must reject multiple args", Ops.Rejected.class,
             () -> Scripts.command("qa.top", new String[] { "a", "b" }, Ops.CORE));
+    }
+
+    /** one tune.* operation in a real shell; server: the number of Android's system process, another one after a restart. What was asked of Android */
+    private static String tune(Path d, String server, String op, String... args) throws Exception {
+        Path log = d.resolve("did"); Files.deleteIfExists(log);
+        for (String n : new String[] { "cmd", "settings", "am" }) { Path x = d.resolve(n); Files.write(x, ("#!/bin/sh\necho \"" + n + " $*\" >> " + log + "\n").getBytes(StandardCharsets.UTF_8)); x.toFile().setExecutable(true); }
+        Path x = d.resolve("pidof"); Files.write(x, ("#!/bin/sh\necho " + server + "\n").getBytes(StandardCharsets.UTF_8)); x.toFile().setExecutable(true);
+        x = d.resolve("dumpsys"); Files.write(x, "#!/bin/sh\n:\n".getBytes(StandardCharsets.UTF_8)); x.toFile().setExecutable(true);
+        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", Scripts.command(op, args, Ops.CORE).replace("/data/local/tmp", d.toString()).replace("sleep 5", ":")); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
+        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim(); p.waitFor();
+        return out.substring(out.lastIndexOf('\n') + 1) + "|" + (Files.exists(log) ? new String(Files.readAllBytes(log), StandardCharsets.UTF_8) : "");
+    }
+    @Test public void aRestartDoesNotTakeAwayWhatTheOwnerChose() throws Exception {
+        Path d = Files.createTempDirectory("again");
+        assertEquals("nothing was ever chosen: nothing is done", "AGAIN=|", tune(d, "900", "tune.again"));
+        assertTrue(tune(d, "900", "tune.profile", "perf").contains("cmd thermalservice override-status 0"));
+        assertEquals("the same life of the system: it still holds", "SAME|", tune(d, "900", "tune.again"));
+        String after = tune(d, "1200", "tune.again");
+        assertTrue(after, after.startsWith("AGAIN=profile=perf|") && after.contains("cmd thermalservice override-status 0"));
+        assertEquals("once is enough", "SAME|", tune(d, "1200", "tune.again"));
+        tune(d, "1200", "tune.therm", "2"); after = tune(d, "1300", "tune.again");
+        assertTrue("the last thing said counts: " + after, after.startsWith("AGAIN=profile=perf thermal=2|") && after.trim().endsWith("cmd thermalservice override-status 2"));
+        tune(d, "1300", "tune.profile", "normal");
+        after = tune(d, "1300", "tune.profile", "free"); assertTrue(after, after.contains("override-status 0") && after.lastIndexOf("sem_enhanced_cpu_responsiveness 0") > after.lastIndexOf("sem_enhanced_cpu_responsiveness 1") && !after.contains("fixed-performance-mode-enabled true"));
+        after = tune(d, "1350", "tune.again"); assertTrue(after, after.startsWith("AGAIN=profile=free|")); tune(d, "1350", "tune.profile", "normal");
+        assertEquals("back to normal stays normal", "AGAIN=|", tune(d, "1400", "tune.again"));
+        /* the heat guard: a program that ended with the phone, its number now somebody else's */
+        Path g = Files.createDirectories(d.resolve(".meridian/heatguard")); Files.write(g.resolve("guard.sh"), "echo \"$2 $3 $4 $5\" > \"$1/ran\"; sleep 3\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(g.resolve("limits"), "90 80 60 gentle\n".getBytes(StandardCharsets.UTF_8)); Files.write(g.resolve("pid"), (ProcessHandle.current().pid() + "\n").getBytes(StandardCharsets.UTF_8));
+        assertEquals("AGAIN=guard=on|", tune(d, "1500", "tune.again")); Thread.sleep(400);
+        assertEquals("90 80 60 gentle", new String(Files.readAllBytes(g.resolve("ran")), StandardCharsets.UTF_8).trim());
+        assertFalse(new String(Files.readAllBytes(g.resolve("pid")), StandardCharsets.UTF_8).trim().equals("" + ProcessHandle.current().pid()));
+        assertTrue("another program's number is not killed", Scripts.HG_STOP.contains("grep -qa guard.sh"));
     }
 
     /** far.*: run in a real shell with a played Android; the focus decides, not the activity on top */

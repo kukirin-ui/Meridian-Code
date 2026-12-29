@@ -1,0 +1,7472 @@
+[
+{
+"say": "Check how much battery I have left on my phone.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "battery"
+}
+}
+]
+},
+{
+"say": "Tell me the current temperature of the device.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "temperature"
+}
+}
+]
+},
+{
+"say": "Show me how much free RAM is available right now.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "memory"
+}
+}
+]
+},
+{
+"say": "Give me a full overview of what the phone is doing.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "all"
+}
+}
+]
+},
+{
+"say": "Check the processor load on this phone.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "cpu"
+}
+}
+]
+},
+{
+"say": "See how busy the graphics chip is right now.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "gpu"
+}
+}
+]
+},
+{
+"say": "Check my current network and signal status.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "network"
+}
+}
+]
+},
+{
+"say": "Tell me how much free storage space is left on the phone.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "storage"
+}
+}
+]
+},
+{
+"say": "List the apps currently installed on this phone.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "apps"
+}
+}
+]
+},
+{
+"say": "Close background apps and free up some memory.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+}
+]
+},
+{
+"say": "Turn on internet access for this app.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "internet",
+"on": true
+}
+}
+]
+},
+{
+"say": "Cut off internet access for this app so it stays offline.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "internet",
+"on": false
+}
+}
+]
+},
+{
+"say": "Switch Wi-Fi on for me.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-on"
+}
+}
+]
+},
+{
+"say": "Restart Wi-Fi because the connection feels stuck.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-restart"
+}
+}
+]
+},
+{
+"say": "Turn on mobile data right now.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-on"
+}
+}
+]
+},
+{
+"say": "Cycle mobile data off and back on again.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-restart"
+}
+}
+]
+},
+{
+"say": "Turn off airplane mode on the phone.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "airplane-off"
+}
+}
+]
+},
+{
+"say": "Enable battery saver mode to stretch the charge.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": true
+}
+}
+]
+},
+{
+"say": "Disable battery saver mode now that I am plugged in.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": false
+}
+}
+]
+},
+{
+"say": "Open the Core app for me.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "core"
+}
+}
+]
+},
+{
+"say": "Launch the Chat app.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "chat"
+}
+}
+]
+},
+{
+"say": "Open the Gaming app.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "gaming"
+}
+}
+]
+},
+{
+"say": "Open the Parallel app.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "parallel"
+}
+}
+]
+},
+{
+"say": "Open Nullcloud on this phone.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "nullcloud"
+}
+}
+]
+},
+{
+"say": "Open Android settings.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "settings"
+}
+}
+]
+},
+{
+"say": "Open Android developer options.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "developer"
+}
+}
+]
+},
+{
+"say": "Copy the text Meeting moved to 3 PM to my clipboard.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "copy",
+"text": "Meeting moved to 3 PM"
+}
+}
+]
+},
+{
+"say": "Check Meridian Health to see if anything is failing or running late.",
+"lang": "en",
+"want": [
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "Run a quick self-test across Meridian.",
+"lang": "en",
+"want": [
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "quick"
+}
+}
+]
+},
+{
+"say": "Start the full self-test so we check every part thoroughly.",
+"lang": "en",
+"want": [
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "full"
+}
+}
+]
+},
+{
+"say": "Look up in the local library how Vulkan memory alignment works on mobile GPUs.",
+"lang": "en",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "how Vulkan memory alignment works on mobile GPUs"
+}
+}
+]
+},
+{
+"say": "Search the phone's knowledge library for tips on reducing thermal throttling.",
+"lang": "en",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "tips on reducing thermal throttling"
+}
+}
+]
+},
+{
+"say": "Find cards in the library about debugging Android ANR traces.",
+"lang": "en",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "debugging Android ANR traces"
+}
+}
+]
+},
+{
+"say": "Look up SQLite WAL mode checkpoints in my offline library.",
+"lang": "en",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "SQLite WAL mode checkpoints"
+}
+}
+]
+},
+{
+"say": "Show me which local AI models are currently running and on which ports.",
+"lang": "en",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "Start the local model server on port 8080.",
+"lang": "en",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": true
+}
+}
+]
+},
+{
+"say": "Stop the model running on port 8081.",
+"lang": "en",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8081,
+"on": false
+}
+}
+]
+},
+{
+"say": "Shut down the model server on port 8090 to save RAM.",
+"lang": "en",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8090,
+"on": false
+}
+}
+]
+},
+{
+"say": "Run this Python snippet in the sandbox: print(sum(range(1, 101)))",
+"lang": "en",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "python",
+"code": "print(sum(range(1, 101)))"
+}
+}
+]
+},
+{
+"say": "Execute this JavaScript code: console.log([3, 1, 4, 1, 5].sort((a, b) => a - b))",
+"lang": "en",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "javascript",
+"code": "console.log([3, 1, 4, 1, 5].sort((a, b) => a - b))"
+}
+}
+]
+},
+{
+"say": "Test this Python code: for i in range(5): print(i * i)",
+"lang": "en",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "python",
+"code": "for i in range(5): print(i * i)"
+}
+}
+]
+},
+{
+"say": "Run this JavaScript one-liner: console.log(new Date(0).toISOString())",
+"lang": "en",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "javascript",
+"code": "console.log(new Date(0).toISOString())"
+}
+}
+]
+},
+{
+"say": "Figure out what caused this error: TypeError: Cannot read properties of undefined (reading 'map')",
+"lang": "en",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "TypeError: Cannot read properties of undefined (reading 'map')"
+}
+}
+]
+},
+{
+"say": "Tell me what is wrong from this traceback: KeyError: 'user_id' in session_loader.py line 42",
+"lang": "en",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "KeyError: 'user_id' in session_loader.py line 42"
+}
+}
+]
+},
+{
+"say": "Diagnose this C compiler message: segmentation fault (core dumped) at strlen",
+"lang": "en",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "segmentation fault (core dumped) at strlen"
+}
+}
+]
+},
+{
+"say": "Analyze this error output without changing anything: EADDRINUSE: address already in use :::8080",
+"lang": "en",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "EADDRINUSE: address already in use :::8080"
+}
+}
+]
+},
+{
+"say": "Fix this Python function and prove it works: def avg(xs): return sum(xs) / len(xs) — it fails with ZeroDivisionError on empty lists.",
+"lang": "en",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "python",
+"code": "def avg(xs): return sum(xs) / len(xs)",
+"error": "ZeroDivisionError"
+}
+}
+]
+},
+{
+"say": "Repair this JavaScript snippet and test it: function first(arr) { return arr[0].trim(); }",
+"lang": "en",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "javascript",
+"code": "function first(arr) { return arr[0].trim(); }"
+}
+}
+]
+},
+{
+"say": "Fix this C program so it stops crashing: #include <stdio.h>\nint main(){ int *p = NULL; printf(\"%d\", *p); return 0; }",
+"lang": "en",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "c",
+"code": "#include <stdio.h>\nint main(){ int *p = NULL; printf(\"%d\", *p); return 0; }"
+}
+}
+]
+},
+{
+"say": "Fix this C++ loop that goes out of bounds: std::vector<int> v{1,2,3}; for(size_t i=0;i<=v.size();++i) std::cout<<v.at(i);",
+"lang": "en",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "cpp",
+"code": "std::vector<int> v{1,2,3}; for(size_t i=0;i<=v.size();++i) std::cout<<v.at(i);",
+"error": "std::out_of_range"
+}
+}
+]
+},
+{
+"say": "Update the project in ~/projects/budget-tracker to add CSV export for monthly expenses.",
+"lang": "en",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "~/projects/budget-tracker",
+"task": "add CSV export for monthly expenses"
+}
+}
+]
+},
+{
+"say": "Work on /sdcard/dev/notes-app and add a dark theme toggle to the settings screen.",
+"lang": "en",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "/sdcard/dev/notes-app",
+"task": "add a dark theme toggle to the settings screen"
+}
+}
+]
+},
+{
+"say": "In /storage/emulated/0/Code/timer-cli, refactor the argument parser and add unit tests.",
+"lang": "en",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "/storage/emulated/0/Code/timer-cli",
+"task": "refactor the argument parser and add unit tests"
+}
+}
+]
+},
+{
+"say": "Edit the project at ~/workspace/markdown-viewer so broken image links show a fallback label.",
+"lang": "en",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "~/workspace/markdown-viewer",
+"task": "make broken image links show a fallback label"
+}
+}
+]
+},
+{
+"say": "Write a small Python script that converts temperatures between Celsius, Fahrenheit, and Kelvin and test it.",
+"lang": "en",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "write a Python script that converts temperatures between Celsius, Fahrenheit, and Kelvin"
+}
+}
+]
+},
+{
+"say": "Build a complete offline habit tracker web app with local storage and test it.",
+"lang": "en",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "build a complete offline habit tracker web app with local storage",
+"whole": true
+}
+}
+]
+},
+{
+"say": "Create a single-page HTML Pomodoro timer with sound alerts and verify it works.",
+"lang": "en",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "create a single-page HTML Pomodoro timer with sound alerts"
+}
+}
+]
+},
+{
+"say": "Write a full multi-file Node.js expense splitter project and run tests on it.",
+"lang": "en",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "write a multi-file Node.js expense splitter project",
+"whole": true
+}
+}
+]
+},
+{
+"say": "Inspect Android thermal zones and CPU frequency governors on this phone.",
+"lang": "en",
+"want": [
+{
+"tool": "lab.case",
+"in": {
+"task": "inspect Android thermal zones and CPU frequency governors on this phone"
+}
+}
+]
+},
+{
+"say": "Check which Android background services are holding wake locks right now.",
+"lang": "en",
+"want": [
+{
+"tool": "lab.case",
+"in": {
+"task": "check which Android background services are holding wake locks"
+}
+}
+]
+},
+{
+"say": "Look into the Android binder and logcat errors from the last ten minutes.",
+"lang": "en",
+"want": [
+{
+"tool": "lab.case",
+"in": {
+"task": "look into Android binder and logcat errors from the last ten minutes"
+}
+}
+]
+},
+{
+"say": "Create a minimalist dark wallpaper with subtle blue geometric waves.",
+"lang": "en",
+"want": [
+{
+"tool": "media.make",
+"in": {
+"task": "create a minimalist dark wallpaper with subtle blue geometric waves"
+}
+}
+]
+},
+{
+"say": "Generate a clean app icon of a glowing compass needle on a slate background.",
+"lang": "en",
+"want": [
+{
+"tool": "media.make",
+"in": {
+"task": "generate a clean app icon of a glowing compass needle on a slate background"
+}
+}
+]
+},
+{
+"say": "Make a short looping animation of a pulsing radar ring.",
+"lang": "en",
+"want": [
+{
+"tool": "media.make",
+"in": {
+"task": "make a short looping animation of a pulsing radar ring"
+}
+}
+]
+},
+{
+"say": "Draw a flowchart showing Request received, Validate input, Query cache, Return response.",
+"lang": "en",
+"want": [
+{
+"tool": "media.diagram",
+"in": {
+"task": "Request received. Validate input. Query cache. Return response."
+}
+}
+]
+},
+{
+"say": "Turn these steps into a diagram: Read sensor, Filter noise, Detect peak, Log event.",
+"lang": "en",
+"want": [
+{
+"tool": "media.diagram",
+"in": {
+"task": "Read sensor. Filter noise. Detect peak. Log event."
+}
+}
+]
+},
+{
+"say": "Make a mind map diagram of Android power states: Active, Idle, Doze, Deep Doze.",
+"lang": "en",
+"want": [
+{
+"tool": "media.diagram",
+"in": {
+"task": "Android power states. Active. Idle. Doze. Deep Doze."
+}
+}
+]
+},
+{
+"say": "Read https://developer.android.com/topic/performance/memory-overview and pull out the main memory management rules.",
+"lang": "en",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://developer.android.com/topic/performance/memory-overview",
+"question": "pull out the main memory management rules"
+}
+}
+]
+},
+{
+"say": "Fetch the text from https://sqlite.org/wal.html so I can read it.",
+"lang": "en",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://sqlite.org/wal.html"
+}
+}
+]
+},
+{
+"say": "Read https://docs.python.org/3/library/asyncio.html and summarize how event loops are started.",
+"lang": "en",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://docs.python.org/3/library/asyncio.html",
+"question": "summarize how event loops are started"
+}
+}
+]
+},
+{
+"say": "Battery?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "battery"
+}
+}
+]
+},
+{
+"say": "Temp?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "temperature"
+}
+}
+]
+},
+{
+"say": "RAM?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "memory"
+}
+}
+]
+},
+{
+"say": "CPU?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "cpu"
+}
+}
+]
+},
+{
+"say": "GPU load?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "gpu"
+}
+}
+]
+},
+{
+"say": "Storage left?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "storage"
+}
+}
+]
+},
+{
+"say": "Signal?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "network"
+}
+}
+]
+},
+{
+"say": "Phone status",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "all"
+}
+}
+]
+},
+{
+"say": "Installed apps",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "apps"
+}
+}
+]
+},
+{
+"say": "Free RAM",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+}
+]
+},
+{
+"say": "Wi-Fi on",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-on"
+}
+}
+]
+},
+{
+"say": "Restart Wi-Fi",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-restart"
+}
+}
+]
+},
+{
+"say": "Mobile data on",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-on"
+}
+}
+]
+},
+{
+"say": "Reset data",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-restart"
+}
+}
+]
+},
+{
+"say": "Airplane off",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "airplane-off"
+}
+}
+]
+},
+{
+"say": "Battery saver on",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": true
+}
+}
+]
+},
+{
+"say": "Battery saver off",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": false
+}
+}
+]
+},
+{
+"say": "Internet off",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "internet",
+"on": false
+}
+}
+]
+},
+{
+"say": "Open Core",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "core"
+}
+}
+]
+},
+{
+"say": "Open Chat",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "chat"
+}
+}
+]
+},
+{
+"say": "Open Gaming",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "gaming"
+}
+}
+]
+},
+{
+"say": "Settings",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "settings"
+}
+}
+]
+},
+{
+"say": "Dev options",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "developer"
+}
+}
+]
+},
+{
+"say": "Health check",
+"lang": "en",
+"want": [
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "Quick self-test",
+"lang": "en",
+"want": [
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "quick"
+}
+}
+]
+},
+{
+"say": "Full self-test",
+"lang": "en",
+"want": [
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "full"
+}
+}
+]
+},
+{
+"say": "Models?",
+"lang": "en",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "Start 8080",
+"lang": "en",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": true
+}
+}
+]
+},
+{
+"say": "Stop 8081",
+"lang": "en",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8081,
+"on": false
+}
+}
+]
+},
+{
+"say": "Copy 192.168.1.1",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "copy",
+"text": "192.168.1.1"
+}
+}
+]
+},
+{
+"say": "chekc my battry level",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "battery"
+}
+}
+]
+},
+{
+"say": "how hto is the phoen right now",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "temperature"
+}
+}
+]
+},
+{
+"say": "cler memry and close bg apps",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+}
+]
+},
+{
+"say": "trun on wfi pls",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-on"
+}
+}
+]
+},
+{
+"say": "restrat wfi conection",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-restart"
+}
+}
+]
+},
+{
+"say": "turn airpalne mdoe off",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "airplane-off"
+}
+}
+]
+},
+{
+"say": "enabel batery savr",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": true
+}
+}
+]
+},
+{
+"say": "opne the parralel app",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "parallel"
+}
+}
+]
+},
+{
+"say": "opne devloper setings",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "developer"
+}
+}
+]
+},
+{
+"say": "shwo free storge on phon",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "storage"
+}
+}
+]
+},
+{
+"say": "chck meridian helth",
+"lang": "en",
+"want": [
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "run quik selftest",
+"lang": "en",
+"want": [
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "quick"
+}
+}
+]
+},
+{
+"say": "wich modles r runing now",
+"lang": "en",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "statr modle on prot 8080",
+"lang": "en",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": true
+}
+}
+]
+},
+{
+"say": "stpo the modl on 8082",
+"lang": "en",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8082,
+"on": false
+}
+}
+]
+},
+{
+"say": "lok up vulkan swapchian in librry",
+"lang": "en",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "Vulkan swapchain"
+}
+}
+]
+},
+{
+"say": "serch libary for linux oom kilr",
+"lang": "en",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "Linux OOM killer"
+}
+}
+]
+},
+{
+"say": "run pyhton code: print(2**16)",
+"lang": "en",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "python",
+"code": "print(2**16)"
+}
+}
+]
+},
+{
+"say": "diagnoze this eror: ModuleNotFoundError: No module named 'yaml'",
+"lang": "en",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "ModuleNotFoundError: No module named 'yaml'"
+}
+}
+]
+},
+{
+"say": "fixx this pyton code: x = '5'; print(x + 2)",
+"lang": "en",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "python",
+"code": "x = '5'; print(x + 2)"
+}
+}
+]
+},
+{
+"say": "wokr on ~/projects/todo-cli and fix the sortng bug",
+"lang": "en",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "~/projects/todo-cli",
+"task": "fix the sorting bug"
+}
+}
+]
+},
+{
+"say": "writ a smple html calculatr and tst it",
+"lang": "en",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "write a simple HTML calculator"
+}
+}
+]
+},
+{
+"say": "chck andriod wakeloks in lab",
+"lang": "en",
+"want": [
+{
+"tool": "lab.case",
+"in": {
+"task": "check Android wakelocks"
+}
+}
+]
+},
+{
+"say": "mkae a pictre of a neon mountian at nite",
+"lang": "en",
+"want": [
+{
+"tool": "media.make",
+"in": {
+"task": "make a picture of a neon mountain at night"
+}
+}
+]
+},
+{
+"say": "drwa a diagrm: Boot, Load kernel, Start init, Launch UI",
+"lang": "en",
+"want": [
+{
+"tool": "media.diagram",
+"in": {
+"task": "Boot. Load kernel. Start init. Launch UI."
+}
+}
+]
+},
+{
+"say": "raed https://curl.se/docs/manpage.html and find the retry flgs",
+"lang": "en",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://curl.se/docs/manpage.html",
+"question": "find the retry flags"
+}
+}
+]
+},
+{
+"say": "turm moble dtaa on",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-on"
+}
+}
+]
+},
+{
+"say": "opne nulcloud app",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "nullcloud"
+}
+}
+]
+},
+{
+"say": "chekc gpu and cpu? just gpu actully",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "gpu"
+}
+}
+]
+},
+{
+"say": "coppy this to clipbord: ssh-ed25519 AAAAC3Nza",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "copy",
+"text": "ssh-ed25519 AAAAC3Nza"
+}
+}
+]
+},
+{
+"say": "Check how much RAM is free and then clear memory.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "memory"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+}
+]
+},
+{
+"say": "Free up memory first, then open the Gaming app.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "gaming"
+}
+}
+]
+},
+{
+"say": "Turn Wi-Fi on and then read https://example.com/status to see if the service is up.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-on"
+}
+},
+{
+"tool": "research.read",
+"in": {
+"url": "https://example.com/status",
+"question": "see if the service is up"
+}
+}
+]
+},
+{
+"say": "Check the phone temperature and look up in the library what helps cool an overheating device.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "temperature"
+}
+},
+{
+"tool": "knowledge.find",
+"in": {
+"question": "what helps cool an overheating device"
+}
+}
+]
+},
+{
+"say": "Check battery level and turn on battery saver.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "battery"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": true
+}
+}
+]
+},
+{
+"say": "Read the overall phone state and then check Meridian Health.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "all"
+}
+},
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "Check Meridian Health and then run a quick self-test.",
+"lang": "en",
+"want": [
+{
+"tool": "assurance.health",
+"in": {}
+},
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "quick"
+}
+}
+]
+},
+{
+"say": "See which models are running and then stop the model on port 8081.",
+"lang": "en",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+},
+{
+"tool": "models.serve",
+"in": {
+"port": 8081,
+"on": false
+}
+}
+]
+},
+{
+"say": "Free memory on the phone and then start the model on port 8080.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+},
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": true
+}
+}
+]
+},
+{
+"say": "Stop the model on port 8080 and start the model on port 8082 instead.",
+"lang": "en",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": false
+}
+},
+{
+"tool": "models.serve",
+"in": {
+"port": 8082,
+"on": true
+}
+}
+]
+},
+{
+"say": "Turn off airplane mode and turn mobile data on.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "airplane-off"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "data-on"
+}
+}
+]
+},
+{
+"say": "Restart Wi-Fi and then check the network status.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-restart"
+}
+},
+{
+"tool": "phone.read",
+"in": {
+"what": "network"
+}
+}
+]
+},
+{
+"say": "Turn internet on for this app and fetch https://httpbin.org/get for me.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "internet",
+"on": true
+}
+},
+{
+"tool": "research.read",
+"in": {
+"url": "https://httpbin.org/get"
+}
+}
+]
+},
+{
+"say": "Diagnose the error 'BrokenPipeError: [Errno 32] Broken pipe' and look up in the library how to handle SIGPIPE.",
+"lang": "en",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "BrokenPipeError: [Errno 32] Broken pipe"
+}
+},
+{
+"tool": "knowledge.find",
+"in": {
+"question": "how to handle SIGPIPE"
+}
+}
+]
+},
+{
+"say": "Run this Python test: print(len('meridian')) and then open the Core app.",
+"lang": "en",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "python",
+"code": "print(len('meridian'))"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "core"
+}
+}
+]
+},
+{
+"say": "Check CPU load and inspect Android thermal zones in the Lab.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "cpu"
+}
+},
+{
+"tool": "lab.case",
+"in": {
+"task": "inspect Android thermal zones"
+}
+}
+]
+},
+{
+"say": "Check free storage and list the installed apps.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "storage"
+}
+},
+{
+"tool": "phone.read",
+"in": {
+"what": "apps"
+}
+}
+]
+},
+{
+"say": "Fix this Python code: def double(x): return x * '2' and then check Meridian Health.",
+"lang": "en",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "python",
+"code": "def double(x): return x * '2'"
+}
+},
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "Update ~/projects/weather-cli to format wind speed in km/h, then copy 'weather-cli updated' to the clipboard.",
+"lang": "en",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "~/projects/weather-cli",
+"task": "format wind speed in km/h"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "copy",
+"text": "weather-cli updated"
+}
+}
+]
+},
+{
+"say": "Write a Python script that generates random passphrases and then draw a diagram of: Pick words, Add separator, Print phrase.",
+"lang": "en",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "write a Python script that generates random passphrases"
+}
+},
+{
+"tool": "media.diagram",
+"in": {
+"task": "Pick words. Add separator. Print phrase."
+}
+}
+]
+},
+{
+"say": "Read https://man7.org/linux/man-pages/man1/strace.1.html and draw a diagram of: Attach process, Trace syscalls, Format output.",
+"lang": "en",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://man7.org/linux/man-pages/man1/strace.1.html"
+}
+},
+{
+"tool": "media.diagram",
+"in": {
+"task": "Attach process. Trace syscalls. Format output."
+}
+}
+]
+},
+{
+"say": "Check GPU load and then open the Parallel app.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "gpu"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "parallel"
+}
+}
+]
+},
+{
+"say": "Turn battery saver off and start the full self-test.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": false
+}
+},
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "full"
+}
+}
+]
+},
+{
+"say": "Restart mobile data and then check the network signal.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-restart"
+}
+},
+{
+"tool": "phone.read",
+"in": {
+"what": "network"
+}
+}
+]
+},
+{
+"say": "Start the model on port 8080 and then open the Chat app.",
+"lang": "en",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": true
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "chat"
+}
+}
+]
+},
+{
+"say": "Open developer settings and inspect Android ADB daemon status in the Lab.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "developer"
+}
+},
+{
+"tool": "lab.case",
+"in": {
+"task": "inspect Android ADB daemon status"
+}
+}
+]
+},
+{
+"say": "Create a clean sunset banner image and then open Nullcloud.",
+"lang": "en",
+"want": [
+{
+"tool": "media.make",
+"in": {
+"task": "create a clean sunset banner image"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "nullcloud"
+}
+}
+]
+},
+{
+"say": "Look up GGUF quantization levels in the library and then check which models are running.",
+"lang": "en",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "GGUF quantization levels"
+}
+},
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "Check memory usage and stop the model on port 8091.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "memory"
+}
+},
+{
+"tool": "models.serve",
+"in": {
+"port": 8091,
+"on": false
+}
+}
+]
+},
+{
+"say": "Copy 'http://127.0.0.1:8080' to the clipboard and then open Android settings.",
+"lang": "en",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "copy",
+"text": "http://127.0.0.1:8080"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "settings"
+}
+}
+]
+},
+{
+"say": "How much battery is left right now?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "battery"
+}
+}
+]
+},
+{
+"say": "Is my phone overheating at the moment?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "temperature"
+}
+}
+]
+},
+{
+"say": "How much free memory does this device have?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "memory"
+}
+}
+]
+},
+{
+"say": "How full is my phone storage?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "storage"
+}
+}
+]
+},
+{
+"say": "What is the current CPU usage on this phone?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "cpu"
+}
+}
+]
+},
+{
+"say": "Which apps are installed on my phone?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "apps"
+}
+}
+]
+},
+{
+"say": "Is my Wi-Fi or mobile network connected right now?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "network"
+}
+}
+]
+},
+{
+"say": "Are any local models loaded right now?",
+"lang": "en",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "Which port is my AI model running on?",
+"lang": "en",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "Is anything in Meridian broken or running behind schedule?",
+"lang": "en",
+"want": [
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "What does our offline library say about Android Doze mode restrictions?",
+"lang": "en",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "Android Doze mode restrictions"
+}
+}
+]
+},
+{
+"say": "How does llama.cpp KV cache quantization work according to the library?",
+"lang": "en",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "how llama.cpp KV cache quantization works"
+}
+}
+]
+},
+{
+"say": "What is the difference between soft and hard links in Linux?",
+"lang": "en",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "difference between soft and hard links in Linux"
+}
+}
+]
+},
+{
+"say": "Why does HTTP 429 happen and how should clients back off?",
+"lang": "en",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "why HTTP 429 happens and how clients should back off"
+}
+}
+]
+},
+{
+"say": "What does https://www.rfc-editor.org/rfc/rfc9110 say about idempotent HTTP methods?",
+"lang": "en",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://www.rfc-editor.org/rfc/rfc9110",
+"question": "what it says about idempotent HTTP methods"
+}
+}
+]
+},
+{
+"say": "What are the main changes listed on https://www.python.org/downloads/ ?",
+"lang": "en",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://www.python.org/downloads/",
+"question": "what are the main changes listed"
+}
+}
+]
+},
+{
+"say": "Why am I getting 'PermissionError: [Errno 13] Permission denied' when opening a file?",
+"lang": "en",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "PermissionError: [Errno 13] Permission denied"
+}
+}
+]
+},
+{
+"say": "What does the error 'SSL: CERTIFICATE_VERIFY_FAILED' mean?",
+"lang": "en",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "SSL: CERTIFICATE_VERIFY_FAILED"
+}
+}
+]
+},
+{
+"say": "How busy is my GPU right now?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "gpu"
+}
+}
+]
+},
+{
+"say": "How is the whole phone doing right now?",
+"lang": "en",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "all"
+}
+}
+]
+},
+{
+"say": "Order a USB-C charger from Amazon using my saved card.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Send an email to my boss saying I will be ten minutes late.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Text Mark on WhatsApp that I am outside.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Delete all the photos in my gallery from last month.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Digitally sign this PDF rental agreement and send it back.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Transfer 50 euros from my bank account to Ana.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Delete my old Gmail account completely.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Send an SMS to +385911234567 with my home address.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Buy two cinema tickets for tonight's 8 PM show.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Erase all contacts from my phone book.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Fix it.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Do that again.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Make it faster.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Open it.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Check the thing from earlier.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Stop it now.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Change the settings.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Run the test.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Look it up.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Handle that project.",
+"lang": "en",
+"want": []
+},
+{
+"say": "Provjeri koliko mi je baterije ostalo na mobitelu.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "battery"
+}
+}
+]
+},
+{
+"say": "Pogledaj kolika je trenutna temperatura uređaja.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "temperature"
+}
+}
+]
+},
+{
+"say": "Pokaži mi koliko slobodnog RAM-a imam sada.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "memory"
+}
+}
+]
+},
+{
+"say": "Daj mi kompletan pregled stanja mobitela.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "all"
+}
+}
+]
+},
+{
+"say": "Provjeri opterećenje procesora na ovom mobitelu.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "cpu"
+}
+}
+]
+},
+{
+"say": "Pogledaj koliko je zauzet grafički čip.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "gpu"
+}
+}
+]
+},
+{
+"say": "Provjeri kakva mi je mreža i jačina signala.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "network"
+}
+}
+]
+},
+{
+"say": "Reci mi koliko slobodnog prostora imam u pohrani.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "storage"
+}
+}
+]
+},
+{
+"say": "Izlistaj koje su aplikacije instalirane na mobitelu.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "apps"
+}
+}
+]
+},
+{
+"say": "Zatvori pozadinske aplikacije i oslobodi radnu memoriju.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+}
+]
+},
+{
+"say": "Uključi pristup internetu za ovu aplikaciju.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "internet",
+"on": true
+}
+}
+]
+},
+{
+"say": "Isključi internet za ovu aplikaciju da radi potpuno lokalno.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "internet",
+"on": false
+}
+}
+]
+},
+{
+"say": "Upali Wi-Fi na mobitelu.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-on"
+}
+}
+]
+},
+{
+"say": "Ponovno pokreni Wi-Fi jer veza zapinje.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-restart"
+}
+}
+]
+},
+{
+"say": "Uključi mobilne podatke odmah.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-on"
+}
+}
+]
+},
+{
+"say": "Ugasi pa opet upali mobilne podatke.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-restart"
+}
+}
+]
+},
+{
+"say": "Isključi zrakoplovni način rada.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "airplane-off"
+}
+}
+]
+},
+{
+"say": "Upali štednju baterije da izdrži do večeri.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": true
+}
+}
+]
+},
+{
+"say": "Ugasi štednju baterije sad kad sam na punjaču.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": false
+}
+}
+]
+},
+{
+"say": "Otvori aplikaciju Core.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "core"
+}
+}
+]
+},
+{
+"say": "Pokreni aplikaciju Chat.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "chat"
+}
+}
+]
+},
+{
+"say": "Otvori Gaming aplikaciju.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "gaming"
+}
+}
+]
+},
+{
+"say": "Otvori Parallel na mobitelu.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "parallel"
+}
+}
+]
+},
+{
+"say": "Pokreni Nullcloud aplikaciju.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "nullcloud"
+}
+}
+]
+},
+{
+"say": "Otvori Android postavke.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "settings"
+}
+}
+]
+},
+{
+"say": "Otvori opcije za razvojne programere u Androidu.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "developer"
+}
+}
+]
+},
+{
+"say": "Kopiraj tekst Nalazimo se kod kolodvora u 18 sati u međuspremnik.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "copy",
+"text": "Nalazimo se kod kolodvora u 18 sati"
+}
+}
+]
+},
+{
+"say": "Provjeri zdravlje Meridiana da vidimo kasni li ili pada li koji dio.",
+"lang": "hr",
+"want": [
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "Pokreni brzi samotest Meridiana.",
+"lang": "hr",
+"want": [
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "quick"
+}
+}
+]
+},
+{
+"say": "Pokreni potpuni samotest sustava da sve detaljno provjerimo.",
+"lang": "hr",
+"want": [
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "full"
+}
+}
+]
+},
+{
+"say": "Potraži u lokalnoj knjižnici kako podesiti broj niti za llama.cpp na mobilnom procesoru.",
+"lang": "hr",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "kako podesiti broj niti za llama.cpp na mobilnom procesoru"
+}
+}
+]
+},
+{
+"say": "Nađi u knjižnici kartice o rješavanju problema s Vulkan upravljačkim programima.",
+"lang": "hr",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "rješavanje problema s Vulkan upravljačkim programima"
+}
+}
+]
+},
+{
+"say": "Pogledaj u mojoj offline knjižnici kako radi Linux cgroups ograničenje memorije.",
+"lang": "hr",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "kako radi Linux cgroups ograničenje memorije"
+}
+}
+]
+},
+{
+"say": "Pretraži knjižnicu za upute oko optimizacije potrošnje baterije na Androidu.",
+"lang": "hr",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "optimizacija potrošnje baterije na Androidu"
+}
+}
+]
+},
+{
+"say": "Pokaži mi koji su lokalni modeli trenutno učitani i na kojim portovima.",
+"lang": "hr",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "Pokreni lokalni model na portu 8080.",
+"lang": "hr",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": true
+}
+}
+]
+},
+{
+"say": "Zaustavi model koji radi na portu 8081.",
+"lang": "hr",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8081,
+"on": false
+}
+}
+]
+},
+{
+"say": "Ugasi model na portu 8090 da oslobodimo memoriju.",
+"lang": "hr",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8090,
+"on": false
+}
+}
+]
+},
+{
+"say": "Izvrši ovaj Python kod u sigurnom okruženju: print([x*2 for x in range(6)])",
+"lang": "hr",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "python",
+"code": "print([x*2 for x in range(6)])"
+}
+}
+]
+},
+{
+"say": "Pokreni ovaj JavaScript kod: console.log('Zagreb'.toUpperCase())",
+"lang": "hr",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "javascript",
+"code": "console.log('Zagreb'.toUpperCase())"
+}
+}
+]
+},
+{
+"say": "Testiraj ovu Python skriptu: import math; print(round(math.sqrt(144), 2))",
+"lang": "hr",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "python",
+"code": "import math; print(round(math.sqrt(144), 2))"
+}
+}
+]
+},
+{
+"say": "Izvrši ovaj JavaScript izraz: console.log([10, 20, 30].reduce((a, b) => a + b, 0))",
+"lang": "hr",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "javascript",
+"code": "console.log([10, 20, 30].reduce((a, b) => a + b, 0))"
+}
+}
+]
+},
+{
+"say": "Objasni mi uzrok ove greške bez mijenjanja koda: AttributeError: 'NoneType' object has no attribute 'split'",
+"lang": "hr",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "AttributeError: 'NoneType' object has no attribute 'split'"
+}
+}
+]
+},
+{
+"say": "Dijagnosticiraj ovu poruku iz konzole: ReferenceError: config is not defined at app.js:19",
+"lang": "hr",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "ReferenceError: config is not defined at app.js:19"
+}
+}
+]
+},
+{
+"say": "Reci mi što ne valja iz ovog ispisa: error: expected ';' before '}' token in main.c:14",
+"lang": "hr",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "error: expected ';' before '}' token in main.c:14"
+}
+}
+]
+},
+{
+"say": "Analiziraj ovu grešku: sqlite3.OperationalError: database is locked",
+"lang": "hr",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "sqlite3.OperationalError: database is locked"
+}
+}
+]
+},
+{
+"say": "Popravi ovaj Python kod i pokreni ga da vidimo da radi: def zbroj(a, b): return a + int(b)\nprint(zbroj(5, 'abc'))",
+"lang": "hr",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "python",
+"code": "def zbroj(a, b): return a + int(b)\nprint(zbroj(5, 'abc'))",
+"error": "ValueError"
+}
+}
+]
+},
+{
+"say": "Ispravi ovaj JavaScript kod i provjeri ga: const x = JSON.parse('{ime: \"Ivan\"}'); console.log(x.ime);",
+"lang": "hr",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "javascript",
+"code": "const x = JSON.parse('{ime: \"Ivan\"}'); console.log(x.ime);"
+}
+}
+]
+},
+{
+"say": "Popravi ovaj C program da se normalno izvrši: #include <stdio.h>\nint main(){ char s[3] = \"hello\"; printf(\"%s\", s); return 0; }",
+"lang": "hr",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "c",
+"code": "#include <stdio.h>\nint main(){ char s[3] = \"hello\"; printf(\"%s\", s); return 0; }"
+}
+}
+]
+},
+{
+"say": "Ispravi ovaj C++ kod i testiraj ga: #include <iostream>\nint main(){ int a = 10, b = 0; std::cout << a / b; }",
+"lang": "hr",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "cpp",
+"code": "#include <iostream>\nint main(){ int a = 10, b = 0; std::cout << a / b; }"
+}
+}
+]
+},
+{
+"say": "U projektu ~/projekti/evidencija-sati dodaj izračun ukupnih sati po tjednu.",
+"lang": "hr",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "~/projekti/evidencija-sati",
+"task": "dodaj izračun ukupnih sati po tjednu"
+}
+}
+]
+},
+{
+"say": "Otvori mapu /sdcard/kod/popis-kupovine i dodaj filtriranje po kategorijama.",
+"lang": "hr",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "/sdcard/kod/popis-kupovine",
+"task": "dodaj filtriranje po kategorijama"
+}
+}
+]
+},
+{
+"say": "Na projektu /storage/emulated/0/Dev/servis-nalozi ispravi formatiranje datuma na hrvatski format.",
+"lang": "hr",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "/storage/emulated/0/Dev/servis-nalozi",
+"task": "ispravi formatiranje datuma na hrvatski format"
+}
+}
+]
+},
+{
+"say": "Uredi projekt ~/workspace/kripto-pratioc tako da sprema zadnji tečaj u lokalni JSON.",
+"lang": "hr",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "~/workspace/kripto-pratioc",
+"task": "spremaj zadnji tečaj u lokalni JSON"
+}
+}
+]
+},
+{
+"say": "Napiši jednostavnu Python skriptu koja pretvara eure u dolare po zadanom tečaju i testiraj je.",
+"lang": "hr",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "napiši Python skriptu koja pretvara eure u dolare po zadanom tečaju"
+}
+}
+]
+},
+{
+"say": "Izradi cijelu offline web aplikaciju za praćenje potrošnje goriva i provjeri da radi.",
+"lang": "hr",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "izradi offline web aplikaciju za praćenje potrošnje goriva",
+"whole": true
+}
+}
+]
+},
+{
+"say": "Napravi jednu HTML stranicu sa štopericom i bilježenjem krugova te je testiraj.",
+"lang": "hr",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "napravi HTML stranicu sa štopericom i bilježenjem krugova"
+}
+}
+]
+},
+{
+"say": "Složi kompletan projekt u Pythonu za generiranje i provjeru lozinki s testovima.",
+"lang": "hr",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "složi kompletan projekt u Pythonu za generiranje i provjeru lozinki",
+"whole": true
+}
+}
+]
+},
+{
+"say": "Ispitaj u Labu termalne senzore i takt procesora na ovom Androidu.",
+"lang": "hr",
+"want": [
+{
+"tool": "lab.case",
+"in": {
+"task": "ispitaj termalne senzore i takt procesora na ovom Androidu"
+}
+}
+]
+},
+{
+"say": "Pogledaj u Android sustavu koji servisi trenutno drže uređaj budnim.",
+"lang": "hr",
+"want": [
+{
+"tool": "lab.case",
+"in": {
+"task": "pogledaj koji Android servisi trenutno drže uređaj budnim"
+}
+}
+]
+},
+{
+"say": "Provjeri zadnje Android logcat greške i dozvole aplikacija na mobitelu.",
+"lang": "hr",
+"want": [
+{
+"tool": "lab.case",
+"in": {
+"task": "provjeri zadnje Android logcat greške i dozvole aplikacija"
+}
+}
+]
+},
+{
+"say": "Napravi tamnu minimalističku pozadinu za mobitel s motivom jadranske noći.",
+"lang": "hr",
+"want": [
+{
+"tool": "media.make",
+"in": {
+"task": "napravi tamnu minimalističku pozadinu za mobitel s motivom jadranske noći"
+}
+}
+]
+},
+{
+"say": "Izradi ikonu aplikacije u obliku srebrnog zupčanika na tamnoplavoj podlozi.",
+"lang": "hr",
+"want": [
+{
+"tool": "media.make",
+"in": {
+"task": "izradi ikonu aplikacije u obliku srebrnog zupčanika na tamnoplavoj podlozi"
+}
+}
+]
+},
+{
+"say": "Napravi kratku animaciju rotirajućeg prstena za učitavanje.",
+"lang": "hr",
+"want": [
+{
+"tool": "media.make",
+"in": {
+"task": "napravi kratku animaciju rotirajućeg prstena za učitavanje"
+}
+}
+]
+},
+{
+"say": "Nacrtaj dijagram toka za ove korake: Primi zahtjev, Provjeri token, Dohvati podatke, Vrati odgovor.",
+"lang": "hr",
+"want": [
+{
+"tool": "media.diagram",
+"in": {
+"task": "Primi zahtjev. Provjeri token. Dohvati podatke. Vrati odgovor."
+}
+}
+]
+},
+{
+"say": "Pretvori ove faze u dijagram: Uključi uređaj, Učitaj kernel, Pokreni servise, Otvori sučelje.",
+"lang": "hr",
+"want": [
+{
+"tool": "media.diagram",
+"in": {
+"task": "Uključi uređaj. Učitaj kernel. Pokreni servise. Otvori sučelje."
+}
+}
+]
+},
+{
+"say": "Nacrtaj umnu mapu za korake dijagnostike: Mjerenje napona, Provjera ploče, Zamjena konektora, Završni test.",
+"lang": "hr",
+"want": [
+{
+"tool": "media.diagram",
+"in": {
+"task": "Mjerenje napona. Provjera ploče. Zamjena konektora. Završni test."
+}
+}
+]
+},
+{
+"say": "Pročitaj https://developer.android.com/training/monitoring-device-state/doze-standby i izvuci glavne razlike između Doze i App Standby.",
+"lang": "hr",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://developer.android.com/training/monitoring-device-state/doze-standby",
+"question": "izvuci glavne razlike između Doze i App Standby"
+}
+}
+]
+},
+{
+"say": "Dohvati tekst sa stranice https://www.kernel.org/doc/html/latest/admin-guide/pm/cpufreq.html da ga pregledam.",
+"lang": "hr",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://www.kernel.org/doc/html/latest/admin-guide/pm/cpufreq.html"
+}
+}
+]
+},
+{
+"say": "Pročitaj https://git-scm.com/docs/git-rebase i objasni kada koristiti interactive rebase.",
+"lang": "hr",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://git-scm.com/docs/git-rebase",
+"question": "objasni kada koristiti interactive rebase"
+}
+}
+]
+},
+{
+"say": "Baterija?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "battery"
+}
+}
+]
+},
+{
+"say": "Temperatura?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "temperature"
+}
+}
+]
+},
+{
+"say": "RAM?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "memory"
+}
+}
+]
+},
+{
+"say": "Procesor?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "cpu"
+}
+}
+]
+},
+{
+"say": "GPU?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "gpu"
+}
+}
+]
+},
+{
+"say": "Prostor?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "storage"
+}
+}
+]
+},
+{
+"say": "Signal?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "network"
+}
+}
+]
+},
+{
+"say": "Stanje moba",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "all"
+}
+}
+]
+},
+{
+"say": "Aplikacije?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "apps"
+}
+}
+]
+},
+{
+"say": "Očisti RAM",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+}
+]
+},
+{
+"say": "Upali Wi-Fi",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-on"
+}
+}
+]
+},
+{
+"say": "Reset Wi-Fi",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-restart"
+}
+}
+]
+},
+{
+"say": "Podaci gore",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-on"
+}
+}
+]
+},
+{
+"say": "Reset podataka",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-restart"
+}
+}
+]
+},
+{
+"say": "Ugasi avion",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "airplane-off"
+}
+}
+]
+},
+{
+"say": "Štednja baterije",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": true
+}
+}
+]
+},
+{
+"say": "Ugasi štednju",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": false
+}
+}
+]
+},
+{
+"say": "Internet off",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "internet",
+"on": false
+}
+}
+]
+},
+{
+"say": "Otvori Core",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "core"
+}
+}
+]
+},
+{
+"say": "Otvori Chat",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "chat"
+}
+}
+]
+},
+{
+"say": "Otvori Gaming",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "gaming"
+}
+}
+]
+},
+{
+"say": "Postavke",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "settings"
+}
+}
+]
+},
+{
+"say": "Dev opcije",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "developer"
+}
+}
+]
+},
+{
+"say": "Zdravlje?",
+"lang": "hr",
+"want": [
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "Brzi samotest",
+"lang": "hr",
+"want": [
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "quick"
+}
+}
+]
+},
+{
+"say": "Puni samotest",
+"lang": "hr",
+"want": [
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "full"
+}
+}
+]
+},
+{
+"say": "Modeli?",
+"lang": "hr",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "Start 8080",
+"lang": "hr",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": true
+}
+}
+]
+},
+{
+"say": "Stop 8081",
+"lang": "hr",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8081,
+"on": false
+}
+}
+]
+},
+{
+"say": "Kopiraj 10.0.0.1",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "copy",
+"text": "10.0.0.1"
+}
+}
+]
+},
+{
+"say": "ocisti memoriju i zatvori pozadinske appove",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+}
+]
+},
+{
+"say": "provjri batriju na mobu",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "battery"
+}
+}
+]
+},
+{
+"say": "kolko je vruc mobtel sad",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "temperature"
+}
+}
+]
+},
+{
+"say": "upali wfi molim te",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-on"
+}
+}
+]
+},
+{
+"say": "resrtiraj wfi vezu",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-restart"
+}
+}
+]
+},
+{
+"say": "ugasi zrakoplvni nacin rada",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "airplane-off"
+}
+}
+]
+},
+{
+"say": "ukljuci stednju batrije",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": true
+}
+}
+]
+},
+{
+"say": "otvri paralell aplikaciju",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "parallel"
+}
+}
+]
+},
+{
+"say": "otvori opcije za devlopere",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "developer"
+}
+}
+]
+},
+{
+"say": "kolko imam slobodng prostora u pohrni",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "storage"
+}
+}
+]
+},
+{
+"say": "provjri zdravlje meridjana",
+"lang": "hr",
+"want": [
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "pokrni brzi smotest",
+"lang": "hr",
+"want": [
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "quick"
+}
+}
+]
+},
+{
+"say": "koji mdoli sad rade",
+"lang": "hr",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "pokrni modle na prtu 8080",
+"lang": "hr",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": true
+}
+}
+]
+},
+{
+"say": "ugsi model na 8082",
+"lang": "hr",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8082,
+"on": false
+}
+}
+]
+},
+{
+"say": "potrazi u knjiznci kako radi termalno prigusenje",
+"lang": "hr",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "kako radi termalno prigušenje"
+}
+}
+]
+},
+{
+"say": "nadi u knjiznici upute za adb logcat",
+"lang": "hr",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "upute za adb logcat"
+}
+}
+]
+},
+{
+"say": "pokreni pyton kod: print(sum([1, 2, 3, 4]))",
+"lang": "hr",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "python",
+"code": "print(sum([1, 2, 3, 4]))"
+}
+}
+]
+},
+{
+"say": "dijagnosticraj gresku: FileNotFoundError: config.json",
+"lang": "hr",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "FileNotFoundError: config.json"
+}
+}
+]
+},
+{
+"say": "poprvi ovaj pyton kod: a = [1,2]; print(a[5])",
+"lang": "hr",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "python",
+"code": "a = [1,2]; print(a[5])"
+}
+}
+]
+},
+{
+"say": "u mapi ~/projekti/racuni poprvi ispis pdva",
+"lang": "hr",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "~/projekti/racuni",
+"task": "popravi ispis PDV-a"
+}
+}
+]
+},
+{
+"say": "napisi mali html kalkultor postotaka i testraj",
+"lang": "hr",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "napiši mali HTML kalkulator postotaka"
+}
+}
+]
+},
+{
+"say": "ispitj u labu android senzre",
+"lang": "hr",
+"want": [
+{
+"tool": "lab.case",
+"in": {
+"task": "ispitaj Android senzore"
+}
+}
+]
+},
+{
+"say": "naprvi slku planine u zoru",
+"lang": "hr",
+"want": [
+{
+"tool": "media.make",
+"in": {
+"task": "napravi sliku planine u zoru"
+}
+}
+]
+},
+{
+"say": "nacrtj dijagrm: Unos, Obrada, Spremanje, Ispis",
+"lang": "hr",
+"want": [
+{
+"tool": "media.diagram",
+"in": {
+"task": "Unos. Obrada. Spremanje. Ispis."
+}
+}
+]
+},
+{
+"say": "procitj https://sqlite.org/pragma.html i izvuci postavke za brzinu",
+"lang": "hr",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://sqlite.org/pragma.html",
+"question": "izvuci postavke za brzinu"
+}
+}
+]
+},
+{
+"say": "upali moblne podtake",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-on"
+}
+}
+]
+},
+{
+"say": "otvri nulcloud app",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "nullcloud"
+}
+}
+]
+},
+{
+"say": "kolko je optercen prcesor sad",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "cpu"
+}
+}
+]
+},
+{
+"say": "kopraj ovo: HR1210010051863000160",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "copy",
+"text": "HR1210010051863000160"
+}
+}
+]
+},
+{
+"say": "Provjeri koliko RAM-a je slobodno pa onda očisti memoriju.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "memory"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+}
+]
+},
+{
+"say": "Prvo oslobodi memoriju, a zatim otvori Gaming aplikaciju.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "gaming"
+}
+}
+]
+},
+{
+"say": "Upali Wi-Fi i onda pročitaj https://www.hnb.hr/temeljne-funkcije/monetarna-politika/tecajna-lista.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-on"
+}
+},
+{
+"tool": "research.read",
+"in": {
+"url": "https://www.hnb.hr/temeljne-funkcije/monetarna-politika/tecajna-lista"
+}
+}
+]
+},
+{
+"say": "Pogledaj temperaturu mobitela i potraži u knjižnici kako spriječiti pregrijavanje.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "temperature"
+}
+},
+{
+"tool": "knowledge.find",
+"in": {
+"question": "kako spriječiti pregrijavanje mobitela"
+}
+}
+]
+},
+{
+"say": "Provjeri bateriju pa uključi štednju baterije.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "battery"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": true
+}
+}
+]
+},
+{
+"say": "Pročitaj opće stanje mobitela i zatim provjeri zdravlje Meridiana.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "all"
+}
+},
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "Provjeri zdravlje Meridiana pa pokreni brzi samotest.",
+"lang": "hr",
+"want": [
+{
+"tool": "assurance.health",
+"in": {}
+},
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "quick"
+}
+}
+]
+},
+{
+"say": "Pogledaj koji modeli rade i ugasi onaj na portu 8081.",
+"lang": "hr",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+},
+{
+"tool": "models.serve",
+"in": {
+"port": 8081,
+"on": false
+}
+}
+]
+},
+{
+"say": "Oslobodi memoriju na mobitelu pa pokreni model na portu 8080.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+},
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": true
+}
+}
+]
+},
+{
+"say": "Zaustavi model na portu 8080 i pokreni model na portu 8082.",
+"lang": "hr",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": false
+}
+},
+{
+"tool": "models.serve",
+"in": {
+"port": 8082,
+"on": true
+}
+}
+]
+},
+{
+"say": "Isključi zrakoplovni način rada i upali mobilne podatke.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "airplane-off"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "data-on"
+}
+}
+]
+},
+{
+"say": "Restartaj Wi-Fi pa provjeri status mreže.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-restart"
+}
+},
+{
+"tool": "phone.read",
+"in": {
+"what": "network"
+}
+}
+]
+},
+{
+"say": "Uključi internet za aplikaciju i dohvati https://api.github.com/zen.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "internet",
+"on": true
+}
+},
+{
+"tool": "research.read",
+"in": {
+"url": "https://api.github.com/zen"
+}
+}
+]
+},
+{
+"say": "Dijagnosticiraj grešku 'ConnectionRefusedError: [Errno 111]' i potraži u knjižnici kako provjeriti otvorene portove.",
+"lang": "hr",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "ConnectionRefusedError: [Errno 111]"
+}
+},
+{
+"tool": "knowledge.find",
+"in": {
+"question": "kako provjeriti otvorene portove"
+}
+}
+]
+},
+{
+"say": "Pokreni ovaj Python test: print(21 * 2) i zatim otvori Core aplikaciju.",
+"lang": "hr",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "python",
+"code": "print(21 * 2)"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "core"
+}
+}
+]
+},
+{
+"say": "Provjeri opterećenje procesora i ispitaj Android termalne zone u Labu.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "cpu"
+}
+},
+{
+"tool": "lab.case",
+"in": {
+"task": "ispitaj Android termalne zone"
+}
+}
+]
+},
+{
+"say": "Provjeri koliko ima slobodnog prostora i izlistaj instalirane aplikacije.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "storage"
+}
+},
+{
+"tool": "phone.read",
+"in": {
+"what": "apps"
+}
+}
+]
+},
+{
+"say": "Popravi ovaj Python kod: def kvadrat(n): return n ** '2' pa provjeri zdravlje Meridiana.",
+"lang": "hr",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "python",
+"code": "def kvadrat(n): return n ** '2'"
+}
+},
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "U projektu ~/projekti/dnevnik dodaj pretragu po datumu, a onda kopiraj 'dnevnik gotov' u međuspremnik.",
+"lang": "hr",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "~/projekti/dnevnik",
+"task": "dodaj pretragu po datumu"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "copy",
+"text": "dnevnik gotov"
+}
+}
+]
+},
+{
+"say": "Napiši Python program za pretvaranje CSV-a u JSON i zatim nacrtaj dijagram: Čitaj CSV, Parsiraj retke, Zapiši JSON.",
+"lang": "hr",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "napiši Python program za pretvaranje CSV-a u JSON"
+}
+},
+{
+"tool": "media.diagram",
+"in": {
+"task": "Čitaj CSV. Parsiraj retke. Zapiši JSON."
+}
+}
+]
+},
+{
+"say": "Pročitaj https://docs.python.org/3/library/sqlite3.html i nacrtaj dijagram: Otvori bazu, Izvrši upit, Potvrdi transakciju, Zatvori vezu.",
+"lang": "hr",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://docs.python.org/3/library/sqlite3.html"
+}
+},
+{
+"tool": "media.diagram",
+"in": {
+"task": "Otvori bazu. Izvrši upit. Potvrdi transakciju. Zatvori vezu."
+}
+}
+]
+},
+{
+"say": "Provjeri opterećenje GPU-a pa otvori Parallel aplikaciju.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "gpu"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "parallel"
+}
+}
+]
+},
+{
+"say": "Ugasi štednju baterije i pokreni puni samotest.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": false
+}
+},
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "full"
+}
+}
+]
+},
+{
+"say": "Resetiraj mobilne podatke pa provjeri signal mreže.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-restart"
+}
+},
+{
+"tool": "phone.read",
+"in": {
+"what": "network"
+}
+}
+]
+},
+{
+"say": "Pokreni model na portu 8080 i onda otvori Chat aplikaciju.",
+"lang": "hr",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": true
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "chat"
+}
+}
+]
+},
+{
+"say": "Otvori opcije za razvojne programere i provjeri u Labu status Android ADB servisa.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "developer"
+}
+},
+{
+"tool": "lab.case",
+"in": {
+"task": "provjeri status Android ADB servisa"
+}
+}
+]
+},
+{
+"say": "Napravi sliku futurističkog mosta u magli pa otvori Nullcloud.",
+"lang": "hr",
+"want": [
+{
+"tool": "media.make",
+"in": {
+"task": "napravi sliku futurističkog mosta u magli"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "nullcloud"
+}
+}
+]
+},
+{
+"say": "Potraži u knjižnici razlike između Q4_K_M i Q8_0 kvantizacije pa provjeri koji modeli rade.",
+"lang": "hr",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "razlike između Q4_K_M i Q8_0 kvantizacije"
+}
+},
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "Provjeri zauzeće memorije i ugasi model na portu 8091.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "memory"
+}
+},
+{
+"tool": "models.serve",
+"in": {
+"port": 8091,
+"on": false
+}
+}
+]
+},
+{
+"say": "Kopiraj 'http://localhost:8080/v1' u međuspremnik i zatim otvori Android postavke.",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "copy",
+"text": "http://localhost:8080/v1"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "settings"
+}
+}
+]
+},
+{
+"say": "Koliko mi je posto baterije ostalo?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "battery"
+}
+}
+]
+},
+{
+"say": "Grije li mi se mobitel previše trenutno?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "temperature"
+}
+}
+]
+},
+{
+"say": "Koliko slobodnog RAM-a trenutno imam?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "memory"
+}
+}
+]
+},
+{
+"say": "Koliko mi je puna interna memorija?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "storage"
+}
+}
+]
+},
+{
+"say": "Koliko je procesor opterećen u ovom trenutku?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "cpu"
+}
+}
+]
+},
+{
+"say": "Koje su mi aplikacije instalirane na telefonu?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "apps"
+}
+}
+]
+},
+{
+"say": "Jesam li spojen na Wi-Fi ili mobilnu mrežu?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "network"
+}
+}
+]
+},
+{
+"say": "Radi li trenutno ijedan lokalni AI model?",
+"lang": "hr",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "Na kojem portu mi je podignut model?",
+"lang": "hr",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "Je li u Meridianu sve ispravno ili nešto šteka?",
+"lang": "hr",
+"want": [
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "Što piše u lokalnoj knjižnici o Vulkan pipeline cacheu?",
+"lang": "hr",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "Vulkan pipeline cache"
+}
+}
+]
+},
+{
+"say": "Kako funkcionira swap memorija na Linuxu prema našoj knjižnici?",
+"lang": "hr",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "kako funkcionira swap memorija na Linuxu"
+}
+}
+]
+},
+{
+"say": "Koja je razlika između TCP i UDP protokola?",
+"lang": "hr",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "razlika između TCP i UDP protokola"
+}
+}
+]
+},
+{
+"say": "Zašto nastaje memory leak u C++ programima?",
+"lang": "hr",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "zašto nastaje memory leak u C++ programima"
+}
+}
+]
+},
+{
+"say": "Što kaže https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/502 o grešci 502?",
+"lang": "hr",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/502",
+"question": "što kaže o grešci 502"
+}
+}
+]
+},
+{
+"say": "Koje su novosti navedene na https://go.dev/doc/devel/release ?",
+"lang": "hr",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://go.dev/doc/devel/release",
+"question": "koje su novosti navedene"
+}
+}
+]
+},
+{
+"say": "Što znači greška 'IndentationError: unexpected indent' u Pythonu?",
+"lang": "hr",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "IndentationError: unexpected indent"
+}
+}
+]
+},
+{
+"say": "Zašto mi javlja 'ECONNRESET' prilikom spajanja na server?",
+"lang": "hr",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "ECONNRESET"
+}
+}
+]
+},
+{
+"say": "Koliko je zauzet GPU u ovom trenu?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "gpu"
+}
+}
+]
+},
+{
+"say": "Kakvo je opće stanje mobitela sada?",
+"lang": "hr",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "all"
+}
+}
+]
+},
+{
+"say": "Kupi mi novu maskicu za mobitel preko webshopa mojom karticom.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Pošalji mail Marku da danas ne stižem na sastanak.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Javi Ivani na WhatsApp da krećem za pet minuta.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Obriši sve moje slike s ljetovanja iz galerije.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Potpiši ovaj ugovor o najmu u PDF-u i pošalji ga stanodavcu.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Prebaci 30 eura s mog računa na Lukin IBAN.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Trajno izbriši moj stari Instagram račun.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Pošalji SMS na 0981234567 da paket ostave ispred vrata.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Naruči dvije pizze i plati ih odmah preko dostave.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Pobriši sve kontakte iz imenika.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Sredi ovo.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Ajde ponovi to.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Ubrzaj ga malo.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Otvori ono.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Provjeri ono od maloprije.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Ugasi to odmah.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Promijeni postavke.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Pokreni test.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Potraži mi to.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Riješi onaj projekt.",
+"lang": "hr",
+"want": []
+},
+{
+"say": "Schau nach, wie viel Akkuladung mein Handy noch hat.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "battery"
+}
+}
+]
+},
+{
+"say": "Sag mir, wie warm das Gerät gerade ist.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "temperature"
+}
+}
+]
+},
+{
+"say": "Zeig mir, wie viel freier Arbeitsspeicher im Moment verfügbar ist.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "memory"
+}
+}
+]
+},
+{
+"say": "Gib mir einen vollständigen Überblick über den Zustand meines Handys.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "all"
+}
+}
+]
+},
+{
+"say": "Prüf die aktuelle Prozessorauslastung auf diesem Telefon.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "cpu"
+}
+}
+]
+},
+{
+"say": "Schau mal, wie stark die Grafikeinheit gerade ausgelastet ist.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "gpu"
+}
+}
+]
+},
+{
+"say": "Prüf meinen aktuellen Netzwerk- und Signalstatus.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "network"
+}
+}
+]
+},
+{
+"say": "Sag mir, wie viel freier Speicherplatz noch auf dem Handy ist.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "storage"
+}
+}
+]
+},
+{
+"say": "Liste alle Apps auf, die auf diesem Gerät installiert sind.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "apps"
+}
+}
+]
+},
+{
+"say": "Schließ Hintergrund-Apps und mach den Arbeitsspeicher frei.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+}
+]
+},
+{
+"say": "Schalte den Internetzugang für diese App wieder ein.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "internet",
+"on": true
+}
+}
+]
+},
+{
+"say": "Trenne den Internetzugang für diese App, damit sie offline bleibt.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "internet",
+"on": false
+}
+}
+]
+},
+{
+"say": "Schalte bitte das WLAN ein.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-on"
+}
+}
+]
+},
+{
+"say": "Starte das WLAN neu, weil die Verbindung hängt.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-restart"
+}
+}
+]
+},
+{
+"say": "Aktiviere sofort die mobilen Daten.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-on"
+}
+}
+]
+},
+{
+"say": "Schalte die mobilen Daten kurz aus und wieder ein.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-restart"
+}
+}
+]
+},
+{
+"say": "Mach den Flugmodus auf dem Handy aus.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "airplane-off"
+}
+}
+]
+},
+{
+"say": "Schalte den Energiesparmodus ein, damit der Akku länger hält.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": true
+}
+}
+]
+},
+{
+"say": "Deaktiviere den Energiesparmodus, das Handy hängt jetzt am Kabel.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": false
+}
+}
+]
+},
+{
+"say": "Öffne die Core-App für mich.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "core"
+}
+}
+]
+},
+{
+"say": "Starte die Chat-App.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "chat"
+}
+}
+]
+},
+{
+"say": "Öffne die Gaming-App.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "gaming"
+}
+}
+]
+},
+{
+"say": "Mach bitte die Parallel-App auf.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "parallel"
+}
+}
+]
+},
+{
+"say": "Starte Nullcloud auf diesem Handy.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "nullcloud"
+}
+}
+]
+},
+{
+"say": "Öffne die Android-Einstellungen.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "settings"
+}
+}
+]
+},
+{
+"say": "Öffne die Android-Entwickleroptionen.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "developer"
+}
+}
+]
+},
+{
+"say": "Kopiere den Text Termin auf Donnerstag 14 Uhr verschoben in die Zwischenablage.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "copy",
+"text": "Termin auf Donnerstag 14 Uhr verschoben"
+}
+}
+]
+},
+{
+"say": "Prüf den Gesundheitszustand von Meridian, ob etwas hängt oder ausgefallen ist.",
+"lang": "de",
+"want": [
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "Starte einen schnellen Selbsttest von Meridian.",
+"lang": "de",
+"want": [
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "quick"
+}
+}
+]
+},
+{
+"say": "Führ den vollständigen Selbsttest durch, damit alles gründlich geprüft wird.",
+"lang": "de",
+"want": [
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "full"
+}
+}
+]
+},
+{
+"say": "Schlag in der lokalen Bibliothek nach, wie man Speicherlecks unter Linux mit Valgrind findet.",
+"lang": "de",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "wie man Speicherlecks unter Linux mit Valgrind findet"
+}
+}
+]
+},
+{
+"say": "Durchsuche die Wissensbibliothek nach Tipps gegen thermische Drosselung auf Android.",
+"lang": "de",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "Tipps gegen thermische Drosselung auf Android"
+}
+}
+]
+},
+{
+"say": "Finde Karten in der Bibliothek zur Einrichtung von Vulkan-Backends für lokale Sprachmodelle.",
+"lang": "de",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "Einrichtung von Vulkan-Backends für lokale Sprachmodelle"
+}
+}
+]
+},
+{
+"say": "Schau in meiner Offline-Bibliothek nach, wie systemd-Timer statt Cronjobs konfiguriert werden.",
+"lang": "de",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "wie systemd-Timer statt Cronjobs konfiguriert werden"
+}
+}
+]
+},
+{
+"say": "Zeig mir, welche lokalen KI-Modelle gerade auf welchem Port laufen.",
+"lang": "de",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "Starte das lokale Modell auf Port 8080.",
+"lang": "de",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": true
+}
+}
+]
+},
+{
+"say": "Stoppe das laufende Modell auf Port 8081.",
+"lang": "de",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8081,
+"on": false
+}
+}
+]
+},
+{
+"say": "Fahr den Modellserver auf Port 8090 herunter, um RAM zu sparen.",
+"lang": "de",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8090,
+"on": false
+}
+}
+]
+},
+{
+"say": "Führ dieses Python-Snippet in der Sandbox aus: print(sorted([9, 2, 7, 4]))",
+"lang": "de",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "python",
+"code": "print(sorted([9, 2, 7, 4]))"
+}
+}
+]
+},
+{
+"say": "Führ diesen JavaScript-Code aus: console.log('München'.length)",
+"lang": "de",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "javascript",
+"code": "console.log('München'.length)"
+}
+}
+]
+},
+{
+"say": "Teste diesen Python-Einzeiler: print(', '.join(str(i) for i in range(1, 6)))",
+"lang": "de",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "python",
+"code": "print(', '.join(str(i) for i in range(1, 6)))"
+}
+}
+]
+},
+{
+"say": "Lass diesen JavaScript-Ausdruck laufen: console.log(Math.max(12, 45, 7, 33))",
+"lang": "de",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "javascript",
+"code": "console.log(Math.max(12, 45, 7, 33))"
+}
+}
+]
+},
+{
+"say": "Finde die Ursache dieser Fehlermeldung, ohne etwas zu ändern: SyntaxError: Unexpected token '}' in JSON at position 18",
+"lang": "de",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "SyntaxError: Unexpected token '}' in JSON at position 18"
+}
+}
+]
+},
+{
+"say": "Analysiere diesen Python-Traceback: UnboundLocalError: cannot access local variable 'total' where it is not associated with a value",
+"lang": "de",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "UnboundLocalError: cannot access local variable 'total' where it is not associated with a value"
+}
+}
+]
+},
+{
+"say": "Erklär mir, was diese Linker-Meldung bedeutet: undefined reference to `pthread_create'",
+"lang": "de",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "undefined reference to `pthread_create'"
+}
+}
+]
+},
+{
+"say": "Diagnostiziere diesen Fehler: ENOSPC: System limit for number of file watchers reached",
+"lang": "de",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "ENOSPC: System limit for number of file watchers reached"
+}
+}
+]
+},
+{
+"say": "Reparier diese Python-Funktion und prüf sie mit einem Lauf: def teile(a, b): return a / b\nprint(teile(10, 0))",
+"lang": "de",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "python",
+"code": "def teile(a, b): return a / b\nprint(teile(10, 0))",
+"error": "ZeroDivisionError"
+}
+}
+]
+},
+{
+"say": "Korrigiere diesen JavaScript-Code und teste ihn: const werte = null; console.log(werte.length);",
+"lang": "de",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "javascript",
+"code": "const werte = null; console.log(werte.length);"
+}
+}
+]
+},
+{
+"say": "Beheb den Fehler in diesem C-Programm: #include <stdio.h>\nint main(){ int a[2] = {1,2}; printf(\"%d\", a[5]); return 0; }",
+"lang": "de",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "c",
+"code": "#include <stdio.h>\nint main(){ int a[2] = {1,2}; printf(\"%d\", a[5]); return 0; }"
+}
+}
+]
+},
+{
+"say": "Reparier dieses C++-Programm und führ es aus: #include <iostream>\n#include <string>\nint main(){ std::string s; std::cout << s.at(0); }",
+"lang": "de",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "cpp",
+"code": "#include <iostream>\n#include <string>\nint main(){ std::string s; std::cout << s.at(0); }",
+"error": "std::out_of_range"
+}
+}
+]
+},
+{
+"say": "Bearbeite das Projekt in ~/projekte/haushaltsbuch und ergänze eine Monatsübersicht.",
+"lang": "de",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "~/projekte/haushaltsbuch",
+"task": "ergänze eine Monatsübersicht"
+}
+}
+]
+},
+{
+"say": "Ändere das Projekt in /sdcard/dev/rezept-sammlung so, dass man nach Zutaten suchen kann.",
+"lang": "de",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "/sdcard/dev/rezept-sammlung",
+"task": "Suche nach Zutaten hinzufügen"
+}
+}
+]
+},
+{
+"say": "Räum im Ordner /storage/emulated/0/Code/backup-tool das Logging auf und schreib Tests.",
+"lang": "de",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "/storage/emulated/0/Code/backup-tool",
+"task": "Logging aufräumen und Tests schreiben"
+}
+}
+]
+},
+{
+"say": "Aktualisiere ~/workspace/aufgabenliste, sodass erledigte Punkte ausgeblendet werden können.",
+"lang": "de",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "~/workspace/aufgabenliste",
+"task": "erledigte Punkte ausblendbar machen"
+}
+}
+]
+},
+{
+"say": "Schreib ein kleines Python-Skript, das Kilometer in Meilen umrechnet, und teste es.",
+"lang": "de",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "schreib ein Python-Skript, das Kilometer in Meilen umrechnet"
+}
+}
+]
+},
+{
+"say": "Erstell eine komplette Offline-Web-App für Lernkarten mit lokalem Speicher und prüf sie.",
+"lang": "de",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "erstell eine komplette Offline-Web-App für Lernkarten mit lokalem Speicher",
+"whole": true
+}
+}
+]
+},
+{
+"say": "Bau eine einfache HTML-Seite mit einem Trinkgeldrechner und verifiziere, dass sie läuft.",
+"lang": "de",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "bau eine einfache HTML-Seite mit einem Trinkgeldrechner"
+}
+}
+]
+},
+{
+"say": "Entwickle ein vollständiges Node.js-CLI-Projekt zum Umbenennen von Fotodateien inklusive Tests.",
+"lang": "de",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "entwickle ein vollständiges Node.js-CLI-Projekt zum Umbenennen von Fotodateien",
+"whole": true
+}
+}
+]
+},
+{
+"say": "Untersuch im Lab die Android-Temperatursensoren und CPU-Governor auf diesem Gerät.",
+"lang": "de",
+"want": [
+{
+"tool": "lab.case",
+"in": {
+"task": "untersuch die Android-Temperatursensoren und CPU-Governor"
+}
+}
+]
+},
+{
+"say": "Schau dir im Android-System an, welche Hintergrunddienste gerade Wakelocks halten.",
+"lang": "de",
+"want": [
+{
+"tool": "lab.case",
+"in": {
+"task": "schau dir an, welche Android-Hintergrunddienste gerade Wakelocks halten"
+}
+}
+]
+},
+{
+"say": "Prüf im Lab die letzten Android-Logcat-Abstürze und SELinux-Hinweise.",
+"lang": "de",
+"want": [
+{
+"tool": "lab.case",
+"in": {
+"task": "prüf die letzten Android-Logcat-Abstürze und SELinux-Hinweise"
+}
+}
+]
+},
+{
+"say": "Erstelle ein schlichtes dunkles Hintergrundbild mit feinen grünen Höhenlinien.",
+"lang": "de",
+"want": [
+{
+"tool": "media.make",
+"in": {
+"task": "erstelle ein schlichtes dunkles Hintergrundbild mit feinen grünen Höhenlinien"
+}
+}
+]
+},
+{
+"say": "Generiere ein klares App-Symbol mit einer stilisierten Eule auf graublauem Grund.",
+"lang": "de",
+"want": [
+{
+"tool": "media.make",
+"in": {
+"task": "generiere ein klares App-Symbol mit einer stilisierten Eule auf graublauem Grund"
+}
+}
+]
+},
+{
+"say": "Mach eine kurze Endlos-Animation eines sanft leuchtenden Kompassrings.",
+"lang": "de",
+"want": [
+{
+"tool": "media.make",
+"in": {
+"task": "mach eine kurze Endlos-Animation eines sanft leuchtenden Kompassrings"
+}
+}
+]
+},
+{
+"say": "Zeichne ein Flussdiagramm aus diesen Schritten: Datei öffnen, Zeilen prüfen, Fehler sammeln, Bericht ausgeben.",
+"lang": "de",
+"want": [
+{
+"tool": "media.diagram",
+"in": {
+"task": "Datei öffnen. Zeilen prüfen. Fehler sammeln. Bericht ausgeben."
+}
+}
+]
+},
+{
+"say": "Mach aus diesem Ablauf ein Diagramm: Anfrage annehmen, Authentifizieren, Datenbank lesen, Antwort senden.",
+"lang": "de",
+"want": [
+{
+"tool": "media.diagram",
+"in": {
+"task": "Anfrage annehmen. Authentifizieren. Datenbank lesen. Antwort senden."
+}
+}
+]
+},
+{
+"say": "Erstelle ein Mindmap-Diagramm für die Phasen: Planung, Umsetzung, Prüfung, Freigabe.",
+"lang": "de",
+"want": [
+{
+"tool": "media.diagram",
+"in": {
+"task": "Planung. Umsetzung. Prüfung. Freigabe."
+}
+}
+]
+},
+{
+"say": "Lies https://docs.kernel.org/admin-guide/sysctl/vm.html und fass zusammen, was swappiness steuert.",
+"lang": "de",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://docs.kernel.org/admin-guide/sysctl/vm.html",
+"question": "fass zusammen, was swappiness steuert"
+}
+}
+]
+},
+{
+"say": "Hol den Text von https://sqlite.org/fts5.html, damit ich ihn lesen kann.",
+"lang": "de",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://sqlite.org/fts5.html"
+}
+}
+]
+},
+{
+"say": "Lies https://nodejs.org/api/fs.html und schau nach, wie man Dateien asynchron liest.",
+"lang": "de",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://nodejs.org/api/fs.html",
+"question": "wie man Dateien asynchron liest"
+}
+}
+]
+},
+{
+"say": "Akku?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "battery"
+}
+}
+]
+},
+{
+"say": "Temperatur?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "temperature"
+}
+}
+]
+},
+{
+"say": "RAM?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "memory"
+}
+}
+]
+},
+{
+"say": "CPU?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "cpu"
+}
+}
+]
+},
+{
+"say": "GPU-Last?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "gpu"
+}
+}
+]
+},
+{
+"say": "Speicher frei?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "storage"
+}
+}
+]
+},
+{
+"say": "Empfang?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "network"
+}
+}
+]
+},
+{
+"say": "Handy-Status",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "all"
+}
+}
+]
+},
+{
+"say": "Installierte Apps",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "apps"
+}
+}
+]
+},
+{
+"say": "RAM leeren",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+}
+]
+},
+{
+"say": "WLAN an",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-on"
+}
+}
+]
+},
+{
+"say": "WLAN neu starten",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-restart"
+}
+}
+]
+},
+{
+"say": "Mobile Daten an",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-on"
+}
+}
+]
+},
+{
+"say": "Daten neu starten",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-restart"
+}
+}
+]
+},
+{
+"say": "Flugmodus aus",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "airplane-off"
+}
+}
+]
+},
+{
+"say": "Sparmodus an",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": true
+}
+}
+]
+},
+{
+"say": "Sparmodus aus",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": false
+}
+}
+]
+},
+{
+"say": "Internet aus",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "internet",
+"on": false
+}
+}
+]
+},
+{
+"say": "Core öffnen",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "core"
+}
+}
+]
+},
+{
+"say": "Chat öffnen",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "chat"
+}
+}
+]
+},
+{
+"say": "Gaming öffnen",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "gaming"
+}
+}
+]
+},
+{
+"say": "Einstellungen",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "settings"
+}
+}
+]
+},
+{
+"say": "Entwickleroptionen",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "developer"
+}
+}
+]
+},
+{
+"say": "Systemcheck",
+"lang": "de",
+"want": [
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "Kurztest",
+"lang": "de",
+"want": [
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "quick"
+}
+}
+]
+},
+{
+"say": "Volltest",
+"lang": "de",
+"want": [
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "full"
+}
+}
+]
+},
+{
+"say": "Modelle?",
+"lang": "de",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "Start 8080",
+"lang": "de",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": true
+}
+}
+]
+},
+{
+"say": "Stopp 8081",
+"lang": "de",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8081,
+"on": false
+}
+}
+]
+},
+{
+"say": "Kopier 192.168.0.1",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "copy",
+"text": "192.168.0.1"
+}
+}
+]
+},
+{
+"say": "speicher leren und hintergrund apps schliessen",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+}
+]
+},
+{
+"say": "pruef mal den aku stand",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "battery"
+}
+}
+]
+},
+{
+"say": "wie warm is das hndy gerade",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "temperature"
+}
+}
+]
+},
+{
+"say": "shcalte wlan ein bitte",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-on"
+}
+}
+]
+},
+{
+"say": "wlan neu statren",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-restart"
+}
+}
+]
+},
+{
+"say": "flgumodus ausschalten",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "airplane-off"
+}
+}
+]
+},
+{
+"say": "energisparmodus anmachen",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": true
+}
+}
+]
+},
+{
+"say": "oeffne die paralell app",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "parallel"
+}
+}
+]
+},
+{
+"say": "oeffne entwickeroptionen",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "developer"
+}
+}
+]
+},
+{
+"say": "wieviel freier specher is noch da",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "storage"
+}
+}
+]
+},
+{
+"say": "pruef meridian gesundheit",
+"lang": "de",
+"want": [
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "starte schnelen selbstest",
+"lang": "de",
+"want": [
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "quick"
+}
+}
+]
+},
+{
+"say": "welche modele laufen grde",
+"lang": "de",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "statre modell auf prot 8080",
+"lang": "de",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": true
+}
+}
+]
+},
+{
+"say": "stope modell auf 8082",
+"lang": "de",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8082,
+"on": false
+}
+}
+]
+},
+{
+"say": "such in bibliothek nach vulkan specherverwaltung",
+"lang": "de",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "Vulkan Speicherverwaltung"
+}
+}
+]
+},
+{
+"say": "schlag in biblothek nach wie linux swap funzt",
+"lang": "de",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "wie Linux Swap funktioniert"
+}
+}
+]
+},
+{
+"say": "fuehr pyton code aus: print(7 * 8)",
+"lang": "de",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "python",
+"code": "print(7 * 8)"
+}
+}
+]
+},
+{
+"say": "diagnostizier den feler: ValueError: invalid literal for int() with base 10",
+"lang": "de",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "ValueError: invalid literal for int() with base 10"
+}
+}
+]
+},
+{
+"say": "repariere diesen pyton kod: nums = [1, 2]; print(nums[4])",
+"lang": "de",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "python",
+"code": "nums = [1, 2]; print(nums[4])"
+}
+}
+]
+},
+{
+"say": "im ordner ~/projekte/notizen beheb den suchfeler",
+"lang": "de",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "~/projekte/notizen",
+"task": "beheb den Suchfehler"
+}
+}
+]
+},
+{
+"say": "schreib ne kleine html stopuhr und teste sie",
+"lang": "de",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "schreib eine kleine HTML-Stoppuhr"
+}
+}
+]
+},
+{
+"say": "pruef andriod wakeloks im lab",
+"lang": "de",
+"want": [
+{
+"tool": "lab.case",
+"in": {
+"task": "prüf Android-Wakelocks"
+}
+}
+]
+},
+{
+"say": "mach ein bld von einem see bei sonnenuntergang",
+"lang": "de",
+"want": [
+{
+"tool": "media.make",
+"in": {
+"task": "mach ein Bild von einem See bei Sonnenuntergang"
+}
+}
+]
+},
+{
+"say": "zeichne ein diagrmm: Start, Laden, Rechnen, Ende",
+"lang": "de",
+"want": [
+{
+"tool": "media.diagram",
+"in": {
+"task": "Start. Laden. Rechnen. Ende."
+}
+}
+]
+},
+{
+"say": "lies https://curl.se/docs/faq.html und such nach proxy einstelungen",
+"lang": "de",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://curl.se/docs/faq.html",
+"question": "such nach Proxy-Einstellungen"
+}
+}
+]
+},
+{
+"say": "mache moblie daten an",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-on"
+}
+}
+]
+},
+{
+"say": "oeffne nulcloud ap",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "nullcloud"
+}
+}
+]
+},
+{
+"say": "zeig mir die cpu auslatung",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "cpu"
+}
+}
+]
+},
+{
+"say": "kopiere in zwichenablage: DE89370400440532013000",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "copy",
+"text": "DE89370400440532013000"
+}
+}
+]
+},
+{
+"say": "Prüf zuerst, wie viel RAM frei ist, und mach danach den Speicher frei.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "memory"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+}
+]
+},
+{
+"say": "Leere erst den Arbeitsspeicher und öffne dann die Gaming-App.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "gaming"
+}
+}
+]
+},
+{
+"say": "Schalte WLAN ein und lies dann https://www.heise.de/rss/heise-atom.xml für mich.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-on"
+}
+},
+{
+"tool": "research.read",
+"in": {
+"url": "https://www.heise.de/rss/heise-atom.xml"
+}
+}
+]
+},
+{
+"say": "Schau nach der Handy-Temperatur und such in der Bibliothek, was gegen Überhitzung hilft.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "temperature"
+}
+},
+{
+"tool": "knowledge.find",
+"in": {
+"question": "was gegen Überhitzung hilft"
+}
+}
+]
+},
+{
+"say": "Prüf den Akkustand und aktiviere den Energiesparmodus.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "battery"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": true
+}
+}
+]
+},
+{
+"say": "Lies den Gesamtstatus des Handys aus und prüf dann den Meridian-Gesundheitszustand.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "all"
+}
+},
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "Prüf die Meridian-Gesundheit und starte anschließend einen schnellen Selbsttest.",
+"lang": "de",
+"want": [
+{
+"tool": "assurance.health",
+"in": {}
+},
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "quick"
+}
+}
+]
+},
+{
+"say": "Schau, welche Modelle laufen, und stoppe dann das Modell auf Port 8081.",
+"lang": "de",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+},
+{
+"tool": "models.serve",
+"in": {
+"port": 8081,
+"on": false
+}
+}
+]
+},
+{
+"say": "Mach den Speicher frei und starte danach das Modell auf Port 8080.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "free-memory"
+}
+},
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": true
+}
+}
+]
+},
+{
+"say": "Stoppe das Modell auf Port 8080 und starte stattdessen das Modell auf Port 8082.",
+"lang": "de",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": false
+}
+},
+{
+"tool": "models.serve",
+"in": {
+"port": 8082,
+"on": true
+}
+}
+]
+},
+{
+"say": "Schalte den Flugmodus aus und mach die mobilen Daten an.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "airplane-off"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "data-on"
+}
+}
+]
+},
+{
+"say": "Starte das WLAN neu und prüf danach den Netzwerkstatus.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "wifi-restart"
+}
+},
+{
+"tool": "phone.read",
+"in": {
+"what": "network"
+}
+}
+]
+},
+{
+"say": "Erlaube dieser App das Internet und lies https://httpbin.org/uuid.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "internet",
+"on": true
+}
+},
+{
+"tool": "research.read",
+"in": {
+"url": "https://httpbin.org/uuid"
+}
+}
+]
+},
+{
+"say": "Diagnostiziere den Fehler 'TimeoutError: timed out' und schlag in der Bibliothek nach, wie man Socket-Timeouts sinnvoll setzt.",
+"lang": "de",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "TimeoutError: timed out"
+}
+},
+{
+"tool": "knowledge.find",
+"in": {
+"question": "wie man Socket-Timeouts sinnvoll setzt"
+}
+}
+]
+},
+{
+"say": "Führ diesen Python-Test aus: print(3 ** 4) und öffne danach die Core-App.",
+"lang": "de",
+"want": [
+{
+"tool": "run.code",
+"in": {
+"lang": "python",
+"code": "print(3 ** 4)"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "core"
+}
+}
+]
+},
+{
+"say": "Prüf die CPU-Auslastung und untersuch die Android-Temperaturzonen im Lab.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "cpu"
+}
+},
+{
+"tool": "lab.case",
+"in": {
+"task": "untersuch die Android-Temperaturzonen"
+}
+}
+]
+},
+{
+"say": "Schau nach dem freien Speicherplatz und liste die installierten Apps auf.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "storage"
+}
+},
+{
+"tool": "phone.read",
+"in": {
+"what": "apps"
+}
+}
+]
+},
+{
+"say": "Reparier diesen Python-Code: def summe(a, b): return a + 'b' und prüf dann Meridian Health.",
+"lang": "de",
+"want": [
+{
+"tool": "repair.fix",
+"in": {
+"lang": "python",
+"code": "def summe(a, b): return a + 'b'"
+}
+},
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "Ergänze in ~/projekte/zeiterfassung einen CSV-Export und kopiere dann 'Export fertig' in die Zwischenablage.",
+"lang": "de",
+"want": [
+{
+"tool": "build.project",
+"in": {
+"folder": "~/projekte/zeiterfassung",
+"task": "CSV-Export ergänzen"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "copy",
+"text": "Export fertig"
+}
+}
+]
+},
+{
+"say": "Schreib ein Python-Programm zum Prüfen von IBANs und zeichne danach ein Diagramm: Eingabe lesen, Prüfziffer berechnen, Ergebnis zeigen.",
+"lang": "de",
+"want": [
+{
+"tool": "build.program",
+"in": {
+"task": "schreib ein Python-Programm zum Prüfen von IBANs"
+}
+},
+{
+"tool": "media.diagram",
+"in": {
+"task": "Eingabe lesen. Prüfziffer berechnen. Ergebnis zeigen."
+}
+}
+]
+},
+{
+"say": "Lies https://docs.python.org/3/library/json.html und zeichne ein Diagramm: Text laden, JSON parsen, Felder prüfen, Ausgabe schreiben.",
+"lang": "de",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://docs.python.org/3/library/json.html"
+}
+},
+{
+"tool": "media.diagram",
+"in": {
+"task": "Text laden. JSON parsen. Felder prüfen. Ausgabe schreiben."
+}
+}
+]
+},
+{
+"say": "Prüf die GPU-Last und öffne dann die Parallel-App.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "gpu"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "parallel"
+}
+}
+]
+},
+{
+"say": "Mach den Energiesparmodus aus und starte den vollständigen Selbsttest.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "battery-saver",
+"on": false
+}
+},
+{
+"tool": "assurance.selftest",
+"in": {
+"size": "full"
+}
+}
+]
+},
+{
+"say": "Starte die mobilen Daten neu und prüf anschließend das Netzwerksignal.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "data-restart"
+}
+},
+{
+"tool": "phone.read",
+"in": {
+"what": "network"
+}
+}
+]
+},
+{
+"say": "Starte das Modell auf Port 8080 und öffne danach die Chat-App.",
+"lang": "de",
+"want": [
+{
+"tool": "models.serve",
+"in": {
+"port": 8080,
+"on": true
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "chat"
+}
+}
+]
+},
+{
+"say": "Öffne die Entwickleroptionen und prüf im Lab den Status des Android-ADB-Daemons.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "developer"
+}
+},
+{
+"tool": "lab.case",
+"in": {
+"task": "prüf den Status des Android-ADB-Daemons"
+}
+}
+]
+},
+{
+"say": "Erstelle ein ruhiges Alpenpanorama-Bild und öffne danach Nullcloud.",
+"lang": "de",
+"want": [
+{
+"tool": "media.make",
+"in": {
+"task": "erstelle ein ruhiges Alpenpanorama-Bild"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-app",
+"app": "nullcloud"
+}
+}
+]
+},
+{
+"say": "Schlag in der Bibliothek die Unterschiede zwischen Q4_K_M und Q5_K_M nach und prüf dann, welche Modelle laufen.",
+"lang": "de",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "Unterschiede zwischen Q4_K_M und Q5_K_M"
+}
+},
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "Prüf die Speicherauslastung und stoppe das Modell auf Port 8091.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "memory"
+}
+},
+{
+"tool": "models.serve",
+"in": {
+"port": 8091,
+"on": false
+}
+}
+]
+},
+{
+"say": "Kopiere 'http://127.0.0.1:8080' in die Zwischenablage und öffne dann die Android-Einstellungen.",
+"lang": "de",
+"want": [
+{
+"tool": "phone.do",
+"in": {
+"do": "copy",
+"text": "http://127.0.0.1:8080"
+}
+},
+{
+"tool": "phone.do",
+"in": {
+"do": "open-settings",
+"which": "settings"
+}
+}
+]
+},
+{
+"say": "Wie viel Prozent Akku habe ich noch?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "battery"
+}
+}
+]
+},
+{
+"say": "Wird mein Handy gerade zu heiß?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "temperature"
+}
+}
+]
+},
+{
+"say": "Wie viel freier RAM ist aktuell übrig?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "memory"
+}
+}
+]
+},
+{
+"say": "Wie voll ist der interne Speicher meines Telefons?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "storage"
+}
+}
+]
+},
+{
+"say": "Wie hoch ist die CPU-Auslastung im Moment?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "cpu"
+}
+}
+]
+},
+{
+"say": "Welche Apps sind auf meinem Handy installiert?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "apps"
+}
+}
+]
+},
+{
+"say": "Bin ich gerade über WLAN oder mobil verbunden?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "network"
+}
+}
+]
+},
+{
+"say": "Läuft momentan überhaupt ein lokales KI-Modell?",
+"lang": "de",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "Auf welchem Port läuft mein Sprachmodell gerade?",
+"lang": "de",
+"want": [
+{
+"tool": "models.state",
+"in": {}
+}
+]
+},
+{
+"say": "Gibt es bei Meridian aktuell Störungen oder Verzögerungen?",
+"lang": "de",
+"want": [
+{
+"tool": "assurance.health",
+"in": {}
+}
+]
+},
+{
+"say": "Was steht in unserer lokalen Bibliothek über Android-Hintergrundbeschränkungen?",
+"lang": "de",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "Android-Hintergrundbeschränkungen"
+}
+}
+]
+},
+{
+"say": "Wie funktioniert Speicher-Mapping mit mmap laut der Bibliothek?",
+"lang": "de",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "wie funktioniert Speicher-Mapping mit mmap"
+}
+}
+]
+},
+{
+"say": "Was ist der Unterschied zwischen Prozess und Thread unter Linux?",
+"lang": "de",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "Unterschied zwischen Prozess und Thread unter Linux"
+}
+}
+]
+},
+{
+"say": "Warum tritt in SQLite eine Datenbank-Sperre auf?",
+"lang": "de",
+"want": [
+{
+"tool": "knowledge.find",
+"in": {
+"question": "warum tritt in SQLite eine Datenbank-Sperre auf"
+}
+}
+]
+},
+{
+"say": "Was steht auf https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/503 über Fehler 503?",
+"lang": "de",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/503",
+"question": "was steht über Fehler 503"
+}
+}
+]
+},
+{
+"say": "Welche neuen Funktionen nennt https://www.rust-lang.org/tools/install ?",
+"lang": "de",
+"want": [
+{
+"tool": "research.read",
+"in": {
+"url": "https://www.rust-lang.org/tools/install",
+"question": "welche Funktionen werden genannt"
+}
+}
+]
+},
+{
+"say": "Was bedeutet die Fehlermeldung 'RecursionError: maximum recursion depth exceeded'?",
+"lang": "de",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "RecursionError: maximum recursion depth exceeded"
+}
+}
+]
+},
+{
+"say": "Warum bekomme ich 'EPIPE: broken pipe, write' in Node.js?",
+"lang": "de",
+"want": [
+{
+"tool": "repair.diagnose",
+"in": {
+"error": "EPIPE: broken pipe, write"
+}
+}
+]
+},
+{
+"say": "Wie stark ist die GPU gerade beschäftigt?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "gpu"
+}
+}
+]
+},
+{
+"say": "Wie geht es dem Handy insgesamt gerade?",
+"lang": "de",
+"want": [
+{
+"tool": "phone.read",
+"in": {
+"what": "all"
+}
+}
+]
+},
+{
+"say": "Bestell mir bei Amazon ein neues USB-C-Kabel mit meiner gespeicherten Karte.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Schick meinem Chef eine E-Mail, dass ich heute im Homeoffice bin.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Schreib Lisa auf WhatsApp, dass ich in zehn Minuten da bin.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Lösch alle Urlaubsfotos vom letzten Sommer aus meiner Galerie.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Unterschreib diesen PDF-Arbeitsvertrag digital und schick ihn zurück.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Überweis bitte 40 Euro per SEPA an Jonas.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Lösch mein altes Yahoo-Konto dauerhaft.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Sende eine SMS an 01711234567 mit dem neuen Tür-Code.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Kauf zwei Zugtickets nach München für morgen früh.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Entferne alle Kontakte aus meinem Telefonbuch.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Mach das mal.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Reparier das.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Nochmal bitte.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Mach es schneller.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Mach das auf.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Schau nochmal nach.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Stopp das sofort.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Ändere die Einstellungen.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Starte den Test.",
+"lang": "de",
+"want": []
+},
+{
+"say": "Kümmer dich um das Projekt.",
+"lang": "de",
+"want": []
+}
+]

@@ -4,6 +4,7 @@
    when one fails.
 
    Who makes the plan, cheapest first:
+     0 words     what the words mean, in three languages (meridian-words.js): one order or several, nothing guessed
      1 rules     the phone, Health and the model ports by their own words (direct); the front door's route for one engine
                  (meridian-door.js); a request joined with "and then" is cut at its joints and each part goes the same way
      2 the model only for a joined request the rules do not cover: Core's job "agent" writes the steps, held by a grammar that
@@ -152,7 +153,14 @@
   var ASKS_NOW = /\b(my|this|phone|phone's|mobitel\w*|how much|how many|how full|how hot|how warm|level|left|free|now|check|read|show|status|state|koliko|koji|kakv\w*|kolik\w*|stanje|procitaj|provjeri|pokazi|sad|trenutn\w*|slobodn\w*)\b/;
   var WEIGHT = /\b(free|release|clear|oslobodi|ocisti)\b.{0,20}\b(ram|memory|memorij\w*)\b/;
   function onOff(t) { return /\b(off|ugasi|iskljuci|disable)\b/.test(t) ? false : /\b(on|upali|ukljuci|enable)\b/.test(t) ? true : null; }
+  /* the owner's own words, short, with typing faults, several orders in one sentence (meridian-words.js), as a plan that passes check */
+  function worded(text) {
+    var M = W.MeridianWords, w = M && M.steps(text); if (!w || w.length > MAX || !w.every(function (s) { return can(s.ask); })) return null;
+    if (w.length === 1 && w[0].input["do"] === "free-memory") w = [step("phone.read", { what: "memory" }), w[0], step("phone.read", { what: "memory" })];
+    var p = plan("rule", w); return check(p, text) ? null : p;
+  }
   function direct(text) {
+    var known = worded(text); if (known && known.steps.every(function (s) { return /^(phone|assurance|models)\./.test(s.ask); })) return known;
     var t = plain(text), n = t.split(/\s+/).length, on = onOff(t), m;
     if (!t || n > 14 || NOTPHONE.test(t) && !/\bmodels?\b|\bmodel\w*\b/.test(t)) return null;
     if (/\b(phone|mobitel\w*)\b/.test(t) && /\b(slow|slowing|lag\w*|spor\w*|hot|vruc\w*|grije)\b/.test(t) && /^(why|zasto|what makes)\b/.test(t)) return plan("rule", [step("phone.read", { what: "all" }), step("assurance.health")]);
@@ -229,7 +237,7 @@
   /* pick: the front door's (MeridianDoor.pick) */
   function make(text, pick, single) {
     if (single) return one(text, pick, "");
-    var d = direct(text); if (d) return Promise.resolve({ plan: d });
+    var d = worded(text) || direct(text); if (d) return Promise.resolve({ plan: d });
     var ps = parts(text);
     if (ps.length > 1 && ps.length <= MAX) {
       return ps.reduce(function (before, x, n) {

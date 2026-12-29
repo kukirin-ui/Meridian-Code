@@ -43,8 +43,9 @@ function load(app, opts) {
     TextDecoder, TextEncoder, Intl, BigInt, localStorage: storage(), sessionStorage: storage() };
   for (const k of ["document", "navigator", "location", "indexedDB", "fetch", "atob", "btoa", "getComputedStyle", "matchMedia", "addEventListener", "removeEventListener", "dispatchEvent",
     "Image", "FileReader", "Blob", "URL", "CSS", "performance", "history", "screen", "alert", "confirm", "prompt", "MutationObserver", "ResizeObserver", "IntersectionObserver",
-    "AbortController", "Worker", "DOMParser", "Notification", "scrollTo", "Event", "CustomEvent", "XMLHttpRequest", "WebSocket", "AudioContext", "speechSynthesis", "crypto",
+    "AbortController", "Worker", "Notification", "scrollTo", "Event", "CustomEvent", "XMLHttpRequest", "WebSocket", "AudioContext", "speechSynthesis", "crypto",
     "HTMLElement", "Element", "Node", "devicePixelRatio", "innerWidth", "innerHeight", "visualViewport", "caches", "open", "close", "print", "getSelection", "postMessage", "onerror", "scrollX", "scrollY", "pageXOffset", "pageYOffset", "outerWidth", "outerHeight", "speechRecognition", "webkitSpeechRecognition", "SpeechSynthesisUtterance", "MediaRecorder", "Audio", "OffscreenCanvas", "Path2D", "ImageData", "createImageBitmap", "BroadcastChannel", "isSecureContext", "origin"]) g0[k] = s;
+  g0.DOMParser = require("./minidom.js").DOMParser;   /* a page that is read is a real document, not a stand-in that never ends */
   const nat = new Set(); (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (/^(found|node_modules|build)$/.test(e.name) || e.name.startsWith(".")) continue; const p = path.join(d, e.name);
     if (e.isDirectory()) walk(p); else if (e.name.endsWith(".java")) { const t = fs.readFileSync(p, "utf8"), rx = /addJavascriptInterface\([^;]*?"([A-Za-z_$][\w$]*)"\s*\)/g; let m; while ((m = rx.exec(t))) nat.add(m[1]); } } })(ROOT);
   /* no native bridge: each app must work without them (the page is also opened in a browser for its tests) */

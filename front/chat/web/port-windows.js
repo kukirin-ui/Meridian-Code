@@ -141,8 +141,8 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     return b && b.tg ? benchFmt(b.tg) + " t/s (speed test)" : "speed not measured";
   }
   function presetOf(port) { return MP() && !isSearch(port) ? MP().profile(port) : ""; }
-  function presetShort(v) { return { gpu: "GPU build", cpu: "CPU build", mine: "my build", package: "Termux package" }[v] || v; }
-  function presetSeg(v) { return { gpu: "GPU", cpu: "CPU", mine: "Mine", package: "Package" }[v] || v; }
+  function presetShort(v) { return { gpu: "GPU build", cpu: "CPU build", moe: "MoE engine", mine: "my build", package: "Termux package" }[v] || v; }
+  function presetSeg(v) { return { gpu: "GPU", cpu: "CPU", moe: "MoE", mine: "Mine", package: "Package" }[v] || v; }
 
   /* ---------------------------------------------------------------- what a port does */
   function say(port, line) { var a = S.out[port] = S.out[port] || []; String(line).split("\n").forEach(function (l) { a.push(l); }); while (a.length > 300) a.shift(); paintTerm(port); }

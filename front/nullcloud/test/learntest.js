@@ -6,61 +6,6 @@ const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 
-function el(tag, attrs, kids) {
-  const node = { tagName: String(tag || "div").toUpperCase(), attrs: attrs || {}, children: kids || [], parent: null };
-  node.getAttribute = function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; };
-  node.closest = function () { return null; };
-  node.remove = function () { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); };
-  Object.defineProperty(node, "textContent", { get() { return (this.attrs._text || "") + this.children.map((c) => c.textContent).join(""); } });
-  node.querySelectorAll = function (sel) {
-    if (sel === ":scope > p") return this.children.filter((c) => c.tagName === "P");
-    const parts = String(sel).split(",").map((s) => s.trim());
-    const out = [];
-    (function walk(n) {
-      (n.children || []).forEach((c) => {
-        if (parts.some((p) => hit(c, p))) out.push(c);
-        walk(c);
-      });
-    })(this);
-    return out;
-  };
-  node.querySelector = function (sel) { return this.querySelectorAll(sel)[0] || null; };
-  node.children.forEach((c) => { c.parent = node; });
-  return node;
-}
-function hit(node, sel) {
-  const m = String(sel).match(/^(\w+|\*)?(?:\.([-\w]+))?(?:\[([^\]]+)\])?$/);
-  if (!m || (!m[1] && !m[2] && !m[3])) return false;
-  if (m[1] && m[1] !== "*" && node.tagName !== m[1].toUpperCase()) return false;
-  if (m[2] && String(node.attrs.class || "").split(/\s+/).indexOf(m[2]) < 0) return false;
-  if (m[3]) {
-    const kv = m[3].split("="), key = kv[0], val = kv[1] != null ? kv[1].replace(/^['"]|['"]$/g, "") : null;
-    if (node.getAttribute(key) == null) return false;
-    if (val != null && node.getAttribute(key) !== val) return false;
-  }
-  return true;
-}
-function parseHtml(html) {
-  const title = (String(html).match(/<title>([^<]*)<\/title>/i) || [, ""])[1];
-  const paras = [];
-  const links = [];
-  let m;
-  const reP = /<p>([\s\S]*?)<\/p>/gi;
-  while ((m = reP.exec(html))) paras.push(el("p", { _text: m[1].replace(/<[^>]+>/g, "") }, []));
-  const reA = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
-  while ((m = reA.exec(html))) {
-    const href = (m[1].match(/href="([^"]*)"/) || [, ""])[1];
-    const cls = (m[1].match(/class="([^"]*)"/) || [, ""])[1];
-    links.push(el("a", { href: href, class: cls, _text: m[2].replace(/<[^>]+>/g, "") }, []));
-  }
-  const article = el("article", {}, paras);
-  const body = el("body", {}, [article].concat(links));
-  const doc = el("html", {}, [body]);
-  doc.title = title;
-  doc.body = body;
-  return doc;
-}
-
 const para = "Copper wire carries current on this phone when the model is local and the layers stay on the device. ";
 const article = "<html><head><title>Copper</title></head><body><article>"
   + "<p>" + para.repeat(3) + "</p><p>" + para.repeat(3) + "</p><p>" + para.repeat(3) + "</p>"
@@ -69,8 +14,7 @@ const searchOf = (hrefs) => "<html><body>" + hrefs.map((h) => '<a class="result-
 
 const n = K.app("nullcloud");
 n.ctx.URL = URL;
-n.ctx.DOMParser = function DOMParser() {};
-n.ctx.DOMParser.prototype.parseFromString = function (html) { return parseHtml(html); };
+n.ctx.DOMParser = require("../../../tools/check/minidom.js").DOMParser;
 
 function arm() {
   return n.run("(function () {\n"
@@ -177,7 +121,7 @@ function arm() {
   const loop = pdf.slice(pdf.indexOf("static Result extract"), pdf.indexOf("static String[] meta") > 0 ? pdf.length : pdf.length);
   ok(!/boolean cut = n > MAX_PAGES/.test(pdf), "a PDF longer than 120 pages is still read up to the cap");
   ok(/if \(n > MAX_PAGES\) cut = true;/.test(pdf) && /r\.truncated = cut;/.test(pdf), "passing the page cap sets truncated after the pages are read");
-  ok(/if \(!r\.truncated && r\.text\.trim\(\)\.length\(\) < 20\) r\.error/.test(pdf), "a short complete PDF is the unreadable-text error, not a truncation");
+  ok(/if \(!r\.truncated && Pages\.scan\(r\.text, false\) != null\) r\.error/.test(pdf), "a short complete PDF is the unreadable-text error, not a truncation");
   ok(/r\.truncated = true;/.test(pdf) && /Could not finish reading that PDF/.test(pdf), "an extraction that throws after some text keeps that text and marks it incomplete");
 
   /* bodyShort lives in fetch/download's plain-Java NcRangeDownload (one Content-Range reader; its JUnit test has every

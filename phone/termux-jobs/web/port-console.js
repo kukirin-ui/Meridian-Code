@@ -2,7 +2,7 @@
 (function (W) {
   "use strict";
   function quote(v) {
-    try { if (typeof W.sq === "function") return W.sq(v); } catch (e) { }
+    try { if (typeof W.sq === "function") return W.sq(v); } catch (e) { /* no quoter: the quotes are added here */ }
     return "'" + String(v).replace(/'/g, "'\\''") + "'";
   }
   function shellScript(port, cwd, cmd) {

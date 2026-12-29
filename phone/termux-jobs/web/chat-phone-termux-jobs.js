@@ -14,7 +14,7 @@ const JOBS = { seq: 0, cur: 0, done: {}, label: {}, t0: {}, quiet: {} };
 let jobPillT = 0;
 
 function cleanTermux(s){
-  return String(s||"").replace(/\u001b\[[0-9;]*[A-Za-z]/g,"").split("\n").map(function(l){ return l.replace(/\r$/,""); }).filter(function(l){
+  return MeridianText.screen(s).split("\n").filter(function(l){
     const t=l.trim();
     if(!t) return false;
     if(/^exit -?\d+$/.test(t)) return false;
@@ -104,7 +104,7 @@ function jobReading() { return !!((MeridianPage.need("chat.live") && MeridianPag
 function jobKeep(id, st) { if (!id || JOBS.done[id]) return; JOBS.done[id] = st; const ks = Object.keys(JOBS.done); if (ks.length > 40) delete JOBS.done[ks[0]]; jobShow(); }
 function jobPeek() {
   if (JOBS.live && JOBS.live[JOBS.cur]) return null;   /* the slot's answer is not a Core job's */
-  let st = null; try { st = JSON.parse(MeridianPhone.jobStatus() || "{}"); } catch (e) { }
+  let st = null; try { st = JSON.parse(MeridianPhone.jobStatus() || "{}"); } catch (e) { /* not JSON: this look is not the end */ }
   if (st && st.done && JOBS.cur && !JOBS.done[JOBS.cur]) jobKeep(JOBS.cur, st);
   return st;
 }
@@ -153,7 +153,7 @@ function jobCancel(id) {
     jobKeep(id, { done: true, out: "", code: 143, stopped: true }); return;
   }
   if (id !== JOBS.cur) return;
-  try { MeridianPhone.cancelJob(); } catch (e) { }
+  try { MeridianPhone.cancelJob(); } catch (e) { /* the phone may not cancel: the page still stops */ }
   jobKeep(id, { done: true, out: "", code: 143, stopped: true });
 }
 /* what a job is, in a few words, from its script (the pill at the bottom says it while it runs) */

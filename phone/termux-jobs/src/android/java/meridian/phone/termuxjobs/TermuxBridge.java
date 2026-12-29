@@ -166,7 +166,7 @@ public final class TermuxBridge {
         if (!installed()) return "missing";
         if (setup == null || setup.length() == 0 || setup.length() > 2000) return "refused";
         act.runOnUiThread(() -> {
-            try { android.content.ClipboardManager c = (android.content.ClipboardManager) act.getSystemService("clipboard"); if (c != null) c.setPrimaryClip(android.content.ClipData.newPlainText("meridian", setup)); } catch (Exception e) { }
+            try { android.content.ClipboardManager c = (android.content.ClipboardManager) act.getSystemService("clipboard"); if (c != null) c.setPrimaryClip(android.content.ClipData.newPlainText("meridian", setup)); } catch (Exception e) { /* no clipboard: the note still shows */ }
             if (note != null && note.length() > 0 && note.length() < 400) android.widget.Toast.makeText(act, note, android.widget.Toast.LENGTH_LONG).show();
             if (allowed()) { openTermuxApp(); return; }
             openAfterPermission = true;
@@ -183,7 +183,7 @@ public final class TermuxBridge {
     /** the battery page of Termux, so the owner can let it run unrestricted */
     @JavascriptInterface public void termuxBattery() {
         act.runOnUiThread(() -> {
-            try { act.startActivity(new Intent("android.settings.APPLICATION_DETAILS_SETTINGS").setData(Uri.parse("package:com.termux")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { }
+            try { act.startActivity(new Intent("android.settings.APPLICATION_DETAILS_SETTINGS").setData(Uri.parse("package:com.termux")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { /* a missing settings page is not a crash */ }
         });
     }
 
@@ -223,12 +223,12 @@ public final class TermuxBridge {
         JOB.started = false; JOB.token = PageJob.token(random);
         int port = 0;
         try {
-            ServerSocket old = socket; socket = null; if (old != null) try { old.close(); } catch (Exception e) { }
+            ServerSocket old = socket; socket = null; if (old != null) try { old.close(); } catch (Exception e) { /* the old port is already closed */ }
             final ServerSocket ss = new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"));
             socket = ss;
             new Thread(() -> read(ss), "meridian-termux-live").start();
             port = ss.getLocalPort();
-        } catch (Exception e) { }
+        } catch (Exception e) { /* no live port: the result still comes back */ }
         String script = PageJob.script(cmd, port, JOB.token, "MERIDIAN_RUN_" + PageJob.token(random));
         Intent i = intent(script, true);
         Intent back = new Intent(act, receiver).setAction(RESULT_ACTION).putExtra("gen", g);
@@ -236,7 +236,7 @@ public final class TermuxBridge {
         final int p = port;
         if (send(i)) { if (p > 0) ui.postDelayed(() -> { if (JOB.timeout(g)) tell("timeout", ""); }, 20000); return g; }
         openTermuxApp();
-        try { Thread.sleep(1200); } catch (InterruptedException e) { }
+        try { Thread.sleep(1200); } catch (InterruptedException e) { /* the pause can be cut short */ }
         if (send(i)) {
             act.runOnUiThread(this::backToFront);
             if (p > 0) ui.postDelayed(() -> { if (JOB.timeout(g)) tell("timeout", ""); }, 20000);
@@ -260,12 +260,12 @@ public final class TermuxBridge {
                 String l;
                 while ((l = r.readLine()) != null) live.line(l, android.os.SystemClock.uptimeMillis());
                 live.end();
-            } catch (Exception e) {
-            } finally { try { s.close(); } catch (Exception e) { } }
+            } catch (Exception e) { /* the line ended: the result comes in later */
+            } finally { try { s.close(); } catch (Exception e) { /* the line is already closed */ } }
         }
     }
 
-    static void closeSocket() { ServerSocket s = socket; if (s != null) try { s.close(); } catch (Exception e) { } }
+    static void closeSocket() { ServerSocket s = socket; if (s != null) try { s.close(); } catch (Exception e) { /* the port is already closed */ } }
 
     /* ------------------------------------------------------------------ Android around it */
 
@@ -298,7 +298,7 @@ public final class TermuxBridge {
 
     /** x and L: the owner linked Termux (allow-external-apps set) */
     boolean linked() { try { return prefs().getBoolean("linked", false); } catch (Exception e) { return false; } }
-    void setLinked(boolean on) { try { prefs().edit().putBoolean("linked", on).apply(); } catch (Exception e) { } }
+    void setLinked(boolean on) { try { prefs().edit().putBoolean("linked", on).apply(); } catch (Exception e) { /* no storage: the link flag is not kept */ } }
     SharedPreferences prefs() { return act.getSharedPreferences("meridian_link", 0); }
 
     /** p and r(1): true when allowed; else the prompt (or, once denied for good, the app's settings page) */
@@ -313,7 +313,7 @@ public final class TermuxBridge {
                 }
                 asked = true; prompting = true;
                 act.requestPermissions(new String[] { PERMISSION }, PERMISSION_REQUEST);
-            } catch (Exception e) { }
+            } catch (Exception e) { /* no prompt: the caller already says permission */ }
         });
         return false;
     }
@@ -325,11 +325,11 @@ public final class TermuxBridge {
             if (i == null) return;
             i.addFlags(0x10010000);
             act.startActivity(i);
-        } catch (Exception e) { }
+        } catch (Exception e) { /* Termux did not open: the caller already knows */ }
     }
 
     /** i(2): Chat back in front after Termux was woken */
-    void backToFront() { try { act.startActivity(new Intent(act, act.getClass()).addFlags(0x20030000)); } catch (Exception e) { } }
+    void backToFront() { try { act.startActivity(new Intent(act, act.getClass()).addFlags(0x20030000)); } catch (Exception e) { /* the activity is gone: the job still runs */ } }
 
     /** M */
     void notice(String kind, String text) {

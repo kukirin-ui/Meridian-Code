@@ -93,4 +93,14 @@ public class LearnGateTest {
         assertEquals(6000, i);
         for (Object o : (List<Object>) g.get("hosts")) { Map<String, Object> h = (Map<String, Object>) o; assertEquals((String) h.get("u"), h.get("d"), LearnGate.registrable((String) h.get("u"))); }
     }
+
+    /** a hundred cards written from the gate's own description by someone who had not seen its tests: numbers changed, sentences that are not in the source, one domain dressed as two */
+    @SuppressWarnings("unchecked")
+    @Test public void ahundredCardsFromOutside() throws Exception {
+        List<Object> all; try (InputStream in = getClass().getResourceAsStream("/hundred-cards.json")) { all = (List<Object>) Json.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8)); }
+        assertEquals(100, all.size()); List<String> no = new ArrayList<>();
+        for (Object o : all) { Map<String, Object> c = (Map<String, Object>) o; LearnGate.Decision d = LearnGate.check((String) c.get("raw"));
+            if (d.allow != (Boolean) c.get("allow")) no.add(c.get("id") + ": expected " + c.get("allow") + ", " + d.allow + " (" + d.reason + ")"); }
+        assertEquals(String.join("\n", no), 0, no.size());
+    }
 }

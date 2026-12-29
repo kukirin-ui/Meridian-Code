@@ -13,7 +13,7 @@ const ok = (condition, name, detail) => {
     + "window.MeridianWork = {};"
     + "MeridianWork.cancel = function (id) { window.__cancelledCoreJobs.push(id); };"
     + "window.loraFor = function () { return null; };"
-    + "window.MeridianJobs = { available: function () { return true; }, http: function (request, options) { options.onStart('chat-timeout-job'); return Promise.reject(new Error('simulated timeout')); } };"
+    + "window.MeridianJobs = { available: function () { return true; }, http: function (request, options) { if (/numbers\\.json$/.test(request.url)) return Promise.resolve({ ok: false }); options.onStart('chat-timeout-job'); return Promise.reject(new Error('simulated timeout')); } };"
     + "corePending([]);");
   await a.run("coreAnswerOnce({ baseUrl: 'http://127.0.0.1:8080/v1', model: 'local', messages: [] },"
     + "{ name: 'Primary' }, cfg, null).then(function (result) { window.__coreTimeoutResult = result; });");

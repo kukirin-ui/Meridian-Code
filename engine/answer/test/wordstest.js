@@ -7,7 +7,7 @@ const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !==
   const a = K.app("chat"), J = (c) => JSON.parse(a.run("JSON.stringify(" + c + ")") || "null");
   a.run(`SEEN = []; X.mesh = X.mesh || {}; chatOn("words", function () { SEEN.push(live.text); });
     MeridianJobs.available = function () { return true; }; registeredChatPort = function () { return true; };
-    MeridianJobs.http = function (spec, o) { SPEC = spec; o.onStart("a1");
+    MeridianJobs.http = function (spec, o) { if (/numbers\\.json$/.test(spec.url)) return Promise.resolve({ ok: false }); SPEC = spec; o.onStart("a1");
       ["", "<think>so", "<think>so</think>Zag", "<think>so</think>Zag", "<think>so</think>Zagreb."].forEach(function (t) { o.onProgress({ state: "running", text: t }); });
       return Promise.resolve({ ok: true, code: 200, ms: 5, text: JSON.stringify({ id: "x", object: "chat.completion", created: 1, model: "m", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "Zagreb." } }], usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 } }) }); };`);
   a.run('R = null; Q = coreAnswerOnce({ baseUrl: "http://127.0.0.1:8080/v1", messages: [{ role: "user", content: "x" }], chat: "c" }, null, cfg, null).then(function (r) { R = r; })'); await a.run("Q");

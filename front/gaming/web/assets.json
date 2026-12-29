@@ -1,6 +1,7 @@
 {
  "_doc": "Gaming's www/. Shared files are pointers to the station that owns them. Nothing here is a second copy of that file.",
  "include": {
+  "meridian-text.js": "kernel/text/web/meridian-text.js",
   "meridian-page.js": "kernel/page/web/meridian-page.js",
   "meridian-clock.js": "kernel/clock/web/meridian-clock.js",
   "meridian-open.js": "front/shell/web/meridian-open.js",
@@ -57,6 +58,7 @@
   "meridian-health.js": "care/health/web/meridian-health.js",
   "meridian-selftest.js": "update/setup/web/meridian-selftest.js",
   "meridian-plan.js": "voice/aurora/web/meridian-plan.js",
+  "meridian-words.js": "voice/aurora/web/meridian-words.js",
   "meridian-stop-apps.js": "hardware/task-killer/web/meridian-stop-apps.js",
   "meridian-door.js": "voice/aurora/web/meridian-door.js",
   "meridian-aurora.js": "voice/aurora/web/meridian-aurora.js",

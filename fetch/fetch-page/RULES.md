@@ -19,7 +19,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: PageReaderTest.readsTextAsTheOldShell, including configured-origin and cross-origin redirect cases.
 2. A page is read only from a public HTTPS host; DNS results are pinned to the checked addresses, every redirect is revalidated, and private/shared/reserved addresses are refused.  
    Checked by: PageReaderTest.onlyPublicHosts, readsTextAsTheOldShell (including redirect checks), and PinnedHttpsTest.
-3. What the page gets is text: tags, scripts and styles out, at most 4,000 characters; the old words for every refusal.  
+3. What the app's page gets is the page itself without programs, styles, drawings and remarks, at most 4 MB, in its own letters (server, byte order mark, meta); the old words for every refusal. What is written on it is found in one place, web/meridian-reader.js.  
    Checked by: PageReaderTest.readsTextAsTheOldShell, textKeepsAtMost4000.
 
 5. research.read sends nothing out while the internet switch is off, does not read a page robots.txt keeps from programs, and says whether the text is from the web or a kept copy.  

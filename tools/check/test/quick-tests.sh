@@ -49,6 +49,8 @@ change tools/release.sh 1; go quick || bad "quick passes after another tool chan
 ! grep -q test_check.py "$T/log" || bad "the broken copies stay out when only another tool changed"
 change tools/check/new.py 1; go quick || bad "quick passes after the checker changed"
 grep -q test_check.py "$T/log" || bad "the broken copies run when the checker changed"
+change notes.md 3; go quick || bad "quick passes after them"
+! grep -q test_check.py "$T/log" || bad "the broken copies that passed in a quick run are not run again for the next commit"
 
 change a/one/test/fasttest.js 'process.exit(1);'
 ! go quick || bad "a failing test fails the quick run"

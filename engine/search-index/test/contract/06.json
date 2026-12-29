@@ -1,0 +1,8 @@
+{
+  "n": 6,
+  "note": "good skill search",
+  "method": "POST",
+  "path": "/search",
+  "status": 200,
+  "body": "{\"results\":[{\"id\":\"skill:S-01\",\"kind\":\"skill\",\"cosine\":0.9186351706583682,\"rerank\":1.0}]}"
+}

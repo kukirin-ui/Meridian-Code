@@ -1,0 +1,8 @@
+{
+  "n": 31,
+  "note": "embedding answers again",
+  "method": "POST",
+  "path": "/search",
+  "status": 200,
+  "body": "{\"results\":[{\"id\":\"c0\",\"kind\":\"fix\",\"cosine\":1.0,\"rerank\":1.0},{\"id\":\"c1\",\"kind\":\"fix\",\"cosine\":0.5000000053340263,\"rerank\":0.8}]}"
+}

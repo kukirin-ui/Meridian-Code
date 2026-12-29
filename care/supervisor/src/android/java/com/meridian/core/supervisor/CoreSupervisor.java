@@ -9,6 +9,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import meridian.os.supervisor.Supervisor;
+import meridian.os.supervisor.Watch;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -31,7 +32,12 @@ public final class CoreSupervisor {
     private static final Map<String, Integer> MISSED = new java.util.HashMap<>();
     private static volatile Supervisor sup;
     private static volatile List<String> children = new ArrayList<>();
-    private static final ScheduledExecutorService LANE = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, "meridian-supervisor"); t.setDaemon(true); return t; });
+    private static final Object TURN = new Object();
+    private static volatile ScheduledExecutorService lane, watcher;
+    /* two that watch each other: the Supervisor's thread leaves a sign after every good look, the watcher's thread after every
+       beat; whoever falls silent is started again by the other. uptimeMillis stands still while the phone sleeps */
+    private static final Watch LOOKS = new Watch(android.os.SystemClock::uptimeMillis, 60_000, 120_000), BEATS = new Watch(android.os.SystemClock::uptimeMillis, EVERY_S * 1000, 180_000);
+    private static ScheduledExecutorService thread(String name) { return Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, name); t.setDaemon(true); return t; }); }
     private static volatile boolean started;
 
     /** Core started: begin watching (once per process) */
@@ -39,8 +45,44 @@ public final class CoreSupervisor {
         if (started) return;
         started = true;
         final Context a = c.getApplicationContext();
-        LANE.scheduleWithFixedDelay(() -> { try { look(a); } catch (Throwable e) { android.util.Log.w("care.supervisor", "a look failed", e); } }, 30, EVERY_S, TimeUnit.SECONDS);
+        lookAgain(a, 30); watchAgain(a);
     }
+
+    private static void lookAgain(final Context a, long inS) {
+        ScheduledExecutorService old;
+        synchronized (TURN) { old = lane; lane = thread("meridian-supervisor"); }   /* never this class's own lock: a look that is stuck holds it */
+        if (old != null) { old.shutdownNow(); sup = null; }   /* what waited on the old thread is gone: the next look counts the ports anew */
+        lane.scheduleWithFixedDelay(() -> {
+            try { look(a); LOOKS.sign(); } catch (Throwable e) { android.util.Log.w("care.supervisor", "a look failed", e); }
+            Watch.Say s = BEATS.tick();
+            if (s == Watch.Say.REVIVE) { said(a, "watcher", "the Supervisor's watcher was silent and is started again", BEATS.silentMs()); watchAgain(a); }
+        }, inS, EVERY_S, TimeUnit.SECONDS);
+    }
+    private static void watchAgain(final Context a) {
+        ScheduledExecutorService old;
+        synchronized (TURN) { old = watcher; watcher = thread("meridian-watcher"); }
+        if (old != null) old.shutdownNow();
+        watcher.scheduleWithFixedDelay(() -> {
+            BEATS.sign();
+            if (LOOKS.tick() != Watch.Say.REVIVE) return;
+            said(a, "supervisor", "the Supervisor was silent and is started again", LOOKS.silentMs()); lookAgain(a, 1);
+            com.meridian.core.pulse.CoreBoard.poke(a, "care/supervisor");
+        }, 60, 60, TimeUnit.SECONDS);
+    }
+    private static void said(Context a, String who, String words, long ms) {
+        try { com.meridian.core.ledger.CoreJournal.write(a, meridian.core.ledger.Journal.FAILURE, "supervisor " + who, null, "started again", words, "silent for " + ms / 1000 + " s"); }
+        catch (Throwable e) { android.util.Log.w("care.supervisor", words, e); }
+    }
+    /** Repair: the owner starts the Supervisor again */
+    public static void restart(Context c) { lookAgain(c.getApplicationContext(), 0); }
+    /** seconds since its last good look, or -1 while it is on time */
+    static long silentS() { return started && LOOKS.silent() ? LOOKS.silentMs() / 1000 : -1; }
+
+    /* Core's stand-in, asked by Core's composition root (front/core StandIn): when it last answered, and how long it took */
+    private static volatile long standInAt = -1, standInMs;
+    public static void standIn(long tookMs) { standInMs = tookMs; standInAt = android.os.SystemClock.uptimeMillis(); }
+    static long standInSilentS() { return standInAt < 0 ? -1 : (android.os.SystemClock.uptimeMillis() - standInAt) / 1000; }
+    static long standInMs() { return standInMs; }
 
     /** port -> {health, keep, paused} from Core's own port state */
     static Map<String, JSONObject> ports(Context c) throws Exception {
@@ -77,7 +119,7 @@ public final class CoreSupervisor {
     /** a restart waits its time on the Supervisor's own thread, then stops and starts what the decision says */
     static void later(final Context c, final Supervisor.Decision d) {
         if (d == null || d.outcome != Supervisor.Outcome.RESTART) return;
-        LANE.schedule(() -> { try { synchronized (CoreSupervisor.class) { sup.apply(d); } com.meridian.core.pulse.CoreBoard.poke(c, "care/supervisor"); }
+        lane.schedule(() -> { try { synchronized (CoreSupervisor.class) { sup.apply(d); } com.meridian.core.pulse.CoreBoard.poke(c, "care/supervisor"); }
             catch (Throwable e) { android.util.Log.w("care.supervisor", "a restart failed", e); } }, d.waitMs, TimeUnit.MILLISECONDS);
     }
 

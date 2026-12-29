@@ -16,6 +16,14 @@ public final class Standby {
         return method != null && ns != null && (READ.contains(method) || WRITE.contains(method)) && !ns.startsWith("learned");   /* learned cards are in the Mind's own database: read here they would look empty */
     }
 
+    /** Core's process ended and nobody has asked for anything yet: may it be woken now? Three times within ten minutes; after that
+     *  something ends it on purpose, and the next app that asks wakes it */
+    public static boolean mayWake(java.util.ArrayDeque<Long> past, long now) {
+        while (!past.isEmpty() && now - past.peekFirst() > 600_000L) past.removeFirst();
+        if (past.size() >= 3) return false;
+        past.addLast(now); return true;
+    }
+
     public static String record(long at, long awayMs, int reads, int writes) {
         return "{\"at\":" + at + ",\"ms\":" + Math.max(0, awayMs) + ",\"reads\":" + reads + ",\"writes\":" + writes + "}";
     }

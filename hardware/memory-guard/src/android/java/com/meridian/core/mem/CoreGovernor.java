@@ -11,6 +11,7 @@ import android.os.BatteryManager;
 import java.util.List;
 import java.util.Map;
 import meridian.hardware.memoryguard.Governor;
+import meridian.hardware.memoryguard.Heat;
 
 /**
  * The Governor in Core. The phone's state is read when a decision is made, from what Android gives at once without a
@@ -86,11 +87,32 @@ public final class CoreGovernor {
         synchronized (OWN) { while (paused()) OWN.wait(2000); }
         return true;
     }
+    /** Heat Guard, the one for the whole family; its rule is the owner's (core/settings, given by CoreApp) */
+    private static final Heat GUARD = new Heat();
+    static { G.heat(GUARD); }
+    /** hears what stands still or goes on because of heat (front/core HeatNotice) */
+    public interface HeatListener { void heat(Context c, List<Heat.Change> changes, Heat guard); }
+    private static volatile HeatListener heatListener;
+    public static void onHeat(HeatListener l) { heatListener = l; }
+    public static Heat heat() { return GUARD; }
+    /** the owner changed his limits */
+    public static void heatRule(Context c, boolean on, double limitC, double coolC, long waitMs, java.util.Map<String, Integer> own) {
+        told(c, GUARD.rule(on, limitC, coolC, waitMs, own));
+    }
+    private static void told(Context c, List<Heat.Change> l) {
+        if (l.isEmpty()) return;
+        StringBuilder b = new StringBuilder();
+        for (Heat.Change x : l) b.append(b.length() == 0 ? "" : ", ").append(x.work.label);
+        note(c, "heat-guard", (l.get(0).held ? "Heat Guard paused: " : "Heat Guard let go on: ") + b + String.format(java.util.Locale.ROOT, " (%.0f °C)", l.get(0).at));
+        HeatListener h = heatListener;
+        if (h != null) try { h.heat(c, l, GUARD); } catch (Throwable t) { android.util.Log.w("core.governor", "the heat listener failed", t); }
+    }
     private static volatile PauseHandler pauseHandler;
     public static void setPauseHandler(PauseHandler h) { pauseHandler = h; }
     public static String trend() { return trend; }
     private static synchronized void trend(Context c, Governor.Phone p) {
         long now = System.currentTimeMillis();
+        told(c, GUARD.sample(p.tempC, now));
         HEAT.hot(G.hotC());
         int h = HEAT.sample(p.tempC, now);
         if (h != 0) note(c, "heat", (h > 0 ? "The phone has been getting warmer and stays warmer: " : "The phone has cooled down and stays cooler: ") + String.format(java.util.Locale.ROOT, "%.0f °C (it was about %.0f °C)", p.tempC, HEAT.mean()));

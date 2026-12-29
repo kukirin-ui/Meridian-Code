@@ -1,0 +1,863 @@
+Meridian's expert cache for ik_llama.cpp (ggml/src/ggml-expert-cache.cpp): the experts a mixture of experts uses most stay in memory
+of our own, what is missing is read past the system's page cache, and threads with nothing left to compute help reading. On the way
+into memory the rows are rearranged where that makes them faster on this chip (measured when a model starts, on its own weights), and so
+are the weights every token needs; the file stays as it is and no second copy of it is made. A model that rests gives everything back.
+Off unless asked for: llama-server --expert-cache MB.
+Quality (perplexity over 2,048 tokens, with and without rearranging): MiniCPM5-15B 23.3 and 23.2, gpt-oss 20B 83.6 and 84.5: the same.
+
+diff --git a/common/common.cpp b/common/common.cpp
+index 84c8145..fdaabb9 100644
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -2550,6 +2550,11 @@ bool gpt_params_find_arg(int argc, char ** argv, const std::string & arg, gpt_pa
+         params.cpu_affinity_configured = true;
+         return true;
+     }
++    if (arg == "-xc" || arg == "--expert-cache") {
++        CHECK_ARG;
++        if (std::stoi(argv[i]) > 0) setenv("GGML_EXPERT_CACHE_MB", argv[i], 1); else unsetenv("GGML_EXPERT_CACHE_MB");
++        return true;
++    }
+     if (arg == "-prexp" || arg == "--prefetch-experts") {
+         params.prefetch_experts = true;
+         return true;
+@@ -3721,6 +3726,7 @@ void gpt_params_print_usage(int /*argc*/, char ** argv, const gpt_params & param
+     options.push_back({ "*",           "-dexp,  --defer-experts",        "defer expert mmap residency on Linux to reduce model load time"});
+     options.push_back({ "*",           "-dple,  --defer-ple",            "keep sparse tables (PLE, engram) on the file instead of resident in memory (Linux, Windows)"});
+     options.push_back({ "*",           "       --ngram-file FNAME",      "load the n-gram tables (PLE, engram) from a separate GGUF (alias: --ple-file)"});
++    options.push_back({ "*",           "-xc,    --expert-cache MB",       "memory of its own for the experts used most of a MoE read from its file (Meridian; 0: off)"});
+     options.push_back({ "*",           "-prexp, --prefetch-experts",     "stream mmap'd MoE expert weights into the page cache on Linux"});
+     options.push_back({ "*",           "-prexp-t, --prefetch-experts-threads N",
+                                                                         "number of expert prefetch workers, tune to drive speed/type (default: auto)"});
+diff --git a/ggml/src/CMakeLists.txt b/ggml/src/CMakeLists.txt
+index 9bd1784..6ab7681 100644
+--- a/ggml/src/CMakeLists.txt
++++ b/ggml/src/CMakeLists.txt
+@@ -1377,6 +1377,8 @@ add_library(ggml
+             ggml-alloc.c
+             ggml-backend.cpp
+             ggml-moe-prefetch.cpp
++            ggml-expert-cache.cpp
++            ggml-expert-cache.h
+             ggml-moe-prefetch.h
+             ggml-quants.c
+             ggml-quants.h
+diff --git a/ggml/src/ggml-expert-cache.cpp b/ggml/src/ggml-expert-cache.cpp
+new file mode 100644
+index 0000000..22bac00
+--- /dev/null
++++ b/ggml/src/ggml-expert-cache.cpp
+@@ -0,0 +1,434 @@
++// Meridian's expert cache (ggml-expert-cache.h). (Meridian, GPL-3.0-or-later)
++//
++// A mixture of experts reads a few of its experts for every token. Mapped from the file they lie in the system's page cache, and a
++// phone that is short of memory throws out pages without knowing what an expert is: each token reads some of them again.
++// Here every expert tensor gets an address range of its own, as large as in the file and empty at first (no memory is used for it).
++// An expert is read straight into its place there, past the page cache; the one to go is given back to the system page by page.
++// The rows of a weight are rearranged on the way (the layout this engine multiplies fastest, the same numbers): files need no change
++// and no second copy. Weights that every token needs are kept the same way while the model works. What that is worth differs from
++// chip to chip and from weight to weight (on a Galaxy S26 1.28 times for MXFP4, 1.04 for Q4_K rows of 2048, nothing for Q8_0), so it
++// is measured when a model starts, on its own weights, and only what gains is rearranged.
++// An expert never lies in pieces, and tensors of different types need no pools of different sizes.
++//
++// What goes: the expert with the lowest use, where every use counts half after HALF tokens, a little less when
++// its layer comes late. What is needed for the step now
++// running and the one after it never goes. When nobody has asked for IDLE seconds everything goes: a model that rests must not
++// keep the phone's memory. When the phone itself runs short, the cache gets smaller, and larger again when there is room. A thread that has nothing left to compute but experts still being read helps reading.
++#include "ggml-expert-cache.h"
++#include "iqk/iqk_quantize.h"
++
++#include <algorithm>
++#include <atomic>
++#include <chrono>
++#include <cmath>
++#include <condition_variable>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <deque>
++#include <mutex>
++#include <string>
++#include <thread>
++#include <unordered_map>
++#include <vector>
++
++#if defined(__linux__)
++#include <fcntl.h>
++#include <sys/mman.h>
++#include <unistd.h>
++#include <cerrno>
++
++namespace {
++
++using Clock = std::chrono::steady_clock;
++
++constexpr size_t PAGE  = 4096;        // what O_DIRECT needs everywhere we run; the system's own page may be larger
++constexpr size_t PIECE = 1u << 20;    // one read
++constexpr float  HALF  = 16.0f;       // tokens after which a use counts half: 16 found the most of 4 to 128 on 510 tokens of gpt-oss 20B
++constexpr float  AHEAD = 0.3f;        // and an expert of a layer that has just been is worth this much less than one of the layer that comes
++
++constexpr double GAIN  = 1.06;        // rows are rearranged when that makes them this much faster here ...
++constexpr double GAIN_AGAIN = 1.20;   // ... and this much when experts keep coming from the file: each one is rearranged again
++constexpr size_t TRIAL = 32u << 20;   // bytes of weights to try it on: more than the processor keeps close
++constexpr int    IDLE  = 60;          // seconds; GGML_EXPERT_CACHE_IDLE_S
++constexpr size_t SHORT = 1000, ROOM = 2200, LEAST = 1000;   // MB free on the phone: below the first smaller, above the second larger again; never under the third
++
++enum State : int { EMPTY = 0, READING = 1, READY = 2 };
++
++struct Expert {
++    std::atomic<int> state{EMPTY};
++    std::atomic<int> left{0};         // pieces still to read, then to rearrange
++    char *   raw  = nullptr;          // as it came from the file, until it is rearranged
++    float    use  = 0;
++    uint32_t seen = 0;                // the token it was last used in
++    uint64_t step = 0;                // the last step that needs it: not thrown out before that is over
++};
++
++struct Tensor {
++    const ggml_tensor * t = nullptr;
++    char * at = nullptr;              // our copy: at + a*slice is expert a
++    char * room = nullptr; size_t room_size = 0;
++    int    fd = -1; int fd_plain = -1;
++    size_t off = 0, slice = 0;        // in the file
++    size_t total = 0;                 // the last slice of a dense weight may be shorter
++    int    n = 0, index = 0;
++    int    rows = 0, wide = 0; size_t row = 0; iqk_repack_rows_t cook = nullptr;   // rows that are rearranged together; 0: as in the file
++    size_t len(int a) const { size_t b = (size_t) a * slice; return b + slice < total ? slice : total - b; }
++    Expert * e = nullptr;
++    std::vector<Tensor *> * layer = nullptr;   // the expert tensors of this layer, this one too
++};
++
++struct Mapping { const char * addr; size_t size; int fd, fd_plain; size_t off; };
++struct Piece { Tensor * t; int a; size_t from, to; bool cook; };   // bytes of the file, page by page; to cook: bytes of the slice
++
++struct Cache {
++    std::vector<Mapping> maps;
++    std::unordered_map<const void *, Tensor *> by;      // by the tensor's data
++    std::vector<Tensor *> all;
++    std::unordered_map<std::string, double> gains; int threads = 4; size_t experts = 0;   // bytes of all experts in the file
++    size_t budget = 0, most = 0, page = 4096; std::atomic<size_t> used{0};
++    std::mutex work; Clock::time_point last_ask = Clock::now(); int idle = IDLE; std::thread watcher;   // work: want() and the watcher, never both
++    uint32_t token = 1; uint64_t step = 1; int last_index = -1; const void * last_layer = nullptr;
++    std::unordered_map<std::string, std::vector<Tensor *>> layers;
++    struct Out { float w; Tensor * t; int a; uint32_t seen; }; std::vector<Out> outs;   // the next to go, the least used last
++    std::mutex m; std::condition_variable cv, cv_watch; std::deque<Piece> now, soon; bool stop = false;
++    std::vector<std::thread> lanes;
++    // what it did, for the log
++    uint64_t asked = 0, found = 0, out = 0; std::atomic<uint64_t> bytes{0}; bool failed_said = false;
++    bool log = false; FILE * trace = nullptr;
++
++    ~Cache() { end(); }
++    void end() {
++        { std::lock_guard<std::mutex> l(m); stop = true; } cv.notify_all(); cv_watch.notify_all();
++        for (auto & t : lanes) t.join();
++        if (watcher.joinable()) watcher.join();
++        lanes.clear(); stop = false; now.clear(); soon.clear();
++    }
++
++    std::vector<std::pair<char *, size_t>> pans;   // memory for slices on their way, used again and again
++    char * pan(size_t n) { // with the lock held
++        for (size_t i = 0; i < pans.size(); i++) if (pans[i].second >= n) { char * p = pans[i].first; pans.erase(pans.begin() + (long) i); return p; }
++        void * p = nullptr; if (posix_memalign(&p, PAGE, n)) { fprintf(stderr, "expert cache: no memory for %zu bytes\n", n); abort(); } return (char *) p;
++    }
++    void done(Tensor & t, int a) { // with the lock held
++        Expert & e = t.e[a];
++        if (e.raw) { if (pans.size() < 24) pans.push_back({ e.raw, t.slice + 2 * PAGE }); else free(e.raw); e.raw = nullptr; }
++        e.state.store(READY, std::memory_order_release); cv.notify_all();
++    }
++    void work_on(const Piece & p) {
++        Tensor & t = *p.t; Expert & e = t.e[p.a]; const size_t first = t.off + (size_t) p.a * t.slice, end = first + t.len(p.a);
++        if (p.cook) {
++            const char * from = e.raw + first % PAGE; char * to = t.at + (size_t) p.a * t.slice;
++            for (size_t b = p.from; b < p.to; b += t.row * (size_t) t.rows) t.cook(t.rows, t.wide, from + b, to + b, false);
++            if (e.left.fetch_sub(1) == 1) { std::lock_guard<std::mutex> l(m); done(t, p.a); }
++            return;
++        }
++        char * to = e.raw ? e.raw + (p.from - first / PAGE * PAGE) : t.at + (ptrdiff_t) p.from - (ptrdiff_t) t.off;
++        size_t n = p.to - p.from; off_t o = (off_t) p.from;
++        int fd = t.fd >= 0 ? t.fd : t.fd_plain;
++        while (n > 0) {
++            ssize_t r = pread(fd, to, n, o);
++            if (r < 0 && errno == EINTR) continue;
++            // the end of the file, or a store that does not take a direct read: the plain way, which takes any length
++            if (r <= 0 && fd != t.fd_plain) { fd = t.fd_plain; continue; }
++            if (r == 0 && (size_t) o >= end) break;     // only the rest of the last page is missing
++            if (r <= 0) { fprintf(stderr, "expert cache: the model file cannot be read (%s)\n", r < 0 ? strerror(errno) : "it ends too early"); abort(); }
++            to += r; o += r; n -= (size_t) r;
++            if (n > 0 && fd == t.fd && ((size_t) o % PAGE)) fd = t.fd_plain;
++        }
++        if (fd == t.fd_plain) posix_fadvise(fd, (off_t) p.from, (off_t)(p.to - p.from), POSIX_FADV_DONTNEED);
++        bytes += p.to - p.from;
++        if (e.left.fetch_sub(1) != 1) return;
++        std::lock_guard<std::mutex> l(m);
++        if (!e.raw) { done(t, p.a); return; }
++        const size_t len = t.len(p.a), group = t.row * (size_t) t.rows, part = (PIECE / 2 + group - 1) / group * group;
++        e.left.store((int)((len + part - 1) / part));
++        for (size_t b = 0; b < len; b += part) now.push_front({ &t, p.a, b, b + part < len ? b + part : len, true });
++        cv.notify_all();
++    }
++    bool take(Piece & p) { // with the lock held
++        auto & q = now.empty() ? soon : now; if (q.empty()) return false;
++        p = q.front(); q.pop_front(); return true;
++    }
++    void lane() {
++        std::unique_lock<std::mutex> l(m);
++        for (;;) {
++            Piece p; cv.wait(l, [&] { return stop || !now.empty() || !soon.empty(); });
++            if (stop) return;
++            if (!take(p)) continue;
++            l.unlock(); work_on(p); l.lock();
++        }
++    }
++    static size_t free_mb() {
++        FILE * f = fopen("/proc/meminfo", "r"); if (!f) return ROOM; char l[160]; unsigned long long k = (unsigned long long) ROOM << 10;
++        while (fgets(l, sizeof l, f)) if (sscanf(l, "MemAvailable: %llu", &k) == 1) break;
++        fclose(f); return (size_t)(k >> 10);
++    }
++    void watch() {
++        for (;;) {
++            { std::unique_lock<std::mutex> l(m); if (cv_watch.wait_for(l, std::chrono::seconds(1), [&] { return stop; })) return; }
++            std::lock_guard<std::mutex> w(work); if (!used) continue;
++            if (busy) last_ask = Clock::now();
++            if (idle > 0 && Clock::now() - last_ask > std::chrono::seconds(idle)) {
++                for (Tensor * t : all) for (int a = 0; a < t->n; a++) if (t->e[a].state.load(std::memory_order_acquire) == READY) drop(*t, a);
++                for (Tensor * t : dense) { madvise(t->room, t->room_size, MADV_DONTNEED); for (int a = 0; a < t->n; a++) t->e[a].state.store(EMPTY); }
++                dense_here = false; outs.clear();
++                { std::lock_guard<std::mutex> l(m); for (auto & p : pans) free(p.first); pans.clear(); }
++                if (log) fprintf(stderr, "expert cache: nobody asked for %d s, all given back\n", idle);
++                continue;
++            }
++            const size_t f = free_mb();
++            if (f < SHORT && budget > (LEAST << 20) + (256u << 20)) { budget -= 256u << 20; if (log) fprintf(stderr, "expert cache: %zu MB free on the phone, now %zu MB\n", f, budget >> 20); }
++            else if (f > ROOM && budget < most) { budget = budget + (128u << 20) < most ? budget + (128u << 20) : most; }
++        }
++    }
++    float worth(const Expert & e) const { return e.use * std::exp2(-(float)(token - e.seen) / HALF); }
++
++    void drop(Tensor & t, int a) {
++        uintptr_t b = (uintptr_t)(t.at + (size_t) a * t.slice), c = b + t.slice;
++        // the pages it shares with a neighbour stay
++        b = (b + page - 1) / page * page; c = c / page * page;
++        if (c > b) madvise((void *) b, c - b, MADV_DONTNEED);
++        t.e[a].state.store(EMPTY, std::memory_order_relaxed); used -= t.slice; out++;
++    }
++    // the next ones to go are looked up 64 at a time: a model has up to twenty thousand of them
++    bool find_out() {
++        outs.clear(); float most = 0;
++        const int layers_n = (int) all.size();
++        for (Tensor * t : all) { const float soon_again = 1.0f - AHEAD * (float)((t->index - last_index + layers_n) % layers_n) / (float) layers_n;
++          for (int a = 0; a < t->n; a++) {
++            const Expert & e = t->e[a];
++            if (e.step >= step || e.state.load(std::memory_order_relaxed) != READY) continue;
++            const float w = worth(e) * soon_again;
++            if (outs.size() >= 64 && w >= most) continue;
++            if (outs.size() >= 64) { std::pop_heap(outs.begin(), outs.end(), less); outs.pop_back(); }
++            outs.push_back({ w, t, a, e.seen }); std::push_heap(outs.begin(), outs.end(), less); most = outs.front().w;
++          }
++        }
++        std::sort(outs.begin(), outs.end(), [](const Out & x, const Out & y) { return x.w > y.w; });
++        return !outs.empty();
++    }
++    static bool less(const Out & x, const Out & y) { return x.w < y.w; }
++    void make_room(size_t need) {
++        while (used + need > budget) {
++            if (outs.empty() && !find_out()) return;    // everything here is needed now: larger than asked for, for this step only
++            const Out o = outs.back(); outs.pop_back(); Expert & e = o.t->e[o.a];
++            if (e.seen != o.seen || e.step >= step || e.state.load(std::memory_order_acquire) != READY) continue;   // used since
++            drop(*o.t, o.a);
++        }
++    }
++    void need(Tensor & t, int a, bool later, int64_t rows) {
++        Expert & e = t.e[a];
++        const bool first = e.seen != token; const int s = e.state.load(std::memory_order_acquire);
++        if (first) { e.use = worth(e) + (rows > 8 ? 0.25f : 1.0f); e.seen = token; asked++; if (s == READY) found++; }   // a long prompt does not push out what the answers use
++        if (s != EMPTY) return;
++        make_room(t.slice); used += t.slice;
++        load(t, a, later);
++    }
++    void load(Tensor & t, int a, bool later) {
++        Expert & e = t.e[a];
++        size_t from = t.off + (size_t) a * t.slice, to = from + t.len(a);
++        from = from / PAGE * PAGE; to = (to + PAGE - 1) / PAGE * PAGE;
++        const int n = (int)((to - from + PIECE - 1) / PIECE);
++        std::lock_guard<std::mutex> l(m);
++        if (t.rows) e.raw = pan(t.slice + 2 * PAGE);
++        e.left.store(n); e.state.store(READING, std::memory_order_release);
++        for (size_t p = from; p < to; p += PIECE) (later ? soon : now).push_back({ &t, a, p, p + PIECE < to ? p + PIECE : to, false });
++        cv.notify_all();
++    }
++    void wait(Tensor & t, int a) {
++        Expert & e = t.e[a];
++        while (e.state.load(std::memory_order_acquire) != READY) {
++            Piece p; std::unique_lock<std::mutex> l(m);
++            if (e.state.load(std::memory_order_acquire) == READY) return;
++            if (take(p)) { l.unlock(); work_on(p); continue; }
++            cv.wait(l);
++        }
++    }
++    // the weights every token needs
++    std::vector<Tensor *> dense; bool dense_here = false, busy = false; size_t dense_bytes = 0;
++    void dense_load() { // a few at a time: each slice needs memory of its own on the way
++        std::vector<std::pair<Tensor *, int>> q; for (Tensor * t : dense) for (int a = 0; a < t->n; a++) if (t->e[a].state.load() == EMPTY) q.push_back({ t, a });
++        for (size_t i = 0; i < q.size() + 12; i++) { if (i < q.size()) load(*q[i].first, q[i].second, false); if (i >= 12 && i - 12 < q.size()) wait(*q[i - 12].first, q[i - 12].second); }
++        dense_here = true;
++    }
++};
++
++Cache * C() { static Cache * c = new Cache; return c; }   // lives as long as the program
++
++size_t asked_mb() { const char * v = getenv("GGML_EXPERT_CACHE_MB"); return v ? (size_t) strtoull(v, nullptr, 10) : 0; }
++
++} // namespace
++
++bool ggml_expert_cache_add_mapping(const void * addr, size_t size) {
++    if (!asked_mb()) return false;
++    Cache & c = *C();
++    // which file lies there: the system knows (the first pages may be given back already, so any part of it tells)
++    FILE * f = fopen("/proc/self/maps", "r"); if (!f) return false;
++    char line[4608]; std::string path; size_t off = 0;
++    while (fgets(line, sizeof line, f)) {
++        unsigned long long a, b, o; int at = 0;
++        if (sscanf(line, "%llx-%llx %*s %llx %*s %*s %n", &a, &b, &o, &at) < 3 || !at) continue;
++        if (b <= (uintptr_t) addr || a >= (uintptr_t) addr + size || line[at] != '/') continue;
++        path = line + at; while (!path.empty() && (path.back() == '\n')) path.pop_back();
++        off = (size_t) o - ((uintptr_t) a - (uintptr_t) addr); break;
++    }
++    fclose(f);
++    if (path.empty() || path[0] != '/') { fprintf(stderr, "expert cache: off, the model is not mapped from a file\n"); return false; }
++    int plain = open(path.c_str(), O_RDONLY | O_CLOEXEC); if (plain < 0) { fprintf(stderr, "expert cache: off, %s cannot be opened\n", path.c_str()); return false; }
++    int direct = open(path.c_str(), O_RDONLY | O_CLOEXEC | O_DIRECT);
++    if (direct >= 0) { void * t = nullptr; if (posix_memalign(&t, PAGE, PAGE) || pread(direct, t, PAGE, 0) != (ssize_t) PAGE) { close(direct); direct = -1; } free(t); }
++    if (direct < 0) fprintf(stderr, "expert cache: %s is read through the system's memory (no direct read there), which is slower\n", path.c_str());
++    c.maps.push_back({ (const char *) addr, size, direct, plain, off });
++    return true;
++}
++
++static const Mapping * mapping_of(const Cache & c, const ggml_tensor * t) {
++    for (auto & x : c.maps) if ((const char *) t->data >= x.addr && (const char *) t->data + ggml_nbytes(t) <= x.addr + x.size) return &x;
++    return nullptr;
++}
++static void start(Cache & c) {
++    if (c.budget) return;
++    c.budget = c.most = asked_mb() << 20; if (const char * i = getenv("GGML_EXPERT_CACHE_IDLE_S")) c.idle = atoi(i);
++    c.page = (size_t) sysconf(_SC_PAGESIZE); c.log = getenv("GGML_EXPERT_CACHE_LOG") != nullptr;
++    if (const char * f = getenv("GGML_EXPERT_CACHE_TRACE")) c.trace = fopen(f, "w");
++    const char * v = getenv("GGML_EXPERT_CACHE_LANES"); int n = v ? atoi(v) : 4; if (n < 1) n = 1; if (n > 16) n = 16;
++    for (int i = 0; i < n; i++) c.lanes.emplace_back([&c] { c.lane(); });
++    c.watcher = std::thread([&c] { c.watch(); });
++}
++// how many times faster the rows of t are multiplied when they are rearranged: tried once for each type and shape, some 30 ms
++static double gain(Cache & c, const ggml_tensor * t) {
++    const int64_t nx = t->ne[0]; const size_t row = ggml_row_size(t->type, nx);
++    int64_t ny = std::min<int64_t>(t->ne[1], (int64_t)((2u << 20) / row)) / 16 * 16; if (ny < 16) return 1;
++    char key[64]; snprintf(key, sizeof key, "%d %lld %lld", (int) t->type, (long long) nx, (long long) ny);
++    auto had = c.gains.find(key); if (had != c.gains.end()) return had->second;
++    const int n = (int)(TRIAL / (row * (size_t) ny)) + 1; ggml_context * x[2]; ggml_cgraph * g[2]; double best[2] = { 1e9, 1e9 };
++    for (int r = 0; r < 2; r++) {
++        x[r] = ggml_init({ row * (size_t) ny * (size_t) n + (size_t) n * ((size_t) ny * 4 + 2 * ggml_tensor_overhead() + 256) + (size_t) nx * 4 + ggml_graph_overhead_custom(2 * (size_t) n + 8, false) + (32u << 20), nullptr, false });
++        if (!x[r]) { if (r) ggml_free(x[0]); return 1; }
++        ggml_tensor * v = ggml_new_tensor_1d(x[r], GGML_TYPE_F32, nx); for (int64_t i = 0; i < nx; i++) ((float *) v->data)[i] = (float)(i * 7919 % 201 - 100) / 100.0f;
++        g[r] = ggml_new_graph_custom(x[r], 2 * (size_t) n + 8, false);
++        for (int i = 0; i < n; i++) {
++            ggml_tensor * w = ggml_new_tensor_2d(x[r], t->type, nx, ny); ggml_set_name(w, t->name); memcpy(w->data, t->data, row * (size_t) ny);
++            if (r) iqk_repack_tensor(w);
++            ggml_build_forward_expand(g[r], ggml_mul_mat(x[r], w, v));
++        }
++    }
++    for (int k = 0; k < 6; k++) for (int r = 0; r < 2; r++) {   // in turns, so that a clock that changes meets both; the best of each counts
++        const auto a = Clock::now(); ggml_graph_compute_with_ctx(x[r], g[r], c.threads);
++        const double s = std::chrono::duration<double>(Clock::now() - a).count(); if (k && s < best[r]) best[r] = s;
++    }
++    ggml_free(x[0]); ggml_free(x[1]);
++    return c.gains[key] = best[0] / best[1];
++}
++
++// room for t, as large as in the file, and how its rows are rearranged; slice: bytes of one part, 0: one expert each
++static Tensor * room_for(Cache & c, ggml_tensor * t, bool dense) {
++    const Mapping * w = mapping_of(c, t); if (!w) return nullptr;
++    static const bool plain = getenv("GGML_EXPERT_CACHE_PLAIN") != nullptr;
++    int rows = 0; iqk_repack_rows_t cook = nullptr; int type = plain ? (int) t->type : iqk_repacked_type(t);
++    if (type != (int) t->type && gain(c, t) < (!dense && c.experts > c.budget ? GAIN_AGAIN : GAIN)) type = (int) t->type;
++    if (type != (int) t->type && !iqk_repack_rows(t->type, &rows, &cook)) rows = 0;
++    if (dense && !rows) return nullptr;
++    Tensor * n = new Tensor; n->t = t; n->fd = w->fd; n->fd_plain = w->fd_plain; n->total = ggml_nbytes(t);
++    n->rows = rows; n->cook = cook; n->wide = (int) t->ne[0]; n->row = ggml_row_size(t->type, t->ne[0]);
++    if (dense) { const size_t g = n->row * (size_t) rows; n->slice = (2 * PIECE + g - 1) / g * g; n->n = (int)((n->total + n->slice - 1) / n->slice); }
++    else { n->slice = t->nb[2]; n->n = (int) t->ne[2]; }
++    n->off = w->off + (size_t)((const char *) t->data - w->addr);
++    // the same place within a page as in the file: a page of the file is a page here
++    const size_t shift = n->off % c.page; n->room_size = (shift + n->total + 2 * c.page) / c.page * c.page;
++    void * r = mmap(nullptr, n->room_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
++    if (r == MAP_FAILED) { delete n; return nullptr; }
++    n->room = (char *) r; n->at = n->room + shift; n->e = new Expert[(size_t) n->n];
++    if (rows) t->type = (ggml_type) type;
++    return n;
++}
++
++void ggml_expert_cache_plan(int threads, size_t experts) { Cache & c = *C(); c.threads = threads > 0 ? threads : 1; c.experts = experts; }
++
++bool ggml_expert_cache_add_tensor(struct ggml_tensor * t) {
++    Cache & c = *C(); if (t->ne[2] < 2 || t->ne[2] > 1024 || t->ne[3] != 1 || c.by.count(t->data) || !mapping_of(c, t)) return false;
++    start(c); Tensor * n = room_for(c, t, false); if (!n) return false;
++    n->index = (int) c.all.size(); c.all.push_back(n); c.by[t->data] = n;
++    std::string name = t->name; auto & l = c.layers[name.substr(0, name.find("ffn_"))]; l.push_back(n); n->layer = &l;
++    return true;
++}
++
++bool ggml_expert_cache_add_dense(struct ggml_tensor * t) {
++    Cache & c = *C(); if (!c.budget || t->ne[1] < 2 || t->ne[2] != 1 || t->ne[3] != 1 || t->view_src) return false;
++    Tensor * n = room_for(c, t, true); if (!n) return false;
++    t->data = n->at; c.dense.push_back(n); c.dense_bytes += n->total; c.dense_here = false;
++    return true;
++}
++
++void ggml_expert_cache_remove_mapping(const void * addr) {
++    Cache & c = *C(); bool any = false;
++    for (auto & x : c.maps) any = any || x.addr == addr;
++    if (!any) return;
++    c.end();    // one model, one cache: with its file it goes as a whole
++    c.all.insert(c.all.end(), c.dense.begin(), c.dense.end());
++    for (Tensor * t : c.all) { munmap(t->room, t->room_size); delete[] t->e; delete t; }
++    for (auto & x : c.maps) { if (x.fd >= 0) close(x.fd); close(x.fd_plain); }
++    c.all.clear(); c.dense.clear(); c.dense_here = false; c.dense_bytes = 0; c.by.clear(); c.layers.clear(); c.outs.clear(); c.maps.clear(); c.used = 0; c.budget = 0; c.last_index = -1;
++}
++
++const char * ggml_expert_cache_base(const struct ggml_tensor * t) {
++    Cache & c = *C(); if (!c.budget) return nullptr;
++    auto i = c.by.find(t->data); return i == c.by.end() ? nullptr : i->second->at;
++}
++
++int ggml_expert_cache_want(const struct ggml_tensor * t0, const struct ggml_tensor * t1, const int64_t * counts, int n_as, int32_t * order) {
++    Cache & c = *C(); Tensor * x[2]; int k = 0;
++    for (const ggml_tensor * t : { t0, t1 }) if (t) { auto f = c.by.find(t->data); if (f != c.by.end()) x[k++] = f->second; }
++    if (!k) { int m = 0; for (int a = 0; a < n_as; a++) if (counts[a] > 0) order[m++] = a; return m; }
++    std::lock_guard<std::mutex> w(c.work); c.last_ask = Clock::now();
++    if (x[0]->index <= c.last_index && x[0]->layer != c.last_layer) {   // back at a layer before this one: the next token
++        c.token++;
++        if (c.log && c.token % 32 == 0) fprintf(stderr, "expert cache: token %u, %.1f%% found, %llu MB read, %llu thrown out, %zu MB held\n", c.token,
++                100.0 * (double) c.found / (double)(c.asked ? c.asked : 1), (unsigned long long)(c.bytes.load() >> 20), (unsigned long long) c.out, c.used.load() >> 20);
++    }
++    if (c.trace && x[0]->layer != c.last_layer) { fprintf(c.trace, "%u %d", c.token, x[0]->index); for (int a = 0; a < n_as; a++) if (counts[a] > 0) fprintf(c.trace, " %d:%d", a, (int) counts[a]); fputc('\n', c.trace); fflush(c.trace); }
++    c.last_index = x[0]->index; c.last_layer = x[0]->layer; c.step++;
++    int m = 0; const auto here = [&](int a) { for (int i = 0; i < k; i++) if (x[i]->e[a].state.load(std::memory_order_acquire) != READY) return false; return true; };
++    int away[1024], n_away = 0;
++    for (int a = 0; a < n_as; a++) if (counts[a] > 0) { if (here(a) || n_away == 1024) order[m++] = a; else away[n_away++] = a; }
++    for (int i = 0; i < n_away; i++) order[m++] = away[i];
++    // all that this layer needs is marked before room is made: otherwise one of its experts could throw out another
++    for (Tensor * t : *x[0]->layer) for (int j = 0; j < m; j++) if (order[j] < t->n) t->e[order[j]].step = c.step;
++    c.make_room(0);   // the cache may have become smaller
++    for (int i = 0; i < k; i++) for (int j = 0; j < m; j++) c.need(*x[i], order[j], false, counts[order[j]]);
++    for (Tensor * t : *x[0]->layer) if (t != x[0] && (k < 2 || t != x[1])) for (int j = 0; j < m; j++) if (order[j] < t->n && t->e[order[j]].seen != c.token) c.need(*t, order[j], true, counts[order[j]]);
++    return m;
++}
++
++void ggml_expert_cache_wait(const struct ggml_tensor * t, int a) {
++    Cache & c = *C(); auto f = c.by.find(t->data); if (f != c.by.end()) c.wait(*f->second, a);
++}
++
++void ggml_expert_cache_begin(void) {
++    Cache & c = *C(); if (!c.budget) return;
++    std::lock_guard<std::mutex> w(c.work); c.busy = true; if (!c.dense_here) c.dense_load();
++}
++void ggml_expert_cache_end(void) {
++    Cache & c = *C(); if (!c.budget) return;
++    std::lock_guard<std::mutex> w(c.work); c.busy = false; c.last_ask = Clock::now();
++}
++
++int ggml_expert_cache_gains(char * out, size_t n) {
++    std::string s; for (auto & g : C()->gains) { int type; long long nx, ny; sscanf(g.first.c_str(), "%d %lld %lld", &type, &nx, &ny); char b[96]; snprintf(b, sizeof b, "%s%s %lldx%lld %.2f", s.empty() ? "" : ", ", ggml_type_name((ggml_type) type), nx, ny, g.second); s += b; }
++    return snprintf(out, n, "%s", s.c_str());
++}
++
++#else
++void ggml_expert_cache_plan(int, size_t) {}
++int  ggml_expert_cache_gains(char * out, size_t n) { if (n) *out = 0; return 0; }
++bool ggml_expert_cache_add_mapping(const void *, size_t) { return false; }
++bool ggml_expert_cache_add_tensor(struct ggml_tensor *) { return false; }
++bool ggml_expert_cache_add_dense(struct ggml_tensor *) { return false; }
++void ggml_expert_cache_begin(void) {}
++void ggml_expert_cache_end(void) {}
++void ggml_expert_cache_remove_mapping(const void *) {}
++const char * ggml_expert_cache_base(const struct ggml_tensor *) { return nullptr; }
++int  ggml_expert_cache_want(const struct ggml_tensor * const *, int, const struct ggml_tensor *, const int64_t *, int, int32_t *) { return 0; }
++void ggml_expert_cache_wait(const struct ggml_tensor *, int) {}
++#endif
+diff --git a/ggml/src/ggml-expert-cache.h b/ggml/src/ggml-expert-cache.h
+new file mode 100644
+index 0000000..45fa8a9
+--- /dev/null
++++ b/ggml/src/ggml-expert-cache.h
+@@ -0,0 +1,41 @@
++#pragma once
++// Meridian's expert cache: the experts a mixture-of-experts model uses most, kept in memory of our own, so that Android cannot take
++// them away between two tokens and the file is read only for what is really missing. (Meridian, GPL-3.0-or-later)
++#include "ggml.h"
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++// on when a size in MB was asked for (GGML_EXPERT_CACHE_MB, llama-server --expert-cache); model files are added by their mapping
++GGML_API bool ggml_expert_cache_add_mapping(const void * addr, size_t size);
++// before the tensors: the threads that will compute, and the bytes of all experts together
++GGML_API void ggml_expert_cache_plan(int threads, size_t experts);
++// what rearranging was worth here, in words, for the log
++GGML_API int  ggml_expert_cache_gains(char * out, size_t n);
++GGML_API bool ggml_expert_cache_add_tensor (struct ggml_tensor * t);   // changes t->type when its rows are rearranged
++// a weight that every token needs: rearranged like the experts, in memory of our own while the model works. Changes t->type and t->data
++GGML_API bool ggml_expert_cache_add_dense(struct ggml_tensor * t);
++// around every decode: what a resting model gave back is read again; in between nothing is given back
++GGML_API void ggml_expert_cache_begin(void);
++GGML_API void ggml_expert_cache_end(void);
++GGML_API void ggml_expert_cache_remove_mapping(const void * addr);
++
++// for one expert tensor: where the experts of t lie now, NULL when the cache does not hold this tensor (then t->data is right).
++const char * ggml_expert_cache_base(const struct ggml_tensor * t);
++
++// thread 0, before the others start on this step: these experts (counts[a] > 0) of t0 (and t1) are needed now; the same experts of
++// this layer's other tensors are read right after. Fills order[] with the experts to compute, those already in memory first, and
++// returns how many there are.
++int  ggml_expert_cache_want(const struct ggml_tensor * t0, const struct ggml_tensor * t1, const int64_t * counts, int n_as, int32_t * order);
++
++// any thread, before it reads expert a of t: helps reading until it is there
++void ggml_expert_cache_wait(const struct ggml_tensor * t, int a);
++
++#ifdef __cplusplus
++}
++#endif
+diff --git a/ggml/src/ggml.c b/ggml/src/ggml.c
+index 8f84c75..8187231 100644
+--- a/ggml/src/ggml.c
++++ b/ggml/src/ggml.c
+@@ -13,6 +13,7 @@
+ #include "ggml.h"
+ #include "ggml-numa-impl.h"
+ #include "ggml-moe-prefetch.h"
++#include "ggml-expert-cache.h"
+ #include "iqk/iqk_quantize.h"
+ #include "iqk/iqk_cpu_ops.h"
+ #if GGML_USE_IQK_MULMAT
+@@ -19972,6 +19973,10 @@ struct mmid_row_mapping {
+     int32_t i2;
+ };
+ 
++// the experts of the step now running, those in memory first (ggml-expert-cache.h); written by thread 0 before the barrier
++static int32_t g_expert_order[4096];
++static int     g_expert_n = 0;
++
+ #define GGML_MOE_ACT_WORK_SIZE (256*1024)
+ 
+ static size_t ggml_moe_act_work_size(void) {
+@@ -20064,11 +20069,10 @@ static size_t ggml_moe_act_q8_size(const struct ggml_tensor * act, enum ggml_typ
+ #if GGML_USE_IQK_MULMAT && defined(GGML_EXPERT_CHUNKING)
+ static void ggml_moe_up_act_chunk(
+         const struct ggml_tensor * up, const struct ggml_tensor * act, enum ggml_type act_type, char * act_q8,
+-        int cur_a, int first, const struct mmid_row_mapping * rows, int n_rows,
++        const char * src0_cur, int first, const struct mmid_row_mapping * rows, int n_rows,
+         enum ggml_type vec_dot_type, const char * src1, float * work) {
+ 
+     const struct ggml_tensor * src0 = up->src[0];
+-    const char * src0_cur = (const char *)src0->data + cur_a*src0->nb[2];
+     const size_t src1_row_size = ggml_row_size(vec_dot_type, src0->ne[0]);
+     const size_t act_row_size  = ggml_row_size(act_type, up->ne[0]);
+     const int    n_block       = ggml_moe_act_block_size(act_type);
+@@ -20130,7 +20134,8 @@ static void ggml_compute_forward_mul_mat_id(
+ 
+ #if GGML_USE_IQK_MULMAT
+     const int numa_node = ggml_numa_node_for_thread(ith, nth);
+-    const char * const src0_data = (const char *) ggml_numa_tensor_data(src0, numa_node);
++    const char * const src0_kept = src0->ne[2] <= 4096 ? ggml_expert_cache_base(src0) : NULL;
++    const char * const src0_data = src0_kept ? src0_kept : (const char *) ggml_numa_tensor_data(src0, numa_node);
+ #endif
+     const enum ggml_type type = src0->type;
+ 
+@@ -20240,6 +20245,10 @@ static void ggml_compute_forward_mul_mat_id(
+ #endif
+     ggml_numa_shard_require(src0, ne01, own_path, "mul_mat_id");
+ 
++#if GGML_USE_IQK_MULMAT
++    if (ith == 0 && src0_kept) g_expert_n = ggml_expert_cache_want(src0, NULL, matrix_row_counts, n_as, g_expert_order);
++#endif
++
+     if (ith == 0) {
+         atomic_store(&params->shared->current_chunk, nth);
+         if (own_x) {
+@@ -20265,6 +20274,8 @@ static void ggml_compute_forward_mul_mat_id(
+             MAX(1, MIN(own_nth, (int)(e_nr / 32)));
+         float * act_work = act ? (float *)(GGML_PAD((uintptr_t)(matrix_rows + n_as*ne12), 64) + ith*ggml_moe_act_work_size()) : NULL;
+ 
++        const int32_t * order = src0_kept ? g_expert_order : NULL;
++        const int n_order = order ? g_expert_n : n_as;
+         int total_chunks = 0;
+         for (int a = 0; a < n_as; a++) {
+             if (matrix_row_counts[a] > 0) total_chunks += chunks_per_expert;
+@@ -20277,7 +20288,8 @@ static void ggml_compute_forward_mul_mat_id(
+         while (chunk_id < total_chunks) {
+             // Map global chunk_id to (expert_index, local_chunk_index)
+             int acc = 0, cur_a = -1, local_chunk = 0;
+-            for (int a = 0; a < n_as; a++) {
++            for (int k = 0; k < n_order; k++) {
++                const int a = order ? order[k] : k;
+                 if (matrix_row_counts[a] == 0) continue;
+                 if (chunk_id < acc + chunks_per_expert) {
+                     cur_a = a;
+@@ -20287,10 +20299,11 @@ static void ggml_compute_forward_mul_mat_id(
+                 acc += chunks_per_expert;
+             }
+ 
++            if (src0_kept && !idle) ggml_expert_cache_wait(src0, cur_a);
+             const char * src0_cur = src0_data + cur_a*nb02 + e_r0*nb01;
+ 
+             if (act && !idle) {
+-                ggml_moe_up_act_chunk(dst, act, act_type, act_q8, cur_a, local_chunk*QK_K,
++                ggml_moe_up_act_chunk(dst, act, act_type, act_q8, src0_cur, local_chunk*QK_K,
+                         matrix_rows + cur_a*ne12, matrix_row_counts[cur_a], vec_dot_type, (const char *)wdata_mm, act_work);
+             }
+             else if (!iqk_mul_mat_moe(e_nr, matrix_row_counts[cur_a], ne00, ne11,
+@@ -20337,6 +20350,7 @@ IQK_MulMat_Not_Available0:;
+                                   //
+ #if GGML_USE_IQK_MULMAT
+         if (ne13 == 1 && dst->type == GGML_TYPE_F32) {
++           if (src0_kept) ggml_expert_cache_wait(src0, cur_a);
+            if (!iqk_mul_mat_moe(nr0, nr1, ne00, ne11,
+                        src0->type, src0_data + cur_a*nb02, nb01, ///ggml_type_size(src0->type),
+                        vec_dot_type, (const char *)wdata, row_size, ///ggml_type_size(vec_dot_type),
+@@ -20488,8 +20502,12 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
+     const int nth = params->nth;
+ 
+     const int numa_node = ggml_numa_node_for_thread(ith, nth);
+-    const char * const src0_1_data = (const char *) ggml_numa_tensor_data(src0_1, numa_node);
+-    const char * const src0_2_data = src0_2 ? (const char *) ggml_numa_tensor_data(src0_2, numa_node) : NULL;
++    // both or none lie in the expert cache
++    const char * const kept_1 = src0->ne[2] <= 4096 ? ggml_expert_cache_base(src0_1) : NULL;
++    const char * const kept_2 = kept_1 && src0_2 ? ggml_expert_cache_base(src0_2) : NULL;
++    const bool kept = kept_1 && (kept_2 || !src0_2);
++    const char * const src0_1_data = kept ? kept_1 : (const char *) ggml_numa_tensor_data(src0_1, numa_node);
++    const char * const src0_2_data = !src0_2 ? NULL : kept ? kept_2 : (const char *) ggml_numa_tensor_data(src0_2, numa_node);
+     const char * const up_b_data   = up_b   ? (const char *) ggml_numa_tensor_data(up_b,   numa_node) : NULL;
+     const char * const gate_b_data = gate_b ? (const char *) ggml_numa_tensor_data(gate_b, numa_node) : NULL;
+ 
+@@ -20598,6 +20616,8 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
+         }
+     }
+ 
++    if (ith == 0 && kept) g_expert_n = ggml_expert_cache_want(src0_1, src0_2, matrix_row_counts, n_as, g_expert_order);
++
+ #if defined GGML_EXPERT_CHUNKING
+ 
+     const int64_t nr0_base = src0_2 ? ne01 : ne01/2;
+@@ -20636,15 +20656,19 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
+         if (matrix_row_counts[a] > 0) total_chunks_ug += chunks_per_expert_ug;
+     }
+ 
+-    int last_a = 0;
++    const int32_t * order = kept ? g_expert_order : NULL;
++    const int n_order = order ? g_expert_n : n_as;
++    int last_k = 0;
+     int last_acc = 0;
+     int chunk_id_ug = own_ith;
+     while (chunk_id_ug < total_chunks_ug) {
+         int acc = last_acc, cur_a = -1, local_chunk = 0;
+-        for (int a = last_a; a < n_as; a++) {
++        for (int k = last_k; k < n_order; k++) {
++            const int a = order ? order[k] : k;
+             if (matrix_row_counts[a] == 0) continue;
+             if (chunk_id_ug < acc + chunks_per_expert_ug) {
+                 cur_a = a;
++                last_k = k;
+                 local_chunk = chunk_id_ug - acc;
+                 break;
+             }
+@@ -20653,8 +20677,8 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
+         if (cur_a < 0) {
+             break;
+         }
+-        last_a = cur_a;
+         last_acc = acc;
++        if (kept) { ggml_expert_cache_wait(src0_1, cur_a); if (src0_2) ggml_expert_cache_wait(src0_2, cur_a); }
+ 
+         const char *src0_1_cur, *src0_2_cur, *up_b_cur = NULL, *gate_b_cur = NULL;
+         if (src0_2) {
+@@ -20718,6 +20742,7 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
+         if (cne1 == 0) {
+             continue;
+         }
++        if (kept) { ggml_expert_cache_wait(src0_1, cur_a); if (src0_2) ggml_expert_cache_wait(src0_2, cur_a); }
+ 
+         const char *src0_1_cur, *src0_2_cur, *up_b_cur = NULL, *gate_b_cur = NULL;
+         if (src0_2) {
+diff --git a/ggml/src/iqk/iqk_quantize.cpp b/ggml/src/iqk/iqk_quantize.cpp
+index 9473ef9..d35bead 100644
+--- a/ggml/src/iqk/iqk_quantize.cpp
++++ b/ggml/src/iqk/iqk_quantize.cpp
+@@ -6180,6 +6180,14 @@ static void modify_q4_0_r8(int64_t k, char * cy) {
+ }
+ #endif
+ 
++// four rows of four 4-byte pieces, turned: piece l of row k goes to place k of line l; lines lie step bytes apart
++static inline void turn_4x4(const void * a, const void * b, const void * c, const void * d, uint8_t * to, size_t step) {
++    typedef uint32_t v4 __attribute__((vector_size(16)));
++    v4 x, y, z, w; std::memcpy(&x, a, 16); std::memcpy(&y, b, 16); std::memcpy(&z, c, 16); std::memcpy(&w, d, 16);
++    const v4 r[4] = { { x[0], y[0], z[0], w[0] }, { x[1], y[1], z[1], w[1] }, { x[2], y[2], z[2], w[2] }, { x[3], y[3], z[3], w[3] } };
++    for (int l = 0; l < 4; ++l) std::memcpy(to + l*step, &r[l], 16);
++}
++
+ static void repack_mxfp4(int nrows, int n_per_row, const block_mxfp4 * x, block_mxfp4_r8 * y, [[maybe_unused]] bool online) {
+     GGML_ASSERT(nrows%8 == 0);
+     GGML_ASSERT(n_per_row%QK_MXFP4 == 0);
+@@ -6190,12 +6198,9 @@ static void repack_mxfp4(int nrows, int n_per_row, const block_mxfp4 * x, block_
+         for (int ib = 0; ib < nblock; ++ib) {
+             for (int k = 0; k < 8; ++k) {
+                 y[ib].e[k] = x8[k][ib].e;
+-                for (int l = 0; l < 4; ++l) {
+-                    for (int i = 0; i < 4; ++i) {
+-                        y[ib].qs[32*l+4*k+i] = x8[k][ib].qs[4*l + i];
+-                    }
+-                }
+             }
++            turn_4x4(x8[0][ib].qs, x8[1][ib].qs, x8[2][ib].qs, x8[3][ib].qs, y[ib].qs +  0, 32);
++            turn_4x4(x8[4][ib].qs, x8[5][ib].qs, x8[6][ib].qs, x8[7][ib].qs, y[ib].qs + 16, 32);
+         }
+         x += 8*nblock;
+         y += nblock;
+@@ -7299,7 +7304,7 @@ static void repack_q4_k(int nrows, int n_per_row, const block_q4_K * x, block_q4
+     GGML_ASSERT(n_per_row%QK_K == 0);
+     int nblock = n_per_row/QK_K;
+     const block_q4_K * x4[4];
+-    uint8_t L[QK_K], Ld[QK_K/32], Lm[QK_K/32];
++    uint8_t Ld[QK_K/32], Lm[QK_K/32];
+     for (int row = 0; row < nrows; row += 4) {
+         for (int k = 0; k < 4; ++k) x4[k] = x + nblock*k;
+         for (int ibl = 0; ibl < nblock; ++ibl) {
+@@ -7308,17 +7313,26 @@ static void repack_q4_k(int nrows, int n_per_row, const block_q4_K * x, block_q4
+             for (int k = 0; k < 4; ++k) {
+                 y[ibl].d[k+0] = x4[k][ibl].d;
+                 y[ibl].d[k+4] = x4[k][ibl].dmin;
+-                convert_q4_k(x4[k][ibl], L, Ld, Lm);
++                for (int ib = 0; ib < QK_K/32; ++ib) get_scale_min_k4(ib, x4[k][ibl].scales, Ld[ib], Lm[ib]);
+                 for (int ib = 0; ib < QK_K/32; ++ib) {
+                     y[ibl].scales_l[4*ib+k] = (Ld[ib] & 0xf) | ((Lm[ib] & 0xf) << 4);
+                     uint8_t h = (Ld[ib] >> 4) | ((Lm[ib] >> 4) << 2);
+                     y[ibl].scales_h[(4*ib+k)%16] |= (h << 4*((4*ib+k)/16));
+-                    for (int i = 0; i < 4; ++i) {
+-                        y[ibl].qs[64*ib+4*k+i+ 0] = L[32*ib+i+ 0] | (L[32*ib+i+ 8] << 4);
+-                        y[ibl].qs[64*ib+4*k+i+16] = L[32*ib+i+16] | (L[32*ib+i+24] << 4);
+-                        y[ibl].qs[64*ib+4*k+i+32] = L[32*ib+i+ 4] | (L[32*ib+i+12] << 4);
+-                        y[ibl].qs[64*ib+4*k+i+48] = L[32*ib+i+20] | (L[32*ib+i+28] << 4);
+-                    }
++                }
++            }
++            // eight 4-bit values at a time: 0..31 of a group are the low halves of its 32 bytes, 32..63 the high ones
++            constexpr uint64_t lo = 0x0f0f0f0f0f0f0f0full, hi = 0xf0f0f0f0f0f0f0f0ull;
++            for (int g = 0; g < QK_K/64; ++g) {
++                uint64_t even[4][2], odd[4][2];
++                for (int k = 0; k < 4; ++k) {
++                    uint64_t v[4]; std::memcpy(v, x4[k][ibl].qs + 32*g, 32);
++                    for (int h = 0; h < 2; ++h) { even[k][h] = (v[2*h] & lo) | ((v[2*h+1] & lo) << 4); odd[k][h] = ((v[2*h] & hi) >> 4) | (v[2*h+1] & hi); }
++                }
++                for (int o = 0; o < 2; ++o) {
++                    auto & w = o ? odd : even; uint32_t r[4][4];     // as they lie: +0, +32, +16, +48
++                    for (int k = 0; k < 4; ++k) std::memcpy(r[k], w[k], 16);
++                    for (int k = 0; k < 4; ++k) std::swap(r[k][1], r[k][2]);
++                    turn_4x4(r[0], r[1], r[2], r[3], y[ibl].qs + 64*(2*g + o), 16);
+                 }
+             }
+         }
+@@ -9763,6 +9777,11 @@ const Repack * get_repack_info(ggml_type type) {
+ }
+ }
+ 
++bool iqk_repack_rows(int type, int * num_rows, iqk_repack_rows_t * rows) {
++    auto r = get_repack_info((ggml_type) type); if (!r) return false;
++    *num_rows = r->num_rows; *rows = (iqk_repack_rows_t) r->repack; return true;
++}
++
+ int iqk_repacked_type(const struct ggml_tensor * tensor) {
+     if (!ggml_is_contiguous(tensor)) return (int)tensor->type;
+     if (is_forbidden_tensor(tensor->name)) return (int)tensor->type;
+diff --git a/ggml/src/iqk/iqk_quantize.h b/ggml/src/iqk/iqk_quantize.h
+index c72c9ba..b7908d6 100644
+--- a/ggml/src/iqk/iqk_quantize.h
++++ b/ggml/src/iqk/iqk_quantize.h
+@@ -402,6 +402,10 @@ void repack_bf16_bf16_r16(const void * GGML_RESTRICT src, void * GGML_RESTRICT d
+ void iqk_repack_tensor(struct ggml_tensor * tensor);
+ bool iqk_modify_tensor(struct ggml_tensor * tensor);
+ 
++// how rows of this type are rearranged for this engine's faster multiply: false when there is no such way (Meridian)
++typedef void (*iqk_repack_rows_t)(int nrows, int n_per_row, const char * from, char * to, bool online);
++bool iqk_repack_rows(int type, int * num_rows, iqk_repack_rows_t * rows);
++
+ int iqk_repacked_type(const struct ggml_tensor * tensor); // int instead of ggml_type so we don't need to include ggml.h
+ bool iqk_should_modify_tensor(const struct ggml_tensor * tensor);
+ 
+diff --git a/src/llama-mmap.cpp b/src/llama-mmap.cpp
+index cfa1a6c..e87df76 100644
+--- a/src/llama-mmap.cpp
++++ b/src/llama-mmap.cpp
+@@ -1,4 +1,5 @@
+ #include "llama-mmap.h"
++#include "ggml-expert-cache.h"
+ 
+ #include "llama-impl.h"
+ 
+@@ -466,6 +467,7 @@ struct llama_mmap::impl {
+ 
+     ~impl() {
+         ggml_backend_prefetch_unregister_mapping(addr);
++        ggml_expert_cache_remove_mapping(addr);
+         for (const auto & frag : mapped_fragments) {
+             if (munmap((char *) addr + frag.first, frag.second - frag.first)) {
+                 LLAMA_LOG_WARN("warning: munmap failed: %s\n", strerror(errno));
+diff --git a/src/llama.cpp b/src/llama.cpp
+index 0fec23e..38abaf4 100644
+--- a/src/llama.cpp
++++ b/src/llama.cpp
+@@ -28,6 +28,7 @@
+ #include "llama-hparams.h"
+ #include "llama-context.h"
+ #include "llama-moe-cache.h"
++#include "ggml-expert-cache.h"
+ #include "llama-moe-cache-policy.h"
+ #include "llama-spec-features.h"
+ #include "llama-dflash.h"
+@@ -11657,6 +11658,26 @@ struct llama_context * llama_init_from_model(
+         LLAMA_LOG_INFO("%s: enabling only_active_experts scheduling\n", __func__);
+         ggml_backend_sched_set_only_active_experts(ctx->sched, true);
+     }
++    // Meridian's expert cache (ggml-expert-cache.h), for the experts that the processor computes from the mapped file
++    if (getenv("GGML_EXPERT_CACHE_MB")) {
++        for (const auto & mapping : model->mappings) ggml_expert_cache_add_mapping(mapping->addr(), mapping->size());
++        int n = 0; size_t experts = 0;
++        for (const auto & t : model->tensors_by_name) if (t.first.find("_exps.weight") != std::string::npos) experts += ggml_nbytes(t.second);
++        ggml_expert_cache_plan((int) ctx->cparams.n_threads, experts);
++        for (const auto & t : model->tensors_by_name) {
++            if (t.first.find("_exps.weight") != std::string::npos && t.second->data && ggml_expert_cache_add_tensor(t.second)) n++;
++        }
++        // the weights that every token needs, unless something else looks into them
++        int n_dense = 0; std::unordered_set<const ggml_tensor *> viewed;
++        for (const auto & t : model->tensors_by_name) if (t.second->view_src) viewed.insert(t.second->view_src);
++        if (n > 0) for (const auto & t : model->tensors_by_name) {
++            ggml_tensor * w = t.second;
++            if (t.first.find("_exps") == std::string::npos && t.first.size() > 7 && t.first.compare(t.first.size() - 7, 7, ".weight") == 0 && w->data && w->buffer &&
++                    ggml_backend_buffer_is_host(w->buffer) && !viewed.count(w) && ggml_expert_cache_add_dense(w)) n_dense++;
++        }
++        char gains[1024]; ggml_expert_cache_gains(gains, sizeof(gains));
++        LLAMA_LOG_INFO("%s: expert cache: %s MB for the experts of %d tensors, %d others rearranged; rearranged rows here: %s times as fast\n", __func__, getenv("GGML_EXPERT_CACHE_MB"), n, n_dense, gains);
++    }
+     if (params.prefetch_experts) {
+         LLAMA_LOG_INFO("%s: enabling MoE expert read-ahead (prefetch_experts), %s\n", __func__,
+                 ggml_backend_prefetch_init(params.prefetch_experts_threads) ? "threaded populate engine" : "madvise fallback");
+@@ -15597,7 +15618,9 @@ int32_t llama_encode(
+ int32_t llama_decode(
+         struct llama_context * ctx,
+           struct llama_batch   batch) {
++    ggml_expert_cache_begin();
+     const int ret = llama_decode_internal(*ctx, batch);
++    ggml_expert_cache_end();
+     if (ret < 0) {
+         LLAMA_LOG_ERROR("%s: failed to decode, ret = %d\n", __func__, ret);
+     }

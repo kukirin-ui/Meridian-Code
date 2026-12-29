@@ -23,3 +23,4 @@ function askPorts() {
     });
 }
 function askPort() { return Number(X.workPort) ? askPorts().find(function (x) { return x.port === Number(X.workPort) && x.m; }) || null : null; }
+MeridianPage.provide("chat.workport", function () { return workPort; });

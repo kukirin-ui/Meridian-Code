@@ -1,8 +1,14 @@
 # Changelog
 
+## 4.2.6 (2026-12-29)
+
+- **Models larger than the phone's memory, at a speed you can read along.** Port 8080 has an engine of our own for them: ik_llama.cpp with Meridian's expert cache, which keeps the parts used most in memory and reads only what is missing. On a Galaxy S26, processor only: MiniCPM5 15B 17 tokens a second, gpt-oss 20B 8.7 and Qwen3.6 35B, a 22 GB file, 5 to 6; BigMoeOnEdge with the same memory wrote 7.1 and 5.0 with the last two. The engine measures on your phone what makes it faster and does only that. All three are in Core's list of models now, with two for smaller phones. Tap the speed under an answer and Chat shows what it cost: storage read per token, memory, clock and battery temperature.
+- **Heat Guard watches every heavy work.** You set the temperature for models, loops, the school and long jobs in all five apps. Work stands still when the phone is hot and goes on by itself when it has cooled, and Aurora tells you in the morning what happened in the night.
+- **Answers and pages you can read, and more done without a model.** Chat shows tables, lists, formulas and links as such and keeps a model's thinking apart from its answer. One reader of web pages serves all apps: of 53 awkward pages it read 31 whole and clean, the best of the old ones 16. 178 measurements on 27 chips, 61 engines and 4,541 cards in one place. The Fixer has 179 new kinds of repair and, without a model, repaired 55 of 102 programs from outside it had never seen, 39 before. Aurora now takes an order without a model only when she knows every word of it, in English, Croatian and German, and leaves the rest to the model: of 300 sentences she had never seen she did 128 herself and 16 wrong, 51 before.
+
 ## 4.2.5 (2026-12-28)
 
-- **Models wake in seconds.** Your phone keeps what its graphics chip prepared, instead of preparing it again at every start: on a Galaxy S26 the small model answers after 0.8 seconds instead of 4 to 8, and Qwen 4B with its 14 adapters after 7 instead of 11.
+- **Models wake in seconds.** Your phone keeps what its graphics chip prepared, instead of preparing it again at every start: on a Galaxy S26 Qwen 4B with its 14 adapters answers after 7 seconds instead of 11.
 - **Work goes on when you leave.** The Coder, the Fixer and Media keep working while you write a message in another app, and Workstation mode keeps the phone clear for Meridian as long as you use it.
 - **Health shows what happened.** Every item has Investigate, with the real record to read and copy, and Ask Aurora, who opens with it. She remembers your last questions and knows your name in all five apps, which now share one look and one light.
 
@@ -172,7 +178,7 @@
 
 - **Meridian tests itself.** Core's Self-Test opens Chat and Parallel, taps and types like a person, asks a question, diagnoses a fixed error, and writes a report with PASS, FAIL or BLOCKED for every step, with the screen and the log of anything that failed, to Download/Meridian.
 
-## 4.0.4 (2026-12-20)
+## 4.0.4 (2026-12-19)
 
 - **A coding agent that proves its work.** Before it changes anything, Parallel's Coder writes a small program that shows the problem and must fail; the change is done only when that program and the project's own check pass.
 - **Fixes without asking a model.** Fixes learned from earlier proven fixes are tried first, each checked and put back unless it works; then the model writes three fixes at once and the checks pick the one that holds.
@@ -192,7 +198,7 @@
 - **Best settings on this phone.** Model Lab shows the three fastest settings measured on your phone for each model server.
 - **Aurora says how things are now.** Asked about any part of Meridian, she also says how it is doing at this moment.
 
-## 4.0.2 (2026-12-15)
+## 4.0.2 (2026-12-14)
 
 - **Knowledge opens again.** Core's database library needed Kotlin's small runtime, which was missing; the Knowledge page answered with an error.
 - **The whole screen.** With the bars hidden, the page reaches the top edge instead of stopping under the camera.
@@ -214,7 +220,7 @@
 - **Core's header fits a phone.** The name, the readings, the clock and the mode no longer draw over each other.
 - **One light, in step.** A single kind of light travels along the lines and round the boxes in all five apps, on one shared clock, and fades out fully before it starts again. The breathing edges, pulsing tiles, sweeps and drifting mist are gone; Theme Studio's Light is on or off.
 
-## 4.0.0 (2026-12-14)
+## 4.0.0 (2026-12-13)
 
 - **Share to Meridian from any app.** Share a link, a text, a photo or a file to Meridian Chat, or a question to Ask Aurora; nothing is sent until you tap Send.
 - **Every answer shows its speed,** and Chat tells you when it works without internet.

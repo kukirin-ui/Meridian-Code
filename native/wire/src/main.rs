@@ -193,8 +193,8 @@ fn start(line: &Arc<Line>, id: u32, o: Order) {
         c.current_dir(&o.cwd);
     }
     if let Ok(me) = env::current_exe() {
-        // the project reader (native/scan) and the editor (native/edit) lie beside this program in Core's library folder
-        for (name, lib) in [("MERIDIAN_SCAN", "libmeridian_scan.so"), ("MERIDIAN_EDIT", "libmeridian_edit.so")] {
+        // the project reader (native/scan), the editor (native/edit) and the search server (native/search) lie beside this program in Core's library folder
+        for (name, lib) in [("MERIDIAN_SCAN", "libmeridian_scan.so"), ("MERIDIAN_EDIT", "libmeridian_edit.so"), ("MERIDIAN_SEARCH", "libmeridian_search.so")] {
             let p = me.with_file_name(lib);
             if p.is_file() {
                 c.env(name, p);

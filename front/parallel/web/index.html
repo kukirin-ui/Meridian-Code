@@ -3,6 +3,7 @@
 <head>
 <script>/* the page's capabilities first: a lower part asks, a higher part hands in (kernel/page) */
 /*#include meridian-page.js#*/
+/*#include meridian-text.js#*/
 /*#include meridian-clock.js#*/
 /*#include meridian-open.js#*/
 /*#include meridian-whatsnew.js#*/
@@ -1003,7 +1004,6 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 <script src="meridian-slots.js"></script>
 <script src="meridian-adapters.js"></script>
 <script src="meridian-mind.js"></script>
-<script src="meridian-career.js"></script>
 <script src="meridian-doctor.js"></script>
 <script src="meridian-diag.js"></script>
 <script src="meridian-icm-heal.js"></script>
@@ -1028,6 +1028,7 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 <script src="meridian-repair.js"></script>
 <script src="meridian-experts.js"></script>
 <script src="meridian-firstaid.js"></script>
+<script src="meridian-forms.js"></script>
 <script src="meridian-prober.js"></script>
 <script src="meridian-duel.js"></script>
 <script src="meridian-fixer-program.js"></script>
@@ -1045,6 +1046,7 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 <script src="meridian-repro-train.js"></script>
 <script src="meridian-lab.js"></script>
 <script src="meridian-labs.js"></script>
+<script src="meridian-reader.js"></script>
 <script src="meridian-research.js"></script>
 <script src="meridian-render.js"></script>
 <script src="meridian-media.js"></script>
@@ -1085,6 +1087,7 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 <script src="meridian-phone-do.js"></script>
 <script src="meridian-health.js"></script>
 <script src="meridian-selftest.js"></script>
+<script src="meridian-words.js"></script>
 <script src="meridian-plan.js"></script>
 <script src="meridian-stop-apps.js"></script>
 <script src="meridian-door.js"></script>
@@ -1773,7 +1776,7 @@ const CHECK = "echo '=== System check ==='\necho\necho 'Battery: this check cann
 const VULKAN_REPAIR = "echo '--- installed now ---'\ndpkg -l 2>/dev/null | grep -iE 'vulkan|libc\\+\\+' | awk '{print $2, $3}'\necho '--- update ---'\npkg update -y && pkg upgrade -y\nif dpkg -s vulkan-loader-generic >/dev/null 2>&1; then echo 'Removing vulkan-loader-generic (it conflicts with the Android loader that uses your phone GPU driver)'; pkg uninstall -y vulkan-loader-generic; fi\npkg install -y libc++ vulkan-tools vulkan-loader-android\necho '--- result ---'\nvulkaninfo --summary 2>&1 | grep -E 'deviceName|deviceType|driverName|driverInfo|apiVersion|CANNOT LINK|error' | head -n 12\ndpkg -l 2>/dev/null | grep -iE 'vulkan' | awk '{print $2, $3}'";
 const DOCTOR = "export DEBIAN_FRONTEND=noninteractive\nalive=0\nfor d in /proc/[0-9]*; do c=$(cat \"$d/comm\" 2>/dev/null) || continue; case \"$c\" in apt|apt-get|dpkg) alive=1 ;; esac; done\nif [ \"$alive\" = 0 ]; then rm -f \"$PREFIX/var/lib/dpkg/lock-frontend\" \"$PREFIX/var/lib/dpkg/lock\" \"$PREFIX/var/cache/apt/archives/lock\" \"$PREFIX/var/lib/apt/lists/lock\"; dpkg --configure -a || true; echo Lock cleared.; else echo A package command is still running. It was left alone.; fi";
 function cleanOut(s) {
-  const t = String(s || "").replace(/\u001b\[[0-9;]*[A-Za-z]/g, "").replace(/\[[0-9;]*m/g, "").split("\n").filter(function (l) {
+  const t = MeridianText.screen(s).replace(/\[[0-9;]*m/g, "").split("\n").filter(function (l) {
     return !/^Script (started|done) on /.test(l.trim()) && !/^\[COMMAND_EXIT_CODE=/.test(l.trim());
   }).map(function (l) {
     return l.replace(/^.*\.meridian\/cmd\.sh: line \d+: /, "");
@@ -3481,7 +3484,7 @@ Object.keys(PW_I18N).forEach(function (l) { EXTRA[l] = Object.assign(EXTRA[l] ||
 /* ---- no-root clock profiles (Samsung/Android settings, measured), heat guard v2, prime core ---- */
 const PROF_I18N = {
  en: {pfName:"Clock profile (no root)", pfD:"Android and Samsung settings that the phone uses to limit or free the clocks. After applying, the app waits 5 seconds and measures each cluster's and the GPU's allowed maximum before and after, so you see what really changed.",
-  pfPerf:"Performance (no limits)", pfGentle:"Gentle step-down (cooler)", pfCool:"Cool (low clocks)", pfNormal:"Normal (phone default)",
+  pfFree:"No Samsung limits, no boost", pfPerf:"Performance (no limits, with boost)", pfGentle:"Gentle step-down (cooler)", pfCool:"Cool (low clocks)", pfNormal:"Normal (phone default)",
   pfNote:"Gentle and Cool turn on Battery saver, which can also slow background work such as Termux.", pfBefore:"Before", pfAfter:"After", pfSame:"No change measured.",
   hgName:"Heat guard", hgD:"Runs on the phone through Meridian Core, also when the app is closed. When the CPU, GPU or battery reaches its limit, it switches to the hot action. When all three are 5 °C below their limits, it goes back to the profile you had.",
   hgCpu:"CPU limit °C", hgGpu:"GPU limit °C", hgBat:"Battery limit °C", hgAct:"When hot", hgOn:"On", hgOff:"Off", hgFixed:"Fixed performance mode (locks a middle clock)",
@@ -3489,7 +3492,7 @@ const PROF_I18N = {
   prName:"Highest-clock core (CPU {n})", prD:"Turns off or on the one core with the highest hardware max (cpuinfo_max_freq), as measured on this phone. Off runs cooler; the other cores keep working. Android may turn it back on after a reboot.", prOn:"On", prOff:"Off",
   monLimit:"limit", monHw:"hardware", monLocked:"Clocks locked: min = max on every core.", monLockedFix:"Clocks locked by Fixed performance mode."}
 };
-function profOpts() { return [["normal", t("pfNormal")], ["model", t("pfModel")], ["perf", t("pfPerf")], ["gentle", t("pfGentle")], ["cool", t("pfCool")]]; }
+function profOpts() { return [["normal", t("pfNormal")], ["model", t("pfModel")], ["free", t("pfFree")], ["perf", t("pfPerf")], ["gentle", t("pfGentle")], ["cool", t("pfCool")]]; }
 function profPretty(o) {
   const b = (String(o).match(/Before: ([^\n]*)/) || [])[1] || "", a = (String(o).match(/After: +([^\n]*)/) || [])[1] || "";
   if (/\bSAME\b/.test(o)) return t("pfSame") + " " + a;
@@ -3683,6 +3686,7 @@ function phoneControls() {
     { id: "restrict", name: t("ctlRestrict"), desc: t("dRestrict"), opts: [["default", t("rsDef")], ["0,0", t("rsOff")]], nowOp: ["tune.restrict.now", []], op: one("tune.restrict") },
     { id: "gos", name: t("ctlGos"), desc: t("dGos"), opts: [["false", t("gAct")], ["true", t("gSusp")]], nowOp: ["tune.gos.now", []], op: one("tune.gos") },
     { id: "phantom", name: t("ctlPhantom"), desc: t("dPhantom"), opts: [["on", t("phOn")], ["off", t("phOff")]], nowOp: ["tune.phantom.now", []], op: one("tune.phantom") },
+    { id: "siop", name: "Samsung's heat service", desc: "Samsung lowers the clocks with it when the phone's body gets warm. Off: only the chip's own protection and your Heat Guard are left. Some phones turn it back on by themselves; what you see here is how it is now.", opts: [["on", "On (Samsung's way)"], ["off", "Off"]], nowOp: ["tune.siop.now", []], op: one("tune.siop") },
     { id: "samstop", name: t("ctlSamStop"), desc: t("dSamStop"), op: one("tune.samstop") },
     { id: "cpulock", root: true, name: t("ctlCpuLock"), desc: t("dCpuLock"), prepare: phClocks("cpulock") },
     { id: "cpucap", root: true, name: t("ctlCpuCap"), desc: t("dCpuCap"), prepare: phClocks("cpucap") },
@@ -5026,7 +5030,7 @@ function jobPoll(h) {
     return st;
   }
   const r = pjRec(h.id);
-  if (!r || r.state === "running") return JSON.stringify({ done: false, out: r ? String(r.text || "") : "" });
+  if (!r || r.state === "running") return JSON.stringify({ done: false, hot: MeridianJobs.hot(r), out: r ? String(r.text || "") : "" });
   pjPend(pjPend().filter(function (p) { return p.id !== h.id; }));
   /* Meridian Core could not hand the job to Termux (it lacks Termux's run-command permission): this app has its own link to
      Termux, so the job is started over it, and Core is left out for the rest of this visit. */

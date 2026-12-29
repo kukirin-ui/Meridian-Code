@@ -43,7 +43,7 @@ public final class TemplateRepair {
         String lang = Js.string(c.get("lang"));
         if ("cpp".equals(lang) || "rust".equals(lang) || "go".equals(lang)) return lines >= 5000 ? 8 : lines >= 2500 ? 14 : lines >= 1000 ? 24 : BUDGET;
         if ("c".equals(lang) || "typescript".equals(lang)) return lines >= 5000 ? 20 : lines >= 2500 ? 30 : BUDGET;
-        return BUDGET;
+        return lines <= 60 && lang.matches("python|javascript|bash|ruby|lua|perl|php") ? 2 * BUDGET : BUDGET;   /* a small script runs in a blink */
     }
 
     /** the error a run shows, in the generator's shape, with the whole stdout for the next localization */

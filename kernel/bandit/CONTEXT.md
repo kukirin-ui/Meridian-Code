@@ -2,7 +2,8 @@
 
 Which action to try: one Beta-Bernoulli arm per action and context, with forgetting; Thompson sampling chooses, the mean ranks.
 
-- Kind: service · state: built · after: -
+- Kind: rule · state: built · after: -
+  It only updates arm counts and draws a sample. It keeps no file, no socket and nothing of the phone, so nothing here can break.
 
 ## The code
 

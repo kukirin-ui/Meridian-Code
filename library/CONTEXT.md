@@ -1,10 +1,10 @@
 # Library
 
 <!-- INVENTORY-BEGIN (tools/gen/genstations.py writes this block) -->
-21 stations: 21 built. Built with no test yet: card-search. The full list with evidence is in docs/INVENTORY.md.
+21 stations: 21 built. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
-The knowledge: the pack of 3559 cards and its search, what a model gets with a question, the vector store, and the fix
+The knowledge: the pack of 4541 cards and its search, what a model gets with a question, the vector store, and the fix
 library's own cards (what a card is, which cards are the same, how they merge, how they rank, what they become in the
 Knowledge Tree).
 
@@ -29,7 +29,7 @@ The Java search is about 4 times faster than the old one on the same questions.
 
 - [`card`](card/CONTEXT.md) (rule, built): What a library card is (fix or lesson, size limits per field, ICM lines), which cards are the same, how two merge.
 - [`card-search`](card-search/CONTEXT.md) (rule, built): The fix library's search rules: query words (letters and digits, at most 12), the FTS MATCH text and the score that ranks hits, now in the Retrieval Engine (kernel/rust); and the pages' card edits (meridian-cards.js).
-- [`career`](career/CONTEXT.md) (script, built): Portable profession and competency packages, source-aware validation, prerequisite graph checks, and optional publication through the existing Mind skill contract.
+- [`career`](career/CONTEXT.md) (script, built): Portable profession and competency packages, checked for sources and order; every competency is also a card of the shared library, so every app finds it.
 - [`episodes`](episodes/CONTEXT.md) (rule, built): A piece of work and its result as one episode: what may be stored, the trust its result earns (only evidence verifies), when two are the same, and when the Caretaker retires one (verified and judged work never).
 - [`fixes`](fixes/CONTEXT.md) (store, built): The family's fix library in Core's Mind database: proven fixes and failed lessons, stored once, found by their error, merged, and the proven fixes written into the Knowledge Tree.
 - [`heal`](heal/CONTEXT.md) (script, built): The ICM heal: one bash script that puts the Interpretable Context Methodology layout back in every knowledge folder (missing card fields, a skill's contract and output/, a tree's bibliography, an old mesh.json as the mo…
@@ -41,7 +41,7 @@ The Java search is about 4 times faster than the old one on the same questions.
 - [`mind`](mind/CONTEXT.md) (service, built): Core's knowledge, the one store of the suite: records (doc, card, skill, ctx) searched by their words with their trust, and every learner's outcomes.
 - [`mirror`](mirror/CONTEXT.md) (service, built): Core's hall of mirrors: the hot knowledge of every store, section by section, in one read-only shared memory region every family app maps (MindService hands it out).
 - [`model-context`](model-context/CONTEXT.md) (service, built): What a model gets with a question: the agent layer and 1 to 3 whole cards sized to the model, or NO CARD; multi-part questions; keyword and vector hits fused by reciprocal rank, or in the reranker's order; the question…
-- [`pack`](pack/CONTEXT.md) (store, built): The knowledge pack (knowledge-pack.json, 3559 cards, carried as a resource) and the agent layer's text for each app and model size.
+- [`pack`](pack/CONTEXT.md) (store, built): The knowledge pack (knowledge-pack.json, 4541 cards, carried as a resource) and the agent layer's text for each app and model size.
 - [`query`](query/CONTEXT.md) (converter, built): A question as word groups: phrases, Croatian word starts to English card words (771, resources/query/hr-en.tsv), English synonyms; a Croatian case ending on a known word is that word.
 - [`refresh`](refresh/CONTEXT.md) (service, built): On every update and every start of Core: the release history and Aurora's manual become context cards in Core's Mind (stable ids, unchanged cards not rewritten, gone ones retired), and the maintenance helpers look again.
 - [`search`](search/CONTEXT.md) (service, built): The library's search: BM25 per field and word group, a card without the rarest word counts half, cover and trust, thresholds that fail closed, the app and helper boost, the helper a question belongs to.

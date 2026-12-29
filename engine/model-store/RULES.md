@@ -20,5 +20,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: HfClientTest.searchAndFilesAsTheOldShell, theSmallRules.
 2. https only, also after redirects; the Hugging Face token is sent only to huggingface.co.  
    Checked by: HfClientTest.searchAndFilesAsTheOldShell (no token to the stand-in host).
-3. With VPN-only on and no VPN, nothing is sent.  
+3. A refused resume says to delete the partial file. A body over 8 MiB says it is too large. A resume asks for the missing bytes. A dropped line returns the bytes that arrived. A body that changes, and a server that ignores the range, come back as sent.  
+   Checked by: HfClientTest.aServerThatDropsChangesIgnoresRangeOrSendsTooMuch
+4. With VPN-only on and no VPN, nothing is sent.  
    Checked by: HfBridge (src/android; no JVM test).

@@ -6,7 +6,12 @@
   var BAD = /['$`;&|<>\\\n\r]/g;   /* what a preset's ARGS never holds (port-preset's check.sh) */
   function presetFor(port, m, tu, role) {
     role = role || "chat"; tu = tu || portTune(meshTuneFor(m), m, port);
-    var prof = W.MeridianPorts ? W.MeridianPorts.profile(port) : "gpu", build = prof === "package" ? "package" : prof === "cpu" ? "cpu" : "gpu";
+    var prof = W.MeridianPorts ? W.MeridianPorts.profile(port) : "gpu", build = prof === "package" ? "package" : prof === "cpu" || prof === "moe" ? prof : "gpu";
+    /* a mixture of experts that is larger than the memory a model gets here: read from its file and worked out by the
+       processor on the fast cores. The graphics chip only waits for the experts (S26, 28 December, MiniCPM5-15B: 3.4 tokens a
+       second with it, 7.9 without, 15.3 with the engine made for it). What the owner set himself (backend) counts first */
+    var over = !!(role === "chat" && m && m.meta && Number(m.meta.experts) > 1 && Number(m.bytes) > 6e9 && !((m.tune || {}).backend));
+    if (over) tu = Object.assign({}, tu, { backend: "cpu" });
     var ngl = role === "chat" ? meshNgl(m, tu) : (isFinite(tu.ngl) ? tu.ngl : 0);
     var args = [];
     if (role === "chat") {
@@ -14,6 +19,7 @@
       var moe = !!(m && m.meta && Number(m.meta.experts) > 1), moeAuto = !(tu.adv && tu.adv.moe === "off") && !advOk(tu, "ncmoe");
       args.push("--cache-ram " + (advOk(tu, "cram") ? tu.adv.cram : moe ? "256" : "2048"));
       if (moe && moeAuto && ngl !== 0) args.push("--cpu-moe");
+      if (over && !advOk(tu, "poll")) args.push("--poll 100");   /* the threads stay awake while an expert is read: they are needed the moment it is there */
       /* Chats on disk: the server takes a folder for them (tools/server/README.md --slot-save-path); start.sh makes it */
       if (port === MAIN_PORT && slotsOn(tu)) args.push("--slot-save-path " + SLOT_DIR);
     } else {

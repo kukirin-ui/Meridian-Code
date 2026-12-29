@@ -26,3 +26,4 @@ tools/node_modules/
 # model files live on the phone, never in git
 /models/
 *.gguf
+llama.log

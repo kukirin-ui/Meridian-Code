@@ -2,8 +2,6 @@ package meridian.fetch.page;
 
 import com.meridian.port.PinnedHttps;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.Reader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -11,8 +9,8 @@ import java.util.Locale;
 import java.util.function.Predicate;
 
 /**
- * The page's meshReadPage, written in Java from the old Chat shell's smali (Deck.meshReadPage; MainActivity.n, o):
- * a public HTTPS page (no local or private address, also after redirects) as plain text, at most 4,000 characters.
+ * The page's meshReadPage: a public HTTPS page (no local or private address, also after redirects), whole and in its own letters,
+ * without its programs and styles. What is written on it is found by web/meridian-reader.js.
  */
 public final class PageReader {
     private PageReader() { }
@@ -70,22 +68,20 @@ public final class PageReader {
                 }
                 InputStream in = c.getInputStream();
                 if (cancellation != null && !cancellation.attach(in)) return CANNOT;
-                StringBuilder body = new StringBuilder();
-                try (Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
-                    char[] buf = new char[2048];
-                    while (body.length() < 200001) {
+                java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
+                try {
+                    byte[] buf = new byte[16384];
+                    while (body.size() < MOST) {
                         if (cancellation != null && cancellation.isCancelled()) return CANNOT;
-                        int n = reader.read(buf, 0, Math.min(buf.length, 200001 - body.length()));
+                        int n = in.read(buf, 0, Math.min(buf.length, MOST - body.size()));
                         if (n < 0) break;
-                        if (n == 0) continue;
-                        body.append(buf, 0, n);
+                        body.write(buf, 0, n);
                     }
                 } finally {
                     if (cancellation != null) cancellation.detach(in);
                 }
-                int end = Math.min(200000, body.length());
-                if (end > 0 && end < body.length() && Character.isHighSurrogate(body.charAt(end - 1)) && Character.isLowSurrogate(body.charAt(end))) end--;
-                String t = text(body.substring(0, end));
+                byte[] b = body.toByteArray();
+                String t = page(new String(b, charset(ct, b)));
                 return t.isEmpty() ? "The page was empty." : t;
             } catch (Exception e) {
                 return CANNOT;
@@ -97,26 +93,41 @@ public final class PageReader {
         return CANNOT;
     }
 
-    /** n: tags out (script and style with what they hold), spaces folded, at most 4,000 characters */
-    public static String text(String html) {
+    /** a page is read whole up to 4 MB; until 29 December 2026 it was 200,000 characters, and 4,000 of its text */
+    static final int MOST = 4 << 20;
+
+    /** what the page is written in: the server's word, a byte order mark, the page's own word, else UTF-8 */
+    static java.nio.charset.Charset charset(String contentType, byte[] b) {
+        String said = first("charset=[\"']?([\\w.:-]+)", contentType);
+        if (said.isEmpty() && b.length > 1 && ((b[0] & 0xff) == 0xfe && (b[1] & 0xff) == 0xff || (b[0] & 0xff) == 0xff && (b[1] & 0xff) == 0xfe)) said = "UTF-16";
+        if (said.isEmpty()) said = first("<(?:meta|\\?xml)[^>]*?(?:charset|encoding)\\s*=\\s*[\"']?\\s*([\\w.:-]+)", new String(b, 0, Math.min(b.length, 4096), StandardCharsets.ISO_8859_1));
+        try { return said.isEmpty() ? StandardCharsets.UTF_8 : java.nio.charset.Charset.forName(said); }
+        catch (IllegalArgumentException e) { return StandardCharsets.UTF_8; }   // a name nobody knows: nearly every page is UTF-8
+    }
+    private static String first(String rx, String in) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(rx, java.util.regex.Pattern.CASE_INSENSITIVE).matcher(in == null ? "" : in);
+        return m.find() ? m.group(1) : "";
+    }
+
+    /** The page without what no reader needs (programs, styles, drawings, remarks), so that it crosses to the app's page small.
+     *  What is written on it is found there by meridian-reader.js, the one reader of all five apps; "" when nothing is written on it. */
+    public static String page(String html) {
         String low = html.toLowerCase(Locale.US);
-        StringBuilder sb = new StringBuilder(); int i = 0;
-        while (i < html.length() && sb.length() < 8000) {
+        StringBuilder sb = new StringBuilder(Math.min(html.length(), 1 << 20)); int i = 0; boolean said = false;
+        while (i < html.length()) {
             char ch = html.charAt(i);
-            if (ch != '<') { sb.append(ch); i++; continue; }
+            if (ch != '<') { if (!Character.isWhitespace(ch)) said = true; sb.append(ch); i++; continue; }
+            if (low.startsWith("<!--", i)) { int e = low.indexOf("-->", i + 4); i = e < 0 ? html.length() : e + 3; continue; }
+            String tag = low.startsWith("<script", i) ? "script" : low.startsWith("<style", i) ? "style" : low.startsWith("<svg", i) ? "svg" : null;
             int gt = html.indexOf('>', i);
-            if (gt < 0) break;
-            String head = low.substring(i, Math.min(gt, i + 16));
-            if (head.startsWith("<script") || head.startsWith("<style")) {
-                String close = head.startsWith("<script") ? "</script>" : "</style>";
-                int e = low.indexOf(close, gt);
-                i = e < 0 ? html.length() : e + close.length();
-                continue;
+            if (gt < 0) { sb.append(html, i, html.length()); break; }
+            if (tag != null && !Character.isLetterOrDigit(low.charAt(Math.min(low.length() - 1, i + 1 + tag.length()))) && !(tag.equals("script") && low.substring(i, gt).contains("ld+json"))) {
+                int e = low.indexOf("</" + tag, gt); if (e >= 0) e = low.indexOf('>', e);
+                i = e < 0 ? html.length() : e + 1; continue;
             }
-            sb.append(' '); i = gt + 1;
+            sb.append(html, i, gt + 1); i = gt + 1;
         }
-        String t = sb.toString().replaceAll("\\s+", " ").trim();
-        return t.length() > 4000 ? t.substring(0, 4000) : t;
+        return said ? sb.toString().trim() : "";
     }
 
     /** Textual pre-filter; PinnedHttps performs the authoritative DNS/IP check at connection time. */

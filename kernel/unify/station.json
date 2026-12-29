@@ -3,7 +3,7 @@
  "area": "kernel",
  "id": "unify",
  "name": "Unify",
- "kind": "service",
+ "kind": "converter",
  "state": "built",
  "purpose": "Anti-unification: two concrete fixes that worked become one rule with holes, kept only when the regression guard accepts it.",
  "after": [

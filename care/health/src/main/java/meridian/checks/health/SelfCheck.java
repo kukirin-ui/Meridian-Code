@@ -57,6 +57,7 @@ public final class SelfCheck {
         m.put("termux-missing", "Set up Termux: Core downloads Termux and Termux:API from Termux's GitHub, checks them, and Android asks you to confirm each install");
         m.put("termuxapi", "Get Termux:API: Core downloads it from Termux's GitHub, checks it, and Android asks you to confirm the install");
         m.put("termuxperm", "Allow Core to run commands in Termux: Android asks you");
+        m.put("supervisor", "Start the Supervisor again, which looks after the ports");
         m.put("notify", "Open Android's notification settings for Core, where you allow them");
         m.put("world", "Start this model server again with its own settings");
         m.put("index:resume", "Go on with the search index's build where it stopped");
@@ -401,7 +402,7 @@ public final class SelfCheck {
     /* ---------------------------------------------------------------- the rules */
 
     /** repairs that ask nobody, delete nothing of the owner's and download nothing without the question Setup itself asks */
-    static final Set<String> BY_ITSELF = Set.of("storage", "deepcheck", "care", "search", "termuxagain", "setup");
+    static final Set<String> BY_ITSELF = Set.of("storage", "deepcheck", "care", "search", "termuxagain", "setup", "supervisor");
 
     /** who a finding is for: "core" (it repairs it now or on its next look), "you" (only the owner can, or Core tried and it
      *  stayed), "info" (nothing to do: it stays out of sight, and Aurora knows it) */

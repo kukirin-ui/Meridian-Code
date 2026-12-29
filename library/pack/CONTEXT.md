@@ -1,6 +1,6 @@
 # Pack
 
-The knowledge pack (data/knowledge-pack.json, 3559 cards) and the agent layer's text for each app and model size.
+The knowledge pack (data/knowledge-pack.json, 4541 cards) and the agent layer's text for each app and model size.
 
 - Kind: store · state: built · after: kernel/json · web after: front/chat-kit, kernel/page, learn-gate
 
@@ -14,4 +14,4 @@ From meridian-knowledge.js (FAMILY, fill, sizeFor, agent, prefixFor (lines 295-3
 
 ## Data
 
-- src/main/resources/knowledge-pack.json: the pack as Core serves it (version 2026-11-18, 3559 cards: 99 proven, 2927 verified, 394 inbox, 139 method)
+- src/main/resources/knowledge-pack.json: the pack as Core serves it (version 2026-11-18, 4541 cards: 742 proven, 3263 verified, 397 inbox, 139 method)

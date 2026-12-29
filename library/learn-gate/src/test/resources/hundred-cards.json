@@ -1,0 +1,702 @@
+[
+{
+"id": "lg-r01",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\\nCleaning panels twice a year keeps output close to the rated value.\\nPanels are installed on roofs in many countries.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 25 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"Cleaning panels twice a year keeps output close to the rated value.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Panels are installed on roofs in many countries.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\"]}",
+"allow": false,
+"reason": "answer 2 is not in the source excerpt",
+"domains": 0
+},
+{
+"id": "lg-r02",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"bread: Bread baking\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nBread dough rises because yeast releases carbon dioxide.\\nA long cold rise in the fridge develops more flavour.\\nSteam in the oven during the first minutes gives a crisp crust.\\nThe loaf is baked at 230 degrees for about 35 minutes.\\nCooling the loaf fully before slicing keeps the crumb moist.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Bread dough rises because yeast releases carbon dioxide.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"A long cold rise in the fridge develops more flavour.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"Steam in the oven during the first minutes gives a crisp crust.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"The loaf is baked at 180 degrees for about 35 minutes.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Cooling the loaf fully before slicing keeps the crumb moist.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://bake.example.org/bread.\", \"sources\": [\"https://bake.example.org/bread\"]}",
+"allow": false,
+"reason": "answer 4 is not in the source excerpt",
+"domains": 0
+},
+{
+"id": "lg-r03",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"bread: Oven time\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nBread dough rises because yeast releases carbon dioxide.\\nA long cold rise in the fridge develops more flavour.\\nSteam in the oven during the first minutes gives a crisp crust.\\nThe loaf is baked at 230 degrees for about 35 minutes.\\nCooling the loaf fully before slicing keeps the crumb moist.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Bread dough rises because yeast releases carbon dioxide.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"A long cold rise in the fridge develops more flavour.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"Steam in the oven during the first minutes gives a crisp crust.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"The loaf is baked at 230 degrees for about 50 minutes.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Cooling the loaf fully before slicing keeps the crumb moist.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: text the owner pasted.\", \"sources\": []}",
+"allow": false,
+"reason": "answer 4 is not in the source excerpt",
+"domains": 0
+},
+{
+"id": "lg-r04",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\\nCleaning panels twice a year keeps output close to the rated value.\\nPanels are installed on roofs in many countries.\", \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"], \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"Cleaning panels three times a year keeps output close to the rated value.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Panels are installed on roofs in many countries.\"}]}",
+"allow": false,
+"reason": "answer 4 is not in the source excerpt",
+"domains": 0
+},
+{
+"id": "lg-r05",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"termux: Packages\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nTermux keeps its files in a private folder under the app data.\\nShared storage becomes visible after termux-setup-storage is allowed.\\nPackages are installed with the pkg command from the Termux repositories.\\nA wakelock keeps long jobs running while the screen is off.\", \"method\": \"How it was made: model-free; sentences scored. Source: https://wiki.example.org/t.\", \"sources\": [\"https://wiki.example.org/t\", \"https://docs.example.net/t\"], \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Termux keeps its files in a private folder under the app data.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"Shared storage becomes visible after termux-setup-storage is allowed.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"Packages are installed with the apt command from the Termux repositories.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"A wakelock keeps long jobs running while the screen is off.\"}]}",
+"allow": false,
+"reason": "answer 3 is not in the source excerpt",
+"domains": 0
+},
+{
+"id": "lg-r06",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\\nCleaning panels twice a year keeps output close to the rated value.\\nPanels are installed on roofs in many countries.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter does not convert direct current into alternating current.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"Cleaning panels twice a year keeps output close to the rated value.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Panels are installed on roofs in many countries.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://energy.example.com/inverter.\", \"sources\": [\"https://energy.example.com/inverter\"]}",
+"allow": false,
+"reason": "answer 3 is not in the source excerpt",
+"domains": 0
+},
+{
+"id": "lg-r07",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\\nCleaning panels twice a year keeps output close to the rated value.\\nPanels are installed on roofs in many countries.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"An answer the source never gave anywhere.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"Cleaning panels twice a year keeps output close to the rated value.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Panels are installed on roofs in many countries.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://read.example.org/solar.\", \"sources\": [\"https://read.example.org/solar\"]}",
+"allow": false,
+"reason": "answer 2 is not in the source excerpt",
+"domains": 0
+},
+{
+"id": "lg-r08",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"bread: Bread baking\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nBread dough rises because yeast releases carbon dioxide.\\nA long cold rise in the fridge develops more flavour.\\nSteam in the oven during the first minutes gives a crisp crust.\\nThe loaf is baked at 230 degrees for about 35 minutes.\\nCooling the loaf fully before slicing keeps the crumb moist.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Yeast makes dough rise by producing carbon dioxide gas.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"A long cold rise in the fridge develops more flavour.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"Steam in the oven during the first minutes gives a crisp crust.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"The loaf is baked at 230 degrees for about 35 minutes.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Cooling the loaf fully before slicing keeps the crumb moist.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: text the owner pasted.\", \"sources\": []}",
+"allow": false,
+"reason": "answer 1 is not in the source excerpt",
+"domains": 0
+},
+{
+"id": "lg-r09",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\\nCleaning panels twice a year keeps output close to the rated value.\\nPanels are installed on roofs in many countries.\", \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"], \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells. They work best in full sun.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"Cleaning panels twice a year keeps output close to the rated value.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Panels are installed on roofs in many countries.\"}]}",
+"allow": false,
+"reason": "answer 1 is not in the source excerpt",
+"domains": 0
+},
+{
+"id": "lg-r10",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"bread: Bread baking\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nBasil grows best in full sun and warm soil.\\nDo not water the seedlings with cold water from the tap.\\nPinching the top leaves makes the plant bushy.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Basil grows best in full sun and warm soil.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"Always water the seedlings with cold water from the tap.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"Pinching the top leaves makes the plant bushy.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://garden.example.net/herbs.\", \"sources\": [\"https://garden.example.net/herbs\"]}",
+"allow": false,
+"reason": "answer 2 is not in the source excerpt",
+"domains": 0
+},
+{
+"id": "lg-r11",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"bread: Bread baking\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nBread dough rises because yeast releases carbon dioxide.\\nA long cold rise in the fridge develops more flavour.\\nSteam in the oven during the first minutes gives a crisp crust.\\nThe loaf is baked at 230 degrees for about 35 minutes.\\nCooling the loaf fully before slicing keeps the crumb moist.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Bread dough rises because yeast releases carbon dioxide.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"A long cold rise in the fridge develops more flavour.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"During the first minutes steam in the oven gives a crisp crust.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"The loaf is baked at 230 degrees for about 35 minutes.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Cooling the loaf fully before slicing keeps the crumb moist.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://read.example.net/bread.\", \"sources\": [\"https://read.example.net/bread\"]}",
+"allow": false,
+"reason": "answer 3 is not in the source excerpt",
+"domains": 0
+},
+{
+"id": "lg-r12",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"bread: Bread baking\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nBread dough rises because yeast releases carbon dioxide.\\nA long cold rise in the fridge develops more flavour.\\nSteam in the oven during the first minutes gives a crisp crust.\\nThe loaf is baked at 230 degrees for about 35 minutes.\\nCooling the loaf fully before slicing keeps the crumb moist.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Bread dough rises because yeast releases carbon dioxide.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"A long cold rise in the fridge develops more flavour.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"Steam in the oven during the first minutes gives a crisp crust.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"The loaf is baked at 230 degrees for about 35 minutes.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"A wakelock keeps long jobs running while the screen is off.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://read.example.com/bread.\", \"sources\": [\"https://read.example.com/bread\"]}",
+"allow": false,
+"reason": "answer 5 is not in the source excerpt",
+"domains": 0
+},
+{
+"id": "lg-r13",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"bread: Bread baking\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Solar notes\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"Cleaning panels twice a year keeps output close to the rated value.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Panels are installed on roofs in many countries.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://read.example.org/empty.\", \"sources\": [\"https://read.example.org/empty\"]}",
+"allow": false,
+"reason": "answer 1 is not in the source excerpt",
+"domains": 0
+},
+{
+"id": "lg-r14",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\\nCleaning panels twice a year keeps output close to the rated value.\\nPanels are installed on roofs in many countries.\", \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"], \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The charge controller limits the battery voltage.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"Cleaning panels twice a year keeps output close to the rated value.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Panels are installed on roofs in many countries.\"}]}",
+"allow": false,
+"reason": "answer 3 is not in the source excerpt",
+"domains": 0
+},
+{
+"id": "lg-r15",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"bread: Bread baking\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nBread dough rises because yeast releases carbon dioxide.\\nA long cold rise in the fridge develops more flavour.\\nSteam in the oven during the first minutes gives a crisp crust.\\nThe loaf is baked at 230 degrees for about 35 minutes.\\nCooling the loaf fully before slicing keeps the crumb moist.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Bread dough rises because yeast releases carbon dioxide.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"Dugi hladni uspon u hladnjaku razvija vise okusa.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"Steam in the oven during the first minutes gives a crisp crust.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"The loaf is baked at 230 degrees for about 35 minutes.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Cooling the loaf fully before slicing keeps the crumb moist.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://read.example.org/kruh.\", \"sources\": [\"https://read.example.org/kruh\"]}",
+"allow": false,
+"reason": "answer 2 is not in the source excerpt",
+"domains": 0
+},
+{
+"id": "lg-r16",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/x\", \"https://a.example.org/x\"]}",
+"allow": false,
+"reason": "two independent registrable domains required; hostnames alone do not count",
+"domains": 1
+},
+{
+"id": "lg-r17",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://wiki.example.org/a\", \"https://docs.example.org/b\"]}",
+"allow": false,
+"reason": "two independent registrable domains required; hostnames alone do not count",
+"domains": 1
+},
+{
+"id": "lg-r18",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://news.example.co.uk/x\", \"https://sport.example.co.uk/y\"]}",
+"allow": false,
+"reason": "two independent registrable domains required; hostnames alone do not count",
+"domains": 1
+},
+{
+"id": "lg-r19",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"http://example.com/a\", \"https://example.com:8443/b\"]}",
+"allow": false,
+"reason": "two independent registrable domains required; hostnames alone do not count",
+"domains": 1
+},
+{
+"id": "lg-r20",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\\nCleaning panels twice a year keeps output close to the rated value.\\nPanels are installed on roofs in many countries.\", \"method\": \"How it was made: model-free; sentences scored. Source: https://one.example.net/p.\", \"sources\": [\"https://one.example.net/p\", \"https://two.example.net/q\"], \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"Cleaning panels twice a year keeps output close to the rated value.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Panels are installed on roofs in many countries.\"}]}",
+"allow": false,
+"reason": "two independent registrable domains required; hostnames alone do not count",
+"domains": 1
+},
+{
+"id": "lg-r21",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://good.example.org/a\", \"http://192.0.2.10/b\"]}",
+"allow": false,
+"reason": "two independent registrable domains required; hostnames alone do not count",
+"domains": 1
+},
+{
+"id": "lg-r22",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://good.example.net/a\", \"ftp://files.example.org/b\"]}",
+"allow": false,
+"reason": "two independent registrable domains required; hostnames alone do not count",
+"domains": 1
+},
+{
+"id": "lg-r23",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://only.example.org/a\"]}",
+"allow": false,
+"reason": "two independent source domains required",
+"domains": 0
+},
+{
+"id": "lg-r24",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": \"https://a.example.org/x https://b.example.net/y\"}",
+"allow": false,
+"reason": "two independent source domains required",
+"domains": 0
+},
+{
+"id": "lg-r25",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"abc\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": false,
+"reason": "required ICM fields are incomplete",
+"domains": 0
+},
+{
+"id": "lg-r26",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Storage\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": false,
+"reason": "required ICM fields are incomplete",
+"domains": 0
+},
+{
+"id": "lg-r27",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run pkg up\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": false,
+"reason": "required ICM fields are incomplete",
+"domains": 0
+},
+{
+"id": "lg-r28",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"   \", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": false,
+"reason": "required ICM fields are incomplete",
+"domains": 0
+},
+{
+"id": "lg-r29",
+"raw": "{from: 'nullcloud:learn', title: 'Termux storage'}",
+"allow": false,
+"reason": "invalid card JSON",
+"domains": 0
+},
+{
+"id": "lg-r30",
+"raw": "{\"from\":\"nullcloud:learn\",\"title\":\"Termux storage\",}",
+"allow": false,
+"reason": "invalid card JSON",
+"domains": 0
+},
+{
+"id": "lg-r31",
+"raw": "[{\"from\":\"nullcloud:learn\"}]",
+"allow": false,
+"reason": "invalid card JSON",
+"domains": 0
+},
+{
+"id": "lg-r32",
+"raw": null,
+"allow": false,
+"reason": "missing or oversized learned card",
+"domains": 0
+},
+{
+"id": "lg-r33",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. Long context. \", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": false,
+"reason": "missing or oversized learned card",
+"domains": 0
+},
+{
+"id": "lg-r34",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Open the dashboard and set api key to the value shown there\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": false,
+"reason": "privacy/secret pattern detected",
+"domains": 0
+},
+{
+"id": "lg-r35",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"The router Password is written on the label\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": false,
+"reason": "privacy/secret pattern detected",
+"domains": 0
+},
+{
+"id": "lg-r36",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Send the header with Bearer and the value from settings\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": false,
+"reason": "privacy/secret pattern detected",
+"domains": 0
+},
+{
+"id": "lg-r37",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Record 123-45-6789 lookup\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": false,
+"reason": "privacy/secret pattern detected",
+"domains": 0
+},
+{
+"id": "lg-r38",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Type the card number 4111111111111111 into the form\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": false,
+"reason": "privacy/secret pattern detected",
+"domains": 0
+},
+{
+"id": "lg-r39",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\\nCleaning panels twice a year keeps output close to the rated value.\\nPanels are installed on roofs in many countries.\\nKeep the private_key file out of shared storage.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"Cleaning panels twice a year keeps output close to the rated value.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Panels are installed on roofs in many countries.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\"]}",
+"allow": false,
+"reason": "privacy/secret pattern detected",
+"domains": 0
+},
+{
+"id": "lg-r40",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\"]}",
+"allow": false,
+"reason": "a card needs 3 to 5 questions and answers",
+"domains": 0
+},
+{
+"id": "lg-r41",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\\nCleaning panels twice a year keeps output close to the rated value.\\nPanels are installed on roofs in many countries.\\nExtra sentence one is here for the sixth.\\nExtra sentence two is here for more.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"Cleaning panels twice a year keeps output close to the rated value.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Panels are installed on roofs in many countries.\"}, {\"q\": \"Complete from the source: question about sentence f?\", \"a\": \"Extra sentence one is here for the sixth.\"}, {\"q\": \"Complete from the source: question about sentence g?\", \"a\": \"Extra sentence two is here for more.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\"]}",
+"allow": false,
+"reason": "a card needs 3 to 5 questions and answers",
+"domains": 0
+},
+{
+"id": "lg-r42",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\", \"qa\": [{\"q\": \"Not a question\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\"]}",
+"allow": false,
+"reason": "question 1 is not a question",
+"domains": 0
+},
+{
+"id": "lg-r43",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Why?\", \"a\": \"The inverter converts direct current into alternating current.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\"]}",
+"allow": false,
+"reason": "question 3 is not a question",
+"domains": 0
+},
+{
+"id": "lg-r44",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"short\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\"]}",
+"allow": false,
+"reason": "answer 2 is empty or too long",
+"domains": 0
+},
+{
+"id": "lg-r45",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, \"The efficiency of a typical panel is about 20 percent.\", {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\"]}",
+"allow": false,
+"reason": "question 2 is not a question and an answer",
+"domains": 0
+},
+{
+"id": "lg-r46",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"], \"qa\": null}",
+"allow": false,
+"reason": "a card needs 3 to 5 questions and answers",
+"domains": 0
+},
+{
+"id": "lg-r47",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: none.\", \"sources\": []}",
+"allow": false,
+"reason": "a read card names its page or says the owner pasted the text",
+"domains": 0
+},
+{
+"id": "lg-r48",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/0\", \"https://a.example.org/1\", \"https://a.example.org/2\", \"https://a.example.org/3\", \"https://a.example.org/4\", \"https://a.example.org/5\", \"https://a.example.org/6\", \"https://a.example.org/7\", \"https://a.example.org/8\", \"https://a.example.org/9\", \"https://a.example.org/10\", \"https://a.example.org/11\", \"https://a.example.org/12\", \"https://a.example.org/13\", \"https://a.example.org/14\", \"https://a.example.org/15\", \"https://a.example.org/16\", \"https://a.example.org/17\", \"https://a.example.org/18\", \"https://a.example.org/19\", \"https://b.example.net/z\"]}",
+"allow": false,
+"reason": "two independent registrable domains required; hostnames alone do not count",
+"domains": 1
+},
+{
+"id": "lg-r49",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://[2001:db8::1]/a\", \"https://b.example.net/z\"]}",
+"allow": false,
+"reason": "two independent registrable domains required; hostnames alone do not count",
+"domains": 1
+},
+{
+"id": "lg-r50",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Access token rotation\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": false,
+"reason": "privacy/secret pattern detected",
+"domains": 0
+},
+{
+"id": "lg-a01",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://wiki.example.org/wiki/Storage\", \"https://code.example.net/termux/issues/1\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a02",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Linux packages\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/1\", \"https://b.example.net/2\", \"https://c.example.com/3\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 3
+},
+{
+"id": "lg-a03",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Battery settings\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://www.example.org/a\", \"https://example.net/b\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a04",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Weather station\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://news.example.co.uk/x\", \"https://example.com/y\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a05",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Train timetable\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.alpha.example/x\", \"https://b.beta.example/y\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a06",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Plain and secure\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"http://plain.example.org/a\", \"https://secure.example.net/b\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a07",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Ports and users\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://host.example.org:8443/a\", \"https://reader@docs.example.net/b\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a08",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Uppercase hosts\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"HTTPS://WIKI.EXAMPLE.ORG/A\", \"https://Docs.Example.Net/B\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a09",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Mixed source list\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"ftp://files.example.com/a\", \"https://a.example.org/b\", \"https://b.example.net/c\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a10",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Duplicate plus other\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/x\", \"https://b.example.org/y\", \"https://c.example.net/z\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a11",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Query strings\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/search?q=storage#top\", \"https://b.example.net/y?lang=en\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a12",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"abcd\", \"intent\": \"12345678\", \"context\": \"abcd\", \"method\": \"123456789012\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a13",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Office secretary rota\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Ask the secretary to print the rota for next week\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a14",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Order reference\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Reference 123456789012345 is printed on the receipt.\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a15",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Tokenizer notes\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Split the text into tokens before counting the words\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a16",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Reset a login\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/password-reset\", \"https://b.example.net/secret\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a17",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Pohrana u Termuxu\", \"intent\": \"Dati Termuxu pristup dijeljenoj pohrani\", \"context\": \"Android 14 i noviji\", \"method\": \"Pokreni termux-setup-storage i dopusti upit\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a18",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Padded URLs\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"  https://a.example.org/x  \", \"\\thttps://b.example.net/y\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a19",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\", \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"], \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a20",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\\nCleaning panels twice a year keeps output close to the rated value.\\nPanels are installed on roofs in many countries.\", \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\", \"https://c.example.com/3\"], \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"Cleaning panels twice a year keeps output close to the rated value.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Panels are installed on roofs in many countries.\"}]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 3
+},
+{
+"id": "lg-a21",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\\nCleaning panels twice a year keeps output close to the rated value.\", \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"], \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"THE EFFICIENCY OF A TYPICAL PANEL IS ABOUT 20 PERCENT.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"Cleaning panels twice a year keeps output close to the rated value.\"}]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a22",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\\nCleaning panels twice a year keeps output close to the rated value.\", \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"], \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter   converts direct\\tcurrent into alternating current.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"Cleaning panels twice a year keeps output close to the rated value.\"}]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a23",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\", \"method\": \"How it was made: model-free; sentences scored. Source: https://a.example.org/solar.\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"], \"qa\": [{\"q\": \"What are solar panels?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a24",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\\nCleaning panels twice a year keeps output close to the rated value.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"Cleaning panels twice a year keeps output close to the rated value.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://example.org/solar.\", \"sources\": [\"https://example.org/solar\"]}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 1
+},
+{
+"id": "lg-a25",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: text the owner pasted.\", \"sources\": []}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 0
+},
+{
+"id": "lg-a26",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"bread: Bread baking\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nBread dough rises because yeast releases carbon dioxide.\\nA long cold rise in the fridge develops more flavour.\\nSteam in the oven during the first minutes gives a crisp crust.\\nThe loaf is baked at 230 degrees for about 35 minutes.\\nCooling the loaf fully before slicing keeps the crumb moist.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Bread dough rises because yeast releases carbon dioxide.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"A long cold rise in the fridge develops more flavour.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"Steam in the oven during the first minutes gives a crisp crust.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"The loaf is baked at 230 degrees for about 35 minutes.\"}, {\"q\": \"Complete from the source: question about sentence e?\", \"a\": \"Cooling the loaf fully before slicing keeps the crumb moist.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://example.net/bread.\", \"sources\": [\"https://example.net/bread\"]}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 1
+},
+{
+"id": "lg-a27",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"bread: Bread baking\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nBread dough rises because yeast releases carbon dioxide.\\nA long cold rise in the fridge develops more flavour.\\nSteam in the oven during the first minutes gives a crisp crust.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Bread dough rises because yeast releases carbon dioxide.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"A long cold rise in the fridge develops more flavour.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"Steam in the oven during the first minutes gives a crisp crust.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: text the owner pasted.\", \"sources\": [\"ftp://files.example.org/bread\"]}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 0
+},
+{
+"id": "lg-a28",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"termux: Files\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nTermux keeps its files in a private folder under the app data.\\nShared storage becomes visible after termux-setup-storage is allowed.\\nPackages are installed with the pkg command from the Termux repositories.\\nA wakelock keeps long jobs running while the screen is off.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Termux keeps its files in a private folder under the app data.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"Shared storage becomes visible after termux-setup-storage is allowed.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"Packages are installed with the pkg command from the Termux repositories.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"A wakelock keeps long jobs running while the screen is off.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://only.example.org/a.\", \"sources\": [\"https://only.example.org/a\"]}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 1
+},
+{
+"id": "lg-a29",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt:\\nSolar panels turn light into\\nelectricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://example.org/lines.\", \"sources\": [\"https://example.org/lines\"]}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 1
+},
+{
+"id": "lg-a30",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"SOURCE EXCERPT (THE ANSWERS ARE ITS SENTENCES, WORD FOR WORD):\\nSOLAR PANELS TURN LIGHT INTO ELECTRICITY USING PHOTOVOLTAIC CELLS.\\nTHE EFFICIENCY OF A TYPICAL PANEL IS ABOUT 20 PERCENT.\\nTHE INVERTER CONVERTS DIRECT CURRENT INTO ALTERNATING CURRENT.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://example.org/case.\", \"sources\": [\"https://example.org/case\"]}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 1
+},
+{
+"id": "lg-a31",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\", \"qa\": [{\"q\": \"  What do solar panels turn light into?  \", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://example.org/q.\", \"sources\": [\"https://example.org/q\"]}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 1
+},
+{
+"id": "lg-a32",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"efficiency of a typical panel is about 20 percent\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://example.org/sub.\", \"sources\": [\"https://example.org/sub\"]}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 1
+},
+{
+"id": "lg-a33",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"bread: Bread baking\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nBread dough rises because yeast releases carbon dioxide.\\nA long cold rise in the fridge develops more flavour.\\nSteam in the oven during the first minutes gives a crisp crust.\\nThe loaf is baked at 230 degrees for about 35 minutes.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Bread dough rises because yeast releases carbon dioxide.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"A long cold rise in the fridge develops more flavour.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"Steam in the oven during the first minutes gives a crisp crust.\"}, {\"q\": \"Complete from the source: question about sentence d?\", \"a\": \"The loaf is baked at 230 degrees for about 35 minutes.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: text the owner pasted.\", \"sources\": []}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 0
+},
+{
+"id": "lg-a34",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Što pretvarač pretvara iz istosmjerne struje?\", \"a\": \"The inverter converts direct current into alternating current.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://example.org/hr.\", \"sources\": [\"https://example.org/hr\"]}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 1
+},
+{
+"id": "lg-a35",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://example.org/twenty.\", \"sources\": [\"https://s0.example.org/p\", \"https://s1.example.org/p\", \"https://s2.example.org/p\", \"https://s3.example.org/p\", \"https://s4.example.org/p\", \"https://s5.example.org/p\", \"https://s6.example.org/p\", \"https://s7.example.org/p\", \"https://s8.example.org/p\", \"https://s9.example.org/p\", \"https://s10.example.org/p\", \"https://s11.example.org/p\", \"https://s12.example.org/p\", \"https://s13.example.org/p\", \"https://s14.example.org/p\", \"https://s15.example.org/p\", \"https://s16.example.org/p\", \"https://s17.example.org/p\", \"https://s18.example.org/p\", \"https://s19.example.org/p\"]}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 20
+},
+{
+"id": "lg-a36",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nSolar panels turn light into electricity using photovoltaic cells.\\nThe efficiency of a typical panel is about 20 percent.\\nThe inverter converts direct current into alternating current.\", \"qa\": [{\"q\": \"Why sun?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://example.org/min.\", \"sources\": [\"https://example.org/min\"]}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 1
+},
+{
+"id": "lg-a37",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"solar panels: Solar\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\r\\nSolar panels turn light into electricity using photovoltaic cells.\\r\\nThe efficiency of a typical panel is about 20 percent.\\r\\nThe inverter converts direct current into alternating current.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Solar panels turn light into electricity using photovoltaic cells.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"The efficiency of a typical panel is about 20 percent.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The inverter converts direct current into alternating current.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://example.org/nl.\", \"sources\": [\"https://example.org/nl\"]}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 1
+},
+{
+"id": "lg-a38",
+"raw": "{\"from\": \"owner\", \"title\": \"x\"}",
+"allow": true,
+"reason": "not a NullCloud research promotion",
+"domains": 0
+},
+{
+"id": "lg-a39",
+"raw": "{\"from\": \"model:chat\", \"title\": \"Wi-Fi drops\", \"intent\": \"Keep Wi-Fi on\", \"method\": \"Turn off battery optimisation\"}",
+"allow": true,
+"reason": "not a NullCloud research promotion",
+"domains": 0
+},
+{
+"id": "lg-a40",
+"raw": "{\"title\": \"No from field\", \"method\": \"short\"}",
+"allow": true,
+"reason": "not a NullCloud research promotion",
+"domains": 0
+},
+{
+"id": "lg-a41",
+"raw": "{\"from\": \"NullCloud:Learn\", \"title\": \"x\"}",
+"allow": true,
+"reason": "not a NullCloud research promotion",
+"domains": 0
+},
+{
+"id": "lg-a42",
+"raw": "{\"from\": \"doctor\", \"title\": \"Password reset steps\", \"method\": \"Open settings\"}",
+"allow": true,
+"reason": "not a NullCloud research promotion",
+"domains": 0
+},
+{
+"id": "lg-a43",
+"raw": "{\"from\": \"nullcloud:search\", \"title\": \"Search result\"}",
+"allow": true,
+"reason": "not a NullCloud research promotion",
+"domains": 0
+},
+{
+"id": "lg-a44",
+"raw": "  \n{\"from\": \"nullcloud:learn\", \"title\": \"Whitespace around\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}\n ",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a45",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Caf\\u00e9 menu prices\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a46",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Extra fields\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Android 14 and later, Termux from F-Droid\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"], \"grade\": \"E2\", \"category\": \"termux\"}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a47",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Numeric context\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": 2026, \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a48",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"bread: Bread baking\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nBread dough rises because yeast releases carbon dioxide.\\nA long cold rise in the fridge develops more flavour.\\nSteam in the oven during the first minutes gives a crisp crust.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Bread dough rises because yeast releases carbon dioxide.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"A long cold rise in the fridge develops more flavour.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"Steam in the oven during the first minutes\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://read.example.net/bread.\", \"sources\": [\"https://read.example.net/bread\"]}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 1
+},
+{
+"id": "lg-a49",
+"raw": "{\"from\": \"nullcloud:learn\", \"title\": \"Phone number format\", \"intent\": \"Answer questions about solar panels from the source\", \"context\": \"Write the support line as +1 555 0100 in the notes.\", \"method\": \"Run termux-setup-storage and allow the storage prompt\", \"sources\": [\"https://a.example.org/solar\", \"https://b.example.net/panels\"]}",
+"allow": true,
+"reason": "corroborated source candidate; not VERIFIED",
+"domains": 2
+},
+{
+"id": "lg-a50",
+"raw": "{\"from\": \"nullcloud:read\", \"title\": \"tea: Green tea\", \"intent\": \"Answer questions about bread baking from the source\", \"context\": \"Source excerpt (the answers are its sentences, word for word):\\nGreen tea is made from leaves that are not oxidised.\\nWater just below boiling keeps green tea from tasting bitter.\\nThe leaves are steeped for two or three minutes.\", \"qa\": [{\"q\": \"Complete from the source: question about sentence a?\", \"a\": \"Green tea is made from leaves that are not oxidised.\"}, {\"q\": \"Complete from the source: question about sentence b?\", \"a\": \"Water just below boiling keeps green tea from tasting bitter.\"}, {\"q\": \"Complete from the source: question about sentence c?\", \"a\": \"The leaves are steeped for two or three minutes.\"}], \"method\": \"How it was made: model-free; sentences scored. Source: https://example.org/tea, text the owner pasted.\", \"sources\": [\"https://example.org/tea\"]}",
+"allow": true,
+"reason": "questions and answers match the source excerpt; SOURCE, not VERIFIED",
+"domains": 1
+}
+]

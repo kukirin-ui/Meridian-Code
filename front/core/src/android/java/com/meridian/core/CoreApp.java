@@ -99,9 +99,16 @@ public final class CoreApp extends Application {
         step("ConstitutionApi.install", () -> ConstitutionApi.install(app));
         step("SettingsApi.install", () -> SettingsApi.install(app));
         step("Switches.board", () -> SettingsApi.onChange(x -> CoreBoard.poke(app, "care/maintenance")));   /* a switch changed: Health and Aurora know at once */
-        step("Governor.heatLimit", () -> {   /* the owner's Heat Guard battery limit is the Governor's too: one limit, not two */
-            java.util.function.Consumer<meridian.core.settings.Suite.State> f = s -> com.meridian.core.mem.CoreGovernor.governor().heatLimit(s.heatOn ? s.heat[0] : 0);
+        step("HeatGuard", () -> {   /* the owner's Heat Guard is the Governor's and every job's: one rule for all heavy work */
+            java.util.function.Consumer<meridian.core.settings.Suite.State> f = s ->
+                com.meridian.core.mem.CoreGovernor.heatRule(app, s.heatOn, s.heat[0], s.safe[0], s.holdMin * 60_000L, s.own);
+            com.meridian.core.mem.CoreGovernor.onHeat(HeatNotice::heard);
             f.accept(SettingsApi.state(app)); SettingsApi.onChange(f);
+            com.meridian.core.work.WorkService.HEAT = new com.meridian.core.work.WorkService.HeatGate() {
+                private meridian.hardware.memoryguard.Heat.Work of(String work) { return meridian.hardware.memoryguard.Heat.Work.of(work); }
+                @Override public String why(String work) { return of(work) == null ? "" : com.meridian.core.mem.CoreGovernor.heat().why(of(work)); }
+                @Override public void waits(Context c, String work) { if (of(work) != null) HeatNotice.waits(c, of(work), com.meridian.core.mem.CoreGovernor.heat()); }
+            };
         });
         step("CoreVpn.state", () -> CoreVpn.onChange(on -> SettingsApi.setHardOffline(app, on)));
         step("ReasonApi.install", () -> ReasonApi.install(app));
@@ -227,6 +234,8 @@ public final class CoreApp extends Application {
         });
         /* what must always run is brought back when it dies (care/supervisor, OTP rules) */
         com.meridian.core.supervisor.CoreSupervisor.start(app);
+        step("StandIn", () -> StandIn.start(app));   /* Core and its stand-in watch each other */
+        step("MorningNotice", () -> MorningNotice.start(app));   /* what happened in the night, at the day's first look */
         step("OnlyMeridian", () -> OnlyMeridian.start(app));   /* while Meridian is used, only Meridian and the basics run */
         /* every change on the Board is a line in the Journal: what it was, what it is, in which build */
         com.meridian.core.pulse.CoreBoard.onChanges((c, changes) -> {
@@ -242,10 +251,22 @@ public final class CoreApp extends Application {
         /* cap.now (MeridianCap in every app): whether Core's helper runs, and whether as root (HelperMode, chosen once when
            Core starts). Written now and on every helper state change; this is Elevation's one state listener. */
         step("cap.now", () -> {
-            com.meridian.core.elevation.Elevation.get(app).setListener((state, detail) -> background("meridian-cap", () -> publishCap(app)));
+            com.meridian.core.elevation.Elevation.get(app).setListener((state, detail) -> {
+                background("meridian-cap", () -> publishCap(app));
+                if (state == com.meridian.core.elevation.Elevation.STATE_RUNNING) background("meridian-tune-again", () -> tuneAgain(app));
+            });
             com.meridian.core.work.TermuxDone.changed = () -> background("meridian-cap", () -> publishCap(app));
             background("meridian-cap", () -> publishCap(app));
         });
+    }
+
+    /** A restart takes away what Android keeps only in memory (the thermal override, the fixed mode, the heat guard); the page would go on
+     *  saying "Performance". Core puts the owner's own choice back as soon as its helper runs, and writes that down */
+    static void tuneAgain(Context app) {
+        com.meridian.core.elevation.ElevationResult r = com.meridian.core.elevation.Elevation.get(app).runOp("com.meridian.core", "tune.again", new String[0]);
+        String out = r == null || r.stdout == null ? "" : r.stdout.trim(); int at = out.lastIndexOf("AGAIN=");
+        if (at < 0 || out.length() == at + 6) return;
+        com.meridian.core.ledger.CoreJournal.write(app, meridian.core.ledger.Journal.CHANGE, "phone tuning", null, "put back", "The phone had restarted, so Core applied your choice again: " + out.substring(at + 6).trim(), null);
     }
 
     /* "wake" is left out on purpose: with it the apps stop opening each other and leave that to Core (meridian-bus.js

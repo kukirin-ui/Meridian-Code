@@ -200,7 +200,7 @@
       task && input.library !== false && s > 0.2 ? near(q, input.app || APP, s, ctx.signal) : { hits: null, why: task ? "no time for the search by meaning" : "" },
       P && L ? Promise.resolve(L.forError(P)).catch(function () { return null; }) : null
     ]).then(function (got) {
-      var v = got[0], fx = got[1] || { fixes: [], lessons: [], picked: [] }, parts = [], used = [], cards = [], ML = W.MeridianLearn, C = W.MeridianCareer, M = W.MeridianMind, f = { text: "", used: [] }, x;
+      var v = got[0], fx = got[1] || { fixes: [], lessons: [], picked: [] }, parts = [], used = [], cards = [], ML = W.MeridianLearn, M = W.MeridianMind, f = { text: "", used: [] }, x;
       var left = Number(input.chars) > 0 ? Number(input.chars) : R.all || Infinity;
       function put(text, from, list) {
         if (!list.length || !text || text.length + 2 > left) return;
@@ -240,10 +240,12 @@
         put(x.text, "examples", x.used.map(function (id) { return { id: id, title: "A task this phone did and verified", status: "verified" }; }));
       } catch (e) { }
       var HEAD = "Career Library: relevant professional competencies (source status retained; guidance only, never above a proven fix or the run's own evidence):\n";
-      if (C && q && input.career > 0 && left > HEAD.length + 200) try {
-        x = C.context(q, input.career, left === Infinity ? 0 : left - HEAD.length - 2);
-        if (x && x.text) put(HEAD + x.text, "career", (x.hits || []).map(function (h) { return { id: h.id, title: h.title, status: h.trust }; }));
-      } catch (e) { }
+      /* the professions' competencies are cards of the same library (area career): the best ones that the search above did not bring already */
+      if (q && input.career > 0 && left > HEAD.length + 200) search(q, { app: input.app || APP, k: input.career, area: "career" }).forEach(function (h) {
+        var c = h.card; if (has(c.id)) return;
+        put(HEAD + "--- COMPETENCY " + c.id + " [" + c.status + "] ---\n" + c.body, "career", [{ id: c.id, title: c.title, status: c.status, category: c.cat, version: versionOf(c.body) }]);
+        if (has(c.id)) HEAD = "";
+      });
       var work = []; if (M && q && input.work > 0) try { x = M.episodes({ q: q.slice(0, 1500), slot: input.slot || "" }); work = (x && x.ok ? x.rows || [] : []).filter(function (r) { return r && r.reply && (r.trust === "VERIFIED" || Number(r.reward) >= 1); }).slice(0, input.work); } catch (e) { }
       /* how earlier answers to messages like this one ended, and which model gave them (the router reads it: engine/answer) */
       var judged = []; if (M && q && input.judged > 0) try { x = M.episodes({ q: q.slice(0, 1500), limit: input.judged }); judged = (x && x.ok ? x.rows || [] : []).filter(function (r) { return r && r.model && r.prompt && (Number(r.reward) === 1 || r.reward === 0); }).map(function (r) { return { text: String(r.prompt).slice(0, 600), model: r.model, pass: Number(r.reward) === 1 }; }); } catch (e) { }

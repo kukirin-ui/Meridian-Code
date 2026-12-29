@@ -12,7 +12,7 @@ import meridian.engine.router.Router;
  *   WAKE_MS gone, or the job cancelled: it is left, the job goes on without it.
  */
 public final class Wake {
-    public static final long LOOK_MS = 1500L, NEVER_MS = 45_000L;
+    public static final long LOOK_MS = 300L, NEVER_MS = 45_000L;
 
     public enum State { WAIT, STARTED, NEVER, TOO_LONG, CANCELLED }
 
@@ -34,6 +34,11 @@ public final class Wake {
         if (waited >= Residency.WAKE_MS) return State.TOO_LONG;
         if (!seen && h != Router.Health.LOADING && waited > NEVER_MS) return State.NEVER;
         return State.WAIT;
+    }
+
+    /** a server's own answer while its model still loads (llama-server: 503, "Loading model"): no failure, it is on its way */
+    public static boolean loading(int code, CharSequence body) {
+        return code == 503 && body != null && body.toString().toLowerCase(java.util.Locale.ROOT).contains("loading model");
     }
 
     /** the line the job's list of servers tried gets */

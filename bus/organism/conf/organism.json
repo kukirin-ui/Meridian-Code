@@ -1616,7 +1616,7 @@
   {
    "id": "kernel/bandit",
    "name": "Bandit",
-   "kind": "service",
+   "kind": "rule",
    "state": "built",
    "home": "core",
    "runs": "on-demand",
@@ -1674,7 +1674,7 @@
   {
    "id": "kernel/detector",
    "name": "Detector",
-   "kind": "service",
+   "kind": "rule",
    "state": "built",
    "home": "core",
    "runs": "on-demand",
@@ -1786,7 +1786,7 @@
   {
    "id": "kernel/rhythm",
    "name": "Rhythm",
-   "kind": "service",
+   "kind": "rule",
    "state": "built",
    "home": "core",
    "runs": "on-demand",
@@ -1870,7 +1870,7 @@
   {
    "id": "kernel/unify",
    "name": "Unify",
-   "kind": "service",
+   "kind": "converter",
    "state": "built",
    "home": "core",
    "runs": "on-demand",
@@ -2002,7 +2002,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Portable profession and competency packages, source-aware validation, prerequisite graph checks, and optional publication through the existing Mind skill contract.",
+   "purpose": "Portable profession and competency packages, checked for sources and order; every competency is also a card of the shared library, so every app finds it.",
    "depends": [],
    "category": "storage",
    "probe": ""
@@ -2218,7 +2218,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "The knowledge pack (knowledge-pack.json, 3559 cards, carried as a resource) and the agent layer's text for each app and model size.",
+   "purpose": "The knowledge pack (knowledge-pack.json, 4541 cards, carried as a resource) and the agent layer's text for each app and model size.",
    "depends": [
     "kernel/json"
    ],

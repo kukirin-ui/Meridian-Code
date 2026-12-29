@@ -657,7 +657,7 @@ MeridianPage.provide("debug", function () { return window.MeridianDebug; });
   }
 
   /* ---------- reading what came back ---------- */
-  function clean(text) {
+  function clean(text) {   /* not MeridianText.screen: a debugger's prompt writes over the program's own words, and here both are read */
     return String(text == null ? "" : text).replace(/\u001b\][^\u0007\u001b]*(\u0007|\u001b\\)/g, "").replace(/\u001b\[[0-9;?]*[ -\/]*[@-~]/g, "").replace(/\u001b[@-Z\\-_]/g, "").replace(/[\r\b]/g, "");
   }
   var PROMPT = { pdb: /^(\(Pdb\) )+/, node: /^(debug> )+/, lldb: /^(\(lldb\) )+/, gdb: /^(\(gdb\) )+/ };

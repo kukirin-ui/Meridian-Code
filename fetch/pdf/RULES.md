@@ -17,3 +17,5 @@ What this station must always and never do, and what checks each rule.
 
 1. PDF extraction enforces the declared byte, page and output-character limits and reports unsupported Android versions explicitly.
    Checked by: `node tools/check/test_stations.js front/nullcloud` (`androidbridgetest.js`) and focused Android PDF tests.
+2. Pages are read from the first, a short text is a scan, and exactly 100 MB is still read.
+   Checked by: gradle :fetch:pdf:test (PagesTest)

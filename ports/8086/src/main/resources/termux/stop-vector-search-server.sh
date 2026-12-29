@@ -7,6 +7,6 @@ p="$(cat "$PIDFILE" 2>/dev/null || true)"
 if [ -z "$p" ] || ! kill -0 "$p" 2>/dev/null; then echo "STALE_PIDFILE"; exit 0; fi
 cmd="$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)"
 case "$cmd" in
-  *"vector-search-server.py"*) kill -TERM "$p" && echo "STOPPING vector search pid=$p" ;;
+  *"vector-search-server.py"*|*"meridian-search"*|*"libmeridian_search.so"*) kill -TERM "$p" && echo "STOPPING vector search pid=$p" ;;
   *) echo "REFUSED pid=$p is not Meridian vector-search-server"; exit 4 ;;
 esac

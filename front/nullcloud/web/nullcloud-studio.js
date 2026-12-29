@@ -1,11 +1,10 @@
 /* NULLCLOUD_STUDIO  nullcloud-studio.js: "What should we write, learn or scrape today?" (3.0.00, NullCloud's own file).
 
-   Learn   model-free. A topic goes through the search chain; every result is fetched, its text extracted with the rule this
-           phone learned for that site, and stored in Core's Mind as a SOURCE document. The sentences that carry the topic
+   Learn   model-free. A topic goes through the search chain; every result is fetched, its text read with the one reader of
+           all apps (fetch/fetch-page/web/meridian-reader.js), and stored in Core's Mind as a SOURCE document. The sentences that carry the topic
            become fact cards with their source and how many independent sites said the same thing.
    Scrape  model-free. One page, or a site followed link by link to the depth you choose (robots.txt respected); each page
-           goes to the Mind the same way. Extraction rules are learned: per site, each candidate rule is an arm (Beta-
-           Bernoulli in Core), rewarded by how clean the text it gave was. The best rule wins next time; a weak result explores.
+           goes to the Mind the same way.
    Write   needs a model. Sources from the Mind and your research list are numbered; the model proposes a plan, you approve
            or edit it, then every section is written from the sources only, with [n] after each claim. A model-free check
            lists every sentence with no source and every [n] that points nowhere.
@@ -174,8 +173,7 @@
     return next();
   }
 
-  /* ---------------------------------------------------------------- extraction rules, learned per site */
-  var RULES = ["article", "main", "[itemprop=articleBody]", "[role=main]", ".post-content", ".entry-content", ".article-body", "#content", "#mw-content-text", "densest"];
+  /* ---------------------------------------------------------------- a page's words and links */
   function host(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
   /* RFC 3986 does not define one equality. Syntax-based steps that do not merge different resources: the fragment is
      not part of the request, the scheme and host are case-insensitive, and the default port is optional. The query and
@@ -189,46 +187,11 @@
       return x.toString();
     } catch (e) { return ""; }
   }
-  function densest(doc) {   /* the block with the most paragraph text: the rule that needs no knowledge of the site */
-    var best = null, bs = 0;
-    doc.querySelectorAll("div,section,td").forEach(function (d) {
-      var s = 0; d.querySelectorAll(":scope > p").forEach(function (p) { s += p.textContent.trim().length; });
-      if (s > bs) { bs = s; best = d; }
-    });
-    return best;
-  }
-  function textOf(node) {
-    var out = [];
-    node.querySelectorAll("h1,h2,h3,h4,p,li,pre,blockquote,td,th,dt,dd,figcaption").forEach(function (n) {
-      if (n.closest("li") !== n && n.closest("li") && n.tagName !== "LI") return;
-      var s = n.textContent.replace(/\s+/g, " ").trim(); if (s.length > 1) out.push(/^H\d/.test(n.tagName) ? "## " + s : s);
-    });
-    return out.join("\n");
-  }
-  /* how clean a result is, 0..1, measured: enough words, prose in paragraphs, little of it link text */
-  function quality(node, text) {
-    var words = (text.match(/\S+/g) || []).length; if (!words) return 0;
-    var linkWords = 0; node.querySelectorAll("a").forEach(function (a) { linkWords += (a.textContent.match(/\S+/g) || []).length; });
-    var paras = text.split("\n").filter(function (l) { return l.length > 80; }).length;
-    return Math.min(1, words / 350) * Math.max(0, 1 - linkWords / words) * (paras >= 3 ? 1 : paras ? 0.7 : 0.4);
-  }
+  /* the page's words come from the one reader of all apps (fetch/fetch-page/web/meridian-reader.js); its links lead the Studio on */
   function extract(html, url) {
-    var doc = new DOMParser().parseFromString(html || "", "text/html"), h = host(url);
-    doc.querySelectorAll("script,style,noscript,svg,iframe,form,nav,footer,aside,header,button,template,[aria-hidden=true]").forEach(function (n) { n.remove(); });
-    var title = (doc.querySelector("meta[property='og:title']") || {}).content || (doc.title || "").trim() || url;
-    /* rules that match this page, ordered by a draw from this site's arms; try until one is clean, report every try */
-    var found = RULES.map(function (r) { return { r: r, node: r === "densest" ? densest(doc) : doc.querySelector(r) }; })
-      .filter(function (x) { return x.node; });
-    var tries = order(found.map(function (x) { return "extract:" + x.r + "@" + h; })).map(function (k) { return found.filter(function (x) { return "extract:" + x.r + "@" + h === k; })[0]; });
-    var best = { text: "", q: 0, rule: "" };
-    for (var i = 0; i < tries.length; i++) {
-      var t = textOf(tries[i].node), q = quality(tries[i].node, t);
-      reward("extract:" + tries[i].r + "@" + h, q, (t.match(/\S+/g) || []).length + " words");
-      if (q > best.q) best = { text: t, q: q, rule: tries[i].r };
-      if (q >= 0.6) break;
-    }
-    if (!best.text && doc.body) best = { text: textOf(doc.body), q: 0.2, rule: "body" };
-    return { title: String(title).trim(), text: best.text, quality: best.q, rule: best.rule, links: links(doc, url) };
+    var p = MeridianReader.read(html, url), doc = new DOMParser().parseFromString(html || "", "text/html");
+    doc.querySelectorAll("nav,footer,aside,header,form").forEach(function (n) { n.remove(); });
+    return { title: p.title, text: p.text, quality: p.quality, rule: p.rule, links: links(doc, url) };
   }
   function links(doc, base) {
     var out = [], seen = {};
@@ -236,14 +199,6 @@
       try { var u = new URL(a.getAttribute("href"), base); var s = canon(u.toString()); if (s && !seen[s]) { seen[s] = 1; out.push(s); } } catch (e) { }
     });
     return out;
-  }
-  function rules() {   /* what this phone learned: per site, the rule with the best mean */
-    var by = {};
-    coreArms().forEach(function (x) {
-      var k = String(x.key || "").replace(/^nullcloud:/, "").replace(/\|$/, ""), m = k.match(/^extract:(.+)@(.+)$/); if (!m || k === x.key) return;
-      var v = mean(k); if (!by[m[2]] || v > by[m[2]].mean) by[m[2]] = { site: m[2], rule: m[1], mean: v, n: armOf(k).n };
-    });
-    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.n - a.n; });
   }
 
   /* ---------------------------------------------------------------- facts: the sentences that carry the topic */
@@ -782,8 +737,6 @@
     }
     var res = S.research.slice(0, 40);
     h += '<article class="plate"><p class="sec">Research list · ' + S.research.length + '</p>' + (res.length ? '<div class="list">' + res.map(function (r) { return '<div class="row"><span><b>' + E(r.title) + '</b><br><span class="muted">' + E(host(r.url)) + (r.chars ? " · " + r.chars + " chars" : "") + (r.pending ? " · not read yet" : r.unread ? " · could not be read" : "") + '</span></span></div>'; }).join("") + '</div>' : '<p class="muted">Pages you keep from Learn, Scrape or the web pane.</p>') + '</article>';
-    var rl = rules();
-    if (rl.length) h += '<article class="plate"><p class="sec">Extraction rules this phone learned</p>' + rl.slice(0, 30).map(function (r) { return '<div class="kv"><span>' + E(r.site) + '</span><b>' + E(r.rule) + ' · ' + Math.round(r.mean * 100) + '% · ' + r.n + '</b></div>'; }).join("") + '</article>';
     h += '<article class="plate"><p class="sec">Search providers, as measured here</p>' + Object.keys(PROVIDERS).map(function (k) { var a = armOf("search:" + k), y = armOf("yield:" + k); return '<div class="kv"><span>' + E(PROVIDERS[k].name) + (PROVIDERS[k].ready() ? "" : " (not set up)") + '</span><b>answers ' + Math.round(a.mean * 100) + '% · usable ' + Math.round(y.mean * 100) + '% · ' + a.n + ' searches</b></div>'; }).join("") + '</article>';
     return typeof W.win === "function" ? W.win("Studio", h + "</div>") : h + "</div>";
   }

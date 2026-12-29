@@ -250,6 +250,9 @@ async function sideAsk(seat, system, user, tokens, ms) {
 }
 async function classifySmallRole(text) {
   if (smallTalk(text)) return null;
+  /* a second opinion about the message's kind, from another server beside the one that answers. When both are the same, the owner only
+     waits for it (S26, 28 December: 1.7 and 3.1 of the 4.3 and 11.2 seconds of two short answers); Chat's own rules decide then */
+  if (turnModel && pipeState().up.helper === turnModel.id) return null;
   const raw = await sideAsk("helper", CLASSIFY_SYSTEM, text, 128, ROLE_CLASSIFY_TIMEOUT_MS);
   if (!raw) return null;
   try { const m = raw.match(/\{[\s\S]*\}/), v = m && JSON.parse(m[0]); if (!v || !/^(smalltalk|question|task|code|diagnose|creative|research)$/.test(v.intent) || typeof v.needs_card !== "boolean" || typeof v.needs_web !== "boolean" || !/^(none|steps|code|table|json)$/.test(v.format)) return null; return v; } catch (e) { return null; }
@@ -308,7 +311,7 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
   /* 3.0.10: Aurora, what this phone says now about the question (setup, Health, the phone, running tasks, the screen);
      read-only and current, so the model answers from facts, not guesses. Shown under the answer as "Aurora checked". */
   let aurora = [];
-  try { const AU = window.MeridianAurora; if (AU && AU.facts) { const af = AU.facts(text); if (af.lines.length) { parts.push("What Aurora sees on this phone now (true now, read-only; use it, do not contradict it):\n" + af.lines.map(function (l) { return "- " + l; }).join("\n")); aurora = af.lines.map(function (l, k) { return { what: af.what[k], text: l }; }); } } } catch (e) {}
+  try { const AU = window.MeridianAurora; if (AU && AU.facts) { const af = AU.facts(text); if (af.lines.length) { parts.push("What Aurora sees on this phone now (true now, read-only; use it, do not contradict it):\n" + af.lines.map(function (l) { return "- " + l; }).join("\n")); aurora = af.lines.map(function (l, k) { return { what: af.what[k], text: l }; }); } } } catch (e) { /* Aurora may be away: the question still goes */ }
   /* her recent turns, the same size she keeps (last 12, each as it was said). Live when she is on this page, else the copy she put in Core. */
   try {
     let talked = [];
@@ -323,7 +326,7 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
       if (block.length > 7200) block = block.slice(block.length - 7200);
       parts.push("Recent talk with Aurora, the Meridian Intelligence assistant (the other side, the last turns as they were said, not a one-line summary; use it when this message continues that talk, and do not repeat it):\n" + block);
     }
-  } catch (e) {}
+  } catch (e) { /* Aurora's talk may be unreadable: the question still goes */ }
   /* a phone problem: the Doctor's recipes Parallel can run (the reply gets a Run in Parallel button) */
   const doc = await MeridianEngines.ask("repair", "doctor", { text: text }, { from: "chat" });
   if (doc.verdict === "problem") { parts.push(doc.output.recipes); used.push("doctor"); }
@@ -405,6 +408,36 @@ function turnWindow(list, most, chars) {
   while (at < list.length - 1 && list[at].role !== "user") at++;   /* it begins with a question, not with half of an answer */
   return list.slice(at);
 }
+/* what was said before, as this model gets it: the same words in the same order every turn, so what it has read stays read */
+function pastFor(history, who, small, isLocalSeat) {
+  const messages = [];
+  turnWindow(history.filter(function (m) { return m.role === "user" || m.role === "assistant"; }), small ? 6 : 20, small ? 6000 : isLocalSeat ? 14000 : 200000).forEach(function (m) {
+    let body = String(m.en != null ? m.en : m.content || "");   /* 3.0.00: the English a local model gets through Core · Translator */
+    if (m.role === "assistant") body = body.replace(/(?<!\n)(?:\n+[^\S\n]*—[^\n]*)+\s*$/, "").replace(/^\s*[A-Za-z][\w .-]{0,30}:\s+/, "");
+    if (m.role === "assistant" && m.seat && who && m.seat !== who.name) messages.push({ role: "user", content: "[Earlier answer from the " + m.seat + " seat, for you to check]\n" + body });
+    else messages.push({ role: m.role, content: body });
+  });
+  return messages;
+}
+/* The owner begins to type: the model he picked starts, and it reads the rules and the talk so far while he writes. On the S26
+   that was 7 of the 11 seconds before the first word (28 December). Once in four minutes: until then the server still has it. */
+let aheadAt = 0;
+const AHEAD_MS = 240000;
+async function turnAhead() {
+  if (busy || !(X.mesh && X.mesh.on) || !X.choice || Date.now() - aheadAt < AHEAD_MS) return "";
+  aheadAt = Date.now();
+  const lead = await MeridianEngines.ask("models", "ready", { text: "", look: "soon" }, { from: "chat", run: "chat-ahead" });
+  if (busy || lead.verdict !== "ready") return "";
+  const M = lead.output.model, c = curChat(), base = (cfg.seats || []).find(function (x) { return x.id === "localqwen"; }) || { id: "localqwen" };
+  const who = Object.assign({}, base, { id: "localqwen", name: M.name, mode: "online", provider: "custom", model: "local" });
+  turnModel = M;
+  const brief = await roomBrief(who, M.small, "");
+  if (busy) return "";
+  const messages = (brief ? [{ role: "system", content: brief }] : []).concat(pastFor(c ? c.messages : [], who, M.small, true), [{ role: "user", content: "Hi" }]);
+  const r = await MeridianEngines.ask("models", "answer", { ahead: true, messages: messages, model: M, name: M.name, slot: lead.output.slot }, { from: "chat", run: "chat-ahead" });
+  if (r.verdict !== "read") aheadAt = 0;
+  return r.verdict;
+}
 async function startTurn(history, seat) {
   turnSteps = []; turnStart = Date.now(); stopTurnTimer(); turnTimer = window.MeridianClock.every(1, tickTimer, { name: "agent.turn" });   /* the answer's clock: only while on screen */
   let who = seat || activeSeat();
@@ -413,13 +446,8 @@ async function startTurn(history, seat) {
   const provider = (who && who.provider) || cfg.provider || "openrouter";
   const isLocalSeat = !!(who && (who.provider === "custom" || who.mode === "local"));
   const small = isLocalSeat && !!turnModel && turnModel.small;
-  const messages = [];
-  turnWindow(history.filter(function (m) { return m.role === "user" || m.role === "assistant"; }), small ? 6 : 20, small ? 6000 : isLocalSeat ? 14000 : 200000).forEach(function (m) {
-    let body = String(m.en != null ? m.en : m.content || "");   /* 3.0.00: the English a local model gets through Core · Translator */
-    if (m.role === "assistant") body = body.replace(/(?<!\n)(?:\n+[^\S\n]*—[^\n]*)+\s*$/, "").replace(/^\s*[A-Za-z][\w .-]{0,30}:\s+/, "");
-    if (m.role === "assistant" && m.seat && who && m.seat !== who.name) messages.push({ role: "user", content: "[Earlier answer from the " + m.seat + " seat, for you to check]\n" + body });
-    else messages.push({ role: m.role, content: body });
-  });
+  const messages = pastFor(history, who, small, isLocalSeat);
+  if (isLocalSeat) aheadAt = Date.now();
   const lastAsk = history.filter(function (m) { return m.role === "user"; }).slice(-1)[0];
   const brief = await roomBrief(who, small, lastAsk ? String(lastAsk.en != null ? lastAsk.en : lastAsk.content || "") : "");
   lastBrief = brief + (small ? "\n" + await roomBrief(who, false) : "");   /* echo check: the rules sent and the long ones */
@@ -494,7 +522,7 @@ function finishStoppedTurn(room, attachments, userSaved) {
         if (a && !seen.has(a.id)) { restored.push(a); seen.add(a.id); }
       });
       pendingAtt = restored;   /* original send order first; files added while stopping follow */
-    } catch (e) {}
+    } catch (e) { /* a bad file is left off the retry */ }
   }
   try {
     if (userSaved && room && Array.isArray(room.messages)) {
@@ -503,16 +531,16 @@ function finishStoppedTurn(room, attachments, userSaved) {
         room.messages.push({ role: "assistant", content: "Stopped by you.", ts: Date.now(), seat: "Meridian" });
       }
       room.updated = Date.now();
-      try { saveChats(chats); } catch (e) {}
+      try { saveChats(chats); } catch (e) { /* the chat may not be stored: the line is on screen */ }
     } else {
-      try { toast("Stopped. Your draft and attachments are ready to retry."); } catch (e) {}
+      try { toast("Stopped. Your draft and attachments are ready to retry."); } catch (e) { /* no toast: the draft is still there to retry */ }
     }
-  } catch (e) {}
+  } catch (e) { /* the stopped line may not be saved: the turn still ends */ }
   try {
     const phone = MeridianPage.need("chat.phonepage");
     if (phone && typeof phone.guardStop === "function") phone.guardStop();
-  } catch (e) {}
-  try { stopTurnTimer(); } catch (e) {}
+  } catch (e) { /* the guard may be missing: the turn still ends */ }
+  try { stopTurnTimer(); } catch (e) { /* the timer may already be gone */ }
   turnTimer = 0;
   turnStart = 0;
   turnPayload = null;
@@ -526,7 +554,7 @@ function finishStoppedTurn(room, attachments, userSaved) {
   busy = false;
   meAuto = null;
   buildAsk = null;
-  try { paint(); } catch (e) {}
+  try { paint(); } catch (e) { /* the screen may not redraw: the turn is stopped */ }
   return true;
 }
 
@@ -540,7 +568,7 @@ function recoverTurnFailure(error, room, attachments, userSaved) {
         if (a && !seen.has(a.id)) { restored.push(a); seen.add(a.id); }
       });
       pendingAtt = restored;   /* original send order first; files added while stopping follow */
-    } catch (e) {}
+    } catch (e) { /* a bad attachment stays off the retry */ }
   }
   try {
     if (userSaved && room && Array.isArray(room.messages)) {
@@ -549,16 +577,16 @@ function recoverTurnFailure(error, room, attachments, userSaved) {
         room.messages.push({ role: "assistant", content: "This turn could not finish. Please try again.", ts: Date.now(), seat: "Meridian" });
       }
       room.updated = Date.now();
-      try { saveChats(chats); } catch (e) {}
+      try { saveChats(chats); } catch (e) { /* the chat may not be stored: the retry line is shown */ }
     } else if (!userSaved) {
-      try { toast("Couldn't prepare this message. Your draft and attachments are ready to retry."); } catch (e) {}
+      try { toast("Couldn't prepare this message. Your draft and attachments are ready to retry."); } catch (e) { /* no toast: the draft is still in the box */ }
     }
-  } catch (e) {}
+  } catch (e) { /* the failure line may not be saved: the turn still ends */ }
   try {
     const phone = MeridianPage.need("chat.phonepage");
     if (phone && typeof phone.guardStop === "function") phone.guardStop();
-  } catch (e) {}
-  try { stopTurnTimer(); } catch (e) {}
+  } catch (e) { /* the guard may be missing: the composer still frees */ }
+  try { stopTurnTimer(); } catch (e) { /* the timer may already be stopped */ }
   turnTimer = 0;
   turnStart = 0;
   turnPayload = null;
@@ -572,7 +600,7 @@ function recoverTurnFailure(error, room, attachments, userSaved) {
   busy = false;
   meAuto = null;
   buildAsk = null;
-  try { paint(); } catch (e) {}
+  try { paint(); } catch (e) { /* the screen may not redraw: the composer is free */ }
 }
 
 /* ---------- send ---------- */
@@ -676,9 +704,9 @@ async function sendMessage() {
   let onMesh = !!(X.mesh && X.mesh.on && turnModel);
   if (onMesh || lead.verdict === "failed") {
     const base = (cfg.seats || []).find(function (x) { return x.id === "localqwen"; }) || { id: "localqwen", name: "Local" };
-    if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(cfg.baseUrl || "")) { cfg.baseUrl = "http://127.0.0.1:" + MAIN_PORT + "/v1"; try { saveCfg(cfg); } catch (e) {} }
+    if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(cfg.baseUrl || "")) { cfg.baseUrl = "http://127.0.0.1:" + MAIN_PORT + "/v1"; try { saveCfg(cfg); } catch (e) { /* the new address may not be stored */ } }
     queue = [Object.assign({}, base, { id: "localqwen", name: lead.output.model.name, mode: "online", provider: "custom", model: "local" })].concat(queue.filter(function (x) { return x.stay && x.id !== "localqwen" && x.provider !== "custom" && x.mode !== "local"; }));
-    try { if (!MeridianPhone.hasProviderKey("custom")) MeridianPhone.saveProviderKey("custom", "local"); } catch (e) {}
+    try { if (!MeridianPhone.hasProviderKey("custom")) MeridianPhone.saveProviderKey("custom", "local"); } catch (e) { /* the local key may not be stored */ }
   }
   if (lead.verdict === "failed") {
     const m = lead.output.model, others = startFail.length ? startFail.join(" and ") + " did not start. " : "", os = X.online ? rescueSeat() : null;
@@ -692,13 +720,15 @@ async function sendMessage() {
      translation fails, the model gets the message as written. */
   let langFrom = "", askText = text; const tr = function (q) { return MeridianEngines.ask("knowledge", "translate", q, { from: "chat", run: "chat-translate" }); };
   if (onMesh && !shownLabel && text) {
-    live = { id: "", text: "", status: "Translating for the model…", seat: turnModel.name }; paint();
+    /* what is said is what happens: only a message that is not English is translated */
+    live = { id: "", text: "", status: replyLang(text) === "hr" ? "Translating for the model…" : "Reading your question…", seat: turnModel.name }; paint();
     const fm = await tr({ text: text, to: "model" });
     if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
     const um = c.messages[c.messages.length - 1];
     if (fm.verdict === "done" && um && um.role === "user") { um.en = askText = fm.output.text; langFrom = fm.output.from; }
   }
   let ctx = { text: "", used: [], sources: [] };
+  if (!shownLabel) { live = { id: "", text: "", status: "Looking in Meridian's library…", seat: turnModel ? turnModel.name : seatName(cfg.activeSeat) }; paint(); }
   if (!shownLabel) { try { ctx = await gatherContext(askText, onMesh ? turnModel.billions : 0, att.length > 0, onMesh && turnModel.small, onMesh); } catch (e) {} }
   if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
   /* 3.0.00 the route decides per request whether the model may think (turnThinks) */
@@ -812,7 +842,7 @@ async function sendMessage() {
     /* 3.0.00 Chat checks the model's arithmetic: the calculator's exact result was in the material; an answer that does not
        contain it got the sum wrong (or skipped it), so the exact result is put under it, said plainly */
     reply = calcCheck(reply, ctx);
-    if (i === 0 && !failed && !userStop && !heat) { try { const formatted = await formatSmallRole(text, reply); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; if (formatted) reply = formatted; } catch (e) {} }
+    if (i === 0 && !failed && !userStop && !heat) { try { const formatted = await formatSmallRole(text, reply); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; if (formatted) reply = formatted; } catch (e) { /* formatting can fail: the reply stays as it is */ } }
     /* A safe Me-mode command runs through the one Termux job and its output comes back into this same turn.
        The model may ask for another safe command after it sees that output. Three commands is the limit for the turn
        (the same cap as one reply). A command that needs a tap is left in the answer. It is not run, and the model
@@ -869,7 +899,7 @@ async function sendMessage() {
     let shownReply = kept.clean;
     /* 2026-11-13: RUN_COMMAND: <app>: <command> from the model → a Run button (the person taps and confirms); missing apps said plainly */
     let runCmds = [];
-    if (!outBlock && MeridianPage.need("shell.roster")) { try { const pr = MeridianPage.need("shell.roster").proposals(shownReply); runCmds = pr.cmds; if (pr.cmds.length || pr.refused.length) shownReply = (pr.clean || shownReply) + (pr.refused.length ? "\n\n_" + "Not offered" + ": " + pr.refused.join("; ") + "._" : ""); } catch (e) {} }
+    if (!outBlock && MeridianPage.need("shell.roster")) { try { const pr = MeridianPage.need("shell.roster").proposals(shownReply); runCmds = pr.cmds; if (pr.cmds.length || pr.refused.length) shownReply = (pr.clean || shownReply) + (pr.refused.length ? "\n\n_" + "Not offered" + ": " + pr.refused.join("; ") + "._" : ""); } catch (e) { /* proposals can fail: the reply stays plain */ } }
     let enReply = null;
     if (langFrom && i === 0 && !failed && !outBlock) {
       live = { id: "", text: "", status: "Translating the answer…", seat: seat.name }; paint();
@@ -887,7 +917,7 @@ async function sendMessage() {
     c.messages.push(aMsg);
     if (enReply) c.messages[c.messages.length - 1].en = enReply;
     /* M3 under the answer: llama.cpp's own speed when the phone answered ("offline"), or "online" for a cloud model */
-    if (!failed) { const lm = c.messages[c.messages.length - 1], lres = window.__lastRes; lm.net = window.__turnLocal ? "offline" : "online"; if (window.__turnLocal && lres && Number(lres.tps) > 0) lm.tps = Math.round(Number(lres.tps) * 10) / 10; if (window.__turnLocal && lres && lres.chosen) lm.chosen = String(lres.chosen).slice(0, 200); if (window.__turnLocal && lres && lres.tools && lres.tools.length) { lm.tools = lres.tools.slice(0, 12); lm.web2 = !!lres.web; if (lres.web) lm.fromFetch = true; } }
+    if (!failed) { const lm = c.messages[c.messages.length - 1], lres = window.__lastRes; lm.net = window.__turnLocal ? "offline" : "online"; if (window.__turnLocal && lres && Number(lres.tps) > 0) lm.tps = Math.round(Number(lres.tps) * 10) / 10; if (window.__turnLocal && lres && lres.cost) lres.cost.then(function (n) { if (n) { lm.cost = n; saveChats(chats); paint(); } }); if (window.__turnLocal && lres && lres.chosen) lm.chosen = String(lres.chosen).slice(0, 200); if (window.__turnLocal && lres && lres.tools && lres.tools.length) { lm.tools = lres.tools.slice(0, 12); lm.web2 = !!lres.web; if (lres.web) lm.fromFetch = true; } }
     if (i === 0 && ctx.web && ctx.noCard && !outBlock && !failed && !userStop && !heat) MeridianEngines.ask("research", "keep", { question: askText, answer: enReply || shownReply, sources: ctx.sources, engine: ctx.engine, q: ctx.query, model: seat.name }, { from: "chat" });
     c.updated = Date.now(); saveChats(chats); paint();
     if (i === 0 && !failed && !outBlock && !userStop && !heat && !turnUntrusted && !loopTainted) {
@@ -920,7 +950,7 @@ async function sendMessage() {
 /* a Run button under a reply: show what will run, wait for yes, then the same path as typing it */
 async function runProposed(cmd) {
   if (busy) { toast("This reply is still running."); return; }
-  let ok = false; try { ok = window.confirm("Send this?\n\n" + cmd); } catch (e) {}
+  let ok = false; try { ok = window.confirm("Send this?\n\n" + cmd); } catch (e) { /* no confirm dialog: the command is not sent */ }
   if (!ok) return;
   draft = cmd; await doSend();
 }
@@ -933,7 +963,7 @@ async function doSend() {
       const reason = reasonFn();
       if (reason) { toast(reason); return; }
     }
-  } catch (e) { }
+  } catch (e) { /* the port check is missing: the send goes on */ }
   /* 2026-11-13: family: apps / family: commands / core: status, and plain "not installed" / "not commandable yet" answers */
   const fam = (!busy && !pendingAtt.length && text && MeridianPage.need("shell.roster")) ? (function () { try { return MeridianPage.need("shell.roster").answer(text); } catch (e) { return null; } })() : null;
   if (fam) { sayHere(text, fam); return; }
@@ -943,9 +973,9 @@ async function doSend() {
   brainSync();
   let r = "missing";
   if (window.MeridianData && MeridianData.available() === "1") {   /* NullCloud's cmd port in Core; NullCloud takes it when opened */
-    try { r = MeridianBus.send("cmd.nullcloud", { kind: "note", from: "chat", url: cmd.url, text: cmd.url || text, subject: cmd.action ? "nullcloud:action=" + cmd.action : "nullcloud:from=chat", ts: Date.now() }).ok ? "sent" : "missing"; } catch (e) {}
+    try { r = MeridianBus.send("cmd.nullcloud", { kind: "note", from: "chat", url: cmd.url, text: cmd.url || text, subject: cmd.action ? "nullcloud:action=" + cmd.action : "nullcloud:from=chat", ts: Date.now() }).ok ? "sent" : "missing"; } catch (e) { /* the handoff failed: the reply below still answers */ }
   } else {
-    try { r = String(MeridianBrain.openNullCloud(cmd.url, cmd.action ? "nullcloud:action=" + cmd.action : "nullcloud:from=chat")); } catch (e) {}
+    try { r = String(MeridianBrain.openNullCloud(cmd.url, cmd.action ? "nullcloud:action=" + cmd.action : "nullcloud:from=chat")); } catch (e) { /* NullCloud did not open: the reply below still answers */ }
   }
   const c = curChat();
   if (c) {
@@ -962,6 +992,7 @@ async function doSend() {
 /* the lower parts (agent/actions, agent/rescue) send and read the room's brief through the kit's slots */
 chatSlot("send", doSend);
 chatSlot("brief", roomBrief);
+chatSlot("typing", turnAhead);
 /* Aurora reads this from Core (chat/talk): the last turns of the open chat, as they were said. */
 function publishChatTalk(list) {
   try {
@@ -974,13 +1005,13 @@ function publishChatTalk(list) {
     const turns = [];
     cur.messages.forEach(function (m) {
       if (!m || (m.role !== "user" && m.role !== "assistant") || !m.content || m.tool) return;
-      let t = String(m.content).replace(/<think>[\s\S]*?<\/think>/g, " ").replace(/\s+/g, " ").trim();
+      let t = MeridianText.split(m.content).answer.replace(/\s+/g, " ").trim();
       if (!t || t.charAt(0) === "_") return;
       if (t.length > 800) t = t.slice(0, 799) + "…";
       turns.push({ r: m.role === "assistant" ? "chat" : "user", t: t });
     });
     MeridianData.put("chat", "talk", JSON.stringify({ at: Date.now(), turns: turns.slice(-12) }));
-  } catch (e) {}
+  } catch (e) { /* Core may be away: the chat is still saved */ }
 }
 if (typeof saveChats === "function" && !saveChats._sharedTalk) {
   const saveChatsOnly = saveChats;

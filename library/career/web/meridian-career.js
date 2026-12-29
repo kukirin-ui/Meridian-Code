@@ -1,4 +1,5 @@
-/* MERIDIAN_CAREER: portable profession/competency package validation and optional Mind publication.
+/* MERIDIAN_CAREER: portable profession/competency packages: their check, their text, their export. The competencies themselves are
+   cards of the shared library (tools/gen/career.py), so every app finds them through knowledge.find.
    No database, search index, network fetch, model routing, or trust promotion lives here. */
 (function (W) {
   "use strict";
@@ -80,24 +81,6 @@
     var first = (c.source_ids || []).map(function (sid) { return pkg.sources.filter(function (x) { return x.id === sid; })[0]; }).filter(Boolean)[0];
     return { kind: "skill", title: pkg.title + " — " + c.title, body: body, url: first && first.url || "", trust: supported ? "SOURCE" : "UNVERIFIED" };
   }
-  /* chars: how much room there is; a competency that does not fit is left out whole */
-  function context(query, limit, chars) {
-    if (!W.MeridianMind || typeof W.MeridianMind.query !== "function") return { ok: false, standalone: true, text: "", hits: [] };
-    var r;
-    try { r = W.MeridianMind.query(("Meridian Career Library " + String(query || "")).slice(0, 2000), { limit: Math.max(1, Math.min(8, Number(limit) || 4)), kinds: ["skill"] }); }
-    catch (e) { return { ok: false, text: "", hits: [] }; }
-    if (!r || r.ok !== true || !Array.isArray(r.hits)) return { ok: false, text: "", hits: [] };
-    var hits = r.hits.filter(function (h) {
-      var body = String(h.text || h.body || "");
-      return body.indexOf("Competency ID:") >= 0 && body.indexOf("Package:") >= 0;
-    });
-    var out = [], fits = [], left = chars > 0 ? chars : Infinity;
-    hits.forEach(function (h) {
-      var t = "## " + String(h.title || "Career competency") + " [" + String(h.trust || "UNVERIFIED") + "]\n" + String(h.text || h.body || "").slice(0, 3200);
-      if (t.length + 2 <= left) { left -= t.length + 2; out.push(t); fits.push(h); }
-    });
-    return { ok: true, hits: fits, text: out.join("\n\n") };
-  }
   function exportPackage(pkg) {
     var check = validate(pkg);
     if (!check.ok) return { ok: false, errors: check.errors };
@@ -119,20 +102,5 @@
     if (errors.length) return { ok: false, errors: errors };
     return { ok: true, content: rows.join("\n\n"), profession_count: packages.length, competency_count: competencyCount };
   }
-  function publish(pkg) {
-    var check = validate(pkg);
-    if (!check.ok) return { ok: false, why: "package validation failed", errors: check.errors, published: 0 };
-    if (!W.MeridianMind || typeof W.MeridianMind.put !== "function")
-      return { ok: false, standalone: true, why: "Meridian Mind is unavailable; package validated and can be exported", validated: check };
-    var results = [];
-    for (var i = 0; i < pkg.competencies.length; i++) {
-      var r;
-      try { r = W.MeridianMind.put(recordOf(pkg, pkg.competencies[i])); }
-      catch (e) { r = { ok: false, why: String(e && e.message || e) }; }
-      results.push(r);
-      if (!r || r.ok !== true) return { ok: false, why: "publication stopped; earlier records may already be stored", published: i, failed_competency: pkg.competencies[i].id, results: results };
-    }
-    return { ok: true, published: results.length, results: results, validation: check };
-  }
-  W.MeridianCareer = { validate: validate, recordOf: recordOf, context: context, exportPackage: exportPackage, snapshot: snapshot, publish: publish, claimStatuses: CLAIMS.slice(), levels: LEVELS.slice() };
+  W.MeridianCareer = { validate: validate, recordOf: recordOf, exportPackage: exportPackage, snapshot: snapshot, claimStatuses: CLAIMS.slice(), levels: LEVELS.slice() };
 })(typeof window !== "undefined" ? window : globalThis);

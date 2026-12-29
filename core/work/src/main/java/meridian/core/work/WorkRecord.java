@@ -50,6 +50,11 @@ public final class WorkRecord {
         return g;
     }
 
+    /** a job that waits until the phone has cooled, with Heat Guard's sentence for the page */
+    public static Map<String, Object> hot(String why) {
+        Map<String, Object> g = gate(0, "hot", ""); g.put("why", why); return g;
+    }
+
     /** Core's routing record of a model job: {job, port, why, tried} */
     public static Map<String, Object> route(String job, int port, String why, List<String> tried) {
         Map<String, Object> r = new LinkedHashMap<>();

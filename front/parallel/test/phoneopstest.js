@@ -26,7 +26,7 @@ a.run(String.raw`window.__ctl = phoneControls().map(function (c) {
 const ctl = JSON.parse(a.run("JSON.stringify(__ctl)"));
 const isOps = (l) => Array.isArray(l) && l.every((o) => Array.isArray(o) && typeof o[0] === "string" && Array.isArray(o[1]) && o[1].every((x) => typeof x === "string"));
 const bad = ctl.filter((c) => !isOps(c.act) || (c.read && !isOps([c.read])));
-ok(ctl.length === 19 && !bad.length, "every control's reading and Apply are [name, [text args]] operations (" + ctl.length + ")", JSON.stringify(bad.slice(0, 3)));
+ok(ctl.length === 20 && !bad.length, "every control's reading and Apply are [name, [text args]] operations (" + ctl.length + ")", JSON.stringify(bad.slice(0, 3)));
 const used = new Set([].concat(...ctl.map((c) => [].concat(c.act || [], c.read ? [c.read] : []).map((o) => o[0]))));
 ok([...used].every((n) => known.has(n)), "every operation is one Core knows", [...used].filter((n) => !known.has(n)).join(", "));
 const act = (id) => ctl.filter((c) => c.id === id)[0].act;

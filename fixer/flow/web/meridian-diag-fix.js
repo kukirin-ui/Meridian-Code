@@ -66,7 +66,7 @@
     /(?<![\w.\/-])([\w.\/-]+\.(?:sh|bash)): line (\d+)/g            /* bash */
   ];
   /* 3.0.32: what the family status shows (meridian-watch.js) */
-  function watchSay(what, level) { try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say(what, level); } catch (e) { } }
+  function watchSay(what, level) { try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say(what, level); } catch (e) { /* the status line may be missing: the fix goes on */ } }
   function locations(text, files) {
     var out = [], seen = {};
     LOC.forEach(function (re) {
@@ -299,6 +299,13 @@
     if (t.length > ERR_CHARS) t = t.slice(0, ERR_CHARS / 4) + "\n[...]\n" + t.slice(-ERR_CHARS * 3 / 4);
     return t;
   }
+  /* the first three lines that differ, what was printed and what should stand there */
+  function differs(got, want) {
+    var g = String(got || "").replace(/\r/g, "").replace(/\s+$/, "").split("\n"), w = String(want || "").replace(/\r/g, "").replace(/\s+$/, "").split("\n"), out = [];
+    for (var i = 0; i < Math.max(g.length, w.length) && out.length < 3; i++) if (String(g[i] == null ? "" : g[i]).trimEnd() !== String(w[i] == null ? "" : w[i]).trimEnd())
+      out.push("line " + (i + 1) + ": it printed " + (g[i] == null ? "nothing" : JSON.stringify(g[i].slice(0, 160))) + ", expected " + (w[i] == null ? "nothing" : JSON.stringify(w[i].slice(0, 160))));
+    return out.join("\n");
+  }
   /* self-debug: what an earlier attempt changed (common lines cut from both ends) and the error it got next */
   function attemptPart(files, fb) {
     var out = [];
@@ -403,13 +410,13 @@
       if (!Object.keys(all).length) return;   /* nothing yet; rows kept while Core was away still go later */
       var took = recordCore("fixer.importCalibration", { rows: all });
       if (took && typeof took.added === "number") localStorage.setItem(MODEL_METRICS_KEY + "-sent", "1");   /* Core's real answer says how many it added */
-    } catch (e) { }
+    } catch (e) { /* Core may be away: the rows stay on this page */ }
   }
   function recordModelOutcome(info) {
     recordToCoreOnce();
     var core = recordCore("fixer.recordOutcome", { role: info && info.role, model: info && info.model, passed: !!(info && info.passed === true), changed: !!(info && info.changed === true), tries: info && Number(info.tries) || 1 });
     if (core && core.row) return core.row;
-    try { localStorage.removeItem(MODEL_METRICS_KEY + "-sent"); } catch (e) { }   /* a row Core has not seen: offer it again */
+    try { localStorage.removeItem(MODEL_METRICS_KEY + "-sent"); } catch (e) { /* the sent mark may stay: the row is still kept here */ }   /* a row Core has not seen: offer it again */
     return recordLocal(info);
   }
   function recordLocal(info) {
@@ -486,8 +493,13 @@
     parts.push("Language: " + lang + ". Build: " + ((c.run && c.run.build) || "(none)") + ". Run: " + ((c.run && c.run.cmd) || "") + ".");
     parts.push("The program fails. What the real run printed (exit " + (c.error && c.error.exit != null ? c.error.exit : "?") + ", from " + ((c.error && c.error.tool) || "the run") + "):\n" + errorPart(c));
     if (reading) parts.push("Diagnose's reading of the error: " + reading);
-    /* it ran to the end but printed the wrong thing: the expected output is the test it failed, as a user's test would show */
-    if (c.error && Number(c.error.exit) === 0 && c.expect) parts.push("It runs, but its output is wrong. The expected output starts:\n" + String(c.expect).split("\n").slice(0, 15).join("\n"));
+    /* the expected output is the test it failed, as a user's test would show; a crash has one too, and it often says what the
+       case that crashed should give. Then the lines that differ, side by side: a small model does not find them by itself */
+    if (c.expect) {
+      var ran = c.error && Number(c.error.exit) === 0;
+      parts.push((ran ? "It runs, but its output is wrong. " : "") + "The expected output starts:\n" + String(c.expect).split("\n").slice(0, 15).join("\n"));
+      var df = ran ? differs(c.error.text, c.expect) : ""; if (df) parts.push("Where it goes wrong first:\n" + df);
+    }
     var code = sl.segs.map(function (s) { var f = fileOf(files, s.file); return "=== " + s.file + " lines " + s.a + "-" + s.b + " of " + f.L.length + " ===\n" + numbered(f, s); }).join("\n\n");
     parts.push((sl.whole ? "The whole program" : "The parts of the program that matter (" + sl.total + " lines in all; lines not shown are correct and stay as they are)") +
       ". Each line starts with its line number and \"| \", which are not part of the code:\n" + code);
@@ -839,7 +851,7 @@
   function knowledgeFor(c, files, sl, role) {
     var shown = sl.segs.map(function (s) { var f = fileOf(files, s.file); return f ? f.L.slice(s.a - 1, s.b).join("\n") : ""; }).join("\n");
     var err = c.error || {}, MR = W.MeridianRepair, key = "", skills = [];
-    try { key = snapOf(c).keyLine || ""; } catch (e) { }
+    try { key = snapOf(c).keyLine || ""; } catch (e) { /* no key line: the error text is used */ }
     /* the skill cards of the language and of this kind of error (MeridianRepair's one map) */
     if (MR && MR.skillsFor) skills = [MR.skillsFor(c.lang, "")[0], MR.skillsFor(c.lang, MR.errClass(err))[0]].filter(function (x, i, l) { return x && l.indexOf(x) === i; });
     return MeridianEngines.ask("knowledge", "find", { q: ((LABEL[c.lang] || c.lang) + " " + (err.signature || key || String(err.text || "").trim().split("\n").pop())).slice(0, 600), task: true, app: "parallel", room: "small",
@@ -953,7 +965,7 @@
     function tag(res) {
       res.cards = ctx.cards; res.temperature = temp; res.role = ctx.role;
       /* 3.0.00: the owner's opt-in training trace (meridian-trace.js): the exact prompt and the raw reply, verdict added later */
-      try { if (!ctx.benchmark && W.MeridianTrace && W.MeridianTrace.on()) res.trace = W.MeridianTrace.capture(ctx.p, rawText, { temperature: temp, form: ctx.mode, lang: ctx.lang, cards: ctx.cards }); } catch (e) { }
+      try { if (!ctx.benchmark && W.MeridianTrace && W.MeridianTrace.on()) res.trace = W.MeridianTrace.capture(ctx.p, rawText, { temperature: temp, form: ctx.mode, lang: ctx.lang, cards: ctx.cards }); } catch (e) { /* the trace may not be kept: the attempt stands */ }
       if (finalized) return Promise.resolve(res);
       finalized = true;
       return audit({ kind: "attempt-finish", attemptId: attemptId, role: ctx.role, model: res.model || "", changed: !!res.changed, repeat: !!res.repeat, outcome: res.changed ? "candidate-produced" : "no-candidate" })
@@ -977,7 +989,7 @@
           var codeish = raw.split(/\n/).filter(function(l){ return /[{};=]|function |def |class |int |void |return /.test(l); }).join("\n");
           if (codeish.length > 40) { raw = "```\n" + codeish + "\n```"; }
           else { var t = unchanged(files, "Model returned only thinking, no code.", ctx.slice); t.model = r.model; t.thinking = raw.slice(0, 800); audit({ kind: "thinking-only", model: r.model, len: raw.length });
-          try { var c = JSON.parse(localStorage.getItem("md-measure") || "{}"); c.thinkingOnly = (c.thinkingOnly||0)+1; localStorage.setItem("md-measure", JSON.stringify(c)); } catch(e) {}
+          try { var c = JSON.parse(localStorage.getItem("md-measure") || "{}"); c.thinkingOnly = (c.thinkingOnly||0)+1; localStorage.setItem("md-measure", JSON.stringify(c)); } catch (e) { /* the thinking count may not be stored */ }
           return tag(t); }
         }
       }
@@ -993,7 +1005,7 @@
       var note = "Edited " + (res.applied.join(", ") || "nothing") + (res.refused.length ? "; refused (outside the lines shown, overlapping, or in a file that may not change) " + res.refused.join(", ") : "") +
         "." + (ctx.role !== "fixer" ? " By line " + ROLE_N[ctx.role] + "." : "") +
         (parsed.cause ? " The model's reading: " + parsed.cause.replace(/([^.!?])$/, "$1.") : "") + " Not verified yet.";
-      try { var c = JSON.parse(localStorage.getItem("md-measure") || "{}"); c.modelReturned = (c.modelReturned||0)+1; if (res.applied.length) c.modelApplied = (c.modelApplied||0)+1; localStorage.setItem("md-measure", JSON.stringify(c)); } catch(e) {}
+      try { var c = JSON.parse(localStorage.getItem("md-measure") || "{}"); c.modelReturned = (c.modelReturned||0)+1; if (res.applied.length) c.modelApplied = (c.modelApplied||0)+1; localStorage.setItem("md-measure", JSON.stringify(c)); } catch (e) { /* the return count may not be stored */ }
       return tag({ files: out, note: note, slice: ctx.slice, changed: res.applied.length > 0, model: r.model, route: r.route || null, format: ctx.mode, key: key });
     }, function (e) { var failed = unchanged(files, String(e && e.message || e), ctx.slice); audit({ kind: "attempt-error", attemptId: attemptId, role: ctx.role, error: String(e && e.message || e).slice(0, 240) }); return tag(failed); });
   }
@@ -1023,7 +1035,7 @@
       return r;
     }, function (e) { st.end(false, String(e && e.message || e)); throw e; });
   }
-  function candNote(st, k, t, r) { if (st) { try { st.note("Candidate " + (k + 1) + " at temperature " + t.toFixed(2) + ": " + (r.changed ? "a change" : "no change"), r.note || r.why || "", r.changed !== false, "model"); } catch (e) { } } }
+  function candNote(st, k, t, r) { if (st) { try { st.note("Candidate " + (k + 1) + " at temperature " + t.toFixed(2) + ": " + (r.changed ? "a change" : "no change"), r.note || r.why || "", r.changed !== false, "model"); } catch (e) { /* a note must not stop the next candidate */ } } }
   function fixCandidates(c, n, o) { return tracked(c, function (st) { return candidates(c, n, o, st); }); }
   function candidates(c, n, o, st) {
     o = o || {}; n = o.wide ? Math.max(1, Math.min(16, Math.round(Number(n)) || 1)) : clampN(n);

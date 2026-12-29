@@ -278,9 +278,9 @@
   }
   function logPut(l) {
     var s = JSON.stringify(l);
-    try { localStorage.setItem(LOG_KEY, s); } catch (e) {}
+    try { localStorage.setItem(LOG_KEY, s); } catch (e) { /* the log may not be stored: it is still on screen */ }
     /* fixes run in Parallel, so Parallel owns the prm.doctor port; Chat and NullCloud read it */
-    try { if (window.MeridianBus && MeridianBus.me() === "parallel") MeridianBus.publish("prm.doctor", l); } catch (e) {}
+    try { if (window.MeridianBus && MeridianBus.me() === "parallel") MeridianBus.publish("prm.doctor", l); } catch (e) { /* the bus may be away: the log is still on screen */ }
   }
   function problemKey(area, findings) { return area + ":" + (findings || []).map(function (x) { return String(x).replace(/[\d.]+/g, "#").slice(0, 60); }).join("|"); }
   function record(area, findings, fixId, worked) {
@@ -401,7 +401,7 @@
     /* 3.0.00 through Core: Core opens Parallel for the plan (MeridianBus.work); only an older Core leaves the opening to this app */
     var r = MeridianBus.work ? MeridianBus.work("parallel", msg) : MeridianBus.send("cmd.parallel", msg);
     if (!r || !r.ok) return false;
-    if (!MeridianBus.work) { try { if (window.MeridianPhone && MeridianPhone.openApp) MeridianPhone.openApp("com.meridian.parallel"); } catch (e) {} }
+    if (!MeridianBus.work) { try { if (window.MeridianPhone && MeridianPhone.openApp) MeridianPhone.openApp("com.meridian.parallel"); } catch (e) { /* Parallel may not open: the fix still runs here */ } }
     return msg.id;
   }
   function inbox(app, kind) {
@@ -414,11 +414,11 @@
   function sendResult(plan, text, ok) {
     if (!window.MeridianBus || !plan || !plan.from) return;
     /* back through Core: the asking app is brought back (wake) and Parallel may close again (release, only when Core opened it) */
-    try { MeridianBus.send("cmd." + plan.from, ({ kind: "doctor-result", id: plan.id, thread: plan.thread || "", ok: !!ok, text: String(text || "").slice(0, 4000), ts: Date.now(), wake: true, release: true })); } catch (e){}
+    try { MeridianBus.send("cmd." + plan.from, ({ kind: "doctor-result", id: plan.id, thread: plan.thread || "", ok: !!ok, text: String(text || "").slice(0, 4000), ts: Date.now(), wake: true, release: true })); } catch (e) { /* the result may not go back: the fix is still done */ }
   }
 
   /* ------------------------------------------------------------------ Parallel's page: areas, diagnosis, the fix ladder */
-  function sfx(n) { try { if (MeridianPage.need("theme.sound")) MeridianPage.need("theme.sound").play(n); } catch (e) {} }   /* Meridian sound: Approve, Fixed, Failed */
+  function sfx(n) { try { if (MeridianPage.need("theme.sound")) MeridianPage.need("theme.sound").play(n); } catch (e) { /* no sound: the fix still finishes */ } }   /* Meridian sound: Approve, Fixed, Failed */
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   var RISK = { read: "Read-only: changes nothing", low: "Low risk: easy to undo", medium: "Medium risk: changes a system setting (kept so it can be undone)", high: "High risk: cannot be undone by the app" };
   var VIA = { core: "through Meridian Core's helper (a fixed operation in Core)", termux: "in Termux", open: "opens an app" };
@@ -440,9 +440,9 @@
   }
   function mount(host, opts) {
     opts = opts || {};
-    try { style(); } catch (e) {}
+    try { style(); } catch (e) { /* the style may not apply: the page still opens */ }
     var run = opts.run || {}, S = { area: opts.area || "", diag: null, plan: opts.plan || null, queue: [], states: {}, busy: false, log: [] };
-    function toast(t) { try { if (opts.toast) opts.toast(t); } catch (e) {} }
+    function toast(t) { try { if (opts.toast) opts.toast(t); } catch (e) { /* a toast must not stop the fix */ } }
     function paint() {
       var h = '<div class="stack mdoc"><p class="hint">Pick what is wrong. Meridian Doctor reads the phone first (nothing changes), then offers one fix at a time, least disruptive first. Each fix shows its commands and runs only after you approve; then the same checks run again.</p>';
       if (S.plan) h += '<article class="plate stack"><b>Plan from ' + E(S.plan.from === "nullcloud" ? "NullCloud" : "Chat") + '</b>' + (S.plan.note ? '<p class="muted">' + E(S.plan.note) + '</p>' : '') + '<p class="muted">' + E(S.plan.ids.length + " step" + (S.plan.ids.length === 1 ? "" : "s") + ": " + S.plan.ids.join(", ")) + '</p></article>';
@@ -460,7 +460,7 @@
     }
     function finish(text, ok) {
       if (S.plan) { sendResult(S.plan, text, ok); S.plan.done = true; }
-      if (opts.onDone) try { opts.onDone(text, ok); } catch (e) {}
+      if (opts.onDone) try { opts.onDone(text, ok); } catch (e) { /* the done hook must not hide the result */ }
     }
     function summary() { return (S.diag ? S.diag.findings.join(" ") + "\n" : "") + S.log.join("\n"); }
     function pending() { return S.queue.filter(function (id) { var s = S.states[id]; return !s || s.ask; }); }

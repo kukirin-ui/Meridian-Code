@@ -11,7 +11,8 @@ NullCloud. Core is the owner: it keeps the family's knowledge, routes every mode
 and repairs what it safely can. Chat runs the local language models. Gaming monitors and tunes the phone. Parallel puts Termux
 to work (commands, builds, the debugger, Labs). NullCloud reads any web page or file the way you need it. Aurora is the
 assistant in every app: she guides, answers and opens pages. There is no Meridian server and no account; something leaves the
-phone only when you ask for it: a web search, a page, a download, or online access while you have it switched on.
+phone only when you ask for it: a web search, a page, a download, or online access while you have it switched on. One thing
+each app does by itself: at most every six hours it asks GitHub whether a newer release is out, unless its internet is off.
 
 ## How the apps talk to each other
 Every app reaches Core through its bridges (MeridianData and the ports of MeridianBus). Knowledge, fixes, lessons, results and
@@ -19,11 +20,11 @@ episodes are written to Core and read from Core; no app keeps its own knowledge 
 which app sent a request from a PendingIntent Android signs, so one app cannot pretend to be another.
 
 ## Models and ports
-One table in Core declares every model server. Chat owns 8080 (main), 8081 (helper: classify and help) and 8082
-(judge: format and judge). NullCloud owns 8083, normally empty. An app asks for a job, never a port; Core's ModelGate picks
-the server. Seat jobs (chat and fix on 8080, helper and classify on 8081, judge and format on 8082) wait for their one server.
-Chain jobs (read, write, aurora) take the first server that is up and free, in the order 8080, 8081, 8082, 8083; a failed
-server is skipped for 60 seconds. With no server free the job ends "no-model" and the app goes on without a model: NullCloud
+One table in Core declares every model server: 8080 is the reasoning model, 8081 the worker with its adapters, 8082 a small
+model on the processor, 8083 a small model on the graphics chip, 8087 a LiteRT-LM model. An app asks for a job, never a port;
+Core's ModelGate picks the server. Three jobs wait for their one server: classify on 8081, judge and format on 8082. All others
+take the first server that is up and free: chat 8080 then 8081, fix 8081 then 8080, reading and writing 8080, 8081, 8082, 8083,
+8087; a failed server is skipped for 60 seconds. With no server free the job ends "no-model" and the app goes on without a model: NullCloud
 still reads, and Aurora answers from the cards and this manual. Online models are switched off in this release: Chat refuses every request to one.
 
 ## Termux and Core's helper

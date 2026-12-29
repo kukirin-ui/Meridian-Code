@@ -6,7 +6,7 @@ const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x).slice(0, 700) : "")); if (!c) fails++; };
 const page = (app) => {
-  const a = K.app(app, { window: { AbortController, URL } });
+  const a = K.app(app, { window: { AbortController, URL, DOMParser: require("../../../tools/check/minidom.js").DOMParser } });
   a.run("(function (f, c, D) { setTimeout = f; clearTimeout = c; NOW = 1766400000000; Date.now = function () { return NOW; }; })")(setTimeout, clearTimeout, Date);
   a.run(`var GOT = [], SITE = {}, OFF = ""; MeridianPage.stub("net.offline", function () { return OFF; });`);
   a.J = (c) => JSON.parse(a.run("JSON.stringify(" + c + ")") || "null");
@@ -21,7 +21,7 @@ const page = (app) => {
     SITE["https://a.example/robots.txt"] = { html: "User-agent: BadBot\\nDisallow: /\\n\\nUser-agent: *\\nDisallow: /private\\nAllow: /private/open\\n" };
     SITE["https://a.example/p.pdf"] = { kind: "pdf", type: "application/pdf", text: "Paper text that is long enough.", pages: 3, truncated: true };`);
   let r = await n.read({ url: "https://a.example/fix#part" });
-  ok(r.verdict === "read" && r.output.text === "Fix\nFirst line.\nSecond <b> line." && r.output.title === "Boot & loop" && r.output.date === "2026-11-03", "a page comes back as its text, with its title and its own date", r);
+  ok(r.verdict === "read" && r.output.text === "## Fix\nFirst line.\nSecond <b> line." && r.output.title === "Boot & loop" && r.output.date === "2026-11-03", "a page comes back as its text, with its title and its own date", r);
   ok(r.output.url === "https://a.example/fix" && r.used.join() === "https://a.example/fix" && /^2025-12-22|^20\d\d-/.test(r.output.readAt) && n.J("GOT").join() === "https://a.example/robots.txt,https://a.example/fix", "with its source and when it was read; robots.txt was asked first", [r, n.J("GOT")]);
   r = await n.read({ url: "https://a.example/fix" });
   ok(r.verdict === "kept" && n.J("GOT").length === 0 && /less than an hour/.test(r.output.note), "the same page within the hour is the kept copy: nothing goes out", r);

@@ -68,8 +68,9 @@ function coreResult(rec) {
     /* 3.0.00: only thinking came back (the reply ran out inside the thinking) */
     if (!content.trim() && String(msg.reasoning_content || "").trim()) return { ok: false, thinkingOnly: true, message: "The model spent its reply tokens thinking and wrote no answer." };
     /* M3 llama-server's own writing speed (timings.predicted_per_second), shown under the answer; never estimated */
-    const tps = Number((j.timings || {}).predicted_per_second) || 0;
-    return { ok: true, content: content, tokens: Number(u.total_tokens) || 0, promptTokens: Number(u.prompt_tokens) || 0, viaCore: true, ms: rec.ms, tps: tps };
+    const tm = j.timings || {}, tps = Number(tm.predicted_per_second) || 0;
+    const timing = tps > 0 ? { wrote: Number(tm.predicted_n) || 0, tps: tps, read: Number(tm.prompt_n) || 0, pps: Number(tm.prompt_per_second) || 0, firstMs: Number(tm.prompt_ms) || 0 } : null;
+    return { ok: true, content: content, tokens: Number(u.total_tokens) || 0, promptTokens: Number(u.prompt_tokens) || 0, viaCore: true, ms: rec.ms, tps: tps, timing: timing };
   } catch (e) { return { ok: false, message: "Meridian Core returned something that is not an answer." }; }
 }
 /* MeridianJobs collapses Core's record; coreResult still wants state, text, code and err, so a finished job is rebuilt.
@@ -175,10 +176,8 @@ function coreAnswerNow(req, who, cfg, lm) {
     });
   });
 }
-function coreAnswerOnce(req, who, cfg, lm) {
-  const local = /^http:\/\/(127\.0\.0\.1|localhost):(\d+)/.exec(req.baseUrl || "");
-  if (local ? !registeredChatPort(Number(local[2])) : !registeredChatPort(MAIN_PORT)) return Promise.resolve({ ok: false, message: "The requested local model port is missing from the shared port registry." });
-  const base = local ? String(req.baseUrl).replace(/\/+$/, "") : "http://127.0.0.1:" + MAIN_PORT + "/v1";
+/* a turn's request, as llama-server gets it */
+function bodyFor(req, lm) {
   const n = lm ? Number(meshTuneFor(lm).n) || 0 : 0;
   const body = { model: req.model || "local", messages: req.messages, stream: false, cache_prompt: true };
   const lora = loraFor(lm, req.slot); if (lora) body.lora = lora;
@@ -197,10 +196,46 @@ function coreAnswerOnce(req, who, cfg, lm) {
   Object.assign(body, samplingFor(lm, think));
   /* 3.0.00 Meridian's tools (meridian-tools.js) for a local model this phone measured as good with tools (Model Lab) */
   const tl = toolsFor(lm); if (tl) { body.tools = tl; body.tool_choice = req.lastRound ? "none" : "auto"; }
+  return body;
+}
+/* The rules, the tools and what was said before are the same for the next question, and a phone reads them at about 125 tokens
+   a second. They are read while the owner still types: the same request with one token of answer, which nobody sees.
+   llama-server keeps what it read, so after Send only the question itself is new. */
+function readAhead(req, lm) {
+  if (!window.MeridianJobs || !MeridianJobs.available()) return Promise.resolve({ verdict: "not-here", ok: false });
+  return MeridianJobs.http({ url: req.baseUrl + "/chat/completions", body: Object.assign(bodyFor(req, lm), { max_tokens: 1 }) }, { prefix: "ahead", timeoutMs: 60000, steps: false })
+    .then(function (r) { return { verdict: r.ok ? "read" : "failed", ok: !!r.ok, ms: r.ms, message: r.err }; });
+}
+/* What one answer cost the phone. The port's holder writes its server's numbers once a second while it works (engine/start-port
+   start.sh); read before and after, the difference is this answer's own. Without them only llama.cpp's own timings are told. */
+function portNumbers(base) {
+  return MeridianJobs.http({ url: base.replace(/\/v1$/, "") + "/numbers.json" }, { prefix: "num", timeoutMs: 4000, steps: false }).then(function (r) { try { return r && r.ok ? JSON.parse(r.text) : null; } catch (e) { return null; } }, function () { return null; });
+}
+function answerCost(timing, a, b, warm) {
+  if (!timing) return null;
+  const n = { wrote: timing.wrote, tps: Math.round(timing.tps * 10) / 10, read: timing.read, pps: Math.round(timing.pps * 10) / 10, firstMs: Math.round(timing.firstMs) }, all = timing.wrote + timing.read;
+  if (b && b.held > 0) { n.ownMb = Math.round(b.own / 1024); n.heldMb = Math.round(b.held / 1024); }
+  if (a && b && b.work > a.work) {   /* a server that started again in between begins at 1: then nothing is subtracted */
+    if (b.read != null && a.read != null && b.read >= a.read && all) n.mbToken = Math.round((b.read - a.read) / 1048576 / all * 10) / 10;
+    if (b.mhz > a.mhz) { n.mhz = Math.round((b.mhz - a.mhz) / (b.work - a.work)); n.allowed = Math.round((b.allowed - a.allowed) / (b.work - a.work)); n.most = b.most; }
+  }
+  if (warm > 0) n.battery = warm;
+  return n;
+}
+function batteryNow() {
+  return MeridianEngines.ask("phone", "read", { what: "temperature" }, { from: "chat", seconds: 6 }).then(function (r) { const m = /battery[^\d\n]*(\d+(?:\.\d+)?)/i.exec(String(((r && r.output) || {}).text || "")); return m ? Number(m[1]) : 0; }, function () { return 0; });
+}
+function coreAnswerOnce(req, who, cfg, lm) {
+  const local = /^http:\/\/(127\.0\.0\.1|localhost):(\d+)/.exec(req.baseUrl || "");
+  if (local ? !registeredChatPort(Number(local[2])) : !registeredChatPort(MAIN_PORT)) return Promise.resolve({ ok: false, message: "The requested local model port is missing from the shared port registry." });
+  const base = local ? String(req.baseUrl).replace(/\/+$/, "") : "http://127.0.0.1:" + MAIN_PORT + "/v1";
+  const body = bodyFor(req, lm);
   if (!window.MeridianJobs || !MeridianJobs.available()) return Promise.resolve({ ok: false, message: "Meridian Core did not take the request." });
   let id = "", settled = false;
+  const before = portNumbers(base);
   return new Promise(function (resolve) {
     function settle(res) {
+      if (!settled && res && res.ok && res.timing) res.cost = Promise.all([before, new Promise(function (go) { setTimeout(go, 1300); }).then(function () { return Promise.all([portNumbers(base), batteryNow()]); })]).then(function (x) { return answerCost(res.timing, x[0], x[1][0], x[1][1]); });   /* the answer does not wait for it */
       if (settled) return;
       settled = true;
       if (id) { delete coreWaits[id]; corePending(corePending().filter(function (p) { return p.id !== id; })); }
@@ -213,7 +248,13 @@ function coreAnswerOnce(req, who, cfg, lm) {
       /* the words as the model writes them */
       onProgress: function (rec) {
         if (settled || !live || live.id !== id) return;
-        const t = String(rec.text || "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "");
+        const hot = MeridianJobs.hot(rec);
+        if (hot || live.hot) {   /* Heat Guard holds the request: the owner reads why, and that it goes on by itself */
+          const words = hot || "Answering through Meridian Core…"; live.hot = !!hot;
+          if (live.status !== words) { live.status = words; paint(); }
+          if (hot) return;
+        }
+        const t = MeridianText.split(rec.text || "").answer;
         if (!t.trim() || t === live.text) return;
         if (!live.text) live.status = "Writing…";
         live.text = t; chatFire("words");
@@ -333,10 +374,10 @@ async function line2Up(l2, status) {
   return { ok: !!(rs && rs.ok) && pipeState().up.helper === l2.id, msg: String((rs && rs.msg) || "") };
 }
 /* the picked port's own server: the helper's and the judge's ports are seats, every other port starts through its window */
-async function ownUp(own) {
+async function ownUp(own, quiet) {
   const W = MeridianPage.need("chat.portwin"), on = function () { return own.role ? pipeState().up[own.role] === own.m.id : ((X.portUp || {})[own.port] === own.m.id); };
   if (on()) return { ok: true };
-  saying("Starting " + own.m.name + " on " + own.port + "…", own.m.name);
+  if (!quiet) saying("Starting " + own.m.name + " on " + own.port + "…", own.m.name);
   const r = own.role ? await roleStart(own.role) : W && W.start ? await W.start(own.port) : { ok: false, msg: "Port " + own.port + " cannot be started from here." };
   return { ok: !!(r && r.ok) && on(), msg: String((r && r.msg) || "").split("\n")[0] };
 }
@@ -351,6 +392,12 @@ async function weigh(i, text, ctx) {
 }
 MeridianEngines.answer("models", "ready", async function (i, ctx) {
   const text = String(i.text || ""), slot = turnRole(text), now = modelBy(X.mesh.loaded);
+  /* the owner begins to type: the port he picked is started now, not after Send; without a pick only what runs already is named */
+  if (i.look === "soon") {
+    const o = typeof askPort === "function" ? askPort() : null, h = roleModel("helper");
+    if (o && o.role !== "fixer") return (await ownUp(o, true)).ok ? { verdict: "ready", slot: slot, model: Object.assign(facts(o.m, "your choice · " + o.port, 0), { line: 2, port: o.port, own: true }) } : { verdict: "none", slot: slot, model: null };
+    if (h && !o && pipeState().up.helper === h.id) return { verdict: "ready", slot: slot, model: Object.assign(facts(h, "already running", 0), { line: 2, port: ROLES.helper.port }) };
+  }
   if (i.look) return { verdict: now ? "ready" : "none", slot: slot, model: now ? facts(now, "same model", 0) : null };
   const w = i.keep ? { need: 2, why: [], weak: [] } : await weigh(i, text, ctx);
   let p = i.keep && now ? { m: now, why: "same model", need: 0 } : meshRoute(w.need, [], w.weak);
@@ -489,6 +536,7 @@ MeridianEngines.answer("models", "answer", async function (i, ctx) {
   if (!(window.MeridianWork && window.MeridianData && MeridianWork.available() === "1")) return { verdict: "not-here", messages: messages, base: base };
   if (ctx.signal) ctx.signal.addEventListener("abort", function () { Object.keys(coreWaits).forEach(coreCancel); });
   const req = { baseUrl: base, model: i.name || "local", messages: messages, noBackup: i.noBackup === true, line: line, chat: i.chat, route: i.route, slot: i.slot, signal: ctx.signal }, who = { name: i.name || (lm && lm.name) || "Local model" };
+  if (i.ahead) return readAhead(req, lm);
   let res = await coreAnswer(req, who, null, lm);
   if (res.ok) learnOverhead(lm, res.content, res, f);
   if (res.ok && res.calls) res = await goRound(res, req, who, lm, ctx);

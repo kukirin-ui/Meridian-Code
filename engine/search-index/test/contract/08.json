@@ -1,0 +1,8 @@
+{
+  "n": 8,
+  "note": "good limit 2",
+  "method": "POST",
+  "path": "/search",
+  "status": 200,
+  "body": "{\"results\":[{\"id\":\"c0\",\"kind\":\"fix\",\"cosine\":0.9999999998917454,\"rerank\":1.0},{\"id\":\"c1\",\"kind\":\"fix\",\"cosine\":0.4999999999458727,\"rerank\":0.8}]}"
+}

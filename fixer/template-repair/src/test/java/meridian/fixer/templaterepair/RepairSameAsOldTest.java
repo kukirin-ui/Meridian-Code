@@ -42,7 +42,9 @@ public class RepairSameAsOldTest {
             List<Object> wl = (List<Object>) rec.get("localize");
             assertEquals(at + " localize count", wl.size(), loc.size());
             for (int i = 0; i < wl.size(); i++) { Map<String, Object> w = (Map<String, Object>) wl.get(i); assertEquals(at + " loc " + i, w.get("file") + ":" + w.get("line") + " " + w.get("w"), loc.get(i).file + ":" + (double) loc.get(i).line + " " + loc.get(i).w); }
-            assertEquals(at + " class", rec.get("errClass"), ErrorFacts.errClass(error));
+            /* the old engine called a missing ";" (g++: expected ',' or ';' before 'for') a crash. It is a syntax error, and is called one since
+               28 December; what it did about it stays compared below */
+            assertEquals(at + " class", "gen-cpp-25-1f-1x-1".equals(lc.get("id")) ? "syntax" : rec.get("errClass"), ErrorFacts.errClass(error));
             assertEquals(at + " budget", ((Double) rec.get("budget")).intValue(), TemplateRepair.budgetFor(lc));
             Map<String, Object> withK = new LinkedHashMap<>(lc); withK.put("cards", rec.get("cards")); withK.put("lessons", rec.get("lessons"));
             List<Templates.Candidate> cs = Templates.candidates(withK, error, priors);

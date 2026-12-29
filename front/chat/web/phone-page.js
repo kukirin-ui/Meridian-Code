@@ -18,7 +18,7 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
   /* Android's thermal service sensor types (Core reads the service) */
   var HAL_TYPE = { 0: "cpu", 1: "gpu", 2: "batt", 3: "skin", 9: "npu", 13: "soc" };
   var KEYS = [["batt", "Battery", "bat"], ["cpu", "CPU", "chip"], ["gpu", "GPU", "gpu"], ["ap", "AP", "layers"]];
-  var RANGE = { heat: { batt: [30, 65], cpu: [50, 100], gpu: [50, 100], ap: [45, 95] }, safe: { batt: [25, 60], cpu: [40, 95], gpu: [40, 95], ap: [35, 90] } };
+  var RANGE = { heat: { batt: [30, 60], cpu: [50, 100], gpu: [50, 100], ap: [45, 95] }, safe: { batt: [25, 60], cpu: [40, 95], gpu: [40, 95], ap: [35, 90] } };
 
   function hasCore() { try { return MeridianCap.has("shell"); } catch (e) { return false; } }
 

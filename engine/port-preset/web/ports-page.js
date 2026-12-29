@@ -20,7 +20,8 @@
      ones). A preset fills only what the model's own settings leave empty; the start script's CFG line shows the result.
      Keyed by the server's name in the table, so a moved port keeps the same cores. */
   var CORES = { main: { cores: "6-9", threads: 4 }, helper: { cores: "6-9", threads: 4 }, cpu: { cores: "6-9", threads: 4 }, gpu: { cores: "6-9", threads: 4 }, embedding: { cores: "0-5", threads: 2 }, reranker: { cores: "0-5", threads: 2 } };
-  var DEFNAME = { main: "gpu", helper: "gpu", cpu: "cpu", gpu: "gpu", embedding: "cpu", reranker: "cpu" };
+  /* main: the reasoning model, a mixture of experts larger than the memory, on the engine made for that (ports/8080/conf/engine.env) */
+  var DEFNAME = { main: "moe", helper: "gpu", cpu: "cpu", gpu: "gpu", embedding: "cpu", reranker: "cpu" };
   var CARD = {
     main: { t: "Seat 1 · Master", d: "The MoE or any model, in real RAM. Its file is mapped (mmap), never locked, so the experts stay in the file and come in as needed." },
     helper: { t: "Seat 2 · Worker and backup", d: "Doctor, Fixer, code and Labs while it waits; Seat 1's backup when Seat 1 is down." },
@@ -116,7 +117,7 @@
   }
 
   /* ---------------------------------------------------------------- build presets per port */
-  var PROFILES = [["gpu", "GPU build (Vulkan)"], ["cpu", "CPU build (no Vulkan)"], ["mine", "My Build settings (Tweaks › Build)"], ["package", "Termux package (no build)"]];
+  var PROFILES = [["gpu", "GPU build (Vulkan)"], ["cpu", "CPU build (no Vulkan)"], ["moe", "Large MoE (ik_llama.cpp)"], ["mine", "My Build settings (Tweaks › Build)"], ["package", "Termux package (no build)"]];
   function xs() { try { return typeof X !== "undefined" ? X : null; } catch (x) { return null; } }
   function profile(port) {
     refresh();
@@ -134,9 +135,10 @@
     else TP.cats.forEach(function (c) { c.items.forEach(function (it) { b[it.k] = Array.isArray(it.def) ? it.def.slice() : it.def; }); });
     if (v === "gpu") b.vulkan = true;
     if (v === "cpu") { b.vulkan = false; b.opencl = false; }
+    if (v === "moe") { var EK = MeridianPage.need("build.enginesknown"), ik = EK && EK.list().filter(function (r) { return r.id === "ik-llama-cpp"; })[0]; if (!ik) return null; b.opencl = false; Object.assign(b, ik.set); }
     b.shared = false; b.dl = false; b.allvar = false; b.keep = false; b.fresh = false;
     /* 3.0.33 the presets never build native (SME: clang 21 crashes on the S26); the owner's own settings ("mine") decide */
-    if (v !== "mine") { b.native = false; if (!b.arch) b.arch = "armv8.6-a+fp16"; }
+    if (v !== "mine" && v !== "moe") { b.native = false; if (!b.arch) b.arch = "armv8.6-a+fp16"; }
     if (b.targets.indexOf("llama-server") < 0) b.targets.push("llama-server");
     return b;
   }

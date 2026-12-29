@@ -11,7 +11,7 @@ a.run(`X.mesh.models = [{ id: "m", name: "Qwen", file: "/m/q.gguf", nctx: 8192, 
   ModelLab.toolScore = function () { return { s10: 95 }; };
   registeredChatPort = function () { return true; }; chatRoute = function () { return Promise.resolve({ port: 0, evidence: "" }); };
   window.MeridianOpenAIContract = { available: true, validate: function () { return { ok: true }; } };
-  window.MeridianJobs = Object.assign({}, window.MeridianJobs, { available: function () { return true; }, http: function (q, o) { __sent.push(JSON.parse(JSON.stringify(q.body))); if (!o.onStart) o.onStart = function () {}; var m = __plan.shift() || { content: "nothing planned" }; o.onStart("j" + __sent.length);
+  window.MeridianJobs = Object.assign({}, window.MeridianJobs, { available: function () { return true; }, http: function (q, o) { if (/numbers\.json$/.test(q.url)) return Promise.resolve({ ok: false }); __sent.push(JSON.parse(JSON.stringify(q.body))); if (!o.onStart) o.onStart = function () {}; var m = __plan.shift() || { content: "nothing planned" }; o.onStart("j" + __sent.length);
     return Promise.resolve({ ok: true, code: 200, text: JSON.stringify({ choices: [{ message: m }], usage: { total_tokens: 300, prompt_tokens: 250 }, timings: { predicted_per_second: 30 } }) }); } });
   window.__say = { "knowledge.find": { cards: [{ id: "k1", source: "library" }], text: "A kernel module is loaded with insmod." } };
   ["knowledge.find", "research.web", "research.read", "phone.do", "phone.read", "run.code", "repair.fix", "build.look", "media.make", "media.diagram"].forEach(function (k) { var p = k.split(".");
@@ -66,7 +66,7 @@ async function turn(plan, before) {
   const good = [calls(call("calculate", { expression: "3817*46" })), calls(call("phone_status", { what: "temperature" })), calls(call("look_up", { question: "LoRA adapter" }))];
   let k = await check(good); ok(k[0].ok && k[1] && a.ctx.__sent.length === 3, "three of three: it has the tools from the next message on", k);
   k = await check([good[0], { content: "It is warm." }, good[2]]); ok(k[0].ok === false && k[0].right === 2 && !k[1], "one guess instead of a look: no tools, and it is not asked again", k);
-  k = await check(good, "MeridianJobs.http = (function (h) { var n = 0; return function (q, o) { o.onStart = o.onStart || function () {}; if (++n === 2) busy = true; return h(q, o); }; })(MeridianJobs.http);"); ok(k[0] === null && !k[1], "the owner writes meanwhile: his message goes first, the check comes later", k);
+  k = await check(good, "MeridianJobs.http = (function (h) { var n = 0; return function (q, o) { if (/numbers\.json$/.test(q.url)) return Promise.resolve({ ok: false }); o.onStart = o.onStart || function () {}; if (++n === 2) busy = true; return h(q, o); }; })(MeridianJobs.http);"); ok(k[0] === null && !k[1], "the owner writes meanwhile: his message goes first, the check comes later", k);
   k = await check([], "busy = false; ModelLab.toolScore = function () { return { s10: 20 }; };"); ok(k[0] === null && !k[1] && !a.ctx.__sent.length, "Model Lab's own test counts more than the short check", k);
   /* arithmetic */
   const calc = (e) => { try { return a.run("MeridianTools.calculate(" + JSON.stringify(e) + ").value"); } catch (x) { return "! " + x.message; } };

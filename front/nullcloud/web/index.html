@@ -3,6 +3,7 @@
 <head>
 <script>/* the page's capabilities first: a lower part asks, a higher part hands in (kernel/page) */
 /*#include meridian-page.js#*/
+/*#include meridian-text.js#*/
 /*#include meridian-clock.js#*/
 /*#include meridian-open.js#*/
 /*#include meridian-whatsnew.js#*/
@@ -261,6 +262,7 @@
 <script src="meridian-library.js"></script>
 <script src="meridian-router.js"></script>
 <script src="meridian-cardrouter.js"></script>
+<script src="meridian-reader.js"></script>
 <script src="meridian-research.js"></script>
 <script src="meridian-links.js"></script>
 <script src="meridian-slots.js"></script>
@@ -290,6 +292,7 @@
 <script src="meridian-phone-do.js"></script>
 <script src="meridian-health.js"></script>
 <script src="meridian-selftest.js"></script>
+<script src="meridian-words.js"></script>
 <script src="meridian-plan.js"></script>
 <script src="meridian-door.js"></script>
 <script src="meridian-aurora.js"></script>
@@ -1023,7 +1026,7 @@ function llmStreamRaw(messages, maxTokens, onText) {
     else NC.llm(id, base + "/chat/completions", JSON.stringify(body));
   });
 }
-function cleanThink(s) { return String(s).replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/^\s+/, ""); }
+function cleanThink(s) { return MeridianText.split(s).answer; }
 
 /* ---------- engine (the model server) ---------- */
 function healthOf(url) {
@@ -1156,76 +1159,6 @@ function maxChars() {
   return Math.max(3000, Math.floor(ctx * 2.6) - 3500);
 }
 
-/* ---------- reading: turn a web page into clean text ---------- */
-function pageToText(html, url) {
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  const meta = function (sel) { const m = doc.querySelector(sel); return m ? (m.getAttribute("content") || "").trim() : ""; };
-  const title = meta('meta[property="og:title"]') || (doc.title || "").trim() || url;
-  const desc = meta('meta[name="description"]') || meta('meta[property="og:description"]');
-  const extra = [];
-  doc.querySelectorAll('script[type="application/ld+json"]').forEach(function (s) {
-    try { collectLd(JSON.parse(s.textContent), extra); } catch (e) {}
-  });
-  doc.querySelectorAll("script,style,noscript,svg,iframe,form,nav,footer,aside,header,button,template,[aria-hidden=true],.ads,.advert,.cookie,.newsletter,.share,.comments").forEach(function (n) { n.remove(); });
-  let root = doc.querySelector("article") || doc.querySelector("main") || doc.querySelector('[role="main"]');
-  if (!root || root.textContent.trim().length < 400) {
-    let best = doc.body, bestScore = 0;
-    doc.querySelectorAll("div,section").forEach(function (d) {
-      const ps = d.querySelectorAll(":scope > p, :scope > ul, :scope > ol, :scope > h2, :scope > h3, :scope > pre");
-      let score = 0;
-      ps.forEach(function (p) { score += p.textContent.trim().length; });
-      if (score > bestScore) { bestScore = score; best = d; }
-    });
-    if (bestScore > 300) root = best; else root = root || doc.body;
-  }
-  const out = [];
-  const seen = new Set();
-  (root || doc.body || doc.documentElement).querySelectorAll("h1,h2,h3,h4,p,li,pre,blockquote,td,th,figcaption,dt,dd").forEach(function (n) {
-    if (n.closest("li") && n.tagName !== "LI") return;
-    let s = (n.innerText || n.textContent || "").replace(/[ \t ]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
-    if (!s || s.length < 2 || seen.has(s)) return;
-    seen.add(s);
-    const tag = n.tagName;
-    if (/^H[1-4]$/.test(tag)) s = "#".repeat(Math.min(4, Number(tag[1]) + 1)) + " " + s;
-    else if (tag === "LI") s = "- " + s;
-    else if (tag === "PRE") s = "```\n" + s + "\n```";
-    out.push(s);
-  });
-  let text = out.join("\n");
-  if (text.length < 200) text = ((root || doc.body) ? (root || doc.body).textContent : "").replace(/\s+\n/g, "\n").replace(/[ \t]+/g, " ").trim();
-  const head = extra.length ? extra.join("\n") + "\n\n" : "";
-  return { title: title, text: (desc ? desc + "\n\n" : "") + head + text };
-}
-/* Structured data many sites carry; recipes are read from it exactly. */
-function collectLd(node, out) {
-  if (!node) return;
-  if (Array.isArray(node)) { node.forEach(function (n) { collectLd(n, out); }); return; }
-  if (typeof node !== "object") return;
-  if (node["@graph"]) collectLd(node["@graph"], out);
-  const type = [].concat(node["@type"] || []).join(",");
-  if (/Recipe/i.test(type)) {
-    const lines = ["RECIPE DATA (from the page):", "Name: " + (node.name || "")];
-    if (node.recipeYield) lines.push("Servings: " + [].concat(node.recipeYield).join(", "));
-    ["prepTime", "cookTime", "totalTime"].forEach(function (k) { if (node[k]) lines.push(k + ": " + isoDur(node[k])); });
-    if (node.recipeIngredient) { lines.push("Ingredients:"); [].concat(node.recipeIngredient).forEach(function (i) { lines.push("- " + String(i).trim()); }); }
-    const steps = [];
-    (function walk(x) {
-      if (!x) return;
-      if (typeof x === "string") { steps.push(x); return; }
-      if (Array.isArray(x)) { x.forEach(walk); return; }
-      if (x.itemListElement) walk(x.itemListElement);
-      else if (x.text) steps.push(x.text);
-    })(node.recipeInstructions);
-    if (steps.length) { lines.push("Steps:"); steps.forEach(function (s, i) { lines.push((i + 1) + ". " + String(s).replace(/<[^>]+>/g, "").trim()); }); }
-    out.push(lines.join("\n"));
-  } else if (/HowTo/i.test(type) && node.step) {
-    const lines = ["HOW-TO DATA (from the page): " + (node.name || "")];
-    [].concat(node.step).forEach(function (s, i) { lines.push((i + 1) + ". " + String((s && (s.text || s.name)) || s).replace(/<[^>]+>/g, "").trim()); });
-    out.push(lines.join("\n"));
-  }
-}
-function isoDur(s) { const m = String(s).match(/PT(?:(\d+)H)?(?:(\d+)M)?/); return m ? ((m[1] ? m[1] + " h " : "") + (m[2] ? m[2] + " min" : "")).trim() || s : s; }
-
 /* ---------- run an action ---------- */
 function taskFor(action, q, lang) {
   let p = PROMPTS[action] || PROMPTS.summary;
@@ -1271,7 +1204,7 @@ async function getSource() {
       if (body.trim().length <= 20 && !r.truncated) return { ok: false, error: r.error || t("e_short") };
       return { ok: true, title: (r.name || m[0].split("/").pop() || "PDF"), text: withIncomplete(body, "pdf", !!r.truncated), url: r.url || m[0], incomplete: !!r.truncated, pages: r.pages || 0 };
     }
-    const p = pageToText(r.html || r.text || "", r.url || m[0]);
+    const p = MeridianReader.read(r.html || r.text || "", r.url || m[0]);
     if (p.text.trim().length < 60 && !r.truncated) return { ok: false, error: t("e_short") };
     if (p.text.trim().length < 60 && r.truncated) return { ok: false, error: "This download is incomplete and has almost no readable text." };
     return { ok: true, title: p.title, text: withIncomplete(p.text, "html", !!r.truncated), url: r.url || m[0], incomplete: !!r.truncated };
@@ -1396,28 +1329,8 @@ function stopRun() {
   render();
 }
 
-/* ---------- tiny, safe Markdown ---------- */
-function md(src) {
-  const lines = String(src || "").split("\n");
-  let html = "", inCode = false, list = "";
-  const inline = function (s) {
-    return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
-  };
-  const close = function () { if (list) { html += "</" + list + ">"; list = ""; } };
-  lines.forEach(function (l) {
-    if (/^```/.test(l.trim())) { close(); html += inCode ? "</pre>" : '<pre class="code">'; inCode = !inCode; return; }
-    if (inCode) { html += esc(l) + "\n"; return; }
-    let m;
-    if ((m = l.match(/^(#{1,4})\s+(.*)/))) { close(); html += '<p class="mdh">' + inline(m[2]) + "</p>"; return; }
-    if ((m = l.match(/^\s*[-*•]\s+(.*)/))) { if (list !== "ul") { close(); html += "<ul>"; list = "ul"; } html += "<li>" + inline(m[1]) + "</li>"; return; }
-    if ((m = l.match(/^\s*(\d+)[.)]\s+(.*)/))) { if (list !== "ol") { close(); html += "<ol>"; list = "ol"; } html += "<li>" + inline(m[2]) + "</li>"; return; }
-    close();
-    if (l.trim()) html += "<p>" + inline(l) + "</p>";
-  });
-  close();
-  if (inCode) html += "</pre>";
-  return html;
-}
+/* ---------- the result as a person should see it (kernel/text: one Markdown for every app) ---------- */
+function md(src) { return '<div class="mt-a">' + MeridianText.html(src, { code: function (lang, code) { return '<pre class="code" dir="ltr">' + esc(code) + "</pre>"; } }) + "</div>"; }
 
 /* ---------- library (on this phone) ---------- */
 function loadLibrary() {

@@ -330,6 +330,7 @@ public class WorkService extends Service {
         begin(app, id, label(app) + " answer");
         put(this, app, id, "running", "http", "", 0, "", 0);
         go(app, id, new Runnable() { public void run() {
+            if ((routed || direct > 0) && !cooled(app, id, "http", "models")) return;
             long t0 = System.currentTimeMillis();
             String url = url0; int port = direct; Map<String, Object> route = null;
             List<String> tried = new ArrayList<>();
@@ -434,11 +435,15 @@ public class WorkService extends Service {
                     }
                 } catch (Throwable t) { err = t.getClass().getSimpleName() + ": " + t.getMessage(); }
                 finally { if (c != null) try { c.disconnect(); } catch (Throwable ignored) { } PORT_USE.release(jobKey); }
-                if (!routed && direct > 0 && owner != null && code == 0 && !woke && LIVE.containsKey(jobKey) && Router.failover(code, err, "") && url.contains("/completion")) {
+                if (!routed && direct > 0 && owner != null && (code == 0 || Wake.loading(code, sb)) && !woke && LIVE.containsKey(jobKey) && Router.failover(code, err, "") && url.contains("/completion")) {
                     /* an app's own server slept (its idle minutes): Core starts it and asks once more */
                     woke = true;
                     String eng = engine();
-                    if (Topology.residency(WorkService.this).wakeable(direct, eng) && PROBE.look(direct) == Router.Health.DOWN && wakeWait(app, id, direct, eng, tried)) continue;
+                    /* somebody else may be starting it already: then it answers "Loading model", and this job waits for the same start
+                       (4.2.5 on the S26 gave the owner that sentence as the answer, eight seconds before the model was ready) */
+                    Router.Health at = PROBE.look(direct);
+                    if (at == Router.Health.UP) continue;
+                    if (Topology.residency(WorkService.this).wakeable(direct, eng) && (at == Router.Health.DOWN || at == Router.Health.LOADING) && wakeWait(app, id, direct, eng, tried, at == Router.Health.DOWN)) continue;
                 }
                 if (!routed || !LIVE.containsKey(jobKey)) break;
                 if (!router.table.job(job).chain()) break;   /* a seat has no next server: its answer, or its error, is the result */
@@ -707,7 +712,7 @@ public class WorkService extends Service {
                 String script = wakeScript(port, engine(), fresh);
                 if (script == null) err = "Core could not read port " + port + "'s preset in Termux.";
                 else {
-                    TermuxRunner.Streamed r = TermuxRunner.stream(this, key, script, new TermuxStream.Listener() {
+                    TermuxRunner.Streamed r = TermuxRunner.demanding(this, key, script, new TermuxStream.Listener() {
                         public void pid(int pid) { }
                         public void text(String s) { put(WorkService.this, app, id, "running", "termux", s, 0, "", System.currentTimeMillis() - t0); }
                     }, 30000);
@@ -792,12 +797,15 @@ public class WorkService extends Service {
 
     /** starts one server once (a second job for it waits for the same start) and waits until it answers; false when it did
      *  not (no preset, no memory: it stays down; or the wait ran out or the job was cancelled) */
-    private boolean wakeWait(String app, String id, int port, String eng, List<String> tried) {
-        long t0 = System.currentTimeMillis(); final boolean mine = WAKE.claim(port, t0);   /* false: another job started it, and only that one ends the start */
+    private boolean wakeWait(String app, String id, int port, String eng, List<String> tried) { return wakeWait(app, id, port, eng, tried, true); }
+    /** start false: a server is there and loads its model already (somebody else started it): it is only waited for. The start script
+     *  would end it and begin again */
+    private boolean wakeWait(String app, String id, int port, String eng, List<String> tried, boolean start) {
+        long t0 = System.currentTimeMillis(); final boolean mine = start && WAKE.claim(port, t0);   /* false: another job started it, and only that one ends the start */
         if (mine) {
             starts(this).begin(port);
             String script = wakeScript(port, eng, false);
-            String e = script == null ? "its preset could not be read in Termux" : TermuxRunner.fire(this, script, null);
+            String e = script == null ? "its preset could not be read in Termux" : TermuxRunner.fireDemanding(this, script);
             if (e != null) { startEnded(port, PortStarts.words(port, "", e)); WAKE.done(port); tried.add(port + " not started: " + e); return false; }
         }
         Gate g = new Gate(port); String key = app + ":" + id; GATES.put(key, g);
@@ -887,6 +895,26 @@ public class WorkService extends Service {
         int at = name == null || !name.startsWith(JOB) ? -1 : name.indexOf(':');
         return at > 0 && TermuxRunner.hold(name.substring(at + 1), on);
     }
+    /** Heat Guard for work that is about to start (wired by CoreApp to hardware/memory-guard Heat): why this kind stands still now, "" to go on */
+    public interface HeatGate { String why(String work); void waits(Context c, String work); }
+    public static volatile HeatGate HEAT;
+    /**
+     * Waits until Heat Guard lets this kind of work go on; the app's record says why it waits (gate "hot"), so its own time
+     * limits stand still too. kind: the work when the app has no long task of its own (HeatWork). false: stopped meanwhile.
+     */
+    private boolean cooled(String app, String id, String wire, String kind) {
+        HeatGate h = HEAT; Object[] t = Leases.TASKS.get(app);
+        String work = meridian.core.work.HeatWork.of(t == null ? "" : String.valueOf(t[1]), kind), key = app + ":" + id, said = "";
+        if (h == null || work.isEmpty()) return true;
+        while (true) {
+            String why = h.why(work);
+            if (why == null || why.isEmpty()) { if (!said.isEmpty()) put(this, app, id, "running", wire, "", 0, "", 0); return true; }
+            if (cancellationRequested(key)) { put(this, app, id, "cancelled", wire, "", 0, "", 0); end(app, id); return false; }
+            if (said.isEmpty()) h.waits(this, work);
+            if (!why.equals(said)) { said = why; put(this, app, id, "running", wire, "", 0, "", 0, WorkRecord.hot(why), null); }
+            try { Thread.sleep(2000); } catch (InterruptedException e) { put(this, app, id, "cancelled", wire, "", 0, "", 0); end(app, id); return false; }
+        }
+    }
     private long acquireTermuxLease(String app, String id, TermuxJobClass.Kind cls, String[] whyOut) {
         JobGate g = JOB_GATE;
         if (cls == null || !cls.needsGovernor() || g == null) return -1L;
@@ -898,6 +926,7 @@ public class WorkService extends Service {
         begin(app, id, label(app) + " job in Termux");
         put(this, app, id, "running", "termux", "", 0, "", 0);
         go(app, id, () -> {
+            if (!cooled(app, id, "termux", jobKind == null || !jobKind.needsGovernor() ? "" : jobKind == TermuxJobClass.Kind.TEST ? "tests" : "jobs")) return;
             String[] why = new String[1];
             long lease = acquireTermuxLease(app, id, jobKind, why);
             if (lease == 0L) { fail(app, id, "Governor held back Termux job: " + why[0]); return; }
@@ -919,6 +948,7 @@ public class WorkService extends Service {
         begin(app, id, label(app) + " job in Termux");
         put(this, app, id, "running", "termux", "", 0, "", 0);
         go(app, id, () -> {
+            if (!cooled(app, id, "termux", jobKind == null || !jobKind.needsGovernor() ? "" : jobKind == TermuxJobClass.Kind.TEST ? "tests" : "jobs")) return;
             String[] why = new String[1];
             long lease = acquireTermuxLease(app, id, jobKind, why);
             if (lease == 0L) { fail(app, id, "Governor held back Termux job: " + why[0]); return; }

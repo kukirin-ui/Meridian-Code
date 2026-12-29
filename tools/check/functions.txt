@@ -434,6 +434,7 @@ button chat id=chfrm
 button chat id=chfsave
 button chat id=chftok
 button chat id=draft
+button chat id=enq
 button chat id=hf-q
 button chat id=hf-search
 button chat id=hfback
@@ -466,6 +467,7 @@ button chat id=pgfit
 button chat id=pgfocus
 button chat id=pgrestart1
 button chat id=pgrmmiss
+button chat id=phq
 button chat id=pwnname
 button chat id=pwnport
 button chat id=savecfg
@@ -1556,6 +1558,8 @@ core-call health.leave
 core-call health.mode
 core-call health.repair
 core-call health.state
+core-call heat.set
+core-call heat.state
 core-call knowledge.export
 core-call knowledge.learned
 core-call knowledge.pack
@@ -1729,12 +1733,6 @@ page chat MeridianCards.question
 page chat MeridianCards.tested
 page chat MeridianCards.trustOf
 page chat MeridianCards.unhide
-page chat MeridianCareer.context
-page chat MeridianCareer.exportPackage
-page chat MeridianCareer.publish
-page chat MeridianCareer.recordOf
-page chat MeridianCareer.snapshot
-page chat MeridianCareer.validate
 page chat MeridianClock.after
 page chat MeridianClock.every
 page chat MeridianClock.roster
@@ -1869,7 +1867,14 @@ page chat MeridianEngines.listen
 page chat MeridianEngines.model
 page chat MeridianEngines.reach
 page chat MeridianEngines.script
+page chat MeridianEngines.stand
 page chat MeridianEngines.stop
+page chat MeridianEnginesKnown.body
+page chat MeridianEnginesKnown.find
+page chat MeridianEnginesKnown.list
+page chat MeridianEnginesKnown.undo
+page chat MeridianEnginesKnown.use
+page chat MeridianEnginesKnown.wire
 page chat MeridianExec.confirm
 page chat MeridianExec.confirmP
 page chat MeridianExec.op
@@ -1913,6 +1918,7 @@ page chat MeridianJobs.cancel
 page chat MeridianJobs.cap
 page chat MeridianJobs.channel
 page chat MeridianJobs.heed
+page chat MeridianJobs.hot
 page chat MeridianJobs.http
 page chat MeridianJobs.model
 page chat MeridianJobs.out
@@ -2078,6 +2084,13 @@ page chat MeridianPage.painted
 page chat MeridianPage.provide
 page chat MeridianPage.stub
 page chat MeridianPage.unstub
+page chat MeridianPhones.apply
+page chat MeridianPhones.chipOf
+page chat MeridianPhones.find
+page chat MeridianPhones.page
+page chat MeridianPhones.plan
+page chat MeridianPhones.undo
+page chat MeridianPhones.wire
 page chat MeridianPlan._declared
 page chat MeridianPlan._forRoute
 page chat MeridianPlan._parts
@@ -2188,6 +2201,7 @@ page chat MeridianReach._take
 page chat MeridianReach.aside
 page chat MeridianReach.asks
 page chat MeridianReach.working
+page chat MeridianReader.read
 page chat MeridianRender.checkAgainst
 page chat MeridianRender.openFile
 page chat MeridianRender.render
@@ -2337,6 +2351,9 @@ page chat MeridianTelemetry.now
 page chat MeridianTelemetry.on
 page chat MeridianTelemetry.rates
 page chat MeridianTelemetry.want
+page chat MeridianText.html
+page chat MeridianText.screen
+page chat MeridianText.split
 page chat MeridianTheme.apply
 page chat MeridianTheme.clean
 page chat MeridianTheme.contrast
@@ -2392,6 +2409,10 @@ page chat MeridianWatch.wrap
 page chat MeridianWhatsNew.decide
 page chat MeridianWhatsNew.html
 page chat MeridianWhatsNew.start
+page chat MeridianWords.meaning
+page chat MeridianWords.near
+page chat MeridianWords.steps
+page chat MeridianWords.unknown
 page chat MfxBusy
 page chat MfxFamily.about
 page chat MfxFamily.html
@@ -2425,6 +2446,9 @@ page core CoreFold.row
 page core CoreHealth.page
 page core CoreHealth.record
 page core CoreHealth.sort
+page core CoreHeat.page
+page core CoreHeat.slide
+page core CoreHeat.tap
 page core CoreModels.acts
 page core CoreModels.click
 page core CoreModels.gone
@@ -2582,6 +2606,7 @@ page core MeridianEngines.listen
 page core MeridianEngines.model
 page core MeridianEngines.reach
 page core MeridianEngines.script
+page core MeridianEngines.stand
 page core MeridianEngines.stop
 page core MeridianEye._begin
 page core MeridianEye._round
@@ -2602,6 +2627,7 @@ page core MeridianJobs.cancel
 page core MeridianJobs.cap
 page core MeridianJobs.channel
 page core MeridianJobs.heed
+page core MeridianJobs.hot
 page core MeridianJobs.http
 page core MeridianJobs.model
 page core MeridianJobs.out
@@ -2793,6 +2819,10 @@ page core MeridianWatch.wrap
 page core MeridianWhatsNew.decide
 page core MeridianWhatsNew.html
 page core MeridianWhatsNew.start
+page core MeridianWords.meaning
+page core MeridianWords.near
+page core MeridianWords.steps
+page core MeridianWords.unknown
 page core MfxBusy
 page core MfxGL.kick
 page core MfxGL.memory
@@ -2954,6 +2984,7 @@ page gaming MeridianEngines.listen
 page gaming MeridianEngines.model
 page gaming MeridianEngines.reach
 page gaming MeridianEngines.script
+page gaming MeridianEngines.stand
 page gaming MeridianEngines.stop
 page gaming MeridianExec.confirm
 page gaming MeridianExec.confirmP
@@ -2998,6 +3029,7 @@ page gaming MeridianJobs.cancel
 page gaming MeridianJobs.cap
 page gaming MeridianJobs.channel
 page gaming MeridianJobs.heed
+page gaming MeridianJobs.hot
 page gaming MeridianJobs.http
 page gaming MeridianJobs.model
 page gaming MeridianJobs.out
@@ -3205,6 +3237,9 @@ page gaming MeridianTelemetry.now
 page gaming MeridianTelemetry.on
 page gaming MeridianTelemetry.rates
 page gaming MeridianTelemetry.want
+page gaming MeridianText.html
+page gaming MeridianText.screen
+page gaming MeridianText.split
 page gaming MeridianTheme.apply
 page gaming MeridianTheme.clean
 page gaming MeridianTheme.contrast
@@ -3248,6 +3283,10 @@ page gaming MeridianWatch.wrap
 page gaming MeridianWhatsNew.decide
 page gaming MeridianWhatsNew.html
 page gaming MeridianWhatsNew.start
+page gaming MeridianWords.meaning
+page gaming MeridianWords.near
+page gaming MeridianWords.steps
+page gaming MeridianWords.unknown
 page gaming MfxBusy
 page gaming MfxFamily.about
 page gaming MfxFamily.html
@@ -3450,6 +3489,7 @@ page nullcloud MeridianEngines.listen
 page nullcloud MeridianEngines.model
 page nullcloud MeridianEngines.reach
 page nullcloud MeridianEngines.script
+page nullcloud MeridianEngines.stand
 page nullcloud MeridianEngines.stop
 page nullcloud MeridianExec.confirm
 page nullcloud MeridianExec.confirmP
@@ -3494,6 +3534,7 @@ page nullcloud MeridianJobs.cancel
 page nullcloud MeridianJobs.cap
 page nullcloud MeridianJobs.channel
 page nullcloud MeridianJobs.heed
+page nullcloud MeridianJobs.hot
 page nullcloud MeridianJobs.http
 page nullcloud MeridianJobs.model
 page nullcloud MeridianJobs.out
@@ -3660,6 +3701,7 @@ page nullcloud MeridianReach._take
 page nullcloud MeridianReach.aside
 page nullcloud MeridianReach.asks
 page nullcloud MeridianReach.working
+page nullcloud MeridianReader.read
 page nullcloud MeridianRender.checkAgainst
 page nullcloud MeridianRender.openFile
 page nullcloud MeridianRender.render
@@ -3776,6 +3818,9 @@ page nullcloud MeridianTelemetry.now
 page nullcloud MeridianTelemetry.on
 page nullcloud MeridianTelemetry.rates
 page nullcloud MeridianTelemetry.want
+page nullcloud MeridianText.html
+page nullcloud MeridianText.screen
+page nullcloud MeridianText.split
 page nullcloud MeridianTheme.apply
 page nullcloud MeridianTheme.clean
 page nullcloud MeridianTheme.contrast
@@ -3819,6 +3864,10 @@ page nullcloud MeridianWatch.wrap
 page nullcloud MeridianWhatsNew.decide
 page nullcloud MeridianWhatsNew.html
 page nullcloud MeridianWhatsNew.start
+page nullcloud MeridianWords.meaning
+page nullcloud MeridianWords.near
+page nullcloud MeridianWords.steps
+page nullcloud MeridianWords.unknown
 page nullcloud MfxBusy
 page nullcloud MfxFamily.about
 page nullcloud MfxFamily.html
@@ -3984,12 +4033,6 @@ page parallel MeridianCards.question
 page parallel MeridianCards.tested
 page parallel MeridianCards.trustOf
 page parallel MeridianCards.unhide
-page parallel MeridianCareer.context
-page parallel MeridianCareer.exportPackage
-page parallel MeridianCareer.publish
-page parallel MeridianCareer.recordOf
-page parallel MeridianCareer.snapshot
-page parallel MeridianCareer.validate
 page parallel MeridianClock.after
 page parallel MeridianClock.every
 page parallel MeridianClock.roster
@@ -4201,6 +4244,7 @@ page parallel MeridianEngines.listen
 page parallel MeridianEngines.model
 page parallel MeridianEngines.reach
 page parallel MeridianEngines.script
+page parallel MeridianEngines.stand
 page parallel MeridianEngines.stop
 page parallel MeridianErrorFacts.isProjectPath
 page parallel MeridianErrorFacts.normalizeFileUrl
@@ -4279,6 +4323,7 @@ page parallel MeridianJobs.cancel
 page parallel MeridianJobs.cap
 page parallel MeridianJobs.channel
 page parallel MeridianJobs.heed
+page parallel MeridianJobs.hot
 page parallel MeridianJobs.http
 page parallel MeridianJobs.model
 page parallel MeridianJobs.out
@@ -4537,6 +4582,7 @@ page parallel MeridianReach._take
 page parallel MeridianReach.aside
 page parallel MeridianReach.asks
 page parallel MeridianReach.working
+page parallel MeridianReader.read
 page parallel MeridianRecipes.classify
 page parallel MeridianRecipes.compile
 page parallel MeridianRecipes.describe
@@ -4570,6 +4616,7 @@ page parallel MeridianRepair.errClass
 page parallel MeridianRepair.expert
 page parallel MeridianRepair.experts
 page parallel MeridianRepair.firstAid
+page parallel MeridianRepair.forms
 page parallel MeridianRepair.learned
 page parallel MeridianRepair.lessonKeys
 page parallel MeridianRepair.localize
@@ -4777,6 +4824,9 @@ page parallel MeridianTelemetry.now
 page parallel MeridianTelemetry.on
 page parallel MeridianTelemetry.rates
 page parallel MeridianTelemetry.want
+page parallel MeridianText.html
+page parallel MeridianText.screen
+page parallel MeridianText.split
 page parallel MeridianTheme.apply
 page parallel MeridianTheme.clean
 page parallel MeridianTheme.contrast
@@ -4848,6 +4898,10 @@ page parallel MeridianWatch.wrap
 page parallel MeridianWhatsNew.decide
 page parallel MeridianWhatsNew.html
 page parallel MeridianWhatsNew.start
+page parallel MeridianWords.meaning
+page parallel MeridianWords.near
+page parallel MeridianWords.steps
+page parallel MeridianWords.unknown
 page parallel MfxBusy
 page parallel MfxFamily.about
 page parallel MfxFamily.html

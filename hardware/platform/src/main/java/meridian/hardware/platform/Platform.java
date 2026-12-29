@@ -162,6 +162,8 @@ public final class Platform {
         caps.put("model", first(pr.get("ro.product.model"), app.get("model")));
         caps.put("name", marketName(pr, app));
         caps.put("soc", first(pr.get("ro.soc.model"), app.get("socModel"), pr.get("ro.hardware.chipname"), pr.get("ro.board.platform")));
+        caps.put("maker", first(pr.get("ro.product.manufacturer"), app.get("manufacturer")));   // what Setup says about this maker's own switches
+        caps.put("brand", first(pr.get("ro.product.brand"), app.get("brand")));
         caps.put("socMaker", first(pr.get("ro.soc.manufacturer"), app.get("socMaker")));
         caps.put("abi", first(app.get("abis"), pr.get("ro.product.cpu.abi")).split(",")[0]);
         caps.put("cores", cpu.cores);

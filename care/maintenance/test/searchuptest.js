@@ -23,7 +23,7 @@ try {
   r = up(); ok(r.code === 0 && /already answers/.test(r.out) && args().length === 1, "asked again, it only looks", [r, args()]);
 
   fs.writeFileSync(M + "/search.conf", "off=0\nthreads=3\ncores=0-1\nctx=4096\nbatch=1024\nubatch=512\nngl=7\n");
-  r = up(); const a = args(); ok(r.code === 0 && a.length === 2 && /-c 4096 -t 3 -ngl 7/.test(a[1]) && /-b 1024/.test(a[1]) && /-ub 512/.test(a[1]) && !/-ub 2048/.test(a[1]), "the owner's settings are used at once", [r, a]);
+  r = up(); const a = args(); /* 3 threads are asked for on 2 cores: started with 2, kept as 3 (engine/start-port) */ ok(r.code === 0 && a.length === 2 && /-c 4096 -t [23] -ngl 7/.test(a[1]) && /-b 1024/.test(a[1]) && /-ub 512/.test(a[1]) && !/-ub 2048/.test(a[1]), "the owner's settings are used at once", [r, a]);
   ok(pre("THREADS") === "3" && pre("CORES") === "0-1" && pre("CTX") === "4096" && fs.readFileSync(M + "/search.conf", "utf8") === "off=0\n", "and live in the port's preset from now on, in one place", fs.readFileSync(PRE, "utf8"));
   fs.writeFileSync(M + "/search.conf", "off=0\nthreads=$(rm -rf ~)\ncores=x;y\n"); r = up(); ok(r.code === 0 && pre("THREADS") === "3" && pre("CORES") === "0-1", "a value that is no number is not used", fs.readFileSync(PRE, "utf8"));
 

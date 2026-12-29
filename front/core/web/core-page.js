@@ -29,7 +29,7 @@
   var moreOf = "";
   var TABS = [
     ["main", "Main", [["main", "Overview"]]],
-    ["device", "Device", [["platform", "Platform"], ["monitor", "Monitor"], ["governor", "Governor"], ["net", "Network", 1]]],
+    ["device", "Device", [["platform", "Platform"], ["monitor", "Monitor"], ["heat", "Heat Guard"], ["governor", "Governor"], ["net", "Network", 1]]],
     ["models", "Models", [["boot", "Model ports"]]],
     ["health", "Health", [["health", "Health"], ["selftest", "Self-Test"], ["eye", "Eye"], ["care", "Upkeep", 1], ["board", "Board", 1], ["survival", "Survival", 1]]],
     ["knowledge", "Knowledge", [["knowledge", "Knowledge"], ["learn", "Learning", 1]]],
@@ -44,6 +44,7 @@
     look: "How this screen looks. Every change waits for Save & Exit.",
     platform: "The Hardware Capability Profile: what this phone is and can do, built once by Core. Each row says where its value came from.",
     monitor: "Live readings from Core (every second while Monitor is visible). They are not stored here.",
+    heat: "When the phone gets hot, heavy work in all five apps stands still and goes on by itself when it has cooled.",
     governor: "Who holds the phone's RAM, GPU and microphone, and why any heavy job waits.",
     boot: "Which model runs on which port. Tap a line for its details.",
     health: "What waits for you. Core repairs the rest by itself.",
@@ -843,6 +844,21 @@
       if (panel === "governor") draw();
     });
   }
+  /* Heat Guard: asked again every 5 s while the page is open, not while a finger is on a slider */
+  var heatState = null, heatAsked = 0, heatError = "", heatHeld = false;
+  function tookHeat(r) {
+    heatAsked = 0;
+    if (r && Array.isArray(r.work)) { heatState = r; heatError = ""; } else heatError = (r && r.why) || "Core did not answer";
+    if (panel === "heat" && !heatHeld) draw();
+  }
+  function askHeat() { if (heatAsked && Date.now() - heatAsked < 8000) return; heatAsked = Date.now(); start("heat.state", {}, tookHeat); }
+  function setHeat(a) { heatHeld = false; heatAsked = Date.now(); start("heat.set", a, tookHeat); }
+  every(5, function () { if (panel === "heat" && mode !== "ez" && !W.document.hidden && !heatHeld) askHeat(); }, "heat");
+  function drawHeat() {
+    if (!bridge()) return disconnected();
+    if (!heatState) { if (!heatError) askHeat(); return TW().empty(heatError ? "Heat Guard did not answer" : "Reading the temperature", heatError); }
+    return (heatError ? TW().stat(heatError, "bad") : "") + W.CoreHeat.page(heatState);
+  }
   function drawGovernor() {
     if (!bridge()) return disconnected();
     if (!govState && !govStatePending) requestGovState();
@@ -1439,6 +1455,10 @@
       });
     });
   }
+  function makerHelp() {
+    var all = window.CORE_MAKERS, p = caps(), c = p ? p.caps : {}; if (!all) return null;
+    return all.of[String(c.brand || "").toLowerCase()] || all.of[String(c.maker || "").toLowerCase()] || ["On every phone", all.every];
+  }
   function drawSecurity() {
     if (!bridge()) return disconnected();
     var e = currentElevationState() || {};
@@ -1472,6 +1492,9 @@
       if (meridianModeLast) mm += '<div class="u-note">' + esc(meridianModeLast) + "</div>";
       if (meridianModeNote) mm += TW().pre(meridianModeNote);
     }
+    /* until the helper runs: what this maker's phones ask for that others do not (docs/manual/phones.md) */
+    var mk = e.state === 2 ? null : makerHelp();
+    if (mk) h += box(mk[0], '<div class="u-note">' + esc(mk[1]) + "</div>");
     h += box("Workstation mode", mm, meridianModeState === "ACTIVE" ? "running" : "");
     h += box("What it gives Core", '<div class="u-note">Shell rights without root: the full Platform profile (drivers, Vulkan, NPU, storage), the live readings (temperatures, clocks) and app control for Gaming. Every command goes through Core\'s guard and its log.</div>');
     return h;
@@ -1495,6 +1518,7 @@
     if (panel === "look") return drawLook();
     if (panel === "platform") return drawPlatform();
     if (panel === "monitor") return drawMonitor();
+    if (panel === "heat") return drawHeat();
     if (panel === "governor") return drawGovernor();
     if (panel === "boot") return drawBoot();
     if (panel === "health") return drawHealth();
@@ -1591,6 +1615,7 @@
   function onInput(ev) {
     var e = ev.target;
     if (e && e.hasAttribute && e.hasAttribute("data-tell-text")) { tellDraft = e.value; return; }
+    if (panel === "heat") { heatHeld = ev.type === "input" && e.type === "range"; var ha = W.CoreHeat.slide(e, ev.type === "change"); if (ha) setHeat(ha); return; }
     if (panel !== "theme" || !W.CoreThemeStudio || !e || !e.getAttribute || !e.closest || !e.closest("[data-ts-root]")) return;
     if (ev.type === "input" && !e.hasAttribute("data-ts-rng")) return;
     studioDraft();
@@ -2057,6 +2082,7 @@
       return;
     }
     if (b.hasAttribute("data-health-refresh")) { healthState = null; healthStateAt = 0; requestHealthState(); draw(); return; }
+    var ht = panel === "heat" ? W.CoreHeat.tap(b, heatState) : null; if (ht) { setHeat(ht); return; }
     if (b.hasAttribute("data-gov-refresh")) { govState = null; govStateAt = 0; govStateError = ""; requestGovState(); draw(); return; }
     if (b.hasAttribute("data-board-refresh")) { boardState = null; boardStateAt = 0; boardStateError = ""; requestBoardState(true); draw(); return; }
     if (b.hasAttribute("data-net-refresh")) { netProbeState = null; netProbeError = ""; requestNetProbe(); draw(); return; }
@@ -2382,6 +2408,7 @@
   /* long-press Core's icon: Health; "aurora" opens Aurora's conversational window inside Core (falling back to her settings panel). */
   if (W.MeridianShortcut) W.MeridianShortcut.ready({
     health: function () { W.coreView("health"); },
+    heat: function () { W.coreView("heat"); },   /* Heat Guard's notification */
     knowledge: function () { W.coreView("knowledge"); },
     models: function () { W.coreView("boot"); },
     guide: function () { var G = null; try { G = MeridianPage.need("shell.guide"); } catch (e) { G = null; } if (G) G.open("start"); },

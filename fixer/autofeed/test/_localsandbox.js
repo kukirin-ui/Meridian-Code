@@ -5,8 +5,8 @@
 const fs = require("fs"), os = require("os"), path = require("path"), { spawnSync } = require("child_process");
 const CLANG = spawnSync("sh", ["-c", "command -v clang"]).status === 0;
 function sh(cmd, cwd, timeoutS) {
-  const t0 = Date.now(), r = spawnSync("sh", ["-c", cmd], { cwd, timeout: timeoutS * 1000, encoding: "utf8", maxBuffer: 1 << 24, killSignal: "SIGKILL" });
-  return { exit: r.status == null ? 124 : r.status, out: r.stdout || "", err: r.stderr || "", ms: Date.now() - t0, timedOut: !!(r.error && r.error.code === "ETIMEDOUT") || r.signal === "SIGKILL" };
+  const t0 = Date.now(), r = spawnSync("timeout", ["-s", "KILL", String(timeoutS), "sh", "-c", cmd], { cwd, timeout: timeoutS * 1000 + 1500, encoding: "utf8", maxBuffer: 1 << 24, killSignal: "SIGKILL" });
+  return { exit: r.status == null ? 124 : r.status, out: r.stdout || "", err: r.stderr || "", ms: Date.now() - t0, timedOut: !!(r.error && r.error.code === "ETIMEDOUT") || r.signal === "SIGKILL" || r.status === 137 };   /* timeout(1) ends the whole group: a program that never stops does not go on without us */
 }
 function run(o) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "msbx-"));

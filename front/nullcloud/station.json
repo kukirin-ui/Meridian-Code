@@ -16,6 +16,7 @@
   "kernel/tasks"
  ],
  "web_after": [
+  "fetch/fetch-page",
   "fixer/flow",
   "steps",
   "theme",

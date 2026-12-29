@@ -17,6 +17,11 @@ public final class SupervisorProbe implements Probe {
 
     @Override public List<Fact.Draft> look() {
         List<Fact.Draft> out = new ArrayList<>();
+        long silent = CoreSupervisor.silentS(), away = CoreSupervisor.standInSilentS();
+        if (silent >= 0) out.add(Fact.failed("looks", "The Supervisor does not look after the ports").evidence("its last good look was " + silent / 60 + " minutes ago").repair("supervisor"));
+        /* asked every five minutes: after two that were not answered it is said */
+        if (away > 12 * 60) out.add(Fact.draft("stand-in", Fact.State.DEGRADED, "Core's stand-in does not answer").evidence("its last answer was " + away / 60 + " minutes ago"));
+        else if (away >= 0) out.add(Fact.ok("stand-in", "Core's stand-in is ready."));
         Map<String, Supervisor.State> s = CoreSupervisor.states();
         if (s.isEmpty()) { out.add(Fact.draft("watch", Fact.State.WORKING, "The Supervisor starts watching 30 seconds after Core starts.").evidence("no look yet")); return out; }
         for (Map.Entry<String, Supervisor.State> e : s.entrySet()) {

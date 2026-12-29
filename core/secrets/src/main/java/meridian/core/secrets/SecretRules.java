@@ -4,7 +4,7 @@ package meridian.core.secrets;
 public final class SecretRules {
     private SecretRules() { }
 
-    public static final String MARK = "<SECRET>", KEY_BEGIN = "-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----", KEY_END = "-----END [A-Z ]*PRIVATE KEY( BLOCK)?-----";
+    public static final String MARK = "<SECRET>", KEY_BEGIN = "-----BEGIN[A-Z \\s]*PRIVATE KEY( BLOCK)?-----", KEY_END = "-----END [A-Z ]*PRIVATE KEY( BLOCK)?-----";
     /** a variable's or a field's name that says it holds a secret (any case) */
     public static final String NAME = "^(?!(OLD)?PWD$)(?!.*TOKENI[ZS])(?!.*(^|_)(MAX|MIN|N|NUM|INPUT|OUTPUT|TOTAL|NEW|COMPLETION|PROMPT|CACHED|REASONING)_?TOKENS)(.*(SECRET|PASSW|PASSPHRASE|CREDENTIAL|TOKEN).*|.*KEYS?|(.*[_-])?(KEYS?|PASS|PWD|AUTH(ORI[ZS]ATION|_?HEADER)?|COOKIES?|CREDS?|SESSION(_?ID|_?KEY)?|PRIVATE|HMAC|JWT|WEBHOOK)([_-].*)?)$";
     /** id, source, flags ("i" or ""), replacement with $n groups */
@@ -19,12 +19,14 @@ public final class SecretRules {
         { "groq", "\\bgsk_[A-Za-z0-9]{20,}", "", "<SECRET>" },
         { "gitlab", "\\bglpat-[A-Za-z0-9_-]{20,}", "", "<SECRET>" },
         { "npm", "\\bnpm_[A-Za-z0-9]{36}", "", "<SECRET>" },
-        { "telegram", "\\b[0-9]{8,10}:AA[A-Za-z0-9_-]{33}", "", "<SECRET>" },
+        { "telegram", "\\b(bot)?[0-9]{8,10}:AA[A-Za-z0-9_-]{33}", "", "$1<SECRET>" },
         { "jwt", "\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "", "<SECRET>" },
-        { "url-password", "\\b([a-z][a-z0-9+.-]{0,30}://)[^/\\s:@]{1,200}:[^/\\s@]{1,500}@", "i", "$1<SECRET>@" },
+        { "url-password", "\\b([a-z][a-z0-9+.-]{0,30}://)[^/\\s:@]{0,200}:[^/\\s@]{1,500}@", "i", "$1<SECRET>@" },
+        { "curl-user", "\\b(curl\\b[^\\r\\n|;]*\\s(-u|--user)[ =][\"']?[^\\s:\"']{1,200}:)[^\\s\"'<]{4,}", "", "$1<SECRET>" },
+        { "password-flag", "(\\s--?(password|passwd|passphrase|api-key|token|secret)\\s+[\"']?)[^\"'\\s<-][^\"'\\s<]{5,}", "i", "$1<SECRET>" },
         { "authorization", "\\b(Authorization[\"']?\\s*[:=]\\s*[\"']?(Bearer|Basic|Token|Digest)\\s+)[^\"'\\s<]{4,}", "i", "$1<SECRET>" },
         { "auth-header", "\\b(Bearer|Basic|Token)\\s+([A-Za-z0-9._~+/=-]{5,}[0-9][A-Za-z0-9._~+/=-]*|[A-Za-z0-9._~+/=-]*[0-9][A-Za-z0-9._~+/=-]{5,}|[A-Za-z0-9._~+/=-]{20,})", "i", "$1 <SECRET>" },
-        { "cookie", "\\b((Set-)?Cookie:[ \\t]*)[^\\s\"'][^\\r\\n\"']*", "i", "$1<SECRET>" },
+        { "cookie", "\\b((Set-)?Cookie:[ \\t]*)[^\\s\"'<][^\\r\\n\"']*", "i", "$1<SECRET>" },
         { "quoted", "\\b([A-Za-z0-9_]*(api[_-]?key|access[_-]?key|private[_-]?key|secret[_-]?key|encryption[_-]?key|token|secret|password|passwd|passphrase|_pwd|credential|auth))\\b([\"']?\\s*[:=]\\s*)(\"([^\"\\\\<]|\\\\.){6,}\"|'[^'<]{6,}')", "i", "$1$3\"<SECRET>\"" },
         { "assignment", "\\b([A-Za-z0-9_]*(api[_-]?key|access[_-]?key|private[_-]?key|secret[_-]?key|encryption[_-]?key|token|secret|password|passwd|passphrase|_pwd|credential|auth))\\b([\"']?\\s*[:=]\\s*[\"']?)([^\"'\\s,;<]{6,})", "i", "$1$3<SECRET>" }
     };

@@ -10,9 +10,9 @@ The other family apps remain separate Android apps; Core coordinates them rather
 Core has two views, switched at the top: EZ Mode (one screen of boxes: the phone, processor, graphics, memory, storage,
 health, battery, Aurora) and Advanced Mode with eight categories. Above both stand your apps: Chat, Parallel, Gaming and NullCloud,
 each with what it does now (Ready, Working, Open it once, Needs update, Not installed); a tap opens it, the arrow shows more.
-Main has Overview and Everything (every page of Core, also the ones for specialists: About, Network, Upkeep, Board, Survival,
-Learning). Device has Platform, Monitor and Governor. Models has one line for each model port with Start or Stop; open a line for its
-details, and "Models on the phone" for the files. Health has Health, Self-Test and Eye. Knowledge shows the Mind and the fix library.
+Main has Overview. Device has Platform, Monitor, Heat Guard, Governor and, under More, Network. Models has one line for each model port with Start or Stop; open a line for its
+details, and "Models on the phone" for the files. Health has Health, Self-Test and Eye, and under More Upkeep, Board and
+Survival. Knowledge shows the Mind and the fix library, and under More Learning.
 Assistants has Aurora, Claude, Online access, What it did and Found. Look has the theme of all five apps and this screen. Setup has
 Setup, Termux and Security. A change of look waits for Save & Exit; Aurora's switches act at once.
 <!-- covers: settings -->

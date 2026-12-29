@@ -10,6 +10,13 @@
   if (W.CoreClaude) return;
   /* version, what the owner saw, what it was. "" = still open. A line gets its version in the same change that repairs it. */
   var FOUND = [
+    ["4.2.6", "A restart took your heat choice away, and the page did not say so", "Android forgets it when the phone restarts. Core now puts your profile back as soon as it is connected, and writes it down."],
+    ["4.2.6", "The driver switches for all ports reached no port", "Tweaks wrote them down and no start read them. Now every port does, and a port's own switches win."],
+    ["4.2.6", "A large mixture of experts could close every app", "llama.cpp copied the whole model into memory, 8.5 GB at once. A mapped one is now never copied."],
+    ["4.2.6", "Each token read 1.8 GB from the phone's storage", "Android read megabytes around every missing expert. Now exactly the chosen ones are read, about 0.1 GB."],
+    ["4.2.6", "Setup called engines out of date although all matched", "It asked the list of the last whole setup. An engine that came later is now judged by its own record."],
+    ["4.2.6", "The Career Library was found by nobody", "Its own way to the models was never fed. Its cards now lie with all the others, where every app looks."],
+    ["4.2.6", "Compilers' words were read wrong", "Of 124 places and names in a hundred real errors 30 were missed, whole tools like Gradle and npm among them. Now all are read."],
     ["4.2.5", "Health called a port dead that ran and answered", "Three late answers while the phone was busy, and Core never looked again. Now a minute of silence counts, and a port that answers is no longer on the list."],
     ["4.2.5", "Every start of a model prepared the graphics chip anew", "4 to 5 seconds each time, on every phone: llama.cpp gave the driver no place to keep its work. Now it is kept on the phone."],
     ["4.2.5", "Models were refused although they fit", "2.3 GB that the graphics driver holds and gives back at once were not counted as free."],

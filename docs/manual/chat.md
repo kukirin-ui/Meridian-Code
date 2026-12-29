@@ -2,8 +2,8 @@
 
 ## What Chat does
 Chat runs the family's local language models (llama.cpp in Termux) and is where you talk to them. It owns the model servers
-8080 (main, with its adapters), 8081 (helper) and 8082 (judge); other apps use them through Core. It starts its model server
-by itself when opened. Online models are switched off in this release: Chat refuses every request to one, and a key you saved
+8080 (main, with its adapters), 8081 (helper) and 8082 (judge); other apps use them through Core. A model server
+starts when you load a model or send a message, not by opening Chat. Online models are switched off in this release: Chat refuses every request to one, and a key you saved
 stays on the phone, unused.
 
 ## Chat's menu

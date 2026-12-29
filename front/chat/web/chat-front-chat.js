@@ -77,7 +77,20 @@ function howLine(m, i) {
 }
 function speedLine(m) {
   if (!m || (!m.net && !(m.tps > 0))) return "";
-  return '<div class="x-speed">' + [m.tps > 0 ? (Math.round(m.tps * 10) / 10) + " t/s" : "", m.net === "offline" ? "offline" : m.net === "online" ? "online" : "", m.chosen ? esc(m.chosen) : ""].filter(Boolean).join(" · ") + '</div>';
+  const line = [m.tps > 0 ? (Math.round(m.tps * 10) / 10) + " t/s" : "", m.net === "offline" ? "offline" : m.net === "online" ? "online" : "", m.chosen ? esc(m.chosen) : ""].filter(Boolean).join(" · ");
+  return m.cost ? '<details class="x-speed x-cost"><summary>' + line + '</summary>' + costOf(m.cost) + '</details>' : '<div class="x-speed">' + line + '</div>';
+}
+/* what this answer cost the phone: only what was measured has a tile (engine/answer answerCost) */
+function costOf(n) {
+  const gb = function (mb) { return mb >= 1000 ? (mb / 1024).toFixed(1) + " GB" : mb + " MB"; }, ghz = function (x) { return (x / 1000).toFixed(1); }, t = [];
+  t.push([n.tps, "tokens a second", n.wrote + " written"]);
+  if (n.pps > 0) t.push([Math.round(n.pps), "tokens a second read", n.read + " read"]);
+  if (n.firstMs > 0) t.push([(n.firstMs / 1000).toFixed(1) + " s", "to the first word", ""]);
+  if (n.mbToken != null) t.push([n.mbToken + " MB", "from storage per token", ""]);
+  if (n.heldMb > 0) t.push([gb(n.heldMb), "in memory", gb(n.ownMb) + " its own"]);
+  if (n.mhz > 0) t.push([ghz(n.mhz) + " GHz", "clock of its cores", n.allowed > 0 ? "allowed " + ghz(n.allowed) + " of " + ghz(n.most) : ""]);
+  if (n.battery > 0) t.push([n.battery + " °C", "battery", ""]);
+  return '<div class="x-costs">' + t.map(function (x) { return '<div><b>' + esc(String(x[0])) + '</b><span>' + esc(x[1]) + '</span>' + (x[2] ? '<small>' + esc(x[2]) + '</small>' : "") + '</div>'; }).join("") + '</div>';
 }
 function starterList() {
   const PW = MeridianPage.need("chat.portwin"), m = PW ? PW.modelOf(MAIN_PORT) : null;
@@ -731,7 +744,7 @@ function bind() {
   if(vpnSet) vpnSet.onclick=()=>{ try{ MeridianPhone.openDeviceSettings(""); }catch(e){ toast("Settings did not open"); } };
   const send=document.getElementById("send");
   const ta=document.getElementById("draft");
-  if(ta) ta.oninput=()=>{ draft=ta.value; };
+  if(ta) ta.oninput=()=>{ draft=ta.value; if (draft.length > 1) chatCall("typing"); };
   if(send) send.onclick=()=>{ haptic(); doSend(); };   /* J7 a light tap on Send (Android's touch-feedback setting and Chat's own decide) */
   const stop=document.getElementById("stop");
   const xst = document.getElementById("xstatus"); if (xst) xst.onclick = function () { const S = MeridianPage.need("steps.sheet"), r = S && S.runs().filter(function (x) { return x.engine === "Chat"; })[0]; if (r) S.diagram(r.id); };

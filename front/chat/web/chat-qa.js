@@ -16,7 +16,7 @@
       messages: [{ role: "system", content: "Answer in as few words as possible." }, { role: "user", content: q }] };
     var t0 = Date.now();
     return Promise.resolve(W.coreAnswerOnce(req, { name: "Self-Test" }, {}, null)).then(function (r) {
-      var text = String(r && (r.text || r.content || r.reply) || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim(), s = Math.round((Date.now() - t0) / 100) / 10;
+      var text = MeridianText.split(r && (r.text || r.content || r.reply) || "").answer.trim(), s = Math.round((Date.now() - t0) / 100) / 10;
       if (!r || !r.ok) {
         var why = String(r && (r.message || r.error) || "no answer");
         return /no model|missing|not installed|does not fit|no chat model/i.test(why) ? { blocked: true, said: why.slice(0, 200) + ". To unblock: add a chat model for 8080 in Core › Models." } : { ok: false, said: why.slice(0, 300) };

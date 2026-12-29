@@ -1,0 +1,1963 @@
+{
+ "_doc": "What makes a model faster on a phone: every switch of llama.cpp (build, start and environment) with its gain, its price and its proof, and the ways to run a mixture of experts that is larger than memory. Read from the projects' own pages and papers on 28 December 2026 (llama.cpp 2da0b024). A gain is the source's, on its machine; nothing here was measured by Meridian unless it says so. tools/gen/speed.py makes the shared library's cards from it.",
+ "switches": [
+  {
+   "switch": "-DGGML_CPU_ARM_ARCH=<arch>",
+   "what_it_does": "Passes -march=<arch> directly to the C/C++ compiler for the ARM CPU backend when GGML_NATIVE=OFF and GGML_CPU_ALL_VARIANTS=OFF (mutually exclusive with GGML_CPU_ALL_VARIANTS).",
+   "since_version": "b4200 / late 2024 (ggml/src/ggml-cpu/CMakeLists.txt)",
+   "chips": [
+    "All Android arm64 SoCs when cross-compiling with Android NDK"
+   ],
+   "gain": "Enables DOTPROD/FP16/I8MM/SME kernels that are omitted by the baseline armv8-a ABI; e.g., enabling i8mm via armv8.6-a+dotprod+fp16+i8mm gives ~1.67x pp256 on Q4_K with repack (PR #16739) and unlocks ARMv8.2/8.6 dotprod/i8mm GEMM paths.",
+   "loss": "Binary fails with SIGILL on any SoC missing a compiled-in ISA extension.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-cpu/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "CMake: 'Checking for ARM features using flags: -march=<arch>' and runtime: 'CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | MATMUL_INT8 = 1 | DOTPROD = 1 | ...'",
+   "crashes": [
+    "SIGILL on heterogeneous or older Android devices if an extension (e.g. +i8mm, +sve2, +sme) is absent on any core the thread runs on."
+   ]
+  },
+  {
+   "switch": "-DGGML_NATIVE=ON|OFF",
+   "what_it_does": "Probes the host compiler with -mcpu=native -E -v and runs feature compile/run tests (dotprod, i8mm, sve, sme) to emit the host's native -march/-mcpu flags. Default ON for native builds (e.g. Termux), must be OFF when cross-compiling with Android NDK.",
+   "since_version": "b2000+ (updated for SME probing in 2025-2026)",
+   "chips": [
+    "Termux on-device builds on any Android arm64 SoC"
+   ],
+   "gain": "Automatically enables host DOTPROD/I8MM/SVE/SME without manual flag tuning in Termux native builds.",
+   "loss": "Produces non-portable binaries; on cross-compilation (x86_64 host -> Android arm64) it probes the host or fails check_cxx_source_runs; on heterogeneous big.LITTLE SoCs it may enable features only present on the core running CMake.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-cpu/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "CMake: 'ARM detected flags: -mcpu=...' (or 'ARM -march/-mcpu not found, -mcpu=native will be used')",
+   "crashes": [
+    "Can cause SIGILL if CMake runs on a big core with an extension absent on little cores, or break cross-builds when left ON."
+   ]
+  },
+  {
+   "switch": "-DGGML_CPU_KLEIDIAI=ON|OFF",
+   "what_it_does": "Enables Arm KleidiAI hand-tuned aarch64 microkernels (NEON/DOTPROD/I8MM/SME/SME2) for Q4_0, Q4_K, Q6_K (via Q8_0 path), Q8_0, and F32 matmul on aarch64 (default OFF).",
+   "since_version": "PR #11390 (2025-02); SME FP16 Q4_0 in PR #20043 (2026-03-03); runtime feature detection in PR #26076 (2026-08-12); SME2 Q4_K/Q6_K in PR #29219 (2026-10-13)",
+   "chips": [
+    "Armv8.2+ (Cortex-A76/A78/X1)",
+    "Armv8.6/v9 I8MM (Cortex-A710/A715/A720/X2/X3/X4)",
+    "Armv9.2 SME/SME2 (Cortex-X925/C1-Ultra, Dimensity 9500, Snapdragon 8 Elite Gen 5/6, Apple M4)"
+   ],
+   "gain": "PR #20043 measured +61.6% pp512 (1 thread: 183.76 -> 297.03 t/s) and +57.2% (2 threads: 349.14 -> 548.97 t/s) on Llama-3.2-1B-Instruct Q4_0 with SME FP16 path on M4 Pro; PR #29219 adds SME2 Q4_K and Q6_K matmul acceleration.",
+   "loss": "Adds runtime weight repacking memory and startup time; silently compiles zero kai_run_matmul kernels on some GCC/toolchain combos if ISA flags are missing (Issue #26630).",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/29219",
+   "how_to_see_that_it_is_on": "CPU : ... | KLEIDIAI = 1 | ...",
+   "crashes": [
+    "Issue #23044: Q8_0/Q4_0 KV cache produced gibberish on Qwen3-1.7B with CPU+KleidiAI at HEAD (2026). Issue #22182: STATUS_ILLEGAL_INSTRUCTION on Oryon v2 before runtime detection PR #26076. Issue #26630: gcc 13.3 + Cortex-X925 compiled zero kernels while banner still printed KLEIDIAI = 1."
+   ]
+  },
+  {
+   "switch": "GGML_KLEIDIAI_SME=<0|N>",
+   "what_it_does": "Runtime env var overriding KleidiAI's detected SME/SME2 thread cap (SMCU count). 0 disables SME-family kernels; N > 0 caps SME worker threads to N.",
+   "since_version": "PR #20043 / PR #26076 (2026)",
+   "chips": [
+    "Armv9.2+ SME/SME2 SoCs (Dimensity 9500, Exynos 2600, Snapdragon 8 Elite Gen 5/6)"
+   ],
+   "gain": "Allows scaling SME threads beyond the conservative default cap of 1 when SMCU count is unavailable on Android kernels, unlocking multi-SMCU prefill throughput (unmeasured on Android).",
+   "loss": "Setting N higher than physical shared SMCUs causes SMCU contention and slows prefill; setting 0 forfeits SME2 matmul speedup.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-cpu/kleidiai/kleidiai.cpp",
+   "how_to_see_that_it_is_on": "kleidiai: SME detected; SMCU count unavailable, using conservative SME thread cap=1",
+   "crashes": [
+    "Prints warning and disables SME if set > 0 on non-SME CPUs; no known crash from the env var itself."
+   ]
+  },
+  {
+   "switch": "GGML_KLEIDIAI_CHUNK_MULTIPLIER=<N>",
+   "what_it_does": "Runtime env var tuning work-chunk granularity for KleidiAI matmul thread scheduling.",
+   "since_version": "2026 (ggml/src/ggml-cpu/kleidiai/kleidiai.cpp)",
+   "chips": [
+    "Heterogeneous Android big.LITTLE Arm64 SoCs using KleidiAI"
+   ],
+   "gain": "Unmeasured on Android; smaller/tuned chunk multipliers can improve load balance across mixed big/mid cores.",
+   "loss": "Too small a multiplier increases synchronization overhead; too large causes tail latency on heterogeneous cores.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-cpu/kleidiai/kleidiai.cpp",
+   "how_to_see_that_it_is_on": "No startup banner when valid; invalid values print 'kleidiai: invalid GGML_KLEIDIAI_CHUNK_MULTIPLIER=...'",
+   "crashes": [
+    "None known (invalid values log 'kleidiai: invalid GGML_KLEIDIAI_CHUNK_MULTIPLIER=...')."
+   ]
+  },
+  {
+   "switch": "GGML_TOTAL_THREADS=<N>",
+   "what_it_does": "Runtime env var read by KleidiAI initialization to know the total thread pool size when computing SME/chunk partitioning.",
+   "since_version": "2026 (ggml/src/ggml-cpu/kleidiai/kleidiai.cpp)",
+   "chips": [
+    "Android arm64 SoCs using KleidiAI"
+   ],
+   "gain": "Unmeasured on Android; aligns KleidiAI partitioning with explicit -t counts.",
+   "loss": "Mismatch with actual -t thread count can cause suboptimal chunking.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-cpu/kleidiai/kleidiai.cpp",
+   "how_to_see_that_it_is_on": "No startup banner when valid; invalid values print 'kleidiai: invalid GGML_TOTAL_THREADS=...'",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "-DGGML_CPU_REPACK=ON|OFF",
+   "what_it_does": "Enables runtime weight repacking (defines GGML_USE_CPU_REPACK) converting Q4_0, Q4_K, Q5_K, IQ4_XS, Q8_0 weights into interleaved cache-friendly layouts (e.g. Q4_0_4_4 / Q4_0_4_8 / Q4_K_8x8) at model load for NEON/DOTPROD/I8MM GEMM/GEMV. Default ON.",
+   "since_version": "b4244 (2024-12); Q4_K i8mm repack PR #16739 (2025-11-24); Q5_K dotprod repack PR #19356 (2026-02-23)",
+   "chips": [
+    "All Android arm64 SoCs with DOTPROD or I8MM (Snapdragon 865 through 8 Elite Gen 5, Dimensity 8300-9500, Exynos 2200-2600, Tensor G2-G5)"
+   ],
+   "gain": "PR #16739 measured 1.67x speedup on LFM2 1.2B Q4_K pp256 (408.04 -> 683.08 t/s, 8 threads, M4 Max); PR #19356 extends repack speedup to Q5_K on DOTPROD-only Cortex-A76 class cores.",
+   "loss": "Forces eager allocation and copy of repacked weight tensors into anonymous RAM instead of sharing mmap page cache, breaking zero-copy mmap for oversized MoE models on 8-12 GB phones and increasing load time.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/16739",
+   "how_to_see_that_it_is_on": "CPU : ... | REPACK = 1 (and load_tensors: CPU_REPACK model buffer size = ... MiB)",
+   "crashes": [
+    "OOM kills on Android when repacking models near the device RAM limit; Issue #10757 tracked early Q4_0_4_4 migration regressions."
+   ]
+  },
+  {
+   "switch": "-DGGML_OPENMP=ON|OFF",
+   "what_it_does": "Enables OpenMP parallel regions in ggml-cpu instead of solely ggml's built-in pthread threadpool (default ON, but official Android CI PR #21647 and Snapdragon preset set OFF).",
+   "since_version": "Initial llama.cpp; Android CI sets OFF in PR #21647 (2026-04-17)",
+   "chips": [
+    "Android NDK builds (recommended OFF); Termux native builds (optional)"
+   ],
+   "gain": "Unmeasured net gain over ggml_threadpool on Android arm64; can help BLAS/third-party loops on desktop Linux.",
+   "loss": "Adds libomp.so runtime dependency, spin-wait battery/thermal overhead, and scheduler contention with ggml's pthread pool on Android big.LITTLE cores; official Android CI disables it.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/21647",
+   "how_to_see_that_it_is_on": "CPU : ... | OPENMP = 1 | ...",
+   "crashes": [
+    "Link failures or missing libomp.so on Android NDK unless bundled or statically linked; thread oversubscription crashes/stalls when combined with GPU drivers."
+   ]
+  },
+  {
+   "switch": "-DGGML_OPENMP_FETCH=ON|OFF",
+   "what_it_does": "Downloads and builds LLVM OpenMP from source via CMake FetchContent when the toolchain lacks OpenMP (default OFF).",
+   "since_version": "2025-2026 (ggml/CMakeLists.txt)",
+   "chips": [
+    "Android NDK cross-compiles if OpenMP is explicitly desired"
+   ],
+   "gain": "Unmeasured on Android; avoids manual libomp bundling.",
+   "loss": "Increases build time and binary size; same OpenMP big.LITTLE overhead as GGML_OPENMP=ON.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "CPU : ... | OPENMP = 1 | ...",
+   "crashes": [
+    "None known beyond network fetch failures in offline builds."
+   ]
+  },
+  {
+   "switch": "-DGGML_LLAMAFILE=ON|OFF",
+   "what_it_does": "Compiles Mozilla llamafile's SGEMM microkernels (tinyblas/sgemm.cpp) for F32/F16/Q8_0/Q4_0 prompt-processing GEMM on ARM64 NEON/DOTPROD/I8MM (default ON).",
+   "since_version": "PR #6414 (2024-04)",
+   "chips": [
+    "All Android arm64 SoCs (especially pre-KleidiAI / non-repacked F16/Q8_0/Q4_0 prompt processing)"
+   ],
+   "gain": "2x-4x faster F16/Q8_0/Q4_0 prompt processing (pp512) vs scalar/naive ggml matmul on ARM64 NEON/DOTPROD when batch size >= threshold.",
+   "loss": "Slightly larger binary size; can be superseded by REPACK or KleidiAI for Q4_0/Q4_K.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "CPU : ... | LLAMAFILE = 1 | ...",
+   "crashes": [
+    "None known on current Android NDK r27-r29."
+   ]
+  },
+  {
+   "switch": "-DGGML_LTO=ON|OFF",
+   "what_it_does": "Enables CMake INTERPROCEDURAL_OPTIMIZATION (Link-Time Optimization) across ggml translation units (default OFF).",
+   "since_version": "b2500+ (ggml/CMakeLists.txt)",
+   "chips": [
+    "All Android arm64 SoCs"
+   ],
+   "gain": "Unmeasured on Android in upstream CI; typically +1% to +4% CPU throughput from cross-TU inlining of quant/dequant helpers and smaller stripped binaries.",
+   "loss": "Significantly slower link time and higher peak RAM during Android NDK linking.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "CMake: 'LTO enabled' (no runtime banner; verify via llvm-readelf / linker flags).",
+   "crashes": [
+    "Full LTO (-flto) can OOM the linker on Termux 8-12 GB phones; prefer -flto=thin."
+   ]
+  },
+  {
+   "switch": "-DCMAKE_BUILD_TYPE=Release|RelWithDebInfo|MinSizeRel",
+   "what_it_does": "Selects CMake optimization preset: Release applies -O3 -DNDEBUG; RelWithDebInfo applies -O2 -g -DNDEBUG; MinSizeRel applies -Os -DNDEBUG.",
+   "since_version": "Initial llama.cpp",
+   "chips": [
+    "All Android arm64 SoCs"
+   ],
+   "gain": "Release (-O3 -DNDEBUG) is mandatory: Debug builds are 5x-15x slower on ARM64 CPU inference.",
+   "loss": "RelWithDebInfo (-O2) is measurably slower than Release (-O3) on vector loops; MinSizeRel (-Os) disables aggressive loop vectorization/unrolling.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "CMake: '-- CMAKE_BUILD_TYPE: Release' (and absence of assert/debug overhead).",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "-DGGML_CPU_ALL_VARIANTS=ON|OFF",
+   "what_it_does": "Builds multiple ISA-specialized libggml-cpu-*.so dynamic backend libraries and auto-loads the highest-scoring one at runtime via HWCAP/cpu-feats. Requires GGML_BACKEND_DL=ON and BUILD_SHARED_LIBS=ON. On Android it builds 7 exact variants: android_armv8.0_1, android_armv8.2_1 (DOTPROD), android_armv8.2_2 (+FP16), android_armv8.6_1 (+MATMUL_INT8), android_armv9.0_1 (+SVE2), android_armv9.2_1 (+SVE+SME), android_armv9.2_2 (+SVE+SVE2+SME).",
+   "since_version": "PR #14080 (2025-06-11); Android-specific variants added 2025-2026",
+   "chips": [
+    "Universal Android APK distribution across heterogeneous arm64 phones (Android 9-17)"
+   ],
+   "gain": "Delivers near-native ISA performance (DOTPROD/FP16/I8MM/SME) from a single APK without SIGILL on older phones.",
+   "loss": "7x larger libggml-cpu-*.so APK payload and longer build time; incompatible with static linking (-DGGML_STATIC=ON) or -DGGML_CPU_ARM_ARCH.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/14080",
+   "how_to_see_that_it_is_on": "load_backend: loaded CPU backend from .../libggml-cpu-android_armv8.6_1.so",
+   "crashes": [
+    "Issue #17983: build failures on older compilers (Ubuntu 22.04 GCC) that lack armv9.2-a+sme support; requires Clang/NDK r27+."
+   ]
+  },
+  {
+   "switch": "-DGGML_BACKEND_DL=ON|OFF",
+   "what_it_does": "Builds each backend (CPU, Vulkan, OpenCL, Hexagon) as a dynamically loaded plugin shared library (libggml-*.so) loaded at runtime via dlopen (requires BUILD_SHARED_LIBS=ON). Default OFF.",
+   "since_version": "b4100+ (2024-11)",
+   "chips": [
+    "All Android arm64 SoCs"
+   ],
+   "gain": "Allows shipping optional Vulkan/OpenCL/Hexagon/CPU-variant plugins in one app without hard link-time dependencies on libOpenCL.so or libcdsprpc.so.",
+   "loss": "Requires shipping multiple .so files and setting GGML_BACKEND_DIR or GGML_BACKEND_PATH; tiny dlopen startup cost.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "load_backend: loaded <Name> backend from <path>/libggml-<name>.so",
+   "crashes": [
+    "Fails to find backends at runtime on Android if libggml-*.so are not in the executable dir, LD_LIBRARY_PATH, or GGML_BACKEND_PATH."
+   ]
+  },
+  {
+   "switch": "GGML_BACKEND_PATH=<dir> (and -DGGML_BACKEND_DIR=<dir>)",
+   "what_it_does": "Runtime env var (and build-time default path) telling ggml_backend_load_all() where to search for dynamic libggml-*.so backend plugins.",
+   "since_version": "b4100+ (ggml/src/ggml-backend-reg.cpp)",
+   "chips": [
+    "All Android arm64 apps using GGML_BACKEND_DL=ON"
+   ],
+   "gain": "Enables loading backends from Android app nativeLibraryDir or Termux $PREFIX/lib.",
+   "loss": "None.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-backend-reg.cpp",
+   "how_to_see_that_it_is_on": "load_backend: loaded ... backend from <GGML_BACKEND_PATH>/libggml-*.so",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "-DBUILD_SHARED_LIBS=ON|OFF",
+   "what_it_does": "Builds libllama, libggml, and backend libraries as shared .so files (ON) or static .a archives (OFF). Termux packages use ON; Meridian's standalone NDK binaries use OFF.",
+   "since_version": "Initial llama.cpp",
+   "chips": [
+    "All Android arm64 SoCs"
+   ],
+   "gain": "OFF (static) enables better LTO/dead-code elimination and single-binary deployment; ON is required for GGML_BACKEND_DL and GGML_CPU_ALL_VARIANTS.",
+   "loss": "OFF duplicates library code if multiple tools (llama-cli, llama-server, llama-bench) are bundled.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "Build artifact inspection: libggml.so / libllama.so vs single static binary (readelf -d).",
+   "crashes": [
+    "On Android, ON requires LD_LIBRARY_PATH or proper RPATH ($ORIGIN/../lib) or dlopen fails."
+   ]
+  },
+  {
+   "switch": "-DGGML_STATIC=ON|OFF",
+   "what_it_does": "Links ggml and its dependencies statically (default OFF).",
+   "since_version": "Initial llama.cpp",
+   "chips": [
+    "All Android arm64 SoCs (standalone CLI/server builds)"
+   ],
+   "gain": "Zero external .so dependency issues across Android versions when targeting CPU-only.",
+   "loss": "Cannot be combined with GGML_BACKEND_DL, GGML_CPU_ALL_VARIANTS, or system dynamic Vulkan/OpenCL/FastRPC loaders (Android libvulkan.so/libc.so must remain dynamically linked).",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "readelf -d <binary> shows no NEEDED libggml.so.",
+   "crashes": [
+    "Static linking bionic libc on Android is unsupported and crashes on DNS/dlopen/Vulkan."
+   ]
+  },
+  {
+   "switch": "-DGGML_SCHED_MAX_COPIES=<N>",
+   "what_it_does": "Sets maximum input tensor copies for pipeline parallelism in ggml_backend_sched (default 4).",
+   "since_version": "b3500+ (ggml/CMakeLists.txt)",
+   "chips": [
+    "All Android arm64 SoCs (especially hybrid CPU+GPU/NPU offload)"
+   ],
+   "gain": "Unmeasured on Android; default 4 allows overlapping host-to-device copies with compute.",
+   "loss": "Higher values increase scratch memory slightly; lowering to 1 reduces peak memory at the cost of pipeline stalls.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "Compile-time macro GGML_SCHED_MAX_COPIES (no runtime log line).",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "-DLLAMA_OPENSSL=ON|OFF",
+   "what_it_does": "Enables OpenSSL HTTPS support in llama-common/server (replaced the older LLAMA_CURL option, default ON). Set OFF for offline Android NDK builds to avoid OpenSSL cross-compile dependency.",
+   "since_version": "2026 (CMakeLists.txt; replaced LLAMA_CURL)",
+   "chips": [
+    "All Android arm64 NDK builds"
+   ],
+   "gain": "Setting OFF removes OpenSSL dependency and shrinks Android APK/binary size by several MB.",
+   "loss": "Disables direct HTTPS model downloads from Hugging Face inside llama-cli/llama-server.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "CMake: '-- OpenSSL found' or 'LLAMA_OPENSSL=OFF'.",
+   "crashes": [
+    "Leaving ON without prebuilt Android OpenSSL fails CMake configure."
+   ]
+  },
+  {
+   "switch": "-march=armv8.2-a+dotprod+fp16",
+   "what_it_does": "Targets Armv8.2-A with SDOT/UDOT int8 dot-product and FP16 NEON vector arithmetic.",
+   "since_version": "Clang 8+ / Android NDK r21+",
+   "chips": [
+    "Snapdragon 855/865/870/888",
+    "Exynos 990/2100",
+    "Tensor G1/G2",
+    "Cortex-A55/A76/A77/A78/X1"
+   ],
+   "gain": "2x-3x faster Q4_0/Q4_K/Q8_0 CPU inference vs baseline armv8-a (which lacks SDOT and FP16 vector intrinsics).",
+   "loss": "SIGILL on pre-2018 Armv8.0-A phones (Cortex-A53/A73/A75 without dotprod).",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-cpu/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | DOTPROD = 1",
+   "crashes": [
+    "SIGILL on Cortex-A53/A72/A73 devices."
+   ]
+  },
+  {
+   "switch": "-march=armv8.4-a+dotprod+fp16+i8mm / -march=armv8.6-a+dotprod+fp16+i8mm",
+   "what_it_does": "Enables SMMLA/UMMLA 2x8x2 int8 matrix-multiply instructions (MATMUL_INT8) on top of DOTPROD and FP16.",
+   "since_version": "Clang 12+ / Android NDK r25+",
+   "chips": [
+    "Snapdragon 8 Gen 1/2/3/8s Gen 3/7+ Gen 3/8 Elite",
+    "Dimensity 8300/8400/9200/9300/9400",
+    "Exynos 2200/2400/2500/2600",
+    "Tensor G3/G4/G5",
+    "Cortex-A510/A520/A710/A715/A720/A725/X2/X3/X4/X925/Oryon"
+   ],
+   "gain": "1.4x-1.7x faster prompt processing on Q4_0 and Q4_K with GGML_CPU_REPACK=ON (PR #16739: 1.67x on LFM2 1.2B Q4_K pp256).",
+   "loss": "SIGILL on Snapdragon 865/870/888 and Tensor G2 (Cortex-A55/A76/A78/X1 lack i8mm).",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/16739",
+   "how_to_see_that_it_is_on": "CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | MATMUL_INT8 = 1 | DOTPROD = 1",
+   "crashes": [
+    "Issue #10662: Android aarch64 i8mm detection regressions in older builds; SIGILL on Armv8.2-only chips."
+   ]
+  },
+  {
+   "switch": "-march=armv8.6-a+dotprod+fp16+i8mm+bf16",
+   "what_it_does": "Adds BFloat16 dot-product/matrix-multiply instructions (BFDOT/BFMMLA) on Armv8.6-A+ cores.",
+   "since_version": "Clang 13+ / Android NDK r25+",
+   "chips": [
+    "Snapdragon 8 Gen 1/2/3/8 Elite",
+    "Dimensity 9200/9300/9400/9500",
+    "Exynos 2200/2400/2500/2600",
+    "Tensor G3/G4/G5"
+   ],
+   "gain": "Unmeasured on Android for quantized GGUF; accelerates BF16 weight/activation paths where BF16 kernels are used.",
+   "loss": "Minimal/no benefit on Q4_K/Q4_0/Q8_0 models; SIGILL on pre-v8.6 cores.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-cpu/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "CMake: 'Checking for ARM features using flags: -march=armv8.6-a+dotprod+fp16+i8mm+bf16'",
+   "crashes": [
+    "None known on NDK r27-r29."
+   ]
+  },
+  {
+   "switch": "-march=armv9-a+dotprod+fp16+i8mm+sve2 (and +nosve workaround)",
+   "what_it_does": "Enables Scalable Vector Extension 2 (SVE/SVE2) code paths in ggml-cpu/arch/arm/quants.c. Adding +nosve forces NEON+I8MM even when targeting an Armv9 -mcpu.",
+   "since_version": "Clang 14+ / Android NDK r25+",
+   "chips": [
+    "Cortex-A510/A520/A710/A715/A720/A725/X2/X3/X4/X925 (NOT Qualcomm Oryon, which lacks SVE/SVE2!)"
+   ],
+   "gain": "Can accelerate wide-vector SVE systems (256-bit+ server CPUs like Neoverse V1/V2).",
+   "loss": "On 128-bit mobile SVE2 cores, SVE predicate overhead often hurts token generation vs fixed-width 128-bit NEON+I8MM (hence ggml's GGML_INTERNAL_NOSVE flag in cpu-cmake.txt).",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-cpu/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "CPU : ... | SVE = 1 | SVE_CNT = 16 (16 bytes = 128-bit SVE)",
+   "crashes": [
+    "SIGILL on Snapdragon 8 Elite (Qualcomm Oryon cores do NOT implement SVE or SVE2)."
+   ]
+  },
+  {
+   "switch": "-march=armv9.2-a+dotprod+fp16+i8mm+sve2+sme+sme2",
+   "what_it_does": "Enables Scalable Matrix Extension (SME/SME2) streaming matrix instructions for KleidiAI and ggml-cpu SME kernels.",
+   "since_version": "Clang 19+ / Android NDK r27c+ (KleidiAI SME2 Q4_K/Q6_K added in PR #29219, 2026-10-13)",
+   "chips": [
+    "Armv9.2+ SME2 SoCs: Dimensity 9500 (C1-Ultra/Premium/Pro), Snapdragon 8 Elite Gen 5/6 (Oryon v3), Exynos 2600"
+   ],
+   "gain": "PR #20043 measured +57% to +61.6% pp512 on Llama-3.2-1B Q4_0 with KleidiAI SME FP16 on M4 Pro; PR #29219 extends SME2 to Q4_K and Q6_K.",
+   "loss": "SIGILL on all pre-SME2 phones (Snapdragon 8 Gen 3, 8 Elite Gen 1, Dimensity 9400, Tensor G2-G5, Exynos 2400/2500).",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/29219",
+   "how_to_see_that_it_is_on": "CPU : ... | SME = 1 | SME2 = 1",
+   "crashes": [
+    "Older Clang/GCC versions (< Clang 19 / GCC 14) fail to compile or ICE on streaming SME functions; Issue #17983 tracked GCC build failures with +sme."
+   ]
+  },
+  {
+   "switch": "-mcpu=cortex-a55 / -mcpu=cortex-a76 / -mcpu=cortex-a78 / -mcpu=cortex-x1",
+   "what_it_does": "Tunes instruction scheduling, pipeline model, and Armv8.2-A ISA features for first/second-gen Armv8.2 mobile cores (Cortex-A55/A76/A78/X1).",
+   "since_version": "Clang 12+ / Android NDK r23+",
+   "chips": [
+    "Snapdragon 865/870 (A77/A55)",
+    "Snapdragon 888 (X1/A78/A55)",
+    "Tensor G2 (X1/A78/A55)",
+    "mid-range A76/A55 phones"
+   ],
+   "gain": "Unmeasured on Android vs generic -march=armv8.2-a+dotprod+fp16; typically +1% to +3% from matching out-of-order issue width and load/store latency.",
+   "loss": "Targeting cortex-a55 (in-order) degrades scheduling on big cores; targeting cortex-x1 adds no illegal instructions on A78/A55 as long as ISA stays Armv8.2+dotprod+fp16.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/19356",
+   "how_to_see_that_it_is_on": "CMake: 'ARM detected flags: -mcpu=cortex-...' (no runtime CPU-model string).",
+   "crashes": [
+    "None known on matching Armv8.2+ chips."
+   ]
+  },
+  {
+   "switch": "-mcpu=cortex-a710 / -mcpu=cortex-a715 / -mcpu=cortex-a720 / -mcpu=cortex-a725",
+   "what_it_does": "Tunes compiler scheduling and Armv9-A (DOTPROD+FP16+I8MM+BF16+SVE2) feature defaults for Arm performance/mid cores. Pair with +nosve if avoiding 128-bit SVE2 regressions.",
+   "since_version": "Clang 15+ (A710), Clang 16+ (A715), Clang 17+ (A720), Clang 19+ (A725) / NDK r26-r28",
+   "chips": [
+    "Snapdragon 8 Gen 1 (A710), 8 Gen 2 (A715), 8 Gen 3 (A720)",
+    "Dimensity 8300/8400/9200/9300/9400",
+    "Exynos 2200/2400/2500",
+    "Tensor G3/G4/G5"
+   ],
+   "gain": "Unmeasured on Android vs -march=armv8.6-a+dotprod+fp16+i8mm; enables accurate pipeline scheduling for the mid/big cluster.",
+   "loss": "Implicitly enables +sve2 unless +nosve is appended.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-cpu/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "CMake: 'Checking for ARM features using flags: -mcpu=cortex-a720...'",
+   "crashes": [
+    "Older NDKs (< r27) reject -mcpu=cortex-a725 with 'unsupported argument'."
+   ]
+  },
+  {
+   "switch": "-mcpu=cortex-x2 / -mcpu=cortex-x3 / -mcpu=cortex-x4 / -mcpu=cortex-x925",
+   "what_it_does": "Tunes compiler scheduling and Armv9/v9.2 ISA features for Arm prime/ultra cores (X2/X3/X4: Armv9.0+i8mm+sve2; X925: Armv9.2+i8mm+sve2+bf16, wider 10-wide decode).",
+   "since_version": "Clang 15+ (X2), Clang 16+ (X3), Clang 17+ (X4), Clang 19+ (X925) / NDK r27-r29",
+   "chips": [
+    "Snapdragon 8 Gen 1 (X2), 8 Gen 2 (X3), 8 Gen 3 (X4)",
+    "Dimensity 9300 (X4), 9400 (X925)",
+    "Exynos 2400 (X4), 2500 (X925)",
+    "Tensor G3 (X3), G4 (X4)"
+   ],
+   "gain": "Unmeasured isolated gain on Android; best scheduling model for prime-core-only inference (-t 1..4 on prime/big cluster).",
+   "loss": "Implicitly enables +sve2 (append +nosve if 128-bit SVE2 regresses decode); GCC 13.3 + Cortex-X925 had KleidiAI silent zero-kernel bug (Issue #26630).",
+   "link": "https://github.com/ggml-org/llama.cpp/issues/26630",
+   "how_to_see_that_it_is_on": "CMake: 'Checking for ARM features using flags: -mcpu=cortex-x925...'",
+   "crashes": [
+    "NDK < r27 rejects -mcpu=cortex-x925; Issue #26630 with GCC 13.3 + KleidiAI."
+   ]
+  },
+  {
+   "switch": "-mcpu=oryon-1 (Qualcomm Oryon)",
+   "what_it_does": "Targets Qualcomm Oryon custom Armv8.6/v8.7-A CPU cores (DOTPROD, FP16, I8MM, BF16, NO SVE/SVE2 on Oryon v1/v2).",
+   "since_version": "Clang 19+ / Android NDK r27d+ / r28+",
+   "chips": [
+    "Snapdragon 8 Elite (Oryon v2)",
+    "Snapdragon X Elite (Oryon v1)"
+   ],
+   "gain": "Unmeasured isolated gain vs -march=armv8.6-a+dotprod+fp16+i8mm; accurately omits SVE/SVE2 so the compiler never emits illegal SVE instructions.",
+   "loss": "Binary fails on older Armv8.2 devices; NDK < r27d does not recognize oryon-1.",
+   "link": "https://github.com/ggml-org/llama.cpp/issues/22182",
+   "how_to_see_that_it_is_on": "CMake: 'Checking for ARM features using flags: -mcpu=oryon-1'",
+   "crashes": [
+    "Compiler error 'unknown target CPU oryon-1' on Clang < 19 / NDK < r27d."
+   ]
+  },
+  {
+   "switch": "-O3",
+   "what_it_does": "Highest standard Clang/GCC optimization level enabling auto-vectorization, aggressive inlining, and loop unswitching (default under CMAKE_BUILD_TYPE=Release).",
+   "since_version": "All Clang/GCC versions",
+   "chips": [
+    "All Android arm64 SoCs"
+   ],
+   "gain": "Baseline for Release performance; auto-vectorizes fallback quant/norm/softmax loops on NEON.",
+   "loss": "Larger code size than -O2/-Os.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "Inspect compile_commands.json or CMAKE_BUILD_TYPE=Release.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "-ffast-math / -fno-finite-math-only",
+   "what_it_does": "Relaxes IEEE-754 floating-point rules (associative math, reciprocal approximations, no NaN/Inf checks). Adding -fno-finite-math-only preserves isnan()/isinf() checks used in sampling/softmax.",
+   "since_version": "All Clang/GCC versions (discussed in PR #23862 / Discussion #26611, 2026)",
+   "chips": [
+    "All Android arm64 SoCs (NOT enabled by default in upstream CPU builds)"
+   ],
+   "gain": "Unmeasured on Android arm64 (modest ~1-3% on F32 softmax/norm loops; negligible on int8 DOTPROD/I8MM matmul).",
+   "loss": "Breaks strict NaN/Inf handling in samplers and breaks deterministic greedy speculative decoding (Discussion #26611); can cause NaN logits in FP16/BF16 models if -fno-finite-math-only is omitted.",
+   "link": "https://github.com/ggml-org/llama.cpp/discussions/26611",
+   "how_to_see_that_it_is_on": "Inspect CMAKE_CXX_FLAGS / compile_commands.json (no runtime banner).",
+   "crashes": [
+    "NaN/Inf divergence or silent greedy-decoding mismatches (Discussion #26611)."
+   ]
+  },
+  {
+   "switch": "-flto=thin / -flto=full",
+   "what_it_does": "Clang ThinLTO (parallel, low-memory cross-module optimization) vs Full LTO (single-module global optimization).",
+   "since_version": "Clang 10+ / Android NDK r21+",
+   "chips": [
+    "All Android arm64 SoCs"
+   ],
+   "gain": "Unmeasured on Android; ThinLTO delivers nearly the same ~1-4% speedup as Full LTO at a fraction of link time and RAM.",
+   "loss": "Full LTO requires several GB of linker RAM and can OOM on-device Termux builds.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "Inspect CMAKE_CXX_FLAGS / CMAKE_EXE_LINKER_FLAGS (-flto=thin).",
+   "crashes": [
+    "Full LTO OOMs ld.lld on 8-12 GB Termux devices."
+   ]
+  },
+  {
+   "switch": "PGO (-fprofile-generate / -fprofile-use)",
+   "what_it_does": "Two-stage Profile-Guided Optimization: build with -fprofile-generate, run representative llama-bench workloads (pp512 + tg128) on the target phone, merge with llvm-profdata, and rebuild with -fprofile-use.",
+   "since_version": "Clang 12+ / Android NDK r23+",
+   "chips": [
+    "All Android arm64 SoCs"
+   ],
+   "gain": "Unmeasured in upstream Android CI; typically +2% to +6% on CPU branch-heavy loops (dequant, routing, MoE dispatch, sampling) by improving I-cache layout and branch prediction.",
+   "loss": "Requires on-device profiling run per build and matching Clang/NDK version for llvm-profdata.",
+   "link": "https://github.com/ggml-org/llama.cpp/discussions/23954",
+   "how_to_see_that_it_is_on": "No runtime banner; verified by presence of .profdata in rebuild flags (-fprofile-use=...).",
+   "crashes": [
+    "Profile format version mismatch if host llvm-profdata differs from target NDK clang."
+   ]
+  },
+  {
+   "switch": "BOLT (llvm-bolt with -Wl,--emit-relocs)",
+   "what_it_does": "Post-link binary layout optimizer that reorders hot basic blocks and functions using perf/LBR/SPE hardware branch profiles.",
+   "since_version": "LLVM 16+ (linux-aarch64)",
+   "chips": [
+    "Rooted Android arm64 devices with perf/ARM SPE only; generally impractical on non-rooted Android"
+   ],
+   "gain": "Unmeasured on Android (typically +1% to +3% on Linux x86_64/arm64 servers with LBR/SPE).",
+   "loss": "Requires -Wl,--emit-relocs and hardware branch sampling (perf record), which is blocked by SELinux/perf_event_paranoid on non-rooted Android phones.",
+   "link": "https://github.com/ggml-org/llama.cpp/discussions/23954",
+   "how_to_see_that_it_is_on": "readelf -S <binary> shows .bolt.org.eh_frame / BOLT sections.",
+   "crashes": [
+    "llvm-bolt can fail on Android Bionic/PIE relocations or stripped binaries."
+   ]
+  },
+  {
+   "switch": "-Wl,-z,max-page-size=16384",
+   "what_it_does": "Aligns ELF PT_LOAD segments to 16 KiB boundaries as required by Android 15/16/17 devices running 16 KB kernel pages (Google Play mandatory policy since Nov 2025; NDK r28+ enables by default).",
+   "since_version": "Android NDK r27 (opt-in via flag) / NDK r28+ (default ON); llama.cpp Discussion #12169",
+   "chips": [
+    "All Android 15/16/17 arm64 devices with 16 KB page-size kernels (Pixel 9/10, Galaxy S25/S26, etc.)"
+   ],
+   "gain": "Prevents app launch failure on 16 KB page devices and reduces page-table walk overhead slightly.",
+   "loss": "Increases .so/binary on-disk size by a few KiB per ELF segment.",
+   "link": "https://github.com/ggml-org/llama.cpp/discussions/12169",
+   "how_to_see_that_it_is_on": "llvm-readelf -l <binary> | grep LOAD shows Align 0x4000 (16384).",
+   "crashes": [
+    "Without this flag (when built with NDK <= r27), Android 15+ 16 KB devices refuse to dlopen/exec the binary with 'ELF load segment alignment < 16384'."
+   ]
+  },
+  {
+   "switch": "-Wl,--gc-sections (-ffunction-sections -fdata-sections)",
+   "what_it_does": "Places each function/data item in its own ELF section and instructs ld.lld to discard unused sections at link time.",
+   "since_version": "All Clang/NDK versions",
+   "chips": [
+    "All Android arm64 SoCs"
+   ],
+   "gain": "Shrinks static Android binaries and APK .so size by 15%-35% and slightly improves I-cache locality.",
+   "loss": "Slightly longer link time; can strip dynamically registered constructors if __attribute__((used)) is missing.",
+   "link": "https://github.com/ggml-org/llama.cpp/discussions/23954",
+   "how_to_see_that_it_is_on": "Smaller binary size and -Wl,--print-gc-sections output at link time.",
+   "crashes": [
+    "None known in llama.cpp with ld.lld."
+   ]
+  },
+  {
+   "switch": "-funroll-loops",
+   "what_it_does": "Encourages Clang to unroll loops beyond default -O3 heuristics.",
+   "since_version": "All Clang/NDK versions",
+   "chips": [
+    "All Android arm64 SoCs"
+   ],
+   "gain": "Unmeasured on Android; Clang -O3 already unrolls hot inner loops, so extra -funroll-loops is usually neutral or +/-1%.",
+   "loss": "Can bloat code size and increase L1 I-cache misses on 64 KB I-cache mobile cores.",
+   "link": "https://github.com/ggml-org/llama.cpp/discussions/23954",
+   "how_to_see_that_it_is_on": "Inspect CMAKE_CXX_FLAGS / compile_commands.json.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "-DANDROID_PLATFORM=android-28 (with NDK r27d/r28/r29)",
+   "what_it_does": "Sets Android Bionic API level for NDK cross-compilation (official llama.cpp Android CI PR #21647 uses android-28; Snapdragon preset uses NDK r29).",
+   "since_version": "PR #21647 (2026-04-17); Issue #973",
+   "chips": [
+    "All Android 9+ (API 28+) arm64 devices"
+   ],
+   "gain": "Exposes aligned_alloc, posix_madvise, Vulkan 1.1/1.2 symbols, and modern Bionic C++20/pthread APIs without polyfills.",
+   "loss": "Drops compatibility with Android 8.1 (API 27) and older.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/21647",
+   "how_to_see_that_it_is_on": "readelf -n <binary> shows Android API level 28 (or higher).",
+   "crashes": [
+    "API < 28 fails to link with 'undefined symbol: aligned_alloc' (Issue #973)."
+   ]
+  },
+  {
+   "switch": "-lm, --load-mode <auto|none|mmap|mlock|mmap+mlock|dio>",
+   "what_it_does": "Controls how GGUF model weights are loaded into memory (replaces legacy --mmap/--no-mmap/--mlock flags since PR #20834). Modes: auto (mmap unless unsupported), none (read into anonymous RAM), mmap (memory-map with POSIX_MADV_WILLNEED/RANDOM), mlock (pin in RAM), mmap+mlock, dio (Direct I/O O_DIRECT if available).",
+   "since_version": "PR #20834 (2026); oversized mmap prefetch fix PR #34074 (2026)",
+   "chips": [
+    "All Android arm64 SoCs (critical on 8-12 GB phones)"
+   ],
+   "gain": "mmap enables instant startup and running MoE models larger than free RAM by streaming experts from storage; dio bypasses OS page cache pollution; mlock prevents Android LMK/zram pageout jitter when model fits in RAM.",
+   "loss": "mlock fails on non-rooted Android if RLIMIT_MEMLOCK is exceeded (logs warning); Issue #26110 noted --load-mode refactor removed 'no mmap + pin CPU tensors' combo for --n-cpu-moe; none/mlock doubles startup time.",
+   "link": "https://github.com/ggml-org/llama.cpp/issues/26110",
+   "how_to_see_that_it_is_on": "llama_model_loader: ... (or on failure: 'warning: failed to mlock ...' / 'warning: posix_madvise(...) failed')",
+   "crashes": [
+    "mlock triggers 'warning: failed to mlock ...' or OOM kill by Android lmkd when locking near device RAM limit."
+   ]
+  },
+  {
+   "switch": "Transparent Huge Pages (THP / MADV_HUGEPAGE) & --hugepages",
+   "what_it_does": "Upstream llama-mmap.cpp does NOT call madvise(MADV_HUGEPAGE) (only POSIX_MADV_WILLNEED / POSIX_MADV_RANDOM). PR #21821 proposed --hugepages (2 MiB HugeTLB) for Linux but was closed unmerged. On Android, THP is controlled by kernel sysfs (/sys/kernel/mm/transparent_hugepage/enabled, usually madvise or never on stock Android).",
+   "since_version": "PR #7420 / PR #21821 (both unmerged as of 2026-12-28)",
+   "chips": [
+    "Linux / rooted Android kernels with THP enabled; unavailable on stock non-rooted Android"
+   ],
+   "gain": "Unmeasured on Android; on Linux servers, 2 MiB pages reduce dTLB misses by ~2%-5% on large models.",
+   "loss": "Increases memory fragmentation and RSS bloat on 8-12 GB phones; unavailable without root or custom patch on stock Android.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/21821",
+   "how_to_see_that_it_is_on": "Check /proc/<pid>/smaps for AnonHugePages > 0 (no llama.cpp log line).",
+   "crashes": [
+    "None known (unmerged)."
+   ]
+  },
+  {
+   "switch": "Memory allocator: Scudo (Android default) vs jemalloc / mimalloc (LD_PRELOAD)",
+   "what_it_does": "Android 11+ Bionic uses Scudo hardened allocator by default. Replacing it via LD_PRELOAD=libmimalloc.so or libjemalloc.so (in Termux or bundled) changes heap allocation and page-return behavior.",
+   "since_version": "Android 11+ (Scudo default)",
+   "chips": [
+    "All Android arm64 SoCs"
+   ],
+   "gain": "Unmeasured on Android in llama.cpp; inference hot loops use preallocated ggml_backend_buffer regions, so allocator impact is mostly on startup/HTTP server/KV reallocation rather than steady-state t/s.",
+   "loss": "jemalloc/mimalloc retain freed arenas longer than Scudo, increasing peak RSS and risk of Android lmkd kills on 8-12 GB phones.",
+   "link": "https://github.com/ggml-org/llama.cpp/issues/973",
+   "how_to_see_that_it_is_on": "Check /proc/<pid>/maps for libmimalloc.so / libjemalloc.so (no llama.cpp log line).",
+   "crashes": [
+    "LD_PRELOAD allocator swaps can crash with Vulkan/OpenCL vendor drivers that assume Bionic Scudo."
+   ]
+  },
+  {
+   "switch": "-cmoe, --cpu-moe",
+   "what_it_does": "Keeps all Mixture-of-Experts (MoE) routed expert FFN tensors on the CPU while allowing attention/shared layers to run on GPU (Vulkan/OpenCL/Hexagon).",
+   "since_version": "2025 (common/arg.cpp)",
+   "chips": [
+    "All Android arm64 SoCs running MoE models (e.g. MiniCPM5-15B-A2.5B, Qwen3-30B-A3B)"
+   ],
+   "gain": "Allows MoE models whose total weights exceed GPU/VRAM budget to run at all by keeping active attention/KV on GPU and streaming sparse experts on CPU.",
+   "loss": "CPU-GPU synchronization and PCIe/UMA copy overhead per layer if GPU is used; on UMA phones without GPU offload it is equivalent to CPU-only.",
+   "link": "https://github.com/ggml-org/llama.cpp/discussions/31811",
+   "how_to_see_that_it_is_on": "load_tensors: layer ... tensor blk.*.ffn_*_exps.weight assigned to CPU",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "-ncmoe, --n-cpu-moe <N>",
+   "what_it_does": "Keeps MoE expert weights of the first N layers on the CPU and offloads the remaining layers' experts to GPU.",
+   "since_version": "2025 (common/arg.cpp)",
+   "chips": [
+    "Android arm64 SoCs with Vulkan/OpenCL GPU running partial-fit MoE models"
+   ],
+   "gain": "Fills available GPU/UMA memory with as many expert layers as fit while spilling only the first N layers to CPU.",
+   "loss": "If too few layers are kept on CPU, triggers GPU OOM or Android lmkd kill; Issue #26110 notes interaction with --load-mode.",
+   "link": "https://github.com/ggml-org/llama.cpp/issues/26110",
+   "how_to_see_that_it_is_on": "load_tensors: CPU model buffer size = ... MiB / Vulkan0 model buffer size = ... MiB",
+   "crashes": [
+    "GPU allocation failure if N is too small for device RAM."
+   ]
+  },
+  {
+   "switch": "-ot, --override-tensor <regex=buffer>",
+   "what_it_does": "Overrides the backend buffer type of tensors matching a regex (e.g. -ot 'blk\\.([0-9]+)\\.ffn_.*_exps=CPU' or '=CPU_REPACK').",
+   "since_version": "2025 (common/arg.cpp)",
+   "chips": [
+    "All Android arm64 SoCs (fine-grained MoE/hybrid CPU+GPU/NPU placement)"
+   ],
+   "gain": "Lets you keep hot layers or non-expert tensors in CPU_REPACK or GPU while keeping cold experts in mmap CPU buffer.",
+   "loss": "Misconfigured regex can silently fail to match or force slow cross-backend copies.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/common/arg.cpp",
+   "how_to_see_that_it_is_on": "llama_model_load_from_file_impl: tensor <name> buffer type overriden to <buffer>",
+   "crashes": [
+    "Invalid regex throws std::regex_error at startup."
+   ]
+  },
+  {
+   "switch": "--moe-cache-mib <N> (with --moe-cache-cpu-share, --moe-cache-fit)",
+   "what_it_does": "Allocates an N MiB GPU cache for MoE experts kept on the CPU, dynamically caching hot experts on the GPU.",
+   "since_version": "2026 (common/arg.cpp)",
+   "chips": [
+    "Android arm64 SoCs with Vulkan/OpenCL GPU running CPU-offloaded MoE models"
+   ],
+   "gain": "Unmeasured on Android; reduces CPU-GPU transfer for frequently routed experts when N > 0.",
+   "loss": "Consumes N MiB of RAM on UMA Android phones, reducing OS page cache for mmap'd experts.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/common/arg.cpp",
+   "how_to_see_that_it_is_on": "Logs GPU MoE cache buffer size during context/model setup (default 0 = disabled).",
+   "crashes": [
+    "OOM if N leaves insufficient headroom on 8-12 GB phones."
+   ]
+  },
+  {
+   "switch": "LLAMA_SHARE_COMPUTE_BUFFERS=1",
+   "what_it_does": "Runtime env var allowing compute scratch buffers to be shared across contexts/graphs to reduce peak RAM usage.",
+   "since_version": "2026 (src/llama-context.cpp)",
+   "chips": [
+    "Memory-constrained Android arm64 phones (6-12 GB RAM)"
+   ],
+   "gain": "Unmeasured on Android; lowers peak compute-buffer RSS when multiple contexts exist.",
+   "loss": "Serializes compute across contexts sharing the buffer.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/src/llama-context.cpp",
+   "how_to_see_that_it_is_on": "Reduced 'llama_context: ... compute buffer size' across secondary contexts.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "LLAMA_GRAPH_REUSE_DISABLE=1",
+   "what_it_does": "Disables ggml computation graph reuse between consecutive tokens/batches (debug/workaround switch).",
+   "since_version": "2025-2026 (src/llama-context.cpp)",
+   "chips": [
+    "All Android arm64 SoCs (debugging only)"
+   ],
+   "gain": "None (strictly for isolating graph-reuse bugs).",
+   "loss": "Adds per-token graph rebuild overhead, hurting decode t/s.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/src/llama-context.cpp",
+   "how_to_see_that_it_is_on": "No startup banner; visible as increased per-token CPU overhead.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "LLAMA_KV_ROWS_DISABLE=1",
+   "what_it_does": "Disables KV-rows flash-attention layout optimization in llama-context.",
+   "since_version": "2026 (src/llama-context.cpp)",
+   "chips": [
+    "All Android arm64 SoCs (debugging FA issues)"
+   ],
+   "gain": "Workaround if a specific GPU driver miscompiles kv_rows FA shaders.",
+   "loss": "Can reduce Flash Attention throughput.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/src/llama-context.cpp",
+   "how_to_see_that_it_is_on": "No startup banner.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "-DGGML_VULKAN=ON",
+   "what_it_does": "Enables the Vulkan GPU backend (requires Vulkan 1.2+ at runtime). Compiles SPIR-V compute shaders via vulkan-shaders-gen / glslc.",
+   "since_version": "PR #2059 (2024-02); requires Vulkan 1.2 in 2026",
+   "chips": [
+    "Adreno 650/730/740/750/830/840",
+    "Mali-G710/G715/Immortalis-G720/G925",
+    "Samsung Xclipse 920/940/950/960"
+   ],
+   "gain": "2x-8x faster prompt processing (pp512) and higher memory-bandwidth utilization on dense models vs CPU on flagship mobile GPUs.",
+   "loss": "High shader compilation time on first run; driver bugs on older Mali/Adreno/Xclipse Vulkan 1.1 drivers.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "ggml_vulkan: 0 = <deviceName> (<driverName>) | uma: 1 | rebar: ... | fp16: ... | int dot: ... | matrix cores: ...",
+   "crashes": [
+    "Throws 'ggml_vulkan: Error: Vulkan 1.2 required.' on Vulkan 1.1-only drivers (Issue #30920: Mali-G710 Android 16 VK 1.1 crashes in QueueSubmit)."
+   ]
+  },
+  {
+   "switch": "-DGGML_VULKAN_SHADERS_GEN_TOOLCHAIN=<file>",
+   "what_it_does": "Specifies the host CMake toolchain file used to compile the vulkan-shaders-gen build tool when cross-compiling llama.cpp for Android arm64 on an x86_64 host.",
+   "since_version": "PR #11096 (2025-01)",
+   "chips": [
+    "All Android arm64 NDK Vulkan cross-compiles"
+   ],
+   "gain": "Required for cross-compiling Vulkan on Android; without it the Android-targeted vulkan-shaders-gen binary cannot execute on the build host.",
+   "loss": "Requires a host C++ compiler + glslc installed alongside the Android NDK.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/11096",
+   "how_to_see_that_it_is_on": "CMake builds host vulkan-shaders-gen and generates ggml-vulkan-shaders.cpp cleanly.",
+   "crashes": [
+    "Issue #11370: Android Vulkan cross-build fails with Exec format error when omitted."
+   ]
+  },
+  {
+   "switch": "-DGGML_VULKAN_SHADERC_SHARED=ON|OFF",
+   "what_it_does": "Links shaderc as a shared library instead of static (default OFF).",
+   "since_version": "2025-2026 (ggml/CMakeLists.txt)",
+   "chips": [
+    "Termux / Android Vulkan builds with runtime shaderc codegen"
+   ],
+   "gain": "Reduces executable size when multiple binaries share libshaderc_shared.so.",
+   "loss": "Extra .so runtime dependency.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "ggml_vulkan: codegen: on (shaderc)",
+   "crashes": [
+    "Issue #28234: Termux Vulkan builds failed to optimize shaders when shaderc/glslc toolchain was mismatched."
+   ]
+  },
+  {
+   "switch": "-DGGML_VULKAN_SHADER_DEBUG_INFO=ON|OFF",
+   "what_it_does": "Embeds SPIR-V debug info into compiled Vulkan shaders (default OFF).",
+   "since_version": "2024 (ggml/CMakeLists.txt)",
+   "chips": [
+    "Debugging only"
+   ],
+   "gain": "None (aids RenderDoc/driver crash triage).",
+   "loss": "Larger SPIR-V binaries and slower shader compilation.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "CMake passes -g to glslc (no runtime log line).",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "-DGGML_VULKAN_RUN_TESTS=ON|OFF / -DGGML_VULKAN_CHECK_RESULTS=ON|OFF / -DGGML_VULKAN_VALIDATE=ON|OFF",
+   "what_it_does": "Enables Vulkan backend unit tests, per-op CPU reference checking, or Khronos Vulkan validation layers (all default OFF).",
+   "since_version": "2024 (ggml/CMakeLists.txt)",
+   "chips": [
+    "Debugging mobile GPU driver bugs (Adreno/Mali/Xclipse)"
+   ],
+   "gain": "None (correctness/stability verification only).",
+   "loss": "CHECK_RESULTS and VALIDATE slow inference by 10x-100x.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "Prints per-op mismatch diagnostics or Vulkan validation layer messages.",
+   "crashes": [
+    "VALIDATE requires Android Vulkan validation layer .so to be present."
+   ]
+  },
+  {
+   "switch": "-fa, --flash-attn <on|off|auto>",
+   "what_it_does": "Controls Flash Attention kernel usage across CPU, Vulkan, OpenCL, and Hexagon (default: auto).",
+   "since_version": "PR #5021; Vulkan scalar FA PR #13324 (2025-05); Vulkan BF16 FA PR #23420 (2026); OpenCL FA PR #23501 (2026)",
+   "chips": [
+    "Adreno 740/750/830/840/850",
+    "Mali/Immortalis G720/G925",
+    "Snapdragon Hexagon HTP",
+    "ARM64 CPU"
+   ],
+   "gain": "Cuts attention KV scratch memory from O(N^2) to O(N), enabling 8K-32K+ context on 8-12 GB phones and unlocking quantized KV caches (-ctk/-ctv q8_0/q4_0).",
+   "loss": "Can regress speed on mobile GPUs with limited shared memory or poor scalar FA scheduling (always benchmark on vs off per GPU driver).",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/13324",
+   "how_to_see_that_it_is_on": "llama_context: flash_attn = enabled (or disabled)",
+   "crashes": [
+    "Issue #21501: flash_attn crashed at graph_reserve with OpenCL backend on Adreno 830 (Galaxy S25)."
+   ]
+  },
+  {
+   "switch": "GGML_DISABLE_VULKAN=1",
+   "what_it_does": "Runtime env var that completely skips Vulkan backend registration at startup.",
+   "since_version": "2025-2026 (ggml/src/ggml-backend-reg.cpp)",
+   "chips": [
+    "All Android arm64 SoCs with broken Vulkan drivers"
+   ],
+   "gain": "Instant fallback to CPU without rebuilding when a phone's Vulkan driver crashes during vkCreateInstance.",
+   "loss": "Disables Vulkan GPU acceleration.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-backend-reg.cpp",
+   "how_to_see_that_it_is_on": "Absence of 'ggml_vulkan: Found ... Vulkan devices' in startup log.",
+   "crashes": [
+    "None known (prevents driver-init crashes)."
+   ]
+  },
+  {
+   "switch": "GGML_VK_VISIBLE_DEVICES=<idx[,idx...]>",
+   "what_it_does": "Restricts which Vulkan physical device indices are exposed to ggml-vulkan (e.g. '0' to pick hardware GPU over Turnip/RADV/lavapipe).",
+   "since_version": "2024 (ggml-vulkan.cpp)",
+   "chips": [
+    "Android devices with multiple Vulkan ICDs (e.g. Termux Turnip/RADV + system driver)"
+   ],
+   "gain": "Avoids accidentally picking software llvmpipe/lavapipe or wrong ICD.",
+   "loss": "None.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "ggml_vulkan: Found 1 Vulkan devices: / ggml_vulkan: 0 = <selected device>",
+   "crashes": [
+    "Invalid index throws 'ggml_vulkan: Device with index ... does not exist.'"
+   ]
+  },
+  {
+   "switch": "GGML_VK_DISABLE_F16=1",
+   "what_it_does": "Disables VK_KHR_16bit_storage / VK_KHR_shader_float16_int8 FP16 compute and storage paths in Vulkan shaders, falling back to FP32.",
+   "since_version": "2024 (ggml-vulkan.cpp)",
+   "chips": [
+    "Mobile GPUs with buggy FP16 shader compilers (older Adreno 6xx, some Mali drivers)"
+   ],
+   "gain": "Fixes NaN/garbled outputs on drivers with broken FP16 storage/arithmetic (e.g. Adreno storageBuffer16BitAccess quirks, PR #8837).",
+   "loss": "Roughly 1.5x-2x slower prefill and decode + higher VRAM bandwidth usage vs FP16.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/8837",
+   "how_to_see_that_it_is_on": "ggml_vulkan: 0 = ... | fp16: 0 | ...",
+   "crashes": [
+    "None known (stability workaround)."
+   ]
+  },
+  {
+   "switch": "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1",
+   "what_it_does": "Disables VK_KHR_shader_integer_dot_product (SPV_KHR_integer_dot_product) shaders for quantized int8 dot products.",
+   "since_version": "b5010 (2025-04); Issue #13063",
+   "chips": [
+    "Adreno 7xx/8xx, Mali/Immortalis, Xclipse GPUs where driver int-dot emulation is slower than FP16"
+   ],
+   "gain": "Workaround for drivers where integer dot product is emulated or regresses matmul speed (Issue #13063 documented major regressions when forced on affected drivers).",
+   "loss": "Forfeits hardware int8 dot-product speedup on GPUs with native fast DP4a.",
+   "link": "https://github.com/ggml-org/llama.cpp/issues/13063",
+   "how_to_see_that_it_is_on": "ggml_vulkan: 0 = ... | int dot: 0 | ...",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_VK_DISABLE_COOPMAT=1 / GGML_VK_DISABLE_COOPMAT2=1",
+   "what_it_does": "Disables VK_KHR_cooperative_matrix (coopmat) or VK_NV_cooperative_matrix2 (coopmat2) matrix-core shaders. Adreno coopmat support was tuned in PR #29328 (2026-09-24) for Snapdragon 8 Elite Gen 6.",
+   "since_version": "2024-2025; Adreno coopmat PR #29328 (2026-09-24)",
+   "chips": [
+    "Snapdragon 8 Elite Gen 6 (Adreno with VK_KHR_cooperative_matrix + VK_QCOM_cooperative_matrix_conversion)",
+    "Xclipse/RADV GPUs with coopmat"
+   ],
+   "gain": "Workaround for Mesa/driver coopmat compiler crashes (Issue #16339) or AMD proprietary driver < 2.0.424 coopmat constant crashes.",
+   "loss": "Disables hardware matrix-core acceleration on supported GPUs, slowing prefill.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/29328",
+   "how_to_see_that_it_is_on": "ggml_vulkan: 0 = ... | matrix cores: none",
+   "crashes": [
+    "Issue #16339: Mesa driver changes broke coopmat shader compilation; setting =1 avoids crash."
+   ]
+  },
+  {
+   "switch": "GGML_VK_DISABLE_BFLOAT16=1 / GGML_VK_DISABLE_DOT2=1",
+   "what_it_does": "Disables VK_KHR_shader_bfloat16 or mixed FP16-dot2-FP32acc Vulkan shader paths.",
+   "since_version": "2025-2026 (ggml-vulkan.cpp)",
+   "chips": [
+    "Mobile GPUs exposing experimental BF16/dot2 Vulkan extensions (Xclipse/RADV, newer Adreno)"
+   ],
+   "gain": "Stability workaround if driver miscompiles BF16 or dot2 shaders.",
+   "loss": "Falls back to FP32/standard FP16 shaders.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "ggml_vulkan: 0 = ... | fp16: 1 (instead of dot2) | bf16: 0 | ...",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_VK_PREFER_HOST_MEMORY=1",
+   "what_it_does": "Prefers HOST_VISIBLE | HOST_COHERENT memory heaps over DEVICE_LOCAL heaps for Vulkan buffer allocations.",
+   "since_version": "2024 (ggml-vulkan.cpp)",
+   "chips": [
+    "UMA Android SoCs (Adreno, Mali, Xclipse) where CPU and GPU share LPDDR5X"
+   ],
+   "gain": "Can avoid redundant staging copies on UMA devices where DEVICE_LOCAL is not host-visible, or bypass small device-local heap caps.",
+   "loss": "May disable GPU-side L2/SLC cacheability flags on some mobile drivers, slowing GPU memory bandwidth.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "Visible in Vulkan memory allocation logs when GGML_VK_MEMORY_LOGGER=1.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1 / GGML_VK_ALLOW_SYSMEM_FALLBACK=1",
+   "what_it_does": "DISABLE_HOST_VISIBLE_VIDMEM avoids allocating from DEVICE_LOCAL+HOST_VISIBLE (ReBAR/UMA) heaps directly; ALLOW_SYSMEM_FALLBACK permits spilling allocations to system memory if device-local heap is full.",
+   "since_version": "2024-2025 (ggml-vulkan.cpp)",
+   "chips": [
+    "All Vulkan mobile GPUs"
+   ],
+   "gain": "ALLOW_SYSMEM_FALLBACK prevents hard OOM crashes when model+KV slightly exceeds reported GPU heap.",
+   "loss": "DISABLE_HOST_VISIBLE_VIDMEM forces staging buffers on UMA phones, increasing RAM usage and latency.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "ggml_vulkan: 0 = ... | uma: <0|1> | rebar: <0|1> (and GGML_VK_MEMORY_LOGGER=1).",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_VK_FORCE_MAX_ALLOCATION_SIZE=<bytes> / GGML_VK_FORCE_MAX_BUFFER_SIZE=<bytes>",
+   "what_it_does": "Overrides the driver-reported maxMemoryAllocationSize / maxBufferSize limits in bytes.",
+   "since_version": "2024-2025 (ggml-vulkan.cpp)",
+   "chips": [
+    "Android Vulkan drivers (Mali/Adreno/Xclipse) that cap single allocations at 256 MB-1 GB or misreport huge limits"
+   ],
+   "gain": "Lowering to e.g. 268435456 (256 MB) splits large model buffers into smaller Vulkan allocations, avoiding VK_ERROR_OUT_OF_DEVICE_MEMORY on fragmented Android RAM.",
+   "loss": "Too small a value increases descriptor/allocation count and can fail if a single tensor exceeds the cap.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "Visible in GGML_VK_MEMORY_LOGGER=1 output.",
+   "crashes": [
+    "Setting higher than actual driver limit causes VK_ERROR_OUT_OF_DEVICE_MEMORY."
+   ]
+  },
+  {
+   "switch": "GGML_VK_SUBALLOCATION_BLOCK_SIZE=<bytes>",
+   "what_it_does": "Sets the block size for Vulkan's internal buffer suballocator.",
+   "since_version": "2025-2026 (ggml-vulkan.cpp)",
+   "chips": [
+    "Memory-constrained Android phones (6-12 GB RAM)"
+   ],
+   "gain": "Smaller block sizes reduce wasted slack memory on Android phones near the RAM ceiling.",
+   "loss": "More vkAllocateMemory calls if set too small.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "Visible in GGML_VK_MEMORY_LOGGER=1 output.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_VK_MAX_NODES_PER_SUBMIT=<N>",
+   "what_it_does": "Limits how many ggml compute nodes are batched into a single Vulkan vkQueueSubmit call.",
+   "since_version": "2025-2026 (ggml-vulkan.cpp)",
+   "chips": [
+    "Android mobile GPUs (Adreno/Mali/Xclipse) with short GPU watchdog/TDR timeouts"
+   ],
+   "gain": "Lowering N prevents Android GPU watchdog resets (VK_ERROR_DEVICE_LOST) during long prefill batches on slow mobile GPUs.",
+   "loss": "Very low N increases CPU-GPU submission overhead and reduces decode t/s.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "Visible with GGML_VK_SYNC_LOGGER=1.",
+   "crashes": [
+    "None known (mitigates VK_ERROR_DEVICE_LOST)."
+   ]
+  },
+  {
+   "switch": "GGML_VK_DISABLE_ASYNC=1 / GGML_VK_SERIALIZE_SUBMISSIONS=1",
+   "what_it_does": "DISABLE_ASYNC disables asynchronous host-device transfers/execution; SERIALIZE_SUBMISSIONS forces strict synchronization between Vulkan queue submissions.",
+   "since_version": "2025-2026 (ggml-vulkan.cpp)",
+   "chips": [
+    "Android Mali/Adreno/Xclipse drivers with timeline-semaphore or async-queue bugs"
+   ],
+   "gain": "Workaround for race conditions, corruption, or QueueSubmit crashes on buggy mobile drivers.",
+   "loss": "Measurable latency penalty from losing CPU-GPU overlap.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "Visible with GGML_VK_SYNC_LOGGER=1.",
+   "crashes": [
+    "None known (stability workaround)."
+   ]
+  },
+  {
+   "switch": "GGML_VK_DISABLE_FUSION=1 / GGML_VK_DISABLE_GRAPH_OPTIMIZE=1 / GGML_VK_DISABLE_GRAPH_REPLAY=1",
+   "what_it_does": "Disables Vulkan operator fusion (e.g. RMSNorm+Mul, SwiGLU), graph-level optimizations, or command-buffer graph replay.",
+   "since_version": "2025-2026 (ggml-vulkan.cpp)",
+   "chips": [
+    "All Vulkan GPUs (debugging/stability)"
+   ],
+   "gain": "Isolates driver shader-compilation or synchronization bugs in fused kernels or replayed command buffers.",
+   "loss": "Hurts token-generation throughput (fusion saves memory bandwidth; graph replay saves CPU submission overhead).",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "Visible with GGML_VK_PERF_LOGGER=1 (shows unfused op list).",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_VK_DISABLE_MMVQ=1 / GGML_VK_FORCE_MMVQ=1",
+   "what_it_does": "Forces off or on the matrix-vector quantized (MMVQ) Vulkan shaders used for small-batch / token-generation decode.",
+   "since_version": "2025-2026 (ggml-vulkan.cpp)",
+   "chips": [
+    "Adreno, Mali, Xclipse GPUs (decode tuning)"
+   ],
+   "gain": "Unmeasured on Android; FORCE_MMVQ can speed up small-batch decode on GPUs where generic mul_mat_vec is slower; DISABLE_MMVQ works around driver bugs in quantized vector shaders.",
+   "loss": "Forcing MMVQ on large batches or unsupported subgroup sizes degrades performance.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "Visible with GGML_VK_PERF_LOGGER=1 (kernel names).",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_VK_DISABLE_STREAM_K=1 / GGML_VK_FORCE_STREAM_K=1",
+   "what_it_does": "Disables or forces Stream-K work-stealing matmul partitioning in Vulkan shaders.",
+   "since_version": "2025-2026 (ggml-vulkan.cpp)",
+   "chips": [
+    "Low-CU mobile GPUs (Adreno/Mali/Xclipse)"
+   ],
+   "gain": "Unmeasured on Android; Stream-K improves CU occupancy on awkward matrix shapes during prefill.",
+   "loss": "Can add atomic-reduction overhead on some mobile GPUs; DISABLE_STREAM_K avoids driver bugs in cross-workgroup synchronization.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "Visible with GGML_VK_PERF_LOGGER=1.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_VK_SPIRV_OPT=<0|1> / GGML_VK_AVOID_8BIT_VECTORS=<0|1>",
+   "what_it_does": "SPIRV_OPT controls runtime SPIR-V optimization; AVOID_8BIT_VECTORS avoids 8-bit vector loads/arithmetic in shaders on drivers that scalarize or miscompile them.",
+   "since_version": "2026 (ggml-vulkan.cpp)",
+   "chips": [
+    "Mobile Vulkan drivers with weak 8-bit vector support or slow runtime SPIR-V compilation"
+   ],
+   "gain": "Unmeasured on Android; AVOID_8BIT_VECTORS can fix slowdown/miscompilation on GPUs without native 8-bit SIMD.",
+   "loss": "SPIRV_OPT=0 speeds up startup shader compile slightly at the cost of slower shader execution.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "No startup banner; affects generated shader pipelines.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_VK_DISABLE_FA_FLIP=1 / GGML_VK_FORCE_FA_FLIP / GGML_VK_FA_SPARSE_DISABLE=1",
+   "what_it_does": "Controls Vulkan Flash Attention loop-flipping (coopmat1 Q/K tile orientation) and sparse-mask FA skipping.",
+   "since_version": "2026 (ggml-vulkan.cpp)",
+   "chips": [
+    "Mobile GPUs using Vulkan Flash Attention"
+   ],
+   "gain": "Unmeasured on Android; tuning FA flip can reduce shared-memory pressure on specific subgroup/coopmat layouts.",
+   "loss": "Suboptimal FA tile layout slows long-context prefill.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "Visible with GGML_VK_PERF_LOGGER=1.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_OP_OFFLOAD_MIN_BATCH=<N>",
+   "what_it_does": "Minimum batch size required before ggml-vulkan offloads CPU-resident ops (e.g. MoE or unoffloaded layers) to the Vulkan GPU (default 32).",
+   "since_version": "2025-2026 (ggml-vulkan.cpp)",
+   "chips": [
+    "Hybrid CPU+Vulkan Android builds (especially MoE models)"
+   ],
+   "gain": "Tuning lower (e.g. 8 or 16) or higher (e.g. 64) shifts the prefill crossover point between CPU and mobile GPU.",
+   "loss": "Setting too low causes expensive CPU->GPU copies on tiny decode batches.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "Visible with GGML_SCHED_DEBUG=2.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "Vulkan Pipeline / Shader Disk Cache (VkPipelineCache / MESA_SHADER_CACHE_DIR)",
+   "what_it_does": "Verified directly from ggml-vulkan.cpp (2da0b02475e8): upstream llama.cpp has NO built-in GGML_VK_PIPELINE_CACHE env var or disk VkPipelineCache serialization. Shader disk caching is either driver-managed (e.g. MESA_SHADER_CACHE_DIR for RADV/Turnip, Android app ShaderCache) or a downstream patch (such as Meridian's own Vulkan pipeline-cache patch).",
+   "since_version": "Not in upstream as of 2026-12-28 (driver env MESA_SHADER_CACHE_DIR on Mesa/RADV/Turnip)",
+   "chips": [
+    "All Android Vulkan GPUs (huge cold-start reduction on Xclipse/RADV and Adreno/Turnip)"
+   ],
+   "gain": "Cuts Vulkan startup shader compilation from several seconds to sub-second on warm starts when enabled via driver cache or downstream VkPipelineCache patch.",
+   "loss": "Uses a few MB of app cache storage; stale cache after driver update must be invalidated by driver UUID.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-vulkan/ggml-vulkan.cpp",
+   "how_to_see_that_it_is_on": "Driver-dependent (e.g. cache files created in MESA_SHADER_CACHE_DIR; no upstream llama.cpp log line).",
+   "crashes": [
+    "Corrupted vendor shader cache can crash vkCreateComputePipelines if not keyed by pipelineCacheUUID."
+   ]
+  },
+  {
+   "switch": "-DGGML_OPENCL=ON",
+   "what_it_does": "Enables the OpenCL GPU backend, primarily engineered and tuned for Qualcomm Adreno GPUs on Android and Windows-on-Snapdragon.",
+   "since_version": "Rewritten Adreno OpenCL backend 2024-2026 (docs/backend/OPENCL.md)",
+   "chips": [
+    "Qualcomm Adreno 619/642L (partial), Adreno 730/740/750/830/840/850 (Snapdragon 8+ Gen 1 through 8 Elite Extreme Gen 6)"
+   ],
+   "gain": "High-bandwidth GPU offload on Snapdragon phones without Vulkan shader-compile overhead; supports Q4_0, Q4_K, Q6_K, Q8_0, MXFP4.",
+   "loss": "Not optimized for Mali or Xclipse; requires libOpenCL.so (system /vendor/lib64/libOpenCL.so on Snapdragon).",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/docs/backend/OPENCL.md",
+   "how_to_see_that_it_is_on": "ggml_opencl: OpenCL device: QUALCOMM Adreno(TM) ...",
+   "crashes": [
+    "Issue #13115: Adreno 610 unsupported/fails; Issue #21501: FA crash on Adreno 830."
+   ]
+  },
+  {
+   "switch": "-DGGML_OPENCL_EMBED_KERNELS=ON|OFF",
+   "what_it_does": "Embeds OpenCL C kernel source strings directly into the binary/libggml-opencl.so instead of loading .cl files from disk at runtime (default ON).",
+   "since_version": "2024 (ggml/CMakeLists.txt)",
+   "chips": [
+    "All Android OpenCL builds (keep ON for APK/CLI portability)"
+   ],
+   "gain": "Eliminates external .cl file path deployment issues on Android.",
+   "loss": "Slightly larger binary; cannot edit .cl kernels without rebuilding.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/docs/backend/OPENCL.md",
+   "how_to_see_that_it_is_on": "CMake: 'GGML_OPENCL_EMBED_KERNELS=ON' (no runtime banner).",
+   "crashes": [
+    "With OFF, fails at startup if .cl files are not in the working directory."
+   ]
+  },
+  {
+   "switch": "-DGGML_OPENCL_USE_ADRENO_KERNELS=ON|OFF",
+   "what_it_does": "Enables Qualcomm Adreno-specific OpenCL kernels (SOA quantized weight flattening GGML_OPENCL_SOA_Q, cl_qcom_subgroup_shuffle, image2d texture reads). Default ON.",
+   "since_version": "2024 (ggml/CMakeLists.txt)",
+   "chips": [
+    "Qualcomm Adreno 7xx/8xx (Snapdragon 8 Gen 2/3, 8 Elite, 8 Elite Gen 5/6)"
+   ],
+   "gain": "Substantially faster Q4_0/Q4_K/Q6_K decode and prefill on Adreno vs generic OpenCL kernels (which are fallback-only).",
+   "loss": "Specific to Adreno; disable if testing non-Adreno OpenCL GPUs.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/docs/backend/OPENCL.md",
+   "how_to_see_that_it_is_on": "ggml_opencl: using kernels optimized for Adreno (GGML_OPENCL_USE_ADRENO_KERNELS)",
+   "crashes": [
+    "None known on Adreno 730+."
+   ]
+  },
+  {
+   "switch": "-DGGML_OPENCL_USE_ADRENO_BIN_KERNELS=ON|OFF (and GGML_OPENCL_ADRENO_BIN_KERNELS_FETCH=ON|OFF)",
+   "what_it_does": "Allows loading Qualcomm's precompiled binary kernel library (libadreno-opencl-kernels.so on Android arm64) containing inline-assembly prompt-processing kernels for MUL_MAT, MUL_MAT_ID (MoE), and FLASH_ATTN_EXT. Both default ON.",
+   "since_version": "PR #23042 (2026-07-01)",
+   "chips": [
+    "Adreno 840, Adreno 850 (Snapdragon 8 Elite Gen 5/6), Adreno X1-85 / X2-45/85/90 (older Adreno 830/750 fall back to builtin kernels)"
+   ],
+   "gain": "Official docs/backend/OPENCL.md reports ~1.5x faster prompt processing (pp512) for dense models and ~1.1x faster for MoE models with K-quant experts on X2-90; token generation unchanged.",
+   "loss": "Proprietary Qualcomm binary license (LICENSE-adreno-opencl-kernels.txt — check GPLv3 compatibility!); requires shipping libadreno-opencl-kernels.so alongside libggml-opencl.so.",
+   "link": "https://github.com/ggml-org/llama.cpp/commit/4fc4ec5541b243957ae5099edb67372f8f3b550e",
+   "how_to_see_that_it_is_on": "Logs loading of libadreno-opencl-kernels.so at OpenCL backend init.",
+   "crashes": [
+    "None known (gracefully falls back to builtin kernels if .so is missing)."
+   ]
+  },
+  {
+   "switch": "-DGGML_OPENCL_PROFILING=ON|OFF",
+   "what_it_does": "Enables CL_QUEUE_PROFILING_ENABLE event timing per OpenCL kernel (default OFF).",
+   "since_version": "2024 (ggml/CMakeLists.txt)",
+   "chips": [
+    "Debugging only"
+   ],
+   "gain": "None (profiling only).",
+   "loss": "Increases kernel dispatch overhead.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-opencl/ggml-opencl.cpp",
+   "how_to_see_that_it_is_on": "ggml_opencl: OpenCL profiling enabled",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "-DGGML_OPENCL_TARGET_VERSION=<ver>",
+   "what_it_does": "Sets CL_TARGET_OPENCL_VERSION API macro (default 300 for OpenCL 3.0).",
+   "since_version": "2024 (ggml/CMakeLists.txt)",
+   "chips": [
+    "Adreno 7xx/8xx (OpenCL 3.0); set 200 for older Adreno 6xx drivers"
+   ],
+   "gain": "Allows using OpenCL 3.0 features on modern Snapdragon drivers.",
+   "loss": "None.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/CMakeLists.txt",
+   "how_to_see_that_it_is_on": "ggml_opencl: OpenCL driver: OpenCL 3.0 QUALCOMM build: ...",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_OPENCL_PLATFORM=<idx|substr> / GGML_OPENCL_DEVICE=<idx|substr>",
+   "what_it_does": "Selects the OpenCL platform and device by index or name/vendor substring.",
+   "since_version": "2024 (ggml-opencl.cpp)",
+   "chips": [
+    "All OpenCL devices"
+   ],
+   "gain": "Deterministic GPU selection when multiple OpenCL ICDs exist.",
+   "loss": "None.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/docs/backend/OPENCL.md",
+   "how_to_see_that_it_is_on": "ggml_opencl: selected platform: '<name>' / ggml_opencl: device: '<name>'",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_OPENCL_KERNEL_CACHE_DIR=<path|off>",
+   "what_it_does": "Sets directory for OpenCL compiled program binary cache, or 'off' to disable caching.",
+   "since_version": "2025-2026 (docs/backend/OPENCL.md)",
+   "chips": [
+    "All Android Adreno OpenCL devices"
+   ],
+   "gain": "Avoids multi-second OpenCL kernel JIT compilation on every Android app launch.",
+   "loss": "Uses small cache directory space; must point to a writable path (e.g. app cache dir or Termux $TMPDIR).",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/docs/backend/OPENCL.md",
+   "how_to_see_that_it_is_on": "Binary cache files written into <GGML_OPENCL_KERNEL_CACHE_DIR>.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_OPENCL_PIN_DRIVER_CORES=<0|1>",
+   "what_it_does": "On Android and Linux, pins the OpenCL driver's worker threads to the fast CPU cores during backend startup (default 1; set 0 to disable).",
+   "since_version": "2025-2026 (ggml-opencl.cpp / OPENCL.md)",
+   "chips": [
+    "All Android Snapdragon big.LITTLE SoCs"
+   ],
+   "gain": "Speeds up OpenCL kernel compilation and reduces driver submission jitter on big.LITTLE Android phones.",
+   "loss": "May compete with CPU threads if running hybrid CPU+OpenCL offload.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/docs/backend/OPENCL.md",
+   "how_to_see_that_it_is_on": "Default ON (no log line unless disabled or affinity call fails).",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_OPENCL_ADRENO_USE_LARGE_BUFFER=1",
+   "what_it_does": "When set, retries failed OpenCL buffer allocations using Qualcomm's cl_qcom_large_buffer extension on drivers that support it.",
+   "since_version": "2025-2026 (ggml-opencl.cpp / OPENCL.md)",
+   "chips": [
+    "Qualcomm Adreno 7xx/8xx with cl_qcom_large_buffer support"
+   ],
+   "gain": "Allows allocating single model/KV buffers larger than CL_DEVICE_MAX_MEM_ALLOC_SIZE (often 1-2 GB on Android Adreno).",
+   "loss": "None when supported; ignored if driver lacks extension.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-opencl/ggml-opencl.cpp",
+   "how_to_see_that_it_is_on": "ggml_opencl: Adreno large buffer enabled",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_OPENCL_ADRENO_XMEM_GEMM=1",
+   "what_it_does": "Opt-in Adreno xmem F16xF32 GEMM path for OpenCL prefill (N > 1) using temporary weight prepacking (requires GGML_OPENCL_USE_ADRENO_KERNELS=ON).",
+   "since_version": "PR #22755 (2026-05-12)",
+   "chips": [
+    "Qualcomm Adreno 7xx/8xx GPUs"
+   ],
+   "gain": "Accelerates F16xF32 prompt-processing GEMM on Adreno (token generation GEMV unaffected).",
+   "loss": "Adds temporary weight prepack buffer overhead.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/22755",
+   "how_to_see_that_it_is_on": "ggml_opencl: Adreno xmem F16xF32 GEMM enabled (temporary weight prepack)",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_OPENCL_FA_GMEM=1",
+   "what_it_does": "Enables Flash Attention in Qualcomm on-chip global memory (cl_qcom_onchip_global_memory) for F16 KV cache on Adreno A8x and X2 GPUs (default 0).",
+   "since_version": "2026 (docs/backend/OPENCL.md)",
+   "chips": [
+    "Adreno 830/840/850 (Snapdragon 8 Elite / Gen 5 / Gen 6) and Adreno X2"
+   ],
+   "gain": "Keeps FA intermediate state in on-chip GMEM, cutting external LPDDR traffic during decode and prefill (unmeasured exact Android delta in docs).",
+   "loss": "Does not apply to quantized KV caches, ALiBi, or logit softcapping.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/docs/backend/OPENCL.md",
+   "how_to_see_that_it_is_on": "ggml_opencl: on-chip global mem size: <N> KB (when supported by device).",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_OPENCL_FA_COOPMAT=<0|1> / GGML_OPENCL_ADRENO_E17_QUIRKS=1 / GGML_OPENCL_DISABLE_FUSION=1",
+   "what_it_does": "FA_COOPMAT=0 disables cooperative-matrix FA on Adreno 850 (default on); E17_QUIRKS=1 enables Adreno E17 compiler workarounds; DISABLE_FUSION=1 disables OpenCL op fusion.",
+   "since_version": "2026 (docs/backend/OPENCL.md)",
+   "chips": [
+    "Adreno 850 (FA_COOPMAT), Adreno drivers with E17 OpenCL compiler"
+   ],
+   "gain": "Stability/correctness workarounds for specific Adreno driver compiler bugs.",
+   "loss": "Disabling coopmat FA or fusion lowers GPU throughput.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/docs/backend/OPENCL.md",
+   "how_to_see_that_it_is_on": "No startup banner; affects kernel selection.",
+   "crashes": [
+    "None known (workarounds)."
+   ]
+  },
+  {
+   "switch": "GGML_OPENCL_MOE_RAGGED_FP16 / GGML_OPENCL_MOE_RAGGED_GRAN / GGML_OPENCL_FUSE_MOE_BIAS_GLU",
+   "what_it_does": "Experimental runtime env vars controlling ragged FP16 MoE expert dispatch granularity and fused MoE bias+GLU kernels on OpenCL.",
+   "since_version": "2026 (ggml-opencl.cpp)",
+   "chips": [
+    "Qualcomm Adreno 7xx/8xx running MoE models"
+   ],
+   "gain": "Unmeasured on Android; improves MoE prefill efficiency on Adreno.",
+   "loss": "Experimental internal tuning knobs that may change without notice.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-opencl/ggml-opencl.cpp",
+   "how_to_see_that_it_is_on": "No startup banner.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "-DGGML_HEXAGON=ON (and GGML_HEXAGON_STUB, GGML_HEXAGON_HTP_BUILD_TYPE, GGML_HEXAGON_HTP_CERT)",
+   "what_it_does": "Enables the upstream Qualcomm Hexagon NPU (HTP via FastRPC) backend, building libggml-hexagon.so and per-arch DSP skeleton libraries (libggml-htp-v73/v75/v79/v81.so). Requires Qualcomm Hexagon SDK (or GGML_HEXAGON_STUB=ON for stub builds). Note: there is no GGML_QNN option in upstream llama.cpp as of Dec 28, 2026.",
+   "since_version": "2025-2026 (HMX added in PR #20693, 2026-03-19; DMA opts PR #21137)",
+   "chips": [
+    "Snapdragon 8 Gen 2 (v73), 8 Gen 3 (v75), 8 Elite (v79), 8 Elite Gen 5 (v81), 8 Elite Extreme Gen 6 (v85)"
+   ],
+   "gain": "docs/backend/snapdragon/README.md shows Gemma-2-2B-it Q4_0 on Hexagon v79 (HTP0:0) reaching ~3200 t/s prompt eval (1024 tokens in 320 ms) and 47.62 t/s generation.",
+   "loss": "Requires Qualcomm Hexagon SDK toolchain Docker container; unsigned HTP skels require test-signing/developer mode on Android; limited quant/op coverage (unsupported ops fall back to CPU).",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/docs/backend/snapdragon/README.md",
+   "how_to_see_that_it_is_on": "ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1 / ggml-hex: Hexagon Arch version v79, DMA64 enabled",
+   "crashes": [
+    "Fails to open CDSP session if FastRPC permissions/SELinux block unsigned DSP libraries (unless signed via GGML_HEXAGON_HTP_CERT)."
+   ]
+  },
+  {
+   "switch": "GGML_HEXAGON_DEVICES=<list> (replaces deprecated GGML_HEXAGON_NDEV)",
+   "what_it_does": "Selects which Hexagon HTP sessions/devices to expose (e.g. 'HTP0' or multi-session 'HTP0:0,HTP0:1'; arch < v75 is forced to 1 session).",
+   "since_version": "2026 (ggml-hexagon.cpp)",
+   "chips": [
+    "Snapdragon 8 Gen 2/3, 8 Elite, 8 Elite Gen 5/6"
+   ],
+   "gain": "Multi-session on v75+ allows tensor/layer splitting across HTP instances.",
+   "loss": "Multi-session splits VTCM per session and is disallowed below v75.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-hexagon/ggml-hexagon.cpp",
+   "how_to_see_that_it_is_on": "ggml-hex: device 0: HTP0:0 (phys=0, virt=0, domain=cdsp:...)",
+   "crashes": [
+    "Logs 'DEPRECATED: GGML_HEXAGON_NDEV is deprecated. use GGML_HEXAGON_DEVICES instead'."
+   ]
+  },
+  {
+   "switch": "GGML_HEXAGON_ARCH=<73|75|79|81|85>",
+   "what_it_does": "Overrides autodetected Hexagon DSP architecture version (clamped to v73..v85).",
+   "since_version": "2026 (ggml-hexagon.cpp)",
+   "chips": [
+    "Snapdragon 8 Gen 2 (73), 8 Gen 3 (75), 8 Elite (79), 8 Elite Gen 5 (81), Gen 6 (85)"
+   ],
+   "gain": "Allows forcing a compatible skel version if runtime detection misidentifies the SoC.",
+   "loss": "Forcing an arch newer than hardware fails to load or crashes on CDSP.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-hexagon/ggml-hexagon.cpp",
+   "how_to_see_that_it_is_on": "ggml-hex: Hexagon Arch version v<N>, DMA64 <enabled|disabled>",
+   "crashes": [
+    "CDSP session failure if set above physical hardware arch."
+   ]
+  },
+  {
+   "switch": "GGML_HEXAGON_NHMX=<0|1> / GGML_HEXAGON_NHVX=<N>",
+   "what_it_does": "NHMX controls Hexagon Matrix Extensions (1=enable HMX, 0=HVX vector-only, default 1); NHVX overrides active HVX vector thread count.",
+   "since_version": "PR #20693 (2026-03-19, renamed from GGML_HEXAGON_USE_HMX)",
+   "chips": [
+    "Snapdragon 8 Gen 2/3, 8 Elite, 8 Elite Gen 5/6"
+   ],
+   "gain": "HMX accelerates Q4_0/Q8_0/FP16 matrix multiply on the dedicated Hexagon matrix unit (massive prefill speedup vs HVX-only).",
+   "loss": "Setting NHMX=0 drops to HVX vector throughput; useful for isolating HMX accuracy/crash bugs.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/20693",
+   "how_to_see_that_it_is_on": "Visible in ggml-hex session init / GGML_HEXAGON_VERBOSE=1.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_HEXAGON_POWER_MODE=<mode>",
+   "what_it_does": "Sets Qualcomm DCVS/HMX power profile at session start: burst (default), sustained_high_performance, high_performance, balanced, low_balanced, high_power_saver, power_saver, low_power_saver.",
+   "since_version": "2026 (ggml-hexagon.cpp)",
+   "chips": [
+    "All Snapdragon Hexagon HTP SoCs"
+   ],
+   "gain": "burst maximizes peak clock/prefill speed; sustained_high_performance prevents thermal throttling during long sessions.",
+   "loss": "burst increases battery drain and heat; power_saver modes sharply reduce t/s.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-hexagon/ggml-hexagon.cpp",
+   "how_to_see_that_it_is_on": "ggml-hex: HTP0:0 power mode: <mode>",
+   "crashes": [
+    "Unknown mode logs warning and falls back to 'burst'."
+   ]
+  },
+  {
+   "switch": "GGML_HEXAGON_MM_SELECT=<0..3> / GGML_HEXAGON_FA_SELECT=<0..3>",
+   "what_it_does": "Selects execution tier for Hexagon matmul (MM) and Flash Attention (FA): 3 = W8A8 INT HMX -> FP16 HMX -> HVX -> CPU (default), 2 = FP16 HMX -> HVX -> CPU, 1 = HVX -> CPU, 0 = CPU.",
+   "since_version": "2026 (ggml-hexagon.cpp)",
+   "chips": [
+    "Snapdragon 8 Gen 2/3, 8 Elite, 8 Elite Gen 5/6"
+   ],
+   "gain": "Tier 3 (W8A8 INT HMX) gives highest prefill throughput; Tier 2 (FP16 HMX) improves numerical precision when W8A8 quantization hurts quality.",
+   "loss": "Lower tiers trade HMX throughput for precision or compatibility (v73 multi-session defaults FA_SELECT=2).",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-hexagon/ggml-hexagon.cpp",
+   "how_to_see_that_it_is_on": "ggml-hex: defaulting FA_SELECT=2 on multi-session v73 hardware (or GGML_HEXAGON_VERBOSE=1).",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_HEXAGON_VTCM_SIZE=<bytes> / GGML_HEXAGON_DMA64=<0|1> / GGML_HEXAGON_RT_REPACK=<0|1>",
+   "what_it_does": "VTCM_SIZE overrides tightly-coupled DSP SRAM budget (0=auto); DMA64 toggles 64-bit HTP DMA descriptors; RT_REPACK controls runtime weight repacking for HTP.",
+   "since_version": "2026 (ggml-hexagon.cpp; DMA opts PR #21137)",
+   "chips": [
+    "Snapdragon 8 Gen 2/3, 8 Elite, 8 Elite Gen 5/6"
+   ],
+   "gain": "Proper VTCM sizing and DMA64 avoid VTCM-TOO-SMALL errors and maximize HTP memory streaming (PR #21137 fixed DMA regressions).",
+   "loss": "Oversizing VTCM_SIZE beyond physical SRAM fails session allocation.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/21137",
+   "how_to_see_that_it_is_on": "ggml-hex: Hexagon Arch version v<N>, DMA64 <enabled|disabled>",
+   "crashes": [
+    "HTP_STATUS_VTCM_TOO_SMALL if VTCM budget is insufficient."
+   ]
+  },
+  {
+   "switch": "GGML_HEXAGON_OPBATCH / GGML_HEXAGON_OPQUEUE / GGML_HEXAGON_OPPOLL / GGML_HEXAGON_OPFUSION",
+   "what_it_does": "Tunes FastRPC op batching, queue depth, completion polling, and operator fusion between CPU host and Hexagon CDSP.",
+   "since_version": "2026 (ggml-hexagon.cpp)",
+   "chips": [
+    "All Snapdragon Hexagon HTP SoCs"
+   ],
+   "gain": "Unmeasured individually; batching/polling reduces FastRPC IPC latency per token.",
+   "loss": "Aggressive polling burns CPU power while waiting on DSP.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-hexagon/ggml-hexagon.cpp",
+   "how_to_see_that_it_is_on": "Visible with GGML_HEXAGON_VERBOSE=1.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_HEXAGON_PROFILE=<mode> / GGML_HEXAGON_VERBOSE=<level>",
+   "what_it_does": "Enables basic/extended Hexagon PMU hardware op profiling (PR #22269) and verbose session/op logging.",
+   "since_version": "PR #22269 (2026)",
+   "chips": [
+    "All Snapdragon Hexagon HTP SoCs (debugging/benchmarking)"
+   ],
+   "gain": "None (profiling/diagnostics).",
+   "loss": "Adds profiling overhead when enabled.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/22269",
+   "how_to_see_that_it_is_on": "ggml-hex: Profiling mode <N> : pmu-evt [ ... ]",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "-t, --threads <N>",
+   "what_it_does": "Sets the number of CPU threads for token generation (decode).",
+   "since_version": "Initial llama.cpp",
+   "chips": [
+    "All Android arm64 SoCs (CRITICAL on big.LITTLE / MediaTek ARMv9)"
+   ],
+   "gain": "Setting N equal to the prime+big core count (typically 3-6, never all 8-10 cores) maximizes LPDDR5X bandwidth without little-core stragglers.",
+   "loss": "Issue #21763 (2026-04-11) documented a catastrophic ~100x performance collapse on MediaTek Dimensity ARMv9 when threads > big-core count.",
+   "link": "https://github.com/ggml-org/llama.cpp/issues/21763",
+   "how_to_see_that_it_is_on": "system_info: n_threads = <N> (n_threads_batch = <M>) / <total>",
+   "crashes": [
+    "None (severe barrier stalls, not a crash)."
+   ]
+  },
+  {
+   "switch": "-tb, --threads-batch <N>",
+   "what_it_does": "Sets the number of CPU threads for prompt processing (batch eval, N > 1) independently of decode (-t).",
+   "since_version": "b2000+ (common/arg.cpp)",
+   "chips": [
+    "All Android arm64 big.LITTLE SoCs"
+   ],
+   "gain": "Prompt processing is compute-bound (unlike memory-bound decode), so using more big/mid cores for -tb (e.g. -t 4 -tb 6) speeds up pp512 without hurting tg128.",
+   "loss": "Exceeding big+mid core count onto slow little cores still causes barrier stalls (Issue #21763).",
+   "link": "https://github.com/ggml-org/llama.cpp/issues/21763",
+   "how_to_see_that_it_is_on": "system_info: n_threads = <t> (n_threads_batch = <tb>) / <total>",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "-C, --cpu-mask <hex> (and -Cb, --cpu-mask-batch <hex>)",
+   "what_it_does": "Pins decode (and batch) worker threads to specific CPU cores via a hexadecimal bitmask (e.g. 0xF0 for cores 4-7).",
+   "since_version": "PR #7526 (2024); Android fix PR #26838 (merged 2026-08-10)",
+   "chips": [
+    "All Android arm64 big.LITTLE SoCs (Snapdragon, Exynos, Dimensity, Tensor)"
+   ],
+   "gain": "Eliminates Android EAS scheduler migration onto little cores and L2/L3 cache thrashing (Discussion #25256).",
+   "loss": "CRITICAL: Silently ignored on Android in all builds prior to PR #26838 (2026-08-10) because ggml-cpu.c checked __gnu_linux__ instead of __ANDROID__; use taskset as fallback on older builds.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/26838",
+   "how_to_see_that_it_is_on": "Verify via 'taskset -pc <tid>' or /proc/<pid>/task/*/status Cpus_allowed_list (no dedicated banner).",
+   "crashes": [
+    "None known (silently ignored on pre-PR-#26838 Android builds; see also Issue #26997)."
+   ]
+  },
+  {
+   "switch": "-Cr, --cpu-range <lo-hi> (and -Crb, --cpu-range-batch <lo-hi>)",
+   "what_it_does": "Convenience form of --cpu-mask specifying an inclusive core range (e.g. -Cr 4-7 or -Cr 6-9).",
+   "since_version": "PR #7526 (2024); Android fix PR #26838 (2026-08-10)",
+   "chips": [
+    "All Android arm64 big.LITTLE SoCs"
+   ],
+   "gain": "Same big-core pinning benefit as --cpu-mask with simpler syntax.",
+   "loss": "Same pre-PR-#26838 Android silent-ignore caveat as --cpu-mask.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/26838",
+   "how_to_see_that_it_is_on": "Verify via /proc/<pid>/task/*/status Cpus_allowed_list.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "--cpu-strict <0|1> (and --cpu-strict-batch <0|1>)",
+   "what_it_does": "When 1, binds each worker thread strictly to one distinct core within the --cpu-mask/--cpu-range instead of letting them float across the mask.",
+   "since_version": "PR #7526 (2024); Android fix PR #26838 (2026-08-10)",
+   "chips": [
+    "All Android arm64 big.LITTLE SoCs"
+   ],
+   "gain": "Prevents two workers from colliding on the same prime core and stabilizes L1/L2 cache locality.",
+   "loss": "If another Android background process preempts a strictly-pinned core, that worker cannot migrate to an idle sibling core.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/26838",
+   "how_to_see_that_it_is_on": "Verify per-thread Cpus_allowed_list has 1 CPU per worker.",
+   "crashes": [
+    "Silently ignored on Android prior to PR #26838."
+   ]
+  },
+  {
+   "switch": "--prio <0..3> (and --prio-batch <0..3>)",
+   "what_it_does": "Sets worker thread scheduling priority: 0=normal, 1=medium, 2=high, 3=realtime.",
+   "since_version": "PR #7526 (2024)",
+   "chips": [
+    "Android arm64 SoCs (non-root can usually only lower nice or request modest priority; realtime requires CAP_SYS_NICE)"
+   ],
+   "gain": "Unmeasured on Android; higher priority reduces preemption jitter from background apps when permitted.",
+   "loss": "On non-rooted Android, prio 2/3 fails setpriority/sched_setscheduler with EPERM and logs a warning.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/7526",
+   "how_to_see_that_it_is_on": "Logs 'set_process_priority: ...' warning if denied; check /proc/<pid>/stat priority field.",
+   "crashes": [
+    "None known (logs warning on EPERM)."
+   ]
+  },
+  {
+   "switch": "--poll <0..100> (and --poll-batch <0..100>)",
+   "what_it_does": "Controls how aggressively ggml_threadpool workers spin-poll before sleeping on a futex/condvar (0 = no polling / sleep immediately, 50 = default, 100 = max spin).",
+   "since_version": "PR #7526 (2024)",
+   "chips": [
+    "All Android arm64 SoCs (CRITICAL for battery/thermals and MediaTek ARMv9)"
+   ],
+   "gain": "Higher --poll (50-100) reduces barrier wake latency between layers during fast decode; lowering --poll to 0-10 cuts power/heat and can prevent severe spin-lock contention when threads compete with OS/GPU tasks.",
+   "loss": "High --poll (100) accelerates thermal throttling on phones and worsens stalls if any thread is preempted.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/7526",
+   "how_to_see_that_it_is_on": "Passed to ggml_threadpool_params.poll (no default startup log line).",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "OMP_NUM_THREADS / OMP_PROC_BIND / OMP_PLACES",
+   "what_it_does": "Standard OpenMP runtime environment variables controlling OpenMP thread count and core binding when built with -DGGML_OPENMP=ON.",
+   "since_version": "Initial llama.cpp (only active when GGML_OPENMP=ON)",
+   "chips": [
+    "Termux/Linux ARM64 builds with GGML_OPENMP=ON (no effect on official Android NDK builds where GGML_OPENMP=OFF)"
+   ],
+   "gain": "Setting OMP_PROC_BIND=close and OMP_PLACES=cores keeps OpenMP threads on adjacent cores.",
+   "loss": "Ignored when GGML_OPENMP=OFF; OMP_WAIT_POLICY=ACTIVE burns battery on Android.",
+   "link": "https://github.com/ggml-org/llama.cpp/pull/21647",
+   "how_to_see_that_it_is_on": "Set OMP_DISPLAY_ENV=TRUE to print active OpenMP settings at startup.",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "GGML_SCHED_DEBUG=<1|2> / GGML_SCHED_DEBUG_REALLOC=1",
+   "what_it_does": "Logs backend scheduler graph splits, per-op backend assignment (CPU vs Vulkan/OpenCL/Hexagon), and buffer reallocations.",
+   "since_version": "b3000+ (ggml/src/ggml-backend.cpp)",
+   "chips": [
+    "All Android arm64 SoCs (essential diagnostic for hybrid CPU+GPU/NPU offload)"
+   ],
+   "gain": "Reveals unexpected CPU fallbacks (graph splits) that silently kill GPU/NPU throughput.",
+   "loss": "Verbose stderr output slows execution while enabled.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/ggml/src/ggml-backend.cpp",
+   "how_to_see_that_it_is_on": "ggml_backend_sched_split_graph: ... / assigned <op> to <backend>",
+   "crashes": [
+    "None known."
+   ]
+  },
+  {
+   "switch": "--numa <distribute|isolate|numactl>",
+   "what_it_does": "Configures NUMA memory/thread placement on multi-socket systems (default: disabled).",
+   "since_version": "Initial llama.cpp",
+   "chips": [
+    "Not applicable to single-socket Android phones (single NUMA node)"
+   ],
+   "gain": "None on Android smartphones (all Android SoCs are single-node UMA).",
+   "loss": "May log unsupported/ignored NUMA warnings on Android kernels without CONFIG_NUMA.",
+   "link": "https://github.com/ggml-org/llama.cpp/blob/2da0b02475e852c933bc6613ca86b9a2161440ee/common/arg.cpp",
+   "how_to_see_that_it_is_on": "ggml_numa_init: ... (no effect on single-node Android).",
+   "crashes": [
+    "None known."
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "title": "Static Hot-Expert Pinning & Surgical Tensor Offloading (llama.cpp --override-tensor / --n-cpu-moe & MoE-CORE)",
+   "idea": "MoE routing follows a skewed power-law distribution where a subset of experts accounts for the majority of token activations across prompts. Static hot-expert pinning profiles expert activation frequencies on representative workloads and locks the highest-frequency experts permanently in RAM while leaving cold experts on disk or in a slower tier. In `llama.cpp`, surgical regex-based tensor overrides (`--override-tensor` / `-ot`) and layer-level placement (`--n-cpu-moe`) let the engine pin dense attention layers, shared experts, and hot routed experts in memory without page-fault eviction. MoE-CORE extends this principle by coordinating static residency with dynamic offloading capacity per layer so that high-skew layers receive more pinned slots than uniform layers. Because pinned experts never thrash through the OS page cache, every hit executes at full DRAM bandwidth with zero storage latency.",
+   "measured": "MoE-CORE: mean TPOT 38.0–44.8 ms vs 1,268.9–1,269.1 ms (vLLM Prefetch baseline) on DeepSeek-V4-Flash-W4A8, and 206.6–220.5 ms vs 5,941.5–5,941.8 ms on GLM-5.2-W4A8C8 under an 84 GB NPU memory cap (not measured on mobile). `llama.cpp` `--n-cpu-moe` / `-ot` is the baseline mechanism already yielding 9.6 t/s on Galaxy S26 (`build-moe`).",
+   "licence": "`ggml-org/llama.cpp`: MIT (GPL-3.0-or-later compatible). MoE-CORE (`arXiv 2610.01950`): no public code.",
+   "risk": "Domain shift (e.g., switching from Croatian chat to C++ code) shifts which experts are hot, wasting pinned RAM on stale experts; over-pinning starves the dynamic cache and triggers Android LMK kills if total RSS exceeds ~7–8 GB on a 12 GB phone.",
+   "links": [
+    "https://github.com/ggml-org/llama.cpp/pull/11397",
+    "https://github.com/ggml-org/llama.cpp/pull/15077",
+    "https://arxiv.org/abs/2610.01950"
+   ]
+  },
+  {
+   "title": "SwapMoE: Dynamic Virtual Expert Pinning & Swapping",
+   "idea": "SwapMoE constrains MoE memory usage to a strict tunable budget by maintaining a small resident pool of \"Virtual Experts\" in RAM that dynamically map onto the full set of model experts on storage. Instead of loading every missed expert immediately and blocking the token, SwapMoE scores expert importance online using recent activation statistics and routes cold misses temporarily through the closest resident Virtual Expert or swaps them asynchronously in the background. When an offloaded expert's importance exceeds the lowest-ranked Virtual Expert by a hysteresis threshold, a background thread swaps the weights into the Virtual Expert slot without stalling the foreground decode thread. This decouples the RAM footprint from the total expert count while bounding swap bandwidth under bursty routing. The mapping table is updated atomically between layers so inference remains lock-free during matrix multiplication.",
+   "measured": "Switch Transformer on text summarization: reduced memory consumption from 14.2 GiB to 4.7 GiB with 50% latency reduction and a 0.041 ROUGE-2 drop (desktop/server GPU; not measured on mobile).",
+   "licence": "no public code (paper-only; algorithm clean-room implementable under GPL-3.0-or-later).",
+   "risk": "Proxy-expert fallback degrades output quality on fine-grained 16/160 MoEs like MiniCPM5 if a critical niche expert (e.g., code syntax or Croatian morphology) is approximated by an unrelated Virtual Expert; lossless swapping without proxy fallback reverts to standard async caching.",
+   "links": [
+    "https://arxiv.org/abs/2308.15030"
+   ]
+  },
+  {
+   "title": "SiDA-MoE: Sparsity-Inspired Data-Aware Offline Hash-Table Pinning",
+   "idea": "SiDA-MoE exploits the strong correlation between input token identities (and n-gram contexts) and the experts activated in downstream MoE layers. Using an offline profiling pass, it builds a compact hash table that maps input token IDs or lightweight embedding hashes directly to their most likely activated experts across layers. During online inference, the runtime consults this hash table as soon as a prompt or generated token arrives, asynchronously loading predicted experts into the active memory tier while keeping dormant experts offloaded. Because hash lookup takes nanoseconds and requires zero neural-network forward pass, it adds negligible CPU overhead compared to learned predictors. Unpredicted misses fall back to synchronous loading so numerical output remains exact when exact mode is enabled.",
+   "measured": "Up to 3.93x throughput increase, up to 72% latency reduction, and up to 80% GPU memory saving with down to 1% accuracy drop (evaluated on Switch Transformer / MoE models on server GPU + host RAM; not measured on mobile).",
+   "licence": "`timlee0212/SiDA-MoE`: MIT (GPL-3.0-or-later compatible).",
+   "risk": "Early layers correlate strongly with surface token IDs, but deeper layers (layers 10–27 of MiniCPM5) depend on contextual semantics rather than raw token ID, causing low prediction accuracy and wasted UFS bandwidth in deep layers.",
+   "links": [
+    "https://arxiv.org/abs/2310.18859",
+    "https://github.com/timlee0212/SiDA-MoE"
+   ]
+  },
+  {
+   "title": "Mixtral-Offloading: Per-Layer LRU Cache with Mixed Quantization & Speculative Loading",
+   "idea": "Mixtral-Offloading places dense attention weights permanently in fast memory and manages offloaded MoE experts through a fixed-size per-layer Least Recently Used (LRU) cache. Because MoE routing exhibits strong temporal locality across consecutive decode tokens, keeping recently used experts resident avoids re-fetching them on the next token. To further hide transfer latency, it combines the LRU cache with speculative loading that guesses the next layer's experts from the current layer's hidden state before attention finishes. It also applies tighter quantization (2–3 bit HQQ) to experts than to attention layers so more experts fit inside the cache budget. This establishes the canonical baseline architecture for consumer-hardware MoE offloading.",
+   "measured": "Mixtral-8x7B-Instruct with 2-bit HQQ experts: 3.061 t/s (A100), 2.655 t/s (RTX 3080 Mobile), 2.278 t/s (RTX 3060), 2.092 t/s (Colab T4); with 3-bit experts: 2.845 / 2.475 / 2.038 / 1.603 t/s (desktop/laptop/cloud GPUs; not measured on mobile).",
+   "licence": "`dvmazur/mixtral-offloading`: MIT (GPL-3.0-or-later compatible).",
+   "risk": "Pure LRU suffers severe capacity cliffs on fine-grained 16/160 MoEs (as proven by Routide `arXiv 2609.29032`, where 512 MiB LRU dropped to 0.00% hit rate due to cyclic eviction across 16 active experts per layer).",
+   "links": [
+    "https://arxiv.org/abs/2312.17238",
+    "https://github.com/dvmazur/mixtral-offloading"
+   ]
+  },
+  {
+   "title": "MoE-Infinity: Sparsity-Aware Expert Activation Matrix (EAM) & Priority Cache",
+   "idea": "MoE-Infinity observes that single-user MoE decode exhibits sequence-level sparsity where each conversation activates a distinct, persistent subset of experts across layers. It records an Expert Activation Matrix (EAM) for every active request, tracking how often each expert in each layer has been triggered during the current sequence and historical traces. Cache replacement prioritizes experts using an EAM-weighted score rather than plain recency, protecting sequence-hot experts from being evicted by one-off outliers. Simultaneously, it computes cross-layer transition probabilities from the EAM to prefetch the next layer's most likely experts in advance. This sequence-aware tracing adapts automatically when a user switches topics without needing offline retraining.",
+   "measured": "Evaluated on NVIDIA RTX A5000 (24 GB, PCIe 4.0 32 GB/s) across Switch Transformer, Mixtral-8x7B, and Arctic; achieves substantial latency reduction over DeepSpeed/Accelerate offloading (not measured on mobile).",
+   "licence": "`EfficientMoE/MoE-Infinity`: Apache-2.0 (GPL-3.0-or-later compatible).",
+   "risk": "On very short prompts (<16 tokens), M_{ ext{curr}} is too sparse to distinguish hot vs cold experts unless seeded with a good historical EAM; global cross-layer eviction must guard against starving any single layer below 16 slots.",
+   "links": [
+    "https://arxiv.org/abs/2401.14361",
+    "https://github.com/EfficientMoE/MoE-Infinity"
+   ]
+  },
+  {
+   "title": "Belady-Approximating Eviction & Layer-Aware Cache Sizing (LFU/LRU-K / Future-Window Eviction)",
+   "idea": "Recent empirical studies (`arXiv 2511.05814` and `arXiv 2611.15842`) prove that uniform per-layer LRU wastes over half of all expert transfers on fine-grained MoE models. Because expert routing entropy varies sharply by layer—early and late layers often have extreme skew while middle layers are flatter—allocating cache slots proportionally to each layer's miss-rate slope outperforms uniform partitioning. Even more importantly, `arXiv 2611.15842` demonstrates that evicting the resident expert with the longest estimated time-to-next-use (approximating Belady's MIN using a short lookahead window or recency-frequency estimator) eliminates more than half of all expert copies with zero routing or accuracy change. A 16-token lookahead recovers 96% of the optimal Belady reduction, whereas pure past-count LFU recovers only 27%. Combining layer-aware slot budgets with frequency-recency (ARC/LFU-aging) eviction yields a lossless, drop-in upgrade over OS page-cache LRU.",
+   "measured": "`arXiv 2611.15842`: 2.1x fewer expert transfers than LRU with zero quality loss, within 3.5% of theoretical optimal Belady MIN (16-token demand lookahead recovers 96% of reduction; past-count LFU recovers 27%; trace-driven/GPU evaluation, not measured on mobile).",
+   "licence": "`carbonforgeAI/moe-expert-eviction`: Apache-2.0 (GPL-3.0-or-later compatible).",
+   "risk": "Pure LFU without aging suffers from cache pollution when conversation topics change; marginal-gain layer reallocation must run slowly (every ~64–128 tokens) to avoid thrashing memory pools.",
+   "links": [
+    "https://arxiv.org/abs/2611.15842",
+    "https://github.com/carbonforgeAI/moe-expert-eviction",
+    "https://arxiv.org/abs/2511.05814"
+   ]
+  },
+  {
+   "title": "FlashMoE (Edge): ML-Based Cache Replacement for SSD/Flash MoE Offloading",
+   "idea": "FlashMoE targets edge devices that offload MoE experts to flash/SSD storage and replaces hand-crafted LRU/LFU heuristics with a tiny machine-learning cache replacement model. At eviction time, it extracts lightweight per-expert features—including recency, short- and long-window frequency, layer index, and recent router gating weights—and scores each resident expert's reuse probability. The learned policy captures non-stationary bursts and layer-specific reuse patterns that neither pure LRU nor pure LFU can represent simultaneously. Because the feature vector is small and evaluated only on cache misses using a tiny decision tree or MLP, inference overhead is measured in microseconds—orders of magnitude smaller than a flash read. This directly reduces flash I/O volume and write/read contention on memory-constrained edge hardware.",
+   "measured": "Real edge hardware with SSD offloading: improves cache hit rate by up to 51% over LRU and LFU, and achieves up to 2.6x speedup over existing MoE offloading systems (measured on edge SSD setup; not measured on Android smartphone).",
+   "licence": "no public code (paper-only; clean-room implementable under GPL-3.0-or-later).",
+   "risk": "A policy trained on one MoE architecture (e.g., 8 experts) may mis-rank on 160-expert MiniCPM5 unless trained or online-adapted on MiniCPM5 routing traces; evaluating all ~100 resident experts per layer on every miss must be sampled to stay under 10 µs.",
+   "links": [
+    "https://arxiv.org/abs/2601.17063"
+   ]
+  },
+  {
+   "title": "Pre-gated MoE: Algorithm-System Co-Design for Cross-Layer Pre-Gating",
+   "idea": "Standard MoE architectures make prefetching impossible without guessing because layer l+1's router depends on layer l+1's attention output, which is only known microseconds before the experts are needed. Pre-gated MoE solves this at the architecture level by adding a \"pre-gate\" function at layer l that deterministically chooses the experts for layer l+1 using layer l's hidden state. Because the next layer's exact expert IDs are known a full layer in advance, the runtime can asynchronously fetch those experts from slow storage while the current layer's FFN and the next layer's attention execute. This completely overlaps storage I/O with compute with 100% prediction accuracy and zero wasted transfers. Its main limitation is that it requires fine-tuning or training the model with the pre-gate mechanism rather than running off-the-shelf checkpoints unmodified.",
+   "measured": "Demonstrated on server GPUs (Switch Transformer / MoE models; ISCA 2024) eliminating expert-loading stalls and enabling multi-GPU-scale MoE inference on a single memory-constrained GPU (not measured on mobile).",
+   "licence": "no public code (paper-only; clean-room implementable under GPL-3.0-or-later).",
+   "risk": "Requires fine-tuning MiniCPM5-15B-A2.5B to add pre-gates (not drop-in for the unmodified checkpoint); if UFS read time for ~2 missed experts (~3.5 MB) exceeds single-layer compute time (~2–3 ms), prefetching reduces but does not fully hide latency.",
+   "links": [
+    "https://arxiv.org/abs/2308.12066"
+   ]
+  },
+  {
+   "title": "AdapMoE: Adaptive Sensitivity-Based Multi-Layer Prefetching & Dynamic Caching",
+   "idea": "AdapMoE observes that hidden states change smoothly across adjacent transformer layers, allowing the current hidden state to predict not only the next layer's experts but sometimes two or more layers ahead. It combines this with sensitivity-based adaptive expert gating that dynamically trims low-weight experts on insensitive layers to reduce total loading demand. On the systems side, AdapMoE adjusts cache slot allocation dynamically across layers and overlaps multi-layer prefetching with computation using an asynchronous transfer stream. Unlike static 1-layer prefetching, multi-layer lookahead gives slow storage links extra compute time to finish fetching cold experts before they are needed. All components operate without retraining the base MoE weights.",
+   "measured": "Mixtral-8x7B on NVIDIA RTX 4090 and A6000, and Mixtral-8x22B on A6000 (desktop/server GPUs; not measured on mobile).",
+   "licence": "`PKU-SEC-Lab/AdapMoE`: unknown (no LICENSE file in repo) — treat as all-rights-reserved; re-implement algorithm clean-room under GPL-3.0-or-later.",
+   "risk": "Lookahead d ge 2 loses accuracy rapidly on 28-layer fine-grained 160-expert models, wasting precious UFS bandwidth on false prefetches; aggressive au_l pruning can hurt reasoning/coding accuracy.",
+   "links": [
+    "https://arxiv.org/abs/2408.10284",
+    "https://github.com/PKU-SEC-Lab/AdapMoE"
+   ]
+  },
+  {
+   "title": "ProMoE: Learned Speculative Predictor & Proactive Caching",
+   "idea": "ProMoE addresses the low accuracy of naive zero-shot cross-layer gate reuse by training lightweight neural predictors that forecast layer l+1's expert activations from layer l's intermediate hidden states. Each predictor is a tiny low-rank MLP (less than 0.1% of model parameters) trained offline on routing traces of the target MoE model without modifying any model weights. During inference, the predictor runs in microseconds alongside layer l's computation and proactively fetches missing experts for layer l+1 into the cache. To prevent speculative prefetches from evicting experts that are still needed, ProMoE uses a stride-aware proactive cache policy that separates demand hits from speculative prefetches. This turns reactive cache-miss stalls into overlapped background transfers with high precision.",
+   "measured": "NVIDIA RTX 4090 (24 GB GDDR6X): at INT4 quantization, ProMoE outperforms LRU by 2.06x in prefill (and 1.105x at FP16) while preserving exact lossless model output (not measured on mobile).",
+   "licence": "no public code (paper-only; clean-room implementable under GPL-3.0-or-later).",
+   "risk": "Requires a one-time offline calibration/training pass on MiniCPM5 routing traces (~10–30 minutes on a GPU/PC); false positives consume UFS read bandwidth and pollute cache slots if au is tuned too low.",
+   "links": [
+    "https://arxiv.org/abs/2410.22134"
+   ]
+  },
+  {
+   "title": "FATE: Training-Free Cross-Layer Gate Approximation Prefetching",
+   "idea": "FATE achieves high-accuracy cross-layer expert prefetching on edge devices without training any auxiliary neural predictors or modifying model weights. It leverages the residual-stream structure of transformers: because h_{l+1} = h_l + Delta h_{ ext{FFN},l} + Delta h_{ ext{Attn},l+1} has high cosine similarity with h_l, applying layer l+1's actual router matrix W^{ ext{gate}}_{l+1} directly to layer l's hidden state (with optional lightweight normalization/calibration) predicts the next layer's experts accurately. FATE further schedules transfers using a priority queue ordered by router confidence and overlaps loading with both the current layer's FFN and the next layer's attention. By requiring zero extra parameters and zero retraining, it works immediately on any off-the-shelf GGUF MoE model. On edge hardware with slow storage/PCIe links, this simple zero-shot lookahead delivers large prefill and decode speedups.",
+   "measured": "Up to 4.5x speedup in prefill and 4.1x speedup in decoding vs Load-on-Demand, and 1.9x (prefill) / 2.2x (decode) vs Expert Activation Path baselines while maintaining exact lossless quality (evaluated on edge MoE setups; not measured on Android smartphone). Tried on the Galaxy S26 with MiniCPM5-15B on 28 December 2026 inside llama.cpp: 75 % of the guesses were right, 6.9 tokens a second; ik_llama.cpp without any guess wrote 15.3, so Meridian uses that.",
+   "licence": "no public code (paper-only; trivial ~100-line clean-room C++ implementation under GPL-3.0-or-later).",
+   "risk": "Prediction accuracy drops in layers where the attention residual Delta h_{ ext{Attn},l+1} rotates the hidden state strongly; prefetching too aggressively (K+m too large) can saturate UFS queues with false positives, so confidence thresholding is essential.",
+   "links": [
+    "https://arxiv.org/abs/2502.12224"
+   ]
+  },
+  {
+   "title": "Pre-Attention Expert Prediction & Prefetching",
+   "idea": "Rather than predicting across an entire layer boundary (which suffers from FFN + attention drift), Pre-Attention Expert Prediction predicts layer l's experts from layer l's own pre-attention hidden state—right before self-attention runs. Because self-attention and KV-cache reads take measurable time (especially at 4K+ context lengths on mobile CPUs), launching expert loads before attention starts gives a clean, guaranteed overlap window. The authors show that a lightweight pre-attention router achieves 93–98% top-K prediction accuracy on fine-grained MoEs like DeepSeek-V2-Lite and Qwen3-30B—about 15 percentage points higher than prior cross-layer predictors. This high precision nearly eliminates wasted flash I/O bandwidth from mispredicted prefetches. It is especially effective at long contexts where attention latency grows linearly with KV cache length.",
+   "measured": "Prediction accuracy: 93.03% on DeepSeek-V2-Lite, 94.69% on Qwen3-30B, and 97.62% on Phi-mini-MoE (~+15% absolute accuracy over prior SOTA predictors; evaluated on GPU/server, not measured on mobile).",
+   "licence": "no public code (paper-only; clean-room implementable under GPL-3.0-or-later).",
+   "risk": "At very short context (<256 tokens), CPU attention takes <1 ms, which is shorter than a 3–5 ms UFS read; combining pre-attention prediction (high accuracy) with FATE cross-layer lookahead (longer window) mitigates short-context exposure.",
+   "links": [
+    "https://arxiv.org/abs/2511.10676"
+   ]
+  },
+  {
+   "title": "APEX & PACER: Resource-Aware Adaptive Multi-Layer Flash Prefetching",
+   "idea": "APEX and PACER co-design expert prefetching directly around the bandwidth and latency characteristics of flash storage rather than assuming fast PCIe links. APEX dynamically varies how many experts it prefetches per layer based on router entropy and available I/O headroom, achieving over 99% overlap accuracy instead of wasting flash reads on fixed top-k prefetching. PACER introduces a hint-protected cache replacement policy that locks prefetched experts against eviction until their target layer's FFN kernels complete, preventing the classic \"prefetch-then-evict\" thrashing bug. PACER also deduplicates in-flight prefetch requests with demand reads so a late demand miss simply awaits the already-running flash transfer instead of issuing a duplicate I/O. Together, these techniques maximize effective flash bandwidth utilization while cutting energy-delay product on edge devices.",
+   "measured": "APEX: >99% overlap accuracy, up to 26% per-token latency reduction, and up to 41% energy-delay product (EDP) improvement over SOTA baselines across multiple MoE models (edge/simulation; not measured on Android smartphone). PACER: evaluated on High Bandwidth Flash (HBF) simulator/runtime (not measured on mobile).",
+   "licence": "no public code (paper-only; clean-room implementable under GPL-3.0-or-later).",
+   "risk": "If `pin_until_layer` is not released on error/abort or if prefetch budget exceeds available cache slots in a layer, the cache can deadlock waiting for an evictable slot; hard-cap pinned prefetch slots at le 50% of layer capacity.",
+   "links": [
+    "https://arxiv.org/abs/2608.11688",
+    "https://arxiv.org/abs/2612.02987"
+   ]
+  },
+  {
+   "title": "EdgeMoE: Layer-Wise & Expert-Wise Mixed-Precision Bit-Width Allocation",
+   "idea": "EdgeMoE was the first mobile/edge MoE engine to recognize that not all experts need the same quantization precision. By measuring each expert's sensitivity to quantization noise alongside its activation frequency, EdgeMoE assigns higher bit-widths (e.g., 4-bit) to sensitive or frequently activated experts and aggressive low bit-widths (2-bit) to insensitive, rarely activated experts. Shrinking cold experts cuts both total model footprint and flash-to-RAM I/O bytes per miss by up to 2x with minimal accuracy degradation. EdgeMoE pairs this mixed-precision storage with expert-wise pipelining that overlaps dequantization and I/O on mobile ARM CPUs. Because GGUF natively supports per-tensor quantization types, this paradigm maps cleanly onto `llama.cpp` once experts are stored individually or grouped by bit-width.",
+   "measured": "Evaluated on NVIDIA Jetson TX2 and Raspberry Pi 4B (COTS ARM edge devices) with Switch-Base/Large (>10B MoE): cuts I/O delay (which otherwise adds 3.2x–3.9x on TX2 and 3.3x–3.8x on RPi 4B) with <= 2% accuracy loss.",
+   "licence": "`UbiquitousLearning/mllm`: MIT (GPL-3.0-or-later compatible).",
+   "risk": "Aggressive 2-bit quantization on a rare expert that happens to be critical for a specialized task (math, Croatian grammar, or rare code tokens) can cause localized perplexity spikes if calibration data does not cover that domain.",
+   "links": [
+    "https://arxiv.org/abs/2308.14352",
+    "https://github.com/UbiquitousLearning/mllm"
+   ]
+  },
+  {
+   "title": "HOBBIT: Mixed-Precision Dynamic Expert Offloading (High-Bit Hot / Low-Bit Cold)",
+   "idea": "HOBBIT turns mixed-precision quantization into a dynamic runtime offloading weapon: it keeps full-precision (e.g., INT4/INT8) copies of hot experts in fast memory while dynamically loading ultra-low-precision (INT2/INT4) copies of cold experts on cache misses. Rather than making a permanent static precision choice for every expert, HOBBIT inspects the router gating weight w_{l,e} at runtime: if a missed expert has a small gating weight (low contribution to the token's output), HOBBIT fetches its tiny low-bit version, slashing transfer bytes by 2–4x. If a missed expert carries a dominant gating weight, HOBBIT fetches the higher-precision copy to protect output quality. It combines this token-level precision selection with layer-level prefetching and multidimensional caching. On memory-limited edge GPUs like Jetson Orin, where expert loading is 94.5% of runtime, HOBBIT achieves nearly an order-of-magnitude speedup.",
+   "measured": "Evaluated on NVIDIA RTX 4090 and NVIDIA Jetson Orin (Mixtral-8x7B, where loading consumed 85.5% and 94.5% of time): up to 9.93x decoding speedup over SOTA MoE offloading systems (not measured on Android smartphone).",
+   "licence": "no public code (paper-only; clean-room implementable under GPL-3.0-or-later).",
+   "risk": "Storing both Q4 and Q2 copies increases UFS disk usage by ~45% (~12.3 GB vs 8.5 GB); on a phone with ample UFS storage (256–512 GB) this is cheap, but keeping both copies in the OS page cache would waste RAM—so the low-bit bank must be read via `O_DIRECT` or replace cold Q4 experts entirely.",
+   "links": [
+    "https://arxiv.org/abs/2411.01433"
+   ]
+  },
+  {
+   "title": "QMoE & MiLo: Sub-1-Bit Compression and Low-Rank Compensated Cold Experts",
+   "idea": "QMoE compresses massive MoE models to under 1 bit per parameter by combining ultra-low-bit quantization with a custom dictionary/entropy-coded compressed format and fused on-the-fly decoding kernels. MiLo addresses the accuracy collapse that typically occurs below 4 bits by augmenting 2–3 bit quantized experts with tiny FP16/INT8 low-rank compensator matrices (U V^ op) that capture the dominant quantization error directions. Because the low-rank compensators are orders of magnitude smaller than full expert matrices (e.g., rank 16–32), they add minimal memory while recovering most of the perplexity lost at 2–3 bits. On a smartphone with a 6 GB RAM ceiling for an 8.5 GB model, compressing the coldest 50–60% of experts with MiLo-style 2–3 bit + low-rank compensators can shrink the entire model below 6 GB so it runs 100% in RAM. Both methods trade modest extra CPU dequantization/low-rank FLOPs for massive reductions in storage bandwidth.",
+   "measured": "QMoE: compresses 1.6T-parameter SwitchTransformer-c2048 to <1 bit/param (160 GB, 20x compression) running on a single GPU server with <5% runtime overhead vs uncompressed (not measured on mobile). MiLo: evaluated on Mixtral-8x7B and DeepSeek-MoE on A100 GPU, recovering INT3/INT2 WikiText-2 PPL degradation (not measured on mobile).",
+   "licence": "`IST-DASLab/qmoe`: Apache-2.0 (GPL-3.0-or-later compatible). MiLo (`arXiv 2504.02658`): no public code.",
+   "risk": "Sub-1-bit QMoE entropy decoding is branch-heavy and slow on ARM CPUs without bespoke NEON LUT kernels; MiLo rank r must be kept small (r le 16) or the FP16 low-rank factors eat back the memory saved by 2-bit quantization.",
+   "links": [
+    "https://arxiv.org/abs/2310.16795",
+    "https://github.com/IST-DASLab/qmoe",
+    "https://arxiv.org/abs/2504.02658"
+   ]
+  },
+  {
+   "title": "MxMoE & APRO-MoE: Accuracy-Performance Co-Designed Adaptive Precision SSD Offloading",
+   "idea": "MxMoE co-designs mixed-precision MoE quantization jointly around accuracy sensitivity and hardware kernel speed, ensuring that chosen bit-widths actually map to fast vectorized matrix-multiply kernels rather than awkward bit-packing formats. APRO-MoE extends adaptive precision directly to SSD-backed MoE serving: it stores multi-precision representations on flash and dynamically chooses the bit-width to read per expert based on live SSD queue depth, request batch size, and expert gating weight. When storage I/O is saturated, APRO-MoE seamlessly degrades tail experts to lower precision to cut bytes transferred from flash; when I/O is idle, it fetches full precision. Unlike naive uniform quantization, this keeps throughput smooth even under heavy miss bursts on fine-grained MoEs. Both papers prove that pairing hardware-native low-bit formats with router-weight-aware precision control dominates uniform 4-bit offloading.",
+   "measured": "MxMoE: 2.4 lower WikiText-2 PPL than GPTQ at 2.25-bit, up to 3.4x speedup over FP16, and 29.4% speedup over uniform quantization at equal accuracy (server GPU; not measured on mobile). APRO-MoE: on Qwen3.5-122B-A10B and Qwen3.5-397B-A17B (SSD-backed serving), 10.0x–20.9x prefill throughput and 2.1x–2.6x single-request decode rate over fastest SSD offloading baseline (not measured on mobile).",
+   "licence": "`cat538/MxMoE`: unknown (no LICENSE file in repo). APRO-MoE (`arXiv 2612.16084`): no public code (clean-room implementable under GPL-3.0-or-later).",
+   "risk": "Switching precision dynamically per token makes outputs non-deterministic across different I/O load conditions unless precision selection depends purely on deterministic router weights w_{l,e} rather than wall-clock queue depth.",
+   "links": [
+    "https://arxiv.org/abs/2505.05799",
+    "https://github.com/cat538/MxMoE",
+    "https://arxiv.org/abs/2612.16084"
+   ]
+  },
+  {
+   "title": "O_DIRECT Multi-Threaded Staging Ring vs mmap + madvise (llama.cpp docs/moe-cache.md & PR #18166 / #26003)",
+   "idea": "When an MoE model exceeds available RAM, standard `mmap` executes expert misses as synchronous 4 KB–128 KB kernel page faults, serializing threads on the file's page-cache lock and underutilizing UFS flash bandwidth by 3–5x. Upstream `llama.cpp` solves this in `docs/moe-cache.md` by switching unpinned experts to `O_DIRECT` when model size exceeds 1.2x available memory, bypassing the Linux page cache completely. Eight dedicated reader threads issue parallel aligned `pread()` calls into a 64 MiB ring of staging slots, saturating UFS command queues without triggering page-cache eviction storms or Android Low Memory Killer (LMK) thrashing. Because `O_DIRECT` never pollutes the kernel page cache, the remaining RAM stays deterministically under the engine's own user-space expert cache policy rather than Linux's blind 2Q page-cache LRU. Where the model is very close to RAM capacity, `madvise(MADV_WILLNEED)` over `mmap` can still win, so `llama.cpp` exposes `LLAMA_MOE_CACHE_DIRECT_IO=0|1` to choose empirically.",
+   "measured": "Implemented and merged in upstream `ggml-org/llama.cpp` (`docs/moe-cache.md`, PR #18166, PR #26003, PR #31321); eliminates single-threaded page-fault serialization when host experts exceed 1.2x free RAM (desktop/Linux/iOS `F_NOCACHE`; exact Galaxy S26 UFS speedup not yet published, directly testable on S26).",
+   "licence": "`ggml-org/llama.cpp`: MIT (GPL-3.0-or-later compatible).",
+   "risk": "`O_DIRECT` requires strict 4096-byte offset, length, and buffer alignment—unaligned GGUF tensors require reading up to 4 KB extra padding at start/end and slicing; on some Android F2FS/ext4/EROFS partitions or scoped-storage FUSE paths (`/sdcard`), `O_DIRECT` returns `EINVAL`, so the GGUF MUST live on app-private internal storage (`/data/data/...`) where F2FS supports `O_DIRECT`.",
+   "links": [
+    "https://github.com/ggml-org/llama.cpp/blob/master/docs/moe-cache.md",
+    "https://github.com/ggml-org/llama.cpp/pull/18166",
+    "https://github.com/ggerganov/llama.cpp/pull/26003",
+    "https://github.com/ggml-org/llama.cpp/pull/31321"
+   ]
+  },
+  {
+   "title": "PowerInfer-2: Neuron-Cluster I/O Pipeline & Flash-Aware User-Space Cache on Smartphones",
+   "idea": "PowerInfer-2 is the landmark smartphone flash-offloading LLM engine (SOSP 2024) specifically engineered around UFS 4.0's stark gap between sequential/large-block reads (~4 GB/s) and small random 4 KB reads (<200 MB/s). Instead of reading individual rows or relying on OS `mmap`, PowerInfer-2 groups co-activated neurons/experts into contiguous \"neuron clusters\" stored sequentially on UFS flash so every storage read fetches a large, aligned chunk at near-peak bandwidth. It replaces the OS page cache with a user-space neuron/expert cache managed at cluster granularity, avoiding writeback, readahead bloat, and Android memory-reclaim interference. Its fine-grained execution pipeline overlaps UFS I/O on dedicated I/O threads with ARM NEON/NPU matrix multiplication on compute threads at the sub-layer (cluster) level. This co-design enabled the first interactive 47B-parameter MoE (Mixtral-8x7B) inference directly on a 12 GB Android smartphone.",
+   "measured": "OnePlus 12 (Snapdragon 8 Gen 3, 12 GB RAM, UFS 4.0, Android): 24.6x average (up to 27.8x) speedup over `llama.cpp` and 3.84x average (up to 4.63x) over LLM in a Flash; serves 47B Mixtral-8x7B at 11.68 tokens/s on a smartphone!",
+   "licence": "`SJTU-IPADS/PowerInfer` / `Tiiny-AI/PowerInfer`: MIT (GPL-3.0-or-later compatible).",
+   "risk": "Repacking changes the GGUF tensor layout into a custom format incompatible with stock `llama.cpp` unless stored as a custom tensor layout or sidecar expert pack; requires ~1.5–2 minutes one-time offline repacking on device or PC.",
+   "links": [
+    "https://arxiv.org/abs/2406.06282",
+    "https://github.com/SJTU-IPADS/PowerInfer",
+    "https://github.com/Tiiny-AI/PowerInfer"
+   ]
+  },
+  {
+   "title": "SmallThinker: Fine-Grained Two-Level MoE + Prefetch-Friendly Direct Flash Engine",
+   "idea": "SmallThinker (by SJTU-IPADS, the creators of PowerInfer-2) co-designs both a fine-grained MoE architecture and a local CPU/flash inference engine built on top of `PowerInfer`/`llama.cpp`. Its runtime pairs pre-attention expert routing with a user-space LRU/frequency expert cache and asynchronous direct flash I/O so that even when RAM is strictly capped below model size, decode throughput barely drops. Crucially, its evaluation on real Android phones (OnePlus 13, Snapdragon 8 Elite) exposes how catastrophically naive `mmap` fails under memory pressure: standard Qwen3-30B-A3B collapses from 20.18 t/s to 0.18 t/s under a tight memory cap, whereas SmallThinker's prefetch-and-direct-I/O runtime sustains 15.50 t/s. The engine keeps attention, routers, and hot experts pinned in RAM while streaming only the missed fine-grained experts directly from flash. Because the runtime is open-source under MIT/Apache-2.0, its exact direct-I/O and prefetch pipeline is directly inspectable and adaptable for Meridian.",
+   "measured": "OnePlus 13 (Snapdragon 8 Gen 4 / 8 Elite, Android): SmallThinker-21B-A3B Q4_0 achieves 23.03 t/s in-RAM and 15.50 t/s under tight memory constraint (compared to Qwen3-30B-A3B dropping from 20.18 t/s to 0.18 t/s); RK3588 achieves 10.84 t/s (8.56 t/s constrained); Raspberry Pi 5 achieves 6.61 t/s (Qwen3 OOMs).",
+   "licence": "`SJTU-IPADS/SmallThinker`: Apache-2.0; `Tiiny-AI/PowerInfer` (`smallthinker/`): MIT (both GPL-3.0-or-later compatible).",
+   "risk": "SmallThinker's 15.50 t/s constrained number benefits from its natively trained pre-attention router; on unmodified MiniCPM5, prediction accuracy will be ~85–95% rather than 100%, so synchronous fallback for mispredicted experts must remain low-latency.",
+   "links": [
+    "https://arxiv.org/abs/2507.20984",
+    "https://github.com/SJTU-IPADS/SmallThinker",
+    "https://github.com/Tiiny-AI/PowerInfer/blob/main/smallthinker/README.md"
+   ]
+  },
+  {
+   "title": "Linux io_uring vs libaio (io_setup/io_submit) vs preadv2 — Android 17 Non-Root Seccomp Reality",
+   "idea": "On desktop Linux servers, `io_uring` is the fastest asynchronous storage API because it submits batches of `O_DIRECT` reads via shared memory rings without per-read syscalls. However, direct verification of AOSP Bionic's seccomp filter tables (`SECCOMP_ALLOWLIST_COMMON.TXT`, `SECCOMP_ALLOWLIST_APP.TXT`, and `SYSCALLS.TXT`) confirms that `io_uring_setup`, `io_uring_enter`, and `io_uring_register` are completely absent from Android's app allowlist, meaning any non-root Android app or Termux binary calling `io_uring` is killed with `SIGSYS` or rejected with `EPERM`. By contrast, AOSP Bionic explicitly allows `io_setup`/`io_submit` (Linux kernel native AIO, which supports true async `O_DIRECT` batched submission!), `preadv`/`preadv2`, `madvise`, and `process_madvise`. Furthermore, `Paging the Experts` (`arXiv 2609.29032`, Routide on iPhone) proves that on mobile flash storage, a small user-space thread pool issuing aligned `pread` / `O_DIRECT` (or `io_submit` on Android) achieves near-hardware-limit throughput while keeping memory footprint strictly bounded. Therefore, on Galaxy S26 (Android 17, NO ROOT), engineers must never depend on `io_uring` and should instead use a 4–8 thread `O_DIRECT` `pread`/`preadv` pool or kernel `io_setup`/`io_submit`.",
+   "measured": "`Paging the Experts` (Routide, `arXiv 2609.29032`, iPhone running iOS 27, Qwen3.6-35B-A3B): demonstrates bounded flash-backed MoE inference at 1.87–2.32 GiB footprint and proves LRU capacity cliff (0.00% hits at 512 MiB LRU vs 38.58% at 576 MiB LRU). AOSP Bionic seccomp verified directly from `android.googlesource.com`.",
+   "licence": "`MusaShams/Routide`: MIT (GPL-3.0-or-later compatible). AOSP Bionic: Apache-2.0 / BSD (reference only).",
+   "risk": "`io_setup`/`io_submit` can silently block inside the kernel on some Android F2FS encryption layers (inline FBE) if file blocks are unaligned or fragmented, whereas a 4–8 pthread `O_DIRECT` `pread` pool never stalls the main compute thread even if one kernel read blocks.",
+   "links": [
+    "https://android.googlesource.com/platform/bionic/+/refs/heads/main/libc/SECCOMP_ALLOWLIST_COMMON.TXT",
+    "https://android.googlesource.com/platform/bionic/+/refs/heads/main/libc/SYSCALLS.TXT",
+    "https://arxiv.org/abs/2609.29032",
+    "https://github.com/MusaShams/Routide"
+   ]
+  },
+  {
+   "title": "LLM in a Flash: Row-Column Bundling & Windowed Neuron-Cluster Flash Layout",
+   "idea": "Apple's *LLM in a Flash* (ACL 2024) established the two foundational flash-layout principles for memory-constrained LLM inference: bundling and windowing. Standard weight files store `up_proj`, `gate_proj`, and `down_proj` in separate tensors megabytes apart, forcing three separate random flash seeks for every activated neuron or expert; bundling interleaves the matching `gate`, `up`, and `down` slices of each expert contiguously on disk so one sequential read loads the entire expert. Windowing maintains a sliding window of recently activated neurons/experts in DRAM across the last W tokens, avoiding redundant flash reads while bounding memory overhead. It also aligns every bundled chunk to flash page boundaries so no read wastes bandwidth on unused neighbor data. On flash-backed CPUs and GPUs, these layout optimizations alone multiply throughput by 4–25x over naive loading.",
+   "measured": "Apple M1 Max (CPU) and NVIDIA RTX GPU with models up to 2x DRAM: 4–5x speedup on CPU and 20–25x speedup on GPU vs naive flash loading (not measured on Android, but directly applicable to UFS 4.0).",
+   "licence": "no public code (paper-only; offline GGUF bundler is ~150 lines of clean-room C/Python under GPL-3.0-or-later).",
+   "risk": "Breaks stock GGUF tensor layout (requiring either a custom GGUF metadata flag or an external bundled `.exps` sidecar file); 4 KB padding per expert adds at most 4480 imes 4 ext{ KB} approx 17.5 ext{ MB} (0.2% disk overhead).",
+   "links": [
+    "https://arxiv.org/abs/2312.11514"
+   ]
+  },
+  {
+   "title": "Co-Activation Expert Clustering & Sequential Disk Re-Layout",
+   "idea": "In fine-grained MoE models like MiniCPM5 (16 of 160 experts active per token), certain pairs and clusters of experts co-activate together far more often than chance because they specialize in shared semantic domains (e.g., Python syntax, arithmetic, or Croatian text). Standard GGUF files store experts in arbitrary training index order (0, 1, dots, 159), scattering co-activated experts across ~280 MB of each layer's file range. Co-activation clustering measures the empirical 160 imes 160 co-occurrence matrix C_l[i,j] = P(i, j in ext{TopK}_l) on calibration data and solves a 1D Linear Arrangement / Traveling Salesman / spectral ordering to permute expert indices so frequently co-activated experts sit physically adjacent on UFS flash. When multiple misses occur in the same layer and happen to be adjacent on disk, the I/O engine coalesces them into a single multi-megabyte sequential `pread` (or leverages UFS internal flash-block locality). Because permuting expert IDs and corresponding router matrix rows is mathematically lossless, it changes zero floating-point outputs.",
+   "measured": "Dynamic Expert Clustering (`arXiv 2510.02345`): 10–20% throughput gain and >3x lower load variance (GLUE/WikiText-103, GPU). MobileMoE (`arXiv 2605.27358`): 1.8–3.8x faster prefill and 2.2–3.4x faster decode via mobile-oriented MoE design/layout. Lossless disk permutation on UFS 4.0 has zero accuracy cost.",
+   "licence": "`szdtzpj/Breaking_the_moe_trilemma`: MIT (GPL-3.0-or-later compatible). MobileMoE (`arXiv 2605.27358`): no public code.",
+   "risk": "With 160 experts and ~1.74 MB per expert, coalescing only merges misses when two *cold* experts are physically adjacent; cold experts have lower co-activation counts than hot experts, so gains are modest (~5–15% I/O reduction) unless combined with expert bundling (Method 22).",
+   "links": [
+    "https://arxiv.org/abs/2510.02345",
+    "https://github.com/szdtzpj/Breaking_the_moe_trilemma",
+    "https://arxiv.org/abs/2605.27358"
+   ]
+  },
+  {
+   "title": "Fiddler & KTransformers: Expert-First CPU-GPU Orchestration & Compute-over-Transfer",
+   "idea": "Fiddler and KTransformers observe that for small batch sizes (single-user decode, batch = 1), moving a 1.7–100 MB expert weight tensor over a slow bus (PCIe or flash) just to multiply it by a single 4 KB activation vector is wildly inefficient compared to moving the tiny activation vector to where the weight already lives. Fiddler builds an analytical cost model comparing transfer time T_{ ext{transfer}}(W) against local compute time T_{ ext{compute}}(W, B) and executes cold experts directly on the CPU while hot experts run on the GPU. KTransformers extends this to heterogeneous `llama.cpp`/GGUF execution with NUMA-aware AMX/AVX/NEON CPU expert kernels running concurrently with GPU attention and shared experts. On a mobile SoC with unified LPDDR5X memory (like Exynos 2600 + Xclipse 960), CPU and GPU share the same RAM, so the analogous win is hits-first expert ordering: immediately computing all resident experts in RAM while I/O threads load missed experts from UFS in parallel. This hides a large fraction of UFS miss latency behind useful matrix multiplication.",
+   "measured": "Fiddler (RTX GPU + CPU, Mixtral-8x7B): 1.26x speedup in single-batch decode, 1.30x in long prefill, and 11.57x in beam search (desktop/server; not measured on mobile). KTransformers: widely deployed for DeepSeek-V3/R1 and SmallThinker CPU+GPU hybrid inference.",
+   "licence": "`efeslab/fiddler`: Apache-2.0; `kvcache-ai/ktransformers`: Apache-2.0 (both GPL-3.0-or-later compatible).",
+   "risk": "Out-of-order floating-point summation across experts can change the lowest bit of FP32 accumulation (non-bitwise-identical across thread timings) unless each expert writes to its own slot `out[k]` and a deterministic final sum runs over k = 0 dots 15.",
+   "links": [
+    "https://arxiv.org/abs/2402.07033",
+    "https://github.com/efeslab/fiddler",
+    "https://github.com/kvcache-ai/ktransformers"
+   ]
+  },
+  {
+   "title": "ExpertFlow, Ferry & MoE-Lightning: Expert-First Batching & Coordinated Batched Movement",
+   "idea": "When processing multiple tokens at once—such as prompt prefill, speculative-decoding verification (B = 4 ext{--}16 tokens), or concurrent requests—token-first execution loads the same cold expert repeatedly across tokens. Expert-first scheduling (used by MoE-Lightning, ExpertFlow, and Ferry) transposes the execution order: it groups all tokens in the batch by their target expert ID, loads each cold expert from storage exactly once, and multiplies it against all tokens routed to it before moving to the next expert. Ferry further coordinates eviction and prefetching across layers so experts shared by multiple tokens in the batch are prioritized and pinned until all their tokens finish. MoE-Lightning introduces a hierarchical roofline model (CGOPipe) that pipelines storage/host transfers with compute at the micro-batch level. For MiniCPM5 on Galaxy S26, expert-first batching is vital during both prompt prefill and speculative-decoding verification batches.",
+   "measured": "MoE-Lightning (Mixtral-8x7B on single NVIDIA T4 16 GB): up to 10.3x higher throughput with 2–3x less CPU memory. Ferry (Switch-large-128, Qwen3-30B-A3B, Mixtral-8x7B on RTX 4090D / A40, batch 1–32): 1.18x–2.95x decode throughput and 34.0% lower TTFT vs vLLM/DeepSpeed/MoE-Infinity. ExpertFlow: reduces model stall time to <0.1% of baseline (all server/desktop GPUs; not measured on mobile).",
+   "licence": "MoE-Lightning, ExpertFlow, Ferry: no public code (paper-only; `llama.cpp` `ggml_mul_mat_id` already groups tokens by expert ID during batched execution—clean-room extensible under GPL-3.0-or-later).",
+   "risk": "During single-token decode (B = 1) without speculative decoding, every expert has at most 1 token, so batch amortization only activates during prefill or when paired with speculative decoding (Methods 26–28).",
+   "links": [
+    "https://arxiv.org/abs/2411.11217",
+    "https://arxiv.org/abs/2510.26730",
+    "https://arxiv.org/abs/2612.14885"
+   ]
+  },
+  {
+   "title": "SpecExec: Massively Parallel Tree-Based Speculative Decoding for Offloaded LLMs",
+   "idea": "SpecExec exploits the fact that flash-offloaded LLM inference is severely I/O-bound: reading an expert from UFS takes nearly the same wall time whether you multiply it by 1 token or 8–16 tokens. A tiny, 100%-RAM-resident draft model (e.g., 0.5B–1B Q4_K_M, ~300–600 MB) rapidly generates a tree of K candidate continuation tokens in a few milliseconds with zero flash I/O. The large offloaded MoE target model then verifies all K draft tokens in a single batched forward pass, loading each missed expert from UFS at most once for the entire tree instead of once per token. Because the target model applies exact rejection sampling, the output distribution is 100% mathematically lossless—identical to running MiniCPM5 alone. Even with an average acceptance length of 3–4 tokens per verification step, effective UFS bytes read per generated token drop by 2–3x.",
+   "measured": "Consumer GPUs with RAM offloading (50B+ LLMs, 4-bit quantization): 4–6 tokens/s generating up to 20 tokens per target iteration (desktop GPU; not measured on mobile).",
+   "licence": "Paper-only (`arXiv 2406.02532`); `llama.cpp` already includes built-in `--model-draft` / `--draft-max` speculative decoding under MIT (GPL-3.0-or-later compatible).",
+   "risk": "Critical fine-grained MoE trap: With 16/160 active experts, a batch of gamma = 8 draft tokens can activate 40–65 *distinct* experts per layer instead of 16, multiplying UFS misses by 2–3x and *slowing down* decode if acceptance rate is low or gamma is too large! Must cap gamma in [3, 5] or pair with MoE-Spec / SpecFit (Method 27).",
+   "links": [
+    "https://arxiv.org/abs/2406.02532",
+    "https://github.com/ggml-org/llama.cpp"
+   ]
+  },
+  {
+   "title": "MoE-Spec & SpecFit: Expert-Budgeted & Cost-Aware Speculative Decoding for Offloaded MoE",
+   "idea": "MoE-Spec and SpecFit directly solve the \"expert union explosion\" trap that breaks vanilla speculative decoding on fine-grained MoE models. MoE-Spec enforces a fixed per-layer expert capacity budget B_{ ext{exp}} during verification: after collecting the union of experts requested by all gamma draft tokens, it ranks them by total gating-weight contribution across the batch and drops the long tail of rarely-used experts that would trigger expensive flash misses. SpecFit goes further by making the draft length and tree pruning cache-aware: not all draft tokens cost the same in offloaded MoE inference—a draft token that reuses resident cached experts is almost free to verify, whereas one that triggers 10 cold UFS misses is expensive. SpecFit dynamically halts drafting or prunes branches whose expected UFS miss cost exceeds their expected token acceptance gain. Together, they turn speculative decoding from a bandwidth liability into a reliable 1.7–2x accelerator for offloaded fine-grained MoEs.",
+   "measured": "SpecFit on Qwen3-30B-A3B (CNN/DailyMail & GSM8K): 21.6% and 7.0% faster than EAGLE-3 with the same expert cache, and 1.97x and 1.72x faster than vanilla EAGLE-3 (desktop GPU; not measured on mobile). MoE-Spec: decouples speculation depth from memory bandwidth cost across fine-grained MoE models (GPU; not measured on mobile).",
+   "licence": "`Chlience/SpecFit`: Apache-2.0 (GPL-3.0-or-later compatible). MoE-Spec (`arXiv 2602.16052`): no public code.",
+   "risk": "MoE-Spec's verification budgeting drops tail experts during verification, which slightly perturbs target logits (making verification *nearly* lossless rather than strictly lossless unless full logits are recomputed on borderline tokens); SpecFit's stopping rule is 100% lossless.",
+   "links": [
+    "https://arxiv.org/abs/2602.16052",
+    "https://arxiv.org/abs/2610.15417",
+    "https://github.com/Chlience/SpecFit"
+   ]
+  },
+  {
+   "title": "CCAMoE, MoE-Suika & Specter: Cache-Conditioned & Quantized Self-Speculative MoE Offloading",
+   "idea": "Maintaining a separate draft model wastes precious RAM that could otherwise hold ~250–400 more cached experts on a 12 GB phone. CCAMoE eliminates the separate draft model entirely via cache-only drafting: it generates draft tokens using *only* the target MoE's currently RAM-resident experts (zero UFS reads!), and uses the resulting draft trajectory as a lookahead routing hint to prefetch missing experts asynchronously before exact verification runs. Specter and MoE-Suika take a complementary approach by keeping ultra-low-bit quantized copies of all experts resident in RAM to serve as an accurate, multi-step speculative drafter, then either restoring full-precision weights via compact residual deltas (MoE-Suika) or overlapping full-precision fetches during verification (Specter). Crucially, because the final verification pass runs the exact full-precision experts, the generated output is 100% lossless. On memory-starved phones where every 500 MB matters, cache-only or quantized self-speculative drafting gets speculative speedups without sacrificing expert cache capacity or needing a matching draft checkpoint.",
+   "measured": "CCAMoE: up to 2.33x speedup over SOTA offloaded MoE baselines across MoE models and GPUs. Specter: 1.50x average (up to 1.88x) TPOT speedup in single-request inference. MoE-Suika: 7.82 bits/weight compact residual layout on Qwen3-30B-A3B, cutting expert restoration time from 47.4 µs to 10.3 µs (4.6x) on RTX 5090 (all desktop/server GPUs; not measured on mobile).",
+   "licence": "`wwwwwf/specter_asplos`: unknown (no LICENSE file in repo). CCAMoE (`arXiv 2611.28550`) & MoE-Suika (`arXiv 2612.32217`): no public code (CCAMoE's cache-only drafting is clean-room implementable in ~250 lines of C++ under GPL-3.0-or-later).",
+   "risk": "Cache-only drafting has high acceptance rate when ~66.5% of experts are resident (as on Galaxy S26 with 6 GB / 8.5 GB!), but if resident ratio drops below ~40%, draft quality degrades and acceptance rate falls; adaptive draft length gamma in [1, 4] prevents wasted draft compute.",
+   "links": [
+    "https://arxiv.org/abs/2611.28550",
+    "https://arxiv.org/abs/2511.14102",
+    "https://github.com/wwwwwf/specter_asplos",
+    "https://arxiv.org/abs/2612.32217"
+   ]
+  },
+  {
+   "title": "Cache-Conditional Routing (CECAR, Prefetch-Steered Routing & Cache-Conditional Experts)",
+   "idea": "In fine-grained 16-of-160 MoE models, the bottom 3–5 selected experts often have tiny router logits barely above the 17th–25th ranked experts, meaning swapping a cold tail expert for an already-cached neighbor expert changes the layer output almost imperceptibly. Cache-conditional routing (`arXiv 2412.00099`, Prefetch-Steered Routing `arXiv 2610.34721`, and CECAR `arXiv 2611.20119`) adds a small, bounded logit bonus (or margin-gated substitution) favoring experts that are already resident in RAM or already prefetched. Whenever a cold expert is strictly dominant (high margin over cached alternatives), exact routing is preserved and the expert is loaded from flash; when a cold expert is a low-confidence tail choice, a resident expert takes its place with zero UFS read. Crucially, `arXiv 2412.00099` proved this directly on 12 GB and 16 GB Android 14 smartphones running Qwen1.5-MoE-A2.7B, achieving 2x on-device speedup with negligible benchmark loss. CECAR further scales this to SSD-backed Qwen3-30B-A3B, achieving 4.5x speedup (12.5 t/s) and outperforming even fully-in-DRAM baselines.",
+   "measured": "- *Mixture of Cache-Conditional Experts* (`arXiv 2412.00099`): 2.0x on-device speedup over LRU on 12 GB & 16 GB Android 14 smartphones running Qwen1.5-MoE-A2.7B. - *Prefetch-Steered Routing* (`arXiv 2610.34721`): 2.2x–2.3x faster than exact LRU on OLMoE-1B-7B (RTX 4090) with +0.1 to +0.5 mean benchmark delta. - *CECAR* (`arXiv 2611.20119`): 12.5 t/s on Qwen3-30B-A3B (SSD-backed 16 GB consumer GPU), 4.5x speedup.",
+   "licence": "`hoonki2002/CECAR`: MIT (GPL-3.0-or-later compatible). `arXiv 2412.00099` and `arXiv 2610.34721`: no public code (the formula is ~15 lines of C++ inside `build_moe_ffn`!).",
+   "risk": "Strictly lossy (alters routing for tail experts): setting lambda too high causes repetitive text or degraded math/code accuracy; protecting the top-8 exact experts and keeping lambda le 0.15 bounds quality loss near zero while eliminating 40–70% of cold tail misses.",
+   "links": [
+    "https://arxiv.org/abs/2412.00099",
+    "https://arxiv.org/abs/2610.34721",
+    "https://arxiv.org/abs/2611.20119",
+    "https://github.com/hoonki2002/CECAR"
+   ]
+  },
+  {
+   "title": "Dynamic Top-K & Layer-Adaptive Expert Pruning (LExI & \"You Only Need 2/3 of Chosen Experts\")",
+   "idea": "Fine-grained MoE models that activate 16 experts per token exhibit substantial redundancy in their lowest-weighted experts, especially in middle and early layers. Empirical evaluation (`arXiv 2609.25809`) proves that simply reducing active experts to roughly two-thirds of the default K (e.g., 10–11 experts instead of 16 on MiniCPM5) preserves 98.8% of unpruned benchmark performance with a single-integer change while delivering 1.2–1.7x speedup. LExI (`arXiv 2509.02753`) refines this by allocating different active expert counts K_l per layer via a lightweight evolutionary/sensitivity search, keeping full K in sensitive layers and pruning insensitive layers aggressively. On an I/O-bound phone, cutting active experts from 16 to 11 simultaneously reduces CPU matvec FLOPs by 31% and slashes UFS flash misses by 31–45% (because pruned experts are disproportionately the cold tail experts!). Because `llama.cpp` already exposes `n_expert_used` as an overrideable KV metadata parameter, testing uniform or per-layer K_l takes minutes.",
+   "measured": "*You Only Need 2/3 of the Chosen Experts* (`arXiv 2609.25809`): retaining ~2/3 of active experts preserves 98.8% of unpruned performance and delivers 1.2x–1.7x measured speedup across two serving backends. *LExI* (`arXiv 2509.02753`): matches throughput on NVIDIA H100 with +10% better accuracy than uniform expert pruning (not measured on mobile).",
+   "licence": "no public code (paper-only; `llama.cpp` already supports `--override-kv <arch>.expert_used_count=int:11` under MIT, GPL-3.0-or-later compatible).",
+   "risk": "Lossy—aggressive pruning below ~2/3 (K < 10) degrades multi-step math, coding, and factual recall; always expose as an opt-in \"Fast / Eco\" profile alongside an exact K=16 mode.",
+   "links": [
+    "https://arxiv.org/abs/2609.25809",
+    "https://arxiv.org/abs/2509.02753"
+   ]
+  },
+  {
+   "title": "Heterogeneous big.LITTLE Core Pinning & Compute/I/O Thread Separation on Mobile SoCs",
+   "idea": "Mobile SoCs like Samsung's Exynos 2600 combine prime, performance (big), and efficiency (LITTLE) CPU clusters with different clock speeds, L2/L3 cache topologies, and memory-controller bandwidth. Letting the Android CFS/EAS scheduler migrate `llama.cpp` OpenMP or pthread workers across big and LITTLE cores causes severe barrier-synchronization stalls (big cores spin-waiting on a thread scheduled on a slow LITTLE core) and repeated L2 cache flushes. Empirical mobile LLM characterization (`arXiv 2501.14794` and `arXiv 2410.03613`) shows that pinning compute threads strictly to the high-bandwidth performance cluster maximizes LPDDR5X saturation while minimizing thermal throttling. Crucially, for flash-offloaded MoE, separating compute threads (pinned strictly to the 4 performance cores, e.g., cores 6–9) from async `O_DIRECT` I/O reader threads (pinned strictly to idle LITTLE/efficiency cores, e.g., cores 0–3) prevents I/O syscalls and interrupt handling from preempting NEON/i8mm matvec kernels. Furthermore, `llama.cpp` PR #26838 recently fixed a critical Android bug where `--cpu-mask` / `--cpu-range` was silently ignored on Android because Bionic's `sched_setaffinity` differed from glibc's `pthread_setaffinity_np`.",
+   "measured": "- *Characterizing Mobile SoC for Accelerating Heterogeneous LLM Inference* (`arXiv 2501.14794`, HeteroInfer on mobile SoCs): 1.34x–6.02x end-to-end speedup via heterogeneous scheduling. Galaxy S26 (Meridian, December 2026): MiniCPM5-15B-A2.5B on cores 6-9 with 4 threads wrote 9.6 tokens a second on 6 December and 5.0 to 7.9 on 28 December, by how much of the file was in memory. Tried on the Galaxy S26 with MiniCPM5-15B on 28 December 2026 inside llama.cpp: reader threads on the slow cores stood still and no answer came, so Meridian does not have them.",
+   "licence": "`ggml-org/llama.cpp` (PR #26838): MIT (GPL-3.0-or-later compatible).",
+   "risk": "On Android 17 non-root, backgrounded apps are moved by ActivityManager into restricted cpusets (e.g., LITTLE cores only), silently clamping `sched_setaffinity`—Meridian must keep a foreground service active during generation; also note `arXiv 2508.06978` warns that sustained flash offloading increases energy consumption by up to ~12x vs DRAM, so thermal throttling on Galaxy S26 makes reducing total UFS bytes (via mixed precision + better caching) even more important than raw I/O parallelism!",
+   "links": [
+    "https://arxiv.org/abs/2501.14794",
+    "https://arxiv.org/abs/2410.03613",
+    "https://github.com/ggml-org/llama.cpp/pull/26838",
+    "https://arxiv.org/abs/2508.06978"
+   ]
+  }
+ ]
+}

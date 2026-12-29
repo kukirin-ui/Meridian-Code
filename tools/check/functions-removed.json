@@ -67,5 +67,17 @@
  "page nullcloud MeridianSystemMap.picture": "MeridianSystemMap.now and rows: a list a person reads instead of a drawing nobody could (the owner, 27 December)",
  "page parallel MeridianSystemMap.engines": "MeridianSystemMap.rows: the same eleven engines as lines with one word each",
  "page parallel MeridianSystemMap.picture": "MeridianSystemMap.now and rows: a list a person reads instead of a drawing nobody could (the owner, 27 December)",
- "capability Media: The system map": "capability \"What Meridian does\": the same facts as a readable list"
+ "capability Media: The system map": "capability \"What Meridian does\": the same facts as a readable list",
+ "page chat MeridianCareer.context": "knowledge.find (library/pack) with career: n; the competencies are cards of the shared library",
+ "page chat MeridianCareer.publish": "tools/gen/career.py writes every competency into the shared library",
+ "page chat MeridianCareer.recordOf": "still in library/career/web/meridian-career.js for the tools; no page used it",
+ "page chat MeridianCareer.snapshot": "still in library/career/web/meridian-career.js for the tools; no page used it",
+ "page chat MeridianCareer.exportPackage": "still in library/career/web/meridian-career.js for the tools; no page used it",
+ "page chat MeridianCareer.validate": "still in library/career/web/meridian-career.js for the tools; no page used it",
+ "page parallel MeridianCareer.context": "knowledge.find (library/pack) with career: n; the competencies are cards of the shared library",
+ "page parallel MeridianCareer.publish": "tools/gen/career.py writes every competency into the shared library",
+ "page parallel MeridianCareer.recordOf": "still in library/career/web/meridian-career.js for the tools; no page used it",
+ "page parallel MeridianCareer.snapshot": "still in library/career/web/meridian-career.js for the tools; no page used it",
+ "page parallel MeridianCareer.exportPackage": "still in library/career/web/meridian-career.js for the tools; no page used it",
+ "page parallel MeridianCareer.validate": "still in library/career/web/meridian-career.js for the tools; no page used it"
 }

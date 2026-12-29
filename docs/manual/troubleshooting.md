@@ -77,7 +77,7 @@ of setup again: it reinstalls the missing packages and tools.
 
 ## Chat's model server was not running
 <!-- covers: chatmodel -->
-Open Chat: it starts its model server by itself. Until then model jobs go to the next free server (chain jobs) or go on without
+Send a message in Chat or load a model there: that starts the server. Until then model jobs go to the next free server (chain jobs) or go on without
 a model; Aurora answers from the cards and this manual.
 
 ## An app stopped, or Android ended a page

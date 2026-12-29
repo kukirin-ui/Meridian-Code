@@ -140,8 +140,12 @@ if isinstance(e, str):
 else:
     sys.stdout.write((e.get("recipe") or "") + "\t" + (e.get("file") or "") + "\t" + (e.get("libs") or ""))
 ') || rec=""
-  # setup stopped before its end, so installed.json does not name this server: what its own install wrote does
-  [ -n "$rec" ] || rec=$(awk 'NR == 1 && NF >= 2 { printf "%s\t%s\t%s", $1, $2, ($3 == "none" ? "" : $3) }' "$M/built/$port" 2>/dev/null) || rec=""
+  # what this server's own install wrote counts before installed.json when it speaks of the very file that lies there: a server
+  # that came after the last whole setup was called out of date although everything matched (S26, 28 December). It is also all
+  # there is when setup stopped before its end
+  local own
+  own=$(awk 'NR == 1 && NF >= 2 { printf "%s\t%s\t%s", $1, $2, ($3 == "none" ? "" : $3) }' "$M/built/$port" 2>/dev/null) || own=""
+  if [ -n "$own" ] && { [ -z "$rec" ] || [ "$(printf '%s' "$own" | cut -f2)" = "$got" ]; }; then rec="$own"; fi
   IFS=$'\t' read -r recipe file libsha <<EOF_REC
 $rec
 EOF_REC

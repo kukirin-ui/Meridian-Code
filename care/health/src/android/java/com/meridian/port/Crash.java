@@ -158,7 +158,7 @@ public final class Crash {
                 if (ex != null) for (ApplicationExitInfo x : ex) {
                     long at = x.getTimestamp(); if (at <= seen) continue;
                     if (at > newest) newest = at;
-                    String why = reason(x.getReason());
+                    String why = reason(x.getReason(), x.getDescription());
                     if (why == null || CrashFile.tidied(x.getDescription())) continue;                                    /* a normal end */
                     boolean shown = x.getImportance() <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_PERCEPTIBLE;
                     boolean crash = x.getReason() == ApplicationExitInfo.REASON_CRASH;
@@ -200,7 +200,10 @@ public final class Crash {
     }
 
     /* Android's reasons, in plain words; null for a normal end */
-    private static String reason(int r) {
+    private static String reason(int r, String said) {
+        /* Android 17's limit for each app: since 17 QPR2 a reason of its own (17), before that only in the description
+           (developer.android.com/about/versions/17/behavior-changes-all) */
+        if (r == 17 || said != null && said.contains("MemoryLimiter")) return "ended by Android because this app went over the memory limit Android 17 sets for each app";
         switch (r) {
             case ApplicationExitInfo.REASON_CRASH: return "crashed in its Java code";
             case ApplicationExitInfo.REASON_CRASH_NATIVE: return "crashed in native code";

@@ -2,7 +2,8 @@
 
 Has a metric moved: EWMA baseline plus two-sided CUSUM; ignores spikes, signals a sustained shift once.
 
-- Kind: service · state: built · after: -
+- Kind: rule · state: built · after: -
+  It only updates a mean and a sum and says up or down. It keeps no file, no socket and nothing of the phone, so nothing here can break.
 
 ## The code
 

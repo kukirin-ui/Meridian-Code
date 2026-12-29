@@ -42,4 +42,23 @@ public class ErrorFactsLanguageTest {
         org.junit.Assert.assertEquals(java.util.Arrays.asList("lenght"), ErrorFacts.namesIn("Main.kt:3:5: error: unresolved reference: lenght"));
         org.junit.Assert.assertEquals("", ErrorFacts.text(java.util.Collections.singletonMap("text", (Object) Integer.valueOf(0))));
     }
+
+    /** real texts of gcc in a UTF-8 terminal, rustc, javac and go (28 December: 11 of 70 were read wrong, 5 of 10 of gcc's) */
+    @Test public void compilersAsTheyReallyPrint() {
+        String gcc = "impl.c: In function \u2018main\u2019:\nimpl.c:2:10: error: implicit declaration of function \u2018mystery_fn\u2019 [-Wimplicit-function-declaration]";
+        assertEquals(Arrays.asList("mystery_fn"), ErrorFacts.namesIn(gcc));
+        assertTrue(ErrorFacts.isSyntax("semi.c:4:3: error: expected \u2018,\u2019 or \u2018;\u2019 before \u2018printf\u2019"));
+        assertTrue(ErrorFacts.isSyntax("Semi.java:3: error: ';' expected"));
+        assertEquals("type", ErrorFacts.errClass(java.util.Map.of("text", "type.c:2:12: error: initialization of \u2018int *\u2019 from \u2018int\u2019 makes pointer from integer without a cast [-Wint-conversion]")));
+        assertEquals("import", ErrorFacts.errClass(java.util.Map.of("text", "pkg.go:2:8: package no/such/pkg is not in std (/usr/local/go/src/no/such/pkg)")));
+    }
+
+    @Test public void whatStoppedTheCompilerComesBeforeItsWarnings() {
+        List<Program.File> rs = Arrays.asList(new Program.File("mut.rs", Arrays.asList("fn main() {", "    let x = 1;", "    x = 2;", "}")));
+        List<ErrorFacts.Loc> l = ErrorFacts.locations("warning: value assigned to `x` is never read\n --> mut.rs:2:9\n\nerror[E0384]: cannot assign twice to immutable variable `x`\n --> mut.rs:3:5", rs);
+        assertEquals(3, l.get(0).line); assertEquals("the warning is kept, second", 2, l.get(1).line);
+        List<Program.File> c = Arrays.asList(new Program.File("str.c", Arrays.asList("#include <stdio.h>", "int main(void) {", "  puts(\"hello);", "  return 0;", "}")));
+        assertEquals(3, ErrorFacts.locations("str.c:3:8: warning: missing terminating \" character\nstr.c:3:8: error: missing terminating \" character\nstr.c:4:3: error: expected expression", c).get(0).line);
+        assertEquals("only warnings: their order stays", 2, ErrorFacts.locations("mut.rs:2:9: warning: a\nmut.rs:3:5: warning: b", rs).get(0).line);
+    }
 }

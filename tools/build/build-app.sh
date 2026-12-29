@@ -78,12 +78,12 @@ for j in "$W/deps/javac"/*.jar; do
 done
 javac -encoding UTF-8 --release 11 -nowarn -Xlint:-options -cp "$CP" -d "$W/cls" @"$W/sources.txt"
 jar cf "$W/classes.jar" -C "$W/cls" .
-set -- "$D8" --release --min-api 26 --lib "$ANDROID_JAR" --output "$W/dex" "$W/classes.jar"
+set -- "$D8" --release --min-api 30 --lib "$ANDROID_JAR" --output "$W/dex" "$W/classes.jar"
 for j in "$W/deps/dex"/*.jar; do [ -f "$j" ] && set -- "$@" "$j"; done
 "$@"
 "$AAPT2" compile --dir "$ST/src/android/res" -o "$W/res.zip"
 "$AAPT2" link -I "$ANDROID_JAR" --manifest "$ST/src/android/AndroidManifest.xml" \
-  --min-sdk-version 26 --target-sdk-version 35 \
+  --min-sdk-version 30 --target-sdk-version 35 \
   --version-code "$VCODE" --version-name "$VNAME" -o "$W/base.apk" "$W/res.zip"
 if [ -d "$W/deps/lib/arm64-v8a" ]; then
   mkdir -p "$W/apk/lib/arm64-v8a"

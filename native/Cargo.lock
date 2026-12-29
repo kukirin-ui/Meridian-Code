@@ -237,6 +237,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "search"
+version = "1.0.0"
+dependencies = [
+ "libc",
+ "serde_json",
+]
+
+[[package]]
 name = "serde"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"

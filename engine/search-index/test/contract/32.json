@@ -1,0 +1,8 @@
+{
+  "n": 32,
+  "note": "model changed",
+  "method": "POST",
+  "path": "/search",
+  "status": 503,
+  "body": "{\"error\":\"the search index is being built again for embeddinggemma-300M-Q8_0.gguf\",\"rebuilding\":true,\"index_model\":\"Qwen3-Embedding-0.6B-Q8_0.gguf\",\"embedding_model\":\"embeddinggemma-300M-Q8_0.gguf\"}"
+}

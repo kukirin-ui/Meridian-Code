@@ -1,0 +1,8 @@
+{
+  "n": 20,
+  "note": "rebuild when the model already matches",
+  "method": "POST",
+  "path": "/rebuild",
+  "status": 200,
+  "body": "{\"ok\":true,\"started\":true,\"model\":\"Qwen3-Embedding-0.6B-Q8_0.gguf\",\"note\":\"building the index for Qwen3-Embedding-0.6B-Q8_0.gguf\"}"
+}

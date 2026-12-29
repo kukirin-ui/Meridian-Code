@@ -1,0 +1,8 @@
+{
+  "n": 39,
+  "note": "index cut in the middle",
+  "method": "GET",
+  "path": "/health",
+  "status": 200,
+  "body": "{\"ready\":false,\"index\":false,\"embedding\":true,\"rerank\":true,\"rerank_flat\":false,\"dim\":0,\"count\":0,\"pack\":\"\",\"model\":\"\",\"embedding_model\":\"\",\"rebuilding\":false,\"build\":{\"running\":false,\"done\":0,\"total\":0,\"model\":\"\",\"problem\":\"\",\"fix\":\"\"},\"engine\":\"python\"}"
+}

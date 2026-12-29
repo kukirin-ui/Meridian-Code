@@ -1,0 +1,599 @@
+{
+ "_doc": "Answers and terminal outputs that other programs show wrong. html and think: what was right when they were read one by one on 29 December 2026.",
+ "answers": [
+  {
+   "id": "chat-01",
+   "input": "1. First step\n\n   ```bash\n   echo hello\n   ```\n\n2. Second step",
+   "html": "<ol><li dir=\"auto\">First step<pre dir=\"ltr\"><code>echo hello</code></pre></li><li dir=\"auto\">Second step</li></ol>"
+  },
+  {
+   "id": "chat-02",
+   "input": "- Outer item\n  - Inner item\n    ```python\n    for x in [1, 2]:\n        print(x)\n    ```\n  - Sibling inner item",
+   "html": "<ul><li dir=\"auto\">Outer item<ul><li dir=\"auto\">Inner item<pre dir=\"ltr\"><code>for x in [1, 2]:\n    print(x)</code></pre></li><li dir=\"auto\">Sibling inner item</li></ul></li></ul>"
+  },
+  {
+   "id": "chat-03",
+   "input": "- Item A\n\n      int x = 1;\n      int y = 2;\n\n- Item B",
+   "html": "<ul><li dir=\"auto\">Item A<pre dir=\"ltr\"><code>int x = 1;\nint y = 2;</code></pre></li><li dir=\"auto\">Item B</li></ul>"
+  },
+  {
+   "id": "chat-04",
+   "input": "1. Install deps\n   - Run `npm ci`\n   - Check `package-lock.json`\n     ```json\n     {\"lockfileVersion\": 3}\n     ```\n2. Build app",
+   "html": "<ol><li dir=\"auto\">Install deps<ul><li dir=\"auto\">Run <code dir=\"ltr\">npm ci</code></li><li dir=\"auto\">Check <code dir=\"ltr\">package-lock.json</code><pre dir=\"ltr\"><code>{&quot;lockfileVersion&quot;: 3}</code></pre></li></ul></li><li dir=\"auto\">Build app</li></ol>"
+  },
+  {
+   "id": "chat-05",
+   "input": "- Step 1\n  ```markdown\n  - fake bullet inside code\n  1. fake number inside code\n  ```\n- Step 2",
+   "html": "<ul><li dir=\"auto\">Step 1<pre dir=\"ltr\"><code>- fake bullet inside code\n1. fake number inside code</code></pre></li><li dir=\"auto\">Step 2</li></ul>"
+  },
+  {
+   "id": "chat-06",
+   "input": "10. Tenth item\n    ```sh\n    printf '%s\n' ok\n    ```\n11. Eleventh item",
+   "html": "<ol start=\"10\"><li dir=\"auto\">Tenth item<pre dir=\"ltr\"><code>printf &#39;%s\n&#39; ok</code></pre></li><li dir=\"auto\">Eleventh item</li></ol>"
+  },
+  {
+   "id": "chat-07",
+   "input": "| Expression | Meaning |\n| --- | --- |\n| `a \\| b` | bitwise OR |\n| `x \\|\\| y` | logical OR |",
+   "html": "<div class=\"mt-t\"><table><thead><tr><th dir=\"auto\">Expression</th><th dir=\"auto\">Meaning</th></tr></thead><tbody><tr><td dir=\"auto\"><code dir=\"ltr\">a | b</code></td><td dir=\"auto\">bitwise OR</td></tr><tr><td dir=\"auto\"><code dir=\"ltr\">x || y</code></td><td dir=\"auto\">logical OR</td></tr></tbody></table></div>"
+  },
+  {
+   "id": "chat-08",
+   "input": "| Shell | Pipeline |\n| --- | --- |\n| bash | `cat a.txt | grep foo` |",
+   "html": "<div class=\"mt-t\"><table><thead><tr><th dir=\"auto\">Shell</th><th dir=\"auto\">Pipeline</th></tr></thead><tbody><tr><td dir=\"auto\">bash</td><td dir=\"auto\"><code dir=\"ltr\">cat a.txt | grep foo</code></td></tr></tbody></table></div>"
+  },
+  {
+   "id": "chat-09",
+   "input": "| Type | Syntax | Notes |\n| :--- | :---: | ---: |\n| Union | `string \\| number` | TS |\n| Regex | `^(foo\\|bar)$` | PCRE |",
+   "html": "<div class=\"mt-t\"><table><thead><tr><th dir=\"auto\">Type</th><th dir=\"auto\" style=\"text-align:center\">Syntax</th><th dir=\"auto\" style=\"text-align:right\">Notes</th></tr></thead><tbody><tr><td dir=\"auto\">Union</td><td dir=\"auto\" style=\"text-align:center\"><code dir=\"ltr\">string | number</code></td><td dir=\"auto\" style=\"text-align:right\">TS</td></tr><tr><td dir=\"auto\">Regex</td><td dir=\"auto\" style=\"text-align:center\"><code dir=\"ltr\">^(foo|bar)$</code></td><td dir=\"auto\" style=\"text-align:right\">PCRE</td></tr></tbody></table></div>"
+  },
+  {
+   "id": "chat-10",
+   "input": "| Key | Value |\n| --- | --- |\n| empty | |\n| trailing | ok | extra_ignored |",
+   "html": "<div class=\"mt-t\"><table><thead><tr><th dir=\"auto\">Key</th><th dir=\"auto\">Value</th></tr></thead><tbody><tr><td dir=\"auto\">empty</td><td dir=\"auto\"></td></tr><tr><td dir=\"auto\">trailing</td><td dir=\"auto\">ok</td></tr></tbody></table></div>"
+  },
+  {
+   "id": "chat-11",
+   "input": "| Col A | Col B |\n| --- | --- |\n| line1<br>line2 | `a && b` |",
+   "html": "<div class=\"mt-t\"><table><thead><tr><th dir=\"auto\">Col A</th><th dir=\"auto\">Col B</th></tr></thead><tbody><tr><td dir=\"auto\">line1<br>line2</td><td dir=\"auto\"><code dir=\"ltr\">a &amp;&amp; b</code></td></tr></tbody></table></div>"
+  },
+  {
+   "id": "chat-12",
+   "input": "| A | B |\n|---|---|\n| `\\|` | pipe char |\n| `\\\\` | backslash |",
+   "html": "<div class=\"mt-t\"><table><thead><tr><th dir=\"auto\">A</th><th dir=\"auto\">B</th></tr></thead><tbody><tr><td dir=\"auto\"><code dir=\"ltr\">|</code></td><td dir=\"auto\">pipe char</td></tr><tr><td dir=\"auto\"><code dir=\"ltr\">\\\\</code></td><td dir=\"auto\">backslash</td></tr></tbody></table></div>"
+  },
+  {
+   "id": "chat-13",
+   "input": "Here is the fix:\n\n```python\ndef add(a, b):\n    return a + b",
+   "html": "<p dir=\"auto\">Here is the fix:</p><pre dir=\"ltr\"><code>def add(a, b):\n    return a + b</code></pre>"
+  },
+  {
+   "id": "chat-14",
+   "input": "Example Markdown:\n\n````markdown\n```js\nconsole.log(1);\n```",
+   "html": "<p dir=\"auto\">Example Markdown:</p><pre dir=\"ltr\"><code>```js\nconsole.log(1);\n```</code></pre>"
+  },
+  {
+   "id": "chat-15",
+   "input": "Run this:\n\n~~~bash\nfor f in *.log; do\n  echo \"$f\"",
+   "html": "<p dir=\"auto\">Run this:</p><pre dir=\"ltr\"><code>for f in *.log; do\n  echo &quot;$f&quot;</code></pre>"
+  },
+  {
+   "id": "chat-16",
+   "input": "Use `git status --short",
+   "html": "<p dir=\"auto\">Use `git status --short</p>"
+  },
+  {
+   "id": "chat-17",
+   "input": "Here is the diff:\n\n```diff\n- old_val = 1\n+ new_val = 2\n``",
+   "html": "<p dir=\"auto\">Here is the diff:</p><pre dir=\"ltr\"><code>- old_val = 1\n+ new_val = 2</code></pre>"
+  },
+  {
+   "id": "chat-18",
+   "input": "1. First\n   ```js\n   const x = 1;",
+   "html": "<ol><li dir=\"auto\">First<pre dir=\"ltr\"><code>const x = 1;</code></pre></li></ol>"
+  },
+  {
+   "id": "chat-19",
+   "input": "الأمر `git commit -m \"fix\"` يحفظ التغييرات في الفرع main.",
+   "html": "<p dir=\"auto\">الأمر <code dir=\"ltr\">git commit -m &quot;fix&quot;</code> يحفظ التغييرات في الفرع main.</p>"
+  },
+  {
+   "id": "chat-20",
+   "input": "שלום עולם! Run `npm test` on port 8080 (בדיקה).",
+   "html": "<p dir=\"auto\">שלום עולם! Run <code dir=\"ltr\">npm test</code> on port 8080 (בדיקה).</p>"
+  },
+  {
+   "id": "chat-21",
+   "input": "المسار هو `/data/data/com.termux/files/home` وليس `C:\\Users\\test`.",
+   "html": "<p dir=\"auto\">المسار هو <code dir=\"ltr\">/data/data/com.termux/files/home</code> وليس <code dir=\"ltr\">C:\\Users\\test</code>.</p>"
+  },
+  {
+   "id": "chat-22",
+   "input": "- الخطوة 1: افتح `Settings > Network`\n- الخطوة 2: فعّل وضع Offline",
+   "html": "<ul><li dir=\"auto\">الخطوة 1: افتح <code dir=\"ltr\">Settings &gt; Network</code></li><li dir=\"auto\">الخطوة 2: فعّل وضع Offline</li></ul>"
+  },
+  {
+   "id": "chat-23",
+   "input": "Text with U+202E ‮txet desrever‬ and normal ending.",
+   "html": "<p dir=\"auto\">Text with U+202E txet desrever and normal ending.</p>"
+  },
+  {
+   "id": "chat-24",
+   "input": "| اللغة | الأمر |\n| --- | --- |\n| العربية | `ls -la` |\n| עברית | `pwd` |",
+   "html": "<div class=\"mt-t\"><table><thead><tr><th dir=\"auto\">اللغة</th><th dir=\"auto\">الأمر</th></tr></thead><tbody><tr><td dir=\"auto\">العربية</td><td dir=\"auto\"><code dir=\"ltr\">ls -la</code></td></tr><tr><td dir=\"auto\">עברית</td><td dir=\"auto\"><code dir=\"ltr\">pwd</code></td></tr></tbody></table></div>"
+  },
+  {
+   "id": "chat-25",
+   "input": "The item costs $5 today and $10 tomorrow.",
+   "html": "<p dir=\"auto\">The item costs $5 today and $10 tomorrow.</p>"
+  },
+  {
+   "id": "chat-26",
+   "input": "Inline formula: $a_i + b_i = c_{i+1}$ for all $i \\ge 0$.",
+   "html": "<p dir=\"auto\">Inline formula: <span class=\"mt\" dir=\"ltr\">a<sub>i</sub> + b<sub>i</sub> = c<sub>i+1</sub></span> for all <span class=\"mt\" dir=\"ltr\">i ≥ 0</span>.</p>"
+  },
+  {
+   "id": "chat-27",
+   "input": "$$\n\\int_0^{\\infty} e^{-x^2} \\, dx = \\frac{\\sqrt{\\pi}}{2}\n$$",
+   "html": "<div class=\"mt-p\"><span class=\"mt mt-w\" dir=\"ltr\">∫<sub>0</sub><sup>∞</sup> e<sup>-x<sup>2</sup></sup>   dx = <span class=\"mt-f\"><span>√<span class=\"mt-r\">π</span></span><span class=\"mt-d\">2</span></span></span></div>"
+  },
+  {
+   "id": "chat-28",
+   "input": "By Euler's identity, \\(e^{i\\pi} + 1 = 0\\), and in display form:\n\\[\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}\\]",
+   "html": "<p dir=\"auto\">By Euler&#39;s identity, <span class=\"mt\" dir=\"ltr\">e<sup>iπ</sup> + 1 = 0</span>, and in display form:</p><div class=\"mt-p\"><span class=\"mt mt-w\" dir=\"ltr\">∑<sub>k=1</sub><sup>n</sup> k = <span class=\"mt-f\"><span>n(n+1)</span><span class=\"mt-d\">2</span></span></span></div>"
+  },
+  {
+   "id": "chat-29",
+   "input": "Matrix:\n$$\n\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}\n$$",
+   "html": "<p dir=\"auto\">Matrix:</p><div class=\"mt-p\"><span class=\"mt mt-w\" dir=\"ltr\"><span class=\"mt-m\">(<table><tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></table>)</span></span></div>"
+  },
+  {
+   "id": "chat-30",
+   "input": "In bash, `echo $HOME $PATH` prints two variables, not math.",
+   "html": "<p dir=\"auto\">In bash, <code dir=\"ltr\">echo $HOME $PATH</code> prints two variables, not math.</p>"
+  },
+  {
+   "id": "chat-31",
+   "input": "See https://example.org/api/v2/releases/android/arm64-v8a/builds/2026-12-29/meridian-chat-release-unsigned-sha256-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.apk",
+   "html": "<p dir=\"auto\">See <a href=\"https://example.org/api/v2/releases/android/arm64-v8a/builds/2026-12-29/meridian-chat-release-unsigned-sha256-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.apk\" rel=\"noopener noreferrer\">https://example.org/api/v2/releases/android/arm64-v8a/builds/2026-12-29/meridian-chat-release-unsigned-sha256-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.apk</a></p>"
+  },
+  {
+   "id": "chat-32",
+   "input": "JWT token: `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IlRlc3QgVXNlciIsImlhdCI6MTUxNjIzOTAyMiwicm9sZSI6ImRldmVsb3BlciIsImV4cCI6MTc5OTk5OTk5OX0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c`",
+   "html": "<p dir=\"auto\">JWT token: <code dir=\"ltr\">eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IlRlc3QgVXNlciIsImlhdCI6MTUxNjIzOTAyMiwicm9sZSI6ImRldmVsb3BlciIsImV4cCI6MTc5OTk5OTk5OX0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c</code></p>"
+  },
+  {
+   "id": "chat-33",
+   "input": "```json\n{\"status\":\"ok\",\"items\":[{\"id\":1,\"path\":\"/data/local/tmp/very_long_segment_0001_0002_0003_0004_0005_0006_0007_0008_0009_0010.bin\",\"sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}]}\n```",
+   "html": "<pre dir=\"ltr\"><code>{&quot;status&quot;:&quot;ok&quot;,&quot;items&quot;:[{&quot;id&quot;:1,&quot;path&quot;:&quot;/data/local/tmp/very_long_segment_0001_0002_0003_0004_0005_0006_0007_0008_0009_0010.bin&quot;,&quot;sha256&quot;:&quot;e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855&quot;}]}</code></pre>"
+  },
+  {
+   "id": "chat-34",
+   "input": "at com.meridian.chat.internal.streaming.MarkdownIncrementalBlockRenderer$NestedListFenceStateMachine.processIncomingTokenChunk(MarkdownIncrementalBlockRenderer.java:412)",
+   "html": "<p dir=\"auto\">at com.meridian.chat.internal.streaming.MarkdownIncrementalBlockRenderer$NestedListFenceStateMachine.processIncomingTokenChunk(MarkdownIncrementalBlockRenderer.java:412)</p>"
+  },
+  {
+   "id": "chat-35",
+   "input": "Checksum: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "html": "<p dir=\"auto\">Checksum: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</p>"
+  },
+  {
+   "id": "chat-36",
+   "input": "Team: 👩‍💻 + 👨🏽‍🔧 = 👨‍👩‍👧‍👦",
+   "html": "<p dir=\"auto\">Team: 👩‍💻 + 👨🏽‍🔧 = 👨‍👩‍👧‍👦</p>"
+  },
+  {
+   "id": "chat-37",
+   "input": "Flags: 🇭🇷 Croatia, 🇩🇪 Germany, 🇯🇵 Japan",
+   "html": "<p dir=\"auto\">Flags: 🇭🇷 Croatia, 🇩🇪 Germany, 🇯🇵 Japan</p>"
+  },
+  {
+   "id": "chat-38",
+   "input": "Steps: 1️⃣ 2️⃣ 3️⃣ and warning ⚠️",
+   "html": "<p dir=\"auto\">Steps: 1️⃣ 2️⃣ 3️⃣ and warning ⚠️</p>"
+  },
+  {
+   "id": "chat-39",
+   "input": "Croatian NFD vs NFC: č ć ž š vs č ć ž š đ",
+   "html": "<p dir=\"auto\">Croatian NFD vs NFC: č ć ž š vs č ć ž š đ</p>"
+  },
+  {
+   "id": "chat-40",
+   "input": "Status: 🏳️‍🌈 and 👩🏻‍❤️‍💋‍👨🏾",
+   "html": "<p dir=\"auto\">Status: 🏳️‍🌈 and 👩🏻‍❤️‍💋‍👨🏾</p>"
+  },
+  {
+   "id": "chat-41",
+   "input": "Try this: <script>alert(1)</script> done.",
+   "html": "<p dir=\"auto\">Try this: &lt;script&gt;alert(1)&lt;/script&gt; done.</p>"
+  },
+  {
+   "id": "chat-42",
+   "input": "Image test: <img src=x onerror=alert(1)> and <svg onload=alert(1)>",
+   "html": "<p dir=\"auto\">Image test: &lt;img src=x onerror=alert(1)&gt; and &lt;svg onload=alert(1)&gt;</p>"
+  },
+  {
+   "id": "chat-43",
+   "input": "Click [safe link](javascript:alert(1)) or [ok](https://example.com).",
+   "html": "<p dir=\"auto\">Click safe link or <a href=\"https://example.com\" rel=\"noopener noreferrer\">ok</a>.</p>"
+  },
+  {
+   "id": "chat-44",
+   "input": "In C++, use std::vector<int> and std::map<std::string, int>.",
+   "html": "<p dir=\"auto\">In C++, use std::vector&lt;int&gt; and std::map&lt;std::string, int&gt;.</p>"
+  },
+  {
+   "id": "chat-45",
+   "input": "Condition: if a < b && c > d then ok.",
+   "html": "<p dir=\"auto\">Condition: if a &lt; b &amp;&amp; c &gt; d then ok.</p>"
+  },
+  {
+   "id": "chat-46",
+   "input": "<details>\n<summary>Click for logs</summary>\n\n```\nline 1\n```\n</details>",
+   "html": "<details><summary>Click for logs</summary><pre dir=\"ltr\"><code>line 1</code></pre></details>"
+  },
+  {
+   "id": "chat-47",
+   "input": "Press <kbd>Ctrl</kbd>+<kbd>C</kbd> to stop.",
+   "html": "<p dir=\"auto\">Press <kbd>Ctrl</kbd>+<kbd>C</kbd> to stop.</p>"
+  },
+  {
+   "id": "chat-48",
+   "input": "Visible before <!-- hidden html comment --> visible after.",
+   "html": "<p dir=\"auto\">Visible before  visible after.</p>"
+  },
+  {
+   "id": "chat-49",
+   "input": "<think>\nCheck 17 * 23 = 391.\n</think>\nThe answer is 391.",
+   "html": "<p dir=\"auto\">The answer is 391.</p>",
+   "think": "Check 17 * 23 = 391."
+  },
+  {
+   "id": "chat-50",
+   "input": "<|channel|>analysis<|message|>Need to convert 100 C to F: 100*9/5+32=212.<|end|><|start|>assistant<|channel|>final<|message|>100 °C is 212 °F.",
+   "html": "<p dir=\"auto\">100 °C is 212 °F.</p>",
+   "think": "Need to convert 100 C to F: 100*9/5+32=212."
+  },
+  {
+   "id": "chat-51",
+   "input": "<|channel>thought\nVerify prime: 97 is not divisible by 2, 3, 5, 7.<channel|>Yes, 97 is prime.",
+   "html": "<p dir=\"auto\">Yes, 97 is prime.</p>",
+   "think": "Verify prime: 97 is not divisible by 2, 3, 5, 7."
+  },
+  {
+   "id": "chat-52",
+   "input": "[THINK]Factor 36 = 2^2 * 3^2.[/THINK]The prime factorization of 36 is 2^2 * 3^2.",
+   "html": "<p dir=\"auto\">The prime factorization of 36 is 2^2 * 3^2.</p>",
+   "think": "Factor 36 = 2^2 * 3^2."
+  },
+  {
+   "id": "chat-53",
+   "input": "<|START_THINKING|>Compare HTTP 301 (permanent) vs 302 (temporary).<|END_THINKING|>Use HTTP 301 for permanent redirects and 302 for temporary ones.",
+   "html": "<p dir=\"auto\">Use HTTP 301 for permanent redirects and 302 for temporary ones.</p>",
+   "think": "Compare HTTP 301 (permanent) vs 302 (temporary)."
+  },
+  {
+   "id": "chat-54",
+   "input": "Here is my thought process:\nCheck leap year rule: 2024 % 4 == 0 and 2024 % 100 != 0.\nHere is my response:\nYes, 2024 was a leap year.",
+   "html": "<p dir=\"auto\">Yes, 2024 was a leap year.</p>",
+   "think": "Check leap year rule: 2024 % 4 == 0 and 2024 % 100 != 0."
+  },
+  {
+   "id": "chat-55",
+   "input": "<think>\nCount bytes in UTF-8 for 'č': U+010D takes 2 bytes (0xC4 0x8D).\n</think>\n<answer>\n'č' uses 2 bytes in UTF-8.\n</answer>",
+   "html": "<p dir=\"auto\">&#39;č&#39; uses 2 bytes in UTF-8.</p>",
+   "think": "Count bytes in UTF-8 for 'č': U+010D takes 2 bytes (0xC4 0x8D)."
+  },
+  {
+   "id": "chat-56",
+   "input": "Check endianness: ARM64 Android is little-endian.\n</think>\n\n<response>\nAndroid ARM64 is little-endian.\n</response>",
+   "html": "<p dir=\"auto\">Android ARM64 is little-endian.</p>",
+   "think": "Check endianness: ARM64 Android is little-endian."
+  },
+  {
+   "id": "chat-57",
+   "input": "<seed:think>\n2^10 = 1024 bytes = 1 KiB.\n</seed:think>\n1 KiB is 1024 bytes.",
+   "html": "<p dir=\"auto\">1 KiB is 1024 bytes.</p>",
+   "think": "2^10 = 1024 bytes = 1 KiB."
+  },
+  {
+   "id": "chat-58",
+   "input": "First check whether 0 is even: 0 = 2 * 0, so yes.\n</think>\nYes, 0 is an even integer.",
+   "html": "<p dir=\"auto\">Yes, 0 is an even integer.</p>",
+   "think": "First check whether 0 is even: 0 = 2 * 0, so yes."
+  },
+  {
+   "id": "chat-59",
+   "input": "<think>\nWorking through step 1 of 3... checking memory map",
+   "html": "",
+   "think": "Working through step 1 of 3... checking memory map",
+   "open": true
+  },
+  {
+   "id": "chat-60",
+   "input": "To strip reasoning tags in JS, avoid naive regex on:\n\n```xml\n<think>example literal tag</think>\n```",
+   "html": "<p dir=\"auto\">To strip reasoning tags in JS, avoid naive regex on:</p><pre dir=\"ltr\"><code>&lt;think&gt;example literal tag&lt;/think&gt;</code></pre>"
+  }
+ ],
+ "outputs": [
+  {
+   "id": "par-01",
+   "input": "\u001b[1;31mERROR\u001b[0m: build failed in \u001b[36msrc/main.c\u001b[0m",
+   "screen": "ERROR: build failed in src/main.c"
+  },
+  {
+   "id": "par-02",
+   "input": "\u001b[38;5;208mWARN\u001b[0m: deprecated flag \u001b[38;2;100;200;255m--legacy\u001b[0m",
+   "screen": "WARN: deprecated flag --legacy"
+  },
+  {
+   "id": "par-03",
+   "input": "\u001b]8;;https://example.org/docs\u0007Read docs\u001b]8;;\u0007 now",
+   "screen": "Read docs now"
+  },
+  {
+   "id": "par-04",
+   "input": "\u001b]8;;https://example.org/err\u001b\\Error E0382\u001b]8;;\u001b\\",
+   "screen": "Error E0382"
+  },
+  {
+   "id": "par-05",
+   "input": "\u001b]0;termux: ~/app\u0007\u001b[32m$\u001b[0m ls",
+   "screen": "$ ls"
+  },
+  {
+   "id": "par-06",
+   "input": "\u001b[?25lLoading...\u001b[?25h\nDone",
+   "screen": "Loading...\nDone"
+  },
+  {
+   "id": "par-07",
+   "input": "\u001b[01m\u001b[Ksrc/app.c:12:5:\u001b[m\u001b[K \u001b[01;31m\u001b[Kerror:\u001b[m\u001b[K undeclared",
+   "screen": "src/app.c:12:5: error: undeclared"
+  },
+  {
+   "id": "par-08",
+   "input": "Status: \u001b[7m PASS \u001b[27m (\u001b[4;32m3/3\u001b[24;39m)",
+   "screen": "Status:  PASS  (3/3)"
+  },
+  {
+   "id": "par-09",
+   "input": "Downloading [=>   ] 20%\rDownloading [===> ] 60%\rDownloading [=====] 100%",
+   "screen": "Downloading [=====] 100%"
+  },
+  {
+   "id": "par-10",
+   "input": "Building long_module_name_v2...\rDone!\u001b[K",
+   "screen": "Done!"
+  },
+  {
+   "id": "par-11",
+   "input": "Step 1: 1234567890\rStep 1: OK",
+   "screen": "Step 1: OK34567890"
+  },
+  {
+   "id": "par-12",
+   "input": "Working |\rWorking /\rWorking -\rWorking \\\rWorking done",
+   "screen": "Working done"
+  },
+  {
+   "id": "par-13",
+   "input": "Task A: running\nTask B: waiting\r\u001b[1A\u001b[2KTask A: OK\n\u001b[2KTask B: OK",
+   "screen": "Task A: OK\nTask B: OK"
+  },
+  {
+   "id": "par-14",
+   "input": "  % Total    % Received\n  0   10M    0     0\r 50   10M   50 5120k\r100   10M  100   10M",
+   "screen": "  % Total    % Received\n100   10M  100   10M"
+  },
+  {
+   "id": "par-15",
+   "input": "Collecting requests\n  Downloading requests-2.32.3.whl (64 kB)\n\u001b[?25l   ━━━╺━━━━━━━━━━━━━━━━ 16/64 kB\r   ━━━━━━━━━━━━━━━━━━━━ 64/64 kB\u001b[?25h",
+   "screen": "Collecting requests\n  Downloading requests-2.32.3.whl (64 kB)\n   ━━━━━━━━━━━━━━━━━━━━ 64/64 kB"
+  },
+  {
+   "id": "par-16",
+   "input": "Compiling foo v0.1.0\r\u001b[2K    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.24s",
+   "screen": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.24s"
+  },
+  {
+   "id": "par-17",
+   "input": "ファイル名    サイズ\n設定.json     128B",
+   "screen": "ファイル名    サイズ\n設定.json     128B"
+  },
+  {
+   "id": "par-18",
+   "input": "中文测试\rOK",
+   "screen": "OK文测试"
+  },
+  {
+   "id": "par-19",
+   "input": "错误: 找不到文件 '配置/主.conf'\n警告: 使用默认值",
+   "screen": "错误: 找不到文件 '配置/主.conf'\n警告: 使用默认值"
+  },
+  {
+   "id": "par-20",
+   "input": "한국어 경로: /data/data/com.termux/files/home/프로젝트/빌드.sh",
+   "screen": "한국어 경로: /data/data/com.termux/files/home/프로젝트/빌드.sh"
+  },
+  {
+   "id": "par-21",
+   "input": "Fullwidth colon：エラー：行１２",
+   "screen": "Fullwidth colon：エラー：行１２"
+  },
+  {
+   "id": "par-22",
+   "input": "gcc: error: my project/src/hello world.c: No such file or directory",
+   "screen": "gcc: error: my project/src/hello world.c: No such file or directory"
+  },
+  {
+   "id": "par-23",
+   "input": "rm: cannot remove 'file with \"double\" and '''single''' quotes.txt': Permission denied",
+   "screen": "rm: cannot remove 'file with \"double\" and '''single''' quotes.txt': Permission denied"
+  },
+  {
+   "id": "par-24",
+   "input": "cp: cannot stat '$HOME/notes (copy) [2026].md': No such file or directory",
+   "screen": "cp: cannot stat '$HOME/notes (copy) [2026].md': No such file or directory"
+  },
+  {
+   "id": "par-25",
+   "input": "ls: cannot access '-rf': No such file or directory",
+   "screen": "ls: cannot access '-rf': No such file or directory"
+  },
+  {
+   "id": "par-26",
+   "input": "./build/a:b:c.c:42:10: error: expected ';' before '}' token",
+   "screen": "./build/a:b:c.c:42:10: error: expected ';' before '}' token"
+  },
+  {
+   "id": "par-28",
+   "input": "line one\r\nline two\r\nline three\r\n",
+   "screen": "line one\nline two\nline three"
+  },
+  {
+   "id": "par-29",
+   "input": "/data/data/com.termux/files/usr/bin/bash: ./run.sh: /bin/bash^M: bad interpreter: No such file or directory",
+   "screen": "/data/data/com.termux/files/usr/bin/bash: ./run.sh: /bin/bash^M: bad interpreter: No such file or directory"
+  },
+  {
+   "id": "par-30",
+   "input": "./deploy.sh: line 3: $'\\r': command not found",
+   "screen": "./deploy.sh: line 3: $'\\r': command not found"
+  },
+  {
+   "id": "par-31",
+   "input": "first\r\nsecond\nthird\r\n",
+   "screen": "first\nsecond\nthird"
+  },
+  {
+   "id": "par-32",
+   "input": "Checking...\rChecking... OK\r\nNext step",
+   "screen": "Checking... OK\nNext step"
+  },
+  {
+   "id": "par-33",
+   "input": "Fehler in Datei 'Übersicht_Straße_Größe.py', Zeile 8: Ungültiger Ausdruck",
+   "screen": "Fehler in Datei 'Übersicht_Straße_Größe.py', Zeile 8: Ungültiger Ausdruck"
+  },
+  {
+   "id": "par-34",
+   "input": "Greška: datoteka 'čćžšđ_ČĆŽŠĐ_račun.java' nije pronađena",
+   "screen": "Greška: datoteka 'čćžšđ_ČĆŽŠĐ_račun.java' nije pronađena"
+  },
+  {
+   "id": "par-35",
+   "input": "?? \"\\304\\215\\304\\207\\305\\276\\305\\241\\304\\221_ra\\304\\215un.txt\"",
+   "screen": "?? \"\\304\\215\\304\\207\\305\\276\\305\\241\\304\\221_ra\\304\\215un.txt\""
+  },
+  {
+   "id": "par-36",
+   "input": "?? čćžšđ_račun.txt",
+   "screen": "?? čćžšđ_račun.txt"
+  },
+  {
+   "id": "par-37",
+   "input": "src/život/ćelija.c:4:9: warning: unused variable 'đak' [-Wunused-variable]",
+   "screen": "src/život/ćelija.c:4:9: warning: unused variable 'đak' [-Wunused-variable]"
+  },
+  {
+   "id": "par-38",
+   "input": "NFD path: račun/škola.txt vs NFC: račun/škola.txt",
+   "screen": "NFD path: račun/škola.txt vs NFC: račun/škola.txt"
+  },
+  {
+   "id": "par-39",
+   "input": "Auto-merging app.conf\nCONFLICT (content): Merge conflict in app.conf\nAutomatic merge failed; fix conflicts and then commit the result.",
+   "screen": "Auto-merging app.conf\nCONFLICT (content): Merge conflict in app.conf\nAutomatic merge failed; fix conflicts and then commit the result."
+  },
+  {
+   "id": "par-40",
+   "input": "line1\n<<<<<<< HEAD\nval=3\n=======\nval=2\n>>>>>>> feat",
+   "screen": "line1\n<<<<<<< HEAD\nval=3\n=======\nval=2\n>>>>>>> feat"
+  },
+  {
+   "id": "par-41",
+   "input": "a\n<<<<<<< HEAD\nmain\n||||||| 903a824\nbase\n=======\nfeat\n>>>>>>> feat\nc",
+   "screen": "a\n<<<<<<< HEAD\nmain\n||||||| 903a824\nbase\n=======\nfeat\n>>>>>>> feat\nc"
+  },
+  {
+   "id": "par-42",
+   "input": "CONFLICT (modify/delete): note.txt deleted in feat and modified in HEAD.  Version HEAD of note.txt left in tree.\nAutomatic merge failed; fix conflicts and then commit the result.",
+   "screen": "CONFLICT (modify/delete): note.txt deleted in feat and modified in HEAD.  Version HEAD of note.txt left in tree.\nAutomatic merge failed; fix conflicts and then commit the result."
+  },
+  {
+   "id": "par-43",
+   "input": "Auto-merging config.ini\nCONFLICT (add/add): Merge conflict in config.ini\nAutomatic merge failed; fix conflicts and then commit the result.",
+   "screen": "Auto-merging config.ini\nCONFLICT (add/add): Merge conflict in config.ini\nAutomatic merge failed; fix conflicts and then commit the result."
+  },
+  {
+   "id": "par-44",
+   "input": "CONFLICT (rename/rename): orig.txt renamed to name_main.txt in HEAD and to name_feat.txt in feat.\nAutomatic merge failed; fix conflicts and then commit the result.",
+   "screen": "CONFLICT (rename/rename): orig.txt renamed to name_main.txt in HEAD and to name_feat.txt in feat.\nAutomatic merge failed; fix conflicts and then commit the result."
+  },
+  {
+   "id": "par-45",
+   "input": "CONFLICT (rename/delete): old.txt renamed to new.txt in HEAD, but deleted in feat.\nAutomatic merge failed; fix conflicts and then commit the result.",
+   "screen": "CONFLICT (rename/delete): old.txt renamed to new.txt in HEAD, but deleted in feat.\nAutomatic merge failed; fix conflicts and then commit the result."
+  },
+  {
+   "id": "par-46",
+   "input": "CONFLICT (file/directory): directory in the way of sub from HEAD; moving it to sub~HEAD instead.\nAutomatic merge failed; fix conflicts and then commit the result.",
+   "screen": "CONFLICT (file/directory): directory in the way of sub from HEAD; moving it to sub~HEAD instead.\nAutomatic merge failed; fix conflicts and then commit the result."
+  },
+  {
+   "id": "par-47",
+   "input": "warning: Cannot merge binary files: img.bin (HEAD vs. feat)\nAuto-merging img.bin\nCONFLICT (content): Merge conflict in img.bin\nAutomatic merge failed; fix conflicts and then commit the result.",
+   "screen": "warning: Cannot merge binary files: img.bin (HEAD vs. feat)\nAuto-merging img.bin\nCONFLICT (content): Merge conflict in img.bin\nAutomatic merge failed; fix conflicts and then commit the result."
+  },
+  {
+   "id": "par-49",
+   "input": "    Checking demo v0.1.0 (/data/data/com.termux/files/home/proj/c1)\nerror[E0308]: mismatched types\n --> src/main.rs:2:18\n  |\n2 |     let x: i32 = \"hello\";\n  |            ---   ^^^^^^^ expected `i32`, found `&str`\n  |            |\n  |            expected due to this\n\nFor more information about this error, try `rustc --explain E0308`.\nerror: could not compile `demo` (bin \"demo\") due to 1 previous error",
+   "screen": "    Checking demo v0.1.0 (/data/data/com.termux/files/home/proj/c1)\nerror[E0308]: mismatched types\n --> src/main.rs:2:18\n  |\n2 |     let x: i32 = \"hello\";\n  |            ---   ^^^^^^^ expected `i32`, found `&str`\n  |            |\n  |            expected due to this\n\nFor more information about this error, try `rustc --explain E0308`.\nerror: could not compile `demo` (bin \"demo\") due to 1 previous error"
+  },
+  {
+   "id": "par-50",
+   "input": "npm error Missing script: \"build\"\nnpm error\nnpm error To see a list of scripts, run:\nnpm error   npm run\nnpm error A complete log of this run can be found in: /home/box/.npm/_logs/2026-12-29T09_15_18_263Z-debug-0.log",
+   "screen": "npm error Missing script: \"build\"\nnpm error\nnpm error To see a list of scripts, run:\nnpm error   npm run\nnpm error A complete log of this run can be found in: /home/box/.npm/_logs/2026-12-29T09_15_18_263Z-debug-0.log"
+  },
+  {
+   "id": "par-51",
+   "input": "npm error code ENOENT\nnpm error syscall open\nnpm error path /package.json\nnpm error errno -2\nnpm error enoent Could not read package.json: Error: ENOENT: no such file or directory, open '/package.json'\nnpm error enoent This is related to npm not being able to find a file.\nnpm error enoent\nnpm error A complete log of this run can be found in: /home/box/.npm/_logs/2026-12-29T09_15_18_380Z-debug-0.log",
+   "screen": "npm error code ENOENT\nnpm error syscall open\nnpm error path /package.json\nnpm error errno -2\nnpm error enoent Could not read package.json: Error: ENOENT: no such file or directory, open '/package.json'\nnpm error enoent This is related to npm not being able to find a file.\nnpm error enoent\nnpm error A complete log of this run can be found in: /home/box/.npm/_logs/2026-12-29T09_15_18_380Z-debug-0.log"
+  },
+  {
+   "id": "par-52",
+   "input": "npm error code ERESOLVE\nnpm error ERESOLVE unable to resolve dependency tree\nnpm error Found: react@19.0.0\nnpm error Could not resolve dependency:\nnpm error peer react@\"^18.0.0\" from some-lib@2.1.0",
+   "screen": "npm error code ERESOLVE\nnpm error ERESOLVE unable to resolve dependency tree\nnpm error Found: react@19.0.0\nnpm error Could not resolve dependency:\nnpm error peer react@\"^18.0.0\" from some-lib@2.1.0"
+  },
+  {
+   "id": "par-54",
+   "input": "\u001b[31mERROR: Could not find a version that satisfies the requirement nonexist-pkg==9.9.9 (from versions: none)\u001b[0m\n\u001b[31mERROR: No matching distribution found for nonexist-pkg==9.9.9\u001b[0m",
+   "screen": "ERROR: Could not find a version that satisfies the requirement nonexist-pkg==9.9.9 (from versions: none)\nERROR: No matching distribution found for nonexist-pkg==9.9.9"
+  },
+  {
+   "id": "par-55",
+   "input": "error: externally-managed-environment\n\n× This environment is externally managed\n╰─> To install Python packages system-wide, try pkg install python-<name>.",
+   "screen": "error: externally-managed-environment\n\n× This environment is externally managed\n╰─> To install Python packages system-wide, try pkg install python-<name>."
+  },
+  {
+   "id": "par-56",
+   "input": "> Task :app:compileDebugJavaWithJavac FAILED\n/data/data/com.termux/files/home/app/src/Main.java:14: error: cannot find symbol\n        fooBar();\n        ^\n  symbol:   method fooBar()\n  location: class Main\n\nFAILURE: Build failed with an exception.\n* What went wrong:\nExecution failed for task ':app:compileDebugJavaWithJavac'.",
+   "screen": "> Task :app:compileDebugJavaWithJavac FAILED\n/data/data/com.termux/files/home/app/src/Main.java:14: error: cannot find symbol\n        fooBar();\n        ^\n  symbol:   method fooBar()\n  location: class Main\n\nFAILURE: Build failed with an exception.\n* What went wrong:\nExecution failed for task ':app:compileDebugJavaWithJavac'."
+  },
+  {
+   "id": "par-58",
+   "input": "Makefile:12: *** missing separator (did you mean TAB instead of 8 spaces?).  Stop.",
+   "screen": "Makefile:12: *** missing separator (did you mean TAB instead of 8 spaces?).  Stop."
+  },
+  {
+   "id": "par-59",
+   "input": "make[2]: Entering directory '/data/data/com.termux/files/home/proj/sub'\ncc -O2 -c util.c -o util.o\nutil.c:9:5: error: 'x' undeclared (first use in this function)\nmake[2]: *** [Makefile:18: util.o] Error 1\nmake[2]: Leaving directory '/data/data/com.termux/files/home/proj/sub'",
+   "screen": "make[2]: Entering directory '/data/data/com.termux/files/home/proj/sub'\ncc -O2 -c util.c -o util.o\nutil.c:9:5: error: 'x' undeclared (first use in this function)\nmake[2]: *** [Makefile:18: util.o] Error 1\nmake[2]: Leaving directory '/data/data/com.termux/files/home/proj/sub'"
+  },
+  {
+   "id": "par-60",
+   "input": "\u001b[01m\u001b[Kbad.c:\u001b[m\u001b[K In function ‘\u001b[01m\u001b[Kmain\u001b[m\u001b[K’:\n\u001b[01m\u001b[Kbad.c:1:25:\u001b[m\u001b[K \u001b[01;31m\u001b[Kerror: \u001b[m\u001b[K‘\u001b[01m\u001b[Kmissing_var\u001b[m\u001b[K’ undeclared (first use in this function)\n    1 | int main(void) { return \u001b[01;31m\u001b[Kmissing_var\u001b[m\u001b[K; }\n      |                         \u001b[01;31m\u001b[K^~~~~~~~~~~\u001b[m\u001b[K\n\u001b[01m\u001b[Kbad.c:1:25:\u001b[m\u001b[K \u001b[01;36m\u001b[Knote: \u001b[m\u001b[Keach undeclared identifier is reported only once for each function it appears in\nApp.java:1: error: incompatible types: String cannot be converted to int\npublic class App { public static void main(String[] a) { int x = \"bad\"; } }\n                                                                 ^\n1 error",
+   "screen": "bad.c: In function ‘main’:\nbad.c:1:25: error: ‘missing_var’ undeclared (first use in this function)\n    1 | int main(void) { return missing_var; }\n      |                         ^~~~~~~~~~~\nbad.c:1:25: note: each undeclared identifier is reported only once for each function it appears in\nApp.java:1: error: incompatible types: String cannot be converted to int\npublic class App { public static void main(String[] a) { int x = \"bad\"; } }\n                                                                 ^\n1 error"
+  }
+ ]
+}

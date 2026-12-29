@@ -1,0 +1,8 @@
+{
+  "n": 3,
+  "note": "good options",
+  "method": "OPTIONS",
+  "path": "/search",
+  "status": 204,
+  "body": ""
+}

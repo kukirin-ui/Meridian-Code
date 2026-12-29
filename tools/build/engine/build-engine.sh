@@ -4,7 +4,7 @@
 # The port's flags live only in ports/<port>/conf/engine.env. The repository and the commit are read from
 # Inventory.java (LLAMA_REPO, LLAMA_REF); they are not copied into this script.
 # Two ports with the same flags are the same package:
-#   meridian-engine-<gpu|cpu>-<first 12 chars of LLAMA_REF>-<first 6 of the patches' sha256>-android-arm64.tar.gz
+#   meridian-engine-<gpu|cpu|moe>-<first 12 chars of LLAMA_REF>-<first 6 of the patches' sha256>-android-arm64.tar.gz
 # The archive holds bin/llama-server (one file, everything of ours linked in), an empty lib/, LICENSE-llama.cpp and engine.json.
 # Nothing here is uploaded.
 set -eu
@@ -19,12 +19,20 @@ LLAMA_REPO=$(sed -n 's/.*String LLAMA_REPO = "\([^"]*\)".*/\1/p' "$INV" | head -
 LLAMA_REF=$(sed -n 's/.*String LLAMA_REF = "\([^"]*\)".*/\1/p' "$INV" | head -n 1)
 [ -n "$LLAMA_REPO" ] && [ -n "$LLAMA_REF" ] || { echo "FAILED could not read LLAMA_REPO and LLAMA_REF"; exit 1; }
 case "$LLAMA_REF" in *[!0-9a-f]*|'' ) echo "FAILED LLAMA_REF is not a commit"; exit 1 ;; esac
-FLAGS=$(grep -v '^[[:space:]]*#' "$ENVF" | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')
+# a port whose engine comes from another source names it in its engine.env (REPO=, REF=); patches/ is for llama.cpp, patches-moe/ for that one
+OWNREPO=$(sed -n 's/^REPO=//p' "$ENVF" | head -n 1); OWNREF=$(sed -n 's/^REF=//p' "$ENVF" | head -n 1)
+if [ -n "$OWNREPO" ]; then
+  LLAMA_REPO=$OWNREPO; LLAMA_REF=$OWNREF
+  case "$LLAMA_REPO" in https://github.com/*/*) ;; *) echo "FAILED REPO of $ENVF is not a GitHub address"; exit 1 ;; esac
+  printf '%s' "$LLAMA_REF" | grep -qE '^[0-9a-f]{40}$' || { echo "FAILED REF of $ENVF is not a whole commit"; exit 1; }
+fi
+FLAGS=$(grep -v '^[[:space:]]*#' "$ENVF" | grep -v '^RE[PF]O*=' | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')
 [ -n "$FLAGS" ] || { echo "FAILED $ENVF has no flags"; exit 1; }
 # gpu when this port's flags ask for Vulkan; otherwise the CPU package. OpenCL is built only when the flags ask.
 KIND=cpu
 case " $FLAGS " in *" -DGGML_VULKAN=ON "*|*" -DGGML_VULKAN=ON") KIND=gpu ;; esac
 case " $FLAGS " in *" -DGGML_VULKAN=OFF "*) KIND=cpu ;; esac
+[ -z "$OWNREPO" ] || KIND=moe
 # android-28, not 24: the NDK's libvulkan.so stub is in the API 28 sysroot, and every armv8.6-a phone
 # (the only phones that can run this package) is Android 10 or newer. One static program, as in the owner's measured build:
 # c++_static is only right for one binary (NDK, C++ library support), and nothing has to be found on the phone. Without OpenMP:
@@ -47,10 +55,11 @@ for c in "$TOOL/sysroot/usr/lib/aarch64-linux-android/$API/libvulkan.so" "$TOOL/
 done
 NDK_REV=$(sed -n 's/^Pkg.Revision *= *//p' "$NDK/source.properties" 2>/dev/null | head -n 1 || true)
 SHORT=$(printf '%s' "$LLAMA_REF" | cut -c1-12)-$(cat "$ROOT"/tools/build/engine/patches/*.patch | sha256sum | cut -c1-6)
+[ -z "$OWNREPO" ] || SHORT=$(printf '%s' "$LLAMA_REF" | cut -c1-12)-$({ printf '%s' "$FLAGS"; cat "$ROOT"/tools/build/engine/patches-moe/*.patch; } | sha256sum | cut -c1-6)
 mkdir -p "$OUT"
 STAGE="$OUT/stage-$KIND"
 BUILD="$OUT/build-$KIND"
-SRC="$OUT/src/llama.cpp"
+SRC="$OUT/src/llama.cpp"; [ -z "$OWNREPO" ] || SRC="$OUT/src/$(basename "$LLAMA_REPO")"
 rm -rf "$STAGE"
 mkdir -p "$STAGE/bin" "$STAGE/lib" "$OUT/src"
 if [ ! -d "$SRC/.git" ]; then
@@ -64,7 +73,9 @@ HAVE=$(git -C "$SRC" rev-parse HEAD)
 [ "$HAVE" = "$LLAMA_REF" ] || { echo "FAILED llama.cpp is $HAVE, not $LLAMA_REF"; exit 1; }
 # ours on top of the pinned commit (patches/*.patch): the source is set back first, so a patch is never applied twice
 git -C "$SRC" reset -q --hard "$LLAMA_REF"
-for p in "$ROOT"/tools/build/engine/patches/*.patch; do
+PATCHES="$ROOT/tools/build/engine/patches"; [ -z "$OWNREPO" ] || PATCHES="$PATCHES-moe"
+git -C "$SRC" clean -fdq
+for p in "$PATCHES"/*.patch; do
   [ -f "$p" ] || continue
   git -C "$SRC" apply "$p" || { echo "FAILED $(basename "$p") does not fit llama.cpp $LLAMA_REF"; exit 1; }
 done
@@ -116,13 +127,20 @@ case " $FLAGS " in
     EXTRA="$EXTRA -DGGML_OPENCL=ON -DOpenCL_LIBRARY=$STAGE/lib/libOpenCL.so"
     ;;
 esac
+# threads: llama.cpp's own; ik_llama.cpp works with OpenMP, whose library is linked into the program (none is on a phone)
+OMP="-DGGML_OPENMP=OFF"; EXAMPLES=OFF
+if [ "$KIND" = moe ]; then
+  EXAMPLES=ON   # its server is one of them
+  A=$(find "$TOOL/lib" -path '*linux/aarch64/libomp.a' | head -n 1); [ -n "$A" ] || { echo "FAILED the NDK has no libomp.a"; exit 1; }
+  OMP="-DGGML_OPENMP=ON -DOpenMP_C_FLAGS=-fopenmp -DOpenMP_CXX_FLAGS=-fopenmp -DOpenMP_C_LIB_NAMES=omp -DOpenMP_CXX_LIB_NAMES=omp -DOpenMP_omp_LIBRARY=$A"
+fi
 cmake -S "$SRC" -B "$BUILD" -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-$API -DANDROID_STL=c++_static \
-  -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF \
+  -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
   -DCMAKE_SHARED_LINKER_FLAGS="$PAGE16" -DCMAKE_EXE_LINKER_FLAGS="$PAGE16" \
-  -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
-  $EXTRA $FLAGS
+  -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=$EXAMPLES \
+  $EXTRA $OMP $FLAGS
 cmake --build "$BUILD" --target llama-server --parallel "${MERIDIAN_BUILD_JOBS:-2}"
 if [ -f "$BUILD/bin/llama-server" ]; then cp -f "$BUILD/bin/llama-server" "$STAGE/bin/llama-server"
 elif [ -f "$BUILD/llama-server" ]; then cp -f "$BUILD/llama-server" "$STAGE/bin/llama-server"

@@ -17,9 +17,9 @@ with one drawer per CPU cluster and GPU clocks apart. Hardware also has Share ha
 Tuning has the mesh heat stop: the temperature at which model work pauses.
 
 ## Isolate (task killer)
-Isolate (Tools) frees the phone for one app: tick the app (or apps) you want to use, then Isolate now. Everything else that is
-running is force-stopped through Meridian Core, except what Android and your chosen apps need: System UI, phone and network,
-the keyboard, the launcher, WebView, Meridian Family and Termux. "Keep Play services" also keeps Google Play services (most
+Isolate (Tools) frees the phone for one app: tick the app (or apps) you want to use, then Isolate now. Every other app you installed is
+force-stopped through Meridian Core. Apps that came with the phone keep running, and so do System UI, phone and network, the keyboard,
+the launcher, WebView, alarms, accessibility services, a VPN, Meridian Family and Termux. "Keep Play services" also keeps Google Play services (most
 games use it for login and cloud saves). "Also stop Samsung and system extras" stops Bixby, Samsung Free, Tips and similar.
 "Keep it isolated while the app is open" has Core check every 15 seconds and stop what starts again; it ends by itself 3 minutes after the app closes. Use it before a game or
 long model work.

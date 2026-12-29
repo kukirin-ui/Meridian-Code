@@ -42,11 +42,13 @@ public final class StartPortTest {
     String preset(int p, String model, String args, String build, String role) {
         return "ROLE='" + role + "'\nPORT='" + p + "'\nBUILD='" + build + "'\nMODEL='" + home.resolve(model) + "'\nCTX='4096'\nTHREADS='2'\nCORES=''\nNGL='99'\nARGS='" + args + "'\nWAIT='20'\n";
     }
+    final java.util.Map<String, String> more = new java.util.HashMap<>();
     static final class Run { String out; int code; String last() { String[] l = out.trim().split("\n"); return l[l.length - 1]; } }
     Run start(String preset) throws Exception {
         Path f = home.resolve("preset.env"); Files.writeString(f, preset);
         ProcessBuilder b = new ProcessBuilder("sh", Paths.get("script/start.sh").toAbsolutePath().toString(), f.toString()).redirectErrorStream(true);
         b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_ENGINE", Paths.get("..").toAbsolutePath().normalize().toString());
+        b.environment().putAll(more);
         Process p = Programs.quiet(b, home).start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertTrue(p.waitFor(60, TimeUnit.SECONDS));
         Run r = new Run(); r.out = out; r.code = p.exitValue(); return r;
@@ -73,6 +75,16 @@ public final class StartPortTest {
         c.setRequestMethod(method); c.setConnectTimeout(3000); c.setReadTimeout(10000);
         if (body != null) { c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json"); c.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8)); }
         return new String((c.getResponseCode() < 400 ? c.getInputStream() : c.getErrorStream()).readAllBytes(), StandardCharsets.UTF_8);
+    }
+
+    /** what the server costs is written while it works, by its holder, and stands still when it rests */
+    @Test public void theServerTellsWhatItCosts() throws Exception {
+        assumeTrue(Files.isReadable(Paths.get("/proc/self/io"))); Files.writeString(home.resolve("m.gguf"), "GGUF");
+        Run r = start(preset(port, "m.gguf", "", "gpu")); assertEquals(r.out, 0, r.code);
+        assertTrue(lastArgs(), lastArgs().contains("--path " + ports.resolve(port + "/www")));
+        Path f = ports.resolve(port + "/www/numbers.json"); String n = "";
+        for (int i = 0; i < 60 && !n.matches("(?s)\\{\"work\":[1-9].*\\}\\s*"); i++) { for (int k = 0; k < 40; k++) http("GET", "http://127.0.0.1:" + port + "/health", null); Thread.sleep(100); n = Files.exists(f) ? Files.readString(f) : ""; }
+        assertTrue(n, n.matches("\\{\"work\":[1-9]\\d*,\"read\":\\d+,\"own\":[1-9]\\d*,\"held\":[1-9]\\d*,\"mhz\":\\d+,\"allowed\":\\d+,\"most\":\\d+\\}\\s*"));
     }
 
     @Test public void aLitertPortRunsALitertlmModelOnTheBackendThatLoadsIt() throws Exception {
@@ -127,7 +139,7 @@ public final class StartPortTest {
     @Test public void aPortStartsFromItsPreset() throws Exception {
         Run r = start(preset(port, "model.gguf", "-np 1 --jinja -lm mmap --cpu-moe", "gpu"));
         assertEquals(r.out, 0, r.code); assertEquals("READY " + port + " 4096", r.last());
-        assertEquals("-m " + home.resolve("model.gguf") + " -c 4096 -t 2 -ngl 99 --cache-ram 2048 -np 1 --jinja -lm mmap --cpu-moe --host 127.0.0.1 --port " + port, lastArgs());
+        assertEquals("-m " + home.resolve("model.gguf") + " -c 4096 -t 2 -ngl 99 --cache-ram 2048 -np 1 --jinja -lm mmap --cpu-moe --path " + ports.resolve(port + "/www") + " --host 127.0.0.1 --port " + port, lastArgs());
         assertTrue(Files.exists(ports.resolve(port + "/server.log")));
     }
 
@@ -151,6 +163,50 @@ public final class StartPortTest {
         assertEquals(r.out, 0, r.code);
         String env = Files.readString(fake.resolve("env"));
         assertTrue(env, env.startsWith(lib.toString()));
+    }
+
+    /** Tweaks › Drivers writes ~/.meridian/env and vk_icd for all ports; until 28 December 2026 no port read them */
+    @Test public void theSwitchesForAllPortsReachTheServerAndThePortsOwnWin() throws Exception {
+        model("a.gguf"); build(port);
+        Files.createDirectories(home.resolve(".meridian")); Files.writeString(home.resolve(".meridian/env"), "export GGML_VK_DISABLE_F16=1\nexport GGML_MOE_PREFETCH=1\n");
+        Files.writeString(home.resolve(".meridian/vk_icd"), "/data/radv.json\n"); Files.writeString(ports.resolve(port + "/env"), "export GGML_MOE_PREFETCH=0\n");
+        Run r = start(preset(port, "a.gguf", "", "gpu")); assertEquals(r.out, 0, r.code);
+        List<String> pids = Files.readAllLines(fake.resolve("pids")); String env = Files.readString(Paths.get("/proc/" + pids.get(pids.size() - 1).trim() + "/environ"));
+        assertTrue(env, env.contains("GGML_VK_DISABLE_F16=1\0") && env.contains("VK_ICD_FILENAMES=/data/radv.json\0") && env.contains("GGML_MOE_PREFETCH=0\0"));
+    }
+
+    /** ik_llama.cpp (port 8080) has other names: what it does not know is left out or translated, the rest stays word for word */
+    @Test public void theEngineForLargeMixturesIsToldInItsOwnWords() throws Exception {
+        build(port); Path b = ports.resolve(port + "/bin/llama-server"); String was = preset(port, "model.gguf", "-np 1 --jinja -lm mmap --poll 100 --no-repack --prio 2 -fit off --cache-ram 256 -rea off", "moe");
+        Run r = start(was); assertEquals(r.out, 0, r.code); assertTrue("llama.cpp gets every word: " + lastArgs(), lastArgs().contains("-lm mmap --poll 100 --no-repack --prio 2 -fit off"));
+        Files.writeString(b, Files.readString(b) + "\n# --prefetch-experts\n");
+        r = start(was.replace("CTX='4096'", "CTX='2048'")); assertEquals(r.out, 0, r.code); String a = lastArgs();
+        for (String no : new String[] { "-lm", "mmap", "--poll", "--no-repack", "--prio", "-fit" }) assertFalse(no + " in " + a, (" " + a + " ").contains(" " + no + " "));
+        assertTrue(a, a.contains("-np 1 --jinja --cache-ram 256 -rea off --path " + ports.resolve(port + "/www") + " --host 127.0.0.1 --port " + port));
+        r = start(was.replace("-lm mmap", "-lm mlock")); assertEquals(r.out, 0, r.code); assertTrue(lastArgs(), lastArgs().contains("--mlock --no-mmap"));
+        r = start(was.replace("CTX='4096'", "CTX='2048'")); r = start(was.replace("CTX='4096'", "CTX='2048'")); assertEquals("the same preset again is the same server", "UP " + port, r.last());
+    }
+
+    /** our own engine for large mixtures: what is free now, less what the phone needs, and only for a model far larger than the memory */
+    @Test public void theExpertsOfALargeMixtureGetTheMemoryThatIsFree() throws Exception {
+        build(port); Path b = ports.resolve(port + "/bin/llama-server"); Files.writeString(b, Files.readString(b) + "\n# --prefetch-experts --expert-cache\n");
+        String was = preset(port, "large.gguf", "-np 1 --jinja", "moe").replaceAll("NGL='[^']*'", "NGL='0'"); Path model = Paths.get(was.replaceAll("(?s).*MODEL='([^']*)'.*", "$1"));
+        Files.writeString(model, "GGUF blk.0.ffn_gate_exps.weight"); try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(model.toFile(), "rw")) { f.setLength(12L << 30); }
+        Path mem = home.resolve("meminfo"); more.put("MERIDIAN_MEMINFO", mem.toString());
+        Files.writeString(mem, "MemTotal: 11534336 kB\nMemAvailable: 6144000 kB\n");
+        Run r = start(was); assertEquals(r.out, 0, r.code); assertTrue(lastArgs(), lastArgs().endsWith("--port " + port + " --expert-cache 4300")); assertTrue(r.out, r.out.contains("get 4300 MB of memory"));
+        Files.writeString(mem, "MemTotal: 11534336 kB\nMemAvailable: 5144000 kB\n");
+        assertEquals("less is free now, but it is the same server", "UP " + port, start(was).last());
+        r = start(was.replace("--jinja", "--jinja --expert-cache 0")); assertEquals(r.out, 0, r.code); assertTrue("the owner's own word wins: " + lastArgs(), lastArgs().endsWith("--port " + port) && lastArgs().contains("--expert-cache 0"));
+        Files.writeString(mem, "MemTotal: 11534336 kB\nMemAvailable: 3000000 kB\n");
+        r = start(was); assertEquals(r.out, 0, r.code); assertFalse("too little is free: " + lastArgs(), lastArgs().contains("--expert-cache"));
+        try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(model.toFile(), "rw")) { f.setLength(8L << 30); }
+        Files.writeString(mem, "MemTotal: 11534336 kB\nMemAvailable: 9344000 kB\n");
+        r = start(was.replace("CTX='4096'", "CTX='1024'")); assertEquals(r.out, 0, r.code); assertFalse("all of it fits in what is free: " + lastArgs(), lastArgs().contains("--expert-cache"));
+        Files.writeString(mem, "MemTotal: 11534336 kB\nMemAvailable: 4000000 kB\n");
+        r = start(was); assertEquals(r.out, 0, r.code); assertTrue("little is free: " + lastArgs(), lastArgs().endsWith(" --expert-cache 2206"));
+        Files.writeString(mem, "MemTotal: 24534336 kB\nMemAvailable: 20000000 kB\n");
+        r = start(was.replace("CTX='4096'", "CTX='2048'")); assertEquals(r.out, 0, r.code); assertFalse("it fits as it is: " + lastArgs(), lastArgs().contains("--expert-cache"));
     }
 
     @Test public void aPortNeverUsesAnotherBuild() throws Exception {
@@ -229,15 +285,45 @@ public final class StartPortTest {
         assertFalse("nothing was started", Files.exists(fake.resolve("args")));
     }
 
+    /** what a file is made of is remembered, and read again when the file behind the name (a link, too) is another one */
+    @Test public void aModelsFactsAreReadOncePerFile() throws Exception {
+        Path real = Files.writeString(home.resolve("real.gguf"), "GGUF general.architecture qwen3 blk.0.ffn_up_exps.weight");
+        Files.createSymbolicLink(home.resolve("linked.gguf"), real);
+        assertTrue(start(preset(port, "linked.gguf", "-np 1 --jinja", "gpu")).out.contains("NOTE a MoE"));
+        Path kept = home.resolve(".meridian/cache/model-facts");
+        try (var l = Files.list(kept)) { assertEquals(java.util.List.of("linked.gguf." + Files.size(real) + "." + Files.getLastModifiedTime(real).toMillis() / 1000), l.map(x -> x.getFileName().toString()).collect(java.util.stream.Collectors.toList())); }
+        Files.writeString(real, "GGUF general.architecture qwen3 blk.0.ffn_up.weight and longer than before");
+        Run r = start(preset(port, "linked.gguf", "-np 1", "gpu"));
+        assertEquals(r.out, 0, r.code); assertFalse("another file now: no mixture of experts", r.out.contains("NOTE a MoE"));
+        try (var l = Files.list(kept)) { assertEquals("the old line is gone", 1, l.count()); }
+    }
+
+    /* Android keeps the fastest core for what is on the screen: four threads on three cores were the MiniCPM's quarter speed */
+    @Test public void neverMoreThreadsThanCores() throws Exception {
+        assumeTrue(Programs.has("taskset"));
+        String p = preset(port, "model.gguf", "-np 1", "gpu").replace("THREADS='2'", "THREADS='4'").replace("CORES=''", "CORES='0'");
+        Run r = start(p);
+        assertEquals(r.out, 0, r.code); assertTrue(lastArgs(), lastArgs().contains(" -t 1 ")); assertTrue(r.out, r.out.contains("1 threads instead of 4"));
+        int n = Files.readAllLines(fake.resolve("args")).size();
+        r = start(p); assertEquals("UP " + port, r.last());
+        assertEquals("the same preset is up: not started again because of its threads", n, Files.readAllLines(fake.resolve("args")).size());
+    }
+
     @Test public void aMoeIsSeenInItsFileAndMapped() throws Exception {
         Files.writeString(home.resolve("moe.gguf"), "GGUF general.architecture qwen3 blk.0.ffn_up_exps.weight blk.0.ffn_gate_exps.weight");
         Run r = start(preset(port, "moe.gguf", "-np 1 --jinja", "gpu"));
         assertEquals(r.out, 0, r.code); assertTrue(r.out, r.out.contains("NOTE a MoE: mapped from its file"));
-        assertTrue(lastArgs(), lastArgs().contains(" -ngl 99 -lm mmap --cpu-moe --cache-ram 256 -np 1 --jinja "));
+        assertTrue(lastArgs(), lastArgs().contains(" -ngl 99 -lm mmap --cpu-moe --no-warmup --cache-ram 256 -np 1 --jinja "));
+        /* an engine which can copy the experts into another form in memory (all 8.5 GB of a MiniCPM: every app was closed) is told not to */
+        Path exe = home.resolve(".meridian/ports/" + port + "/bin/llama-server"); byte[] plain = Files.readAllBytes(exe);
+        Files.write(exe, "\n# --no-repack --no-op-offload\n".getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.APPEND);
+        r = start(preset(port, "moe.gguf", "-np 1", "gpu")); assertTrue(lastArgs(), lastArgs().contains(" --cpu-moe --no-repack --no-warmup "));
+        r = start(preset(port, "moe.gguf", "-np 1 ", "cpu").replace("NGL='99'", "NGL='0'")); assertTrue(lastArgs(), lastArgs().contains(" -ngl 0 -lm mmap --cpu-moe --no-repack --no-op-offload --no-warmup "));
+        Files.write(exe, plain);
         r = start(preset(port, "moe.gguf", "-np 1 --n-cpu-moe 20", "gpu"));   // the owner placed the experts himself
         assertEquals(r.out, 0, r.code); assertFalse(lastArgs(), lastArgs().contains("--cpu-moe"));
-        r = start(preset(port, "moe.gguf", "-np 1", "gpu").replace("NGL='99'", "NGL='0'"));   // on the CPU it is mapped anyway
-        assertEquals(r.out, 0, r.code); assertFalse(lastArgs(), lastArgs().contains("--cpu-moe"));
+        r = start(preset(port, "moe.gguf", "-np 1", "gpu").replace("NGL='99'", "NGL='0'"));   // on the CPU too, or an engine without a graphics part copies it all
+        assertEquals(r.out, 0, r.code); assertTrue(lastArgs(), lastArgs().contains(" -ngl 0 -lm mmap --cpu-moe --no-warmup "));
         r = start(preset(port, "model.gguf", "-np 1", "gpu"));   // a dense model: nothing added
         assertFalse(lastArgs(), lastArgs().contains("-lm"));
     }

@@ -223,4 +223,9 @@ public class TermuxWireTest {
     @Test public void aCommandTooLongForTheLineIsNotSent() {
         assertTrue(TermuxWire.tooLong("č".repeat(2_100_000))); assertTrue(!TermuxWire.tooLong("a".repeat(4_000_000)) && !TermuxWire.tooLong("echo"));
     }
+
+    @Test public void theKernelsListOfCoresIsCounted() {
+        org.junit.Assert.assertEquals(4, TermuxWire.cores("6-9\nexit 0")); org.junit.Assert.assertEquals(3, TermuxWire.cores("6-8")); org.junit.Assert.assertEquals(7, TermuxWire.cores("0-5,9"));
+        org.junit.Assert.assertEquals(0, TermuxWire.cores("exit 1")); org.junit.Assert.assertEquals(0, TermuxWire.cores(null));
+    }
 }

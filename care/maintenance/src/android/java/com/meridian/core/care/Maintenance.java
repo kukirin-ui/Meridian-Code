@@ -332,6 +332,7 @@ public final class Maintenance {
                 if (why != null) return r.put("ok", false).put("why", why);
                 note = "switched on";
             }
+            else if ("supervisor".equals(id)) { com.meridian.core.supervisor.CoreSupervisor.restart(c); note = "the Supervisor looks again"; }
             else if (id.matches("port:\\d{4,5}")) {
                 String why = com.meridian.core.supervisor.CoreSupervisor.again(c, Integer.parseInt(id.substring(5)));
                 if (why != null) return r.put("ok", false).put("why", why);
@@ -349,7 +350,7 @@ public final class Maintenance {
             if (id.startsWith("setup:")) still = !note.startsWith("done");
             else if (id.startsWith("switch:")) still = !meridian.core.settings.Switches.on(com.meridian.core.settings.SettingsApi.state(c), id.substring(7));
             else if ("termuxagain".equals(id) || "setup".equals(id) || id.startsWith("inv:") || id.startsWith("index:") || searchLoading
-                || "termux-missing".equals(id) || "termuxapi".equals(id) || "notify".equals(id) || id.startsWith("port:")) still = null;   /* started (the owner confirms in Android); the next look decides */
+                || "termux-missing".equals(id) || "termuxapi".equals(id) || "notify".equals(id) || id.startsWith("port:") || "supervisor".equals(id)) still = null;   /* started (the owner confirms in Android); the next look decides */
             else for (Finding f : look(c)) if (f.id.equals(id)) still = Boolean.TRUE;
             Recovery.Outcome o = Recovery.of(true, false, false, true, still);
             boolean ok = o == Recovery.Outcome.PASS;

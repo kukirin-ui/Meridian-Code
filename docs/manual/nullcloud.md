@@ -6,7 +6,7 @@ gives it back plainly. Its pages are Home, Read, Tools, Library and Settings. Yo
 <!-- covers: pages -->
 
 ## Reading with and without a model
-A read is a chain job: Core gives it the first free model server (8080, 8081, 8082, then NullCloud's own 8083). With no model
+A read is a chain job: Core gives it the first free model server (8080, 8081, 8082, 8083, 8087). With no model
 free NullCloud still reads: it extracts the text itself and sends its question-and-answer card to Core, which checks it before
 the family trusts it.
 

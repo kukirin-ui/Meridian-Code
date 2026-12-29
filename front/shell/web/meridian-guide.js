@@ -45,8 +45,20 @@ MeridianPage.provide("shell.guide", function () { return window.MeridianGuide; }
     ["student", "Student", ["read", "talk", "draw"], ["Explain photosynthesis in five sentences", "Ask me ten questions about the Second World War", "Draw a diagram of the water cycle"]],
     ["gamer", "Gamer", ["game", "slow", "talk"], ["How hot is my phone?", "What makes a game drop frames?", "Free the memory"]],
     ["office", "Office and business", ["read", "talk", "keep"], ["Write a polite reminder for an unpaid invoice", "Sum up the page I give you", "Make a checklist for a new client"]],
-    ["curious", "Just curious", ["talk", "slow", "draw"], ["What can you do?", "Tell me something about the phone I hold", "Draw a small house at night"]]
-  ];
+    ["curious", "Just curious", ["talk", "slow", "draw"], ["What can you do?", "Tell me something about the phone I hold", "Draw a small house at night"]],
+    ["SOFTWARE.PYTHON_DEVELOPER", "Python developer", ["write", "fix", "agent"], ["Write a python script that finds duplicate files", "Why is a bare except dangerous in Python?", "How do I test code that writes files?"]],
+    ["AI.LLM_ENGINEER", "LLM engineer", ["talk", "write", "slow"], ["Which models are running?", "Is a bad answer a search fault or a model fault?", "When should I use temperature 0?"]],
+    ["DATA.DATA_ANALYST", "Data analyst", ["write", "read", "draw"], ["Write a script that sums a CSV by month", "Why did my SUM double after a JOIN?", "What is the difference between WHERE and HAVING?"]],
+    ["SOFTWARE.QA_TESTER", "Tester", ["write", "fix", "keep"], ["What must a good bug report say?", "Write tests for a function that checks a password", "When is an answer 401 and when 403?"]],
+    ["SYSTEMS.LINUX_ADMINISTRATOR", "Linux administrator", ["fix", "write", "talk"], ["Why is chmod 777 dangerous?", "How do I read the log of the last boot?", "Write a script that warns when a disk is full"]],
+    ["SYSTEMS.NETWORK_TECHNICIAN", "Network technician", ["slow", "talk", "write"], ["How do I work out the addresses of a /26?", "NXDOMAIN or SERVFAIL: what is the difference?", "Is my internet slow or my wifi?"]],
+    ["SECURITY.SECURITY_ANALYST", "Security analyst", ["read", "talk", "write"], ["What do I ask first about a strange login?", "Tactic or technique in ATT&CK: what is the difference?", "Write a script that finds failed logins in a log"]],
+    ["SERVICE.IT_SUPPORT_TECHNICIAN", "IT support", ["fix", "talk", "keep"], ["How do I fix a 169.254 address in Windows?", "DISM or sfc first?", "What do I write down before I pass a case on?"]],
+    ["SERVICE.PC_REPAIR_TECHNICIAN", "PC repair", ["fix", "talk", "keep"], ["The fans spin but the screen stays black. What now?", "Which SMART values mean a disk is dying?", "How much thermal paste is right?"]],
+    ["SERVICE.PHONE_REPAIR_TECHNICIAN", "Phone repair", ["fix", "talk", "keep"], ["What do I check before I open a phone?", "A phone came in with a swollen battery. What now?", "Is it still waterproof after a new screen?"]],
+    ["LANGUAGE.TRANSLATOR", "Translator", ["read", "talk", "keep"], ["Translate the page I give you", "Why do letters turn into strange signs in a CSV?", "Why is 03/04/2026 a dangerous date?"]],
+    ["BUSINESS.CUSTOMER_SUPPORT", "Customer support", ["talk", "keep", "read"], ["Write a calm answer to an angry customer", "What belongs in a note to the engineers?", "Say this in plain words"]]
+  ], FIRST = 9, allWho = false;
   /* [kind, [[what to say, the same in Croatian, what happens]]] */
   var SAY = [
     ["Ask about the phone", [["How hot is my phone?", "Koliko je vruć mobitel?", "heat now"], ["How much memory is free?", "Koliko je slobodno memorije?", "free memory"], ["How much storage is left?", "Koliko je slobodnog prostora?", "free space"], ["Why is my phone slow?", "Zašto je mobitel spor?", "looks for the cause"]]],
@@ -99,7 +111,7 @@ MeridianPage.provide("shell.guide", function () { return window.MeridianGuide; }
       + "<h3>How " + NAME[APP] + " works</h3>" + own(HOW.filter(function (h) { return h[0] === APP; })[0]) + '<button type="button" class="mgd-line" data-g-core="1"><span><b>All of Meridian</b><small>The whole guide, in Core</small></span><em>›</em></button>';
     var first = w ? w[2] : [];
     return '<h3>What do you want to get done?</h3><div class="mgd-goals">' + goals().map(function (x) { return '<button type="button" data-g-goal="' + x.id + '"' + (first.indexOf(x.id) >= 0 ? ' class="first"' : "") + ">" + esc(x.t) + "</button>"; }).join("") + "</div>"
-      + '<h3>What are you?</h3><div class="mgd-who">' + WHO.map(function (x) { return '<button type="button" data-g-who="' + x[0] + '" aria-pressed="' + (w === x) + '"' + (w === x ? ' class="on"' : "") + ">" + esc(x[1]) + "</button>"; }).join("") + "</div>"
+      + '<h3>What are you?</h3><div class="mgd-who">' + WHO.filter(function (x, i) { return allWho || i < FIRST || x === w; }).map(function (x) { return '<button type="button" data-g-who="' + x[0] + '" aria-pressed="' + (w === x) + '"' + (w === x ? ' class="on"' : "") + ">" + esc(x[1]) + "</button>"; }).join("") + '<button type="button" data-g-more="1">' + (allWho ? "Fewer" : "More") + "</button></div>"
       + (w ? "<h3>Good first questions</h3>" + w[3].map(function (q) { return line(q, "", ""); }).join("") : "<p style=\"margin-top:8px\">It puts the right things first and gives you questions to start with. It stays on this phone.</p>");
   }
   function line(say, hr, what) { return '<button type="button" class="mgd-line" data-g-say="' + esc(say) + '"><span><b>' + esc(say.trim() + (/ $/.test(say) ? " …" : "")) + "</b>" + (what || hr ? "<small>" + esc([what, hr && hr.trim()].filter(Boolean).join(" · ")) + "</small>" : "") + "</span><em>›</em></button>"; }
@@ -134,6 +146,7 @@ MeridianPage.provide("shell.guide", function () { return window.MeridianGuide; }
     if (b.hasAttribute("data-g-close")) return close();
     if (b.hasAttribute("data-g-core")) { close(); try { W.MeridianApps.open(PKG.core, "guide"); } catch (e) { } return; }
     if (b.hasAttribute("data-g-tab")) { tab = at("data-g-tab"); chosen = ""; return draw(); }
+    if (b.hasAttribute("data-g-more")) { allWho = !allWho; return draw(); }
     if (b.hasAttribute("data-g-who")) { var on = who(), id = at("data-g-who"), x = WHO.filter(function (w) { return w[0] === id; })[0]; put("work", on === x ? "" : id); put("worksAs", on === x ? "" : x[1]); return draw(); }
     if (b.hasAttribute("data-g-goal")) { chosen = at("data-g-goal"); return draw(); }
     if (b.hasAttribute("data-g-say")) { var t = at("data-g-say"); close(); aurora(t); return; }

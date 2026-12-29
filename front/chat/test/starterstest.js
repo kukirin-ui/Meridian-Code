@@ -26,6 +26,6 @@ ok(/^How is my battery\?/.test(a.run("draft")) && a.run("busy") === false, "How 
 a.run("startWith('tour')");
 ok(a.run("window.__toured") === 1, "Show me around starts Aurora's tour");
 ok(/x-starts/.test(a.run("starters()")) && /data-xstart="tour"/.test(a.run("starters()")), "the starters are buttons above the four tiles");
-const j = require("fs").readFileSync(require("path").join(__dirname, "..", "..", "..", "phone", "apps", "src", "android", "java", "meridian", "phone", "apps", "AppsBridge.java"), "utf8");
-ok(/pkg\.startsWith\("com\.meridian\."\)/.test(j) && /what\.matches\("\[a-z\]\[a-z0-9-\]\{0,31\}"\)/.test(j) && /setData\(Uri\.parse\("meridian:\/\/open\/" \+ what\)\)/.test(j), "openScreen opens only Meridian's own apps, at meridian://open/<a screen>");
+const j = require("fs").readFileSync(require("path").join(__dirname, "..", "..", "..", "phone", "apps", "src", "main", "java", "meridian", "phone", "apps", "Gate.java"), "utf8");
+ok(/startsWith\("com\.meridian\."\)/.test(j) && /\[a-z\]\[a-z0-9-\]\{0,31\}/.test(j) && /"meridian:\/\/open\/" \+ what/.test(j), "openScreen opens only Meridian's own apps, at meridian://open/<a screen>");
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);

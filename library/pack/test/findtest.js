@@ -6,18 +6,18 @@ let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x) : "")); if (!c) fails++; };
 const a = K.app("chat");
 a.run("(function (f, c) { setTimeout = f; clearTimeout = c; })")(setTimeout, clearTimeout);   /* the stand-in page has no clock of its own */
-a.run("var REAL = window.MeridianLearn; MERIDIAN_KNOWLEDGE_DATA.cards.push({ id: 'c1', title: 'A server that is killed', cat: 'localai', status: 'proven' });");
+a.run("var REAL = window.MeridianLearn; MERIDIAN_KNOWLEDGE_DATA.cards.push({ id: 'c1', title: 'A server that is killed', cat: 'localai', status: 'proven' }, { id: 'k1', title: 'Testing', cat: 'career', area: 'career', status: 'verified', body: 'COMP k1' }, { id: 'c1b', title: 'x', cat: 'career', area: 'career', status: 'inbox', body: 'x' });");
 a.run(`
   var CALLS = [], TASK = true, HIT = true, ST = { ready: false, reason: "Search services offline" }, REFRESH = 0, SEARCHED = [], DELAY = 0;
   window.MeridianData = { call: function (m, js) { var b = JSON.parse(js); CALLS.push(b);
     if (b.op === "task") return JSON.stringify({ task: TASK });
     if (b.op === "also") return JSON.stringify({ ids: ["w1", "w2"] });
     if (b.op === "formodel" || b.op === "fused") return JSON.stringify(HIT ? { used: ["c1"], statuses: ["proven"], noCard: false, text: "CARD c1 " + b.op } : { used: [], statuses: [], noCard: true, text: "INDEX SEARCH: NO CARD" });
+    if (b.op === "search") return JSON.stringify({ hits: b.area === "career" ? [{ id: "c1", score: 9, cover: 1, rank: 1 }, { id: "k1", score: 5, cover: 1, rank: 2 }] : [] });
     return "{}"; } };
   MeridianPage.stub("search.embedding", { state: function () { return ST; }, refresh: function () { REFRESH++; return Promise.resolve(ST); },
     search: function (q, o) { SEARCHED.push(o); return new Promise(function (r) { setTimeout(function () { r([{ id: "c1", cosine: 0.7, rerank: 0.9 }]); }, DELAY); }); } });
-  window.MeridianLearn = { forModel: function (q, n) { return { text: "LEARNED l1 " + n, used: ["l1"], titles: { l1: "My fix" } }; } };
-  window.MeridianCareer = { context: function (q, n) { return { ok: true, text: "COMP " + n, hits: [{ id: "k1", title: "Testing", trust: "SOURCE" }] }; } };`);
+  window.MeridianLearn = { forModel: function (q, n) { return { text: "LEARNED l1 " + n, used: ["l1"], titles: { l1: "My fix" } }; } };`);
 const J = (code) => JSON.parse(a.run("JSON.stringify(" + code + ")"));
 const find = async (input, o) => { a.run("CALLS = []; SEARCHED = []; R = null;"); await a.run(`MeridianEngines.ask("knowledge", "find", ${JSON.stringify(input)}, ${JSON.stringify(o || {})}).then(function (r) { R = r; })`); return J("R"); };
 const op = (name) => J("CALLS").filter((c) => c.op === name)[0];
@@ -35,7 +35,7 @@ const op = (name) => J("CALLS").filter((c) => c.op === name)[0];
   ok(r.output.text.indexOf("CARD c1 fused") === 0 && r.evidence.cards === "words, meaning and a second reading" && op("fused").vector[0].rerank === 0.9, "with the servers: both searches and the reranker, fused in Core", r);
   ok(J("SEARCHED")[0].also.join() === "w1,w2" && J("SEARCHED")[0].budgetMs > 800 && J("SEARCHED")[0].budgetMs <= 1400, "the reranker gets the words' cards too, and the time there is", J("SEARCHED"));
   ok(op("fused").q === "adb je offline", "Croatian goes as it is written, no translation is waited for");
-  ok(/COMP 3/.test(r.output.text) && r.used.indexOf("k1") > 0 && op("fused").k === undefined, "the Career Library's competencies when asked for; a big model gets the full room", r.used);
+  ok(/COMPETENCY k1 \[verified\] ---\nCOMP k1/.test(r.output.text) && r.used.indexOf("k1") > 0 && op("search").k === 3 && op("fused").k === undefined, "the Career Library's competencies when asked for; a big model gets the full room", r.used);
   /* the verified tasks, only for a caller that asks for them */
   a.run('EX = []; MeridianMind.examples = function (q, o) { EX.push(o); return { text: "EXAMPLE e1", used: ["e1"] }; };');
   r = await find({ q: "NameError: x", modelB: 4 });

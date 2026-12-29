@@ -30,14 +30,14 @@ public final class PageReaderTest {
         byte[] b = body.getBytes(StandardCharsets.UTF_8); x.getResponseHeaders().set("Content-Type", ct); x.sendResponseHeaders(code, b.length); x.getResponseBody().write(b); x.close();
     }
 
-    @Test public void readsTextAsTheOldShell() throws Exception {
+    @Test public void readsThePageAndSaysWhyNot() throws Exception {
         HttpServer s = serve(); String base = "http://127.0.0.1:" + s.getAddress().getPort();
         try {
-            assertEquals("Hello world", PageReader.read(base + "/page", h -> true));
+            assertEquals("<html><head></head><body><p>Hello</p>\n\n<b>world</b></body></html>", PageReader.read(base + "/page", h -> true));
             assertEquals("That page is not text.", PageReader.read(base + "/bin", h -> true));
             assertEquals("That page returned 404.", PageReader.read(base + "/gone", h -> true));
             assertEquals("The page was empty.", PageReader.read(base + "/empty", h -> true));
-            assertEquals("Hello world", PageReader.read(base + "/redirect-ok", h -> true));
+            assertTrue(PageReader.read(base + "/redirect-ok", h -> true).contains("<p>Hello</p>"));
             assertEquals(PageReader.CANNOT, PageReader.read(base + "/redirect-private", h -> !"10.0.0.1".equals(h)));
             assertEquals(PageReader.CANNOT, PageReader.read(base + "/page"));
             assertEquals(PageReader.CANNOT, PageReader.read("ftp://x.org/"));
@@ -54,6 +54,13 @@ public final class PageReaderTest {
         } finally { s.stop(0); }
     }
 
+    @Test public void aPageKeepsItsLettersAndLosesItsPrograms() {
+        String jp = "\u7f85\u751f\u9580", h = "<html><head><meta http-equiv=\"Content-Type\" content=\"text/html;charset=Shift_JIS\"></head><p>" + jp + "</p></html>"; byte[] b = h.getBytes(java.nio.charset.Charset.forName("Shift_JIS"));
+        assertTrue(new String(b, PageReader.charset("text/html", b)).contains(jp));
+        assertEquals("windows-1250", PageReader.charset("text/html; charset=windows-1250", b).name()); assertEquals(StandardCharsets.UTF_8, PageReader.charset("text/html; charset=nobody-knows", b)); assertEquals(StandardCharsets.UTF_8, PageReader.charset(null, new byte[0]));
+        assertEquals("<p>a</p><script type=\"application/ld+json\">{\"@type\":\"Recipe\"}</script><styled>b</styled>", PageReader.page("<p>a</p><!-- c > d --><script>if (1 < 2) x('</p>')</script><SVG><path/></SVG><script type=\"application/ld+json\">{\"@type\":\"Recipe\"}</script><styled>b</styled>"));
+        assertEquals("", PageReader.page("<p> </p><script>x()</script>")); assertEquals("1 < 2 and more", PageReader.page("1 < 2 and more"));
+    }
     @Test public void onlyPublicHosts() {
         for (String h : new String[] { "example.org", "172.32.0.1", "8.8.8.8", "a.b" }) assertTrue(h, PageReader.publicHost(h));
         assertTrue("2606:4700:4700::1111", PageReader.publicHost("2606:4700:4700::1111"));
@@ -118,5 +125,5 @@ public final class PageReaderTest {
         assertEquals("ERR cancelled", WebGet.get("https://api.search.brave.com/", "", "", cancellation));
     }
 
-    @Test public void textKeepsAtMost4000() { assertEquals(4000, PageReader.text("x".repeat(5000)).length()); }
+    @Test public void aLongPageComesWhole() { assertEquals(300007, PageReader.page("<p>" + "x".repeat(300000) + "</p>").length()); }
 }

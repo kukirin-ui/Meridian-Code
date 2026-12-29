@@ -36,11 +36,28 @@ public final class StandbyProvider extends ContentProvider {
     @Override public Bundle call(String method, String ns, Bundle x) {
         if (getContext().checkCallingOrSelfPermission(PERM) != PackageManager.PERMISSION_GRANTED) throw new SecurityException("FAMILY_PREFS needed");
         if ("warm".equals(method)) { Bundle b = new Bundle(); b.putBoolean("ok", true); return b; }
+        if ("watch".equals(method)) {
+            if (!getContext().getPackageName().equals(getCallingPackage())) throw new SecurityException("Core only");
+            watch(x == null ? null : x.getBinder("core")); Bundle b = new Bundle(); b.putBoolean("ok", true); return b;
+        }
         String app; try { app = PortRules.appOf(getCallingPackage()); } catch (SecurityException e) { app = null; }
         if (app == null || !Standby.may(method, ns)) return null;
         if (Standby.reads(method)) READS.incrementAndGet(); else WRITES.incrementAndGet();
         wake();
         return FamilyDataProvider.handle(getContext(), method, ns, x, app);
+    }
+
+    /* Core and its stand-in watch each other: Core asks here every five minutes and hands in a sign of life. Android itself says when
+       the process behind it ends; nothing is polled here */
+    private static final java.util.ArrayDeque<Long> WOKEN = new java.util.ArrayDeque<>();
+    private android.os.IBinder core;
+    private synchronized void watch(android.os.IBinder b) {
+        if (b == null || b == core) return;
+        try { b.linkToDeath(() -> ended(b), 0); core = b; } catch (RemoteException e) { ended(b); }
+    }
+    private void ended(android.os.IBinder b) {
+        synchronized (this) { if (core == b) core = null; if (!Standby.mayWake(WOKEN, SystemClock.elapsedRealtime())) { Log.w("MeridianStandby", "Core ended for the fourth time in ten minutes: it is left alone"); return; } }
+        Log.i("MeridianStandby", "Core's process ended: it is woken"); wake();
     }
 
     /** Core's process is started by asking it something; how long it was away is measured from the first call that came here */

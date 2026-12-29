@@ -23,7 +23,7 @@ public class SecretScanTest {
         assertFalse("never the value", all.contains(GH) || all.contains(SK));
         assertTrue(String.join(",", SecretScan.scan("-----BEGIN OPENSSH PRIVATE KEY-----\nabc")).contains("private-key x1"));
         assertTrue(String.join(",", SecretScan.scan("https://user:hunter2pass@example.org/x")).contains("url-password"));
-        assertEquals(18, SecretRules.RULES.length);
+        assertEquals(20, SecretRules.RULES.length);
         /* what people and programs say about a token is no token */
         for (String said : new String[] { "Access token expired or revoked", "No credentials or token expired.", "a basic understanding of tokens", "Personal Access Token lacking permissions" }) assertEquals(said, SecretScan.mask(said));
         assertEquals("Authorization: Basic <SECRET>", SecretScan.mask("Authorization: Basic abcdef"));

@@ -1,0 +1,8 @@
+{
+  "n": 12,
+  "note": "empty question",
+  "method": "POST",
+  "path": "/search",
+  "status": 400,
+  "body": "{\"error\":\"empty query\"}"
+}

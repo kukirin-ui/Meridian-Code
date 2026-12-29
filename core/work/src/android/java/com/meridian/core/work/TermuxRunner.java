@@ -75,11 +75,12 @@ final class TermuxRunner {
 
     /** One job over the line; null when there is no line. apart: its two outputs come back by themselves (text, errText). */
     private static final int TAIL = 0, APART = 1, WHOLE = 2;
-    private static Streamed overWire(Context c, String key, String script, TermuxStream.Listener l, int acceptMs, int kind) {
+    private static Streamed overWire(Context c, String key, String script, TermuxStream.Listener l, int acceptMs, int kind) { return overWire(c, null, key, script, l, acceptMs, kind); }
+    private static Streamed overWire(Context c, TermuxWire on, String key, String script, TermuxStream.Listener l, int acceptMs, int kind) {
         Streamed out = new Streamed();
         try {
             for (int go = 0; go < 2; go++) {
-                final TermuxWire w = wire(c, acceptMs);
+                final TermuxWire w = go == 0 && on != null ? on : wire(c, acceptMs);
                 if (w == null) return null;
                 TermuxStream.Listener hear = new TermuxStream.Listener() {
                     public void pid(int id) {
@@ -170,6 +171,45 @@ final class TermuxRunner {
     /** a job's output streamed back while it runs (blocks the calling worker thread until it ends); key = app:id, or null
      *  for Core's own. err: why it did not run, else "". */
     static final class Streamed { int code = -1; String text = "", errText = "", err = ""; boolean cancelled; }
+
+    /* ---------------------------------------------------------------- the line with the fast cores
+       A process keeps the cores its place on the screen had when it was born. The ordinary line may have been born with Core in
+       the background; a second one, born while a Meridian app is on the screen (bus/link NearTermux), has the phone's four
+       fastest cores, and so has every model it starts. It is kept as long as it lives, and used only for starting models. */
+    private static volatile TermuxWire quick;
+    private static volatile long quickRest;
+    private static final long QUICK_REST_MS = 45000;
+    private static final String FOUR = TermuxWire.FAST + "sed -n 's/^Cpus_allowed_list:[[:space:]]*//p' /proc/self/status";
+    private static TermuxWire quick(Context c) {
+        TermuxWire w = quick;
+        if (w != null && w.ready()) return w;
+        if (android.os.SystemClock.elapsedRealtime() < quickRest) return null;
+        synchronized (FOUR) {
+            w = quick; if (w != null && w.ready()) return w;
+            quickRest = android.os.SystemClock.elapsedRealtime() + QUICK_REST_MS;
+            final String file = c.getApplicationInfo().nativeLibraryDir + "/" + WIRE;
+            try {
+                if (!new java.io.File(file).isFile()) return null;
+                w = TermuxWire.open((port, token) -> intentRun(c, TermuxWire.BOOT, new String[] { file, String.valueOf(port), token }), 4000);
+                int n = TermuxWire.cores(w.run(FOUR, 0, 100, null).text);
+                if (n >= 4) return quick = w;
+                android.util.Log.i("MeridianWork", "no Meridian app lends Termux its place now: " + n + " of the four fastest cores");
+                w.close();
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            catch (Exception e) { android.util.Log.w("MeridianWork", "the line with the fast cores did not open: " + e.getMessage()); }
+            return null;
+        }
+    }
+    /** stream() for a script that starts a model: over the line with the fast cores when there is one */
+    static Streamed demanding(Context c, String key, String script, TermuxStream.Listener l, int acceptMs) {
+        TermuxWire w = quick(c);
+        if (w == null) return stream(c, key, script, l, acceptMs);
+        Streamed over = overWire(c, w, key, script, l, acceptMs, TAIL);
+        return over != null ? over : stream(c, key, script, l, acceptMs);
+    }
+
+    /** fire() for a script that starts a model */
+    static String fireDemanding(Context c, String script) { TermuxWire w = quick(c); return w != null && w.tell(script) ? null : fire(c, script, null); }
 
     static Streamed stream(Context c, String key, String script, TermuxStream.Listener l, int acceptMs) {
         Streamed out = new Streamed();

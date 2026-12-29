@@ -70,14 +70,18 @@ part() {
 for tool in python3 node gradle java cargo; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing $tool: run sh tools/build/phone-kit.sh first." >&2; exit 1; }
 done
+checker() { python3 tools/check/test_check.py || return 1; [ -z "$HEAD" ] || echo "$HEAD" > "$LOGS/checker.passed"; }
 quick_checks() {
   python3 tools/check/check.py --check && python3 tools/check/test/publicdocstest.py && python3 tools/check/test_elf16k.py && python3 tools/check/test_apksign.py && python3 tools/check/test_apkid.py && node tools/check/test_pages.js || return 1
   CHECKER="tools/gen tools/check/*.py tools/check/jsgraph.js tools/check/functions.js"
-  set -f; NEW=$(git diff --name-only "$BASE" -- $CHECKER; git ls-files --others --exclude-standard -- $CHECKER); set +f
-  if [ -n "$NEW" ]; then python3 tools/check/test_check.py || return 1; fi
+  # since the last commit its broken copies passed on, in a quick run or a long one: they take minutes
+  SINCE=$(cat "$LOGS/checker.passed" 2>/dev/null || true)
+  [ -n "$SINCE" ] && git merge-base --is-ancestor "$SINCE" HEAD 2>/dev/null || SINCE=$BASE
+  set -f; NEW=$(git diff --name-only "$SINCE" -- $CHECKER; git ls-files --others --exclude-standard -- $CHECKER); set +f
+  if [ -n "$NEW" ]; then checker || return 1; fi
   echo "checks ok"
 }
-checks() { python3 tools/check/check.py --check && python3 tools/check/test/publicdocstest.py && python3 tools/check/test_elf16k.py && python3 tools/check/test_apksign.py && python3 tools/check/test_apkid.py && python3 tools/check/test_check.py && node tools/check/test_pages.js && echo "checks ok"; }
+checks() { python3 tools/check/check.py --check && python3 tools/check/test/publicdocstest.py && python3 tools/check/test_elf16k.py && python3 tools/check/test_apksign.py && python3 tools/check/test_apkid.py && checker && node tools/check/test_pages.js && echo "checks ok"; }
 # the page checks' tools (tools/package-lock.json); the kit installs them, a new clone or a changed lock needs them again
 if [ ! -d "$ROOT/tools/node_modules/acorn" ] || [ "$ROOT/tools/package-lock.json" -nt "$ROOT/tools/node_modules/.package-lock.json" ]; then
   echo "installing the page checks' tools (npm ci --prefix tools)"

@@ -144,6 +144,10 @@ CHECKERS = [
     ("tools/gen/gensoc.py --check", FAST),
     # Aurora's manual and her list of every station are what the stations and docs/manual give today (tools/gen/manual.py)
     ("tools/gen/manual.py --check", FAST),
+    # the Career Library's competencies are cards of the shared library (tools/gen/career.py)
+    ("tools/gen/career.py --check", FAST),
+    # what makes a model faster on a phone, as cards (tools/gen/speed.py)
+    ("tools/gen/speed.py --check", FAST),
     # the doctor's read-only steps, as ReadOnlyGuardTest reads them, are what the doctor's code gives today
     ("tools/gen/doctor_steps.js --check", FAST),
     # the five apps' backup rules and manifest attributes are what core/secrets/conf/backup.json gives (tools/gen/genbackup.py)

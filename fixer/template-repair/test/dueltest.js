@@ -6,7 +6,7 @@ const path = require("path"), K = require(path.join(__dirname, "../../../tools/c
 let fails = 0; const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x).slice(0, 700) : "")); if (!c) fails++; };
 globalThis.window = globalThis; const store = {}; globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
 globalThis.MeridianSandbox = require(path.join(__dirname, "../../flow/test/_localsandbox.js"));
-["meridian-fix-audit.js", "meridian-diag.js", "meridian-struct.js", "meridian-repair.js", "meridian-experts.js", "meridian-firstaid.js", "meridian-prober.js", "meridian-duel.js", "meridian-diag-fix.js", "meridian-gen.js", "meridian-autofeed.js", "meridian-school.js", "meridian-school-tasks.js"].forEach((f) => require(K.web(f)));
+["meridian-fix-audit.js", "meridian-diag.js", "meridian-struct.js", "meridian-repair.js", "meridian-experts.js", "meridian-firstaid.js", "meridian-forms.js", "meridian-prober.js", "meridian-duel.js", "meridian-diag-fix.js", "meridian-gen.js", "meridian-autofeed.js", "meridian-school.js", "meridian-school-tasks.js"].forEach((f) => require(K.web(f)));
 const R = MeridianRepair, D = R._duel, py = (broken, expect) => ({ id: "t", lang: "python", files: [{ path: "main.py", broken }], run: { cmd: "python3 main.py", timeoutS: 5 }, expect, faults: [] });
 (async () => {
   const say = (r) => [r.ok, r.sure, r.why, r.desc];
