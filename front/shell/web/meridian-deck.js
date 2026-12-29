@@ -104,9 +104,9 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     + '#mdk-orb.wait b{display:block}#mdk-orb.wait b{background:linear-gradient(135deg,#ffd76a,#e8a92a);color:#2a1d00}'
     + '#m-dock{position:fixed;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 104px);z-index:2147482000;display:flex;align-items:center;transition:transform .35s cubic-bezier(.2,.8,.2,1);touch-action:manipulation}'
     + '#m-dock.shut{transform:translateX(calc(100% - 32px))}#m-dock.still{transition:none}'
-    /* 3.0.30 the tab looks 18 px wide but takes a 32 px wide touch (the family's minimum target, tests/touchtest.js) */
-    + '#m-dock .mdock-tab{width:32px;height:72px;border:0;background:transparent;color:#e8be6e;padding:0 0 0 14px;display:grid;place-items:center;font:700 14px system-ui;position:relative;isolation:isolate}'
-    + '#m-dock .mdock-tab::before{content:"";position:absolute;right:0;top:0;bottom:0;width:18px;box-sizing:border-box;border:1px solid rgba(232,190,110,.65);border-right:0;border-radius:12px 0 0 12px;background:rgba(18,12,38,.9);z-index:-1}'
+    /* 3.0.30 the tab looks 11 px wide, so it never lies on a button at the edge, but takes a 32 px wide touch (the family's minimum target, tests/touchtest.js) */
+    + '#m-dock .mdock-tab{width:32px;height:72px;border:0;background:transparent;color:#e8be6e;padding:0 0 0 22px;display:grid;place-items:center;font:700 11px system-ui;position:relative;isolation:isolate}'
+    + '#m-dock .mdock-tab::before{content:"";position:absolute;right:0;top:8px;bottom:8px;width:11px;box-sizing:border-box;border:1px solid rgba(232,190,110,.4);border-right:0;border-radius:9px 0 0 9px;background:rgba(18,12,38,.9);z-index:-1}'
     + '#m-dock .mdock-tab::after{content:"";position:absolute;left:18px;top:6px;width:7px;height:7px;border-radius:50%;background:var(--mdk,#a35bff);opacity:0}'
     + '#m-dock.busy .mdock-tab::after{opacity:1;box-shadow:0 0 8px var(--mdk,#a35bff)}#m-dock.wait .mdock-tab::after{opacity:1;background:#ffc94a;box-shadow:0 0 8px #ffc94a}'
     + '#m-dock .mdock-well{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 12px 12px 10px;background:rgba(14,10,30,.82);border:1px solid rgba(232,190,110,.45);border-right:0;border-radius:20px 0 0 20px}'

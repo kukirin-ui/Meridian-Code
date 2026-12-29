@@ -100,6 +100,19 @@ public final class Inventory {
             + "cat > \"$MERIDIAN_LOOK\" <<'MERIDIAN_WANT'\n" + want + "MERIDIAN_WANT\nset -- --check \"$MERIDIAN_LOOK\"\n" + script;
     }
 
+    /** the newest seal a setup run named ("SEAL <sha256>" on a line of its own), "" when it named none */
+    public static String seal(String text) {
+        String s = "";
+        for (String l : String.valueOf(text).split("\n")) if (l.trim().matches("SEAL [0-9a-f]{64}")) s = l.trim().substring(5);
+        return s;
+    }
+    /** --sealed's answer: the official files that are not as Setup left them; null when it did not answer */
+    public static List<String> changed(String text) {
+        List<String> out = new ArrayList<>(); boolean said = false;
+        for (String l : String.valueOf(text).split("\n")) { l = l.trim(); if (l.equals("SEALED")) said = true; else if (l.startsWith("CHANGED ")) { said = true; out.add(l.substring(8).equals("seal") ? "the seal itself" : l.substring(8)); } }
+        return said ? out : null;
+    }
+
     /** the last line of a setup run, which is the inventory */
     public static Inventory fromOutput(String text) {
         String last = "";
@@ -388,6 +401,8 @@ public final class Inventory {
         if ("engine:cpu".equals(id)) return "This phone's CPU cannot run the ready-built engine, so setup used Termux's llama-server instead.";
         if ("engine:learn-merge".equals(id)) return "ok".equals(i.state) ? "The daily learning merge is installed."
             : "The daily learning merge is not installed, so what the apps learn is not added to the training data.";
+        if ("seal:files".equals(id)) return "ok".equals(i.state) ? "Meridian's own files in Termux are as Setup left them."
+            : "Something other than Setup changed Meridian's own files in Termux (" + ("seal".equals(i.file) ? "the seal itself" : blank(i.file, "a file")) + "); Setup puts the originals back.";
         return id + " is " + blank(i.state, "unknown") + ".";
     }
 

@@ -720,6 +720,13 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   const m = page("?mock=1&ready=1");
   m.c.coreView("boot"); await wait(); m.c.coreView("boot"); m.c.click("data-fold", "p:8087"); m.c.click("data-fold", "m:files");
   ok(/Model on the phone/.test(m.html()) && /Models on the phone/.test(m.html()) && /data-mdl-pick="8087"/.test(m.html()), "Boot: each port's own model, and the model folder", (m.html().match(/8087 · litert[\s\S]{0,900}/) || [""])[0]);
+  /* the port with our engine: what was compared stands beside each model, the fastest first */
+  m.c.click("data-fold", "p:8080"); m.c.click("data-mdl-pick", "8080");
+  const cmp = m.html().match(/Model for 8080[\s\S]*?Download and use/)[0], order = (cmp.match(/data-mdl-use="[^"]+/g) || []).map((x) => x.slice(14));
+  ok(/data-mdl-compare="8080"/.test(m.html()) && order[0] === "MiniCPM5-15B-A2.5B-Q4_K_M.gguf" && order[1] === "gpt-oss-20b-Q4_K_M.gguf" && /--s:57%/.test(cmp) && /88 MB read a token/.test(cmp) && /tap to use/.test(cmp), "8080: every model with its measured speed, the fastest first, one tap puts it to work", cmp.slice(0, 700));
+  m.c.click("data-mdl-compare", "8080"); await wait(); await wait();
+  ok(/Fastest on this phone: MiniCPM5/.test(m.html()), "Compare the models says which is the fastest");
+  m.c.click("data-mdl-pick", "8080");
   m.c.click("data-mdl-pick", "8087");
   const pk = m.html();
   ok(/data-mdl-use="Qwen3-0\.6B\.litertlm"/.test(pk) && !/data-mdl-use="old-test\.gguf"/.test(pk), "the chooser offers only this port's kind of file (.litertlm here)");

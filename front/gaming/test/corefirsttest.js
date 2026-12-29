@@ -102,7 +102,7 @@ a.run(`window.MeridianTelemetry.fresh = function () { return { at: Date.now(), p
 const hottestBenchSnap = J("benchProbeSnap()");
 ok(hottestBenchSnap.temp === 76 && hottestBenchSnap.clock === 1200,
   "benchmark heat guard uses the hottest sensor zone and falls back to core clocks when the clocks array is empty", JSON.stringify(hottestBenchSnap));
-a.run(`localStorage.setItem("m-heat-stop", "45");`);
+a.run(`window.MeridianBus = Object.assign({}, window.MeridianBus, { read: function (n) { return n === "prm.suite" ? { data: { heat: { on: true, batt: 45, holdMin: 5 }, safe: { batt: 40 } } } : null; } }); MeridianPhone.status = function () { return "{}"; };`);
 a.run(`window.MeridianTelemetry.fresh = function () { return { at: Date.now(), probe: { zones: { malformed: true }, clocks: { malformed: true } } }; }; probeAt = 0;`);
 const malformedBenchSnap = J("benchProbeSnap()");
 const malformedGuard = J("benchHeatStop(benchProbeSnap())");
@@ -112,9 +112,9 @@ a.run(`window.MeridianTelemetry.fresh = function () { return null; }; probeAt = 
 const ownBenchSnap = J("benchProbeSnap()");
 ok(a.run("window.__benchOwn") === 1 && ownBenchSnap.temp === 39 && ownBenchSnap.clock === 1200,
   "benchmark falls back to PhoneRead only when Core has no fresh reading", JSON.stringify(ownBenchSnap));
-const heatStates = J("[benchHeatStop({temp:44}), benchHeatStop({temp:45}), benchHeatStop({temp:null}), benchHeatStop({temp:'bad'})]");
+const heatStates = J("[benchHeatStop({temp:92,batt:44}), benchHeatStop({temp:44,batt:45}), benchHeatStop({batt:null}), benchHeatStop({batt:'bad'})]");
 const thrownHeatState = J("(function () { const old = benchProbeSnap; benchProbeSnap = function () { throw new Error('sensor read failed'); }; const stopped = benchHeatStop(); benchProbeSnap = old; return stopped; })()");
-a.run(`localStorage.removeItem("m-heat-stop");`);
+a.run(`window.MeridianBus.read = function () { return null; };`);
 ok(heatStates[0] === false && heatStates[1] === true && heatStates[2] === true && heatStates[3] === true && thrownHeatState === true,
   "a configured heat guard fails closed at the limit, on missing/malformed samples, and on sensor exceptions", JSON.stringify({ heatStates, thrownHeatState }));
 ok(/const telemetry = window\.MeridianTelemetry;[\s\S]*?telemetry\.want\(true, "gaming-bench"\)/.test(gamingPage) &&

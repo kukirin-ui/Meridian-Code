@@ -5,6 +5,15 @@
 src/android: Update (window.MeridianUpdate), moved unchanged from the old shared Java.
 
 
+## The seal
+
+Meridian's own files in Termux (`engine/`, `bin/`, `repo/`, each port's `bin/` and `lib/`) are changed by `meridian-setup.sh` alone. At its
+end it makes them read-only and writes `~/.meridian/seal`, their SHA-256 list; the list's own SHA-256 (the `SEAL` line) is kept in Core,
+outside Termux. The daily care (`care/maintenance`, task `seal`) and Setup's look compare; what does not match is installed again from
+Core's bundle and the checked packages. Presets, models, the index and logs are the owner's and are never sealed. A lock lets one setup run
+at a time, and every file is replaced in one step. What it cannot do: stop a program that already runs as Termux from changing a file at
+this moment; it is seen at the next look. Checked by `test/sealtest.js`.
+
 ## Source-built model ports
 
 `Inventory.want` emits one `source <repo> <commit>` record when any port recipe uses `source`. The repository and full commit pin live in `Inventory`; the pin is part of every source port's recipe checksum, so a pin update invalidates only those ports. The Termux setup script shallow-fetches that exact commit, installs the CMake/Ninja and Vulkan/OpenCL toolchain packages, builds each source port in a clean per-port build directory, and stages its own `llama-server` plus runtime `.so*` files under `~/.meridian/ports/PORT/`. Package-mode ports keep a private copy of Termux's packaged binary. No runtime port borrows another port's executable or private libraries.

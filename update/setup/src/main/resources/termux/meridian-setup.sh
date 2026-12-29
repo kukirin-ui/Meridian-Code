@@ -77,8 +77,44 @@ load_want() {
       source) SOURCE_REPO=${1:-}; SOURCE_REF=${2:-} ;;
       search) SEARCH_CARDS=${1:-0}; SEARCH_PORT=${2:-} ;;
       retired) RETIRED+=("$1") ;;
+      seal) SEAL_WANT=${1:-} ;;
     esac
   done < "$1"
+}
+
+# ---- the seal: nobody but this script changes Meridian's own files in Termux ----
+# $M/seal names every official file with its SHA-256: the engine scripts, the search tools, each port's server and its libraries.
+# Core keeps the seal's own SHA-256 to itself (the SEAL line), outside Termux: a changed file does not match the seal, and a changed
+# seal does not match Core. The presets, the models, the search index and the logs are the owner's and stand in no seal.
+SEAL_WANT=""
+sealed_files() {
+  (cd "$M" 2>/dev/null && { find engine bin repo -type f ! -name '*.pyc' ! -name '*.new' ! -name '*.backup.*' ! -name meridian-diagnostics.sh
+    find ports -mindepth 3 -type f \( -path 'ports/*/bin/*' -o -path 'ports/*/lib/*' \) ! -name '*.pyc'; } 2>/dev/null | LC_ALL=C sort)
+}
+seal_write() {   # after everything this script changed; read-only from then on, so a slip does not change them either
+  sealed_files > "$M/seal.files"
+  (cd "$M" && tr '\n' '\0' < seal.files | xargs -0 -r chmod a-w 2>/dev/null; tr '\n' '\0' < seal.files | xargs -0 -r sha256sum > seal.new && mv -f seal.new seal)
+  rm -f "$M/seal.files"
+  echo "SEAL $(sha256sum "$M/seal" | cut -c1-64)"
+}
+seal_broken() {   # [PREFIX]: the official files that are not as Setup left them, one a line; nothing when all are, or when none were sealed yet
+  [ -n "$SEAL_WANT" ] || return 0
+  [ "$(sha256sum "$M/seal" 2>/dev/null | cut -c1-64)" = "$SEAL_WANT" ] || { echo seal; return 0; }
+  (cd "$M" && grep "^[0-9a-f]*  ${1:-}" seal | sha256sum -c 2>/dev/null | sed -n 's/: FAILED.*//p')
+}
+# one setup at a time: two at once would write over each other's files. The lock is a link that names its process
+take_lock() {
+  local l="$M/setup.lock" p
+  mkdir -p "$M"
+  for _ in 1 2 3; do
+    ln -s "$$" "$l" 2>/dev/null && { trap 'rm -f "$M/setup.lock"' EXIT; return 0; }
+    p=$(readlink "$l" 2>/dev/null)
+    case "$p" in ''|*[!0-9]*) ;; *) [ "$p" = "$$" ] && return 0
+      # alive, and a shell: a number Android gave to something else since is no setup
+      kill -0 "$p" 2>/dev/null && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -qE '(^|/)(ba)?sh ' && { echo "FAILED another setup is running in Termux; this one changed nothing"; return 1; };; esac
+    rm -f "$l"
+  done
+  echo "FAILED the setup lock could not be taken"; return 1
 }
 
 pkg_ver() {
@@ -235,6 +271,10 @@ inventory_line() {
   # the daily learning merge (library/learn-merge), installed with the engine scripts; it needs python3
   if [ -f "$M/engine/learn-merge/script/merge.py" ] && command -v python3 >/dev/null 2>&1; then state=ok; else state=missing; fi
   items+=("{\"id\":\"engine:learn-merge\",\"state\":\"$state\"}")
+  if [ -n "$SEAL_WANT" ]; then
+    b=$(seal_broken | head -n 1); state=ok; [ -z "$b" ] || state=bad
+    items+=("{\"id\":\"seal:files\",\"state\":\"$state\",\"file\":\"$(jesc "$b")\"}")
+  fi
   # each port's own model: the file its preset names (the owner's choice) must be on the phone; a port with no MODEL is skipped
   local pf pm pp
   for pf in "$M"/ports/*/preset.env; do
@@ -284,6 +324,15 @@ inventory_line() {
   printf '{"schema":1,"bundle":%s,"items":[%s],"old":%s,"download":%s,"tools":[%s]}\n' "$bundle" "$joined" "$old_json" "$dl" "$tjoined"
 }
 
+# --sealed SHA: only the seal is looked at (Core's care does so by itself). SEALED, or one CHANGED line a file
+if [ "${1:-}" = "--sealed" ]; then
+  SEAL_WANT=${2:-}
+  p=$(readlink "$M/setup.lock" 2>/dev/null); [ -z "$p" ] || ! kill -0 "$p" 2>/dev/null || { echo "SEALED"; exit 0; }   # Setup is at work: it seals at its end
+  OFF=$(seal_broken); [ -n "$OFF" ] || { echo "SEALED"; exit 0; }
+  printf '%s\n' "$OFF" | sed 's/^/CHANGED /'
+  exit 0
+fi
+
 if [ "${1:-}" = "--check" ]; then
   if [ -n "${2:-}" ]; then
     [ -r "$2" ] || { echo "Core's list of parts could not be read"; exit 1; }   # without it every model and server would be missing from the answer
@@ -326,6 +375,8 @@ build_one() {
   mode=${spec%% *}
   flags=${spec#"$mode"}; flags=${flags# }
   state=$(bin_state "$port" "$sha")
+  # its own files are not as Setup left them: it is installed again, from the package on the phone when that is still the right one
+  [ "$state" != ok ] || ! printf '%s\n' "${SEAL_OFF:-}" | grep -qE "^(seal|ports/$port/)" || state=old
   [ "$state" = ok ] && return 0
   portdir="$M/ports/$port"; stage="$portdir/.stage"; destdir="$stage/bin"; dest="$destdir/llama-server"
   [ "$mode" = litert ] && dest="$destdir/litert-server"
@@ -385,13 +436,17 @@ LAUNCH
       fi
     fi
     if [ "$mode" = prebuilt ]; then
-      if [ "${MERIDIAN_METERED:-}" = 1 ]; then
-        echo "FAILED The ready-built engine waits for Wi-Fi or Download now."; rm -rf "$stage"; return 1
-      fi
       cache="$M/cache/engine"; file="$cache/$pkgsha.tar.gz"; mkdir -p "$cache"
       if [ -f "$file" ]; then
         got=$(sha256sum "$file" | cut -c1-64); sz=$(wc -c < "$file" | tr -d ' ')
         if [ "$got" != "$pkgsha" ] || [ "$sz" != "$bytes" ]; then rm -f "$file"; fi
+      fi
+      # the same package may lie in the phone's Download folder already (the owner fetched it, or it came with an update)
+      [ -f "$file" ] || for have in "$HOME"/storage/shared/Download/meridian-engine-*.tar.gz; do
+        [ -f "$have" ] && [ "$(wc -c < "$have" | tr -d ' ')" = "$bytes" ] && [ "$(sha256sum "$have" | cut -c1-64)" = "$pkgsha" ] && cp "$have" "$file.part" && mv "$file.part" "$file" && break
+      done
+      if [ ! -f "$file" ] && [ "${MERIDIAN_METERED:-}" = 1 ]; then
+        echo "FAILED The ready-built engine waits for Wi-Fi or Download now."; rm -rf "$stage"; return 1
       fi
       if [ ! -f "$file" ]; then
         curl -fsSL --retry 3 -C - -o "$file.part" "$url" || { rm -f "$file.part"; echo "FAILED The ready-built engine did not download."; rm -rf "$stage"; return 1; }
@@ -515,8 +570,10 @@ install_ports() {
     [ -n "$src" ] || continue
     rel=${src#"$tmp/engine/"}
     mkdir -p "$M/engine/$(dirname "$rel")" || { rm -rf "$tmp"; return 1; }
-    cp -f "$src" "$M/engine/$rel" || { rm -rf "$tmp"; return 1; }
-    case "$rel" in *.sh|*.py) chmod 755 "$M/engine/$rel" || { rm -rf "$tmp"; return 1; } ;; esac
+    # beside it and then in its place in one step: whoever runs the old one meanwhile reads it to its end, nobody ever sees half a script
+    cp -f "$src" "$M/engine/$rel.new" || { rm -rf "$tmp"; return 1; }
+    case "$rel" in *.sh|*.py) chmod 755 "$M/engine/$rel.new" || { rm -rf "$tmp"; return 1; } ;; esac
+    mv -f "$M/engine/$rel.new" "$M/engine/$rel" || { rm -rf "$tmp"; return 1; }
   done < "$tmp/files"
   for rel in \
     start-port/script/start.sh \
@@ -528,6 +585,8 @@ install_ports() {
     port-preset/script/check.sh \
     port-preset/script/set.sh \
     port-preset/script/change.sh \
+    port-preset/script/cores.sh \
+    port-preset/script/compare.sh \
     model-catalog/script/models.sh
   do
     [ -f "$M/engine/$rel" ] || { rm -rf "$tmp"; echo "FAILED the engine scripts are not in Core's bundle"; return 1; }
@@ -552,23 +611,27 @@ install_ports() {
 
 if [ "${1:-}" = "--build" ]; then
   [ -n "${2:-}" ] && load_want "$2"
-  mkdir -p "$M"
-  build_bins strict || { merge_built; exit 1; }
+  take_lock || exit 1
+  build_bins strict || { merge_built; seal_write; exit 1; }
   merge_built || exit 1
+  seal_write
   exit 0
 fi
 
 if [ "${1:-}" = "--place" ]; then
   BUNDLE=${2:?bundle}
-  mkdir -p "$M"
+  take_lock || exit 1
   install_ports || exit 1
+  seal_write
   echo "PLACED"
   exit 0
 fi
 
 BUNDLE=${1:?bundle}; MANIFEST=${2:?manifest}; BIG=${3:-}
 if [ -n "${MERIDIAN_WANT:-}" ]; then load_want "$MERIDIAN_WANT"; fi
+take_lock || exit 1
 mkdir -p "$M/logs" "$MODELS"
+SEAL_OFF=$(seal_broken); [ -z "$SEAL_OFF" ] || echo "NOTE changed by something other than Setup, put back now: $(printf '%s' "$SEAL_OFF" | tr '\n' ' ' | cut -c1-300)"
 N=6; [ "$BIG" = big ] && N=7
 step() { echo "STEP $1/$N $2"; }
 fail() { echo "FAILED $*"; exit 1; }
@@ -582,6 +645,7 @@ tools_ok() {
   local ver have
   [ -x "$M/bin/meridian-embedding" ] || return 1
   [ -f "$M/installed.json" ] || return 1
+  printf '%s\n' "$SEAL_OFF" | grep -qE '^(seal|bin/|repo/)' && return 1   # one of them was changed: all come from Core's bundle again
   ver=$(sed -n 's/.*"bundle" *: *"\([^"]*\)".*/\1/p' "$MANIFEST" | head -n 1)
   have=$(sed -n 's/.*"bundle" *: *"\([^"]*\)".*/\1/p' "$M/installed.json" | head -n 1)
   [ -n "$ver" ] && [ "$ver" = "$have" ]
@@ -671,6 +735,7 @@ else
   "$M/bin/stop-vector-search-server.sh" >/dev/null 2>&1 || true
   echo "OK tools"
 fi
+seal_write   # already here, so that a step that stops later leaves no file without its seal
 
 # fetch NAME URL SHA SIZE DEST: a pinned file, resumed if cut off, checked before it is used.
 # The one implementation is the engine script installed above (engine/start-port/script/fetch-model.sh).
@@ -732,4 +797,5 @@ fi
 
 step $N "Done: Meridian is set up"
 write_installed || exit 1
+seal_write
 echo "SETUP_DONE"

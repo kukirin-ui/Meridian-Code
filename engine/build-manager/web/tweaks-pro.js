@@ -259,7 +259,7 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
     { name: "Adreno OpenCL", line: "Qualcomm's OpenCL backend instead of Vulkan, for Adreno GPUs.", builtin: true, run: { backend: "gpu", ngl: 99 }, build: { opencl: true, adreno: true, vulkan: false }, env: { OCL_VENDOR: "1" } },
     { name: "MoE: experts on the CPU", line: "Attention on the GPU; the experts stay on the CPU and are read from the file.", builtin: true, run: { backend: "gpu", ngl: 99, moe: "", ncmoe: "", fa: "on", ctk: "q8_0" } },
     { name: "Long context", line: "32K of chat, kept in a quarter-size chat memory.", builtin: true, run: { ctx: 32768, fa: "on", ctk: "q4_0" } },
-    { name: "Cool and quiet", line: "Four threads, 4K of chat and an earlier heat pause.", builtin: true, run: { threads: 4, prio: "0", poll: "0", ctx: 4096 }, guard: { heat: { on: true, batt: 40, cpu: 75, gpu: 70, ap: 65 }, safe: { on: true, batt: 35, cpu: 62, gpu: 58, ap: 55 } } }
+    { name: "Cool and quiet", line: "Four threads at their own pace and 4K of chat.", builtin: true, run: { threads: 4, prio: "0", poll: "0", ctx: 4096 } }
   ];
   /* the SoC-measured sets, from the SoC's entry: [value, how] pairs give their value; one whose SoC is not in the list is dropped */
   (function () {
@@ -279,7 +279,6 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
     if (parts.run && m) { p.run = {}; RUN_KEYS.forEach(function (k) { var v = (m.tune || {})[k]; if (v !== undefined && v !== "") p.run[k] = v; }); }
     if (parts.build) { var b = cfg(); p.build = JSON.parse(JSON.stringify(b)); delete p.build.env; delete p.build.driver; }
     if (parts.drivers) { p.env = JSON.parse(JSON.stringify(cfg().env)); p.driver = cfg().driver; }
-    if (parts.guard && MeridianPage.need("chat.phonepage")) p.guard = MeridianPage.need("chat.phonepage").guard();
     if (parts.focus && X.focus) p.focus = JSON.parse(JSON.stringify(X.focus));
     return p;
   }
@@ -289,7 +288,6 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
     if (p.run && m) { var r = {}; RUN_KEYS.forEach(function (k) { if (p.run[k] !== undefined) r[k] = p.run[k]; }); m.tune = Object.assign({}, m.tune || {}, r);   /* 3.0.37 only the options that still exist */ if (X.mesh.loaded === m.id) m.dirty = true; did.push("the settings of " + m.name); }
     if (p.build) { Object.assign(cfg(), p.build); did.push("the build"); }
     if (p.env || p.driver) { var b = cfg(); if (p.env) b.env = Object.assign({}, b.env, p.env); if (p.driver) b.driver = p.driver; b.envDirty = true; did.push("the drivers"); }
-    if (p.guard) { if (MeridianPage.need("chat.phonepage") && MeridianPage.need("chat.phonepage").guardPut({ heat: p.guard.heat, safe: p.guard.safe })) did.push("Heat Guard"); else did.push("not Heat Guard (its limits live in Meridian Core, which did not answer)"); }
     if (p.focus) { X.focus = JSON.parse(JSON.stringify(p.focus)); did.push("Focus"); }
     saveX();
     return did;
@@ -303,13 +301,12 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
       else if (it.type === "sel") { if (it.o.some(function (x) { return x[0] === v; })) p.build[it.k] = v; } else p.build[it.k] = String(v).slice(0, 200); }); }
     if (o.env && typeof o.env === "object") { p.env = {}; RUNENV.forEach(function (e) { if (o.env[e.k] != null && e.rx.test(String(o.env[e.k]))) p.env[e.k] = String(o.env[e.k]); }); }
     if (DRIVERS.some(function (d) { return d[0] === o.driver; })) p.driver = o.driver;
-    if (o.guard && o.guard.heat && o.guard.safe) p.guard = o.guard;
     if (o.focus && typeof o.focus === "object") p.focus = { gms: !!o.focus.gms, extras: !!o.focus.extras, auto: !!o.focus.auto };
     return p;
   }
 
   /* ---------------------------------------------------------------- the pages */
-  var ui = { st: null, busy: false, msg: "", envMsg: "", presMsg: "", parts: { run: true, build: true, drivers: true, guard: false, focus: false }, poll: 0 };
+  var ui = { st: null, busy: false, msg: "", envMsg: "", presMsg: "", parts: { run: true, build: true, drivers: true, focus: false }, poll: 0 };
   function e(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function drawer(key, title, sub, body, open) { return '<details class="pg-d tp-d" data-tpopen="' + key + '"' + (open || (ui.open && ui.open[key]) ? " open" : "") + '><summary><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</summary><div class="tp-in">' + body + '</div></details>'; }
   function field(it, b) {
@@ -354,12 +351,12 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
   function presetsPage(m) {
     var list = BUILTIN.concat(saved());
     var row = function (p, i) {
-      var parts = ["run", "build", "env", "guard", "focus"].filter(function (k) { return p[k] || (k === "env" && p.driver); }).map(function (k) { return { run: "model", build: "build", env: "drivers", guard: "Heat Guard", focus: "Focus" }[k]; });
+      var parts = ["run", "build", "env", "focus"].filter(function (k) { return p[k] || (k === "env" && p.driver); }).map(function (k) { return { run: "model", build: "build", env: "drivers", focus: "Focus" }[k]; });
       return '<div class="tp-pr"><span><b>' + e(p.name) + '</b><small>' + (p.builtin ? "Meridian · " : new Date(p.at).toLocaleDateString() + " · ") + e(parts.join(", ")) + '</small>' + (p.note ? '<small style="display:block;opacity:.8;margin-top:3px">' + e(p.note) + '</small>' : '') + '</span>'
         + '<button type="button" class="x-btn ghost" data-tpload="' + i + '">Load</button>' + (p.builtin ? '' : '<button type="button" class="pg-x" data-tpdel="' + (i - BUILTIN.length) + '" aria-label="Delete ' + e(p.name) + '">×</button>') + '</div>';
     };
     var h = '<div class="pg-c"><div class="pg-ch"><span class="pg-tt"><b>Save the setup you have now</b><small>' + (m ? "Model settings come from " + e(m.name) : "No model in focus: the model part is left out") + '</small></span></div>'
-      + '<div class="tp-chips">' + [["run", "Model settings"], ["build", "Build"], ["drivers", "Drivers"], ["guard", "Heat Guard"], ["focus", "Focus"]].map(function (x) { var on = ui.parts[x[0]]; return '<button type="button" class="tp-chip' + (on ? " on" : "") + '" data-tppart="' + x[0] + '" aria-pressed="' + on + '">' + x[1] + '</button>'; }).join("") + '</div>'
+      + '<div class="tp-chips">' + [["run", "Model settings"], ["build", "Build"], ["drivers", "Drivers"], ["focus", "Focus"]].map(function (x) { var on = ui.parts[x[0]]; return '<button type="button" class="tp-chip' + (on ? " on" : "") + '" data-tppart="' + x[0] + '" aria-pressed="' + on + '">' + x[1] + '</button>'; }).join("") + '</div>'
       + '<div class="tp-save"><input id="tpname" placeholder="Name, e.g. Qwen 4B fast" maxlength="40" autocapitalize="sentences"><button type="button" class="x-btn" id="tpsave">Save</button></div></div>';
     h += '<div class="pg-c"><div class="pg-ch"><span class="pg-tt"><b>Presets</b><small>' + saved().length + ' yours · ' + BUILTIN.length + ' from Meridian · Load applies at once; a running model takes it on its next start</small></span></div>' + list.map(row).join("") + '</div>';
     h += drawer("p-share", "Export and import", "as text", '<textarea id="tpjson" rows="6" spellcheck="false" placeholder="Paste a preset here">' + e(saved().length ? JSON.stringify(saved()[saved().length - 1], null, 1) : "") + '</textarea><div class="x-btns"><button type="button" class="x-btn ghost" id="tpcopy">Copy the newest</button><button type="button" class="x-btn ghost" id="tpimport">Import</button></div>');

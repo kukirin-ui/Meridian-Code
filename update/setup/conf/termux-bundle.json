@@ -125,6 +125,14 @@
       "from": "engine/port-preset/script/change.sh"
     },
     {
+      "path": "engine/port-preset/script/cores.sh",
+      "from": "engine/port-preset/script/cores.sh"
+    },
+    {
+      "path": "engine/port-preset/script/compare.sh",
+      "from": "engine/port-preset/script/compare.sh"
+    },
+    {
       "path": "engine/model-catalog/script/models.sh",
       "from": "engine/model-catalog/script/models.sh"
     },

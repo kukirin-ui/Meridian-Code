@@ -14,7 +14,7 @@ tuning) need Meridian Core or root, and you see every command before it runs.
 ## Advanced tuning
 Advanced settings (from Hardware, System or Battery) is one place for CPU, GPU, Thermal, Memory, Battery and General controls,
 with one drawer per CPU cluster and GPU clocks apart. Hardware also has Share hardware report, ZRAM and Copy as Markdown.
-Tuning has the mesh heat stop: the temperature at which model work pauses.
+Heat Guard is one for all five apps: Tuning shows its rule and opens it in Core.
 
 ## Isolate (task killer)
 Isolate (Tools) frees the phone for one app: tick the app (or apps) you want to use, then Isolate now. Every other app you installed is

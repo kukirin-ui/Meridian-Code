@@ -82,6 +82,15 @@ public final class TermuxStream {
         return res;
     }
 
+    /** the last line a job wrote itself: the "exit N" that ends every whole output is not its word */
+    public static String last(String text) {
+        String[] l = String.valueOf(text).split("\n"); int i = l.length - 1;
+        while (i >= 0 && l[i].trim().isEmpty()) i--;
+        if (i >= 0 && l[i].trim().matches("exit \\d+")) i--;
+        while (i >= 0 && l[i].trim().isEmpty()) i--;
+        return i < 0 ? "" : l[i].trim();
+    }
+
     public static String tail(CharSequence sb) { return tail(sb, CAP); }
     public static String tail(CharSequence sb, int cap) {
         return sb.length() <= cap ? sb.toString() : "[earlier output trimmed]\n" + sb.subSequence(sb.length() - cap, sb.length());

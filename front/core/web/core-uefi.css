@@ -127,6 +127,13 @@ canvas.u-graph { display: block; width: 100%; height: 64px; margin-top: 6px; }
 .u-menu button::before { content: "▸"; color: var(--u-a); font-size: 11px; }
 .u-menu button:active, .u-menu button:focus-visible { background: var(--u-sel); }
 .u-menu button b { font-weight: 600; } .u-menu button span { margin-left: auto; font: 10.5px/1 var(--u-mono); color: var(--u-mut); }
+/* the models of a port: name and measured speed on one line, a thin bar for the speed against the fastest, the rest below */
+.u-menu.mdl button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; padding: 11px 6px; }
+.u-menu.mdl button::before { content: none; }
+.u-menu.mdl button b { overflow-wrap: anywhere; line-height: 1.25; }
+.u-menu.mdl button i { font: 600 17px/1 var(--u-mono); text-align: right; } .u-menu.mdl button i small { font-size: 10px; font-weight: 400; color: var(--u-mut); }
+.u-menu.mdl button span { grid-column: 1 / -1; margin: 0; line-height: 1.45; }
+.u-menu.mdl button[style*="--s"] span { padding-top: 7px; background: linear-gradient(var(--u-a), var(--u-a)) 0 0 / var(--s) 2px no-repeat, linear-gradient(var(--u-line), var(--u-line)) 0 0 / 100% 2px no-repeat; }
 .u-field { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .u-field input { flex: 1; min-width: 0; background: transparent; color: var(--u-fg); border: 1px solid var(--u-line2); padding: 8px; font: 16px/1 var(--u-mono); letter-spacing: .3em; }
 .u-note { font-size: 11.5px; color: var(--u-mut); margin: 6px 0 0; }
@@ -171,12 +178,12 @@ html.u-still * { transition: none !important; }
 .u-hw { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 46px 34px; gap: 0 8px; align-items: center; padding: 4px 4px 4px 9px; border: 1px solid var(--u-line); border-radius: 6px; }
 .u-hw b { font-size: 12.5px; font-weight: 600; } .u-hw small { grid-column: 1; grid-row: 2; font-size: 11px; color: var(--u-mut); }
 .u-hw.held small { color: #f0b45a; }
-.u-hw input { grid-column: 2; grid-row: 1 / 3; width: 100%; min-width: 0; accent-color: var(--u-a); }
+.u-hw input { grid-column: 2; grid-row: 1 / 3; width: 100%; min-width: 0; accent-color: color-mix(in srgb, var(--u-a) 48%, #5b6478); }
 .u-hw input:disabled { opacity: .4; }
 .u-hw output { grid-column: 3; grid-row: 1 / 3; font: 12px/1 var(--u-mono); text-align: right; }
 .u-hw button { grid-column: 4; grid-row: 1 / 3; height: 34px; padding: 0; border: 0; background: none; color: var(--u-a); font-size: 17px; } .u-hw button:disabled { opacity: .25; }
 .u-rng { display: flex; align-items: center; gap: 10px; margin: 4px 0 2px; }
-.u-rng input { flex: 1; accent-color: var(--u-a); }
+.u-rng input { flex: 1; accent-color: color-mix(in srgb, var(--u-a) 48%, #5b6478); }
 .u-rng b { font: 11px/1 var(--u-mono); color: var(--u-a); min-width: 44px; text-align: right; }
 .u-col { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--u-line); }
 .u-col input[type=color] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--u-line2); background: transparent; }

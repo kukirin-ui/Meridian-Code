@@ -18,10 +18,10 @@ import org.junit.Test;
 public class SwitchLookTest {
     static Map<String, Fact> look(Suite.State s) { Board b = new Board(); b.report("care/maintenance", SwitchLook.look(s), 1, 0); Map<String, Fact> m = new HashMap<>(); for (Fact f : b.all()) m.put(f.part(), f); return m; }
 
-    @Test public void asItComesOnlyTheTranslatorIsOffAndThatIsNoFinding() {
+    @Test public void whatComesSwitchedOffIsNoFinding() {
         Map<String, Fact> m = look(new Suite.State());
         assertEquals(Switches.ids().size(), m.size());
-        for (String id : Switches.ids()) assertEquals(id, "translator".equals(id) ? Fact.State.OFF : Fact.State.OK, m.get(id).state);
+        for (String id : Switches.ids()) assertEquals(id, Switches.offIsFine(id) ? Fact.State.OFF : Fact.State.OK, m.get(id).state);
         assertEquals("", m.get("translator").repair);
     }
 
@@ -34,7 +34,7 @@ public class SwitchLookTest {
             Fact d = look(s).get(id);
             assertEquals(id, Fact.State.OFF, d.state);
             assertTrue(d.words, d.words.startsWith(Switches.name(id) + " is off: "));
-            if (!"translator".equals(id)) assertEquals("switch:" + id, d.repair);
+            if (!Switches.offIsFine(id)) assertEquals("switch:" + id, d.repair);
             assertNull(Switches.set(s, id, true)); assertTrue(id, Switches.on(s, id));
         }
     }

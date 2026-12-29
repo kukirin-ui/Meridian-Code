@@ -19,15 +19,10 @@ cp "$REPO/knowledge/pack/build_vectors.py" "$BIN/build_vectors.py.new"
 cp "$REPO/knowledge/pack/scripts/search-up.sh" "$BIN/search-up.sh.new"
 chmod 700 "$BIN/start-vector-search-server.sh.new" "$BIN/stop-vector-search-server.sh.new" "$BIN/vector-search-server.py.new" "$BIN/build_vectors.py.new" "$BIN/search-up.sh.new"
 for name in start-vector-search-server.sh stop-vector-search-server.sh vector-search-server.py build_vectors.py search-up.sh; do
-  if [ -e "$BIN/$name" ]; then
-    if cmp -s "$BIN/$name" "$BIN/$name.new"; then rm -f "$BIN/$name.new"; continue; fi
-    backup="$BIN/$name.backup.$(date +%Y%m%d-%H%M%S)"
-    mv "$BIN/$name" "$backup"
-    echo "BACKUP $backup"
-  fi
-  mv "$BIN/$name.new" "$BIN/$name"
+  # Meridian's own files, whole in Core's bundle: an older one is replaced in one step, no copy of it is kept
+  mv -f "$BIN/$name.new" "$BIN/$name"
 done
-cat > "$BIN/meridian-embedding" <<'MERIDIAN_CMD'
+cat > "$BIN/meridian-embedding.new" <<'MERIDIAN_CMD'
 #!/data/data/com.termux/files/usr/bin/bash
 set -eu
 PORTS="$HOME/.meridian/search-ports"
@@ -62,7 +57,7 @@ case "${1:-status}" in
   *) echo "Usage: meridian-embedding {start|stop|build|status}"; exit 64 ;;
 esac
 MERIDIAN_CMD
-chmod 700 "$BIN/meridian-embedding"
+chmod 700 "$BIN/meridian-embedding.new" && mv -f "$BIN/meridian-embedding.new" "$BIN/meridian-embedding"
 echo "$REPO" > "$HOME/.meridian/embedding-repo-path"
 echo "INSTALLED $BIN/meridian-embedding"
 echo "Commands: meridian-embedding start | build | status | stop"

@@ -53,6 +53,8 @@ public final class GateServer implements Closeable {
         Map<String, Object> use(String tool, Map<String, Object> args, String client, String visit) throws Exception;
         /** the owner's yes to one call; null when he did not answer in time. It blocks. */
         Boolean allow(String client, String tool, String what, long ms) throws InterruptedException;
+        /** the same with the whole question: it may have a button that lets more than this one through */
+        default Boolean allow(String client, PhoneTools.Ask q, long ms) throws InterruptedException { return allow(client, q.title, q.text, ms); }
         /** why this call cannot run as it was sent, or "": the owner must never allow one thing and get another */
         default String unfit(Map<String, Object> args) { return ""; }
         /** why this call is never done, whatever the owner would say, or "" */
@@ -65,6 +67,8 @@ public final class GateServer implements Closeable {
         void ask(Map<String, Object> question);
         /** why the gate has to shut now (the owner's internet switch is off), or null; asked every few seconds */
         String mustShut();
+        /** how the way through the tunnel does, in the script's words: kept with the visit's log */
+        default void note(String text) { }
         /** somebody came, went or used something, or the gate shut: the page may look again */
         void changed();
     }
@@ -246,7 +250,8 @@ public final class GateServer implements Closeable {
             if (!body.matches("https://[a-z0-9.-]{4,200}")) { r.put("status", 400.0); r.put("body", "not an address"); return r; }
             synchronized (this) { if (!body.equals(base)) { base = body; Map<String, Object> s = new LinkedHashMap<>(); s.put("base", body); state = Json.json(s); } }
             hands.changed();
-        } else if (what.equals("end")) shut(body.isEmpty() ? "The tunnel ended." : body.substring(0, Math.min(200, body.length())));
+        } else if (what.equals("note")) hands.note(body.length() > 400 ? body.substring(0, 400) : body);
+        else if (what.equals("end")) shut(body.isEmpty() ? "The tunnel ended." : body.substring(0, Math.min(200, body.length())));
         return r;
     }
 
@@ -311,7 +316,7 @@ public final class GateServer implements Closeable {
                 if (hands.asks(client, tool, args, visit, only) != null) synchronized (asking) {
                     PhoneTools.Ask q = hands.asks(client, tool, args, visit, only);   /* the one before it may have opened this too */
                     if (q != null) {
-                        stays(visit); Boolean yes = hands.allow(client, q.title, q.text, 10 * 60_000);
+                        stays(visit); Boolean yes = hands.allow(client, q, 10 * 60_000);
                         if (yes == null) return said(false, "The owner did not answer on the phone, so nothing was done. Ask him, then try again.");
                         if (!yes) return said(false, "The owner said no. Nothing was done. Do not try the same again without asking him.");
                         stays(visit); hands.granted(visit, q);

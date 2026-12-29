@@ -139,6 +139,8 @@ public class Caretaker extends JobService {
             () -> (db(c, Split.KNOWLEDGE, () -> mind(c).purgeRetired()) + db(c, Split.LEARNING, () -> EpisodesApi.store(c).purgeRetired())) + " removed");
         add(tasks, work, new CareRun.Task("cache", "Clear Core's temporary files older than 3 days (" + CareRun.mb(cacheBytes) + ")", cacheBytes / (50.0 * 1024 * 1024), 0.5, 0.1, true),
             () -> CareRun.mb(CareRun.clearOld(c.getCacheDir(), 3, System.currentTimeMillis())) + " cleared");
+        add(tasks, work, new CareRun.Task("seal", "Look that nothing but Setup changed Meridian's own files in Termux, and put changed ones back", 0.9, 1.0, 0.1, false),
+            () -> { String s = com.meridian.core.setup.MeridianSetup.sealed(c); return s.isEmpty() ? "nothing sealed yet: Run setup seals it" : s; });
         add(tasks, work, new CareRun.Task("sessions", "Clear Parallel Console session scripts older than 7 days (in Termux)", rest ? 0.4 : 0.15, 0.3, 0.2, true),
             () -> termuxSessions(c));
 

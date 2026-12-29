@@ -43,6 +43,8 @@ case "$act" in
       m=$(sed -n "s/^MODEL='\(.*\)'$/\1/p" "$f" | head -n 1); x=$(sed -n "s/^CTX='\(.*\)'$/\1/p" "$f" | head -n 1)
       n=$(ls "$d/history" 2>/dev/null | grep -c '^preset\.[0-9]*$')
       echo "PRESET $port $(basename "${m:--}") ${x:--} $n"
+      # what port-preset/script/compare.sh measured with each model on this port
+      [ -s "$d/compared" ] && awk -v p="$port" 'NF == 6 { print "COMPARED", p, $0 }' "$d/compared"
     done
     exit 0;;
   trash)

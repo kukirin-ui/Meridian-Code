@@ -706,7 +706,7 @@ const I18N = {
     cut: "The source was cut to fit the model.", incomplete: "This source is incomplete.", chars: "characters",
     swapReader: "Switching Chat's model for reading:", e_missing: "Termux cannot find the model file:", e_noengine: "llama.cpp is not installed in Termux. Tap Install engine.",
     e_oldengine: "This model needs a newer engine. Termux has llama.cpp build {have}; this model needs build {need} or newer. Tap Update the engine. If Termux has no newer build yet, choose another model.", updateEngine: "Update the engine",
-    presetsT: "Models", presetsIntro: "Three presets, picked for speed on phones. The one that fits this phone is marked.", fits: "Fits this phone", tooBig: "Needs more RAM than this phone has", speedL: "Speed", depthL: "Depth", licL: "License", e_fail: "The model did not start. Termux says:"
+    presetsT: "Models", presetsIntro: "The family's three models. The one that fits this phone is marked.", fits: "Fits this phone", tooBig: "Needs more RAM than this phone has", speedL: "Speed", depthL: "Depth", licL: "License", e_fail: "The model did not start. Termux says:"
   }
 };
 function t(k) { const pack = I18N[prefs.lang] || I18N.en; return pack[k] !== undefined ? pack[k] : (I18N.en[k] !== undefined ? I18N.en[k] : k); }
@@ -754,22 +754,23 @@ function gb(bytes) { return (bytes / 1073741824).toFixed(bytes >= 10737418240 ? 
    15 Nov 2026); files checked on huggingface.co. speed/depth are relative to each other (1-3), shown as two
    small meters. minBuild: the oldest llama.cpp build that runs the model (0 = no known limit). */
 const LIC = {
-  lfm: { name: "LFM Open License", url: "https://www.liquid.ai/lfm-license", note: "Free, also for business under 10 M USD a year." },
   apache: { name: "Apache 2.0", url: "https://www.apache.org/licenses/LICENSE-2.0", note: "Free for any use." }
 };
+/* the family's own models only (the owner's choice, 29 December 2026), the same files as in engine/model-catalog/conf/catalog.json: one that
+   Chat has already is found by "Find models" and not downloaded again */
 const CATALOG = [
-  { id: "fast", tier: "Fast", name: "LFM3 1.7B", maker: "Liquid AI", lic: "lfm", speed: 3, depth: 1,
-    file: "LFM3-1.7B-Q4_K_M.gguf", size: "1.1 GB", minRam: 4, ctx: 4096, minBuild: 11960,
-    url: "https://huggingface.co/bartowski/LFM3-1.7B-GGUF/resolve/main/LFM3-1.7B-Q4_K_M.gguf",
+  { id: "fast", tier: "Fast", name: "Qwen3.5 0.8B", maker: "Alibaba", lic: "apache", speed: 3, depth: 1,
+    file: "Qwen3.5-0.8B-Q4_K_M.gguf", size: "0.5 GB", minRam: 4, ctx: 4096, minBuild: 0,
+    url: "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf",
     note: "Answers in seconds. Summaries, key points, short pages." },
-  { id: "balanced", tier: "Balanced", name: "LFM2.5 2.6B", maker: "Liquid AI", lic: "lfm", speed: 2, depth: 2,
-    file: "LFM2.5-2.6B-QAD-Q4_0.gguf", size: "1.6 GB", minRam: 6, ctx: 8192, minBuild: 0,
-    url: "https://huggingface.co/LiquidAI/LFM2.5-2.6B-GGUF/resolve/main/LFM2.5-2.6B-QAD-Q4_0.gguf",
-    note: "The best quality per second on a phone. Long articles and recipes." },
-  { id: "strong", tier: "Strong", name: "Gemma 4 E4B", maker: "Google", lic: "apache", speed: 1, depth: 3,
-    file: "gemma-4-E4B-it-Q4_K_M.gguf", size: "5.3 GB", minRam: 12, ctx: 8192, minBuild: 0,
-    url: "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_K_M.gguf",
-    note: "The most careful reading. Slower and warmer." }
+  { id: "balanced", tier: "Balanced", name: "Qwen3.5 4B", maker: "Alibaba", lic: "apache", speed: 2, depth: 2,
+    file: "Qwen3.5-4B-Q4_K_M.gguf", size: "2.7 GB", minRam: 8, ctx: 8192, minBuild: 0,
+    url: "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf",
+    note: "The family's worker: long articles, recipes, answers." },
+  { id: "strong", tier: "Strong", name: "MiniCPM5 15B", maker: "OpenBMB", lic: "apache", speed: 2, depth: 3,
+    file: "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", size: "9.1 GB", minRam: 12, ctx: 8192, minBuild: 0,
+    url: "https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF/resolve/main/MiniCPM5-15B-A2.5B-Q4_K_M.gguf",
+    note: "The most careful reading. It is fastest on port 8080, in Meridian's own engine: with Mode on Auto, Core sends the work there." }
 ];
 function presetOf(m) { return m ? CATALOG.filter(function (x) { return x.id === m.id || x.file === m.file; })[0] || null : null; }
 const RAM_STEPS = [2, 3, 4, 6, 8, 10, 12, 16, 18, 24];
@@ -1619,8 +1620,8 @@ function toolsView() {
         '<div class="btnrow"><button class="ghost" type="button" id="savephone">' + esc(t("saveDevice")) + '</button><button class="ghost" type="button" id="autophone">' + esc(t("auto")) + '</button></div>' +
       '</details></article>' +
     '<article class="plate"><p class="sec">' + esc(t("presetsT")) + '</p><p class="muted">' + esc(t("presetsIntro")) + '</p>' +
-      (window.MeridianLinks ? MeridianLinks.row("models") : '') + '<div class="presets">' + CATALOG.map(function (m) { return presetCard(m, m === rec, ph.ram || 0); }).join("") + '</div></article>' +
-    '<article class="plate"><p class="sec">' + esc(t("haveModel")) + '</p>' + scanHtml() +
+      '<div class="presets">' + CATALOG.map(function (m) { return presetCard(m, m === rec, ph.ram || 0); }).join("") + '</div></article>' +
+    '<article class="plate"><p class="sec">' + esc(t("haveModel")) + '</p>' + scanHtml() + (window.MeridianLinks ? '<details><summary>Where models are found</summary>' + MeridianLinks.row("models") + '</details>' : '') +
       '<details' + (state.pickedModel ? " open" : "") + '><summary>' + esc(t("orPick")) + '</summary><button class="ghost" type="button" id="pickmodel">' + esc(t("pickModel")) + '</button>' +
       (state.pickedModel ? '<p class="muted">' + esc(state.pickedModel.name) + (state.pickedModel.size > 0 ? " · " + gb(state.pickedModel.size) : "") + '</p>' +
         '<label class="f">' + esc(t("pathLabel")) + '<input id="mpath" autocapitalize="off" spellcheck="false" value="' + esc(state.pickedModel.path || "") + '" placeholder="/storage/emulated/0/…/model.gguf" /></label>' +
@@ -1637,14 +1638,14 @@ function toolsView() {
     (cfg.engineOk ? "" : '<article class="plate"><p class="sec">' + esc(t("engine")) + '</p><ol class="steps">' + t("engineSteps").map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + '</ol>' +
       (state.engineMsg ? '<p class="muted" role="status">' + esc(state.engineMsg) + '</p>' : '') +
       '<div class="btnrow"><button class="btn" type="button" id="installengine"' + (state.engineChecking ? " disabled" : "") + '>' + esc(state.engineChecking ? t("engineChecking") : t("installEngine")) + '</button></div></article>');
-  const fam = !isFamily() ? "" : '<article class="plate"><p class="sec">' + esc(t("chatServers")) + '</p><p class="muted">' + esc(t("modeAuto")) + '</p>' + chatLine() +
+  const fam = !isFamily() ? "" : '<article class="plate"><p class="sec">' + esc(t("chatServers")) + '</p>' + chatLine() +
       (state.engine === "off" ? '<button class="ghost" type="button" id="chatreader">' + esc(t("startChat")) + '</button>' : "") +
       '<button class="ghost" type="button" data-openpkg="com.meridian.chat">Meridian Chat</button></article>';
   return win(t("modelTitle"),
     '<div class="stack">' +
       '<article class="plate"><p class="sec">' + esc(t("modeLabel")) + '</p><div class="seg">' +
-        '<button class="ghost' + (cfg.mode !== "solo" ? " on" : "") + '" type="button" data-cmode="auto">' + esc(t("modeAuto")) + '</button>' +
-        '<button class="ghost' + (cfg.mode === "solo" ? " on" : "") + '" type="button" data-cmode="solo">' + esc(t("modeSolo")) + '</button></div></article>' +
+        '<button class="ghost' + (cfg.mode !== "solo" ? " on" : "") + '" type="button" data-cmode="auto">' + esc(E("Auto")) + '</button>' +
+        '<button class="ghost' + (cfg.mode === "solo" ? " on" : "") + '" type="button" data-cmode="solo">' + esc(E("Its own model")) + '</button></div><p class="muted">' + esc(cfg.mode === "solo" ? t("modeSolo") : t("modeAuto").replace(/^Auto: /, "")) + '.</p></article>' +
       (isFamily() ? fam : "") + solo +
       (window.MeridianFamilyUi ? window.MeridianFamilyUi.plate(SELF_PKG) : "") +
       '<article class="plate"><p class="sec">Help</p><p class="muted">How to use it, and what Meridian does now.</p><button class="ghost" type="button" data-guide="start">Guide</button> <button class="ghost" type="button" data-sysmap="1">What it does</button></article>' +

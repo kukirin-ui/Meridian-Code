@@ -102,4 +102,10 @@ public class SuiteTest {
         assertEquals(1, Suite.change(s, java.util.Map.of("net", java.util.Collections.singletonMap("core", null)), "chat", new java.util.ArrayList<>()).size());
         assertTrue(s.netCore);
     }
+    /** S26, 29 December 2026: "I need no Wi-Fi, mine is unlimited" */
+    @Test public void aLastingYesToMobileDataIsKept() {
+        Suite.State s = new Suite.State(); assertFalse(s.netMobile); assertTrue(Switches.words(s, "mobile-data"), Switches.words(s, "mobile-data").contains("asks before each"));
+        assertEquals(null, Switches.set(s, "mobile-data", true)); assertTrue(Suite.read(Suite.json(s)).netMobile);
+        assertTrue(Switches.offIsFine("mobile-data") && !Switches.offIsFine("internet"));
+    }
 }

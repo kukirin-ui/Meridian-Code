@@ -1,7 +1,8 @@
 /* meridian-slots.js: window.MeridianSlots, what a job is about, as one name the whole family uses for it: the adapter that is loaded
    for it (engine/adapter-manager), the slot of its episodes in Core's Mind and of its training rows.
      MeridianSlots.code(x)   a language or a file name ("python", "main.cpp") -> "code-py", "code-c" ...; "" when none fits
-     MeridianSlots.topic(q)  a question -> its code slot, "android", "llm" or "net"; "" when none fits */
+     MeridianSlots.topic(q)  a question -> its code slot, "android", "llm" or "net"; "" when none fits
+     MeridianSlots.shape(q)  the form the answer is asked for in: "table", "json", "list"; "" when none is */
 (function (W) {
   "use strict";
   var CODE = { py: "code-py", python: "code-py", sh: "code-sh", bash: "code-sh", shell: "code-sh", zsh: "code-sh",
@@ -21,5 +22,13 @@
     if (/\b(http|https|curl|api|dns|vpn|wireguard|tcp|udp|port \d+|ssl|tls|proxy|ip address|router|wi-?fi)\b/.test(t)) return "net";
     return "";
   }
-  W.MeridianSlots = { code: codeSlot, topic: topicSlot };
+  /* the form an answer is asked for in: "table", "json", "list" or "". In the languages the apps speak; a table of a database,
+     a tablet or a tablespoon is none */
+  var SHAPE = [
+    ["table", /\b(?:in|as|into|with|make|create|give me|show|draw|build|using)\s+(?:me\s+)?(?:an?\s+)?(?:\p{L}+[ -]){0,2}table\b(?!\s+(?:name|row|schema|salt|spoon))|\btable (?:of|comparing|with|that|showing)\b|\b(?:u|kao|napravi|složi|daj|izradi)\s+(?:mi\s+)?tablic\p{L}*|\btablično\b|\b(?:tabelle|tabellarisch)\b|\btableau (?:de|avec|comparatif|qui)|\b(?:en|una?|haz) tabla\b|\btabella\b|\btabel[kac]\p{L}*|表格|таблиц/iu],
+    ["json", /\b(?:as|in|valid|only|u|kao|als)\s+json\b|\bjson (?:format|output|object|array)\b/iu],
+    ["list", /\b(?:as|in|with|into)\s+(?:an?\s+)?(?:short\s+|numbered\s+|bulleted\s+)?(?:list|bullet points|bullets|checklist|numbered steps)\b|\bbullet points\b|\bstep[- ]by[- ]step\b|\b(?:kao|u obliku) (?:popis\p{L}*|list\p{L}+)|\bpo koracima\b|\bals (?:liste|aufzählung)\b|列表/iu]
+  ];
+  function shape(text) { var t = String(text || "").slice(0, 2000); for (var i = 0; i < SHAPE.length; i++) if (SHAPE[i][1].test(t)) return SHAPE[i][0]; return ""; }
+  W.MeridianSlots = { code: codeSlot, topic: topicSlot, shape: shape };
 })(typeof window !== "undefined" ? window : globalThis);

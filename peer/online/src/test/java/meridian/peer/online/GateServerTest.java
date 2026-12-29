@@ -144,7 +144,7 @@ public class GateServerTest {
         java.nio.file.Path d = java.nio.file.Files.createTempDirectory("tunnel"), bin = java.nio.file.Files.createDirectory(d.resolve("bin")), cf = bin.resolve("cloudflared");
         java.nio.file.Files.write(cf, ("#!/bin/sh\necho \"$*\" > " + d + "/args\necho \"$HOME\" >> " + d + "/args\necho 'INF Requesting new quick Tunnel on trycloudflare.com...' >&2\necho 'see https://api.trycloudflare.com/tunnel' >&2\nsleep 1\necho '|  https://calm-river.trycloudflare.com  |' >&2\nexec sleep 60\n").getBytes(StandardCharsets.UTF_8));
         assertTrue(cf.toFile().setExecutable(true));
-        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.scriptPort(), g.key())); b.environment().put("PATH", bin + ":" + System.getenv("PATH")); b.environment().put("HOME", d.toString()); b.redirectErrorStream(true);
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.scriptPort(), g.key())); b.environment().put("MERIDIAN_TUNNEL_TRY", "0"); b.environment().put("PATH", bin + ":" + System.getenv("PATH")); b.environment().put("HOME", d.toString()); b.redirectErrorStream(true);
         Process p = b.start();
         for (int i = 0; i < 100 && g.address().isEmpty(); i++) Thread.sleep(100);
         assertEquals(BASE + "/mcp", g.address());
@@ -163,7 +163,7 @@ public class GateServerTest {
         java.nio.file.Path bin = java.nio.file.Files.createTempDirectory("tunnel"), cf = bin.resolve("cloudflared");
         java.nio.file.Files.write(cf, "#!/bin/sh\necho '2026-12-24T00:10:00Z INF Requesting new quick Tunnel on trycloudflare.com...' >&2\necho 'failed to request quick Tunnel: lookup api.trycloudflare.com on [::1]:53: read: connection refused' >&2\nexit 1\n".getBytes(StandardCharsets.UTF_8));
         assertTrue(cf.toFile().setExecutable(true));
-        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.scriptPort(), g.key())); b.environment().put("PATH", bin + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.scriptPort(), g.key())); b.environment().put("MERIDIAN_TUNNEL_TRY", "0"); b.environment().put("PATH", bin + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
         assertTrue(b.start().waitFor(20, TimeUnit.SECONDS)); for (int i = 0; i < 50 && g.isOpen(); i++) Thread.sleep(100);
         assertEquals("The tunnel ended: failed to request quick Tunnel: lookup api.trycloudflare.com on [::1]:53: read: connection refused", g.why());
     }
@@ -181,7 +181,7 @@ public class GateServerTest {
             java.nio.file.Path real = java.nio.file.Paths.get(dir, t);
             if (java.nio.file.Files.isExecutable(real)) { java.nio.file.Files.createSymbolicLink(bin.resolve(t), real); break; }
         }
-        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.scriptPort(), g.key())); b.environment().put("PATH", bin.toString()); b.environment().put("PREFIX", d.toString()); b.redirectErrorStream(true);
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.scriptPort(), g.key())); b.environment().put("MERIDIAN_TUNNEL_TRY", "0"); b.environment().put("PATH", bin.toString()); b.environment().put("PREFIX", d.toString()); b.redirectErrorStream(true);
         Process p = b.start(); for (int i = 0; i < 100 && g.address().isEmpty() && g.isOpen(); i++) Thread.sleep(100);
         assertEquals(g.why(), BASE + "/mcp", g.address());
         String apt = new String(java.nio.file.Files.readAllBytes(d.resolve("apt")), StandardCharsets.UTF_8);
@@ -241,7 +241,7 @@ public class GateServerTest {
         java.nio.file.Path bin = java.nio.file.Files.createTempDirectory("tunnel"), cf = bin.resolve("cloudflared");
         java.nio.file.Files.write(cf, "#!/bin/sh\necho '@/etc/hostname refused' >&2\nexit 1\n".getBytes(StandardCharsets.UTF_8)); assertTrue(cf.toFile().setExecutable(true));
         String text = TunnelScript.text(g.port(), g.scriptPort(), g.key()); assertFalse(text.contains("--data-binary"));
-        ProcessBuilder b = new ProcessBuilder("sh", "-c", text); b.environment().put("PATH", bin + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", text); b.environment().put("MERIDIAN_TUNNEL_TRY", "0"); b.environment().put("PATH", bin + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
         assertTrue(b.start().waitFor(20, TimeUnit.SECONDS)); for (int i = 0; i < 50 && g.isOpen(); i++) Thread.sleep(100);
         assertEquals("The tunnel ended: @/etc/hostname refused", g.why());
     }

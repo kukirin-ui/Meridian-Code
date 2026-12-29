@@ -37,4 +37,9 @@ public class MobileDataTest {
         assertTrue("nothing is downloaded before canDownload", part4.contains("String wait = inv.downloads() ? canDownload(c) : null; if (wait != null)"));
         assertFalse("no yes that lasts for good", src.contains("putBoolean(\"mobileOk\""));
     }
+    @Test public void aLastingYesHoldsAtHomeOnly() {
+        MobileData m = new MobileData();
+        assertTrue(m.waits(true, false, false)); assertFalse(m.waits(true, true, false)); assertTrue(m.waits(true, true, true)); assertFalse(m.waits(false, false, true));
+        m.allow(); assertFalse(m.waits(true, true, true));
+    }
 }

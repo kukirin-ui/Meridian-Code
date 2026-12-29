@@ -181,7 +181,7 @@ function bodyFor(req, lm) {
   const n = lm ? Number(meshTuneFor(lm).n) || 0 : 0;
   const body = { model: req.model || "local", messages: req.messages, stream: false, cache_prompt: true };
   const lora = loraFor(lm, req.slot); if (lora) body.lora = lora;
-  if (lm && lm.loraIds && window.MeridianAdapters) MeridianAdapters.note(req.slot || "chat", lora && lora.some(function (x) { return x.scale === 1; }) ? "used" : "missing", "chat");
+  if (lm && lm.loraIds && req.slot !== "plain" && window.MeridianAdapters) MeridianAdapters.note(req.slot || "chat", lora && lora.some(function (x) { return x.scale === 1; }) ? "used" : "missing", "chat");
   /* 3.0.00: thinking per request, the way llama-server documents it (tools/server/README.md, MIT:
      chat_template_kwargs {"enable_thinking": false}, reasoning_effort "none" disables reasoning, server-common.cpp checks the
      template's levels first so "none" never 400s) and Ollama's per-request "think" switch (docs/api.md, MIT).
@@ -190,7 +190,7 @@ function bodyFor(req, lm) {
      A reply always has a cap: the owner's Max reply, else 1024 tokens (2048 when thinking). */
   const lastQ = (function () { for (let i = (req.messages || []).length - 1; i >= 0; i--) { const mm = req.messages[i]; if (mm.role === "user") return String(typeof mm.content === "string" ? mm.content : (mm.content && mm.content[0] && mm.content[0].text) || "").split("\n\n")[0].slice(0, 600); } return ""; })();
   const think = !req.noThink && turnThinks(lm, lastQ, req.route);
-  body.chat_template_kwargs = { enable_thinking: think };
+  body.chat_template_kwargs = { enable_thinking: think, reasoning_effort: think ? "medium" : "low" };   /* gpt-oss cannot be switched off, only be brief: its template reads this word, the others do not know it */
   if (!think) body.reasoning_effort = "none";
   body.max_tokens = n > 0 ? n : (think ? 2048 : 1024);
   Object.assign(body, samplingFor(lm, think));
@@ -310,7 +310,9 @@ function turnRole(text) {
   const bl = t.match(/^Result of building `([a-z+]+)`/);
   if (bl && S.code(bl[1])) return S.code(bl[1]);
   if (/^Output of `/.test(t)) return /CHECK FAILED|\(exit [1-9]\d*\)/.test(t) ? "fixer-shell" : "worker-shell";
-  return S.topic(t) || "chat";
+  /* a table, a list or JSON: with the chat adapter and Chat's rules together the answer came in prose (S26, 29 December). The adapter
+     alone gave a table there, the rules alone do too, so the model answers by itself, a sixth faster as well */
+  return S.topic(t) || (S.shape && S.shape(t) ? "plain" : "chat");
 }
 function noteOverhead(m, obs) {
   obs = Math.max(0, Math.min(4000, Math.round(obs)));
@@ -391,6 +393,8 @@ async function weigh(i, text, ctx) {
   return w;
 }
 MeridianEngines.answer("models", "ready", async function (i, ctx) {
+  const PW = window.MeridianPortWin;
+  if (PW && PW.known) { if (i.look === "soon") PW.known(); else if (!i.look && !i.keep) await PW.known(); }
   const text = String(i.text || ""), slot = turnRole(text), now = modelBy(X.mesh.loaded);
   /* the owner begins to type: the port he picked is started now, not after Send; without a pick only what runs already is named */
   if (i.look === "soon") {
@@ -448,7 +452,7 @@ MeridianEngines.answer("models", "better", async function (i, ctx) {
   if (i.error) return afterError(M, m, reply);
   const r = await afterAnswer(M, m, reply, i.question);
   /* it had to give way: kept as a failed answer of this model, so the next message like this one starts with a stronger one */
-  if (r.verdict === "next" && i.question) ctx.ask("knowledge", "keep", { episode: { slot: turnRole(i.question), prompt: String(i.question).slice(0, 4000), reply: reply.slice(0, 2000), model: m.name, reward: 0, evidence: "it did not know, or gave no answer; " + r.model.name + " took over" } });
+  if (r.verdict === "next" && i.question) ctx.ask("knowledge", "keep", { episode: { slot: turnRole(i.question).replace("plain", "chat"), prompt: String(i.question).slice(0, 4000), reply: reply.slice(0, 2000), model: m.name, reward: 0, evidence: "it did not know, or gave no answer; " + r.model.name + " took over" } });
   return r;
 });
 async function afterError(M, m, er) {
@@ -577,7 +581,7 @@ async function goRound(res, req, who, lm, ctx) {
 async function sideJob(i, ctx) {
   const m = roleModel(i.seat), port = ROLES[i.seat] && ROLES[i.seat].port;
   if (!m || pipeState().up[i.seat] !== m.id || !window.MeridianJobs || !registeredChatPort(port)) return { verdict: "not-here", ok: false, content: "" };
-  const body = { model: m.name || "local", messages: i.messages, stream: false, temperature: 0, max_tokens: i.tokens || 160, reasoning_effort: "none", chat_template_kwargs: { enable_thinking: false } };
+  const body = { model: m.name || "local", messages: i.messages, stream: false, temperature: 0, max_tokens: i.tokens || 160, reasoning_effort: "none", chat_template_kwargs: { enable_thinking: false, reasoning_effort: "low" } };
   const r = await MeridianJobs.http({ url: "http://127.0.0.1:" + port + "/v1/chat/completions", body: body }, { timeoutMs: Math.max(1, ctx.left() * 1000 - 50), prefix: "role" });
   const a = r && r.ok ? coreResult(jobRecord(r)) : { ok: false, message: String(r && r.err || "no answer") };
   return { verdict: a.ok ? "answered" : "failed", ok: !!a.ok, content: a.ok ? a.content.trim().slice(0, 4000) : "", message: a.message || "", used: [m.name] };

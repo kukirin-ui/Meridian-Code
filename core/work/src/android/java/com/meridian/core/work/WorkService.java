@@ -31,6 +31,7 @@ import meridian.kernel.tasks.Tasks;
 
 import meridian.bus.ports.PortRules;
 import meridian.core.settings.Suite;
+import meridian.core.work.AnswerLog;
 import meridian.core.work.ModelFacts;
 import meridian.core.work.PortStarts;
 import meridian.core.work.PortUse;
@@ -507,8 +508,20 @@ public class WorkService extends Service {
                 hk.beat(WorkService.this, "core.modelgate", good, System.currentTimeMillis() - t0, "\"" + job + "\" " + (port > 0 ? "on " + port : "without a model"), good ? null : (err.length() > 0 ? err : "HTTP " + code));
             }
             put(WorkService.this, app, id, cancelled ? "cancelled" : err.length() > 0 || code >= 400 ? "error" : "done", "http", sb.toString(), code, err, System.currentTimeMillis() - t0, null, route);
+            if (!cancelled && code == 200 && err.isEmpty() && url.contains("/completion")) ranAt(app, Router.loopbackPort(url), sb.toString());
             end(app, id);
         } });
+    }
+
+    /** what this answer ran at, for every app's picture of the models (tlm.answers) */
+    private void ranAt(String app, int port, String answer) {
+        if (port <= 0 || answer.indexOf("\"timings\"") < 0) return;
+        try {
+            synchronized (AnswerLog.class) {
+                String now = AnswerLog.add(FamilyDataProvider.portData(this, "tlm.answers", null), answer, port, Choice.name(seat(port).model), app, System.currentTimeMillis());
+                if (now != null) FamilyDataProvider.publish(this, "tlm.answers", now);
+            }
+        } catch (Throwable t) { Log.w("MeridianWork", "the answer's speed was not kept", t); }
     }
 
     private void cancel(String app, String id) {

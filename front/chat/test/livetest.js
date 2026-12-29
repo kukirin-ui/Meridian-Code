@@ -432,17 +432,6 @@ function poll(lines) {
     "Stop during a command cancels it and does not ask the model again", a.run("JSON.stringify(__sent)"));
 
   toolSeat();
-  a.run("X.mesh.on = true; X.mesh.lock = ''; X.mesh.loaded = 'small'; X.mesh.phase = 'running';"
-    + "X.mesh.models = [{ id: 'small', name: 'Small', file: 'small.gguf', on: true, params: 2, jobs: [1, 2, 3, 4] }];"
-    + "var p = pipeState(); p.helper = ''; p.up.helper = ''; p.fixer = ''; p.up.fixer = '';"
-    + "meshLoad = function () { return Promise.resolve({ ok: true }); };"
-    + "var phone = MeridianPage.need('chat.phonepage'); phone.guardStart = function (fn) { __onHeat = fn; }; phone.guardStop = function () {};"
-    + "window.__jobMode = 'heat';");
-  await sendTool("```termux\necho hi\n```");
-  ok(a.run("__sent && __sent.asks") === 1 && /Stopped: CPU/.test(String(a.run("__sent.texts.join('\\n')"))) && a.run("__cancels") >= 1 && a.run("__sent.jobs.length") === 1,
-    "Heat Guard during a command stops the turn and cancels the job", a.run("JSON.stringify(__sent)"));
-
-  toolSeat();
   a.run("window.__jobMode = 'hang'; window.__lost = null; toolExec('echo hi').then(function (r) { __lost = r; }); JOBS.live = {}; JOBS.cur = 0;");
   for (let i = 0; i < 4; i++) await turn();
   ok(a.run("__lost && __lost.started") === false && /no longer running/.test(String(a.run("__lost && __lost.why"))),

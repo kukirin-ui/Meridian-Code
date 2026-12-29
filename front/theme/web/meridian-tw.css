@@ -36,7 +36,8 @@
 .tw-opt.saved .tw-ok{display:inline;animation:twok 1.8s forwards}
 .tw-opt.saved::before{background:#7be3a1;box-shadow:0 0 10px #7be3a1}
 @keyframes twok{0%,70%{opacity:1}100%{opacity:0}}
-.tw3 .tw-q{all:unset;cursor:pointer;flex:none;width:16px;height:16px;display:grid;place-items:center;border:1px solid var(--x-line);border-radius:2px;font-size:10px;color:var(--x-mut)}
+.tw-opt,.tw-find,.tw-t,.tw-seg,.tw-tabs,.tw-acts,.tw-tiles,.tw-note,.mv{flex-shrink:0}   /* a long page scrolls; its rows are never pressed into one another */
+.tw3 .tw-q{all:unset;cursor:pointer;flex:none;width:16px;height:16px;display:inline-grid;vertical-align:1px;margin-left:4px;place-items:center;border:1px solid var(--x-line);border-radius:2px;font-size:10px;color:var(--x-mut)}
 .tw-g2{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
 .tw-g2 .tw-opt .tw-l b{font-size:12.5px}
 /* controls */
@@ -49,7 +50,7 @@
 .tw3 .tw-tg input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer;z-index:1}
 .tw-tg i{position:absolute;inset:0;border-radius:2px;background:rgba(255,255,255,.1);border:1px solid var(--x-line);transition:background .15s}
 .tw-tg i::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:1px;background:var(--x-mut);transition:left .15s,background .15s}
-.tw-tg input:checked+i{background:linear-gradient(135deg,var(--x-a),var(--x-b));border-color:transparent}
+.tw-tg input:checked+i{background:color-mix(in srgb,var(--x-a) 42%,transparent);border-color:color-mix(in srgb,var(--x-a) 55%,transparent)}
 .tw-tg input:checked+i::after{left:17px;background:#fff}
 .tw3 .tw-b{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-height:32px;max-width:100%;padding:6px 12px;border:1px solid var(--x-line);border-radius:3px;background:rgba(255,255,255,.045);color:var(--x-fg);font-size:12.5px;font-weight:600;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .tw3 .tw-b.pri{border-color:color-mix(in srgb,var(--x-a) 70%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--x-a) 42%,transparent),color-mix(in srgb,var(--x-b) 20%,transparent));box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 4px 14px -5px color-mix(in srgb,var(--x-a) 70%,transparent)}
@@ -168,3 +169,21 @@
 /* 3.0.37 Framework: keep and minutes on one line */
 .tw3 .fw-idle{width:52px;max-width:52px;margin-left:6px}
 .tw3 [data-fwkeep]{width:104px}
+/* the models, drawn (meridian-modelview.js): four calm colours that stay apart for every eye, a quiet one for the small helpers */
+.mv{--mv1:#1f9d86;--mv2:#c08a1e;--mv3:#9887ef;--mv4:#d0663a;--mv0:#838998;--mvr:#6b7080;margin:2px 0 12px}
+:root[data-theme="light"] .mv{--mv1:#00856f;--mv2:#a87400;--mv3:#6a4ce2;--mv4:#b9532a;--mv0:#666c7a;--mvr:#8d93a1}
+@media (prefers-color-scheme: light){:root[data-theme="system"] .mv{--mv1:#00856f;--mv2:#a87400;--mv3:#6a4ce2;--mv4:#b9532a;--mv0:#666c7a;--mvr:#8d93a1}}
+.mv svg{display:block;stroke:none!important;stroke-width:1;width:100%;height:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.mv-m{border:1px solid var(--x-line);border-radius:6px;background:linear-gradient(180deg,rgba(255,255,255,.035),transparent 60%)}
+.mv text{font-size:12px;font-weight:600;fill:var(--x-fg);pointer-events:none}.mv text.n{text-anchor:end;font-weight:500;font-variant-numeric:tabular-nums}.mv text.f{fill:var(--x-mut);font-weight:500}
+.mv text.ax{font-size:10px;font-weight:500;fill:var(--x-mut);text-anchor:end;font-variant-numeric:tabular-nums}
+.mv-l{cursor:pointer;outline:none;transition:opacity .25s ease}.mv-l.dim{opacity:.5}.mv-base{fill:var(--x-bg,#0d0f16)}
+.mv-e{fill:none;stroke-width:1.4;stroke-opacity:.85;transition:stroke-width .25s ease}.mv-l.on .mv-e,.mv-l:focus-visible .mv-e{stroke-width:2.6;stroke-opacity:1}.mv-c{fill:none;stroke-width:1}
+.mv-g{stroke:var(--x-line);stroke-width:1;fill:none}.mv-x{stroke:var(--x-mut);stroke-width:1;stroke-opacity:.6;fill:none}
+.mv-s{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-opacity:.75}.mv-p{stroke:var(--x-bg,#0d0f16);stroke-width:2}.mv-dim{opacity:.18}
+.mv-say{margin:7px 1px 8px;font-size:12px;line-height:1.4;color:var(--x-mut);min-height:2.8em}
+.mv-k{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mv .mv-k button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:auto 1fr;gap:1px 7px;align-items:center;min-height:44px;padding:6px 9px;border:1px solid var(--x-line);border-radius:4px;transition:opacity .25s ease}
+.mv .mv-k button.dim{opacity:.5}.mv .mv-k button[aria-pressed="true"]{border-color:var(--x-mut)}.mv .mv-k button:focus-visible{outline:2px solid var(--x-mut);outline-offset:2px}
+.mv-k i{width:9px;height:9px;border-radius:50%}.mv-k b{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--x-fg)}.mv-k span{grid-column:2;font-size:11px;color:var(--x-mut);font-variant-numeric:tabular-nums}
+.mv-none{display:flex;flex-direction:column;gap:4px;padding:34px 16px;text-align:center;border:1px dashed var(--x-line);border-radius:6px}.mv-none b{font-size:13px}.mv-none span{font-size:12px;color:var(--x-mut)}

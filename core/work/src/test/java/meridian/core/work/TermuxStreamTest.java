@@ -68,4 +68,10 @@ public class TermuxStreamTest {
         String t = TermuxStream.tail(b);
         assertTrue(t.startsWith("[earlier output trimmed]\n") && t.endsWith("END") && t.length() < TermuxStream.CAP + 40);
     }
+    /** S26, 29 December 2026: every change of a port said "Not set: exit 0", Fit showed "?" and a downloaded model was never set */
+    @Test public void theLastLineIsTheJobsOwn() {
+        assertEquals("OK 8080 MODEL a.gguf", TermuxStream.last("loading\nOK 8080 MODEL a.gguf\n\nexit 0"));
+        assertEquals("OFF", TermuxStream.last("OFF\nexit 0\n")); assertEquals("PROGRESS 5 10 1", TermuxStream.last("PROGRESS 4 10 1\nPROGRESS 5 10 1\n"));
+        assertEquals("", TermuxStream.last("exit 1")); assertEquals("", TermuxStream.last("")); assertEquals("exit 3", TermuxStream.last("exit 3\nexit 0"));
+    }
 }

@@ -17,7 +17,7 @@ case "$CORES" in *[!0-9,-]*) echo "BADPRESET CORES"; exit 4;; esac
 case "$ARGS" in *[!A-Za-z0-9_.,:=+/\ \(\)\[\]\*\?\^\{\}\"-]*) echo "BADPRESET ARGS"; exit 4;; esac
 # LORA: the adapters to load with a chat model, absolute paths, comma separated (empty: none)
 case "$LORA" in '') ;; *[!A-Za-z0-9_.,/+-]*|*,,*|,*|*,) echo "BADPRESET LORA"; exit 4;; *) [ "$ROLE" = chat ] || { echo "BADPRESET LORA"; exit 4; }; for a in $(echo "$LORA" | tr ',' ' '); do case "$a" in /*.gguf) ;; *) echo "BADPRESET LORA"; exit 4;; esac; done;; esac
-# SPEC: speculative decoding for a chat port: off, auto (the file's MTP head when it has one, and n-gram), mtp, ngram
+# SPEC: speculative decoding for a chat port: off, auto (the file's MTP head when it has one, else n-gram), mtp, ngram
 case "$SPEC" in ''|off) ;; auto|mtp|ngram) [ "$ROLE" = chat ] || { echo "BADPRESET SPEC"; exit 4; };; *) echo "BADPRESET SPEC"; exit 4;; esac
 # the role's own flag (--embedding, --reranking) is added by the start from ROLE, for whatever model the owner picks;
 # ARGS holds only the owner's tuning, so it may not set or contradict the role

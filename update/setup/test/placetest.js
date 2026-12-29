@@ -17,6 +17,8 @@ const engine = [
   "engine/port-preset/script/check.sh",
   "engine/port-preset/script/set.sh",
   "engine/port-preset/script/change.sh",
+  "engine/port-preset/script/cores.sh",
+  "engine/port-preset/script/compare.sh",
   "engine/model-catalog/script/models.sh"
 ];
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "place-"));

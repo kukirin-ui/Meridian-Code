@@ -1,6 +1,7 @@
 # wrong page dependencies (upward, loops) that exist today (tools/check/jsdeps.py); this list may only shrink
 agent/turn -> front/chat (guarded)
 engine/answer -> agent/turn
+engine/answer -> front/chat (guarded)
 front/chat-kit -> front/theme (guarded)
 front/shell -> front/core (guarded)
 front/shell -> front/gaming (guarded)

@@ -4,7 +4,7 @@ import java.util.Collection;
 import java.util.Map;
 
 /**
- * The owner's yes to mobile data, for one setup. It lasts until that setup ends: also over a stop for something only the owner
+ * The owner's yes to mobile data: for good (the family's switch mobile-data, core/settings), or for one setup. The one for a setup lasts until it ends: also over a stop for something only the owner
  * can do (install Termux, a permission), because what follows is the same download. After that the next setup asks again.
  * It lives in memory only; a restart of Core forgets it. Before, one tap allowed every later setup for good.
  */
@@ -16,6 +16,8 @@ public final class MobileData {
     public synchronized void allow() { allowed = true; }
     /** true: this network costs and the owner has not said yes */
     public synchronized boolean waits(boolean metered) { return metered && !allowed; }
+    /** the same with his lasting yes; it holds at home only: abroad the data may cost, so there he is asked */
+    public boolean waits(boolean metered, boolean always, boolean roaming) { return waits(metered) && !(always && !roaming); }
     /** a run ended; needs: what its steps still wait for (empty: it is done, or it failed) */
     public synchronized void ended(Collection<String> needs) {
         for (String n : needs) if (!WAITS.equals(n)) return;

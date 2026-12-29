@@ -10,7 +10,9 @@ The other family apps remain separate Android apps; Core coordinates them rather
 Core has two views, switched at the top: EZ Mode (one screen of boxes: the phone, processor, graphics, memory, storage,
 health, battery, Aurora) and Advanced Mode with eight categories. Above both stand your apps: Chat, Parallel, Gaming and NullCloud,
 each with what it does now (Ready, Working, Open it once, Needs update, Not installed); a tap opens it, the arrow shows more.
-Main has Overview. Device has Platform, Monitor, Heat Guard, Governor and, under More, Network. Models has one line for each model port with Start or Stop; open a line for its
+Main has Overview. Device has Platform, Monitor, Heat Guard, Governor and, under More, Network. Models draws the models first: Memory shows the
+phone's memory as layers with what each model holds, Speed has a point for every answer they gave, in any app; a touch says the numbers.
+Under it is one line for each model port with Start or Stop; open a line for its
 details, and "Models on the phone" for the files. Health has Health, Self-Test and Eye, and under More Upkeep, Board and
 Survival. Knowledge shows the Mind and the fix library, and under More Learning.
 Assistants has Aurora, Claude, Online access, What it did and Found. Look has the theme of all five apps and this screen. Setup has
@@ -91,7 +93,8 @@ a detail wrong, even a "not", so for code and numbers read the English original 
 Core › Assistants › Online access lets an online agent that speaks MCP (Claude, ChatGPT or another) use Meridian's tools over the
 internet. It is off until you switch it on, it shuts by itself after the hours you chose, and each start has a new address.
 A new agent waits for your Allow with a number that both sides show. Reading is free; anything that runs or changes asks you
-every time and names exactly what it is. This is the opposite direction of an online model: here an agent outside uses your
+every time and names exactly what it is. For commands the question has a second button, For 30 minutes: then ordinary commands run
+without asking for that long, and one that deletes, installs, sends something out or touches keys still asks. Send out ends it at once. This is the opposite direction of an online model: here an agent outside uses your
 phone's tools. Online models inside Chat stay switched off.
 
 ## What Core does in the background

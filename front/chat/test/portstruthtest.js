@@ -19,6 +19,21 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(a.run("X.mesh.loaded") === "" && a.run("pipeState().up.helper") === "b", "8080 has no server: it is off, 8081 stays", a.run("X.mesh.loaded"));
   await read("PORT|8080|package|system||||;|\nPORT|8081|package|system||||;|\nTIME|102\nexit 0");
   ok(a.run("pipeState().up.helper") === "" && a.run("pipeState().nctx.helper") === 0, "8081 too");
+  /* a server somebody else started (Core, Termux, an agent the owner let in): its file says which model it is, and it answers there */
+  const M = (f, x) => "R=1 RssAnon=2000 RssFile=3000 model=" + f + " " + (x || "");
+  a.run("X.mesh.lock = 'a'");
+  await read("PORT|8080|package|system|51|" + M(a.run("meshPath('Four-4B-Q8_0.gguf')"), "ctx=16384 np=2") + "|;|\nPORT|8081|package|system||||;|\nTIME|103\nexit 0");
+  ok(a.run("X.mesh.loaded") === "b" && a.run("pipeState().fixer") === "b" && a.run("X.mesh.lock") === "b" && a.run("X.mesh.models[1].nctx") === 8192, "8080 runs another model than Chat thought: that one is loaded now, with its context", a.run("X.mesh.loaded"));
+  await read("PORT|8080|package|system|51|" + M(a.run("meshPath('Four-4B-Q8_0.gguf')")) + "|;|\nPORT|8081|package|system|52|" + M("/data/data/com.termux/files/home/models/New-4B-Q4_K_M.gguf", "ctx=8192") + "|;|\nTIME|104\nexit 0");
+  ok(a.run("MeridianPortWin.modelOf(8081).file").endsWith("New-4B-Q4_K_M.gguf") && a.run("pipeState().up.helper === MeridianPortWin.modelOf(8081).id") && a.run("X.mesh.loaded") === "b", "a file that is not in the list joins it, because it runs", a.run("X.mesh.models.length"));
+  await read("PORT|8080|package|system||||;|\nPORT|8081|package|system||||;|\nTIME|105\nexit 0");
+  ok(a.run("X.mesh.loaded") === "" && a.run("pipeState().up.helper") === "", "both end: both are off");
+  const W = (f) => "PORT|8080|package|system||||;|\nPORT|8081|package|system||want=" + f + "|;|\nTIME|107\nexit 0", NEW = "/data/data/com.termux/files/home/models/Four-4B-MTP-Q4_K_M.gguf";
+  await read(W(NEW));
+  ok(/Four-4B-MTP/.test(a.run("MeridianPortWin.modelOf(8081).file")) && a.run("pipeState().up.helper") === "", "a sleeping port whose preset names another file has that model, and still sleeps");
+  a.run("pipeState().helper = 'b'"); await read(W(NEW));
+  ok(a.run("pipeState().helper") === "b", "the owner's own later choice in Chat stays");
+  a.run("X.mesh.loaded = ''; pipeState().fixer = 'a'; X.mesh.lock = ''");
   /* a model that loads can be stopped, and its late end does not write over the stop */
   a.run(`meshModels = function () { return X.mesh.models; }; mustWait = function () { return ""; }; GO = []; meshLoad = function () { return new Promise(function (r) { GO.push(r); }); }; ASKED = "";
     termuxRun = function (s) { ASKED += s + "\\n"; return Promise.resolve({ ok: true, out: /stop\.sh/.test(s) ? "STOPPED 8080\\nexit 0" : "PORT|8080|package|system||||;|\\nTIME|103\\nexit 0", code: 0 }); };`);

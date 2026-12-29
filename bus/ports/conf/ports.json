@@ -1300,6 +1300,26 @@
     }
    }
   },
+  "tlm.answers": {
+   "type": "tlm",
+   "owner": "core",
+   "desc": "What the models' answers really ran at, newest last, at most 160: for each its moment, port, model, the app that asked, tokens written and tokens a second, and what it read. Core writes a line when an answer ends (core/work AnswerLog), from the model server's own timing; nothing is estimated and no word of an answer is kept. The graphs of the models in every app are drawn from it.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "answers"
+    ],
+    "properties": {
+     "answers": {
+      "type": "array",
+      "maxItems": 160,
+      "items": {
+       "type": "object"
+      }
+     }
+    }
+   }
+  },
   "tlm.mem": {
    "type": "tlm",
    "owner": "core",

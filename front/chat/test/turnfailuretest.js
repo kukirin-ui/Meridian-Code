@@ -1,4 +1,4 @@
-/* A rejected Chat turn always releases the composer, stops its guard and leaves a visible failure.
+/* A rejected Chat turn always releases the composer, leaves a visible failure.
    node tools/check/test_stations.js front/chat */
 "use strict";
 const K = require("../../../tools/check/testkit.js");
@@ -11,8 +11,7 @@ ok(/finally\s*\{\s*if\s*\(turnStarted\)\s*\{\s*if\s*\(turnUserSaved\s*&&\s*stamp
 ok(/turnStarted\s*=\s*false/.test(source) && /busy\s*=\s*true;\s*turnStarted\s*=\s*true;/.test(source), "an early duplicate-send return cannot clear media owned by the active turn");
 ok(/catch\s*\(error\)\s*\{\s*recoverTurnFailure\(error, mediaRoom, turnAttachments, turnUserSaved\);\s*\}\s*finally/.test(source),
   "sendMessage catches rejected async stages before its media-finally block");
-a.run("window.__guardStops = 0; window.__stopped = 0; window.__painted = 0;"
-  + "MeridianPage.stub('chat.phonepage', { guardStop: function () { window.__guardStops++; } });"
+a.run("window.__stopped = 0; window.__painted = 0;"
   + "paint = function () { window.__painted++; };"
   + "window.__room = { id: 'failure-room', updated: 0, messages: [{ role: 'user', content: 'test' }] }; pendingAtt = []; draft = 'kept draft'; window.__toasts = []; toast = function (m) { window.__toasts.push(m); };"
   + "busy = true; live = { id: 'job-1', text: 'partial', status: 'answering' };"
@@ -23,7 +22,6 @@ ok(a.run("busy === false && live === null && turnPayload === null && webBusy ===
   "a rejected turn releases busy/live/payload/web state");
 ok(a.run("turnTimer === 0 && turnStart === 0 && window.__stopped === 1 && turnModel === null && turnRoute === null && turnSteps.length === 0 && pendingFacts === '' && userStop === false"),
   "the turn timer is stopped and reset");
-ok(a.run("window.__guardStops === 1"), "the phone heat guard is stopped");
 ok(a.run("window.__room.messages.length === 2 && window.__room.messages[1].role === 'assistant'"),
   "the failed user turn gets one visible assistant response");
 ok(a.run("window.__room.messages[1].content === 'This turn could not finish. Please try again.'"),

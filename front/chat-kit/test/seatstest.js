@@ -27,6 +27,9 @@ ok(seats()[0] === "", "a file that is not on the phone is no model", J("pipeStat
 fresh("X.mesh.adapters = ['chat', 'code-py', 'fixer-shell'].map(function (s) { return { file: '" + H + "Qwen3.5-4B.' + s + '.lora.gguf', slot: s, bytes: 1 }; });"); seats();
 const pre = a.run("MeridianPreset.forModel(8081, roleModel('helper'))"), text = typeof pre === "string" ? pre : JSON.stringify(pre);
 ok(/Qwen3\.5-4B-Q8_0\.gguf/.test(text) && /Qwen3\.5-4B\.[a-z-]+\.lora\.gguf/.test(text), "8081 starts the Q8 file with the adapters", text);
+fresh("X.mesh.models[1].file = '" + H + "Qwen3.5-4B-MTP-Q4_K_M.gguf'; X.mesh.adapters = ['chat', 'judge'].map(function (s) { return { file: '" + H + "Qwen3.5-4B.' + s + '.lora.gguf', slot: s, bytes: 1 }; });"); seats();
+ok(/Qwen3\.5-4B-MTP-Q4_K_M\.gguf/.test(J("MeridianPreset.forModel(8081, roleModel('helper'))") + "") && /4B\.judge\.lora/.test(J("MeridianPreset.forModel(8081, roleModel('helper'))") + "") && /SPEC='?auto/.test(J("MeridianPreset.forModel(8081, roleModel('helper'))") + ""), "the file with its look-ahead head takes the same adapters, and the head is used", J("MeridianPreset.forModel(8081, roleModel('helper'))"));
+fresh("X.mesh.adapters = [];"); seats();
 const load = (bytes) => { a.run("X.mesh.adapters = '" + Array.from({ length: 14 }, (_, i) => "s" + "abcdefghijklmn"[i]).join() + "'.split(',').map(function (s) { return { file: '" + H + "Qwen3.5-4B.' + s + '.lora.gguf', slot: s, bytes: " + bytes + " }; });"); return String(JSON.stringify(a.run("MeridianPreset.forModel(8081, roleModel('helper'))"))).match(/\.lora\.gguf/g).length; };
 ok(load(36e6) === 14, "all 14 of Meridian's adapters are loaded: half a GB together", load(36e6));
 ok(load(80e6) === 4, "of 14 large ones only the four used last", load(80e6));

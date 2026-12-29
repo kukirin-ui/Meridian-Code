@@ -40,6 +40,9 @@ public final class TripLog {
             + " | heat " + thermal(r.thermal) + " | helper (ADB) " + (r.helper ? "on" : "OFF") + (r.clocks.isEmpty() ? "" : " | limits " + r.clocks));
     }
 
+    /** something about the way here, not a step */
+    public synchronized void note(long at, String text) { seen(at); add(at, "way    " + String.valueOf(text).replaceAll("\\s+", " ").trim()); }
+
     /** one step of the agent and how it ended */
     public synchronized void step(long at, String tool, Map<String, Object> args, long ms, boolean ok, String why) { step(at, 0, "", tool, args, ms, ok, why); }
     /** clock: the time of day it began (ms since 1970), who: the agent's name */

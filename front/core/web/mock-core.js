@@ -146,6 +146,7 @@
   }
   var mockPb = [["pb-evidence-first-debugging", "Evidence-first debugging", "OBSERVED"], ["pb-test-first-repair", "Test-first repair", "OBSERVED"], ["pb-regression-guard", "Regression guard", "SOURCE"]];
   var heatRule = { on: true, limit: 55, cool: 40, waitMin: 5, own: { media: 48 } };
+  function mockAnswers() { var out = []; for (var i = 0; i < 30; i++) { var q = [["MiniCPM5-15B-A2.5B", 8080, 17], ["Qwen3.5-4B", 8081, 14], ["gpt-oss-20b", 8080, 8.7], ["Qwen3.6-35B-A3B", 8080, 5.3]][(i * 7 + (i >> 2)) % 4]; out.push({ at: 1766990000000 + i * 540000, port: q[1], model: q[0], app: i % 3 ? "chat" : "parallel", tps: Math.round((q[2] + Math.sin(i) * 0.9) * 10) / 10, wrote: 80 + i * 9, pps: 140 + i, read: 400 }); } return out; }
   function call(method, argsJson) {
     var a = {}; try { a = JSON.parse(argsJson || "{}") || {}; } catch (e) { a = {}; }
     var r;
@@ -204,8 +205,9 @@
     }
     else if (method === "setup.answer") { if (a.id) mockAsked[a.id] = a.yes === false ? "no" : "yes"; r = { ok: true, step: a.step || "", answer: a.answer || "" }; }
     else if (method === "setup.tools") { mockTools = true; r = { ok: true }; }
-    else if (method === "care.last") r = tree("upkeep");
-    else if (method === "learn.state") r = { cards: 0, last: null };
+    else if (method === "care.last") r = { at: Date.now(), focus: "resting", load: 0.1, allowFiles: false, rest: { day: "Mon", from: "02:00", hours: 5, sure: true }, pending: [{ task: "cache", what: "Clear Core's temporary files older than 3 days (41 MB)" }],
+      last: { at: Date.now() - 7200000, rest: true, manual: false, ran: [{ task: "rollup", ok: true, ms: 420, note: "120 outcomes folded" }, { task: "optimize", ok: true, ms: 1900, note: "index compacted" }, { task: "learn", ok: false, ms: 60, note: "Termux did not answer" }], skipped: [{ task: "vacuum", why: "not worth it now" }] } };
+    else if (method === "learn.state") r = { lastAt: 1766900000000, waiting: 14 };
     else if (method === "survival") r = { state: "ok", reasons: [], checked: Date.now(), databases: "four databases (learning, fixes, knowledge, ledger), each 1 writer + 3 readers", knowledgeWaits: "none over 50 ms in 1204 calls", tasks: { "core.work": { threads: 2, busy: 1, peakBusy: 3, waiting: 0, longestLine: 0, refused: 0, maxThreads: 16, maxWaiting: 32 } } };
     else if (method.indexOf("online.") === 0) r = mockOnline(method.slice(7), a);
     else if (method === "net.probe") r = { wifi: true, dns: "127.0.0.1", note: "mock probe" };
@@ -244,10 +246,10 @@
     else if (method === "knowledge.state") r = { ok: true, mind: { ok: true, card: 412, ctx: 30, skill: 13, outcomes: 905, retired: 17 }, trust: { OBSERVED: 61, SOURCE: 140, UNVERIFIED: 220, VERIFIED: 4 },
       look: { oldOutcomes: 120, freeShare: 0.04, cards: 425, failing: 3, oldRetired: 2 }, fixes: { ok: true, total: 57, byLang: { python: 31, bash: 14, c: 12 }, bySource: { generator: 40, diagnose: 17 } } };
     else if (method === "ports.state") r = { ok: true, ports: [
-      { port: 8080, name: "main", role: "chat", owner: "chat", what: "Main model, seat 1: Chat's answers first, the Fixer's line 2.", keep: "demand", idle: 20, model: "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", build: "gpu", ctx: "8192", health: "UP", paused: false },
+      { port: 8080, name: "main", role: "chat", owner: "chat", what: "Main model, seat 1: Chat's answers first, the Fixer's line 2.", keep: "demand", idle: 20, model: "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", build: "moe", ctx: "8192", health: "UP", paused: false, ownMb: 2410, heldMb: 5630 },
       { port: 8081, name: "helper", role: "chat", owner: "chat", what: "Small helper: titles, routing, short answers.", keep: "demand", idle: 10, model: "Qwen3-1.7B-Q4_K_M.gguf", build: "cpu", ctx: "4096", health: "DOWN", paused: false },
-      { port: 8084, name: "embedding", role: "embed", owner: "core", what: "The embedding model for Core's one search.", keep: "always", idle: 0, model: "embeddinggemma-300m-Q8_0.gguf", build: "cpu", ctx: "2048", health: "UP", paused: false },
-      { port: 8087, name: "litert", role: "chat", owner: "core", what: "LiteRT-LM: a small .litertlm model on the NPU, GPU or CPU, whichever loads it first", keep: "demand", idle: 3, model: "Qwen3-0.6B.litertlm", build: "litert", ctx: "4096", health: "DOWN", paused: false, pinned: true } ] };
+      { port: 8084, name: "embedding", role: "embed", owner: "core", what: "The embedding model for Core's one search.", keep: "always", idle: 0, model: "embeddinggemma-300m-Q8_0.gguf", build: "cpu", ctx: "2048", health: "UP", paused: false, ownMb: 96, heldMb: 402 },
+      { port: 8087, name: "litert", role: "chat", owner: "core", what: "LiteRT-LM: a small .litertlm model on the NPU, GPU or CPU, whichever loads it first", keep: "demand", idle: 3, model: "Qwen3-0.6B.litertlm", build: "litert", ctx: "4096", health: "DOWN", paused: false, pinned: true } ], freeMb: 6200, totalMb: 11240, answers: mockAnswers() };
     else if (method === "ports.start") r = { ok: true, id: "boot-" + a.port + "-1", note: "Core starts " + a.port + " if it fits in RAM" };
     else if (method === "turbo") { mockTurbo.id = "turbo-" + (++mockTurbo.n); mockTurbo.job = a.job || ""; if (!a.job) mockTurbo.on = !!a.on; r = { ok: true, id: mockTurbo.id }; }
     else if (method === "ports.result" && String(a.id).indexOf("turbo-") === 0) r = mockTurbo.job === "state" ? { state: "done", kind: "turbo", text: mockTurbo.on ? "on 8080" : "off" }
@@ -277,7 +279,8 @@
     return JSON.stringify(r);
   }
   /* the model folder and each port's own preset, as models.sh and change.sh would answer (undo keeps each version) */
-  var mdl = { files: [{ name: "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", size: 9120000000 }, { name: "Qwen3-0.6B.litertlm", size: 613722264 }, { name: "embeddinggemma-300m-Q8_0.gguf", size: 333590944 }, { name: "old-test.gguf", size: 400000000 }],
+  var mdl = { files: [{ name: "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", size: 9120000000 }, { name: "Qwen3-0.6B.litertlm", size: 613722264 }, { name: "embeddinggemma-300m-Q8_0.gguf", size: 333590944 }, { name: "old-test.gguf", size: 400000000 }, { name: "gpt-oss-20b-Q4_K_M.gguf", size: 11624000000 }, { name: "Qwen3.6-35B-A3B-Q4_K_M.gguf", size: 22130000000 }],
+    compared: { "8080": [{ name: "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", writes: 15.3, reads: 61, disk: 9, own: 4100, end: "right" }, { name: "gpt-oss-20b-Q4_K_M.gguf", writes: 8.7, reads: 40, disk: 88, own: 4300, end: "right" }, { name: "Qwen3.6-35B-A3B-Q4_K_M.gguf", writes: 5.4, reads: 31, disk: 210, own: 4300, end: "right" }] },
     parts: [], trash: [],
     presets: { "8080": ["MiniCPM5-15B-A2.5B-Q4_K_M.gguf"], "8081": ["Qwen3.5-0.8B-Q4_K_M.gguf"], "8084": ["embeddinggemma-300m-Q8_0.gguf"], "8087": ["Qwen3-0.6B.litertlm"] },
     shipped: { "8080": "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", "8081": "Qwen3.5-0.8B-Q4_K_M.gguf", "8084": "embeddinggemma-300m-Q8_0.gguf", "8087": "Qwen3-0.6B.litertlm" } };
@@ -287,7 +290,7 @@
     return { ok: true, files: mdl.files.map(function (f) {
       var u = []; Object.keys(pr).forEach(function (k) { if (pr[k].model === f.name) u.push(Number(k)); });
       return { name: f.name, size: f.size, users: u };
-    }), parts: mdl.parts, trash: mdl.trash, presets: pr, progress: {} };
+    }), parts: mdl.parts, trash: mdl.trash, presets: pr, compared: mdl.compared, progress: {} };
   }
   function mdlSet(port, name) {
     var h = mdl.presets[String(port)]; if (!h) return { ok: false, why: "NOPORT " + port };
@@ -336,6 +339,8 @@
       else if (method === "ports.models") r = mdlState();
       else if (method === "ports.change") r = mdlSet(Number(a.port), String(a.value));
       else if (method === "ports.undo") { var uh = mdl.presets[String(a.port)]; if (uh && uh.length > 1) { uh.pop(); r = { ok: true, note: "UNDONE " + a.port }; } else r = { ok: true, note: "NOTHING " + a.port }; }
+      else if (method === "ports.compare") r = { ok: true, note: "Fastest on this phone: MiniCPM5-15B-A2.5B-Q4_K_M, 15.3 tokens a second. The numbers of all stand under Change model" };
+      else if (method === "ports.cores") r = { ok: true, note: "Port " + a.port + " now uses cores 5-9: 15.3 tokens a second, the fastest measured on this phone" };
       else if (method === "ports.shipped") { var sh = mdl.presets[String(a.port)]; if (sh[sh.length - 1] !== mdl.shipped[String(a.port)]) sh.push(mdl.shipped[String(a.port)]); r = { ok: true, note: "SHIPPED " + a.port }; }
       else if (method === "ports.get") {
         var ce = a.id ? mdlCat.filter(function (x) { return x.id === a.id; })[0] : null, gn = ce ? ce.name : String(a.link || "").replace(/[?#].*$/, "").split("/").pop();

@@ -60,8 +60,9 @@ case "$MTPN$MOEN" in 00|01|10|11) ;; *)
   MOEN=0; head -c 64000000 "$MODEL" 2>/dev/null | grep -a -q -E "ffn_(gate|up)_exps" && MOEN=1
   mkdir -p "$MF" 2>/dev/null && rm -f "$MF/$(basename "$MODEL")".* && echo "$MTPN $MOEN" > "$MK" 2>/dev/null;;
 esac
-# speculative decoding (the old Chat's specOpts, without the draft model): the file's MTP head and/or n-gram
-SPECT=""; case "$SPEC" in auto) [ "$MTPN" = 1 ] && SPECT=draft-mtp; SPECT="${SPECT:+$SPECT,}ngram-simple";; mtp) [ "$MTPN" = 1 ] && SPECT=draft-mtp || echo "NOTE this model file has no MTP head; speculative decoding is off for it";; ngram) SPECT=ngram-simple;; esac
+# speculative decoding: the file's own look-ahead head when it has one, else n-gram. Qwen3.5 4B on the S26, 29 December, a story, code
+# and a table: 12.7 tokens a second without, 15.2 with the head 3 ahead, 15.0 with 1, 11.5 with 2, 10.2 with 5
+SPECT=""; case "$SPEC" in auto) [ "$MTPN" = 1 ] && SPECT=draft-mtp || SPECT=ngram-simple;; mtp) [ "$MTPN" = 1 ] && SPECT=draft-mtp || echo "NOTE this model file has no MTP head; speculative decoding is off for it";; ngram) SPECT=ngram-simple;; esac
 SF=""; [ -n "$SPECT" ] && SF="--spec-type $SPECT"; case "$SPECT" in *draft-*) SF="$SF --spec-draft-n-max 3";; esac
 # what runs on this port now: exactly this preset answering is UP; anything else on the port (another model, or this one
 # with other settings) is stopped first, so a changed preset always takes effect
@@ -271,14 +272,23 @@ end_child() {
   wait "$child" 2>/dev/null
 }
 if [ -f "$D/stop.req" ] || [ "$req" = 1 ]; then end_child; leave; exit 0; fi
+# The second between two looks is waited out by the shell itself where it can (bash: read with a limit on a pipe nobody writes to). A
+# new sleep process every second, for hours beside every port, cost ten times as much: 2 minutes of processor on the S26, 29 December.
+nap() { sleep 1; }
+if [ -n "${BASH_VERSION:-}" ] && P="$D/nap.$$" && mkfifo "$P" 2>/dev/null; then eval 'exec 9<>"$P"' && nap() { read -r -t 1 _ <&9; [ $? -gt 128 ] || sleep 1; }; rm -f "$P"; fi
 while :; do
   if [ "$req" = 1 ] || [ -f "$D/stop.req" ]; then end_child; leave; exit 0; fi
   gone && { wait "$child" 2>/dev/null; leave; exit 0; }
   numbers
   idle && { echo "$(date "+%F %T") port $PORT slept after $min idle minutes" >> "$D/sleep.log"; end_child; leave; exit 0; }
-  sleep 1
+  nap
 done
 MERIDIAN_HOLD
+# what engine/port-preset cores.sh measured on this phone for this very model, while the preset still has the shipped cores
+if [ -n "$MOEF" ] && [ "$CORES $THREADS" = "6-9 4" ] && [ -s "$D/cores" ]; then
+  read -r mc mt mm < "$D/cores"
+  case "$mc" in ''|*[!0-9,-]*) ;; *) case "$mt" in ''|*[!0-9]*) ;; *) [ "$mm" = "$(basename "$MODEL")" ] && { CORES=$mc; X=$(printf '%s' "$X" | sed "s/ -t $THREADS / -t $mt /"); THREADS=$mt; echo "NOTE cores $mc, measured fastest on this phone"; };; esac;; esac
+fi
 # no CORES in the preset means every core: said out loud, because Core's own commands run on the saving ones (TermuxWire.SAVING)
 [ -n "$CORES" ] || CORES="0-$(( $(ls -d /sys/devices/system/cpu/cpu[0-9]* 2>/dev/null | wc -l) - 1 ))"
 case "$CORES" in 0--1|0-0) CORES="";; esac
@@ -291,6 +301,17 @@ if [ -n "$TS" ] && [ -n "$THREADS" ]; then
     echo "NOTE Android gives this start $HAVE of the cores $CORES now, so $HAVE threads instead of $THREADS"
     X=$(printf '%s' "$X" | sed "s/ -t $THREADS / -t $HAVE /")
   fi
+fi
+# Every core its job, in our own engine: one computing thread stays on each core of CORES, the fastest first, and takes the next part
+# of the work when it is free, so a slower core never holds up the others; reading and rearranging experts is left to the rest
+if [ -n "$TS" ] && [ "$NGL" = 0 ] && grep -qaF GGML_EXPERT_CACHE_CORES "$BIN" 2>/dev/null; then
+  RANK=$(for c in "${MERIDIAN_SYS:-/sys}"/devices/system/cpu/cpu[0-9]*; do
+    v=$(cat "$c/cpu_capacity" 2>/dev/null); f=$(cat "$c/cpufreq/cpuinfo_max_freq" 2>/dev/null); echo "${v:-0} ${f:-0} ${c##*cpu}"; done | sort -k1,1nr -k2,2nr -k3,3nr | awk '{ print $3 }')
+  part() { printf '%s\n' $RANK | awk -v set="$CORES" -v want="$1" 'BEGIN { n = split(set, a, ","); for (i = 1; i <= n; i++) { m = split(a[i], b, "-"); for (c = b[1]; c <= b[m]; c++) in_[c + 0] = 1 } }
+    (($1 + 0) in in_) == want { o = o (o == "" ? "" : ",") $1 } END { print o }'; }
+  WORKS=$(part 1); READS=$(part 0)
+  [ -n "$WORKS" ] && export GGML_CORES="$WORKS" GGML_EXPERT_CACHE_CORES="${READS:-$WORKS}"
+  echo "NOTE cores $WORKS compute${READS:+, $READS read}"
 fi
 # Our own engine for large mixtures keeps the experts it uses most in memory of its own (tools/build/engine/patches-moe) and rearranges
 # their rows where that is faster on this chip: a model that does not fit in what is free gets what is free, less what the phone needs,
@@ -310,7 +331,8 @@ fi
 set -f
 rm -f "$D/stop.req" "$D/www/numbers.json"
 cd "$D" 2>/dev/null   # ik_llama.cpp leaves a llama.log where it is started: here, not in the owner's home
-nohup sh "$D/meridian-hold" "$PORT" "$D" "$L" $TS "$BIN" $X > "$D/hold.log" 2>&1 < /dev/null &
+HOLDER=sh; command -v bash >/dev/null 2>&1 && HOLDER=bash
+nohup $HOLDER "$D/meridian-hold" "$PORT" "$D" "$L" $TS "$BIN" $X > "$D/hold.log" 2>&1 < /dev/null &
 HP=$!
 S=""
 j=0

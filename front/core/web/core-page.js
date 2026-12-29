@@ -114,7 +114,7 @@
   /* Core's work on the work steps (front/steps), so its diagram shows it: what the owner started, how it ended and why.
      A reading (a state, a list) is not work and is not here. Setup and Self-Test say their own steps (followed below). */
   var WORK = { "health.repair": ["Health", "Repair", "assurance"], "mode.apply": ["Phone", "Workstation mode on", "phone"], "mode.restore": ["Phone", "Workstation mode off", "phone"],
-    "platform.rebuild": ["Ports", "Build the ports page again", "models"], "ports.change": ["Models", "Change a port", "models"], "ports.shipped": ["Models", "Back to the shipped preset", "models"],
+    "platform.rebuild": ["Ports", "Build the ports page again", "models"], "ports.change": ["Models", "Change a port", "models"], "ports.shipped": ["Models", "Back to the shipped preset", "models"], "ports.cores": ["Models", "Find the fastest cores", "models"], "ports.compare": ["Models", "Compare the models", "models"],
     "ports.undo": ["Models", "Undo the last change of a port", "models"], "ports.stop": ["Models", "Stop a port", "models"], "ports.deep": ["Models", "Check the model on a port", "models"],
     "ports.fetch": ["Models", "Get a model", "models"], "setup.removeOld": ["Setup", "Remove what an older version left", "assurance"], "setup.tools": ["Setup", "The Coder's tools", "assurance"],
     "termux.connect": ["Setup", "Connect Termux", "run"], "diagnostics.run": ["Health", "Full check", "assurance"], "care.run": ["Health", "Upkeep", "assurance"],
@@ -642,7 +642,8 @@
     if (fitOn === null && !fitAsk) { fitAsk = true; start("ports.fit", {}, function (r) { if (r && r.ok) fitOn = !!r.on; if (panel === "boot") draw(); }); }
     var fitWord = fitOn === null ? "?" : fitOn ? "on" : "off";
     var ram = fitOn === false ? "Fit is off: Start does not check RAM." : "Start looks first whether the model fits in memory.";
-    var h = box("Model ports", '<div class="u-note">' + up + " of " + s.ports.length + " answer now. " + ram + "</div>"
+    var h = W.MeridianModelView ? box("The models", W.MeridianModelView.html("core", { answers: s.answers, memory: { totalMb: s.totalMb, freeMb: s.freeMb, ports: s.ports.map(function (p) { return { port: p.port, model: (CM && CM.now(p)) || p.model || p.role, ownMb: p.ownMb, heldMb: p.heldMb }; }) } })) : "";
+    h += box("Model ports", '<div class="u-note">' + up + " of " + s.ports.length + " answer now. " + ram + "</div>"
       + TW().acts('<button type="button" class="tw-b" data-ports="refresh">Look again</button><button type="button" class="tw-b" data-ports="deep">Read processes</button><button type="button" class="tw-b" data-ports="fit">Fit: ' + fitWord + "</button>"), deep ? "processes read" : "");
     s.ports.forEach(function (p) {
       var d = dm[p.port], hl = p.health || "DOWN", cls = hl === "UP" ? "ok" : hl === "DOWN" ? "" : "warn";
@@ -664,7 +665,7 @@
       if (CM) acts += CM.acts(p);
       /* one line a port: its number, what runs there and the one button; the rest is in its drawer */
       var picks = CM ? CM.panel(p) : "";
-      h += W.CoreFold.row({ id: "p:" + p.port, dot: cls, title: p.port + " · " + (p.name || p.role), aside: progress[p.port] ? "downloading" : CM && CM.gone(p) ? "no model" : String(has || p.model || "").replace(/\.(gguf|litertlm)$/i, "").replace(/-Q\d.*$/i, ""),
+      h += W.CoreFold.row({ id: "p:" + p.port, dot: cls, title: p.port + " · " + (p.name || p.role), aside: progress[p.port] ? "downloading" : CM && CM.gone(p) ? "no model" : has === null && CM && (p.model || p.role === "chat") ? "reading\u2026" : String(has || p.model || "").replace(/\.(gguf|litertlm)$/i, "").replace(/-Q\d.*$/i, ""),
         act: on, open: !!progress[p.port], body: "<p>" + esc(p.what || "") + "</p>" + kv(rows) + TW().acts(acts) }) + picks;
     });
     if (CM) h += CM.storage();
@@ -734,7 +735,7 @@
   function drawTheme() {
     if (!bridge()) return disconnected();
     var S = W.CoreThemeStudio, now = themeNow(), want = pend.hasOwnProperty("theme") ? pend.theme : null;
-    var h = box("Suite theme", kv([["Now", now.name], ["After Save", want ? (want.meridian ? "Meridian" : want.name || "Custom") : ""]]) + '<div class="u-note">Every app applies it at once and again when it opens. Core\'s own screen keeps this UEFI look (Look, in Main).</div>');
+    var h = box("Suite theme", kv([["Now", now.name], ["After Save", want ? (want.meridian ? "Meridian" : want.name || "Custom") : ""]]) + '<div class="u-note">Every app applies it at once and again when it opens. Core\'s own screen keeps this UEFI look (This screen).</div>');
     h += S ? S.render(studioDraft()) : '<div class="u-note">Theme Studio is not loaded.</div>';
     if (note) h += TW().pre(note);
     return h;
@@ -1042,6 +1043,16 @@
     return out;
   }
   function pkgMark(st, job) { return st === "ok" ? "installed" : st === "bad" ? "failed" : job ? "installing" : st === "old" ? "to update" : st === "optional" ? "optional" : "to install"; }
+  /* the owner's lasting yes to large downloads on mobile data (core/settings Switches mobile-data); null: Core did not say */
+  function mobileAlways() {
+    try { var r = JSON.parse(W.MeridianData.auralis("switches", "{}")), x = (r.list || []).filter(function (k) { return k.id === "mobile-data"; })[0]; return x ? !!x.on : null; } catch (e) { return null; }
+  }
+  function setMobileAlways(on) {
+    var r; try { r = JSON.parse(W.MeridianData.auralis("switch", JSON.stringify({ what: "mobile-data", on: on }))); } catch (e) { r = null; }
+    note = r && r.ok ? r.words : "Not changed: " + (r && (r.why || r.error) || "Core did not answer.");
+    if (r && r.ok && on) start("setup.mobile", {}, function () { if (panel === "setup") draw(); });
+    draw();
+  }
   function drawSetup() {
     var s = call("setup.state", {});
     if (!s || (!s.lines && !s.gate)) {
@@ -1089,8 +1100,8 @@
     var mobileWait = needsSteps.some(function (st) { return st.detail === "mobile"; });
     if (mobileWait) {
       h += TW().stat("Setup is waiting for Wi-Fi and goes on by itself there. Tap below to download on mobile data now.", "warn");
-      h += TW().acts(goBtn("setup.mobile", "Download on mobile data", true));
-    }
+      h += TW().acts(goBtn("setup.mobile", "Download on mobile data", true) + '<button type="button" class="tw-b" data-mobile-always="1">Always, from now on</button>');
+    } else if (mobileAlways() === true) h += TW().row("Large downloads", "start on mobile data too", '<button type="button" class="tw-b" data-mobile-always="0">Ask me again</button>');
     needsSteps.forEach(function (st) {
       if (st.detail === "mobile") return;
       h += TW().stat((st.title || st.id) + ": " + (st.detail || "Waiting to continue."), "warn");
@@ -1098,7 +1109,7 @@
     h += '<div class="u-note">Tap Run setup to install everything automatically in order. Manual order: steps 1 to 5 are <span class="u-setup-badge req">Required</span> (Termux, packages, embedding model, ports 8084/runtime, search 8086); steps 6 and 7 are <span class="u-setup-badge opt">Optional</span>.</div>';
     titles.forEach(function (pair) {
       var list = groups[pair[0]];
-      h += TW().title(pair[1], list.length ? pair[2] : (pair[2] + " · none"));
+      h += TW().title(pair[1], list.length ? pair[2] : "nothing to do");
       if (pair[0] === "pkg" && list.length) {
         var dl = s.download, pkgGroups = {}, otherPackages = [], missingPackages = 0;
         PKG_DRAWERS.forEach(function (drawer) { pkgGroups[drawer.title] = []; });
@@ -1385,13 +1396,39 @@
   }
   function onlineAnswer(id, off) { return TW().acts('<button type="button" class="tw-b pri" data-online-allow="' + esc(id) + '"' + off + '>Allow</button><button type="button" class="tw-b" data-online-refuse="' + esc(id) + '"' + off + ">Don't allow</button>"); }
 
-  function drawValues(method, action) {
+  /* upkeep, in words: what the Caretaker did last, what it left and why, and when it does it next (care/maintenance Caretaker) */
+  var CARE = { rollup: "Folded old outcomes into what Core learned", optimize: "Tidied the knowledge index", merge: "Joined cards that say the same", retire: "Retired cards that kept failing", vacuum: "Gave back unused database space",
+    immune: "Kept failing knowledge out of advice", deepcheck: "Checked the knowledge database and the ledger", episodes: "Retired old work without a result", purge: "Removed long retired records", cache: "Cleared Core's old temporary files",
+    sessions: "Cleared old Console scripts in Termux", findtune: "Measured the knowledge search", learn: "Exported the verified work to the training data" };
+  function drawCare() {
     if (!bridge()) return disconnected();
-    var s = call(method, {});
-    var h = s == null ? TW().empty("No answer", "") : valueRows(s);
-    if (action) h += TW().acts(goBtn(action, action === "care.run" ? "Run upkeep" : "Export", true));
+    var s = call("care.last", {}) || {}, last = s.last || {}, ran = last.ran || [], left = last.skipped || [], wait = s.pending || [], rest = s.rest || {}, w = function (t) { return CARE[t] || t; };
+    var todo = function (t) { return w(t).replace(/^\w+/, function (v) { return { Folded: "Fold", Tidied: "Tidy", Joined: "Join", Retired: "Retire", Gave: "Give", Kept: "Keep", Checked: "Check", Removed: "Remove", Cleared: "Clear", Measured: "Measure", Exported: "Export" }[v] || v; }); };
+    var take = function (ms) { ms = num(ms); return ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : Math.round(ms) + " ms"; };
+    var h = box("Upkeep", (last.at ? kv([["Last run", when(last.at)], ["Began", last.manual ? "you pressed Run upkeep" : last.rest ? "at rest: charging and idle" : "the daily look"], ["Done", String(ran.length)], ["Left for later", left.length ? String(left.length) : ""],
+        ["Next quiet time", rest.sure ? rest.day + " from " + rest.from + ", about " + num(rest.hours) + " h" : ""]]) : '<div class="u-note">It has not run yet. Core does it by itself once a day, and thoroughly when the phone charges and rests.</div>')
+      + TW().acts(goBtn("care.run", "Run upkeep", true)));
+    ran.forEach(function (t) { h += W.CoreFold.row({ id: "care:" + t.task, dot: t.ok === false ? "bad" : "ok", title: t.ok === false ? todo(t.task) : w(t.task), aside: take(t.ms), body: "<p>" + esc(t.ok === false ? "It did not work: " + (t.note || "no reason was given") : t.note || "done") + "</p>" }); });
+    wait.forEach(function (t) { h += W.CoreFold.row({ id: "care:" + t.task, dot: "warn", title: todo(t.task), aside: "asks you", body: "<p>" + esc(t.what || "") + "</p><p>It touches files, so Core asks in a notification first.</p>" }); });
+    left.forEach(function (t) { h += W.CoreFold.row({ id: "care:" + t.task, dot: "", title: todo(t.task), aside: "later", body: "<p>" + esc(t.why || "") + "</p>" }); });
     if (note) h += TW().pre(note);
-    return h;
+    return h + details(s);
+  }
+  function drawLearn() {
+    if (!bridge()) return disconnected();
+    var s = call("learn.state", {}) || {}, n = num(s.waiting);
+    return box("Learning", kv([["Waiting to be exported", n ? n + (n === 1 ? " piece of verified work" : " pieces of verified work") : "nothing new"], ["Last export", num(s.lastAt) ? when(s.lastAt) : "none yet"]])
+      + '<div class="u-note">What the apps did and proved becomes training data for your own model: in Download/meridian-train, once a day by itself.</div>' + TW().acts(goBtn("learn.run", "Export now", n > 0))) + (note ? TW().pre(note) : "");
+  }
+  function drawSurvival() {
+    if (!bridge()) return disconnected();
+    var s = call("survival", {}); if (!s || s.state == null) return TW().empty("No answer", "");
+    var good = /^(ok|normal|full)$/i.test(String(s.state)), why = s.reasons || [], con = s.constitution || {}, t = s.tasks;
+    var h = box("Survival", '<p><i class="u-dot ' + (good ? "ok" : "warn") + '"></i> <b>' + (good ? "Everything Core checks is sound" : "Core holds back: " + String(s.state).toLowerCase().replace(/_/g, " ")) + "</b></p>"
+      + why.map(function (x) { return '<div class="u-note">' + esc(typeof x === "object" ? plainWords(x) : x) + "</div>"; }).join("")
+      + kv([["Checked thoroughly", num(s.checked) ? when(s.checked) : "not yet"], ["Free storage", num(s.total) ? sizeOf(num(s.free)) + " of " + sizeOf(num(s.total)) : ""], ["Constitution", con.version ? "version " + con.version + (con.suspended ? ", suspended" : "") : ""]]));
+    if (s.databases || s.knowledgeWaits) h += box("The knowledge store", (s.databases ? '<div class="u-note">' + esc(String(s.databases).charAt(0).toUpperCase() + String(s.databases).slice(1)) + ".</div>" : "") + (s.knowledgeWaits ? '<div class="u-note">Waits: ' + esc(s.knowledgeWaits) + "</div>" : ""));
+    return h + (note ? TW().pre(note) : "") + details(s);
   }
 
   function said(r, method, alreadyRunning) {
@@ -1523,7 +1560,7 @@
     if (panel === "boot") return drawBoot();
     if (panel === "health") return drawHealth();
     if (panel === "board") return drawBoard();
-    if (panel === "survival") return drawValues("survival");
+    if (panel === "survival") return drawSurvival();
     if (panel === "eye") return drawEye();
     if (panel === "apps") return drawApps();
     if (panel === "knowledge") return drawKnowledge();
@@ -1532,8 +1569,8 @@
     if (panel === "termux") return drawTermux();
     if (panel === "setup") return drawSetup();
     if (panel === "selftest") return drawSelfTest();
-    if (panel === "care") return drawValues("care.last", "care.run");
-    if (panel === "learn") return drawValues("learn.state", "learn.run");
+    if (panel === "care") return drawCare();
+    if (panel === "learn") return drawLearn();
     if (panel === "net") return drawNetwork();
     if (panel === "online") return drawOnline();
     if (panel.indexOf("claude") === 0) return drawClaude();
@@ -2101,6 +2138,7 @@
     if (b.hasAttribute("data-online-refuse")) { onlineDo("online.refuse", { id: at("data-online-refuse") }); return; }
     if (b.hasAttribute("data-online-revoke")) { onlineDo("online.revoke", { grant: at("data-online-revoke") }); return; }
     if (b.hasAttribute("data-online-copy")) { copyText(online && online.address || "", function (ok) { b.textContent = ok ? "Copied" : "Copy unavailable"; }); return; }
+    if (b.hasAttribute("data-mobile-always")) { setMobileAlways(b.getAttribute("data-mobile-always") === "1"); return; }
     if (b.hasAttribute("data-hard-enable")) {
       hardVpnNote = "Requesting Android VPN permission…";
       var enable = call("net.hard.enable", {});

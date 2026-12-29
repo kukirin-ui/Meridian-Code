@@ -29,6 +29,15 @@ public final class CorePorts {
 
     private static String engine(Context c) { return FamilyDataProvider.portData(c, "prm.engine", null); }
 
+    /** what this server holds in memory, as its holder read it (start.sh numbers.json): ownMb is its alone, heldMb with the
+     *  model file's pages, which Android may take back at any time */
+    private static void memory(int port, JSONObject o) throws Exception {
+        String[] r = WorkService.quickGet("http://127.0.0.1:" + port + "/numbers.json");
+        if (!"200".equals(r[0]) || !r[1].startsWith("{")) return;
+        JSONObject n = new JSONObject(r[1]);
+        if (n.optLong("held") > 0) o.put("ownMb", n.optLong("own") / 1024).put("heldMb", n.optLong("held") / 1024);
+    }
+
     /** every port: {port, name, role, owner, what, keep, idle, health, model, build, ctx (as shipped)} and what is there now
      *  (PortStarts.row): state (loaded, starting, stopped, failed), running, ctxNow, vision, tps, busy, paused, why; freeMb: the phone's free memory */
     public static String state(Context c) throws Exception {
@@ -56,10 +65,14 @@ public final class CorePorts {
             o.put("health", h == null ? "DOWN" : h.name());
             for (java.util.Map.Entry<String, Object> e : WorkService.starts(c).row(port, h, WorkService.PAUSED.contains(port), WorkService.PORT_USE.isInUse(port), seat, seat == null || sp == null || seat.model.isEmpty() ? 0 : sp.of(port, seat.model), System.currentTimeMillis(), java.time.ZoneId.systemDefault()).entrySet()) o.put(e.getKey(), e.getValue());
             if (Topology.text(c, "topology/ports/" + d + "/model.json") != null) o.put("pinned", true);
+            if (up) memory(port, o);
             out.put(o);
         }
         JSONObject ph = PhoneReader.latest();
-        return new JSONObject().put("ok", true).put("ports", out).put("freeMb", ph == null ? -1 : ph.optLong("memAvail", -1024) / 1024).toString();
+        JSONObject all = new JSONObject().put("ok", true).put("ports", out).put("freeMb", ph == null ? -1 : ph.optLong("memAvail", -1024) / 1024).put("totalMb", ph == null ? -1 : ph.optLong("memTotal", -1024) / 1024);
+        String ran = FamilyDataProvider.portData(c, "tlm.answers", null);
+        if (ran != null) all.put("answers", new JSONObject(ran).optJSONArray("answers"));
+        return all.toString();
     }
 
     /** what runs on each port, read in Termux: {port, health, pid, ctx, anonMb, fileMb, model}; blocks up to 20 s */
@@ -150,7 +163,7 @@ public final class CorePorts {
         String[] why = { "" };
         boolean ok = WorkService.PORT_USE.stopIfIdle(port, WorkService.PROBE, () -> { WorkService.WakeGate g = WorkService.GATE; if (g != null) g.ended(c, port); }, () -> {
             try {
-                String last = lastLine(sh(c, "sh " + ENG + "/stop-port/script/stop.sh\" " + port, null));
+                String last = TermuxStream.last(sh(c, "sh " + ENG + "/stop-port/script/stop.sh\" " + port, null));
                 if (!last.equals("STOPPED " + port) && !last.equals("NONE " + port)) { why[0] = "Port " + port + " did not stop. Stop it in Core › Models."; return false; }
                 WorkService.WakeGate g = WorkService.GATE; if (g != null) g.ended(c, port);
                 return true;
@@ -196,14 +209,13 @@ public final class CorePorts {
         TermuxRunner.Streamed s = TermuxRunner.stream(c, null, script, new TermuxStream.Listener() {
             public void pid(int pid) { }
             public void text(String soFar) {
-                String progressLine = lastLine(soFar);
+                String progressLine = TermuxStream.last(soFar);
                 if (progressLine.startsWith("PROGRESS ")) PROGRESS.put(port, progressLine.substring(9) + " " + file);
             }
         }, 20000);
         if (s.err.length() > 0) { PROGRESS.remove(port); return new JSONObject().put("ok", false).put("why", s.err).toString(); }
         PROGRESS.remove(port);
-        String last = "";
-        for (String l : s.text.split("\n")) { String t = l.trim(); if (!t.isEmpty()) last = t; }
+        String last = TermuxStream.last(s.text);
         if (last.startsWith("OK ")) return new JSONObject().put("ok", true).put("note", last).toString();
         return new JSONObject().put("ok", false).put("why", last.isEmpty() ? "the download did not finish" : last).toString();
         } finally { if (lease > 0L && gate != null) gate.release(c, lease); }
@@ -216,7 +228,6 @@ public final class CorePorts {
     static final java.util.concurrent.ConcurrentHashMap<Integer, String> PROGRESS = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static JSONObject no(String why) throws Exception { return new JSONObject().put("ok", false).put("why", why == null || why.isEmpty() ? "no answer" : why); }
-    private static String lastLine(String text) { String last = ""; for (String l : text.split("\n")) { String t = l.trim(); if (!t.isEmpty()) last = t; } return last; }
     /** Self-Test: what a command in Termux costs over the open line and by itself (TermuxRunner.measure) */
     public static String lineCost(Context c) { return TermuxRunner.measure(c); }
 
@@ -234,7 +245,7 @@ public final class CorePorts {
     public static String models(Context c) throws Exception {
         String out;
         try { out = sh(c, "sh " + ENG + "/model-catalog/script/models.sh\" list", null); } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
-        JSONArray files = new JSONArray(), parts = new JSONArray(), trash = new JSONArray(); JSONObject presets = new JSONObject();
+        JSONArray files = new JSONArray(), parts = new JSONArray(), trash = new JSONArray(); JSONObject presets = new JSONObject(), compared = new JSONObject();
         for (String l : out.split("\n")) {
             String[] w = l.trim().split(" ");
             if (w[0].equals("FILE") && w.length >= 4) {
@@ -244,8 +255,12 @@ public final class CorePorts {
             else if (w[0].equals("TRASH") && w.length >= 3) trash.put(new JSONObject().put("name", w[1]).put("size", Long.parseLong(w[2])));
             else if (w[0].equals("PRESET") && w.length >= 5)
                 presets.put(w[1], new JSONObject().put("model", w[2].equals("-") ? "" : w[2]).put("ctx", w[3].equals("-") ? "" : w[3]).put("undo", Integer.parseInt(w[4])));
+            else if (w[0].equals("COMPARED") && w.length >= 8) {
+                JSONArray of = compared.optJSONArray(w[1]); if (of == null) compared.put(w[1], of = new JSONArray());
+                of.put(new JSONObject().put("name", w[2]).put("writes", Double.parseDouble(w[3])).put("reads", Double.parseDouble(w[4])).put("disk", Integer.parseInt(w[5])).put("own", Integer.parseInt(w[6])).put("end", w[7]));
+            }
         }
-        return new JSONObject().put("ok", true).put("files", files).put("parts", parts).put("trash", trash).put("presets", presets).put("progress", new JSONObject(PROGRESS)).toString();
+        return new JSONObject().put("ok", true).put("files", files).put("parts", parts).put("trash", trash).put("presets", presets).put("compared", compared).put("progress", new JSONObject(PROGRESS)).toString();
     }
 
     /** the downloads running now, port → "got total name" (no Termux call: cheap enough to poll) */
@@ -296,7 +311,7 @@ public final class CorePorts {
 
     private static String preset(Context c, int port, String args, boolean modelMayChange) throws Exception {
         String last;
-        try { last = lastLine(sh(c, "sh " + ENG + "/port-preset/script/change.sh\" " + port + " " + args, null)); } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
+        try { last = TermuxStream.last(sh(c, "sh " + ENG + "/port-preset/script/change.sh\" " + port + " " + args, null)); } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
         if (!(last.startsWith("OK ") || last.startsWith("UNDONE ") || last.startsWith("SHIPPED ") || last.startsWith("NOTHING "))) return no(last).toString();
         boolean changed = !last.startsWith("NOTHING ");
         Router.Health is = WorkService.PROBE.look(port); boolean up = is == Router.Health.UP || is == Router.Health.LOADING, busy = is == Router.Health.BUSY;
@@ -304,6 +319,46 @@ public final class CorePorts {
         if (changed && (up || embed)) start(c, port, true);
         String ix = embed ? reindex(c, port) : "";
         return new JSONObject().put("ok", true).put("note", last + (changed && up ? " · started again with it" : changed && busy && !embed ? " · it is answering somebody now: start it again when it is done" : "") + ix).toString();
+    }
+
+    /** every large model of the phone answers the same on this port, started as Meridian starts it (port-preset/script/compare.sh);
+     *  the numbers stand beside the models afterwards. Changes no preset. Blocks for minutes. */
+    public static String compare(Context c, int port) throws Exception {
+        WorkService.JobGate gate = WorkService.JOB_GATE; String[] why = new String[1];
+        if (WorkService.PORT_USE.isInUse(port)) return no("it is answering somebody now").toString();
+        long lease = gate == null ? -1L : gate.acquire(c, "compare:" + port, "test", 1024, 4, false, false, false, 0L, why);
+        if (lease == 0L) return no("Governor held it back: " + why[0]).toString();
+        try {
+            PROGRESS.put(port, "measuring the models, a few minutes");
+            String last = TermuxStream.last(sh(c, "sh " + ENG + "/port-preset/script/compare.sh\" " + port, new TermuxStream.Listener() {
+                public void pid(int pid) { }
+                public void text(String soFar) { String[] w = TermuxStream.last(soFar).split(" "); if (w.length == 4 && w[0].equals("MODEL")) PROGRESS.put(port, "measuring " + w[3].replace(".gguf", "") + ", " + w[1] + " of " + w[2]); }
+            }));
+            String[] w = last.split(" ");
+            if (!last.startsWith("OK ") || w.length < 3) return no(last.startsWith("WARN ") ? last.substring(5) : last).toString();
+            return new JSONObject().put("ok", true).put("note", "Fastest on this phone: " + w[1].replace(".gguf", "") + ", " + w[2] + " tokens a second. The numbers of all stand under Change model").toString();
+        } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
+        finally { PROGRESS.remove(port); if (lease > 0L && gate != null) gate.release(c, lease); }
+    }
+
+    /** how many cores the port's large mixture answers fastest with, measured on this phone (port-preset/script/cores.sh, about 5
+     *  minutes); the next start uses it. The page sees each try as it comes (progress). Blocks. */
+    public static String cores(Context c, int port) throws Exception {
+        WorkService.JobGate gate = WorkService.JOB_GATE; String[] why = new String[1];
+        if (WorkService.PORT_USE.isInUse(port)) return no("it is answering somebody now").toString();
+        long lease = gate == null ? -1L : gate.acquire(c, "cores:" + port, "test", 1024, 4, false, false, false, 0L, why);
+        if (lease == 0L) return no("Governor held it back: " + why[0]).toString();
+        try {
+            PROGRESS.put(port, "measuring the cores, about 5 minutes");
+            String last = TermuxStream.last(sh(c, "sh " + ENG + "/port-preset/script/cores.sh\" " + port, new TermuxStream.Listener() {
+                public void pid(int pid) { }
+                public void text(String soFar) { String l = TermuxStream.last(soFar); if (l.startsWith("TRY ")) { String[] w = l.split(" "); if (w.length > 2) PROGRESS.put(port, "cores " + w[1] + ": " + w[2] + " tokens a second"); } }
+            }));
+            String[] w = last.split(" ");
+            if (!last.startsWith("OK ") || w.length < 4) return no(last.startsWith("WARN ") ? last.substring(5) : last).toString();
+            return new JSONObject().put("ok", true).put("note", "Port " + port + " now uses cores " + w[1] + ": " + w[3] + " tokens a second, the fastest measured on this phone").toString();
+        } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
+        finally { PROGRESS.remove(port); if (lease > 0L && gate != null) gate.release(c, lease); }
     }
 
     /** Fit, the RAM check before a start. No file means on. "off" writes ~/.meridian/fit.off, "on" removes it, anything else reads it. */
@@ -314,7 +369,7 @@ public final class CorePorts {
         else if (op == null || op.isEmpty() || "read".equals(op)) cmd = "[ -f \"$HOME/.meridian/fit.off\" ] && echo OFF || echo ON";
         else return no("Fit is on or off").toString();
         String last;
-        try { last = lastLine(sh(c, cmd, null)); } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
+        try { last = TermuxStream.last(sh(c, cmd, null)); } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
         if (!"ON".equals(last) && !"OFF".equals(last)) return no(last.isEmpty() ? "no answer" : last).toString();
         boolean on = "ON".equals(last);
         return new JSONObject().put("ok", true).put("on", on).put("note", on ? "Fit is on: a start checks the model fits in RAM" : "Fit is off: a start does not check RAM").toString();
@@ -325,7 +380,7 @@ public final class CorePorts {
         if (!List.of("trash", "restore", "empty", "cancel").contains(op)) return no("unknown action").toString();
         if (!op.equals("empty") && (name == null || !name.matches("[A-Za-z0-9._-]{1,180}"))) return no("which file?").toString();
         String last;
-        try { last = lastLine(sh(c, "sh " + ENG + "/model-catalog/script/models.sh\" " + op + (op.equals("empty") ? "" : " " + q(name)), null)); } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
+        try { last = TermuxStream.last(sh(c, "sh " + ENG + "/model-catalog/script/models.sh\" " + op + (op.equals("empty") ? "" : " " + q(name)), null)); } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
         boolean ok = last.startsWith("TRASHED ") || last.startsWith("RESTORED ") || last.startsWith("EMPTIED ") || last.startsWith("CANCELLED ");
         return (ok ? new JSONObject().put("ok", true).put("note", last) : no(last)).toString();
     }
@@ -366,10 +421,10 @@ public final class CorePorts {
         final String file = name;
         String last;
         try {
-            last = lastLine(sh(c, script, new TermuxStream.Listener() {
+            last = TermuxStream.last(sh(c, script, new TermuxStream.Listener() {
                 public void pid(int pid) { }
                 public void text(String soFar) {
-                    String l = lastLine(soFar);
+                    String l = TermuxStream.last(soFar);
                     if (l.startsWith("PROGRESS ")) PROGRESS.put(port, l.substring(9) + " " + file);
                 }
             }));

@@ -124,10 +124,11 @@ public final class MeridianSetup {
 
     static boolean metered(Context c) { try { return c.getSystemService(ConnectivityManager.class).isActiveNetworkMetered(); } catch (Throwable t) { return true; } }
     static boolean netOk(Context c) { return SettingsApi.netAllowed(c, "https://github.com/"); }
+    private static boolean waits(Context c) { return mobile.waits(metered(c), SettingsApi.state(c).netMobile, roaming(c)); }
     /** null: downloads may start; else what they wait for ("mobile": one tap on mobile data) */
     static String canDownload(Context c) {
         if (!netOk(c)) return "Core's internet is off: Core › Health switches it on, or ask Aurora";
-        if (mobile.waits(metered(c))) return MobileData.WAITS;
+        if (waits(c)) return MobileData.WAITS;
         return null;
     }
 
@@ -138,7 +139,7 @@ public final class MeridianSetup {
         return mobile.waits(roaming(c)) ? MobileData.WAITS : null;
     }
     private static boolean onMobile(Context c) {
-        try { return c.getSystemService(ConnectivityManager.class).getActiveNetwork() != null && netOk(c) && mobile.waits(metered(c)); } catch (RuntimeException e) { return false; }
+        try { return c.getSystemService(ConnectivityManager.class).getActiveNetwork() != null && netOk(c) && waits(c); } catch (RuntimeException e) { return false; }
     }
     /** what to ask the owner before setup downloads on mobile data; null: nothing to ask (Wi-Fi, no network, all of it is here) */
     public static String mobileAsk(Context c) {
@@ -435,8 +436,24 @@ public final class MeridianSetup {
     static String checkBody(Context c) {
         String script = resource(c, "meridian-setup.sh");
         if (script == null) return null;
-        String want = Inventory.want(manifest(c).toString(), bundle(c), recipes(c), engines(c));
+        String want = Inventory.want(manifest(c).toString(), bundle(c), recipes(c), engines(c)) + sealLine(c);
         return Inventory.checkJob(want, script);
+    }
+
+    /* the seal over Meridian's own files in Termux (meridian-setup.sh): its SHA-256 is kept here, in Core, where nothing in Termux
+       reaches it */
+    private static String sealLine(Context c) { String s = prefs(c).getString("seal", ""); return s.isEmpty() ? "" : "seal " + s + "\n"; }
+
+    /** the care's look: is every official file as Setup left it? One that is not is put back by Setup at once. "" when never sealed */
+    public static String sealed(Context c) throws Exception {
+        String s = prefs(c).getString("seal", ""), script = resource(c, "meridian-setup.sh");
+        if (s.isEmpty() || script == null || running) return "";
+        List<String> off = Inventory.changed(jobDoc(c, "setup-seal-", "set -- --sealed " + s + "\n" + script, 60_000, false).optString("text"));
+        if (off == null) throw new IllegalStateException("Termux did not answer");
+        if (off.isEmpty()) return "every official file is as Setup left it";
+        LedgerApi.core(c, "setup.seal", String.join(", ", off), "changed", "something other than Setup changed them; Setup puts the originals back");
+        redoTermux(c);
+        return off.size() + (off.size() == 1 ? " official file was changed by something else" : " official files were changed by something else") + " (" + off.get(0) + "); Setup puts the originals back";
     }
 
     /** run --check, keep the inventory, and publish the steps. The script changes nothing. */
@@ -648,7 +665,7 @@ public final class MeridianSetup {
         try (InputStream in = c.getAssets().open("termux/meridian-termux.tgz")) { ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[1 << 16]; for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n); bundle = b.toByteArray(); }
         String script = resource(c, "meridian-setup.sh");
         if (script == null) { set(c, "termuxsetup", "failed", "Core's setup script is missing from this build", null); return; }
-        String want = Inventory.want(m.toString(), bundle(c), recipes(c), engines(c));
+        String want = Inventory.want(m.toString(), bundle(c), recipes(c), engines(c)) + sealLine(c);
         final ServerSocket ss = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")); ss.setSoTimeout(15 * 60 * 1000);
         byte[] tb = new byte[16]; new SecureRandom().nextBytes(tb);
         StringBuilder th = new StringBuilder(); for (byte b : tb) th.append(String.format("%02x", b));
@@ -684,6 +701,7 @@ public final class MeridianSetup {
             JSONObject d = work(c, id); if (d == null) continue;
             String text = d.optString("text"); String[] lines = text.split("\n");
             String stepLine = null, failed = null, counted = null; Double prog = null;
+            String seal = Inventory.seal(text); if (!seal.isEmpty() && !seal.equals(prefs(c).getString("seal", ""))) prefs(c).edit().putString("seal", seal).apply();
             for (String l : lines) {
                 if (l.startsWith("STEP ")) stepLine = l.substring(5);
                 if (l.startsWith("FAILED ")) failed = l.substring(7);

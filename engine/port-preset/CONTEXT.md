@@ -13,6 +13,9 @@ What is here:
   start (READY) and a speed test on the phone prove them.
 - script/check.sh: is a preset right? OK port role, or BADPRESET key. script/set.sh: changes one key of any port's preset,
   checked on a copy first.
+- script/cores.sh: which cores a large mixture answers fastest with on this phone. script/compare.sh: every large model of the phone
+  answers the same on one port, started by start-port with the port's own settings; the numbers stand in ports/PORT/compared and
+  beside each model in Core › Models. Both change no preset.
 - src/: Preset.java, the same checks for Core; PresetTest runs the script and the Java on the same 1,000 presets.
 
 Any model in any role: MODEL is the owner's choice. The role decides its own flag (the start adds --embedding or

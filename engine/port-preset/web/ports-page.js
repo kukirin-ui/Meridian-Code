@@ -187,9 +187,13 @@
         + 'B=$(tr -d "\\n" 2>/dev/null < $D/build.json); DR=$(sed -n "s/^# driver //p" $D/env 2>/dev/null | head -n 1)\n'
         + 'P=""; for p in $(pgrep -f \'^([^ ]*/)?((python[0-9.]*|linker64) ([^ ]*/)?)?llama-server( |$)\'); do tr "\\0" " " < /proc/$p/cmdline | grep -q -- "--port ' + x.port + ' " && P=$p; done\n'
         + 'R=""; [ -n "$P" ] && R=$(awk \'/^(RssAnon|RssFile|VmSwap):/ {printf "%s=%s ", $1, $2}\' /proc/$P/status; awk \'{print "majflt=" $12}\' /proc/$P/stat)\n'
+        /* the file it runs and its context, from its own command line: what somebody else started is known too */
+        + 'F=""; [ -n "$P" ] && F=$(tr "\\0" "\\n" < /proc/$P/cmdline | awk \'w=="-m"||w=="--model"{printf "model=%s ",$0} w=="-c"||w=="--ctx-size"{printf "ctx=%s ",$0} w=="-np"||w=="--parallel"{printf "np=%s ",$0} {w=$0}\')\n'
+        /* and the model its preset names: Core or a command may have given the port another one while it slept */
+        + 'W=$(sed -n "s/^MODEL=.\\(.*\\).$/\\1/p" $D/preset.env 2>/dev/null | head -n 1); [ -f "$W" ] && F="$F want=$W"\n'
         + (function () { var bc = buildCfg(profile(x.port)); if (!bc) return 'BS=""; ST=""\n'; var S = "$HOME/.meridian/builds/" + key(bc);
             return 'BS=$(head -n 1 ' + S + '/state 2>/dev/null); [ -x ' + S + '/bin/llama-server ] && BS="READY $BS"; ST=$(grep "^STEP" ' + S + '/log 2>/dev/null | tail -n 1)\n'; })()
-        + 'echo "PORT|' + x.port + '|${V:-package}|${DR:-system}|${P:-}|$R|$BS;$ST|$B"';
+        + 'echo "PORT|' + x.port + '|${V:-package}|${DR:-system}|${P:-}|$R $F|$BS;$ST|$B"';
     }).join("\n") + '\necho "TIME|$(date +%s)"';
   }
   function parse(out) {
@@ -202,7 +206,7 @@
       var b = null; try { b = f.slice(7).join("|") ? JSON.parse(f.slice(7).join("|")) : null; } catch (x) { b = null; }
       var bs = String(f[6] || "").split(";"), w = bs[0] || "", stp = (bs[1] || "").replace(/^STEP /, "");
       var bst = /^READY/.test(w) ? "ready" : /^RUNNING/.test(w) ? "building" : /^EXIT [1-9]/.test(w) ? "failed" : "none";
-      st[f[1]] = { bin: f[2], driver: f[3], pid: f[4] ? Number(f[4]) : 0, anon: mem.RssAnon || 0, file: mem.RssFile || 0, swap: mem.VmSwap || 0, majflt: mem.majflt || 0, build: b, bstate: bst, bstep: stp, waiting: /waiting/.test(w) };
+      st[f[1]] = { bin: f[2], driver: f[3], pid: f[4] ? Number(f[4]) : 0, anon: mem.RssAnon || 0, file: mem.RssFile || 0, swap: mem.VmSwap || 0, majflt: mem.majflt || 0, build: b, bstate: bst, bstep: stp, waiting: /waiting/.test(w), model: (String(f[5] || "").match(/(?:^|\s)model=(\S+)/) || [])[1] || "", ctx: mem.ctx || 0, np: mem.np || 0, want: (String(f[5] || "").match(/(?:^|\s)want=(\S+)/) || [])[1] || "" };
     });
     Object.keys(st).forEach(function (p) {   /* page reads per second since the last read of the same process */
       var a = st[p], o = ui.prev[p];

@@ -381,7 +381,7 @@ public final class NativeConfirm {
         c("setup.answer", "core.setup", need(bool("yes")), str("id", 0, 80, "[A-Za-z0-9_.:-]*"));
         c("selftest.start", "core.selftest", need(oneOf("size", "quick", "full")), str("scope", 0, 120, "[a-zA-Z0-9_, -]*"));
         c("ports.start", "core.ports", port); c("ports.stop", "core.ports", port); c("ports.fetch", "core.ports", port);
-        c("ports.undo", "core.ports", port); c("ports.shipped", "core.ports", port);
+        c("ports.undo", "core.ports", port); c("ports.shipped", "core.ports", port); c("ports.cores", "core.ports", port); c("ports.compare", "core.ports", port);
         c("ports.change", "core.ports", port, need(str("key", 1, 40, "[A-Za-z0-9_.-]{1,40}")), str("value", 0, 2000, "[^\\n\\x00]*"));
         c("ports.get", "core.ports", port, str("id", 0, 200, "[A-Za-z0-9_./:-]*"), str("link", 0, 2000, "(https://huggingface\\.co/\\S*)?"));
         c("ports.files", "core.ports", need(oneOf("op", "trash", "restore", "empty", "cancel")), str("name", 0, 180, "[A-Za-z0-9._-]*"));

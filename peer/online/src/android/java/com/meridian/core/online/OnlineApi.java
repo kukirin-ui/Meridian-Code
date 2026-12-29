@@ -143,19 +143,21 @@ public final class OnlineApi {
         @Override public PhoneTools.Ask asks(String client, String tool, Map<String, Object> args, String visit, boolean reads) {
             return PhoneTools.has(tool) ? own.asks(client, tool, args, visit) : GateServer.Hands.super.asks(client, tool, args, visit, reads);
         }
-        @Override public void granted(String visit, PhoneTools.Ask q) { GateServer g = gate; boolean all = longer; longer = false; own.granted(visit, q, all && g != null ? g.until() - SystemClock.elapsedRealtime() : 0); changed(); }
+        @Override public void granted(String visit, PhoneTools.Ask q) { GateServer g = gate; boolean all = longer; longer = false; own.granted(visit, q, all, all && g != null ? g.until() - SystemClock.elapsedRealtime() : 0); changed(); }
         /* Core's desk hides what looks like a key before any engine gets it, so the owner would allow one text and another would run */
         @Override public String unfit(Map<String, Object> args) {
             for (Object v : args.values()) if (v instanceof String && !meridian.core.secrets.SecretScan.mask((String) v).equals(v)) return "Nothing was done: something in it looks like a password or a key, and Meridian does not pass those on. Send it without the value, for example read from a file or a variable.";
             return "";
         }
-        @Override public Boolean allow(String client, String tool, String what, long ms) throws InterruptedException { return OnlineApi.allow(client, tool, what, ms); }
+        @Override public Boolean allow(String client, String tool, String what, long ms) throws InterruptedException { return OnlineApi.allow(client, tool, what, "", ms); }
+        @Override public Boolean allow(String client, PhoneTools.Ask q, long ms) throws InterruptedException { return OnlineApi.allow(client, q.title, q.text, q.button(), ms); }
         @Override public void ask(Map<String, Object> q) {
             String id = String.valueOf(q.get("id")); long n = q.get("number") instanceof Number ? ((Number) q.get("number")).longValue() : 0;
             UI.post(() -> come.show(id, false, "Let " + q.get("name") + " use Meridian? Number " + n,
                 "Allow only when the sign-in page shows " + n + ". Answers go to " + q.get("host") + ".\nIt can read this phone's library, state and the open project. Before it touches, runs or changes anything it asks you.", (i, yes, t) -> new Thread(() -> { GateServer g = gate; if (g != null) g.consent(i, yes); }, "online-consent").start()));
         }
         @Override public String mustShut() { return netOk() ? null : "The internet is switched off for Meridian."; }
+        @Override public void note(String text) { trip.note(text); }
         @Override public void changed() { if (gate != null && !gate.isOpen()) ended(); }
     }
     /** runs a touch only while no question of ours is open, and lets none open meanwhile: a question can lie over the app that is touched */
@@ -178,17 +180,18 @@ public final class OnlineApi {
         return (Map<String, Object>) m.get("output");
     }
 
-    /** the owner's second yes for Meridian's own apps: until the access ends (its hours are over, or he switches it off or sends the agent out) */
-    static final String LONGER = "Until Online ends";
+    /** the owner's second button (PhoneTools.Ask.button): Meridian's apps until the access ends, or commands for half an hour */
     private static volatile boolean longer;
-    private static Boolean allow(String client, String tool, String what, long ms) throws InterruptedException {
+    private static Boolean allow(String client, String tool, String what, String button, long ms) throws InterruptedException {
         synchronized (ONE) {
             GateServer g = gate; if (g == null || !g.isOpen()) return false;
             String id = "do-" + SystemClock.elapsedRealtimeNanos(); CountDownLatch w = new CountDownLatch(1);
-            Map<String, Object> q = new LinkedHashMap<>(); q.put("id", id); q.put("client", client); q.put("tool", tool); q.put("text", what); final boolean hands = tool.startsWith("use Meridian's apps"); q.put("longer", false); longer = false;
+            Map<String, Object> q = new LinkedHashMap<>(); q.put("id", id); q.put("client", client); q.put("tool", tool); q.put("text", what); final boolean hands = !button.isEmpty(); q.put("longer", false); q.put("button", button); longer = false;
             said = null; waits = w; open = q;
-            UI.post(() -> act.show(id, false, client + ": " + tool.replace('_', ' '), what, hands ? LONGER : "", (i, yes, t) -> { if (yes && LONGER.equals(t)) q.put("longer", true); answer(i, yes); }));
-            try { w.await(ms, TimeUnit.MILLISECONDS); longer = hands && Boolean.TRUE.equals(said) && Boolean.TRUE.equals(q.get("longer")); return said; }
+            /* a heads-up lasts seconds, and one that was not seen kept the agent waiting for 5 to 10 minutes (S26, 29 December): it comes again */
+            Runnable show = () -> { if (open == q) act.show(id, false, client + ": " + tool.replace('_', ' '), what, button, (i, yes, t) -> { if (yes && hands && button.equals(t)) q.put("longer", true); answer(i, yes); }); };
+            UI.post(show);
+            try { for (long left = ms; left > 0 && !w.await(Math.min(left, 40_000), TimeUnit.MILLISECONDS); left -= 40_000) UI.post(show); longer = hands && Boolean.TRUE.equals(said) && Boolean.TRUE.equals(q.get("longer")); return said; }
             finally { open = null; waits = null; UI.post(act::drop); }
         }
     }

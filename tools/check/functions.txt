@@ -465,6 +465,7 @@ button chat id=mrep-w
 button chat id=pgback
 button chat id=pgfit
 button chat id=pgfocus
+button chat id=pgheat
 button chat id=pgrestart1
 button chat id=pgrmmiss
 button chat id=phq
@@ -725,8 +726,6 @@ button gaming id=gpauto
 button gaming id=gpcancel
 button gaming id=gpsave
 button gaming id=gpwatch
-button gaming id=heatstop-c
-button gaming id=heatstopsave
 button gaming id=hold
 button gaming id=homecare
 button gaming id=importfam
@@ -1597,6 +1596,8 @@ core-call playbooks.state
 core-call ports.browse
 core-call ports.catalog
 core-call ports.change
+core-call ports.compare
+core-call ports.cores
 core-call ports.deep
 core-call ports.fetch
 core-call ports.files
@@ -2066,12 +2067,18 @@ page chat MeridianMoE.card
 page chat MeridianMoE.failed
 page chat MeridianMoE.fit
 page chat MeridianMoE.fromCore
+page chat MeridianMoE.heal
 page chat MeridianMoE.info
 page chat MeridianMoE.probe
 page chat MeridianMoE.route
 page chat MeridianMoE.tier
 page chat MeridianMoE.wire
 page chat MeridianModelCards.sampling
+page chat MeridianModelView.html
+page chat MeridianModelView.layers
+page chat MeridianModelView.name
+page chat MeridianModelView.slot
+page chat MeridianModelView.tap
 page chat MeridianNetProbe
 page chat MeridianNetSet
 page chat MeridianNetState
@@ -2126,6 +2133,8 @@ page chat MeridianPortWin.embedScript
 page chat MeridianPortWin.embedVerdict
 page chat MeridianPortWin.extraModels
 page chat MeridianPortWin.isSem
+page chat MeridianPortWin.known
+page chat MeridianPortWin.list
 page chat MeridianPortWin.load
 page chat MeridianPortWin.logPath
 page chat MeridianPortWin.modelOf
@@ -2291,6 +2300,7 @@ page chat MeridianShortcut.go
 page chat MeridianShortcut.names
 page chat MeridianShortcut.ready
 page chat MeridianSlots.code
+page chat MeridianSlots.shape
 page chat MeridianSlots.topic
 page chat MeridianSpeed.bytesPerToken
 page chat MeridianSpeed.predict
@@ -2657,6 +2667,11 @@ page core MeridianKnowledge.semanticSearch
 page core MeridianKnowledge.setApp
 page core MeridianKnowledge.sizeFor
 page core MeridianKnowledge.stats
+page core MeridianModelView.html
+page core MeridianModelView.layers
+page core MeridianModelView.name
+page core MeridianModelView.slot
+page core MeridianModelView.tap
 page core MeridianPage.afterPaint
 page core MeridianPage.has
 page core MeridianPage.need
@@ -3769,6 +3784,7 @@ page nullcloud MeridianShortcut.go
 page nullcloud MeridianShortcut.names
 page nullcloud MeridianShortcut.ready
 page nullcloud MeridianSlots.code
+page nullcloud MeridianSlots.shape
 page nullcloud MeridianSlots.topic
 page nullcloud MeridianSteps.begin
 page nullcloud MeridianSteps.close
@@ -4763,6 +4779,7 @@ page parallel MeridianShortcut.go
 page parallel MeridianShortcut.names
 page parallel MeridianShortcut.ready
 page parallel MeridianSlots.code
+page parallel MeridianSlots.shape
 page parallel MeridianSlots.topic
 page parallel MeridianSteps.begin
 page parallel MeridianSteps.close

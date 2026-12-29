@@ -231,7 +231,35 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
       if (S.busy[port] || now[port] !== was[port] || !st[port] || st[port].pid) return;
       forget(Number(port), p); n++;
     });
+    /* and the other way: a server that runs though this page did not start it (Core, Termux, an agent the owner let in). The
+       file on its command line says which model it is, so that model is the port's now and answers there; before, 8080 ran
+       MiniCPM for half an hour and every question went past it to the small one (S26, 29 December) */
+    var seen = pmap("presetSeen"), find = function (f) {
+      var at = function () { return meshModels().find(function (y) { return meshPath(y.file) === f; }); };
+      if (!at() && /\.gguf$/i.test(f)) addModel(f, "", 0); return at();
+    };
+    list().forEach(function (x) {
+      var port = x.port, r = st[port], m; if (isSearch(port) || isSem(port) || S.busy[port] || !r || now[port] !== was[port]) return;
+      if (r.pid && r.model) {
+        if (r.want) seen[port] = r.want;
+        m = find(r.model); if (!m || upOf(port) && (modelOf(port) || {}).id === m.id) return;
+        adopt(port, m, p, r); n++;
+      } else if (!r.pid && r.want && seen[port] !== r.want) {   /* asleep, and its preset names another file than last time: that one is the port's now */
+        seen[port] = r.want; m = find(r.want); if (!m || (modelOf(port) || {}).id === m.id) return;
+        give(port, m, p); n++;
+      }
+    });
     if (n) { saveX(); if (typeof brainSync === "function") brainSync(); }
+  }
+  function give(port, m, p) {
+    var s = seatOf(port); m.missing = false;
+    if (s === "fixer") { p.fixer = m.id; if (X.mesh.lock) X.mesh.lock = m.id; } else if (s) p[s] = m.id; else pmap("portModel")[port] = m.id;
+  }
+  function adopt(port, m, p, r) {
+    var s = seatOf(port), ctx = r.ctx > 0 ? Math.floor(r.ctx / Math.max(1, r.np || 1)) : 0; give(port, m, p);
+    if (s === "fixer") { X.mesh.loaded = m.id; X.mesh.phase = "running"; m.dirty = false; if (ctx) m.nctx = ctx; }
+    else if (s) { p.up[s] = m.id; if (ctx) p.nctx[s] = ctx; }
+    else pmap("portUp")[port] = m.id;
   }
   function forget(port, p) {
     var s = seatOf(port);
@@ -242,7 +270,15 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
   function refreshStatus(cb) {
     if (!MP() || !termuxFree()) { if (cb) cb(); return; }
     var was = null;
-    waitPoll().then(function () { was = claims(); quiet(); return termuxRun(MP().statusScript(), 20); }).then(function (r) { MP().take(r && r.out); if (/^TIME\|/m.test(String(r && r.out || ""))) believe(was); paintCards(); redrawAll(true); if (cb) cb(); });
+    waitPoll().then(function () { was = claims(); quiet(); return termuxRun(MP().statusScript(), 20); }).then(function (r) { MP().take(r && r.out); if (/^TIME\|/m.test(String(r && r.out || ""))) { S.seen = Date.now(); believe(was); } paintCards(); redrawAll(true); if (cb) cb(); });
+  }
+
+  /* before a model is chosen: what runs is read again when the last look is over a minute old, and nobody waits longer than
+     2.5 s for it */
+  function known() {
+    if (!MP() || !termuxFree() || Date.now() - (S.seen || 0) < 60000) return Promise.resolve();
+    S.seen = Date.now();
+    return new Promise(function (go) { refreshStatus(go); setTimeout(go, 2500); });
   }
 
   /* ---------------------------------------------------------------- Tweaks › Ports: the cards */
@@ -743,7 +779,7 @@ echo "DIMS $(echo "$R" | grep -o '"embedding":\[[^]]*\]' | head -n 1 | tr ',' '
   D.addEventListener("pointerup", endDrag, true); D.addEventListener("pointercancel", endDrag, true);
   W.addEventListener("resize", function () { S.wins.forEach(clampWin); redrawAll(true); });
 
-  W.MeridianPortWin = { say: say, refresh: refreshStatus, cards: cards, tile: tile, isSem: isSem, semRows: semRows, semPreset: semPreset, semCfg: semCfg, rerankScript: rerankScript, rerankVerdict: rerankVerdict, embedScript: embedScript, embedVerdict: embedVerdict, numButtons: numButtons, extraModels: extraModels, open: open, close: closeWin, load: load, stop: stop, modelOf: modelOf, start: function (port) { var m = modelOf(port); return m ? extraStart(Number(port), m) : Promise.resolve({ ok: false, msg: "Port " + port + " has no model." }); }, state: state, seatOf: seatOf,
+  W.MeridianPortWin = { say: say, list: list, known: known, refresh: refreshStatus, cards: cards, tile: tile, isSem: isSem, semRows: semRows, semPreset: semPreset, semCfg: semCfg, rerankScript: rerankScript, rerankVerdict: rerankVerdict, embedScript: embedScript, embedVerdict: embedVerdict, numButtons: numButtons, extraModels: extraModels, open: open, close: closeWin, load: load, stop: stop, modelOf: modelOf, start: function (port) { var m = modelOf(port); return m ? extraStart(Number(port), m) : Promise.resolve({ ok: false, msg: "Port " + port + " has no model." }); }, state: state, seatOf: seatOf,
     polling: function () { return S.inflight; }, wins: function () { return S.wins.map(function (w) { return { port: w.port, page: w.page, min: w.min, x: w.x, y: w.y, w: w.w, h: w.h }; }); },
     shellScript: shellScript, pollScript: pollScript, take: take, askScript: askScript, propsScript: propsScript, logPath: logPath, newPort: newSheet };
 })(window);

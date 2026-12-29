@@ -92,7 +92,7 @@ function fixerModel() { const p = pipeState(); return pipeModel(p.fixer) || pipe
 /* Which model stands on which port is Meridian's own arrangement (ports/<port>/conf/preset.env; Core says it: models.state). A
    seat the owner gave no model takes that one when its file is on the phone, also in another quant (a 4B in Q8 where the preset
    names Q4); a seat he emptied stays empty. ports: Core's list. Returns what was put where. */
-function modelBase(file) { return String(file || "").replace(/^.*\//, "").replace(/\.gguf$/i, "").replace(/[-_.](I?Q\d[A-Z0-9_]*|UD-.*|B?F16|F32|fp16)$/i, "").toLowerCase(); }
+function modelBase(file) { return String(file || "").replace(/^.*\//, "").replace(/\.gguf$/i, "").replace(/[-_.]MTP(?=[-_.]|$)/i, "").replace(/[-_.](I?Q\d[A-Z0-9_]*|UD-.*|B?F16|F32|fp16)$/i, "").toLowerCase(); }
 function seatsFromCore(ports) {
   const p = pipeState(), none = p.none || {}, put = [];
   [["fixer", rolePort("main")], ["helper", rolePort("helper")], ["judge", rolePort("judge")]].forEach(function (s) {

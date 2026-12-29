@@ -536,10 +536,6 @@ function finishStoppedTurn(room, attachments, userSaved) {
       try { toast("Stopped. Your draft and attachments are ready to retry."); } catch (e) { /* no toast: the draft is still there to retry */ }
     }
   } catch (e) { /* the stopped line may not be saved: the turn still ends */ }
-  try {
-    const phone = MeridianPage.need("chat.phonepage");
-    if (phone && typeof phone.guardStop === "function") phone.guardStop();
-  } catch (e) { /* the guard may be missing: the turn still ends */ }
   try { stopTurnTimer(); } catch (e) { /* the timer may already be gone */ }
   turnTimer = 0;
   turnStart = 0;
@@ -582,10 +578,6 @@ function recoverTurnFailure(error, room, attachments, userSaved) {
       try { toast("Couldn't prepare this message. Your draft and attachments are ready to retry."); } catch (e) { /* no toast: the draft is still in the box */ }
     }
   } catch (e) { /* the failure line may not be saved: the turn still ends */ }
-  try {
-    const phone = MeridianPage.need("chat.phonepage");
-    if (phone && typeof phone.guardStop === "function") phone.guardStop();
-  } catch (e) { /* the guard may be missing: the composer still frees */ }
   try { stopTurnTimer(); } catch (e) { /* the timer may already be stopped */ }
   turnTimer = 0;
   turnStart = 0;
@@ -746,10 +738,6 @@ async function sendMessage() {
   if (needOk) turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + NEED_HINT;
   const escHint = "[If this needs knowledge or reasoning you do not have, reply with only the word ESCALATE.]";
   if (onMesh && turnModel.canStep && !ctx.small) turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + escHint;
-  /* Heat Guard (Phone page): while a local model answers, Core's readings are checked every 5 s; at a limit the model
-     pauses (or stops, with Safeguard off) and resumes once every reading is at or below Safeguard. */
-  let heat = null;
-  if (onMesh && MeridianPage.need("chat.phonepage")) MeridianPage.need("chat.phonepage").guardStart(function (info) { heat = info; if (live && live.id) cancelTurn(live.id); }, function (msg) { if (live) { live.status = msg; paint(); } });
   let failed = false;
   /* one answer from a seat; an error comes back as text with failed = true; repeated rules are taken out */
   let dead = false;
@@ -767,10 +755,9 @@ async function sendMessage() {
     let seat = queue[i]; let reply;
     if (userStop && i > 0) break;   /* the owner stopped the turn: the other seats do not answer */
     reply = await ask(seat);
-    /* Stop or heat ends the turn. A later step must not ask again, and the stop is not a lesson or a command. */
+    /* Stop ends the turn. A later step must not ask again, and the stop is not a lesson or a command. */
     const halt = function () {
       if (userStop) { reply = "Stopped by you."; failed = false; return true; }
-      if (heat) { reply = "Stopped: " + heat.what + " at " + Math.round(heat.t) + " °C (Heat Guard limit " + heat.lim + " °C). Let the phone cool down, then ask again."; failed = false; return true; }
       return false;
     };
     halt();
@@ -780,7 +767,7 @@ async function sendMessage() {
        one that fails too never replaces an answer that is already here. true: the turn was stopped and closed. */
     const better = async function () {
       let good = failed ? null : { reply: reply, model: turnModel, seat: seat };
-      while (onMesh && i === 0 && !heat && !userStop) {
+      while (onMesh && i === 0 && !userStop) {
         const r = await MeridianEngines.ask("models", "better", { model: turnModel, reply: reply, error: failed, question: askText }, { from: "chat", run: "chat-model" });
         if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return true;
         const o = r.output || {}; if (o.note) notes.push(o.note);
@@ -801,7 +788,7 @@ async function sendMessage() {
     if (failed && await better()) return;
     /* 3.0.00 the last step of the chain: no local model could answer. An online seat with a key answers (said so above
        the answer); without one, the closest card from the library comes with the reason. The turn never ends empty. */
-    if (dead && i === 0 && !heat && !userStop) {
+    if (dead && i === 0 && !userStop) {
       const os = X.online ? rescueSeat() : null;
       rescueLog(onMesh ? turnModel.name : "", reply, os ? "online " + os.name : "card");
       if (os) {
@@ -814,7 +801,7 @@ async function sendMessage() {
     }
     if (rescueNote && i === 0) { reply = "_" + rescueNote + " · answered online by " + seat.name + "._\n\n" + reply; rescueNote = ""; }
     /* NEED_WEB: one search and one retry, never more; the other seats do not get the hint.
-       Stop or heat during the search does not start another answer. */
+       Stop during the search does not start another answer. */
     if (i === 0 && needOk && !halt()) {
       needOk = false;
       turnPayload.text = String(turnPayload.text || "").replace("\n\n" + NEED_HINT, "").replace(NEED_HINT, "");
@@ -842,16 +829,16 @@ async function sendMessage() {
     /* 3.0.00 Chat checks the model's arithmetic: the calculator's exact result was in the material; an answer that does not
        contain it got the sum wrong (or skipped it), so the exact result is put under it, said plainly */
     reply = calcCheck(reply, ctx);
-    if (i === 0 && !failed && !userStop && !heat) { try { const formatted = await formatSmallRole(text, reply); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; if (formatted) reply = formatted; } catch (e) { /* formatting can fail: the reply stays as it is */ } }
+    if (i === 0 && !failed && !userStop) { try { const formatted = await formatSmallRole(text, reply); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; if (formatted) reply = formatted; } catch (e) { /* formatting can fail: the reply stays as it is */ } }
     /* A safe Me-mode command runs through the one Termux job and its output comes back into this same turn.
        The model may ask for another safe command after it sees that output. Three commands is the limit for the turn
        (the same cap as one reply). A command that needs a tap is left in the answer. It is not run, and the model
        does not get a result for it. Past the limit, a further command stays in the answer for a tap. */
     const turnUntrusted = !!(turnHasFiles || runTaint || (ctx && (ctx.web || ctx.untrusted || ctx.fromFetch || ctx.fromFile)) || (typeof chatHasUntrusted === "function" && chatHasUntrusted(c)));
     let loopTainted = "";
-    if (i === 0 && !failed && !userStop && !heat && X.me && !turnUntrusted && typeof safeTermux === "function" && typeof toolExec === "function") {
+    if (i === 0 && !failed && !userStop && X.me && !turnUntrusted && typeof safeTermux === "function" && typeof toolExec === "function") {
       let rounds = 0;
-      while (rounds < 3 && !userStop && !heat && !failed) {
+      while (rounds < 3 && !userStop && !failed) {
         const cmds = safeTermux(reply).filter(function (c) { return !toolRan[c]; });
         const room = 3 - Object.keys(toolRan).length;
         if (!cmds.length || room <= 0) { if (room <= 0 && cmds.length) toolCap = true; break; }
@@ -859,18 +846,18 @@ async function sendMessage() {
         const lines = [];
         let halted = false;
         for (let k = 0; k < batch.length; k++) {
-          if (userStop || heat) { halted = true; break; }
+          if (userStop) { halted = true; break; }
           live = { id: "", text: "", status: "Running " + batch[k].split("\n")[0].slice(0, 80), seat: seat.name }; paint();
-          const ran = await toolExec(batch[k], function () { return !!(userStop || heat); });
-          if (!ran || ran.stopped || userStop || heat) { halted = true; break; }
+          const ran = await toolExec(batch[k], function () { return !!userStop; });
+          if (!ran || ran.stopped || userStop) { halted = true; break; }
           if (!ran.started) { notes.push(ran.why || "Termux did not take the job"); lines.push(batch[k] + " did not run: " + (ran.why || "Termux did not take the job")); break; }
           toolRan[batch[k]] = 1;
           lines.push("Output of `" + batch[k] + "` (exit " + ran.code + "):\n```\n" + (ran.out || "") + "\n```");
           const tk = typeof meCmdTaint === "function" ? meCmdTaint(batch[k]) : "";
           if (tk) { loopTainted = tk; meTainted = true; c.untrusted = true; break; }
         }
-        if (halted || userStop || heat) {
-          if (lines.length) { reply = lines.join("\n\n") + "\n\n" + (userStop ? "Stopped by you." : ("Stopped: " + (heat && heat.what || "heat"))); failed = false; }
+        if (halted || userStop) {
+          if (lines.length) { reply = lines.join("\n\n") + "\n\n" + "Stopped by you."; failed = false; }
           else halt();
           break;
         }
@@ -887,7 +874,7 @@ async function sendMessage() {
         if (halt() || loopTainted) break;
       }
       if (!loopTainted && !toolCap && Object.keys(toolRan).length >= 3 && safeTermux(reply).some(function (c) { return !toolRan[c]; })) toolCap = true;
-      if (toolCap && !userStop && !heat) reply = String(reply).trimEnd() + "\n\n_Three commands already ran in this turn. Anything still in a command block waits for a tap._";
+      if (toolCap && !userStop) reply = String(reply).trimEnd() + "\n\n_Three commands already ran in this turn. Anything still in a command block waits for a tap._";
     }
     live = null;
     const outBlock = contentBlocked(reply); if (outBlock) reply = outBlock;
@@ -895,7 +882,7 @@ async function sendMessage() {
     if (/No local model yet/i.test(reply)) reply = seat.name + ": no local model yet. Open the menu → Local models and add one.";
     /* what the reply asks to keep (LESSON lines, a LEARN_CARD, OPEN_APP) is taken out of it and kept by the Knowledge engine */
     const kept = (await MeridianEngines.ask("knowledge", "reply", { reply: reply, question: text, model: seat.name, used: (ctx.recipes || []).concat(ctx.used || []).filter(function (x) { return x !== "dictionary"; }),
-      read: (ctx.sources || []).filter(function (x) { return x && x.read; }).map(function (x) { return x.u; }), cards: !outBlock, lessons: i === 0 && !failed && !userStop && !heat && !toolMiss }, { from: "chat" })).output || { clean: String(reply), open: [], saved: [] };
+      read: (ctx.sources || []).filter(function (x) { return x && x.read; }).map(function (x) { return x.u; }), cards: !outBlock, lessons: i === 0 && !failed && !userStop && !toolMiss }, { from: "chat" })).output || { clean: String(reply), open: [], saved: [] };
     let shownReply = kept.clean;
     /* 2026-11-13: RUN_COMMAND: <app>: <command> from the model → a Run button (the person taps and confirms); missing apps said plainly */
     let runCmds = [];
@@ -909,7 +896,7 @@ async function sendMessage() {
       if (fo.verdict === "done") { enReply = shownReply; shownReply = fo.output.text; }
     }
     const trainReply = String(enReply || shownReply).slice(0, 6000);   /* the answer as the model wrote it, before the mesh note */
-    if (onMesh && i === 0 && notes.length && !failed && !heat) shownReply = "_" + notes.join("; ") + "; " + turnModel.name + " answered._\n\n" + shownReply;
+    if (onMesh && i === 0 && notes.length && !failed) shownReply = "_" + notes.join("; ") + "; " + turnModel.name + " answered._\n\n" + shownReply;
     const aMsg = { role: "assistant", content: shownReply, cmds: runCmds, open: kept.open, learned: kept.saved, ts: Date.now(), seat: seat.name, mesh: (onMesh && i === 0) ? "Mesh · " + turnModel.why : "", skills: i === 0 ? ctx.used : [], web: i === 0 ? ctx.sources : [], recipes: i === 0 ? (ctx.recipes || []) : [], route: i === 0 ? (ctx.route || null) : null, mind: i === 0 ? (ctx.mind || []) : [], examples: i === 0 ? (ctx.examples || []) : [], aurora: i === 0 ? (ctx.aurora || []) : [] };
     if (i === 0 && (ctx.web || ctx.fromFetch || loopTainted === "fetch")) { aMsg.fromFetch = true; c.untrusted = true; }
     if (i === 0 && (turnHasFiles || loopTainted === "file")) { aMsg.fromFile = true; c.untrusted = true; }
@@ -918,9 +905,9 @@ async function sendMessage() {
     if (enReply) c.messages[c.messages.length - 1].en = enReply;
     /* M3 under the answer: llama.cpp's own speed when the phone answered ("offline"), or "online" for a cloud model */
     if (!failed) { const lm = c.messages[c.messages.length - 1], lres = window.__lastRes; lm.net = window.__turnLocal ? "offline" : "online"; if (window.__turnLocal && lres && Number(lres.tps) > 0) lm.tps = Math.round(Number(lres.tps) * 10) / 10; if (window.__turnLocal && lres && lres.cost) lres.cost.then(function (n) { if (n) { lm.cost = n; saveChats(chats); paint(); } }); if (window.__turnLocal && lres && lres.chosen) lm.chosen = String(lres.chosen).slice(0, 200); if (window.__turnLocal && lres && lres.tools && lres.tools.length) { lm.tools = lres.tools.slice(0, 12); lm.web2 = !!lres.web; if (lres.web) lm.fromFetch = true; } }
-    if (i === 0 && ctx.web && ctx.noCard && !outBlock && !failed && !userStop && !heat) MeridianEngines.ask("research", "keep", { question: askText, answer: enReply || shownReply, sources: ctx.sources, engine: ctx.engine, q: ctx.query, model: seat.name }, { from: "chat" });
+    if (i === 0 && ctx.web && ctx.noCard && !outBlock && !failed && !userStop) MeridianEngines.ask("research", "keep", { question: askText, answer: enReply || shownReply, sources: ctx.sources, engine: ctx.engine, q: ctx.query, model: seat.name }, { from: "chat" });
     c.updated = Date.now(); saveChats(chats); paint();
-    if (i === 0 && !failed && !outBlock && !userStop && !heat && !turnUntrusted && !loopTainted) {
+    if (i === 0 && !failed && !outBlock && !userStop && !turnUntrusted && !loopTainted) {
       const auto = meAutoCmd(enReply || shownReply, ctx, att.concat(projFiles));
       const key = auto && typeof auto === "object" ? auto.cmd : auto;
       const termuxAuto = typeof auto === "string" || (auto && auto.cmd && !auto.build && !/^write /.test(String(auto.label || "")));
@@ -928,12 +915,11 @@ async function sendMessage() {
       else if (!(key && toolRan[key]) && !toolMiss) meAuto = auto;
     }
     /* without Me mode a ```build block is offered (the owner confirms); text from a page or a file never starts one */
-    if (i === 0 && !failed && !outBlock && !userStop && !heat && !X.me && !turnUntrusted && !loopTainted && !(ctx && (ctx.web || ctx.untrusted)) && !(att && att.length)) buildAsk = buildJob(enReply || shownReply);
-    if (i === 0 && !failed && !outBlock && !heat && !userStop && !toolMiss) MeridianEngines.ask("knowledge", "outcome", { answer: { t: Date.now(), role: curRole, model: onMesh ? turnModel.name : seat.name, prompt: String(askText).slice(0, 4000), reply: trainReply, outcome: (/^Output of `/.test(askText) || meAuto ? null : "unknown") } }, { from: "chat" });
+    if (i === 0 && !failed && !outBlock && !userStop && !X.me && !turnUntrusted && !loopTainted && !(ctx && (ctx.web || ctx.untrusted)) && !(att && att.length)) buildAsk = buildJob(enReply || shownReply);
+    if (i === 0 && !failed && !outBlock && !userStop && !toolMiss) MeridianEngines.ask("knowledge", "outcome", { answer: { t: Date.now(), role: curRole, model: onMesh ? turnModel.name : seat.name, prompt: String(askText).slice(0, 4000), reply: trainReply, outcome: (/^Output of `/.test(askText) || meAuto ? null : "unknown") } }, { from: "chat" });
     /* Teacher in the background: a local answer to the owner's own question (runs judge commands, so not those) */
-    if (i === 0 && !failed && !outBlock && !heat && !userStop && !meAuto && !/^Output of `/.test(askText) && (onMesh || seat.mode === "local" || seat.id === "localqwen")) teacherBackground(curRole, String(askText).slice(0, 4000), trainReply);
+    if (i === 0 && !failed && !outBlock && !userStop && !meAuto && !/^Output of `/.test(askText) && (onMesh || seat.mode === "local" || seat.id === "localqwen")) teacherBackground(curRole, String(askText).slice(0, 4000), trainReply);
   }
-  if (MeridianPage.need("chat.phonepage")) MeridianPage.need("chat.phonepage").guardStop();
   turnPayload = null; stopTurnTimer(); turnStart = 0;
   busy = false; haptic(); paint();
   if (meAuto) { const m = meAuto; meAuto = null; if (++meChain <= 6) (m.build ? runBuild(m, true) : runTermux(m, true)); else { meLog(m.label || m, "stopped after 6 in a row"); toast("Me mode: 6 commands in a row, tap Run to go on"); } }

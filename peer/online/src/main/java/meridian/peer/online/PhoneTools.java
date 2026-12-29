@@ -27,8 +27,8 @@ import java.util.regex.Pattern;
  */
 public final class PhoneTools {
     public static final String NO_WORDS = "No words were found on the screen.";
-    public static final long HANDS_MS = 60 * 60_000L, APP_MS = 10 * 60_000L;
-    static final String HANDS = "meridian";
+    public static final long HANDS_MS = 60 * 60_000L, COMMANDS_MS = 30 * 60_000L, APP_MS = 10 * 60_000L;
+    static final String HANDS = "meridian", COMMANDS = "commands";
     public static final List<String> FAMILY = Arrays.asList("com.meridian.core", "com.meridian.chat", "com.meridian.shell.gaming", "com.meridian.parallel", "com.meridian.nullcloud");
     private static final Map<String, String> SHORT = new LinkedHashMap<>();
     static { String[] n = { "core", "chat", "gaming", "parallel", "nullcloud" }; for (int i = 0; i < n.length; i++) SHORT.put(n[i], FAMILY.get(i)); }
@@ -53,7 +53,11 @@ public final class PhoneTools {
     public static final class Ask {
         public final String title, text, scope; public final long forMs;
         /** the owner may also give this one for as long as the access is open, with a button of its own */
-        public boolean longer() { return scope.equals(HANDS); }
+        public boolean longer() { return scope.equals(HANDS) || scope.equals(COMMANDS); }
+        /** a plain yes covers this one call only; what lasts is the other button */
+        public boolean once() { return scope.equals(COMMANDS); }
+        /** the words on that button */
+        public String button() { return scope.equals(COMMANDS) ? "For 30 minutes" : scope.equals(HANDS) ? "Until Online ends" : ""; }
         Ask(String title, String text, String scope, long forMs) { this.title = title; this.text = text; this.scope = scope; this.forMs = forMs; }
     }
 
@@ -83,7 +87,7 @@ public final class PhoneTools {
         tool("app_remove", "Remove an app that was added to the phone, with its data. The owner is asked each time. Meridian Core and Termux are never removed: this connection stands on them.", false, true, need(p("app", "string", "its package name")));
         tool("open_link", "Open a web page in the phone's browser. The owner is asked each time. To look at it, name the browser's package in phone_look.", false, false, need(p("url", "string", "an https address")));
         tool("switches", "Meridian's switches (the internet for all apps, for Core, each app's helper, the Translator): read them, or turn one. Turning is asked each time. With the internet off this connection ends.", false, false, p("id", "string", "as the list names it"), p("on", "boolean", "turn it on or off"));
-        tool("run_command", "Run a shell command on the phone in Termux, as the owner, and get its output. The owner is asked each time and sees all of it.", false, true, need(p("command", "string", "")));
+        tool("run_command", "Run a shell command on the phone in Termux, as the owner, and get its output. The owner is asked and sees all of it; he may let ordinary commands run for half an hour, and one that deletes, installs, sends or reaches for keys asks every time.", false, true, need(p("command", "string", "")));
         tool("project_job", "Meridian's own source on this phone (~/Meridian-Code): its state, the newest commits of its branch, its tests, a build of the five apps (unsigned, in ~/mapk). Tests and a build take long and go on by themselves: ask for the result.", false, false,
             need(p("job", "string", "", "state", "pull", "tests", "build", "result")));
         tool("trip_log", "What Core measured while you use this phone: free memory, the battery's heat, how far the clocks are held, whether Core's helper (ADB) runs, every 5 s, and each of your steps with its time and whether it worked. It starts by itself with your first step.", false, false,
@@ -161,7 +165,10 @@ public final class PhoneTools {
     public Ask asks(String client, String tool, Map<String, Object> a, String visit) {
         String app = pkg(a);
         switch (tool) {
-            case "app_install": case "app_remove": case "open_link": case "run_command": return new Ask(tool.replace('_', ' '), Asked.words(a), "", 0);
+            case "app_install": case "app_remove": case "open_link": return new Ask(tool.replace('_', ' '), Asked.words(a), "", 0);
+            /* the owner may let commands run for half an hour, with a button of its own (his word, 29 December 2026); each still shows in
+               Termux's window and in "What it did". What deletes, installs, sends out, or reaches for keys and Android's own settings asks every time */
+            case "run_command": { boolean always = weighty(str(a, "command")); return !always && open(visit, COMMANDS) ? null : new Ask("run command", Asked.words(a), always ? "" : COMMANDS, always ? 0 : COMMANDS_MS); }
             case "switches": return a.get("on") == null ? null : new Ask("turn a switch", Asked.words(a), "", 0);
             case "trip_log": case "tell_owner": return null;   /* it only shows words, and Meridian says whose they are */
             case "app_list": return "all".equals(a.get("which")) ? new Ask("see which apps you have", "The names and versions of all apps that were added to this phone.", "", 0) : null;
@@ -169,12 +176,17 @@ public final class PhoneTools {
         }
         if (family(app)) return open(visit, HANDS) ? null : new Ask("use Meridian's apps for 60 minutes",
             "For the next 60 minutes (or, with the longer button, until Online ends) it may open, look at, touch, film and stop Meridian's five apps and read their logs, start Self-Test, test and build Meridian's own source, and bring you back to its chat, without asking again. "
-            + "Whatever your finger can do in those apps, it can do too.\nIt cannot answer Meridian's own questions: those take your finger. Installing, removing, commands and other apps still ask every time.\nTake it back any time: Core, Assistants, Online access, Send out.", HANDS, HANDS_MS);
+            + "Whatever your finger can do in those apps, it can do too.\nIt cannot answer Meridian's own questions: those take your finger. Installing, removing and other apps still ask every time, and commands have a question of their own.\nTake it back any time: Core, Assistants, Online access, Send out.", HANDS, HANDS_MS);
         return open(visit, app) ? null : new Ask("use " + app + " for 10 minutes", "For the next 10 minutes it may open, look at and touch this one app:\n" + app + "\nIt sees and can do there whatever you can, also with the accounts you are signed in to.", app, APP_MS);
     }
-    /** the owner said yes to a question that opens something for a while */
+    private static final Pattern WEIGHTY = Pattern.compile("(?i)(^|[^\\w.-])(rm|rmdir|shred|dd|mkfs\\S*|truncate|mv|chmod|chown|kill|killall|pkill|su|sudo|tsu|adb|rish|pm|am|cmd|settings|setprop|svc|content|apt|apt-get|pkg|dpkg|pip3?|npm|npx|cargo|ssh|scp|sftp|rsync|nc|netcat|telnet|ftp|crontab|eval|base64|xxd|termux-\\S+)(\\s|$|;)"
+        + "|\\bgit\\s+(-\\S+\\s+\\S+\\s+)*(push|clean|reset|remote|config|rebase|filter-\\S+)|\\bfind\\b.*-(delete|exec)|\\bcurl\\b.*\\s(-T|-F|-d|-X|--data\\S*|--form\\S*|--upload-file)\\b|\\bwget\\b.*--post|\\.ssh|\\.gnupg|keystore|\\.jks|\\.netrc|\\.env\\b|passw|secret|token|credential|meridian-keys|\\|\\s*(ba|da|z)?sh\\b", Pattern.DOTALL);
+    /** a command that asks every time, whatever was allowed. A list is no wall: it catches the usual ways, and the owner sees every command */
+    static boolean weighty(String command) { return command.length() > 6000 || WEIGHTY.matcher(command).find(); }
+    /** the owner said yes to a question that opens something for a while; lasting: with the button that says so */
+    public void granted(String visit, Ask q, boolean lasting, long forMs) { if (q.once()) { if (lasting) until.put(visit + " " + q.scope, now.getAsLong() + q.forMs); } else granted(visit, q, forMs); }
     public void granted(String visit, Ask q, long forMs) { if (q.longer()) until.put(visit + " " + q.scope, now.getAsLong() + Math.max(q.forMs, forMs)); else granted(visit, q); }
-    public void granted(String visit, Ask q) { if (!q.scope.isEmpty()) until.put(visit + " " + q.scope, now.getAsLong() + q.forMs); }
+    public void granted(String visit, Ask q) { if (!q.scope.isEmpty() && !q.once()) until.put(visit + " " + q.scope, now.getAsLong() + q.forMs); }
     public boolean open(String visit, String scope) { Long u = until.get(visit + " " + scope); return u != null && now.getAsLong() < u; }
     /** minutes one agent may still use Meridian's apps, 0 when it may not */
     public long minutes(String visit) { Long u = until.get(visit + " " + HANDS); return u == null ? 0 : Math.max(0, (u - now.getAsLong() + 59_999) / 60_000); }

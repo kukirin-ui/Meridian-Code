@@ -19,7 +19,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :peer:online:test (GateServerTest)
 2. Nobody gets in without the owner's Allow; the number on the sign-in page and on the phone is the same. Who may come in is decided in one place, native/gate.  
    Checked by: cargo test -p gate (tests/flow.rs), GateServerTest
-3. Only a tool marked as reading runs by itself. Any other waits for the owner, who sees everything the agent sent; no answer is no. One Allow covers an hour of Meridian's own five apps, or ten minutes of one other app named in the question; installing, removing, a switch, a link and a command are asked each time.  
+3. Only a tool marked as reading runs by itself. Any other waits for the owner, who sees everything the agent sent; no answer is no. One Allow covers an hour of Meridian's own five apps, or ten minutes of one other app named in the question; installing, removing, a switch and a link are asked each time. A command is asked each time too, unless the owner gave commands half an hour with that button; one that deletes, installs, sends or reaches for keys asks even then.  
    Checked by: PhoneToolsTest, GateServerTest, front/parallel/test/enginepagetest.js
 4. The tunnel's script speaks with a key that does not work from outside; when either end stops, the other does too.  
    Checked by: GateServerTest theScriptBringsTheAddressAndEndsWithTheGate; on the phone Self-Test core.gate (GateCheck)

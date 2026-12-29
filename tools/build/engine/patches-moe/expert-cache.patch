@@ -3,6 +3,9 @@ of our own, what is missing is read past the system's page cache, and threads wi
 into memory the rows are rearranged where that makes them faster on this chip (measured when a model starts, on its own weights), and so
 are the weights every token needs; the file stays as it is and no second copy of it is made. A model that rests gives everything back.
 Off unless asked for: llama-server --expert-cache MB.
+GGML_CORES names the cores to compute on, the fastest first: a thread stays on its own core and the weights every token needs are
+multiplied in parts that whoever is free takes next, so one slower core does not hold up the others. GGML_EXPERT_CACHE_CORES names
+those that read and rearrange.
 Quality (perplexity over 2,048 tokens, with and without rearranging): MiniCPM5-15B 23.3 and 23.2, gpt-oss 20B 83.6 and 84.5: the same.
 
 diff --git a/common/common.cpp b/common/common.cpp
@@ -30,9 +33,27 @@ index 84c8145..fdaabb9 100644
      options.push_back({ "*",           "-prexp-t, --prefetch-experts-threads N",
                                                                          "number of expert prefetch workers, tune to drive speed/type (default: auto)"});
 diff --git a/ggml/src/CMakeLists.txt b/ggml/src/CMakeLists.txt
-index 9bd1784..6ab7681 100644
+index 9bd1784..ba3b3de 100644
 --- a/ggml/src/CMakeLists.txt
 +++ b/ggml/src/CMakeLists.txt
+@@ -11,7 +11,7 @@ if (GGML_MAX_SRC)
+ endif()
+ 
+ # enable libstdc++ assertions for debug builds
+-if (CMAKE_SYSTEM_NAME MATCHES "Linux")
++if (CMAKE_SYSTEM_NAME MATCHES "Linux|Android")
+     add_compile_definitions($<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
+ endif()
+ 
+@@ -1325,7 +1325,7 @@ endif()
+ 
+ # Data types, macros and functions related to controlling CPU affinity and
+ # some memory allocation are available on Linux through GNU extensions in libc
+-if (CMAKE_SYSTEM_NAME MATCHES "Linux")
++if (CMAKE_SYSTEM_NAME MATCHES "Linux|Android")
+     add_compile_definitions(_GNU_SOURCE)
+ endif()
+ 
 @@ -1377,6 +1377,8 @@ add_library(ggml
              ggml-alloc.c
              ggml-backend.cpp
@@ -44,10 +65,10 @@ index 9bd1784..6ab7681 100644
              ggml-quants.h
 diff --git a/ggml/src/ggml-expert-cache.cpp b/ggml/src/ggml-expert-cache.cpp
 new file mode 100644
-index 0000000..22bac00
+index 0000000..4f6a368
 --- /dev/null
 +++ b/ggml/src/ggml-expert-cache.cpp
-@@ -0,0 +1,434 @@
+@@ -0,0 +1,441 @@
 +// Meridian's expert cache (ggml-expert-cache.h). (Meridian, GPL-3.0-or-later)
 +//
 +// A mixture of experts reads a few of its experts for every token. Mapped from the file they lie in the system's page cache, and a
@@ -84,6 +105,7 @@ index 0000000..22bac00
 +
 +#if defined(__linux__)
 +#include <fcntl.h>
++#include <sched.h>
 +#include <sys/mman.h>
 +#include <unistd.h>
 +#include <cerrno>
@@ -201,6 +223,12 @@ index 0000000..22bac00
 +        p = q.front(); q.pop_front(); return true;
 +    }
 +    void lane() {
++        // reading and rearranging are left to the cores that do not compute (GGML_EXPERT_CACHE_CORES, "0,1,2"), when there are some
++        if (const char * v = getenv("GGML_EXPERT_CACHE_CORES")) {
++            cpu_set_t s; CPU_ZERO(&s); int n = 0;
++            while (*v) { char * e; const long k = strtol(v, &e, 10); if (e == v) break; if (k >= 0 && k < CPU_SETSIZE) { CPU_SET(k, &s); n++; } v = *e ? e + 1 : e; }
++            if (n && sched_setaffinity(0, sizeof s, &s) != 0) fprintf(stderr, "expert cache: the readers stay on the computing cores (%s)\n", strerror(errno));
++        }
 +        std::unique_lock<std::mutex> l(m);
 +        for (;;) {
 +            Piece p; cv.wait(l, [&] { return stop || !now.empty() || !soon.empty(); });
@@ -530,7 +558,7 @@ index 0000000..45fa8a9
 +}
 +#endif
 diff --git a/ggml/src/ggml.c b/ggml/src/ggml.c
-index 8f84c75..8187231 100644
+index 8f84c75..d7e5ced 100644
 --- a/ggml/src/ggml.c
 +++ b/ggml/src/ggml.c
 @@ -13,6 +13,7 @@
@@ -541,7 +569,96 @@ index 8f84c75..8187231 100644
  #include "iqk/iqk_quantize.h"
  #include "iqk/iqk_cpu_ops.h"
  #if GGML_USE_IQK_MULMAT
-@@ -19972,6 +19973,10 @@ struct mmid_row_mapping {
+@@ -19660,6 +19661,60 @@ static bool ggml_nt_aec_fold(const struct ggml_cgraph * cgraph, int node_n, cons
+ 
+ #endif
+ 
++// ---- the phone's cores (Meridian) ----
++// A phone has cores of two or three kinds. GGML_CORES names the ones to work on, the fastest first ("9,8,7,6,5,4"): the first
++// thread stays on the first, the second on the second, and so on. A multiplication cut into equal parts then ends when the slowest
++// core is done, so it is cut into more parts than there are cores, and whoever is free takes the next one.
++// (The experts of a mixture were shared out like that already; this is for the weights every token needs.)
++#if defined(__linux__)
++#include <sched.h>
++#endif
++#define GGML_SHARED_NODES 16384
++static atomic_int g_shared[GGML_SHARED_NODES];   // per node of the graph: the next part to take
++static int g_core[64], g_cores = -1;
++
++static void ggml_cores_read(void) {
++    if (g_cores >= 0) return;
++    int n = 0; const char * v = getenv("GGML_CORES");
++    while (v && *v && n < 64) { char * e; long c = strtol(v, &e, 10); if (e == v) break; if (c >= 0 && c < 1024) g_core[n++] = (int) c; v = *e ? e + 1 : e; }
++    g_cores = n;
++}
++static void ggml_cores_ready(const struct ggml_cgraph * cgraph) {   // before the threads start on a graph
++    ggml_cores_read(); if (g_cores < 2) return;
++    const int n = cgraph->n_nodes < GGML_SHARED_NODES ? cgraph->n_nodes : GGML_SHARED_NODES;
++    for (int i = 0; i < n; i++) atomic_store_explicit(&g_shared[i], 0, memory_order_relaxed);
++}
++static void ggml_core_take(int ith) {
++#if defined(__linux__)
++    static _Thread_local int on = -1;
++    if (ith >= g_cores || on == g_core[ith]) return;
++    cpu_set_t s; CPU_ZERO(&s); CPU_SET(g_core[ith], &s);
++    if (sched_setaffinity(0, sizeof(s), &s) == 0) on = g_core[ith];   // a core Android keeps for itself: the thread stays where it may be
++#else
++    (void) ith;
++#endif
++}
++#if GGML_USE_IQK_MULMAT
++static bool ggml_mul_mat_parts(const struct ggml_cgraph * cgraph, int node_n, const struct ggml_tensor * dst, const void * b, int type_b, size_t row, int ith, int nth, const struct iqk_exact_cols * ec) {
++    const struct ggml_tensor * a = dst->src[0], * b_t = dst->src[1];
++    const size_t nb12 = row*b_t->ne[1];
++    const int64_t weigh = a->ne[0]*a->ne[1]*b_t->ne[1];
++    int n = nth;
++    if (g_cores > 1 && nth > 1 && !ec && cgraph && node_n >= 0 && node_n < GGML_SHARED_NODES && a->ne[2]*a->ne[3]*b_t->ne[2]*b_t->ne[3] == 1 && weigh >= (1 << 18)) {
++        n = nth*4; if (n > a->ne[1]/32) n = (int)(a->ne[1]/32); if (n < nth) n = nth;
++    }
++#define GGML_PART(k, n) iqk_mul_mat_4d(a->ne[1], b_t->ne[1], a->ne[0], a->ne[2], a->ne[3], b_t->ne[2], b_t->ne[3], a->nb[2], a->nb[3], nb12, nb12*b_t->ne[2], \
++        dst->nb[2]/sizeof(float), dst->nb[3]/sizeof(float), a->type, a->data, a->nb[1], type_b, b, row, (float *) dst->data, dst->nb[1]/sizeof(float), k, n, ec)
++    if (n == nth) return GGML_PART(ith, nth);
++    // No part may ever be asked for behind the last one: the splitter counts on past the end and writes into foreign memory.
++    // Whoever finds everything taken is done and right: types that cannot be multiplied turn a thread away at its first part, and
++    // there are at least as many parts as threads, so nobody would have found the list empty.
++    for (int k; (k = atomic_fetch_add_explicit(&g_shared[node_n], 1, memory_order_relaxed)) < n; ) if (!GGML_PART(k, n)) return false;
++    return true;
++#undef GGML_PART
++}
++#endif
++
+ static int ggml_compute_forward_mul_mat(
+         const struct ggml_compute_params * params,
+               struct ggml_tensor * dst,
+@@ -19782,12 +19837,7 @@ static int ggml_compute_forward_mul_mat(
+         const bool fold = ggml_nt_aec_fold(cgraph, node_n, dst, src1, &ec);
+         const int numa_result = ggml_numa_mul_mat(dst, vec_dot_type, wdata,
+                 row_size, row_size*ne11, row_size*ne11*ne12, ith, nth, fold ? &ec : NULL);
+-        const bool done = numa_result >= 0 ? numa_result : iqk_mul_mat_4d(ne01, ne11, ne00,
+-                    ne02, ne03, ne12, ne13, nb02, nb03, row_size*ne11, row_size*ne11*ne12,
+-                    nb2/sizeof(float), nb3/sizeof(float),
+-                    src0->type, src0->data, nb01,
+-                    vec_dot_type, wdata, row_size,
+-                    (float *)dst->data, nb1/sizeof(float), ith, nth, fold ? &ec : NULL);
++        const bool done = numa_result >= 0 ? numa_result : ggml_mul_mat_parts(cgraph, fold ? -1 : node_n, dst, wdata, vec_dot_type, row_size, ith, nth, fold ? &ec : NULL);
+         if (done) {
+             if (fold) ++node_n;
+             if (!cgraph || type == GGML_TYPE_F8_E4M3_KS) return node_n;
+@@ -19811,12 +19861,7 @@ static int ggml_compute_forward_mul_mat(
+                 const bool fold_next = ggml_nt_aec_fold(cgraph, node_n + 1, dst_next, src1, &ec_next);
+                 const int numa_next = ggml_numa_mul_mat(dst_next, vec_dot_type, wdata,
+                         row_size, row_size*ne11, row_size*ne11*ne12, ith, nth, fold_next ? &ec_next : NULL);
+-                const bool done_next = numa_next >= 0 ? numa_next : iqk_mul_mat_4d(src0_next->ne[1], ne11, ne00,
+-                    src0_next->ne[2], src0_next->ne[3], ne12, ne13, src0_next->nb[2], src0_next->nb[3], row_size*ne11, row_size*ne11*ne12,
+-                    dst_next->nb[2]/sizeof(float), dst_next->nb[3]/sizeof(float),
+-                    src0_next->type, src0_next->data, src0_next->nb[1],
+-                    vec_dot_type, wdata, row_size,
+-                    (float *)dst_next->data, dst_next->nb[1]/sizeof(float), ith, nth, fold_next ? &ec_next : NULL);
++                const bool done_next = numa_next >= 0 ? numa_next : ggml_mul_mat_parts(cgraph, fold_next ? -1 : node_n + 1, dst_next, wdata, vec_dot_type, row_size, ith, nth, fold_next ? &ec_next : NULL);
+                 if (!done_next) break;
+                 ++node_n;
+                 if (fold_next) ++node_n;
+@@ -19972,6 +20017,10 @@ struct mmid_row_mapping {
      int32_t i2;
  };
  
@@ -552,7 +669,7 @@ index 8f84c75..8187231 100644
  #define GGML_MOE_ACT_WORK_SIZE (256*1024)
  
  static size_t ggml_moe_act_work_size(void) {
-@@ -20064,11 +20069,10 @@ static size_t ggml_moe_act_q8_size(const struct ggml_tensor * act, enum ggml_typ
+@@ -20064,11 +20113,10 @@ static size_t ggml_moe_act_q8_size(const struct ggml_tensor * act, enum ggml_typ
  #if GGML_USE_IQK_MULMAT && defined(GGML_EXPERT_CHUNKING)
  static void ggml_moe_up_act_chunk(
          const struct ggml_tensor * up, const struct ggml_tensor * act, enum ggml_type act_type, char * act_q8,
@@ -565,7 +682,7 @@ index 8f84c75..8187231 100644
      const size_t src1_row_size = ggml_row_size(vec_dot_type, src0->ne[0]);
      const size_t act_row_size  = ggml_row_size(act_type, up->ne[0]);
      const int    n_block       = ggml_moe_act_block_size(act_type);
-@@ -20130,7 +20134,8 @@ static void ggml_compute_forward_mul_mat_id(
+@@ -20130,7 +20178,8 @@ static void ggml_compute_forward_mul_mat_id(
  
  #if GGML_USE_IQK_MULMAT
      const int numa_node = ggml_numa_node_for_thread(ith, nth);
@@ -575,7 +692,7 @@ index 8f84c75..8187231 100644
  #endif
      const enum ggml_type type = src0->type;
  
-@@ -20240,6 +20245,10 @@ static void ggml_compute_forward_mul_mat_id(
+@@ -20240,6 +20289,10 @@ static void ggml_compute_forward_mul_mat_id(
  #endif
      ggml_numa_shard_require(src0, ne01, own_path, "mul_mat_id");
  
@@ -586,7 +703,7 @@ index 8f84c75..8187231 100644
      if (ith == 0) {
          atomic_store(&params->shared->current_chunk, nth);
          if (own_x) {
-@@ -20265,6 +20274,8 @@ static void ggml_compute_forward_mul_mat_id(
+@@ -20265,6 +20318,8 @@ static void ggml_compute_forward_mul_mat_id(
              MAX(1, MIN(own_nth, (int)(e_nr / 32)));
          float * act_work = act ? (float *)(GGML_PAD((uintptr_t)(matrix_rows + n_as*ne12), 64) + ith*ggml_moe_act_work_size()) : NULL;
  
@@ -595,7 +712,7 @@ index 8f84c75..8187231 100644
          int total_chunks = 0;
          for (int a = 0; a < n_as; a++) {
              if (matrix_row_counts[a] > 0) total_chunks += chunks_per_expert;
-@@ -20277,7 +20288,8 @@ static void ggml_compute_forward_mul_mat_id(
+@@ -20277,7 +20332,8 @@ static void ggml_compute_forward_mul_mat_id(
          while (chunk_id < total_chunks) {
              // Map global chunk_id to (expert_index, local_chunk_index)
              int acc = 0, cur_a = -1, local_chunk = 0;
@@ -605,7 +722,7 @@ index 8f84c75..8187231 100644
                  if (matrix_row_counts[a] == 0) continue;
                  if (chunk_id < acc + chunks_per_expert) {
                      cur_a = a;
-@@ -20287,10 +20299,11 @@ static void ggml_compute_forward_mul_mat_id(
+@@ -20287,10 +20343,11 @@ static void ggml_compute_forward_mul_mat_id(
                  acc += chunks_per_expert;
              }
  
@@ -618,7 +735,7 @@ index 8f84c75..8187231 100644
                          matrix_rows + cur_a*ne12, matrix_row_counts[cur_a], vec_dot_type, (const char *)wdata_mm, act_work);
              }
              else if (!iqk_mul_mat_moe(e_nr, matrix_row_counts[cur_a], ne00, ne11,
-@@ -20337,6 +20350,7 @@ IQK_MulMat_Not_Available0:;
+@@ -20337,6 +20394,7 @@ IQK_MulMat_Not_Available0:;
                                    //
  #if GGML_USE_IQK_MULMAT
          if (ne13 == 1 && dst->type == GGML_TYPE_F32) {
@@ -626,7 +743,7 @@ index 8f84c75..8187231 100644
             if (!iqk_mul_mat_moe(nr0, nr1, ne00, ne11,
                         src0->type, src0_data + cur_a*nb02, nb01, ///ggml_type_size(src0->type),
                         vec_dot_type, (const char *)wdata, row_size, ///ggml_type_size(vec_dot_type),
-@@ -20488,8 +20502,12 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
+@@ -20488,8 +20546,12 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
      const int nth = params->nth;
  
      const int numa_node = ggml_numa_node_for_thread(ith, nth);
@@ -641,7 +758,7 @@ index 8f84c75..8187231 100644
      const char * const up_b_data   = up_b   ? (const char *) ggml_numa_tensor_data(up_b,   numa_node) : NULL;
      const char * const gate_b_data = gate_b ? (const char *) ggml_numa_tensor_data(gate_b, numa_node) : NULL;
  
-@@ -20598,6 +20616,8 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
+@@ -20598,6 +20660,8 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
          }
      }
  
@@ -650,7 +767,7 @@ index 8f84c75..8187231 100644
  #if defined GGML_EXPERT_CHUNKING
  
      const int64_t nr0_base = src0_2 ? ne01 : ne01/2;
-@@ -20636,15 +20656,19 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
+@@ -20636,15 +20700,19 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
          if (matrix_row_counts[a] > 0) total_chunks_ug += chunks_per_expert_ug;
      }
  
@@ -672,7 +789,7 @@ index 8f84c75..8187231 100644
                  local_chunk = chunk_id_ug - acc;
                  break;
              }
-@@ -20653,8 +20677,8 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
+@@ -20653,8 +20721,8 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
          if (cur_a < 0) {
              break;
          }
@@ -682,7 +799,7 @@ index 8f84c75..8187231 100644
  
          const char *src0_1_cur, *src0_2_cur, *up_b_cur = NULL, *gate_b_cur = NULL;
          if (src0_2) {
-@@ -20718,6 +20742,7 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
+@@ -20718,6 +20786,7 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
          if (cne1 == 0) {
              continue;
          }
@@ -690,6 +807,22 @@ index 8f84c75..8187231 100644
  
          const char *src0_1_cur, *src0_2_cur, *up_b_cur = NULL, *gate_b_cur = NULL;
          if (src0_2) {
+@@ -32460,6 +32529,7 @@ static thread_ret_t ggml_graph_compute_thread(void * data) {
+     const struct ggml_cgraph * cgraph = state->shared->cgraph;
+     const struct ggml_cplan  * cplan  = state->shared->cplan;
+ 
++    ggml_core_take(state->ith);
+     if (!set_cpu_thread_affinity(cplan, state->ith)) {
+         set_numa_thread_affinity(state->ith, state->shared->n_threads);
+     }
+@@ -32520,6 +32590,7 @@ static int32_t g_hc_aff[GGML_HC_MAX_AFFINITY];
+ 
+ enum ggml_status ggml_graph_compute(struct ggml_cgraph * cgraph, struct ggml_cplan * cplan) {
+     ggml_numa_shard_check_graph(cgraph);
++    ggml_cores_ready(cgraph);
+     GGML_ASSERT(cplan);
+     GGML_ASSERT(cplan->n_threads > 0);
+     GGML_ASSERT(cplan->work_size == 0 || cplan->work_data != NULL);
 diff --git a/ggml/src/iqk/iqk_quantize.cpp b/ggml/src/iqk/iqk_quantize.cpp
 index 9473ef9..d35bead 100644
 --- a/ggml/src/iqk/iqk_quantize.cpp

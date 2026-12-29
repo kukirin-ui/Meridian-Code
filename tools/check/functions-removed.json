@@ -79,5 +79,9 @@
  "page parallel MeridianCareer.recordOf": "still in library/career/web/meridian-career.js for the tools; no page used it",
  "page parallel MeridianCareer.snapshot": "still in library/career/web/meridian-career.js for the tools; no page used it",
  "page parallel MeridianCareer.exportPackage": "still in library/career/web/meridian-career.js for the tools; no page used it",
- "page parallel MeridianCareer.validate": "still in library/career/web/meridian-career.js for the tools; no page used it"
+ "page parallel MeridianCareer.validate": "still in library/career/web/meridian-career.js for the tools; no page used it",
+ "button gaming id=heatstop-c": "Core's Heat Guard; Gaming's field saved a number that nobody read",
+ "button gaming id=heatstopsave": "Core's Heat Guard; the button data-heat-core opens it",
+ "button chat id=moeinmem": "nothing: it switched off our engine's own memory for experts (start-port gives it what is free)",
+ "page chat MeridianMoE.tier": "MeridianMoE.fit: the one Fit (engine/fit) decides, not the file's size"
 }

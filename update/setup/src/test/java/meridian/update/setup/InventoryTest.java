@@ -387,7 +387,7 @@ public class InventoryTest {
             + "function need(s){if(html().indexOf(s)<0){console.error('missing '+s+'\\n'+html().slice(0,500));process.exit(2);}}"
             + "function ban(s){if(html().indexOf(s)>=0){console.error('banned '+s);process.exit(3);}}"
             + "need('Meridian Core');need('MEM 80%');need('BAT 31\\u00b0');need('Termux');need('Packages');need('Models');need('Ports');need('Search');need('Files from older Meridian versions');need('Run setup');need('Look again');need('tw-opt');need('cpu build');ban('class=\"card\"');ban('<article');"
-            + "const views={health:['u-verdict','data-fold=','role=\"switch\"','>Repair<','Trust Ledger again before'],apps:['u-dot ok','The Coder writes a page'],survival:['Details','state'],care:['Run upkeep','Details'],learn:['Export','Details'],net:['Hard offline','Network probe','Run again'],about:['4.0.0','Core itself uses']};"
+            + "const views={health:['u-verdict','data-fold=','role=\"switch\"','>Repair<','Trust Ledger again before'],apps:['u-dot ok','The Coder writes a page'],survival:['Details','Checked thoroughly','is sound'],care:['Run upkeep','Details','Last run','data-fold='],learn:['Export now','Waiting to be exported'],net:['Hard offline','Network probe','Run again'],about:['4.0.0','Core itself uses']};"
             + "Object.keys(views).forEach(function(id){c.coreView(id);flush();views[id].forEach(need);ban('class=\"card\"');if((html().match(/class=\"tw-page\"/g)||[]).length!==1)process.exit(4);});"
             + "c.coreView('health');flush();"
             + "if(/<button[^>]*>[^<]*Trust Ledger/.test(html())){console.error('fix text is a button');process.exit(5);}";
@@ -674,6 +674,10 @@ public class InventoryTest {
             assertNotEquals(0, lastCode);
             assertTrue(metered, metered.contains("The ready-built engine waits for Wi-Fi or Download now."));
             assertEquals(1, Files.readAllLines(log).size());
+            /* the package lies in the phone's Download folder: nothing is downloaded, and nothing waits */
+            Path down = Files.createDirectories(meter.resolve("storage/shared/Download")); Files.writeString(down.resolve("meridian-engine-old.tar.gz"), "another"); Files.copy(pkg.tar, down.resolve("meridian-engine-new.tar.gz"));
+            String here = run(meter, bin, List.of("bash", SCRIPT, "--build", want.toString()), null, null, Map.of("MERIDIAN_CPUINFO", cpuinfo(tmp, true).toString(), "MERIDIAN_METERED", "1"));
+            assertEquals(here, 0, lastCode); assertEquals("prebuilt-server\n", Files.readString(meter.resolve(".meridian/ports/8082/bin/llama-server"))); assertEquals(1, Files.readAllLines(log).size());
         } finally { delete(tmp); }
     }
 

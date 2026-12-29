@@ -10,6 +10,17 @@
   if (W.CoreClaude) return;
   /* version, what the owner saw, what it was. "" = still open. A line gets its version in the same change that repairs it. */
   var FOUND = [
+    ["4.2.7", "Your questions went past MiniCPM to the small model", "Chat only knew the models it had started itself. Now it reads what really runs on each port and asks that."],
+    ["4.2.7", "Asked for a table, Qwen wrote sentences", "It did so with its chat adapter and Chat's rules together. Each alone gives a table, so for a table, a list or JSON it now answers without the adapter."],
+    ["4.2.7", "Chat refused Qwen 35B, which was on the phone", "Its page for large models had limits of its own: files over 20 GB only with 60 GB of free storage. The one Fit decides now."],
+    ["4.2.7", "One switch copied a whole large model into memory", "\"Hold the experts in memory\" turned off what our engine keeps in memory by itself. The switch is gone and taken back where it was on."],
+    ["4.2.7", "Anything in Termux could change Meridian's own files", "Core keeps their seal now, looks every day, and Setup puts back what something else changed."],
+    ["4.2.7", "The fast cores waited for one another", "Threads wandered from core to core. Each has its own now: 14 tokens a second instead of 12 with MiniCPM."],
+    ["4.2.7", "Core said \"Not set: exit 0\" although it was done", "It read the line Termux adds at the end instead of the job's own last words, in eight places."],
+    ["4.2.7", "Chat could stop a model at 85 °C of the processor", "It had a heat guard of its own beside Core's. Gaming saved a limit that nobody read. Now there is one, in Core."],
+    ["4.2.7", "An agent's calls failed about every second time", "They never reached the phone. The tunnel now tries ten calls before it gives the address, and takes the other protocol when two fail. Still to be seen on the phone."],
+    ["4.2.7", "The question to allow a command was easy to miss", "It showed for a few seconds. Now it comes again until you answer it."],
+    ["4.2.7", "Lines of the Framework page lay on one another", "Rows were pressed into the height of the screen. Now the page scrolls."],
     ["4.2.6", "A restart took your heat choice away, and the page did not say so", "Android forgets it when the phone restarts. Core now puts your profile back as soon as it is connected, and writes it down."],
     ["4.2.6", "The driver switches for all ports reached no port", "Tweaks wrote them down and no start read them. Now every port does, and a port's own switches win."],
     ["4.2.6", "A large mixture of experts could close every app", "llama.cpp copied the whole model into memory, 8.5 GB at once. A mapped one is now never copied."],
@@ -46,7 +57,7 @@
     ["", "Gaming shows the GPU at 0%", "Not checked yet whether that is a real reading."],
     ["", "Other apps' notifications show in pictures", "A picture for an agent should leave them out."],
     ["", "Setup and the theme page are long", "They need about three screens at 85%."],
-    ["", "MiniCPM writes slower than on 6 December", "Then the phone had 8.9 GB free for it, now 4.6 to 7."]
+    ["", "Search by meaning did not finish its index", "32 of 3,544 cards on 29 December. To be looked at on the phone."]
   ];
   var WORDS = { phone_look: "Looked at the screen", phone_touch: "Touched the screen", phone_record: "Filmed the screen", phone_status: "Read the phone's state", phone_action: "Did a phone action", app_open: "Opened an app", app_stop: "Stopped an app", app_log: "Read an app's log",
     app_list: "Listed the apps", app_install: "Installed an app", app_remove: "Removed an app", run_command: "Ran a command", run_code: "Ran a program", self_test: "Ran Self-Test", system_health: "Read Health", switches: "Used the switches", back_to_chat: "Brought you back to the chat", tell_owner: "Wrote to you",

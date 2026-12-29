@@ -19,7 +19,8 @@ message adds an image, a file or .zip, something From Files, a Prompt, or search
 Tweaks is where the models on this phone are: each with its name, size and whether it runs now, the files in Termux's models
 folder, and Hugging Face for new ones. The Fit check says which of your models fits this phone now (memory and heat). A model
 too big for the free memory is the most common reason Android stops a long answer. Which model each port runs is also in
-Core › Models.
+Core › Models. Ports begins with the models drawn: Memory (what each one holds) and Speed (every answer, in tokens a second). Heat
+Guard is one for all five apps and set in Core; Tweaks › Guard shows its rule and opens it.
 
 ## Lessons, skills and the knowledge pack
 The Shared library keeps what the family learned. Skills shows the skill branches and sub-branches. The Recipe pack is the

@@ -32,6 +32,7 @@ final class Trip {
     void step(String client, String tool, Map<String, Object> args, long began, boolean ok, String why) {
         long ms = SystemClock.elapsedRealtime() - began; log.step(began - t0, System.currentTimeMillis() - ms, client, tool, args, ms, ok, why); fresh = true;
     }
+    void note(String text) { log.note(SystemClock.elapsedRealtime() - t0, text); fresh = true; }
     /** an agent does something now: readings run */
     synchronized void awake() {
         used = SystemClock.elapsedRealtime();

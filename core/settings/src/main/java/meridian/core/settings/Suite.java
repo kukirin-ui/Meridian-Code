@@ -21,6 +21,7 @@ import java.util.Map;
  *   net      the internet: master (the whole family), core (Core's own requests), hard (Android's VPN routes the family's and
  *            Termux's traffic to nowhere, so nothing reaches the internet whatever asks). Each app also has its own switch,
  *            kept in that app so it works alone; an app goes online only when its own switch and master are both on.
+ *            mobile: the owner's lasting yes to large downloads on mobile data (off: Core asks each time; abroad it always asks)
  *
  * Pure Java (no Android), so the rules are tested on any JVM. Moved from Clean-Meridian's Core (mind/Suite.java); its stored
  * form (read, json) and the internet rule (netAllowed) were in Mind.java and are here now, with the rules they follow.
@@ -48,7 +49,7 @@ public final class Suite {
         public final int[] heat = { 45, 85, 80, 75 }, safe = { 38, 70, 65, 60 };
         public int holdMin = 5;
         public final Map<String, Integer> own = new LinkedHashMap<>();
-        public boolean netMaster = true, netCore = true, netHard;
+        public boolean netMaster = true, netCore = true, netHard, netMobile;
         /** when the owner last changed something (0: never, the defaults are in force) */
         public long at;
 
@@ -70,12 +71,13 @@ public final class Suite {
         return null;
     }
 
-    /** One internet switch: master, core or hard. */
+    /** One internet switch: master, core, hard or mobile. */
     public static String net(State s, String key, boolean on) {
         if ("master".equals(key)) s.netMaster = on;
         else if ("core".equals(key)) s.netCore = on;
         else if ("hard".equals(key)) s.netHard = on;
-        else return "net switch must be master, core or hard";
+        else if ("mobile".equals(key)) s.netMobile = on;
+        else return "net switch must be master, core, hard or mobile";
         return null;
     }
 
@@ -142,7 +144,7 @@ public final class Suite {
         for (int i = 0; i < SENSORS.length; i++) { heat.put(SENSORS[i], (double) s.heat[i]); safe.put(SENSORS[i], (double) s.safe[i]); }
         heat.put("holdMin", (double) s.holdMin);
         Map<String, Object> own = new LinkedHashMap<>(); for (Map.Entry<String, Integer> e : s.own.entrySet()) own.put(e.getKey(), (double) e.getValue());
-        net.put("master", s.netMaster); net.put("core", s.netCore); net.put("hard", s.netHard);
+        net.put("master", s.netMaster); net.put("core", s.netCore); net.put("hard", s.netHard); net.put("mobile", s.netMobile);
         o.put("helpers", h); o.put("heat", heat); o.put("safe", safe); o.put("own", own); o.put("net", net); o.put("at", (double) s.at);
         return Json.json(o);
     }
@@ -166,7 +168,7 @@ public final class Suite {
         }
         if (o.get("heat") instanceof Map && ((Map<String, Object>) o.get("heat")).get("holdMin") instanceof Number) hold(s, ((Number) ((Map<String, Object>) o.get("heat")).get("holdMin")).doubleValue());
         if (o.get("own") instanceof Map) for (Map.Entry<String, Object> e : ((Map<String, Object>) o.get("own")).entrySet()) if (e.getValue() instanceof Number) own(s, e.getKey(), ((Number) e.getValue()).doubleValue());
-        if (o.get("net") instanceof Map) { Map<String, Object> n = (Map<String, Object>) o.get("net"); for (String k : new String[] { "master", "core", "hard" }) if (n.get(k) instanceof Boolean) net(s, k, (Boolean) n.get(k)); }
+        if (o.get("net") instanceof Map) { Map<String, Object> n = (Map<String, Object>) o.get("net"); for (String k : new String[] { "master", "core", "hard", "mobile" }) if (n.get(k) instanceof Boolean) net(s, k, (Boolean) n.get(k)); }
         if (o.get("at") instanceof Number) s.at = ((Number) o.get("at")).longValue();
         return s;
     }
@@ -175,7 +177,7 @@ public final class Suite {
     public static boolean netAllowed(State s, String url) { return local(url) || (s.netMaster && s.netCore); }
 
     /**
-     * An app's change {helpers?:{gaming:false}, heat?:{on?, cpu?...}, safe?:{...}, net?:{master?, core?, hard?}}, applied to s.
+     * An app's change {helpers?:{gaming:false}, heat?:{on?, cpu?...}, safe?:{...}, net?:{master?, core?, hard?, mobile?}}, applied to s.
      * Returns the refusals (nothing applied by the caller when there are any); what: the words for each change made.
      * Hard offline is Android's VPN: only Core starts it (Android asks the owner there), so only Core sets it.
      */
