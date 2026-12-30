@@ -1,4 +1,4 @@
-# Meridian Family 4.2.7
+# Meridian Family 4.2.8
 
 **On-Device Android Lab, Sandbox-Verified Fixer, Deterministic Media Engine & Rootless Engineering Workbench**
 
@@ -6,7 +6,7 @@
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 [![Platform: Android 11+](https://img.shields.io/badge/platform-Android%2011%2B-3DDC84)](https://kukirin-ui.github.io/meridian-site/)
-[![Release: v4.2.7](https://img.shields.io/badge/release-v4.2.7-1F6FEB)](https://github.com/kukirin-ui/Meridian-Code/releases/latest)
+[![Release: v4.2.8](https://img.shields.io/badge/release-v4.2.8-1F6FEB)](https://github.com/kukirin-ui/Meridian-Code/releases/latest)
 [![Offline-first](https://img.shields.io/badge/offline-first-555)](phone/net-switch/)
 
 <a href="https://www.producthunt.com/posts/meridian-family?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-meridian-family" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1373199&theme=dark" alt="Meridian Family on Product Hunt" width="250" height="54" /></a>
@@ -39,15 +39,15 @@ Core › Models › Compare the models measures them on your phone, one after th
 
 **Why trust it.** All of the source is here. A repair is kept only after it ran in a sandbox and passed, every saved fact says where it comes from, and Core keeps a log on the phone that shows if anyone changed it afterwards. It is tested on one phone, a Galaxy S26; on others something may not work, and we want to hear about it.
 
-### The Five APKs (v4.2.7)
+### The Five APKs (v4.2.8)
 
 | APK | Size | Role |
 |---|---|---|
-| [meridian-core.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.7/meridian-core.apk) | 72.27 MB | **Install this first.** Setup, models, knowledge, running jobs, health |
-| [meridian-parallel.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.7/meridian-parallel.apk) | 59.97 MB | Android Lab (AVF/Builds/Runner), Fixer, Coder, Forge, Media |
-| [meridian-chat.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.7/meridian-chat.apk) | 58.53 MB | Models on the phone, Tool Agent, Model Lab, Score Cards |
-| [meridian-gaming.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.7/meridian-gaming.apk) | 55.99 MB | Live Telemetry, Thermal Bench, Game Bubble & Profiles |
-| [meridian-nullcloud.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.7/meridian-nullcloud.apk) | 55.77 MB | Research Studio, PDF/Web Cache, Morning Radar |
+| [meridian-core.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.8/meridian-core.apk) | 72.13 MB | **Install this first.** Setup, models, knowledge, running jobs, health |
+| [meridian-parallel.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.8/meridian-parallel.apk) | 59.97 MB | Android Lab (AVF/Builds/Runner), Fixer, Coder, Forge, Media |
+| [meridian-chat.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.8/meridian-chat.apk) | 58.54 MB | Models on the phone, Tool Agent, Model Lab, Score Cards |
+| [meridian-gaming.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.8/meridian-gaming.apk) | 56.00 MB | Live Telemetry, Thermal Bench, Game Bubble & Profiles |
+| [meridian-nullcloud.apk](https://github.com/kukirin-ui/Meridian-Code/releases/download/v4.2.8/meridian-nullcloud.apk) | 55.78 MB | Research Studio, PDF/Web Cache, Morning Radar |
 
 ### First steps
 
@@ -58,7 +58,7 @@ Core › Models › Compare the models measures them on your phone, one after th
 
 ### Links
 
-- **[GitHub Releases](https://github.com/kukirin-ui/Meridian-Code/releases/latest)**: Latest signed APKs (v4.2.7) and `SHA256SUMS.txt`
+- **[GitHub Releases](https://github.com/kukirin-ui/Meridian-Code/releases/latest)**: Latest signed APKs (v4.2.8) and `SHA256SUMS.txt`
 - **[Issue Tracker](https://github.com/kukirin-ui/Meridian-Code/issues)**: Bug reports and feature requests
 - **[Project Site](https://kukirin-ui.github.io/meridian-site/)**: Documentation, interactive showcase, and release history
 - **[XDA Developer Thread](https://xdaforums.com/t/app-11-gplv3-meridian-family-4-0-5-on-device-android-lab-avf-vm-on-phone-builds-sandbox-fixer-media-engine-rootless-workbench.4813857/)**: Community discussion and technical Q&A
@@ -130,10 +130,10 @@ Meridian is built around three engineering principles, each backed by concrete s
 
 ---
 
-## Release Details (v4.2.7)
+## Release Details (v4.2.8)
 
 <details>
-<summary><strong>Signing Certificate & SHA-256 Checksums (v4.2.7)</strong></summary>
+<summary><strong>Signing Certificate & SHA-256 Checksums (v4.2.8)</strong></summary>
 
 All five APKs are signed with the same release certificate so they update cleanly and only bind to each other:
 
@@ -142,15 +142,15 @@ Certificate SHA-256:
 18:58:EA:52:80:F2:7D:41:68:1B:73:DC:32:D7:AF:CD:69:39:21:DE:E2:97:B8:A3:8B:23:98:89:10:95:FA:B7
 ```
 
-APK SHA-256 checksums (published in `SHA256SUMS.txt` on the [v4.2.7 release page](https://github.com/kukirin-ui/Meridian-Code/releases/tag/v4.2.7)):
+APK SHA-256 checksums (published in `SHA256SUMS.txt` on the [v4.2.8 release page](https://github.com/kukirin-ui/Meridian-Code/releases/tag/v4.2.8)):
 
 <!-- sums -->
 ```text
-b67553c7ccf991fed20aaedd4be1b6328229d554220ccd097aa1858e933fd892  meridian-core.apk
-af480dbb8702e2c355bf1dc208a9735fed7b031a45cc156fc6c4a50592314f5e  meridian-parallel.apk
-c8001d38df76d82ad3dc39e3ec5a9065cdc67b77e232b545cbfed8c3ff6f679d  meridian-chat.apk
-579a397f5c1ac7c8883b8e1d8db78859fc5c67d2ad033d5383ba4d643b1cf953  meridian-gaming.apk
-b22dac93865911bfea61edc88fab5b75776f779986f1286b299a5b479bb29eb8  meridian-nullcloud.apk
+c2cd9d6d20b1240e0875d3baf6b0cd44400177cd2c3a2380b7c902bfd5efccc3  meridian-core.apk
+e19986c7c2da6b81dc55f0da713a14904abacd80ed7890414f3d926343e97506  meridian-parallel.apk
+ea8bf8008cc91a9cf46951c27034a737804e4c8b49dec0c4ccee3d9288c30bed  meridian-chat.apk
+036c76dd3d6a6ff448e38b91c7faa011048bfed32780f04621b144e13aff8de1  meridian-gaming.apk
+789c5a51c4a061b3827f0f52656acb2b70f56409b9151982ec8bff63ded719de  meridian-nullcloud.apk
 ```
 <!-- /sums -->
 
@@ -252,4 +252,4 @@ Please include reproduction steps and relevant logs whenever possible.
 
 Designed and directed by Alen Požun, and written with AI coding agents as recorded in commit `Co-Authored-By` lines. Contact: kalyx.solutions@proton.me.
 
-*Meridian Family 4.2.7: Five apps. One on-device engineering core. No root. No PC. No cloud dependency for the core workflows.*
+*Meridian Family 4.2.8: Five apps. One on-device engineering core. No root. No PC. No cloud dependency for the core workflows.*
