@@ -353,6 +353,7 @@
   function say(text, cs, opt) {
     opt = opt || {}; panel(); show(true);
     if (box.classList.contains("mini")) { if (opt.think) box.classList.add("think"); else { box.classList.remove("mini"); box.classList.remove("think"); } }   /* small while she thinks, whole for what she says */
+    var field = box.querySelector("input"); if (field && field.placeholder === "Your name") field.placeholder = "Talk to me…";   /* the name was given or skipped: the field is for talking again */
     chips = cs || [];
     if (reroute && !opt.think && !opt.aside) { var rr = reroute; reroute = null; if (Date.now() - rr.at < 120000) chips = chips.concat([C("Give it to another part…", function () { elsewhere(rr.text, "chat", false); })]); }
     box.querySelector(".mau-t").innerHTML = esc(text) + (opt.note ? "<small>" + esc(opt.note) + "</small>" : "");

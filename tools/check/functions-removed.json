@@ -83,5 +83,9 @@
  "button gaming id=heatstop-c": "Core's Heat Guard; Gaming's field saved a number that nobody read",
  "button gaming id=heatstopsave": "Core's Heat Guard; the button data-heat-core opens it",
  "button chat id=moeinmem": "nothing: it switched off our engine's own memory for experts (start-port gives it what is free)",
- "page chat MeridianMoE.tier": "MeridianMoE.fit: the one Fit (engine/fit) decides, not the file's size"
+ "page chat MeridianMoE.tier": "MeridianMoE.fit: the one Fit (engine/fit) decides, not the file's size",
+ "button core data-go=aurora": "EZ Mode's line for Aurora (line(), data-go is written from its id)",
+ "button core data-go=health": "Main's and EZ Mode's tile Needs you and the line Health (tile() and line())",
+ "button core data-go=security": "EZ Mode's line for wireless debugging (line())",
+ "button core data-start=setup.run": "goBtn('setup.run'): the one Run setup at the top of Setup"
 }

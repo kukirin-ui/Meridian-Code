@@ -177,6 +177,9 @@ function coreAnswerNow(req, who, cfg, lm) {
   });
 }
 /* a turn's request, as llama-server gets it */
+/* the word that means "answer at once": "none" switches thinking off for the Qwen and MiniCPM models. gpt-oss has no such level: its
+   makers define low, medium and high (model card, arXiv 2508.10925), "none" would stand in its prompt as a word it never learned */
+function briefly(m) { return /gpt-?oss/i.test(String(m && (m.file || m.path) || "") + " " + String(m && m.name || "")) ? "low" : "none"; }
 function bodyFor(req, lm) {
   const n = lm ? Number(meshTuneFor(lm).n) || 0 : 0;
   const body = { model: req.model || "local", messages: req.messages, stream: false, cache_prompt: true };
@@ -190,8 +193,8 @@ function bodyFor(req, lm) {
      A reply always has a cap: the owner's Max reply, else 1024 tokens (2048 when thinking). */
   const lastQ = (function () { for (let i = (req.messages || []).length - 1; i >= 0; i--) { const mm = req.messages[i]; if (mm.role === "user") return String(typeof mm.content === "string" ? mm.content : (mm.content && mm.content[0] && mm.content[0].text) || "").split("\n\n")[0].slice(0, 600); } return ""; })();
   const think = !req.noThink && turnThinks(lm, lastQ, req.route);
-  body.chat_template_kwargs = { enable_thinking: think, reasoning_effort: think ? "medium" : "low" };   /* gpt-oss cannot be switched off, only be brief: its template reads this word, the others do not know it */
-  if (!think) body.reasoning_effort = "none";
+  body.chat_template_kwargs = { enable_thinking: think };
+  if (!think) body.reasoning_effort = briefly(lm);
   body.max_tokens = n > 0 ? n : (think ? 2048 : 1024);
   Object.assign(body, samplingFor(lm, think));
   /* 3.0.00 Meridian's tools (meridian-tools.js) for a local model this phone measured as good with tools (Model Lab) */
@@ -581,7 +584,7 @@ async function goRound(res, req, who, lm, ctx) {
 async function sideJob(i, ctx) {
   const m = roleModel(i.seat), port = ROLES[i.seat] && ROLES[i.seat].port;
   if (!m || pipeState().up[i.seat] !== m.id || !window.MeridianJobs || !registeredChatPort(port)) return { verdict: "not-here", ok: false, content: "" };
-  const body = { model: m.name || "local", messages: i.messages, stream: false, temperature: 0, max_tokens: i.tokens || 160, reasoning_effort: "none", chat_template_kwargs: { enable_thinking: false, reasoning_effort: "low" } };
+  const body = { model: m.name || "local", messages: i.messages, stream: false, temperature: 0, max_tokens: i.tokens || 160, reasoning_effort: briefly(m), chat_template_kwargs: { enable_thinking: false } };
   const r = await MeridianJobs.http({ url: "http://127.0.0.1:" + port + "/v1/chat/completions", body: body }, { timeoutMs: Math.max(1, ctx.left() * 1000 - 50), prefix: "role" });
   const a = r && r.ok ? coreResult(jobRecord(r)) : { ok: false, message: String(r && r.err || "no answer") };
   return { verdict: a.ok ? "answered" : "failed", ok: !!a.ok, content: a.ok ? a.content.trim().slice(0, 4000) : "", message: a.message || "", used: [m.name] };

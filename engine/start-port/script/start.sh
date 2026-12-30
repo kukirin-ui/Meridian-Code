@@ -90,6 +90,8 @@ FT=""; if [ "$ROLE" = chat ] && [ -n "$NGL" ]; then case " $ARGS " in *" -fit "*
 # chats kept on disk (--slot-save-path in ARGS): llama-server refuses a folder that is not there, so it is made first; the
 # oldest files go when together they pass the owner's size (MB in its file "cap", 2048 when it says nothing)
 SP=$(printf '%s' " $ARGS " | sed -n 's/.* --slot-save-path \(\/[^ ]*\) .*/\1/p')
+# the folder is Meridian's own: its oldest files are deleted here, so no preset may point it at somebody else's
+case "$SP" in ''|"$HOME/.meridian/"*) ;; *) echo "BADPRESET ARGS"; exit 4;; esac; case "$SP" in */..|*/../*) echo "BADPRESET ARGS"; exit 4;; esac
 if [ -n "$SP" ] && [ "$ASK" != same ]; then
   mkdir -p "$SP" && chmod 700 "$SP"; CAP=$(cat "$SP/cap" 2>/dev/null); case "$CAP" in ''|*[!0-9]*) CAP=2048;; esac
   T=0; ls -1t "$SP" 2>/dev/null | grep '\.bin$' | while read -r F; do T=$((T + $(stat -c %s "$SP/$F" 2>/dev/null || echo 0) / 1024)); [ "$T" -gt $((CAP * 1024)) ] && rm -f "$SP/$F"; done

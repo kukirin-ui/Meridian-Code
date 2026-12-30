@@ -15,6 +15,24 @@
 
 **What it is.** Five free Android apps that turn a phone into a workbench: talk to language models that run on the phone itself, find and repair faults in code, build Android apps, read and keep what is on the web, and see and set what the hardware does. Everything runs on the phone through Termux. No account, no root, no PC.
 
+**Large models, on the phone, without a cloud.** Measured on a Galaxy S26 with 12 GB of memory, with Meridian's own engine, which keeps the experts a model needs in memory and reads the rest from storage:
+
+| Model | Tokens a second |
+|---|---|
+| MiniCPM5 15B | 14 to 16 |
+| Qwen3.5 4B | 15 |
+| gpt-oss 20B | 8.7 |
+| Qwen3.6 35B | 5.4 |
+
+Core › Models › Compare the models measures them on your phone, one after the other.
+
+**Easy from the first minute.**
+
+- **One button sets everything up.** Core › Setup says what is missing, and Run setup puts it in place in the right order.
+- **EZ or Advanced.** EZ Mode shows what matters in one window; Advanced Mode has every setting.
+- **Hold any button in Core** and it says in a sentence what it does, before you press it. The Guide leads you through a job step by step.
+- **You see what fills the phone.** The memory drawn in layers with what each model holds, the heat, and the limit at which heavy work pauses.
+
 **For whom.** People who develop for Android or tinker with it, who want language models without a cloud, or who want to know what their phone is really doing.
 
 **What to install.** Meridian Core first: it sets up Termux, keeps the models, the knowledge and the running jobs, and the other apps need it. Then add the ones you want.

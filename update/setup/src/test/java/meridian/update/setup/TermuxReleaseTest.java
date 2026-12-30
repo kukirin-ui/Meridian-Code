@@ -127,4 +127,11 @@ public class TermuxReleaseTest {
         assertEquals(java.util.Arrays.asList("com.termux.boot", "com.termux.x11"),
             TermuxRelease.removableLeftovers(java.util.Arrays.asList("com.termux", "com.termux.boot", "com.termux.x11")));
     }
+
+    @Test public void sumsUrlOnOtherHostIsRefused() {
+        String rel = app(false,
+            asset("termux-app_v0.118.3+github-debug_arm64-v8a.apk", null),
+            "{\"name\":\"termux-app_v0.118.3+github-debug_sha256sums\",\"size\":200,\"browser_download_url\":\"https://evil.example/sha256sums\"}");
+        refused(rel, "not on Termux's own GitHub");
+    }
 }

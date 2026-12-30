@@ -65,7 +65,7 @@ final class Scripts {
     /** the numbers of Meridian's own questions among the notifications (OwnerQuestion: peer/online 7460, 7461 and 7462, front/shell 7440) */
     static final Pattern FILM = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,60}");
     static final String FAR_FREE = "cmd notification list 2>/dev/null | grep -qE '\\|com\\.meridian[a-z.]*\\|(7440|7460|7461|7462)\\|' && { echo ASKING; exit 4; }\n";
-    static final String PRELUDE = "for d in /data/local/tmp /sdcard; do if mkdir -p \"$d/.meridian\" 2>/dev/null && [ -w \"$d/.meridian\" ]; then HOME=$d; break; fi; done\n";
+    static final String PRELUDE = "HOME=/data/local/tmp; mkdir -p \"$HOME/.meridian\" 2>/dev/null; chmod 700 \"$HOME/.meridian\" 2>/dev/null; [ -w \"$HOME/.meridian\" ] || { echo \"No folder of its own to work in.\"; exit 1; }\n";
     static final String PW_MON = "PV=$(cat /sys/class/power_supply/battery/voltage_now 2>/dev/null); PI=$(cat /sys/class/power_supply/battery/current_now 2>/dev/null)\n"
             + "if [ -z \"$PI\" ]; then for f in /sys/class/power_supply/*/current_now; do x=$(cat $f 2>/dev/null); if [ -n \"$x\" ] && [ \"$x\" != 0 ]; then PI=$x; d=${f%/*}; PV=$(cat $d/voltage_now 2>/dev/null); break; fi; done; fi\n"
             + "if [ -z \"$PI\" ]; then PI=$(dumpsys battery 2>/dev/null | awk -F\": *\" 'tolower($1) ~ /current now/ {print $2; exit}'); fi\n"

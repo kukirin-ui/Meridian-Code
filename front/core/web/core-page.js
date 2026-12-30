@@ -31,25 +31,24 @@
     ["main", "Main", [["main", "Overview"]]],
     ["device", "Device", [["platform", "Platform"], ["monitor", "Monitor"], ["heat", "Heat Guard"], ["governor", "Governor"], ["net", "Network", 1]]],
     ["models", "Models", [["boot", "Model ports"]]],
-    ["health", "Health", [["health", "Health"], ["selftest", "Self-Test"], ["eye", "Eye"], ["care", "Upkeep", 1], ["board", "Board", 1], ["survival", "Survival", 1]]],
-    ["knowledge", "Knowledge", [["knowledge", "Knowledge"], ["learn", "Learning", 1]]],
+    ["health", "Health", [["health", "Health"], ["care", "Upkeep"], ["selftest", "Self-Test"], ["eye", "Eye"], ["board", "Checks"]]],
+    ["knowledge", "Knowledge", [["knowledge", "Knowledge"]]],
     ["assistants", "Assistants", [["aurora", "Aurora"], ["claudelink", "Claude"], ["online", "Online access"], ["claudedid", "What it did"], ["claudefound", "Found"]]],
     ["style", "Look", [["theme", "Suite theme"], ["look", "This screen"]]],
     ["setup", "Setup", [["setup", "Setup"], ["termux", "Termux"], ["security", "Security"]]]
   ];
   /* names other apps and Aurora still use for a category that was divided */
-  var WAS = { system: "setup", voice: "aurora", claude: "claudelink", apps: "apps", theme: "theme" };
+  var WAS = { survival: "board", learn: "knowledge", system: "setup", voice: "aurora", claude: "claudelink", apps: "apps", theme: "theme" };
   var HELP = {
-    main: "The phone and Core at a glance, and the engineering playbooks Parallel keeps.",
+    main: "What Meridian does now. Tap a tile for its page; hold any button to read what it does.",
     look: "How this screen looks. Every change waits for Save & Exit.",
     platform: "The Hardware Capability Profile: what this phone is and can do, built once by Core. Each row says where its value came from.",
     monitor: "Live readings from Core (every second while Monitor is visible). They are not stored here.",
     heat: "When the phone gets hot, heavy work in all five apps stands still and goes on by itself when it has cooled.",
-    governor: "Who holds the phone's RAM, GPU and microphone, and why any heavy job waits.",
+    governor: "Which heavy work holds the phone now, and why the rest waits.",
     boot: "Which model runs on which port. Tap a line for its details.",
     health: "What waits for you. Core repairs the rest by itself.",
-    board: "Live facts from Core's station probes. Look again runs the probes now.",
-    survival: "Core's state from what it can check, and which writes the Mind takes now.",
+    board: "Whether Core and each of its parts is sound. Look again asks them now.",
     eye: "What the five apps saw wrong on their own pages, what they repaired, and what they measured before and after.",
     knowledge: "What Core knows: the Mind's records by kind and trust, what upkeep would find, and the fixes the apps proved.",
     theme: "One theme for the whole suite: start from a look, then change colours, effects, shape, type, icons, background or one app's parts. Core's own screen keeps this UEFI look. It changes on Save & Exit.",
@@ -59,7 +58,6 @@
     setup: "What this phone needs for Meridian, and what Core installs.",
     selftest: "Whole-family Self-Test (Quick ~5 min or Full ~50 min), started directly from Core without Termux.",
     care: "The Caretaker's last upkeep run.",
-    learn: "Training rows exported from verified work.",
     net: "Core's network probe.",
     claudelink: "Claude, the agent Meridian is built with: whether it is connected to this phone now.",
     claudedid: "Every step an agent took on this phone in its last visit, as Core measured it. What was typed or run is not kept.",
@@ -292,9 +290,9 @@
     healthStateWatch = stopJob(healthStateWatch);
   }
   function keepHealthStateFresh() {
-    if ((panel !== "health") && (panel !== "main" || mode !== "ez")) { stopHealthStateWatch(); return; }
+    if (panel !== "health" && panel !== "main") { stopHealthStateWatch(); return; }
     if (!healthStateWatch) healthStateWatch = every(2, function () {
-      if ((panel !== "health") && (panel !== "main" || mode !== "ez")) { stopHealthStateWatch(); return; }
+      if (panel !== "health" && panel !== "main") { stopHealthStateWatch(); return; }
       if (!healthStatePending && Date.now() - healthStateAt > 30000) requestHealthState();
     }, "health");
     if (!healthStatePending && Date.now() - healthStateAt > 30000) requestHealthState();
@@ -404,25 +402,16 @@
     var info = call("core.info", {}) || {}, prof = caps(), c = prof ? prof.caps : {}, r = call("tlm.phone", {});
     if (r && r.at) take(r); else r = lastR;
     var hs = currentHealthState() || {}, el = currentElevationState() || {};
-    var cl = (c.clusters || []).map(function (x) { return x.n + "×" + (x.maxMHz ? (x.maxMHz / 1000).toFixed(2) + " GHz" : "?"); }).join(" + ");
-    /* first of all: what you want to do. The playbooks are Parallel's workshop and stand in Advanced Mode, Main */
-    var h = '<div class="u-box u-verdict u-lead"><div><b>What do you want to do?</b><span>The Guide leads you there step by step, in all five apps.</span></div><button type="button" class="tw-b pri" data-guide="start">Guide</button></div><div class="u-grid">';
-    h += box("System", kv([["Phone", c.name || c.model || ""], ["SoC", (c.socMaker ? c.socMaker + " " : "") + (c.soc || "")], ["Core", info.version || ""], ["Profile", prof ? prof.level === "shell" ? "full (shell)" : "app level" : "not built"]]), "", "wide");
-    h += box("CPU", '<div class="u-big" data-live="cpu">' + esc(deg(r && r.cpu)) + "</div>" + kv([["Cores", c.cores ? c.cores + (cl ? " · " + cl : "") : ""]]) + graph("cpu"), "temperature");
-    h += box("GPU", '<div class="u-big" data-live="gpu">' + esc(gpuWord(r)) + "</div>" + kv([["GPU", c.gpu || ""], ["Vulkan", c.vulkan || ""]]) + graph("gpu"), r && !readingValue(r.gpu) && r.gpuBusy != null ? "load" : "temperature");
-    var mp = memPct(r);
-    h += box("Memory", '<div class="u-big"><span data-live="mem">' + (mp == null ? "—" : mp.toFixed(0)) + "</span><small>% used</small></div>" + bar(mp, "mem") + kv([["RAM", c.ramMb ? Math.round(c.ramMb / 1024) + " GB" : ""], ["Virtual RAM", virtualRam(r)]]) + graph("mem"), "");
-    var dk = r && r.disk, du = dk && dk.dataTotal ? (dk.dataTotal - dk.dataFree) / dk.dataTotal * 100 : null;
-    h += box("Storage", '<div class="u-big"><span data-live="disk">' + (du == null ? "—" : du.toFixed(0)) + "</span><small>% used</small></div>" + bar(du, "disk") + kv([["Type", c.storage || ""], ["/data free", dk && dk.dataFree ? (dk.dataFree / 1048576).toFixed(1) + " GB" : ""]]), "");
-    h += box("Health", '<div><span class="u-dot ' + (hs.needYou ? "bad" : "ok") + '"></span> ' + esc(hs.summary || healthStateError || (healthStateAt ? "Core gave no summary. Open Health." : "Checking health…")) + "</div>"
-      + TW().acts('<button type="button" class="tw-b" data-go="health">Open Health</button>'), "", "");
-    h += box("Battery", '<div class="u-big" data-live="bat">' + esc(deg(r && r.battery)) + "</div>" + kv([["Level", r && r.batt ? r.batt.level + " %" : "", "level"]]) + graph("bat"), "temperature");
-    h += box("Wireless debugging", '<div><span class="u-dot ' + (el.state === 2 ? "ok" : el.paired ? "warn" : "") + '"></span> ' + esc(el.words || "unknown") + "</div>"
-      + TW().acts('<button type="button" class="tw-b" data-go="security">Security</button>'), "", "wide");
     var aus = currentAuroraState() || {};
-    h += box("Aurora", '<div><span class="u-dot ' + (aus.enabled === false ? "" : aus.on ? "ok" : "warn") + '"></span> ' + esc(aus.enabled === false ? "off in all five apps" : aus.on ? "listening" : "on, not listening") + "</div>"
-      + TW().acts('<button type="button" class="tw-b" data-go="aurora">Aurora</button>'), "", "wide");
-    h += "</div>";
+    /* first of all: what you want to do, then what is now, then the ways people take most. All in one window */
+    var h = '<div class="u-box u-verdict u-lead"><div><b>What do you want to do?</b><span>The Guide leads you there step by step, in all five apps.</span></div><button type="button" class="tw-b pri" data-guide="start">Guide</button></div>';
+    h += nowTiles() + '<div class="u-ways">' + [["setup", "Set everything up"], ["boot", "Choose a model"], ["claudelink", "Let Claude help"], ["selftest", "Test the apps"]].map(function (w) {
+      return '<button type="button" class="tw-b" data-go="' + w[0] + '">' + esc(w[1]) + "</button>"; }).join("") + "</div>";
+    var line = function (id, name, tone, words) { return '<button type="button" class="u-state" data-go="' + id + '"><span class="u-dot ' + tone + '"></span><b>' + name + "</b><small>" + esc(words) + "</small></button>"; };
+    h += '<div class="u-states">' + line("health", "Health", hs.needYou ? "bad" : "ok", hs.summary || healthStateError || (healthStateAt ? "Core gave no summary" : "Checking health…"))
+      + line("security", "Wireless debugging", el.state === 2 ? "ok" : el.paired ? "warn" : "", el.words || "unknown")
+      + line("aurora", "Aurora", aus.enabled === false ? "" : aus.on ? "ok" : "warn", aus.enabled === false ? "off in all five apps" : aus.on ? "listening" : "on, not listening") + "</div>";
+    h += box("This phone", kv([["Name", c.name || c.model || ""], ["Chip", (c.soc || "") + (c.gpu ? " · " + c.gpu : "")], ["Memory", (c.ramMb ? Math.round(c.ramMb / 1024) + " GB" : "") + (c.storage ? " · " + c.storage : "")], ["Core", info.version || ""]]));
     return h;
   }
 
@@ -435,13 +424,33 @@
     return box("Engineering playbooks", '<div class="u-note">' + esc(words) + "</div>"
       + TW().acts('<button type="button" class="tw-b pri" data-pb="check"' + (list.length ? "" : " disabled") + ">Check the playbooks</button>"), "", "wide");
   }
+  /* now, in four tiles, each leading to its own page: what waits for you, the model that answers and how fast it was last, the heat
+     against Heat Guard's limit, the free memory */
+  var portsNow = null, portsAsked = 0;
+  function askPortsNow() {
+    if (portsAsked && Date.now() - portsAsked < 15000) return; portsAsked = Date.now();
+    start("ports.state", {}, function (r) { if (r && r.ok) { var was = JSON.stringify(portsNow); portsNow = { ports: r.ports || [], answers: (r.answers || []).slice(-1) }; if (panel === "main" && mode === "adv" && JSON.stringify(portsNow) !== was) draw(); } });
+  }
+  function tile(to, title, value, more, state, live) {
+    return '<button type="button" class="u-tile" data-go="' + to + '"><span>' + esc(title) + "</span><b" + (live ? ' data-live="' + live + '"' : "") + ">" + (state ? '<i class="u-dot ' + state + '"></i> ' : "") + esc(value) + "</b><small>" + esc(more || "") + "</small></button>";
+  }
+  function nowTiles() {
+    askPortsNow(); if (!heatState && !heatError) askHeat();
+    var r = call("tlm.phone", {}); if (r && r.at) take(r); else r = lastR;
+    var hs = currentHealthState(), up = portsNow ? portsNow.ports.filter(function (p) { return p.health === "UP" && p.role === "chat"; }) : [], a = portsNow && portsNow.answers[0], n = hs ? Number(hs.needYou) || 0 : 0;
+    var model = !portsNow ? "Looking" : up.length ? String(up[0].model || "").split("/").pop().replace(/\.(gguf|litertlm)$/i, "").replace(/-Q\d.*$/i, "") : "None runs";
+    var limit = heatState && heatState.on !== false && heatState.limit, free = r && r.memAvail ? r.memAvail / 1048576 : 0;
+    return '<div class="u-tiles">' + tile("health", "Needs you", !hs ? "Checking" : n ? n + (n === 1 ? " thing" : " things") : "Nothing", hs ? "Core repairs the rest by itself" : "", !hs ? "" : n ? "warn" : "ok")
+      + tile("boot", "Model", model, a ? "last answer " + a.tps + " tokens a second" : portsNow && !up.length ? "one starts when it is needed" : "", up.length ? "ok" : "")
+      + tile("heat", "Battery heat", deg(r && r.battery), limit ? "heavy work pauses at " + limit + " °C" : "Heat Guard", "", "bat")
+      + tile("monitor", "Memory free", free ? free.toFixed(1) + " GB" : "—", virtualRam(r) ? "virtual " + virtualRam(r) : "", "") + "</div>";
+  }
   function drawMain() {
     if (!bridge()) return disconnected();
     var prof = call("platform.profile", {}), c = prof && prof.caps ? prof.caps : {}, info = call("core.info", {}) || {};
-    var h = box("This phone", kv([["Name", c.name || ""], ["Model", c.model || ""], ["SoC", c.soc || ""], ["CPU", c.cores ? c.cores + " cores" : ""], ["GPU", c.gpu || ""], ["Vulkan", c.vulkan || ""], ["RAM", c.ramMb ? c.ramMb + " MB" : ""], ["Storage", c.storage || ""]]) + (prof && prof.caps ? "" : '<div class="u-note">Core has not built the profile yet.</div>'), prof && prof.level ? prof.level + " level" : "");
-    h += box("Core", kv([["Version", info.version || ""], ["Up", info.upMs ? Math.round(info.upMs / 60000) + " min" : ""], ["Free memory", freeWords(info)], ["Core itself uses", (String(info.memory || "").match(/Core (\d+ MB)/) || [])[1] || ""]]));
-    h += playbookBox();
-    h += box("Help", '<div class="u-note">What you want to do, how each app works and what Aurora understands. And what Meridian does right now.</div>' + TW().acts('<button type="button" class="tw-b pri" data-guide="start">Guide</button><button type="button" class="tw-b" data-sysmap="1">What it does</button>'), "", "wide");
+    var h = nowTiles() + box("Help", '<div class="u-note">What you want to do, how each app works and what Aurora understands. Hold any button in Core to read what it does.</div>' + TW().acts('<button type="button" class="tw-b pri" data-guide="start">Guide</button><button type="button" class="tw-b" data-sysmap="1">What it does now</button>'), "", "wide");
+    h += box("This phone", kv([["Name", [c.name, c.model].filter(Boolean).join(" · ")], ["Chip", [c.soc, c.cores ? c.cores + " cores" : ""].filter(Boolean).join(" · ")], ["Graphics", [c.gpu, c.vulkan ? "Vulkan " + c.vulkan : ""].filter(Boolean).join(" · ")], ["Memory", [c.ramMb ? Math.round(c.ramMb / 1024) + " GB" : "", c.storage].filter(Boolean).join(" · ")]]) + (prof && prof.caps ? "" : '<div class="u-note">Core has not built the profile yet.</div>'));
+    h += box("Core", kv([["Version", info.version || ""], ["Running for", info.upMs ? (info.upMs < 5400000 ? Math.round(info.upMs / 60000) + " min" : Math.round(info.upMs / 3600000) + " h") : ""], ["Uses", (String(info.memory || "").match(/Core (\d+ MB)/) || [])[1] || ""]]));
     if (note) h += TW().pre(note);
     return h;
   }
@@ -522,27 +531,23 @@
     var h = "", cpu = latest("cpu", r && r.cpu), gpu = latest("gpu", r && r.gpu);
     var mem = latest("mem", r ? memPct(r) : null), bat = latest("bat", r && r.battery);
     var level = latest("level", r && r.batt ? r.batt.level : null);
-    /* each chart: its title, its unit, and the value now in a live line (it changes every second with the chart) */
-    function tapeCtl(key, title) {
-      var n = tapeOf(key), i = SPEEDS.indexOf(n);
-      return '<div class="u-tape"><button type="button" class="tw-b" data-tape="' + key + '" data-faster="0" aria-label="' + esc(title) + ': slower, show more time"' + (i === SPEEDS.length - 1 ? " disabled" : "") + '>−</button><span data-tape-is="' + key + '">' + (n < 60 ? n + " s" : n / 60 + " min") + '</span><button type="button" class="tw-b" data-tape="' + key + '" data-faster="1" aria-label="' + esc(title) + ': faster, show less time"' + (i ? "" : " disabled") + ">+</button></div>";
+    /* one speed for all of them, above; each chart: its name, the value now in a live line (it changes every second with the
+       chart), and what belongs to it in one line below */
+    var n = tapeOf(), at = SPEEDS.indexOf(n);
+    h += '<div class="u-tape"><span>The last <b data-tape-is="all">' + (n < 60 ? n + " s" : n / 60 + " min") + '</b></span><button type="button" class="tw-b" data-tape="all" data-faster="0" aria-label="Show more time"' + (at === SPEEDS.length - 1 ? " disabled" : "") + '>−</button><button type="button" class="tw-b" data-tape="all" data-faster="1" aria-label="Show less time"' + (at === 0 ? " disabled" : "") + ">+</button></div><div class=\"u-mon\">";
+    function chart(title, key, liveKey, value, more, wide) {
+      return '<section class="u-mc' + (wide ? " wide" : "") + '"><h4>' + esc(title) + "</h4>" + (value == null ? "" : '<b data-live="' + liveKey + '">' + esc(value) + "</b>") + graph(key) + (more ? '<p>' + more + "</p>" : "") + "</section>";
     }
-    function chart(title, unit, key, liveKey, value, rows) {
-      return box(title, kv([["Now", value, liveKey]].concat(rows || [])) + graph(key, true) + tapeCtl(key, title), unit);
-    }
-    if (readingValue(cpu)) h += chart("CPU temperature", "°C", "cpu", "cpu", deg(cpu), [["Thermal status", r && r.status != null ? String(r.status) : ""]]);
-    if (readingValue(gpu)) h += chart("GPU temperature", "°C", "gpu", "gpu", deg(gpu));
-    if (r) {
-      var cl = clusters(r);
-      if (cl.length) h += box("CPU clocks", kv(cl.map(function (c, i) { return ["cpus " + c.cpus, c.cur + " / " + c.max + " MHz", "c" + i]; })) + graph("clk", true) + tapeCtl("clk", "CPU clocks"), "MHz");
-    }
-    if (readingValue(mem)) h += chart("Memory used", "%", "mem", "mem", Number(mem).toFixed(1) + " %", [
-      ["Available", r && r.memAvail ? Math.round(r.memAvail / 1024) + " MB" : ""],
-      ["Virtual RAM", virtualRam(r)]]);
-    if (r && r.gpuBusy != null) h += chart("GPU load", "%", "busy", "busy", r.gpuBusy + " %");
-    if (readingValue(bat)) h += chart("Battery temperature", "°C", "bat", "bat", deg(bat));
-    if (readingValue(level)) h += chart("Battery level", "%", "level", "level", Number(level).toFixed(0) + " %");
-    return h || TW().empty("No reading yet", "Core reads through wireless debugging; the first available reading appears here.");
+    if (readingValue(cpu)) h += chart("Processor", "cpu", "cpu", deg(cpu), r && r.status ? "Android is slowing the phone (step " + esc(r.status) + ")" : "");
+    if (readingValue(gpu)) h += chart("Graphics", "gpu", "gpu", deg(gpu));
+    if (readingValue(bat)) h += chart("Battery", "bat", "bat", deg(bat));
+    if (readingValue(level)) h += chart("Charge", "level", "level", Number(level).toFixed(0) + " %");
+    if (readingValue(mem)) h += chart("Memory used", "mem", "mem", Number(mem).toFixed(1) + " %", [r && r.memAvail ? Math.round(r.memAvail / 1024) + " MB free" : "", virtualRam(r) ? "virtual " + esc(virtualRam(r)) : ""].filter(Boolean).join(" · "));
+    if (r && r.gpuBusy != null) h += chart("Graphics at work", "busy", "busy", r.gpuBusy + " %");
+    var cl = r ? clusters(r) : [];
+    if (cl.length) h += chart("Processor clocks", "clk", "", null, cl.map(function (c, i) { return '<span class="u-ck k' + i + '">cores ' + esc(c.cpus) + ' <b data-live="c' + i + '">' + esc(c.cur + " / " + c.max + " MHz") + "</b></span>"; }).join(""), true);
+    var some = /class="u-mc/.test(h);
+    return some ? h + "</div>" : TW().empty("No reading yet", "Core reads through wireless debugging; the first available reading appears here.");
   }
 
   /* ---------------------------------------------------------------- Boot: the model ports */
@@ -696,12 +701,16 @@
       + '<button type="button" class="tw-b pri" data-learn-export="1">Export all</button>');
     return box("What was learned", h, total ? from + "–" + to + " of " + total : "");
   }
+  var learnPart = "have";   /* Knowledge in three windows */
   function drawKnowledge() {
     if (!bridge()) return disconnected();
     var k = currentKnowledgeState();
     if (!k) return TW().empty(knowledgeStatePending ? "Checking the Mind" : "Knowledge unavailable", knowledgeStateError || "Core is reading the Mind, Trust Ledger and fix library.");
     var m = k.mind || {}, t = k.trust || {}, lk = k.look || {}, f = k.fixes || {};
-    var h = box("The Mind", kv([["Cards", String(num(m.card))], ["Skills", String(num(m.skill))], ["Contexts", String(num(m.ctx))], ["Documents", String(num(m.doc))], ["Outcomes kept", String(num(m.outcomes))], ["Retired", String(num(m.retired))]]), "Core's one store");
+    var tab = learnPart, head = TW().seg([["have", "What it holds"], ["learned", "Learned"], ["teach", "For your model"]], tab, "data-learn-part");
+    if (tab === "learned") return head + learnedBox() + (note ? TW().pre(note) : "");
+    if (tab === "teach") return head + trainBox() + playbookBox() + (note ? TW().pre(note) : "");
+    var h = head + box("The Mind", kv([["Cards", String(num(m.card))], ["Skills", String(num(m.skill))], ["Contexts", String(num(m.ctx))], ["Documents", String(num(m.doc))], ["Outcomes kept", String(num(m.outcomes))], ["Retired", String(num(m.retired))]]), "Core's one store");
     var labels = ["VERIFIED", "OBSERVED", "SOURCE", "UNVERIFIED", "FAILED"], all = 0;
     Object.keys(t).forEach(function (x) { all += num(t[x]); });
     h += box("Trust", labels.concat(Object.keys(t).filter(function (x) { return labels.indexOf(x) < 0; })).filter(function (x) { return t[x] != null; }).map(function (x) {
@@ -715,7 +724,6 @@
       h += box("Fix library", kv([["Proven fixes", String(num(f.total))]].concat(Object.keys(by).map(function (l) { return [l, String(num(by[l]))]; })).concat(Object.keys(src).map(function (x) { return ["from " + x, String(num(src[x]))]; })))
         + '<div class="u-note">The apps add them by themselves (the generator, Diagnose, Code on request); Plan and Diagnose look in them.</div>');
     }
-    h += learnedBox();
     h += box("The pack", '<div class="u-note">One pack, kept by Core. Chat, Parallel and NullCloud read this same pack. This opens their browser, not a second one.</div>'
       + TW().acts('<button type="button" class="tw-b pri" data-pack="1">Open the pack</button>'));
     if (note) h += TW().pre(note);
@@ -850,7 +858,7 @@
   function tookHeat(r) {
     heatAsked = 0;
     if (r && Array.isArray(r.work)) { heatState = r; heatError = ""; } else heatError = (r && r.why) || "Core did not answer";
-    if (panel === "heat" && !heatHeld) draw();
+    if (panel === "heat" && !heatHeld || panel === "main") draw();
   }
   function askHeat() { if (heatAsked && Date.now() - heatAsked < 8000) return; heatAsked = Date.now(); start("heat.state", {}, tookHeat); }
   function setHeat(a) { heatHeld = false; heatAsked = Date.now(); start("heat.set", a, tookHeat); }
@@ -869,17 +877,12 @@
     var running = leases.filter(function (l) { return l && l.state === "running"; }).length;
     var waiting = leases.filter(function (l) { return l && l.state !== "running"; }).length;
     var summary = running === 0 && waiting === 0 ? "No heavy job holds the phone." : running + " running" + (waiting ? ", " + waiting + " waiting or paused" : "");
-    var h = TW().stat(summary);
-    h += TW().acts('<button type="button" class="tw-b" data-gov-refresh="1">Refresh</button>');
-    h += TW().row("RAM budget", s.ramBudgetMb != null ? Math.round(Number(s.ramBudgetMb)) + " MB" : "—", "");
-    if (s.tempC != null) h += TW().row("Temperature", Number(s.tempC).toFixed(1) + " °C", "");
-    if (s.batteryPct != null) h += TW().row("Battery", String(s.batteryPct) + " %" + (s.charging ? " · charging" : ""), "");
-    if (s.wifi != null) h += TW().row("Wi-Fi", s.wifi ? "connected" : "off", "");
-    h += TW().title("Leases");
-    if (!leases.length) h += TW().empty("No active or waiting jobs", "Heavy jobs (models, builds, downloads, indexing, upkeep, voice) appear here while they run or wait.");
-    else leases.forEach(function (l) {
-      var detail = [l.rank || "", l.needs || "", l.why || ""].filter(Boolean).join(" · ");
-      h += TW().row((l.job || l.id || "job") + " (" + (l.state || "unknown") + ")", detail, "");
+    var h = box("Heavy work now", '<div class="u-note">' + esc(summary) + "</div>" + kv([["Memory for heavy work", s.ramBudgetMb != null ? (Number(s.ramBudgetMb) / 1024).toFixed(1) + " GB" : ""]]) + TW().acts('<button type="button" class="tw-b" data-gov-refresh="1">Refresh</button>'));
+    if (!leases.length) h += '<div class="u-note">Models, builds, downloads, indexing, upkeep and voice stand here while they run or wait.</div>';
+    leases.forEach(function (l) {
+      var runs = l.state === "running", m = String(l.job || l.id || "job").match(/^(model|cores|compare):(\d+)$/);
+      var plain = { caretaker: "Upkeep", "apk-update": "Downloading the apps" }[l.job];
+      h += '<div class="u-lease ' + (runs ? "ok" : "wait") + '"><b>' + esc(m ? { model: "The model on ", cores: "Measuring the cores on ", compare: "Comparing the models on " }[m[1]] + m[2] : plain || l.job || l.id || "job") + "</b><i>" + esc(runs ? "runs" : l.state === "paused" ? "paused" : "waits") + "</i><span>" + esc([l.rank === "interactive" ? "you wait for it" : l.rank || "", l.needs || "", l.why || ""].filter(Boolean).join(" · ")) + "</span></div>";
     });
     h += details(s);
     return h;
@@ -898,21 +901,18 @@
   function drawBoard() {
     if (!bridge()) return disconnected();
     if (!boardState && !boardStatePending) requestBoardState(false);
-    var s = boardState;
-    if (!s) return TW().empty(boardStatePending ? "Reading station board" : "Board unavailable", boardStateError || "Core is collecting facts from its station probes.");
-    var facts = Array.isArray(s.facts) ? s.facts : [];
-    var bad = facts.filter(function (f) { return f && (f.state === "failed" || f.state === "degraded" || f.state === "stale"); }).length;
-    var h = TW().stat(facts.length + " facts" + (bad ? " · " + bad + " need attention" : " · all clear"));
-    h += TW().acts('<button type="button" class="tw-b pri" data-board-refresh="1">Look again</button>');
-    if (!facts.length) h += TW().empty("Nothing on the Board yet", "Tap Look again to run Core's station probes.");
-    else facts.forEach(function (f) {
-      var label = [f.owner || "", f.part || ""].filter(Boolean).join(" · ") || "fact";
-      var val = [f.state || "", f.words || "", f.have ? "have: " + f.have : "", f.want ? "want: " + f.want : ""].filter(Boolean).join(" · ");
-      h += TW().row(label, val, "");
+    var s = boardState, h = survivalBoxes();
+    if (!s) return h + TW().empty(boardStatePending ? "Looking" : "The parts did not answer", boardStateError || "Core asks each of its parts for its state.");
+    var facts = Array.isArray(s.facts) ? s.facts : [], isBad = function (f) { return f.state === "failed" || f.state === "degraded" || f.state === "stale"; };
+    var bad = facts.filter(isBad), list = boardAll ? bad.concat(facts.filter(function (f) { return !isBad(f); })) : bad;
+    h += box("The parts", '<div class="u-note">' + (facts.length ? facts.length + (facts.length === 1 ? " part" : " parts") + " asked" + (bad.length ? ", " + bad.length + " need attention." : ", all in order.") : "Nothing asked yet: tap Look again.") + "</div>"
+      + TW().acts('<button type="button" class="tw-b pri" data-board-refresh="1">Look again</button>' + (facts.length > bad.length ? '<button type="button" class="tw-b" data-board-all="1">' + (boardAll ? "Only what needs attention" : "Show all " + facts.length) + "</button>" : "")));
+    list.forEach(function (f) {
+      h += '<div class="u-lease ' + (isBad(f) ? "bad" : "ok") + '"><b>' + esc(f.words || f.part || f.owner || "") + "</b><i>" + esc(isBad(f) ? (f.state === "stale" ? "not seen lately" : f.state === "failed" ? "failed" : "weak") : "in order") + "</i><span>" + esc([[f.owner, f.part].filter(Boolean).join(" · "), f.have ? "has " + f.have : "", f.want ? "should have " + f.want : ""].filter(Boolean).join(" · ")) + "</span></div>";
     });
-    h += details(s);
-    return h;
+    return h + details(s);
   }
+  var boardAll = false;
   function drawHealth() {
     var s = currentHealthState();
     if (!s) return TW().empty(healthStatePending ? "Checking health" : "Health unavailable", healthStateError || "Core is collecting the health, database, and Termux search state.");
@@ -1106,21 +1106,23 @@
       if (st.detail === "mobile") return;
       h += TW().stat((st.title || st.id) + ": " + (st.detail || "Waiting to continue."), "warn");
     });
-    h += '<div class="u-note">Tap Run setup to install everything automatically in order. Manual order: steps 1 to 5 are <span class="u-setup-badge req">Required</span> (Termux, packages, embedding model, ports 8084/runtime, search 8086); steps 6 and 7 are <span class="u-setup-badge opt">Optional</span>.</div>';
+    var lacks = (s.lines || []).filter(function (it) { return it.state !== "ok"; }).length;
+    if (!activeRunning) h += TW().stat(lacks ? lacks + (lacks === 1 ? " part is" : " parts are") + " missing or old. Run setup puts everything in place, in order." : "Everything Meridian needs is in place.", lacks ? "warn" : "ok");
+    h += TW().acts(goBtn("setup.run", "Run setup", !!lacks) + '<button type="button" class="tw-b" data-check="1">Look again</button>');
+    var whole = titles.filter(function (pair) { return !groups[pair[0]].some(function (it) { return it.state !== "ok"; }); });
+    if (whole.length) h += TW().row("In place", whole.map(function (pair) { return pair[1] + (groups[pair[0]].length > 1 ? " " + groups[pair[0]].length : ""); }).join(" \u00b7 "), "");
     titles.forEach(function (pair) {
       var list = groups[pair[0]];
-      h += TW().title(pair[1], list.length ? pair[2] : "nothing to do");
+      if (whole.indexOf(pair) >= 0) return;
+      h += TW().title(pair[1], pair[2]);
       if (pair[0] === "pkg" && list.length) {
-        var dl = s.download, pkgGroups = {}, otherPackages = [], missingPackages = 0;
+        var dl = s.download, pkgGroups = {}, otherPackages = [];
         PKG_DRAWERS.forEach(function (drawer) { pkgGroups[drawer.title] = []; });
         list.forEach(function (it) {
           var id = String(it.id || "").replace(/^pkg:/, ""), title = PKG_DRAWER_BY_ID[id];
           if (title) pkgGroups[title].push(it); else otherPackages.push(it);
-          if (it.state !== "ok" && it.state !== "bad") missingPackages++;
         });
-        h += '<div class="u-note">These are ordinary Termux packages from Termux\u2019s official repository.' + (dl > 0 ? " To download: " + sizeOf(dl) + "." : "") + " Install starts Termux's setup and installs every missing package in one job.</div>";
-        h += '<div class="u-note">Build tools: only to compile an engine yourself. Not installed by setup: clang, make, cmake, ninja, vulkan-headers, shaderc, opencl-headers, ocl-icd and clinfo.</div>';
-        if (missingPackages && !activeRunning) h += '<button type="button" class="tw-b pri u-setup-install-all" data-start="setup.run" data-install-missing="1">Install everything missing</button>';
+        h += '<div class="u-note">From Termux\u2019s own packages, all in one job.' + (dl > 0 ? " To download: " + sizeOf(dl) + "." : "") + "</div>";
         function packageDrawer(title, rows) {
           if (!rows.length) return;
           var installed = rows.filter(function (it) { return it.state === "ok"; }).length;
@@ -1130,8 +1132,7 @@
           if (!Object.prototype.hasOwnProperty.call(setupDrawerOpen, title)) setupDrawerOpen[title] = !complete;
           var open = setupDrawerOpen[title], key = "setup-drawer-" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
           var rowsHtml = rows.map(function (it) {
-            var go = !activeRunning && it.state !== "ok" && it.state !== "bad";
-            return TW().row(it.words || it.id, pkgMark(it.state, job), go ? goBtn("setup.run", "Install") : "");
+            return TW().row(it.words || it.id, pkgMark(it.state, job), "");
           }).join("");
           h += '<section class="u-setup-drawer' + (open ? ' is-open' : '') + '"><button type="button" class="u-setup-drawer-head" data-setup-drawer="' + esc(title) + '" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="' + key + '"><span class="u-setup-drawer-name">' + esc(title) + '</span><span class="u-dot ' + stateClass + '"></span><span class="u-setup-drawer-count">' + installed + ' of ' + rows.length + ' installed</span><span class="u-setup-drawer-arrow" aria-hidden="true">›</span></button><div class="u-setup-drawer-body" id="' + key + '" aria-hidden="' + (open ? "false" : "true") + '">' + rowsHtml + '</div></section>';
         }
@@ -1139,17 +1140,17 @@
         packageDrawer("Other", otherPackages);
         return;
       }
+      var fine = list.filter(function (it) { return it.state === "ok"; });
+      if (fine.length) h += TW().row(fine.length === 1 ? fine[0].words || fine[0].id : fine.length + " in place", fine.length === 1 ? "in place" : fine.map(function (it) { return String(it.id || "").replace(/^[a-z]+:/, ""); }).join(" · "), "");
       list.forEach(function (it) {
-        var setupable = pair[0] === "search" || pair[0] === "model" || pair[0] === "bin" || (it.id || "").indexOf("engine:") === 0;
-        var go = !activeRunning && setupable && it.state && it.state !== "ok";
-        h += TW().row(it.words || it.id, it.state || "", go ? goBtn("setup.run", "Run setup") : "");
+        if (it.state === "ok") return;
+        h += TW().row(it.words || it.id, { missing: "Run setup downloads it", old: "Run setup brings the new one", down: "Run setup starts it", partial: "Run setup goes on with it" }[it.state] || it.state || "", "");
       });
     });
     if (groups.other.length) {
       h += TW().title("Also");
       groups.other.forEach(function (it) {
-        var go = !job && (it.id || "").indexOf("engine:") === 0 && it.state && it.state !== "ok";
-        h += TW().row(it.words || it.id, it.state || "", go ? goBtn("setup.run", "Run setup") : "");
+        h += TW().row(it.words || it.id, it.state === "ok" ? "in place" : it.state || "", "");
       });
     }
     /* the Coder's own tools: optional, never needed for "set up"; one tap installs them in Termux (MeridianSetup.installTools) */
@@ -1161,10 +1162,12 @@
     } else if (tools.length) {
       var absent = tools.filter(function (it) { return it.state !== "ok" && it.id !== "tool:jadx"; }).length;
       h += TW().title("6. The Coder's tools (optional)", absent ? "Optional" : "Optional · all here");
-      h += '<div class="u-note">Reverse engineering and more languages for the Coder: it asks before using them. jadx is fetched by the Coder itself on its first decompile, checked against GitHub\u2019s checksum.</div>';
+      h += '<div class="u-note">They take apps apart and add languages; the Coder asks before it uses one. jadx is fetched by the Coder itself the first time.</div>';
       if (s.toolsRun) h += '<div class="u-note">' + esc(s.toolsRun.detail || "Installing in Termux…") + "</div>";
       if (s.toolsError) h += TW().stat("Not all were installed: " + s.toolsError, "bad");
-      tools.forEach(function (it) { h += TW().row(it.words || it.id, it.state === "ok" ? "ok" : "not installed", ""); });
+      var names = function (ok) { return tools.filter(function (it) { return (it.state === "ok") === ok; }).map(function (it) { return it.words || it.id; }).join(" \u00b7 "); };
+      if (names(true)) h += TW().row("Here", names(true), "");
+      if (names(false)) h += TW().row("Not here", names(false), "");
       if (absent && !s.toolsRun) h += goBtn("setup.tools", "Install the Coder's tools");
     } else {
       h += TW().title("6. The Coder's tools (optional)", "Optional · none found");
@@ -1186,13 +1189,11 @@
       });
     }
     var old = s.old || [];
-    h += TW().title("Files from older Meridian versions", old.length ? "" : "none");
-    if (old.length) h += '<div class="u-note">Folders and scripts that older versions of Meridian left in Termux. Remove frees the space; nothing here is used any more.</div>';
+    if (old.length) h += TW().title("Files from older Meridian versions") + '<div class="u-note">Folders and scripts that older versions of Meridian left in Termux. Remove frees the space; nothing here is used any more.</div>';
     old.forEach(function (o) {
       h += TW().row(o.path, sizeOf(o.bytes) + (o.what ? " · " + o.what : ""), '<button type="button" class="tw-b" data-remove="' + esc(o.path) + '">Remove</button>');
     });
     if (note) h += TW().pre(note);
-    h += TW().acts(goBtn("setup.run", "Run setup", true) + '<button type="button" class="tw-b" data-check="1">Look again</button>');
     if (activeRunning && !watch) watchSetup();
     return h;
   }
@@ -1246,22 +1247,19 @@
     if (!lines.length) {
       h += TW().empty("No Termux status rows", "Run setup to refresh the Termux inventory.");
     } else {
-      h += box("Termux components", lines.map(function (it) {
-        var label = it.words || it.id;
-        var state = it.state || "unknown";
-        var acts = it.id === "termuxperm" ? '<button type="button" class="tw-b pri" data-permit="1">Allow</button>' : "";
-        /* a part that is in place is a state, not something to tap (owner, 2026-12-21): it says so in words */
-        return TW().row(label, state === "ok" ? "\u2713 In place \u00b7 nothing to do" : state, acts);
+      var ask = lines.filter(function (it) { return it.state !== "ok"; });
+      if (ask.length) h += box("Still needed", ask.map(function (it) {
+        return TW().row(it.words || it.id, it.state || "unknown", it.id === "termuxperm" ? '<button type="button" class="tw-b pri" data-permit="1">Allow</button>' : "");
       }).join(""));
     }
     /* what is really there: Android's own answer (termux.install.state) and the connection check above, never Setup's
        inventory rows, which said "Not confirmed" next to CONNECTED (owner, 2026-12-21) */
     var inst = call("termux.install.state", {}) || {};
-    h += box("Connection capabilities", kv([
+    h += box("What Core sees", kv([
       ["Termux app", termuxConnected === true ? "Connected" : inst.termux ? "Installed" : inst.ok ? "Not installed" : "Unknown"],
       ["Termux:API", inst.api ? "Installed" : inst.ok ? "Not installed" : "Unknown"],
-      ["Core job worker", termuxConnected === true ? "Ready" : "Waits for the connection"],
-      ["ADB wireless debugging", "Separate \u00b7 Security"]]));
+      ["Core's work in Termux", termuxConnected === true ? "Goes" : "Waits for the connection"],
+      ["Wireless debugging", "Has its own page: Security"]]));
     if ( (termuxConnected === null) && !termuxConnectBusy) {
       termuxConnectBusy = true;
       start("termux.connect", {}, function (r) {
@@ -1318,24 +1316,20 @@
     if (netProbeState == null && !netProbePending && !netProbeError) requestNetProbe();
     var vpn = hardVpnState || {};
     var active = vpn.running === true;
-    var vpnBody = kv([["Tunnel", active ? "Active — family and Termux internet traffic is dropped" : "Off — internet follows the normal app and family switches"],
-      ["Android consent", vpn.consentGranted ? "Granted" : "Required on first enable"],
-      ["Stored state", vpn.stored ? "On" : "Off"]])
-      + '<div class="u-note">This replaces any other active Android VPN. Local loopback stays available for Meridian’s on-device services. On Android versions before 13, local-network exclusions are not available in the same way.</div>'
+    var vpnBody = '<div class="u-note">Android itself keeps the five apps and Termux off the internet, by a VPN that leads nowhere. The models on the phone go on working. It takes the place of another VPN while it is on.' + (vpn.consentGranted ? "" : " Android asks you once.") + "</div>"
       + TW().acts(active
-        ? '<button type="button" class="tw-b" data-hard-disable="1">Disable hard offline</button>'
-        : '<button type="button" class="tw-b pri" data-hard-enable="1">Enable hard offline</button>');
+        ? '<button type="button" class="tw-b" data-hard-disable="1">Give the internet back</button>'
+        : '<button type="button" class="tw-b pri" data-hard-enable="1">Cut the internet off</button>');
     if (hardVpnNote) vpnBody += TW().pre(hardVpnNote);
-    if (!hardVpnState) vpnBody += TW().empty("VPN state unavailable", "Core could not read the Android VPN service state.");
-    var h = box("Hard offline — Android VPN", vpnBody);
-    h += box("Network probe", netProbePending ? '<div class="u-note">Checking network…</div>' : netProbeState ? valueRows(netProbeState) : TW().empty("No network result", netProbeError || "Run the probe to check connectivity."));
-    h += TW().acts('<button type="button" class="tw-b" data-net-refresh="1"' + (netProbePending ? " disabled" : "") + '>Run again</button>');
-    if (netProbeError) h += TW().pre(netProbeError);
+    if (!hardVpnState) vpnBody += TW().stat("Android did not say whether it is on.", "warn");
+    var h = box("No internet at all", vpnBody, active ? "on" : "off");
+    h += box("What the network looks like now", netProbePending ? '<div class="u-note">Checking network…</div>' : netProbeState ? valueRows(netProbeState) : TW().stat(netProbeError || "Not looked at yet.", netProbeError ? "warn" : ""));
+    h += TW().acts('<button type="button" class="tw-b" data-net-refresh="1"' + (netProbePending ? " disabled" : "") + '>Look again</button>');
     return h;
   }
 
   /* the gate for an agent outside this phone (peer/online, Core's OnlineApi). The page asks for its state every two seconds while it is on screen */
-  var trip = null, claudeAll = false, claudeOpen = false, onlineFor = "", tellDraft = "";   /* Core's Claude category (core-claude.js) draws from the same state */
+  var trip = null, claudeAll = false, claudeOpen = "", onlineFor = "", tellDraft = "";   /* Core's Claude category (core-claude.js) draws from the same state */
   var online = null, onlineSeen = "", onlineNote = "", onlineBusy = false, onlineTimer = 0, onlineHours = 2;
   function onlineTook(r, say) {
     onlineBusy = false; if (!r || r.on === undefined) r = { ok: false, why: r && r.why || "Core did not answer.", on: false, net: true, canAsk: true };
@@ -1414,21 +1408,19 @@
     if (note) h += TW().pre(note);
     return h + details(s);
   }
-  function drawLearn() {
-    if (!bridge()) return disconnected();
+  function trainBox() {
     var s = call("learn.state", {}) || {}, n = num(s.waiting);
-    return box("Learning", kv([["Waiting to be exported", n ? n + (n === 1 ? " piece of verified work" : " pieces of verified work") : "nothing new"], ["Last export", num(s.lastAt) ? when(s.lastAt) : "none yet"]])
-      + '<div class="u-note">What the apps did and proved becomes training data for your own model: in Download/meridian-train, once a day by itself.</div>' + TW().acts(goBtn("learn.run", "Export now", n > 0))) + (note ? TW().pre(note) : "");
+    return box("Training data for your model", kv([["Waiting to be exported", n ? n + (n === 1 ? " piece of verified work" : " pieces of verified work") : "nothing new"], ["Last export", num(s.lastAt) ? when(s.lastAt) : "none yet"]])
+      + '<div class="u-note">What the apps did and proved becomes training data for your own model: in Download/meridian-train, once a day by itself.</div>' + TW().acts(goBtn("learn.run", "Export now", n > 0)));
   }
-  function drawSurvival() {
-    if (!bridge()) return disconnected();
-    var s = call("survival", {}); if (!s || s.state == null) return TW().empty("No answer", "");
+  function survivalBoxes() {
+    var s = call("survival", {}); if (!s || s.state == null) return "";
     var good = /^(ok|normal|full)$/i.test(String(s.state)), why = s.reasons || [], con = s.constitution || {}, t = s.tasks;
     var h = box("Survival", '<p><i class="u-dot ' + (good ? "ok" : "warn") + '"></i> <b>' + (good ? "Everything Core checks is sound" : "Core holds back: " + String(s.state).toLowerCase().replace(/_/g, " ")) + "</b></p>"
       + why.map(function (x) { return '<div class="u-note">' + esc(typeof x === "object" ? plainWords(x) : x) + "</div>"; }).join("")
       + kv([["Checked thoroughly", num(s.checked) ? when(s.checked) : "not yet"], ["Free storage", num(s.total) ? sizeOf(num(s.free)) + " of " + sizeOf(num(s.total)) : ""], ["Constitution", con.version ? "version " + con.version + (con.suspended ? ", suspended" : "") : ""]]));
     if (s.databases || s.knowledgeWaits) h += box("The knowledge store", (s.databases ? '<div class="u-note">' + esc(String(s.databases).charAt(0).toUpperCase() + String(s.databases).slice(1)) + ".</div>" : "") + (s.knowledgeWaits ? '<div class="u-note">Waits: ' + esc(s.knowledgeWaits) + "</div>" : ""));
-    return h + (note ? TW().pre(note) : "") + details(s);
+    return h;
   }
 
   function said(r, method, alreadyRunning) {
@@ -1560,7 +1552,6 @@
     if (panel === "boot") return drawBoot();
     if (panel === "health") return drawHealth();
     if (panel === "board") return drawBoard();
-    if (panel === "survival") return drawSurvival();
     if (panel === "eye") return drawEye();
     if (panel === "apps") return drawApps();
     if (panel === "knowledge") return drawKnowledge();
@@ -1570,7 +1561,6 @@
     if (panel === "setup") return drawSetup();
     if (panel === "selftest") return drawSelfTest();
     if (panel === "care") return drawCare();
-    if (panel === "learn") return drawLearn();
     if (panel === "net") return drawNetwork();
     if (panel === "online") return drawOnline();
     if (panel.indexOf("claude") === 0) return drawClaude();
@@ -1581,6 +1571,12 @@
   function clockHtml() {
     var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; };
     return "<b>" + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()) + "</b>" + d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  }
+  /* a button that is held says in the help line what it does (core-what.js), for a quarter of a minute */
+  var heldWhat = null;
+  function sayWhat(name, says, off) {
+    heldWhat = { name: name.replace(/^[●\s]+|[.›\s]+$/g, "") || "This", says: says + (off ? " Not possible just now." : ""), until: Date.now() + 15000 };
+    var e = W.document.querySelector(".u-help"); if (e) { e.className = "u-help u-said"; e.innerHTML = "<b>" + esc(heldWhat.name) + ".</b> " + esc(heldWhat.says); }
   }
   function frame(inner) {
     var info = call("core.info", {}) || {};
@@ -1604,7 +1600,8 @@
     h += '<div class="tw-page">' + inner + "</div></main>";
     var help = mode === "ez" ? "<b>EZ Mode.</b> The phone and Core on one screen. Advanced Mode has every setting and table." : "<b>" + esc(t ? t[1] : alone) + ".</b> " + esc(HELP[panel] || "");
     /* what the last tap answered stands where the eye is, on every panel; it used to stand under the page's last card, or nowhere */
-    h += '<footer class="u-ft">' + (note ? '<div class="u-help u-said" role="status">' + esc(String(note).slice(0, 400)) + '</div>' : '<div class="u-help">' + help + '</div>') + '<div class="u-keys">'
+    if (heldWhat && Date.now() < heldWhat.until) help = "<b>" + esc(heldWhat.name) + ".</b> " + esc(heldWhat.says);
+    h += '<footer class="u-ft">' + (note && !(heldWhat && Date.now() < heldWhat.until) ? '<div class="u-help u-said" role="status">' + esc(String(note).slice(0, 400)) + '</div>' : '<div class="u-help">' + help + '</div>') + '<div class="u-keys">'
       + '<button type="button" data-key="back"><kbd>◀</kbd>Back</button>'
       + '<button type="button" data-key="mode"><kbd>F7</kbd>' + (mode === "ez" ? "Advanced" : "EZ Mode") + "</button>"
       + '<button type="button" data-key="exit"><kbd>F10</kbd>Save &amp; Exit</button></div></footer>';
@@ -1686,9 +1683,9 @@
   /* how much time one chart shows: − slower (more of it), + faster (less of it), each chart its own (the owner, 28 December) */
   var SPEEDS = [10, 15, 30, 60, 120], tapes = {};
   try { tapes = JSON.parse(W.localStorage.getItem("core.chart.tape") || "{}") || {}; } catch (e) { tapes = {}; }
-  function tapeOf(key) { var v = Number(tapes[key]); return SPEEDS.indexOf(v) >= 0 ? v : 30; }
-  function tapeStep(key, faster) {
-    var i = SPEEDS.indexOf(tapeOf(key)) + (faster ? -1 : 1); if (i < 0 || i >= SPEEDS.length) return tapeOf(key);
+  function tapeOf() { var key = "all", v = Number(tapes[key]); return SPEEDS.indexOf(v) >= 0 ? v : 30; }
+  function tapeStep(faster) {
+    var key = "all", i = SPEEDS.indexOf(tapeOf()) + (faster ? -1 : 1); if (i < 0 || i >= SPEEDS.length) return tapeOf();
     tapes[key] = SPEEDS[i]; try { W.localStorage.setItem("core.chart.tape", JSON.stringify(tapes)); } catch (e) { } return SPEEDS[i];
   }
   /* how far behind: two gaps between readings, so both neighbours of the part that is drawn are known and the curve is never
@@ -1744,7 +1741,7 @@
     var dpr = W.devicePixelRatio || 1, w = cv.clientWidth || 300, h = cv.clientHeight || 64, pw = Math.round(w * dpr), ph = Math.round(h * dpr);
     if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    var now = Date.now(), all = [], drawn = [], wide = tapeOf(cv.getAttribute && cv.getAttribute("data-graph")) * 1000;
+    var now = Date.now(), all = [], drawn = [], wide = tapeOf() * 1000;
     series.forEach(function (s) {
       if (!s.v.length || !s.at) return;
       var t = now - behind(s.at), runs = runsAt(s.at, s.v, t, wide);
@@ -1882,34 +1879,31 @@
     var szLabel = st.size === "full" ? "Full" : "Quick";
     var stepLabel = st.step ? " · " + st.step : "";
     var statusText = running
-      ? (st.stopping ? "STOPPING (" + szLabel + ") — Aborting current step and cleaning up…" : "RUNNING (" + szLabel + stepLabel + ") — Tap Stop or switch apps to abort immediately.")
-      : selfTestStarting ? "STARTING — Confirm in Core's dialog to begin Self-Test."
-      : st.interrupted ? "INTERRUPTED — The last self-test stopped before finishing."
-      : st.result === "PASS" ? "LAST RUN: PASS"
-      : st.result === "STOPPED" ? "LAST RUN: STOPPED"
-      : st.result === "FAIL" ? "LAST RUN: FAIL"
-      : st.result === "BLOCKED" ? "LAST RUN: BLOCKED"
-      : "IDLE — Ready to run";
+      ? (st.stopping ? "Stopping the " + szLabel.toLowerCase() + " test and putting things back…" : "The " + szLabel.toLowerCase() + " test is running" + stepLabel + ". Stop, or another app, ends it at once.")
+      : selfTestStarting ? "Say yes in Core's window and it starts."
+      : st.interrupted ? "The last test was cut off before its end."
+      : st.result === "PASS" ? "The last test passed."
+      : st.result === "STOPPED" ? "The last test was stopped."
+      : st.result === "FAIL" ? "The last test found faults: they are below."
+      : st.result === "BLOCKED" ? "The last test could not run: the reason is below."
+      : "Ready.";
     var tone = running || selfTestStarting ? "busy" : st.result === "PASS" ? "ok" : (st.interrupted || st.result === "FAIL" || st.result === "BLOCKED") ? "bad" : "";
     var h = box("Self-Test",
       TW().stat(statusText, tone)
       + (selfTestNote ? TW().stat(selfTestNote, running ? "busy" : "") : "")
       + TW().acts(
-        '<button type="button" class="tw-b pri" data-selftest="quick"' + (busy ? " disabled" : "") + '>' + (running && st.size === "quick" ? "Quick running…" : "Run Quick (~5 min)") + '</button>'
-        + '<button type="button" class="tw-b" data-selftest="full"' + (busy ? " disabled" : "") + '>' + (running && st.size === "full" ? "Full running…" : "Run Full (~50 min)") + '</button>'
-        + '<button type="button" class="tw-b" data-selftest-stop="1"' + (!running || st.stopping ? " disabled" : "") + '>' + (st.stopping ? "Stopping…" : "Stop Self-Test") + '</button>'
+        '<button type="button" class="tw-b pri" data-selftest="quick"' + (busy ? " disabled" : "") + '>' + (running && st.size === "quick" ? "Quick running…" : "Quick, 5 min") + '</button>'
+        + '<button type="button" class="tw-b" data-selftest="full"' + (busy ? " disabled" : "") + '>' + (running && st.size === "full" ? "Full running…" : "Full, 50 min") + '</button>'
+        + '<button type="button" class="tw-b" data-selftest-stop="1"' + (!running || st.stopping ? " disabled" : "") + '>' + (st.stopping ? "Stopping…" : "Stop") + '</button>'
         + '<button type="button" class="tw-b" data-selftest-aurora="1">Run with Aurora</button>'
         + '<button type="button" class="tw-b" data-selftest-refresh="1">Refresh</button>'
       )
-      + '<div class="u-note">Starts the same whole-family Self-Test as the SELFTEST intent, directly from Core without Termux. Pair Core\'s helper under Security first, keep the phone unlocked, and do not touch the screen while it runs.</div>');
+      + '<div class="u-note">It walks through all five apps by itself, taps, looks and measures. Connect wireless debugging first (Setup, Security), leave the phone unlocked and do not touch the screen.</div>');
     var lastWhen = running ? "In progress" : st.reportAt ? new Date(st.reportAt).toLocaleString() : "None yet";
-    h += box("Report location", kv([
-      ["Downloads copy", st.downloadPath || "Download/Meridian/selftest-<time>.txt"],
-      ["Core internal copy", st.reportPath || "files/selftest/report.txt"],
-      ["Last report", lastWhen],
-      ["Journal", "Core journal (kind: selftest) · Deck Flight recorder"]
-    ]));
-    if (st.summary) h += box("Last report", TW().pre(st.summary));
+    h += box("The report", kv([
+      ["Last one", lastWhen],
+      ["Where", st.downloadPath || "Download/Meridian/selftest-<time>.txt"]
+    ]) + (st.summary ? TW().pre(st.summary) : ""));
     if (running && !selfTestWatch) watchSelfTest();
     return h;
   }
@@ -1943,7 +1937,7 @@
   function firstPanel(state) {
     return state && state.ready === true ? "main" : "setup";
   }
-  function show(id) { mode = "adv"; panel = id; note = ""; auNote = ""; selfTestNote = ""; platSec = ""; stopArm = 0; stopWatch(); stopSelfTestWatch(); stopFetchWatch(); stopPortStateWatch(); stopHealthStateWatch(); stopElevationStateWatch(); draw(); }
+  function show(id) { mode = "adv"; panel = id; note = ""; heldWhat = null; auNote = ""; selfTestNote = ""; platSec = ""; stopArm = 0; stopWatch(); stopSelfTestWatch(); stopFetchWatch(); stopPortStateWatch(); stopHealthStateWatch(); stopElevationStateWatch(); draw(); }
   function stage(k, v) {
     var cur = k.indexOf("look.") === 0 ? look[k.slice(5)] : null;
     if (k.indexOf("look.") === 0 && String(cur) === String(v)) delete pend[k]; else pend[k] = v;
@@ -1984,7 +1978,8 @@
       else if (k === "back") window.meridianBack();
       return;
     }
-    if (b.hasAttribute("data-tape")) { tapeStep(at("data-tape"), at("data-faster") === "1"); draw(); paint(); return; }
+    if (b.hasAttribute("data-board-all")) { boardAll = !boardAll; draw(); return; }
+    if (b.hasAttribute("data-tape")) { tapeStep(at("data-faster") === "1"); draw(); paint(); return; }
     if (b.hasAttribute("data-look-style")) { stage("look.style", at("data-look-style")); return; }
     if (b.hasAttribute("data-look-scale")) { stage("look.scale", Number(at("data-look-scale"))); return; }
     if (b.hasAttribute("data-look-lights")) { stage("look.lights", at("data-look-lights")); return; }
@@ -2129,7 +2124,8 @@
     }
     if (b.hasAttribute("data-eye-open")) { eyeOpen = at("data-eye-open") === "1"; draw(); return; }
     if (b.hasAttribute("data-claude-all")) { claudeAll = !claudeAll; draw(); return; }
-    if (b.hasAttribute("data-claude-open")) { claudeOpen = at("data-claude-open") === "1"; draw(); return; }
+    if (b.hasAttribute("data-claude-open")) { claudeOpen = at("data-claude-open"); draw(); return; }
+    if (b.hasAttribute("data-learn-part")) { learnPart = at("data-learn-part"); draw(); return; }
     if (b.hasAttribute("data-online-hours")) { onlineHours = Number(at("data-online-hours")) || 2; draw(); return; }
     if (b.hasAttribute("data-online-on")) { onlineDo("online.on", { hours: onlineHours }); return; }
     if (b.hasAttribute("data-online-off")) { onlineBusy = false; onlineDo("online.off", {}); return; }
@@ -2398,6 +2394,7 @@
     var first = firstPanel(call("setup.state", {}));
     if (first === "setup") { mode = "adv"; panel = "setup"; } else { mode = "ez"; panel = "main"; }
     applyLook(); familyLights();
+    if (W.document.addEventListener && W.CoreWhat) W.CoreWhat.wire(W.document, sayWhat);
     if (W.document.addEventListener) { W.document.addEventListener("click", onClick); W.document.addEventListener("keydown", onKey); W.document.addEventListener("input", onInput); W.document.addEventListener("change", onInput);
       /* a finger that moves the page, or a wheel, is the owner choosing a new place: the place a short panel could not hold
          (scrollWanted) is forgotten, or the next redraw pulled the page back down to it (Theme Studio, 2026-12-20) */

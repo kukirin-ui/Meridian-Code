@@ -68,7 +68,8 @@ if [ ! -d "$SRC/.git" ]; then
   git -C "$SRC" remote add origin "$LLAMA_REPO"
 fi
 git -C "$SRC" fetch --depth 1 origin "$LLAMA_REF"
-git -C "$SRC" checkout --detach FETCH_HEAD
+git -C "$SRC" rev-parse -q --verify HEAD >/dev/null && git -C "$SRC" reset -q --hard   # our patches from the last build would hold back another commit
+git -C "$SRC" checkout -q --detach FETCH_HEAD
 HAVE=$(git -C "$SRC" rev-parse HEAD)
 [ "$HAVE" = "$LLAMA_REF" ] || { echo "FAILED llama.cpp is $HAVE, not $LLAMA_REF"; exit 1; }
 # ours on top of the pinned commit (patches/*.patch): the source is set back first, so a patch is never applied twice

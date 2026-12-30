@@ -76,4 +76,30 @@ public class VaultTest {
             try { new Vault(f, null).close(); fail(n); } catch (IOException e) { assertTrue(e.getMessage().contains("does not take")); }
         }
     }
+
+    @Test public void rejectsUnauthenticatedLocalConnection() throws Exception {
+        File payload = tmp.newFile("model.bin");
+        Files.write(payload.toPath(), "secret-bytes".getBytes(StandardCharsets.UTF_8));
+        Map<String, File> f = new LinkedHashMap<>(); f.put("model.bin", payload);
+        try (Vault v = new Vault(f, null)) {
+            String s = v.keep("p", sizes(f));
+            int port = Integer.parseInt(s.replaceAll("(?s).*127\\.0\\.0\\.1/(\\d+).*", "$1"));
+            try (Socket so = new Socket("127.0.0.1", port)) {
+                so.getOutputStream().write("model.bin\n".getBytes(StandardCharsets.UTF_8));
+                assertEquals("unauthenticated client must receive EOF", -1, so.getInputStream().read());
+            }
+            assertTrue("unauthenticated client must not move file", v.moved().isEmpty());
+        }
+        final boolean[] called = { false };
+        try (Vault v = new Vault(f, (n, in) -> { called[0] = true; })) {
+            String s = v.bring("p", sizes(f));
+            int port = Integer.parseInt(s.replaceAll("(?s).*127\\.0\\.0\\.1/(\\d+).*", "$1"));
+            try (Socket so = new Socket("127.0.0.1", port)) {
+                so.getOutputStream().write("model.bin\nforged".getBytes(StandardCharsets.UTF_8));
+                so.shutdownOutput();
+                assertEquals("unauthenticated bring must receive EOF", -1, so.getInputStream().read());
+            }
+            assertFalse("unauthenticated bring must not invoke taker", called[0]);
+        }
+    }
 }

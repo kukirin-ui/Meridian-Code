@@ -162,7 +162,7 @@ assert(detachedAuth && pairingConnection.includes("if (" + detachedAuth[1] + " !
 
 
 /* Every literal page call/start must have a native route; every start target must be classified long-running. */
-const corePageFiles = ["core-page.js", "core-models.js", "core-claude.js", "core-fold.js", "core-apps.js", "core-health.js", "core-theme-studio.js", "mock-core.js"];
+const corePageFiles = ["core-page.js", "core-models.js", "core-claude.js", "core-fold.js", "core-apps.js", "core-health.js", "core-what.js", "core-theme-studio.js", "mock-core.js"];
 const directCalls = new Set();
 const directStarts = new Set();
 for (const file of corePageFiles) {
@@ -214,7 +214,7 @@ assert(vpnSettings.includes("observed Android VPN service state") && vpnSettings
   && vpnSettings.includes("hard offline is controlled by Core's Android VPN consent and service lifecycle"),
   "the shared settings API refuses direct writes to the hard-offline bit");
 assert(vpnPage.includes('data-hard-enable="1"') && vpnPage.includes('data-hard-disable="1"')
-  && vpnPage.includes("This replaces any other active Android VPN"),
+  && vpnPage.includes("It takes the place of another VPN while it is on"),
   "Core's Network panel exposes explicit enable/disable controls and warns that Android allows one VPN");
 
 assert(!answer.includes('case "board.peek":'), "removed unused bridge method board.peek must stay removed");

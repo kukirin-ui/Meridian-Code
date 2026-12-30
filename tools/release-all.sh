@@ -3,7 +3,6 @@
 #   sh tools/release-all.sh            the five CI builds of this exact commit
 #   sh tools/release-all.sh phone      builds the five on this phone first, in Termux (tools/build/phone-build.sh, the
 #                                      kit from tools/build/phone-kit.sh), then releases them
-#   sh tools/release-all.sh zip        the newest meridian-apks-*.zip in the phone's Download folder (or give the .zip itself)
 #   sh tools/release-all.sh DIR        the five unsigned APKs already on the phone, in DIR
 #                                      (meridian-<app>-<version>-unsigned.apk, built from this commit), when CI cannot run
 # One typed "yes" runs: the five builds -> each signed on the phone with the family key (tools/sign-app.sh) ->
@@ -31,49 +30,6 @@ if [ "${1:-}" = phone ]; then
   sh "$ROOT/tools/build/phone-build.sh" "$HOME/mapk" || fail "The build on the phone stopped."
   set -- "$HOME/mapk"
 fi
-case "${1:-}" in
-  zip|*.zip)
-    # the APK zip as downloaded (meridian-apks-<version>_vN.zip): "zip" takes the newest in the phone's Download folder
-    Z="$1"
-    if [ "$Z" = zip ]; then
-      # no find -printf: Termux's find does not have it, so the search came back empty and the
-      # release stopped even when meridian-apks-*.zip was sitting in Download
-      Z=$(python3 - << 'PY'
-import os
-home = os.environ.get("HOME", "")
-roots = [
-    os.path.join(home, "storage", "downloads"),
-    os.path.join(home, "storage", "shared", "Download"),
-    os.path.join(home, "storage", "shared", "Downloads"),
-    "/storage/emulated/0/Download",
-    "/storage/emulated/0/Downloads",
-    "/sdcard/Download",
-    "/sdcard/Downloads",
-]
-hits = []
-for r in roots:
-    if not r or not os.path.isdir(r):
-        continue
-    for dirpath, dirs, files in os.walk(r):
-        if dirpath[len(r):].count(os.sep) > 2:
-            dirs[:] = []
-            continue
-        for f in files:
-            if f.startswith("meridian-apks-") and f.endswith(".zip"):
-                hits.append(os.path.join(dirpath, f))
-if hits:
-    hits.sort(key=lambda p: os.path.getmtime(p), reverse=True)
-    print(hits[0])
-PY
-)
-      [ -n "$Z" ] || fail "No meridian-apks-*.zip in Download: download it from the chat first."
-    fi
-    [ -f "$Z" ] || fail "$Z is not there."
-    echo "APKs from $Z"
-    rm -rf "$HOME/mapk" && mkdir -p "$HOME/mapk" || fail "Cannot make ~/mapk."
-    python3 -I -c 'import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$Z" "$HOME/mapk" || fail "Cannot unpack $Z."
-    set -- "$HOME/mapk" ;;
-esac
 if [ -n "${1:-}" ]; then [ -d "$1" ] || fail "$1 is not a folder."; LOCAL=$(CDPATH= cd -- "$1" && pwd); fi
 cd "$ROOT"
 
@@ -85,7 +41,10 @@ gh auth status >/dev/null 2>&1 || fail "gh is not logged in: gh auth login"
 
 VNAME=$(sed -n 's/^versionName=//p' front/core/conf/version.properties)
 APPS="core chat gaming parallel nullcloud"   # Core first: the order the installer opens them
-SIGNED="${MF_DEST:-$HOME/storage/downloads}"   # where tools/sign-app.sh writes the signed APKs
+# the signed APKs stay in a folder of Termux's own until they are published: Download can be written by other apps on the phone
+SIGNED="${MF_DEST:-$HOME/.meridian/release}"; mkdir -p "$SIGNED" && chmod 700 "$SIGNED" || { echo "ERROR: cannot make $SIGNED" >&2; exit 1; }
+export MF_DEST="$SIGNED"
+OPEN="$HOME/storage/downloads"   # where the installer reads them, after the release
 [ -n "$VNAME" ] || fail "front/core/conf/version.properties has no versionName."
 . "$ROOT/tools/release-meta.sh"
 TAG=$(mf_tag "$VNAME")
@@ -143,7 +102,19 @@ printf '\nType yes to release %s: ' "$VNAME"
 IFS= read -r OK
 # a phone keyboard adds a space, a capital or an invisible sign; only the letters count
 [ "$(printf %s "$OK" | tr -cd 'A-Za-z' | tr 'A-Z' 'a-z')" = yes ] || { echo "Nothing was started."; exit 0; }
-if [ -z "${MF_KEY_PASS:-}" ]; then printf "Key password: "; trap 'stty echo 2>/dev/null || true' EXIT; trap 'exit 130' INT TERM; stty -echo 2>/dev/null || true; IFS= read -r MF_KEY_PASS; stty echo 2>/dev/null || true; echo; fi
+# the password is tried on the key before anything is pushed or signed, and asked again when it is wrong (4.2.7 stopped halfway for one
+# mistyped letter, after the commit was already on GitHub)
+opens() { KS_PASS="$1" python3 -c 'import os,sys; sys.path.insert(0, sys.argv[1]); import apksign; apksign.load_key(sys.argv[2], os.environ["KS_PASS"])' "$ROOT/tools" "$KEY" 2>/dev/null; }
+if [ -n "${MF_KEY_PASS:-}" ]; then opens "$MF_KEY_PASS" || fail "MF_KEY_PASS does not open $KEY. Nothing was changed."
+else
+  trap 'stty echo 2>/dev/null || true' EXIT; trap 'exit 130' INT TERM
+  n=0
+  until [ -n "${MF_KEY_PASS:-}" ] && opens "$MF_KEY_PASS"; do
+    [ "$n" -eq 0 ] || echo "That password does not open the key. Once more ($n of 4)."
+    n=$((n+1)); [ "$n" -le 4 ] || fail "The key was not opened. Nothing was pushed, signed or published; the APKs stay in ${LOCAL:-CI}."
+    printf "Key password: "; stty -echo 2>/dev/null || true; IFS= read -r MF_KEY_PASS; stty echo 2>/dev/null || true; echo
+  done
+fi
 MF_KEY=$KEY
 export MF_KEY MF_RELEASE_APPROVED=yes MF_RELEASE_REPO="$RELEASE_REPO" MF_SITE_REPO="$SITE_REPO"
 
@@ -182,10 +153,13 @@ if command -v termux-open >/dev/null 2>&1; then
     pkg="com.meridian.$app"; [ "$app" != gaming ] || pkg=com.meridian.shell.gaming
     have=$(cmd package list packages --show-versioncode "$pkg" 2>/dev/null | sed -n "s/^package:$pkg versionCode://p")
     if [ -n "$want" ] && [ "$have" = "$want" ]; then echo "$app: already installed ($want)"; continue; fi
-    termux-open "$SIGNED/meridian-$app-$VNAME.apk" || { echo "Open $SIGNED/meridian-$app-$VNAME.apk yourself to install it." >&2; continue; }
+    cp -f "$SIGNED/meridian-$app-$VNAME.apk" "$OPEN/" && cmp -s "$SIGNED/meridian-$app-$VNAME.apk" "$OPEN/meridian-$app-$VNAME.apk" || { echo "$app: could not be put into Download whole; it lies in $SIGNED" >&2; continue; }
+    termux-open "$OPEN/meridian-$app-$VNAME.apk" || { echo "Open $OPEN/meridian-$app-$VNAME.apk yourself to install it." >&2; continue; }
     printf '%s: tap Install, wait until it is installed, then press Enter here ' "$app"; IFS= read -r _
   done
 else
+  cp -f "$SIGNED"/meridian-*-"$VNAME".apk "$OPEN/" || true
   echo "termux-open is missing (pkg install termux-tools): install the five from Download, Core first."
 fi
+rm -f "$SIGNED"/meridian-*-"$VNAME".apk   # published, and in Download
 printf '\nDone: Meridian %s is published, on the website, and handed to the installer.\n' "$VNAME"

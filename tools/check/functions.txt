@@ -450,7 +450,6 @@ button chat id=mcs-kp
 button chat id=mcs-ks
 button chat id=mcs-roles
 button chat id=mlab-model
-button chat id=moeinmem
 button chat id=moemaster
 button chat id=moeprobe
 button chat id=mportgo
@@ -602,6 +601,7 @@ button core data-srch-fix=fresh
 button core data-srch=log
 button core data-srch=look
 button core data-start=setup.run
+button core data-tape=all
 button core data-ts-set=bg.kind
 button core data-ts=copy
 button core data-ts=paste
@@ -2071,7 +2071,6 @@ page chat MeridianMoE.heal
 page chat MeridianMoE.info
 page chat MeridianMoE.probe
 page chat MeridianMoE.route
-page chat MeridianMoE.tier
 page chat MeridianMoE.wire
 page chat MeridianModelCards.sampling
 page chat MeridianModelView.html
@@ -2472,6 +2471,8 @@ page core CoreThemeStudio.input
 page core CoreThemeStudio.looks
 page core CoreThemeStudio.paint
 page core CoreThemeStudio.render
+page core CoreWhat.of
+page core CoreWhat.wire
 page core MeridianAurora._chips
 page core MeridianAurora._tap
 page core MeridianAurora._x

@@ -37,8 +37,11 @@ echo "$LIST" | while read -r repo tag name sha bytes; do
   if [ "$MODE" = check ]; then echo "$name: in Download, goes to GitHub with this release"; continue; fi
   gh release view "$tag" --repo "$repo" >/dev/null 2>&1 || gh release create "$tag" --repo "$repo" --latest=false --title "Model engines" \
     --notes "llama.cpp's server, built for Android arm64. Meridian Core's setup downloads these and checks each by its SHA-256." >/dev/null
-  n=0
+  # Download can be written by other apps: a copy of our own is checked again, and that one goes up
+  own=$(mktemp -d) && cp "$file" "$own/$name" && [ "$(sha256sum "$own/$name" | cut -c1-64)" = "$sha" ] || fail "$name changed in Download while it was read."
+  file="$own/$name"; n=0
   until gh release upload "$tag" "$file" --repo "$repo" --clobber; do n=$((n+1)); [ "$n" -lt 4 ] || fail "$name could not be uploaded."; sleep 5; done
   [ "$(online "$repo" "$tag" "$name")" = "sha256:$sha $bytes" ] || fail "$name on GitHub is not the file that was built."
+  rm -f "$file"; rmdir "$own"
   echo "$name: uploaded and checked"
 done

@@ -57,7 +57,7 @@ function page(search, beforePage, main) {
   c.MeridianTheme = Object.assign({}, engine(), { publish(t) { const d = t ? Object.assign({}, t, { v: 1 }) : { v: 1, name: "Meridian", reset: true }; return JSON.parse(c.MeridianData.pub("prm.theme", JSON.stringify(d))); }, preview() { } });
   for (const f of ["meridian-clock.js", "meridian-tw.js", "meridian-looks.js", "theme-presets.js", "meridian-icons.js", "mock-core.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
   if (typeof beforePage === "function") beforePage(c);
-  for (const f of ["core-theme-studio.js", "core-models.js", "core-claude.js", "core-fold.js", "core-apps.js", "core-health.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
+  for (const f of ["core-theme-studio.js", "core-models.js", "core-claude.js", "core-fold.js", "core-apps.js", "core-health.js", "core-what.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
   /* a click on the first button whose attribute matches, as the page's own delegated handler sees it */
   c.click = function (attr, val) {
     const re = new RegExp("<button[^>]*" + attr + '="' + (val || '[^"]*') + '"[^>]*>');
@@ -122,15 +122,17 @@ ok(JSON.parse(p.store["meridian-core-uefi"]).style === "amber" && JSON.parse(p.s
 
 
 p.c.coreView("main");
-ok(/Engineering playbooks/.test(p.html()) && /2 observed by a Sandbox drill/.test(p.html()), "Main shows the playbooks Core holds");
+/* Main says what is now, each tile leading to its page; the workshop's playbooks stand with the knowledge */
+{ const m = p.html(); ok(["health", "boot", "heat", "monitor"].every((g) => new RegExp('class="u-tile" data-go="' + g + '"').test(m)) && /MiniCPM5-15B-A2\.5B/.test(m) && /last answer [\d.]+ tokens a second/.test(m) && /°C/.test(m) && !/Engineering playbooks/.test(m), "Main: what needs you, the model and its last speed, the heat and its limit, the free memory", m.slice(m.indexOf("u-tiles"), m.indexOf("u-tiles") + 900)); }
+p.c.coreView("knowledge"); p.c.click("data-learn-part", "teach");
+ok(/Engineering playbooks/.test(p.html()) && /2 observed by a Sandbox drill/.test(p.html()), "Knowledge shows the playbooks Core holds");
 p.c.click("data-pb", "check");
 ok(/Sent to Parallel/.test(p.html()), "the playbook check goes to Parallel");
 p.c.coreView("monitor");
-ok(/CPU temperature<span>°C/.test(p.html()) && /<dt>Now<\/dt><dd data-live="cpu">(3[7-9]|4[0-5])\.\d °C/.test(p.html()) && /GPU temperature/.test(p.html())
-  && /CPU clocks/.test(p.html()) && /Virtual RAM/.test(p.html()) && !/Physical used|with virtual RAM/.test(p.html())
-  && /Memory used/.test(p.html()) && /Battery temperature/.test(p.html()) && /Battery level/.test(p.html())
-  && /data-graph="cpu"/.test(p.html()) && /data-graph="level"/.test(p.html()),
-  "Monitor draws only available readings as separate charts with units and the latest value");
+{ const m = p.html(), title = (t) => m.includes("<h4>" + t + "</h4>");
+  ok(["Processor", "Graphics", "Battery", "Charge", "Memory used", "Graphics at work", "Processor clocks"].every(title) && /data-live="cpu">(3[7-9]|4[0-5])\.\d °C/.test(m) && /virtual [\d.]+ of [\d.]+ GB used/.test(m)
+    && /data-graph="cpu"/.test(m) && /data-graph="level"/.test(m) && (m.match(/data-tape="all"/g) || []).length === 2,
+    "Monitor: every reading in one window with its unit and the latest value, one time control for all", m.slice(m.indexOf("tw-page"), m.indexOf("tw-page") + 500)); }
 {
   /* one clock for the whole page: no timer of its own, one job a second for the clock and the readings */
   let ownIntervals = 0;
@@ -152,7 +154,7 @@ ok(/CPU temperature<span>°C/.test(p.html()) && /<dt>Now<\/dt><dd data-live="cpu
     };
   });
   fresh.c.coreMode("adv"); fresh.c.coreView("monitor");
-  ok(!/No reading yet/.test(fresh.html()) && /CPU temperature/.test(fresh.html()) && /data-live="cpu">41\.2/.test(fresh.html()),
+  ok(!/No reading yet/.test(fresh.html()) && /<h4>Processor<\/h4>/.test(fresh.html()) && /data-live="cpu">41\.2/.test(fresh.html()),
     "Monitor accepts an available reading even when its timestamp is absent");
   const empty = page("?mock=1&ready=1", function (c) {
     const real = c.MeridianCore.call;
@@ -197,7 +199,7 @@ ok(/CPU temperature<span>°C/.test(p.html()) && /<dt>Now<\/dt><dd data-live="cpu
 })();
 
 
-p.c.coreView("knowledge");
+p.c.coreView("knowledge"); p.c.click("data-learn-part", "have");
 ok(/The Mind/.test(p.html()) && /Proven fixes/.test(p.html()) && /OBSERVED/.test(p.html()) && /425 cards and skills/.test(p.html()), "Knowledge: the Mind by kind and trust, what upkeep would find, the fix library");
 {
   const kp = page("?mock=1&ready=1");
@@ -234,15 +236,17 @@ p.c.coreView("theme");
    On every page: no button leads to the page that is open, no two buttons of one page have the same words and the same way,
    and every page can be reached by the row of pages and its More */
 { const q = page("?mock=1&ready=1"); q.c.coreMode("adv");
-  const cats = [...q.html().matchAll(/data-tab-ui="([a-z]+)"/g)].map((m) => m[1]), seen = {}, bad = [];
+  const cats = [...q.html().matchAll(/data-tab-ui="([a-z]+)"/g)].map((m) => m[1]), seen = {}, bad = [], mute = new Set();
   const look = (id) => {
+    for (const b of q.html().match(/<button[^>]*>/g) || []) { const at = [...b.matchAll(/([a-z-]+)="([^"]*)"/g)].map((m) => ({ name: m[1], value: m[2] })); if (!q.c.CoreWhat.of({ attributes: at })) mute.add(b.slice(0, 110)); }
     const h = q.html(), body = h.slice(h.indexOf('class="tw-page"')), ways = [...body.matchAll(/<button[^>]*data-go="([a-z]+)"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1] + " " + m[2].replace(/<[^>]+>/g, "").trim());
     ways.forEach((w, i) => { if (w.split(" ")[0] === id) bad.push(id + ": " + w + " opens the page that is open"); if (ways.indexOf(w) !== i) bad.push(id + ": twice " + w); });
     seen[id] = 1; };
   cats.forEach((c) => { q.c.click("data-tab-ui", c); const more = /data-tab="more:/.test(q.html()); if (more) q.c.click("data-tab", "more:" + c);
     const row = [...q.html().matchAll(/data-tab="([a-z]+)"/g)].map((m) => m[1]); if (more && row.length < 2) bad.push(c + ": More shows nothing"); if (!row.length) look(c); row.forEach((id) => { q.c.click("data-tab", id); look(id); }); });
   ok(!bad.length, "no button opens the page that is already open, and none stands there twice", bad);
-  ok(["net", "care", "board", "survival", "learn", "claudefound", "security"].every((id) => seen[id]) && !/data-(go|tab)="(map|about)"/.test(q.html()), "every page is reached by its category's row and More; Everything and About are gone", Object.keys(seen)); }
+  ok(!mute.size, "hold a button: every button of every page has a sentence that says what it does", [...mute].slice(0, 12));
+  ok(["net", "care", "board", "knowledge", "claudefound", "security"].every((id) => seen[id]) && !/data-(go|tab)="(map|about)"/.test(q.html()), "every page is reached by its category's row and More; Everything and About are gone", Object.keys(seen)); }
 ok(/Theme Studio/.test(p.html()) && /data-ts-tab="colors"/.test(p.html()) && /data-ts-tab="share"/.test(p.html()) && /Readable/.test(p.html()), "Theme Studio: the editors' tabs, a preview card and the contrast check", p.html().slice(-900));
 p.c.click("data-ts-tab", "colors");
 ok(/From one colour/.test(p.html()) && /data-ts-col="colors\.accent2"/.test(p.html()) && /data-ts-col="colors\.bad"/.test(p.html()), "Colours: one-colour palette and the nine colours");
@@ -708,8 +712,8 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/8, 1 failed/.test(cl.html()) && /Ran a command/.test(cl.html()) && /Termux did not finish/.test(cl.html()) && /tap at 219, 640/.test(cl.html()) && (cl.html().match(/<li class="/g) || []).length === 6, "What it did: Core's sums, the newest six steps, and why one failed");
   cl.c.click("data-claude-all", "1"); ok((cl.html().match(/<li class="/g) || []).length === 8, "and all of them on a tap");
   const logs = fs.readFileSync(require("path").join(__dirname, "../../../CHANGELOG.md"), "utf8"), F = cl.c.CoreClaude.FOUND;
-  cl.c.coreView("claudefound"); ok((cl.html().match(/<li class="ok"/g) || []).length === F.filter((f) => f[0]).length && F.every((f) => !f[0] || logs.indexOf("## " + f[0] + " ") >= 0), "Found: every repair names a version of the changelog");
-  cl.c.click("data-claude-open", "1"); ok((cl.html().match(/<li class="wait"/g) || []).length === F.filter((f) => !f[0]).length, "and what is still open is said too");
+  cl.c.coreView("claudefound"); ok((cl.html().match(/<li class="ok"/g) || []).length === F.filter((f) => f[0] === F[0][0]).length && F.every((f) => !f[0] || logs.indexOf("## " + f[0] + " ") >= 0), "Found: the newest release first, and every repair names a version of the changelog");
+  cl.c.click("data-claude-open", "open"); ok((cl.html().match(/<li class="wait"/g) || []).length === F.filter((f) => !f[0]).length, "and what is still open is said too");
   ok(/Claude is in/.test(cl.c.CoreClaude.link({ on: true, agents: [{ grant: "g", name: "Claude", host: "claude.ai", calls: 3, hands: 41 }] })) && /for 41 min more/.test(cl.c.CoreClaude.link({ on: true, agents: [{ grant: "g", name: "Claude", host: "claude.ai", calls: 3, hands: 41 }] })) && /Claude is not in/.test(cl.c.CoreClaude.link({ on: true, agents: [{ name: "Other", host: "x" }] })), "connected: how long it may use the apps; another agent is not called Claude");
   const le = page("?mock=1&ready=1&letter=1"), leStart = le.c.MeridianCore.start, sentAns = []; le.c.MeridianCore.start = function (m, a, cb) { if (m === "online.answer") sentAns.push(JSON.parse(a)); return leStart.call(this, m, a, cb); };
   le.c.coreMode("adv"); le.c.coreView("claudelink"); await late(900);
@@ -787,8 +791,8 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   /* Setup's packages in plain words, with a mark each and the download apt measured */
   const su = page("?mock=1");
   su.c.coreView("setup"); await wait(); su.c.coreView("setup");
-  ok(/ordinary Termux packages from Termux\u2019s official repository\. To download: 8\.7 MB/.test(su.html()) && /Runs the AI models on the phone\. llama-cpp is installed/.test(su.html()) && /to install/.test(su.html()) && /installed/.test(su.html()) && /data-start="setup.run">Install/.test(su.html()),
-    "Setup lists the packages in plain words, says they are Termux's own, marks each, and a missing one has Install", (su.html().match(/ordinary[^<]{0,180}/) || [""])[0]);
+  ok(/From Termux\u2019s own packages, all in one job\. To download: 8\.7 MB/.test(su.html()) && /Runs the AI models on the phone\. llama-cpp is installed/.test(su.html()) && /to install/.test(su.html()) && /installed/.test(su.html()),
+    "Setup lists the packages in plain words, says they are Termux's own, and marks each", (su.html().match(/own packages[^<]{0,180}/) || [""])[0]);
   ok(/Model engine[\s\S]{0,300}1 of 1 installed/.test(su.html()) && /Languages[\s\S]{0,300}1 of 1 installed/.test(su.html())
     && /Graphics: Vulkan[\s\S]{0,300}0 of 1 installed/.test(su.html()) && /Graphics: OpenCL[\s\S]{0,300}0 of 1 installed/.test(su.html()),
     "Setup groups known packages into drawers and reports installed counts");
@@ -804,11 +808,12 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   let bulkRuns = 0;
   const setupStart = su.c.MeridianCore.start;
   su.c.MeridianCore.start = function (method, args, cb) { if (method === "setup.run") bulkRuns++; return setupStart.call(this, method, args, cb); };
-  su.c.click("data-install-missing", "1"); await wait();
-  ok(bulkRuns === 1, "Install everything missing invokes the existing setup.run job");
+  ok((su.html().match(/data-start="setup\.run"/g) || []).length === 1 && su.html().indexOf('data-start="setup.run"') < su.html().indexOf("2. Packages") && /parts are missing or old/.test(su.html()), "Setup has one Run setup, at the top, with what is missing");
+  su.c.click("data-start", "setup.run"); await wait();
+  ok(bulkRuns === 1, "Run setup starts the one setup job");
   /* Knowledge: what the Mind learned, newest first, 8 at a time, by kind; Export writes it all to Download/Meridian */
   {
-    const k = page("?mock=1"); k.c.coreView("knowledge"); await wait(); k.c.coreView("knowledge"); await wait();
+    const k = page("?mock=1"); k.c.coreView("knowledge"); await wait(); k.c.coreView("knowledge"); k.c.click("data-learn-part", "learned"); await wait();
     const rowsOf = () => (k.html().match(/What was learned[\s\S]*?<\/div><\/div><\/div>/) || [""])[0];
     ok(/What was learned/.test(k.html()) && /Learned record 1</.test(k.html()) && /Learned record 8</.test(k.html()) && !/Learned record 9</.test(k.html()) && /1–8 of 12/.test(k.html()),
       "Knowledge lists what was learned, newest first, 8 at a time", (k.html().match(/What was learned[\s\S]{0,300}/) || [""])[0]);
@@ -836,7 +841,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     ok(answers[1] === true, "Download starts it (setup.answer yes)", answers);
   }
   /* the Coder's optional tools: listed apart, one tap installs them (setup.tools), and never part of "set up" */
-  ok(/The Coder's tools \(optional\)/.test(su.html()) && /jadx is fetched by the Coder itself/.test(su.html()) && /data-start="setup.tools"[^>]*>Install the Coder's tools/.test(su.html()), "Setup lists the Coder's optional tools with one Install");
+  ok(/The Coder's tools \(optional\)/.test(su.html()) && /jadx is fetched by the Coder itself/.test(su.html()) && /Not here/.test(su.html()) && /data-start="setup.tools"[^>]*>Install the Coder's tools/.test(su.html()), "Setup lists the Coder's optional tools with one Install");
   let toolRuns = 0;
   su.c.MeridianCore.start = function (method, args, cb) { if (method === "setup.tools") toolRuns++; return setupStart.call(this, method, args, cb); };
   su.c.click("data-start", "setup.tools"); await wait(); su.c.coreView("setup"); await wait(); su.c.coreView("setup"); await wait();
@@ -869,11 +874,11 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     care.c.coreView("care"); care.c.click("data-start", "care.run"); await wait();
     ok(/sample upkeep/.test(care.html()) && !/PASS: sample upkeep/.test(care.html()), "action answers prefer their note over the outcome code");
   }
-    ok(/The cpu build is out of date[\s\S]{0,240}data-start="setup.run">Run setup/.test(su.html()), "a model build that is out of date has Run setup");
-  ok(/Search does not answer[\s\S]{0,240}data-start="setup.run">Run setup/.test(su.html()), "a search index that is not built has Run setup, the job that builds it");
+    ok(/The cpu build is out of date[\s\S]{0,240}Run setup brings the new one/.test(su.html()), "a model build that is out of date says that Run setup brings the new one");
+  ok(/Search does not answer[\s\S]{0,240}Run setup starts it/.test(su.html()), "a search that does not answer says that Run setup starts it");
   const api = page("?mock=1&api=0");
   api.c.coreView("setup");
-  ok(/Termux:API is not installed[\s\S]{0,240}data-start="setup.run">Install/.test(api.html()), "Termux:API the package has Install; it is not the Termux app");
+  ok(/Termux:API is not installed[\s\S]{0,240}to install/.test(api.html()), "Termux:API the package is to install; it is not the Termux app");
   const jb = page("?mock=1&job=1");
   jb.c.coreView("setup");
   ok(/5\/8 Search by meaning: reading every card once — 412 \/ 3553/.test(jb.html()) && /class="u-bar"/.test(jb.html()) && /installing/.test(jb.html()) && /llama-cpp is installed/.test(jb.html()),
@@ -989,7 +994,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     const idleHtml = stIdle.html();
     ok(/data-tab-ui="health"[^>]*class="on"/.test(idleHtml), "Self-Test is inside the Health category, which is lit");
     ok(/data-selftest="quick"/.test(idleHtml) && /data-selftest="full"/.test(idleHtml), "System > Self-Test renders Quick and Full buttons");
-    ok(/Download\/Meridian\/selftest-/.test(idleHtml) && /files\/selftest\/report\.txt/.test(idleHtml), "System > Self-Test shows where the report is saved");
+    ok(/Download\/Meridian\/selftest-/.test(idleHtml), "System > Self-Test shows where the report is saved");
     const origCall = stIdle.c.MeridianCore.call, origStart = stIdle.c.MeridianCore.start;
     let startedSizes = [];
     stIdle.c.MeridianCore.call = function (m, a) {
@@ -1025,8 +1030,8 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   const origStart = gb.c.MeridianCore.start;
   gb.c.MeridianCore.start = function (m, a, cb) { seenCalls.push({ m, a }); return origStart(m, a, cb); };
   gb.c.coreView("governor");
-  await waitFor(() => gb.html().includes("6144 MB"));
-  ok(gb.html().includes("6144 MB") && gb.html().includes("model:8080") && gb.html().includes("interactive model holds the GPU"),
+  await waitFor(() => gb.html().includes("6.0 GB"));
+  ok(gb.html().includes("6.0 GB") && gb.html().includes("The model on 8080") && gb.html().includes("interactive model holds the GPU"),
     "Device > Governor renders RAM budget and active/waiting leases from gov.state");
   gb.c.click("data-gov-refresh", "1");
   await waitFor(() => seenCalls.filter((x) => x.m === "gov.state").length >= 2);
@@ -1075,8 +1080,8 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   { const ins = page("?mock=1&ready=1&termux=installed"); ins.c.coreMode("adv"); ins.c.coreView("termux");
     await waitFor(() => /CONNECTED ·/.test(ins.html()), 3000);
     ins.c.coreView("termux");
-    const cap = (ins.html().match(/Connection capabilities[\s\S]*?Separate/i) || [""])[0];
-    ok(/Termux app[\s\S]*?Connected/.test(cap) && /Termux:API[\s\S]*?Installed/.test(cap) && /Ready/.test(cap) && !/Not confirmed/.test(ins.html()), "a connected Termux reads Connected, Installed, Ready; never Not confirmed", cap);
+    const cap = (ins.html().match(/What Core sees[\s\S]*?Security/i) || [""])[0];
+    ok(/Termux app[\s\S]*?Connected/.test(cap) && /Termux:API[\s\S]*?Installed/.test(cap) && /Core's work in Termux[\s\S]*?Goes/.test(cap) && !/Not confirmed/.test(ins.html()), "a connected Termux reads Connected, Installed, Ready; never Not confirmed", cap);
     ok(!/>ok</.test(ins.html().replace(/\s+/g, " ")) || /In place/.test(ins.html()), "a part in place says it needs nothing"); }
   /* Android's installer: a refusal over an add-on from another source offers to remove that add-on; a screen that waited
      15 s offers to open it again (TermuxInstall.state's remove and offerOpen) */

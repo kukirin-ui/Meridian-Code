@@ -58,6 +58,7 @@ public final class TermuxRelease {
             }
             if (best == null || url.isEmpty()) throw new IllegalArgumentException("the newest " + (app ? "Termux" : "Termux:API") + " release has no file for this phone");
             if (!url.startsWith("https://github.com/termux/")) throw new IllegalArgumentException("the file is not on Termux's own GitHub");
+            if (!sums.isEmpty() && !sums.startsWith("https://github.com/termux/")) throw new IllegalArgumentException("the checksum file is not on Termux's own GitHub");
             return new Asset(best, url, size, sha, sums, r.optString("tag_name", ""));
         } catch (JSONException e) { throw new IllegalArgumentException("GitHub's answer could not be read"); }
     }

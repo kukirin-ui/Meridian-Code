@@ -9,7 +9,7 @@ for k in PORT CTX THREADS NGL WAIT; do v=$(get $k); case "$v" in ''|*[!0-9]*) ec
 [ ${#PORT} -le 5 ] && [ "$PORT" -gt 1024 ] && [ "$PORT" -lt 65536 ] || { echo "BADPRESET PORT"; exit 4; }
 case "$ROLE" in chat|embedding|rerank) ;; *) echo "BADPRESET ROLE"; exit 4;; esac
 case "$BUILD" in gpu|cpu|moe|package|litert) ;; *) echo "BADPRESET BUILD"; exit 4;; esac
-case "$MODEL" in /*) ;; *) echo "BADPRESET MODEL"; exit 4;; esac
+case "$MODEL" in *[!A-Za-z0-9_.,/@+-]*|*/../*) echo "BADPRESET MODEL"; exit 4;; /*) ;; *) echo "BADPRESET MODEL"; exit 4;; esac
 # llama.cpp reads only .gguf; a LiteRT-LM port's .litertlm is checked below
 [ "$BUILD" = litert ] || case "$MODEL" in *.gguf) ;; *) echo "BADPRESET MODEL"; exit 4;; esac
 case "$CORES" in *[!0-9,-]*) echo "BADPRESET CORES"; exit 4;; esac

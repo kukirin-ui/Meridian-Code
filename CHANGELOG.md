@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.8 (2026-12-30)
+
+- **Core says what it does.** Hold any button and a sentence at the foot of the page tells you what it is for, before you press it. EZ Mode fits one window: what needs you, which model runs and how fast, the heat and the free memory, and the four ways people take most.
+- **Fewer pages, one window each.** All of Monitor's charts stand together with one time control. Setup has one Run setup at the top with what is missing, instead of a button on every line. What Core learned lies with its knowledge, and the checks show only what needs a look.
+- **A safer way in, and a newer engine for large models.** An update is taken only from Meridian's own address and installed from Core's own checked copy. The engine that runs MiniCPM5 15B, gpt-oss 20B and Qwen 35B is brought up to 29 December, with a repair for numbers that could overflow on the processor.
+
 ## 4.2.7 (2026-12-29)
 
 - **You see your models work.** Core › Models and Chat › Models draw them: the phone's memory as layers, with what each model holds, and a graph with a point for every answer it gave, whichever app asked. Touch a layer or a point and it says the numbers. Only what was measured is drawn. The list to download is short now: the three large models and the ones Meridian itself stands on.

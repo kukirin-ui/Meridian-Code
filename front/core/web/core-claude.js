@@ -10,6 +10,12 @@
   if (W.CoreClaude) return;
   /* version, what the owner saw, what it was. "" = still open. A line gets its version in the same change that repairs it. */
   var FOUND = [
+    ["4.2.8", "Monitor's charts never stood together", "They were drawn below each other, screen after screen. Now all stand in one window with one time control."],
+    ["4.2.8", "What a button does was written nowhere", "Hold it: Core says it in a sentence at the foot of the page, and nothing is pressed."],
+    ["4.2.8", "Setup had the same button on every line", "One Run setup stands at the top, with what is missing. What is in place takes one line."],
+    ["4.2.8", "Main did not say what goes on", "It listed the phone's parts. Now four tiles say what needs you, which model runs, the heat and the free memory."],
+    ["4.2.8", "gpt-oss was told not to think at all", "It knows only low, medium and high, so for short work it is asked for low."],
+    ["4.2.8", "An update was checked, then read once more", "In between, the file could be exchanged. Core installs from its own copy now, checked again."],
     ["4.2.7", "Your questions went past MiniCPM to the small model", "Chat only knew the models it had started itself. Now it reads what really runs on each port and asks that."],
     ["4.2.7", "Asked for a table, Qwen wrote sentences", "It did so with its chat adapter and Chat's rules together. Each alone gives a table, so for a table, a list or JSON it now answers without the adapter."],
     ["4.2.7", "Chat refused Qwen 35B, which was on the phone", "Its page for large models had limits of its own: files over 20 GB only with 60 GB of free storage. The one Fit decides now."],
@@ -114,10 +120,15 @@
       }).join("") + "</ul>" + (l.length > 6 ? acts(btn('data-claude-all="1"', all ? "Show the newest 6" : "Show " + l.length)) : ""), "newest first");
   }
 
-  function found(open) {
-    var done = FOUND.filter(function (f) { return f[0]; }), left = FOUND.filter(function (f) { return !f[0]; }), l = open ? left : done;
-    return box("Found on the phone", '<div class="tw-acts">' + btn('data-claude-open="0" aria-pressed="' + !open + '"', "Repaired " + done.length, !open) + btn('data-claude-open="1" aria-pressed="' + !!open + '"', "Still open " + left.length, !!open) + "</div>"
-      + '<ul class="u-steps">' + l.map(function (f) { return row(f[0] ? true : null, f[1], f[0], f[2]); }).join("") + "</ul>");
+  /* one release at a time: the newest first, what is still open beside it */
+  function found(which) {
+    var vers = [], left = FOUND.filter(function (f) { return !f[0]; }), l;
+    FOUND.forEach(function (f) { if (f[0] && vers.indexOf(f[0]) < 0) vers.push(f[0]); });
+    if (!which) which = vers[0];
+    l = which === "open" ? left : FOUND.filter(function (f) { return f[0] === which; });
+    var tab = function (id, text) { return btn('data-claude-open="' + esc(id) + '" aria-pressed="' + (id === which) + '"', text, id === which); };
+    return box("Found on the phone", '<div class="tw-acts">' + vers.map(function (v) { return tab(v, v); }).join("") + (left.length ? tab("open", "Still open " + left.length) : "") + "</div>"
+      + '<ul class="u-steps">' + l.map(function (f) { return row(f[0] ? true : null, f[1], "", f[2]); }).join("") + "</ul>", FOUND.length - left.length + " repaired");
   }
   W.CoreClaude = { word: function (t) { return WORDS[t] || String(t).replace(/_/g, " "); }, link: link, letter: letter, did: did, found: found, isClaude: isClaude, FOUND: FOUND };
 })(typeof window === "undefined" ? globalThis : window);

@@ -1,10 +1,10 @@
 {
   "about": "Where setup downloads each port's ready-built engine. tools/build/engine/build-engine.sh makes the packages, tools/engines.sh puts them on GitHub with a release and checks them; a test and the release stop when one is missing. Ports that share a package share the url, sha256 and bytes.",
   "8080": {
-    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-moe-4502d8ede301-d64fc0-android-arm64.tar.gz",
-    "sha256": "4899ac352a2f7b609f40c1787d86ec7db42e13b5a3b6a593ed36d32f81248c04",
-    "bytes": 19559333,
-    "llamaRef": "4502d8ede3013217de369d95cf4f34457e0fab95"
+    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-moe-0e7939a92293-ce8864-android-arm64.tar.gz",
+    "sha256": "99964a6ad859e8453c8beb57b112e3dab3ce9ac7d782ef850e040be7f8afa283",
+    "bytes": 19579238,
+    "llamaRef": "0e7939a922932ce99ad50e258d801f28243858e3"
   },
   "8081": {
     "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-gpu-9aeaa889c6f6-87d987-android-arm64.tar.gz",

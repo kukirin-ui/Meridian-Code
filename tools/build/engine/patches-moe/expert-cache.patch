@@ -9,22 +9,27 @@ those that read and rearrange.
 Quality (perplexity over 2,048 tokens, with and without rearranging): MiniCPM5-15B 23.3 and 23.2, gpt-oss 20B 83.6 and 84.5: the same.
 
 diff --git a/common/common.cpp b/common/common.cpp
-index 84c8145..fdaabb9 100644
+index e0b225b..5a3e470 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
-@@ -2550,6 +2550,11 @@ bool gpt_params_find_arg(int argc, char ** argv, const std::string & arg, gpt_pa
+@@ -2552,6 +2552,16 @@ bool gpt_params_find_arg(int argc, char ** argv, const std::string & arg, gpt_pa
          params.cpu_affinity_configured = true;
          return true;
      }
 +    if (arg == "-xc" || arg == "--expert-cache") {
 +        CHECK_ARG;
-+        if (std::stoi(argv[i]) > 0) setenv("GGML_EXPERT_CACHE_MB", argv[i], 1); else unsetenv("GGML_EXPERT_CACHE_MB");
++        char * end = nullptr; errno = 0;
++        const long long mb = std::strtoll(argv[i], &end, 10);
++        if (end == argv[i] || *end != 0 || errno == ERANGE || mb > INT_MAX || mb < INT_MIN) {
++            throw std::invalid_argument("invalid --expert-cache value");
++        }
++        if (mb > 0) setenv("GGML_EXPERT_CACHE_MB", argv[i], 1); else unsetenv("GGML_EXPERT_CACHE_MB");
 +        return true;
 +    }
      if (arg == "-prexp" || arg == "--prefetch-experts") {
          params.prefetch_experts = true;
          return true;
-@@ -3721,6 +3726,7 @@ void gpt_params_print_usage(int /*argc*/, char ** argv, const gpt_params & param
+@@ -3723,6 +3733,7 @@ void gpt_params_print_usage(int /*argc*/, char ** argv, const gpt_params & param
      options.push_back({ "*",           "-dexp,  --defer-experts",        "defer expert mmap residency on Linux to reduce model load time"});
      options.push_back({ "*",           "-dple,  --defer-ple",            "keep sparse tables (PLE, engram) on the file instead of resident in memory (Linux, Windows)"});
      options.push_back({ "*",           "       --ngram-file FNAME",      "load the n-gram tables (PLE, engram) from a separate GGUF (alias: --ple-file)"});
@@ -65,10 +70,10 @@ index 9bd1784..ba3b3de 100644
              ggml-quants.h
 diff --git a/ggml/src/ggml-expert-cache.cpp b/ggml/src/ggml-expert-cache.cpp
 new file mode 100644
-index 0000000..4f6a368
+index 0000000..baf321a
 --- /dev/null
 +++ b/ggml/src/ggml-expert-cache.cpp
-@@ -0,0 +1,441 @@
+@@ -0,0 +1,443 @@
 +// Meridian's expert cache (ggml-expert-cache.h). (Meridian, GPL-3.0-or-later)
 +//
 +// A mixture of experts reads a few of its experts for every token. Mapped from the file they lie in the system's page cache, and a
@@ -380,10 +385,12 @@ index 0000000..4f6a368
 +    int64_t ny = std::min<int64_t>(t->ne[1], (int64_t)((2u << 20) / row)) / 16 * 16; if (ny < 16) return 1;
 +    char key[64]; snprintf(key, sizeof key, "%d %lld %lld", (int) t->type, (long long) nx, (long long) ny);
 +    auto had = c.gains.find(key); if (had != c.gains.end()) return had->second;
-+    const int n = (int)(TRIAL / (row * (size_t) ny)) + 1; ggml_context * x[2]; ggml_cgraph * g[2]; double best[2] = { 1e9, 1e9 };
++    const int n = (int)(TRIAL / (row * (size_t) ny)) + 1; ggml_context * x[2] = { nullptr, nullptr }; void * buf[2] = { nullptr, nullptr }; ggml_cgraph * g[2]; double best[2] = { 1e9, 1e9 };
++    const size_t need = row * (size_t) ny * (size_t) n + (size_t) n * ((size_t) ny * 4 + 2 * ggml_tensor_overhead() + 256) + (size_t) nx * 4 + ggml_graph_overhead_custom(2 * (size_t) n + 8, false) + (32u << 20);
 +    for (int r = 0; r < 2; r++) {
-+        x[r] = ggml_init({ row * (size_t) ny * (size_t) n + (size_t) n * ((size_t) ny * 4 + 2 * ggml_tensor_overhead() + 256) + (size_t) nx * 4 + ggml_graph_overhead_custom(2 * (size_t) n + 8, false) + (32u << 20), nullptr, false });
-+        if (!x[r]) { if (r) ggml_free(x[0]); return 1; }
++        if (posix_memalign(&buf[r], 64, need) != 0 || !buf[r]) { if (r) { ggml_free(x[0]); free(buf[0]); } return 1; }
++        x[r] = ggml_init({ need, buf[r], false });
++        if (!x[r]) { free(buf[r]); if (r) { ggml_free(x[0]); free(buf[0]); } return 1; }
 +        ggml_tensor * v = ggml_new_tensor_1d(x[r], GGML_TYPE_F32, nx); for (int64_t i = 0; i < nx; i++) ((float *) v->data)[i] = (float)(i * 7919 % 201 - 100) / 100.0f;
 +        g[r] = ggml_new_graph_custom(x[r], 2 * (size_t) n + 8, false);
 +        for (int i = 0; i < n; i++) {
@@ -396,7 +403,7 @@ index 0000000..4f6a368
 +        const auto a = Clock::now(); ggml_graph_compute_with_ctx(x[r], g[r], c.threads);
 +        const double s = std::chrono::duration<double>(Clock::now() - a).count(); if (k && s < best[r]) best[r] = s;
 +    }
-+    ggml_free(x[0]); ggml_free(x[1]);
++    ggml_free(x[0]); ggml_free(x[1]); free(buf[0]); free(buf[1]);
 +    return c.gains[key] = best[0] / best[1];
 +}
 +
@@ -558,7 +565,7 @@ index 0000000..45fa8a9
 +}
 +#endif
 diff --git a/ggml/src/ggml.c b/ggml/src/ggml.c
-index 8f84c75..d7e5ced 100644
+index 8eba581..1a991e7 100644
 --- a/ggml/src/ggml.c
 +++ b/ggml/src/ggml.c
 @@ -13,6 +13,7 @@
@@ -569,7 +576,7 @@ index 8f84c75..d7e5ced 100644
  #include "iqk/iqk_quantize.h"
  #include "iqk/iqk_cpu_ops.h"
  #if GGML_USE_IQK_MULMAT
-@@ -19660,6 +19661,60 @@ static bool ggml_nt_aec_fold(const struct ggml_cgraph * cgraph, int node_n, cons
+@@ -19652,6 +19653,60 @@ static bool ggml_nt_aec_fold(const struct ggml_cgraph * cgraph, int node_n, cons
  
  #endif
  
@@ -630,7 +637,7 @@ index 8f84c75..d7e5ced 100644
  static int ggml_compute_forward_mul_mat(
          const struct ggml_compute_params * params,
                struct ggml_tensor * dst,
-@@ -19782,12 +19837,7 @@ static int ggml_compute_forward_mul_mat(
+@@ -19774,12 +19829,7 @@ static int ggml_compute_forward_mul_mat(
          const bool fold = ggml_nt_aec_fold(cgraph, node_n, dst, src1, &ec);
          const int numa_result = ggml_numa_mul_mat(dst, vec_dot_type, wdata,
                  row_size, row_size*ne11, row_size*ne11*ne12, ith, nth, fold ? &ec : NULL);
@@ -644,7 +651,7 @@ index 8f84c75..d7e5ced 100644
          if (done) {
              if (fold) ++node_n;
              if (!cgraph || type == GGML_TYPE_F8_E4M3_KS) return node_n;
-@@ -19811,12 +19861,7 @@ static int ggml_compute_forward_mul_mat(
+@@ -19803,12 +19853,7 @@ static int ggml_compute_forward_mul_mat(
                  const bool fold_next = ggml_nt_aec_fold(cgraph, node_n + 1, dst_next, src1, &ec_next);
                  const int numa_next = ggml_numa_mul_mat(dst_next, vec_dot_type, wdata,
                          row_size, row_size*ne11, row_size*ne11*ne12, ith, nth, fold_next ? &ec_next : NULL);
@@ -658,7 +665,7 @@ index 8f84c75..d7e5ced 100644
                  if (!done_next) break;
                  ++node_n;
                  if (fold_next) ++node_n;
-@@ -19972,6 +20017,10 @@ struct mmid_row_mapping {
+@@ -19964,6 +20009,10 @@ struct mmid_row_mapping {
      int32_t i2;
  };
  
@@ -669,7 +676,7 @@ index 8f84c75..d7e5ced 100644
  #define GGML_MOE_ACT_WORK_SIZE (256*1024)
  
  static size_t ggml_moe_act_work_size(void) {
-@@ -20064,11 +20113,10 @@ static size_t ggml_moe_act_q8_size(const struct ggml_tensor * act, enum ggml_typ
+@@ -20056,11 +20105,10 @@ static size_t ggml_moe_act_q8_size(const struct ggml_tensor * act, enum ggml_typ
  #if GGML_USE_IQK_MULMAT && defined(GGML_EXPERT_CHUNKING)
  static void ggml_moe_up_act_chunk(
          const struct ggml_tensor * up, const struct ggml_tensor * act, enum ggml_type act_type, char * act_q8,
@@ -682,7 +689,7 @@ index 8f84c75..d7e5ced 100644
      const size_t src1_row_size = ggml_row_size(vec_dot_type, src0->ne[0]);
      const size_t act_row_size  = ggml_row_size(act_type, up->ne[0]);
      const int    n_block       = ggml_moe_act_block_size(act_type);
-@@ -20130,7 +20178,8 @@ static void ggml_compute_forward_mul_mat_id(
+@@ -20133,7 +20181,8 @@ static void ggml_compute_forward_mul_mat_id(
  
  #if GGML_USE_IQK_MULMAT
      const int numa_node = ggml_numa_node_for_thread(ith, nth);
@@ -692,7 +699,7 @@ index 8f84c75..d7e5ced 100644
  #endif
      const enum ggml_type type = src0->type;
  
-@@ -20240,6 +20289,10 @@ static void ggml_compute_forward_mul_mat_id(
+@@ -20243,6 +20292,10 @@ static void ggml_compute_forward_mul_mat_id(
  #endif
      ggml_numa_shard_require(src0, ne01, own_path, "mul_mat_id");
  
@@ -703,28 +710,33 @@ index 8f84c75..d7e5ced 100644
      if (ith == 0) {
          atomic_store(&params->shared->current_chunk, nth);
          if (own_x) {
-@@ -20265,6 +20318,8 @@ static void ggml_compute_forward_mul_mat_id(
-             MAX(1, MIN(own_nth, (int)(e_nr / 32)));
+@@ -20266,6 +20319,8 @@ static void ggml_compute_forward_mul_mat_id(
+ 
          float * act_work = act ? (float *)(GGML_PAD((uintptr_t)(matrix_rows + n_as*ne12), 64) + ith*ggml_moe_act_work_size()) : NULL;
  
 +        const int32_t * order = src0_kept ? g_expert_order : NULL;
 +        const int n_order = order ? g_expert_n : n_as;
-         int total_chunks = 0;
+         int64_t n_tokens_total = 0;
          for (int a = 0; a < n_as; a++) {
-             if (matrix_row_counts[a] > 0) total_chunks += chunks_per_expert;
-@@ -20277,7 +20332,8 @@ static void ggml_compute_forward_mul_mat_id(
+             n_tokens_total += matrix_row_counts[a];
+@@ -20280,20 +20335,23 @@ static void ggml_compute_forward_mul_mat_id(
+         // no chunk for this thread: an empty share (ith == nth) of chunk 0 only checks that IQK takes these experts
+         const bool idle = chunk_id >= total_chunks;
+         if (idle) chunk_id = 0;
+-        int cur_a = -1, first_chunk = 0, n_chunks = 0;
++        int cur_k = -1, cur_a = 0, first_chunk = 0, n_chunks = 0;
          while (chunk_id < total_chunks) {
-             // Map global chunk_id to (expert_index, local_chunk_index)
-             int acc = 0, cur_a = -1, local_chunk = 0;
--            for (int a = 0; a < n_as; a++) {
-+            for (int k = 0; k < n_order; k++) {
-+                const int a = order ? order[k] : k;
-                 if (matrix_row_counts[a] == 0) continue;
-                 if (chunk_id < acc + chunks_per_expert) {
-                     cur_a = a;
-@@ -20287,10 +20343,11 @@ static void ggml_compute_forward_mul_mat_id(
-                 acc += chunks_per_expert;
+-            // Map global chunk_id to (expert_index, local_chunk_index), chunk_id only increases
++            // Map global chunk_id to (expert_index, local_chunk_index), chunk_id only increases; with our cache the experts
++            // that are in memory come first (order)
+             while (chunk_id >= first_chunk + n_chunks) {
+                 first_chunk += n_chunks;
+-                ++cur_a;
++                ++cur_k; GGML_ASSERT(cur_k < n_order);
++                cur_a = order ? order[cur_k] : cur_k;
+                 n_chunks = ggml_moe_num_chunks(e_nr, matrix_row_counts[cur_a], n_tokens_total, own_nth, act != NULL);
              }
+             const int local_chunk = chunk_id - first_chunk;
  
 +            if (src0_kept && !idle) ggml_expert_cache_wait(src0, cur_a);
              const char * src0_cur = src0_data + cur_a*nb02 + e_r0*nb01;
@@ -735,7 +747,7 @@ index 8f84c75..d7e5ced 100644
                          matrix_rows + cur_a*ne12, matrix_row_counts[cur_a], vec_dot_type, (const char *)wdata_mm, act_work);
              }
              else if (!iqk_mul_mat_moe(e_nr, matrix_row_counts[cur_a], ne00, ne11,
-@@ -20337,6 +20394,7 @@ IQK_MulMat_Not_Available0:;
+@@ -20340,6 +20398,7 @@ IQK_MulMat_Not_Available0:;
                                    //
  #if GGML_USE_IQK_MULMAT
          if (ne13 == 1 && dst->type == GGML_TYPE_F32) {
@@ -743,7 +755,7 @@ index 8f84c75..d7e5ced 100644
             if (!iqk_mul_mat_moe(nr0, nr1, ne00, ne11,
                         src0->type, src0_data + cur_a*nb02, nb01, ///ggml_type_size(src0->type),
                         vec_dot_type, (const char *)wdata, row_size, ///ggml_type_size(vec_dot_type),
-@@ -20488,8 +20546,12 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
+@@ -20491,8 +20550,12 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
      const int nth = params->nth;
  
      const int numa_node = ggml_numa_node_for_thread(ith, nth);
@@ -758,7 +770,7 @@ index 8f84c75..d7e5ced 100644
      const char * const up_b_data   = up_b   ? (const char *) ggml_numa_tensor_data(up_b,   numa_node) : NULL;
      const char * const gate_b_data = gate_b ? (const char *) ggml_numa_tensor_data(gate_b, numa_node) : NULL;
  
-@@ -20598,6 +20660,8 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
+@@ -20601,6 +20664,8 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
          }
      }
  
@@ -767,7 +779,7 @@ index 8f84c75..d7e5ced 100644
  #if defined GGML_EXPERT_CHUNKING
  
      const int64_t nr0_base = src0_2 ? ne01 : ne01/2;
-@@ -20636,15 +20700,19 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
+@@ -20639,15 +20704,19 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
          if (matrix_row_counts[a] > 0) total_chunks_ug += chunks_per_expert_ug;
      }
  
@@ -789,7 +801,7 @@ index 8f84c75..d7e5ced 100644
                  local_chunk = chunk_id_ug - acc;
                  break;
              }
-@@ -20653,8 +20721,8 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
+@@ -20656,8 +20725,8 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
          if (cur_a < 0) {
              break;
          }
@@ -799,7 +811,7 @@ index 8f84c75..d7e5ced 100644
  
          const char *src0_1_cur, *src0_2_cur, *up_b_cur = NULL, *gate_b_cur = NULL;
          if (src0_2) {
-@@ -20718,6 +20786,7 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
+@@ -20721,6 +20790,7 @@ static void ggml_compute_forward_mul_mat_id_up_gate(
          if (cne1 == 0) {
              continue;
          }
@@ -807,7 +819,7 @@ index 8f84c75..d7e5ced 100644
  
          const char *src0_1_cur, *src0_2_cur, *up_b_cur = NULL, *gate_b_cur = NULL;
          if (src0_2) {
-@@ -32460,6 +32529,7 @@ static thread_ret_t ggml_graph_compute_thread(void * data) {
+@@ -32463,6 +32533,7 @@ static thread_ret_t ggml_graph_compute_thread(void * data) {
      const struct ggml_cgraph * cgraph = state->shared->cgraph;
      const struct ggml_cplan  * cplan  = state->shared->cplan;
  
@@ -815,7 +827,7 @@ index 8f84c75..d7e5ced 100644
      if (!set_cpu_thread_affinity(cplan, state->ith)) {
          set_numa_thread_affinity(state->ith, state->shared->n_threads);
      }
-@@ -32520,6 +32590,7 @@ static int32_t g_hc_aff[GGML_HC_MAX_AFFINITY];
+@@ -32523,6 +32594,7 @@ static int32_t g_hc_aff[GGML_HC_MAX_AFFINITY];
  
  enum ggml_status ggml_graph_compute(struct ggml_cgraph * cgraph, struct ggml_cplan * cplan) {
      ggml_numa_shard_check_graph(cgraph);
@@ -824,10 +836,10 @@ index 8f84c75..d7e5ced 100644
      GGML_ASSERT(cplan->n_threads > 0);
      GGML_ASSERT(cplan->work_size == 0 || cplan->work_data != NULL);
 diff --git a/ggml/src/iqk/iqk_quantize.cpp b/ggml/src/iqk/iqk_quantize.cpp
-index 9473ef9..d35bead 100644
+index 32f9d12..d5924eb 100644
 --- a/ggml/src/iqk/iqk_quantize.cpp
 +++ b/ggml/src/iqk/iqk_quantize.cpp
-@@ -6180,6 +6180,14 @@ static void modify_q4_0_r8(int64_t k, char * cy) {
+@@ -6254,6 +6254,14 @@ static void modify_q4_0_r8(int64_t k, char * cy) {
  }
  #endif
  
@@ -842,7 +854,7 @@ index 9473ef9..d35bead 100644
  static void repack_mxfp4(int nrows, int n_per_row, const block_mxfp4 * x, block_mxfp4_r8 * y, [[maybe_unused]] bool online) {
      GGML_ASSERT(nrows%8 == 0);
      GGML_ASSERT(n_per_row%QK_MXFP4 == 0);
-@@ -6190,12 +6198,9 @@ static void repack_mxfp4(int nrows, int n_per_row, const block_mxfp4 * x, block_
+@@ -6264,12 +6272,9 @@ static void repack_mxfp4(int nrows, int n_per_row, const block_mxfp4 * x, block_
          for (int ib = 0; ib < nblock; ++ib) {
              for (int k = 0; k < 8; ++k) {
                  y[ib].e[k] = x8[k][ib].e;
@@ -857,7 +869,7 @@ index 9473ef9..d35bead 100644
          }
          x += 8*nblock;
          y += nblock;
-@@ -7299,7 +7304,7 @@ static void repack_q4_k(int nrows, int n_per_row, const block_q4_K * x, block_q4
+@@ -7373,7 +7378,7 @@ static void repack_q4_k(int nrows, int n_per_row, const block_q4_K * x, block_q4
      GGML_ASSERT(n_per_row%QK_K == 0);
      int nblock = n_per_row/QK_K;
      const block_q4_K * x4[4];
@@ -866,7 +878,7 @@ index 9473ef9..d35bead 100644
      for (int row = 0; row < nrows; row += 4) {
          for (int k = 0; k < 4; ++k) x4[k] = x + nblock*k;
          for (int ibl = 0; ibl < nblock; ++ibl) {
-@@ -7308,17 +7313,26 @@ static void repack_q4_k(int nrows, int n_per_row, const block_q4_K * x, block_q4
+@@ -7382,17 +7387,26 @@ static void repack_q4_k(int nrows, int n_per_row, const block_q4_K * x, block_q4
              for (int k = 0; k < 4; ++k) {
                  y[ibl].d[k+0] = x4[k][ibl].d;
                  y[ibl].d[k+4] = x4[k][ibl].dmin;
@@ -900,7 +912,7 @@ index 9473ef9..d35bead 100644
                  }
              }
          }
-@@ -9763,6 +9777,11 @@ const Repack * get_repack_info(ggml_type type) {
+@@ -9837,6 +9851,11 @@ const Repack * get_repack_info(ggml_type type) {
  }
  }
  
@@ -946,7 +958,7 @@ index cfa1a6c..e87df76 100644
              if (munmap((char *) addr + frag.first, frag.second - frag.first)) {
                  LLAMA_LOG_WARN("warning: munmap failed: %s\n", strerror(errno));
 diff --git a/src/llama.cpp b/src/llama.cpp
-index 0fec23e..38abaf4 100644
+index 91c06d2..5749031 100644
 --- a/src/llama.cpp
 +++ b/src/llama.cpp
 @@ -28,6 +28,7 @@
@@ -957,7 +969,7 @@ index 0fec23e..38abaf4 100644
  #include "llama-moe-cache-policy.h"
  #include "llama-spec-features.h"
  #include "llama-dflash.h"
-@@ -11657,6 +11658,26 @@ struct llama_context * llama_init_from_model(
+@@ -11652,6 +11653,26 @@ struct llama_context * llama_init_from_model(
          LLAMA_LOG_INFO("%s: enabling only_active_experts scheduling\n", __func__);
          ggml_backend_sched_set_only_active_experts(ctx->sched, true);
      }
@@ -984,7 +996,7 @@ index 0fec23e..38abaf4 100644
      if (params.prefetch_experts) {
          LLAMA_LOG_INFO("%s: enabling MoE expert read-ahead (prefetch_experts), %s\n", __func__,
                  ggml_backend_prefetch_init(params.prefetch_experts_threads) ? "threaded populate engine" : "madvise fallback");
-@@ -15597,7 +15618,9 @@ int32_t llama_encode(
+@@ -15621,7 +15642,9 @@ int32_t llama_encode(
  int32_t llama_decode(
          struct llama_context * ctx,
            struct llama_batch   batch) {

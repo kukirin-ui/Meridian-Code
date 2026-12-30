@@ -106,7 +106,7 @@
           var cr = c.text && c.bg && T() ? T().contrast(c.text, c.bg) : 0, on = (d.meridian ? "Meridian" : d.name) === t.name;
           var meta = t.meridian ? "default · each app's gyro scene" : t.credit ? t.credit.project + " · " + String(t.credit.licence).split(" ")[0] : t.fx && !t.colors ? "Meridian's scene" : (t.mode || "");
           inner += '<button type="button" data-look="' + i + '"' + (on ? ' aria-current="true"' : "") + "><b>" + (on ? "● " : "") + esc(t.name) + "</b><span>"
-            + sw.map(function (x2) { return '<i class="u-sw" style="background:' + esc(x2 || "#222") + '"></i>'; }).join("") + " " + esc(meta) + (cr ? " · " + (cr >= 4.5 ? "AA" : "low contrast") : "") + "</span></button>";
+            + sw.map(function (x2) { return '<i class="u-sw" style="background:' + esc(x2 || "#222") + '"></i>'; }).join("") + "&ensp;" + esc(meta) + (cr ? " · " + (cr >= 4.5 ? "AA" : "low contrast") : "") + "</span></button>";
         });
         if (inner) h += title(g) + '<div class="u-menu">' + inner + "</div>";
         h += note("Every look is a start: every part of it can be changed in the other tabs.");

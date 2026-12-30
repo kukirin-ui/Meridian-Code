@@ -13,6 +13,7 @@
   "core-fold.js": "front/core/web/core-fold.js",
   "core-apps.js": "front/core/web/core-apps.js",
   "core-health.js": "front/core/web/core-health.js",
+  "core-what.js": "front/core/web/core-what.js",
   "core-uefi.css": "front/core/web/core-uefi.css",
   "meridian-nav.css": "front/theme/web/meridian-nav.css",
   "mock-core.js": "front/core/web/mock-core.js",

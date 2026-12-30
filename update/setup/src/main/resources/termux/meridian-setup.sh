@@ -398,7 +398,12 @@ build_one() {
     command -v python3 >/dev/null 2>&1 || { echo "FAILED python3 is required for LiteRT-LM"; rm -rf "$stage"; return 1; }
     mkdir -p "$wh" "$libdir/python"
     python3 -m pip download -q --no-deps --only-binary=:all: --platform android_24_arm64_v8a -d "$wh" "litert-lm-api==$ver" || { echo "FAILED LiteRT-LM $ver did not download"; rm -rf "$stage"; return 1; }
-    w=$(ls "$wh"/litert_lm_api-"$ver"-*.whl 2>/dev/null | head -n 1); [ -n "$w" ] || { echo "FAILED no LiteRT-LM $ver wheel for Android arm64"; rm -rf "$stage"; return 1; }
+    w=$(ls "$wh"/litert_lm_api-"$ver"-*.whl 2>/dev/null | head -n 1); [ -z "$w" ] || case "$ver $(sha256sum "$w" | cut -c1-64)" in
+      # the published checksum of each version a recipe has pinned: a program from outside runs here only when it is the one we looked at
+      '0.20.1 32aea3a8712bd9a8a00895d27f7ffd5c6a0689d5a4e55bb97badc71f0a001357') ;;
+      *) echo "FAILED LiteRT-LM $ver is not the file Meridian knows, so it was not installed"; rm -rf "$stage"; return 1;;
+    esac
+    [ -n "$w" ] || { echo "FAILED no LiteRT-LM $ver wheel for Android arm64"; rm -rf "$stage"; return 1; }
     mv "$w" "$wh/litert_lm_api-$ver-py3-none-any.whl" || { rm -rf "$stage"; return 1; }
     python3 -m pip install -q --no-deps --no-compile --target "$libdir/python" "$wh/litert_lm_api-$ver-py3-none-any.whl" || { echo "FAILED LiteRT-LM $ver did not install"; rm -rf "$stage"; return 1; }
     rm -rf "$wh"
@@ -450,6 +455,8 @@ LAUNCH
       fi
       if [ ! -f "$file" ]; then
         curl -fsSL --retry 3 -C - -o "$file.part" "$url" || { rm -f "$file.part"; echo "FAILED The ready-built engine did not download."; rm -rf "$stage"; return 1; }
+        # checked before it gets its name: no half or foreign file ever stands where the package belongs
+        [ "$(sha256sum "$file.part" | cut -c1-64)" = "$pkgsha" ] || { rm -f "$file.part"; echo "FAILED The ready-built engine did not match its checksum, so it was not installed."; rm -rf "$stage"; return 1; }
         mv "$file.part" "$file" || { rm -rf "$stage"; return 1; }
       fi
       got=$(sha256sum "$file" | cut -c1-64); sz=$(wc -c < "$file" | tr -d ' ')
@@ -551,7 +558,8 @@ if "models" not in o:
     o["models"] = []
 if "at" not in o:
     o["at"] = int(time.time())
-json.dump(o, open(dest, "w"), separators=(",", ":"))
+with open(dest + ".new", "w") as f: json.dump(o, f, separators=(",", ":"))
+os.replace(dest + ".new", dest)
 PY
 }
 
@@ -687,7 +695,8 @@ bins = old.get("bins") if isinstance(old, dict) else None
 out = {"bundle": str(man.get("bundle") or ""), "models": models, "at": int(time.time())}
 if isinstance(bins, dict) and bins:
     out["bins"] = bins
-json.dump(out, open(dest, "w"), separators=(",", ":"))
+with open(dest + ".new", "w") as f: json.dump(out, f, separators=(",", ":"))
+os.replace(dest + ".new", dest)
 PY
   [ $? -eq 0 ] || return 1
   merge_built

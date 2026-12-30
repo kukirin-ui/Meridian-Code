@@ -58,6 +58,8 @@ public final class Update {
     static final String[][] APPS = { { "core", "com.meridian.core" }, { "chat", "com.meridian.chat" }, { "gaming", "com.meridian.shell.gaming" },
         { "parallel", "com.meridian.parallel" }, { "nullcloud", "com.meridian.nullcloud" } };
     static final String ACTION = "com.meridian.port.UPDATE_INSTALLED";
+    /** a release's files come from here and from nowhere else, whatever GitHub's answer names */
+    static final String FILES = "https://github.com/kukirin-ui/Meridian-Code/releases/download/";
     private final Context ctx;
     private final WeakReference<WebView> web;
     private static volatile JSONObject release;
@@ -160,6 +162,7 @@ public final class Update {
                 JSONArray a = j.getJSONArray("assets");
                 for (int i = 0; i < a.length(); i++) {
                     JSONObject x = a.getJSONObject(i); String n = x.optString("name", "");
+                    if (!x.optString("browser_download_url", "").startsWith(FILES)) continue;
                     if (n.equals("SHA256SUMS.txt")) sumsUrl = x.optString("browser_download_url", "");
                     else if (n.matches("meridian-[a-z]+\\.apk")) { JSONObject y = new JSONObject(); y.put("url", x.optString("browser_download_url", "")); y.put("size", x.optLong("size", 0)); assets.put(n, y); }
                 }
@@ -211,7 +214,8 @@ public final class Update {
                             try {
                                 fetch(as.getString("url"), relKey, f, as.optLong("size", 0), id);
                                 String bad = verify(f, pkg, want256);
-                                if (bad != null) { f.delete(); errs.put(id, bad); } else files.put(id, f.getAbsolutePath());
+                                if (bad != null) { f.delete(); errs.put(id, bad); }
+                                else { ctx.getSharedPreferences("meridian_update", Context.MODE_PRIVATE).edit().putString("sha:" + id, want256).apply(); files.put(id, f.getAbsolutePath()); }
                             } catch (Throwable t) { errs.put(id, "download stopped: " + t.getMessage()); }
                         }
                         out.put("ok", errs.length() == 0); out.put("files", files); out.put("errs", errs);
@@ -273,7 +277,8 @@ public final class Update {
     }
 
     /** null when the file is the family's own build of that app, else why not */
-    String verify(File f, String pkg, String sha) {
+    String verify(File f, String pkg, String sha) { return verify(ctx, f, pkg, sha); }
+    static String verify(Context ctx, File f, String pkg, String sha) {
         try {
             if (sha.length() != 64) return "the release has no checksum for it";
             if (!ReleasePolicy.sha256FileMatches(f, sha)) return "the file does not match the release's checksum";   /* update/release: the one checksum rule */
@@ -330,7 +335,15 @@ public final class Update {
                     try {
                         File f = new File(dir(appCtx), "meridian-" + id + ".apk");
                         if (!f.exists()) { QUEUE.emit("installed", res(id, false, "not downloaded")); QUEUE.next(starterFor(appCtx)); return; }
-                        session(appCtx, f, pkgOf(id), new Intent(ACTION).setPackage(appCtx.getPackageName()).putExtra("meridian.app", id));
+                        /* the folder of downloads can be written by an app with access to all files: what is installed is a copy in this
+                           app's own folder, checked once more against the checksum the download was held to */
+                        File own = new File(appCtx.getCacheDir(), "install-" + id + ".apk");
+                        String bad;
+                        try { java.nio.file.Files.copy(f.toPath(), own.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                            bad = verify(appCtx, own, pkgOf(id), appCtx.getSharedPreferences("meridian_update", Context.MODE_PRIVATE).getString("sha:" + id, ""));
+                            if (bad == null) session(appCtx, own, pkgOf(id), new Intent(ACTION).setPackage(appCtx.getPackageName()).putExtra("meridian.app", id));
+                        } finally { own.delete(); }
+                        if (bad != null) { f.delete(); QUEUE.emit("installed", res(id, false, bad + ": download it again")); QUEUE.next(starterFor(appCtx)); }
                     } catch (Throwable t) { QUEUE.emit("installed", res(id, false, "could not start: " + t.getMessage())); QUEUE.next(starterFor(appCtx)); }
                 } }, "meridian-update-install").start();
             }

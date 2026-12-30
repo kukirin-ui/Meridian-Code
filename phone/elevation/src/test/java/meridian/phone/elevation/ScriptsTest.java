@@ -236,7 +236,7 @@ public class ScriptsTest {
         String[][] fake = { { "dumpsys", "case \"$*\" in *media_session*) printf '  package=com.b.music\\n  state=PlaybackState {state=PLAYING(3), position=1}\\n  package=com.a.shop\\n  state=PlaybackState {state=PAUSED(2)}\\n';; *) echo '  topResumedActivity=ActivityRecord{1 u0 com.c.front/.Main t9}';; esac" },
             { "ps", "printf '%s\\n' NAME com.a.shop com.a.shop:push com.b.music com.c.front com.anthropic.claude com.whatsapp" }, { "am", "echo \"$*\" >> " + log } };
         for (String[] f : fake) { Path x = d.resolve(f[0]); Files.write(x, ("#!/bin/sh\n" + f[1] + "\n").getBytes(StandardCharsets.UTF_8)); x.toFile().setExecutable(true); }
-        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", Scripts.command("mode.keep", new String[] { "com.anthropic.claude" }, Ops.CORE).replace("for d in /data/local/tmp /sdcard", "for d in " + d + "/home")); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
+        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", Scripts.command("mode.keep", new String[] { "com.anthropic.claude" }, Ops.CORE).replace("HOME=/data/local/tmp;", "HOME=" + d + "/home;")); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
         Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim(); p.waitFor();
         assertEquals("KEPT 1 com.a.shop", out);
         assertEquals("force-stop com.a.shop", new String(Files.readAllBytes(Paths.get(log)), StandardCharsets.UTF_8).trim());
@@ -368,7 +368,7 @@ public class ScriptsTest {
         String[][] fake = { { "dumpsys", "case \"$1\" in window) echo '  mCurrentFocus=Window{4e3f u0 " + focus + "}';; activity) echo '  topResumedActivity=ActivityRecord{1 u0 com.meridian.chat/com.meridian.shell.MainActivity t9}';; esac" }, { "cmd", "echo '" + notes + "'" }, { "input", "echo \"input $*\" >> " + log },
             { "pm", "case \"$1\" in list) echo package:org.example.app;; *) echo \"pm $*\" >> " + log + "; echo Success;; esac" }, { "screencap", "echo \"cap\" >> " + log + "; echo png > \"$2\"" } };
         for (String[] f : fake) { Path x = d.resolve(f[0]); Files.write(x, ("#!/bin/sh\n" + f[1] + "\n").getBytes(StandardCharsets.UTF_8)); x.toFile().setExecutable(true); }
-        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", "sdcard() { :; }; " + Scripts.command(op, args, Ops.CORE).replace("/data/local/tmp /sdcard", d.toString())); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
+        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", "sdcard() { :; }; " + Scripts.command(op, args, Ops.CORE).replace("HOME=/data/local/tmp;", "HOME=" + d + ";")); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
         Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim(); int e = p.waitFor();
         return e + "|" + out + "|" + (new File(log).exists() ? new String(Files.readAllBytes(Paths.get(log)), StandardCharsets.UTF_8).trim() : "");
     }

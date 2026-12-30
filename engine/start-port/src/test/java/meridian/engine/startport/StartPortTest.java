@@ -349,13 +349,16 @@ public final class StartPortTest {
     }
 
     @Test public void chatsOnDiskHaveTheirFolderAndTheOwnersSize() throws Exception {
-        Path d = home.resolve("slots"); String args = "-np 1 --slot-save-path " + d;
+        Path d = home.resolve(".meridian/slots"); String args = "-np 1 --slot-save-path " + d;
         assertEquals("READY " + port + " 4096", start(preset(port, "model.gguf", args, "gpu")).last()); assertTrue(Files.isDirectory(d));
         Files.writeString(d.resolve("cap"), "2\n"); byte[] mb = new byte[1 << 20];
         for (int i = 0; i < 4; i++) { Path f = d.resolve("c" + i + ".bin"); Files.write(f, mb); f.toFile().setLastModified(1_700_000_000_000L + i * 60_000L); }
         start(preset(port, "model.gguf", args + " -n 5", "gpu"));
         assertFalse("the oldest go", Files.exists(d.resolve("c0.bin")) || Files.exists(d.resolve("c1.bin")));
         assertTrue("the newest stay", Files.exists(d.resolve("c2.bin")) && Files.exists(d.resolve("c3.bin")));
+        // its oldest files are deleted: only a folder of Meridian's own is taken
+        for (String bad : new String[] { home.resolve("photos").toString(), home.resolve(".meridian") + "/../photos" })
+            assertEquals("BADPRESET ARGS", start(preset(port, "model.gguf", "-np 1 --slot-save-path " + bad, "gpu")).last());
     }
 
     @Test public void aBuildThatDoesNotKnowTheArchitectureIsSaidBeforeAnythingStarts() throws Exception {

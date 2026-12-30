@@ -186,7 +186,7 @@
    "last": "2026-12-28",
    "set": {
     "repo": "https://github.com/ikawrakow/ik_llama.cpp",
-    "ref": "4502d8ede3013217de369d95cf4f34457e0fab95",
+    "ref": "0e7939a922932ce99ad50e258d801f28243858e3",
     "dir": "~/ik_llama.cpp",
     "arch": "",
     "cflags": "-march=armv8.6-a+dotprod+i8mm+fp16",
