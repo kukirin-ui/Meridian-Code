@@ -1,5 +1,22 @@
 [
  {
+  "version": "4.2.13",
+  "id": "v4213",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**The ring stands still.** It slides in when it is opened, and no longer every time the page behind it is refreshed.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Online access says how long it can take.** Cloudflare makes new addresses known late since mid December, at times after more than half an hour.",
+    "kind": ""
+   }
+  ]
+ },
+ {
   "version": "4.2.12",
   "id": "v4212",
   "date": "",

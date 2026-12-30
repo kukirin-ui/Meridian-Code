@@ -78,10 +78,11 @@ html[data-uefi] [tabindex]:focus-visible {
 .u-map[hidden] { display: none; } .u-map { position: fixed; inset: 0; z-index: 2147483100; }
 .u-map-veil { all: unset; position: absolute; inset: 0; background: rgba(2, 4, 9, .62); }
 .u-map-in { position: absolute; left: 0; top: 0; bottom: 0; width: 84%; max-width: 360px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; padding: calc(12px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom)) 0;
-  background: linear-gradient(100deg, #05070d, #0c1424); border-right: 1px solid var(--u-line2); border-radius: 0 26px 26px 0; box-shadow: 18px 0 50px rgba(0, 0, 0, .55); animation: u-map-in .22s cubic-bezier(.2, .8, .3, 1); }
+  background: linear-gradient(100deg, #05070d, #0c1424); border-right: 1px solid var(--u-line2); border-radius: 0 26px 26px 0; box-shadow: 18px 0 50px rgba(0, 0, 0, .55); }
+.u-map.new .u-map-in { animation: u-map-in .22s cubic-bezier(.2, .8, .3, 1); }
 html[data-uefi-style="light"] .u-map-in { background: linear-gradient(100deg, #f4f7fb, #e6ecf5); }
 @keyframes u-map-in { from { transform: translateX(-40px); opacity: 0; } }
-html.u-still .u-map-in { animation: none; }
+html.u-still .u-map.new .u-map-in { animation: none; }
 .u-map-h { display: flex; align-items: center; padding: 0 4px 6px 22px; } .u-map-h b { font: 600 19px/1 var(--u-sans); color: var(--u-fg); }
 .u-map-x { all: unset; cursor: pointer; margin-left: auto; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--u-line); color: var(--u-fg); font: 20px/1 var(--u-sans); }
 .u-tabs button { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; }

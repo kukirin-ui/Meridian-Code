@@ -16,4 +16,5 @@ for (const a of CoreApps.APPS) {
 ok(!lost.length, "every shortcut opens a screen its app has (MeridianShortcut)", lost);
 ok(!/id="core-apps"/.test(page) && /concat\(W\.CoreApps\.APPS/.test(page), "the apps stand on the ring only, not in a second row");
 ok(/ringMoved\) \{ ringMoved = false; return; \}/.test(page), "the end of a turn is no tap");
+ok(/mapNew = false;\n    if \(panel/.test(page) && /\.u-map\.new \.u-map-in \{ animation/.test(fs.readFileSync(path.join(root, "front/core/web/core-uefi.css"), "utf8")), "it slides in when it is opened, not with every redraw behind it");
 console.log(bad ? bad + " failed" : "all passed"); process.exit(bad ? 1 : 0);

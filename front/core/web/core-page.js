@@ -26,7 +26,7 @@
 
   /* the Advanced categories: id, label, their pages ([id, label, deep]); the first page is where the category opens. deep: the
      page is for a specialist and for Aurora, who reads it anyway; it stands under More at the end of the row of pages */
-  var moreOf = "", beforeApps = "", mapOpen = false;
+  var moreOf = "", beforeApps = "", mapOpen = false, mapNew = false;
   /* the drawer's signs: one small drawing for each part of Core, in one line weight */
   var MAPI = { main: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', device: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>', models: '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M11 7l-5 9M13 7l5 9M7 18h10"/>',
     health: '<path d="M3 12h4l3-7 4 14 3-7h4"/>', knowledge: '<path d="M5 4h6a2 2 0 012 2v14a2 2 0 00-2-2H5zM19 4h-4a2 2 0 00-2 2v14a2 2 0 012-2h4z"/>', assistants: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>',
@@ -49,7 +49,7 @@
   }
   function mapDrawer(t) {
     var l = recent().filter(function (x) { return x[0] === "app" || x[2] !== panel; }).slice(0, 3);
-    return '<div class="u-map' + (mapOpen ? " open" : "") + '"' + (mapOpen ? "" : " hidden") + '><button type="button" class="u-map-veil" data-map="1" aria-label="Close the ring" tabindex="-1"></button><div class="u-map-in">'
+    return '<div class="u-map' + (mapOpen ? " open" : "") + (mapNew ? " new" : "") + '"' + (mapOpen ? "" : " hidden") + '><button type="button" class="u-map-veil" data-map="1" aria-label="Close the ring" tabindex="-1"></button><div class="u-map-in">'
       + '<div class="u-map-h"><b>Meridian</b><button type="button" class="u-map-x" data-map="1" aria-label="Close">\u00d7</button></div>'
       + '<nav class="u-tabs u-ring" role="tablist" aria-label="Core and the apps"><svg class="u-ring-line" aria-hidden="true"><path class="r"/><path class="k"/></svg>' + ringItems().map(function (x, i) {
         var on = !!t && t[0] === x.id;
@@ -1427,7 +1427,7 @@
     var top = kv([["Online access", state], ["Tools", !s.on ? "" : s.tools ? s.tools + " ready" : s.toolsWhy ? "not ready" : "being read from Parallel…"], ["Last time", !s.on && s.ended ? s.ended : ""]]);
     if (s.on && s.without) top += '<div class="u-note">The phone\'s own tools are ready. Parallel\'s are missing: ' + esc(s.without) + ".</div>";
     if (s.on && !s.tools && s.toolsWhy) top += '<div class="u-note">The tools could not be read: ' + esc(s.toolsWhy) + ". Open Parallel once, then switch this off and on.</div>";
-    if (s.on && !s.address && s.naming >= 20) top += '<div class="u-note">Cloudflare makes the address known, mostly within ten minutes. Leave this on: switching it off begins the wait again. The address comes here when it works.</div>';
+    if (s.on && !s.address && s.naming >= 20) top += '<div class="u-note">Cloudflare makes the address known, since mid December late: minutes, at times over half an hour. Leave this on: switching it off begins the wait again. The address comes here when it works.</div>';
     if (online && !s.on) {
       if (s.net === false) top += '<div class="u-note">The internet is switched off for Meridian, so this cannot open.</div>';
       if (s.canAsk === false) top += '<div class="u-note">Allow notifications for Meridian Core first: it has to be able to ask you.</div>';
@@ -1708,6 +1708,8 @@
     paint();
     syncLive();
     ringLay();
+    /* it slides in once, when it is opened: every redraw of the page behind slid it in again (the owner, 30 December) */
+    mapNew = false;
     if (panel === "theme" && W.CoreThemeStudio) W.CoreThemeStudio.paint(root, studio);
     if (focusCategoryAfterDraw) {
       focusCategoryAfterDraw = false;
@@ -2034,7 +2036,7 @@
       show(at("data-go")); return;
     }
     if (mapOpen && ringMoved) { ringMoved = false; return; }   /* the end of a turn is no tap */
-    if (b.hasAttribute("data-map")) { mapOpen = !mapOpen; if (mapOpen) ring = Math.max(0, TABS.indexOf(tabOf(panel))); draw(); return; }
+    if (b.hasAttribute("data-map")) { mapOpen = !mapOpen; if (mapOpen) { ring = Math.max(0, TABS.indexOf(tabOf(panel))); mapNew = true; } draw(); return; }
     if (b.hasAttribute("data-map-page")) { var mp = at("data-map-page"), mt = tabOf(mp); mapOpen = false; used("core", mt ? mt[0] : "", mp, (mt ? mt[2].filter(function (p) { return p[0] === mp; })[0] : ["", mp])[1]); show(mp); return; }
     if (b.hasAttribute("data-au-studio")) { if (W.MeridianVoiceStudio && W.MeridianVoiceStudio.open) W.MeridianVoiceStudio.open(); return; }
     if (b.hasAttribute("data-learn-kind")) { learned.kind = at("data-learn-kind"); learned.offset = 0; draw(); return; }

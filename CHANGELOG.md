@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.2.13 (2026-12-30)
+
+- **The ring stands still.** It slides in when it is opened, and no longer every time the page behind it is refreshed.
+- **Online access says how long it can take.** Cloudflare makes new addresses known late since mid December, at times after more than half an hour.
+
 ## 4.2.12 (2026-12-30)
 
 - **Large mixtures are measured as they run.** The speed test starts them on port 8080 with their own engine and reads the server's own numbers, instead of putting the whole file on the graphics chip.
