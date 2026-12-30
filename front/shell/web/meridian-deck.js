@@ -146,7 +146,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     + 'background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.45),transparent 45%),linear-gradient(145deg,var(--mdk),color-mix(in srgb,var(--mdk) 35%,#000));box-shadow:0 8px 18px -8px var(--mdk)}'
     + '.mdk-row.gold{background:linear-gradient(120deg,rgba(255,215,106,.16),rgba(232,169,42,.06));border-color:rgba(255,215,106,.38);margin:4px 0}'
     + '.mdk-chev{opacity:.6;font-size:22px;padding:0 6px}'
-    + '.mdk-grip{width:42px;height:5px;border-radius:3px;background:var(--mdk-line);margin:2px auto 10px}'
+    + '.mdk-grip{width:42px;height:5px;border-radius:3px;background:var(--mdk-line);margin:2px auto 10px;flex:none}.mdk-grip,.mdk-h{touch-action:none}'
     + '.mdk-h{display:flex;align-items:center;gap:10px;margin-bottom:8px}.mdk-h b{flex:1;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--mdk)}'
     + '.mdk-x{background:none;border:1px solid var(--mdk-line);color:inherit;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px}'
     + '.mdk-q{box-sizing:border-box;width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--mdk-line);background:rgba(0,0,0,.25);color:inherit;font:inherit;font-size:16px;outline:none}'
@@ -443,6 +443,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     veil.addEventListener("focusin", function (e) { if (e.target.matches && e.target.matches("input,textarea")) veil.classList.add("kb"); });
     veil.addEventListener("focusout", function () { setTimeout(function () { if (veil && !(D.activeElement && veil.contains(D.activeElement) && D.activeElement.matches("input,textarea"))) veil.classList.remove("kb"); }, 0); });
     veil.addEventListener("click", function (e) { if (e.target === veil || e.target.classList.contains("mdk-x")) closeSheet(); });
+    if (W.MeridianPage && W.MeridianPage.pull) W.MeridianPage.pull(sh, ".mdk-grip,.mdk-h", closeSheet);
     D.addEventListener("keydown", keys, true);
     return sh;
   }
@@ -630,7 +631,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     opts = opts || {};
     var cv = el("canvas"); host.appendChild(cv);
     var ctx = cv.getContext("2d"), dpr = Math.min(2, W.devicePixelRatio || 1), Wd = 0, Ht = 0;
-    var N = [], L = [], byId = {}, yaw = 0.4, pitch = -0.25, zoom = 1, spin = opts.rotate !== false && !still(), pick = null, heat = 1, raf = 0, parts = [], flashes = [];
+    var N = [], L = [], byId = {}, yaw = opts.flowOnly ? 0 : 0.4, pitch = opts.flowOnly ? -0.12 : -0.25, zoom = 1, spin = opts.rotate !== false && !still(), pick = null, heat = 1, raf = 0, parts = [], flashes = [];
     function size() { var r = host.getBoundingClientRect(); Wd = r.width; Ht = r.height; cv.width = Wd * dpr; cv.height = Ht * dpr; }
     function set(d) {
       /* a node that was there keeps its place (opening a branch does not reshuffle the tree); a new one starts at its seed
@@ -647,14 +648,15 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
       byId = {}; N.forEach(function (n) { byId[n.id] = n; });
       L = (d.links || []).map(function (l) { return { s: byId[l.source], t: byId[l.target], k: l.kind || "", f: !!l.flow }; }).filter(function (l) { return l.s && l.t && l.s !== l.t; });
       L.forEach(function (l) { l.s.deg++; l.t.deg++; });
-      parts = still() ? [] : L.filter(function (l) { return !opts.flowOnly || l.f; }).slice(0, 160).map(function (l) { return { l: l, p: Math.random(), v: 0.004 + Math.random() * 0.006 }; });
+      parts = still() ? [] : L.filter(function (l) { return !opts.flowOnly || l.f; }).slice(0, 160).map(function (l) { return { l: l, p: Math.random(), v: 0.0022 + Math.random() * 0.003 }; });
       var kept = N.length && N.every(function (n) { return n.old || n.raw.seed; }) && Object.keys(was).length > 0;
       heat = kept ? 0.35 : 1; for (var i = 0; i < (kept ? 60 : 220); i++) step();
       if (!kept && N.length) {   /* the tree in the middle of the screen: its centre of mass at the origin */
         var cx = 0, cy = 0, cz = 0; N.forEach(function (p) { cx += p.x; cy += p.y; cz += p.z; }); cx /= N.length; cy /= N.length; cz /= N.length;
         N.forEach(function (p) { p.x -= cx; p.y -= cy; p.z -= cz; });
       }
-      if (opts.fit && N.length && !kept) { var R = 1; N.forEach(function (p) { R = Math.max(R, Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z)); }); zoom = Math.max(0.3, Math.min(2.5, Math.min(Wd || 360, Ht || 640) * 0.44 / R)); }
+      if (opts.fit && N.length && !kept) { var R = 1; N.forEach(function (p) { R = Math.max(R, Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z)); }); zoom = Math.max(0.3, Math.min(2.5, Math.min(Wd || 360, Ht || 640) * 0.44 / R));
+        if (opts.flowOnly) { var ex = 30, ey = 30; N.forEach(function (p) { ex = Math.max(ex, Math.abs(p.x)); ey = Math.max(ey, Math.abs(p.y)); }); zoom = Math.max(0.45, Math.min(1.7, (Wd || 340) * 0.4 / ex, (Ht || 190) * 0.29 / ey)); } }
     }
     function step() {
       var n = N.length, i, j, a, b, dx, dy, dz, d2, f, k = heat;
@@ -673,7 +675,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
         dx = l.t.x - l.s.x; dy = l.t.y - l.s.y; dz = l.t.z - l.s.z; var d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, rest = 46 + 4 * Math.min(10, l.s.deg + l.t.deg);
         f = (d - rest) * 0.02 * k; l.s.vx += dx / d * f; l.s.vy += dy / d * f; l.s.vz += dz / d * f; l.t.vx -= dx / d * f; l.t.vy -= dy / d * f; l.t.vz -= dz / d * f;
       });
-      N.forEach(function (p) { p.vx -= p.x * 0.004 * k; p.vy -= p.y * 0.004 * k; p.vz -= p.z * 0.004 * k; p.x += p.vx; p.y += p.vy; p.z += p.vz; p.vx *= 0.6; p.vy *= 0.6; p.vz *= 0.6; });
+      N.forEach(function (p) { if (p.raw.at) { p.vx += (p.raw.at[0] - p.x) * 0.45; p.vy += (p.raw.at[1] - p.y) * 0.45; p.vz += (p.raw.at[2] - p.z) * 0.3; } p.vx -= p.x * 0.004 * k; p.vy -= p.y * 0.004 * k; p.vz -= p.z * 0.004 * k; p.x += p.vx; p.y += p.vy; p.z += p.vz; p.vx *= 0.6; p.vy *= 0.6; p.vz *= 0.6; });
       heat = Math.max(0.02, heat * 0.985);
     }
     function proj(p) {
@@ -689,18 +691,24 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     var SPR = {}, sky = null, skyW = 0, skyH = 0, q = 1, ft = 16, tLast = 0, pickAt = 0;
     function sprite(c, soft, glow) {
       var k = c + (soft ? "s" : "") + (glow ? "g" : ""); if (SPR[k]) return SPR[k];
-      var S = 96, cv2 = D.createElement("canvas"); cv2.width = cv2.height = S; var g2 = cv2.getContext("2d"), m = S / 2, r = S / 4;
-      if (glow) { var h = g2.createRadialGradient(m, m, r * 0.8, m, m, m); h.addColorStop(0, c); h.addColorStop(1, "rgba(0,0,0,0)"); g2.globalAlpha = 0.45; g2.fillStyle = h; g2.fillRect(0, 0, S, S); g2.globalAlpha = 1; }
-      if (soft) g2.filter = "blur(2.5px)";
-      var b = g2.createRadialGradient(m - r * 0.35, m - r * 0.38, r * 0.08, m, m, r);
-      b.addColorStop(0, "#ffffff"); b.addColorStop(0.22, c); b.addColorStop(0.85, c); b.addColorStop(1, "rgba(0,0,0,0.9)");
-      g2.fillStyle = b; g2.beginPath(); g2.arc(m, m, r, 0, 6.283); g2.fill();
-      g2.filter = "none";
-      if (!soft) {   /* a rim of light at the edge, and the shine: glass, not a flat dot */
-        g2.globalCompositeOperation = "lighter"; g2.lineWidth = 1.2; g2.strokeStyle = "rgba(255,255,255,.22)"; g2.beginPath(); g2.arc(m, m, r - 0.8, 2.6, 5.2); g2.stroke();
-        var sh = g2.createRadialGradient(m - r * 0.4, m - r * 0.45, 0, m - r * 0.4, m - r * 0.45, r * 0.45); sh.addColorStop(0, "rgba(255,255,255,.55)"); sh.addColorStop(1, "rgba(255,255,255,0)");
-        g2.fillStyle = sh; g2.beginPath(); g2.arc(m - r * 0.4, m - r * 0.45, r * 0.45, 0, 6.283); g2.fill(); g2.globalCompositeOperation = "source-over";
+      /* polished glass, lit from the upper left: the colour keeps its body, one soft light, one small shine, a shade that turns
+         the edge away and a thin light coming back from below. No neon: it is looked at for minutes */
+      var S = 192, cv2 = D.createElement("canvas"); cv2.width = cv2.height = S; var g2 = cv2.getContext("2d"), m = S / 2, r = S / 4, lx = m - r * 0.36, ly = m - r * 0.42;
+      if (glow) { var h = g2.createRadialGradient(m, m, r * 0.9, m, m, m); h.addColorStop(0, c); h.addColorStop(1, "rgba(0,0,0,0)"); g2.globalAlpha = 0.2; g2.fillStyle = h; g2.fillRect(0, 0, S, S); g2.globalAlpha = 1; }
+      if (soft) g2.filter = "blur(4px)";
+      g2.fillStyle = c; g2.beginPath(); g2.arc(m, m, r, 0, 6.283); g2.fill(); g2.filter = "none";
+      g2.save(); g2.globalCompositeOperation = "source-atop";
+      var sd = g2.createRadialGradient(lx, ly, r * 0.25, lx, ly, r * 1.62); sd.addColorStop(0, "rgba(5,8,16,0)"); sd.addColorStop(0.5, "rgba(5,8,16,.2)"); sd.addColorStop(1, "rgba(5,8,16,.8)");
+      g2.fillStyle = sd; g2.beginPath(); g2.arc(m, m, r + 1, 0, 6.283); g2.fill();
+      var lt = g2.createRadialGradient(lx, ly, 0, lx, ly, r * 0.95); lt.addColorStop(0, "rgba(255,255,255,.42)"); lt.addColorStop(0.55, "rgba(255,255,255,.1)"); lt.addColorStop(1, "rgba(255,255,255,0)");
+      g2.fillStyle = lt; g2.beginPath(); g2.arc(m, m, r, 0, 6.283); g2.fill();
+      if (!soft) {
+        var bk = g2.createRadialGradient(m - r * 0.28, m - r * 0.3, r * 0.98, m - r * 0.1, m - r * 0.12, r * 1.24); bk.addColorStop(0, "rgba(255,255,255,0)"); bk.addColorStop(1, "rgba(214,232,255,.4)");
+        g2.fillStyle = bk; g2.beginPath(); g2.arc(m, m, r, 0, 6.283); g2.fill();
+        g2.filter = "blur(1.6px)"; g2.fillStyle = "rgba(255,255,255,.82)"; g2.beginPath(); g2.ellipse(m - r * 0.4, m - r * 0.5, r * 0.2, r * 0.11, -0.7, 0, 6.283); g2.fill(); g2.filter = "none";
       }
+      g2.restore();
+      if (!soft) { g2.lineWidth = 1; g2.strokeStyle = "rgba(255,255,255,.16)"; g2.beginPath(); g2.arc(m, m, r - 0.5, 0, 6.283); g2.stroke(); }
       return (SPR[k] = cv2);
     }
     function makeSky() {
@@ -722,7 +730,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
       var now = performance.now(); if (tLast) ft = ft * 0.92 + Math.min(100, now - tLast) * 0.08; tLast = now;
       if (q && ft > 22) q = 0; else if (!q && ft < 13) q = 1;   /* slow frames: drop the sky, the soft balls and the small glows */
       if (heat > 0.03) step();
-      if (spin && !drag) yaw += 0.0022;
+      if (spin && !drag) { if (opts.flowOnly) yaw += (0.3 * Math.sin(now / 5200) - yaw) * 0.02; else yaw += 0.0022; }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, Wd, Ht);
       if (q && opts.sky !== false) {
         if (!sky || skyW !== Math.round(Wd * 1.3)) makeSky();
@@ -734,6 +742,13 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
       L.forEach(function (l) {
         var a = l.s._p, b = l.t._p, on = pick && (l.s === pick || l.t === pick);
         var al = Math.max(0.05, Math.min(0.5, (a.f + b.f) / 2 - 0.55)) * (pick ? (on ? 2.2 : 0.35) : 1);
+        if (N.length < 60) {   /* a run: rods between the balls, as in a model of a molecule */
+          var wide = Math.max(1.6, 2.6 * (a.f + b.f) / 2), rod = ctx.createLinearGradient(a.x, a.y, b.x, b.y), lit = l.f || on ? 0.95 : 0.6; rod.addColorStop(0, l.s.color); rod.addColorStop(1, l.t.color);
+          ctx.lineCap = "round"; ctx.globalAlpha = pick && !on ? 0.2 : lit; ctx.lineWidth = wide + 1.6; ctx.strokeStyle = "rgba(4,7,14,.9)"; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+          ctx.lineWidth = wide; ctx.strokeStyle = rod; ctx.stroke();
+          ctx.globalAlpha *= 0.42; ctx.lineWidth = Math.max(0.6, wide * 0.24); ctx.strokeStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(a.x, a.y - wide * 0.24); ctx.lineTo(b.x, b.y - wide * 0.24); ctx.stroke();
+          ctx.globalAlpha = 1; ctx.lineWidth = 1; return;
+        }
         ctx.strokeStyle = on ? pick.color : (l.s.raw.family || l.s.color); ctx.globalAlpha = on ? 0.9 : al * 0.8;
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.globalAlpha = 1;
       });
@@ -776,8 +791,10 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
         /* the sprite is the ball (radius S/4) with room for its glow (S/2): drawn at 4r */
         ctx.drawImage(sprite(n.color, far, glow), p.x - 2 * r, p.y - 2 * r, 4 * r, 4 * r);
         /* active: work is happening here, a slow halo (Motion off: a still one) */
-        if (n.raw.active && !dim) { ctx.globalAlpha = still() ? 0.4 : 0.3 + 0.25 * Math.sin(now / 260); ctx.drawImage(sprite(n.color, false, true), p.x - 3.2 * r, p.y - 3.2 * r, 6.4 * r, 6.4 * r); }
-        if (n === pick) { ctx.globalAlpha = 0.35 + 0.25 * Math.sin(now / 220); ctx.drawImage(sprite(n.color, false, true), p.x - 3 * r, p.y - 3 * r, 6 * r, 6 * r); }
+        if (n.raw.active && !dim) {   /* one ring that leaves the ball and is gone, then the next */
+          var wv = still() ? 0.35 : (now / 2600) % 1; ctx.lineWidth = 1.4; ctx.strokeStyle = n.color; ctx.globalAlpha = 0.7 * (1 - wv) * Math.min(1, wv * 6 + (still() ? 1 : 0)); ctx.beginPath(); ctx.arc(p.x, p.y, r * (1.12 + wv * 0.85), 0, 6.283); ctx.stroke(); ctx.lineWidth = 1;
+        }
+        if (n === pick) { ctx.globalAlpha = 0.85; ctx.lineWidth = 1.4; ctx.strokeStyle = "#e6edf8"; ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, 0, 6.283); ctx.stroke(); ctx.lineWidth = 1; }
         /* a branch's centre: its cards by status, as a small pie over the ball */
         var pie = n.raw.pie;
         if (pie && !dim && r > 3) {
@@ -803,19 +820,25 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
       });
       /* labels last, the most important first (the picked one, its neighbours, the big balls, then the nearest): one that would cover
          another is left out, so nothing is ever written over something else */
-      want.sort(function (a, b) { return (b.n === pick) - (a.n === pick) || (nbr[b.n.id] ? 1 : 0) - (nbr[a.n.id] ? 1 : 0) || (b.n.raw.top ? 1 : 0) - (a.n.raw.top ? 1 : 0) || b.f - a.f; });
-      var boxes = [];
+      want.sort(function (a, b) { return (b.n === pick) - (a.n === pick) || (b.n.told ? 1 : 0) - (a.n.told ? 1 : 0) || (nbr[b.n.id] ? 1 : 0) - (nbr[a.n.id] ? 1 : 0) || (b.n.raw.top ? 1 : 0) - (a.n.raw.top ? 1 : 0) || b.f - a.f; });
+      var boxes = [], told = {};
+      /* a name that stands stays until another one really covers it, and comes and goes softly: chosen anew in every frame, names
+         that were about as near blinked while the tree turned (the owner, 30 December) */
       want.forEach(function (p) {
         var n = p.n, big = n === pick, t = String(n.label).slice(0, 34);
-        ctx.font = (big ? "600 13px" : n.raw.top ? "600 12px" : "11px") + " system-ui,sans-serif";
+        ctx.font = (big ? "600 13px" : n.raw.top ? "600 12.5px" : "11.5px") + " Inter,system-ui,sans-serif";
         var w = ctx.measureText(t).width, x = p.x + p.r + 5, y = p.y + 4;
-        if (x + w > Wd - 6) x = Math.max(6, p.x - p.r - 5 - w);   /* no room on the right: on the left, never cut off */
-        var bx = { x: x - 3, y: y - 12, w: w + 6, h: 16 };
-        if (!big && boxes.some(function (o) { return bx.x < o.x + o.w && o.x < bx.x + bx.w && bx.y < o.y + o.h && o.y < bx.y + bx.h; })) return;
-        boxes.push(bx);
-        ctx.globalAlpha = big ? 1 : 0.88; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(6,8,16,.85)"; ctx.lineJoin = "round";
-        ctx.strokeText(t, x, y); ctx.fillStyle = n.raw.top ? (n.raw.family || n.color) : "#eef2f7"; ctx.fillText(t, x, y); ctx.lineWidth = 1; ctx.globalAlpha = 1;
+        if (n.raw.at) { x = Math.max(6, Math.min(Wd - 6 - w, p.x - w / 2)); y = n.raw.at[1] > (n.raw.up || 0) ? p.y + p.r + 17 : Math.max(16, p.y - p.r - 8); }   /* a stage: its name over or under its ball, never on the way */
+        else if (x + w > Wd - 6 || (n.left && x + w > Wd - 46)) { x = Math.max(6, p.x - p.r - 5 - w); n.left = true; } else n.left = false;   /* no room on the right: on the left, never cut off */
+        var bx = { x: x - 5, y: y - 13, w: w + 10, h: 18 };
+        var give = n.told ? 5 : 0;
+        if (!big && boxes.some(function (o) { return bx.x + give < o.x + o.w && o.x < bx.x + bx.w - give && bx.y + give < o.y + o.h && o.y < bx.y + bx.h - give; })) return;
+        boxes.push(bx); told[n.id] = 1; n.told = still() ? 1 : Math.min(1, (n.told || 0) + 0.06); var soft = big ? 1 : n.told;
+        /* words in the colour of words, on a quiet ground: the ball beside them has the colour */
+        ctx.globalAlpha = (big || n.raw.top ? 0.78 : 0.6) * soft; ctx.fillStyle = "#080d18"; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx.x, bx.y, bx.w, bx.h, 6); else ctx.rect(bx.x, bx.y, bx.w, bx.h); ctx.fill();
+        ctx.globalAlpha = (n.raw.dim ? 0.55 : 1) * soft; ctx.fillStyle = big || n.raw.top ? "#eaf0f9" : "#aab6cb"; ctx.fillText(t, x, y); ctx.globalAlpha = 1;
       });
+      N.forEach(function (n) { if (!told[n.id]) n.told = 0; });
       if (spin || heat > 0.03 || parts.length || flashes.length || pulseOn || pick || (!still() && N.some(function (n) { return n.raw.breathe || n.raw.orbit > 0 || n.raw.active; }))) raf = requestAnimationFrame(draw);
     }
     function kick() { if (!raf) raf = requestAnimationFrame(draw); }
@@ -865,21 +888,23 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
        flow(host, spec, {onPick(node)}) -> { update(spec), select(id), stop() }
      update keeps every ball where it is. A phase that turns active pulls light from its items and from the phase before;
      a new link sends one light along itself. Teal: the system decided (no model); violet: a model did. Motion off: still. */
-  var FLOWC = { system: "#1D9E75", model: "#7F77DD", plain: "#9aa4b8", ok: "#639922", bad: "#E24B4A", warm: "#EF9F27", hot: "#D85A30", wait: "#f2c94c" };
+  var FLOWC = { system: "#4aa595", model: "#8f88d8", plain: "#8794ad", ok: "#6fae86", bad: "#d56a69", warm: "#d6a25a", hot: "#cb7a52", wait: "#d3bb68" };
   function flowData(spec) {
+    /* the stages in their order: a slow wave from left to right, in rows of six when there are many */
+    function at(i, n) { var per = Math.min(4, n), row = Math.floor(i / per), rows = Math.ceil(n / per), x = i % per; if (row % 2) x = per - 1 - x; return [(x - (per - 1) / 2) * 78, (row - (rows - 1) / 2) * 104 + (i % 2 ? 17 : -17), Math.cos(i * 1.35) * 16]; }
     var nodes = [], links = [], ph = (spec && spec.phases) || [], items = ((spec && spec.items) || []).slice(0, 150), has = {};
     ph.forEach(function (p, i) {
       var st = p.state || "idle", c = FLOWC[p.kind] || FLOWC.system;
       has[p.id] = "p:" + p.id;
       nodes.push({ id: "p:" + p.id, label: p.label || p.id, color: st === "failed" ? FLOWC.bad : st === "waiting" ? FLOWC.wait : c, family: c, top: true,
-        size: st === "active" || st === "waiting" ? 12 : 9, active: st === "active" || st === "waiting", dim: st === "idle", info: p.info || "", seed: i ? "p:" + ph[i - 1].id : null, state: st, kind: p.kind });
+        size: st === "active" || st === "waiting" ? 13 : 10.5, at: at(i, ph.length), up: at(i, ph.length)[1] - (i % 2 ? 1 : -1), active: st === "active" || st === "waiting", dim: st === "idle", info: p.info || "", seed: i ? "p:" + ph[i - 1].id : null, state: st, kind: p.kind });
       if (i) links.push({ source: "p:" + ph[i - 1].id, target: "p:" + p.id, flow: st !== "idle" });
     });
     var live = {}; ph.forEach(function (p) { live[p.id] = p.state === "active" || p.state === "waiting"; });
     items.forEach(function (it) {
       if (!has[it.phase]) return;
       has[it.id] = has[it.id] || "i:" + it.id;
-      nodes.push({ id: "i:" + it.id, label: it.label || it.id, color: FLOWC[it.state] || FLOWC.plain, size: 4, info: it.info || "", seed: "p:" + it.phase, quiet: items.length > 30, state: it.state || "plain", phase: it.phase });
+      nodes.push({ id: "i:" + it.id, label: it.label || it.id, color: FLOWC[it.state] || FLOWC.plain, size: 4.6, info: it.info || "", seed: "p:" + it.phase, quiet: items.length > 30, state: it.state || "plain", phase: it.phase });
       links.push({ source: "i:" + it.id, target: "p:" + it.phase, flow: !!live[it.phase] });
     });
     ((spec && spec.links) || []).forEach(function (l) { if (has[l.from] && has[l.to]) links.push({ source: has[l.from], target: has[l.to], flow: true, kind: "back" }); });

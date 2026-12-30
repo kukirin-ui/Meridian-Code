@@ -38,7 +38,7 @@ public final class Preset {
         for (String k : List.of("PORT", "CTX", "THREADS", "NGL", "WAIT")) if (!DIGITS.matcher(get(k)).matches()) return k;
         if (get("PORT").length() > 5 || Integer.parseInt(get("PORT")) <= 1024 || Integer.parseInt(get("PORT")) >= 65536) return "PORT";
         if (!ROLES.contains(role())) return "ROLE";
-        if (!List.of("gpu", "cpu", "package", "litert").contains(get("BUILD"))) return "BUILD";
+        if (!List.of("gpu", "cpu", "moe", "package", "litert").contains(get("BUILD"))) return "BUILD";
         if (!get("MODEL").startsWith("/")) return "MODEL";
         if (!"litert".equals(get("BUILD")) && !get("MODEL").endsWith(".gguf")) return "MODEL";   // llama.cpp reads only .gguf
         if (!CORES.matcher(get("CORES")).matches()) return "CORES";

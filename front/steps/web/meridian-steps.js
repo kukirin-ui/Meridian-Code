@@ -213,23 +213,31 @@
 
   /* ---------------------------------------------------------------- the molecule */
   var KWORD = { model: "Model", tool: "Tool", check: "Check", file: "Files", search: "Search", core: "Core", note: "Notes" };
-  /* a run's steps as a flow spec: each stretch of steps of one kind is a phase (the last 12 stretches), its steps the
+  /* a run's steps as a flow spec: each stretch of steps of one kind is a phase (the last 12), one that comes again is the same phase, its steps the
      items (the last 8 of each); only what the run really did */
   function fromSteps(r) {
-    var groups = [], t = now();
-    r.steps.forEach(function (s) { var g = groups[groups.length - 1]; if (!g || g.kind !== s.kind) groups.push(g = { kind: s.kind, steps: [] }); g.steps.push(s); });
+    var groups = [], at = {}, links = [], t = now(), before = null;
+    /* what comes again (ask an engine, use a tool, ask again) is the same ball, with its number: 58 steps are a handful of balls
+       and not a dozen with the same name (the owner, 30 December) */
+    r.steps.forEach(function (s) {
+      var same = groups[groups.length - 1], key = s.kind + ":" + (s.title || ""), g = same && same.kind === s.kind ? same : at[key] || at[s.kind + "*"];
+      if (!g) groups.push(g = { kind: s.kind, steps: [], key: key });
+      g.steps.push(s); at[key] = g; if (g.steps.length > 1 && g.key !== key) at[s.kind + "*"] = g;
+      if (before && before !== g && groups.indexOf(before) > groups.indexOf(g)) links[groups.indexOf(before)] = groups.indexOf(g);
+      before = g;
+    });
     var cut = Math.max(0, groups.length - 12), phases = [], items = [];
     groups.slice(cut).forEach(function (g, i) {
       var k = cut + i, id = "g" + k, run = g.steps.some(function (s) { return !s.end; }), last = g.steps[g.steps.length - 1];
-      var state = run ? "active" : (r.end && r.ok === false && k === groups.length - 1 && last.ok === false) ? "failed" : "done";
+      var one = g.steps.length === 1, state = run ? "active" : one && last.end && !last.cut && last.ok === false ? "failed" : (r.end && r.ok === false && g === before && last.ok === false) ? "failed" : "done";
       var first = g.steps[0].title || KWORD[g.kind] || g.kind;
-      phases.push({ id: id, label: (g.steps.length > 1 ? KWORD[g.kind] + " ×" + g.steps.length : first).slice(0, 32), kind: g.kind === "model" ? "model" : "system", state: state, info: KWORD[g.kind] + ": " + g.steps.map(function (s) { return s.title; }).join(" · ").slice(0, 600) });
-      g.steps.slice(-8).forEach(function (s) {
-        items.push({ id: s.id, phase: id, label: s.title || s.kind, state: !s.end ? "wait" : s.cut ? "plain" : s.ok ? "ok" : "bad",
+      phases.push({ id: id, label: (one ? first : (g.steps.every(function (s) { return s.title === g.steps[0].title; }) ? first.slice(0, 27) : KWORD[g.kind] || g.kind) + " ×" + g.steps.length).slice(0, 32), kind: g.kind === "model" ? "model" : "system", state: state, info: KWORD[g.kind] + ": " + g.steps.map(function (s) { return s.title; }).join(" · ").slice(0, 600) + (one && last.detail ? "\n" + last.detail.slice(-1200) : "") });
+      if (g.steps.length > 1) g.steps.slice(-8).forEach(function (s) {   /* a stage of one step is that step: no second ball with its name */
+        items.push({ id: s.id, phase: id, label: g.steps.every(function (x) { return x.title === first; }) ? (s.end ? secs(s.end - s.t0) : "now") : s.title || s.kind, state: !s.end ? "wait" : s.cut ? "plain" : s.ok ? "ok" : "bad",
           info: (s.end ? secs(s.end - s.t0) : secs(t - s.t0) + "…") + (s.detail ? "\n" + s.detail.slice(-1200) : "") });
       });
     });
-    return { phases: phases, items: items, links: [] };
+    return { phases: phases, items: items, links: links.map(function (to, from) { return { from: "g" + from, to: "g" + to }; }).filter(function (l) { return l && Number(l.to.slice(1)) >= cut && Number(l.from.slice(1)) >= cut; }) };
   }
   function flowSpec(r) {
     if (!r) return { phases: [], items: [], links: [] };
@@ -325,7 +333,7 @@
     + ".mst-pill.working .mst-dot{display:none}.done .mst-dot{background:var(--st-ok)}.failed .mst-dot,.stopped-reporting .mst-dot{background:var(--st-bad)}"
     + ".mst-pill.working::before,.mst-pill.working::after{content:'';position:absolute;bottom:1px;width:50%;height:2px;pointer-events:none;opacity:0;will-change:transform,opacity;"
     + "--st-l:color-mix(in srgb,var(--st-a) 65%,#fff);filter:drop-shadow(0 0 3px var(--st-a));"
-    + "animation:ml-out-l calc(var(--ml-p,6s) / 2) linear infinite}"
+    + "animation:ml-out-l calc(var(--ml-p,9s) / 2) linear infinite}"
     + ".mst-pill.working::before{left:0;background:linear-gradient(90deg,transparent 40%,var(--st-l) 70%,transparent 70.6%,transparent 72%,var(--st-l) 72%,var(--st-l) 82%,transparent 82.6%,transparent 84%,var(--st-l) 84%,transparent 96%)}"
     + ".mst-pill.working::after{left:50%;animation-name:ml-out-r;background:linear-gradient(270deg,transparent 40%,var(--st-l) 70%,transparent 70.6%,transparent 72%,var(--st-l) 72%,var(--st-l) 82%,transparent 82.6%,transparent 84%,var(--st-l) 84%,transparent 96%)}"
     + ".mst-pill span i{font-style:normal;color:var(--st-fg);font-variant-numeric:tabular-nums}"
@@ -333,17 +341,17 @@
     + ".mst-bar i{display:block;height:100%;transform-origin:0 50%;transform:scaleX(0);transition:transform .45s ease-out;"
     + "background:linear-gradient(90deg,color-mix(in srgb,var(--st-a) 55%,transparent),var(--st-a));box-shadow:0 0 6px var(--st-a)}"
     + ".mst-veil{position:fixed;inset:0;z-index:2147482700;background:rgba(0,0,0,.45)}"
-    + ".mst-sheet{position:fixed;left:0;right:0;bottom:0;z-index:2147482701;max-height:82vh;display:flex;flex-direction:column;background:var(--st-bg);border:1px solid var(--st-line2);border-bottom:0;border-radius:22px 22px 0 0;"
+    + ".mst-sheet{position:fixed;left:0;right:0;bottom:0;z-index:2147482701;height:94vh;height:94dvh;display:flex;flex-direction:column;background:var(--st-bg);border:1px solid var(--st-line2);border-bottom:0;border-radius:22px 22px 0 0;"
     + "box-shadow:0 -12px 40px rgba(0,0,0,.5);padding:8px 16px calc(14px + env(safe-area-inset-bottom,0px));animation:mstu .22s ease-out}"
     + "@keyframes mstu{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}"
-    + ".mst-grip{width:44px;height:5px;border-radius:3px;background:var(--st-line2);margin:2px auto 8px}"
+    + ".mst-grip{width:44px;height:5px;border-radius:3px;background:var(--st-line2);margin:2px auto 8px;flex:none}.mst-grip,.mst-top{touch-action:none}.mst-top{flex:none}"
     + ".mst-top{display:flex;align-items:center;gap:10px}.mst-top h3{flex:1;margin:0;font-size:17px;font-weight:600;text-align:center}"
     + ".mst-x{width:34px;height:34px;border-radius:50%;border:1px solid var(--st-line);background:transparent;color:var(--st-fg);font-size:18px;line-height:1}"
     + ".mst-runs{display:flex;flex:none;gap:6px;overflow-x:auto;padding:10px 0 4px}.mst-runs:empty{display:none}.mst-runs button{flex:none;border:1px solid var(--st-line);background:transparent;color:var(--st-mut);border-radius:999px;padding:4px 10px;font-size:12px}"
     + ".mst-runs button.on{color:var(--st-fg);border-color:var(--st-a)}"
     + ".mst-title{flex:none;color:var(--st-mut);font-size:12.5px;margin:6px 0 2px;overflow-wrap:anywhere}"
-    + ".mst-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px}"
-    + ".mst-flow{height:220px;border-radius:12px;background:#0b0f1a;overflow:hidden;position:relative;margin:6px 0;flex:none}"
+    + ".mst-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px}"
+    + ".mst-flow{height:clamp(220px,38vh,420px);border-radius:12px;background:#0b0f1a;overflow:hidden;position:relative;margin:6px 0;flex:none}"
     + ".mst-sum{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--st-mut);margin:8px 0}.mst-end{margin:0 0 8px;font-size:13px}"
     + ".mst-list{list-style:none;margin:0;padding:0}.mst-row{position:relative;display:flex;gap:12px;padding:10px 0 10px 0}"
     + ".mst-row::before{content:'';position:absolute;left:15px;top:0;bottom:0;width:1px;background:var(--st-line)}.mst-row:first-child::before{top:18px}.mst-row:last-child::before{bottom:calc(100% - 18px)}"
@@ -400,7 +408,7 @@
       return true;
     }
     if (free(r.top)) return;
-    for (var t = base; t < W.innerHeight * 0.45; t += 14) if (free(t)) { pillEl.style.top = t + "px"; return; }
+    for (var t = base; t < W.innerHeight * 0.45; t += 14) if (free(t)) { pillEl.style.top = t + "px"; var got = pillEl.getBoundingClientRect().top; if (got > 0 && Math.abs(got - t) > 1) pillEl.style.top = (t * t / got).toFixed(1) + "px"; return; }
     pillEl.style.top = "";
   }
   /* another page may have put a control where the pill stands */
@@ -423,7 +431,8 @@
       pillEl.innerHTML = '<i class="mst-dot"></i><b>' + esc(r.engine) + "</b><span>" + says + "</span>"; clear();
     } else if (pillEl) { pillEl.remove(); pillEl = null; }
     paintBar();
-    if (dgView && byId(dgRun)) dgView.update();
+    /* the diagram goes on while the run works, and once more when it has ended; a run that is over changes nothing any more */
+    if (dgView && byId(dgRun)) { var dgEnd = whole(byId(dgRun)).steps.length + ":" + (byId(dgRun).end || ""); if (live(byId(dgRun)) || dgEnd !== dgWas) { dgWas = dgEnd; dgView.update(); } }
     if (sheetEl) {
       var cur = byId(openId) || newest(), body = sheetEl.querySelector(".mst-body"), keep = body ? body.scrollTop : 0, atEnd = body && body.scrollTop + body.clientHeight >= body.scrollHeight - 8;
       sheetEl.querySelector("h3").textContent = cur ? cur.engine : "Meridian now";
@@ -432,8 +441,8 @@
       sheetEl.querySelector(".mst-runs").innerHTML = runs.length > 1 ? runs.map(function (x) { return '<button type="button" data-mrun="' + esc(x.id) + '"' + (cur && x.id === cur.id ? ' class="on"' : "") + ">" + esc(x.engine) + " · " + esc(state(x)) + "</button>"; }).join("")
         + (ended > 1 ? '<button type="button" class="mst-clear" data-mst-forget="">Remove all finished</button>' : "") : "";
       var more = ""; try { more = extraPart && typeof extraPart.html === "function" ? String(extraPart.html() || "") : ""; } catch (e) { more = ""; }
-      body.innerHTML = html(cur) + (more ? '<div class="mst-extra">' + more + "</div>" : "");
-      body.scrollTop = atEnd && cur && !cur.end ? body.scrollHeight : keep;
+      var says2 = html(cur) + (more ? '<div class="mst-extra">' + more + "</div>" : "");
+      if (body._was !== says2) { body._was = says2; body.innerHTML = says2; body.scrollTop = atEnd && cur && !cur.end ? body.scrollHeight : keep; }
       try { paintFlow(cur); } catch (e) { }
     }
     var working = runs.some(live);
@@ -456,6 +465,7 @@
       if (!W.MeridianPage || !W.MeridianPage.need || !W.MeridianPage.need("shell.sysmap")) { var mb = sheetEl.querySelector("[data-sysmap]"); if (mb && mb.remove) mb.remove(); }
       sheetEl._veil = veil;
       veil.addEventListener("click", close);
+      if (W.MeridianPage && W.MeridianPage.pull) W.MeridianPage.pull(sheetEl, ".mst-grip,.mst-top", close);
       sheetEl.querySelector(".mst-x").addEventListener("click", close);
       sheetEl.addEventListener("click", function (e) {
         var sbtn = e.target.closest && e.target.closest("[data-mst-share]");
@@ -497,7 +507,7 @@
 
   /* the run on the sheet as a diagram: its branches, or its steps on a line of time. While the run works it goes on by
      itself, on the sheet's own tick */
-  var dgView = null, dgRun = "";
+  var dgView = null, dgRun = "", dgWas = "";
   function diagram(id) {
     var Dg = W.MeridianDiagram, r = byId(id);
     if (!Dg || typeof Dg.open !== "function") return false;

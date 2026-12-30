@@ -18,7 +18,7 @@
   var RIM = 'content:"";position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;z-index:3;' +
     'background:conic-gradient(from var(--ml-ang),transparent 0 72%,color-mix(in srgb,' + A + ' 85%,#fff) 80%,transparent 88%);' +
     '-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);' +
-    'animation:ml-rim var(--ml-p,6s) linear infinite;opacity:0';
+    'animation:ml-rim var(--ml-p,9s) linear infinite;opacity:0';
   var LINE = 'height:1px;box-shadow:none!important;opacity:1!important;background:linear-gradient(90deg,transparent,#fff,transparent) 22% 0/18% 100% no-repeat,linear-gradient(90deg,transparent,#fff,transparent) 78% 0/18% 100% no-repeat,color-mix(in srgb,' + A + ' 55%,transparent)!important';
   /* framed cells: every tile, icon, file, folder and list card of the family */
   var CELL = '.ico,.tile,.nmtile,.pmst,.nmst,.accordion,details.pmcat,.studio-card,.docrow,.tunecat,details.v16grp,.sugitem,.coregate,.pack,.idea';
@@ -65,7 +65,7 @@
     /* title: lit text; the header line is a beam of light that fades at both ends */
     Q + '.wintop>b,' + Q + '.wintop b{background:linear-gradient(180deg,#fff,color-mix(in srgb,' + A + ' 70%,#fff));-webkit-background-clip:text;background-clip:text;color:transparent!important;letter-spacing:.04em;text-shadow:none;filter:drop-shadow(0 0 12px color-mix(in srgb,' + A + ' 45%,transparent)) drop-shadow(0 1px 2px rgba(0,0,0,.8))}',
     LIGHT('.wintop>b') + '{background:linear-gradient(180deg,#141826,color-mix(in srgb,' + A + ' 80%,#141826));-webkit-background-clip:text;background-clip:text}',
-    Q + '.wintop::after{left:0!important;right:auto!important;width:28%!important;height:1px!important;background:linear-gradient(90deg,transparent,color-mix(in srgb,' + A + ' 60%,#fff),transparent)!important;opacity:0;box-shadow:none!important;filter:drop-shadow(0 0 4px ' + A + ');animation:ml-run var(--ml-p,6s) linear infinite!important}',
+    Q + '.wintop::after{left:0!important;right:auto!important;width:100%!important;height:1px!important;background:linear-gradient(90deg,transparent,color-mix(in srgb,' + A + ' 60%,#fff),transparent)!important;opacity:.7;box-shadow:none!important;animation:none!important}',
     /* section lines run edge to edge in the accent, with two lights that mirror each other (they cross when Motion is on, rest when it is off) */
     Q + '.kv::before,' + Q + '.stack>.sec::before,' + Q + '.desk>.sec::before,' + Q + '.rowline::after,' + Q + '.setrow::before,' + Q + '.deskfoot::before,' + Q + '.bend{' + LINE + '}',
     /* a framed card or folder has its own border: a light line drawn on top of that border crossed it */

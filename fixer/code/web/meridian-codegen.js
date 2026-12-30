@@ -158,7 +158,7 @@
       if (o.jsonOn) opts.response_format = { type: "json_object" };
       return MeridianPage.need("parallel.cloud").chat(messages, opts).then(function (r) {
         delete live[id];
-        if (!r.ok) return { ok: false, err: r.err || "The model did not answer.", model: p.model, code: r.code || 0 };
+        if (!r.ok) return { ok: false, err: noModel(r.err), model: p.model, code: r.code || 0 };
         var text = String(r.text || "").replace(/<think>[\s\S]*?(<\/think>|$)/g, ""), ms = r.ms || (Date.now() - t0);
         var tps = r.usage && r.usage.completion_tokens && ms > 0 ? r.usage.completion_tokens / (ms / 1000) : 0;
         return text.trim() ? { ok: true, text: text, tps: tps, model: p.model } : { ok: false, err: "The model's answer was empty.", model: p.model };
@@ -175,7 +175,7 @@
     return withLora(url, o.slot || "worker-shell", b, "fix").then(function (b2) { return jobCall("fix", "/v1/chat/completions", b2, watch); }).then(function (r) { var a = parse(r, e.name || "Chat's model"); if (a.tps) remember(a.tps, a.model); if (liveFn && a.ok) live1({ text: a.text, tokens: a.tokens || 0, tps: a.tps || 0, done: true }); return a; });
   }
   function parse(r, model) {
-    if (!r.ok) return { ok: false, err: r.err || "The model did not answer.", model: model, code: r.code || 0 };
+    if (!r.ok) return { ok: false, err: noModel(r.err), model: model, code: r.code || 0 };
     if (/^\s*(?:(?::|event:|id:|retry:)[^\n]*\n\s*)*data:/.test(r.text || "")) {   /* 3.0.32 a streamed answer; it can begin with a comment (": keep-alive") */
       var sj = sseJoin(r.text), st = String(sj.text || "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "");
       var stps = sj.timings && sj.timings.predicted_per_second ? Number(sj.timings.predicted_per_second) : (sj.n && r.ms > 0 ? sj.n / (r.ms / 1000) : 0);
@@ -340,6 +340,8 @@
     return Promise.resolve(MeridianEngines.code({ lang: c.sandbox || lang, files: merge(merge(EXTRA_FILES[lang] || [], files), m.extra || []), build: m.cmd ? (m.build || "") : c.build, cmd: m.cmd || c.cmd, limit: to, buildLimit: timeoutFor(lang) * 2, memMB: 1024 }, { from: "code", run: runId }))   /* one Stop ends the task's runs too */
       .then(function (r) { r = r || {}; r.ok = !!r.ok && Number(r.exit) === 0 && !r.timedOut; return r; }, function (e) { return { ok: false, exit: -1, err: String(e && e.message || e), ms: 0, phase: "run" }; });
   }
+  /* a model that is not there, said as a person would; the ports that were tried stay in the run's own steps */
+  function noModel(e) { return /^no-model:/.test(e || "") ? "No model runs for this now. Start one in Core \u203a Models, wait until it says Running, then try again." : e || "The model did not answer."; }
   function errText(r) { return (r.timedOut ? "Timed out after " + Math.round((r.ms || 0) / 1000) + " s.\n" : "") + tail(String(r.err || "") + (r.out ? "\n" + r.out : ""), 4000); }
   /* Did the failure start in a test file before any check ran? -> { file, line, why } or null.
      Yes when the innermost place the error names is a test file and it is not a failed check: the test does not build

@@ -1351,7 +1351,7 @@
     + ".mdg-l{display:block;max-width:100%;white-space:pre;overflow:hidden}.mdg-l.b{font-weight:600}.mdg-l.t-muted{color:var(--dg-muted)}.mdg-l.t-ok{color:var(--dg-okt)}.mdg-l.t-bad{color:var(--dg-badt)}.mdg-l.t-warn{color:var(--dg-warnt)}.mdg-l.t-accent{color:var(--dg-accentt)}"
     + ".mdg-tag{position:absolute;right:4px;top:6px;font-style:normal;font-size:12px;line-height:19px;padding:0 7px;border-radius:9px;background:var(--dg-line);color:var(--dg-text)}"
     + ".mdg-w{position:absolute;white-space:pre;font-size:12px;line-height:15px;pointer-events:none}.mdg-w.t-accent{color:var(--dg-accentt)}.mdg-w.bg2{background:color-mix(in srgb,var(--dg-bg) 80%,transparent)}.mdg-nb{fill:var(--dg-panel);stroke:var(--dg-line)}.mdg-w.bg{background:var(--dg-bg);color:var(--dg-muted);padding:0 3px}"
-    + ".mdg-run{position:absolute;width:3px;overflow:hidden;pointer-events:none}.mdg-run::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,color-mix(in srgb,var(--dg-accent) 55%,#fff) 60%,transparent 90%);animation:mdg-down calc(var(--ml-p,6s) / 2) linear infinite;will-change:transform,opacity}"
+    + ".mdg-run{position:absolute;width:3px;overflow:hidden;pointer-events:none}.mdg-run::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,color-mix(in srgb,var(--dg-accent) 55%,#fff) 60%,transparent 90%);animation:mdg-down calc(var(--ml-p,9s) / 2) linear infinite;will-change:transform,opacity}"
     + "@keyframes mdg-down{0%{transform:translateY(-60%);opacity:0}15%{opacity:.5}70%{opacity:1}100%{transform:translateY(50%);opacity:0}}"
     + "html:is(.mf-still,.u-still,.u-nolights,[data-motion=\"reduce\"],[data-motion=\"off\"],[data-mglow=\"off\"]) .mdg-run{display:none}html:is(.mf-still,.u-still,[data-motion=\"reduce\"],[data-motion=\"off\"]) .mdg-world.glide{transition:none}@media (prefers-reduced-motion:reduce){.mdg-run{display:none}.mdg-world.glide{transition:none}}"
     + "#mdg .mdg-panel{flex:none;max-height:46vh;overflow:auto;border:1px solid var(--dg-line);border-top:2px solid var(--dg-accent);border-radius:min(var(--dg-r),14px);padding:10px 12px;background:var(--dg-panel)}#mdg .mdg-panel[hidden]{display:none}"
@@ -1424,6 +1424,8 @@
       if (document.hidden) { late = true; if (next) ir = next; return; }
       late = false;
       ir = next || (views.length ? make(ir) : ir);
+      /* the words of a run that is over stay as they are: written anew every second they flickered */
+      if (ir && asText && body.firstChild && body.firstChild.className === "mdg-text") { var says = text(ir); if (body.firstChild.textContent !== says) body.firstChild.textContent = says; return; }
       if (!ir || asText || !world || !check(ir).ok) { var keep = body.firstChild ? body.firstChild.scrollTop : 0; mount(); if (asText && body.firstChild) body.firstChild.scrollTop = keep; return; }
       var p = parts(ir), have = {}, at = {}, ns = JSON.stringify(notesOf(ir, p.lay, null));
       if (!p.lay.nodes.length || (ns !== noteWas && !own)) { mount(); return; }

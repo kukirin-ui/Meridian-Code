@@ -274,7 +274,7 @@ public final class OnlineApi {
                 Map<String, Object> s = g.status(); Phone p = phone; r.put("agents", s.get("agents")); r.put("without", p == null ? "" : p.without);
                 if (p != null && s.get("agents") instanceof List) for (Object a : (List<?>) s.get("agents")) ((Map<String, Object>) a).put("hands", (double) p.own.minutes(String.valueOf(((Map<?, ?>) a).get("grant"))));
                 List<Object> now = new ArrayList<>(); if (p != null) for (Object[] d : p.doing) { Map<String, Object> x = new LinkedHashMap<>(); x.put("who", d[0]); x.put("tool", d[1]); x.put("at", ((Long) d[2]).doubleValue()); now.add(x); }
-                r.put("now", now); r.put("waiting", s.get("waiting")); r.put("shut", s.get("shut")); r.put("address", g.address()); r.put("tools", (double) g.toolCount()); r.put("toolsWhy", g.toolsWhy()); r.put("minutesLeft", (double) Math.max(0, (g.until() - SystemClock.elapsedRealtime()) / 60_000)); }
+                r.put("now", now); r.put("waiting", s.get("waiting")); r.put("shut", s.get("shut")); r.put("address", g.address()); r.put("naming", (double) g.naming()); r.put("tools", (double) g.toolCount()); r.put("toolsWhy", g.toolsWhy()); r.put("minutesLeft", (double) Math.max(0, (g.until() - SystemClock.elapsedRealtime()) / 60_000)); }
             r.put("ok", why.isEmpty()); r.put("why", why); r.put("on", on); r.put("ended", last); r.put("letter", letter); r.put("question", open); r.put("canAsk", come.can() && act.can()); r.put("net", netOk());
         } catch (RuntimeException e) { r.put("ok", false); r.put("why", String.valueOf(e.getMessage())); }
         return Json.json(r);

@@ -70,10 +70,10 @@ index 9bd1784..ba3b3de 100644
              ggml-quants.h
 diff --git a/ggml/src/ggml-expert-cache.cpp b/ggml/src/ggml-expert-cache.cpp
 new file mode 100644
-index 0000000..baf321a
+index 0000000..5b11b12
 --- /dev/null
 +++ b/ggml/src/ggml-expert-cache.cpp
-@@ -0,0 +1,443 @@
+@@ -0,0 +1,468 @@
 +// Meridian's expert cache (ggml-expert-cache.h). (Meridian, GPL-3.0-or-later)
 +//
 +// A mixture of experts reads a few of its experts for every token. Mapped from the file they lie in the system's page cache, and a
@@ -89,7 +89,10 @@ index 0000000..baf321a
 +// What goes: the expert with the lowest use, where every use counts half after HALF tokens, a little less when
 +// its layer comes late. What is needed for the step now
 +// running and the one after it never goes. When nobody has asked for IDLE seconds everything goes: a model that rests must not
-+// keep the phone's memory. When the phone itself runs short, the cache gets smaller, and larger again when there is room. A thread that has nothing left to compute but experts still being read helps reading.
++// keep the phone's memory. When the phone itself runs short, the cache gets smaller, and larger again when there is room.
++// What Android calls free is not: on a Galaxy S26 with 2.7 GB of it left, 1.7 of our 3.8 GB lay in swap, and with 5.2 GB asked for
++// 4.7 did (Qwen3.6 35B then wrote less than one token in two seconds, 30 December). An expert in swap is worse than one in the
++// file, so the cache begins with what leaves room, grows while none of it is swapped, and steps back when some is. A thread that has nothing left to compute but experts still being read helps reading.
 +#include "ggml-expert-cache.h"
 +#include "iqk/iqk_quantize.h"
 +
@@ -128,7 +131,9 @@ index 0000000..baf321a
 +constexpr double GAIN_AGAIN = 1.20;   // ... and this much when experts keep coming from the file: each one is rearranged again
 +constexpr size_t TRIAL = 32u << 20;   // bytes of weights to try it on: more than the processor keeps close
 +constexpr int    IDLE  = 60;          // seconds; GGML_EXPERT_CACHE_IDLE_S
-+constexpr size_t SHORT = 1000, ROOM = 2200, LEAST = 1000;   // MB free on the phone: below the first smaller, above the second larger again; never under the third
++constexpr size_t SHORT = 1000, ROOM = 1600, LEAST = 800;   // MB free on the phone: below the first smaller, above the second larger again; never under the third
++constexpr size_t LEAVE = 3500, SWAP = 96;   // MB: what is left free when it begins, and how much more of us in swap is a sign
++constexpr int    CALM  = 45;          // seconds before it tries to grow again after such a sign
 +
 +enum State : int { EMPTY = 0, READING = 1, READY = 2 };
 +
@@ -247,6 +252,19 @@ index 0000000..baf321a
 +        while (fgets(l, sizeof l, f)) if (sscanf(l, "MemAvailable: %llu", &k) == 1) break;
 +        fclose(f); return (size_t)(k >> 10);
 +    }
++    // how much of this program lies in swap
++    static size_t swap_mb() {
++        static const char * where = getenv("GGML_EXPERT_CACHE_STATUS");
++        FILE * f = fopen(where ? where : "/proc/self/status", "r"); if (!f) return 0; char l[160]; unsigned long long k = 0;
++        while (fgets(l, sizeof l, f)) if (sscanf(l, "VmSwap: %llu", &k) == 1) break;
++        fclose(f); return (size_t)(k >> 10);
++    }
++    size_t swapped = 0; Clock::time_point calm = Clock::now();
++    void begin_small() { // when the weights every token needs are in
++        const size_t f = free_mb(), first = f > LEAVE + LEAST ? f - LEAVE : LEAST;
++        if ((first << 20) < budget) budget = first << 20;
++        swapped = swap_mb(); if (log) fprintf(stderr, "expert cache: %zu MB free, begins with %zu MB\n", f, budget >> 20);
++    }
 +    void watch() {
 +        for (;;) {
 +            { std::unique_lock<std::mutex> l(m); if (cv_watch.wait_for(l, std::chrono::seconds(1), [&] { return stop; })) return; }
@@ -260,9 +278,16 @@ index 0000000..baf321a
 +                if (log) fprintf(stderr, "expert cache: nobody asked for %d s, all given back\n", idle);
 +                continue;
 +            }
-+            const size_t f = free_mb();
++            const size_t f = free_mb(), sw = swap_mb(), least = LEAST << 20; const auto t = Clock::now();
++            if (sw > swapped + SWAP) {
++                const size_t cut = std::max<size_t>(256, sw - swapped) << 20;
++                if (budget > least) budget = budget > least + cut ? budget - cut : least;
++                swapped = sw; calm = t + std::chrono::seconds(CALM); if (log) fprintf(stderr, "expert cache: %zu MB of us in swap, now %zu MB\n", sw, budget >> 20);
++                continue;
++            }
++            if (sw < swapped) swapped = sw;
 +            if (f < SHORT && budget > (LEAST << 20) + (256u << 20)) { budget -= 256u << 20; if (log) fprintf(stderr, "expert cache: %zu MB free on the phone, now %zu MB\n", f, budget >> 20); }
-+            else if (f > ROOM && budget < most) { budget = budget + (128u << 20) < most ? budget + (128u << 20) : most; }
++            else if (f > ROOM && budget < most && t > calm) { budget = budget + (128u << 20) < most ? budget + (128u << 20) : most; }
 +        }
 +    }
 +    float worth(const Expert & e) const { return e.use * std::exp2(-(float)(token - e.seen) / HALF); }
@@ -492,7 +517,7 @@ index 0000000..baf321a
 +
 +void ggml_expert_cache_begin(void) {
 +    Cache & c = *C(); if (!c.budget) return;
-+    std::lock_guard<std::mutex> w(c.work); c.busy = true; if (!c.dense_here) c.dense_load();
++    std::lock_guard<std::mutex> w(c.work); c.busy = true; if (!c.dense_here) { c.dense_load(); c.begin_small(); }
 +}
 +void ggml_expert_cache_end(void) {
 +    Cache & c = *C(); if (!c.budget) return;

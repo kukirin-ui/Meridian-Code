@@ -77,7 +77,7 @@ html:root .mf-more button.on { color: var(--accent, var(--mf-a, var(--th-accent,
    breathing and sweep, Parallel's scan bar, NullCloud's drifting mist, and the design layer's (mfx-design.js) slow rims,
    breathing header line, pulsing tiles, moving line highlights and the sheen over buttons. */
 @property --ml-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-html:root { --ml-p: 6s; --mg-a: var(--th-accent, var(--mf-a, var(--x-a, var(--accent, #48d8ff)))); }
+html:root { --ml-p: 9s; --mg-a: var(--th-accent, var(--mf-a, var(--x-a, var(--accent, #48d8ff)))); }
 @keyframes ml-run { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { transform: translateX(257.14%); opacity: 0; } }
 @keyframes ml-lap { 0% { transform: rotate(153deg); opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { transform: rotate(513deg); opacity: 0; } }
 @keyframes ml-fade { 0% { opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
@@ -87,11 +87,14 @@ html:root { --ml-p: 6s; --mg-a: var(--th-accent, var(--mf-a, var(--x-a, var(--ac
 @keyframes ml-out-l { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: .5; } 70% { opacity: 1; } 100% { transform: translateX(-80%); opacity: 0; } }
 @keyframes ml-out-r { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: .5; } 70% { opacity: 1; } 100% { transform: translateX(80%); opacity: 0; } }
 
+/* The travelling light goes round the window and nowhere else (the owner, 30 December). A line that parts one thing from
+   another (the header's lower edge, the menu's top edge, a box's, a window's title) has a still light, strong in its middle and
+   gone at both ends: the same in the header, the menu, Core's boxes and the classic window head. */
 /* the menu's top edge */
 html:root body nav.mf-nav::before {
-  content: ""; position: absolute; left: 0; width: 28%; top: -1px; height: 2px; pointer-events: none; z-index: 1; opacity: 0;
+  content: ""; position: absolute; left: 0; width: 100%; top: -1px; height: 1px; pointer-events: none; z-index: 1; opacity: .7;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mg-a) 60%, #fff), transparent);
-  filter: drop-shadow(0 0 4px var(--mg-a)); animation: ml-run var(--ml-p) linear infinite !important; }
+  animation: none !important; }
 
 /* no other moving light anywhere: the pages' own breathing lines, glowing tiles and tabs, the windows' breathing and sweep,
    Parallel's scan bar, NullCloud's mist (the selectors are raised above the pages' own "motion full" rules) */
@@ -101,14 +104,14 @@ html:root:root:root body :is(.win, .kv, .stack > .sec, .desk > .sec, .setrow, .d
 html:root:root:root body :is(.rowline, .desktools, details.linkfold > summary, .ambient-scan, .ambient-mist)::after { animation: none !important; }
 html[data-family="parallel"]:root body .win::before { display: none !important; }
 
-/* off, and still */
+/* off, and still (with motion off the still lines stay: they do not move) */
 html[data-mglow="off"]:root body :is(nav.mf-nav, .u-box, :is(.win, .x-main) > .mf-chase)::before, html[data-mglow="off"]:root body :is(.win, .wintop)::after, html[data-mglow="off"]:root body :is(.u-run, .mf-run, .mf-chase),
-html:root:is(.mf-still, .u-still, .u-nolights, [data-mlights="off"]) body :is(nav.mf-nav, .u-box, :is(.win, .x-main) > .mf-chase)::before, html:root:is(.mf-still, .u-still, .u-nolights, [data-mlights="off"]) body :is(.win, .wintop)::after,
-html:root:is(.mf-still, .u-still, .u-nolights, [data-mlights="off"]) body :is(.u-run, .mf-run, .mf-chase) { animation: none !important; opacity: 0 !important; }
+html:root:is(.mf-still, .u-still, .u-nolights, [data-mlights="off"]) body :is(.win, .x-main) > .mf-chase::before, html:root:is(.mf-still, .u-still, .u-nolights, [data-mlights="off"]) body :is(.win, .wintop)::after,
+html:root:is(.mf-still, .u-still, .u-nolights, [data-mlights="off"]) body .mf-chase { animation: none !important; opacity: 0 !important; }
 html[data-mglow="off"]:root #mau::after, html[data-mglow="off"]:root body .mst-pill::before, html[data-mglow="off"]:root body .mst-pill::after,
 html:root:is(.mf-still, .u-still, .u-nolights, [data-mlights="off"]) #mau::after, html:root:is(.mf-still, .u-still, .u-nolights, [data-mlights="off"]) body .mst-pill::before, html:root:is(.mf-still, .u-still, .u-nolights, [data-mlights="off"]) body .mst-pill::after { animation: none !important; opacity: 0 !important; }
 @media (prefers-reduced-motion: reduce) {
-  html:root:not([data-motion="full"]) body :is(nav.mf-nav, .u-box, :is(.win, .x-main) > .mf-chase)::before, html:root:not([data-motion="full"]) body :is(.win, .wintop)::after, html:root:not([data-motion="full"]) body :is(.u-run, .mf-run, .mf-chase), html:root:not([data-motion="full"]) body .mst-pill::before, html:root:not([data-motion="full"]) body .mst-pill::after { animation: none !important; opacity: 0 !important; } }
+  html:root:not([data-motion="full"]) body :is(.win, .x-main) > .mf-chase::before, html:root:not([data-motion="full"]) body :is(.win, .wintop)::after, html:root:not([data-motion="full"]) body .mf-chase, html:root:not([data-motion="full"]) body .mst-pill::before, html:root:not([data-motion="full"]) body .mst-pill::after { animation: none !important; opacity: 0 !important; } }
 
 /* Tabs and steps inside a page: one style for every row of choices (.mf-tabs: a page's tabs, a "what to
    do" pick, chips) and one for every row of numbered stages (.mf-steps), in every app. They take the bottom menu's own

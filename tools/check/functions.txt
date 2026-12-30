@@ -572,12 +572,9 @@ button core data-au=start
 button core data-au=stop
 button core data-copy=mermaid
 button core data-go=apps
-button core data-go=aurora
 button core data-go=care
 button core data-go=core
 button core data-go=exit
-button core data-go=health
-button core data-go=security
 button core data-go=setup
 button core data-guide=start
 button core data-key=back
@@ -600,7 +597,6 @@ button core data-share=text
 button core data-srch-fix=fresh
 button core data-srch=log
 button core data-srch=look
-button core data-start=setup.run
 button core data-tape=all
 button core data-ts-set=bg.kind
 button core data-ts=copy
@@ -2088,6 +2084,7 @@ page chat MeridianPage.has
 page chat MeridianPage.need
 page chat MeridianPage.painted
 page chat MeridianPage.provide
+page chat MeridianPage.pull
 page chat MeridianPage.stub
 page chat MeridianPage.unstub
 page chat MeridianPhones.apply
@@ -2462,6 +2459,7 @@ page core CoreModels.acts
 page core CoreModels.click
 page core CoreModels.gone
 page core CoreModels.load
+page core CoreModels.measured
 page core CoreModels.now
 page core CoreModels.panel
 page core CoreModels.rows
@@ -2678,6 +2676,7 @@ page core MeridianPage.has
 page core MeridianPage.need
 page core MeridianPage.painted
 page core MeridianPage.provide
+page core MeridianPage.pull
 page core MeridianPage.stub
 page core MeridianPage.unstub
 page core MeridianPlan._declared
@@ -3101,6 +3100,7 @@ page gaming MeridianPage.has
 page gaming MeridianPage.need
 page gaming MeridianPage.painted
 page gaming MeridianPage.provide
+page gaming MeridianPage.pull
 page gaming MeridianPage.stub
 page gaming MeridianPage.unstub
 page gaming MeridianPlan._declared
@@ -3670,6 +3670,7 @@ page nullcloud MeridianPage.has
 page nullcloud MeridianPage.need
 page nullcloud MeridianPage.painted
 page nullcloud MeridianPage.provide
+page nullcloud MeridianPage.pull
 page nullcloud MeridianPage.stub
 page nullcloud MeridianPage.unstub
 page nullcloud MeridianPlan._declared
@@ -4524,6 +4525,7 @@ page parallel MeridianPage.has
 page parallel MeridianPage.need
 page parallel MeridianPage.painted
 page parallel MeridianPage.provide
+page parallel MeridianPage.pull
 page parallel MeridianPage.stub
 page parallel MeridianPage.unstub
 page parallel MeridianPlan._declared

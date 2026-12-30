@@ -35,9 +35,15 @@ public final class TunnelScript {
             "go() { A=; : >\"$D/log\"; HOME=\"$D\" cloudflared tunnel --no-autoupdate $1 --url \"http://127.0.0.1:$P\" >>\"$D/log\" 2>&1 & C=$!; }",
             "find() { [ -n \"$A\" ] || A=$(grep -oE 'https://[a-z0-9-]+\\.trycloudflare\\.com' \"$D/log\" | grep -v '^https://api\\.' | head -n 1); }",
             "one() { case $(curl -s -m 5 --doh-url https://1.1.1.1/dns-query -o /dev/null -w '%{http_code}' \"$A/\") in 000|502|504|52?|530) return 1;; esac; }",
-            "count() { BAD=0; I=0; while [ $I -lt 12 ] && ! one; do I=$((I+1)); say alive || fin; sleep 1; done; [ $I -lt 12 ] || { BAD=$T; return; }",
+            /* Cloudflare writes the new name down late since 15 December (cloudflared issue 1835: half a minute to 14 minutes, once 22).
+               The tunnel stands meanwhile; a second one would only begin the wait again. So the name is waited for, and an agent hears
+               the address when it can be reached. No answer from the name service at all: not waited for */
+            "named() { R=$(curl -s -m 5 \"https://dns.google/resolve?name=${A#https://}&type=A\"); case $R in *'\"data\"'*) return 0;; *'\"Status\"'*) return 1;; esac; }",
+            "await() { W=0; while kill -0 \"$C\" 2>/dev/null && ! named; do say naming $W || fin; I=0; while [ $I -lt \"$E\" ]; do I=$((I+1)); W=$((W+1)); sleep 1; done; done; say naming; say note \"the name was known after $W s\"; }",
+            /* a fresh tunnel may answer 530 for half a minute more */
+            "count() { await; BAD=0; I=0; while [ $I -lt 45 ] && ! one; do I=$((I+1)); say alive || fin; sleep 1; done; [ $I -lt 45 ] || { BAD=$T; return; }",
             "  I=0; while [ $I -lt \"$T\" ]; do I=$((I+1)); one || BAD=$((BAD+1)); [ $((I % 3)) != 0 ] || say alive || fin; done; }",
-            "T=${MERIDIAN_TUNNEL_TRY:-10}; HOW=quic; BAD=0; go",
+            "T=${MERIDIAN_TUNNEL_TRY:-10}; E=${MERIDIAN_NAME_EVERY:-10}; HOW=quic; BAD=0; go",
             "if [ \"$T\" -gt 0 ]; then",
             "  while kill -0 \"$C\" 2>/dev/null; do find; [ -z \"$A\" ] || break; say alive || fin; sleep 1; done",
             "  [ -z \"$A\" ] || count; WAS=\"quic: $BAD of $T failed\"",

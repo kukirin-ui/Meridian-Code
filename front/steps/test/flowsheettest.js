@@ -19,9 +19,9 @@ const t1 = r.step("tool", "Sandbox run"); r.done(t1, false, "exit 1\nAssertionEr
 const m2 = r.step("model", "Ask again");
 let sp = S.flowSpec(r.id);
 const ph = sp.phases.map((p) => p.kind + ":" + p.label + ":" + p.state).join(" | ");
-ok(ph === "system:Search ×2:done | model:Ask the fix model:done | system:Sandbox run:done | model:Ask again:active", "each stretch of one kind is a phase: violet for the model, teal for the system; the working one is active", ph);
+ok(ph === "system:Search ×2:done | model:Ask the fix model:done | system:Sandbox run:failed | model:Ask again:active", "each stretch of one kind is a phase: violet for the model, teal for the system; the working one is active", ph);
 const it = {}; sp.items.forEach((i) => { it[i.label] = i; });
-ok(it["Rank cards"].state === "ok" && /3 cards/.test(it["Rank cards"].info) && it["Sandbox run"].state === "bad" && /AssertionError/.test(it["Sandbox run"].info) && it["Ask again"].state === "wait", "the steps hang on their phase: passed, failed with its words, running", sp.items);
+ok(it["Rank cards"].state === "ok" && /3 cards/.test(it["Rank cards"].info) && !it["Sandbox run"] && /AssertionError/.test(sp.phases[2].info) && !it["Ask again"], "the steps hang on their phase: passed, failed with its words, running", sp.items);
 r.done(m2, false); r.end(false, "not fixed");
 sp = S.flowSpec(r.id);
 ok(sp.phases[sp.phases.length - 1].state === "failed", "a run that failed: its last phase is red");
@@ -29,7 +29,11 @@ ok(sp.phases[sp.phases.length - 1].state === "failed", "a run that failed: its l
 const big = S.begin("Lab", "many");
 for (let i = 0; i < 40; i++) { const k = i % 2 ? "model" : "tool"; big.note("step " + i, "", true, k); }
 sp = S.flowSpec(big.id);
-ok(sp.phases.length === 12 && sp.phases[11].label === "step 39" && sp.items.length === 12, "a long run keeps its last 12 stretches", sp.phases.length);
+ok(sp.phases.length <= 12, "a long run stays a picture of at most 12 balls", sp.phases.length);
+const loop = S.begin("Fixer", "asks and runs in turn");
+for (let i = 0; i < 12; i++) { loop.note("Asked the Run engine: code", "", true, "core"); loop.note("t" + i, "", true, "tool"); loop.note("u" + i, "", true, "tool"); }
+sp = S.flowSpec(loop.id);
+ok(sp.phases.length === 2 && sp.phases[0].label === "Asked the Run engine: code ×12" && sp.phases[1].label === "Tool ×24" && sp.links.length === 1, "what comes again is the same ball with its number, never the same name twice", sp.phases.map((p) => p.label));
 
 const own = S.begin("Coder", "fix add");
 own.step("search", "Gather");

@@ -10,6 +10,17 @@
   if (W.CoreClaude) return;
   /* version, what the owner saw, what it was. "" = still open. A line gets its version in the same change that repairs it. */
   var FOUND = [
+    ["4.2.9", "Setup said it had stopped although all was installed", "Its last note could not be written: a name was missing in one line. Now it is there, and a test runs that step."],
+    ["4.2.9", "Qwen 35B hardly wrote", "Android put 4.7 GB of our memory for experts in swap. The engine now sees that and takes less."],
+    ["4.2.9", "Online access gave an address nobody could reach yet", "Cloudflare writes new names down late since mid December. Core waits for the name with the same tunnel and says so."],
+    ["4.2.9", "The first job after a model slept failed", "Core started the model, waited for it, and then still held it for broken for a minute. The Coder and Code on request gave up there."],
+    ["4.2.9", "A run's words flickered every second", "They were written anew although nothing had changed."],
+    ["4.2.9", "Names in a run's molecule blinked", "Which names had room was decided anew in every frame. A name that stands now stays, and the same step is one ball with its number."],
+    ["4.2.9", "Lights ran along every line at once", "The light now goes round the window only. Lines that part things have a still one."],
+    ["4.2.9", "The steps sheet could not be pulled down", "It had a handle and no pull. All sheets from below close that way now, and it uses the whole height."],
+    ["4.2.9", "Offered models counted as missing", "Setup spoke of two missing parts that it only offers."],
+    ["4.2.9", "The work pill covered Core's tabs again", "It counted in the page's own measure, which Core draws smaller. Now it looks where it really stands."],
+    ["4.2.9", "Comparing the models said nothing for a quarter of an hour", "It asked small models too. Now it asks the large mixtures and shows each speed as it comes."],
     ["4.2.8", "Monitor's charts never stood together", "They were drawn below each other, screen after screen. Now all stand in one window with one time control."],
     ["4.2.8", "What a button does was written nowhere", "Hold it: Core says it in a sentence at the foot of the page, and nothing is pressed."],
     ["4.2.8", "Setup had the same button on every line", "One Run setup stands at the top, with what is missing. What is in place takes one line."],

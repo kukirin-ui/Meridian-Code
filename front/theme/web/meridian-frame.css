@@ -45,9 +45,9 @@ html[data-mframe][data-mframe]:root:not(.mfx-show) :is(#xbg, #mfx-field, #mfx-ve
 /* ---------- the header: a thin line with a light running along it ---------- */
 html[data-mframe][data-mframe][data-mframe]:root body > header, html[data-mframe][data-mframe][data-mframe]:root body #app > header.x-top {
   background: color-mix(in srgb, var(--mf-bg) 88%, transparent) !important; border-bottom: 1px solid var(--mf-line2) !important; box-shadow: none !important; }
-html[data-mframe][data-mframe][data-mframe]:root body .mf-run { position: absolute !important; left: 0 !important; width: 28% !important; bottom: -1px !important; height: 1px !important; z-index: 2 !important; pointer-events: none !important; opacity: 0;
+html[data-mframe][data-mframe][data-mframe]:root body .mf-run { position: absolute !important; left: 0 !important; width: 100% !important; bottom: -1px !important; height: 1px !important; z-index: 2 !important; pointer-events: none !important; opacity: .7 !important;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mf-a) 60%, #fff), transparent) !important;
-  filter: drop-shadow(0 0 4px var(--mf-a)) !important; animation: ml-run var(--ml-p, 6s) linear infinite !important; }
+  animation: none !important; }
 html[data-mframe][data-mframe][data-mframe]:root body > header :is(.ghost, .iconbtn), html[data-mframe][data-mframe][data-mframe]:root body .x-top .mcs-pill.in-header {
   border-radius: var(--mf-r) !important; border: 1px solid var(--mf-line2) !important; background: transparent !important; box-shadow: none !important; }
 
@@ -62,7 +62,7 @@ html[data-mframe][data-mframe][data-mframe]:root body :is(.win, .x-main) > .mf-c
 html[data-mframe][data-mframe][data-mframe]:root body :is(.win, .x-main) > .mf-chase::before { content: "" !important; position: absolute !important; left: 50% !important; top: 50% !important;
   width: 71vmax !important; width: calc(hypot(50cqw, 50cqh) + 2px) !important; aspect-ratio: 1 !important; transform-origin: 0 0 !important;
   background: conic-gradient(at 0 0, transparent 29.5%, color-mix(in srgb, var(--mf-a) 85%, #fff) 37.5%, transparent 45.5%) !important;
-  opacity: 0; animation: ml-lap var(--ml-p, 6s) linear infinite !important; }
+  opacity: 0; animation: ml-lap var(--ml-p, 9s) linear infinite !important; }
 html[data-mframe][data-mframe][data-mframe]:root body .win > .mf-corner { position: absolute !important; width: 9px !important; height: 9px !important; pointer-events: none !important; z-index: 5 !important; border: 0 solid var(--mf-a) !important; }
 html[data-mframe][data-mframe][data-mframe]:root body .win > .mf-corner.tl { top: 0 !important; left: 0 !important; border-top-width: 1px !important; border-left-width: 1px !important; }
 html[data-mframe][data-mframe][data-mframe]:root body .win > .mf-corner.br { bottom: 0 !important; right: 0 !important; border-bottom-width: 1px !important; border-right-width: 1px !important; }
@@ -135,8 +135,8 @@ html[data-mframe="vault"][data-mframe][data-mframe][data-mframe]:root body .nmhe
 html[data-mframe="vault"][data-mframe][data-mframe]:root body .ambient-mist { opacity: .35 !important; }
 
 /* ---------- motion ---------- */
-html:is(.mf-still, [data-mglow="off"])[data-mframe][data-mframe][data-mframe]:root body :is(.win, .x-main) > .mf-chase::before, html:is(.mf-still, [data-mglow="off"])[data-mframe][data-mframe][data-mframe]:root body .mf-run { animation: none !important; opacity: 0 !important; }
-@media (prefers-reduced-motion: reduce) { html[data-mframe][data-mframe][data-mframe][data-mframe]:root body :is(.win, .x-main) > .mf-chase::before, html[data-mframe][data-mframe][data-mframe][data-mframe]:root body .mf-run { animation: none !important; opacity: 0 !important; } }
+html:is(.mf-still, [data-mglow="off"])[data-mframe][data-mframe][data-mframe]:root body :is(.win, .x-main) > .mf-chase::before, html[data-mglow="off"][data-mframe][data-mframe][data-mframe]:root body .mf-run { animation: none !important; opacity: 0 !important; }
+@media (prefers-reduced-motion: reduce) { html[data-mframe][data-mframe][data-mframe][data-mframe]:root body :is(.win, .x-main) > .mf-chase::before { animation: none !important; opacity: 0 !important; } }
 
 /* ---------- depth (2026-12-13): a little 3D, rounded a little, never pills ----------
    Cards, plates and buttons stand off the page: a lit top edge, a darker bottom edge and a soft shadow under them; pressed,

@@ -198,7 +198,7 @@ public final class StartPortTest {
         Files.writeString(mem, "MemTotal: 11534336 kB\nMemAvailable: 5144000 kB\n");
         assertEquals("less is free now, but it is the same server", "UP " + port, start(was).last());
         r = start(was.replace("--jinja", "--jinja --expert-cache 0")); assertEquals(r.out, 0, r.code); assertTrue("the owner's own word wins: " + lastArgs(), lastArgs().endsWith("--port " + port) && lastArgs().contains("--expert-cache 0"));
-        Files.writeString(mem, "MemTotal: 11534336 kB\nMemAvailable: 3000000 kB\n");
+        Files.writeString(mem, "MemTotal: 11534336 kB\nMemAvailable: 2300000 kB\n");
         r = start(was); assertEquals(r.out, 0, r.code); assertFalse("too little is free: " + lastArgs(), lastArgs().contains("--expert-cache"));
         try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(model.toFile(), "rw")) { f.setLength(8L << 30); }
         Files.writeString(mem, "MemTotal: 11534336 kB\nMemAvailable: 9344000 kB\n");

@@ -681,7 +681,7 @@ index_done() {
 }
 write_installed() {
   python3 - "$M/installed.json" "$MANIFEST" <<'PY'
-import json, sys, time
+import json, os, sys, time
 dest, manifest = sys.argv[1], sys.argv[2]
 man = json.load(open(manifest))
 models = [{"file": f["name"], "sha": f["sha"]} for f in (man.get("embedding") or [])]
@@ -805,6 +805,6 @@ if [ "$BIG" = big ]; then
 fi
 
 step $N "Done: Meridian is set up"
-write_installed || exit 1
+write_installed || fail "everything is installed, but Setup could not write that down (its record installed.json)"
 seal_write
 echo "SETUP_DONE"

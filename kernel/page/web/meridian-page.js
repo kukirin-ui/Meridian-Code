@@ -125,7 +125,25 @@
     var armed = function () { W.requestAnimationFrame(function () { W.setTimeout(drawn, 0); }); W.setTimeout(drawn, 1000); };
     if (W.document && W.document.readyState === "loading") W.document.addEventListener("DOMContentLoaded", armed, { once: true }); else armed();
   }
+  /* a sheet from below closes when it is pulled down by its header, as sheets do on Android; its X stays. where: the part of it
+     that is pulled (a selector). Less than a fifth of the sheet, or no quick pull: it goes back */
+  function pull(sheet, where, close) {
+    var from = null, t0 = 0, dy = 0;
+    function end(e) {
+      if (from == null) return; from = null; sheet.style.transition = "transform .18s ease-out";
+      var quick = dy > 40 && dy / Math.max(1, Date.now() - t0) > 0.6;
+      if (e.type !== "pointercancel" && (quick || dy > Math.max(90, sheet.offsetHeight * 0.2))) { sheet.style.transform = "translateY(100%)"; setTimeout(close, 170); } else sheet.style.transform = "";
+      dy = 0;
+    }
+    sheet.addEventListener("pointerdown", function (e) {
+      if (!e.target.closest || !(e.target.closest(where) || (e.target === sheet && e.clientY - sheet.getBoundingClientRect().top < 40)) || e.target.closest("button,input,textarea,select,a")) return;
+      from = e.clientY; t0 = Date.now(); dy = 0; sheet.style.animation = "none"; sheet.style.transition = "none"; try { sheet.setPointerCapture(e.pointerId); } catch (x) { }
+    });
+    sheet.addEventListener("pointermove", function (e) { if (from == null) return; dy = Math.max(0, e.clientY - from); sheet.style.transform = dy ? "translateY(" + dy + "px)" : ""; });
+    sheet.addEventListener("pointerup", end); sheet.addEventListener("pointercancel", end);
+  }
   W.MeridianPage = Object.freeze({
+    pull: pull,
     CAPS: CAPS,
     afterPaint: function (f) { if (painted) f(); else waiting.push(f); },
     painted: function () { return painted; },

@@ -647,7 +647,7 @@
     if (fitOn === null && !fitAsk) { fitAsk = true; start("ports.fit", {}, function (r) { if (r && r.ok) fitOn = !!r.on; if (panel === "boot") draw(); }); }
     var fitWord = fitOn === null ? "?" : fitOn ? "on" : "off";
     var ram = fitOn === false ? "Fit is off: Start does not check RAM." : "Start looks first whether the model fits in memory.";
-    var h = W.MeridianModelView ? box("The models", W.MeridianModelView.html("core", { answers: s.answers, memory: { totalMb: s.totalMb, freeMb: s.freeMb, ports: s.ports.map(function (p) { return { port: p.port, model: (CM && CM.now(p)) || p.model || p.role, ownMb: p.ownMb, heldMb: p.heldMb }; }) } })) : "";
+    var h = W.MeridianModelView ? box("The models", W.MeridianModelView.html("core", { answers: s.answers, memory: { totalMb: s.totalMb, freeMb: s.freeMb, asked: CM && CM.measured ? s.ports.map(function (p) { return CM.measured(p.port); }).filter(Boolean)[0] || "" : "", ports: s.ports.map(function (p) { return { port: p.port, model: (CM && CM.now(p)) || p.model || p.role, ownMb: p.ownMb, heldMb: p.heldMb }; }) } })) : "";
     h += box("Model ports", '<div class="u-note">' + up + " of " + s.ports.length + " answer now. " + ram + "</div>"
       + TW().acts('<button type="button" class="tw-b" data-ports="refresh">Look again</button><button type="button" class="tw-b" data-ports="deep">Read processes</button><button type="button" class="tw-b" data-ports="fit">Fit: ' + fitWord + "</button>"), deep ? "processes read" : "");
     s.ports.forEach(function (p) {
@@ -1106,7 +1106,7 @@
       if (st.detail === "mobile") return;
       h += TW().stat((st.title || st.id) + ": " + (st.detail || "Waiting to continue."), "warn");
     });
-    var lacks = (s.lines || []).filter(function (it) { return it.state !== "ok"; }).length;
+    var lacks = (s.lines || []).filter(function (it) { return it.state !== "ok" && it.state !== "optional"; }).length;
     if (!activeRunning) h += TW().stat(lacks ? lacks + (lacks === 1 ? " part is" : " parts are") + " missing or old. Run setup puts everything in place, in order." : "Everything Meridian needs is in place.", lacks ? "warn" : "ok");
     h += TW().acts(goBtn("setup.run", "Run setup", !!lacks) + '<button type="button" class="tw-b" data-check="1">Look again</button>');
     var whole = titles.filter(function (pair) { return !groups[pair[0]].some(function (it) { return it.state !== "ok"; }); });
@@ -1359,10 +1359,11 @@
     if (!bridge()) return disconnected();
     onlineSoon();
     var s = online || {}, off = onlineBusy ? " disabled" : "", h = "";
-    var state = !online ? "Asking Core…" : !s.on ? "Off: nobody can come in" : !s.address ? "Opening the tunnel in Termux…" : "On, for " + Math.floor((s.minutesLeft || 0) / 60) + " h " + Math.floor((s.minutesLeft || 0) % 60) + " min more";
+    var state = !online ? "Asking Core…" : !s.on ? "Off: nobody can come in" : !s.address ? s.naming >= 0 ? "The tunnel stands, its name is on the way: " + (s.naming < 60 ? s.naming + " s" : Math.floor(s.naming / 60) + " min") : "Opening the tunnel in Termux…" : "On, for " + Math.floor((s.minutesLeft || 0) / 60) + " h " + Math.floor((s.minutesLeft || 0) % 60) + " min more";
     var top = kv([["Online access", state], ["Tools", !s.on ? "" : s.tools ? s.tools + " ready" : s.toolsWhy ? "not ready" : "being read from Parallel…"], ["Last time", !s.on && s.ended ? s.ended : ""]]);
     if (s.on && s.without) top += '<div class="u-note">The phone\'s own tools are ready. Parallel\'s are missing: ' + esc(s.without) + ".</div>";
     if (s.on && !s.tools && s.toolsWhy) top += '<div class="u-note">The tools could not be read: ' + esc(s.toolsWhy) + ". Open Parallel once, then switch this off and on.</div>";
+    if (s.on && !s.address && s.naming >= 20) top += '<div class="u-note">Cloudflare makes the address known, mostly within ten minutes. Leave this on: switching it off begins the wait again. The address comes here when it works.</div>';
     if (online && !s.on) {
       if (s.net === false) top += '<div class="u-note">The internet is switched off for Meridian, so this cannot open.</div>';
       if (s.canAsk === false) top += '<div class="u-note">Allow notifications for Meridian Core first: it has to be able to ask you.</div>';

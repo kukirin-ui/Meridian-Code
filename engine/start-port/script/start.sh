@@ -319,12 +319,13 @@ fi
 # their rows where that is faster on this chip: a model that does not fit in what is free gets what is free, less what the phone needs,
 # and never more than 45 % of all memory. S26, 29 December, one after another without a pause: gpt-oss 20B 8.7 tokens a second (6.7
 # with nothing rearranged), MiniCPM5 15B 17.2 (15.3 out of Android's own cache), Qwen3.6 35B 5.4 (4.6 with everything rearranged,
-# which is why the engine measures first; without this memory the phone ran out of it). The engine gives it all back
+# which is why the engine measures first; without this memory the phone ran out of it). This is the most it may take: it begins with
+# what leaves room and grows only while Android puts none of it in swap (30 December: 4.7 of 5.2 GB lay there). The engine gives it all back
 # after a minute without work and takes less when the phone runs short. An own --expert-cache in ARGS wins (0: off).
 if [ -n "$MOEF" ] && [ "$NGL" = 0 ] && grep -qaF -- "--expert-cache" "$BIN" 2>/dev/null; then
   case " $X " in *" --expert-cache "*|*" -xc "*|*" --no-mmap "*|*" --mlock "*) ;; *)
     XC=$(awk -v size="$(stat -L -c %s "$MODEL" 2>/dev/null || echo 0)" '/^MemTotal/ { t = $2 / 1024 } /^MemAvailable/ { f = $2 / 1024 }
-      END { m = size / 1048576; c = f - 1700; if (m < 0.95 * t && m < f - 500) exit; if (c > t * 0.45) c = t * 0.45; if (c >= 1500) print int(c) }' "${MERIDIAN_MEMINFO:-/proc/meminfo}" 2>/dev/null)
+      END { m = size / 1048576; c = f - 1700; if (m < 0.95 * t && m < f - 500) exit; if (c > t * 0.45) c = t * 0.45; if (c >= 800) print int(c) }' "${MERIDIAN_MEMINFO:-/proc/meminfo}" 2>/dev/null)
     [ -n "$XC" ] && { X="$X --expert-cache $XC"; echo "NOTE the experts used most get $XC MB of memory"; };;
   esac
 fi

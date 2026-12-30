@@ -83,7 +83,7 @@ public final class GateServer implements Closeable {
     private final ExecutorService works = Executors.newFixedThreadPool(WORKS, r -> thread(r, "gate-work"));
     private final Map<String, Work> tickets = new ConcurrentHashMap<>();
     private final java.util.Set<String> sentOut = ConcurrentHashMap.newKeySet();   /* grants the owner took back */
-    private final long until; private volatile long heard; private volatile boolean open = true; private volatile String base = "", why = "";
+    private final long until; private volatile long heard; private volatile boolean open = true; private volatile String base = "", why = ""; private volatile int naming = -1;
     private String state = "{}";   /* the gate's memory, under this */
     private volatile List<Object> known = new ArrayList<>(); private long knownAt = Long.MIN_VALUE; private final Object reading = new Object();
     private volatile String toolsWhy = ""; private final Object asking = new Object();   /* one question at a time */
@@ -106,6 +106,8 @@ public final class GateServer implements Closeable {
     public int scriptPort() { return own.getLocalPort(); }
     public String key() { return key; }
     public String address() { return base.isEmpty() ? "" : base + "/mcp"; }
+    /** for how many seconds the tunnel stands while the internet does not know its name yet; -1: it does not wait for that */
+    public int naming() { return naming; }
     public boolean isOpen() { return open; }
     /** why it shut by itself; "" while it is open or when the owner shut it */
     public String why() { return why; }
@@ -250,7 +252,8 @@ public final class GateServer implements Closeable {
             if (!body.matches("https://[a-z0-9.-]{4,200}")) { r.put("status", 400.0); r.put("body", "not an address"); return r; }
             synchronized (this) { if (!body.equals(base)) { base = body; Map<String, Object> s = new LinkedHashMap<>(); s.put("base", body); state = Json.json(s); } }
             hands.changed();
-        } else if (what.equals("note")) hands.note(body.length() > 400 ? body.substring(0, 400) : body);
+        } else if (what.equals("naming")) { naming = body.matches("\\d{1,6}") ? Integer.parseInt(body) : -1; hands.changed(); }
+        else if (what.equals("note")) hands.note(body.length() > 400 ? body.substring(0, 400) : body);
         else if (what.equals("end")) shut(body.isEmpty() ? "The tunnel ended." : body.substring(0, Math.min(200, body.length())));
         return r;
     }

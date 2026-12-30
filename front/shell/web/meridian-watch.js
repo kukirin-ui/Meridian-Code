@@ -152,15 +152,15 @@ MeridianPage.provide("shell.watch", function () { return window.MeridianWatch; }
 
   /* ---------------------------------------------------------------- the status */
   var events = [], tab = null, banner = null, lastSeq = 0, mem = null, docked = null;
-  function say(what, level) {
+  function say(what, level, seen) {
     var e = { what: String(what || "").slice(0, 200), level: level || "info", from: APP, at: Date.now() };
     try { if (W.MeridianBus && typeof MeridianBus.log === "function") MeridianBus.log(e.what, e.level); } catch (x) { }
-    add(e, true);
+    add(e, true, seen);
   }
-  function add(e, mine) {
+  function add(e, mine, seen) {
     if (events.some(function (x) { return x.what === e.what && Math.abs(x.at - e.at) < 3000; })) return;
     events.push(e); events.sort(function (a, b) { return a.at - b.at; }); if (events.length > 60) events.shift();
-    if (e.level !== "info" && Date.now() - e.at < 60000) show(e);
+    if (e.level !== "info" && !seen && Date.now() - e.at < 60000) show(e);
     paintTab();
   }
   function pull() {
@@ -214,7 +214,7 @@ MeridianPage.provide("shell.watch", function () { return window.MeridianWatch; }
     joined = true;
     S.extra({ html: logHtml, click: logClick });
     S.listen(function (what, r) {
-      if (what === "end" && r) say(r.engine + (r.title ? " · " + r.title : "") + (r.ok ? ": done" : ": failed" + (r.summary ? " · " + r.summary : "")), r.ok ? "info" : "error");
+      if (what === "end" && r) say(r.engine + (r.title ? " · " + r.title : "") + (r.ok ? ": done" : ": failed" + (r.summary ? " · " + r.summary : "")), r.ok ? "info" : "error", !D.hidden && !r.quiet);   /* the page itself and its pill say it already: a third notice on top was too much (the owner, 30 December) */
       paintTab();
     });
   }

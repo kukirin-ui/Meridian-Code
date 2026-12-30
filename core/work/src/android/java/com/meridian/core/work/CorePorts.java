@@ -332,10 +332,14 @@ public final class CorePorts {
             PROGRESS.put(port, "measuring the models, a few minutes");
             String last = TermuxStream.last(sh(c, "sh " + ENG + "/port-preset/script/compare.sh\" " + port, new TermuxStream.Listener() {
                 public void pid(int pid) { }
-                public void text(String soFar) { String[] w = TermuxStream.last(soFar).split(" "); if (w.length == 4 && w[0].equals("MODEL")) PROGRESS.put(port, "measuring " + w[3].replace(".gguf", "") + ", " + w[1] + " of " + w[2]); }
+                public void text(String soFar) {   /* which one is asked now, and what each that was asked gave */
+                    String now = "", got = ""; for (String l : soFar.split("\n")) { String[] w = l.trim().split(" ");
+                        if (w.length == 4 && w[0].equals("MODEL")) now = "measuring " + w[3].replace(".gguf", "") + ", " + w[1] + " of " + w[2];
+                        else if (w.length == 3 && w[0].equals("TRY")) got += (got.isEmpty() ? " | " : " \u00b7 ") + w[1].replace(".gguf", "") + " " + w[2]; }
+                    if (!now.isEmpty()) PROGRESS.put(port, now + got); }
             }));
             String[] w = last.split(" ");
-            if (!last.startsWith("OK ") || w.length < 3) return no(last.startsWith("WARN ") ? last.substring(5) : last).toString();
+            if (!last.startsWith("OK ") || w.length < 3) return no(last.startsWith("WARN ") ? last.substring(5) : last.equals("Terminated") || last.isEmpty() ? "It was stopped before the last model" : last).toString();
             return new JSONObject().put("ok", true).put("note", "Fastest on this phone: " + w[1].replace(".gguf", "") + ", " + w[2] + " tokens a second. The numbers of all stand under Change model").toString();
         } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
         finally { PROGRESS.remove(port); if (lease > 0L && gate != null) gate.release(c, lease); }

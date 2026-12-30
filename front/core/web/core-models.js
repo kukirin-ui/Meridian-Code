@@ -45,8 +45,7 @@
     var pr = preset(p), prog = S.models && S.models.progress ? S.models.progress[String(p.port)] : null, live = S.busy[p.port];
     var r = [["Model on the phone", pr ? (pr.model || "none") + (pr.ctx ? " · ctx " + pr.ctx : "") : S.reading ? "reading…" : S.models && S.models.why ? "not read: " + String(S.models.why).slice(0, 140) : "not read"]];   /* the reason, when Core has one: it is Termux that lists the files, not adb */
     if (pr && pr.undo) r.push(["Changes kept", pr.undo + " (Undo goes back one at a time)"]);
-    if (live) r.push([/^(measuring|cores) /.test(live) ? "Measuring" : "Downloading", live]);
-    else if (prog) r.push([/^(measuring|cores) /.test(prog) ? "Measuring" : "Downloading", prog]);
+    var going = live || prog; if (going) { var two = String(going).split(" | "), does = /^(measuring|cores) /.test(going); r.push([does ? "Measuring" : "Downloading", two[0].replace(/^measuring /, "")]); if (two[1]) r.push(["So far, tokens a second", two[1]]); }
     return r;
   }
   /* the file the port's preset on the phone names, "" when none, null when it was not read yet */
@@ -165,7 +164,7 @@
     if (has("data-mdl-undo")) { ctx.note("undoing…"); ctx.draw(); ctx.start("ports.undo", { port: Number(a("data-mdl-undo")) }, after(ctx, "Not undone")); return true; }
     if (has("data-mdl-compare")) {
       var mp = Number(a("data-mdl-compare")); if (S.busy[mp]) return true;
-      S.busy[mp] = "measuring the models, a few minutes"; ctx.note("Every large model answers the same twice. Port " + mp + " answers nobody meanwhile; its model stays the one you chose."); ctx.draw(); poll(ctx);
+      S.busy[mp] = "measuring the models, a few minutes"; ctx.note("Each large mixture answers the same twice, about four minutes. Port " + mp + " answers nobody meanwhile; its model stays the one you chose."); ctx.draw(); poll(ctx);
       ctx.start("ports.compare", { port: mp }, function (r) { delete S.busy[mp]; if (r && r.ok) S.pick = mp; after(ctx, "Not compared")(r); }); return true;
     }
     if (has("data-mdl-cores")) {
@@ -184,5 +183,7 @@
     return false;
   }
 
-  W.CoreModels = { now: now, gone: gone, load: load, rows: rows, acts: acts, panel: panel, storage: storage, click: click, _s: S };
+  /* the model that is measured now on a port, for the drawing of the memory; "" when none is */
+  function measured(port) { var m = /^measuring (\S+),/.exec(String(S.busy[port] || "")); return m ? m[1] : ""; }
+  W.CoreModels = { measured: measured, now: now, gone: gone, load: load, rows: rows, acts: acts, panel: panel, storage: storage, click: click, _s: S };
 })(typeof window === "undefined" ? globalThis : window);

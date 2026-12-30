@@ -25,7 +25,7 @@
     /* the model file's pages count as free for Android (it may take them back), so they come out of the free part, not out of the rest */
     var open = Math.max(0, free - file), rest = Math.max(0, total - open - own - file);
     out.sort(function (a, b) { return b.mb - a.mb; });
-    return { total: total, open: open, all: [{ id: "rest", model: "Android and apps", slot: -1, own: rest, file: 0, mb: rest }].concat(out) };
+    return { total: total, open: open, all: [{ id: "rest", model: m.asked ? "Android, apps and " + name(m.asked) : "Android and apps", slot: -1, own: rest, file: 0, mb: rest }].concat(out) };
   }
   function edge(y, seed, w, amp) {   /* a calm hand-drawn line, always the same for the same layer */
     var a = Math.sin(seed * 1.7) * amp, b = Math.cos(seed * 2.3) * amp;
@@ -50,6 +50,7 @@
     if (y > 18) svg = '<text class="f" x="13" y="' + Math.max(15, y / 2 + 4).toFixed(1) + '">Free</text><text class="n f" x="' + (w - 13) + '" y="' + Math.max(15, y / 2 + 4).toFixed(1) + '">' + gb(L.open) + "</text>" + svg;
     var p = L.all.filter(function (l) { return l.id === s.part; })[0], say = "Tap a layer. " + gb(L.total) + " in all, " + gb(L.open) + " free.";
     if (p && p.port) say = p.model + " on " + p.port + ": " + gb(p.own) + " its own" + (p.file >= 1 ? ", " + gb(p.file) + " of its file, which Android may take back at any time" : "") + ".";
+    else if (p && s.data.memory && s.data.memory.asked) say = name(s.data.memory.asked) + " is being measured on a place of its own; its memory is counted here.";
     else if (p) say = "Everything that is not a model: Android, the open apps and what the graphics chip holds.";
     return '<svg class="mv-m" viewBox="0 0 ' + w + " " + h + '" role="img" aria-label="Memory of the phone"><defs>' + defs + "</defs>" + svg + '</svg><p class="mv-say">' + esc(say) + "</p>";
   }

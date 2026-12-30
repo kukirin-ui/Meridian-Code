@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.9 (2026-12-30)
+
+- **Setup ends when it is done.** In 4.2.8 everything was installed and Setup still said it had stopped, because its last note could not be written. That is repaired, a test runs the last step for real, and models that are only offered no longer count as missing.
+- **Large models keep out of swap.** Android moved Meridian's own memory for experts into swap, and Qwen3.6 35B then hardly wrote at all. The engine now begins with what leaves room, grows while none of it is swapped, and steps back when some is. Compare the models asks only the large mixtures, says which one it asks and shows each speed as it is measured.
+- **Work you can read, and a way in that works at once.** Every run is drawn anew: calm glass balls on rods, in the order the steps happened, with names that stand still and a sheet that closes when you pull it down. Online access shows its address only when the internet knows it, and says how long it waits.
+
 ## 4.2.8 (2026-12-30)
 
 - **Core says what it does.** Hold any button and a sentence at the foot of the page tells you what it is for, before you press it. EZ Mode fits one window: what needs you, which model runs and how fast, the heat and the free memory, and the four ways people take most.

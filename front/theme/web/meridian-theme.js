@@ -290,7 +290,7 @@
   /* the one light's clock (meridian-nav.css): every ml- animation (ml-out, the work pill's, has half the period) starts at the same wall-clock moment, so all
      lights in all five apps travel together however late an element came. New elements are put in step before the next paint, other
      changes within a quarter second; an animation already in step is left alone. */
-  var ML_P = 6000, mlDue = 0;
+  var ML_P = 9000, mlDue = 0;
   function mlSync() {
     mlDue = 0;
     if (!D.getAnimations || !D.timeline || D.timeline.currentTime == null) return;

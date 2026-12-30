@@ -158,6 +158,20 @@ public class GateServerTest {
         assertFalse("the tunnel is stopped: the gate shuts", g.isOpen()); q.waitFor(5, TimeUnit.SECONDS);
     }
 
+    /** Cloudflare writes a new name down late: the script waits for it with the one tunnel, says so, and gives the address only then */
+    @Test public void theAddressIsGivenWhenItsNameIsKnownAndNoSecondTunnelIsOpened() throws Exception {
+        java.nio.file.Path d = java.nio.file.Files.createTempDirectory("tunnel"), cf = d.resolve("cloudflared"), curl = d.resolve("curl"); String real = new java.io.File("/usr/bin/curl").canExecute() ? "/usr/bin/curl" : "/data/data/com.termux/files/usr/bin/curl";
+        org.junit.Assume.assumeTrue(new java.io.File(real).canExecute());
+        java.nio.file.Files.write(cf, ("#!/bin/sh\necho x >> " + d + "/opened\necho https://calm-river.trycloudflare.com >&2\nexec sleep 60\n").getBytes(StandardCharsets.UTF_8));
+        java.nio.file.Files.write(curl, ("#!/bin/sh\ncase \"$*\" in\n*X-Gate-Key*) exec " + real + " \"$@\";;\n*dns.google*) echo x >> " + d + "/looks; if [ $(wc -l < " + d + "/looks) -gt 3 ]; then echo '{\"Status\":0,\"Answer\":[{\"data\":\"104.16.1.1\"}]}'; else echo '{\"Status\":3}'; fi;;\n*trycloudflare*) printf 404;;\n*) exec " + real + " \"$@\";;\nesac\n").getBytes(StandardCharsets.UTF_8));
+        assertTrue(cf.toFile().setExecutable(true) && curl.toFile().setExecutable(true));
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", TunnelScript.text(g.port(), g.scriptPort(), g.key())); b.environment().put("MERIDIAN_NAME_EVERY", "1"); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.environment().put("HOME", d.toString()); b.redirectErrorStream(true);
+        Process p = b.start(); int waited = -1;
+        for (int i = 0; i < 200 && g.address().isEmpty(); i++) { waited = Math.max(waited, g.naming()); Thread.sleep(50); }
+        assertEquals(BASE + "/mcp", g.address()); assertTrue("the page hears how long it waits: " + waited, waited >= 1); assertEquals(-1, g.naming());
+        assertEquals("one tunnel, not a second", 1, java.nio.file.Files.readAllLines(d.resolve("opened")).size()); p.destroy();
+    }
+
     /** cloudflared prints this one without its ERR mark, so the owner heard only that the tunnel ended (seen on Termux: cloudflared issue 793) */
     @Test public void theOwnerHearsWhyTheTunnelCouldNotOpen() throws Exception {
         java.nio.file.Path bin = java.nio.file.Files.createTempDirectory("tunnel"), cf = bin.resolve("cloudflared");

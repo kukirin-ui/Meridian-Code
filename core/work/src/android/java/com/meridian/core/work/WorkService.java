@@ -348,7 +348,7 @@ public class WorkService extends Service {
                     int w = Topology.residency(WorkService.this).target(job, PROBE, eng);
                     if (w > 0) {
                         put(WorkService.this, app, id, "running", "http", "", 0, "", System.currentTimeMillis() - t0, null, WorkRecord.route(job, w, "starting the " + router.role(w) + " on " + w, tried));
-                        if (wakeWait(app, id, w, eng, tried)) { Topology.BREAKER.release(w); r = decide(job, app, verified, pick, image, tokens, need, System.currentTimeMillis(), Topology.BREAKER); tried.addAll(r.tried); }
+                        if (wakeWait(app, id, w, eng, tried)) { Topology.BREAKER.ok(w); r = decide(job, app, verified, pick, image, tokens, need, System.currentTimeMillis(), Topology.BREAKER); tried.addAll(r.tried); }
                     }
                 }
                 if (r.none()) {
@@ -697,6 +697,7 @@ public class WorkService extends Service {
     /** a start of a model ended: why it did not work is remembered, and what the Governor booked for it is free again */
     private void startEnded(int port, String why) {
         starts(this).ended(port, why, System.currentTimeMillis());
+        if (why != null && why.isEmpty()) Topology.BREAKER.ok(port);   /* it is up: nothing skips it for a minute because it was down before */
         WakeGate g = GATE;
         if (g != null && why != null && !why.isEmpty() && PROBE.look(port) == Router.Health.DOWN) g.ended(this, port);
     }

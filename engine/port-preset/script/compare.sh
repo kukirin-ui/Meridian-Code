@@ -2,7 +2,7 @@
 # engine/port-preset: lets every large chat model on the phone answer the same on one port, started exactly as Meridian starts it
 # (start-port reads the port's own preset, only the model is another one), and keeps the numbers in ~/.meridian/ports/PORT/compared.
 # Core › Models shows them beside each model, so the choice of the port's model rests on this phone's own numbers.
-#   compare.sh PORT      every .gguf of 2 GB or more in ~/models (no adapter, embedding, reranker or picture part), twice, there and
+#   compare.sh PORT      every mixture of experts (or, with fewer than two of them, every .gguf) of 2 GB or more in ~/models (no adapter, embedding, reranker or picture part), twice, there and
 #                        back again (A B C C B A), so that heat meets all alike; the port itself answers nobody meanwhile
 # Lines: MODEL <n> <of> <file> | TRY <file> <tokens a second> | FAILED <file> <why> | OK <file> <tokens a second> | WARN <why>
 # The file "compared", one line each, the fastest first:
@@ -22,6 +22,9 @@ for f in "$M"/*.gguf; do
   case "$b" in *[!A-Za-z0-9._-]*|*.lora.gguf|*mmproj*|*[Ee]mbed*|*[Rr]erank*) continue;; esac
   [ "$(stat -L -c %s "$f" 2>/dev/null || echo 0)" -ge "${MERIDIAN_COMPARE_MIN:-2000000000}" ] && echo "$b" >> "$T/list"
 done
+# the engine for large mixtures is asked about those: with small ones beside them it took over a quarter of an hour
+while read -r b; do head -c 64000000 "$M/$b" 2>/dev/null | grep -a -q -E "ffn_(gate|up)_exps" && echo "$b"; done < "$T/list" > "$T/mix"
+[ "$(wc -l < "$T/mix")" -ge 2 ] && mv "$T/mix" "$T/list"
 N=$(wc -l < "$T/list" | tr -d ' '); [ "$N" -ge 1 ] || { echo "WARN no model of 2 GB or more in ~/models"; exit 1; }
 sh "$E/stop-port/script/stop.sh" "$PORT" >/dev/null 2>&1; sleep 1
 ask() { curl -s -m "${3:-120}" "http://127.0.0.1:$Q/completion" -H "Content-Type: application/json" -d "{\"prompt\":\"$1\",\"temperature\":0,\"n_predict\":$2,\"cache_prompt\":false}"; }

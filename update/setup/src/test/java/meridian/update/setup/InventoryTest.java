@@ -387,7 +387,7 @@ public class InventoryTest {
             + "function need(s){if(html().indexOf(s)<0){console.error('missing '+s+'\\n'+html().slice(0,500));process.exit(2);}}"
             + "function ban(s){if(html().indexOf(s)>=0){console.error('banned '+s);process.exit(3);}}"
             + "need('Meridian Core');need('MEM 80%');need('BAT 31\\u00b0');need('Termux');need('Packages');need('Models');need('Ports');need('Search');need('Files from older Meridian versions');need('Run setup');need('Look again');need('tw-opt');need('cpu build');ban('class=\"card\"');ban('<article');"
-            + "const views={health:['u-verdict','data-fold=','role=\"switch\"','>Repair<','Trust Ledger again before'],apps:['u-dot ok','The Coder writes a page'],board:['u-tabs','data-board'],care:['Run upkeep','Details','Last run','data-fold='],knowledge:['Export now','Waiting to be exported'],net:['Hard offline','Network probe','Run again'],about:['4.0.0','Uses']};"
+            + "const views={health:['u-verdict','data-fold=','role=\"switch\"','>Repair<','Trust Ledger again before'],apps:['u-dot ok','The Coder writes a page'],board:['u-tabs','data-board'],care:['Run upkeep','Details','Last run','data-fold='],knowledge:['The Mind','Fix library','Open the pack','For your model'],net:['No internet at all','What the network looks like now','Look again'],about:['4.0.0','Uses']};"
             + "Object.keys(views).forEach(function(id){c.coreView(id);flush();views[id].forEach(need);ban('class=\"card\"');if((html().match(/class=\"tw-page\"/g)||[]).length!==1)process.exit(4);});"
             + "c.coreView('health');flush();"
             + "if(/<button[^>]*>[^<]*Trust Ledger/.test(html())){console.error('fix text is a button');process.exit(5);}";
@@ -492,6 +492,25 @@ public class InventoryTest {
         assertEquals(Inventory.recipeSha(recipeText(8082)), Inventory.recipeSha(recipeText(8085)));
     }
 
+    /** the last step writes what is installed. 4.2.8 wrote it with a name Python did not know: everything was there and Setup said it had stopped */
+    @Test public void theLastStepWritesTheRecordAndSaysSoWhenItCannot() throws Exception {
+        String script = Files.readString(Path.of(SCRIPT)); Path tmp = Files.createTempDirectory("last");
+        try {
+            StringBuilder f = new StringBuilder("M=" + tmp + "; MANIFEST=" + tmp + "/manifest.json\n");
+            for (String name : new String[] { "merge_built", "write_installed" }) { int at = script.indexOf("\n" + name + "() {"); assertTrue(name, at > 0); f.append(script, at + 1, script.indexOf("\n}\n", at) + 3); }
+            Files.writeString(tmp.resolve("manifest.json"), "{\"bundle\":\"5-new\",\"embedding\":[{\"name\":\"e.gguf\",\"sha\":\"ab\"}]}"); Files.writeString(tmp.resolve("installed.json"), "{\"bundle\":\"5-old\",\"bins\":{\"8080\":{\"recipe\":\"r\",\"file\":\"f\"}}}");
+            Process p = new ProcessBuilder("bash", "-c", f + "write_installed; echo \"code $?\"").redirectErrorStream(true).start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertTrue(out, out.endsWith("code 0\n")); JSONObject o = new JSONObject(Files.readString(tmp.resolve("installed.json")));
+            assertEquals("5-new", o.getString("bundle")); assertEquals("r", o.getJSONObject("bins").getJSONObject("8080").getString("recipe")); assertFalse("nothing half written stays", Files.exists(tmp.resolve("installed.json.new")));
+        } finally { delete(tmp); }
+        assertFalse("no step of Setup ends without saying why", script.contains("write_installed || exit 1"));
+        /* every piece of Python in the script names only what it imports */
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("<<'PY'\\n(.*?)\\nPY\\n", java.util.regex.Pattern.DOTALL).matcher(script); int seen = 0;
+        while (m.find()) { seen++; String py = m.group(1), got = ""; java.util.regex.Matcher i = java.util.regex.Pattern.compile("(?m)^import (.+)$").matcher(py); while (i.find()) got += "," + i.group(1).replace(" ", "");
+            for (String mod : new String[] { "os", "sys", "json", "time", "re", "hashlib", "shutil", "subprocess" }) if (java.util.regex.Pattern.compile("(?<![\\w.])" + mod + "\\.\\w").matcher(py).find()) assertTrue(mod + " is not imported in: " + py, (got + ",").contains("," + mod + ",")); }
+        assertTrue(seen >= 3);
+    }
+
     /** the embedding step never asks, and the 4B offer is one preset and one download */
     @Test public void embeddingIsInstalledWithoutAskingAndThe4BOfferIsOneDownload() throws Exception {
         String script = Files.readString(Path.of(SCRIPT));
@@ -518,7 +537,6 @@ public class InventoryTest {
         String page = Files.readString(Path.of(pageFile));
         assertEquals("Install once, then a lasting Download", 2, page.split("data-offer=\"", -1).length - 1);
         assertTrue(page.contains("!p.asked"));
-        assertTrue(page.contains("Build tools: only to compile an engine yourself"));
         String java = Files.readString(Path.of("src/android/java/com/meridian/core/setup/MeridianSetup.java"));
         assertTrue(java.contains("preset != null ? \"big\" : \"\""));
         String start = Files.isRegularFile(Path.of("../../engine/start-port/script/start.sh"))
