@@ -270,6 +270,14 @@ async function formatSmallRole(text, reply) {
 let webOnce = false;   /* the owner's "search with the next message" (front/chat) */
 const EVERYDAY = /^(about|after|again|also|answer\w*|because|before|being|between|both|brief\w*|could|describe|does|doing|each|english|every|example\w*|explain\w*|find|first|from|give|good|have|hello|help|here|into|just|know|like|line\w*|list|make|many|mean\w*|more|most|much|need|only|other|over|paragraph\w*|please|question\w*|short\w*|should|show|simple|some|sentence\w*|tell|than|that|their|them|then|there|these|they|thing\w*|this|those|three|today|under|very|want|what|when|where|which|while|with|word\w*|work\w*|would|write|your|kako|koji|koja|koje|zasto|zašto|molim|napisi|napiši|odgovori|objasni|recenic\w*|rečenic\w*|kratko|ukratko|daj|reci|jednom|dvije|mozes|možeš|treba\w*|samo|bilo|biti)$/i;
 /* does any card name what the question is about: one of its own words, not an everyday one */
+/* her talk comes along when this message goes on with it: a shared word of some length, a few words only, or her name. A question about
+   the sky carried 650 tokens of it, half a minute of reading for a large model (30 December) */
+function talkFits(text, talked) {
+  const words = function (t) { return (String(t || "").toLowerCase().match(/[\p{L}\d]{5,}/gu) || []).filter(function (w) { return !/^(about|which|there|their|would|could|should|explain|words?|write|please|koliko|kakav|zašto|možeš|treba)$/.test(w); }); };
+  if (/\baurora\b|you said|told you|earlier|rekla|rekao|ranije|malo prije/i.test(text) || (String(text).match(/\p{L}+/gu) || []).length <= 4) return true;
+  const said = words(talked.slice(-6).map(function (h) { return h.t; }).join(" "));
+  return words(text).some(function (w) { return said.some(function (x) { return x.slice(0, 5) === w.slice(0, 5); }); });
+}
 function cardsFit(text, cards) {
   const own = (String(text).toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}.+#-]{2,}/gu) || []).map(function (w) { return w.replace(/[.\-]+$/, ""); }).filter(function (w) { return w.length > 2 && (w.length > 3 || /\d|^(gpu|cpu|ram|adb|apk|git|ssh|sql|css|npu|sdk|vpn|dns)$/.test(w)) && !EVERYDAY.test(w); });
   return cards.some(function (c) { const t = (String(c.title || "") + " " + String(c.id || "")).toLowerCase(); return own.some(function (w) { return t.indexOf(w.length > 5 ? w.slice(0, -1) : w) >= 0; }); });
@@ -298,7 +306,7 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
     notes: plan ? plan.mind : 0, docs: !!(plan && plan.docs), examples: tiny || smallM ? 1 : 2, slot: curRole, proven: route && (route.intent === "diagnose" || route.intent === "code") ? { error: { text: text }, max: tiny ? 1 : 2 } : undefined }, { from: "chat" });
   /* a plain question of the world gets no card that only shares its everyday words ("Answer in two sentences" brought the card
      "Ask a model (engine/answer)", 400 tokens of nothing to do with the sky) */
-  if (local && know.output && know.output.cards && route && /^(question|creative|smalltalk)$/.test(route.intent) && !know.output.task && !cardsFit(text, know.output.cards)) know.output = Object.assign({}, know.output, { text: "", cards: [] });
+  if (local && know.output && know.output.cards && route && /^(question|research|creative|smalltalk)$/.test(route.intent) && !know.output.task && !cardsFit(text, know.output.cards)) know.output = Object.assign({}, know.output, { text: "", cards: [] });
   const K = know.output || { text: "", note: "", cards: [], task: false }, of = function (f) { return K.cards.filter(function (c) { return f.indexOf(c.from) >= 0; }); };
   if (K.text) parts.push(K.text);
   of(["proven", "library", "learned", "skill", "dictionary", "lesson", "tree"]).forEach(function (c) { used.push(c.id); });
@@ -321,7 +329,7 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
       const saved = JSON.parse(MeridianData.get("aurora", "talk") || "null");
       if (saved && saved.turns) talked = saved.turns;
     }
-    if (talked.length) {
+    if (talked.length && talkFits(text, talked)) {
       let block = talked.slice(-12).map(function (h) { return (h.r === "aurora" ? "Aurora" : "User") + ": " + String(h.t || "").replace(/\s+/g, " ").trim().slice(0, 800); }).join("\n");
       if (block.length > 7200) block = block.slice(block.length - 7200);
       parts.push("Recent talk with Aurora, the Meridian Intelligence assistant (the other side, the last turns as they were said, not a one-line summary; use it when this message continues that talk, and do not repeat it):\n" + block);
@@ -721,7 +729,8 @@ async function sendMessage() {
   }
   let ctx = { text: "", used: [], sources: [] };
   if (!shownLabel) { live = { id: "", text: "", status: "Looking in Meridian's library…", seat: turnModel ? turnModel.name : seatName(cfg.activeSeat) }; paint(); }
-  if (!shownLabel) { try { ctx = await gatherContext(askText, onMesh ? turnModel.billions : 0, att.length > 0, onMesh && turnModel.small, onMesh); } catch (e) {} }
+  if (!shownLabel) { try { ctx = await gatherContext(askText, onMesh ? (turnModel.slow ? SMALL_B : turnModel.billions) : 0,   /* a large mixture reads slowly: one card, as for a small model */
+     att.length > 0, onMesh && turnModel.small, onMesh); } catch (e) {} }
   if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
   /* 3.0.00 the route decides per request whether the model may think (turnThinks) */
   turnRoute = ctx.route || null;
@@ -734,6 +743,7 @@ async function sendMessage() {
     turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + (rl === "hr" ? "[Reply in Croatian: the user wrote in Croatian.]" : "[Reply in English: the user wrote in English.]");
   }
   /* 2.4.5: without web results the first model may ask for one search with a NEED_WEB line */
+  if (onMesh && turnModel.calc && !shownLabel && (String(askText).match(/\d+/g) || []).length >= 2) turnPayload.text += "\n\n[Use the calculate tool for the sums.]";
   let needOk = !shownLabel && !ctx.web && !smallTalk(text) && /^(wanted|allowed)$/.test((await MeridianEngines.ask("research", "web", { text: text, local: !!onMesh, decide: true }, { from: "chat" })).verdict);
   if (needOk) turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + NEED_HINT;
   const escHint = "[If this needs knowledge or reasoning you do not have, reply with only the word ESCALATE.]";

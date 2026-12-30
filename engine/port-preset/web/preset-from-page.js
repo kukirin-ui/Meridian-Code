@@ -11,7 +11,7 @@
     return /-a\d+(\.\d+)?b\b|gpt-oss|mixtral|[-_.]moe\b/i.test(String((m && (m.file || m.name)) || ""));
   }
   /* larger than the memory a model gets here, and the owner did not choose where it runs */
-  function large(m) { return mixture(m) && Number(m.bytes) > 6e9 && !((m.tune || {}).backend); }
+  function large(m) { return !!m && mixture(m) && Number(m.bytes) > 6e9 && !((m.tune || {}).backend); }
   function presetFor(port, m, tu, role) {
     role = role || "chat"; tu = tu || portTune(meshTuneFor(m), m, port);
     var prof = W.MeridianPorts ? W.MeridianPorts.profile(port) : "gpu", build = prof === "package" ? "package" : prof === "cpu" || prof === "moe" ? prof : "gpu";

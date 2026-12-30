@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.14 (2026-12-30)
+
+- **Every model has a helper for sums.** The arithmetic in an answer is worked out again on the phone; a wrong sum goes back to the model once, with the right number. Models made for tools have the calculator from the first question on.
+- **The first word comes sooner.** Only what belongs to a question is sent with it, large models get a short list of tools, and nothing hidden stands in the way of your next question.
+- **Large models stay out of swap, and one button puts settings back.** A file far larger than the memory starts with 1.5 GB for its experts, the fastest size measured on a Galaxy S26. "Back to Meridian's own settings" is in Tweaks, llama.cpp.
+
 ## 4.2.13 (2026-12-30)
 
 - **The ring stands still.** It slides in when it is opened, and no longer every time the page behind it is refreshed.

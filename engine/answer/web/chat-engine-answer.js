@@ -85,8 +85,14 @@ function jobRecord(r) {
 function toolsFor(lm) {
   if (!lm || !window.MeridianTools) return null;
   const t = window.ModelLab && typeof ModelLab.toolScore === "function" ? ModelLab.toolScore(lm.name) : null;
-  return (t ? t.s10 >= TOOLS_MIN : lm.toolCheck && lm.toolCheck.ok) ? MeridianTools.list(realCtx(lm)) : null;
+  if (!(t ? t.s10 >= TOOLS_MIN : lm.toolCheck ? lm.toolCheck.ok : trained(lm))) return null;
+  /* a large mixture reads about 20 tokens a second: the whole list would be a minute before its first word */
+  return window.MeridianPreset && MeridianPreset.large(lm) ? MeridianTools.list(0, FEW) : MeridianTools.list(realCtx(lm));
 }
+const FEW = ["look_up", "calculate", "phone_status", "run_code"];
+/* made to call tools by its makers (the model cards of Qwen3 and gpt-oss): it has them from the first question on. What this phone
+   measured, or a check that failed here, comes before that */
+function trained(lm) { return /qwen-?3|gpt-?oss/i.test(String(lm.file || "") + " " + String(lm.name || "")); }
 /* A model nobody tested gets a short check of its own, once, after its first answer: three questions that each need one tool
    with exact arguments, with the whole list before it. All three right, and it has the tools from the next message on. */
 const TOOL_CHECK = [
@@ -94,16 +100,16 @@ const TOOL_CHECK = [
   ["How warm is my phone right now?", function (n, a) { return n === "phone_status" && /^(temperature|all)$/.test(a.what); }],
   ["Check in the library what a LoRA adapter is.", function (n, a) { return n === "look_up" && /lora/i.test(a.question); }]
 ];
-let toolChecking = false;
+let toolChecking = false, toolJob = "";
 /* passed: for good. Failed: asked again after a day, for a model that was cut off or disturbed once had no tools for ever */
-function toolsKnown(lm) { return !!lm.toolCheck && (lm.toolCheck.ok || Date.now() - lm.toolCheck.at < 86400000); }
+function toolsKnown(lm) { return !lm.toolCheck && (trained(lm) || !!window.MeridianPreset && MeridianPreset.large(lm)) || !!lm.toolCheck && (lm.toolCheck.ok || Date.now() - lm.toolCheck.at < 86400000); }
 async function checkTools(lm) {
   if (toolChecking || busy || !lm || toolsKnown(lm) || X.mesh.loaded !== lm.id || !window.MeridianTools || !window.MeridianJobs || !MeridianJobs.available() || (window.ModelLab && ModelLab.toolScore && ModelLab.toolScore(lm.name))) return;
   toolChecking = true; let right = 0, heard = 0;
   try {
     for (const q of TOOL_CHECK) {
       if (busy) return;   /* the owner writes: his message goes first, the check comes another time */
-      const r = await MeridianJobs.http({ url: "http://127.0.0.1:" + MAIN_PORT + "/v1/chat/completions", body: { model: lm.name || "local", messages: [{ role: "user", content: q[0] }], tools: MeridianTools.list(realCtx(lm)), tool_choice: "auto", stream: false, cache_prompt: true, temperature: 0, max_tokens: 500, reasoning_effort: "none", chat_template_kwargs: { enable_thinking: false } } }, { timeoutMs: 120000, prefix: "toolcheck" });
+      const r = await MeridianJobs.http({ url: "http://127.0.0.1:" + MAIN_PORT + "/v1/chat/completions", body: { model: lm.name || "local", messages: [{ role: "user", content: q[0] }], tools: MeridianTools.list(realCtx(lm)), tool_choice: "auto", stream: false, cache_prompt: true, temperature: 0, max_tokens: 500, reasoning_effort: "none", chat_template_kwargs: { enable_thinking: false } } }, { timeoutMs: 120000, prefix: "toolcheck", onStart: function (id) { toolJob = id; if (busy) coreCancel(id); } });
       if (!r || !r.ok) return;
       const j = JSON.parse(r.text || "{}"), c = ((((j.choices || [])[0] || {}).message || {}).tool_calls || [])[0]; heard++;
       let ok = false; try { const f = c && c.function; ok = !!f && MeridianTools.validate(c).ok && q[1](f.name, typeof f.arguments === "string" ? JSON.parse(f.arguments) : f.arguments); } catch (e) { ok = false; }
@@ -112,10 +118,11 @@ async function checkTools(lm) {
     lm.toolCheck = { ok: right === TOOL_CHECK.length, right: right, of: heard, at: Date.now() }; saveX();
     if (lm.toolCheck.ok) toast(lm.name + " can use Meridian's tools now.");
   } catch (e) { /* an answer that is no JSON: the check comes another time */ }
-  finally { toolChecking = false; }
+  finally { toolChecking = false; toolJob = ""; }
 }
 function coreAnswer(req, who, cfg, lm) {
   const chatId = req.chat || "", tu = lm ? meshTuneFor(lm) : null, l2 = req.line === 2;
+  if (toolJob) { coreCancel(toolJob); toolJob = ""; }   /* the owner's question does not wait behind a check */
   let pre = Promise.resolve(false), restoring = false;
   /* the server was restarted (no chat in its slot) and this chat was saved before: restore it first (line 1 only: the saved
      slots belong to the primary seat; a line 2 turn leaves them alone). A restore that does not finish is not recorded as this chat's slot,
@@ -236,7 +243,7 @@ function coreAnswerOnce(req, who, cfg, lm) {
   const base = local ? String(req.baseUrl).replace(/\/+$/, "") : "http://127.0.0.1:" + MAIN_PORT + "/v1";
   const body = bodyFor(req, lm);
   if (!window.MeridianJobs || !MeridianJobs.available()) return Promise.resolve({ ok: false, message: "Meridian Core did not take the request." });
-  let id = "", settled = false;
+  let id = "", settled = false; const reading = (who ? who.name : seatName(cfg.activeSeat)) + " is reading your question…";   /* what the wait is: Core passes it on at once */
   const before = portNumbers(base);
   return new Promise(function (resolve) {
     function settle(res) {
@@ -255,7 +262,7 @@ function coreAnswerOnce(req, who, cfg, lm) {
         if (settled || !live || live.id !== id) return;
         const hot = MeridianJobs.hot(rec);
         if (hot || live.hot) {   /* Heat Guard holds the request: the owner reads why, and that it goes on by itself */
-          const words = hot || "Answering through Meridian Core…"; live.hot = !!hot;
+          const words = hot || reading; live.hot = !!hot;
           if (live.status !== words) { live.status = words; paint(); }
           if (hot) return;
         }
@@ -268,7 +275,7 @@ function coreAnswerOnce(req, who, cfg, lm) {
         id = newId;
         corePending(corePending().concat([{ id: id, chat: req.chat || "", model: (lm && lm.name) || req.model || "Local model", ts: Date.now() }]).slice(-20));
         coreWaits[id] = settle;
-        live = { id: id, text: "", status: "Answering through Meridian Core…", seat: who ? who.name : seatName(cfg.activeSeat) };
+        live = { id: id, text: "", status: reading, seat: who ? who.name : seatName(cfg.activeSeat) };
         paint();
         if (userStop || req.signal && req.signal.aborted) coreCancel(id);   /* Stop may have been tapped before Core returned the job id. */
       }
@@ -353,7 +360,7 @@ function modelBy(id) { return meshModels().find(function (m) { return m.id === i
 function facts(m, why, need, old) {
   const auto = meshTune().auto && !X.mesh.lock && !!meshNext(m), path = (old ? old.path : []).concat([m.name]);
   return Object.assign({ line: 1, line1: "", tries: 0, hops: 0, again: false, grown: false }, old || {},
-    { id: m.id, name: m.name, billions: Number(paramsOf(m)) || 0, small: smallModel(m), need: need, level: need || meshLevel(m), why: old ? old.why.split(" · ")[0] + " · " + path.join(" → ") : why, path: path, canStep: auto });
+    { id: m.id, name: m.name, billions: Number(paramsOf(m)) || 0, small: smallModel(m), need: need, level: need || meshLevel(m), why: old ? old.why.split(" · ")[0] + " · " + path.join(" → ") : why, path: path, canStep: auto, slow: !!(window.MeridianPreset && MeridianPreset.large(m)), calc: (toolsFor(m) || []).some(function (t) { return t.function.name === "calculate"; }) });
 }
 function saying(status, name) { live = { id: "", text: "", status: status, seat: name }; paint(); }
 /* the largest model below this one whose file is on the phone: for one that does not fit into the free memory */
@@ -549,9 +556,25 @@ MeridianEngines.answer("models", "answer", async function (i, ctx) {
   let res = await coreAnswer(req, who, null, lm);
   if (res.ok) learnOverhead(lm, res.content, res, f);
   if (res.ok && res.calls) res = await goRound(res, req, who, lm, ctx);
+  if (res.ok && !res.calls) res = await rightSums(res, req, who, lm, ctx);
   if (res.ok && line === 1 && lm && !toolsKnown(lm)) setTimeout(function () { checkTools(lm); }, 4000);
   return Object.assign({ verdict: res.ok ? "answered" : res.stopped ? "stopped" : "failed", used: [res.backup || (lm && lm.name) || ""].filter(Boolean) }, res);
 });
+/* The helper every model has: the sums in its answer are worked out again. One that is wrong goes back to it once, with the right
+   number; when that does not help, the right number stands under the answer. */
+async function rightSums(res, req, who, lm, ctx) {
+  const c = window.MeridianTools && MeridianTools.sums ? MeridianTools.sums(res.content) : null;
+  if (!c || !c.wrong.length || ctx.signal && ctx.signal.aborted) return res;
+  const say = c.wrong.slice(0, 6).map(function (w) { return w.sum + " = " + w.is + ", not " + w.said; });
+  const sheet = MeridianPage.need("steps.sheet"), run = sheet && sheet.current(), step = run && run.running() ? run.step("tool", "Calculate: " + c.wrong[0].sum, "", { lane: "Tools" }) : "";
+  if (live) { live.status = "A sum was wrong: it is written again…"; live.text = ""; paint(); }
+  const next = await coreAnswer(Object.assign({}, req, { lastRound: true, messages: req.messages.concat([{ role: "assistant", content: res.content }, { role: "user", content: "Worked out exactly by a calculator: " + say.join("; ") + ". Write the whole answer again with the right numbers, and with every number that follows from them worked out again. Do not mention this correction." }]) }), who, null, lm);
+  if (next.stopped) return next;
+  const good = next.ok && next.content && !next.calls && MeridianTools.sums(next.content).wrong.length < c.wrong.length;
+  if (step) run.done(step, !!good, "phone: " + say[0], { out: say.join("\n") });
+  const tools = (res.tools || []).concat([{ name: "calculate", said: say.join("; "), ok: true, from: "phone" }]);
+  return good ? Object.assign({}, res, next, { tools: tools }) : Object.assign({}, res, { tools: tools, content: res.content + "\n\n**Meridian's calculator:** " + say.join("; ") + "." });
+}
 /* The model asked for tools: each one is run, what it said goes back as the tool's message, and the model goes on, until it
    answers. Every call is a line of the turn's run, so the live sheet and its diagram show it while it works. What comes back:
    the answer, tools [{ name, said, ok, from }], web (a page was read from the internet), taint (words from a page or a file

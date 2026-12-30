@@ -131,7 +131,7 @@
   function reach(k) { var E = W.MeridianEngines, p = k.split("."); try { return !!E && (E.reach ? E.reach(p[0], p[1]) : E.has(p[0], p[1])); } catch (e) { return false; } }
   function offered() { return LIST.filter(function (t) { return (NEEDS[t.function.name] || []).every(reach); }); }
   /* a model with a small context gets the first ones: the whole list is about 1,500 tokens */
-  function list(ctx) { var l = offered(); ctx = Number(ctx) || 0; return JSON.parse(JSON.stringify(ctx && ctx < 6000 ? l.slice(0, 7) : l)); }
+  function list(ctx, only) { var l = offered(); ctx = Number(ctx) || 0; if (only) l = l.filter(function (t) { return only.indexOf(t.function.name) >= 0; }); return JSON.parse(JSON.stringify(ctx && ctx < 6000 ? l.slice(0, 7) : l)); }
   function args(c) {
     var a = c && c.arguments;
     if (typeof a === "string") { try { a = JSON.parse(a || "{}"); } catch (e) { a = null; } }
@@ -225,6 +225,36 @@
     var t = v.about ? show(frac(v.n, v.d)) : show(v);   /* show says about itself when the decimals do not end */
     if (v.about && /\.\d{16,}$/.test(t)) t = String(Number(Number(t).toPrecision(15)));
     return { text: t, exact: !v.about, value: Number(t) };
+  }
+  /* The sums in an answer, worked out again: "17 × 24 = 384", "384 screws (17 × 24)", "346 ÷ 9 = 38 remainder 4". The 35B wrote 384
+     for 17 × 24 (the owner's test, 30 December) and every number after it was wrong too. Only what is surely a sum is judged:
+     code, and numbers that can be read in two ways (1.234), are left alone.   -> { right, wrong: [{ sum, said, is }] } */
+  function sums(text) {
+    var NUM = "\\d+(?:\\.\\d+)?", UNIT = "(?:\\s?(?!x\\b)[a-zA-Z\\u00c0-\\u00d6\\u00d8-\\u00f6\\u00f8-\\u017f]{1,16})?", OP = "\\s*[-+*/\\u00d7\\u00f7\\u00b7\\u2212]\\s*|\\s+x\\s+|\\s*:\\s*", out = { right: 0, wrong: [] }, m, seen = {};
+    var s = String(text || "").replace(/```[\s\S]*?(```|$)/g, "\n").replace(/`[^`\n]*`/g, " ").replace(/\\(?:times|cdot)\b/g, "\u00d7").replace(/\\div\b/g, "\u00f7").replace(/\\approx\b/g, "\u2248").replace(/\\text\{([^}]*)\}/g, "$1").replace(/\*\*|\$|\\[()[\]]/g, "");
+    function plain(e) { return e.replace(/[a-zA-Z\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u017f]+/g, function (w) { return w === "x" ? "*" : " "; }).replace(/[\u00d7\u00b7]/g, "*").replace(/[\u00f7:]/g, "/").replace(/\u2212/g, "-"); }
+    function two(e) { return /(^|[^\d.])\d{1,3}\.\d{3}(?!\d)/.test(e); }   /* a thousand here, a thousandth there */
+    function judge(sum, said, rest) {
+      var v; try { v = calculate(plain(sum)); } catch (e) { return; }
+      if (seen[sum + said]) return; seen[sum + said] = 1;
+      var c = Number(said), d = (said.split(".")[1] || "").length, unit = Math.pow(10, -d), ok;
+      if (rest != null) { var p = plain(sum).split("/"), a = Number(p[0]), b = Number(p[1]); if (p.length !== 2 || !(b > 0) || a % 1 || b % 1) return; ok = c * b + Number(rest) === a && Number(rest) < b; if (!ok) out.wrong.push({ sum: sum, said: said + " remainder " + rest, is: Math.floor(a / b) + " remainder " + a % b }); else out.right++; return; }
+      ok = Math.abs(v.value - c) < unit * (/[/\u00f7:]/.test(sum) || d ? 1 : 1e-9);
+      if (ok) out.right++; else out.wrong.push({ sum: sum, said: said, is: v.text.length > 14 ? String(Number(v.value.toPrecision(8))) : v.text });
+    }
+    var chain = NUM + UNIT + "(?:(?:" + OP + ")" + NUM + UNIT + ")+";
+    var eq = new RegExp("(" + chain + ")\\s*[=\u2248]\\s*(" + NUM + ")(?:\\s*,?\\s*(?:remainder|rem\\.?|ostatak|ost\\.?|r)\\s*(\\d+))?", "gi");
+    while ((m = eq.exec(s))) {
+      var before = s.slice(Math.max(0, m.index - 3), m.index), after = s.slice(m.index + m[0].length, m.index + m[0].length + 4);
+      if (/[\w.,)%^\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u017f]$/.test(before) || /[-+*/\u00d7\u00f7\u00b7\u2212(:=]\s*$/.test(before) || /^(\s*[*/\u00d7\u00f7\u00b7^%]|[.,]?\d|\s*[-+\u2212]\s*\d)/.test(after) || two(m[1]) || two(m[2])) continue;
+      /* a sum of unlike things (2 h + 30 min) is no arithmetic */
+      if (/[-+\u2212]/.test(m[1])) { var u = (m[1].match(/[a-zA-Z\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u017f]+/g) || []).map(function (w) { return w.slice(0, 4).toLowerCase(); }); if (u.some(function (w) { return w !== u[0]; })) continue; }
+      judge(m[1].trim(), m[2], m[3]);
+    }
+    /* "384 screws (17 × 24)": a product in brackets behind its result, near enough to be meant */
+    var br = new RegExp("(^|[^\\w.,])(\\d+)(?:\\s+[a-zA-Z\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u017f]+){0,3}\\s*\\((" + NUM + "\\s*(?:[*\u00d7]|x)\\s*" + NUM + ")\\)", "g");
+    while ((m = br.exec(s))) { var t = Number(m[2]), p = 0; try { p = calculate(plain(m[3])).value; } catch (e) { continue; } if (p > 20 && !two(m[3]) && Math.abs(t - p) < p * 0.3) judge(m[3], m[2]); }
+    return out;
   }
   /* ---------------------------------------------------------------- a file, written */
   /* 3.0.00: files that hold keys, the shell's start-up, Termux's settings and the daily push script wait for a tap */
@@ -458,5 +488,5 @@
   ensureContracts();
   /* which of these answers this app can give now */
   function here(names) { var l = offered().map(function (t) { return t.function.name; }); return names.filter(function (n) { return l.indexOf(n) >= 0; }); }
-  W.MeridianTools = { fileJob: fileJob, mcp: mcp, reads: function (n) { return !!READS[n]; }, form: form, title: title, here: here, list: list, toBlocks: toBlocks, validate: validateCall, kind: kind, session: session, calculate: calculate, names: LIST.map(function (t) { return t.function.name; }) };
+  W.MeridianTools = { fileJob: fileJob, mcp: mcp, reads: function (n) { return !!READS[n]; }, form: form, title: title, here: here, list: list, toBlocks: toBlocks, validate: validateCall, kind: kind, session: session, calculate: calculate, sums: sums, names: LIST.map(function (t) { return t.function.name; }) };
 })(window);

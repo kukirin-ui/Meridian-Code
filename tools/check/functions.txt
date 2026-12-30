@@ -2390,6 +2390,7 @@ page chat MeridianTools.list
 page chat MeridianTools.mcp
 page chat MeridianTools.reads
 page chat MeridianTools.session
+page chat MeridianTools.sums
 page chat MeridianTools.title
 page chat MeridianTools.toBlocks
 page chat MeridianTools.validate
@@ -4879,6 +4880,7 @@ page parallel MeridianTools.list
 page parallel MeridianTools.mcp
 page parallel MeridianTools.reads
 page parallel MeridianTools.session
+page parallel MeridianTools.sums
 page parallel MeridianTools.title
 page parallel MeridianTools.toBlocks
 page parallel MeridianTools.validate

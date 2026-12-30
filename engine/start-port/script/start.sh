@@ -326,7 +326,7 @@ if [ -n "$MOEF" ] && [ "$NGL" = 0 ] && grep -qaF -- "--expert-cache" "$BIN" 2>/d
   # a file far larger than the memory (Qwen3.6 35B on the S26): with 2.6 GB for its experts 0.15 GB lay in swap, with more 1.4 to 4.7
   case " $X " in *" --expert-cache "*|*" -xc "*|*" --no-mmap "*|*" --mlock "*) ;; *)
     XC=$(awk -v size="$(stat -L -c %s "$MODEL" 2>/dev/null || echo 0)" '/^MemTotal/ { t = $2 / 1024 } /^MemAvailable/ { f = $2 / 1024 }
-      END { m = size / 1048576; c = f - 1700; if (m < 0.95 * t && m < f - 500) exit; if (c > t * 0.45) c = t * 0.45; if (m > 1.5 * t && c > t * 0.23) c = t * 0.23; if (c >= 800) print int(c) }' "${MERIDIAN_MEMINFO:-/proc/meminfo}" 2>/dev/null)
+      END { m = size / 1048576; c = f - 1700; if (m < 0.95 * t && m < f - 500) exit; if (c > t * 0.45) c = t * 0.45; if (m > 1.5 * t && c > t * 0.13) c = t * 0.13; if (c >= 800) print int(c) }' "${MERIDIAN_MEMINFO:-/proc/meminfo}" 2>/dev/null)
     [ -n "$XC" ] && { X="$X --expert-cache $XC"; echo "NOTE the experts used most get $XC MB of memory"; };;
   esac
 fi

@@ -10,6 +10,9 @@
   if (W.CoreClaude) return;
   /* version, what the owner saw, what it was. "" = still open. A line gets its version in the same change that repairs it. */
   var FOUND = [
+    ["4.2.14", "A large model multiplied wrongly", "It got a calculator only after a hidden test. Models made for tools have it at once, and the sums in every answer are worked out again."],
+    ["4.2.14", "A short question took half a minute before the first word", "Notes about Meridian and an old talk with Aurora went along with a question about the sky. Only what belongs to the question goes now."],
+    ["4.2.14", "A question waited behind a hidden test", "After its first answer a model was given three test questions. Yours goes first now, and the test ends."],
     ["4.2.13", "The ring slid in again and again", "Each redraw of the page behind it played its opening once more. It plays when the ring is opened, and only then."],
     ["4.2.12", "The speed test measured the 35B on the graphics chip", "It used the package's llama-bench. A large mixture is now measured as port 8080 runs it, with its own engine."],
     ["4.2.12", "A model just added got every layer on the graphics chip", "Its file had not been read yet. A large mixture is now known by its name until then."],

@@ -1,5 +1,27 @@
 [
  {
+  "version": "4.2.14",
+  "id": "v4214",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Every model has a helper for sums.** The arithmetic in an answer is worked out again on the phone; a wrong sum goes back to the model once, with the right number. Models made for tools have the calculator from the first question on.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The first word comes sooner.** Only what belongs to a question is sent with it, large models get a short list of tools, and nothing hidden stands in the way of your next question.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Large models stay out of swap, and one button puts settings back.** A file far larger than the memory starts with 1.5 GB for its experts, the fastest size measured on a Galaxy S26. \"Back to Meridian's own settings\" is in Tweaks, llama.cpp.",
+    "kind": ""
+   }
+  ]
+ },
+ {
   "version": "4.2.13",
   "id": "v4213",
   "date": "",

@@ -100,6 +100,7 @@
         var ph = o[0] === "cores" ? "all" : String(tu[o[0]] == null ? "" : tu[o[0]]);
         h += opt(o[0], o[1], o[2], o[3] === "sel" ? ctrlFor(i, o[0], "sel", tu[o[0]], "", o[4]) : ctrlFor(i, o[0], o[3], raw[o[0]], ph), o[0] + "|" + i);
       });
+      if (Object.keys(raw).length) h += '<div class="tw-acts"><button type="button" class="tw-b" data-tlown="' + i + '">Back to Meridian\'s own settings</button></div>';
       h += title("Answers") + '<div class="tw-g2">' + BASIC.map(function (o) { return opt(o[0], o[1], "", ctrlFor(i, o[0], "sel", tu[o[0]], "", o[3]), o[0] + "|" + i); }).join("")
         + opt("think", "Thinking", "", tg('data-xmthink="' + i + '"', !!tu.think)) + opt("n", "Reply limit", "", ctrlFor(i, "n", "num", raw.n, "none")) + '</div>';
     } else {
@@ -266,6 +267,10 @@
   on("click", "[data-tlfpx]", function () { L.fp = ""; paint(); });
   /* 3.0.37 the merged options: one control writes the llama-server options it stands for */
   function setTune(i, patch, k) { var m = X.mesh.models[Number(i)]; if (!m) return; m.tune = Object.assign({}, m.tune || {}, patch); if (X.mesh.loaded === m.id) m.dirty = true; saveX(); if (typeof MeridianPage.need("residency.syncSoon") === "function") MeridianPage.need("residency.syncSoon")(); L.flash = { k: k, at: Date.now() }; paint(); }
+  on("click", "[data-tlown]", function (t) {
+    var m = X.mesh.models[Number(t.getAttribute("data-tlown"))]; if (!m) return;
+    mfConfirm("Put " + m.name + " back to Meridian's own settings? What you changed for it is forgotten; the model stays.", { ok: "Put back" }).then(function (y) { if (!y) return; m.tune = {}; saveX(); paint(); toast("Meridian's own settings are back. Reload the port to use them."); });
+  });
   on("click", "[data-tlrun]", function (t) { X.llamaRun = t.getAttribute("data-tlrun"); saveX(); paint(); });
   on("change", "[data-tlload]", function (t) { var v = t.value; setTune(t.getAttribute("data-tlload"), { mlock: v === "lock" || v === "both" ? "on" : "", mmap: v === "read" || v === "both" ? "off" : "" }, "load"); });
   on("change", "[data-tlmoe]", function (t) { var v = t.value; setTune(t.getAttribute("data-tlmoe"), { moe: v === "off" ? "off" : "", ncmoe: /^n:/.test(v) ? v.slice(2) : "" }, "moe"); });

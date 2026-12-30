@@ -50,6 +50,21 @@ async function turn(plan, before) {
   /* actions keep their one path */
   t = await turn([calls(call("run_command", { command: "ls" }))]); ok(t.sent.length === 1 && /^```termux\nls\n```/.test(t.o.content), "a command alone becomes its block, with its holds", t.o);
   t = await turn([calls(call("run_command", { command: "ls" }), call("calculate", { expression: "2+2" })), { content: "done" }]); ok(/Not run yet: run_command/.test(t.sent[1].messages[2].content) && t.o.content === "done", "beside another tool it waits");
+  /* the helper: a wrong sum goes back once with the right number, for a model with or without tools */
+  t = await turn([{ content: "The shop has 384 screws (17 \u00d7 24)." }, { content: "The shop has 408 screws (17 \u00d7 24)." }]);
+  ok(t.sent.length === 2 && /17 . 24 = 408, not 384/.test(t.sent[1].messages.slice(-1)[0].content) && t.sent[1].tool_choice === "none" && /408 screws/.test(t.o.content) && t.o.tools.some((x) => x.name === "calculate"), "a wrong sum is written again with the right number", t.o);
+  t = await turn([{ content: "17 \u00d7 24 = 384" }, { content: "17 \u00d7 24 = 384" }]); ok(t.sent.length === 2 && /calculator:\*\* 17 . 24 = 408, not 384/.test(t.o.content), "a model that stays wrong: the right number stands under it", t.o);
+  t = await turn([{ content: "17 \u00d7 24 = 408" }]); ok(t.sent.length === 1, "right sums cost nothing");
+  const own = JSON.parse(a.run(`JSON.stringify((function () { var s = ModelLab.toolScore; ModelLab.toolScore = function () { return null; }; var n = function (m) { return (toolsFor(m) || []).map(function (x) { return x.function.name; }); }; var r = [n({ name: "Qwen3.6-35B-A3B", file: "/m/Qwen3.6-35B-A3B-Q4.gguf", bytes: 22e9, nctx: 8192, tune: {} }), n({ name: "Other", file: "/m/other-7B.gguf", bytes: 4e9, tune: {} }), n({ name: "Qwen3.5-4B", file: "/m/Qwen3.5-4B.gguf", bytes: 3e9, tune: {}, toolCheck: { ok: false, at: Date.now() } })]; ModelLab.toolScore = s; return r; })())`));
+  ok(own[0].length === 4 && own[0].includes("calculate") && !own[1].length && !own[2].length, "a model made for tools has the calculator at its first question, a large one the short list; a failed check stays", own);
+  const fx = JSON.parse(a.run(`JSON.stringify(facts({ id: "z", name: "Qwen3.6-35B-A3B", file: "/m/Qwen3.6-35B-A3B-Q4.gguf", bytes: 22e9, nctx: 8192, tune: {} }, "test", 0))`));
+  ok(fx.slow === true && fx.calc === true, "the turn is told that this model reads slowly and has the calculator", fx);
+  /* the hidden check gives way to the owner's question */
+  a.run(`window.__cut = []; window.__cc = coreCancel; coreCancel = function (id) { __cut.push(id); }; window.__h = MeridianJobs.http; window.__ts = ModelLab.toolScore; ModelLab.toolScore = function () { return null; };
+    MeridianJobs.http = function (q, o) { if (o.prefix === "toolcheck") { o.onStart("chk1"); return new Promise(function () {}); } return __h(q, o); };
+    X.mesh.models[0].name = "Other"; X.mesh.models[0].file = "/m/other.gguf"; busy = false; checkTools(X.mesh.models[0]);`);
+  t = await turn([{ content: "hi" }]); ok(a.run("__cut.join()") === "chk1" && t.o.content === "hi", "a question ends the check that is running", a.run("__cut.join()"));
+  a.run("coreCancel = __cc; MeridianJobs.http = __h; ModelLab.toolScore = __ts; toolChecking = false;");
   /* it ends */
   t = await turn(Array.from({ length: 12 }, (_, i) => calls(call("calculate", { expression: "1+" + i })))); ok(t.sent.length === 7 && t.sent[6].tool_choice === "none" && t.r.verdict === "failed" && /asked for tools 6 times/.test(t.o.message), "a model that only asks is stopped after six rounds, and that is said", [t.sent.length, t.o.message]);
   t = await turn([calls(call("calculate", { expression: "2+2" })), calls(call("calculate", { expression: "2+2" })), { content: "4" }]); ok(/already asked exactly this/.test(t.sent[2].messages.slice(-1)[0].content), "the same question twice is not worked on twice");
