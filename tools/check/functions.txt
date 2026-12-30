@@ -2129,6 +2129,7 @@ page chat MeridianPortWin.close
 page chat MeridianPortWin.embedScript
 page chat MeridianPortWin.embedVerdict
 page chat MeridianPortWin.extraModels
+page chat MeridianPortWin.isMoe
 page chat MeridianPortWin.isSem
 page chat MeridianPortWin.known
 page chat MeridianPortWin.list
@@ -2153,6 +2154,7 @@ page chat MeridianPortWin.shellScript
 page chat MeridianPortWin.start
 page chat MeridianPortWin.state
 page chat MeridianPortWin.stop
+page chat MeridianPortWin.suits
 page chat MeridianPortWin.take
 page chat MeridianPortWin.tile
 page chat MeridianPortWin.wins
@@ -2439,6 +2441,8 @@ page chat MfxSound.set
 page chat MfxSound.taps
 page chat MfxSound.tick
 page core CoreApps.click
+page core CoreApps.icon
+page core CoreApps.of
 page core CoreApps.page
 page core CoreApps.rail
 page core CoreApps.state

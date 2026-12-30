@@ -31,6 +31,9 @@
     if (a.status === "ACTIVE") return ["ok", "Open"];
     return a.status === "IDLE" ? ["ok", "Ready"] : ["", "Not known"];
   }
+  /* what is wanted most of each app: its shortcuts on Core's ring. The names are the app's own (its MeridianShortcut table) */
+  var AT = { chat: [["home", "Talk"], ["newchat", "New chat"], ["aurora", "Aurora"]], parallel: [["fixer", "Fixer"], ["coder", "Coder"], ["media", "Media"], ["labs", "Android Lab"], ["console", "Console"]],
+    gaming: [["system", "Profiles"], ["battery", "Battery"], ["hardware", "Hardware"], ["tools", "Tools"]], nullcloud: [["read", "Read a page"], ["library", "Library"], ["studio", "Studio"], ["radar", "Morning radar"]] };
   function of(r, id) { return r && r.apps ? r.apps[id] || null : null; }
   function rail(r) {
     return APPS.map(function (x) {
@@ -52,9 +55,9 @@
     var id = b.getAttribute("data-app-open"), x = APPS.filter(function (a) { return a[0] === id; })[0], A = W.MeridianApps; if (!x) return { note: "" };
     try {
       if (A && !A.installed(x[3])) return { note: x[1] + " is not on this phone.", page: "apps" };
-      var said = A ? String(A.open(x[3], "home")) : "This page has no way to open another app.";
+      var said = A ? String(A.open(x[3], b.getAttribute("data-app-at") || "home")) : "This page has no way to open another app.";
       return { note: said === "ok" ? "" : said };
     } catch (e) { return { note: x[1] + " did not open: " + (e && e.message || e) }; }
   }
-  W.CoreApps = { rail: rail, page: page, state: state, click: click, APPS: APPS };
+  W.CoreApps = { AT: AT, icon: icon, of: of, rail: rail, page: page, state: state, click: click, APPS: APPS };
 })(typeof window === "undefined" ? globalThis : window);

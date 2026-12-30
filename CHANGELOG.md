@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.11 (2026-12-30)
+
+- **A ring for everything.** Core's parts and the four apps stand on one ring that turns without an end. What is in front shows its pages or the shortcuts of that app, and the places used last stand below.
+- **MiniCPM5 15B answers right again.** Without thinking it could repeat one word for ever, so it always thinks now, in every app.
+- **Every port offers what suits it.** Port 8080 lists the large mixtures of experts, the other ports the rest, and every model in the models folder is in the list by itself. A model file far larger than the phone's memory gets the room that was measured to work.
+
 ## 4.2.10 (2026-12-30)
 
 - **A way through Core.** The two rows of names are gone. One line says where you are and opens a drawer from the left with every part of Core and its pages, so any page is two taps away and the page itself has more room.

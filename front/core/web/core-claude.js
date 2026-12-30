@@ -10,6 +10,8 @@
   if (W.CoreClaude) return;
   /* version, what the owner saw, what it was. "" = still open. A line gets its version in the same change that repairs it. */
   var FOUND = [
+    ["4.2.11", "MiniCPM5 15B wrote one word for ever", "Without thinking it fails on some questions, on every engine we tried. It always thinks now."],
+    ["4.2.11", "Qwen3.6 35B still lay partly in swap", "A file far larger than the memory gets less room for its experts."],
     ["4.2.10", "Port 8085 could not find its model", "The catalog saved the reranker under a name in small letters and the port asked for another."],
     ["4.2.10", "The arrow beside the apps only went one way", "A second tap takes back to the page where one was."],
     ["4.2.10", "Online access did not wait for its name", "The name service's \"nobody knows it\" was read as an answer. A second tunnel was opened, and the wait began again."],

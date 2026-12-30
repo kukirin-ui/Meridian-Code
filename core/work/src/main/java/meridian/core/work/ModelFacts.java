@@ -95,4 +95,15 @@ public final class ModelFacts {
         };
     }
     private static double num(Map<String, Object> r, String k) { return ((Number) r.get(k)).doubleValue(); }
+
+    /** MiniCPM5 answers nonsense to some questions when it may not think ("What is 12 times 12?" gave one word for ever, with three engines and
+     *  an intact file, 30 December; thinking, it said 144). So it always thinks, and gets the room for it. A request held to a grammar
+     *  or to JSON stays as it is: thoughts would break its form */
+    public static String suited(String body, String model) {
+        if (body == null || model == null || !model.toLowerCase(java.util.Locale.ROOT).contains("minicpm5") || !body.contains("\"messages\"") || body.contains("\"grammar\"") || body.contains("\"response_format\"")) return body;
+        String b = body.replaceAll("\"reasoning_effort\"\\s*:\\s*\"[a-z]*\"\\s*,?", "").replaceAll("\"enable_thinking\"\\s*:\\s*false", "\"enable_thinking\":true").replaceAll(",\\s*}", "}");
+        if (!b.contains("\"enable_thinking\"")) b = b.replaceFirst("\\{", "{\"chat_template_kwargs\":{\"enable_thinking\":true},");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"max_tokens\"\\s*:\\s*(\\d{1,6})").matcher(b);
+        return m.find() ? b.substring(0, m.start(1)) + (Integer.parseInt(m.group(1)) + 600) + b.substring(m.end(1)) : b;
+    }
 }

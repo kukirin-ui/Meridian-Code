@@ -338,8 +338,12 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
   }
   function tweaksOpen() { return typeof xsheet !== "undefined" && xsheet === "phone"; }
   /* the port buttons on a model row: tap a port to put this model there (again to take it off) */
+  /* 8080 has the engine for mixtures of experts: it is offered those, and the other ports the rest (the owner, 30 December). What already
+     stands on a port stays shown there */
+  function isMoe(m) { return /-a\d+(\.\d+)?b\b|gpt-oss|mixtral|[-_.]moe\b/i.test(String(m && (m.file || m.name) || "")); }
+  function suits(port, m) { if ((modelOf(port) || {}).id === m.id) return true; var lite = /\.litertlm$/i.test(m.file || ""); if (port === 8087) return lite; return !lite && (port === MAIN_PORT) === isMoe(m); }
   function numButtons(m, i) {
-    return list().filter(function (x) { return !isSearch(x.port) && !isSem(x.port); }).map(function (x) {
+    return list().filter(function (x) { return !isSearch(x.port) && !isSem(x.port) && suits(x.port, m); }).map(function (x) {
       var on = (modelOf(x.port) || {}).id === m.id;
       return '<button type="button" class="pg-num pw-pn' + (on ? " on" : "") + '" data-pwput="' + x.port + '|' + e(m.id) + '" aria-pressed="' + on + '" aria-label="' + e(m.name) + ' on port ' + x.port + '"' + (m.missing ? " disabled" : "") + '>' + x.port + '</button>';
     }).join("");
@@ -460,7 +464,7 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     var h = '<div class="pw-lbl">On this port</div>';
     h += m ? '<div class="pw-mrow on"><div><b>' + e(m.name) + '</b><small>' + e([qOf(m), m.bytes ? (m.bytes / 1073741824).toFixed(1) + " GB" : "", state(port).t].filter(Boolean).join(" · ")) + '</small></div>'
       + '<button type="button" class="pw-b pri" data-pwload="' + port + '"' + (S.busy[port] ? " disabled" : "") + '>' + (upOf(port) ? "Reload" : "Load") + '</button></div>' : '<p class="pw-note">No model yet. Pick one below.</p>';
-    var others = meshModels().filter(function (x) { return !m || x.id !== m.id; });
+    var others = meshModels().filter(function (x) { return (!m || x.id !== m.id) && suits(w.port, x); });
     if (others.length) h += '<div class="pw-lbl">Put here</div>' + others.map(function (x) {
       var where = list().filter(function (p) { return p.port !== port && (modelOf(p.port) || {}).id === x.id; }).map(function (p) { return p.port; });
       return '<div class="pw-mrow"><div><b>' + e(x.name) + '</b><small>' + e([qOf(x), x.bytes ? (x.bytes / 1073741824).toFixed(1) + " GB" : "", where.length ? "also on " + where.join(", ") : "", x.missing ? "file not found" : ""].filter(Boolean).join(" · ")) + '</small></div>'
@@ -779,7 +783,7 @@ echo "DIMS $(echo "$R" | grep -o '"embedding":\[[^]]*\]' | head -n 1 | tr ',' '
   D.addEventListener("pointerup", endDrag, true); D.addEventListener("pointercancel", endDrag, true);
   W.addEventListener("resize", function () { S.wins.forEach(clampWin); redrawAll(true); });
 
-  W.MeridianPortWin = { say: say, list: list, known: known, refresh: refreshStatus, cards: cards, tile: tile, isSem: isSem, semRows: semRows, semPreset: semPreset, semCfg: semCfg, rerankScript: rerankScript, rerankVerdict: rerankVerdict, embedScript: embedScript, embedVerdict: embedVerdict, numButtons: numButtons, extraModels: extraModels, open: open, close: closeWin, load: load, stop: stop, modelOf: modelOf, start: function (port) { var m = modelOf(port); return m ? extraStart(Number(port), m) : Promise.resolve({ ok: false, msg: "Port " + port + " has no model." }); }, state: state, seatOf: seatOf,
+  W.MeridianPortWin = { say: say, list: list, known: known, refresh: refreshStatus, cards: cards, tile: tile, isSem: isSem, semRows: semRows, semPreset: semPreset, semCfg: semCfg, rerankScript: rerankScript, rerankVerdict: rerankVerdict, embedScript: embedScript, embedVerdict: embedVerdict, numButtons: numButtons, isMoe: isMoe, suits: suits, extraModels: extraModels, open: open, close: closeWin, load: load, stop: stop, modelOf: modelOf, start: function (port) { var m = modelOf(port); return m ? extraStart(Number(port), m) : Promise.resolve({ ok: false, msg: "Port " + port + " has no model." }); }, state: state, seatOf: seatOf,
     polling: function () { return S.inflight; }, wins: function () { return S.wins.map(function (w) { return { port: w.port, page: w.page, min: w.min, x: w.x, y: w.y, w: w.w, h: w.h }; }); },
     shellScript: shellScript, pollScript: pollScript, take: take, askScript: askScript, propsScript: propsScript, logPath: logPath, newPort: newSheet };
 })(window);

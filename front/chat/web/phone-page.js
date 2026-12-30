@@ -252,10 +252,12 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
   /* ---------- Ports: the ports as tiles, the models on the phone ---------- */
   function portsHome() {
     refreshKeyFlag();
+    /* the models in ~/models are in the list by themselves: a 35B hid behind "3 found" (the owner, 30 December) */
+    foundList().forEach(function (x) { if (/\/models\/[^\/]+\.gguf$/i.test(x.f.path) && !/lora|embed|rerank|mmproj/i.test(x.f.path)) addFound("add:" + x.i); });
     var PWi = window.MeridianPortWin, ms = meshModels().slice().sort(bySize), online = X.choice === "online", f = fixerModel(), found = foundList();
     var h = picture() + (PWi ? PWi.cards({ mini: true }) : "");
     if (keyPresent || online) h += '<div class="tw-opt tight"><div class="tw-l"><b>Chat answers with</b></div><div class="tw-seg two sm"><button type="button" data-pgchat="local" class="' + (online ? "" : "on") + '">' + MAIN_PORT + '</button><button type="button" data-pgchat="online" class="' + (online ? "on" : "") + '"' + (typeof ONLINE_OFF !== "undefined" && ONLINE_OFF ? ' aria-disabled="true" title="' + esc(ONLINE_OFF) + '"' : "") + '>Online' + (typeof ONLINE_OFF !== "undefined" && ONLINE_OFF ? " (off)" : "") + '</button></div></div>';
-    h += MeridianTW.title("On this phone", ms.length + " models · tap a port number to put one there");
+    h += MeridianTW.title("On this phone", ms.length + " models · tap a port to put one there · mixtures go on 8080");
     h += '<div class="tw-models">' + ms.map(function (m) {
       var i = X.mesh.models.indexOf(m), b = benchLast(m);
       /* a measured speed, or the one predicted from what other models really did here, always saying which (speed-predict.js) */

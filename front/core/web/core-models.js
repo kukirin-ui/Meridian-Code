@@ -22,7 +22,7 @@
   /* a port is offered what it can run: its kind of file and its kind of work, and no adapter (those hang on a model, they are none) */
   function fits(p, name) {
     var n = String(name || "").toLowerCase(), is = /embed/.test(n) ? "embedding" : /rerank/.test(n) ? "rerank" : "chat", r = role(p);
-    return n.slice(-(kind(p).length + 1)) === "." + kind(p) && !/\.lora\.gguf$/.test(n) && is === (r === "embedding" || r === "rerank" ? r : "chat");
+    return n.slice(-(kind(p).length + 1)) === "." + kind(p) && !/\.lora\.gguf$/.test(n) && is === (r === "embedding" || r === "rerank" ? r : "chat") && (is !== "chat" || kind(p) !== "gguf" || (p.build === "moe") === /-a\d+(\.\d+)?b\b|gpt-oss|mixtral|[-_.]moe\b/.test(n));   /* 8080's engine is for mixtures: it is offered those, the other ports the rest */
   }
   function btn(attrs, text, pri) { return '<button type="button" class="tw-b' + (pri ? " pri" : "") + '" ' + attrs + ">" + esc(text) + "</button>"; }
   function hfPage(p) {

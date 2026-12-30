@@ -407,7 +407,9 @@ public class WorkService extends Service {
                         JSONObject h = new JSONObject(headers);
                         for (Iterator<String> it = h.keys(); it.hasNext(); ) { String k = it.next(); c.setRequestProperty(k, h.optString(k)); }
                     }
-                    if (!get) { OutputStream os = c.getOutputStream(); os.write((folded != null ? folded : body).getBytes("UTF-8")); os.close(); }
+                    if (!get) { OutputStream os = c.getOutputStream(); String send = folded != null ? folded : body; int to = port > 0 ? port : direct;
+                        if (to > 0 && send.contains("\"messages\"")) try { send = ModelFacts.suited(send, seat(to).model); } catch (Exception e) { Log.w("MeridianWork", "the model did not say its name", e); }
+                        os.write(send.getBytes("UTF-8")); os.close(); }
                     code = c.getResponseCode();
                     InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
                     if (is != null) {

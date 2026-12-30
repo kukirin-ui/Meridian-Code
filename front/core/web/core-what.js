@@ -7,7 +7,7 @@
   var HOLD = 450, FAR = 12;
   /* attribute, or attribute=value when its values do different things */
   var SAYS = {
-    "data-tab-ui": "Opens this part of Core.", "data-map": "Opens or closes the map of Core: every part and its pages.", "data-map-page": "Opens this page.", "data-tab": "Opens this page.", "data-go": "Opens the page where this is looked after.",
+    "data-tab-ui": "Opens this part of Core.", "data-map": "Opens or closes the ring: every part of Core, the four apps and their shortcuts.", "data-map-page": "Opens this page.", "data-tab": "Opens this page.", "data-go": "Opens the page where this is looked after.",
     "data-mode-ui=ez": "One simple screen: the phone, its heat and memory, and the Guide.", "data-mode-ui=adv": "Every page and setting of Core.",
     "data-key=back": "Goes back to the page before.", "data-key=mode": "Changes between the simple screen and all pages.", "data-key=exit": "Shows the changes that wait and saves them, or leaves Core as it was.",
     "data-guide": "Opens the Guide: say what you want to do and it leads you there step by step.", "data-sysmap": "Shows what the five apps do at this moment, as a picture.",

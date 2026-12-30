@@ -32,18 +32,63 @@
     health: '<path d="M3 12h4l3-7 4 14 3-7h4"/>', knowledge: '<path d="M5 4h6a2 2 0 012 2v14a2 2 0 00-2-2H5zM19 4h-4a2 2 0 00-2 2v14a2 2 0 012-2h4z"/>', assistants: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>',
     style: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/>', setup: '<path d="M12 4v11M8 11l4 4 4-4M5 20h14"/>' };
   function mapIcon(id) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (MAPI[id] || "") + "</svg>"; }
-  /* the way through Core: a drawer from the left. Its line is a meridian, an arc from pole to pole, with one point on it for every part;
-     where one is, the point is lit. Under each name stand its pages, so any page is two taps away and the two rows of names are free */
+  /* the way through Meridian: a ring in a drawer from the left. The eight parts of Core and the four apps stand on it, it turns without
+     an end, and what is in front shows its pages or the shortcuts of that app (the owner, 30 December). A tap on another one turns it to
+     the front, a tap on the one in front opens it. Under it the three places used last */
+  var ring = 0, ringRaf = 0, ringV = 0, ringDrag = null, ringMoved = false, RECENT = "core.recent";
+  function recent() { try { return JSON.parse(W.localStorage.getItem(RECENT) || "[]"); } catch (e) { return []; } }
+  function used(kind, id, at, name) {
+    var one = [kind, id, at, name], l = [one].concat(recent().filter(function (x) { return x[1] !== id || x[2] !== at; })).slice(0, 4);
+    try { W.localStorage.setItem(RECENT, JSON.stringify(l)); } catch (e) { }
+  }
+  function ringItems() {
+    var r = bridge() ? currentRosterState() : null;
+    return TABS.map(function (x) { return { id: x[0], name: x[1], icon: mapIcon(x[0]), says: "Core", attr: 'id="core-tab-' + x[0] + '" role="tab" data-tab-ui="' + x[0] + '"', chips: x[2].map(function (p) { return ['data-map-page="' + p[0] + '"', p[1], p[0] === panel]; }) }; })
+      .concat(W.CoreApps.APPS.map(function (x) { var s = W.CoreApps.state(W.CoreApps.of(r, x[0]));
+        return { id: "app-" + x[0], app: true, name: x[1], icon: W.CoreApps.icon(x[2]), says: '<i class="u-dot ' + s[0] + '"></i>' + esc(s[1]), attr: 'data-app-open="' + x[0] + '"', chips: W.CoreApps.AT[x[0]].map(function (p) { return ['data-app-open="' + x[0] + '" data-app-at="' + p[0] + '"', p[1], false]; }) }; }));
+  }
   function mapDrawer(t) {
-    var n = TABS.length;
-    return '<div class="u-map' + (mapOpen ? " open" : "") + '"' + (mapOpen ? "" : " hidden") + '><button type="button" class="u-map-veil" data-map="1" aria-label="Close the map" tabindex="-1"></button><div class="u-map-in">'
-      + '<div class="u-map-h"><b>Core</b><button type="button" class="u-map-x" data-map="1" aria-label="Close">\u00d7</button></div>'
-      + '<svg class="u-map-arc" viewBox="0 0 60 800" preserveAspectRatio="none" aria-hidden="true"><path d="M52 4 C -14 220 -14 580 52 796" vector-effect="non-scaling-stroke"/></svg>'
-      + '<nav class="u-tabs" role="tablist" aria-label="Core">' + TABS.map(function (x, i) {
-        var y = (i + 0.5) / n, bow = Math.round(34 * (2 * y - 1) * (2 * y - 1));   /* the rows follow the arc */
-        return '<div class="u-map-row" style="--bow:' + bow + 'px"><button type="button" id="core-tab-' + x[0] + '" role="tab" data-tab-ui="' + x[0] + '" tabindex="' + (x === t ? "0" : "-1") + '" aria-controls="core-panel" class="' + (x === t ? "on" : "") + '" aria-selected="' + (x === t) + '"><i>' + mapIcon(x[0]) + "</i>" + esc(x[1]) + "</button>"
-          + (x[2].length > 1 ? '<span class="u-map-p">' + x[2].map(function (p) { return '<button type="button" data-map-page="' + p[0] + '"' + (p[0] === panel ? ' class="on"' : "") + ">" + esc(p[1]) + "</button>"; }).join("") + "</span>" : "") + "</div>";
-      }).join("") + "</nav></div></div>";
+    var l = recent().filter(function (x) { return x[0] === "app" || x[2] !== panel; }).slice(0, 3);
+    return '<div class="u-map' + (mapOpen ? " open" : "") + '"' + (mapOpen ? "" : " hidden") + '><button type="button" class="u-map-veil" data-map="1" aria-label="Close the ring" tabindex="-1"></button><div class="u-map-in">'
+      + '<div class="u-map-h"><b>Meridian</b><button type="button" class="u-map-x" data-map="1" aria-label="Close">\u00d7</button></div>'
+      + '<nav class="u-tabs u-ring" role="tablist" aria-label="Core and the apps"><svg class="u-ring-line" aria-hidden="true"><path class="r"/><path class="k"/></svg>' + ringItems().map(function (x, i) {
+        var on = !!t && t[0] === x.id;
+        return '<div class="u-ring-i' + (x.app ? " app" : "") + '" data-ring="' + i + '"><button type="button" ' + x.attr + ' tabindex="' + (on ? "0" : "-1") + '"' + (x.app ? "" : ' aria-controls="core-panel" aria-selected="' + on + '"') + ' class="' + (on ? "on" : "") + '"><i>' + x.icon + "</i><b>" + esc(x.name) + "<small>" + x.says + "</small></b></button>"
+          + '<span class="u-map-p">' + x.chips.map(function (c) { return '<button type="button" ' + c[0] + (c[2] ? ' class="on"' : "") + ">" + esc(c[1]) + "</button>"; }).join("") + "</span></div>";
+      }).join("") + "</nav>"
+      + (l.length ? '<div class="u-map-l"><small>Used last</small>' + l.map(function (x) { return "<button type=\"button\" " + (x[0] === "app" ? 'data-app-open="' + esc(x[1]) + '" data-app-at="' + esc(x[2]) + '"' : 'data-map-page="' + esc(x[2]) + '"') + ">" + esc(x[3]) + "</button>"; }).join("") + "</div>" : "") + "</div></div>";
+  }
+  function ringEl() { return mapOpen && W.document.querySelector ? W.document.querySelector(".u-map.open .u-ring") : null; }
+  /* every thing's place on the ring now: an ellipse of which the right half is seen; near the poles smaller and fainter */
+  function ringLay() {
+    var el = ringEl(); if (!el || !el.clientHeight) return;
+    var H = el.clientHeight, ry = H / 2 - 26, rx = Math.min(104, el.clientWidth * 0.32), it = el.querySelectorAll(".u-ring-i"), n = it.length, turn = 2 * Math.PI / n;
+    for (var i = 0; i < n; i++) {
+      var d = ((i - ring) % n + n) % n; if (d > n / 2) d -= n;
+      var a = d * turn, c = Math.cos(a), seen = c > 0.06, st = it[i].style;
+      st.visibility = seen ? "visible" : "hidden"; if (!seen) continue;
+      st.transform = "translate(" + (rx * c).toFixed(1) + "px," + (H / 2 + ry * Math.sin(a)).toFixed(1) + "px)"; st.opacity = (0.38 + 0.62 * c * c).toFixed(2);
+      it[i].firstChild.style.transform = "scale(" + (0.62 + 0.38 * c).toFixed(3) + ")"; it[i].classList.toggle("front", Math.abs(d) < 0.5);
+    }
+    var k = "", m = n * 5; for (var j = 0; j < m; j++) { var b = (j / 5 - ring) * turn, e = Math.cos(b); if (e < 0.04) continue; var q = j % 5 ? 4 : 8; k += "M" + (rx * e - q).toFixed(1) + " " + (H / 2 + ry * Math.sin(b)).toFixed(1) + "h" + q; }
+    var pa = el.querySelectorAll(".u-ring-line path"); pa[0].setAttribute("d", "M0 " + (H / 2 - ry) + "A" + rx + " " + ry + " 0 0 1 0 " + (H / 2 + ry)); pa[1].setAttribute("d", k);
+  }
+  function ringGo(to) {
+    if (ringRaf) W.cancelAnimationFrame(ringRaf); ringRaf = 0;
+    var n = TABS.length + W.CoreApps.APPS.length, d = ((to - ring) % n + n) % n; if (d > n / 2) d -= n; to = ring + d; ringV = 0;
+    if (!W.requestAnimationFrame || W.document.documentElement.classList.contains("u-still")) { ring = to; ringLay(); return; }
+    (function f() { ring += (to - ring) * 0.2; if (Math.abs(to - ring) < 0.004) { ring = to; ringRaf = 0; ringLay(); return; } ringLay(); ringRaf = W.requestAnimationFrame(f); })();
+  }
+  /* let go: it runs on, slows down and stops with one of them in front */
+  function ringRun() { ring += ringV; ringV *= 0.94; ringLay(); if (Math.abs(ringV) < 0.02) { ringGo(Math.round(ring)); return; } ringRaf = W.requestAnimationFrame(ringRun); }
+  if (W.document && W.document.addEventListener) {
+    W.document.addEventListener("pointerdown", function (e) { var el = ringEl(); ringMoved = false; if (!el || !el.contains(e.target)) return; if (ringRaf) W.cancelAnimationFrame(ringRaf); ringRaf = 0; ringDrag = { y: e.clientY, at: ring, h: el.clientHeight, t: Date.now(), last: e.clientY }; ringV = 0; });
+    W.document.addEventListener("pointermove", function (e) {
+      if (!ringDrag) return; var per = ringDrag.h * 0.235; if (!ringMoved && Math.abs(e.clientY - ringDrag.y) < 7) return; ringMoved = true;
+      ring = ringDrag.at - (e.clientY - ringDrag.y) / per; var now = Date.now(), dt = Math.max(1, now - ringDrag.t); ringV = 0.6 * ringV + 0.4 * (-(e.clientY - ringDrag.last) / per) * 16 / dt; ringDrag.t = now; ringDrag.last = e.clientY; ringLay();
+    });
+    var letGo = function () { if (!ringDrag) return; var was = ringMoved, late = Date.now() - ringDrag.t > 90; ringDrag = null; if (!was) return; if (late || Math.abs(ringV) < 0.02 || W.document.documentElement.classList.contains("u-still")) ringGo(Math.round(ring)); else ringRun(); };
+    W.document.addEventListener("pointerup", letGo); W.document.addEventListener("pointercancel", letGo);
   }
   var TABS = [
     ["main", "Main", [["main", "Overview"]]],
@@ -1612,10 +1657,9 @@
       + '<div class="u-chips"><span class="pg-t" data-live="hmem">' + esc(headMem(info)) + '</span><span class="pg-t" data-live="hbat">' + esc(headBat(info)) + "</span></div>"
       + '<div class="u-clock" data-live="clock">' + clockHtml() + "</div>"
       + '<div class="u-mode"><button type="button" data-mode-ui="ez" class="' + (mode === "ez" ? "on" : "") + '">EZ</button><button type="button" data-mode-ui="adv" class="' + (mode === "adv" ? "on" : "") + '">ADV</button></div></div></header>';
-    h += '<nav class="u-apps" id="core-apps" aria-label="Meridian\'s apps">' + W.CoreApps.rail(bridge() ? currentRosterState() : null) + "</nav>";
     var t = tabOf(panel), alone = panel === "apps" ? "Apps" : "Save & Exit";   /* these two are no category's page: no tab is lit on them */
-    if (mode === "adv") {
-      h += '<button type="button" class="u-where" data-map="1" aria-expanded="' + mapOpen + '"><i>' + mapIcon(t ? t[0] : "main") + "</i><b>" + esc(t ? t[1] : alone) + "</b><span>" + TABS.map(function (x) { return "<u" + (x === t ? ' class="on"' : "") + "></u>"; }).join("") + "</span></button>" + mapDrawer(t);
+    {
+      h += '<button type="button" class="u-where" data-map="1" aria-expanded="' + mapOpen + '"><i>' + mapIcon(t && mode === "adv" ? t[0] : "main") + "</i><b>" + esc(mode === "ez" ? "EZ Mode" : t ? t[1] : alone) + "</b><span>" + TABS.map(function (x) { return "<u" + (x === t ? ' class="on"' : "") + "></u>"; }).join("") + "</span><em>Ring \u203a</em></button>" + (mode === "adv" || mapOpen ? mapDrawer(t) : "");
     }
     var panelAttrs = mode === "adv" ? ' id="core-panel" role="tabpanel" tabindex="0"' + (t ? ' aria-labelledby="core-tab-' + t[0] + '"' : ' aria-label="' + esc(alone) + '"') : "";
     h += '<main class="u-main"' + panelAttrs + '>';
@@ -1663,6 +1707,7 @@
     if (lit && (lit.offsetLeft < newTabs.scrollLeft || lit.offsetLeft + lit.offsetWidth > newTabs.scrollLeft + newTabs.clientWidth)) newTabs.scrollLeft = Math.max(0, lit.offsetLeft - (newTabs.clientWidth - lit.offsetWidth) / 2);
     paint();
     syncLive();
+    ringLay();
     if (panel === "theme" && W.CoreThemeStudio) W.CoreThemeStudio.paint(root, studio);
     if (focusCategoryAfterDraw) {
       focusCategoryAfterDraw = false;
@@ -1973,6 +2018,10 @@
     var b = ev.target && ev.target.closest ? ev.target.closest("button") : null;
     if (!b || b.disabled) return;
     var at = function (n) { return b.getAttribute(n); };
+    if (mapOpen && !ringMoved && b.closest) {   /* one that is not in front comes to the front first */
+      var ri = b.closest(".u-ring-i"); if (ri && !ri.classList.contains("front")) { ringGo(Number(ri.getAttribute("data-ring"))); return; }
+      if (b.hasAttribute("data-app-open")) { var ai = at("data-app-open"), ap = at("data-app-at") || "home", an = (W.CoreApps.AT[ai] || []).filter(function (p) { return p[0] === ap; })[0]; used("app", ai, ap, an && ap !== "home" ? an[1] : ai.charAt(0).toUpperCase() + ai.slice(1)); mapOpen = false; W.setTimeout(draw, 300); }
+    }
     if (b.hasAttribute("data-mode-ui")) { mode = at("data-mode-ui"); note = ""; draw(); return; }
     if (b.hasAttribute("data-tab-ui")) { var t = TABS.filter(function (x) { return x[0] === at("data-tab-ui"); })[0]; if (t) { mapOpen = false; focusCategoryAfterDraw = true; show(t[2][0][0]); } return; }
     if (W.CoreFold.click(b)) { draw(); return; }
@@ -1984,8 +2033,9 @@
       if (at("data-go") === "apps") { if (panel === "apps") { show(beforeApps && beforeApps !== "apps" ? beforeApps : "main"); return; } beforeApps = panel; }
       show(at("data-go")); return;
     }
-    if (b.hasAttribute("data-map")) { mapOpen = !mapOpen; draw(); return; }
-    if (b.hasAttribute("data-map-page")) { mapOpen = false; show(at("data-map-page")); return; }
+    if (mapOpen && ringMoved) { ringMoved = false; return; }   /* the end of a turn is no tap */
+    if (b.hasAttribute("data-map")) { mapOpen = !mapOpen; if (mapOpen) ring = Math.max(0, TABS.indexOf(tabOf(panel))); draw(); return; }
+    if (b.hasAttribute("data-map-page")) { var mp = at("data-map-page"), mt = tabOf(mp); mapOpen = false; used("core", mt ? mt[0] : "", mp, (mt ? mt[2].filter(function (p) { return p[0] === mp; })[0] : ["", mp])[1]); show(mp); return; }
     if (b.hasAttribute("data-au-studio")) { if (W.MeridianVoiceStudio && W.MeridianVoiceStudio.open) W.MeridianVoiceStudio.open(); return; }
     if (b.hasAttribute("data-learn-kind")) { learned.kind = at("data-learn-kind"); learned.offset = 0; draw(); return; }
     if (b.hasAttribute("data-learn-page")) { learned.offset = Math.max(0, learned.offset + Number(at("data-learn-page"))); draw(); return; }

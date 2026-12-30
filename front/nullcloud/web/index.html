@@ -613,6 +613,8 @@ MeridianPage.provide("app.render", function () { return render; });
 /* and Chat's "This morning" drawer asks for the Morning Radar now (meridian://open/radar): NullCloud collects it, Core keeps it */
 if (window.MeridianShortcut) MeridianShortcut.ready({ aurora: function () { if (window.MeridianAurora) MeridianAurora.open(); },
   studio: function () { go("studio"); },
+  read: function () { go("read"); },
+  library: function () { go("library"); },
   radar: function () { try { if (window.MeridianStudio && MeridianStudio.radar) MeridianStudio.radar("now"); } catch (e) { } try { go("home"); } catch (e) { } } });
 MeridianPage.provide("app.settings", function () { return window.mshellSettings; });
 MeridianPage.provide("app.state", function () { return state; });
