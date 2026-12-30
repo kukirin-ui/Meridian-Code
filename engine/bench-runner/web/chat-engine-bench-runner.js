@@ -29,6 +29,7 @@ function benchRun(m, tu, role) {
   const AT = MeridianPage.need("bench.autotune"); if (benchBusy || !AT) return Promise.resolve(false);
   tu = tu || meshTuneFor(m); benchBusy = m.id;
   X.mesh.loaded = ""; rolesDown(); saveX();
+  if (!role && window.MeridianPreset && MeridianPreset.large(m)) return benchLarge(m);
   return AT.optimize({ goal: "speed", m: m, now: AT.settings(m, tu), title: role === "reader" ? "Speed test · reader" : "Speed test" }).then(function (r) {
     benchBusy = ""; m.benchErr = ""; m.bench = "";
     const s = r.now && r.now.speed, raw = String(r.out || "").split("\n").filter(function (l) { return /^(\{|ERR|TIME)/.test(l); }).join("\n").slice(-1500);
@@ -41,6 +42,29 @@ function benchRun(m, tu, role) {
     }
     saveX(); return true;
   });
+}
+/* a large mixture is measured as port 8080 runs it: its engine, its preset, the server's own timings. llama-bench is the package's, puts every
+   layer on the graphics chip and does not know the store for experts (the owner's 35B, 30 December) */
+function benchLarge(m) {
+  const lv = MeridianPage.need("chat.live"), E = window.MeridianEngine, pre = MeridianPreset.forModel(MAIN_PORT, m);
+  const get = function (k) { return (pre.match(new RegExp("^" + k + "='([^']*)'", "m")) || [])[1] || ""; };
+  let th = get("THREADS"), co = get("CORES");
+  const off = function (why) { benchBusy = ""; m.benchErr = why; saveX(); if (lv) lv.done(why); return true; };
+  if (!lv || !E || !E.benchLine) return Promise.resolve(off("The speed test is not loaded."));
+  lv.open({ title: "Speed test", model: m.name });
+  lv.test({ label: th + " threads" + (co ? " · cores " + co : "") + " · as port " + MAIN_PORT + " runs it", side: "CPU", bin: "Large MoE", n: 1, tot: 1, stage: "" });
+  return MeridianEngineSetup.install().then(function () {
+    return lv.run(killPort("all") + E.benchLine(MAIN_PORT, pre), { max: 1200, cmd: "bench.sh, port " + MAIN_PORT + ": " + get("MODEL").replace(/^.*\//, "") });
+  }).then(function (r) {
+    const out = String((r && r.out) || ""), s = E.benchKeep(pre, E.benchRead(out)), own = out.match(/NOTE cores ([0-9,-]+), measured fastest/);
+    if (r && r.stopped) { MeridianEngines.script(killPort(MAIN_PORT), 40, { from: "models", quiet: true }); return off("Stopped."); }
+    if (!s.ok) return off("The test did not finish: " + s.why);
+    if (own) co = own[1];
+    benchBusy = ""; m.benchErr = ""; m.bench = "";
+    m.benchRuns = [{ pp: s.pp, tg: s.tg, backend: "CPU", ngl: "0", threads: th, cores: co, mode: "cpu", fa: false, at: Date.now(), raw: out.slice(-1500) }].concat(m.benchRuns || []).slice(0, 5);
+    lv.result({ label: "As port " + MAIN_PORT + " runs it", side: "CPU", bin: "Large MoE", pp: s.pp, tg: s.tg });
+    lv.done("Writing " + benchFmt(s.tg) + " tok/s · reading " + benchFmt(s.pp) + " tok/s"); saveX(); return true;
+  }).catch(function (x) { return off("The test did not finish: " + String((x && x.message) || x)); });
 }
 /* the last run of one model, for one role (reader runs are marked; any other run counts for the model that answers) */
 function benchLast(m, role) {

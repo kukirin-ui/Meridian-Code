@@ -10,6 +10,10 @@
   if (W.CoreClaude) return;
   /* version, what the owner saw, what it was. "" = still open. A line gets its version in the same change that repairs it. */
   var FOUND = [
+    ["4.2.12", "The speed test measured the 35B on the graphics chip", "It used the package's llama-bench. A large mixture is now measured as port 8080 runs it, with its own engine."],
+    ["4.2.12", "A model just added got every layer on the graphics chip", "Its file had not been read yet. A large mixture is now known by its name until then."],
+    ["4.2.12", "The live window blinked every second", "It was built anew each time. Only what changed is written now."],
+    ["4.2.12", "Speed tests could stay on the saving cores", "The script could not count the cores, so the tests without chosen cores kept the few they were started on."],
     ["4.2.11", "MiniCPM5 15B wrote one word for ever", "Without thinking it fails on some questions, on every engine we tried. It always thinks now."],
     ["4.2.11", "Qwen3.6 35B still lay partly in swap", "A file far larger than the memory gets less room for its experts."],
     ["4.2.10", "Port 8085 could not find its model", "The catalog saved the reranker under a name in small letters and the port asked for another."],

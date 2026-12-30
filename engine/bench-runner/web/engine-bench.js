@@ -23,16 +23,19 @@
     r.card = C.put(Object.assign(conf, { method: "server", modelBytes: bytes, ok: r.ok, why: r.ok ? "" : r.why, pp: r.pp, tg: r.tg, rssMb: r.anonMb, tempC: r.temp }));
     return r;
   }
-  function bench(port, preset, promptLines, maxSec) {
-    port = Number(port);
+  function line(port, preset, promptLines) {
     var F = '"$HOME/.meridian/ports/' + port + '/bench.env"';
     var sc = 'mkdir -p "$HOME/.meridian/ports/' + port + '" && printf %s ' + "'" + b64(preset) + "'" + ' | base64 -d > ' + F + '\n'
       + 'sh "$HOME/.meridian/engine/bench-runner/script/bench.sh" ' + F + (promptLines ? " " + Number(promptLines) : "");
+    return sc;
+  }
+  function bench(port, preset, promptLines, maxSec) {
+    port = Number(port); var sc = line(port, preset, promptLines);
     var J = W.MeridianJobs;
     return W.MeridianEngineSetup.install().then(function () {
       if (J && J.available()) return J.run("termux", { script: sc, jobKind: "test" }, { timeoutMs: (maxSec || 1200) * 1000 }).then(function (r) { return keep(preset, read(r.text, r.err)); });
       return MeridianEngines.script(sc, maxSec || 1200, { from: "models", kind: "test" }).then(function (r) { return keep(preset, read(r.out, "")); });
     }, function (e) { return { ok: false, why: String(e.message || e), out: "" }; });
   }
-  W.MeridianEngine = Object.assign(W.MeridianEngine || {}, { bench: bench });
+  W.MeridianEngine = Object.assign(W.MeridianEngine || {}, { bench: bench, benchLine: line, benchRead: read, benchKeep: keep });
 })(window);

@@ -554,8 +554,8 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     if (kind === "fit") { xsheet = "fit"; paint(); minWin(port); return; }
     if (kind === "bench") {
       if (!m) return;
-      var go = function () { out("Speed test of " + m.name + " (llama-bench)…"); minWin(port); benchRun(m).then(function () { var b = benchLast(m); out(b && b.tg ? "llama-bench: " + benchFmt(b.tg) + " t/s writing, " + Math.round(b.pp || 0) + " t/s reading" : "The speed test did not give a number. Its window has the reason."); paint(); redrawAll(); }); };
-      if (W.mfConfirm) mfConfirm("The speed test stops every running model first (llama-bench needs the RAM). Go on?", { ok: "Run it" }).then(function (y) { if (y) go(); }); else go();
+      var go = function () { out("Speed test of " + m.name + "…"); minWin(port); benchRun(m).then(function () { var b = benchLast(m); out(b && b.tg ? benchFmt(b.tg) + " t/s writing, " + Math.round(b.pp || 0) + " t/s reading" : "The speed test did not give a number. Its window has the reason."); paint(); redrawAll(); }); };
+      if (W.mfConfirm) mfConfirm("The speed test stops every running model first (it needs the memory). Go on?", { ok: "Run it" }).then(function (y) { if (y) go(); }); else go();
       return;
     }
     var hold = mustWait("short"); if (hold) { toast(hold); return; }

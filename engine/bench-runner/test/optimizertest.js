@@ -117,6 +117,7 @@ const run = (code) => { a.ctx.__p = null; a.run("window.__p = Promise.resolve(" 
   ok(/^Done/.test(T.msg) && T.tests[0].s.ngl === 99 && T.tests[0].pp > 500 && S.last["-embd"] === "1" && S.last["-n"] === "0", "the search model is measured by the same engine, reading only", JSON.stringify(T.tests[0]) + T.msg);
 
   /* ---- the line itself */
+  ok(/set \+f; ls -d/.test(a.run("MeridianAutoTune.script(M, { args: '-t 3', limit: 20 })")), "the cores are counted although the start of the script turned file patterns off");
   const sc = a.run("MeridianAutoTune.script(M, { args: '-ngl 99 --n-cpu-moe 32 -lm none -t 3', bin: 'package', sme: 'off', env: { GGML_VK_X: '1', 'BAD;rm': '1' }, limit: 200 })");
   ok(/LM="-mmp 0"/.test(sc) && /\$LM -t 3/.test(sc) && !/BAD;rm/.test(sc) && /GGML_KLEIDIAI_SME=0/.test(sc) && /timeout 200/.test(sc), "an older llama-bench gets the option it knows; only clean names reach the shell", sc);
   console.log(fails ? fails + " failed" : "all passed");

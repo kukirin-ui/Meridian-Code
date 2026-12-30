@@ -210,7 +210,7 @@ function loadMode(tu, m) {
      by itself (Vulkan's pinned host memory), which reads all 8.5 GB of a 15B MoE into RAM and Android ends Termux.
      Mapped, the experts stay in the file and are read as needed (measured on the S26: MiniCPM5-15B-A2.5B listening
      in 22 s with -lm mmap, killed at once without it). Older builds map by default: nothing to swap in for them. */
-  if (!ml && !nm) return m && m.meta && Number(m.meta.experts) > 1 ? { now: "-lm mmap", old: "" } : { now: "", old: "" };
+  if (!ml && !nm) return m && (window.MeridianPreset ? MeridianPreset.mixture(m) : m.meta && Number(m.meta.experts) > 1) ? { now: "-lm mmap", old: "" } : { now: "", old: "" };
   return { now: "-lm " + (ml && nm ? "mlock" : ml ? "mmap+mlock" : "none"), old: (ml ? "--mlock" : "") + (ml && nm ? " " : "") + (nm ? "--no-mmap" : "") };
 }
 function thinkFlags(tu) {

@@ -160,13 +160,13 @@ MeridianPage.provide("chat.live", function () { return window.MeridianLive; });
     var temp = S.temp[S.temp.length - 1], tg = cur.tg || (S.tok && S.tok.tps) || 0;
     if (S.min) return '<button class="lg-pill" id="lgmax"><i class="' + (running ? "on" : "") + '"></i>' + e(S.title) + ' · ' + (tg ? tg.toFixed(1) + " t/s" : running ? "running" : "done") + (now.tot ? " · " + now.n + "/" + now.tot : "") + (temp ? " · " + Math.round(temp) + "°" : "") + '</button>';
     var h = '<div class="lg-h" id="lgdrag"><div><b>' + e(S.title) + '</b><small>' + e(S.model) + '</small></div><span class="lg-live' + (running ? "" : " off") + '">' + (running ? "Live" : "Done") + '</span><span class="lg-clock">' + mmss(el2) + (running && now.eta ? " · ~" + e(now.eta) + " left" : "") + '</span>'
-      + (running && RUN ? '<button id="lgstop" aria-label="Stop the test">Stop</button>' : "") + '<button id="lgmin" aria-label="Minimize">–</button>' + (running ? "" : '<button id="lgx" aria-label="Close">×</button>') + '</div>';
+      + (running && RUN ? '<button id="lgstop" aria-label="Stop the test"' + (RUN.stop ? " disabled>Stopping…" : ">Stop") + '</button>' : "") + '<button id="lgmin" aria-label="Minimize">–</button>' + (running ? "" : '<button id="lgx" aria-label="Close">×</button>') + '</div>';
     if (S.msg) h += '<p class="lg-msg">' + e(S.msg) + '</p>';
     /* the test that runs now, or the answer being written */
     if (S.mode === "bench" && (now.label || S.res.length)) {
-      h += '<div class="lg-p lg-now"><div class="lg-pt">' + (running ? "Now" : "Last") + (now.stage ? ' · ' + e(now.stage) : "") + (now.tot ? '<span>' + now.n + ' / ' + now.tot + '</span>' : "") + '</div>'
+      h += '<div class="lg-p lg-now"><div class="lg-pt">' + (running ? "Now" : "Last") + (now.stage && !/ of 1$/.test(now.stage) ? ' · ' + e(now.stage) : "") + (now.tot > 1 ? '<span>' + now.n + ' / ' + now.tot + '</span>' : "") + '</div>'
         + '<div class="lg-lab">' + chip(now.side, "s") + chip(now.bin, "b") + '<small>' + e(now.label || last.label || "") + '</small></div>'
-        + (now.tot ? '<div class="lg-bar"><i style="width:' + Math.round(100 * Math.max(0, now.n - (running ? 1 : 0)) / now.tot) + '%"></i></div>' : "")
+        + (now.tot > 1 ? '<div class="lg-bar"><i style="width:' + Math.round(100 * Math.max(0, now.n - (running ? 1 : 0)) / now.tot) + '%"></i></div>' : "")
         + (S.cool ? '<p class="lg-cool">Waiting for a cool phone: ' + Math.round(S.cool.now) + ' °C, starts at ' + S.cool.to + ' °C</p>' : "")
         + '<div class="lg-nums"><div><span>Read</span><b>' + (cur.pp ? Math.round(cur.pp) : "–") + '</b><small>t/s' + (cur.pp2 ? ' · ' + Math.round(cur.pp2) + ' @2K' : "") + '</small></div>'
         + '<div><span>Write</span><b class="o">' + (cur.tg ? cur.tg.toFixed(1) : "–") + '</b><small>t/s' + (cur.tg2 ? ' · ' + cur.tg2.toFixed(1) + ' @2K' : "") + '</small></div></div></div>';
@@ -211,8 +211,29 @@ MeridianPage.provide("chat.live", function () { return window.MeridianLive; });
     raf = (W.requestAnimationFrame || setTimeout)(function () {
       raf = 0; if (!S.open) { if (el) el.hidden = true; return; }
       if (!el) mount();
-      el.hidden = false; el.className = "lg" + (S.min ? " min" : ""); el.innerHTML = html(); wire();
+      el.hidden = false; el.className = "lg" + (S.min ? " min" : ""); put(html()); wire();
     });
+  }
+  /* only what changed is written: the whole window was built anew every second, so it blinked (the owner, 30 December) */
+  var drawn = null;
+  function put(h) {
+    if (h === drawn) return; drawn = h;
+    var t = D.createElement("template"); t.innerHTML = h;
+    if (!t.content || !t.content.childNodes || !el.childNodes) { el.innerHTML = h; return; }
+    same(el, t.content);
+  }
+  function same(a, b) {
+    var i = 0, x, y, next = Array.prototype.slice.call(b.childNodes);
+    for (; i < next.length; i++) {
+      x = a.childNodes[i]; y = next[i];
+      if (!x) { a.appendChild(y); continue; }
+      if (x.nodeName !== y.nodeName || (x.id || "") !== (y.id || "")) { a.replaceChild(y, x); continue; }
+      if (x.nodeType !== 1) { if (x.data !== y.data) x.data = y.data; continue; }
+      Array.prototype.slice.call(x.attributes).forEach(function (k) { if (!y.hasAttribute(k.name)) x.removeAttribute(k.name); });
+      Array.prototype.slice.call(y.attributes).forEach(function (k) { if (x.getAttribute(k.name) !== k.value) x.setAttribute(k.name, k.value); });
+      same(x, y);
+    }
+    while (a.childNodes.length > next.length) a.removeChild(a.lastChild);
   }
   function mount() {
     css(); el = D.createElement("div"); el.id = "lglive"; el.setAttribute("role", "status"); D.body.appendChild(el);
@@ -223,7 +244,7 @@ MeridianPage.provide("chat.live", function () { return window.MeridianLive; });
     if (g("lgmin")) g("lgmin").onclick = function () { S.min = true; paint(); };
     if (g("lgmax")) g("lgmax").onclick = function () { S.min = false; paint(); };
     if (g("lgx")) g("lgx").onclick = function () { close(); };
-    if (g("lgstop")) g("lgstop").onclick = function () { this.disabled = true; this.textContent = "Stopping…"; stop(); };
+    if (g("lgstop")) g("lgstop").onclick = function () { stop(); paint(); };
     var h = g("lgdrag"); if (!h) return;
     h.onpointerdown = function (ev) {
       if (ev.target.closest("button")) return;
@@ -245,7 +266,7 @@ MeridianPage.provide("chat.live", function () { return window.MeridianLive; });
       "#lglive.min{width:auto;max-height:none;padding:0;background:none;border:0;box-shadow:none;overflow:visible}",
       "#lglive .lg-pill{display:flex;gap:8px;align-items:center;border:1px solid color-mix(in srgb,var(--b) 45%,#2a2f3a);background:#0d111b;color:#eef1f8;border-radius:3px;padding:8px 12px;font:600 12.5px Inter,system-ui;box-shadow:0 8px 22px rgba(0,0,0,.5)}",
       "#lglive .lg-pill i,#lglive .lg-live:before{content:'';width:7px;height:7px;transform:rotate(45deg);background:#5c6478;display:inline-block}#lglive .lg-pill i.on,#lglive .lg-live:before{background:#7be3a1;box-shadow:0 0 8px #7be3a1}#lglive .lg-live.off:before{background:#5c6478;box-shadow:none}",
-      ".lg-h{display:flex;gap:8px;align-items:center;padding:0 0 8px;margin-bottom:8px;border-bottom:1px solid rgba(255,255,255,.08);touch-action:none;cursor:grab}.lg-h>div{flex:1;min-width:0;display:grid}.lg-h b{font-size:14.5px}.lg-h small{color:#8d95a8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".lg-h{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:0 0 8px;margin-bottom:8px;border-bottom:1px solid rgba(255,255,255,.08);touch-action:none;cursor:grab}.lg-h>div{flex:1;min-width:0;display:grid}.lg-h::after{content:'';order:2;flex-basis:100%}.lg-live,.lg-clock{order:3}.lg-h b{font-size:14.5px}.lg-h small{color:#8d95a8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".lg-live{display:flex;gap:6px;align-items:center;font-size:11px;color:#7be3a1}.lg-live.off{color:#8d95a8}.lg-clock{font:11px ui-monospace,Menlo,monospace;color:#8d95a8}",
       "#lglive .lg-h button{all:unset;box-sizing:border-box;cursor:pointer;width:30px;height:30px;display:grid;place-items:center;border-radius:3px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#eef1f8;font-size:16px;line-height:1}",
       "#lglive #lgstop{width:auto;padding:0 12px;font-size:12.5px;font-weight:600;color:#ffb0bc;border-color:rgba(255,107,129,.45)}",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.12 (2026-12-30)
+
+- **Large mixtures are measured as they run.** The speed test starts them on port 8080 with their own engine and reads the server's own numbers, instead of putting the whole file on the graphics chip.
+- **The live window stands still.** Only the numbers that changed are written, and its title has a line of its own.
+- **Added models start right at once.** A large mixture is known by its name until its file has been read.
+
 ## 4.2.11 (2026-12-30)
 
 - **A ring for everything.** Core's parts and the four apps stand on one ring that turns without an end. What is in front shows its pages or the shortcuts of that app, and the places used last stand below.
