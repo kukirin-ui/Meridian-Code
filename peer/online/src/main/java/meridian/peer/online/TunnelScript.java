@@ -38,7 +38,9 @@ public final class TunnelScript {
             /* Cloudflare writes the new name down late since 15 December (cloudflared issue 1835: half a minute to 14 minutes, once 22).
                The tunnel stands meanwhile; a second one would only begin the wait again. So the name is waited for, and an agent hears
                the address when it can be reached. No answer from the name service at all: not waited for */
-            "named() { R=$(curl -s -m 5 \"https://dns.google/resolve?name=${A#https://}&type=A\"); case $R in *'\"data\"'*) return 0;; *'\"Status\"'*) return 1;; esac; }",
+            /* "Answer", never "data": a name nobody knows comes back with the zone's own record, which has "data" too (30 December: the wait
+               ended at once and a second tunnel began it again) */
+            "named() { R=$(curl -s -m 5 \"https://dns.google/resolve?name=${A#https://}&type=A\"); case $R in *'\"Answer\"'*) return 0;; *'\"Status\"'*) return 1;; esac; }",
             "await() { W=0; while kill -0 \"$C\" 2>/dev/null && ! named; do say naming $W || fin; I=0; while [ $I -lt \"$E\" ]; do I=$((I+1)); W=$((W+1)); sleep 1; done; done; say naming; say note \"the name was known after $W s\"; }",
             /* a fresh tunnel may answer 530 for half a minute more */
             "count() { await; BAD=0; I=0; while [ $I -lt 45 ] && ! one; do I=$((I+1)); say alive || fin; sleep 1; done; [ $I -lt 45 ] || { BAD=$T; return; }",

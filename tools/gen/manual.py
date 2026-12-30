@@ -16,6 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 MAN = os.path.join(ROOT, "docs", "manual")
 OUT = os.path.join(MAN, "manual.json")
 SHIP = os.path.join(ROOT, "library", "refresh", "src", "main", "resources", "meridian-docs", "manual.json")
+RELEASES = os.path.join(os.path.dirname(SHIP), "releases.json")
 INV = os.path.join(ROOT, "docs", "SUITE-INVENTORY.txt")
 FILES = ["suite", "core", "chat", "gaming", "parallel", "nullcloud", "phones", "troubleshooting"]
 NAMES = {"suite": "Meridian Family", "core": "Meridian Core", "chat": "Meridian Chat", "gaming": "Meridian Gaming",
@@ -167,6 +168,22 @@ def room():
     return ROOM_LINE.sub(lambda m: m.group(1) + line + ";", cur, count=1), len(parts)
 
 
+def releases():
+    """the release history Aurora answers "what is new" from: every docs/highlights/<version>.md that is not in it yet, newest first. It was
+    kept by hand and stood at 3.0.18 until 30 December, so she knew nothing of the whole of 4.x"""
+    old = json.load(open(RELEASES, encoding="utf-8"))
+    key = lambda v: [int(x) for x in v.split(".")]
+    made = {}
+    for f in glob.glob(os.path.join(ROOT, "docs", "highlights", "*.md")):
+        v = os.path.basename(f)[:-3]
+        lines = [l[2:].strip() for l in open(f, encoding="utf-8").read().split("\n") if l.startswith("- ")]
+        if re.fullmatch(r"\d+(\.\d+)+", v) and lines:
+            made[v] = {"version": v, "id": "v" + v.replace(".", ""), "date": "", "notes": [{"group": "", "text": t, "kind": ""} for t in lines]}
+    have = {r["version"]: r for r in old if r.get("date")}   # the ones kept by hand have a date and stay as they are
+    every = {**made, **have}
+    return json.dumps([every[v] for v in sorted(every, key=key, reverse=True)], ensure_ascii=False, indent=1) + "\n"
+
+
 def main():
     doc = build()
     text = json.dumps(doc, ensure_ascii=False, indent=1) + "\n"
@@ -174,7 +191,7 @@ def main():
     nst = sum(1 for c in doc["cards"] if c["url"].startswith("meridian:station/"))
     if "--check" in sys.argv:
         bad = []
-        for p, want in ((OUT, text), (SHIP, text), (ROOM, rtext), (MAKERS, makers())):
+        for p, want in ((OUT, text), (SHIP, text), (ROOM, rtext), (MAKERS, makers()), (RELEASES, releases())):
             cur = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
             if cur != want:
                 bad.append(os.path.relpath(p, ROOT))
@@ -187,6 +204,8 @@ def main():
         open(p, "w", encoding="utf-8").write(text)
     open(ROOM, "w", encoding="utf-8").write(rtext)
     open(MAKERS, "w", encoding="utf-8").write(makers())
+    words = releases()
+    open(RELEASES, "w", encoding="utf-8").write(words)
     print("manual.json: %d cards, %d from station CONTEXT.md; meridian-room.js: %d stations" % (len(doc["cards"]), nst, nparts))
 
 

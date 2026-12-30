@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.10 (2026-12-30)
+
+- **A way through Core.** The two rows of names are gone. One line says where you are and opens a drawer from the left with every part of Core and its pages, so any page is two taps away and the page itself has more room.
+- **Install everything.** One button in Setup installs Meridian's own parts and then every other package it can use: the Coder's tools, all languages and ffmpeg. Work says how long it usually takes on this phone, once it has been measured.
+- **A model for every port.** Qwen3.5 2B on the graphics chip stands between the tiny 0.8B and the 4B. Every model may use Meridian's tools once it has shown that it calls them right. Aurora knows what each version brought.
+
 ## 4.2.9 (2026-12-30)
 
 - **Setup ends when it is done.** In 4.2.8 everything was installed and Setup still said it had stopped, because its last note could not be written. That is repaired, a test runs the last step for real, and models that are only offered no longer count as missing.

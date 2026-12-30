@@ -63,7 +63,7 @@ public class InventoryTest {
     /** the Coder's optional tools are listed apart: absent ones never make a phone "not set up", and the report names them */
     @Test public void theCodersToolsAreOptional() throws Exception {
         Inventory inv = Inventory.parse(sample());
-        assertEquals(6, inv.tools.size());
+        assertEquals(14, inv.tools.size());
         assertEquals("tool:radare2", inv.tools.get(1).id);
         assertEquals("absent", inv.tools.get(1).state);
         for (String n : inv.needs()) assertFalse(n, n.startsWith("tool:"));

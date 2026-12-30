@@ -279,4 +279,11 @@ public class SelfCheckTest {
         SelfCheck.Facts f = new SelfCheck.Facts(); f.now = now; f.engines = down;
         assertTrue(SelfCheck.look(f).stream().anyMatch(k -> k.id.equals("engine:knowledge")));
     }
+
+    /** a server's raw answer is no fault; one that carries an error says that error in its own words */
+    @Test public void aRawAnswerIsNoFault() {
+        assertEquals("", SelfCheck.says("{\"created\":1798551080,\"id\":\"chatcmpl-FlLIdyDB6Ja1\",\"choices\":[{\"message\":{\"content\":\"hi\"}}]}"));
+        assertEquals("Loading model", SelfCheck.says("{\"error\":{\"code\":503,\"message\":\"Loading model\"}}"));
+        assertEquals("disk is full, 0 bytes left", SelfCheck.says("disk is full, 0 bytes left"));
+    }
 }

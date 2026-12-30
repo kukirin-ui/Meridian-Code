@@ -1613,6 +1613,7 @@ core-call selftest.page
 core-call selftest.start
 core-call selftest.state
 core-call selftest.stop
+core-call setup.all
 core-call setup.answer
 core-call setup.check
 core-call setup.mobile

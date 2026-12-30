@@ -38,8 +38,9 @@ permission is missing, allow it in Android's app permissions and retry. If Termu
 under Core › Setup › Security is a separate connection.
 
 On a new phone Core sets everything up without the repository: it hands Termux the search tools, the knowledge cards and the
-setup script over a one-off local channel. Tapping "Run setup" (or "Install everything missing") runs the full setup
-end-to-end and shows a live status line and progress bar while each step runs, plus any step error or wait reason. If setup
+setup script over a one-off local channel. Tapping "Run setup" installs what is missing, end to end, and shows a live status line and progress bar while each step runs,
+plus any step error or wait reason. "Install everything" does the same and then goes on by itself with every other package
+Meridian can use: the Coder's tools, Kotlin, Rust, Go, Lua, Ruby, Perl, PHP and ffmpeg. It is a large download. If setup
 waits on mobile data, tap "Download on mobile data" on the Setup screen.
 
 Manual install order on Core › Setup (if installing item by item instead of Run setup):
@@ -53,7 +54,8 @@ Manual install order on Core › Setup (if installing item by item instead of Ru
   package so port 8084 and the other ports still install cleanly.
 - Step 5 (Required): Search index (port 8086 vector-search-server.py paired with port 8084 embedding server, started by
   search-up.sh and configured in ~/.meridian/search.conf).
-- Step 6 (Optional): The Coder's tools (binutils, radare2, openjdk-21, clang, make, plus jadx fetched on first decompile).
+- Step 6 (Optional): The Coder's tools and other languages (binutils, radare2, openjdk-21, clang, make, kotlin, rust, golang,
+  lua54, ruby, perl, php and ffmpeg, plus jadx fetched on first decompile).
   Never required for setup to be complete.
 - Step 7 (Optional): Chat's own model (Qwen3.5-4B and Meridian's 14 adapters). Asked once, or downloaded later from Setup.
 
@@ -92,6 +94,8 @@ a detail wrong, even a "not", so for code and numbers read the English original 
 ## Online access for an agent
 Core › Assistants › Online access lets an online agent that speaks MCP (Claude, ChatGPT or another) use Meridian's tools over the
 internet. It is off until you switch it on, it shuts by itself after the hours you chose, and each start has a new address.
+Cloudflare makes a new address known late, mostly within ten minutes: the page counts how long, and switching it off begins the
+wait again.
 A new agent waits for your Allow with a number that both sides show. Reading is free; anything that runs or changes asks you
 every time and names exactly what it is. For commands the question has a second button, For 30 minutes: then ordinary commands run
 without asking for that long, and one that deletes, installs, sends something out or touches keys still asks. Send out ends it at once. This is the opposite direction of an online model: here an agent outside uses your

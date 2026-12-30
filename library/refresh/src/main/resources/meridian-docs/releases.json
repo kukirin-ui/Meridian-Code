@@ -1,5 +1,1280 @@
 [
  {
+  "version": "4.2.10",
+  "id": "v4210",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**A way through Core.** The two rows of names are gone. One line says where you are and opens a drawer from the left with every part of Core and its pages, so any page is two taps away and the page itself has more room.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Install everything.** One button in Setup installs Meridian's own parts and then every other package it can use: the Coder's tools, all languages and ffmpeg. Work says how long it usually takes on this phone, once it has been measured.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**A model for every port.** Qwen3.5 2B on the graphics chip stands between the tiny 0.8B and the 4B. Every model may use Meridian's tools once it has shown that it calls them right. Aurora knows what each version brought.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.2.9",
+  "id": "v429",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Setup ends when it is done.** In 4.2.8 everything was installed and Setup still said it had stopped, because its last note could not be written. That is repaired, a test runs the last step for real, and models that are only offered no longer count as missing.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Large models keep out of swap.** Android moved Meridian's own memory for experts into swap, and Qwen3.6 35B then hardly wrote at all. The engine now begins with what leaves room, grows while none of it is swapped, and steps back when some is. Compare the models asks only the large mixtures, says which one it asks and shows each speed as it is measured.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Work you can read, and a way in that works at once.** Every run is drawn anew: calm glass balls on rods, in the order the steps happened, with names that stand still and a sheet that closes when you pull it down. Online access shows its address only when the internet knows it, and says how long it waits.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.2.8",
+  "id": "v428",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Core says what it does.** Hold any button and a sentence at the foot of the page tells you what it is for, before you press it. EZ Mode fits one window: what needs you, which model runs and how fast, the heat and the free memory, and the four ways people take most.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Fewer pages, one window each.** All of Monitor's charts stand together with one time control. Setup has one Run setup at the top with what is missing, instead of a button on every line. What Core learned lies with its knowledge, and the checks show only what needs a look.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**A safer way in, and a newer engine for large models.** An update is taken only from Meridian's own address and installed from Core's own checked copy. The engine that runs MiniCPM5 15B, gpt-oss 20B and Qwen 35B is brought up to 29 December, with a repair for numbers that could overflow on the processor.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.2.7",
+  "id": "v427",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**You see your models work.** Core › Models and Chat › Models draw them: the phone's memory as layers, with what each model holds, and a graph with a point for every answer it gave, whichever app asked. Touch a layer or a point and it says the numbers. Only what was measured is drawn. The list to download is short now: the three large models and the ones Meridian itself stands on.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Every core has its job.** In Meridian's own engine one thread stays on each fast core and takes the next piece of work as soon as it is free, while the small cores read and prepare. On a Galaxy S26 MiniCPM5 15B writes 14 tokens a second that way instead of 12, and 15 to 16 with one to three small cores helping; Core › Models › Find the fastest cores measures it on your phone, and Compare the models lets every large model you have answer the same and shows its speed beside its name; one more tap puts it to work. Qwen3.5 4B has its own look-ahead head now: 15 tokens a second instead of 13. Chat now asks the model that really runs, also when Chat did not start it, and gives a table when you ask for a table.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**One Heat Guard, and fewer questions.** Chat and Gaming had limits of their own that could stand against yours; now all five apps follow the one in Core. Large downloads may use mobile data for good if you say so once. An agent you let in can get half an hour for commands with one button; what deletes, installs, sends or touches keys is still asked each time. And nothing but Setup changes Meridian's own files in Termux: Core keeps their seal, looks after them every day and puts back what something else changed.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.2.6",
+  "id": "v426",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Models larger than the phone's memory, at a speed you can read along.** Port 8080 has an engine of our own for them: ik_llama.cpp with Meridian's expert cache, which keeps the parts used most in memory and reads only what is missing. On a Galaxy S26, processor only: MiniCPM5 15B 17 tokens a second, gpt-oss 20B 8.7 and Qwen3.6 35B, a 22 GB file, 5 to 6; BigMoeOnEdge with the same memory wrote 7.1 and 5.0 with the last two. The engine measures on your phone what makes it faster and does only that. All three are in Core's list of models now, with two for smaller phones. Tap the speed under an answer and Chat shows what it cost: storage read per token, memory, clock and battery temperature.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Heat Guard watches every heavy work.** You set the temperature for models, loops, the school and long jobs in all five apps. Work stands still when the phone is hot and goes on by itself when it has cooled, and Aurora tells you in the morning what happened in the night.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Answers and pages you can read, and more done without a model.** Chat shows tables, lists, formulas and links as such and keeps a model's thinking apart from its answer. One reader of web pages serves all apps: of 53 awkward pages it read 31 whole and clean, the best of the old ones 16. 178 measurements on 27 chips, 61 engines and 4,541 cards in one place. The Fixer has 179 new kinds of repair and, without a model, repaired 55 of 102 programs from outside it had never seen, 39 before. Aurora now takes an order without a model only when she knows every word of it, in English, Croatian and German, and leaves the rest to the model: of 300 sentences she had never seen she did 128 herself and 16 wrong, 51 before.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.2.5",
+  "id": "v425",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Models wake in seconds.** Your phone keeps what its graphics chip prepared, instead of preparing it again at every start: on a Galaxy S26 Qwen 4B with its 14 adapters answers after 7 seconds instead of 11.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Work goes on when you leave.** The Coder, the Fixer and Media keep working while you write a message in another app, and Workstation mode keeps the phone clear for Meridian as long as you use it.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Health shows what happened.** Every item has Investigate, with the real record to read and copy, and Ask Aurora, who opens with it. She remembers your last questions and knows your name in all five apps, which now share one look and one light.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.2.4",
+  "id": "v424",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Search by meaning works again, and at once.** Setup ends now on every phone, and the vectors of Meridian's cards come with Core: no hour of heat to make them.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Core has a stand-in.** While Core restarts, a small second process answers the apps and keeps what they change, and wakes Core by itself.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Core first.** An app opened on a phone without Core gets it for you in one tap, and Health says what waits for Wi-Fi and what really happened.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.2.3",
+  "id": "v423",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**It keeps itself in order.** Core repairs by itself what it can and shows only what needs you, one line each. Your apps stand on top with what each does now, and every list is a drawer.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**You see the work travel.** When something takes time, its way opens by itself: where it is, what each place gave and what failed, also for several works at once. A new Guide asks what you want to get done and leads you there.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Faster and lighter.** Answers appear while the model writes them, and only the app you look at works: the others rest and give their memory back.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.2.2",
+  "id": "v422",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Models start again, each on its own port.** Core refused every model because the answer about it was cut on its way. Chat now takes Core's arrangement: MiniCPM on 8080, the 4B with all 14 adapters on 8081. When memory is short it takes a smaller one and says why.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Claude has its own place in Core.** See whether it is connected, every step it took on your phone with its time, and what it found and repaired. Only what Core measured is shown.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Aurora makes room, and Setup works on mobile data.** Touch the page and her window shrinks to its buttons and the field. One tap on the microphone is one sentence, then it is off.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.2.0",
+  "id": "v420",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**The Fixer takes a whole program.** Paste it on the new Program tab and write what it should print. Two circles look for a repair, each in its own way; then both get inputs neither has seen, and the one that answers right stays. When nothing says who is right, you are asked. Every bar on the screen is one real run.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The Fixer goes to school.** It has 294 tasks in 10 languages and repeats a part of them every day on the charger. When it can no longer do one, it says why: another Meridian, another tool, or the phone.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**More hands, better shared.** The Sandbox has eight places in four pairs by language, and Java programs build about twice as fast. Core's desk has eight doors and a line instead of a refusal, and Core's own size no longer keeps a model from starting. A page nobody touches costs the phone far less than before.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.1.9",
+  "id": "v419",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**You see what the agent presses.** Every tap or swipe that a program makes in Meridian's five apps shows as a bright point with rings, and a swipe leaves its line. Your own finger draws nothing.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Core measures while an agent works.** Free memory, the battery's heat, how far the clocks are held and whether Core's helper runs, every 5 seconds, with each step and its time. What was typed or run is not kept.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Core's charts are alive.** They run smoothly with a pulsing point at their head, show the last 30 seconds, and leave a gap where nothing was read. Every build Core starts also gets the four fastest cores.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.1.8",
+  "id": "v418",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Demanding work on the four fastest cores, the rest on the others.** Models, builds and tests get cores 6 to 9 on the S26, and Core's everyday commands stay on the saving cores. The three GPU ports start with 40 layers on the GPU.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Your heat limit is Core's limit too.** With Heat Guard on, Core pauses models at the battery limit you set, up to 55 °C, instead of its own 52. Gaming's list of clock limits now moves with the live reading.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Names fit, and Aurora waits.** Tab names and window titles are no longer cut when Android's text is large, and Aurora does not open over you while you are tapping.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.1.7",
+  "id": "v417",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**The models have their engines.** Setup downloads llama.cpp ready-built for the CPU and for the GPU, checks each file and installs it for six ports. Until now the files were never published, and Setup said \"done\" without them. A release now stops when one is missing.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Core's readings of the phone reach every app again.** Its own rule refused each one since 13 December, so memory, heat and battery stayed empty. Small jobs also no longer wait for memory that Android has free.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Calmer apps.** NullCloud no longer reads your clipboard when it opens, Aurora asks for your name once, and when you write to her only her window moves above the keyboard. Termux shows the same state in every app.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.1.6",
+  "id": "v416",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**An online agent can use the phone, with your Allow.** Over Online access, Claude or another agent can now see Meridian's screens, tap, type, film them, read their logs and time how fast they open. One Allow lasts an hour and covers only Meridian's five apps.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**What matters still asks every time.** Installing, removing, commands, links and switches each ask with everything the agent sent. Banks, passwords, messages, mail and Android's settings are never touched.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Only your finger says yes.** Meridian's own questions ignore a tap that a program made, so no agent can allow something for itself.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**It works while Parallel does not.** The phone's tools are Core's own, so an agent can look into an app that stands still, run Self-Test, and test and build Meridian's source.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.1.5",
+  "id": "v415",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Chat, Parallel and NullCloud open at once.** At every start these three searched the whole library once for each saved news item, twice over, and stood still until the last one was answered. NullCloud now does that once per item, in the background, when it collects the news.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Chat's menu no longer stutters.** The same search ran each time the menu opened, a page was chosen or the menu closed. Chat now fills only the drawer that is open.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The news list has an end.** It kept 21 days and grew every morning, so each start was slower than the day before. It now keeps seven days, at most 240 items.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Core says what is connected.** Security shows the ADB link and Core's helper on separate lines: the helper keeps running after Android closes the link, and only the link shows in Android's Wireless debugging.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The release script hears your yes.** A space or a capital from the phone's keyboard no longer stops it.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.1.4",
+  "id": "v414",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**The apps open without standing still.** A page that opened asked Core for up to 190 readings one after another and stood until each was answered. They are now fetched together in the background while the page is being read, so a slow Core no longer freezes a half-drawn screen.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**No more storage notice at every start.** Chat, Gaming and NullCloud lacked one file for their one-time storage move, waited 30 seconds for nothing and began again at the next start. The move now finishes in a moment, once.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**One look in all five apps.** Chat, Gaming, Parallel and NullCloud have Core's calm background and the same single window frame, each in its own colour. The old pictures and their 3D scene are gone from them, about 1 MB less in each of three apps.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**An app opens alone.** Without Core, opening one app waited until up to four others had started. It now waits a fifth of a second at most.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Setup goes on.** One model server that does not build no longer stops the whole setup: it is named, and the rest is installed.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Clear and Solid work again.** The Window slider in Settings changes the window, and the sidebar shows every app's icon and whether it is installed.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.1.3",
+  "id": "v413",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**\"No problems found\" now means it was checked.** A checker that crashed, ran out of time or skipped a file used to read as clean. It now says that it was not checked, in Diagnose, in the code check and in the Forge.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Diagnose asks better questions.** A check that this phone cannot make (no permission, a missing tool) is no longer counted as proof of anything, and no repair is offered while two checks contradict each other.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The Fixer keeps what works.** A change that only moves the error is no longer taken for progress, a program's own broken test gets repaired, and a file that was already proven is not written over.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Your secrets have one guard.** One list of what a key or a password looks like now covers logs, the audit, training traces and what goes to a model, in every app.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Online access is stricter.** The Allow question names the exact path, link or value, a key goes only to the service it belongs to, and nothing leaves the phone while the internet switch is off, whatever the address looks like.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Updates check who signed them.** The certificate of a new version is compared before it is offered, an older version is refused, and Termux itself, which holds the models, is never offered for removal.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Undo gives back exactly what was there.** A recipe saves before it changes anything; when it cannot save, it does not start. A Forge product that could not be saved whole leaves no half-written folder.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Auto feed no longer spins.** Without a language that has its tools it ends and says so, and while Termux is away it waits.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Core watches the switches you do not see.** When the internet or an app's helper is off, Health says which one and what waits because of it, and one tap switches it on. Aurora knows them too: ask her what is switched off.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The Translator can be used again.** Tell Aurora to turn on the translator: its Croatian pack now comes from Mozilla's own storage, because the old address had stopped working.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**An outside audit, start to finish.** Two other AIs read the code in nine parts. Every finding was checked in the code, and what was real got a repair and a test.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.1.2",
+  "id": "v412",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**No more black screen at the start.** Chat, Gaming, Parallel and NullCloud stood still until Core was awake, up to seconds after an update. The page now shows at once, Core wakes in the background, and the page fills in when it is there.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Buttons answer at once.** Every drawing asked Core for the internet switch and waited without a limit, and Chat opened its saved key in the phone's secure chip each time. Both answers are now kept ready.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The living background steps back.** It holds still for a moment when you press, and takes fewer frames by itself on a phone that cannot keep up.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Downloads are never silent.** When Core fetches Aurora's voice or hearing, a notification shows what comes, how many MB of how many, and how it ended.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Downloaded once is downloaded once.** An update keeps Aurora's voice. A Core that was removed and installed again now waits for the copy Termux kept, instead of fetching 435 MB again.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Programs start also on a busy phone.** The Sandbox allowed 256 processes, and Android counts everything Termux runs against that: beside a build or a model, the Fixer and the Coder could not start a program. The limit now begins above what already runs.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.1.1",
+  "id": "v411",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Core stays open when Online access ends.** In 4.1.0 Core closed as soon as Online access was shut, or when a job in Termux was stopped. Both now end quietly.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The tunnel gets its program.** When Termux picks a download server that is half copied, Core takes the program from Termux's own default server instead. Setup now chooses that server too, unless you chose one yourself.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**You see why.** If the tunnel cannot open, System > Online says the reason in its own words.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Clearer crash notes.** One crash leaves one file in Download, the one with the details.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Chat and Tweaks answer faster.** Every drawing of a page stopped about twenty times to ask Core whether it is there. It now asks once, in Chat, Gaming, Parallel and NullCloud.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Aurora comes with the first page.** Her window waited two seconds in Chat and up to eight elsewhere, then jumped in. It now follows the page by about a second or less, and fades in.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.1.0",
+  "id": "v410",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Let an online agent use your phone's tools.** Core has a new page, System > Online. While it is on, Claude, ChatGPT or another agent that speaks MCP can use Meridian: search your library, read a project, do exact sums, run and repair code. It is off until you switch it on, and it shuts by itself after the hours you chose.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**You stay in charge.** Each agent comes in only after you compare a number and tap Allow. Reading is free; anything that runs or changes something shows you exactly what was sent and waits for your tap, every time. One switch sends everybody out.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**It works with Parallel closed.** The tools answer from the background, and a long job goes on while the agent waits.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Programs start faster.** Small programs run on your phone's fast cores with fewer steps around them, and questions about a project are answered from one quick reading.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The Fixer knows Java.** It repairs unknown names, missing imports and missing marks, and it reads Bash errors better. It also catches common slips such as `json.load` for `json.loads`, the end of a list, or `sort()` used as a value.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Diagrams from text work in Parallel too**, not only in Chat.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Safer pictures.** Code a model writes for Media runs behind a barrier, without your files, commands or the network.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Models you pick yourself are checked.** A download from Hugging Face is compared with the checksum it states.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Trust is earned.** What another app says about a piece of knowledge no longer counts as seen on your phone unless something really ran.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Self-Test knocks on the new door.** It checks that a stranger cannot get in.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.0.9",
+  "id": "v409",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**A local model that uses tools.** A model on your phone can now search your library, run a small program, work out exact sums, read the phone's state, repair code, read a project, draw a picture or a diagram, and go on with what it learned. The phone is asked first; the web only when the library has nothing, and only when you switched it on.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**See every step while it works.** Each tool shows live under the answer, marked phone or web. One tap opens the diagram of the whole turn.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**A Coder that asks for help.** While it works on a project it can look something up, try a small program outside your project, and get the Fixer's diagnosis when a check fails. It tells you why it wants to run a command, and after it read a web page its commands wait for you.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The Coder and the Fixer know your whole project.** One fast reader finds where a name is defined, who uses it and what a change can break, also in large projects.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Edits that find their place.** A change goes in even when the model did not copy the old lines exactly, and only what it changes is written.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Hard questions go to a stronger model.** Each message is weighed first. An easy one gets the small quick model, a hard one the bigger one, and an empty answer goes on to the next.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**One AutoTune.** Every place that looks for faster settings now asks the same engine. It measures, repeats the winner, and keeps a setting only when it is really faster.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Pause means pause.** When the phone gets too hot or low on battery, long work stops where it is and goes on from there later.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Repair and Build work with Parallel closed.** Another app can ask for them, and you still allow each change in a notification.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Aurora's models look after themselves.** Core downloads and checks what she needs.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Exact sums at any length.** Long numbers are right to the last digit.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.0.8",
+  "id": "v408",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**One search for the whole family.** Chat, Aurora, the Coder, Media and NullCloud now ask the same library the same way, in English or Croatian; the Coder, Media and Aurora in Parallel and Core search by meaning too.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The search tunes itself.** While the phone charges and rests, Core asks its own search 174 known questions and sets how strict it is for the models you use. Self-Test shows the result.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The Fixer and the Coder learn your models.** They learn from what passed in the Sandbox how each model should be asked: how daring, and with the failed tries shown or from a clean start.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**A faster search by meaning.** Cards are compared in two passes, and the reranker reads only as many as fit the time an answer has.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**One theme everywhere.** A theme chosen in Core now changes the background, the windows and the text of all five apps; before, many looks left the old picture behind them.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Aurora leads the work.** Ask for several things at once, typed or spoken: she plans the steps across Meridian's engines, asks before anything that changes the phone, and says what was checked and what was not.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**See the work as a diagram, in every app.** Every run is drawn live: what was tried, what was put back, what the Sandbox said and which patch won. The System map shows all eleven engines and what runs now.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The better proven model gets the job.** Among the models that are running, Core gives a job to the one whose results were better on this phone.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Loading another model really loads it.** A port that already answered used to keep its old model.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The glass is back.** One missing bracket had switched off most of the design since 4.0.6: menus were see-through and words lay on words. Menus, sheets and cards have their ground again in all five apps.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Self-Test taps everything.** Full now taps every button, box and list of the five apps once, in a practice mode where nothing is real, and names each one that does nothing, breaks or is covered. It also asks 16 of the engines' 22 functions something real.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Back closes what is open.** The phone's Back now works in Core too, and closes Aurora, Licenses, the Recipe library and every other window before it leaves a page.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Models make room politely.** When a model needs memory, Core stops others one at a time and only as many as needed, never one that is answering. Why a model did not start is remembered, also after a restart.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Buttons that did nothing work again.** Connect Termux, Start, Stop and Build index of the search, Fetch into the sandbox in Labs, and Live log.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**A light look you can read.** Light and System no longer mix dark plates with dark text, in any app.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Text from outside gives no orders.** After a web page, a file or a picture came into a chat, a command the model writes waits for your tap, also in Me mode.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Long texts do not stop the page.** A long pasted log no longer freezes Aurora, and a reply full of blank lines no longer freezes Chat.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.0.7",
+  "id": "v407",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Core Setup runs end to end.** Fixed setup inventory parsing and added a clean fallback to Termux's installed `llama-server` when a prebuilt engine entry is not published yet, so Run setup no longer stalls silently.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Clear setup errors, progress, and mobile-data option.** Setup now shows live progress bars for active steps, surfaces exact error and failure details, and offers a Download on mobile data button when a download is waiting for Wi-Fi.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Numbered manual setup order.** Setup steps 1 to 7 are now numbered and marked Required or Optional so anyone installing parts by hand knows what comes first, while Install all still handles everything in one tap.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Chat search port 8084 UI fixed.** Matched both `embed`/`embedding` and `rerank`/`reranker` port roles, and tapping Its settings now minimizes the floating port window cleanly.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Aurora knows the full setup flow.** Updated Aurora's built-in manual with the numbered setup order, Required vs Optional breakdown, Install all, and port 8084/8086 troubleshooting.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Self-Test and storage polish.** Fixed Self-Test app launch rotation, mid-step Stop and undo handling, Core-only `qa.top`, and the storage card.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.0.6",
+  "id": "v406",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Connect Termux in one tap.** In Core, Connect Termux copies one line and opens Termux: tap, Paste, Enter, and Termux brings you back to Core, which checks the link and goes on with Setup by itself. With Core on the phone the other apps leave this to Core.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Set up Termux cannot hang.** Android's install screen opens again when you come back to Core, Open Android's installer brings it back by hand, and an add-on from another source that blocks the install is named, with a button to remove it.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**One sheet for what is happening.** The edge tab opens the work steps with the family's log below them; finished runs can be removed, a failed setup is written to the log, and the tab is grey when idle, blue while work runs, amber or red on a warning or error.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**A calmer work light.** The pill no longer blinks: a thin light runs from its middle out to both ends, and a download says how much of how much has come.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Theme Studio stays where you scroll.** Scrolling up no longer throws you back to the bottom.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.0.5",
+  "id": "v405",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Meridian tests itself.** Core's Self-Test opens Chat and Parallel, taps and types like a person, asks a question, diagnoses a fixed error, and writes a report with PASS, FAIL or BLOCKED for every step, with the screen and the log of anything that failed, to Download/Meridian.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.0.4",
+  "id": "v404",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**A coding agent that proves its work.** Before it changes anything, Parallel's Coder writes a small program that shows the problem and must fail; the change is done only when that program and the project's own check pass.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Fixes without asking a model.** Fixes learned from earlier proven fixes are tried first, each checked and put back unless it works; then the model writes three fixes at once and the checks pick the one that holds.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**It reads code like an engineer.** The project map puts the most used files first, files open at the most suspect line, and tests and the files that check the work are never weakened to make a run pass.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**See the work happen.** Every engine's work is drawn live as a molecule: each stage a ball, what it holds around it, green for what passed and red for what failed.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Reverse engineering in the Coder.** It opens an APK, a JAR or a compiled program in your project, shows its parts, libraries and functions, and turns an APK back into Java sources it can read and fix.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The Coder learns overnight.** Turn on \"The Coder takes what the Fixer did not fix\": cases the Fixer cannot repair go to the whole Coder, and only what the sandbox proves becomes a card.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Aurora fills in the work.** Ask her for something and it arrives typed in where it belongs: the Coder, the Fixer, Media, Labs or NullCloud. A correction you give her counts in every app.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Setup says what is on your phone.** The setup report ends with every part's state and which model ports answer, and the Coder's optional tools install in one tap.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.0.3",
+  "id": "v403",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Fixes learned from fixes.** When two fixes that worked have the same shape, Core learns the rule behind them and tries it first on the next failure of that kind; every try is still checked by running it.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**One memory of the models.** How each model did on fixes is kept once, in Core, so every app asks the right model first.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Health knows more.** The model servers, Survival Mode, Core's own start, the elevated shell and the translator's language pack now report their state, and each problem is said once.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The Flight recorder remembers.** Every app's Flight recorder shows what changed on the phone, how many times and when it last happened.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Best settings on this phone.** Model Lab shows the three fastest settings measured on your phone for each model server.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Aurora says how things are now.** Asked about any part of Meridian, she also says how it is doing at this moment.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.0.2",
+  "id": "v402",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Knowledge opens again.** Core's database library needed Kotlin's small runtime, which was missing; the Knowledge page answered with an error.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The whole screen.** With the bars hidden, the page reaches the top edge instead of stopping under the camera.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Pages keep their place.** Core redraws a page every few seconds; it no longer jumps back to the top, so Boot and the others scroll.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The light no longer blinks.** A redrawn box's light joins the others before it is shown.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**One menu in Core.** The bottom menu repeated the top tabs and is gone; Health's items lost their yellow edge; Setup's rows keep clear of their line.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Pairing reports instead of closing.** A failure inside pairing is shown in the notification instead of ending Core.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Android NDK r31.** Native Android build environment upgraded to NDK 31.0.16996043.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Rust 1.100.1.** Pinned Rust toolchain, Android targets and cargo-ndk integrated into the phone build environment.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Native Translator.** Marian translation engine compiled as ARM64 libmeridian_lang.so and packaged in Core.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Aurora downloads.** Live download progress, installation status, error reporting and retry support.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.0.1",
+  "id": "v401",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Core starts every time.** A lock taken in the wrong order could freeze Core while it started, and Android then closed it as not responding; it no longer can.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Pairing works from the notification again.** Pair opens Wireless debugging; you type the six digits into Meridian Core's notification while Settings stays open.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Full screen again.** The status and navigation bars hide in every app and come back for a moment with a swipe from the edge.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Core's header fits a phone.** The name, the readings, the clock and the mode no longer draw over each other.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**One light, in step.** A single kind of light travels along the lines and round the boxes in all five apps, on one shared clock, and fades out fully before it starts again. The breathing edges, pulsing tiles, sweeps and drifting mist are gone; Theme Studio's Light is on or off.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "4.0.0",
+  "id": "v400",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Share to Meridian from any app.** Share a link, a text, a photo or a file to Meridian Chat, or a question to Ask Aurora; nothing is sent until you tap Send.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Every answer shows its speed,** and Chat tells you when it works without internet.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Shortcuts, a tile and a widget.** Long-press an app's icon for its shortcuts, open Aurora from Quick Settings, and keep Ask Aurora, the phone's temperature and the model's state on your home screen.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Termux in one tap.** Core downloads and installs Termux and Termux:API for you, checks each file, and says in plain words what every package is for.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Follow long work from anywhere.** When you leave the app, the Coder, the Fixer, a Lab or Media keep showing their progress in a notification, with Stop.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Share what you made.** Send a run's steps, a diagram, a chat as Markdown or a Meridian Index score card through Android's share sheet.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Core checks everything at start.** It says what is missing, from Termux to a model file or notifications, and fixes it with one tap where it can.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Aurora knows the whole system.** Ask her about any part and she explains it; Turbo gives her model every core, every GPU layer and the largest context that fits, up to 65,536.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Android VM lab.** Parallel › Labs › Android VM checks whether your phone can run a virtual machine through Android's own Virtualization Framework, gets its two permissions through Core, downloads a small checked Linux and boots it with its console in the app. No root.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The Fixer in three tabs.** Fix, Reproduce and Recipes on one page: keep a failure as a package that runs again, prove the fix, and turn what worked into a recipe that is safe to run again.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "3.0.39",
+  "id": "v3039",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Tweaks, rebuilt around your models.** Every model gets its own window: its model, its state and its live log. Windows move, resize, shrink to a chip, and several stay open at once.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Settings in five clear places.** Ports, llama.cpp, Auto-tweak, Pipeline and Guard, each on one screen, every option with one sentence.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Each model runs its own build.** A model starts with the llama.cpp build and settings made for it, so changing one never touches another.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Mixture-of-experts models.** Chat runs MoE models: it checks what fits in real RAM, and Auto-tweak places the experts.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Search by meaning as one system,** with its own embedding and reranker models, its own settings and an On/Off switch.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Smoothness in Core's Settings.** Measures the page for 20 seconds: frames, late frames, GPU and drawing size.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The Knowledge tree inside Core,** with Core's learning systems shown live.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**A calmer Chat start:** a still background and shortcuts instead of the welcome screen.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "3.0.32",
+  "id": "v3032",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Core, in depth.** One page with the living system: a black hole with Aurora inside, the parts of Meridian in rings, each with its pulse.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**An intro film** on every cold start, with music, a sound button and Skip.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Meridian Index.** A model benchmark with maths, cost per answer, a leaderboard and export as JSON, Markdown or a picture.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Live benchmark window** for Auto-tweak, Speed test, Model Lab and the Index: CPU clusters, GPU, heat and memory as each test finishes.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Watch the code being written.** Code on request shows the code live while the model writes it, and builds projects of several programs: plan, confirm, write one by one, run together.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Health knows every part.** Each part of Meridian has a pulse, Health judges it against its rhythm, and every repair shows its real score.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Me mode, safer.** Only commands that read run by themselves; everything else waits for your tap.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**A Vulkan driver choice for Xclipse GPUs** in Chat's llama.cpp settings.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "3.0.31",
+  "id": "v3031",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Aurora knows the whole suite.** She has Meridian's own manual: every part, page and control of the five apps, and an answer for every problem Health can show, with where to tap, even with no model running.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The manual updates itself** with every update, so a new page always comes with its place in the manual.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**No problem without an answer.** Every check in Health comes with what to do about it.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Meridian stays in memory.** When memory gets tight, Android is never offered Meridian first, and Core keeps a list of which apps hold the most.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The Flight recorder names the real cause** of a stop: what the memory guard saw and who held the memory.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "3.0.30",
+  "id": "v3030",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Core routes every model job.** Apps ask Core for a job, never for a server; Core picks the model server, wakes it and records why.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Any size of model** can sit in any role now.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**NullCloud works without a model.** It reads a page by its key sentences and sends Core a card of questions and answers with its source; Core keeps it only when every answer is in that source.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**NullCloud's Studio understands a sentence.** Type \"learn about solar panels\" or \"write a blog about Termux\" and tap Go.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**No part of an app can be silently off.** If any part of a page did not start, the app says which, and Core shows it.",
+    "kind": ""
+   }
+  ]
+ },
+ {
+  "version": "3.0.20",
+  "id": "v3020",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Code on request has an engine.** It has its own card again, first on the Fixer page, and no longer hides behind \"What to generate\". Every request goes through seven stages in the Sandbox, and the card shows each one live, with its verdict and output.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Specification and tests first.** The engine writes the specification (interface, errors, edge cases, worked examples), or uses yours, then writes the tests before any program exists. The tests count only when they run and fail on an empty stub, which proves they check something. Then they are locked.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Three drafts against locked tests.** Up to 3 drafts are written against the locked tests. The first that passes is kept; otherwise the Fixer repairs the best one. The tests never change to fit the code.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Strict checks.** C and C++ build with -Wall -Wextra -Werror and UndefinedBehaviorSanitizer (AddressSanitizer too where it runs). Python gets ruff or pyflakes and warnings as errors, TypeScript tsc --strict with no unused locals or implicit returns, Go go vet, Rust clippy or warnings as errors, Ruby -w, and shell bash -n plus shellcheck. Findings go to the Fixer.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Edge cases, coverage and fuzzing.** Edge-case tests are written from the specification, and the locked tests stay as anchors. Line coverage must reach 80%; below that, tests for the lines that never run are added. C and C++ get 60 s of libFuzzer with the sanitizers. A tool the phone lacks makes its stage BLOCKED with the reason, never a pass.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Bigger programs work again.** A program too big for one go was refused at its first part, because the entry file only comes with the last part. Each part is now proven in order, and the engine's checks then run on the whole program.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**One Fixer for everything.** Code on request repairs through the Fixer's own ladder: Core's proven cards and lessons, the templates, the debugger, Core's Reasoner, then the models in Core's order. The Forge goes through it too. The same problem with the same Core knowledge takes the same route whoever asks, and every route and verdict goes to Core. Locked tests are never changed, and with Parallel's helper off in Core the route says what was skipped.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Code on request works without a model.** Write the specification and its complete examples (call -> result) become the tests, each keeping its line. Core's proven programs are tried, and one only counts when it passes this specification's tests. The Fixer's templates repair, and every check runs.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Core owns Labs' results.** Every Labs run and every knowledge-tree finding goes to Core as an episode and as learner outcomes. Labs keeps only a cache for drawing the screen.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**One port map.** 8080 is Chat's (Qwen3.5-4B with its 14 adapters), 8081 does classify and helper jobs, 8082 does format and judge jobs, and 8083 is the reserve. Core picks the job per task, and no app keeps its own map.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**An architecture map that is checked.** docs/ARCHITECTURE.md lists who owns what, every Core read and write, the ports and the repair route. CI fails when it no longer matches the code.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Mutation testing.** The tests have to catch at least 80% of real changes to the program (every file at least 60%). A change counts as equivalent only when proven by identical machine code, and code no test can reach is never mutated.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Smarter drafts and a repository map.** Passing drafts are ranked by the tests, then the strict checks, then the specification's examples, and agreement only breaks a tie. Big programs are shown to the model as a ranked map of what each file defines and uses.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Java, Kotlin, Perl, PHP and every language accounted for.** Java, Kotlin, Perl and PHP join with strict checks. A capability contract says what each language really supports here, and what is planned (Scala, C#, Swift, Zig, Dart, Haskell and more). Code on request takes any size.",
+    "kind": ""
+   }
+  ]
+ },
+ {
   "version": "3.0.18",
   "id": "v3018",
   "date": "2026-12-01",
@@ -296,56 +1571,6 @@
   "doc": "docs/history/notes/3.0.15.md"
  },
  {
-  "version": "3.0.1.4",
-  "id": "v3014",
-  "date": "2026-11-30",
-  "notes": [
-   {
-    "group": "",
-    "text": "**Repro Lab keeps evidence you can trust.** One family sanitizer (meridian-secrets) masks secrets before anything is logged, shown, exported or sent to Core, also in Termux's own logs; without it nothing is logged or exported. Every run is pass, fail or unresolved: a timeout, a cut-off run or a runner that did not answer is never a pass and never a new failure.",
-    "kind": ""
-   },
-   {
-    "group": "",
-    "text": "**Proven means proven.** A fix counts only after the failure was recorded by a finished run, something changed since (a linked recipe or an update), and 3 Sandbox runs plus 1 Termux run all passed. Core keeps it as OBSERVED, never as phone-verified, and a regression takes the proof back.",
-    "kind": ""
-   },
-   {
-    "group": "",
-    "text": "**One card per problem.** Repro Lab writes to Core under one stable card (repro-<problem>) that changes in place; a deleted problem's card is retired and can be restored for 90 days.",
-    "kind": ""
-   },
-   {
-    "group": "",
-    "text": "**Training data from proven fixes.** Repro Lab exports proven fixes as sanitized JSONL, one record per line (schema meridian.repro.training.v1): the failure, the commands and files, the repair with its diff and description, the proof runs, the environment before and after. Only complete, proven cases with Core's trust; nothing is trained automatically.",
-    "kind": ""
-   },
-   {
-    "group": "",
-    "text": "**Android Lab runs Repro.** Android Lab has a Repro pane: Replay, Recheck, Minimize, the proof, the evidence and the sanitized export, run by Repro Lab itself on the same problem and card, with PASS, FAIL and UNRESOLVED as Repro gives them. A step whose prerequisite is missing does not start; a timeout or a lost runner is UNRESOLVED; Stop is honest about what it stops.",
-    "kind": ""
-   },
-   {
-    "group": "",
-    "text": "**Calmer under pressure.** Minimize treats an unfinished try as unknown and stops after three in a row; when storage is critical Repro Lab waits instead of writing, and Core writes wait in a queue while Core recovers.",
-    "kind": ""
-   }
-  ],
-  "site": [],
-  "site_date": "",
-  "highlights": [
-   "**Repro Lab keeps evidence you can trust.** One family sanitizer masks secrets before anything is logged, shown, exported or sent to Core, and every run is pass, fail or unresolved: a timeout or a runner that did not answer is never a pass.",
-   "**Proven means proven.** A fix counts only after the failure was recorded, something changed, and 3 Sandbox runs plus 1 Termux run all passed. Core keeps it as OBSERVED, never as phone-verified.",
-   "**One card per problem.** Repro Lab's knowledge goes to Core under one stable card that changes in place, and a deleted problem's card is retired, not silently removed.",
-   "**Training data from proven fixes.** Each proven fix can be exported as one sanitized record (meridian.repro.training.v1): the failure, the files, the repair with its diff and the proof. Nothing is trained automatically.",
-   "**Android Lab runs Repro.** A new Repro pane takes a problem through Replay, Recheck, Minimize, the proof, the evidence and the export, with Repro Lab's own PASS, FAIL and UNRESOLVED.",
-   "**Calmer under pressure.** Minimize stops when the runner keeps failing, and when storage is critical Repro Lab waits instead of writing."
-  ],
-  "engineering": [],
-  "commits": [],
-  "doc": "docs/history/notes/3.0.1.4.md"
- },
- {
   "version": "3.0.13",
   "id": "v3013",
   "date": "2026-11-30",
@@ -570,6 +1795,56 @@
   "engineering": [],
   "commits": [],
   "doc": ""
+ },
+ {
+  "version": "3.0.1.4",
+  "id": "v3014",
+  "date": "2026-11-30",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Repro Lab keeps evidence you can trust.** One family sanitizer (meridian-secrets) masks secrets before anything is logged, shown, exported or sent to Core, also in Termux's own logs; without it nothing is logged or exported. Every run is pass, fail or unresolved: a timeout, a cut-off run or a runner that did not answer is never a pass and never a new failure.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Proven means proven.** A fix counts only after the failure was recorded by a finished run, something changed since (a linked recipe or an update), and 3 Sandbox runs plus 1 Termux run all passed. Core keeps it as OBSERVED, never as phone-verified, and a regression takes the proof back.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**One card per problem.** Repro Lab writes to Core under one stable card (repro-<problem>) that changes in place; a deleted problem's card is retired and can be restored for 90 days.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Training data from proven fixes.** Repro Lab exports proven fixes as sanitized JSONL, one record per line (schema meridian.repro.training.v1): the failure, the commands and files, the repair with its diff and description, the proof runs, the environment before and after. Only complete, proven cases with Core's trust; nothing is trained automatically.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Android Lab runs Repro.** Android Lab has a Repro pane: Replay, Recheck, Minimize, the proof, the evidence and the sanitized export, run by Repro Lab itself on the same problem and card, with PASS, FAIL and UNRESOLVED as Repro gives them. A step whose prerequisite is missing does not start; a timeout or a lost runner is UNRESOLVED; Stop is honest about what it stops.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Calmer under pressure.** Minimize treats an unfinished try as unknown and stops after three in a row; when storage is critical Repro Lab waits instead of writing, and Core writes wait in a queue while Core recovers.",
+    "kind": ""
+   }
+  ],
+  "site": [],
+  "site_date": "",
+  "highlights": [
+   "**Repro Lab keeps evidence you can trust.** One family sanitizer masks secrets before anything is logged, shown, exported or sent to Core, and every run is pass, fail or unresolved: a timeout or a runner that did not answer is never a pass.",
+   "**Proven means proven.** A fix counts only after the failure was recorded, something changed, and 3 Sandbox runs plus 1 Termux run all passed. Core keeps it as OBSERVED, never as phone-verified.",
+   "**One card per problem.** Repro Lab's knowledge goes to Core under one stable card that changes in place, and a deleted problem's card is retired, not silently removed.",
+   "**Training data from proven fixes.** Each proven fix can be exported as one sanitized record (meridian.repro.training.v1): the failure, the files, the repair with its diff and the proof. Nothing is trained automatically.",
+   "**Android Lab runs Repro.** A new Repro pane takes a problem through Replay, Recheck, Minimize, the proof, the evidence and the export, with Repro Lab's own PASS, FAIL and UNRESOLVED.",
+   "**Calmer under pressure.** Minimize stops when the runner keeps failing, and when storage is critical Repro Lab waits instead of writing."
+  ],
+  "engineering": [],
+  "commits": [],
+  "doc": "docs/history/notes/3.0.1.4.md"
  },
  {
   "version": "3.0.00",
@@ -2347,35 +3622,6 @@
   "doc": ""
  },
  {
-  "version": "2.6.26",
-  "id": "v2626",
-  "date": "",
-  "notes": [],
-  "site": [
-   "Fix templates now use the proven cards in Meridian Core. A card whose wrong line has the same shape as a line in the new case (numbers aside) has its change tried first, so a bug the library has seen before is often fixed on the first attempt.",
-   "Cards that a template proved also seed what the templates learned, so the order of attempts starts from the library's experience instead of from zero."
-  ],
-  "site_date": "2026-11-27",
-  "highlights": [],
-  "engineering": [],
-  "commits": [],
-  "doc": ""
- },
- {
-  "version": "2.6.25",
-  "id": "v2625",
-  "date": "",
-  "notes": [],
-  "site": [
-   "Fix templates now measure how close a wrong output is to the right one: matching words, and numbers by how near they are. Fixing one of two bugs moves the output closer, the search sees it as progress and builds the second fix on top, instead of throwing the half-fix away."
-  ],
-  "site_date": "2026-11-27",
-  "highlights": [],
-  "engineering": [],
-  "commits": [],
-  "doc": ""
- },
- {
   "version": "2.6.24",
   "id": "v2624",
   "date": "2026-11-18",
@@ -2550,20 +3796,6 @@
   ],
   "site": [
    "The build server now retries a cut-off Android SDK download up to three times, so a network glitch no longer stops a release."
-  ],
-  "site_date": "2026-11-27",
-  "highlights": [],
-  "engineering": [],
-  "commits": [],
-  "doc": ""
- },
- {
-  "version": "2.6.16",
-  "id": "v2616",
-  "date": "",
-  "notes": [],
-  "site": [
-   "Gaming's dashboard has gradient rings with an icon in each (storage, network, CPU, GPU, RAM, battery), stat tiles with icons and live clock graphs that fade into the card."
   ],
   "site_date": "2026-11-27",
   "highlights": [],
@@ -3113,25 +4345,6 @@
   "site": [
    "On Chat's Phone page, CPU clusters only choose where the local model runs: tick the clusters and Termux starts llama-server on those cores (taskset). No root needed.",
    "The cluster limit sliders are gone."
-  ],
-  "site_date": "2026-11-27",
-  "highlights": [],
-  "engineering": [],
-  "commits": [],
-  "doc": ""
- },
- {
-  "version": "2.6.2",
-  "id": "v262",
-  "date": "",
-  "notes": [],
-  "site": [
-   "**Phone** in Chat's menu is now one page: the phone and its chip by the names Android reports, every temperature sensor (read through Core), memory, the model that answers and all of its llama.cpp settings with sliders. **Fit check** opens from there.",
-   "**Heat Guard** pauses the local model when the battery, CPU, GPU or AP reaches its limit; **Safeguard** lets it continue once everything has cooled down.",
-   "**CPU clusters** as the kernel lists them: tick the ones the model runs on. With root through Core you can set each cluster's limit. Core itself now shows only the number of clusters.",
-   "Replies now sit in a bubble. The model button left the header, and Settings keeps only look and feel.",
-   "New connectors: **GitHub** (add a file from a repository to your message) and **Hugging Face** (a token for gated models), next to Web search.",
-   "Gaming's number settings got the same sliders."
   ],
   "site_date": "2026-11-27",
   "highlights": [],

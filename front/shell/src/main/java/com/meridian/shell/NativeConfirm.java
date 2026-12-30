@@ -376,7 +376,7 @@ public final class NativeConfirm {
         m("termux.link");
         m("termux.install.remove", need(oneOf("pkg", "com.termux", "com.termux.api", "com.termux.boot", "com.termux.widget", "com.termux.styling",
             "com.termux.tasker", "com.termux.window", "com.termux.x11")));
-        c("setup.run", "core.setup"); c("setup.mobile", "core.setup"); c("setup.tools", "core.setup"); c("termux.install", "core.setup"); c("platform.rebuild", "core.setup");
+        c("setup.run", "core.setup"); c("setup.mobile", "core.setup"); c("setup.tools", "core.setup"); c("setup.all", "core.setup"); c("termux.install", "core.setup"); c("platform.rebuild", "core.setup");
         c("setup.removeOld", "core.setup", need(str("path", 1, 500, "[^\\n\\x00]*")));
         c("setup.answer", "core.setup", need(bool("yes")), str("id", 0, 80, "[A-Za-z0-9_.:-]*"));
         c("selftest.start", "core.selftest", need(oneOf("size", "quick", "full")), str("scope", 0, 120, "[a-zA-Z0-9_, -]*"));

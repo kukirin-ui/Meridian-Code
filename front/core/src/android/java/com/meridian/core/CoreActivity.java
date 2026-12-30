@@ -470,6 +470,7 @@ public class CoreActivity extends Activity {
                 case "setup.mobile": MeridianSetup.tick(c, true); return MeridianSetup.stateJson(c).toString();
                 case "setup.answer": MeridianSetup.answer(c, a.optString("id"), a.optBoolean("yes", true)); return "{\"ok\":true}";
                 case "setup.tools": return MeridianSetup.installTools(c).toString();
+                case "setup.all": return MeridianSetup.installAll(c).toString();
                 /* one tap: Termux and Termux:API from their GitHub releases, checked, through Android's installer (update/setup TermuxInstall) */
                 case "termux.install": return com.meridian.port.TermuxInstall.start(c);
                 case "termux.install.state": return com.meridian.port.TermuxInstall.state(c);
@@ -722,7 +723,7 @@ public class CoreActivity extends Activity {
             }
             String what = com.meridian.core.online.OnlineApi.asks(method, argsJson);
             if (what == null || what.isEmpty())
-                if ("setup.tools".equals(method) || ("setup.answer".equals(method) && !argsJson.contains("\"yes\":false"))) {
+                if ("setup.tools".equals(method) || "setup.all".equals(method) || ("setup.answer".equals(method) && !argsJson.contains("\"yes\":false"))) {
                     String note = MeridianSetup.mobileNote(CoreActivity.this);
                     if (!note.isEmpty()) { String given = NativeConfirm.values(argsJson); what = given.isEmpty() ? note : given + "\n\n" + note; }
                 }

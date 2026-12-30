@@ -7,7 +7,7 @@
   var HOLD = 450, FAR = 12;
   /* attribute, or attribute=value when its values do different things */
   var SAYS = {
-    "data-tab-ui": "Opens this part of Core.", "data-tab": "Opens this page.", "data-go": "Opens the page where this is looked after.",
+    "data-tab-ui": "Opens this part of Core.", "data-map": "Opens or closes the map of Core: every part and its pages.", "data-map-page": "Opens this page.", "data-tab": "Opens this page.", "data-go": "Opens the page where this is looked after.",
     "data-mode-ui=ez": "One simple screen: the phone, its heat and memory, and the Guide.", "data-mode-ui=adv": "Every page and setting of Core.",
     "data-key=back": "Goes back to the page before.", "data-key=mode": "Changes between the simple screen and all pages.", "data-key=exit": "Shows the changes that wait and saves them, or leaves Core as it was.",
     "data-guide": "Opens the Guide: say what you want to do and it leads you there step by step.", "data-sysmap": "Shows what the five apps do at this moment, as a picture.",
@@ -44,7 +44,7 @@
     "data-ev-open": "Shows what Core knows about this: when it began and what was tried.", "data-ev-copy": "Copies the record, to send it to somebody.", "data-ev-ask": "Aurora explains this one in plain words.", "data-leave": "Puts it aside for a day.",
     "data-online-allow": "Yes: the agent may do exactly this. Read it first.", "data-online-refuse": "No: it is not done, and the agent is told so.", "data-online-revoke": "Sends this agent out; it needs your yes to come back.", "data-online-watch": "Shows every step of the agent as it happens.",
     "data-tell": "Sends your answer to the agent.", "data-permit": "Lets Core give commands to Termux. Android asks once.", "data-termux-link": "Copies one line and opens Termux: paste it there and the two are connected.", "data-termux-remove": "Removes an old add-on that stands in the way of the right Termux.", "data-termux-reopen": "Opens Android's installer again for the file that is already here.",
-    "data-start=setup.run": "Installs whatever is missing, in the right order, and leaves the rest. Can be run again at any time.", "data-start=setup.tools": "Installs extra tools for the Coder. Meridian works without them.", "data-start=setup.mobile": "Downloads now over mobile data.",
+    "data-start=setup.run": "Installs whatever is missing, in the right order, and leaves the rest. Can be run again at any time.", "data-start=setup.all": "Runs setup and then installs every other package Meridian can use: the Coder's tools, all languages and ffmpeg. A large download.", "data-start=setup.tools": "Installs extra tools for the Coder. Meridian works without them.", "data-start=setup.mobile": "Downloads now over mobile data.",
     "data-start=care.run": "Does the upkeep now: tidies the knowledge, checks the backups and Meridian's own files.", "data-start=learn.run": "Writes the proven work as training data to Download/meridian-train.", "data-start=diagnostics.run": "Writes everything Core knows about its state into one file, to send when something is wrong.",
     "data-mobile-always": "Whether large downloads may always use mobile data.", "data-setup-drawer": "Shows the packages in this group.", "data-check": "Looks what is installed. Changes nothing.", "data-remove": "Deletes this folder of an older Meridian. Nothing uses it any more.",
     "data-offer": "Downloads Chat's own model with its adapters.", "data-offer-no": "Leaves it. It stays here if you want it later.",

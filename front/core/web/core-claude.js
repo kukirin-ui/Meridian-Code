@@ -10,6 +10,13 @@
   if (W.CoreClaude) return;
   /* version, what the owner saw, what it was. "" = still open. A line gets its version in the same change that repairs it. */
   var FOUND = [
+    ["4.2.10", "Port 8085 could not find its model", "The catalog saved the reranker under a name in small letters and the port asked for another."],
+    ["4.2.10", "The arrow beside the apps only went one way", "A second tap takes back to the page where one was."],
+    ["4.2.10", "Online access did not wait for its name", "The name service's \"nobody knows it\" was read as an answer. A second tunnel was opened, and the wait began again."],
+    ["4.2.10", "Aurora knew no release after 3.0.18", "Her history was kept by hand. It is now written from each version's own notes, and a check fails when one is missing."],
+    ["4.2.10", "The notice of finished work lay on a page's title", "It stands over the lowest row now."],
+    ["4.2.10", "Health showed a server's raw answer", "An answer without an error is no fault and is no longer listed. One with an error says it in its own words."],
+    ["4.2.10", "A model that failed the tool check once had no tools for ever", "It is asked again after a day, and has more room to answer."],
     ["4.2.9", "Setup said it had stopped although all was installed", "Its last note could not be written: a name was missing in one line. Now it is there, and a test runs that step."],
     ["4.2.9", "Qwen 35B hardly wrote", "Android put 4.7 GB of our memory for experts in swap. The engine now sees that and takes less."],
     ["4.2.9", "Online access gave an address nobody could reach yet", "Cloudflare writes new names down late since mid December. Core waits for the name with the same tunnel and says so."],

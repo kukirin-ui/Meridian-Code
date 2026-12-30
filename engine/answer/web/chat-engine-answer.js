@@ -95,13 +95,15 @@ const TOOL_CHECK = [
   ["Check in the library what a LoRA adapter is.", function (n, a) { return n === "look_up" && /lora/i.test(a.question); }]
 ];
 let toolChecking = false;
+/* passed: for good. Failed: asked again after a day, for a model that was cut off or disturbed once had no tools for ever */
+function toolsKnown(lm) { return !!lm.toolCheck && (lm.toolCheck.ok || Date.now() - lm.toolCheck.at < 86400000); }
 async function checkTools(lm) {
-  if (toolChecking || busy || !lm || lm.toolCheck || X.mesh.loaded !== lm.id || !window.MeridianTools || !window.MeridianJobs || !MeridianJobs.available() || (window.ModelLab && ModelLab.toolScore && ModelLab.toolScore(lm.name))) return;
+  if (toolChecking || busy || !lm || toolsKnown(lm) || X.mesh.loaded !== lm.id || !window.MeridianTools || !window.MeridianJobs || !MeridianJobs.available() || (window.ModelLab && ModelLab.toolScore && ModelLab.toolScore(lm.name))) return;
   toolChecking = true; let right = 0, heard = 0;
   try {
     for (const q of TOOL_CHECK) {
       if (busy) return;   /* the owner writes: his message goes first, the check comes another time */
-      const r = await MeridianJobs.http({ url: "http://127.0.0.1:" + MAIN_PORT + "/v1/chat/completions", body: { model: lm.name || "local", messages: [{ role: "user", content: q[0] }], tools: MeridianTools.list(realCtx(lm)), tool_choice: "auto", stream: false, cache_prompt: true, temperature: 0, max_tokens: 200, reasoning_effort: "none", chat_template_kwargs: { enable_thinking: false } } }, { timeoutMs: 120000, prefix: "toolcheck" });
+      const r = await MeridianJobs.http({ url: "http://127.0.0.1:" + MAIN_PORT + "/v1/chat/completions", body: { model: lm.name || "local", messages: [{ role: "user", content: q[0] }], tools: MeridianTools.list(realCtx(lm)), tool_choice: "auto", stream: false, cache_prompt: true, temperature: 0, max_tokens: 500, reasoning_effort: "none", chat_template_kwargs: { enable_thinking: false } } }, { timeoutMs: 120000, prefix: "toolcheck" });
       if (!r || !r.ok) return;
       const j = JSON.parse(r.text || "{}"), c = ((((j.choices || [])[0] || {}).message || {}).tool_calls || [])[0]; heard++;
       let ok = false; try { const f = c && c.function; ok = !!f && MeridianTools.validate(c).ok && q[1](f.name, typeof f.arguments === "string" ? JSON.parse(f.arguments) : f.arguments); } catch (e) { ok = false; }
@@ -547,7 +549,7 @@ MeridianEngines.answer("models", "answer", async function (i, ctx) {
   let res = await coreAnswer(req, who, null, lm);
   if (res.ok) learnOverhead(lm, res.content, res, f);
   if (res.ok && res.calls) res = await goRound(res, req, who, lm, ctx);
-  if (res.ok && line === 1 && lm && !lm.toolCheck) setTimeout(function () { checkTools(lm); }, 4000);
+  if (res.ok && line === 1 && lm && !toolsKnown(lm)) setTimeout(function () { checkTools(lm); }, 4000);
   return Object.assign({ verdict: res.ok ? "answered" : res.stopped ? "stopped" : "failed", used: [res.backup || (lm && lm.name) || ""].filter(Boolean) }, res);
 });
 /* The model asked for tools: each one is run, what it said goes back as the tool's message, and the model goes on, until it

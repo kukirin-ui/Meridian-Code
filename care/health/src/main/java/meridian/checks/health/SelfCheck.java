@@ -341,6 +341,9 @@ public final class SelfCheck {
     static String says(String text) {
         String t = text == null ? "" : text.trim();
         if (t.matches("(?i)([a-z0-9_-]+: *)?exit( code)?:? *-?\\d+") || t.length() < 8 && !t.contains(" ")) return "";
+        /* a server's raw answer: its own words when it holds an error, nothing when it is an answer (Chat: {"created":1798551080,… stood
+           on Health on 30 December) */
+        if (t.startsWith("{") || t.startsWith("[")) { java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"(?:message|error)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(t); return m.find() && t.contains("\"error\"") ? m.group(1) : ""; }
         return t.startsWith("Governor held back ") || t.startsWith("no-model:") ? "" : t;
     }
 
@@ -372,7 +375,7 @@ public final class SelfCheck {
                 out.add(new Finding(key, r.fix != null ? 2 : 1, r.plain + times, "Seen in " + e.from + ": " + Catalogue.gist(e.text),
                     r.fix == null ? null : FIX_TEXT.get(r.fix), r.fix != null, r.where));
             } else {
-                String what = Catalogue.gist(e.text).replaceAll("\\s+", " ").trim(), app = e.from.replaceAll(" ·.*", "");
+                String what = Catalogue.gist(says(e.text)).replaceAll("\\s+", " ").trim(), app = e.from.replaceAll(" ·.*", "");
                 /* the card says what happened itself: three cards with the same "does not know yet" told nobody anything */
                 out.add(new Finding(key, 1, app + ": " + (what.length() > 70 ? what.substring(0, 69) + "…" : what.replaceAll("[.]+$", "")) + times + ".", "Core has no repair for this yet. Seen in " + e.from + ": " + Catalogue.gist(e.text)
                     + " Core will not guess at a repair. If it keeps coming back, copy it to the owner so a rule can be added.", null, false, "Leave it, or copy the text from the Flight recorder"));

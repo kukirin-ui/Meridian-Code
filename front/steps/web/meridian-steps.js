@@ -172,7 +172,7 @@
         if (r.end) return;
         r.end = now(); r.ok = ok !== false; r.summary = str(summary, 600);
         r.steps.forEach(function (s) { if (!s.end) { s.end = r.end; s.ok = null; s.cut = true; } });
-        delete stops[r.id];
+        delete stops[r.id]; learn(r);
         if (!r.quiet) feel(r.ok ? "done" : "failed");
         changed(); notice(); if (!r.quiet) tell("end", r);
       },
@@ -263,6 +263,20 @@
 
   /* ---------------------------------------------------------------- the sheet's words */
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  /* how long this kind of work took before, measured on this phone: the middle of its last five good runs. Said only when there are
+     three and they are alike; a guess would be worse than nothing */
+  var TOOK = "mst.took", took = null;
+  function kindOf(r) { return r.engine + "|" + (r.steps[0] ? r.steps[0].kind : ""); }
+  function tookOf() { if (!took) { try { took = JSON.parse(W.localStorage.getItem(TOOK) || "{}") || {}; } catch (e) { took = {}; } } return took; }
+  function learn(r) {
+    var ms = r.end - r.t0; if (!r.ok || !(ms > 2000)) return;
+    var t = tookOf(), k = kindOf(r); t[k] = (t[k] || []).concat([ms]).slice(-5);
+    try { W.localStorage.setItem(TOOK, JSON.stringify(t)); } catch (e) { }
+  }
+  function usual(r) {
+    var a = (tookOf()[kindOf(r)] || []).slice().sort(function (x, y) { return x - y; });
+    return a.length >= 3 && a[a.length - 1] <= a[0] * 4 ? a[a.length >> 1] : 0;
+  }
   function secs(ms) { ms = Math.max(0, ms); return ms < 1000 ? ms + " ms" : ms < 60000 ? (Math.round(ms / 100) / 10) + " s" : Math.floor(ms / 60000) + " min " + Math.round((ms % 60000) / 1000) + " s"; }
   var ICON = {
     model: '<path d="M12 3l2.2 4.6L19 9l-3.6 3.4.9 5L12 15l-4.3 2.4.9-5L5 9l4.8-1.4z"/>',
@@ -287,7 +301,7 @@
         + '<div class="mst-tx"><b>' + esc(s.title || s.kind) + '</b><small>' + esc(s.kind) + " · " + took + (st === "bad" ? " · failed" : "") + "</small>"
         + (s.detail || why ? '<pre class="mst-d">' + esc((why ? why + "\n" : "") + s.detail) + "</pre>" : "") + "</div></li>";
     }).join("");
-    var head = '<div class="mst-sum ' + state(r).replace(/\s+/g, "-") + '"><span class="mst-dot"></span>' + esc(state(r)) + " · " + r.steps.length + (r.steps.length === 1 ? " step" : " steps") + " · " + secs((r.end || t) - r.t0)
+    var head = '<div class="mst-sum ' + state(r).replace(/\s+/g, "-") + '"><span class="mst-dot"></span>' + esc(state(r)) + " · " + r.steps.length + (r.steps.length === 1 ? " step" : " steps") + " · " + secs((r.end || t) - r.t0) + (!r.end && usual(r) ? " · usually " + secs(usual(r)) : "")
       + (r.end ? '<button type="button" class="mst-forget" data-mst-forget="' + esc(r.id) + '">Remove</button>' : "") + "</div>"
       + (r.summary ? '<p class="mst-end">' + esc(r.summary) + "</p>" : "");
     return head + (rows ? '<ol class="mst-list">' + rows + "</ol>" : '<p class="mst-empty">No steps yet.</p>');
@@ -399,7 +413,11 @@
      (at a fixed one it covered Core's categories; found by the Eye, 27 December) */
   function clear() {
     if (!pillEl || !pillEl.getBoundingClientRect || !D.elementsFromPoint) return;
-    var r = pillEl.getBoundingClientRect(), base = 74; if (!r.width) return;
+    /* just over the app's lowest row (Core's words and keys, the menu elsewhere): under the header it lay on every page's first title
+       (the owner, 30 December). A control there: a little higher */
+    var bar = D.querySelector("footer.u-ft, nav.mf-nav"), at = bar && bar.getBoundingClientRect ? bar.getBoundingClientRect() : null;
+    var r = pillEl.getBoundingClientRect(), low = at && at.height && at.top > W.innerHeight * 0.5 ? at.top : W.innerHeight; if (!r.width) return;
+    function put(t) { pillEl.style.top = t + "px"; var got = pillEl.getBoundingClientRect().top; if (got > 0 && Math.abs(got - t) > 1) pillEl.style.top = (t * t / got).toFixed(1) + "px"; }
     function free(top) {
       for (var i = 0; i <= 4; i++) for (var j = 0; j < 2; j++) {
         var l = D.elementsFromPoint(r.left + 3 + (r.width - 6) * i / 4, top + 3 + (r.height - 6) * j);
@@ -407,9 +425,9 @@
       }
       return true;
     }
-    if (free(r.top)) return;
-    for (var t = base; t < W.innerHeight * 0.45; t += 14) if (free(t)) { pillEl.style.top = t + "px"; var got = pillEl.getBoundingClientRect().top; if (got > 0 && Math.abs(got - t) > 1) pillEl.style.top = (t * t / got).toFixed(1) + "px"; return; }
-    pillEl.style.top = "";
+    var first = low - r.height - 8;
+    for (var t = first; t > W.innerHeight * 0.45; t -= 14) if (free(t)) return put(t);
+    put(first);
   }
   /* another page may have put a control where the pill stands */
   if (D && D.addEventListener) D.addEventListener("click", function () { if (pillEl && W.setTimeout) W.setTimeout(clear, 400); }, true);

@@ -65,10 +65,34 @@ html[data-uefi] [tabindex]:focus-visible {
 }
 /* ---------- the tab line and the sub-tabs ---------- */
 /* every category stands on the screen, in two rows: one row had to be pushed aside to see that there was more (the owner, 27 December) */
-.u-tabs { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; touch-action: manipulation; border-bottom: 1px solid var(--u-line); padding: 0 6px; margin-top: 4px; }
-.u-tabs button { all: unset; box-sizing: border-box; cursor: pointer; position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: calc(31px / var(--z, 1)); padding: 4px 2px; font: 700 10.5px/1 var(--u-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--u-mut); }
-/* the open category: its ground and its name in the accent, as in every app's menu; no glowing line (the owner, 28 December) */
-.u-tabs button.on { color: var(--u-a); background: var(--u-sel); }
+/* since 30 December they stand in a drawer from the left; the page keeps one line that says where one is */
+.u-where { all: unset; box-sizing: border-box; cursor: pointer; flex: none; display: flex; align-items: center; gap: 10px; margin: 6px 12px 2px; padding: 0 12px; min-height: calc(40px / var(--z, 1)); border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--u-panel) 86%, #fff 3%), var(--u-panel)); border: 1px solid var(--u-line); -webkit-tap-highlight-color: transparent; }
+.u-where:active { transform: translateY(1px); } .u-where:focus-visible { outline: 2px solid var(--u-a); outline-offset: 1px; }
+.u-where i, .u-map i { display: grid; place-items: center; font-style: normal; } .u-where svg, .u-map svg { width: 19px; height: 19px; }
+.u-where i { color: var(--u-a); } .u-where b { font: 600 15px/1 var(--u-sans); color: var(--u-fg); letter-spacing: .01em; }
+.u-where span { margin-left: auto; display: flex; align-items: flex-end; gap: 4px; height: 18px; }
+.u-where u { width: 5px; height: 5px; border-radius: 50%; background: var(--u-line2); } .u-where u.on { background: var(--u-a); }
+.u-where u:nth-child(1), .u-where u:nth-child(8) { margin-bottom: 0; } .u-where u:nth-child(2), .u-where u:nth-child(7) { margin-bottom: 5px; } .u-where u:nth-child(3), .u-where u:nth-child(6) { margin-bottom: 9px; } .u-where u:nth-child(4), .u-where u:nth-child(5) { margin-bottom: 11px; }
+.u-map[hidden] { display: none; } .u-map { position: fixed; inset: 0; z-index: 2147483100; }
+.u-map-veil { all: unset; position: absolute; inset: 0; background: rgba(2, 4, 9, .62); }
+.u-map-in { position: absolute; left: 0; top: 0; bottom: 0; width: 84%; max-width: 360px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; padding: calc(12px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom)) 0;
+  background: linear-gradient(100deg, #05070d, #0c1424); border-right: 1px solid var(--u-line2); border-radius: 0 26px 26px 0; box-shadow: 18px 0 50px rgba(0, 0, 0, .55); animation: u-map-in .22s cubic-bezier(.2, .8, .3, 1); }
+html[data-uefi-style="light"] .u-map-in { background: linear-gradient(100deg, #f4f7fb, #e6ecf5); }
+@keyframes u-map-in { from { transform: translateX(-40px); opacity: 0; } }
+html.u-still .u-map-in { animation: none; }
+.u-map-h { display: flex; align-items: center; padding: 0 4px 6px 22px; } .u-map-h b { font: 600 19px/1 var(--u-sans); color: var(--u-fg); }
+.u-map-x { all: unset; cursor: pointer; margin-left: auto; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--u-line); color: var(--u-fg); font: 20px/1 var(--u-sans); }
+.u-map-arc { position: absolute; left: 22px; top: calc(66px + env(safe-area-inset-top)); bottom: 22px; width: 44px !important; height: calc(100% - 92px - env(safe-area-inset-top)) !important; pointer-events: none; }
+.u-map-arc path { fill: none; stroke: color-mix(in srgb, var(--u-a) 45%, transparent); stroke-width: 1.4; }
+.u-tabs { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; touch-action: manipulation; }
+.u-map-row { flex: 1 1 0; min-height: 58px; display: flex; flex-direction: column; justify-content: center; padding-left: calc(10px + var(--bow, 0px)); }
+.u-tabs button { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.u-tabs button[data-tab-ui] { display: flex; align-items: center; gap: 12px; min-height: calc(38px / var(--z, 1)); font: 600 15px/1 var(--u-sans); color: var(--u-mut); }
+.u-tabs button[data-tab-ui] i { width: 34px; height: 34px; border-radius: 50%; background: var(--u-panel); border: 1px solid var(--u-line2); }
+.u-tabs button.on { color: var(--u-fg); } .u-tabs button[data-tab-ui].on i { color: var(--u-a); border-color: var(--u-a); background: var(--u-sel); }
+.u-map-p { display: flex; flex-wrap: wrap; gap: 2px 4px; padding-left: 40px; }
+.u-map-p button { padding: 7px 7px; font: 12px/1 var(--u-sans); color: var(--u-mut); border-radius: 8px; } .u-map-p button.on { color: var(--u-a); background: var(--u-sel); }
 html[data-uefi] .tw-tabs { display: flex; gap: 6px; margin: 2px 0 8px; flex-wrap: wrap; }
 /* what a finger has to meet keeps its real size at every scale: at 70% these were 16 px high (the Eye, 27 December) */
 html[data-uefi] .tw-tabs button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: calc(32px / var(--z, 1)); cursor: pointer; padding: 5px 10px; font: 600 11px/1 var(--u-sans); color: var(--u-mut); border: 1px solid var(--u-line); }

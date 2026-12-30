@@ -204,7 +204,7 @@
       r.ok = true;
     }
     else if (method === "setup.answer") { if (a.id) mockAsked[a.id] = a.yes === false ? "no" : "yes"; r = { ok: true, step: a.step || "", answer: a.answer || "" }; }
-    else if (method === "setup.tools") { mockTools = true; r = { ok: true }; }
+    else if (method === "setup.tools" || method === "setup.all") { mockTools = true; r = { ok: true }; }
     else if (method === "care.last") r = { at: Date.now(), focus: "resting", load: 0.1, allowFiles: false, rest: { day: "Mon", from: "02:00", hours: 5, sure: true }, pending: [{ task: "cache", what: "Clear Core's temporary files older than 3 days (41 MB)" }],
       last: { at: Date.now() - 7200000, rest: true, manual: false, ran: [{ task: "rollup", ok: true, ms: 420, note: "120 outcomes folded" }, { task: "optimize", ok: true, ms: 1900, note: "index compacted" }, { task: "learn", ok: false, ms: 60, note: "Termux did not answer" }], skipped: [{ task: "vacuum", why: "not worth it now" }] } };
     else if (method === "learn.state") r = { lastAt: 1766900000000, waiting: 14 };
@@ -329,7 +329,7 @@
       } else if (method === "care.run") r = { ok: true, outcome: "PASS", note: "sample upkeep" };
       else if (method === "learn.run") r = { ok: true, outcome: "UNRESOLVED", why: "no cards in the mock" };
       else if (method === "setup.run" || method === "setup.mobile") r = { ok: true, outcome: "PASS", note: "sample setup" };
-      else if (method === "setup.tools") { mockTools = true; r = { ok: true }; }
+      else if (method === "setup.tools" || method === "setup.all") { mockTools = true; r = { ok: true }; }
       else if (method === "setup.removeOld") r = JSON.parse(call(method, argsJson));
       else if (method === "setup.check") r = mockSetup();
       else if (method === "platform.rebuild" || method === "platform.ensure") { mockPlat.at = Date.now(); r = mockPlat; }

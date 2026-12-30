@@ -43,6 +43,13 @@ const broken = S.begin("Media", "x"); broken.step("tool", "Render");
 broken.flow(function () { throw new Error("no"); });
 ok(S.flowSpec(broken.id).phases[0].label === "Render", "an engine whose picture fails falls back to its steps");
 
+/* how long it usually takes: only from runs that were measured, and only when there are three alike */
+{ const store = {}; globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+  const real = Date.now; let at = real(); Date.now = () => at;
+  const one = (ms) => { const q = S.begin("Weaver", "w"); const st = q.step("tool", "weave"); at += ms; q.done(st, true); q.end(true, "ok"); };
+  one(10000); one(12000); const two = JSON.parse(store["mst.took"]); one(11000);
+  ok(two["Weaver|tool"].length === 2 && JSON.parse(store["mst.took"])["Weaver|tool"].join() === "10000,12000,11000", "each good run leaves its time", store); Date.now = real; }
+
 /* in Parallel's whole page: the shell's graph is reachable, and Code on request's stages become the chain */
 const K = require("../../../tools/check/testkit.js");
 const app = K.app("parallel");

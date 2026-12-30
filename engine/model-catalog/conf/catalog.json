@@ -26,6 +26,30 @@
    "why": "Tiny and fast: titles, routing, short answers on the CPU ports."
   },
   {
+   "id": "qwen3.5-2b",
+   "title": "Qwen3.5 2B Q4_K_M",
+   "name": "Qwen3.5-2B-Q4_K_M.gguf",
+   "url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf",
+   "sha": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+   "size": 1280835840,
+   "kind": "gguf",
+   "role": "chat",
+   "licence": "Apache-2.0",
+   "why": "For port 8083 on the graphics chip: between the tiny 0.8B and the 4B, for quick jobs while the main model works."
+  },
+  {
+   "id": "minicpm5-1b",
+   "title": "MiniCPM5 1B Q4_K_M",
+   "name": "MiniCPM5-1B-Q4_K_M.gguf",
+   "url": "https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/main/MiniCPM5-1B-Q4_K_M.gguf",
+   "sha": "81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa",
+   "size": 688065920,
+   "kind": "gguf",
+   "role": "chat",
+   "licence": "Apache-2.0",
+   "why": "The small sister of MiniCPM5 15B, made for calling tools: for port 8083 or 8082 when memory is short."
+  },
+  {
    "id": "qwen3.5-4b",
    "title": "Qwen3.5 4B Q4_K_M",
    "name": "Qwen3.5-4B-Q4_K_M.gguf",
@@ -100,7 +124,7 @@
   {
    "id": "qwen3-reranker-0.6b",
    "title": "Qwen3 Reranker 0.6B Q8_0",
-   "name": "qwen3-reranker-0.6b-q8_0.gguf",
+   "name": "Qwen3-Reranker-0.6B-Q8_0.gguf",
    "url": "https://huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF/resolve/main/qwen3-reranker-0.6b-q8_0.gguf",
    "sha": "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48",
    "size": 639153184,

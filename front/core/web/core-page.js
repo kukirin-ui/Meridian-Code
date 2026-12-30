@@ -26,7 +26,25 @@
 
   /* the Advanced categories: id, label, their pages ([id, label, deep]); the first page is where the category opens. deep: the
      page is for a specialist and for Aurora, who reads it anyway; it stands under More at the end of the row of pages */
-  var moreOf = "";
+  var moreOf = "", beforeApps = "", mapOpen = false;
+  /* the drawer's signs: one small drawing for each part of Core, in one line weight */
+  var MAPI = { main: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', device: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>', models: '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M11 7l-5 9M13 7l5 9M7 18h10"/>',
+    health: '<path d="M3 12h4l3-7 4 14 3-7h4"/>', knowledge: '<path d="M5 4h6a2 2 0 012 2v14a2 2 0 00-2-2H5zM19 4h-4a2 2 0 00-2 2v14a2 2 0 012-2h4z"/>', assistants: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>',
+    style: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/>', setup: '<path d="M12 4v11M8 11l4 4 4-4M5 20h14"/>' };
+  function mapIcon(id) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (MAPI[id] || "") + "</svg>"; }
+  /* the way through Core: a drawer from the left. Its line is a meridian, an arc from pole to pole, with one point on it for every part;
+     where one is, the point is lit. Under each name stand its pages, so any page is two taps away and the two rows of names are free */
+  function mapDrawer(t) {
+    var n = TABS.length;
+    return '<div class="u-map' + (mapOpen ? " open" : "") + '"' + (mapOpen ? "" : " hidden") + '><button type="button" class="u-map-veil" data-map="1" aria-label="Close the map" tabindex="-1"></button><div class="u-map-in">'
+      + '<div class="u-map-h"><b>Core</b><button type="button" class="u-map-x" data-map="1" aria-label="Close">\u00d7</button></div>'
+      + '<svg class="u-map-arc" viewBox="0 0 60 800" preserveAspectRatio="none" aria-hidden="true"><path d="M52 4 C -14 220 -14 580 52 796" vector-effect="non-scaling-stroke"/></svg>'
+      + '<nav class="u-tabs" role="tablist" aria-label="Core">' + TABS.map(function (x, i) {
+        var y = (i + 0.5) / n, bow = Math.round(34 * (2 * y - 1) * (2 * y - 1));   /* the rows follow the arc */
+        return '<div class="u-map-row" style="--bow:' + bow + 'px"><button type="button" id="core-tab-' + x[0] + '" role="tab" data-tab-ui="' + x[0] + '" tabindex="' + (x === t ? "0" : "-1") + '" aria-controls="core-panel" class="' + (x === t ? "on" : "") + '" aria-selected="' + (x === t) + '"><i>' + mapIcon(x[0]) + "</i>" + esc(x[1]) + "</button>"
+          + (x[2].length > 1 ? '<span class="u-map-p">' + x[2].map(function (p) { return '<button type="button" data-map-page="' + p[0] + '"' + (p[0] === panel ? ' class="on"' : "") + ">" + esc(p[1]) + "</button>"; }).join("") + "</span>" : "") + "</div>";
+      }).join("") + "</nav></div></div>";
+  }
   var TABS = [
     ["main", "Main", [["main", "Overview"]]],
     ["device", "Device", [["platform", "Platform"], ["monitor", "Monitor"], ["heat", "Heat Guard"], ["governor", "Governor"], ["net", "Network", 1]]],
@@ -114,7 +132,7 @@
   var WORK = { "health.repair": ["Health", "Repair", "assurance"], "mode.apply": ["Phone", "Workstation mode on", "phone"], "mode.restore": ["Phone", "Workstation mode off", "phone"],
     "platform.rebuild": ["Ports", "Build the ports page again", "models"], "ports.change": ["Models", "Change a port", "models"], "ports.shipped": ["Models", "Back to the shipped preset", "models"], "ports.cores": ["Models", "Find the fastest cores", "models"], "ports.compare": ["Models", "Compare the models", "models"],
     "ports.undo": ["Models", "Undo the last change of a port", "models"], "ports.stop": ["Models", "Stop a port", "models"], "ports.deep": ["Models", "Check the model on a port", "models"],
-    "ports.fetch": ["Models", "Get a model", "models"], "setup.removeOld": ["Setup", "Remove what an older version left", "assurance"], "setup.tools": ["Setup", "The Coder's tools", "assurance"],
+    "ports.fetch": ["Models", "Get a model", "models"], "setup.removeOld": ["Setup", "Remove what an older version left", "assurance"], "setup.tools": ["Setup", "The Coder's tools", "assurance"], "setup.all": ["Setup", "Install everything", "assurance"],
     "termux.connect": ["Setup", "Connect Termux", "run"], "diagnostics.run": ["Health", "Full check", "assurance"], "care.run": ["Health", "Upkeep", "assurance"],
     "online.on": ["Online", "Open the gate for an agent outside", "aurora"], "online.off": ["Online", "Shut the gate", "aurora"], "online.allow": ["Online", "Allow what the agent asked", "aurora"], "online.refuse": ["Online", "Refuse what the agent asked", "aurora"], "online.revoke": ["Online", "Send an agent out", "aurora"] };
   function stepOf(method, args) {
@@ -1088,7 +1106,7 @@
     var job = setupJob(s), failedSteps = setupStepsByState(s, "failed"), needsSteps = setupStepsByState(s, "needs");
     var setupRunning = stepRunning(s);
     if (setupStarting && (setupRunning || s.error || s.ready || failedSteps.length || needsSteps.length)) setupStarting = false;
-    var activeRunning = setupRunning || setupStarting || jobBusy === "setup.run" || jobBusy === "setup.mobile";
+    var activeRunning = setupRunning || setupStarting || jobBusy === "setup.run" || jobBusy === "setup.mobile" || jobBusy === "setup.all";
     if (activeRunning) {
       var liveLine = job ? (job.detail || ((job.title || job.id) + " is running...")) : "Starting setup...";
       h += TW().stat(liveLine, "busy");
@@ -1107,8 +1125,9 @@
       h += TW().stat((st.title || st.id) + ": " + (st.detail || "Waiting to continue."), "warn");
     });
     var lacks = (s.lines || []).filter(function (it) { return it.state !== "ok" && it.state !== "optional"; }).length;
+    var allRest = !s.tools || s.tools.some(function (it) { return it.state !== "ok" && it.id !== "tool:jadx"; });
     if (!activeRunning) h += TW().stat(lacks ? lacks + (lacks === 1 ? " part is" : " parts are") + " missing or old. Run setup puts everything in place, in order." : "Everything Meridian needs is in place.", lacks ? "warn" : "ok");
-    h += TW().acts(goBtn("setup.run", "Run setup", !!lacks) + '<button type="button" class="tw-b" data-check="1">Look again</button>');
+    h += TW().acts(goBtn("setup.run", "Run setup", !!lacks) + (allRest && !s.toolsRun ? goBtn("setup.all", "Install everything") : "") + '<button type="button" class="tw-b" data-check="1">Look again</button>');
     var whole = titles.filter(function (pair) { return !groups[pair[0]].some(function (it) { return it.state !== "ok"; }); });
     if (whole.length) h += TW().row("In place", whole.map(function (pair) { return pair[1] + (groups[pair[0]].length > 1 ? " " + groups[pair[0]].length : ""); }).join(" \u00b7 "), "");
     titles.forEach(function (pair) {
@@ -1163,7 +1182,7 @@
       var absent = tools.filter(function (it) { return it.state !== "ok" && it.id !== "tool:jadx"; }).length;
       h += TW().title("6. The Coder's tools (optional)", absent ? "Optional" : "Optional · all here");
       h += '<div class="u-note">They take apps apart and add languages; the Coder asks before it uses one. jadx is fetched by the Coder itself the first time.</div>';
-      if (s.toolsRun) h += '<div class="u-note">' + esc(s.toolsRun.detail || "Installing in Termux…") + "</div>";
+      if (s.toolsRun) h += '<div class="u-note">' + esc(s.toolsRun.detail || "Installing in Termux…") + (s.toolsRun.since ? " \u00b7 " + Math.max(1, Math.round((Date.now() - s.toolsRun.since) / 60000)) + " min so far" : "") + "</div>";
       if (s.toolsError) h += TW().stat("Not all were installed: " + s.toolsError, "bad");
       var names = function (ok) { return tools.filter(function (it) { return (it.state === "ok") === ok; }).map(function (it) { return it.words || it.id; }).join(" \u00b7 "); };
       if (names(true)) h += TW().row("Here", names(true), "");
@@ -1372,7 +1391,12 @@
     } else if (s.on) top += TW().acts('<button type="button" class="tw-b" data-online-off="1">Switch off</button>');
     if (onlineNote) top += TW().pre(onlineNote);
     h += box("Online access", top);
-    if (!s.on) return h;
+    if (!s.on) {
+      if (!online) return h;
+      h += box("How it goes", ["Choose how long, then Switch on. Core opens a tunnel and shows an address.", "Copy the address and add it in Claude or another agent as a custom connector.", "The agent asks to come in. Allow it here when both screens show the same number.", "It works with your apps. What changes something is asked on this phone, and only you can answer."].map(function (t, i) { return TW().row((i + 1) + ". " + t, "", ""); }).join(""));
+      h += box("What it can do then", kv([["Look and touch", "Meridian's own apps, after one Allow for an hour"], ["Ask every time", "installing, removing, links, commands"], ["Another app", "asked by its name"], ["Never", "banks, passwords, messages, Allow itself"]]));
+      return h;
+    }
     var ask = s.question;
     if (ask) h += box(ask.client + " wants: " + String(ask.tool).replace(/_/g, " "), TW().pre(ask.text) + onlineAnswer(ask.id, off), "waits for you");
     (s.waiting || []).forEach(function (w) {
@@ -1434,7 +1458,7 @@
     }
     if (r.why) return String(r.why);
     if (method === "health.repair" && r.outcome) return String(r.outcome) + (r.note ? ": " + String(r.note) : "");
-    if (method === "setup.run" || method === "setup.mobile") {
+    if (method === "setup.run" || method === "setup.mobile" || method === "setup.all") {
       if (alreadyRunning || r.running) return "Setup is already running.";
       if (r.ready) {
         var lines = Array.isArray(r.lines) ? r.lines : [];
@@ -1591,7 +1615,7 @@
     h += '<nav class="u-apps" id="core-apps" aria-label="Meridian\'s apps">' + W.CoreApps.rail(bridge() ? currentRosterState() : null) + "</nav>";
     var t = tabOf(panel), alone = panel === "apps" ? "Apps" : "Save & Exit";   /* these two are no category's page: no tab is lit on them */
     if (mode === "adv") {
-      h += '<nav class="u-tabs" role="tablist" aria-label="Core">' + TABS.map(function (x) { return '<button type="button" id="core-tab-' + x[0] + '" role="tab" data-tab-ui="' + x[0] + '" tabindex="' + (x === t ? "0" : "-1") + '" aria-controls="core-panel" class="' + (x === t ? "on" : "") + '" aria-selected="' + (x === t) + '">' + esc(x[1]) + "</button>"; }).join("") + "</nav>";
+      h += '<button type="button" class="u-where" data-map="1" aria-expanded="' + mapOpen + '"><i>' + mapIcon(t ? t[0] : "main") + "</i><b>" + esc(t ? t[1] : alone) + "</b><span>" + TABS.map(function (x) { return "<u" + (x === t ? ' class="on"' : "") + "></u>"; }).join("") + "</span></button>" + mapDrawer(t);
     }
     var panelAttrs = mode === "adv" ? ' id="core-panel" role="tabpanel" tabindex="0"' + (t ? ' aria-labelledby="core-tab-' + t[0] + '"' : ' aria-label="' + esc(alone) + '"') : "";
     h += '<main class="u-main"' + panelAttrs + '>';
@@ -1950,12 +1974,18 @@
     if (!b || b.disabled) return;
     var at = function (n) { return b.getAttribute(n); };
     if (b.hasAttribute("data-mode-ui")) { mode = at("data-mode-ui"); note = ""; draw(); return; }
-    if (b.hasAttribute("data-tab-ui")) { var t = TABS.filter(function (x) { return x[0] === at("data-tab-ui"); })[0]; if (t) { focusCategoryAfterDraw = true; show(t[2][0][0]); } return; }
+    if (b.hasAttribute("data-tab-ui")) { var t = TABS.filter(function (x) { return x[0] === at("data-tab-ui"); })[0]; if (t) { mapOpen = false; focusCategoryAfterDraw = true; show(t[2][0][0]); } return; }
     if (W.CoreFold.click(b)) { draw(); return; }
     var went = W.CoreApps.click(b); if (went) { note = went.note; if (went.page) { var said1 = note; show(went.page); note = said1; } if (note) draw(); return; }
     if (b.hasAttribute("data-tab") && at("data-tab").indexOf("more:") === 0) { moreOf = at("data-tab").slice(5); draw(); return; }
     if (b.hasAttribute("data-tab")) { show(at("data-tab")); return; }
-    if (b.hasAttribute("data-go")) { show(at("data-go")); return; }
+    if (b.hasAttribute("data-go")) {
+      /* the arrow beside the apps opens their page, and takes back to where one was (the owner, 30 December: a second tap did nothing) */
+      if (at("data-go") === "apps") { if (panel === "apps") { show(beforeApps && beforeApps !== "apps" ? beforeApps : "main"); return; } beforeApps = panel; }
+      show(at("data-go")); return;
+    }
+    if (b.hasAttribute("data-map")) { mapOpen = !mapOpen; draw(); return; }
+    if (b.hasAttribute("data-map-page")) { mapOpen = false; show(at("data-map-page")); return; }
     if (b.hasAttribute("data-au-studio")) { if (W.MeridianVoiceStudio && W.MeridianVoiceStudio.open) W.MeridianVoiceStudio.open(); return; }
     if (b.hasAttribute("data-learn-kind")) { learned.kind = at("data-learn-kind"); learned.offset = 0; draw(); return; }
     if (b.hasAttribute("data-learn-page")) { learned.offset = Math.max(0, learned.offset + Number(at("data-learn-page"))); draw(); return; }
@@ -2289,11 +2319,11 @@
     if (b.hasAttribute("data-start")) {
       if (jobBusy) return;
       var method = at("data-start");
-      var isSetupStart = method === "setup.run" || method === "setup.mobile";
+      var isSetupStart = method === "setup.run" || method === "setup.mobile" || method === "setup.all";
       var setupAlreadyRunning = isSetupStart && stepRunning(call("setup.state", {}) || {});
       jobBusy = method;
       if (isSetupStart) setupStarting = true;
-      note = method === "setup.mobile" ? "Starting setup on mobile data..." : method === "setup.run" ? "Starting setup..." : method === "setup.tools" ? "Installing the Coder's tools in Termux…" : method === "diagnostics.run" ? "Running the check in Termux…" : method === "care.run" ? "Running upkeep…" : method === "learn.run" ? "Exporting what the apps learned…" : "working…";
+      note = method === "setup.mobile" ? "Starting setup on mobile data..." : method === "setup.run" ? "Starting setup..." : method === "setup.all" ? "Setup first, then every other package. It goes on by itself." : method === "setup.tools" ? "Installing the Coder's tools in Termux…" : method === "diagnostics.run" ? "Running the check in Termux…" : method === "care.run" ? "Running upkeep…" : method === "learn.run" ? "Exporting what the apps learned…" : "working…";
       draw();
       if (isSetupStart) { watchSetup(); followSetup(); }
       start(method, {}, function (r) {
@@ -2310,6 +2340,7 @@
      by meridian-deck.js, which wraps this) */
   window.meridianCanBack = function () { return !!platSec || mode === "adv"; };
   window.meridianBack = function () {
+    if (mapOpen) { mapOpen = false; draw(); return true; }
     if (platSec) { platSec = ""; draw(); return "true"; }
     if (mode === "adv") { mode = "ez"; note = ""; draw(); return "true"; }
     return "false";

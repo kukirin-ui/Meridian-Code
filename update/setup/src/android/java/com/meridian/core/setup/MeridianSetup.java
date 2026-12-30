@@ -291,7 +291,7 @@ public final class MeridianSetup {
         Inventory inv;
         try { inv = lookTermux(c); }
         catch (Exception e) { set(c, "termuxsetup", "failed", e.getMessage() == null ? "Termux did not answer" : e.getMessage(), null); return false; }
-        if (inv.ready(bundle(c))) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); look(c); return false; }
+        if (inv.ready(bundle(c))) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); look(c); goOn(c); return false; }
         /* small or large, nothing is downloaded on mobile data without the owner's yes */
         String wait = inv.downloads() ? canDownload(c) : null; if (wait != null) { set(c, "termuxsetup", "needs", wait, null); return false; }
         set(c, "termuxsetup", "running", "starting in Termux", null);
@@ -551,27 +551,42 @@ public final class MeridianSetup {
      *  in one Termux job, recorded like every setup job; then Termux is looked at again. jadx stays the Coder's own fetch.
      *  Routed through the single package coordinator so it never overlaps another package job. */
     static final String TOOLS = "binutils radare2 openjdk-21 clang make";
-    public static JSONObject installTools(final Context c) {
+    /** every package Meridian can use: the Coder's tools, the other languages and ffmpeg ("Install everything", the owner, 30 December) */
+    static final String EVERY = TOOLS + " kotlin rust golang lua54 ruby perl php ffmpeg";
+    public static JSONObject installTools(final Context c) { return install(c, TOOLS, "the Coder's tools", false); }
+    /** one tap for all of it: setup first, then every other package; asked once, and it goes on by itself after setup */
+    public static JSONObject installAll(final Context c) {
+        prefs(c).edit().putBoolean("everything", true).apply();
+        tick(c, true);
+        return stateJson(c);
+    }
+    /** setup's own part is in place: what "Install everything" promised comes next */
+    private static void goOn(Context c) {
+        if (!prefs(c).getBoolean("everything", false)) return;
+        JSONObject r = install(c, EVERY, "every other package", true);
+        if (r.optBoolean("ok")) prefs(c).edit().remove("everything").apply();
+    }
+    private static JSONObject install(final Context c, final String TOOLS, final String called, final boolean after) {
         JSONObject out = new JSONObject();
         try {
             String wait = netOk(c) ? null : "Core's internet is off: Core › Health switches it on, or ask Aurora";
             if (wait != null) return out.put("ok", false).put("why", wait);
             if (!has(c, "com.termux") || !permitted(c)) return out.put("ok", false).put("why", "Termux first: run setup");
             synchronized (state) {
-                if (running || packages.hasJob("setup")) return out.put("ok", false).put("why", "setup is running");
+                if (!after && (running || packages.hasJob("setup"))) return out.put("ok", false).put("why", "setup is running");
                 if (state.has("toolsRun") || packages.hasJob("tools")) return out.put("ok", false).put("why", "already installing");
-                state.put("toolsRun", new JSONObject().put("detail", "installing " + TOOLS));
+                state.put("toolsRun", new JSONObject().put("detail", "installing " + TOOLS.replace(" ", ", ")).put("since", System.currentTimeMillis()));
             }
             publish(c);
             meridian.update.setup.PackageJobCoordinator.Job job;
             try {
-                job = packages.submit("tools", "Installing the Coder's tools", () -> {
+                job = packages.submit("tools", "Installing " + called, () -> {
                     try {
-                        SetupReporter.note(c, "the Coder's tools: pkg install " + TOOLS);
-                        JSONObject d = jobDoc(c, "setup-tools-", "pkg install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold " + TOOLS + " 2>&1 | tail -n 5; for t in " + TOOLS + "; do dpkg -s $t >/dev/null 2>&1 && echo \"HAVE $t\" || echo \"MISSING $t\"; done", 1_200_000, true, meridian.core.work.TermuxJobClass.Kind.DOWNLOAD);
+                        SetupReporter.note(c, called + ": pkg install " + TOOLS);
+                        JSONObject d = jobDoc(c, "setup-tools-", "pkg install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold " + TOOLS + " 2>&1 | tail -n 5; for t in " + TOOLS + "; do dpkg -s $t >/dev/null 2>&1 && echo \"HAVE $t\" || echo \"MISSING $t\"; done", after ? 5_400_000 : 1_200_000, true, meridian.core.work.TermuxJobClass.Kind.DOWNLOAD);
                         String text = d == null ? "" : d.optString("text");
                         java.util.List<String> left = Inventory.missing(TOOLS, text); String words = left.isEmpty() ? "installed" : "not installed: " + String.join(", ", left);
-                        SetupReporter.note(c, "the Coder's tools: " + words);
+                        SetupReporter.note(c, called + ": " + words);
                         try { lookTermux(c); } catch (Exception ignored) { }
                         synchronized (state) { state.remove("toolsRun"); if (!left.isEmpty()) state.put("toolsError", text.isEmpty() ? "Termux did not answer; " + words : text.substring(Math.max(0, text.length() - 400))); else state.remove("toolsError"); }
                         packages.finished(packages.active(), left.isEmpty(), words);
@@ -720,7 +735,7 @@ public final class MeridianSetup {
             if (preset == null) {
                 String owed = ok ? Inventory.notBuilt(text) : "";
                 if (!owed.isEmpty()) set(c, "termuxsetup", "failed", owed, null);
-                else if (ok) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); }
+                else if (ok) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); goOn(c); }
                 else set(c, "termuxsetup", "failed", failed != null ? failed : !d.optString("err").isEmpty() ? d.optString("err") : "Termux stopped before the end. Run setup goes on where it stopped", null);
             }
             synchronized (state) { state.put("presets", presetsJson(c)); state.remove("presetRun"); if (preset != null && !ok) state.put("presetError", failed == null ? "stopped" : failed); }
