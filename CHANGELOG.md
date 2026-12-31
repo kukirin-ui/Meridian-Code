@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.15 (2026-12-31)
+
+- **Large models begin sooner.** They get a short list of tools whatever you chose in Tweaks, and a model that is running reads its rules when Chat opens, not when you type.
+- **One call for a whole sum.** The calculator takes the whole expression and says the remainder of a division by itself; on the S26 each call saved is about 15 seconds.
+- **Only cards that fit.** A question in plain words gets a card only when the card shares a word with it.
+
 ## 4.2.14 (2026-12-30)
 
 - **Every model has a helper for sums.** The arithmetic in an answer is worked out again on the phone; a wrong sum goes back to the model once, with the right number. Models made for tools have the calculator from the first question on.

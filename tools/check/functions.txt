@@ -2188,6 +2188,7 @@ page chat MeridianPorts.writeEnsure
 page chat MeridianPreset.forModel
 page chat MeridianPreset.large
 page chat MeridianPreset.mixture
+page chat MeridianPreset.slow
 page chat MeridianPulse.adapters
 page chat MeridianPulse.advice
 page chat MeridianPulse.brief

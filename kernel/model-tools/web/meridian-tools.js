@@ -226,6 +226,14 @@
     if (v.about && /\.\d{16,}$/.test(t)) t = String(Number(Number(t).toPrecision(15)));
     return { text: t, exact: !v.about, value: Number(t) };
   }
+  /* a division of whole numbers that leaves something says what: one call instead of two */
+  function left(e) {
+    var m = /^(.+?)\/\s*(\d+)\s*$/.exec(String(e).trim().replace(/\u00f7/g, "/")), v; if (!m) return "";
+    if (/[-+]/.test(m[1].replace(/\([^()]*\)/g, ""))) return "";
+    try { v = calculate(m[1]); } catch (x) { return ""; }
+    var a = v.value, b = Number(m[2]); if (!v.exact || !(a >= 0) || a % 1 || !(b > 0) || a > 9e15 || a % b === 0) return "";
+    return " (" + Math.floor(a / b) + " whole, remainder " + a % b + ")";
+  }
   /* The sums in an answer, worked out again: "17 × 24 = 384", "384 screws (17 × 24)", "346 ÷ 9 = 38 remainder 4". The 35B wrote 384
      for 17 × 24 (the owner's test, 30 December) and every number after it was wrong too. Only what is surely a sum is judged:
      code, and numbers that can be read in two ways (1.234), are left alone.   -> { right, wrong: [{ sum, said, is }] } */
@@ -472,7 +480,7 @@
         return ask("phone", "do", { do: a.action, app: a.app || "", text: a.text || "" }, 60).then(function (r) { return r.verdict === "done" || r.verdict === "sent" ? phone(r.out && r.out.text || "Done.", a.action) : no("Not done: " + (r.out && r.out.text || r.why)); });
       },
       system_health: function () { return ask("assurance", "health", {}, 12).then(function (r) { return r.out && r.out.text ? phone(r.out.text, r.verdict) : no("Meridian's health could not be read: " + r.why); }); },
-      calculate: function (a) { try { var v = calculate(a.expression); return Promise.resolve(phone(a.expression.trim() + (v.exact ? " = " : " is about ") + v.text, (v.exact ? "" : "about ") + v.text)); } catch (e) { return Promise.resolve(no("It cannot be worked out: " + e.message + ".")); } }
+      calculate: function (a) { try { var v = calculate(a.expression), rest = left(a.expression); return Promise.resolve(phone(a.expression.trim() + (v.exact ? " = " : " is about ") + v.text + rest, (v.exact ? "" : "about ") + v.text)); } catch (e) { return Promise.resolve(no("It cannot be worked out: " + e.message + ".")); } }
     };
     function run(call) {
       var c = call && (call.function || call), v = validateCall(call);

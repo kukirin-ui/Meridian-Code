@@ -87,9 +87,9 @@ function toolsFor(lm) {
   const t = window.ModelLab && typeof ModelLab.toolScore === "function" ? ModelLab.toolScore(lm.name) : null;
   if (!(t ? t.s10 >= TOOLS_MIN : lm.toolCheck ? lm.toolCheck.ok : trained(lm))) return null;
   /* a large mixture reads about 20 tokens a second: the whole list would be a minute before its first word */
-  return window.MeridianPreset && MeridianPreset.large(lm) ? MeridianTools.list(0, FEW) : MeridianTools.list(realCtx(lm));
+  return window.MeridianPreset && MeridianPreset.slow(lm) ? MeridianTools.list(0, FEW) : MeridianTools.list(realCtx(lm));
 }
-const FEW = ["look_up", "calculate", "phone_status", "run_code"];
+const FEW = ["look_up", "calculate", "phone_status"];
 /* made to call tools by its makers (the model cards of Qwen3 and gpt-oss): it has them from the first question on. What this phone
    measured, or a check that failed here, comes before that */
 function trained(lm) { return /qwen-?3|gpt-?oss/i.test(String(lm.file || "") + " " + String(lm.name || "")); }
@@ -102,7 +102,7 @@ const TOOL_CHECK = [
 ];
 let toolChecking = false, toolJob = "";
 /* passed: for good. Failed: asked again after a day, for a model that was cut off or disturbed once had no tools for ever */
-function toolsKnown(lm) { return !lm.toolCheck && (trained(lm) || !!window.MeridianPreset && MeridianPreset.large(lm)) || !!lm.toolCheck && (lm.toolCheck.ok || Date.now() - lm.toolCheck.at < 86400000); }
+function toolsKnown(lm) { return !lm.toolCheck && (trained(lm) || !!window.MeridianPreset && MeridianPreset.slow(lm)) || !!lm.toolCheck && (lm.toolCheck.ok || Date.now() - lm.toolCheck.at < 86400000); }
 async function checkTools(lm) {
   if (toolChecking || busy || !lm || toolsKnown(lm) || X.mesh.loaded !== lm.id || !window.MeridianTools || !window.MeridianJobs || !MeridianJobs.available() || (window.ModelLab && ModelLab.toolScore && ModelLab.toolScore(lm.name))) return;
   toolChecking = true; let right = 0, heard = 0;
@@ -360,7 +360,7 @@ function modelBy(id) { return meshModels().find(function (m) { return m.id === i
 function facts(m, why, need, old) {
   const auto = meshTune().auto && !X.mesh.lock && !!meshNext(m), path = (old ? old.path : []).concat([m.name]);
   return Object.assign({ line: 1, line1: "", tries: 0, hops: 0, again: false, grown: false }, old || {},
-    { id: m.id, name: m.name, billions: Number(paramsOf(m)) || 0, small: smallModel(m), need: need, level: need || meshLevel(m), why: old ? old.why.split(" · ")[0] + " · " + path.join(" → ") : why, path: path, canStep: auto, slow: !!(window.MeridianPreset && MeridianPreset.large(m)), calc: (toolsFor(m) || []).some(function (t) { return t.function.name === "calculate"; }) });
+    { id: m.id, name: m.name, billions: Number(paramsOf(m)) || 0, small: smallModel(m), need: need, level: need || meshLevel(m), why: old ? old.why.split(" · ")[0] + " · " + path.join(" → ") : why, path: path, canStep: auto, slow: !!(window.MeridianPreset && MeridianPreset.slow(m)), calc: (toolsFor(m) || []).some(function (t) { return t.function.name === "calculate"; }) });
 }
 function saying(status, name) { live = { id: "", text: "", status: status, seat: name }; paint(); }
 /* the largest model below this one whose file is on the phone: for one that does not fit into the free memory */

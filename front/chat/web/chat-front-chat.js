@@ -979,3 +979,9 @@ function bind() {
   // composer: autosize, Enter is a new line (phone keyboards)
   if (ta) { const fit = function () { ta.style.height = "auto"; ta.style.height = Math.min(116, ta.scrollHeight) + "px"; }; ta.addEventListener("input", fit); fit(); }
 }
+/* a large mixture that is running reads the rules as soon as Chat is open, not only when the owner begins to type: half a minute for
+   the first question. A model that is not running is not started for this. */
+if (typeof setTimeout === "function") setTimeout(function () {
+  const P = window.MeridianPortWin, S = window.MeridianPreset, m = X.mesh && modelBy(X.mesh.loaded);
+  try { if (m && S && S.slow(m) && P && P.state(MAIN_PORT).k === "up") chatCall("typing"); } catch (e) { /* the port is not known yet: it reads when he types */ }
+}, 2500);

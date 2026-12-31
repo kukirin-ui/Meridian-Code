@@ -306,7 +306,7 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
     notes: plan ? plan.mind : 0, docs: !!(plan && plan.docs), examples: tiny || smallM ? 1 : 2, slot: curRole, proven: route && (route.intent === "diagnose" || route.intent === "code") ? { error: { text: text }, max: tiny ? 1 : 2 } : undefined }, { from: "chat" });
   /* a plain question of the world gets no card that only shares its everyday words ("Answer in two sentences" brought the card
      "Ask a model (engine/answer)", 400 tokens of nothing to do with the sky) */
-  if (local && know.output && know.output.cards && route && /^(question|research|creative|smalltalk)$/.test(route.intent) && !know.output.task && !cardsFit(text, know.output.cards)) know.output = Object.assign({}, know.output, { text: "", cards: [] });
+  if (local && know.output && know.output.cards && route && !/^(diagnose|code)$/.test(route.intent) && !know.output.task && !cardsFit(text, know.output.cards)) know.output = Object.assign({}, know.output, { text: "", cards: [] });
   const K = know.output || { text: "", note: "", cards: [], task: false }, of = function (f) { return K.cards.filter(function (c) { return f.indexOf(c.from) >= 0; }); };
   if (K.text) parts.push(K.text);
   of(["proven", "library", "learned", "skill", "dictionary", "lesson", "tree"]).forEach(function (c) { used.push(c.id); });
@@ -743,7 +743,7 @@ async function sendMessage() {
     turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + (rl === "hr" ? "[Reply in Croatian: the user wrote in Croatian.]" : "[Reply in English: the user wrote in English.]");
   }
   /* 2.4.5: without web results the first model may ask for one search with a NEED_WEB line */
-  if (onMesh && turnModel.calc && !shownLabel && (String(askText).match(/\d+/g) || []).length >= 2) turnPayload.text += "\n\n[Use the calculate tool for the sums.]";
+  if (onMesh && turnModel.calc && !shownLabel && (String(askText).match(/\d+/g) || []).length >= 2) turnPayload.text += "\n\n[Work it out with the calculate tool: the whole sum in one expression, like (12*5-7)/4. It also says the remainder.]";
   let needOk = !shownLabel && !ctx.web && !smallTalk(text) && /^(wanted|allowed)$/.test((await MeridianEngines.ask("research", "web", { text: text, local: !!onMesh, decide: true }, { from: "chat" })).verdict);
   if (needOk) turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + NEED_HINT;
   const escHint = "[If this needs knowledge or reasoning you do not have, reply with only the word ESCALATE.]";

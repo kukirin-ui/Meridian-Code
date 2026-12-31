@@ -12,4 +12,10 @@ let fails = 0;
   const r = JSON.parse(a.run("JSON.stringify(MeridianTools.sums(" + JSON.stringify(x[1]) + "))")), got = r.wrong.length ? r.wrong.map((w) => w.said + "/" + w.is).join() : "ok" + r.right, good = got === x[0] || x[0].indexOf("/") > 0 && got === x[0];
   console.log((good ? "ok   " : "FAIL ") + x[0] + "  " + JSON.stringify(x[1]).slice(0, 60) + (good ? "" : "  | " + JSON.stringify(r))); if (!good) fails++;
 });
+(async function () {
+  const S = "MeridianTools.session({ ask: function () {} }).run({ function: { name: 'calculate', arguments: JSON.stringify({ expression: ";
+  for (const x of [["(17*24-38)/9", "(41 whole, remainder 1)"], ["370/9", "(41 whole, remainder 1)"], ["12/4", ""], ["2+7/3", ""], ["7.5/2", ""]]) {
+    const r = await a.run(S + JSON.stringify(x[0]) + " }) } })"), good = x[1] ? r.text.indexOf(x[1]) > 0 : !/remainder/.test(r.text); console.log((good ? "ok   " : "FAIL ") + r.text); if (!good) fails++;
+  }
 console.log(fails ? fails + " failed" : "all ok"); process.exit(fails ? 1 : 0);
+})();

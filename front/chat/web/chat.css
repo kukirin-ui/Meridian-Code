@@ -59,6 +59,7 @@ svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke
 .x-thumb{width:96px;height:72px;object-fit:cover;border-radius:12px;border:1px solid var(--x-line)}
 .x-file{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:var(--th-sunk, rgba(0,0,0,.22));font-size:12px}
 .x-file b{display:block;font-size:12px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.x-file small{color:var(--x-mut)}
+#xtimer{white-space:nowrap}
 .x-status{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:rgba(79,209,255,.08);border:1px solid rgba(79,209,255,.32);font-size:12.5px;margin-bottom:6px}
 .x-status em{font-style:normal;color:var(--x-mut)}
 .x-pulse{width:8px;height:8px;border-radius:50%;background:var(--x-b);animation:xpulse 1.2s ease-in-out infinite}

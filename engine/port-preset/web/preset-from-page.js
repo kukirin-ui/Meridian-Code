@@ -12,6 +12,8 @@
   }
   /* larger than the memory a model gets here, and the owner did not choose where it runs */
   function large(m) { return !!m && mixture(m) && Number(m.bytes) > 6e9 && !((m.tune || {}).backend); }
+  /* it reads about 25 tokens a second, wherever its owner runs it: what is sent to it is kept short */
+  function slow(m) { return !!m && mixture(m) && Number(m.bytes) > 6e9; }
   function presetFor(port, m, tu, role) {
     role = role || "chat"; tu = tu || portTune(meshTuneFor(m), m, port);
     var prof = W.MeridianPorts ? W.MeridianPorts.profile(port) : "gpu", build = prof === "package" ? "package" : prof === "cpu" || prof === "moe" ? prof : "gpu";
@@ -47,5 +49,5 @@
       WAIT: String(port === MAIN_PORT ? 240 : 180), LORA: lora, SPEC: spec };
     return ["ROLE", "PORT", "BUILD", "MODEL", "CTX", "THREADS", "CORES", "NGL", "ARGS", "WAIT", "LORA", "SPEC"].map(function (k) { return k + "='" + v[k] + "'"; }).join("\n") + "\n";
   }
-  W.MeridianPreset = { forModel: presetFor, large: large, mixture: mixture };
+  W.MeridianPreset = { forModel: presetFor, large: large, mixture: mixture, slow: slow };
 })(window);
