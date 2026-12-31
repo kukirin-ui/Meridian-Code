@@ -399,6 +399,8 @@ public class ScriptsTest {
         String unsure = "\n  Window #3 Window{9a1 u0 NotificationShade}:\n    mViewVisibility=0x0 mHaveFrame=true\n";
         assertEquals("the shade's window without a word on isVisible, and shown", "6|COVERED|", farWindows("far.shot", chat, "", unsure, "family"));
         assertEquals("the windows could not be read: no picture", "6|COVERED|", farWindows("far.shot", chat, "", "", "family"));
+        String other = "\n  Window #3 Window{9a1 u0 com.meridian.chat/.Main}:\n    isVisible=true\n";
+        assertEquals("no shade window recognised: no picture", "6|COVERED|", farWindows("far.shot", chat, "", other, "family"));
     }
     @Test public void anAgentRemovesOnlyWhatWasAddedAndNeverItsOwnGround() throws Exception {
         assertEquals("0|Success|pm uninstall org.example.app", far("far.remove", "x/y", "", "org.example.app"));

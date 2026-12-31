@@ -199,7 +199,34 @@ def write_seed(path, model, rows):
 
 def say(text):
     """a line of the build log with its time, so a build that stopped shows when and after which batch"""
-    print(time.strftime("%Y-%m-%d %H:%M:%S ") + text, flush=True)
+    line = time.strftime("%Y-%m-%d %H:%M:%S ") + text
+    print(line, flush=True)
+    # Core starts a rebuild without keeping its output: the file is where the reason for a stop can be read afterwards
+    try:
+        log = Path.home() / ".meridian" / "build-vectors.log"
+        if log.exists() and log.stat().st_size > 200_000: log.replace(log.with_suffix(".log.old"))
+        with log.open("a", encoding="utf-8") as f: f.write(line + "\n")
+    except OSError:
+        pass
+
+
+# seconds waited before the second and the third try of a batch
+RETRY_WAITS = (1, 3)
+
+
+def ask(url, texts, model, timeout):
+    """request_embeddings, tried three times: one refused or dropped request must not end a build of thousands of cards"""
+    for attempt in range(len(RETRY_WAITS) + 1):
+        try:
+            return request_embeddings(url, texts, model, timeout)
+        except Exception as e:
+            why = type(e).__name__ + ": " + str(e)
+            if hasattr(e, "read"):
+                try: why += " | " + e.read().decode("utf-8", "replace")[:300]
+                except Exception: pass
+            say(f"FAILED try {attempt + 1}: {why}")
+            if attempt == len(RETRY_WAITS): raise
+            time.sleep(RETRY_WAITS[attempt])
 
 
 def index_path(pack):
@@ -313,7 +340,7 @@ def main():
             texts = [doc_text(c, doc_prefix) for c in batch]
             t0 = time.time()
             say(f"ASKING {len(batch)} cards, {len(done)} / {len(cards)} done")
-            vectors = request_embeddings(args.url, texts, args.model, args.timeout)
+            vectors = ask(args.url, texts, args.model, args.timeout)
             if not vectors: continue
             dim = len(vectors[0])
             if dim_seen and dim != dim_seen: raise RuntimeError("embedding dimension changed during indexing")

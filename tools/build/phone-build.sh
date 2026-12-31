@@ -91,7 +91,8 @@ cat "$OUT/SHA256SUMS.txt"
 if [ "$MODE" = all ] && [ -z "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ]; then
   git -C "$ROOT" rev-parse HEAD > "$OUT/SOURCE_COMMIT"
 elif [ "$MODE" = all ]; then
-  echo "uncommitted changes" > "$OUT/SOURCE_COMMIT"
+  { printf 'uncommitted changes: '; git -C "$ROOT" status --porcelain 2>/dev/null | head -n 8 | tr '\n' ' '; echo; } > "$OUT/SOURCE_COMMIT"
+  echo "NOTE these APKs cannot be released: $(cat "$OUT/SOURCE_COMMIT")"
 else
   rm -f "$OUT/SOURCE_COMMIT"
 fi

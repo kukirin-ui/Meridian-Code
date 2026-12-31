@@ -66,7 +66,7 @@ final class Scripts {
     static final Pattern FILM = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,60}");
     /** A picture for an agent shows no notification of another app. The shade pulled down takes the focus and is refused above;
         a heads-up notification lies over the app without taking it, so the windows are read: the shade's window is on screen
-        while the shade or a heads-up shows. 1: none of it is on screen. 0: it is. 2: the windows could not be read. */
+        while the shade or a heads-up shows. 1: none of it is on screen. 0: it is. 2: the windows could not be read, or no shade window is among them (Android always has one, so it was not recognised). */
     static final String FAR_COVER = "far_covered() {\n"
         + "  wins=$(dumpsys window windows 2>/dev/null)\n"
         + "  printf '%s\\n' \"$wins\" | grep -q 'Window #[0-9]' || return 2\n"
@@ -76,7 +76,7 @@ final class Scripts {
         + "    shade && /isVisible=/ { saw = 1 }\n"
         + "    shade && /isVisible=true/ { vis = 1 }\n"
         + "    shade && /mViewVisibility=0x0([^0-9a-f]|$)/ { zero = 1 }\n"
-        + "    END { if (vis) exit 0; if (found && !saw && zero) exit 0; if (found && !saw) exit 2; exit 1 }\n"
+        + "    END { if (vis) exit 0; if (!found) exit 2; if (!saw && zero) exit 0; if (!saw) exit 2; exit 1 }\n"
         + "  '\n"
         + "}\n";
     static final String FAR_CLEAR = "far_covered; [ $? -eq 1 ] || { echo COVERED; exit 6; }\n";
