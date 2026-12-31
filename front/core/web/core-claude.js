@@ -90,10 +90,10 @@
     ["4.2.2", "The microphone stayed on", "One tap kept listening. Now a tap is one sentence."],
     ["4.2.2", "\"Memory critical\" with 61% free", "Core showed its own memory as if it were the phone's."],
     ["4.2.2", "Aurora covered the page", "She waits for What's new, and shrinks while you work."],
-    ["", "Gaming shows the GPU at 0%", "Not checked yet whether that is a real reading."],
-    ["", "Other apps' notifications show in pictures", "A picture for an agent should leave them out."],
+    ["", "Gaming shows the GPU at 0%", "A GPU sensor that always reads 0 was taken as the reading. Only a sensor that reads above 0 is taken now; when every one reads 0, Gaming shows it as unknown. To be checked on the phone."],
+    ["", "Other apps' notifications show in pictures", "A heads-up notification lies over the app without taking the focus. A picture for an agent is now refused while the shade's window is on screen, or when the windows cannot be read. To be checked on the phone."],
     ["", "Setup and the theme page are long", "They need about three screens at 85%."],
-    ["", "Search by meaning did not finish its index", "32 of 3,544 cards on 29 December. To be looked at on the phone."]
+    ["", "Search by meaning did not finish its index", "32 of 3,544 cards on 29 December. The build now adds each batch to its partial file instead of rewriting all of it, goes on from it even when the caller did not say resume, and writes the time of every batch to its log. Why it stopped is not known yet: to be looked at on the phone."]
   ];
   var WORDS = { phone_look: "Looked at the screen", phone_touch: "Touched the screen", phone_record: "Filmed the screen", phone_status: "Read the phone's state", phone_action: "Did a phone action", app_open: "Opened an app", app_stop: "Stopped an app", app_log: "Read an app's log",
     app_list: "Listed the apps", app_install: "Installed an app", app_remove: "Removed an app", run_command: "Ran a command", run_code: "Ran a program", self_test: "Ran Self-Test", system_health: "Read Health", switches: "Used the switches", back_to_chat: "Brought you back to the chat", tell_owner: "Wrote to you",

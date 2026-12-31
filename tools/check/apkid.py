@@ -2,6 +2,7 @@
 """Is this APK the app and the version its file name says? Read from the APK's own manifest, not from the name.
 
     python3 tools/check/apkid.py <app>=<file.apk> ...     app: core, chat, gaming, parallel, nullcloud
+    python3 tools/check/apkid.py --source <folder>        the folder's APKs were built from this commit (SOURCE_COMMIT)
 
 The package must be the one in front/<app>/src/android/AndroidManifest.xml, versionCode and versionName the ones in
 front/<app>/conf/version.properties, and the APK must not be a debug build. Every file that is wrong is named with what it
@@ -80,7 +81,27 @@ def wrong(app, path, root=ROOT):
     return "; ".join(bad)
 
 
+def source(folder, root=ROOT):
+    """-> why the APKs in this folder are not this commit's, "" when they are (SOURCE_COMMIT, written by phone-build.sh)"""
+    import subprocess
+    try:
+        head = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        head = ""
+    if not head: return "this is not a git clone, so the commit the APKs were built from cannot be checked"
+    try:
+        got = open(os.path.join(folder, "SOURCE_COMMIT"), encoding="utf-8").read().strip()
+    except OSError:
+        return "the folder does not say which commit its APKs were built from (no SOURCE_COMMIT; built before this check?)"
+    if got != head: return "its APKs were built from %s, this is commit %s" % (got or "nothing", head)
+    return ""
+
+
 def main(args):
+    if len(args) == 2 and args[0] == "--source":
+        why = source(args[1])
+        print("%s %s: %s" % ("WRONG" if why else "ok   ", args[1], why or "built from this commit"))
+        return 1 if why else 0
     if not args or any("=" not in a for a in args): raise SystemExit(__doc__)
     bad = 0
     for a in args:

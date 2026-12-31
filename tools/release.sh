@@ -129,6 +129,15 @@ NOTES="$STAGE/notes.md"
   echo "Found a problem? Use Report a problem in any app's Settings, or open an issue here."
 } > "$NOTES"
 
+# A version already published is published again only from the commit its tag stands on. Otherwise the new APKs would
+# replace the old ones while the tag still names the old commit.
+if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+  tag_commit=$(gh api "repos/$REPO/commits/$TAG" --jq .sha 2>/dev/null || true)
+  [ -n "$SRC_SHA" ] || { echo "This is not a git clone, so it cannot be told which commit $TAG was published from. Nothing was published." >&2; exit 1; }
+  [ -n "$tag_commit" ] || { echo "GitHub did not say which commit $TAG stands on. Nothing was published." >&2; exit 1; }
+  [ "$tag_commit" = "$SRC_SHA" ] || { echo "$TAG already exists and stands on commit $tag_commit, this is $SRC_SHA. Publishing again would replace its APKs while the tag stays on the old commit. Nothing was published. Release a new version instead." >&2; exit 1; }
+fi
+
 # 5. show, ask, publish
 echo
 echo "Release notes:"
@@ -150,7 +159,7 @@ fi
 # multi-file upload aborts at the first timeout; per-file retries preserve assets
 # already uploaded and resume safely on the next run.
 if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-  echo "$TAG already exists; preserving it and repairing missing/failed assets."
+  echo "$TAG already exists on this commit; preserving it and repairing missing/failed assets."
   gh release edit "$TAG" --repo "$REPO" --title "$TITLE" --notes-file "$NOTES" $FLAGS
 else
   gh release create "$TAG" --repo "$REPO" --title "$TITLE" --notes-file "$NOTES" ${SRC_SHA:+--target "$SRC_SHA"} $FLAGS

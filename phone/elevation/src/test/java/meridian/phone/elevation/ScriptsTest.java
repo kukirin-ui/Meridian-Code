@@ -363,12 +363,15 @@ public class ScriptsTest {
     }
 
     /** far.*: run in a real shell with a played Android; the focus decides, not the activity on top */
-    private static String far(String op, String focus, String notes, String... args) throws Exception {
+    /** the windows as dumpsys window windows lists them: the shade's window, not on screen */
+    private static final String SHADE_HIDDEN = "\n  Window #3 Window{9a1 u0 NotificationShade}:\n    mViewVisibility=0x8 mHaveFrame=true mObscured=false\n    isOnScreen=false\n    isVisible=false\n";
+    private static String far(String op, String focus, String notes, String... args) throws Exception { return farWindows(op, focus, notes, SHADE_HIDDEN, args); }
+    private static String farWindows(String op, String focus, String notes, String wins, String... args) throws Exception {
         Path d = Files.createTempDirectory("far"); String log = d + "/did";
-        String[][] fake = { { "dumpsys", "case \"$1\" in window) echo '  mCurrentFocus=Window{4e3f u0 " + focus + "}';; activity) echo '  topResumedActivity=ActivityRecord{1 u0 com.meridian.chat/com.meridian.shell.MainActivity t9}';; esac" }, { "cmd", "echo '" + notes + "'" }, { "input", "echo \"input $*\" >> " + log },
+        String[][] fake = { { "dumpsys", "case \"$1\" in window) echo '  mCurrentFocus=Window{4e3f u0 " + focus + "}'; printf '%s' \"$WINS\";; activity) echo '  topResumedActivity=ActivityRecord{1 u0 com.meridian.chat/com.meridian.shell.MainActivity t9}';; esac" }, { "cmd", "echo '" + notes + "'" }, { "input", "echo \"input $*\" >> " + log },
             { "pm", "case \"$1\" in list) echo package:org.example.app;; *) echo \"pm $*\" >> " + log + "; echo Success;; esac" }, { "screencap", "echo \"cap\" >> " + log + "; echo png > \"$2\"" } };
         for (String[] f : fake) { Path x = d.resolve(f[0]); Files.write(x, ("#!/bin/sh\n" + f[1] + "\n").getBytes(StandardCharsets.UTF_8)); x.toFile().setExecutable(true); }
-        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", "sdcard() { :; }; " + Scripts.command(op, args, Ops.CORE).replace("HOME=/data/local/tmp;", "HOME=" + d + ";")); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
+        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", "sdcard() { :; }; " + Scripts.command(op, args, Ops.CORE).replace("HOME=/data/local/tmp;", "HOME=" + d + ";")); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.environment().put("WINS", wins); b.redirectErrorStream(true);
         Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim(); int e = p.waitFor();
         return e + "|" + out + "|" + (new File(log).exists() ? new String(Files.readAllBytes(Paths.get(log)), StandardCharsets.UTF_8).trim() : "");
     }
@@ -387,6 +390,15 @@ public class ScriptsTest {
         assertEquals("0|DONE com.meridian.chat|input tap 10 20", far("far.tap", chat, "0|com.example|7461|null|1", "family", "10", "20"));
         assertEquals("3|FRONT com.whatsapp|", far("far.shot", "com.whatsapp/x.Y", "", "family"));
         assertEquals("0|cG5nCg==|cap", far("far.shot", chat, "", "family"));
+        /* a heads-up lies over the app and does not take the focus: its picture is not sent */
+        String shown = "\n  Window #3 Window{9a1 u0 NotificationShade}:\n    mViewVisibility=0x0 mHaveFrame=true mObscured=false\n    isOnScreen=true\n    isVisible=true\n";
+        assertEquals("a heads-up is on screen", "6|COVERED|", farWindows("far.shot", chat, "", shown, "family"));
+        assertEquals("a heads-up is on screen", "6|COVERED|", farWindows("far.keep", chat, "", shown, "family", "chat-menu"));
+        String typed = "\n  Window #3 Window{9a1 u0 StatusBar}:\n    mAttrs={(0,0)(fillxfill) ty=NOTIFICATION_SHADE}\n    isVisible=true\n";
+        assertEquals("the shade's window known by its type", "6|COVERED|", farWindows("far.shot", chat, "", typed, "family"));
+        String unsure = "\n  Window #3 Window{9a1 u0 NotificationShade}:\n    mViewVisibility=0x0 mHaveFrame=true\n";
+        assertEquals("the shade's window without a word on isVisible, and shown", "6|COVERED|", farWindows("far.shot", chat, "", unsure, "family"));
+        assertEquals("the windows could not be read: no picture", "6|COVERED|", farWindows("far.shot", chat, "", "", "family"));
     }
     @Test public void anAgentRemovesOnlyWhatWasAddedAndNeverItsOwnGround() throws Exception {
         assertEquals("0|Success|pm uninstall org.example.app", far("far.remove", "x/y", "", "org.example.app"));

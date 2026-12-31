@@ -623,11 +623,13 @@ public final class PhoneRead {
         return 0;
     }
 
-    /** MainActivity.e. Percent, or -1. A remembered path is reused until it reads below 0. */
+    /** MainActivity.e. Percent, or -1. A remembered path is reused while it reads above 0. A sensor that reads 0 is not
+        trusted on its own: some GPU sensors always read 0 (Gaming showed 0%). The other sensors are asked, the first that
+        reads above 0 is taken, and when every readable one reads 0 the load is unknown (-1), not 0. */
     int gpuLoad() {
         if (gpuLoadPath.length() > 0) {
             int n = loadPct(gpuLoadPath);
-            if (n >= 0) return n;
+            if (n > 0) return n;
             gpuLoadPath = "";
         }
         String[] known = {
@@ -641,7 +643,7 @@ public final class PhoneRead {
         };
         for (String path : known) {
             int n = loadPct(path);
-            if (n >= 0) { gpuLoadPath = path; return n; }
+            if (n > 0) { gpuLoadPath = path; return n; }
         }
         File[] devs = new File("/sys/class/devfreq").listFiles();
         if (devs != null) {
@@ -658,7 +660,7 @@ public final class PhoneRead {
                     if (b > 0) n = (int) Math.min(100L, Math.round(a * 100.0 / b));
                     else n = -1;
                 } else n = loadPct(path);
-                if (n >= 0) { gpuLoadPath = path; return n; }
+                if (n > 0) { gpuLoadPath = path; return n; }
             }
         }
         return -1;

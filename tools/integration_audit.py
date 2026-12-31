@@ -55,7 +55,7 @@ def audit_html(app: str, out: Path) -> None:
             p = run(["node", "--check", str(f)])
             require(p.returncode == 0, f"{app}: JS syntax error in {rel}: {p.stderr[:500]}")
 
-def audit_native(app: str) -> None:
+def audit_native(app: str, assembled: Path) -> None:
     station = f"front/{app}"
     manifest = ROOT / station / "src/android/AndroidManifest.xml"
     require(manifest.is_file(), f"{app}: AndroidManifest missing")
@@ -87,8 +87,10 @@ def audit_native(app: str) -> None:
         cases = set(re.findall(r'case\s+"([^"]+)"', src))
         # the page is several files (core-page, core-models, core-theme-studio): a method may be called from any of them, and
         # names have capitals (elev.pairStart) or no dot (aurora, turbo)
-        pages = page + "".join(read(str(f.relative_to(ROOT))) for f in sorted((ROOT / "front/core/web").glob("*.js"))
-                               if f.name not in ("core-page.js", "mock-core.js"))
+        # every script the assembled Core page carries, also those from other stations (meridian-bus.js calls ask.run and
+        # ask.stop, meridian-walk.js selftest.page); the mock is not the page
+        pages = "".join(f.read_text(encoding="utf-8", errors="replace") for f in sorted(assembled.rglob("*.js"))
+                        if f.name != "mock-core.js")
         page_methods = set(re.findall(r'["\']([A-Za-z][A-Za-z0-9_.-]*)["\']', pages))
         require(bool(cases), "core: native bridge has no dispatch methods")
         require(cases <= page_methods | {"roster", "survival", "setup.removeOld"},
@@ -98,7 +100,7 @@ def main() -> int:
     for app in APPS:
         assets, out = app_assets(app)
         audit_html(app, out)
-        audit_native(app)
+        audit_native(app, out)
         count = sum(1 for p in out.rglob("*") if p.is_file())
         print(f"PASS {app}: assembled {count} web assets; native entrypoint/source closure inspected")
     # Shared frontend and bus contracts.

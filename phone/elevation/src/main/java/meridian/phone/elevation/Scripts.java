@@ -64,6 +64,22 @@ final class Scripts {
     static final String FAR = FAR_FRONT + "far_front; case \"$1:$FRONT\" in \"$FRONT:$FRONT\"|family:com.meridian.core|family:com.meridian.chat|family:com.meridian.shell.gaming|family:com.meridian.parallel|family:com.meridian.nullcloud) :;; *) echo \"FRONT $FRONT\"; exit 3;; esac\n";
     /** the numbers of Meridian's own questions among the notifications (OwnerQuestion: peer/online 7460, 7461 and 7462, front/shell 7440) */
     static final Pattern FILM = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,60}");
+    /** A picture for an agent shows no notification of another app. The shade pulled down takes the focus and is refused above;
+        a heads-up notification lies over the app without taking it, so the windows are read: the shade's window is on screen
+        while the shade or a heads-up shows. 1: none of it is on screen. 0: it is. 2: the windows could not be read. */
+    static final String FAR_COVER = "far_covered() {\n"
+        + "  wins=$(dumpsys window windows 2>/dev/null)\n"
+        + "  printf '%s\\n' \"$wins\" | grep -q 'Window #[0-9]' || return 2\n"
+        + "  printf '%s\\n' \"$wins\" | awk '\n"
+        + "    /Window #[0-9]+ Window\\{/ { shade = (tolower($0) ~ /notificationshade|heads.?up/); if (shade) { found = 1; saw = 0; vis = 0; zero = 0 }; next }\n"
+        + "    /ty=NOTIFICATION_SHADE/ { if (!shade) { shade = 1; found = 1; saw = 0; vis = 0; zero = 0 } }\n"
+        + "    shade && /isVisible=/ { saw = 1 }\n"
+        + "    shade && /isVisible=true/ { vis = 1 }\n"
+        + "    shade && /mViewVisibility=0x0([^0-9a-f]|$)/ { zero = 1 }\n"
+        + "    END { if (vis) exit 0; if (found && !saw && zero) exit 0; if (found && !saw) exit 2; exit 1 }\n"
+        + "  '\n"
+        + "}\n";
+    static final String FAR_CLEAR = "far_covered; [ $? -eq 1 ] || { echo COVERED; exit 6; }\n";
     static final String FAR_FREE = "cmd notification list 2>/dev/null | grep -qE '\\|com\\.meridian[a-z.]*\\|(7440|7460|7461|7462)\\|' && { echo ASKING; exit 4; }\n";
     static final String PRELUDE = "HOME=/data/local/tmp; mkdir -p \"$HOME/.meridian\" 2>/dev/null; chmod 700 \"$HOME/.meridian\" 2>/dev/null; [ -w \"$HOME/.meridian\" ] || { echo \"No folder of its own to work in.\"; exit 1; }\n";
     static final String PW_MON = "PV=$(cat /sys/class/power_supply/battery/voltage_now 2>/dev/null); PI=$(cat /sys/class/power_supply/battery/current_now 2>/dev/null)\n"
@@ -429,9 +445,11 @@ final class Scripts {
         add("far.key", null, 0, FAR + FAR_FREE + "input keyevent \"$2\" && echo \"DONE $FRONT\"\n", front, new Arg("KEY", Pattern.compile("KEYCODE_(BACK|HOME|ENTER|DEL)")));
         add("far.dump", null, 0, FAR + "f=\"$HOME/.meridian/far-dump.xml\"; rm -f \"$f\"\n"
             + "uiautomator dump \"$f\" >/dev/null 2>&1; r=$?; W=$FRONT; far_front; [ \"$FRONT\" = \"$W\" ] || { rm -f \"$f\"; echo \"FRONT $FRONT\"; exit 3; }; cat \"$f\" 2>/dev/null; rm -f \"$f\"; exit $r\n", front);
-        /* the app in front is asked again after the picture: what came over it in between is not sent out */
-        add("far.shot", null, 0, FAR + "f=\"$HOME/.meridian/far-shot.png\"; rm -f \"$f\"\n"
+        /* the app in front is asked again after the picture: what came over it in between is not sent out. A heads-up
+           notification does not take the focus, so the shade's window is looked at before and after the picture (far_covered) */
+        add("far.shot", null, 0, FAR + FAR_COVER + "f=\"$HOME/.meridian/far-shot.png\"; rm -f \"$f\"\n" + FAR_CLEAR
             + "screencap -p \"$f\" 2>/dev/null; W=$FRONT; far_front; [ \"$FRONT\" = \"$W\" ] || { rm -f \"$f\"; echo \"FRONT $FRONT\"; exit 3; }\n"
+            + "far_covered; [ $? -eq 1 ] || { rm -f \"$f\"; echo COVERED; exit 6; }\n"
             + "[ -s \"$f\" ] || { echo NOTHING; exit 1; }; base64 \"$f\"; rm -f \"$f\"\n", front);
         /* a film of the screen, in the phone's own Movies folder, for the owner. It ends by itself: after its seconds, or as soon as
            another app, the notifications or the lock screen is in front. screenrecord closes the file on INT, and stops at 180 s
@@ -443,7 +461,8 @@ final class Scripts {
             + "  done; wait $p; am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d \"file://$o\" ) >/dev/null 2>&1 </dev/null &\n"
             + "echo \"FILM $o\"\n", front, new Arg("SECONDS", Pattern.compile("[5-9]|[1-9][0-9]|1[0-7][0-9]|180")), new Arg("NAME", FILM));
         add("far.cut", null, 0, "p=$(pidof screenrecord) || { echo 'No film is being made.'; exit 0; }; kill -2 $p; sleep 2; echo STOPPED; ls -l /sdcard/Movies/Meridian | tail -n 1\n");
-        add("far.keep", null, 0, FAR + "d=/sdcard/Pictures/Meridian; mkdir -p \"$d\"; o=\"$d/$2.png\"; screencap -p \"$o\"; W=$FRONT; far_front; [ \"$FRONT\" = \"$W\" ] || { rm -f \"$o\"; echo \"FRONT $FRONT\"; exit 3; }\n"
+        add("far.keep", null, 0, FAR + FAR_COVER + FAR_CLEAR + "d=/sdcard/Pictures/Meridian; mkdir -p \"$d\"; o=\"$d/$2.png\"; screencap -p \"$o\"; W=$FRONT; far_front; [ \"$FRONT\" = \"$W\" ] || { rm -f \"$o\"; echo \"FRONT $FRONT\"; exit 3; }\n"
+            + "far_covered; [ $? -eq 1 ] || { rm -f \"$o\"; echo COVERED; exit 6; }\n"
             + "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d \"file://$o\" >/dev/null 2>&1; echo \"PICTURE $o\"\n", front, new Arg("NAME", FILM));
         add("far.films", null, 0, "ls -l /sdcard/Movies/Meridian /sdcard/Pictures/Meridian 2>/dev/null; pidof screenrecord >/dev/null 2>&1 && echo 'A film is being made now.'; true\n");
         add("far.open", null, 0, "[ \"$2\" = fresh ] && { am force-stop \"$1\"; sleep 1; }\n"

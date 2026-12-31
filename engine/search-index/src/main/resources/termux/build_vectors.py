@@ -197,6 +197,11 @@ def write_seed(path, model, rows):
     os.replace(tmp, path)
 
 
+def say(text):
+    """a line of the build log with its time, so a build that stopped shows when and after which batch"""
+    print(time.strftime("%Y-%m-%d %H:%M:%S ") + text, flush=True)
+
+
 def index_path(pack):
     return Path.home() / ".meridian" / ("cards-" + pack + ".vec")
 
@@ -245,19 +250,33 @@ def main():
                 return 0
         except Exception:
             pass
-    if args.resume and tmp.exists() and progress.exists():
+    # A partial build is gone on with wherever it stopped, also when the caller did not say --resume (Core's own rebuild
+    # after a model change does not): only a partial file of these cards and this model counts. A row cut off by a stop
+    # in the middle of writing it is left out, the rows before it stay.
+    if tmp.exists():
         try:
-            state = json.loads(progress.read_text(encoding="utf-8"))
-            if state.get("pack") == pack and state.get("model") == args.model:
-                for line in tmp.read_text(encoding="utf-8").splitlines()[1:]:
+            lines = tmp.read_text(encoding="utf-8").splitlines()
+            head = json.loads(lines[0]) if lines else {}
+            if head.get("pack") == pack and head.get("model") == args.model:
+                ids = {c["id"] for c in cards}
+                for line in lines[1:]:
                     p = line.split("\t")
-                    if len(p) == 3 and p[0] in {c["id"] for c in cards}:
+                    if len(p) != 3 or p[0] not in ids: continue
+                    try:
                         decoded = base64.b64decode(p[2], validate=True)
                         sc = float(p[1])
-                        if not decoded or not math.isfinite(sc) or sc <= 0: raise ValueError("invalid resumed row scale or vector")
-                        if dim_seen and len(decoded) != dim_seen: raise ValueError("resumed rows have mixed dimensions")
-                        dim_seen = len(decoded)
-                        done[p[0]] = line
+                    except ValueError:
+                        continue
+                    if not decoded or not math.isfinite(sc) or sc <= 0: continue
+                    if dim_seen and len(decoded) != dim_seen: raise ValueError("resumed rows have mixed dimensions")
+                    dim_seen = len(decoded)
+                    done[p[0]] = line
+                if done: say(f"RESUMED {len(done)} / {len(cards)} from {tmp.name}")
+            else:
+                tmp.unlink(missing_ok=True)
+        except ValueError as e:
+            if "mixed dimensions" in str(e): raise
+            done = {}
         except Exception:
             done = {}
     keys = {c["id"]: key(doc_text(c, doc_prefix)) for c in cards}
@@ -269,27 +288,47 @@ def main():
             if row is None or c["id"] in done or (dim_seen and len(row[1]) != dim_seen): continue
             dim_seen = len(row[1]); done[c["id"]] = encode_row(c["id"], row[1], row[0])
         print(f"INDEXED {len(done)} / {len(cards)}", flush=True)
-        if not done:
-            tmp.write_text(json.dumps({"model": args.model, "dim": 0, "n": len(cards), "pack": pack}) + "\n", encoding="utf-8")
+        header = {"model": args.model, "dim": dim_seen, "n": len(cards), "pack": pack}
+        # the partial file is only added to, one batch at a time: rewriting all of it after every 8 cards cost more the
+        # further the build was. Its header keeps the dimension it began with; the finished index gets the real one.
+        kept = set()
+        if tmp.exists():
+            kept = {l.split("\t")[0] for l in tmp.read_text(encoding="utf-8").splitlines()[1:]}
+        if not tmp.exists() or not kept >= set(done) or (tmp.read_bytes() and not tmp.read_bytes().endswith(b"\n")):
+            with tmp.open("w", encoding="utf-8") as f:
+                f.write(json.dumps(header, separators=(",", ":")) + "\n")
+                for c in cards:
+                    if c["id"] in done: f.write(done[c["id"]] + "\n")
+            kept = set(done)
+        else:
+            # rows a seed added are not in the partial file yet
+            with tmp.open("a", encoding="utf-8") as f:
+                for c in cards:
+                    if c["id"] in done and c["id"] not in kept: f.write(done[c["id"]] + "\n")
+        progress.write_text(json.dumps({"model": args.model, "pack": pack, "completed": len(done), "total": len(cards)}), encoding="utf-8")
         pending = [c for c in cards if c["id"] not in done]
+        began = time.time()
         for start in range(0, len(pending), args.batch):
             batch = pending[start:start + args.batch]
             texts = [doc_text(c, doc_prefix) for c in batch]
+            t0 = time.time()
+            say(f"ASKING {len(batch)} cards, {len(done)} / {len(cards)} done")
             vectors = request_embeddings(args.url, texts, args.model, args.timeout)
             if not vectors: continue
             dim = len(vectors[0])
             if dim_seen and dim != dim_seen: raise RuntimeError("embedding dimension changed during indexing")
             dim_seen = dim
+            rows = []
             for c, v in zip(batch, vectors):
                 q, scale = quantize(v)
                 done[c["id"]] = encode_row(c["id"], q, scale)
-            header = {"model": args.model, "dim": dim_seen, "n": len(cards), "pack": pack}
-            with tmp.open("w", encoding="utf-8") as f:
-                f.write(json.dumps(header, separators=(",", ":")) + "\n")
-                for c in cards:
-                    if c["id"] in done: f.write(done[c["id"]] + "\n")
+                rows.append(done[c["id"]])
+            with tmp.open("a", encoding="utf-8") as f:
+                f.write("".join(r + "\n" for r in rows))
+                f.flush()
+                os.fsync(f.fileno())
             progress.write_text(json.dumps({"model": args.model, "pack": pack, "completed": len(done), "total": len(cards)}), encoding="utf-8")
-            print(f"INDEXED {len(done)} / {len(cards)}", flush=True)
+            say(f"INDEXED {len(done)} / {len(cards)}, this batch {time.time() - t0:.1f} s, since the start {time.time() - began:.0f} s")
     if len(done) != len(cards):
         print(f"Incomplete: {len(done)} / {len(cards)}; rerun with --resume", file=sys.stderr)
         return 2

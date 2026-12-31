@@ -145,6 +145,7 @@ final class PhoneWork {
     private static Map<String, Object> why(ElevationResult r) {
         String t = (r.stdout == null ? "" : r.stdout).trim();
         if (r.exitCode == 3 && t.startsWith("FRONT")) return said(false, "Nothing was done: in front is " + t.substring(5).trim() + ", not the app this call is for. Open it with app_open, or name the app that is in front (NotificationShade: the notifications are down or the phone is locked).");
+        if (r.exitCode == 6) return said(false, "No picture was taken: a notification lies over the screen, or it could not be told that none does. Nothing of another app is sent out. Try again when the notifications are gone.");
         if (r.exitCode == 5) return said(false, "A film is already being made. Stop it first.");
         if (r.exitCode == 4) return said(false, "Nothing was touched: one of Meridian's questions waits for the owner on the screen.");
         if (t.startsWith("NOT_INSTALLED")) return said(false, "That app is not on this phone, or it has no screen of its own.");

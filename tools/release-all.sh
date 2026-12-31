@@ -1,6 +1,6 @@
 #!/bin/sh
 # Termux: the whole Meridian release with one yes.
-#   sh tools/release-all.sh            the five CI builds of this exact commit
+#   sh tools/release-all.sh            the same as phone: builds the five on this phone, then releases them
 #   sh tools/release-all.sh phone      builds the five on this phone first, in Termux (tools/build/phone-build.sh, the
 #                                      kit from tools/build/phone-kit.sh), then releases them
 #   sh tools/release-all.sh DIR        the five unsigned APKs already on the phone, in DIR
@@ -25,7 +25,8 @@ if ! cat "$PASSED" "$PASSED-quick" 2>/dev/null | grep -qx "$HEAD_SHA"; then
   echo "Testing this commit first ($HEAD_SHA). It is done once per commit."
   sh "$ROOT/tools/check/phone-test.sh" quick || fail "Not released: a test fails (named above). Nothing was built, signed or published."
 fi
-if [ "${1:-}" = phone ]; then
+if [ $# -eq 0 ] || [ "${1:-}" = phone ]; then
+  # no word, or "phone": the five are built on this phone. GitHub Actions has no minutes, so waiting for CI builds is no default any more.
   # build the five on this phone first (the kit: sh tools/build/phone-kit.sh), then release what was built
   sh "$ROOT/tools/build/phone-build.sh" "$HOME/mapk" || fail "The build on the phone stopped."
   set -- "$HOME/mapk"
@@ -66,6 +67,8 @@ if [ -n "$LOCAL" ]; then
   set --
   for app in $APPS; do set -- "$@" "$app=$LOCAL/meridian-$app-$VNAME-unsigned.apk"; done
   python3 "$ROOT/tools/check/apkid.py" "$@" || fail "Nothing was signed. Build this version again: sh tools/build/phone-build.sh"
+  # the same version can be built from different commits: the folder says which commit its APKs were built from
+  python3 "$ROOT/tools/check/apkid.py" --source "$LOCAL" || fail "Nothing was signed. Build this commit again: sh tools/build/phone-build.sh"
 fi
 
 BRANCH=$(git branch --show-current)

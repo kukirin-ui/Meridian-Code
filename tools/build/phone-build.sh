@@ -86,6 +86,15 @@ done
 
 echo
 cat "$OUT/SHA256SUMS.txt"
+# which commit the APKs in this folder were built from; release-all.sh checks it before it signs them. A build of Core
+# alone leaves the other four as they were, so it removes the record instead.
+if [ "$MODE" = all ] && [ -z "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ]; then
+  git -C "$ROOT" rev-parse HEAD > "$OUT/SOURCE_COMMIT"
+elif [ "$MODE" = all ]; then
+  echo "uncommitted changes" > "$OUT/SOURCE_COMMIT"
+else
+  rm -f "$OUT/SOURCE_COMMIT"
+fi
 echo "BUILD SUCCESS: $MODE"
 echo "$CORES_WORD"
 echo "Output: $OUT"
