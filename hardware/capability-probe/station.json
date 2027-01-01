@@ -1,0 +1,21 @@
+{
+  "station": 1,
+  "area": "hardware",
+  "id": "capability-probe",
+  "name": "Device capability probe",
+  "kind": "service",
+  "state": "proposed",
+  "purpose": "Measures this phone's real capabilities once (RAM free, AVF support, Vulkan/NPU/OpenCL presence, thermal headroom, process limits, 16 KB page alignment, SoC family) and publishes OBSERVED Mind cards that engine/fit and engine/router use for adaptive model size, backend choice and degraded Labs mode.",
+  "after": [
+    "kernel/json",
+    "hardware/memory-guard",
+    "engine/fit",
+    "care/pulse"
+  ],
+  "web_after": [],
+  "runs": "on-demand",
+  "every_min": 0,
+  "repair": "",
+  "manual": "On Core start and in Self-Test, probe the device and write capability cards so the rest of Meridian adapts instead of assuming Galaxy S26 behaviour.",
+  "probe": ""
+}
