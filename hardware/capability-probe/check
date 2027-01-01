@@ -1,0 +1,6 @@
+#!/bin/sh
+# proposed station — check passes only when the required files exist
+if [ -f station.json ] && [ -f CONTEXT.md ] && [ -f RULES.md ] && [ -f TASK.md ]; then
+  exit 0
+fi
+exit 1
