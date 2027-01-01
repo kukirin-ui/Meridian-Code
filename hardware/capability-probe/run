@@ -1,0 +1,3 @@
+#!/bin/sh
+# capability-probe is proposed; not yet runnable
+exit 3
