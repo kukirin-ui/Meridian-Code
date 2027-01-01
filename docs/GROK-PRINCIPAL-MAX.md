@@ -1,8 +1,16 @@
 # GROK Principal Max Plan — Making Meridian the Strongest Offline Android Workbench
 
 **Branch:** `grok-principal-max` (from `integration-audited` @ c8c768c)
-**Status:** Research + design collection. No runtime changes yet. All proposals require owner review, station ownership checks, and device evidence before implementation.
+**Status:** Research + design collection + first station scaffold. No runtime changes yet. All proposals require owner review, station ownership checks, and device evidence before implementation.
 **Author note:** Produced by Grok acting as Meridian Principal Engineer. Respects existing station boundaries, evidence-first rules, and AGENTS.md discipline.
+
+## Progress on this branch
+- [x] Research collected (Termux isolation limits, hybrid NPU/GPU/CPU patterns).
+- [x] `hardware/capability-probe` station scaffolded (station.json, CONTEXT.md, RULES.md, TASK.md, run/check stubs). State: proposed.
+- [x] Isolation + hybrid inference sketches added in `docs/GROK-ISOLATION-HYBRID.md`.
+- [ ] Owner prioritisation and device evidence for any runtime change.
+- [ ] Wire probe into engine/fit and engine/router.
+- [ ] Optional proot-distro path in fixer/sandbox.
 
 ## Goal
 Turn Meridian into the unambiguously strongest offline-first Android engineering + local multi-agent LLM system. Not by adding competing infrastructure, but by hardening, adapting, and accelerating what already exists (Core governor, elevation, Fixer sandbox, engine router, Mind, peer mesh, AVF Labs).
@@ -32,8 +40,8 @@ Turn Meridian into the unambiguously strongest offline-first Android engineering
 
 ## Proposed high-impact work (ordered by leverage)
 
-### 1. Device Capability Probe + Adaptive Execution (highest leverage)
-**New station candidate:** `hardware/capability-probe` (after `hardware/memory-guard`, `engine/fit`).
+### 1. Device Capability Probe + Adaptive Execution (highest leverage) — SCAFFOLDED
+**New station:** `hardware/capability-probe` (proposed, after `hardware/memory-guard`, `engine/fit`).
 - On Core start / Self-Test: measure RAM free, AVF presence, Vulkan/NPU/OpenCL availability, thermal headroom, process limits, 16 KB page support, SoC family.
 - Emit `OBSERVED` Mind cards + a device matrix fragment.
 - `engine/fit` and `engine/router` consume the probe to select:
@@ -43,17 +51,17 @@ Turn Meridian into the unambiguously strongest offline-first Android engineering
 - Degraded paths already partially exist; make them first-class and automatic.
 
 ### 2. Stronger Untrusted Code Isolation (proot-distro + capability tokens)
-**Extend** `fixer/sandbox` and `agent/coder` (do not create competing sandbox).
-- Optional proot-distro guest for model-generated or untrusted scripts (install Alpine or Debian once, reuse).
+**Extend** `fixer/sandbox` and `agent/coder` (do not create competing sandbox). See `docs/GROK-ISOLATION-HYBRID.md`.
+- Optional proot-distro guest for model-generated or untrusted scripts.
 - Core issues short-lived capability tokens; sandbox refuses work without valid token.
 - Explicit resource limits via elevation where shell user allows.
 - Update SECURITY.md and station RULES with precise limits (proot is not a VM).
 - Keep Node permission model + network-off for Media as the fast path.
 
 ### 3. Hybrid Inference Orchestrator
-**Extend** `engine/router`, `engine/fit`, `engine/start-port`, `engine/bench-runner`.
+**Extend** `engine/router`, `engine/fit`, `engine/start-port`, `engine/bench-runner`. See sketches document.
 - Runtime probe for Hexagon NPU / Vulkan / OpenCL vs CPU (reuse proven-settings pattern).
-- Prefer NPU or GPU for prefill when measured faster; fall back to CPU for decode (or full hybrid if llama.cpp supports in-process switch).
+- Prefer NPU or GPU for prefill when measured faster; fall back to CPU for decode.
 - Expose "Find the fastest cores / backends" already partially present; make it multi-backend and persist results as VERIFIED cards.
 - Thermal-aware: Heat Guard already exists; tie backend choice to current thermal headroom.
 
@@ -79,8 +87,8 @@ Turn Meridian into the unambiguously strongest offline-first Android engineering
 
 ## Immediate next steps on this branch
 1. Owner reviews this plan and prioritizes 1–2 items.
-2. Scaffold the highest-priority station (likely `hardware/capability-probe`) with CONTEXT/RULES/TASK + tests that run on Node/JVM.
-3. Add concrete probe scripts and wire into existing `engine/fit` contracts.
+2. Implement the pure probe logic inside `hardware/capability-probe` (JVM-testable) and the Android bridge.
+3. Add contract tests so `engine/fit` and `engine/router` accept the capability object.
 4. Device run on at least S26 + one other SoC before claiming improvement.
 
 ## Open questions / assumptions
