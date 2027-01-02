@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.3.0 (2027-01-02)
+
+- **Core has a door for Google, and you are the doorkeeper.** Core › Apps › GleGoo holds a rule for each Google service and one for all of Google Cloud: Off, Ask me, or Read freely. Whatever changes or deletes something is asked every time, and a list says how much left the phone.
+- **GleGoo, the sixth app, is being tried out.** It is only for Google: a talk with Gemini that can use your Drive, Gmail and Calendar when you allow it, pictures, speech, music, films and research, Python on a computer at Google, and 87 of Google's own doors for agents. It joins the release once it is proven.
+- **GleGoo cannot see the other apps.** It holds none of the family's permissions, so Android itself keeps it out of Chat, Parallel, Gaming, NullCloud, your models and your knowledge.
+
 ## 4.2.17 (2027-01-02)
 
 - **Platform says what can stop a job.** Core › Device › Platform tells whether the phone can start a Linux machine, how many background programs Android allows, its memory page size, and whether the kernel tells how long programs wait for memory.

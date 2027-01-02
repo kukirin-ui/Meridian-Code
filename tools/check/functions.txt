@@ -183,6 +183,12 @@ bridge GamingPhone.status
 bridge GamingPhone.stopSpeed
 bridge GamingPhone.sysRead
 bridge GamingPhone.version
+bridge GleGooActivity.copy
+bridge GleGooActivity.core
+bridge GleGooActivity.open
+bridge GleGooActivity.show
+bridge GleGooActivity.source
+bridge GleGooActivity.start
 bridge NcBridge.brain
 bridge NcBridge.clip
 bridge NcBridge.clipLink
@@ -1547,6 +1553,8 @@ core-call elev.reconnect
 core-call elev.state
 core-call elev.usb
 core-call family.look
+core-call google.rule
+core-call google.state
 core-call gov.state
 core-call health.evidence
 core-call health.leave
@@ -2461,6 +2469,8 @@ page core CoreClaude.link
 page core CoreClaude.word
 page core CoreFold.click
 page core CoreFold.row
+page core CoreGoogle.click
+page core CoreGoogle.page
 page core CoreHealth.page
 page core CoreHealth.record
 page core CoreHealth.sort

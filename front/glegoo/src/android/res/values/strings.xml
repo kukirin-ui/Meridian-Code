@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the one place where the name on the phone stands (the page has its own: web/glegoo.js NAME) -->
+<resources>
+    <string name="app_name">GleGoo</string>
+</resources>

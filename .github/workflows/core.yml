@@ -18,6 +18,7 @@ on:
       - 'cloud/platforms/**'
       - 'core/constitution/**'
       - 'core/fixer/**'
+      - 'core/google/**'
       - 'core/ledger/**'
       - 'core/reasoner/**'
       - 'core/secrets/**'

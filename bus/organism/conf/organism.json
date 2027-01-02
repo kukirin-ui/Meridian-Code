@@ -345,6 +345,25 @@
    "probe": "com.meridian.core.fixer.FixerProbe"
   },
   {
+   "id": "core/google",
+   "name": "Google's door",
+   "kind": "service",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "What Google may do: the owner's rule for each Google service (off, ask, read), the answer to every request of GleGoo before it leaves the phone, and the list of what left. GleGoo has no other way into Meridian.",
+   "depends": [
+    "kernel/json",
+    "bus/ports",
+    "core/settings",
+    "care/pulse"
+   ],
+   "category": "board",
+   "probe": "com.meridian.core.google.GoogleProbe"
+  },
+  {
    "id": "core/ledger",
    "name": "Trust Ledger",
    "kind": "store",
@@ -1261,6 +1280,7 @@
     "phone/elevation",
     "bus/ports",
     "core/settings",
+    "core/google",
     "front/theme",
     "front/shell",
     "core/secrets",
@@ -1315,6 +1335,22 @@
     "hardware/game-bubble",
     "hardware/network",
     "hardware/profiles"
+   ],
+   "category": "case",
+   "probe": ""
+  },
+  {
+   "id": "front/glegoo",
+   "name": "GleGoo",
+   "kind": "app",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "The one app that speaks with Google: a talk with Gemini that can use the owner's own Google services, pictures, speech, music, films and research, Python on a computer at Google, and 87 of Google's own doors for agents, each request by Core's rule and a change shown before it leaves the phone.",
+   "depends": [
+    "kernel/json"
    ],
    "category": "case",
    "probe": ""
@@ -3069,6 +3105,22 @@
    "kernel/facts"
   ],
   [
+   "core/google",
+   "kernel/json"
+  ],
+  [
+   "core/google",
+   "bus/ports"
+  ],
+  [
+   "core/google",
+   "core/settings"
+  ],
+  [
+   "core/google",
+   "care/pulse"
+  ],
+  [
    "core/ledger",
    "library/mind"
   ],
@@ -3594,6 +3646,10 @@
   ],
   [
    "front/core",
+   "core/google"
+  ],
+  [
+   "front/core",
    "front/theme"
   ],
   [
@@ -3747,6 +3803,10 @@
   [
    "front/gaming",
    "hardware/profiles"
+  ],
+  [
+   "front/glegoo",
+   "kernel/json"
   ],
   [
    "front/nullcloud",

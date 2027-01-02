@@ -12,6 +12,7 @@
   "core-heat.js": "front/core/web/core-heat.js",
   "core-fold.js": "front/core/web/core-fold.js",
   "core-apps.js": "front/core/web/core-apps.js",
+  "core-google.js": "front/core/web/core-google.js",
   "core-health.js": "front/core/web/core-health.js",
   "core-what.js": "front/core/web/core-what.js",
   "core-uefi.css": "front/core/web/core-uefi.css",

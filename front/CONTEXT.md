@@ -1,7 +1,7 @@
 # front
 
 <!-- INVENTORY-BEGIN (tools/gen/genstations.py writes this block) -->
-10 stations: 10 built. The full list with evidence is in docs/INVENTORY.md.
+11 stations: 11 built. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
 The five apps and their shared shell.
@@ -14,6 +14,7 @@ The five apps and their shared shell.
 - [`chat-kit`](chat-kit/CONTEXT.md) (store, built): Chat's page ground: the saved state every part of the Chat page shares (prefs, cfg, chats, X, the files store), the redraw request the app fills, and the small page tools (toast, haptic, icons, status line).
 - [`core`](core/CONTEXT.md) (app, built): Meridian Core: the family's IDE page, the manifest and the stations Core is made of.
 - [`gaming`](gaming/CONTEXT.md) (app, built): Meridian Gaming: the old gaming page, its manifest, and the phone bridge that is not already another station.
+- [`glegoo`](glegoo/CONTEXT.md) (app, built): The one app that speaks with Google: a talk with Gemini that can use the owner's own Google services, pictures, speech, music, films and research, Python on a computer at Google, and 87 of Google's own doors for agents,…
 - [`nullcloud`](nullcloud/CONTEXT.md) (app, built): Meridian NullCloud: the old page pointed at the stations that already own each file, and the phone bridge that is not already another station.
 - [`parallel`](parallel/CONTEXT.md) (app, built): Meridian Parallel: the old page pointed at the stations that already own each file, and the phone bridge that is not already another station.
 - [`shell`](shell/CONTEXT.md) (service, built): the apps: shell.

@@ -1,0 +1,20 @@
+{
+ "station": 1,
+ "area": "core",
+ "id": "google",
+ "name": "Google's door",
+ "kind": "service",
+ "state": "built",
+ "purpose": "What Google may do: the owner's rule for each Google service (off, ask, read), the answer to every request of GleGoo before it leaves the phone, and the list of what left. GleGoo has no other way into Meridian.",
+ "after": [
+  "kernel/json",
+  "bus/ports",
+  "core/settings",
+  "care/pulse"
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Google has one app in Meridian, GleGoo, and one door in Core. Core › Apps › GleGoo holds a rule for each Google service: Off, Ask me, or Read without asking. What changes or deletes something at Google is asked every time. GleGoo cannot see Chat, Parallel, Gaming, NullCloud, the models or the knowledge: Android itself keeps it out.",
+ "probe": "com.meridian.core.google.GoogleProbe"
+}

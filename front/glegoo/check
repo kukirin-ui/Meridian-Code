@@ -1,0 +1,4 @@
+#!/bin/sh
+# glegoo check: start | ready | alive
+echo "READY glegoo: compiled into GleGoo"
+exit 0

@@ -1,0 +1,12 @@
+{
+ "_doc": "GleGoo's www/: its own page and nothing of the family's.",
+ "include": {},
+ "www": {
+  "index.html": "front/glegoo/web/index.html",
+  "glegoo.css": "front/glegoo/web/glegoo.css",
+  "glegoo-colab.js": "front/glegoo/web/glegoo-colab.js",
+  "glegoo-ask.js": "front/glegoo/web/glegoo-ask.js",
+  "glegoo-make.js": "front/glegoo/web/glegoo-make.js",
+  "glegoo.js": "front/glegoo/web/glegoo.js"
+ }
+}

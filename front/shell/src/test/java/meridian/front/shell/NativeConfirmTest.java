@@ -104,6 +104,9 @@ public class NativeConfirmTest {
         for (String m : new String[] { "elev.pairStart", "elev.reconnect", "elev.usb", "mode.restore", "setup.run", "setup.mobile", "setup.tools", "termux.install",
                 "platform.rebuild", "care.run", "learn.run", "playbooks.check", "net.hard.enable", "net.hard.disable" })
             assertEquals(m, Decision.CONFIRM, core(m, "{}"));
+        assertEquals(Decision.ALLOW, core("google.state", "{}"));
+        assertEquals(Decision.CONFIRM, core("google.rule", "{\"service\":\"drive\",\"rule\":\"read\"}"));
+        for (String bad : new String[] { "{\"service\":\"drive\",\"rule\":\"always\"}", "{\"service\":\"bank\",\"rule\":\"read\"}", "{}" }) assertEquals(bad, Decision.DENY, core("google.rule", bad));
         assertEquals(Decision.CONFIRM, core("data.pub", "{\"port\":\"prm.theme\",\"v\":\"{}\"}"));
         Owner o = new Owner(); NativeConfirm nc = new NativeConfirm(o, new Clock());
         assertFalse(nc.pass(NativeConfirm.coreBridge("elev.reconnect", "{}"), "Allow elev.reconnect?", "elev.reconnect"));

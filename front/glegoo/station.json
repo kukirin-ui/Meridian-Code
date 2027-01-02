@@ -1,0 +1,16 @@
+{
+ "station": 1,
+ "area": "front",
+ "id": "glegoo",
+ "name": "GleGoo",
+ "kind": "app",
+ "state": "built",
+ "purpose": "The one app that speaks with Google: a talk with Gemini that can use the owner's own Google services, pictures, speech, music, films and research, Python on a computer at Google, and 87 of Google's own doors for agents, each request by Core's rule and a change shown before it leaves the phone.",
+ "after": [
+  "kernel/json"
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "GleGoo is the sixth app, only for Google. Add your own key from Google AI Studio and talk with Gemini: it reads pictures and files, runs code, and uses your Drive, Gmail, Calendar and the others when you allow it. Make pictures, speech, music, films and research under Make; what Google charges for says so first. For your Google account add the client file from your own project at Google and sign in to a service in your browser. Google's manuals, colors, icons and fonts need no account. GleGoo cannot see the other apps, and Core decides for each service: Off, Ask me, or Read freely."
+}

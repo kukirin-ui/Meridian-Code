@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GleGoo: the one app of Meridian that speaks with Google. It asks for none of the family's permissions, so Android refuses it at
+     every door of Chat, Parallel, Gaming, NullCloud and Core, except the one made for it (com.meridian.core.google). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.meridian.glegoo">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <permission android:name="com.meridian.permission.GLEGOO" android:protectionLevel="signature"/>
+    <uses-permission android:name="com.meridian.permission.GLEGOO"/>
+    <queries>
+        <package android:name="com.meridian.core"/>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <category android:name="android.intent.category.BROWSABLE"/>
+            <data android:scheme="https"/>
+        </intent>
+    </queries>
+    <application android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:extractNativeLibs="false" android:hardwareAccelerated="true" android:icon="@drawable/ic_launcher" android:label="@string/app_name" android:networkSecurityConfig="@xml/network" android:theme="@style/GleGoo">
+        <activity android:name="com.meridian.glegoo.GleGooActivity" android:configChanges="colorMode|density|fontScale|keyboard|keyboardHidden|layoutDirection|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- "Share" in another app: what is shared is laid beside the question; nothing goes out before the owner sends it -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+                <data android:mimeType="audio/*"/>
+                <data android:mimeType="video/*"/>
+                <data android:mimeType="text/*"/>
+                <data android:mimeType="application/pdf"/>
+                <data android:mimeType="application/json"/>
+            </intent-filter>
+            <!-- the browser's "Open GleGoo" after the sign-in, and Core's Open: they only bring the screen back, nothing is read from them -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="glegoo" android:host="back"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -37,11 +37,11 @@ public class CoreVpn extends VpnService {
     private static volatile ParcelFileDescriptor tun;
     private static volatile Consumer<Boolean> changed = on -> { };
 
-    /** the packages routed here: every family app (Ports.APPS) and Termux */
+    /** the packages routed here: every family app (Ports.APPS), Termux and GleGoo, the app that speaks with Google */
     public static String[] packages() {
-        String[] out = new String[Ports.APPS.length + 1];
+        String[] out = new String[Ports.APPS.length + 2];
         for (int i = 0; i < Ports.APPS.length; i++) out[i] = Ports.APPS[i][1];
-        out[Ports.APPS.length] = "com.termux";
+        out[Ports.APPS.length] = "com.termux"; out[Ports.APPS.length + 1] = "com.meridian.glegoo";
         return out;
     }
 

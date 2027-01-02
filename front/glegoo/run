@@ -1,0 +1,4 @@
+#!/bin/sh
+# glegoo run
+echo "ANDROID glegoo: Android code, it runs inside GleGoo"
+exit 0

@@ -17,6 +17,7 @@
   "phone/elevation",
   "bus/ports",
   "core/settings",
+  "core/google",
   "front/theme",
   "front/shell",
   "core/secrets",

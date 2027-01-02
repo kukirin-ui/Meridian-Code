@@ -1,6 +1,7 @@
 #!/bin/sh
 # The five Meridian apps built on this phone, in Termux only (the kit: sh tools/build/phone-kit.sh, once).
 #   sh tools/build/phone-build.sh [OUT]       all five (core, chat, gaming, parallel, nullcloud), unsigned, in OUT (~/mapk)
+#                                             and GleGoo, the sixth, which release-all.sh installs here and does not publish yet
 #   sh tools/build/phone-build.sh core [OUT]  Core only (also: sh tools/build/phone-build-core.sh [OUT])
 # Termux's clang, cargo, d8, aapt2 and aidl build everything; android.jar is the kit's. The Translator's engine
 # (libmeridian_lang.so, Mozilla's Bergamot) is the long part: it is built once for its pinned commit and kept in
@@ -46,7 +47,7 @@ echo "clang: $(clang --version | head -n 1)"
 echo "Translator: $MERIDIAN_LANG_PREBUILT"
 echo "Mode: $MODE"
 
-if [ "$MODE" = core ]; then APPS="core"; else APPS="core chat gaming parallel nullcloud"; fi
+if [ "$MODE" = core ]; then APPS="core"; else APPS="core chat gaming parallel nullcloud glegoo"; fi
 cd "$ROOT"
 mkdir -p "$OUT"
 OUT=$(CDPATH= cd -- "$OUT" && pwd)

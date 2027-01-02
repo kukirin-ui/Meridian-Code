@@ -1,0 +1,4 @@
+#!/bin/sh
+# google check: start | ready | alive
+echo "READY google: compiled into Core"
+exit 0

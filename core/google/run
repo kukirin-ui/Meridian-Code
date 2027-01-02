@@ -1,0 +1,4 @@
+#!/bin/sh
+# google run
+echo "ANDROID google: a provider, it runs inside Core"
+exit 0

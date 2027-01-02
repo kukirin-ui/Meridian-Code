@@ -26,6 +26,8 @@
     <uses-permission android:name="com.meridian.permission.CORE"/>
     <permission android:name="com.meridian.permission.ELEVATION" android:protectionLevel="signature"/>
     <uses-permission android:name="com.meridian.permission.ELEVATION"/>
+    <!-- GleGoo's one door (core/google): it holds this permission and none of the family's -->
+    <permission android:name="com.meridian.permission.GLEGOO" android:protectionLevel="signature"/>
 
     <queries>
         <package android:name="com.meridian.shell.gaming"/>
@@ -34,6 +36,7 @@
         <package android:name="com.meridian.chat"/>
         <package android:name="com.meridian.chat.private"/>
         <package android:name="com.meridian.nullcloud"/>
+        <package android:name="com.meridian.glegoo"/>
         <package android:name="com.termux"/>
         <!-- the chat apps an outside agent talks in: a tap on its message opens the one it is from (peer/online tell_owner) -->
         <package android:name="com.anthropic.claude"/>
@@ -183,6 +186,13 @@
             android:exported="true"
             android:readPermission="com.meridian.permission.FAMILY_PREFS"
             android:writePermission="com.meridian.permission.FAMILY_PREFS"/>
+        <!-- what Google may do: the one place in Meridian GleGoo can reach -->
+        <provider
+            android:name="com.meridian.core.google.GoogleDoor"
+            android:authorities="com.meridian.core.google"
+            android:exported="true"
+            android:readPermission="com.meridian.permission.GLEGOO"
+            android:writePermission="com.meridian.permission.GLEGOO"/>
         <!-- Core's stand-in: a small process of its own that keeps the apps' shared data working while Core's process is away -->
         <provider
             android:name="com.meridian.core.data.StandbyProvider"

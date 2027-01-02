@@ -147,6 +147,7 @@ public final class NativeConfirm {
         if ("core.data".equals(scope)) return "Allow theme publish?";
         if ("core.voice".equals(scope)) return "Allow Aurora's change?";
         if ("core.selftest".equals(scope)) return "Allow Core self-test?";
+        if ("core.google".equals(scope)) return "Google";
         if ("core.online".equals(scope)) return "Online access";
         return "Allow Core action?";
     }
@@ -159,6 +160,7 @@ public final class NativeConfirm {
         if ("core.data".equals(scope)) return "Publish the suite theme to Meridian apps (" + m + ").";
         if ("core.voice".equals(scope)) return m.endsWith("op=switch") ? "Switch a part of Meridian on or off, as you told Aurora." : "Download, remove, approve or reset Aurora voice models (" + m + ").";
         if ("core.selftest".equals(scope)) return "Run Core self-test diagnostics (" + m + ").";
+        if ("google.rule".equals(m)) return "Change what Google may do on this phone?";
         if ("online.on".equals(m)) return "Open the gate, so that an agent outside this phone can sign in and use Meridian's tools?";
         if ("online.allow".equals(m)) return "Allow what an agent outside this phone asks for?";
         return m;
@@ -366,6 +368,8 @@ public final class NativeConfirm {
         m("heat.set", bool("on"), num("limit", 30, 60), num("cool", 25, 58), num("wait", 0, 15), oneOf("work", "models", "coder", "fixer", "media", "tests", "jobs"), num("own", 0, 60));
         c("care.run", "core.care"); c("learn.run", "core.care"); c("playbooks.check", "core.care");
         c("net.hard.enable", "core.care"); c("net.hard.disable", "core.care");
+        /* what Google may do: a rule is changed with a yes of the owner, each time */
+        m("google.state"); c("google.rule", "core.google", need(oneOf("service", "gemini", "colab", "drive", "gmail", "calendar", "docs", "sheets", "slides", "tasks", "chat", "people", "workspace", "maps", "home", "devknow", "design", "stitch", "mapscode", "healthdev", "homedev", "paydev", "androidmgmt", "cloud")), need(oneOf("rule", "off", "ask", "read")));
         /* the gate for an agent outside the phone (peer/online): opening it and letting something through is confirmed; closing and refusing never wait */
         c("online.on", "core.online", need(num("hours", 1, 12))); c("online.allow", "core.online", need(str("id", 1, 80, IDS)));
         m("online.status"); m("online.trip"); m("online.answer", need(str("id", 1, 80, IDS)), need(str("text", 1, 2000, null))); m("online.off"); m("online.refuse", need(str("id", 1, 80, IDS))); m("online.revoke", need(str("grant", 1, 80, IDS)));

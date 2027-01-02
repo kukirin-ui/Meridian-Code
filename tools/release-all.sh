@@ -11,6 +11,7 @@
 # opens after Enter, and an app already at this build is skipped.
 # Before anything else the tests run on this commit (once per commit); a failing one stops the release. The quick ones when
 # the long ones have passed on this phone before (sh tools/check/phone-test.sh quick), otherwise the long ones.
+# GleGoo, the sixth app, is signed with them and installed on this phone last; it is not published until it is proven with Google.
 # The key password is asked once and stays on the phone.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -41,6 +42,7 @@ gh auth status >/dev/null 2>&1 || fail "gh is not logged in: gh auth login"
 [ -z "$(git status --porcelain)" ] || fail "There are changes not committed: commit what you want released first."
 
 VNAME=$(sed -n 's/^versionName=//p' front/core/conf/version.properties)
+PLUS=glegoo   # built, signed and installed here, not published yet
 APPS="core chat gaming parallel nullcloud"   # Core first: the order the installer opens them
 # the signed APKs stay in a folder of Termux's own until they are published: Download can be written by other apps on the phone
 SIGNED="${MF_DEST:-$HOME/.meridian/release}"; mkdir -p "$SIGNED" && chmod 700 "$SIGNED" || { echo "ERROR: cannot make $SIGNED" >&2; exit 1; }
@@ -99,7 +101,7 @@ After your one yes:$( [ -z "$PUSH" ] || printf '\n  0. pushes this commit to Git
   3. checks the five for 16 KB page alignment (tools/check/elf16k.py) and their signatures against the pinned family certificate
   4. publishes the five APKs and their checksums in $RELEASE_REPO
   5. updates the website ($SITE_REPO): What's new and the release history, then checks it is live
-  6. opens Android's installer for each of the five, Core first: tap Install on each
+  6. opens Android's installer for each of the five, Core first, and for GleGoo (only on this phone): tap Install on each
 SUMMARY
 printf '\nType yes to release %s: ' "$VNAME"
 IFS= read -r OK
@@ -137,6 +139,11 @@ for app in $APPS; do
   done
   MF_KEY_PASS="$MF_KEY_PASS" sh "$ROOT/tools/sign-app.sh" "$app" "$RUN"
 done
+# GleGoo, when it was built: a fault here stops none of the five
+for app in $PLUS; do
+  P="$LOCAL/meridian-$app-$VNAME-unsigned.apk"; [ -n "$LOCAL" ] && [ -s "$P" ] && MF_KEY_PASS="$MF_KEY_PASS" sh "$ROOT/tools/sign-app.sh" "$app" "$P" && continue
+  echo "$app was not signed: it is not installed this time." >&2; PLUS=""
+done
 unset MF_KEY_PASS   # only signing needs it: not the network programs after it
 # Android 15/16 16 KB pages: every 64-bit .so in the five signed APKs must have 16 KB PT_LOAD alignment and sit
 # uncompressed at a 16 KB offset inside the APK; nothing is published when one does not
@@ -151,7 +158,7 @@ printf '\n[3/3] Install: Android asks once for each app (Core first); tap Instal
 if command -v termux-open >/dev/null 2>&1; then
   # one installer at a time: the next opens only after Enter here, once Play Protect and Install are done for this one;
   # an app already at this build's versionCode is skipped
-  for app in $APPS; do
+  for app in $APPS $PLUS; do
     want=$(sed -n 's/^versionCode=//p' "$ROOT/front/$app/conf/version.properties")
     pkg="com.meridian.$app"; [ "$app" != gaming ] || pkg=com.meridian.shell.gaming
     have=$(cmd package list packages --show-versioncode "$pkg" 2>/dev/null | sed -n "s/^package:$pkg versionCode://p")

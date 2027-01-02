@@ -1006,7 +1006,7 @@
   function name(a) { return { core: "Core", chat: "Chat", gaming: "Gaming", parallel: "Parallel", nullcloud: "NullCloud" }[a] || a; }
   function drawApps() {
     if (!bridge()) return disconnected();
-    return W.CoreApps.page(currentRosterState(), rosterStateError);
+    return W.CoreApps.page(currentRosterState(), rosterStateError) + (W.CoreGoogle ? W.CoreGoogle.page(call("google.state", {})) : "");
   }
   /* the apps under the header, changed in place: they are looked at every ten seconds, and the page is not drawn again for them */
   function paintApps() {
@@ -2029,6 +2029,7 @@
     if (b.hasAttribute("data-mode-ui")) { mode = at("data-mode-ui"); note = ""; draw(); return; }
     if (b.hasAttribute("data-tab-ui")) { var t = TABS.filter(function (x) { return x[0] === at("data-tab-ui"); })[0]; if (t) { mapOpen = false; focusCategoryAfterDraw = true; show(t[2][0][0]); } return; }
     if (W.CoreFold.click(b)) { draw(); return; }
+    var goog = W.CoreGoogle && W.CoreGoogle.click(b, call); if (goog) { note = goog.note; draw(); return; }
     var went = W.CoreApps.click(b); if (went) { note = went.note; if (went.page) { var said1 = note; show(went.page); note = said1; } if (note) draw(); return; }
     if (b.hasAttribute("data-tab") && at("data-tab").indexOf("more:") === 0) { moreOf = at("data-tab").slice(5); draw(); return; }
     if (b.hasAttribute("data-tab")) { show(at("data-tab")); return; }

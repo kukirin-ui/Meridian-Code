@@ -508,6 +508,9 @@ public class CoreActivity extends Activity {
                     CoreVpn.stop(c);
                     notifyHardVpn(false, "Stopping hard offline.");
                 }); return new JSONObject().put("ok", true).put("pending", true).toString();
+                /* what Google may do (core/google): GleGoo only asks, the rules are changed here */
+                case "google.state": return com.meridian.core.google.GoogleDoor.stateJson(c, 60);
+                case "google.rule": { String why = com.meridian.core.google.GoogleDoor.rule(c, a.optString("service"), a.optString("rule")); return why == null ? com.meridian.core.google.GoogleDoor.stateJson(c, 60) : no(why); }
                 /* the platform profile (hardware/platform via core/work PlatformKeeper): read is quick, build runs on the worker */
                 case "platform.profile": { String pr = com.meridian.core.work.PlatformKeeper.profile(c); return pr != null ? pr : no("Core has not built the profile yet"); }
                 case "platform.ensure": return com.meridian.core.work.PlatformKeeper.ensure(c, false);
