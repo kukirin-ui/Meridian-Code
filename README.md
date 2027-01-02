@@ -15,14 +15,14 @@
 
 **What it is.** Five free Android apps that turn a phone into a workbench: talk to language models that run on the phone itself, find and repair faults in code, build Android apps, read and keep what is on the web, and see and set what the hardware does. Everything runs on the phone through Termux. No account, no root, no PC.
 
-**Large models, on the phone, without a cloud.** Measured on a Galaxy S26 with 12 GB of memory, with Meridian's own engine, which keeps the experts a model needs in memory and reads the rest from storage:
+**Large models, on the phone, without a cloud.** Measured on a Galaxy S26 with 12 GB of memory, with Meridian's own engine, which keeps the experts a model needs in memory and reads the rest from storage. The 35B was measured again on 30 and 31 December 2026, in real answers; the other three are from 28 and 29 December:
 
 | Model | Tokens a second |
 |---|---|
 | MiniCPM5 15B | 14 to 16 |
 | Qwen3.5 4B | 15 |
 | gpt-oss 20B | 8.7 |
-| Qwen3.6 35B | 5.4 |
+| Qwen3.6 35B | about 3 |
 
 Core › Models › Compare the models measures them on your phone, one after the other.
 

@@ -1,5 +1,27 @@
 [
  {
+  "version": "4.2.16",
+  "id": "v4216",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**The search index goes on by itself.** A build of Mind's index that was cut short starts again on its own; before, one broken line stopped every later build.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**No picture with your notifications in it.** When an agent you allowed asks for a picture of the screen, Core looks for open notifications before and after it, and refuses while they show.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**A chip that does not answer is \"unknown\", not 0 %.** The load of the graphics chip is shown only when its sensor really moves.",
+    "kind": ""
+   }
+  ]
+ },
+ {
   "version": "4.2.15",
   "id": "v4215",
   "date": "",

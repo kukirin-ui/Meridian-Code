@@ -301,11 +301,11 @@ def main():
                 if done: say(f"RESUMED {len(done)} / {len(cards)} from {tmp.name}")
             else:
                 tmp.unlink(missing_ok=True)
-        except ValueError as e:
-            if "mixed dimensions" in str(e): raise
-            done = {}
         except Exception:
-            done = {}
+            # a partial file that cannot be gone on with (a broken first line, rows of two sizes) is begun anew: kept, it
+            # would stop every later build at the same place
+            done = {}; dim_seen = 0
+            tmp.unlink(missing_ok=True)
     keys = {c["id"]: key(doc_text(c, doc_prefix)) for c in cards}
     if len(done) != len(cards):
         known = {}

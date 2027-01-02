@@ -88,7 +88,7 @@ def release(rel, latest):
         h += [f"        <li><span>{html(t)}</span></li>" for t in hl]
         h.append("      </ul>")
     # only what is new for the people who use the apps: never a full change list, never bug fixes (3.0.40 rule)
-    h.append(f'      <p class="wn-dl"><a href="history.html#{sid}">Everything new in {escape(version)}</a> · <a href="https://github.com/kukirin-ui/Meridian-Code/releases/tag/{escape(rel["tag"])}" target="_blank" rel="noopener">Download {escape(version)} and its checksums</a></p>')
+    h.append(f'      <p class="wn-dl"><a href="history.html#{sid}">Everything new in {escape(version)}</a> · <a href="https://github.com/kukirin-ui/Meridian-Code/releases/tag/{escape(rel["tag"])}" target="_blank" rel="noopener noreferrer">Download {escape(version)} and its checksums</a></p>')
     h.append("    </section>")
     return sid, version, "\n".join(h)
 
@@ -110,7 +110,7 @@ def build(page, rels):
     first = body.find('    <section class="doc')
     if first < 0: raise SystemExit("whatsnew: no release sections found")
     older = ('    <p class="wn-older"><a href="history.html">Every earlier release is in Documentation: Release history</a>'
-             ' · <a href="https://github.com/kukirin-ui/Meridian-Code/releases" target="_blank" rel="noopener">downloads on GitHub</a></p>\n')
+             ' · <a href="https://github.com/kukirin-ui/Meridian-Code/releases" target="_blank" rel="noopener noreferrer">downloads on GitHub</a></p>\n')
     body = body[:first].rstrip() + "\n\n" + "\n\n".join(p[2] for p in parts) + "\n\n" + older
     page = page[:main_open] + body + page[main_close:]
     # the version tabs: the releases on the page
@@ -119,7 +119,7 @@ def build(page, rels):
     # the first line says which release is the latest (3.0.11: also once it has its class, or it stayed on the first one)
     latest = rels[0]["version"]
     page = re.sub(r'(?s)(<header class="hero">.*?<h1>What\'s new</h1>\s*)<p(?: class="wn-latestline")?>.*?</p>',
-                  lambda m: m.group(1) + f'<p class="wn-latestline">Latest: <b>Meridian Family {escape(latest)}</b>. All five apps are updated together and signed by one certificate. <a href="https://github.com/kukirin-ui/Meridian-Code/releases/latest" target="_blank" rel="noopener">Download the latest release</a>.</p>',
+                  lambda m: m.group(1) + f'<p class="wn-latestline">Latest: <b>Meridian Family {escape(latest)}</b>. All five apps are updated together and signed by one certificate. <a href="https://github.com/kukirin-ui/Meridian-Code/releases/latest" target="_blank" rel="noopener noreferrer">Download the latest release</a>.</p>',
                   page, count=1)
     # a release shows as soon as it starts to come into view (a long one could never be 8% visible on a phone)
     page = page.replace("{ threshold: .08 }", "{ threshold: 0, rootMargin: \"0px 0px -10% 0px\" }")
@@ -131,8 +131,8 @@ def build(page, rels):
     return page
 
 
-def whole(page):
-    if len(page) < 10000 or "</html>" not in page[-2000:]: raise SystemExit("whatsnew: the page is not whole; nothing written")
+def whole(page, least=10000):
+    if len(page) < least or "</html>" not in page[-2000:]: raise SystemExit("whatsnew: the page is not whole; nothing written")
     return page
 
 
@@ -150,12 +150,34 @@ def home(page, rel):
 
 
 SITE = "https://kukirin-ui.github.io/meridian-site/"
-PAGES = ["", "whatsnew.html", "docs.html", "explore.html", "showcase.html", "history.html", "about.html", "licenses.html", "world.html"]
+# what a search engine is offered: no page that says noindex (world.html)
+PAGES = ["", "meridian-android-workbench.html", "whatsnew.html", "docs.html", "explore.html", "showcase.html", "history.html", "about.html", "licenses.html"]
+
+
+def graph(page, version, date):
+    """the page with the version and date of the program in its one schema.org graph; "" when it has none"""
+    m = re.search(r'(<script[^>]*application/ld\+json[^>]*>)([^<]*"@graph"[^<]*)(</script>)', page)
+    data = json.loads(m.group(2)) if m else {"@graph": []}
+    apps = [x for x in data["@graph"] if "softwareVersion" in x]
+    for x in apps:
+        x["softwareVersion"] = version
+        if date: x["dateModified"] = date
+    if not apps: return ""
+    return page[:m.start(2)] + "\n" + json.dumps(data, ensure_ascii=False, indent=2).replace("<", "\\u003c") + "\n" + page[m.end(2):]
+
+
+def now(page, version, date):
+    """the same version in the words of the page's history ("Now: Meridian 4.2.16")"""
+    page = graph(page, version, date) or page
+    return re.sub(r"(<small>Now</small><b>Meridian )\d+(?:\.\d+)+", lambda m: m.group(1) + version, page, count=1)
 
 
 def known(page, version, date):
     """the version in a form a search engine reads (schema.org SoftwareApplication), its address, and where the list of pages is:
-    without them each one kept the number it once read in the text"""
+    without them each one kept the number it once read in the text. A page that already describes the family in one graph keeps
+    that one: only its version and date follow, a second description beside it would contradict it"""
+    told = graph(page, version, date)
+    if told: return told
     app = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Meridian Family", "url": SITE, "softwareVersion": version,
            "operatingSystem": "Android", "applicationCategory": "DeveloperApplication", "license": "https://www.gnu.org/licenses/gpl-3.0.html",
            "downloadUrl": "https://github.com/kukirin-ui/Meridian-Code/releases/latest", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
@@ -183,6 +205,11 @@ if __name__ == "__main__":
         text = full_screen(home(whole(open(path, encoding="utf-8").read()), rels[0]))   # read first, then write
         open(path, "w", encoding="utf-8").write(text)
         print("home: New in %s" % rels[0]["version"]); sys.exit(0)
+    if sys.argv[1] == "--now":   # whatsnew.py --now PAGE RELEASES.json: a page that names the newest release without its button
+        path, rel = sys.argv[2], json.load(open(sys.argv[3], encoding="utf-8"))[0]
+        text = now(whole(open(path, encoding="utf-8").read(), 4000), rel["version"], (rel.get("date") or "")[:10])   # read first, then write
+        open(path, "w", encoding="utf-8").write(text)
+        print("%s: %s" % (path.rsplit("/", 1)[-1], rel["version"])); sys.exit(0)
     if sys.argv[1] == "--sitemap":   # whatsnew.py --sitemap RELEASES.json > sitemap.xml
         sys.stdout.write(sitemap((json.load(open(sys.argv[2], encoding="utf-8"))[0].get("date") or "")[:10])); sys.exit(0)
     if sys.argv[1] == "--screen":   # whatsnew.py --screen PAGE...: only the full-screen background

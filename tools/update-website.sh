@@ -20,18 +20,22 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 # When GitHub's contents API refuses a write (it answered HTTP 400 for whatsnew.html on 2026-12-14 from Termux), the
 # same file goes up as a normal git commit instead: a shallow clone of the site, the one file, a push.
-git_put() {   # git_put <file in the site> <new content> <message>
+site_clone() {   # G: a fresh copy of the site, one clone for all of this script's commits
   G="$TMP/git-site"
   [ -d "$G/.git" ] || git clone -q --depth 1 --branch "$SITE_BRANCH" "https://github.com/$SITE_REPO.git" "$G" || return 1
-  git -C "$G" pull -q --ff-only origin "$SITE_BRANCH" || return 1
-  cp "$2" "$G/$1" && git -C "$G" add "$1" || return 1
+  git -C "$G" pull -q --ff-only origin "$SITE_BRANCH"
+}
+git_put() {   # git_put <message> <file in the site> <new content> [<file> <new content>]...: all of them in one commit
+  site_clone || return 1
+  MSG=$1; shift
+  while [ $# -ge 2 ]; do cp "$2" "$G/$1" && git -C "$G" add "$1" || return 1; shift 2; done
   git -C "$G" diff --cached --quiet && return 0
   # the commit's author: the GitHub account gh is signed in as, else git's own settings (a fresh clone in Termux has none, or
   # still a tutorial's sample name and e-mail, which put a stranger under 4.0.9's README); the push signs in through gh
   GN=$(gh api user --jq '.name // .login' 2>/dev/null || git -C "$ROOT" config user.name 2>/dev/null)
   GE=$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"' 2>/dev/null || git -C "$ROOT" config user.email 2>/dev/null)
   [ -n "$GN" ] && [ -n "$GE" ] || { echo "git_put: no author name or e-mail (git config user.name / user.email, or gh auth login)" >&2; return 1; }
-  git -C "$G" -c user.name="$GN" -c user.email="$GE" commit -q -m "$3" \
+  git -C "$G" -c user.name="$GN" -c user.email="$GE" commit -q -m "$MSG" \
     && git -C "$G" -c credential.helper= -c credential.helper='!gh auth git-credential' push -q origin "HEAD:$SITE_BRANCH"
 }
 META="$TMP/meta.json"
@@ -99,59 +103,24 @@ if gh api -X PUT "repos/$SITE_REPO/contents/$PAGE" --input "$RESPONSE" > "$TMP/a
   echo "Website source updated: $SITE_REPO/$PAGE ($COMMIT), saved through the API"
 else
   echo "GitHub's API refused $PAGE; sending it as a git commit instead." >&2
-  git_put "$PAGE" "$TMP/whatsnew.html" "Meridian $VERSION release notes" || { echo "What's New could not be written to $SITE_REPO." >&2; exit 1; }
+  git_put "Meridian $VERSION release notes" "$PAGE" "$TMP/whatsnew.html" || { echo "What's New could not be written to $SITE_REPO." >&2; exit 1; }
   echo "Website source updated: $SITE_REPO/$PAGE, saved through git"
 fi
 
-# The home page: its "New in" button names this release and opens What's New at the top (tools/whatsnew.py --home).
-# Read first, then written back only when it changed; a failure here leaves the release and What's New as they are.
-HOME_META="$TMP/home-meta.json"
-if gh api "repos/$SITE_REPO/contents/index.html?ref=$SITE_BRANCH" > "$HOME_META" 2>/dev/null; then
-  # the home page is over 1 MB: the contents API gives no content above that, so its blob is read (up to 100 MB)
-  HOME_SHA=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sha"])' "$HOME_META")
-  gh api "repos/$SITE_REPO/git/blobs/$HOME_SHA" > "$TMP/home-blob.json"
-  python3 - "$TMP/home-blob.json" "$TMP/index.html" <<'PYHOME'
-import base64, json, sys
-o = json.load(open(sys.argv[1], encoding="utf-8"))
-data = base64.b64decode(o.get("content", "").replace("\n", "")) if o.get("encoding") == "base64" else b""
-# never write back a page that did not come whole
-if len(data) < 10000 or b"</html>" not in data[-2000:]: raise SystemExit("the home page did not come down whole; left as it is")
-open(sys.argv[2], "wb").write(data)
-PYHOME
-  [ -s "$TMP/index.html" ] || { echo "WARNING: the home page was not read; its New in button was not updated." >&2; HOME_SKIP=1; }
-  [ -n "${HOME_SKIP:-}" ] || cp "$TMP/index.html" "$TMP/index.before.html"
-  [ -n "${HOME_SKIP:-}" ] || python3 "$ROOT/tools/whatsnew.py" --home "$TMP/index.html" "$TMP/rels.json"
-  if [ -z "${HOME_SKIP:-}" ] && ! cmp -s "$TMP/index.html" "$TMP/index.before.html"; then
-    python3 - "$TMP/index.html" "$HOME_META" "$TMP/home-put.json" "$VERSION" "$SITE_BRANCH" <<'PYHOMEPUT'
-import base64, json, sys
-page, meta, out, version, branch = sys.argv[1:]
-json.dump({"message": "Meridian " + version + ": the home page names the newest release",
-           "content": base64.b64encode(open(page, "rb").read()).decode("ascii"),
-           "sha": json.load(open(meta, encoding="utf-8"))["sha"], "branch": branch}, open(out, "w", encoding="utf-8"), separators=(",", ":"))
-PYHOMEPUT
-    # The home page is over 6 MB, so its PUT body is over 8 MB of base64 JSON in one request (What's New: under 100 KB).
-    # GitHub's contents API supports files fully only up to 1 MB (docs.github.com/en/rest/repos/contents), and those
-    # oversized PUTs failed with varying errors (HTTP 400 on 4.0.4, HTTP 401 on 4.0.5) while every small call with the
-    # same token passed. A body over 1 MB therefore goes straight up as a git commit; a smaller one tries the API first.
-    HOME_PUT_BYTES=$(wc -c < "$TMP/home-put.json")
-    HOME_SAVED=
-    if [ "$HOME_PUT_BYTES" -le 1048576 ]; then
-      if gh api -X PUT "repos/$SITE_REPO/contents/index.html" --input "$TMP/home-put.json" >/dev/null; then HOME_SAVED="the API"
-      else echo "GitHub's API refused index.html; sending it as a git commit instead." >&2; fi
-    else
-      echo "index.html request is $HOME_PUT_BYTES bytes, over the contents API's 1 MB; sending it as a git commit." >&2
-    fi
-    if [ -z "$HOME_SAVED" ] && git_put index.html "$TMP/index.html" "Meridian $VERSION: the home page names the newest release"; then
-      HOME_SAVED=git
-    fi
-    if [ -n "$HOME_SAVED" ]; then
-      echo "Home page updated: New in $VERSION, saved through $HOME_SAVED"
-    else echo "WARNING: the home page was not updated (What's New was)." >&2; fi
-  fi
-else
-  echo "WARNING: could not read the home page; its New in button was not updated." >&2
-fi
-# the list of pages with the day of this release, for the search engines; it never stops a release
-if python3 "$ROOT/tools/whatsnew.py" --sitemap "$TMP/rels.json" > "$TMP/sitemap.xml" && git_put sitemap.xml "$TMP/sitemap.xml" "Meridian $VERSION: the list of pages"; then echo "sitemap.xml updated"
-else echo "WARNING: sitemap.xml was not updated." >&2; fi
+# Every page that names the newest release goes up in one commit, with the list of pages for the search engines: the site's own
+# check (tools/seo-audit.py there) compares them with each other, so one page ahead of the others would turn it red. A failure
+# here leaves the release and What's New as they are.
+if site_clone; then
+  set -- ; W="$TMP/pages"; mkdir -p "$W"
+  for P in index.html meridian-android-workbench.html about.html; do
+    [ -s "$G/$P" ] && cp "$G/$P" "$W/$P" || continue
+    case $P in index.html) HOW=--home;; *) HOW=--now;; esac
+    if python3 "$ROOT/tools/whatsnew.py" $HOW "$W/$P" "$TMP/rels.json"; then set -- "$@" "$P" "$W/$P"
+    else echo "WARNING: $P was left as it is." >&2; fi
+  done
+  if python3 "$ROOT/tools/whatsnew.py" --sitemap "$TMP/rels.json" > "$W/sitemap.xml"; then set -- "$@" sitemap.xml "$W/sitemap.xml"
+  else echo "WARNING: sitemap.xml was left as it is." >&2; fi
+  if [ $# -ge 2 ] && git_put "Meridian $VERSION: the pages name the newest release" "$@"; then echo "Pages updated: New in $VERSION"
+  else echo "WARNING: the pages were not updated (What's New was)." >&2; fi
+else echo "WARNING: the site could not be read; its pages still name the release before." >&2; fi
 echo "GitHub Pages will deploy the pushed main-branch change automatically."

@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.16 (2027-01-02)
+
+- **The search index goes on by itself.** A build of Mind's index that was cut short starts again on its own; before, one broken line stopped every later build.
+- **No picture with your notifications in it.** When an agent you allowed asks for a picture of the screen, Core looks for open notifications before and after it, and refuses while they show.
+- **A chip that does not answer is "unknown", not 0 %.** The load of the graphics chip is shown only when its sensor really moves.
+
 ## 4.2.15 (2026-12-31)
 
 - **Large models begin sooner.** They get a short list of tools whatever you chose in Tweaks, and a model that is running reads its rules when Chat opens, not when you type.

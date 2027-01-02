@@ -83,6 +83,12 @@ bad = dict(env, MERIDIAN_REPO=str(tmp / "none")); shutil.move(root / "library", 
 r = subprocess.run([sys.executable, str(code / "build_vectors.py"), "--url", "http://127.0.0.1:%d" % ep], env=bad, cwd=str(tmp), capture_output=True, text=True)
 ok(r.returncode == 1 and r.stdout.startswith("ERROR ") and "Traceback" not in r.stderr, "what stops it is one line that setup can show", r.stdout + r.stderr[-200:])
 shutil.move(root / "gone", root / "library")
+# a partial file that cannot be gone on with is begun anew; it never stops the builds after it (audit, 2 January)
+import base64
+part = vecf.with_suffix(vecf.suffix + ".building"); head = json.loads(vecf.read_text().splitlines()[0]); want = vecf.read_text()
+for name, text in (("rows of two sizes", json.dumps(head) + "\n" + "".join("c%d\t1.0\t%s\n" % (i, base64.b64encode(b"x" * n).decode()) for i, n in ((0, 16), (1, 12)))), ("a broken first line", "{broken\nc0\t1.0\tAAAA\n")):
+    vecf.unlink(); part.write_text(text); own.unlink(missing_ok=True); (code / "cards-seed.bin").unlink(missing_ok=True)
+    r = build(head["model"]); ok(r.returncode == 0 and vecf.exists() and len(vecf.read_text().splitlines()) == len(want.splitlines()) and not part.exists(), name + " in the partial index: it is built anew", (r.stdout + r.stderr)[-300:])
 lock = open(vecf.with_suffix(vecf.suffix + ".lock"), "w"); fcntl.flock(lock, fcntl.LOCK_EX)
 r = build("other.gguf")
 ok("BUSY" in r.stdout, "a second build while one runs leaves it be", r.stdout + r.stderr)

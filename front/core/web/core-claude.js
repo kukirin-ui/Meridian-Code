@@ -10,6 +10,9 @@
   if (W.CoreClaude) return;
   /* version, what the owner saw, what it was. "" = still open. A line gets its version in the same change that repairs it. */
   var FOUND = [
+    ["4.2.16", "One broken line stopped the search index for ever", "A part left by a cut-off build could not be continued, and every later build stopped at it. It is now begun anew."],
+    ["4.2.16", "A picture could show a notification of another app", "A notification that slides in does not take the focus. Core now looks for it before and after each picture."],
+    ["4.2.16", "The graphics chip showed 0 % while it worked", "Its sensor does not answer on every phone. The load is unknown until the sensor reads above 0."],
     ["4.2.15", "A large model still read a minute before its first answer", "It was taken for a small one when its owner had chosen the processor by hand. It gets the short list of tools now, and reads its rules when Chat opens."],
     ["4.2.15", "One sum took four calls of the calculator", "The whole sum goes into one call, and a division says its remainder."],
     ["4.2.14", "A large model multiplied wrongly", "It got a calculator only after a hidden test. Models made for tools have it at once, and the sums in every answer are worked out again."],
