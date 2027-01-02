@@ -29,7 +29,7 @@
   "use strict";
   var E = W.MeridianEngines; if (W.MeridianPlan || !E) return;
   var MAX = 6, seq = 0, now = null;
-  var APPS = ["core", "chat", "gaming", "parallel", "nullcloud"];
+  var APPS = ["core", "chat", "gaming", "parallel", "nullcloud", "glegoo"];
   var DO = ["free-memory", "internet", "wifi-on", "wifi-restart", "data-on", "data-restart", "airplane-off", "battery-saver", "open-app", "open-settings", "copy"];
   var READ = ["all", "battery", "temperature", "memory", "cpu", "gpu", "network", "storage", "apps"];
   function clip(s, n) { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; }
@@ -75,6 +75,8 @@
     "assurance.health": { what: "see what is late, off or failed in Meridian", kind: "check", "in": {}, say: function () { return "look at Health"; } },
     "assurance.selftest": { what: "start Meridian's Self-Test", kind: "check", yes: true, "in": { size: ["quick", "full"] }, input: function (i) { return { "do": "start", size: i.size }; }, say: function (i) { return "start the " + i.size + " Self-Test"; } },
     "knowledge.find": { what: "look a question up in the phone's own library", kind: "search", main: "question", "in": { question: "text" }, input: function (i) { return { q: i.question, room: "small" }; }, say: function (i) { return "look up \"" + clip(i.question, 50) + "\" in the library"; } },
+    /* only when he names Google: what he asks leaves the phone, through GleGoo and by its rule in Core */
+    "knowledge.google": { what: "look a question up in Google's manuals for developers", kind: "search", main: "question", hidden: true, "in": { "question?": "text", "hand?": "text" }, input: function (i) { return i.hand ? { hand: i.hand } : { q: i.question, chars: 1800 }; }, say: function (i) { return i.hand ? "give it to GleGoo" : "ask Google's manuals about \"" + clip(i.question, 50) + "\""; }, out: function (o) { return o.text || o.note; } },
     "models.state": { what: "see which models run on which port", kind: "check", "in": {}, say: function () { return "see which models run"; }, out: function (o) {
       var up = (o.ports || []).filter(function (p) { return p.state === "loaded"; });
       return (up.length ? up.map(function (p) { return (p.running || p.role || "a model") + " runs on " + p.port; }).join(", ") : "No model is running now") + (o.freeMb > 0 ? ". " + (o.freeMb / 1024).toFixed(1) + " GB of memory is free" : "") + "."; } },
@@ -159,7 +161,18 @@
     if (w.length === 1 && w[0].input["do"] === "free-memory") w = [step("phone.read", { what: "memory" }), w[0], step("phone.read", { what: "memory" })];
     var p = plan("rule", w); return check(p, text) ? null : p;
   }
+  var GOOGLE = /\b(google\w*|gemini\w*|glegoo|gmail\w*|google drive|(?:my|moj\w*|na|s|u|on|from|in) (?:google )?drive\w*|colab\w*|notebooklm)\b|\b(?:my|moj\w*|u|on the|meinem?) (?:calendar|kalendar\w*|kalender)\b|\b(?:send|posalji|schick\w*)\b.{0,24}\b(?:e-?mail\w*|mail\w*)\b/;
+  var ASKS_GOOGLE = /^(?:please |molim te |bitte )?(?:ask|pitaj|frag)(?: bei)? google(?:a|'s)?\b/, OPEN_GLEGOO = /^(?:please |molim te |bitte )?(?:open|otvori|pokreni|start|launch|offne) (?:the )?glegoo(?: app)?$/;
+  function toGoogle(text) {
+    var t = plain(text);
+    /* what only Google can do (his mail, calendar, files, Gemini, a picture or a program there): GleGoo gets it, word for word, with
+       all of Google's tools, and he sends it there himself; nothing leaves the phone before that */
+    if (GOOGLE.test(t) && !/\b(manuals?|prirucni\w*|handbuch\w*)\b/.test(t) && !(/\b(scripts?|programs?|code|apps?|website|skript\w*|kod|aplikacij\w*|stranic\w*)\b/.test(t) && !/\b(gemini\w*|colab\w*|glegoo)\b/.test(t)) && !ASKS_GOOGLE.test(t) && can("knowledge.google")) return plan("rule", OPEN_GLEGOO.test(t) ? [step("phone.do", { "do": "open-app", app: "glegoo" })] : [step("knowledge.google", { hand: String(text).trim().slice(0, 2000) }), step("phone.do", { "do": "open-app", app: "glegoo" })]);
+    var m = /^\s*(?:please |molim te |bitte )?(?:ask|pitaj|frag)(?: bei)? google(?:a|'s manuals)?[\s,:]+(?:about |for |to |za |o |nach )?(.{6,400})$/is.exec(text); if (m && can("knowledge.google")) return plan("rule", [step("knowledge.google", { question: m[1].trim() })]);
+    return null;
+  }
   function direct(text) {
+    var google = /\n/.test(String(text)) ? null : toGoogle(text); if (google) return google;
     var known = worded(text); if (known && known.steps.every(function (s) { return /^(phone|assurance|models)\./.test(s.ask); })) return known;
     var t = plain(text), n = t.split(/\s+/).length, on = onOff(t), m;
     if (!t || n > 14 || NOTPHONE.test(t) && !/\bmodels?\b|\bmodel\w*\b/.test(t)) return null;

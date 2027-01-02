@@ -8,6 +8,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 import meridian.glegoo.Gemini;
+import meridian.glegoo.Live;
 import meridian.glegoo.SignIn;
 
 /**
@@ -34,6 +35,28 @@ final class Http {
             return new Answer(code, new String(r, StandardCharsets.UTF_8), r.length);
         } catch (IOException e) { android.util.Log.w("glegoo", "no answer from Gemini", e); return new Answer(0, "", 0); }
         finally { if (c != null) c.disconnect(); }
+    }
+    private static volatile HttpURLConnection talking; private static volatile boolean hushed;
+    /** the owner said stop: the answer that is being written is cut off, and Google's side ends with it */
+    static void hush() { HttpURLConnection c = talking; if (c != null) { hushed = true; c.disconnect(); } }
+    static boolean hushed() { return hushed; }
+    /** one answer of Gemini, shown while it is written; given back in the form it has in one piece (Live) */
+    static Answer live(String url, String key, String body, int readMs, Live.Shown shown) {
+        if (!gemini(url)) throw new IllegalArgumentException("not Gemini's door");
+        HttpURLConnection c = null; long n = 0; hushed = false; Live live = new Live(shown);
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection(); talking = c;
+            c.setInstanceFollowRedirects(false); c.setConnectTimeout(15000); c.setReadTimeout(readMs); c.setRequestProperty("x-goog-api-key", key); c.setRequestProperty("Api-Revision", Gemini.FORM);
+            c.setRequestMethod("POST"); c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("Accept", "text/event-stream"); c.setRequestProperty("Accept-Encoding", "identity"); c.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8));
+            int code = c.getResponseCode(); if (code >= 400) { InputStream in = c.getErrorStream(); byte[] r = in == null ? new byte[0] : read(in); return new Answer(code, new String(r, StandardCharsets.UTF_8), r.length); }
+            if (!String.valueOf(c.getContentType()).startsWith("text/event-stream")) { byte[] r = read(c.getInputStream()); return new Answer(code, new String(r, StandardCharsets.UTF_8), r.length); }   // in one piece after all
+            try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+                String l; while ((l = in.readLine()) != null) { n += l.length() + 1; if (n > MOST) throw new IOException("the answer is larger than 40 MB"); live.line(l); }
+            }
+            return new Answer(code, live.body(), n);
+        } catch (IOException | RuntimeException e) {   // disconnect() of hush() comes out of Android's reader in more than one form
+            if (!hushed) android.util.Log.w("glegoo", "no whole answer from Gemini", e); return n > 0 ? new Answer(200, live.body(), n) : new Answer(0, "", 0);
+        } finally { talking = null; if (c != null) c.disconnect(); }
     }
     /** the bytes of a film Google made; Google sends one on to where it lies, still at Google, and the key does not go along there */
     static byte[] film(String file, String key) {

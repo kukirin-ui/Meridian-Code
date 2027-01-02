@@ -1043,6 +1043,7 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 <script src="meridian-cloud.js"></script>
 <script src="meridian-recipes.js"></script>
 <script src="meridian-repro.js"></script>
+<script src="meridian-app-repair.js"></script>
 <script src="meridian-repro-train.js"></script>
 <script src="meridian-lab.js"></script>
 <script src="meridian-labs.js"></script>
@@ -10332,7 +10333,8 @@ familyRunCheck();
     ["program", "Program", ""],
     ["fix", "Error", "Paste an error, a command or a file: the Fixer finds the cause and proves each repair in the Sandbox before it is offered."],
     ["repro", "Reproduce", "Keep a failure as a package that runs again: its files, its exact commands, what came out. Then make it smaller and prove the fix."],
-    ["recipes", "Recipes", "Turn what worked once into a recipe safe to run again: every step sorted, with its undo, checked before it runs."]
+    ["recipes", "Recipes", "Turn what worked once into a recipe safe to run again: every step sorted, with its undo, checked before it runs."],
+    ["apps", "Own apps", "An app of Meridian that fell over, repaired on this phone: found, shown by a test, repaired, built, signed by you, tried again."]
   ];
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function cur() { try { var t = W.localStorage.getItem(KEY); return TABS.some(function (x) { return x[0] === t; }) ? t : "program"; } catch (e) { return "program"; } }
@@ -10342,6 +10344,7 @@ familyRunCheck();
     var c = cur(), t = TABS.filter(function (x) { return x[0] === c; })[0], inner;
     var P = c === "program" ? MeridianPage.need("fixer.program") : null;
     if (P) { inner = P.html(); setTimeout(P.bind, 0); }
+    else if (c === "apps") { var A = MeridianPage.need("fixer.apps"); inner = A ? A.html() : ""; if (A) setTimeout(A.bind, 0); }
     else if (c === "fix" || c === "program") inner = base ? base.apply(this, arguments) : "";
     else if (!W.ParallelLab) inner = '<article class="pmcard"><b>Not in this build</b><p class="pmfine">The Fixer\'s ' + E(t[1]) + ' page (meridian-lab.js) did not load. Nothing was run.</p></article>';
     else { try { var st = W.ParallelLab.state(); if (st) st.page = c; } catch (e) { } inner = c === "repro" ? W.ParallelLab.reproHtml() : W.ParallelLab.recipesHtml(); setTimeout(function () { try { W.ParallelLab.bind(); } catch (e) { } }, 0); }

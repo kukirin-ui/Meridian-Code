@@ -13,8 +13,8 @@
   "use strict";
   if (!W.MeridianEngines) return;
   var APP = String(W.MERIDIAN_APP || "core");
-  var PKG = { core: "com.meridian.core", chat: "com.meridian.chat", gaming: "com.meridian.shell.gaming", parallel: "com.meridian.parallel", nullcloud: "com.meridian.nullcloud" };
-  var NAME = { core: "Core", chat: "Chat", gaming: "Gaming", parallel: "Parallel", nullcloud: "NullCloud" };
+  var PKG = { core: "com.meridian.core", chat: "com.meridian.chat", gaming: "com.meridian.shell.gaming", parallel: "com.meridian.parallel", nullcloud: "com.meridian.nullcloud", glegoo: "com.meridian.glegoo" };
+  var NAME = { core: "Core", chat: "Chat", gaming: "Gaming", parallel: "Parallel", nullcloud: "NullCloud", glegoo: "GleGoo" };
   function has(n) { return !!(W.MeridianPhone && typeof W.MeridianPhone[n] === "function"); }
   function res(verdict, text, evidence) { return { verdict: verdict, text: text, evidence: evidence || "" }; }
 

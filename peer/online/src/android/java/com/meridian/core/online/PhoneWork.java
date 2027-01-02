@@ -32,6 +32,16 @@ final class PhoneWork {
         switch (tool) {
             case "run_command": return termux(c, w, meridian.peer.online.LiveLog.wrap(client, PhoneTools.str(a, "command")), 15 * 60_000L, false);
             case "project_job": return project(c, w, PhoneTools.str(a, "job"));
+            case "repair_app": {
+                String d = PhoneTools.str(a, "do"), t = PhoneTools.str(a, "text"), line = "python3 tools/repair/loop.py " + (d.equals("state") ? "show" : d);
+                if (d.equals("start")) line += " " + PhoneTools.str(a, "which");
+                if (d.equals("read") || d.equals("prove")) line += " " + PhoneTools.str(a, "file");   /* letters, digits, / . _ and - only: PhoneTools.refuse */
+                if (d.equals("read")) line += " " + PhoneTools.num(a, "from", 1) + " " + PhoneTools.num(a, "to", 1);
+                String b = Base64.encodeToString(t.getBytes(java.nio.charset.StandardCharsets.UTF_8), Base64.NO_WRAP);
+                if (d.equals("prove") || d.equals("patch")) line = "printf %s " + b + " | base64 -d | " + line; else if (d.equals("close")) line += " \"$(printf %s " + b + " | base64 -d)\"";
+                boolean long_ = d.equals("prove") || d.equals("patch") || d.equals("build");
+                return termux(c, w, REPO + "[ -f tools/repair/loop.py ] || { echo 'This source has no repair loop yet: project_job pull.'; exit 2; }; " + line, d.equals("build") ? 60 * 60_000L : long_ ? 30 * 60_000L : 90_000L, long_);
+            }
             case "self_test": {
                 JSONObject o = need(w).selfTest(c, PhoneTools.str(a, "do"), "full".equals(a.get("size")) ? "full" : "quick");
                 return said(o.optBoolean("ok", true), o.toString());

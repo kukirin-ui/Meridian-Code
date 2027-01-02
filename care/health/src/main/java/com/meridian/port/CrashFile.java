@@ -25,6 +25,9 @@ public final class CrashFile {
         return text(reason, s.toString());
     }
 
+    /** the same with the app's version in front: the repair loop (tools/repair) compares it with the source it has */
+    public static String text(Throwable e, String reason, String version, long code) { return "Version: " + version + " (" + code + ")\n" + text(e, reason); }
+
     public static String text(String reason, String stack) {
         StringBuilder b = new StringBuilder();
         if (reason != null && !reason.isEmpty()) b.append("Android: ").append(reason).append("\n\n");

@@ -78,6 +78,7 @@ public final class Ports {
         { "build.program", "parallel" },
         { "build.project", "parallel" },
         { "knowledge.find", "core" },
+        { "knowledge.google", "core" },
         { "knowledge.keep", "core" },
         { "knowledge.outcome", "core" },
         { "repair.diagnose", "parallel" },

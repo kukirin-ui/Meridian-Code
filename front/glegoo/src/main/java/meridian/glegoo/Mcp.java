@@ -15,6 +15,11 @@ import meridian.kernel.json.Json;
 public final class Mcp {
     private Mcp() { }
 
+    /** what Meridian itself offers Gemini, in the same form as Google's own doors; Core does it (core/google) */
+    public static final String MERIDIAN = "{\"result\":{\"tools\":["
+        + "{\"name\":\"look_up\",\"title\":\"Look it up in Meridian\",\"description\":\"What the owner's offline library knows about a question: proven repairs, programming, Android, Termux and local models.\",\"annotations\":{\"readOnlyHint\":true},\"inputSchema\":{\"type\":\"object\",\"properties\":{\"question\":{\"type\":\"string\",\"description\":\"In English, as a whole question.\"}},\"required\":[\"question\"]}},"
+        + "{\"name\":\"translate\",\"title\":\"Translate with Meridian\",\"description\":\"Translates a text between Croatian and English on the phone itself.\",\"annotations\":{\"readOnlyHint\":true},\"inputSchema\":{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"},\"to\":{\"type\":\"string\",\"enum\":[\"hr\",\"en\"]}},\"required\":[\"text\",\"to\"]}}]}}";
+
     public static String list(int id) { return "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"tools/list\"}"; }
     public static String call(int id, String tool, Object args) {
         Map<String, Object> p = new LinkedHashMap<>(); p.put("name", tool); p.put("arguments", args instanceof Map ? args : new LinkedHashMap<String, Object>());

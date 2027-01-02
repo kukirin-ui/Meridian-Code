@@ -1,5 +1,6 @@
 ask assurance.health
 ask assurance.selftest
+ask aurora.say
 ask aurora.tool
 ask aurora.tools
 ask build.look
@@ -8,6 +9,7 @@ ask build.project
 ask knowledge.brief
 ask knowledge.choose
 ask knowledge.find
+ask knowledge.google
 ask knowledge.keep
 ask knowledge.outcome
 ask knowledge.reply
@@ -185,6 +187,8 @@ bridge GamingPhone.sysRead
 bridge GamingPhone.version
 bridge GleGooActivity.copy
 bridge GleGooActivity.core
+bridge GleGooActivity.fault
+bridge GleGooActivity.hush
 bridge GleGooActivity.open
 bridge GleGooActivity.show
 bridge GleGooActivity.source
@@ -1024,6 +1028,12 @@ button parallel data-fp=pick0
 button parallel data-fp=pick1
 button parallel data-fp=stop
 button parallel data-fp=use
+button parallel data-fxa=build
+button parallel data-fxa=close
+button parallel data-fxa=copy
+button parallel data-fxa=drop
+button parallel data-fxa=look
+button parallel data-fxa=start
 button parallel data-gcmode=one
 button parallel data-gcmode=project
 button parallel data-gcvia=local

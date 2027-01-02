@@ -14,7 +14,7 @@
   function clock(ms) { var d = new Date(Number(ms) || 0), p = function (n) { return (n < 10 ? "0" : "") + n; }; return p(d.getDate()) + "." + p(d.getMonth() + 1) + ". " + p(d.getHours()) + ":" + p(d.getMinutes()); }
   function page(s) {
     if (!s || !s.services) return "";
-    var h = '<div class="u-box u-app"><h3>GleGoo</h3><div class="u-note">The one app that speaks with Google. It cannot see Chat, Parallel, Gaming, NullCloud, your models or your knowledge.</div>';
+    var h = '<div class="u-box u-app"><h3>GleGoo</h3><div class="u-note">The one app that speaks with Google. It cannot see Chat, Parallel, Gaming, NullCloud or your models. What passes between them goes through here.</div>';
     if (!s.online) h += '<div class="u-note">Offline by your choice. Nothing goes to Google, whatever stands below.</div>';
     function one(x) {
       return '<button type="button" data-goog="' + esc(x.id) + '" aria-expanded="' + (open === x.id) + '"><b>' + esc(x.name) + "</b><span>" + word(x.rule)[1] + "</span></button>"
@@ -24,7 +24,8 @@
     /* Gemini and Google Cloud are one rule each; the others open as a group first, so that the box stays one look */
     h += '<div class="u-menu">' + GROUPS.map(function (g) {
       var l = s.services.filter(function (x) { return x.group === g[0]; }); if (!l.length) return "";
-      if (g[0] === "gemini" || g[0] === "cloud") return one({ id: g[0], name: g[1], about: g[2], rule: l[0].rule });
+      if (g[0] === "gemini") return one({ id: "gemini", name: g[1], about: g[2], rule: l[0].rule }) + one({ id: "meridian", name: "Your Meridian", about: "What Gemini may ask of Meridian itself: the Translator and the library.", rule: s.meridian || "ask" });
+      if (g[0] === "cloud") return one({ id: g[0], name: g[1], about: g[2], rule: l[0].rule });
       var off = l.filter(function (x) { return x.rule === "off"; }).length;
       return '<button type="button" data-goog-group="' + g[0] + '" aria-expanded="' + (group === g[0]) + '"><b>' + g[1] + "</b><span>" + l.length + " services" + (off ? ", " + off + " off" : "") + "</span></button>" + (group === g[0] ? '<div class="u-menu">' + l.map(one).join("") + "</div>" : "");
     }).join("") + "</div>";

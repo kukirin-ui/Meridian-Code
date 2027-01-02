@@ -34,6 +34,11 @@ public final class GoogleRulesTest {
         assertEquals("no", may(r, true, "compute", "read")); assertEquals("no", may(r, true, "iam", "read")); assertEquals("ask", may(r, true, "drive", "read"));
         assertEquals("{cloud=off}", GoogleRules.read("{\"cloud\":\"off\",\"compute\":\"read\"}").toString());
     }
+    @Test public void whatMeridianKnowsHasARuleOfItsOwn() {
+        Map<String, String> r = new LinkedHashMap<>(); assertEquals("ask", may(r, true, "meridian", "read"));
+        assertNull(GoogleRules.set(r, "meridian", "off")); assertEquals("no", may(r, true, "meridian", "read")); assertEquals("ask", may(r, true, "drive", "read"));
+        assertEquals("off", GoogleRules.state(r, true, null, 0).get("meridian")); assertEquals("no", may(new LinkedHashMap<>(), false, "meridian", "read"));
+    }
     @Test public void onlyRulesOfOursAreKept() {
         Map<String, String> r = GoogleRules.read("{\"drive\":\"read\",\"gmail\":\"always\",\"bank\":\"read\",\"colab\":3}");
         assertEquals("{drive=read}", r.toString());

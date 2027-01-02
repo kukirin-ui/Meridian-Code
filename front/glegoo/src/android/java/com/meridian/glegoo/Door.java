@@ -32,5 +32,20 @@ final class Door {
         if (m != null) return m;
         m = new LinkedHashMap<>(); m.put("answer", "no"); m.put("why", "Meridian Core does not answer. GleGoo sends nothing without it."); return m;
     }
+    /** what Meridian itself answers through Core: a translation, or what its library knows */
+    Map<String, Object> family(String tool, String args) {
+        Bundle b = of("meridian", tool, "read"); b.putString("args", args); Map<String, Object> m = ask("family", b);
+        if (m != null) return m;
+        m = new LinkedHashMap<>(); m.put("why", "Meridian Core does not answer."); return m;
+    }
+    /** Meridian's own voice reads it (Core); "" stops it. null, or why not */
+    String say(String text) {
+        Bundle b = new Bundle(); b.putString("text", text); Map<String, Object> m = ask("say", b);
+        return m == null ? "Meridian Core does not answer." : Boolean.TRUE.equals(m.get("ok")) ? null : m.get("why") instanceof String ? (String) m.get("why") : "Meridian's voice is not ready. Set it up in Core, under Aurora.";
+    }
+    /** what the owner told Aurora to give to GleGoo; "" when there is nothing */
+    String handed() { Map<String, Object> m = ask("handed", new Bundle()); return m != null && m.get("text") instanceof String ? (String) m.get("text") : ""; }
+    /** a fall of GleGoo, written down by Core; true when it was */
+    boolean fault(String text) { Bundle b = new Bundle(); b.putString("text", text); Map<String, Object> m = ask("fault", b); return m != null && Boolean.TRUE.equals(m.get("ok")); }
     void done(String service, String tool, String kind, long out, long in, String end) { Bundle b = of(service, tool, kind); b.putLong("out", out); b.putLong("in", in); b.putString("end", end); ask("done", b); }
 }

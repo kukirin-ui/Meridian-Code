@@ -38,5 +38,7 @@
                 <data android:scheme="glegoo" android:host="back"/>
             </intent-filter>
         </activity>
+        <!-- Core asks here for the other apps, and only Core may (Counter looks who it is); the permission is Core's and GleGoo's alone -->
+        <provider android:name="com.meridian.glegoo.Counter" android:authorities="com.meridian.glegoo.desk" android:exported="true" android:permission="com.meridian.permission.GLEGOO"/>
     </application>
 </manifest>

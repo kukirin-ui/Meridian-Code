@@ -353,7 +353,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "What Google may do: the owner's rule for each Google service (off, ask, read), the answer to every request of GleGoo before it leaves the phone, and the list of what left. GleGoo has no other way into Meridian.",
+   "purpose": "What Google may do: the owner's rule for each Google service (off, ask, read), the answer to every request of GleGoo before it leaves the phone, and the list of what left. The one way between GleGoo and the family, in both directions.",
    "depends": [
     "kernel/json",
     "bus/ports",
@@ -835,6 +835,20 @@
     "phone/net-switch"
    ],
    "category": "network",
+   "probe": ""
+  },
+  {
+   "id": "fixer/app-repair",
+   "name": "Own apps",
+   "kind": "script",
+   "state": "built",
+   "home": "parallel",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "The Fixer's page for an app of Meridian that fell over: found, shown by a test, repaired, built, signed by the owner, tried again, all on this phone. Aurora tells each step; tools/repair/loop.py does and measures it.",
+   "depends": [],
+   "category": "processor",
    "probe": ""
   },
   {

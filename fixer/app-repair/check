@@ -1,0 +1,4 @@
+#!/bin/sh
+# app-repair check: start | ready | alive
+echo "READY app-repair: a page of the Fixer; its work is tools/repair/loop.py"
+exit 0

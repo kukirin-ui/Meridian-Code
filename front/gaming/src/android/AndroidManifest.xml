@@ -22,6 +22,7 @@
     <uses-permission android:name="com.meridian.permission.CORE"/>
     <queries>
         <package android:name="com.meridian.core"/>
+        <package android:name="com.meridian.glegoo"/>
         <package android:name="com.meridian.chat.private"/>
         <package android:name="com.meridian.parallel.private"/>
         <package android:name="com.termux"/>

@@ -16,7 +16,7 @@ public class PhoneToolsTest {
     static void ok(String tool, String json) { assertEquals(tool + json, "", PhoneTools.refuse(tool, a(json))); }
 
     @Test public void everyToolIsWholeInMcpsForm() {
-        List<Object> l = PhoneTools.list(); assertEquals(17, l.size());
+        List<Object> l = PhoneTools.list(); assertEquals(18, l.size());
         for (Object o : l) {
             Map<String, Object> x = GateServer.map(o), s = GateServer.map(x.get("inputSchema")), props = GateServer.map(s.get("properties"));
             assertTrue(String.valueOf(x.get("description")).length() > 20); assertEquals("object", s.get("type")); assertEquals(false, s.get("additionalProperties"));
@@ -92,5 +92,15 @@ public class PhoneToolsTest {
     @Test public void theWordsOnTheScreenHaveTheirPlacesAndNoPasswords() {
         String w = PhoneTools.words("<hierarchy><node text=\"Chat &amp; more\" clickable=\"true\" password=\"false\" bounds=\"[0,100][200,200]\"/><node text=\"hunter2\" clickable=\"true\" password=\"true\" bounds=\"[0,300][200,400]\"/><node text=\"\" content-desc=\"Menu\" clickable=\"false\" bounds=\"[10,10][30,30]\"/><node text=\"gone\" bounds=\"[0,0][0,0]\"/></hierarchy>");
         assertEquals("100,150  [tap] Chat & more\n100,350  [tap] (a password field)\n20,20  Menu\n", w);
+    }
+    @Test public void aRepairGoesByStepsAndItsCodeIsAskedAboutWhole() {
+        java.util.concurrent.atomic.AtomicLong t = new java.util.concurrent.atomic.AtomicLong(1000); PhoneTools p = new PhoneTools(t::get);
+        assertEquals("", PhoneTools.refuse("repair_app", a("{\"do\":\"start\",\"which\":\"glegoo\"}"))); assertEquals("", PhoneTools.refuse("repair_app", a("{\"do\":\"read\",\"file\":\"front/glegoo/web/glegoo.js\",\"from\":1,\"to\":9}")));
+        for (String bad : new String[] { "{\"do\":\"start\"}", "{\"do\":\"start\",\"which\":\"bank\"}", "{\"do\":\"sign\"}", "{\"do\":\"keep\"}", "{\"do\":\"read\",\"file\":\"../../x\",\"from\":1,\"to\":2}", "{\"do\":\"read\",\"file\":\"/etc/passwd\",\"from\":1,\"to\":2}", "{\"do\":\"read\",\"file\":\"a/b; rm x\",\"from\":1,\"to\":2}", "{\"do\":\"patch\"}", "{\"do\":\"prove\",\"file\":\"a/b$(id)/x\",\"text\":\"x\"}" }) assertNotEquals(bad, "", PhoneTools.refuse("repair_app", a(bad)));
+        PhoneTools.Ask q = p.asks("Claude", "repair_app", a("{\"do\":\"patch\",\"text\":\"+++ b/x\\n+hello\"}"), "v1");
+        assertTrue(q.text, q.text.contains("+hello")); assertTrue(q.longer()); p.granted("v1", q, true, 0);
+        assertNull("for 30 minutes", p.asks("Claude", "repair_app", a("{\"do\":\"patch\",\"text\":\"+x\"}"), "v1"));
+        assertNotNull("what deletes is asked every time", p.asks("Claude", "repair_app", a("{\"do\":\"prove\",\"file\":\"a/b/test/xtest.js\",\"text\":\"require('child_process').execSync('rm -rf ~')\"}"), "v1"));
+        assertEquals("the rest goes with Meridian's apps", "meridian", p.asks("Claude", "repair_app", a("{\"do\":\"start\",\"which\":\"core\"}"), "v2").scope);
     }
 }

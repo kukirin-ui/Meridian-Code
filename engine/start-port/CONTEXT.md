@@ -17,9 +17,15 @@ What is here:
 - script/litert-server.py: a LiteRT-LM port's server (BUILD='litert'). The port's own launcher (bin/litert-server,
   written by update/setup with the runtime in lib/python) runs it. It loads the preset's .litertlm on the first backend
   of --backends that takes it (auto: NPU when the port's dispatch folder holds a dispatch library, then GPU, then CPU),
-  names itself litert-server, and answers /health, /props (n_ctx, backend), /v1/models, /v1/chat/completions (streamed
-  or whole) and /tokenize, so the router, the wake job, port health, idle sleep and Stop treat it as any chat port. The
-  start adds --dispatch and --cache (the port's folders) and prints BACKEND before READY.
+  and, when the file says it can see or hear, opens that same kind of backend for the picture and the wav (the CPU when
+  the text backend is the NPU). It names itself litert-server, and answers /health, /props (n_ctx, backend), /v1/models,
+  /v1/chat/completions (streamed or whole) and /tokenize. Text is the old shape. A model that can see takes OpenAI
+  image_url data URLs; one that can hear takes input_audio wav; tools and tool_choice come back as OpenAI tool_calls
+  and a tool message is sent back in (the client runs the tool; automatic_tool_calling stays off; a forced call is a 400,
+  because the runtime cannot force one). An http address is
+  refused. What this model cannot do, a broken file, or a file over 4 MiB is a 400 with the reason, before the model
+  is asked. The router, the wake job, port health, idle sleep and Stop treat it as any chat port. The start adds
+  --dispatch and --cache (the port's folders) and prints BACKEND before READY.
 - A model server is a process named llama-server or litert-server: start, stop, health, idle-watch, the wake job and the
   game posture all look for both names.
 - src/test: StartPortTest runs start.sh in sh against a stand-in llama-server (src/test/resources/fake-llama-server) and,

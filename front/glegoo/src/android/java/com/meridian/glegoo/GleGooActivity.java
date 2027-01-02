@@ -34,10 +34,11 @@ public final class GleGooActivity extends Activity {
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); shown = this;
+        super.onCreate(b); shown = this; Fault.start(getApplicationContext());
         synchronized (GleGooActivity.class) {
             if (work == null) work = Executors.newCachedThreadPool();
-            if (desk == null) desk = new Desk(getApplicationContext(), GleGooActivity::browse);
+            if (desk == null) { desk = new Desk(getApplicationContext(), GleGooActivity::browse);   // its own talk and files; Counter has one without a screen
+                desk.live = t -> { GleGooActivity a = shown; if (a != null) a.js("window.GleGooLive&&GleGooLive(" + Json.json(t) + ")"); }; }
         }
         web = new WebView(this); web.setBackgroundColor(0xFF0B0F16);
         WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setBlockNetworkLoads(true); s.setTextZoom(100);
@@ -66,7 +67,10 @@ public final class GleGooActivity extends Activity {
         });
     }
     private static volatile Map<String, Object> waiting;
-    @Override protected void onResume() { super.onResume(); js("window.GleGooShown&&GleGooShown()"); }
+    @Override protected void onResume() {
+        super.onResume(); js("window.GleGooShown&&GleGooShown()");
+        work.execute(() -> { String t = new Door(getApplicationContext()).handed(); if (t.isEmpty()) return; Map<String, Object> m = new LinkedHashMap<>(); m.put("text", t); m.put("mine", true); waiting = m; js("window.GleGooShared&&GleGooShared()"); });
+    }
     @Override protected void onDestroy() { if (shown == this) shown = null; if (web != null) { web.removeJavascriptInterface("GleGooHost"); web.destroy(); web = null; } super.onDestroy(); }
     @Override public void onBackPressed() { if (web == null) { super.onBackPressed(); return; } web.evaluateJavascript("window.GleGooBackKey?GleGooBackKey():false", r -> { if (!"true".equals(r)) finish(); }); }
 
@@ -96,12 +100,16 @@ public final class GleGooActivity extends Activity {
                 answer(id, out);
             });
         }
+        /** the owner stops the answer that is being written */
+        @JavascriptInterface public void hush() { Http.hush(); }
         /** the few pages of Google this page may open in the browser, by name */
         @JavascriptInterface public boolean open(String name) {
             String u = "project".equals(name) ? "https://console.cloud.google.com/projectcreate" : "consent".equals(name) ? "https://console.cloud.google.com/auth/overview" : "client".equals(name) ? "https://console.cloud.google.com/auth/clients"
                 : "colabapi".equals(name) ? LIBRARY + "colaboratory.googleapis.com" : name != null && name.matches("api-[a-z]{3,30}") ? library(name.substring(4)) : "account".equals(name) ? "https://myaccount.google.com/connections" : "key".equals(name) ? "https://aistudio.google.com/api-keys" : "pay".equals(name) ? "https://aistudio.google.com/usage" : null;
             return u != null && browse(u);
         }
+        /** the page fell over: kept as a file in Download, like a fall of the app itself */
+        @JavascriptInterface public void fault(String what) { Fault.page(getApplicationContext(), what); }
         /** a source of an answer, after the owner's tap on it */
         @JavascriptInterface public boolean source(String url) { return url != null && url.length() < 4000 && url.matches("https://[^\\s\"<>]+") && browse(url); }
         /** something made and saved, in the phone's own viewer */

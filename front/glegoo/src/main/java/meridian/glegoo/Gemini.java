@@ -95,7 +95,7 @@ public final class Gemini {
                 "parameters", one("type", "object", "properties", one("service", one("type", "string", "enum", ids)), "required", new ArrayList<>(java.util.Collections.singletonList("service")))));
             if (tools != null) t.addAll(tools);
         }
-        Map<String, Object> q = one("model", model, "store", false, "system_instruction", say.toString().trim(), "input", steps); if (!t.isEmpty()) q.put("tools", t);
+        Map<String, Object> q = one("model", model, "store", false, "stream", true, "system_instruction", say.toString().trim(), "input", steps); if (!t.isEmpty()) q.put("tools", t);
         return Json.json(q);
     }
     /** the name a tool has for Gemini; the same for the same tool, and never longer than 60 */

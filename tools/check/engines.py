@@ -26,6 +26,8 @@ BASE = os.path.join(ROOT, "tools", "check", "engines-baseline.txt")
 HEAD = "# links between engines that go around their asks (tools/check/engines.py); this list may only shrink\n"
 ASK_ROW = re.compile(r'^\s*"([a-z]+)\.([a-z-]+)": \["([^"]+)", ".*", \d+\],?$', re.M)
 ASK_CALL = re.compile(r'MeridianEngines\.(ask|answer|has)\(\s*"([^"]*)",\s*"([^"]*)"')
+CORE_ASKS = os.path.join(ROOT, "front", "core", "src", "android", "java", "com", "meridian", "core", "CoreAsks.java")
+CORE_ANSWER = re.compile(r'\.local\("([a-z]+)\.([a-z-]+)"')
 SCRIPT_CALL = re.compile(r'MeridianEngines\.(script|model)\(')   # run.script and run.model in their short form (kernel/page)
 CTX_CALL = re.compile(r'ctx\.(ask)\(\s*"([^"]*)",\s*"([^"]*)"')
 
@@ -148,6 +150,10 @@ def collect():
                     connected.add((e, a))
                 if op == "ask" and of.get(s) != e:
                     used.setdefault((e, a), set()).add(s)
+    # what Core answers by itself (bus/ports AskDesk, CoreAsks): the one answerer of an ask whose station has no page
+    for e, a in CORE_ANSWER.findall(open(CORE_ASKS, encoding="utf-8").read()):
+        if (e, a) in asks and not any(True for _ in pages(asks[(e, a)])):
+            answered.add((e, a))
     errs += ["nobody answers %s.%s" % k for k in sorted(asks) if k not in answered]
     errs += ["nothing but the station that answers it asks %s.%s: it is not connected" % k for k in sorted(asks) if k not in used and k not in connected]
     collect.door = sorted("%s -> %s" % (u, o) for u, o in door if of.get(u) in m["engines"] and of.get(u) != of.get(o))

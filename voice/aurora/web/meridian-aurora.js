@@ -26,15 +26,16 @@
   "use strict";
   if (W.MeridianAurora) return;
   var D = document, APP = String(W.MERIDIAN_APP || "core");
-  var NAMES = { core: "Core", chat: "Chat", gaming: "Gaming", parallel: "Parallel", nullcloud: "NullCloud" };
-  var PKG = { core: "com.meridian.core", chat: "com.meridian.chat", gaming: "com.meridian.shell.gaming", parallel: "com.meridian.parallel", nullcloud: "com.meridian.nullcloud" };
+  var NAMES = { core: "Core", chat: "Chat", gaming: "Gaming", parallel: "Parallel", nullcloud: "NullCloud", glegoo: "GleGoo" };
+  var PKG = { core: "com.meridian.core", chat: "com.meridian.chat", gaming: "com.meridian.shell.gaming", parallel: "com.meridian.parallel", nullcloud: "com.meridian.nullcloud", glegoo: "com.meridian.glegoo" };
   /* what each app is for, in one line (the apps' own documentation) */
   var ABOUT = {
     core: "Core is the hub: the family's shared knowledge, its health, my voice, and the helper that changes settings without root.",
     chat: "Chat is AI on the phone: local models in Termux, or a provider you choose, with the family's cards behind every answer.",
     gaming: "Gaming shows the CPU clusters and the GPU live, with clock profiles, the heat guard and memory release. Every value is read back from the phone.",
     parallel: "Parallel is Termux with a co-pilot: one-tap plans, a console that fixes known errors, file tools and Meridian Doctor.",
-    nullcloud: "NullCloud reads a link or text you give it: a summary, the steps, or the answer to your question, kept for the whole family."
+    nullcloud: "NullCloud reads a link or text you give it: a summary, the steps, or the answer to your question, kept for the whole family.",
+    glegoo: "GleGoo is for everything of Google: Gemini, your mail, calendar and files there, pictures, films and programs. Say it to me and I lay it there for you; you send it."
   };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function J(s) { try { return JSON.parse(String(s || "null")); } catch (e) { return null; } }
@@ -1401,6 +1402,7 @@
     },
     turbo: function () { if (enabled()) turbo(); }, turboSet: function (on) { if (enabled()) turboSet(!!on); },
     tour: function () { if (enabled()) step(true); }, state: load, screen: screen, check: function () { if (enabled()) notice(); }, facts: facts, hers: hers, take: take, talk: talkNow, hold: function () { cutSpeech(); } };
+  if (W.MeridianEngines) MeridianEngines.answer("aurora", "say", function (i) { if (!enabled() || !i || !i.text) return { verdict: "off" }; say(String(i.text).slice(0, 600)); return { verdict: "said" }; });
   /* test hook only (voice/aurora/test/chiptest.js): the page harness draws no chips, so a test reads her chips (their
      labels, in order) and taps one by its label as the owner would; nothing else reads or changes them */
   W.MeridianAurora._chips = function () { return chips.map(function (c) { return c.t; }); };

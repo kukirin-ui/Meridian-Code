@@ -40,6 +40,7 @@
     "app.still": ["app", "the app asked for no motion (was the global MFX_STILL)"],
     "app.toast": ["app", "show a short message: toast(text) (was the global toast)"],
     "app.view": ["app", "the app's current screen (was the global view)"],
+    "fixer.apps": ["fixer/app-repair", "the Fixer's Own apps tab, an app of Meridian repaired on this phone: { html(), bind(), tell(record) }"],
     "fixer.program": ["fixer/autofeed", "the Fixer's Program tab: { html(), bind(), busy(), guess(code), put({ code, expect, lang }) }"],
     "autofeed": ["fixer/autofeed", "Auto feed (was the global MeridianAutoFeed)"],
     "coder": ["agent/coder", "the Coder: a session on a project folder (MeridianCoder.session), for the overnight feed"],
@@ -186,6 +187,7 @@
   "use strict";
   if (W.MeridianEngines) return;
   var ASKS = {
+    "knowledge.google": ["core/google", "Google through GleGoo, by the owner's rules in Core: { q, chars } the passages of Google's manuals for developers about it, { service, tool, args } a tool of a service he set to Read freely, { hand } lays a task into GleGoo for the owner to send -> { text, note }; verdict answered, ready, nothing, needs-you (ask it in GleGoo), refused (the internet is off in Core), not-here or failed, with why", 100],
     "knowledge.find": ["library/pack", "what the library knows about a question, sized for the model that gets it: { q, modelB, room, app, career, chars, skills, proven: { lang, error, slice, max, cards, lessons }, guide, own, notes, examples, slot }", 10],
     "knowledge.choose": ["library/mind", "the order to try settings in, by what passed before with this model: { what, options, ctx }; each try is told as an outcome { action: what + \":\" + option, ctx, reward }", 5],
     "knowledge.brief": ["library/pack", "the lines a model gets before every message, about Meridian and its library: { app, size: mini, small or full, method: the long method too } -> { text, method }", 5],
@@ -222,6 +224,7 @@
     "media.diagram": ["media/diagram", "a diagram of facts the asker has: { run, now, map, files, work, mermaid, ir, classes, title, show (open it on the page) }, one of run, map, files, work (lines), mermaid or ir; or of a project folder: { project (its folder, or empty: the one open in the Coder), focus, level: folder or file } -> { title, kind, boxes, text, mermaid, shown }; what is missing stays missing", 70],
     "phone.read": ["hardware/system", "what the phone is doing now, in words and numbers: { what: all, battery, temperature, memory, cpu, gpu, network, storage or apps }; a value nobody gave is in missing, never made up; verdict read, partly or unreadable", 12],
     "phone.do": ["phone/device-actions", "one of the device actions Meridian has: { do (an action, or list), on, app, which, text }; every confirmation stays as it is; verdict done (read back), sent, declined, failed or not-here", 60],
+    "aurora.say": ["voice/aurora", "Aurora says something by herself, when the owner has her on: { text } -> verdict said or off", 5],
     "aurora.tools": ["peer/online", "the tools this app offers an agent outside the phone, in MCP's form; only Core asks: {} -> { tools }", 20],
     "aurora.tool": ["peer/online", "one of those tools, run for that agent; Core asks after the owner's Allow: { tool, args, client, visit, allowed } -> { ok, text, from, png }", 3600],
     "assurance.health": ["care/health", "how the system is, in plain words: {} -> what is late, off or failed, and the one thing to do about it (todo); verdict healthy, worth-a-look, needs-you or unreadable", 12],

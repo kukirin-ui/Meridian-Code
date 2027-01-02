@@ -3,6 +3,7 @@
 #   sh tools/build/phone-build.sh [OUT]       all five (core, chat, gaming, parallel, nullcloud), unsigned, in OUT (~/mapk)
 #                                             and GleGoo, the sixth, which release-all.sh installs here and does not publish yet
 #   sh tools/build/phone-build.sh core [OUT]  Core only (also: sh tools/build/phone-build-core.sh [OUT])
+#   sh tools/build/phone-build.sh app APP [OUT]  that one app, for the repair loop (tools/repair/loop.py)
 # Termux's clang, cargo, d8, aapt2 and aidl build everything; android.jar is the kit's. The Translator's engine
 # (libmeridian_lang.so, Mozilla's Bergamot) is the long part: it is built once for its pinned commit and kept in
 # ~/.cache/meridian/lang-termux-<commit>/, then reused. Every native library in every APK is checked before the end:
@@ -17,6 +18,7 @@ OUT=${1:-$HOME/mapk}
 case "${1:-}" in
   core) MODE=core; OUT=${2:-$HOME/mapk} ;;
   all)  MODE=all;  OUT=${2:-$HOME/mapk} ;;
+  app)  MODE=${2:?which app}; OUT=${3:-$HOME/mapk}; [ -f "$ROOT/front/$MODE/conf/version.properties" ] || fail "Meridian has no app called $MODE." ;;
 esac
 
 [ -n "${PREFIX:-}" ] && [ -d "$PREFIX/bin" ] || fail "Run this command in Termux."
@@ -34,20 +36,21 @@ export MERIDIAN_TOOLCHAIN ANDROID_JAR D8 AAPT2 AIDL
 # the Translator's engine: once per pinned commit, then reused
 LANG_COMMIT=$(sed -n 's/^COMMIT=//p' "$ROOT/lang/translate/src/android/cpp/build.sh")
 LANG_CACHE="$HOME/.cache/meridian/lang-termux-$(printf '%s' "$LANG_COMMIT" | cut -c1-12)"
-if [ ! -s "$LANG_CACHE/libmeridian_lang.so" ]; then
+if [ "$MODE" != all ] && [ "$MODE" != core ]; then LANG_CACHE=""; fi   # only Core carries the Translator
+if [ -n "$LANG_CACHE" ] && [ ! -s "$LANG_CACHE/libmeridian_lang.so" ]; then
   echo "========== BUILD the Translator's engine (once; this is the long part) =========="
   sh "$ROOT/lang/translate/src/android/cpp/build.sh" "$LANG_CACHE" android || fail "The Translator's engine did not build (the lines above say where)."
 fi
-python3 "$ROOT/tools/build/so_check.py" "$LANG_CACHE/libmeridian_lang.so" || fail "The Translator's engine breaks Android's rules; delete $LANG_CACHE and build again."
-export MERIDIAN_LANG_PREBUILT="$LANG_CACHE/libmeridian_lang.so"
+[ -z "$LANG_CACHE" ] || python3 "$ROOT/tools/build/so_check.py" "$LANG_CACHE/libmeridian_lang.so" || fail "The Translator's engine breaks Android's rules; delete $LANG_CACHE and build again."
+[ -z "$LANG_CACHE" ] || export MERIDIAN_LANG_PREBUILT="$LANG_CACHE/libmeridian_lang.so"
 
 echo "=== KIT ==="
 echo "android.jar: $ANDROID_JAR"
 echo "clang: $(clang --version | head -n 1)"
-echo "Translator: $MERIDIAN_LANG_PREBUILT"
+echo "Translator: ${MERIDIAN_LANG_PREBUILT:-not in this app}"
 echo "Mode: $MODE"
 
-if [ "$MODE" = core ]; then APPS="core"; else APPS="core chat gaming parallel nullcloud glegoo"; fi
+if [ "$MODE" = all ]; then APPS="core chat gaming parallel nullcloud glegoo"; else APPS="$MODE"; fi
 cd "$ROOT"
 mkdir -p "$OUT"
 OUT=$(CDPATH= cd -- "$OUT" && pwd)

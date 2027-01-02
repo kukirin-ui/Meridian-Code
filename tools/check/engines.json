@@ -9,7 +9,8 @@
     "Find": ["library/words", "library/query", "library/index", "library/search", "library/card-search", "library/model-context", "engine/search-index", "ports/8084", "ports/8085", "ports/8086"],
     "Learn": ["library/learn-gate", "library/learn-merge", "library/learn-export", "library/refresh", "library/heal", "library/tree-link"],
     "Career": ["library/career"],
-    "Translate": ["lang/translate"]
+    "Translate": ["lang/translate"],
+    "Google": ["core/google"]
    }
   },
   "models": {
@@ -45,7 +46,7 @@
     "Read the failure": ["fixer/error-facts", "fixer/evidence", "fixer/fingerprint", "fixer/program", "fixer/checks", "fixer/diag-tools"],
     "Find the cause": ["fixer/families", "fixer/localize", "fixer/sbfl", "fixer/isisnot", "fixer/mbd", "fixer/hitting-sets", "core/reasoner", "fixer/flow", "fixer/trace-debug"],
     "Fix": ["fixer/templates", "fixer/template-repair", "fixer/struct", "core/fixer"],
-    "Keep": ["fixer/repro", "fixer/recipes", "fixer/audit", "fixer/autofeed"]
+    "Keep": ["fixer/repro", "fixer/app-repair", "fixer/recipes", "fixer/audit", "fixer/autofeed"]
    }
   },
   "build": {
@@ -110,6 +111,6 @@
    }
   }
  },
- "foundation": ["phone/net-switch", "phone/elevation", "bus/link", "bus/ports", "core/constitution", "core/google", "core/secrets", "core/settings", "kernel/android-json", "kernel/facts", "kernel/test-tools", "kernel/bandit", "kernel/care", "kernel/clock", "kernel/db", "kernel/detector", "kernel/health", "kernel/jscompat", "kernel/json", "kernel/model-tools", "kernel/page", "kernel/proof", "kernel/rhythm", "kernel/rust", "kernel/tasks", "kernel/text", "kernel/trust", "kernel/unify"],
+ "foundation": ["phone/net-switch", "phone/elevation", "bus/link", "bus/ports", "core/constitution", "core/secrets", "core/settings", "kernel/android-json", "kernel/facts", "kernel/test-tools", "kernel/bandit", "kernel/care", "kernel/clock", "kernel/db", "kernel/detector", "kernel/health", "kernel/jscompat", "kernel/json", "kernel/model-tools", "kernel/page", "kernel/proof", "kernel/rhythm", "kernel/rust", "kernel/tasks", "kernel/text", "kernel/trust", "kernel/unify"],
  "apps": ["front/chat", "front/chat-kit", "front/core", "front/gaming", "front/glegoo", "front/nullcloud", "front/parallel", "front/shell", "front/steps", "front/theme", "front/workspace-selector", "third/themes"]
 }

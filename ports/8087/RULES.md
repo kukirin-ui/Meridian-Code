@@ -25,3 +25,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: node tools/check/test_stations.js ports/8087 (modeltest.js)
 5. When it runs, it answers /health and says which backend loaded the model (/props backend).  
    Checked by: ports/8087/check alive (on the phone)
+6. A picture, a wav or a tool call is accepted only when the loaded model can do it; an http address is refused and never fetched; a bad or oversized file is a 400 with the reason. Qwen3 0.6B, text only, is unchanged.  
+   Checked by: gradle :engine:start-port:test (aLitertModelThatCanSeeTakesADataUrlAndRefusesAnHttpAddress, aLitertModelThatCanHearTakesWavAndRefusesAnythingElse, aLitertModelReturnsOneToolCall, aLitertModelReturnsTwoToolCalls, aLitertModelTakesAToolResultBack, aLitertModelStreamsTextAndAToolCall, aBrokenPictureIsRefused, aPictureOverTheLimitIsRefused, aModelWithoutVisionRefusesAPicture, aLitertModelStillAnswersPlainText, aLitertPortRunsALitertlmModelOnTheBackendThatLoadsIt)

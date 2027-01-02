@@ -36,6 +36,7 @@ on:
       - 'engine/stop-port/**'
       - 'fetch/download/**'
       - 'fetch/fetch-page/**'
+      - 'fixer/app-repair/**'
       - 'fixer/audit/**'
       - 'fixer/autofeed/**'
       - 'fixer/code/**'

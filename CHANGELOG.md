@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.4.0 (2027-01-02)
+
+- **The phone repairs its own app.** Parallel › Fixer › Own apps: when an app of Meridian falls over, it finds the line of the source, shows the fault with a test, takes the repair, builds a new app and, once you have signed it, checks that the same taps work again. All on this phone; nothing is pushed.
+- **Google and Meridian help each other, only through Core.** Tell Aurora what you want from Google and she lays it in GleGoo, where you send it. The Fixer and Aurora look into Google's manuals, and Gemini may ask your Translator and your library when you allow it. In GleGoo you see the answer while it is written, and Meridian's voice reads it to you.
+- **Port 8087 can see, hear and use tools.** Gemma 4 E2B is in the list for it: a picture, a spoken sentence or a tool call, without the internet.
+
 ## 4.3.0 (2027-01-02)
 
 - **Core has a door for Google, and you are the doorkeeper.** Core › Apps › GleGoo holds a rule for each Google service and one for all of Google Cloud: Off, Ask me, or Read freely. Whatever changes or deletes something is asked every time, and a list says how much left the phone.

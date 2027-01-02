@@ -70,6 +70,16 @@ const listOf = (id) => ({ tools: TOOLS[id].result.tools.map((t) => ({ name: t.na
   assert.ok(!drives && done.find((x) => x.id === "c2").fault && /said no/.test(done.find((x) => x.id === "c2").text) && done.find((x) => x.id === "c3").text === "name: report"); console.log("ok   a deletion Gemini wants is shown whole; No sends nothing, and Gemini is told the truth");
   const shown = p.el.page.innerHTML; assert.ok(/<b>Done<\/b>/.test(shown) && !/<img/.test(shown) && /&lt;img/.test(shown) && /<pre>a&lt;b<\/pre>/.test(shown) && /data-source="https:\/\/x.hr\/a"/.test(shown)); console.log("ok   what Gemini writes is text with its sources, never a page");
   await p.tap('data-go="make"'); assert.ok(/Paid at Google/.test(p.el.page.innerHTML)); p.type("words", null, "a lighthouse"); await p.tap("data-create", 30); assert.deepStrictEqual(p.sent.find((x) => x[0] === "make")[1].model, "gemini-nano-banana-3"); console.log("ok   what costs money says so before the tap");
+  {   /* the answer while it is written, Stop, and an answer read aloud */
+    let give, hushes = 0; const host = (m, a) => m === "state" ? state() : m === "models" ? { kinds: { ask: ["gemini-helium"] }, first: { ask: "gemini-helium" } } : m === "talk.say" ? new Promise((r) => { give = r; }) : {};
+    p = world({ host }); await wait(40); p.w.GleGooHost.hush = () => { hushes++; give({ why: "Stopped by you.", stopped: true }); };
+    p.type("say", null, "count"); await p.tap("data-send", 30); p.w.GleGooLive("**one** <img src=x>");
+    assert.ok(/<b>one<\/b>/.test(p.el.live.innerHTML) && !/<img/.test(p.el.live.innerHTML)); console.log("ok   what Gemini writes is seen while it writes, as text and never as markup");
+    give({ show: [{ kind: "text", text: "**one** `x`\n```\nlong program\n```\nsee https://a.dev/b", from: [] }], calls: [] }); await wait(40);
+    await p.tap('data-aloud="1"', 30); const v = p.sent.filter((x) => x[0] === "voice"); assert.ok(v.length === 1 && /^one x\s+see$/.test(v[0][1].text) && /Stop reading/.test(p.el.page.innerHTML));
+    await p.tap('data-aloud="1"', 30); assert.ok(p.sent.filter((x) => x[0] === "voice")[1][1].text === "" && /Read aloud/.test(p.el.page.innerHTML)); console.log("ok   an answer is read aloud without its signs and addresses, and stops at a tap");
+    p.type("say", null, "again"); await p.tap("data-send", 30); await p.tap("data-halt", 40); assert.ok(hushes === 1 && /Stopped by you/.test(p.el.page.innerHTML) && /data-send/.test(p.el.page.innerHTML)); console.log("ok   Stop cuts the answer off at Google, and the page is ready again");
+  }
   p = world({ host: (m) => m === "state" ? state({ key: false, signed: false, client: false }) : {} }); await wait(30); assert.ok(/data-key/.test(p.el.page.innerHTML) && !/data-send/.test(p.el.page.innerHTML) && !p.sent.some((x) => /talk|models/.test(x[0]))); console.log("ok   without a key nothing is asked of Gemini");
 
   p = world({ host: (m, a) => m === "state" ? state() : m === "tools" ? listOf(a.service) : {} }); await wait(30); await p.tap('data-go="services"'); await p.tap('data-at="drive"'); await p.tap('data-tool="trash_file"');

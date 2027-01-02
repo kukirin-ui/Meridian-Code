@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import meridian.glegoo.Gemini;
+import meridian.kernel.json.Json;
 import meridian.glegoo.Mcp;
 import meridian.glegoo.SignIn;
 import meridian.glegoo.Talk;
@@ -20,6 +21,10 @@ import meridian.glegoo.Talk;
  * sign-in, Google, and a line in Core's list. Blocks: never on the main thread.
  */
 final class Desk {
+    /** Meridian itself, as a service Gemini may open: through Core's door like the others */
+    static final String MERIDIAN = "meridian";
+    /** where an answer is shown while Gemini writes it; the screen sets it */
+    volatile meridian.glegoo.Live.Shown live;
     static final String KEY = "key.vault", CLIENT = "client.vault", TOKENS = "tokens.vault", FORM = "application/x-www-form-urlencoded", JSON = "application/json";
     interface Browser { boolean open(String url); }
 
@@ -49,6 +54,7 @@ final class Desk {
             case "talk.open": return open(str(a, "service"), Boolean.TRUE.equals(a.get("owner")));
             case "talk.call": return called(str(a, "name"), a.get("args"), Boolean.TRUE.equals(a.get("owner")));
             case "talk.more": return more(a);
+            case "voice": { String why = door.say(str(a, "text")); return why == null ? new LinkedHashMap<>() : no(why); }
             case "make": return make(a);
             case "research": return research(str(a, "text"));
             case "research.look": return look(str(a, "id"));
@@ -82,6 +88,7 @@ final class Desk {
         Map<String, Object> have = tools.get(service);
         if (have != null) return have;
         String shut = closed(service); if (shut != null) return no(shut);
+        if (MERIDIAN.equals(service)) { have = Mcp.tools(200, Mcp.MERIDIAN); tools.put(service, have); return have; }
         String u = url(service); if (u == null) return no("Meridian Core does not know this service.");
         String q = Mcp.list(1); Http.Answer r = Http.post(u, JSON, null, q, 30000);
         Map<String, Object> t = Mcp.tools(r.code, r.body);
@@ -109,7 +116,11 @@ final class Desk {
         Map<String, Object> may = door.may(service, name, kind);
         if ("no".equals(may.get("answer"))) { door.done(service, name, kind, 0, 0, "refused"); return no(String.valueOf(may.get("why"))); }
         if (!"yes".equals(may.get("answer")) && !owner) {
-            Map<String, Object> o = new LinkedHashMap<>(); o.put("ask", true); o.put("kind", kind); o.put("service", service); o.put("title", t.get("title")); o.put("host", java.net.URI.create(url(service)).getHost()); o.put("size", (double) size); o.put("note", may.get("why")); return o;
+            Map<String, Object> o = new LinkedHashMap<>(); o.put("ask", true); o.put("kind", kind); o.put("service", service); o.put("title", t.get("title")); o.put("host", MERIDIAN.equals(service) ? "on this phone; its answer goes to Gemini" : java.net.URI.create(url(service)).getHost()); o.put("size", (double) size); o.put("note", may.get("why")); return o;
+        }
+        if (MERIDIAN.equals(service)) {
+            Map<String, Object> o = door.family(name, Json.json(args instanceof Map ? args : new LinkedHashMap<String, Object>()));
+            door.done(service, name, kind, size, String.valueOf(o.get("text")).length(), o.containsKey("why") ? "failed" : "sent"); return o;
         }
         if (open(service)) {
             Http.Answer r = Http.post(url(service), JSON, null, body, 90_000); Map<String, Object> o = Mcp.result(r.code, r.body);
@@ -167,8 +178,11 @@ final class Desk {
         if (talk.size() == 0) return no("Write something first.");
         List<String[]> mine = null;
         if (talk.mine) { mine = new java.util.ArrayList<>(); Map<String, Object> s = state(); if (s.get("services") instanceof List) for (Object x : (List<?>) s.get("services")) { Map<?, ?> m = (Map<?, ?>) x; if (!"gemini".equals(m.get("id")) && !"off".equals(m.get("rule")) && Boolean.TRUE.equals(m.get("signed"))) mine.add(new String[] { String.valueOf(m.get("id")), String.valueOf(m.get("name")), String.valueOf(m.get("about")) }); } }
+        if (mine != null && !"off".equals(state().get("meridian"))) mine.add(new String[] { MERIDIAN, "Meridian", "The owner's own offline library (repairs, programming, phones) and his Translator between Croatian and English" });
         String q = talk.question(mine); long size = q.getBytes(StandardCharsets.UTF_8).length;
-        Http.Answer r = Http.gemini(Gemini.TALK, k, q, 300_000); Map<String, Object> m = Gemini.read(r.code, r.body);
+        long[] last = new long[1];   // the page gets what is written at most eight times a second
+        Http.Answer r = Http.live(Gemini.TALK, k, q, 300_000, t -> { long now = System.currentTimeMillis(); if (live != null && now - last[0] > 120) { last[0] = now; live.text(t); } });
+        Map<String, Object> m = Gemini.read(r.code, r.body); if (Http.hushed()) { m = no("Stopped by you."); m.put("stopped", true); }
         door.done("gemini", "ask", "read", size, r.in, m.containsKey("why") ? "failed" : "sent");
         if (!m.containsKey("why")) talk.came((List<?>) m.get("steps"), (List<?>) m.get("calls"));
         m.remove("steps"); return shown(m, k);

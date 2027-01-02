@@ -1,0 +1,3 @@
+#!/bin/sh
+# app-repair run: the repair loop itself. Usage: run start APP | show | ... (tools/repair/loop.py)
+exec python3 "$(dirname "$0")/../../tools/repair/loop.py" "$@"

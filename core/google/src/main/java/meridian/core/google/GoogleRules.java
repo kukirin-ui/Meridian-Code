@@ -25,6 +25,8 @@ public final class GoogleRules {
     public static final String[][] SERVICES = GoogleDoors.ALL;
     /** the services of Google Cloud stand under one rule: they are for programmers, and 66 rows would say nothing to the owner */
     public static final String CLOUD = "cloud";
+    /** what GleGoo may ask of Meridian itself: the Translator and the library. What they answer may go on to Gemini, so it has a rule like a service of Google */
+    public static final String MERIDIAN = "meridian";
     static final int KEEP = 300;
 
     public static String[] service(String id) { for (String[] s : SERVICES) if (s[0].equals(id)) return s; return null; }
@@ -38,7 +40,7 @@ public final class GoogleRules {
         return r;
     }
     /** the name a rule is kept under: the service's own, or "cloud" for all of Google Cloud; null for no service of ours */
-    public static String key(String service) { if (CLOUD.equals(service)) return CLOUD; String[] s = service(service); return s == null ? null : CLOUD.equals(s[4]) ? CLOUD : s[0]; }
+    public static String key(String service) { if (CLOUD.equals(service) || MERIDIAN.equals(service)) return service; String[] s = service(service); return s == null ? null : CLOUD.equals(s[4]) ? CLOUD : s[0]; }
     private static boolean rule(Object v) { return OFF.equals(v) || ASK.equals(v) || READ.equals(v); }
     public static String ruleOf(Map<String, String> rules, String service) { String r = rules.get(key(service)); if (r != null) return r; String[] s = service(service); return s != null && "open".equals(s[5]) ? READ : ASK; }
 
@@ -52,7 +54,7 @@ public final class GoogleRules {
 
     /** the answer to one request: { answer: yes | ask | no, why } */
     public static Map<String, Object> may(Map<String, String> rules, boolean online, String service, String kind) {
-        String[] s = service(service);
+        String[] s = MERIDIAN.equals(service) ? new String[] { MERIDIAN, "Meridian's own knowledge", "", "", MERIDIAN, "" } : service(service);
         if (s == null) return say("no", "Core does not know this service.");
         if (!online) return say("no", "Offline by your choice. Nothing goes to Google.");
         String r = ruleOf(rules, service);
@@ -66,7 +68,7 @@ public final class GoogleRules {
     public static String note(String list, long at, String service, String tool, String kind, long out, long in, String end) {
         List<Object> l = lines(list);
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("at", (double) at); m.put("service", service(service) == null ? "" : service); m.put("tool", name(tool)); m.put("kind", READS.equals(kind) || CHANGES.equals(kind) ? kind : DELETES);
+        m.put("at", (double) at); m.put("service", key(service) == null ? "" : service); m.put("tool", name(tool)); m.put("kind", READS.equals(kind) || CHANGES.equals(kind) ? kind : DELETES);
         m.put("out", (double) Math.max(0, out)); m.put("in", (double) Math.max(0, in)); m.put("end", "sent".equals(end) || "refused".equals(end) ? end : "failed");
         l.add(0, m);
         while (l.size() > KEEP) l.remove(l.size() - 1);
@@ -83,7 +85,7 @@ public final class GoogleRules {
     public static Map<String, Object> state(Map<String, String> rules, boolean online, String list, int last) {
         Map<String, Object> o = new LinkedHashMap<>(); List<Object> s = new ArrayList<>();
         for (String[] x : SERVICES) { Map<String, Object> m = new LinkedHashMap<>(); m.put("id", x[0]); m.put("name", x[1]); m.put("url", x[2]); m.put("about", x[3]); m.put("group", x[4]); m.put("open", "open".equals(x[5])); m.put("rule", ruleOf(rules, x[0])); s.add(m); }
-        List<Object> l = lines(list);
+        List<Object> l = lines(list); o.put("meridian", ruleOf(rules, MERIDIAN));
         o.put("online", online); o.put("services", s); o.put("seen", new ArrayList<>(l.subList(0, Math.min(last, l.size()))));
         return o;
     }

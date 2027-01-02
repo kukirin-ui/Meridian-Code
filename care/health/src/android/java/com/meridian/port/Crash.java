@@ -51,7 +51,7 @@ public final class Crash {
                     o.put("what", why);
                     o.put("thread", t != null ? t.getName() : "");
                     o.put("stack", stack(e));
-                    o.put("saved", Download.text(c, CrashFile.name(app(c), at), CrashFile.text(e, why)));
+                    o.put("saved", Download.text(c, CrashFile.name(app(c), at), version(c, e, why)));
                     write(new File(c.getFilesDir(), FILE), o.toString());
                     if (o.optBoolean("saved")) c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("stackAt", at).commit();   /* now: the process ends */
                 } catch (Throwable ignored) { android.util.Log.w("care.health", "the crash was not saved", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
@@ -227,6 +227,10 @@ public final class Crash {
             b.putString("v", o.toString());
             return c.getContentResolver().call(CORE, "put", "crash", b) != null;
         } catch (Throwable e) { return false; }
+    }
+    private static String version(Context c, Throwable e, String why) {
+        try { android.content.pm.PackageInfo i = c.getPackageManager().getPackageInfo(c.getPackageName(), 0); return CrashFile.text(e, why, i.versionName, i.getLongVersionCode()); }
+        catch (android.content.pm.PackageManager.NameNotFoundException x) { return CrashFile.text(e, why); }   // an app always knows itself; without a version the file still tells the rest
     }
     private static String app(Context c) { String p = c.getPackageName(); int i = p.lastIndexOf('.'); return i >= 0 ? p.substring(i + 1) : p; }
     private static String stack(Throwable e) {

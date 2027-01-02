@@ -369,7 +369,7 @@ public final class NativeConfirm {
         c("care.run", "core.care"); c("learn.run", "core.care"); c("playbooks.check", "core.care");
         c("net.hard.enable", "core.care"); c("net.hard.disable", "core.care");
         /* what Google may do: a rule is changed with a yes of the owner, each time */
-        m("google.state"); c("google.rule", "core.google", need(oneOf("service", "gemini", "colab", "drive", "gmail", "calendar", "docs", "sheets", "slides", "tasks", "chat", "people", "workspace", "maps", "home", "devknow", "design", "stitch", "mapscode", "healthdev", "homedev", "paydev", "androidmgmt", "cloud")), need(oneOf("rule", "off", "ask", "read")));
+        m("google.state"); c("google.rule", "core.google", need(oneOf("service", "gemini", "colab", "drive", "gmail", "calendar", "docs", "sheets", "slides", "tasks", "chat", "people", "workspace", "maps", "home", "devknow", "design", "stitch", "mapscode", "healthdev", "homedev", "paydev", "androidmgmt", "cloud", "meridian")), need(oneOf("rule", "off", "ask", "read")));
         /* the gate for an agent outside the phone (peer/online): opening it and letting something through is confirmed; closing and refusing never wait */
         c("online.on", "core.online", need(num("hours", 1, 12))); c("online.allow", "core.online", need(str("id", 1, 80, IDS)));
         m("online.status"); m("online.trip"); m("online.answer", need(str("id", 1, 80, IDS)), need(str("text", 1, 2000, null))); m("online.off"); m("online.refuse", need(str("id", 1, 80, IDS))); m("online.revoke", need(str("grant", 1, 80, IDS)));

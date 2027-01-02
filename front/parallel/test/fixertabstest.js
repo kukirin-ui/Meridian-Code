@@ -11,7 +11,7 @@ const labs = fs.readFileSync(path.join(__dirname, "..", "..", "..", "lab", "lab"
 const a = K.app("parallel");
 const tabs = (h) => [...h.matchAll(/data-fxtab="([a-z]+)"/g)].map((m) => m[1]).join(",");
 let h = a.run("localStorage.setItem('pm-fix-tab', 'fix'); diagnosePage()");
-ok(tabs(h) === "program,fix,repro,recipes", "the Fixer page has Program, Error, Reproduce and Recipes", tabs(h));
+ok(tabs(h) === "program,fix,repro,recipes,apps", "the Fixer page has Program, Error, Reproduce and Recipes", tabs(h));
 ok(/id="dgin"/.test(h) && /Practice and generate/.test(h), "Error is where a pasted error goes, with the practice options");
 h = a.run("localStorage.setItem('pm-fix-tab', 'program'); diagnosePage()");
 ok(/aria-selected="true"[^>]*>Program/.test(h) && /id="fpcode"/.test(h) && /id="fpexp"/.test(h) && /data-fp="go"/.test(h) && !/id="dgin"/.test(h) && !/owncode/.test(page), "Program takes a whole program and what it should print; the old card for it is gone");

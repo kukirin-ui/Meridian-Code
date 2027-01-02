@@ -190,7 +190,7 @@ cd ~/Meridian-Code && sh tools/build/phone-build.sh     # all five apps, unsigne
 Every other command (model servers, release, benches, checks) is in [COMMANDS.md](COMMANDS.md), one line each.
 
 <details>
-<summary><strong>Start Here & Repository Map (168 Stations)</strong></summary>
+<summary><strong>Start Here & Repository Map (169 Stations)</strong></summary>
 
 If you are reading the code for the first time, these five stations show how Meridian works. Each has a `CONTEXT.md` and its tests run with Node alone (`node tools/check/test_stations.js <station>`):
 
@@ -198,9 +198,9 @@ If you are reading the code for the first time, these five stations show how Mer
 - [`fixer/autofeed`](fixer/autofeed): the overnight loop. Breaks code on purpose, tries to repair it, and keeps only what the Sandbox proves.
 - [`agent/coder`](agent/coder): the Coder. Plans, edits, runs the project's own check, turns a proven fix into a reusable card, and reads compiled programs (radare2, jadx).
 - [`library/career`](library/career): knowledge with sources. A claim is marked SOURCE only with a link, read date, and supporting passage; everything else is UNVERIFIED.
-- [`tools/check`](tools/check): the rules that keep 168 stations in order. `python3 tools/check/check.py --check` must say `stations ok` before anything is pushed.
+- [`tools/check`](tools/check): the rules that keep 169 stations in order. `python3 tools/check/check.py --check` must say `stations ok` before anything is pushed.
 
-Meridian is organized into 168 stations (each a folder with `station.json`, `CONTEXT.md`, `RULES.md`, and tests):
+Meridian is organized into 169 stations (each a folder with `station.json`, `CONTEXT.md`, `RULES.md`, and tests):
 `kernel/`, `library/`, `fixer/`, `agent/`, `core/`, `engine/`, `ports/`, `bus/`, `phone/`, `hardware/`, `front/`, `fetch/`, `cloud/`, `peer/`, `care/`, `voice/`, `lang/`, `lab/`, `media/`, `update/`, `native/`, `third/`, `tools/`, `docs/`, `reports/`.
 
 Generated station list: [docs/INVENTORY.md](docs/INVENTORY.md). Ownership rules: [docs/OWNERSHIP.md](docs/OWNERSHIP.md) and [RULES.md](RULES.md). Findings of the 20 December 2026 audit: [docs/history/reviews/PUBLIC-READY.md](docs/history/reviews/PUBLIC-READY.md).
@@ -224,7 +224,7 @@ Generated station list: [docs/INVENTORY.md](docs/INVENTORY.md). Ownership rules:
 - Tagged release history: [CHANGELOG.md](CHANGELOG.md)
 - Earlier audits, reviews and working notes: [docs/history](docs/history/README.md)
 - Pre-publication audit of 20 December 2026 (most findings fixed since): [docs/history/reviews/PUBLIC-READY.md](docs/history/reviews/PUBLIC-READY.md)
-- Full 168-station inventory & capability map: [docs/INVENTORY.md](docs/INVENTORY.md), [CAPABILITIES.md](CAPABILITIES.md), [COMMANDS.md](COMMANDS.md)
+- Full 169-station inventory & capability map: [docs/INVENTORY.md](docs/INVENTORY.md), [CAPABILITIES.md](CAPABILITIES.md), [COMMANDS.md](COMMANDS.md)
 
 ---
 

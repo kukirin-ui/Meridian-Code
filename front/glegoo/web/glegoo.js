@@ -19,7 +19,7 @@
     });
   }
   W.GleGooBack = function (id, json) { var f = waits[id], v; delete waits[id]; try { v = JSON.parse(json); } catch (e) { v = { why: "GleGoo's own answer could not be read." }; } if (f) f(v); else if (v && v.services) { S = v; draw(); } };
-  function service(id) { return ((S && S.services) || []).filter(function (x) { return x.id === id; })[0] || null; }
+  function service(id) { if (id === "meridian") return { id: id, name: "Meridian", group: "yours", rule: S && S.meridian, signed: true }; return ((S && S.services) || []).filter(function (x) { return x.id === id; })[0] || null; }
 
   /* ---- what the owner sees before something leaves: the whole of it */
   var yes = null;
@@ -171,6 +171,12 @@
   }
   async function signIn(id, write) { busy = id; note = ""; draw(); var v = await host("signin", { service: id, write: !!write }); busy = ""; if (v.why) note = v.why; else { S = v; out = null; } draw(); }
   function up() { if (yes) { yes(false); return true; } if (tool) { tool = ""; out = null; form = {}; draw(); return true; } if (at) { at = ""; draw(); return true; } if (sub) { sub = ""; note = ""; draw(); return true; } if (place !== "ask") { place = "ask"; note = ""; draw(); return true; } return false; }
+  /* a fault of this page is kept in Download with its line, and the repair loop begins there */
+  function fell(m, st) { var t = String(m || "").slice(0, 300) + "\n" + String(st || "").slice(0, 3000); if (W.GleGooHost && W.GleGooHost.fault) W.GleGooHost.fault(t); note = "GleGoo made a mistake on this page."; draw(); }
+  if (W.addEventListener) {
+    W.addEventListener("error", function (e) { fell(e.message, e.error && e.error.stack || e.filename + ":" + e.lineno); });
+    W.addEventListener("unhandledrejection", function (e) { var r = e.reason; fell("A promise failed: " + (r && r.message || r), r && r.stack); });
+  }
   W.GleGooBackKey = up; W.GleGooShown = function () { if (!job.busy && !W.GleGooAsk.busy()) look(); };
   /* what Ask and Make need from here */
   W.GleGooPage = { esc: esc, size: size, host: host, sheet: sheet, service: service, kinds: KIND, state: function () { return S; }, draw: draw, look: look, pretty: pretty, go: function (p, s) { place = p; sub = s || ""; at = tool = note = ""; draw(); }, say: function (w) { note = w; draw(); } };

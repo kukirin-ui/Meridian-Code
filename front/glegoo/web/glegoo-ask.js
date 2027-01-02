@@ -3,7 +3,7 @@
    What Gemini writes is shown as text, never as a page; Google's own search words stand in a closed frame, as Google asks. */
 (function (W) {
   "use strict";
-  var P = function () { return W.GleGooPage; }, talk = [], text = "", files = [], busy = false, halt = false, list = null, chosen = "", opened = {};
+  var P = function () { return W.GleGooPage; }, talk = [], text = "", files = [], written = "", aloud = -1, busy = false, halt = false, list = null, chosen = "", opened = {};
   var on = { search: false, maps: false, pages: true, code: true, mine: true };
   var USE = [["mine", "My Google"], ["pages", "Pages"], ["code", "Code"], ["search", "Search"], ["maps", "Maps"]];
   var TRY = ["What is on my calendar this week?", "Find the newest file on my Drive and sum it up.", "Draft a polite reply to my last unread mail.", "Plot a sine wave and explain it."];
@@ -22,6 +22,10 @@
         return o; }, []).join(""); }).join("");
     return h.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/(?:<p>)?\u0001(\d+)\u0001(?:<\/p>)?/g, function (m, i) { return keep[i]; });
   }
+  /* an answer as it is read out: without the signs of writing, without program text and addresses */
+  function spoken(t) {
+    return String(t).replace(/```[\s\S]*?(```|$)/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, " ").replace(/^\s*(#{1,6}|[-*•]|\d+[.)])\s+/gm, "").replace(/[*_`|]/g, "").replace(/[ \t]+/g, " ").trim().slice(0, 4000);
+  }
   function made(x) {
     if (x.why) return '<p class="note bad">' + esc(x.why) + "</p>";
     var d = x.data ? "data:" + esc(x.mime) + ";base64," + x.data : "";
@@ -32,7 +36,7 @@
     if (x.me != null) return '<div class="me">' + x.files.map(function (f) { return '<small>' + esc(f) + "</small>"; }).join("") + esc(x.me) + "</div>";
     if (x.step) return '<div class="step"><i class="dot ' + (x.end === "did" ? "ok" : x.end === "bad" ? "bad" : "wait") + '"></i><span>' + esc(x.step) + "</span></div>" + (x.sign ? '<button class="b" data-sign="' + esc(x.sign) + '"' + (x.write ? " data-write" : "") + ">Sign in to " + esc(x.name) + "</button>" : "");
     if (x.bad) return '<p class="note bad">' + esc(x.bad) + "</p>" + (i === talk.length - 1 ? '<div class="acts">' + (x.key ? '<button class="b" data-go="account">Your key</button>' : "") + '<button class="b" data-retry>Try again</button></div>' : "");
-    if (x.kind === "text") return '<div class="it">' + marks(x.text) + "</div>" + (x.from && x.from.length ? '<div class="from">' + x.from.map(function (f) { var h = ""; try { h = new URL(f.url).hostname.replace(/^www\./, ""); } catch (e) { h = "source"; } return '<button data-source="' + esc(f.url) + '">' + esc(f.title || h) + (f.maps ? " · Google Maps" : "") + "</button>"; }).join("") + "</div>" : "");
+    if (x.kind === "text") return '<div class="it">' + marks(x.text) + '</div><div class="from">' + (x.from || []).map(function (f) { var h = ""; try { h = new URL(f.url).hostname.replace(/^www\./, ""); } catch (e) { h = "source"; } return '<button data-source="' + esc(f.url) + '">' + esc(f.title || h) + (f.maps ? " · Google Maps" : "") + "</button>"; }).join("") + '<button data-aloud="' + i + '">' + (aloud === i ? "Stop reading" : "Read aloud") + "</button></div>";
     if (x.kind === "looked") return '<div class="step"><i class="dot ok"></i><span>Searched Google: ' + esc(x.text) + "</span></div>";
     if (x.kind === "suggest") return '<iframe class="sug" title="Google Search" sandbox="allow-top-navigation-by-user-activation" srcdoc="' + esc('<base target="_top">' + x.html) + '"></iframe>';
     if (x.kind === "code") return "<details><summary class=\"soft\">The code it ran</summary><pre>" + esc(x.code) + "</pre></details>";
@@ -44,7 +48,7 @@
     var g = P().service("gemini") || {};
     if (g.rule === "off") return '<section><p class="note">Gemini is off in Core. Switch it on there, under Apps, GleGoo.</p></section>';
     if (!S.key) return '<section><h2>Talk with Gemini</h2><p class="soft">It answers, reads your pictures and files, runs code, and works with your Google if you let it. It needs a key of your own. Google gives one free of charge.</p><div class="acts"><button class="b" data-open="key">1. Get a key</button><button class="b pri" data-key>2. Add it</button></div><p class="soft small">The key goes into a window of Android, is kept encrypted on this phone, and goes only to Google.</p></section>';
-    var h = '<section class="talk"><div id="flow">' + (talk.length ? talk.map(one).join("") + (busy ? '<div class="step"><i class="dot wait go"></i><span>Gemini is at it</span></div>' : "") : '<div class="try"><p class="soft">Ask anything, or lay a picture or a file beside it.</p>' + TRY.map(function (t) { return '<button data-try="' + esc(t) + '">' + esc(t) + "</button>"; }).join("") + "</div>") + "</div>";
+    var h = '<section class="talk"><div id="flow">' + (talk.length ? talk.map(one).join("") + (busy ? '<div class="it" id="live">' + marks(written) + '</div><div class="step"><i class="dot wait go"></i><span>Gemini is at it</span></div>' : "") : '<div class="try"><p class="soft">Ask anything, or lay a picture or a file beside it.</p>' + TRY.map(function (t) { return '<button data-try="' + esc(t) + '">' + esc(t) + "</button>"; }).join("") + "</div>") + "</div>";
     h += '<div class="write"><div class="use" role="group" aria-label="What Gemini may use">' + USE.map(function (u) { return '<button data-use="' + u[0] + '" aria-pressed="' + on[u[0]] + '">' + u[1] + "</button>"; }).join("") + "</div>"
       + (on.search || on.maps ? '<p class="soft small">Search and Maps work only when your project at Google has a payment method.</p>' : "")
       + (files.length ? '<div class="from">' + files.map(function (f) { return '<button data-lay="' + esc(f.id) + '" aria-label="Take away ' + esc(f.name) + '">' + esc(f.name) + " ✕</button>"; }).join("") + "</div>" : "")
@@ -88,6 +92,8 @@
   }
   async function go(r) {
     for (var i = 0; i < 30; i++) {
+      written = "";
+      if (r.stopped) { talk.push({ step: "Stopped by you", end: "bad" }); break; }
       if (r.show) r.show.forEach(function (x) { talk.push(x); });
       if (r.why) { talk.push({ bad: r.why, key: r.key }); break; }
       if (!r.calls || !r.calls.length) { if (!r.show || !r.show.length) talk.push({ bad: "Gemini said nothing." }); break; }
@@ -107,19 +113,25 @@
   }
   async function click(has, of) {
     if (has("send")) { send(); return true; }
-    if (has("halt")) { halt = true; if (talk.length) P().draw(); return true; }
+    if (has("halt")) { halt = true; if (W.GleGooHost.hush) W.GleGooHost.hush(); if (talk.length) P().draw(); return true; }
     if (has("retry")) { talk.pop(); busy = true; halt = false; P().draw(); go(await P().host("talk.more", {})); return true; }
+    if (has("aloud")) { var at = Number(of("aloud")), off = aloud === at, x = talk[at]; aloud = off ? -1 : at; P().draw(); var w = await P().host("voice", { text: off || !x ? "" : spoken(x.text) }); if (w.why) { aloud = -1; P().say(w.why); } return true; }
     if (has("use")) { on[of("use")] = !on[of("use")]; P().draw(); return true; }
     if (has("try")) { text = of("try"); P().draw(); return true; }
     if (has("file")) { var v = await P().host("file.pick"); if (v.file) files.push(v.file); P().say(v.why || ""); return true; }
     if (has("lay")) { files = files.filter(function (f) { return f.id !== of("lay"); }); P().host("file.drop", { id: of("lay") }); P().draw(); return true; }
-    if (has("fresh")) { talk = []; opened = {}; await P().host("talk.new"); P().draw(); return true; }
+    if (has("fresh")) { if (aloud >= 0) P().host("voice", { text: "" }); aloud = -1; talk = []; opened = {}; await P().host("talk.new"); P().draw(); return true; }
     if (has("source")) { if (!W.GleGooHost.source(of("source"))) P().say("No browser opened."); return true; }
     if (has("save")) { var s = await P().host("made.save", { id: of("save") }); if (!s.why) W.GleGooHost.show(of("save")); P().say(s.why || "Saved: " + s.saved); return true; }
     return false;
   }
+  /* what Gemini has written so far, while it writes: only its own place on the page is drawn anew, so that the field and the keyboard stay */
+  W.GleGooLive = function (t) {
+    if (!busy || halt) return; written = String(t); var D = W.document, l = D.getElementById("live"), f = D.getElementById("flow"); if (!l) return;
+    var low = f && f.scrollHeight - f.scrollTop - f.clientHeight < 80; l.innerHTML = marks(written); if (low) f.scrollTop = f.scrollHeight;
+  };
   function typed(t) { if (t.id === "say") { text = t.value; grow(t); return true; } if (t.id === "model") { chosen = t.value; try { W.localStorage.setItem("glegoo.model", chosen); } catch (e) { /* a closed store: chosen for now */ } return true; } return false; }
   try { chosen = W.localStorage.getItem("glegoo.model") || ""; } catch (e) { chosen = ""; }
-  W.GleGooAsk = { page: page, drawn: drawn, click: click, typed: typed, ready: ready, marks: marks, made: made, busy: function () { return busy; }, models: function () { return list; }, model: function () { return chosen; },
+  W.GleGooAsk = { page: page, drawn: drawn, click: click, typed: typed, ready: ready, marks: marks, spoken: spoken, made: made, busy: function () { return busy; }, models: function () { return list; }, model: function () { return chosen; },
     forget: function () { list = null; talk = []; opened = {}; }, take: function (v) { if (v.file) files.push(v.file); if (v.text) text = v.text; if (v.mine) on.mine = true; } };
 })(typeof window === "undefined" ? globalThis : window);

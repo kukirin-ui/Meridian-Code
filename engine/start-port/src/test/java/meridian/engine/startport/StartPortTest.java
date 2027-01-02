@@ -8,6 +8,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.util.Base64;
 import java.util.List;
 import meridian.engine.portpreset.Preset;
 import java.util.concurrent.TimeUnit;
@@ -385,5 +387,172 @@ public final class StartPortTest {
         assertTrue(lastArgs(), lastArgs().contains("--spec-type draft-mtp --spec-draft-n-max 3"));
         Run n = start(preset(port, "model.gguf", "-np 1", "gpu") + "SPEC='mtp'\n");
         assertTrue(n.out, n.out.contains("NOTE this model file has no MTP head") && n.out.contains("SPEC off"));
+    }
+
+    static final String CAN_SEE = "LITERTLM vision audio tools\n";
+    static final String TEXT_ONLY = "LITERTLM\n";
+    static final String PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+    static final class Resp { final int code; final String body; Resp(int c, String b) { code = c; body = b; } }
+    Resp ask(String method, String url, String body) throws Exception {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        c.setRequestMethod(method); c.setConnectTimeout(3000); c.setReadTimeout(20000);
+        if (body != null) { c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json"); c.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8)); }
+        int code = c.getResponseCode();
+        java.io.InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
+        return new Resp(code, in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8));
+    }
+    Process litertPy(String mark) throws Exception {
+        Files.writeString(home.resolve("m.litertlm"), mark); litertBuild(port);
+        Path log = fake.resolve("litert.log"); if (Files.exists(log)) Files.delete(log);
+        ProcessBuilder b = new ProcessBuilder("python3", Paths.get("script/litert-server.py").toAbsolutePath().toString(),
+            "--model", home.resolve("m.litertlm").toString(), "--port", String.valueOf(port), "--host", "127.0.0.1", "--ctx", "2048", "--threads", "2", "--backends", "cpu");
+        b.environment().put("PYTHONPATH", ports.resolve(port + "/lib/python").toString());
+        b.environment().put("FAKE_LOG", log.toString());
+        b.redirectOutput(fake.resolve("server.out").toFile()); b.redirectErrorStream(true);
+        Process p = b.start();
+        Files.writeString(fake.resolve("pids"), p.pid() + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        for (int i = 0; i < 50 && p.isAlive(); i++) {
+            try { if (ask("GET", "http://127.0.0.1:" + port + "/health", null).body.contains("\"ok\"")) return p; }
+            catch (Exception down) { if (down.getMessage() == null) Thread.sleep(0); }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("the server did not answer\n" + (Files.exists(fake.resolve("server.out")) ? Files.readString(fake.resolve("server.out")) : ""));
+    }
+    String litertLog() throws Exception { return Files.exists(fake.resolve("litert.log")) ? Files.readString(fake.resolve("litert.log")) : ""; }
+
+    @Test(timeout = 30000) public void aLitertModelStillAnswersPlainText() throws Exception {
+        Process p = litertPy(TEXT_ONLY);
+        try {
+            Resp r = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions", "{\"messages\":[{\"role\":\"user\",\"content\":\"Capital?\"}]}");
+            assertEquals(r.body, 200, r.code);
+            assertTrue(r.body, r.body.contains("\"Paris is the capital.\"") && r.body.contains("\"finish_reason\":\"stop\"") && !r.body.contains("tool_calls"));
+        } finally { p.destroyForcibly(); }
+    }
+
+    @Test(timeout = 30000) public void aLitertModelThatCanSeeTakesADataUrlAndRefusesAnHttpAddress() throws Exception {
+        Process p = litertPy(CAN_SEE);
+        try {
+            Resp r = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions",
+                "{\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"What is this?\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64," + PNG + "\"}}]}]}");
+            assertEquals(r.body, 200, r.code);
+            assertTrue(r.body, r.body.contains("saw a picture"));
+            assertTrue(litertLog(), litertLog().contains("\"type\": \"image\"") && litertLog().contains("\"blob\"") && !litertLog().contains("http://") && !litertLog().contains("https://"));
+            Resp refused = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions",
+                "{\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"https://example.com/a.png\"}}]}]}");
+            assertEquals(refused.body, 400, refused.code);
+            assertTrue(refused.body, refused.body.contains("http addresses are refused") && refused.body.contains("invalid_request_error"));
+            assertFalse(litertLog(), litertLog().contains("example.com"));
+        } finally { p.destroyForcibly(); }
+    }
+
+    @Test(timeout = 30000) public void aLitertModelThatCanHearTakesWavAndRefusesAnythingElse() throws Exception {
+        Process p = litertPy(CAN_SEE);
+        try {
+            String wav = Base64.getEncoder().encodeToString(new byte[] {'R','I','F','F', 36, 0, 0, 0, 'W','A','V','E'});
+            Resp r = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions",
+                "{\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_audio\",\"input_audio\":{\"data\":\"" + wav + "\",\"format\":\"wav\"}},{\"type\":\"text\",\"text\":\"What is that?\"}]}]}");
+            assertEquals(r.body, 200, r.code);
+            assertTrue(r.body, r.body.contains("heard a sound"));
+            assertTrue(litertLog(), litertLog().contains("\"type\": \"audio\""));
+            Resp web = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions",
+                "{\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_audio\",\"input_audio\":{\"data\":\"https://example.com/a.wav\",\"format\":\"wav\"}}]}]}");
+            assertEquals(web.body, 400, web.code);
+            assertTrue(web.body, web.body.contains("http addresses are refused"));
+            assertFalse(litertLog(), litertLog().contains("example.com"));
+            Resp mp3 = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions",
+                "{\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_audio\",\"input_audio\":{\"data\":\"" + wav + "\",\"format\":\"mp3\"}}]}]}");
+            assertEquals(mp3.body, 400, mp3.code);
+            assertTrue(mp3.body, mp3.body.contains("only wav"));
+        } finally { p.destroyForcibly(); }
+    }
+
+    @Test(timeout = 30000) public void aLitertModelReturnsOneToolCall() throws Exception {
+        Process p = litertPy(CAN_SEE);
+        try {
+            Resp r = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions",
+                "{\"tool_choice\":\"auto\",\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"description\":\"Look something up\",\"parameters\":{\"type\":\"object\",\"properties\":{\"q\":{\"type\":\"string\"}}}}}],\"messages\":[{\"role\":\"user\",\"content\":\"one tool please\"}]}");
+            assertEquals(r.body, 200, r.code);
+            assertTrue(r.body, r.body.contains("\"finish_reason\":\"tool_calls\"") && r.body.contains("\"name\":\"lookup\"") && r.body.contains("call_one") && r.body.contains("paris"));
+            assertTrue(litertLog(), litertLog().contains("\"auto\": false") && !litertLog().contains("tell the user in one sentence"));
+            /* the real runtime cannot force a call: said, not passed over in silence */
+            for (String c : new String[] { "\"required\"", "{\"type\":\"function\",\"function\":{\"name\":\"lookup\"}}" }) {
+                Resp no = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions", "{\"tool_choice\":" + c + ",\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"lookup\"}}],\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}]}");
+                assertEquals(no.body, 400, no.code); assertTrue(no.body, no.body.contains("cannot force a tool call"));
+            }
+        } finally { p.destroyForcibly(); }
+    }
+
+    @Test(timeout = 30000) public void aLitertModelReturnsTwoToolCalls() throws Exception {
+        Process p = litertPy(CAN_SEE);
+        try {
+            Resp r = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions",
+                "{\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"alpha\",\"parameters\":{\"type\":\"object\"}}},{\"type\":\"function\",\"function\":{\"name\":\"beta\",\"parameters\":{\"type\":\"object\"}}}],\"messages\":[{\"role\":\"user\",\"content\":\"two tools please\"}]}");
+            assertEquals(r.body, 200, r.code);
+            assertTrue(r.body, r.body.contains("\"name\":\"alpha\"") && r.body.contains("\"name\":\"beta\"") && r.body.contains("call_a") && r.body.contains("call_b") && r.body.contains("\"finish_reason\":\"tool_calls\""));
+        } finally { p.destroyForcibly(); }
+    }
+
+    @Test(timeout = 30000) public void aLitertModelTakesAToolResultBack() throws Exception {
+        Process p = litertPy(CAN_SEE);
+        try {
+            String body = "{\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"parameters\":{\"type\":\"object\"}}}],"
+                + "\"messages\":[{\"role\":\"user\",\"content\":\"one tool\"},{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"call_one\",\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{\\\"q\\\":\\\"paris\\\"}\"}}]},"
+                + "{\"role\":\"tool\",\"tool_call_id\":\"call_one\",\"content\":\"22 degrees\"}]}";
+            Resp r = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions", body);
+            assertEquals(r.body, 200, r.code);
+            assertTrue(r.body, r.body.contains("22 degrees") && r.body.contains("\"finish_reason\":\"stop\""));
+            assertTrue(litertLog(), litertLog().contains("tool_response") && litertLog().contains("lookup") && litertLog().contains("22 degrees") && litertLog().contains("tell the user in one sentence"));
+        } finally { p.destroyForcibly(); }
+    }
+
+    @Test(timeout = 30000) public void aLitertModelStreamsTextAndAToolCall() throws Exception {
+        Process p = litertPy(CAN_SEE);
+        try {
+            Resp text = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions", "{\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"Capital?\"}]}");
+            assertEquals(text.body, 200, text.code);
+            assertTrue(text.body, text.body.contains("\"role\": \"assistant\"") && text.body.contains("\"content\": \"Paris \"") && text.body.contains("\"finish_reason\": \"stop\"") && text.body.trim().endsWith("data: [DONE]"));
+            Resp tool = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions",
+                "{\"stream\":true,\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"parameters\":{\"type\":\"object\"}}}],\"messages\":[{\"role\":\"user\",\"content\":\"one tool\"}]}");
+            assertEquals(tool.body, 200, tool.code);
+            assertTrue(tool.body, tool.body.contains("\"tool_calls\"") && tool.body.contains("lookup") && tool.body.contains("\"finish_reason\": \"tool_calls\"") && tool.body.trim().endsWith("data: [DONE]"));
+        } finally { p.destroyForcibly(); }
+    }
+
+    @Test(timeout = 30000) public void aBrokenPictureIsRefused() throws Exception {
+        Process p = litertPy(CAN_SEE);
+        try {
+            Resp r = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions",
+                "{\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64,!!!!\"}}]}]}");
+            assertEquals(r.body, 400, r.code);
+            assertTrue(r.body, r.body.contains("broken base64") && r.body.contains("invalid_request_error"));
+            assertFalse(litertLog(), litertLog().contains("\"send\""));
+        } finally { p.destroyForcibly(); }
+    }
+
+    @Test(timeout = 30000) public void aPictureOverTheLimitIsRefused() throws Exception {
+        Process p = litertPy(CAN_SEE);
+        try {
+            String huge = Base64.getEncoder().encodeToString(new byte[4 * 1024 * 1024 + 1]);
+            Resp r = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions",
+                "{\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64," + huge + "\"}}]}]}");
+            assertEquals(r.body, 400, r.code);
+            assertTrue(r.body, r.body.contains("file too large") && r.body.contains("4194304"));
+            assertFalse(litertLog(), litertLog().contains("\"send\""));
+        } finally { p.destroyForcibly(); }
+    }
+
+    @Test(timeout = 30000) public void aModelWithoutVisionRefusesAPicture() throws Exception {
+        Process p = litertPy(TEXT_ONLY);
+        try {
+            Resp r = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions",
+                "{\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64," + PNG + "\"}}]}]}");
+            assertEquals(r.body, 400, r.code);
+            assertTrue(r.body, r.body.contains("cannot see pictures") && r.body.contains("invalid_request_error"));
+            assertFalse(litertLog(), litertLog().contains("\"type\": \"image\""));
+            Resp text = ask("POST", "http://127.0.0.1:" + port + "/v1/chat/completions", "{\"messages\":[{\"role\":\"user\",\"content\":\"Capital?\"}]}");
+            assertEquals(text.body, 200, text.code);
+            assertTrue(text.body, text.body.contains("\"Paris is the capital.\""));
+        } finally { p.destroyForcibly(); }
     }
 }

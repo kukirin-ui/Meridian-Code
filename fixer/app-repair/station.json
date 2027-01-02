@@ -1,0 +1,18 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "app-repair",
+ "name": "Own apps",
+ "kind": "script",
+ "state": "built",
+ "purpose": "The Fixer's page for an app of Meridian that fell over: found, shown by a test, repaired, built, signed by the owner, tried again, all on this phone. Aurora tells each step; tools/repair/loop.py does and measures it.",
+ "after": [],
+ "web_after": [
+  "kernel/page",
+  "phone/termux-jobs"
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Parallel › Fixer › Own apps: when an app of Meridian fell over, it finds the newest crash file in Download and the line of the source, and stays until the same taps work again. The test and the repair come from your agent over Online access and are shown to you first; you alone sign the new app, in Termux. It works in a copy of the source and pushes nothing."
+}

@@ -21,6 +21,7 @@ import meridian.library.fixes.KeepRule;
  *   knowledge.find     the library's part (the pack, searched as for the app's own model) and whole proven fixes and lessons
  *   knowledge.keep     Core's stores, by KeepRule and the stores' own rules, as the app that asks
  *   knowledge.outcome  how a job ended, or whether the cards of one prompt helped
+ *   knowledge.google   a question to Google through GleGoo, by the owner's rules (core/google)
  *   repair.diagnose    a program and its error read by Core's Fixer engine; anything that has to run goes to Parallel
  * It joins parts of Core, so it stands with the composition root. Every store is reached as the asking app, never as Core.
  */
@@ -32,6 +33,7 @@ final class CoreAsks {
         d.local("knowledge.find", (in, who, stopped) -> find(app, in, who));
         d.local("knowledge.keep", (in, who, stopped) -> keep(app, in, who));
         d.local("knowledge.outcome", (in, who, stopped) -> outcome(app, in, who));
+        d.local("knowledge.google", (in, who, stopped) -> com.meridian.core.google.GoogleDoor.ask(app, in));
         d.local("repair.diagnose", (in, who, stopped) -> FixerEngine.diagnose(in));
         d.host(new com.meridian.core.work.EngineHost(app));   /* an app that is closed: its engines start without its screen */
         AskLine.DESK = d;

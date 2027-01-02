@@ -93,6 +93,8 @@ public final class CoreApp extends Application {
     }
 
     static void wire(final Context app) {
+        /* GleGoo has no crash file of its own: Core writes it like every other app's */
+        com.meridian.core.google.GoogleDoor.falls = t -> com.meridian.port.Download.text(app, com.meridian.port.CrashFile.name("glegoo", System.currentTimeMillis()), t);
         /* the ledger first: every later part records through MindApi.recorder() */
         step("LedgerApi.install", () -> LedgerApi.install(app));
         step("Survival.install", () -> Survival.install(app));                     /* the Mind's write gate (storage, recovery) */

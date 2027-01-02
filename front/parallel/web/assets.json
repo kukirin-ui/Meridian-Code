@@ -27,6 +27,7 @@
   "meridian-trace.js": "fixer/trace-debug/web/meridian-trace.js",
   "meridian-recipes.js": "fixer/recipes/web/meridian-recipes.js",
   "meridian-repro.js": "fixer/repro/web/meridian-repro.js",
+  "meridian-app-repair.js": "fixer/app-repair/web/meridian-app-repair.js",
   "meridian-codegen-save.js": "fixer/code/web/meridian-codegen-save.js",
   "meridian-diag.js": "fixer/flow/web/meridian-diag.js",
   "meridian-playbooks.js": "front/parallel/web/meridian-playbooks.js",

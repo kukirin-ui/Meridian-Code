@@ -34,6 +34,7 @@ public final class PhoneTools {
     static { String[] n = { "core", "chat", "gaming", "parallel", "nullcloud" }; for (int i = 0; i < n.length; i++) SHORT.put(n[i], FAMILY.get(i)); }
     static final Pattern PKG = Pattern.compile("[a-zA-Z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+){1,8}"), APK = Pattern.compile("/(?:storage/emulated/0|sdcard)(?:/[A-Za-z0-9_.()@+ -]{1,128}){1,8}\\.apk"),
         NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,60}"), TEXT = Pattern.compile("[A-Za-z0-9 _+\\-*/=().,:;<>!?#%@&\\[\\]{}^~|]{1,200}"), URL = Pattern.compile("https://[A-Za-z0-9.-]{3,200}(?::\\d{2,5})?(?:/[A-Za-z0-9_.~:/?#@!&*+,;=%-]{0,1500})?");
+    private static final Pattern SOURCE = Pattern.compile("[A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+){1,14}");
     private static final Pattern ALLOW = Pattern.compile("(?i)allow|dopusti|dozvoli");
     private static final Map<String, String> CHATS = new LinkedHashMap<>();
     static { CHATS.put("claude", "com.anthropic.claude"); CHATS.put("chatgpt", "com.openai.chatgpt"); CHATS.put("gemini", "com.google.android.apps.bard"); CHATS.put("grok", "ai.x.grok"); }
@@ -90,6 +91,9 @@ public final class PhoneTools {
         tool("run_command", "Run a shell command on the phone in Termux, as the owner, and get its output. The owner is asked and sees all of it; he may let ordinary commands run for half an hour, and one that deletes, installs, sends or reaches for keys asks every time.", false, true, need(p("command", "string", "")));
         tool("project_job", "Meridian's own source on this phone (~/Meridian-Code): its state, the newest commits of its branch, its tests, a build of the five apps (unsigned, in ~/mapk). Tests and a build take long and go on by themselves: ask for the result.", false, false,
             need(p("job", "string", "", "state", "pull", "tests", "build", "result")));
+        tool("repair_app", "Repair one of Meridian's own apps on this phone after it fell over, step by step, each judged by a measurement and none to be skipped: start (the newest crash file and the line of the source), read (more of the source), prove (a new test that has to FAIL on the source as it is), patch (a git diff; that test and all others beside it have to pass), build (the new APK, here), then the owner signs it himself in Termux, you install it with app_install and do the same taps again, and close says so. It works in a copy of the source. A diff may not touch tests, tools, signing or release. Nothing is pushed.", false, false,
+            need(p("do", "string", "", "start", "read", "prove", "patch", "build", "state", "close", "drop")), p("which", "string", "start: the app", "core", "chat", "gaming", "parallel", "nullcloud", "glegoo"), p("file", "string", "read: a file of the source. prove: where the new test lies, <area>/<station>/src/test/java/…Test.java or <area>/<station>/test/…test.js"),
+            p("from", "integer", "read: the first line"), p("to", "integer", "read: the last line"), p("text", "string", "prove: the whole test. patch: the diff. close: what you did again in the app"));
         tool("trip_log", "What Core measured while you use this phone: free memory, the battery's heat, how far the clocks are held, whether Core's helper (ADB) runs, every 5 s, and each of your steps with its time and whether it worked. It starts by itself with your first step.", false, false,
             p("lines", "integer", "how many of the newest lines, 200 without it"), p("last", "boolean", "the trip before this one"));
         tool("self_test", "Meridian's Self-Test: every app opened and checked as it runs on this phone. While it runs, nothing else may touch the screen.", false, false, need(p("do", "string", "start, state (with the last report) or stop", "start", "state", "stop")), p("size", "string", "", "quick", "full"));
@@ -149,6 +153,14 @@ public final class PhoneTools {
                 if ((str(a, "do").equals("film") || str(a, "do").equals("picture")) && !NAME.matcher(str(a, "name")).matches()) return "Not done: give it a name of letters, digits, - and _.";
                 if (str(a, "do").equals("film") && (num(a, "seconds", 0) < 5 || num(a, "seconds", 0) > 180)) return "Not done: a film is 5 to 180 seconds long.";
                 break;
+            case "repair_app": {
+                String d = str(a, "do"), code = str(a, "text"), f = str(a, "file");
+                if (d.equals("start") && str(a, "which").isEmpty()) return "Not done: which app?";
+                if ((d.equals("read") || d.equals("prove")) && (!SOURCE.matcher(f).matches() || f.contains(".."))) return "Not done: a file of the source, such as front/glegoo/web/glegoo.js.";
+                if (d.equals("read") && !has(a, "from", "to")) return "Not done: from which line to which?";
+                if ((d.equals("prove") || d.equals("patch") || d.equals("close")) && (code.trim().isEmpty() || code.length() > 60_000)) return "Not done: text has to hold it, up to 60000 characters.";
+                break;
+            }
             case "app_log": if (app.isEmpty() || !family(app)) return "Not done: only the logs of Meridian's own apps are given out."; break;
             case "app_install": if (!APK.matcher(str(a, "path")).matches() || str(a, "path").contains("/..") || str(a, "path").contains("/./")) return "Not done: the path has to be an .apk in /sdcard or /storage/emulated/0."; break;
             case "app_remove": if (app.isEmpty()) return "Not done: which app?"; if (app.equals("com.meridian.core") || app.startsWith("com.termux")) return "Not done: this connection stands on Meridian Core and Termux."; return "";   /* removing is not looking inside: the owner reads the name */
@@ -169,13 +181,15 @@ public final class PhoneTools {
             /* the owner may let commands run for half an hour, with a button of its own (his word, 29 December 2026); each still shows in
                Termux's window and in "What it did". What deletes, installs, sends out, or reaches for keys and Android's own settings asks every time */
             case "run_command": { boolean always = weighty(str(a, "command")); return !always && open(visit, COMMANDS) ? null : new Ask("run command", Asked.words(a), always ? "" : COMMANDS, always ? 0 : COMMANDS_MS); }
+            /* a test and a repair are code that runs in Termux: they are asked about like any other command, whole */
+            case "repair_app": if (!str(a, "do").equals("prove") && !str(a, "do").equals("patch")) break; else { boolean always = weighty(str(a, "text")); return !always && open(visit, COMMANDS) ? null : new Ask(str(a, "do").equals("prove") ? "try a test of an app" : "try a repair of an app", Asked.words(a), always ? "" : COMMANDS, always ? 0 : COMMANDS_MS); }
             case "switches": return a.get("on") == null ? null : new Ask("turn a switch", Asked.words(a), "", 0);
             case "trip_log": case "tell_owner": return null;   /* it only shows words, and Meridian says whose they are */
             case "app_list": return "all".equals(a.get("which")) ? new Ask("see which apps you have", "The names and versions of all apps that were added to this phone.", "", 0) : null;
             default:
         }
         if (family(app)) return open(visit, HANDS) ? null : new Ask("use Meridian's apps for 60 minutes",
-            "For the next 60 minutes (or, with the longer button, until Online ends) it may open, look at, touch, film and stop Meridian's five apps and read their logs, start Self-Test, test and build Meridian's own source, and bring you back to its chat, without asking again. "
+            "For the next 60 minutes (or, with the longer button, until Online ends) it may open, look at, touch, film and stop Meridian's five apps and read their logs, start Self-Test, test, build and begin to repair Meridian's own source, and bring you back to its chat, without asking again. "
             + "Whatever your finger can do in those apps, it can do too.\nIt cannot answer Meridian's own questions: those take your finger. Installing, removing and other apps still ask every time, and commands have a question of their own.\nTake it back any time: Core, Assistants, Online access, Send out.", HANDS, HANDS_MS);
         return open(visit, app) ? null : new Ask("use " + app + " for 10 minutes", "For the next 10 minutes it may open, look at and touch this one app:\n" + app + "\nIt sees and can do there whatever you can, also with the accounts you are signed in to.", app, APP_MS);
     }

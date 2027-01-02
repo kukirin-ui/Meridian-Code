@@ -179,6 +179,8 @@
   var UNASKED = {
     "knowledge.outcome": "it always writes what it is told into the library's learning",
     "knowledge.keep": "it always stores a card",
+    "knowledge.google": "Core answers it, not a page, and it goes out to Google; Core keeps the list of what went",
+    "aurora.say": "she would speak aloud in the middle of the test",
     "models.outcome": "it always writes a verdict about a model",
     "models.online": "it always sends a message to an online provider",
     "build.project": "it changes a project folder; Self-Test's part Coder does it with a project of its own and removes it",
