@@ -740,6 +740,19 @@ public final class Templates {
         return out;
     }
 
+    private static final Pattern TURNED = Pattern.compile("\\bfor !\\(|\\bwhile ! ?(?:\\(|(?:IFS=\\S* )?read\\b)"), TURNED_BEFORE = Pattern.compile("\\bfor !\\(|\\bwhile !"), READS = Pattern.compile("range|read|scanf|getline|cin|Scan|each| in "),
+        READ_LOOP = Pattern.compile("\\bwhile\\b.*(?:readLine|scanf|fgets|getline|\\bcin\\b|\\bread\\b|\\.Scan\\()"), TEXT_MINUS = Pattern.compile("[\"'`)] - |- [\"'`]"), TEXT_PLUS = Pattern.compile("[\"'`] \\+ |\\+ [\"'`]"), QUOTED_MINUS = Pattern.compile("[\"'`] - |- [\"'`]"),
+        CUT_TYPE = Pattern.compile("[(,]\\s*(?:const )?[\\w:.]+>+[&*\\s,)]");
+    /** changes that can only fail, so no run is spent on them: a loop that reads turned round, a minus beside a text, a name cut out of the middle of a type (the same rule as the page's, meridian-repair.js senseless) */
+    private static boolean senseless(Cand c, File F, List<Map<String, Object>> files) {
+        if (F == null || c.pattern == null) return false; String text = null; for (Map<String, Object> f : files) if (c.file.equals(f.get("path"))) text = Js.string(f.get("text")); if (text == null) return false;
+        String[] now = text.split("\n", -1); int n = c.line - 1; String a = n >= 0 && n < F.L.size() ? F.L.get(n) : "", b = n >= 0 && n < now.length ? now[n] : "";
+        if (TURNED.matcher(b).find() && !TURNED_BEFORE.matcher(a).find() && READS.matcher(a).find()) return true;
+        if (READ_LOOP.matcher(a).find() && (c.pattern.startsWith("operator") || c.pattern.startsWith("invert"))) return true;
+        if (TEXT_MINUS.matcher(b).find() && TEXT_PLUS.matcher(a).find() && a.replace('+', '-').equals(b.replace('+', '-')) && QUOTED_MINUS.matcher(b).results().count() > QUOTED_MINUS.matcher(a).results().count()) return true;
+        return c.pattern.startsWith("args") && CUT_TYPE.matcher(b).find() && !CUT_TYPE.matcher(a).find();
+    }
+
     /* ---------- candidates ---------- */
     private static final Pattern BUILD = Js.re("build"), CLOSE_HINT = Js.re("\\b(0 rows|empty|EOF|no such file)", Js.I), HEADER_LINE = Js.re("^\\s*(#include|import |from |require|use |package |source )");
     /**
@@ -787,6 +800,7 @@ public final class Templates {
                 if (failed.contains(changeKey(String.join("\n", was), String.join("\n", c.ins)))) continue;
             }
             List<Map<String, Object>> fs = applyEdit(prog, c);
+            if (senseless(c, F, fs)) continue;
             StringBuilder key = new StringBuilder(); for (int k = 0; k < fs.size(); k++) { if (k > 0) key.append('\u0000'); key.append(fs.get(k).get("text")); }
             if (!seen.add(key.toString())) continue;
             res.add(new Candidate(c, fs));

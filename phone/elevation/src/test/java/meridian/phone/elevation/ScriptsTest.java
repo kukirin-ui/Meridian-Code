@@ -1,6 +1,7 @@
 package meridian.phone.elevation;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -206,6 +207,10 @@ public class ScriptsTest {
     }
 
     /* room for a model: other apps' memory moves to virtual RAM, only as much as is missing, and what was measured is said */
+    /** a script's text with a folder of this test for its own: /data/local/tmp belongs to Core's helper, and an app such as Termux may not write there */
+    private static String at(Path d, String script) throws java.io.IOException {
+        Files.createDirectories(d.resolve("home")); String s = script.replace("HOME=/data/local/tmp;", "HOME=" + d + "/home;"); assertNotEquals("the script names its folder", script, s); return s;
+    }
     static String move(String until, long avail, long swap) throws Exception {
         Path d = Files.createTempDirectory("ram"); String log = d + "/log", mem = d + "/mem";
         Files.write(Paths.get(mem), ("MemAvailable: " + avail * 1024 + " kB\nSwapFree: " + swap * 1024 + " kB\n").getBytes(StandardCharsets.UTF_8));
@@ -213,7 +218,7 @@ public class ScriptsTest {
             { "ps", "printf '%s\\n' 'RSS NAME' '900000 com.big.app' '800000 com.meridian.chat' '700000 com.samsung.android.honeyboard' '600000 com.meridian.core' '500000 com.termux' '400000 com.mid.app:web' '300000 /data/x/llama-server' '200000 system_server' '100000 com.small.app' '900 com.tiny.app'" },
             { "am", "echo \"$*\" >> " + log + "; awk '/^MemAvailable/ {print $1, $2 + 300*1024, $3} /^SwapFree/ {print $1, $2 - 400*1024, $3}' " + mem + " > " + mem + ".n && mv " + mem + ".n " + mem } };
         for (String[] f : fake) { Path x = d.resolve(f[0]); Files.write(x, ("#!/bin/sh\n" + f[1] + "\n").getBytes(StandardCharsets.UTF_8)); x.toFile().setExecutable(true); }
-        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", Scripts.command("ram.move", new String[] { until }, Ops.CHAT)); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.environment().put("MERIDIAN_MEMINFO", mem); b.redirectErrorStream(true);
+        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", at(d, Scripts.command("ram.move", new String[] { until }, Ops.CHAT))); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.environment().put("MERIDIAN_MEMINFO", mem); b.redirectErrorStream(true);
         Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim(); p.waitFor();
         return out + "|" + (new File(log).exists() ? new String(Files.readAllBytes(Paths.get(log)), StandardCharsets.UTF_8).trim().replace("\n", ",") : "");
     }
@@ -236,7 +241,7 @@ public class ScriptsTest {
         String[][] fake = { { "dumpsys", "case \"$*\" in *media_session*) printf '  package=com.b.music\\n  state=PlaybackState {state=PLAYING(3), position=1}\\n  package=com.a.shop\\n  state=PlaybackState {state=PAUSED(2)}\\n';; *) echo '  topResumedActivity=ActivityRecord{1 u0 com.c.front/.Main t9}';; esac" },
             { "ps", "printf '%s\\n' NAME com.a.shop com.a.shop:push com.b.music com.c.front com.anthropic.claude com.whatsapp" }, { "am", "echo \"$*\" >> " + log } };
         for (String[] f : fake) { Path x = d.resolve(f[0]); Files.write(x, ("#!/bin/sh\n" + f[1] + "\n").getBytes(StandardCharsets.UTF_8)); x.toFile().setExecutable(true); }
-        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", Scripts.command("mode.keep", new String[] { "com.anthropic.claude" }, Ops.CORE).replace("HOME=/data/local/tmp;", "HOME=" + d + "/home;")); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
+        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", at(d, Scripts.command("mode.keep", new String[] { "com.anthropic.claude" }, Ops.CORE))); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
         Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim(); p.waitFor();
         assertEquals("KEPT 1 com.a.shop", out);
         assertEquals("force-stop com.a.shop", new String(Files.readAllBytes(Paths.get(log)), StandardCharsets.UTF_8).trim());
@@ -249,7 +254,7 @@ public class ScriptsTest {
         Path d = Files.createTempDirectory("top"); Path x = d.resolve("dumpsys");
         Files.write(x, ("#!/bin/sh\ncat <<'E'\nTotal RSS by process:\n  9,000,000K: com.wrong (pid 1)\n\nTotal PSS by process:\n    512,000K: com.big.app (pid 11 / activities)\n    307,200K: com.big.app:web (pid 12)\n    900,000K: system (pid 13)\n    204,800K: $(reboot) (pid 14)\n    61,000K: com.small (pid 15)\n\nTotal PSS by OOM adjustment:\n  8,000,000K: Native\nE\n").getBytes(StandardCharsets.UTF_8));
         x.toFile().setExecutable(true);
-        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", Scripts.command("mem.top", new String[0], "com.meridian.nullcloud")); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
+        ProcessBuilder b = new ProcessBuilder("/bin/sh", "-c", at(d, Scripts.command("mem.top", new String[0], "com.meridian.nullcloud"))); b.environment().put("PATH", d + ":" + System.getenv("PATH")); b.redirectErrorStream(true);
         Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim(); p.waitFor();
         assertEquals("HELD 878 system\nHELD 800 com.big.app", out);
         assertThrows(Ops.Rejected.class, () -> Scripts.command("mem.top", new String[] { "x" }, Ops.CHAT));
