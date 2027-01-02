@@ -305,6 +305,8 @@
     var s = String(info && info.memory || ""), m = s.match(/\bRAM ([\d.]+)% free/), st = (s.match(/^[A-Z]+/) || [""])[0];
     return m ? Math.round(Number(m[1])) + " % · " + (st === "NORMAL" ? "enough" : st === "LOW" ? "getting tight" : "too little") : "";
   }
+  /* the share of the last ten seconds in which programs waited for memory; nothing when the kernel does not tell */
+  function memWait(r) { var p = r && r.psi; return p && isFinite(p.some) ? "programs waited for memory " + Math.round(p.some) + " % of the time" : ""; }
   function virtualRam(r) { return r && r.swapTotal ? ((r.swapTotal - r.swapFree) / 1048576).toFixed(1) + " of " + (r.swapTotal / 1048576).toFixed(1) + " GB used" : ""; }
   /* the clock rows of a reading: one current MHz per CPU cluster (C|path|cpus|cur|max|hw|min|capacity) */
   function clusters(r) {
@@ -605,7 +607,7 @@
     if (readingValue(gpu)) h += chart("Graphics", "gpu", "gpu", deg(gpu));
     if (readingValue(bat)) h += chart("Battery", "bat", "bat", deg(bat));
     if (readingValue(level)) h += chart("Charge", "level", "level", Number(level).toFixed(0) + " %");
-    if (readingValue(mem)) h += chart("Memory used", "mem", "mem", Number(mem).toFixed(1) + " %", [r && r.memAvail ? Math.round(r.memAvail / 1024) + " MB free" : "", virtualRam(r) ? "virtual " + esc(virtualRam(r)) : ""].filter(Boolean).join(" · "));
+    if (readingValue(mem)) h += chart("Memory used", "mem", "mem", Number(mem).toFixed(1) + " %", [r && r.memAvail ? Math.round(r.memAvail / 1024) + " MB free" : "", virtualRam(r) ? "virtual " + esc(virtualRam(r)) : "", esc(memWait(r))].filter(Boolean).join(" · "));
     if (r && r.gpuBusy != null) h += chart("Graphics at work", "busy", "busy", r.gpuBusy + " %");
     var cl = r ? clusters(r) : [];
     if (cl.length) h += chart("Processor clocks", "clk", "", null, cl.map(function (c, i) { return '<span class="u-ck k' + i + '">cores ' + esc(c.cpus) + ' <b data-live="c' + i + '">' + esc(c.cur + " / " + c.max + " MHz") + "</b></span>"; }).join(""), true);

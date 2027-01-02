@@ -130,7 +130,7 @@ p.c.click("data-pb", "check");
 ok(/Sent to Parallel/.test(p.html()), "the playbook check goes to Parallel");
 p.c.coreView("monitor");
 { const m = p.html(), title = (t) => m.includes("<h4>" + t + "</h4>");
-  ok(["Processor", "Graphics", "Battery", "Charge", "Memory used", "Graphics at work", "Processor clocks"].every(title) && /data-live="cpu">(3[7-9]|4[0-5])\.\d °C/.test(m) && /virtual [\d.]+ of [\d.]+ GB used/.test(m)
+  ok(["Processor", "Graphics", "Battery", "Charge", "Memory used", "Graphics at work", "Processor clocks"].every(title) && /data-live="cpu">(3[7-9]|4[0-5])\.\d °C/.test(m) && /virtual [\d.]+ of [\d.]+ GB used · programs waited for memory 3 % of the time/.test(m)
     && /data-graph="cpu"/.test(m) && /data-graph="level"/.test(m) && (m.match(/data-tape="all"/g) || []).length === 2,
     "Monitor: every reading in one window with its unit and the latest value, one time control for all", m.slice(m.indexOf("tw-page"), m.indexOf("tw-page") + 500)); }
 {

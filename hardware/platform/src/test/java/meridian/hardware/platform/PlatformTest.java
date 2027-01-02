@@ -162,4 +162,33 @@ public final class PlatformTest {
         Map<String, Object> app = Platform.build(res("app-read.txt"), 1L, "k");
         assertTrue(String.valueOf(row(app, "gpu", "GPU").get("limitation")).startsWith("Needs wireless debugging"));
     }
+
+    private static final String LIMITS = "==SRC shell\n==LIMITS\nphantom=32\nwatch=null\npsi=some avg10=0.00 avg60=0.12 avg300=0.40 total=1234\n==END\n";
+
+    /** what can stop a job: an answer that is not there stays empty, and the shell's rows say that they need it */
+    @Test public void whatCanStopAJobIsToldOnlyWhenThePhoneAnswered() throws Exception {
+        String app = res("app-read.txt");
+        Map<String, Object> none = Platform.build(app, 1L, "k");
+        for (String k : new String[] { "Linux machines", "Memory page", "Background programs", "Memory pressure" }) assertEquals(k, "", v(none, "limits", k));
+        assertEquals("shell", row(none, "limits", "Background programs").get("need"));
+        Map<String, Object> p = Platform.build(app.replace("==APP\n", "==APP\navf=yes\npageBytes=16384\n") + LIMITS, 1L, "k");
+        assertEquals("yes", v(p, "limits", "Linux machines")); assertEquals("16 KB", v(p, "limits", "Memory page"));
+        assertEquals("at most 32", v(p, "limits", "Background programs")); assertEquals("can be read", v(p, "limits", "Memory pressure"));
+        assertTrue(String.valueOf(row(p, "limits", "Background programs").get("limitation")).contains("long build"));
+        Map<String, Object> q = Platform.build(app.replace("==APP\n", "==APP\navf=no\npageBytes=4096\n") + LIMITS.replace("watch=null", "watch=false").replace("psi=some", "psi=cat: no"), 1L, "k");
+        assertEquals("no", v(q, "limits", "Linux machines")); assertNull(row(q, "limits", "Memory page").get("limitation"));
+        assertEquals("not limited", v(q, "limits", "Background programs")); assertEquals("cannot be read", v(q, "limits", "Memory pressure"));
+    }
+
+    /** after an update: only values both reads had, never the names of the firmware itself, and nothing that is a guess */
+    @Test public void anUpdateTellsWhatThePhoneAnswersDifferently() throws Exception {
+        String a = res("app-read.txt").replace("==APP\n", "==APP\npageBytes=4096\n"), b = a.replace("pageBytes=4096", "pageBytes=16384").replaceFirst("patch=\\S+", "patch=2027-01-01").replaceFirst("display=[^\n]+", "display=NEW");
+        String l = Platform.changedLines(Platform.build(a, 1L, "k"), Platform.build(b + LIMITS, 2L, "k2"));
+        assertTrue(l, l.contains("limits\tMemory page\t4 KB\t16 KB\n") && l.contains("android\tSecurity patch\t"));
+        assertFalse(l, l.contains("Background programs") || l.contains("Build\t") || l.contains("Fingerprint"));
+        assertEquals("", Platform.changedLines(Platform.build(a, 1L, "k"), Platform.build(a, 9L, "k")));
+        Map<String, Object> p = Platform.build(b + "==SRC app\n==CHANGED\n" + l, 3L, "k2");
+        assertEquals("16 KB (before: 4 KB)", v(p, "changed", "Memory page"));
+        assertEquals("fp|2026-11-01", Platform.firmware(Platform.key("fp", "2026-11-01", "shell"))); assertEquals("", Platform.firmware("null"));
+    }
 }

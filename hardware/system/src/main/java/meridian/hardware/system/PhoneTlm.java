@@ -49,6 +49,7 @@ public final class PhoneTlm {
         b.append("case \"$tl\" in *mValue=*) echo \"$tl\";; *) echo \"$th\" | grep 'Temperature{mValue=';; esac\n");
         b.append("echo \"TS|$(echo \"$th\" | grep -m1 -i 'Thermal Status' | grep -oE '[0-9]+' | head -n 1)\"\n");
         b.append("echo MEM; grep -E '^(MemTotal|MemAvailable|GpuFreePagePool|GPUReclaim|SwapTotal|SwapFree):' /proc/meminfo\n");
+        b.append("echo \"PSIM|$(cat /proc/pressure/memory 2>/dev/null | tr '\\n' ' ')\"\n");
         b.append("echo RAMPLUS; settings get global ram_expand_size 2>/dev/null; settings get global zram_size 2>/dev/null\n");
         b.append("echo BATT; dumpsys battery 2>/dev/null | grep -E '^  (level|status|health|temperature):'\n");
         b.append(CLOCKS).append('\n');
@@ -62,6 +63,10 @@ public final class PhoneTlm {
     private static final Pattern T = Pattern.compile("mValue=(-?[\\d.]+), mType=(-?\\d+), mName=([^,}]+)");
     private static final Pattern M = Pattern.compile("^(MemTotal|MemAvailable|GpuFreePagePool|GPUReclaim|SwapTotal|SwapFree):\\s+(\\d+)", Pattern.MULTILINE);
     private static final Pattern B = Pattern.compile("^  (level|status|health|temperature):\\s*(-?\\d+)", Pattern.MULTILINE);
+
+    /** the kernel's pressure on memory (docs.kernel.org/accounting/psi.html): the share of the last ten seconds in which some,
+        or all, working programs waited for memory */
+    private static final Pattern PSI = Pattern.compile("some avg10=(\\d{1,3}\\.\\d+).*?full avg10=(\\d{1,3}\\.\\d+)");
 
     private static final Pattern NOT_THE_PHONE = Pattern.compile("usb|charg|chg|pa_therm|bcl", Pattern.CASE_INSENSITIVE);
     private static final java.util.Set<Integer> INSIDE = java.util.Set.of(0, 1, 2, 9, 10, 11, 13);
@@ -139,6 +144,9 @@ public final class PhoneTlm {
         String[][] names = { { "MemTotal", "memTotal" }, { "MemAvailable", "memAvail" }, { "SwapTotal", "swapTotal" }, { "SwapFree", "swapFree" } };
         for (String[] n : names) if (mem.containsKey(n[0])) sb.append(",\"").append(n[1]).append("\":").append(mem.get(n[0]));
         if (ramPlusMb >= 0) sb.append(",\"ramPlusMB\":").append(ramPlusMb);
+        String psi = row(out, "PSIM|");
+        Matcher pm = psi == null ? null : PSI.matcher(psi);
+        if (pm != null && pm.find()) sb.append(",\"psi\":{\"some\":").append(pm.group(1)).append(",\"full\":").append(pm.group(2)).append('}');
         long memTotal = mem.containsKey("MemTotal") ? mem.get("MemTotal") : -1;
         long memAvailable = mem.containsKey("MemAvailable") ? mem.get("MemAvailable") : -1;
         long swapTotal = mem.containsKey("SwapTotal") ? mem.get("SwapTotal") : -1;

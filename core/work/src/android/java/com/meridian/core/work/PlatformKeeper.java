@@ -23,7 +23,7 @@ public final class PlatformKeeper {
     private PlatformKeeper() { }
 
     private static volatile String kept;
-    private static final String FILE = "platform.json", RAW = "platform.raw";
+    private static final String FILE = "platform.json", RAW = "platform.raw", CHANGED = "platform.changed";
 
     /** Core's Application hands in the measurements (==MEASURED lines from the Mind's build cards); none: no verified rows */
     public interface Measures { String lines(Context c); }
@@ -41,6 +41,19 @@ public final class PlatformKeeper {
         return k;
     }
 
+    /** a new firmware or security patch: what the phone answers differently since, kept until the next one. A read with the
+     *  other rights (paired or not) under the same firmware is no update. */
+    @SuppressWarnings("unchecked")
+    private static void noteUpdate(Context c, String before, String raw, String key) {
+        if (before == null) return;
+        try {
+            java.util.Map<String, Object> was = (java.util.Map<String, Object>) meridian.kernel.json.Json.parse(before);
+            String old = Platform.firmware(String.valueOf(was.get("key")));
+            if (old.isEmpty() || old.equals(Platform.firmware(key))) return;
+            write(new File(c.getFilesDir(), CHANGED), Platform.changedLines(was, Platform.build(raw, 0, key)));
+        } catch (RuntimeException e) { android.util.Log.w("core.work", "what the update changed was not worked out", e); }
+    }
+
     /** build when there is no profile or its key changed, publish it either way; force builds again */
     public static synchronized String ensure(Context c, boolean force) {
         Context ac = c.getApplicationContext();
@@ -55,11 +68,13 @@ public final class PlatformKeeper {
             raw = PlatformApp.read(ac);
             if (shell) { Elev.Result r = Elev.run(ac, Platform.cmd()); if (r.ok && r.out != null) raw = raw + r.out; }
             write(rawF, raw);
+            noteUpdate(ac, have, raw, key);
         }
         String measText = meas.isEmpty() ? "" : "==SRC app\n==MEASURED\n" + meas + (meas.endsWith("\n") ? "" : "\n");
         String prevMeas = read(new File(ac.getFilesDir(), "platform.measured"));
         if (stale || !measText.equals(prevMeas == null ? "" : prevMeas)) {
-            have = Platform.json(Platform.build(raw + measText, System.currentTimeMillis(), key));
+            String ch = read(new File(ac.getFilesDir(), CHANGED));
+            have = Platform.json(Platform.build(raw + (ch == null || ch.isEmpty() ? "" : "==SRC app\n==CHANGED\n" + ch) + measText, System.currentTimeMillis(), key));
             write(profF, have); write(new File(ac.getFilesDir(), "platform.measured"), measText);
             kept = have;
         }

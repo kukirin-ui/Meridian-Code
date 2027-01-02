@@ -61,6 +61,8 @@ public final class PlatformApp {
                 else if (PackageManager.FEATURE_VULKAN_HARDWARE_COMPUTE.equals(f.name)) kv(b, "vkCompute", String.valueOf(f.version));
             }
         } catch (Throwable t) { android.util.Log.w("hardware.platform", "a device fact was not read", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+        try { kv(b, "avf", c.getPackageManager().hasSystemFeature("android.software.virtualization_framework") ? "yes" : "no"); } catch (Throwable t) { android.util.Log.w("hardware.platform", "virtual machines were not asked about", t); }
+        try { kv(b, "pageBytes", String.valueOf(android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE))); } catch (Throwable t) { android.util.Log.w("hardware.platform", "the page size was not read", t); }
         display(b, c);
         props(b);
         file(b, "CPUINFO", "/proc/cpuinfo", "^(processor|CPU implementer|CPU part|CPU variant|Features|Hardware).*");

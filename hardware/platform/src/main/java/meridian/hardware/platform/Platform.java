@@ -45,7 +45,7 @@ public final class Platform {
     private Platform() { }
 
     /** the profile's format; a new format rebuilds every kept profile */
-    public static final int FORMAT = 2;
+    public static final int FORMAT = 3;
 
     /** what the profile rests on: a change rebuilds it. level: "app" or "shell" */
     public static String key(String fingerprint, String patch, String level) {
@@ -67,6 +67,8 @@ public final class Platform {
             "echo '==MOUNT'; grep -m1 ' /data ' /proc/mounts 2>/dev/null",
             "echo '==DF'; df -k /data 2>/dev/null | tail -n 1",
             "echo '==KERNEL'; cat /proc/version 2>/dev/null",
+            "echo '==LIMITS'; echo \"phantom=$(device_config get activity_manager max_phantom_processes 2>/dev/null)\"; echo \"watch=$(settings get global settings_enable_monitor_phantom_procs 2>/dev/null)\";"
+                + " echo \"psi=$(head -n 1 /proc/pressure/memory 2>/dev/null | cut -c1-80)\"",
             "echo '==SELINUX'; getenforce 2>/dev/null",
             "echo '==GLES'; dumpsys SurfaceFlinger 2>/dev/null | grep -m1 -E '^GLES:'",
             "echo '==NN'; service list 2>/dev/null | grep -i neuralnetworks | head -n 12",
@@ -153,6 +155,9 @@ public final class Platform {
         secs.add(c.section("display", "Display", display(c)));
         secs.add(c.section("apis", "Supported APIs & Capabilities", apis(c, vk)));
         secs.add(c.section("engine", "For the AI Engine", engine(c, cpu, vk, npu)));
+        secs.add(c.section("limits", "What Can Stop a Job", limits(c)));
+        List<Object> ch = changed(s.get("CHANGED"));
+        if (!ch.isEmpty()) secs.add(0, c.section("changed", "Changed by the Last Update", ch));
         List<Object> meas = measured(s.get("MEASURED"));
         Map<String, Object> measCaps = measuredCaps(meas);
         if (!meas.isEmpty()) secs.add(c.section("measured", "Measured by Meridian", meas));
@@ -252,6 +257,13 @@ public final class Platform {
                 lim = "Present; used only through LiteRT-LM (port 8087) once its dispatch libraries and a model for this chip are on the phone.";
             } else if (sec.equals("memory") && k.equals("RAM type")) {
                 lim = "Android does not tell apps the RAM type.";
+            } else if (sec.equals("limits") && !v.isEmpty()) {
+                if (k.equals("Linux machines")) { if (v.startsWith("yes")) cap = "Android Lab can start a Linux machine."; else lim = "Android Lab cannot start a Linux machine on this phone."; }
+                if (k.equals("Memory page") && !v.equals("4 KB")) lim = "A program built only for 4 KB pages does not start here.";
+                if (k.equals("Background programs") && v.startsWith("at most") && num(v.replaceAll("\\D", "")) < 1000) lim = "Android ends more of them than that: a long build can stop in the middle. Fixer's Termux check lifts the limit.";
+                if (k.equals("Memory pressure") && v.startsWith("can")) cap = "Core sees how long programs wait for memory, before Android ends one.";
+            } else if (sec.equals("changed")) {
+                r.put("verification", "");
             } else if (sec.equals("measured")) {
                 cap = "This build ran on this phone with these numbers.";
                 if (!"VERIFIED".equals(r.get("trust"))) lim = "Measured by a benchmark; real use has not confirmed it yet.";
@@ -694,6 +706,54 @@ public final class Platform {
         if (m.endsWith("/avc")) return "H.264"; if (m.endsWith("/hevc")) return "HEVC"; if (m.endsWith("/av01")) return "AV1";
         if (m.endsWith("x-vnd.on2.vp9")) return "VP9"; if (m.endsWith("x-vnd.on2.vp8")) return "VP8"; if (m.endsWith("dolby-vision")) return "Dolby Vision";
         return "";
+    }
+
+    /** what Android or the kernel can stop a model, a build or a machine with; an answer that is not there stays empty */
+    static List<Object> limits(Ctx c) {
+        List<Object> r = new ArrayList<>();
+        String avf = c.app.get("avf"), vm = c.pr.get("ro.boot.hypervisor.vm.supported");
+        r.add(row("Linux machines", "yes".equals(avf) ? "yes" + ("0".equals(vm) ? ", but the boot loader says no" : "") : "no".equals(avf) ? "no" : "", "app"));
+        long page = (long) num(c.app.get("pageBytes"));
+        r.add(row("Memory page", page >= 1024 ? (page / 1024) + " KB" : "", "app"));
+        Map<String, String> l = kv(c.s.get("LIMITS"));
+        String ph = l.get("phantom"), w = l.get("watch");
+        r.add(shellRow(c, "Background programs", "false".equals(w) ? "not limited" : ph != null && ph.matches("\\d+") ? "at most " + ph : c.s.containsKey("LIMITS") ? "Android's own limit" : "", "shell"));
+        String psi = l.get("psi");
+        r.add(shellRow(c, "Memory pressure", psi == null ? "" : psi.startsWith("some ") ? "can be read" : "cannot be read", "shell"));
+        return r;
+    }
+
+    /* ---------------------------------------------------------------- what an update changed */
+
+    /** the rows that say which firmware it is, not what it does; and those that differ from one look to the next */
+    private static final Set<String> NOT_A_CHANGE = Set.of("Fingerprint", "Build", "Governor", "Product");
+
+    /** the lines of ==CHANGED between two profiles of one phone: section, row, before, now. Only values both reads had: a row
+        that was empty before is news from the read, not from the update. */
+    public static String changedLines(Map<String, Object> was, Map<String, Object> now) {
+        Map<String, String> old = new LinkedHashMap<>();
+        each(was, (sec, r) -> old.put(sec + "\t" + r.get("k"), String.valueOf(r.get("v"))));
+        StringBuilder b = new StringBuilder();
+        each(now, (sec, r) -> {
+            String k = String.valueOf(r.get("k")), v = String.valueOf(r.get("v")), o = old.get(sec + "\t" + k);
+            if (o == null || o.isEmpty() || v.isEmpty() || o.equals(v) || NOT_A_CHANGE.contains(k) || sec.equals("measured") || sec.equals("changed")) return;
+            b.append(sec).append('\t').append(line(k)).append('\t').append(line(o)).append('\t').append(line(v)).append('\n');
+        });
+        return b.toString();
+    }
+    private static String line(String s) { return s.replaceAll("[\\t\\n]", " "); }
+    @SuppressWarnings("unchecked")
+    private static void each(Map<String, Object> p, java.util.function.BiConsumer<String, Map<String, Object>> f) {
+        Object secs = p == null ? null : p.get("sections");
+        if (!(secs instanceof List)) return;
+        for (Object o : (List<Object>) secs) { Map<String, Object> s = (Map<String, Object>) o; for (Object r : (List<Object>) s.get("rows")) f.accept(String.valueOf(s.get("id")), (Map<String, Object>) r); }
+    }
+    /** the firmware and its patch in a key; "" when the key is none of ours */
+    public static String firmware(String key) { String[] f = key == null ? new String[0] : key.split("\\|", -1); return f.length == 4 ? f[1] + "|" + f[2] : ""; }
+    static List<Object> changed(Sec s) {
+        List<Object> r = new ArrayList<>();
+        for (String l : s == null ? new String[0] : s.text.split("\n")) { String[] f = l.split("\t", -1); if (f.length == 4) r.add(row(f[1], f[3] + " (before: " + f[2] + ")", "derived")); }
+        return r;
     }
 
     static List<Object> engine(Ctx c, Cpu cpu, Vk v, Npu n) {

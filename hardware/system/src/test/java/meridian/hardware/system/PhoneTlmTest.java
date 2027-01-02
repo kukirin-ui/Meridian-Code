@@ -32,6 +32,12 @@ public final class PhoneTlmTest {
         assertTrue(PhoneTlm.json(OUT.replace("MemAvailable:    4200000 kB\n", "MemAvailable:    11000000 kB\nGPUReclaim: 2365032 kB\n"), 1).contains("\"memAvail\":11800000,"));
         assertFalse(PhoneTlm.json(OUT, 1).contains("gpuPool"));
     }
+    /* the kernel's own number for how long programs wait for memory; a phone that does not tell has no such field */
+    @Test public void theWaitForMemoryIsToldOnlyWhenTheKernelTells() {
+        assertTrue(PhoneTlm.cmd().contains("/proc/pressure/memory"));
+        assertTrue(PhoneTlm.json(OUT + "PSIM|some avg10=12.34 avg60=3.00 avg300=0.40 total=99 full avg10=4.05 avg60=1.00 avg300=0.10 total=44 \n", 1).contains("\"psi\":{\"some\":12.34,\"full\":4.05}"));
+        for (String no : new String[] { "PSIM|\n", "PSIM|some avg10=x full avg10=1.0\n", "" }) assertFalse(no, PhoneTlm.json(OUT + no, 1).contains("psi"));
+    }
     @Test public void everyReadingTheAppsUsedToTakeThemselves() {
         String out = OUT.replace("MemAvailable:    4200000 kB\n", "MemAvailable:    4200000 kB\nSwapTotal:   8000000 kB\nSwapFree:   7000000 kB\n")
             + "TS|2\nBATT\n  level: 81\n  status: 2\n  health: 2\n  temperature: 351\n"

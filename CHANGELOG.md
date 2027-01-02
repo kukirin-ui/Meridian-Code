@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.17 (2027-01-02)
+
+- **Platform says what can stop a job.** Core › Device › Platform tells whether the phone can start a Linux machine, how many background programs Android allows, its memory page size, and whether the kernel tells how long programs wait for memory.
+- **After an Android update you see what really changed.** Core compares what the phone answers now with what it answered before, and lists only the differences.
+- **Monitor shows the wait for memory.** The share of the last ten seconds in which programs stood still because memory was short; the record of a page that Android ended keeps it too.
+
 ## 4.2.16 (2027-01-02)
 
 - **The search index goes on by itself.** A build of Mind's index that was cut short starts again on its own; before, one broken line stopped every later build.

@@ -1,5 +1,27 @@
 [
  {
+  "version": "4.2.17",
+  "id": "v4217",
+  "date": "",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Platform says what can stop a job.** Core › Device › Platform tells whether the phone can start a Linux machine, how many background programs Android allows, its memory page size, and whether the kernel tells how long programs wait for memory.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**After an Android update you see what really changed.** Core compares what the phone answers now with what it answered before, and lists only the differences.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Monitor shows the wait for memory.** The share of the last ten seconds in which programs stood still because memory was short; the record of a page that Android ended keeps it too.",
+    "kind": ""
+   }
+  ]
+ },
+ {
   "version": "4.2.16",
   "id": "v4216",
   "date": "",

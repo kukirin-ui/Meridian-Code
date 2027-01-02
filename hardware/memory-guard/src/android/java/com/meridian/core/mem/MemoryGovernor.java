@@ -65,7 +65,7 @@ public final class MemoryGovernor {
     private static volatile int healthy, failed;
     private static volatile boolean valid, published, topReading;
     private static volatile String reason = "startup", source = "unavailable";
-    private static volatile double availPct = -1, physicalAvailPct = -1;
+    private static volatile double availPct = -1, physicalAvailPct = -1, waitSome = -1, waitAll = -1;   /* the last two: percent of ten seconds spent waiting for memory */
     private static volatile boolean virtualEnabled;
     private static volatile MemTop.Top top;
 
@@ -132,6 +132,7 @@ public final class MemoryGovernor {
         String by = effective == State.NORMAL ? "normal" : trimState == effective ? "android" : systemState == effective ? "phone" : "core";
         Map<String, Object> o = snapshot(reason);
         o.put("state", effective.name()); o.put("by", by); o.put("lowPct", MemRules.LOW_THRESHOLD); o.put("criticalPct", MemRules.CRITICAL_THRESHOLD);
+        if (waitSome >= 0) { o.put("waitSomePct", waitSome); o.put("waitAllPct", waitAll); }
         o.put("coreLowMB", (double) MemRules.APP_PSS_LOW_MB); o.put("coreCriticalMB", (double) MemRules.APP_PSS_CRITICAL_MB);
         MemTop.Top t = top;
         if (t != null && !t.procs.isEmpty()) {
@@ -213,6 +214,8 @@ public final class MemoryGovernor {
             double combined = r.optDouble("availPct", -1);
             boolean virtual = r.optBoolean("ramPlusEnabled", false) && combined >= 0;
             if (physical < 0 || combined < 0 || totalKb <= 0 || availKb < 0) return false;
+            JSONObject psi = r.optJSONObject("psi");
+            waitSome = psi == null ? -1 : psi.optDouble("some", -1); waitAll = psi == null ? -1 : psi.optDouble("full", -1);
             gpuPoolMb = Math.max(0, r.optLong("gpuPool", 0)) / 1024;
             reading(combined, physical, availKb / 1024, totalKb / 1024,
                 swapTotalKb >= 0 && swapFreeKb >= 0 ? swapFreeKb / 1024 : -1,

@@ -24,6 +24,13 @@ says `need: "shell"`. Identifiers of this one phone (serial numbers, IMEI, MAC a
 everywhere in Meridian. When the measurements change, Core makes the profile again from the kept read (`platform.raw`)
 without reading the phone again.
 
+## What can stop a job, and what an update changed
+
+Section `limits`: virtual machines (the feature `android.software.virtualization_framework`), the memory page (4 or 16 KB), Android's limit
+for background programs, and whether the kernel's memory pressure can be read. Section `changed` is there only after a new firmware or
+security patch: `PlatformKeeper` compares the profile before with the one after (`changedLines`, only rows both reads could answer) and keeps
+the list until the next update.
+
 ## What the AI engine reads from it
 
 `caps.vk` (fp16, int8, integer dot, cooperative matrix, bf16, subgroup, shared memory: the features ggml-vulkan uses),

@@ -767,6 +767,17 @@
      "swapTotal": {
       "type": "number"
      },
+     "psi": {
+      "type": "object",
+      "properties": {
+       "some": {
+        "type": "number"
+       },
+       "full": {
+        "type": "number"
+       }
+      }
+     },
      "swapFree": {
       "type": "number"
      },
