@@ -2,7 +2,7 @@
 
 What Google may do on this phone. GleGoo (front/glegoo) is the one app that speaks with Google, and this is the one place in Core it can reach.
 
-- Kind: service · state: built · after: kernel/json, bus/ports, core/settings, care/pulse
+- Kind: service · state: built · after: kernel/json, bus/ports, core/settings, care/pulse · web after: kernel/page
 
 ## How it works
 

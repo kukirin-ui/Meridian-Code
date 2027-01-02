@@ -81,6 +81,8 @@ public final class Ports {
         { "knowledge.google", "core" },
         { "knowledge.keep", "core" },
         { "knowledge.outcome", "core" },
+        { "lab.case", "parallel" },
+        { "media.make", "parallel" },
         { "repair.diagnose", "parallel" },
         { "repair.fix", "parallel" },
         { "run.code", "parallel" },

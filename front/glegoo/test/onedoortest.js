@@ -9,9 +9,7 @@ assert.deepStrictEqual(opens, ["Http.java"]); console.log("ok   only Http opens 
 assert.ok(/googleapis\\\\\.com/.test(rd(java.find((f) => f.endsWith("Http.java")))) && /setInstanceFollowRedirects\(false\)/.test(rd(java.find((f) => f.endsWith("Http.java"))))); console.log("ok   it knows Google's doors and follows no redirect");
 const m = rd(path.join(A, "src/android/AndroidManifest.xml"));
 assert.deepStrictEqual([...m.matchAll(/uses-permission android:name="([^"]+)"/g)].map((x) => x[1]), ["android.permission.INTERNET", "com.meridian.permission.GLEGOO"]); console.log("ok   it asks for the internet and Google's door, and for nothing of the family");
-assert.ok(/allowBackup="false"/.test(m) && !/<(service|receiver)/.test(m)); console.log("ok   nothing runs behind the owner's back and nothing goes into a backup");
-const prov = [...m.matchAll(/<provider [^>]*>/g)].map((x) => x[0]), count = rd(java.find((f) => f.endsWith("Counter.java")));
-assert.ok(prov.length === 1 && /android:permission="com\.meridian\.permission\.GLEGOO"/.test(prov[0]) && /"com\.meridian\.core"\.equals\(getCallingPackage\(\)\)/.test(count) && /a, false\)/.test(count)); console.log("ok   only Core may ask for the other apps, and it can never say that the owner agreed");
+assert.ok(/allowBackup="false"/.test(m) && !/<(service|receiver|provider)/.test(m)); console.log("ok   nothing runs behind the owner's back and nothing goes into a backup");
 const web = all(path.join(A, "web")).filter((f) => /\.(js|html)$/.test(f)).map(rd).join("\n");
 assert.ok(!/fetch\(|XMLHttpRequest|WebSocket|EventSource|https?:\/\/(?!www\.w3\.org)/.test(web)); console.log("ok   the page opens no connection and holds no address");
 const desk = rd(java.find((f) => f.endsWith("Desk.java"))), st = desk.slice(desk.indexOf("Map<String, Object> state()"), desk.indexOf("private String url("));

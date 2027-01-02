@@ -31,7 +31,7 @@
     if (!study || !study.id || study.show || study.why) return;
     var v = await P().host("research.look", { id: study.id });
     if (!study || v.why && /could not be reached|Try later/.test(v.why)) { timer = W.setTimeout(look, 30000); return; }
-    if (v.why) study.why = v.why; else if (v.status === "completed") { study.show = v.show; } else { timer = W.setTimeout(look, 15000); return; }
+    if (v.why) study.why = v.why; else if (v.status === "completed") { study.show = v.show; var rep = (v.show || []).filter(function (x) { return x.kind === "text"; }).map(function (x) { return x.text; }).join("\n\n"); if (rep && P().keeps()) P().host("keep", { title: study.words, text: rep, from: "Research", mine: false }); } else { timer = W.setTimeout(look, 15000); return; }
     keep(); P().draw();
   }
   async function create() {

@@ -357,6 +357,7 @@ button chat data-embaction=build
 button chat data-embaction=start
 button chat data-embaction=stop
 button chat data-go=core
+button chat data-google-of=ID
 button chat data-guide=start
 button chat data-mcc=close
 button chat data-mcc=have
@@ -586,6 +587,7 @@ button core data-go=care
 button core data-go=core
 button core data-go=exit
 button core data-go=setup
+button core data-google-of=ID
 button core data-guide=start
 button core data-key=back
 button core data-key=exit
@@ -643,6 +645,7 @@ button gaming data-gh=retry
 button gaming data-go=core
 button gaming data-go=settings
 button gaming data-go=support
+button gaming data-google-of=ID
 button gaming data-gpperm=core-usage
 button gaming data-gpperm=dnd
 button gaming data-gpperm=overlay
@@ -772,6 +775,7 @@ button nullcloud data-go=library
 button nullcloud data-go=read
 button nullcloud data-go=settings
 button nullcloud data-go=tools
+button nullcloud data-google-of=ID
 button nullcloud data-guide=start
 button nullcloud data-mcc=close
 button nullcloud data-mcc=have
@@ -1043,6 +1047,8 @@ button parallel data-go=core
 button parallel data-go=settings
 button parallel data-go=setup
 button parallel data-go=support
+button parallel data-google-of=ID
+button parallel data-google-of=rpout
 button parallel data-i18n=console
 button parallel data-i18n=navCoder
 button parallel data-i18n=navDiag
@@ -1563,6 +1569,7 @@ core-call elev.reconnect
 core-call elev.state
 core-call elev.usb
 core-call family.look
+core-call google.kept
 core-call google.rule
 core-call google.state
 core-call gov.state
@@ -2480,6 +2487,7 @@ page core CoreClaude.word
 page core CoreFold.click
 page core CoreFold.row
 page core CoreGoogle.click
+page core CoreGoogle.kept
 page core CoreGoogle.page
 page core CoreHealth.page
 page core CoreHealth.record

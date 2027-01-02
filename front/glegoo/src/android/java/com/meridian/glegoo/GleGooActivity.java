@@ -105,7 +105,7 @@ public final class GleGooActivity extends Activity {
         /** the few pages of Google this page may open in the browser, by name */
         @JavascriptInterface public boolean open(String name) {
             String u = "project".equals(name) ? "https://console.cloud.google.com/projectcreate" : "consent".equals(name) ? "https://console.cloud.google.com/auth/overview" : "client".equals(name) ? "https://console.cloud.google.com/auth/clients"
-                : "colabapi".equals(name) ? LIBRARY + "colaboratory.googleapis.com" : name != null && name.matches("api-[a-z]{3,30}") ? library(name.substring(4)) : "account".equals(name) ? "https://myaccount.google.com/connections" : "key".equals(name) ? "https://aistudio.google.com/api-keys" : "pay".equals(name) ? "https://aistudio.google.com/usage" : null;
+                : "colabapi".equals(name) ? LIBRARY + "colaboratory.googleapis.com" : name != null && name.startsWith("go-") ? meridian.glegoo.Places.url(name.substring(3)) : name != null && name.matches("api-[a-z]{3,30}") ? library(name.substring(4)) : "account".equals(name) ? "https://myaccount.google.com/connections" : "key".equals(name) ? "https://aistudio.google.com/api-keys" : "pay".equals(name) ? "https://aistudio.google.com/usage" : null;
             return u != null && browse(u);
         }
         /** the page fell over: kept as a file in Download, like a fall of the app itself */

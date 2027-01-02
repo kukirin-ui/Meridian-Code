@@ -1006,7 +1006,7 @@
   function name(a) { return { core: "Core", chat: "Chat", gaming: "Gaming", parallel: "Parallel", nullcloud: "NullCloud" }[a] || a; }
   function drawApps() {
     if (!bridge()) return disconnected();
-    return W.CoreApps.page(currentRosterState(), rosterStateError) + (W.CoreGoogle ? W.CoreGoogle.page(call("google.state", {})) : "");
+    return W.CoreApps.page(currentRosterState(), rosterStateError) + (W.CoreGoogle ? W.CoreGoogle.page(W.CoreGoogle.kept(call("google.state", {}) || {}, call)) : "");
   }
   /* the apps under the header, changed in place: they are looked at every ten seconds, and the page is not drawn again for them */
   function paintApps() {

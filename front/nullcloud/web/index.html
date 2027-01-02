@@ -290,6 +290,7 @@
 <script src="meridian-room.js"></script>
 <script src="meridian-phone-read.js"></script>
 <script src="meridian-phone-do.js"></script>
+<script src="meridian-google.js"></script>
 <script src="meridian-health.js"></script>
 <script src="meridian-selftest.js"></script>
 <script src="meridian-words.js"></script>
@@ -1482,6 +1483,8 @@ function openOutline() {
   if (!s) { toast("Read a source first: its outline is drawn from what was read."); return; }
   D.open(D.fromText(s.text, { title: s.title, path: s.url || s.title }));
 }
+/* NullCloud is offline: this lays a text into GleGoo, after saying that it goes online (core/google) */
+function googleBtn(id, text) { const G = window.MeridianPage ? MeridianPage.need("google.give") : null; return G ? G.button({ id: "nullcloud." + id, what: "this text", ideas: ["docs", "drive", "mail", "ask"], text: text }) : ""; }
 function readView() {
   const pdf = state.pdf ? '<div class="row"><span>PDF · ' + esc(state.pdf.name) + (state.pdf.pages ? " · " + state.pdf.pages + " pages" : "") + " · " + state.pdf.text.length + " " + esc(t("chars")) + (state.pdf.truncated ? " · " + esc(t("incomplete")) : "") + '</span><button class="ghost danger" type="button" id="clearpdf">' + esc(t("clear")) + '</button></div>' : "";
   const ask = state.action === "ask" ? '<label class="f">' + esc(t("question")) + '<input id="q" autocomplete="off" /></label>' : "";
@@ -1499,7 +1502,7 @@ function readView() {
       '<article class="plate"><p class="sec">' + esc(t("result")) + '</p>' + meta + '<p class="muted" id="runstatus">' + esc(state.status) + '</p>' +
         (state.seen && !state.running ? '<div class="btnrow"><button class="ghost" type="button" data-outline="1">Outline of this source</button></div>' : "") +
         '<div class="out md" id="out" aria-live="polite" data-empty="' + esc(t("resultEmpty")) + '">' + md(state.output) + '</div>' + ncDoctorHtml() + ncOpenHtml() +
-        (state.output && !state.running ? '<div class="btnrow"><button class="ghost" type="button" id="copy">' + esc(t("copy")) + '</button><button class="ghost" type="button" id="share">' + esc(t("share")) + '</button><button class="ghost" type="button" id="savefile">' + esc(t("saveFile")) + '</button><button class="ghost" type="button" id="savelib">' + esc(t("saveLib")) + '</button></div>' : "") +
+        (state.output && !state.running ? '<div class="btnrow"><button class="ghost" type="button" id="copy">' + esc(t("copy")) + '</button><button class="ghost" type="button" id="share">' + esc(t("share")) + '</button>' + googleBtn("result", function () { return state.output; }) + '<button class="ghost" type="button" id="savefile">' + esc(t("saveFile")) + '</button><button class="ghost" type="button" id="savelib">' + esc(t("saveLib")) + '</button></div>' : "") +
       '</article>' +
     '</div>');
 }
@@ -1512,7 +1515,7 @@ function libraryView() {
     return win(it.title || t("libTitle"),
       '<div class="stack"><article class="plate">' + (it.url ? kv("URL", it.url) : "") + kv(t("action"), t("a_" + it.action)) + kv("", String(it.at || "").replace("T", " ").slice(0, 16)) +
       '</article><article class="plate"><div class="out md">' + md(it.output) + '</div>' +
-      '<div class="btnrow"><button class="ghost" type="button" id="libback">' + esc(t("back")) + '</button><button class="ghost" type="button" id="libcopy">' + esc(t("copy")) + '</button><button class="ghost" type="button" id="libshare">' + esc(t("share")) + '</button><button class="ghost" type="button" id="libfile">' + esc(t("saveFile")) + '</button><button class="ghost danger" type="button" id="libdel">' + esc(t("del")) + '</button></div></article></div>');
+      '<div class="btnrow"><button class="ghost" type="button" id="libback">' + esc(t("back")) + '</button><button class="ghost" type="button" id="libcopy">' + esc(t("copy")) + '</button><button class="ghost" type="button" id="libshare">' + esc(t("share")) + '</button>' + googleBtn("item", function () { return state.openItem ? state.openItem.output : ""; }) + '<button class="ghost" type="button" id="libfile">' + esc(t("saveFile")) + '</button><button class="ghost danger" type="button" id="libdel">' + esc(t("del")) + '</button></div></article></div>');
   }
   const q = state.libQuery.toLowerCase();
   const rows = state.library.map(function (it, i) { return [it, i]; }).filter(function (p) { return !q || (p[0].title + " " + p[0].output + " " + p[0].url).toLowerCase().indexOf(q) >= 0; }).map(function (p) {

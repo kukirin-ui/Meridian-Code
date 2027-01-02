@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import meridian.glegoo.Gemini;
 import meridian.kernel.json.Json;
 import meridian.glegoo.Mcp;
+import meridian.glegoo.Places;
 import meridian.glegoo.SignIn;
 import meridian.glegoo.Talk;
 
@@ -54,6 +55,8 @@ final class Desk {
             case "talk.open": return open(str(a, "service"), Boolean.TRUE.equals(a.get("owner")));
             case "talk.call": return called(str(a, "name"), a.get("args"), Boolean.TRUE.equals(a.get("owner")));
             case "talk.more": return more(a);
+            case "places": { Map<String, Object> m = new LinkedHashMap<>(); m.put("places", Places.list()); return m; }
+            case "keep": { Map<String, Object> m = new LinkedHashMap<>(); m.put("kept", door.keep(str(a, "title"), str(a, "text"), str(a, "from"), !Boolean.FALSE.equals(a.get("mine")))); return m; }
             case "voice": { String why = door.say(str(a, "text")); return why == null ? new LinkedHashMap<>() : no(why); }
             case "make": return make(a);
             case "research": return research(str(a, "text"));
@@ -120,7 +123,11 @@ final class Desk {
         }
         if (MERIDIAN.equals(service)) {
             Map<String, Object> o = door.family(name, Json.json(args instanceof Map ? args : new LinkedHashMap<String, Object>()));
-            door.done(service, name, kind, size, String.valueOf(o.get("text")).length(), o.containsKey("why") ? "failed" : "sent"); return o;
+            door.done(service, name, kind, size, String.valueOf(o.get("text")).length(), o.containsKey("why") ? "failed" : "sent");
+            if (o.get("png") instanceof String) {   /* a picture Media made on the phone: shown like one of Google's */
+                byte[] b = Files.bytes((String) o.remove("png")); if (b != null) { Map<String, Object> x = new LinkedHashMap<>(); x.put("kind", "made"); x.put("type", "image"); x.put("mime", "image/png"); x.put("data", android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP)); x.put("id", files.made("image/png", b)); x.put("size", (double) b.length); o.put("made", x); }
+            }
+            return o;
         }
         if (open(service)) {
             Http.Answer r = Http.post(url(service), JSON, null, body, 90_000); Map<String, Object> o = Mcp.result(r.code, r.body);
@@ -178,7 +185,7 @@ final class Desk {
         if (talk.size() == 0) return no("Write something first.");
         List<String[]> mine = null;
         if (talk.mine) { mine = new java.util.ArrayList<>(); Map<String, Object> s = state(); if (s.get("services") instanceof List) for (Object x : (List<?>) s.get("services")) { Map<?, ?> m = (Map<?, ?>) x; if (!"gemini".equals(m.get("id")) && !"off".equals(m.get("rule")) && Boolean.TRUE.equals(m.get("signed"))) mine.add(new String[] { String.valueOf(m.get("id")), String.valueOf(m.get("name")), String.valueOf(m.get("about")) }); } }
-        if (mine != null && !"off".equals(state().get("meridian"))) mine.add(new String[] { MERIDIAN, "Meridian", "The owner's own offline library (repairs, programming, phones) and his Translator between Croatian and English" });
+        if (mine != null && !"off".equals(state().get("meridian"))) mine.add(new String[] { MERIDIAN, "Meridian", "The owner's offline workshop on this phone: his library, his Translator, the Fixer, the Sandbox, Media and the Android Lab" });
         String q = talk.question(mine); long size = q.getBytes(StandardCharsets.UTF_8).length;
         long[] last = new long[1];   // the page gets what is written at most eight times a second
         Http.Answer r = Http.live(Gemini.TALK, k, q, 300_000, t -> { long now = System.currentTimeMillis(); if (live != null && now - last[0] > 120) { last[0] = now; live.text(t); } });

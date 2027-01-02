@@ -804,6 +804,7 @@ html:root body .ftab small { display: block; opacity: .65; font-size: .72rem; li
 <script src="meridian-room.js"></script>
 <script src="meridian-phone-read.js"></script>
 <script src="meridian-phone-do.js"></script>
+<script src="meridian-google.js"></script>
 <script src="meridian-health.js"></script>
 <script src="meridian-selftest.js"></script>
 <script src="meridian-words.js"></script>
@@ -1734,7 +1735,8 @@ function openPhonePicture() {
 function hardwarePage() {
   const s = phone();
   const p = live();
-  const share = '<button type="button" class="tw-b pri" data-phonepic="1">Diagram: memory, heat, clocks</button><button type="button" class="tw-b" id="sharereport">' + esc(t("shareReport")) + '</button>';
+  const share = '<button type="button" class="tw-b pri" data-phonepic="1">Diagram: memory, heat, clocks</button><button type="button" class="tw-b" id="sharereport">' + esc(t("shareReport")) + '</button>'
+    + ((MeridianPage.need("google.give") || { button: function () { return ""; } }).button({ id: "gaming.report", cls: "tw-b", what: "the hardware report of this phone", ideas: ["sheets", "ask", "docs"], text: function () { return hardwareReport({ footer: false }); } }));
   const cpu = row("SoC", hw(p.soc || s.chip))
     + row("Hardware", hw(p.hardware))
     + row("Platform", hw(s.platform))

@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.5.0 (2027-01-02)
+
+- **The five apps stay offline, and a Google button asks first.** Where a result stands in Chat, Parallel, Gaming, NullCloud or Core you can give it to Google. A window says that you are about to go online, what goes and where; only GleGoo sends it, and only when you tap Send there.
+- **GleGoo has everything of Google.** 77 places from Gmail, Photos and YouTube to Cloud Workstations, Gemini, Workspace and Google Cloud, in Google's four colours. It may use your offline Fixer, Sandbox, Media and Android Lab.
+- **What you do in GleGoo stays yours, offline.** Core keeps each answer, and the Fixer, Chat and the others find it without the internet. What comes from your mail and files is kept apart, where no model looks.
+
 ## 4.4.0 (2027-01-02)
 
 - **The phone repairs its own app.** Parallel › Fixer › Own apps: when an app of Meridian falls over, it finds the line of the source, shows the fault with a test, takes the repair, builds a new app and, once you have signed it, checks that the same taps work again. All on this phone; nothing is pushed.

@@ -150,9 +150,9 @@ def collect():
                     connected.add((e, a))
                 if op == "ask" and of.get(s) != e:
                     used.setdefault((e, a), set()).add(s)
-    # what Core answers by itself (bus/ports AskDesk, CoreAsks): the one answerer of an ask whose station has no page
+    # what Core answers by itself (bus/ports AskDesk, CoreAsks): the one answerer of an ask whose station answers nothing on a page
     for e, a in CORE_ANSWER.findall(open(CORE_ASKS, encoding="utf-8").read()):
-        if (e, a) in asks and not any(True for _ in pages(asks[(e, a)])):
+        if (e, a) in asks and not any("MeridianEngines.answer(" in t for _, t in pages(asks[(e, a)])):
             answered.add((e, a))
     errs += ["nobody answers %s.%s" % k for k in sorted(asks) if k not in answered]
     errs += ["nothing but the station that answers it asks %s.%s: it is not connected" % k for k in sorted(asks) if k not in used and k not in connected]

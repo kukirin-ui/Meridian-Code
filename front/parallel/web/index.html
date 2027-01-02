@@ -1086,6 +1086,7 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 <script src="meridian-room.js"></script>
 <script src="meridian-phone-read.js"></script>
 <script src="meridian-phone-do.js"></script>
+<script src="meridian-google.js"></script>
 <script src="meridian-health.js"></script>
 <script src="meridian-selftest.js"></script>
 <script src="meridian-words.js"></script>
@@ -7834,7 +7835,8 @@ familyRunCheck();
     if (fx) h += '<article class="plate stack"><div class="pmkch"><span class="pmbadge rule">' + E("Parallel rule") + '</span></div><b>' + E(fx.label) + '</b><p class="muted">' + E(fx.why || "") + '</p><pre class="pmfscript">' + E(fx.script || "") + '</pre><button class="btn" type="button" id="pmfixrule">' + E("Open in Run sheet") + '</button></article>';
     h += '<div class="stack" id="pmfixlib"></div>';
     h += '<article class="plate stack"><b>' + E("Ask your offline model") + '</b><p class="muted" id="pmfixgets"></p><button class="ghost" type="button" id="pmfixask">' + E("Ask the offline model") + '</button><div id="pmfixans"></div></article>';
-    h += '<button class="ghost" type="button" id="pmfixcopy">' + E("Copy error") + '</button></div>';
+    h += '<button class="ghost" type="button" id="pmfixcopy">' + E("Copy error") + '</button>'
+      + ((MeridianPage.need("google.give") || { button: function () { return ""; } }).button({ id: "parallel.error", what: "this command and its error", ideas: ["ask", "docs"], text: function () { return "Why does this fail, and what fixes it?\n\n" + b.cmd + "\n" + bodyOf(b.out); } })) + '</div>';
     el.innerHTML = h; el.hidden = false; el.scrollTop = 0;
     $("#pmfixback", el).onclick = closeSheet;
     var rb = $("#pmfixrule", el); if (rb) rb.onclick = function () { askRun("Fix", fx.script, null, fx.why); };
@@ -9849,6 +9851,7 @@ familyRunCheck();
     if ((r.files || []).length) h += '<div class="dgsec"><h3>' + E((r.ok ? "Files" : "Files of the last attempt (not working)") + " · " + (rep.lines || 0) + " lines") + '</h3><div class="gnfiles">' + r.files.map(function (f) {
       return '<details><summary>' + E(f.path + " · " + (String(f.text).split("\n").length - 1) + " lines") + '</summary><pre>' + E(f.text) + '</pre></details>'; }).join("")
       + '</div><div class="gnfoot"><button class="ghost" type="button" data-gccopy="1">' + E("Copy all files") + '</button>'
+      + ((MeridianPage.need("google.give") || { button: function () { return ""; } }).button({ id: "parallel.program", what: "the program Parallel wrote", ideas: r.files.every(function (f) { return /\.py$/.test(f.path); }) ? ["colab", "ask", "drive"] : ["ask", "drive", "docs"], text: function () { return r.files.map(function (f) { return "# ---- " + f.path + "\n" + f.text; }).join("\n"); } }))
       + (r.ok ? '<button class="btn" type="button" data-gcsave="1">' + E("Save to Termux project") + '</button>' : '') + '</div></div>';
     if ((rep.cards || []).length) h += '<p class="pmfine">' + E("Kept as proven cards: ") + rep.cards.map(function (id) { return '<button type="button" class="ghost mbsmall" data-gencard="' + E(id) + '">' + E(String(id).slice(0, 8)) + '</button>'; }).join(" ") + '</p>';
     return h;
@@ -10230,6 +10233,7 @@ familyRunCheck();
       if (sec.findings.length) h += '<div class="fgsec">' + sec.findings.slice(0, 20).map(function (x) { return '<div><span class="' + E(x.severity) + '">' + E(x.severity.toUpperCase()) + '</span> ' + E(x.file + ":" + x.line + " " + x.what + ". " + x.fix + ".") + '</div>'; }).join("") + (sec.findings.length > 20 ? '<div>… ' + (sec.findings.length - 20) + ' more in FORGE.json</div>' : '') + '</div>';
       h += '<div class="gnfoot"><button class="btn" type="button" data-fgsave="1"' + (F.saving ? " disabled" : "") + '>' + E(F.saving ? "Saving…" : "Save to Termux") + '</button>'
         + '<button class="ghost" type="button" data-fgcopy="1">Copy report</button>'
+        + ((MeridianPage.need("google.give") || { button: function () { return ""; } }).button({ id: "parallel.forge", what: "the Forge's report", ideas: ["docs", "ask", "drive"], text: function () { return JSON.stringify(F.rep, null, 1); } }))
         + (!rep.ok && window.MeridianRepro ? (F.kept && F.kept.rep === rep ? '<button class="ghost" type="button" data-fgreproopen="' + E(F.kept.id) + '">Open it in Repro Lab</button>' : '<button class="ghost" type="button" data-fgrepro="1">Keep as a problem (Repro Lab)</button>') : '')
         + (sec.high && rep.ok ? '<button class="ghost" type="button" data-fgharden="1">Harden and rebuild</button>' : '') + '</div>';
       if (F.saved) h += '<p class="pmfine">' + E(F.saved.ok ? "Saved to " + F.saved.folder + ". Every file verified by sha256sum" + (F.saved.proof ? "; proof " + F.saved.proof + " in Core's Trust Ledger." : ".") : "Not saved: " + (F.saved.why || "")) + '</p>';

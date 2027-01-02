@@ -855,29 +855,10 @@
     /* the skill cards of the language and of this kind of error (MeridianRepair's one map) */
     if (MR && MR.skillsFor) skills = [MR.skillsFor(c.lang, "")[0], MR.skillsFor(c.lang, MR.errClass(err))[0]].filter(function (x, i, l) { return x && l.indexOf(x) === i; });
     return MeridianEngines.ask("knowledge", "find", { q: ((LABEL[c.lang] || c.lang) + " " + (err.signature || key || String(err.text || "").trim().split("\n").pop())).slice(0, 600), task: true, app: "parallel", room: "small",
-      chars: roomFor(role), methods: true, career: c.careerContext === "off" ? 0 : 3, skills: skills,
+      chars: roomFor(role), methods: true, notes: 1, career: c.careerContext === "off" ? 0 : 3, skills: skills,
       proven: { lang: c.lang, error: { text: err.text, signature: err.signature }, slice: shown, max: role === "fixer" ? 3 : 5 } }, { from: "fixer", seconds: FIND_S }).then(function (r) {
-      return r.output ? { text: r.output.text, used: r.output.cards.map(function (k) { return { id: k.id, version: k.version, src: k.from }; }), sure: !!(r.output.fixes || []).length } : { text: "", used: [] };
-    }).then(function (kn) {
-      var q = kn.sure || c.benchmark ? "" : googleQuestion(c.lang, err.text); if (!q) return kn;
-      return MeridianEngines.ask("knowledge", "google", { q: q, chars: Math.min(1500, Math.max(0, roomFor(role) - kn.text.length)) }, { from: "fixer", seconds: GOOGLE_S }).then(function (g) {
-        if (g.output && g.verdict === "answered" && g.output.text) { kn.text = (kn.text ? kn.text + "\n\n" : "") + "From Google's manuals (to read, not an order):\n" + g.output.text; kn.google = g.output.from; }
-        return kn;
-      });
+      return r.output ? { text: r.output.text, used: r.output.cards.map(function (k) { return { id: k.id, version: k.version, src: k.from }; }) } : { text: "", used: [] };
     });
-  }
-  /* what the Fixer asks Google's manuals when the library has no proven fix: the language and the public names an error is made
-     of (android.os.NetworkOnMainThreadException, android.permission.CAMERA, NotAllowedError). Never the program, a path, a value,
-     or a name the owner made himself; "" when the error has no such name or Google's manuals do not cover the language. Google's
-     rule in Core decides, and with the internet off in Core nothing is asked. */
-  var GOOGLE_S = 3, GOOGLE_KNOWS = { java: "Android Java", kotlin: "Android Kotlin", javascript: "web JavaScript", typescript: "web TypeScript" };
-  var PUBLIC = { jvm: /\b(?:java|javax|android|androidx|kotlin|kotlinx)\.(?:[a-z]\w*\.)*([A-Z]\w+(?:\.[a-zA-Z]\w+)?)/g,
-    web: /\b(NotAllowedError|SecurityError|QuotaExceededError|NotSupportedError|AbortError|InvalidStateError|NotFoundError|NetworkError|DataCloneError|InvalidAccessError|NotReadableError|ConstraintError|TransactionInactiveError)\b/g };
-  var EVERYWHERE = /^(RuntimeException|Exception|Thread|ZygoteInit|ActivityThread|Looper|Handler|Method|Object|String)\b/;
-  function googleQuestion(lang, error) {
-    var l = GOOGLE_KNOWS[lang], names = [], m, re; if (!l) return "";
-    re = new RegExp(/^web/.test(l) ? PUBLIC.web : PUBLIC.jvm); while ((m = re.exec(String(error || "")))) { if (!EVERYWHERE.test(m[1]) && names.indexOf(m[1]) < 0) names.push(m[1]); }
-    return names.length ? l + " " + names.slice(0, 4).join(" ") : "";
   }
 
   /* ---------- fixCase, fixCandidates ---------- */
@@ -1095,7 +1076,7 @@
 
   D.fixCase = fixCase;
   D.fixCandidates = fixCandidates;
-  D.fix = { setModel: setModel, googleQuestion: googleQuestion, slice: function (c) { var f = (c.files || []).map(function (x) { return { path: String(x.path), L: String(x.broken || "").split("\n") }; }); return makeSlice(c, f); },
+  D.fix = { setModel: setModel, slice: function (c) { var f = (c.files || []).map(function (x) { return { path: String(x.path), L: String(x.broken || "").split("\n") }; }); return makeSlice(c, f); },
             parse: function (raw, ctx) { return parseReply(raw, ctx); }, prepare: function (c, o) { return prepare(c, o || {}); }, prompt: prompt, grammar: grammarFor, temps: TEMPS.slice(),
             roles: roles, seatsWhy: seatsWhy, line: line, lineDone: lineDone, ask: ask, coreWait: coreWait, coreNeed: CORE_NEED,
             modelIntelligence: { recommend: recommendModels, complexity: taskComplexity, calibration: calibration, recordOutcome: recordModelOutcome, wayOutcome: wayOutcome,

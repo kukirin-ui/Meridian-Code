@@ -89,6 +89,7 @@
     "residency.alone": ["engine/residency-manager", "free the other ports before a test (was the global fwAlone)"],
     "residency.syncSoon": ["engine/residency-manager", "sync the ports' residency soon (was the global fwSyncSoon)"],
     "router": ["library/search", "the card router: which skill cards, fixes and recipes a task needs (meridian-cardrouter.js) (was the global MeridianRouter)"],
+    "google.give": ["core/google", "a button's way to Google: give({ what, text, ideas }) shows what would go online and where, and only after the owner's yes lays it into GleGoo; null when GleGoo is not on the phone"],
     "knowledge.own": ["library/card", "what only this app has of the library, for knowledge.find: its synced recipes, the switched-off branches, the lessons its owner kept, the dictionary and the Knowledge Tree's questions"],
     "knowledge.dictionary": ["lang/translate", "a word's entry when a text asks what a word means: dictionary(text) -> Promise of its text or \"\""],
     "learn.train": ["library/learn-export", "the record of answers and how they ended: { log(row), closed(pass, err, hint, evidence) }"],
@@ -187,7 +188,7 @@
   "use strict";
   if (W.MeridianEngines) return;
   var ASKS = {
-    "knowledge.google": ["core/google", "Google through GleGoo, by the owner's rules in Core: { q, chars } the passages of Google's manuals for developers about it, { service, tool, args } a tool of a service he set to Read freely, { hand } lays a task into GleGoo for the owner to send -> { text, note }; verdict answered, ready, nothing, needs-you (ask it in GleGoo), refused (the internet is off in Core), not-here or failed, with why", 100],
+    "knowledge.google": ["core/google", "lays something into GleGoo, the one app that is online: { hand: the text }. This app stays offline: it waits in Core until the owner sends it in GleGoo -> { text }; verdict ready, not-here or failed, with why", 20],
     "knowledge.find": ["library/pack", "what the library knows about a question, sized for the model that gets it: { q, modelB, room, app, career, chars, skills, proven: { lang, error, slice, max, cards, lessons }, guide, own, notes, examples, slot }", 10],
     "knowledge.choose": ["library/mind", "the order to try settings in, by what passed before with this model: { what, options, ctx }; each try is told as an outcome { action: what + \":\" + option, ctx, reward }", 5],
     "knowledge.brief": ["library/pack", "the lines a model gets before every message, about Meridian and its library: { app, size: mini, small or full, method: the long method too } -> { text, method }", 5],

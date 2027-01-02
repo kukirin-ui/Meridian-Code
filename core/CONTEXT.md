@@ -29,7 +29,7 @@ A passing source or metadata check is not a substitute for an Android build or a
 
 - [`constitution`](constitution/CONTEXT.md) (rule, built): The Meridian Constitution, shipped read-only in Core: the rules every app, learner and model obeys; the gate for consequential actions (C4, their proof) and the owner's Suspend autonomy (C5); the Proof Engine's records.
 - [`fixer`](fixer/CONTEXT.md) (service, built): Core answers every app's Fixer questions (fixer.*): the tested template engine, structural search and rules learned from proven fixes in the Rust core, and the one model record; it reports on the Board.
-- [`google`](google/CONTEXT.md) (service, built): What Google may do: the owner's rule for each Google service (off, ask, read), the answer to every request of GleGoo before it leaves the phone, and the list of what left.
+- [`google`](google/CONTEXT.md) (service, built): Google's one way into Meridian.
 - [`ledger`](ledger/CONTEXT.md) (store, built): Meridian's history: the Trust Ledger (every trust decision, sealed and chained) and the Journal (each change on the Board and each job's outcome, with its build; a repeat within minutes is one line with a count).
 - [`reasoner`](reasoner/CONTEXT.md) (service, built): Reasoning without a model: the three likeliest explanations of a failure with their probabilities, and the one check that best tells them apart; never the same idea twice.
 - [`secrets`](secrets/CONTEXT.md) (service, built): Core's secret boundary: encrypted provider-key storage, secret scanning rules, and the shared backup allow-list.

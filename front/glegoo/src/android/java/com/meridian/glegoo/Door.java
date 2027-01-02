@@ -45,6 +45,8 @@ final class Door {
     }
     /** what the owner told Aurora to give to GleGoo; "" when there is nothing */
     String handed() { Map<String, Object> m = ask("handed", new Bundle()); return m != null && m.get("text") instanceof String ? (String) m.get("text") : ""; }
+    /** kept in Core for the offline apps; mine: it holds something of the owner's own mail, files or messages */
+    boolean keep(String title, String text, String from, boolean mine) { Bundle b = new Bundle(); b.putString("title", title); b.putString("text", text); b.putString("from", from); b.putBoolean("mine", mine); Map<String, Object> m = ask("keep", b); return m != null && Boolean.TRUE.equals(m.get("ok")); }
     /** a fall of GleGoo, written down by Core; true when it was */
     boolean fault(String text) { Bundle b = new Bundle(); b.putString("text", text); Map<String, Object> m = ask("fault", b); return m != null && Boolean.TRUE.equals(m.get("ok")); }
     void done(String service, String tool, String kind, long out, long in, String end) { Bundle b = of(service, tool, kind); b.putLong("out", out); b.putLong("in", in); b.putString("end", end); ask("done", b); }

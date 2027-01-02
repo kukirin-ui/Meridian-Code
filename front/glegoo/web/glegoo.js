@@ -49,9 +49,11 @@
   }
   var ICON = { ask: '<path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"/>', make: '<path d="M4 20l9-9M15 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM6 5l.6 1.8L8.4 7.4 6.6 8 6 9.8 5.4 8 3.6 7.4 5.4 6.8z"/>', colab: '<path d="M4 6h16v10H4zM2 19h20M9 10l-2 1.5L9 13M15 10l2 1.5-2 1.5"/>', services: '<path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z"/>', account: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6"/>' };
   var PLACES = [["ask", "Ask"], ["make", "Make"], ["colab", "Colab"], ["services", "Services"], ["account", "Account"]];
-  var GROUPS = [["yours", "Yours"], ["make", "To build with"], ["cloud", "Google Cloud"]];
+  var GROUPS = [["all", "Everything"], ["yours", "In here"], ["make", "To build"], ["cloud", "Cloud"]], PARTS = [["every", "Every day"], ["ai", "AI"], ["build", "To build and to earn"]], places = null;
+  /* does the owner want what is done here kept in Core for the offline apps: yes until he says no */
+  function keeps() { try { return W.localStorage.getItem("glegoo.keep") !== "no"; } catch (e) { return true; } }
   function nav() {
-    return PLACES.map(function (p) { return '<button data-go="' + p[0] + '"' + (p[0] === place ? ' aria-current="page"' : "") + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[p[0]] + "</svg>" + p[1] + "</button>"; }).join("");
+    return PLACES.map(function (p) { return '<button data-go="' + p[0] + '"' + (p[0] === place ? ' aria-current="page"' : "") + '><em><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[p[0]] + "</svg></em>" + p[1] + "</button>"; }).join("");
   }
   function stop() {   /* what stands in the way of everything; "" when nothing does */
     if (!S) return '<section><p class="soft">Asking Meridian Core what Google may do.</p></section>';
@@ -74,15 +76,26 @@
     else if (!s.signed) return h + '<p class="soft small">' + (S.client ? "Sign in to Colab once, then it runs." : "Google needs to know you first. It takes a few minutes, once.") + '</p><button class="b pri wide" data-go="account" data-sub="google">Connect Google</button></section>';
     return h + '<button class="b pri wide" data-run' + (can ? "" : " disabled") + ">Run at Google</button></section>";
   }
-  function row(x) { return '<button data-at="' + esc(x.id) + '" class="' + (x.signed && x.rule !== "off" ? "on" : "") + '"><b>' + esc(x.name) + "</b><span>" + esc(x.about) + "</span><i>" + (x.rule === "off" ? "Off in Core" : x.open ? "No account" : x.signed ? "Signed in" : "") + "</i></button>"; }
+  function row(x) { return '<button data-at="' + esc(x.id) + '" class="' + (x.signed && x.rule !== "off" ? "on" : "") + '"><b>' + esc(x.name) + "</b><span>" + esc(x.about) + "</span><i>" + (x.rule === "off" ? "Off in Core" : x.id === "meridian" ? "Offline" : x.open ? "No account" : x.signed ? "Signed in" : "") + "</i></button>"; }
   function inGroup(g) { var f = find.trim().toLowerCase(); return S.services.filter(function (x) { return x.group === g && x.id !== "colab" && (!f || (x.name + " " + x.about).toLowerCase().indexOf(f) >= 0); }); }
   function services() {
     if (at) return one();
-    var g = group || "yours";
-    return "<section>" + offline() + '<div class="pick" role="group" aria-label="Which services">' + GROUPS.map(function (x) { return '<button data-group="' + x[0] + '" aria-pressed="' + (x[0] === g) + '">' + x[1] + "</button>"; }).join("") + "</div>"
+    var g = group || "all"; if (g === "all") return all();
+    return "<section>" + offline() + picks(g)
       + (g === "cloud" ? '<label class="find"><span>' + inGroup("cloud").length + ' services for programmers. They need a project at Google, and some cost money.</span><input id="find" value="' + esc(find) + '" placeholder="Find a service" autocomplete="off" autocapitalize="off"></label>' : "")
-      + '<div class="rows" id="list">' + inGroup(g).map(row).join("") + "</div></section>";
+      + '<div class="rows" id="list">' + (g === "yours" ? row({ id: "meridian", name: "Meridian on this phone", about: "Your offline Fixer, Sandbox, Media, Android Lab, Translator and library.", signed: true, rule: S.meridian }) : "") + inGroup(g).map(row).join("") + "</div></section>";
   }
+  /* every place Google has: it opens in the browser, or in Google's own app when the phone has it */
+  function grid() {
+    var f = find.trim().toLowerCase(), h = PARTS.map(function (p) {
+      var l = (places || []).filter(function (x) { return x.group === p[0] && (!f || (x.name + " " + x.about).toLowerCase().indexOf(f) >= 0); });
+      return l.length ? "<h2>" + p[1] + '</h2><div class="grid">' + l.map(function (x) { return '<button data-open="go-' + esc(x.id) + '" title="' + esc(x.about) + '"><u aria-hidden="true">' + esc(x.name.charAt(0)) + "</u><b>" + esc(x.name) + "</b><span>" + esc(x.about) + "</span></button>"; }).join("") + "</div>" : ""; }).join("");
+    return h || '<p class="soft">' + (places ? "Google has nothing of that name here." : "") + "</p>";
+  }
+  function all() {
+    return "<section>" + offline() + picks("all") + '<label class="find"><input id="find" value="' + esc(find) + '" placeholder="Find anything of Google" aria-label="Find anything of Google" autocomplete="off" autocapitalize="off"></label><div id="list">' + grid() + "</div></section>";
+  }
+  function picks(g) { return '<div class="pick" role="group" aria-label="Which services">' + GROUPS.map(function (x) { return '<button data-group="' + x[0] + '" aria-pressed="' + (x[0] === g) + '">' + x[1] + "</button>"; }).join("") + "</div>"; }
   function one() {
     var s = service(at), l = lists[at], h = "<section>" + offline();
     if (tool) return h + toolPage(l.tools.filter(function (t) { return t.name === tool; })[0]) + "</section>";
@@ -120,7 +133,7 @@
     var g = service("gemini") || {}, n = S.services.filter(function (x) { return x.signed && !x.open && x.id !== "gemini"; }).length, h = "<section>" + offline();
     h += '<div class="rows"><div class="' + (S.key ? "on" : "") + '"><b>Gemini</b><span>' + (g.rule === "off" ? "Off in Core." : S.key ? "Your key is kept on this phone, encrypted." : "A key of your own, free at Google AI Studio.") + "</span><i>" + (S.key ? "Ready" : "") + "</i></div></div>"
       + (S.key ? model() + '<div class="acts"><button class="b" data-open="pay">Use and cost</button><button class="b" data-keydrop>Remove the key</button></div>' : '<div class="acts"><button class="b" data-open="key">1. Get a key</button><button class="b pri" data-key>2. Add it</button></div>')
-      + '<div class="part"></div><div class="rows"><button data-sub="google" class="' + (S.signed ? "on" : "") + '"><b>Your Google account</b><span>' + (S.signed ? n + (n === 1 ? " service is" : " services are") + " connected." : "For Drive, Gmail, Calendar, Colab and the others.") + "</span><i>" + (S.signed ? "Signed in" : "Connect") + '</i></button><button data-sub="seen"><b>What left the phone</b><span>Each question to Google, when, and how much.</span><i>' + (S.seen || []).length + "</i></button></div>";
+      + '<div class="part"></div><div class="rows"><button data-sub="google" class="' + (S.signed ? "on" : "") + '"><b>Your Google account</b><span>' + (S.signed ? n + (n === 1 ? " service is" : " services are") + " connected." : "For Drive, Gmail, Calendar, Colab and the others.") + "</span><i>" + (S.signed ? "Signed in" : "Connect") + '</i></button><button data-keeping class="' + (keeps() ? "on" : "") + '" aria-pressed="' + keeps() + '"><b>Keep it in Meridian</b><span>What you do here stays on the phone for Fixer, Chat and the others, without the internet. What comes from your mail and files is kept apart, where no model looks.</span><i>' + (keeps() ? "On" : "Off") + '</i></button><button data-sub="seen"><b>What left the phone</b><span>Each question to Google, when, and how much.</span><i>' + (S.seen || []).length + "</i></button></div>";
     return h + "</section>";
   }
   function model() {
@@ -160,6 +173,7 @@
     if (!await sheet({ title: "Run this program at Google?", name: s.name, host: "colaboratory.googleapis.com", does: "starts a computer there if none of yours runs, and runs the program on it", size: new Blob([text]).size, text: text })) return;
     job.way = []; job.done = null; job.busy = true; note = ""; draw();
     var d = await W.GleGooColab.run({ code: text, kind: job.kind, id: uuid, ask: function (t, a) { return host("call", { service: "colab", tool: t, args: a, owner: true }); }, step: function (i, st, w) { job.way[i] = [st, w]; draw(); } });
+    if (!d.why && keeps()) host("keep", { title: "Colab: " + (code.trim().split("\n")[0] || "a program"), text: code + "\n\n" + [d.out, d.value, d.err, d.error].filter(Boolean).join("\n"), from: "Colab", mine: false });
     job.busy = false; job.done = d; job.runtime = d.runtime || job.runtime; look();
   }
   function value(f, v) { return f.type === "string" ? String(v) : Number(String(v).replace(",", ".")); }
@@ -179,19 +193,20 @@
   }
   W.GleGooBackKey = up; W.GleGooShown = function () { if (!job.busy && !W.GleGooAsk.busy()) look(); };
   /* what Ask and Make need from here */
-  W.GleGooPage = { esc: esc, size: size, host: host, sheet: sheet, service: service, kinds: KIND, state: function () { return S; }, draw: draw, look: look, pretty: pretty, go: function (p, s) { place = p; sub = s || ""; at = tool = note = ""; draw(); }, say: function (w) { note = w; draw(); } };
+  W.GleGooPage = { keeps: keeps, esc: esc, size: size, host: host, sheet: sheet, service: service, kinds: KIND, state: function () { return S; }, draw: draw, look: look, pretty: pretty, go: function (p, s) { place = p; sub = s || ""; at = tool = note = ""; draw(); }, say: function (w) { note = w; draw(); } };
   W.GleGooShared = async function () { var v = await host("shared"); if (v.file || v.text || v.why) { place = "ask"; note = v.why || ""; W.GleGooAsk.take(v); draw(); } };
 
   async function click(e) {
     var b = e.target.closest ? e.target.closest("button") : null; if (!b) return;
     function has(x) { return b.hasAttribute("data-" + x); } function of(x) { return b.getAttribute("data-" + x); }
     if (has("yes")) yes(true); else if (has("no")) yes(false);
-    else if (has("go")) { place = of("go"); sub = of("sub") || ""; at = tool = note = ""; out = null; draw(); D.getElementById("page").focus(); if (place === "ask" || place === "account" && S && S.key) W.GleGooAsk.ready(); }
+    else if (has("go")) { place = of("go"); if (has("all")) group = "all"; sub = of("sub") || ""; at = tool = note = ""; out = null; draw(); D.getElementById("page").focus(); if (place === "ask" || place === "account" && S && S.key) W.GleGooAsk.ready(); }
     else if (await W.GleGooAsk.click(has, of) || await W.GleGooMake.click(has, of)) return;
     else if (has("sub")) { sub = of("sub"); note = ""; draw(); } else if (has("group")) { group = of("group"); find = ""; draw(); }
     else if (has("words")) { W.GleGooAsk.take({ text: "In " + service(at).name + ", “" + of("words") + "”: ", mine: true }); place = "ask"; at = tool = ""; draw(); D.getElementById("say").focus(); }
     else if (has("key")) { var kk = await host("key.add"); note = kk.why || ""; if (!kk.why) { S = kk; if (S.key) await W.GleGooAsk.ready(true); } draw(); }
     else if (has("keydrop")) { var kd = await host("key.drop"); note = kd.why || ""; if (!kd.why) { S = kd; W.GleGooAsk.forget(); } draw(); }
+    else if (has("keeping")) { try { W.localStorage.setItem("glegoo.keep", keeps() ? "no" : "yes"); } catch (x) { note = "This could not be saved."; } draw(); }
     else if (has("up")) up();
     else if (has("look")) look(); else if (has("core")) { if (!W.GleGooHost.core()) { note = "Meridian Core is not on this phone."; draw(); } }
     else if (has("kind")) { job.kind = of("kind"); draw(); } else if (has("run")) run();
@@ -204,9 +219,9 @@
     else if (has("sign")) signIn(of("sign"), has("write"));
     else if (has("signout") || has("forget")) { var o = await host(has("signout") ? "signout" : "client.forget"); note = o.why || ""; if (!o.why) S = o; else return look(); draw(); }
   }
-  function typed(e) { var t = e.target; if (W.GleGooAsk.typed(t) || W.GleGooMake.typed(t)) return; if (t.id === "find") { find = t.value; D.getElementById("list").innerHTML = inGroup("cloud").map(row).join(""); } else if (t.id === "code") { job.code = t.value; try { W.localStorage.setItem("glegoo.code", t.value); } catch (x) { /* a full or closed store: the program stays on the page */ } } else if (t.hasAttribute && t.hasAttribute("data-f")) form[t.getAttribute("data-f")] = t.type === "checkbox" ? t.checked : t.value; }
+  function typed(e) { var t = e.target; if (W.GleGooAsk.typed(t) || W.GleGooMake.typed(t)) return; if (t.id === "find") { find = t.value; D.getElementById("list").innerHTML = group === "cloud" ? inGroup("cloud").map(row).join("") : grid(); } else if (t.id === "code") { job.code = t.value; try { W.localStorage.setItem("glegoo.code", t.value); } catch (x) { /* a full or closed store: the program stays on the page */ } } else if (t.hasAttribute && t.hasAttribute("data-f")) form[t.getAttribute("data-f")] = t.type === "checkbox" ? t.checked : t.value; }
   if (D) {
     try { job.code = W.localStorage.getItem("glegoo.code") || FIRST; } catch (x) { job.code = FIRST; }
-    D.addEventListener("click", click); D.addEventListener("input", typed); D.addEventListener("change", typed); W.setTimeout(function () { draw(); look().then(function () { if (S && S.key) W.GleGooAsk.ready(); W.GleGooShared(); }); }, 0);
+    D.addEventListener("click", click); D.addEventListener("input", typed); D.addEventListener("change", typed); W.setTimeout(function () { draw(); host("places").then(function (v) { places = v.places || []; if (place === "services") draw(); }); look().then(function () { if (S && S.key) W.GleGooAsk.ready(); W.GleGooShared(); }); }, 0);
   }
 })(window);

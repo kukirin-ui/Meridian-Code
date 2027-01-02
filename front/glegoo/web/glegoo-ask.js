@@ -3,7 +3,8 @@
    What Gemini writes is shown as text, never as a page; Google's own search words stand in a closed frame, as Google asks. */
 (function (W) {
   "use strict";
-  var P = function () { return W.GleGooPage; }, talk = [], text = "", files = [], written = "", aloud = -1, busy = false, halt = false, list = null, chosen = "", opened = {};
+  var P = function () { return W.GleGooPage; }, talk = [], text = "", files = [], written = "", aloud = -1, busy = false, halt = false, list = null, chosen = "", opened = {}, own = false, asked = "";   /* own: this talk has read something of the owner's own */
+  var OPEN_TO_ALL = { maps: 1, colab: 1, meridian: 1 };
   var on = { search: false, maps: false, pages: true, code: true, mine: true };
   var USE = [["mine", "My Google"], ["pages", "Pages"], ["code", "Code"], ["search", "Search"], ["maps", "Maps"]];
   var TRY = ["What is on my calendar this week?", "Find the newest file on my Drive and sum it up.", "Draft a polite reply to my last unread mail.", "Plot a sine wave and explain it."];
@@ -36,7 +37,7 @@
     if (x.me != null) return '<div class="me">' + x.files.map(function (f) { return '<small>' + esc(f) + "</small>"; }).join("") + esc(x.me) + "</div>";
     if (x.step) return '<div class="step"><i class="dot ' + (x.end === "did" ? "ok" : x.end === "bad" ? "bad" : "wait") + '"></i><span>' + esc(x.step) + "</span></div>" + (x.sign ? '<button class="b" data-sign="' + esc(x.sign) + '"' + (x.write ? " data-write" : "") + ">Sign in to " + esc(x.name) + "</button>" : "");
     if (x.bad) return '<p class="note bad">' + esc(x.bad) + "</p>" + (i === talk.length - 1 ? '<div class="acts">' + (x.key ? '<button class="b" data-go="account">Your key</button>' : "") + '<button class="b" data-retry>Try again</button></div>' : "");
-    if (x.kind === "text") return '<div class="it">' + marks(x.text) + '</div><div class="from">' + (x.from || []).map(function (f) { var h = ""; try { h = new URL(f.url).hostname.replace(/^www\./, ""); } catch (e) { h = "source"; } return '<button data-source="' + esc(f.url) + '">' + esc(f.title || h) + (f.maps ? " · Google Maps" : "") + "</button>"; }).join("") + '<button data-aloud="' + i + '">' + (aloud === i ? "Stop reading" : "Read aloud") + "</button></div>";
+    if (x.kind === "text") return '<div class="it">' + marks(x.text) + '</div><div class="from">' + (x.from || []).map(function (f) { var h = ""; try { h = new URL(f.url).hostname.replace(/^www\./, ""); } catch (e) { h = "source"; } return '<button data-source="' + esc(f.url) + '">' + esc(f.title || h) + (f.maps ? " · Google Maps" : "") + "</button>"; }).join("") + '<button data-aloud="' + i + '">' + (aloud === i ? "Stop reading" : "Read aloud") + "</button>" + (x.kept ? "<span>Kept in Meridian, also offline</span>" : "") + "</div>";
     if (x.kind === "looked") return '<div class="step"><i class="dot ok"></i><span>Searched Google: ' + esc(x.text) + "</span></div>";
     if (x.kind === "suggest") return '<iframe class="sug" title="Google Search" sandbox="allow-top-navigation-by-user-activation" srcdoc="' + esc('<base target="_top">' + x.html) + '"></iframe>';
     if (x.kind === "code") return "<details><summary class=\"soft\">The code it ran</summary><pre>" + esc(x.code) + "</pre></details>";
@@ -48,7 +49,7 @@
     var g = P().service("gemini") || {};
     if (g.rule === "off") return '<section><p class="note">Gemini is off in Core. Switch it on there, under Apps, GleGoo.</p></section>';
     if (!S.key) return '<section><h2>Talk with Gemini</h2><p class="soft">It answers, reads your pictures and files, runs code, and works with your Google if you let it. It needs a key of your own. Google gives one free of charge.</p><div class="acts"><button class="b" data-open="key">1. Get a key</button><button class="b pri" data-key>2. Add it</button></div><p class="soft small">The key goes into a window of Android, is kept encrypted on this phone, and goes only to Google.</p></section>';
-    var h = '<section class="talk"><div id="flow">' + (talk.length ? talk.map(one).join("") + (busy ? '<div class="it" id="live">' + marks(written) + '</div><div class="step"><i class="dot wait go"></i><span>Gemini is at it</span></div>' : "") : '<div class="try"><p class="soft">Ask anything, or lay a picture or a file beside it.</p>' + TRY.map(function (t) { return '<button data-try="' + esc(t) + '">' + esc(t) + "</button>"; }).join("") + "</div>") + "</div>";
+    var h = '<section class="talk"><div id="flow">' + (talk.length ? talk.map(one).join("") + (busy ? '<div class="it" id="live">' + marks(written) + '</div><div class="step four" role="status"><i></i><i></i><i></i><i></i><span>Gemini is at it</span></div>' : "") : '<div class="try"><h2 class="hello">What would you like from Google?</h2>' + TRY.map(function (t) { return '<button data-try="' + esc(t) + '">' + esc(t) + "</button>"; }).join("") + '<button data-go="services" data-all><b>Everything Google has</b></button></div>') + "</div>";
     h += '<div class="write"><div class="use" role="group" aria-label="What Gemini may use">' + USE.map(function (u) { return '<button data-use="' + u[0] + '" aria-pressed="' + on[u[0]] + '">' + u[1] + "</button>"; }).join("") + "</div>"
       + (on.search || on.maps ? '<p class="soft small">Search and Maps work only when your project at Google has a payment method.</p>' : "")
       + (files.length ? '<div class="from">' + files.map(function (f) { return '<button data-lay="' + esc(f.id) + '" aria-label="Take away ' + esc(f.name) + '">' + esc(f.name) + " ✕</button>"; }).join("") + "</div>" : "")
@@ -78,6 +79,7 @@
         if (!go) return end("bad", "The owner does not want you to use this service now.", true);
         opened[s.id] = true; v = await P().host("talk.open", { service: c.args.service, owner: true });
       }
+      if (!v.why && !OPEN_TO_ALL[s.id] && s.group !== "make") own = true;
       return v.why ? end("bad", v.why, true) : end("did", v.text);
     }
     var name = c.name.replace(/__/, ": ").replace(/_/g, " "); step.step = name.charAt(0).toUpperCase() + name.slice(1); P().draw();
@@ -88,6 +90,7 @@
       v = await P().host("talk.call", { name: c.name, args: c.args, owner: true });
     }
     if (v.signin) { var id = c.name.split("__")[0]; s = P().service(id) || { name: id }; step.sign = id; step.name = s.name; step.write = !!v.write; return end("bad", "The owner has to sign in to " + s.name + (v.write ? " once more, for changes" : "") + ". A button for it stands on his screen; ask him to tap it and then to say go on.", true); }
+    if (v.made) talk.push(v.made);
     return v.why ? end("bad", v.why, true) : end("did", v.text || JSON.stringify(v.data || {}) || "Done.");
   }
   async function go(r) {
@@ -103,12 +106,18 @@
       if (halt) { talk.push({ step: "Stopped by you", end: "bad" }); break; }
     }
     if (i === 30) talk.push({ bad: "Gemini took thirty steps and did not finish. Say what it should do next." });
-    busy = false; P().look();
+    busy = false; stay(); P().look();
+  }
+  /* the answer stays on the phone: Core keeps it, and the offline apps have it (core/google) */
+  async function stay() {
+    var words = [], i = talk.length - 1; while (i >= 0 && talk[i].me == null) { if (talk[i].kind === "text") words.unshift(talk[i].text); i--; }
+    if (!words.length || !P().keeps()) return; var last = talk.filter(function (x) { return x.kind === "text"; }).pop(), v = await P().host("keep", { title: asked, text: (asked ? asked + "\n\n" : "") + words.join("\n\n"), from: "Gemini", mine: own || i >= 0 && talk[i].files.length > 0 });
+    if (v.kept === true) last.kept = true; P().draw();
   }
   async function send() {
     var t = text.trim(); if (busy || !t && !files.length) return;
     if (!list) await ready(); if (!chosen) { P().say("Google did not name a model. Try again."); return; }
-    talk.push({ me: t, files: files.map(function (f) { return f.name; }) }); busy = true; halt = false; var f = files.map(function (x) { return x.id; }); text = ""; files = []; P().draw();
+    asked = t; talk.push({ me: t, files: files.map(function (f) { return f.name; }) }); busy = true; halt = false; var f = files.map(function (x) { return x.id; }); text = ""; files = []; P().draw();
     go(await P().host("talk.say", { text: t, files: f, model: chosen, "with": Object.keys(on).filter(function (k) { return on[k] && k !== "mine"; }), mine: on.mine }));
   }
   async function click(has, of) {
@@ -120,7 +129,7 @@
     if (has("try")) { text = of("try"); P().draw(); return true; }
     if (has("file")) { var v = await P().host("file.pick"); if (v.file) files.push(v.file); P().say(v.why || ""); return true; }
     if (has("lay")) { files = files.filter(function (f) { return f.id !== of("lay"); }); P().host("file.drop", { id: of("lay") }); P().draw(); return true; }
-    if (has("fresh")) { if (aloud >= 0) P().host("voice", { text: "" }); aloud = -1; talk = []; opened = {}; await P().host("talk.new"); P().draw(); return true; }
+    if (has("fresh")) { if (aloud >= 0) P().host("voice", { text: "" }); aloud = -1; talk = []; opened = {}; own = false; await P().host("talk.new"); P().draw(); return true; }
     if (has("source")) { if (!W.GleGooHost.source(of("source"))) P().say("No browser opened."); return true; }
     if (has("save")) { var s = await P().host("made.save", { id: of("save") }); if (!s.why) W.GleGooHost.show(of("save")); P().say(s.why || "Saved: " + s.saved); return true; }
     return false;

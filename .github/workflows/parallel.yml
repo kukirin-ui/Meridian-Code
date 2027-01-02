@@ -16,6 +16,7 @@ on:
       - 'cloud/complete/**'
       - 'cloud/platforms/**'
       - 'core/constitution/**'
+      - 'core/google/**'
       - 'core/ledger/**'
       - 'core/secrets/**'
       - 'core/settings/**'

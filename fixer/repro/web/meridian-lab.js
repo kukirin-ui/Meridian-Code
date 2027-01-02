@@ -250,7 +250,7 @@
     } else if (tab === "output") {
       var lg = P.full && P.full.id === b.id ? P.full : null;
       h += r ? '<p class="pmfine">' + EM(viaLabel(r.via)) + ' · exit ' + EM(r.code) + ' · ' + sec(r.ms) + (r.cut ? ' · the output was longer: this is its end' : '') + '</p><pre class="rpout" id="rpout">' + EM(r.out || "(nothing printed)") + '</pre>'
-        + '<div class="tools lbbtns"><button class="ghost" type="button" data-rp="copy">Copy</button>' + (r.log ? '<button class="ghost" type="button" data-rp="fulllog" data-id="' + EM(b.id) + '"' + (lg && lg.busy ? " disabled" : "") + '>' + (lg && lg.busy ? "Reading the log…" : "The whole log (" + size(r.log.bytes) + ")") + '</button>' : '') + '</div>' : '<p class="pmfine">No run yet.</p>';
+        + '<div class="tools lbbtns"><button class="ghost" type="button" data-rp="copy">Copy</button>' + '<button class="ghost" type="button" data-google-of="rpout" data-google-what="what this problem printed">Google</button>' + (r.log ? '<button class="ghost" type="button" data-rp="fulllog" data-id="' + EM(b.id) + '"' + (lg && lg.busy ? " disabled" : "") + '>' + (lg && lg.busy ? "Reading the log…" : "The whole log (" + size(r.log.bytes) + ")") + '</button>' : '') + '</div>' : '<p class="pmfine">No run yet.</p>';
       if (lg && lg.text != null) h += '<p class="rplbl">~/meridian-repro/' + EM(b.id) + '/logs/' + EM(lg.name) + ' · ' + size(lg.bytes) + (lg.from ? ' · its last ' + size(lg.bytes - lg.from) : '') + '</p><pre class="rpout rplog">' + EM(lg.text) + '</pre>';
       else if (lg && lg.why) h += '<p class="lb-warn">' + EM(lg.why) + '</p>';
     } else if (tab === "env") {

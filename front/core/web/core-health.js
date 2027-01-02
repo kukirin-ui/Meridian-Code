@@ -32,7 +32,7 @@
     if (l && l.note) body += "<p><b>Last try:</b> " + esc(bare(l.note)) + ".</p>";
     /* what a finding offers: see the record itself, ask her with one tap (nothing to copy by hand), put it away */
     var ev = seen[it.id];
-    if (ev) body += '<div class="u-ev" data-ev="' + esc(it.id) + '">' + (ev.busy ? '<p role="status">Reading what happened…</p>' : "<pre>" + esc(ev.text) + "</pre>" + '<div class="tw-acts">' + btn('data-ev-copy="' + esc(it.id) + '"', ev.copied ? "Copied" : "Copy") + "</div>") + "</div>";
+    if (ev) body += '<div class="u-ev" data-ev="' + esc(it.id) + '">' + (ev.busy ? '<p role="status">Reading what happened…</p>' : "<pre>" + esc(ev.text) + "</pre>" + '<div class="tw-acts">' + btn('data-ev-copy="' + esc(it.id) + '"', ev.copied ? "Copied" : "Copy") + ((MeridianPage.need("google.give") || { button: function () { return ""; } }).button({ id: "health." + it.id, cls: "tw-b", what: "the record of this finding", ideas: ["ask", "docs"], text: function () { return ev.text; } })) + "</div>") + "</div>";
     if (!parked) body += '<div class="tw-acts">' + btn('data-ev-open="' + esc(it.id) + '"', ev && !ev.busy ? "Close the record" : "Investigate") + btn('data-ev-ask="' + esc(it.id) + '"', "Ask Aurora") + (it.where === "setup" ? btn('data-go="setup"', "Open Setup") : "") + btn('data-leave="' + esc(it.id) + '"', /^portmodel:/.test(it.id) ? "Not needed" : "Hide for a day") + "</div>";
     return W.CoreFold.row({ id: "h:" + it.id, dot: dot, title: bare(it.title || it.id), aside: it.busy ? bare(it.busy.step) || "working" : "", act: parked ? "" : main(it), body: body });
   }

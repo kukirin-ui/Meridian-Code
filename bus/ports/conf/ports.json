@@ -19,6 +19,8 @@
   "build.project": "parallel",
   "build.program": "parallel",
   "run.code": "parallel",
+  "media.make": "parallel",
+  "lab.case": "parallel",
   "build.look": "parallel",
   "aurora.tools": "parallel",
   "aurora.tool": "parallel"

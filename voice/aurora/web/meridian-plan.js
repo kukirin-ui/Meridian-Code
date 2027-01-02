@@ -75,8 +75,8 @@
     "assurance.health": { what: "see what is late, off or failed in Meridian", kind: "check", "in": {}, say: function () { return "look at Health"; } },
     "assurance.selftest": { what: "start Meridian's Self-Test", kind: "check", yes: true, "in": { size: ["quick", "full"] }, input: function (i) { return { "do": "start", size: i.size }; }, say: function (i) { return "start the " + i.size + " Self-Test"; } },
     "knowledge.find": { what: "look a question up in the phone's own library", kind: "search", main: "question", "in": { question: "text" }, input: function (i) { return { q: i.question, room: "small" }; }, say: function (i) { return "look up \"" + clip(i.question, 50) + "\" in the library"; } },
-    /* only when he names Google: what he asks leaves the phone, through GleGoo and by its rule in Core */
-    "knowledge.google": { what: "look a question up in Google's manuals for developers", kind: "search", main: "question", hidden: true, "in": { "question?": "text", "hand?": "text" }, input: function (i) { return i.hand ? { hand: i.hand } : { q: i.question, chars: 1800 }; }, say: function (i) { return i.hand ? "give it to GleGoo" : "ask Google's manuals about \"" + clip(i.question, 50) + "\""; }, out: function (o) { return o.text || o.note; } },
+    /* only when he names Google: this app stays offline, so she says that it goes online and waits for his yes (GleGoo sends it) */
+    "knowledge.google": { what: "give a task to GleGoo, the one app that is online", kind: "tool", main: "hand", yes: true, hidden: true, "in": { hand: "text" }, say: function (i) { return "go online: GleGoo gets \"" + clip(i.hand, 60) + "\" and sends it to Google when you tap Send"; }, out: function (o) { return o.text || o.why; } },
     "models.state": { what: "see which models run on which port", kind: "check", "in": {}, say: function () { return "see which models run"; }, out: function (o) {
       var up = (o.ports || []).filter(function (p) { return p.state === "loaded"; });
       return (up.length ? up.map(function (p) { return (p.running || p.role || "a model") + " runs on " + p.port; }).join(", ") : "No model is running now") + (o.freeMb > 0 ? ". " + (o.freeMb / 1024).toFixed(1) + " GB of memory is free" : "") + "."; } },
@@ -162,13 +162,12 @@
     var p = plan("rule", w); return check(p, text) ? null : p;
   }
   var GOOGLE = /\b(google\w*|gemini\w*|glegoo|gmail\w*|google drive|(?:my|moj\w*|na|s|u|on|from|in) (?:google )?drive\w*|colab\w*|notebooklm)\b|\b(?:my|moj\w*|u|on the|meinem?) (?:calendar|kalendar\w*|kalender)\b|\b(?:send|posalji|schick\w*)\b.{0,24}\b(?:e-?mail\w*|mail\w*)\b/;
-  var ASKS_GOOGLE = /^(?:please |molim te |bitte )?(?:ask|pitaj|frag)(?: bei)? google(?:a|'s)?\b/, OPEN_GLEGOO = /^(?:please |molim te |bitte )?(?:open|otvori|pokreni|start|launch|offne) (?:the )?glegoo(?: app)?$/;
+  var OPEN_GLEGOO = /^(?:please |molim te |bitte )?(?:open|otvori|pokreni|start|launch|offne) (?:the )?glegoo(?: app)?$/;
   function toGoogle(text) {
     var t = plain(text);
     /* what only Google can do (his mail, calendar, files, Gemini, a picture or a program there): GleGoo gets it, word for word, with
        all of Google's tools, and he sends it there himself; nothing leaves the phone before that */
-    if (GOOGLE.test(t) && !/\b(manuals?|prirucni\w*|handbuch\w*)\b/.test(t) && !(/\b(scripts?|programs?|code|apps?|website|skript\w*|kod|aplikacij\w*|stranic\w*)\b/.test(t) && !/\b(gemini\w*|colab\w*|glegoo)\b/.test(t)) && !ASKS_GOOGLE.test(t) && can("knowledge.google")) return plan("rule", OPEN_GLEGOO.test(t) ? [step("phone.do", { "do": "open-app", app: "glegoo" })] : [step("knowledge.google", { hand: String(text).trim().slice(0, 2000) }), step("phone.do", { "do": "open-app", app: "glegoo" })]);
-    var m = /^\s*(?:please |molim te |bitte )?(?:ask|pitaj|frag)(?: bei)? google(?:a|'s manuals)?[\s,:]+(?:about |for |to |za |o |nach )?(.{6,400})$/is.exec(text); if (m && can("knowledge.google")) return plan("rule", [step("knowledge.google", { question: m[1].trim() })]);
+    if (GOOGLE.test(t) && !(/\b(scripts?|programs?|code|apps?|website|skript\w*|kod|aplikacij\w*|stranic\w*)\b/.test(t) && !/\b(gemini\w*|colab\w*|glegoo)\b/.test(t)) && can("knowledge.google")) return plan("rule", OPEN_GLEGOO.test(t) ? [step("phone.do", { "do": "open-app", app: "glegoo" })] : [step("knowledge.google", { hand: String(text).trim().slice(0, 2000) }), step("phone.do", { "do": "open-app", app: "glegoo" })]);
     return null;
   }
   function direct(text) {

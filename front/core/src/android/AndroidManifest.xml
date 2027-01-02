@@ -28,7 +28,6 @@
     <uses-permission android:name="com.meridian.permission.ELEVATION"/>
     <!-- GleGoo's one door (core/google): it holds this permission and none of the family's -->
     <permission android:name="com.meridian.permission.GLEGOO" android:protectionLevel="signature"/>
-    <uses-permission android:name="com.meridian.permission.GLEGOO"/>
 
     <queries>
         <package android:name="com.meridian.shell.gaming"/>

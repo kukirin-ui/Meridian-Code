@@ -71,6 +71,7 @@
   "meridian-room.js": "voice/aurora/web/meridian-room.js",
   "meridian-phone-read.js": "hardware/system/web/meridian-phone-read.js",
   "meridian-phone-do.js": "phone/device-actions/web/meridian-phone-do.js",
+  "meridian-google.js": "core/google/web/meridian-google.js",
   "meridian-health.js": "care/health/web/meridian-health.js",
   "meridian-selftest.js": "update/setup/web/meridian-selftest.js",
   "meridian-plan.js": "voice/aurora/web/meridian-plan.js",

@@ -314,6 +314,8 @@ function renderRoom() {
   if (!msgs.length && !(busy && live)) {
     h += '<div class="x-empty">' + drawers() + '</div>';
   }
+  /* Chat is offline: this lays the answer into GleGoo, after saying that it goes online (core/google) */
+  const googleBtn = function (m, i) { const G = MeridianPage.need("google.give"); return G ? G.button({ id: "chat." + i, cls: "x-act", what: "this answer", ideas: ["docs", "mail", "ask", "sheets", "drive"], text: function () { return m.showEn && m.en ? m.en : m.content; } }) : ""; };
   const copyBtn = function (i, cls) { return '<div class="x-acts' + cls + '"><button type="button" class="x-act" data-xcopymsg="' + i + '" aria-label="Copy message">' + svg("copy") + '<span>Copy</span></button></div>'; };
   msgs.forEach(function (m, i) {
     if (m.role === "user") {
@@ -322,7 +324,7 @@ function renderRoom() {
     } else {
       h += '<div class="x-ai"><div class="x-who"><span class="x-dot"></span>' + esc(m.seat || seatName(cfg.activeSeat)) + '</div><div class="x-body">' + md(m.showEn && m.en ? m.en : m.content) + '</div>' + mediaBlock(m) + (m.en ? '<div class="x-meta"><button type="button" class="x-chip p" data-xorig="' + i + '"><i></i>' + (m.showEn ? "Show the translation" : "Translated by Core · Show original") + '</button></div>' : '') + doctorBtn(m, i) + openBtns(m) + cmdBtns(m)
         + ((m.aurora || []).length ? '<details class="x-aur"><summary>Aurora checked: ' + esc(m.aurora.map(function (a) { return a.what; }).join(", ")) + '</summary><div>' + m.aurora.map(function (a) { return esc(a.text); }).join("<br>") + '</div></details>' : '')
-        + sourcesOf(m, i) + madeWith(m) + speedLine(m) + howLine(m, i) + copyBtn(i, "") + '</div>';
+        + sourcesOf(m, i) + madeWith(m) + speedLine(m) + howLine(m, i) + copyBtn(i, "").replace(/<\/div>$/, googleBtn(m, i) + '</div>') + '</div>';
     }
   });
   if (busy && live) {
