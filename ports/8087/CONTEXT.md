@@ -4,7 +4,8 @@ A small chat model in Google's LiteRT-LM format (.litertlm) on the NPU, the GPU 
 
 - Kind: endpoint · state: built · after: engine/port-preset, engine/start-port
 - conf/port.json: what the port is for. conf/preset.env: how it runs (BUILD='litert'). conf/build.env: `litert 0.20.1`,
-  the LiteRT-LM runtime update/setup installs for this port. conf/model.json: the model the preset names, pinned.
+  the LiteRT-LM runtime update/setup installs for this port. conf/model.json: the model the preset names, pinned. Qwen3 0.6B
+  stays that model. Gemma 4 E2B is in the catalog (engine/model-catalog), not the shipped preset.
 
 ## How it runs
 
@@ -34,3 +35,17 @@ A small chat model in Google's LiteRT-LM format (.litertlm) on the NPU, the GPU 
 
 - It is the last port of the long-writing, reading, Aurora and media chains (engine/router/conf/jobs.json): it answers only when
   it runs and the ports before it do not. Nothing starts it on its own: Core › Models › Start (the Fit decides first).
+
+## Gemma 4 E2B, and what a request may carry (2027-01-02)
+
+- The catalog offers `gemma-4-E2B-it.litertlm` (litert-community, HEAD of the file that day). Size 2481831936 and SHA-256
+  `3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415` are Hugging Face's X-Linked-Size and X-Linked-ETag,
+  the same values the Hub API gives as the LFS oid and size. The CDN path id is not the checksum.
+- The runtime stays `litert 0.20.1`. The file's own LlmMetadata (protobuf field 14, `min_runtime_version`) says `0.20.0`,
+  read from the first 512 KiB of the file, not from a load. Field 12 (`supports_function_calling`) is set. The header
+  names vision and audio sections (`tf_lite_vision_encoder`, `tf_lite_audio_encoder_hw`). 0.20.1 is newer than 0.20.0,
+  so the build was not changed. The model was not loaded here, and it was not measured on the phone.
+- A chat request may carry an `image_url` data URL, an `input_audio` wav, and `tools` / `tool_choice`. An http address
+  is a 400: the server does not open a connection out. A picture the loaded model cannot see, a sound it cannot hear,
+  or tools it cannot call, is a 400 with the reason. One inline file, after base64, may be 4 MiB; the whole request 8 MiB.
+

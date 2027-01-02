@@ -1,5 +1,5 @@
 {
- "_doc": "Models Core › Models offers for download, each pinned by size and SHA-256 (Hugging Face X-Linked-Size and X-Linked-ETag from a HEAD of the file, not the CDN path id). Checked again 2026-12-12: every pin still matches; since 2026-12-29 only the three large mixtures of experts and Meridian's own standards (the owner's choice). kind gguf goes to llama.cpp ports, litertlm to LiteRT-LM ports; role must match the port's. Download and use downloads the file, checks it, sets it as the port's MODEL (undoable) and starts the port. Any other model: Boot opens Hugging Face; the file is downloaded into ~/models and used from there.",
+ "_doc": "Models Core › Models offers for download, each pinned by size and SHA-256 (Hugging Face X-Linked-Size and X-Linked-ETag from a HEAD of the file, not the CDN path id). Checked again 2026-12-12: every pin still matches; since 2026-12-29 only the three large mixtures of experts and Meridian's own standards (the owner's choice), and from 2027-01-02 Gemma 4 E2B for the LiteRT port (HEAD the same day: X-Linked-Size 2481831936, X-Linked-ETag 3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415). kind gguf goes to llama.cpp ports, litertlm to LiteRT-LM ports; role must match the port's. Download and use downloads the file, checks it, sets it as the port's MODEL (undoable) and starts the port. Any other model: Boot opens Hugging Face; the file is downloaded into ~/models and used from there.",
  "models": [
   {
    "id": "qwen3-0.6b-litert",
@@ -12,6 +12,18 @@
    "role": "chat",
    "licence": "Apache-2.0",
    "why": "The smallest LiteRT model: quick, for short answers. The port's shipped default."
+  },
+  {
+   "id": "gemma-4-e2b-litert",
+   "title": "Gemma 4 E2B (LiteRT-LM)",
+   "name": "gemma-4-E2B-it.litertlm",
+   "url": "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
+   "sha": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+   "size": 2481831936,
+   "kind": "litertlm",
+   "role": "chat",
+   "licence": "Apache-2.0",
+   "why": "Pictures, wav and tool calls, offline. The file says it needs LiteRT-LM 0.20.0; this port already has 0.20.1. Qwen3 0.6B stays the one the port ships with."
   },
   {
    "id": "qwen3.5-0.8b",
